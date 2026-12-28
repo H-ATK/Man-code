@@ -7421,6 +7421,21 @@ fn emit_format_buffer(ctx: &mut FnCtx, parts: &[l_mir::FormatPart]) -> String {
 fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
     let types = ctx.types;
     match rv {
+        // GL-04c M1（task-147）：隐藏布局构造 `{ i64 0, payload }`（SpinLock<T>）；payload=None → zeroinitializer（Once<T>）
+        Rvalue::MakeHidden { payload, ty } => {
+            let lt = llvm_ty(types, *ty);
+            match payload {
+                Some(v) => {
+                    let (vtext, vt) = emit_operand(ctx, v);
+                    let r = ctx.tmp();
+                    ctx.out.push_str(&format!(
+                        "  {r} = insertvalue {lt} zeroinitializer, {vt} {vtext}, 1\n"
+                    ));
+                    (r, lt)
+                }
+                None => ("zeroinitializer".to_string(), lt),
+            }
+        }
         // 指针偏移：按元素类型的 GEP（不加 inbounds——不承诺不越界）
         Rvalue::PtrOffset {
             base,
@@ -10313,6 +10328,18 @@ fn global_init_text(
                 } else {
                     format!("{{ {} }}", parts.join(", "))
                 }
+            }
+            // GL-04c M1（task-147）：SpinLock<T>/Once<T> 隐藏布局 `{ i64 0, payload }`
+            TyData::SpinLock(inner) | TyData::Once(inner) => {
+                let inner_lt = llvm_ty(types, *inner);
+                let payload = match items.get(1) {
+                    Some(it) => format!(
+                        "{inner_lt} {}",
+                        global_init_text(types, *inner, it, strings, fns)
+                    ),
+                    None => format!("{inner_lt} zeroinitializer"),
+                };
+                format!("{{ i64 0, {payload} }}")
             }
             // GL-11a 主线 R6（2026-12-19）：枚举常量初值。
             // 枚举 LLVM 类型 = `{ i32, [payload x i8] }`（见 `ty.rs::llvm_typedefs`）：

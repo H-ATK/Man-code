@@ -179,6 +179,14 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
     match rv {
         Rvalue::Use(p) => print_place(p, f, types),
         Rvalue::Const(c) => print_const(c, types),
+        Rvalue::MakeHidden { payload, ty } => match payload {
+            Some(v) => format!(
+                "hidden({}) : {}",
+                print_operand(v, f, types),
+                ty_name(types, *ty)
+            ),
+            None => format!("hidden_zero : {}", ty_name(types, *ty)),
+        },
         Rvalue::BoxNew { value, elem, .. } => format!(
             "box_new({}) : Box<{}>",
             print_operand(value, f, types),

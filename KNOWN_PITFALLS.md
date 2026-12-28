@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-376（B14-R10，task-147 GL-04c M1 第二刀：spin_new/once_new 常量构造器 + 隐藏布局初始化 + IR；代码轮；B14 10/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b14-r10-gl04c-m1-constructors-2026-12-28.md`。
+- **改动**：`Callee::SpinNew`/`OnceNew`（hir/resolve/check）；`Rvalue::MakeHidden { payload: Option<Operand>, ty }`（mir/lower/dce/print/verify/borrow/move_check/emit）；emit：`insertvalue { i64, T } zeroinitializer, v, 1` / `zeroinitializer`；`eval_static_init`：`spin_new(v)`→Aggregate([Int(0), payload])、`once_new()`→Zero；`global_init_text` `{ i64 0, T payload }`。
+- **实测**：`static L: SpinLock<u64> = spin_new(42u64)` → `@L = internal constant { i64, i64 } { i64 0, i64 42 }`；`static O: Once<u64> = once_new()` → `@O = internal constant { i64, i64 } zeroinitializer`；`static LP: SpinLock<Pt> = spin_new(Pt(7,9))` → `@LP = internal constant { i64, %struct.0 } { i64 0, %struct.0 { i64 7, i64 9 } }`；4 O 级 `--run` 0（含局部析构路径）；错误：`spin_new(&x)`/`spin_new(*mut u8)` → E-UNSUPPORTED 白名单；`spin_new` 2 参/`once_new` 1 参 → E-CALL-ARITY；`let o = once_new()` → E-INFER-AMBIGUOUS；`let l: SpinLock<u64> = spin_new(true)` → E-TYPE-MISMATCH（bool 合法 T）。
+- **测试**：新 `const_static::gl04c_m1_constructors`；const_static **8 passed**；l-types **50 passed**；clippy 0；tests 1969→**1970**；evidence OK（129/1974/6/1968/1970））。
+- **未做（M1 仍进行中；不关闭 GL-04c）**：`spin_lock`/guard/`*g`/RAII（SL-1..9）；`call_once`/`once_get`（OC-1..7）；ISR/CS；blocking-effect；`#[no_alloc]`；枚举白名单歧义待 Lead。
+- CI：B14-R1–R4 4/4 success；R8 in_progress；R9 queued；R10 待回填；门：锁 busy → 全量门未跑；不称 clean。
+- 状态：**B14 10/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：`spin_lock`/guard/RAII + `*g` 读写 + SL 规则；`call_once`/`once_get`；SL/OC/ISR/CS 检查与测试。
+- **位置/证据**：`crates/l-hir/src/{hir,resolve,check}.rs`、`crates/l-mir/src/{mir,lower,dce,print,verify}.rs`、`crates/l-borrow/src/{check,move_check}.rs`、`crates/l-codegen-llvm/src/emit.rs`、`crates/lanc/tests/const_static.rs`、`docs/l9.5/b14-r10-gl04c-m1-constructors-2026-12-28.md`、B14 台账 R10、P-376、21 §612。
+
 ## P-375（B14-R9，task-147 GL-04c M1 第一刀：`SpinLock<T>`/`Once<T>` 类型/隐藏布局/白名单骨架；代码轮；B14 9/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b14-r9-gl04c-m1-type-skeleton-2026-12-28.md`。
 - **改动**：`l-types`（`TyData::SpinLock(TyId)`/`Once(TyId)`；`TyKind::SpinLock/Once`+ALL+kind；`spinlock_ty`/`once_ty`；**隐藏布局** `8B 头 + payload`，size=`(8+size(T)).div_ceil(align)*align`，align=`max(8,align(T))`：u64→**16/8**、u32→16/8、tuple/struct 16B payload→**24/8**；非 Copy、needs_drop=true（move 追踪；drop glue 同 Shared 空操作——真实值析构路径待构造器验证）、Send+Sync（T 须 Send））；`l-hir`（resolve `SpinLock<T>`/`Once<T>` 内置泛型 1 实参；**T 白名单 R16∧Copy∧Send**（`shared_value_ok` pub(crate)）；`display_type`；`l-mir` ty_name；`l-codegen-llvm` llvm_ty `{ i64, T }`、is_aggregate=true）。

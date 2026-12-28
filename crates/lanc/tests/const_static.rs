@@ -369,3 +369,109 @@ fn main() i64 {
         );
     }
 }
+
+// ---------------------------------------------------------------- GL-04c M1（B14-R10 第二刀；task-147）：SpinLock<T>/Once<T> 常量构造器 spin_new/once_new（隐藏布局初始化 + static/const 初值 + IR）
+/// GL-04c M1 第二刀（B14-R10；task-147）：
+/// `spin_new(v)` → `SpinLock<T>`（隐藏布局 `{ i64 0, v }`，T 白名单 R16∧Copy∧Send）；`once_new()` → `Once<T>`（隐藏布局全零，T 由期望类型定）。
+/// 覆盖：static 初值（标量/struct payload）+ `--emit-ir` 常量（`{ i64 0, ... }` / zeroinitializer）；运行期 `--run` exit 0（含局部析构路径，4 O 级由 CI/探针覆盖）；错误：spin_new 白名单拒（&i64/*mut u8）、once_new 无上下文 E-INFER-AMBIGUOUS、arity E-CALL-ARITY。
+/// 未实现：spin_lock/guard/`*g`、call_once/once_get、SL/OC 规则。不关闭 GL-04c；不称安全；不新开 IR/P0；不预判 v57。
+#[test]
+fn gl04c_m1_constructors() {
+    let ok_src = r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pt {
+    x: i64,
+    y: i64
+}
+static L: SpinLock<u64> = spin_new(42u64)
+static O: Once<u64> = once_new()
+static LP: SpinLock<Pt> = spin_new(Pt(7i64, 9i64))
+fn main() i64 {
+    let l: SpinLock<u64> = spin_new(42u64)
+    let o: Once<u64> = once_new()
+    let lp: SpinLock<Pt> = spin_new(Pt(7i64, 9i64))
+    let b: SpinLock<bool> = spin_new(true)
+    return 0i64
+}
+"#;
+    let src = source("gl04c_m1_constructors.man", ok_src);
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(ok, "spin_new/once_new 构造器应可 --check：{stderr}");
+    let (ok, ir) = compile_stdout(&["--emit-ir"], &src);
+    assert!(ok, "--emit-ir 应成功：{ir}");
+    assert!(
+        ir.contains("@L = internal constant { i64, i64 } { i64 0, i64 42 }"),
+        "static SpinLock<u64> 常量初值 IR 不符：{ir}"
+    );
+    assert!(
+        ir.contains("@O = internal constant { i64, i64 } zeroinitializer"),
+        "static Once<u64> 零初始化 IR 不符：{ir}"
+    );
+    assert!(
+        ir.contains("{ i64 0, %struct.") && ir.contains("i64 7, i64 9"),
+        "static SpinLock<Pt> 常量初值 IR 不符：{ir}"
+    );
+    let (ok, stderr) = compile(&["--run"], &src);
+    assert!(
+        ok,
+        "spin_new/once_new 运行期应可 --run（含局部析构路径）：{stderr}"
+    );
+
+    // 白名单：spin_new(&i64) / spin_new(*mut u8) 拒
+    for (name, body, needle) in [
+        (
+            "gl04c_m1_spin_new_ref.man",
+            "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let x: i64 = 1i64\n    let l: SpinLock<&i64> = spin_new(&x)\n    return 0i64\n}\n",
+            "&i64",
+        ),
+        (
+            "gl04c_m1_spin_new_ptr.man",
+            "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let p: *mut u8 = 0i64 as *mut u8\n    let l: SpinLock<*mut u8> = spin_new(p)\n    return 0i64\n}\n",
+            "*mut u8",
+        ),
+    ] {
+        let bad = source(name, body);
+        let (ok, stderr) = compile(&["--check"], &bad);
+        assert!(!ok, "{name} 应被 T 白名单拒绝");
+        assert!(
+            stderr.contains("E-UNSUPPORTED") && stderr.contains("T 必须是") && stderr.contains(needle),
+            "{name} 应报 E-UNSUPPORTED 白名单并含 {needle}：{stderr}"
+        );
+    }
+
+    // once_new 无上下文 → E-INFER-AMBIGUOUS
+    let no_ctx = source(
+        "gl04c_m1_once_no_ctx.man",
+        "fn main() i64 {\n    let o = once_new()\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &no_ctx);
+    assert!(!ok, "once_new 无上下文应报错");
+    assert!(
+        stderr.contains("E-INFER-AMBIGUOUS") && stderr.contains("Once<T>"),
+        "once_new 无上下文应报 E-INFER-AMBIGUOUS：{stderr}"
+    );
+
+    // arity：spin_new 1 参、once_new 0 参
+    let spin_arity = source(
+        "gl04c_m1_spin_arity.man",
+        "fn main() i64 {\n    let l: SpinLock<u64> = spin_new(1u64, 2u64)\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &spin_arity);
+    assert!(!ok, "spin_new 2 参应报错");
+    assert!(
+        stderr.contains("E-CALL-ARITY"),
+        "spin_new arity 应报 E-CALL-ARITY：{stderr}"
+    );
+    let once_arity = source(
+        "gl04c_m1_once_arity.man",
+        "fn main() i64 {\n    let o: Once<u64> = once_new(1u64)\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &once_arity);
+    assert!(!ok, "once_new 带参应报错");
+    assert!(
+        stderr.contains("E-CALL-ARITY"),
+        "once_new arity 应报 E-CALL-ARITY：{stderr}"
+    );
+}

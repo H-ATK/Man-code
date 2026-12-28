@@ -560,6 +560,10 @@ pub enum Callee {
     /// 23 章 SYN-3（第 152 轮）：`Shared<T>` —— 只能凭 `CriticalSection` 令牌访问。
     /// `shared_new(v)` 构造；`shared_read(shared, &token)` 读（T: Copy）；`shared_write(shared, &token, v)` 写。
     SharedNew,
+    /// GL-04c M1：`spin_new(v) -> SpinLock<T>`（隐藏布局常量构造；T 白名单）
+    SpinNew,
+    /// GL-04c M1：`once_new() -> Once<T>`（隐藏布局零初始化；T 由期望类型定）
+    OnceNew,
     SharedRead,
     SharedWrite,
     /// L5-format D：`format(fmt) -> String`（编译期把 Format 展开成写调用）

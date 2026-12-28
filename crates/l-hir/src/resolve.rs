@@ -4214,6 +4214,9 @@ impl Resolver<'_> {
                     "critical_section_enter" => return Callee::CriticalSectionEnter,
                     // 23 章 SYN-3（第 152 轮）：`Shared<T>` —— 只能凭 CS 令牌访问
                     "shared_new" => return Callee::SharedNew,
+                    // GL-04c M1（task-147）：SpinLock<T>/Once<T> 构造器
+                    "spin_new" => return Callee::SpinNew,
+                    "once_new" => return Callee::OnceNew,
                     "shared_read" => return Callee::SharedRead,
                     "shared_write" => return Callee::SharedWrite,
                     "format" => return Callee::Format,

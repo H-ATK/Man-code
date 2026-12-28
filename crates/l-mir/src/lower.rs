@@ -554,6 +554,25 @@ fn eval_static_init(
             }
             Ok(GlobalInit::Aggregate(values))
         }
+        // GL-04c M1（task-147）：`static LOCK: SpinLock<T> = spin_new(v)` —— 隐藏布局 `{ i64 0, v }`（常量初值）
+        (
+            T::SpinLock(inner),
+            HirExprKind::Call {
+                callee: l_hir::Callee::SpinNew,
+                args,
+            },
+        ) if args.len() == 1 => {
+            let payload = eval_static_init(&args[0], *inner, types, consts, fns, statics, ctx)?;
+            Ok(GlobalInit::Aggregate(vec![GlobalInit::Int(0), payload]))
+        }
+        // GL-04c M1：`static ONCE: Once<T> = once_new()` —— 隐藏布局全零（状态字 0=Uninit + payload 零占位）
+        (
+            T::Once(_),
+            HirExprKind::Call {
+                callee: l_hir::Callee::OnceNew,
+                args,
+            },
+        ) if args.is_empty() => Ok(GlobalInit::Zero),
         _ => eval_const_expr(expr, expected, types, consts, fns, ctx),
     }
 }
@@ -7708,6 +7727,12 @@ impl<'a> FnBuilder<'a> {
                         value: lowered.first()?.clone(),
                         ret: ty,
                     }),
+                    // GL-04c M1（task-147）：SpinLock<T>/Once<T> 构造（隐藏布局 `{ i64 0, payload }`；Once 全零）
+                    HirCallee::SpinNew => Some(Rvalue::MakeHidden {
+                        payload: Some(lowered.first()?.clone()),
+                        ty,
+                    }),
+                    HirCallee::OnceNew => Some(Rvalue::MakeHidden { payload: None, ty }),
                     HirCallee::SharedRead => {
                         let wrapper = args.first()?.ty?;
                         let inner = match self.types.data(wrapper) {

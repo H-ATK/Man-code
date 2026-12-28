@@ -232,6 +232,12 @@ fn mark_rvalue(value: &Rvalue, read: &mut [u8]) {
         Rvalue::Ref { place, .. } => mark_place_read(place, read),
         Rvalue::BoxNew { value, .. } => mark_operand(value, read),
         Rvalue::BoxTake { value, .. } => mark_operand(value, read),
+        // GL-04c M1：隐藏布局构造（读 payload 若有）
+        Rvalue::MakeHidden { payload, .. } => {
+            if let Some(v) = payload {
+                mark_operand(v, read);
+            }
+        }
         // GAP-07 R27：用户地址句柄构造/取地址/切片构造（纯地址转换）
         Rvalue::UserPtrFrom { addr, .. } => mark_operand(addr, read),
         Rvalue::UserPtrAddr { ptr, .. } => mark_operand(ptr, read),
@@ -640,6 +646,11 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::BoxNew { .. } => false,
         // GL-11c R26：`box_take` 读堆并 free（副作用 + 可能 MMIO）——不可当纯计算
         Rvalue::BoxTake { .. } => false,
+        // GL-04c M1：隐藏布局构造（payload 纯则纯；Once 全零纯）
+        Rvalue::MakeHidden { payload, .. } => match payload {
+            Some(v) => operand_is_pure(v),
+            None => true,
+        },
         // GAP-07 R27：地址转换/切片句柄构造无副作用
         Rvalue::UserPtrFrom { addr, .. } => operand_is_pure(addr),
         Rvalue::UserPtrAddr { ptr, .. } => operand_is_pure(ptr),

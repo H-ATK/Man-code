@@ -727,6 +727,12 @@ fn check_rvalue(
 ) {
     match v {
         Rvalue::Use(p) => check_place(p, dropped, f, span, report, types),
+        // GL-04c M1：隐藏布局构造（payload 为 Copy 白名单；只查操作数，不标记 move）
+        Rvalue::MakeHidden { payload, .. } => {
+            if let Some(v) = payload {
+                check_operand(v, dropped, f, span, report, types);
+            }
+        }
         // GL-11c R25/R26：`box_new(x)` 读 `x`；R26 起非 Copy 有析构元素是 **move 进堆**（标记源移走，
         // 否则作用域末析构源 → 双 free）；纯数据元素按复制（不标记）。
         Rvalue::BoxNew { value, elem, .. } => {

@@ -3720,6 +3720,61 @@ impl Checker<'_> {
                         }
                         Some(self.types.shared_ty(inner))
                     }
+                    Callee::SpinNew => {
+                        let unit_ty = self.types.unit();
+                        if args.len() != 1 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`spin_new` 需要 1 个参数：`spin_new(v)`",
+                            ));
+                            return Some(unit_ty);
+                        }
+                        let inner = self.infer(&mut args[0], None)?;
+                        let (is_copy, is_send) = {
+                            let d = self.types.data(inner);
+                            (d.is_copy(self.types), d.is_send(self.types))
+                        };
+                        if !(is_copy && is_send && shared_value_ok(self.types, inner, 0)) {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    args[0].span,
+                                    format!(
+                                        "`SpinLock<T>` 的 T 必须是 Shared R16 纯数据白名单 ∧ Copy ∧ Send；`{}` 不允许",
+                                        self.type_name(inner)
+                                    ),
+                                )
+                                .with_help("M1 仅允许标量/纯数据聚合/纯数据枚举；引用/String/Vec/Atomic/函数指针/裸指针等 → M2"),
+                            );
+                            return None;
+                        }
+                        Some(self.types.spinlock_ty(inner))
+                    }
+                    Callee::OnceNew => {
+                        if !args.is_empty() {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`once_new` 不需要参数",
+                            ));
+                            return None;
+                        }
+                        match expected {
+                            Some(t) if matches!(self.types.data(t), TyData::Once(_)) => Some(t),
+                            _ => {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::INFER_AMBIGUOUS,
+                                        expr.span,
+                                        "无法推断 `Once<T>` 的 T：需要类型上下文",
+                                    )
+                                    .with_help("写 `let o: Once<u64> = once_new()` 或 `static O: Once<u64> = once_new()`"),
+                                );
+                                None
+                            }
+                        }
+                    }
                     Callee::SharedRead => {
                         let unit_ty = self.types.unit();
                         if args.len() != 2 {
