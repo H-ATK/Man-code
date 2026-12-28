@@ -8872,3 +8872,40 @@ fn b19_r28_recursion_divide_conquer_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R29（B19 第二十九轮；GAP-25/GL-11j 错编译检测体系化（批 195；位运算进阶（子集枚举/格雷码/汉明距离/最高位/位掩码标志/移位链/相邻位交换/固定 popcount 计数/位打包解包） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r29；exit code=返回值低 8 位）：
+/// Z1 `子集枚举 [1,2,3] 8 个子集，奇数和 4 个 → 48`→**48**；Z2 `格雷码 i^(i>>1)，i=0..4 → 0,1,3,2,6 和 12、末 6 → 126`→**126**；Z3 `汉明距离 3 对：2、4、0 → 和 6、3 对 → 63`→**63**；Z4 `最高位下标 [5,8,15,16] → 2,3,3,4 和 12、4 个 → 124`→**124**；Z5 `位掩码标志（read=1/write=2/exec=4）：5&1 有、5&2 无、7&4 有 → 21`→**21**；Z6 `移位链：1<<5=32、32>>2=8、8<<3=64 → 64+64=128`→**128**；Z7 `相邻位交换 0b1011→0b0111=7、0b1100→0b1100=12 → 82`→**82**；Z8 `0..15 中恰有 2 个 1 的数：C(4,2)=6 个、范围 0..15 → 75`→**75**；Z9 `位打包 (9<<4)|5=149 → 解包高 9、低 5 → 95`→**95**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r29_bitwise_advanced_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r29/Z1_subset_enumeration.man", 48),
+        ("b19r29/Z2_gray_code.man", 126),
+        ("b19r29/Z3_hamming_distance.man", 63),
+        ("b19r29/Z4_highest_bit.man", 124),
+        ("b19r29/Z5_bitmask_flags.man", 21),
+        ("b19r29/Z6_shift_chain.man", 128),
+        ("b19r29/Z7_swap_adjacent_bits.man", 82),
+        ("b19r29/Z8_fixed_popcount.man", 75),
+        ("b19r29/Z9_bit_pack_unpack.man", 95),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：位运算进阶运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH195_BITWISE_ADVANCED cases={} opt_levels=4",
+        cases.len()
+    );
+}

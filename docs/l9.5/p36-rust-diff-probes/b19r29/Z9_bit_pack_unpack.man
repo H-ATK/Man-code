@@ -1,0 +1,10 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let packed: i64 = (9i64 << 4i64) | 5i64
+    let hi: i64 = packed >> 4i64
+    let lo: i64 = packed & 15i64
+    return hi * 10i64 + lo
+}

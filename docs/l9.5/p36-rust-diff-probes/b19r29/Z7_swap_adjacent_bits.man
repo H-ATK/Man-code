@@ -1,0 +1,12 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn swap2(x: i64) i64 {
+    let hi: i64 = (x & 170i64) >> 1i64
+    let lo: i64 = (x & 85i64) << 1i64
+    return hi | lo
+}
+fn main() i64 {
+    return swap2(11i64) * 10i64 + swap2(12i64)
+}

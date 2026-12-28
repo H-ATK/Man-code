@@ -1,0 +1,27 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let read: i64 = 1i64
+    let write: i64 = 2i64
+    let exec: i64 = 4i64
+    let mut yes: i64 = 0i64
+    let mut no: i64 = 0i64
+    if 5i64 & read != 0i64 {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    if 5i64 & write != 0i64 {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    if 7i64 & exec != 0i64 {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    return yes * 10i64 + no
+}

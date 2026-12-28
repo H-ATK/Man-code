@@ -1,0 +1,26 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: [i64; 3] = [1i64, 2i64, 3i64]
+    let mut mask: i64 = 0i64
+    let mut odd: i64 = 0i64
+    let mut total: i64 = 0i64
+    while mask < 8i64 {
+        let mut s: i64 = 0i64
+        let mut i: i64 = 0i64
+        while i < 3i64 {
+            if (mask >> i) & 1i64 == 1i64 {
+                s = s + a[i as usize]
+            }
+            i = i + 1i64
+        }
+        if s % 2i64 == 1i64 {
+            odd = odd + 1i64
+        }
+        total = total + 1i64
+        mask = mask + 1i64
+    }
+    return odd * 10i64 + total
+}
