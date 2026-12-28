@@ -1,0 +1,60 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let s: String = string_from("(()())")
+    let n: usize = string_len(s)
+    let mut st: Vec<char> = vec_new()
+    let mut ok: bool = true
+    let mut i: usize = 0usize
+    while i < n {
+        if str_eq(&s[i..i + 1usize], "(") {
+            vec_push(st, '(')
+        } else {
+            if vec_len(st) == 0usize {
+                ok = false
+            } else {
+                let x: char = vec_pop(st)
+                if x != '(' {
+                    ok = false
+                }
+            }
+        }
+        i = i + 1usize
+    }
+    if vec_len(st) != 0usize {
+        ok = false
+    }
+    let mut score: i64 = 0i64
+    if ok {
+        score = score + 10i64
+    }
+    let s2: String = string_from("(()")
+    let n2: usize = string_len(s2)
+    let mut st2: Vec<char> = vec_new()
+    let mut ok2: bool = true
+    let mut i2: usize = 0usize
+    while i2 < n2 {
+        if str_eq(&s2[i2..i2 + 1usize], "(") {
+            vec_push(st2, '(')
+        } else {
+            if vec_len(st2) == 0usize {
+                ok2 = false
+            } else {
+                let x: char = vec_pop(st2)
+                if x != '(' {
+                    ok2 = false
+                }
+            }
+        }
+        i2 = i2 + 1usize
+    }
+    if vec_len(st2) != 0usize {
+        ok2 = false
+    }
+    if ok2 {
+        score = score + 5i64
+    }
+    return score
+}

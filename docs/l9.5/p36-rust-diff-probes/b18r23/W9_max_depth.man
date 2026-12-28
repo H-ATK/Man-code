@@ -1,0 +1,37 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let s: String = string_from("(()(()))")
+    let n: usize = string_len(s)
+    let mut st: Vec<char> = vec_new()
+    let mut maxd: i64 = 0i64
+    let mut ok: bool = true
+    let mut i: usize = 0usize
+    while i < n {
+        if str_eq(&s[i..i + 1usize], "(") {
+            vec_push(st, '(')
+            if vec_len(st) as i64 > maxd {
+                maxd = vec_len(st) as i64
+            }
+        } else {
+            if vec_len(st) == 0usize {
+                ok = false
+            } else {
+                let x: char = vec_pop(st)
+                if x != '(' {
+                    ok = false
+                }
+            }
+        }
+        i = i + 1usize
+    }
+    if !ok {
+        return 99i64
+    }
+    if vec_len(st) != 0usize {
+        return 98i64
+    }
+    return maxd
+}

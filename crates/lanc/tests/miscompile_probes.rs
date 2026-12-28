@@ -7139,3 +7139,45 @@ fn b18_r22_string_algorithms_opt_levels() {
         cases.len()
     );
 }
+
+/// B18-R23（B18 第二十三轮；GAP-25/GL-11j 错编译检测体系化（批 150；栈/队列（Vec 实现）4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r23；exit code=返回值低 8 位）：
+/// W1 push/pop→**32**；W2 括号匹配（`&s[i..i+1]` 切片遍历；`(()())` 真 +10；`(()` 假）→**10**；
+/// W3 双栈队列（b 空才转移；1,2,3→enq4）→deq 1 与 2 → **12**；W4 环形队列 cap4 回绕（1..4 入，出 1,2，入 5,6，出 3,4,5,6）→**41**；
+/// W5 栈反转 Vec →5*10+1→**51**；W6 最小栈两栈（min 2、pop 后 3）→**23**；W7 RPN 求值 `[3,4,+,2,*]`→**14**；
+/// W8 十进制→二进制入栈（13=1101）位数和→**3**；W9 括号最大深度 `(()(()))`→**3**。
+/// 记录：`Vec<i64>`/`Vec<char>` 栈；`vec_len(st)-1usize` 栈顶；双栈队列需「b 空才转移」；`[i64;4]` 环形队列 `%4` 回绕；
+/// 未读局部变量 → **W-UNUSED-VARIABLE**（`e1/e2` 被使用后可消除）；括号扫描用 `&s[i..i+1]`（`string_pop` 从尾取需注意方向）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r23_stack_queue_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r23/W1_stack_push_pop.man", 32),
+        ("b18r23/W2_brackets_stack.man", 10),
+        ("b18r23/W3_queue_two_stacks.man", 12),
+        ("b18r23/W4_ring_queue.man", 41),
+        ("b18r23/W5_stack_reverse.man", 51),
+        ("b18r23/W6_min_stack.man", 23),
+        ("b18r23/W7_rpn_eval.man", 14),
+        ("b18r23/W8_binary_stack.man", 3),
+        ("b18r23/W9_max_depth.man", 3),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：栈/队列运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B18_BATCH150_STACK_QUEUE cases={} opt_levels=4",
+        cases.len()
+    );
+}

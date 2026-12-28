@@ -1,0 +1,36 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut vals: Vec<i64> = vec_new()
+    let mut mins: Vec<i64> = vec_new()
+    vec_push(vals, 5i64)
+    vec_push(mins, 5i64)
+    let mut m: i64 = 3i64
+    if m > mins[vec_len(mins) - 1usize] {
+        m = mins[vec_len(mins) - 1usize]
+    }
+    vec_push(vals, 3i64)
+    vec_push(mins, m)
+    let mut m2: i64 = 4i64
+    if m2 > mins[vec_len(mins) - 1usize] {
+        m2 = mins[vec_len(mins) - 1usize]
+    }
+    vec_push(vals, 4i64)
+    vec_push(mins, m2)
+    let mut m3: i64 = 2i64
+    if m3 > mins[vec_len(mins) - 1usize] {
+        m3 = mins[vec_len(mins) - 1usize]
+    }
+    vec_push(vals, 2i64)
+    vec_push(mins, m3)
+    let min1: i64 = mins[vec_len(mins) - 1usize]
+    let p1: i64 = vec_pop(vals)
+    let q1: i64 = vec_pop(mins)
+    let min2: i64 = mins[vec_len(mins) - 1usize]
+    if p1 != 2i64 || q1 != 2i64 {
+        return 99i64
+    }
+    return min1 * 10i64 + min2
+}

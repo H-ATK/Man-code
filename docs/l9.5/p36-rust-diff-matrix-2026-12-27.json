@@ -970,6 +970,10 @@
     "r220": [
       "**B18-R22（R220；GAP-25/GL-11j 批 149：字符串算法（反转/回文/KMP/变位词/旋转））**：V1→5；V2→11；V3→25；V4→4；V5→5；V6→11；V7→4；V8→31；V9→61（9 形×4 O 级、stderr 空）；记录：`string_pop(s)` 循环（**须 `let mut s`**）+ `string_push_char` 构建；`string_eq(String,String)` / `str_eq(&String, &str)` 比较；**`&s[i..i+1usize]` 单字符切片**（KMP 前缀函数用）；`Vec<char>` + `vec_sort` + 下标比较（anagram/字符集）；`string_from(&str)` + `string_push_str` 拼接；`s[2..6]` 切片；char `==` 比较、`||` 元音判定；限制：**`string_pop` 第一参须 `let mut s`**（非 mut → E-TYPE-MISMATCH）；`string_push_char`/`string_push_str` 同理须 mut；KMP 用 `&s[i..i+1usize]` 切片比较（非 char_at 内建）；字符串按字节/ASCII 处理（未测多字节 UTF-8）",
       "新 `miscompile_probes::b18_r22_string_algorithms_opt_levels`；`miscompile_probes` 165→**166/166**；探针 `b18r22/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2091→**2092**；矩阵 129 行不变"
+    ],
+    "r221": [
+      "**B18-R23（R221；GAP-25/GL-11j 批 150：栈/队列（Vec 实现；括号匹配/双栈队列/环形队列/RPN/最小栈））**：W1→32；W2→10；W3→12；W4→41；W5→51；W6→23；W7→14；W8→3；W9→3（9 形×4 O 级、stderr 空）；记录：`Vec<i64>`/`Vec<char>` 栈：`vec_push`/`vec_pop`/`vec_len`；栈顶 `st[vec_len(st)-1usize]`；双栈队列需「b 空才转移」；`&s[i..i+1]` 切片遍历括号；环形队列 `[i64;4]` + head/tail/cnt + `%4` 回绕；cap4 满后回绕；最小栈用 vals/min 两并行栈；RPN 求值（负数编码运算符 -1=+、-2=*）；栈反转 Vec、十进制→二进制入栈；限制：未读局部变量 → **W-UNUSED-VARIABLE**（`e1/e2` 被使用后消除）；`string_pop` 从尾部取字符，按原序扫描用 `&s[i..i+1]` 切片；环形队列满/空未做溢出保护（本批容量 4 界内）",
+      "新 `miscompile_probes::b18_r23_stack_queue_opt_levels`；`miscompile_probes` 166→**167/167**；探针 `b18r23/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2092→**2093**；矩阵 129 行不变"
     ]
   },
   "rows": [

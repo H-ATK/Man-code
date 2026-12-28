@@ -1,0 +1,17 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut n: i64 = 13i64
+    let mut st: Vec<i64> = vec_new()
+    while n > 0i64 {
+        vec_push(st, n % 2i64)
+        n = n / 2i64
+    }
+    let mut s: i64 = 0i64
+    while vec_len(st) > 0usize {
+        s = s + vec_pop(st)
+    }
+    return s
+}

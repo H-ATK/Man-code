@@ -1,0 +1,48 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut buf: [i64; 4] = [0i64, 0i64, 0i64, 0i64]
+    let mut head: i64 = 0i64
+    let mut tail: i64 = 0i64
+    let mut cnt: i64 = 0i64
+    let mut i: i64 = 1i64
+    while i <= 4i64 {
+        buf[tail as usize] = i
+        tail = (tail + 1i64) % 4i64
+        cnt = cnt + 1i64
+        i = i + 1i64
+    }
+    let d1: i64 = buf[head as usize]
+    head = (head + 1i64) % 4i64
+    cnt = cnt - 1i64
+    let d2: i64 = buf[head as usize]
+    head = (head + 1i64) % 4i64
+    cnt = cnt - 1i64
+    buf[tail as usize] = 5i64
+    tail = (tail + 1i64) % 4i64
+    cnt = cnt + 1i64
+    buf[tail as usize] = 6i64
+    tail = (tail + 1i64) % 4i64
+    cnt = cnt + 1i64
+    let e1: i64 = buf[head as usize]
+    head = (head + 1i64) % 4i64
+    cnt = cnt - 1i64
+    let e2: i64 = buf[head as usize]
+    head = (head + 1i64) % 4i64
+    cnt = cnt - 1i64
+    if e1 != 3i64 || e2 != 4i64 {
+        return 98i64
+    }
+    let e3: i64 = buf[head as usize]
+    head = (head + 1i64) % 4i64
+    cnt = cnt - 1i64
+    let e4: i64 = buf[head as usize]
+    head = (head + 1i64) % 4i64
+    cnt = cnt - 1i64
+    if cnt != 0i64 {
+        return 99i64
+    }
+    return (d1 + d2) * 10i64 + e3 + e4
+}

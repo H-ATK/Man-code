@@ -1,0 +1,25 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let toks: [i64; 5] = [3i64, 4i64, -1i64, 2i64, -2i64]
+    let mut st: Vec<i64> = vec_new()
+    let mut i: i64 = 0i64
+    while i < 5i64 {
+        let t: i64 = toks[i as usize]
+        if t >= 0i64 {
+            vec_push(st, t)
+        } else {
+            let b: i64 = vec_pop(st)
+            let a: i64 = vec_pop(st)
+            if t == -1i64 {
+                vec_push(st, a + b)
+            } else {
+                vec_push(st, a * b)
+            }
+        }
+        i = i + 1i64
+    }
+    return vec_pop(st)
+}

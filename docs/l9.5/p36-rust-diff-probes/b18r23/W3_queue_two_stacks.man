@@ -1,0 +1,23 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut a: Vec<i64> = vec_new()
+    let mut b: Vec<i64> = vec_new()
+    vec_push(a, 1i64)
+    vec_push(a, 2i64)
+    vec_push(a, 3i64)
+    while vec_len(a) > 0usize {
+        vec_push(b, vec_pop(a))
+    }
+    let x1: i64 = vec_pop(b)
+    vec_push(a, 4i64)
+    if vec_len(b) == 0usize {
+        while vec_len(a) > 0usize {
+            vec_push(b, vec_pop(a))
+        }
+    }
+    let x2: i64 = vec_pop(b)
+    return x1 * 10i64 + x2
+}
