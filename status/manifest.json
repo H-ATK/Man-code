@@ -40,7 +40,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B15 4/40（D413；B14 40/40 收口）；**R1 OC-5 探测；R2 批 53 嵌套容器 4 O（b15r2/；69/69）；R3 批 54 Result 路径 4 O（b15r3/；70/70）；R4 批 55 Box 组合 4 O（b15r4/；miscompile 71/71；矩阵 r126；tests 1995）**；M1 非竞争切片 SL/OC 全条已落（call_once/once_get）；未落：真竞争/QEMU、OC-5 自动测试、SL-2 一般 borrow、性能数字；不关闭 GL-04c；不称 M1 完成/安全/多核；CI R15–R26/R28/R30–R32/R34 success、R10–R14 failure 保留、R27/R29/R33/R35/R36/R38/R39 in_progress；锁 busy 全量门未跑；B14 0/40、B15 0/4；D398 待用户；下一步：回填 CI、多核/QEMU、SL-2、GL-11j 批 56+、锁窗口全量门、Lead verify",
+    "mainline": "B15 4/40（D413；B14 40/40 收口）；R1 OC-5 探测；R2 批 53 嵌套容器（b15r2/；69/69）；R3 批 54 Result 路径（b15r3/；70/70）；R4 批 55 Box 组合（b15r4/；miscompile 71/71；矩阵 r126；tests 1995）；M1 非竞争切片 SL/OC 全条已落（call_once/once_get）；未落：真竞争/QEMU、OC-5 自动测试、SL-2 一般 borrow、性能数字；不关闭 GL-04c；不称 M1 完成/安全/多核；锁 busy 全量门未跑；B14 0/40、B15 0/4；D398 待用户；下一步：回填 CI、多核/QEMU、SL-2、GL-11j 批 56+、锁窗口全量门、Lead verify",
     "gate_l": "task-114/115 已交；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1 限定）；B10/B11 复核待",
     "docs": "task-113/116/117/126/128/135–139 已验收；B5 教程 v0.3.3；R-03 修待 verify",
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
@@ -402,7 +402,7 @@
     "current_round": 40,
     "ledger": "docs/l9.5/mainline-40-rounds-2026-12-28-b14.md",
     "report": "docs/l9.5/b14-final-2026-12-29.md",
-    "ci_backfill": "B14-R1–R4/R8/R9/R15–R26/R28 success；R10–R14 Windows step13 failure（BI 漂移；保留）；R27/R29–R39 in_progress；R5–R7/R22/R37/R40 docs-only skip",
+    "ci_backfill": "B14-R1–R4/R8/R9/R15–R26/R28/R30–R34 success；R10–R14 Windows step13 failure（BI 漂移；保留）；**R35 主提交 1336f02f failure（探针缺失；linux-full+windows；保留不追溯；补提交 19b3afc2 CI in_progress）**；R27/R29/R35–R36/R38–R39 in_progress；R5–R7/R22/R37/R40 docs-only skip",
     "paused_by_user": false,
     "bi_block_sha256": "58cd568f9d7941095e5550511c79bbdb0454f3003c2e8bc159e159f5a3cf5194"
   },
@@ -423,6 +423,6 @@
     "current_round": 4,
     "ledger": "docs/l9.5/mainline-40-rounds-2026-12-29-b15.md",
     "report": "docs/l9.5/b15-r4-box-combinations-opt-levels-2026-12-29.md",
-    "state": "B15 4/40——R1 OC-5 探测；R2 批 53 嵌套容器 4 O（69/69）；R3 批 54 Result 路径 4 O（70/70）；R4 批 55 Box 组合 4 O（miscompile 71/71；矩阵 r126）；tests 1995；CI R15–R26/R28/R30–R32/R34 success、R10–R14 failure 保留、R27/R29/R33/R35/R36/R38/R39 in_progress；锁 busy 全量门未跑；B15 不称 clean；不关闭 GL-04c"
+    "state": "B15 4/40——R1 OC-5 探测；R2–R4 批 53–55（69/70/71；矩阵 r124–r126）；tests 1995；CI R15–R26/R28/R30–R34 success、R10–R14/R35主 failure 保留（R35 探针缺失；补 19b3afc2 in_progress）、R27/R29/R35–R36/R38–R39 in_progress；锁 busy 全量门未跑；B15 不称 clean；不关闭 GL-04c"
   }
 }

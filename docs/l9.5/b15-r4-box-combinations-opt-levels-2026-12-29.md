@@ -32,3 +32,8 @@
 - 本轮 `--only` 显式列表**含全部 8 个 `.man` + README**（`git show --stat` 核）。
 - 不动 IR-83（OPEN）；矩阵行 129 不变；borrow 179；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）。
 - **下一步（B15-R5+）**：回填 CI；**多核/QEMU 真竞争实测**（如可行）；**SL-2 一般 borrow**（P-384；待 Lead）；GL-11j 批 56+；锁窗口全量门；交 Lead/task-147 独立 verify；D398 等用户项。
+
+
+## CI 更正/补记（B15-R4 轮内查询）——**B14-R35 主提交 CI failure（探针缺失）；已由补提交 `19b3afc2` 修复（CI 待回填）**
+- 新确认 success：**R33 `cc310a54`、R34 `a4687450`**；**R35 主提交 `1336f02f` → failure（linux-full + windows；arm/ubuntu success）**：`b14_r35_bitwise_shift_opt_levels` panic「归档探针缺失 … b14r35/B1_and_or_xor.man」——因 R35 主提交漏 9 个探针 `.man`（P-401）；**非代码缺陷、非 BI**。
+- R35 补提交 **`19b3afc2`**（9 个 `.man`，HEAD 已核 `b14r35/` 10 文件齐）CI **in_progress**（run 52279894954）；**failure 保留不追溯、不重跑**；待补提交 CI 回填（预期绿）。教训：`--only` 列表须含全部新文件（R36/R38/R39/B15-R2/R3/R4 已核 `git ls-tree`）。
