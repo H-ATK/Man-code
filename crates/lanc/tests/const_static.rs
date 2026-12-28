@@ -1430,3 +1430,28 @@ fn gl04c_m1_once_get() {
         "guard 内 once_get 应被 SL-3 拒：{stderr}"
     );
 }
+
+// ---------------------------------------------------------------- GL-04c M1（B14-R34 第十八刀；task-147）：`once_get` 聚合 T（tuple/struct）——`fence acquire`+load；Some/None tag
+/// GL-04c M1 第十八刀（B14-R34；task-147）：**聚合 T 的 `once_get`**——emit OnceGet 对非标量 T 走 `fence acquire` + 普通 `load <T>`（R26 同语义；LLVM 原子 load 不支持聚合）；`Option<T>` 槽：tag@0 = SomeIdx / NoneIdx；payload@offset；match `Option::Some(t)`/`Option::None`。
+/// 实测：`Once<(i64,i64)>`：call_once 前 once_get → None（0）、后 → Some((3,4))（t.0+t.1=7）；`Once<Pt>`：前 None、后 Some(Pt(3,4))（p.x+p.y=7）；4 O 级 exit 0；IR 含 `fence acquire` 与 `store i32 0`/`store i32 1`（tag）。
+/// 未做：真竞争/多核/QEMU 实测；OC-5；SL-2 一般 borrow；不关闭 GL-04c；不称安全；不新开 IR/P0；不预判 v57。
+#[test]
+fn gl04c_m1_once_get_aggregate() {
+    let hdr = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct Pt {\n    x: i64,\n    y: i64\n}\nstatic O: Once<(i64, i64)> = once_new()\nstatic P: Once<Pt> = once_new()\nfn init() (i64, i64) {\n    return (3i64, 4i64)\n}\nfn initp() Pt {\n    return Pt(3i64, 4i64)\n}\n";
+    let src_body = "fn main() i64 {\n    let a: i64 = match once_get(&*O) {\n        Option::Some(t) => t.0 + t.1,\n        Option::None => 0i64,\n    }\n    if a != 0i64 { return 1i64 }\n    let b: (i64, i64) = call_once(&*O, init)\n    let c: i64 = match once_get(&*O) {\n        Option::Some(t) => t.0 + t.1,\n        Option::None => 0i64,\n    }\n    if c != 7i64 { return 2i64 }\n    if b.0 != 3i64 { return 3i64 }\n    let d: i64 = match once_get(&*P) {\n        Option::Some(p) => p.x + p.y,\n        Option::None => 0i64,\n    }\n    if d != 0i64 { return 4i64 }\n    let e: Pt = call_once(&*P, initp)\n    let f: i64 = match once_get(&*P) {\n        Option::Some(p) => p.x + p.y,\n        Option::None => 0i64,\n    }\n    if f != 7i64 { return 5i64 }\n    if e.x != 3i64 { return 6i64 }\n    return 0i64\n}\n";
+    let src = source(
+        "gl04c_m1_once_get_aggregate.man",
+        &format!("{hdr}{src_body}"),
+    );
+    let (ok, stderr) = compile(&["--run"], &src);
+    assert!(
+        ok,
+        "聚合 once_get（tuple/struct）应 --run（exit 0）：{stderr}"
+    );
+    let (ok, ir) = compile_stdout(&["--emit-ir"], &src);
+    assert!(ok, "聚合 once_get --emit-ir 应成功：{ir}");
+    assert!(
+        ir.contains("fence acquire") && ir.contains("store i32 0") && ir.contains("store i32 1"),
+        "聚合 once_get 应含 fence acquire 与 Some/None tag 写：{ir}"
+    );
+}

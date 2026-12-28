@@ -334,3 +334,12 @@
 - CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R32 in_progress；R33 待回填；门：锁 busy → 全量门未跑；不称 clean；clean 0/33。
 - 状态：**B14 33/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B14-R34+）：回填 R27–R33 CI；M1 验收矩阵 v3；多核/QEMU 真竞争验证；OC-5；聚合 once_get 单测；锁窗口全量门；交 Lead 独立 verify。
+| B14-R34 | 2026-12-29 | **task-147 GL-04c M1 第十八刀：`once_get` 聚合 T（tuple/struct）单测（test-only）**：`b14-r34-gl04c-m1-once-get-aggregate-2026-12-28.md`——新 `const_static::gl04c_m1_once_get_aggregate`：`Once<(i64,i64)>` / `Once<Pt>` 前 None→0、后 Some(3,4)（t.0+t.1=7 / p.x+p.y=7）；4 O 级 exit 0；IR `fence acquire` + `store i32 0`/`store i32 1`（Some/None tag）；const_static **23 passed**（17 M1）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；tests 1987→**1988**；evidence OK（129/1992/6/1986/1988）；**未做：多核/QEMU 实测、OC-5、SL-2 一般 borrow、E-STATIC-NOT-SYNC 负例、性能数字**；**CI：R15–R26 success；R27–R33 in_progress；R34 待回填**；锁 busy 全量门未跑；不关闭 GL-04c；B14 34/40 | const_static 23 passed；clippy 0；contract-bi PASS；tests 1988；evidence OK（129/1992/6/1986/1988）；borrow 179；矩阵 129 不变；R-12 11/11 | **CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R33 in_progress；R34 本轮 push 待回填**；全量门未跑（锁 busy） | `b14-r34-gl04c-m1-once-get-aggregate-2026-12-28.md` |
+
+## B14-R34（2026-12-29，B14 第三十四轮；task-147 GL-04c M1 第十八刀：once_get 聚合 T 单测；test-only）
+- 报告 `b14-r34-gl04c-m1-once-get-aggregate-2026-12-28.md`；**test-only**：新 `const_static::gl04c_m1_once_get_aggregate`——`Once<(i64,i64)>`/`Once<Pt>`：once_get 前 None→0、call_once 后 Some(3,4)（t.0+t.1=7 / p.x+p.y=7）；4 O 级 exit 0；IR `fence acquire` + `store i32 0`/`store i32 1`（Some/None tag）。
+- 结果：const_static **23 passed**（17 M1）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；tests 1987→**1988**；evidence OK（129/1992/6/1986/1988）；borrow 179；矩阵 129 不变；R-12 11/11。
+- **未做（M1 仍进行中；不关闭 GL-04c）**：真竞争/多核/QEMU 实测（不称多核安全）；OC-5 panic；SL-2 一般 borrow（P-384）；E-STATIC-NOT-SYNC 负例；性能数字；CS 单独负例；Option 其它形态未测。
+- CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R33 in_progress；R34 待回填；门：锁 busy → 全量门未跑；不称 clean；clean 0/34。
+- 状态：**B14 34/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B14-R35+）：回填 R27–R34 CI；M1 验收矩阵 v3；多核/QEMU 真竞争验证；OC-5；锁窗口全量门；交 Lead 独立 verify。

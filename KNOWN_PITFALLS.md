@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-400（B14-R34，task-147 GL-04c M1 第十八刀：once_get 聚合 T 单测；test-only；B14 34/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b14-r34-gl04c-m1-once-get-aggregate-2026-12-28.md`。
+- **改动（test-only）**：新 `const_static::gl04c_m1_once_get_aggregate`：`Once<(i64,i64)>`（tuple）与 `Once<Pt>`（struct）：`once_get` 前 → `Option::None`（match→0）；`call_once` 后 → `Option::Some((3,4))` / `Some(Pt(3,4))`（t.0+t.1=7 / p.x+p.y=7）；4 O 级 exit 0；IR 含 `fence acquire`（聚合 payload 读）与 `store i32 0`/`store i32 1`（SomeIdx/NoneIdx tag 写）。
+- 验证 R33 OnceGet emit 聚合分支（`fence acquire` + 普通 `load <T>`；R26 同语义）正确。
+- **测试**：const_static **23 passed**（17 M1）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；tests 1987→**1988**；evidence OK（129/1992/6/1986/1988）
+- **未做（M1 仍进行中；不关闭 GL-04c）**：真竞争/多核/QEMU 实测（不称多核安全）；OC-5 panic；SL-2 一般 borrow（P-384）；E-STATIC-NOT-SYNC 负例；性能数字；CS 单独负例；Option 其它形态/嵌套未测。
+- CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R33 in_progress；R34 待回填；门：锁 busy → 全量门未跑；不称 clean；clean 0/34。
+- 状态：**B14 34/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 R27–R34 CI；M1 验收矩阵 v3；多核/QEMU 真竞争验证；OC-5；锁窗口全量门；交 Lead 独立 verify。
+- **位置/证据**：`crates/lanc/tests/const_static.rs`、`docs/l9.5/b14-r34-gl04c-m1-once-get-aggregate-2026-12-28.md`、B14 台账 R34、P-400、21 §636。
+
 ## P-399（B14-R33，task-147 GL-04c M1 第十七刀：`once_get(&ONCE) -> Option<T>` 实现（OC-2/OC-4）；代码轮；B14 33/40；**BI 已 Sync sha 58cd568f…**；未关闭 GL-04c）
 - **报告** `docs/l9.5/b14-r33-gl04c-m1-once-get-2026-12-28.md`；矩阵更新 `gl-04c-m1-acceptance-status-2026-12-29.md` R33 节。
 - **关键更正**：**`Option<T>` 是内建泛型枚举**（`Option::Some(x)`/`Option::None`；`Option<i64>` 等既有）——R22/R31「无 Option 语言类型」判断**有误**；据此 R33 实现 `once_get`。
