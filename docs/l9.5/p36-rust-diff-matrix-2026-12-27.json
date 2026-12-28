@@ -1226,6 +1226,10 @@
     "r284": [
       "**B20-R8（R284；GAP-25/GL-11j 批 213：区间算法与扫描线（合并/插入/覆盖长度/区间交集/会议室/最大重叠/去重叠/射气球/划分字母区间））**：I1→40；I2→27；I3→92；I4→71；I5→21；I6→34；I7→12；I8→24；I9→54（9 形×4 O 级、stderr 空）；记录：区间端点数组排序（冒泡按 start / 按 end）；合并 `if s[i] <= ce { if e[i] > ce { ce=e[i] } }`；双指针区间交集（`lo=max(as,bs), hi=min(ae,be)`，按右端点推进）；扫描线/逐起点计数最大重叠；按 end 贪心去重叠/射气球；`string_from`+`string_remove(s,0)` 取 char 码；`last[128]` 最后出现表 + `end=max(end,last[c])` 划分字母区间；限制：区间 2–4 个、端点小整数；未测负坐标/大数；未测区间树/线段树扫描线；未测流式输入；划分字母仅 1 个串、小写；未测半开区间差异；输入写死",
       "新 `miscompile_probes::b20_r8_intervals_sweep_line_opt_levels`；`miscompile_probes` 229→**230/230**；探针 `b20r8/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2155→**2156**；矩阵 129 行不变"
+    ],
+    "r285": [
+      "**B20-R9（R285；GAP-25/GL-11j 批 214：排列组合与枚举（next_permutation/全排列/组合枚举/子集和/去重排列/组合总和/第 k 排列/字典序排名/排列数））**：P1→101；P2→52；P3→160；P4→36；P5→30；P6→24；P7→10；P8→45；P9→64（9 形×4 O 级、stderr 空）；记录：手写 `next_permutation(a: &mut [i64], n)`（找下降点→找后继→交换→反转后缀）；全排列枚举并拼数；双重循环组合 C(n,k)；位掩码子集枚举 `1<<n`；去重排列靠 next_permutation 自然去重；递归组合总和（`go(i, rem, ...)` 可重复选）；nextp k-1 次取第 k 排列；nextp 枚举求字典序排名；A(5,2) 有序对枚举；限制：n=3–5；值 0..7；未测大 n（阶乘爆炸）；未测重复元素组合（除 P5）；未测回溯剪枝/大组合和；未测模大数；输入写死",
+      "新 `miscompile_probes::b20_r9_permutations_combinations_opt_levels`；`miscompile_probes` 230→**231/231**；探针 `b20r9/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2156→**2157**；矩阵 129 行不变"
     ]
   },
   "rows": [

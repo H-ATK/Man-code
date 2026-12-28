@@ -9572,3 +9572,40 @@ fn b20_r8_intervals_sweep_line_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R9（B20 第九轮；GAP-25/GL-11j 错编译检测体系化（批 214；排列组合与枚举（next_permutation/全排列/组合枚举/子集和/去重排列/组合总和/第 k 排列/字典序排名/排列数） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r9；exit code=返回值低 8 位）：
+/// P1 `next_permutation [1,2,3] → [1,3,2] → [2,1,3]；(132*100+213)%256=101`→**101**；P2 `全排列 [1,2,3]：6 个、拼数和 1332 → %256=52`→**52**；P3 `C(5,2) 枚举：10 对、对和总和 60 → 160`→**160**；P4 `子集和 [1,2,3,4] target 5：{1,4}、{2,3} 共 2 个 / 16 子集 → 36`→**36**；P5 `去重排列 [0,0,1]：next_permutation 枚举得 3 个（001/010/100）→ 30`→**30**；P6 `组合总和 [2,3,6,7] target 7 → [7]、[2,2,3] 共 2 解、总长 4 → 24`→**24**；P7 `第 9 个排列（n=4）：2314 → %256=10`→**10**；P8 `字典序排名 [2,3,1]=4、[3,1,2]=5 → 45`→**45**；P9 `排列数 A(5,2)=20、和 120 → (20*10+120)%256=64`→**64**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r9_permutations_combinations_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r9/P1_next_permutation.man", 101),
+        ("b20r9/P2_all_permutations.man", 52),
+        ("b20r9/P3_combinations.man", 160),
+        ("b20r9/P4_subset_sum.man", 36),
+        ("b20r9/P5_unique_permutations.man", 30),
+        ("b20r9/P6_combination_sum.man", 24),
+        ("b20r9/P7_kth_permutation.man", 10),
+        ("b20r9/P8_permutation_rank.man", 45),
+        ("b20r9/P9_arrangements.man", 64),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：排列组合与枚举运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH214_PERMUTATIONS_COMBINATIONS cases={} opt_levels=4",
+        cases.len()
+    );
+}

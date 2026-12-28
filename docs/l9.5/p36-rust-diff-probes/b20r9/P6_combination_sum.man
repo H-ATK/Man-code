@@ -1,0 +1,26 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn go(i: usize, rem: i64, cur: i64, c: &[i64], cnt: &mut i64, lens: &mut i64) {
+    if rem == 0i64 {
+        *cnt = *cnt + 1i64
+        *lens = *lens + cur
+        return
+    }
+    if i >= 4usize || rem < 0i64 {
+        return
+    }
+    let mut k: i64 = 0i64
+    while k * c[i] <= rem {
+        go(i + 1usize, rem - k * c[i], cur + k, c, cnt, lens)
+        k = k + 1i64
+    }
+}
+fn main() i64 {
+    let cand: [i64; 4] = [2i64, 3i64, 6i64, 7i64]
+    let mut cnt: i64 = 0i64
+    let mut lens: i64 = 0i64
+    go(0usize, 7i64, 0i64, &cand, &mut cnt, &mut lens)
+    return cnt * 10i64 + lens
+}

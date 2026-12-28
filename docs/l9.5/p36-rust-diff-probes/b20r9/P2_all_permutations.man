@@ -1,0 +1,44 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn nextp(a: &mut [i64], n: usize) bool {
+    let mut i: i64 = (n as i64) - 2i64
+    while i >= 0i64 && a[i as usize] >= a[(i + 1i64) as usize] {
+        i = i - 1i64
+    }
+    if i < 0i64 {
+        return false
+    }
+    let mut j: i64 = (n as i64) - 1i64
+    while a[j as usize] <= a[i as usize] {
+        j = j - 1i64
+    }
+    let t: i64 = a[i as usize]
+    a[i as usize] = a[j as usize]
+    a[j as usize] = t
+    let mut l: i64 = i + 1i64
+    let mut r: i64 = (n as i64) - 1i64
+    while l < r {
+        let u: i64 = a[l as usize]
+        a[l as usize] = a[r as usize]
+        a[r as usize] = u
+        l = l + 1i64
+        r = r - 1i64
+    }
+    return true
+}
+
+fn main() i64 {
+    let mut a: [i64; 3] = [1i64, 2i64, 3i64]
+    let mut sum: i64 = 0i64
+    let mut more: i64 = 1i64
+    while more == 1i64 {
+        sum = sum + a[0] * 100i64 + a[1] * 10i64 + a[2]
+        if !nextp(&mut a, 3usize) {
+            more = 0i64
+        }
+    }
+    return sum % 256i64
+}
