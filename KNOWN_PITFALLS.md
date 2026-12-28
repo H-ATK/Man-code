@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-386（B14-R20，task-147 GL-04c M1：guard 循环体作用域 + SL-6 由 SL-3 覆盖；**test-only**；B14 20/40）
+- **报告** `docs/l9.5/b14-r20-gl04c-m1-loop-scope-sl6-2026-12-28.md`；新 `const_static::gl04c_m1_guard_loop_scope_and_sl6`。
+- **guard 作用域=所在块（循环体）**：`while i<3 { let g = spin_lock(&*L); let v = *g; i += 1 }` → 每轮 release，下轮 acquire 不死锁（exit 0）；`for k in 0..3 { ... acc += v+1 }` → acc=3；R19 `guard_depth` 按块保存/恢复对循环体正确。
+- **SL-6 由 SL-3 覆盖**：guard 存活期递归 `rec(n-1)`、跨 if 块 `hold()` 均 `E-UNSUPPORTED`（SL-3）；结合 R19 嵌套 spin_lock 负例 → guard 存活期内无法再次 spin_lock（嵌套/跨函数/递归编译期拒）；顺序 release 后再获取合法（R18）。
+- **前置发现（交 Lead/task-147）**：`once_get(&ONCE) -> Option<T>` 需 **Option 语言类型**——当前 Man 无 Option 内建类型（v2 设计签名含 Option）；call_once/once_get 实现前需定 Option 或调整返回形态。
+- 结果：const_static **15 passed**（9 M1）；clippy 0；contract-bi PASS；tests **1979**；evidence OK（129/1983/6/1977/1979）；borrow 179；矩阵 129 不变；R-12 11/11；无核心 src 改动。
+- **未做（M1 仍进行中；不关闭 GL-04c）**：SL-2 强制（P-384）；call_once/once_get（Option 前置）；ISR/CS；blocking-effect；#[no_alloc]；无 contention/多核/ARM。
+- CI：B14-R1–R4/R8/R9 4/4 success；R10–R14 Windows step13 failure（BI 漂移；保留）；R15–R19 in_progress/queued（R15 修复验证中）；R20 待回填；门：锁 busy → 全量门未跑；不称 clean。
+- 状态：**B14 20/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：确认 R15–R20 CI；call_once/once_get 前置（Option 决策）；SL-2 决策；ISR/CS/#[no_alloc]。
+- **位置/证据**：`crates/lanc/tests/const_static.rs`、`docs/l9.5/b14-r20-gl04c-m1-loop-scope-sl6-2026-12-28.md`、B14 台账 R20、P-386、21 §622。
+
 ## P-385（B14-R19，task-147 GL-04c M1 第六刀：SL-3 效果禁令（第一版）；代码轮；B14 19/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b14-r19-gl04c-m1-sl3-guard-no-call-2026-12-28.md`。
 - **改动**：`l-hir/check.rs` 新 `Checker.guard_depth`；`check_block` 保存/恢复；`HirStmt::Let` 后若 `final_ty` 是 `SpinGuard<T>` → `guard_depth += 1`；`HirExprKind::Call` 在 `guard_depth>0` 且非 `Callee::Struct(_)` → `E-UNSUPPORTED`「SpinGuard 存活期间禁止调用（SL-3：guard 内禁调用/分配/嵌套锁/CS）」；`HirExprKind::MethodCall` 同拒。

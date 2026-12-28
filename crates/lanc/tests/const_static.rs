@@ -866,3 +866,49 @@ fn gl04c_m1_sl3_guard_no_call() {
         "SL-3 正例（guard 限于函数/if 块内，块外调用）应可 --run：{stderr}"
     );
 }
+
+// ---------------------------------------------------------------- GL-04c M1（B14-R20；task-147）：guard 循环体作用域（while/for 每轮 acquire→release 不死锁）+ SL-6 重入由 SL-3 覆盖（guard 存活期调用/递归被拒）
+/// GL-04c M1（B14-R20；task-147；**test-only**）：
+/// **guard 作用域 = 所在块**：`while`/`for` 循环体内 `let g = spin_lock(&*L)` → 每轮结束（块退出）guard drop→release；下一轮重新 acquire 不死锁。实测 while 3 轮 exit 0；for 3 轮 acc=3（assert）。
+/// **SL-6（静态重入）/递归**：guard 存活期内任何调用（含递归 `rec(n-1)`、`hold()`）被 SL-3 拒绝 → E-UNSUPPORTED「SpinGuard 存活期间禁止调用（SL-3…）」；SL-3 的「guard 内禁调用」使 guard 存活期无法再次 spin_lock（嵌套/重入/递归均在编译期拒绝）→ SL-6 在当前模型下由 SL-3 覆盖（直接重入见 gl04c_m1_sl3_guard_no_call 嵌套 spin_lock 负例；递归见本测试）。
+/// 未实现/缺口：SL-2 强制（P-384 已知缺口）；call_once/once_get；ISR/CS；blocking-effect；#[no_alloc]。不关闭 GL-04c；不称安全；不新开 IR/P0；不预判 v57。
+#[test]
+fn gl04c_m1_guard_loop_scope_and_sl6() {
+    let hdr = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic L: SpinLock<u64> = spin_new(0u64)\n";
+    let loop_src = format!(
+        "{hdr}fn loops() i64 {{\n    let mut i: i64 = 0i64\n    while i < 3i64 {{\n        let g = spin_lock(&*L)\n        let v: u64 = *g\n        if v != 0u64 {{ return 1i64 }}\n        i = i + 1i64\n    }}\n    let mut acc: i64 = 0i64\n    for k in 0i64..3i64 {{\n        let g = spin_lock(&*L)\n        let v: u64 = *g\n        acc = acc + v as i64 + 1i64\n    }}\n    if acc != 3i64 {{ return 2i64 }}\n    return 0i64\n}}\nfn main() i64 {{\n    return loops()\n}}\n"
+    );
+    let src = source("gl04c_m1_guard_loop_scope.man", &loop_src);
+    let (ok, stderr) = compile(&["--run"], &src);
+    assert!(
+        ok,
+        "while/for 每轮 guard acquire→release 应可 --run（exit 0，不死锁）：{stderr}"
+    );
+
+    // SL-6：递归调用在 guard 存活期内 → 被 SL-3 拒
+    let rec = source(
+        "gl04c_m1_sl6_recursion.man",
+        &format!(
+            "{hdr}fn rec(n: i64) i64 {{\n    let g = spin_lock(&*L)\n    if n > 0i64 {{ return rec(n - 1i64) }}\n    return 0i64\n}}\nfn main() i64 {{\n    return rec(2i64)\n}}\n"
+        ),
+    );
+    let (ok, stderr) = compile(&["--check"], &rec);
+    assert!(!ok, "guard 存活期递归调用应被 SL-3 拒（SL-6 覆盖）");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("SL-3"),
+        "递归应报 E-UNSUPPORTED（SL-3）：{stderr}"
+    );
+    // guard 存活期在 if 块内调用 hold() → 被 SL-3 拒（guard 跨嵌套块存活）
+    let nested = source(
+        "gl04c_m1_sl6_nested_if_call.man",
+        &format!(
+            "{hdr}fn hold() i64 {{\n    let g = spin_lock(&*L)\n    return 0i64\n}}\nfn main() i64 {{\n    let g = spin_lock(&*L)\n    if true {{\n        let r: i64 = hold()\n        if r != 0i64 {{ return 1i64 }}\n    }}\n    return 0i64\n}}\n"
+        ),
+    );
+    let (ok, stderr) = compile(&["--check"], &nested);
+    assert!(!ok, "guard 存活期跨 if 块调用 hold() 应被 SL-3 拒");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("SL-3"),
+        "嵌套块调用应报 E-UNSUPPORTED（SL-3）：{stderr}"
+    );
+}
