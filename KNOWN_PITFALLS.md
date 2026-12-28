@@ -159,6 +159,19 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-478（B17-R25，GAP-25/GL-11j 批 114：位运算 4 O 级；**CI：B17-R15 success；B17-R12 att2 success → B17 13 轮**；**待 Lead：P-462 未决**；B17 25/40）
+- **报告** `docs/l9.5/b17-r25-bitwise-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r25/`（9 `.man` + README）；新 `miscompile_probes::b17_r25_bitwise_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：B1 `255 & 15`→15；B2 `8 | 3`→11；B3 `10 ^ 6`→12；B4 `1 << 5`→32；B5 `64 >> 2`→16；B6 `(1<<4)|(1<<2)|1`→21；B7 while 奇数计数→3；B8 `(10 >> 1) & 1`→1；B9 `0xFF & 0x0F`→15。
+- **可用**：i64 位运算 `&`/`|`/`^`/`<<`/`>>`；十六进制字面量 `0xFFi64`；while 内 `i & 1i64 == 1i64`；位提取；掩码组合。
+- **限制记录**：**按位非 `!x` 对 i64** → **E-TYPE-MISMATCH**（`!` 须 bool；位运算两侧须 i64）——无 i64 按位非；**`HashMap<String, i64>`** → **E-UNSUPPORTED**（HashMap 第一刀只支持 `HashMap<i64, i64>`；String 键/owned 值/迭代/Entry API 后续轮）。
+- **矩阵**：JSON `summary.r185` + MD `批 114`；行数 129 不变；`miscompile_probes` 129→**130/130**；tests 2055→**2056**；evidence OK（131/2060/6/2054/2056）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 23:28:18–23:30:14）**：**B17-R15 `e514b464` → success**（52320580673）；**B17-R12 att2 → success**（52318707964；att1 failure 保留：Windows QEMU choco `QEMU not found at C:\Program Files\qemu after choco install`；重跑通过）→ **B17 success 13 轮（R1、R3、R5、R6、R7、R8、R9、R10、R11-att2、R12-att2、R13、R14、R15）**；in_progress R16 `15bc6cc7`（52321195219；22:52 起 ~38min）、R17 `f8984819`（52321794196）、R18 `c5c1e2d8`（52322346513）、R19 `d1602875`（52323101149）、R20 `cbfaa564`（52323677104）、R21 `d6a08211`（52324377129）、R22 `da05e6cc`（52324908979）、R23 `d5ec377d`（52325476313）、R24 `682a6e10`（52326074866）；B17-R25 queued；B17-R4 无独立 run。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/25；不称 clean。
+- 状态：**B17 25/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462 待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步：等 Lead 对 P-462 定级；回填 CI（B17-R16–R25）；锁窗口全量门；GL-11j 批 115+；SL-2；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r25/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r25-bitwise-opt-levels-2026-12-29.md`、B17 台账 R25、P-478、21 §712。
+
 ## P-477（B17-R24，GAP-25/GL-11j 批 113：`loop` + 函数指针 4 O 级；**待 Lead：P-462 未决**；B17 24/40）
 - **报告** `docs/l9.5/b17-r24-loop-fnptr-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r24/`（9 `.man` + README）；新 `miscompile_probes::b17_r24_loop_fnptr_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：L1 loop+break→6；L2 loop+continue→9；L7 嵌套 loop→6；L9 loop 内调函数→15；L4 局部函数指针变量→7；L5 函数指针传参→7；L10 返回函数指针 `mk()`→5；L12 `apply(mul2,add3,1)`→8；L13 `apply(add3,mul2,5)`→13。

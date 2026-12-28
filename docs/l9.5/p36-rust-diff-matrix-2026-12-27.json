@@ -826,6 +826,10 @@
     "r184": [
       "**B17-R24（R184；GAP-25/GL-11j 批 113：`loop` + 函数指针 4 O 级）**：L1 loop+break→**6**；L2 loop+continue→**9**；L7 嵌套 loop→**6**；L9 loop 内调函数→**15**；L4 局部函数指针变量→**7**；L5 函数指针传参→**7**；L10 返回函数指针 `mk()`→**5**；L12 `apply(mul2,add3,1)`→**8**；L13 `apply(add3,mul2,5)`→**13**（9 形×4 O 级、stderr 空）；记录：`loop { break; continue }`、嵌套 loop、`fn(i64) -> i64` 函数指针（须写 `->`）局部/参数/返回/间接调用可用；限制：`for ..=`/match guard 不支持；`Box<List>` 递归 enum E-UNSUPPORTED；struct 字段函数指针 `o.f()` E-METHOD-NOT-FOUND；数组元素 `fs[i]()` E-RESOLVE-NOT-CALLABLE",
       "新 `miscompile_probes::b17_r24_loop_fnptr_opt_levels`；`miscompile_probes` 128→**129/129**；探针 `b17r24/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2054→**2055**；矩阵 129 行不变"
+    ],
+    "r185": [
+      "**B17-R25（R185；GAP-25/GL-11j 批 114：位运算 4 O 级）**：B1 `255 & 15`→**15**；B2 `8 | 3`→**11**；B3 `10 ^ 6`→**12**；B4 `1 << 5`→**32**；B5 `64 >> 2`→**16**；B6 `(1<<4)|(1<<2)|1`→**21**；B7 while 奇数计数→**3**；B8 `(10 >> 1) & 1`→**1**；B9 `0xFF & 0x0F`→**15**（9 形×4 O 级、stderr 空）；记录：i64 `&`/`|`/`^`/`<<`/`>>`、十六进制字面量、`i & 1 == 1`、位提取可用；限制：`!x` 对 i64 → E-TYPE-MISMATCH；`HashMap<String,i64>` → E-UNSUPPORTED（仅 HashMap<i64,i64>）",
+      "新 `miscompile_probes::b17_r25_bitwise_opt_levels`；`miscompile_probes` 129→**130/130**；探针 `b17r25/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2055→**2056**；矩阵 129 行不变"
     ]
   },
   "rows": [

@@ -244,3 +244,14 @@
 - 状态：**B17 24/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - **⚠ 未决**：P-462 缺陷候选待 Lead 定级/归族；未新开 IR/P0、未修复。
 - 下一步（B17-R25+）：等 Lead 对 P-462 定级；回填 CI（R12 att2、R15–R24）；锁窗口全量门；GL-11j 批 114+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。
+| B17-R25 | 2026-12-29 | **GAP-25/GL-11j 批 114：位运算 4 O 级**：`b17-r25-bitwise-opt-levels-2026-12-29.md`——新探针 `b17r25/`（9 `.man` + README）+ 新 `miscompile_probes::b17_r25_bitwise_opt_levels`：B1→15；B2→11；B3→12；B4→32；B5→16；B6→21；B7→3；B8→1；B9→15（9 形×4 O 级、stderr 空）；记录：i64 `&`/`|`/`^`/`<<`/`>>`、十六进制字面量、`i & 1 == 1`、位提取可用；限制：`!x` 对 i64 → E-TYPE-MISMATCH；`HashMap<String,i64>` → E-UNSUPPORTED（仅 HashMap<i64,i64>）；矩阵 JSON `summary.r185` + MD 批 114；行数 129 不变；`miscompile_probes` 129→**130/130**；tests 2055→**2056**；evidence OK（131/2060/6/2054/2056）；clippy 0；contract-bi PASS；**CI：B17-R15 `e514b464` 新 success + B17-R12 att2 success（att1 failure 保留：Windows QEMU choco）→ B17 success 13 轮（R1/R3/R5/R6/R7/R8/R9/R10/R11-att2/R12-att2/R13/R14/R15）；B17-R16–R24 in_progress**；锁 busy 全量门未跑；B17 25/40 | miscompile 130/130；clippy 0；tests 2056；evidence 131/2060/6/2054/2056；borrow 179；矩阵 129；R-12 11/11 | **CI：B17-R15 新 success + B17-R12 att2 success（B17 success 13 轮）；B17-R11/R12 att1 failure 保留；B16 6/6 success；B15 success 33 轮；R25–27 att1 failure 保留；B17-R16–R24 in_progress**；全量门未跑 | `b17-r25-bitwise-opt-levels-2026-12-29.md`；`b17r25/` |
+
+## B17-R25（2026-12-29，B17 第二十五轮；GAP-25/GL-11j 批 114：位运算 4 O 级；**CI：B17-R15 success；B17-R12 att2 success → B17 13 轮**）
+- 报告 `b17-r25-bitwise-opt-levels-2026-12-29.md`；探针 `b17r25/`（9 `.man` + README）；新 `miscompile_probes::b17_r25_bitwise_opt_levels`（9 形：15/11/12/32/16/21/3/1/15；4 O 级 stderr 空）。
+- 可用：i64 `&`/`|`/`^`/`<<`/`>>`、十六进制 `0xFFi64`、`i & 1 == 1`、位提取、掩码组合。
+- **限制**：`!x` 对 i64 → E-TYPE-MISMATCH（! 须 bool）；`HashMap<String,i64>` → E-UNSUPPORTED（HashMap 第一刀只支持 `HashMap<i64,i64>`）。
+- **CI**：**B17-R15 `e514b464` → success**（52320580673）；**B17-R12 att2 → success**（52318707964；att1 failure 保留：Windows QEMU choco；重跑通过）→ **B17 success 13 轮（R1、R3、R5、R6、R7、R8、R9、R10、R11-att2、R12-att2、R13、R14、R15）**；B17-R16–R24 in_progress。
+- 矩阵 JSON r185 + MD 批114；行数 129 不变；`miscompile_probes` 129→**130/130**；tests **2056**；evidence OK（131/2060/6/2054/2056）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- 状态：**B17 25/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462 缺陷候选待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步（B17-R26+）：等 Lead 对 P-462 定级；回填 CI（R16–R25）；锁窗口全量门；GL-11j 批 115+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。

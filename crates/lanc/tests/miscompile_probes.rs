@@ -5656,3 +5656,40 @@ fn b17_r24_loop_fnptr_opt_levels() {
     }
     println!("B17_BATCH113_LOOP_FNPTR cases={} opt_levels=4", cases.len());
 }
+
+/// B17-R25（B17 第二十五轮；GAP-25/GL-11j 错编译检测体系化（批 114；位运算 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r25；exit code=返回值低 8 位）：
+/// B1 `255 & 15`→**15**；B2 `8 | 3`→**11**；B3 `10 ^ 6`→**12**；B4 `1 << 5`→**32**；B5 `64 >> 2`→**16**；
+/// B6 `(1<<4)|(1<<2)|1`→**21**；B7 while 奇数计数→**3**；B8 `(10 >> 1) & 1`→**1**；B9 `0xFF & 0x0F`→**15**。
+/// 记录：i64 `&`/`|`/`^`/`<<`/`>>`、十六进制字面量、`i & 1 == 1`、位提取可用；
+/// 限制：`!x` 对 i64 → E-TYPE-MISMATCH（! 须 bool）；HashMap<String,i64> → E-UNSUPPORTED（仅 HashMap<i64,i64>）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r25_bitwise_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r25/B1_and.man", 15),
+        ("b17r25/B2_or.man", 11),
+        ("b17r25/B3_xor.man", 12),
+        ("b17r25/B4_shl.man", 32),
+        ("b17r25/B5_shr.man", 16),
+        ("b17r25/B6_mask.man", 21),
+        ("b17r25/B7_odd_count.man", 3),
+        ("b17r25/B8_bit_extract.man", 1),
+        ("b17r25/B9_hex.man", 15),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：位运算运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B17_BATCH114_BITWISE cases={} opt_levels=4", cases.len());
+}
