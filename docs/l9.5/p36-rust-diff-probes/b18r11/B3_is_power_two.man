@@ -1,0 +1,23 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn is_pow2(x: i64) bool {
+    if x <= 0i64 {
+        return false
+    }
+    return (x & (x - 1i64)) == 0i64
+}
+fn main() i64 {
+    let mut score: i64 = 0i64
+    if is_pow2(64i64) {
+        score = score + 10i64
+    }
+    if is_pow2(63i64) {
+        score = score + 5i64
+    }
+    if is_pow2(1i64) {
+        score = score + 1i64
+    }
+    return score
+}

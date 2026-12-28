@@ -6660,3 +6660,44 @@ fn b18_r10_recursion_memo_opt_levels() {
         cases.len()
     );
 }
+
+/// B18-R11（B18 第十一轮；GAP-25/GL-11j 错编译检测体系化（批 138；位运算/哈希算法 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r11；exit code=返回值低 8 位）：
+/// B1 popcount(0x2D)→**4**；B2 8 位反转 0xB1→**141**；B3 is_pow2（64/63/1）→**11**；B4 XOR swap 5↔9→**95**；
+/// B5 String XOR 校验（pop char）→**96**；B6 Vec 滚动哈希 `(h*31+x)%1000`→**26**；B7 `0xABCD` 低/高字节 XOR→**102**；
+/// B8 trailing zeros(0x60)→**5**；B9 LCG 5 步 `&0xFFFF` 后低 8 位→**50**。
+/// 记录：i64 `&`/`|`/`^`/`<<`/`>>`、十六进制字面量、`(x & (x-1)) == 0`、XOR 交换；`string_pop` 返回 char→`char as i64`；
+/// `vec_push`/for-in 滚动哈希；LCG 大数乘加 + `& 0xFFFF` 掩码可用。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r11_bitwise_hash_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r11/B1_popcount.man", 4),
+        ("b18r11/B2_bit_reverse.man", 141),
+        ("b18r11/B3_is_power_two.man", 11),
+        ("b18r11/B4_xor_swap.man", 95),
+        ("b18r11/B5_hash_string.man", 96),
+        ("b18r11/B6_hash_vec.man", 26),
+        ("b18r11/B7_bit_fields.man", 102),
+        ("b18r11/B8_trailing_zeros.man", 5),
+        ("b18r11/B9_lcg.man", 50),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：位运算/哈希算法运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B18_BATCH138_BITWISE_HASH cases={} opt_levels=4",
+        cases.len()
+    );
+}

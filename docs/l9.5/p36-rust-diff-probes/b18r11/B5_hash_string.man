@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("abc")
+    let mut h: i64 = 0i64
+    while string_len(s) > 0usize {
+        let c: char = string_pop(s)
+        h = h ^ (c as i64)
+    }
+    return h
+}

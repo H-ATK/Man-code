@@ -268,6 +268,17 @@
 - **B18 进度**：**B18 10/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r10/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r10-recursion-memo-opt-levels-2026-12-29.md`、B18 台账 R10、P-502、21 §737。
 
+## P-503（B18-R11，GAP-25/GL-11j 批 138：位运算/哈希算法 4 O 级；B18 11/40）
+- **报告** `docs/l9.5/b18-r11-bitwise-hash-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b18r11/`（9 `.man` + README）；新 `miscompile_probes::b18_r11_bitwise_hash_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：B1→4；B2→141；B3→11；B4→95；B5→96；B6→26；B7→102；B8→5；B9→50。
+- **可用**：i64 `&`/`|`/`^`/`<<`/`>>`；十六进制字面量 `0x2Di64`；`(x & (x - 1i64)) == 0i64` 判 2 的幂；XOR 交换两变量；`string_pop(s)` 返回 char → `char as i64`；while `string_len(s) > 0usize`；`for x in v` 滚动哈希 + `% 1000i64`；位域 `n & 0xFF`、`(n >> 8) & 0xFF`；LCG 大数乘加 + `& 0xFFFF` 掩码。
+- **注意**：移位/掩码用 i64（有符号）；未测 u32/u64 位宽（另批）；`%` 用于非负 i64 取模（负数取模语义未测）；哈希为手写简单算法（非语言内建）。
+- **矩阵**：JSON `summary.r209` + MD `批 138`；行数 129 不变；`miscompile_probes` **155/155**（154→155）；tests 2080→**2081**；evidence OK（131/2085/6/2079/2081）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 01:22–01:25）**：**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。**B18**：R1–R4 failure @ Format 步（保留；已 fmt 于 R5）；R5 `f1df03ff`（fmt 修复）、R6 `4653229c`、R7 `f4f26920`、R8 `1ad39c1c`、R9 `694d8893` in_progress；R10 `b1199c4c` queued；R11 提交后 queued。B16 6/6 success；B15 success 33 轮。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B18 不重开 P0/IR。
+- **B18 进度**：**B18 11/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r11/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r11-bitwise-hash-opt-levels-2026-12-29.md`、B18 台账 R11、P-503、21 §738。
+
 ## P-492（B17-R40 终稿，2026-12-29：**B17 40/40 收口**；GL-11j 批 90–127 + P-462 修复；停手交 Lead、不自动开 B18）
 - **终稿** `docs/l9.5/b17-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b17.md`（R1–R40）。
 - **B17 实绩**：R1–R40（38 批测轮 批 90–127 + R35 P-462 修复 + R40 终稿）；探针 **39 入套件目录 / 349 `.man` + 39 README**（b17r1–b17r34、b17r35-p462 7、b17r36–b17r39）+ 归档 b17r9-defect（2）；`miscompile_probes` 105→**144/144**（+39 个 b17 `#[test]`）；tests 2031→**2070**；矩阵 summary 数字键 125→**163**（r161–r198）/MD 批 72→**110**（批 90–127）；行 **129 不变**；evidence 131/2074/6/2068/2070；P-454…P-491 + P-492；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。
