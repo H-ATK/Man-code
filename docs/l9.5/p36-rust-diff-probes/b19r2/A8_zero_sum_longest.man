@@ -1,0 +1,30 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: [i64; 7] = [1i64, 0i64 - 1i64, 2i64, 0i64 - 2i64, 3i64, 0i64 - 3i64, 4i64]
+    let mut pre: [i64; 8] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut i: usize = 0usize
+    while i < 7usize {
+        pre[i + 1usize] = pre[i] + a[i]
+        i = i + 1usize
+    }
+    let mut best: i64 = 0i64
+    let mut zeros: i64 = 0i64
+    let mut s: usize = 0usize
+    while s < 8usize {
+        if s > 0usize && pre[s] == 0i64 {
+            zeros = zeros + 1i64
+        }
+        let mut e: usize = s + 1usize
+        while e < 8usize {
+            if pre[e] == pre[s] && (e - s) as i64 > best {
+                best = (e - s) as i64
+            }
+            e = e + 1usize
+        }
+        s = s + 1usize
+    }
+    return best * 10i64 + zeros
+}

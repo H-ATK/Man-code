@@ -1,8 +1,8 @@
 {
   "stage": "**B13 40/40 完成/自停（2026-12-27；新批）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R39 收尾审计（docs-only）；**R40 终稿/自停（`b13-final-2026-12-27.md`）**；borrow 179；探针 b13r1–b13r31；**B9 40/40、clean 36/40（D355）**；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；**CI：29 轮 4/4（R1–R33；R9 att2=P-18）；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）**；**B13 0 clean（锁全期 busy；全量门未跑；不宣称 clean）**；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED（F1）；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**自停**；未完成/交接见终稿 §4/§6；⚠AGENTS 22,997B>14KB/HANDOFF 73KB>8KB 待 Lead。",
-  "updated_at": "2026-12-29T03:24:39+08:00",
-  "tests": 2110,
-  "commit": "B19-R1（GL-11j 批 167 集合运算；miscompile 184/184；tests 2110；见 git log）",
+  "updated_at": "2026-12-29T03:26:58+08:00",
+  "tests": 2111,
+  "commit": "B19-R2（GL-11j 批 168 前缀和与差分；miscompile 185/185；tests 2111；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -349,7 +349,7 @@
   "gl04c_design_review": "D392: M1 conditional; v2 task-152; spikes 3; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6; once_is_done/spin_try_lock M2; R7 docs; no closure",
   "gl04c_spec_v2": "D393 task-152 eefb0cbb accepted; M1 spec v2; 3 spikes prerequisite; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6 mandatory; once_is_done/spin_try_lock M2; R7 docs complete; task-147 ready but after B13 current sequence; GL-04c not closed",
   "efi_feasibility": "app-level UEFI boot already exists (tier2_uefi_boots_in_ovmf/tier2_uefi_pe_link); missing kernel loader stub; thin EFI loader S0-S3 candidate; risks 0x200000/identity map/ExitBootServices; not implemented; task-122 pending; physical UEFI ENV/user; no Gate/UEFI completion claim",
-  "evidence_counts": "B19-R1 aligned; totals 131/2114/6/2108/2110 (131 bins); snapshot docs/l9.5/evidence-counts.json",
+  "evidence_counts": "B19-R2 aligned; totals 131/2115/6/2109/2111 (131 bins); snapshot docs/l9.5/evidence-counts.json",
   "gl01_glibc": "D412: Rocky 10.3 current bundle clean VM strict air-gap 62/0/3 PASS (task-168 092760f3; full toolchain pass; doctor 0/0; LLVM found; tar/rpm/D180/rollback; --run ENV crt/gcc; deb untested). Ubuntu 24.04 pass, Fedora 43 pass, Rocky 10.3 pass; Rocky 9.9 overall fail 52/10/3 (glibc 2.34 lacks GLIBC_2.38; lanc/install/rpm/rollback run). lanc=musl static-pie no glibc; full toolchain min glibc >=2.38. Old F-04 33/0/1 kept; current Rocky10 evidence=task-168. D398 minimum-glibc boundary still pending user; not close GL-01/GL-10/Gate-L; no clean; no release",
   "goal": "goal-af1efcc3-b290-45b9-9a58-764f8f148ad8 paused/disarmed rev2 (user: do not watch every round; wait until B17 ends then dispatch new AI); handoff brief ready",
   "b14": {
@@ -368,7 +368,7 @@
     "state": "pause lifted; mainline external running (HEAD 15324e4e at 11:54; no B14 R1 yet); Lead parallel tasks 170/171/172 active; goal remains paused (system: model cannot resume paused goal; user must resume); no paid"
   },
   "m1_readiness": "S1-S3 conditional pass -> task-147 M1 implementation may start (not proof/acceptance/safety); S1 HIR FnRef; S2 builtin generic/const init/Sync/zero-init+state gate; S3 acq_rel cmpxchg/acquire load/release store/lock cmpxchg retained; payload must atomic acquire/volatile in impl; x86_64 single-core only; SpinLock/Once not implemented; M1 non-contention only; M1 exit unmet; GL-04c not closed",
-  "miscompile_probes": 184,
+  "miscompile_probes": 185,
   "b15": {
     "rounds_done": 40,
     "rounds_committed": 40,
@@ -384,7 +384,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R11/R12/R22 retained; att2 success); tests 2070; miscompile 144/144; P-462 FIXED limited (D434); mainline stopped"
   },
-  "state": "B19 1/40（B18 40/40 收口 `4e70c0ec`（D440）；Lead D441 派 b19-mainline；唯一 core writer）；tests 2110；miscompile 184/184；**CI：B19 in_progress/queued R1；B18 success 32 轮（R5–R36；R24/R27 att2）；failure 保留 R1–R4（Format）；in_progress R37–R39；R40 skip；B17 37/37 全绿、clean 0/40**；§9-7 未完成 → M1 未达退出；GL-04c 未关闭；IR-83 OPEN；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/40、B18 0/40、B19 0/1；不称 clean",
+  "state": "B19 2/40（B18 40/40 收口 `4e70c0ec`（D440）；Lead D441 派 b19-mainline；唯一 core writer）；tests 2111；miscompile 185/185；**CI：B19 in_progress/queued R1–R2；B18 success 32 轮（R5–R36；R24/R27 att2）；failure 保留 R1–R4（Format）；in_progress R37–R39；R40 skip；B17 37/37 全绿、clean 0/40**；§9-7 未完成 → M1 未达退出；GL-04c 未关闭；IR-83 OPEN；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/40、B18 0/40、B19 0/2；不称 clean",
   "schedule": {
     "status": "deleted after handoff (D431)"
   },
@@ -396,19 +396,19 @@
     "owner": "b18-mainline"
   },
   "b19": {
-    "state": "ACTIVE 1/40 (b19-mainline; unique core writer); R1 batch 167 集合运算; tests 2110; miscompile 184/184; stop/report Lead at 40/40 (no B20 auto)",
-    "rounds_done": 1,
+    "state": "ACTIVE 2/40 (b19-mainline; unique core writer); R2 batch 168 前缀和与差分; tests 2111; miscompile 185/185; stop/report Lead at 40/40 (no B20 auto)",
+    "rounds_done": 2,
     "rounds_total": 40,
     "owner": "b19-mainline",
-    "current_round": 1,
-    "last_report": "docs/l9.5/b19-r1-set-operations-opt-levels-2026-12-29.md",
-    "ci_note": "**CI：B19 in_progress/queued R1；B18 success 32 轮（R5–R36；R24/R27 att2）；failure 保留 R1–R4（Format）；in_progress R37–R39；R40 skip；B17 37/37 全绿、clean 0/40**"
+    "current_round": 2,
+    "last_report": "docs/l9.5/b19-r2-prefix-sums-difference-opt-levels-2026-12-29.md",
+    "ci_note": "**CI：B19 in_progress/queued R1–R2；B18 success 32 轮（R5–R36；R24/R27 att2）；failure 保留 R1–R4（Format）；in_progress R37–R39；R40 skip；B17 37/37 全绿、clean 0/40**"
   },
   "d440": "B18 40/40 final 4e70c0ec accepted (tests 2109; miscompile 183/183; probes 39 dirs/351; matrix r237; CI 26 success/9 in_progress; clean 0/40; no new P0/IR; P-462 FIXED limited); B18 stopped; Lead decides dispatch B19 fresh AI (batch 167+); no paid; no release",
   "tasks": {
     "b18_verify": "task-178 COMPLETED/accepted: 2b6a262d (B18 probes 351/351; CI 30 success/5 in_progress at 03:23; R27 att2 success; R32-R34 success; R35-R39 in_progress; R1-R4 Format failure retained; no clean; no closure)",
     "b18_independent": "task-179 COMPLETED/accepted: db05aeb2 (B18 final independent; 0 overclaim; 45/45 repro; CI 28 success/7 in_progress/4 failure; R27 att2 success; clean 0/40; no closure)",
-    "mainline": "B19 1/40（Lead D441 派 `b19-mainline`；唯一 core writer）；GL-11j/GAP-25 批 167（集合运算（有序并/交/差/对称差/子集判断/有序合并/多重集交/包含查询/去重））；tests 2110；miscompile 184/184；B18 40/40 收口；**CI：B19 in_progress/queued R1；B18 success 32 轮（R5–R36；R24/R27 att2）；failure 保留 R1–R4（Format）；in_progress R37–R39；R40 skip；B17 37/37 全绿、clean 0/40**；§9-7 未完成 → M1 未达退出；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/40、B18 0/40、B19 0/1；不称 clean"
+    "mainline": "B19 2/40（Lead D441 派 `b19-mainline`；唯一 core writer）；GL-11j/GAP-25 批 168（前缀和与差分（区间和/前缀计数/前缀最值/差分区间加/二维前缀和/零和最长段/最低前缀））；tests 2111；miscompile 185/185；B18 40/40 收口；**CI：B19 in_progress/queued R1–R2；B18 success 32 轮（R5–R36；R24/R27 att2）；failure 保留 R1–R4（Format）；in_progress R37–R39；R40 skip；B17 37/37 全绿、clean 0/40**；§9-7 未完成 → M1 未达退出；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/40、B18 0/40、B19 0/2；不称 clean"
   },
   "d441": "B19 dispatched to fresh DSH subagent b19-mainline at 03:20 (GL-11j/GAP-25 batch 167+; B19 0/40; 40/40 then stop/report Lead); B18 stopped; no dual writer; task-178 verify + task-179 independent dispatched; no paid; no release; D398 pending",
   "d442": "task-179 db05aeb2 accepted (B18 final independent; 0 overclaim; 45/45 repro; CI 28 success/7 in_progress/4 failure; R27 att2 success; R33-R39 in_progress; clean 0/40; 4 retained Format failures prevent CI 4/4; B19 0/40 start; no dual; no paid; no release)",

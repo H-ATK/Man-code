@@ -1,0 +1,26 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: [i64; 7] = [5i64, 0i64 - 2i64, 0i64 - 4i64, 3i64, 0i64 - 1i64, 0i64 - 3i64, 2i64]
+    let mut pre: i64 = 0i64
+    let mut minv: i64 = 0i64
+    let mut peak: i64 = 0i64
+    let mut dd: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 7usize {
+        pre = pre + a[i]
+        if pre < minv {
+            minv = pre
+        }
+        if pre > peak {
+            peak = pre
+        }
+        if peak - pre > dd {
+            dd = peak - pre
+        }
+        i = i + 1usize
+    }
+    return (0i64 - minv) * 10i64 + dd
+}

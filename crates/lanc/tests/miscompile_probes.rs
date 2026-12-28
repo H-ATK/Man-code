@@ -7879,3 +7879,40 @@ fn b19_r1_set_operations_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R2（B19 第二轮；GAP-25/GL-11j 错编译检测体系化（批 168；前缀和与差分（区间和/前缀计数/前缀最值/差分区间加/二维前缀和/零和最长段/最低前缀） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r2；exit code=返回值低 8 位）：
+/// A1 `前缀和数组，区间和 sum[1,4)=6、sum[2,5)=10 → 6*10+10=70`→**70**；A2 `多组区间和（[0,3)=8、[1,5)=11、[2,6)=19）→ 8*10+11+19=110`→**110**；A3 `前缀最值递增：4→7→9 共 3 次，新最大值和 20 → 3*10+20=50`→**50**；A4 `前缀和 [0,2,-1,0,4,2,0]：零前缀 2、正前缀 3 → 23`→**23**；A5 `差分区间加（[1,4)+5、[0,3)+2、[2,6)+1）→ 数组 [2,7,8,6,1,1] 和 25`→**25**；A6 `差分更新后区间和 [1,5)=19、总和 26 → 19*10+26=216`→**216**；A7 `二维前缀和：矩形 [0,2)×[1,3) 和 16、[1,3)×[1,3) 和 28 → 188`→**188**；A8 `前缀和 [0,1,0,2,0,3,0,4]：零和最长段 6、零前缀 3 → 63`→**63**；A9 `前缀 [0,5,3,-1,2,1,-2,0]：最低 -2、最大回撤 7 → 2*10+7=27`→**27**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r2_prefix_sums_difference_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r2/A1_prefix_range_sum.man", 70),
+        ("b19r2/A2_prefix_multi_query.man", 110),
+        ("b19r2/A3_prefix_max_growth.man", 50),
+        ("b19r2/A4_prefix_zero_positive.man", 23),
+        ("b19r2/A5_diff_range_add.man", 25),
+        ("b19r2/A6_diff_range_sum.man", 216),
+        ("b19r2/A7_2d_prefix_rect.man", 188),
+        ("b19r2/A8_zero_sum_longest.man", 63),
+        ("b19r2/A9_prefix_min_drawdown.man", 27),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：前缀和与差分运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH168_PREFIX_SUMS_DIFFERENCE cases={} opt_levels=4",
+        cases.len()
+    );
+}
