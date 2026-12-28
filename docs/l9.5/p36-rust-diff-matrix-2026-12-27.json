@@ -1250,6 +1250,10 @@
     "r290": [
       "**B20-R14（R290；GAP-25/GL-11j 批 219：栈式虚拟机与字节码解释器（算术/栈操作/循环/条件跳转/CALL-RET/阶乘/后缀表达式/LOAD-STORE/取模 GCD/平方和））**：V1→35；V2→20；V3→15；V4→25；V5→120；V6→7；V7→100；V8→6；V9→55（9 形×4 O 级、stderr 空）；记录：手写栈式 VM：`ops/args` 指令数组 + `ip` 取指；`st:[i64;32]` + `sp` 栈顶；op 1 PUSH/2 ADD/3 SUB/4 MUL/5 DUP/6 SWAP/7 POP/8 JMP/9 JZ/10 HALT/11 STORE/12 LOAD/14 LT/15 CALL/16 RET/17 MOD；`ip=arg` 跳转、循环 `JMP` 回跳；`rs/rsp` 返回栈支持 CALL/RET；`mem:[i64;16]` 变量槽；HALT 返回栈顶；后缀表达式与条件循环程序；限制：指令 ≤32、栈 ≤32；操作码无边界/类型检查（合法程序）；整数 64 位；未测深递归/尾调用；未测字符串/浮点指令；未测异常指令与诊断；程序写死",
       "新 `miscompile_probes::b20_r14_stack_vm_bytecode_interpreter_opt_levels`；`miscompile_probes` 235→**236/236**；探针 `b20r14/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2161→**2162**；矩阵 129 行不变"
+    ],
+    "r291": [
+      "**B20-R15（R291；GAP-25/GL-11j 批 220：伪随机与模拟（LCG/xorshift32/Fisher-Yates 洗牌/蒙特卡洛/CRC-8/随机游走/抽奖去重/生日碰撞/骰子统计））**：R1→81；R2→220；R3→16；R4→81；R5→238；R6→82；R7→143；R8→56；R9→191（9 形×4 O 级、stderr 空）；记录：LCG `x=(1103515245*x+12345)%2147483648`（`i64` 不溢出）；取高位 `(x/65536)%k` 避免 LCG 低位周期（原始低位 `%2` 恒交替！）；xorshift32 `x^=(x<<13)&0xFFFFFFFF; x^=x>>17; x^=(x<<5)&0xFFFFFFFF`；Fisher-Yates `j=hi%(i+1)` 交换；蒙特卡洛 `p*p+q*q<1000000`；CRC-8 逐位（poly 0x07，`c&128` 判断）；随机游走 ±1 峰值；线性探测抽奖去重；`[i64;50]` 频次数组生日碰撞；骰子 100 次 `hi%6+1`；限制：确定性种子写死；样本 5–100 次；未测加密安全随机/统计检验；CRC 仅 CRC-8 两个短串；未测浮点 π 估计；LCG 低位已规避（显式取高位）；输入写死",
+      "新 `miscompile_probes::b20_r15_prng_simulation_opt_levels`；`miscompile_probes` 236→**237/237**；探针 `b20r15/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2162→**2163**；矩阵 129 行不变"
     ]
   },
   "rows": [

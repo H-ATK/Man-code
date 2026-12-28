@@ -1163,6 +1163,17 @@
 - **B20 进度**：**B20 14/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r14-stack-vm-bytecode-interpreter-opt-levels-2026-12-29.md`、B20 台账 R14、P-586、21 §821。
 
+## P-587（B20-R15，GAP-25/GL-11j 批 220：伪随机与模拟（LCG/xorshift32/Fisher-Yates 洗牌/蒙特卡洛/CRC-8/随机游走/抽奖去重/生日碰撞/骰子统计） 4 O 级；B20 15/40）
+- **报告** `docs/l9.5/b20-r15-prng-simulation-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b20r15/`（9 `.man` + README）；新 `miscompile_probes::b20_r15_prng_simulation_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：R1→81；R2→220；R3→16；R4→81；R5→238；R6→82；R7→143；R8→56；R9→191。
+- **可用**：LCG `x=(1103515245*x+12345)%2147483648`（`i64` 不溢出）；取高位 `(x/65536)%k` 避免 LCG 低位周期（原始低位 `%2` 恒交替！）；xorshift32 `x^=(x<<13)&0xFFFFFFFF; x^=x>>17; x^=(x<<5)&0xFFFFFFFF`；Fisher-Yates `j=hi%(i+1)` 交换；蒙特卡洛 `p*p+q*q<1000000`；CRC-8 逐位（poly 0x07，`c&128` 判断）；随机游走 ±1 峰值；线性探测抽奖去重；`[i64;50]` 频次数组生日碰撞；骰子 100 次 `hi%6+1`
+- **注意**：确定性种子写死；样本 5–100 次；未测加密安全随机/统计检验；CRC 仅 CRC-8 两个短串；未测浮点 π 估计；LCG 低位已规避（显式取高位）；输入写死
+- **矩阵**：JSON `summary.r291` + MD `批 220`；行数 129 不变；`miscompile_probes` **237/237**（236→237）；tests 2162→**2163**；evidence OK（131/2167/6/2161/2163）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 06:33–06:33）**：**B20**：success 5 轮（R1–R3、R5–R6）；in_progress/queued R4、R7–R15；**B19**：success 38 轮（R1–R36、R38–R39）；in_progress/queued R37；R40 skip；**B18**：success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B20 不重开 P0/IR。
+- **B20 进度**：**B20 15/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r15/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r15-prng-simulation-opt-levels-2026-12-29.md`、B20 台账 R15、P-587、21 §822。
+
 ## P-572（B19-R40 终稿，2026-12-29：**B19 40/40 收口**；GL-11j 批 167–205；停手报 Lead、不自行开 B20）
 - **终稿** `docs/l9.5/b19-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b19.md`（R1–R40）。
 - **B19 实绩**：R1–R40（39 批测轮 批 167–205 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b19r1–b19r39）；`miscompile_probes` 183→**222/222**（+39 个 b19 `#[test]`）；tests 2109→**2148**；矩阵 summary 202→276（r238–r276）/MD 批 149→205、行 129 不变；evidence 131/2152/6/2146/2148；P-533…P-571 + P-572；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。

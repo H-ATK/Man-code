@@ -1,0 +1,28 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut x: i64 = 99i64
+    let mut seen: [i64; 3] = [0i64, 0i64, 0i64]
+    let mut cnt: i64 = 0i64
+    let mut sum: i64 = 0i64
+    while cnt < 3i64 {
+        x = (1103515245i64 * x + 12345i64) % 2147483648i64
+        let v: i64 = (x / 65536i64) % 10i64 + 1i64
+        let mut exists: i64 = 0i64
+        let mut k: i64 = 0i64
+        while k < cnt {
+            if seen[k as usize] == v {
+                exists = 1i64
+            }
+            k = k + 1i64
+        }
+        if exists == 0i64 {
+            seen[cnt as usize] = v
+            cnt = cnt + 1i64
+            sum = sum + v
+        }
+    }
+    return sum * 10i64 + cnt
+}

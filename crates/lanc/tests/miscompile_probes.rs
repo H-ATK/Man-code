@@ -9791,3 +9791,40 @@ fn b20_r14_stack_vm_bytecode_interpreter_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R15（B20 第十五轮；GAP-25/GL-11j 错编译检测体系化（批 220；伪随机与模拟（LCG/xorshift32/Fisher-Yates 洗牌/蒙特卡洛/CRC-8/随机游走/抽奖去重/生日碰撞/骰子统计） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r15；exit code=返回值低 8 位）：
+/// R1 `LCG seed 42 前 5 个输出之和 %256=81`→**81**；R2 `xorshift32 seed 2463534242 前 5 个输出之和 %256=220`→**220**；R3 `Fisher-Yates 洗牌 [1,2,3,4,5]（LCG 高位）→ [1,4,3,5,2]，14352%256=16`→**16**；R4 `蒙特卡洛 π（100 个 LCG 点，[0,1000)²）：圆内 81 点 → 81`→**81**；R5 `CRC-8（poly 0x07）"123456789"→244、"Man"→250，和 %256=238`→**238**；R6 `随机游走 50 步（LCG 高位奇偶）：终位 −2（+10 编码 8）、最高 +2 → 82`→**82**；R7 `抽奖 3 个不同号码（LCG 高位 %10+1）→ [3,4,7]，和 14、3 个 → 143`→**143**；R8 `生日碰撞：20 次 LCG 高位 %50 → 碰撞 4、不同 16 → 56`→**56**；R9 `骰子 100 次（LCG 高位 %6+1）：6 出现 19 次、非六 81（个位 1）→ 191`→**191**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r15_prng_simulation_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r15/R1_lcg.man", 81),
+        ("b20r15/R2_xorshift32.man", 220),
+        ("b20r15/R3_fisher_yates.man", 16),
+        ("b20r15/R4_monte_carlo.man", 81),
+        ("b20r15/R5_crc8.man", 238),
+        ("b20r15/R6_random_walk.man", 82),
+        ("b20r15/R7_draw_distinct.man", 143),
+        ("b20r15/R8_birthday.man", 56),
+        ("b20r15/R9_dice.man", 191),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：伪随机与模拟运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH220_PRNG_SIMULATION cases={} opt_levels=4",
+        cases.len()
+    );
+}

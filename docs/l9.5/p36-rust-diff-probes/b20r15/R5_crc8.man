@@ -1,0 +1,27 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn crc8(s: &str) i64 {
+    let mut t: String = string_from(s)
+    let mut c: i64 = 0i64
+    while string_len(t) > 0usize {
+        let b: i64 = string_remove(t, 0usize) as i64
+        c = c ^ b
+        let mut bit: i64 = 0i64
+        while bit < 8i64 {
+            if (c & 128i64) != 0i64 {
+                c = ((c << 1i64) ^ 7i64) & 255i64
+            } else {
+                c = (c << 1i64) & 255i64
+            }
+            bit = bit + 1i64
+        }
+    }
+    return c
+}
+fn main() i64 {
+    let a: i64 = crc8("123456789")
+    let b: i64 = crc8("Man")
+    return (a + b) % 256i64
+}
