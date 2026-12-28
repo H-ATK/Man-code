@@ -1,0 +1,35 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum State {
+    Locked,
+    Unlocked
+}
+fn is_locked(s: State) bool {
+    return match s {
+        State::Locked => true,
+        State::Unlocked => false,
+    }
+}
+fn main() i64 {
+    let ev: [i64; 5] = [0i64, 1i64, 1i64, 0i64, 1i64]
+    let mut st: State = State::Locked
+    let mut unlocks: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < 5i64 {
+        let e: i64 = ev[i as usize]
+        if e == 0i64 {
+            if is_locked(st) {
+                st = State::Unlocked
+                unlocks = unlocks + 1i64
+            }
+        } else {
+            if !is_locked(st) {
+                st = State::Locked
+            }
+        }
+        i = i + 1i64
+    }
+    return unlocks * 10i64
+}

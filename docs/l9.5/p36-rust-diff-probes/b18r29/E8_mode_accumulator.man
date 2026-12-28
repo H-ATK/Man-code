@@ -1,0 +1,23 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum Mode {
+    Add(i64),
+    Mul(i64)
+}
+fn main() i64 {
+    let mut modes: Vec<Mode> = vec_new()
+    vec_push(modes, Mode::Add(1i64))
+    vec_push(modes, Mode::Mul(3i64))
+    vec_push(modes, Mode::Add(2i64))
+    vec_push(modes, Mode::Mul(4i64))
+    let mut acc: i64 = 1i64
+    for m in modes {
+        acc = match m {
+            Mode::Add(x) => acc + x,
+            Mode::Mul(x) => acc * x,
+        }
+    }
+    return acc
+}

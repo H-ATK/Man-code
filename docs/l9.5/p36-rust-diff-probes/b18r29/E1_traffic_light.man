@@ -1,0 +1,31 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum Light {
+    Red,
+    Green,
+    Yellow
+}
+fn next(l: Light) Light {
+    return match l {
+        Light::Red => Light::Green,
+        Light::Green => Light::Yellow,
+        Light::Yellow => Light::Red,
+    }
+}
+fn main() i64 {
+    let mut l: Light = Light::Red
+    let mut greens: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < 9i64 {
+        l = next(l)
+        greens = greens + match l {
+            Light::Green => 1i64,
+            Light::Red => 0i64,
+            Light::Yellow => 0i64,
+        }
+        i = i + 1i64
+    }
+    return greens
+}

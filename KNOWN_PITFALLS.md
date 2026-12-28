@@ -466,6 +466,17 @@
 - **B18 进度**：**B18 28/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r28/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r28-iterative-numeric-opt-levels-2026-12-29.md`、B18 台账 R28、P-520、21 §755。
 
+## P-521（B18-R29，GAP-25/GL-11j 批 156：状态机/控制流（红绿灯/闸机/DFA/continue-break/retry/enum 折叠）4 O 级；B18 29/40）
+- **报告** `docs/l9.5/b18-r29-state-machine-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b18r29/`（9 `.man` + README）；新 `miscompile_probes::b18_r29_state_machine_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：E1→3；E2→20；E3→2；E4→100；E5→14；E6→10；E7→31；E8→32；E9→75。
+- **可用**：enum 状态 + `fn next(Light) Light { return match l {...} }`；`fn is_locked(State) bool` 辅助；`if`/`else` 分支状态迁移；`greens = greens + match l {...}`；`while` 中 `continue`/`break`；嵌套内层 `break` 只跳出内层；`bool` 翻转 `!even`；`if success` / `!is_locked(st)`；`Vec<Mode>`（enum 载荷）+ for-in + `acc = match m { Mode::Add(x)=>..., Mode::Mul(x)=>... }` 折叠。
+- **注意**：enum 状态为 unit 变体 + 载荷变体（见 E8）；状态迁移写显式函数；未测 `loop {}` 无限循环（用 while 条件）；控制流无 goto/label（v1 边界）。
+- **矩阵**：JSON `summary.r227` + MD `批 156`；行数 129 不变；`miscompile_probes` **173/173**（172→173）；tests 2098→**2099**；evidence OK（131/2103/6/2097/2099）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 02:33–02:35）**：**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。**B18**：success 15 轮（R5–R19）；R1–R4 failure @ Format 步（保留）；R20–R28 in_progress；R29 提交后 queued。B16 6/6 success；B15 success 33 轮。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B18 不重开 P0/IR。
+- **B18 进度**：**B18 29/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r29/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r29-state-machine-opt-levels-2026-12-29.md`、B18 台账 R29、P-521、21 §756。
+
 ## P-492（B17-R40 终稿，2026-12-29：**B17 40/40 收口**；GL-11j 批 90–127 + P-462 修复；停手交 Lead、不自动开 B18）
 - **终稿** `docs/l9.5/b17-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b17.md`（R1–R40）。
 - **B17 实绩**：R1–R40（38 批测轮 批 90–127 + R35 P-462 修复 + R40 终稿）；探针 **39 入套件目录 / 349 `.man` + 39 README**（b17r1–b17r34、b17r35-p462 7、b17r36–b17r39）+ 归档 b17r9-defect（2）；`miscompile_probes` 105→**144/144**（+39 个 b17 `#[test]`）；tests 2031→**2070**；矩阵 summary 数字键 125→**163**（r161–r198）/MD 批 72→**110**（批 90–127）；行 **129 不变**；evidence 131/2074/6/2068/2070；P-454…P-491 + P-492；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。

@@ -994,6 +994,10 @@
     "r226": [
       "**B18-R28（R226；GAP-25/GL-11j 批 155：迭代数值算法（素数试除/整数 sqrt/调和/gcd-lcm/矩阵快速幂/fib/Collatz））**：B1→15；B2→77；B3→12；B4→112；B5→6；B6→64；B7→83；B8→144；B9→111（9 形×4 O 级、stderr 空）；记录：试除素数（`d*d<=n` + `break`）；`≤50`/`≤20` 计数与求和；Newton 整数 sqrt：`y=(x+n/x)/2`、`y>=x` 停；f64 调和级数 `1.0/(i as f64)` → `(h*1000.0) as i64`；质因数分解；`fn gcd(a:i64,b:i64) i64` 欧几里得 + lcm；**struct `Mat` 值语义 + `fn mm(Mat,Mat) Mat` 返回 struct** 做矩阵快速幂（`e%2`/`e/2`）；迭代 fib；Collatz `3n+1`；限制：返回值可 >255（B4=2928）；exit code = 返回值低 8 位（112）；试除 O(n√n) 小规模；未测大素数；f64 调和级数需 `as i64` 截断；未测 NaN/Inf",
       "新 `miscompile_probes::b18_r28_iterative_numeric_opt_levels`；`miscompile_probes` 171→**172/172**；探针 `b18r28/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2097→**2098**；矩阵 129 行不变"
+    ],
+    "r227": [
+      "**B18-R29（R227；GAP-25/GL-11j 批 156：状态机/控制流（红绿灯/闸机/DFA/continue-break/retry/enum 折叠））**：E1→3；E2→20；E3→2；E4→100；E5→14；E6→10；E7→31；E8→32；E9→75（9 形×4 O 级、stderr 空）；记录：enum 状态 + `fn next(Light) Light { return match l {...} }`；`fn is_locked(State) bool` 辅助；`if`/`else` 分支状态迁移；`greens = greens + match l {...}`；`while` 中 `continue`/`break`；嵌套内层 `break` 只跳出内层；`bool` 翻转 `!even`；`if success` / `!is_locked(st)`；`Vec<Mode>`（enum 载荷）+ for-in + `acc = match m { Mode::Add(x)=>..., Mode::Mul(x)=>... }` 折叠；限制：enum 状态为 unit 变体 + 载荷变体（见 E8）；状态迁移写显式函数；未测 `loop {}` 无限循环（用 while 条件）；控制流无 goto/label（v1 边界）",
+      "新 `miscompile_probes::b18_r29_state_machine_opt_levels`；`miscompile_probes` 172→**173/173**；探针 `b18r29/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2098→**2099**；矩阵 129 行不变"
     ]
   },
   "rows": [

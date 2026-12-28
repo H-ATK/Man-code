@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut attempts: i64 = 0i64
+    let mut success: bool = false
+    while attempts < 5i64 {
+        attempts = attempts + 1i64
+        if attempts == 3i64 {
+            success = true
+            break
+        }
+    }
+    if success {
+        return attempts * 10i64 + 1i64
+    }
+    return attempts * 10i64
+}

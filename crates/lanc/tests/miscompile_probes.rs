@@ -7382,3 +7382,44 @@ fn b18_r28_iterative_numeric_opt_levels() {
         cases.len()
     );
 }
+
+/// B18-R29（B18 第二十九轮；GAP-25/GL-11j 错编译检测体系化（批 156；状态机/控制流 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r29；exit code=返回值低 8 位）：
+/// E1 红绿灯 9 次迁移→Green 计 3；E2 闸机（coin=0/push=1）→unlock 2 次×10=**20**；E3 奇偶 DFA（even 访问）→**2**；
+/// E4 continue 奇数和 1..19→**100**；E5 break 三角和 >100 的最小 n→**14**；E6 嵌套 break 计数→**10**；
+/// E7 重试 3 次成功 → attempts*10+1=**31**；E8 enum 载荷 Mode::Add/Mul 折叠 acc=**32**；E9 continue 跳过 3 的倍数→**75**。
+/// 记录：enum 状态 `fn next(Light) Light` 返回 match 表达式；`fn is_locked(State) bool` 辅助；`if`/`else` 分支迁移；
+/// `while` 中 `continue`/`break`（含内层 break）；`bool` 翻转 `!even`；`Vec<Mode>` + for-in + `acc = match m {...}` 载荷折叠。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r29_state_machine_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r29/E1_traffic_light.man", 3),
+        ("b18r29/E2_turnstile.man", 20),
+        ("b18r29/E3_dfa_even_ones.man", 2),
+        ("b18r29/E4_continue_odd_sum.man", 100),
+        ("b18r29/E5_break_triangular.man", 14),
+        ("b18r29/E6_nested_break_count.man", 10),
+        ("b18r29/E7_retry_attempts.man", 31),
+        ("b18r29/E8_mode_accumulator.man", 32),
+        ("b18r29/E9_fizzbuzz_sum.man", 75),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：状态机/控制流运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B18_BATCH156_STATE_MACHINE cases={} opt_levels=4",
+        cases.len()
+    );
+}

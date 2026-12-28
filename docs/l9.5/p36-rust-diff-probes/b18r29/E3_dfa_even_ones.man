@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let bits: [i64; 6] = [1i64, 0i64, 1i64, 1i64, 0i64, 1i64]
+    let mut even: bool = true
+    let mut visits: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < 6i64 {
+        if bits[i as usize] == 1i64 {
+            even = !even
+        }
+        if even {
+            visits = visits + 1i64
+        }
+        i = i + 1i64
+    }
+    return visits
+}
