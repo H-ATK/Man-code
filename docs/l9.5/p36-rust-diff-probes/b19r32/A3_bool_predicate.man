@@ -1,0 +1,18 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let is_even = |x: i64| -> bool {
+        return x % 2i64 == 0i64
+    }
+    let mut cnt: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= 6i64 {
+        if is_even(n) {
+            cnt = cnt + 1i64
+        }
+        n = n + 1i64
+    }
+    return cnt * 10i64 + 6i64
+}

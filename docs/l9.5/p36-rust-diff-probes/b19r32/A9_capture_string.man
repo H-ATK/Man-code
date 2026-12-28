@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let w: String = string_from("hello")
+    let f = || -> i64 {
+        return string_len(w) as i64
+    }
+    let x: i64 = f()
+    let y: i64 = f()
+    return x * 10i64 + y
+}

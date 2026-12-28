@@ -8983,3 +8983,40 @@ fn b19_r31_struct_methods_advanced_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R32（B19 第三十二轮；GAP-25/GL-11j 错编译检测体系化（批 198；闭包捕获进阶（数组捕获/tuple 捕获/bool 谓词/Option 返回/FnMut 捕获 Vec push/bool 翻转/闭包别名二次调用/双捕获/捕获 String 多次） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r32；exit code=返回值低 8 位）：
+/// A1 `闭包捕获数组 [1,2,3] 求和 6、两次调用 → 66`→**66**；A2 `闭包捕获 tuple：(3,4)→25、(1,1)→2 → 252`→**252**；A3 `闭包谓词 is_even 统计 [1..6] 偶数 3 个、n=6 → 36`→**36**；A4 `闭包返回 Option：f(5)=Some(5)→5、f(−2)=None→10 → 15`→**15**；A5 `FnMut 闭包捕获 Vec push：add(1/2/3) 返回 1,2,3 和 6、3 次 → 63`→**63**；A6 `FnMut 翻转 bool：5 次调用返回 1,0,1,0,1 → 和 3、5 次 → 35`→**35**；A7 `闭包别名 g=f：g(1)=11、g(2)=12 → 122`→**122**；A8 `双捕获 a=3、b=4：闭包 3x+4 在 x=1,2,3 → 7+10+13=30`→**30**；A9 `闭包捕获 String "hello" 只读两次 → 5*10+5=55`→**55**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r32_closures_capture_advanced_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r32/A1_capture_array.man", 66),
+        ("b19r32/A2_capture_tuple.man", 252),
+        ("b19r32/A3_bool_predicate.man", 36),
+        ("b19r32/A4_closure_option.man", 15),
+        ("b19r32/A5_fnmut_vec_push.man", 63),
+        ("b19r32/A6_bool_toggle.man", 35),
+        ("b19r32/A7_closure_alias.man", 122),
+        ("b19r32/A8_two_captures.man", 30),
+        ("b19r32/A9_capture_string.man", 55),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：闭包捕获进阶运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH198_CLOSURES_CAPTURE_ADVANCED cases={} opt_levels=4",
+        cases.len()
+    );
+}

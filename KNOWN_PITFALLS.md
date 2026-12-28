@@ -921,6 +921,17 @@
 - **B19 进度**：**B19 31/40**（Lead D441 派 `b19-mainline` 接 B18 40/40；B18 停手；B19 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b19r31/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b19-r31-struct-methods-advanced-opt-levels-2026-12-29.md`、B19 台账 R31、P-563、21 §798。
 
+## P-564（B19-R32，GAP-25/GL-11j 批 198：闭包捕获进阶（数组捕获/tuple 捕获/bool 谓词/Option 返回/FnMut 捕获 Vec push/bool 翻转/闭包别名二次调用/双捕获/捕获 String 多次） 4 O 级；B19 32/40）
+- **报告** `docs/l9.5/b19-r32-closures-capture-advanced-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b19r32/`（9 `.man` + README）；新 `miscompile_probes::b19_r32_closures_capture_advanced_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：A1→66；A2→252；A3→36；A4→15；A5→63；A6→35；A7→122；A8→30；A9→55。
+- **可用**：闭包捕获数组 `[i64;3]` 只读多次调用；捕获 tuple (`p.0`/`p.1`)；`|x: i64| -> bool` 谓词；闭包返回 `Option<i64>`；`let mut add = |x: i64| -> i64 { vec_push(v, x); ... }` FnMut 捕获 Vec（push 后接 `vec_len`）；FnMut 翻转捕获 bool（`on = !on`）；`let g = f` 闭包别名后多次调用；双局部捕获；捕获 `String` 只读（`string_len(w) as i64`）
+- **注意**：闭包仅局部绑定；未测闭包作 struct 字段/Vec 元素/函数参数（须 fn 指针）；未测捕获数组写；FnMut 捕获 Vec 后未再读原 Vec；未测逃逸闭包/生命周期；返回类型仍须显式 `->`（B18 已知）
+- **矩阵**：JSON `summary.r269` + MD `批 198`；行数 129 不变；`miscompile_probes` **215/215**（214→215）；tests 2140→**2141**；evidence OK（131/2145/6/2139/2141）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 05:00–05:00）**：**B19**：success 22 轮（R1–R22）；in_progress/queued R23–R32；**B18**：success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B19 不重开 P0/IR。
+- **B19 进度**：**B19 32/40**（Lead D441 派 `b19-mainline` 接 B18 40/40；B18 停手；B19 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b19r32/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b19-r32-closures-capture-advanced-opt-levels-2026-12-29.md`、B19 台账 R32、P-564、21 §799。
+
 ## P-532（B18-R40 终稿，2026-12-29：**B18 40/40 收口**；GL-11j 批 128–166；停手报 Lead、不自行开 B19）
 - **终稿** `docs/l9.5/b18-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b18.md`（R1–R40）。
 - **B18 实绩**：R1–R40（39 批测轮 批 128–166 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b18r1–b18r39）；`miscompile_probes` 144→**183/183**（+39 个 b18 `#[test]`）；tests 2070→**2109**；矩阵 summary 数字键 163→**202**（r199–r237）/MD 批 110→**149**（批 128–166）；行 **129 不变**；evidence 131/2113/6/2107/2109；P-493…P-531 + P-532；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。
