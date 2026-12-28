@@ -1,0 +1,58 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Counter {
+    n: i64
+}
+impl Counter {
+    fn inc(&mut self) {
+        self.n = self.n + 1i64
+    }
+    fn add(&mut self, d: i64) {
+        self.n = self.n + d
+    }
+    fn get(&self) i64 {
+        return self.n
+    }
+    fn reset(&mut self) {
+        self.n = 0i64
+    }
+    fn inc_and_get(&mut self) i64 {
+        self.n = self.n + 1i64
+        return self.n
+    }
+}
+struct Bag {
+    v: Vec<i64>
+}
+impl Bag {
+    fn put(&mut self, x: i64) {
+        vec_push(self.v, x)
+    }
+    fn count(&self) i64 {
+        return vec_len(self.v) as i64
+    }
+}
+struct Buf {
+    s: String
+}
+impl Buf {
+    fn push(&mut self, t: &str) {
+        string_push_str(self.s, t)
+    }
+    fn size(&self) i64 {
+        return string_len(self.s) as i64
+    }
+}
+fn bump(c: &mut Counter) {
+    c.inc()
+    c.add(2i64)
+}
+fn main() i64 {
+    let mut b: Bag = Bag(vec_new())
+    b.put(4i64)
+    b.put(5i64)
+    b.put(6i64)
+    return b.count() * 10i64 + 1i64
+}

@@ -4061,3 +4061,42 @@ fn b15_r26_option_result_fields_opt_levels() {
         cases.len()
     );
 }
+
+/// B15-R27（B15 第二十七轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 73；`&mut self` 方法 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r27；exit code=返回值低 8 位）：
+/// M1 inc×2→**2**；M2 add→**22**；M3 reset→**3**；M4 循环 add→**10**；M5 Bag.put→**31**；
+/// M6 数组元素→**25**；M7 &mut 参数→**3**；M8 inc_and_get→**56**；M10 Buf.push→**5**。
+/// 记录：`&mut self` 方法可用；**match 分支体不能是块 `{...}`、arm 不能是 return**（E-PARSE-EXPR）；`s = match n {...}` 可用。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r27_mut_self_methods_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r27/M1_inc_twice.man", 2),
+        ("b15r27/M2_add.man", 22),
+        ("b15r27/M3_reset.man", 3),
+        ("b15r27/M4_loop_mut.man", 10),
+        ("b15r27/M5_bag_put.man", 31),
+        ("b15r27/M6_array_counters.man", 25),
+        ("b15r27/M7_param_mut.man", 3),
+        ("b15r27/M8_mutself_return.man", 56),
+        ("b15r27/M10_buf_mutself.man", 5),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：&mut self 方法运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B15_BATCH73_MUT_SELF_METHODS cases={} opt_levels=4",
+        cases.len()
+    );
+}
