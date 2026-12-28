@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-459（B17-R6，GAP-25/GL-11j 批 95：Option / Result 包装 String 4 O 级；B17 6/40）
+- **报告** `docs/l9.5/b17-r6-option-result-string-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r6/`（9 `.man` + README）；新 `miscompile_probes::b17_r6_option_result_string_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：P1 Option Some→3；P2 Result Ok→2；P3 Err→5；P4 None→7；P5 Some+eq→1；P7 Some→let mut String→push→3；P8 Holder 字段→5；P9 Ok→push→5；P10 Holder None→9。
+- **可用**：`Option<String>` 与 `Result<String,i64>` 构造/match；match 分支体简单表达式（`string_len(s) as i64`、`string_eq(...)`、变量）；`let mut w: String = match o { Some(s) => s, None => string_from("") }` 后 `string_push_str(w, ...)`；struct 字段 `o: Option<String>` match（移动字段）。
+- **限制/类型记录（探针实测）**：**`impl` `&self` 方法返回 `Option<String>` 字段（`return self.o`）→ E-MOVE-OUT-OF-REF**（引用解引用不能移出 owned 值）；**`match` 分支体不能是 `if` 表达式**（`Some(s) => if ...` → E-PARSE-EXPR；改 `let ok: bool = match ...` 再 if）；`string_push_str` 首参须 `let mut`（否则 E-TYPE-MISMATCH）；`Vec<Option<String>>` for-in → **E-UNSUPPORTED**（非 Copy 元素）。
+- **矩阵**：JSON `summary.r166` + MD `批 95`；行数 129 不变；`miscompile_probes` 110→**111/111**；tests 2036→**2037**；evidence OK（131/2041/6/2035/2037）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 22:23:33–22:25:36）**：无新结果——B16 6/6 success；B17-R1 success；B15 success 33 轮；in_progress B17-R3 `b5e744fa`（52310594206）、B17-R5 `1997e1fa`（52314405268）；B17-R6 提交后 queued；B17-R4 无独立 run（push-head `[skip ci]`）。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/6；不称 clean。
+- 状态：**B17 6/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI（B17-R3/R5/R6）；锁窗口全量门；GL-11j 批 96+；SL-2；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r6/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r6-option-result-string-opt-levels-2026-12-29.md`、B17 台账 R6、P-459、21 §693。
+
 ## P-458（B17-R5，GAP-25/GL-11j 批 94：struct 持 HashMap 字段 + 方法操作 4 O 级；**CI：B16 6/6 success + B17-R1 success**；**记录：hashmap_get 缺键=panic→panic_handler loop 下 TIMEOUT（非错编译）**；B17 5/40）
 - **报告** `docs/l9.5/b17-r5-hashmap-field-methods-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r5/`（9 `.man` + README）；新 `miscompile_probes::b17_r5_hashmap_field_methods_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：H1 put/get→20；H2 len→3；H3 has→1；H4 has 守护缺键后 get(1)+7→17；H5 覆盖写→99；H6 while 内 put 1..5 后 get(4)+len→45；H7 hashmap_remove 后 len+get(2)→21；H8 hashmap_get_or_insert→17；H9 has 缺键→0。

@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let r: Result<String, i64> = Result::Ok(string_from("abc"))
+    let mut w: String = match r {
+        Result::Ok(s) => s,
+        Result::Err(e) => string_from("err"),
+    }
+    string_push_str(w, "de")
+    return string_len(w) as i64
+}

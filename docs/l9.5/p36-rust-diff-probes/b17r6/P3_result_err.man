@@ -1,0 +1,14 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Holder {
+    o: Option<String>
+}
+fn main() i64 {
+    let r: Result<String, i64> = Result::Err(5i64)
+    return match r {
+        Result::Ok(s) => string_len(s) as i64,
+        Result::Err(e) => e,
+    }
+}

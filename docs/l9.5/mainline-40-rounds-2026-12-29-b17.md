@@ -55,3 +55,12 @@
 - **孤儿清理**：2 个旧 a.out（PID 28864/30008；19:05/19:08 起）按 PID 精确清除。
 - 状态：**B17 5/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B17-R6+）：回填 CI；锁窗口全量门；GL-11j 批 95+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。
+| B17-R6 | 2026-12-29 | **GAP-25/GL-11j 批 95：Option / Result 包装 String 4 O 级**：`b17-r6-option-result-string-opt-levels-2026-12-29.md`——新探针 `b17r6/`（9 `.man` + README）+ 新 `miscompile_probes::b17_r6_option_result_string_opt_levels`：P1→3；P2→2；P3→5；P4→7；P5→1；P7→3；P8→5；P9→5；P10→9（9 形×4 O 级、stderr 空）；记录：Option<String>/Result<String,i64> 可用；**`&self` 方法返回 Option<String> 字段 → E-MOVE-OUT-OF-REF**；match 臂体不能是 if 表达式（E-PARSE-EXPR）；string_push_str 首参须 let mut；Vec<Option<String>> for-in → E-UNSUPPORTED；矩阵 JSON `summary.r166` + MD 批 95；行数 129 不变；`miscompile_probes` 110→**111/111**；tests 2036→**2037**；evidence OK（131/2041/6/2035/2037）；clippy 0；contract-bi PASS；**CI：无新结果（B16 6/6 success；B17-R1 success；B17-R3/R5 in_progress）**；锁 busy 全量门未跑；B17 6/40 | miscompile 111/111；clippy 0；tests 2037；evidence 131/2041/6/2035/2037；borrow 179；矩阵 129；R-12 11/11 | **CI：B16 6/6 success；B17-R1 success；B17-R3/R5 in_progress；B15 success 33 轮；R25–27 att1 failure 保留**；全量门未跑 | `b17-r6-option-result-string-opt-levels-2026-12-29.md`；`b17r6/` |
+
+## B17-R6（2026-12-29，B17 第六轮；GAP-25/GL-11j 批 95：Option/Result 包装 String 4 O 级）
+- 报告 `b17-r6-option-result-string-opt-levels-2026-12-29.md`；探针 `b17r6/`（9 `.man` + README）；新 `miscompile_probes::b17_r6_option_result_string_opt_levels`（9 形：3/2/5/7/1/3/5/5/9；4 O 级 stderr 空）。
+- 可用：Option<String>/Result<String,i64> 构造/match；match 臂体简单表达式；`let mut w: String = match ...` 后 push；struct 字段 Option<String> match。
+- **限制**：`&self` 方法返回 Option<String> 字段 → E-MOVE-OUT-OF-REF；match 臂体不能是 if 表达式（E-PARSE-EXPR）；string_push_str 首参须 let mut；Vec<Option<String>> for-in → E-UNSUPPORTED。
+- 矩阵 JSON r166 + MD 批95；行数 129 不变；`miscompile_probes` 110→**111/111**；tests **2037**；evidence OK（131/2041/6/2035/2037）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- 状态：**B17 6/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B17-R7+）：回填 CI（B17-R3/R5/R6）；锁窗口全量门；GL-11j 批 96+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。

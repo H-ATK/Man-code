@@ -1,0 +1,18 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Holder {
+    o: Option<String>
+}
+fn main() i64 {
+    let o: Option<String> = Option::Some(string_from("ab"))
+    let ok: bool = match o {
+        Option::Some(s) => string_eq(s, string_from("ab")),
+        Option::None => false,
+    }
+    if ok {
+        return 1i64
+    }
+    return 0i64
+}

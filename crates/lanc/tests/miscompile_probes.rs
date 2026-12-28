@@ -4903,3 +4903,43 @@ fn b17_r5_hashmap_field_methods_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R6（B17 第六轮；GAP-25/GL-11j 错编译检测体系化（批 95；Option / Result 包装 String 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r6；exit code=返回值低 8 位）：
+/// P1 Option Some→**3**；P2 Result Ok→**2**；P3 Err→**5**；P4 None→**7**；P5 Some+eq→**1**；
+/// P7 Some→let mut String→push→**3**；P8 Holder 字段→**5**；P9 Ok→push→**5**；P10 Holder None→**9**。
+/// 记录：`&self` 方法返回 Option<String> 字段 → E-MOVE-OUT-OF-REF；match 臂体不能是 if 表达式（E-PARSE-EXPR）；
+/// string_push_str 首参须 let mut；Vec<Option<String>> for-in → E-UNSUPPORTED（非 Copy）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r6_option_result_string_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r6/P1_option_some.man", 3),
+        ("b17r6/P2_result_ok.man", 2),
+        ("b17r6/P3_result_err.man", 5),
+        ("b17r6/P4_option_none.man", 7),
+        ("b17r6/P5_option_eq.man", 1),
+        ("b17r6/P7_option_push.man", 3),
+        ("b17r6/P8_holder_field.man", 5),
+        ("b17r6/P9_result_push.man", 5),
+        ("b17r6/P10_holder_none.man", 9),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Option/Result<String> 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH95_OPTION_RESULT_STRING cases={} opt_levels=4",
+        cases.len()
+    );
+}

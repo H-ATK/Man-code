@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let o: Option<String> = Option::Some(string_from("xy"))
+    let mut w: String = match o {
+        Option::Some(s) => s,
+        Option::None => string_from(""),
+    }
+    string_push_str(w, "z")
+    return string_len(w) as i64
+}

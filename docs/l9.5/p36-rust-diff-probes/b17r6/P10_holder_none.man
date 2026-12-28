@@ -1,0 +1,14 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Holder {
+    o: Option<String>
+}
+fn main() i64 {
+    let h: Holder = Holder(Option::None)
+    return match h.o {
+        Option::Some(s) => string_len(s) as i64,
+        Option::None => 9i64,
+    }
+}
