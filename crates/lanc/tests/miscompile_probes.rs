@@ -4022,3 +4022,42 @@ fn b15_r25_struct_array_opt_levels() {
         cases.len()
     );
 }
+
+/// B15-R26（B15 第二十六轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 72；Option/Result 容器/字段 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r26；exit code=返回值低 8 位）：
+/// P1 W.get→**7**；P2 R.val→**13**；P3 [Option;3]→**15**；P4 Vec<Option>→**8**；P5 Option 字段循环→**3**；
+/// P6 Vec<Result>→**16**；P7 Option 传参→**11**；P8 返回 Option→**17**；P9 Vec<W>→**14**。
+/// 记录：match 须用 `Option::Some`/`Option::None`、`Result::Ok`/`Result::Err` 限定。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r26_option_result_fields_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r26/P1_option_struct.man", 7),
+        ("b15r26/P2_result_struct.man", 13),
+        ("b15r26/P3_array_option.man", 15),
+        ("b15r26/P4_vec_option.man", 8),
+        ("b15r26/P5_option_field_set.man", 3),
+        ("b15r26/P6_vec_result.man", 16),
+        ("b15r26/P7_option_arg.man", 11),
+        ("b15r26/P8_option_return_fn.man", 17),
+        ("b15r26/P9_vec_w.man", 14),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Option/Result 容器运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B15_BATCH72_OPTION_RESULT_FIELDS cases={} opt_levels=4",
+        cases.len()
+    );
+}

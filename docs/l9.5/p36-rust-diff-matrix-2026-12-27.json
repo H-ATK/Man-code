@@ -658,6 +658,10 @@
     "r142": [
       "**B15-R25（R142；GAP-25/GL-11j 批 71：结构体数组算法 4 O 级）**：H1 按字段 max→**40**；H2 筛选求和→**9**；H3 struct 交换→**41**；H4 循环内字段更新→**104**；H5 Vec<Item>→**60**；H6 元素方法→**50**；H7 top→**4**；H10 find_id→**21**；H11b 按 val 冒泡 struct→**201**（9 形×4 O 级、stderr 空）；记录：HashMap 仅 `<i64,i64>`（HashMap<Item> E-UNSUPPORTED）；`vec_get(v,i)` 按值取 Vec 返回 T（非 Option）",
       "新 `miscompile_probes::b15_r25_struct_array_opt_levels`；`miscompile_probes` 86→**87/87**；探针 `b15r25/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2012→**2013**；矩阵 129 行不变"
+    ],
+    "r143": [
+      "**B15-R26（R143；GAP-25/GL-11j 批 72：Option/Result 容器/字段 4 O 级）**：P1 W.get→**7**；P2 R.val→**13**；P3 [Option;3]→**15**；P4 Vec<Option>→**8**；P5 Option 字段循环→**3**；P6 Vec<Result>→**16**；P7 Option 传参→**11**；P8 返回 Option→**17**；P9 Vec<W>→**14**（9 形×4 O 级、stderr 空）；记录：match 须用 `Option::Some`/`Option::None`、`Result::Ok`/`Result::Err` 限定",
+      "新 `miscompile_probes::b15_r26_option_result_fields_opt_levels`；`miscompile_probes` 87→**88/88**；探针 `b15r26/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2013→**2014**；矩阵 129 行不变"
     ]
   },
   "rows": [

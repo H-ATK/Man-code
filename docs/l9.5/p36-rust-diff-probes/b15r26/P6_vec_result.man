@@ -1,0 +1,52 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct W {
+    v: Option<i64>
+}
+impl W {
+    fn get(&self) i64 {
+        return match self.v {
+            Option::Some(x) => x,
+            Option::None => 0i64,
+        }
+    }
+}
+struct R {
+    r: Result<i64, i64>
+}
+impl R {
+    fn val(&self) i64 {
+        return match self.r {
+            Result::Ok(x) => x,
+            Result::Err(e) => 0i64 - e,
+        }
+    }
+}
+fn unwrap_or(o: Option<i64>, d: i64) i64 {
+    return match o {
+        Option::Some(x) => x,
+        Option::None => d,
+    }
+}
+fn maybe(n: i64) Option<i64> {
+    if n > 3i64 {
+        return Option::Some(n * 2i64)
+    }
+    return Option::None
+}
+fn main() i64 {
+    let mut v: Vec<Result<i64, i64>> = vec_new()
+    vec_push(v, Result::Ok(3i64))
+    vec_push(v, Result::Err(1i64))
+    vec_push(v, Result::Ok(4i64))
+    let mut s: i64 = 0i64
+    for r in v {
+        s = s + match r {
+            Result::Ok(x) => x,
+            Result::Err(e) => 0i64 - e,
+        }
+    }
+    return s + 10i64
+}

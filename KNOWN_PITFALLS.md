@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-432（B15-R26，GAP-25/GL-11j 批 72：Option/Result 容器/字段 4 O 级；测试/探针轮；B15 26/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b15-r26-option-result-fields-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r26/`（9 `.man` + README）；新 `miscompile_probes::b15_r26_option_result_fields_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：P1 W.get→7；P2 R.val→13；P3 [Option;3]→15；P4 Vec<Option>→8；P5 Option 字段循环→3；P6 Vec<Result>→16；P7 Option 传参→11；P8 返回 Option→17；P9 Vec<W>→14。
+- **可用**：`Option<i64>`/`Result<i64,i64>` 作 struct 字段 + `&self` 方法 `match self.v`；`[Option<i64>;3]`/`Vec<Option<i64>>`/`Vec<Result<…>>` for 按值 match；Option 字段循环赋值；Option 传参/返回；`Vec<W>` 元素调方法；`Option<W>` match（P10 额外 6；`[R;2]` P11 额外 16，未入 9 形）。
+- **记录**：match 必须用 **`Option::Some`/`Option::None`**、**`Result::Ok`/`Result::Err`** 限定（直接 `Some`/`Ok` → E-VARIANT-UNKNOWN；见 R23）。
+- **矩阵**：JSON `summary.r143` + MD `批 72`；行数 129 不变；`miscompile_probes` 87→**88/88**；tests 2013→**2014**；evidence OK（131/2018/6/2012/2014）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：**B15-R19 `2168326e` 新 success**；success R1–R4/R8/R9/R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R19；failure 保留 R10–R14（BI 漂移）、R35 主 1336f02f（探针缺失；不追溯）；in_progress R27/R29/B15-R20/R21/R23/R24/R25；R37/R40/B15-R1/R6/R10/R22 skip。
+- **门**：锁 busy（句柄被占）→ 全量门未跑；不称 clean；B14 0/40、B15 0/26。
+- 状态：**B15 26/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI；锁窗口全量门；GL-11j 批 73+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b15r26/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b15-r26-option-result-fields-opt-levels-2026-12-29.md`、B15 台账 R26、P-432、21 §668。
+
 ## P-431（B15-R25，GAP-25/GL-11j 批 71：结构体数组算法 4 O 级；测试/探针轮；B15 25/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b15-r25-struct-array-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r25/`（9 `.man` + README）；新 `miscompile_probes::b15_r25_struct_array_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：H1 按字段 max→40；H2 筛选求和→9；H3 struct 交换→41；H4 循环内字段更新→104；H5 Vec<Item>→60；H6 元素方法→50；H7 top→4；H10 find_id→21；H11b 按 val 冒泡 struct→201。
