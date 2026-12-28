@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-427（B15-R21，GAP-25/GL-11j 批 68：const fn + static 初始化 4 O 级；测试/探针轮；B15 21/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b15-r21-const-fn-static-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r21/`（9 `.man` + README）；新 `miscompile_probes::b15_r21_const_fn_static_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：K1 add→5；K5 sq+add→39；K15 add(sq,sq)→25；K0 *N→7；K2e *S→30；K3e *SQ→49；K4e *Q→16；K13 *U→6；K6f runtime mk + *S→42。
+- **记录**：`const fn` 可运行时调用与 static 初始化（无载荷/struct 返回）；读取 static 用 `*NAME`。
+- **限制/不支持**：static 初始化器不能读取另一 static（`static T: i64 = add(S, SQ)` → E-TYPE-MISMATCH：static 引用类型 `*const i64`）；`let r: &i64 = &N` → `&*const i64`（E-TYPE-MISMATCH）；`unsafe { *S }` 作为表达式 → E-PARSE-EXPR；`if` 表达式不支持（R19）。
+- **矩阵**：JSON `summary.r139` + MD `批 68`；行数 129 不变；`miscompile_probes` 83→**84/84**；tests 2009→**2010**；evidence OK（131/2014/6/2008/2010）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：**B15-R13 `abfec8cb` 新 success**；success R1–R4/R8/R9/R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11/R13；failure 保留 R10–R14（BI 漂移）、R35 主 1336f02f（探针缺失；不追溯）；in_progress R27/R29/B15-R12/R14–R20；R37/R40/B15-R1/R6/R10 skip。
+- **门**：锁 busy（句柄被占）→ 全量门未跑；不称 clean；B14 0/40、B15 0/21。
+- 状态：**B15 21/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI；锁窗口全量门；GL-11j 批 69+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b15r21/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b15-r21-const-fn-static-opt-levels-2026-12-29.md`、B15 台账 R21、P-427、21 §663。
+
 ## P-426（B15-R20，GAP-25/GL-11j 批 67：String 操作 4 O 级；测试/探针轮；B15 20/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b15-r20-string-ops-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r20/`（9 `.man` + README）；新 `miscompile_probes::b15_r20_string_ops_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：W1 len→3；W2 push_str→4；W3 reverse+eq→7；W4 replace+eq→16；W5 pop→2；W6 truncate→13；W7 insert→13；W8 remove→12；W9 empty→3。

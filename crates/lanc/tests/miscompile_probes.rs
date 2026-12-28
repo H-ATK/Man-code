@@ -3865,3 +3865,42 @@ fn b15_r20_string_ops_opt_levels() {
     }
     println!("B15_BATCH67_STRING_OPS cases={} opt_levels=4", cases.len());
 }
+
+/// B15-R21（B15 第二十一轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 68；const fn + static 初始化 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r21；exit code=返回值低 8 位）：
+/// K1 add→**5**；K5 sq+add→**39**；K15 add(sq,sq)→**25**；K0 *N→**7**；K2e *S→**30**；K3e *SQ→**49**；
+/// K4e *Q→**16**；K13 *U→**6**；K6f runtime mk + *S→**42**。
+/// 记录：static 初始化器不能读取另一 static（*const i64）；`&N` → &*const i64；unsafe 块非表达式。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r21_const_fn_static_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r21/K1_runtime_add.man", 5),
+        ("b15r21/K5_runtime_sq.man", 39),
+        ("b15r21/K15_runtime_add_sq.man", 25),
+        ("b15r21/K0_plain_static.man", 7),
+        ("b15r21/K2e_static_add.man", 30),
+        ("b15r21/K3e_static_sq.man", 49),
+        ("b15r21/K4e_static_struct.man", 16),
+        ("b15r21/K13_static_sum3.man", 6),
+        ("b15r21/K6f_runtime_mk.man", 42),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：const fn/static 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B15_BATCH68_CONST_FN_STATIC cases={} opt_levels=4",
+        cases.len()
+    );
+}
