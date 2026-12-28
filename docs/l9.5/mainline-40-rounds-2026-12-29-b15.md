@@ -323,3 +323,13 @@
 - CI：未变——R25/R26 att2、R28、R27、R29、R30、R31、R32 in_progress；R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R21/R23/R24 success；R10–R14/R35主/B15-R25/R26 att1 failure 保留；门：锁 busy → 全量门未跑；不称 clean；B14 0/40、B15 0/33。
 - 状态：**B15 33/40**（D413 连续制）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B15-R34+）：回填 CI；锁窗口全量门；GL-11j 批 80+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
+| B15-R34 | 2026-12-29 | **GAP-25/GL-11j 批 80：作用域与遮蔽 4 O 级**：`b15-r34-scope-shadow-opt-levels-2026-12-29.md`——新探针 `b15r34/`（9 `.man` + README）+ 新 `miscompile_probes::b15_r34_scope_shadow_opt_levels`：S4b→22；S5→12；S6→10；S7→12；S10→30；S11→18；S12→11；S14→18；S15→15（9 形×4 O 级、stderr 空）；记录：同作用域重复 `let x` → E-RESOLVE-DUPLICATE；裸块 `{...}` → E-PARSE-EXPR；循环变量被内层 let 遮蔽后赋值 → E-ASSIGN-IMMUTABLE；**首次运行瞬态 lld-link permission denied（lanc-30152；同 R18；重跑全过；非错编译）**；矩阵 JSON `summary.r151` + MD 批 80；**行数 129 不变**；`miscompile_probes` 95→**96/96**；tests 2021→**2022**；evidence OK（131/2026/6/2020/2022）；clippy 0；contract-bi PASS；本轮 `--only` 含全部 9 `.man`+README；**CI 未变：R25/R26 att2、R28、R27、R29–R34 in_progress**；锁 busy 全量门未跑；B15 34/40 | miscompile_probes 96/96；clippy 0；tests 2022；evidence OK（131/2026/6/2020/2022）；borrow 179；矩阵 129 行不变；R-12 11/11 | **CI：R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R21/R23/R24 success；R10–R14/R35主/B15-R25/R26 att1 failure 保留；R25/R26 att2 in_progress；R27/R29/B15-R27–R34 in_progress**；全量门未跑（锁 busy） | `b15-r34-scope-shadow-opt-levels-2026-12-29.md`；`b15r34/` |
+
+## B15-R34（2026-12-29，B15 第三十四轮；GAP-25/GL-11j 批 80：作用域与遮蔽 4 O 级）
+- 报告 `b15-r34-scope-shadow-opt-levels-2026-12-29.md`；探针 `b15r34/`（9 `.man` + README）；新 `miscompile_probes::b15_r34_scope_shadow_opt_levels`（9 形：22/12/10/12/30/18/11/18/15；4 O 级 stderr 空）。
+- 可用：if/while/for 块内局部（含遮蔽外层）、for 变量遮蔽外层、参数同名 `let` 重绑、嵌套 while 局部。限制：同作用域重复 `let x` E-RESOLVE-DUPLICATE；裸块 E-PARSE-EXPR；循环变量被遮蔽后赋值 E-ASSIGN-IMMUTABLE。
+- **瞬态观测**：首次运行 lld-link permission denied（lanc-30152；同 R18）；重跑 23.05s 全过；非错编译；不登记 FN/P0。
+- 矩阵 JSON r151 + MD 批80；行数 129 不变；`miscompile_probes` 95→**96/96**；tests 2021→**2022**；evidence OK（131/2026/6/2020/2022）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- CI：未变——R25/R26 att2、R28、R27、R29–R34 in_progress；R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R21/R23/R24 success；R10–R14/R35主/B15-R25/R26 att1 failure 保留；门：锁 busy → 全量门未跑；不称 clean；B14 0/40、B15 0/34。
+- 状态：**B15 34/40**（D413 连续制）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B15-R35+）：回填 CI；锁窗口全量门；GL-11j 批 81+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。

@@ -159,6 +159,19 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-441（B15-R34，GAP-25/GL-11j 批 80：作用域与遮蔽 4 O 级；测试/探针轮；**首次运行瞬态 lld-link permission denied（lanc-30152；重跑全过）**；B15 34/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b15-r34-scope-shadow-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r34/`（9 `.man` + README）；新 `miscompile_probes::b15_r34_scope_shadow_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：S4b if 块内同名→22；S5 while 局部→12；S6 for 局部→10；S7 参数重绑→12；S10 while 遮蔽→30；S11 for 遮蔽→18；S12 嵌套 if 局部→11；S14 循环体多局部→18；S15 嵌套 while 局部→15。
+- **可用**：if/while/for 块内局部（含与外层同名遮蔽）；for 变量遮蔽外层同名（外层保持）；函数参数同名 `let` 重绑（`fn f(x) { let x = x*2; }`）；嵌套 while 块局部。
+- **不支持/限制**：**同一作用域重复 `let x` → E-RESOLVE-DUPLICATE**（「同一个作用域里重复定义 x」；无同层遮蔽）；**裸块 `{...}` 语句 → E-PARSE-EXPR**；循环体内用内层 `let i` 遮蔽循环变量后再赋值 → **E-ASSIGN-IMMUTABLE**；未读块内变量 → W-UNUSED-VARIABLE。
+- **⚠ 瞬态（非错编译；不登记 FN/P0）**：首次运行 `b15_r34` 测试遇 `lld-link: error: failed to write output '…\Temp\lanc-30152\a.out': permission denied`（stderr 捕获；**同一 `lanc-30152` 路径与 R18 相同**）；重跑 23.05s 全过（4 O×9 形）；诊断时亦遇一次 `--run` rc=1（stderr 空）。累计瞬态类同：R2、R18、R19-C9、R34 → 均 `--run` 临时构建/链接失败，非 miscompile。
+- **矩阵**：JSON `summary.r151` + MD `批 80`；行数 129 不变；`miscompile_probes` 95→**96/96**；tests 2021→**2022**；evidence OK（131/2026/6/2020/2022）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：未变——success R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R21/R23/R24；failure 保留 R10–R14（BI 漂移）、R35 主 1336f02f（探针缺失；不追溯）、B15-R25/R26 att1（Windows QEMU choco failure；非代码；rerun att2）；in_progress R27/R29/B15-R25-att2/R26-att2/R27/R28/R29/R30/R31/R32/R33/R34；R37/R40/B15-R1/R6/R10/R22 skip。
+- **门**：锁 busy（句柄被占）→ 全量门未跑；不称 clean；B14 0/40、B15 0/34。
+- 状态：**B15 34/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI（R25/R26 att2、R28、R27、R29、R30–R34）；锁窗口全量门；GL-11j 批 81+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b15r34/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b15-r34-scope-shadow-opt-levels-2026-12-29.md`、B15 台账 R34、P-441、21 §676。
+
 ## P-440（B15-R33，GAP-25/GL-11j 批 79：定宽整数类型 4 O 级；测试/探针轮；B15 33/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b15-r33-int-widths-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r33/`（9 `.man` + README）；新 `miscompile_probes::b15_r33_int_widths_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：I1 i32 加→8；I2 u64 乘→42；I3 u8→i64→200；I4 i32→i64→123；I5 u32→31；I6 u64 移位→32；I7 i16→42；I8 i8→30；I9 u16→42。

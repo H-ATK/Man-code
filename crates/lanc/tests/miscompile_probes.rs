@@ -4321,3 +4321,42 @@ fn b15_r33_int_widths_opt_levels() {
     }
     println!("B15_BATCH79_INT_WIDTHS cases={} opt_levels=4", cases.len());
 }
+
+/// B15-R34（B15 第三十四轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 80；作用域/遮蔽 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r34；exit code=返回值低 8 位）：
+/// S4b if 块内同名→**22**；S5 while 局部→**12**；S6 for 局部→**10**；S7 参数重绑→**12**；S10 while 遮蔽→**30**；
+/// S11 for 遮蔽→**18**；S12 嵌套 if 局部→**11**；S14 循环体多局部→**18**；S15 嵌套 while 局部→**15**。
+/// 记录（限制）：同作用域重复 `let x` → E-RESOLVE-DUPLICATE；裸块 `{...}` → E-PARSE-EXPR；循环变量被内层 let 遮蔽后赋值 → E-ASSIGN-IMMUTABLE。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r34_scope_shadow_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r34/S4b_if_local_used.man", 22),
+        ("b15r34/S5_while_local.man", 12),
+        ("b15r34/S6_for_local.man", 10),
+        ("b15r34/S7_param_shadow.man", 12),
+        ("b15r34/S10_while_shadow.man", 30),
+        ("b15r34/S11_for_shadow.man", 18),
+        ("b15r34/S12_nested_if_local.man", 11),
+        ("b15r34/S14_block_local_fn.man", 18),
+        ("b15r34/S15_nested_local.man", 15),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：作用域/遮蔽运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B15_BATCH80_SCOPE_SHADOW cases={} opt_levels=4",
+        cases.len()
+    );
+}

@@ -690,6 +690,10 @@
     "r150": [
       "**B15-R33（R150；GAP-25/GL-11j 批 79：定宽整数类型 4 O 级）**：I1 i32 加→**8**；I2 u64 乘→**42**；I3 u8→i64→**200**；I4 i32→i64→**123**；I5 u32→**31**；I6 u64 移位→**32**；I7 i16→**42**；I8 i8→**30**；I9 u16→**42**（9 形×4 O 级、stderr 空）；记录：定宽整数 i8/i16/i32/u8/u16/u32/u64 可用（字面量后缀/算术/移位/除/as 转换）；未测溢出/混算",
       "新 `miscompile_probes::b15_r33_int_widths_opt_levels`；`miscompile_probes` 94→**95/95**；探针 `b15r33/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2020→**2021**；矩阵 129 行不变"
+    ],
+    "r151": [
+      "**B15-R34（R151；GAP-25/GL-11j 批 80：作用域与遮蔽 4 O 级）**：S4b if 块内同名→**22**；S5 while 局部→**12**；S6 for 局部→**10**；S7 参数重绑→**12**；S10 while 遮蔽→**30**；S11 for 遮蔽→**18**；S12 嵌套 if 局部→**11**；S14 循环体多局部→**18**；S15 嵌套 while 局部→**15**（9 形×4 O 级、stderr 空）；记录（限制）：同作用域重复 `let x` → E-RESOLVE-DUPLICATE；裸块 `{...}` → E-PARSE-EXPR；循环变量被内层 let 遮蔽后赋值 → E-ASSIGN-IMMUTABLE；**首次运行遇瞬态 lld-link permission denied（lanc-30152；同 R18；重跑全过；非错编译）**",
+      "新 `miscompile_probes::b15_r34_scope_shadow_opt_levels`；`miscompile_probes` 95→**96/96**；探针 `b15r34/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2021→**2022**；矩阵 129 行不变"
     ]
   },
   "rows": [
