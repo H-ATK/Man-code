@@ -586,6 +586,10 @@
     "r124": [
       "**B15-R2（R124；GAP-25/GL-11j 批 53：嵌套容器 4 O 级）**：N2 Vec<Option<i64>> for+match→**7**；N3 Vec<Pt> for→**14**；N4 [Vec<i64>;2]→**5**；N5 Vec<(i64,i64)> for→**14**；N8 Vec<Option<Pt>>→**14**；N9 Option<Vec<i64>>→**5**；N11 Vec<Pt> vec_get→**7**；N12 [Option<i64>;3] for→**7**；N13 Vec<Option<i64>> while+vec_get→**7**（9 形×4 O 级、stderr 空）；记录（不支持）：Vec<Vec<i64>> vec_get、for 遇 Vec<Vec<…>>、HashMap<i64,Vec<i64>>；异常观察（未定性）：首跑 N2 -Os 一次返回 1（未捕获 stderr），复跑 24×-Os+8×其他+2 轮全批均 7、stderr 空 → 不能定性 miscompile、不登记 FN、待观察",
       "新 `miscompile_probes::b15_r2_nested_container_opt_levels`；`miscompile_probes` 68→**69/69**；探针 `b15r2/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 1992→**1993**；矩阵 129 行不变"
+    ],
+    "r125": [
+      "**B15-R3（R125；GAP-25/GL-11j 批 54：Result 路径与嵌套组合 4 O 级）**：R1 Ok(3)→**3**；R2 Err(9)→**9**；R3 f(4)→Ok(5)→**5**；R4 f(-1)→Err(100)→**100**；R5 Option<Result<i64,i64>> Some(Ok(7))→**7**；R6 Result<Option<i64>,i64> Ok(Some(6))→**6**；R7 Result<Result<i64,i64>,i64> Ok(Err(8))→**8**；R8 R(Result::Ok(5))→**5**；R9 f(2)→Ok(3)→*2→**6**（9 形×4 O 级、stderr 空）；记录：嵌套泛型需内层类型注解（E-INFER-AMBIGUOUS）；未测 owned 载荷",
+      "新 `miscompile_probes::b15_r3_result_opt_levels`；`miscompile_probes` 69→**70/70**；探针 `b15r3/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 1993→**1994**；矩阵 129 行不变"
     ]
   },
   "rows": [

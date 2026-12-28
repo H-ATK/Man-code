@@ -3323,3 +3323,43 @@ fn b15_r2_nested_container_opt_levels() {
         cases.len()
     );
 }
+
+/// B15-R3（B15 第三轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 54；Result 路径与嵌套组合 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r3；exit code=返回值低 8 位）：
+/// R1 Result::Ok(3)→**3**；R2 Result::Err(9)→**9**；R3 f(4)→Ok(5)→**5**；R4 f(-1)→Err(100)→**100**；
+/// R5 Option<Result<i64,i64>> Some(Ok(7))→**7**；R6 Result<Option<i64>,i64> Ok(Some(6))→**6**；R7 Result<Result<i64,i64>,i64> Ok(Err(8))→**8**；
+/// R8 R(Result::Ok(5))→match h.r→**5**；R9 f(2)→Ok(3)→*2→**6**。
+/// 记录：嵌套泛型需内层类型注解（否则 E-INFER-AMBIGUOUS）；同批 52 嵌套 Option。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r3_result_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r3/R1_ok.man", 3),
+        ("b15r3/R2_err.man", 9),
+        ("b15r3/R3_fn_ok.man", 5),
+        ("b15r3/R4_fn_err.man", 100),
+        ("b15r3/R5_option_result.man", 7),
+        ("b15r3/R6_result_option.man", 6),
+        ("b15r3/R7_result_result.man", 8),
+        ("b15r3/R8_result_struct.man", 5),
+        ("b15r3/R9_chain.man", 6),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Result 路径运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B15_BATCH54_RESULT_PATHS cases={} opt_levels=4",
+        cases.len()
+    );
+}

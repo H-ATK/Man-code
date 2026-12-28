@@ -26,3 +26,12 @@
 - CI：**新 success R30 `7508f62e`、R32 `92b7e41c`**；R1–R4/R8/R9/R15–R26/R28/R30–R32 success；R10–R14 failure 保留；R27/R29/R33–R36/R38–R39 in_progress；R37/R40/B15-R1 skip；门：锁 busy → 全量门未跑；不称 clean；B14 0/40、B15 0/2。
 - 状态：**B15 2/40**（D413 连续制）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B15-R3+）：回填 CI；多核/QEMU 真竞争实测；SL-2 一般 borrow（P-384；待 Lead）；GL-11j 批 54+；锁窗口全量门；交 Lead/task-147 独立 verify；D398 等用户项。
+| B15-R3 | 2026-12-29 | **GAP-25/GL-11j 批 54：Result 路径与嵌套组合 4 O 级**：`b15-r3-result-paths-opt-levels-2026-12-29.md`——新探针 `b15r3/`（9 `.man` + README）+ 新 `miscompile_probes::b15_r3_result_opt_levels`：R1 Ok(3)→3；R2 Err(9)→9；R3 f(4)→Ok(5)→5；R4 f(-1)→Err(100)→100；R5 `Option<Result<i64,i64>>` Some(Ok(7))→7；R6 `Result<Option<i64>,i64>` Ok(Some(6))→6；R7 `Result<Result<i64,i64>,i64>` Ok(Err(8))→8；R8 `R(Result::Ok(5))`→5；R9 f(2)→Ok(3)→*2→6（9 形×4 O 级、stderr 空）；记录：嵌套泛型需内层类型注解（E-INFER-AMBIGUOUS）；未测 owned 载荷；矩阵 JSON `summary.r125` + MD 批 54；**行数 129 不变**；`miscompile_probes` 69→**70/70**；tests 1993→**1994**；evidence OK（129/1998/6/1992/1994）；clippy 0；contract-bi PASS；本轮 `--only` 含全部 9 `.man`+README；**CI：R15–R26/R28/R30–R32 success；R10–R14 failure 保留；R27/R29/R33–R36/R38–R39/B15-R2 in_progress**；锁 busy 全量门未跑；B15 3/40 | miscompile_probes 70/70；clippy 0；tests 1994；evidence OK（129/1998/6/1992/1994）；borrow 179；矩阵 129 行不变；R-12 11/11 | **CI：R1–R4/R8/R9/R15–R26/R28/R30–R32 success；R10–R14 failure 保留；R27/R29/R33–R36/R38–R39/B15-R2 in_progress；R37/R40/B15-R1 skip**；全量门未跑（锁 busy） | `b15-r3-result-paths-opt-levels-2026-12-29.md`；`b15r3/` |
+
+## B15-R3（2026-12-29，B15 第三轮；GAP-25/GL-11j 批 54：Result 路径与嵌套组合 4 O 级）
+- 报告 `b15-r3-result-paths-opt-levels-2026-12-29.md`；探针 `b15r3/`（9 `.man` + README）；新 `miscompile_probes::b15_r3_result_opt_levels`（9 形：3/9/5/100/7/6/8/5/6；4 O 级 stderr 空）。
+- 记录：嵌套泛型需内层类型注解（E-INFER-AMBIGUOUS）；owned 载荷未测。
+- 矩阵 JSON r125 + MD 批54；行数 129 不变；`miscompile_probes` 69→**70/70**；tests 1993→**1994**；evidence OK（129/1998/6/1992/1994）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- CI：R1–R4/R8/R9/R15–R26/R28/R30–R32 success；R10–R14 failure 保留；R27/R29/R33–R36/R38–R39/B15-R2 in_progress；R37/R40/B15-R1 skip；门：锁 busy → 全量门未跑；不称 clean；B14 0/40、B15 0/3。
+- 状态：**B15 3/40**（D413 连续制）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B15-R4+）：回填 CI；多核/QEMU 真竞争实测；SL-2 一般 borrow（P-384；待 Lead）；GL-11j 批 55+；锁窗口全量门；交 Lead/task-147 独立 verify；D398 等用户项。

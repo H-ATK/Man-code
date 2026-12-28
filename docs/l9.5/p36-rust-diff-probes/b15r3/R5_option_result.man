@@ -1,0 +1,24 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct R {
+    r: Result<i64, i64>
+}
+fn f(x: i64) Result<i64, i64> {
+    if x > 0i64 {
+        return Result::Ok(x + 1i64)
+    }
+    return Result::Err(100i64)
+}
+fn main() i64 {
+    let inner: Result<i64, i64> = Result::Ok(7i64)
+    let o: Option<Result<i64, i64>> = Option::Some(inner)
+    return match o {
+        Option::Some(r) => match r {
+            Result::Ok(v) => v,
+            Result::Err(e) => e,
+        },
+        Option::None => 0i64,
+    }
+}

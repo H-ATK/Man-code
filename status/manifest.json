@@ -1,8 +1,8 @@
 {
   "stage": "**B13 40/40 完成/自停（2026-12-27；新批）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R39 收尾审计（docs-only）；**R40 终稿/自停（`b13-final-2026-12-27.md`）**；borrow 179；探针 b13r1–b13r31；**B9 40/40、clean 36/40（D355）**；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；**CI：29 轮 4/4（R1–R33；R9 att2=P-18）；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）**；**B13 0 clean（锁全期 busy；全量门未跑；不宣称 clean）**；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED（F1）；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**自停**；未完成/交接见终稿 §4/§6；⚠AGENTS 22,997B>14KB/HANDOFF 73KB>8KB 待 Lead。",
-  "updated_at": "2026-12-28T19:14:17+08:00",
-  "tests": 1993,
-  "commit": "B15-R2（GL-11j 批 53 嵌套容器 4 O；见 git log）",
+  "updated_at": "2026-12-28T19:17:17+08:00",
+  "tests": 1994,
+  "commit": "B15-R3（GL-11j 批 54 Result 路径 4 O；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -40,7 +40,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B15 2/40（D413；B14 40/40 收口）；R1 OC-5 探测（init panic→挂起；非 cargo 测试）；R2 GL-11j 批 53 嵌套容器 4 O（9 形；探针 b15r2/；miscompile 69/69；矩阵 r124；tests 1993；含一次未定性 -Os 异常，复跑不复现，不登记 FN）；M1 非竞争切片 SL/OC 全条已落（call_once/once_get）；未落：真竞争/QEMU、OC-5 自动测试、SL-2 一般 borrow、性能数字；不关闭 GL-04c；不称 M1 完成/安全/多核；CI R15–R26/R28/R30–R32 success、R10–R14 failure 保留、R27/R29/R33–R36/R38–R39 in_progress；锁 busy 全量门未跑；B14 0/40、B15 0/2；D398 待用户；下一步：回填 CI、多核/QEMU、SL-2、GL-11j 批 54+、锁窗口全量门、Lead verify",
+    "mainline": "B15 3/40（D413；B14 40/40 收口）；**R1 OC-5 探测；R2 批 53 嵌套容器 4 O（b15r2/；69/69）；R3 批 54 Result 路径 4 O（b15r3/；miscompile 70/70；矩阵 r125；tests 1994）**；B14 终值 tests 1992；miscompile 68/68；矩阵 129；evidence 129/1996/6/1990/1992；M1 非竞争切片 SL/OC 全条已落（call_once/once_get）；未落：真竞争/QEMU、OC-5 自动测试、SL-2 一般 borrow、性能数字；不关闭 GL-04c；不称 M1 完成/安全/多核；CI R15–R26/R28/R30–R32 success、R10–R14 failure 保留、R27/R29/R33–R36/R38–R39 in_progress；锁 busy 全量门未跑；B14 0/40、B15 0/3；D398 待用户；下一步：回填 CI、多核/QEMU、SL-2、GL-11j 批 55+、锁窗口全量门、Lead verify",
     "gate_l": "task-114/115 已交；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1 限定）；B10/B11 复核待",
     "docs": "task-113/116/117/126/128/135–139 已验收；B5 教程 v0.3.3；R-03 修待 verify",
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
@@ -416,13 +416,13 @@
   "m1_readiness": "S1-S3 conditional pass -> task-147 M1 implementation may start (not proof/acceptance/safety); S1 HIR FnRef; S2 builtin generic/const init/Sync/zero-init+state gate; S3 acq_rel cmpxchg/acquire load/release store/lock cmpxchg retained; payload must atomic acquire/volatile in impl; x86_64 single-core only; SpinLock/Once not implemented; M1 non-contention only; M1 exit unmet; GL-04c not closed",
   "d421": "task-174 151fd5a0 accepted (B14 R1-R8 independent; 34/34 rerun; no new FN/P0/IR; 0 overclaim; M1 readiness = can start implementation only, conditional; SpinLock/Once not implemented; CI R1-R4 4/4, R8 in_progress; B14 clean 0/8 unproven); task-173 verify in progress; B14 8/40; D398 pending user; goal paused; no paid; no release",
   "d422": "task-173 e1a6045e accepted (B14 R1-R8 probes 34/34; CI R1-R4 att1 4/4 success; R8 att1 3/4 windows in_progress; spikes conditional; no full gate/no clean); B14 8/40; task-173/174 done; cargo running; D398 pending user; goal paused; no paid; no release",
-  "miscompile_probes": 69,
+  "miscompile_probes": 70,
   "b15": {
-    "rounds_done": 2,
-    "rounds_committed": 2,
-    "current_round": 2,
+    "rounds_done": 3,
+    "rounds_committed": 3,
+    "current_round": 3,
     "ledger": "docs/l9.5/mainline-40-rounds-2026-12-29-b15.md",
-    "report": "docs/l9.5/b15-r2-nested-containers-opt-levels-2026-12-29.md",
-    "state": "B15 2/40——R1 OC-5 探测；R2 GL-11j 批 53 嵌套容器 4 O（miscompile 69/69；矩阵 r124）；tests 1993；CI R15–R26/R28/R30–R32 success、R10–R14 failure 保留、R27/R29/R33–R36/R38–R39 in_progress；锁 busy 全量门未跑；B15 不称 clean；不关闭 GL-04c"
+    "report": "docs/l9.5/b15-r3-result-paths-opt-levels-2026-12-29.md",
+    "state": "B15 3/40——R1 OC-5 探测；R2 批 53 嵌套容器 4 O（69/69）；R3 批 54 Result 路径 4 O（miscompile 70/70；矩阵 r125）；tests 1994；CI R15–R26/R28/R30–R32 success、R10–R14 failure 保留、R27/R29/R33–R36/R38–R39 in_progress；锁 busy 全量门未跑；B15 不称 clean；不关闭 GL-04c"
   }
 }
