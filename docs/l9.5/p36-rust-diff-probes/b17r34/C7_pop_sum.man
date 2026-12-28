@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("abcde")
+    let mut total: i64 = 0i64
+    while string_len(s) > 0usize {
+        let c: char = string_pop(s)
+        total = total + (c as i64)
+    }
+    return total % 100i64
+}

@@ -1,0 +1,8 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let d: i64 = '7' as i64 - '0' as i64
+    return d
+}

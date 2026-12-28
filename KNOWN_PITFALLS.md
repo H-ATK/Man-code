@@ -159,6 +159,19 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-487（B17-R34，GAP-25/GL-11j 批 123：char→i64/字符分类 4 O 级；**CI：B17-R23 success → B17 20 轮**；**待 Lead：P-462 未决**；B17 34/40）
+- **报告** `docs/l9.5/b17-r34-char-cast-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r34/`（9 `.man` + README）；新 `miscompile_probes::b17_r34_char_cast_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：C1 `'a' as i64 - 90`→7；C2 `'z'-'a'`→25；C3 `'7'-'0'`→7；C4 char 比较→2；C5 `'A' as i64`→65；C6 `'0' as i64 - 40`→8；C7 pop 求和→95；C8 数小写→5；C9 数数字→3。
+- **可用**：`char as i64`（'a'→97、'A'→65、'0'→48）；char 与字面量比较（`>=`/`<=`/`==`）；`c >= 'a' && c <= 'z'` 字符分类（`string_pop` 循环内）；数字字符转值。
+- **限制**：**`i64 as char` → E-CAST-INVALID**（「`i64` 不能 `as` 成 `char`」；as 允许：整数→整数、整数→浮点、浮点→浮点/指针→整数、指针→指针、bool/char→整数）——**无整数→char 转换**。
+- **矩阵**：JSON `summary.r194` + MD `批 123`；行数 129 不变；`miscompile_probes` 138→**139/139**；tests 2064→**2065**；evidence OK（131/2069/6/2063/2065）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 23:56:06–23:57:58）**：**B17-R23 `d5ec377d` → success**（52325476313；~40min）→ **B17 success 20 轮（R1、R3、R5、R6、R7、R8、R9、R10、R11-att2、R12-att2、R13、R14、R15、R16、17、R18、R19、R20、R21、R23）**；**B17-R22 att2**（52324908979）in_progress（att1 failure 保留：lanc cli ETXTBSY 测试竞态）；in_progress R24 `682a6e10`（52326074866；~36min）、R25 `edfb58e3`（52326657846）、R26 `514b6639`（52327167362）、R27 `bf73f9d9`（52327700871）、R28 `ae2e6877`（52328197081）、R29 `29ab6d0f`（52328803766）、R30 `d02539e2`（52329373808）、R31 `644de459`（52329864755）、R32 `e4f2c1e1`（52330426802）、R33 `0b28e5a9`（52331057272）；B17-R34 queued；B17-R4 无独立 run。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/34；不称 clean。
+- 状态：**B17 34/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462 待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步：等 Lead 对 P-462 定级；回填 CI（B17-R22 att2、R24–R34）；锁窗口全量门；GL-11j 批 124+；SL-2；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r34/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r34-char-cast-opt-levels-2026-12-29.md`、B17 台账 R34、P-487、21 §721。
+
 ## P-486（B17-R33，GAP-25/GL-11j 批 122：String 算法 4 O 级；**CI：B17-R20 success → B17 18 轮；⚠ 新 flake：B17-R22 att1 failure（linux-full `lanc` cli `Text file busy` ETXTBSY；测试侧；att1 保留；rerun att2 queued）**；**待 Lead：P-462 未决**；B17 33/40）
 - **报告** `docs/l9.5/b17-r33-string-algorithms-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r33/`（9 `.man` + README）；新 `miscompile_probes::b17_r33_string_algorithms_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1 构建+reverse→1；T2 回文→1；T3 pop 计数 'a'→3；T4 replace→1；T5 push_str→1；T6 insert/remove→2；T7 reverse 两次→1；T8 truncate+push_char→1；T9 pop 计数+'a' 命中→14。

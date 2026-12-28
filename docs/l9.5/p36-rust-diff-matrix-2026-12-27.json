@@ -862,6 +862,10 @@
     "r193": [
       "**B17-R33（R193；GAP-25/GL-11j 批 122：String 算法 4 O 级）**：T1 构建+reverse→**1**；T2 回文→**1**；T3 pop 计数 'a'→**3**；T4 replace→**1**；T5 push_str→**1**；T6 insert/remove→**2**；T7 reverse 两次→**1**；T8 truncate+push_char→**1**；T9 pop 计数+'a' 命中→**14**（9 形×4 O 级、stderr 空）；记录：循环 push_char/push_str、string_reverse(&s)、string_eq、string_pop（返回值须使用，否则 W-UNUSED-VARIABLE）、string_replace、string_insert/remove、string_truncate、string_len（u64）可用",
       "新 `miscompile_probes::b17_r33_string_algorithms_opt_levels`；`miscompile_probes` 137→**138/138**；探针 `b17r33/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2063→**2064**；矩阵 129 行不变"
+    ],
+    "r194": [
+      "**B17-R34（R194；GAP-25/GL-11j 批 123：char→i64 转换 + 字符分类 4 O 级）**：C1 `'a' as i64 - 90`→**7**；C2 `'z'-\\'a'`→**25**；C3 `'7'-\\'0'`→**7**；C4 char 比较→**2**；C5 `'A' as i64`→**65**；C6 `'0' as i64 - 40`→**8**；C7 pop 求和→**95**；C8 数小写→**5**；C9 数数字→**3**（9 形×4 O 级、stderr 空）；记录：`char as i64`、char 比较、string_pop 循环内字符分类、数字字符转值可用；限制：`i64 as char` → E-CAST-INVALID（as 允许整数→整数/整数→浮点/浮点→浮点/指针→整数/指针→指针/bool,char→整数；无整数→char）",
+      "新 `miscompile_probes::b17_r34_char_cast_opt_levels`；`miscompile_probes` 138→**139/139**；探针 `b17r34/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2064→**2065**；矩阵 129 行不变"
     ]
   },
   "rows": [

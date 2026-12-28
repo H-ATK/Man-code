@@ -6019,3 +6019,40 @@ fn b17_r33_string_algorithms_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R34（B17 第三十四轮；GAP-25/GL-11j 错编译检测体系化（批 123；char→i64 转换 + 字符分类 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r34；exit code=返回值低 8 位）：
+/// C1 `'a' as i64 - 90`→**7**；C2 `'z'-'a'`→**25**；C3 `'7'-'0'`→**7**；C4 char 比较→**2**；
+/// C5 `'A' as i64`→**65**；C6 `'0' as i64 - 40`→**8**；C7 pop 求和→**95**；C8 数小写→**5**；C9 数数字→**3**。
+/// 记录：`char as i64`、char 比较（>=/<=/==）、`string_pop` 循环内字符分类、数字字符转值可用；
+/// 限制：`i64 as char` → E-CAST-INVALID（as 允许整数→整数/整数→浮点/浮点→浮点/指针→整数/指针→指针/bool,char→整数；无整数→char）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r34_char_cast_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r34/C1_char_i64.man", 7),
+        ("b17r34/C2_delta.man", 25),
+        ("b17r34/C3_digit.man", 7),
+        ("b17r34/C4_char_cmp.man", 2),
+        ("b17r34/C5_upper_val.man", 65),
+        ("b17r34/C6_zero.man", 8),
+        ("b17r34/C7_pop_sum.man", 95),
+        ("b17r34/C8_count_lower.man", 5),
+        ("b17r34/C9_count_digits.man", 3),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：char→i64/字符分类运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B17_BATCH123_CHAR_CAST cases={} opt_levels=4", cases.len());
+}

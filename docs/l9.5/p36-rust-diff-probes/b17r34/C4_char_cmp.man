@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut n: i64 = 0i64
+    let c: char = 'x'
+    if c >= 'a' {
+        n = n + 1i64
+    }
+    if c <= 'z' {
+        n = n + 1i64
+    }
+    return n
+}

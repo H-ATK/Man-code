@@ -336,3 +336,13 @@
 - 状态：**B17 33/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - **⚠ 未决**：P-462 缺陷候选待 Lead 定级/归族；未新开 IR/P0、未修复。
 - 下一步（B17-R34+）：等 Lead 对 P-462 定级；回填 CI（R22 att2、R21–R33）；锁窗口全量门；GL-11j 批 123+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。
+| B17-R34 | 2026-12-29 | **GAP-25/GL-11j 批 123：char→i64 转换 + 字符分类 4 O 级**：`b17-r34-char-cast-opt-levels-2026-12-29.md`——新探针 `b17r34/`（9 `.man` + README）+ 新 `miscompile_probes::b17_r34_char_cast_opt_levels`：C1→7；C2→25；C3→7；C4→2；C5→65；C6→8；C7→95；C8→5；C9→3（9 形×4 O 级、stderr 空）；记录：`char as i64`、char 比较、string_pop 循环内字符分类、数字字符转值可用；限制：`i64 as char` → E-CAST-INVALID（无整数→char）；矩阵 JSON `summary.r194` + MD 批 123；行数 129 不变；`miscompile_probes` 138→**139/139**；tests 2064→**2065**；evidence OK（131/2069/6/2063/2065）；clippy 0；contract-bi PASS；**CI：B17-R23 `d5ec377d` 新 success（B17 success 20 轮 R1/R3/R5/R6/R7/R8/R9/R10/R11-att2/R12-att2/R13/R14/R15/R16/R17/R18/R19/R20/R21/R23）；B17-R22 att2 in_progress；B17-R24–R33 in_progress**；锁 busy 全量门未跑；B17 34/40 | miscompile 139/139；clippy 0；tests 2065；evidence 131/2069/6/2063/2065；borrow 179；矩阵 129；R-12 11/11 | **CI：B17-R23 新 success（B17 success 20 轮）；B17-R22 att1 failure 保留 + att2 in_progress；B17-R11/R12 att1 failure 保留；B16 6/6 success；B15 success 33 轮；R25–27 att1 failure 保留；B17-R24–R33 in_progress**；全量门未跑 | `b17-r34-char-cast-opt-levels-2026-12-29.md`；`b17r34/` |
+
+## B17-R34（2026-12-29，B17 第三十四轮；GAP-25/GL-11j 批 123：char→i64/字符分类 4 O 级；**CI：B17-R23 success**）
+- 报告 `b17-r34-char-cast-opt-levels-2026-12-29.md`；探针 `b17r34/`（9 `.man` + README）；新 `miscompile_probes::b17_r34_char_cast_opt_levels`（9 形：7/25/7/2/65/8/95/5/3；4 O 级 stderr 空）。
+- 可用：`char as i64`、char 比较、`string_pop` 循环内字符分类、数字字符转值。**限制**：`i64 as char` → E-CAST-INVALID（无整数→char）。
+- **CI**：**B17-R23 `d5ec377d` → success**（52325476313；~40min）→ **B17 success 20 轮（R1、R3、R5、R6、R7、R8、R9、R10、R11-att2、R12-att2、R13、R14、R15、R16、R17、R18、R19、20、R21、R23）**；B17-R22 att2 in_progress；B17-R24–R33 in_progress。
+- 矩阵 JSON r194 + MD 批123；行数 129 不变；`miscompile_probes` 138→**139/139**；tests **2065**；evidence OK（131/2069/6/2063/2065）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- 状态：**B17 34/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462 缺陷候选待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步（B17-R35+）：等 Lead 对 P-462 定级；回填 CI（R22 att2、R24–R34）；锁窗口全量门；GL-11j 批 124+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。
