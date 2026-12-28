@@ -1,0 +1,24 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut cnt: i64 = 0i64
+    let mut n: i64 = 2i64
+    while n <= 50i64 {
+        let mut prime: bool = true
+        let mut d: i64 = 2i64
+        while d * d <= n {
+            if n % d == 0i64 {
+                prime = false
+                break
+            }
+            d = d + 1i64
+        }
+        if prime {
+            cnt = cnt + 1i64
+        }
+        n = n + 1i64
+    }
+    return cnt
+}

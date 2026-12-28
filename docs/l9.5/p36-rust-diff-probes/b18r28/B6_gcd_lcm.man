@@ -1,0 +1,22 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn gcd(a: i64, b: i64) i64 {
+    let mut x: i64 = a
+    let mut y: i64 = b
+    while y != 0i64 {
+        let t: i64 = x % y
+        x = y
+        y = t
+    }
+    return x
+}
+fn main() i64 {
+    let g: i64 = gcd(48i64, 18i64)
+    let l: i64 = 48i64 / g * 18i64
+    if l != 144i64 {
+        return 99i64
+    }
+    return g * 10i64 + l % 10i64
+}

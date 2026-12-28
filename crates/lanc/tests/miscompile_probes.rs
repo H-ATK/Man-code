@@ -7340,3 +7340,45 @@ fn b18_r27_number_systems_opt_levels() {
         cases.len()
     );
 }
+
+/// B18-R28（B18 第二十八轮；GAP-25/GL-11j 错编译检测体系化（批 155；迭代数值算法 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r28；exit code=返回值低 8 位）：
+/// B1 ≤50 素数计数（试除）→**15**；B2 ≤20 素数和→**77**；B3 整数平方根（Newton）144→**12**；
+/// B4 调和数 H10*1000=2928 → 低 8 位 **112**；B5 360=2³·3²·5 质因数个数（含重数）→**6**；
+/// B6 gcd(48,18)=6、lcm=144 → 6*10+4=**64**；B7 2×2 矩阵快速幂 `[[1,1],[1,0]]^5`→(r00*10+r11)=**83**；
+/// B8 迭代 fib(12)=144 → **144**；B9 Collatz(27) 步数→**111**。
+/// 记录：试除素数（`d*d<=n` + break）；Newton 整数 sqrt（`(x+n/x)/2`）；f64 调和级数；质因数分解；`gcd` 函数 + lcm；
+/// **struct `Mat` 值语义 + 返回 struct 的 `fn mm(Mat, Mat) Mat`** 做矩阵快速幂；迭代 fib；Collatz `3n+1`。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r28_iterative_numeric_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r28/B1_primes_count.man", 15),
+        ("b18r28/B2_sum_primes.man", 77),
+        ("b18r28/B3_isqrt.man", 12),
+        ("b18r28/B4_harmonic.man", 112),
+        ("b18r28/B5_prime_factors.man", 6),
+        ("b18r28/B6_gcd_lcm.man", 64),
+        ("b18r28/B7_matrix_pow.man", 83),
+        ("b18r28/B8_fib_iter.man", 144),
+        ("b18r28/B9_collatz.man", 111),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：迭代数值算法运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B18_BATCH155_ITERATIVE_NUMERIC cases={} opt_levels=4",
+        cases.len()
+    );
+}

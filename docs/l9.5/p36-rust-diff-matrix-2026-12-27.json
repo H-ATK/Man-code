@@ -990,6 +990,10 @@
     "r225": [
       "**B18-R27（R225；GAP-25/GL-11j 批 154：进制转换/大数（2/3/10/16 进制、罗马数字、竖式乘法、快速幂））**：A1→4；A2→45；A3→47；A4→50；A5→14；A6→15；A7→27；A8→24；A9→46（9 形×4 O 级、stderr 空）；记录：`%`/`/` 进制拆分与重组（2/3/10/16）；`[i64;2]` 数字数组；`fn rv(c: &str) i64` + `&s[i..i+1]` 逐字符罗马数字减法规则；学校竖式卷积 `r[i+j] += a[i]*b[j]` + 进位（123×456）；快速幂 `exp%2`/`exp/2` + `base=base*base % m`；数位和/位计数；`[i64;6]` 乘积位数组；限制：大数用十进制位数组（i64 每格 0..9）；未测任意精度除法；罗马数字只支持 I/V/X/L/C；未测 D/M/非法串；未测溢出边界；快速幂 m=1000 范围内",
       "新 `miscompile_probes::b18_r27_number_systems_opt_levels`；`miscompile_probes` 170→**171/171**；探针 `b18r27/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2096→**2097**；矩阵 129 行不变"
+    ],
+    "r226": [
+      "**B18-R28（R226；GAP-25/GL-11j 批 155：迭代数值算法（素数试除/整数 sqrt/调和/gcd-lcm/矩阵快速幂/fib/Collatz））**：B1→15；B2→77；B3→12；B4→112；B5→6；B6→64；B7→83；B8→144；B9→111（9 形×4 O 级、stderr 空）；记录：试除素数（`d*d<=n` + `break`）；`≤50`/`≤20` 计数与求和；Newton 整数 sqrt：`y=(x+n/x)/2`、`y>=x` 停；f64 调和级数 `1.0/(i as f64)` → `(h*1000.0) as i64`；质因数分解；`fn gcd(a:i64,b:i64) i64` 欧几里得 + lcm；**struct `Mat` 值语义 + `fn mm(Mat,Mat) Mat` 返回 struct** 做矩阵快速幂（`e%2`/`e/2`）；迭代 fib；Collatz `3n+1`；限制：返回值可 >255（B4=2928）；exit code = 返回值低 8 位（112）；试除 O(n√n) 小规模；未测大素数；f64 调和级数需 `as i64` 截断；未测 NaN/Inf",
+      "新 `miscompile_probes::b18_r28_iterative_numeric_opt_levels`；`miscompile_probes` 171→**172/172**；探针 `b18r28/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2097→**2098**；矩阵 129 行不变"
     ]
   },
   "rows": [

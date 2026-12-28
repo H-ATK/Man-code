@@ -1,0 +1,26 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Mat {
+    a00: i64,
+    a01: i64,
+    a10: i64,
+    a11: i64
+}
+fn mm(x: Mat, y: Mat) Mat {
+    return Mat(x.a00 * y.a00 + x.a01 * y.a10, x.a00 * y.a01 + x.a01 * y.a11, x.a10 * y.a00 + x.a11 * y.a10, x.a10 * y.a01 + x.a11 * y.a11)
+}
+fn main() i64 {
+    let mut r: Mat = Mat(1i64, 0i64, 0i64, 1i64)
+    let mut a: Mat = Mat(1i64, 1i64, 1i64, 0i64)
+    let mut e: i64 = 5i64
+    while e > 0i64 {
+        if e % 2i64 == 1i64 {
+            r = mm(r, a)
+        }
+        a = mm(a, a)
+        e = e / 2i64
+    }
+    return r.a00 * 10i64 + r.a11
+}
