@@ -4510,3 +4510,43 @@ fn b16_r1_nested_arrays_opt_levels() {
         cases.len()
     );
 }
+
+/// B16-R2（B16 第二轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 85；tuple 数组/解构/交换 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b16r2；exit code=返回值低 8 位）：
+/// T1 `let (a,b)=t` 解构→**34**；T2 tuple 数组下标→**7**；T3 for-in tuple 数组→**66**；T4 tuple 交换→**21**；
+/// T5 3-tuple→**65**（1+20+300=321 & 0xFF）；T6 嵌套 tuple→**23**；T7 struct tuple 字段→**56**；
+/// T8 函数返回 tuple→**89**；T9 tuple 数组元素赋值→**98**。
+/// 记录：`let (a,b)=t` 解构可用；`[(i64,i64);2]` 数组/下标/赋值/for-in 可用；嵌套 tuple 链 `t.1.0` 可用。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B16 非 B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b16_r2_tuple_arrays_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b16r2/T1_let_destructure.man", 34),
+        ("b16r2/T2_tuple_array.man", 7),
+        ("b16r2/T3_for_tuple_array.man", 66),
+        ("b16r2/T4_tuple_swap.man", 21),
+        ("b16r2/T5_tuple3.man", 65),
+        ("b16r2/T6_nested_tuple.man", 23),
+        ("b16r2/T7_tuple_struct.man", 56),
+        ("b16r2/T8_tuple_fn.man", 89),
+        ("b16r2/T9_tuple_array_assign.man", 98),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：tuple 数组/解构运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B16_BATCH85_TUPLE_ARRAYS cases={} opt_levels=4",
+        cases.len()
+    );
+}
