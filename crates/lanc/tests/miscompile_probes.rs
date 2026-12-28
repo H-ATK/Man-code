@@ -3712,3 +3712,42 @@ fn b15_r16_reference_params_opt_levels() {
         cases.len()
     );
 }
+
+/// B15-R17（B15 第十七轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 64；enum 上的 impl 方法 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r17；exit code=返回值低 8 位）：
+/// E1 Color::Green.code→**2**；E2 Blue*10+Red→**31**；E3 Sq(5).area→**25**；E4 Rect(3,7).area→**21**；
+/// E5 Vec<Color> for→**6**；E6 desc+area→**34**；E7 &Color 传参→**4**；E8 Op::apply→**20**；E9 is_red→**7**。
+/// 记录：enum 上的 `impl` 方法可用（无载荷/带载荷/多载荷/额外参数/bool 返回/Vec<Enum>/&Enum）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r17_enum_methods_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r17/E1_color_green.man", 2),
+        ("b15r17/E2_color_blue.man", 31),
+        ("b15r17/E3_shape_sq.man", 25),
+        ("b15r17/E4_shape_rect.man", 21),
+        ("b15r17/E5_vec_colors.man", 6),
+        ("b15r17/E6_shape_match_method.man", 34),
+        ("b15r17/E7_color_param.man", 4),
+        ("b15r17/E8_op_apply.man", 20),
+        ("b15r17/E9_is_red.man", 7),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：enum 方法运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B15_BATCH64_ENUM_METHODS cases={} opt_levels=4",
+        cases.len()
+    );
+}

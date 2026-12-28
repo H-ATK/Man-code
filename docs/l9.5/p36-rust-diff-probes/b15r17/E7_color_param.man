@@ -1,0 +1,55 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum Color {
+    Red,
+    Green,
+    Blue
+}
+impl Color {
+    fn code(&self) i64 {
+        return match *self {
+            Color::Red => 1i64,
+            Color::Green => 2i64,
+            Color::Blue => 3i64,
+        }
+    }
+    fn is_red(&self) bool {
+        return match *self {
+            Color::Red => true,
+            _ => false,
+        }
+    }
+}
+enum Shape {
+    Sq(i64),
+    Rect(i64, i64)
+}
+impl Shape {
+    fn area(&self) i64 {
+        return match *self {
+            Shape::Sq(s) => s * s,
+            Shape::Rect(w, h) => w * h,
+        }
+    }
+}
+enum Op {
+    Add(i64),
+    Mul(i64)
+}
+impl Op {
+    fn apply(&self, x: i64) i64 {
+        return match *self {
+            Op::Add(n) => x + n,
+            Op::Mul(n) => x * n,
+        }
+    }
+}
+fn weight(c: &Color) i64 {
+    return c.code() * 2i64
+}
+fn main() i64 {
+    let c: Color = Color::Green
+    return weight(&c)
+}
