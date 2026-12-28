@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-448（B16-R1，B16 首轮；GAP-25/GL-11j 批 84：嵌套数组 2D/3D 4 O 级；测试/探针轮；**CI：B15-R31/R32 success（B15 success 27 轮）**；B16 1/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b16-r1-nested-arrays-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b16r1/`（9 `.man` + README）；新 `miscompile_probes::b16_r1_nested_arrays_opt_levels`；B16 台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b16.md`。
+- **实测（9 形×4 O 级；stderr 空）**：M1 2D 下标→3；M2 trace→5；M3 2×2 矩阵乘→50；M4 for-in 求和→21；M5 元素赋值→14；M6 填充+求和→15；M7 转置→7；M8 3D 下标→6；M9 bool 2D→2。
+- **可用**：嵌套数组类型 `[[i64;2];2]`、`[[i64;3];2]`、`[[[i64;2];2];2]`；`m[i][j]` 读/写；`for row in m { for x in row {…} }`；bool 2D 数组；`fn diag(m: [[i64;2];2]) i64` 传参（另验 16）。
+- **不支持/限制**：**递归 enum + Box → E-UNSUPPORTED**：`Box<T>` 暂不支持元素 `List`（「元素不能含引用/裸指针/函数指针/切片/闭包/令牌/原子/共享单元（生命周期与别名追踪后续轮）」）——链表/树递归枚举暂不可用。
+- **矩阵**：JSON `summary.r155` + MD `批 84`；行数 129 不变；`miscompile_probes` 99→**100/100**；tests 2025→**2026**；evidence OK（131/2030/6/2024/2026）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 21:27:46）**：**B15-R31 `4269cec7`、B15-R32 `67a57a7b` 新 success**（B15 success 27 轮：R2–R5、R7–R9、R11–R21、R23–R26、R28–R32）；failure 保留 R25/R26/R27 att1；in_progress R27 att2、R33–R35、R37/R38；R1/R6/R10/R22/R36/R39/R40 skip。
+- **门**：锁 busy（句柄被占）→ 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/1；不称 clean。
+- 状态：**B16 1/40**（D413 连续制；B15 40/40 收口）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI（R27 att2；R33–R35、R37–R38）；锁窗口全量门；GL-11j 批 85+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b16r1/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b16-r1-nested-arrays-opt-levels-2026-12-29.md`、B16 台账 R1、P-448、21 §682。
+
 ## P-447（B15-R40，**B15 终稿/收口** docs-only；R1–R40；tests 1992→2025；miscompile 68→99/99；探针 31 目录/277 `.man`；**B15 clean 0/40**；**CI 未 4/4 → M1 未达退出标准**；D413 连续制接 B16-R1）
 - **终稿** `docs/l9.5/b15-final-2026-12-29.md`。
 - **B15 40 轮**：31 批测轮（R2–R5 批 53–56、R9 批 57、R11–R21 批 58–68、R23–R35 批 69–81、R37–R38 批 82–83）+ 9 非批测轮（R1 OC-5 探测；R6 审计；R7 QEMU §9-2 ✅；R8 asm §9-4 ✅；R10/R22/R39 盘点；R36 更正；R40 终稿）。

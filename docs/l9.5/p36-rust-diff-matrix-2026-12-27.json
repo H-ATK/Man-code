@@ -706,6 +706,10 @@
     "r154": [
       "**B15-R38（R154；GAP-25/GL-11j 批 83：`str_*` 谓词 + String/Vec 容量操作 4 O 级）**：T1 str_contains→**1**；T2 str_starts_with→**1**；T3 str_ends_with→**1**；T4 contains 假→**1**；T5 starts 假→**1**；T6 ends 假→**1**；T7c string_push_char→len **4**；T8b string_reserve+push_str→len **5**；T9c vec_drain(0,2)→len **1**（9 形×4 O 级、stderr 空）；记录：string_len 返回 u64；string_reserve 第二参 u64；vec_drain start/end 需 usize；string_push_char 返回 ()；string_try_reserve 返回 bool",
       "新 `miscompile_probes::b15_r38_str_predicates_opt_levels`；`miscompile_probes` 98→**99/99**；探针 `b15r38/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2024→**2025**；矩阵 129 行不变"
+    ],
+    "r155": [
+      "**B16-R1（R155；GAP-25/GL-11j 批 84：嵌套数组 2D/3D 4 O 级）**：M1 2D 下标→**3**；M2 trace→**5**；M3 2×2 矩阵乘→**50**；M4 for-in 求和→**21**；M5 元素赋值→**14**；M6 填充+求和→**15**；M7 转置→**7**；M8 3D 下标→**6**；M9 bool 2D→**2**（9 形×4 O 级、stderr 空）；记录：`[[i64;2];2]`/`[[[i64;2];2];2]` 可用；`m[i][j]` 读写；递归 enum+Box → E-UNSUPPORTED（记录）",
+      "新 `miscompile_probes::b16_r1_nested_arrays_opt_levels`；`miscompile_probes` 99→**100/100**；探针 `b16r1/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2025→**2026**；矩阵 129 行不变"
     ]
   },
   "rows": [

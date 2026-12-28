@@ -4471,3 +4471,42 @@ fn b15_r38_str_predicates_opt_levels() {
         cases.len()
     );
 }
+
+/// B16-R1（B16 首轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 84；嵌套数组 2D/3D 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b16r1；exit code=返回值低 8 位）：
+/// M1 2D 下标→**3**；M2 trace→**5**；M3 2×2 矩阵乘→**50**；M4 for-in 求和→**21**；M5 元素赋值→**14**；
+/// M6 填充+求和→**15**；M7 转置→**7**；M8 3D 下标→**6**；M9 bool 2D→**2**。
+/// 记录：`[[i64;2];2]`/`[[[i64;2];2];2]` 可用；`m[i][j]` 读写；递归 enum+Box → E-UNSUPPORTED（记录）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B16 非 B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b16_r1_nested_arrays_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b16r1/M1_2d_index.man", 3),
+        ("b16r1/M2_trace.man", 5),
+        ("b16r1/M3_mul.man", 50),
+        ("b16r1/M4_sum.man", 21),
+        ("b16r1/M5_assign.man", 14),
+        ("b16r1/M6_fill_sum.man", 15),
+        ("b16r1/M7_transpose.man", 7),
+        ("b16r1/M8_3d.man", 6),
+        ("b16r1/M9_bool_2d.man", 2),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：嵌套数组运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B16_BATCH84_NESTED_ARRAYS cases={} opt_levels=4",
+        cases.len()
+    );
+}

@@ -1,0 +1,16 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let b: [[bool; 2]; 2] = [[true, false], [false, true]]
+    let mut n: i64 = 0i64
+    for row in b {
+        for x in row {
+            if x {
+                n = n + 1i64
+            }
+        }
+    }
+    return n
+}

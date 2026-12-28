@@ -1,0 +1,15 @@
+# 主线 40 轮台账 —— B16（2026-12-29 起；B15 40/40 收口后 D413 连续制）
+
+> B16 R1 起（B16 首轮；GAP-25/GL-11j 批 84 起）。B15 终稿 `b15-final-2026-12-29.md`；B14 终稿 `b14-final-2026-12-29.md`；B13 终稿 `b13-final-2026-12-27.md`。当前值只认 `status/manifest.json` + `HANDOFF.md`。
+
+| 轮次 | 日期 | 主题/结论 | 计数（tests / miscompile / evidence / 门-CI） | 报告/探针 |
+|---|---|---|---|---|
+| B16-R1 | 2026-12-29 | **GAP-25/GL-11j 批 84：嵌套数组 2D/3D 4 O 级**：`b16-r1-nested-arrays-opt-levels-2026-12-29.md`——新探针 `b16r1/`（9 `.man` + README）+ 新 `miscompile_probes::b16_r1_nested_arrays_opt_levels`：M1→3；M2→5；M3→50；M4→21；M5→14；M6→15；M7→7；M8→6；M9→2（9 形×4 O 级、stderr 空）；记录：递归 enum+Box → E-UNSUPPORTED；矩阵 JSON `summary.r155` + MD 批 84；行数 129 不变；`miscompile_probes` 99→**100/100**；tests 2025→**2026**；evidence OK（131/2030/6/2024/2026）；clippy 0；contract-bi PASS；**CI：B15-R31/R32 新 success；R27 att2、R33–R35、R37/R38 in_progress**；锁 busy 全量门未跑；B16 1/40 | miscompile 100/100；clippy 0；tests 2026；evidence 131/2030/6/2024/2026；borrow 179；矩阵 129；R-12 11/11 | **CI：B15-R31/R32 新 success（B15 success 27 轮）；R25/R26/R27 att1 failure 保留；R27 att2、R33–R35、R37/R38 in_progress**；全量门未跑 | `b16-r1-nested-arrays-opt-levels-2026-12-29.md`；`b16r1/` |
+
+## B16-R1（2026-12-29，B16 首轮；GAP-25/GL-11j 批 84：嵌套数组 2D/3D 4 O 级；**CI：B15-R31/R32 success**）
+- 报告 `b16-r1-nested-arrays-opt-levels-2026-12-29.md`；探针 `b16r1/`（9 `.man` + README）；新 `miscompile_probes::b16_r1_nested_arrays_opt_levels`（9 形：3/5/50/21/14/15/7/6/2；4 O 级 stderr 空）。
+- 可用：`[[i64;2];2]`/`[[[i64;2];2];2]`、`m[i][j]` 读写、for-in 行求和、bool 2D、`fn diag(m: [[i64;2];2]) i64`（另验 16）。**限制：递归 enum+Box → E-UNSUPPORTED**。
+- **CI**：**B15-R31 `4269cec7`、R32 `67a57a7b` 新 success**（B15 success 27 轮）；R27 att2、R33–R35、R37/R38 in_progress。
+- 矩阵 JSON r155 + MD 批84；行数 129 不变；`miscompile_probes` 99→**100/100**；tests 2025→**2026**；evidence OK（131/2030/6/2024/2026）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- 状态：**B16 1/40**（D413 连续制）；B15 40/40 收口（clean 0/40）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B16-R2+）：回填 CI；锁窗口全量门；GL-11j 批 85+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
