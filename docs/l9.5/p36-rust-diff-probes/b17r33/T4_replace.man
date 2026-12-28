@@ -1,0 +1,12 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let s: String = string_from("banana")
+    let r: String = string_replace(&s, "a", "o")
+    if string_eq(r, string_from("bonono")) {
+        return 1i64
+    }
+    return 0i64
+}

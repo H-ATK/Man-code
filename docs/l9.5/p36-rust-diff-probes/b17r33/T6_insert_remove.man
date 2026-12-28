@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("ac")
+    string_insert(s, 1usize, 'b')
+    let c: char = string_remove(s, 1usize)
+    if c == 'b' {
+        return string_len(s) as i64
+    }
+    return 0i64
+}

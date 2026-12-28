@@ -1,0 +1,12 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let s: String = string_from("racecar")
+    let r: String = string_reverse(&s)
+    if string_eq(r, s) {
+        return 1i64
+    }
+    return 0i64
+}

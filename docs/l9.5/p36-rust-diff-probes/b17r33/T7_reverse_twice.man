@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let s: String = string_from("hello")
+    let r: String = string_reverse(&s)
+    let q: String = string_reverse(&r)
+    if string_eq(q, s) {
+        return 1i64
+    }
+    return 0i64
+}

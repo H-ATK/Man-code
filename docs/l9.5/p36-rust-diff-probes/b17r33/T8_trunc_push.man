@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("abcdef")
+    string_truncate(s, 3usize)
+    string_push_char(s, 'X')
+    if string_eq(s, string_from("abcX")) {
+        return 1i64
+    }
+    return 0i64
+}

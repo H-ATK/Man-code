@@ -5979,3 +5979,43 @@ fn b17_r32_state_machine_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R33（B17 第三十三轮；GAP-25/GL-11j 错编译检测体系化（批 122；String 算法 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r33；exit code=返回值低 8 位）：
+/// T1 构建+reverse 比较→**1**；T2 回文→**1**；T3 pop 计数 'a'→**3**；T4 replace→**1**；T5 push_str→**1**；
+/// T6 insert/remove→**2**；T7 reverse 两次→**1**；T8 truncate+push_char→**1**；T9 pop 计数 + 'a' 命中→**14**。
+/// 记录：循环 push_char/push_str、string_reverse(&s)、string_eq、string_pop（返回值须使用，否则 W-UNUSED-VARIABLE）、
+/// string_replace、string_insert/remove、string_truncate、string_len（u64 与 usize 比较）可用。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r33_string_algorithms_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r33/T1_build_reverse.man", 1),
+        ("b17r33/T2_palindrome.man", 1),
+        ("b17r33/T3_count_a.man", 3),
+        ("b17r33/T4_replace.man", 1),
+        ("b17r33/T5_push_str.man", 1),
+        ("b17r33/T6_insert_remove.man", 2),
+        ("b17r33/T7_reverse_twice.man", 1),
+        ("b17r33/T8_trunc_push.man", 1),
+        ("b17r33/T9_pop_count.man", 14),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：String 算法运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH122_STRING_ALGORITHMS cases={} opt_levels=4",
+        cases.len()
+    );
+}
