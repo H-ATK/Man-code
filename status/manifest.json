@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 完成/自停（2026-12-27；新批）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R39 收尾审计（docs-only）；**R40 终稿/自停（`b13-final-2026-12-27.md`）**；borrow 179；探针 b13r1–b13r31；**B9 40/40、clean 36/40（D355）**；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；**CI：29 轮 4/4（R1–R33；R9 att2=P-18）；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）**；**B13 0 clean（锁全期 busy；全量门未跑；不宣称 clean）**；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED（F1）；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**自停**；未完成/交接见终稿 §4/§6；⚠AGENTS 22,997B>14KB/HANDOFF 73KB>8KB 待 Lead。",
-  "updated_at": "2026-12-29T07:49:33+08:00",
+  "updated_at": "2026-12-29T07:51:29+08:00",
   "tests": 2187,
   "commit": "B20-R40 终稿（B20 40/40 收口；docs-only [skip ci]；miscompile 261/261；tests 2187；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -384,7 +384,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R11/R12/R22 retained; att2 success); tests 2070; miscompile 144/144; P-462 FIXED limited (D434); mainline stopped"
   },
-  "state": "B20 40/40 收口（B19 40/40 收口 `910f778f`（D446）；Lead D447 派 b20-mainline；唯一 core writer；**停手报 Lead、不自行开 B21**）；tests 2187；miscompile 261/261；R40 全量 checkpoint 261 passed/0 failed（868.89s）；R10 232/753.40s；R20 242/817.08s；R30 252/841.18s；**CI：B20 success 28 轮（R1–R28；R4 att2 success、att1 failure 保留）；in_progress/queued R29–R39；R40 skip；B19 success 39 轮（R1–R39）；R40 skip；B18 success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；B17 37/37 全绿、clean 0/40**；§9-7 未完成 → M1 未达退出；GL-04c 未关闭；IR-83 OPEN；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/40、B18 0/40、B19 0/40、B20 0/40；不称 clean",
+  "state": "B20 40/40 收口（B19 40/40 收口 `910f778f`（D446）；Lead D447 派 b20-mainline；唯一 core writer；**停手报 Lead、不自行开 B21**）；tests 2187；miscompile 261/261；R40 全量 checkpoint 261 passed/0 failed（868.89s）；R10 232/753.40s；R20 242/817.08s；R30 252/841.18s；**CI：B20 success 29 轮（R1–R29；R4 att2 success、att1 failure 保留）；failure R37（att1 保留：windows DAP 时序旧 flake）；in_progress/queued R30–R36、R38–R39；R40 skip；B19 success 39 轮（R1–R39）；R40 skip；B18 success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；B17 37/37 全绿、clean 0/40**；§9-7 未完成 → M1 未达退出；GL-04c 未关闭；IR-83 OPEN；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/40、B18 0/40、B19 0/40、B20 0/40；不称 clean",
   "schedule": {
     "status": "deleted after handoff (D431)"
   },
@@ -412,7 +412,7 @@
     "owner": "b20-mainline",
     "current_round": 40,
     "last_report": "docs/l9.5/b20-final-2026-12-29.md",
-    "ci_note": "**CI：B20 success 28 轮（R1–R28；R4 att2 success、att1 failure 保留）；in_progress/queued R29–R39；R40 skip；B19 success 39 轮；R40 skip；B18 success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；B17 37/37 全绿、clean 0/40**",
+    "ci_note": "**CI：B20 success 29 轮（R1–R29；R4 att2 success、att1 failure 保留）；failure R37（att1 保留：windows DAP 时序旧 flake）；in_progress/queued R30–R36、R38–R39；R40 skip；B19 success 39 轮；R40 skip；B18 success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；B17 37/37 全绿、clean 0/40**",
     "checkpoint_r40": "261 passed / 0 failed / 868.89s",
     "checkpoints": "R10 232/753.40s; R20 242/817.08s; R30 252/841.18s; R40 261/868.89s",
     "clean": "0/40（全量门未跑：锁 busy）"
@@ -420,7 +420,7 @@
   "d446": "B19 40/40 final 910f778f accepted (tests 2148; miscompile 222/222; probes 39 dirs/351; matrix r276; CI 29 success/8 in_progress/2 queued; clean 0/40; no new P0/IR); B19 stopped; Lead decides dispatch B20 fresh AI (batch 206+); no paid; no release",
   "tasks": {
     "b20_b19_ci_rerun": "task-183 COMPLETED/accepted: 538cf54c (B19-R37 att2 success 4/4 -> B19 CI 39 success/0 failure/R40 skip; B20-R4 att2 in_progress; no clean; no closure)",
-    "mainline": "B20 40/40 收口（Lead D447 派 `b20-mainline`；唯一 core writer；**停手报 Lead、不自行开 B21**）；GL-11j/GAP-25 批 206–244（39 批 351 探针；终稿 `docs/l9.5/b20-final-2026-12-29.md`）；tests 2148→2187；miscompile 222→261/261；R40 全量 checkpoint 261/0（868.89s）；**CI：B20 success 28 轮（R1–R28；R4 att2 success）；in_progress R29–R39；R40 skip；B19 39 轮；B18 35 success；B17 37/37 全绿**；§9-7 未完成 → M1 未达退出；GL-04c 未关闭；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/40、B18 0/40、B19 0/40、B20 0/40；不称 clean"
+    "mainline": "B20 40/40 收口（Lead D447 派 `b20-mainline`；唯一 core writer；**停手报 Lead、不自行开 B21**）；GL-11j/GAP-25 批 206–244（39 批 351 探针；终稿 `docs/l9.5/b20-final-2026-12-29.md`）；tests 2148→2187；miscompile 222→261/261；R40 全量 checkpoint 261/0（868.89s）；**CI：B20 success 29 轮（R1–R29；R4 att2 success）；failure R37（att1 保留）；in_progress R30–R36、R38–R39；R40 skip；B19 39 轮；B18 35 success；B17 37/37 全绿**；§9-7 未完成 → M1 未达退出；GL-04c 未关闭；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/40、B18 0/40、B19 0/40、B20 0/40；不称 clean"
   },
   "d447": "B20 dispatched to fresh DSH subagent b20-mainline at 05:32 (GL-11j/GAP-25 batch 206+; B20 0/40; 40/40 then stop/report Lead); B19 stopped; no dual writer; task-181 verify + task-182 independent dispatched; no paid; no release; D398 pending",
   "d448": "task-182 1670955f accepted (B19 final independent; 0 overclaim; 54/54 repro; CI 33 success/6 in_progress/0 failure; R30-R33 success; R34-R39 in_progress; R7 att1 retained/att2 success; clean 0/40); B20 0/40 start (lanc running); task-181 verify pending; no paid; no release",

@@ -10,7 +10,7 @@
 ## 当前阶段（B20 终稿）
 - **B20 R1–R40 收口**；终稿 `docs/l9.5/b20-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b20.md`（R1–R40）；探针 b20r1–b20r39（39 目录/351 `.man`）；矩阵 r277–r315/批 206–244；P-573…P-612；21 §808–§847。
 - **R40 终稿**：docs-only `[skip ci]`；全量 checkpoint **261 passed / 0 failed**（868.89s）；R10 232/753.40s；R20 242/817.08s；R30 252/841.18s。
-- **CI（读数 local 07:49）**：B20 success 28 轮（R1–R28；R4 att2 success、att1 failure 保留）；in_progress/queued 11 轮（R29–R39）；R40 `[skip ci]`；B19 success 39 轮（R1–R39）；R40 skip；B18 success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；B17 37/37 全绿、clean 0/40。**未全绿 → 不称 clean**。
+- **CI（读数 local 07:51）**：B20 success 29 轮（R1–R29；R4 att2 success、att1 failure 保留）；failure R37（att1 保留：windows DAP 时序旧 flake）；in_progress/queued 9 轮（R30–R36、R38–R39）；R40 `[skip ci]`；B19 success 39 轮（R1–R39）；R40 skip；B18 success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；B17 37/37 全绿、clean 0/40。**未全绿 → 不称 clean**。
 - **B19 40/40 收口 `910f778f`**（D446）：R1–R39 批 167–205；39 目录/351 `.man`；tests 2148；miscompile 222/222；R40 全量 222/0/706.63s；clean 0/40；**B19 文件/终稿不改**。
 - **B18 40/40 收口 `4e70c0ec`**（D440）：R1–R39 批 128–166；39 目录/351 `.man`；tests 2109；miscompile 183/183；R40 全量 183/0/565.69s；clean 0/40；**B18 文件/终稿不改**。
 - **B17 40/40 收口 `cfc68bc3`**（D430）：tests 2070；miscompile 144/144；clean 0/40；**B17 文件/终稿不改**。
@@ -27,7 +27,7 @@
 
 ## 下一步（B20 收口后）
 1. **停手报 Lead（不自行开 B21）**：等 Lead 决定下一批/下一步。
-2. CI 回填（Lead/verify）：B20 R29–R39；R4 att2 success、att1 failure 保留；不追溯 clean。
+2. CI 回填（Lead/verify）：B20 R30–R36、R38–R39；**R37 att1 failure 保留（windows DAP 时序旧 flake；待 att2 rerun）**；R4 att2 success、att1 failure 保留；不追溯 clean。
 3. 锁窗口全量门（按 D407 先例核对后回收）；成功后补记 clean（不追溯 B20）。
 4. P-462 已 FIXED 限定（D434；不关 IR/GL-04c）；§9-7 verify（Lead）；SL-2 待 Lead；不关 GL-04c、不关 IR-83。
 5. 新 P0 候选/用户项/真阻塞 → 停报 Lead。
