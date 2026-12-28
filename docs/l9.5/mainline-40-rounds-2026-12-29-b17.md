@@ -142,3 +142,13 @@
 - 状态：**B17 14/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - **⚠ 未决**：P-462 缺陷候选待 Lead 定级/归族；未新开 IR/P0、未修复。
 - 下一步（B17-R15+）：等 Lead 对 P-462 定级；回填 CI（B17-R5–R14）；锁窗口全量门；GL-11j 批 104+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。
+| B17-R15 | 2026-12-29 | **GAP-25/GL-11j 批 104：递归函数 4 O 级**：`b17-r15-recursion-opt-levels-2026-12-29.md`——新探针 `b17r15/`（9 `.man` + README）+ 新 `miscompile_probes::b17_r15_recursion_opt_levels`：R1→120；R2→55；R3→55；R4→6；R5→128；R6→32；R7→1；R8→55；R9→33（9 形×4 O 级、stderr 空）；记录：自递归/互递归（is_even↔is_odd，前向引用后定义函数）/尾递归累加器/循环内递归/递归返回 bool 可用；exit code 低 8 位截断；矩阵 JSON `summary.r175` + MD 批 104；行数 129 不变；`miscompile_probes` 119→**120/120**；tests 2045→**2046**；evidence OK（131/2050/6/2044/2046）；clippy 0；contract-bi PASS；**CI：B17-R5 `1997e1fa` 新 success（B17 success 3 轮 R1/R3/R5）；B17-R12 `801d6494` att1 failure（Windows QEMU choco 非代码；同 B15-R25/R26/R27）→ rerun att2 in_progress（免费）；att1 保留**；B17-R6–R14 in_progress；锁 busy 全量门未跑；B17 15/40 | miscompile 120/120；clippy 0；tests 2046；evidence 131/2050/6/2044/2046；borrow 179；矩阵 129；R-12 11/11 | **CI：B17-R5 新 success（B17 success 3 轮 R1/R3/R5）；B17-R12 att1 failure 保留 + rerun att2 in_progress；B16 6/6 success；B15 success 33 轮；R25–27 att1 failure 保留；B17-R6–R14 in_progress**；全量门未跑 | `b17-r15-recursion-opt-levels-2026-12-29.md`；`b17r15/` |
+
+## B17-R15（2026-12-29，B17 第十五轮；GAP-25/GL-11j 批 104：递归函数 4 O 级；**CI：B17-R5 success；B17-R12 att1 failure（QEMU choco 非代码）→ rerun att2**）
+- 报告 `b17-r15-recursion-opt-levels-2026-12-29.md`；探针 `b17r15/`（9 `.man` + README）；新 `miscompile_probes::b17_r15_recursion_opt_levels`（9 形：120/55/55/6/128/32/1/55/33；4 O 级 stderr 空）。
+- 可用：自递归/互递归（is_even↔is_odd）/尾递归累加器/循环内递归/递归返回 bool；exit code 低 8 位截断（pow2(10)/4=256→0；改 pow2(7)=128）。
+- **CI**：**B17-R5 `1997e1fa` → success**（52314405268；~33min）→ **B17 success 3 轮（R1、R3、R5）**；**B17-R12 `801d6494` att1 → failure**（52318707964；Windows QEMU choco：`QEMU not found at C:\Program Files\qemu after choco install`；Linux 3 job success；非代码；同 B15-R25/R26/R27）→ **rerun-failed-jobs 201 → att2 in_progress**；att1 保留。
+- 矩阵 JSON r175 + MD 批104；行数 129 不变；`miscompile_probes` 119→**120/120**；tests **2046**；evidence OK（131/2050/6/2044/2046）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- 状态：**B17 15/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462 缺陷候选待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步（B17-R16+）：等 Lead 对 P-462 定级；回填 CI（B17-R6–R15 含 R12 att2）；锁窗口全量门；GL-11j 批 105+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。

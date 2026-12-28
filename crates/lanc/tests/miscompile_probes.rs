@@ -5266,3 +5266,40 @@ fn b17_r14_enum_payload_methods_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R15（B17 第十五轮；GAP-25/GL-11j 错编译检测体系化（批 104；递归函数 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r15；exit code=返回值低 8 位）：
+/// R1 fact(5)→**120**；R2 fib(10)→**55**；R3 sum_to(10)→**55**；R4 gcd(48,18)→**6**；R5 pow2(7)→**128**；
+/// R6 fact(4)+fib(6)→**32**；R7 互递归 is_even(10)→**1**；R8 sum_acc(10,0)→**55**；R9 loop 内 fact→**33**。
+/// 记录：自递归/互递归（is_even↔is_odd，前向引用后定义函数）/尾递归累加器/循环内递归/递归返回 bool 可用；
+/// exit code 低 8 位截断（pow2(10)/4=256 观测 0）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r15_recursion_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r15/R1_fact5.man", 120),
+        ("b17r15/R2_fib10.man", 55),
+        ("b17r15/R3_sum10.man", 55),
+        ("b17r15/R4_gcd.man", 6),
+        ("b17r15/R5_pow2.man", 128),
+        ("b17r15/R6_fact_sum.man", 32),
+        ("b17r15/R7_mutual_even.man", 1),
+        ("b17r15/R8_sum_acc.man", 55),
+        ("b17r15/R9_loop_fact.man", 33),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：递归函数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B17_BATCH104_RECURSION cases={} opt_levels=4", cases.len());
+}

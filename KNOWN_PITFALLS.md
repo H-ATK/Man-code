@@ -159,6 +159,19 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-468（B17-R15，GAP-25/GL-11j 批 104：递归函数 4 O 级；**CI：B17-R5 success（B17 3 轮）；B17-R12 att1 failure（Windows QEMU choco 非代码）→ rerun att2**；**待 Lead：P-462 未决**；B17 15/40）
+- **报告** `docs/l9.5/b17-r15-recursion-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r15/`（9 `.man` + README）；新 `miscompile_probes::b17_r15_recursion_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：R1 fact(5)→120；R2 fib(10)→55；R3 sum_to(10)→55；R4 gcd(48,18)→6；R5 pow2(7)→128；R6 fact(4)+fib(6)→32；R7 互递归 is_even(10)→1；R8 sum_acc(10,0)→55；R9 loop 内 fact→33；R10 is_odd(7)→3 另验。
+- **可用**：自递归/互递归（`is_even`↔`is_odd`，函数可在定义前调用后定义函数）；尾递归累加器（两参）；循环内调用递归；递归返回 bool；递归 + 取模。**注意**：exit code=返回值低 8 位（`pow2(10)/4`=256 → 观测 0 系截断）。
+- **矩阵**：JSON `summary.r175` + MD `批 104`；行数 129 不变；`miscompile_probes` 119→**120/120**；tests 2045→**2046**；evidence OK（131/2050/6/2044/2046）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 22:54:19–22:57:05）**：**B17-R5 `1997e1fa` → success**（52314405268；~33min）→ **B17 success 3 轮（R1、R3、R5）**；**B17-R12 `801d6494` att1 → failure**（52318707964）：Windows job「LLVM 23.1.7 + QEMU (Windows test oracle)」step `QEMU not found at C:\Program Files\qemu after choco install`（exit 1）；Linux 3 job success（ubuntu-latest、ubuntu-24.04-arm、linux-full）；**非代码（同 B15-R25/R26/R27 att1 的 choco/QEMU flake）；att1 保留；已 `rerun-failed-jobs`（HTTP 201 免费）→ att2 in_progress**；不写已确认 flaky、不追溯 clean、无新 P0/IR、不 waiver。
+- 其余：B16 6/6 success；B15 success 33 轮；failure 保留 B15-R25/R26/R27 att1、R10–R14、R35 主 `1336f02f`；in_progress B17-R6 `e4b3b2bb`（52315010638；~31min）、R7 `2e5f5107`、R8 `337d461b`、R9 `ea1967db`、R10 `403aecc5`、R11 `6b83718e`、R12 att2（52318707964）、R13 `cbe0db02`、R14 `1d02b632`；B17-R15 queued；B17-R4 无独立 run（push-head `[skip ci]`）。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/15；不称 clean。
+- 状态：**B17 15/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462 待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步：等 Lead 对 P-462 定级；回填 CI（B17-R6–R15 含 R12 att2）；锁窗口全量门；GL-11j 批 105+；SL-2；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r15/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r15-recursion-opt-levels-2026-12-29.md`、B17 台账 R15、P-468、21 §702。
+
 ## P-467（B17-R14，GAP-25/GL-11j 批 103：enum payload / 方法 / 容器组合 4 O 级；**待 Lead：P-462 未决**；B17 14/40）
 - **报告** `docs/l9.5/b17-r14-enum-payload-methods-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r14/`（9 `.man` + README）；新 `miscompile_probes::b17_r14_enum_payload_methods_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：E5 `C::B.code()`→2；E6 `match E::N(5)`→10；E7 `C::D.code()+C::A.code()`→5；G4 `Vec<E>` for-in→4；G5 `Option<E>`→6；G6 String payload→4；G7 tuple payload→34；G8 struct 字段 enum→10；G9 match `_` 通配→7。

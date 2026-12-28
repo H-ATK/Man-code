@@ -1,0 +1,37 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn fact(n: i64) i64 {
+    if n <= 1i64 {
+        return 1i64
+    }
+    return n * fact(n - 1i64)
+}
+fn fib(n: i64) i64 {
+    if n < 2i64 {
+        return n
+    }
+    return fib(n - 1i64) + fib(n - 2i64)
+}
+fn sum_to(n: i64) i64 {
+    if n == 0i64 {
+        return 0i64
+    }
+    return n + sum_to(n - 1i64)
+}
+fn gcd(a: i64, b: i64) i64 {
+    if b == 0i64 {
+        return a
+    }
+    return gcd(b, a % b)
+}
+fn pow2(n: i64) i64 {
+    if n == 0i64 {
+        return 1i64
+    }
+    return 2i64 * pow2(n - 1i64)
+}
+fn main() i64 {
+    return gcd(48i64, 18i64)
+}

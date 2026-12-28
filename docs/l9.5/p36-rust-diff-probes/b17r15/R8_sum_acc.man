@@ -1,0 +1,37 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn pow2(n: i64) i64 {
+    if n == 0i64 {
+        return 1i64
+    }
+    return 2i64 * pow2(n - 1i64)
+}
+fn is_even(n: i64) bool {
+    if n == 0i64 {
+        return true
+    }
+    return is_odd(n - 1i64)
+}
+fn is_odd(n: i64) bool {
+    if n == 0i64 {
+        return false
+    }
+    return is_even(n - 1i64)
+}
+fn sum_acc(n: i64, acc: i64) i64 {
+    if n == 0i64 {
+        return acc
+    }
+    return sum_acc(n - 1i64, acc + n)
+}
+fn fact(n: i64) i64 {
+    if n <= 1i64 {
+        return 1i64
+    }
+    return n * fact(n - 1i64)
+}
+fn main() i64 {
+    return sum_acc(10i64, 0i64)
+}

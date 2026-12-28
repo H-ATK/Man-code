@@ -786,6 +786,10 @@
     "r174": [
       "**B17-R14（R174；GAP-25/GL-11j 批 103：enum payload / 方法 / 容器组合 4 O 级）**：E5 `C::B.code()`→**2**；E6 `match E::N(5)`→**10**；E7 `C::D.code()+C::A.code()`→**5**；G4 `Vec<E>` for-in→**4**；G5 `Option<E>`→**6**；G6 String payload→**4**；G7 tuple payload→**34**；G8 struct 字段 enum→**10**；G9 match `_` 通配→**7**（9 形×4 O 级、stderr 空）；记录：enum 方法 &self+match *self、unit variant 值后方法调用、i64/String/tuple payload、Vec<E>/Option<E>/struct 字段 enum、通配 _ 可用；**enum 关联函数 E::tag() 不支持 → E-VARIANT-UNKNOWN**（对照 struct 关联函数 P::new 可用）",
       "新 `miscompile_probes::b17_r14_enum_payload_methods_opt_levels`；`miscompile_probes` 118→**119/119**；探针 `b17r14/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2044→**2045**；矩阵 129 行不变"
+    ],
+    "r175": [
+      "**B17-R15（R175；GAP-25/GL-11j 批 104：递归函数 4 O 级）**：R1 fact(5)→**120**；R2 fib(10)→**55**；R3 sum_to(10)→**55**；R4 gcd(48,18)→**6**；R5 pow2(7)→**128**；R6 fact(4)+fib(6)→**32**；R7 互递归 is_even(10)→**1**；R8 sum_acc(10,0)→**55**；R9 loop 内 fact（1..4 和）→**33**（9 形×4 O 级、stderr 空）；记录：自递归/互递归（is_even↔is_odd，前向引用后定义函数）/尾递归累加器/循环内递归/递归返回 bool 可用；exit code 低 8 位截断",
+      "新 `miscompile_probes::b17_r15_recursion_opt_levels`；`miscompile_probes` 119→**120/120**；探针 `b17r15/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2045→**2046**；矩阵 129 行不变"
     ]
   },
   "rows": [
