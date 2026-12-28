@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-389（B14-R23，task-147 GL-04c M1 第七刀：SL-2 本地 lock 强制；修复 P-384 的 lock 情形；代码轮；B14 23/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b14-r23-gl04c-m1-sl2-local-lock-2026-12-28.md`。
+- **改动**：`l-hir/check.rs` 新 `locked_locals: Vec<u32>`（`Callee::SpinLock` 参数为 `&l` 时记录本地 lock；`check_block` 保存/恢复 `guard_depth`+`locked_locals.len()`；`check_fn` 重置）；infer `HirExprKind::Local(id)`：`guard_depth>0 && locked_locals.contains(id)` → **`E-BORROW-CONFLICT`「SL-2：lock 在 SpinGuard 存活期间不可移动/重新使用（先让 guard 离开作用域）」**。
+- **实测（修复 R18 已知缺口的本地 lock 情形）**：`let l = spin_new(1u64); let g = spin_lock(&l); let l2 = l;` → **拒**；`let g = spin_lock(&l); let r: &SpinLock<u64> = &l;` → **拒**；允许：`hold(&l)`（guard 限函数）→ 之后 move `let l2 = l` → `hold(&l2)` → 1+1=2、`--run` exit 0；static `&*L` 不受影响（无本地记录）。
+- **仍存在的一般边界（诚实；非 lock）**：`let r: &String = &x; let y: String = x;`（String/Vec 借用后移动整本地）仍通过——**R23 只修本地 lock 情形**；未改一般 borrow 规则（影响面大；交 Lead 决策）。P-384 仍保留为「一般 borrow 边界」；其 lock 情形已由本项修复。
+- **测试**：`gl04c_m1_sl2_borrow_move_boundaries` 改为断言 move/borrow 均拒（E-BORROW-CONFLICT+SL-2）；保留 String 一般形态断言（ok）；const_static **15 passed**；l-hir/l-borrow/l-mir 测试过；clippy 0；contract-bi PASS；tests **1980** 不变；evidence OK（129/1984/6/1978/1980）
+- CI：R17 `e3221cf6` success、R18 `177a3da8` success（新确认）；R19–R21 in_progress；R23 本轮 push 待回填；R1–R4/R8/R9/R15/R16 success；R10–R14 failure 保留（BI 漂移；修复前）。
+- **未做（M1 仍进行中；不关闭 GL-04c）**：call_once/once_get（Option 前置）；OC-1..7；ISR/CS；blocking-effect；#[no_alloc]；一般 borrow 边界；SL-2 其它形态（非 let 绑定/Once）；无 contention/多核/ARM。
+- 门：锁 busy → 全量门未跑；不称 clean。状态：**B14 23/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 R19–R23 CI；call_once HIR 检查层（S1；不依赖 Option）或按 Lead 决策；ISR/CS/#[no_alloc]；锁窗口全量门。
+- **位置/证据**：`crates/l-hir/src/check.rs`、`crates/lanc/tests/const_static.rs`、`docs/l9.5/b14-r23-gl04c-m1-sl2-local-lock-2026-12-28.md`、B14 台账 R23、P-389、21 §625。
+
 ## P-388（B14-R22，GL-04c M1 阶段盘点 + 待 Lead 决策；docs-only；B14 22/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/gl-04c-m1-status-and-decisions-2026-12-29.md`（已落/未落/待决策/建议口径）。
 - **已落**：R9 类型/布局/T 白名单；R10 spin_new/once_new + MakeHidden + static/IR；R11 move/borrow/`&*LOCK`；R14 spin_lock CAS acquire + guard 读 + drop release + static `internal global`；R16 `*g=` 写（`let mut g`）；R17 聚合 static 递归 global；R19 SL-3（guard 存活期禁调用/分配/嵌套锁/CS → E-UNSUPPORTED；作用域=块）；R20 循环体作用域 + SL-6 由 SL-3 覆盖；R15 BI 同步（CI 4/4 success）。

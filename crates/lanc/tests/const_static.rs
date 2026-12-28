@@ -775,8 +775,9 @@ fn main() i64 {
 }
 
 // ---------------------------------------------------------------- GL-04c M1（B14-R18；task-147）：SL-2 边界探查——guard 存活期移动 lock（已知缺口）；先释放再 move / 重复经函数获取（允）
-/// GL-04c M1（B14-R18；task-147；**test-only / SL-2 边界探查**）：
-/// **已知缺口（未修；如实记录）**：`let g = spin_lock(&l); let l2 = l;`（及 `let r: &SpinLock<u64> = &l; let l2 = l;`、String/Vec 同形）当前 `--check` 通过——**v1 借用检查不拦「借用后移动整个本地」**（`&l` 的借用不阻止 `l` 被 move；R11 的 `&*L`/`&l` 也同）。→ **SL-2「lock 在 guard 存活期间不可 move」当前未强制**；本测试钉住现状（修复后应改为拒）。已报 Lead/task-147；不在本轮改一般借用规则（影响面大）。
+/// GL-04c M1（B14-R18 首探；B14-R23 起 **SL-2 本地 lock 已强制**；task-147）：
+/// **R18 曾记录缺口**：`let g = spin_lock(&l); let l2 = l;` 当时 `--check` 通过（v1 不拦「借用后移动整个本地」）。**R23 修复（本地 lock 情形）**：guard 存活期间，被 `spin_lock(&l)` 锁定的本地 lock 再被使用/移动/借用 → `E-BORROW-CONFLICT`「SL-2：lock 在 SpinGuard 存活期间不可移动/重新使用」；guard 离开作用域（块结束）后恢复可用。
+/// **仍存在的一般边界（非 lock）**：`let r: &String = &x; let y: String = x;`（String/Vec 等一般「借用后移动整本地」）当前仍通过——v1 借用检查边界，未在 R23 修（不在本轮范围；交 Lead）。
 /// **允许且已验证**：经函数借用后 move（`let r = hold(&l); let l2 = l; let r2 = hold(&l2)` → 2）；move 后加锁（7）；同函数两次经函数获取（先 drop 后 release）→ 14。
 /// 不关闭 GL-04c；不称安全；不新开 IR/P0；不预判 v57。
 #[test]
@@ -793,16 +794,27 @@ fn gl04c_m1_sl2_borrow_move_boundaries() {
         "SL-2 允许形态（先释放再 move/两次经函数获取）应可 --run：{stderr}"
     );
 
-    // 已知缺口（未修）：guard 存活期移动 lock 当前 --check 通过；修复后应改为 !ok（最小形态）
-    // 注：上面用了不存在的方法以防误当正例；改为最小缺口形态
+    // SL-2（B14-R23 起已强制）：guard 存活期移动本地 lock → E-BORROW-CONFLICT（SL-2）
     let gap = source(
-        "gl04c_m1_sl2_known_gap_move_while_guard.man",
+        "gl04c_m1_sl2_move_while_guard.man",
         "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let l: SpinLock<u64> = spin_new(1u64)\n    let g = spin_lock(&l)\n    let l2: SpinLock<u64> = l\n    let v: u64 = *g\n    let _ = l2\n    return v as i64\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &gap);
+    assert!(!ok, "SL-2：guard 存活期移动 lock 应拒（R23 起）");
     assert!(
-        ok,
-        "已知缺口：guard 存活期移动 lock 当前应通过 --check（SL-2 未强制；修复后反过来断言 !ok）：{stderr}"
+        stderr.contains("E-BORROW-CONFLICT") && stderr.contains("SL-2"),
+        "SL-2 move 应报 E-BORROW-CONFLICT（SL-2）：{stderr}"
+    );
+    // SL-2：guard 存活期再次借用本地 lock → 拒
+    let gap_borrow = source(
+        "gl04c_m1_sl2_borrow_while_guard.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let l: SpinLock<u64> = spin_new(1u64)\n    let g = spin_lock(&l)\n    let r: &SpinLock<u64> = &l\n    let v: u64 = *g\n    return v as i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &gap_borrow);
+    assert!(!ok, "SL-2：guard 存活期再借用 lock 应拒（R23 起）");
+    assert!(
+        stderr.contains("E-BORROW-CONFLICT") && stderr.contains("SL-2"),
+        "SL-2 borrow 应报 E-BORROW-CONFLICT（SL-2）：{stderr}"
     );
     // 一般借用后移动整个本地（非 SpinLock 专属；String 同形）
     let general = source(

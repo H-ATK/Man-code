@@ -44,6 +44,7 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
         const_tys: hir.consts.iter().map(|c| c.ty).collect(),
         place_ctx: false,
         guard_depth: 0,
+        locked_locals: Vec::new(),
     };
 
     // 先记下所有函数签名（调用点要查）
@@ -218,6 +219,8 @@ struct Checker<'a> {
     place_ctx: bool,
     /// GL-04c M1（B14-R19；SL-3）：当前存活的 SpinGuard 数量（`let` 绑定 → 块结束；guard 内禁调用/分配/嵌套/CS）
     guard_depth: usize,
+    /// GL-04c M1（B14-R23；SL-2）：已被 `spin_lock(&l)` 锁定的本地 lock id（guard 存活期间不可再被使用/移动/借用；块结束恢复）
+    locked_locals: Vec<u32>,
 }
 
 impl Checker<'_> {
@@ -248,6 +251,9 @@ impl Checker<'_> {
     fn check_fn(&mut self, f: &mut HirFn) {
         self.locals.clear();
         self.muts.clear();
+        // GL-04c M1（B14-R23）：每个函数独立——guard 深度与已锁定本地重置
+        self.guard_depth = 0;
+        self.locked_locals.clear();
         self.in_user_domain = f.is_user_domain;
         self.current_fn_span = f.span;
         // 规划 D40 / P0-15：`asm!` 要求 unsafe 上下文。
@@ -307,6 +313,7 @@ impl Checker<'_> {
     fn check_block(&mut self, block: &mut HirBlock) {
         // GL-04c M1（B14-R19）：guard 存活按块计——进入块保存，离开块恢复（guard 作用域 = 所在块）
         let saved_guard = self.guard_depth;
+        let saved_locked = self.locked_locals.len();
         for stmt in &mut block.stmts {
             self.check_stmt(stmt);
         }
@@ -314,6 +321,7 @@ impl Checker<'_> {
             let _ = self.infer(tail, None);
         }
         self.guard_depth = saved_guard;
+        self.locked_locals.truncate(saved_locked);
     }
 
     fn check_stmt(&mut self, stmt: &mut HirStmt) {
@@ -1004,7 +1012,23 @@ impl Checker<'_> {
             HirExprKind::Bool(_) => Some(self.types.bool()),
 
             // 解析阶段已经报过 undefined，这里安静收手
-            HirExprKind::Local(id) => self.locals.get(id).copied(),
+            HirExprKind::Local(id) => {
+                // GL-04c M1（B14-R23；SL-2）：SpinGuard 存活期间，被 `spin_lock(&l)` 锁定的本地 lock 不可再被使用/移动/借用
+                if self.guard_depth > 0 && self.locked_locals.contains(&id.0) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::BORROW_CONFLICT,
+                            expr.span,
+                            "SL-2：lock 在 SpinGuard 存活期间不可移动/重新使用（先让 guard 离开作用域）",
+                        )
+                        .with_help(
+                            "把 guard 限制在独立函数/块内；guard 离开作用域（drop→release）后再 move/借用 lock",
+                        ),
+                    );
+                    return None;
+                }
+                self.locals.get(id).copied()
+            }
 
             // GL-11a：本文件常量查声明类型表；库常量的类型要等库签名（仍为 None）。
             HirExprKind::Const(id) => self.const_tys.get(id.0 as usize).copied(),
@@ -3797,7 +3821,21 @@ impl Checker<'_> {
                             _ => None,
                         };
                         match inner {
-                            Some(t) => Some(self.types.spinguard_ty(t)),
+                            Some(t) => {
+                                // GL-04c M1（B14-R23；SL-2）：`spin_lock(&l)` 的本地 lock → 记录（guard 存活期间不可再使用/移动）
+                                if let HirExprKind::Unary {
+                                    op: UnOp::Ref,
+                                    expr: borrowed,
+                                } = &args[0].kind
+                                {
+                                    if let HirExprKind::Local(lid) = &borrowed.kind {
+                                        if !self.locked_locals.contains(&lid.0) {
+                                            self.locked_locals.push(lid.0);
+                                        }
+                                    }
+                                }
+                                Some(self.types.spinguard_ty(t))
+                            }
                             None => {
                                 self.diags.push(
                                     Diagnostic::error(
