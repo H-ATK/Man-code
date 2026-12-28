@@ -1,0 +1,9 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let p: i64 = str_find("abcdeabcde", "cdeab")
+    let q: i64 = str_find("abcde", "abced")
+    return p * 10i64 + q + 1i64
+}

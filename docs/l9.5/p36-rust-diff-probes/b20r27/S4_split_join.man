@@ -1,0 +1,22 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("a,b,c,d")
+    let mut out: String = string_from("")
+    let mut fields: i64 = 1i64
+    while string_len(s) > 0usize {
+        let c: char = string_remove(s, 0usize)
+        if c == ',' {
+            fields = fields + 1i64
+            string_push_char(out, '|')
+        } else {
+            string_push_char(out, c)
+        }
+    }
+    if !string_eq_str(out, "a|b|c|d") {
+        return 0i64
+    }
+    return (string_len(out) as i64) * 10i64 + fields
+}

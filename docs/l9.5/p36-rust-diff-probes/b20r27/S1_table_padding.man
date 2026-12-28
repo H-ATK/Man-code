@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let lens: [[i64; 3]; 3] = [[2i64, 4i64, 3i64], [1i64, 5i64, 2i64], [1i64, 3i64, 1i64]]
+    let widths: [i64; 3] = [4i64, 8i64, 4i64]
+    let mut total: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 3usize {
+        let mut j: usize = 0usize
+        while j < 3usize {
+            total = total + widths[j] - lens[i][j]
+            j = j + 1usize
+        }
+        i = i + 1usize
+    }
+    return total
+}

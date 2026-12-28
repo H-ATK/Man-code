@@ -1,0 +1,24 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("a2b3")
+    let mut out: String = string_from("")
+    let mut segs: i64 = 0i64
+    while string_len(s) > 0usize {
+        let c: char = string_remove(s, 0usize)
+        let d: char = string_remove(s, 0usize)
+        let n: i64 = (d as i64) - 48i64
+        let mut k: i64 = 0i64
+        while k < n {
+            string_push_char(out, c)
+            k = k + 1i64
+        }
+        segs = segs + 1i64
+    }
+    if !string_eq_str(out, "aabbb") {
+        return 0i64
+    }
+    return (string_len(out) as i64) * 10i64 + segs
+}

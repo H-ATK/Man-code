@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("abbaca")
+    let mut st: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut top: usize = 0usize
+    while string_len(s) > 0usize {
+        let c: i64 = string_remove(s, 0usize) as i64
+        if top > 0usize && st[top - 1usize] == c {
+            top = top - 1usize
+        } else {
+            st[top] = c
+            top = top + 1usize
+        }
+    }
+    return (top as i64) * 10i64 + 6i64
+}

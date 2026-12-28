@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let src: String = string_from("hello NAME, you are AGE")
+    let t: String = string_replace(&src, "NAME", "Man")
+    let out: String = string_replace(&t, "AGE", "20")
+    if string_eq_str(out, "hello Man, you are 20") {
+        return 31i64
+    }
+    return 0i64
+}

@@ -10235,3 +10235,40 @@ fn b20_r26_union_find_applications_ii_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R27（B20 第二十七轮；GAP-25/GL-11j 错编译检测体系化（批 232；字符串格式化 II（表格对齐 pad/千分位/模板替换/分隔连接/压缩空白/回文排列/行程解码/相邻去重/旋转查找） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r27；exit code=返回值低 8 位）：
+/// S1 `表格对齐（列宽 4/8/4；3 行 9 格）pad 总和 26 → 26`→**26**；S2 `千分位 12345678 → 12,345,678：2 逗号、8 位 → 28`→**28**；S3 `模板替换 "hello NAME, you are AGE" → "hello Man, you are 20" 相等 → 31`→**31**；S4 `分隔连接 "a,b,c,d" → "a|b|c|d" 长 7、4 段 → 74`→**74**；S5 `压缩空白 "  hello   world  " → "hello world" 长 11、2 词 → 112`→**112**；S6 `回文排列：aab 可、abc 否、aabb 可 → 101`→**101**；S7 `行程解码 a2b3 → aabbb 长 5、2 段 → 52`→**52**；S8 `相邻去重 abbaca → ca（2 字符）、6 输入 → 26`→**26**；S9 `旋转串：cdeab 在 abcdeabcde 位置 2；abced 找不到(−1) → 2*10+0=20`→**20**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r27_string_formatting_ii_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r27/S1_table_padding.man", 26),
+        ("b20r27/S2_thousands.man", 28),
+        ("b20r27/S3_template_replace.man", 31),
+        ("b20r27/S4_split_join.man", 74),
+        ("b20r27/S5_collapse_spaces.man", 112),
+        ("b20r27/S6_palindrome_permutation.man", 101),
+        ("b20r27/S7_rle_decode.man", 52),
+        ("b20r27/S8_adjacent_dedupe.man", 26),
+        ("b20r27/S9_rotation_find.man", 20),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：字符串格式化 II运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH232_STRING_FORMATTING_II cases={} opt_levels=4",
+        cases.len()
+    );
+}

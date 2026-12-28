@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let n: i64 = 12345678i64
+    let mut d: i64 = 0i64
+    let mut x: i64 = n
+    while x > 0i64 {
+        d = d + 1i64
+        x = x / 10i64
+    }
+    let commas: i64 = (d - 1i64) / 3i64
+    return commas * 10i64 + d
+}
