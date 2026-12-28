@@ -1,0 +1,20 @@
+{
+  "schema": "man-verify-task-183-b20r4-b19r37-ci-rerun/v1",
+  "at": "2026-12-29T06:55:00+08:00",
+  "task": "task-183 (verify-release): D450 authorized free att2 rerun of B20-R4 (DAP timing flake; windows-latest 2 tests) and B19-R37 (old manc audit flake; linux-full); backfill B19 CI final (R37 att2) and B20 R6-R12; no signoff/clean/Gate; no paid",
+  "reruns": {
+    "B20_R4": {"commit": "f93357a7", "run": 52393967220, "att1": "completed/failure: windows-latest job 162065315464 (other 3 jobs success: linux-full 162065314907, ubuntu 162065315261, arm 162065315365); failed step 10 Tests; -p lanc --test dap: dap_pause_during_next_over_long_call_then_step_out_then_continue + dap_pause_during_next_over_long_call_then_continue both panicked at crates/lanc/tests/dap.rs:192:17; test result FAILED 105 passed; 2 failed; finished 70.39s; known DAP pause timing flake family (B9-R13/B13-R10)", "rerun": "POST rerun-failed-jobs -> HTTP 201; att2 started 2026-12-28T22:27:01Z", "att2": "in_progress at snapshot: windows-latest job 162082319164 in_progress; ubuntu/arm/linux-full success (162082321243/162082321842/162082388299)", "conclusion": "att2 pending re-query; att1 failure preserved"},
+    "B19_R37": {"commit": "d0b3553e", "run": 52386799855, "att1": "completed/failure: linux-full job 162041000171 (other 3 jobs success: ubuntu 162041000423, arm 162041000575, windows 162041000657); failed step 10 'cargo test --workspace (linux full v1)'; manc audit: struct_pointer_reads_and_writes_the_same_memory ... FAILED; panicked at crates/manc/tests/audit.rs:837:5 (assertion left == right failed: 实际输出: ...); test result FAILED 35 passed; 1 failed; old Windows/audit flake family (same as B18-R27/B15)", "rerun": "POST rerun-failed-jobs -> HTTP 201; att2 started 2026-12-28T22:26:58Z", "att2": "completed/success 4/4: linux-full job 162082326841 success; ubuntu/arm/windows success (162082328697/162082392991/162082329321)", "conclusion": "att2 success — B19-R37 CI green (att1 audit flake failure preserved)"}
+  },
+  "b19_ci_final": {"success": "39 rounds (R1-R39; incl R7 att2, R37 att2); R38/R39 confirmed success", "failure": "R37 att1 failure preserved (att2 success); R7 att1 failure preserved (att2 success)", "skip": "R40 docs-only [skip ci]", "note": "B19 CI final = 39 success / 0 failure / R40 skip; B19 clean 0/40 unchanged (no full gate; not retroactive)"},
+  "b20_ci_snapshot": {
+    "at": "06:49 +08", "head": "6f5e4eb0 (B20 20/40)",
+    "success": ["R1 039c00b9", "R2", "R3", "R5 dfa11568", "R6 212d661f 52394771065", "R7 bbebd964", "R8 f12f84ac", "R9 e370e29b", "R10 cf35839d"],
+    "R4": "att1 failure (DAP flake) -> att2 in_progress (windows-latest 162082319164, started 22:27:01Z; other 3 jobs success)",
+    "in_progress": ["R11 3916b434", "R12", "R13-R20"],
+    "note": "B20 success 9 rounds (R1-R3, R5-R10); R4 att2 in_progress; R11-R20 in_progress; B20 continues (20/40)"
+  },
+  "verdict": {"task_183": "D450 reruns executed: B19-R37 att1 manc audit flake (audit.rs:837; 35 passed/1 failed) -> rerun HTTP 201 -> att2 completed/success 4/4 (B19 CI final 39 success/0 failure/R40 skip; att1 preserved); B20-R4 att1 DAP timing flake (2 tests dap.rs:192; 105 passed/2 failed) -> rerun HTTP 201 -> att2 in_progress (windows-latest; other 3 success); B20 R1-R3/R5-R10 success, R11-R20 in_progress; no signoff/clean/Gate; no paid", "clean": false, "signoff": false},
+  "residuals": ["B20-R4 att2 windows-latest in_progress at snapshot (18.5min elapsed); final conclusion pending", "B20 R11-R20 in_progress; B20 continues (20/40); B20 clean unproven", "B19 CI final 39 success (R7/R37 att2; att1 failures preserved) / R40 skip; B19 clean 0/40 unchanged", "no lock taken; B20 WIP untouched; no paid; public repo standard runners"],
+  "evidence": {"docs": ["docs/l9.5/verify-task-183-b20r4-b19r37-ci-rerun-2026-12-29.md", "docs/l9.5/verify-task-183-b20r4-b19r37-ci-rerun-2026-12-29.json"], "archive": "Man大文件/task-183-b20r4-b19r37-ci-rerun-2026-12-29/"}
+}
