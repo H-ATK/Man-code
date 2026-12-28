@@ -20,7 +20,7 @@
 - **矩阵**：JSON `summary.r157` + MD `批 86`；**行数 129 不变**；**`miscompile_probes` 101→102/102**（新测试通过）；tests 2027→**2028**；evidence OK（**131/2032/6/2026/2028**）；clippy **0**；contract-bi **PASS**（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
 
 ## 2. CI / 门 / 锁（本轮查询，带读数时间）
-- **读数**：`local 21:34:42`（Asia/Shanghai）。**本轮无新 CI 变化**：success 仍为 B15 28 轮（R2–R5、R7–R9、R11–R21、R23–R26、R28–R33）；failure 保留 B15-R25/R26/R27 att1（Windows QEMU choco failure；非代码）、历史 R10–R14、R35 主 `1336f02f`。
+- **读数**：`local 21:34:42`（Asia/Shanghai）；**提交后复查 local 21:35:31**：**B15-R34 `ec65837a` → success（B15 success 29 轮：R2–R5、R7–R9、R11–R21、R23–R26、R28–R34）**；in_progress：B15-R27 att2、R35 `69cf325b`、R37 `2ff46224`、R38 `5206020b`、B16-R1 `663a30df`、B16-R2 `33dfffb0`；B16-R3 `64f34d1e` queued。**本轮无新 CI 变化**：success 仍为 B15 28 轮（R2–R5、R7–R9、R11–R21、R23–R26、R28–R33）；failure 保留 B15-R25/R26/R27 att1（Windows QEMU choco failure；非代码）、历史 R10–R14、R35 主 `1336f02f`。
 - **仍 in_progress（正常等待）**：**B15-R27 att2**（52296740147 att=2；21:07 本地起 ~27min）、**B15-R34 `ec65837a`**、**R35 `69cf325b`**、**R37 `2ff46224`**、**R38 `5206020b`**、**B16-R1 `663a30df`**、**B16-R2 `33dfffb0`**；另历史 run R27 `cd032b6d`、R29 `207cfcb8`；**B16-R3 提交后 queued**；R1/R6/R10/R22/R36/R39/R40 skip；B13 终稿产品轮 32/32 success（R9/R35 att2）。
 - **锁/全量门**：`ai-write.lock` 仍存在（1B；mtime 2026-12-28 12:19 旧）但**打不开（句柄被占）**；无 cargo/lanc/qemu 进程 → 依 D407 不回收 → **全量门未跑**；B14 clean 0/40、B15 clean 0/40、B16 0/3；不称 clean。
 - **并行 Lead**：task-173 verify（B14 R1–R8 探针 34/34）；task-174 independent（R1–R8：34/34；无新 FN/P0/IR）；D398 待用户；不关 GL-01/GL-10。

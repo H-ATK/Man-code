@@ -169,6 +169,7 @@
 - 状态：**B16 3/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步：回填 CI（R27 att2；R34–R35、R37–R38、B16-R1–R2）；锁窗口全量门；GL-11j 批 87+；SL-2（待 Lead）；§9-7 verify；23 章同步。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b16r3/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b16-r3-cmp-bool-opt-levels-2026-12-29.md`、B16 台账 R3、P-450、21 §684。
+- **CI 补记（R3 后）**：**B15-R34 `ec65837a` → success（B15 success 29 轮：R2–R5、R7–R9、R11–R21、R23–R26、R28–R34）**；in_progress B15-R27 att2、R35、R37/R38、B16-R1–R2；B16-R3 `64f34d1e` queued。
 
 ## P-449（B16-R2，GAP-25/GL-11j 批 85：tuple 数组/解构/交换 4 O 级；测试/探针轮；**CI：B15-R33 success（B15 success 28 轮）**；B16 2/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b16-r2-tuple-arrays-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b16r2/`（9 `.man` + README）；新 `miscompile_probes::b16_r2_tuple_arrays_opt_levels`。

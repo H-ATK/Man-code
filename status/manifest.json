@@ -40,7 +40,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B16 3/40（B15 40/40 收口；D413 连续制）；B15 R1 OC-5、R6 M1 审计、R7 QEMU 4 O（§9-2）、R8 asm（§9-4）、R9–R40 批 57–83+终稿；B16-R1–R3 批 84–86（嵌套数组/tuple/比较）；仅剩 verify+gate+CI 4/4 → M1 未达退出标准；CI：B15 success 28 轮（R2–R5/R7–R9/R11–R21/R23–R26/R28–R33）；R10–R14/R35主/R25–27 att1 保留；R27 att2、R34/R35、R37/R38、B16-R1 in_progress；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/3",
+    "mainline": "B16 3/40（B15 40/40 收口；D413 连续制）；B15 R1 OC-5、R6 M1 审计、R7 QEMU 4 O（§9-2）、R8 asm（§9-4）、R9–R40 批 57–83+终稿；B16-R1–R3 批 84–86（嵌套数组/tuple/比较）；仅剩 verify+gate+CI 4/4 → M1 未达退出标准；CI：B15 success 29 轮（R2–R5/R7–R9/R11–R21/R23–R26/R28–R34）；R10–R14/R35主/R25–27 att1 保留；R27 att2、R35、R37/R38、B16-R1 in_progress；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/3",
     "gate_l": "task-114/115 已交；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1 限定）；B10/B11 复核待",
     "docs": "task-113/116/117/126/128/135–139 已验收；B5 教程 v0.3.3；R-03 修待 verify",
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
@@ -423,7 +423,7 @@
     "current_round": 40,
     "ledger": "docs/l9.5/mainline-40-rounds-2026-12-29-b15.md",
     "report": "docs/l9.5/b15-final-2026-12-29.md",
-    "state": "B16 3/40（B15 收口）；B15 success 28 轮（R2–R5/R7–R9/R11–R21/R23–R26/R28–R33）；R25–27 att1 QEMU failure 保留；R27 att2、R34/R35、R37/R38、B16 in_progress；§9-7 未完成 → M1 未达退出；不关闭 GL-04c；IR-83 OPEN；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/3；不称 clean"
+    "state": "B16 3/40（B15 收口）；B15 success 29 轮（R2–R5/R7–R9/R11–R21/R23–R26/R28–R34）；R25–27 att1 QEMU failure 保留；R27 att2、R35、R37/R38、B16 in_progress；§9-7 未完成 → M1 未达退出；不关闭 GL-04c；IR-83 OPEN；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/3；不称 clean"
   },
   "b16": {
     "rounds_done": 3,
