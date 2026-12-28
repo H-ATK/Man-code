@@ -1,4 +1,4 @@
-> **▶ 用户 22:03（D426）：“我半夜睡觉没法给你发消息。。”→ 已设自动交接检查**：`schedule-85a871a4…` 每 15 分钟（22:20 起，COUNT=24，至约 04:05；target=this_session；**不是逐轮巡检**）；**B17 未 40/40 时静默不派**；**到 40/40/终稿→核终稿→确认主线停手/无双写→立刻派 DSH subagent 开 B18 R1–R40→删定时任务**。watcher goal 仍 paused（模型不能 resume）；无需你发消息。
+> **▶ 用户 22:03（D426）：“我半夜睡觉没法给你发消息。。”→ 已设自动交接检查**：`schedule-85a871a4…` **每 30 分钟**（22:30 起，COUNT=16，至约 06:00；target=this_session；**不是逐轮巡检**；D427）；**B17 未 40/40 时静默不派**；**到 40/40/终稿→核终稿→确认主线停手/无双写→立刻派 DSH subagent 开 B18 R1–R40→删定时任务**。watcher goal 仍 paused（模型不能 resume）；无需你发消息。
 
 > **▶ 用户 2026-12-29 22:0x（D425）：“你不用每轮都盯着。等他结束后再派新的ai接手。”** Lead 停止逐轮巡检/状态播报；watcher goal `goal-af1efcc3…` **paused/disarmed**；B17 继续由主线推（22:02 3/40）；**B17 40/40 结束后**再核终稿并派新 AI 接 B18 40 轮（简报已备 `docs/l9.5/b18-handoff-brief-2026-12-29.md`）；D423 防双写不变。
 
@@ -19,10 +19,10 @@
 - **B13 终稿计数**：tests **1932→1963**；miscompile **25→56**；探针 **31 目录**；矩阵 **129**；borrow 179；R-12 11/11；**A65–A68 FIXED**；**C12 CLOSED/UNVERIFIED 0**；evidence 129/1967/6/1961/1963。
 - **CI**：B13 R1–R33 success（R9 att2；att1 P-18 候选保留）；R34/R36 success；R35 att1 Windows infra failure 保留 + 免费 rerun att2 success；R37–R40 docs-only skip。
 - **B13 clean 0/40 保留**（全期锁 busy；终稿全量门 PASS 仅终稿门证据、不追溯 clean）。task-166 `770cf09d` 终稿门 GATE_EXIT=0/901s（contract-all 0/1/5；contract-bi 0/0/2；manual-qemu 8/8）。
-- **task-173 `e1a6045e` 已验收（D422）**：B14 R1–R8 探针 34/34；CI R1–R4 4/4、R8 windows in_progress；R5–R7 spikes 条件通过；**无全量门→B14 clean 0/8 未证**；cargo 在跑（可能门）。
+- **task-173 `e1a6045e` 已验收（D422）**：B14 R1–R8 探针 34/34；CI R1–R4 4/4、R8 in_progress；无全量门→clean 0/8 未证。
 - **task-174 `151fd5a0` 已验收（D421）**：B14 R1–R8 独立审计 34/34；M1 就绪=可启动实现（条件通过）；clean 0/8 未证。
 - **task-170 `2b2f8cac` 已验收（D420）**：Ubuntu strict air-gap=ENV/未完成；Debian12 ENV；锁释放。
-- **task-172 `43b05c4b` 已验收（D418）**：D398 证据/选项独立复核；**建议 Option A 精确边界**（lanc 无 glibc；完整工具链≥2.38；Ubuntu/Fedora/Rocky10.3 支持带限定；Rocky9.9/RHEL9 整体不支持；旧 glibc LLVM 后置）；**D412 收紧**：完整工具链=LLVM/doctor/--check 通过、`--run` ENV；RHEL9 未单测；Rocky10 glibc≥2.39 未实测；**D398 仍待你四问**；GL-01/GL-10 未关。
+- **task-172 `43b05c4b` 已验收（D418）**：D398 证据/选项；Option A 精确边界建议；D412 收紧；D398 待用户。
 - **task-171 `94959683` 已验收（D417）**：GL-01 Rocky10.3 当前 PASS；Rocky9.9 不支持；D398 待用户。
 - **task-167 `65bce345` 已验收（D411）**：终稿门核实 PASS；R1–R36 产品轮 32/32 success；B13 clean 0/40；0 过度声明。
 - **task-165 `8c4633a6` 已验收（D408）**：终稿独立审计 84/84 复跑；无新 FN/P0/IR。
