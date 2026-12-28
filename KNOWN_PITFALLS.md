@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-492（B17-R40 终稿，2026-12-29：**B17 40/40 收口**；GL-11j 批 90–127 + P-462 修复；停手交 Lead、不自动开 B18）
+- **终稿** `docs/l9.5/b17-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b17.md`（R1–R40）。
+- **B17 实绩**：R1–R40（38 批测轮 批 90–127 + R35 P-462 修复 + R40 终稿）；探针 **39 入套件目录 / 349 `.man` + 39 README**（b17r1–b17r34、b17r35-p462 7、b17r36–b17r39）+ 归档 b17r9-defect（2）；`miscompile_probes` 105→**144/144**（+39 个 b17 `#[test]`）；tests 2031→**2070**；矩阵 summary 数字键 125→**163**（r161–r198）/MD 批 72→**110**（批 90–127）；行 **129 不变**；evidence 131/2074/6/2068/2070；P-454…P-491 + P-492；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。
+- **P-462（D429：GAP-25/GL-11j P1 codegen bug）**：R9 发现 → R35 修复（`crates/l-mir/src/lower.rs` 两处 `lower_array_index(index)`/`idx_local`；V1–V7 回归；修前 clang invalid IR→修后 4 O 级 20/20/20/20/99/30/20）；`cargo test -p l-mir` 全过；**FIXED-待独立复核**；未关 IR-83、未 waiver、未新开 IR/P0；全量门/完整 workspace 未跑。
+- **CI（读数 local 00:23:48–00:25）**：**B17 success 28 轮**（R1、R3、R5–R10、R11-att2、R12-att2、R13–R22、R23–R29、R31）；att1 failure 保留：R11（manc audit P-18 同族）、R12（QEMU choco）、R22（ETXTBSY 测试竞态；att2 success）；**in_progress 9 轮**：R30、R32–R39；**R40 docs-only `[skip ci]`**；B17-R4 无独立 run（D427 skip）；B16 6/6 success；B15 success 33 轮；B13 产品轮 32/32。**B17 CI 未全绿 → 不称 clean**。
+- **门/体量**：锁 busy → **全量门未跑**；B14 0/40、B15 0/40、B16 0/6、B17 0/40；AGENTS ≤14,336B；HANDOFF ≤8,192B；manifest ≤30,000B。
+- 状态：**B17 40/40 收口**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；D398 待用户；无付费；不发布/P0 不 waiver/L2；不预判 v57；**不自行 complete goal**。
+- **下一步**：**B17 停手交 Lead（D423/D428）→ Lead 核终稿后派新 AI 接 B18 R1–R40（不自动开 B18）**；回填 CI（R30、R32–R39）；P-462 独立复核；锁窗口全量门；GL-11j 批 128+、GL-04c M1 §9-7、SL-2、GAP-07/GL-04d、GAP-03、GL-04a 余项。
+- **位置**：`docs/l9.5/b17-final-2026-12-29.md`、B17 台账 R1–R40、探针 b17r1–b17r39 + b17r35-p462 + b17r9-defect、矩阵、evidence、21 §727、17/三环、HANDOFF、AGENTS、manifest。
+
 ## P-491（B17-R39，GAP-25/GL-11j 批 127：HashMap 算法 4 O 级；B17 39/40）
 - **报告** `docs/l9.5/b17-r39-hashmap-algorithms-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r39/`（9 `.man` + README）；新 `miscompile_probes::b17_r39_hashmap_algorithms_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：H1 频次统计→23；H2 len+contains→21；H3 remove→bool+len→11；H4 keys 和→3；H5 entries 和→33；H6 get_or_insert→20；H7 两键计数→21；H8 remove 后 keys→42；H9 distinct→3。
