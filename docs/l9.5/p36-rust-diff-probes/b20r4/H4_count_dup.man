@@ -1,0 +1,36 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let arr: [i64; 9] = [2i64, 5i64, 2i64, 7i64, 5i64, 2i64, 9i64, 7i64, 2i64]
+    let mut keys: [i64; 8] = [0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64]
+    let mut vals: [i64; 8] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut i: usize = 0usize
+    while i < 9usize {
+        let mut h: i64 = arr[i] % 8i64
+        while keys[h as usize] != 0i64 - 1i64 && keys[h as usize] != arr[i] {
+            h = (h + 1i64) % 8i64
+        }
+        if keys[h as usize] == 0i64 - 1i64 {
+            keys[h as usize] = arr[i]
+            vals[h as usize] = 1i64
+        } else {
+            vals[h as usize] = vals[h as usize] + 1i64
+        }
+        i = i + 1usize
+    }
+    let mut distinct: i64 = 0i64
+    let mut mx: i64 = 0i64
+    let mut k: usize = 0usize
+    while k < 8usize {
+        if keys[k] != 0i64 - 1i64 {
+            distinct = distinct + 1i64
+            if vals[k] > mx {
+                mx = vals[k]
+            }
+        }
+        k = k + 1usize
+    }
+    return distinct * 10i64 + mx
+}

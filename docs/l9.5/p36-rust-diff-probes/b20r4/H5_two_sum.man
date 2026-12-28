@@ -1,0 +1,36 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let nums: [i64; 6] = [2i64, 7i64, 11i64, 15i64, 3i64, 6i64]
+    let mut keys: [i64; 16] = [0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64]
+    let mut idxs: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut cnt: i64 = 0i64
+    let mut isum: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 6usize {
+        let x: i64 = nums[i]
+        let need: i64 = 9i64 - x
+        let mut h: i64 = need % 16i64
+        if h < 0i64 {
+            h = h + 16i64
+        }
+        while keys[h as usize] != 0i64 - 1i64 {
+            if keys[h as usize] == need {
+                cnt = cnt + 1i64
+                isum = isum + idxs[h as usize] + (i as i64)
+                break
+            }
+            h = (h + 1i64) % 16i64
+        }
+        let mut g: i64 = x % 16i64
+        while keys[g as usize] != 0i64 - 1i64 {
+            g = (g + 1i64) % 16i64
+        }
+        keys[g as usize] = x
+        idxs[g as usize] = i as i64
+        i = i + 1usize
+    }
+    return cnt * 10i64 + isum
+}

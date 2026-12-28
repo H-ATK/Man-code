@@ -9390,3 +9390,40 @@ fn b20_r3_queue_event_simulation_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R4（B20 第四轮；GAP-25/GL-11j 错编译检测体系化（批 209；手写哈希表（开放寻址/线性探测/链地址/计数/两数和/再哈希/字符串哈希/集合交/分桶） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r4；exit code=返回值低 8 位）：
+/// H1 `开放寻址插入 [23,11,37,5,19,29] cap 8：探测 5 次、占用 6 → 56`→**56**；H2 `表内 [12,25,37,8,20] cap 7；查询 12/99/37/25 → 命中 3、探测 5 → 35`→**35**；H3 `链地址 5 桶键 [1,6,11,16,2,7,3]：桶长 [0,4,2,1,0]，最大 4、非空 3 → 43`→**43**；H4 `计数表 [2,5,2,7,5,2,9,7,2]：不同 4、最大频次 4 → 44`→**44**；H5 `两数之和 [2,7,11,15,3,6] target 9：2 对 (0,1)(4,5)、下标和 10 → 30`→**30**；H6 `再哈希：插入 [10,20,30,40,50,60,70] cap 4→8→16（2 次）→ (7*100+2*10+16)%256=224`→**224**；H7 `string_pop + char as i64 反向多项式哈希：abc→98274、Man→108794 → 和%256=220`→**220**；H8 `手写哈希集合交：A=[1,3,5,7,9] B=[3,4,5,9,10] → 交 3 个、和 17 → 47`→**47**；H9 `按 x%5 分桶 12 键 → 桶计数 [2,2,4,2,2]：最大 4、非空 5 → 45`→**45**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r4_handwritten_hash_table_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r4/H1_open_address.man", 56),
+        ("b20r4/H2_lookup.man", 35),
+        ("b20r4/H3_chaining.man", 43),
+        ("b20r4/H4_count_dup.man", 44),
+        ("b20r4/H5_two_sum.man", 30),
+        ("b20r4/H6_rehash.man", 224),
+        ("b20r4/H7_string_hash.man", 220),
+        ("b20r4/H8_intersection.man", 47),
+        ("b20r4/H9_buckets.man", 45),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：手写哈希表运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH209_HANDWRITTEN_HASH_TABLE cases={} opt_levels=4",
+        cases.len()
+    );
+}

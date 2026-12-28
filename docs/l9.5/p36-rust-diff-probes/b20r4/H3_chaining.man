@@ -1,0 +1,35 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let keys: [i64; 7] = [1i64, 6i64, 11i64, 16i64, 2i64, 7i64, 3i64]
+    let mut head: [i64; 5] = [0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64]
+    let mut nxt: [i64; 7] = [0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64]
+    let mut i: usize = 0usize
+    while i < 7usize {
+        let b: usize = (keys[i] % 5i64) as usize
+        nxt[i] = head[b]
+        head[b] = i as i64
+        i = i + 1usize
+    }
+    let mut mx: i64 = 0i64
+    let mut nonempty: i64 = 0i64
+    let mut b: usize = 0usize
+    while b < 5usize {
+        let mut len: i64 = 0i64
+        let mut p: i64 = head[b]
+        while p >= 0i64 {
+            len = len + 1i64
+            p = nxt[p as usize]
+        }
+        if len > 0i64 {
+            nonempty = nonempty + 1i64
+        }
+        if len > mx {
+            mx = len
+        }
+        b = b + 1usize
+    }
+    return mx * 10i64 + nonempty
+}

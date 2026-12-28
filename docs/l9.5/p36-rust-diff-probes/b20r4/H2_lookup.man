@@ -1,0 +1,37 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let keys: [i64; 5] = [12i64, 25i64, 37i64, 8i64, 20i64]
+    let mut tab: [i64; 7] = [0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64]
+    let mut i: usize = 0usize
+    while i < 5usize {
+        let mut h: i64 = keys[i] % 7i64
+        while tab[h as usize] != 0i64 - 1i64 {
+            h = (h + 1i64) % 7i64
+        }
+        tab[h as usize] = keys[i]
+        i = i + 1usize
+    }
+    let qs: [i64; 4] = [12i64, 99i64, 37i64, 25i64]
+    let mut found: i64 = 0i64
+    let mut probes: i64 = 0i64
+    let mut j: usize = 0usize
+    while j < 4usize {
+        let q: i64 = qs[j]
+        let mut h: i64 = q % 7i64
+        let mut c: i64 = 0i64
+        while tab[h as usize] != 0i64 - 1i64 {
+            c = c + 1i64
+            if tab[h as usize] == q {
+                found = found + 1i64
+                break
+            }
+            h = (h + 1i64) % 7i64
+        }
+        probes = probes + c
+        j = j + 1usize
+    }
+    return found * 10i64 + probes
+}

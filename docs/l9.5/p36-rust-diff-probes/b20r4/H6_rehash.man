@@ -1,0 +1,40 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let vals: [i64; 7] = [10i64, 20i64, 30i64, 40i64, 50i64, 60i64, 70i64]
+    let mut tab: [i64; 16] = [0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64]
+    let mut cap: i64 = 4i64
+    let mut sz: i64 = 0i64
+    let mut rehash: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 7usize {
+        if (sz + 1i64) * 2i64 > cap {
+            cap = cap * 2i64
+            rehash = rehash + 1i64
+            let mut z: usize = 0usize
+            while z < 16usize {
+                tab[z] = 0i64 - 1i64
+                z = z + 1usize
+            }
+            let mut j: usize = 0usize
+            while j < i {
+                let mut h: i64 = vals[j] % cap
+                while tab[h as usize] != 0i64 - 1i64 {
+                    h = (h + 1i64) % cap
+                }
+                tab[h as usize] = vals[j]
+                j = j + 1usize
+            }
+        }
+        let mut h: i64 = vals[i] % cap
+        while tab[h as usize] != 0i64 - 1i64 {
+            h = (h + 1i64) % cap
+        }
+        tab[h as usize] = vals[i]
+        sz = sz + 1i64
+        i = i + 1usize
+    }
+    return (sz * 100i64 + rehash * 10i64 + cap) % 256i64
+}

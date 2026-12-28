@@ -1042,6 +1042,17 @@
 - **B20 进度**：**B20 3/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r3/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r3-queue-event-simulation-opt-levels-2026-12-29.md`、B20 台账 R3、P-575、21 §810。
 
+## P-576（B20-R4，GAP-25/GL-11j 批 209：手写哈希表（开放寻址/线性探测/链地址/计数/两数和/再哈希/字符串哈希/集合交/分桶） 4 O 级；B20 4/40）
+- **报告** `docs/l9.5/b20-r4-handwritten-hash-table-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b20r4/`（9 `.man` + README）；新 `miscompile_probes::b20_r4_handwritten_hash_table_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：H1→56；H2→35；H3→43；H4→44；H5→30；H6→224；H7→220；H8→47；H9→45。
+- **可用**：手写开放寻址线性探测（`h=k%cap`；`while tab[h]!=-1 { h=(h+1)%cap }`）；哈希表查找/未命中终止；链地址 bucket 头 + `next` 数组；计数表（key→count）；两数之和哈希一次扫描（存下标）；装载因子 `(sz+1)*2>cap` 触发再哈希（重置+重插）；`string_pop` + `char as i64` 多项式字符串哈希 `h=h*31+c`；集合交（先建表后查询）；按 `x%5` 分桶统计
+- **注意**：容量写死 4–16；键为非负小整数；线性探测未测删除/墓碑；未测高负载/最坏 O(n) 探测；字符串哈希仅 2 个短串；未测 HashMap 内置 API；未测碰撞攻击
+- **矩阵**：JSON `summary.r280` + MD `批 209`；行数 129 不变；`miscompile_probes` **226/226**（225→226）；tests 2151→**2152**；evidence OK（131/2156/6/2150/2152）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 05:55–05:55）**：**B20**：in_progress/queued R1–R4；**B19**：success 38 轮（R1–R36、R38–R39）；failure R37（保留）；R40 skip；**B18**：success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B20 不重开 P0/IR。
+- **B20 进度**：**B20 4/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r4/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r4-handwritten-hash-table-opt-levels-2026-12-29.md`、B20 台账 R4、P-576、21 §811。
+
 ## P-572（B19-R40 终稿，2026-12-29：**B19 40/40 收口**；GL-11j 批 167–205；停手报 Lead、不自行开 B20）
 - **终稿** `docs/l9.5/b19-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b19.md`（R1–R40）。
 - **B19 实绩**：R1–R40（39 批测轮 批 167–205 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b19r1–b19r39）；`miscompile_probes` 183→**222/222**（+39 个 b19 `#[test]`）；tests 2109→**2148**；矩阵 summary 202→276（r238–r276）/MD 批 149→205、行 129 不变；evidence 131/2152/6/2146/2148；P-533…P-571 + P-572；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。

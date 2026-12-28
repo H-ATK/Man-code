@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s1: String = string_from("abc")
+    let mut h1: i64 = 0i64
+    while string_len(s1) > 0usize {
+        let c: char = string_pop(s1)
+        h1 = h1 * 31i64 + (c as i64)
+    }
+    let mut s2: String = string_from("Man")
+    let mut h2: i64 = 0i64
+    while string_len(s2) > 0usize {
+        let c: char = string_pop(s2)
+        h2 = h2 * 31i64 + (c as i64)
+    }
+    return (h1 + h2) % 256i64
+}
