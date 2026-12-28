@@ -311,6 +311,12 @@ pub enum Rvalue {
         ptr: Operand,
         ty: TyId,
     },
+    /// GL-04c M1（task-147）：`call_once(&once, init)` —— state acquire → Done? load payload : call init→store payload→release Done；结果 T
+    CallOnce {
+        once: Operand,
+        init: FnId,
+        ty: TyId,
+    },
     /// GL-04c M1（task-147）：隐藏布局构造（SpinLock<T>/Once<T>）——`{ i64 0, payload }`；payload=None → 全零（Once）
     MakeHidden {
         payload: Option<Operand>,

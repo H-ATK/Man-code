@@ -159,6 +159,19 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-390（B14-R24，task-147 GL-04c M1 第八刀：`call_once(&ONCE, init) -> T` 第一版（标量 T）；代码轮；B14 24/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b14-r24-gl04c-m1-call-once-2026-12-28.md`。
+- **改动**：`Callee::CallOnce`/resolve `"call_once"`/checker（arg0 `&Once<T>`；arg1 须直接函数项 `HirExprKind::FnRef(id)`+`!is_decl`；签名 `fn() -> T`；**标量 T 切片**（Int/Bool/Char）；`fn_flags=(is_decl,blocking,no_alloc)`）；MIR `Rvalue::CallOnce{once,init,ty}`（lower/dce/print/verify/borrow/move_check）；emit：state `load atomic i32 acquire` → Done(2)? 读 payload（`load atomic T acquire`）: `call init()` → store payload（@+8）→ `store atomic i32 2 release` → `phi`。
+- **实测（`%TEMP%\b14r24`；4 O 级 exit 0）**：`static O: Once<u64> = once_new()`；`init` 用 `spin_lock(&*L)` payload 计数（v→v+1，返回 v+1）；`call_once(&*O, init)` 两次 → **a=1、b=1**；`peek()`→**L payload=1**（**init 仅执行一次**）；本地 `call_once(&o, init)`→7；IR `load atomic i32, ptr ... acquire` / `call i64 @l.init()` / `store atomic i32 2, ptr ... release` / `phi i64`。
+- **负例（6，均拒）**：`call_once(O, init)`/`call_once(&O, init)`→E-UNSUPPORTED `&Once<T>`；`let f=init; call_once(&*O, f)`/`call_once(&*O, 5u64)`→E-UNSUPPORTED「直接函数项」；`call_once(&*O)`→E-CALL-ARITY；`fn bad(x: i64) u64`→E-TYPE-MISMATCH `fn() -> u64`。
+- **BI 再同步**：新增内置函数 `call_once` 也改 source 派生 BI 块 → `contract-bi -Sync`（18 §7 sha `ac14aa5f529236b7823a25bf69f12473daf922f838f9d72566a0620a8ea26869` + JSON）；`contract-bi -CheckOnly` PASS（0 fail/1 warn/2 info）。**教训：内置函数变更也要 Sync（不只类型）**。
+- **测试**：新 `const_static::gl04c_m1_call_once`；const_static **16 passed**（10 M1）；clippy 0；tests 1980→**1981**；evidence OK（129/1985/6/1979/1981）
+- **未做（M1 仍进行中；不关闭 GL-04c）**：`once_get`（缺 Option 语言类型；待 Lead）；聚合 T call_once（E-UNSUPPORTED）；`blocking`/`no_alloc` init 约束；ISR/CS；OC-1..7 完整；extern init 负例未测；call_once 的 SL-2/guard 交互未专门测；一般 borrow 边界（P-384）；无 contention/多核/ARM。
+- CI：R1–R4/R8/R9/R15–R18 success；R10–R14 failure 保留（BI 漂移；修复前）；R19–R23 in_progress；R24 本轮 push 待回填；门：锁 busy → 全量门未跑；不称 clean。
+- 状态：**B14 24/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 R19–R24 CI；等 Lead 决策 Option/SL-2；聚合 T call_once / blocking/no_alloc 约束 / ISR/CS；锁窗口全量门。
+- **位置/证据**：`crates/l-hir/src/{hir,resolve,check}.rs`、`crates/l-mir/src/{mir,lower,dce,print,verify}.rs`、`crates/l-borrow/src/{check,move_check}.rs`、`crates/l-codegen-llvm/src/emit.rs`、`crates/lanc/tests/const_static.rs`、`docs/l9.5/b14-r24-gl04c-m1-call-once-2026-12-28.md`、B14 台账 R24、P-390、21 §626。
+
 ## P-389（B14-R23，task-147 GL-04c M1 第七刀：SL-2 本地 lock 强制；修复 P-384 的 lock 情形；代码轮；B14 23/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b14-r23-gl04c-m1-sl2-local-lock-2026-12-28.md`。
 - **改动**：`l-hir/check.rs` 新 `locked_locals: Vec<u32>`（`Callee::SpinLock` 参数为 `&l` 时记录本地 lock；`check_block` 保存/恢复 `guard_depth`+`locked_locals.len()`；`check_fn` 重置）；infer `HirExprKind::Local(id)`：`guard_depth>0 && locked_locals.contains(id)` → **`E-BORROW-CONFLICT`「SL-2：lock 在 SpinGuard 存活期间不可移动/重新使用（先让 guard 离开作用域）」**。

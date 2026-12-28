@@ -924,3 +924,127 @@ fn gl04c_m1_guard_loop_scope_and_sl6() {
         "嵌套块调用应报 E-UNSUPPORTED（SL-3）：{stderr}"
     );
 }
+
+// ---------------------------------------------------------------- GL-04c M1（B14-R24 第八刀；task-147）：`call_once(&ONCE, init) -> T`（init 须直接函数项；state acquire→Done? 读 payload : call init→store payload→release Done；标量 T 切片）
+/// GL-04c M1 第八刀（B14-R24；task-147；**call_once 第一版（标量 T）**）：
+/// `call_once(&*O, init)` → T：state acquire load → Done(2)? 读 payload : `call init()` → store payload → release store Done；IR 有 `load atomic i32 acquire` / `call i64 @l.init()` / `store atomic i32 2 release` / `phi i64`。
+/// **runs-once 验证（无 static mut）**：`init` 用 `spin_lock(&*L)` 读 payload v、写回 v+1、返回 v+1；`call_once` 两次 → a=1、b=1；`peek()` → L payload=1（init 仅跑一次；第二次走 Done 读 payload）。`--run` exit 0。
+/// 本地 `Once<u64>`：`call_once(&o, init)` 可。
+/// 拒绝：`call_once(O, init)` / `call_once(&O, init)`（E-UNSUPPORTED：需 `&Once<T>`，static 用 `&*ONCE`）；`let f = init; call_once(&*O, f)`（init 须直接函数项；E-UNSUPPORTED）；`call_once(&*O, 5u64)`；`call_once(&*O)`（E-CALL-ARITY）；`fn bad(x: i64) u64` 签名不符（E-TYPE-MISMATCH `fn() -> u64`）。
+/// 未做：`once_get`（缺 Option 语言类型）；聚合 T 的 call_once（下一刀）；`#[blocking]`/`#[no_alloc]` 的 init 约束、ISR/CS、OC-1..7 完整规则；extern init 负例未测（`is_decl` 分支已实现）。
+/// 不关闭 GL-04c；不称安全；不新开 IR/P0；不预判 v57。
+#[test]
+fn gl04c_m1_call_once() {
+    let ok_src = r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+static O: Once<u64> = once_new()
+static L: SpinLock<u64> = spin_new(0u64)
+fn init() u64 {
+    let mut g = spin_lock(&*L)
+    let v: u64 = *g
+    *g = v + 1u64
+    return v + 1u64
+}
+fn peek() u64 {
+    let g = spin_lock(&*L)
+    let v: u64 = *g
+    return v
+}
+fn main() i64 {
+    let a: u64 = call_once(&*O, init)
+    let b: u64 = call_once(&*O, init)
+    let n: u64 = peek()
+    if a != 1u64 { return 1i64 }
+    if b != 1u64 { return 2i64 }
+    if n != 1u64 { return 3i64 }
+    return 0i64
+}
+"#;
+    let src = source("gl04c_m1_call_once.man", ok_src);
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(ok, "call_once(&*O, init) 应可 --check：{stderr}");
+    let (ok, ir) = compile_stdout(&["--emit-ir"], &src);
+    assert!(ok, "--emit-ir 应成功：{ir}");
+    assert!(
+        ir.contains("load atomic i32, ptr") && ir.contains("acquire"),
+        "call_once 应发 state acquire load：{ir}"
+    );
+    assert!(
+        ir.contains("store atomic i32 2, ptr") && ir.contains("release"),
+        "call_once 应发 Done(2) release store：{ir}"
+    );
+    assert!(
+        ir.contains("call i64 @l.init()") && ir.contains("phi i64"),
+        "call_once 应 call init + phi 汇合：{ir}"
+    );
+    let (ok, stderr) = compile(&["--run"], &src);
+    assert!(
+        ok,
+        "call_once 应可 --run（init 仅跑一次：a=1/b=1/peek=1；exit 0）：{stderr}"
+    );
+
+    // 本地 Once<u64>：call_once(&o, init)
+    let local_src = r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn init() u64 {
+    return 7u64
+}
+fn main() i64 {
+    let o: Once<u64> = once_new()
+    let a: u64 = call_once(&o, init)
+    if a != 7u64 { return 1i64 }
+    return 0i64
+}
+"#;
+    let lsrc = source("gl04c_m1_call_once_local.man", local_src);
+    let (ok, stderr) = compile(&["--run"], &lsrc);
+    assert!(
+        ok,
+        "本地 call_once(&o, init) 应可 --run（7，exit 0）：{stderr}"
+    );
+
+    // 拒绝：错误 once 实参 / 非直接函数项 / 非函数 / arity / 签名
+    let hdr = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic O: Once<u64> = once_new()\nfn init() u64 {\n    return 7u64\n}\n";
+    let bad_cases: &[(&str, &str, &str)] = &[
+        (
+            "gl04c_m1_call_once_noref.man",
+            "fn main() i64 {\n    let a: u64 = call_once(O, init)\n    return 0i64\n}\n",
+            "&Once<T>",
+        ),
+        (
+            "gl04c_m1_call_once_amp_static.man",
+            "fn main() i64 {\n    let a: u64 = call_once(&O, init)\n    return 0i64\n}\n",
+            "&Once<T>",
+        ),
+        (
+            "gl04c_m1_call_once_var.man",
+            "fn main() i64 {\n    let f = init\n    let a: u64 = call_once(&*O, f)\n    return 0i64\n}\n",
+            "直接函数项",
+        ),
+        (
+            "gl04c_m1_call_once_nonfn.man",
+            "fn main() i64 {\n    let a: u64 = call_once(&*O, 5u64)\n    return 0i64\n}\n",
+            "直接函数项",
+        ),
+        (
+            "gl04c_m1_call_once_arity.man",
+            "fn main() i64 {\n    let a: u64 = call_once(&*O)\n    return 0i64\n}\n",
+            "E-CALL-ARITY",
+        ),
+        (
+            "gl04c_m1_call_once_bad_sig.man",
+            "fn bad(x: i64) u64 {\n    return 7u64\n}\nfn main() i64 {\n    let a: u64 = call_once(&*O, bad)\n    return 0i64\n}\n",
+            "fn() -> u64",
+        ),
+    ];
+    for (name, body, needle) in bad_cases {
+        let bad = source(name, &format!("{hdr}{body}"));
+        let (ok, stderr) = compile(&["--check"], &bad);
+        assert!(!ok, "{name} 应拒");
+        assert!(stderr.contains(needle), "{name} 应含 `{needle}`：{stderr}");
+    }
+}

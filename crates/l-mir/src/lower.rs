@@ -7738,6 +7738,18 @@ impl<'a> FnBuilder<'a> {
                         ptr: lowered.first()?.clone(),
                         ty,
                     }),
+                    // GL-04c M1（B14-R24）：`call_once(&once, init)` —— init 须直接函数项（S1）
+                    HirCallee::CallOnce => {
+                        let init = match args.get(1).map(|a| &a.kind) {
+                            Some(HirExprKind::FnRef(id)) => *id,
+                            _ => return None,
+                        };
+                        Some(Rvalue::CallOnce {
+                            once: lowered.first()?.clone(),
+                            init,
+                            ty,
+                        })
+                    }
                     HirCallee::SharedRead => {
                         let wrapper = args.first()?.ty?;
                         let inner = match self.types.data(wrapper) {

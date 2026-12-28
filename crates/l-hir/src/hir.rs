@@ -566,6 +566,8 @@ pub enum Callee {
     OnceNew,
     /// GL-04c M1：`spin_lock(&lock) -> SpinGuard<T>`（CAS acquire 取锁；guard drop→release）
     SpinLock,
+    /// GL-04c M1：`call_once(&once, init) -> T`（init 须直接函数项；S1）
+    CallOnce,
     SharedRead,
     SharedWrite,
     /// L5-format D：`format(fmt) -> String`（编译期把 Format 展开成写调用）

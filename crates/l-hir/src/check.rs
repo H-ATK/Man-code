@@ -32,6 +32,7 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
         fn_rets: Vec::new(),
         current_ret: TyId(0),
         fn_sigs: Vec::new(),
+        fn_flags: Vec::new(),
         unsafe_depth: 0,
         in_user_domain: false,
         current_fn_span: l_frontend::Span::empty(0),
@@ -53,6 +54,7 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
             .fn_sigs
             .push((f.params.iter().map(|p| p.ty).collect(), f.ret));
         checker.fn_rets.push(f.ret);
+        checker.fn_flags.push((f.is_decl, f.blocking, f.no_alloc));
     }
 
     // 再检查函数体与常量。
@@ -199,6 +201,8 @@ struct Checker<'a> {
     fn_rets: Vec<TyId>,
     current_ret: TyId,
     fn_sigs: Vec<(Vec<TyId>, TyId)>,
+    /// GL-04c M1（B14-R24）：`(is_decl, blocking, no_alloc)`（按 FnId 索引；call_once init 检查用）
+    fn_flags: Vec<(bool, bool, bool)>,
     /// `unsafe` 嵌套深度：>0 时跳过域限制（借用/类型检查照旧）
     unsafe_depth: u32,
     /// 当前函数是否在 user 域（`#[domain(user)]`）
@@ -3798,6 +3802,116 @@ impl Checker<'_> {
                             return None;
                         }
                         Some(self.types.spinlock_ty(inner))
+                    }
+                    Callee::CallOnce => {
+                        let unit_ty = self.types.unit();
+                        if args.len() != 2 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`call_once` 需要 2 个参数：`call_once(&once, init)`",
+                            ));
+                            return Some(unit_ty);
+                        }
+                        let at = self.infer(&mut args[0], None)?;
+                        let inner = match self.types.data(at) {
+                            TyData::Ref {
+                                mutable: false,
+                                inner,
+                            } => match self.types.data(*inner) {
+                                TyData::Once(t) => Some(*t),
+                                _ => None,
+                            },
+                            _ => None,
+                        };
+                        let Some(t) = inner else {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    args[0].span,
+                                    format!(
+                                        "`call_once` 需要 `&Once<T>`（共享借用；static 用 `call_once(&*ONCE, init)`），这里是 `{}`",
+                                        self.type_name(at)
+                                    ),
+                                )
+                                .with_help("本地：`call_once(&o, init)`；static：`call_once(&*ONCE, init)`（`&ONCE` 是 `&*const Once<T>`，不接受）"),
+                            );
+                            return None;
+                        };
+                        // 当前切片：仅标量 T（整型/bool/char）；聚合 T 下一刀
+                        if !matches!(
+                            self.types.data(t),
+                            TyData::Int { .. } | TyData::Bool | TyData::Char
+                        ) {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    args[0].span,
+                                    format!(
+                                        "`call_once` 当前仅支持标量 T（整型/bool/char）；`{}` 聚合 T 下一刀",
+                                        self.type_name(t)
+                                    ),
+                                )
+                                .with_help("Once<T> 可构造聚合 T，但 call_once 读取暂限标量；待后续轮"),
+                            );
+                            return None;
+                        }
+                        let at1 = self.infer(&mut args[1], None)?;
+                        let fn_id = match &args[1].kind {
+                            HirExprKind::FnRef(id) => *id,
+                            _ => {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::UNSUPPORTED,
+                                        args[1].span,
+                                        "`call_once` 的 init 必须是直接函数项（函数名；不得是闭包/fn 指针/变量/间接调用）",
+                                    )
+                                    .with_help(
+                                        "写 `call_once(&*ONCE, init)`，其中 `init` 是本地定义的 `fn() -> T`（S1）",
+                                    ),
+                                );
+                                return None;
+                            }
+                        };
+                        let flags = self
+                            .fn_flags
+                            .get(fn_id.0 as usize)
+                            .copied()
+                            .unwrap_or((false, false, false));
+                        if flags.0 {
+                            self.diags.push(Diagnostic::error(
+                                codes::UNSUPPORTED,
+                                args[1].span,
+                                "`call_once` 的 init 不能是 extern 声明函数（须本地定义；S1 `!is_decl`）",
+                            ));
+                            return None;
+                        }
+                        match self.fn_sigs.get(fn_id.0 as usize).cloned() {
+                            Some((params, ret)) if params.is_empty() && ret == t => Some(t),
+                            Some((params, ret)) => {
+                                let pstr = params
+                                    .iter()
+                                    .map(|p| self.type_name(*p))
+                                    .collect::<Vec<_>>()
+                                    .join(", ");
+                                self.diags.push(Diagnostic::error(
+                                    codes::TYPE_MISMATCH,
+                                    args[1].span,
+                                    format!(
+                                        "`call_once` 的 init 须为 `fn() -> {}`；这里是 `fn({}) -> {}`",
+                                        self.type_name(t),
+                                        pstr,
+                                        self.type_name(ret)
+                                    ),
+                                ));
+                                let _ = at1;
+                                None
+                            }
+                            None => {
+                                let _ = at1;
+                                None
+                            }
+                        }
                     }
                     Callee::SpinLock => {
                         let unit_ty = self.types.unit();

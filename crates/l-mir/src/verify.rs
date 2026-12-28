@@ -1937,6 +1937,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::MakeHidden { ty, .. } => Some(*ty),
         // GL-04c M1：spin_lock 结果类型 = SpinGuard<T>
         Rvalue::SpinAcquire { ty, .. } => Some(*ty),
+        Rvalue::CallOnce { ty, .. } => Some(*ty),
         Rvalue::GlobalAddr { .. } => None,
         Rvalue::PtrOffset { .. } => None,
         Rvalue::Use(place) => place_ty(f, place, types),
@@ -2115,6 +2116,7 @@ fn collect_used_locals(rv: &Rvalue, out: &mut Vec<l_hir::LocalId>) {
         }
         // GL-04c M1：spin_lock 读 ptr 操作数
         Rvalue::SpinAcquire { ptr, .. } => collect_operand(ptr, out),
+        Rvalue::CallOnce { once, .. } => collect_operand(once, out),
         Rvalue::UserPtrFrom { addr, .. } => collect_operand(addr, out),
         Rvalue::UserPtrAddr { ptr, .. } => collect_operand(ptr, out),
         Rvalue::UserSliceAddr { slice, .. } => collect_operand(slice, out),

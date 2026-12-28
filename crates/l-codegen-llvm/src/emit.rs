@@ -7474,6 +7474,30 @@ fn emit_format_buffer(ctx: &mut FnCtx, parts: &[l_mir::FormatPart]) -> String {
 fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
     let types = ctx.types;
     match rv {
+        // GL-04c M1（B14-R24）：`call_once(&once, init)` —— state acquire → Done? 读 payload : call init→store payload→release Done；phi 汇合
+        Rvalue::CallOnce { once, init, ty } => {
+            let lt = llvm_ty(types, *ty);
+            let align = types.layout_of(*ty).align;
+            let (p, _) = emit_operand(ctx, once);
+            let st = ctx.tmp();
+            let done = ctx.tmp();
+            let il = ctx.tmp();
+            let iln = il.trim_start_matches('%').to_string();
+            let ll = ctx.tmp();
+            let lln = ll.trim_start_matches('%').to_string();
+            let dl = ctx.tmp();
+            let dln = dl.trim_start_matches('%').to_string();
+            let rv = ctx.tmp();
+            let lv = ctx.tmp();
+            let pp = ctx.tmp();
+            let pp2 = ctx.tmp();
+            let res = ctx.tmp();
+            let fname = ctx.fn_names[init.0 as usize].clone();
+            ctx.out.push_str(&format!(
+                "  {st} = load atomic i32, ptr {p} acquire, align 4\n  {done} = icmp eq i32 {st}, 2\n  br i1 {done}, label %{lln}, label %{iln}\n{iln}:\n  {rv} = call {lt} @{fname}()\n  {pp} = getelementptr i8, ptr {p}, i64 8\n  store {lt} {rv}, ptr {pp}, align {align}\n  store atomic i32 2, ptr {p} release, align 4\n  br label %{dln}\n{lln}:\n  {pp2} = getelementptr i8, ptr {p}, i64 8\n  {lv} = load atomic {lt}, ptr {pp2} acquire, align {align}\n  br label %{dln}\n{dln}:\n  {res} = phi {lt} [ {rv}, %{iln} ], [ {lv}, %{lln} ]\n"
+            ));
+            (res, lt)
+        }
         // GL-04c M1（task-147）：`spin_lock(&lock)` —— CAS acquire 自旋（success=acq_rel, failure=acquire）；guard=锁地址
         Rvalue::SpinAcquire { ptr, .. } => {
             let (p, _) = emit_operand(ctx, ptr);
