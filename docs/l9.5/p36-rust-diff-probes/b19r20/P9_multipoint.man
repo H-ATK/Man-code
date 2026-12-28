@@ -1,0 +1,23 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn eval(c: &[i64], n: usize, x: i64) i64 {
+    let mut r: i64 = 0i64
+    let mut i: usize = n
+    while i > 0usize {
+        i = i - 1usize
+        r = r * x + c[i]
+    }
+    return r
+}
+fn main() i64 {
+    let c: [i64; 3] = [1i64, 2i64, 3i64]
+    let mut s: i64 = 0i64
+    let mut x: i64 = 0i64
+    while x <= 3i64 {
+        s = s + eval(&c, 3usize, x)
+        x = x + 1i64
+    }
+    return s
+}

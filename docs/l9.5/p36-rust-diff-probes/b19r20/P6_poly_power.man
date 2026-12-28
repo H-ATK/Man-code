@@ -1,0 +1,32 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut r: [i64; 4] = [1i64, 0i64, 0i64, 0i64]
+    let mut deg: usize = 0usize
+    let mut step: usize = 0usize
+    while step < 3usize {
+        let mut t: [i64; 4] = [0i64, 0i64, 0i64, 0i64]
+        let mut i: usize = 0usize
+        while i <= deg {
+            t[i] = t[i] + r[i]
+            t[i + 1usize] = t[i + 1usize] + r[i]
+            i = i + 1usize
+        }
+        let mut k: usize = 0usize
+        while k < 4usize {
+            r[k] = t[k]
+            k = k + 1usize
+        }
+        deg = deg + 1usize
+        step = step + 1usize
+    }
+    let mut s: i64 = 0i64
+    let mut j: usize = 0usize
+    while j <= deg {
+        s = s + r[j]
+        j = j + 1usize
+    }
+    return s * 10i64 + (deg as i64)
+}

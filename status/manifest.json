@@ -384,7 +384,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R11/R12/R22 retained; att2 success); tests 2070; miscompile 144/144; P-462 FIXED limited (D434); mainline stopped"
   },
-  "state": "B19 20/40（B18 40/40 收口 `4e70c0ec`（D440）；Lead D441 派 b19-mainline；唯一 core writer）；tests 2129；miscompile 203/203；**CI：B19 success 8 轮（R1–R6、R8–R9）；in_progress/queued R7、R10–R20；B18 success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；B17 37/37 全绿、clean 0/40**；§9-7 未完成 → M1 未达退出；GL-04c 未关闭；IR-83 OPEN；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/40、B18 0/40、B19 0/20；不称 clean",
+  "state": "B19 20/40（B18 40/40 收口 `4e70c0ec`（D440）；Lead D441 派 b19-mainline；唯一 core writer）；tests 2129；miscompile 203/203；**CI：B19 success 8 轮（R1–R6、R8–R9）；in_progress/queued R7、R10–R20；B18 success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；B17 37/37 全绿、clean 0/40**；R20 全量 checkpoint 203 passed/0 failed（636.48s）；§9-7 未完成 → M1 未达退出；GL-04c 未关闭；IR-83 OPEN；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/40、B18 0/40、B19 0/20；不称 clean",
   "schedule": {
     "status": "deleted after handoff (D431)"
   },
@@ -396,10 +396,16 @@
     "owner": "b18-mainline"
   },
   "b19": {
-    "state": "ACTIVE 20/40 at 04:27 (R20 batch 186 polynomial; tests 2129; miscompile 203/203; probes 59 dirs/531; R20 full checkpoint pending; CI success 12 rounds, 6 in_progress: R12,R14-R18; R7 att1 retained, att2 success; R1-R6,R8-R11,R13,R7-att2 success; B19 clean 0/20; continues R21-R40; R30/R40 checkpoints; stop/report Lead at 40/40)",
+    "state": "ACTIVE 20/40 at 04:27 (R20 batch 186 polynomial; tests 2129; miscompile 203/203; probes 59 dirs/531; R20 full checkpoint pending; CI success 12 rounds, 6 in_progress: R12,R14-R18; R7 att1 retained, att2 success; R1-R6,R8-R11,R13,R7-att2 success; B19 clean 0/20; continues R21-R40; R30/R40 checkpoints; stop/report Lead at 40/40); R20 full checkpoint 203 passed/0 failed (636.48s)",
     "rounds_done": 20,
     "rounds_total": 40,
-    "owner": "b19-mainline"
+    "owner": "b19-mainline",
+    "checkpoint_r20": {
+      "round": 20,
+      "passed": 203,
+      "failed": 0,
+      "seconds": 636.48
+    }
   },
   "d440": "B18 40/40 final 4e70c0ec accepted (tests 2109; miscompile 183/183; probes 39 dirs/351; matrix r237; CI 26 success/9 in_progress; clean 0/40; no new P0/IR; P-462 FIXED limited); B18 stopped; Lead decides dispatch B19 fresh AI (batch 167+); no paid; no release",
   "tasks": {

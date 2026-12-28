@@ -8539,3 +8539,40 @@ fn b19_r19_rational_arithmetic_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R20（B19 第二十轮；GAP-25/GL-11j 错编译检测体系化（批 186；多项式运算（Horner 求值/加法/乘法/导数/积分系数/幂/综合除法/系数和/多点求值） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r20；exit code=返回值低 8 位）：
+/// P1 `Horner 求值 2x³+3x²−x+5 在 x=2 → 16+12−2+5=31`→**31**；P2 `多项式加法 (1+2x+3x²)+(4+5x+6x²) = 5+7x+9x² → 系数和 21`→**21**；P3 `多项式乘法 (1+2x)(3+4x)=3+10x+8x² → 系数和 21、二次项 8 → 218`→**218**；P4 `导数 d/dx(5+3x+4x²+2x³)=3+8x+6x² 在 x=2 → 43`→**43**；P5 `积分系数 3+4x+6x² → 3x+2x²+2x³；x=2 → 6+8+16=30`→**30**；P6 `(1+x)^3 = 1+3x+3x²+x³ → 系数和 8、次数 3 → 83`→**83**；P7 `综合除法 (2x³−3x²+4x−5)÷(x−2) → 商 [2,1,6]、余 7 → 7*10+9=79`→**79**；P8 `系数和 p(1)=10、交错和 |p(−1)|=2 → 102`→**102**；P9 `多点求值 3x²+2x+1 在 x=0,1,2,3 → 1+6+17+34=58`→**58**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r20_polynomials_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r20/P1_horner_eval.man", 31),
+        ("b19r20/P2_add.man", 21),
+        ("b19r20/P3_mul.man", 218),
+        ("b19r20/P4_derivative.man", 43),
+        ("b19r20/P5_integral_coeff.man", 30),
+        ("b19r20/P6_poly_power.man", 83),
+        ("b19r20/P7_synthetic_division.man", 79),
+        ("b19r20/P8_coeff_sums.man", 102),
+        ("b19r20/P9_multipoint.man", 58),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：多项式运算运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH186_POLYNOMIALS cases={} opt_levels=4",
+        cases.len()
+    );
+}
