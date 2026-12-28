@@ -353,3 +353,7 @@
 - CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R34 in_progress；R35 待回填；门：锁 busy → 全量门未跑；不称 clean；clean 0/35。
 - 状态：**B14 35/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B14-R36+）：回填 R27–R35 CI；M1 验收矩阵 v3；多核/QEMU 真竞争验证；OC-5；锁窗口全量门；交 Lead 独立 verify。
+
+
+## 补记（同轮）——探针 `.man` 文件补提交
+- 主提交 `1336f02f` 的 `--only` 显式列表含 README 但**漏掉 9 个 `.man`**（探针文件已 `git add` 但未入显式列表）→ 同轮补提交 **`19b3afc2`**（9 个 `b14r35/B*.man`，HEAD；`b14r35/` 共 10 文件齐：9 `.man` + README）。**代码/测试/证据内容无变化**；`b14_r35` 测试在 `1336f02f` 已含并通过。

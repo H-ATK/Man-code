@@ -32,3 +32,7 @@
 - 本轮为**测试/探针轮**；改动：`crates/lanc/tests/miscompile_probes.rs`（新 `b14_r35_bitwise_shift_opt_levels`）、`docs/l9.5/p36-rust-diff-probes/b14r35/`（9 `.man` + README）、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`（r120/批49）、文档/状态；单次推送（含测试）；D363/D365；D367 public 免费；**BI 未变（CheckOnly PASS）**。
 - 不动 IR-83（OPEN）；矩阵行 129 不变；borrow 179；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）。
 - **下一步（B14-R36+）**：回填 R27–R35 CI；M1 验收矩阵 v3；多核/QEMU 真竞争验证（如可行）；OC-5；锁窗口全量门；交 Lead 独立 verify。
+
+
+## 补记（同轮）——探针 `.man` 文件补提交
+- 主提交 `1336f02f` 的 `--only` 显式列表含 README 但**漏掉 9 个 `.man`**（探针文件已 `git add` 但未入显式列表）→ 同轮补提交 **`19b3afc2`**（9 个 `b14r35/B*.man`，HEAD；`b14r35/` 共 10 文件齐：9 `.man` + README）。**代码/测试/证据内容无变化**；`b14_r35` 测试在 `1336f02f` 已含并通过。

@@ -170,6 +170,7 @@
 - 下一步：回填 R27–R35 CI；M1 验收矩阵 v3；多核/QEMU 真竞争验证；OC-5；锁窗口全量门；交 Lead 独立 verify。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b14r35/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b14-r35-bitwise-shift-opt-levels-2026-12-28.md`、B14 台账 R35、P-401、21 §637。
 
+- **补记（同轮；流程）**：主提交 `1336f02f` 的 `--only` 显式列表漏 9 个 `b14r35/B*.man`（已 `git add` 但未列）→ 同轮补提交 **`19b3afc2`**（HEAD；`b14r35/` 10 文件齐）；测试/证据不变。**教训：`git commit --only -- <list>` 的 list 必须含全部新文件（含探针 .man），否则已 `git add` 也不入提交。**
 ## P-400（B14-R34，task-147 GL-04c M1 第十八刀：once_get 聚合 T 单测；test-only；B14 34/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b14-r34-gl04c-m1-once-get-aggregate-2026-12-28.md`。
 - **改动（test-only）**：新 `const_static::gl04c_m1_once_get_aggregate`：`Once<(i64,i64)>`（tuple）与 `Once<Pt>`（struct）：`once_get` 前 → `Option::None`（match→0）；`call_once` 后 → `Option::Some((3,4))` / `Some(Pt(3,4))`（t.0+t.1=7 / p.x+p.y=7）；4 O 级 exit 0；IR 含 `fence acquire`（聚合 payload 读）与 `store i32 0`/`store i32 1`（SomeIdx/NoneIdx tag 写）。
