@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-484（B17-R31，GAP-25/GL-11j 批 120：数论/数字算法 4 O 级；**CI：B17-R19 success → B17 17 轮**；**待 Lead：P-462 未决**；B17 31/40）
+- **报告** `docs/l9.5/b17-r31-number-algorithms-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r31/`（9 `.man` + README）；新 `miscompile_probes::b17_r31_number_algorithms_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：A1 digit sum 12345→15；A2 反转 123→321 %100→21；A3 数位个数→5；A4 循环 gcd→6；A5 is_prime(29)→1；A6 5!→120；A7 循环 fib(10)→55；A8 平方和→30；A9 collatz(6)→8。
+- **可用**：while 内 `%`/`/`（i64 整除）；`d*d<=n` 试除 + break；`while b != 0` 辗转相除；`3n+1`；累乘/累加；循环 fib；exit code 低 8 位截断（321→21）。
+- **矩阵**：JSON `summary.r191` + MD `批 120`；行数 129 不变；`miscompile_probes` 135→**136/136**；tests 2061→**2062**；evidence OK（131/2066/6/2060/2062）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 23:46:31–23:48:07）**：**B17-R19 `d1602875` → success**（52323101149；~43min）→ **B17 success 17 轮（R1、R3、R5、R6、R7、R8、R9、R10、R11-att2、R12-att2、R13、R14、R15、R16、R17、R18、R19）**；in_progress R20 `cbfaa564`（52323677104；~38min）、R21 `d6a08211`（52324377129）、R22 `da05e6cc`（52324908979）、R23 `d5ec377d`（52325476313）、R24 `682a6e10`（52326074866）、R25 `edfb58e3`（52326657846）、R26 `514b6639`（52327167362）、R27 `bf73f9d9`（52327700871）、R28 `ae2e6877`（52328197081）、R29 `29ab6d0f`（52328803766）、R30 `d02539e2`（52329373808）；B17-R31 queued；B17-R4 无独立 run。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/31；不称 clean。
+- 状态：**B17 31/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462 待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步：等 Lead 对 P-462 定级；回填 CI（B17-R20–R31）；锁窗口全量门；GL-11j 批 121+；SL-2；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r31/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r31-number-algorithms-opt-levels-2026-12-29.md`、B17 台账 R31、P-484、21 §718。
+
 ## P-483（B17-R30，GAP-25/GL-11j 批 119：enum 复杂载荷 4 O 级；**待 Lead：P-462 未决**；B17 30/40）
 - **报告** `docs/l9.5/b17-r30-enum-payload-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r30/`（9 `.man` + README）；新 `miscompile_probes::b17_r30_enum_payload_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：E1 `Val::S("abc")`→3；E2 `Val::V([1,2])`→12；E3 `Val::N(7)`→14；E4 `EP::P(Pt)`→34；E5 `Pair::Two("abc","de")`→5；E6 struct 持 `Val::S`→14；E7 `EP::T((5,6))`→56；E8 match 返回 String→4；E9 `Mix::M(2,"hello")`→25；另验 Q::A(3,4)→34、EP::Z→7、fn 返回 Val→5。

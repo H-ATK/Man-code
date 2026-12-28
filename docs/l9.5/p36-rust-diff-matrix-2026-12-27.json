@@ -850,6 +850,10 @@
     "r190": [
       "**B17-R30（R190；GAP-25/GL-11j 批 119：enum 复杂载荷 4 O 级）**：E1 `Val::S(\"abc\")`→**3**；E2 `Val::V([1,2])`→**12**；E3 `Val::N(7)`→**14**；E4 `EP::P(Pt)`→**34**；E5 `Pair::Two(\"abc\",\"de\")`→**5**；E6 struct 持 `Val::S`→**14**；E7 `EP::T((5,6))`→**56**；E8 match 返回 String→**4**；E9 `Mix::M(2,\"hello\")`→**25**（9 形×4 O 级、stderr 空）；记录：enum 载荷 String/Vec<i64>/struct/tuple/多字段、match 移出载荷、match 返回 String、enum 作 struct 字段/返回值可用；限制：Vec<Val> for-in → E-UNSUPPORTED（非 Copy）；for &v + match *x → E-MOVE-OUT-OF-REF；嵌套模式 Option::Some(Val::N(n)) → E-PARSE-TOKEN；match 臂 `{}` 块 → E-PARSE-EXPR",
       "新 `miscompile_probes::b17_r30_enum_payload_opt_levels`；`miscompile_probes` 134→**135/135**；探针 `b17r30/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2060→**2061**；矩阵 129 行不变"
+    ],
+    "r191": [
+      "**B17-R31（R191；GAP-25/GL-11j 批 120：数论/数字算法 4 O 级）**：A1 digit sum 12345→**15**；A2 反转 123→321 %100→**21**；A3 数位个数→**5**；A4 循环 gcd→**6**；A5 is_prime(29)→**1**；A6 5!→**120**；A7 循环 fib(10)→**55**；A8 平方和→**30**；A9 collatz(6)→**8**（9 形×4 O 级、stderr 空）；记录：while 内 `%`/`/`（i64 整除）、`d*d<=n` 试除 + break、`while b != 0` 辗转相除、3n+1、累乘/累加可用",
+      "新 `miscompile_probes::b17_r31_number_algorithms_opt_levels`；`miscompile_probes` 135→**136/136**；探针 `b17r31/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2061→**2062**；矩阵 129 行不变"
     ]
   },
   "rows": [

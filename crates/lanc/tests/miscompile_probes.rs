@@ -5899,3 +5899,43 @@ fn b17_r30_enum_payload_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R31（B17 第三十一轮；GAP-25/GL-11j 错编译检测体系化（批 120；数论/数字算法 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r31；exit code=返回值低 8 位）：
+/// A1 digit sum 12345→**15**；A2 反转 123→321 %100→**21**；A3 数位个数→**5**；A4 循环 gcd→**6**；
+/// A5 is_prime(29)→**1**；A6 5!→**120**；A7 循环 fib(10)→**55**；A8 平方和→**30**；A9 collatz(6)→**8**。
+/// 记录：while 内 `%`/`/`（i64 整除）、`d*d<=n` 试除 + break、`while b != 0` 辗转相除、3n+1、累乘/累加可用；
+/// exit code 低 8 位截断（321→21）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r31_number_algorithms_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r31/A1_digit_sum.man", 15),
+        ("b17r31/A2_reverse.man", 21),
+        ("b17r31/A3_count_digits.man", 5),
+        ("b17r31/A4_gcd_loop.man", 6),
+        ("b17r31/A5_is_prime.man", 1),
+        ("b17r31/A6_fact_loop.man", 120),
+        ("b17r31/A7_fib_loop.man", 55),
+        ("b17r31/A8_squares.man", 30),
+        ("b17r31/A9_collatz.man", 8),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：数论/数字算法运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH120_NUMBER_ALGORITHMS cases={} opt_levels=4",
+        cases.len()
+    );
+}

@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let n: i64 = 29i64
+    let mut d: i64 = 2i64
+    let mut ok: bool = true
+    while d * d <= n {
+        if n % d == 0i64 {
+            ok = false
+            break
+        }
+        d = d + 1i64
+    }
+    if ok {
+        return 1i64
+    }
+    return 0i64
+}
