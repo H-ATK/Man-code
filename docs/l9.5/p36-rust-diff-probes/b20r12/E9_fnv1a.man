@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let bs: [i64; 3] = [77i64, 97i64, 110i64]
+    let mut h: i64 = 2166136261i64
+    let mut i: usize = 0usize
+    while i < 3usize {
+        h = h ^ bs[i]
+        h = (h * 16777619i64) & 4294967295i64
+        i = i + 1usize
+    }
+    return h % 256i64
+}

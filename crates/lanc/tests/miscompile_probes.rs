@@ -9680,3 +9680,40 @@ fn b20_r11_computational_geometry_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R12（B20 第十二轮；GAP-25/GL-11j 错编译检测体系化（批 217；文本编码与字节处理（UTF-8 编码/解码、hex 解析、Base64 编码/解码、RLE、字节序、popcount、FNV-1a） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r12；exit code=返回值低 8 位）：
+/// E1 `UTF-8 编码码点 [65,233,20013] → 6 字节 [41,C3,A9,E4,B8,AD]、字节和 1014 → (6*10+246)%256=50`→**50**；E2 `UTF-8 解码 [C3,A9,E4,B8,AD] → 233、20013，和 %256=22`→**22**；E3 `hex 解析 "6d616e" → 0x6d/0x61/0x6e = 109/97/110，和 316%256=60`→**60**；E4 `Base64 编码 "Man" → 六位组 [19,22,5,46]（TWFu）全部匹配 → 31`→**31**；E5 `Base64 解码 "TWFu" → 字节 77/97/110，和 284%256=28`→**28**；E6 `RLE "aaabbc" → 3 段（a×3,b×2,c×1）、解码长 6 → 36`→**36**；E7 `u32 0x12345678 小端字节 [0x78,0x56,0x34,0x12] 和 276%256=20、4 字节 → 204`→**204**；E8 `popcount 字节 [255,15,170] → 8+4+4=16、3 字节 → 163`→**163**；E9 `FNV-1a 32 位哈希 "Man" → 1319632911，%256=15`→**15**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r12_text_encoding_bytes_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r12/E1_utf8_encode.man", 50),
+        ("b20r12/E2_utf8_decode.man", 22),
+        ("b20r12/E3_hex_decode.man", 60),
+        ("b20r12/E4_base64_encode.man", 31),
+        ("b20r12/E5_base64_decode.man", 28),
+        ("b20r12/E6_rle.man", 36),
+        ("b20r12/E7_little_endian.man", 204),
+        ("b20r12/E8_popcount.man", 163),
+        ("b20r12/E9_fnv1a.man", 15),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：文本编码与字节处理运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH217_TEXT_ENCODING_BYTES cases={} opt_levels=4",
+        cases.len()
+    );
+}

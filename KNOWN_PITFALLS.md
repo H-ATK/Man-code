@@ -1130,6 +1130,17 @@
 - **B20 进度**：**B20 11/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r11/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r11-computational-geometry-opt-levels-2026-12-29.md`、B20 台账 R11、P-583、21 §818。
 
+## P-584（B20-R12，GAP-25/GL-11j 批 217：文本编码与字节处理（UTF-8 编码/解码、hex 解析、Base64 编码/解码、RLE、字节序、popcount、FNV-1a） 4 O 级；B20 12/40）
+- **报告** `docs/l9.5/b20-r12-text-encoding-bytes-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b20r12/`（9 `.man` + README）；新 `miscompile_probes::b20_r12_text_encoding_bytes_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：E1→50；E2→22；E3→60；E4→31；E5→28；E6→36；E7→204；E8→163；E9→15。
+- **可用**：码点→UTF-8 位运算分支（`<128`/`<2048`/`<65536`：`192+cp/64` 等）；UTF-8 字节→码点解码（前缀 `b<128`/`<224`/`<256`）；`string_remove(s,0)` + `char as i64` 逐字符 hex 解析；Base64 六位组 `b0>>2` / `(b0&3)<<4|b1>>4` 与字符值映射（A-Z/a-z/0-9/+/）；`TWFu` 解码回字节；RLE 行程计数；u32 小端拆字节 `(v>>8i)&255`；popcount 位移；FNV-1a `h^=b; h=(h*16777619)&0xFFFFFFFF`
+- **注意**：字节/码点小样本（1–6 字节）；未测 4 字节 emoji/代理对/非法 UTF-8；未测完整 Base64 padding 解码；RLE 仅小写短串；未测大文件哈希/CRC32 表；未测有符号字节；输入写死
+- **矩阵**：JSON `summary.r288` + MD `批 217`；行数 129 不变；`miscompile_probes` **234/234**（233→234）；tests 2159→**2160**；evidence OK（131/2164/6/2158/2160）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 06:26–06:26）**：**B20**：success 4 轮（R1–R3、R5）；failure R4（保留）；in_progress/queued R6–R12；**B19**：success 38 轮（R1–R36、R38–R39）；failure R37（保留）；R40 skip；**B18**：success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B20 不重开 P0/IR。
+- **B20 进度**：**B20 12/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r12/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r12-text-encoding-bytes-opt-levels-2026-12-29.md`、B20 台账 R12、P-584、21 §819。
+
 ## P-572（B19-R40 终稿，2026-12-29：**B19 40/40 收口**；GL-11j 批 167–205；停手报 Lead、不自行开 B20）
 - **终稿** `docs/l9.5/b19-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b19.md`（R1–R40）。
 - **B19 实绩**：R1–R40（39 批测轮 批 167–205 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b19r1–b19r39）；`miscompile_probes` 183→**222/222**（+39 个 b19 `#[test]`）；tests 2109→**2148**；矩阵 summary 202→276（r238–r276）/MD 批 149→205、行 129 不变；evidence 131/2152/6/2146/2148；P-533…P-571 + P-572；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。

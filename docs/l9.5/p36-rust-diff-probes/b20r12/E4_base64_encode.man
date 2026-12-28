@@ -1,0 +1,27 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let b0: i64 = 77i64
+    let b1: i64 = 97i64
+    let b2: i64 = 110i64
+    let s0: i64 = b0 >> 2i64
+    let s1: i64 = ((b0 & 3i64) << 4i64) | (b1 >> 4i64)
+    let s2: i64 = ((b1 & 15i64) << 2i64) | (b2 >> 6i64)
+    let s3: i64 = b2 & 63i64
+    let mut ok: i64 = 1i64
+    if s0 != 19i64 {
+        ok = 0i64
+    }
+    if s1 != 22i64 {
+        ok = 0i64
+    }
+    if s2 != 5i64 {
+        ok = 0i64
+    }
+    if s3 != 46i64 {
+        ok = 0i64
+    }
+    return ok * 31i64
+}

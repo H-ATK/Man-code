@@ -1,0 +1,30 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn b64v(c: i64) i64 {
+    if c >= 65i64 && c <= 90i64 {
+        return c - 65i64
+    }
+    if c >= 97i64 && c <= 122i64 {
+        return c - 97i64 + 26i64
+    }
+    if c >= 48i64 && c <= 57i64 {
+        return c - 48i64 + 52i64
+    }
+    if c == 43i64 {
+        return 62i64
+    }
+    return 63i64
+}
+fn main() i64 {
+    let mut s: String = string_from("TWFu")
+    let s0: i64 = b64v(string_remove(s, 0usize) as i64)
+    let s1: i64 = b64v(string_remove(s, 0usize) as i64)
+    let s2: i64 = b64v(string_remove(s, 0usize) as i64)
+    let s3: i64 = b64v(string_remove(s, 0usize) as i64)
+    let b0: i64 = (s0 << 2i64) | (s1 >> 4i64)
+    let b1: i64 = ((s1 & 15i64) << 4i64) | (s2 >> 2i64)
+    let b2: i64 = ((s2 & 3i64) << 6i64) | s3
+    return (b0 + b1 + b2) % 256i64
+}
