@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-406（B14-R40，**B14 40/40 收口盘点（docs-only）**；D413 连续制：R41 起接 B15；未关闭 GL-04c；未全绿）
+- **终稿** `docs/l9.5/b14-final-2026-12-29.md`（40 轮一览/数值变化/M1 状态/GAP-25 批 41–52/CI·门·锁/继续）。
+- **数值**：tests 1963→**1992**（+29）；const_static 23（17 个 `gl04c_m1_*`）；miscompile 56→**68/68**（+12）；矩阵 **129 行**（summary r117–r123；MD 批 46–52）；borrow 179；R-12 11/11；evidence OK（129/1996/6/1990/1992）；BI sha ac14aa5f…→**58cd568f…**（R33 Sync；18 §7 + JSON）。
+- **M1**：非竞争/单线程/x86_64 切片 SL-1..9 / OC-1..7 全条已落（含 `call_once`、`once_get`；见矩阵 v3）；**未落：真竞争/多核/QEMU 实测、OC-5、SL-2 一般 borrow（P-384）、性能数字、E-STATIC-NOT-SYNC 负例、CS 单独负例、Option 其它形态**；**不关闭 GL-04c；不称 M1 完成/安全/多核**。
+- **GAP-25/GL-11j 批 41–52**：HashMap 4 O、原子、数值转换、Box、数组、位运算/移位、impl/trait/dyn、整数宽度/符号、enum/Option/Result+match；`miscompile_probes` 68/68。
+- **CI（B14 终查）**：success：R1–R4/R8/R9/R15–R26/R28；**failure 保留**：R10–R14（BI 漂移；修复前；R15 起 4/4 success）；**in_progress**：R27、R29–R36、R38、R39（Windows runner 严重排队；R35 有主+补两次）；docs-only skip：R5–R7/R22/R37/R40；**B14 未全绿**。
+- **门/锁**：全量门未跑；`ai-write.lock` 1B/旧 mtime（2026-12-28 12:19）但**打不开（句柄被占）**；无 cargo/lanc/qemu 进程；依 D407 未擅自回收；**B14 clean 0/40**；不称 clean。
+- **教训/更正**：R35 主提交漏 9 个探针 `.man` → 同轮补提交 `19b3afc2`（P-401；`--only` 列表须含全部新文件；R36/R38/R39 已核）；BI 漂移在 R15 修复（新内建/类型须 `contract-bi -Sync`；R33 once_get 已 Sync）；HANDOFF ≤8KB 多次裁剪（终 8,136B）。
+- **状态**：**B14 40/40 收口；连续制 D413 → B15 R1 起接下一批**（GL-11j 批 53+；M1 剩余/多核验证/OC-5；回填 CI；锁窗口全量门；交 Lead/task-147 独立 verify）；**不自行 complete goal；用户可随时停止**。
+- B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`docs/l9.5/b14-final-2026-12-29.md`、B14 台账 R40、`gl-04c-m1-acceptance-status-v3-2026-12-29.md`、B14 各轮报告、P-406、21 §642。
+
 ## P-405（B14-R39，GAP-25/GL-11j 批 52：enum/Option/Result + match 4 O 级；测试/探针轮；B14 39/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b14-r39-enum-match-opt-levels-2026-12-28.md`；探针 `docs/l9.5/p36-rust-diff-probes/b14r39/`（10 `.man` + README）；新 `miscompile_probes::b14_r39_enum_match_opt_levels`。
 - **实测（10 形×4 O 级；stderr 空）**：E1 Option Some(5)→x+2→7；E2 None→9；E3 Result::Ok(3)→3；E4 Option<Option<i64>> Some(Some(4))→4；E5 Color::Blue(4)→n+3→7；E6 Holder(Color::Green)→20；E7 [Red,Green,Blue(1)] cs[2]→4；E8 match 3i64 {1=>10,2=>20,_=>30}→30；E9 choose(5)→Blue(5)→v+2→7；E10 pick(4)→Some(5)→5。

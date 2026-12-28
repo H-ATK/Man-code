@@ -399,3 +399,13 @@
 - CI：R28 success；R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27/R29–R38 in_progress；R39 待回填；门：锁句柄被占 → 全量门未跑；不称 clean；clean 0/39。
 - 状态：**B14 39/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B14-R40；B14 末轮）：回填 R27–R39 CI；**B14 40/40 收口盘点**；锁窗口全量门尝试；交 Lead 独立 verify；**B14 40/40 后按连续制 D413 自动接下一批**（不自行 complete goal；用户可随时停止）。
+| B14-R40 | 2026-12-29 | **B14 40/40 收口盘点（docs-only）**：`b14-final-2026-12-29.md`——40 轮一览（R1–R4 批41–44 HashMap；R5–R7 spikes；R8 批45 原子；R9–R11 M1 骨架；R12 批46 casts；R13 批47 Box；R14 M1 spin_lock；R15 BI 修复；R16–R20 M1 写/static/SL-2/SL-3/guard；R21 批48 数组；R22 盘点；R23 SL-2 本地；R24–R29 call_once（含 OC-2 状态机）；R30 CS↔SpinLock；R31 SL-3 引用逃逸+矩阵 v2；R32 OC-3 负例；R33 once_get；R34 once_get 聚合；R35 批49 位运算；R36 批50 impl/trait；R37 矩阵 v3；R38 批51 整数宽度；R39 批52 enum/match）；**数值**：tests 1963→**1992**；const_static 23；miscompile 56→**68/68**；矩阵 **129 行**（summary r117–r123）；borrow 179；R-12 11/11；evidence OK（129/1996/6/1990/1992）；BI sha `58cd568f…`；**clean 0/40**；**CI：R1–R4/R8/R9/R15–R26/R28 success；R10–R14 failure 保留；R27/R29–R39 in_progress；docs-only skip（R5–R7/R22/R37/R40）**；**M1 非竞争/单线程/x86_64 切片 SL/OC 全条已落；剩多核/QEMU、OC-5、SL-2 一般 borrow、性能数字**；**不关闭 GL-04c；不称 M1 完成/安全/多核；不称 clean**；**D413 连续制：40/40 不收工，R41 起接 B15**；B14 40/40 | docs-only；全量/终稿盘点；tests 1992；miscompile 68；矩阵 129；borrow 179；R-12 11/11 | **CI：R1–R4/R8/R9/R15–R26/R28 success；R10–R14 failure 保留；R27/R29–R39 in_progress；R5–R7/R22/R37/R40 docs-only skip**；全量门未跑（锁句柄被占；clean 0/40） | `b14-final-2026-12-29.md` |
+
+## B14-R40（2026-12-29，B14 第四十轮；**B14 40/40 收口盘点（docs-only）**；D413 连续制：不因 40/40 停，R41 起接 B15）
+- 终稿 `b14-final-2026-12-29.md`（40 轮一览/数值变化/M1 状态/GAP-25 批 41–52/CI·门·锁/继续）。
+- 数值：tests 1963→**1992**（+29）；const_static 23（17 M1）；miscompile 56→**68/68**（+12）；矩阵 **129 行**（summary r117–r123）；borrow 179；R-12 11/11；evidence OK（129/1996/6/1990/1992）；BI sha ac14aa5f…→**58cd568f…**（R33 Sync）。
+- M1：非竞争/单线程/x86_64 切片 SL-1..9/OC-1..7 全条已落（含 call_once/once_get）；剩多核/QEMU 实测、OC-5、SL-2 一般 borrow、性能数字等；**不关闭 GL-04c；不称 M1 完成/安全/多核**。
+- CI：R1–R4/R8/R9/R15–R26/R28 success；R10–R14 failure 保留（BI 漂移；修复前）；R27/R29–R39 in_progress（Windows runner 慢）；R5–R7/R22/R37/R40 docs-only skip；**B14 未全绿**。
+- 门：全量门未跑（`ai-write.lock` 1B/旧 mtime 但打不开=句柄被占；无 cargo/lanc/qemu 进程；不擅自回收）；**clean 0/40**；不称 clean。
+- 状态：**B14 40/40 收口；连续制 → B15 R1 起接下一批**（GL-11j 批 53+；M1 剩余/多核验证/OC-5；回填 CI；锁窗口全量门；Lead verify）；不自行 complete goal；用户可停止。
+- B13 40/40 自停（clean 0/40）；B10 28/B11 6/B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
