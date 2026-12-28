@@ -1,0 +1,33 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Stack {
+    data: [i64; 8],
+    n: i64
+}
+impl Stack {
+    fn new() Stack {
+        return Stack([0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], 0i64)
+    }
+    fn push(&mut self, x: i64) {
+        self.data[self.n as usize] = x
+        self.n = self.n + 1i64
+    }
+    fn pop(&mut self) i64 {
+        self.n = self.n - 1i64
+        return self.data[self.n as usize]
+    }
+    fn len(&self) i64 {
+        return self.n
+    }
+}
+fn main() i64 {
+    let mut s: Stack = Stack::new()
+    s.push(4i64)
+    s.push(7i64)
+    s.push(2i64)
+    let a: i64 = s.pop()
+    let b: i64 = s.pop()
+    return (a + b) * 10i64 + s.len()
+}

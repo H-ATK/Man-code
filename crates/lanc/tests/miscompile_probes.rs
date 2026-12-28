@@ -8946,3 +8946,40 @@ fn b19_r30_error_handling_advanced_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R31（B19 第三十一轮；GAP-25/GL-11j 错编译检测体系化（批 197；struct 与方法进阶（builder 链/多 impl 块/字符串方法链/嵌套 struct &mut/结构体排序/数组字段栈/方法返回 struct/相等计数/任务过滤） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r31；exit code=返回值低 8 位）：
+/// O1 `builder 链 Config::new().with_a(1).with_b(2).with_c(3) → 1*100+2*10+3=123`→**123**；O2 `多 impl 块：Pt(3,4) manhattan=7、norm2=25、scaled(2) manhattan=14 → 46`→**46**；O3 `String 字段方法链 push('a','b','c') → 长度 3、链长 1 → 31`→**31**；O4 `嵌套 struct &mut：Outer{Inner{0},k=3} 循环 4 次 inner.bump(k) → 12、4 次 → 124`→**124**；O5 `Vec<Item> 按 score 降序冒泡 → id 序 [2,4,1,3] 加权和 25、4 个 → 254`→**254**；O6 `数组字段栈 push 4,7,2 → pop 2、pop 7（和 9）、余 1 → 91`→**91**；O7 `方法返回 struct：Point(1,1) 三次 offset → (7,6) → 76`→**76**；O8 `struct 相等计数 [(1,2),(1,2),(3,4),(1,2)] → 3 对、4 个 → 34`→**34**；O9 `任务过滤：完成项 prio 5+3=8、完成 2 个 → 82`→**82**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r31_struct_methods_advanced_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r31/O1_builder_chain.man", 123),
+        ("b19r31/O2_multiple_impls.man", 46),
+        ("b19r31/O3_string_method_chain.man", 31),
+        ("b19r31/O4_nested_mut.man", 124),
+        ("b19r31/O5_sort_structs.man", 254),
+        ("b19r31/O6_array_stack_struct.man", 91),
+        ("b19r31/O7_point_offset.man", 76),
+        ("b19r31/O8_point_eq_count.man", 34),
+        ("b19r31/O9_task_filter.man", 82),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：struct 与方法进阶运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH197_STRUCT_METHODS_ADVANCED cases={} opt_levels=4",
+        cases.len()
+    );
+}

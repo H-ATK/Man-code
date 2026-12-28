@@ -1158,6 +1158,10 @@
     "r267": [
       "**B19-R30（R267；GAP-25/GL-11j 批 196：错误处理进阶（? 链/超类型 Option→Result/重试循环/错误码映射/校验链/Result Vec 收集/Result<Option> 两层/Option 值 ? 传播/Ok-Err 统计））**：F1→34；F2→57；F3→31；F4→60；F5→234；F6→71；F7→54；F8→80；F9→24（9 形×4 O 级、stderr 空）；记录：`?` 链跨两个返回 `Result<i64,i64>` 的 helper（Err 提前返回）；Option→Result 转换 match；重试 while + 计数；错误码 if 链映射；校验链按顺序 Err(1/2/3)；`Vec<Result<i64,i64>>`（纯数据 Copy）for-in + match 表达式收集；`Result<Option<i64>, i64>` 两层 match（`Option::None` 需显式类型）；for-in 内 `let v = check(x)?`；`is_ok` 手写谓词（臂内 `v-v` 防 W-UNUSED-VARIABLE）；限制：错误码用 i64 小整数（无错误消息字符串）；未测自定义 enum 错误（R26 已测）；未测 `?` 跨不同错误类型 From 转换；未测 unwrap/expect 方法；嵌套 `Result<Result>` 需显式类型（B18 R38）；未测错误链追踪",
       "新 `miscompile_probes::b19_r30_error_handling_advanced_opt_levels`；`miscompile_probes` 212→**213/213**；探针 `b19r30/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2138→**2139**；矩阵 129 行不变"
+    ],
+    "r268": [
+      "**B19-R31（R268；GAP-25/GL-11j 批 197：struct 与方法进阶（builder 链/多 impl 块/字符串方法链/嵌套 struct &mut/结构体排序/数组字段栈/方法返回 struct/相等计数/任务过滤））**：O1→123；O2→46；O3→31；O4→124；O5→254；O6→91；O7→76；O8→34；O9→82（9 形×4 O 级、stderr 空）；记录：builder 模式（`fn with_a(self, v: i64) Config` 按值 self 返回新 struct 链式）；同类型多个 `impl` 块（方法互调）；String 字段 struct 方法链（`self.s` 移出 + `string_push_char`）；嵌套 struct 字段 `self.inner.bump(self.k)` 的 `&mut self`；`Vec<Item>` 元素字段交换冒泡排序（`v[j].score`）；数组字段 `[i64; 8]` + `n` 的栈 push/pop；方法返回 struct `fn offset(&self, dx,dy) Point`；相等/过滤谓词方法；`bool` 字段；限制：struct 字段 ≤3、元素 ≤8；未测 Copy 派生/默认字段/泛型 struct；未测 trait 对象字段（R27 已测）；排序为 O(n²) 冒泡；未测 struct 嵌套 Vec 深拷贝；未测模式解构构造",
+      "新 `miscompile_probes::b19_r31_struct_methods_advanced_opt_levels`；`miscompile_probes` 213→**214/214**；探针 `b19r31/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2139→**2140**；矩阵 129 行不变"
     ]
   },
   "rows": [

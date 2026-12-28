@@ -1,0 +1,33 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pt {
+    x: i64,
+    y: i64
+}
+impl Pt {
+    fn same(&self, o: Pt) bool {
+        return self.x == o.x && self.y == o.y
+    }
+}
+fn main() i64 {
+    let mut v: Vec<Pt> = vec_new()
+    vec_push(v, Pt(1i64, 2i64))
+    vec_push(v, Pt(1i64, 2i64))
+    vec_push(v, Pt(3i64, 4i64))
+    vec_push(v, Pt(1i64, 2i64))
+    let mut pairs: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 4usize {
+        let mut j: usize = i + 1usize
+        while j < 4usize {
+            if v[i].same(v[j]) {
+                pairs = pairs + 1i64
+            }
+            j = j + 1usize
+        }
+        i = i + 1usize
+    }
+    return pairs * 10i64 + 4i64
+}

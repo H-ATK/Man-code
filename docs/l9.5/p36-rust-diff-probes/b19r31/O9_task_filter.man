@@ -1,0 +1,30 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Task {
+    id: i64,
+    prio: i64,
+    done: bool
+}
+impl Task {
+    fn is_done(&self) bool {
+        return self.done
+    }
+}
+fn main() i64 {
+    let mut v: Vec<Task> = vec_new()
+    vec_push(v, Task(1i64, 5i64, true))
+    vec_push(v, Task(2i64, 7i64, false))
+    vec_push(v, Task(3i64, 3i64, true))
+    vec_push(v, Task(4i64, 9i64, false))
+    let mut sum: i64 = 0i64
+    let mut cnt: i64 = 0i64
+    for t in v {
+        if t.is_done() {
+            sum = sum + t.prio
+            cnt = cnt + 1i64
+        }
+    }
+    return sum * 10i64 + cnt
+}

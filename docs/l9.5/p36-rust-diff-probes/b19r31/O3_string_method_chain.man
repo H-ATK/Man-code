@@ -1,0 +1,25 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Builder {
+    s: String
+}
+impl Builder {
+    fn new() Builder {
+        return Builder(string_from(""))
+    }
+    fn push(self, c: char) Builder {
+        let mut t: String = self.s
+        string_push_char(t, c)
+        return Builder(t)
+    }
+    fn len(&self) i64 {
+        return string_len(self.s) as i64
+    }
+}
+fn main() i64 {
+    let b: Builder = Builder::new()
+    let c: Builder = b.push('a').push('b').push('c')
+    return c.len() * 10i64 + 1i64
+}

@@ -1,0 +1,23 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Point {
+    x: i64,
+    y: i64
+}
+impl Point {
+    fn new(x: i64, y: i64) Point {
+        return Point(x, y)
+    }
+    fn offset(&self, dx: i64, dy: i64) Point {
+        return Point(self.x + dx, self.y + dy)
+    }
+}
+fn main() i64 {
+    let p: Point = Point::new(1i64, 1i64)
+    let q: Point = p.offset(2i64, 3i64)
+    let r: Point = q.offset(0i64 - 1i64, 2i64)
+    let s: Point = r.offset(5i64, 0i64)
+    return s.x * 10i64 + s.y
+}

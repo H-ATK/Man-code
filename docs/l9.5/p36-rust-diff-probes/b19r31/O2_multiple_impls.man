@@ -1,0 +1,36 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pt {
+    x: i64,
+    y: i64
+}
+impl Pt {
+    fn new(x: i64, y: i64) Pt {
+        return Pt(x, y)
+    }
+    fn manhattan(&self) i64 {
+        let mut a: i64 = self.x
+        if a < 0i64 {
+            a = 0i64 - a
+        }
+        let mut b: i64 = self.y
+        if b < 0i64 {
+            b = 0i64 - b
+        }
+        return a + b
+    }
+}
+impl Pt {
+    fn norm2(&self) i64 {
+        return self.x * self.x + self.y * self.y
+    }
+    fn scaled(&self, k: i64) Pt {
+        return Pt(self.x * k, self.y * k)
+    }
+}
+fn main() i64 {
+    let p: Pt = Pt::new(3i64, 4i64)
+    return p.manhattan() + p.norm2() + p.scaled(2i64).manhattan()
+}

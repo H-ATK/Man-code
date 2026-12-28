@@ -1,0 +1,27 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Config {
+    a: i64,
+    b: i64,
+    c: i64
+}
+impl Config {
+    fn new() Config {
+        return Config(0i64, 0i64, 0i64)
+    }
+    fn with_a(self, v: i64) Config {
+        return Config(v, self.b, self.c)
+    }
+    fn with_b(self, v: i64) Config {
+        return Config(self.a, v, self.c)
+    }
+    fn with_c(self, v: i64) Config {
+        return Config(self.a, self.b, v)
+    }
+}
+fn main() i64 {
+    let c: Config = Config::new().with_a(1i64).with_b(2i64).with_c(3i64)
+    return c.a * 100i64 + c.b * 10i64 + c.c
+}
