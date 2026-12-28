@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 完成/自停（2026-12-27；新批）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R39 收尾审计（docs-only）；**R40 终稿/自停（`b13-final-2026-12-27.md`）**；borrow 179；探针 b13r1–b13r31；**B9 40/40、clean 36/40（D355）**；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；**CI：29 轮 4/4（R1–R33；R9 att2=P-18）；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）**；**B13 0 clean（锁全期 busy；全量门未跑；不宣称 clean）**；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED（F1）；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**自停**；未完成/交接见终稿 §4/§6；⚠AGENTS 22,997B>14KB/HANDOFF 73KB>8KB 待 Lead。",
-  "updated_at": "2026-12-29T03:22:00+08:00",
+  "updated_at": "2026-12-29T03:24:00+08:00",
   "tests": 2109,
   "commit": "B18 终稿（B18 40/40 收口；GL-11j 批 128–166；miscompile 183/183；tests 2109；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -390,7 +390,7 @@
   },
   "p462": "P-462 FIXED (limited; verify task-175 2bebf2a0 + independent task-176 8093565b agree; pre-fix R34 7/7 clang invalid IR; post-fix V1-V7 4-O 28/28; l-mir 54 passed; miscompile 144; no full workspace/gate/CI 4/4; no IR-83/P-462 closure; no waiver)",
   "b18": {
-    "state": "CLOSED 40/40 at 4e70c0ec (03:18); final b18-final-2026-12-29.md; tests 2109; miscompile 183/183; probes 39 dirs/351 (78/700 total); matrix r237; CI 26 success/9 in_progress; clean 0/40; R1-R4 Format failure retained; R24 att2 success; R27 att2 in_progress; stopped for handoff; accepted D440",
+    "state": "CLOSED 40/40 at 4e70c0ec (03:18); accepted D440; independent task-179 accepted D442; tests 2109; miscompile 183/183; CI 28 success/7 in_progress/4 failure (R1-R4 Format failure retained; R27 att2 success; R33-R39 in_progress); clean 0/40; B18 not CI 4/4 green",
     "rounds_done": 40,
     "rounds_total": 40,
     "owner": "b18-mainline"
@@ -404,7 +404,8 @@
   "d440": "B18 40/40 final 4e70c0ec accepted (tests 2109; miscompile 183/183; probes 39 dirs/351; matrix r237; CI 26 success/9 in_progress; clean 0/40; no new P0/IR; P-462 FIXED limited); B18 stopped; Lead decides dispatch B19 fresh AI (batch 167+); no paid; no release",
   "tasks": {
     "b18_verify": "task-178 in_progress (verify): B18 R1-R40 verification + CI backfill R27 att2/R32-R39 + counts; no clean; no lock/ B19 interference",
-    "b18_independent": "task-179 in_progress (independent, read-only): B18 final + CI/boundaries + B18->B19 handoff; no closure"
+    "b18_independent": "task-179 COMPLETED/accepted: db05aeb2 (B18 final independent; 0 overclaim; 45/45 repro; CI 28 success/7 in_progress/4 failure; R27 att2 success; clean 0/40; no closure)"
   },
-  "d441": "B19 dispatched to fresh DSH subagent b19-mainline at 03:20 (GL-11j/GAP-25 batch 167+; B19 0/40; 40/40 then stop/report Lead); B18 stopped; no dual writer; task-178 verify + task-179 independent dispatched; no paid; no release; D398 pending"
+  "d441": "B19 dispatched to fresh DSH subagent b19-mainline at 03:20 (GL-11j/GAP-25 batch 167+; B19 0/40; 40/40 then stop/report Lead); B18 stopped; no dual writer; task-178 verify + task-179 independent dispatched; no paid; no release; D398 pending",
+  "d442": "task-179 db05aeb2 accepted (B18 final independent; 0 overclaim; 45/45 repro; CI 28 success/7 in_progress/4 failure; R27 att2 success; R33-R39 in_progress; clean 0/40; 4 retained Format failures prevent CI 4/4; B19 0/40 start; no dual; no paid; no release)"
 }
