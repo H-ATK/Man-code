@@ -1,0 +1,58 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn bipartite(g: &[i64], n: i64) bool {
+    let mut color: [i64; 4] = [0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64]
+    let mut s: i64 = 0i64
+    while s < n {
+        if color[s as usize] < 0i64 {
+            let mut q: Vec<i64> = vec_new()
+            vec_push(q, s)
+            color[s as usize] = 0i64
+            let mut head: usize = 0usize
+            while head < vec_len(q) {
+                let u: i64 = q[head]
+                head = head + 1usize
+                let mut v: i64 = 0i64
+                while v < n {
+                    if g[(u * n + v) as usize] == 1i64 {
+                        if color[v as usize] < 0i64 {
+                            color[v as usize] = 1i64 - color[u as usize]
+                            vec_push(q, v)
+                        } else if color[v as usize] == color[u as usize] {
+                            return false
+                        }
+                    }
+                    v = v + 1i64
+                }
+            }
+        }
+        s = s + 1i64
+    }
+    return true
+}
+fn main() i64 {
+    let mut a: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    a[1usize] = 1i64
+    a[4usize] = 1i64
+    a[6usize] = 1i64
+    a[9usize] = 1i64
+    a[11usize] = 1i64
+    a[14usize] = 1i64
+    a[3usize] = 1i64
+    a[12usize] = 1i64
+    let mut b: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    b[1usize] = 1i64
+    b[4usize] = 1i64
+    b[6usize] = 1i64
+    b[9usize] = 1i64
+    b[2usize] = 1i64
+    b[8usize] = 1i64
+    let ok_a: bool = bipartite(&a, 4i64)
+    let ok_b: bool = bipartite(&b, 4i64)
+    if ok_a && !ok_b {
+        return 31i64
+    }
+    return 0i64
+}

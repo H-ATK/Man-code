@@ -8061,3 +8061,40 @@ fn b19_r6_union_find_opt_levels() {
     }
     println!("B19_BATCH172_UNION_FIND cases={} opt_levels=4", cases.len());
 }
+
+/// B19-R7（B19 第七轮；GAP-25/GL-11j 错编译检测体系化（批 173；图最短路与可达性（Floyd 全源/传递闭包/三色环检测/二分图/Kahn 拓扑/朴素 Dijkstra/Bellman-Ford/最短路计数/不可达对） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r7；exit code=返回值低 8 位）：
+/// G1 `Floyd 全源最短路（4 节点）→ d[0][3]=6、d[1][3]=4 → 64`→**64**；G2 `传递闭包可达对（0→1→2→3、1→3、4→0）→ 10 对`→**10**；G3 `三色 DFS 环检测：有环图判环、无环图不判环 → 11`→**11**；G4 `二分图判定：4 环可二分、三角形不可 → 31`→**31**；G5 `Kahn 拓扑（2→0,2→1,0→3,1→3,3→4）→ 序 [2,0,1,3,4] 校验和 52`→**52**；G6 `朴素 Dijkstra（5 节点加权图，源 0）→ 距离 [0,3,1,8,11] 和 23`→**23**；G7 `Bellman-Ford 负边（4 节点 5 边）→ d[2]=1、d[3]=3 → 13`→**13**；G8 `DAG 最短路计数（6 节点 8 边）→ 路径 4 条、边 8 → 48`→**48**；G9 `可达/不可达对（4 节点仅 0→1、2→3）→ 可达 2、不可达 10 → 102`→**102**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r7_graph_shortest_paths_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r7/G1_floyd_all_pairs.man", 64),
+        ("b19r7/G2_transitive_closure.man", 10),
+        ("b19r7/G3_cycle_detect_three_color.man", 11),
+        ("b19r7/G4_bipartite.man", 31),
+        ("b19r7/G5_toposort_kahn.man", 52),
+        ("b19r7/G6_dijkstra_small.man", 23),
+        ("b19r7/G7_bellman_ford.man", 13),
+        ("b19r7/G8_shortest_path_count.man", 48),
+        ("b19r7/G9_unreachable_pairs.man", 102),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：图最短路与可达性运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH173_GRAPH_SHORTEST_PATHS cases={} opt_levels=4",
+        cases.len()
+    );
+}

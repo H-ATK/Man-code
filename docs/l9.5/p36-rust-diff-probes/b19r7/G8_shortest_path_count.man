@@ -1,0 +1,23 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let n: i64 = 6i64
+    let us: [i64; 8] = [0i64, 0i64, 1i64, 2i64, 3i64, 1i64, 4i64, 2i64]
+    let vs: [i64; 8] = [1i64, 2i64, 3i64, 3i64, 4i64, 4i64, 5i64, 5i64]
+    let mut ways: [i64; 6] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    ways[0usize] = 1i64
+    let mut u: i64 = 0i64
+    while u < n {
+        let mut e: usize = 0usize
+        while e < 8usize {
+            if us[e] == u {
+                ways[vs[e] as usize] = ways[vs[e] as usize] + ways[u as usize]
+            }
+            e = e + 1usize
+        }
+        u = u + 1i64
+    }
+    return ways[5usize] * 10i64 + 8i64
+}

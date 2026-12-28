@@ -1,0 +1,46 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let n: i64 = 5i64
+    let us: [i64; 5] = [2i64, 2i64, 0i64, 1i64, 3i64]
+    let vs: [i64; 5] = [0i64, 1i64, 3i64, 3i64, 4i64]
+    let mut indeg: [i64; 5] = [0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut adj: [[i64; 5]; 5] = [[0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64]]
+    let mut e: usize = 0usize
+    while e < 5usize {
+        adj[us[e] as usize][vs[e] as usize] = 1i64
+        indeg[vs[e] as usize] = indeg[vs[e] as usize] + 1i64
+        e = e + 1usize
+    }
+    let mut q: Vec<i64> = vec_new()
+    let mut i: i64 = 0i64
+    while i < n {
+        if indeg[i as usize] == 0i64 {
+            vec_push(q, i)
+        }
+        i = i + 1i64
+    }
+    let mut head: usize = 0usize
+    let mut sum: i64 = 0i64
+    while head < vec_len(q) {
+        let u: i64 = q[head]
+        head = head + 1usize
+        sum = sum + ((head - 1usize + 1usize) as i64) * (u + 1i64)
+        let mut v: i64 = 0i64
+        while v < n {
+            if adj[u as usize][v as usize] == 1i64 {
+                indeg[v as usize] = indeg[v as usize] - 1i64
+                if indeg[v as usize] == 0i64 {
+                    vec_push(q, v)
+                }
+            }
+            v = v + 1i64
+        }
+    }
+    if (vec_len(q) as i64) != n {
+        return 0i64
+    }
+    return sum
+}

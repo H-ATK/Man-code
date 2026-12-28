@@ -1,0 +1,37 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut w: [[i64; 5]; 5] = [[999i64, 4i64, 1i64, 999i64, 999i64], [4i64, 999i64, 2i64, 5i64, 999i64], [1i64, 2i64, 999i64, 8i64, 999i64], [999i64, 5i64, 8i64, 999i64, 3i64], [999i64, 999i64, 999i64, 3i64, 999i64]]
+    let mut d: [i64; 5] = [999i64, 999i64, 999i64, 999i64, 999i64]
+    let mut vis: [bool; 5] = [false, false, false, false, false]
+    d[0usize] = 0i64
+    let mut it: usize = 0usize
+    while it < 5usize {
+        let mut u: usize = 0usize
+        let mut best: i64 = 999i64
+        let mut i: usize = 0usize
+        while i < 5usize {
+            if !vis[i] && d[i] < best {
+                best = d[i]
+                u = i
+            }
+            i = i + 1usize
+        }
+        vis[u] = true
+        let mut v: usize = 0usize
+        while v < 5usize {
+            if d[u] + w[u][v] < d[v] {
+                d[v] = d[u] + w[u][v]
+            }
+            v = v + 1usize
+        }
+        it = it + 1usize
+    }
+    let mut s: i64 = 0i64
+    for x in d {
+        s = s + x
+    }
+    return s
+}

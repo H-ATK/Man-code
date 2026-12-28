@@ -1,0 +1,49 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn dfs(g: &[i64], u: i64, n: i64, color: &mut [i64]) bool {
+    color[u as usize] = 1i64
+    let mut v: i64 = 0i64
+    while v < n {
+        if g[(u * n + v) as usize] == 1i64 {
+            if color[v as usize] == 1i64 {
+                return true
+            }
+            if color[v as usize] == 0i64 && dfs(g, v, n, color) {
+                return true
+            }
+        }
+        v = v + 1i64
+    }
+    color[u as usize] = 2i64
+    return false
+}
+fn has_cycle(g: &[i64], n: i64) bool {
+    let mut color: [i64; 4] = [0i64, 0i64, 0i64, 0i64]
+    let mut u: i64 = 0i64
+    while u < n {
+        if color[u as usize] == 0i64 && dfs(g, u, n, &mut color) {
+            return true
+        }
+        u = u + 1i64
+    }
+    return false
+}
+fn main() i64 {
+    let mut cg: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    cg[1usize] = 1i64
+    cg[6usize] = 1i64
+    cg[8usize] = 1i64
+    cg[13usize] = 1i64
+    let mut ag: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    ag[1usize] = 1i64
+    ag[6usize] = 1i64
+    ag[11usize] = 1i64
+    let cyc: bool = has_cycle(&cg, 4i64)
+    let acyc: bool = has_cycle(&ag, 4i64)
+    if cyc && !acyc {
+        return 11i64
+    }
+    return 0i64
+}
