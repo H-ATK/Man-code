@@ -1,0 +1,8 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let p: (i64, i64) = (7i64, 9i64)
+    return p.0 * 10i64 + p.1
+}

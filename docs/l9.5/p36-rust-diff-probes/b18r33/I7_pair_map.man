@@ -1,0 +1,11 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn map_pair(p: (i64, i64)) (i64, i64) {
+    return (p.0 * 2i64, p.1 + 1i64)
+}
+fn main() i64 {
+    let q: (i64, i64) = map_pair((3i64, 4i64))
+    return q.0 * 10i64 + q.1
+}

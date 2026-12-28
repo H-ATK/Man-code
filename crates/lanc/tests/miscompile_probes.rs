@@ -7548,3 +7548,44 @@ fn b18_r32_tree_recursion_opt_levels() {
         cases.len()
     );
 }
+
+/// B18-R33（B18 第三十三轮；GAP-25/GL-11j 错编译检测体系化（批 160；tuple 容器 `Vec<(i64,i64)>` 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r33；exit code=返回值低 8 位）：
+/// I1 `Vec<(i64,i64)>` for-in 求和 1+2+3+4+5+6→**21**；I2 `p.0*10+p.1`→**79**；I3 `fn swap(p:(i64,i64))`→**83**；
+/// I4 `[(i64,i64);3]` 数组 for-in `t.0*t.1`→**44**；I5 数 `p.0<p.1`（3 对）→**3**；I6 按和冒泡排序 pairs→f.0*10+l.1=**15**；
+/// I7 `fn map_pair((i64,i64)) (i64,i64)`→**65**；I8 filter `p.1>3` 求 p.0 和→**8**；I9 对差绝对值之和→**7**。
+/// 记录：tuple `(i64,i64)` 作为 Vec 元素/数组元素/函数参数/返回值；`p.0`/`p.1`；元组整体赋值 `v[j]=b`（值语义）；
+/// tuple 不能直接 `<` 比较（I6 用 `a.0+a.1` 自定义键冒泡）；`vec_push(v, (x,y))`。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r33_tuple_containers_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r33/I1_tuple_vec_sum.man", 21),
+        ("b18r33/I2_tuple_access.man", 79),
+        ("b18r33/I3_tuple_swap.man", 83),
+        ("b18r33/I4_tuple_array.man", 44),
+        ("b18r33/I5_pairs_count.man", 3),
+        ("b18r33/I6_pair_sort_by_sum.man", 15),
+        ("b18r33/I7_pair_map.man", 65),
+        ("b18r33/I8_pair_filter_sum.man", 8),
+        ("b18r33/I9_pair_abs_diff.man", 7),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：tuple 容器运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B18_BATCH160_TUPLE_CONTAINERS cases={} opt_levels=4",
+        cases.len()
+    );
+}

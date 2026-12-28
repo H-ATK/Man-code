@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut v: Vec<(i64, i64)> = vec_new()
+    vec_push(v, (1i64, 2i64))
+    vec_push(v, (5i64, 3i64))
+    vec_push(v, (4i64, 4i64))
+    vec_push(v, (2i64, 9i64))
+    vec_push(v, (7i64, 8i64))
+    let mut c: i64 = 0i64
+    for p in v {
+        if p.0 < p.1 {
+            c = c + 1i64
+        }
+    }
+    return c
+}
