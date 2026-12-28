@@ -806,6 +806,10 @@
     "r179": [
       "**B17-R19（R179；GAP-25/GL-11j 批 108：栈/队列/排序/双指针算法形态 4 O 级）**：V1 栈弹空→**15**；V2 栈顶 `v[vec_len(v)-1usize]`→**9**；V3 冒泡排序→**14**；V4 队列 `vec_remove(v,0)`→**6**；V5 `vec_set`→**99**；V6 嵌套 while 对数→**6**；V7 双指针反转→**41**；V8 while+vec_get→**18**；V9 倒计数→**15**（9 形×4 O 级、stderr 空）；记录：while 弹空/栈顶下标/`[i64;4]` 冒泡与双指针/队列出队/vec_set/vec_get 可用；函数参数默认不可变（fn fill(v: Vec<i64>) 内 vec_push → E-TYPE-MISMATCH）；无 panic_handler → E-NO-PANIC-HANDLER",
       "新 `miscompile_probes::b17_r19_algorithms_opt_levels`；`miscompile_probes` 123→**124/124**；探针 `b17r19/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2049→**2050**；矩阵 129 行不变"
+    ],
+    "r180": [
+      "**B17-R20（R180；GAP-25/GL-11j 批 109：f64 运算/循环/struct 方法 4 O 级）**：F1 add→**4**；F2 mul→**3**；F3 cmp→**1**；F4 loop 累加→**10**；F5 (-7.0)/2.0 as i64=-3→+10=**7**；F6 struct xi()→**13**；F7 eq→**1**；F8 `3i64 as f64 * 1.5`→**4**；F9 struct sumi()→**10**（9 形×4 O 级、stderr 空）；记录：f64 加减乘除/比较、i64↔f64 as 转换（as i64 向零截断）、while 累加、struct f64 字段方法、Option<f64> match 可用",
+      "新 `miscompile_probes::b17_r20_f64_opt_levels`；`miscompile_probes` 124→**125/125**；探针 `b17r20/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2050→**2051**；矩阵 129 行不变"
     ]
   },
   "rows": [

@@ -5461,3 +5461,40 @@ fn b17_r19_algorithms_opt_levels() {
     }
     println!("B17_BATCH108_ALGORITHMS cases={} opt_levels=4", cases.len());
 }
+
+/// B17-R20（B17 第二十轮；GAP-25/GL-11j 错编译检测体系化（批 109；f64 运算/循环/struct 方法 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r20；exit code=返回值低 8 位）：
+/// F1 add→**4**；F2 mul→**3**；F3 cmp→**1**；F4 loop 累加→**10**；F5 (-7.0)/2.0 as i64→**7**；
+/// F6 struct xi()→**13**；F7 eq→**1**；F8 `3i64 as f64 * 1.5`→**4**；F9 struct sumi()→**10**。
+/// 记录：f64 加减乘除/比较、i64 as f64 与 f64 as i64（向零截断）、while 累加、struct f64 字段方法、
+/// Option<f64> match 可用；F10 另验 2。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r20_f64_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r20/F1_add.man", 4),
+        ("b17r20/F2_mul.man", 3),
+        ("b17r20/F3_cmp.man", 1),
+        ("b17r20/F4_loop_sum.man", 10),
+        ("b17r20/F5_neg_div.man", 7),
+        ("b17r20/F6_struct.man", 13),
+        ("b17r20/F7_eq.man", 1),
+        ("b17r20/F8_cast.man", 4),
+        ("b17r20/F9_struct_sum.man", 10),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：f64 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B17_BATCH109_F64 cases={} opt_levels=4", cases.len());
+}

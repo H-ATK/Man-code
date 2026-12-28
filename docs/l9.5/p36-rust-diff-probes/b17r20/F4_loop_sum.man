@@ -1,0 +1,25 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pt {
+    x: f64,
+    y: f64
+}
+impl Pt {
+    fn xi(&self) i64 {
+        return self.x as i64
+    }
+    fn sumi(&self) i64 {
+        return (self.x + self.y) as i64
+    }
+}
+fn main() i64 {
+    let mut s: f64 = 0.0
+    let mut i: i64 = 1i64
+    while i <= 4i64 {
+        s = s + i as f64
+        i = i + 1i64
+    }
+    return s as i64
+}

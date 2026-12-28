@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-473（B17-R20，GAP-25/GL-11j 批 109：f64 运算/循环/struct 方法 4 O 级；**待 Lead：P-462 未决**；B17 20/40）
+- **报告** `docs/l9.5/b17-r20-f64-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r20/`（9 `.man` + README）；新 `miscompile_probes::b17_r20_f64_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：F1 1.5+2.5→4；F2 1.5*2.5→3；F3 `a<b`→1；F4 while 累加 1..4→10；F5 `(-7.0)/2.0` as i64=-3→+10=7；F6 struct xi()→13；F7 `0.5+0.5==1.0`→1；F8 `3i64 as f64 * 1.5`→4；F9 struct sumi()→10；F10 `Option<f64>` Some(2.9) as i64=2 另验。
+- **可用**：f64 加减乘除、f64 比较（`<`/`==`）、`i64 as f64` 与 `f64 as i64` 互转（**as i64 向零截断**：-3.5→-3、3.75→3、10.1→10）；f64 在 while 循环累加；f64 struct 字段 + `&self` 方法返回 i64；`Option<f64>` match。
+- **矩阵**：JSON `summary.r180` + MD `批 109`；行数 129 不变；`miscompile_probes` 124→**125/125**；tests 2050→**2051**；evidence OK（131/2055/6/2049/2051）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 23:12:06–23:13:57）**：无新完成结果——B17 success 8 轮（R1、R3、R5、R6、R7、R8、R9、R10）；**B17-R11 att2**（52318160968；att1 failure 保留：linux-full 旧 manc audit `struct_pointer_reads_and_writes_the_same_memory` P-18 同族）in_progress；**B17-R12 att2**（52318707964；att1 failure 保留：Windows QEMU choco）in_progress；in_progress R13 `cbe0db02`（52319259316；~26min）、R14 `1d02b632`（52319834104）、R15 `e514b464`（52320580673）、R16 `15bc6cc7`（52321195219）、R17 `f8984819`（52321795746/…）、R18 `c5c1e2d8`（52322346513）、R19 `d1602875`（52323101149）；B17-R20 queued；B17-R4 无独立 run。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/20；不称 clean。
+- 状态：**B17 20/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462 待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步：等 Lead 对 P-462 定级；回填 CI（B17-R11 att2、R12 att2、R13–R20）；锁窗口全量门；GL-11j 批 110+；SL-2；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r20/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r20-f64-opt-levels-2026-12-29.md`、B17 台账 R20、P-473、21 §707。
+
 ## P-472（B17-R19，GAP-25/GL-11j 批 108：栈/队列/排序/双指针 4 O 级；**CI：B17-R10 success（B17 8 轮）；B17-R11 att1 failure（旧 manc audit `struct_pointer_reads_and_writes_the_same_memory`；P-18 同族）→ rerun att2**；**待 Lead：P-462 未决**；B17 19/40）
 - **报告** `docs/l9.5/b17-r19-algorithms-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r19/`（9 `.man` + README）；新 `miscompile_probes::b17_r19_algorithms_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：V1 栈弹空→15；V2 `v[vec_len(v)-1usize]`→9；V3 冒泡排序→14；V4 队列 `vec_remove(v,0)`→6；V5 `vec_set`→99；V6 嵌套 while 对数→6；V7 双指针反转→41；V8 while+vec_get→18；V9 倒计数→15。
