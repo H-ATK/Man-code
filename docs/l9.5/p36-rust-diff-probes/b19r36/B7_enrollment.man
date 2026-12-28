@@ -1,0 +1,22 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut cap: [i64; 2] = [2i64, 1i64]
+    let req: [i64; 5] = [0i64, 0i64, 0i64, 1i64, 1i64]
+    let mut ok: i64 = 0i64
+    let mut no: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 5usize {
+        let c: usize = req[i] as usize
+        if cap[c] > 0i64 {
+            cap[c] = cap[c] - 1i64
+            ok = ok + 1i64
+        } else {
+            no = no + 1i64
+        }
+        i = i + 1usize
+    }
+    return ok * 10i64 + no
+}

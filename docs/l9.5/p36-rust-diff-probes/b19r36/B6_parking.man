@@ -1,0 +1,30 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Lot {
+    used: i64,
+    cap: i64,
+    tickets: i64
+}
+impl Lot {
+    fn enter(&mut self) {
+        if self.used < self.cap {
+            self.used = self.used + 1i64
+            self.tickets = self.tickets + 1i64
+        }
+    }
+    fn leave(&mut self) {
+        if self.used > 0i64 {
+            self.used = self.used - 1i64
+        }
+    }
+}
+fn main() i64 {
+    let mut lot: Lot = Lot(0i64, 5i64, 0i64)
+    lot.enter()
+    lot.enter()
+    lot.enter()
+    lot.leave()
+    return lot.used * 10i64 + lot.tickets
+}

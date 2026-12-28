@@ -1,0 +1,24 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Emp {
+    hours: i64,
+    rate: i64
+}
+fn pay(e: Emp) i64 {
+    if e.hours <= 40i64 {
+        return e.hours * e.rate
+    }
+    return 40i64 * e.rate + (e.hours - 40i64) * (e.rate * 3i64 / 2i64)
+}
+fn main() i64 {
+    let mut v: Vec<Emp> = vec_new()
+    vec_push(v, Emp(45i64, 10i64))
+    vec_push(v, Emp(38i64, 20i64))
+    let mut total: i64 = 0i64
+    for e in v {
+        total = total + pay(e)
+    }
+    return total % 256i64
+}

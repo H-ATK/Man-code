@@ -1178,6 +1178,10 @@
     "r272": [
       "**B19-R35（R272；GAP-25/GL-11j 批 201：图论综合（Kruskal MST/Prim MST/Kahn 课程表/网络延迟 Dijkstra/一维点集 MST/BFS 分量/拓扑序位置/二分图匹配/Kruskal 5 节点））**：G1→63；G2→94；G3→11；G4→63；G5→94；G6→33；G7→34；G8→33；G9→204（9 形×4 O 级、stderr 空）；记录：边表 + 冒泡排序 + 并查集 Kruskal（`union` 返回 bool 判断环）；邻接矩阵 Prim（`key`/`used`/`parent` 数组，选最小 key）；Kahn 入度 + 队列判环；朴素 Dijkstra 最远距离/总和；一维点集 MST = 排序后相邻差；BFS/并查集分量；拓扑序位置扫描；Kuhn 二分图最大匹配（`matchR` + `seen` + 递归 dfs）；边表排序 + 5 节点 MST；限制：节点 4–6、边 ≤8；未测负权/多源/大图；Dijkstra 未用堆；匹配左右各 3；MST 假设连通（G1 4 节点、G9 5 节点）；未测最小生成森林；返回值 ≤255",
       "新 `miscompile_probes::b19_r35_graph_algorithms_opt_levels`；`miscompile_probes` 217→**218/218**；探针 `b19r35/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2143→**2144**；矩阵 129 行不变"
+    ],
+    "r273": [
+      "**B19-R36（R273；GAP-25/GL-11j 批 202：业务程序（多 struct：库存/银行账户/图书馆/订单折扣/工资加班/停车场/选课容量/投票计票/会议室分配））**：B1→161；B2→32；B3→33；B4→104；B5→211；B6→23；B7→32；B8→13；B9→24（9 形×4 O 级、stderr 空）；记录：struct + Vec<T> + 索引字段读写（`v[i].bal = ...`）；`&mut self` 业务方法（deposit/withdraw/borrow/return/enroll）；条件折扣；加班 1.5 倍分段计薪；计数容量表；`HashMap` 计票；按开始时间排序 + 房间结束时间贪心；`if/else` 分支；`for` 聚合；限制：每程序规模 3–6 条记录；整数金额/工时；未测多文件/模块化拆分（单文件）；未测持久化/输入解析/I/O；业务规则简化为固定序列；未测错误路径（余额不足等部分分支未触发）",
+      "新 `miscompile_probes::b19_r36_business_programs_opt_levels`；`miscompile_probes` 218→**219/219**；探针 `b19r36/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2144→**2145**；矩阵 129 行不变"
     ]
   },
   "rows": [

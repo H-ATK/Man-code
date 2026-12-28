@@ -1,0 +1,30 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let votes: [i64; 6] = [1i64, 2i64, 1i64, 3i64, 1i64, 2i64]
+    let mut m: HashMap<i64, i64> = hashmap_new()
+    let mut i: usize = 0usize
+    while i < 6usize {
+        if hashmap_contains(m, votes[i]) {
+            hashmap_insert(m, votes[i], hashmap_get(m, votes[i]) + 1i64)
+        } else {
+            hashmap_insert(m, votes[i], 1i64)
+        }
+        i = i + 1usize
+    }
+    let ks: Vec<i64> = hashmap_keys(m)
+    let mut best: i64 = 0i64
+    let mut bestk: i64 = 0i64
+    let mut j: usize = 0usize
+    while j < vec_len(ks) {
+        let c: i64 = hashmap_get(m, ks[j])
+        if c > best {
+            best = c
+            bestk = ks[j]
+        }
+        j = j + 1usize
+    }
+    return bestk * 10i64 + best
+}

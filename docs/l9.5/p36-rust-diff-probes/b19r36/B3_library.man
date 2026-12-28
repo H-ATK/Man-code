@@ -1,0 +1,25 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Book {
+    id: i64,
+    copies: i64
+}
+fn main() i64 {
+    let mut v: Vec<Book> = vec_new()
+    vec_push(v, Book(1i64, 2i64))
+    vec_push(v, Book(2i64, 0i64))
+    vec_push(v, Book(3i64, 1i64))
+    if v[0usize].copies > 0i64 {
+        v[0usize].copies = v[0usize].copies - 1i64
+    }
+    v[1usize].copies = v[1usize].copies + 1i64
+    let mut avail: i64 = 0i64
+    let mut kinds: i64 = 0i64
+    for b in v {
+        avail = avail + b.copies
+        kinds = kinds + 1i64
+    }
+    return avail * 10i64 + kinds
+}

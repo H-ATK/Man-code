@@ -1,0 +1,37 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Account {
+    id: i64,
+    bal: i64
+}
+impl Account {
+    fn deposit(&mut self, x: i64) {
+        self.bal = self.bal + x
+    }
+    fn withdraw(&mut self, x: i64) {
+        if self.bal >= x {
+            self.bal = self.bal - x
+        }
+    }
+}
+fn main() i64 {
+    let mut v: Vec<Account> = vec_new()
+    vec_push(v, Account(1i64, 3i64))
+    vec_push(v, Account(2i64, 2i64))
+    let mut ops: i64 = 0i64
+    v[0usize].deposit(1i64)
+    ops = ops + 1i64
+    v[1usize].withdraw(1i64)
+    ops = ops + 1i64
+    if v[0usize].bal >= 1i64 {
+        v[0usize].bal = v[0usize].bal - 1i64
+        v[1usize].bal = v[1usize].bal + 1i64
+        ops = ops + 1i64
+    }
+    if ops != 3i64 {
+        return 0i64
+    }
+    return v[0usize].bal * 10i64 + v[1usize].bal
+}

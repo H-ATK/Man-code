@@ -1,0 +1,22 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Line {
+    price: i64,
+    qty: i64
+}
+fn main() i64 {
+    let mut v: Vec<Line> = vec_new()
+    vec_push(v, Line(30i64, 2i64))
+    vec_push(v, Line(25i64, 1i64))
+    vec_push(v, Line(10i64, 3i64))
+    let mut sub: i64 = 0i64
+    for l in v {
+        sub = sub + l.price * l.qty
+    }
+    if sub > 100i64 {
+        sub = sub - sub / 10i64
+    }
+    return sub
+}

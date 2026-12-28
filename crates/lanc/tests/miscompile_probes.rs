@@ -9131,3 +9131,40 @@ fn b19_r35_graph_algorithms_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R36（B19 第三十六轮；GAP-25/GL-11j 错编译检测体系化（批 202；业务程序（多 struct：库存/银行账户/图书馆/订单折扣/工资加班/停车场/选课容量/投票计票/会议室分配） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r36；exit code=返回值低 8 位）：
+/// B1 `库存 [(1,2,5),(2,0,4),(3,3,2)] → 总值 16、低库存 1 → 161`→**161**；B2 `银行：存 1（3→4）、取 1（2→1）、转账 1（4→3,1→2）→ 32`→**32**；B3 `图书馆：借 1 本、还 1 本 → 可借总数 3、3 种 → 33`→**33**；B4 `订单 [(30,2),(25,1),(10,3)] → 小计 115>100 → 115-11=104`→**104**；B5 `工资（45h×10 → 40×10+5×15=475；38h×20=760）→ 1235 % 256 = 211`→**211**；B6 `停车场：3 次进场、1 次离场 → 占用 2、票据 3 → 23`→**23**；B7 `选课容量 [2,1]，请求 [0,0,0,1,1] → 录取 3、拒绝 2 → 32`→**32**；B8 `投票 [1,2,1,3,1,2] → 1 得 3 票、2 得 2 票、3 得 1 票 → 冠军 1、3 票 → 13`→**13**；B9 `会议室分配 [(0,30),(5,10),(15,20),(25,35)] 贪心 → 2 间、4 会 → 24`→**24**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r36_business_programs_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r36/B1_inventory.man", 161),
+        ("b19r36/B2_bank_accounts.man", 32),
+        ("b19r36/B3_library.man", 33),
+        ("b19r36/B4_order_discount.man", 104),
+        ("b19r36/B5_payroll.man", 211),
+        ("b19r36/B6_parking.man", 23),
+        ("b19r36/B7_enrollment.man", 32),
+        ("b19r36/B8_voting.man", 13),
+        ("b19r36/B9_meeting_rooms.man", 24),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：业务程序（多 struct）运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH202_BUSINESS_PROGRAMS cases={} opt_levels=4",
+        cases.len()
+    );
+}

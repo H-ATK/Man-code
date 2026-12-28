@@ -1,0 +1,24 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Item {
+    id: i64,
+    qty: i64,
+    price: i64
+}
+fn main() i64 {
+    let mut v: Vec<Item> = vec_new()
+    vec_push(v, Item(1i64, 2i64, 5i64))
+    vec_push(v, Item(2i64, 0i64, 4i64))
+    vec_push(v, Item(3i64, 3i64, 2i64))
+    let mut total: i64 = 0i64
+    let mut low: i64 = 0i64
+    for it in v {
+        total = total + it.qty * it.price
+        if it.qty < 2i64 {
+            low = low + 1i64
+        }
+    }
+    return total * 10i64 + low
+}
