@@ -1,0 +1,35 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut m: [[i64; 5]; 5] = [[0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64]]
+    m[0usize][1usize] = 1i64
+    m[1usize][0usize] = 1i64
+    m[0usize][2usize] = 1i64
+    m[2usize][0usize] = 1i64
+    m[1usize][3usize] = 1i64
+    m[3usize][1usize] = 1i64
+    m[2usize][3usize] = 1i64
+    m[3usize][2usize] = 1i64
+    m[3usize][4usize] = 1i64
+    m[4usize][3usize] = 1i64
+    let mut dist: [i64; 5] = [-1i64, -1i64, -1i64, -1i64, -1i64]
+    let mut q: Vec<i64> = vec_new()
+    vec_push(q, 0i64)
+    dist[0usize] = 0i64
+    let mut head: usize = 0usize
+    while head < vec_len(q) {
+        let u: i64 = q[head]
+        head = head + 1usize
+        let mut v: i64 = 0i64
+        while v < 5i64 {
+            if m[u as usize][v as usize] == 1i64 && dist[v as usize] < 0i64 {
+                dist[v as usize] = dist[u as usize] + 1i64
+                vec_push(q, v)
+            }
+            v = v + 1i64
+        }
+    }
+    return dist[4usize]
+}

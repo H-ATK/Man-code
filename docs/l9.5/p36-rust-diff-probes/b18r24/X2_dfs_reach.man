@@ -1,0 +1,35 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut m: [[i64; 5]; 5] = [[0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64]]
+    m[0usize][1usize] = 1i64
+    m[1usize][0usize] = 1i64
+    m[0usize][2usize] = 1i64
+    m[2usize][0usize] = 1i64
+    m[1usize][3usize] = 1i64
+    m[3usize][1usize] = 1i64
+    m[2usize][3usize] = 1i64
+    m[3usize][2usize] = 1i64
+    m[3usize][4usize] = 1i64
+    m[4usize][3usize] = 1i64
+    let mut vis: [bool; 5] = [false, false, false, false, false]
+    let mut st: Vec<i64> = vec_new()
+    vec_push(st, 0i64)
+    vis[0usize] = true
+    let mut cnt: i64 = 0i64
+    while vec_len(st) > 0usize {
+        let u: i64 = vec_pop(st)
+        cnt = cnt + 1i64
+        let mut v: i64 = 0i64
+        while v < 5i64 {
+            if m[u as usize][v as usize] == 1i64 && !vis[v as usize] {
+                vis[v as usize] = true
+                vec_push(st, v)
+            }
+            v = v + 1i64
+        }
+    }
+    return cnt
+}

@@ -7181,3 +7181,41 @@ fn b18_r23_stack_queue_opt_levels() {
         cases.len()
     );
 }
+
+/// B18-R24（B18 第二十四轮；GAP-25/GL-11j 错编译检测体系化（批 151；图/邻接矩阵 BFS/DFS 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r24；exit code=返回值低 8 位）：
+/// X1 BFS 距离和（0..4：0,1,1,2,3）→**7**；X2 DFS 可达数→**5**；X3 BFS 出队序和 0+1+2+3+4→**10**；
+/// X4 无向边数 sum/2→**5**；X5 节点 3 度数→**3**；X6 6 节点三连通分量（0-1-2、3-4、5）→**3**；
+/// X7 从 4 BFS 距离和（0,2,2,1,0）→**8**；X8 三角形计数（加边 1-2）→**2**；X9 0→4 最短距离→**3**。
+/// 记录：`[[i64;5];5]` 邻接矩阵（全零字面量 + 边写 1）；`Vec<i64>` BFS 队列（head 索引）；`Vec<i64>` 栈 DFS；
+/// `[bool;5]` visited；`[i64;5]` 距离（-1 未访问）；三角计数三重 while；连通分量外层扫描。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r24_graph_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r24/X1_bfs_dist.man", 7),
+        ("b18r24/X2_dfs_reach.man", 5),
+        ("b18r24/X3_bfs_order_sum.man", 10),
+        ("b18r24/X4_edges_count.man", 5),
+        ("b18r24/X5_degree.man", 3),
+        ("b18r24/X6_disconnected_components.man", 3),
+        ("b18r24/X7_bfs_from4.man", 8),
+        ("b18r24/X8_triangles.man", 2),
+        ("b18r24/X9_bfs_shortest.man", 3),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：图/邻接矩阵 BFS/DFS 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B18_BATCH151_GRAPH cases={} opt_levels=4", cases.len());
+}

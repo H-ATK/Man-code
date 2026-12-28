@@ -1,4 +1,4 @@
-> **▶ B18 进行中（2026-12-29；Lead D431 派 DSH subagent `b18-mainline` 为唯一 core writer；接 B17 40/40）：B18 23/40（R23 批 150 栈/队列（Vec 实现；括号匹配/双栈队列/环形队列/RPN/最小栈）；tests 2093；miscompile 167/167；探针 62 目录/556 `.man`）；B17 40/40 收口 `cfc68bc3`（clean 0/40）；**CI：B18 success 10 轮（R5–R12、R14、R15）；R1–R4 failure=Format 保留；R13（windows 慢）与 R16–R22 in_progress；R23 queued；B17 37/37 全绿、clean 0/40**；B18 40/40 后停手报 Lead（不自行开 B19）；无付费；不称 clean。**
+> **▶ B18 进行中（2026-12-29；Lead D431 派 DSH subagent `b18-mainline` 为唯一 core writer；接 B17 40/40）：B18 24/40（R24 批 151 图/邻接矩阵 BFS/DFS（距离/可达/边数/度数/连通分量/三角/最短路）；tests 2094；miscompile 168/168；探针 63 目录/565 `.man`）；B17 40/40 收口 `cfc68bc3`（clean 0/40）；**CI：B18 success 10 轮（R5–R12、R14、R15）；R1–R4 failure=Format 保留；R13（windows 慢）与 R16–R23 in_progress；R24 queued；B17 37/37 全绿、clean 0/40**；B18 40/40 后停手报 Lead（不自行开 B19）；无付费；不称 clean。**
 >
 > **▶ D431（00:32）：B17 40/40 终稿 `cfc68bc3` 已验收并收口（D430；clean 0/40；tests 2070；miscompile 144/144；CI 28 success/9 in_progress；P-462 修复 R35 待独立复核）；Lead 已派新 AI `b18-mainline`（DSH subagent；deepseek-official；无付费）开 B18 R1–R40（GL-11j/GAP-25 批 128+）；B17 停手、唯一 core writer；B18 40/40 后停手报 Lead；自动检查已删；watcher goal paused；无付费。**
 >
