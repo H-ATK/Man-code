@@ -15,3 +15,13 @@
 - 状态：**B17 1/40**（用户 21:45 指示新开 40 轮）；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - **后台待发送消息**：schedule_list 0 / job_list 无 running（无需清空）。
 - 下一步（B17-R2+）：回填 CI；锁窗口全量门；GL-11j 批 91+；SL-2（待 Lead）；§9-7 verify；23 章同步；**goal 仍 paused（工具拒绝模型 resume）**。
+| B17-R2 | 2026-12-29 | **GAP-25/GL-11j 批 91：struct 方法组合 4 O 级**：`b17-r2-method-combos-opt-levels-2026-12-29.md`——新探针 `b17r2/`（9 `.man` + README）+ 新 `miscompile_probes::b17_r2_method_combos_opt_levels`：M1→3；M2→16；M3→5；M4→1；M5→36；M6→5；M7→18；M8→10；M9→14（9 形×4 O 级、stderr 空）；记录：方法内调 self 方法；多实例独立；loop 内方法；**D423：B17 40/40 后主线停手、不自动开 B18（Lead 派新 AI 接 B18）**；矩阵 JSON `summary.r162` + MD 批 91；行数 129 不变；`miscompile_probes` 106→**107/107**；tests 2032→**2033**；evidence OK（131/2037/6/2031/2033）；clippy 0；contract-bi PASS；**CI：B15-R38 新 success（B15 success 33 轮）；B16-R1–R6、B17-R1 in_progress**；锁 busy 全量门未跑；B17 2/40 | miscompile 107/107；clippy 0；tests 2033；evidence 131/2037/6/2031/2033；borrow 179；矩阵 129；R-12 11/11 | **CI：B15-R38 新 success（B15 success 33 轮）；R25/R26/R27 att1 failure 保留；B16-R1–R6、B17-R1 in_progress**；全量门未跑 | `b17-r2-method-combos-opt-levels-2026-12-29.md`；`b17r2/` |
+
+## B17-R2（2026-12-29，B17 第二轮；GAP-25/GL-11j 批 91：struct 方法组合 4 O 级；**CI：B15-R38 success → B15 success 33 轮**；**D423：B17 40/40 后停手**）
+- 报告 `b17-r2-method-combos-opt-levels-2026-12-29.md`；探针 `b17r2/`（9 `.man` + README）；新 `miscompile_probes::b17_r2_method_combos_opt_levels`（9 形：3/16/5/1/36/5/18/10/14；4 O 级 stderr 空）。
+- 可用：`impl` `&mut self`/`&self` 方法；**方法体内调 `self.inc()`/`self.get()`**；两实例独立；loop 内方法；方法返回 tuple/带参；M10 另验 5。
+- **CI**：**B15-R38 `5206020b` → success**（**B15 success 33 轮**：R2–R5、R7–R9、R11–R21、R23–R27、R28–R35、R37、R38）；B16-R1–R6、B17-R1 in_progress。
+- 矩阵 JSON r162 + MD 批91；行数 129 不变；`miscompile_probes` 106→**107/107**；tests **2033**；evidence OK（131/2037/6/2031/2033）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- 状态：**B17 2/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **D423（用户 2026-12-29 21:53）**：B17 40/40 收口后 **主线停手、不自动开 B18**；由 Lead 派新 AI 接 B18 40 轮。B17 继续推完即可。
+- 下一步（B17-R3+）：回填 CI；锁窗口全量门；GL-11j 批 92+；SL-2（待 Lead）；§9-7 verify；23 章同步。

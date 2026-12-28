@@ -4743,3 +4743,42 @@ fn b17_r1_string_build_loops_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R2（B17 第二轮；GAP-25/GL-11j 错编译检测体系化（批 91；struct 方法组合 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r2；exit code=返回值低 8 位）：
+/// M1 inc×3→**3**；M2 inc+add→**16**；M3 方法内 self.inc()×2→**5**；M4 is_even→**1**；M5 pair→**36**；
+/// M6 while 内 inc→**5**；M7 add 两次 ×2→**18**；M8 doubled()→**10**；M9 两实例→**14**。
+/// 记录：`impl` 方法体内调用 `self.inc()`/`self.get()` 可用；多实例独立状态；方法返回 tuple/带参。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r2_method_combos_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r2/M1_inc3.man", 3),
+        ("b17r2/M2_two_methods.man", 16),
+        ("b17r2/M3_method_calls_method.man", 5),
+        ("b17r2/M4_is_even.man", 1),
+        ("b17r2/M5_pair.man", 36),
+        ("b17r2/M6_loop_method.man", 5),
+        ("b17r2/M7_return_struct_method.man", 18),
+        ("b17r2/M8_doubled_call.man", 10),
+        ("b17r2/M9_two_counters.man", 14),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：struct 方法组合运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH91_METHOD_COMBOS cases={} opt_levels=4",
+        cases.len()
+    );
+}

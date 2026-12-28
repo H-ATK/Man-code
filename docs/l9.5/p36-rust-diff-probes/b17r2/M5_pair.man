@@ -1,0 +1,33 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Counter {
+    n: i64
+}
+impl Counter {
+    fn inc(&mut self) {
+        self.n = self.n + 1i64
+    }
+    fn add(&mut self, x: i64) {
+        self.n = self.n + x
+    }
+    fn get(&self) i64 {
+        return self.n
+    }
+    fn is_even(&self) bool {
+        return self.n % 2i64 == 0i64
+    }
+    fn pair(&self) (i64, i64) {
+        return (self.n, self.n * 2i64)
+    }
+    fn bump_twice(&mut self) {
+        self.inc()
+        self.inc()
+    }
+}
+fn main() i64 {
+    let c: Counter = Counter(3i64)
+    let p: (i64, i64) = c.pair()
+    return p.0 * 10i64 + p.1
+}

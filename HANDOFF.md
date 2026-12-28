@@ -1,7 +1,7 @@
 > **▶ 用户 2026-12-29 21:53（D423）**：**B17 40/40 收口后主线停手、不自动开 B18；Lead 在 B17 终稿后立刻派新 AI（DSH subagent；deepseek-official；连接器未启用/不付费）开 B18 40 轮，接续 B17 进度。** 当前 B17 1/40（`b6ad95f6`）；B16 6/40 暂停；B15 40/40 收口。Lead 新 goal `goal-af1efcc3…` active（监控；不自行 complete；不提前换人）；防止双写；无付费。
 
 > **▶ 已恢复（2026-12-28 11:54 用户：“主线ai去跑主线了。能并行的直接开。”；D416）**：暂停解除；主线外部已去跑（11:54 HEAD 15324e4e；B14 R1 未落）；Lead 并行 task-170/171/172；**goal 仍 paused（需用户恢复）**；不代写 core；无付费。
-> **▶ B15 进行中（2026-12-29；mainline；D413 连续制；B14 40/40 已收口 → B15 R1 起；不自行 complete goal）：** B17 1/40（B16 6/40 暂停；B15 收口）。B15 R1–R40 收口（`b15-final-2026-12-29.md`）；**B16-R1–R6 批 84–89；B17-R1 批 90 String 构建（b17r1/；106/106）；tests 2032**；仅剩 verify+gate+CI → M1 未达退出标准；不关闭 GL-04c**；B14 终值：tests 1992；miscompile 68/68；矩阵 129；BI `58cd568f…`；**未落：SL-2 borrow、性能**；**锁 busy → 全量门未跑；不称 clean；B14 0/40、B15 0/40、B16 0/6、B17 0/1**；**CI：R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R21/R23–R27/R28–R35/R37 success；R10–R14/R35主/B15-R25/R26/R27 att1 failure 保留；R38、B16-R1–R6 in_progress**；B13 40/40 自停（clean 0/40）；B9 clean 36/40；IR-83 OPEN；GL-07 F1；GL-04a/GL-04c 未完成；Gate-L NOT_PASSED；1.0 未完成；D398 待用户；无付费。
+> **▶ B15 进行中（2026-12-29；mainline；D413 连续制；**D423：B17 40/40 后主线停手、不自动开 B18（Lead 派新 AI 接 B18）**；不自行 complete goal）：** **B17 2/40**（B16 6/40 暂停；B15 收口）。B15 40/40 收口；B16-R1–R6；B17-R1–R2（b17r1–r2/；107/107）；tests 2033；仅剩 verify+gate+CI → M1 未达退出标准；不关闭 GL-04c；**锁 busy → 全量门未跑；不称 clean；B14 0/40、B15 0/40、B16 0/6、B17 0/2**；**CI：B15 success 33 轮（R25–R27 att1 failure 保留）；B16-R1–R6、B17-R1 in_progress**；B13 40/40 自停（clean 0/40）；B9 clean 36/40；IR-83 OPEN；GL-07 F1；GL-04a/GL-04c 未完成；Gate-L NOT_PASSED；1.0 未完成；D398 待用户；无付费。
 >
 # HANDOFF — 当前状态（2026-12-28 12:04；B14 1/40 进行中，连续制）
 

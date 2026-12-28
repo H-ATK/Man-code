@@ -1,8 +1,8 @@
 {
   "stage": "**B13 40/40 完成/自停（2026-12-27；新批）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R39 收尾审计（docs-only）；**R40 终稿/自停（`b13-final-2026-12-27.md`）**；borrow 179；探针 b13r1–b13r31；**B9 40/40、clean 36/40（D355）**；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；**CI：29 轮 4/4（R1–R33；R9 att2=P-18）；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）**；**B13 0 clean（锁全期 busy；全量门未跑；不宣称 clean）**；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED（F1）；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**自停**；未完成/交接见终稿 §4/§6；⚠AGENTS 22,997B>14KB/HANDOFF 73KB>8KB 待 Lead。",
-  "updated_at": "2026-12-28T21:55:00+08:00",
+  "updated_at": "2026-12-29T21:55:00+08:00",
   "tests": 2033,
-  "commit": "B17-R1（GL-11j 批 90 String 构建 4 O；见 git log）",
+  "commit": "B17-R2（GL-11j 批 91 方法组合 4 O；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -40,7 +40,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B17 1/40（B16 6/40 暂停；B15 40/40 收口；用户 21:45 新开 40 轮）；B15 R1 OC-5、R6 M1 审计、R7 QEMU 4 O（§9-2）、R8 asm（§9-4）、R9–R40 批 57–83+终稿；B16-R1–R6 批 84–89；B17-R1 批 90；仅剩 verify+gate+CI 4/4 → M1 未达退出标准；CI：B15 success 32 轮；R10–R14/R35主/R25–27 att1 保留；R35、R37/R38、B16-R1–R3 in_progress；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/1",
+    "mainline": "B17 2/40（B16 6/40 暂停；B15 40/40 收口；D423 后 B17 40/40 停手）；B15 R1–R40；B16-R1–R6；B17-R1–R2；§9-7 未完成 → M1 未达退出；CI：B15 success 33 轮；B16-R1–R6、B17-R1 in_progress；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/2",
     "gate_l": "task-114/115 已交；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1 限定）；B10/B11 复核待",
     "docs": "task-113/116/117/126/128/135–139 已验收；B5 教程 v0.3.3；R-03 修待 verify",
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
@@ -51,7 +51,7 @@
     "dap_triage": "task-148 COMPLETED/accepted: 537e62f0",
     "batch_verify": "task-149 COMPLETED/accepted: 91022da7",
     "independent_continue": "task-150 COMPLETED/accepted: c7bdeca7",
-    "records_align": "task-151 COMPLETED/accepted: 0d2a5420 (evidence-counts commit 5697b1ba/generated_at aligned; totals 1967/6/1961/1963; manifest evidence_counts synced; records alignment doc; CI snapshot per D408 not re-queried; no clean; [skip ci])",
+    "records_align": "task-151 COMPLETED/accepted: 0d2a5420",
     "gl04c_spec_v2": "task-152 COMPLETED/accepted: eefb0cbb (spec v2)",
     "verify_night_gl0110": "task-154 COMPLETED/accepted: 93519bdf (Ubuntu deb 32/0/2; Fedora strict air-gap 62/0/3; Rocky 9.9 52/10/3 GLIBC_2.38 gap; matrix delta; no clean/Gate-L)",
     "dap_hardening": "task-153 DONE by B13-R10 (test-only; 3 local PASS)",
@@ -71,12 +71,12 @@
     "b13_final_audit_2": "done（见 19/台账）",
     "overnight_summary": "done（见 19/台账）",
     "rocky10_retest": "done（见 19/台账）",
-    "ubuntu_airgap": "task-170 COMPLETED/accepted: 2b2f8cac (Ubuntu strict air-gap ENV/incomplete after 3 attempts; attempt2 26/6/2 placeholder false errors not PASS; phase2 cloud-init stuck; Debian12 ENV; lock released; no clean; GL-01/GL-10 not closed)",
-    "glibc_docs_rocky10": "task-171 COMPLETED/accepted: 94959683 (GL-01 matrix/README/18 synced with Rocky 10.3 current bundle PASS task-168; Ubuntu/Fedora/Rocky10 pass; Rocky9.9 overall fail; D398 pending user; contract-bi 0/0/2; [skip ci])",
+    "ubuntu_airgap": "task-170 COMPLETED/accepted: 2b2f8cac",
+    "glibc_docs_rocky10": "task-171 COMPLETED/accepted: 94959683",
     "d398_independent": "task-172 COMPLETED/accepted: 43b05c4b (D398 evidence audit; Option A recommended; D412 wording tighten; D398 pending user; no clean)",
     "d398_review": "task-172 COMPLETED: 43b05c4b; Option A recommended; D398 pending user (4 questions); no closure",
-    "b14_batch_verify": "task-173 COMPLETED/accepted: e1a6045e (B14 R1-R8 probes 34/34; CI R1-R4 att1 4/4 success; R8 att1 3/4 windows in_progress; R5-R7 spikes conditional; no full gate/no clean; B14 clean 0/8 unproven)",
-    "b14_independent_audit": "task-174 COMPLETED/accepted: 151fd5a0 (B14 R1-R8 independent; 34/34 rerun; no new FN/P0/IR; 0 overclaim; M1 readiness = implementation can start, not proof/acceptance/safety; SpinLock/Once not implemented; M1 non-contention; CI R1-R4 4/4, R8 in_progress; B14 clean 0/8 unproven)"
+    "b14_batch_verify": "task-173 COMPLETED/accepted: e1a6045e",
+    "b14_independent_audit": "task-174 COMPLETED/accepted: 151fd5a0"
   },
   "b7": {
     "rounds_done": 29,
@@ -426,21 +426,19 @@
   "b16": {
     "rounds_done": 6,
     "rounds_committed": 6,
-    "current_round": 6,
-    "report": "docs/l9.5/b16-r6-nested-containers-opt-levels-2026-12-29.md"
+    "current_round": 6
   },
   "b17": {
-    "rounds_done": 1,
-    "rounds_committed": 1,
-    "current_round": 1,
-    "report": "docs/l9.5/b17-r1-string-build-loops-opt-levels-2026-12-29.md"
+    "rounds_done": 2,
+    "rounds_committed": 2,
+    "current_round": 2,
+    "report": "docs/l9.5/b17-r2-method-combos-opt-levels-2026-12-29.md"
   },
-  "state": "B17 1/40（B16 6/40 暂停）；tests 2032；miscompile 106/106；§9-7 未完成 → M1 未达退出；GL-04c 未关闭；IR-83 OPEN；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/1；不称 clean",
+  "state": "B17 2/40（B16 6/40 暂停）；tests 2033；miscompile 107/107；B15 success 33 轮；§9-7 未完成 → M1 未达退出；GL-04c 未关闭；IR-83 OPEN；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/2；不称 clean",
   "handoff": {
     "user_instruction": "2026-12-29 21:53: after mainline AI finishes its 40 rounds (B17), Lead dispatches a fresh AI for the next 40 rounds (B18) continuing B17 progress",
     "current": "B17 1/40 (21:49 b6ad95f6); B16 6/40 paused; B15 40/40 closed; B14/B13 40/40; watch only until B17 40/40",
     "after_b17": "verify B17 final; dispatch fresh DSH subagent (deepseek-official; connectors not installed/disabled; no cost) for B18 R1-R40; prevent dual writer: mainline stops after B17 40/40; Lead coordinates; new AI reads AGENTS/HANDOFF/19/B17 ledgers; continuous; no paid; no release",
     "goal": "goal-af1efcc3 active max 100"
-  },
-  "d423": "User 21:53: after mainline B17 40/40, Lead dispatches fresh AI for B18 40 rounds continuing progress; current B17 1/40 (b6ad95f6; B16 6/40 paused; B15 40/40 closed); Lead new continuous goal goal-af1efcc3 active max100; no premature handoff; prevent dual core writer; new AI via DSH subagent deepseek-official (connectors disabled/unpaid); D398 pending user; no paid; no release"
+  }
 }

@@ -159,6 +159,19 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-455（B17-R2，GAP-25/GL-11j 批 91：struct 方法组合 4 O 级；**CI：B15-R38 success → B15 success 33 轮**；**D423：B17 40/40 后主线停手、不自动开 B18**；B17 2/40）
+- **报告** `docs/l9.5/b17-r2-method-combos-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r2/`（9 `.man` + README）；新 `miscompile_probes::b17_r2_method_combos_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：M1 inc×3→3；M2 inc+add→16；M3 方法内 `self.inc()`×2→5；M4 is_even→1；M5 pair→36；M6 while 内 inc→5；M7 add 两次 ×2→18；M8 `doubled()`→10；M9 两实例→14。
+- **可用**：`impl` `&mut self`/`&self` 方法；**方法体内调用另一 `self` 方法**（`self.inc()`、`self.get()`）；同类型多实例独立状态；循环内方法；方法返回 tuple；方法带参；M10 另验 5。
+- **对照 R12/R27**：本批新增 self 方法互调、两实例、loop 内方法。
+- **矩阵**：JSON `summary.r162` + MD `批 91`；行数 129 不变；`miscompile_probes` 106→**107/107**；tests 2032→**2033**；evidence OK（131/2037/6/2031/2033）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 21:53:36）**：**B15-R38 `5206020b` → success**（**B15 success 33 轮**：R2–R5、R7–R9、R11–R21、R23–R27、R28–R35、R37、R38；除 R25/R26/R27 att1 failure 与 7 skip 外全绿）；failure 保留 R10–R14/R35主/R25–27 att1；in_progress B16-R1–R6、B17-R1；R1/R6/R10/R22/R36/R39/R40 skip。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/2；不称 clean。
+- **D423（用户 2026-12-29 21:53）**：B17 40/40 收口后 **主线停手、不自动开 B18**；由 Lead 派新 AI 接 B18 40 轮；B17 继续推完即可（**不自行 complete goal**）。
+- 状态：**B17 2/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI（B16-R1–R6、B17-R1–R2）；锁窗口全量门；GL-11j 批 92+；SL-2；§9-7 verify；23 章同步；**B17 40/40 后停手（D423）**。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r2/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r2-method-combos-opt-levels-2026-12-29.md`、B17 台账 R2、P-455、21 §689。
+
 ## P-454（B17-R1，**B17 首轮**；GAP-25/GL-11j 批 90：String 循环构建 + 变更 4 O 级；**CI：B15-R35/R37 success（B15 success 32 轮）**；**首次运行瞬态 lld-link permission denied（lanc-30152；同 R18/R34/B16-R4）重跑全过**；B17 1/40）
 - **背景**：用户 21:45“继续。先清空后台剩余的待发送目标消息。然后重新开40轮从第一轮开始继续推进度”；schedule_list=0、无 running job（无需清空）；**goal 工具拒绝模型 resume（需用户恢复）→ goal 仍 paused**；B17-R1 按用户直接指示执行。
 - **报告** `docs/l9.5/b17-r1-string-build-loops-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r1/`（9 `.man` + README）；新 `miscompile_probes::b17_r1_string_build_loops_opt_levels`；B17 台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b17.md`。
