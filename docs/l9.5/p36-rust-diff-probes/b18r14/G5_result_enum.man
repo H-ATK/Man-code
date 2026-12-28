@@ -1,0 +1,33 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum E {
+    T(i64),
+    Z
+}
+fn make(k: i64) Result<E, i64> {
+    if k < 0i64 {
+        return Result::Err(7i64)
+    }
+    if k == 0i64 {
+        return Result::Ok(E::Z)
+    }
+    return Result::Ok(E::T(k * 2i64))
+}
+fn get(k: i64) i64 {
+    let r: Result<E, i64> = make(k)
+    return match r {
+        Result::Ok(e) => match e {
+            E::T(x) => x,
+            E::Z => 1i64,
+        },
+        Result::Err(e) => e,
+    }
+}
+fn main() i64 {
+    let a: i64 = get(3i64)
+    let b: i64 = get(-1i64)
+    let c: i64 = get(0i64)
+    return a * 10i64 + b + c
+}

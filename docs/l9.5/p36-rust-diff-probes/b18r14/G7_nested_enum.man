@@ -1,0 +1,22 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum Inner {
+    I(i64),
+    Z
+}
+enum Outer {
+    O(Inner),
+    N
+}
+fn main() i64 {
+    let o: Outer = Outer::O(Inner::I(8i64))
+    return match o {
+        Outer::O(i) => match i {
+            Inner::I(x) => x * 10i64 + 3i64,
+            Inner::Z => 0i64,
+        },
+        Outer::N => 0i64,
+    }
+}

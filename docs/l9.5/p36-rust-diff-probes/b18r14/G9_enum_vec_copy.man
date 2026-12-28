@@ -1,0 +1,24 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum Light {
+    Red,
+    Green,
+    Blue
+}
+fn main() i64 {
+    let mut v: Vec<Light> = vec_new()
+    vec_push(v, Light::Red)
+    vec_push(v, Light::Blue)
+    vec_push(v, Light::Green)
+    let mut s: i64 = 0i64
+    for l in v {
+        s = s + match l {
+            Light::Red => 1i64,
+            Light::Green => 2i64,
+            Light::Blue => 3i64,
+        }
+    }
+    return s
+}

@@ -6782,3 +6782,44 @@ fn b18_r13_struct_array_opt_levels() {
         cases.len()
     );
 }
+
+/// B18-R14（B18 第十四轮；GAP-25/GL-11j 错编译检测体系化（批 141；enum 载荷 + match + Result 综合 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r14；exit code=返回值低 8 位）：
+/// G1 `Shape::Rect(3,4)`→**12**；G2 enum 持 struct→**57**；G3 enum 持 String→**4**；G4 enum 持 Vec（helper sum）→**6**；
+/// G5 `Result<E,i64>` 三层 match：T(6)*10+Err(7)+Z(1)→**68**；G6 `impl E { fn val(&self) }` `match self`→**40**；
+/// G7 嵌套 enum 两层 match→**83**；G8 enum 持 `Option<i64>`（Some 11 / None 5）→**115**；G9 `Vec<Light>` Copy 枚举 for-in→**6**。
+/// 记录：enum 元组/struct/String/Vec/Option 载荷 + match；`match self`（`&self` 方法）可用；`Result<E,i64>` 两层 match；
+/// 限制：match 臂 `{…}` 块 → **E-PARSE-EXPR**（用 helper 函数）；嵌套模式 `Result::Ok(E::T(x))` → **E-PARSE-TOKEN**（两层 match）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r14_enum_payload_result_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r14/G1_enum_tuple_payload.man", 12),
+        ("b18r14/G2_enum_struct_payload.man", 57),
+        ("b18r14/G3_enum_string_payload.man", 4),
+        ("b18r14/G4_enum_vec_payload.man", 6),
+        ("b18r14/G5_result_enum.man", 68),
+        ("b18r14/G6_enum_method.man", 40),
+        ("b18r14/G7_nested_enum.man", 83),
+        ("b18r14/G8_enum_option_payload.man", 115),
+        ("b18r14/G9_enum_vec_copy.man", 6),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：enum 载荷/match/Result 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B18_BATCH141_ENUM_PAYLOAD_RESULT cases={} opt_levels=4",
+        cases.len()
+    );
+}

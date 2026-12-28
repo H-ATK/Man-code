@@ -934,6 +934,10 @@
     "r211": [
       "**B18-R13（R211；GAP-25/GL-11j 批 140：struct 数组字段/嵌套 struct/数组元素 struct）**：P1→24；P2→15；P3→73；P4→10；P5→194；P6→41；P7→22；P8→26；P9→19（9 形×4 O 级、stderr 空）；记录：struct 字段 `[i64; 3]` / `[[i64; 2]; 2]` / `[Pair; 2]`；`b.a[i] = v` 写；`for x in b.a` 数组字段 for-in 可用；嵌套 struct 字段链 `o.i.v` 读写；`&mut self` 方法经 `o.i.bump(d)`；数组字面量含 struct `[Pt(1,2), Pt(3,4)]`；`for p in pts` 可用；数组元素 struct 值拷贝语义（改副本不影响原元素）；函数返回 struct 作数组元素 `[make(2), make(5)]`；限制：数组长度固定 `[T; N]`；未测动态长度字段（Vec 已另行覆盖）；struct 字段数组元素写需 `let mut` 绑定；嵌套访问链长度有限（本批 2 层）",
       "新 `miscompile_probes::b18_r13_struct_array_opt_levels`；`miscompile_probes` 156→**157/157**；探针 `b18r13/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2082→**2083**；矩阵 129 行不变"
+    ],
+    "r212": [
+      "**B18-R14（R212；GAP-25/GL-11j 批 141：enum 载荷 + match + Result 综合）**：G1→12；G2→57；G3→4；G4→6；G5→68；G6→40；G7→83；G8→115；G9→6（9 形×4 O 级、stderr 空）；记录：enum 元组载荷 `Rect(i64,i64)`/单值载荷 `T(i64)`；`match` 解构；enum 持 struct / String / Vec<i64> / Option<i64> 载荷；`impl E { fn val(&self) i64 { return match self { E::A(x) => x, ... } } }`（`match self`）；`Result<E,i64>` 经 `?`/match 两层解包；嵌套 enum 两层 match；`Vec<Light>`（unit enum Copy）for-in + match 计分；限制：match 臂 `{…}` 块 → **E-PARSE-EXPR**（用 helper 函数 `sum(xs)` 代替）；嵌套模式 `Result::Ok(E::T(x))` → **E-PARSE-TOKEN**（须两层 match）；`match self` 模式 `E::A(x)` 绑定可用（`&self` 方法）",
+      "新 `miscompile_probes::b18_r14_enum_payload_result_opt_levels`；`miscompile_probes` 157→**158/158**；探针 `b18r14/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2083→**2084**；矩阵 129 行不变"
     ]
   },
   "rows": [

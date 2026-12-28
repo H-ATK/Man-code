@@ -1,0 +1,21 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum E {
+    A(i64),
+    B(i64)
+}
+impl E {
+    fn val(&self) i64 {
+        return match self {
+            E::A(x) => x,
+            E::B(x) => x * 2i64,
+        }
+    }
+}
+fn main() i64 {
+    let a: i64 = E::A(3i64).val()
+    let b: i64 = E::B(5i64).val()
+    return a * 10i64 + b
+}

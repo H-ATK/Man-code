@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum E {
+    S(String),
+    N
+}
+fn main() i64 {
+    let e: E = E::S(string_from("abcd"))
+    return match e {
+        E::S(s) => string_len(s) as i64,
+        E::N => 0i64,
+    }
+}

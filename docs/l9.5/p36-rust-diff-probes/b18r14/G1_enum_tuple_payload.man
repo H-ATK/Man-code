@@ -1,0 +1,17 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum Shape {
+    Rect(i64, i64),
+    Sq(i64),
+    Empty
+}
+fn main() i64 {
+    let s: Shape = Shape::Rect(3i64, 4i64)
+    return match s {
+        Shape::Rect(a, b) => a * b,
+        Shape::Sq(a) => a * a,
+        Shape::Empty => 0i64,
+    }
+}
