@@ -333,3 +333,7 @@
 - CI：未变——R25/R26 att2、R28、R27、R29–R34 in_progress；R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R21/R23/R24 success；R10–R14/R35主/B15-R25/R26 att1 failure 保留；门：锁 busy → 全量门未跑；不称 clean；B14 0/40、B15 0/34。
 - 状态：**B15 34/40**（D413 连续制）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B15-R35+）：回填 CI；锁窗口全量门；GL-11j 批 81+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
+
+### B15-R34 CI 补记（2026-12-29）
+- **B15-R27 `6799493c` att1 → failure（run 52296740147；保留；非代码）**：windows job step「LLVM 23.1.7 + QEMU (Windows test oracle)」→ `QEMU not found at C:\Program Files\qemu after choco install`；三 Linux job success；同 R25/R26 att1 → **Windows choco QEMU 连续三轮失败（外部 flaky）**；非错编译；不登记 FN/P0。
+- **处置**：`rerun-failed-jobs`（201）→ **run 52296740147 att=2 queued**；att1 failure 保留、不追溯、不称成功；R25/R26 att2 仍 in_progress。
