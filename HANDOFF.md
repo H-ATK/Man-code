@@ -1,4 +1,4 @@
-> **▶ D440（03:18）：B18 40/40 终稿 `4e70c0ec` 已验收并收口（tests 2109；miscompile 183/183；CI 26 success/9 in_progress；clean 0/40）；B18 已停手；Lead 续派新 AI `b19-mainline` 开 B19 R1–R40（GL-11j/GAP-25 批 167+；brief `b19-handoff-brief-2026-12-29.md`）；不称 clean；无付费。**
+> **▶ D441（03:20）：Lead 已派新 AI `b19-mainline` 开 B19 R1–R40（GL-11j/GAP-25 批 167+；DSH subagent；无付费）；B18 40/40 已收口（`4e70c0ec`；tests 2109；miscompile 183/183；CI 26 success/9 in_progress；clean 0/40）并停手；B19 唯一 core writer；B19 40/40 后停手报 Lead（不自行开 B20）；task-178 verify + task-179 independent 已派；不称 clean；D398 待用户。**
 
 > **▶ B18 40/40 收口（2026-12-29；Lead D431 派 DSH subagent `b18-mainline` 为唯一 core writer；接 B17 40/40）**：**B18 40/40**（R1–R39 批 128–166；探针 39 目录/351 `.man`；tests 2109；miscompile 183/183；R40 全量 checkpoint 183 passed/0 failed 565.69s）；B17 40/40 收口 `cfc68bc3`（D430；clean 0/40）；**CI：B18 success 26 轮（R5–R26、R28–R31；R24 att2 success）；R1–R4 failure=Format 保留；in_progress 9 轮（R27 att2、R32–R39）；R40 docs-only `[skip ci]`；B17 37/37 全绿、clean 0/40**；**B18 clean 0/40（全量门未跑）**；**B18 停手报 Lead、不自行开 B19**；无付费；不称 clean。
 >

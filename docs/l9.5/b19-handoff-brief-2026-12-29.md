@@ -1,6 +1,6 @@
 # B19 接棒简报（Lead 准备；B18 40/40 后启用）
 
-> **状态**：B18 40/40 已收口 `4e70c0ec`（`docs/l9.5/b18-final-2026-12-29.md`）；原 B18 AI `b18-mainline` 停手；B19 由 Lead 另派 DSH subagent `b19-mainline` 接续（GL-11j/GAP-25 批 167+）。
+> **状态**：**已启用（03:20；D441）**：B18 40/40 已收口 `4e70c0ec`（`docs/l9.5/b18-final-2026-12-29.md`）；原 B18 AI `b18-mainline` 停手；Lead 已派 DSH subagent **`b19-mainline`** 接续（GL-11j/GAP-25 批 167+）。
 
 ## 必读
 `AGENTS.md`、`HANDOFF.md`、`status/manifest.json`、`设计文档/19` D431/D434/D438/D439/D440、`docs/l9.5/b18-final-2026-12-29.md`、`docs/l9.5/mainline-40-rounds-2026-12-29-b18.md`、`b18-handoff-brief-2026-12-29.md`（规则同）。
