@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn inc(x: i64) i64 {
+    return x + 1i64
+}
+fn dbl(x: i64) i64 {
+    return x * 2i64
+}
+fn sq(x: i64) i64 {
+    return x * x
+}
+fn chain(f: fn(i64) -> i64, g: fn(i64) -> i64, h: fn(i64) -> i64, x: i64) i64 {
+    return f(g(h(x)))
+}
+fn main() i64 {
+    return chain(sq, dbl, inc, 2i64)
+}

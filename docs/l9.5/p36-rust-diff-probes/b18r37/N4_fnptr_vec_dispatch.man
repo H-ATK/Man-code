@@ -1,0 +1,18 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn inc(x: i64) i64 {
+    return x + 1i64
+}
+fn dbl(x: i64) i64 {
+    return x * 2i64
+}
+fn main() i64 {
+    let mut ops: Vec<fn(i64) -> i64> = vec_new()
+    vec_push(ops, inc)
+    vec_push(ops, dbl)
+    let a: fn(i64) -> i64 = ops[0usize]
+    let b: fn(i64) -> i64 = ops[1usize]
+    return a(5i64) + b(5i64)
+}

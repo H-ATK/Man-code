@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn inc(x: i64) i64 {
+    return x + 1i64
+}
+fn dbl(x: i64) i64 {
+    return x * 2i64
+}
+fn sq(x: i64) i64 {
+    return x * x
+}
+fn main() i64 {
+    let ops: [fn(i64) -> i64; 3] = [inc, dbl, sq]
+    let f0: fn(i64) -> i64 = ops[0usize]
+    let f1: fn(i64) -> i64 = ops[1usize]
+    let f2: fn(i64) -> i64 = ops[2usize]
+    return f0(4i64) + f1(4i64) + f2(4i64)
+}

@@ -554,6 +554,17 @@
 - **B18 进度**：**B18 36/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r36/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r36-string-boundaries-opt-levels-2026-12-29.md`、B18 台账 R36、P-528、21 §763。
 
+## P-529（B18-R37，GAP-25/GL-11j 批 164：函数指针/高阶回调（双参 fnptr/struct 字段/Vec 元素/数组表/谓词/fold/pick/三层链）4 O 级；B18 37/40）
+- **报告** `docs/l9.5/b18-r37-fnptr-higher-order-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b18r37/`（9 `.man` + README）；新 `miscompile_probes::b18_r37_fnptr_higher_order_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：N1→42；N2→16；N3→6；N4→16；N5→29；N6→12；N7→34；N8→20；N9→36。
+- **可用**：`fn(...) -> ...` 作参数/返回值；双参 `fn(i64,i64)->i64`；struct 字段 `f: fn(i64)->i64` + `&self` 方法里 `let g= self.f; g(x)`；**`Vec<fn(i64)->i64>` 元素**（取元素赋局部变量后调用）；**`[fn(i64)->i64;3]` 数组函数表**；谓词 `fn(i64)->bool` + `&[i64]` 过滤；高阶 fold（`fn(i64,i64)->i64`）；`pick(bool) -> fn(i64)->i64`；三层链 `chain(sq,dbl,inc,2)`。
+- **注意**：**数组元素直接调用 `ops[i](x)` → E-RESOLVE-NOT-CALLABLE「只能调用函数名」**；须先 `let f: fn(...) = ops[i]` 再 `f(x)`（本批 N5 首版实测）；fn 指针字段经 `&self` 读出需先赋局部变量；未测闭包转 fn 指针/higher-order generic。
+- **矩阵**：JSON `summary.r235` + MD `批 164`；行数 129 不变；`miscompile_probes` **181/181**（180→181）；tests 2106→**2107**；evidence OK（131/2111/6/2105/2107）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 03:01–03:03）**：**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。**B18**：success 22 轮（R5–R23、R25、R28、R29）；R1–R4 failure @ Format 步（保留）；R24/R27 att2 rerun in_progress（D438；task-177）；R26、R30–R35 in_progress；R37 提交后 queued。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B18 不重开 P0/IR。
+- **B18 进度**：**B18 37/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r37/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r37-fnptr-higher-order-opt-levels-2026-12-29.md`、B18 台账 R37、P-529、21 §764。
+
 ## P-492（B17-R40 终稿，2026-12-29：**B17 40/40 收口**；GL-11j 批 90–127 + P-462 修复；停手交 Lead、不自动开 B18）
 - **终稿** `docs/l9.5/b17-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b17.md`（R1–R40）。
 - **B17 实绩**：R1–R40（38 批测轮 批 90–127 + R35 P-462 修复 + R40 终稿）；探针 **39 入套件目录 / 349 `.man` + 39 README**（b17r1–b17r34、b17r35-p462 7、b17r36–b17r39）+ 归档 b17r9-defect（2）；`miscompile_probes` 105→**144/144**（+39 个 b17 `#[test]`）；tests 2031→**2070**；矩阵 summary 数字键 125→**163**（r161–r198）/MD 批 72→**110**（批 90–127）；行 **129 不变**；evidence 131/2074/6/2068/2070；P-454…P-491 + P-492；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。

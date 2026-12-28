@@ -1,0 +1,23 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn add(a: i64, b: i64) i64 {
+    return a + b
+}
+fn mul(a: i64, b: i64) i64 {
+    return a * b
+}
+fn fold(xs: &[i64], init: i64, f: fn(i64, i64) -> i64) i64 {
+    let mut acc: i64 = init
+    for x in xs {
+        acc = f(acc, x)
+    }
+    return acc
+}
+fn main() i64 {
+    let a: [i64; 4] = [1i64, 2i64, 3i64, 4i64]
+    let s: i64 = fold(&a, 0i64, add)
+    let p: i64 = fold(&a, 1i64, mul)
+    return s + p
+}

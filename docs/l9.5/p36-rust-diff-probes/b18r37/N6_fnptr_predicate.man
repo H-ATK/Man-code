@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn is_even(x: i64) bool {
+    return x % 2i64 == 0i64
+}
+fn filter_sum(xs: &[i64], pred: fn(i64) -> bool) i64 {
+    let mut s: i64 = 0i64
+    for x in xs {
+        if pred(x) {
+            s = s + x
+        }
+    }
+    return s
+}
+fn main() i64 {
+    let a: [i64; 6] = [1i64, 2i64, 3i64, 4i64, 5i64, 6i64]
+    return filter_sum(&a, is_even)
+}

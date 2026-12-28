@@ -7715,3 +7715,45 @@ fn b18_r36_string_boundaries_opt_levels() {
         cases.len()
     );
 }
+
+/// B18-R37（B18 第三十七轮；GAP-25/GL-11j 错编译检测体系化（批 164；函数指针/高阶回调 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r37；exit code=返回值低 8 位）：
+/// N1 `fn(i64,i64)->i64` 参数 + `apply2(add,20,22)`→**42**；N2 struct 字段 `f: fn(i64)->i64` 经 `&self` 方法调用→16；
+/// N3 字段重赋值 `o.f = dbl`→**6**；N4 **`Vec<fn(i64)->i64>`** 取元素赋局部变量调用→16；N5 **`[fn(i64)->i64;3]`** 函数表→**29**；
+/// N6 谓词 `fn(i64)->bool` + `&[i64]` 过滤求和→**12**；N7 高阶 fold（add/mul 两回调）→**34**；N8 `pick(bool) -> fn(i64)->i64`→**20**；
+/// N9 三层链 `chain(sq,dbl,inc,2)`→**36**。
+/// 记录：`fn(...) -> ...` 作参数/返回/struct 字段/Vec 元素/数组元素；**数组元素直接调用 `ops[i](x)` → E-RESOLVE-NOT-CALLABLE（「只能调用函数名」）**，
+/// 须先 `let f: fn(...) = ops[i]` 再 `f(x)`；`(&self).f` 读出后赋局部变量调用可行；`fn(i64)->bool` 作谓词。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r37_fnptr_higher_order_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r37/N1_fnptr_two_args.man", 42),
+        ("b18r37/N2_fnptr_struct_method.man", 16),
+        ("b18r37/N3_fnptr_field_assign.man", 6),
+        ("b18r37/N4_fnptr_vec_dispatch.man", 16),
+        ("b18r37/N5_fnptr_array_table.man", 29),
+        ("b18r37/N6_fnptr_predicate.man", 12),
+        ("b18r37/N7_fnptr_fold.man", 34),
+        ("b18r37/N8_fnptr_pick.man", 20),
+        ("b18r37/N9_fnptr_chain3.man", 36),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：函数指针/高阶回调运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B18_BATCH164_FNPTR_HIGHER_ORDER cases={} opt_levels=4",
+        cases.len()
+    );
+}

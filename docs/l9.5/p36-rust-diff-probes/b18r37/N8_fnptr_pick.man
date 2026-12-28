@@ -1,0 +1,21 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn inc(x: i64) i64 {
+    return x + 1i64
+}
+fn dec(x: i64) i64 {
+    return x - 1i64
+}
+fn pick(flag: bool) fn(i64) -> i64 {
+    if flag {
+        return inc
+    }
+    return dec
+}
+fn main() i64 {
+    let a: fn(i64) -> i64 = pick(true)
+    let b: fn(i64) -> i64 = pick(false)
+    return a(10i64) + b(10i64)
+}

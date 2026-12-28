@@ -1,0 +1,24 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn inc(x: i64) i64 {
+    return x + 1i64
+}
+fn dbl(x: i64) i64 {
+    return x * 2i64
+}
+struct Op {
+    f: fn(i64) -> i64
+}
+impl Op {
+    fn run(&self, x: i64) i64 {
+        let g: fn(i64) -> i64 = self.f
+        return g(x)
+    }
+}
+fn main() i64 {
+    let mut o: Op = Op(inc)
+    o.f = dbl
+    return o.run(3i64)
+}
