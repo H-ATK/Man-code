@@ -1174,6 +1174,10 @@
     "r271": [
       "**B19-R34（R271；GAP-25/GL-11j 批 200：动态规划变体（0/1 背包/完全背包/矩阵链/树形 DP/不同子序列/等和划分/目标和/最长公共子串/最小路径和））**：P1→75；P2→96；P3→80；P4→77；P5→63；P6→21；P7→55；P8→25；P9→73（9 形×4 O 级、stderr 空）；记录：1D 背包 DP（容量倒序 `while c >= w` 0/1；正序完全背包）；区间 DP（矩阵链 3D 维度、`min over k`）；树形 DP（堆式树 `[i64;7]` + 跨层孙下标 `4i+3..4i+6`，take/skip 取 max）；不同子序列计数 `2*dp[i-1]-dp[last-1]`；`[bool; 32]` 子集和倒序；目标和偏移数组（`off=5`）；LCS 子串 `dp[i][j]=dp[i-1][j-1]+1`；网格最小路径和 `grid+min(上,左)`；限制：容量/规模写死（cap 5–6、矩阵 3 个、网格 3×3、字符串 5）；整数无溢出；未测二维费用背包/树形依赖背包/区间 DP 其它；未测空间压缩说明；矩阵链返回值取 %256",
       "新 `miscompile_probes::b19_r34_dp_variants_opt_levels`；`miscompile_probes` 216→**217/217**；探针 `b19r34/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2142→**2143**；矩阵 129 行不变"
+    ],
+    "r272": [
+      "**B19-R35（R272；GAP-25/GL-11j 批 201：图论综合（Kruskal MST/Prim MST/Kahn 课程表/网络延迟 Dijkstra/一维点集 MST/BFS 分量/拓扑序位置/二分图匹配/Kruskal 5 节点））**：G1→63；G2→94；G3→11；G4→63；G5→94；G6→33；G7→34；G8→33；G9→204（9 形×4 O 级、stderr 空）；记录：边表 + 冒泡排序 + 并查集 Kruskal（`union` 返回 bool 判断环）；邻接矩阵 Prim（`key`/`used`/`parent` 数组，选最小 key）；Kahn 入度 + 队列判环；朴素 Dijkstra 最远距离/总和；一维点集 MST = 排序后相邻差；BFS/并查集分量；拓扑序位置扫描；Kuhn 二分图最大匹配（`matchR` + `seen` + 递归 dfs）；边表排序 + 5 节点 MST；限制：节点 4–6、边 ≤8；未测负权/多源/大图；Dijkstra 未用堆；匹配左右各 3；MST 假设连通（G1 4 节点、G9 5 节点）；未测最小生成森林；返回值 ≤255",
+      "新 `miscompile_probes::b19_r35_graph_algorithms_opt_levels`；`miscompile_probes` 217→**218/218**；探针 `b19r35/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2143→**2144**；矩阵 129 行不变"
     ]
   },
   "rows": [

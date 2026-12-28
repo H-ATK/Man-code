@@ -9094,3 +9094,40 @@ fn b19_r34_dp_variants_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R35（B19 第三十五轮；GAP-25/GL-11j 错编译检测体系化（批 201；图论综合（Kruskal MST/Prim MST/Kahn 课程表/网络延迟 Dijkstra/一维点集 MST/BFS 分量/拓扑序位置/二分图匹配/Kruskal 5 节点） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r35；exit code=返回值低 8 位）：
+/// G1 `Kruskal MST 4 节点 4 边（1,2,3,4）→ 选 1+2+3=6、3 边 → 63`→**63**；G2 `Prim MST 5 节点 6 边 → 1+2+2+4=9、4 边 → 94`→**94**；G3 `Kahn 课程表：可行图可行(10)、环图判不可行(1) → 11`→**11**；G4 `网络延迟（Dijkstra 源 0）：距离 [0,1,2,3] 和 6、最远 3 → 63`→**63**；G5 `一维点集 MST [0,2,5,9] → 相邻差 2+3+4=9、4 点 → 94`→**94**；G6 `BFS 分量 n=6 边 (0,1),(1,2),(3,4) → 分量 3、最大 3 → 33`→**33**；G7 `Kahn 拓扑序 [2,0,1,3]：3 位于位置 3、n=4 → 34`→**34**；G8 `Kuhn 二分图匹配：左 3 右 3（5 条边）→ 最大匹配 3、3 点 → 33`→**33**；G9 `Kruskal 5 节点 7 边 → 选 3+4+5+8=20、4 边 → 204`→**204**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r35_graph_algorithms_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r35/G1_kruskal_mst.man", 63),
+        ("b19r35/G2_prim_mst.man", 94),
+        ("b19r35/G3_course_schedule.man", 11),
+        ("b19r35/G4_network_delay.man", 63),
+        ("b19r35/G5_points_mst.man", 94),
+        ("b19r35/G6_bfs_components.man", 33),
+        ("b19r35/G7_toposort_position.man", 34),
+        ("b19r35/G8_bipartite_matching.man", 33),
+        ("b19r35/G9_kruskal_five.man", 204),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：图论综合运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH201_GRAPH_ALGORITHMS cases={} opt_levels=4",
+        cases.len()
+    );
+}

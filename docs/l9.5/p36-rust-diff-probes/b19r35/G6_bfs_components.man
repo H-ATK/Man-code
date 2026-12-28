@@ -1,0 +1,48 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let n: i64 = 6i64
+    let us: [i64; 3] = [0i64, 1i64, 3i64]
+    let vs: [i64; 3] = [1i64, 2i64, 4i64]
+    let mut adj: [[i64; 6]; 6] = [[0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64]]
+    let mut e: usize = 0usize
+    while e < 3usize {
+        adj[us[e] as usize][vs[e] as usize] = 1i64
+        adj[vs[e] as usize][us[e] as usize] = 1i64
+        e = e + 1usize
+    }
+    let mut seen: [bool; 6] = [false, false, false, false, false, false]
+    let mut comps: i64 = 0i64
+    let mut largest: i64 = 0i64
+    let mut s: i64 = 0i64
+    while s < n {
+        if !seen[s as usize] {
+            comps = comps + 1i64
+            let mut q: Vec<i64> = vec_new()
+            vec_push(q, s)
+            seen[s as usize] = true
+            let mut head: usize = 0usize
+            let mut size: i64 = 0i64
+            while head < vec_len(q) {
+                let u: i64 = q[head]
+                head = head + 1usize
+                size = size + 1i64
+                let mut v: i64 = 0i64
+                while v < n {
+                    if adj[u as usize][v as usize] == 1i64 && !seen[v as usize] {
+                        seen[v as usize] = true
+                        vec_push(q, v)
+                    }
+                    v = v + 1i64
+                }
+            }
+            if size > largest {
+                largest = size
+            }
+        }
+        s = s + 1i64
+    }
+    return comps * 10i64 + largest
+}

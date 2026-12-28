@@ -1,0 +1,62 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn find(p: &mut [i64], x: i64) i64 {
+    let mut r: i64 = x
+    while p[r as usize] != r {
+        r = p[r as usize]
+    }
+    let mut c: i64 = x
+    while p[c as usize] != r {
+        let nxt: i64 = p[c as usize]
+        p[c as usize] = r
+        c = nxt
+    }
+    return r
+}
+fn union(p: &mut [i64], a: i64, b: i64) bool {
+    let ra: i64 = find(p, a)
+    let rb: i64 = find(p, b)
+    if ra == rb {
+        return false
+    }
+    p[ra as usize] = rb
+    return true
+}
+fn main() i64 {
+    let mut us: [i64; 7] = [0i64, 0i64, 0i64, 1i64, 2i64, 1i64, 2i64]
+    let mut vs: [i64; 7] = [1i64, 2i64, 3i64, 3i64, 3i64, 4i64, 4i64]
+    let mut ws: [i64; 7] = [10i64, 6i64, 5i64, 15i64, 4i64, 3i64, 8i64]
+    let mut i: usize = 0usize
+    while i < 6usize {
+        let mut j: usize = 0usize
+        while j + 1usize < 7usize - i {
+            if ws[j] > ws[j + 1usize] {
+                let t: i64 = ws[j]
+                ws[j] = ws[j + 1usize]
+                ws[j + 1usize] = t
+                let tu: i64 = us[j]
+                us[j] = us[j + 1usize]
+                us[j + 1usize] = tu
+                let tv: i64 = vs[j]
+                vs[j] = vs[j + 1usize]
+                vs[j + 1usize] = tv
+            }
+            j = j + 1usize
+        }
+        i = i + 1usize
+    }
+    let mut p: [i64; 5] = [0i64, 1i64, 2i64, 3i64, 4i64]
+    let mut total: i64 = 0i64
+    let mut edges: i64 = 0i64
+    i = 0usize
+    while i < 7usize {
+        if union(&mut p, us[i], vs[i]) {
+            total = total + ws[i]
+            edges = edges + 1i64
+        }
+        i = i + 1usize
+    }
+    return total * 10i64 + edges
+}

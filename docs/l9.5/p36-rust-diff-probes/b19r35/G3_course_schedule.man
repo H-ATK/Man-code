@@ -1,0 +1,53 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn feasible(n: i64, eu: &[i64], ev: &[i64], m: usize) bool {
+    let mut indeg: [i64; 4] = [0i64, 0i64, 0i64, 0i64]
+    let mut adj: [[i64; 4]; 4] = [[0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64]]
+    let mut i: usize = 0usize
+    while i < m {
+        adj[eu[i] as usize][ev[i] as usize] = 1i64
+        indeg[ev[i] as usize] = indeg[ev[i] as usize] + 1i64
+        i = i + 1usize
+    }
+    let mut q: Vec<i64> = vec_new()
+    let mut u: i64 = 0i64
+    while u < n {
+        if indeg[u as usize] == 0i64 {
+            vec_push(q, u)
+        }
+        u = u + 1i64
+    }
+    let mut head: usize = 0usize
+    while head < vec_len(q) {
+        let x: i64 = q[head]
+        head = head + 1usize
+        let mut v: i64 = 0i64
+        while v < n {
+            if adj[x as usize][v as usize] == 1i64 {
+                indeg[v as usize] = indeg[v as usize] - 1i64
+                if indeg[v as usize] == 0i64 {
+                    vec_push(q, v)
+                }
+            }
+            v = v + 1i64
+        }
+    }
+    return (vec_len(q) as i64) == n
+}
+fn main() i64 {
+    let a: [i64; 3] = [1i64, 2i64, 3i64]
+    let b: [i64; 3] = [0i64, 0i64, 2i64]
+    let c: [i64; 2] = [0i64, 1i64]
+    let d: [i64; 2] = [1i64, 0i64]
+    let mut a1: i64 = 0i64
+    if feasible(4i64, &a, &b, 3usize) {
+        a1 = 1i64
+    }
+    let mut a2: i64 = 1i64
+    if feasible(2i64, &c, &d, 2usize) {
+        a2 = 0i64
+    }
+    return a1 * 10i64 + a2
+}

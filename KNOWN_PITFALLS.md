@@ -954,6 +954,17 @@
 - **B19 进度**：**B19 34/40**（Lead D441 派 `b19-mainline` 接 B18 40/40；B18 停手；B19 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b19r34/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b19-r34-dp-variants-opt-levels-2026-12-29.md`、B19 台账 R34、P-566、21 §801。
 
+## P-567（B19-R35，GAP-25/GL-11j 批 201：图论综合（Kruskal MST/Prim MST/Kahn 课程表/网络延迟 Dijkstra/一维点集 MST/BFS 分量/拓扑序位置/二分图匹配/Kruskal 5 节点） 4 O 级；B19 35/40）
+- **报告** `docs/l9.5/b19-r35-graph-algorithms-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b19r35/`（9 `.man` + README）；新 `miscompile_probes::b19_r35_graph_algorithms_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：G1→63；G2→94；G3→11；G4→63；G5→94；G6→33；G7→34；G8→33；G9→204。
+- **可用**：边表 + 冒泡排序 + 并查集 Kruskal（`union` 返回 bool 判断环）；邻接矩阵 Prim（`key`/`used`/`parent` 数组，选最小 key）；Kahn 入度 + 队列判环；朴素 Dijkstra 最远距离/总和；一维点集 MST = 排序后相邻差；BFS/并查集分量；拓扑序位置扫描；Kuhn 二分图最大匹配（`matchR` + `seen` + 递归 dfs）；边表排序 + 5 节点 MST
+- **注意**：节点 4–6、边 ≤8；未测负权/多源/大图；Dijkstra 未用堆；匹配左右各 3；MST 假设连通（G1 4 节点、G9 5 节点）；未测最小生成森林；返回值 ≤255
+- **矩阵**：JSON `summary.r272` + MD `批 201`；行数 129 不变；`miscompile_probes` **218/218**（217→218）；tests 2143→**2144**；evidence OK（131/2148/6/2142/2144）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 05:07–05:07）**：**B19**：success 27 轮（R1–R27）；in_progress/queued R28–R35；**B18**：success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B19 不重开 P0/IR。
+- **B19 进度**：**B19 35/40**（Lead D441 派 `b19-mainline` 接 B18 40/40；B18 停手；B19 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b19r35/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b19-r35-graph-algorithms-opt-levels-2026-12-29.md`、B19 台账 R35、P-567、21 §802。
+
 ## P-532（B18-R40 终稿，2026-12-29：**B18 40/40 收口**；GL-11j 批 128–166；停手报 Lead、不自行开 B19）
 - **终稿** `docs/l9.5/b18-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b18.md`（R1–R40）。
 - **B18 实绩**：R1–R40（39 批测轮 批 128–166 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b18r1–b18r39）；`miscompile_probes` 144→**183/183**（+39 个 b18 `#[test]`）；tests 2070→**2109**；矩阵 summary 数字键 163→**202**（r199–r237）/MD 批 110→**149**（批 128–166）；行 **129 不变**；evidence 131/2113/6/2107/2109；P-493…P-531 + P-532；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。

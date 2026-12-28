@@ -1,0 +1,43 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn dfs(u: i64, adj: &[i64], seen: &mut [bool], match_r: &mut [i64]) bool {
+    let mut v: i64 = 0i64
+    while v < 3i64 {
+        if adj[(u * 3i64 + v) as usize] == 1i64 && !seen[v as usize] {
+            seen[v as usize] = true
+            if match_r[v as usize] == 0i64 - 1i64 || dfs(match_r[v as usize], adj, seen, match_r) {
+                match_r[v as usize] = u
+                return true
+            }
+        }
+        v = v + 1i64
+    }
+    return false
+}
+fn main() i64 {
+    let adj: [i64; 9] = [1i64, 1i64, 0i64, 1i64, 0i64, 0i64, 0i64, 1i64, 1i64]
+    let mut match_r: [i64; 3] = [0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64]
+    let mut got: i64 = 0i64
+    let mut u: i64 = 0i64
+    while u < 3i64 {
+        let mut seen: [bool; 3] = [false, false, false]
+        if dfs(u, &adj, &mut seen, &mut match_r) {
+            got = got + 1i64
+        }
+        u = u + 1i64
+    }
+    let mut m: i64 = 0i64
+    let mut v: usize = 0usize
+    while v < 3usize {
+        if match_r[v] != 0i64 - 1i64 {
+            m = m + 1i64
+        }
+        v = v + 1usize
+    }
+    if got != m {
+        return 0i64
+    }
+    return m * 10i64 + 3i64
+}
