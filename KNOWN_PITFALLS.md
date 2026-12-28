@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-370（B14-R4，GAP-25/GL-11j 批 44：HashMap 收尾/边界 7 形状×4 O 级；miscompile 60/60；B14 4/40；**CI B14-R1 4/4 success att1**；锁 busy 全量门未跑）
+- **新测试** `miscompile_probes::b14_r4_hashmap_boundary_opt_levels`（归档 b14r4）：P1 remove 部分后 entries→**160**；P2 增长后 remove（100→50）→**250**；P3 多表并置→**59**；P4 enum 载荷 HashMap→**10**；P6 循环 get_or_insert→**135**；P7 覆盖后 entries→**120**；P8 remove 后 keys/values→**44**（7×4 O 级、stderr 空）。
+- **记录（v1 语法边界）**：enum 载荷可含 `HashMap<i64,i64>`；**match 块臂 `=> { ... }` 仍 E-PARSE-EXPR**（表达式臂可）；`for (k,v) in entries` 中 k 未用 → W-UNUSED-VARIABLE（`k * 0i64` 消除）。
+- **计数**：`miscompile_probes` 59→**60/60**；clippy 0；tests 1966→**1967**；evidence OK（129/1971/6/1965/1967）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）；borrow 179；矩阵 129 行不变（`summary.r115`）；探针 `b14r4/`。
+- **CI**：**B14-R1 `ac5ed915` run 52221082227 4/4 success att1（新确认）**；B14-R2 `bb44c460` in_progress att1；B14-R3 `0388b557` in_progress att1；B14-R4 本轮 push 待回填；B13 终稿产品轮 32/32 success（R9/R35 att2；att1 保留）。
+- **门**：锁 busy（Lead 并行 task-170 verify 占锁）→ 全量门未跑；**B14-R4 不称 clean**；task-170 verify running；D398 待用户。
+- **状态**：**B14 4/40**（连续制 D413）；非 B13/B12/B11/B10/B9；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b14r4/`、`docs/l9.5/b14-r4-hashmap-boundary-opt-levels-2026-12-28.md`、B14 台账 R4、P-370、21 §606。
+
 ## P-369（B14-R3，GAP-25/GL-11j 批 43：HashMap 综合/边界 7 形状×4 O 级；miscompile 59/59；B14 3/40；CI B14-R1/R2 in_progress；锁 busy 全量门未跑）
 - **新测试** `miscompile_probes::b14_r3_hashmap_combined_opt_levels`（归档 b14r3）：N1 entries 乘积和→**44**；N2 with_capacity(10)/capacity→**4**；N3 remove 全部+复插→**90**；N4 覆盖 len 不变→**31**；N5 clear 保留容量→**7**；N6 entries len==len→**44**；N7 get_or_insert after remove→**200**（7×4 O 级、stderr 空）。
 - **记录**：with_capacity(10) → capacity>=10；clear 保留容量（c1==c2）；remove 全部后 len 0 可复插；entries 长度==len；remove 后 get_or_insert 重新按 default 插入。

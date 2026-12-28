@@ -35,3 +35,12 @@
 - 门：锁 busy（Lead 并行 task-170 verify 占锁）→ 全量门未跑；B14-R3 不称 clean；task-170 verify running；D398 待用户；不关 GL-01/GL-10。
 - 状态：**B14 3/40**（连续制 D413）；非 B13/B12/B11/B10/B9；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B14-R4+）：GL-11j 批 44（HashMap 收尾/边界）→ 锁窗口全量门 → GAP-07/GL-04d → GL-04c M1（task-147；3 spikes）→ GL-11j；GAP-03 余；GL-04a。
+| B14-R4 | 2026-12-28 | **GAP-25/GL-11j 批 44（HashMap 收尾/边界 4 O 级）**：新 `miscompile_probes::b14_r4_hashmap_boundary_opt_levels`——P1 remove 部分后 entries→**160**；P2 增长后 remove（100→50）→**250**；P3 多表并置→**59**；P4 enum 载荷 HashMap→**10**；P6 循环 get_or_insert→**135**；P7 覆盖后 entries→**120**；P8 remove 后 keys/values→**44**（7 形×4 O 级、stderr 空）；记录：enum 载荷可含 HashMap；match 块臂仍 E-PARSE-EXPR（表达式臂可）；`k` 未用 W-UNUSED-VARIABLE；`miscompile_probes` 59→**60/60**；clippy 0；tests 1966→**1967**；evidence OK（129/1971/6/1965/1967）；矩阵 129 行不变（`summary.r115`）；探针 `b14r4/`；**锁 busy（task-170 verify）→ 全量门未跑**；**CI 回填：B14-R1 ac5ed915 4/4 success att1；B14-R2/R3 in_progress；R4 本轮 push 待回填**；B14 4/40 | miscompile_probes 60/60；clippy 0；tests 1967；evidence OK（129/1971/6/1965/1967）；R-12 11/11（sha `AADCC60594F1B8FA`）；borrow 179 | **CI：B14-R1 4/4 success；R2/R3 in_progress；R4 待回填**；全量门未跑（锁 busy） | `b14-r4-hashmap-boundary-opt-levels-2026-12-28.md`；`b14r4/` |
+
+## B14-R4（2026-12-28，B14 第四轮；GAP-25/GL-11j 批 44；HashMap 收尾/边界 4 O 级）
+- 新 `b14_r4_hashmap_boundary_opt_levels`（归档 `b14r4/` P1–P8 + README）：P1→**160**；P2→**250**；P3→**59**；P4→**10**；P6→**135**；P7→**120**；P8→**44**（7 形×4 O 级、stderr 空）；`miscompile_probes` 59→**60/60**；clippy 0；tests 1966→**1967**；evidence OK（129/1971/6/1965/1967）；矩阵 129 行不变（`summary.r115`）；borrow 179。
+- 记录：enum 载荷可含 HashMap；match 块臂 `=> { ... }` 仍 E-PARSE-EXPR（表达式臂可）；`for (k,v)` 中 k 未用 W-UNUSED-VARIABLE。
+- CI：**B14-R1 `ac5ed915` 4/4 success att1（新确认）**；B14-R2 `bb44c460` in_progress att1；B14-R3 `0388b557` in_progress att1；B14-R4 本轮 push 待回填；B13 终稿产品轮 32/32 success（R9/R35 att2；att1 保留）。
+- 门：锁 busy（Lead 并行 task-170 verify 占锁）→ 全量门未跑；B14-R4 不称 clean；task-170 verify running；D398 待用户；不关 GL-01/GL-10。
+- 状态：**B14 4/40**（连续制 D413）；非 B13/B12/B11/B10/B9；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B14-R5+）：HashMap 4 批（41–44，27 形状×4 O）已归档；转 GAP-07/GL-04d 评审/语言层可行项 或 GL-04c M1（task-147；3 spikes）→ GL-11j；GAP-03 余；GL-04a；锁窗口全量门；CI 回填 R2–R4。

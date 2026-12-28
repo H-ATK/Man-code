@@ -2954,3 +2954,42 @@ fn b14_r3_hashmap_combined_opt_levels() {
         cases.len()
     );
 }
+
+// ---------------------------------------------------------------- B14-R4（GAP-25/GL-11j 批 44）：HashMap 收尾/边界 4 O 级——remove 部分后 entries、增长后 remove、多表并置、enum 载荷 HashMap、循环 get_or_insert、覆盖后 entries、remove 后 keys/values
+/// B14-R4（B14 第四轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 44；HashMap 收尾/边界 4 O 级）**）：
+/// 7 形状×4 O 级、stderr 空（归档 b14r4；exit code=返回值低 8 位）：P1 remove(2) 后 entries 和 k*10+v→**160**；
+/// P2 100 键 remove 偶数→len 50；entries 值 sum/10→**250**；P3 两表并置 get(a,2)+get(b,2)+len(a)+len(b)→**59**；
+/// P4 `enum E { A(HashMap<i64,i64>), B(i64) }`；E::A(m)；match 表达式臂 get(t,1)→**10**（**match 块臂 `=> { ... }` 仍 E-PARSE-EXPR**）；
+/// P6 while i<10 get_or_insert(m,i,i*3)；acc→**135**；P7 insert(1,10),(2,20),insert(1,100)；entries 值和→**120**；P8 remove(2) 后 keys 和 4 + values 和 40→**44**。
+/// 记录：`for (k,v) in entries` 中 `k` 未使用 → W-UNUSED-VARIABLE（用 `k * 0i64` 消除）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B14 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b14_r4_hashmap_boundary_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b14r4/P1_remove_partial_entries.man", 160),
+        ("b14r4/P2_growth_then_remove.man", 250),
+        ("b14r4/P3_multi_tables.man", 59),
+        ("b14r4/P4_enum_payload_hashmap.man", 10),
+        ("b14r4/P6_loop_get_or_insert.man", 135),
+        ("b14r4/P7_entries_after_overwrite.man", 120),
+        ("b14r4/P8_keys_values_after_remove.man", 44),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：HashMap 收尾/边界运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B14_BATCH44_HASHMAP_BOUNDARY cases={} opt_levels=4",
+        cases.len()
+    );
+}

@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；**B14 新批 R3**：GAP-25 批 43（HashMap 综合/边界 7 形×4 O 级→44/4/90/31/7/44/200；miscompile 59/59；总测试 1966；矩阵 129 行不变）；CI B14-R1/R2 in_progress；全量门未跑（task-170 占锁）；B13 40/40 自停（clean 0/40）；IR-83 OPEN；B9 clean 36/40；不预判 v57",
+    "note": "v56（D346）；**B14 新批 R4**：GAP-25 批 44（HashMap 收尾/边界 7 形×4 O 级→160/250/59/10/135/120/44；miscompile 60/60；总测试 1967；矩阵 129 行不变；enum 载荷 HashMap 可；match 块臂 E-PARSE-EXPR）；**CI：B14-R1 4/4 success att1**；R2/R3 in_progress；全量门未跑（task-170 占锁）；B13 40/40 自停（clean 0/40）；IR-83 OPEN；B9 clean 36/40；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -536,6 +536,12 @@
       "新 `miscompile_probes::b14_r3_hashmap_combined_opt_levels`；`miscompile_probes` 58→**59/59**；clippy 0；borrow 179 不变；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）；总测试 1965→1966；evidence OK（129/1970/6/1964/1966）",
       "矩阵 **129 行不变**（CLOSED 92 / FIXED 27 / FP 2 / FP-STRUCT 1 / N/A 2 / GAP-03 2 / FN-DIFF 3）；探针 `b14r3/`（N1–N7 + README）",
       "**CI：B14-R1 ac5ed915 in_progress att1；B14-R2 bb44c460 in_progress att1；B14-R3 本轮 push 待回填**；B13 终稿产品轮 32/32 success（R9/R35 att2；att1 保留）；**B14-R3 全量门未跑（锁 busy：task-170 verify）→ 不称 clean**；**B14 3/40；B13 40/40 自停（clean 0/40）；B12 1/40、B11 6/40、B10 28/40 停；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
+    ],
+    "r115": [
+      "**B14-R4（R115；GAP-25/GL-11j 批 44：HashMap 收尾/边界 4 O 级）**：P1 remove 部分后 entries→**160**；P2 增长后 remove（100→50）→**250**；P3 多表并置→**59**；P4 enum 载荷 HashMap→**10**；P6 循环 get_or_insert→**135**；P7 覆盖后 entries→**120**；P8 remove 后 keys/values→**44**（7 形×4 O 级、stderr 空）；记录：enum 载荷可含 HashMap；match 块臂 E-PARSE-EXPR；k 未用 W-UNUSED-VARIABLE",
+      "新 `miscompile_probes::b14_r4_hashmap_boundary_opt_levels`；`miscompile_probes` 59→**60/60**；clippy 0；borrow 179 不变；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）；总测试 1966→1967；evidence OK（129/1971/6/1965/1967）",
+      "矩阵 **129 行不变**（CLOSED 92 / FIXED 27 / FP 2 / FP-STRUCT 1 / N/A 2 / GAP-03 2 / FN-DIFF 3）；探针 `b14r4/`（P1–P8 + README）",
+      "**CI：B14-R1 ac5ed915 4/4 success att1（新确认）；B14-R2 bb44c460、B14-R3 0388b557 in_progress att1；R4 本轮 push 待回填**；B13 终稿产品轮 32/32 success（R9/R35 att2；att1 保留）；**B14-R4 全量门未跑（锁 busy：task-170 verify）→ 不称 clean**；**B14 4/40；B13 40/40 自停（clean 0/40）；B12 1/40、B11 6/40、B10 28/40 停；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
     ]
   },
   "rows": [

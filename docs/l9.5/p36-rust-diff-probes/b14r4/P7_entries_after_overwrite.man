@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut m: HashMap<i64, i64> = hashmap_new()
+    hashmap_insert(m, 1i64, 10i64)
+    hashmap_insert(m, 2i64, 20i64)
+    hashmap_insert(m, 1i64, 100i64)
+    let mut acc: i64 = 0i64
+    for (k, v) in hashmap_entries(m) {
+        acc = acc + v + k * 0i64
+    }
+    return acc
+}
