@@ -205,3 +205,12 @@
 - CI：**B15-R13 新 success**；R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11/R13 success；R10–R14/R35主 failure 保留；R27/R29/B15-R12/R14–R20 in_progress；R37/R40/B15-R1/R6/R10 skip；门：锁 busy → 全量门未跑；不称 clean；B14 0/40、B15 0/21。
 - 状态：**B15 21/40**（D413 连续制）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B15-R22+）：回填 CI；锁窗口全量门；GL-11j 批 69+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
+| B15-R22 | 2026-12-29 | **B15 阶段盘点（R1–R22；docs-only）**：`b15-r22-status-checkpoint-2026-12-29.md`——22 轮一览（R1 OC-5；R2–R5 批 53–56；R6 审计；R7 QEMU 单核 4 O；R8 asm；R9 批 57；R10 中期盘点；R11–R21 批 58–68；R22 盘点）；数值：tests 1992→**2010**；miscompile 68→**84/84**；const_static 23；矩阵 129；borrow 179；R-12 11/11；evidence 131/2014/6/2008/2010；BI 58cd568f…；B15 探针 16 目录 142 `.man`；**M1 §9：仅剩 §9-7 verify+independent+全量门+CI 4/4（+§9-6 Lead 文档）；M1 未达退出标准；不关闭 GL-04c**；**CI：B15 成功 10 轮（R2–R5/R7–R9/R11–R13）；failure 保留 R10–R14/R35主；in_progress R27/R29/B15-R14–R21**；锁 busy 全量门未跑；B14 clean 0/40、B15 0/22；不称 clean；B15 22/40 | docs-only；tests 2010；miscompile 84/84；矩阵 129 | **CI：R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R13 success；R10–R14/R35主 failure 保留；R27/R29/B15-R14–R21 in_progress**；全量门未跑（锁 busy） | `b15-r22-status-checkpoint-2026-12-29.md` |
+
+## B15-R22（2026-12-29，B15 第二十二轮；B15 阶段盘点（R1–R22；docs-only））
+- 盘点 `b15-r22-status-checkpoint-2026-12-29.md`（22 轮一览、数值、M1 §9 状态、CI/门/锁、继续项）。
+- 数值：tests 1992→**2010**；miscompile 68→**84/84**；const_static 23；矩阵 129；borrow 179；R-12 11/11；evidence 131/2014/6/2008/2010；B15 探针 16 目录 142 `.man`。
+- M1 §9：§9-2 QEMU ✅（R7）；§9-4 asm ✅（R8）；**仅剩 §9-7 verify+independent+全量门+CI 4/4**；M1 未达退出标准；不关闭 GL-04c。
+- CI：B15 成功 10 轮（R2–R5/R7–R9/R11–R13）；R10–R14/R35主 failure 保留；in_progress R27/R29/B15-R14–R21；锁 busy → 全量门未跑；B14 0/40、B15 0/22。
+- 状态：**B15 22/40**（D413 连续制）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B15-R23+）：回填 CI；锁窗口全量门；GL-11j 批 69+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
