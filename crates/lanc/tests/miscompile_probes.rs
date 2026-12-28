@@ -6136,3 +6136,43 @@ fn b17_r36_string_parse_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R37（B17 第三十七轮；GAP-25/GL-11j 错编译检测体系化（批 125；整数 match 分派 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r37；exit code=返回值低 8 位）：
+/// M1 `match 2`→**30**；M2 `match -1`→**7**；M3 1..=15 取模分派→**53**；M4 10 臂→**8**；M5 `match x*2`→**2**；
+/// M6 `_` 兜底→**42**；M7 bool match（带 `_`）→**11**；M8 函数内 match 循环→**132**；M9 嵌套 match→**3**。
+/// 记录：负字面量模式、取模分派、10 臂、表达式 scrutinee、bool match（须 `_`）、嵌套 match 可用；
+/// 限制：bool match 无 `_` → E-MATCH-NON-EXHAUSTIVE；元组模式 `(a,b) =>` → E-PARSE-TOKEN。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r37_match_dispatch_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r37/M1_match_literal.man", 30),
+        ("b17r37/M2_match_negative.man", 7),
+        ("b17r37/M3_fizz_dispatch.man", 53),
+        ("b17r37/M4_match_ten_arms.man", 8),
+        ("b17r37/M5_match_expr.man", 2),
+        ("b17r37/M6_match_fallback.man", 42),
+        ("b17r37/M7_match_bool.man", 11),
+        ("b17r37/M8_match_fn.man", 132),
+        ("b17r37/M9_nested_match.man", 3),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：整数 match 分派运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH125_MATCH_DISPATCH cases={} opt_levels=4",
+        cases.len()
+    );
+}

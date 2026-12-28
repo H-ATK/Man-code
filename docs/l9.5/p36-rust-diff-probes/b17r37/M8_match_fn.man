@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn code(x: i64) i64 {
+    return match x {
+        0 => 100i64,
+        1 => 200i64,
+        _ => 300i64,
+    }
+}
+fn main() i64 {
+    let mut s: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < 4i64 {
+        s = s + code(i)
+        i = i + 1i64
+    }
+    return s % 256i64
+}

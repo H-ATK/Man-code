@@ -1,0 +1,12 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let x: i64 = 100i64
+    return match x {
+        0 => 1i64,
+        1 => 2i64,
+        _ => 42i64,
+    }
+}

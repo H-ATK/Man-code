@@ -366,3 +366,13 @@
 - 状态：**B17 36/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - **⚠ P-462**：B17-R35 已修 l-mir + V1–V7 回归（`c2f4d960`）；FIXED-待独立复核；未关 IR-83/未 waiver；全量门未跑。
 - 下一步（B17-R37+）：等 Lead/独立复核确认 P-462 修复；回填 CI（R27、R29–R36）；锁窗口全量门；GL-11j 批 125+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。
+| B17-R37 | 2026-12-29 | **GAP-25/GL-11j 批 125：整数 `match` 分派（字面量臂/负值/取模分派/10 臂/表达式/兜底/布尔/函数/嵌套）4 O 级**：`b17-r37-match-dispatch-opt-levels-2026-12-29.md`——新探针 `b17r37/`（9 `.man` + README）+ 新 `miscompile_probes::b17_r37_match_dispatch_opt_levels`：M1→30；M2→7；M3→53；M4→8；M5→2；M6→42；M7→11；M8→132；M9→3（9 形×4 O 级、stderr 空）；记录：负字面量模式、取模分派、10 臂、表达式 scrutinee、bool match（须 `_`）、嵌套 match 可用；限制：bool match 无 `_` → E-MATCH-NON-EXHAUSTIVE；元组模式 `(a,b) =>` → E-PARSE-TOKEN；矩阵 JSON `summary.r196` + MD 批 125；行数 129 不变；`miscompile_probes` 141→**142/142**；tests 2067→**2068**；evidence OK（131/2072/6/2066/2068）；clippy 0；contract-bi PASS；**CI：无新完成结果（B17 success 26 轮 R1/R3/R5–R10/R11-att2/R12-att2/R13–R22/R23–R28；B17-R29–R36 in_progress）**；锁 busy 全量门未跑；B17 37/40 | miscompile 142/142；clippy 0；tests 2068；evidence 131/2072/6/2066/2068；borrow 179；矩阵 129；R-12 11/11 | **CI：B17 success 26 轮；B17-R22/R11/R12 att1 failure 保留；B16 6/6 success；B15 success 33 轮；R25–27 att1 failure 保留；B17-R29–R36 in_progress**；全量门未跑 | `b17-r37-match-dispatch-opt-levels-2026-12-29.md`；`b17r37/` |
+
+## B17-R37（2026-12-29，B17 第三十七轮；GAP-25/GL-11j 批 125：整数 match 分派 4 O 级）
+- 报告 `b17-r37-match-dispatch-opt-levels-2026-12-29.md`；探针 `b17r37/`（9 `.man` + README）；新 `miscompile_probes::b17_r37_match_dispatch_opt_levels`（9 形：30/7/53/8/2/42/11/132/3；4 O 级 stderr 空）。
+- 可用：i64 字面量臂 + `_`；负字面量模式；取模分派；10 臂；`match x*2`；bool match（须 `_`）；函数内/嵌套 match。限制：bool match 无 `_` → E-MATCH-NON-EXHAUSTIVE；元组模式 → E-PARSE-TOKEN。
+- 矩阵 JSON r196 + MD 批125；行数 129 不变；`miscompile_probes` 141→**142/142**；tests **2068**；evidence OK（131/2072/6/2066/2068）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- CI：无新完成结果；B17 success 26 轮；B17-R29–R36 in_progress。
+- 状态：**B17 37/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ P-462**：B17-R35 已修 l-mir + V1–V7 回归（`c2f4d960`）；FIXED-待独立复核；未关 IR-83/未 waiver；全量门未跑。
+- 下一步（B17-R38+）：等 Lead/独立复核确认 P-462 修复；回填 CI（R29–R37）；锁窗口全量门；GL-11j 批 126+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。

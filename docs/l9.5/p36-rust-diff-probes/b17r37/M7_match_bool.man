@@ -1,0 +1,11 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    return match 4i64 > 3i64 {
+        true => 11i64,
+        false => 22i64,
+        _ => 0i64,
+    }
+}

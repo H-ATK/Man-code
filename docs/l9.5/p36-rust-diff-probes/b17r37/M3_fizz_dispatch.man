@@ -1,0 +1,21 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut n: i64 = 1i64
+    let mut sum: i64 = 0i64
+    while n <= 15i64 {
+        let m3: i64 = match n % 3i64 {
+            0 => 10i64,
+            _ => 0i64,
+        }
+        let m5: i64 = match n % 5i64 {
+            0 => 1i64,
+            _ => 0i64,
+        }
+        sum = sum + m3 + m5
+        n = n + 1i64
+    }
+    return sum
+}

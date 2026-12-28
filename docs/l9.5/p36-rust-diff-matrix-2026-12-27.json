@@ -870,6 +870,10 @@
     "r195": [
       "**B17-R36（R195；GAP-25/GL-11j 批 124：字符串数字解析 4 O 级）**：N1 `parse(\"123\")`→**123**；N2 `\"42\"`→**42**；N3 `\"9\"`→**9**；N4 digit sum→**15**；N5 pop 反序 123→321 %100→**21**；N6 `parse(\"12\")+parse(\"34\")`→**46**；N7 `\"100\"`→**100**；N8 `\"250\"`→**250**；N9 `parse(\"42\") > parse(\"7\")`→**1**（9 形×4 O 级、stderr 空）；记录：`fn parse(s: &str) i64`（返回类型不写 `->`；&str 参数接受 `&s` 与字面量）、string_from(&str)、string_pop、char→i64 `-'0'`、位权累加/反序累加、parse 结果算术/比较可用",
       "新 `miscompile_probes::b17_r36_string_parse_opt_levels`；`miscompile_probes` 140→**141/141**；探针 `b17r36/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2066→**2067**；矩阵 129 行不变"
+    ],
+    "r196": [
+      "**B17-R37（R196；GAP-25/GL-11j 批 125：整数 match 分派 4 O 级）**：M1 `match 2`→**30**；M2 `match -1`→**7**；M3 1..=15 取模分派→**53**；M4 10 臂→**8**；M5 `match x*2`→**2**；M6 `_` 兜底→**42**；M7 bool match（带 `_`）→**11**；M8 函数内 match 循环→**132**；M9 嵌套 match→**3**（9 形×4 O 级、stderr 空）；记录：负字面量模式、取模分派、10 臂、表达式 scrutinee、bool match（须 `_`）、嵌套 match 可用；限制：bool match 无 `_` → E-MATCH-NON-EXHAUSTIVE；元组模式 `(a,b) =>` → E-PARSE-TOKEN",
+      "新 `miscompile_probes::b17_r37_match_dispatch_opt_levels`；`miscompile_probes` 141→**142/142**；探针 `b17r37/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2067→**2068**；矩阵 129 行不变"
     ]
   },
   "rows": [
