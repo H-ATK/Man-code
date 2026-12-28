@@ -1,0 +1,61 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Counter {
+    n: i64
+}
+impl Counter {
+    fn get(&self) i64 {
+        return self.n
+    }
+    fn add(&mut self, d: i64) {
+        self.n = self.n + d
+    }
+    fn add2(&mut self, d: i64) {
+        self.add(d)
+        self.add(d)
+    }
+    fn with(&self, x: i64) Counter {
+        return Counter(self.n + x)
+    }
+    fn twice(&self) i64 {
+        return self.get() + self.get()
+    }
+    fn plus(&self, other: Counter) i64 {
+        return self.n + other.n
+    }
+}
+struct Buf {
+    v: Vec<i64>
+}
+impl Buf {
+    fn push(&mut self, x: i64) {
+        vec_push(self.v, x)
+    }
+    fn sum(&self) i64 {
+        let mut s: i64 = 0i64
+        for x in self.v {
+            s = s + x
+        }
+        return s
+    }
+}
+struct Pair {
+    a: i64,
+    b: i64
+}
+impl Pair {
+    fn prod(&self) i64 {
+        return self.a * self.b
+    }
+    fn swap(&mut self) {
+        let t: i64 = self.a
+        self.a = self.b
+        self.b = t
+    }
+}
+fn main() i64 {
+    let p: Pair = Pair(2i64, 3i64)
+    return p.prod()
+}

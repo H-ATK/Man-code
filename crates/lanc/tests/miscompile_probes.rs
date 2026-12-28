@@ -3517,3 +3517,42 @@ fn b15_r11_closures_advanced_opt_levels() {
         cases.len()
     );
 }
+
+/// B15-R12（B15 第十二轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 59；方法组合 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r12；exit code=返回值低 8 位）：
+/// M1 &mut self 调另一方法→**7**；M2 with→**15**；M3 twice→**42**；M4 Buf(Vec) push/sum→**14**；M5 add+with→**24**；
+/// M6 链式 with→**103**；M7 plus(other)→**17**；M8 Pair(2,3).prod→**6**；M11 Pair swap→**92**。
+/// 记录（不支持）：递归 `Box<List>`/`Box<Tree>`（Box<T> 元素不能含 Box/引用等 → E-UNSUPPORTED）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r12_method_composition_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r12/M1_add2.man", 7),
+        ("b15r12/M2_with.man", 15),
+        ("b15r12/M3_twice.man", 42),
+        ("b15r12/M4_buf.man", 14),
+        ("b15r12/M5_add_returns_struct.man", 24),
+        ("b15r12/M6_nested_method_self.man", 103),
+        ("b15r12/M7_plus_other.man", 17),
+        ("b15r12/M8_pair_prod.man", 6),
+        ("b15r12/M11_pair_swap.man", 92),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：方法组合运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B15_BATCH59_METHOD_COMPOSITION cases={} opt_levels=4",
+        cases.len()
+    );
+}
