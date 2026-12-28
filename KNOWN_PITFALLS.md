@@ -159,6 +159,19 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-456（B17-R3，GAP-25/GL-11j 批 92：struct 持 Vec 字段 + 方法操作 4 O 级；**CI：B16-R1 success（B16 success 1 轮）**；B17 3/40）
+- **报告** `docs/l9.5/b17-r3-vec-field-methods-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r3/`（9 `.man` + README）；新 `miscompile_probes::b17_r3_vec_field_methods_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：B1 add×3 total→6；B2 len→2；B3 first+10→17；B4 has→1；B5 loop add→10；B6 vec_sort first→1；B8 `self.add(x)`×2→10；B9 方法内 `vec_pop`→18；B10 `vec_truncate(items,0u64)`→5。
+- **可用**：`struct Bag { items: Vec<i64> }`；`impl` 方法内 `vec_push(self.items,x)`、`vec_len(self.items) as i64`、`for x in self.items`、`self.items[0]`、`vec_contains(self.items,x)`、`vec_sort(self.items)`、`vec_truncate(self.items,0u64)`；方法内调另一 `self` 方法（`self.add(x)`）。
+- **签名/类型记录**：**`vec_pop(v)` 返回元素类型 `T`**（`Vec<i64>` → i64；W3 的 `Vec<Option<i64>>` 得 `Option<i64>` 亦是元素类型，非 Option 包装）→ `let x: i64 = vec_pop(self.items)`；`vec_truncate(v, u64)`。
+- **矩阵**：JSON `summary.r163` + MD `批 92`；行数 129 不变；`miscompile_probes` 107→**108/108**；tests 2033→**2034**；evidence OK（131/2038/6/2032/2034）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 21:58:24–22:00:26）**：**B16-R1 `663a30df` → success**（run 52305040587；~29min）→ B16 success 1 轮；B15 success 33 轮；failure 保留 R10–R14/R35主/R25–27 att1；in_progress B16-R2–R6、B17-R1；**B17-R2（838c725a/9ad4d08a）与 D424 `2a351e47` 暂无 workflow run（head_sha 查询为空）**——待回填；R1/R6/R10/R22/R36/R39/R40 skip。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/3；不称 clean。
+- 状态：**B17 3/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **D423/D424**：B17 40/40 后主线停手、不自动开 B18（Lead 派新 AI 接 B18）。
+- 下一步：回填 CI（B16-R2–R6、B17-R1–R3）；锁窗口全量门；GL-11j 批 93+；SL-2；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r3/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r3-vec-field-methods-opt-levels-2026-12-29.md`、B17 台账 R3、P-456、21 §690。
+
 ## P-455（B17-R2，GAP-25/GL-11j 批 91：struct 方法组合 4 O 级；**CI：B15-R38 success → B15 success 33 轮**；**D423：B17 40/40 后主线停手、不自动开 B18**；B17 2/40）
 - **报告** `docs/l9.5/b17-r2-method-combos-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r2/`（9 `.man` + README）；新 `miscompile_probes::b17_r2_method_combos_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：M1 inc×3→3；M2 inc+add→16；M3 方法内 `self.inc()`×2→5；M4 is_even→1；M5 pair→36；M6 while 内 inc→5；M7 add 两次 ×2→18；M8 `doubled()`→10；M9 两实例→14。

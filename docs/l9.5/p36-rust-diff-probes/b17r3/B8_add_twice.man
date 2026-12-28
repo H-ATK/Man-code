@@ -1,0 +1,36 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Bag {
+    items: Vec<i64>
+}
+impl Bag {
+    fn add(&mut self, x: i64) {
+        vec_push(self.items, x)
+    }
+    fn total(&self) i64 {
+        let mut s: i64 = 0i64
+        for x in self.items {
+            s = s + x
+        }
+        return s
+    }
+    fn add_twice(&mut self, x: i64) {
+        self.add(x)
+        self.add(x)
+    }
+    fn pop_val(&mut self) i64 {
+        let x: i64 = vec_pop(self.items)
+        return x
+    }
+    fn clear(&mut self) {
+        vec_truncate(self.items, 0u64)
+    }
+}
+fn main() i64 {
+    let mut b: Bag = Bag(vec_new())
+    b.add_twice(4i64)
+    b.add_twice(1i64)
+    return b.total()
+}

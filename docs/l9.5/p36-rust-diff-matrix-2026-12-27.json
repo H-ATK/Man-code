@@ -738,6 +738,10 @@
     "r162": [
       "**B17-R2（R162；GAP-25/GL-11j 批 91：struct 方法组合 4 O 级）**：M1 inc×3→**3**；M2 inc+add→**16**；M3 方法内 self.inc()×2→**5**；M4 is_even→**1**；M5 pair→**36**；M6 while 内 inc→**5**；M7 add 两次 ×2→**18**；M8 doubled()→**10**；M9 两实例→**14**（9 形×4 O 级、stderr 空）；记录：`impl` 方法体内调用 `self.inc()`/`self.get()` 可用；多实例独立状态",
       "新 `miscompile_probes::b17_r2_method_combos_opt_levels`；`miscompile_probes` 106→**107/107**；探针 `b17r2/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2032→**2033**；矩阵 129 行不变"
+    ],
+    "r163": [
+      "**B17-R3（R163；GAP-25/GL-11j 批 92：struct 持 Vec 字段 + 方法操作 4 O 级）**：B1 add×3 total→**6**；B2 len→**2**；B3 first+10→**17**；B4 has→**1**；B5 loop add→**10**；B6 vec_sort first→**1**；B8 self.add×2→**10**；B9 方法内 vec_pop→**18**；B10 vec_truncate 清空→**5**（9 形×4 O 级、stderr 空）；记录：struct 持 Vec<i64> + impl 方法内 vec_push/vec_len/for/索引/vec_contains/vec_sort/vec_truncate；`vec_pop` 返回元素类型 T；vec_truncate 第二参 u64",
+      "新 `miscompile_probes::b17_r3_vec_field_methods_opt_levels`；`miscompile_probes` 107→**108/108**；探针 `b17r3/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2033→**2034**；矩阵 129 行不变"
     ]
   },
   "rows": [

@@ -1,0 +1,34 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Bag {
+    items: Vec<i64>
+}
+impl Bag {
+    fn add(&mut self, x: i64) {
+        vec_push(self.items, x)
+    }
+    fn total(&self) i64 {
+        let mut s: i64 = 0i64
+        for x in self.items {
+            s = s + x
+        }
+        return s
+    }
+    fn len(&self) i64 {
+        return vec_len(self.items) as i64
+    }
+    fn first(&self) i64 {
+        return self.items[0]
+    }
+    fn has(&self, x: i64) bool {
+        return vec_contains(self.items, x)
+    }
+}
+fn main() i64 {
+    let mut b: Bag = Bag(vec_new())
+    b.add(7i64)
+    b.add(8i64)
+    return b.first() + 10i64
+}

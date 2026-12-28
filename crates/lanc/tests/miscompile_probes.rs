@@ -4782,3 +4782,43 @@ fn b17_r2_method_combos_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R3（B17 第三轮；GAP-25/GL-11j 错编译检测体系化（批 92；struct 持 Vec 字段 + 方法操作 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r3；exit code=返回值低 8 位）：
+/// B1 add×3 total→**6**；B2 len→**2**；B3 first+10→**17**；B4 has→**1**；B5 loop add→**10**；
+/// B6 vec_sort first→**1**；B8 self.add×2→**10**；B9 方法内 vec_pop→**18**；B10 vec_truncate 清空→**5**。
+/// 记录：struct 持 Vec<i64> 字段 + impl 方法内 vec_push/vec_len/for/索引/vec_contains/vec_sort/vec_truncate 可用；
+/// `vec_pop` 返回元素类型 T（Vec<i64> → i64）；vec_truncate 第二参 u64。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r3_vec_field_methods_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r3/B1_add_total.man", 6),
+        ("b17r3/B2_len.man", 2),
+        ("b17r3/B3_first.man", 17),
+        ("b17r3/B4_has.man", 1),
+        ("b17r3/B5_loop_add.man", 10),
+        ("b17r3/B6_sort_first.man", 1),
+        ("b17r3/B8_add_twice.man", 10),
+        ("b17r3/B9_pop_val.man", 18),
+        ("b17r3/B10_clear.man", 5),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：struct 持 Vec 字段运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH92_VEC_FIELD_METHODS cases={} opt_levels=4",
+        cases.len()
+    );
+}
