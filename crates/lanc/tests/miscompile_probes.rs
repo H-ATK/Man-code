@@ -10457,3 +10457,40 @@ fn b20_r32_constraint_backtracking_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R33（B20 第三十三轮；GAP-25/GL-11j 错编译检测体系化（批 238；布隆过滤器与位集（位集测试/位集并交差/布隆过滤误报/计数布隆删除/popcount 总和/掩码子集/64 位布隆误报/位图去重/Jaccard） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r33；exit code=返回值低 8 位）：
+/// B1 `位集 {0,2,4,6,8,10,12,14}：计数 8、test4=1、test5=0 → 810%256=42`→**42**；B2 `位集 A={0,1,3,5,7}、B={1,2,3,4,8}：交 2、并 8、异或 6、差 3 → 2863%256=47`→**47**；B3 `布隆（m=32,k=3）插 10/20/30/40/50；查 7 个：命中 4（含 1、8 误报 2）→ 42`→**42**；B4 `计数布隆：加 10/20/30、删 10 → has(10)=0、has(20)=1、has(30)=1 → 11`→**11**；B5 `0..127 的 popcount 总和 → 448 → %256=192`→**192**；B6 `掩码 45(101101) 置位 0/2/3/5：4 位、下标和 10 → 50`→**50**；B7 `64 位布隆（k=2）插 1..8；查 1..20 命中 9（含误报 12）→ 91`→**91**；B8 `位图去重 [3,1,4,1,5,9,2,6,5,3] → 7 个不同、10 输入 → 80`→**80**；B9 `Jaccard：|A∩B|=2、|A∪B|=8 → 2*100/8=25`→**25**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r33_bloom_filters_bitsets_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r33/B1_bitset_basic.man", 42),
+        ("b20r33/B2_bitset_ops.man", 47),
+        ("b20r33/B3_bloom_fp.man", 42),
+        ("b20r33/B4_counting_bloom.man", 11),
+        ("b20r33/B5_popcount_total.man", 192),
+        ("b20r33/B6_mask_bits.man", 50),
+        ("b20r33/B7_bloom64.man", 91),
+        ("b20r33/B8_bitset_dedupe.man", 80),
+        ("b20r33/B9_jaccard.man", 25),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：布隆过滤器与位集运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH238_BLOOM_FILTERS_BITSETS cases={} opt_levels=4",
+        cases.len()
+    );
+}

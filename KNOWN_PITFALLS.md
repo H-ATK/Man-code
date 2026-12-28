@@ -1361,6 +1361,17 @@
 - **B20 进度**：**B20 32/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r32/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r32-constraint-backtracking-opt-levels-2026-12-29.md`、B20 台账 R32、P-604、21 §839。
 
+## P-605（B20-R33，GAP-25/GL-11j 批 238：布隆过滤器与位集（位集测试/位集并交差/布隆过滤误报/计数布隆删除/popcount 总和/掩码子集/64 位布隆误报/位图去重/Jaccard） 4 O 级；B20 33/40）
+- **报告** `docs/l9.5/b20-r33-bloom-filters-bitsets-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b20r33/`（9 `.man` + README）；新 `miscompile_probes::b20_r33_bloom_filters_bitsets_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：B1→42；B2→47；B3→42；B4→11；B5→192；B6→50；B7→91；B8→80；B9→25。
+- **可用**：`bits | (1<<i)` 位集、`(bits>>i)&1` 测试；并/交/异或/差 `a^(a&b)` + popcount；布隆 3 哈希 `x%m`、`(x*7+3)%m`、`(x*13+5)%m` 置位；含误报查询（真值表比对计 FP）；计数布隆 `[i64;m]` 增删 + 全计数>0 判存在；popcount 求和；掩码取位（`(m>>i)&1`）；64 位布隆 2 哈希；位图去重计数；Jaccard `|∩|*100/|∪|`
+- **注意**：位宽 ≤64（i64）；m=32/64；未测多字位集/动态扩容；未测多重集计数溢出；布隆误报为确定性样例（非概率统计）；未测实际误报率估计公式；输入写死
+- **矩阵**：JSON `summary.r309` + MD `批 238`；行数 129 不变；`miscompile_probes` **255/255**（254→255）；tests 2180→**2181**；evidence OK（131/2185/6/2179/2181）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 07:25–07:25）**：**B20**：success 21 轮（R1–R19、R21–R22）；in_progress/queued R20、R23–R33；**B19**：success 39 轮（R1–R39）；R40 skip；**B18**：success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B20 不重开 P0/IR。
+- **B20 进度**：**B20 33/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r33/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r33-bloom-filters-bitsets-opt-levels-2026-12-29.md`、B20 台账 R33、P-605、21 §840。
+
 ## P-572（B19-R40 终稿，2026-12-29：**B19 40/40 收口**；GL-11j 批 167–205；停手报 Lead、不自行开 B20）
 - **终稿** `docs/l9.5/b19-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b19.md`（R1–R40）。
 - **B19 实绩**：R1–R40（39 批测轮 批 167–205 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b19r1–b19r39）；`miscompile_probes` 183→**222/222**（+39 个 b19 `#[test]`）；tests 2109→**2148**；矩阵 summary 202→276（r238–r276）/MD 批 149→205、行 129 不变；evidence 131/2152/6/2146/2148；P-533…P-571 + P-572；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。

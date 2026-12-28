@@ -1,0 +1,50 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn has(bits: i64, x: i64) i64 {
+    let h1: i64 = x % 32i64
+    let h2: i64 = (x * 7i64 + 3i64) % 32i64
+    let h3: i64 = (x * 13i64 + 5i64) % 32i64
+    if ((bits >> h1) & 1i64) == 1i64 && ((bits >> h2) & 1i64) == 1i64 && ((bits >> h3) & 1i64) == 1i64 {
+        return 1i64
+    }
+    return 0i64
+}
+fn inset(x: i64) i64 {
+    let ins: [i64; 5] = [10i64, 20i64, 30i64, 40i64, 50i64]
+    let mut i: usize = 0usize
+    while i < 5usize {
+        if ins[i] == x {
+            return 1i64
+        }
+        i = i + 1usize
+    }
+    return 0i64
+}
+fn main() i64 {
+    let ins: [i64; 5] = [10i64, 20i64, 30i64, 40i64, 50i64]
+    let mut bits: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 5usize {
+        let x: i64 = ins[i]
+        bits = bits | (1i64 << (x % 32i64))
+        bits = bits | (1i64 << ((x * 7i64 + 3i64) % 32i64))
+        bits = bits | (1i64 << ((x * 13i64 + 5i64) % 32i64))
+        i = i + 1usize
+    }
+    let q: [i64; 7] = [10i64, 20i64, 60i64, 70i64, 100i64, 1i64, 8i64]
+    let mut pos: i64 = 0i64
+    let mut fp: i64 = 0i64
+    i = 0usize
+    while i < 7usize {
+        if has(bits, q[i]) == 1i64 {
+            pos = pos + 1i64
+            if inset(q[i]) == 0i64 {
+                fp = fp + 1i64
+            }
+        }
+        i = i + 1usize
+    }
+    return pos * 10i64 + fp
+}

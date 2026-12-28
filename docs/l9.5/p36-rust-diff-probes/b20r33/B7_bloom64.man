@@ -1,0 +1,30 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn has(bits: i64, x: i64) i64 {
+    let h1: i64 = x % 64i64
+    let h2: i64 = (x * 5i64 + 7i64) % 64i64
+    if ((bits >> h1) & 1i64) == 1i64 && ((bits >> h2) & 1i64) == 1i64 {
+        return 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let mut bits: i64 = 0i64
+    let mut x: i64 = 1i64
+    while x <= 8i64 {
+        bits = bits | (1i64 << (x % 64i64))
+        bits = bits | (1i64 << ((x * 5i64 + 7i64) % 64i64))
+        x = x + 1i64
+    }
+    let mut pos: i64 = 0i64
+    x = 1i64
+    while x <= 20i64 {
+        if has(bits, x) == 1i64 {
+            pos = pos + 1i64
+        }
+        x = x + 1i64
+    }
+    return pos * 10i64 + (pos - 8i64)
+}

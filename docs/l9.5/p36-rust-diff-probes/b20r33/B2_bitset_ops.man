@@ -1,0 +1,27 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn pc(x: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut b: i64 = 0i64
+    while b < 16i64 {
+        c = c + ((x >> b) & 1i64)
+        b = b + 1i64
+    }
+    return c
+}
+fn main() i64 {
+    let mut a: i64 = 0i64
+    let mut b: i64 = 0i64
+    let sa: [i64; 5] = [0i64, 1i64, 3i64, 5i64, 7i64]
+    let sb: [i64; 5] = [1i64, 2i64, 3i64, 4i64, 8i64]
+    let mut i: usize = 0usize
+    while i < 5usize {
+        a = a | (1i64 << sa[i])
+        b = b | (1i64 << sb[i])
+        i = i + 1usize
+    }
+    let diff: i64 = a ^ (a & b)
+    return pc(a & b) * 1000i64 + pc(a | b) * 100i64 + pc(a ^ b) * 10i64 + pc(diff)
+}

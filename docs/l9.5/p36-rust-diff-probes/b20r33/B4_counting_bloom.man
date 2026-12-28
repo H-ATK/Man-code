@@ -1,0 +1,28 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn cadd(c: &mut [i64], x: i64) {
+    c[(x % 32i64) as usize] = c[(x % 32i64) as usize] + 1i64
+    c[((x * 7i64 + 3i64) % 32i64) as usize] = c[((x * 7i64 + 3i64) % 32i64) as usize] + 1i64
+    c[((x * 13i64 + 5i64) % 32i64) as usize] = c[((x * 13i64 + 5i64) % 32i64) as usize] + 1i64
+}
+fn csub(c: &mut [i64], x: i64) {
+    c[(x % 32i64) as usize] = c[(x % 32i64) as usize] - 1i64
+    c[((x * 7i64 + 3i64) % 32i64) as usize] = c[((x * 7i64 + 3i64) % 32i64) as usize] - 1i64
+    c[((x * 13i64 + 5i64) % 32i64) as usize] = c[((x * 13i64 + 5i64) % 32i64) as usize] - 1i64
+}
+fn chas(c: &[i64], x: i64) i64 {
+    if c[(x % 32i64) as usize] > 0i64 && c[((x * 7i64 + 3i64) % 32i64) as usize] > 0i64 && c[((x * 13i64 + 5i64) % 32i64) as usize] > 0i64 {
+        return 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let mut c: [i64; 32] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    cadd(&mut c, 10i64)
+    cadd(&mut c, 20i64)
+    cadd(&mut c, 30i64)
+    csub(&mut c, 10i64)
+    return chas(&c, 10i64) * 100i64 + chas(&c, 20i64) * 10i64 + chas(&c, 30i64)
+}
