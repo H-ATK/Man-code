@@ -1,0 +1,21 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn inorder(t: &[i64], i: usize, out: &mut Vec<i64>) {
+    if i >= 8usize {
+        return
+    }
+    inorder(t, 2usize * i, out)
+    vec_push(out, t[i])
+    inorder(t, 2usize * i + 1usize, out)
+}
+fn main() i64 {
+    let t: [i64; 8] = [0i64, 5i64, 3i64, 8i64, 1i64, 4i64, 7i64, 9i64]
+    let mut out: Vec<i64> = vec_new()
+    inorder(&t, 1usize, &mut out)
+    if vec_len(out) != 7usize {
+        return 99i64
+    }
+    return out[6usize] * 10i64 + out[0usize]
+}

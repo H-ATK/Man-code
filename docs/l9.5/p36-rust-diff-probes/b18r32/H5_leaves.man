@@ -1,0 +1,17 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn leaves(t: &[i64], i: usize) i64 {
+    if i >= 8usize {
+        return 0i64
+    }
+    if 2usize * i >= 8usize {
+        return 1i64
+    }
+    return leaves(t, 2usize * i) + leaves(t, 2usize * i + 1usize)
+}
+fn main() i64 {
+    let t: [i64; 8] = [0i64, 5i64, 3i64, 8i64, 1i64, 4i64, 7i64, 9i64]
+    return leaves(&t, 1usize)
+}

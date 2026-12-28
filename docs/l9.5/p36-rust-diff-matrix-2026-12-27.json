@@ -1006,6 +1006,10 @@
     "r229": [
       "**B18-R31（R229；GAP-25/GL-11j 批 158：结构体值语义：嵌套 struct/Option/Result 字段/Vec<Pt>/嵌套 &mut self/按值传参）**：G1→19；G2→9；G3→12；G4→13；G5→34；G6→17；G7→10；G8→46；G9→12（9 形×4 O 级、stderr 空）；记录：**struct 值语义（拷贝）**：`let mut b = a; b.x = 9` 不影响 a；按值传 struct 返回新 struct；嵌套 struct 字段读写 `o.i.x`；`&mut self` 经嵌套字段 `o.i.shift(...)`；`Option<i64>`/`Result<i64,i64>` 作 struct 字段并 match（字段移动）；`Option<Pt>` / `Result<Pt,i64>` 泛型载荷 struct + match；`Vec<Pt>` 元素 for-in；struct 方法 `fn shift(&mut self, dx, dy)`；限制：struct 字段 match 为 move 语义（未在 match 后再用该字段）；未测 Copy 派生/显式 derive；值语义按语言默认；未测 struct 数组字段之外的自引用",
       "新 `miscompile_probes::b18_r31_struct_semantics_opt_levels`；`miscompile_probes` 174→**175/175**；探针 `b18r31/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2100→**2101**；矩阵 129 行不变"
+    ],
+    "r230": [
+      "**B18-R32（R230；GAP-25/GL-11j 批 159：递归数据结构（堆式数组二叉树/BST 搜索/最小堆 heapify+提取））**：H1→37；H2→91；H3→58；H4→3；H5→4；H6→7；H7→21；H8→8；H9→22（9 形×4 O 级、stderr 空）；记录：堆式数组树 `[i64;8]`（i 的子 2i/2i+1；`i>=8` 空）；**递归函数收 `t: &[i64]`、`i: usize`、`out: &mut Vec<i64>`**（`&t` 传切片）；递归中序/前序往 `&mut Vec<i64>` push；递归树高/叶子/节点/最大路径；BST 迭代搜索（`x<t[i]` 走 2i）及深度；最小堆 `sift-down`（`l<=size` 边界）+ heapify 循环 + 提取 3 次；限制：树节点数固定 7（堆式数组 `[i64;8]`）；未测超深递归栈；BST 搜索假设 5/3/8/1/4/7/9 的堆式 BST 形状；最小堆用 1-indexed 数组；h[0] 占位",
+      "新 `miscompile_probes::b18_r32_tree_recursion_opt_levels`；`miscompile_probes` 175→**176/176**；探针 `b18r32/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2101→**2102**；矩阵 129 行不变"
     ]
   },
   "rows": [

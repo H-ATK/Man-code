@@ -1,0 +1,64 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut h: [i64; 8] = [0i64, 5i64, 3i64, 8i64, 1i64, 4i64, 7i64, 9i64]
+    let mut size: i64 = 7i64
+    let mut hi: i64 = 3i64
+    while hi >= 1i64 {
+        let mut i: i64 = hi
+        let mut go: bool = true
+        while go {
+            let mut sm: i64 = i
+            let l: i64 = 2i64 * i
+            let r: i64 = l + 1i64
+            if l <= size && h[l as usize] < h[sm as usize] {
+                sm = l
+            }
+            if r <= size && h[r as usize] < h[sm as usize] {
+                sm = r
+            }
+            if sm == i {
+                go = false
+            } else {
+                let t: i64 = h[i as usize]
+                h[i as usize] = h[sm as usize]
+                h[sm as usize] = t
+                i = sm
+            }
+        }
+        hi = hi - 1i64
+    }
+    let mut sum: i64 = 0i64
+    let mut k: i64 = 0i64
+    while k < 3i64 {
+        let mn: i64 = h[1usize]
+        sum = sum + mn
+        h[1usize] = h[size as usize]
+        size = size - 1i64
+        let mut i: i64 = 1i64
+        let mut go: bool = true
+        while go {
+            let mut sm: i64 = i
+            let l: i64 = 2i64 * i
+            let r: i64 = l + 1i64
+            if l <= size && h[l as usize] < h[sm as usize] {
+                sm = l
+            }
+            if r <= size && h[r as usize] < h[sm as usize] {
+                sm = r
+            }
+            if sm == i {
+                go = false
+            } else {
+                let t: i64 = h[i as usize]
+                h[i as usize] = h[sm as usize]
+                h[sm as usize] = t
+                i = sm
+            }
+        }
+        k = k + 1i64
+    }
+    return sum
+}

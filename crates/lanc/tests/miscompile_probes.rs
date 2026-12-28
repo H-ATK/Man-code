@@ -7507,3 +7507,44 @@ fn b18_r31_struct_semantics_opt_levels() {
         cases.len()
     );
 }
+
+/// B18-R32（B18 第三十二轮；GAP-25/GL-11j 错编译检测体系化（批 159；递归数据结构：堆式数组二叉树/BST/最小堆 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r32；exit code=返回值低 8 位）：
+/// 堆式数组树 `[0,5,3,8,1,4,7,9]`（i 的子 2i/2i+1）：H1 节点和→**37**；H2 递归中序（`&mut Vec<i64>` 输出）→out[6]*10+out[0]=**91**；
+/// H3 递归前序→out[0]*10+out[4]=**58**；H4 递归树高→**3**；H5 叶子数→**4**；H6 节点数→**7**；
+/// H7 BST 搜索深度：depth(7)*10+depth(3)=**21**；H8 最小堆 heapify + 提取 3 次（1+3+4）→**8**；H9 最大根叶路径和（5+8+9）→**22**。
+/// 记录：**递归函数收 `t: &[i64]`、`i: usize` 与 `out: &mut Vec<i64>`**（`&t` 传切片）；`2*i`/`2*i+1` 堆式索引；
+/// 递归树高/叶子/节点/最大路径；BST 迭代搜索；最小堆 `sift-down`（`l<=size` 边界）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r32_tree_recursion_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r32/H1_tree_sum.man", 37),
+        ("b18r32/H2_inorder.man", 91),
+        ("b18r32/H3_preorder.man", 58),
+        ("b18r32/H4_height.man", 3),
+        ("b18r32/H5_leaves.man", 4),
+        ("b18r32/H6_count_nodes.man", 7),
+        ("b18r32/H7_bst_search_depth.man", 21),
+        ("b18r32/H8_min_heap_extract.man", 8),
+        ("b18r32/H9_max_root_leaf.man", 22),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：递归树/堆运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B18_BATCH159_TREE_RECURSION cases={} opt_levels=4",
+        cases.len()
+    );
+}
