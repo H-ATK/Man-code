@@ -1126,9 +1126,10 @@ fn gl04c_m1_call_once_aggregate() {
 /// GL-04c M1 第十一刀（B14-R27；task-147）：**init 调用图效果检查（OC-2/OC-3）**实现于 `l-mir/verify.rs`：
 /// 对每个 `Rvalue::CallOnce { init }` 站点，复用 ISR 效果事实检查 init **直接调用图**：禁 `spin_lock`/`call_once`/print/format/分配内建（Rvalue allowlist 外一律视为副作用）、分配/释放（alloc/free/Drop 堆类型）、`#[blocking]`/阻塞、临界区、间接调用/闭包/fn 指针/dyn、未知外部/库函数/extern、`static mut`/非原子可变静态；`static mut AtomicU64` 原子允许（仅 README/OC：可读 immutable static/原子）。
 /// 正例：`init → helper → helper2`（纯计算）→ `call_once` 得 7，`--run` exit 0。
-/// 负例（均 `E-UNSUPPORTED`「init `init` 违反 OC-2/OC-3 效果约束」）：helper 内 `spin_lock`；helper 内 `box_new`；helper 为 `#[blocking]`；`init→helper→helper2`（传递 `spin_lock`）；helper 内 `call_once`（重入禁）。
+/// 负例（均 `E-UNSUPPORTED`「init `init` 违反 OC-2/OC-3 效果约束」）：helper 内 `spin_lock`；helper 内 `box_new`；helper 为 `#[blocking]`；`init→helper→helper2`（传递 `spin_lock`）；helper 内 `call_once`（重入禁）；**R32 补**：helper 内 `format`；helper 内 `print`；helper 读 `static mut`（`*COUNT`）；helper 经 fn 指针间接调用（`let f = h2; f()`）。
+/// 正例（R32）：init 读 immutable static（`static K: u64 = 5u64; return *K`）→ 5、`--run` exit 0（OC-3 允许只读 immutable static）。
 /// 另：`drop_glue_allocs` 把 SpinLock/Once/SpinGuard 视为不分配（drop 为空/release；不计 alloc 效果）。
-/// 未做：print/format/CS/static mut 的单独负例（分类已含）；once_get（缺 Option）；ISR/CS；不关闭 GL-04c；不称安全；不新开 IR/P0；不预判 v57。
+/// 未做：CS 单独负例未测（分类在 `critical_section_usage`）；once_get（缺 Option）；ISR/CS；不关闭 GL-04c；不称安全；不新开 IR/P0；不预判 v57。
 #[test]
 fn gl04c_m1_call_once_init_effects() {
     let hdr = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic O: Once<u64> = once_new()\nstatic L: SpinLock<u64> = spin_new(0u64)\n";
@@ -1139,6 +1140,17 @@ fn gl04c_m1_call_once_init_effects() {
     let src = source("gl04c_m1_call_once_init_effects_ok.man", &ok_src);
     let (ok, stderr) = compile(&["--run"], &src);
     assert!(ok, "init→纯 helper 链应可 --run（7，exit 0）：{stderr}");
+
+    // 正例（R32）：init 读 immutable static（OC-3 允许）→ a=5，--run exit 0
+    let imm_src = format!(
+        "{hdr}static K: u64 = 5u64\nfn init() u64 {{\n    return *K\n}}\nfn main() i64 {{\n    let a: u64 = call_once(&*O, init)\n    if a != 5u64 {{ return 1i64 }}\n    return 0i64\n}}\n"
+    );
+    let imm = source("gl04c_m1_call_once_init_effects_imm_static.man", &imm_src);
+    let (ok, stderr) = compile(&["--run"], &imm);
+    assert!(
+        ok,
+        "init 读 immutable static（*K=5）应可 --run（exit 0）：{stderr}"
+    );
 
     let bad_cases: &[(&str, &str)] = &[
         (
@@ -1160,6 +1172,23 @@ fn gl04c_m1_call_once_init_effects() {
         (
             "gl04c_m1_init_effect_reentry.man",
             "fn helper() u64 {\n    let x: u64 = call_once(&*O, init2)\n    return x\n}\nfn init2() u64 {\n    return 9u64\n}\nfn init() u64 {\n    return helper()\n}\nfn main() i64 {\n    let a: u64 = call_once(&*O, init)\n    return 0i64\n}\n",
+        ),
+        // R32（B14）：print / format / static mut / 间接调用（fn 指针）——OC-3 分类补测
+        (
+            "gl04c_m1_init_effect_format.man",
+            "fn helper() u64 {\n    let x: i64 = 3i64\n    let s: String = format(\"x=@x\")\n    let n: usize = string_len(s)\n    return n as u64\n}\nfn init() u64 {\n    return helper()\n}\nfn main() i64 {\n    let a: u64 = call_once(&*O, init)\n    return 0i64\n}\n",
+        ),
+        (
+            "gl04c_m1_init_effect_print.man",
+            "fn helper() u64 {\n    let x: i64 = 3i64\n    print(\"x=@x\")\n    return 7u64\n}\nfn init() u64 {\n    return helper()\n}\nfn main() i64 {\n    let a: u64 = call_once(&*O, init)\n    return 0i64\n}\n",
+        ),
+        (
+            "gl04c_m1_init_effect_static_mut.man",
+            "static mut COUNT: u64 = 0u64\nfn helper() u64 {\n    unsafe {\n        return *COUNT\n    }\n}\nfn init() u64 {\n    return helper()\n}\nfn main() i64 {\n    let a: u64 = call_once(&*O, init)\n    return 0i64\n}\n",
+        ),
+        (
+            "gl04c_m1_init_effect_indirect.man",
+            "fn h2() u64 {\n    return 7u64\n}\nfn helper() u64 {\n    let f = h2\n    return f()\n}\nfn init() u64 {\n    return helper()\n}\nfn main() i64 {\n    let a: u64 = call_once(&*O, init)\n    return 0i64\n}\n",
         ),
     ];
     for (name, body) in bad_cases {

@@ -313,3 +313,13 @@
 - CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R30 in_progress；R31 待回填；门：锁 busy → 全量门未跑；不称 clean。
 - 状态：**B14 31/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B14-R32+）：回填 R27–R31 CI；once_get/Option 决策；多核/QEMU 真竞争验证；OC-5/6/7 单测；锁窗口全量门；交 Lead 独立 verify。
+| B14-R32 | 2026-12-29 | **task-147 GL-04c M1 第十六刀：OC-3 效果分类负例补测 + immutable static 正例（test-only）**：`b14-r32-gl04c-m1-oc3-negatives-2026-12-28.md`——extend `const_static::gl04c_m1_call_once_init_effects`：+4 负例（helper 内 `format`；helper 内 `print`；helper 读 `static mut` `*COUNT`；helper 经 fn 指针 `let f=h2; f()` 间接调用）均 E-UNSUPPORTED OC-2/OC-3；+1 正例 init 读 immutable static（`static K: u64 = 5u64; return *K` → 5，--run exit 0）；const_static **21 passed**（15 M1；该测试 2 正例/9 负例）；clippy 0；contract-bi PASS；tests **1986** 不变；evidence OK（129/1990/6/1984/1986）；**未做：once_get（缺 Option）、真竞争/多核/QEMU 实测、OC-5、SL-2 一般 borrow、CS 单独负例**；**CI：R15–R26 success；R27–R31 in_progress；R32 待回填**；锁 busy 全量门未跑；不关闭 GL-04c；B14 32/40 | const_static 21 passed；clippy 0；contract-bi PASS；tests 1986；evidence OK（129/1990/6/1984/1986）；borrow 179；矩阵 129 不变；R-12 11/11 | **CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R31 in_progress；R32 本轮 push 待回填**；全量门未跑（锁 busy） | `b14-r32-gl04c-m1-oc3-negatives-2026-12-28.md` |
+
+## B14-R32（2026-12-29，B14 第三十二轮；task-147 GL-04c M1 第十六刀：OC-3 负例补测 + immutable static 正例；test-only）
+- 报告 `b14-r32-gl04c-m1-oc3-negatives-2026-12-28.md`；**test-only**：extend `gl04c_m1_call_once_init_effects`——+4 负例（format / print / static mut `*COUNT` / fn 指针间接调用 `let f=h2; f()`）均 E-UNSUPPORTED OC-2/OC-3；+1 正例 init 读 immutable static（`*K`=5，--run 0）。
+- 结果：const_static **21 passed**（15 M1；该测试 2 正例/9 负例）；clippy 0；contract-bi PASS；tests **1986** 不变；evidence OK（129/1990/6/1984/1986）；borrow 179；矩阵 129 不变；R-12 11/11。
+- 含义：R27 的 OC-3 近似分类（print/format/static mut/间接）已有负例证据；OC-3 可读 immutable static 正例已有证据。
+- **未做（M1 仍进行中；不关闭 GL-04c）**：once_get（缺 Option 类型；待 Lead）；真竞争/多核/QEMU 实测（不称多核安全）；OC-5 panic；SL-2 一般 borrow（P-384）；CS 单独负例；E-STATIC-NOT-SYNC 负例；性能数字。
+- CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R31 in_progress；R32 待回填；门：锁 busy → 全量门未跑；不称 clean；clean 0/32。
+- 状态：**B14 32/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B14-R33+）：回填 R27–R32 CI；once_get/Option 决策；多核/QEMU 真竞争验证；OC-5/6/7；锁窗口全量门；交 Lead 独立 verify。

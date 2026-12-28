@@ -159,6 +159,19 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-398（B14-R32，task-147 GL-04c M1 第十六刀：OC-3 负例补测 + immutable static 正例；test-only；B14 32/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b14-r32-gl04c-m1-oc3-negatives-2026-12-28.md`。
+- **改动（test-only）**：extend `const_static::gl04c_m1_call_once_init_effects`：
+  - +4 负例（均 E-UNSUPPORTED「init `init` 违反 OC-2/OC-3 效果约束」）：helper 内 `format("x=@x")`；helper 内 `print("x=@x")`；helper 读 `static mut COUNT`（`unsafe { return *COUNT }` → 命中「可变静态/`static mut`（COUNT）」）；helper 经 fn 指针间接调用（`let f = h2; return f()` → 命中「间接调用（函数指针）」）。
+  - +1 正例：init 读 immutable static（`static K: u64 = 5u64; fn init() u64 { return *K }`）→ `call_once` 得 5、`--run` exit 0（OC-3 允许只读 immutable static）。
+- **测试**：const_static **21 passed**（该测试 2 正例/9 负例）；clippy 0；contract-bi PASS；tests **1986** 不变；evidence OK（129/1990/6/1984/1986）
+- **含义**：R27 OC-3 近似分类（print/format/static mut/间接）已有负例证据；immutable static 正例有证据；剩 CS 单独负例/allowlist 保守。
+- **未做（M1 仍进行中；不关闭 GL-04c）**：once_get（缺 Option 类型；待 Lead）；真竞争/多核/QEMU 实测（不称多核安全）；OC-5 panic；SL-2 一般 borrow（P-384）；CS 单独负例；E-STATIC-NOT-SYNC 负例；性能数字。
+- CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R31 in_progress；R32 待回填；门：锁 busy → 全量门未跑；不称 clean；clean 0/32。
+- 状态：**B14 32/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 R27–R32 CI；once_get/Option 决策；多核/QEMU 真竞争验证；OC-5/6/7；锁窗口全量门；交 Lead 独立 verify。
+- **位置/证据**：`crates/lanc/tests/const_static.rs`、`docs/l9.5/b14-r32-gl04c-m1-oc3-negatives-2026-12-28.md`、B14 台账 R32、P-398、21 §634。
+
 ## P-397（B14-R31，task-147 GL-04c M1 第十五刀：SL-3 收紧（禁 `&*g`/`&mut *g`）+ 早返回 + M1 验收矩阵；代码轮；B14 31/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b14-r31-gl04c-m1-sl3-ref-escape-2026-12-28.md`、`gl-04c-m1-acceptance-status-2026-12-29.md`（SL-1..9 / OC-1..7 状态矩阵 v2）。
 - **改动**：`l-hir/check.rs` `UnOp::Ref|RefMut`：`&*g`/`&mut *g`（`*g` 的基为 SpinGuard 本地/已定型 SpinGuard）→ **E-UNSUPPORTED「SL-3：不允许 `&*g` / `&mut *g`（SpinGuard 内仅 `*g` copy 读写；无引用/指针逃逸）」**；**R31 前这两者 `--check` 通过（漏洞，本轮修复）**。
