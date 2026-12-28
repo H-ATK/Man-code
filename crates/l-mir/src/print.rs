@@ -185,6 +185,11 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             init.0,
             ty_name(types, *ty)
         ),
+        Rvalue::OnceGet { once, ty } => format!(
+            "once_get({}) -> {}",
+            print_operand(once, f, types),
+            ty_name(types, *ty)
+        ),
         Rvalue::SpinAcquire { ptr, ty } => format!(
             "spin_lock({}) : {}",
             print_operand(ptr, f, types),

@@ -37,3 +37,9 @@
 - 报告：`b14-r9-*`、`b14-r10-*`、`b14-r11-*`、`b14-r14-*`、`b14-r16-*`、`b14-r17-*`、`b14-r18-*`、`b14-r19-*`、`b14-r20-*`、`b14-r23-*`、`b14-r24-*`、`b14-r25-*`、`b14-r26-*`、`b14-r27-*`、`b14-r28-*`、`b14-r29-*`、`b14-r30-*`、`b14-r31-*`（docs/l9.5/，前缀 `b14-r` 或 `gl-04c-m1-`）。
 - 测试：`crates/lanc/tests/const_static.rs` 的 `gl04c_m1_*`（15 个：type_skeleton/constructors/move_borrow/spin_lock_acquire/spin_guard_write/static_nested_struct/sl2_borrow_move/sl3_guard_no_call/guard_loop_scope_and_sl6/call_once/call_once_aggregate/call_once_init_effects/isr_sl5_oc4/cs_spinlock_nesting/sl3_guard_ref_escape_and_early_return）；l-types matrix/layout；`isr_async`/`isr_shared`；const_static 21 passed；tests 1986；evidence 129/1990/6/1984/1986。
 - 设计：`gl-04c-minimal-spinlock-once-design-draft-2026-12-27.md`（v2）；spikes S1–S3（R5–R7）；R22/R31 盘点。
+
+## R33 更新（B14-R33，2026-12-29）——**`once_get` 已落；OC-2/OC-4 收口**
+- **更正**：`Option<T>` 是内建泛型枚举（`Option::Some(x)` / `Option::None`；`Option<i64>` 等既有；此前「无 Option 语言类型」判断有误）。
+- **已落**：`once_get(&ONCE) -> Option<T>`（R33；HIR `Callee::OnceGet` + `option_ty_for` 复用 `Option<T>` 同一 TyId；MIR `Rvalue::OnceGet`；emit state acquire → Some(payload)/None；标量 atomic load、聚合 fence+load）；**OC-2 once_get 项 → 已落**；**OC-4「ISR 仅 once_get 允许」→ 已落**（ISR 内 once_get `--check` 通过；call_once 仍 E-ISR-BLOCKING）；负例：init 内 once_get → OC-2/OC-3；`&O` → E-UNSUPPORTED；guard 内 → SL-3；CS 内允许。
+- **仍剩**：真竞争/多核/QEMU 实测（不称多核安全）；OC-5（panic→InProgress 未测）；SL-2 一般 borrow（P-384）；聚合 T 的 once_get 未单测（emit 有 fence 分支）；`E-STATIC-NOT-SYNC` 专门负例；性能数字；CS 单独负例。
+- **证据**：`b14-r33-gl04c-m1-once-get-2026-12-28.md`；`const_static::gl04c_m1_once_get`（5 正例/3 负例）；const_static 22 passed；tests 1987；evidence OK（129/1991/6/1985/1987）；BI Sync sha `58cd568f…`；**仍不关闭 GL-04c、不称 M1 完成/安全/多核；clean 0/33**。

@@ -736,6 +736,7 @@ fn check_rvalue(
         // GL-04c M1：spin_lock 读 ptr 操作数
         Rvalue::SpinAcquire { ptr, .. } => check_operand(ptr, dropped, f, span, report, types),
         Rvalue::CallOnce { once, .. } => check_operand(once, dropped, f, span, report, types),
+        Rvalue::OnceGet { once, .. } => check_operand(once, dropped, f, span, report, types),
         // GL-11c R25/R26：`box_new(x)` 读 `x`；R26 起非 Copy 有析构元素是 **move 进堆**（标记源移走，
         // 否则作用域末析构源 → 双 free）；纯数据元素按复制（不标记）。
         Rvalue::BoxNew { value, elem, .. } => {

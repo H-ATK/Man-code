@@ -4221,6 +4221,8 @@ impl Resolver<'_> {
                     "spin_lock" => return Callee::SpinLock,
                     // GL-04c M1：`call_once(&once, init)`（init 须直接函数项；S1）
                     "call_once" => return Callee::CallOnce,
+                    // GL-04c M1（B14-R33）：`once_get(&once) -> Option<T>`（非阻塞；ISR 允许）
+                    "once_get" => return Callee::OnceGet,
                     "shared_read" => return Callee::SharedRead,
                     "shared_write" => return Callee::SharedWrite,
                     "format" => return Callee::Format,

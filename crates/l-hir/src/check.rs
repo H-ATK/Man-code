@@ -3932,6 +3932,43 @@ impl Checker<'_> {
                             }
                         }
                     }
+                    Callee::OnceGet => {
+                        let unit_ty = self.types.unit();
+                        if args.len() != 1 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`once_get` 需要 1 个参数：`once_get(&once)`",
+                            ));
+                            return Some(unit_ty);
+                        }
+                        let at = self.infer(&mut args[0], None)?;
+                        let inner = match self.types.data(at) {
+                            TyData::Ref {
+                                mutable: false,
+                                inner,
+                            } => match self.types.data(*inner) {
+                                TyData::Once(t) => Some(*t),
+                                _ => None,
+                            },
+                            _ => None,
+                        };
+                        let Some(t) = inner else {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    args[0].span,
+                                    format!(
+                                        "`once_get` 需要 `&Once<T>`（共享借用；static 用 `once_get(&*ONCE)`），这里是 `{}`",
+                                        self.type_name(at)
+                                    ),
+                                )
+                                .with_help("本地：`once_get(&o)`；static：`once_get(&*ONCE)`（`&ONCE` 是 `&*const Once<T>`，不接受）"),
+                            );
+                            return None;
+                        };
+                        Some(option_ty_for(self.types, t))
+                    }
                     Callee::SpinLock => {
                         let unit_ty = self.types.unit();
                         if args.len() != 1 {
@@ -9023,6 +9060,21 @@ pub(crate) fn shared_value_ok(types: &TypeTable, ty: TyId, depth: u32) -> bool {
 }
 
 /// 把类型渲染成源码里能写的形状。诊断（`Checker::type_name`）与 LSP hover 共用这一份。
+/// GL-04c M1（B14-R33）：`Option<T>` 的 TyId——与 resolver `lower_generic_type` 同一（按名复用已存在；否则同形 `Some(T)/None` 定义）。
+fn option_ty_for(types: &mut TypeTable, inner: TyId) -> TyId {
+    let name = format!("Option<{}>", display_type(types, inner));
+    if let Some(t) = types.enum_named(&name) {
+        return t;
+    }
+    types.define_enum(
+        name,
+        vec![
+            ("Some".to_string(), vec![inner]),
+            ("None".to_string(), vec![]),
+        ],
+    )
+}
+
 pub fn display_type(types: &TypeTable, id: TyId) -> String {
     match types.data(id) {
         TyData::Int { signed, bits } => {

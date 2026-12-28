@@ -1342,3 +1342,91 @@ fn gl04c_m1_sl3_guard_ref_escape_and_early_return() {
         "早返回路径 guard drop→release 应 --run（两次获取不死锁；exit 0）：{stderr}"
     );
 }
+
+// ---------------------------------------------------------------- GL-04c M1（B14-R33 第十七刀；task-147）：`once_get(&ONCE) -> Option<T>`（非阻塞；OC-2/OC-4）
+/// GL-04c M1 第十七刀（B14-R33；task-147）：**`once_get(&ONCE) -> Option<T>`**（OC-2「once_get 非阻塞 Option<T>」；OC-4「ISR 仅 once_get 允许」）：
+/// HIR `Callee::OnceGet`（resolve `once_get`）；checker：1 参数 `&Once<T>`（同 call_once 借用规则；`&O` 是 `&*const Once<T>` → E-UNSUPPORTED）；返回 `Option<T>`（`option_ty_for`：按名复用 resolver 的 `Option<T>` 同一 TyId，缺则同形 `Some(T)/None` 定义）；guard 存活期被 SL-3 拒（调用）；CS 内允许；init 调用图内被 OC-2/OC-3 拒（不在 allowlist）；ISR 允许（`lock_once_usage` 不含 OnceGet → 无 E-ISR-BLOCKING）。
+/// MIR `Rvalue::OnceGet { once, ty }`（lower/dce/print/verify/borrow/move 全 arm）；emit：state `load atomic i32 acquire` → Done(2)? → `Some(payload)`（标量 `load atomic acquire` / 聚合 `fence acquire`+load）+ tag=SomeIdx：否则 `None`（tag=NoneIdx）；Option<T> 在 entry alloca 槽按 Aggregate 约定写 tag@0 / payload@offset；赋值按聚合整体搬运。
+/// 实测：`let o: Option<u64> = once_get(&*O)` 在 `call_once` 前 → None（match → 0），`call_once` 后 → Some(7)；4 O 级 exit 0；inline `match once_get(&*O)` 与 local `Once` 同。ISR 内 once_get 通过。负例：init 内 once_get（OC-2/OC-3）；`once_get(&O)`；guard 内 once_get（SL-3）。
+/// 未做：真竞争/多核/QEMU 实测；聚合 T 的 once_get 未单测（emit 有 fence+load 分支；标量已测）；不关闭 GL-04c；不称安全；不新开 IR/P0；不预判 v57。
+#[test]
+fn gl04c_m1_once_get() {
+    let hdr = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic O: Once<u64> = once_new()\nstatic O2: Once<u64> = once_new()\nstatic L: SpinLock<u64> = spin_new(0u64)\nfn init() u64 {\n    return 7u64\n}\n";
+    // 正例 1：注解 Option<u64>；call_once 前 None、后 Some(7)
+    let ok_src = format!(
+        "{hdr}fn main() i64 {{\n    let o: Option<u64> = once_get(&*O)\n    let v: u64 = match o {{\n        Option::Some(x) => x,\n        Option::None => 0u64,\n    }}\n    if v != 0u64 {{ return 1i64 }}\n    let a: u64 = call_once(&*O, init)\n    let o2: Option<u64> = once_get(&*O)\n    let v2: u64 = match o2 {{\n        Option::Some(x) => x,\n        Option::None => 0u64,\n    }}\n    if v2 != 7u64 {{ return 2i64 }}\n    if a != 7u64 {{ return 3i64 }}\n    return 0i64\n}}\n"
+    );
+    let src = source("gl04c_m1_once_get_basic.man", &ok_src);
+    let (ok, stderr) = compile(&["--run"], &src);
+    assert!(
+        ok,
+        "once_get 前 None / 后 Some(7) 应 --run（exit 0）：{stderr}"
+    );
+    let (ok, ir) = compile_stdout(&["--emit-ir"], &src);
+    assert!(ok, "once_get --emit-ir 应成功：{ir}");
+    assert!(
+        ir.contains("icmp eq i32") && ir.contains("load atomic i64"),
+        "once_get 应含 state 比较与 payload atomic load：{ir}"
+    );
+
+    // 正例 2：inline match once_get(&*O)（call_once 后）
+    let inl = format!(
+        "{hdr}fn main() i64 {{\n    let a: u64 = call_once(&*O, init)\n    let v: u64 = match once_get(&*O) {{\n        Option::Some(x) => x,\n        Option::None => 0u64,\n    }}\n    if v != 7u64 {{ return 1i64 }}\n    if a != 7u64 {{ return 2i64 }}\n    return 0i64\n}}\n"
+    );
+    let inl_src = source("gl04c_m1_once_get_inline.man", &inl);
+    let (ok, stderr) = compile(&["--run"], &inl_src);
+    assert!(ok, "inline match once_get 应 --run（exit 0）：{stderr}");
+
+    // 正例 3：local Once；call_once 前 None(99)、后 Some(7)
+    let loc = format!(
+        "{hdr}fn main() i64 {{\n    let o: Once<u64> = once_new()\n    let v: u64 = match once_get(&o) {{\n        Option::Some(x) => x,\n        Option::None => 99u64,\n    }}\n    if v != 99u64 {{ return 1i64 }}\n    let a: u64 = call_once(&o, init)\n    let v2: u64 = match once_get(&o) {{\n        Option::Some(x) => x,\n        Option::None => 0u64,\n    }}\n    if v2 != 7u64 {{ return 2i64 }}\n    if a != 7u64 {{ return 3i64 }}\n    return 0i64\n}}\n"
+    );
+    let loc_src = source("gl04c_m1_once_get_local.man", &loc);
+    let (ok, stderr) = compile(&["--run"], &loc_src);
+    assert!(ok, "local Once once_get 应 --run（exit 0）：{stderr}");
+
+    // 正例 4：ISR 内 once_get 允许（OC-4：ISR 仅 once_get）
+    let isr = format!(
+        "{hdr}#[interrupt(0)]\nfn h() {{\n    let v: u64 = match once_get(&*O) {{\n        Option::Some(x) => x,\n        Option::None => 0u64,\n    }}\n    let _ = v\n}}\nfn main() i64 {{\n    return 0i64\n}}\n"
+    );
+    let isr_src = source("gl04c_m1_once_get_isr_ok.man", &isr);
+    let (ok, stderr) = compile(&["--check"], &isr_src);
+    assert!(ok, "ISR 内 once_get 应允许（OC-4）：{stderr}");
+
+    // 正例 5：CS 令牌存活期 once_get 允许（非 blocking-effect；SL-6 只禁 spin_lock/call_once）
+    let cs = format!(
+        "{hdr}fn main() i64 {{\n    let cs: CriticalSection = critical_section_enter()\n    let o: Option<u64> = once_get(&*O)\n    let _ = cs\n    let _ = o\n    return 0i64\n}}\n"
+    );
+    let cs_src = source("gl04c_m1_once_get_cs_ok.man", &cs);
+    let (ok, stderr) = compile(&["--check"], &cs_src);
+    assert!(ok, "CS 内 once_get 应允许：{stderr}");
+
+    // 负例 1：init 内 once_get → OC-2/OC-3 拒
+    let bad1 = format!(
+        "{hdr}fn init2() u64 {{\n    let v: u64 = match once_get(&*O2) {{\n        Option::Some(x) => x,\n        Option::None => 0u64,\n    }}\n    return v\n}}\nfn main() i64 {{\n    let a: u64 = call_once(&*O, init2)\n    return 0i64\n}}\n"
+    );
+    let b1 = source("gl04c_m1_once_get_in_init.man", &bad1);
+    let (ok, stderr) = compile(&["--check"], &b1);
+    assert!(
+        !ok && stderr.contains("E-UNSUPPORTED") && stderr.contains("OC-2/OC-3"),
+        "init 内 once_get 应被 OC-2/OC-3 拒：{stderr}"
+    );
+
+    // 负例 2：once_get(&O)（非 &*ONCE）→ E-UNSUPPORTED
+    let bad2 = format!("{hdr}fn main() i64 {{\n    let o: Option<u64> = once_get(&O)\n    let _ = o\n    return 0i64\n}}\n");
+    let b2 = source("gl04c_m1_once_get_addr.man", &bad2);
+    let (ok, stderr) = compile(&["--check"], &b2);
+    assert!(
+        !ok && stderr.contains("E-UNSUPPORTED") && stderr.contains("once_get"),
+        "once_get(&O) 应被拒：{stderr}"
+    );
+
+    // 负例 3：guard 内 once_get → SL-3
+    let bad3 = format!("{hdr}fn main() i64 {{\n    let g = spin_lock(&*L)\n    let o: Option<u64> = once_get(&*O)\n    let v: u64 = *g\n    let _ = o\n    let _ = v\n    return 0i64\n}}\n");
+    let b3 = source("gl04c_m1_once_get_in_guard.man", &bad3);
+    let (ok, stderr) = compile(&["--check"], &b3);
+    assert!(
+        !ok && stderr.contains("E-UNSUPPORTED") && stderr.contains("SL-3"),
+        "guard 内 once_get 应被 SL-3 拒：{stderr}"
+    );
+}

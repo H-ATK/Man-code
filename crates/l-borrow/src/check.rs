@@ -11056,6 +11056,7 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
         // GL-04c M1：spin_lock 读 ptr 操作数
         Rvalue::SpinAcquire { ptr, .. } => out.push(ptr),
         Rvalue::CallOnce { once, .. } => out.push(once),
+        Rvalue::OnceGet { once, .. } => out.push(once),
         // GAP-07 R27：用户地址句柄构造/取地址/切片（读标量操作数）
         Rvalue::UserPtrFrom { addr, .. } => out.push(addr),
         Rvalue::UserPtrAddr { ptr, .. } => out.push(ptr),
@@ -11472,6 +11473,7 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         // GL-04c M1：spin_lock 本身不产生新借用（`&lock` 的 Ref 已产生）
         Rvalue::SpinAcquire { .. } => {}
         Rvalue::CallOnce { .. } => {}
+        Rvalue::OnceGet { .. } => {}
         // GAP-07 R27：用户地址句柄构造/取地址/切片不产生借用（只是 usize ↔ 地址的转换）
         Rvalue::UserPtrFrom { .. } | Rvalue::UserPtrAddr { .. } | Rvalue::UserSliceFrom { .. } => {}
         Rvalue::UserSliceAddr { .. } => {}

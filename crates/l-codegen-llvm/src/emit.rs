@@ -7338,7 +7338,7 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
             // memcpy 在 freestanding（无 libc）下会变成未定义符号 `memcpy`，
             // 裸机链接直接失败。整体 load/store 由后端展开，不引外部符号。
             match value {
-                Rvalue::Aggregate { .. } | Rvalue::Repeat { .. } => {
+                Rvalue::Aggregate { .. } | Rvalue::Repeat { .. } | Rvalue::OnceGet { .. } => {
                     let (src, _) = emit_rvalue(ctx, value);
                     let ty = ctx.place_ty(place);
                     let llty = llvm_ty(ctx.types, ty);
@@ -10117,6 +10117,69 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                     .push_str(&format!("  store {ft} {v}, ptr {addr}, align {fa}\n"));
             }
             // 返回地址：整个聚合靠 memcpy 落位
+            (slot, "ptr".to_string())
+        }
+
+        Rvalue::OnceGet { once, ty } => {
+            // GL-04c M1（B14-R33）：`once_get(&once) -> Option<T>`——state acquire load；Done → Some(payload)（标量 atomic load / 聚合 fence+load）；否则 None。
+            // 结果 Option<T> 是聚合：按 Aggregate 约定在 entry 开槽，分支里写 tag/payload，返回 (slot, "ptr")；赋值处按聚合整体搬运。
+            let opt = *ty;
+            let extent = types.layout_of(opt);
+            let slot = ctx.entry_alloca(
+                format!(
+                    "alloca i8, i64 {}, align {}",
+                    extent.size.max(1),
+                    extent.align.max(1)
+                ),
+                extent.size,
+            );
+            let some_idx = types.variant_index(opt, "Some").unwrap_or(0);
+            let none_idx = types.variant_index(opt, "None").unwrap_or(1);
+            let inner = match types.data(opt) {
+                TyData::Enum(id) => types
+                    .enum_def(*id)
+                    .and_then(|d| d.variants.get(some_idx))
+                    .and_then(|v| v.fields.first().copied()),
+                _ => None,
+            };
+            let Some(inner) = inner else {
+                return (slot, "ptr".to_string());
+            };
+            let payload_off = types
+                .enum_payload_field_offset(opt, some_idx, 0)
+                .unwrap_or(8);
+            let lt = llvm_ty(types, inner);
+            let align = types.layout_of(inner).align.max(1);
+            let scalar = matches!(
+                types.data(inner),
+                TyData::Int { .. } | TyData::Bool | TyData::Char
+            );
+            let (p, _) = emit_operand(ctx, once);
+            let st = ctx.tmp();
+            let done = ctx.tmp();
+            let some = ctx.tmp();
+            let sn = some.trim_start_matches('%').to_string();
+            let none = ctx.tmp();
+            let nn = none.trim_start_matches('%').to_string();
+            let dn = ctx.tmp();
+            let dnn = dn.trim_start_matches('%').to_string();
+            let pp = ctx.tmp();
+            let lv = ctx.tmp();
+            let pa = ctx.tmp();
+            let ta = ctx.tmp();
+            let tb = ctx.tmp();
+            let payload_block = if scalar {
+                format!(
+                    "  {pp} = getelementptr i8, ptr {p}, i64 8\n  {lv} = load atomic {lt}, ptr {pp} acquire, align {align}\n"
+                )
+            } else {
+                format!(
+                    "  {pp} = getelementptr i8, ptr {p}, i64 8\n  fence acquire\n  {lv} = load {lt}, ptr {pp}, align {align}\n"
+                )
+            };
+            ctx.out.push_str(&format!(
+                "  {st} = load atomic i32, ptr {p} acquire, align 4\n  {done} = icmp eq i32 {st}, 2\n  br i1 {done}, label %{sn}, label %{nn}\n{sn}:\n{payload_block}  {pa} = getelementptr i8, ptr {slot}, i64 {payload_off}\n  store {lt} {lv}, ptr {pa}, align {align}\n  {ta} = getelementptr i8, ptr {slot}, i64 0\n  store i32 {some_idx}, ptr {ta}, align 4\n  br label %{dnn}\n{nn}:\n  {tb} = getelementptr i8, ptr {slot}, i64 0\n  store i32 {none_idx}, ptr {tb}, align 4\n  br label %{dnn}\n{dnn}:\n"
+            ));
             (slot, "ptr".to_string())
         }
 

@@ -7750,6 +7750,11 @@ impl<'a> FnBuilder<'a> {
                             ty,
                         })
                     }
+                    // GL-04c M1（B14-R33）：`once_get(&once) -> Option<T>`（非阻塞；ty 即 Option<T>）
+                    HirCallee::OnceGet => Some(Rvalue::OnceGet {
+                        once: lowered.first()?.clone(),
+                        ty,
+                    }),
                     HirCallee::SharedRead => {
                         let wrapper = args.first()?.ty?;
                         let inner = match self.types.data(wrapper) {

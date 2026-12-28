@@ -1239,6 +1239,12 @@ impl TypeTable {
         self.intern(TyData::Enum(id))
     }
 
+    /// GL-04c M1（B14-R33）：按名字查已存在枚举的 TyId（`Option<T>` 同一性：resolver 先创建/checker 后创建复用）。
+    pub fn enum_named(&mut self, name: &str) -> Option<TyId> {
+        let idx = self.enums.iter().position(|e| e.name == name)?;
+        Some(self.intern(TyData::Enum(EnumId(idx as u32))))
+    }
+
     pub fn enum_def(&self, id: EnumId) -> Option<&EnumDef> {
         self.enums.get(id.0 as usize)
     }

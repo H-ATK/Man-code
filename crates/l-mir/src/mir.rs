@@ -317,6 +317,11 @@ pub enum Rvalue {
         init: FnId,
         ty: TyId,
     },
+    /// GL-04c M1（B14-R33）：`once_get(&once) -> Option<T>`——state acquire load；Done → Some(payload)（标量 atomic load / 聚合 fence+load）；否则 None；结果类型 `ty` = Option<T>
+    OnceGet {
+        once: Operand,
+        ty: TyId,
+    },
     /// GL-04c M1（task-147）：隐藏布局构造（SpinLock<T>/Once<T>）——`{ i64 0, payload }`；payload=None → 全零（Once）
     MakeHidden {
         payload: Option<Operand>,
