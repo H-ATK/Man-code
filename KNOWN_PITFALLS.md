@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-371（B14-R5，GL-04c M1 spike S1（只读）：`call_once(&ONCE, init)` 直接函数项 vs fn 指针/闭包/extern/间接的 HIR 可区分性——**条件通过**；docs-only；B14 5/40）
+- **报告** `docs/l9.5/gl-04c-m1-spike-s1-fn-item-2026-12-28.md`；探针 `docs/l9.5/gl-04c-m1-spike-s1/`（S1a–S1g + README）；**未实现 call_once/未改核心/未注册诊断**；不关闭 GL-04c；不新开 IR/P0；不称安全。
+- **结论（S1 条件通过）**：直接函数项实参 → `HirExprKind::FnRef(FnId)`（hir.rs:400；resolve.rs:3544/3977）；fn 指针 var / 闭包 var → `Local`；闭包字面量 → `Closure{..}`；间接调用 → `Callee::Indirect{callee}`（hir.rs:552）；直接调用 `Callee::Fn(FnId)`（:493）。
+- **extern 也是 FnRef**（S1f `take_exit(exit)` 编译 run 1）→ 必须再按 `HirFn.is_decl == true`（hir.rs:190；`abi: Option<String>` :188）拒绝；建议规则：`call_once` 第 2 实参必须 `FnRef(fid)` 且 `!is_decl`（且 `abi.is_none()`）。
+- **类型层/MIR 层不可区分**：S1a（直接项）与 S1b（fn 指针 var）的 `apply` 体内 MIR 同为 `call (copy _0)(copy _1)`；闭包可传给 fn 形参（S1c/S1d run 5）；闭包字面量需显式返回类型 `|x: i64| -> i64 { ... }`（否则 E-PARSE-TYPE/TOKEN）。
+- 探针：S1a→4；S1b→4；S1c→5；S1d→5；S1e→1；S1f→1；S1g→5（`--check` 全 OK；binary sha `AADCC60594F1B8FA` 沿用）。
+- 计数：**无测试新增**；tests 1967；miscompile 60/60；矩阵 129；borrow 179；evidence OK（129/1971/6/1965/1967）不变；docs-only `[skip ci]`；全量门未跑（锁 busy）。
+- 状态：**B14 5/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：S2（static const eval + 隐藏布局）→ S3（LLVM CAS/acquire/release/payload 非投机读）→ M1 实现（task-147）。
+- **位置/证据**：`docs/l9.5/gl-04c-m1-spike-s1-fn-item-2026-12-28.md`、`gl-04c-m1-spike-s1/`、B14 台账 R5、P-371、21 §607。
+
 ## P-370（B14-R4，GAP-25/GL-11j 批 44：HashMap 收尾/边界 7 形状×4 O 级；miscompile 60/60；B14 4/40；**CI B14-R1 4/4 success att1**；锁 busy 全量门未跑）
 - **新测试** `miscompile_probes::b14_r4_hashmap_boundary_opt_levels`（归档 b14r4）：P1 remove 部分后 entries→**160**；P2 增长后 remove（100→50）→**250**；P3 多表并置→**59**；P4 enum 载荷 HashMap→**10**；P6 循环 get_or_insert→**135**；P7 覆盖后 entries→**120**；P8 remove 后 keys/values→**44**（7×4 O 级、stderr 空）。
 - **记录（v1 语法边界）**：enum 载荷可含 `HashMap<i64,i64>`；**match 块臂 `=> { ... }` 仍 E-PARSE-EXPR**（表达式臂可）；`for (k,v) in entries` 中 k 未用 → W-UNUSED-VARIABLE（`k * 0i64` 消除）。

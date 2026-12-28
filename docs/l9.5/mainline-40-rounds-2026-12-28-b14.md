@@ -44,3 +44,12 @@
 - 门：锁 busy（Lead 并行 task-170 verify 占锁）→ 全量门未跑；B14-R4 不称 clean；task-170 verify running；D398 待用户；不关 GL-01/GL-10。
 - 状态：**B14 4/40**（连续制 D413）；非 B13/B12/B11/B10/B9；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B14-R5+）：HashMap 4 批（41–44，27 形状×4 O）已归档；转 GAP-07/GL-04d 评审/语言层可行项 或 GL-04c M1（task-147；3 spikes）→ GL-11j；GAP-03 余；GL-04a；锁窗口全量门；CI 回填 R2–R4。
+| B14-R5 | 2026-12-28 | **GL-04c M1 spike S1（只读；docs-only）**：`gl-04c-m1-spike-s1-fn-item-2026-12-28.md`——`call_once(&ONCE, init)` 直接函数项 vs fn 指针/闭包/extern/间接的 HIR 可区分性：**S1 条件通过**——直接函数项实参 `HirExprKind::FnRef(FnId)`（hir.rs:400；resolve 3544/3977）；fn 指针 var/闭包 var=`Local`；闭包字面量=`Closure`；间接调用=`Callee::Indirect`（552）；**extern 也是 FnRef 但 `HirFn.is_decl==true`（190）→ 需按 is_decl 拒**；类型层/MIR 层不可区分（S1a/S1b MIR 同为间接调用）；探针 `gl-04c-m1-spike-s1/` S1a–S1g（run 4/4/5/5/1/1/5）；闭包需显式返回类型；无测试/无核心改动（tests 1967/miscompile 60/60/矩阵 129/borrow 179 不变）；S2/S3 未做；不关闭 GL-04c；不新开 IR/P0；B14 5/40 | 无测试新增；docs-only；tests 1967；miscompile 60/60；矩阵 129；borrow 179；evidence OK（129/1971/6/1965/1967）不变 | **CI：docs-only `[skip ci]`；B14-R2/R3/R4 待回填（下轮查）**；全量门未跑（锁 busy） | `gl-04c-m1-spike-s1-fn-item-2026-12-28.md`；`gl-04c-m1-spike-s1/` |
+
+## B14-R5（2026-12-28，B14 第五轮；GL-04c M1 spike S1（只读）；docs-only）
+- 报告 `docs/l9.5/gl-04c-m1-spike-s1-fn-item-2026-12-28.md`：S1 问 `call_once(&ONCE, init)` 的 init 直接函数项 vs fn 指针/闭包/extern/间接能否区分 → **条件通过**：HIR 实参表达式层可区分（`FnRef(FnId)` / `Local` / `Closure` / `Callee::Indirect`）；**类型层与 MIR 层不可区分**（S1a/S1b MIR 同为间接调用）；**extern 也是 FnRef，须按 `HirFn.is_decl==true` 拒**；建议规则：第 2 实参须 `FnRef(fid)` 且 `!is_decl`（`abi.is_none()`）；闭包需显式返回类型 `|x: i64| -> i64 { ... }`。
+- 证据：源码位置（hir.rs 400/491-493/552/187-190；l-types lib.rs 204/215；resolve.rs 3544/3977）；探针 `gl-04c-m1-spike-s1/` S1a–S1g（`--check` OK；run 4/4/5/5/1/1/5）；归档 README。
+- 无测试新增/无核心改动：tests 1967；miscompile 60/60；矩阵 129；borrow 179；evidence OK（129/1971/6/1965/1967）不变；docs-only `[skip ci]`；全量门未跑（锁 busy：task-170 verify）。
+- 边界：**未实现 call_once**；未注册诊断；不关闭 GL-04c；不新开 IR/P0；不称安全/多核；S2/S3 未做；不预判 v57。
+- 状态：**B14 5/40**（连续制 D413）；非 B13/B12/B11/B10/B9；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2。
+- 下一步（B14-R6+）：S2（static const eval + 隐藏布局）→ S3（LLVM CAS 序/payload 非投机读）→ M1 实现（task-147）；锁窗口全量门；CI 回填 B14-R2–R4。
