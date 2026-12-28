@@ -1,3 +1,5 @@
+> **▶ 用户 22:0x（D425）：Lead 不再逐轮盯 B17；等 B17 40/40 结束后派新 AI 接 B18。** watcher goal 已 paused；B17 主线继续；D423 防双写不变。
+>
 > **▶ 用户 2026-12-29 21:53：B17 40/40 收口后，主线停手、不自动开 B18；由 Lead 派新 AI 接 B18 40 轮（D423）。** B17 继续推完即可（当前 1/40）；B16 6/40 暂停；B15 40/40 收口。Lead 新连续 goal `goal-af1efcc3…` active（监控 B17 → B17 40/40 后核终稿并派 DSH subagent 接 B18；不提前换人、不抢门、不代写 core）。
 >
 > **▶ 已恢复（2026-12-28 11:54 用户：“主线ai去跑主线了。能并行的直接开。”；D416）**：解除 09:00 高峰暂停；主线（外部 core writer）已去跑主线（11:54 HEAD 15324e4e；B14 R1 未落）；Lead 并行：task-170 verify（Ubuntu strict air-gap/Debian）、task-171 docs（GL-01 Rocky10 同步）、task-172 independent（D398 证据/选项）；**goal 仍 paused（系统不允许模型自恢复；需用户在 goal 恢复）**；不代写 core；无付费。
