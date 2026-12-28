@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-394（B14-R28，task-147 GL-04c M1 第十二刀：ISR 禁 spin_lock/call_once（SL-5/OC-4）；代码轮；B14 28/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b14-r28-gl04c-m1-isr-sl5-oc4-2026-12-28.md`。
+- **改动**：`l-mir/verify.rs` 新 `lock_once_usage`（直接 `SpinAcquire`→"spin_lock"/`CallOnce`→"call_once" + 沿 `Callee::Fn` 调用图不动点）；`IsrFacts` 新 `lock_once`；`check_isr_context` 命中 → **E-ISR-BLOCKING**「`#[interrupt]` handler `NAME`（或它调用的函数）调用 `spin_lock`/`call_once`（blocking-effect；SL-5/OC-4，23 章）」+ help；`verify_after_dce` 仅 `need_isr` 时计算。
+- **实测**：ISR 直接 `spin_lock(&*L)` / ISR 经 helper spin_lock / ISR `call_once(&*O, init)` → 均 E-ISR-BLOCKING；正例 ISR 仅用 `static mut TICKS: AtomicU64` + `atomic_fetch_add_u64`（带 `#[unsafe(reason = "…")]`）→ 通过。
+- **测试**：新 `const_static::gl04c_m1_isr_sl5_oc4`；const_static **19 passed**（13 M1）；isr_async 3、isr_shared 1 passed；clippy 0；contract-bi PASS；tests 1983→**1984**；evidence OK（129/1988/6/1982/1984）
+- **未做（M1 仍进行中；不关闭 GL-04c）**：**OC-2 完整状态机**（InProgress/CAS 唯一赢家/输家自旋）未实现——当前 `call_once` 是**非竞争**实现（state acquire → Done(2)? 读 payload : `call init` → store payload → release Done）；**竞争/多核留 M2/后续，不称多核安全**；once_get（缺 Option 类型；待 Lead）；CS↔SpinLock 不嵌套（无 CS 内建）；OC-5/6/7 单测；一般 borrow 边界（P-384）；多核/contention/ARM。
+- CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27 in_progress；R28 待回填；门：锁 busy → 全量门未跑；不称 clean。
+- 状态：**B14 28/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 R27–R28 CI；once_get/Option 决策；OC-2 竞争（M2 或声明非竞争）；CS↔SpinLock；锁窗口全量门。
+- **位置/证据**：`crates/l-mir/src/verify.rs`、`crates/lanc/tests/const_static.rs`、`docs/l9.5/b14-r28-gl04c-m1-isr-sl5-oc4-2026-12-28.md`、B14 台账 R28、P-394、21 §630。
+
 ## P-393（B14-R27，task-147 GL-04c M1 第十一刀：call_once init 调用图效果 OC-2/OC-3；代码轮；B14 27/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b14-r27-gl04c-m1-init-effects-2026-12-28.md`。
 - **改动**：`l-mir/verify.rs` 新 `call_once_forbidden_usage`（Rvalue allowlist：纯计算/读/原子/聚合/部分 Vec、Str 只读内建/Call 分类；allowlist 外=副作用/分配/未分类；`Call::Fn` 记边+不动点；Lib/Indirect/Dyn/Closure=间接/外部）+ `check_call_once_init_effects`（仅存在 `Rvalue::CallOnce` 站点时运行；复用 ISR 事实：forbidden/alloc_usage/blocking_usage/critical_section_usage/indirect_usage/unknown_external_usage/isr_static_usage(only_non_atomic)；命中 → E-UNSUPPORTED「`call_once` 的 init `NAME` 违反 OC-2/OC-3 效果约束：…」）；`verify_after_dce` hook；`drop_glue_allocs` 把 SpinLock/Once/SpinGuard 视为不分配（drop 为空/release；不再误当 alloc 效果）。

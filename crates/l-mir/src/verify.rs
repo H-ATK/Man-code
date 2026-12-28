@@ -73,6 +73,12 @@ pub fn verify_after_dce(
     } else {
         (Vec::new(), Vec::new(), Vec::new(), Vec::new())
     };
+    // GL-04c M1（B14-R28；SL-5/OC-4）：ISR 调用图禁 `spin_lock`/`call_once`（blocking-effect）。
+    let lock_once = if need_isr {
+        lock_once_usage(mir)
+    } else {
+        Vec::new()
+    };
     // 23 章 SYN-2（第 156 轮）：CriticalSection 临界区内禁止分配/阻塞/未知外部调用。
     if need_cs {
         critical_section_effects(mir, types, &alloc_uses, &blocking, &indirect, &mut diags);
@@ -100,6 +106,7 @@ pub fn verify_after_dce(
                     critical_section: cs_uses.get(i).copied().unwrap_or(false),
                     indirect: indirect.get(i).and_then(|x| x.as_deref()),
                     unknown_external: unknown_external.get(i).and_then(|x| x.as_deref()),
+                    lock_once: lock_once.get(i).and_then(|x| x.as_deref()),
                 },
                 &mut diags,
             );
@@ -135,6 +142,8 @@ struct IsrFacts<'a> {
     indirect: Option<&'a str>,
     /// 第 158 轮：调用图内第一个静态不可分析的外部调用（库函数/无函数体 extern 声明）。
     unknown_external: Option<&'a str>,
+    /// GL-04c M1（B14-R28；SL-5/OC-4）：调用图内第一个 `spin_lock`/`call_once`（blocking-effect；ISR 禁）。
+    lock_once: Option<&'a str>,
 }
 
 fn check_isr_context(
@@ -204,6 +213,21 @@ fn check_isr_context(
         );
     }
 
+    if let Some(what) = facts.lock_once {
+        diags.push(
+            Diagnostic::error(
+                codes::ISR_BLOCKING,
+                f.span,
+                format!(
+                    "`#[interrupt]` handler `{}`（或它调用的函数）调用 `{what}`（blocking-effect：spin_lock/call_once 可能自旋；SL-5/OC-4，23 章）",
+                    f.name
+                ),
+            )
+            .with_help(
+                "ISR 不得拿 SpinLock / 调 call_once；共享用原子/Shared+CS；once_get 允许（M1 待 Option 实现）",
+            ),
+        );
+    }
     if facts.alloc_uses {
         diags.push(
             Diagnostic::error(
@@ -404,6 +428,59 @@ fn isr_static_usage(
 /// 返回"可达的第一个 `#[blocking]` 函数名"；`None` = 不会阻塞。`#[blocking]` 标在
 /// 可能阻塞/睡眠的函数上（等 I/O、等锁、轮询睡眠），未来 `Mutex::lock` 会自带它。
 /// 只追 `Callee::Fn`（静态调用）；间接调用由 `indirect_usage` 在 ISR 调用图内拒绝（第 154 轮）。
+/// GL-04c M1（B14-R28；SL-5/OC-4）：每个函数的调用图内是否（直接/间接）含 `spin_lock`（`SpinAcquire`）或 `call_once`（`CallOnce`）——blocking-effect，ISR 禁。
+fn lock_once_usage(mir: &Mir) -> Vec<Option<String>> {
+    use crate::mir::{Callee, Rvalue, Statement};
+    let n = mir.fns.len();
+    let mut direct: Vec<Option<String>> = vec![None; n];
+    let mut calls: Vec<Vec<usize>> = vec![Vec::new(); n];
+    for (i, f) in mir.fns.iter().enumerate() {
+        for block in &f.blocks {
+            for stmt in &block.stmts {
+                let Statement::Assign { value, .. } = stmt else {
+                    continue;
+                };
+                match value {
+                    Rvalue::SpinAcquire { .. } => {
+                        if direct[i].is_none() {
+                            direct[i] = Some("spin_lock".to_string());
+                        }
+                    }
+                    Rvalue::CallOnce { .. } => {
+                        if direct[i].is_none() {
+                            direct[i] = Some("call_once".to_string());
+                        }
+                    }
+                    Rvalue::Call {
+                        callee: Callee::Fn(id),
+                        ..
+                    } => {
+                        let c = id.0 as usize;
+                        if c < n {
+                            calls[i].push(c);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for i in 0..n {
+            if direct[i].is_some() {
+                continue;
+            }
+            if let Some(c) = calls[i].iter().find(|c| direct[**c].is_some()) {
+                direct[i] = direct[*c].clone();
+                changed = true;
+            }
+        }
+    }
+    direct
+}
+
 /// GL-04c M1（B14-R27；OC-2/OC-3）：`call_once` init 调用图内**禁用内置**——`spin_lock`（`SpinAcquire`）/`call_once`/`print`/`format`/分配内建（直接使用，沿直接调用图传播）。
 fn call_once_forbidden_usage(mir: &Mir) -> Vec<Option<String>> {
     use crate::mir::{Callee, Rvalue, Statement};

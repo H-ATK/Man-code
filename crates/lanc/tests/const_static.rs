@@ -1168,3 +1168,49 @@ fn gl04c_m1_call_once_init_effects() {
         );
     }
 }
+
+// ---------------------------------------------------------------- GL-04c M1（B14-R28 第十二刀；task-147）：ISR 调用图禁 `spin_lock` / `call_once`（SL-5 / OC-4；blocking-effect）
+/// GL-04c M1 第十二刀（B14-R28；task-147）：**ISR 禁拿 SpinLock / 调 call_once（SL-5/OC-4）**——`l-mir/verify.rs` 新 `lock_once_usage`（直接 `SpinAcquire`/`CallOnce` + 沿 `Callee::Fn` 调用图不动点）；`IsrFacts.lock_once`；`check_isr_context` 命中 → **`E-ISR-BLOCKING`**「handler（或它调用的函数）调用 `spin_lock`/`call_once`（blocking-effect；SL-5/OC-4）」。
+/// 负例：ISR 直接 `spin_lock(&*L)`；ISR 经 helper；ISR `call_once(&*O, init)` → 均 E-ISR-BLOCKING。
+/// 正例：ISR 仅用 `static mut TICKS: AtomicU64` + `atomic_fetch_add_u64`（带 `#[unsafe(reason = "...")]`）→ `--check` 通过（既有 ISR 原子共享合法；ISR-9 理由须写）。
+/// 未做：`once_get`（缺 Option；OC-4 说 ISR 仅 once_get 允许——待实现）；CS 内禁 spin_lock/call_once（SYN 侧未接）；ISR 间接调用已由既有 `E-ISR-INDIRECT` 覆盖。
+/// 不关闭 GL-04c；不称安全；不新开 IR/P0；不预判 v57。
+#[test]
+fn gl04c_m1_isr_sl5_oc4() {
+    let hdr = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic L: SpinLock<u64> = spin_new(0u64)\nstatic O: Once<u64> = once_new()\nfn init() u64 {\n    return 7u64\n}\n";
+    let bad_cases: &[(&str, &str, &str)] = &[
+        (
+            "gl04c_m1_isr_spin_lock.man",
+            "#[interrupt(0)]\nfn h() {\n    let g = spin_lock(&*L)\n    let v: u64 = *g\n    let _ = v\n}\nfn main() i64 {\n    return 0i64\n}\n",
+            "spin_lock",
+        ),
+        (
+            "gl04c_m1_isr_spin_helper.man",
+            "fn helper() u64 {\n    let g = spin_lock(&*L)\n    let v: u64 = *g\n    return v\n}\n#[interrupt(0)]\nfn h() {\n    let _ = helper()\n}\nfn main() i64 {\n    return 0i64\n}\n",
+            "spin_lock",
+        ),
+        (
+            "gl04c_m1_isr_call_once.man",
+            "#[interrupt(0)]\nfn h() {\n    let a: u64 = call_once(&*O, init)\n    let _ = a\n}\nfn main() i64 {\n    return 0i64\n}\n",
+            "call_once",
+        ),
+    ];
+    for (name, body, what) in bad_cases {
+        let bad = source(name, &format!("{hdr}{body}"));
+        let (ok, stderr) = compile(&["--check"], &bad);
+        assert!(!ok, "{name} 应被 SL-5/OC-4 拒");
+        assert!(
+            stderr.contains("E-ISR-BLOCKING")
+                && stderr.contains("SL-5/OC-4")
+                && stderr.contains(what),
+            "{name} 应报 E-ISR-BLOCKING（SL-5/OC-4；{what}）：{stderr}"
+        );
+    }
+    // 正例：ISR 仅用原子（带 unsafe reason）→ 通过
+    let ok_src = format!(
+        "{hdr}static mut TICKS: AtomicU64 = 0\n#[interrupt(0)]\n#[unsafe(reason = \"单核；仅本 handler 修改 TICKS\")]\nfn h() {{\n    unsafe {{\n        let _ = atomic_fetch_add_u64(TICKS, 1u64, 4u32)\n    }}\n}}\nfn main() i64 {{\n    return 0i64\n}}\n"
+    );
+    let ok_src = source("gl04c_m1_isr_atomic_ok.man", &ok_src);
+    let (ok, stderr) = compile(&["--check"], &ok_src);
+    assert!(ok, "ISR 仅用原子 + unsafe reason 应 --check 通过：{stderr}");
+}
