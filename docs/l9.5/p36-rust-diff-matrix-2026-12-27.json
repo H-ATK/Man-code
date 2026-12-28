@@ -802,6 +802,10 @@
     "r178": [
       "**B17-R18（R178；GAP-25/GL-11j 批 107：bool 容器/字段/匹配 4 O 级）**：B1 `Vec<bool>` for-in 计数→**2**；B2 `Option<bool>`→**1**；B3 `Result<bool,i64>`→**0**；B4 match bool→**1**；B5 tuple bool 字段→**5**；B6 struct `Flag{on,n}`→**7**；B7 `[bool;3]`→**2**；B8 函数返回 bool→**1**；B9 `!b`→**2**（9 形×4 O 级、stderr 空）；记录：Vec<bool>/Option<bool>/Result<bool,i64>/match bool（true+`_`）/tuple+struct+array bool 字段/函数返回 bool/`!b` 可用",
       "新 `miscompile_probes::b17_r18_bool_container_opt_levels`；`miscompile_probes` 122→**123/123**；探针 `b17r18/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2048→**2049**；矩阵 129 行不变"
+    ],
+    "r179": [
+      "**B17-R19（R179；GAP-25/GL-11j 批 108：栈/队列/排序/双指针算法形态 4 O 级）**：V1 栈弹空→**15**；V2 栈顶 `v[vec_len(v)-1usize]`→**9**；V3 冒泡排序→**14**；V4 队列 `vec_remove(v,0)`→**6**；V5 `vec_set`→**99**；V6 嵌套 while 对数→**6**；V7 双指针反转→**41**；V8 while+vec_get→**18**；V9 倒计数→**15**（9 形×4 O 级、stderr 空）；记录：while 弹空/栈顶下标/`[i64;4]` 冒泡与双指针/队列出队/vec_set/vec_get 可用；函数参数默认不可变（fn fill(v: Vec<i64>) 内 vec_push → E-TYPE-MISMATCH）；无 panic_handler → E-NO-PANIC-HANDLER",
+      "新 `miscompile_probes::b17_r19_algorithms_opt_levels`；`miscompile_probes` 123→**124/124**；探针 `b17r19/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2049→**2050**；矩阵 129 行不变"
     ]
   },
   "rows": [

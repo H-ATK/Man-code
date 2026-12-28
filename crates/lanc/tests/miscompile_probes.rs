@@ -5424,3 +5424,40 @@ fn b17_r18_bool_container_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R19（B17 第十九轮；GAP-25/GL-11j 错编译检测体系化（批 108；栈/队列/排序/双指针 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r19；exit code=返回值低 8 位）：
+/// V1 栈弹空→**15**；V2 栈顶下标→**9**；V3 冒泡排序→**14**；V4 队列出队→**6**；V5 vec_set→**99**；
+/// V6 嵌套对数→**6**；V7 双指针反转→**41**；V8 while+vec_get→**18**；V9 倒计数→**15**。
+/// 记录：while 弹空/`v[vec_len(v)-1usize]`/`[i64;4]` 冒泡与双指针/`vec_remove(v,0)` 队列/vec_set/vec_get 可用；
+/// 函数参数默认不可变（fn fill(v: Vec<i64>) 内 vec_push → E-TYPE-MISMATCH）；无 panic_handler → E-NO-PANIC-HANDLER。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r19_algorithms_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r19/V1_stack_sum.man", 15),
+        ("b17r19/V2_top_index.man", 9),
+        ("b17r19/V3_bubble_sort.man", 14),
+        ("b17r19/V4_queue_sum.man", 6),
+        ("b17r19/V5_vec_set.man", 99),
+        ("b17r19/V6_nested_pairs.man", 6),
+        ("b17r19/V7_two_pointer.man", 41),
+        ("b17r19/V8_while_get.man", 18),
+        ("b17r19/V9_countdown.man", 15),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：栈/队列/排序/双指针运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B17_BATCH108_ALGORITHMS cases={} opt_levels=4", cases.len());
+}
