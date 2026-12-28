@@ -1,0 +1,45 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let m: [i64; 25] = [0i64, 0i64, 1i64, 0i64, 0i64, 0i64, 1i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 1i64, 0i64, 1i64, 1i64, 0i64, 1i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut dist: [i64; 25] = [0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64]
+    let mut q: [i64; 25] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut qh: usize = 0usize
+    let mut qt: usize = 0usize
+    dist[0usize] = 0i64
+    q[0usize] = 0i64
+    qt = 1usize
+    while qh < qt {
+        let p: i64 = q[qh]
+        qh = qh + 1usize
+        if p == 24i64 {
+            return dist[24usize] * 10i64 + 5i64
+        }
+        let r: i64 = p / 5i64
+        let c: i64 = p % 5i64
+        let d: i64 = dist[p as usize] + 1i64
+        if r > 0i64 && m[(p - 5i64) as usize] == 0i64 && dist[(p - 5i64) as usize] < 0i64 {
+            dist[(p - 5i64) as usize] = d
+            q[qt] = p - 5i64
+            qt = qt + 1usize
+        }
+        if r < 4i64 && m[(p + 5i64) as usize] == 0i64 && dist[(p + 5i64) as usize] < 0i64 {
+            dist[(p + 5i64) as usize] = d
+            q[qt] = p + 5i64
+            qt = qt + 1usize
+        }
+        if c > 0i64 && m[(p - 1i64) as usize] == 0i64 && dist[(p - 1i64) as usize] < 0i64 {
+            dist[(p - 1i64) as usize] = d
+            q[qt] = p - 1i64
+            qt = qt + 1usize
+        }
+        if c < 4i64 && m[(p + 1i64) as usize] == 0i64 && dist[(p + 1i64) as usize] < 0i64 {
+            dist[(p + 1i64) as usize] = d
+            q[qt] = p + 1i64
+            qt = qt + 1usize
+        }
+    }
+    return 0i64
+}

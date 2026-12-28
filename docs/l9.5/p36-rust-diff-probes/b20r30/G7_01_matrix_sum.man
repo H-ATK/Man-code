@@ -1,0 +1,55 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let g: [i64; 9] = [0i64, 0i64, 0i64, 0i64, 1i64, 0i64, 1i64, 1i64, 1i64]
+    let mut d: [i64; 9] = [0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64]
+    let mut q: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut qh: usize = 0usize
+    let mut qt: usize = 0usize
+    let mut i: usize = 0usize
+    while i < 9usize {
+        if g[i] == 0i64 {
+            d[i] = 0i64
+            q[qt] = i as i64
+            qt = qt + 1usize
+        }
+        i = i + 1usize
+    }
+    while qh < qt {
+        let p: i64 = q[qh]
+        qh = qh + 1usize
+        let r: i64 = p / 3i64
+        let c: i64 = p % 3i64
+        if r > 0i64 && d[(p - 3i64) as usize] < 0i64 {
+            d[(p - 3i64) as usize] = d[p as usize] + 1i64
+            q[qt] = p - 3i64
+            qt = qt + 1usize
+        }
+        if r < 2i64 && d[(p + 3i64) as usize] < 0i64 {
+            d[(p + 3i64) as usize] = d[p as usize] + 1i64
+            q[qt] = p + 3i64
+            qt = qt + 1usize
+        }
+        if c > 0i64 && d[(p - 1i64) as usize] < 0i64 {
+            d[(p - 1i64) as usize] = d[p as usize] + 1i64
+            q[qt] = p - 1i64
+            qt = qt + 1usize
+        }
+        if c < 2i64 && d[(p + 1i64) as usize] < 0i64 {
+            d[(p + 1i64) as usize] = d[p as usize] + 1i64
+            q[qt] = p + 1i64
+            qt = qt + 1usize
+        }
+    }
+    let mut sum: i64 = 0i64
+    i = 0usize
+    while i < 9usize {
+        if g[i] == 1i64 {
+            sum = sum + d[i]
+        }
+        i = i + 1usize
+    }
+    return sum * 10i64 + 3i64
+}

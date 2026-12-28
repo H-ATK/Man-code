@@ -1,0 +1,69 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let g: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 1i64, 0i64, 0i64, 0i64, 0i64, 1i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut seen: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut q: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut qh: usize = 0usize
+    let mut qt: usize = 0usize
+    let mut i: usize = 0usize
+    while i < 16usize {
+        let r: i64 = (i as i64) / 4i64
+        let c: i64 = (i as i64) % 4i64
+        if (r == 0i64 || r == 3i64 || c == 0i64 || c == 3i64) && g[i] == 1i64 {
+            seen[i] = 1i64
+            q[qt] = i as i64
+            qt = qt + 1usize
+        }
+        i = i + 1usize
+    }
+    while qh < qt {
+        let p: i64 = q[qh]
+        qh = qh + 1usize
+        let r: i64 = p / 4i64
+        let c: i64 = p % 4i64
+        if r > 0i64 {
+            let np: i64 = p - 4i64
+            if g[np as usize] == 1i64 && seen[np as usize] == 0i64 {
+                seen[np as usize] = 1i64
+                q[qt] = np
+                qt = qt + 1usize
+            }
+        }
+        if r < 3i64 {
+            let np: i64 = p + 4i64
+            if g[np as usize] == 1i64 && seen[np as usize] == 0i64 {
+                seen[np as usize] = 1i64
+                q[qt] = np
+                qt = qt + 1usize
+            }
+        }
+        if c > 0i64 {
+            let np: i64 = p - 1i64
+            if g[np as usize] == 1i64 && seen[np as usize] == 0i64 {
+                seen[np as usize] = 1i64
+                q[qt] = np
+                qt = qt + 1usize
+            }
+        }
+        if c < 3i64 {
+            let np: i64 = p + 1i64
+            if g[np as usize] == 1i64 && seen[np as usize] == 0i64 {
+                seen[np as usize] = 1i64
+                q[qt] = np
+                qt = qt + 1usize
+            }
+        }
+    }
+    let mut cap: i64 = 0i64
+    i = 0usize
+    while i < 16usize {
+        if g[i] == 1i64 && seen[i] == 0i64 {
+            cap = cap + 1i64
+        }
+        i = i + 1usize
+    }
+    return cap * 10i64 + 4i64
+}

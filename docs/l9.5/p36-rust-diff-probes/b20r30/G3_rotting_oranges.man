@@ -1,0 +1,77 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut g: [i64; 9] = [2i64, 1i64, 1i64, 1i64, 1i64, 0i64, 0i64, 1i64, 1i64]
+    let mut q: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut qh: usize = 0usize
+    let mut qt: usize = 0usize
+    let mut fresh: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 9usize {
+        if g[i] == 2i64 {
+            q[qt] = i as i64
+            qt = qt + 1usize
+        }
+        if g[i] == 1i64 {
+            fresh = fresh + 1i64
+        }
+        i = i + 1usize
+    }
+    let mut minutes: i64 = 0i64
+    while qh < qt {
+        let layer: usize = qt - qh
+        let mut k: usize = 0usize
+        while k < layer {
+            let p: i64 = q[qh]
+            qh = qh + 1usize
+            let r: i64 = p / 3i64
+            let c: i64 = p % 3i64
+            if r > 0i64 {
+                let np: i64 = p - 3i64
+                if g[np as usize] == 1i64 {
+                    g[np as usize] = 2i64
+                    fresh = fresh - 1i64
+                    q[qt] = np
+                    qt = qt + 1usize
+                }
+            }
+            if r < 2i64 {
+                let np: i64 = p + 3i64
+                if g[np as usize] == 1i64 {
+                    g[np as usize] = 2i64
+                    fresh = fresh - 1i64
+                    q[qt] = np
+                    qt = qt + 1usize
+                }
+            }
+            if c > 0i64 {
+                let np: i64 = p - 1i64
+                if g[np as usize] == 1i64 {
+                    g[np as usize] = 2i64
+                    fresh = fresh - 1i64
+                    q[qt] = np
+                    qt = qt + 1usize
+                }
+            }
+            if c < 2i64 {
+                let np: i64 = p + 1i64
+                if g[np as usize] == 1i64 {
+                    g[np as usize] = 2i64
+                    fresh = fresh - 1i64
+                    q[qt] = np
+                    qt = qt + 1usize
+                }
+            }
+            k = k + 1usize
+        }
+        if qh < qt {
+            minutes = minutes + 1i64
+        }
+    }
+    if fresh > 0i64 {
+        return 0i64
+    }
+    return minutes * 10i64 + 9i64
+}

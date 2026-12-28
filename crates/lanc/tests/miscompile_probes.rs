@@ -10346,3 +10346,40 @@ fn b20_r29_hashmap_applications_ii_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R30（B20 第三十轮；GAP-25/GL-11j 错编译检测体系化（批 235；图搜索应用（最大岛屿面积/岛屿数量/腐烂橘子/被围绕区域/单词搜索 DFS/迷宫最短路/01 矩阵多源 BFS/可达格子数/邻接矩阵 BFS 距离和） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r30；exit code=返回值低 8 位）：
+/// G1 `最大岛屿面积 4×4 网格（岛 3/4/1）→ 最大 4、3 岛 → 43`→**43**；G2 `岛屿数量（同 4×4 网格）→ 3 岛、4×4 → 34`→**34**；G3 `腐烂橘子 [[2,1,1],[1,1,0],[0,1,1]] 多源 BFS → 4 分钟、9 格 → 49`→**49**；G4 `被围绕区域：4×4 边界全 0、内部 (1,1)/(2,2)=1 → 捕获 2 → 24`→**24**；G5 `单词搜索 3×3 网格：abc/abe/cfi/cba 4 词找到（aei 对角不可达）→ 45`→**45**；G6 `5×5 迷宫 BFS（0 通路/1 墙）：(0,0)→(4,4) 最短 8 步 → 85`→**85**；G7 `01 矩阵最近 0 距离（多源 BFS）：1 格距离 1/1/2/1 → 和 5、3×3 → 53`→**53**；G8 `迷宫 BFS 从 (0,0) 可达 19 格、5×5 → 195`→**195**；G9 `邻接矩阵 BFS（5 点，边 0-1/0-2/1-3/2-3/3-4）：0 到各点距离 [0,1,1,2,3]，和 7、5 点 → 75`→**75**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r30_graph_search_applications_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r30/G1_max_island_area.man", 43),
+        ("b20r30/G2_island_count.man", 34),
+        ("b20r30/G3_rotting_oranges.man", 49),
+        ("b20r30/G4_surrounded_regions.man", 24),
+        ("b20r30/G5_word_search.man", 45),
+        ("b20r30/G6_maze_shortest.man", 85),
+        ("b20r30/G7_01_matrix_sum.man", 53),
+        ("b20r30/G8_reachable_cells.man", 195),
+        ("b20r30/G9_adj_bfs_distance.man", 75),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：图搜索应用运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH235_GRAPH_SEARCH_APPLICATIONS cases={} opt_levels=4",
+        cases.len()
+    );
+}

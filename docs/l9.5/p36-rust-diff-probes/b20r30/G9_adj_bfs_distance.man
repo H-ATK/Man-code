@@ -1,0 +1,42 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut a: [[i64; 5]; 5] = [[0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64]]
+    let eu: [i64; 5] = [0i64, 0i64, 1i64, 2i64, 3i64]
+    let ev: [i64; 5] = [1i64, 2i64, 3i64, 3i64, 4i64]
+    let mut k: usize = 0usize
+    while k < 5usize {
+        a[eu[k] as usize][ev[k] as usize] = 1i64
+        a[ev[k] as usize][eu[k] as usize] = 1i64
+        k = k + 1usize
+    }
+    let mut dist: [i64; 5] = [0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64]
+    let mut q: [i64; 8] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut qh: usize = 0usize
+    let mut qt: usize = 0usize
+    dist[0usize] = 0i64
+    q[0usize] = 0i64
+    qt = 1usize
+    while qh < qt {
+        let u: i64 = q[qh]
+        qh = qh + 1usize
+        let mut v: i64 = 0i64
+        while v < 5i64 {
+            if a[u as usize][v as usize] == 1i64 && dist[v as usize] < 0i64 {
+                dist[v as usize] = dist[u as usize] + 1i64
+                q[qt] = v
+                qt = qt + 1usize
+            }
+            v = v + 1i64
+        }
+    }
+    let mut sum: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 5usize {
+        sum = sum + dist[i]
+        i = i + 1usize
+    }
+    return sum * 10i64 + 5i64
+}

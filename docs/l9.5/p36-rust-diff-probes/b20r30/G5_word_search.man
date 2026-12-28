@@ -1,0 +1,62 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn dfs(g: &mut [i64], x: i64, y: i64, w: &[i64], k: usize, n: usize) i64 {
+    if k == n {
+        return 1i64
+    }
+    if x < 0i64 || x >= 3i64 || y < 0i64 || y >= 3i64 {
+        return 0i64
+    }
+    let idx: usize = (x * 3i64 + y) as usize
+    if g[idx] != w[k] {
+        return 0i64
+    }
+    let saved: i64 = g[idx]
+    g[idx] = 0i64 - 1i64
+    let mut ok: i64 = 0i64
+    if dfs(g, x + 1i64, y, w, k + 1usize, n) == 1i64 {
+        ok = 1i64
+    }
+    if dfs(g, x - 1i64, y, w, k + 1usize, n) == 1i64 {
+        ok = 1i64
+    }
+    if dfs(g, x, y + 1i64, w, k + 1usize, n) == 1i64 {
+        ok = 1i64
+    }
+    if dfs(g, x, y - 1i64, w, k + 1usize, n) == 1i64 {
+        ok = 1i64
+    }
+    g[idx] = saved
+    return ok
+}
+fn findw(g: &mut [i64], w: &[i64], n: usize) i64 {
+    let mut i: i64 = 0i64
+    while i < 3i64 {
+        let mut j: i64 = 0i64
+        while j < 3i64 {
+            if dfs(g, i, j, w, 0usize, n) == 1i64 {
+                return 1i64
+            }
+            j = j + 1i64
+        }
+        i = i + 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let mut g: [i64; 9] = [97i64, 98i64, 99i64, 100i64, 101i64, 102i64, 103i64, 104i64, 105i64]
+    let w1: [i64; 3] = [97i64, 98i64, 99i64]
+    let w2: [i64; 3] = [97i64, 101i64, 105i64]
+    let w3: [i64; 3] = [97i64, 98i64, 101i64]
+    let w4: [i64; 3] = [99i64, 102i64, 105i64]
+    let w5: [i64; 3] = [99i64, 98i64, 97i64]
+    let mut cnt: i64 = 0i64
+    cnt = cnt + findw(&mut g, &w1, 3usize)
+    cnt = cnt + findw(&mut g, &w2, 3usize)
+    cnt = cnt + findw(&mut g, &w3, 3usize)
+    cnt = cnt + findw(&mut g, &w4, 3usize)
+    cnt = cnt + findw(&mut g, &w5, 3usize)
+    return cnt * 10i64 + 5i64
+}
