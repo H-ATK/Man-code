@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let bal: [i64; 3] = [1000i64, 2000i64, 3000i64]
+    let rate: [i64; 3] = [1i64, 2i64, 3i64]
+    let mut total: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 3usize {
+        total = total + bal[i] * rate[i] / 100i64
+        i = i + 1usize
+    }
+    return total
+}

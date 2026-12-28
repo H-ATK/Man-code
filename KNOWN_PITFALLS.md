@@ -1416,6 +1416,17 @@
 - **B20 进度**：**B20 37/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r37/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r37-inventory-order-system-opt-levels-2026-12-29.md`、B20 台账 R37、P-609、21 §844。
 
+## P-610（B20-R38，GAP-25/GL-11j 批 243：综合大程序 IV：银行账本（存取余额/转账/手续费下限/利息结息/透支保护/交易统计/对账/最高余额/分账户利息） 4 O 级；B20 38/40）
+- **报告** `docs/l9.5/b20-r38-bank-ledger-system-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b20r38/`（9 `.man` + README）；新 `miscompile_probes::b20_r38_bank_ledger_system_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：B1→20；B2→120；B3→27；B4→252；B5→21；B6→144；B7→150；B8→226；B9→140。
+- **可用**：余额状态机（存入 `+=`、取出 `-=`、转账双向）；手续费 `w*2/100` 取整 + 下限 `if fee<5 {fee=5}`；利息 `bal*2/100`；透支保护 `if bal>=x` 才扣、否则拒；交易净额=存入−取出；对账逐笔比较（不符计数+差值和）；最高余额扫描；分账户利息 `bal*rate/100` 求和
+- **注意**：金额整数；账户 2–3 个；未测负余额/复利/多币种；未测真实浮点/复式记账/审计日志；未测并发；输入写死
+- **矩阵**：JSON `summary.r314` + MD `批 243`；行数 129 不变；`miscompile_probes` **260/260**（259→260）；tests 2185→**2186**；evidence OK（131/2190/6/2184/2186）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 07:32–07:32）**：**B20**：success 27 轮（R1–R27）；in_progress/queued R28–R38；**B19**：success 39 轮（R1–R39）；R40 skip；**B18**：success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B20 不重开 P0/IR。
+- **B20 进度**：**B20 38/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r38/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r38-bank-ledger-system-opt-levels-2026-12-29.md`、B20 台账 R38、P-610、21 §845。
+
 ## P-572（B19-R40 终稿，2026-12-29：**B19 40/40 收口**；GL-11j 批 167–205；停手报 Lead、不自行开 B20）
 - **终稿** `docs/l9.5/b19-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b19.md`（R1–R40）。
 - **B19 实绩**：R1–R40（39 批测轮 批 167–205 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b19r1–b19r39）；`miscompile_probes` 183→**222/222**（+39 个 b19 `#[test]`）；tests 2109→**2148**；矩阵 summary 202→276（r238–r276）/MD 批 149→205、行 129 不变；evidence 131/2152/6/2146/2148；P-533…P-571 + P-572；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。

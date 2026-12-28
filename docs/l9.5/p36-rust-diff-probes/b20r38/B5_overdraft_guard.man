@@ -1,0 +1,21 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut bal: i64 = 1000i64
+    let req: [i64; 3] = [600i64, 500i64, 200i64]
+    let mut ok: i64 = 0i64
+    let mut bad: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 3usize {
+        if bal >= req[i] {
+            bal = bal - req[i]
+            ok = ok + 1i64
+        } else {
+            bad = bad + 1i64
+        }
+        i = i + 1usize
+    }
+    return ok * 10i64 + bad
+}

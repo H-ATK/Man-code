@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let dep: [i64; 3] = [200i64, 300i64, 100i64]
+    let wd: [i64; 2] = [150i64, 50i64]
+    let mut net: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 3usize {
+        net = net + dep[i]
+        i = i + 1usize
+    }
+    i = 0usize
+    while i < 2usize {
+        net = net - wd[i]
+        i = i + 1usize
+    }
+    return net % 256i64
+}

@@ -10642,3 +10642,40 @@ fn b20_r37_inventory_order_system_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R38（B20 第三十八轮；GAP-25/GL-11j 错编译检测体系化（批 243；综合大程序 IV：银行账本（存取余额/转账/手续费下限/利息结息/透支保护/交易统计/对账/最高余额/分账户利息） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r38；exit code=返回值低 8 位）：
+/// B1 `余额 1000 +存 500 −取 200 → 1300 → %256=20`→**20**；B2 `转账 300：A 1000→700、B 500→800 → 700*10+800=7800%256=120`→**120**；B3 `取 200 手续费 2%→4 但下限 5 → 余额 1000−200−5=795 → %256=27`→**27**；B4 `结息：1000×2%=20 → 余额 1020 → %256=252`→**252**；B5 `透支保护：余额 1000 依次取 600/500/200 → 成功 2、拒绝 1 → 21`→**21**；B6 `交易统计：存 200+300+100、取 150+50 → 净 400、5 笔 → %256=144`→**144**；B7 `对账 expected [100,200,300] vs actual [100,250,300]：1 笔不符、差 50 → 150`→**150**；B8 `最高余额：1000 +100 −50 +200 −80 → 峰值 1250 → %256=226`→**226**；B9 `分账户利息：1000×1% + 2000×2% + 3000×3% = 10+40+90=140`→**140**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r38_bank_ledger_system_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r38/B1_deposit_withdraw.man", 20),
+        ("b20r38/B2_transfer.man", 120),
+        ("b20r38/B3_withdraw_fee.man", 27),
+        ("b20r38/B4_interest.man", 252),
+        ("b20r38/B5_overdraft_guard.man", 21),
+        ("b20r38/B6_tx_stats.man", 144),
+        ("b20r38/B7_reconcile.man", 150),
+        ("b20r38/B8_peak_balance.man", 226),
+        ("b20r38/B9_account_interests.man", 140),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：综合大程序 IV：银行账本运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH243_BANK_LEDGER_SYSTEM cases={} opt_levels=4",
+        cases.len()
+    );
+}
