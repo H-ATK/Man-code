@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 完成/自停（2026-12-27；新批）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R39 收尾审计（docs-only）；**R40 终稿/自停（`b13-final-2026-12-27.md`）**；borrow 179；探针 b13r1–b13r31；**B9 40/40、clean 36/40（D355）**；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；**CI：29 轮 4/4（R1–R33；R9 att2=P-18）；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）**；**B13 0 clean（锁全期 busy；全量门未跑；不宣称 clean）**；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED（F1）；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**自停**；未完成/交接见终稿 §4/§6；⚠AGENTS 22,997B>14KB/HANDOFF 73KB>8KB 待 Lead。",
-  "updated_at": "2026-12-29T04:11:06+08:00",
+  "updated_at": "2026-12-29T04:15:00+08:00",
   "tests": 2127,
   "commit": "B19-R18（GL-11j 批 184 日期与时间；miscompile 201/201；tests 2127；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -390,27 +390,23 @@
   },
   "p462": "P-462 FIXED (limited; verify task-175 2bebf2a0 + independent task-176 8093565b agree; pre-fix R34 7/7 clang invalid IR; post-fix V1-V7 4-O 28/28; l-mir 54 passed; miscompile 144; no full workspace/gate/CI 4/4; no IR-83/P-462 closure; no waiver)",
   "b18": {
-    "state": "CLOSED 40/40 at 4e70c0ec; accepted D440; verify task-178 + independent task-179 accepted; tests 2109; miscompile 183/183; probes 351/351; CI 30 success/5 in_progress (R35-R39 in_progress; R1-R4 Format failure retained; R24/R27 att2 success); clean 0/40; B18 not clean",
+    "state": "CLOSED 40/40 at 4e70c0ec; accepted D440; tests 2109; miscompile 183/183; probes 351/351; CI 35 success (R5-R39; R24/R27 att2); R1-R4 Format failure retained; clean 0/40; B18 not clean",
     "rounds_done": 40,
     "rounds_total": 40,
     "owner": "b18-mainline"
   },
   "b19": {
-    "state": "ACTIVE 18/40 (b19-mainline; unique core writer); R18 batch 184 日期与时间; tests 2127; miscompile 201/201; stop/report Lead at 40/40 (no B20 auto)",
+    "state": "ACTIVE 18/40 at 04:12 (e0d12ec1 R18; tests 2127; miscompile 201/201; R10 full 193 passed; probes 57 dirs/513; CI success 8 rounds R1-R6,R8-R9; R7 old manc e2e flake failure retained; R7 att2 rerun authorized D444/task-180; R10-R18 in_progress; B19 clean 0/18; continues R19-R40; R20/R30/R40 checkpoints; stop/report Lead at 40/40)",
     "rounds_done": 18,
     "rounds_total": 40,
-    "owner": "b19-mainline",
-    "current_round": 18,
-    "last_report": "docs/l9.5/b19-r18-calendar-date-opt-levels-2026-12-29.md",
-    "ci_note": "**CI：B19 success 8 轮（R1–R6、R8–R9）；failure R7（保留）；in_progress/queued R10–R18；B18 success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；B17 37/37 全绿、clean 0/40**"
+    "owner": "b19-mainline"
   },
   "d440": "B18 40/40 final 4e70c0ec accepted (tests 2109; miscompile 183/183; probes 39 dirs/351; matrix r237; CI 26 success/9 in_progress; clean 0/40; no new P0/IR; P-462 FIXED limited); B18 stopped; Lead decides dispatch B19 fresh AI (batch 167+); no paid; no release",
   "tasks": {
-    "b18_verify": "task-178 COMPLETED/accepted: 2b6a262d (B18 probes 351/351; CI 30 success/5 in_progress at 03:23; R27 att2 success; R32-R34 success; R35-R39 in_progress; R1-R4 Format failure retained; no clean; no closure)",
-    "b18_independent": "task-179 COMPLETED/accepted: db05aeb2 (B18 final independent; 0 overclaim; 45/45 repro; CI 28 success/7 in_progress/4 failure; R27 att2 success; clean 0/40; no closure)",
-    "mainline": "B19 18/40（Lead D441 派 `b19-mainline`；唯一 core writer）；GL-11j/GAP-25 批 184（日期与时间（闰年规则/月天数/年内第几天/星期推算/日期差/加天数/年龄/时分秒换算/闰年 2 月差））；tests 2127；miscompile 201/201；B18 40/40 收口；**CI：B19 success 8 轮（R1–R6、R8–R9）；failure R7（保留）；in_progress/queued R10–R18；B18 success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；B17 37/37 全绿、clean 0/40**；§9-7 未完成 → M1 未达退出；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/40、B18 0/40、B19 0/18；不称 clean"
+    "b19_ci_rerun": "task-180 in_progress (verify): free att2 rerun B19-R7 (old manc e2e flake) + B19 R10-R18/B18 CI backfill; no clean; no lock/B19 interference"
   },
   "d441": "B19 dispatched to fresh DSH subagent b19-mainline at 03:20 (GL-11j/GAP-25 batch 167+; B19 0/40; 40/40 then stop/report Lead); B18 stopped; no dual writer; task-178 verify + task-179 independent dispatched; no paid; no release; D398 pending",
   "d442": "task-179 db05aeb2 accepted (B18 final independent; 0 overclaim; 45/45 repro; CI 28 success/7 in_progress/4 failure; R27 att2 success; R33-R39 in_progress; clean 0/40; 4 retained Format failures prevent CI 4/4; B19 0/40 start; no dual; no paid; no release)",
-  "d443": "task-178 2b6a262d accepted (B18 probes 351/351; CI 30 success/5 in_progress at 03:23; R27 att2 success; R32-R34 success; R35-R39 in_progress; counts OK; clean 0/40 untraced); B19 0/40 running; no dual; no paid; no release"
+  "d443": "task-178 2b6a262d accepted (B18 probes 351/351; CI 30 success/5 in_progress at 03:23; R27 att2 success; R32-R34 success; R35-R39 in_progress; counts OK; clean 0/40 untraced); B19 0/40 running; no dual; no paid; no release",
+  "d444": "B19 18/40 e0d12ec1 (tests 2127; miscompile 201/201; R10 193 passed; probes 57 dirs/513); B19-R7 old manc e2e flake (linux-full; other 3 jobs success; R8/R9 same tree success) att1 retained; free att2 rerun authorized D444/task-180 verify; B18 CI 35 success (R5-R39; R1-R4 format failure retained); B19 clean 0/18; continue R19-R40; no paid; no release"
 }
