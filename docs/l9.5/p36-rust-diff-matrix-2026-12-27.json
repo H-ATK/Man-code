@@ -666,6 +666,10 @@
     "r144": [
       "**B15-R27（R144；GAP-25/GL-11j 批 73：`&mut self` 方法 4 O 级）**：M1 inc×2→**2**；M2 add→**22**；M3 reset→**3**；M4 循环 add→**10**；M5 Bag.put→**31**；M6 数组元素→**25**；M7 &mut 参数→**3**；M8 inc_and_get→**56**；M10 Buf.push→**5**（9 形×4 O 级、stderr 空）；记录：`&mut self` 方法可用；**match 分支体不能是块 `{...}`、arm 不能是 return**（E-PARSE-EXPR）；`s = match n {...}` 可用",
       "新 `miscompile_probes::b15_r27_mut_self_methods_opt_levels`；`miscompile_probes` 88→**89/89**；探针 `b15r27/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2014→**2015**；矩阵 129 行不变"
+    ],
+    "r145": [
+      "**B15-R28（R145；GAP-25/GL-11j 批 74：String 所有权/容器 4 O 级）**：S4 Shelf{Vec<String>}→**22**；S5 Book{String,i64}→**13**；S6 Option<String> Some→**14**；S7 (String,i64)→**7**；S8 返回 String→**5**；S9 push_str+eq→**16**；S10 Vec<String> len→**31**；S11 Vec<String> pop→**13**；S14 Option<String> None→**7**（9 形×4 O 级、stderr 空）；记录（不支持）：`for x in Vec<String>` → E-UNSUPPORTED；`vec_get` on Vec<String> → E-UNSUPPORTED（owned 复制双 free）",
+      "新 `miscompile_probes::b15_r28_string_ownership_opt_levels`；`miscompile_probes` 89→**90/90**；探针 `b15r28/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2015→**2016**；矩阵 129 行不变"
     ]
   },
   "rows": [

@@ -1,0 +1,37 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Book {
+    name: String,
+    pages: i64
+}
+impl Book {
+    fn size(&self) i64 {
+        return (string_len(self.name) as i64) + self.pages
+    }
+}
+struct Shelf {
+    names: Vec<String>
+}
+impl Shelf {
+    fn add(&mut self, s: String) {
+        vec_push(self.names, s)
+    }
+    fn count(&self) i64 {
+        return vec_len(self.names) as i64
+    }
+}
+struct Rec {
+    t: (String, i64)
+}
+fn greet() String {
+    return string_from("hello")
+}
+fn name_len(b: Book) i64 {
+    return string_len(b.name) as i64
+}
+fn main() i64 {
+    let s: String = greet()
+    return string_len(s) as i64
+}

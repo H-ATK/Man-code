@@ -4100,3 +4100,42 @@ fn b15_r27_mut_self_methods_opt_levels() {
         cases.len()
     );
 }
+
+/// B15-R28（B15 第二十八轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 74；String 所有权/容器 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r28；exit code=返回值低 8 位）：
+/// S4 Shelf→**22**；S5 Book→**13**；S6 Option<String> Some→**14**；S7 (String,i64)→**7**；S8 返回 String→**5**；
+/// S9 push_str+eq→**16**；S10 Vec<String> len→**31**；S11 Vec<String> pop→**13**；S14 Option<String> None→**7**。
+/// 记录（不支持）：`for x in Vec<String>` → E-UNSUPPORTED；`vec_get` on Vec<String> → E-UNSUPPORTED（owned 复制双 free）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r28_string_ownership_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r28/S4_shelf.man", 22),
+        ("b15r28/S5_book.man", 13),
+        ("b15r28/S6_option_string.man", 14),
+        ("b15r28/S7_tuple_string.man", 7),
+        ("b15r28/S8_return_string.man", 5),
+        ("b15r28/S9_string_concat_var.man", 16),
+        ("b15r28/S10_vec_string_len.man", 31),
+        ("b15r28/S11_vec_string_pop.man", 13),
+        ("b15r28/S14_option_string_none.man", 7),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：String 所有权运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B15_BATCH74_STRING_OWNERSHIP cases={} opt_levels=4",
+        cases.len()
+    );
+}
