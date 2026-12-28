@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 完成/自停（2026-12-27；新批）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R39 收尾审计（docs-only）；**R40 终稿/自停（`b13-final-2026-12-27.md`）**；borrow 179；探针 b13r1–b13r31；**B9 40/40、clean 36/40（D355）**；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；**CI：29 轮 4/4（R1–R33；R9 att2=P-18）；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）**；**B13 0 clean（锁全期 busy；全量门未跑；不宣称 clean）**；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED（F1）；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**自停**；未完成/交接见终稿 §4/§6；⚠AGENTS 22,997B>14KB/HANDOFF 73KB>8KB 待 Lead。",
-  "updated_at": "2026-12-29T21:55:00+08:00",
+  "updated_at": "2026-12-28T21:59:00+08:00",
   "tests": 2033,
   "commit": "B17-R2（GL-11j 批 91 方法组合 4 O；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -430,15 +430,15 @@
   },
   "b17": {
     "rounds_done": 2,
-    "rounds_committed": 2,
-    "current_round": 2,
-    "report": "docs/l9.5/b17-r2-method-combos-opt-levels-2026-12-29.md"
+    "state": "B17 2/40 (21:57); continuous; B16 6/40 paused; B15 40/40 closed; B14/B13 40/40; Lead watching; handoff to new AI only after B17 40/40+final; no interference"
   },
   "state": "B17 2/40（B16 6/40 暂停）；tests 2033；miscompile 107/107；B15 success 33 轮；§9-7 未完成 → M1 未达退出；GL-04c 未关闭；IR-83 OPEN；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/2；不称 clean",
   "handoff": {
     "user_instruction": "2026-12-29 21:53: after mainline AI finishes its 40 rounds (B17), Lead dispatches a fresh AI for the next 40 rounds (B18) continuing B17 progress",
     "current": "B17 1/40 (21:49 b6ad95f6); B16 6/40 paused; B15 40/40 closed; B14/B13 40/40; watch only until B17 40/40",
     "after_b17": "verify B17 final; dispatch fresh DSH subagent (deepseek-official; connectors not installed/disabled; no cost) for B18 R1-R40; prevent dual writer: mainline stops after B17 40/40; Lead coordinates; new AI reads AGENTS/HANDOFF/19/B17 ledgers; continuous; no paid; no release",
-    "goal": "goal-af1efcc3 active max 100"
-  }
+    "goal": "goal-af1efcc3 active max 100",
+    "brief": "docs/l9.5/b18-handoff-brief-2026-12-29.md (prepared; not dispatched; B17 2/40 at 21:57)"
+  },
+  "d424": "B17 2/40 at 21:57 (R2 838c725a/9ad4d08a; tests 2033; miscompile 107/107); B18 handoff brief docs/l9.5/b18-handoff-brief-2026-12-29.md prepared; not dispatched; goal goal-af1efcc3 active; D398 pending user; no paid; no release"
 }

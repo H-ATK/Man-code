@@ -1,0 +1,28 @@
+# B18 接棒简报（Lead 准备；B17 40/40 收口后启用）
+
+> **状态**：准备稿（2026-12-29 21:57；D423）。**B17 尚未到 40/40；新 AI 尚未派出；不得提前开工/双写。** Lead 在 B17 终稿落库后，以本简报 + B17 终稿/台账为上下文派 DSH subagent 接 B18 R1–R40。
+
+## 交接条件（Lead 先核）
+1. B17 到 **40/40** 且终稿（`b17-final-2026-12-29.md` 或等价）/台账/证据齐全；B17 clean 口径如实（未跑全量门/CI 未 4/4 不称 clean）。
+2. B17 收口后主线停顿、不自动开 B18（D423；Lead 统一派新 AI）；确认无并行 core writer/锁空闲。
+3. Lead 记录 B17 终稿验收/交接决定后，才派新 AI。
+
+## 新 AI 的角色与入口
+- 角色：**B18 R1–R40 唯一 core writer**（接 B17/B16 进度；不是原主线会话）。
+- 必读：`AGENTS.md`、`HANDOFF.md`、`status/manifest.json`、`设计文档/19` 最近 D 记录、`docs/l9.5/b17-final-*`、`docs/l9.5/mainline-40-rounds-2026-12-29-b17.md`、B16 台账（6/40 暂停）、B15 终稿。
+- 起点：B17 终稿 commit/HEAD 与报告；不得改 B17 已收口证据/历史；不得碰 B17/B16 归档。
+- 范围：接续 **GL-11j/GAP-25 批（B17 到批 90+；B18 从下一批继续）** 与 **GL-04c M1 剩余/收口**（B15 终稿：M1 §9-2/§9-4 已关；M1 未达退出标准；SL-2 一般 borrow、性能数字等按 Lead/台账）；不得自行扩大为 GL-04c M2/编辑器等未授权范围；不新开 IR/P0 族（新 P0 候选先报 Lead）。
+
+## 每轮硬规则（沿用 AGENTS/19）
+- 单轮单提交+push（每轮一次；code/fix 不 skip CI；docs-only 才 `[skip ci]`）；更新 B18 台账/报告/探针/矩阵/evidence；不称 clean/安全；不预判 v57。
+- 每轮保留：测试、定向预检、全量门/CI/回填（锁窗口协调）、R-12/borrow/回归；门/CI 未满足不称 clean；新发现/P0 候选报 Lead；IR-83 同族残留/FP 按授权登记，不自行关闭 IR。
+- 无付费（D367；公开仓/本地/$0；任何可能计费先停报）；不发布/不 tag/不改 1.0/BOMB；P0 不 waiver；L2；不切私仓/不外传。
+- 不写 `status/manifest.json`/`HANDOFF.md`/`AGENTS.md`/19 等 Lead 文件（Lead 统一记）；可写 B18 台账/报告/探针/测试/代码与必要证据计数（按 AGENTS 权限；冲突时以 Lead 指定为准）。
+- 不修改 D398/GL-01 当前边界结论（待用户）；GL-04c 不自动关闭；GL-05/06 0/2 不宣称完成。
+- 遇到真实阻塞/需要用户决定 → 停报 Lead；不得自行停批（连续制：B18 40/40 后接下一批/再交接，由 Lead 统一安排）。
+
+## B17 基线（Lead 在派工时补填）
+- B17 终稿 commit：`TBD`；B17 R1–R40 计数：`TBD`；B17 clean：`TBD`（按终稿如实）；未回填 CI：`TBD`；已知风险：`TBD`。
+
+## 派工方式（Lead）
+- 用 DSH `subagent`（deepseek-official；连接器 agents 未安装/未启用；不启用/不付费），prompt=self-contained：角色、B17 终稿/台账路径、范围、每轮规则、报 Lead 机制、B18 台账/报告要求；启动后 Lead 监控/验收/并行 verify；B18 40/40 后按用户连续制/再交接（不因 40 轮停）。
