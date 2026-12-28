@@ -1,0 +1,43 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: String = string_from("kitten")
+    let b: String = string_from("sitting")
+    let mut dp: [[i64; 8]; 7] = [[0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]]
+    let mut i: i64 = 0i64
+    while i <= 6i64 {
+        dp[i as usize][0usize] = i
+        i = i + 1i64
+    }
+    let mut j: i64 = 0i64
+    while j <= 7i64 {
+        dp[0usize][j as usize] = j
+        j = j + 1i64
+    }
+    let mut i2: i64 = 1i64
+    while i2 <= 6i64 {
+        let mut j2: i64 = 1i64
+        while j2 <= 7i64 {
+            let mut cost: i64 = 1i64
+            if str_eq(&a[(i2 - 1i64) as usize..i2 as usize], &b[(j2 - 1i64) as usize..j2 as usize]) {
+                cost = 0i64
+            }
+            let d1: i64 = dp[(i2 - 1i64) as usize][j2 as usize] + 1i64
+            let d2: i64 = dp[i2 as usize][(j2 - 1i64) as usize] + 1i64
+            let d3: i64 = dp[(i2 - 1i64) as usize][(j2 - 1i64) as usize] + cost
+            let mut m: i64 = d1
+            if d2 < m {
+                m = d2
+            }
+            if d3 < m {
+                m = d3
+            }
+            dp[i2 as usize][j2 as usize] = m
+            j2 = j2 + 1i64
+        }
+        i2 = i2 + 1i64
+    }
+    return dp[6usize][7usize]
+}

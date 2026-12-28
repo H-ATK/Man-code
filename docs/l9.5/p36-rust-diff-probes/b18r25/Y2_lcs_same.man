@@ -1,0 +1,29 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: String = string_from("abc")
+    let b: String = string_from("abc")
+    let mut dp: [[i64; 4]; 4] = [[0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64]]
+    let mut i: i64 = 1i64
+    while i <= 3i64 {
+        let mut j: i64 = 1i64
+        while j <= 3i64 {
+            if str_eq(&a[(i - 1i64) as usize..i as usize], &b[(j - 1i64) as usize..j as usize]) {
+                dp[i as usize][j as usize] = dp[(i - 1i64) as usize][(j - 1i64) as usize] + 1i64
+            } else {
+                let x: i64 = dp[(i - 1i64) as usize][j as usize]
+                let y: i64 = dp[i as usize][(j - 1i64) as usize]
+                if x > y {
+                    dp[i as usize][j as usize] = x
+                } else {
+                    dp[i as usize][j as usize] = y
+                }
+            }
+            j = j + 1i64
+        }
+        i = i + 1i64
+    }
+    return dp[3usize][3usize]
+}

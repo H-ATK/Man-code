@@ -978,6 +978,10 @@
     "r222": [
       "**B18-R24（R222；GAP-25/GL-11j 批 151：图/邻接矩阵 BFS/DFS（距离/可达/边数/度数/连通分量/三角/最短路））**：X1→7；X2→5；X3→10；X4→5；X5→3；X6→3；X7→8；X8→2；X9→3（9 形×4 O 级、stderr 空）；记录：`[[i64;5];5]` 邻接矩阵（全零字面量 + `m[i][j]=1` 双向边）；`Vec<i64>` BFS 队列（head 索引推进）+ `dist: [i64;5]`（-1 未访问）；`Vec<i64>` 栈 DFS + `[bool;5]` visited；`[[i64;6];6]` 6 节点图 + 连通分量外层扫描；三角计数三重 while；度数 `m[3][v]` 求和；边数 sum/2；限制：图规模写死（5/6 节点邻接矩阵）；未测大图/稀疏表；BFS/DFS 访问 `[i64;5]`/`[bool;5]` 数组；未测越界；边权均为 1（无权最短路）",
       "新 `miscompile_probes::b18_r24_graph_opt_levels`；`miscompile_probes` 167→**168/168**；探针 `b18r24/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2093→**2094**；矩阵 129 行不变"
+    ],
+    "r223": [
+      "**B18-R25（R223；GAP-25/GL-11j 批 152：动态规划（LCS/背包/编辑距离/LIS/找零/fib/Kadane/路径））**：Y1→3；Y2→3；Y3→7；Y4→3；Y5→4；Y6→3；Y7→55；Y8→6；Y9→6（9 形×4 O 级、stderr 空）；记录：二维 `[[i64;N];M]` DP 表（LCS/编辑距离/唯一路径）；一维 `[i64;N]` DP（0/1 背包倒序、硬币找零、fib、LIS）；Kadane 最大子段和；字符串按 `&a[i..i+1usize]` 切片 `str_eq` 比较；`999i64` 哨兵初值；min/max 手写比较；限制：DP 表尺寸写死（小规模）；未测大输入/内存；LCS/编辑距离用 `&str` 单字符切片（非 char_at）；金额/容量固定（11/5）",
+      "新 `miscompile_probes::b18_r25_dp_opt_levels`；`miscompile_probes` 168→**169/169**；探针 `b18r25/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2094→**2095**；矩阵 129 行不变"
     ]
   },
   "rows": [

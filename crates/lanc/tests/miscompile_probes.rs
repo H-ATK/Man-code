@@ -7219,3 +7219,41 @@ fn b18_r24_graph_opt_levels() {
     }
     println!("B18_BATCH151_GRAPH cases={} opt_levels=4", cases.len());
 }
+
+/// B18-R25（B18 第二十五轮；GAP-25/GL-11j 错编译检测体系化（批 152；DP 动态规划 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r25；exit code=返回值低 8 位）：
+/// Y1 LCS("abcde","ace")→**3**；Y2 LCS("abc","abc")→**3**；Y3 0/1 背包（w[2,3,4,5],v[3,4,5,6],cap5）→**7**；
+/// Y4 编辑距离 kitten/sitting→**3**；Y5 LIS([10,9,2,5,3,7,101,18])→**4**；Y6 硬币找零 11（1,2,5）→**3**；
+/// Y7 自底向上 fib(10)→**55**；Y8 Kadane 最大子段和→**6**；Y9 3×3 唯一路径→**6**。
+/// 记录：二维 `[[i64;N];M]` DP 表（LCS/编辑距离/唯一路径）；1D `[i64;N]` DP（背包倒序/硬币/斐波那契/LIS）；Kadane；
+/// 字符串按 `&a[i..i+1usize]` 切片比较；`-1i64 as usize` 不可（全用非负下标）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r25_dp_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r25/Y1_lcs.man", 3),
+        ("b18r25/Y2_lcs_same.man", 3),
+        ("b18r25/Y3_knapsack.man", 7),
+        ("b18r25/Y4_edit_distance.man", 3),
+        ("b18r25/Y5_lis.man", 4),
+        ("b18r25/Y6_coin_change.man", 3),
+        ("b18r25/Y7_fib_dp.man", 55),
+        ("b18r25/Y8_kadane.man", 6),
+        ("b18r25/Y9_unique_paths.man", 6),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：动态规划运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B18_BATCH152_DP cases={} opt_levels=4", cases.len());
+}

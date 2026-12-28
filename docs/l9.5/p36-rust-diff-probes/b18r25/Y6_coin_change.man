@@ -1,0 +1,24 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let coins: [i64; 3] = [1i64, 2i64, 5i64]
+    let mut dp: [i64; 12] = [999i64, 999i64, 999i64, 999i64, 999i64, 999i64, 999i64, 999i64, 999i64, 999i64, 999i64, 999i64]
+    dp[0usize] = 0i64
+    let mut a: i64 = 1i64
+    while a <= 11i64 {
+        let mut k: i64 = 0i64
+        while k < 3i64 {
+            if coins[k as usize] <= a {
+                let cand: i64 = dp[(a - coins[k as usize]) as usize] + 1i64
+                if cand < dp[a as usize] {
+                    dp[a as usize] = cand
+                }
+            }
+            k = k + 1i64
+        }
+        a = a + 1i64
+    }
+    return dp[11usize]
+}

@@ -422,6 +422,17 @@
 - **B18 进度**：**B18 24/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r24/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r24-graph-opt-levels-2026-12-29.md`、B18 台账 R24、P-516、21 §751。
 
+## P-517（B18-R25，GAP-25/GL-11j 批 152：动态规划（LCS/背包/编辑距离/LIS/找零/fib/Kadane/路径）4 O 级；B18 25/40）
+- **报告** `docs/l9.5/b18-r25-dp-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b18r25/`（9 `.man` + README）；新 `miscompile_probes::b18_r25_dp_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：Y1→3；Y2→3；Y3→7；Y4→3；Y5→4；Y6→3；Y7→55；Y8→6；Y9→6。
+- **可用**：二维 `[[i64;N];M]` DP 表（LCS/编辑距离/唯一路径）；一维 `[i64;N]` DP（0/1 背包倒序、硬币找零、fib、LIS）；Kadane 最大子段和；字符串按 `&a[i..i+1usize]` 切片 `str_eq` 比较；`999i64` 哨兵初值；min/max 手写比较。
+- **注意**：DP 表尺寸写死（小规模）；未测大输入/内存；LCS/编辑距离用 `&str` 单字符切片（非 char_at）；金额/容量固定（11/5）。
+- **矩阵**：JSON `summary.r223` + MD `批 152`；行数 129 不变；`miscompile_probes` **169/169**（168→169）；tests 2094→**2095**；evidence OK（131/2099/6/2093/2095）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 02:16–02:18）**：**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。**B18**：success 12 轮（R5–R16；R13/R16 本轮新 success）；R1–R4 failure @ Format 步（保留）；R17–R24 in_progress；R25 提交后 queued。B16 6/6 success；B15 success 33 轮。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B18 不重开 P0/IR。
+- **B18 进度**：**B18 25/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r25/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r25-dp-opt-levels-2026-12-29.md`、B18 台账 R25、P-517、21 §752。
+
 ## P-492（B17-R40 终稿，2026-12-29：**B17 40/40 收口**；GL-11j 批 90–127 + P-462 修复；停手交 Lead、不自动开 B18）
 - **终稿** `docs/l9.5/b17-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b17.md`（R1–R40）。
 - **B17 实绩**：R1–R40（38 批测轮 批 90–127 + R35 P-462 修复 + R40 终稿）；探针 **39 入套件目录 / 349 `.man` + 39 README**（b17r1–b17r34、b17r35-p462 7、b17r36–b17r39）+ 归档 b17r9-defect（2）；`miscompile_probes` 105→**144/144**（+39 个 b17 `#[test]`）；tests 2031→**2070**；矩阵 summary 数字键 125→**163**（r161–r198）/MD 批 72→**110**（批 90–127）；行 **129 不变**；evidence 131/2074/6/2068/2070；P-454…P-491 + P-492；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。
