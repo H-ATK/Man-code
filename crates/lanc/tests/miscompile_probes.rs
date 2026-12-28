@@ -6861,3 +6861,44 @@ fn b18_r15_float_opt_levels() {
     }
     println!("B18_BATCH142_FLOAT cases={} opt_levels=4", cases.len());
 }
+
+/// B18-R16（B18 第十六轮；GAP-25/GL-11j 错编译检测体系化（批 143；多重循环/矩阵算法 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r16；exit code=返回值低 8 位）：
+/// Q1 2×2 矩阵乘（三层 while）→ c00+c11=19+50=**69**；Q2 2×3 转置→**64**；Q3 行和 6*10+15→**75**；
+/// Q4 列和 c0*10+c2→**59**；Q5 3×3 对角和→**15**；Q6 矩阵最大值→**9**；Q7 3×3 单位阵乘→c12=**6**；
+/// Q8 嵌套 while 内层 break（每轮 2）→**8**；Q9 二维数组两层 for-in 求和→**45**。
+/// 记录：`[[i64;2];2]` 等二维数组可变写 `c[i as usize][j as usize] = s`；三层 while 矩阵乘；
+/// 行列求和/对角/最大；`for row in a { for x in row { ... } }` 两层 for-in 可用；内层 break。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r16_matrix_loops_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r16/Q1_matrix_mul2.man", 69),
+        ("b18r16/Q2_transpose.man", 64),
+        ("b18r16/Q3_row_sums.man", 75),
+        ("b18r16/Q4_col_sums.man", 59),
+        ("b18r16/Q5_diag_sum.man", 15),
+        ("b18r16/Q6_matrix_max.man", 9),
+        ("b18r16/Q7_identity_mul.man", 6),
+        ("b18r16/Q8_nested_break.man", 8),
+        ("b18r16/Q9_2d_for_in.man", 45),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：多重循环/矩阵算法运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B18_BATCH143_MATRIX_LOOPS cases={} opt_levels=4",
+        cases.len()
+    );
+}
