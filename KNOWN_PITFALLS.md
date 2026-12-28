@@ -609,6 +609,17 @@
 - **B19 进度**：**B19 3/40**（Lead D441 派 `b19-mainline` 接 B18 40/40；B18 停手；B19 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b19r3/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b19-r3-two-pointers-sliding-window-opt-levels-2026-12-29.md`、B19 台账 R3、P-535、21 §770。
 
+## P-536（B19-R4，GAP-25/GL-11j 批 170：字符串分词与词处理（词数/元音计数/首字母前缀/反序词/词长统计/回文词/公共前缀/字符计数/词频/字符分类） 4 O 级；B19 4/40）
+- **报告** `docs/l9.5/b19-r4-word-processing-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b19r4/`（9 `.man` + README）；新 `miscompile_probes::b19_r4_word_processing_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→56；T2→21；T3→31；T4→125；T5→35；T6→23；T7→32；T8→33；T9→222。
+- **可用**：`string_pop(s)` 逐字符扫描（`let mut s`）；`string_len(s)`；`string_from(&str)`；`string_push_char`；`string_reverse(&s)` 返回新 String；`string_eq(String,String)`；`str_eq(&String,&str)` / `str_eq(&str,&str)`；`&str` 数组 + `for w in words`；`str_find(word, prefix) == 0` 判前缀；`first[0..l]` 字节切片；`char` 比较（`'A'..'Z'`/`'a'..'z'`/`'0'..'9'`）
+- **注意**：ASCII 仅（未测多字节 UTF-8）；单词以单个空格分隔（未测多空格/标点）；词频用 `&str` 数组 O(n²)（未用 HashMap）；字符串切片按字节；未测空串分词
+- **矩阵**：JSON `summary.r241` + MD `批 170`；行数 129 不变；`miscompile_probes` **187/187**（186→187）；tests 2112→**2113**；evidence OK（131/2117/6/2111/2113）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 03:31–03:31）**：**B19**：in_progress/queued R1–R4；**B18**：success 34 轮（R5–R38；R24/R27 att2）；failure 保留 R1–R4（Format）；in_progress R39；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B19 不重开 P0/IR。
+- **B19 进度**：**B19 4/40**（Lead D441 派 `b19-mainline` 接 B18 40/40；B18 停手；B19 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b19r4/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b19-r4-word-processing-opt-levels-2026-12-29.md`、B19 台账 R4、P-536、21 §771。
+
 ## P-532（B18-R40 终稿，2026-12-29：**B18 40/40 收口**；GL-11j 批 128–166；停手报 Lead、不自行开 B19）
 - **终稿** `docs/l9.5/b18-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b18.md`（R1–R40）。
 - **B18 实绩**：R1–R40（39 批测轮 批 128–166 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b18r1–b18r39）；`miscompile_probes` 144→**183/183**（+39 个 b18 `#[test]`）；tests 2070→**2109**；矩阵 summary 数字键 163→**202**（r199–r237）/MD 批 110→**149**（批 128–166）；行 **129 不变**；evidence 131/2113/6/2107/2109；P-493…P-531 + P-532；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。

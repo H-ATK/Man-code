@@ -1,0 +1,25 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let words: [&str; 3] = ["one", "two", "three"]
+    let mut out: String = string_from("")
+    let mut i: usize = 0usize
+    while i < 3usize {
+        let mut w: String = string_from(words[i])
+        while string_len(w) > 0usize {
+            let c: char = string_pop(w)
+            string_push_char(out, c)
+        }
+        if i < 2usize {
+            string_push_char(out, ' ')
+        }
+        i = i + 1usize
+    }
+    let rev: String = string_reverse(&out)
+    if string_eq_str(rev, "three two one") {
+        return 31i64
+    }
+    return 0i64
+}

@@ -1,0 +1,17 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let words: [&str; 3] = ["red", "green", "blue"]
+    let mut sum: i64 = 0i64
+    let mut mx: i64 = 0i64
+    for w in words {
+        let n: i64 = string_len(string_from(w)) as i64
+        sum = sum + n
+        if n > mx {
+            mx = n
+        }
+    }
+    return sum * 10i64 + mx
+}

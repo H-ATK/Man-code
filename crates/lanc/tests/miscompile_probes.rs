@@ -7953,3 +7953,40 @@ fn b19_r3_two_pointers_sliding_window_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R4（B19 第四轮；GAP-25/GL-11j 错编译检测体系化（批 170；字符串分词与词处理（词数/元音计数/首字母前缀/反序词/词长统计/回文词/公共前缀/字符计数/词频/字符分类） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r4；exit code=返回值低 8 位）：
+/// T1 `词数/元音数（"the quick brown fox jumps"）→ 5*10+6=56`→**56**；T2 `首字母查询（"alpha beta gamma delta apple"）：a 开头 2、b 开头 1 → 21`→**21**；T3 `反序词（"one two three" → "three two one"）比较相等 → 31`→**31**；T4 `词长统计（"red green blue"）：和 12、最长 5 → 12*10+5=125`→**125**；T5 `回文词计数（level/civic/hello/noon/world）→ 3 个回文、5 词 → 35`→**35**；T6 `最长公共前缀（flower/flow/flight）→ 前缀长 2、3 词 → 23`→**23**；T7 `字符计数（"banana"：a=3、n=2）→ 32`→**32**；T8 `词频（go/stop/go/go/stop/up）：众数 3、不同词 3 → 33`→**33**；T9 `字符分类（"Ab3xY9!"）：大写 2、小写 2、数字 2 → 222`→**222**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r4_word_processing_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r4/T1_word_count_vowels.man", 56),
+        ("b19r4/T2_word_starts_with.man", 21),
+        ("b19r4/T3_reverse_word_order.man", 31),
+        ("b19r4/T4_word_length_stats.man", 125),
+        ("b19r4/T5_palindrome_words.man", 35),
+        ("b19r4/T6_longest_common_prefix.man", 23),
+        ("b19r4/T7_count_letters.man", 32),
+        ("b19r4/T8_word_frequency.man", 33),
+        ("b19r4/T9_char_classes.man", 222),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：字符串分词与词处理运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH170_WORD_PROCESSING cases={} opt_levels=4",
+        cases.len()
+    );
+}

@@ -1,0 +1,18 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let words: [&str; 5] = ["alpha", "beta", "gamma", "delta", "apple"]
+    let mut ca: i64 = 0i64
+    let mut cb: i64 = 0i64
+    for w in words {
+        if str_find(w, "a") == 0i64 {
+            ca = ca + 1i64
+        }
+        if str_find(w, "b") == 0i64 {
+            cb = cb + 1i64
+        }
+    }
+    return ca * 10i64 + cb
+}

@@ -1,0 +1,25 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("the quick brown fox jumps")
+    let mut words: i64 = 0i64
+    let mut vowels: i64 = 0i64
+    let mut in_word: bool = false
+    while string_len(s) > 0usize {
+        let c: char = string_pop(s)
+        if c == ' ' {
+            in_word = false
+        } else {
+            if !in_word {
+                words = words + 1i64
+                in_word = true
+            }
+            if c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u' {
+                vowels = vowels + 1i64
+            }
+        }
+    }
+    return words * 10i64 + vowels
+}

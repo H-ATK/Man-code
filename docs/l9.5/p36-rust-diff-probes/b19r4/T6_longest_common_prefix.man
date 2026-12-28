@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let first: &str = "flower"
+    let a: &str = "flow"
+    let b: &str = "flight"
+    let mut best: usize = 0usize
+    let mut l: usize = 1usize
+    while l <= 6usize {
+        let p = first[0..l]
+        if str_find(a, p) == 0i64 && str_find(b, p) == 0i64 {
+            best = l
+        }
+        l = l + 1usize
+    }
+    return (best as i64) * 10i64 + 3i64
+}

@@ -1,0 +1,23 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let words: [&str; 5] = ["level", "civic", "hello", "noon", "world"]
+    let mut pals: i64 = 0i64
+    let mut total: i64 = 0i64
+    for w in words {
+        total = total + 1i64
+        let orig: String = string_from(w)
+        let mut t: String = string_from(w)
+        let mut rev: String = string_from("")
+        while string_len(t) > 0usize {
+            let c: char = string_pop(t)
+            string_push_char(rev, c)
+        }
+        if string_eq(orig, rev) {
+            pals = pals + 1i64
+        }
+    }
+    return pals * 10i64 + total
+}

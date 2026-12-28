@@ -1,0 +1,21 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("Ab3xY9!")
+    let mut up: i64 = 0i64
+    let mut lo: i64 = 0i64
+    let mut dg: i64 = 0i64
+    while string_len(s) > 0usize {
+        let c: char = string_pop(s)
+        if c >= 'A' && c <= 'Z' {
+            up = up + 1i64
+        } else if c >= 'a' && c <= 'z' {
+            lo = lo + 1i64
+        } else if c >= '0' && c <= '9' {
+            dg = dg + 1i64
+        }
+    }
+    return up * 100i64 + lo * 10i64 + dg
+}
