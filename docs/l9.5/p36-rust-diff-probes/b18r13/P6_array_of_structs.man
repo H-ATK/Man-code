@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pair {
+    a: i64,
+    b: i64
+}
+struct Outer {
+    ps: [Pair; 2]
+}
+fn main() i64 {
+    let o: Outer = Outer([Pair(1i64, 2i64), Pair(3i64, 4i64)])
+    return o.ps[1usize].b * 10i64 + o.ps[0usize].a
+}

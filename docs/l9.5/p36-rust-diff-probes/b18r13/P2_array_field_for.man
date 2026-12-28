@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Bag {
+    a: [i64; 3]
+}
+fn main() i64 {
+    let b: Bag = Bag([4i64, 5i64, 6i64])
+    let mut s: i64 = 0i64
+    for x in b.a {
+        s = s + x
+    }
+    return s
+}

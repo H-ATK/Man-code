@@ -1,0 +1,12 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Mat {
+    rows: [[i64; 2]; 2]
+}
+fn main() i64 {
+    let mut m: Mat = Mat([[1i64, 2i64], [3i64, 4i64]])
+    m.rows[1usize][0usize] = 9i64
+    return m.rows[0usize][0usize] * 100i64 + m.rows[1usize][0usize] * 10i64 + m.rows[1usize][1usize]
+}

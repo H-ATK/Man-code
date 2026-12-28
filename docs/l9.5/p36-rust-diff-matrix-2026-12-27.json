@@ -930,6 +930,10 @@
     "r210": [
       "**B18-R12（R210；GAP-25/GL-11j 批 139：format/format_into 字符串构建）**：F1→41；F2→91；F3→5；F4→31；F5→7；F6→4；F7→4；F8→172；F9→5（9 形×4 O 级、stderr 空）；记录：`format(\"…@{x}…\") -> String`（i64/f64/bool/&str）；`format_into(buf, fmt) -> Result<usize, usize>`：buf `&mut [u8]`（`[u8; 32] = [0u8; 32]` + `&mut buf`）；format_into Ok(n)=写入字节数；Err(need)=所需长度（探针 F7 得 4）；成功后可读 `buf[i] as i64` 验证字节（'x'=120、'4'=52）；format 结果可继续 string_push_str/string_eq_str；`@{n}` 负数/浮点/布尔可用；限制：**`@{c}` char 格式化 → E-FORMAT-TYPE**（「`@{...}` 里只能是整数 / 浮点 / `str` / `&str` / `bool`」）；`format_into` 第二参必须是含 `@` 的格式字面量；format 返回 String；未测格式宽度/精度对齐（未声称）",
       "新 `miscompile_probes::b18_r12_format_opt_levels`；`miscompile_probes` 155→**156/156**；探针 `b18r12/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2081→**2082**；矩阵 129 行不变"
+    ],
+    "r211": [
+      "**B18-R13（R211；GAP-25/GL-11j 批 140：struct 数组字段/嵌套 struct/数组元素 struct）**：P1→24；P2→15；P3→73；P4→10；P5→194；P6→41；P7→22；P8→26；P9→19（9 形×4 O 级、stderr 空）；记录：struct 字段 `[i64; 3]` / `[[i64; 2]; 2]` / `[Pair; 2]`；`b.a[i] = v` 写；`for x in b.a` 数组字段 for-in 可用；嵌套 struct 字段链 `o.i.v` 读写；`&mut self` 方法经 `o.i.bump(d)`；数组字面量含 struct `[Pt(1,2), Pt(3,4)]`；`for p in pts` 可用；数组元素 struct 值拷贝语义（改副本不影响原元素）；函数返回 struct 作数组元素 `[make(2), make(5)]`；限制：数组长度固定 `[T; N]`；未测动态长度字段（Vec 已另行覆盖）；struct 字段数组元素写需 `let mut` 绑定；嵌套访问链长度有限（本批 2 层）",
+      "新 `miscompile_probes::b18_r13_struct_array_opt_levels`；`miscompile_probes` 156→**157/157**；探针 `b18r13/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2082→**2083**；矩阵 129 行不变"
     ]
   },
   "rows": [

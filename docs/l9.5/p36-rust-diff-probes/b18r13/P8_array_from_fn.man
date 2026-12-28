@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pt {
+    x: i64,
+    y: i64
+}
+fn make(x: i64) Pt {
+    return Pt(x, x + 1i64)
+}
+fn main() i64 {
+    let arr: [Pt; 2] = [make(2i64), make(5i64)]
+    return arr[0usize].x * 10i64 + arr[1usize].y
+}

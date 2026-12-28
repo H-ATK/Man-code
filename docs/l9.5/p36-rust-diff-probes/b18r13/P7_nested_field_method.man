@@ -1,0 +1,23 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Inner {
+    v: i64
+}
+impl Inner {
+    fn bump(&mut self, d: i64) i64 {
+        self.v = self.v + d
+        return self.v
+    }
+}
+struct Outer {
+    i: Inner,
+    k: i64
+}
+fn main() i64 {
+    let mut o: Outer = Outer(Inner(5i64), 2i64)
+    let a: i64 = o.i.bump(3i64)
+    let b: i64 = o.i.bump(4i64)
+    return a + b + o.k
+}

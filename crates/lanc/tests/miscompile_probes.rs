@@ -6740,3 +6740,45 @@ fn b18_r12_format_opt_levels() {
     }
     println!("B18_BATCH139_FORMAT cases={} opt_levels=4", cases.len());
 }
+
+/// B18-R13（B18 第十三轮；GAP-25/GL-11j 错编译检测体系化（批 140；struct 数组字段/嵌套 struct/数组元素 struct 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r13；exit code=返回值低 8 位）：
+/// P1 `Bag { a: [i64;3] }` 写 `b.a[1]`→**24**；P2 `for x in b.a` 求和→**15**；P3 嵌套 `o.i.v*10+o.k`→**73**；
+/// P4 `[Pt;2]` for-in 求和→**10**；P5 `rows: [[i64;2];2]` 写 `m.rows[1][0]=9`→**194**；
+/// P6 `Outer { ps: [Pair;2] }` 访问 `o.ps[1].b`→**41**；P7 `&mut self` 方法经 `o.i.bump(d)`→**22**；
+/// P8 数组元素 `make(2)/make(5)` 函数返回 struct→**26**；P9 数组元素 struct 拷贝后改副本不影响原→**19**。
+/// 记录：struct 持 `[i64;3]`/`[[i64;2];2]`/`[Pair;2]` 字段；`for x in b.a` 数组字段 for-in；嵌套 struct 字段读写；
+/// `&mut self` 方法经嵌套字段 `o.i.bump()`；数组元素 struct 值拷贝语义（改副本不影响原）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r13_struct_array_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r13/P1_array_field_rw.man", 24),
+        ("b18r13/P2_array_field_for.man", 15),
+        ("b18r13/P3_nested_struct.man", 73),
+        ("b18r13/P4_struct_array.man", 10),
+        ("b18r13/P5_nested_array_field.man", 194),
+        ("b18r13/P6_array_of_structs.man", 41),
+        ("b18r13/P7_nested_field_method.man", 22),
+        ("b18r13/P8_array_from_fn.man", 26),
+        ("b18r13/P9_array_elem_copy.man", 19),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：struct 数组字段/嵌套运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B18_BATCH140_STRUCT_ARRAY cases={} opt_levels=4",
+        cases.len()
+    );
+}

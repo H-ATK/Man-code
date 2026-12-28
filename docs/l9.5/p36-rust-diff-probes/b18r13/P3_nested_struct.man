@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Inner {
+    v: i64
+}
+struct Outer {
+    i: Inner,
+    k: i64
+}
+fn main() i64 {
+    let o: Outer = Outer(Inner(7i64), 3i64)
+    return o.i.v * 10i64 + o.k
+}
