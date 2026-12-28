@@ -933,6 +933,8 @@ pub fn ty_name(types: &TypeTable, id: TyId) -> String {
             ty_name(types, *value)
         ),
         TyData::UserPtr(elem) => format!("UserPtr<{}>", ty_name(types, *elem)),
+        TyData::SpinLock(inner) => format!("SpinLock<{}>", ty_name(types, *inner)),
+        TyData::Once(inner) => format!("Once<{}>", ty_name(types, *inner)),
         TyData::UserSlice(elem) => format!("UserSlice<{}>", ty_name(types, *elem)),
         TyData::Volatile(inner) => format!("Volatile<{}>", ty_name(types, *inner)),
         TyData::Mmio(inner) => format!("Mmio<{}>", ty_name(types, *inner)),

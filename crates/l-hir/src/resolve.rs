@@ -1450,6 +1450,8 @@ impl Resolver<'_> {
             "Volatile" => 1,
             "Mmio" => 1,
             "Shared" => 1,
+            "SpinLock" => 1,
+            "Once" => 1,
             _ => {
                 self.diags.push(
                     Diagnostic::error(
@@ -1505,6 +1507,34 @@ impl Resolver<'_> {
         // 23 章 SYN-3（第 152 轮）：`Shared<T>`（布局透明；只能凭 CS 令牌访问）
         if name == "Shared" {
             return self.types.shared_ty(lowered[0]);
+        }
+        // GL-04c M1（task-147）：`SpinLock<T>`/`Once<T>`（隐藏布局；T 白名单；Sync）
+        if name == "SpinLock" || name == "Once" {
+            // GL-04c M1 §4.1：T 必须 Shared R16 纯数据白名单 ∧ Copy ∧ Send（不得只看 Send+Copy）。
+            let t_ty = lowered[0];
+            let (is_copy, is_send) = {
+                let d = self.types.data(t_ty);
+                (d.is_copy(&self.types), d.is_send(&self.types))
+            };
+            if !(is_copy && is_send && crate::check::shared_value_ok(&self.types, t_ty, 0)) {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        span,
+                        format!(
+                            "`{name}<T>` 的 T 必须是 Shared R16 纯数据白名单 ∧ Copy ∧ Send；`{}` 不允许",
+                            crate::check::display_type(&self.types, t_ty)
+                        ),
+                    )
+                    .with_help("M1 仅允许标量/纯数据聚合/纯数据枚举；引用/String/Vec/Atomic/函数指针/裸指针等 → M2"),
+                );
+                return self.types.never();
+            }
+            return if name == "SpinLock" {
+                self.types.spinlock_ty(t_ty)
+            } else {
+                self.types.once_ty(t_ty)
+            };
         }
         let key = (name.to_string(), lowered.clone());
         if let Some(t) = self.generic_cache.get(&key) {

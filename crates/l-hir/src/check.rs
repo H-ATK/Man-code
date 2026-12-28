@@ -8638,7 +8638,7 @@ fn element_copyable(types: &TypeTable, ty: TyId, depth: u32) -> bool {
 /// `Volatile`/`Mmio`/`Cap`/`Shared`/令牌载荷的枚举仍**一律拒绝**（`_ => false` 递归）。
 /// 递归有深度上限（正常不会触发）。枚举值在 `Shared` 之外仍非 Copy（`is_copy(Enum)=false`）；
 /// `shared_read` 返回整值，写回 `shared_write` 是整值替换。
-fn shared_value_ok(types: &TypeTable, ty: TyId, depth: u32) -> bool {
+pub(crate) fn shared_value_ok(types: &TypeTable, ty: TyId, depth: u32) -> bool {
     if depth > 16 {
         return false;
     }
@@ -8720,6 +8720,9 @@ pub fn display_type(types: &TypeTable, id: TyId) -> String {
             display_type(types, *value)
         ),
         TyData::UserPtr(elem) => format!("UserPtr<{}>", display_type(types, *elem)),
+        TyData::SpinLock(inner) => format!("SpinLock<{}>", display_type(types, *inner)),
+        TyData::Once(inner) => format!("Once<{}>", display_type(types, *inner)),
+
         TyData::UserSlice(elem) => format!("UserSlice<{}>", display_type(types, *elem)),
         TyData::Volatile(inner) => format!("Volatile<{}>", display_type(types, *inner)),
         TyData::Mmio(inner) => format!("Mmio<{}>", display_type(types, *inner)),

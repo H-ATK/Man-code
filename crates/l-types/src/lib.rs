@@ -232,6 +232,10 @@ pub enum TyData {
     /// 布局与 `T` 相同；非 Copy；Send/Sync 都要求 `T: Send`（访问由令牌/锁保护）；
     /// v1 只允许标量 `T`（由 checker 在构造/访问时限制）。
     Shared(TyId),
+    /// GL-04c M1（task-147）：`SpinLock<T>` 最小自旋锁（隐藏布局：锁字+payload；T 须 Copy 白名单；Sync；只能经 spin_lock/guard 访问）。
+    SpinLock(TyId),
+    /// GL-04c M1（task-147）：`Once<T>` 一次性初始化单元（隐藏布局：状态字+payload；T 须 Copy 白名单；Sync；once_get/call_once）。
+    Once(TyId),
 }
 
 /// `TyData` 的**变体标签**（无载荷），供 `ALL_KINDS` 驱动类型矩阵测试。
@@ -271,6 +275,8 @@ pub enum TyKind {
     Volatile,
     Mmio,
     Shared,
+    SpinLock,
+    Once,
 }
 
 impl TyKind {
@@ -306,6 +312,8 @@ impl TyKind {
         TyKind::Volatile,
         TyKind::Mmio,
         TyKind::Shared,
+        TyKind::SpinLock,
+        TyKind::Once,
     ];
 }
 
@@ -343,6 +351,8 @@ impl TyData {
             TyData::Volatile(_) => TyKind::Volatile,
             TyData::Mmio(_) => TyKind::Mmio,
             TyData::Shared(_) => TyKind::Shared,
+            TyData::SpinLock(_) => TyKind::SpinLock,
+            TyData::Once(_) => TyKind::Once,
         }
     }
 
@@ -360,6 +370,8 @@ impl TyData {
             // 但**必须按非 Copy 值 move 追踪**（搬走/再用由 move 检查拒绝）；`needs_drop=true`
             // 正是 move 检查的判据（`let b = a` 对 owned 值按 move 处理）。
             TyData::Shared(_) => true,
+            // GL-04c M1：SpinLock<T>/Once<T> 同为共享单元（非 Copy、move 追踪；析构 glue 空操作）
+            TyData::SpinLock(_) | TyData::Once(_) => true,
             // 22 章 GAP-07（第 157 轮）：`Cap<T>` 同样**不拥有堆资源**（析构 glue 空操作），
             // 但必须按非 Copy 值做 move 追踪：否则 `[cap, cap]`、`take(cap); take(cap)`、
             // 含 Cap 结构体的 `let h2 = h; let h3 = h` 会复制能力（对抗性负例要求全拒）。
@@ -434,6 +446,7 @@ impl TyData {
             TyData::String | TyData::Vec(_) | TyData::Box(_) | TyData::HashMap { .. } => false,
             // 23 章 SYN-3（第 152 轮）：`Shared<T>` 是共享单元，复制会凭空多出一份别名 → 非 Copy
             TyData::Shared(_) => false,
+            TyData::SpinLock(_) | TyData::Once(_) => false,
             // 原子不是 Copy（有内部可变性；复制会掩盖别名语义）
             TyData::Atomic { .. } => false,
             // `Format` 不是普通值，谈不上 Copy；`str` v1 还没有布局
@@ -506,6 +519,10 @@ impl TyData {
             // 23 章 SYN-3/§5.2（第 152 轮）：`Shared<T>` 的 Send 与 Sync 都要求 `T: Send`
             // （跨上下文访问由 `CriticalSection` 令牌/锁保护，T 本身不必 Sync）。
             TyData::Shared(inner) => table.data(*inner).send_sync(table, true, stack),
+            // GL-04c M1：SpinLock<T>/Once<T> Send+Sync（与 Shared 同：T 须 Send；内部由原子/Payload 白名单约束）
+            TyData::SpinLock(inner) | TyData::Once(inner) => {
+                table.data(*inner).send_sync(table, true, stack)
+            }
             // SS-3：&T Send ⇔ T Sync；&T Sync ⇔ T Sync；
             //       &mut T Send ⇔ T Send；&mut T Sync ⇔ T Sync
             TyData::Ref { mutable, inner } => {
@@ -890,6 +907,16 @@ impl TypeTable {
         self.intern(TyData::Shared(inner))
     }
 
+    /// `SpinLock<T>`（GL-04c M1；隐藏布局）。
+    pub fn spinlock_ty(&mut self, inner: TyId) -> TyId {
+        self.intern(TyData::SpinLock(inner))
+    }
+
+    /// `Once<T>`（GL-04c M1；隐藏布局）。
+    pub fn once_ty(&mut self, inner: TyId) -> TyId {
+        self.intern(TyData::Once(inner))
+    }
+
     /// 函数指针（L9a）。
     pub fn fn_ty(&mut self, params: Vec<TyId>, ret: TyId) -> TyId {
         self.intern(TyData::Fn { params, ret })
@@ -981,6 +1008,13 @@ impl TypeTable {
             // R22（GAP-07 32 位布局一致性）：固定 24B/8 对齐（ptr@0（32 位 4B+4B 填充）、i64 len@8、i64 cap@16），
             // 与 LLVM 类型 `{ i8*/ptr, i64, i64 }` 一致；旧布局 3*ptr=12B（32 位）→ 与 codegen 24B typed 访问不符
             // （含 String/Vec/HashMap 字段的结构体/数组偏移错位 → 32 位运行期损坏）。
+            // GL-04c M1（task-147）：SpinLock<T>/Once<T> 隐藏布局 = 8B 头（锁字/状态字；i32+填充）+ payload T（偏移 8）
+            TyData::SpinLock(inner) | TyData::Once(inner) => {
+                let p = self.layout_of(*inner);
+                let align = 8u64.max(p.align);
+                let size = (8 + p.size).div_ceil(align) * align;
+                Layout { size, align }
+            }
             TyData::String | TyData::Vec(_) | TyData::HashMap { .. } => {
                 Layout { size: 24, align: 8 }
             }

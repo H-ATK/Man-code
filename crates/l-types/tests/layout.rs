@@ -247,6 +247,12 @@ fn every_tydata_variant_is_constructed_somewhere() {
     let _ = t.volatile_ty(i64_id2);
     let _ = t.mmio_ty(i64_id2);
     let _ = t.shared_ty(i64_id2);
+    let sl = t.spinlock_ty(i64_id2);
+    let oc = t.once_ty(i64_id2);
+    assert_eq!(size(&t, sl), 16, "SpinLock<u64> 隐藏布局 16B");
+    assert_eq!(align(&t, sl), 8, "SpinLock<u64> 对齐 8");
+    assert_eq!(size(&t, oc), 16, "Once<u64> 隐藏布局 16B");
+    assert_eq!(align(&t, oc), 8, "Once<u64> 对齐 8");
     let _ = t.tuple(vec![i8_id]);
     let _ = t.define_struct("S", vec![("f".to_string(), i8_id)]);
     let _ = t.define_enum(
@@ -292,6 +298,8 @@ fn every_tydata_variant_is_constructed_somewhere() {
             TyData::Volatile(_) => "Volatile",
             TyData::Mmio(_) => "Mmio",
             TyData::Shared(_) => "Shared",
+            TyData::SpinLock(_) => "SpinLock",
+            TyData::Once(_) => "Once",
             TyData::Tuple(_) => "Tuple",
             TyData::Struct(_) => "Struct",
             TyData::Enum(_) => "Enum",
@@ -324,6 +332,8 @@ fn every_tydata_variant_is_constructed_somewhere() {
         "Volatile",
         "Mmio",
         "Shared",
+        "SpinLock",
+        "Once",
         "Tuple",
         "Struct",
         "Enum",

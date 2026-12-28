@@ -6586,6 +6586,8 @@ fn is_aggregate(types: &TypeTable, ty: TyId) -> bool {
         TyData::Volatile(inner) | TyData::Mmio(inner) | TyData::Shared(inner) => {
             is_aggregate(types, *inner)
         }
+        // GL-04c M1：SpinLock<T>/Once<T> 隐藏布局为 16B 聚合（{ i64, T }）
+        TyData::SpinLock(_) | TyData::Once(_) => true,
         // `&[T]` 是胖指针（两字段），ABI 上按聚合传；D67 的 `&dyn Trait` 同理
         TyData::Ref { inner, .. } => matches!(
             types.data(*inner),

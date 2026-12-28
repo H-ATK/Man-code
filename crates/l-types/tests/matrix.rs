@@ -59,6 +59,9 @@ const EXPECTED: &[(TyKind, bool, bool, bool, bool, bool)] = &[
     // Shared<T>（第 152 轮，SYN-3）：非 Copy；needs_drop=true 用于 move 追踪（析构 glue 空操作、不分配）；
     // 样本 T=i64 → Send+Sync（共享访问由 CS 令牌保护；Send/Sync 都要求 T: Send）
     (TyKind::Shared, false, true, true, true, true),
+    // GL-04c M1（task-147）：SpinLock<T>/Once<T>：非 Copy；needs_drop=true（move 追踪；析构 glue 空操作）；隐藏布局 16B/8；Send+Sync（同 Shared：T 须 Send）
+    (TyKind::SpinLock, false, true, true, true, true),
+    (TyKind::Once, false, true, true, true, true),
 ];
 
 /// 为每个变体构造一个**真实、可布局**的代表类型。
@@ -100,6 +103,8 @@ fn sample(t: &mut TypeTable, kind: TyKind, i64_ty: l_types::TyId) -> l_types::Ty
         TyKind::Volatile => t.volatile_ty(i64_ty),
         TyKind::Mmio => t.mmio_ty(i64_ty),
         TyKind::Shared => t.shared_ty(i64_ty),
+        TyKind::SpinLock => t.spinlock_ty(i64_ty),
+        TyKind::Once => t.once_ty(i64_ty),
     }
 }
 

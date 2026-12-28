@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-375（B14-R9，task-147 GL-04c M1 第一刀：`SpinLock<T>`/`Once<T>` 类型/隐藏布局/白名单骨架；代码轮；B14 9/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b14-r9-gl04c-m1-type-skeleton-2026-12-28.md`。
+- **改动**：`l-types`（`TyData::SpinLock(TyId)`/`Once(TyId)`；`TyKind::SpinLock/Once`+ALL+kind；`spinlock_ty`/`once_ty`；**隐藏布局** `8B 头 + payload`，size=`(8+size(T)).div_ceil(align)*align`，align=`max(8,align(T))`：u64→**16/8**、u32→16/8、tuple/struct 16B payload→**24/8**；非 Copy、needs_drop=true（move 追踪；drop glue 同 Shared 空操作——真实值析构路径待构造器验证）、Send+Sync（T 须 Send））；`l-hir`（resolve `SpinLock<T>`/`Once<T>` 内置泛型 1 实参；**T 白名单 R16∧Copy∧Send**（`shared_value_ok` pub(crate)）；`display_type`；`l-mir` ty_name；`l-codegen-llvm` llvm_ty `{ i64, T }`、is_aggregate=true）。
+- **测试**：`l-types` matrix+layout 更新（**50 passed**）；新 `lanc::const_static::gl04c_m1_spinlock_once_type_skeleton`（size/align、tuple/struct/u32 布局、显示 `SpinLock<u64>`、arity、static 初值 mismatch、白名单负例 String/&i64/fn/tuple-ref/Vec/*mut u8；**const_static 7 passed**）；clippy 0；tests 1968→**1969**；evidence OK（129/1973/6/1967/1969）。
+- **未做（M1 仍进行中；不关闭 GL-04c）**：`spin_new`/`once_new` 构造器；`spin_lock`/guard/`*g`/RAII；`call_once`/`once_get`；SL-1..9/OC-1..7；ISR/CS；blocking-effect；`#[no_alloc]`；drop 路径验证。
+- **规范歧义（报 Lead/task-147；非 P0、不新开 IR）**：v2 §4.1「允许纯数据枚举」与强制谓词 `is_copy(T)` 不一致——Man 枚举非 Copy → 本轮按谓词拒 `Once<Color>`（未擅自放宽）。
+- CI：B14-R1/R2/R3 4/4 success；R4 in_progress；R8/R9 待回填；门：锁 busy（task-170）→ 全量门未跑；不称 clean。
+- 状态：**B14 9/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：`spin_new`/`once_new` 构造器（MIR Rvalue/隐藏布局初始化/static init/IR）→ `spin_lock`/guard → `call_once`/`once_get` → SL/OC 检查与测试。
+- **位置/证据**：`crates/l-types/src/lib.rs`、`crates/l-hir/src/resolve.rs`/`check.rs`、`crates/l-mir/src/print.rs`、`crates/l-codegen-llvm/src/{ty,emit}.rs`、`crates/l-types/tests/{matrix,layout}.rs`、`crates/lanc/tests/const_static.rs`、`docs/l9.5/b14-r9-gl04c-m1-type-skeleton-2026-12-28.md`、B14 台账 R9、P-375、21 §611。
+
 ## P-374（B14-R8，GAP-25/GL-11j 批 45：原子内建 4 O 级；miscompile 61/61；GL-04c M1 基线；**CI B14-R3 4/4 success**；B14 8/40）
 - **新测试** `miscompile_probes::b14_r8_atomics_opt_levels`（归档 b14r8）：A1→**42**；A2→**25**；A3→**16**；A4→**10**；A5→**13**；A6→**77**；A7→**4**（7×4 O 级、stderr 空；unsafe+static mut AtomicU64/U32）。
 - **记录**：`atomic_load_u64/u32(A,order)`、`atomic_store_*(A,v,order)`、`atomic_fetch_add_*(A,v,order)`、`atomic_xchg_*(A,v,order)`、`atomic_cmpxchg_*(A,expected,new,order)`；order 0=relaxed/monotonic、1=acquire、2=release、3=acq_rel、4=seq_cst；cmpxchg 返回旧值；static mut 访问需 unsafe（缺→E-UNSAFE-REQUIRED）。

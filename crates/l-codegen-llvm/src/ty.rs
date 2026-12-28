@@ -87,7 +87,9 @@ pub fn llvm_ty(types: &TypeTable, ty: TyId) -> String {
         // D67 S3c：`dyn Fn` 可调用 trait object = { data, vtable }
         TyData::DynFnObject { .. } => "{ ptr, ptr }".to_string(),
         // D57：Volatile<T>/Mmio<T> 在 LLVM 里就是 T（volatile 体现在 load/store 指令上）
-        TyData::Volatile(inner) | TyData::Mmio(inner) | TyData::Shared(inner) => {
+        TyData::Volatile(inner) | TyData::Mmio(inner) |         // GL-04c M1：隐藏布局 = { i64 头, payload }（16B/8 对齐；payload T ≤ 8B）
+        TyData::SpinLock(inner) | TyData::Once(inner) => format!("{{ i64, {} }}", llvm_ty(types, *inner)),
+TyData::Shared(inner) => {
             llvm_ty(types, *inner)
         }
 

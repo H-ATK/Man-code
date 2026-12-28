@@ -265,3 +265,107 @@ fn non_constant_initializers_are_rejected() {
         );
     }
 }
+
+// ---------------------------------------------------------------- GL-04c M1（B14-R9 第一刀；task-147）：SpinLock<T>/Once<T> 类型骨架（内置泛型类型 + 隐藏布局 + Sync/Copy/move 分类）
+/// GL-04c M1 第一刀（B14-R9；task-147；S1–S3 前置完成后的类型/布局切片）：
+/// `SpinLock<u64>` / `Once<u64>` 类型名可解析（builtin 泛型；1 实参）。
+/// 隐藏布局 16B/8 对齐（size_of/align_of 经唯一 layout_of）；`--run` exit 0。
+/// 类型名在诊断中显示为 `SpinLock<u64>`（类型不匹配 E-TYPE-MISMATCH）；实参个数错报 E-TYPE-MISMATCH。
+/// `static L: SpinLock<u64> = 0u64` 类型不匹配（尚无 spin_new 构造器；构造器/操作属后续刀）。
+/// 不关闭 GL-04c；不称安全；不新开 IR/P0；不预判 v57。
+#[test]
+fn gl04c_m1_spinlock_once_type_skeleton() {
+    // 1) 类型可解析 + 布局 size/align 16/8（SpinLock/Once 均 @u64）
+    let ok_src = r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pt {
+    x: i64,
+    y: i64
+}
+fn main() i64 {
+    let s1: usize = size_of::<SpinLock<u64>>()
+    let a1: usize = align_of::<SpinLock<u64>>()
+    let s2: usize = size_of::<Once<u64>>()
+    let a2: usize = align_of::<Once<u64>>()
+    if s1 != 16usize { return 1i64 }
+    if a1 != 8usize { return 2i64 }
+    if s2 != 16usize { return 4i64 }
+    if a2 != 8usize { return 5i64 }
+    // 隐藏布局随 payload：8B 头 + payload（对齐 8 向上取整）
+    let st: usize = size_of::<SpinLock<(i64, i64)>>()
+    let sp: usize = size_of::<Once<Pt>>()
+    let ap: usize = align_of::<Once<Pt>>()
+    let su: usize = size_of::<SpinLock<u32>>()
+    if st != 24usize { return 6i64 }
+    if sp != 24usize { return 7i64 }
+    if ap != 8usize { return 8i64 }
+    if su != 16usize { return 9i64 }
+    return 0i64
+}
+"#;
+    let src = source("gl04c_m1_type_skeleton.man", ok_src);
+    let (ok, stderr) = compile(&["--run"], &src);
+    assert!(ok, "SpinLock<u64>/Once<u64> 类型/布局应可 --run：{stderr}");
+
+    // 2) 类型名显示（类型不匹配诊断中为 SpinLock<u64>）
+    let bad_assign = source(
+        "gl04c_m1_bad_assign.man",
+        "fn main() i64 {\n    let x: SpinLock<u64> = 0i64\n    return 0\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &bad_assign);
+    assert!(!ok, "SpinLock<u64> = i64 应类型不匹配");
+    assert!(
+        stderr.contains("E-TYPE-MISMATCH") && stderr.contains("SpinLock<u64>"),
+        "诊断应显示 SpinLock<u64>：{stderr}"
+    );
+
+    // 3) 实参个数错（1 实参）
+    let bad_arity = source(
+        "gl04c_m1_bad_arity.man",
+        "fn main() i64 {\n    let x: SpinLock<u64, u64> = 0i64\n    return 0\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &bad_arity);
+    assert!(!ok, "SpinLock<u64,u64> 应报实参个数错");
+    assert!(
+        stderr.contains("需要 1 个类型实参"),
+        "应报需要 1 个类型实参：{stderr}"
+    );
+
+    // 4) static 初值类型不匹配（尚无 spin_new 构造器）
+    let bad_static = source(
+        "gl04c_m1_bad_static.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic L: SpinLock<u64> = 0u64\nfn main() i64 {\n    return 0\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &bad_static);
+    assert!(!ok, "static SpinLock<u64> = u64 应类型不匹配");
+    assert!(
+        stderr.contains("E-TYPE-MISMATCH"),
+        "应为 E-TYPE-MISMATCH：{stderr}"
+    );
+
+    // 5) T 白名单 §4.1（Shared R16 纯数据 ∧ Copy ∧ Send）：引用/函数指针/String/Vec/裸指针等拒
+    let rejects: &[(&str, &str)] = &[
+        ("gl04c_m1_wl_string.man", "SpinLock<String>"),
+        ("gl04c_m1_wl_ref.man", "SpinLock<&i64>"),
+        ("gl04c_m1_wl_fn.man", "Once<fn(i64) -> i64>"),
+        ("gl04c_m1_wl_tuple_ref.man", "SpinLock<(i64, &i64)>"),
+        ("gl04c_m1_wl_vec.man", "Once<Vec<i64>>"),
+        ("gl04c_m1_wl_ptr.man", "SpinLock<*mut u8>"),
+    ];
+    for (name, ty) in rejects {
+        let bad = source(
+            name,
+            &format!(
+                "#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\nfn main() i64 {{\n    let s: usize = size_of::<{ty}>()\n    return 0i64\n}}\n"
+            ),
+        );
+        let (ok, stderr) = compile(&["--check"], &bad);
+        assert!(!ok, "{ty} 应被 T 白名单拒绝");
+        assert!(
+            stderr.contains("E-UNSUPPORTED") && stderr.contains("T 必须是"),
+            "{ty} 应报 E-UNSUPPORTED T 白名单：{stderr}"
+        );
+    }
+}
