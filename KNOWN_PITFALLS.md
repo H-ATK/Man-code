@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-373（B14-R7，GL-04c M1 spike S3（只读）：LLVM CAS 序/acquire-release/payload 非投机读/原子不被优化掉——**条件通过**；S1–S3 前置完成；B14 7/40）
+- **报告** `docs/l9.5/gl-04c-m1-spike-s3-llvm-atomic-2026-12-28.md`；探针 `gl-04c-m1-spike-s3/`（S3_atomic_orders.man、S3_once_payload.man + README）；未实现 SpinLock/Once；未改核心；不关闭 GL-04c；不新开 IR/P0；不称安全。
+- **现有 lowering 证据**（emit.rs）：`atomic_cmpxchg_orders(3)`=`"acq_rel acquire"`（成功 AcqRel/失败 Acquire 已满足）；order 0/1/2/4=`monotonic monotonic`/`acquire acquire`/`release monotonic`/`seq_cst seq_cst`；`atomic_order`=[monotonic,acquire,release,acq_rel,seq_cst] → load/store atomic 可取 acquire/release。
+- **探针**（模拟 Once/SpinLock，static mut+unsafe+原子内建）：4 O 级 run **42** 一致；IR 4 O 级一致：`load atomic i32 ... acquire`、`store atomic i32 2 ... release`、`cmpxchg ... acq_rel acquire`、`store atomic i32 0 ... release`；payload `load i64` 仅在 Done 分支（bb1）；x86_64 -O2/-O3/-Os asm：spin `lock cmpxchgl`+`jne` 保留；成功路径 `movl STATE`→`cmpl $2`→分支→payload 读；失败路径 payload 写先于 `movl $2, STATE`；acquire load/release store 降普通 mov（x86_64 TSO 正确，不是原子被消掉）。
+- **实现期条件**：Once payload 读**必须**用 `load atomic <T> ... acquire`（或等价 volatile/防投机手段），不可用普通 load（可被 LLVM 提升/投机）；CAS failure 序无需改 lowering（order=3 已满足）；ARM/多核不验（M2）。
+- **三 spike 汇总**：S1（HIR `FnRef`+`!is_decl`）条件通过；S2（内置泛型类型/const 初始化/Sync/零初始化+状态门控）条件通过；S3（acq_rel acquire/acquire load/release store/原子保留/payload 读序）条件通过 → **task-147 M1 实现可进入**（本轮不开始）。
+- 计数：无测试新增；tests 1967；miscompile 60/60；矩阵 129；borrow 179；evidence OK（129/1971/6/1965/1967）不变；docs-only `[skip ci]`；全量门未跑（锁 busy）。
+- CI：B14-R1 `ac5ed915`、R2 `bb44c460` 4/4 success；R3 `0388b557`、R4 `98671d47` in_progress；R5–R7 docs-only skip。
+- 状态：**B14 7/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：task-147 M1 实现（内置泛型类型/const 初始化/SL·OC 检查/lowering/guard/测试）；锁窗口全量门；CI 回填 R3/R4。
+- **位置/证据**：`docs/l9.5/gl-04c-m1-spike-s3-llvm-atomic-2026-12-28.md`、`gl-04c-m1-spike-s3/`、B14 台账 R7、P-373、21 §609。
+
 ## P-372（B14-R6，GL-04c M1 spike S2（只读）：static const eval + 隐藏布局——**条件通过**；B14 6/40）
 - **报告** `docs/l9.5/gl-04c-m1-spike-s2-static-const-2026-12-28.md`；探针 `gl-04c-m1-spike-s2/`（10 .man + README）；未实现 SpinLock/Once；未改核心；不关闭 GL-04c；不新开 IR/P0；不称安全。
 - **结论**：static 聚合/const fn 初始化可行（`const fn mk(a,b) Pair`；`static P: Pair = mk(7,9)`；`let p: Pair = *P; p.a`→**7**；IR `@P = internal constant %struct.0 { i64 7, i64 9 }`）；`static N: i64 = 7`（`*N`→7）；`static ARR: [i64;2]=[5,20]`（run 5）；`size_of::<Pair>()`=16、`align_of::<Pair>()`=8（run 3）；`static A: AtomicU64 = 0` 非 mut OK。

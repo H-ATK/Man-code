@@ -1,0 +1,40 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+static mut STATE: AtomicU32 = 0
+static mut PAYLOAD: u64 = 0
+static mut LOCK: AtomicU32 = 0
+#[no_mangle]
+fn once_like() u64 {
+    unsafe {
+        let s: u32 = atomic_load_u32(STATE, 1u32)
+        if s == 2u32 {
+            return *PAYLOAD
+        }
+        *PAYLOAD = 42u64
+        atomic_store_u32(STATE, 2u32, 2u32)
+        return 0u64
+    }
+}
+#[no_mangle]
+fn spin_acquire() {
+    unsafe {
+        while atomic_cmpxchg_u32(LOCK, 0u32, 1u32, 3u32) != 0u32 {
+        }
+    }
+}
+#[no_mangle]
+fn spin_release() {
+    unsafe {
+        atomic_store_u32(LOCK, 0u32, 2u32)
+    }
+}
+fn main() i64 {
+    spin_acquire()
+    let a: u64 = once_like()
+    let b: u64 = once_like()
+    spin_release()
+    if a != 0u64 { return 9i64 }
+    return b as i64
+}
