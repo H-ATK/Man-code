@@ -1,0 +1,38 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn on(px: i64, py: i64, ax: i64, ay: i64, bx: i64, by: i64) i64 {
+    let c: i64 = (bx - ax) * (py - ay) - (by - ay) * (px - ax)
+    if c != 0i64 {
+        return 0i64
+    }
+    let mut xlo: i64 = ax
+    if bx < xlo {
+        xlo = bx
+    }
+    let mut xhi: i64 = ax
+    if bx > xhi {
+        xhi = bx
+    }
+    let mut ylo: i64 = ay
+    if by < ylo {
+        ylo = by
+    }
+    let mut yhi: i64 = ay
+    if by > yhi {
+        yhi = by
+    }
+    if px < xlo || px > xhi || py < ylo || py > yhi {
+        return 0i64
+    }
+    return 1i64
+}
+fn main() i64 {
+    let mut cnt: i64 = 0i64
+    cnt = cnt + on(2i64, 2i64, 1i64, 1i64, 3i64, 3i64)
+    cnt = cnt + on(2i64, 3i64, 1i64, 1i64, 3i64, 3i64)
+    cnt = cnt + on(1i64, 1i64, 1i64, 1i64, 3i64, 3i64)
+    cnt = cnt + on(4i64, 4i64, 1i64, 1i64, 3i64, 3i64)
+    return cnt * 10i64 + 4i64
+}

@@ -1,0 +1,43 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn inside(px: i64, py: i64, xs: &[i64], ys: &[i64], n: usize) i64 {
+    let mut c: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < n {
+        let j: usize = (i + 1usize) % n
+        let xi: i64 = xs[i]
+        let yi: i64 = ys[i]
+        let xj: i64 = xs[j]
+        let yj: i64 = ys[j]
+        if (yi > py) != (yj > py) {
+            let dy: i64 = yj - yi
+            let lhs: i64 = (xj - xi) * (py - yi) + xi * dy
+            let rhs: i64 = px * dy
+            let mut hit: i64 = 0i64
+            if dy > 0i64 && lhs > rhs {
+                hit = 1i64
+            }
+            if dy < 0i64 && lhs < rhs {
+                hit = 1i64
+            }
+            if hit == 1i64 {
+                c = 1i64 - c
+            }
+        }
+        i = i + 1usize
+    }
+    return c
+}
+fn main() i64 {
+    let xs: [i64; 4] = [0i64, 4i64, 4i64, 0i64]
+    let ys: [i64; 4] = [0i64, 0i64, 4i64, 4i64]
+    let mut cnt: i64 = 0i64
+    cnt = cnt + inside(2i64, 2i64, &xs, &ys, 4usize)
+    cnt = cnt + inside(5i64, 2i64, &xs, &ys, 4usize)
+    cnt = cnt + inside(1i64, 1i64, &xs, &ys, 4usize)
+    cnt = cnt + inside(2i64, 0i64 - 1i64, &xs, &ys, 4usize)
+    cnt = cnt + inside(3i64, 3i64, &xs, &ys, 4usize)
+    return cnt * 10i64 + 5i64
+}

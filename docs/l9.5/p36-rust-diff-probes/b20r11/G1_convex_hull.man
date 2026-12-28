@@ -1,0 +1,66 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn cr(px: &[i64], py: &[i64], i: i64, j: i64, k: i64) i64 {
+    return (px[j as usize] - px[i as usize]) * (py[k as usize] - py[i as usize]) - (py[j as usize] - py[i as usize]) * (px[k as usize] - px[i as usize])
+}
+fn main() i64 {
+    let mut px: [i64; 7] = [0i64, 1i64, 2i64, 3i64, 2i64, 1i64, 2i64]
+    let mut py: [i64; 7] = [0i64, 1i64, 2i64, 1i64, 0i64, 0i64, 1i64]
+    let mut i: usize = 0usize
+    while i < 6usize {
+        let mut j: usize = 0usize
+        while j + 1usize < 7usize - i {
+            let mut sw: i64 = 0i64
+            if px[j] > px[j + 1usize] {
+                sw = 1i64
+            } else if px[j] == px[j + 1usize] && py[j] > py[j + 1usize] {
+                sw = 1i64
+            }
+            if sw == 1i64 {
+                let tx: i64 = px[j]
+                px[j] = px[j + 1usize]
+                px[j + 1usize] = tx
+                let ty: i64 = py[j]
+                py[j] = py[j + 1usize]
+                py[j + 1usize] = ty
+            }
+            j = j + 1usize
+        }
+        i = i + 1usize
+    }
+    let mut h: [i64; 14] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut k: usize = 0usize
+    i = 0usize
+    while i < 7usize {
+        while k >= 2usize && cr(&px, &py, h[k - 2usize], h[k - 1usize], i as i64) <= 0i64 {
+            k = k - 1usize
+        }
+        h[k] = i as i64
+        k = k + 1usize
+        i = i + 1usize
+    }
+    let t: usize = k + 1usize
+    let mut i2: i64 = 5i64
+    while i2 >= 0i64 {
+        while k >= t && cr(&px, &py, h[k - 2usize], h[k - 1usize], i2) <= 0i64 {
+            k = k - 1usize
+        }
+        h[k] = i2
+        k = k + 1usize
+        i2 = i2 - 1i64
+    }
+    let hn: usize = k - 1usize
+    let mut a2: i64 = 0i64
+    let mut j: usize = 0usize
+    while j < hn {
+        let nx: usize = (j + 1usize) % hn
+        a2 = a2 + px[h[j] as usize] * py[h[nx] as usize] - px[h[nx] as usize] * py[h[j] as usize]
+        j = j + 1usize
+    }
+    if a2 < 0i64 {
+        a2 = 0i64 - a2
+    }
+    return (hn as i64) * 10i64 + a2 / 2i64
+}

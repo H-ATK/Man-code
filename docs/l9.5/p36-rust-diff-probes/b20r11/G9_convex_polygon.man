@@ -1,0 +1,37 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn convex(xs: &[i64], ys: &[i64], n: usize) i64 {
+    let mut pos: i64 = 0i64
+    let mut neg: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < n {
+        let j: usize = (i + 1usize) % n
+        let k: usize = (i + 2usize) % n
+        let c: i64 = (xs[j] - xs[i]) * (ys[k] - ys[i]) - (ys[j] - ys[i]) * (xs[k] - xs[i])
+        if c > 0i64 {
+            pos = pos + 1i64
+        }
+        if c < 0i64 {
+            neg = neg + 1i64
+        }
+        i = i + 1usize
+    }
+    if pos == 0i64 || neg == 0i64 {
+        return 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let x1: [i64; 4] = [0i64, 2i64, 2i64, 0i64]
+    let y1: [i64; 4] = [0i64, 0i64, 2i64, 2i64]
+    let x2: [i64; 4] = [0i64, 2i64, 1i64, 2i64]
+    let y2: [i64; 4] = [0i64, 0i64, 1i64, 2i64]
+    let x3: [i64; 4] = [0i64, 4i64, 3i64, 1i64]
+    let y3: [i64; 4] = [0i64, 0i64, 2i64, 3i64]
+    let a: i64 = convex(&x1, &y1, 4usize)
+    let b: i64 = convex(&x2, &y2, 4usize)
+    let c: i64 = convex(&x3, &y3, 4usize)
+    return a * 100i64 + b * 10i64 + c
+}

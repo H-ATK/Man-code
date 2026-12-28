@@ -1,0 +1,28 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn cc(x1: i64, y1: i64, r1: i64, x2: i64, y2: i64, r2: i64) i64 {
+    let dx: i64 = x1 - x2
+    let dy: i64 = y1 - y2
+    let d2: i64 = dx * dx + dy * dy
+    let rs: i64 = (r1 + r2) * (r1 + r2)
+    let mut rd: i64 = r1 - r2
+    if rd < 0i64 {
+        rd = 0i64 - rd
+    }
+    let rdd: i64 = rd * rd
+    if d2 > rs || d2 < rdd {
+        return 0i64
+    }
+    if d2 == rs || d2 == rdd {
+        return 1i64
+    }
+    return 2i64
+}
+fn main() i64 {
+    let a: i64 = cc(0i64, 0i64, 5i64, 6i64, 0i64, 5i64)
+    let b: i64 = cc(0i64, 0i64, 3i64, 10i64, 0i64, 2i64)
+    let c: i64 = cc(0i64, 0i64, 5i64, 3i64, 0i64, 2i64)
+    return a * 100i64 + b * 10i64 + c
+}

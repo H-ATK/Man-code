@@ -1119,6 +1119,17 @@
 - **B20 进度**：**B20 10/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r10/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r10-bitmask-dp-opt-levels-2026-12-29.md`、B20 台账 R10、P-582、21 §817。
 
+## P-583（B20-R11，GAP-25/GL-11j 批 216：计算几何进阶（凸包/鞋带面积/点在线段/线段相交/点在多边形内/最近点对/圆相交/矩形重叠/凸多边形判定） 4 O 级；B20 11/40）
+- **报告** `docs/l9.5/b20-r11-computational-geometry-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b20r11/`（9 `.man` + README）；新 `miscompile_probes::b20_r11_computational_geometry_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：G1→43；G2→126；G3→24；G4→23；G5→35；G6→105；G7→201；G8→145；G9→101。
+- **可用**：叉积 `(b-a)×(c-a)` 作为基础；Andrew 单调链凸包（排序 + 下/上链 `cross<=0` 弹栈 + 索引栈 `h[k-2],h[k-1]`）；鞋带公式 `Σ xi*yj - xj*yi`；点在线段=叉积 0 且包围盒；线段严格相交=四次叉积符号；射线法点在多边形内（整数叉积比较免浮点）；最近点对暴力 `d2=dx*dx+dy*dy`；圆相交 `d² 与 (r1±r2)²` 比较；矩形重叠 `min(x2)-max(x1)`；凸多边形=相邻叉积同号
+- **注意**：点 3–7、坐标小整数；未测共线/重合退化边界；未测浮点坐标/精度；未测旋转卡壳/最近点分治；圆只测整数距离判定；未测自交多边形；输入写死
+- **矩阵**：JSON `summary.r287` + MD `批 216`；行数 129 不变；`miscompile_probes` **233/233**（232→233）；tests 2158→**2159**；evidence OK（131/2163/6/2157/2159）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 06:24–06:24）**：**B20**：success 4 轮（R1–R3、R5）；failure R4（保留）；in_progress/queued R6–R11；**B19**：success 38 轮（R1–R36、R38–R39）；failure R37（保留）；R40 skip；**B18**：success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B20 不重开 P0/IR。
+- **B20 进度**：**B20 11/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r11/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r11-computational-geometry-opt-levels-2026-12-29.md`、B20 台账 R11、P-583、21 §818。
+
 ## P-572（B19-R40 终稿，2026-12-29：**B19 40/40 收口**；GL-11j 批 167–205；停手报 Lead、不自行开 B20）
 - **终稿** `docs/l9.5/b19-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b19.md`（R1–R40）。
 - **B19 实绩**：R1–R40（39 批测轮 批 167–205 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b19r1–b19r39）；`miscompile_probes` 183→**222/222**（+39 个 b19 `#[test]`）；tests 2109→**2148**；矩阵 summary 202→276（r238–r276）/MD 批 149→205、行 129 不变；evidence 131/2152/6/2146/2148；P-533…P-571 + P-572；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。

@@ -9643,3 +9643,40 @@ fn b20_r10_bitmask_dp_opt_levels() {
     }
     println!("B20_BATCH215_BITMASK_DP cases={} opt_levels=4", cases.len());
 }
+
+/// B20-R11（B20 第十一轮；GAP-25/GL-11j 错编译检测体系化（批 216；计算几何进阶（凸包/鞋带面积/点在线段/线段相交/点在多边形内/最近点对/圆相交/矩形重叠/凸多边形判定） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r11；exit code=返回值低 8 位）：
+/// G1 `Andrew 凸包 7 点 → 4 点、鞋带面积 3 → 43`→**43**；G2 `鞋带公式：4×3 矩形面积 12、直角三角形面积 6 → 126`→**126**；G3 `点在线段：线段 (1,1)–(3,3) 上 (2,2)/(1,1) 是、(2,3)/(4,4) 否 → 2/4 → 24`→**24**；G4 `线段相交 3 对：X 形交、共线不交、T 形交 → 2/3 → 23`→**23**；G5 `射线法点在正方形内：(2,2)/(1,1)/(3,3) 内、(5,2)/(2,−1) 外 → 3/5 → 35`→**35**；G6 `最近点对（5 点暴力）：最小距离平方 10 → 105`→**105**；G7 `圆相交计数：(0,0,5)/(6,0,5) → 2；(0,0,3)/(10,0,2) → 0；(0,0,5)/(3,0,2) 内切 → 1 → 201`→**201**；G8 `矩形重叠：(0,0,4,3)∩(2,1,6,5)=4、(0,0,2,2)∩(3,3,5,5)=0、(2,1,6,5)∩(5,4,7,7)=1 → 401%256=145`→**145**；G9 `凸多边形判定 [是,否,是] → 101`→**101**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r11_computational_geometry_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r11/G1_convex_hull.man", 43),
+        ("b20r11/G2_shoelace.man", 126),
+        ("b20r11/G3_point_on_segment.man", 24),
+        ("b20r11/G4_segment_intersect.man", 23),
+        ("b20r11/G5_point_in_polygon.man", 35),
+        ("b20r11/G6_closest_pair.man", 105),
+        ("b20r11/G7_circle_intersections.man", 201),
+        ("b20r11/G8_rect_overlap.man", 145),
+        ("b20r11/G9_convex_polygon.man", 101),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：计算几何进阶运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH216_COMPUTATIONAL_GEOMETRY cases={} opt_levels=4",
+        cases.len()
+    );
+}
