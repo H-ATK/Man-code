@@ -40,7 +40,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B15 28/40（D413；B14 40/40 收口）；R1 OC-5；R2–R5 批 53–56；R6 M1 审计；R7 QEMU 4 O（§9-2 关闭）；R8 asm（§9-4 关闭）；R9–R15 批 57–62+盘点；R16–R22 批 63–68/盘点；R23–R28 批 69–74（b15r28/；90/90；tests 2016）；仅剩 verify+gate+CI 4/4 → M1 未达退出标准；不称 M1 完成/安全/多核；CI R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R19 success、R10–R14/R35主 failure 保留、R27/R29/B15-R20/R21/R23–R27 in_progress；锁 busy 全量门未跑；B14 0/40、B15 0/28",
+    "mainline": "B15 28/40（D413；B14 40/40 收口）；R1 OC-5；R2–R5 批 53–56；R6 M1 审计；R7 QEMU 4 O；R8 asm；R9–R28 批 57–74+盘点；仅剩 verify+gate+CI 4/4 → M1 未达退出标准；不称 M1 完成/安全/多核；CI R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R20 success、R10–R14/R35主/B15-R25 att1 failure 保留、R27/R29/B15-R21/R23/R24/R26/R27 in_progress；锁 busy 全量门未跑；B14 0/40、B15 0/28",
     "gate_l": "task-114/115 已交；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1 限定）；B10/B11 复核待",
     "docs": "task-113/116/117/126/128/135–139 已验收；B5 教程 v0.3.3；R-03 修待 verify",
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
@@ -423,6 +423,6 @@
     "current_round": 28,
     "ledger": "docs/l9.5/mainline-40-rounds-2026-12-29-b15.md",
     "report": "docs/l9.5/b15-r28-string-ownership-opt-levels-2026-12-29.md",
-    "state": "B15 28/40 String（90/90；tests 2016）；§9-2/§9-4 已关闭；仅剩 verify+gate+CI 4/4 → M1 未达退出标准；不关闭 GL-04c；CI R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R19 success、R10–R14/R35主 failure 保留、R27/R29/B15-R20/R21/R23–R27 in_progress；锁 busy 全量门未跑；B15 不称 clean"
+    "state": "B15 28/40 String（90/90；tests 2016）；B15-R20 success；B15-R25 att1 Windows QEMU choco failure（non-code；保留；rerun att2 queued）；B15-R28 queued；仅剩 §9-7 verify+gate+CI 4/4 → M1 未达退出标准；不关闭 GL-04c；R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R20 success、R10–R14/R35主/B15-R25 att1 failure 保留、R27/R29/B15-R21/R23/R24/R26/R27 in_progress；锁 busy 全量门未跑；B15 不称 clean"
   }
 }

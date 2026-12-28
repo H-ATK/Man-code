@@ -34,3 +34,8 @@
 - 本轮 `--only` 显式列表**含全部 9 个 `.man` + README**（`git show --stat` 核）。
 - 不动 IR-83（OPEN）；矩阵行 129 不变；borrow 179；R-12 11/11（`AADCC60594F1B8FA` 沿用）。
 - **下一步（B15-R26+）**：回填 CI；**锁窗口全量门**（若锁可用按 D407 核后回收）；GL-11j 批 72+；SL-2 一般 borrow（P-384；待 Lead）；交 Lead/task-147 独立 verify（§9-7）；23 章/文档同步；D398 等用户项。
+
+## 5. CI 补记（B15-R28 轮期间，2026-12-29）
+- **B15-R25 `1b384509` att1 → failure（保留；非代码）**：run `52295739609`；linux-full、test(ubuntu-latest)、test(ubuntu-24.04-arm) 三 job success；**test(windows-latest) failure 于 step「LLVM 23.1.7 + QEMU (Windows test oracle)」**，annotations：`QEMU not found at C:\Program Files\qemu after choco install`（同 B13 R35 att1 的 choco/QEMU 安装失败）；**与代码/探针无关**（本地 `cargo test -p lanc --test miscompile_probes b15_r25` 通过 44.70s）。
+- **已按 B13 R35 先例发起 `rerun-failed-jobs`（免费；标准 runner）：run 52295739609 → att=2 queued**；att2 结果待回填。**att1 failure 保留、不追溯、不称成功**；不将 infra failure 当 miscompile。
+- 同轮 **B15-R20 `d05d3c55` → success**（B15 成功轮：R2–R5、R7–R9、R11–R20）。

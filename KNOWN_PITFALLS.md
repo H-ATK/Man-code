@@ -159,6 +159,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-435（B15-R28 轮 CI 观察：**B15-R25 `1b384509` att1 Windows QEMU choco infra failure 保留；rerun att2 queued**；B15-R20 success；B15-R28 非代码失败/非错编译；B15 28/40）
+- **B15-R25 `1b384509` att1 → failure（run `52295739609`；保留；非代码）**：4 jobs：linux-full success、test(ubuntu-latest) success、test(ubuntu-24.04-arm) success、**test(windows-latest) failure** 于 step「LLVM 23.1.7 + QEMU (Windows test oracle)」；annotations：`Process completed with exit code 1.` + **`QEMU not found at C:\Program Files\qemu after choco install`**（同 B13 R35 att1 的 choco/QEMU 安装失败）。本地 `cargo test -p lanc --test miscompile_probes b15_r25` 通过（44.70s）→ 与代码/探针无关；**不登记 FN/P0；不判 miscompile**。
+- **处置**：按 B13 R35 先例发起 `rerun-failed-jobs`（201；标准 runner 免费；D367；无付费）→ run `52295739609` **att=2 queued**；**att1 failure 保留、不追溯、不称成功**；att2 结果待回填（成功只记为 att2）。
+- **同轮 CI**：**B15-R20 `d05d3c55` → success**（B15 成功轮：R2–R5、R7–R9、R11–R20）；B15-R28 `83a5691f` run `52297209875` queued；R27/R29/B15-R21/R23/R24/R26/R27 in_progress；failure 保留 R10–R14、R35 主 1336f02f、B15-R25 att1。
+- **为何记此处**：与 P-408/P-424 瞬态构建失败、B13 R35 att1 同属「非代码/环境类失败」；本线处理原则：**保留 failure、查因（step/annotation）、本地复验、必要时免费 rerun，不称成功、不记 FN**。
+- 状态：**B15 28/40**（D413 连续制）；tests 2016；miscompile **90/90**；矩阵 129；borrow 179；R-12 11/11；evidence OK（131/2020/6/2014/2016）；BI 58cd568f…；B13 40/40 自停（clean 0/40）；B9 clean 36/40；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：R25 报告 §5「CI 补记」；R28 报告 §3；B15 台账 R28；`docs/l9.5/evidence-counts.json`；run `52295739609` jobs/annotations（GitHub API）。
+
 ## P-434（B15-R28，GAP-25/GL-11j 批 74：String 所有权/容器 4 O 级；测试/探针轮；B15 28/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b15-r28-string-ownership-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r28/`（9 `.man` + README）；新 `miscompile_probes::b15_r28_string_ownership_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：S4 Shelf→22；S5 Book→13；S6 Option<String> Some→14；S7 (String,i64)→7；S8 返回 String→5；S9 push_str+eq→16；S10 Vec<String> len→31；S11 Vec<String> pop→13；S14 Option<String> None→7。
