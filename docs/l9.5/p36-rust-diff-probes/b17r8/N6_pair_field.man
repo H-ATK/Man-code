@@ -1,0 +1,37 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Inner {
+    x: i64
+}
+struct Outer {
+    inner: Inner,
+    y: i64
+}
+impl Inner {
+    fn get(&self) i64 {
+        return self.x
+    }
+}
+impl Outer {
+    fn total(&self) i64 {
+        return self.inner.x + self.y
+    }
+    fn bump(&mut self) {
+        self.inner.x = self.inner.x + 1i64
+    }
+    fn inner_get(&self) i64 {
+        return self.inner.get()
+    }
+}
+struct Pair {
+    p: (i64, i64)
+}
+struct Arr {
+    a: [i64; 3]
+}
+fn main() i64 {
+    let pp: Pair = Pair((2i64, 3i64))
+    return pp.p.0 * 10i64 + pp.p.1
+}

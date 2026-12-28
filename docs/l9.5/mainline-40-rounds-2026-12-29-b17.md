@@ -73,3 +73,11 @@
 - 矩阵 JSON r167 + MD 批96；行数 129 不变；`miscompile_probes` 111→**112/112**；tests **2038**；evidence OK（131/2042/6/2036/2038）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
 - 状态：**B17 7/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B17-R8+）：回填 CI（B17-R3/R5/R6/R7）；锁窗口全量门；GL-11j 批 97+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。
+| B17-R8 | 2026-12-29 | **GAP-25/GL-11j 批 97：嵌套 struct 字段 + 方法 4 O 级**：`b17-r8-nested-structs-opt-levels-2026-12-29.md`——新探针 `b17r8/`（9 `.man` + README）+ 新 `miscompile_probes::b17_r8_nested_structs_opt_levels`：N1→7；N2→73；N3→9；N4→11；N5→9；N6→23；N7→2；N8→9；N9→15（9 形×4 O 级、stderr 空）；记录：嵌套 struct 字段链、&mut self 改 self.inner.x、&self 调 self.inner.get()、tuple/array 字段、显式字段赋值均可用；矩阵 JSON `summary.r168` + MD 批 97；行数 129 不变；`miscompile_probes` 112→**113/113**；tests 2038→**2039**；evidence OK（131/2043/6/2037/2039）；clippy 0；contract-bi PASS；**CI：无新结果（B16 6/6 success；B17-R1 success；B17-R3/R5/R6/R7 in_progress）**；锁 busy 全量门未跑；B17 8/40 | miscompile 113/113；clippy 0；tests 2039；evidence 131/2043/6/2037/2039；borrow 179；矩阵 129；R-12 11/11 | **CI：B16 6/6 success；B17-R1 success；B17-R3/R5/R6/R7 in_progress；B15 success 33 轮；R25–27 att1 failure 保留**；全量门未跑 | `b17-r8-nested-structs-opt-levels-2026-12-29.md`；`b17r8/` |
+
+## B17-R8（2026-12-29，B17 第八轮；GAP-25/GL-11j 批 97：嵌套 struct 字段 + 方法 4 O 级）
+- 报告 `b17-r8-nested-structs-opt-levels-2026-12-29.md`；探针 `b17r8/`（9 `.man` + README）；新 `miscompile_probes::b17_r8_nested_structs_opt_levels`（9 形：7/73/9/11/9/23/2/9/15；4 O 级 stderr 空）。
+- 可用：嵌套 struct 字段链 `o.inner.x`；&mut self 改 `self.inner.x`；&self 调 `self.inner.get()`；tuple 字段 `pp.p.0`；数组字段 `ar.a[1]`；显式 `o.inner.x = 5i64`。
+- 矩阵 JSON r168 + MD 批97；行数 129 不变；`miscompile_probes` 112→**113/113**；tests **2039**；evidence OK（131/2043/6/2037/2039）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- 状态：**B17 8/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B17-R9+）：回填 CI（B17-R3/R5/R6/R7/R8）；锁窗口全量门；GL-11j 批 98+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。

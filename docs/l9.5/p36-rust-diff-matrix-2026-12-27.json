@@ -758,6 +758,10 @@
     "r167": [
       "**B17-R7（R167；GAP-25/GL-11j 批 96：Box 包装组合 4 O 级）**：X1 `Box<Option<i64>>`→**5**；X2 `Box<Result<i64,i64>>`→**7**；X3 `Box<(i64,i64)>`→**34**；X4 `Box<Option<Vec<i64>>>`→**2**；X5b `Box<Vec<i64>>`+box_take→**26**；X6b `Box<String>`+box_take+push→**5**；X8 `Box<Box<i64>>`→**7**；X9 `Box<Vec<Option<i64>>>`→**2**；X11 `Box<Option<String>>`→**3**（9 形×4 O 级、stderr 空）；记录：`string_push_str(*b,..)`/`vec_push(*b,..)` → E-TYPE-MISMATCH（用 box_take 后变）；**match 元组模式不支持（E-PARSE-TOKEN）**；Box<tuple> 字段 b.0 可用",
       "新 `miscompile_probes::b17_r7_box_wrappers_opt_levels`；`miscompile_probes` 111→**112/112**；探针 `b17r7/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2037→**2038**；矩阵 129 行不变"
+    ],
+    "r168": [
+      "**B17-R8（R168；GAP-25/GL-11j 批 97：嵌套 struct 字段 + 方法 4 O 级）**：N1 `o.inner.x`→**7**；N2 `o.inner.x*10+o.y`→**73**；N3 `total()`→**9**；N4 `bump()`×2→**11**；N5 `inner_get()`→**9**；N6 `Pair.p.0`→**23**；N7 `Arr.a[1]`→**2**；N8 `Inner::get()`→**9**；N9 `o.inner.x=5`→**15**（9 形×4 O 级、stderr 空）；记录：嵌套 struct 字段链、&mut self 改 self.inner.x、&self 调 self.inner.get()、tuple/array 字段、显式字段赋值均可用",
+      "新 `miscompile_probes::b17_r8_nested_structs_opt_levels`；`miscompile_probes` 112→**113/113**；探针 `b17r8/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2038→**2039**；矩阵 129 行不变"
     ]
   },
   "rows": [

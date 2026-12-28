@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-461（B17-R8，GAP-25/GL-11j 批 97：嵌套 struct 字段 + 方法 4 O 级；B17 8/40）
+- **报告** `docs/l9.5/b17-r8-nested-structs-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r8/`（9 `.man` + README）；新 `miscompile_probes::b17_r8_nested_structs_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：N1 `o.inner.x`→7；N2 `o.inner.x*10+o.y`→73；N3 `total()`→9；N4 `bump()`×2→11；N5 `inner_get()`→9；N6 `Pair.p.0`→23；N7 `Arr.a[1]`→2；N8 `Inner::get()`→9；N9 `o.inner.x=5`→15。
+- **可用**：嵌套 struct（`struct Outer { inner: Inner, y: i64 }`）字段链 `o.inner.x`；`&mut self` 方法改 `self.inner.x`；`&self` 方法读 `self.inner.x` 并调 `self.inner.get()`；struct 字段为 tuple（`pp.p.0`）或数组（`ar.a[1]`）；`Outer(Inner(7i64), 3i64)` 构造与 `o.inner.x = 5i64` 赋值。
+- **矩阵**：JSON `summary.r168` + MD `批 97`；行数 129 不变；`miscompile_probes` 112→**113/113**；tests 2038→**2039**；evidence OK（131/2043/6/2037/2039）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 22:29:58–22:31:46）**：无新结果——B16 6/6 success；B17-R1 success；B15 success 33 轮；in_progress B17-R3 `b5e744fa`（52310594206）、R5 `1997e1fa`（52314405268）、R6 `e4b3b2bb`（52315010638）、R7 `2e5f5107`（52315570561）；B17-R8 提交后 queued；B17-R4 无独立 run（push-head `[skip ci]`）。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/8；不称 clean。
+- 状态：**B17 8/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI（B17-R3/R5/R6/R7/R8）；锁窗口全量门；GL-11j 批 98+；SL-2；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r8/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r8-nested-structs-opt-levels-2026-12-29.md`、B17 台账 R8、P-461、21 §695。
+
 ## P-460（B17-R7，GAP-25/GL-11j 批 96：Box 包装组合 4 O 级；B17 7/40）
 - **报告** `docs/l9.5/b17-r7-box-wrappers-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r7/`（9 `.man` + README）；新 `miscompile_probes::b17_r7_box_wrappers_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：X1 `Box<Option<i64>>`→5；X2 `Box<Result<i64,i64>>`→7；X3 `Box<(i64,i64)>`→34；X4 `Box<Option<Vec<i64>>>`→2；X5b `Box<Vec<i64>>`+box_take→26；X6b `Box<String>`+box_take+push→5；X8 `Box<Box<i64>>`→7；X9 `Box<Vec<Option<i64>>>`→2；X11 `Box<Option<String>>`→3；X12（`Box<(i64,i64,i64)>` → 65）另验。

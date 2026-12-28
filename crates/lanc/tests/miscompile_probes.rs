@@ -4984,3 +4984,43 @@ fn b17_r7_box_wrappers_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R8（B17 第八轮；GAP-25/GL-11j 错编译检测体系化（批 97；嵌套 struct 字段 + 方法 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r8；exit code=返回值低 8 位）：
+/// N1 `o.inner.x`→**7**；N2 字段和→**73**；N3 `total()`→**9**；N4 `bump()`×2→**11**；N5 `inner_get()`→**9**；
+/// N6 `Pair.p.0`→**23**；N7 `Arr.a[1]`→**2**；N8 `Inner::get()`→**9**；N9 `o.inner.x=5`→**15**。
+/// 记录：嵌套 struct 字段链、&mut self 改 `self.inner.x`、&self 调 `self.inner.get()`、tuple/array 字段、
+/// 显式 `o.inner.x = 5i64` 赋值均可用。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r8_nested_structs_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r8/N1_field_access.man", 7),
+        ("b17r8/N2_field_sum.man", 73),
+        ("b17r8/N3_method_total.man", 9),
+        ("b17r8/N4_method_bump.man", 11),
+        ("b17r8/N5_method_inner_get.man", 9),
+        ("b17r8/N6_pair_field.man", 23),
+        ("b17r8/N7_arr_field.man", 2),
+        ("b17r8/N8_inner_method_direct.man", 9),
+        ("b17r8/N9_nested_mut_field.man", 15),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：嵌套 struct 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH97_NESTED_STRUCTS cases={} opt_levels=4",
+        cases.len()
+    );
+}
