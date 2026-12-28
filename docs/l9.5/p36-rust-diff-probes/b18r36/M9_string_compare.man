@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: String = string_from("hello")
+    let mut sc: i64 = 0i64
+    if string_eq_str(a, "hello") {
+        sc = sc + 5i64
+    }
+    if !string_eq_str(a, "world") {
+        sc = sc + 2i64
+    }
+    let a2: String = string_from("hello")
+    let b: String = string_from("hello")
+    if string_eq(a2, b) {
+        sc = sc + 10i64
+    }
+    return sc
+}

@@ -1,0 +1,12 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let s: String = string_from("a-b-c")
+    let r: String = string_replace(&s, "-", "+")
+    if !str_eq(&r, "a+b+c") {
+        return 0i64
+    }
+    return string_len(r) as i64
+}

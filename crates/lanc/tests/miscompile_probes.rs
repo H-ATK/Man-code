@@ -7672,3 +7672,46 @@ fn b18_r35_numeric_boundaries_opt_levels() {
         cases.len()
     );
 }
+
+/// B18-R36（B18 第三十六轮；GAP-25/GL-11j 错编译检测体系化（批 163；字符串/字符边界 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r36；exit code=返回值低 8 位）：
+/// M1 空串 `string_from("")`（len 0 / `string_eq_str("")` / push_char→"x"）score→**6**；
+/// M2 100 个 'a' 长串（len 100、首尾切片）→**100**；M3 insert/remove 序列 "ac"→"abc"→"abcd"→remove(1)→"acd"→insert(0,'x')→"xacd" → len*10+1=**41**；
+/// M4 `string_replace("-","+")` 全量 → len 5→**5**；M5 replace 未命中保留原串 len 3→**3**；
+/// M6 truncate 3 + clear + push 'z' → 3*10+1=**31**；M7 切片 `s[0..1]`/`s[5..6]`/`s[2..4]`/`s[0..6]` 4 项全真→**4**；
+/// M8 `string_reverse("abcde")`→"edcba" → len*10+1=**51**；M9 `string_eq_str`+`string_eq(String,String)` 5+2+10=**17**。
+/// 记录：空串 `string_eq_str(s,"")` 可用；长串 100 字符；`string_insert(s, idx, char)`/`string_remove(s, idx)->char`/`string_truncate(s, usize)`/`string_clear`；
+/// `string_replace(&s, from, to)` 全量（未命中原串）；端到端切片 `&s[0..1usize]`/`&s[99..100usize]`。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r36_string_boundaries_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r36/M1_empty_string.man", 6),
+        ("b18r36/M2_long_string.man", 100),
+        ("b18r36/M3_insert_remove_seq.man", 41),
+        ("b18r36/M4_replace_multiple.man", 5),
+        ("b18r36/M5_replace_no_match.man", 3),
+        ("b18r36/M6_truncate_clear.man", 31),
+        ("b18r36/M7_slice_bounds.man", 4),
+        ("b18r36/M8_reverse.man", 51),
+        ("b18r36/M9_string_compare.man", 17),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：字符串边界运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B18_BATCH163_STRING_BOUNDARIES cases={} opt_levels=4",
+        cases.len()
+    );
+}

@@ -1022,6 +1022,10 @@
     "r233": [
       "**B18-R35（R233；GAP-25/GL-11j 批 162：边界/数值边界（负除模/MAX-MIN/u64max/i32边界/算术右移/u8边界/负模归一/abs））**：K1→89；K2→1；K3→1；K4→1；K5→1；K6→1；K7→1；K8→2；K9→9（9 形×4 O 级、stderr 空）；记录：负被除数 `%`/`/` **截断向零**：`-7/3=-2`、`-7%3=-1`；i64::MAX `9223372036854775807i64` / i64::MIN `-...5807 - 1` 字面量与比较；i32::MIN/MAX（`-2147483647i32 - 1i32`）；u64::MAX `18446744073709551615u64`；u8 0/255；算术右移负数保号 `-8 >> 1 == -4`；负模归一 `((n%m)+m)%m`；手写 `abs`（`0i64 - x`）；限制：**不触发溢出**：i64::MIN+1、MAX-1、i32 边界等均界内；溢出 trap 已在 R20 观测（checked overflow defined failure）；未测 `i64::MIN / -1`、`MIN % -1`（溢出 trap）；未测浮点边界/NaN",
       "新 `miscompile_probes::b18_r35_numeric_boundaries_opt_levels`；`miscompile_probes` 178→**179/179**；探针 `b18r35/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2104→**2105**；矩阵 129 行不变"
+    ],
+    "r234": [
+      "**B18-R36（R234；GAP-25/GL-11j 批 163：字符串/字符边界（空串/100 长串/insert-remove 序列/replace/truncate-clear/端切片/reverse/比较））**：M1→6；M2→100；M3→41；M4→5；M5→3；M6→31；M7→4；M8→51；M9→17（9 形×4 O 级、stderr 空）；记录：空串 `string_from(\"\")`：`string_len==0`、`string_eq_str(s,\"\")`、`string_push_char` 后 len 1；100 字符长串循环 push；`&s[99..100usize]` 端切片；`string_insert(s, usize, char)` / `string_remove(s, usize)->char` / `string_truncate(s, usize)` / `string_clear` 复合序列；`string_replace(&s, from, to)` 全量/未命中原串；`string_reverse(&s)`；`string_eq_str`（&str 比较）、`string_eq(String,String)`；切片 `&s[2..4usize]` 比较；限制：ASCII/字节级：未测多字节 UTF-8 字符；`string_insert` 仅 char（非 &str）；长串 100 字符（未测 MB 级）；未测切片越界（trap）",
+      "新 `miscompile_probes::b18_r36_string_boundaries_opt_levels`；`miscompile_probes` 179→**180/180**；探针 `b18r36/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2105→**2106**；矩阵 129 行不变"
     ]
   },
   "rows": [

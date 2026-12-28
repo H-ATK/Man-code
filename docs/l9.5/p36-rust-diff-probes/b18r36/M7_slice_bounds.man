@@ -1,0 +1,21 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let s: String = string_from("abcdef")
+    let mut c: i64 = 0i64
+    if str_eq(&s[0..1usize], "a") {
+        c = c + 1i64
+    }
+    if str_eq(&s[5..6usize], "f") {
+        c = c + 1i64
+    }
+    if str_eq(&s[2..4usize], "cd") {
+        c = c + 1i64
+    }
+    if str_eq(&s[0..6usize], "abcdef") {
+        c = c + 1i64
+    }
+    return c
+}

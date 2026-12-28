@@ -1,0 +1,21 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("abcdef")
+    string_truncate(s, 3usize)
+    let n1: i64 = string_len(s) as i64
+    let ok1: bool = str_eq(&s, "abc")
+    string_clear(s)
+    let n2: i64 = string_len(s) as i64
+    string_push_char(s, 'z')
+    let n3: i64 = string_len(s) as i64
+    if !ok1 {
+        return 0i64
+    }
+    if n2 != 0i64 {
+        return 0i64
+    }
+    return n1 * 10i64 + n3
+}
