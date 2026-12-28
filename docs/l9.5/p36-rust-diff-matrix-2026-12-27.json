@@ -842,6 +842,10 @@
     "r188": [
       "**B17-R28（R188；GAP-25/GL-11j 批 117：Vec/String 容量·保留·交换删除 4 O 级）**：R1 `vec_retain` 偶数→**6**；R2 `vec_swap_remove(v,1)`→**24**；R3 `vec_truncate`→**22**；R4 `vec_with_capacity(8)`→**1**；R5 `vec_reserve(v,100)`→**1**；R6 `vec_clear`→**0**；R7 truncate+`vec_shrink_to_fit`→**1**；R8 `vec_try_reserve(v,10)`→**1**；R9 `string_reserve`/`string_capacity`→**1**（9 形×4 O 级、stderr 空）；记录：`vec_retain` 闭包须写 `|x: i64| -> bool { … }`（不写返回类型 → E-PARSE-TYPE）；swap_remove 返回被删元素；truncate/with_capacity/capacity/reserve/try_reserve/clear/shrink_to_fit/string_reserve/string_capacity 可用",
       "新 `miscompile_probes::b17_r28_vec_string_capacity_opt_levels`；`miscompile_probes` 132→**133/133**；探针 `b17r28/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2058→**2059**；矩阵 129 行不变"
+    ],
+    "r189": [
+      "**B17-R29（R189；GAP-25/GL-11j 批 118：`str_*` 搜索/裁剪 4 O 级）**：F1 `str_find`→**6**；F2 `str_rfind`→**3**；F3 `str_contains`→**1**；F4 `str_starts_with`→**1**；F5 `str_ends_with`→**1**；F6 未找到 -1→**9**；F8 find/rfind→**14**；F9 `str_trim`+`str_eq`→**1**；F10 `!str_contains`→**5**（9 形×4 O 级、stderr 空）；记录：str_find（未找到 -1）、str_rfind、str_contains、str_starts_with、str_ends_with、str_trim、str_eq 可用；限制：`str_len` 不存在 → E-RESOLVE-UNDEFINED",
+      "新 `miscompile_probes::b17_r29_str_search_trim_opt_levels`；`miscompile_probes` 133→**134/134**；探针 `b17r29/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2059→**2060**；矩阵 129 行不变"
     ]
   },
   "rows": [

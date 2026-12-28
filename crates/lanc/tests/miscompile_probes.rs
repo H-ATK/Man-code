@@ -5816,3 +5816,44 @@ fn b17_r28_vec_string_capacity_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R29（B17 第二十九轮；GAP-25/GL-11j 错编译检测体系化（批 118；`str_*` 搜索/裁剪 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r29；exit code=返回值低 8 位）：
+/// F1 `str_find`→**6**；F2 `str_rfind`→**3**；F3 `str_contains`→**1**；F4 `str_starts_with`→**1**；
+/// F5 `str_ends_with`→**1**；F6 未找到 -1→**9**；F8 find/rfind→**14**；F9 `str_trim`+`str_eq`→**1**；
+/// F10 `!str_contains`→**5**。
+/// 记录：str_find（未找到 -1）、str_rfind、str_contains、str_starts_with、str_ends_with、str_trim（去 ASCII 空白）、
+/// str_eq 可用；限制：`str_len` 不存在 → E-RESOLVE-UNDEFINED（String 用 string_len；&str 用 str_eq 比较）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r29_str_search_trim_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r29/F1_find.man", 6),
+        ("b17r29/F2_rfind.man", 3),
+        ("b17r29/F3_contains.man", 1),
+        ("b17r29/F4_starts.man", 1),
+        ("b17r29/F5_ends.man", 1),
+        ("b17r29/F6_neg.man", 9),
+        ("b17r29/F8_find2.man", 14),
+        ("b17r29/F9_trim_eq.man", 1),
+        ("b17r29/F10_not_contains.man", 5),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：str 搜索/裁剪运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH118_STR_SEARCH_TRIM cases={} opt_levels=4",
+        cases.len()
+    );
+}

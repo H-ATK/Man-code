@@ -159,6 +159,19 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-482（B17-R29，GAP-25/GL-11j 批 118：`str_*` 搜索/裁剪 4 O 级；**CI：B17-R17 success → B17 15 轮**；**待 Lead：P-462 未决**；B17 29/40）
+- **报告** `docs/l9.5/b17-r29-str-search-trim-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r29/`（9 `.man` + README）；新 `miscompile_probes::b17_r29_str_search_trim_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：F1 `str_find`→6；F2 `str_rfind`→3；F3 `str_contains`→1；F4 `str_starts_with`→1；F5 `str_ends_with`→1；F6 未找到 -1→9；F8 find/rfind→14；F9 `str_trim`+`str_eq`→1；F10 `!str_contains`→5；另验 str_trim 空白→1、str_rfind 未找到→9。
+- **可用**：`str_find(hay, needle) -> i64`（未找到 -1）；`str_rfind`；`str_contains`/`str_starts_with`/`str_ends_with`（bool）；`str_trim(&str) -> &str`（去 ASCII 空白）；`str_eq(&str, &str) -> bool`；`!` 对 bool。
+- **限制**：**`str_len` 函数不存在** → **E-RESOLVE-UNDEFINED**（「找不到函数 `str_len`」；String 用 `string_len`，&str 比较用 `str_eq`）。
+- **矩阵**：JSON `summary.r189` + MD `批 118`；行数 129 不变；`miscompile_probes` 133→**134/134**；tests 2059→**2060**；evidence OK（131/2064/6/2058/2060）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 23:40:02–23:42:15）**：**B17-R17 `f8984819` → success**（52321794196；~43min）→ **B17 success 15 轮（R1、R3、R5、R6、R7、R8、R9、R10、R11-att2、R12-att2、R13、R14、R15、R16、R17）**；in_progress R18 `c5c1e2d8`（52322346513；~39min）、R19 `d1602875`（52323101149）、R20 `cbfaa564`（52323677104）、R21 `d6a08211`（52324377129）、R22 `da05e6cc`（52324908979）、R23 `d5ec377d`（52325476313）、R24 `682a6e10`（52326074866）、R25 `edfb58e3`（52326657846）、R26 `514b6639`（52327167362）、R27 `bf73f9d9`（52327700871）、R28 `ae2e6877`（52328197081）；B17-R29 queued；B17-R4 无独立 run。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/29；不称 clean。
+- 状态：**B17 29/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462 待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步：等 Lead 对 P-462 定级；回填 CI（B17-R18–R29）；锁窗口全量门；GL-11j 批 119+；SL-2；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r29/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r29-str-search-trim-opt-levels-2026-12-29.md`、B17 台账 R29、P-482、21 §716。
+
 ## P-481（B17-R28，GAP-25/GL-11j 批 117：Vec/String 容量·保留·交换删除 4 O 级；**待 Lead：P-462 未决**；B17 28/40）
 - **报告** `docs/l9.5/b17-r28-vec-string-capacity-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r28/`（9 `.man` + README）；新 `miscompile_probes::b17_r28_vec_string_capacity_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：R1 `vec_retain` 偶数→6；R2 `vec_swap_remove(v,1)`→24；R3 `vec_truncate`→22；R4 `vec_with_capacity(8)`→1；R5 `vec_reserve(v,100)`→1；R6 `vec_clear`→0；R7 truncate+`vec_shrink_to_fit`→1；R8 `vec_try_reserve(v,10)`→1；R9 `string_reserve`/`string_capacity`→1；另验 string_clear→0、string_truncate(2)+shrink→2、retain x>1 len=4。
