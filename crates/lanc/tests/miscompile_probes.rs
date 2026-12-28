@@ -4862,3 +4862,44 @@ fn b17_r4_string_field_methods_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R5（B17 第五轮；GAP-25/GL-11j 错编译检测体系化（批 94；struct 持 HashMap 字段 + 方法操作 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r5；exit code=返回值低 8 位）：
+/// H1 put/get→**20**；H2 len→**3**；H3 has→**1**；H4 guard+get→**17**；H5 overwrite→**99**；
+/// H6 loop put→**45**；H7 remove→**21**；H8 get_or_insert→**17**；H9 has missing→**0**。
+/// 记录：struct 持 HashMap<i64,i64> + impl 内 hashmap_insert/get/len/contains/remove/get_or_insert 可用；
+/// hashmap_get 返回 i64（非 Option）；hashmap_remove 返回 bool；**hashmap_get 缺键=panic（有定义失败）**——
+/// 不查 contains 直接 get 缺键会在 panic_handler loop 下 TIMEOUT（H4_missing 观测；非错编译）；须 contains 守护或 get_or_insert。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r5_hashmap_field_methods_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r5/H1_put_get.man", 20),
+        ("b17r5/H2_len.man", 3),
+        ("b17r5/H3_has.man", 1),
+        ("b17r5/H4_guard_missing.man", 17),
+        ("b17r5/H5_overwrite.man", 99),
+        ("b17r5/H6_loop_put.man", 45),
+        ("b17r5/H7_remove.man", 21),
+        ("b17r5/H8_get_or_insert.man", 17),
+        ("b17r5/H9_has_missing.man", 0),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：struct 持 HashMap 字段运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH94_HASHMAP_FIELD_METHODS cases={} opt_levels=4",
+        cases.len()
+    );
+}

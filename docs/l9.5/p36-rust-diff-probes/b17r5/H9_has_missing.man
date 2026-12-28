@@ -1,0 +1,29 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Store {
+    m: HashMap<i64, i64>
+}
+impl Store {
+    fn put(&mut self, k: i64, v: i64) {
+        hashmap_insert(self.m, k, v)
+    }
+    fn get(&self, k: i64) i64 {
+        return hashmap_get(self.m, k)
+    }
+    fn len(&self) i64 {
+        return hashmap_len(self.m) as i64
+    }
+    fn has(&self, k: i64) bool {
+        return hashmap_contains(self.m, k)
+    }
+}
+fn main() i64 {
+    let mut s: Store = Store(hashmap_new())
+    s.put(4i64, 40i64)
+    if s.has(7i64) {
+        return 1i64
+    }
+    return 0i64
+}

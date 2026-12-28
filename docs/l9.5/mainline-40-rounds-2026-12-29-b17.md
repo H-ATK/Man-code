@@ -44,3 +44,14 @@
 - 矩阵 JSON r164 + MD 批93；行数 129 不变；`miscompile_probes` 108→**109/109**；tests **2035**；evidence OK（131/2039/6/2033/2035）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
 - 状态：**B17 4/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B17-R5+）：回填 CI；锁窗口全量门；GL-11j 批 94+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。
+| B17-R5 | 2026-12-29 | **GAP-25/GL-11j 批 94：struct 持 HashMap 字段 + 方法操作 4 O 级**：`b17-r5-hashmap-field-methods-opt-levels-2026-12-29.md`——新探针 `b17r5/`（9 `.man` + README）+ 新 `miscompile_probes::b17_r5_hashmap_field_methods_opt_levels`：H1→20；H2→3；H3→1；H4→17；H5→99；H6→45；H7→21；H8→17；H9→0（9 形×4 O 级、stderr 空）；记录：struct 持 HashMap<i64,i64> + impl 内 hashmap_insert/get/len/contains/remove/get_or_insert；hashmap_get 返回 i64（非 Option）；hashmap_remove 返回 bool；**hashmap_get 缺键=panic（有定义失败）→ 不查 contains 直接 get 缺键会在 panic_handler loop 下 TIMEOUT（H4_missing 观测；非错编译）**；清理 2 个旧 a.out 孤儿（PID 精确）；矩阵 JSON `summary.r165` + MD 批 94；行数 129 不变；`miscompile_probes` 109→**110/110**；tests 2035→**2036**；evidence OK（131/2040/6/2034/2036）；clippy 0；contract-bi PASS；**CI：B16-R3–R6 + B17-R1 新 success（B16 6/6 success；B17 success 1 轮）；B17-R3 in_progress**；锁 busy 全量门未跑；B17 5/40 | miscompile 110/110；clippy 0；tests 2036；evidence 131/2040/6/2034/2036；borrow 179；矩阵 129；R-12 11/11 | **CI：B16 6/6 success（R1–R6）；B17-R1 success；B15 success 33 轮；R25–27 att1 failure 保留；B17-R3 in_progress**；全量门未跑 | `b17-r5-hashmap-field-methods-opt-levels-2026-12-29.md`；`b17r5/` |
+
+## B17-R5（2026-12-29，B17 第五轮；GAP-25/GL-11j 批 94：struct 持 HashMap 字段 + 方法 4 O 级；**CI：B16 6/6 success；B17-R1 success**）
+- 报告 `b17-r5-hashmap-field-methods-opt-levels-2026-12-29.md`；探针 `b17r5/`（9 `.man` + README）；新 `miscompile_probes::b17_r5_hashmap_field_methods_opt_levels`（9 形：20/3/1/17/99/45/21/17/0；4 O 级 stderr 空）。
+- 可用：struct 持 HashMap<i64,i64> + impl 内 hashmap_insert/get/len/contains/remove/get_or_insert；hashmap_get→i64（非 Option）；hashmap_remove→bool。
+- **记录**：`hashmap_get` 缺键=panic（有定义失败）→ H4_missing（不查 contains 直接 get 缺键）4 O 级全部 TIMEOUT（panic_handler loop）；正确：contains 守护（H4=17）或 get_or_insert（H8=17）；非错编译、不登记 FN/P0。
+- **CI**：**B16-R3/R4/R5/R6 + B17-R1 → success**（B16 6/6 success；B17 success 1 轮）；B17-R3 in_progress。
+- 矩阵 JSON r165 + MD 批94；行数 129 不变；`miscompile_probes` 109→**110/110**；tests **2036**；evidence OK（131/2040/6/2034/2036）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- **孤儿清理**：2 个旧 a.out（PID 28864/30008；19:05/19:08 起）按 PID 精确清除。
+- 状态：**B17 5/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B17-R6+）：回填 CI；锁窗口全量门；GL-11j 批 95+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。

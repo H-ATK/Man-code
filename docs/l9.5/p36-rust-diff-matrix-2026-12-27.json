@@ -746,6 +746,10 @@
     "r164": [
       "**B17-R4（R164；GAP-25/GL-11j 批 93：struct 持 String 字段 + 方法操作 4 O 级）**：W1 add_char×3→**3**；W2 add_str×2→**4**；W3 rev+eq→**1**；W4 starts→**1**；W5 loop add_char→**4**；W6 trunc→**2**；W7 pop+eq→**12**；W8 self.add_char×2→**4**；W9 `has(&str)`→**1**（9 形×4 O 级、stderr 空）；记录：struct 持 String 字段 + impl 内 string_push_char/push_str/len/reverse(&self.s)/truncate/pop；方法参数 `t: &str`；`self.add_char(c)` 互调",
       "新 `miscompile_probes::b17_r4_string_field_methods_opt_levels`；`miscompile_probes` 108→**109/109**；探针 `b17r4/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2034→**2035**；矩阵 129 行不变"
+    ],
+    "r165": [
+      "**B17-R5（R165；GAP-25/GL-11j 批 94：struct 持 HashMap 字段 + 方法操作 4 O 级）**：H1 put/get→**20**；H2 len→**3**；H3 has→**1**；H4 has 守护缺键后 get(1)+7→**17**；H5 覆盖写→**99**；H6 while 内 put 1..5 后 get(4)+len→**45**；H7 hashmap_remove 后 len+get(2)→**21**；H8 hashmap_get_or_insert→**17**；H9 has 缺键→**0**（9 形×4 O 级、stderr 空）；记录：struct 持 HashMap<i64,i64> + impl 内 hashmap_insert/get/len/contains/remove/get_or_insert；hashmap_get 返回 i64（非 Option）；hashmap_remove 返回 bool；**hashmap_get 缺键=panic（有定义失败）→ 不查 contains 直接 get 缺键会在 panic_handler loop 下 TIMEOUT（H4_missing 观测；非错编译）**；须 contains 守护或 get_or_insert",
+      "新 `miscompile_probes::b17_r5_hashmap_field_methods_opt_levels`；`miscompile_probes` 109→**110/110**；探针 `b17r5/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2035→**2036**；矩阵 129 行不变"
     ]
   },
   "rows": [

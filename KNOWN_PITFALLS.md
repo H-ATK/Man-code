@@ -159,6 +159,19 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-458（B17-R5，GAP-25/GL-11j 批 94：struct 持 HashMap 字段 + 方法操作 4 O 级；**CI：B16 6/6 success + B17-R1 success**；**记录：hashmap_get 缺键=panic→panic_handler loop 下 TIMEOUT（非错编译）**；B17 5/40）
+- **报告** `docs/l9.5/b17-r5-hashmap-field-methods-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r5/`（9 `.man` + README）；新 `miscompile_probes::b17_r5_hashmap_field_methods_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：H1 put/get→20；H2 len→3；H3 has→1；H4 has 守护缺键后 get(1)+7→17；H5 覆盖写→99；H6 while 内 put 1..5 后 get(4)+len→45；H7 hashmap_remove 后 len+get(2)→21；H8 hashmap_get_or_insert→17；H9 has 缺键→0。
+- **可用**：`struct Store { m: HashMap<i64,i64> }`；`impl` 方法内 `hashmap_insert(self.m,k,v)`、`hashmap_get(self.m,k)`（**i64**，非 Option）、`hashmap_len(self.m) as i64`、`hashmap_contains(self.m,k)`、`hashmap_remove(self.m,k)`（**bool**）、`hashmap_get_or_insert(self.m,k,default)`（m 须 `let mut`）。
+- **⚠ 语义记录**：**`hashmap_get` 缺键 = panic（有定义失败；GAP-30）**；探针 H4_missing（不查 contains 直接 `get(m,9)`）4 O 级全部 **TIMEOUT**（`#[panic_handler] fn on_panic() ! { loop {} }` → panic 表现为挂起）；正确：`hashmap_contains` 守护（H4_guard=17）或 `hashmap_get_or_insert`（H8=17）。**非错编译/非挂起 bug；不登记 FN/P0；不新开 IR。**
+- **矩阵**：JSON `summary.r165` + MD `批 94`；行数 129 不变；`miscompile_probes` 109→**110/110**；tests 2035→**2036**；evidence OK（131/2040/6/2034/2036）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 22:06:13–22:21:56）**：**B16-R3 `64f34d1e`、R4 `20785ea8`、R5 `b362234d`、R6 `ce6a66e5`、B17-R1 `b6ad95f6` → success** → **B16 6/6 success**；**B17 success 1 轮**；B15 success 33 轮；failure 保留 R10–R14/R35主/R25–27 att1；in_progress B17-R3 `b5e744fa`；B17-R4/R5 待建 run；R1/R6/R10/R22/R36/R39/R40 skip。
+- **孤儿清理**：2 个旧 `a.out`（PID 28864 `lanc-30004`、30008 `lanc-30152`；19:05/19:08 起）按 PID 精确 kill（非全局按名杀）；本轮 H4_missing 探针 a.out 已 `taskkill /T` 清。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/5；不称 clean。
+- 状态：**B17 5/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI（B17-R3/R4/R5）；锁窗口全量门；GL-11j 批 95+；SL-2；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r5/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r5-hashmap-field-methods-opt-levels-2026-12-29.md`、B17 台账 R5、P-458、21 §692。
+
 ## P-457（B17-R4，GAP-25/GL-11j 批 93：struct 持 String 字段 + 方法操作 4 O 级；**CI：B16-R2 success（B16 success 2 轮）**；B17 4/40）
 - **报告** `docs/l9.5/b17-r4-string-field-methods-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r4/`（9 `.man` + README）；新 `miscompile_probes::b17_r4_string_field_methods_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：W1 add_char×3→3；W2 add_str×2→4；W3 rev+eq→1；W4 starts→1；W5 loop add_char→4；W6 trunc→2；W7 pop+eq→12；W8 `self.add_char`×2→4；W9 `has(&str)`→1。
