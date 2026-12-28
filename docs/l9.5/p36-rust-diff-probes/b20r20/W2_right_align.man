@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let words: [&str; 3] = ["abc", "hello", "hi"]
+    let mut sum: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 3usize {
+        let t: String = string_from(words[i])
+        sum = sum + (8i64 - (string_len(t) as i64))
+        i = i + 1usize
+    }
+    return sum
+}

@@ -1218,6 +1218,17 @@
 - **B20 进度**：**B20 19/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r19/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r19-sorting-networks-comparators-opt-levels-2026-12-29.md`、B20 台账 R19、P-591、21 §826。
 
+## P-592（B20-R20，GAP-25/GL-11j 批 225：文本排版与统计（贪心折行/右对齐/词频 Top/词长统计/大小写统计/缩进/中位数均值/居中/字符直方图） 4 O 级；B20 20/40）
+- **报告** `docs/l9.5/b20-r20-text-layout-statistics-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b20r20/`（9 `.man` + README）；新 `miscompile_probes::b20_r20_text_layout_statistics_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：W1→39；W2→14；W3→33；W4→197；W5→40；W6→64；W7→126；W8→101；W9→44。
+- **可用**：`[&str; N]` 词数组 + `string_from`/`string_len` 取词长；贪心折行（`cur+1+len<=W` 否则换行）；右对齐补空格计数；`HashMap<i64,i64>` + `hashmap_keys` 词频（首字符 `char as i64` 作键）；词长 min/max/均值；大小写区间计数（65–90 / 97–122）；逐行缩进统计（行首空格、`\n` 换行）；有序分数中位数/均值；居中 `(W-len)/2` 左右 pad；`[i64;128]` 字符频次直方图
+- **注意**：文本短（≤32 字符）、ASCII；未测多字节 UTF-8/中文宽度；未测两端对齐/连字符断词；词频键用首字符（重复词才同键）；直方图仅小写；未测制表符；输入写死
+- **矩阵**：JSON `summary.r296` + MD `批 225`；行数 129 不变；`miscompile_probes` **242/242**（241→242）；tests 2167→**2168**；evidence OK（131/2172/6/2166/2168）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 06:40–06:40）**：**B20**：success 7 轮（R1–R3、R5–R8）；in_progress/queued R4、R9–R20；**B19**：success 39 轮（R1–R39）；R40 skip；**B18**：success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B20 不重开 P0/IR。
+- **B20 进度**：**B20 20/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r20/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r20-text-layout-statistics-opt-levels-2026-12-29.md`、B20 台账 R20、P-592、21 §827。
+
 ## P-572（B19-R40 终稿，2026-12-29：**B19 40/40 收口**；GL-11j 批 167–205；停手报 Lead、不自行开 B20）
 - **终稿** `docs/l9.5/b19-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b19.md`（R1–R40）。
 - **B19 实绩**：R1–R40（39 批测轮 批 167–205 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b19r1–b19r39）；`miscompile_probes` 183→**222/222**（+39 个 b19 `#[test]`）；tests 2109→**2148**；矩阵 summary 202→276（r238–r276）/MD 批 149→205、行 129 不变；evidence 131/2152/6/2146/2148；P-533…P-571 + P-572；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。

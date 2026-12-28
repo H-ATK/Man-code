@@ -1,0 +1,34 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let words: [&str; 6] = ["a", "b", "a", "c", "b", "a"]
+    let mut m: HashMap<i64, i64> = hashmap_new()
+    let mut i: usize = 0usize
+    while i < 6usize {
+        let mut t: String = string_from(words[i])
+        let k: i64 = string_remove(t, 0usize) as i64
+        if hashmap_contains(m, k) {
+            let c: i64 = hashmap_get(m, k)
+            hashmap_insert(m, k, c + 1i64)
+        } else {
+            hashmap_insert(m, k, 1i64)
+        }
+        i = i + 1usize
+    }
+    let ks: Vec<i64> = hashmap_keys(m)
+    let n: usize = vec_len(ks)
+    let mut best: i64 = 0i64
+    let mut distinct: i64 = 0i64
+    i = 0usize
+    while i < n {
+        let c: i64 = hashmap_get(m, ks[i])
+        distinct = distinct + 1i64
+        if c > best {
+            best = c
+        }
+        i = i + 1usize
+    }
+    return best * 10i64 + distinct
+}

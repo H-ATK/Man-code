@@ -9976,3 +9976,40 @@ fn b20_r19_sorting_networks_comparators_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R20（B20 第二十轮；GAP-25/GL-11j 错编译检测体系化（批 225；文本排版与统计（贪心折行/右对齐/词频 Top/词长统计/大小写统计/缩进/中位数均值/居中/字符直方图） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r20；exit code=返回值低 8 位）：
+/// W1 `贪心折行（宽 16）"the quick brown fox jumps over the lazy dog" → 3 行、9 词 → 39`→**39**；W2 `右对齐宽 8：abc→5、hello→3、hi→6 个空格 → 和 14`→**14**；W3 `词频 [a,b,a,c,b,a] → 最高频 3（a）、不同词 3 → 33`→**33**；W4 `词长 "the quick brown fox jumps" → 均值 4、最长 5、最短 3 → (4*100+5*10+3)%256=197`→**197**；W5 `大小写统计 "Hello World Man" → 大写 3、小写 10 → 40`→**40**；W6 `缩进统计 "  a\n    b\nc" → 缩进和 6、最大 4 → 64`→**64**；W7 `有序分数 [15,20,35,40,50] → 中位数 35、均值 32 → 382%256=126`→**126**；W8 `居中宽 10：abc/hi/hello → 左 pad 总 9、右 pad 总 11 → 101`→**101**；W9 `字符直方图 "mississippi"：i 4、s 4、p 2、m 1 → 最多 4、不同 4 → 44`→**44**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r20_text_layout_statistics_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r20/W1_word_wrap.man", 39),
+        ("b20r20/W2_right_align.man", 14),
+        ("b20r20/W3_word_freq.man", 33),
+        ("b20r20/W4_word_lengths.man", 197),
+        ("b20r20/W5_case_count.man", 40),
+        ("b20r20/W6_indentation.man", 64),
+        ("b20r20/W7_median_mean.man", 126),
+        ("b20r20/W8_center_text.man", 101),
+        ("b20r20/W9_char_histogram.man", 44),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：文本排版与统计运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH225_TEXT_LAYOUT_STATISTICS cases={} opt_levels=4",
+        cases.len()
+    );
+}

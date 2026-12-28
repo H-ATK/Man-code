@@ -1,0 +1,25 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let words: [&str; 5] = ["the", "quick", "brown", "fox", "jumps"]
+    let mut sum: i64 = 0i64
+    let mut mn: i64 = 100i64
+    let mut mx: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 5usize {
+        let t: String = string_from(words[i])
+        let l: i64 = string_len(t) as i64
+        sum = sum + l
+        if l < mn {
+            mn = l
+        }
+        if l > mx {
+            mx = l
+        }
+        i = i + 1usize
+    }
+    let mean: i64 = sum / 5i64
+    return (mean * 100i64 + mx * 10i64 + mn) % 256i64
+}

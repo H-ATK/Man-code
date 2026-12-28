@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("Hello World Man")
+    let mut up: i64 = 0i64
+    let mut lo: i64 = 0i64
+    while string_len(s) > 0usize {
+        let c: i64 = string_remove(s, 0usize) as i64
+        if c >= 65i64 && c <= 90i64 {
+            up = up + 1i64
+        }
+        if c >= 97i64 && c <= 122i64 {
+            lo = lo + 1i64
+        }
+    }
+    return up * 10i64 + lo
+}

@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let words: [&str; 3] = ["abc", "hi", "hello"]
+    let mut sl: i64 = 0i64
+    let mut sr: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 3usize {
+        let t: String = string_from(words[i])
+        let l: i64 = string_len(t) as i64
+        let left: i64 = (10i64 - l) / 2i64
+        let right: i64 = 10i64 - l - left
+        sl = sl + left
+        sr = sr + right
+        i = i + 1usize
+    }
+    return sl * 10i64 + sr
+}
