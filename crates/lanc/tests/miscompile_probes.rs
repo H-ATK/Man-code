@@ -6983,3 +6983,41 @@ fn b18_r18_const_static_opt_levels() {
         cases.len()
     );
 }
+
+/// B18-R19（B18 第十九轮；GAP-25/GL-11j 错编译检测体系化（批 146；整数宽度/转换 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r19；exit code=返回值低 8 位）：
+/// J1 `[u8;4]` for-in cast 求和→**10**；J2 u32 300+200=500 → `%256`→**244**；J3 u64 `1000000*3/1000000`→**3**；
+/// J4 i32 `(-7)/3=-2` +10→**8**；J5 `usize as i64` len*10+v0→**34**；J6 `i64 as usize` 下标→**30**；
+/// J7 `[u8;3]` ASCII 数字转值 2+4+8→**14**；J8 `300i64 as u8` 截断→**44**；J9 u16 `300*200=60000` 低 8 位→**96**。
+/// 记录：u8/u16/u32/u64/i32/i64/usize 字面量与 `as` 转换；`i64 as u8` 截断（300→44，4 O 级一致）；
+/// `[u8; N]` 数组 for-in；`usize as i64` / `i64 as usize` 双向转换；u32/u64/u16 算术。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r19_int_width_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r19/J1_u8_sum.man", 10),
+        ("b18r19/J2_u32_add.man", 244),
+        ("b18r19/J3_u64_mul_div.man", 3),
+        ("b18r19/J4_i32_div_neg.man", 8),
+        ("b18r19/J5_usize_len_i64.man", 34),
+        ("b18r19/J6_i64_to_usize_index.man", 30),
+        ("b18r19/J7_u8_digits.man", 14),
+        ("b18r19/J8_i64_to_u8_cast.man", 44),
+        ("b18r19/J9_u16_mul.man", 96),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：整数宽度/转换运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B18_BATCH146_INT_WIDTH cases={} opt_levels=4", cases.len());
+}

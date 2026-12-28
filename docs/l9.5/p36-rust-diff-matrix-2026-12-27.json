@@ -954,6 +954,10 @@
     "r216": [
       "**B18-R18（R216；GAP-25/GL-11j 批 145：const/static 组合）**：K1→10；K2→10；K3→14；K4→14；K5→5；K6→10；K7→8；K8→12；K9→15（9 形×4 O 级、stderr 空）；记录：**`const N: usize = 4usize` 可作数组长度** `[i64; N]`；const 推导（const 引用 const）/const bool 分支/const `&str`；const 作 struct 构造实参、while 上界；`static X: i64` 经 `*X` 读；`static` bool 经 `*ON`/`!*OFF`；static 可在 fn 内读；两个 static 乘加；限制：`static` 读须解引用 `*X`（旧已知）；`const N` 作数组长度须 `usize` 类型（`const N: usize = 4usize`）；未测 static mut/跨线程（不声称）",
       "新 `miscompile_probes::b18_r18_const_static_opt_levels`；`miscompile_probes` 161→**162/162**；探针 `b18r18/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2087→**2088**；矩阵 129 行不变"
+    ],
+    "r217": [
+      "**B18-R19（R217；GAP-25/GL-11j 批 146：整数宽度/转换（u8/u16/u32/u64/i32/usize））**：J1→10；J2→244；J3→3；J4→8；J5→34；J6→30；J7→14；J8→44；J9→96（9 形×4 O 级、stderr 空）；记录：u8/u16/u32/u64/i32/i64/usize 字面量后缀与 `as` 转换；`[u8; N]` 数组 for-in + `x as i64`；u32/u64/u16 算术（加法/乘法/除法）；**`i64 as u8` 截断**（300→44；4 O 级一致）；i32 负除法 `-7/3=-2`（截断向零）；`usize as i64` 与 `i64 as usize` 双向转换（len/下标）；限制：未测溢出/回绕语义（除 `as` 截断 J8 外；u16 60000 在范围内）；有符号负数除零/越界未测；未测 u128/i128",
+      "新 `miscompile_probes::b18_r19_int_width_opt_levels`；`miscompile_probes` 162→**163/163**；探针 `b18r19/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2088→**2089**；矩阵 129 行不变"
     ]
   },
   "rows": [
