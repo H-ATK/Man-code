@@ -778,6 +778,10 @@
     "r172": [
       "**B17-R12（R172；GAP-25/GL-11j 批 101：布尔/循环中止条件状态机 4 O 级）**：L1 `while i<5 && !done`→**5**；L2 `while i<5 || flag`→**5**；L3 `while !done`→**4**；L4 复杂 bool 表达式→**1**；L5 `continue` 跳过 2/4 求和→**15**；L6 偶数累加→**20**；L7 嵌套 while + found/hit 标志→**23**；L8 `while i != 7`+`if i != 3`→**6**；L9 `&&` 括号+`||` 混合→**1**（9 形×4 O 级、stderr 空）；记录：while 条件 &&/||/!/==/!= 可用；bool 标志须 let mut；break/continue；嵌套 break+标志可用",
       "新 `miscompile_probes::b17_r12_loop_flag_boolean_opt_levels`；`miscompile_probes` 116→**117/117**；探针 `b17r12/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2042→**2043**；矩阵 129 行不变"
+    ],
+    "r173": [
+      "**B17-R13（R173；GAP-25/GL-11j 批 102：关联函数 `P::fn` + 方法链 4 O 级）**：A1 `P::zero()+5`→**5**；A2 `P::new(3).sum()`→**9**；A3 `P::new(4).sum()+10`→**22**；A5 `P::plus(5)`（内部调 P::base()）→**15**；A6 `P::from_sum(3,4)` 字段→**82**；A7 `P::is_even(4)`→**1**；A8 `P::total(v)`（Vec 参数）→**6**；A9 loop 内 `P::new(i).sum()`→**18**；A10 `P::from_sum(1,2).sum()`→**5**（9 形×4 O 级、stderr 空）；记录：无 self 关联函数 `P::zero()`、`P::new(x)` 返回 struct 后方法链、关联函数互调、Vec 参数、bool 返回、循环内调用均可用",
+      "新 `miscompile_probes::b17_r13_assoc_functions_opt_levels`；`miscompile_probes` 117→**118/118**；探针 `b17r13/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2043→**2044**；矩阵 129 行不变"
     ]
   },
   "rows": [

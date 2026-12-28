@@ -121,3 +121,13 @@
 - 状态：**B17 12/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - **⚠ 未决**：P-462 缺陷候选待 Lead 定级/归族；未新开 IR/P0、未修复。
 - 下一步（B17-R13+）：等 Lead 对 P-462 定级；回填 CI（B17-R5–R12）；锁窗口全量门；GL-11j 批 102+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。
+| B17-R13 | 2026-12-29 | **GAP-25/GL-11j 批 102：关联函数（无 self `P::fn`）+ 方法链 4 O 级**：`b17-r13-assoc-functions-opt-levels-2026-12-29.md`——新探针 `b17r13/`（9 `.man` + README）+ 新 `miscompile_probes::b17_r13_assoc_functions_opt_levels`：A1→5；A2→9；A3→22；A5→15；A6→82；A7→1；A8→6；A9→18；A10→5（9 形×4 O 级、stderr 空）；记录：`P::zero()`/`P::new(x)` 返回 struct 后方法链、关联函数互调 `P::base()`、Vec 参数、bool 返回、循环内调用均可用；矩阵 JSON `summary.r173` + MD 批 102；行数 129 不变；`miscompile_probes` 117→**118/118**；tests 2043→**2044**；evidence OK（131/2048/6/2042/2044）；clippy 0；contract-bi PASS；**CI：无新完成结果（B17 success 2 轮 R1/R3；B16 6/6 success；B17-R5–R12 in_progress）**；锁 busy 全量门未跑；B17 13/40 | miscompile 118/118；clippy 0；tests 2044；evidence 131/2048/6/2042/2044；borrow 179；矩阵 129；R-12 11/11 | **CI：B17 success 2 轮（R1/R3）；B16 6/6 success；B15 success 33 轮；R25–27 att1 failure 保留；B17-R5–R12 in_progress**；全量门未跑 | `b17-r13-assoc-functions-opt-levels-2026-12-29.md`；`b17r13/` |
+
+## B17-R13（2026-12-29，B17 第十三轮；GAP-25/GL-11j 批 102：关联函数 `P::fn` + 方法链 4 O 级）
+- 报告 `b17-r13-assoc-functions-opt-levels-2026-12-29.md`；探针 `b17r13/`（9 `.man` + README）；新 `miscompile_probes::b17_r13_assoc_functions_opt_levels`（9 形：5/9/22/15/82/1/6/18/5；4 O 级 stderr 空）。
+- 可用：无 self 关联函数 `P::zero()`；`P::new(x)` 返回 struct 后方法链；关联函数互调 `P::base()`；Vec 参数；bool 返回；循环内调用。
+- 矩阵 JSON r173 + MD 批102；行数 129 不变；`miscompile_probes` 117→**118/118**；tests **2044**；evidence OK（131/2048/6/2042/2044）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- CI：无新完成结果；B17 success 2 轮（R1/R3）；B17-R5–R12 in_progress。
+- 状态：**B17 13/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462 缺陷候选待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步（B17-R14+）：等 Lead 对 P-462 定级；回填 CI（B17-R5–R13）；锁窗口全量门；GL-11j 批 103+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。

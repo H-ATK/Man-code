@@ -159,6 +159,19 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-466（B17-R13，GAP-25/GL-11j 批 102：关联函数 `P::fn` + 方法链 4 O 级；**待 Lead：P-462 未决**；B17 13/40）
+- **报告** `docs/l9.5/b17-r13-assoc-functions-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r13/`（9 `.man` + README）；新 `miscompile_probes::b17_r13_assoc_functions_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：A1 `P::zero()+5`→5；A2 `P::new(3).sum()`→9；A3 `P::new(4).sum()+10`→22；A5 `P::plus(5)`（内部 `P::base()`）→15；A6 `P::from_sum(3,4)` 字段→82；A7 `P::is_even(4)`→1；A8 `P::total(v)`（Vec 参数）→6；A9 loop 内 `P::new(i).sum()`→18；A10 `P::from_sum(1,2).sum()`→5。
+- **可用**：`impl P { fn zero() i64 {…} }` 以 `P::zero()` 调用（无 `self` 关联函数）；`P::new(x) -> P` 返回结构体后方法链（`P::new(4).sum()`）；关联函数内部调另一关联函数（`P::base()`）；关联函数带 `Vec<i64>` 参数；返回 `bool` 用于 if；循环内调用。
+- **签名记录**：关联函数无 `self` 形参；`fn new(x: i64) P { return P(x, x * 2i64) }`；调用形如 `P::new(3i64)`（`Struct::fn` 路径）。
+- **矩阵**：JSON `summary.r173` + MD `批 102`；行数 129 不变；`miscompile_probes` 117→**118/118**；tests 2043→**2044**；evidence OK（131/2048/6/2042/2044）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 22:47:35–22:49:32）**：无新完成结果——B17 success 2 轮（R1、R3）；B16 6/6 success；B15 success 33 轮；failure 保留 R10–R14/R35主/R25–27 att1；in_progress B17-R5 `1997e1fa`（52314405268；~26min）、R6 `e4b3b2bb`、R7 `2e5f5107`、R8 `337d461b`、R9 `ea1967db`、R10 `403aecc5`、R11 `6b83718e`、R12 `801d6494`；B17-R13 提交后 queued；R1/R6/R10/R22/R36/R39/R40 skip。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/13；不称 clean。
+- 状态：**B17 13/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462 待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步：等 Lead 对 P-462 定级；回填 CI（B17-R5–R13）；锁窗口全量门；GL-11j 批 103+；SL-2；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r13/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r13-assoc-functions-opt-levels-2026-12-29.md`、B17 台账 R13、P-466、21 §700。
+
 ## P-465（B17-R12，GAP-25/GL-11j 批 101：布尔/循环中止条件状态机 4 O 级；**CI：B17-R3 success → B17 success 2 轮**；**待 Lead：P-462 未决**；B17 12/40）
 - **报告** `docs/l9.5/b17-r12-loop-flag-boolean-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r12/`（9 `.man` + README）；新 `miscompile_probes::b17_r12_loop_flag_boolean_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：L1 `while i<5 && !done`→5；L2 `while i<5 || flag`→5；L3 `while !done`→4；L4 复杂 bool 表达式→1；L5 `continue` 跳过 2/4 求和→15；L6 偶数累加→20；L7 嵌套 while + found/hit 标志→23；L8 `while i != 7`+`if i != 3`→6；L9 `&&` 括号+`||` 混合→1。

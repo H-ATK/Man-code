@@ -1,0 +1,45 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    x: i64,
+    y: i64
+}
+impl P {
+    fn zero() i64 {
+        return 0i64
+    }
+    fn base() i64 {
+        return 10i64
+    }
+    fn plus(v: i64) i64 {
+        return P::base() + v
+    }
+    fn new(x: i64) P {
+        return P(x, x * 2i64)
+    }
+    fn from_sum(a: i64, b: i64) P {
+        return P(a + b, a * b)
+    }
+    fn is_even(x: i64) bool {
+        return x % 2i64 == 0i64
+    }
+    fn total(v: Vec<i64>) i64 {
+        let mut s: i64 = 0i64
+        for x in v {
+            s = s + x
+        }
+        return s
+    }
+    fn sum(&self) i64 {
+        return self.x + self.y
+    }
+}
+fn main() i64 {
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 1i64)
+    vec_push(v, 2i64)
+    vec_push(v, 3i64)
+    return P::total(v)
+}

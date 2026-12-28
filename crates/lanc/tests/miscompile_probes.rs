@@ -5183,3 +5183,44 @@ fn b17_r12_loop_flag_boolean_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R13（B17 第十三轮；GAP-25/GL-11j 错编译检测体系化（批 102；关联函数 `P::fn` + 方法链 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r13；exit code=返回值低 8 位）：
+/// A1 `P::zero()+5`→**5**；A2 `P::new(3).sum()`→**9**；A3 `P::new(4).sum()+10`→**22**；A5 `P::plus(5)`→**15**；
+/// A6 `P::from_sum(3,4)` 字段→**82**；A7 `P::is_even(4)`→**1**；A8 `P::total(v)`→**6**；A9 loop 内关联函数→**18**；
+/// A10 `P::from_sum(1,2).sum()`→**5**。
+/// 记录：无 self 的关联函数 `P::zero()`、`P::new(x)` 返回 struct 后方法链、关联函数互调 `P::base()`、
+/// Vec 参数、bool 返回、循环内调用均可用。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r13_assoc_functions_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r13/A1_zero.man", 5),
+        ("b17r13/A2_new_sum.man", 9),
+        ("b17r13/A3_make_chain.man", 22),
+        ("b17r13/A5_plus_base.man", 15),
+        ("b17r13/A6_from_sum.man", 82),
+        ("b17r13/A7_is_even.man", 1),
+        ("b17r13/A8_total_vec.man", 6),
+        ("b17r13/A9_loop_new.man", 18),
+        ("b17r13/A10_nested_chain.man", 5),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：关联函数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH102_ASSOC_FUNCTIONS cases={} opt_levels=4",
+        cases.len()
+    );
+}
