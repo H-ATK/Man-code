@@ -1,0 +1,22 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Flag {
+    on: bool,
+    n: i64
+}
+fn is_pos(x: i64) bool {
+    return x > 0i64
+}
+fn main() i64 {
+    let r: Result<bool, i64> = Result::Ok(false)
+    let f: bool = match r {
+        Result::Ok(b) => b,
+        Result::Err(e) => true,
+    }
+    if f {
+        return 1i64
+    }
+    return 0i64
+}

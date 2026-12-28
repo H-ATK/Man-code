@@ -798,6 +798,10 @@
     "r177": [
       "**B17-R17（R177；GAP-25/GL-11j 批 106：const / static 4 O 级）**：C1 const→**10**；C2 派生 const→**7**；C3 const 循环上界→**6**；C4 const bool→**1**；C5 const 算术→**15**；S1 static `*X`→**5**；S4 `*X+7`→**12**；S5 static bool `*ON`→**1**；S6 两 static→**6**（9 形×4 O 级、stderr 空）；记录：const i64/bool/char/f64/usize、派生、实参、Vec 下标可用；static 读须解引用 `*X`（裸 static 名是地址 → E-TYPE-MISMATCH）；`unsafe {…}` 表达式块 → E-PARSE-EXPR；`if` 作表达式 → E-PARSE-EXPR",
       "新 `miscompile_probes::b17_r17_const_static_opt_levels`；`miscompile_probes` 121→**122/122**；探针 `b17r17/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2047→**2048**；矩阵 129 行不变"
+    ],
+    "r178": [
+      "**B17-R18（R178；GAP-25/GL-11j 批 107：bool 容器/字段/匹配 4 O 级）**：B1 `Vec<bool>` for-in 计数→**2**；B2 `Option<bool>`→**1**；B3 `Result<bool,i64>`→**0**；B4 match bool→**1**；B5 tuple bool 字段→**5**；B6 struct `Flag{on,n}`→**7**；B7 `[bool;3]`→**2**；B8 函数返回 bool→**1**；B9 `!b`→**2**（9 形×4 O 级、stderr 空）；记录：Vec<bool>/Option<bool>/Result<bool,i64>/match bool（true+`_`）/tuple+struct+array bool 字段/函数返回 bool/`!b` 可用",
+      "新 `miscompile_probes::b17_r18_bool_container_opt_levels`；`miscompile_probes` 122→**123/123**；探针 `b17r18/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2048→**2049**；矩阵 129 行不变"
     ]
   },
   "rows": [

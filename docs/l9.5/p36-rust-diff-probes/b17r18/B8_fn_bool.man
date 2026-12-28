@@ -1,0 +1,17 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Flag {
+    on: bool,
+    n: i64
+}
+fn is_pos(x: i64) bool {
+    return x > 0i64
+}
+fn main() i64 {
+    if is_pos(3i64) {
+        return 1i64
+    }
+    return 0i64
+}

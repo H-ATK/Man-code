@@ -1,0 +1,24 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Flag {
+    on: bool,
+    n: i64
+}
+fn is_pos(x: i64) bool {
+    return x > 0i64
+}
+fn main() i64 {
+    let mut v: Vec<bool> = vec_new()
+    vec_push(v, true)
+    vec_push(v, false)
+    vec_push(v, true)
+    let mut n: i64 = 0i64
+    for b in v {
+        if b {
+            n = n + 1i64
+        }
+    }
+    return n
+}

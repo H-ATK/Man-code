@@ -5383,3 +5383,44 @@ fn b17_r17_const_static_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R18（B17 第十八轮；GAP-25/GL-11j 错编译检测体系化（批 107；bool 容器/字段/匹配 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r18；exit code=返回值低 8 位）：
+/// B1 `Vec<bool>`→**2**；B2 `Option<bool>`→**1**；B3 `Result<bool,i64>`→**0**；B4 match bool→**1**；
+/// B5 tuple bool 字段→**5**；B6 struct `Flag{on,n}`→**7**；B7 `[bool;3]`→**2**；B8 函数返回 bool→**1**；
+/// B9 `!b`→**2**。
+/// 记录：Vec<bool>/Option<bool>/Result<bool,i64>/match bool（true 臂 + `_`）/tuple+struct+array bool 字段/
+/// 函数返回 bool/`!b` 可用；B10 `Vec<bool>` len 另验 12。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r18_bool_container_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r18/B1_vec_bool.man", 2),
+        ("b17r18/B2_option_bool.man", 1),
+        ("b17r18/B3_result_bool.man", 0),
+        ("b17r18/B4_match_bool.man", 1),
+        ("b17r18/B5_tuple_bool.man", 5),
+        ("b17r18/B6_struct_bool.man", 7),
+        ("b17r18/B7_arr_bool.man", 2),
+        ("b17r18/B8_fn_bool.man", 1),
+        ("b17r18/B9_not_bool.man", 2),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：bool 容器/字段/匹配运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH107_BOOL_CONTAINER cases={} opt_levels=4",
+        cases.len()
+    );
+}
