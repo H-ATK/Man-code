@@ -1,0 +1,41 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct S {
+    n: i64
+}
+fn inc(p: &mut i64) {
+    *p = *p + 1i64
+}
+fn addv(p: &mut i64, d: i64) {
+    *p = *p + d
+}
+fn bump(s: &mut S, d: i64) {
+    s.n = s.n + d
+}
+fn sumref(p: &i64) i64 {
+    return *p
+}
+fn swap2(x: &mut i64, y: &mut i64) {
+    let t: i64 = *x
+    *x = *y
+    *y = t
+}
+fn getn(s: &S) i64 {
+    return s.n
+}
+fn bumpf(n: &mut i64, d: i64) {
+    *n = *n + d
+}
+fn outer(s: &mut S, d: i64) {
+    bump(s, d)
+    bump(s, d)
+}
+fn main() i64 {
+    let mut x: i64 = 1i64
+    let r: &mut i64 = &mut x
+    addv(r, 4i64)
+    addv(r, 5i64)
+    return x
+}

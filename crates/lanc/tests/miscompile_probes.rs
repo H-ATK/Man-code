@@ -3673,3 +3673,42 @@ fn b15_r15_array_algorithms_opt_levels() {
         cases.len()
     );
 }
+
+/// B15-R16（B15 第十六轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 63；引用参数与可变借用 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r16；exit code=返回值低 8 位）：
+/// R1 inc→**7**；R2 addv→**17**；R3 bump→**12**；R4 sumref→**18**；R5 reborrow→**10**；
+/// R7 swap2→**21**；R9 &S 读→**13**；R10 &mut s.n→**6**；R11 嵌套 &mut→**4**。
+/// 记录：`&mut [i64;4]` 内下标访问不支持（E-TYPE-MISMATCH；R6 未入套件）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r16_reference_params_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r16/R1_inc.man", 7),
+        ("b15r16/R2_addv.man", 17),
+        ("b15r16/R3_bump.man", 12),
+        ("b15r16/R4_sumref.man", 18),
+        ("b15r16/R5_reborrow.man", 10),
+        ("b15r16/R7_two_mut.man", 21),
+        ("b15r16/R9_ref_struct.man", 13),
+        ("b15r16/R10_field_mut.man", 6),
+        ("b15r16/R11_outer.man", 4),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：引用参数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B15_BATCH63_REFERENCE_PARAMS cases={} opt_levels=4",
+        cases.len()
+    );
+}

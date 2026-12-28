@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-422（B15-R16，GAP-25/GL-11j 批 63：引用参数与可变借用 4 O 级；测试/探针轮；B15 16/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b15-r16-reference-params-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r16/`（9 `.man` + README）；新 `miscompile_probes::b15_r16_reference_params_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：R1 inc→7；R2 addv→17；R3 bump→12；R4 sumref→18；R5 `&mut` 重借用→10；R7 双 `&mut` 交换→21；R9 `&S` 读→13；R10 `&mut s.n`→6；R11 嵌套 `&mut`→4。
+- **记录**：`&mut T` 参数 + `*p = *p + d`；`&mut s.n` 字段可变借用；`&mut` 重借用；嵌套 `&mut` 传递可用；**`&mut [i64;4]` 内下标访问不支持**（E-TYPE-MISMATCH「只有数组、切片和 Vec 能下标访问」；R6 未入套件）。
+- **矩阵**：JSON `summary.r134` + MD `批 63`；行数 129 不变；`miscompile_probes` 78→**79/79**；tests 2004→**2005**；evidence OK（131/2009/6/2003/2005）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：success R1–R4/R8/R9/R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5；failure 保留 R10–R14（BI 漂移）、R35 主 1336f02f（探针缺失；不追溯）；in_progress R27/R29/B15-R7–R9/R11–R15；R37/R40/B15-R1/R6/R10 skip。
+- **门**：锁 busy（句柄被占）→ 全量门未跑；不称 clean；B14 0/40、B15 0/16。
+- 状态：**B15 16/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI；锁窗口全量门；GL-11j 批 64+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b15r16/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b15-r16-reference-params-opt-levels-2026-12-29.md`、B15 台账 R16、P-422、21 §658。
+
 ## P-421（B15-R15，GAP-25/GL-11j 批 62：数组算法 4 O 级；测试/探针轮；B15 15/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b15-r15-array-algorithms-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r15/`（9 `.man` + README）；新 `miscompile_probes::b15_r15_array_algorithms_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：S1 冒泡→23；S2 插入→123；S3 二分查找（含未命中 -1）→12；S4 反转→41；S5 max/min→92；S6 计数→32；S7 前缀和→11；S8 合并 Vec→21；S10 回文双指针→7。

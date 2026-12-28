@@ -151,3 +151,12 @@
 - CI：R1–R4/R8/R9/R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5 success；R10–R14/R35主 failure 保留；R27/R29/B15-R7–R9/R11–R14 in_progress；R37/R40/B15-R1/R6/R10 skip；门：锁 busy → 全量门未跑；不称 clean；B14 0/40、B15 0/15。
 - 状态：**B15 15/40**（D413 连续制）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B15-R16+）：回填 CI；锁窗口全量门；GL-11j 批 63+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
+| B15-R16 | 2026-12-29 | **GAP-25/GL-11j 批 63：引用参数与可变借用 4 O 级**：`b15-r16-reference-params-opt-levels-2026-12-29.md`——新探针 `b15r16/`（9 `.man` + README）+ 新 `miscompile_probes::b15_r16_reference_params_opt_levels`：R1→7；R2→17；R3→12；R4→18；R5→10；R7→21；R9→13；R10→6；R11→4（9 形×4 O 级、stderr 空）；记录：`&mut [i64;4]` 下标不支持（E-TYPE-MISMATCH）；`&mut s.n`/重借用/嵌套可用；矩阵 JSON `summary.r134` + MD 批 63；**行数 129 不变**；`miscompile_probes` 78→**79/79**；tests 2004→**2005**；evidence OK（131/2009/6/2003/2005）；clippy 0；contract-bi PASS；本轮 `--only` 含全部 9 `.man`+README；**CI：R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5 success；R10–R14/R35主 failure 保留；R27/R29/B15-R7–R9/R11–R15 in_progress**；锁 busy 全量门未跑；B15 16/40 | miscompile_probes 79/79；clippy 0；tests 2005；evidence OK（131/2009/6/2003/2005）；borrow 179；矩阵 129 行不变；R-12 11/11 | **CI：R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5 success；R10–R14/R35主 failure 保留；R27/R29/B15-R7–R9/R11–R15 in_progress**；全量门未跑（锁 busy） | `b15-r16-reference-params-opt-levels-2026-12-29.md`；`b15r16/` |
+
+## B15-R16（2026-12-29，B15 第十六轮；GAP-25/GL-11j 批 63：引用参数与可变借用 4 O 级）
+- 报告 `b15-r16-reference-params-opt-levels-2026-12-29.md`；探针 `b15r16/`（9 `.man` + README）；新 `miscompile_probes::b15_r16_reference_params_opt_levels`（9 形：7/17/12/18/10/21/13/6/4；4 O 级 stderr 空）。
+- 记录：`&mut T` 解引用赋值；`&mut s.n` 字段可变借用；`&mut` 重借用；嵌套 `&mut`；**`&mut [i64;4]` 下标不支持**（E-TYPE-MISMATCH）。
+- 矩阵 JSON r134 + MD 批63；行数 129 不变；`miscompile_probes` 78→**79/79**；tests 2004→**2005**；evidence OK（131/2009/6/2003/2005）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- CI：R1–R4/R8/R9/R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5 success；R10–R14/R35主 failure 保留；R27/R29/B15-R7–R9/R11–R15 in_progress；R37/R40/B15-R1/R6/R10 skip；门：锁 busy → 全量门未跑；不称 clean；B14 0/40、B15 0/16。
+- 状态：**B15 16/40**（D413 连续制）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B15-R17+）：回填 CI；锁窗口全量门；GL-11j 批 64+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
