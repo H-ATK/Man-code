@@ -5224,3 +5224,45 @@ fn b17_r13_assoc_functions_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R14（B17 第十四轮；GAP-25/GL-11j 错编译检测体系化（批 103；enum payload/方法/容器 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r14；exit code=返回值低 8 位）：
+/// E5 `C::B.code()`→**2**；E6 `match E::N(5)`→**10**；E7 `C::D.code()+C::A.code()`→**5**；
+/// G4 `Vec<E>` for-in→**4**；G5 `Option<E>`→**6**；G6 String payload→**4**；G7 tuple payload→**34**；
+/// G8 struct 字段 enum→**10**；G9 match `_` 通配→**7**。
+/// 记录：enum 方法 `&self`+`match *self`、unit variant 值后方法调用、i64/String/tuple payload、
+/// Vec<E>/Option<E>/struct 字段 enum、通配 `_` 可用；**enum 关联函数 `E::tag()` 不支持 → E-VARIANT-UNKNOWN**
+/// （对照 struct 关联函数 P::new 可用，B17-R13）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r14_enum_payload_methods_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r14/E5_color_code.man", 2),
+        ("b17r14/E6_enum_match_field.man", 10),
+        ("b17r14/E7_color_chain.man", 5),
+        ("b17r14/G4_enum_in_vec.man", 4),
+        ("b17r14/G5_enum_option.man", 6),
+        ("b17r14/G6_enum_string.man", 4),
+        ("b17r14/G7_enum_tuple.man", 34),
+        ("b17r14/G8_enum_in_struct.man", 10),
+        ("b17r14/G9_match_wildcard.man", 7),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：enum payload/方法运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH103_ENUM_PAYLOAD_METHODS cases={} opt_levels=4",
+        cases.len()
+    );
+}

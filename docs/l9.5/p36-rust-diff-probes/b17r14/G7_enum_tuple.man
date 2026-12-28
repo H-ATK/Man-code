@@ -1,0 +1,48 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum E {
+    N(i64),
+    Z
+}
+impl E {
+    fn val(&self) i64 {
+        return match *self {
+            E::N(x) => x,
+            E::Z => 0i64,
+        }
+    }
+}
+enum C {
+    A,
+    B,
+    D
+}
+impl C {
+    fn code(&self) i64 {
+        return match *self {
+            C::A => 1i64,
+            C::B => 2i64,
+            C::D => 4i64,
+        }
+    }
+}
+enum S {
+    T(String),
+    U
+}
+enum T2 {
+    P((i64, i64)),
+    Q
+}
+struct H {
+    e: E
+}
+fn main() i64 {
+    let t: T2 = T2::P((3i64, 4i64))
+    return match t {
+        T2::P(p) => p.0 * 10i64 + p.1,
+        T2::Q => 0i64,
+    }
+}
