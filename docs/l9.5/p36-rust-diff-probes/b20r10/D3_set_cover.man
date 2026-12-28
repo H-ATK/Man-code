@@ -1,0 +1,41 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let sets: [i64; 5] = [7i64, 12i64, 56i64, 18i64, 33i64]
+    let mut dp: [i64; 64] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut i: usize = 0usize
+    while i < 64usize {
+        dp[i] = 1000i64
+        i = i + 1usize
+    }
+    dp[0usize] = 0i64
+    let mut m: i64 = 0i64
+    while m < 64i64 {
+        if dp[m as usize] < 1000i64 {
+            let mut k: usize = 0usize
+            while k < 5usize {
+                let nm: i64 = m | sets[k]
+                if dp[m as usize] + 1i64 < dp[nm as usize] {
+                    dp[nm as usize] = dp[m as usize] + 1i64
+                }
+                k = k + 1usize
+            }
+        }
+        m = m + 1i64
+    }
+    let mut cnt: i64 = 0i64
+    let mut a: usize = 0usize
+    while a < 5usize {
+        let mut b: usize = a + 1usize
+        while b < 5usize {
+            if sets[a] | sets[b] == 63i64 {
+                cnt = cnt + 1i64
+            }
+            b = b + 1usize
+        }
+        a = a + 1usize
+    }
+    return dp[63usize] * 10i64 + cnt
+}

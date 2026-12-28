@@ -9609,3 +9609,37 @@ fn b20_r9_permutations_combinations_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R10（B20 第十轮；GAP-25/GL-11j 错编译检测体系化（批 215；状态压缩 DP（TSP/哈密顿路径/集合覆盖/等和划分/子集和计数/皇后计数/任务分配/独立集计数/最大权独立集） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r10；exit code=返回值低 8 位）：
+/// D1 `TSP 4 城距离矩阵 bitmask DP → 最短回路 21`→**21**；D2 `哈密顿路径（从 0 出发，4 节点图）共 4 条、终点 3 有 2 条 → 42`→**42**；D3 `集合覆盖（6 元素、5 个集合掩码）：最小 2 个、可行对 1 组 → 21`→**21**；D4 `等和划分：[1,5,11,5] 可（half 11）、[1,2,3,5] 奇数和不可 → 10`→**10**；D5 `位掩码子集和计数 [1..5] 和为 7 → 3 个（{2,5},{3,4},{1,2,4}）、5 元素 → 35`→**35**；D6 `位掩码 N 皇后计数：n=5 → 10、n=4 → 2 → 102`→**102**；D7 `4 工人 4 任务 bitmask/枚举最小最大负载 = 2、4 任务 → 24`→**24**；D8 `C5 环位掩码独立集计数 → 11 个、5 节点 → 115`→**115**；D9 `C5 最大权独立集 权重 [3,4,5,2,7] → 12（{2,4}）、5 节点 → 125`→**125**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r10_bitmask_dp_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r10/D1_tsp.man", 21),
+        ("b20r10/D2_hamilton_paths.man", 42),
+        ("b20r10/D3_set_cover.man", 21),
+        ("b20r10/D4_equal_partition.man", 10),
+        ("b20r10/D5_subset_sum_count.man", 35),
+        ("b20r10/D6_n_queens_bitmask.man", 102),
+        ("b20r10/D7_task_assign.man", 24),
+        ("b20r10/D8_independent_sets.man", 115),
+        ("b20r10/D9_max_weight_independent.man", 125),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：状态压缩 DP运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B20_BATCH215_BITMASK_DP cases={} opt_levels=4", cases.len());
+}

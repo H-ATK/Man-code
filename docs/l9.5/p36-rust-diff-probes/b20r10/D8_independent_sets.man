@@ -1,0 +1,24 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let edges: [[i64; 2]; 5] = [[0i64, 1i64], [1i64, 2i64], [2i64, 3i64], [3i64, 4i64], [0i64, 4i64]]
+    let mut cnt: i64 = 0i64
+    let mut m: i64 = 0i64
+    while m < 32i64 {
+        let mut ok: i64 = 1i64
+        let mut e: usize = 0usize
+        while e < 5usize {
+            if ((m >> edges[e][0usize]) & 1i64) == 1i64 && ((m >> edges[e][1usize]) & 1i64) == 1i64 {
+                ok = 0i64
+            }
+            e = e + 1usize
+        }
+        if ok == 1i64 {
+            cnt = cnt + 1i64
+        }
+        m = m + 1i64
+    }
+    return cnt * 10i64 + 5i64
+}

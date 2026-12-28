@@ -1,0 +1,23 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn q(row: i64, n: i64, cols: i64, d1: i64, d2: i64) i64 {
+    if row == n {
+        return 1i64
+    }
+    let mut c: i64 = 0i64
+    let mut col: i64 = 0i64
+    while col < n {
+        if ((cols >> col) & 1i64) == 0i64 && ((d1 >> (row + col)) & 1i64) == 0i64 && ((d2 >> (row - col + n - 1i64)) & 1i64) == 0i64 {
+            c = c + q(row + 1i64, n, cols | (1i64 << col), d1 | (1i64 << (row + col)), d2 | (1i64 << (row - col + n - 1i64)))
+        }
+        col = col + 1i64
+    }
+    return c
+}
+fn main() i64 {
+    let c5: i64 = q(0i64, 5i64, 0i64, 0i64, 0i64)
+    let c4: i64 = q(0i64, 4i64, 0i64, 0i64, 0i64)
+    return c5 * 10i64 + c4
+}
