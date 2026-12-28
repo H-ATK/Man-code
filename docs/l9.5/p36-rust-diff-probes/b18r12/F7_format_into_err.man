@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let x: i64 = 42i64
+    let mut small: [u8; 2] = [0u8; 2]
+    let r: Result<usize, usize> = format_into(&mut small, "x=@x")
+    return match r {
+        Result::Ok(n) => 0i64,
+        Result::Err(need) => need as i64,
+    }
+}

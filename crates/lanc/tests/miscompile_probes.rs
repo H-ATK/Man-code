@@ -6701,3 +6701,42 @@ fn b18_r11_bitwise_hash_opt_levels() {
         cases.len()
     );
 }
+
+/// B18-R12（B18 第十二轮；GAP-25/GL-11j 错编译检测体系化（批 139；format/format_into 字符串构建 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r12；exit code=返回值低 8 位）：
+/// F1 `format("v=@{n}")` i64→**41**；F2 多参 `@{n}/@{t}/@{w}`→**91**；F3 负数 format→**5**；
+/// F4 f64 format `1.5`→**31**；F5 bool format `b=false`→**7**；F6 `format_into(&mut [u8;32], "x=@x")` Ok(4)→**4**；
+/// F7 小缓冲 Err(need=4)→**4**；F8 成功写入字节 `buf[0]+buf[2]`=120+52→**172**；F9 format 后 push_str 再比较→**5**。
+/// 记录：`format("…@{x}…") -> String` 支持 i64/f64/bool/&str；`@{c}` char → **E-FORMAT-TYPE**（不支持）；
+/// **`format_into(&mut buf, "x=@x") -> Result<usize, usize>`**：Ok(写入字节数)、Err(所需长度)；`buf: [u8; 32] = [0u8; 32]`；
+/// 成功后可读 `buf[i] as i64` 验证字节内容。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r12_format_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r12/F1_format_i64.man", 41),
+        ("b18r12/F2_format_multi.man", 91),
+        ("b18r12/F3_format_neg.man", 5),
+        ("b18r12/F4_format_float.man", 31),
+        ("b18r12/F5_format_bool.man", 7),
+        ("b18r12/F6_format_into_len.man", 4),
+        ("b18r12/F7_format_into_err.man", 4),
+        ("b18r12/F8_format_into_bytes.man", 172),
+        ("b18r12/F9_format_then_push.man", 5),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：format/format_into 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B18_BATCH139_FORMAT cases={} opt_levels=4", cases.len());
+}

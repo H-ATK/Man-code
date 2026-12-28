@@ -1,0 +1,17 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let x: i64 = 42i64
+    let mut buf: [u8; 32] = [0u8; 32]
+    let r: Result<usize, usize> = format_into(&mut buf, "x=@x")
+    let n: i64 = match r {
+        Result::Ok(n) => n as i64,
+        Result::Err(e) => 0i64,
+    }
+    if n != 4i64 {
+        return 1i64
+    }
+    return buf[0usize] as i64 + buf[2usize] as i64
+}

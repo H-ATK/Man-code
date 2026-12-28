@@ -1,0 +1,14 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let n: i64 = 7i64
+    let t: bool = true
+    let w = "xy"
+    let out: String = format("@{n}/@{t}/@{w}")
+    if !string_eq_str(out, "7/true/xy") {
+        return 1i64
+    }
+    return string_len(out) as i64 * 10i64 + 1i64
+}
