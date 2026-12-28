@@ -5024,3 +5024,43 @@ fn b17_r8_nested_structs_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R9（B17 第九轮；GAP-25/GL-11j 错编译检测体系化（批 98；struct 持 usize/bool/char/f64 字段 + 方法 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r9；exit code=返回值低 8 位）：
+/// U2 bool 字段→**1**；U3 char 字段→**1**；U4 `v[m.idx()]`→**30**；U5 f64 字段 as i64→**7**；U6 `pick()`→**5**；
+/// U7 `is_x()`→**3**；U8 `t.xs[t.i]`→**6**；U9 usize 算术→**5**；V3 `let k=s.n; v[k]`→**20**。
+/// ⚠ 缺陷候选（b17r9-defect/；待 Lead）：`v[s.n]`/`v[tt.0]` 裸字段作 Vec 下标 → clang invalid IR
+/// （索引 lowering 成整个 struct 值；数组 `ar[s.n]`、`v[s.n+0usize]`、`let k=s.n;v[k]`、`v[m.idx()]` 正常）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r9_primitive_field_methods_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r9/U2_bool_field.man", 1),
+        ("b17r9/U3_char_field.man", 1),
+        ("b17r9/U4_method_idx.man", 30),
+        ("b17r9/U5_f64_field.man", 7),
+        ("b17r9/U6_pick_method.man", 5),
+        ("b17r9/U7_is_x.man", 3),
+        ("b17r9/U8_tab_index.man", 6),
+        ("b17r9/U9_usize_arith.man", 5),
+        ("b17r9/V3_let_workaround.man", 20),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：primitive 字段 struct 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH98_PRIMITIVE_FIELD_METHODS cases={} opt_levels=4",
+        cases.len()
+    );
+}

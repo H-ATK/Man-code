@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-462（B17-R9，GAP-25/GL-11j 批 98：primitive 字段 struct + 方法 4 O 级；**⚠ 缺陷候选（待 Lead 定级/归族；未新开 IR/P0、不修复）**：`v[s.n]`/`v[tt.0]` 裸字段作 Vec 下标 → invalid LLVM IR；B17 9/40）
+- **报告** `docs/l9.5/b17-r9-vec-field-index-defect-and-primitive-fields-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r9/`（9 `.man` + README）；缺陷归档 `docs/l9.5/p36-rust-diff-probes/b17r9-defect/`（2 `.man` + README）；新 `miscompile_probes::b17_r9_primitive_field_methods_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：U2 bool 字段→1；U3 char 字段→1；U4 `v[m.idx()]`→30；U5 f64 as i64→7；U6 pick→5；U7 is_x→3；U8 `t.xs[t.i]`→6；U9 usize 算术→5；V3 `let k=s.n; v[k]`→20。
+- **⚠ 缺陷候选**：`Vec<i64>` 下标用**裸字段访问** → `--check` 过、`--run` clang invalid IR：V1 `v[s.n]`：`icmp ult %struct.0 %t5, %t6` → `error: '%t6' defined with type 'i64' but expected '%struct.0 = type { i64 }'`；V4 `v[tt.0]`（`(usize,usize)`）：`icmp ult { i64, i64 } %t6, %t7`。**索引 lowering 成整个 struct/tuple 值而非字段值**。**非静默错编译、非安全绕过；合法程序编译失败**。**待 Lead 定级/归族（候选 P0/P1；是否 IR-83 同族）；未新开 IR/P0、未关 IR-83、未修复**。
+- **对照（正常）**：`ar[s.n]`（V2=7）；`v[s.n + 0usize]`（V6=20）；`ar[s.n + 1usize]`（V7=7）；`let k: usize = s.n; v[k]`（V3=20）；`v[m.idx()]`（U4=30）；直接 `let k: usize = 1usize; v[k]`（V5=20）；`t.xs[t.i]`（U8=6）→ 说明为字段表达式 case 的 codegen/IR 缺陷。
+- **矩阵**：JSON `summary.r169` + MD `批 98`；行数 129 不变；`miscompile_probes` 113→**114/114**（缺陷未入套件）；tests 2039→**2040**；evidence OK（131/2044/6/2038/2040）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 22:33:17–22:36:35）**：无新结果——B16 6/6 success；B17-R1 success；B15 success 33 轮；in_progress B17-R3 `b5e744fa`（52310594206；Windows「LLVM/QEMU」step 23min 后 Tests 进行中 — 慢 runner 非挂起）、R5 `1997e1fa`（52314405268）、R6 `e4b3b2bb`（52315010638）、R7 `2e5f5107`（52315570561）、R8 `337d461b`（52316184075）；B17-R9 提交后 queued；B17-R4 无独立 run（push-head `[skip ci]`）。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/9；不称 clean。
+- 状态：**B17 9/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：**等 Lead 对缺陷候选定级/归族**；回填 CI（B17-R3/R5/R6/R7/R8/R9）；锁窗口全量门；GL-11j 批 99+；SL-2；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r9/`、`docs/l9.5/p36-rust-diff-probes/b17r9-defect/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r9-vec-field-index-defect-and-primitive-fields-2026-12-29.md`、B17 台账 R9、P-462、21 §696。
+
 ## P-461（B17-R8，GAP-25/GL-11j 批 97：嵌套 struct 字段 + 方法 4 O 级；B17 8/40）
 - **报告** `docs/l9.5/b17-r8-nested-structs-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r8/`（9 `.man` + README）；新 `miscompile_probes::b17_r8_nested_structs_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：N1 `o.inner.x`→7；N2 `o.inner.x*10+o.y`→73；N3 `total()`→9；N4 `bump()`×2→11；N5 `inner_get()`→9；N6 `Pair.p.0`→23；N7 `Arr.a[1]`→2；N8 `Inner::get()`→9；N9 `o.inner.x=5`→15。

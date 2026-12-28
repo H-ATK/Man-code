@@ -1,0 +1,39 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Meta {
+    n: usize,
+    flag: bool,
+    ch: char,
+    f: f64
+}
+impl Meta {
+    fn idx(&self) usize {
+        return self.n
+    }
+    fn pick(&self) i64 {
+        if self.flag {
+            return self.n as i64
+        }
+        return 0i64
+    }
+    fn is_x(&self) bool {
+        return self.ch == 'x'
+    }
+    fn trunc_f(&self) i64 {
+        return self.f as i64
+    }
+}
+struct Tab {
+    xs: [i64; 3],
+    i: usize
+}
+fn main() i64 {
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 10i64)
+    vec_push(v, 20i64)
+    vec_push(v, 30i64)
+    let m: Meta = Meta(2usize, true, 'x', 2.5)
+    return v[m.idx()]
+}
