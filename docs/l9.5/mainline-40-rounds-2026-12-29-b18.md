@@ -395,3 +395,15 @@
 - CI：**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。**B18**：success 24 轮（R5–R26、R28、R29；**R24 att2 → success**，att1 failure 保留）；R1–R4 failure @ Format 步（保留）；R27 att2 rerun in_progress；R30–R38 in_progress；R39 提交后 queued。
 - 状态：**B18 39/40**；B17 40/40 收口（D430；clean 0/40）；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B18-R40+）：**R40 终稿（批 167；docs-only `[skip ci]`；B18 40/40 收口报告 + 全量 checkpoint + 停手报 Lead）**；跟踪 B18-R27 att2 与 R30–R39 CI；锁窗口全量门；P-462 已 FIXED 限定（D434）；§9-7 verify；SL-2（待 Lead）；**B18 40/40 后停手报 Lead（不自行开 B19）**。
+
+| B18-R40 | 2026-12-29 | **B18 终稿（40/40 收口；docs-only `[skip ci]`；停手报 Lead、不自行开 B19）**：`b18-final-2026-12-29.md`——B18 实绩：R1–R40（39 批测轮 批 128–166 + R40 终稿）；探针 39 入套件目录/351 `.man`+39 README；tests 2070→2109（+39）；miscompile 144→183（+39；39 个 b18 `#[test]`）；矩阵 summary 数字键 163→202（r199–r237）/MD 批 110→149（批 128–166），行 129 不变；evidence 131/2113/6/2107/2109；P-493…P-531 + P-532；clippy 0；contract-bi PASS；borrow 179；R-12 11/11；**全量 checkpoint R20 164/485.22s、R30 174/527.86s、R40 183/565.69s**；**CI：B18 success 26 轮（R5–R26、R28–R31；R24 att2 success）；R1–R4 failure=Format 保留；in_progress 9 轮（R27 att2、R32–R39）；R40 docs-only `[skip ci]`；未全绿 → 不称 clean**；锁 busy 全量门未跑；B18 clean 0/40；B18 40/40 收口；**停手报 Lead、不自行开 B19** | tests 2109；miscompile 183/183；evidence 131/2113/6/2107/2109；borrow 179；矩阵 129 行；R-12 11/11 | **CI：B18 success 26 轮（R5–R26、R28–R31；R24 att2 success）；R1–R4 failure=Format 保留；R27 att2 / R32–R39 in_progress；R40 skip；B17 37/37 全绿、clean 0/40**；全量门未跑 → clean 0/40 | `b18-final-2026-12-29.md` |
+
+
+## B18-R40（2026-12-29，B18 第四十轮 / **B18 终稿**；40/40 收口；docs-only `[skip ci]`；停手报 Lead、不自行开 B19）
+- **终稿** `docs/l9.5/b18-final-2026-12-29.md`（B18 R1–R40 实绩/关键结果/CI/门/遗留/位置）。
+- **实绩**：R1–R40（39 批测轮 批 128–166 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b18r1–b18r39）；tests 2070→**2109**；miscompile 144→**183/183**；矩阵 summary 数字键 163→**202**（r199–r237）、MD 批 110→**149**（批 128–166）、行 **129 不变**；evidence 131/2113/6/2107/2109；P-493…P-531 + **P-532**；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。
+- **全量 checkpoint**：R20 164 passed/0 failed（485.22s）；R30 174/0（527.86s）；**R40 183 passed/0 failed（565.69s）**。
+- **CI（读数 local 03:16:51）**：**B18 success 26 轮**（R5–R26、R28–R31；R24 为 att2 success，att1 failure 基础设施保留）；**failure 保留 R1–R4**（Format 步；非代码；不 rerun 旧 SHA）；**in_progress 9 轮**：R27 `3be287a5`（att2 rerun）、R32 `1359cc04`、R33 `97e58134`、R34 `171a281a`、R35 `3d92ef0e`、R36 `621d27d9`、R37 `3605124c`、R38 `863fef38`、R39 `4bafceee`；**R40 docs-only `[skip ci]`**；B17 37/37 全绿（clean 0/40）。**B18 CI 未全绿 → 不称 clean**。
+- **门/体量**：锁 busy → 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/40、B18 0/40；不称 clean；AGENTS ≤14,336B；HANDOFF ≤8,192B；manifest ≤30,000B。
+- 状态：**B18 40/40 收口**；B17 40/40 收口（D430）；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**停手报 Lead、不自行开 B19**。
+- 下一步：**停手报 Lead**；回填 CI（R27 att2、R32–R39）；锁窗口全量门；P-462 已 FIXED 限定（D434）；GL-11j 批 167+ 留给 Lead 决定。

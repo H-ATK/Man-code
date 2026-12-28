@@ -576,6 +576,16 @@
 - **B18 进度**：**B18 38/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r38/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r38-error-handling-opt-levels-2026-12-29.md`、B18 台账 R38、P-530、21 §765。
 
+## P-532（B18-R40 终稿，2026-12-29：**B18 40/40 收口**；GL-11j 批 128–166；停手报 Lead、不自行开 B19）
+- **终稿** `docs/l9.5/b18-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b18.md`（R1–R40）。
+- **B18 实绩**：R1–R40（39 批测轮 批 128–166 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b18r1–b18r39）；`miscompile_probes` 144→**183/183**（+39 个 b18 `#[test]`）；tests 2070→**2109**；矩阵 summary 数字键 163→**202**（r199–r237）/MD 批 110→**149**（批 128–166）；行 **129 不变**；evidence 131/2113/6/2107/2109；P-493…P-531 + P-532；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。
+- **全量 checkpoint**：R20 164 passed/0 failed（485.22s）；R30 174/0（527.86s）；R40 **183/0（565.69s）**。
+- **观测（非错编译，limits）**：R20 `-1i64 as usize + 1usize` → usize 溢出 trap（4 O 一致）；R26 `hashmap_get` 缺键=panic（先 `hashmap_contains`）、HashMap 仅 `<i64,i64>`；R37 `ops[i](x)` → E-RESOLVE-NOT-CALLABLE；R38 嵌套泛型无标注 → E-INFER-AMBIGUOUS；`-7/3=-2`、`-7%3=-1`；`i64 as u8` 300→44。
+- **CI（读数 local 03:16:51）**：**B18 success 26 轮**（R5–R26、R28–R31；R24 att2 success）；**failure 保留 R1–R4**（Format 步；非代码）；**in_progress 9 轮**：R27（att2 rerun）、R32–R39；R40 docs-only `[skip ci]`；B17 37/37 全绿；B16 6/6；B15 success 33 轮。**B18 CI 未全绿 → 不称 clean**。
+- **门/体量**：锁 busy → **全量门未跑**；B14 0/40、B15 0/40、B16 0/6、B17 0/40、B18 0/40；AGENTS ≤14,336B；HANDOFF ≤8,192B；manifest ≤30,000B。
+- 状态：**B18 40/40 收口**；B17 40/40 收口（D430）；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；D398 待用户；无付费；不发布/P0 不 waiver/L2；不预判 v57；**停手报 Lead、不自行开 B19**。
+- **位置**：`docs/l9.5/b18-final-2026-12-29.md`、B18 台账 R1–R40、探针 b18r1–b18r39、矩阵、evidence、21 §767、17/三环、HANDOFF、AGENTS、manifest。
+
 ## P-531（B18-R39，GAP-25/GL-11j 批 166：综合大程序（库存/词频/矩阵乘/购物车/成绩单/图书/银行/字符频次/机器人）4 O 级；B18 39/40）
 - **报告** `docs/l9.5/b18-r39-integrated-programs-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b18r39/`（9 `.man` + README）；新 `miscompile_probes::b18_r39_integrated_programs_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：P1→126；P2→94；P3→240；P4→104；P5→78；P6→76；P7→220；P8→3；P9→21。
