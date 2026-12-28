@@ -6213,3 +6213,43 @@ fn b17_r38_if_chain_opt_levels() {
     }
     println!("B17_BATCH126_IF_CHAIN cases={} opt_levels=4", cases.len());
 }
+
+/// B17-R39（B17 第三十九轮；GAP-25/GL-11j 错编译检测体系化（批 127；HashMap 算法 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r39；exit code=返回值低 8 位）：
+/// H1 频次统计→**23**；H2 len+contains→**21**；H3 remove→bool + len→**11**；H4 keys 和→**3**；
+/// H5 entries 和→**33**；H6 get_or_insert→**20**；H7 两键计数→**21**；H8 remove 后 keys→**42**；H9 distinct→**3**。
+/// 记录：hashmap_new/insert/get/contains/len/remove(→bool)/keys(Vec<i64>)/entries(Vec<(i64,i64)>)/get_or_insert 可用；
+/// 限制：hashmap_remove 结果当 i64 用 → E-TYPE-MISMATCH（返回 bool）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r39_hashmap_algorithms_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r39/H1_freq_count.man", 23),
+        ("b17r39/H2_len_contains.man", 21),
+        ("b17r39/H3_remove_bool.man", 11),
+        ("b17r39/H4_keys_sum.man", 3),
+        ("b17r39/H5_entries_sum.man", 33),
+        ("b17r39/H6_get_or_insert.man", 20),
+        ("b17r39/H7_counts_two_keys.man", 21),
+        ("b17r39/H8_remove_then_keys.man", 42),
+        ("b17r39/H9_distinct.man", 3),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：HashMap 算法运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH127_HASHMAP_ALGORITHMS cases={} opt_levels=4",
+        cases.len()
+    );
+}

@@ -159,6 +159,19 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-491（B17-R39，GAP-25/GL-11j 批 127：HashMap 算法 4 O 级；B17 39/40）
+- **报告** `docs/l9.5/b17-r39-hashmap-algorithms-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r39/`（9 `.man` + README）；新 `miscompile_probes::b17_r39_hashmap_algorithms_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：H1 频次统计→23；H2 len+contains→21；H3 remove→bool+len→11；H4 keys 和→3；H5 entries 和→33；H6 get_or_insert→20；H7 两键计数→21；H8 remove 后 keys→42；H9 distinct→3。
+- **可用**：`hashmap_new()`；`hashmap_insert(m,k,v)`；`hashmap_get(m,k)`；`hashmap_contains(m,k)`；`hashmap_len(m) as i64`；**`hashmap_remove(m,k)` 返回 `bool`**（非被删值）；`hashmap_keys(m)` → `Vec<i64>`（for-in）；`hashmap_entries(m)` → **`Vec<(i64,i64)>`**（for-in `e.0`/`e.1`）；`hashmap_get_or_insert(m,k,default)` 返回已有值或插入 default。
+- **注意**：`hashmap_remove` 结果当 `i64` 用 → **E-TYPE-MISMATCH**（「hashmap_remove 的结果需要 i64，却得到 bool」）。
+- **矩阵**：JSON `summary.r198` + MD `批 127`；行数 129 不变；`miscompile_probes` 143→**144/144**；tests 2069→**2070**；evidence OK（131/2074/6/2068/2070）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 00:18:52–00:21:17）**：无新完成结果——B17 success 26 轮（R1、R3、R5–R10、R11-att2、R12-att2、R13–R22、R23–R28）；att1 failure 保留：R11 manc audit P-18、R12 QEMU choco、R22 lanc cli ETXTBSY（att2 success）；in_progress R29 `29ab6d0f`（52328803766；23:35 起 ~46min，慢 runner）、R30 `d02539e2`（52329373808）、R31 `644de459`（52329864755）、R32 `e4f2c1e1`（52330426802）、R33 `0b28e5a9`（52331057272）、R34 `2e1356b9`（52331586934）、R35 `c2f4d960`（52333617145；P-462 修复）、R36 `edcb1681`（52334072503）、R37 `69d99147`（52334621999）、R38 `26bbf7df`（52335188213）；B17-R39 queued；B17-R4 无独立 run。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/39；不称 clean。
+- 状态：**B17 39/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ P-462（D429 P1 codegen bug）**：B17-R35 已修 l-mir + V1–V7 回归（`c2f4d960`）；**FIXED-待独立复核**；未关 IR-83、未 waiver；全量门未跑。
+- 下一步：B17-R40 收口轮（B17 终稿 + 终稿审计）；回填 CI（B17-R29–R39）；锁窗口全量门；P-462 独立复核；B17 40/40 后停手交 Lead（D423）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r39/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r39-hashmap-algorithms-opt-levels-2026-12-29.md`、B17 台账 R39、P-491、21 §726。
+
 ## P-490（B17-R38，GAP-25/GL-11j 批 126：if/else-if 链 + 嵌套条件 + 短路布尔 4 O 级；B17 38/40）
 - **报告** `docs/l9.5/b17-r38-if-chain-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r38/`（9 `.man` + README）；新 `miscompile_probes::b17_r38_if_chain_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：I1 else-if 链→3；I2 else 单分支→2；I3 嵌套 if→3；I4 短路守卫 `i<2 && v[i as usize]>0`（i=5 越界下标不求值→不 trap）→9；I5 grade 链在循环→6；I6 `!ok`→7；I7 比较链→2；I8 while+if/else 累加→33；I9 5 层链→55。另验 `a>0 && (b==0 || c==1)` → 5。

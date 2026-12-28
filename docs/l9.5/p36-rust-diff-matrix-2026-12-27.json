@@ -878,6 +878,10 @@
     "r197": [
       "**B17-R38（R197；GAP-25/GL-11j 批 126：if/else-if 链 + 嵌套条件 + 短路布尔 4 O 级）**：I1 else-if 链→**3**；I2 else 单分支→**2**；I3 嵌套 if→**3**；I4 短路守卫 `i<2 && v[i]`（i=5 越界不求值→不 trap）→**9**；I5 grade 链在循环→**6**；I6 `!ok`→**7**；I7 比较链→**2**；I8 while+if/else 累加→**33**；I9 5 层链→**55**（9 形×4 O 级、stderr 空）；记录：赋值+末尾 return 形式的 else-if 链、嵌套 if、`&&`/`||` 短路、`!ok`、比较链、while 内 if 可用；旧已知：各分支直接 return → E-MISSING-RETURN",
       "新 `miscompile_probes::b17_r38_if_chain_opt_levels`；`miscompile_probes` 142→**143/143**；探针 `b17r38/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2068→**2069**；矩阵 129 行不变"
+    ],
+    "r198": [
+      "**B17-R39（R198；GAP-25/GL-11j 批 127：HashMap 算法 4 O 级）**：H1 频次统计→**23**；H2 len+contains→**21**；H3 remove→bool + len→**11**；H4 keys 和→**3**；H5 entries 和→**33**；H6 get_or_insert→**20**；H7 两键计数→**21**；H8 remove 后 keys→**42**；H9 distinct→**3**（9 形×4 O 级、stderr 空）；记录：hashmap_new/insert/get/contains/len/remove(→bool)/keys(Vec<i64>)/entries(Vec<(i64,i64)>)/get_or_insert 可用；限制：hashmap_remove 结果当 i64 用 → E-TYPE-MISMATCH（返回 bool）",
+      "新 `miscompile_probes::b17_r39_hashmap_algorithms_opt_levels`；`miscompile_probes` 143→**144/144**；探针 `b17r39/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2069→**2070**；矩阵 129 行不变"
     ]
   },
   "rows": [

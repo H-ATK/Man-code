@@ -386,3 +386,13 @@
 - 状态：**B17 38/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - **⚠ P-462**：B17-R35 已修 l-mir + V1–V7 回归（`c2f4d960`）；FIXED-待独立复核；未关 IR-83/未 waiver；全量门未跑。
 - 下一步（B17-R39+）：等 Lead/独立复核确认 P-462 修复；回填 CI（R29–R38）；锁窗口全量门；GL-11j 批 127+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。
+| B17-R39 | 2026-12-29 | **GAP-25/GL-11j 批 127：HashMap 算法 4 O 级**：`b17-r39-hashmap-algorithms-opt-levels-2026-12-29.md`——新探针 `b17r39/`（9 `.man` + README）+ 新 `miscompile_probes::b17_r39_hashmap_algorithms_opt_levels`：H1→23；H2→21；H3→11；H4→3；H5→33；H6→20；H7→21；H8→42；H9→3（9 形×4 O 级、stderr 空）；记录：hashmap_new/insert/get/contains/len/remove(→bool)/keys(Vec<i64>)/entries(Vec<(i64,i64)>)/get_or_insert 可用；限制：hashmap_remove 结果当 i64 用 → E-TYPE-MISMATCH；矩阵 JSON `summary.r198` + MD 批 127；行数 129 不变；`miscompile_probes` 143→**144/144**；tests 2069→**2070**；evidence OK（131/2074/6/2068/2070）；clippy 0；contract-bi PASS；**CI：无新完成结果（B17 success 26 轮 R1/R3/R5–R10/R11-att2/R12-att2/R13–R22/R23–R28；B17-R29–R38 in_progress）**；锁 busy 全量门未跑；B17 39/40 | miscompile 144/144；clippy 0；tests 2070；evidence 131/2074/6/2068/2070；borrow 179；矩阵 129；R-12 11/11 | **CI：B17 success 26 轮；B17-R22/R11/R12 att1 failure 保留；B16 6/6 success；B15 success 33 轮；R25–27 att1 failure 保留；B17-R29–R38 in_progress**；全量门未跑 | `b17-r39-hashmap-algorithms-opt-levels-2026-12-29.md`；`b17r39/` |
+
+## B17-R39（2026-12-29，B17 第三十九轮；GAP-25/GL-11j 批 127：HashMap 算法 4 O 级）
+- 报告 `b17-r39-hashmap-algorithms-opt-levels-2026-12-29.md`；探针 `b17r39/`（9 `.man` + README）；新 `miscompile_probes::b17_r39_hashmap_algorithms_opt_levels`（9 形：23/21/11/3/33/20/21/42/3；4 O 级 stderr 空）。
+- 可用：hashmap_new/insert/get/contains/len(→as i64)/remove(→**bool**)/keys(→Vec<i64>)/entries(→Vec<(i64,i64)>, e.0/e.1)/get_or_insert；限制：remove 结果当 i64 用 → E-TYPE-MISMATCH。
+- 矩阵 JSON r198 + MD 批127；行数 129 不变；`miscompile_probes` 143→**144/144**；tests **2070**；evidence OK（131/2074/6/2068/2070）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- CI：无新完成结果；B17 success 26 轮；B17-R29–R38 in_progress。
+- 状态：**B17 39/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ P-462**：B17-R35 已修 l-mir + V1–V7 回归（`c2f4d960`）；FIXED-待独立复核；未关 IR-83/未 waiver；全量门未跑。
+- 下一步（B17-R40 收口轮）：B17 40/40 终稿 + 终稿审计；回填 CI；锁窗口全量门；P-462 独立复核；B17 40/40 后停手交 Lead（D423）。
