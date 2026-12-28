@@ -4285,3 +4285,39 @@ fn b15_r32_float_ops_opt_levels() {
     }
     println!("B15_BATCH78_F64_OPS cases={} opt_levels=4", cases.len());
 }
+
+/// B15-R33（B15 第三十三轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 79；定宽整数 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r33；exit code=返回值低 8 位）：
+/// I1 i32 加→**8**；I2 u64 乘→**42**；I3 u8→i64→**200**；I4 i32→i64→**123**；I5 u32→**31**；
+/// I6 u64 移位→**32**；I7 i16→**42**；I8 i8→**30**；I9 u16→**42**。
+/// 记录：定宽整数 i8/i16/i32/u8/u16/u32/u64 可用（字面量后缀/算术/移位/除/as 转换）；未测溢出/混算。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r33_int_widths_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r33/I1_i32_add.man", 8),
+        ("b15r33/I2_u64_mul.man", 42),
+        ("b15r33/I3_u8_cast.man", 200),
+        ("b15r33/I4_i32_to_i64.man", 123),
+        ("b15r33/I5_u32_ops.man", 31),
+        ("b15r33/I6_u64_shift.man", 32),
+        ("b15r33/I7_i16.man", 42),
+        ("b15r33/I8_i8.man", 30),
+        ("b15r33/I9_u16.man", 42),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：定宽整数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B15_BATCH79_INT_WIDTHS cases={} opt_levels=4", cases.len());
+}

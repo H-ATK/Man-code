@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-440（B15-R33，GAP-25/GL-11j 批 79：定宽整数类型 4 O 级；测试/探针轮；B15 33/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b15-r33-int-widths-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r33/`（9 `.man` + README）；新 `miscompile_probes::b15_r33_int_widths_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：I1 i32 加→8；I2 u64 乘→42；I3 u8→i64→200；I4 i32→i64→123；I5 u32→31；I6 u64 移位→32；I7 i16→42；I8 i8→30；I9 u16→42。
+- **可用**：`i8`/`i16`/`i32`/`i64` 与 `u8`/`u16`/`u32`/`u64` 定宽整数；后缀字面量（`5i32`、`200u8`、`6u64`、`20i16`、`10i8`、`30u16`）；`+ *`、`<<`、`/`；显式 `as i64`；u64 除另验（I10 `100u64/7u64`→14，未入 9 形）。
+- **未测**：溢出/回绕边界、有符号/无符号混合、无 cast 隐式混算（预计 E-TYPE-MISMATCH，未验证）、`usize/isize` 边界。
+- **矩阵**：JSON `summary.r150` + MD `批 79`；行数 129 不变；`miscompile_probes` 94→**95/95**；tests 2020→**2021**；evidence OK（131/2025/6/2019/2021）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：未变——success R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R21/R23/R24；failure 保留 R10–R14（BI 漂移）、R35 主 1336f02f（探针缺失；不追溯）、B15-R25/R26 att1（Windows QEMU choco failure；非代码；rerun att2）；in_progress R27/R29/B15-R25-att2/R26-att2/R27/R28/R29/R30/R31/R32；R37/R40/B15-R1/R6/R10/R22 skip。
+- **门**：锁 busy（句柄被占）→ 全量门未跑；不称 clean；B14 0/40、B15 0/33。
+- 状态：**B15 33/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI（R25/R26 att2、R28、R27、R29、R30、R31、R32）；锁窗口全量门；GL-11j 批 80+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b15r33/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b15-r33-int-widths-opt-levels-2026-12-29.md`、B15 台账 R33、P-440、21 §675。
+
 ## P-439（B15-R32，GAP-25/GL-11j 批 78：`f64` 浮点 4 O 级；测试/探针轮；B15 32/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b15-r32-float-ops-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r32/`（9 `.man` + README）；新 `miscompile_probes::b15_r32_float_ops_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：F1 加→4；F2 乘→6；F3 除(截断)→3；F4 比较→1；F5 int→f64→6；F6 struct 字段→4；F7 括号混合→3；F8 减→6；F9 负→7。
