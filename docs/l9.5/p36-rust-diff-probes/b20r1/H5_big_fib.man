@@ -1,0 +1,40 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut a: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut b: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    a[0usize] = 1i64
+    b[0usize] = 1i64
+    let mut k: i64 = 2i64
+    while k < 50i64 {
+        let mut c: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+        let mut carry: i64 = 0i64
+        let mut i: usize = 0usize
+        while i < 16usize {
+            let s: i64 = a[i] + b[i] + carry
+            c[i] = s % 10i64
+            carry = s / 10i64
+            i = i + 1usize
+        }
+        let mut j: usize = 0usize
+        while j < 16usize {
+            a[j] = b[j]
+            b[j] = c[j]
+            j = j + 1usize
+        }
+        k = k + 1i64
+    }
+    let mut n: usize = 16usize
+    while n > 1usize && b[n - 1usize] == 0i64 {
+        n = n - 1usize
+    }
+    let mut sum: i64 = 0i64
+    let mut m: usize = 0usize
+    while m < n {
+        sum = sum + b[m]
+        m = m + 1usize
+    }
+    return (sum * 10i64 + (n as i64)) % 256i64
+}

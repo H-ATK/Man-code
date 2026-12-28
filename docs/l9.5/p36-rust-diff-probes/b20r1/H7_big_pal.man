@@ -1,0 +1,43 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn is_pal(a: &[i64], n: usize) bool {
+    let mut i: usize = 0usize
+    while i < n / 2usize {
+        if a[i] != a[n - 1usize - i] {
+            return false
+        }
+        i = i + 1usize
+    }
+    return true
+}
+fn main() i64 {
+    let p1: [i64; 5] = [1i64, 2i64, 3i64, 2i64, 1i64]
+    let p2: [i64; 9] = [9i64, 8i64, 7i64, 6i64, 5i64, 4i64, 3i64, 2i64, 1i64]
+    let p3: [i64; 10] = [1i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 1i64]
+    let mut cnt: i64 = 0i64
+    if is_pal(&p1, 5usize) {
+        cnt = cnt + 1i64
+    }
+    if is_pal(&p2, 9usize) {
+        cnt = cnt + 1i64
+    }
+    if is_pal(&p3, 10usize) {
+        cnt = cnt + 1i64
+    }
+    let mut rev: [i64; 5] = [0i64, 0i64, 0i64, 0i64, 0i64]
+    let digits: [i64; 5] = [1i64, 2i64, 3i64, 4i64, 5i64]
+    let mut i: usize = 0usize
+    while i < 5usize {
+        rev[4usize - i] = digits[i]
+        i = i + 1usize
+    }
+    let mut sum: i64 = 0i64
+    let mut k: usize = 0usize
+    while k < 5usize {
+        sum = sum + rev[k]
+        k = k + 1usize
+    }
+    return cnt * 10i64 + sum
+}

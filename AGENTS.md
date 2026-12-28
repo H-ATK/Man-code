@@ -1,13 +1,14 @@
-> **▶ B18 40/40 收口（2026-12-29；Lead D431 派 DSH subagent `b18-mainline` 为唯一 core writer；接 B17 40/40；**停手报 Lead、不自行开 B19**）：B18 40/40（R1–R39 批 128–166；探针 39 目录/351 `.man`；tests 2109；miscompile 183/183；R40 全量 checkpoint 183 passed/0 failed 565.69s；矩阵 r237/批 166；P-493–P-532；终稿 `docs/l9.5/b18-final-2026-12-29.md`）；B17 40/40 收口 `cfc68bc3`（clean 0/40）；**CI：B18 success 26 轮（R5–R26、R28–R31；R24 att2 success）；R1–R4 failure=Format 保留；in_progress 9 轮（R27 att2、R32–R39）；R40 docs-only `[skip ci]`；B17 37/37 全绿、clean 0/40**；**B18 clean 0/40（全量门未跑）**；B18 40/40 后停手报 Lead（不自行开 B19）；无付费；不称 clean。**
-> **▶ D447（05:32）：B19 40/40 收口 `910f778f` 已验收（D446）；Lead 已派新 AI `b20-mainline`（DSH subagent；deepseek-official；无付费）开 B20 R1–R40（GL-11j/GAP-25 批 206+）；B19 停手；B20 唯一 core writer；B20 40/40 后停手报 Lead（不自行开 B21）；B19 终稿：tests 2148；miscompile 222/222；CI 29 success/8 in_progress/2 queued；clean 0/40；B20 0/40 起；无付费。**
+> **▶ B18 40/40 收口（2026-12-29；Lead D431 派 `b18-mainline`；接 B17 40/40）：R1–R39 批 128–166；探针 39 目录/351 `.man`；tests 2109；miscompile 183/183；R40 全量 183/0（565.69s）；矩阵 r237/批 166；P-493–P-532；终稿 `docs/l9.5/b18-final-2026-12-29.md`；B17 收口 `cfc68bc3`；**CI：B18 35 success（R5–R39；R24/R27 att2）；R1–R4 failure 保留（Format）；R40 skip；B17 37/37 全绿；clean 0/40。**
+> **▶ B20 进行中（2026-12-29；Lead D447 派 `b20-mainline` 唯一 core writer；接 B19 40/40）：B20 1/40（R1 批 206 高精度大数；tests 2149；miscompile 223/223；探针 79 目录/711 `.man`）；B19 收口 `910f778f`；B18 收口 `4e70c0ec`；**CI：B20 in_progress/queued R1；B19 success 34 轮（R1–R34）；in_progress/queued R35–R39；R40 skip；B18 35 success（R5–R39；R24/R27 att2；R1–R4 Format failure 保留；R40 skip）；B17 37/37 全绿、clean 0/40**；B20 40/40 后停手报 Lead（不自行开 B21）；无付费；不称 clean。**
+> **▶ D447（05:32）：B19 40/40 收口 `910f778f` 已验收（D446）；Lead 已派新 AI `b20-mainline`（DSH subagent；无付费）开 B20 R1–R40（GL-11j/GAP-25 批 206+）；B19 停手；B20 唯一 core writer；B20 40/40 后停手报 Lead（不自行开 B21）；B19 终稿：tests 2148；miscompile 222/222；CI 29 success/8 in_progress/2 queued；clean 0/40。**
 >
-> **▶ D431（00:32）：B17 40/40 终稿 `cfc68bc3` 已验收并收口（D430；clean 0/40；tests 2070；miscompile 144/144；CI 28 success/9 in_progress；P-462 修复 R35 待独立复核）；Lead 已派新 AI `b18-mainline`（DSH subagent；deepseek-official；无付费）开 B18 R1–R40（GL-11j/GAP-25 批 128+）；B17 停手、唯一 core writer；B18 40/40 后停手报 Lead；自动检查已删；watcher goal paused；无付费。**
+> **▶ D431（00:32）：B17 40/40 终稿 `cfc68bc3` 已验收并收口（D430；clean 0/40；tests 2070；miscompile 144/144；P-462 修复 R35 待独立复核）；Lead 已派新 AI `b18-mainline`（DSH subagent；无付费）开 B18 R1–R40（GL-11j/GAP-25 批 128+）；B17 停手、唯一 core writer；B18 40/40 后停手报 Lead；watcher goal paused。**
 >
 > **▶ Lead D429（00:00）：P-462 定级 = GAP-25/GL-11j P1 codegen bug（必修；非新 IR/P0；不关 IR-83；不 waiver）。** `v[s.n]`/`v[tt.0]` 裸字段作 Vec 下标 → clang invalid IR；目标修 l-mir（B17 R35+ 或 B18 第一优先；带 V1–V7 回归；修前缺陷探针不入套件）。B17 已 40/40 收口（D430）；B18 已派 `b18-mainline`（D431）。
 >
-> **▶ 用户 22:07（D428）：“晚上十二点再开始查。主线结束后再派新ai接手继续推。”** `schedule-85a871a4…` **00:00 起**每 30 分钟（COUNT=16，至约 07:30）；22:30–23:30 不查；B17 未 40/40 静默；到 40/40 核终稿后自动派 DSH subagent 接 B18 R1–R40；watcher goal 仍 paused；**无需用户消息**；D423 防双写不变。
+> **▶ 用户 22:07（D428）：“晚上十二点再开始查。主线结束后再派新ai接手继续推。”** 00:00 起每 30 分钟（至约 07:30）；到 40/40 核终稿后自动派 DSH subagent 接下一批；watcher goal paused；**无需用户消息**；D423 防双写不变。
 >
-> **▶ 用户 21:53（D423）：B17 40/40 后主线停手、不自动开 B18；Lead 派新 AI 接 B18 40 轮。** B17 继续推完即可；B16 6/40 暂停；B15 40/40 收口。
+> **▶ 用户 21:53（D423）：B17 40/40 后主线停手、不自动开下一批；Lead 派新 AI 接 B18 40 轮。** B16 6/40 暂停；B15 40/40 收口。
 >
 > **▶ 历史：** B15 40/40 收口；B16 6/40 暂停；**B17 40/40 收口 `cfc68bc3`**（D430；tests 2070；miscompile 144/144；39 探针目录/349 `.man`；CI 33 success/4 in_progress；clean 0/40）；P-462：B17-R35 已修 l-mir+V1–V7（`c2f4d960`；**FIXED（限定；D434：task-175 verify + task-176 accepted；不关 P-462/IR-83）**；未关 IR-83/未 waiver）；GL-04c M1 未达退出；锁 busy → B14/B15/B16/B17 全量门未跑、clean 0。
 >

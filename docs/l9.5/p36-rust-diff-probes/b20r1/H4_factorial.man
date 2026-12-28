@@ -1,0 +1,33 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut d: [i64; 32] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    d[0usize] = 1i64
+    let mut n: usize = 1usize
+    let mut k: i64 = 2i64
+    while k <= 20i64 {
+        let mut carry: i64 = 0i64
+        let mut i: usize = 0usize
+        while i < n {
+            let p: i64 = d[i] * k + carry
+            d[i] = p % 10i64
+            carry = p / 10i64
+            i = i + 1usize
+        }
+        while carry > 0i64 {
+            d[n] = carry % 10i64
+            carry = carry / 10i64
+            n = n + 1usize
+        }
+        k = k + 1i64
+    }
+    let mut sum: i64 = 0i64
+    let mut m: usize = 0usize
+    while m < n {
+        sum = sum + d[m]
+        m = m + 1usize
+    }
+    return (sum * 10i64 + (n as i64)) % 256i64
+}

@@ -1,0 +1,32 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn cmp(a: &[i64], na: usize, b: &[i64], nb: usize) i64 {
+    if na > nb {
+        return 1i64
+    }
+    if na < nb {
+        return 0i64 - 1i64
+    }
+    let mut i: usize = na
+    while i > 0usize {
+        i = i - 1usize
+        if a[i] > b[i] {
+            return 1i64
+        }
+        if a[i] < b[i] {
+            return 0i64 - 1i64
+        }
+    }
+    return 0i64
+}
+fn main() i64 {
+    let a: [i64; 3] = [9i64, 9i64, 9i64]
+    let b: [i64; 4] = [0i64, 0i64, 0i64, 1i64]
+    let c: [i64; 3] = [1i64, 2i64, 3i64]
+    let c1: i64 = cmp(&a, 3usize, &b, 4usize)
+    let c2: i64 = cmp(&b, 4usize, &a, 3usize)
+    let c3: i64 = cmp(&c, 3usize, &c, 3usize)
+    return (c1 + 1i64) * 100i64 + (c2 + 1i64) * 10i64 + (c3 + 1i64)
+}
