@@ -159,6 +159,19 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-479（B17-R26，GAP-25/GL-11j 批 115：容器组合 4 O 级；**CI：B17-R16 success → B17 14 轮**；**待 Lead：P-462 未决**；B17 26/40）
+- **报告** `docs/l9.5/b17-r26-container-combo-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r26/`（9 `.man` + README）；新 `miscompile_probes::b17_r26_container_combo_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：X1 `Vec<Option<i64>>` for-in match→3；X10 `Vec<Option<i64>>` vec_get→8；X2 `Option<Vec<i64>>`→2；X3 `Result<Vec<i64>,i64>`→5；X4 struct 持 `[i64;3]`→12；X8 `b.a[1]=20`→34；X5 `[(i64,i64);2]`→14；X6 `(Vec<i64>, i64)`→9；X9 函数返回 `Vec<i64>`→9。
+- **可用**：`Vec<Option<i64>>`（push Some/None、for-in match、`vec_get` 取 Option）；`Option<Vec<i64>>`/`Result<Vec<i64>,i64>` match 绑定 Vec；struct 持 `[i64;3]` 字段读写；`[(i64,i64);2]` 元素字段；tuple 含 Vec；函数返回 Vec → for-in。
+- **限制记录**：`Vec<Vec<i64>>` → **E-UNSUPPORTED**（元素不是 Copy…`vec_get` 会复制 owned 元素（双 free）；用 `vec_pop`、`Vec<&T>` 下标/vec_get，或改 Copy 元素）；`Vec<Option<String>>` for-in 已在 B17-R6 记录 E-UNSUPPORTED。
+- **矩阵**：JSON `summary.r186` + MD `批 115`；行数 129 不变；`miscompile_probes` 130→**131/131**；tests 2056→**2057**；evidence OK（131/2061/6/2055/2057）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 23:31:37–23:33:09）**：**B17-R16 `15bc6cc7` → success**（52321195219）→ **B17 success 14 轮（R1、R3、R5、R6、R7、R8、R9、R10、R11-att2、R12-att2、R13、R14、R15、R16）**；in_progress R17 `f8984819`（52321794196；~36min）、R18 `c5c1e2d8`（52322346513）、R19 `d1602875`（52323101149）、R20 `cbfaa564`（52323677104）、R21 `d6a08211`（52324377129）、R22 `da05e6cc`（52324908979）、R23 `d5ec377d`（52325476313）、R24 `682a6e10`（52326074866）、R25 `edfb58e3`（52326657846）；B17-R26 queued；B17-R4 无独立 run。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/26；不称 clean。
+- 状态：**B17 26/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462 待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步：等 Lead 对 P-462 定级；回填 CI（B17-R17–R26）；锁窗口全量门；GL-11j 批 116+；SL-2；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r26/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r26-container-combo-opt-levels-2026-12-29.md`、B17 台账 R26、P-479、21 §713。
+
 ## P-478（B17-R25，GAP-25/GL-11j 批 114：位运算 4 O 级；**CI：B17-R15 success；B17-R12 att2 success → B17 13 轮**；**待 Lead：P-462 未决**；B17 25/40）
 - **报告** `docs/l9.5/b17-r25-bitwise-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r25/`（9 `.man` + README）；新 `miscompile_probes::b17_r25_bitwise_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：B1 `255 & 15`→15；B2 `8 | 3`→11；B3 `10 ^ 6`→12；B4 `1 << 5`→32；B5 `64 >> 2`→16；B6 `(1<<4)|(1<<2)|1`→21；B7 while 奇数计数→3；B8 `(10 >> 1) & 1`→1；B9 `0xFF & 0x0F`→15。

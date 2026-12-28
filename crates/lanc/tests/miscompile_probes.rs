@@ -5693,3 +5693,44 @@ fn b17_r25_bitwise_opt_levels() {
     }
     println!("B17_BATCH114_BITWISE cases={} opt_levels=4", cases.len());
 }
+
+/// B17-R26（B17 第二十六轮；GAP-25/GL-11j 错编译检测体系化（批 115；容器组合 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r26；exit code=返回值低 8 位）：
+/// X1 `Vec<Option<i64>>` for-in match→**3**；X10 `Vec<Option<i64>>` vec_get→**8**；X2 `Option<Vec<i64>>`→**2**；
+/// X3 `Result<Vec<i64>,i64>`→**5**；X4 struct 持 `[i64;3]`→**12**；X8 `b.a[1]=20`→**34**；X5 `[(i64,i64);2]`→**14**；
+/// X6 `(Vec<i64>, i64)`→**9**；X9 函数返回 `Vec<i64>`→**9**。
+/// 记录：Vec<Option<i64>>、Option<Vec<i64>>、Result<Vec<i64>,i64>、struct 数组字段读写、数组元组、tuple 含 Vec、
+/// 返回 Vec 可用；限制：`Vec<Vec<i64>>` → E-UNSUPPORTED（元素非 Copy；vec_get 会双 free）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r26_container_combo_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r26/X1_vec_option.man", 3),
+        ("b17r26/X10_vec_option_none.man", 8),
+        ("b17r26/X2_option_vec.man", 2),
+        ("b17r26/X3_result_vec.man", 5),
+        ("b17r26/X4_struct_arr.man", 12),
+        ("b17r26/X8_bag_arr_field.man", 34),
+        ("b17r26/X5_arr_tuple.man", 14),
+        ("b17r26/X6_tuple_vec.man", 9),
+        ("b17r26/X9_vec_ret_method.man", 9),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：容器组合运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH115_CONTAINER_COMBO cases={} opt_levels=4",
+        cases.len()
+    );
+}

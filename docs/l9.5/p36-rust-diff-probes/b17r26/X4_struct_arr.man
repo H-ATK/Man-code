@@ -1,0 +1,18 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Bag {
+    a: [i64; 3],
+    n: i64
+}
+fn mkvec() Vec<i64> {
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 4i64)
+    vec_push(v, 5i64)
+    return v
+}
+fn main() i64 {
+    let b: Bag = Bag([1i64, 2i64, 3i64], 10i64)
+    return b.a[1usize] + b.n
+}

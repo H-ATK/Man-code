@@ -830,6 +830,10 @@
     "r185": [
       "**B17-R25（R185；GAP-25/GL-11j 批 114：位运算 4 O 级）**：B1 `255 & 15`→**15**；B2 `8 | 3`→**11**；B3 `10 ^ 6`→**12**；B4 `1 << 5`→**32**；B5 `64 >> 2`→**16**；B6 `(1<<4)|(1<<2)|1`→**21**；B7 while 奇数计数→**3**；B8 `(10 >> 1) & 1`→**1**；B9 `0xFF & 0x0F`→**15**（9 形×4 O 级、stderr 空）；记录：i64 `&`/`|`/`^`/`<<`/`>>`、十六进制字面量、`i & 1 == 1`、位提取可用；限制：`!x` 对 i64 → E-TYPE-MISMATCH；`HashMap<String,i64>` → E-UNSUPPORTED（仅 HashMap<i64,i64>）",
       "新 `miscompile_probes::b17_r25_bitwise_opt_levels`；`miscompile_probes` 129→**130/130**；探针 `b17r25/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2055→**2056**；矩阵 129 行不变"
+    ],
+    "r186": [
+      "**B17-R26（R186；GAP-25/GL-11j 批 115：容器组合 4 O 级）**：X1 `Vec<Option<i64>>` for-in match→**3**；X10 `Vec<Option<i64>>` vec_get→**8**；X2 `Option<Vec<i64>>`→**2**；X3 `Result<Vec<i64>,i64>`→**5**；X4 struct 持 `[i64;3]`→**12**；X8 `b.a[1]=20`→**34**；X5 `[(i64,i64);2]`→**14**；X6 `(Vec<i64>, i64)`→**9**；X9 函数返回 `Vec<i64>`→**9**（9 形×4 O 级、stderr 空）；记录：Vec<Option<i64>>、Option<Vec<i64>>、Result<Vec<i64>,i64>、struct 数组字段读写、数组元组、tuple 含 Vec、返回 Vec 可用；限制：`Vec<Vec<i64>>` → E-UNSUPPORTED（元素非 Copy；vec_get 会双 free）",
+      "新 `miscompile_probes::b17_r26_container_combo_opt_levels`；`miscompile_probes` 130→**131/131**；探针 `b17r26/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2056→**2057**；矩阵 129 行不变"
     ]
   },
   "rows": [
