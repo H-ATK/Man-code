@@ -9754,3 +9754,40 @@ fn b20_r13_serialization_config_parsing_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R14（B20 第十四轮；GAP-25/GL-11j 错编译检测体系化（批 219；栈式虚拟机与字节码解释器（算术/栈操作/循环/条件跳转/CALL-RET/阶乘/后缀表达式/LOAD-STORE/取模 GCD/平方和） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r14；exit code=返回值低 8 位）：
+/// V1 `VM 算术 (3+4)*5：PUSH 3/4 ADD PUSH 5 MUL HALT → 35`→**35**；V2 `VM 栈操作：PUSH2 PUSH3 SWAP SUB DUP ADD PUSH10 MUL → 20`→**20**；V3 `VM 循环（LOAD/STORE + LT/JZ/JMP）：1+2+3+4+5 → 15`→**15**；V4 `VM CALL/RET 子程序（平方）：3²+4²=25`→**25**；V5 `VM 循环阶乘 5! = 120（LOAD/STORE + MUL 累乘）`→**120**；V6 `VM 后缀表达式 3 4 + 2 * 7 − → 7`→**7**；V7 `VM 内存槽 STORE/LOAD 求和 10+20+30+40 → 100`→**100**；V8 `VM 取模欧几里得 GCD(48,18)=6（MOD/JZ/JMP 循环）`→**6**；V9 `VM 循环平方和 1²+2²+3²+4²+5² = 55（DUP/MUL/ADD）`→**55**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r14_stack_vm_bytecode_interpreter_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r14/V1_vm_arithmetic.man", 35),
+        ("b20r14/V2_vm_stack_ops.man", 20),
+        ("b20r14/V3_vm_loop_sum.man", 15),
+        ("b20r14/V4_vm_call_ret.man", 25),
+        ("b20r14/V5_vm_factorial.man", 120),
+        ("b20r14/V6_vm_postfix.man", 7),
+        ("b20r14/V7_vm_memory_sum.man", 100),
+        ("b20r14/V8_vm_gcd.man", 6),
+        ("b20r14/V9_vm_sum_squares.man", 55),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：栈式虚拟机与字节码解释器运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH219_STACK_VM_BYTECODE_INTERPRETER cases={} opt_levels=4",
+        cases.len()
+    );
+}

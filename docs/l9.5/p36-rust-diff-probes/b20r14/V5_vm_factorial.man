@@ -1,0 +1,87 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let ops: [i64; 32] = [1i64, 11i64, 1i64, 11i64, 12i64, 1i64, 14i64, 9i64, 12i64, 12i64, 4i64, 11i64, 12i64, 1i64, 2i64, 11i64, 8i64, 12i64, 10i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let args: [i64; 32] = [1i64, 0i64, 1i64, 1i64, 1i64, 6i64, 0i64, 17i64, 0i64, 1i64, 0i64, 0i64, 1i64, 1i64, 0i64, 1i64, 4i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut st: [i64; 32] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut sp: usize = 0usize
+    let mut mem: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut rs: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut rsp: usize = 0usize
+    let mut ip: usize = 0usize
+    let mut run: i64 = 1i64
+    while run == 1i64 {
+        let op: i64 = ops[ip]
+        let arg: i64 = args[ip]
+        ip = ip + 1usize
+        if op == 1i64 {
+            st[sp] = arg
+            sp = sp + 1usize
+        } else if op == 2i64 {
+            let a: i64 = st[sp - 1usize]
+            let b: i64 = st[sp - 2usize]
+            sp = sp - 1usize
+            st[sp - 1usize] = a + b
+        } else if op == 3i64 {
+            let a: i64 = st[sp - 1usize]
+            let b: i64 = st[sp - 2usize]
+            sp = sp - 1usize
+            st[sp - 1usize] = b - a
+        } else if op == 4i64 {
+            let a: i64 = st[sp - 1usize]
+            let b: i64 = st[sp - 2usize]
+            sp = sp - 1usize
+            st[sp - 1usize] = a * b
+        } else if op == 5i64 {
+            st[sp] = st[sp - 1usize]
+            sp = sp + 1usize
+        } else if op == 6i64 {
+            let t: i64 = st[sp - 1usize]
+            st[sp - 1usize] = st[sp - 2usize]
+            st[sp - 2usize] = t
+        } else if op == 7i64 {
+            sp = sp - 1usize
+        } else if op == 8i64 {
+            ip = arg as usize
+        } else if op == 9i64 {
+            let a: i64 = st[sp - 1usize]
+            sp = sp - 1usize
+            if a == 0i64 {
+                ip = arg as usize
+            }
+        } else if op == 10i64 {
+            run = 0i64
+        } else if op == 11i64 {
+            let a: i64 = st[sp - 1usize]
+            sp = sp - 1usize
+            mem[arg as usize] = a
+        } else if op == 12i64 {
+            st[sp] = mem[arg as usize]
+            sp = sp + 1usize
+        } else if op == 14i64 {
+            let a: i64 = st[sp - 1usize]
+            let b: i64 = st[sp - 2usize]
+            sp = sp - 1usize
+            if b < a {
+                st[sp - 1usize] = 1i64
+            } else {
+                st[sp - 1usize] = 0i64
+            }
+        } else if op == 15i64 {
+            rs[rsp] = ip as i64
+            rsp = rsp + 1usize
+            ip = arg as usize
+        } else if op == 16i64 {
+            rsp = rsp - 1usize
+            ip = rs[rsp] as usize
+        } else if op == 17i64 {
+            let a: i64 = st[sp - 1usize]
+            let b: i64 = st[sp - 2usize]
+            sp = sp - 1usize
+            st[sp - 1usize] = b % a
+        }
+    }
+    return st[sp - 1usize]
+}
