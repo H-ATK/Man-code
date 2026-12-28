@@ -1,0 +1,21 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: [i64; 8] = [1i64, 1i64, 2i64, 2i64, 2i64, 3i64, 4i64, 4i64]
+    let mut out: Vec<i64> = vec_new()
+    let mut i: usize = 0usize
+    while i < 8usize {
+        let n: usize = vec_len(out)
+        if n == 0usize || out[n - 1usize] != a[i] {
+            vec_push(out, a[i])
+        }
+        i = i + 1usize
+    }
+    let mut s: i64 = 0i64
+    for x in out {
+        s = s + x
+    }
+    return s * 10i64 + vec_len(out) as i64
+}

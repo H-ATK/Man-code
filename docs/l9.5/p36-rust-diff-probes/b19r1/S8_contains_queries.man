@@ -1,0 +1,28 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: [i64; 5] = [5i64, 2i64, 9i64, 6i64, 7i64]
+    let b: [i64; 4] = [9i64, 2i64, 5i64, 7i64]
+    let mut cnt: i64 = 0i64
+    let mut miss: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 5usize {
+        let mut found: bool = false
+        let mut j: usize = 0usize
+        while j < 4usize {
+            if a[i] == b[j] {
+                found = true
+            }
+            j = j + 1usize
+        }
+        if found {
+            cnt = cnt + 1i64
+        } else {
+            miss = miss + 1i64
+        }
+        i = i + 1usize
+    }
+    return cnt * 10i64 + miss
+}

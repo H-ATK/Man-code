@@ -576,6 +576,17 @@
 - **B18 进度**：**B18 38/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r38/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r38-error-handling-opt-levels-2026-12-29.md`、B18 台账 R38、P-530、21 §765。
 
+## P-533（B19-R1，GAP-25/GL-11j 批 167：集合运算（有序并/交/差/对称差/子集判断/有序合并/多重集交/包含查询/去重） 4 O 级；B19 1/40）
+- **报告** `docs/l9.5/b19-r1-set-operations-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b19r1/`（9 `.man` + README）；新 `miscompile_probes::b19_r1_set_operations_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：S1→32；S2→173；S3→192；S4→144；S5→21；S6→176；S7→94；S8→41；S9→104。
+- **可用**：有序数组双指针（`while i < 4usize || j < 5usize` + 短路 `&&`/`||` 防越界）；`&[i64]` 切片参数 + for-in；`&arr` 传参；`Vec<i64>` 归并；`vec_push`；`usize` 下标；多重集交集；去重保序；子集/包含判定
+- **注意**：输入均为有序小数组（4–8 项）；未测无序输入/重复乱序；未测大集合；不含 HashMap 集合；子集判断 O(n²)；未测空切片边界
+- **矩阵**：JSON `summary.r238` + MD `批 167`；行数 129 不变；`miscompile_probes` **184/184**（183→184）；tests 2109→**2110**；evidence OK（131/2114/6/2108/2110）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 03:24–03:29）**：**B19**：in_progress/queued R1；**B18**：success 32 轮（R5–R36；R24/R27 att2）；failure 保留 R1–R4（Format）；in_progress R37–R39；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B19 不重开 P0/IR。
+- **B19 进度**：**B19 1/40**（Lead D441 派 `b19-mainline` 接 B18 40/40；B18 停手；B19 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b19r1/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b19-r1-set-operations-opt-levels-2026-12-29.md`、B19 台账 R1、P-533、21 §768。
+
 ## P-532（B18-R40 终稿，2026-12-29：**B18 40/40 收口**；GL-11j 批 128–166；停手报 Lead、不自行开 B19）
 - **终稿** `docs/l9.5/b18-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b18.md`（R1–R40）。
 - **B18 实绩**：R1–R40（39 批测轮 批 128–166 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b18r1–b18r39）；`miscompile_probes` 144→**183/183**（+39 个 b18 `#[test]`）；tests 2070→**2109**；矩阵 summary 数字键 163→**202**（r199–r237）/MD 批 110→**149**（批 128–166）；行 **129 不变**；evidence 131/2113/6/2107/2109；P-493…P-531 + P-532；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。

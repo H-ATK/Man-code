@@ -7842,3 +7842,40 @@ fn b18_r39_integrated_programs_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R1（B19 第一轮；GAP-25/GL-11j 错编译检测体系化（批 167；集合运算（有序并/交/差/对称差/子集判断/有序合并/多重集交/包含查询/去重） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r1；exit code=返回值低 8 位）：
+/// S1 `有序并集去重求和（[1,3,5,7] ∪ [2,3,6,7,8]）→ 32`→**32**；S2 `有序交集（[1,3,5,7,9] ∩ [3,4,5,9,10]）和 17、计数 3 → 17*10+3=173`→**173**；S3 `有序差集（A\B 和 18；B\A 和 12）→ 18*10+12=192`→**192**；S4 `对称差（[1,2,3,4] △ [3,4,5,6] = {1,2,5,6}）和 14、计数 4 → 144`→**144**；S5 `子集判断（[2,4,6]⊆[1..7] 真；[1,9] 假；[3,5,7] 真）→ 2*10+1=21`→**21**；S6 `两有序数组合并入 Vec（[1,2,3,4,7,8,9]）加权和 → 176`→**176**；S7 `多重集交集（[1,1,2,3,3,3] ∩ [1,2,2,3,3] = [1,2,3,3]）和 9、计数 4 → 94`→**94**；S8 `包含查询（[5,2,9,6,7] 各查 [9,2,5,7]）：命中 4、缺失 1 → 41`→**41**；S9 `有序去重（[1,1,2,2,2,3,4,4] → [1,2,3,4]）和 10、计数 4 → 104`→**104**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r1_set_operations_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r1/S1_union.man", 32),
+        ("b19r1/S2_intersection.man", 173),
+        ("b19r1/S3_difference.man", 192),
+        ("b19r1/S4_symmetric_diff.man", 144),
+        ("b19r1/S5_subset.man", 21),
+        ("b19r1/S6_sorted_merge.man", 176),
+        ("b19r1/S7_multiset_intersection.man", 94),
+        ("b19r1/S8_contains_queries.man", 41),
+        ("b19r1/S9_dedup_sorted.man", 104),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：集合运算运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH167_SET_OPERATIONS cases={} opt_levels=4",
+        cases.len()
+    );
+}

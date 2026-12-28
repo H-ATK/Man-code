@@ -1,0 +1,42 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn is_subset(a: &[i64], b: &[i64]) bool {
+    for x in a {
+        let mut found: bool = false
+        for y in b {
+            if x == y {
+                found = true
+            }
+        }
+        if !found {
+            return false
+        }
+    }
+    return true
+}
+fn main() i64 {
+    let b: [i64; 7] = [1i64, 2i64, 3i64, 4i64, 5i64, 6i64, 7i64]
+    let p: [i64; 3] = [2i64, 4i64, 6i64]
+    let q: [i64; 2] = [1i64, 9i64]
+    let r: [i64; 3] = [3i64, 5i64, 7i64]
+    let mut yes: i64 = 0i64
+    let mut no: i64 = 0i64
+    if is_subset(&p, &b) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    if is_subset(&q, &b) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    if is_subset(&r, &b) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    return yes * 10i64 + no
+}

@@ -1038,6 +1038,10 @@
     "r237": [
       "**B18-R39（R237；GAP-25/GL-11j 批 166：综合大程序（库存/词频/矩阵乘/购物车/成绩单/图书/银行/字符频次/机器人））**：P1→126；P2→94；P3→240；P4→104；P5→78；P6→76；P7→220；P8→3；P9→21（9 形×4 O 级、stderr 空）；记录：struct + Vec + for-in + 字段写（`ac[idx].balance = ...`）；String 逐字符统计（pop→letters/spaces/'o'）；二维矩阵乘（`[[i64;2];2]`）；折扣分支 `sub - sub/10`；avg/max/min/pass 成绩单；`Vec<Book>` max 追踪 id；`HashMap<char as i64, i64>` 频次（contains→get 递增）；方向数组 + 坐标模拟 + 越界检查；限制：输入规模写死（4 项/43 字符/5 学生/5×5 网格）；未测多文件/模块；程序规模仍单文件；未测错误处理与 I/O",
       "新 `miscompile_probes::b18_r39_integrated_programs_opt_levels`；`miscompile_probes` 182→**183/183**；探针 `b18r39/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2108→**2109**；矩阵 129 行不变"
+    ],
+    "r238": [
+      "**B19-R1（R238；GAP-25/GL-11j 批 167：集合运算（有序并/交/差/对称差/子集判断/有序合并/多重集交/包含查询/去重））**：S1→32；S2→173；S3→192；S4→144；S5→21；S6→176；S7→94；S8→41；S9→104（9 形×4 O 级、stderr 空）；记录：有序数组双指针（`while i < 4usize || j < 5usize` + 短路 `&&`/`||` 防越界）；`&[i64]` 切片参数 + for-in；`&arr` 传参；`Vec<i64>` 归并；`vec_push`；`usize` 下标；多重集交集；去重保序；子集/包含判定；限制：输入均为有序小数组（4–8 项）；未测无序输入/重复乱序；未测大集合；不含 HashMap 集合；子集判断 O(n²)；未测空切片边界",
+      "新 `miscompile_probes::b19_r1_set_operations_opt_levels`；`miscompile_probes` 183→**184/184**；探针 `b19r1/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2109→**2110**；矩阵 129 行不变"
     ]
   },
   "rows": [
