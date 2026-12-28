@@ -16,8 +16,8 @@
 - **task-170 `2b2f8cac` 已验收（D420）**：Ubuntu strict air-gap=ENV/未完成（phase2 cloud-init 卡住；attempt2 26/6/2 为占位符误报不作 PASS）；Debian12 ENV；锁释放。**B14 8/40**（R1–R4 GAP-25 HashMap；R5–R7 spikes S1–S3 条件通过；R8 原子 61/61；全量门未跑→clean 0/8 未证）；task-173 verify/task-174 independent 进行中。
 - **task-172 `43b05c4b` 已验收（D418）**：D398 证据/选项独立复核；**建议 Option A 精确边界**（lanc 无 glibc；完整工具链≥2.38；Ubuntu/Fedora/Rocky10.3 支持带限定；Rocky9.9/RHEL9 整体不支持；旧 glibc LLVM 后置）；**D412 收紧**：完整工具链=LLVM/doctor/--check 通过、`--run` ENV；RHEL9 未单测；Rocky10 glibc≥2.39 未实测；**D398 仍待你四问**；GL-01/GL-10 未关。
 - **task-171 `94959683` 已验收（D417）**：GL-01 矩阵/README/18 同步 Rocky 10.3 当前 PASS（task-168）、Ubuntu/Fedora 通过、Rocky9.9 整体不通过；D398 仍待用户。**B14 已启动 1/40（`ac5ed915`；R1 GAP-25 批41 HashMap；miscompile 57/57；tests 1964；全量门因 task-170 占锁未跑；不称 clean）**；task-170 verify（QEMU 在跑）/task-172 independent 已验收（D418）。
-- **task-167 `65bce345` 已验收（D411）**：终稿门核实（GATE_EXIT=0/901s；crates/tests diff 空；SHA 8/8；CI R34/R36 att1 success、R35 att2 success/att1 infra 保留；**R1–R36 产品轮 32/32 success**；0 过度声明）；**B13 clean 0/40**；**task-169 `d50b702f` durable 夜间摘要**（`docs/l9.5/overnight-2026-12-28.md`）。
-- **task-165 `8c4633a6` 已验收（D408）**：终稿独立审计确认计数/84/84 独立复跑/0 过度声明/无新 FN·P0·IR；R34/R36 in_progress、R35 att1 infra 保留/att2 in_progress；B13 clean 0/40 保留。**O5 evidence 时点→task-151 `0d2a5420` 已验收**（commit→5697b1ba；totals 1967/6/1961/1963；records doc；CI 快照据 D408）。
+- **task-167 `65bce345` 已验收（D411）**：终稿门核实 PASS；R1–R36 产品轮 32/32 success；B13 clean 0/40；0 过度声明。
+- **task-165 `8c4633a6` 已验收（D408）**：终稿独立审计 84/84 复跑；无新 FN/P0/IR。
 - 体量：本轮已裁 AGENTS≤14KB、HANDOFF≤8KB、manifest≤30KB；历史留 19/台账。
 
 ## 门况（不变）
