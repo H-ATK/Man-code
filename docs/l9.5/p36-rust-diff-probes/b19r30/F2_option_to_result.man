@@ -1,0 +1,21 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn to_res(o: Option<i64>) Result<i64, i64> {
+    return match o {
+        Option::Some(v) => Result::Ok(v),
+        Option::None => Result::Err(7i64),
+    }
+}
+fn val(r: Result<i64, i64>) i64 {
+    return match r {
+        Result::Ok(v) => v,
+        Result::Err(e) => e,
+    }
+}
+fn main() i64 {
+    let a: Result<i64, i64> = to_res(Option::Some(5i64))
+    let b: Result<i64, i64> = to_res(Option::None)
+    return val(a) * 10i64 + val(b)
+}

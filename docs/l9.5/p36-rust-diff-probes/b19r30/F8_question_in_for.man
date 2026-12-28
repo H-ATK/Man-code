@@ -1,0 +1,29 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn check(x: i64) Result<i64, i64> {
+    if x < 0i64 {
+        return Result::Err(0i64 - x)
+    }
+    return Result::Ok(x)
+}
+fn sum_ok(xs: &[i64]) Result<i64, i64> {
+    let mut s: i64 = 0i64
+    for x in xs {
+        let v: i64 = check(x)?
+        s = s + v
+    }
+    return Result::Ok(s)
+}
+fn val(r: Result<i64, i64>) i64 {
+    return match r {
+        Result::Ok(v) => v,
+        Result::Err(e) => e * 10i64,
+    }
+}
+fn main() i64 {
+    let a: [i64; 3] = [1i64, 2i64, 3i64]
+    let b: [i64; 3] = [1i64, 0i64 - 2i64, 3i64]
+    return val(sum_ok(&a)) * 10i64 + val(sum_ok(&b))
+}

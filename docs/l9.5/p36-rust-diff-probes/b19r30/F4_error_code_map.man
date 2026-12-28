@@ -1,0 +1,26 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn msg(c: i64) i64 {
+    if c == 1i64 {
+        return 10i64
+    }
+    if c == 2i64 {
+        return 20i64
+    }
+    if c == 3i64 {
+        return 30i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let codes: [i64; 4] = [1i64, 2i64, 3i64, 9i64]
+    let mut s: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 4usize {
+        s = s + msg(codes[i])
+        i = i + 1usize
+    }
+    return s
+}

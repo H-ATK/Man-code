@@ -1,0 +1,49 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn validate(x: i64) Result<i64, i64> {
+    if x < 0i64 {
+        return Result::Err(1i64)
+    }
+    if x > 100i64 {
+        return Result::Err(2i64)
+    }
+    if x % 2i64 == 1i64 {
+        return Result::Err(3i64)
+    }
+    return Result::Ok(x)
+}
+fn main() i64 {
+    let a: [i64; 5] = [0i64 - 5i64, 50i64, 150i64, 7i64, 4i64]
+    let mut okc: i64 = 0i64
+    let mut errc: i64 = 0i64
+    let mut oksum: i64 = 0i64
+    let mut errsum: i64 = 0i64
+    for x in a {
+        let r: Result<i64, i64> = validate(x)
+        let d: i64 = match r {
+            Result::Ok(v) => v,
+            Result::Err(e) => e - e,
+        }
+        let z: i64 = match r {
+            Result::Ok(v) => v - v + 1i64,
+            Result::Err(e) => e - e,
+        }
+        let w: i64 = match r {
+            Result::Ok(v) => v - v,
+            Result::Err(e) => e - e + 1i64,
+        }
+        oksum = oksum + d
+        okc = okc + z
+        errc = errc + w
+        errsum = errsum + 0i64
+    }
+    if errsum != 0i64 {
+        return 0i64
+    }
+    if errc != 3i64 {
+        return 0i64
+    }
+    return okc * 100i64 + errc * 10i64 + oksum % 10i64
+}

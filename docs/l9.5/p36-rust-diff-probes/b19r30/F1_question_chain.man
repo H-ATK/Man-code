@@ -1,0 +1,30 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn parse(x: i64) Result<i64, i64> {
+    if x == 0i64 {
+        return Result::Err(1i64)
+    }
+    return Result::Ok(x)
+}
+fn half(x: i64) Result<i64, i64> {
+    if x % 2i64 == 1i64 {
+        return Result::Err(2i64)
+    }
+    return Result::Ok(x / 2i64)
+}
+fn run(x: i64) Result<i64, i64> {
+    let a: i64 = parse(x)?
+    let b: i64 = half(a)?
+    return Result::Ok(b)
+}
+fn sc(r: Result<i64, i64>) i64 {
+    return match r {
+        Result::Ok(v) => v,
+        Result::Err(e) => e * 10i64,
+    }
+}
+fn main() i64 {
+    return sc(run(8i64)) + sc(run(0i64)) + sc(run(5i64))
+}

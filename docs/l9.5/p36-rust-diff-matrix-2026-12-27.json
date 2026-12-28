@@ -1154,6 +1154,10 @@
     "r266": [
       "**B19-R29（R266；GAP-25/GL-11j 批 195：位运算进阶（子集枚举/格雷码/汉明距离/最高位/位掩码标志/移位链/相邻位交换/固定 popcount 计数/位打包解包））**：Z1→48；Z2→126；Z3→63；Z4→124；Z5→21；Z6→128；Z7→82；Z8→75；Z9→95（9 形×4 O 级、stderr 空）；记录：子集枚举 `for mask in 0..(1<<n)` 风格（`while mask < 1i64 << n` + `if (mask >> i) & 1 == 1`）；格雷码 `i ^ (i >> 1)`；汉明距离 popcount(x ^ y)；最高位右移扫描；位掩码 `&`/`|` 测试；移位链 `<<`/`>>`；相邻位交换 `((x & 0xAA)>>1) | ((x & 0x55)<<1)`；固定 popcount 计数；位打包 `(hi<<4)|lo` + 解包 `>>4`/`&15`；限制：整数 i64（位宽 64 内）；未测 u64 高位/有符号溢出；掩码仅低位；未测位域 struct/位反转（B18 已测）；未测大数/负值移位",
       "新 `miscompile_probes::b19_r29_bitwise_advanced_opt_levels`；`miscompile_probes` 211→**212/212**；探针 `b19r29/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2137→**2138**；矩阵 129 行不变"
+    ],
+    "r267": [
+      "**B19-R30（R267；GAP-25/GL-11j 批 196：错误处理进阶（? 链/超类型 Option→Result/重试循环/错误码映射/校验链/Result Vec 收集/Result<Option> 两层/Option 值 ? 传播/Ok-Err 统计））**：F1→34；F2→57；F3→31；F4→60；F5→234；F6→71；F7→54；F8→80；F9→24（9 形×4 O 级、stderr 空）；记录：`?` 链跨两个返回 `Result<i64,i64>` 的 helper（Err 提前返回）；Option→Result 转换 match；重试 while + 计数；错误码 if 链映射；校验链按顺序 Err(1/2/3)；`Vec<Result<i64,i64>>`（纯数据 Copy）for-in + match 表达式收集；`Result<Option<i64>, i64>` 两层 match（`Option::None` 需显式类型）；for-in 内 `let v = check(x)?`；`is_ok` 手写谓词（臂内 `v-v` 防 W-UNUSED-VARIABLE）；限制：错误码用 i64 小整数（无错误消息字符串）；未测自定义 enum 错误（R26 已测）；未测 `?` 跨不同错误类型 From 转换；未测 unwrap/expect 方法；嵌套 `Result<Result>` 需显式类型（B18 R38）；未测错误链追踪",
+      "新 `miscompile_probes::b19_r30_error_handling_advanced_opt_levels`；`miscompile_probes` 212→**213/213**；探针 `b19r30/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2138→**2139**；矩阵 129 行不变"
     ]
   },
   "rows": [

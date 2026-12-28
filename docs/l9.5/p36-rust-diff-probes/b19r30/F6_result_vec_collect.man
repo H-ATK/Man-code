@@ -1,0 +1,26 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut v: Vec<Result<i64, i64>> = vec_new()
+    vec_push(v, Result::Ok(1i64))
+    vec_push(v, Result::Err(9i64))
+    vec_push(v, Result::Ok(4i64))
+    vec_push(v, Result::Ok(2i64))
+    let mut sum: i64 = 0i64
+    let mut errs: i64 = 0i64
+    for r in v {
+        let d: i64 = match r {
+            Result::Ok(x) => x,
+            Result::Err(e) => e - e,
+        }
+        let z: i64 = match r {
+            Result::Ok(x) => x - x,
+            Result::Err(e) => e - e + 1i64,
+        }
+        sum = sum + d
+        errs = errs + z
+    }
+    return sum * 10i64 + errs
+}

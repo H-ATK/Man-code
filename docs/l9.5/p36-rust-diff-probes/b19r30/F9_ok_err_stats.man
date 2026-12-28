@@ -1,0 +1,25 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn is_ok(r: Result<i64, i64>) i64 {
+    return match r {
+        Result::Ok(v) => v - v + 1i64,
+        Result::Err(e) => e - e,
+    }
+}
+fn okval(r: Result<i64, i64>) i64 {
+    return match r {
+        Result::Ok(v) => v,
+        Result::Err(e) => e - e,
+    }
+}
+fn main() i64 {
+    let r1: Result<i64, i64> = Result::Ok(1i64)
+    let r2: Result<i64, i64> = Result::Err(2i64)
+    let r3: Result<i64, i64> = Result::Ok(3i64)
+    let r4: Result<i64, i64> = Result::Err(4i64)
+    let okc: i64 = is_ok(r1) + is_ok(r2) + is_ok(r3) + is_ok(r4)
+    let oksum: i64 = okval(r1) + okval(r2) + okval(r3) + okval(r4)
+    return okc * 10i64 + oksum
+}

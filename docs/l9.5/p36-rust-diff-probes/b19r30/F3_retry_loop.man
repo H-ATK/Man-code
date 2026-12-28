@@ -1,0 +1,27 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn attempt(n: i64) bool {
+    return n >= 3i64
+}
+fn main() i64 {
+    let mut tries: i64 = 0i64
+    let mut ok: i64 = 0i64
+    let mut go: bool = true
+    while go {
+        tries = tries + 1i64
+        if attempt(tries) {
+            ok = 1i64
+        } else {
+            ok = 0i64
+        }
+        if ok == 1i64 {
+            go = false
+        }
+        if tries > 10i64 {
+            go = false
+        }
+    }
+    return tries * 10i64 + ok
+}

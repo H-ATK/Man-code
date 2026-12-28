@@ -8909,3 +8909,40 @@ fn b19_r29_bitwise_advanced_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R30（B19 第三十轮；GAP-25/GL-11j 错编译检测体系化（批 196；错误处理进阶（? 链/超类型 Option→Result/重试循环/错误码映射/校验链/Result Vec 收集/Result<Option> 两层/Option 值 ? 传播/Ok-Err 统计） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r30；exit code=返回值低 8 位）：
+/// F1 `? 链 run(8)=Ok(4)=4、run(0)=Err(1)→10、run(5)=Err(2)→20 → 34`→**34**；F2 `Option→Result：Some(5)→Ok 5、None→Err(7) → 57`→**57**；F3 `重试循环：第 3 次成功 → 尝试 3、成功 1 → 31`→**31**；F4 `错误码映射 [1,2,3,9] → [10,20,30,0] 和 60`→**60**；F5 `校验链 [-5,50,150,7,4] → Ok 2 个（和 54）、Err 3 个 → 234`→**234**；F6 `Vec<Result> [Ok(1),Err(9),Ok(4),Ok(2)] → Ok 和 7、Err 1 → 71`→**71**；F7 `Result<Option<i64>,i64>：f(3)→3、f(−2)→None→1、f(0)→Err(5)→50 → 54`→**54**；F8 `for-in 内 ?：正例和 6、负例 Err(2)→20 → 80`→**80**；F9 `Ok-Err 统计 [Ok(1),Err(2),Ok(3),Err(4)] → Ok 2 个、Ok 和 4 → 24`→**24**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r30_error_handling_advanced_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r30/F1_question_chain.man", 34),
+        ("b19r30/F2_option_to_result.man", 57),
+        ("b19r30/F3_retry_loop.man", 31),
+        ("b19r30/F4_error_code_map.man", 60),
+        ("b19r30/F5_validate_chain.man", 234),
+        ("b19r30/F6_result_vec_collect.man", 71),
+        ("b19r30/F7_result_option.man", 54),
+        ("b19r30/F8_question_in_for.man", 80),
+        ("b19r30/F9_ok_err_stats.man", 24),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：错误处理进阶运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH196_ERROR_HANDLING_ADVANCED cases={} opt_levels=4",
+        cases.len()
+    );
+}
