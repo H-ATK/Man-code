@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-402（B14-R36，GAP-25/GL-11j 批 50：impl 方法/trait 静态与 dyn 分派 4 O 级；测试/探针轮；B14 36/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b14-r36-impl-trait-opt-levels-2026-12-28.md`；探针 `docs/l9.5/p36-rust-diff-probes/b14r36/`（8 `.man` + README）；新 `miscompile_probes::b14_r36_impl_trait_opt_levels`。
+- **实测（8 形×4 O 级；stderr 空；exit code=返回值低 8 位）**：M1 `P(3,2).add(4)`→7；M2 `p.add_to(5)`→p.x=8；M3 `P(10,0).consume(5)`→15；M4 `P::make(3)`→x+y=9；M5 `p.mix(2)`+p.y→8；M6 `(&p as &dyn T).mix(3)`→9；M7 `apply(&p as &dyn T,4)`→12；M8 `P::make(2).add(3)`→5。
+- **记录**：**首个 impl/trait/dyn 4 O 级批**（此前 P36 探针语料无 `impl`/`trait` 形状）；`&dyn T` 须显式 `&p as &dyn T`（隐式 `&p` → E-TYPE-MISMATCH）；trait 默认方法/泛型方法/多 trait 对象/VTable 布局细节未测。
+- **矩阵**：JSON `summary.r121` + MD `批 50`；行数 129 不变；`miscompile_probes` 65→**66/66**；tests 1989→**1990**；evidence OK（129/1994/6/1988/1990）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **教训应用（R35）**：本轮 `--only` 列表含全部 8 个 `.man`（git show --stat 已核）；R35 漏文件教训见 P-401 补记。
+- **未做**：GL-04c M1 真竞争/多核/QEMU 实测（不称多核安全）；OC-5 panic；SL-2 一般 borrow（P-384）；E-STATIC-NOT-SYNC 负例；性能数字；CS 单独负例；Option 其它形态。
+- CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R35 in_progress；R36 待回填；门：锁 busy → 全量门未跑；不称 clean；clean 0/36。
+- 状态：**B14 36/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 R27–R36 CI；M1 验收矩阵 v3；多核/QEMU 真竞争验证；OC-5；锁窗口全量门；交 Lead 独立 verify。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b14r36/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b14-r36-impl-trait-opt-levels-2026-12-28.md`、B14 台账 R36、P-402、21 §638。
+
 ## P-401（B14-R35，GAP-25/GL-11j 批 49：位运算与移位 4 O 级；测试/探针轮；B14 35/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b14-r35-bitwise-shift-opt-levels-2026-12-28.md`；探针 `docs/l9.5/p36-rust-diff-probes/b14r35/`（9 `.man` + README）；新 `miscompile_probes::b14_r35_bitwise_shift_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空；exit code=返回值低 8 位）**：B1 `(0xF0 & 0x3C) | (0xF0 ^ 0x3C)`→252；B2 `1u64 << 5`+3→35；B3 `(0x1234u64 >> 4) & 0xFF`→35；B4 `(-16i64) >> 2`=-4→b*b→16；B5 `((0xFF00FF00u32 >> 8) & 0xF)+1`→16；B6 flags=10u64、(flags & 2)!=0→7；B7 `((1u64 << 40) >> 33) >> 5`+64→68；B8 `-1i64 & 0xFF`→255（补码）；B9 XOR 交换 a=3,b=5→5*10+3→53。

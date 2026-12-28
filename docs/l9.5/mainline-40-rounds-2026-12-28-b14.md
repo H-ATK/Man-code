@@ -357,3 +357,14 @@
 
 ## 补记（同轮）——探针 `.man` 文件补提交
 - 主提交 `1336f02f` 的 `--only` 显式列表含 README 但**漏掉 9 个 `.man`**（探针文件已 `git add` 但未入显式列表）→ 同轮补提交 **`19b3afc2`**（9 个 `b14r35/B*.man`，HEAD；`b14r35/` 共 10 文件齐：9 `.man` + README）。**代码/测试/证据内容无变化**；`b14_r35` 测试在 `1336f02f` 已含并通过。
+| B14-R36 | 2026-12-29 | **GAP-25/GL-11j 批 50：`impl` 方法/关联函数 + trait 静态与 dyn 分派 4 O 级**：`b14-r36-impl-trait-opt-levels-2026-12-28.md`——新探针 `b14r36/`（8 `.man` + README）+ 新 `miscompile_probes::b14_r36_impl_trait_opt_levels`：M1 `P(3,2).add(4)`→7；M2 `p.add_to(5)`→p.x=8；M3 `P(10,0).consume(5)`→15；M4 `P::make(3)`→9；M5 `p.mix(2)`+p.y→8；M6 `(&p as &dyn T).mix(3)`→9；M7 `apply(&p as &dyn T,4)`→12；M8 `P::make(2).add(3)`→5（8 形×4 O 级、stderr 空）；**首个 impl/trait/dyn 4 O 级批**；记录：`&dyn T` 须显式 `as &dyn T`（隐式 `&p` → E-TYPE-MISMATCH）；矩阵 JSON `summary.r121` + MD 批 50；**行数 129 不变**；`miscompile_probes` 65→**66/66**；tests 1989→**1990**；evidence OK（129/1994/6/1988/1990）；clippy 0；contract-bi PASS；本轮 `--only` 列表含全部 8 个 `.man`（R35 教训）；**未做：trait 默认方法/泛型方法/多 trait 对象/VTable 细节**；**CI：R15–R26 success；R27–R35 in_progress；R36 待回填**；锁 busy 全量门未跑；不关闭 GL-04c；B14 36/40 | miscompile_probes 66/66（新测试过）；clippy 0；contract-bi PASS；tests 1990；evidence OK（129/1994/6/1988/1990）；borrow 179；矩阵 129 行不变；R-12 11/11 | **CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R35 in_progress；R36 本轮 push 待回填**；全量门未跑（锁 busy） | `b14-r36-impl-trait-opt-levels-2026-12-28.md`；`b14r36/` |
+
+## B14-R36（2026-12-29，B14 第三十六轮；GAP-25/GL-11j 批 50：impl 方法/trait 静态与 dyn 分派 4 O 级）
+- 报告 `b14-r36-impl-trait-opt-levels-2026-12-28.md`；探针 `b14r36/`（8 `.man` + README）；新 `miscompile_probes::b14_r36_impl_trait_opt_levels`（M1–M8：7/8/15/9/8/9/12/5；4 O 级 stderr 空）。
+- **首个 impl/trait/dyn 4 O 级批**；`&dyn T` 须显式 `as &dyn T`。
+- 矩阵 JSON r121 + MD 批50；行数 129 不变；`miscompile_probes` 65→**66/66**；tests 1989→**1990**；evidence OK（129/1994/6/1988/1990）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- 本轮 `--only` 显式列表含全部 8 个 `.man`（R35 教训；git show --stat 已核）。
+- **未做**：GL-04c M1 真竞争/多核/QEMU 实测、OC-5、SL-2 一般 borrow、E-STATIC-NOT-SYNC 负例、性能数字；trait 默认方法/泛型方法/多 trait 对象/VTable 细节。
+- CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R35 in_progress；R36 待回填；门：锁 busy → 全量门未跑；不称 clean；clean 0/36。
+- 状态：**B14 36/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B14-R37+）：回填 R27–R36 CI；M1 验收矩阵 v3；多核/QEMU 真竞争验证；OC-5；锁窗口全量门；交 Lead 独立 verify。

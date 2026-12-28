@@ -1,0 +1,38 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    x: i64,
+    y: i64
+}
+impl P {
+    fn add(&self, k: i64) i64 {
+        return self.x + k
+    }
+    fn add_to(&mut self, k: i64) {
+        self.x = self.x + k
+    }
+    fn consume(self, k: i64) i64 {
+        return self.x + k
+    }
+    fn make(a: i64) P {
+        return P(a, a * 2i64)
+    }
+}
+trait T {
+    fn mix(&self, k: i64) i64
+}
+impl T for P {
+    fn mix(&self, k: i64) i64 {
+        return self.x * k
+    }
+}
+fn apply(t: &dyn T, k: i64) i64 {
+    return t.mix(k)
+}
+fn main() i64 {
+    let p = P(3i64, 2i64)
+    let dynp: &dyn T = &p as &dyn T
+    return dynp.mix(3i64)
+}

@@ -570,6 +570,10 @@
     "r120": [
       "**B14-R35（R120；GAP-25/GL-11j 批 49：位运算与移位 4 O 级）**：B1 `(0xF0 & 0x3C) | (0xF0 ^ 0x3C)`→**252**；B2 `1u64 << 5`+3→**35**；B3 `(0x1234u64 >> 4) & 0xFF`→**35**；B4 `(-16i64) >> 2`=-4→b*b→**16**；B5 `((0xFF00FF00u32 >> 8) & 0xF)+1`→**16**；B6 flags=10、(flags & 2)!=0→**7**；B7 `((1u64 << 40) >> 33) >> 5`+64→**68**；B8 `-1i64 & 0xFF`→**255**（补码）；B9 XOR 交换→**53**（9 形×4 O 级、stderr 空）；记录：移位/位运算需 `#[panic_handler]`；`wrapping_add/sub/mul` 方法不存在（未实现）",
       "新 `miscompile_probes::b14_r35_bitwise_shift_opt_levels`；`miscompile_probes` 64→**65/65**；探针 `b14r35/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 1988→**1989**；矩阵 129 行不变"
+    ],
+    "r121": [
+      "**B14-R36（R121；GAP-25/GL-11j 批 50：impl 方法/trait 静态与 dyn 分派 4 O 级）**：M1 `P(3,2).add(4)`→**7**；M2 `p.add_to(5)`→p.x=**8**；M3 `P(10,0).consume(5)`→**15**；M4 `P::make(3)`→x+y=**9**；M5 `p.mix(2)`+p.y→**8**；M6 `(&p as &dyn T).mix(3)`→**9**；M7 `apply(&p as &dyn T,4)`→**12**；M8 `P::make(2).add(3)`→**5**（8 形×4 O 级、stderr 空）；记录：`&dyn T` 须显式 `as &dyn T`（隐式 `&p` → E-TYPE-MISMATCH）；首个 impl/trait/dyn 4 O 级批（此前探针无 impl/trait 形状）",
+      "新 `miscompile_probes::b14_r36_impl_trait_opt_levels`；`miscompile_probes` 65→**66/66**；探针 `b14r36/`（8 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 1989→**1990**；矩阵 129 行不变"
     ]
   },
   "rows": [

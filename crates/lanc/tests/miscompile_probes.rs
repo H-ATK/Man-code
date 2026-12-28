@@ -3173,3 +3173,38 @@ fn b14_r35_bitwise_shift_opt_levels() {
     }
     println!("B14_BATCH49_BITWISE cases={} opt_levels=4", cases.len());
 }
+
+/// B14-R36（B14 第三十六轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 50；impl 方法/trait 静态与 dyn 分派 4 O 级））：
+/// 8 形状×4 O 级、stderr 空（归档 b14r36；exit code=返回值低 8 位）：
+/// M1 `P(3,2).add(4)`→**7**；M2 `p.add_to(5)`→p.x=**8**；M3 `P(10,0).consume(5)`→**15**；M4 `P::make(3)`→x+y=**9**；
+/// M5 `p.mix(2)`+p.y→**8**；M6 `(&p as &dyn T).mix(3)`→**9**；M7 `apply(&p as &dyn T, 4)`→**12**；M8 `P::make(2).add(3)`→**5**。
+/// 记录：`&dyn T` 须显式 `as &dyn T`（隐式 `&p` → E-TYPE-MISMATCH）；首个 impl/trait/dyn 4 O 级批（此前 P36 探针无 impl/trait 形状）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B14 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b14_r36_impl_trait_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b14r36/M1_method_read.man", 7),
+        ("b14r36/M2_method_mut.man", 8),
+        ("b14r36/M3_method_consume.man", 15),
+        ("b14r36/M4_assoc_fn.man", 9),
+        ("b14r36/M5_trait_static.man", 8),
+        ("b14r36/M6_dyn_dispatch.man", 9),
+        ("b14r36/M7_dyn_param.man", 12),
+        ("b14r36/M8_chained.man", 5),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：impl/trait 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B14_BATCH50_IMPL_TRAIT cases={} opt_levels=4", cases.len());
+}
