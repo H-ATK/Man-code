@@ -367,6 +367,17 @@
 - **B18 进度**：**B18 19/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r19/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r19-int-width-opt-levels-2026-12-29.md`、B18 台账 R19、P-511、21 §746。
 
+## P-512（B18-R20，GAP-25/GL-11j 批 147：手写排序算法（冒泡/选择/插入/计数/归并/划分/逆序对）4 O 级；B18 20/40）
+- **报告** `docs/l9.5/b18-r20-sorting-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b18r20/`（9 `.man` + README）；新 `miscompile_probes::b18_r20_sorting_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：S1→15；S2→37；S3→34；S4→13；S5→51；S6→64；S7→33；S8→45；S9→10。
+- **可用**：嵌套 `while` + `usize` 循环变量 + `vec_len`；`v[j as usize]` / `v[j - 1usize]` 下标与交换；冒泡/选择/插入（原地）/计数（`[i64;5]` 计数数组）/归并（两有序 Vec）/Lomuto 划分/有序插入/逆序对；`vec_insert(v, pos, x)` 保持有序；两有序 Vec 归并（`a[i] <= b[j]` 分支 + 尾巴循环）。
+- **注意**：**`-1i64 as usize + 1usize` → usize 溢出 trap（panic_handler loop；4 O 级一致）**；`-1i64 as usize` 单独 = usize::MAX（`as i64` 得 -1 → exit 255）——checked overflow = defined failure（非错编译）；插入排序/选择排序用 `usize` 下标避免负值转 usize；负 j 不可再 `+1usize`；越界下标 = trap（本批全部界内）。
+- **矩阵**：JSON `summary.r218` + MD `批 147`；行数 129 不变；`miscompile_probes` **164/164**（163→164）；tests 2089→**2090**；evidence OK（131/2094/6/2088/2090）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 02:03–02:06）**：**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。**B18**：R5 `f1df03ff`、R6 `4653229c`、R7 `f4f26920`、R8 `1ad39c1c`、R9 `694d8893`、R10 `b1199c4c`、R11 `002e38b4` → **success 4/4（7 轮 success）**；R1–R4 failure @ Format 步（保留）；R12–R19 in_progress；R20 提交后 queued。B16 6/6 success；B15 success 33 轮。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B18 不重开 P0/IR。
+- **B18 进度**：**B18 20/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r20/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r20-sorting-opt-levels-2026-12-29.md`、B18 台账 R20、P-512、21 §747。
+
 ## P-492（B17-R40 终稿，2026-12-29：**B17 40/40 收口**；GL-11j 批 90–127 + P-462 修复；停手交 Lead、不自动开 B18）
 - **终稿** `docs/l9.5/b17-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b17.md`（R1–R40）。
 - **B17 实绩**：R1–R40（38 批测轮 批 90–127 + R35 P-462 修复 + R40 终稿）；探针 **39 入套件目录 / 349 `.man` + 39 README**（b17r1–b17r34、b17r35-p462 7、b17r36–b17r39）+ 归档 b17r9-defect（2）；`miscompile_probes` 105→**144/144**（+39 个 b17 `#[test]`）；tests 2031→**2070**；矩阵 summary 数字键 125→**163**（r161–r198）/MD 批 72→**110**（批 90–127）；行 **129 不变**；evidence 131/2074/6/2068/2070；P-454…P-491 + P-492；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。

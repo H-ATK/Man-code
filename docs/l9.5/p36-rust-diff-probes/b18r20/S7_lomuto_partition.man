@@ -1,0 +1,29 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 3i64)
+    vec_push(v, 7i64)
+    vec_push(v, 2i64)
+    vec_push(v, 8i64)
+    vec_push(v, 1i64)
+    vec_push(v, 4i64)
+    let pivot: i64 = 4i64
+    let mut i: i64 = 0i64
+    let mut j: i64 = 0i64
+    while j < 5i64 {
+        if v[j as usize] < pivot {
+            let t: i64 = v[i as usize]
+            v[i as usize] = v[j as usize]
+            v[j as usize] = t
+            i = i + 1i64
+        }
+        j = j + 1i64
+    }
+    let t2: i64 = v[i as usize]
+    v[i as usize] = v[5usize]
+    v[5usize] = t2
+    return i * 10i64 + v[0usize]
+}

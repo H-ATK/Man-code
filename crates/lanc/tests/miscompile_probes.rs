@@ -7021,3 +7021,42 @@ fn b18_r19_int_width_opt_levels() {
     }
     println!("B18_BATCH146_INT_WIDTH cases={} opt_levels=4", cases.len());
 }
+
+/// B18-R20（B18 第二十轮；GAP-25/GL-11j 错编译检测体系化（批 147；手写排序算法 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r20；exit code=返回值低 8 位）：
+/// S1 冒泡 [5,1,4,2,3]→**15**；S2 选择 [9,3,7,1,5]→v1*10+v3=**37**；S3 插入 [5,2,4,1,3]→**34**；
+/// S4 计数排序（cnt[5]）→out1*10+out4=**13**；S5 冒泡降序→**51**；S6 归并两有序 Vec→len*10+out3=**64**；
+/// S7 Lomuto 划分（pivot=4）→i*10+v0=**33**；S8 有序插入 x=4→**45**；S9 逆序对计数 [5..1]→**10**。
+/// 记录：`while` 嵌套、`v[j as usize]`/`v[j-1usize]` 交换、`usize` 循环变量 + `vec_len`、`[i64;5]` 计数数组、
+/// 两有序 Vec 归并；**记录：`-1i64 as usize + 1usize` → usize 溢出 trap（panic_handler loop；4 O 级一致；`-1i64 as usize` 单独=255）**——
+/// 插入排序改用 `usize` 索引后正常；**该 trap 是 checked-overflow 的 defined failure（非错编译）**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r20_sorting_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r20/S1_bubble_sort.man", 15),
+        ("b18r20/S2_selection_sort.man", 37),
+        ("b18r20/S3_insertion_sort.man", 34),
+        ("b18r20/S4_counting_sort.man", 13),
+        ("b18r20/S5_bubble_desc.man", 51),
+        ("b18r20/S6_merge_two.man", 64),
+        ("b18r20/S7_lomuto_partition.man", 33),
+        ("b18r20/S8_insert_sorted.man", 45),
+        ("b18r20/S9_count_inversions.man", 10),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：手写排序算法运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B18_BATCH147_SORTING cases={} opt_levels=4", cases.len());
+}

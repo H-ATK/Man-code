@@ -958,6 +958,10 @@
     "r217": [
       "**B18-R19（R217；GAP-25/GL-11j 批 146：整数宽度/转换（u8/u16/u32/u64/i32/usize））**：J1→10；J2→244；J3→3；J4→8；J5→34；J6→30；J7→14；J8→44；J9→96（9 形×4 O 级、stderr 空）；记录：u8/u16/u32/u64/i32/i64/usize 字面量后缀与 `as` 转换；`[u8; N]` 数组 for-in + `x as i64`；u32/u64/u16 算术（加法/乘法/除法）；**`i64 as u8` 截断**（300→44；4 O 级一致）；i32 负除法 `-7/3=-2`（截断向零）；`usize as i64` 与 `i64 as usize` 双向转换（len/下标）；限制：未测溢出/回绕语义（除 `as` 截断 J8 外；u16 60000 在范围内）；有符号负数除零/越界未测；未测 u128/i128",
       "新 `miscompile_probes::b18_r19_int_width_opt_levels`；`miscompile_probes` 162→**163/163**；探针 `b18r19/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2088→**2089**；矩阵 129 行不变"
+    ],
+    "r218": [
+      "**B18-R20（R218；GAP-25/GL-11j 批 147：手写排序算法（冒泡/选择/插入/计数/归并/划分/逆序对））**：S1→15；S2→37；S3→34；S4→13；S5→51；S6→64；S7→33；S8→45；S9→10（9 形×4 O 级、stderr 空）；记录：嵌套 `while` + `usize` 循环变量 + `vec_len`；`v[j as usize]` / `v[j - 1usize]` 下标与交换；冒泡/选择/插入（原地）/计数（`[i64;5]` 计数数组）/归并（两有序 Vec）/Lomuto 划分/有序插入/逆序对；`vec_insert(v, pos, x)` 保持有序；两有序 Vec 归并（`a[i] <= b[j]` 分支 + 尾巴循环）；限制：**`-1i64 as usize + 1usize` → usize 溢出 trap（panic_handler loop；4 O 级一致）**；`-1i64 as usize` 单独 = usize::MAX（`as i64` 得 -1 → exit 255）——checked overflow = defined failure（非错编译）；插入排序/选择排序用 `usize` 下标避免负值转 usize；负 j 不可再 `+1usize`；越界下标 = trap（本批全部界内）",
+      "新 `miscompile_probes::b18_r20_sorting_opt_levels`；`miscompile_probes` 163→**164/164**；探针 `b18r20/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2089→**2090**；矩阵 129 行不变"
     ]
   },
   "rows": [
