@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-379（B14-R13，GAP-25/GL-11j 批 47：Box<T> 4 O 级；miscompile 63/63；**CI B14-R9 4/4 success**；B14 13/40）
+- **新测试** `miscompile_probes::b14_r13_box_opt_levels`（归档 b14r13）：B1→**7**；B2→**12**；B3→**7**；B4→**9**；B5→**5**；B6→**26**；B7→**3**（7×4 O 级、stderr 空）。
+- **记录**：Box<T> 支持标量/struct/嵌套 Box/Vec；`Hold(box_new(5i64))` 位置式构造；`box_take(h.b)` 取字段；循环内 box 自动 drop。
+- **计数**：`miscompile_probes` 62→**63/63**；clippy 0；tests 1972→**1973**；evidence OK（129/1977/6/1971/1973）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）；borrow 179；矩阵 129 行不变（`summary.r118`）；探针 `b14r13/`。
+- **CI**：**B14-R9 `6744b442` run 52226242177 4/4 success att1（新确认）**；R10 `32f2d220` in_progress；R11 `c462c129` in_progress；R12 `f2b9f61d` in_progress；R13 本轮 push 待回填；B14-R1–R4/R8 4/4 success；B13 终稿产品轮 32/32 success（R9/R35 att2；att1 保留）。
+- **门**：锁 busy（Lead 并行 verify 占锁）→ 全量门未跑；**B14-R13 不称 clean**；task-173/174 已验收；D398 待用户。
+- **状态**：**B14 13/40**（连续制 D413）；非 B13/B12/B11/B10/B9；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b14r13/`、`docs/l9.5/b14-r13-box-opt-levels-2026-12-28.md`、B14 台账 R13、P-379、21 §615。
+
 ## P-378（B14-R12，GAP-25/GL-11j 批 46：数值转换 4 O 级；miscompile 62/62；B14 12/40；锁 busy 全量门未跑）
 - **新测试** `miscompile_probes::b14_r12_casts_opt_levels`（归档 b14r12）：C1→**7**；C2→**3**；C3→**8**；C4→**5**；C5→**4**；C6→**10**；C9→**44**（7×4 O 级、stderr 空）。
 - **记录**：`as` 显式转换；f64→i64 向零截断（3.9→3；-2.9→-2）；i32→i64 符号扩展；u32→i64 零扩展；i64→u8 低位截断（300→44）；char→整数值（'A'=65）。

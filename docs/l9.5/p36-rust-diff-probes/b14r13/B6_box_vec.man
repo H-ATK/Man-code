@@ -1,0 +1,21 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pt {
+    x: i64,
+    y: i64
+}
+struct Hold {
+    b: Box<i64>
+}
+fn main() i64 {
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 4i64)
+    vec_push(v, 6i64)
+    let b: Box<Vec<i64>> = box_new(v)
+    let v2: Vec<i64> = box_take(b)
+    let n: usize = vec_len(v2)
+    let x: i64 = vec_get(v2, 1usize)
+    return n as i64 * 10i64 + x
+}

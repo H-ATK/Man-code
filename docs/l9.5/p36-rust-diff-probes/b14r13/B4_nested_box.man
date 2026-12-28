@@ -1,0 +1,16 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pt {
+    x: i64,
+    y: i64
+}
+struct Hold {
+    b: Box<i64>
+}
+fn main() i64 {
+    let b: Box<Box<i64>> = box_new(box_new(9i64))
+    let inner: Box<i64> = box_take(b)
+    return box_take(inner)
+}

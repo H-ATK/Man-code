@@ -3066,3 +3066,38 @@ fn b14_r12_casts_opt_levels() {
     }
     println!("B14_BATCH46_CASTS cases={} opt_levels=4", cases.len());
 }
+
+// ---------------------------------------------------------------- B14-R13（GAP-25/GL-11j 批 47）：Box<T> 4 O 级——box_new/box_take（i64/u64/struct/嵌套/struct 字段/Box<Vec>/循环内自动 drop）
+/// B14-R13（B14 第十三轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 47；Box<T> 4 O 级）**）：
+/// 7 形状×4 O 级、stderr 空（归档 b14r13；exit code=返回值低 8 位）：B1→**7**；B2→**12**；B3→**7**；
+/// B4 嵌套 Box<Box<i64>>→**9**；B5 Hold { b: Box<i64> } 字段→**5**；B6 Box<Vec<i64>>（[4,6]→len*10+get(1)）→**26**；
+/// B7 while 循环内 box_new/box_take 自动 drop→**3**。
+/// 记录：Box<T> 支持标量/结构体/嵌套 Box/Vec；Hold(box_new(5i64)) 位置式构造；box_take(h.b) 取字段。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B14 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b14_r13_box_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b14r13/B1_box_take_i64.man", 7),
+        ("b14r13/B2_box_u64.man", 12),
+        ("b14r13/B3_box_struct.man", 7),
+        ("b14r13/B4_nested_box.man", 9),
+        ("b14r13/B5_struct_box_field.man", 5),
+        ("b14r13/B6_box_vec.man", 26),
+        ("b14r13/B7_box_auto_drop.man", 3),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Box 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B14_BATCH47_BOX cases={} opt_levels=4", cases.len());
+}
