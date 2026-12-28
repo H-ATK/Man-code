@@ -1,0 +1,52 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn wc(s: &str, p: &str) i64 {
+    let mut ss: String = string_from(s)
+    let mut pp: String = string_from(p)
+    let mut cs: [i64; 12] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut cp: [i64; 12] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut m: usize = 0usize
+    while string_len(ss) > 0usize {
+        cs[m] = string_remove(ss, 0usize) as i64
+        m = m + 1usize
+    }
+    let mut n: usize = 0usize
+    while string_len(pp) > 0usize {
+        cp[n] = string_remove(pp, 0usize) as i64
+        n = n + 1usize
+    }
+    let mut dp: [i64; 144] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    dp[0usize] = 1i64
+    let mut i: usize = 0usize
+    while i <= m {
+        let mut j: usize = 0usize
+        while j <= n {
+            if i == 0usize && j == 0usize {
+                j = j + 1usize
+                continue
+            }
+            let mut v: i64 = 0i64
+            if j > 0usize && cp[j - 1usize] == 42i64 {
+                if i > 0usize && dp[(i - 1usize) * 12usize + j] == 1i64 {
+                    v = 1i64
+                }
+                if dp[i * 12usize + j - 1usize] == 1i64 {
+                    v = 1i64
+                }
+            } else if i > 0usize && j > 0usize && dp[(i - 1usize) * 12usize + j - 1usize] == 1i64 {
+                if cp[j - 1usize] == 63i64 || cp[j - 1usize] == cs[i - 1usize] {
+                    v = 1i64
+                }
+            }
+            dp[i * 12usize + j] = v
+            j = j + 1usize
+        }
+        i = i + 1usize
+    }
+    return dp[m * 12usize + n]
+}
+fn main() i64 {
+    return wc("aa", "a") * 1000i64 + wc("aa", "*") * 100i64 + wc("cb", "?a") * 10i64 + wc("adceb", "*a*b")
+}

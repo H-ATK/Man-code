@@ -1,0 +1,57 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn ed(a: &str, b: &str) i64 {
+    let mut sa: String = string_from(a)
+    let mut sb: String = string_from(b)
+    let mut ca: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut cb: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut na: usize = 0usize
+    while string_len(sa) > 0usize {
+        ca[na] = string_remove(sa, 0usize) as i64
+        na = na + 1usize
+    }
+    let mut nb: usize = 0usize
+    while string_len(sb) > 0usize {
+        cb[nb] = string_remove(sb, 0usize) as i64
+        nb = nb + 1usize
+    }
+    let mut prev: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut cur: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut j: usize = 0usize
+    while j <= nb {
+        prev[j] = j as i64
+        j = j + 1usize
+    }
+    let mut i: usize = 1usize
+    while i <= na {
+        cur[0usize] = i as i64
+        j = 1usize
+        while j <= nb {
+            let mut cost: i64 = 1i64
+            if ca[i - 1usize] == cb[j - 1usize] {
+                cost = 0i64
+            }
+            let mut v: i64 = prev[j] + 1i64
+            if cur[j - 1usize] + 1i64 < v {
+                v = cur[j - 1usize] + 1i64
+            }
+            if prev[j - 1usize] + cost < v {
+                v = prev[j - 1usize] + cost
+            }
+            cur[j] = v
+            j = j + 1usize
+        }
+        j = 0usize
+        while j <= nb {
+            prev[j] = cur[j]
+            j = j + 1usize
+        }
+        i = i + 1usize
+    }
+    return prev[nb]
+}
+fn main() i64 {
+    return ed("horse", "ros") * 10i64 + ed("intention", "execution")
+}

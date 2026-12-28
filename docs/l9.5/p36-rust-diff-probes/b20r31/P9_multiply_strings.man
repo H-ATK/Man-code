@@ -1,0 +1,18 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn atoi(src: &str) i64 {
+    let mut s: String = string_from(src)
+    let mut n: i64 = 0i64
+    while string_len(s) > 0usize {
+        let c: i64 = string_remove(s, 0usize) as i64
+        n = n * 10i64 + (c - 48i64)
+    }
+    return n
+}
+fn main() i64 {
+    let a: i64 = atoi("123")
+    let b: i64 = atoi("456")
+    return (a * b) % 256i64
+}

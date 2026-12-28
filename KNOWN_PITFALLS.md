@@ -1339,6 +1339,17 @@
 - **B20 进度**：**B20 30/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r30/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r30-graph-search-applications-opt-levels-2026-12-29.md`、B20 台账 R30、P-602、21 §837。
 
+## P-603（B20-R31，GAP-25/GL-11j 批 236：字符串匹配与编辑距离 II（编辑距离/通配符匹配/最长公共前缀/最长公共子串/重复子串/atoi/回文子串计数/最长回文/字符串相乘） 4 O 级；B20 31/40）
+- **报告** `docs/l9.5/b20-r31-string-matching-edit-distance-ii-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b20r31/`（9 `.man` + README）；新 `miscompile_probes::b20_r31_string_matching_edit_distance_ii_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：P1→35；P2→101；P3→23；P4→25；P5→101；P6→27；P7→63；P8→32；P9→24。
+- **可用**：Levenshtein DP 1D `prev/cur` 滚动；通配符 `*`/`?` DP（`dp[i][j]=dp[i-1][j]||dp[i][j-1]` / `dp[i-1][j-1]&&(p=='?'||s==p)`）；`[&str; N]` 逐列比较最长公共前缀；公共子串双起点延展；重复子串 `n%len==0 && s[i]==s[i%len]`；atoi 跳过空格/符号/数字累加；回文子串计数与最长回文（双起点判回文）；数字字符串解析后相乘 `%256`
+- **注意**：字符串 ≤11；ASCII；未测 KMP/Z/后缀数组（B19 已覆盖）；未测超大串/性能；回文判为 O(n^3) 小规模；atoi 未测溢出/非法字符；通配符仅 `*`/`?`；输入写死
+- **矩阵**：JSON `summary.r307` + MD `批 236`；行数 129 不变；`miscompile_probes` **253/253**（252→253）；tests 2178→**2179**；evidence OK（131/2183/6/2177/2179）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 07:23–07:23）**：**B20**：success 21 轮（R1–R19、R21–R22）；in_progress/queued R20、R23–R31；**B19**：success 39 轮（R1–R39）；R40 skip；**B18**：success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B20 不重开 P0/IR。
+- **B20 进度**：**B20 31/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r31/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r31-string-matching-edit-distance-ii-opt-levels-2026-12-29.md`、B20 台账 R31、P-603、21 §838。
+
 ## P-572（B19-R40 终稿，2026-12-29：**B19 40/40 收口**；GL-11j 批 167–205；停手报 Lead、不自行开 B20）
 - **终稿** `docs/l9.5/b19-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b19.md`（R1–R40）。
 - **B19 实绩**：R1–R40（39 批测轮 批 167–205 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b19r1–b19r39）；`miscompile_probes` 183→**222/222**（+39 个 b19 `#[test]`）；tests 2109→**2148**；矩阵 summary 202→276（r238–r276）/MD 批 149→205、行 129 不变；evidence 131/2152/6/2146/2148；P-533…P-571 + P-572；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。

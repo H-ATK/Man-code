@@ -1,0 +1,39 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let words: [&str; 3] = ["flower", "flow", "flight"]
+    let mut w0: String = string_from(words[0])
+    let mut a: [i64; 8] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut n: usize = 0usize
+    while string_len(w0) > 0usize {
+        a[n] = string_remove(w0, 0usize) as i64
+        n = n + 1usize
+    }
+    let mut best: i64 = n as i64
+    let mut k: usize = 1usize
+    while k < 3usize {
+        let mut wk: String = string_from(words[k])
+        let mut b: [i64; 8] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+        let mut m: usize = 0usize
+        while string_len(wk) > 0usize {
+            b[m] = string_remove(wk, 0usize) as i64
+            m = m + 1usize
+        }
+        let mut lim: i64 = m as i64
+        if best < lim {
+            lim = best
+        }
+        let mut t: i64 = 0i64
+        while t < lim {
+            if a[t as usize] != b[t as usize] {
+                break
+            }
+            t = t + 1i64
+        }
+        best = t
+        k = k + 1usize
+    }
+    return best * 10i64 + 3i64
+}

@@ -10383,3 +10383,40 @@ fn b20_r30_graph_search_applications_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R31（B20 第三十一轮；GAP-25/GL-11j 错编译检测体系化（批 236；字符串匹配与编辑距离 II（编辑距离/通配符匹配/最长公共前缀/最长公共子串/重复子串/atoi/回文子串计数/最长回文/字符串相乘） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r31；exit code=返回值低 8 位）：
+/// P1 `编辑距离：horse→ros 为 3、intention→execution 为 5 → 35`→**35**；P2 `通配符匹配：aa/a 否、aa/* 是、cb/?a 否、adceb/*a*b 是 → 101`→**101**；P3 `最长公共前缀 [flower,flow,flight] → "fl" 长 2、3 词 → 23`→**23**；P4 `最长公共子串 abcde / abfde → 长度 2、5 字符 → 25`→**25**；P5 `重复子串：abab 是、aba 否、abcabcabc 是 → 101`→**101**；P6 `atoi："42"→42、"-13"→−13、"  -2 "→−2 → 和 27`→**27**；P7 `回文子串计数：aaa→6、abc→3 → 63`→**63**；P8 `最长回文子串：babad→3、cbbd→2 → 32`→**32**；P9 `字符串相乘 "123"×"456"=56088 → %256=24`→**24**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r31_string_matching_edit_distance_ii_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r31/P1_edit_distance.man", 35),
+        ("b20r31/P2_wildcard_match.man", 101),
+        ("b20r31/P3_longest_common_prefix.man", 23),
+        ("b20r31/P4_longest_common_substring.man", 25),
+        ("b20r31/P5_repeated_substring.man", 101),
+        ("b20r31/P6_atoi_sum.man", 27),
+        ("b20r31/P7_palindrome_substrings.man", 63),
+        ("b20r31/P8_longest_palindrome.man", 32),
+        ("b20r31/P9_multiply_strings.man", 24),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：字符串匹配与编辑距离 II运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH236_STRING_MATCHING_EDIT_DISTANCE_II cases={} opt_levels=4",
+        cases.len()
+    );
+}

@@ -1,0 +1,31 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn atoi(src: &str) i64 {
+    let mut s: String = string_from(src)
+    let mut a: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut n: usize = 0usize
+    while string_len(s) > 0usize {
+        a[n] = string_remove(s, 0usize) as i64
+        n = n + 1usize
+    }
+    let mut i: usize = 0usize
+    while i < n && a[i] == 32i64 {
+        i = i + 1usize
+    }
+    let mut sign: i64 = 1i64
+    if i < n && a[i] == 45i64 {
+        sign = 0i64 - 1i64
+        i = i + 1usize
+    }
+    let mut num: i64 = 0i64
+    while i < n && a[i] >= 48i64 && a[i] <= 57i64 {
+        num = num * 10i64 + (a[i] - 48i64)
+        i = i + 1usize
+    }
+    return sign * num
+}
+fn main() i64 {
+    return atoi("42") + atoi("-13") + atoi("  -2 ")
+}

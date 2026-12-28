@@ -1,0 +1,34 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn rep(src: &str) i64 {
+    let mut s: String = string_from(src)
+    let mut a: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut n: usize = 0usize
+    while string_len(s) > 0usize {
+        a[n] = string_remove(s, 0usize) as i64
+        n = n + 1usize
+    }
+    let mut len: usize = 1usize
+    while len < n {
+        if n % len == 0usize {
+            let mut ok: i64 = 1i64
+            let mut i: usize = len
+            while i < n {
+                if a[i] != a[i % len] {
+                    ok = 0i64
+                }
+                i = i + 1usize
+            }
+            if ok == 1i64 {
+                return 1i64
+            }
+        }
+        len = len + 1usize
+    }
+    return 0i64
+}
+fn main() i64 {
+    return rep("abab") * 100i64 + rep("aba") * 10i64 + rep("abcabcabc")
+}

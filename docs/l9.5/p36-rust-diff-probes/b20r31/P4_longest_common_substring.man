@@ -1,0 +1,37 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s1: String = string_from("abcde")
+    let mut s2: String = string_from("abfde")
+    let mut a: [i64; 8] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut b: [i64; 8] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut n: usize = 0usize
+    while string_len(s1) > 0usize {
+        a[n] = string_remove(s1, 0usize) as i64
+        n = n + 1usize
+    }
+    let mut m: usize = 0usize
+    while string_len(s2) > 0usize {
+        b[m] = string_remove(s2, 0usize) as i64
+        m = m + 1usize
+    }
+    let mut best: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < n {
+        let mut j: usize = 0usize
+        while j < m {
+            let mut k: usize = 0usize
+            while i + k < n && j + k < m && a[i + k] == b[j + k] {
+                k = k + 1usize
+            }
+            if (k as i64) > best {
+                best = k as i64
+            }
+            j = j + 1usize
+        }
+        i = i + 1usize
+    }
+    return best * 10i64 + 5i64
+}
