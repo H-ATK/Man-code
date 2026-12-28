@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-412（B15-R6，GL-04c M1 退出标准对照审计（v2 §9；docs-only）；B15 6/40；**M1 未达退出标准**；未关闭 GL-04c）
+- **审计** `docs/l9.5/gl-04c-m1-exit-criteria-audit-2026-12-29.md`（§9 八项逐条 ✅/⚠/❌ + 证据 + 缺口）；依据 v2 §9（R9 基线）与矩阵 v3/B15-R1 更新。
+- **已满足（自评）**：§9-1 spikes S1–S3（报告在案；待 Lead 入 task-147 验收）；§9-5 回归（tests 1963→**1996**；miscompile 56→**72/72**；矩阵 **129**；borrow 179；R-12 11/11；无新 IR/P0；IR-83 OPEN）；§9-8 O5 非宣称；§9-3 静态契约近似（17 `gl04c_m1_*`；白名单/guard !Copy!Send!Sync/SL-6/guard 禁调用/ISR/init/CS；负例皆 `--check` 拒绝）；§9-4 IR 断言；§9-6 本线 18 §7+BI JSON Sync（58cd568f…）。
+- **未满足（M1 退出硬缺口）**：**§9-2 QEMU 单核非竞争 4 O 运行未做**（运行证据均为 host `lanc --run`；`scripts\manual-qemu-verify.ps1` 存在但 M1 示例未接入）；**§9-4 asm 断言（x86_64）未做**（IR 有）；**§9-7 verify + independent + 全量门 + CI 4/4 未完成**（全量门未跑锁被占；CI：R10–R14 failure、R35 主 1336f02f failure（探针缺失；补 19b3afc2 success）、R27/R29/R36/R38/R39/B15-R2/R3/R4/R5 in_progress；task-147 verify/independent 未做）；§9-6 23 章/03/教程/手册同步与 v2 一致性复核待 Lead。
+- **结论**：**M1 未达退出标准；不称 M1 完成/安全/多核；不关闭 GL-04c；不写 1.0 就绪**。
+- **CI 回填**：**R35 补提交 `19b3afc2` → success（确认修复）**；R35 主 `1336f02f` failure 保留不追溯；success：R1–R4/R8/R9/R15–R26/R28/R30–R34/R35补；in_progress：R27/R29/R36/R38/R39/B15-R2/R3/R4/R5；R37/R40/B15-R1 skip。
+- **门**：锁 busy（句柄被占）→ 全量门未跑；不称 clean；B14 0/40、B15 0/6。
+- 状态：**B15 6/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：**QEMU 单核 4 O 运行（M1 示例）**；asm 断言；回填 CI；SL-2 一般 borrow（待 Lead）；GL-11j 批 57+；锁窗口全量门；交 Lead/task-147 独立 verify。
+- **位置/证据**：`docs/l9.5/gl-04c-m1-exit-criteria-audit-2026-12-29.md`、`gl-04c-m1-acceptance-status-v3-2026-12-29.md`、B15 台账 R6、P-412、21 §648。
+
 ## P-411（B15-R5，GAP-25/GL-11j 批 56：trait 对象多实现/字段/传递 4 O 级；测试/探针轮；B15 5/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b15-r5-trait-objects-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r5/`（8 `.man` + README）；新 `miscompile_probes::b15_r5_trait_objects_opt_levels`。
 - **实测（8 形×4 O 级；stderr 空）**：T1 A(10).run(2)→12；T2 B(3).run(4)→12；T3 Holder(&a as &dyn Op).op.run(5)→15；T4 apply(A,1)+apply(B,2)→17；T5 B(5).run(2)+tag→12；T6 Holder(B(4)): run(3)+tag→14；T7 A(10) 改 a=15→dyn run(1)→16；T8 apply(A(10),7)→17。

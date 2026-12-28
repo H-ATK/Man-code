@@ -58,3 +58,12 @@
 - CI：R1–R4/R8/R9/R15–R26/R28/R30–R34 success；R10–R14/R35主 failure 保留（R35 探针缺失；补 19b3afc2 in_progress）；R27/R29/R35–R36/R38–R39/B15-R2/R3/R4 in_progress；R37/R40/B15-R1 skip；门：锁 busy → 全量门未跑；不称 clean；B14 0/40、B15 0/5。
 - 状态：**B15 5/40**（D413 连续制）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B15-R6+）：回填 CI（R35 补提交等）；多核/QEMU 真竞争实测；SL-2 一般 borrow（P-384；待 Lead）；GL-11j 批 57+；锁窗口全量门；交 Lead/task-147 独立 verify；D398 等用户项。
+| B15-R6 | 2026-12-29 | **GL-04c M1 退出标准对照审计（v2 §9；docs-only）**：`gl-04c-m1-exit-criteria-audit-2026-12-29.md`——§9 八项逐条：1 spikes ✅（待 Lead 入 task-147）；2 API/RAII/非竞争 host 4 O ✅、**QEMU 单核 4 O ❌ 未做**；3 静态契约 ⚠→✅ 近似（17 M1 测试；E-STATIC-NOT-SYNC 不可达）；4 IR 断言 ✅、**asm ❌ 未做**；5 回归 ✅（tests 1996；miscompile 72/72；矩阵 129；borrow 179；R-12 11/11；无新 IR/P0）；6 本线 BI/18 已 Sync（58cd568f…）、23 章/03/教程/手册待 Lead；7 **verify+independent+全量门+CI 4/4 ❌ 未完成**；8 O5 非宣称 ✅；**结论：M1 未达退出标准；不称 M1 完成/安全/多核；不关闭 GL-04c；不写 1.0 就绪**；**CI 回填：R35 补提交 `19b3afc2` → success（确认修复）**；R35 主 1336f02f failure 保留；R27/R29/R36/R38/R39/B15-R2/R3/R4/R5 in_progress；锁 busy 全量门未跑；B15 6/40 | docs-only；tests 1996；miscompile 72/72；矩阵 129 | **CI：R15–R26/R28/R30–R34/R35补 success；R10–R14/R35主 failure 保留；R27/R29/R36/R38/R39/B15-R2/R3/R4/R5 in_progress**；全量门未跑（锁 busy） | `gl-04c-m1-exit-criteria-audit-2026-12-29.md` |
+
+## B15-R6（2026-12-29，B15 第六轮；GL-04c M1 退出标准对照审计（v2 §9）；docs-only）
+- 审计 `gl-04c-m1-exit-criteria-audit-2026-12-29.md`：§9 八项逐条 ✅/⚠/❌ + 证据 + 缺口。
+- **已满足（自评）**：spikes（待 Lead 入 task-147）；回归（tests 1996；miscompile 72/72；矩阵 129；borrow 179；R-12 11/11；无新 IR/P0）；O5 非宣称；静态契约近似；IR 断言；本线 BI/18 Sync。
+- **未满足（硬缺口）**：**QEMU 单核 4 O 运行（§9-2）**；**asm 断言（§9-4）**；**verify + independent + 全量门 + CI 4/4（§9-7）**；§9-6 Lead 文档同步/复核。**结论：M1 未达退出标准；不称 M1 完成/安全/多核；不关闭 GL-04c；不写 1.0 就绪**。
+- **CI 回填**：**R35 补提交 `19b3afc2` → success（确认修复有效）**；R35 主 `1336f02f` failure 保留不追溯；R33/R34 success；R27/R29/R36/R38/R39/B15-R2/R3/R4/R5 in_progress；R37/R40/B15-R1 skip；锁 busy → 全量门未跑；B14 0/40、B15 0/6。
+- 状态：**B15 6/40**（D413 连续制）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B15-R7+）：**QEMU 单核 4 O 运行尝试（M1 示例接入 QEMU harness）**；asm 断言；回填 CI；SL-2 一般 borrow（待 Lead）；GL-11j 批 57+；锁窗口全量门；交 Lead/task-147 独立 verify。
