@@ -3478,3 +3478,42 @@ fn b15_r9_trait_advanced_opt_levels() {
         cases.len()
     );
 }
+
+/// B15-R11（B15 第十一轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 58；闭包进阶 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r11；exit code=返回值低 8 位）：
+/// C1 两捕获→**12**；C2 两参数→**9**；C3 闭包调闭包→**8**；C4 可变捕获→**3**；C5 无参闭包→**14**；
+/// C6 条件闭包→**3**；C7 String 捕获→**5**；C8 struct 捕获→**15**；C10 循环中闭包→**12**。
+/// 记录（不支持）：`move |…|` 闭包（E-PARSE-EXPR）；闭包作为参数/字段类型未测。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r11_closures_advanced_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r11/C1_two_captures.man", 12),
+        ("b15r11/C2_two_params.man", 9),
+        ("b15r11/C3_closure_calls_closure.man", 8),
+        ("b15r11/C4_mut_capture.man", 3),
+        ("b15r11/C5_no_params.man", 14),
+        ("b15r11/C6_cond_closure.man", 3),
+        ("b15r11/C7_string_capture.man", 5),
+        ("b15r11/C8_struct_capture.man", 15),
+        ("b15r11/C10_closure_in_loop.man", 12),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：闭包进阶运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B15_BATCH58_CLOSURES_ADVANCED cases={} opt_levels=4",
+        cases.len()
+    );
+}
