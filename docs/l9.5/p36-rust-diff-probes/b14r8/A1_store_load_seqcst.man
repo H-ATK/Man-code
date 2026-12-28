@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+static mut A64: AtomicU64 = 0
+static mut A32: AtomicU32 = 0
+static mut L32: AtomicU32 = 0
+fn main() i64 {
+    unsafe {
+        atomic_store_u64(A64, 42u64, 4u32)
+        return atomic_load_u64(A64, 4u32) as i64
+    }
+}

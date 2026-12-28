@@ -71,3 +71,12 @@
 - CI：B14-R1 `ac5ed915` 4/4 success；B14-R2 `bb44c460` 4/4 success；R3 `0388b557` in_progress；R4 `98671d47` in_progress；R5–R7 docs-only skip。
 - 状态：**B14 7/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2。
 - 下一步（B14-R8+）：**task-147 M1 实现**（内置泛型类型 SpinLock<T>/Once<T>、const 初始化内建、SL/OC 检查、lowering、guard/RAII、测试）；锁窗口全量门；CI 回填 R3/R4；其余队列 GAP-07/GL-04d、GL-11j。
+| B14-R8 | 2026-12-28 | **GAP-25/GL-11j 批 45（原子内建 4 O 级；GL-04c M1 基线）**：新 `miscompile_probes::b14_r8_atomics_opt_levels`——A1 store/load seq_cst→**42**；A2 fetch_add ×2→**25**；A3 xchg→**16**；A4 cmpxchg 成功/失败→**10**；A5 u32 fetch_add→**13**；A6 release→acquire→**77**；A7 fetch_add acq_rel→**4**（7 形×4 O 级、stderr 空；unsafe+static mut AtomicU64/U32）；记录：原子内建名/order 0..4/cmpxchg 返回旧值/static mut 需 unsafe；`miscompile_probes` 60→**61/61**；clippy 0；tests 1967→**1968**；evidence OK（129/1972/6/1966/1968）；矩阵 129 行不变（`summary.r116`）；探针 `b14r8/`；**锁 busy（task-170）→ 全量门未跑**；**CI 回填：B14-R3 0388b557 4/4 success att1；B14-R4 in_progress；R8 本轮 push 待回填**；B14 8/40 | miscompile_probes 61/61；clippy 0；tests 1968；evidence OK（129/1972/6/1966/1968）；R-12 11/11（sha `AADCC60594F1B8FA`）；borrow 179 | **CI：R1/R2/R3 4/4 success；R4 in_progress；R8 待回填**；全量门未跑（锁 busy） | `b14-r8-atomics-opt-levels-2026-12-28.md`；`b14r8/` |
+
+## B14-R8（2026-12-28，B14 第八轮；GAP-25/GL-11j 批 45；原子内建 4 O 级；GL-04c M1 基线）
+- 新 `b14_r8_atomics_opt_levels`（归档 `b14r8/` A1–A7 + README）：A1→**42**；A2→**25**；A3→**16**；A4→**10**；A5→**13**；A6→**77**；A7→**4**（7 形×4 O 级、stderr 空）；`miscompile_probes` 60→**61/61**；clippy 0；tests 1967→**1968**；evidence OK（129/1972/6/1966/1968）；矩阵 129 行不变（`summary.r116`）。
+- 记录：原子内建 `atomic_load/store/fetch_add/xchg/cmpxchg_u64/u32`；order 0=relaxed、1=acquire、2=release、3=acq_rel、4=seq_cst；cmpxchg 返回旧值；static mut 原子访问需 unsafe。
+- CI：**B14-R3 `0388b557` 4/4 success att1（新确认）**；B14-R4 `98671d47` in_progress att1；B14-R8 本轮 push 待回填；B14-R1/R2 4/4 success；R5–R7 docs-only skip；B13 终稿产品轮 32/32 success（R9/R35 att2；att1 保留）。
+- 门：锁 busy（Lead 并行 task-170 verify 占锁）→ 全量门未跑；B14-R8 不称 clean；task-170 verify running；D398 待用户；不关 GL-01/GL-10。
+- 状态：**B14 8/40**（连续制 D413）；非 B13/B12/B11/B10/B9；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B14-R9+）：**task-147 M1 实现第一刀**（内置泛型类型 SpinLock<T>/Once<T>、const 初始化、检查/lowering）；GL-11j 补强；锁窗口全量门；CI 回填 R4；GAP-07/GL-04d、GAP-03 余、GL-04a。

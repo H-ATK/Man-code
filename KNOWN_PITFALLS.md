@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-374（B14-R8，GAP-25/GL-11j 批 45：原子内建 4 O 级；miscompile 61/61；GL-04c M1 基线；**CI B14-R3 4/4 success**；B14 8/40）
+- **新测试** `miscompile_probes::b14_r8_atomics_opt_levels`（归档 b14r8）：A1→**42**；A2→**25**；A3→**16**；A4→**10**；A5→**13**；A6→**77**；A7→**4**（7×4 O 级、stderr 空；unsafe+static mut AtomicU64/U32）。
+- **记录**：`atomic_load_u64/u32(A,order)`、`atomic_store_*(A,v,order)`、`atomic_fetch_add_*(A,v,order)`、`atomic_xchg_*(A,v,order)`、`atomic_cmpxchg_*(A,expected,new,order)`；order 0=relaxed/monotonic、1=acquire、2=release、3=acq_rel、4=seq_cst；cmpxchg 返回旧值；static mut 访问需 unsafe（缺→E-UNSAFE-REQUIRED）。
+- **计数**：`miscompile_probes` 60→**61/61**；clippy 0；tests 1967→**1968**；evidence OK（129/1972/6/1966/1968）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）；borrow 179；矩阵 129 行不变（`summary.r116`）；探针 `b14r8/`。
+- **CI**：**B14-R3 `0388b557` run 52222544493 4/4 success att1（新确认）**；B14-R4 `98671d47` in_progress att1；B14-R8 本轮 push 待回填；B14-R1/R2 4/4 success；R5–R7 docs-only skip；B13 终稿产品轮 32/32 success（R9/R35 att2；att1 保留）。
+- **门**：锁 busy（Lead 并行 task-170 verify 占锁）→ 全量门未跑；**B14-R8 不称 clean**；task-170 verify running；D398 待用户。
+- **状态**：**B14 8/40**（连续制 D413）；非 B13/B12/B11/B10/B9；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b14r8/`、`docs/l9.5/b14-r8-atomics-opt-levels-2026-12-28.md`、B14 台账 R8、P-374、21 §610。
+
 ## P-373（B14-R7，GL-04c M1 spike S3（只读）：LLVM CAS 序/acquire-release/payload 非投机读/原子不被优化掉——**条件通过**；S1–S3 前置完成；B14 7/40）
 - **报告** `docs/l9.5/gl-04c-m1-spike-s3-llvm-atomic-2026-12-28.md`；探针 `gl-04c-m1-spike-s3/`（S3_atomic_orders.man、S3_once_payload.man + README）；未实现 SpinLock/Once；未改核心；不关闭 GL-04c；不新开 IR/P0；不称安全。
 - **现有 lowering 证据**（emit.rs）：`atomic_cmpxchg_orders(3)`=`"acq_rel acquire"`（成功 AcqRel/失败 Acquire 已满足）；order 0/1/2/4=`monotonic monotonic`/`acquire acquire`/`release monotonic`/`seq_cst seq_cst`；`atomic_order`=[monotonic,acquire,release,acq_rel,seq_cst] → load/store atomic 可取 acquire/release。

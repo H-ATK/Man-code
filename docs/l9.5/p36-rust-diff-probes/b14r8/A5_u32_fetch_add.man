@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+static mut A64: AtomicU64 = 0
+static mut A32: AtomicU32 = 0
+static mut L32: AtomicU32 = 0
+fn main() i64 {
+    unsafe {
+        atomic_store_u32(A32, 5u32, 0u32)
+        let old: u32 = atomic_fetch_add_u32(A32, 3u32, 0u32)
+        let now: u32 = atomic_load_u32(A32, 0u32)
+        return (old + now) as i64
+    }
+}

@@ -2993,3 +2993,40 @@ fn b14_r4_hashmap_boundary_opt_levels() {
         cases.len()
     );
 }
+
+// ---------------------------------------------------------------- B14-R8（GAP-25/GL-11j 批 45）：原子内建 4 O 级运行值——load/store seq_cst、fetch_add ×2、xchg、cmpxchg 成功/失败、u32 fetch_add、release→acquire、fetch_add acq_rel
+/// B14-R8（B14 第八轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 45；原子内建 4 O 级；GL-04c M1 基线）**）：
+/// 7 形状×4 O 级、stderr 空（归档 b14r8；全部 unsafe + static mut AtomicU64/AtomicU32；exit=返回值低 8 位）：
+/// A1 store_u64(42,4)；load_u64(4)→**42**；A2 store(10,4)；fetch_add(5,4) 两次→10,15；x+y→**25**；
+/// A3 store(7,4)；xchg(9,4)→7；load→9；old+now→**16**；A4 L32=0；cmpxchg(L,0,1,3)→0；再次→1；o1+o2*10→**10**；
+/// A5 store_u32(5,0)；fetch_add(3,0)→5；load→8；old+now→**13**；A6 store_u64(77,2=release)；load_u64(1=acquire)→**77**；
+/// A7 store(1,2)；fetch_add(2,3=acq_rel)→1；load(1)→3；old+now→**4**。
+/// 记录：order 0=relaxed/monotonic、1=acquire、2=release、3=acq_rel、4=seq_cst；cmpxchg 返回旧值；static mut 访问需 unsafe。
+///
+/// 不写成已验证/通用安全/多核；不新开 IR/P0 族；IR-83 保持 OPEN；B14 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b14_r8_atomics_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b14r8/A1_store_load_seqcst.man", 42),
+        ("b14r8/A2_fetch_add_twice.man", 25),
+        ("b14r8/A3_xchg.man", 16),
+        ("b14r8/A4_cmpxchg_success_then_fail.man", 10),
+        ("b14r8/A5_u32_fetch_add.man", 13),
+        ("b14r8/A6_release_acquire_pair.man", 77),
+        ("b14r8/A7_fetch_add_acqrel.man", 4),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：原子内建运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B14_BATCH45_ATOMICS cases={} opt_levels=4", cases.len());
+}
