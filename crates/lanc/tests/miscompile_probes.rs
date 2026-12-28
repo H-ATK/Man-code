@@ -6539,3 +6539,41 @@ fn b18_r7_trait_object_opt_levels() {
         cases.len()
     );
 }
+
+/// B18-R8（B18 第八轮；GAP-25/GL-11j 错编译检测体系化（批 135；切片 &[i64]/&str/Vec 切片 + &[T] 参数 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r8；exit code=返回值低 8 位）：
+/// A1 数组切片 &a[1..3] for-in 求和→**50**；A2 `fn sum(xs: &[i64])` 传 &a[0..3]→**60**；A3 &str 切片 s[1..4] eq→**31**；
+/// A4 String 切片 `&s[1..4]` eq→**4**；A5 Vec 切片 `&v[1..3]`→**50**；A6 `vec_extend(v,&a[0..2])`→**6**；
+/// A7 str 切片后 `str_find`→**4**；A8 切片 for 计数+求和→**42**；A9 两切片求和 `sum(&a[0..2])*10+sum(&a[2..5])`→**42**。
+/// 记录：数组/Vec/String/&str 切片 `[start..end]` 均可用；`&[i64]` 参数 + for-in；切片下标 `s[0usize]`；
+/// `vec_extend(v, &a[0..2])` 切片段可用；for-in 变量未读 → W-UNUSED-VARIABLE（须使用）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r8_slice_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r8/A1_array_slice_sum.man", 50),
+        ("b18r8/A2_slice_param.man", 60),
+        ("b18r8/A3_str_slice.man", 31),
+        ("b18r8/A4_string_slice.man", 4),
+        ("b18r8/A5_vec_slice.man", 50),
+        ("b18r8/A6_extend_slice.man", 6),
+        ("b18r8/A7_str_slice_find.man", 4),
+        ("b18r8/A8_slice_for_count.man", 42),
+        ("b18r8/A9_two_slices.man", 42),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：切片操作运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B18_BATCH135_SLICES cases={} opt_levels=4", cases.len());
+}

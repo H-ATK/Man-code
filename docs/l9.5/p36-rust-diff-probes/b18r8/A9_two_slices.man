@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn sum(xs: &[i64]) i64 {
+    let mut acc: i64 = 0i64
+    for x in xs {
+        acc = acc + x
+    }
+    return acc
+}
+fn main() i64 {
+    let a: [i64; 5] = [1i64, 2i64, 3i64, 4i64, 5i64]
+    return sum(&a[0..2]) * 10i64 + sum(&a[2..5])
+}

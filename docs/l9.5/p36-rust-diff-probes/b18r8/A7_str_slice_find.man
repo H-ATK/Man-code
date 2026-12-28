@@ -1,0 +1,12 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let s = "hello world"
+    let t = s[6..11]
+    if !str_eq(t, "world") {
+        return 1i64
+    }
+    return str_find(t, "r") + 2i64
+}
