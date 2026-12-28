@@ -7799,3 +7799,46 @@ fn b18_r38_error_handling_opt_levels() {
         cases.len()
     );
 }
+
+/// B18-R39（B18 第三十九轮；GAP-25/GL-11j 错编译检测体系化（批 166；综合大程序：多算法整合 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r39；exit code=返回值低 8 位）：
+/// P1 库存报表（Vec<Item>、总价、贵项计数）→**126**；P2 词频统计（43 字符/8 空格/4 个 'o'）→ words*10+os=**94**；
+/// P3 2×2 矩阵乘（c00*10+c11=19*10+50）→**240**；P4 购物车（小计 115>100 打 9 折）→**104**；
+/// P5 成绩单（avg=372/5=74、pass=4；max=95/min=42）→**78**；P6 图书（total/10=76；maxid=2）→**76**；
+/// P7 银行账户（Vec<Account> 字段写：存/取/余额不足；终值 120+70+30）→**220**；P8 字符频次（HashMap，banana 的 a=3）→**3**；
+/// P9 机器人 5×5 行走（方向 0..3、越界跳过、终位 (2,1)）→**21**。
+/// 记录：struct + Vec + for-in + 字段写；String 逐字符统计；二维矩阵乘；折扣分支；avg/max/min/pass；
+/// HashMap<char as i64, i64> 频次；坐标模拟与越界检查。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r39_integrated_programs_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r39/P1_inventory.man", 126),
+        ("b18r39/P2_word_stats.man", 94),
+        ("b18r39/P3_matrix_product.man", 240),
+        ("b18r39/P4_shopping_cart.man", 104),
+        ("b18r39/P5_scoreboard.man", 78),
+        ("b18r39/P6_library.man", 76),
+        ("b18r39/P7_bank.man", 220),
+        ("b18r39/P8_char_freq.man", 3),
+        ("b18r39/P9_robot_walk.man", 21),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：综合大程序运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B18_BATCH166_INTEGRATED_PROGRAMS cases={} opt_levels=4",
+        cases.len()
+    );
+}

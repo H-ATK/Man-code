@@ -1,0 +1,26 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("the quick brown fox jumps over the lazy dog")
+    let mut letters: i64 = 0i64
+    let mut spaces: i64 = 0i64
+    let mut os: i64 = 0i64
+    while string_len(s) > 0usize {
+        let c: char = string_pop(s)
+        if c == ' ' {
+            spaces = spaces + 1i64
+        } else {
+            letters = letters + 1i64
+        }
+        if c == 'o' {
+            os = os + 1i64
+        }
+    }
+    if letters != 35i64 {
+        return 0i64
+    }
+    let words: i64 = spaces + 1i64
+    return words * 10i64 + os
+}

@@ -1,0 +1,34 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Account {
+    id: i64,
+    balance: i64
+}
+fn main() i64 {
+    let mut ac: Vec<Account> = vec_new()
+    vec_push(ac, Account(1i64, 100i64))
+    vec_push(ac, Account(2i64, 50i64))
+    vec_push(ac, Account(3i64, 30i64))
+    let kind: [i64; 4] = [0i64, 0i64, 1i64, 1i64]
+    let who: [i64; 4] = [1i64, 2i64, 3i64, 1i64]
+    let amt: [i64; 4] = [50i64, 20i64, 40i64, 30i64]
+    let mut k: i64 = 0i64
+    while k < 4i64 {
+        let idx: usize = (who[k as usize] - 1i64) as usize
+        if kind[k as usize] == 0i64 {
+            ac[idx].balance = ac[idx].balance + amt[k as usize]
+        } else {
+            if ac[idx].balance >= amt[k as usize] {
+                ac[idx].balance = ac[idx].balance - amt[k as usize]
+            }
+        }
+        k = k + 1i64
+    }
+    let mut total: i64 = 0i64
+    for a in ac {
+        total = total + a.balance
+    }
+    return total
+}

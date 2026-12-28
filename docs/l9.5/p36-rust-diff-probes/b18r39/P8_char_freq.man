@@ -1,0 +1,24 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("banana")
+    let mut m: HashMap<i64, i64> = hashmap_new()
+    while string_len(s) > 0usize {
+        let c: char = string_pop(s)
+        let k: i64 = c as i64
+        if hashmap_contains(m, k) {
+            hashmap_insert(m, k, hashmap_get(m, k) + 1i64)
+        } else {
+            hashmap_insert(m, k, 1i64)
+        }
+    }
+    let mut best: i64 = 0i64
+    for v in hashmap_values(m) {
+        if v > best {
+            best = v
+        }
+    }
+    return best
+}

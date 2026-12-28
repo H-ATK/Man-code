@@ -1,0 +1,30 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let dirs: [i64; 7] = [1i64, 1i64, 2i64, 2i64, 1i64, 0i64, 3i64]
+    let mut x: i64 = 0i64
+    let mut y: i64 = 0i64
+    let mut k: i64 = 0i64
+    while k < 7i64 {
+        let d: i64 = dirs[k as usize]
+        let mut nx: i64 = x
+        let mut ny: i64 = y
+        if d == 0i64 {
+            ny = y - 1i64
+        } else if d == 1i64 {
+            nx = x + 1i64
+        } else if d == 2i64 {
+            ny = y + 1i64
+        } else {
+            nx = x - 1i64
+        }
+        if nx >= 0i64 && nx < 5i64 && ny >= 0i64 && ny < 5i64 {
+            x = nx
+            y = ny
+        }
+        k = k + 1i64
+    }
+    return x * 10i64 + y
+}

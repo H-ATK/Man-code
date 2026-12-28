@@ -1,0 +1,29 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Book {
+    id: i64,
+    pages: i64
+}
+fn main() i64 {
+    let mut v: Vec<Book> = vec_new()
+    vec_push(v, Book(1i64, 120i64))
+    vec_push(v, Book(2i64, 340i64))
+    vec_push(v, Book(3i64, 210i64))
+    vec_push(v, Book(4i64, 90i64))
+    let mut total: i64 = 0i64
+    let mut maxp: i64 = 0i64
+    let mut maxid: i64 = 0i64
+    for b in v {
+        total = total + b.pages
+        if b.pages > maxp {
+            maxp = b.pages
+            maxid = b.id
+        }
+    }
+    if maxid != 2i64 {
+        return 0i64
+    }
+    return total / 10i64
+}
