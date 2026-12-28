@@ -10531,3 +10531,40 @@ fn b20_r34_checksums_hashes_ii_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R35（B20 第三十五轮；GAP-25/GL-11j 错编译检测体系化（批 240；递归下降表达式求值（优先级/括号/一元负号/多位数/整除/嵌套括号/长链） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r35；exit code=返回值低 8 位）：
+/// E1 `优先级："1+2*3" → 7`→**7**；E2 `括号："(1+2)*3" → 9`→**9**；E3 `减与整除："10-4/2" → 8`→**8**；E4 `嵌套括号与乘法："2*(3+4)-5" → 9`→**9**；E5 `多位数："12+34*2" → 80`→**80**；E6 `一元负号："-5+3*2" → 1`→**1**；E7 `双层嵌套括号："((1+2)*(3+4))" → 21`→**21**；E8 `整除链："100/7/2" → 7`→**7**；E9 `长链："7*(8-3)+2" → 37`→**37**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r35_recursive_descent_calculator_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r35/E1_precedence.man", 7),
+        ("b20r35/E2_parens.man", 9),
+        ("b20r35/E3_div_sub.man", 8),
+        ("b20r35/E4_nested_parens.man", 9),
+        ("b20r35/E5_multidigit.man", 80),
+        ("b20r35/E6_unary_minus.man", 1),
+        ("b20r35/E7_double_nested.man", 21),
+        ("b20r35/E8_div_chain.man", 7),
+        ("b20r35/E9_long_chain.man", 37),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：递归下降表达式求值运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH240_RECURSIVE_DESCENT_CALCULATOR cases={} opt_levels=4",
+        cases.len()
+    );
+}

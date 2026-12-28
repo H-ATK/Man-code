@@ -1,0 +1,75 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn expr(a: &[i64], n: usize, p: &mut [i64]) i64 {
+    let mut v: i64 = term(a, n, p)
+    while (p[0] as usize) < n {
+        let c: i64 = a[p[0] as usize]
+        if c == 43i64 {
+            p[0] = p[0] + 1i64
+            v = v + term(a, n, p)
+        } else if c == 45i64 {
+            p[0] = p[0] + 1i64
+            v = v - term(a, n, p)
+        } else {
+            break
+        }
+    }
+    return v
+}
+fn term(a: &[i64], n: usize, p: &mut [i64]) i64 {
+    let mut v: i64 = factor(a, n, p)
+    while (p[0] as usize) < n {
+        let c: i64 = a[p[0] as usize]
+        if c == 42i64 {
+            p[0] = p[0] + 1i64
+            v = v * factor(a, n, p)
+        } else if c == 47i64 {
+            p[0] = p[0] + 1i64
+            v = v / factor(a, n, p)
+        } else {
+            break
+        }
+    }
+    return v
+}
+fn factor(a: &[i64], n: usize, p: &mut [i64]) i64 {
+    while (p[0] as usize) < n && a[p[0] as usize] == 32i64 {
+        p[0] = p[0] + 1i64
+    }
+    if (p[0] as usize) < n && a[p[0] as usize] == 45i64 {
+        p[0] = p[0] + 1i64
+        return 0i64 - factor(a, n, p)
+    }
+    if (p[0] as usize) < n && a[p[0] as usize] == 40i64 {
+        p[0] = p[0] + 1i64
+        let v: i64 = expr(a, n, p)
+        if (p[0] as usize) < n && a[p[0] as usize] == 41i64 {
+            p[0] = p[0] + 1i64
+        }
+        return v
+    }
+    let mut v: i64 = 0i64
+    while (p[0] as usize) < n && a[p[0] as usize] >= 48i64 && a[p[0] as usize] <= 57i64 {
+        v = v * 10i64 + (a[p[0] as usize] - 48i64)
+        p[0] = p[0] + 1i64
+    }
+    return v
+}
+fn calc(src: &str) i64 {
+    let mut s: String = string_from(src)
+    let mut a: [i64; 24] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut n: usize = 0usize
+    while string_len(s) > 0usize {
+        a[n] = string_remove(s, 0usize) as i64
+        n = n + 1usize
+    }
+    let mut p: [i64; 1] = [0i64]
+    return expr(&a, n, &mut p)
+}
+
+fn main() i64 {
+    return calc("1+2*3")
+}

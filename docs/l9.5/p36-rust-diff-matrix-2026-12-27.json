@@ -1330,6 +1330,10 @@
     "r310": [
       "**B20-R34（R310；GAP-25/GL-11j 批 239：校验和与哈希 II（CRC32 位运算/Adler-32/FNV-1a/djb2/Fletcher-16/Luhn 校验/CRC-8/奇偶位计数/和与异或校验））**：K1→38；K2→152；K3→185；K4→153；K5→240；K6→110；K7→244；K8→103；K9→56（9 形×4 O 级、stderr 空）；记录：CRC32 逐位（`crc=0xFFFFFFFF`，`c&1 ? (c>>1)^0xEDB88320 : c>>1`，末尾 `^0xFFFFFFFF`，全程 `&0xFFFFFFFF`）；Adler-32（`a=(a+c)%65521; b=(b+a)%65521`）；FNV-1a（`h^=c; h=(h*16777619)&0xFFFFFFFF`）；djb2 `h=h*33+c`；Fletcher-16（mod 255 双和）；Luhn（反向、隔位×2、>9 减 9、%10==0）；CRC-8（poly 0x07，高位判）；奇偶位计数；和校验 `&0xFF`/异或校验；限制：ASCII 短串；32 位掩码用 i64 安全模拟；未测 64 位 FNV-1a/CRC-64；未测查表加速（逐位慢）；未测流式分块；Luhn 仅 3 个号；输入写死",
       "新 `miscompile_probes::b20_r34_checksums_hashes_ii_opt_levels`；`miscompile_probes` 255→**256/256**；探针 `b20r34/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2181→**2182**；矩阵 129 行不变"
+    ],
+    "r311": [
+      "**B20-R35（R311；GAP-25/GL-11j 批 240：递归下降表达式求值（优先级/括号/一元负号/多位数/整除/嵌套括号/长链））**：E1→7；E2→9；E3→8；E4→9；E5→80；E6→1；E7→21；E8→7；E9→37（9 形×4 O 级、stderr 空）；记录：递归下降三层 `expr → term → factor`；字符码 token（`+`43 `-`45 `*`42 `/`47 `(`40 `)`41 空格 32）；位置状态 `&mut [i64]`（`p[0]` 下标游标）；数字累积 `v=v*10+(c-48)`；括号递归 `expr`；一元负号 `0-factor`；`else if` 分派；`while p[0]<n` 循环；整除 `/`；限制：整数表达式；仅 + - * / 与括号、一元负号；未测变量/函数调用/浮点/取模/幂；未测错误恢复/除零（未触发）；未测长表达式性能；输入写死",
+      "新 `miscompile_probes::b20_r35_recursive_descent_calculator_opt_levels`；`miscompile_probes` 256→**257/257**；探针 `b20r35/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2182→**2183**；矩阵 129 行不变"
     ]
   },
   "rows": [
