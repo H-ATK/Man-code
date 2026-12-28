@@ -1,0 +1,19 @@
+{
+  "schema": "man-verify-task-177-b18-ci-rerun/v1",
+  "at": "2026-12-29T03:20:00+08:00",
+  "task": "task-177 (verify-release): D438 authorized free att2 rerun of B18 R24 (ed2d59f7 linux-full LLVM host tools exit 56 infra) and R27 (3be287a5 windows-latest manc audit struct_pointer_reads_and_writes_the_same_memory flake); backfill B18 R23-R33 CI; record run id/att1/att2/conclusion; no signoff/clean/Gate; no paid",
+  "reruns": {
+    "R24": {"commit": "ed2d59f7", "run": 52356026689, "att1": "completed/failure: linux-full job 161935578409 (other 3 jobs success); failed step 6 'LLVM 23.1.7 (host tools)'; log: curl: (56) Recv failure: Connection reset by peer; Process completed with exit code 56; infra download failure, non-code", "rerun": "POST /repos/H-ATK/Man-code/actions/runs/52356026689/rerun-failed-jobs -> HTTP 201; att2 started 2026-12-28T18:54:35Z", "att2": "completed/success; linux-full job 161958783887 success; all 4 jobs success (windows/arm/ubuntu already success)", "conclusion": "att2 success — R24 CI green (att1 infra failure preserved)"},
+    "R27": {"commit": "3be287a5", "run": 52358578242, "att1": "completed/failure: windows-latest job 161944341684 (other 3 jobs success); failed step 10 'Tests'; test struct_pointer_reads_and_writes_the_same_memory ... FAILED; panicked at crates\\manc\\tests\\audit.rs:837:5; 35 passed/1 failed; old Windows audit flake family (non-lanc probe/non-round code)", "rerun": "POST /repos/H-ATK/Man-code/actions/runs/52358578242/rerun-failed-jobs -> HTTP 201; att2 started 2026-12-28T18:54:35Z", "att2": "in_progress at 03:10 snapshot: windows-latest job 161958819266 in_progress; ubuntu/arm/linux-full success; conclusion pending re-query", "conclusion": "att2 pending (snapshot 03:10 +08); att1 failure preserved"}
+  },
+  "b18_ci_snapshot": {
+    "at": "03:10 +08", "head": "4bafceee (B18 39/40 at snapshot)",
+    "success": ["R23 8fd10db3 52355612759", "R25 41b5437e 52356486064", "R26 66204297", "R28 e1ab7737", "R29 5e14e0cc", "R30 ee24a86d", "R31 caf7345d", "R24 att2 (52356026689)", "plus R5-R22 success per prior B18 ledger"],
+    "failure_preserved": ["R1-R4 Format failure (prior; preserved)", "R24 att1 infra failure (att2 success)", "R27 att1 windows audit flake (att2 pending)"],
+    "in_progress": ["R32 1359cc04 run 52362011976", "R33 97e58134 run 52362658436"],
+    "note": "R27 att2 in_progress; R34+ B18 rounds queued/in_progress; B18 CI not all green at snapshot"
+  },
+  "verdict": {"task_177": "D438 reruns executed: R24 att1 infra failure -> att2 success (HTTP 201; all 4 jobs success); R27 att1 windows audit flake -> att2 in_progress at 03:10 snapshot (pending); backfill B18 R23-R33: R23/R25/R26/R28/R29/R30/R31 success, R24 att2 success, R27 att2 pending, R32/R33 in_progress; no signoff/clean/Gate; no paid; public repo standard runners", "clean": false, "signoff": false},
+  "residuals": ["R27 att2 windows job in_progress at 03:10 snapshot; re-query needed for final conclusion", "R32/R33 in_progress; B18 continues R40; B18 clean unproven", "R1-R4 Format failures preserved; R24/R27 att1 failures preserved", "B18 non-B17/non-B9; no clean/Gate close/signoff; no paid; no lock taken"],
+  "evidence": {"docs": ["docs/l9.5/verify-task-177-b18-ci-rerun-2026-12-29.md", "docs/l9.5/verify-task-177-b18-ci-rerun-2026-12-29.json"], "archive": "Man大文件/task-177-b18-ci-rerun-2026-12-29/"}
+}
