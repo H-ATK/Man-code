@@ -4175,3 +4175,42 @@ fn b15_r29_recursion_opt_levels() {
     }
     println!("B15_BATCH75_RECURSION cases={} opt_levels=4", cases.len());
 }
+
+/// B15-R30（B15 第三十轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 76；match 进阶 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r30；exit code=返回值低 8 位）：
+/// Q1 负字面量→**21**；Q3 返回 tuple→**34**；Q4 arm 调用→**12**；Q5 嵌套 match→**44**；Q6 enum→**21**；
+/// Q7 负值→**7**；Q2b bool(带_)→**10**；Q9 char→**11**；Q11 返回 struct→**12**。
+/// 记录（限制）：bool match 不写 `_` → E-MATCH-NON-EXHAUSTIVE；String 不能作 match 对象 → E-TYPE-MISMATCH。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r30_match_patterns_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r30/Q1_match_neg.man", 21),
+        ("b15r30/Q3_match_tuple_ret.man", 34),
+        ("b15r30/Q4_match_arm_call.man", 12),
+        ("b15r30/Q5_match_nested.man", 44),
+        ("b15r30/Q6_match_enum_arm_expr.man", 21),
+        ("b15r30/Q7_match_neg_val.man", 7),
+        ("b15r30/Q2b_match_bool.man", 10),
+        ("b15r30/Q9_match_char.man", 11),
+        ("b15r30/Q11_match_struct_ret.man", 12),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：match 进阶运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B15_BATCH76_MATCH_PATTERNS cases={} opt_levels=4",
+        cases.len()
+    );
+}

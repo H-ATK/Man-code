@@ -1,0 +1,40 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    x: i64,
+    y: i64
+}
+enum Color {
+    Red,
+    Green,
+    Blue
+}
+fn twice(x: i64) i64 {
+    return x * 2i64
+}
+fn f(x: i64) i64 {
+    let y: i64 = match x {
+        -1i64 => 11i64,
+        0i64 => 22i64,
+        _ => 33i64,
+    }
+    return y
+}
+fn color_code(c: Color) i64 {
+    let y: i64 = match c {
+        Color::Red => 1i64,
+        _ => 9i64,
+    }
+    return y
+}
+fn main() i64 {
+    let c: char = 'a'
+    let y: i64 = match c {
+        'a' => 1i64,
+        'b' => 2i64,
+        _ => 3i64,
+    }
+    return y * 10i64 + 1i64
+}

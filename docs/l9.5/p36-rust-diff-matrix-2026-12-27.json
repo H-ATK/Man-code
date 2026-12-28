@@ -674,6 +674,10 @@
     "r146": [
       "**B15-R29（R146；GAP-25/GL-11j 批 75：普通函数递归 4 O 级）**：R1 fact→**120**；R2 fib→**55**；R3 gcd→**6**；R4 sum_to→**55**；R5 pow→**243**；R6 ack→**9**；R7 hanoi→**15**；R8 互递归→**10**；R9 递归数组求和→**10**（9 形×4 O 级、stderr 空）；对照 R12：递归 Box<List>/Box<Tree> 枚举不支持，普通函数递归可用",
       "新 `miscompile_probes::b15_r29_recursion_opt_levels`；`miscompile_probes` 90→**91/91**；探针 `b15r29/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2016→**2017**；矩阵 129 行不变"
+    ],
+    "r147": [
+      "**B15-R30（R147；GAP-25/GL-11j 批 76：match 进阶 4 O 级）**：Q1 负字面量→**21**；Q3 返回 tuple→**34**；Q4 arm 调用→**12**；Q5 嵌套 match→**44**；Q6 enum→**21**；Q7 负值→**7**；Q2b bool(带_)→**10**；Q9 char→**11**；Q11 返回 struct→**12**（9 形×4 O 级、stderr 空）；记录：bool match 不写 `_` → E-MATCH-NON-EXHAUSTIVE；String 不能作 match 对象 → E-TYPE-MISMATCH",
+      "新 `miscompile_probes::b15_r30_match_patterns_opt_levels`；`miscompile_probes` 91→**92/92**；探针 `b15r30/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2017→**2018**；矩阵 129 行不变"
     ]
   },
   "rows": [

@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-437（B15-R30，GAP-25/GL-11j 批 76：match 进阶 4 O 级；测试/探针轮；B15 30/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b15-r30-match-patterns-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r30/`（9 `.man` + README）；新 `miscompile_probes::b15_r30_match_patterns_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：Q1 负字面量→21；Q3 返回 tuple→34；Q4 arm 调用→12；Q5 嵌套 match→44；Q6 enum→21；Q7 负值→7；Q2b bool(带_)→10；Q9 char→11；Q11 返回 struct→12。
+- **可用**：负整数字面量模式；match 返回 tuple/struct；arm 调用函数；嵌套 match 表达式；enum 穷尽/带 `_`；char 字面量；bool 带 `_`；`s = match n {...}`（R27 M15=20）；enum 带 `_`（Q10=19）。
+- **不支持/限制**：**bool match 不写 `_` → E-MATCH-NON-EXHAUSTIVE**（「字面量模式必须带 `_ => ...` 兜底（整数/char 无法静态穷尽；bool 也先要求 `_`）」）；**String 不能作 match 对象 → E-TYPE-MISMATCH**（「match 的对象必须是枚举，或整数/bool/char（字面量模式）」）；match 分支体不能是块/return（R27）。
+- **矩阵**：JSON `summary.r147` + MD `批 76`；行数 129 不变；`miscompile_probes` 91→**92/92**；tests 2017→**2018**；evidence OK（131/2022/6/2016/2018）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：未变——success R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R21；failure 保留 R10–R14（BI 漂移）、R35 主 1336f02f（探针缺失；不追溯）、B15-R25/R26 att1（Windows QEMU choco failure；非代码）；in_progress R27/R29/B15-R23/R24/R25-att2/R26-att2/R27/R28/R29；R37/R40/B15-R1/R6/R10/R22 skip。
+- **门**：锁 busy（句柄被占）→ 全量门未跑；不称 clean；B14 0/40、B15 0/30。
+- 状态：**B15 30/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI（R25/R26 att2、R28、R27…）；锁窗口全量门；GL-11j 批 77+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b15r30/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b15-r30-match-patterns-opt-levels-2026-12-29.md`、B15 台账 R30、P-437、21 §672。
+
 ## P-436（B15-R29，GAP-25/GL-11j 批 75：普通函数递归 4 O 级；测试/探针轮；B15 29/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b15-r29-recursion-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r29/`（9 `.man` + README）；新 `miscompile_probes::b15_r29_recursion_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：R1 fact→120；R2 fib→55；R3 gcd→6；R4 sum_to→55；R5 pow→243；R6 ack→9；R7 hanoi→15；R8 互递归→10；R9 递归数组求和→10。
