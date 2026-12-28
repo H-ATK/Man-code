@@ -1,0 +1,12 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pt {
+    x: i64,
+    y: i64
+}
+fn main() i64 {
+    let ps: [Pt; 2] = [Pt(1i64, 2i64), Pt(3i64, 4i64)]
+    return ps[0].x + ps[1].y
+}

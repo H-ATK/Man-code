@@ -202,3 +202,12 @@
 - CI：B14-R1–R4/R8/R9 4/4 success；R10–R14 Windows step13 failure（BI 漂移；保留）；R15–R19 in_progress/queued（R15 修复验证中）；R20 待回填；门：锁 busy → 全量门未跑；不称 clean。
 - 状态：**B14 20/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B14-R21+）：确认 R15–R20 CI；call_once/once_get 前置（Option 决策）或 HIR 检查；SL-2 决策；ISR/CS/#[no_alloc]；锁窗口全量门。
+| B14-R21 | 2026-12-29 | **GAP-25/GL-11j 批 48（数组 `[T; N]` 4 O 级）**：新 `miscompile_probes::b14_r21_array_opt_levels`（归档 `b14r21/` A1–A7+README）——A1 `[3,4,5]` 求和→**12**；A2 a[1]=9→**12**；A3 while usize 下标求和→**10**；A4 `[[1,2],[3,4]]`→**5**；A5 结构体数组→**5**；A6 `[7i64;4]`→**14**；A7 for+`i as usize`→**60**（7 形×4 O 级、stderr 空）；记录：数组字面量/重复/下标读/下标赋值/嵌套/结构体数组/usize 下标均正确；`miscompile_probes` 63→**64/64**；clippy 0；contract-bi PASS；tests 1979→**1980**；evidence OK（129/1984/6/1978/1980）；矩阵 129 行不变（`summary.r119`）；探针 `b14r21/`；**CI 回填：R15 `e60d6bb9` 4/4 success（Windows step13 转绿，修复确认）；R16 `9367a54b` success（新确认）；R17–R20 in_progress；R21 本轮 push 待回填**；锁 busy 全量门未跑；B14 21/40 | miscompile_probes 64/64；clippy 0；contract-bi PASS；tests 1980；evidence OK（129/1984/6/1978/1980）；R-12 11/11（sha `AADCC60594F1B8FA`）；borrow 179 | **CI：R1–R4/R8/R9/R15/R16 4/4 success；R10–R14 Windows step13 failure（BI 漂移；保留）；R17–R20 in_progress；R21 待回填**；全量门未跑（锁 busy） | `b14-r21-array-opt-levels-2026-12-28.md`；`b14r21/` |
+
+## B14-R21（2026-12-29，B14 第二十一轮；GAP-25/GL-11j 批 48；数组 4 O 级）
+- 新 `b14_r21_array_opt_levels`（归档 `b14r21/` A1–A7+README）：A1→**12**；A2→**12**；A3→**10**；A4→**5**；A5→**5**；A6→**14**；A7→**60**（7 形×4 O 级、stderr 空）；`miscompile_probes` 63→**64/64**；clippy 0；contract-bi PASS；tests 1979→**1980**；evidence OK（129/1984/6/1978/1980）；矩阵 129 行不变（`summary.r119`）。
+- 记录：数组字面量/重复 `[v;N]`/下标读/下标赋值/嵌套数组/结构体数组/`usize` 下标（while；for `i as usize`）均正确、4 O 一致。
+- **CI**：**R15 `e60d6bb9` 4/4 success（BI 修复生效；Windows step13 转绿）**；**R16 `9367a54b` completed/success（新确认）**；R17 `e3221cf6`、R18 `177a3da8`、R19 `4a9184ed`、R20 `d77c80d6` in_progress；R21 本轮 push 待回填；R1–R4/R8/R9 4/4 success；R10–R14 failure 保留（BI 漂移，修复前）；B13 终稿产品轮 32/32 success（R9/R35 att2；att1 保留）。
+- 门：锁 busy → 全量门未跑；B14-R21 不称 clean。
+- 状态：**B14 21/40**（连续制 D413）；非 B13/B12/B11/B10/B9；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B14-R22+）：回填 R17–R21 CI；按 Lead 决策处理 Option（once_get 前置）/SL-2，或先做 call_once HIR 检查；ISR/CS/#[no_alloc]；锁窗口全量门。

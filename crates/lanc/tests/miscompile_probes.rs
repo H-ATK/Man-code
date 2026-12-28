@@ -3101,3 +3101,38 @@ fn b14_r13_box_opt_levels() {
     }
     println!("B14_BATCH47_BOX cases={} opt_levels=4", cases.len());
 }
+
+// ---------------------------------------------------------------- B14-R21（GAP-25/GL-11j 批 48）：数组 `[T; N]` 4 O 级——字面量/下标赋值/while usize 下标/嵌套数组/结构体数组/`[v; N]`/for + `i as usize`
+/// B14-R21（B14 第二十一轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 48；数组 4 O 级）**）：
+/// 7 形状×4 O 级、stderr 空（归档 b14r21；exit code=返回值低 8 位）：
+/// A1 `[3,4,5]` 求和→**12**；A2 `[1,2,3]` a[1]=9 → a[1]+a[2]→**12**；A3 `[1,2,3,4]` while usize 下标求和→**10**；
+/// A4 `[[1,2],[3,4]]` → m[0][1]+m[1][0]→**5**；A5 结构体数组 `[Pt(1,2),Pt(3,4)]` → ps[0].x+ps[1].y→**5**；
+/// A6 `[7i64; 4]` → a[0]+a[3]→**14**；A7 `[10,20,30]` for i in 0..3：a[i as usize] 求和→**60**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B14 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b14_r21_array_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b14r21/A1_array_literal_index.man", 12),
+        ("b14r21/A2_array_assign.man", 12),
+        ("b14r21/A3_array_loop.man", 10),
+        ("b14r21/A4_array_nested.man", 5),
+        ("b14r21/A5_array_of_structs.man", 5),
+        ("b14r21/A6_array_repeat.man", 14),
+        ("b14r21/A7_array_sum_via_for.man", 60),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：数组运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B14_BATCH48_ARRAY cases={} opt_levels=4", cases.len());
+}

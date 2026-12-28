@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-387（B14-R21，GAP-25/GL-11j 批 48：数组 `[T; N]` 4 O 级；miscompile 64/64；**CI R15 修复 4/4 success、R16 success**；B14 21/40）
+- **新测试** `miscompile_probes::b14_r21_array_opt_levels`（归档 b14r21）：A1→**12**；A2→**12**；A3→**10**；A4→**5**；A5→**5**；A6→**14**；A7→**60**（7×4 O 级、stderr 空）。
+- **记录**：数组字面量/重复 `[v;N]`/下标读/下标赋值/嵌套数组/结构体数组/`usize` 下标（while `i:usize`；for `i as usize`）均正确、4 O 一致。
+- **计数**：`miscompile_probes` 63→**64/64**；clippy 0；contract-bi PASS；tests 1979→**1980**；evidence OK（129/1984/6/1978/1980）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）；borrow 179；矩阵 129 行不变（`summary.r119`）；探针 `b14r21/`。
+- **CI**：**R15 `e60d6bb9` 4/4 success（BI 单源修复生效；Windows step13 转绿）**；**R16 `9367a54b` completed/success（新确认）**；R17 `e3221cf6`、R18 `177a3da8`、R19 `4a9184ed`、R20 `d77c80d6` in_progress；R21 本轮 push 待回填；R1–R4/R8/R9 4/4 success；R10–R14 failure 保留（BI 漂移，修复前）；B13 终稿产品轮 32/32 success（R9/R35 att2；att1 保留）。
+- **门**：锁 busy（Lead 并行 verify 占锁）→ 全量门未跑；**B14-R21 不称 clean**；task-173/174 已验收；D398 待用户。
+- **状态**：**B14 21/40**（连续制 D413）；非 B13/B12/B11/B10/B9；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **待 Lead/task-147**：Option 语言类型（once_get 前置）；SL-2 强制（P-384）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b14r21/`、`docs/l9.5/b14-r21-array-opt-levels-2026-12-28.md`、B14 台账 R21、P-387、21 §623。
+
 ## P-386（B14-R20，task-147 GL-04c M1：guard 循环体作用域 + SL-6 由 SL-3 覆盖；**test-only**；B14 20/40）
 - **报告** `docs/l9.5/b14-r20-gl04c-m1-loop-scope-sl6-2026-12-28.md`；新 `const_static::gl04c_m1_guard_loop_scope_and_sl6`。
 - **guard 作用域=所在块（循环体）**：`while i<3 { let g = spin_lock(&*L); let v = *g; i += 1 }` → 每轮 release，下轮 acquire 不死锁（exit 0）；`for k in 0..3 { ... acc += v+1 }` → acc=3；R19 `guard_depth` 按块保存/恢复对循环体正确。
