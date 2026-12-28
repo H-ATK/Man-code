@@ -1,3 +1,5 @@
+> **▶ D447（05:32）：Lead 已派新 AI `b20-mainline` 开 B20 R1–R40（GL-11j/GAP-25 批 206+；DSH subagent；无付费）；B19 40/40 已收口（`910f778f`；tests 2148；miscompile 222/222；CI 29 success/8 in_progress/2 queued；clean 0/40）并停手；B20 唯一 core writer；B20 40/40 后停手报 Lead（不自行开 B21）；task-181 verify + task-182 independent 已派；不称 clean；D398 待用户。**
+
 > **▶ D446（05:30）：B19 40/40 终稿 `910f778f` 已验收并收口（tests 2148；miscompile 222/222；CI 29 success/8 in_progress/2 queued；clean 0/40）；B19 已停手；Lead 续派新 AI `b20-mainline` 开 B20 R1–R40（GL-11j/GAP-25 批 206+；brief `b20-handoff-brief-2026-12-29.md`）；不称 clean；无付费。**
 
 > **▶ D441（03:2x）：B18 40/40 收口后 Lead 派新 AI `b19-mainline`（DSH subagent）接 B19 R1–R40（GL-11j/GAP-25 批 167+；unique core writer）；B18 停手；B18 verify/independent（task-178/179）并行；B19 40/40 后停手报 Lead；不称 clean；无付费。**
