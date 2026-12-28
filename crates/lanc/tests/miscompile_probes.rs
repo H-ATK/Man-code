@@ -3363,3 +3363,41 @@ fn b15_r3_result_opt_levels() {
         cases.len()
     );
 }
+
+/// B15-R4（B15 第四轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 55；Box 组合 4 O 级））：
+/// 8 形状×4 O 级、stderr 空（归档 b15r4；exit code=返回值低 8 位）：
+/// H1 Box<Option<i64>> Some(3)→**3**；H2 Option<Box<i64>>→*b→**4**；H3 Box<Result<i64,i64>> Ok(5)→**5**；H4 Vec<Box<i64>> vec_pop→*b→**7**；
+/// H6 Box<Pt>→(*b).x+(*b).y→**5**；H8 Box<[i64;3]>→a[0]+a[2]→**4**；H9 Box<(i64,i64)>→t.0+t.1→**5**；H10 Vec<i64> for 对照→**5**。
+/// 记录：vec_pop 返回元素值（非 Option）；Vec<Box<i64>> vec_get 不支持；Box<Box<Option<i64>>> 移出非 Copy 值不支持。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r4_box_combinations_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r4/H1_box_option.man", 3),
+        ("b15r4/H2_option_box.man", 4),
+        ("b15r4/H3_box_result.man", 5),
+        ("b15r4/H4_vec_box_pop.man", 7),
+        ("b15r4/H6_box_pt.man", 5),
+        ("b15r4/H8_box_array.man", 4),
+        ("b15r4/H9_box_tuple.man", 5),
+        ("b15r4/H10_vec_i64_for.man", 5),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Box 组合运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B15_BATCH55_BOX_COMBINATIONS cases={} opt_levels=4",
+        cases.len()
+    );
+}

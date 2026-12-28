@@ -590,6 +590,10 @@
     "r125": [
       "**B15-R3（R125；GAP-25/GL-11j 批 54：Result 路径与嵌套组合 4 O 级）**：R1 Ok(3)→**3**；R2 Err(9)→**9**；R3 f(4)→Ok(5)→**5**；R4 f(-1)→Err(100)→**100**；R5 Option<Result<i64,i64>> Some(Ok(7))→**7**；R6 Result<Option<i64>,i64> Ok(Some(6))→**6**；R7 Result<Result<i64,i64>,i64> Ok(Err(8))→**8**；R8 R(Result::Ok(5))→**5**；R9 f(2)→Ok(3)→*2→**6**（9 形×4 O 级、stderr 空）；记录：嵌套泛型需内层类型注解（E-INFER-AMBIGUOUS）；未测 owned 载荷",
       "新 `miscompile_probes::b15_r3_result_opt_levels`；`miscompile_probes` 69→**70/70**；探针 `b15r3/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 1993→**1994**；矩阵 129 行不变"
+    ],
+    "r126": [
+      "**B15-R4（R126；GAP-25/GL-11j 批 55：Box 组合 4 O 级）**：H1 Box<Option<i64>> Some(3)→**3**；H2 Option<Box<i64>>→*b→**4**；H3 Box<Result<i64,i64>> Ok(5)→**5**；H4 Vec<Box<i64>> vec_pop→*b→**7**；H6 Box<Pt>→(*b).x+(*b).y→**5**；H8 Box<[i64;3]>→a[0]+a[2]→**4**；H9 Box<(i64,i64)>→t.0+t.1→**5**；H10 Vec<i64> for 对照→**5**（8 形×4 O 级、stderr 空）；记录：vec_pop 返回元素值（非 Option）；Vec<Box<i64>> vec_get 不支持；Box<Box<Option<i64>>> 移出非 Copy 值不支持",
+      "新 `miscompile_probes::b15_r4_box_combinations_opt_levels`；`miscompile_probes` 70→**71/71**；探针 `b15r4/`（8 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 1994→**1995**；矩阵 129 行不变"
     ]
   },
   "rows": [

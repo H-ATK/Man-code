@@ -1,0 +1,12 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pt {
+    x: i64,
+    y: i64
+}
+fn main() i64 {
+    let b: Box<Pt> = box_new(Pt(2i64, 3i64))
+    return (*b).x + (*b).y
+}

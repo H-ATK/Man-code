@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pt {
+    x: i64,
+    y: i64
+}
+fn main() i64 {
+    let mut v: Vec<Box<i64>> = vec_new()
+    vec_push(v, box_new(6i64))
+    vec_push(v, box_new(7i64))
+    let b: Box<i64> = vec_pop(v)
+    return *b
+}
