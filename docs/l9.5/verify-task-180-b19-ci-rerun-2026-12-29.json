@@ -1,0 +1,35 @@
+{
+  "schema": "man-verify-task-180-b19-ci-rerun/v1",
+  "at": "2026-12-29T04:45:00+08:00",
+  "task": "task-180 (verify-release): D444 authorized free att2 rerun of B19-R7 (45c2db47 run 52370982628 linux-full failure: old manc e2e flake end_to_end_functions/end_to_end_for_and_break; cli.rs panic; 3 other jobs success); backfill B19 R10-R18 CI; confirm B18 CI 35 success (R5-R39; R24/R27 att2; R1-R4 Format failure preserved); no signoff/clean/Gate; no paid",
+  "rerun": {
+    "round": "B19-R7", "commit": "45c2db47", "run": 52370982628,
+    "att1": "completed/failure: linux-full job 161986827264, failed step 10 'cargo test --workspace (linux full v1)'; manc cli tests: end_to_end_functions panicked at crates/manc/tests/cli.rs:277:5 and end_to_end_for_and_break panicked at crates/manc/tests/cli.rs:351:5 ('assertion left == right failed: 编译失败'); test result FAILED 17 passed; 2 failed; linux-full audit 2001 passed/2 failed/6 ignored; exit 101; other 3 jobs (windows/ubuntu/arm) success; old manc e2e flake family; R8/R9 same tree (manc diff R7..R8/R9 empty) include R7 probes and were success -> non-code/non-round",
+    "rerun": "POST /repos/H-ATK/Man-code/actions/runs/52370982628/rerun-failed-jobs -> HTTP 201; att2 started 2026-12-28T20:14:12Z",
+    "att2": "completed/success 4/4: linux-full job 162006534372 completed/success; windows 162006621840 / ubuntu 162006628236 / arm 162006537893 success",
+    "conclusion": "att2 success — B19-R7 CI green (att1 linux-full manc e2e flake failure preserved)"
+  },
+  "b19_ci_snapshot": {
+    "at": "04:22 +08", "head": "8f4191fa (B19 20/40 by then)",
+    "R7": "att1 failure -> att2 completed/success 4/4 (att1 preserved)",
+    "R10": "29726902 run 52373592543 att1 completed/success",
+    "R11": "7d1935d5 run 52374034851 att1 completed/success",
+    "R12": "cf0c8452 run 52374213390 att1 in_progress",
+    "R13": "0bbaadef run 52374734744 att1 completed/success",
+    "R14": "d603dc4c run 52374919092 att1 in_progress",
+    "R15": "b2f82c27 run 52375458361 att1 in_progress",
+    "R16": "593f4c53 run 52375665550 att1 in_progress",
+    "R17": "b6ae0b73 run 52376203520 att1 in_progress",
+    "R18": "e0d12ec1 run 52376403994 att1 in_progress",
+    "note": "B19 success 12 rounds (R1-R6, R8-R9, R7-att2, R10, R11, R13); in_progress 6 (R12, R14-R18); B19 continues"
+  },
+  "b18_ci_confirmed": {
+    "success": "35 rounds: R5-R39 (R5-R26 incl R24 att2; R27 att2; R28-R39); R35-R39 newly confirmed completed/success (runs 52363406248/52363767312/52364215680/52364664003/52365089373)",
+    "failure_preserved": "R1-R4 Format failure; R24/R27 att1 failures (att2 success)",
+    "R40": "docs-only no run",
+    "note": "B18 35 success confirmed; clean 0/40 unchanged; B18 non-B17/B9"
+  },
+  "verdict": {"task_180": "D444 rerun executed: B19-R7 att1 linux-full manc e2e flake (2 tests; cli.rs 277/351; 2001 passed/2 failed) -> rerun-failed-jobs HTTP 201 -> att2 completed/success 4/4; B19 R10/R11/R13 att1 success, R12/R14-R18 in_progress; B18 CI 35 success (R5-R39) confirmed, R1-R4 Format failure preserved; no signoff/clean/Gate; no paid; public repo standard runners", "clean": false, "signoff": false},
+  "residuals": ["B19 R12/R14-R18 in_progress at 04:22 snapshot; B19 continues (R19+); B19 clean unproven", "B19-R7 att2 success (att1 failure preserved); B18 35 success; R1-R4 Format failure preserved; R24/R27 att1 failure preserved (att2 success)", "no lock taken; B19 WIP untouched; no paid"],
+  "evidence": {"docs": ["docs/l9.5/verify-task-180-b19-ci-rerun-2026-12-29.md", "docs/l9.5/verify-task-180-b19-ci-rerun-2026-12-29.json"], "archive": "Man大文件/task-180-b19-ci-rerun-2026-12-29/"}
+}
