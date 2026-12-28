@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-369（B14-R3，GAP-25/GL-11j 批 43：HashMap 综合/边界 7 形状×4 O 级；miscompile 59/59；B14 3/40；CI B14-R1/R2 in_progress；锁 busy 全量门未跑）
+- **新测试** `miscompile_probes::b14_r3_hashmap_combined_opt_levels`（归档 b14r3）：N1 entries 乘积和→**44**；N2 with_capacity(10)/capacity→**4**；N3 remove 全部+复插→**90**；N4 覆盖 len 不变→**31**；N5 clear 保留容量→**7**；N6 entries len==len→**44**；N7 get_or_insert after remove→**200**（7×4 O 级、stderr 空）。
+- **记录**：with_capacity(10) → capacity>=10；clear 保留容量（c1==c2）；remove 全部后 len 0 可复插；entries 长度==len；remove 后 get_or_insert 重新按 default 插入。
+- **计数**：`miscompile_probes` 58→**59/59**；clippy 0；tests 1965→**1966**；evidence OK（129/1970/6/1964/1966）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）；borrow 179；矩阵 129 行不变（`summary.r114`）；探针 `b14r3/`。
+- **CI**：B14-R1 `ac5ed915` in_progress att1；B14-R2 `bb44c460` in_progress att1；B14-R3 本轮 push 待回填；B13 终稿产品轮 32/32 success（R9/R35 att2；att1 保留）。
+- **门**：锁 busy（Lead 并行 task-170 verify 占锁）→ 全量门未跑；**B14-R3 不称 clean**；task-170 verify running；D398 待用户；不关 GL-01/GL-10。
+- **状态**：**B14 3/40**（连续制 D413）；非 B13/B12/B11/B10/B9；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28/40、B11 6/40、B12 1/40 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b14r3/`、`docs/l9.5/b14-r3-hashmap-combined-opt-levels-2026-12-28.md`、B14 台账 R3、P-369、21 §605。
+
 ## P-368（B14-R2，GAP-25/GL-11j 批 42：HashMap 进阶 7 形状×4 O 级；miscompile 58/58；B14 2/40；CI B14-R1 in_progress；锁 busy 全量门未跑）
 - **新测试** `miscompile_probes::b14_r2_hashmap_advanced_opt_levels`（归档 b14r2）：K1 keys/values 和→**66**；K2 `Holder(hashmap_new())` struct 持有→**75**；K3 `take(make())` 返回/按值传参→**70**；K4 200 键增长→**200**；K5 try_reserve/reserve→**110**；K6 循环内自动 Drop→**30**；K7 负键/大键→**62**（7×4 O 级、stderr 空）。
 - **记录（v1 语法边界）**：**结构体命名域字面量 `Holder { m: ... }` 表达式位 → E-PARSE-EXPR**；**位置式 `Holder(hashmap_new())` 可**；`hashmap_keys`/`hashmap_values` 快照 for 可；HashMap 返回/按值传参/自动 Drop/负键大键/try_reserve+reserve 可。

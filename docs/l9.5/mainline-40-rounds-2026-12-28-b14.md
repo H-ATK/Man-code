@@ -26,3 +26,12 @@
 - 门：**锁 busy（Lead 并行 task-170 verify 占锁）→ 全量门未跑；B14-R2 不称 clean**；Lead D419 `87dd7ec0` 确认 B14 启动 1/40；task-170 verify running；D398 待用户；不关 GL-01/GL-10。
 - 状态：**B14 2/40**（连续制 D413）；非 B13/B12/B11/B10/B9；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B14-R3+）：GL-11j 批 43（HashMap 综合/边界）→ 锁窗口全量门 → GAP-07/GL-04d → GL-04c M1（task-147；3 spikes）→ GL-11j；GAP-03 余；GL-04a。
+| B14-R3 | 2026-12-28 | **GAP-25/GL-11j 批 43（HashMap 综合/边界 4 O 级）**：新 `miscompile_probes::b14_r3_hashmap_combined_opt_levels`——N1 entries 乘积和→**44**；N2 with_capacity/capacity→**4**；N3 remove 全部+复插→**90**；N4 覆盖 len 不变→**31**；N5 clear 保留容量→**7**；N6 entries==len→**44**；N7 get_or_insert after remove→**200**（7 形×4 O 级、stderr 空）；`miscompile_probes` 58→**59/59**；clippy 0；tests 1965→**1966**；evidence OK（129/1970/6/1964/1966）；矩阵 129 行不变（`summary.r114`）；探针 `b14r3/`；**锁 busy（task-170 verify）→ 全量门未跑**；**CI：B14-R1 ac5ed915 in_progress、B14-R2 bb44c460 in_progress；B14-R3 本轮 push 待回填**；B14 3/40 | miscompile_probes 59/59；clippy 0；tests 1966；evidence OK（129/1970/6/1964/1966）；R-12 11/11（sha `AADCC60594F1B8FA`）；borrow 179 | **CI：B14-R1/R2 in_progress；B14-R3 待回填**；全量门未跑（锁 busy） | `b14-r3-hashmap-combined-opt-levels-2026-12-28.md`；`b14r3/` |
+
+## B14-R3（2026-12-28，B14 第三轮；GAP-25/GL-11j 批 43；HashMap 综合/边界 4 O 级）
+- 新 `b14_r3_hashmap_combined_opt_levels`（归档 `b14r3/` N1–N7 + README）：N1→**44**；N2→**4**；N3→**90**；N4→**31**；N5→**7**；N6→**44**；N7→**200**（7 形×4 O 级、stderr 空）；`miscompile_probes` 58→**59/59**；clippy 0；tests 1965→**1966**；evidence OK（129/1970/6/1964/1966）；矩阵 129 行不变（`summary.r114`）；borrow 179。
+- 记录：with_capacity(10) → capacity>=10；clear 保留容量（c1==c2）；remove 全部后 len 0 可复插；entries 长度==len；remove 后 get_or_insert 重新按 default 插入。
+- CI：B14-R1 `ac5ed915` in_progress att1；B14-R2 `bb44c460` in_progress att1；B14-R3 本轮 push 待回填；B13 终稿产品轮 32/32 success（R9/R35 att2；att1 保留）。
+- 门：锁 busy（Lead 并行 task-170 verify 占锁）→ 全量门未跑；B14-R3 不称 clean；task-170 verify running；D398 待用户；不关 GL-01/GL-10。
+- 状态：**B14 3/40**（连续制 D413）；非 B13/B12/B11/B10/B9；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B14-R4+）：GL-11j 批 44（HashMap 收尾/边界）→ 锁窗口全量门 → GAP-07/GL-04d → GL-04c M1（task-147；3 spikes）→ GL-11j；GAP-03 余；GL-04a。

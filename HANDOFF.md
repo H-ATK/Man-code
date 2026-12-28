@@ -1,5 +1,5 @@
 > **▶ 已恢复（2026-12-28 11:54 用户：“主线ai去跑主线了。能并行的直接开。”；D416）**：暂停解除；主线外部已去跑（11:54 HEAD 15324e4e；B14 R1 未落）；Lead 并行 task-170/171/172；**goal 仍 paused（需用户恢复）**；不代写 core；无付费。
-> **▶ B14 进行中（2026-12-28；mainline；连续制 D413）：B14 2/40。** B14-R1 `ac5ed915`：批 41 HashMap 基础 4 O（b14r1；57/57；1964）；**B14-R2**：批 42 HashMap 进阶 7 形×4 O（b14r2；58/58；tests 1965；evidence 129/1969/6/1963/1965；报告 `docs/l9.5/b14-r2-hashmap-advanced-opt-levels-2026-12-28.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-28-b14.md`）；**锁 busy（task-170 verify）→ 全量门未跑；不称 clean**；CI：B14-R1 in_progress、R2 待回填；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28/B11 6/B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-07 F1；GL-04a/GL-04c 未完成；Gate-L NOT_PASSED；1.0 未完成；D398 待用户；无付费。
+> **▶ B14 进行中（2026-12-28；mainline；连续制 D413）：B14 3/40。** R1 `ac5ed915` 批 41 HashMap 基础（57/57；1964）；R2 `bb44c460` 批 42 进阶（58/58；1965）；**R3** 批 43 综合/边界（b14r3；**59/59**；tests **1966**；evidence 129/1970/6/1964/1966；报告 `docs/l9.5/b14-r3-hashmap-combined-opt-levels-2026-12-28.md`；台账 `mainline-40-rounds-2026-12-28-b14.md`）；**锁 busy（task-170 verify）→ 全量门未跑；不称 clean**；CI R1/R2 in_progress、R3 待回填；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28/B11 6/B12 1 停；B9 clean 36/40；IR-83 OPEN；GL-07 F1；GL-04a/GL-04c 未完成；Gate-L NOT_PASSED；1.0 未完成；D398 待用户；无付费。
 >
 # HANDOFF — 当前状态（2026-12-28 12:04；B14 1/40 进行中，连续制）
 

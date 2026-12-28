@@ -1,0 +1,17 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut m: HashMap<i64, i64> = hashmap_new()
+    hashmap_insert(m, 1i64, 10i64)
+    hashmap_insert(m, 2i64, 20i64)
+    hashmap_insert(m, 3i64, 30i64)
+    if !hashmap_remove(m, 1i64) { return 1i64 }
+    if !hashmap_remove(m, 2i64) { return 2i64 }
+    if !hashmap_remove(m, 3i64) { return 3i64 }
+    if hashmap_len(m) != 0usize { return 4i64 }
+    hashmap_insert(m, 9i64, 90i64)
+    if hashmap_len(m) != 1usize { return 5i64 }
+    return hashmap_get(m, 9i64)
+}

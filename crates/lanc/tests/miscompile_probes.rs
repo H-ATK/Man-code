@@ -2916,3 +2916,41 @@ fn b14_r2_hashmap_advanced_opt_levels() {
         cases.len()
     );
 }
+
+// ---------------------------------------------------------------- B14-R3（GAP-25/GL-11j 批 43）：HashMap 综合/边界 4 O 级——entries 乘积和、with_capacity/capacity、remove 全部+复插、覆盖 len、clear 保留容量、entries==len、get_or_insert after remove
+/// B14-R3（B14 第三轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 43；HashMap 综合/边界 4 O 级）**）：
+/// 7 形状×4 O 级、stderr 空（归档 b14r3；exit code=返回值低 8 位）：N1 `for (k,v) in hashmap_entries(m)`；acc+=k*v（(1,2),(3,4),(5,6)）→**44**；
+/// N2 `hashmap_with_capacity(10)`；len 0；capacity>=10；插 10 键 len 10→**4**；N3 insert 1,2,3；逐个 remove；len 0；insert(9,90)；len 1；get(9)→**90**；
+/// N4 insert(1,1),(1,2),(1,3)；len 1；get(1)*10+len→**31**；N5 with_capacity(8)；insert 2；c1；clear；c2==c1；len 0→**7**；
+/// N6 4 键；`vec_len(hashmap_entries(m))*10+hashmap_len(m)`→**44**；N7 get_or_insert(2,20)；remove(2)；get_or_insert(2,200)→**200**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B14 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b14_r3_hashmap_combined_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b14r3/N1_entries_product_sum.man", 44),
+        ("b14r3/N2_with_capacity.man", 4),
+        ("b14r3/N3_remove_all_reinsert.man", 90),
+        ("b14r3/N4_overwrite_len.man", 31),
+        ("b14r3/N5_clear_capacity_kept.man", 7),
+        ("b14r3/N6_entries_len_consistency.man", 44),
+        ("b14r3/N7_get_or_insert_after_remove.man", 200),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：HashMap 综合/边界运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B14_BATCH43_HASHMAP_COMBINED cases={} opt_levels=4",
+        cases.len()
+    );
+}
