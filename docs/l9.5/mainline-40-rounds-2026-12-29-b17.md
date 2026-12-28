@@ -296,3 +296,13 @@
 - 状态：**B17 29/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - **⚠ 未决**：P-462 缺陷候选待 Lead 定级/归族；未新开 IR/P0、未修复。
 - 下一步（B17-R30+）：等 Lead 对 P-462 定级；回填 CI（R18–R29）；锁窗口全量门；GL-11j 批 119+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。
+| B17-R30 | 2026-12-29 | **GAP-25/GL-11j 批 119：enum 携带 String/Vec/struct/tuple 载荷 4 O 级**：`b17-r30-enum-payload-opt-levels-2026-12-29.md`——新探针 `b17r30/`（9 `.man` + README）+ 新 `miscompile_probes::b17_r30_enum_payload_opt_levels`：E1→3；E2→12；E3→14；E4→34；E5→5；E6→14；E7→56；E8→4；E9→25（9 形×4 O 级、stderr 空）；记录：enum 载荷 String/Vec<i64>/struct/tuple/多字段、match 移出载荷、match 返回 String、enum 作 struct 字段/返回值可用；限制：Vec<Val> for-in → E-UNSUPPORTED（非 Copy）；for &v + match *x → E-MOVE-OUT-OF-REF；嵌套模式 Option::Some(Val::N(n)) → E-PARSE-TOKEN；match 臂 `{}` 块 → E-PARSE-EXPR；矩阵 JSON `summary.r190` + MD 批 119；行数 129 不变；`miscompile_probes` 134→**135/135**；tests 2060→**2061**；evidence OK（131/2065/6/2059/2061）；clippy 0；contract-bi PASS；**CI：无新完成结果（B17 success 16 轮 R1/R3/R5/R6/R7/R8/R9/R10/R11-att2/R12-att2/R13/R14/R15/R16/R17/R18；B17-R19–R29 in_progress）**；锁 busy 全量门未跑；B17 30/40 | miscompile 135/135；clippy 0；tests 2061；evidence 131/2065/6/2059/2061；borrow 179；矩阵 129；R-12 11/11 | **CI：B17 success 16 轮；B17-R11/R12 att1 failure 保留；B16 6/6 success；B15 success 33 轮；R25–27 att1 failure 保留；B17-R19–R29 in_progress**；全量门未跑 | `b17-r30-enum-payload-opt-levels-2026-12-29.md`；`b17r30/` |
+
+## B17-R30（2026-12-29，B17 第三十轮；GAP-25/GL-11j 批 119：enum 复杂载荷 4 O 级）
+- 报告 `b17-r30-enum-payload-opt-levels-2026-12-29.md`；探针 `b17r30/`（9 `.man` + README）；新 `miscompile_probes::b17_r30_enum_payload_opt_levels`（9 形：3/12/14/34/5/14/56/4/25；4 O 级 stderr 空）。
+- 可用：enum 载荷 String/Vec<i64>/struct/tuple/多字段；match 移出载荷；match 返回 String；enum 作 struct 字段/函数返回值。**限制**：Vec<Val> for-in → E-UNSUPPORTED（非 Copy）；for &v + match *x → E-MOVE-OUT-OF-REF；嵌套模式 → E-PARSE-TOKEN；match 臂 `{}` 块 → E-PARSE-EXPR。
+- 矩阵 JSON r190 + MD 批119；行数 129 不变；`miscompile_probes` 134→**135/135**；tests **2061**；evidence OK（131/2065/6/2059/2061）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- CI：无新完成结果；B17 success 16 轮；B17-R19–R29 in_progress。
+- 状态：**B17 30/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462 缺陷候选待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步（B17-R31+）：等 Lead 对 P-462 定级；回填 CI（R19–R30）；锁窗口全量门；GL-11j 批 120+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。

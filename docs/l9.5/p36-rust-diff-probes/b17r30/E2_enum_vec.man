@@ -1,0 +1,35 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pt {
+    x: i64,
+    y: i64
+}
+enum Val {
+    N(i64),
+    S(String),
+    V(Vec<i64>)
+}
+enum EP {
+    P(Pt),
+    Z
+}
+enum Pair {
+    Two(String, String),
+    One(i64)
+}
+struct Holder {
+    v: Val
+}
+fn main() i64 {
+    let mut w: Vec<i64> = vec_new()
+    vec_push(w, 1i64)
+    vec_push(w, 2i64)
+    let v: Val = Val::V(w)
+    return match v {
+        Val::N(n) => n,
+        Val::S(s) => string_len(s) as i64,
+        Val::V(x) => vec_len(x) as i64 + 10i64,
+    }
+}

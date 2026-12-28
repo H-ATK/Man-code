@@ -1,0 +1,35 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pt {
+    x: i64,
+    y: i64
+}
+enum Val {
+    N(i64),
+    S(String),
+    V(Vec<i64>)
+}
+enum EP {
+    P(Pt),
+    T((i64, i64)),
+    Z
+}
+enum Q {
+    A(i64, i64),
+    B(i64)
+}
+enum Mix {
+    M(i64, String),
+    K(i64)
+}
+fn main() i64 {
+    let v: Val = Val::S(string_from("abcd"))
+    let s: String = match v {
+        Val::N(n) => string_from("x"),
+        Val::S(t) => t,
+        Val::V(w) => string_from("y"),
+    }
+    return string_len(s) as i64
+}

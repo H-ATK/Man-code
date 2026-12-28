@@ -846,6 +846,10 @@
     "r189": [
       "**B17-R29（R189；GAP-25/GL-11j 批 118：`str_*` 搜索/裁剪 4 O 级）**：F1 `str_find`→**6**；F2 `str_rfind`→**3**；F3 `str_contains`→**1**；F4 `str_starts_with`→**1**；F5 `str_ends_with`→**1**；F6 未找到 -1→**9**；F8 find/rfind→**14**；F9 `str_trim`+`str_eq`→**1**；F10 `!str_contains`→**5**（9 形×4 O 级、stderr 空）；记录：str_find（未找到 -1）、str_rfind、str_contains、str_starts_with、str_ends_with、str_trim、str_eq 可用；限制：`str_len` 不存在 → E-RESOLVE-UNDEFINED",
       "新 `miscompile_probes::b17_r29_str_search_trim_opt_levels`；`miscompile_probes` 133→**134/134**；探针 `b17r29/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2059→**2060**；矩阵 129 行不变"
+    ],
+    "r190": [
+      "**B17-R30（R190；GAP-25/GL-11j 批 119：enum 复杂载荷 4 O 级）**：E1 `Val::S(\"abc\")`→**3**；E2 `Val::V([1,2])`→**12**；E3 `Val::N(7)`→**14**；E4 `EP::P(Pt)`→**34**；E5 `Pair::Two(\"abc\",\"de\")`→**5**；E6 struct 持 `Val::S`→**14**；E7 `EP::T((5,6))`→**56**；E8 match 返回 String→**4**；E9 `Mix::M(2,\"hello\")`→**25**（9 形×4 O 级、stderr 空）；记录：enum 载荷 String/Vec<i64>/struct/tuple/多字段、match 移出载荷、match 返回 String、enum 作 struct 字段/返回值可用；限制：Vec<Val> for-in → E-UNSUPPORTED（非 Copy）；for &v + match *x → E-MOVE-OUT-OF-REF；嵌套模式 Option::Some(Val::N(n)) → E-PARSE-TOKEN；match 臂 `{}` 块 → E-PARSE-EXPR",
+      "新 `miscompile_probes::b17_r30_enum_payload_opt_levels`；`miscompile_probes` 134→**135/135**；探针 `b17r30/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2060→**2061**；矩阵 129 行不变"
     ]
   },
   "rows": [

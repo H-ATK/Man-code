@@ -5857,3 +5857,45 @@ fn b17_r29_str_search_trim_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R30（B17 第三十轮；GAP-25/GL-11j 错编译检测体系化（批 119；enum 复杂载荷 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r30；exit code=返回值低 8 位）：
+/// E1 `Val::S("abc")`→**3**；E2 `Val::V([1,2])`→**12**；E3 `Val::N(7)`→**14**；E4 `EP::P(Pt)`→**34**；
+/// E5 `Pair::Two("abc","de")`→**5**；E6 struct 持 `Val::S`→**14**；E7 `EP::T((5,6))`→**56**；
+/// E8 match 返回 String→**4**；E9 `Mix::M(2,"hello")`→**25**。
+/// 记录：enum 载荷 String/Vec<i64>/struct/tuple/多字段、match 移出载荷、match 返回 String、enum 作 struct 字段/返回值可用；
+/// 限制：Vec<Val> for-in → E-UNSUPPORTED（非 Copy）；for &v + match *x → E-MOVE-OUT-OF-REF；
+/// 嵌套模式 Option::Some(Val::N(n)) → E-PARSE-TOKEN；match 臂 `{}` 块 → E-PARSE-EXPR。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r30_enum_payload_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r30/E1_enum_string.man", 3),
+        ("b17r30/E2_enum_vec.man", 12),
+        ("b17r30/E3_enum_n.man", 14),
+        ("b17r30/E4_enum_struct.man", 34),
+        ("b17r30/E5_pair_strings.man", 5),
+        ("b17r30/E6_holder_val.man", 14),
+        ("b17r30/E7_ep_tuple.man", 56),
+        ("b17r30/E8_match_string_ret.man", 4),
+        ("b17r30/E9_mix.man", 25),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：enum 复杂载荷运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH119_ENUM_PAYLOAD cases={} opt_levels=4",
+        cases.len()
+    );
+}

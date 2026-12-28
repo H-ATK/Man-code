@@ -1,0 +1,33 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pt {
+    x: i64,
+    y: i64
+}
+enum Val {
+    N(i64),
+    S(String),
+    V(Vec<i64>)
+}
+enum EP {
+    P(Pt),
+    T((i64, i64)),
+    Z
+}
+enum Q {
+    A(i64, i64),
+    B(i64)
+}
+enum Mix {
+    M(i64, String),
+    K(i64)
+}
+fn main() i64 {
+    let m: Mix = Mix::M(2i64, string_from("hello"))
+    return match m {
+        Mix::M(k, s) => k * 10i64 + (string_len(s) as i64),
+        Mix::K(k) => k,
+    }
+}
