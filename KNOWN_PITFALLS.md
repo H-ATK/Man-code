@@ -202,6 +202,17 @@
 - **B18 进度**：**B18 4/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r4/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r4-string-ownership-opt-levels-2026-12-29.md`、B18 台账 R4、P-496、21 §731。
 
+## P-497（B18-R5，GAP-25/GL-11j 批 132：Option/Result 组合 + `?` 链 4 O 级；B18 5/40）
+- **报告** `docs/l9.5/b18-r5-option-result-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b18r5/`（9 `.man` + README）；新 `miscompile_probes::b18_r5_option_result_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：R1→71；R2→5；R3→14；R4→46；R5→53；R6→92；R7→4；R8→41；R9→19。
+- **可用**：`Option::Some`/`Option::None` + match；`Result::Ok`/`Result::Err` + `?`（链式/循环内/Err 提前返回）；`Result<Option<i64>, i64>` 两层 match；struct 字段 `Option<i64>`；`Vec<Option<i64>>` for-in + `sum = sum + match o {…}`；`?` 在 `while` 循环内提前返回。
+- **注意**：直接 `Result::Ok(Option::Some(5i64))` 嵌套构造 → **E-INFER-AMBIGUOUS**（「无法推断 `Option` 的实例：需要类型上下文」）；先 `let o: Option<i64> = Option::Some(5i64)` 再 `Result::Ok(o)` 可用；`?` 仅可用于返回 Result 的函数（旧已知）；match 臂为表达式；带 `{}` 块语句的臂不支持（旧已知）。
+- **矩阵**：JSON `summary.r203` + MD `批 132`；行数 129 不变；`miscompile_probes` **149/149**（148→149）；tests 2074→**2075**；evidence OK（131/2079/6/2073/2075）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 01:03–01:07）**：**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；R2/R4 无独立 run；R40 docs-only skip；clean 仍 0/40（全量门未跑）。**B18**：R1 `2ca02c61`（52340172970）、R2 `8f55245b`（52340950975）→ **failure @ Format 步**（`cargo fmt --check`；Linux-full success；Tests/Clippy 未跑；非代码/P0）；**根因**：B18 新测试尾部 `println!` 单行未按 rustfmt 展开；**已 `cargo fmt` 修复（`cargo fmt --check` 0；随 R5 提交）**；R3 `ed81dbd9`、R4 `df58ffb7` in_progress（预期同 Format 失败）；R5 提交后 queued。B16 6/6 success；B15 success 33 轮。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B18 不重开 P0/IR。
+- **B18 进度**：**B18 5/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r5/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r5-option-result-opt-levels-2026-12-29.md`、B18 台账 R5、P-497、21 §732。
+
 ## P-492（B17-R40 终稿，2026-12-29：**B17 40/40 收口**；GL-11j 批 90–127 + P-462 修复；停手交 Lead、不自动开 B18）
 - **终稿** `docs/l9.5/b17-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b17.md`（R1–R40）。
 - **B17 实绩**：R1–R40（38 批测轮 批 90–127 + R35 P-462 修复 + R40 终稿）；探针 **39 入套件目录 / 349 `.man` + 39 README**（b17r1–b17r34、b17r35-p462 7、b17r36–b17r39）+ 归档 b17r9-defect（2）；`miscompile_probes` 105→**144/144**（+39 个 b17 `#[test]`）；tests 2031→**2070**；矩阵 summary 数字键 125→**163**（r161–r198）/MD 批 72→**110**（批 90–127）；行 **129 不变**；evidence 131/2074/6/2068/2070；P-454…P-491 + P-492；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。

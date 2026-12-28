@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn f(x: i64) Result<i64, i64> {
+    return Result::Ok(x * 3i64)
+}
+fn chain() Result<i64, i64> {
+    let a: i64 = f(2i64)?
+    let b: i64 = f(a)?
+    return Result::Ok(b + 1i64)
+}
+fn main() i64 {
+    let r: Result<i64, i64> = chain()
+    return match r {
+        Result::Ok(x) => x,
+        Result::Err(e) => e,
+    }
+}

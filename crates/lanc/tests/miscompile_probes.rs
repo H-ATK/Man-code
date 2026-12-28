@@ -6289,7 +6289,10 @@ fn b18_r1_vec_sort_search_opt_levels() {
             );
         }
     }
-    println!("B18_BATCH128_VEC_SORT_SEARCH cases={} opt_levels=4", cases.len());
+    println!(
+        "B18_BATCH128_VEC_SORT_SEARCH cases={} opt_levels=4",
+        cases.len()
+    );
 }
 
 /// B18-R2（B18 第二轮；GAP-25/GL-11j 错编译检测体系化（批 129；Vec 插入/删除/扩展/drain/clear/pop 4 O 级））：
@@ -6328,7 +6331,10 @@ fn b18_r2_vec_insert_drain_opt_levels() {
             );
         }
     }
-    println!("B18_BATCH129_VEC_INSERT_DRAIN cases={} opt_levels=4", cases.len());
+    println!(
+        "B18_BATCH129_VEC_INSERT_DRAIN cases={} opt_levels=4",
+        cases.len()
+    );
 }
 
 /// B18-R3（B18 第三轮；GAP-25/GL-11j 错编译检测体系化（批 130；HashMap values/capacity/with_capacity/clear/reserve/shrink 4 O 级））：
@@ -6367,7 +6373,10 @@ fn b18_r3_hashmap_capacity_opt_levels() {
             );
         }
     }
-    println!("B18_BATCH130_HASHMAP_CAPACITY cases={} opt_levels=4", cases.len());
+    println!(
+        "B18_BATCH130_HASHMAP_CAPACITY cases={} opt_levels=4",
+        cases.len()
+    );
 }
 
 /// B18-R4（B18 第四轮；GAP-25/GL-11j 错编译检测体系化（批 131；String 比较/替换/所有权/显式释放 4 O 级））：
@@ -6405,5 +6414,49 @@ fn b18_r4_string_ownership_opt_levels() {
             );
         }
     }
-    println!("B18_BATCH131_STRING_OWNERSHIP cases={} opt_levels=4", cases.len());
+    println!(
+        "B18_BATCH131_STRING_OWNERSHIP cases={} opt_levels=4",
+        cases.len()
+    );
+}
+
+/// B18-R5（B18 第五轮；GAP-25/GL-11j 错编译检测体系化（批 132；Option/Result 组合 + `?` 链 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r5；exit code=返回值低 8 位）：
+/// R1 Some match→**71**；R2 None→**5**；R3 `?` 两步链→**14**；R4 Err 提前返回 42 + Ok 路径 4→**46**；
+/// R5 嵌套 `Result<Option<i64>,i64>` 两层 match→**53**；R6 struct 持 Option→**92**；R7 循环内 `?` 传播 Err(4)→**4**；
+/// R8 `Vec<Option<i64>>` 统计→**41**；R9 嵌套 `?`→**19**。
+/// 记录：`Option::Some/None` + match；`Result::Ok/Err` + `?`（链式/循环内/Err 提前返回）；`Result<Option<i64>, i64>` 可用；
+/// 限制：直接 `Result::Ok(Option::Some(5))` 嵌套构造 → **E-INFER-AMBIGUOUS**（先 `let o: Option<i64> = Option::Some(5)` 再 `Result::Ok(o)` 可用）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r5_option_result_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r5/R1_some_match.man", 71),
+        ("b18r5/R2_none_match.man", 5),
+        ("b18r5/R3_result_try_chain.man", 14),
+        ("b18r5/R4_err_propagate.man", 46),
+        ("b18r5/R5_nested_option_result.man", 53),
+        ("b18r5/R6_option_in_struct.man", 92),
+        ("b18r5/R7_try_in_loop.man", 4),
+        ("b18r5/R8_vec_option.man", 41),
+        ("b18r5/R9_nested_try.man", 19),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Option/Result 组合运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B18_BATCH132_OPTION_RESULT cases={} opt_levels=4",
+        cases.len()
+    );
 }

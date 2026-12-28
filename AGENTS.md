@@ -1,4 +1,4 @@
-> **▶ B18 进行中（2026-12-29；Lead D431 派 DSH subagent `b18-mainline` 为唯一 core writer；接 B17 40/40）：B18 4/40（R4 批 131 String 比较/替换/所有权/move/unsafe string_free；tests 2074；miscompile 148/148；探针 43 目录/385 `.man`）；B17 40/40 收口 `cfc68bc3`（clean 0/40）；**CI：B17 37/37 runs 全绿（att1 R11/R12/R22 保留）；B17 clean 仍 0/40；B18-R1/R2/R3 in_progress；B18-R4 提交后 queued**；B18 40/40 后停手报 Lead（不自行开 B19）；无付费；不称 clean。**
+> **▶ B18 进行中（2026-12-29；Lead D431 派 DSH subagent `b18-mainline` 为唯一 core writer；接 B17 40/40）：B18 5/40（R5 批 132 Option/Result 组合 + `?` 链；tests 2075；miscompile 149/149；探针 44 目录/394 `.man`）；B17 40/40 收口 `cfc68bc3`（clean 0/40）；**CI：B18-R1/R2 failure=Format 步（cargo fmt --check；非代码）→ 已 cargo fmt（R5）；B18-R3/R4 in_progress；B17 37/37 runs 全绿、clean 仍 0/40；B18 0/5 clean**；B18 40/40 后停手报 Lead（不自行开 B19）；无付费；不称 clean。**
 >
 > **▶ D431（00:32）：B17 40/40 终稿 `cfc68bc3` 已验收并收口（D430；clean 0/40；tests 2070；miscompile 144/144；CI 28 success/9 in_progress；P-462 修复 R35 待独立复核）；Lead 已派新 AI `b18-mainline`（DSH subagent；deepseek-official；无付费）开 B18 R1–R40（GL-11j/GAP-25 批 128+）；B17 停手、唯一 core writer；B18 40/40 后停手报 Lead；自动检查已删；watcher goal paused；无付费。**
 >

@@ -1,0 +1,11 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let o: Option<i64> = Option::Some(7i64)
+    return match o {
+        Option::Some(x) => x * 10i64 + 1i64,
+        Option::None => 0i64,
+    }
+}

@@ -1,0 +1,23 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut v: Vec<Option<i64>> = vec_new()
+    vec_push(v, Option::Some(1i64))
+    vec_push(v, Option::None)
+    vec_push(v, Option::Some(3i64))
+    let mut sum: i64 = 0i64
+    let mut nones: i64 = 0i64
+    for o in v {
+        sum = sum + match o {
+            Option::Some(x) => x,
+            Option::None => 0i64,
+        }
+        nones = nones + match o {
+            Option::Some(x) => 0i64,
+            Option::None => 1i64,
+        }
+    }
+    return sum * 10i64 + nones
+}
