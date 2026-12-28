@@ -8394,3 +8394,40 @@ fn b19_r15_bst_ordered_set_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R16（B19 第十六轮；GAP-25/GL-11j 错编译检测体系化（批 182；数学与组合计数（素数筛/杨辉三角/组合数/卡特兰数/欧拉函数/模逆/约数个数/完美数分类/阶乘尾零） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r16；exit code=返回值低 8 位）：
+/// N1 `素数筛 ≤50 → 15 个素数、最大 47 → 197`→**197**；N2 `杨辉三角第 6 行 [1,6,15,20,15,6,1] 和 → 64`→**64**；N3 `组合数 C(6,2)=15、C(7,3)=35 → 185`→**185**；N4 `卡特兰数 C4=14、C3=5 → 145`→**145**；N5 `欧拉 φ(36)=12、φ(30)=8 → 128`→**128**；N6 `模逆 inv(3,7)=5、inv(7,15)=13 → 63`→**63**；N7 `约数个数 d(36)=9、d(60)=12 → 102`→**102**；N8 `完美/过剩/不足分类 [6,28,12,8] → 完美 2、过剩 1、不足 1 → 211`→**211**；N9 `阶乘尾零：100! → 24、25! → 6 → 246`→**246**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r16_number_theory_counting_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r16/N1_sieve_primes.man", 197),
+        ("b19r16/N2_pascal_triangle.man", 64),
+        ("b19r16/N3_combinations.man", 185),
+        ("b19r16/N4_catalan.man", 145),
+        ("b19r16/N5_euler_phi.man", 128),
+        ("b19r16/N6_mod_inverse.man", 63),
+        ("b19r16/N7_divisor_count.man", 102),
+        ("b19r16/N8_perfect_abundant.man", 211),
+        ("b19r16/N9_factorial_zeros.man", 246),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：数学与组合计数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH182_NUMBER_THEORY_COUNTING cases={} opt_levels=4",
+        cases.len()
+    );
+}

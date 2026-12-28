@@ -1,0 +1,34 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn sigma(n: i64) i64 {
+    let mut s: i64 = 0i64
+    let mut i: i64 = 1i64
+    while i <= n {
+        if n % i == 0i64 {
+            s = s + i
+        }
+        i = i + 1i64
+    }
+    return s
+}
+fn main() i64 {
+    let nums: [i64; 4] = [6i64, 28i64, 12i64, 8i64]
+    let mut perfect: i64 = 0i64
+    let mut abundant: i64 = 0i64
+    let mut deficient: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 4usize {
+        let s: i64 = sigma(nums[i])
+        if s == 2i64 * nums[i] {
+            perfect = perfect + 1i64
+        } else if s > 2i64 * nums[i] {
+            abundant = abundant + 1i64
+        } else {
+            deficient = deficient + 1i64
+        }
+        i = i + 1usize
+    }
+    return perfect * 100i64 + abundant * 10i64 + deficient
+}

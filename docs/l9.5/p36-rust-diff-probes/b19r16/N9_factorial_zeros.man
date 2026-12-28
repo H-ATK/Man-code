@@ -1,0 +1,16 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn tz(n: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut p: i64 = 5i64
+    while p <= n {
+        c = c + n / p
+        p = p * 5i64
+    }
+    return c
+}
+fn main() i64 {
+    return tz(100i64) * 10i64 + tz(25i64)
+}

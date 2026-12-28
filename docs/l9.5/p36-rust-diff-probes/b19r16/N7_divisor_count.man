@@ -1,0 +1,21 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn dc(n: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut i: i64 = 1i64
+    while i * i <= n {
+        if n % i == 0i64 {
+            c = c + 1i64
+            if i != n / i {
+                c = c + 1i64
+            }
+        }
+        i = i + 1i64
+    }
+    return c
+}
+fn main() i64 {
+    return dc(36i64) * 10i64 + dc(60i64)
+}

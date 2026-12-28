@@ -1,0 +1,16 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn comb(n: i64, k: i64) i64 {
+    let mut r: i64 = 1i64
+    let mut i: i64 = 1i64
+    while i <= k {
+        r = r * (n - k + i) / i
+        i = i + 1i64
+    }
+    return r
+}
+fn main() i64 {
+    return comb(6i64, 2i64) * 10i64 + comb(7i64, 3i64)
+}

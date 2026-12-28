@@ -1,0 +1,31 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut isp: [bool; 51] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true]
+    isp[0usize] = false
+    isp[1usize] = false
+    let mut p: usize = 2usize
+    while p * p <= 50usize {
+        if isp[p] {
+            let mut m: usize = p * p
+            while m <= 50usize {
+                isp[m] = false
+                m = m + p
+            }
+        }
+        p = p + 1usize
+    }
+    let mut cnt: i64 = 0i64
+    let mut last: i64 = 0i64
+    let mut i: usize = 0usize
+    while i <= 50usize {
+        if isp[i] {
+            cnt = cnt + 1i64
+            last = i as i64
+        }
+        i = i + 1usize
+    }
+    return cnt * 10i64 + last
+}

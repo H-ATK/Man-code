@@ -1,0 +1,23 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn cat(n: i64) i64 {
+    let mut c: [i64; 6] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    c[0usize] = 1i64
+    let mut i: i64 = 1i64
+    while i <= n {
+        let mut j: i64 = 0i64
+        while j < i {
+            c[i as usize] = c[i as usize] + c[j as usize] * c[(i - 1i64 - j) as usize]
+            j = j + 1i64
+        }
+        i = i + 1i64
+    }
+    return c[n as usize]
+}
+fn main() i64 {
+    let a: i64 = cat(4i64)
+    let b: i64 = cat(3i64)
+    return a * 10i64 + b
+}
