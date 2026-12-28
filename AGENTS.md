@@ -1,3 +1,5 @@
+> **⏸ 暂停（2026-12-28 09:00 用户：“现在先不写。都高峰时段了。”；D415）**：**全部暂停**（不写代码/文档、不跑门/CI/VM/新任务）；**B14 未启动（无 R1）**；Lead goal `goal-522f0f38…` paused/disarmed；verify task-170 停止；**恢复等用户明确“继续/恢复”**；恢复后仍按连续制（不再以 40 轮/批次结束为停点）。以下为暂停前状态。
+
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-28 精简版）
 
 > **当前：B13 40/40 完成/自停（`5697b1ba`；非 B9）；B13 clean 0/40（全量门未跑；不称 clean）；B10 28/40、B11 6/40、B12 1/40 保留停；B9 40/40 收口、clean 36/40 不变。** Lead D407：task-163 final `a42244a1` 验收（R28–R36 54/54；累计 84/84）；R35 att1 Windows infra failure（QEMU choco 404；tests skipped；非代码）保留；task-166 `770cf09d` 终稿门/R35 rerun 已验收（D410；R35 att2 success、R34/R36 success；clean 仍 0/40）；task-165 `8c4633a6` 终稿审计已验收（D408）；**B14 已宣告（用户 2026-12-28 08:54 纠正：“我的意思是晚上别停”；不再以 40 轮/批次结束为停点；B14 R1–R40；B14 后自动接下一批/下一 Gate-L 关键块；Lead 连续 goal `goal-522f0f38…` active/armed，不自行 complete）；但 08:55 45s 无 B14 R1——外部主线未自动接，需用户发“重开40轮/继续”启动主线；Lead 不写 Man 代码/不启动第二 core writer。****GL-07 CLOSED（F1；整体 1/3）；GL-05/06 0/2；GL-04a/GL-04c 未完成；GL-04c M1 task-147 已批准（v2 `eefb0cbb`）但未开始（3 spikes 前置）；Gate-L NOT_PASSED；1.0 未完成；IR-83 OPEN；D398 glibc 边界待用户确认；不发布/P0 不 waiver/L2；无付费。** 详情：19 D407、B13 终稿 `docs/l9.5/b13-final-2026-12-27.md`。
