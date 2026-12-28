@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 5i64)
+    vec_push(v, 6i64)
+    vec_push(v, 7i64)
+    let mut sum: i64 = 0i64
+    while vec_len(v) > 0usize {
+        sum = sum + vec_pop(v)
+    }
+    return sum
+}

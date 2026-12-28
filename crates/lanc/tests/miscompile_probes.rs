@@ -6291,3 +6291,42 @@ fn b18_r1_vec_sort_search_opt_levels() {
     }
     println!("B18_BATCH128_VEC_SORT_SEARCH cases={} opt_levels=4", cases.len());
 }
+
+/// B18-R2（B18 第二轮；GAP-25/GL-11j 错编译检测体系化（批 129；Vec 插入/删除/扩展/drain/clear/pop 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r2；exit code=返回值低 8 位）：
+/// E1 中间插入→**93**；E2 首插尾推→**97**；E3 remove 返回被删元素→**33**；E4 pop 循环求和→**18**；
+/// E5 clear 前后 len→**50**；E6 extend(&[..])→**34**；E7 extend(&Vec)→**55**；E8 drain 区间→**15**；
+/// E9 insert+remove 组合→**50**。
+/// 记录：`vec_insert(v, usize, x)`；`vec_remove(v, usize)` 返回被删元素（丢弃结果 → E-UNUSED-RESULT，须 `let` 接住）；
+/// `vec_extend(v, &[..])`/`vec_extend(v, &w)`（源须 `&[T]`；直接传 Vec → E-TYPE-MISMATCH）；`vec_drain(v, usize, usize)`；
+/// `vec_clear`；`vec_pop` 循环求和可用。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r2_vec_insert_drain_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r2/E1_insert_middle.man", 93),
+        ("b18r2/E2_insert_ends.man", 97),
+        ("b18r2/E3_remove_middle.man", 33),
+        ("b18r2/E4_pop_loop.man", 18),
+        ("b18r2/E5_clear_len.man", 50),
+        ("b18r2/E6_extend_array.man", 34),
+        ("b18r2/E7_extend_vec.man", 55),
+        ("b18r2/E8_drain_range.man", 15),
+        ("b18r2/E9_insert_remove_combo.man", 50),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Vec 插入/删除/扩展/drain 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B18_BATCH129_VEC_INSERT_DRAIN cases={} opt_levels=4", cases.len());
+}

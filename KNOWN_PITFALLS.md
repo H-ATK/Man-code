@@ -169,6 +169,17 @@
 - **B18 进度**：**B18 1/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r1/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r1-vec-sort-search-opt-levels-2026-12-29.md`、B18 台账 R1、P-493、21 §728。
 
+## P-494（B18-R2，GAP-25/GL-11j 批 129：Vec 插入/删除/扩展/drain/clear/pop 4 O 级；B18 2/40）
+- **报告** `docs/l9.5/b18-r2-vec-insert-drain-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b18r2/`（9 `.man` + README）；新 `miscompile_probes::b18_r2_vec_insert_drain_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：E1→93；E2→97；E3→33；E4→18；E5→50；E6→34；E7→55；E8→15；E9→50。
+- **可用**：`vec_insert(v, usize, x)`；`vec_remove(v, usize)` 返回被删元素（须 `let` 接住）；`vec_extend(v, &[..])` / `vec_extend(v, &w)`（源须 `&[T]`）；`vec_drain(v, usize, usize)`（区间 [start,end)）；`vec_clear(v)`；`vec_pop(v)` 循环求和；`usize` 下标字面量。
+- **注意**：`vec_remove` 结果丢弃 → **E-UNUSED-RESULT**（须 `let` 接住）；`vec_extend(v, w)` 直接传 `Vec<i64>` → **E-TYPE-MISMATCH**（需 `&w`/`&[..]`）；`vec_drain` 结束下标开区间。
+- **矩阵**：JSON `summary.r200` + MD `批 129`；行数 129 不变；`miscompile_probes` **146/146**（145→146）；tests 2071→**2072**；evidence OK（131/2076/6/2070/2072）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 00:46–00:48）**：**B17**：success 35 轮（R1、R3、R5–R36、R39；R36/R39 本轮新 success 4/4）；att1 failure 保留 R11/R12/R22；in_progress R37 `69d99147`、R38 `26bbf7df`；R2/R4 无独立 run；R40 docs-only skip；B17 未全绿 → 不称 clean。**B18-R1 `2ca02c61`**（run 52340172970）in_progress；B18-R2 提交后 queued。B16 6/6 success；B15 success 33 轮；B13 产品轮 32/32 success。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B18 不重开 P0/IR。
+- **B18 进度**：**B18 2/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r2/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r2-vec-insert-drain-opt-levels-2026-12-29.md`、B18 台账 R2、P-494、21 §729。
+
 ## P-492（B17-R40 终稿，2026-12-29：**B17 40/40 收口**；GL-11j 批 90–127 + P-462 修复；停手交 Lead、不自动开 B18）
 - **终稿** `docs/l9.5/b17-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b17.md`（R1–R40）。
 - **B17 实绩**：R1–R40（38 批测轮 批 90–127 + R35 P-462 修复 + R40 终稿）；探针 **39 入套件目录 / 349 `.man` + 39 README**（b17r1–b17r34、b17r35-p462 7、b17r36–b17r39）+ 归档 b17r9-defect（2）；`miscompile_probes` 105→**144/144**（+39 个 b17 `#[test]`）；tests 2031→**2070**；矩阵 summary 数字键 125→**163**（r161–r198）/MD 批 72→**110**（批 90–127）；行 **129 不变**；evidence 131/2074/6/2068/2070；P-454…P-491 + P-492；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。
