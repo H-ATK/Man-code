@@ -1,0 +1,35 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn iso(a: &str, b: &str) i64 {
+    let mut sa: String = string_from(a)
+    let mut sb: String = string_from(b)
+    if string_len(sa) != string_len(sb) {
+        return 0i64
+    }
+    let mut m1: HashMap<i64, i64> = hashmap_new()
+    let mut m2: HashMap<i64, i64> = hashmap_new()
+    while string_len(sa) > 0usize {
+        let ca: i64 = string_remove(sa, 0usize) as i64
+        let cb: i64 = string_remove(sb, 0usize) as i64
+        if hashmap_contains(m1, ca) {
+            if hashmap_get(m1, ca) != cb {
+                return 0i64
+            }
+        } else {
+            hashmap_insert(m1, ca, cb)
+        }
+        if hashmap_contains(m2, cb) {
+            if hashmap_get(m2, cb) != ca {
+                return 0i64
+            }
+        } else {
+            hashmap_insert(m2, cb, ca)
+        }
+    }
+    return 1i64
+}
+fn main() i64 {
+    return iso("egg", "add") * 100i64 + iso("foo", "bar") * 10i64 + iso("paper", "title")
+}

@@ -1,0 +1,26 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: [i64; 3] = [1i64, 1i64, 1i64]
+    let mut m: HashMap<i64, i64> = hashmap_new()
+    hashmap_insert(m, 0i64, 1i64)
+    let mut pre: i64 = 0i64
+    let mut cnt: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 3usize {
+        pre = pre + a[i]
+        if hashmap_contains(m, pre - 2i64) {
+            cnt = cnt + hashmap_get(m, pre - 2i64)
+        }
+        if hashmap_contains(m, pre) {
+            let v: i64 = hashmap_get(m, pre)
+            hashmap_insert(m, pre, v + 1i64)
+        } else {
+            hashmap_insert(m, pre, 1i64)
+        }
+        i = i + 1usize
+    }
+    return cnt * 10i64 + 2i64
+}

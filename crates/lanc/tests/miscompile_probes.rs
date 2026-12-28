@@ -10309,3 +10309,40 @@ fn b20_r28_array_slice_algorithms_ii_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R29（B20 第二十九轮；GAP-25/GL-11j 错编译检测体系化（批 234；哈希映射应用 II（同构字符串/两数和计数/异位词分组/最长连续序列/多数元素/首个唯一/子数组和计数/最长 0-1 等长/邻近重复） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r29；exit code=返回值低 8 位）：
+/// H1 `同构字符串：egg/add 是、foo/bar 否、paper/title 是 → 101`→**101**；H2 `两数和计数 [1,2,3,4,3,2] target 5 → 5 对、6 元素 → 56`→**56**；H3 `异位词分组 [eat,tea,tan,ate,nat,bat] → 3 组（3 组、6 词）→ 36`→**36**；H4 `最长连续序列 [100,4,200,1,3,2] → 长度 4、6 元素 → 46`→**46**；H5 `多数元素 [2,2,1,1,1,2,2] → 众数 2、出现 4 次、7 元素 → 247`→**247**；H6 `首个唯一元素 [4,1,2,1,2] → 4、5 元素 → 45`→**45**；H7 `子数组和 k=2：[1,1,1] → 2 个 → 22`→**22**；H8 `最长 0-1 等长 [0,1,0] → 2、3 元素 → 23`→**23**；H9 `邻近重复：[1,2,3,1] k=3 是、[1,2,3,1,2,3] k=2 否、[1,0,1,1] k=1 是 → 101`→**101**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r29_hashmap_applications_ii_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r29/H1_isomorphic.man", 101),
+        ("b20r29/H2_two_sum_count.man", 56),
+        ("b20r29/H3_anagram_groups.man", 36),
+        ("b20r29/H4_longest_consecutive.man", 46),
+        ("b20r29/H5_majority.man", 247),
+        ("b20r29/H6_first_unique.man", 45),
+        ("b20r29/H7_subarray_sum_k.man", 22),
+        ("b20r29/H8_longest_equal_01.man", 23),
+        ("b20r29/H9_dup_within_k.man", 101),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：哈希映射应用 II运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH234_HASHMAP_APPLICATIONS_II cases={} opt_levels=4",
+        cases.len()
+    );
+}

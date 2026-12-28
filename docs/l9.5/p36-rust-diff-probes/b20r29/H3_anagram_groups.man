@@ -1,0 +1,49 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn keyof(src: &str) i64 {
+    let mut s: String = string_from(src)
+    let mut codes: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut n: usize = 0usize
+    while string_len(s) > 0usize {
+        codes[n] = string_remove(s, 0usize) as i64
+        n = n + 1usize
+    }
+    let mut i: usize = 0usize
+    while i < n {
+        let mut j: usize = 0usize
+        while j + 1usize < n - i {
+            if codes[j] > codes[j + 1usize] {
+                let t: i64 = codes[j]
+                codes[j] = codes[j + 1usize]
+                codes[j + 1usize] = t
+            }
+            j = j + 1usize
+        }
+        i = i + 1usize
+    }
+    let mut h: i64 = 7i64
+    i = 0usize
+    while i < n {
+        h = h * 31i64 + codes[i] + 1i64
+        i = i + 1usize
+    }
+    return h
+}
+fn main() i64 {
+    let words: [&str; 6] = ["eat", "tea", "tan", "ate", "nat", "bat"]
+    let mut m: HashMap<i64, i64> = hashmap_new()
+    let mut i: usize = 0usize
+    while i < 6usize {
+        let k: i64 = keyof(words[i])
+        if hashmap_contains(m, k) {
+            let v: i64 = hashmap_get(m, k)
+            hashmap_insert(m, k, v + 1i64)
+        } else {
+            hashmap_insert(m, k, 1i64)
+        }
+        i = i + 1usize
+    }
+    return (hashmap_len(m) as i64) * 10i64 + 6i64
+}

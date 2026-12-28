@@ -1,0 +1,26 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn dupk(a: &[i64], n: usize, k: i64) i64 {
+    let mut last: HashMap<i64, i64> = hashmap_new()
+    let mut i: usize = 0usize
+    while i < n {
+        let x: i64 = a[i]
+        if hashmap_contains(last, x) {
+            let p: i64 = hashmap_get(last, x)
+            if (i as i64) - p <= k {
+                return 1i64
+            }
+        }
+        hashmap_insert(last, x, i as i64)
+        i = i + 1usize
+    }
+    return 0i64
+}
+fn main() i64 {
+    let a: [i64; 4] = [1i64, 2i64, 3i64, 1i64]
+    let b: [i64; 6] = [1i64, 2i64, 3i64, 1i64, 2i64, 3i64]
+    let c: [i64; 4] = [1i64, 0i64, 1i64, 1i64]
+    return dupk(&a, 4usize, 3i64) * 100i64 + dupk(&b, 6usize, 2i64) * 10i64 + dupk(&c, 4usize, 1i64)
+}
