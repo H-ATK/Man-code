@@ -1,0 +1,9 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+const GREET: &str = "hello"
+fn main() i64 {
+    let n: i64 = string_len(string_from(GREET)) as i64
+    return n
+}

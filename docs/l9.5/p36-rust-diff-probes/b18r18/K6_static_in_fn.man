@@ -1,0 +1,11 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+static X: i64 = 5i64
+fn get() i64 {
+    return *X
+}
+fn main() i64 {
+    return get() + get()
+}

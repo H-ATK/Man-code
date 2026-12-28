@@ -6942,3 +6942,44 @@ fn b18_r17_mut_params_opt_levels() {
     }
     println!("B18_BATCH144_MUT_PARAMS cases={} opt_levels=4", cases.len());
 }
+
+/// B18-R18（B18 第十八轮；GAP-25/GL-11j 错编译检测体系化（批 145；const/static 组合 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r18；exit code=返回值低 8 位）：
+/// K1 `const N: usize = 4` 作数组长度 `[i64; N]`→**10**；K2 const 推导 A→B→C→**10**；K3 `const ON: bool` 分支→**14**；
+/// K4 `const K=7` 作 struct 构造实参→**14**；K5 `const GREET: &str`→**5**；K6 `static X` 在 fn 内 `*X` 两次→**10**；
+/// K7 两 static 乘加→**8**；K8 `static ON/OFF: bool`→**12**；K9 `const LIM` 作 while 上界→**15**。
+/// 记录：`const N: usize = 4usize` 可用作 `[i64; N]` 数组长度；const 推导/const bool 分支/const &str/const 作构造实参/循环上界；
+/// `static X: i64` 经 `*X` 读；static bool 经 `*ON`/`!*OFF`；static 可在 fn 内读。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r18_const_static_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r18/K1_const_array_len.man", 10),
+        ("b18r18/K2_const_derived.man", 10),
+        ("b18r18/K3_const_bool_branch.man", 14),
+        ("b18r18/K4_const_in_struct.man", 14),
+        ("b18r18/K5_const_str.man", 5),
+        ("b18r18/K6_static_in_fn.man", 10),
+        ("b18r18/K7_two_statics_mul.man", 8),
+        ("b18r18/K8_static_bool.man", 12),
+        ("b18r18/K9_const_loop_bound.man", 15),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：const/static 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B18_BATCH145_CONST_STATIC cases={} opt_levels=4",
+        cases.len()
+    );
+}

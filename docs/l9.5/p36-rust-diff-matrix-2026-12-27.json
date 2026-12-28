@@ -950,6 +950,10 @@
     "r215": [
       "**B18-R17（R215；GAP-25/GL-11j 批 144：`&mut` 参数/借用方法组合）**：U1→7；U2→17；U3→83；U4→27；U5→4；U6→13；U7→10；U8→12；U9→75（9 形×4 O 级、stderr 空）；记录：`&mut i64` 解引用写 `*p = *p + 1i64`；`&i64` 读 `*p`；`&mut S` 字段写 `s.n = s.n + d`；`&mut Vec<i64>`：`vec_push(v, x)`、`v[i] = x`；`&mut String`：`string_push_char(s, c)`；`&mut [i64]` 切片参数下标写；`&mut self` 方法经 `&mut S` 参数调用；两个 `&mut` 参数同调；`swap2(&mut x, &mut y)` 交换；限制：`fn fill(a: &mut [i64; 3])` 直接 `a[i]` → **E-TYPE-MISMATCH**（改 `&mut [i64]` 切片参数或 `(*a)[i]` 可用）；`&mut` 参数写须 `*p =` 或字段/下标；不可变借用别名冲突由 borrow 检查（未在正例触发）；调用处需显式 `&mut x`",
       "新 `miscompile_probes::b18_r17_mut_params_opt_levels`；`miscompile_probes` 160→**161/161**；探针 `b18r17/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2086→**2087**；矩阵 129 行不变"
+    ],
+    "r216": [
+      "**B18-R18（R216；GAP-25/GL-11j 批 145：const/static 组合）**：K1→10；K2→10；K3→14；K4→14；K5→5；K6→10；K7→8；K8→12；K9→15（9 形×4 O 级、stderr 空）；记录：**`const N: usize = 4usize` 可作数组长度** `[i64; N]`；const 推导（const 引用 const）/const bool 分支/const `&str`；const 作 struct 构造实参、while 上界；`static X: i64` 经 `*X` 读；`static` bool 经 `*ON`/`!*OFF`；static 可在 fn 内读；两个 static 乘加；限制：`static` 读须解引用 `*X`（旧已知）；`const N` 作数组长度须 `usize` 类型（`const N: usize = 4usize`）；未测 static mut/跨线程（不声称）",
+      "新 `miscompile_probes::b18_r18_const_static_opt_levels`；`miscompile_probes` 161→**162/162**；探针 `b18r18/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2087→**2088**；矩阵 129 行不变"
     ]
   },
   "rows": [

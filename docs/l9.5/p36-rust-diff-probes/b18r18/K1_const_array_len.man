@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+const N: usize = 4usize
+fn main() i64 {
+    let a: [i64; N] = [1i64, 2i64, 3i64, 4i64]
+    let mut s: i64 = 0i64
+    for x in a {
+        s = s + x
+    }
+    return s
+}

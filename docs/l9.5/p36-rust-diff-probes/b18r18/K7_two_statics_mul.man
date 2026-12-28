@@ -1,0 +1,9 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+static A: i64 = 2i64
+static B: i64 = 3i64
+fn main() i64 {
+    return *A * *B + *A
+}

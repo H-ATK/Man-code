@@ -1,0 +1,14 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+static ON: bool = true
+static OFF: bool = false
+fn main() i64 {
+    if *ON {
+        if !*OFF {
+            return 12i64
+        }
+    }
+    return 0i64
+}
