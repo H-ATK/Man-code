@@ -4943,3 +4943,44 @@ fn b17_r6_option_result_string_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R7（B17 第七轮；GAP-25/GL-11j 错编译检测体系化（批 96；Box 包装组合 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r7；exit code=返回值低 8 位）：
+/// X1 Box<Option>→**5**；X2 Box<Result>→**7**；X3 Box<tuple>→**34**；X4 Box<Option<Vec>>→**2**；
+/// X5b Box<Vec>+box_take→**26**；X6b Box<String>+box_take+push→**5**；X8 Box<Box<i64>>→**7**；
+/// X9 Box<Vec<Option>>→**2**；X11 Box<Option<String>>→**3**。
+/// 记录：`string_push_str(*b,..)`/`vec_push(*b,..)` → E-TYPE-MISMATCH（*b 非可变位置；用 box_take）；
+/// 元组模式 match 不支持（E-PARSE-TOKEN）；Box<tuple> 字段 b.0 可用；X12 另验 65。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r7_box_wrappers_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r7/X1_box_option.man", 5),
+        ("b17r7/X2_box_result.man", 7),
+        ("b17r7/X3_box_tuple.man", 34),
+        ("b17r7/X4_box_option_vec.man", 2),
+        ("b17r7/X5b_box_vec_take.man", 26),
+        ("b17r7/X6b_box_string_take.man", 5),
+        ("b17r7/X8_box_box.man", 7),
+        ("b17r7/X9_box_vec_option.man", 2),
+        ("b17r7/X11_box_option_string.man", 3),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Box 包装组合运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH96_BOX_WRAPPERS cases={} opt_levels=4",
+        cases.len()
+    );
+}

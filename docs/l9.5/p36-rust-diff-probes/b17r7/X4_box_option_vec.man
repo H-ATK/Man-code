@@ -1,0 +1,14 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 1i64)
+    vec_push(v, 2i64)
+    let b: Box<Option<Vec<i64>>> = box_new(Option::Some(v))
+    return match *b {
+        Option::Some(w) => vec_len(w) as i64,
+        Option::None => 0i64,
+    }
+}

@@ -754,6 +754,10 @@
     "r166": [
       "**B17-R6（R166；GAP-25/GL-11j 批 95：Option / Result 包装 String 4 O 级）**：P1 Option Some→**3**；P2 Result Ok→**2**；P3 Err→**5**；P4 None→**7**；P5 Some+eq→**1**；P7 Some→let mut String→push→**3**；P8 Holder 字段→**5**；P9 Ok→push→**5**；P10 Holder None→**9**（9 形×4 O 级、stderr 空）；记录：`&self` 方法返回 Option<String> 字段 → E-MOVE-OUT-OF-REF；match 臂体不能是 if 表达式（E-PARSE-EXPR）；string_push_str 首参须 let mut；Vec<Option<String>> for-in → E-UNSUPPORTED",
       "新 `miscompile_probes::b17_r6_option_result_string_opt_levels`；`miscompile_probes` 110→**111/111**；探针 `b17r6/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2036→**2037**；矩阵 129 行不变"
+    ],
+    "r167": [
+      "**B17-R7（R167；GAP-25/GL-11j 批 96：Box 包装组合 4 O 级）**：X1 `Box<Option<i64>>`→**5**；X2 `Box<Result<i64,i64>>`→**7**；X3 `Box<(i64,i64)>`→**34**；X4 `Box<Option<Vec<i64>>>`→**2**；X5b `Box<Vec<i64>>`+box_take→**26**；X6b `Box<String>`+box_take+push→**5**；X8 `Box<Box<i64>>`→**7**；X9 `Box<Vec<Option<i64>>>`→**2**；X11 `Box<Option<String>>`→**3**（9 形×4 O 级、stderr 空）；记录：`string_push_str(*b,..)`/`vec_push(*b,..)` → E-TYPE-MISMATCH（用 box_take 后变）；**match 元组模式不支持（E-PARSE-TOKEN）**；Box<tuple> 字段 b.0 可用",
+      "新 `miscompile_probes::b17_r7_box_wrappers_opt_levels`；`miscompile_probes` 111→**112/112**；探针 `b17r7/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2037→**2038**；矩阵 129 行不变"
     ]
   },
   "rows": [

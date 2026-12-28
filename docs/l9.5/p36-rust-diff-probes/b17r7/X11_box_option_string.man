@@ -1,0 +1,12 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let b: Box<Option<String>> = box_new(Option::Some(string_from("abc")))
+    let o: Option<String> = box_take(b)
+    return match o {
+        Option::Some(s) => string_len(s) as i64,
+        Option::None => 0i64,
+    }
+}

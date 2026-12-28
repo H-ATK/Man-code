@@ -1,0 +1,11 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let b: Box<Result<i64, i64>> = box_new(Result::Ok(7i64))
+    return match *b {
+        Result::Ok(x) => x,
+        Result::Err(e) => 0i64,
+    }
+}

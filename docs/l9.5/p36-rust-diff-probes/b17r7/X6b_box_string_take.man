@@ -1,0 +1,10 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let b: Box<String> = box_new(string_from("abc"))
+    let mut s: String = box_take(b)
+    string_push_str(s, "de")
+    return string_len(s) as i64
+}

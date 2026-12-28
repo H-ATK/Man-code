@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-460（B17-R7，GAP-25/GL-11j 批 96：Box 包装组合 4 O 级；B17 7/40）
+- **报告** `docs/l9.5/b17-r7-box-wrappers-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r7/`（9 `.man` + README）；新 `miscompile_probes::b17_r7_box_wrappers_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：X1 `Box<Option<i64>>`→5；X2 `Box<Result<i64,i64>>`→7；X3 `Box<(i64,i64)>`→34；X4 `Box<Option<Vec<i64>>>`→2；X5b `Box<Vec<i64>>`+box_take→26；X6b `Box<String>`+box_take+push→5；X8 `Box<Box<i64>>`→7；X9 `Box<Vec<Option<i64>>>`→2；X11 `Box<Option<String>>`→3；X12（`Box<(i64,i64,i64)>` → 65）另验。
+- **可用**：`Box<Option<T>>`/`Box<Result<T,E>>`（match `*b`）；`Box<(i64,i64)>` 字段访问（`b.0`）；`Box<Vec<T>>`/`Box<String>` → **`box_take(b)`** 取出后再变；`Box<Box<i64>>` 两层 `box_take`；`Box<Vec<Option<i64>>>`；`Box<Option<String>>`。
+- **限制（探针实测）**：**`string_push_str(*b, ...)` / `vec_push(*b, ...)` → E-TYPE-MISMATCH**（首参须为可变 `let mut` 位置；`*b` 不是可变位置）→ 改 `let mut s: String = box_take(b)` 再 push；**`match` 不支持元组模式**（`(a,b) => ...` → E-PARSE-TOKEN）——元组解构用 `let (a,b) = t`（B16-R2）。
+- **矩阵**：JSON `summary.r167` + MD `批 96`；行数 129 不变；`miscompile_probes` 111→**112/112**；tests 2037→**2038**；evidence OK（131/2042/6/2036/2038）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 22:26:41–22:28:48）**：无新结果——B16 6/6 success；B17-R1 success；B15 success 33 轮；in_progress B17-R3 `b5e744fa`（52310594206）、B17-R5 `1997e1fa`（52314405268）、B17-R6 `e4b3b2bb`（52315010638）；B17-R7 提交后 queued；B17-R4 无独立 run（push-head `[skip ci]`）。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/7；不称 clean。
+- 状态：**B17 7/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI（B17-R3/R5/R6/R7）；锁窗口全量门；GL-11j 批 97+；SL-2；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r7/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r7-box-wrappers-opt-levels-2026-12-29.md`、B17 台账 R7、P-460、21 §694。
+
 ## P-459（B17-R6，GAP-25/GL-11j 批 95：Option / Result 包装 String 4 O 级；B17 6/40）
 - **报告** `docs/l9.5/b17-r6-option-result-string-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r6/`（9 `.man` + README）；新 `miscompile_probes::b17_r6_option_result_string_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：P1 Option Some→3；P2 Result Ok→2；P3 Err→5；P4 None→7；P5 Some+eq→1；P7 Some→let mut String→push→3；P8 Holder 字段→5；P9 Ok→push→5；P10 Holder None→9。

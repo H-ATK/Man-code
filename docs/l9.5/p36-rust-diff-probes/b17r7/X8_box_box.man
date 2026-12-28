@@ -1,0 +1,10 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let b: Box<Box<i64>> = box_new(box_new(4i64))
+    let inner: Box<i64> = box_take(b)
+    let x: i64 = box_take(inner)
+    return x + 3i64
+}
