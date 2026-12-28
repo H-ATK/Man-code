@@ -1,0 +1,14 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: [f64; 5] = [0.5, 2.5, 1.5, 3.0, 1.0]
+    let mut c: i64 = 0i64
+    for x in a {
+        if x > 1.5 {
+            c = c + 1i64
+        }
+    }
+    return c * 10i64 + 1i64
+}

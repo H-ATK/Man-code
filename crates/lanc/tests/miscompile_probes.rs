@@ -6823,3 +6823,41 @@ fn b18_r14_enum_payload_result_opt_levels() {
         cases.len()
     );
 }
+
+/// B18-R15（B18 第十五轮；GAP-25/GL-11j 错编译检测体系化（批 142；浮点算法 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r15；exit code=返回值低 8 位）：
+/// Z1 均值 ==2.0→**1**；Z2 循环 1..=10 求和→**55**；Z3 Newton sqrt(2)*100→**141**；Z4 1.5^3*10→**33**；
+/// Z5 `0.0 - (-2.5)` *2→**5**；Z6 fmin/fmax 差→**4**；Z7 `[f64;4]` for-in 求和*2→**15**；
+/// Z8 统计 >1.5 个数→**21**；Z9 `Stat{sum:f64,n:i64}` 均值*10→**30**。
+/// 记录：f64 字面量/加减乘除/`==`/`<`/`>`/循环累加/数组元素 f64 for-in/struct f64 字段；
+/// `i64 as f64` 与 `f64 as i64`（截断）可用；`0.5 * (x + 2.0 / x)` Newton 迭代 4 O 级一致。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r15_float_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r15/Z1_f64_mean.man", 1),
+        ("b18r15/Z2_f64_loop_sum.man", 55),
+        ("b18r15/Z3_newton_sqrt2.man", 141),
+        ("b18r15/Z4_f64_pow.man", 33),
+        ("b18r15/Z5_f64_neg.man", 5),
+        ("b18r15/Z6_minmax.man", 4),
+        ("b18r15/Z7_array_sum.man", 15),
+        ("b18r15/Z8_count_gt.man", 21),
+        ("b18r15/Z9_struct_avg.man", 30),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：浮点算法运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B18_BATCH142_FLOAT cases={} opt_levels=4", cases.len());
+}

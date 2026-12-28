@@ -1,0 +1,21 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn fmin(a: f64, b: f64) f64 {
+    if a < b {
+        return a
+    }
+    return b
+}
+fn fmax(a: f64, b: f64) f64 {
+    if a > b {
+        return a
+    }
+    return b
+}
+fn main() i64 {
+    let m: f64 = fmin(-1.5, 2.5)
+    let q: f64 = fmax(-1.5, 2.5)
+    return (q - m) as i64
+}

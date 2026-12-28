@@ -938,6 +938,10 @@
     "r212": [
       "**B18-R14（R212；GAP-25/GL-11j 批 141：enum 载荷 + match + Result 综合）**：G1→12；G2→57；G3→4；G4→6；G5→68；G6→40；G7→83；G8→115；G9→6（9 形×4 O 级、stderr 空）；记录：enum 元组载荷 `Rect(i64,i64)`/单值载荷 `T(i64)`；`match` 解构；enum 持 struct / String / Vec<i64> / Option<i64> 载荷；`impl E { fn val(&self) i64 { return match self { E::A(x) => x, ... } } }`（`match self`）；`Result<E,i64>` 经 `?`/match 两层解包；嵌套 enum 两层 match；`Vec<Light>`（unit enum Copy）for-in + match 计分；限制：match 臂 `{…}` 块 → **E-PARSE-EXPR**（用 helper 函数 `sum(xs)` 代替）；嵌套模式 `Result::Ok(E::T(x))` → **E-PARSE-TOKEN**（须两层 match）；`match self` 模式 `E::A(x)` 绑定可用（`&self` 方法）",
       "新 `miscompile_probes::b18_r14_enum_payload_result_opt_levels`；`miscompile_probes` 157→**158/158**；探针 `b18r14/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2083→**2084**；矩阵 129 行不变"
+    ],
+    "r213": [
+      "**B18-R15（R213；GAP-25/GL-11j 批 142：浮点算法）**：Z1→1；Z2→55；Z3→141；Z4→33；Z5→5；Z6→4；Z7→15；Z8→21；Z9→30（9 形×4 O 级、stderr 空）；记录：f64 字面量 `1.5`/`-2.5`/`0.0`；`+ - * /`、`==`/`<`/`>`；while 循环 f64 累加；`i64 as f64` 与 `f64 as i64`（截断）；Newton 迭代 `0.5 * (x + 2.0 / x)`（4 O 级一致）；`fn fmin(a: f64, b: f64) f64` 参数/返回 f64；`[f64; 4]` 数组 for-in 累加；比较计数；struct 字段 f64 + `s.n as f64` 除法；限制：浮点比较用 `==`/`<`/`>`（未测 NaN/Inf/负零特殊值）；`f64 as i64` 为截断（未测越界/饱和行为）；无内建 sqrt/pow；用 Newton/循环实现",
+      "新 `miscompile_probes::b18_r15_float_opt_levels`；`miscompile_probes` 158→**159/159**；探针 `b18r15/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2084→**2085**；矩阵 129 行不变"
     ]
   },
   "rows": [

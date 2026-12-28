@@ -1,0 +1,14 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: f64 = 1.0
+    let b: f64 = 2.0
+    let c: f64 = 3.0
+    let avg: f64 = (a + b + c) / 3.0
+    if avg == 2.0 {
+        return 1i64
+    }
+    return 0i64
+}

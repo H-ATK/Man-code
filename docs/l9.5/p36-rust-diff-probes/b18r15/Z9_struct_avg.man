@@ -1,0 +1,12 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Stat {
+    sum: f64,
+    n: i64
+}
+fn main() i64 {
+    let s: Stat = Stat(9.0, 3i64)
+    return (s.sum / (s.n as f64) * 10.0) as i64
+}
