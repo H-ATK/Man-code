@@ -9427,3 +9427,40 @@ fn b20_r4_handwritten_hash_table_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R5（B20 第五轮；GAP-25/GL-11j 错编译检测体系化（批 210；树状数组与线段树（Fenwick 前缀/区间和/点更新/逆序对/第 k 小/区间最大/区间最小/点更新求和/懒标记区间加） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r5；exit code=返回值低 8 位）：
+/// S1 `Fenwick 建 [3,1,4,1,5,9,2,6]：前缀 4=9、前缀 8=31 → 121`→**121**；S2 `Fenwick 区间和 [2,5]=11；点 4 加 3 后 [2,5]=14 → 124`→**124**；S3 `迭代段树 max：max[0,3]=8、max[4,7]=9、max[2,5]=9 → 899%256=131`→**131**；S4 `迭代段树 min：min[0,3]=2、min[4,7]=1、min[2,5]=1 → 211`→**211**；S5 `迭代段树 sum [1,6]=27；点 2 改 13 后 [1,6]=37 → (27*100+37)%256=177`→**177**；S6 `懒标记段树：[1,2,3,4,5] 加 [1,3]+3、[2,4]+2 → 总和 30、[1,3] 和 22 → 66`→**66**；S7 `Fenwick 逆序对 [2,4,1,3,5] → 3 个、n=5 → 35`→**35**；S8 `Fenwick 第 k 小（频次 1:2,2:1,3:3,5:2）：第 3=2、第 5=3、第 7=5 → 235`→**235**；S9 `段树点更新 [4,1,7,3,9,2]→idx1=8、idx4=0：max[0,2]=8、[3,5]=3、[0,5]=8 → 838%256=70`→**70**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r5_fenwick_segment_tree_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r5/S1_bit_prefix.man", 121),
+        ("b20r5/S2_bit_range_update.man", 124),
+        ("b20r5/S3_seg_max.man", 131),
+        ("b20r5/S4_seg_min.man", 211),
+        ("b20r5/S5_seg_sum_update.man", 177),
+        ("b20r5/S6_seg_lazy.man", 66),
+        ("b20r5/S7_bit_inversions.man", 35),
+        ("b20r5/S8_bit_kth.man", 235),
+        ("b20r5/S9_seg_point_updates.man", 70),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：树状数组与线段树运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH210_FENWICK_SEGMENT_TREE cases={} opt_levels=4",
+        cases.len()
+    );
+}

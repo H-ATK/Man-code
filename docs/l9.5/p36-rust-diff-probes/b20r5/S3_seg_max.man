@@ -1,0 +1,48 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn qmax(t: &[i64], n: usize, l: usize, r: usize) i64 {
+    let mut lo: usize = l + n
+    let mut hi: usize = r + n + 1usize
+    let mut res: i64 = 0i64
+    while lo < hi {
+        if lo % 2usize == 1usize {
+            if t[lo] > res {
+                res = t[lo]
+            }
+            lo = lo + 1usize
+        }
+        if hi % 2usize == 1usize {
+            hi = hi - 1usize
+            if t[hi] > res {
+                res = t[hi]
+            }
+        }
+        lo = lo / 2usize
+        hi = hi / 2usize
+    }
+    return res
+}
+fn main() i64 {
+    let a: [i64; 8] = [5i64, 2i64, 8i64, 6i64, 1i64, 9i64, 3i64, 7i64]
+    let mut t: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut i: usize = 0usize
+    while i < 8usize {
+        t[8usize + i] = a[i]
+        i = i + 1usize
+    }
+    i = 7usize
+    while i > 0usize {
+        let mut m: i64 = t[i * 2usize]
+        if t[i * 2usize + 1usize] > m {
+            m = t[i * 2usize + 1usize]
+        }
+        t[i] = m
+        i = i - 1usize
+    }
+    let m1: i64 = qmax(&t, 8usize, 0usize, 3usize)
+    let m2: i64 = qmax(&t, 8usize, 4usize, 7usize)
+    let m3: i64 = qmax(&t, 8usize, 2usize, 5usize)
+    return (m1 * 100i64 + m2 * 10i64 + m3) % 256i64
+}

@@ -1,0 +1,63 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn qmax(t: &[i64], n: usize, l: usize, r: usize) i64 {
+    let mut lo: usize = l + n
+    let mut hi: usize = r + n + 1usize
+    let mut res: i64 = 0i64
+    while lo < hi {
+        if lo % 2usize == 1usize {
+            if t[lo] > res {
+                res = t[lo]
+            }
+            lo = lo + 1usize
+        }
+        if hi % 2usize == 1usize {
+            hi = hi - 1usize
+            if t[hi] > res {
+                res = t[hi]
+            }
+        }
+        lo = lo / 2usize
+        hi = hi / 2usize
+    }
+    return res
+}
+fn setv(t: &mut [i64], n: usize, i: usize, v: i64) {
+    let mut p: usize = i + n
+    t[p] = v
+    p = p / 2usize
+    while p > 0usize {
+        let mut m: i64 = t[p * 2usize]
+        if t[p * 2usize + 1usize] > m {
+            m = t[p * 2usize + 1usize]
+        }
+        t[p] = m
+        p = p / 2usize
+    }
+}
+fn main() i64 {
+    let a: [i64; 6] = [4i64, 1i64, 7i64, 3i64, 9i64, 2i64]
+    let mut t: [i64; 12] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut i: usize = 0usize
+    while i < 6usize {
+        t[6usize + i] = a[i]
+        i = i + 1usize
+    }
+    i = 5usize
+    while i > 0usize {
+        let mut m: i64 = t[i * 2usize]
+        if t[i * 2usize + 1usize] > m {
+            m = t[i * 2usize + 1usize]
+        }
+        t[i] = m
+        i = i - 1usize
+    }
+    setv(&mut t, 6usize, 1usize, 8i64)
+    setv(&mut t, 6usize, 4usize, 0i64)
+    let m1: i64 = qmax(&t, 6usize, 0usize, 2usize)
+    let m2: i64 = qmax(&t, 6usize, 3usize, 5usize)
+    let m3: i64 = qmax(&t, 6usize, 0usize, 5usize)
+    return (m1 * 100i64 + m2 * 10i64 + m3) % 256i64
+}

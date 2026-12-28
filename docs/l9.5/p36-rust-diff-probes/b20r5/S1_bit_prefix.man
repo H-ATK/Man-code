@@ -1,0 +1,32 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn bit_add(bit: &mut [i64], n: i64, i: i64, v: i64) {
+    let mut k: i64 = i
+    while k <= n {
+        bit[k as usize] = bit[k as usize] + v
+        k = k + (k & (0i64 - k))
+    }
+}
+fn bit_sum(bit: &[i64], i: i64) i64 {
+    let mut s: i64 = 0i64
+    let mut k: i64 = i
+    while k > 0i64 {
+        s = s + bit[k as usize]
+        k = k - (k & (0i64 - k))
+    }
+    return s
+}
+fn main() i64 {
+    let a: [i64; 8] = [3i64, 1i64, 4i64, 1i64, 5i64, 9i64, 2i64, 6i64]
+    let mut bit: [i64; 9] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut i: usize = 0usize
+    while i < 8usize {
+        bit_add(&mut bit, 8i64, (i as i64) + 1i64, a[i])
+        i = i + 1usize
+    }
+    let p4: i64 = bit_sum(&bit, 4i64)
+    let p8: i64 = bit_sum(&bit, 8i64)
+    return p4 * 10i64 + p8
+}

@@ -1,0 +1,40 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn qsum(t: &[i64], n: usize, l: usize, r: usize) i64 {
+    let mut lo: usize = l + n
+    let mut hi: usize = r + n + 1usize
+    let mut res: i64 = 0i64
+    while lo < hi {
+        if lo % 2usize == 1usize {
+            res = res + t[lo]
+            lo = lo + 1usize
+        }
+        if hi % 2usize == 1usize {
+            hi = hi - 1usize
+            res = res + t[hi]
+        }
+        lo = lo / 2usize
+        hi = hi / 2usize
+    }
+    return res
+}
+fn main() i64 {
+    let mut t: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 1i64, 2i64, 3i64, 4i64, 5i64, 6i64, 7i64, 8i64]
+    let mut i: usize = 7usize
+    while i > 0usize {
+        t[i] = t[i * 2usize] + t[i * 2usize + 1usize]
+        i = i - 1usize
+    }
+    let s1: i64 = qsum(&t, 8usize, 1usize, 6usize)
+    let mut p: usize = 2usize + 8usize
+    t[p] = 13i64
+    p = p / 2usize
+    while p > 0usize {
+        t[p] = t[p * 2usize] + t[p * 2usize + 1usize]
+        p = p / 2usize
+    }
+    let s2: i64 = qsum(&t, 8usize, 1usize, 6usize)
+    return (s1 * 100i64 + s2) % 256i64
+}

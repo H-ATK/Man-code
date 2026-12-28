@@ -1,0 +1,55 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn build(t: &mut [i64], a: &[i64], node: usize, l: usize, r: usize) {
+    if l == r {
+        t[node] = a[l]
+        return
+    }
+    let mid: usize = (l + r) / 2usize
+    build(t, a, node * 2usize, l, mid)
+    build(t, a, node * 2usize + 1usize, mid + 1usize, r)
+    t[node] = t[node * 2usize] + t[node * 2usize + 1usize]
+}
+fn add(t: &mut [i64], lz: &mut [i64], node: usize, l: usize, r: usize, ql: usize, qr: usize, v: i64) {
+    if ql <= l && r <= qr {
+        t[node] = t[node] + v * ((r - l + 1usize) as i64)
+        lz[node] = lz[node] + v
+        return
+    }
+    let mid: usize = (l + r) / 2usize
+    if ql <= mid {
+        add(t, lz, node * 2usize, l, mid, ql, qr, v)
+    }
+    if qr > mid {
+        add(t, lz, node * 2usize + 1usize, mid + 1usize, r, ql, qr, v)
+    }
+    t[node] = t[node * 2usize] + t[node * 2usize + 1usize] + lz[node] * ((r - l + 1usize) as i64)
+}
+fn qry(t: &[i64], lz: &[i64], node: usize, l: usize, r: usize, ql: usize, qr: usize, carry: i64) i64 {
+    if ql <= l && r <= qr {
+        return t[node] + carry * ((r - l + 1usize) as i64)
+    }
+    let mid: usize = (l + r) / 2usize
+    let c: i64 = carry + lz[node]
+    let mut s: i64 = 0i64
+    if ql <= mid {
+        s = s + qry(t, lz, node * 2usize, l, mid, ql, qr, c)
+    }
+    if qr > mid {
+        s = s + qry(t, lz, node * 2usize + 1usize, mid + 1usize, r, ql, qr, c)
+    }
+    return s
+}
+fn main() i64 {
+    let a: [i64; 5] = [1i64, 2i64, 3i64, 4i64, 5i64]
+    let mut t: [i64; 20] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut lz: [i64; 20] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    build(&mut t, &a, 1usize, 0usize, 4usize)
+    add(&mut t, &mut lz, 1usize, 0usize, 4usize, 1usize, 3usize, 3i64)
+    add(&mut t, &mut lz, 1usize, 0usize, 4usize, 2usize, 4usize, 2i64)
+    let total: i64 = qry(&t, &lz, 1usize, 0usize, 4usize, 0usize, 4usize, 0i64)
+    let mid: i64 = qry(&t, &lz, 1usize, 0usize, 4usize, 1usize, 3usize, 0i64)
+    return (total * 10i64 + mid) % 256i64
+}

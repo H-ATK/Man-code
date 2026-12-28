@@ -1053,6 +1053,17 @@
 - **B20 进度**：**B20 4/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r4/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r4-handwritten-hash-table-opt-levels-2026-12-29.md`、B20 台账 R4、P-576、21 §811。
 
+## P-577（B20-R5，GAP-25/GL-11j 批 210：树状数组与线段树（Fenwick 前缀/区间和/点更新/逆序对/第 k 小/区间最大/区间最小/点更新求和/懒标记区间加） 4 O 级；B20 5/40）
+- **报告** `docs/l9.5/b20-r5-fenwick-segment-tree-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b20r5/`（9 `.man` + README）；新 `miscompile_probes::b20_r5_fenwick_segment_tree_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：S1→121；S2→124；S3→131；S4→211；S5→177；S6→66；S7→35；S8→235；S9→70。
+- **可用**：Fenwick 1-indexed `bit: [i64; n+1]`：`k += k & -k` 更新、`k -= k & -k` 前缀查询；区间和 = 两前缀之差；`kth` 二进制提升找第 k 小；Fenwick 逆序对；迭代底向上段树 `t[n+i]`、`t[i]=max/min/sum(2i,2i+1)`；区间查询 `l+=n, r+=n+1` 双向收缩；点更新向上重算；递归懒标记段树（`build`/`add`/`qry` + `carry/lz` 不变式）
+- **注意**：n=5–8；值域小（1..9）；未测大 n/性能；未测区间赋值/区间反转；懒标记只测区间加+区间和；未测动态开点/持久化；输入写死
+- **矩阵**：JSON `summary.r281` + MD `批 210`；行数 129 不变；`miscompile_probes` **227/227**（226→227）；tests 2152→**2153**；evidence OK（131/2157/6/2151/2153）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 05:57–05:57）**：**B20**：in_progress/queued R1–R5；**B19**：success 38 轮（R1–R36、R38–R39）；failure R37（保留）；R40 skip；**B18**：success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B20 不重开 P0/IR。
+- **B20 进度**：**B20 5/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r5/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r5-fenwick-segment-tree-opt-levels-2026-12-29.md`、B20 台账 R5、P-577、21 §812。
+
 ## P-572（B19-R40 终稿，2026-12-29：**B19 40/40 收口**；GL-11j 批 167–205；停手报 Lead、不自行开 B20）
 - **终稿** `docs/l9.5/b19-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b19.md`（R1–R40）。
 - **B19 实绩**：R1–R40（39 批测轮 批 167–205 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b19r1–b19r39）；`miscompile_probes` 183→**222/222**（+39 个 b19 `#[test]`）；tests 2109→**2148**；矩阵 summary 202→276（r238–r276）/MD 批 149→205、行 129 不变；evidence 131/2152/6/2146/2148；P-533…P-571 + P-572；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。
