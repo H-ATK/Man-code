@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 完成/自停（2026-12-27；新批）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R39 收尾审计（docs-only）；**R40 终稿/自停（`b13-final-2026-12-27.md`）**；borrow 179；探针 b13r1–b13r31；**B9 40/40、clean 36/40（D355）**；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；**CI：29 轮 4/4（R1–R33；R9 att2=P-18）；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）**；**B13 0 clean（锁全期 busy；全量门未跑；不宣称 clean）**；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED（F1）；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**自停**；未完成/交接见终稿 §4/§6；⚠AGENTS 22,997B>14KB/HANDOFF 73KB>8KB 待 Lead。",
-  "updated_at": "2026-12-28T11:58:00+08:00",
+  "updated_at": "2026-12-28T12:00:00+08:00",
   "tests": 1963,
   "commit": "B13-R40（终稿/自停 docs-only [skip ci]；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -73,7 +73,7 @@
     "rocky10_retest": "task-168 COMPLETED/accepted: 092760f3 (Rocky 10.3 current bundle clean VM strict air-gap 62 PASS/0 FAIL/3 NOTE; full toolchain pass; doctor 0/0; LLVM 23.1.7; tar/rpm/D180/rollback pass; --run ENV crt/gcc; deb untested; D398 evidence updated; GL-01 not closed; no clean)",
     "ubuntu_airgap": "task-170 in_progress (verify, resumed): Ubuntu 24.04 strict air-gap retry (phase1 previously passed; phase2 terminated at pause) + Debian 12 asset check; GL-01/GL-10 matrix; no closure/no clean; D398 pending user",
     "glibc_docs_rocky10": "task-171 COMPLETED/accepted: 94959683 (GL-01 matrix/README/18 synced with Rocky 10.3 current bundle PASS task-168; Ubuntu/Fedora/Rocky10 pass; Rocky9.9 overall fail; D398 pending user; contract-bi 0/0/2; [skip ci])",
-    "d398_independent": "task-172 in_progress (independent, read-only): audit D398 glibc evidence/options (accept boundary vs old-glibc LLVM); no closure/no clean"
+    "d398_independent": "task-172 COMPLETED/accepted: 43b05c4b (D398 evidence audit; Option A precise boundary recommended; D412 3 wording tightenings: LLVM/doctor/--check pass + --run ENV; Rocky10 glibc>=2.39 not measured; RHEL9 not separately tested; 0 overclaim; D398 still pending user 4 questions; GL-01/GL-10 not closed; no clean)"
   },
   "b7": {
     "rounds_done": 29,
@@ -404,5 +404,7 @@
   },
   "d416": "User resume 11:54: 主线ai去跑主线了。能并行的直接开。Pause lifted; mainline external said running (HEAD 15324e4e at 11:54; no B14 R1 yet); Lead parallel: task-170 verify Ubuntu strict air-gap, task-171 docs Rocky10 GL-01 sync, task-172 independent D398 review; goal remains paused (model cannot resume; user must resume); no paid; no release; D398 pending; B13 clean 0/40",
   "mainline_status": "external mainline said running by user 11:54; at 11:56 HEAD 94959683 no B14 R1 yet; Lead monitoring; no core writing",
-  "d417": "task-171 94959683 accepted (GL-01 matrix/README/18 Rocky10.3 pass; Rocky9.9 fail; D398 pending user); mainline no B14 R1 at 11:56 (HEAD 94959683); task-170 verify QEMU running; task-172 independent in progress; goal paused; no paid; no release; B13 clean 0/40"
+  "d417": "task-171 94959683 accepted (GL-01 matrix/README/18 Rocky10.3 pass; Rocky9.9 fail; D398 pending user); mainline no B14 R1 at 11:56 (HEAD 94959683); task-170 verify QEMU running; task-172 independent in progress; goal paused; no paid; no release; B13 clean 0/40",
+  "d398_pending": "independent task-172 43b05c4b recommends Option A (precise boundary: lanc musl no glibc; full toolchain >=2.38; Ubuntu/Fedora/Rocky10.3 supported with limits; Rocky9.9/RHEL9 overall unsupported; old-glibc LLVM deferred) or Option B only if RHEL9/Rocky9 hard requirement -> spike; user must decide (4 questions); not waiver; GL-01/GL-10 not closed; no clean",
+  "d418": "task-172 43b05c4b accepted (D398 evidence audit; Option A recommended; D412 wording tighten; RHEL9 not separately tested; Rocky10 glibc>=2.39 not measured; --run ENV; deb untested); D398 pending user; task-170 verify QEMU/lanc running; mainline no B14 R1 at 11:56; goal paused; no paid; no release"
 }
