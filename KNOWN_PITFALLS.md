@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-395（B14-R29，task-147 GL-04c M1 第十三刀：call_once OC-2 状态机（CAS 唯一赢家/InProgress/输家自旋）；代码轮；B14 29/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b14-r29-gl04c-m1-call-once-cas-2026-12-28.md`。
+- **改动**：`l-codegen-llvm/emit.rs` `Rvalue::CallOnce` 重写：`0=Uninit / 1=InProgress / 2=Done`；`chk`: state `load atomic i32 acquire` → Done? 读 payload : `try`: state==0 → `casblk`: **`cmpxchg ptr %p, i32 0, i32 1 acq_rel acquire` 唯一赢家** → `init`: call init → store payload @+8 → `store atomic i32 2 release` → done；**输家 / st==1 → 回 chk 自旋**；标量 payload `load atomic acquire`、聚合 `fence acquire`+load（R26）；`phi` 汇合。**替换 R24 的非竞争 0→2 简化版**。
+- **测试**：`gl04c_m1_call_once` 增 IR 断言 `cmpxchg ptr` + `i32 0, i32 1 acq_rel acquire`；runs-once（原子计数）、tuple/struct 聚合、IR 断言仍过；const_static **19 passed**；clippy 0；contract-bi PASS；tests **1984** 不变；evidence OK（129/1988/6/1982/1984）
+- **实测**：`-O0/-O2/-O3/-Os` exit 0（7/7）；IR `icmp eq i32 ..., 2`→load；`icmp eq i32 ..., 0`→cmpxchg→call→store atomic 2→phi。
+- **未做（M1 仍进行中；不关闭 GL-04c）**：**真竞争/多核/QEMU 实测**（状态机按 OC-2 设计但未实测；不称多核安全）；init panic → 状态留 InProgress（等待者自旋；OC-5 设计语义，未测）；once_get（缺 Option 类型；待 Lead）；CS↔SpinLock 不嵌套；OC-3 近似/一般 borrow 边界（P-384）；OC-5/6/7 单测。
+- CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R28 in_progress；R29 待回填；门：锁 busy → 全量门未跑；不称 clean。
+- 状态：**B14 29/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 R27–R29 CI；once_get/Option 决策；多核/QEMU 真竞争验证（如可行）；CS↔SpinLock；OC-5/6/7；锁窗口全量门。
+- **位置/证据**：`crates/l-codegen-llvm/src/emit.rs`、`crates/lanc/tests/const_static.rs`、`docs/l9.5/b14-r29-gl04c-m1-call-once-cas-2026-12-28.md`、B14 台账 R29、P-395、21 §631。
+
 ## P-394（B14-R28，task-147 GL-04c M1 第十二刀：ISR 禁 spin_lock/call_once（SL-5/OC-4）；代码轮；B14 28/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b14-r28-gl04c-m1-isr-sl5-oc4-2026-12-28.md`。
 - **改动**：`l-mir/verify.rs` 新 `lock_once_usage`（直接 `SpinAcquire`→"spin_lock"/`CallOnce`→"call_once" + 沿 `Callee::Fn` 调用图不动点）；`IsrFacts` 新 `lock_once`；`check_isr_context` 命中 → **E-ISR-BLOCKING**「`#[interrupt]` handler `NAME`（或它调用的函数）调用 `spin_lock`/`call_once`（blocking-effect；SL-5/OC-4，23 章）」+ help；`verify_after_dce` 仅 `need_isr` 时计算。

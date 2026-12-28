@@ -979,6 +979,10 @@ fn main() i64 {
         ir.contains("call i64 @l.init()") && ir.contains("phi i64"),
         "call_once 应 call init + phi 汇合：{ir}"
     );
+    assert!(
+        ir.contains("cmpxchg ptr") && ir.contains("i32 0, i32 1 acq_rel acquire"),
+        "call_once OC-2 状态机应有 CAS 0→1（InProgress 唯一赢家）：{ir}"
+    );
     let (ok, stderr) = compile(&["--run"], &src);
     assert!(
         ok,

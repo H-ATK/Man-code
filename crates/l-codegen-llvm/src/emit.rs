@@ -7487,6 +7487,15 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let lln = ll.trim_start_matches('%').to_string();
             let dl = ctx.tmp();
             let dln = dl.trim_start_matches('%').to_string();
+            let ck = ctx.tmp();
+            let ckn = ck.trim_start_matches('%').to_string();
+            let tr = ctx.tmp();
+            let trn = tr.trim_start_matches('%').to_string();
+            let cb = ctx.tmp();
+            let cbn = cb.trim_start_matches('%').to_string();
+            let iszero = ctx.tmp();
+            let cas = ctx.tmp();
+            let ok = ctx.tmp();
             let rv = ctx.tmp();
             let lv = ctx.tmp();
             let pp = ctx.tmp();
@@ -7507,8 +7516,11 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                     "{lln}:\n  {pp2} = getelementptr i8, ptr {p}, i64 8\n  fence acquire\n  {lv} = load {lt}, ptr {pp2}, align {align}\n  br label %{dln}\n"
                 )
             };
+            // GL-04c M1（B14-R29；OC-2 状态机）：0=Uninit / 1=InProgress / 2=Done——
+            // chk: load state acquire；Done → load；否则 try: state==0 → CAS(0→1, acq_rel) 唯一赢家 → init；
+            // 输家 / st==1 → 回 chk 自旋等 Done；init 完成后 store payload + release store Done(2)。
             ctx.out.push_str(&format!(
-                "  {st} = load atomic i32, ptr {p} acquire, align 4\n  {done} = icmp eq i32 {st}, 2\n  br i1 {done}, label %{lln}, label %{iln}\n{iln}:\n  {rv} = call {lt} @{fname}()\n  {pp} = getelementptr i8, ptr {p}, i64 8\n  store {lt} {rv}, ptr {pp}, align {align}\n  store atomic i32 2, ptr {p} release, align 4\n  br label %{dln}\n{load_block}{dln}:\n  {res} = phi {lt} [ {rv}, %{iln} ], [ {lv}, %{lln} ]\n"
+                "  br label %{ckn}\n{ckn}:\n  {st} = load atomic i32, ptr {p} acquire, align 4\n  {done} = icmp eq i32 {st}, 2\n  br i1 {done}, label %{lln}, label %{trn}\n{trn}:\n  {iszero} = icmp eq i32 {st}, 0\n  br i1 {iszero}, label %{cbn}, label %{ckn}\n{cbn}:\n  {cas} = cmpxchg ptr {p}, i32 0, i32 1 acq_rel acquire, align 4\n  {ok} = extractvalue {{ i32, i1 }} {cas}, 1\n  br i1 {ok}, label %{iln}, label %{ckn}\n{iln}:\n  {rv} = call {lt} @{fname}()\n  {pp} = getelementptr i8, ptr {p}, i64 8\n  store {lt} {rv}, ptr {pp}, align {align}\n  store atomic i32 2, ptr {p} release, align 4\n  br label %{dln}\n{load_block}{dln}:\n  {res} = phi {lt} [ {rv}, %{iln} ], [ {lv}, %{lln} ]\n"
             ));
             (res, lt)
         }

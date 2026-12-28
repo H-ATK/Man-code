@@ -283,3 +283,13 @@
 - CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27 in_progress；R28 待回填；门：锁 busy → 全量门未跑；不称 clean。
 - 状态：**B14 28/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B14-R29+）：回填 R27–R28 CI；once_get/Option 决策；OC-2 竞争（M2 或声明非竞争）；CS↔SpinLock；锁窗口全量门。
+| B14-R29 | 2026-12-29 | **task-147 GL-04c M1 第十三刀：`call_once` OC-2 状态机（CAS 唯一赢家/InProgress/输家自旋）**：`b14-r29-gl04c-m1-call-once-cas-2026-12-28.md`——emit `CallOnce` 重写：`0=Uninit/1=InProgress/2=Done`；`chk` state acquire load → Done? load payload : `try` state==0 → **`cmpxchg ptr %p, i32 0, i32 1 acq_rel acquire` 唯一赢家** → init → store payload → `store atomic i32 2 release`；输家/InProgress → 回 chk 自旋等 Done；`phi` 汇合；`gl04c_m1_call_once` 增 IR 断言 `cmpxchg ptr`/`i32 0, i32 1 acq_rel acquire`；`-O0/-O2/-O3/-Os` exit 0（7/7）；IR 含 chk/try/casblk/init/load/done；const_static **19 passed**（13 M1）；clippy 0；contract-bi PASS；tests **1984** 不变；evidence OK（129/1988/6/1982/1984）；**未做：真竞争/多核/QEMU 实测、once_get（缺 Option）、CS↔SpinLock、OC-5/6/7 单测**；**CI：R15–R26 success；R27–R28 in_progress；R29 待回填**；锁 busy 全量门未跑；不关闭 GL-04c；B14 29/40 | const_static 19 passed；clippy 0；contract-bi PASS；tests 1984；evidence OK（129/1988/6/1982/1984）；borrow 179；矩阵 129 不变；R-12 11/11 | **CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R28 in_progress；R29 本轮 push 待回填**；全量门未跑（锁 busy） | `b14-r29-gl04c-m1-call-once-cas-2026-12-28.md` |
+
+## B14-R29（2026-12-29，B14 第二十九轮；task-147 GL-04c M1 第十三刀：call_once OC-2 状态机）
+- 报告 `b14-r29-gl04c-m1-call-once-cas-2026-12-28.md`；**代码轮**：emit `CallOnce` 重写——`0=Uninit/1=InProgress/2=Done`；chk load state acquire → Done? load payload : try state==0 → CAS(0→1, acq_rel) 唯一赢家 → init → store payload → release Done(2)；输家/InProgress → 回 chk 自旋；`phi` 汇合；`gl04c_m1_call_once` 增 IR 断言 `cmpxchg ptr` + `i32 0, i32 1 acq_rel acquire`。
+- 实测：`-O0/-O2/-O3/-Os` exit 0（7/7）；IR chk/try/casblk/init/load/done 完整；runs-once/聚合/IR 断言仍过。
+- 结果：const_static **19 passed**（13 M1）；clippy 0；contract-bi PASS；tests **1984** 不变；evidence OK（129/1988/6/1982/1984）；borrow 179；矩阵 129 不变；R-12 11/11。
+- **未做（M1 仍进行中；不关闭 GL-04c）**：**真竞争/多核/QEMU 实测**（状态机已按 OC-2 设计；未实测；不称多核安全）；init panic→InProgress 卡住（OC-5 设计；未测）；once_get（缺 Option 类型；待 Lead）；CS↔SpinLock；OC-3 近似/一般 borrow 边界（P-384）；OC-5/6/7 单测。
+- CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R28 in_progress；R29 待回填；门：锁 busy → 全量门未跑；不称 clean。
+- 状态：**B14 29/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B14-R30+）：回填 R27–R29 CI；once_get/Option 决策；多核/QEMU 真竞争验证（如可行）；CS↔SpinLock；OC-5/6/7；锁窗口全量门。
