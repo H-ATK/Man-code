@@ -8576,3 +8576,40 @@ fn b19_r20_polynomials_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R21（B19 第二十一轮；GAP-25/GL-11j 错编译检测体系化（批 187；统计与数值（均值/方差/标准差/中位数/众数/加权平均/滑动平均/分位数/最小二乘） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r21；exit code=返回值低 8 位）：
+/// S1 `均值 [4,8,6,10,2] → 30/5=6、n=5 → 65`→**65**；S2 `总体方差 [2,4,4,4,5,5,7,9] → 均值5、方差4、n=8 → 48`→**48**；S3 `标准差 [2,4,4,4,5,5,7,9] → 方差4、标准差2 → 24`→**24**；S4 `中位数（奇 [1,1,2,3,4,5,9]→3；偶 [1,2,3,4]→2+3=5）→ 35`→**35**；S5 `众数 [1,2,2,3,3,3,4] → 众数 3、次数 3 → 33`→**33**；S6 `加权平均（分 [80,90,70] × 权 [2,3,5]）→ 780/10=78`→**78**；S7 `滑动平均窗口 3（[1..6]）→ [2,3,4,5] 和 14、4 项 → 144`→**144**；S8 `nearest-rank 分位数（[4,8,15,16,23,42]）：p25→8、p75→23 → 103`→**103**；S9 `最小二乘（(1,2),(2,3),(3,5),(4,6)）→ 斜率 1.4、截距 0.5 → 145`→**145**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r21_statistics_numerics_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r21/S1_mean.man", 65),
+        ("b19r21/S2_variance.man", 48),
+        ("b19r21/S3_stddev.man", 24),
+        ("b19r21/S4_median.man", 35),
+        ("b19r21/S5_mode.man", 33),
+        ("b19r21/S6_weighted_mean.man", 78),
+        ("b19r21/S7_moving_average.man", 144),
+        ("b19r21/S8_percentile.man", 103),
+        ("b19r21/S9_least_squares.man", 145),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：统计与数值运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH187_STATISTICS_NUMERICS cases={} opt_levels=4",
+        cases.len()
+    );
+}

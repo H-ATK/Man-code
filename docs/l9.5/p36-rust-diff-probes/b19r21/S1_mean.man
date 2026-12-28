@@ -1,0 +1,12 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: [i64; 5] = [4i64, 8i64, 6i64, 10i64, 2i64]
+    let mut s: i64 = 0i64
+    for x in a {
+        s = s + x
+    }
+    return (s / 5i64) * 10i64 + 5i64
+}
