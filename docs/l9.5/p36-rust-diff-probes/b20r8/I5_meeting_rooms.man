@@ -1,0 +1,33 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn maxrooms(s: &[i64], e: &[i64], n: usize) i64 {
+    let mut best: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < n {
+        let t: i64 = s[i]
+        let mut c: i64 = 0i64
+        let mut j: usize = 0usize
+        while j < n {
+            if s[j] <= t && e[j] > t {
+                c = c + 1i64
+            }
+            j = j + 1usize
+        }
+        if c > best {
+            best = c
+        }
+        i = i + 1usize
+    }
+    return best
+}
+fn main() i64 {
+    let s1: [i64; 3] = [0i64, 5i64, 15i64]
+    let e1: [i64; 3] = [30i64, 10i64, 20i64]
+    let s2: [i64; 2] = [7i64, 2i64]
+    let e2: [i64; 2] = [10i64, 4i64]
+    let a: i64 = maxrooms(&s1, &e1, 3usize)
+    let b: i64 = maxrooms(&s2, &e2, 2usize)
+    return a * 10i64 + b
+}

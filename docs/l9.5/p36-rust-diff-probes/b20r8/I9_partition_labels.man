@@ -1,0 +1,38 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let src = "ababcbacadefegdehijhklij"
+    let mut codes: [i64; 24] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut s: String = string_from(src)
+    let mut k: usize = 0usize
+    while string_len(s) > 0usize {
+        codes[k] = string_remove(s, 0usize) as i64
+        k = k + 1usize
+    }
+    let mut last: [i64; 128] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut i: usize = 0usize
+    while i < 24usize {
+        last[codes[i] as usize] = (i as i64) + 1i64
+        i = i + 1usize
+    }
+    let mut cnt: i64 = 0i64
+    let mut tot: i64 = 0i64
+    let mut st: i64 = 0i64
+    let mut end: i64 = 0i64
+    i = 0usize
+    while i < 24usize {
+        let lp: i64 = last[codes[i] as usize] - 1i64
+        if lp > end {
+            end = lp
+        }
+        if (i as i64) == end {
+            cnt = cnt + 1i64
+            tot = tot + end - st + 1i64
+            st = end + 1i64
+        }
+        i = i + 1usize
+    }
+    return cnt * 10i64 + tot
+}

@@ -9535,3 +9535,40 @@ fn b20_r7_trie_opt_levels() {
     }
     println!("B20_BATCH212_TRIE cases={} opt_levels=4", cases.len());
 }
+
+/// B20-R8（B20 第八轮；GAP-25/GL-11j 错编译检测体系化（批 213；区间算法与扫描线（合并/插入/覆盖长度/区间交集/会议室/最大重叠/去重叠/射气球/划分字母区间） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r8；exit code=返回值低 8 位）：
+/// I1 `合并区间 [[1,3],[2,6],[8,10],[15,18]] → 3 块、总长 10 → 40`→**40**；I2 `插入区间 [[1,3],[6,9]] + [2,5] → [[1,5],[6,9]] 2 块、总长 7 → 27`→**27**；I3 `区间覆盖长度 [[1,4],[2,8],[10,12]] → 覆盖 9、合并块 2 → 92`→**92**；I4 `区间交集 A=[[0,2],[5,10],[13,23],[24,25]] B=[[1,5],[8,12],[15,24],[25,26]] → 6 段、总长 11 → 71`→**71**；I5 `会议室：[[0,30],[5,10],[15,20]] → 2 间；[[7,10],[2,4]] → 1 间 → 21`→**21**；I6 `扫描线最大重叠 [[1,5],[2,4],[3,8],[9,11]] → 最大重叠 3、区间 4 → 34`→**34**；I7 `移除最少重叠区间：[[1,2],[2,3],[3,4],[1,3]] → 移 1；三个 [1,2] → 移 2 → 12`→**12**；I8 `射气球 [[10,16],[2,8],[1,6],[7,12]] 按右端点贪心 → 2 箭、4 点 → 24`→**24**；I9 `划分字母区间 "ababcbacadefegdehijhklij" → 长度 9/7/8（3 段、和 24）→ 54`→**54**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r8_intervals_sweep_line_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r8/I1_merge.man", 40),
+        ("b20r8/I2_insert.man", 27),
+        ("b20r8/I3_coverage.man", 92),
+        ("b20r8/I4_intersection.man", 71),
+        ("b20r8/I5_meeting_rooms.man", 21),
+        ("b20r8/I6_max_overlap.man", 34),
+        ("b20r8/I7_non_overlap.man", 12),
+        ("b20r8/I8_arrows.man", 24),
+        ("b20r8/I9_partition_labels.man", 54),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：区间算法与扫描线运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH213_INTERVALS_SWEEP_LINE cases={} opt_levels=4",
+        cases.len()
+    );
+}
