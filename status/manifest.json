@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 完成/自停（2026-12-27；新批）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R39 收尾审计（docs-only）；**R40 终稿/自停（`b13-final-2026-12-27.md`）**；borrow 179；探针 b13r1–b13r31；**B9 40/40、clean 36/40（D355）**；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；**CI：29 轮 4/4（R1–R33；R9 att2=P-18）；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）**；**B13 0 clean（锁全期 busy；全量门未跑；不宣称 clean）**；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED（F1）；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**自停**；未完成/交接见终稿 §4/§6；⚠AGENTS 22,997B>14KB/HANDOFF 73KB>8KB 待 Lead。",
-  "updated_at": "2026-12-29T00:34:00+08:00",
+  "updated_at": "2026-12-29T00:35:00+08:00",
   "tests": 2070,
   "commit": "B17-R40 终稿（docs-only [skip ci]；B17 40/40 收口；停手交 Lead、不自动开 B18；见 docs/l9.5/b17-final-2026-12-29.md）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -39,7 +39,10 @@
     "archive_count": 27,
     "status": "frozen"
   },
-  "tasks": {},
+  "tasks": {
+    "b17_verify": "task-175 in_progress (verify): B17 R1-R40 + P-462 fix c2f4d960 V1-V7 + CI backfill; no clean; no lock/ B18 interference",
+    "b17_independent": "task-176 in_progress (independent, read-only): B17 final + P-462 fix + handoff/B18 boundary; no closure"
+  },
   "b7": {
     "rounds_done": 29,
     "rounds_total": 40,
@@ -402,10 +405,11 @@
   "d429": "00:00 auto-check: B17 34/40; no dispatch; P-462 triaged as GAP-25/GL-11j P1 codegen bug mandatory fix (not new IR/P0; not IR-83; no waiver; fix B17 R35+ or B18 first; V1-V7 regression); D423/D428 unchanged; D398 pending; no paid; no release",
   "d430": "B17 40/40 final cfc68bc3 accepted (40/40; tests 2070; miscompile 144/144; matrix 129; CI 28 success/9 in_progress; clean 0/40; P-462 fixed R35 pending independent; M1 not exit; GL-11j/GAP-25 open); mainline stopped; B18 handoff next; no paid; no release",
   "b18": {
-    "state": "ACTIVE 0/40 started 00:32 by new DSH subagent b18-mainline (deepseek-official; connectors disabled; no paid); continues GL-11j/GAP-25 batch 128+ from B17 40/40 cfc68bc3; B18 40/40 then stop/report Lead (no B19 auto); unique core writer",
+    "state": "ACTIVE 0/40; b18-mainline dispatched D431, observed working at 00:34 (cargo/lanc processes, no commit yet); unique core writer; GL-11j/GAP-25 batch 128+; stop/report Lead at 40/40",
     "rounds_done": 0,
     "rounds_total": 40,
     "owner": "b18-mainline"
   },
-  "d431": "B17 40/40 accepted; handoff done: new DSH subagent b18-mainline dispatched for B18 R1-R40 (GL-11j/GAP-25 batch 128+; continuous from B17); B17 mainline stopped; schedule-85a871a4 deleted; watcher goal paused; no dual writer; no paid; D398 pending; no release"
+  "d431": "B17 40/40 accepted; handoff done: new DSH subagent b18-mainline dispatched for B18 R1-R40 (GL-11j/GAP-25 batch 128+; continuous from B17); B17 mainline stopped; schedule-85a871a4 deleted; watcher goal paused; no dual writer; no paid; D398 pending; no release",
+  "d432": "B18 new AI b18-mainline observed working (cargo/lanc; first commit pending); task-175 verify (B17/P-462/CI) + task-176 independent (B17 final/P-462/handoff) dispatched in parallel; schedule deleted; no paid; no release; D398 pending"
 }
