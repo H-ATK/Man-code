@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct S {
+    n: i64
+}
+fn main() i64 {
+    let mut x: i64 = 5i64
+    x += 7i64
+    x += 1i64
+    return x
+}

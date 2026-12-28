@@ -3595,3 +3595,42 @@ fn b15_r13_hashmap_combos_opt_levels() {
         cases.len()
     );
 }
+
+/// B15-R14（B15 第十四轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 61；复合赋值 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r14；exit code=返回值低 8 位）：
+/// A2 -= →**70**；A3 *= →**42**；A4 /= →**20**；A5 %= →**2**；A8 数组 +=/*= →**12**；A9 字段 +=/*= →**10**；
+/// A11 += →**13**；A12 guard 内 `*g += 5; *g *= 2` →**10**；A14 数组 -=/%=/*= →**104**。
+/// 不支持（记录）：`&=`/`|=`/`^=`/`<<=`/`>>=` → E-PARSE-EXPR（未实现）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r14_compound_assign_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r14/A2_sub.man", 70),
+        ("b15r14/A3_mul.man", 42),
+        ("b15r14/A4_div.man", 20),
+        ("b15r14/A5_rem.man", 2),
+        ("b15r14/A8_array.man", 12),
+        ("b15r14/A9_field.man", 10),
+        ("b15r14/A11_add.man", 13),
+        ("b15r14/A12_guard_compound.man", 10),
+        ("b15r14/A14_array_more.man", 104),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：复合赋值运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B15_BATCH61_COMPOUND_ASSIGN cases={} opt_levels=4",
+        cases.len()
+    );
+}
