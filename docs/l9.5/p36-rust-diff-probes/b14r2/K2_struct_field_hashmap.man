@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Holder {
+    m: HashMap<i64, i64>
+}
+fn main() i64 {
+    let mut h: Holder = Holder(hashmap_new())
+    hashmap_insert(h.m, 7i64, 70i64)
+    hashmap_insert(h.m, 1i64, 5i64)
+    let a: i64 = hashmap_get(h.m, 7i64)
+    let b: i64 = hashmap_get(h.m, 1i64)
+    return a + b
+}

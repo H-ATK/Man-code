@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-368（B14-R2，GAP-25/GL-11j 批 42：HashMap 进阶 7 形状×4 O 级；miscompile 58/58；B14 2/40；CI B14-R1 in_progress；锁 busy 全量门未跑）
+- **新测试** `miscompile_probes::b14_r2_hashmap_advanced_opt_levels`（归档 b14r2）：K1 keys/values 和→**66**；K2 `Holder(hashmap_new())` struct 持有→**75**；K3 `take(make())` 返回/按值传参→**70**；K4 200 键增长→**200**；K5 try_reserve/reserve→**110**；K6 循环内自动 Drop→**30**；K7 负键/大键→**62**（7×4 O 级、stderr 空）。
+- **记录（v1 语法边界）**：**结构体命名域字面量 `Holder { m: ... }` 表达式位 → E-PARSE-EXPR**；**位置式 `Holder(hashmap_new())` 可**；`hashmap_keys`/`hashmap_values` 快照 for 可；HashMap 返回/按值传参/自动 Drop/负键大键/try_reserve+reserve 可。
+- **计数**：`miscompile_probes` 57→**58/58**；clippy 0；tests 1964→**1965**；evidence OK（129/1969/6/1963/1965）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）；borrow 179 不变；矩阵 129 行不变（`summary.r113`）；探针 `b14r2/`。
+- **CI**：**B14-R1 `ac5ed915` run 52221082227 in_progress att1**；B14-R2 本轮 push 待回填；B13 终稿产品轮 32/32 success（R9/R35 att2；att1 保留）。
+- **门**：锁 busy（Lead task-170 verify 占锁）→ 全量门未跑；**B14-R2 不称 clean**；Lead D419 `87dd7ec0` 确认 B14 启动 1/40；task-170 running；D398 待用户。
+- **状态**：**B14 2/40**（连续制 D413）；非 B13/B12/B11/B10/B9；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28/40、B11 6/40、B12 1/40 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b14r2/`、`docs/l9.5/b14-r2-hashmap-advanced-opt-levels-2026-12-28.md`、B14 台账 R2、P-368、21 §604。
+
 ## P-367（B14-R1，GAP-25/GL-11j 批 41：HashMap<i64,i64> 基础操作 6 形状×4 O 级；miscompile 57/57；B14 首轮；锁 busy 全量门未跑）
 - **新测试** `miscompile_probes::b14_r1_hashmap_ops_opt_levels`（归档 b14r1）：M1 insert/get/覆盖→**130**；M2 contains/len→**31**；M3 remove/len/get→**30**；M4 get_or_insert（不覆盖）→**200**；M5 `for (k,v) in hashmap_entries(m)`→**60**；M6 clear+复插→**170**（6 形×4 O 级、stderr 空）。
 - **记录**：HashMap 仅 `i64` 键/值（非 i64 E-UNSUPPORTED；B18/B19 值聚合 N/A）；`hashmap_get` 缺键=有定义失败/panic（本批不取缺键）；`hashmap_remove` 返回 bool；`get_or_insert` 已存在返回旧值不覆盖；entries 元组解构可用；`hashmap_keys/values` 亦可。

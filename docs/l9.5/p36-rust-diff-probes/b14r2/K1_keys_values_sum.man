@@ -1,0 +1,30 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Holder {
+    m: HashMap<i64, i64>
+}
+fn make() HashMap<i64, i64> {
+    let mut m: HashMap<i64, i64> = hashmap_new()
+    hashmap_insert(m, 7i64, 70i64)
+    return m
+}
+fn take(m: HashMap<i64, i64>) i64 {
+    return hashmap_get(m, 7i64)
+}
+fn main() i64 {
+    let mut m: HashMap<i64, i64> = hashmap_new()
+    hashmap_insert(m, 1i64, 10i64)
+    hashmap_insert(m, 2i64, 20i64)
+    hashmap_insert(m, 3i64, 30i64)
+    let mut ks: i64 = 0i64
+    for k in hashmap_keys(m) {
+        ks = ks + k
+    }
+    let mut vs: i64 = 0i64
+    for v in hashmap_values(m) {
+        vs = vs + v
+    }
+    return ks + vs
+}

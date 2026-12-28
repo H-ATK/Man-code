@@ -2877,3 +2877,42 @@ fn b14_r1_hashmap_ops_opt_levels() {
     }
     println!("B14_BATCH41_HASHMAP_OPS cases={} opt_levels=4", cases.len());
 }
+
+// ---------------------------------------------------------------- B14-R2（GAP-25/GL-11j 批 42）：HashMap 进阶 4 O 级——keys/values 求和、struct 持有、返回/按值传参、200 键增长、try_reserve/reserve、循环内 Drop、负/大键
+/// B14-R2（B14 第二轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 42；HashMap 进阶 4 O 级）**）：
+/// 7 形状×4 O 级、stderr 空（归档 b14r2；exit code=返回值低 8 位）：K1 keys 和 6 + values 和 60→**66**；
+/// K2 `Holder(hashmap_new())`；insert(h.m,7,70),(1,5)；get(7)+get(1)→**75**；K3 `take(make())`（返回/按值传参 HashMap）→**70**；
+/// K4 while i<200 insert(i,i*2)；len=200；get(100)→**200**；K5 `hashmap_try_reserve(m,4)` 真；reserve(16)；insert 5,6；50+60→**110**；
+/// K6 while i<3 { let mut m=hashmap_new(); insert(i,i*10); acc+=get }→**30**（自动 Drop）；K7 负键 -5、大键 1000000000；55+7→**62**。
+/// 记录（v1 语法边界）：结构体命名域字面量 `Holder { m: ... }` 表达式位 → E-PARSE-EXPR；位置式 `Holder(hashmap_new())` 可。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B14 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b14_r2_hashmap_advanced_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b14r2/K1_keys_values_sum.man", 66),
+        ("b14r2/K2_struct_field_hashmap.man", 75),
+        ("b14r2/K3_return_pass_hashmap.man", 70),
+        ("b14r2/K4_growth_200_keys.man", 200),
+        ("b14r2/K5_try_reserve_get.man", 110),
+        ("b14r2/K6_hashmap_loop_drop.man", 30),
+        ("b14r2/K7_negative_large_keys.man", 62),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：HashMap 进阶运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B14_BATCH42_HASHMAP_ADVANCED cases={} opt_levels=4",
+        cases.len()
+    );
+}

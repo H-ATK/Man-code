@@ -16,3 +16,13 @@
 - 并行：Lead D416–D418：task-170 verify（Ubuntu strict air-gap/Debian，running）；task-171 docs `94959683` 验收；task-172 independent `43b05c4b` 验收（D398 证据/选项）；D398 仍待用户；不关 GL-01/GL-10。
 - 状态：**B14 1/40**；非 B13/B12/B11/B10/B9；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B14-R2+，连续制）：GL-11j 批 42（HashMap 进阶：keys/values 求和、增长/reserve、struct 持有 HashMap、HashMap 作为返回值等 4 O 级）→ GAP-07/GL-04d → GL-04c M1（task-147；3 spikes）→ GL-11j；GAP-03 余（E5/E6）；GL-04a；锁窗口全量门。
+| B14-R2 | 2026-12-28 | **GAP-25/GL-11j 批 42（HashMap 进阶 4 O 级）**：新 `miscompile_probes::b14_r2_hashmap_advanced_opt_levels`——K1 keys/values 和→**66**；K2 struct 持有 HashMap→**75**；K3 返回/按值传参→**70**；K4 200 键增长→**200**；K5 try_reserve/reserve→**110**；K6 循环内自动 Drop→**30**；K7 负/大键→**62**（7 形×4 O 级、stderr 空）；记录：命名域字面量 `Holder { m: ... }` E-PARSE-EXPR；位置式 `Holder(hashmap_new())` 可；`miscompile_probes` 57→**58/58**；clippy 0；tests 1964→**1965**；evidence OK（129/1969/6/1963/1965）；矩阵 129 行不变（`summary.r113`）；探针 `b14r2/`；**锁 busy（task-170 verify）→ 全量门未跑**；**CI：B14-R1 ac5ed915 in_progress；B14-R2 本轮 push 待回填**；B14 2/40 | miscompile_probes 58/58；clippy 0；tests 1965；evidence OK（129/1969/6/1963/1965）；R-12 11/11（sha `AADCC60594F1B8FA`）；borrow 179 | **CI：B14-R1 in_progress；B14-R2 待回填**；全量门未跑（锁 busy） | `b14-r2-hashmap-advanced-opt-levels-2026-12-28.md`；`b14r2/` |
+
+## B14-R2（2026-12-28，B14 第二轮；GAP-25/GL-11j 批 42；HashMap 进阶 4 O 级）
+- 新 `b14_r2_hashmap_advanced_opt_levels`（归档 `b14r2/` K1–K7 + README）：K1→**66**；K2→**75**；K3→**70**；K4→**200**；K5→**110**；K6→**30**；K7→**62**（7 形×4 O 级、stderr 空）；`miscompile_probes` 57→**58/58**；clippy 0。
+- 记录：结构体命名域字面量 `Holder { m: ... }` 表达式位 → E-PARSE-EXPR；位置式 `Holder(hashmap_new())` 可；`hashmap_keys`/`hashmap_values` 快照 for 可；HashMap 返回/按值传参/循环内自动 Drop/负键大键/try_reserve+reserve 可。
+- 计数：tests 1964→**1965**；evidence OK（129/1969/6/1963/1965）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）；矩阵 129 行不变（`summary.r113`）；borrow 179 不变。
+- CI：B14-R1 `ac5ed915` run 52221082227 **in_progress att1**（本轮查询）；B14-R2 本轮 push 触发（下轮回填）；B13 终稿产品轮 32/32 success（R9/R35 att2；att1 保留）。
+- 门：**锁 busy（Lead 并行 task-170 verify 占锁）→ 全量门未跑；B14-R2 不称 clean**；Lead D419 `87dd7ec0` 确认 B14 启动 1/40；task-170 verify running；D398 待用户；不关 GL-01/GL-10。
+- 状态：**B14 2/40**（连续制 D413）；非 B13/B12/B11/B10/B9；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B14-R3+）：GL-11j 批 43（HashMap 综合/边界）→ 锁窗口全量门 → GAP-07/GL-04d → GL-04c M1（task-147；3 spikes）→ GL-11j；GAP-03 余；GL-04a。
