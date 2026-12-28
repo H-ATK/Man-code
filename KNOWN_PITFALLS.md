@@ -987,6 +987,17 @@
 - **B19 进度**：**B19 37/40**（Lead D441 派 `b19-mainline` 接 B18 40/40；B18 停手；B19 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b19r37/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b19-r37-borrow-slices-combinations-opt-levels-2026-12-29.md`、B19 台账 R37、P-569、21 §804。
 
+## P-570（B19-R38，GAP-25/GL-11j 批 204：字符串构建与格式化（format 拼接/多占位/format_into 缓冲/join 数字/数字串位数/浮点 bool 模板/FizzBuzz 计数/模板替换/补零） 4 O 级；B19 38/40）
+- **报告** `docs/l9.5/b19-r38-string-formatting-build-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b19r38/`（9 `.man` + README）；新 `miscompile_probes::b19_r38_string_formatting_build_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：W1→31；W2→31；W3→41；W4→31；W5→155；W6→31；W7→52；W8→31；W9→31。
+- **可用**：`format("v=@{n}")` 命名占位（变量须在作用域）；`string_push_str` 拼接 String；`format_into(&mut buf, "x=@x")` → `Result<usize,usize>`，`&mut [u8; 32]`；循环内 `format("@{i}")` + 逗号拼接；`string_pop` 数位/数字和；`@{b}`/`@{x}` 模板（bool/f64）；`str_find`/`string_eq_str` 断言；`string_replace` 模板替换；补零按 `string_len` 前缀
+- **注意**：模板语法仅 `@name`/`@{name}`；format_into 缓冲 32 字节；未测宽度/精度/对齐格式说明符；字符串长度小；未测错误格式化/嵌套模板；未测多字节 UTF-8 格式
+- **矩阵**：JSON `summary.r275` + MD `批 204`；行数 129 不变；`miscompile_probes` **221/221**（220→221）；tests 2146→**2147**；evidence OK（131/2151/6/2145/2147）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 05:14–05:14）**：**B19**：success 29 轮（R1–R29）；in_progress/queued R30–R38；**B18**：success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B19 不重开 P0/IR。
+- **B19 进度**：**B19 38/40**（Lead D441 派 `b19-mainline` 接 B18 40/40；B18 停手；B19 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b19r38/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b19-r38-string-formatting-build-opt-levels-2026-12-29.md`、B19 台账 R38、P-570、21 §805。
+
 ## P-532（B18-R40 终稿，2026-12-29：**B18 40/40 收口**；GL-11j 批 128–166；停手报 Lead、不自行开 B19）
 - **终稿** `docs/l9.5/b18-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b18.md`（R1–R40）。
 - **B18 实绩**：R1–R40（39 批测轮 批 128–166 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b18r1–b18r39）；`miscompile_probes` 144→**183/183**（+39 个 b18 `#[test]`）；tests 2070→**2109**；矩阵 summary 数字键 163→**202**（r199–r237）/MD 批 110→**149**（批 128–166）；行 **129 不变**；evidence 131/2113/6/2107/2109；P-493…P-531 + P-532；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。

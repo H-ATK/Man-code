@@ -1,0 +1,28 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut fizz: i64 = 0i64
+    let mut buzz: i64 = 0i64
+    let mut i: i64 = 1i64
+    while i <= 15i64 {
+        let mut out: String = string_from("")
+        if i % 3i64 == 0i64 {
+            string_push_str(out, "Fizz")
+            fizz = fizz + 1i64
+        }
+        if i % 5i64 == 0i64 {
+            string_push_str(out, "Buzz")
+            if i % 3i64 != 0i64 {
+                buzz = buzz + 1i64
+            }
+        }
+        if string_len(out) == 0usize {
+            let s: String = format("@{i}")
+            string_push_str(out, &s)
+        }
+        i = i + 1i64
+    }
+    return fizz * 10i64 + buzz
+}

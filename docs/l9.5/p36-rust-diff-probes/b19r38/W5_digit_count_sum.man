@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let n: i64 = 12345i64
+    let mut s: String = format("@{n}")
+    let digits: i64 = string_len(s) as i64
+    let mut sum: i64 = 0i64
+    while string_len(s) > 0usize {
+        let c: char = string_pop(s)
+        sum = sum + (c as i64 - '0' as i64)
+    }
+    return sum * 10i64 + digits
+}

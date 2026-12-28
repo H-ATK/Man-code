@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut out: String = string_from("")
+    let mut i: i64 = 1i64
+    while i <= 5i64 {
+        let piece: String = format("@{i}")
+        string_push_str(out, &piece)
+        if i < 5i64 {
+            string_push_char(out, ',')
+        }
+        i = i + 1i64
+    }
+    if string_eq_str(out, "1,2,3,4,5") {
+        return 31i64
+    }
+    return 0i64
+}

@@ -1,0 +1,14 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: i64 = 1i64
+    let b: i64 = 2i64
+    let c: i64 = 3i64
+    let s: String = format("@{a}-@{b}-@{c}")
+    if string_eq_str(s, "1-2-3") {
+        return 31i64
+    }
+    return 0i64
+}

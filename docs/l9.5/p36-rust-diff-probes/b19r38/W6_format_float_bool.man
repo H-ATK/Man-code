@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let b: bool = true
+    let x: f64 = 1.5
+    let s: String = format("@{b}/@{x}")
+    if string_eq_str(s, "true/1.5") {
+        return 31i64
+    }
+    return 0i64
+}

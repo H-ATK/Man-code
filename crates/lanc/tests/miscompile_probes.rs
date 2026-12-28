@@ -9205,3 +9205,40 @@ fn b19_r37_borrow_slices_combinations_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R38（B19 第三十八轮；GAP-25/GL-11j 错编译检测体系化（批 204；字符串构建与格式化（format 拼接/多占位/format_into 缓冲/join 数字/数字串位数/浮点 bool 模板/FizzBuzz 计数/模板替换/补零） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r38；exit code=返回值低 8 位）：
+/// W1 `format("v=@{n}") + "!" → "v=42!" 相等 → 31`→**31**；W2 `多占位 format("@{a}-@{b}-@{c}") → "1-2-3" 相等 → 31`→**31**；W3 `format_into 缓冲："x=@x" x=42 → Ok(4) → 41`→**41**；W4 `循环 format 拼接 "1,2,3,4,5" 相等 → 31`→**31**；W5 `数字串 12345 → 位数 5、数字和 15 → 155`→**155**；W6 `模板 bool/f64：format("@{b}/@{x}") → "true/1.5" 相等 → 31`→**31**；W7 `FizzBuzz 1..15：Fizz 计 5、Buzz（非 3 倍）计 2 → 52`→**52**；W8 `string_replace("hello NAME", "NAME", "Man") → "hello Man" → 31`→**31**；W9 `补零：n=7 → 前缀 2 个 '0' + "7" → "007" → 31`→**31**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r38_string_formatting_build_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r38/W1_format_concat.man", 31),
+        ("b19r38/W2_format_multi.man", 31),
+        ("b19r38/W3_format_into_buf.man", 41),
+        ("b19r38/W4_join_numbers.man", 31),
+        ("b19r38/W5_digit_count_sum.man", 155),
+        ("b19r38/W6_format_float_bool.man", 31),
+        ("b19r38/W7_fizzbuzz_counts.man", 52),
+        ("b19r38/W8_template_replace.man", 31),
+        ("b19r38/W9_zero_pad.man", 31),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：字符串构建与格式化运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH204_STRING_FORMATTING_BUILD cases={} opt_levels=4",
+        cases.len()
+    );
+}

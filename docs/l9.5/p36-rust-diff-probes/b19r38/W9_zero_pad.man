@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let n: i64 = 7i64
+    let body: String = format("@{n}")
+    let mut out: String = string_from("")
+    let mut need: i64 = 3i64 - (string_len(body) as i64)
+    while need > 0i64 {
+        string_push_char(out, '0')
+        need = need - 1i64
+    }
+    string_push_str(out, &body)
+    if string_eq_str(out, "007") {
+        return 31i64
+    }
+    return 0i64
+}
