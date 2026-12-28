@@ -1,0 +1,23 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 1i64)
+    vec_push(v, 2i64)
+    vec_push(v, 2i64)
+    vec_push(v, 3i64)
+    vec_push(v, 3i64)
+    vec_push(v, 3i64)
+    let mut m: HashMap<i64, i64> = hashmap_new()
+    for x in v {
+        let c: i64 = hashmap_get_or_insert(m, x, 0i64)
+        hashmap_insert(m, x, c + 1i64)
+    }
+    let mut s: i64 = 0i64
+    for (k, c) in hashmap_entries(m) {
+        s = s + k * c
+    }
+    return s
+}

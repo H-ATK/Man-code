@@ -3556,3 +3556,42 @@ fn b15_r12_method_composition_opt_levels() {
         cases.len()
     );
 }
+
+/// B15-R13（B15 第十三轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 60；HashMap 算法组合 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r13；exit code=返回值低 8 位；返回均 <256）：
+/// H1 频次 Σk*c→**14**；H2 map→keys vec→**15**；H3 平方Σ→**55**；H4 合并 map→**17**；H5 Vec pairs→map→**17**；
+/// H6 奇数键立方→**153**；H7 闭包 entries→**63**；H8 移除偶数键+len→**38**；H9 负/零键频次+len→**55**。
+/// 记录：hashmap_remove 返回 bool；exit code 低 8 位截断（H8 初版 335→79 系截断，非错编译）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r13_hashmap_combos_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r13/H1_freq.man", 14),
+        ("b15r13/H2_map_to_vec_keys.man", 15),
+        ("b15r13/H3_squares_sum.man", 55),
+        ("b15r13/H4_merge_maps.man", 17),
+        ("b15r13/H5_vec_pairs_to_map.man", 17),
+        ("b15r13/H6_odd_keys.man", 153),
+        ("b15r13/H7_closure_entries.man", 63),
+        ("b15r13/H8_remove_even.man", 38),
+        ("b15r13/H9_negative_zero_keys.man", 55),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：HashMap 组合运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B15_BATCH60_HASHMAP_COMBOS cases={} opt_levels=4",
+        cases.len()
+    );
+}

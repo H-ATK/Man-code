@@ -1,0 +1,22 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut m: HashMap<i64, i64> = hashmap_new()
+    let mut i: i64 = 1i64
+    while i <= 5i64 {
+        hashmap_insert(m, i, i * i)
+        i = i + 1i64
+    }
+    let mut j: i64 = 2i64
+    while j <= 5i64 {
+        let _r: bool = hashmap_remove(m, j)
+        j = j + 2i64
+    }
+    let mut s: i64 = 0i64
+    for (_, v) in hashmap_entries(m) {
+        s = s + v
+    }
+    return s + hashmap_len(m) as i64
+}
