@@ -1,0 +1,32 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let t: [i64; 9] = [1i64, 2i64, 3i64, 4i64, 0i64, 6i64, 7i64, 0i64, 5i64]
+    let mut stack: Vec<i64> = vec_new()
+    let mut cur: i64 = 0i64
+    let mut k: i64 = 1i64
+    let mut s: i64 = 0i64
+    while cur != 0i64 - 1i64 || vec_len(stack) > 0usize {
+        while cur != 0i64 - 1i64 {
+            vec_push(stack, cur)
+            let l: i64 = cur * 2i64 + 1i64
+            if l < 9i64 && t[l as usize] != 0i64 {
+                cur = l
+            } else {
+                cur = 0i64 - 1i64
+            }
+        }
+        let u: i64 = vec_pop(stack)
+        s = s + t[u as usize] * k
+        k = k + 1i64
+        let r: i64 = u * 2i64 + 2i64
+        if r < 9i64 && t[r as usize] != 0i64 {
+            cur = r
+        } else {
+            cur = 0i64 - 1i64
+        }
+    }
+    return s
+}

@@ -8320,3 +8320,40 @@ fn b19_r13_linked_list_via_arrays_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R14（B19 第十四轮；GAP-25/GL-11j 错编译检测体系化（批 180；树与遍历进阶（层序 BFS/最大深度/根叶路径和/直径/平衡判断/迭代中序/右视图/对称/最近公共祖先） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r14；exit code=返回值低 8 位）：
+/// E1 `层序 BFS（树 [1,2,3,4,0,6,7,0,5]）→ 7 节点、末 5 → 75`→**75**；E2 `最大深度（树 [1,2,3,4,0,6,7,0,5]）→ 深 4、节点 7 → 47`→**47**；E3 `根叶路径和：5→12、6→10、7→11 → 33`→**33**；E4 `树直径（边数）→ 5、节点 7 → 57`→**57**；E5 `平衡判断：完全树真、左斜链假、单节点真 → 21`→**21**；E6 `迭代中序遍历（1,2,3,4,0,6,7,0,5）→ [4,5,2,1,6,3,7] 加权和 121`→**121**；E7 `右视图（逐层最右）：1、3、7、5 → 和 16、层数 4 → 164`→**164**；E8 `对称判断：[1,2,2,3,4,4,3] 真、[1,2,2,0,3,0,3] 假 → 11`→**11**；E9 `LCA（[1,2,3,4,5,6,7]）：(4,5)→2、(5,6)→1、(6,7)→3 → 213`→**213**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r14_tree_traversal_advanced_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r14/E1_level_order.man", 75),
+        ("b19r14/E2_max_depth.man", 47),
+        ("b19r14/E3_leaf_path_sum.man", 33),
+        ("b19r14/E4_diameter.man", 57),
+        ("b19r14/E5_is_balanced.man", 21),
+        ("b19r14/E6_iterative_inorder.man", 121),
+        ("b19r14/E7_right_view.man", 164),
+        ("b19r14/E8_symmetric.man", 11),
+        ("b19r14/E9_lca_binary_tree.man", 213),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：树与遍历进阶运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH180_TREE_TRAVERSAL_ADVANCED cases={} opt_levels=4",
+        cases.len()
+    );
+}

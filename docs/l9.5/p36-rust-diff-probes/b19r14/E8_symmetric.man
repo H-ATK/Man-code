@@ -1,0 +1,38 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn get(t: &[i64], i: usize) i64 {
+    if i >= 9usize {
+        return 0i64
+    }
+    return t[i]
+}
+fn sym(t: &[i64], l: usize, r: usize) bool {
+    let a: i64 = get(t, l)
+    let b: i64 = get(t, r)
+    if a == 0i64 && b == 0i64 {
+        return true
+    }
+    if a != b {
+        return false
+    }
+    return sym(t, l * 2usize + 1usize, r * 2usize + 2usize) && sym(t, l * 2usize + 2usize, r * 2usize + 1usize)
+}
+fn main() i64 {
+    let a: [i64; 9] = [1i64, 2i64, 2i64, 3i64, 4i64, 4i64, 3i64, 0i64, 0i64]
+    let b: [i64; 9] = [1i64, 2i64, 2i64, 0i64, 3i64, 0i64, 3i64, 0i64, 0i64]
+    let mut yes: i64 = 0i64
+    let mut no: i64 = 0i64
+    if sym(&a, 1usize, 2usize) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    if sym(&b, 1usize, 2usize) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    return yes * 10i64 + no
+}

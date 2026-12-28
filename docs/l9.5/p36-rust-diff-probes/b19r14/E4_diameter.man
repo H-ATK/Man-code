@@ -1,0 +1,37 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn ht(t: &[i64], i: usize) i64 {
+    if i >= 9usize || t[i] == 0i64 {
+        return 0i64
+    }
+    let l: i64 = ht(t, i * 2usize + 1usize)
+    let r: i64 = ht(t, i * 2usize + 2usize)
+    let mut m: i64 = l
+    if r > m {
+        m = r
+    }
+    return 1i64 + m
+}
+fn dia(t: &[i64], i: usize) i64 {
+    if i >= 9usize || t[i] == 0i64 {
+        return 0i64
+    }
+    let l: i64 = ht(t, i * 2usize + 1usize)
+    let r: i64 = ht(t, i * 2usize + 2usize)
+    let mut best: i64 = l + r
+    let a: i64 = dia(t, i * 2usize + 1usize)
+    if a > best {
+        best = a
+    }
+    let b: i64 = dia(t, i * 2usize + 2usize)
+    if b > best {
+        best = b
+    }
+    return best
+}
+fn main() i64 {
+    let t: [i64; 9] = [1i64, 2i64, 3i64, 4i64, 0i64, 6i64, 7i64, 0i64, 5i64]
+    return dia(&t, 0usize) * 10i64 + 7i64
+}

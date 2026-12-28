@@ -1,0 +1,22 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn leaf_sum(t: &[i64], i: usize, acc: i64) i64 {
+    if i >= 9usize || t[i] == 0i64 {
+        return 0i64
+    }
+    let s: i64 = acc + t[i]
+    let l: usize = i * 2usize + 1usize
+    let r: usize = i * 2usize + 2usize
+    let hl: bool = l < 9usize && t[l] != 0i64
+    let hr: bool = r < 9usize && t[r] != 0i64
+    if !hl && !hr {
+        return s
+    }
+    return leaf_sum(t, l, s) + leaf_sum(t, r, s)
+}
+fn main() i64 {
+    let t: [i64; 9] = [1i64, 2i64, 3i64, 4i64, 0i64, 6i64, 7i64, 0i64, 5i64]
+    return leaf_sum(&t, 0usize, 0i64)
+}

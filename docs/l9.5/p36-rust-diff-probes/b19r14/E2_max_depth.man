@@ -1,0 +1,28 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn depth(t: &[i64], i: usize) i64 {
+    if i >= 9usize || t[i] == 0i64 {
+        return 0i64
+    }
+    let l: i64 = depth(t, i * 2usize + 1usize)
+    let r: i64 = depth(t, i * 2usize + 2usize)
+    let mut m: i64 = l
+    if r > m {
+        m = r
+    }
+    return 1i64 + m
+}
+fn main() i64 {
+    let t: [i64; 9] = [1i64, 2i64, 3i64, 4i64, 0i64, 6i64, 7i64, 0i64, 5i64]
+    let mut cnt: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 9usize {
+        if t[i] != 0i64 {
+            cnt = cnt + 1i64
+        }
+        i = i + 1usize
+    }
+    return depth(&t, 0usize) * 10i64 + cnt
+}

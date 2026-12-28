@@ -1,0 +1,22 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn lca(a: usize, b: usize) i64 {
+    let mut x: usize = a
+    let mut y: usize = b
+    while x != y {
+        if x > y {
+            x = (x - 1usize) / 2usize
+        } else {
+            y = (y - 1usize) / 2usize
+        }
+    }
+    return (x as i64) + 1i64
+}
+fn main() i64 {
+    let a: i64 = lca(3usize, 4usize)
+    let b: i64 = lca(4usize, 5usize)
+    let c: i64 = lca(5usize, 6usize)
+    return a * 100i64 + b * 10i64 + c
+}

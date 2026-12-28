@@ -1,0 +1,54 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn ht(t: &[i64], i: usize, n: usize) i64 {
+    if i >= n || t[i] == 0i64 {
+        return 0i64
+    }
+    let l: i64 = ht(t, i * 2usize + 1usize, n)
+    let r: i64 = ht(t, i * 2usize + 2usize, n)
+    let mut m: i64 = l
+    if r > m {
+        m = r
+    }
+    return 1i64 + m
+}
+fn bal(t: &[i64], i: usize, n: usize) bool {
+    if i >= n || t[i] == 0i64 {
+        return true
+    }
+    let l: i64 = ht(t, i * 2usize + 1usize, n)
+    let r: i64 = ht(t, i * 2usize + 2usize, n)
+    let mut d: i64 = l - r
+    if d < 0i64 {
+        d = 0i64 - d
+    }
+    if d > 1i64 {
+        return false
+    }
+    return bal(t, i * 2usize + 1usize, n) && bal(t, i * 2usize + 2usize, n)
+}
+fn main() i64 {
+    let a: [i64; 9] = [1i64, 2i64, 3i64, 4i64, 5i64, 6i64, 7i64, 0i64, 0i64]
+    let b: [i64; 9] = [1i64, 2i64, 0i64, 3i64, 0i64, 0i64, 0i64, 4i64, 0i64]
+    let c: [i64; 9] = [5i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut yes: i64 = 0i64
+    let mut no: i64 = 0i64
+    if bal(&a, 0usize, 9usize) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    if bal(&b, 0usize, 9usize) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    if bal(&c, 0usize, 9usize) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    return yes * 10i64 + no
+}
