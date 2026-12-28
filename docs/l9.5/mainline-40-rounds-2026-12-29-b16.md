@@ -51,3 +51,13 @@
 - CI：未变——B15 30 轮 success；R35、R37/R38、B16-R1–R4 in_progress。
 - 状态：**B16 5/40**（D413 连续制）；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B16-R6+）：回填 CI；锁窗口全量门；GL-11j 批 89+；SL-2（待 Lead）；§9-7 verify；23 章同步。
+| B16-R6 | 2026-12-29 | **GAP-25/GL-11j 批 89：容器嵌套组合 4 O 级**：`b16-r6-nested-containers-opt-levels-2026-12-29.md`——新探针 `b16r6/`（9 `.man` + README）+ 新 `miscompile_probes::b16_r6_nested_containers_opt_levels`：V1→10；V2→20；V3→10；V4→25；V7→1；W2→23；W3→10；W4→105；W5→15（9 形×4 O 级、stderr 空）；记录：`Vec<Vec<i64>>`/`Vec<(String,i64)>`/`Vec<Box<i64>>` → E-UNSUPPORTED；`Option<Option<i64>>`/`Result<Option<i64>,i64>` → E-INFER-AMBIGUOUS；矩阵 JSON `summary.r160` + MD 批 89；行数 129 不变；`miscompile_probes` 104→**105/105**；tests 2030→**2031**；evidence OK（131/2035/6/2029/2031）；clippy 0；contract-bi PASS；CI 未变（B15 30 轮 success；R35、R37/R38、B16-R1–R5 in_progress）；锁 busy 全量门未跑；B16 6/40；**用户指示本轮后暂停，自动续轮暂停** | miscompile 105/105；clippy 0；tests 2031；evidence 131/2035/6/2029/2031；borrow 179；矩阵 129；R-12 11/11 | **CI：B15 success 30 轮；R25/R26/R27 att1 failure 保留；R35、R37/R38、B16-R1–R5 in_progress**；全量门未跑 | `b16-r6-nested-containers-opt-levels-2026-12-29.md`；`b16r6/` |
+
+## B16-R6（2026-12-29，B16 第六轮；GAP-25/GL-11j 批 89：容器嵌套组合 4 O 级；**本轮后暂停（用户指示）**）
+- 报告 `b16-r6-nested-containers-opt-levels-2026-12-29.md`；探针 `b16r6/`（9 `.man` + README）；新 `miscompile_probes::b16_r6_nested_containers_opt_levels`（9 形：10/20/10/25/1/23/10/105/15；4 O 级 stderr 空）。
+- 可用：Vec<Option<i64>>、Option<Vec<i64>>、Vec<(i64,i64)>、Option<(i64,i64)>、Result<Vec<i64>,i64>、Result<(i64,i64),i64>、Vec<Result<i64,i64>>、Option<Vec<(i64,i64)>>；vec_pop→Option<i64>。
+- 限制：Vec<Vec<i64>> for-in → E-UNSUPPORTED（非 Copy）；Vec<(String,i64)>/Vec<Box<i64>> → E-UNSUPPORTED；Option<Option<i64>>/Result<Option<i64>,i64> → E-INFER-AMBIGUOUS。
+- 矩阵 JSON r160 + MD 批89；行数 129 不变；`miscompile_probes` 104→**105/105**；tests **2031**；evidence OK（131/2035/6/2029/2031）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- CI：未变——B15 30 轮 success；R35、R37/R38、B16-R1–R5 in_progress；B16-R6 queued。
+- 状态：**B16 6/40**（D413 连续制）；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **暂停（用户 2026-12-28 21:43：“本轮结束后先暂停”）**：B16-R6 收口后暂停自动续轮；goal 保持 active（不 complete）；恢复时从 B16-R7（批 90+）起：回填 CI、锁窗口全量门、GL-11j 批 90+、SL-2、§9-7 verify、23 章同步。

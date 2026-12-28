@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 5i64)
+    let r: Result<Vec<i64>, i64> = Result::Ok(v)
+    return match r {
+        Result::Ok(w) => vec_len(w) as i64,
+        Result::Err(e) => 0i64,
+    }
+}

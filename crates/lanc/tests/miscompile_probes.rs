@@ -4664,3 +4664,43 @@ fn b16_r5_signed_arith_opt_levels() {
         cases.len()
     );
 }
+
+/// B16-R6（B16 第六轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 89；容器嵌套组合 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b16r6；exit code=返回值低 8 位）：
+/// V1 Vec<Option>→**10**；V2 Option<Vec>→**20**；V3 Vec<tuple>→**10**；V4 Option<tuple>→**25**；V7 Result<Vec>→**1**；
+/// W2 Result<tuple>→**23**；W3 Vec<Option> pop→**10**；W4 Vec<Result>→**105**；W5 Option<Vec<tuple>>→**15**。
+/// 记录（限制）：Vec<Vec<i64>> for-in → E-UNSUPPORTED（非 Copy）；Vec<(String,i64)>/Vec<Box<i64>> → E-UNSUPPORTED；
+/// Option<Option<i64>>/Result<Option<i64>,i64> → E-INFER-AMBIGUOUS。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B16 非 B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b16_r6_nested_containers_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b16r6/V1_vec_option.man", 10),
+        ("b16r6/V2_option_vec.man", 20),
+        ("b16r6/V3_vec_tuple.man", 10),
+        ("b16r6/V4_option_tuple.man", 25),
+        ("b16r6/V7_result_vec.man", 1),
+        ("b16r6/W2_result_tuple.man", 23),
+        ("b16r6/W3_vec_option_pop.man", 10),
+        ("b16r6/W4_vec_result.man", 105),
+        ("b16r6/W5_option_vec_tuple.man", 15),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：容器嵌套运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B16_BATCH89_NESTED_CONTAINERS cases={} opt_levels=4",
+        cases.len()
+    );
+}

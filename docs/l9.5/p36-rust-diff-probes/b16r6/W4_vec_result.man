@@ -1,0 +1,17 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut v: Vec<Result<i64, i64>> = vec_new()
+    vec_push(v, Result::Ok(5i64))
+    vec_push(v, Result::Err(9i64))
+    let mut s: i64 = 0i64
+    for r in v {
+        s = s + match r {
+            Result::Ok(x) => x,
+            Result::Err(e) => 100i64,
+        }
+    }
+    return s
+}

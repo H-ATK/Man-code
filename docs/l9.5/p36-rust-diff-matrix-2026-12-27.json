@@ -726,6 +726,10 @@
     "r159": [
       "**B16-R5（R159；GAP-25/GL-11j 批 88：有符号除法/取余/负数运算 4 O 级）**：D1 -7/2+10→**7**；D2 -7%2+10→**9**；D3 7/-2+10→**7**；D4 -7/-2→**3**；D5 -9%3+5→**5**；D6 -10/3+10→**7**；D7 (-5)*(-3)→**15**；D8 -2<1→**1**；D9 (-1)+(-1)+10→**8**（9 形×4 O 级、stderr 空）；记录：除法向零截断；`%` 符号随被除数（-7%2=-1；-7%-2=-1）；未测 MIN/-1 与除零",
       "新 `miscompile_probes::b16_r5_signed_arith_opt_levels`；`miscompile_probes` 103→**104/104**；探针 `b16r5/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2029→**2030**；矩阵 129 行不变"
+    ],
+    "r160": [
+      "**B16-R6（R160；GAP-25/GL-11j 批 89：容器嵌套组合 4 O 级）**：V1 `Vec<Option<i64>>`→**10**；V2 `Option<Vec<i64>>`→**20**；V3 `Vec<(i64,i64)>`→**10**；V4 `Option<(i64,i64)>`→**25**；V7 `Result<Vec<i64>,i64>`→**1**；W2 `Result<(i64,i64),i64>`→**23**；W3 `Vec<Option<i64>>` pop→**10**；W4 `Vec<Result<i64,i64>>`→**105**；W5 `Option<Vec<(i64,i64)>>`→**15**（9 形×4 O 级、stderr 空）；记录（限制）：`Vec<Vec<i64>>` for-in → E-UNSUPPORTED；`Vec<(String,i64)>`/`Vec<Box<i64>>` → E-UNSUPPORTED；`Option<Option<i64>>`/`Result<Option<i64>,i64>` → E-INFER-AMBIGUOUS",
+      "新 `miscompile_probes::b16_r6_nested_containers_opt_levels`；`miscompile_probes` 104→**105/105**；探针 `b16r6/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2030→**2031**；矩阵 129 行不变"
     ]
   },
   "rows": [

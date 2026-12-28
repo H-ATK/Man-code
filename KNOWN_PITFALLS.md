@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-453（B16-R6，GAP-25/GL-11j 批 89：容器嵌套组合 4 O 级；测试/探针轮；**本轮后暂停（用户指示）**；B16 6/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b16-r6-nested-containers-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b16r6/`（9 `.man` + README）；新 `miscompile_probes::b16_r6_nested_containers_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：V1 `Vec<Option<i64>>`→10；V2 `Option<Vec<i64>>`→20；V3 `Vec<(i64,i64)>`→10；V4 `Option<(i64,i64)>`→25；V7 `Result<Vec<i64>,i64>`→1；W2 `Result<(i64,i64),i64>`→23；W3 `Vec<Option<i64>>` pop→10；W4 `Vec<Result<i64,i64>>`→105；W5 `Option<Vec<(i64,i64)>>`→15。
+- **可用**：上述 9 种组合；`vec_pop` 返回 `Option<i64>`。
+- **不支持/限制**：**`Vec<Vec<i64>>`** `for x in xs` → **E-UNSUPPORTED**（值遍历是元素复制；Vec<i64> 非 Copy）；**`Vec<(String,i64)>`**、**`Vec<Box<i64>>`** → **E-UNSUPPORTED**（`v[i]` 下标仅支持可复制的纯数据元素）；**`Option<Option<i64>>`**、**`Result<Option<i64>,i64>`** → **E-INFER-AMBIGUOUS**（无法推断 Option 的实例：需要类型上下文）。
+- **矩阵**：JSON `summary.r160` + MD `批 89`；行数 129 不变；`miscompile_probes` 104→**105/105**；tests 2030→**2031**；evidence OK（131/2035/6/2029/2031）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 21:44:56）**：无新变化——B15 success 30 轮（R2–R5、R7–R9、R11–R21、R23–R27、R28–R34）；failure 保留 R25/R26/R27 att1；in_progress B15-R35、R37/R38、B16-R1–R5；R1/R6/R10/R22/R36/R39/R40 skip。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6；不称 clean。
+- 状态：**B16 6/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **暂停**：用户 2026-12-28 21:43 指示「本轮结束后先暂停」→ B16-R6 收口后暂停自动续轮；**goal 保持 active，不 complete**；恢复从 B16-R7（批 90+）起。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b16r6/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b16-r6-nested-containers-opt-levels-2026-12-29.md`、B16 台账 R6、P-453、21 §687。
+
 ## P-452（B16-R5，GAP-25/GL-11j 批 88：有符号除法/取余/负数运算 4 O 级；测试/探针轮；B16 5/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b16-r5-signed-arith-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b16r5/`（9 `.man` + README）；新 `miscompile_probes::b16_r5_signed_arith_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：D1 -7/2+10→7；D2 -7%2+10→9；D3 7/-2+10→7；D4 -7/-2→3；D5 -9%3+5→5；D6 -10/3+10→7；D7 (-5)*(-3)→15；D8 -2<1→1；D9 (-1)+(-1)+10→8。
