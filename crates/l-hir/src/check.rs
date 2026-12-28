@@ -3886,6 +3886,19 @@ impl Checker<'_> {
                             ));
                             return None;
                         }
+                        if flags.1 {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    args[1].span,
+                                    "`call_once` 的 init 不能是 `#[blocking]` 函数（init 内不得阻塞/自旋；OC/ISR 口径）",
+                                )
+                                .with_help(
+                                    "init 应为纯计算/仅读 immutable static 的 `fn() -> T`；自旋/阻塞逻辑留在 init 之外",
+                                ),
+                            );
+                            return None;
+                        }
                         match self.fn_sigs.get(fn_id.0 as usize).cloned() {
                             Some((params, ret)) if params.is_empty() && ret == t => Some(t),
                             Some((params, ret)) => {

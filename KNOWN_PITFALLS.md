@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-391（B14-R25，task-147 GL-04c M1 第九刀：call_once init 约束补强（#[blocking] 拒 + extern/guard 负例）；代码轮；B14 25/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b14-r25-gl04c-m1-call-once-constraints-2026-12-28.md`。
+- **改动**：`l-hir/check.rs` CallOnce arm：`fn_flags[id].1`（blocking）→ `E-UNSUPPORTED`「init 不能是 `#[blocking]` 函数（init 内不得阻塞/自旋；OC/ISR 口径）」；补负例：`extern "C" fn ext_init() u64` init 拒（S1 `!is_decl`）；guard 存活期 `call_once(&*O, init)` 被 SL-3 拒。
+- **测试**：扩展 `const_static::gl04c_m1_call_once`（+3 负例；不新增测试函数）；const_static **16 passed**（10 M1）；clippy 0；contract-bi PASS（sha `ac14aa5f…` 未变）；tests **1981** 不变；evidence OK（129/1985/6/1979/1981）
+- **未做（M1 仍进行中；不关闭 GL-04c）**：**init 调用图效果（OC-2/3）**——v2 要求 init 直接调用图无分配/print/kprint/#[blocking]/CS/spin_lock/call_once/未知外部/间接；当前只检查 init 自身 blocking/extern/签名（`init → helper` 内的 spin_lock/alloc 等**未**拒）；`#[no_alloc]` 效果复用未接；once_get（缺 Option 类型；待 Lead）；聚合 T call_once；ISR/CS；OC-1..7 完整；一般 borrow 边界（P-384）；无 contention/多核/ARM。
+- CI：R1–R4/R8/R9/R15–R19 success；R10–R14 failure 保留（BI 漂移；修复前）；R20–R24 in_progress；R25 待回填；门：锁 busy → 全量门未跑；不称 clean。
+- 状态：**B14 25/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 R20–R25 CI；init 调用图效果（OC-2/3）或按 Lead 决策 Option/SL-2；聚合 T call_once；ISR/CS；锁窗口全量门。
+- **位置/证据**：`crates/l-hir/src/check.rs`、`crates/lanc/tests/const_static.rs`、`docs/l9.5/b14-r25-gl04c-m1-call-once-constraints-2026-12-28.md`、B14 台账 R25、P-391、21 §627。
+
 ## P-390（B14-R24，task-147 GL-04c M1 第八刀：`call_once(&ONCE, init) -> T` 第一版（标量 T）；代码轮；B14 24/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b14-r24-gl04c-m1-call-once-2026-12-28.md`。
 - **改动**：`Callee::CallOnce`/resolve `"call_once"`/checker（arg0 `&Once<T>`；arg1 须直接函数项 `HirExprKind::FnRef(id)`+`!is_decl`；签名 `fn() -> T`；**标量 T 切片**（Int/Bool/Char）；`fn_flags=(is_decl,blocking,no_alloc)`）；MIR `Rvalue::CallOnce{once,init,ty}`（lower/dce/print/verify/borrow/move_check）；emit：state `load atomic i32 acquire` → Done(2)? 读 payload（`load atomic T acquire`）: `call init()` → store payload（@+8）→ `store atomic i32 2 release` → `phi`。

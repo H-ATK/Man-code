@@ -244,3 +244,12 @@
 - CI：B14-R1–R4/R8/R9/R15–R18 success；R10–R14 failure 保留；R19–R23 in_progress；R24 本轮 push 待回填；门：锁 busy → 全量门未跑；不称 clean。
 - 状态：**B14 24/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B14-R25+）：回填 R19–R24 CI；等 Lead 决策 Option/SL-2；聚合 T call_once / blocking/no_alloc 约束 / ISR/CS；锁窗口全量门。
+| B14-R25 | 2026-12-29 | **task-147 GL-04c M1 第九刀：`call_once` init 约束补强**：`b14-r25-gl04c-m1-call-once-constraints-2026-12-28.md`——checker CallOnce arm 加 **`#[blocking]` init 拒**（E-UNSUPPORTED「init 不能是 `#[blocking]` 函数」）；补负例：**extern 声明 init 拒**（S1 `!is_decl`）、**guard 存活期 `call_once` 被 SL-3 拒**；扩展 `const_static::gl04c_m1_call_once`（+3 负例，不新增测试函数）；const_static 16 passed；clippy 0；contract-bi PASS（sha `ac14aa5f…` 未变）；tests **1981** 不变；evidence OK（129/1985/6/1979/1981）；**未做：init 调用图效果（OC-2/3）、once_get（缺 Option）、聚合 T call_once、ISR/CS**；**CI 回填：R19 success；R20–R24 in_progress**；锁 busy 全量门未跑；不关闭 GL-04c；B14 25/40 | const_static 16 passed；clippy 0；contract-bi PASS；tests 1981；evidence OK（129/1985/6/1979/1981）；borrow 179；矩阵 129 不变；R-12 11/11 | **CI：R1–R4/R8/R9/R15–R19 success；R10–R14 failure 保留（BI 漂移；修复前）；R20–R24 in_progress；R25 本轮 push 待回填**；全量门未跑（锁 busy） | `b14-r25-gl04c-m1-call-once-constraints-2026-12-28.md` |
+
+## B14-R25（2026-12-29，B14 第二十五轮；task-147 GL-04c M1 第九刀：call_once init 约束补强）
+- 报告 `b14-r25-gl04c-m1-call-once-constraints-2026-12-28.md`；**代码轮**：checker CallOnce arm 加 `#[blocking]` init 拒（`fn_flags.1` → E-UNSUPPORTED）；补负例：extern 声明 init 拒（S1 `!is_decl`）、guard 存活期 `call_once` 被 SL-3 拒；扩展 `gl04c_m1_call_once`（+3 负例）。
+- 结果：const_static **16 passed**；clippy 0；contract-bi PASS；tests **1981** 不变；evidence OK（129/1985/6/1979/1981）；borrow 179；矩阵 129 不变；R-12 11/11。
+- **未做（M1 仍进行中；不关闭 GL-04c）**：init 调用图效果（OC-2/3：init→helper 中 spin_lock/alloc/print/call_once 等未分析；仅直接 init 自身 blocking/extern/签名检查）；once_get（缺 Option 类型；待 Lead）；聚合 T call_once；ISR/CS；OC 完整；一般 borrow 边界（P-384）；无 contention/多核/ARM。
+- CI：B14-R1–R4/R8/R9/R15–R19 success；R10–R14 failure 保留（BI 漂移；修复前）；R20–R24 in_progress；R25 待回填；门：锁 busy → 全量门未跑；不称 clean。
+- 状态：**B14 25/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B14-R26+）：回填 R20–R25 CI；init 调用图效果（OC-2/3）或按 Lead 决策 Option/SL-2；聚合 T call_once；ISR/CS；锁窗口全量门。

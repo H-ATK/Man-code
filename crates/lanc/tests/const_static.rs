@@ -1047,4 +1047,35 @@ fn main() i64 {
         assert!(!ok, "{name} 应拒");
         assert!(stderr.contains(needle), "{name} 应含 `{needle}`：{stderr}");
     }
+    // init 不能是 #[blocking]；extern 声明函数拒（S1 !is_decl）；guard 存活期 call_once 被 SL-3 拒
+    let blocking = source(
+        "gl04c_m1_call_once_blocking_init.man",
+        &format!("{hdr}#[blocking]\nfn init_b() u64 {{\n    return 7u64\n}}\nfn main() i64 {{\n    let a: u64 = call_once(&*O, init_b)\n    return 0i64\n}}\n"),
+    );
+    let (ok, stderr) = compile(&["--check"], &blocking);
+    assert!(!ok, "init 为 #[blocking] 应拒");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("#[blocking]"),
+        "blocking init 应报 E-UNSUPPORTED（#[blocking]）：{stderr}"
+    );
+    let ext = source(
+        "gl04c_m1_call_once_extern_init.man",
+        &format!("{hdr}extern \"C\" fn ext_init() u64\nfn main() i64 {{\n    let a: u64 = call_once(&*O, ext_init)\n    return 0i64\n}}\n"),
+    );
+    let (ok, stderr) = compile(&["--check"], &ext);
+    assert!(!ok, "extern 声明函数 init 应拒");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("extern"),
+        "extern init 应报 E-UNSUPPORTED（extern）：{stderr}"
+    );
+    let guard_call = source(
+        "gl04c_m1_call_once_in_guard.man",
+        &format!("{hdr}static L: SpinLock<u64> = spin_new(0u64)\nfn main() i64 {{\n    let g = spin_lock(&*L)\n    let a: u64 = call_once(&*O, init)\n    let v: u64 = *g\n    return v as i64\n}}\n"),
+    );
+    let (ok, stderr) = compile(&["--check"], &guard_call);
+    assert!(!ok, "guard 存活期 call_once 应被 SL-3 拒");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("SL-3"),
+        "guard 内 call_once 应报 E-UNSUPPORTED（SL-3）：{stderr}"
+    );
 }
