@@ -1,0 +1,22 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let table: &str = "0123456789abcdef"
+    let hi: i64 = 'H' as i64
+    let lo: i64 = 'i' as i64
+    let mut out: String = string_from("")
+    let p1: usize = (hi / 16i64) as usize
+    string_push_str(out, table[p1..p1 + 1usize])
+    let p2: usize = (hi % 16i64) as usize
+    string_push_str(out, table[p2..p2 + 1usize])
+    let p3: usize = (lo / 16i64) as usize
+    string_push_str(out, table[p3..p3 + 1usize])
+    let p4: usize = (lo % 16i64) as usize
+    string_push_str(out, table[p4..p4 + 1usize])
+    if string_eq_str(out, "4869") {
+        return 31i64
+    }
+    return 0i64
+}

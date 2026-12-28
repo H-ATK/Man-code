@@ -1122,6 +1122,10 @@
     "r258": [
       "**B19-R21（R258；GAP-25/GL-11j 批 187：统计与数值（均值/方差/标准差/中位数/众数/加权平均/滑动平均/分位数/最小二乘））**：S1→65；S2→48；S3→24；S4→35；S5→33；S6→78；S7→144；S8→103；S9→145（9 形×4 O 级、stderr 空）；记录：数组和/均值；总体方差 `Σ(x-mean)²/n`、整数标准差；`vec_sort` 后中位数（奇偶分别处理）；众数（计数数组 `[i64; 8]`）；加权平均 `Σw*x/Σw`；滑动平均窗口 3；nearest-rank 分位数 `(p*n+99)/100`；最小二乘整数缩放（`b10=(nΣxy-ΣxΣy)*10/(nΣx²-Σx²)`、`a10=(10Σy-b10Σx)/n`）；限制：整数算术/截断；样本 ±小；方差只测整除样本；标准差仅整数；分位数用 nearest-rank；最小二乘缩放 10 倍取整；未测浮点误差/NaN/大数",
       "新 `miscompile_probes::b19_r21_statistics_numerics_opt_levels`；`miscompile_probes` 203→**204/204**；探针 `b19r21/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2129→**2130**；矩阵 129 行不变"
+    ],
+    "r259": [
+      "**B19-R22（R259；GAP-25/GL-11j 批 188：编码与校验（RLE 编码/解码/Base64 三字节/十六进制/XOR 校验和/二进制补码和/奇偶统计/ISBN-10））**：K1→36；K2→63；K3→31；K4→31；K5→11；K6→11；K7→66；K8→60；K9→228（9 形×4 O 级、stderr 空）；记录：`string_pop` 逆序扫描计数游程；配对解析（数字→char 连续 pop）；Base64 三字节 6-bit 分块 + 字母表 `&table[i..i+1]` + `string_push_str`；十六进制 `table` 高低半字节；XOR 字节校验；二进制补码和 `(256 - sum % 256) % 256`；`c as i64`/`'0' as i64` 数字转换；`x & 1`/`x >> 1` popcount；ISBN-10 权 1..10 从右累加 `% 11`；限制：ASCII/字节级（未测多字节 UTF-8）；Base64 仅 3 字节无填充；ISBN-10 不含 X 校验位；RLE 仅小写字母/单数字计数（≤9）；未测 CRC 多项式/大文件流式",
+      "新 `miscompile_probes::b19_r22_encoding_checksums_opt_levels`；`miscompile_probes` 204→**205/205**；探针 `b19r22/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2130→**2131**；矩阵 129 行不变"
     ]
   },
   "rows": [

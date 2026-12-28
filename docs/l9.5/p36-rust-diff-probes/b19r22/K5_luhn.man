@@ -1,0 +1,37 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn luhn(card: &str) bool {
+    let mut s: String = string_from(card)
+    let mut sum: i64 = 0i64
+    let mut idx: i64 = 0i64
+    while string_len(s) > 0usize {
+        let c: char = string_pop(s)
+        let mut d: i64 = c as i64 - '0' as i64
+        if idx % 2i64 == 1i64 {
+            d = d * 2i64
+            if d > 9i64 {
+                d = d - 9i64
+            }
+        }
+        sum = sum + d
+        idx = idx + 1i64
+    }
+    return sum % 10i64 == 0i64
+}
+fn main() i64 {
+    let mut yes: i64 = 0i64
+    let mut no: i64 = 0i64
+    if luhn("79927398713") {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    if luhn("79927398710") {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    return yes * 10i64 + no
+}

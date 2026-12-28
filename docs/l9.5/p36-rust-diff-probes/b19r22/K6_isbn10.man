@@ -1,0 +1,30 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn isbn(card: &str) bool {
+    let mut s: String = string_from(card)
+    let mut sum: i64 = 0i64
+    let mut w: i64 = 1i64
+    while string_len(s) > 0usize {
+        let c: char = string_pop(s)
+        sum = sum + w * (c as i64 - '0' as i64)
+        w = w + 1i64
+    }
+    return sum % 11i64 == 0i64
+}
+fn main() i64 {
+    let mut yes: i64 = 0i64
+    let mut no: i64 = 0i64
+    if isbn("0306406152") {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    if isbn("0306406153") {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    return yes * 10i64 + no
+}

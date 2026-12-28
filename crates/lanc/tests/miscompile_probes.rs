@@ -8613,3 +8613,40 @@ fn b19_r21_statistics_numerics_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R22（B19 第二十二轮；GAP-25/GL-11j 错编译检测体系化（批 188；编码与校验（RLE 编码/解码/Base64 三字节/十六进制/XOR 校验和/二进制补码和/奇偶统计/ISBN-10） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r22；exit code=返回值低 8 位）：
+/// K1 `RLE 编码 "aaabbc" → 3 游程、编码长 6 → 36`→**36**；K2 `RLE 解码 "a3b2c1" → "aaabbc" 长 6、'a' 3 个 → 63`→**63**；K3 `Base64 三字节 "Man" → "TWFu" 比较相等 → 31`→**31**；K4 `十六进制 "Hi" → "4869" 比较相等 → 31`→**31**；K5 `Luhn：79927398713 合法、79927398710 非法 → 11`→**11**；K6 `ISBN-10：0306406152 合法、0306406153 非法 → 11`→**11**；K7 `XOR 校验和 "Man"：77 ^ 97 ^ 110 → 66`→**66**；K8 `奇 popcount 计数 1..10 → 1,2,4,7,8 共 5 个、n=10 → 60`→**60**；K9 `二进制补码和："Man" 字节和 284 → (256-28)%256=228`→**228**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r22_encoding_checksums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r22/K1_rle_encode.man", 36),
+        ("b19r22/K2_rle_decode.man", 63),
+        ("b19r22/K3_base64_three_bytes.man", 31),
+        ("b19r22/K4_hex_encode.man", 31),
+        ("b19r22/K5_luhn.man", 11),
+        ("b19r22/K6_isbn10.man", 11),
+        ("b19r22/K7_xor_checksum.man", 66),
+        ("b19r22/K8_odd_popcount.man", 60),
+        ("b19r22/K9_twos_complement_sum.man", 228),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：编码与校验运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH188_ENCODING_CHECKSUMS cases={} opt_levels=4",
+        cases.len()
+    );
+}

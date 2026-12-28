@@ -1,0 +1,30 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("a3b2c1")
+    let mut out: Vec<char> = vec_new()
+    let mut pending: i64 = 0i64
+    while string_len(s) > 0usize {
+        let c: char = string_pop(s)
+        if c >= '0' && c <= '9' {
+            pending = c as i64 - '0' as i64
+        } else {
+            let mut k: i64 = 0i64
+            while k < pending {
+                vec_push(out, c)
+                k = k + 1i64
+            }
+        }
+    }
+    let mut ca: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < vec_len(out) {
+        if out[i] == 'a' {
+            ca = ca + 1i64
+        }
+        i = i + 1usize
+    }
+    return (vec_len(out) as i64) * 10i64 + ca
+}

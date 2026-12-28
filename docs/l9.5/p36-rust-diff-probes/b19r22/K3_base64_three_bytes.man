@@ -1,0 +1,23 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let table: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    let a: i64 = 'M' as i64
+    let b: i64 = 'a' as i64
+    let c: i64 = 'n' as i64
+    let i0: usize = (a >> 2i64) as usize
+    let i1: usize = (((a & 3i64) << 4i64) | (b >> 4i64)) as usize
+    let i2: usize = (((b & 15i64) << 2i64) | (c >> 6i64)) as usize
+    let i3: usize = (c & 63i64) as usize
+    let mut out: String = string_from("")
+    string_push_str(out, table[i0..i0 + 1usize])
+    string_push_str(out, table[i1..i1 + 1usize])
+    string_push_str(out, table[i2..i2 + 1usize])
+    string_push_str(out, table[i3..i3 + 1usize])
+    if string_eq_str(out, "TWFu") {
+        return 31i64
+    }
+    return 0i64
+}
