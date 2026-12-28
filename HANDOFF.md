@@ -1,5 +1,5 @@
 > **▶ 已恢复（2026-12-28 11:54 用户：“主线ai去跑主线了。能并行的直接开。”；D416）**：暂停解除；主线外部已去跑（11:54 HEAD 15324e4e；B14 R1 未落）；Lead 并行 task-170/171/172；**goal 仍 paused（需用户恢复）**；不代写 core；无付费。
-> **▶ B14 进行中（2026-12-28；mainline；连续制 D413）：B14 5/40。** R1 `ac5ed915` 批41（57/57；1964；CI 4/4 success）；R2 `bb44c460` 批42（58/58；1965）；R3 `0388b557` 批43（59/59；1966）；R4 `98671d47` 批44（60/60；1967）；**R5**：GL-04c M1 spike S1（只读；docs-only；**S1 条件通过**——HIR FnRef 可区分；extern 需 is_decl 拒；报告 `docs/l9.5/gl-04c-m1-spike-s1-fn-item-2026-12-28.md`；未实现 call_once）；**锁 busy（task-170 verify）→ 全量门未跑；不称 clean**；CI R2–R4 待回填；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28/B11 6/B12 1 停；B9 clean 36/40；IR-83 OPEN；GL-07 F1；GL-04a/GL-04c 未完成；Gate-L NOT_PASSED；1.0 未完成；D398 待用户；无付费。
+> **▶ B14 进行中（2026-12-28；mainline；连续制 D413）：B14 6/40。** R1 `ac5ed915` 批41（CI 4/4）；R2 `bb44c460` 批42（CI 4/4）；R3 `0388b557` 批43（in_progress）；R4 `98671d47` 批44（in_progress）；R5 spike S1（只读；条件通过）；**R6**：**spike S2（只读；条件通过）**——static 聚合/const fn 初始化可行；须 Sync；用户泛型未实现→SpinLock/Once 须内置泛型类型；static 无无初值形式→payload 零初始化+状态门控；报告 `docs/l9.5/gl-04c-m1-spike-s2-static-const-2026-12-28.md`；未实现 SpinLock/Once；**锁 busy（task-170 verify）→ 全量门未跑；不称 clean**；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28/B11 6/B12 1 停；B9 clean 36/40；IR-83 OPEN；GL-07 F1；GL-04a/GL-04c 未完成；Gate-L NOT_PASSED；1.0 未完成；D398 待用户；无付费。
 >
 # HANDOFF — 当前状态（2026-12-28 12:04；B14 1/40 进行中，连续制）
 

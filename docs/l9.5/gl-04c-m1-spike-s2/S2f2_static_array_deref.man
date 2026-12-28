@@ -1,0 +1,16 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pair {
+    a: i64,
+    b: i64
+}
+const fn mk(a: i64, b: i64) Pair {
+    return Pair(a, b)
+}
+static ARR: [i64; 2] = [5i64, 20i64]
+fn main() i64 {
+    let a: [i64; 2] = *ARR
+    return a[0]
+}

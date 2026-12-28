@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pair {
+    a: i64,
+    b: i64
+}
+const fn mk(a: i64, b: i64) Pair {
+    return Pair(a, b)
+}
+static N: i64 = 7i64
+fn main() i64 {
+    return *N
+}

@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-372（B14-R6，GL-04c M1 spike S2（只读）：static const eval + 隐藏布局——**条件通过**；B14 6/40）
+- **报告** `docs/l9.5/gl-04c-m1-spike-s2-static-const-2026-12-28.md`；探针 `gl-04c-m1-spike-s2/`（10 .man + README）；未实现 SpinLock/Once；未改核心；不关闭 GL-04c；不新开 IR/P0；不称安全。
+- **结论**：static 聚合/const fn 初始化可行（`const fn mk(a,b) Pair`；`static P: Pair = mk(7,9)`；`let p: Pair = *P; p.a`→**7**；IR `@P = internal constant %struct.0 { i64 7, i64 9 }`）；`static N: i64 = 7`（`*N`→7）；`static ARR: [i64;2]=[5,20]`（run 5）；`size_of::<Pair>()`=16、`align_of::<Pair>()`=8（run 3）；`static A: AtomicU64 = 0` 非 mut OK。
+- **硬约束/边界**：`static` 类型须 Sync（`static PTR: *mut u8` → **E-STATIC-NOT-SYNC**）；**用户自定义泛型未实现**（`struct Wrap<T>` → E-UNSUPPORTED）→ `SpinLock<T>`/`Once<T>` 须**内置泛型类型**（隐藏布局，类 Shared/Vec/Box）；**static 无无初值形式**（`static X: i64` → E-PARSE-TOKEN）→ Once payload 须零初始化占位 + 状态门控（不暴露 MaybeUninit）；`static mut` 访问需 unsafe（E-UNSAFE-REQUIRED）→ 不可变 static + builtin `&lock`/`&ONCE`；非 const fn 初值 → E-UNSUPPORTED「初值必须是常量」。
+- 计数：无测试新增；tests 1967；miscompile 60/60；矩阵 129；borrow 179；evidence OK（129/1971/6/1965/1967）不变；docs-only `[skip ci]`；全量门未跑（锁 busy）。
+- CI：B14-R1 `ac5ed915`、R2 `bb44c460` 4/4 success；R3 `0388b557`、R4 `98671d47` in_progress；R5/R6 docs-only skip。
+- 状态：**B14 6/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：S3（LLVM CAS 序/payload 非投机读/原子不被优化掉）→ task-147 M1 实现。
+- **位置/证据**：`docs/l9.5/gl-04c-m1-spike-s2-static-const-2026-12-28.md`、`gl-04c-m1-spike-s2/`、B14 台账 R6、P-372、21 §608。
+
 ## P-371（B14-R5，GL-04c M1 spike S1（只读）：`call_once(&ONCE, init)` 直接函数项 vs fn 指针/闭包/extern/间接的 HIR 可区分性——**条件通过**；docs-only；B14 5/40）
 - **报告** `docs/l9.5/gl-04c-m1-spike-s1-fn-item-2026-12-28.md`；探针 `docs/l9.5/gl-04c-m1-spike-s1/`（S1a–S1g + README）；**未实现 call_once/未改核心/未注册诊断**；不关闭 GL-04c；不新开 IR/P0；不称安全。
 - **结论（S1 条件通过）**：直接函数项实参 → `HirExprKind::FnRef(FnId)`（hir.rs:400；resolve.rs:3544/3977）；fn 指针 var / 闭包 var → `Local`；闭包字面量 → `Closure{..}`；间接调用 → `Callee::Indirect{callee}`（hir.rs:552）；直接调用 `Callee::Fn(FnId)`（:493）。

@@ -1,0 +1,18 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pair {
+    a: i64,
+    b: i64
+}
+const fn mk(a: i64, b: i64) Pair {
+    return Pair(a, b)
+}
+fn main() i64 {
+    let s: usize = size_of::<Pair>()
+    let al: usize = align_of::<Pair>()
+    if s != 16usize { return 1i64 }
+    if al != 8usize { return 2i64 }
+    return 3i64
+}
