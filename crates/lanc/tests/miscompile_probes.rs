@@ -9316,3 +9316,40 @@ fn b20_r1_big_integer_digit_arrays_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R2（B20 第二轮；GAP-25/GL-11j 错编译检测体系化（批 207；二维网格模拟（生命游戏/旋转/螺旋/洪水填充/边界/对角/转置/机器人/扫雷） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r2；exit code=返回值低 8 位）：
+/// G1 `5×5 生命游戏（交叉图案）2 代：活 12 → 16 → 12*10+16=136`→**136**；G2 `3×3 顺时针旋转 90°：[[7,4,1],[8,5,2],[9,6,3]]，主对角 753 → %256=241`→**241**；G3 `3×3 螺旋序 1,2,3,6,9,8,7,4,5 → 偶位和 1+3+9+7+5=25`→**25**；G4 `4×4 网格洪水填充：从 (0,0) 连通块 4、从 (2,2) 连通块 6 → 46`→**46**；G5 `4×4 矩阵 1..16 外边界和 = 10+36+42+14 = 102`→**102**；G6 `4×4 矩阵 1..16：主对角 1+6+11+16=34、副对角 4+7+10+13=34 → 68`→**68**；G7 `3×4 转置为 4×3 后按位权 1..12 加权和 = 584 → %256=72`→**72**；G8 `5×5 障碍网格机器人 17 条方向码：有效步 10、访问 5 格（终点 (1,1)）→ 105`→**105**；G9 `3×3 扫雷（雷 (1,1)/(0,2)/(2,0)）全部格 8 邻域雷数之和 = 14`→**14**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r2_grid_simulation_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r2/G1_life.man", 136),
+        ("b20r2/G2_rotate.man", 241),
+        ("b20r2/G3_spiral.man", 25),
+        ("b20r2/G4_flood.man", 46),
+        ("b20r2/G5_border.man", 102),
+        ("b20r2/G6_diagonal.man", 68),
+        ("b20r2/G7_transpose.man", 72),
+        ("b20r2/G8_robot.man", 105),
+        ("b20r2/G9_minesweeper.man", 14),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：二维网格模拟运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH207_GRID_SIMULATION cases={} opt_levels=4",
+        cases.len()
+    );
+}

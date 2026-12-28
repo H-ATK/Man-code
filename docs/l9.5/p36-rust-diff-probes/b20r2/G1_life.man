@@ -1,0 +1,71 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut g: [i64; 25] = [0i64, 1i64, 0i64, 1i64, 0i64, 1i64, 0i64, 1i64, 0i64, 1i64, 0i64, 1i64, 1i64, 1i64, 0i64, 1i64, 0i64, 1i64, 0i64, 1i64, 0i64, 1i64, 0i64, 1i64, 0i64]
+    let mut h: [i64; 25] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut step: i64 = 0i64
+    let mut live: i64 = 0i64
+    let mut live1: i64 = 0i64
+    while step < 2i64 {
+        let mut i: usize = 0usize
+        while i < 5usize {
+            let mut j: usize = 0usize
+            while j < 5usize {
+                let ri: i64 = i as i64
+                let cj: i64 = j as i64
+                let mut cnt: i64 = 0i64
+                let mut di: i64 = 0i64 - 1i64
+                while di <= 1i64 {
+                    let ni: i64 = ri + di
+                    if ni >= 0i64 && ni < 5i64 {
+                        let mut dj: i64 = 0i64 - 1i64
+                        while dj <= 1i64 {
+                            let nj: i64 = cj + dj
+                            if nj >= 0i64 && nj < 5i64 {
+                                if di != 0i64 || dj != 0i64 {
+                                    cnt = cnt + g[(ni as usize) * 5usize + (nj as usize)]
+                                }
+                            }
+                            dj = dj + 1i64
+                        }
+                    }
+                    di = di + 1i64
+                }
+                let cur: i64 = g[i * 5usize + j]
+                if cur == 1i64 {
+                    if cnt == 2i64 || cnt == 3i64 {
+                        h[i * 5usize + j] = 1i64
+                    } else {
+                        h[i * 5usize + j] = 0i64
+                    }
+                } else {
+                    if cnt == 3i64 {
+                        h[i * 5usize + j] = 1i64
+                    } else {
+                        h[i * 5usize + j] = 0i64
+                    }
+                }
+                j = j + 1usize
+            }
+            i = i + 1usize
+        }
+        let mut c: usize = 0usize
+        while c < 25usize {
+            g[c] = h[c]
+            c = c + 1usize
+        }
+        step = step + 1i64
+        live = 0i64
+        let mut k: usize = 0usize
+        while k < 25usize {
+            live = live + g[k]
+            k = k + 1usize
+        }
+        if step == 1i64 {
+            live1 = live
+        }
+    }
+    return live1 * 10i64 + live
+}

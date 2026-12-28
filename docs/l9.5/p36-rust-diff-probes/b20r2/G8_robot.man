@@ -1,0 +1,52 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut obs: [i64; 25] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    obs[2usize] = 1i64
+    obs[8usize] = 1i64
+    obs[11usize] = 1i64
+    obs[18usize] = 1i64
+    obs[22usize] = 1i64
+    let dirs: [i64; 17] = [1i64, 1i64, 4i64, 4i64, 2i64, 2i64, 4i64, 1i64, 3i64, 1i64, 4i64, 4i64, 2i64, 3i64, 1i64, 1i64, 4i64]
+    let mut r: i64 = 0i64
+    let mut c: i64 = 0i64
+    let mut steps: i64 = 0i64
+    let mut vis: [i64; 25] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    vis[0usize] = 1i64
+    let mut k: usize = 0usize
+    while k < 17usize {
+        let d: i64 = dirs[k]
+        let mut nr: i64 = r
+        let mut nc: i64 = c
+        if d == 1i64 {
+            nc = c + 1i64
+        }
+        if d == 2i64 {
+            nc = c - 1i64
+        }
+        if d == 3i64 {
+            nr = r - 1i64
+        }
+        if d == 4i64 {
+            nr = r + 1i64
+        }
+        if nr >= 0i64 && nr < 5i64 && nc >= 0i64 && nc < 5i64 {
+            if obs[(nr * 5i64 + nc) as usize] == 0i64 {
+                r = nr
+                c = nc
+                steps = steps + 1i64
+                vis[(r * 5i64 + c) as usize] = 1i64
+            }
+        }
+        k = k + 1usize
+    }
+    let mut visited: i64 = 0i64
+    let mut z: usize = 0usize
+    while z < 25usize {
+        visited = visited + vis[z]
+        z = z + 1usize
+    }
+    return steps * 10i64 + visited
+}
