@@ -1,0 +1,26 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut t: String = string_from("a,")
+    string_push_char(t, '"')
+    string_push_str(t, "b,c")
+    string_push_char(t, '"')
+    string_push_str(t, ",d")
+    let mut fields: i64 = 1i64
+    let mut inq: i64 = 0i64
+    let mut qf: i64 = 0i64
+    while string_len(t) > 0usize {
+        let c: i64 = string_remove(t, 0usize) as i64
+        if c == 34i64 {
+            inq = 1i64 - inq
+            if inq == 0i64 {
+                qf = qf + 1i64
+            }
+        } else if c == 44i64 && inq == 0i64 {
+            fields = fields + 1i64
+        }
+    }
+    return fields * 10i64 + qf
+}

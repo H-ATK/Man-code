@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("10,20,30,40")
+    let mut sum: i64 = 0i64
+    let mut cur: i64 = 0i64
+    while string_len(s) > 0usize {
+        let c: i64 = string_remove(s, 0usize) as i64
+        if c >= 48i64 && c <= 57i64 {
+            cur = cur * 10i64 + (c - 48i64)
+        } else {
+            sum = sum + cur
+            cur = 0i64
+        }
+    }
+    sum = sum + cur
+    return sum
+}

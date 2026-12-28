@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn parse(s: &mut String) i64 {
+    let mut v: i64 = 0i64
+    while string_len(s) > 0usize {
+        let c: i64 = string_remove(s, 0usize) as i64
+        v = v * 10i64 + (c - 48i64)
+    }
+    return v
+}
+fn main() i64 {
+    let mut s1: String = string_from("123")
+    let mut s2: String = string_from("45")
+    let a: i64 = parse(&mut s1)
+    let b: i64 = parse(&mut s2)
+    return a + b
+}

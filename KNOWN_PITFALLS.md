@@ -1141,6 +1141,17 @@
 - **B20 进度**：**B20 12/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r12/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r12-text-encoding-bytes-opt-levels-2026-12-29.md`、B20 台账 R12、P-584、21 §819。
 
+## P-585（B20-R13，GAP-25/GL-11j 批 218：序列化与配置解析（CSV 字段/INI 键值/分号键值/引号字段/数字解析/数字列表/键值数字扫描/INI 注释/版本号比较） 4 O 级；B20 13/40）
+- **报告** `docs/l9.5/b20-r13-serialization-config-parsing-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b20r13/`（9 `.man` + README）；新 `miscompile_probes::b20_r13_serialization_config_parsing_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：C1→60；C2→174；C3→36；C4→31；C5→168；C6→100；C7→42；C8→110；C9→110。
+- **可用**：`string_from` + `string_remove(s,0)` + `char as i64` 逐字符解析（`,`=44、`=`=61、`"`=34、`#`=35、`\n`=10、`.`=46）；数字游程 `cur=cur*10+(c-48)`；`string_push_char(s, '\n')`/`string_push_str` 构造带引号/换行文本；引号内逗号不切分（`inq` 翻转）；跳过空行/`#` 注释；`string_remove` 拆 `.` 版本段逐段比较 + 缺段补 0
+- **注意**：短文本（≤20 字符）、ASCII；未测 `\n` 转义/Unicode/嵌套 CSV；未测 JSON 数组/对象嵌套；未测负数/小数解析；未测错误输入恢复；版本仅 2–3 段；输入写死
+- **矩阵**：JSON `summary.r289` + MD `批 218`；行数 129 不变；`miscompile_probes` **235/235**（234→235）；tests 2160→**2161**；evidence OK（131/2165/6/2159/2161）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 06:28–06:28）**：**B20**：success 5 轮（R1–R3、R5–R6）；failure R4（保留）；in_progress/queued R7–R13；**B19**：success 38 轮（R1–R36、R38–R39）；failure R37（保留）；R40 skip；**B18**：success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B20 不重开 P0/IR。
+- **B20 进度**：**B20 13/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r13/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r13-serialization-config-parsing-opt-levels-2026-12-29.md`、B20 台账 R13、P-585、21 §820。
+
 ## P-572（B19-R40 终稿，2026-12-29：**B19 40/40 收口**；GL-11j 批 167–205；停手报 Lead、不自行开 B20）
 - **终稿** `docs/l9.5/b19-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b19.md`（R1–R40）。
 - **B19 实绩**：R1–R40（39 批测轮 批 167–205 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b19r1–b19r39）；`miscompile_probes` 183→**222/222**（+39 个 b19 `#[test]`）；tests 2109→**2148**；矩阵 summary 202→276（r238–r276）/MD 批 149→205、行 129 不变；evidence 131/2152/6/2146/2148；P-533…P-571 + P-572；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。

@@ -9717,3 +9717,40 @@ fn b20_r12_text_encoding_bytes_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R13（B20 第十三轮；GAP-25/GL-11j 错编译检测体系化（批 218；序列化与配置解析（CSV 字段/INI 键值/分号键值/引号字段/数字解析/数字列表/键值数字扫描/INI 注释/版本号比较） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r13；exit code=返回值低 8 位）：
+/// C1 `CSV "alice,30,engineer" → 3 字段、数字字段 30 → 60`→**60**；C2 `INI "host=localhost\nport=8080\nmode=fast" → 3 键、数字和 8080%256=144 → 174`→**174**；C3 `分号键值 "a=1;b=2;c=3" → 3 对、数字和 6 → 36`→**36**；C4 `带引号 CSV a,"b,c",d → 3 字段、1 个引号字段 → 31`→**31**；C5 `数字解析 "123" + "45" → 123+45=168`→**168**；C6 `数字列表 "10,20,30,40" → 和 100`→**100**；C7 `键值数字扫描 "age:30,count:12" → 30+12=42`→**42**；C8 `INI 注释/空行：6 行中有效 3 行、数字 80 → 110`→**110**；C9 `版本号比较：1.2.10>1.2.9→1、1.10>1.9→1、2.0=2.0.0→0 → 110`→**110**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r13_serialization_config_parsing_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r13/C1_csv_fields.man", 60),
+        ("b20r13/C2_ini_kv.man", 174),
+        ("b20r13/C3_semicolon_kv.man", 36),
+        ("b20r13/C4_quoted_fields.man", 31),
+        ("b20r13/C5_parse_int.man", 168),
+        ("b20r13/C6_sum_number_list.man", 100),
+        ("b20r13/C7_keyvalue_scan.man", 42),
+        ("b20r13/C8_ini_comments.man", 110),
+        ("b20r13/C9_version_compare.man", 110),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：序列化与配置解析运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH218_SERIALIZATION_CONFIG_PARSING cases={} opt_levels=4",
+        cases.len()
+    );
+}

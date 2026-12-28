@@ -1,0 +1,29 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("host=localhost\nport=8080\nmode=fast")
+    let mut keys: i64 = 0i64
+    let mut num: i64 = 0i64
+    let mut cur: i64 = 0i64
+    let mut inn: i64 = 0i64
+    while string_len(s) > 0usize {
+        let c: i64 = string_remove(s, 0usize) as i64
+        if c == 61i64 {
+            keys = keys + 1i64
+        }
+        if c >= 48i64 && c <= 57i64 {
+            cur = cur * 10i64 + (c - 48i64)
+            inn = 1i64
+        } else if inn == 1i64 {
+            num = num + cur
+            inn = 0i64
+            cur = 0i64
+        }
+    }
+    if inn == 1i64 {
+        num = num + cur
+    }
+    return keys * 10i64 + num % 256i64
+}

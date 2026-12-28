@@ -1242,6 +1242,10 @@
     "r288": [
       "**B20-R12（R288；GAP-25/GL-11j 批 217：文本编码与字节处理（UTF-8 编码/解码、hex 解析、Base64 编码/解码、RLE、字节序、popcount、FNV-1a））**：E1→50；E2→22；E3→60；E4→31；E5→28；E6→36；E7→204；E8→163；E9→15（9 形×4 O 级、stderr 空）；记录：码点→UTF-8 位运算分支（`<128`/`<2048`/`<65536`：`192+cp/64` 等）；UTF-8 字节→码点解码（前缀 `b<128`/`<224`/`<256`）；`string_remove(s,0)` + `char as i64` 逐字符 hex 解析；Base64 六位组 `b0>>2` / `(b0&3)<<4|b1>>4` 与字符值映射（A-Z/a-z/0-9/+/）；`TWFu` 解码回字节；RLE 行程计数；u32 小端拆字节 `(v>>8i)&255`；popcount 位移；FNV-1a `h^=b; h=(h*16777619)&0xFFFFFFFF`；限制：字节/码点小样本（1–6 字节）；未测 4 字节 emoji/代理对/非法 UTF-8；未测完整 Base64 padding 解码；RLE 仅小写短串；未测大文件哈希/CRC32 表；未测有符号字节；输入写死",
       "新 `miscompile_probes::b20_r12_text_encoding_bytes_opt_levels`；`miscompile_probes` 233→**234/234**；探针 `b20r12/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2159→**2160**；矩阵 129 行不变"
+    ],
+    "r289": [
+      "**B20-R13（R289；GAP-25/GL-11j 批 218：序列化与配置解析（CSV 字段/INI 键值/分号键值/引号字段/数字解析/数字列表/键值数字扫描/INI 注释/版本号比较））**：C1→60；C2→174；C3→36；C4→31；C5→168；C6→100；C7→42；C8→110；C9→110（9 形×4 O 级、stderr 空）；记录：`string_from` + `string_remove(s,0)` + `char as i64` 逐字符解析（`,`=44、`=`=61、`\"`=34、`#`=35、`\\n`=10、`.`=46）；数字游程 `cur=cur*10+(c-48)`；`string_push_char(s, '\\n')`/`string_push_str` 构造带引号/换行文本；引号内逗号不切分（`inq` 翻转）；跳过空行/`#` 注释；`string_remove` 拆 `.` 版本段逐段比较 + 缺段补 0；限制：短文本（≤20 字符）、ASCII；未测 `\\n` 转义/Unicode/嵌套 CSV；未测 JSON 数组/对象嵌套；未测负数/小数解析；未测错误输入恢复；版本仅 2–3 段；输入写死",
+      "新 `miscompile_probes::b20_r13_serialization_config_parsing_opt_levels`；`miscompile_probes` 234→**235/235**；探针 `b20r13/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2160→**2161**；矩阵 129 行不变"
     ]
   },
   "rows": [

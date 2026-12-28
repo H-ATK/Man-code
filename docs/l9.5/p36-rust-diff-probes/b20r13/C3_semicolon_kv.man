@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("a=1;b=2;c=3")
+    let mut pairs: i64 = 0i64
+    let mut num: i64 = 0i64
+    while string_len(s) > 0usize {
+        let c: i64 = string_remove(s, 0usize) as i64
+        if c == 61i64 {
+            pairs = pairs + 1i64
+        }
+        if c >= 48i64 && c <= 57i64 {
+            num = num + (c - 48i64)
+        }
+    }
+    return pairs * 10i64 + num
+}

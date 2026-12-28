@@ -1,0 +1,72 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn comps(s: &str, out: &mut [i64]) i64 {
+    let mut t: String = string_from(s)
+    let mut idx: usize = 0usize
+    let mut cur: i64 = 0i64
+    let mut have: i64 = 0i64
+    while string_len(t) > 0usize {
+        let c: i64 = string_remove(t, 0usize) as i64
+        if c == 46i64 {
+            out[idx] = cur
+            idx = idx + 1usize
+            cur = 0i64
+            have = 0i64
+        } else {
+            cur = cur * 10i64 + (c - 48i64)
+            have = 1i64
+        }
+    }
+    if have == 1i64 || idx == 0usize {
+        out[idx] = cur
+        idx = idx + 1usize
+    }
+    return idx as i64
+}
+fn vcmp(a: &str, b: &str) i64 {
+    let mut ca: [i64; 4] = [0i64, 0i64, 0i64, 0i64]
+    let mut cb: [i64; 4] = [0i64, 0i64, 0i64, 0i64]
+    let na: i64 = comps(a, &mut ca)
+    let nb: i64 = comps(b, &mut cb)
+    let mut n: i64 = na
+    if nb > n {
+        n = nb
+    }
+    let mut i: i64 = 0i64
+    while i < n {
+        let mut va: i64 = 0i64
+        let mut vb: i64 = 0i64
+        if i < na {
+            va = ca[i as usize]
+        }
+        if i < nb {
+            vb = cb[i as usize]
+        }
+        if va > vb {
+            return 1i64
+        }
+        if va < vb {
+            return 0i64 - 1i64
+        }
+        i = i + 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let mut enc: i64 = 0i64
+    let c1: i64 = vcmp("1.2.10", "1.2.9")
+    if c1 > 0i64 {
+        enc = enc + 100i64
+    }
+    let c2: i64 = vcmp("1.10", "1.9")
+    if c2 > 0i64 {
+        enc = enc + 10i64
+    }
+    let c3: i64 = vcmp("2.0", "2.0.0")
+    if c3 != 0i64 {
+        enc = enc + 1i64
+    }
+    return enc
+}

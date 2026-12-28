@@ -1,0 +1,60 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut t: String = string_from("# c")
+    string_push_char(t, '\n')
+    string_push_str(t, "host=a")
+    string_push_char(t, '\n')
+    string_push_char(t, '\n')
+    string_push_str(t, "port=80")
+    string_push_char(t, '\n')
+    string_push_str(t, "# x")
+    string_push_char(t, '\n')
+    string_push_str(t, "mode=b")
+    let mut lines: i64 = 0i64
+    let mut has: i64 = 0i64
+    let mut comment: i64 = 0i64
+    let mut num: i64 = 0i64
+    let mut cur: i64 = 0i64
+    let mut inn: i64 = 0i64
+    while string_len(t) > 0usize {
+        let c: i64 = string_remove(t, 0usize) as i64
+        if c == 10i64 {
+            if inn == 1i64 {
+                num = num + cur
+                inn = 0i64
+                cur = 0i64
+            }
+            if has == 1i64 && comment == 0i64 {
+                lines = lines + 1i64
+            }
+            has = 0i64
+            comment = 0i64
+        } else if c == 35i64 {
+            if has == 0i64 {
+                comment = 1i64
+            }
+        } else if comment == 0i64 {
+            if c != 32i64 {
+                has = 1i64
+            }
+            if c >= 48i64 && c <= 57i64 {
+                cur = cur * 10i64 + (c - 48i64)
+                inn = 1i64
+            } else if inn == 1i64 {
+                num = num + cur
+                inn = 0i64
+                cur = 0i64
+            }
+        }
+    }
+    if inn == 1i64 {
+        num = num + cur
+    }
+    if has == 1i64 && comment == 0i64 {
+        lines = lines + 1i64
+    }
+    return lines * 10i64 + num % 256i64
+}
