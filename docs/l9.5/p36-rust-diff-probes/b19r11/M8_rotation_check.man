@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: &str = "abcde"
+    let d1: &str = "cdeabcdeab"
+    let d2: &str = "abcedabced"
+    let yes: bool = str_find(d1, a) >= 0i64
+    let no: bool = str_find(d2, a) >= 0i64
+    if yes && !no {
+        return 11i64
+    }
+    return 0i64
+}

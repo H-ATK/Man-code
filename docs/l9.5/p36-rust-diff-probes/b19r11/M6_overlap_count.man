@@ -1,0 +1,16 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let s: &str = "aaaaa"
+    let mut cnt: i64 = 0i64
+    let mut i: usize = 0usize
+    while i + 2usize <= 5usize {
+        if str_eq(s[i..i + 2usize], "aa") {
+            cnt = cnt + 1i64
+        }
+        i = i + 1usize
+    }
+    return cnt * 10i64 + 5i64
+}

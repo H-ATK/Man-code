@@ -1,0 +1,29 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn period(s: &str, n: usize) i64 {
+    let mut p: usize = 1usize
+    while p <= n / 2usize {
+        if n % p == 0usize {
+            let mut ok: bool = true
+            let mut i: usize = p
+            while i < n {
+                if !str_eq(s[i..i + 1usize], s[(i % p)..(i % p) + 1usize]) {
+                    ok = false
+                }
+                i = i + 1usize
+            }
+            if ok {
+                return p as i64
+            }
+        }
+        p = p + 1usize
+    }
+    return n as i64
+}
+fn main() i64 {
+    let a: i64 = period("ababab", 6usize)
+    let b: i64 = period("abcabcabc", 9usize)
+    return a * 10i64 + b
+}

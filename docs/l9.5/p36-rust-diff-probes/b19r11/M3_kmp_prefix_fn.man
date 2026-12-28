@@ -1,0 +1,29 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn prefix_fn(s: &str, n: usize, pi: &mut [i64]) {
+    pi[0usize] = 0i64
+    let mut i: usize = 1usize
+    while i < n {
+        let mut j: i64 = pi[i - 1usize]
+        while j > 0i64 && !str_eq(s[i..i + 1usize], s[(j as usize)..(j as usize) + 1usize]) {
+            j = pi[(j as usize) - 1usize]
+        }
+        if str_eq(s[i..i + 1usize], s[(j as usize)..(j as usize) + 1usize]) {
+            j = j + 1i64
+        }
+        pi[i] = j
+        i = i + 1usize
+    }
+}
+fn main() i64 {
+    let s: &str = "ababcabab"
+    let mut pi: [i64; 9] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    prefix_fn(s, 9usize, &mut pi)
+    let mut sum: i64 = 0i64
+    for x in pi {
+        sum = sum + x
+    }
+    return sum * 10i64 + pi[8usize]
+}

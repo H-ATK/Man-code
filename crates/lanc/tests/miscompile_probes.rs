@@ -8209,3 +8209,40 @@ fn b19_r10_dp_advanced_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R11（B19 第十一轮；GAP-25/GL-11j 错编译检测体系化（批 177；字符串匹配（朴素计数/str_find/str_rfind/KMP 前缀函数/KMP 搜索/Z 函数/重叠计数/最小周期/旋转判断/变位词） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r11；exit code=返回值低 8 位）：
+/// M1 `朴素匹配计数 "aba" in "abababa" → 3 次、n=7 → 37`→**37**；M2 `str_find / str_rfind "bc" in "xxabcabc" → 3 与 6 → 36`→**36**；M3 `KMP 前缀函数 "ababcabab" → pi 和 13、末值 4 → 134`→**134**；M4 `KMP 搜索 "aba" in "ababaaba" → 3 次、n=8 → 38`→**38**；M5 `Z 函数 "aabxaabx" → Z=[8,1,0,0,4,1,0,0] 和 14、z[4]=4 → 144`→**144**；M6 `重叠计数 "aa" in "aaaaa" → 4 次、n=5 → 45`→**45**；M7 `最小周期：ababab→2、abcabcabc→3 → 23`→**23**；M8 `旋转判断：abcde 是 cdeab 的旋转；不是 abced 的旋转 → 11`→**11**；M9 `变位词 3 对（listen/silent 是；abc/abd 否；aab/aba 是）→ 21`→**21**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r11_string_matching_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r11/M1_naive_count.man", 37),
+        ("b19r11/M2_str_find_rfind.man", 36),
+        ("b19r11/M3_kmp_prefix_fn.man", 134),
+        ("b19r11/M4_kmp_search.man", 38),
+        ("b19r11/M5_z_function.man", 144),
+        ("b19r11/M6_overlap_count.man", 45),
+        ("b19r11/M7_min_period.man", 23),
+        ("b19r11/M8_rotation_check.man", 11),
+        ("b19r11/M9_anagram_pairs.man", 21),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：字符串匹配运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH177_STRING_MATCHING cases={} opt_levels=4",
+        cases.len()
+    );
+}

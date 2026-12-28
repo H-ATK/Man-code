@@ -1,0 +1,10 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let s: &str = "xxabcabc"
+    let a: i64 = str_find(s, "bc")
+    let b: i64 = str_rfind(s, "bc")
+    return a * 10i64 + b
+}

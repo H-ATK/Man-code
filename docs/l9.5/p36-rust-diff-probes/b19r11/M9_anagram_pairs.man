@@ -1,0 +1,49 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn sorted_chars(w: &str) Vec<char> {
+    let mut s: String = string_from(w)
+    let mut v: Vec<char> = vec_new()
+    while string_len(s) > 0usize {
+        let c: char = string_pop(s)
+        vec_push(v, c)
+    }
+    vec_sort(v)
+    return v
+}
+fn anagram(a: &str, b: &str) bool {
+    let va: Vec<char> = sorted_chars(a)
+    let vb: Vec<char> = sorted_chars(b)
+    if vec_len(va) != vec_len(vb) {
+        return false
+    }
+    let mut i: usize = 0usize
+    while i < vec_len(va) {
+        if va[i] != vb[i] {
+            return false
+        }
+        i = i + 1usize
+    }
+    return true
+}
+fn main() i64 {
+    let mut yes: i64 = 0i64
+    let mut no: i64 = 0i64
+    if anagram("listen", "silent") {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    if anagram("abc", "abd") {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    if anagram("aab", "aba") {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    return yes * 10i64 + no
+}

@@ -1078,6 +1078,10 @@
     "r247": [
       "**B19-R10（R247；GAP-25/GL-11j 批 176：动态规划进阶（打家劫舍环/硬币最少/硬币组合数/编辑距离/LIS/最大乘积子数组/带障碍路径/最大正方形/最长回文子序列））**：D1→131；D2→41；D3→10；D4→35；D5→48；D6→60；D7→26；D8→93；D9→42（9 形×4 O 级、stderr 空）；记录：滚动变量 DP（打家劫舍）；`[i64; 12]` 一维 DP 按金额/容量顺序；`[[i64; 10]; 10]` 二维 DP（编辑距离/LIS/最大正方形/LPS）；`&s[i-1..i]` 单字符切片 `str_eq` 比较；`&a[0..4]`/`&a[1..5]` 切片子区间；`min3` 辅助；棋盘障碍 `dp=0` 门；最大正方形 `1+min3(上,左,左上)`；LPS 区间 DP（`dp[i][j] = dp[i+1][j-1]+2` 或 `max(dp[i+1][j], dp[i][j-1])`）；限制：规模写死（字符串 ≤9、数组 ≤8、网格 3×3/4×4）；未测大输入/记忆化；编辑距离为 9×9 上限；LPS 未测空串；未测空间优化滚动数组；未测负权",
       "新 `miscompile_probes::b19_r10_dp_advanced_opt_levels`；`miscompile_probes` 192→**193/193**；探针 `b19r10/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2118→**2119**；矩阵 129 行不变"
+    ],
+    "r248": [
+      "**B19-R11（R248；GAP-25/GL-11j 批 177：字符串匹配（朴素计数/str_find/str_rfind/KMP 前缀函数/KMP 搜索/Z 函数/重叠计数/最小周期/旋转判断/变位词））**：M1→37；M2→36；M3→134；M4→38；M5→144；M6→45；M7→23；M8→11；M9→21（9 形×4 O 级、stderr 空）；记录：`&s[i..i+1usize]` 单字符切片 + `str_eq` 比较（KMP/Z 前缀函数）；`str_find(a, pat)` → 首下标或 -1；`str_rfind`；`str_contains`；朴素 `&s[i..i+m]` 切片比较；`&mut [i64]` pi 数组；最小周期 `n % p == 0` + `s[i] == s[i % p]`；旋转用 `str_find(doubled, a) >= 0`；变位词 `Vec<char>` + `vec_sort` + 下标比较；限制：ASCII/字节级；串长 ≤10；未测多字节 UTF-8；未测空模式；KMP 用小 pi 数组（8）；变位词限小写字母；未测多模式/大文本",
+      "新 `miscompile_probes::b19_r11_string_matching_opt_levels`；`miscompile_probes` 193→**194/194**；探针 `b19r11/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2119→**2120**；矩阵 129 行不变"
     ]
   },
   "rows": [
