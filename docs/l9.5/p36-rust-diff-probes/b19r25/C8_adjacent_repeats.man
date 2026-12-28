@@ -1,0 +1,21 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("aabbccd")
+    let mut prev: char = ' '
+    let mut first: bool = true
+    let mut pairs: i64 = 0i64
+    let mut n: i64 = 0i64
+    while string_len(s) > 0usize {
+        let c: char = string_pop(s)
+        n = n + 1i64
+        if !first && c == prev {
+            pairs = pairs + 1i64
+        }
+        prev = c
+        first = false
+    }
+    return pairs * 10i64 + n
+}

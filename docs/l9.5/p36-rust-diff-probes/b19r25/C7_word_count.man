@@ -1,0 +1,23 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("a bc def  ghi")
+    let mut words: i64 = 0i64
+    let mut chars: i64 = 0i64
+    let mut in_word: bool = false
+    while string_len(s) > 0usize {
+        let c: char = string_pop(s)
+        if c == ' ' {
+            in_word = false
+        } else {
+            chars = chars + 1i64
+            if !in_word {
+                words = words + 1i64
+                in_word = true
+            }
+        }
+    }
+    return words * 10i64 + chars
+}

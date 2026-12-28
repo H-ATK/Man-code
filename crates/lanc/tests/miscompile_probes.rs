@@ -8724,3 +8724,40 @@ fn b19_r24_matrix_advanced_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R25（B19 第二十五轮；GAP-25/GL-11j 错编译检测体系化（批 191；字符分类与统计（类别计数/数字和/ASCII 校验/忽略大小写回文/元音辅音/空白裁剪/词数/相邻重复/最大频次） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r25；exit code=返回值低 8 位）：
+/// C1 `类别计数 "aB3 !z9"：大1、小2、数2、空1、其他1 → 大*100+小*10+数=122`→**122**；C2 `数字和 "a12b34" → 1+2+3+4=10、4 个数字 → 104`→**104**；C3 `ASCII 校验和 "abc" → 97+98+99=294，%256 → 38`→**38**；C4 `忽略大小写回文："RaceCar" 是、"hello" 否 → 11`→**11**；C5 `元音/辅音 "AEIOUxyz" → 元音 5、辅音 3 → 53`→**53**；C6 `空白统计 "  ab c  "：前导 2、尾随 2、内部 1 → 221`→**221**；C7 `词数 "a bc def  ghi" → 4 词、非空字符 9 → 49`→**49**；C8 `相邻重复 "aabbccd" → 3 对、长度 7 → 37`→**37**；C9 `最大字符频次 "abracadabra" → 众数次数 5、不同字符 5 → 55`→**55**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r25_char_classification_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r25/C1_class_counts.man", 122),
+        ("b19r25/C2_digit_sum.man", 104),
+        ("b19r25/C3_ascii_sum.man", 38),
+        ("b19r25/C4_ci_palindrome.man", 11),
+        ("b19r25/C5_vowels_consonants.man", 53),
+        ("b19r25/C6_trim_space_counts.man", 221),
+        ("b19r25/C7_word_count.man", 49),
+        ("b19r25/C8_adjacent_repeats.man", 37),
+        ("b19r25/C9_max_char_frequency.man", 55),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：字符分类与统计运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH191_CHAR_CLASSIFICATION cases={} opt_levels=4",
+        cases.len()
+    );
+}

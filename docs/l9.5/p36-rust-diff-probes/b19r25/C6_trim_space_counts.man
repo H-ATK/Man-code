@@ -1,0 +1,47 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("  ab c  ")
+    let n: i64 = string_len(s) as i64
+    let mut v: Vec<i64> = vec_new()
+    while string_len(s) > 0usize {
+        let c: char = string_pop(s)
+        if c == ' ' {
+            vec_push(v, 1i64)
+        } else {
+            vec_push(v, 0i64)
+        }
+    }
+    let mut total: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < vec_len(v) {
+        total = total + v[i]
+        i = i + 1usize
+    }
+    let mut lead: i64 = 0i64
+    let mut go: bool = true
+    i = n as usize
+    while go && i > 0usize {
+        i = i - 1usize
+        if v[i] == 1i64 {
+            lead = lead + 1i64
+        } else {
+            go = false
+        }
+    }
+    let mut trail: i64 = 0i64
+    go = true
+    i = 0usize
+    while go && i < vec_len(v) {
+        if v[i] == 1i64 {
+            trail = trail + 1i64
+            i = i + 1usize
+        } else {
+            go = false
+        }
+    }
+    let inner: i64 = total - lead - trail
+    return lead * 100i64 + trail * 10i64 + inner
+}

@@ -1,0 +1,22 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("AEIOUxyz")
+    let mut vw: i64 = 0i64
+    let mut cs: i64 = 0i64
+    while string_len(s) > 0usize {
+        let c: char = string_pop(s)
+        let mut x: i64 = c as i64
+        if c >= 'A' && c <= 'Z' {
+            x = x + 32i64
+        }
+        if x == 'a' as i64 || x == 'e' as i64 || x == 'i' as i64 || x == 'o' as i64 || x == 'u' as i64 {
+            vw = vw + 1i64
+        } else if x >= 'a' as i64 && x <= 'z' as i64 {
+            cs = cs + 1i64
+        }
+    }
+    return vw * 10i64 + cs
+}
