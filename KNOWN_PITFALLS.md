@@ -998,6 +998,17 @@
 - **B19 进度**：**B19 38/40**（Lead D441 派 `b19-mainline` 接 B18 40/40；B18 停手；B19 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b19r38/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b19-r38-string-formatting-build-opt-levels-2026-12-29.md`、B19 台账 R38、P-570、21 §805。
 
+## P-571（B19-R39，GAP-25/GL-11j 批 205：综合大程序 II（学生排名/计算器/文本统计/迷宫 BFS/区间调度/购物车库存/图书馆滞纳金/阶梯税/井字棋判定） 4 O 级；B19 39/40）
+- **报告** `docs/l9.5/b19-r39-integrated-programs-ii-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b19r39/`（9 `.man` + README）；新 `miscompile_probes::b19_r39_integrated_programs_ii_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：P1→254；P2→107；P3→54；P4→76；P5→51；P6→182；P7→212；P8→144；P9→102。
+- **可用**：struct + Vec 排序（多关键字：score 降序、id 升序）；Token enum + 递归求值（复用 R23 双栈思路）；String 扫描 + 最长词/词数；`[i64; 16]` 4×4 迷宫 BFS（`dist` 数组 + `Vec<i64>` 队列 + 4 邻接）；区间按 end 排序贪心；库存校验 + 小计；滞纳金 `min(days*rate, cap)`；阶梯税分段累加；3×3 棋盘 8 线判胜 + 平局（`Vec<i64>` 8 种线或逐行/列/对角）
+- **注意**：所有输入写死（学生 4、迷宫 4×4、9 格棋盘）；整数金额/分数；未测 I/O/解析真实输入；未测多文件/模块；未测动态内存压力；井字棋仅 3 局面
+- **矩阵**：JSON `summary.r276` + MD `批 205`；行数 129 不变；`miscompile_probes` **222/222**（221→222）；tests 2147→**2148**；evidence OK（131/2152/6/2146/2148）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 05:15–05:15）**：**B19**：success 29 轮（R1–R29）；in_progress/queued R30–R39；**B18**：success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B19 不重开 P0/IR。
+- **B19 进度**：**B19 39/40**（Lead D441 派 `b19-mainline` 接 B18 40/40；B18 停手；B19 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b19r39/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b19-r39-integrated-programs-ii-opt-levels-2026-12-29.md`、B19 台账 R39、P-571、21 §806。
+
 ## P-532（B18-R40 终稿，2026-12-29：**B18 40/40 收口**；GL-11j 批 128–166；停手报 Lead、不自行开 B19）
 - **终稿** `docs/l9.5/b18-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b18.md`（R1–R40）。
 - **B18 实绩**：R1–R40（39 批测轮 批 128–166 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b18r1–b18r39）；`miscompile_probes` 144→**183/183**（+39 个 b18 `#[test]`）；tests 2070→**2109**；矩阵 summary 数字键 163→**202**（r199–r237）/MD 批 110→**149**（批 128–166）；行 **129 不变**；evidence 131/2113/6/2107/2109；P-493…P-531 + P-532；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。

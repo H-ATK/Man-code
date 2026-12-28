@@ -1,0 +1,31 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("the quick brown fox")
+    let mut words: i64 = 0i64
+    let mut longest: i64 = 0i64
+    let mut cur: i64 = 0i64
+    while string_len(s) > 0usize {
+        let c: char = string_pop(s)
+        if c == ' ' {
+            if cur > 0i64 {
+                words = words + 1i64
+                if cur > longest {
+                    longest = cur
+                }
+                cur = 0i64
+            }
+        } else {
+            cur = cur + 1i64
+        }
+    }
+    if cur > 0i64 {
+        words = words + 1i64
+        if cur > longest {
+            longest = cur
+        }
+    }
+    return longest * 10i64 + words
+}

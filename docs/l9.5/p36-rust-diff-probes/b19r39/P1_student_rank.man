@@ -1,0 +1,42 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Stu {
+    id: i64,
+    score: i64
+}
+fn main() i64 {
+    let mut v: Vec<Stu> = vec_new()
+    vec_push(v, Stu(1i64, 85i64))
+    vec_push(v, Stu(2i64, 92i64))
+    vec_push(v, Stu(3i64, 78i64))
+    vec_push(v, Stu(4i64, 92i64))
+    let n: usize = vec_len(v)
+    let mut i: usize = 0usize
+    while i < n - 1usize {
+        let mut j: usize = 0usize
+        while j + 1usize < n - i {
+            let mut swap: bool = false
+            if v[j].score < v[j + 1usize].score {
+                swap = true
+            } else if v[j].score == v[j + 1usize].score && v[j].id > v[j + 1usize].id {
+                swap = true
+            }
+            if swap {
+                let t: Stu = v[j]
+                v[j] = v[j + 1usize]
+                v[j + 1usize] = t
+            }
+            j = j + 1usize
+        }
+        i = i + 1usize
+    }
+    let mut w: i64 = 0i64
+    let mut k: usize = 0usize
+    while k < n {
+        w = w + v[k].id * ((k as i64) + 1i64)
+        k = k + 1usize
+    }
+    return w * 10i64 + (n as i64)
+}

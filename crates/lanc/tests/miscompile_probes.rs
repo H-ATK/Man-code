@@ -9242,3 +9242,40 @@ fn b19_r38_string_formatting_build_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R39（B19 第三十九轮；GAP-25/GL-11j 错编译检测体系化（批 205；综合大程序 II（学生排名/计算器/文本统计/迷宫 BFS/区间调度/购物车库存/图书馆滞纳金/阶梯税/井字棋判定） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r39；exit code=返回值低 8 位）：
+/// P1 `学生排名（score 降序、id 升序）→ [2,4,1,3] 加权和 25、4 人 → 254`→**254**；P2 `Token 计算器 "3+4-2+5" → 10、7 token → 107`→**107**；P3 `文本统计 "the quick brown fox" → 最长词 5、词数 4 → 54`→**54**；P4 `4×4 迷宫 BFS：(0,0)→(3,3) 最短路 6、16 格 → 76`→**76**；P5 `区间调度（11 个区间按 end 贪心）→ 选 4 个、11 个 → 51`→**51**；P6 `购物车库存 [(5,2,3),(6,1,0),(4,2,2)] → 小计 18、满足 2 项 → 182`→**182**；P7 `滞纳金（days×rate，封顶 15）：(3,2)→6、(10,2)→15 和 21、2 笔 → 212`→**212**；P8 `阶梯税收入 4000：1000×0 + 2000×10% + 1000×20% = 400；%256 → 144`→**144**；P9 `井字棋：局面1 胜 1、局面3 平 0、局面2 胜 2 → 102`→**102**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r39_integrated_programs_ii_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r39/P1_student_rank.man", 254),
+        ("b19r39/P2_calculator.man", 107),
+        ("b19r39/P3_text_stats.man", 54),
+        ("b19r39/P4_maze_bfs.man", 76),
+        ("b19r39/P5_interval_schedule.man", 51),
+        ("b19r39/P6_cart_stock.man", 182),
+        ("b19r39/P7_library_fines.man", 212),
+        ("b19r39/P8_tax_brackets.man", 144),
+        ("b19r39/P9_tic_tac_toe.man", 102),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：综合大程序 II运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH205_INTEGRATED_PROGRAMS_II cases={} opt_levels=4",
+        cases.len()
+    );
+}

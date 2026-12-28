@@ -1,0 +1,29 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn winner(b: &[i64]) i64 {
+    let mut i: usize = 0usize
+    while i < 3usize {
+        if b[i * 3usize] != 0i64 && b[i * 3usize] == b[i * 3usize + 1usize] && b[i * 3usize] == b[i * 3usize + 2usize] {
+            return b[i * 3usize]
+        }
+        if b[i] != 0i64 && b[i] == b[i + 3usize] && b[i] == b[i + 6usize] {
+            return b[i]
+        }
+        i = i + 1usize
+    }
+    if b[0usize] != 0i64 && b[0usize] == b[4usize] && b[0usize] == b[8usize] {
+        return b[0usize]
+    }
+    if b[2usize] != 0i64 && b[2usize] == b[4usize] && b[2usize] == b[6usize] {
+        return b[2usize]
+    }
+    return 0i64
+}
+fn main() i64 {
+    let a: [i64; 9] = [1i64, 1i64, 1i64, 2i64, 2i64, 0i64, 0i64, 0i64, 0i64]
+    let b: [i64; 9] = [2i64, 2i64, 2i64, 1i64, 1i64, 0i64, 0i64, 1i64, 0i64]
+    let c: [i64; 9] = [1i64, 2i64, 1i64, 1i64, 2i64, 2i64, 2i64, 1i64, 1i64]
+    return winner(&a) * 100i64 + winner(&c) * 10i64 + winner(&b)
+}

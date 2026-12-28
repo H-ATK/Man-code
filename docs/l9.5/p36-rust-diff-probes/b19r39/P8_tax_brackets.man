@@ -1,0 +1,23 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let income: i64 = 4000i64
+    let mut tax: i64 = 0i64
+    if income > 1000i64 {
+        let mut a: i64 = income - 1000i64
+        if a > 2000i64 {
+            a = 2000i64
+        }
+        tax = tax + a / 10i64
+    }
+    if income > 3000i64 {
+        let mut b: i64 = income - 3000i64
+        if b > 2000i64 {
+            b = 2000i64
+        }
+        tax = tax + b / 5i64
+    }
+    return tax % 256i64
+}

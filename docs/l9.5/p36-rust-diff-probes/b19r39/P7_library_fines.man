@@ -1,0 +1,27 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Loan {
+    days: i64,
+    rate: i64
+}
+fn fine(l: Loan) i64 {
+    let mut f: i64 = l.days * l.rate
+    if f > 15i64 {
+        f = 15i64
+    }
+    return f
+}
+fn main() i64 {
+    let mut v: Vec<Loan> = vec_new()
+    vec_push(v, Loan(3i64, 2i64))
+    vec_push(v, Loan(10i64, 2i64))
+    let mut total: i64 = 0i64
+    let mut n: i64 = 0i64
+    for l in v {
+        total = total + fine(l)
+        n = n + 1i64
+    }
+    return total * 10i64 + n
+}

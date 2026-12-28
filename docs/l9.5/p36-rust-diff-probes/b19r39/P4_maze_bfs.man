@@ -1,0 +1,48 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let g: [i64; 16] = [0i64, 0i64, 0i64, 1i64, 1i64, 1i64, 0i64, 1i64, 0i64, 0i64, 0i64, 0i64, 0i64, 1i64, 1i64, 0i64]
+    let mut dist: [i64; 16] = [0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64]
+    let mut q: Vec<i64> = vec_new()
+    vec_push(q, 0i64)
+    dist[0usize] = 0i64
+    let mut head: usize = 0usize
+    while head < vec_len(q) {
+        let p: i64 = q[head]
+        head = head + 1usize
+        let r: i64 = p / 4i64
+        let c: i64 = p % 4i64
+        let d: i64 = dist[p as usize]
+        if r > 0i64 {
+            let np: i64 = (r - 1i64) * 4i64 + c
+            if g[np as usize] == 0i64 && dist[np as usize] < 0i64 {
+                dist[np as usize] = d + 1i64
+                vec_push(q, np)
+            }
+        }
+        if r < 3i64 {
+            let np2: i64 = (r + 1i64) * 4i64 + c
+            if g[np2 as usize] == 0i64 && dist[np2 as usize] < 0i64 {
+                dist[np2 as usize] = d + 1i64
+                vec_push(q, np2)
+            }
+        }
+        if c > 0i64 {
+            let np3: i64 = r * 4i64 + c - 1i64
+            if g[np3 as usize] == 0i64 && dist[np3 as usize] < 0i64 {
+                dist[np3 as usize] = d + 1i64
+                vec_push(q, np3)
+            }
+        }
+        if c < 3i64 {
+            let np4: i64 = r * 4i64 + c + 1i64
+            if g[np4 as usize] == 0i64 && dist[np4 as usize] < 0i64 {
+                dist[np4 as usize] = d + 1i64
+                vec_push(q, np4)
+            }
+        }
+    }
+    return dist[15usize] * 10i64 + 16i64
+}

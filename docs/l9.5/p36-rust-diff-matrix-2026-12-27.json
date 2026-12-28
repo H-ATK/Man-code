@@ -1190,6 +1190,10 @@
     "r275": [
       "**B19-R38（R275；GAP-25/GL-11j 批 204：字符串构建与格式化（format 拼接/多占位/format_into 缓冲/join 数字/数字串位数/浮点 bool 模板/FizzBuzz 计数/模板替换/补零））**：W1→31；W2→31；W3→41；W4→31；W5→155；W6→31；W7→52；W8→31；W9→31（9 形×4 O 级、stderr 空）；记录：`format(\"v=@{n}\")` 命名占位（变量须在作用域）；`string_push_str` 拼接 String；`format_into(&mut buf, \"x=@x\")` → `Result<usize,usize>`，`&mut [u8; 32]`；循环内 `format(\"@{i}\")` + 逗号拼接；`string_pop` 数位/数字和；`@{b}`/`@{x}` 模板（bool/f64）；`str_find`/`string_eq_str` 断言；`string_replace` 模板替换；补零按 `string_len` 前缀；限制：模板语法仅 `@name`/`@{name}`；format_into 缓冲 32 字节；未测宽度/精度/对齐格式说明符；字符串长度小；未测错误格式化/嵌套模板；未测多字节 UTF-8 格式",
       "新 `miscompile_probes::b19_r38_string_formatting_build_opt_levels`；`miscompile_probes` 220→**221/221**；探针 `b19r38/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2146→**2147**；矩阵 129 行不变"
+    ],
+    "r276": [
+      "**B19-R39（R276；GAP-25/GL-11j 批 205：综合大程序 II（学生排名/计算器/文本统计/迷宫 BFS/区间调度/购物车库存/图书馆滞纳金/阶梯税/井字棋判定））**：P1→254；P2→107；P3→54；P4→76；P5→51；P6→182；P7→212；P8→144；P9→102（9 形×4 O 级、stderr 空）；记录：struct + Vec 排序（多关键字：score 降序、id 升序）；Token enum + 递归求值（复用 R23 双栈思路）；String 扫描 + 最长词/词数；`[i64; 16]` 4×4 迷宫 BFS（`dist` 数组 + `Vec<i64>` 队列 + 4 邻接）；区间按 end 排序贪心；库存校验 + 小计；滞纳金 `min(days*rate, cap)`；阶梯税分段累加；3×3 棋盘 8 线判胜 + 平局（`Vec<i64>` 8 种线或逐行/列/对角）；限制：所有输入写死（学生 4、迷宫 4×4、9 格棋盘）；整数金额/分数；未测 I/O/解析真实输入；未测多文件/模块；未测动态内存压力；井字棋仅 3 局面",
+      "新 `miscompile_probes::b19_r39_integrated_programs_ii_opt_levels`；`miscompile_probes` 221→**222/222**；探针 `b19r39/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2147→**2148**；矩阵 129 行不变"
     ]
   },
   "rows": [
