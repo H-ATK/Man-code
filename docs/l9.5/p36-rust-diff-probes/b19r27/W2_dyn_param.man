@@ -1,0 +1,33 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+trait Op {
+    fn run(&self, x: i64) i64
+}
+struct A {
+    a: i64
+}
+struct B {
+    b: i64
+}
+impl Op for A {
+    fn run(&self, x: i64) i64 {
+        return x + self.a
+    }
+}
+impl Op for B {
+    fn run(&self, x: i64) i64 {
+        return x * self.b
+    }
+}
+fn apply(o: &dyn Op, x: i64) i64 {
+    return o.run(x)
+}
+fn main() i64 {
+    let a: A = A(10i64)
+    let b: B = B(2i64)
+    let oa: &dyn Op = &a as &dyn Op
+    let ob: &dyn Op = &b as &dyn Op
+    return apply(oa, 5i64) + apply(ob, 5i64)
+}

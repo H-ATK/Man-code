@@ -8798,3 +8798,40 @@ fn b19_r26_enum_pattern_matching_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R27（B19 第二十七轮；GAP-25/GL-11j 错编译检测体系化（批 193；trait 对象与多态组合（Vec<&dyn>/&dyn 参数/双 trait 对象/切片聚合/String 返回/enum 实现 trait/match 选 dyn/数组 dyn/&mut dyn 累加） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r27；exit code=返回值低 8 位）：
+/// W1 `Vec<&dyn Op>：A(1)+10=11、B(2)*10=20、C(3) 10−3=7 → 38`→**38**；W2 `&dyn 参数直接分派：A(5+10)=15、B(5*2)=10 → 25`→**25**；W3 `struct Pair 双 &dyn Op：x=A(5)+1=6、y=B(4)*2=8 → 68`→**68**；W4 `同一 struct 实现两 trait：P(5)=10、Q(5)=15 → 25`→**25**；W5 `trait 切片聚合：sum([3,7,2,9])=21、max=9 → 30`→**30**；W6 `trait 返回 String："alpha"(5)+"beta"(4)=9、2 个 → 92`→**92**；W7 `enum 实现 trait：Rect(3,4)=12、Sq(5)=25 → 37`→**37**；W8 `&dyn 经两层函数分派并 +1：A(8) outer(3)=12、B(2) outer(4)=9 → 21`→**21**；W9 `数组 [&dyn Op;2] → A(1)+2=3、B(3)*2=6 和 9；&mut dyn Acc 累加 10+6=16 → 9+16=25`→**25**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r27_trait_objects_polymorphism_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r27/W1_vec_dyn.man", 38),
+        ("b19r27/W2_dyn_param.man", 25),
+        ("b19r27/W3_pair_holder.man", 68),
+        ("b19r27/W4_two_traits.man", 25),
+        ("b19r27/W5_slice_agg.man", 30),
+        ("b19r27/W6_string_trait.man", 92),
+        ("b19r27/W7_enum_impl_trait.man", 37),
+        ("b19r27/W8_dyn_two_layers.man", 21),
+        ("b19r27/W9_dyn_array_mut.man", 25),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：trait 对象与多态组合运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH193_TRAIT_OBJECTS_POLYMORPHISM cases={} opt_levels=4",
+        cases.len()
+    );
+}

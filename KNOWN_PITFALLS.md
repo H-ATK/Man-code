@@ -865,6 +865,17 @@
 - **B19 进度**：**B19 26/40**（Lead D441 派 `b19-mainline` 接 B18 40/40；B18 停手；B19 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b19r26/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b19-r26-enum-pattern-matching-opt-levels-2026-12-29.md`、B19 台账 R26、P-558、21 §793。
 
+## P-559（B19-R27，GAP-25/GL-11j 批 193：trait 对象与多态组合（Vec<&dyn>/&dyn 参数/双 trait 对象/切片聚合/String 返回/enum 实现 trait/match 选 dyn/数组 dyn/&mut dyn 累加） 4 O 级；B19 27/40）
+- **报告** `docs/l9.5/b19-r27-trait-objects-polymorphism-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b19r27/`（9 `.man` + README）；新 `miscompile_probes::b19_r27_trait_objects_polymorphism_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：W1→38；W2→25；W3→68；W4→25；W5→30；W6→92；W7→37；W8→21；W9→25。
+- **可用**：`trait Op { fn run(&self, x: i64) i64 }` + `impl Op for A`；`&a as &dyn Op`；`Vec<&dyn Op>` for-in；函数不能返回引用（E-BORROW-ESCAPE：`fn f(...) &dyn Op` 拒绝；改为参数传入）；`struct Pair { x: &dyn Op, y: &dyn Op }`；同一 struct 实现两个 trait（`&dyn P` + `&dyn Q`）；trait 方法收 `&[i64]` 切片；trait 方法返回 `String`；enum 实现 trait 后 `&s as &dyn Area`；`[&dyn Op; 2]` 数组；`&mut dyn Acc` 累加
+- **注意**：无默认方法/关联类型/泛型 trait/超 trait；trait 对象仅 `&dyn`（无 Box<dyn>）；未测生命周期显式标注；String 返回仅长度比较（`string_len` 是 u64，需 `as i64`）；impl 数 2–3；未测 trait 对象嵌套 trait
+- **矩阵**：JSON `summary.r264` + MD `批 193`；行数 129 不变；`miscompile_probes` **210/210**（209→210）；tests 2135→**2136**；evidence OK（131/2140/6/2134/2136）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 04:41–04:41）**：**B19**：success 17 轮（R1–R17）；in_progress/queued R18–R27；**B18**：success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B19 不重开 P0/IR。
+- **B19 进度**：**B19 27/40**（Lead D441 派 `b19-mainline` 接 B18 40/40；B18 停手；B19 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b19r27/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b19-r27-trait-objects-polymorphism-opt-levels-2026-12-29.md`、B19 台账 R27、P-559、21 §794。
+
 ## P-532（B18-R40 终稿，2026-12-29：**B18 40/40 收口**；GL-11j 批 128–166；停手报 Lead、不自行开 B19）
 - **终稿** `docs/l9.5/b18-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b18.md`（R1–R40）。
 - **B18 实绩**：R1–R40（39 批测轮 批 128–166 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b18r1–b18r39）；`miscompile_probes` 144→**183/183**（+39 个 b18 `#[test]`）；tests 2070→**2109**；矩阵 summary 数字键 163→**202**（r199–r237）/MD 批 110→**149**（批 128–166）；行 **129 不变**；evidence 131/2113/6/2107/2109；P-493…P-531 + P-532；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。

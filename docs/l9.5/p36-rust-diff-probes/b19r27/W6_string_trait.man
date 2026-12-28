@@ -1,0 +1,33 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+trait Namer {
+    fn name(&self) String
+}
+struct A {
+    n: i64
+}
+struct B {
+    n: i64
+}
+impl Namer for A {
+    fn name(&self) String {
+        return string_from("alpha")
+    }
+}
+impl Namer for B {
+    fn name(&self) String {
+        return string_from("beta")
+    }
+}
+fn main() i64 {
+    let a: A = A(1i64)
+    let b: B = B(2i64)
+    let oa: &dyn Namer = &a as &dyn Namer
+    let ob: &dyn Namer = &b as &dyn Namer
+    let x: String = oa.name()
+    let y: String = ob.name()
+    let n: i64 = (string_len(x) as i64) + (string_len(y) as i64)
+    return n * 10i64 + 2i64
+}

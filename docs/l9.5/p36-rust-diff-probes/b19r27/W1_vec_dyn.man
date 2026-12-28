@@ -1,0 +1,45 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+trait Op {
+    fn run(&self, x: i64) i64
+}
+struct A {
+    a: i64
+}
+struct B {
+    b: i64
+}
+struct C {
+    c: i64
+}
+impl Op for A {
+    fn run(&self, x: i64) i64 {
+        return x + self.a
+    }
+}
+impl Op for B {
+    fn run(&self, x: i64) i64 {
+        return x * self.b
+    }
+}
+impl Op for C {
+    fn run(&self, x: i64) i64 {
+        return x - self.c
+    }
+}
+fn main() i64 {
+    let a: A = A(1i64)
+    let b: B = B(2i64)
+    let c: C = C(3i64)
+    let mut v: Vec<&dyn Op> = vec_new()
+    vec_push(v, &a as &dyn Op)
+    vec_push(v, &b as &dyn Op)
+    vec_push(v, &c as &dyn Op)
+    let mut sum: i64 = 0i64
+    for o in v {
+        sum = sum + o.run(10i64)
+    }
+    return sum
+}

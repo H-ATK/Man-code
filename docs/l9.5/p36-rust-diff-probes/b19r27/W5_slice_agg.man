@@ -1,0 +1,41 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+trait Agg {
+    fn calc(&self, xs: &[i64]) i64
+}
+struct SumAgg {
+    k: i64
+}
+struct MaxAgg {
+    k: i64
+}
+impl Agg for SumAgg {
+    fn calc(&self, xs: &[i64]) i64 {
+        let mut s: i64 = self.k
+        for x in xs {
+            s = s + x
+        }
+        return s
+    }
+}
+impl Agg for MaxAgg {
+    fn calc(&self, xs: &[i64]) i64 {
+        let mut m: i64 = 0i64
+        for x in xs {
+            if x > m {
+                m = x
+            }
+        }
+        return m + self.k
+    }
+}
+fn main() i64 {
+    let arr: [i64; 4] = [3i64, 7i64, 2i64, 9i64]
+    let a: SumAgg = SumAgg(0i64)
+    let b: MaxAgg = MaxAgg(0i64)
+    let sa: &dyn Agg = &a as &dyn Agg
+    let sb: &dyn Agg = &b as &dyn Agg
+    return sa.calc(&arr) + sb.calc(&arr)
+}

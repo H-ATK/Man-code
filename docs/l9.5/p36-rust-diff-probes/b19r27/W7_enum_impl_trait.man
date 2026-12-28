@@ -1,0 +1,26 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum Shape {
+    Rect(i64, i64),
+    Sq(i64)
+}
+trait Area {
+    fn area(&self) i64
+}
+impl Area for Shape {
+    fn area(&self) i64 {
+        return match self {
+            Shape::Rect(w, h) => w * h,
+            Shape::Sq(x) => x * x,
+        }
+    }
+}
+fn main() i64 {
+    let r: Shape = Shape::Rect(3i64, 4i64)
+    let s: Shape = Shape::Sq(5i64)
+    let ar: &dyn Area = &r as &dyn Area
+    let asq: &dyn Area = &s as &dyn Area
+    return ar.area() + asq.area()
+}
