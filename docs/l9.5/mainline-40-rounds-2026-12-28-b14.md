@@ -253,3 +253,13 @@
 - CI：B14-R1–R4/R8/R9/R15–R19 success；R10–R14 failure 保留（BI 漂移；修复前）；R20–R24 in_progress；R25 待回填；门：锁 busy → 全量门未跑；不称 clean。
 - 状态：**B14 25/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B14-R26+）：回填 R20–R25 CI；init 调用图效果（OC-2/3）或按 Lead 决策 Option/SL-2；聚合 T call_once；ISR/CS；锁窗口全量门。
+| B14-R26 | 2026-12-29 | **task-147 GL-04c M1 第十刀：`call_once` 聚合 T（tuple/struct）**：`b14-r26-gl04c-m1-call-once-aggregate-2026-12-28.md`——checker 移除「仅标量 T」限制；emit 聚合 T 路径：payload 读 `fence acquire` + 普通 `load <T>`（标量仍 `load atomic acquire`）；state/emit 不变；实测 `Once<(i64,i64)>` 两次 call_once → (3,4)/(3,4)；`Once<Pt>` → Pt(3,4) 两次；4 O 级 exit 0；IR `fence acquire`/`phi { i64, i64 }`；新 `const_static::gl04c_m1_call_once_aggregate`；const_static **17 passed**（11 M1）；clippy 0；contract-bi PASS；tests 1981→**1982**；evidence OK（129/1986/6/1980/1982）；**未做：init 调用图效果（OC-2/3）、once_get（缺 Option 待 Lead）、ISR/CS、OC 完整**；**用户「本轮结束后先暂停」→ R26 后暂停（goal paused）**；**CI：R20–R25 in_progress；R26 push 待回填**；锁 busy 全量门未跑；不关闭 GL-04c；B14 26/40 | const_static 17 passed；clippy 0；contract-bi PASS；tests 1982；evidence OK（129/1986/6/1980/1982）；borrow 179；矩阵 129 不变；R-12 11/11 | **CI：R1–R4/R8/R9/R15–R19 success；R10–R14 failure 保留（BI 漂移；修复前）；R20–R25 in_progress；R26 本轮 push 待回填**；全量门未跑（锁 busy） | `b14-r26-gl04c-m1-call-once-aggregate-2026-12-28.md` |
+
+## B14-R26（2026-12-29，B14 第二十六轮；task-147 GL-04c M1 第十刀：call_once 聚合 T）——**用户「本轮结束后先暂停」→ 本行为暂停前最后一轮**
+- 报告 `b14-r26-gl04c-m1-call-once-aggregate-2026-12-28.md`；**代码轮**：checker 移除标量 T 限制；emit 聚合 T：`fence acquire` + 普通 load（标量仍 atomic acquire）；新 `gl04c_m1_call_once_aggregate`。
+- 实测：`Once<(i64,i64)>` 两次 call_once → (3,4)/(3,4)；`Once<Pt>` → Pt(3,4) 两次；4 O 级 exit 0；IR `fence acquire`/`phi { i64, i64 }`；标量路径仍过。
+- 结果：const_static **17 passed**（11 M1）；clippy 0；contract-bi PASS；tests 1981→**1982**；evidence OK（129/1986/6/1980/1982）；borrow 179；矩阵 129 不变；R-12 11/11。
+- **未做（M1 仍进行中；不关闭 GL-04c）**：init 调用图效果（OC-2/3）；once_get（缺 Option 类型；待 Lead）；ISR/CS；OC 完整；#[no_alloc]；一般 borrow 边界（P-384）；多核/contention/ARM。
+- **用户指示**：**「本轮结束后先暂停」→ B14-R26 后暂停（goal paused）；恢复需用户明确指令**。R27 候选：init 调用图效果（OC-2/3）、once_get/Option 决策、ISR/CS、多核验证、锁窗口全量门、CI 回填 R20–R26。
+- CI：R1–R4/R8/R9/R15–R19 success；R10–R14 failure 保留（BI 漂移；修复前）；R20–R25 in_progress；R26 待回填；门：锁 busy → 全量门未跑；不称 clean。
+- 状态：**B14 26/40（暂停）**；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。

@@ -1079,3 +1079,41 @@ fn main() i64 {
         "guard 内 call_once 应报 E-UNSUPPORTED（SL-3）：{stderr}"
     );
 }
+
+// ---------------------------------------------------------------- GL-04c M1（B14-R26 第十刀；task-147）：`call_once` 聚合 T（tuple/struct）——`fence acquire` + 普通 payload load；调用两次结果一致
+/// GL-04c M1 第十刀（B14-R26；task-147）：**call_once 聚合 T**（解除标量切片限制）：
+/// 标量 T（Int/Bool/Char）：payload 读 `load atomic T acquire`（原路径，见 gl04c_m1_call_once）；
+/// 聚合 T（tuple/struct 等）：`fence acquire` + 普通 `load <T>`（LLVM 原子 load 不支持聚合；等价 acquire 语义）——`phi` 汇合。
+/// 实测：`static O: Once<(i64,i64)> = once_new()`；`call_once(&*O, init)` 两次 → t=(3,4)、u=(3,4)（assert）→ `--run` 4 O 级 exit 0；`Once<Pt>` struct 同；IR 含 `fence acquire`、`phi { i64, i64 }`。
+/// 未做：init 调用图效果（OC-2/3）；once_get（缺 Option）；ISR/CS；`#[blocking]`/extern init 已拒（R25）；不关闭 GL-04c；不称安全；不新开 IR/P0；不预判 v57。
+#[test]
+fn gl04c_m1_call_once_aggregate() {
+    let hdr = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct Pt {\n    x: i64,\n    y: i64\n}\n";
+    let tuple_src = format!(
+        "{hdr}static O: Once<(i64, i64)> = once_new()\nfn init() (i64, i64) {{\n    return (3i64, 4i64)\n}}\nfn main() i64 {{\n    let t: (i64, i64) = call_once(&*O, init)\n    let u: (i64, i64) = call_once(&*O, init)\n    if t.0 != 3i64 {{ return 1i64 }}\n    if t.1 != 4i64 {{ return 2i64 }}\n    if u.0 != 3i64 {{ return 3i64 }}\n    if u.1 != 4i64 {{ return 4i64 }}\n    return 0i64\n}}\n"
+    );
+    let src = source("gl04c_m1_call_once_tuple.man", &tuple_src);
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(ok, "聚合 T（tuple）call_once 应可 --check：{stderr}");
+    let (ok, ir) = compile_stdout(&["--emit-ir"], &src);
+    assert!(ok, "--emit-ir 应成功：{ir}");
+    assert!(
+        ir.contains("fence acquire") && ir.contains("phi { i64, i64 }"),
+        "聚合 T 应发 fence acquire + phi {{ i64, i64 }}：{ir}"
+    );
+    let (ok, stderr) = compile(&["--run"], &src);
+    assert!(
+        ok,
+        "tuple call_once 两次应 --run（3,4 / 3,4；exit 0）：{stderr}"
+    );
+
+    let struct_src = format!(
+        "{hdr}static O: Once<Pt> = once_new()\nfn init() Pt {{\n    return Pt(3i64, 4i64)\n}}\nfn main() i64 {{\n    let p: Pt = call_once(&*O, init)\n    let q: Pt = call_once(&*O, init)\n    if p.x != 3i64 {{ return 1i64 }}\n    if p.y != 4i64 {{ return 2i64 }}\n    if q.x != 3i64 {{ return 3i64 }}\n    if q.y != 4i64 {{ return 4i64 }}\n    return 0i64\n}}\n"
+    );
+    let ssrc = source("gl04c_m1_call_once_struct.man", &struct_src);
+    let (ok, stderr) = compile(&["--run"], &ssrc);
+    assert!(
+        ok,
+        "struct call_once 两次应 --run（Pt(3,4) / Pt(3,4)；exit 0）：{stderr}"
+    );
+}

@@ -7493,8 +7493,22 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let pp2 = ctx.tmp();
             let res = ctx.tmp();
             let fname = ctx.fn_names[init.0 as usize].clone();
+            // 标量 T（Int/Bool/Char）：payload 读发 `load atomic T acquire`；聚合 T：`fence acquire` + 普通 load（等价 acquire 语义；LLVM 原子 load 不支持聚合）
+            let scalar = matches!(
+                types.data(*ty),
+                TyData::Int { .. } | TyData::Bool | TyData::Char
+            );
+            let load_block = if scalar {
+                format!(
+                    "{lln}:\n  {pp2} = getelementptr i8, ptr {p}, i64 8\n  {lv} = load atomic {lt}, ptr {pp2} acquire, align {align}\n  br label %{dln}\n"
+                )
+            } else {
+                format!(
+                    "{lln}:\n  {pp2} = getelementptr i8, ptr {p}, i64 8\n  fence acquire\n  {lv} = load {lt}, ptr {pp2}, align {align}\n  br label %{dln}\n"
+                )
+            };
             ctx.out.push_str(&format!(
-                "  {st} = load atomic i32, ptr {p} acquire, align 4\n  {done} = icmp eq i32 {st}, 2\n  br i1 {done}, label %{lln}, label %{iln}\n{iln}:\n  {rv} = call {lt} @{fname}()\n  {pp} = getelementptr i8, ptr {p}, i64 8\n  store {lt} {rv}, ptr {pp}, align {align}\n  store atomic i32 2, ptr {p} release, align 4\n  br label %{dln}\n{lln}:\n  {pp2} = getelementptr i8, ptr {p}, i64 8\n  {lv} = load atomic {lt}, ptr {pp2} acquire, align {align}\n  br label %{dln}\n{dln}:\n  {res} = phi {lt} [ {rv}, %{iln} ], [ {lv}, %{lln} ]\n"
+                "  {st} = load atomic i32, ptr {p} acquire, align 4\n  {done} = icmp eq i32 {st}, 2\n  br i1 {done}, label %{lln}, label %{iln}\n{iln}:\n  {rv} = call {lt} @{fname}()\n  {pp} = getelementptr i8, ptr {p}, i64 8\n  store {lt} {rv}, ptr {pp}, align {align}\n  store atomic i32 2, ptr {p} release, align 4\n  br label %{dln}\n{load_block}{dln}:\n  {res} = phi {lt} [ {rv}, %{iln} ], [ {lv}, %{lln} ]\n"
             ));
             (res, lt)
         }

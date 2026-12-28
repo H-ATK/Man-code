@@ -3838,24 +3838,6 @@ impl Checker<'_> {
                             );
                             return None;
                         };
-                        // 当前切片：仅标量 T（整型/bool/char）；聚合 T 下一刀
-                        if !matches!(
-                            self.types.data(t),
-                            TyData::Int { .. } | TyData::Bool | TyData::Char
-                        ) {
-                            self.diags.push(
-                                Diagnostic::error(
-                                    codes::UNSUPPORTED,
-                                    args[0].span,
-                                    format!(
-                                        "`call_once` 当前仅支持标量 T（整型/bool/char）；`{}` 聚合 T 下一刀",
-                                        self.type_name(t)
-                                    ),
-                                )
-                                .with_help("Once<T> 可构造聚合 T，但 call_once 读取暂限标量；待后续轮"),
-                            );
-                            return None;
-                        }
                         let at1 = self.infer(&mut args[1], None)?;
                         let fn_id = match &args[1].kind {
                             HirExprKind::FnRef(id) => *id,

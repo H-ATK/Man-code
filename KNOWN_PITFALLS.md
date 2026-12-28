@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-392（B14-R26，task-147 GL-04c M1 第十刀：call_once 聚合 T（tuple/struct）；代码轮；B14 26/40；**用户「本轮结束后先暂停」→ R26 后暂停**；未关闭 GL-04c）
+- **报告** `docs/l9.5/b14-r26-gl04c-m1-call-once-aggregate-2026-12-28.md`。
+- **改动**：`l-hir/check.rs` CallOnce arm 移除「仅标量 T」限制（T 由 Once<T> 决定；signature/FnRef/!is_decl/#[blocking] 仍检查）；`l-codegen-llvm/emit.rs` CallOnce：标量 T（Int/Bool/Char）payload 读仍 `load atomic <T> acquire`；**聚合 T：`fence acquire` + 普通 `load <T>`**（LLVM 原子 load 不支持聚合；fence acquire + load 等价 acquire）；state publish 仍 `store atomic i32 2 release`；phi 汇合。
+- **实测（4 O 级 exit 0）**：`Once<(i64,i64)>` call_once 两次 → (3,4)/(3,4)；`Once<Pt>` → Pt(3,4) 两次；IR `fence acquire`、`phi { i64, i64 }`；标量 `Once<u64>` 路径仍过。
+- **测试**：新 `const_static::gl04c_m1_call_once_aggregate`；const_static **17 passed**（11 M1）；clippy 0；contract-bi PASS（sha `ac14aa5f…` 未变）；tests 1981→**1982**；evidence OK（129/1986/6/1980/1982）
+- **未做（M1 仍进行中；不关闭 GL-04c）**：**init 调用图效果（OC-2/3）**（init→helper 的 spin_lock/alloc/print/call_once 未拒；仅直接 init 检查）；once_get（缺 Option 类型；待 Lead）；ISR/CS；OC-1..7 完整；#[no_alloc]；一般 borrow 边界（P-384）；多核/contention/ARM。
+- CI：R1–R4/R8/R9/R15–R19 success；R10–R14 failure 保留（BI 漂移；修复前）；R20–R25 in_progress；R26 待回填；门：锁 busy → 全量门未跑；不称 clean。
+- **暂停**：**用户 2026-12-29 指示「本轮结束后先暂停」→ B14-R26 为暂停前最后一轮；goal 置 paused；恢复需用户明确指令**；R27 候选：init 调用图效果（OC-2/3）、once_get/Option、ISR/CS、多核验证、锁窗口全量门、CI 回填 R20–R26。
+- 状态：**B14 26/40（暂停）**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/l-hir/src/check.rs`、`crates/l-codegen-llvm/src/emit.rs`、`crates/lanc/tests/const_static.rs`、`docs/l9.5/b14-r26-gl04c-m1-call-once-aggregate-2026-12-28.md`、B14 台账 R26、P-392、21 §628。
+
 ## P-391（B14-R25，task-147 GL-04c M1 第九刀：call_once init 约束补强（#[blocking] 拒 + extern/guard 负例）；代码轮；B14 25/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b14-r25-gl04c-m1-call-once-constraints-2026-12-28.md`。
 - **改动**：`l-hir/check.rs` CallOnce arm：`fn_flags[id].1`（blocking）→ `E-UNSUPPORTED`「init 不能是 `#[blocking]` 函数（init 内不得阻塞/自旋；OC/ISR 口径）」；补负例：`extern "C" fn ext_init() u64` init 拒（S1 `!is_decl`）；guard 存活期 `call_once(&*O, init)` 被 SL-3 拒。
