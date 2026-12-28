@@ -1,6 +1,6 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-28 精简版）
 
-> **当前：B13 40/40 完成/自停（`5697b1ba`；非 B9）；B13 clean 0/40（全量门未跑；不称 clean）；B10 28/40、B11 6/40、B12 1/40 保留停；B9 40/40 收口、clean 36/40 不变。** Lead D407：task-163 final `a42244a1` 验收（R28–R36 54/54；累计 84/84）；R35 att1 Windows infra failure（QEMU choco 404；tests skipped；非代码）保留；task-166 `770cf09d` 终稿门/R35 rerun 已验收（D410；R35 att2 success、R34/R36 success；clean 仍 0/40）；task-165 `8c4633a6` 终稿审计已验收（D408）；**B14 不自动开，等用户**。**GL-07 CLOSED（F1；整体 1/3）；GL-05/06 0/2；GL-04a/GL-04c 未完成；GL-04c M1 task-147 已批准（v2 `eefb0cbb`）但未开始（3 spikes 前置）；Gate-L NOT_PASSED；1.0 未完成；IR-83 OPEN；D398 glibc 边界待用户确认；不发布/P0 不 waiver/L2；无付费。** 详情：19 D407、B13 终稿 `docs/l9.5/b13-final-2026-12-27.md`。
+> **当前：B13 40/40 完成/自停（`5697b1ba`；非 B9）；B13 clean 0/40（全量门未跑；不称 clean）；B10 28/40、B11 6/40、B12 1/40 保留停；B9 40/40 收口、clean 36/40 不变。** Lead D407：task-163 final `a42244a1` 验收（R28–R36 54/54；累计 84/84）；R35 att1 Windows infra failure（QEMU choco 404；tests skipped；非代码）保留；task-166 `770cf09d` 终稿门/R35 rerun 已验收（D410；R35 att2 success、R34/R36 success；clean 仍 0/40）；task-165 `8c4633a6` 终稿审计已验收（D408）；**B14 已启动（用户 2026-12-28 08:54 纠正：“我的意思是晚上别停”；不再以 40 轮/批次结束为停点；B14 R1–R40；B14 后自动接下一批/下一 Gate-L 关键块；Lead 连续 goal `goal-522f0f38…` active/armed，不自行 complete）**。**GL-07 CLOSED（F1；整体 1/3）；GL-05/06 0/2；GL-04a/GL-04c 未完成；GL-04c M1 task-147 已批准（v2 `eefb0cbb`）但未开始（3 spikes 前置）；Gate-L NOT_PASSED；1.0 未完成；IR-83 OPEN；D398 glibc 边界待用户确认；不发布/P0 不 waiver/L2；无付费。** 详情：19 D407、B13 终稿 `docs/l9.5/b13-final-2026-12-27.md`。
 >
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
 >
@@ -25,7 +25,7 @@
 
 ## 2. 角色与写入规则
 - **Lead**：计划/评审/验收/文档/状态；**不写 Man 代码**；只写 Lead 文件（19/AGENTS/HANDOFF/manifest/Gate/BOMB/README/docs 索引）；不代签、不发布。
-- **主线 AI**：唯一 core writer（l-borrow 热区）；B9 R1–R40、B13 R1–R40 已收口；新 P0 候选先报 Lead（**IR-83 同族残留/FP 例外**：可直接写入 IR-83/台账并带入下一轮，不自行关闭 IR；新 IR/新 P0 族仍报 Lead）。**B13 自停；B14 等用户指令。**
+- **主线 AI**：唯一 core writer（l-borrow 热区）；B9 R1–R40、B13 R1–R40 已收口；新 P0 候选先报 Lead（**IR-83 同族残留/FP 例外**：可直接写入 IR-83/台账并带入下一轮，不自行关闭 IR；新 IR/新 P0 族仍报 Lead）。**B13 自停；B14 进行中（用户 08:54 纠正后启动；不再因 40/40 或批次结束停）。**
 - **docs-delivery**：GL-05/06/07 + 手册/交付；只写自己范围；每 5–10 轮/里程碑一批；教程 v0.3.2/HTML 254,082 冻结（未指令不改）。
 - **verify-release**：GL-09/10/11d + 安装/CI/Linux/真机；独立复现；只写自己 docs/scripts；不代签/不关闭。
 - **independent-review**：Gate-L/1.0 就绪度/证据 L2/L3 独立审计；只读；只写 `docs/l9.5/independent-review-*`；不实现/不代签/不关闭。
