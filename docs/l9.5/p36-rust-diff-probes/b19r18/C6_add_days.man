@@ -1,0 +1,58 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn is_leap(y: i64) bool {
+    if y % 4i64 == 0i64 && y % 100i64 != 0i64 {
+        return true
+    }
+    if y % 400i64 == 0i64 {
+        return true
+    }
+    return false
+}
+fn dim(y: i64, m: i64) i64 {
+    if m == 2i64 {
+        if is_leap(y) {
+            return 29i64
+        }
+        return 28i64
+    }
+    if m == 4i64 || m == 6i64 || m == 9i64 || m == 11i64 {
+        return 30i64
+    }
+    return 31i64
+}
+fn doy(y: i64, m: i64, d: i64) i64 {
+    let mut s: i64 = 0i64
+    let mut mm: i64 = 1i64
+    while mm < m {
+        s = s + dim(y, mm)
+        mm = mm + 1i64
+    }
+    return s + d
+}
+fn main() i64 {
+    let mut y: i64 = 2023i64
+    let mut nd: i64 = doy(2023i64, 12i64, 25i64) + 10i64
+    let mut ydays: i64 = 365i64
+    if is_leap(y) {
+        ydays = 366i64
+    }
+    if nd > ydays {
+        nd = nd - ydays
+        y = y + 1i64
+    }
+    let mut m: i64 = 1i64
+    let mut go: bool = true
+    while go {
+        let d: i64 = dim(y, m)
+        if nd <= d {
+            go = false
+        } else {
+            nd = nd - d
+            m = m + 1i64
+        }
+    }
+    return m * 100i64 + nd
+}

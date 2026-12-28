@@ -2,19 +2,19 @@
 > **▶ D440（03:18）：B18 40/40 终稿 `4e70c0ec` 已验收并收口（tests 2109；miscompile 183/183；CI 26 success/in_progress；clean 0/40）；B18 已停手；Lead 续派 `b19-mainline` 开 B19。**
 > **▶ D431/D434/D438**：B17 40/40 收口 `cfc68bc3`（D430；clean 0/40）；P-462 FIXED 限定（D434：task-175 verify + task-176 accepted；不关 IR-83）；R24/R27 att2 rerun（D438）。
 
-# HANDOFF — 当前状态（B19 17/40 进行中；2026-12-29）
+# HANDOFF — 当前状态（B19 18/40 进行中；2026-12-29）
 
 ## 一句话
-**B19 17/40**（Lead D441 派 `b19-mainline`，唯一 core writer；接 B18 40/40 `4e70c0ec`）：GL-11j/GAP-25 批 183（计算几何（曼哈顿/欧氏平方距离/圆内判断/矩形相交/鞋带面积/凸包单调链/点积叉积/直线侧/最近点对/点在三角形））；tests 2126；miscompile 200/200；clean 0/17（锁 busy、全量门未跑；不称 clean）；B18 已收口；IR-83 OPEN；GL-04c 未关闭；Gate-L NOT_PASSED；1.0 未完成。
+**B19 18/40**（Lead D441 派 `b19-mainline`，唯一 core writer；接 B18 40/40 `4e70c0ec`）：GL-11j/GAP-25 批 184（日期与时间（闰年规则/月天数/年内第几天/星期推算/日期差/加天数/年龄/时分秒换算/闰年 2 月差））；tests 2127；miscompile 201/201；clean 0/18（锁 busy、全量门未跑；不称 clean）；B18 已收口；IR-83 OPEN；GL-04c 未关闭；Gate-L NOT_PASSED；1.0 未完成。
 
 ## 当前阶段（B19）
 - **B19 R1–R40**（2026-12-29；Lead D441 派 `b19-mainline`；接 B18 40/40 `4e70c0ec`）：GL-11j/GAP-25 批 167+。
-- 最新：R17（批 183；计算几何（曼哈顿/欧氏平方距离/圆内判断/矩形相交/鞋带面积/凸包单调链/点积叉积/直线侧/最近点对/点在三角形））→ `b19-r17-geometry-opt-levels-2026-12-29.md`；`miscompile_probes` →200；tests →2126；矩阵 summary r254/批 183；P-549；21 §784；探针 56 目录/504 `.man`。
+- 最新：R18（批 184；日期与时间（闰年规则/月天数/年内第几天/星期推算/日期差/加天数/年龄/时分秒换算/闰年 2 月差））→ `b19-r18-calendar-date-opt-levels-2026-12-29.md`；`miscompile_probes` →201；tests →2127；矩阵 summary r255/批 184；P-550；21 §785；探针 57 目录/513 `.man`。
 - **B18 40/40 收口 `4e70c0ec`**（D440）：R1–R39 批 128–166；39 目录/351 `.man`；tests 2109；miscompile 183/183；R40 全量 183/0/565.69s；clean 0/40；**B18 文件/终稿不改**。
 - **B17 40/40 收口 `cfc68bc3`**（D430）：tests 2070；miscompile 144/144；clean 0/40；**B17 文件/终稿不改**。
 - **P-462**：B17-R35 已修 l-mir + V1–V7（`c2f4d960`）；FIXED（限定；D434）；不关 P-462/IR-83、不 waiver；未新开 IR/P0。
 - **GL-04c M1**：§9-7 verify + independent + 全量门 + CI 4/4 未完成 → M1 未达退出标准；不关闭 GL-04c；SL-2 一般 borrow（P-384）待 Lead；不碰 M2/多核。
-- **锁**：`ai-write.lock` 存在（目录；旧句柄被占；D407 不回收）→ **全量门未跑**；B14 0/40、B15 0/40、B16 0/6、B17 0/40、B18 0/40、B19 0/17；不称 clean。
+- **锁**：`ai-write.lock` 存在（目录；旧句柄被占；D407 不回收）→ **全量门未跑**；B14 0/40、B15 0/40、B16 0/6、B17 0/40、B18 0/40、B19 0/18；不称 clean。
 
 ## 门况（不变）
 - Gate-L NOT_PASSED；Gate-E BLOCKED_BY_GATE_L；Gate-S BLOCKED_BY_GATE_E；1.0 未完成；无 Release/tag。
@@ -23,8 +23,8 @@
 - GL-01 glibc 边界（D398/D402/D403 待用户）：lanc=musl static-pie；完整工具链最低 glibc ≥2.38；Rocky 9.9 整体不通过；Rocky 10.3 当前 bundle PASS；D398 待用户；GL-01 未关；GL-10 未过。
 - EFI/UEFI 仅可行性；Windows clean VM/UAC、真机、外部审计、发布、Gitee 付费 = 用户项。
 
-## 下一步（B19-R18+）
-1. 继续 **GL-11j/GAP-25 批 184+**（每轮 9 形×4 O 级、`b19rN/`、`b19_rN_*`、矩阵/evidence/台账/报告/P/21/17/三环/状态）。
+## 下一步（B19-R19+）
+1. 继续 **GL-11j/GAP-25 批 185+**（每轮 9 形×4 O 级、`b19rN/`、`b19_rN_*`、矩阵/evidence/台账/报告/P/21/17/三环/状态）。
 2. 每轮回填 CI（B19 runs；B18/B17 CI）；R10/R20/R30/R40 全量 `miscompile_probes` checkpoint；锁窗口全量门。
 3. P-462 已 FIXED 限定（D434；不关 IR/GL-04c）；§9-7 verify（Lead）；SL-2 待 Lead；不关 GL-04c、不关 IR-83。
 4. **B19 40/40 后停手报 Lead（不自行开 B20）**；新 P0 候选/用户项/真阻塞 → 停报 Lead。

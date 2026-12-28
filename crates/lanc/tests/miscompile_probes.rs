@@ -8465,3 +8465,40 @@ fn b19_r17_geometry_opt_levels() {
     }
     println!("B19_BATCH183_GEOMETRY cases={} opt_levels=4", cases.len());
 }
+
+/// B19-R18（B19 第十八轮；GAP-25/GL-11j 错编译检测体系化（批 184；日期与时间（闰年规则/月天数/年内第几天/星期推算/日期差/加天数/年龄/时分秒换算/闰年 2 月差） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r18；exit code=返回值低 8 位）：
+/// C1 `闰年规则：1900 否、1996 是、2000 是、2023 否、2024 是、2100 否 → 3/6 → 36`→**36**；C2 `月天数：2024-02=29、2023-02=28、2024-04=30、2024-12=31 → 118`→**118**；C3 `年内第几天：2024-03-01=61、2023-03-01=60 → 121`→**121**；C4 `星期推算：2024-01-01 周一(1)、2024-12-25 周三(3) → 13`→**13**；C5 `日期差（当年 1/1→3/1）：2024=60、2023=59 → 119`→**119**；C6 `加天数：2023-12-25 + 10 天 → 2024-01-04 → 月*100+日=104`→**104**；C7 `年龄（生于 2000-02-29）：2024-02-28→23、02-29→24、03-01→24 → 71`→**71**；C8 `时分秒换算：1:02:03 = 3723 秒，%256 → 139`→**139**；C9 `2/28→3/1 日期差：2024 闰年 2 天、2023 平年 1 天 → 21`→**21**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r18_calendar_date_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r18/C1_leap_year.man", 36),
+        ("b19r18/C2_days_in_month.man", 118),
+        ("b19r18/C3_day_of_year.man", 121),
+        ("b19r18/C4_weekday.man", 13),
+        ("b19r18/C5_date_diff.man", 119),
+        ("b19r18/C6_add_days.man", 104),
+        ("b19r18/C7_age.man", 71),
+        ("b19r18/C8_hms_seconds.man", 139),
+        ("b19r18/C9_feb_diff.man", 21),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：日期与时间运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH184_CALENDAR_DATE cases={} opt_levels=4",
+        cases.len()
+    );
+}

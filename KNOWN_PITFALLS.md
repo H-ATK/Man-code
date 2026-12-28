@@ -764,6 +764,17 @@
 - **B19 进度**：**B19 17/40**（Lead D441 派 `b19-mainline` 接 B18 40/40；B18 停手；B19 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b19r17/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b19-r17-geometry-opt-levels-2026-12-29.md`、B19 台账 R17、P-549、21 §784。
 
+## P-550（B19-R18，GAP-25/GL-11j 批 184：日期与时间（闰年规则/月天数/年内第几天/星期推算/日期差/加天数/年龄/时分秒换算/闰年 2 月差） 4 O 级；B19 18/40）
+- **报告** `docs/l9.5/b19-r18-calendar-date-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b19r18/`（9 `.man` + README）；新 `miscompile_probes::b19_r18_calendar_date_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：C1→36；C2→118；C3→121；C4→13；C5→119；C6→104；C7→71；C8→139；C9→21。
+- **可用**：闰年 `(y%4==0 && y%100!=0) || y%400==0`；`dim(y,m)` 月天数；`day_of_year`；`days_before_year` 从 2000 起累计 + `days_from_2000`（weekday `(6+days)%7`，0=周日）；日期差/加天数（`doy+10` 跨年）；年龄 `(m,d)<(bm,bd)` 减 1；`h*3600+m*60+s` 取模；`%` 负数避免（用 0 起算）
+- **注意**：仅 2000 年后日期；公历规则；未测时区/闰秒/负年份；加天数仅 10 天；星期公式依赖 2000-01-01=周六；未测日期解析/格式化
+- **矩阵**：JSON `summary.r255` + MD `批 184`；行数 129 不变；`miscompile_probes` **201/201**（200→201）；tests 2126→**2127**；evidence OK（131/2131/6/2125/2127）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 04:11–04:11）**：**B19**：success 8 轮（R1–R6、R8–R9）；failure R7（保留）；in_progress/queued R10–R18；**B18**：success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B19 不重开 P0/IR。
+- **B19 进度**：**B19 18/40**（Lead D441 派 `b19-mainline` 接 B18 40/40；B18 停手；B19 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b19r18/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b19-r18-calendar-date-opt-levels-2026-12-29.md`、B19 台账 R18、P-550、21 §785。
+
 ## P-532（B18-R40 终稿，2026-12-29：**B18 40/40 收口**；GL-11j 批 128–166；停手报 Lead、不自行开 B19）
 - **终稿** `docs/l9.5/b18-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b18.md`（R1–R40）。
 - **B18 实绩**：R1–R40（39 批测轮 批 128–166 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b18r1–b18r39）；`miscompile_probes` 144→**183/183**（+39 个 b18 `#[test]`）；tests 2070→**2109**；矩阵 summary 数字键 163→**202**（r199–r237）/MD 批 110→**149**（批 128–166）；行 **129 不变**；evidence 131/2113/6/2107/2109；P-493…P-531 + P-532；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。

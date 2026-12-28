@@ -1,0 +1,28 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn is_leap(y: i64) bool {
+    if y % 4i64 == 0i64 && y % 100i64 != 0i64 {
+        return true
+    }
+    if y % 400i64 == 0i64 {
+        return true
+    }
+    return false
+}
+fn dim(y: i64, m: i64) i64 {
+    if m == 2i64 {
+        if is_leap(y) {
+            return 29i64
+        }
+        return 28i64
+    }
+    if m == 4i64 || m == 6i64 || m == 9i64 || m == 11i64 {
+        return 30i64
+    }
+    return 31i64
+}
+fn main() i64 {
+    return dim(2024i64, 2i64) + dim(2023i64, 2i64) + dim(2024i64, 4i64) + dim(2024i64, 12i64)
+}

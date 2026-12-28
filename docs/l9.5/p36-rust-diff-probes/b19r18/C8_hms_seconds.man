@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn sec(h: i64, m: i64, s: i64) i64 {
+    return h * 3600i64 + m * 60i64 + s
+}
+fn main() i64 {
+    let a: i64 = sec(1i64, 2i64, 3i64)
+    let b: i64 = sec(23i64, 59i64, 59i64)
+    if b != 86399i64 {
+        return 0i64
+    }
+    return a % 256i64
+}

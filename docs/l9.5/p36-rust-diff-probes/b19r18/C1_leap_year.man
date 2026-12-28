@@ -1,0 +1,25 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn is_leap(y: i64) bool {
+    if y % 4i64 == 0i64 && y % 100i64 != 0i64 {
+        return true
+    }
+    if y % 400i64 == 0i64 {
+        return true
+    }
+    return false
+}
+fn main() i64 {
+    let ys: [i64; 6] = [1900i64, 1996i64, 2000i64, 2023i64, 2024i64, 2100i64]
+    let mut cnt: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 6usize {
+        if is_leap(ys[i]) {
+            cnt = cnt + 1i64
+        }
+        i = i + 1usize
+    }
+    return cnt * 10i64 + 6i64
+}
