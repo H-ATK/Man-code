@@ -1,0 +1,68 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum Sw {
+    On,
+    Off
+}
+fn flip(s: Sw) Sw {
+    return match s {
+        Sw::On => Sw::Off,
+        Sw::Off => Sw::On,
+    }
+}
+enum Light {
+    Red,
+    Green,
+    Yellow
+}
+fn next_light(l: Light) Light {
+    return match l {
+        Light::Red => Light::Green,
+        Light::Green => Light::Yellow,
+        Light::Yellow => Light::Red,
+    }
+}
+fn light_code(l: Light) i64 {
+    return match l {
+        Light::Red => 1i64,
+        Light::Green => 2i64,
+        Light::Yellow => 3i64,
+    }
+}
+enum Cnt {
+    Idle,
+    Run(i64),
+    Done
+}
+fn step_cnt(c: Cnt) Cnt {
+    return match c {
+        Cnt::Idle => Cnt::Run(0i64),
+        Cnt::Run(n) => match n < 3i64 {
+            true => Cnt::Run(n + 1i64),
+            _ => Cnt::Done,
+        },
+        Cnt::Done => Cnt::Done,
+    }
+}
+fn is_done(c: Cnt) bool {
+    return match c {
+        Cnt::Idle => false,
+        Cnt::Run(n) => false,
+        Cnt::Done => true,
+    }
+}
+fn main() i64 {
+    let mut c: Cnt = Cnt::Idle
+    let mut i: i64 = 0i64
+    while i < 3i64 {
+        c = step_cnt(c)
+        i = i + 1i64
+    }
+    return match c {
+        Cnt::Idle => 0i64,
+        Cnt::Run(n) => n + 10i64,
+        Cnt::Done => 99i64,
+    }
+}

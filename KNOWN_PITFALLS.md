@@ -159,6 +159,19 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-485（B17-R32，GAP-25/GL-11j 批 121：状态机 4 O 级；**待 Lead：P-462 未决**；B17 32/40）
+- **报告** `docs/l9.5/b17-r32-state-machine-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r32/`（9 `.man` + README）；新 `miscompile_probes::b17_r32_state_machine_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：S1 toggle→1；S2 Light 7 步→2；S3 状态码累加→12；S4 Light 3 步→1；S5 Cnt 步数→5；S6 Run 计数→12；S7 直到 Red→21；S8 On 次数→3；S9 struct 字段状态→2；另验 `Vec<Light>` 历史→7。
+- **可用**：enum 状态 + `fn f(s: S) S` 转移函数（**函数返回类型不写 `->`**；`->` 仅用于函数指针类型 `fn(i64) -> i64`）；`while !is_done(c)`；match 移出 enum 载荷（`Cnt::Run(n)`）；**`if match s { … } { … }`**；`struct` 字段存 enum + `&mut self` tick；`Vec<Light>` push/for-in。
+- **限制**：`fn flip(s: Sw) -> Sw`（返回类型写 `->`）→ **E-PARSE-TYPE**（「这里需要类型，却看到 `->`」）——Man 函数返回类型直接写类型；`->` 只在函数指针类型中。
+- **矩阵**：JSON `summary.r192` + MD `批 121`；行数 129 不变；`miscompile_probes` 136→**137/137**；tests 2062→**2063**；evidence OK（131/2067/6/2061/2063）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 23:49:26–23:51:22）**：无新完成结果——B17 success 17 轮（R1、R3、R5、R6、R7、R8、R9、R10、R11-att2、R12-att2、R13、R14、R15、R16、R17、R18、R19）；in_progress R20 `cbfaa564`（52323677104；~41min）、R21 `d6a08211`（52324377129）、R22 `da05e6cc`（52324908979）、R23 `d5ec377d`（52325476313）、R24 `682a6e10`（52326074866）、R25 `edfb58e3`（52326657846）、R26 `514b6639`（52327167362）、R27 `bf73f9d9`（52327700871）、R28 `ae2e6877`（52328197081）、R29 `29ab6d0f`（52328803766）、R30 `d02539e2`（52329373808）、R31 `644de459`（52329864755）；B17-R32 queued；B17-R4 无独立 run。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/32；不称 clean。
+- 状态：**B17 32/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462 待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步：等 Lead 对 P-462 定级；回填 CI（B17-R20–R32）；锁窗口全量门；GL-11j 批 122+；SL-2；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r32/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r32-state-machine-opt-levels-2026-12-29.md`、B17 台账 R32、P-485、21 §719。
+
 ## P-484（B17-R31，GAP-25/GL-11j 批 120：数论/数字算法 4 O 级；**CI：B17-R19 success → B17 17 轮**；**待 Lead：P-462 未决**；B17 31/40）
 - **报告** `docs/l9.5/b17-r31-number-algorithms-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r31/`（9 `.man` + README）；新 `miscompile_probes::b17_r31_number_algorithms_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：A1 digit sum 12345→15；A2 反转 123→321 %100→21；A3 数位个数→5；A4 循环 gcd→6；A5 is_prime(29)→1；A6 5!→120；A7 循环 fib(10)→55；A8 平方和→30；A9 collatz(6)→8。

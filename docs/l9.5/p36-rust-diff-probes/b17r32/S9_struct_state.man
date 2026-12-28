@@ -1,0 +1,43 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum Light {
+    Red,
+    Green,
+    Yellow
+}
+fn next_light(l: Light) Light {
+    return match l {
+        Light::Red => Light::Green,
+        Light::Green => Light::Yellow,
+        Light::Yellow => Light::Red,
+    }
+}
+fn light_code(l: Light) i64 {
+    return match l {
+        Light::Red => 1i64,
+        Light::Green => 2i64,
+        Light::Yellow => 3i64,
+    }
+}
+struct Machine {
+    l: Light
+}
+impl Machine {
+    fn tick(&mut self) {
+        self.l = next_light(self.l)
+    }
+    fn code(&self) i64 {
+        return light_code(self.l)
+    }
+}
+fn main() i64 {
+    let mut m: Machine = Machine(Light::Red)
+    let mut i: i64 = 0i64
+    while i < 4i64 {
+        m.tick()
+        i = i + 1i64
+    }
+    return m.code()
+}

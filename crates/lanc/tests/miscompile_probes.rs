@@ -5939,3 +5939,43 @@ fn b17_r31_number_algorithms_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R32（B17 第三十二轮；GAP-25/GL-11j 错编译检测体系化（批 121；状态机 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r32；exit code=返回值低 8 位）：
+/// S1 toggle→**1**；S2 Light 7 步→**2**；S3 状态码累加→**12**；S4 Light 3 步→**1**；S5 Cnt 步数→**5**；
+/// S6 Run 计数→**12**；S7 直到 Red→**21**；S8 On 次数→**3**；S9 struct 字段状态→**2**。
+/// 记录：enum 状态 + `fn f(s:S) S` 转移函数（返回类型不写 `->`；写 `->` → E-PARSE-TYPE）、`while !is_done(c)`、
+/// `if match s {…}`、struct 字段存 enum + `&mut self` tick、`Vec<Light>` 历史可用。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r32_state_machine_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r32/S1_toggle.man", 1),
+        ("b17r32/S2_light7.man", 2),
+        ("b17r32/S3_sum_codes.man", 12),
+        ("b17r32/S4_light3.man", 1),
+        ("b17r32/S5_cnt_steps.man", 5),
+        ("b17r32/S6_cnt_final.man", 12),
+        ("b17r32/S7_light_until_red.man", 21),
+        ("b17r32/S8_sw_multi.man", 3),
+        ("b17r32/S9_struct_state.man", 2),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：状态机运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH121_STATE_MACHINE cases={} opt_levels=4",
+        cases.len()
+    );
+}
