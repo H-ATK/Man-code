@@ -1,0 +1,74 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+trait Size {
+    fn size(&self) i64
+}
+enum Color {
+    Red,
+    Green,
+    Blue
+}
+impl Size for Color {
+    fn size(&self) i64 {
+        return match *self {
+            Color::Red => 1i64,
+            Color::Green => 2i64,
+            Color::Blue => 3i64,
+        }
+    }
+}
+impl Color {
+    fn twice(&self) i64 {
+        return self.size() * 2i64
+    }
+}
+enum Msg {
+    Text(String),
+    Nums(Vec<i64>),
+    Num(i64)
+}
+enum Boxed {
+    B(Box<i64>),
+    N(i64)
+}
+struct Point {
+    x: i64,
+    y: i64
+}
+enum Shape {
+    P(Point),
+    N(i64)
+}
+fn size(m: Msg) i64 {
+    return match m {
+        Msg::Text(s) => (string_len(s) as i64) + 100i64,
+        Msg::Nums(v) => (vec_len(v) as i64) + 200i64,
+        Msg::Num(n) => n,
+    }
+}
+fn bsize(b: Boxed) i64 {
+    return match b {
+        Boxed::B(x) => *x + 10i64,
+        Boxed::N(n) => n,
+    }
+}
+fn ssize(s: Shape) i64 {
+    return match s {
+        Shape::P(p) => p.x * 10i64 + p.y,
+        Shape::N(n) => n,
+    }
+}
+fn make(n: i64) Msg {
+    if n > 3i64 {
+        return Msg::Num(n)
+    }
+    return Msg::Text(string_from("xyz"))
+}
+fn pick(c: &Color) i64 {
+    return c.size()
+}
+fn main() i64 {
+    return Color::Green.twice()
+}

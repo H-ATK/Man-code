@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-429（B15-R23，GAP-25/GL-11j 批 69：enum trait impl + `&dyn` + owned 载荷 4 O 级；测试/探针轮；B15 23/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b15-r23-enum-trait-owned-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r23/`（9 `.man` + README）；新 `miscompile_probes::b15_r23_enum_trait_owned_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：X1a trait-for-enum→3；X1b `&dyn` 强转→2；X2c twice→4；X2d `&Color` 调 trait→3；X3a owned Text→104；X3c owned Nums→203；X3d Box→15；X3e roundtrip→112；X3f struct 载荷→34。
+- **可用**：enum 上实现 trait（`impl Size for Color`）；`&Color as &dyn Size` 强转 + 动态分派；inherent 方法调 trait 方法；owned 载荷（String/Vec/Box/struct）按值 `match m`；owned enum 传参/返回。
+- **不支持/限制**：`&self` 内 `match *self` 解引用 owned 载荷 → **E-MOVE-OUT-OF-REF**；`match self` 引用绑定 owned 载荷 → **E-UNSUPPORTED**（「引用 match 的 owned 载荷绑定暂不支持（Copy/纯数据载荷按值拷贝可绑定）」）；泛型 `<T: Size>` → E-PARSE-TOKEN；owned `Option<String>` match 需 `Option::Some`/`Option::None` 限定（直接 `Some` → E-VARIANT-UNKNOWN）。
+- **矩阵**：JSON `summary.r140` + MD `批 69`；行数 129 不变；`miscompile_probes` 84→**85/85**；tests 2010→**2011**；evidence OK（131/2015/6/2009/2011）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：success R1–R4/R8/R9/R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R13；failure 保留 R10–R14（BI 漂移）、R35 主 1336f02f（探针缺失；不追溯）；in_progress R27/R29/B15-R14–R21；R37/R40/B15-R1/R6/R10/R22 skip。
+- **门**：锁 busy（句柄被占）→ 全量门未跑；不称 clean；B14 0/40、B15 0/23。
+- 状态：**B15 23/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI；锁窗口全量门；GL-11j 批 70+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b15r23/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b15-r23-enum-trait-owned-opt-levels-2026-12-29.md`、B15 台账 R23、P-429、21 §665。
+
 ## P-428（B15-R22，B15 阶段盘点 R1–R22（docs-only）；B15 22/40；M1 仅剩 §9-7；B15 成功 10 轮；未关闭 GL-04c）
 - **盘点** `docs/l9.5/b15-r22-status-checkpoint-2026-12-29.md`：22 轮一览（R1 OC-5；R2–R5 批 53–56；R6 M1 审计；R7 QEMU 单核 4 O；R8 asm；R9 批 57；R10 中期盘点；R11–R21 批 58–68；R22 盘点）；数值、M1 §9 状态、CI/门/锁、继续项。
 - **数值（B14 终→R22）**：tests 1992→**2010**；miscompile 68→**84/84**；const_static 23；矩阵 129（summary r124–r139；MD 批 53–68）；borrow 179；R-12 11/11；evidence OK（131/2014/6/2008/2010）；BI `58cd568f…`；clippy 0；B15 探针 16 目录 142 `.man`。

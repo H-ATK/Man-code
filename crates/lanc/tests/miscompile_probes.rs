@@ -3904,3 +3904,43 @@ fn b15_r21_const_fn_static_opt_levels() {
         cases.len()
     );
 }
+
+/// B15-R23（B15 第二十三轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 69；enum trait/dyn + owned 载荷 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r23；exit code=返回值低 8 位）：
+/// X1a trait-for-enum→**3**；X1b &dyn 强转→**2**；X2c twice→**4**；X2d &Color 调 trait→**3**；
+/// X3a owned Text→**104**；X3c owned Nums→**203**；X3d Box→**15**；X3e roundtrip→**112**；X3f struct 载荷→**34**。
+/// 记录（不支持）：`match *self` 解引用 owned 载荷 → E-MOVE-OUT-OF-REF；`match self` 引用 owned 绑定 → E-UNSUPPORTED；
+/// 泛型 `<T: Size>` → E-PARSE-TOKEN；owned Option 需 `Option::Some` 限定。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r23_enum_trait_owned_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r23/X1a_trait_color.man", 3),
+        ("b15r23/X1b_dyn_coerce.man", 2),
+        ("b15r23/X2c_twice.man", 4),
+        ("b15r23/X2d_trait_via_ref.man", 3),
+        ("b15r23/X3a_owned_text.man", 104),
+        ("b15r23/X3c_owned_nums.man", 203),
+        ("b15r23/X3d_boxed.man", 15),
+        ("b15r23/X3e_owned_roundtrip.man", 112),
+        ("b15r23/X3f_struct_payload.man", 34),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：enum trait/owned 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B15_BATCH69_ENUM_TRAIT_OWNED cases={} opt_levels=4",
+        cases.len()
+    );
+}
