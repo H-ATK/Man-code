@@ -1,0 +1,39 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn mn(a: i64, b: i64) i64 {
+    if a < b {
+        return a
+    }
+    return b
+}
+fn mx(a: i64, b: i64) i64 {
+    if a > b {
+        return a
+    }
+    return b
+}
+fn best(a: &[i64], l: i64, r: i64, memo: &mut [i64]) i64 {
+    if l > r {
+        return 0i64
+    }
+    let key: usize = (l * 8i64 + r) as usize
+    if memo[key] != 0i64 - 1i64 {
+        return memo[key]
+    }
+    let x: i64 = a[l as usize] + mn(best(a, l + 2i64, r, memo), best(a, l + 1i64, r - 1i64, memo))
+    let y: i64 = a[r as usize] + mn(best(a, l + 1i64, r - 1i64, memo), best(a, l, r - 2i64, memo))
+    let res: i64 = mx(x, y)
+    memo[key] = res
+    return res
+}
+fn main() i64 {
+    let a: [i64; 4] = [8i64, 15i64, 3i64, 7i64]
+    let b: [i64; 4] = [2i64, 2i64, 1i64, 2i64]
+    let mut m1: [i64; 64] = [0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64]
+    let mut m2: [i64; 64] = [0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64]
+    let r1: i64 = best(&a, 0i64, 3i64, &mut m1)
+    let r2: i64 = best(&b, 0i64, 3i64, &mut m2)
+    return r1 * 10i64 + r2
+}

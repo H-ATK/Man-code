@@ -9828,3 +9828,40 @@ fn b20_r15_prng_simulation_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R16（B20 第十六轮；GAP-25/GL-11j 错编译检测体系化（批 221；博弈与棋类（Nim/取石子 DP/取 1·3·4/两堆 Wythoff/两端取硬币/井字棋 minimax/Nim 必胜手计数/取 1·2/爬楼梯） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r16；exit code=返回值低 8 位）：
+/// B1 `Nim：3^4^5=2（先手胜）、1^2^3=0（先手败）→ 20`→**20**；B2 `取 1–3 石子 DP（n=10）：1..10 中必胜 8 个、n=10 必胜 → 81`→**81**；B3 `取 {1,3,4} 石子 DP（n=15）：必胜位 11 个、n=15 必胜 → 111`→**111**；B4 `两堆取石（任意取/同取）DP：[4,5] 胜、[3,5] 败、[2,2] 胜 → 101`→**101**；B5 `两端取硬币 minimax 区间 DP：[8,15,3,7]→22、[2,2,1,2]→4 → 224`→**224**；B6 `井字棋 minimax（X 走）：胜局 +1、和局 0、负局 −1 → (s+1) 编码 210`→**210**；B7 `Nim 必胜手计数：[3,4,5] 1 个、[1,2,3] 0 个、[2,2] 0 个 → 100`→**100**；B8 `取 {1,2} 石子 DP（n=10）：必胜位 7 个、n=10 必胜 → 71`→**71**；B9 `爬楼梯（每步 1 或 2 格）n=10 方法数 DP → 89`→**89**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r16_games_combinatorial_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r16/B1_nim_xor.man", 20),
+        ("b20r16/B2_take_1_2_3.man", 81),
+        ("b20r16/B3_take_1_3_4.man", 111),
+        ("b20r16/B4_two_pile_wythoff.man", 101),
+        ("b20r16/B5_coin_row.man", 224),
+        ("b20r16/B6_tictactoe_minimax.man", 210),
+        ("b20r16/B7_nim_winning_moves.man", 100),
+        ("b20r16/B8_take_1_2.man", 71),
+        ("b20r16/B9_stair_ways.man", 89),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：博弈与棋类运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH221_GAMES_COMBINATORIAL cases={} opt_levels=4",
+        cases.len()
+    );
+}

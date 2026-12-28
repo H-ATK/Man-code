@@ -1,0 +1,45 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut w: [i64; 64] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut a: i64 = 0i64
+    while a < 8i64 {
+        let mut b: i64 = 0i64
+        while b < 8i64 {
+            if a != 0i64 || b != 0i64 {
+                let mut win: i64 = 0i64
+                let mut k: i64 = 1i64
+                while k <= a {
+                    if w[((a - k) * 8i64 + b) as usize] == 0i64 {
+                        win = 1i64
+                    }
+                    k = k + 1i64
+                }
+                k = 1i64
+                while k <= b {
+                    if w[(a * 8i64 + (b - k)) as usize] == 0i64 {
+                        win = 1i64
+                    }
+                    k = k + 1i64
+                }
+                let mut m: i64 = a
+                if b < m {
+                    m = b
+                }
+                k = 1i64
+                while k <= m {
+                    if w[((a - k) * 8i64 + (b - k)) as usize] == 0i64 {
+                        win = 1i64
+                    }
+                    k = k + 1i64
+                }
+                w[(a * 8i64 + b) as usize] = win
+            }
+            b = b + 1i64
+        }
+        a = a + 1i64
+    }
+    return w[37usize] * 100i64 + w[29usize] * 10i64 + w[18usize]
+}

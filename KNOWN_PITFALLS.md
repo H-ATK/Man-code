@@ -1174,6 +1174,17 @@
 - **B20 进度**：**B20 15/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r15/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r15-prng-simulation-opt-levels-2026-12-29.md`、B20 台账 R15、P-587、21 §822。
 
+## P-588（B20-R16，GAP-25/GL-11j 批 221：博弈与棋类（Nim/取石子 DP/取 1·3·4/两堆 Wythoff/两端取硬币/井字棋 minimax/Nim 必胜手计数/取 1·2/爬楼梯） 4 O 级；B20 16/40）
+- **报告** `docs/l9.5/b20-r16-games-combinatorial-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b20r16/`（9 `.man` + README）；新 `miscompile_probes::b20_r16_games_combinatorial_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：B1→20；B2→81；B3→111；B4→101；B5→224；B6→210；B7→100；B8→71；B9→89。
+- **可用**：Nim xor `x^=pile`；取石子胜负 DP `win[i]=any(win[i-m]==0)`；两堆（任意取/同取）64 格 DP；两端取硬币区间 minimax `a[l]+min(best(l+2,r),best(l+1,r-1))`（memo `[i64;64]` 初始 −1）；井字棋 8 线 winner + minimax（X 最大 / O 最小，`&mut [i64]` 递归落子/撤销）；Nim 必胜手计数 `(p^x)<p`；爬楼梯 Fibonacci DP
+- **注意**：规模小（堆 ≤5、石子 ≤15、棋 9 格）；未测 α-β 剪枝/记忆化盘面；未测五子棋/跳棋；未测一般图博弈；井字棋仅 3 个局面；输入写死
+- **矩阵**：JSON `summary.r292` + MD `批 221`；行数 129 不变；`miscompile_probes` **238/238**（237→238）；tests 2163→**2164**；evidence OK（131/2168/6/2162/2164）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 06:35–06:35）**：**B20**：success 7 轮（R1–R3、R5–R8）；in_progress/queued R4、R9–R16；**B19**：success 38 轮（R1–R36、R38–R39）；in_progress/queued R37；R40 skip；**B18**：success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B20 不重开 P0/IR。
+- **B20 进度**：**B20 16/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r16/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r16-games-combinatorial-opt-levels-2026-12-29.md`、B20 台账 R16、P-588、21 §823。
+
 ## P-572（B19-R40 终稿，2026-12-29：**B19 40/40 收口**；GL-11j 批 167–205；停手报 Lead、不自行开 B20）
 - **终稿** `docs/l9.5/b19-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b19.md`（R1–R40）。
 - **B19 实绩**：R1–R40（39 批测轮 批 167–205 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b19r1–b19r39）；`miscompile_probes` 183→**222/222**（+39 个 b19 `#[test]`）；tests 2109→**2148**；矩阵 summary 202→276（r238–r276）/MD 批 149→205、行 129 不变；evidence 131/2152/6/2146/2148；P-533…P-571 + P-572；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。

@@ -1254,6 +1254,10 @@
     "r291": [
       "**B20-R15（R291；GAP-25/GL-11j 批 220：伪随机与模拟（LCG/xorshift32/Fisher-Yates 洗牌/蒙特卡洛/CRC-8/随机游走/抽奖去重/生日碰撞/骰子统计））**：R1→81；R2→220；R3→16；R4→81；R5→238；R6→82；R7→143；R8→56；R9→191（9 形×4 O 级、stderr 空）；记录：LCG `x=(1103515245*x+12345)%2147483648`（`i64` 不溢出）；取高位 `(x/65536)%k` 避免 LCG 低位周期（原始低位 `%2` 恒交替！）；xorshift32 `x^=(x<<13)&0xFFFFFFFF; x^=x>>17; x^=(x<<5)&0xFFFFFFFF`；Fisher-Yates `j=hi%(i+1)` 交换；蒙特卡洛 `p*p+q*q<1000000`；CRC-8 逐位（poly 0x07，`c&128` 判断）；随机游走 ±1 峰值；线性探测抽奖去重；`[i64;50]` 频次数组生日碰撞；骰子 100 次 `hi%6+1`；限制：确定性种子写死；样本 5–100 次；未测加密安全随机/统计检验；CRC 仅 CRC-8 两个短串；未测浮点 π 估计；LCG 低位已规避（显式取高位）；输入写死",
       "新 `miscompile_probes::b20_r15_prng_simulation_opt_levels`；`miscompile_probes` 236→**237/237**；探针 `b20r15/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2162→**2163**；矩阵 129 行不变"
+    ],
+    "r292": [
+      "**B20-R16（R292；GAP-25/GL-11j 批 221：博弈与棋类（Nim/取石子 DP/取 1·3·4/两堆 Wythoff/两端取硬币/井字棋 minimax/Nim 必胜手计数/取 1·2/爬楼梯））**：B1→20；B2→81；B3→111；B4→101；B5→224；B6→210；B7→100；B8→71；B9→89（9 形×4 O 级、stderr 空）；记录：Nim xor `x^=pile`；取石子胜负 DP `win[i]=any(win[i-m]==0)`；两堆（任意取/同取）64 格 DP；两端取硬币区间 minimax `a[l]+min(best(l+2,r),best(l+1,r-1))`（memo `[i64;64]` 初始 −1）；井字棋 8 线 winner + minimax（X 最大 / O 最小，`&mut [i64]` 递归落子/撤销）；Nim 必胜手计数 `(p^x)<p`；爬楼梯 Fibonacci DP；限制：规模小（堆 ≤5、石子 ≤15、棋 9 格）；未测 α-β 剪枝/记忆化盘面；未测五子棋/跳棋；未测一般图博弈；井字棋仅 3 个局面；输入写死",
+      "新 `miscompile_probes::b20_r16_games_combinatorial_opt_levels`；`miscompile_probes` 237→**238/238**；探针 `b20r16/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2163→**2164**；矩阵 129 行不变"
     ]
   },
   "rows": [
