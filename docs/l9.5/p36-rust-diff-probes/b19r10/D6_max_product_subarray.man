@@ -1,0 +1,39 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn max_prod(a: &[i64], n: usize) i64 {
+    let mut best: i64 = a[0usize]
+    let mut curmax: i64 = a[0usize]
+    let mut curmin: i64 = a[0usize]
+    let mut i: usize = 1usize
+    while i < n {
+        let x: i64 = a[i]
+        let mut hi: i64 = curmax * x
+        if curmin * x > hi {
+            hi = curmin * x
+        }
+        let mut lo: i64 = curmax * x
+        if curmin * x < lo {
+            lo = curmin * x
+        }
+        if x > hi {
+            hi = x
+        }
+        if x < lo {
+            lo = x
+        }
+        curmax = hi
+        curmin = lo
+        if curmax > best {
+            best = curmax
+        }
+        i = i + 1usize
+    }
+    return best
+}
+fn main() i64 {
+    let a: [i64; 4] = [2i64, 3i64, 0i64 - 2i64, 4i64]
+    let b: [i64; 3] = [0i64 - 2i64, 0i64, 0i64 - 1i64]
+    return max_prod(&a, 4usize) * 10i64 + max_prod(&b, 3usize)
+}

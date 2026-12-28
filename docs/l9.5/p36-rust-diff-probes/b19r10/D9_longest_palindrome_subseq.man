@@ -1,0 +1,36 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn lps(s: &str, n: usize) i64 {
+    let mut dp: [[i64; 10]; 10] = [[0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]]
+    let mut i: usize = 0usize
+    while i < n {
+        dp[i][i] = 1i64
+        i = i + 1usize
+    }
+    let mut len: usize = 2usize
+    while len <= n {
+        let mut l: usize = 0usize
+        while l + len <= n {
+            let r: usize = l + len - 1usize
+            if str_eq(s[l..l + 1usize], s[r..r + 1usize]) {
+                dp[l][r] = dp[l + 1usize][r - 1usize] + 2i64
+            } else {
+                let mut mx: i64 = dp[l + 1usize][r]
+                if dp[l][r - 1usize] > mx {
+                    mx = dp[l][r - 1usize]
+                }
+                dp[l][r] = mx
+            }
+            l = l + 1usize
+        }
+        len = len + 1usize
+    }
+    return dp[0usize][n - 1usize]
+}
+fn main() i64 {
+    let a: i64 = lps("bbbab", 5usize)
+    let b: i64 = lps("cbbd", 4usize)
+    return a * 10i64 + b
+}

@@ -1,0 +1,38 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn min3(x: i64, y: i64, z: i64) i64 {
+    let mut m: i64 = x
+    if y < m {
+        m = y
+    }
+    if z < m {
+        m = z
+    }
+    return m
+}
+fn main() i64 {
+    let m: [[i64; 4]; 4] = [[1i64, 1i64, 1i64, 0i64], [1i64, 1i64, 1i64, 1i64], [1i64, 1i64, 1i64, 1i64], [1i64, 1i64, 1i64, 0i64]]
+    let mut dp: [[i64; 4]; 4] = [[0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64]]
+    let mut best: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 4usize {
+        let mut j: usize = 0usize
+        while j < 4usize {
+            if m[i][j] == 1i64 {
+                if i == 0usize || j == 0usize {
+                    dp[i][j] = 1i64
+                } else {
+                    dp[i][j] = 1i64 + min3(dp[i - 1usize][j], dp[i][j - 1usize], dp[i - 1usize][j - 1usize])
+                }
+                if dp[i][j] > best {
+                    best = dp[i][j]
+                }
+            }
+            j = j + 1usize
+        }
+        i = i + 1usize
+    }
+    return best * best * 10i64 + best
+}

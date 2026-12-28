@@ -1,0 +1,37 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn paths(obs: &[i64]) i64 {
+    let mut dp: [i64; 9] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut i: usize = 0usize
+    while i < 3usize {
+        let mut j: usize = 0usize
+        while j < 3usize {
+            if obs[i * 3usize + j] == 1i64 {
+                dp[i * 3usize + j] = 0i64
+            } else if i == 0usize && j == 0usize {
+                dp[i * 3usize + j] = 1i64
+            } else {
+                let mut s: i64 = 0i64
+                if i > 0usize {
+                    s = s + dp[(i - 1usize) * 3usize + j]
+                }
+                if j > 0usize {
+                    s = s + dp[i * 3usize + j - 1usize]
+                }
+                dp[i * 3usize + j] = s
+            }
+            j = j + 1usize
+        }
+        i = i + 1usize
+    }
+    return dp[8usize]
+}
+fn main() i64 {
+    let open: [i64; 9] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let blocked: [i64; 9] = [0i64, 0i64, 0i64, 0i64, 1i64, 0i64, 0i64, 0i64, 0i64]
+    let a: i64 = paths(&open)
+    let b: i64 = paths(&blocked)
+    return b * 10i64 + a
+}

@@ -8172,3 +8172,40 @@ fn b19_r9_greedy_algorithms_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R10（B19 第十轮；GAP-25/GL-11j 错编译检测体系化（批 176；动态规划进阶（打家劫舍环/硬币最少/硬币组合数/编辑距离/LIS/最大乘积子数组/带障碍路径/最大正方形/最长回文子序列） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r10；exit code=返回值低 8 位）：
+/// D1 `打家劫舍（[2,7,9,3,1]）：线性 12、环形 11 → 131`→**131**；D2 `硬币最少（[1,2,5]、amount 11）→ 3 枚、金额 11 → 41`→**41**；D3 `硬币组合数（[1,2,5]、amount 10，顺序无关）→ 10`→**10**；D4 `编辑距离：horse→ros=3、intention→execution=5 → 35`→**35**；D5 `最长递增子序列（[10,9,2,5,3,7,101,18]）→ 长 4、n 8 → 48`→**48**；D6 `最大乘积子数组（[2,3,-2,4]→6；[-2,0,-1]→0）→ 60`→**60**；D7 `带障碍路径（3×3，中心障碍）→ 2 条；无障碍 6 条 → 26`→**26**；D8 `最大正方形（4×4 矩阵）→ 边长 3、面积 9 → 93`→**93**；D9 `最长回文子序列：bbbab→4、cbbd→2 → 42`→**42**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r10_dp_advanced_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r10/D1_house_robber.man", 131),
+        ("b19r10/D2_coin_change_min.man", 41),
+        ("b19r10/D3_coin_change_ways.man", 10),
+        ("b19r10/D4_edit_distance.man", 35),
+        ("b19r10/D5_lis.man", 48),
+        ("b19r10/D6_max_product_subarray.man", 60),
+        ("b19r10/D7_unique_paths_obstacle.man", 26),
+        ("b19r10/D8_maximal_square.man", 93),
+        ("b19r10/D9_longest_palindrome_subseq.man", 42),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：动态规划进阶运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH176_DP_ADVANCED cases={} opt_levels=4",
+        cases.len()
+    );
+}

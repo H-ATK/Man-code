@@ -1,0 +1,50 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn min3(x: i64, y: i64, z: i64) i64 {
+    let mut m: i64 = x
+    if y < m {
+        m = y
+    }
+    if z < m {
+        m = z
+    }
+    return m
+}
+fn edit(a: &str, b: &str, n: usize, m: usize) i64 {
+    let mut dp: [[i64; 10]; 10] = [[0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]]
+    let mut i: usize = 0usize
+    while i <= n {
+        dp[i][0usize] = i as i64
+        i = i + 1usize
+    }
+    let mut j: usize = 0usize
+    while j <= m {
+        dp[0usize][j] = j as i64
+        j = j + 1usize
+    }
+    i = 1usize
+    while i <= n {
+        j = 1usize
+        while j <= m {
+            if str_eq(a[i - 1usize..i], b[j - 1usize..j]) {
+                dp[i][j] = dp[i - 1usize][j - 1usize]
+            } else {
+                dp[i][j] = 1i64 + min3(dp[i - 1usize][j], dp[i][j - 1usize], dp[i - 1usize][j - 1usize])
+            }
+            j = j + 1usize
+        }
+        i = i + 1usize
+    }
+    return dp[n][m]
+}
+fn main() i64 {
+    let a: &str = "horse"
+    let b: &str = "ros"
+    let c: &str = "intention"
+    let d: &str = "execution"
+    let x: i64 = edit(a, b, 5usize, 3usize)
+    let y: i64 = edit(c, d, 9usize, 9usize)
+    return x * 10i64 + y
+}

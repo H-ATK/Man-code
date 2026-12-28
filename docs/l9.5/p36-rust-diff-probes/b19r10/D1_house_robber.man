@@ -1,0 +1,30 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn rob(a: &[i64], n: usize) i64 {
+    let mut prev2: i64 = 0i64
+    let mut prev1: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < n {
+        let mut take: i64 = prev1
+        if prev2 + a[i] > take {
+            take = prev2 + a[i]
+        }
+        prev2 = prev1
+        prev1 = take
+        i = i + 1usize
+    }
+    return prev1
+}
+fn main() i64 {
+    let a: [i64; 5] = [2i64, 7i64, 9i64, 3i64, 1i64]
+    let linear: i64 = rob(&a, 5usize)
+    let skip_last: i64 = rob(&a[0..4], 4usize)
+    let skip_first: i64 = rob(&a[1..5], 4usize)
+    let mut circle: i64 = skip_last
+    if skip_first > circle {
+        circle = skip_first
+    }
+    return linear * 10i64 + circle
+}
