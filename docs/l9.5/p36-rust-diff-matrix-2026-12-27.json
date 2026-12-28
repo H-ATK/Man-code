@@ -1002,6 +1002,10 @@
     "r228": [
       "**B18-R30（R228；GAP-25/GL-11j 批 157：多函数模块/相互调用（函数链/多参/clamp/Vec/struct/enum/Option/切片/tuple））**：F1→22；F2→8；F3→10；F4→48；F5→6；F6→12；F7→3；F8→10；F9→73（9 形×4 O 级、stderr 空）；记录：多函数链式调用 f→g→h；多参数 helper `clamp(x,lo,hi)`；**Vec 按值传参** `fn sum(v: Vec<i64>) i64` + for-in；**struct 返回/传参** `make(n) Pt`、`add(Pt,Pt) Pt`；**enum 返回 + match 映射** `classify→code`；**Option 返回 + match 解包** `safe_div`；`&[i64]` 切片参数接受 `&arr`（`[i64;4]` 自动借为切片）；**tuple 返回** `fn minmax(a,b) (i64,i64)` + `p.1*10+p.0`；限制：helper 均顶层 `fn`（v1 无模块/命名空间）；未测跨文件；Vec 按值传参为 move 语义（调用后原 Vec 不可再用）；`&[i64]` 接受 `&arr`；未测 `&Vec` 直接传参",
       "新 `miscompile_probes::b18_r30_helper_functions_opt_levels`；`miscompile_probes` 173→**174/174**；探针 `b18r30/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2099→**2100**；矩阵 129 行不变"
+    ],
+    "r229": [
+      "**B18-R31（R229；GAP-25/GL-11j 批 158：结构体值语义：嵌套 struct/Option/Result 字段/Vec<Pt>/嵌套 &mut self/按值传参）**：G1→19；G2→9；G3→12；G4→13；G5→34；G6→17；G7→10；G8→46；G9→12（9 形×4 O 级、stderr 空）；记录：**struct 值语义（拷贝）**：`let mut b = a; b.x = 9` 不影响 a；按值传 struct 返回新 struct；嵌套 struct 字段读写 `o.i.x`；`&mut self` 经嵌套字段 `o.i.shift(...)`；`Option<i64>`/`Result<i64,i64>` 作 struct 字段并 match（字段移动）；`Option<Pt>` / `Result<Pt,i64>` 泛型载荷 struct + match；`Vec<Pt>` 元素 for-in；struct 方法 `fn shift(&mut self, dx, dy)`；限制：struct 字段 match 为 move 语义（未在 match 后再用该字段）；未测 Copy 派生/显式 derive；值语义按语言默认；未测 struct 数组字段之外的自引用",
+      "新 `miscompile_probes::b18_r31_struct_semantics_opt_levels`；`miscompile_probes` 174→**175/175**；探针 `b18r31/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2100→**2101**；矩阵 129 行不变"
     ]
   },
   "rows": [

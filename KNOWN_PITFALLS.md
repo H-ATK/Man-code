@@ -488,6 +488,17 @@
 - **B18 进度**：**B18 30/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r30/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r30-helper-functions-opt-levels-2026-12-29.md`、B18 台账 R30、P-522、21 §757。
 
+## P-523（B18-R31，GAP-25/GL-11j 批 158：结构体值语义：嵌套 struct/Option/Result 字段/Vec<Pt>/嵌套 &mut self/按值传参 4 O 级；B18 31/40）
+- **报告** `docs/l9.5/b18-r31-struct-semantics-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b18r31/`（9 `.man` + README）；新 `miscompile_probes::b18_r31_struct_semantics_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：G1→19；G2→9；G3→12；G4→13；G5→34；G6→17；G7→10；G8→46；G9→12。
+- **可用**：**struct 值语义（拷贝）**：`let mut b = a; b.x = 9` 不影响 a；按值传 struct 返回新 struct；嵌套 struct 字段读写 `o.i.x`；`&mut self` 经嵌套字段 `o.i.shift(...)`；`Option<i64>`/`Result<i64,i64>` 作 struct 字段并 match（字段移动）；`Option<Pt>` / `Result<Pt,i64>` 泛型载荷 struct + match；`Vec<Pt>` 元素 for-in；struct 方法 `fn shift(&mut self, dx, dy)`。
+- **注意**：struct 字段 match 为 move 语义（未在 match 后再用该字段）；未测 Copy 派生/显式 derive；值语义按语言默认；未测 struct 数组字段之外的自引用。
+- **矩阵**：JSON `summary.r229` + MD `批 158`；行数 129 不变；`miscompile_probes` **175/175**（174→175）；tests 2100→**2101**；evidence OK（131/2105/6/2099/2101）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 02:46–02:48）**：**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。**B18**：success 18 轮（R5–R22）；R1–R4 failure @ Format 步（保留）；R23–R29 in_progress；R30/R31 queued。B16 6/6 success；B15 success 33 轮。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B18 不重开 P0/IR。
+- **B18 进度**：**B18 31/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r31/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r31-struct-semantics-opt-levels-2026-12-29.md`、B18 台账 R31、P-523、21 §758。
+
 ## P-492（B17-R40 终稿，2026-12-29：**B17 40/40 收口**；GL-11j 批 90–127 + P-462 修复；停手交 Lead、不自动开 B18）
 - **终稿** `docs/l9.5/b17-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b17.md`（R1–R40）。
 - **B17 实绩**：R1–R40（38 批测轮 批 90–127 + R35 P-462 修复 + R40 终稿）；探针 **39 入套件目录 / 349 `.man` + 39 README**（b17r1–b17r34、b17r35-p462 7、b17r36–b17r39）+ 归档 b17r9-defect（2）；`miscompile_probes` 105→**144/144**（+39 个 b17 `#[test]`）；tests 2031→**2070**；矩阵 summary 数字键 125→**163**（r161–r198）/MD 批 72→**110**（批 90–127）；行 **129 不变**；evidence 131/2074/6/2068/2070；P-454…P-491 + P-492；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。

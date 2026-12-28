@@ -7464,3 +7464,46 @@ fn b18_r30_helper_functions_opt_levels() {
         cases.len()
     );
 }
+
+/// B18-R31（B18 第三十一轮；GAP-25/GL-11j 错编译检测体系化（批 158；结构体值语义：嵌套/Option/Result 字段 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r31；exit code=返回值低 8 位）：
+/// G1 结构体拷贝语义（`let mut b = a; b.x=9` 不改 a）→**19**；G2 嵌套 struct（Outer{i:Inner,n}）→**9**；
+/// G3 `Option<i64>` 字段 match（Some 5 + None→7）→**12**；G4 `Result<i64,i64>` 字段 match（10+3）→**13**；
+/// G5 `Option<Pt>` Some(Pt(3,4))→**34**；G6 `Result<Pt,i64>`（Ok 12 + Err 5）→**17**；
+/// G7 `Vec<Pt>` 元素 for-in 求和→**10**；G8 `Outer{ i: Pt }` 经 `o.i.shift(3,4)`（&mut self 嵌套字段）→**46**；
+/// G9 按值传 struct 给 `fn swap(p: Pt) Pt`，原值不变→**12**。
+/// 记录：**struct 值语义（拷贝）**；嵌套字段读写；`Option<T>`/`Result<T,E>` 作 struct 字段并 match（Copy/移动字段）；
+/// `Option<Pt>`/`Result<Pt,i64>`；`Vec<Pt>` for-in；`&mut self` 经嵌套字段调用；按值传 struct 返回新 struct。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r31_struct_semantics_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r31/G1_struct_copy.man", 19),
+        ("b18r31/G2_nested_struct.man", 9),
+        ("b18r31/G3_option_field.man", 12),
+        ("b18r31/G4_result_field.man", 13),
+        ("b18r31/G5_option_struct.man", 34),
+        ("b18r31/G6_result_struct.man", 17),
+        ("b18r31/G7_struct_in_vec.man", 10),
+        ("b18r31/G8_nested_mut_method.man", 46),
+        ("b18r31/G9_struct_pass_value.man", 12),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：结构体值语义运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B18_BATCH158_STRUCT_SEMANTICS cases={} opt_levels=4",
+        cases.len()
+    );
+}

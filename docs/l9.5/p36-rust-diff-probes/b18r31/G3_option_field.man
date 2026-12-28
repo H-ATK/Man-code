@@ -1,0 +1,21 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct S {
+    v: Option<i64>,
+    n: i64
+}
+fn main() i64 {
+    let a: S = S(Option::Some(5i64), 2i64)
+    let x: i64 = match a.v {
+        Option::Some(z) => z,
+        Option::None => 7i64,
+    }
+    let b: S = S(Option::None, 3i64)
+    let y: i64 = match b.v {
+        Option::Some(z) => z,
+        Option::None => 7i64,
+    }
+    return x + y
+}

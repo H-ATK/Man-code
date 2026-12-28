@@ -1,0 +1,21 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct R {
+    r: Result<i64, i64>,
+    tag: i64
+}
+fn main() i64 {
+    let a: R = R(Result::Ok(10i64), 1i64)
+    let x: i64 = match a.r {
+        Result::Ok(v) => v,
+        Result::Err(e) => e,
+    }
+    let b: R = R(Result::Err(3i64), 2i64)
+    let y: i64 = match b.r {
+        Result::Ok(v) => v,
+        Result::Err(e) => e,
+    }
+    return x + y
+}
