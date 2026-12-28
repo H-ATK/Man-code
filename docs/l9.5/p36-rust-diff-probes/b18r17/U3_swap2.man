@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn swap2(x: &mut i64, y: &mut i64) {
+    let t: i64 = *x
+    *x = *y
+    *y = t
+}
+fn main() i64 {
+    let mut x: i64 = 3i64
+    let mut y: i64 = 8i64
+    swap2(&mut x, &mut y)
+    return x * 10i64 + y
+}

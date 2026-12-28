@@ -1,0 +1,14 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn fill(a: &mut [i64], x: i64) {
+    a[0usize] = x
+    a[1usize] = x * 2i64
+    a[2usize] = x * 3i64
+}
+fn main() i64 {
+    let mut a: [i64; 3] = [0i64, 0i64, 0i64]
+    fill(&mut a, 2i64)
+    return a[0usize] + a[1usize] + a[2usize]
+}

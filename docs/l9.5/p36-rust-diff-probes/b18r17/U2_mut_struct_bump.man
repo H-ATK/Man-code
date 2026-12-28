@@ -1,0 +1,16 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct S {
+    n: i64
+}
+fn bump(s: &mut S, d: i64) {
+    s.n = s.n + d
+}
+fn main() i64 {
+    let mut s: S = S(10i64)
+    bump(&mut s, 3i64)
+    bump(&mut s, 4i64)
+    return s.n
+}

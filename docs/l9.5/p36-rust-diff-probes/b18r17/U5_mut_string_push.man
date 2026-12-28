@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn append(s: &mut String, c: char) {
+    string_push_char(s, c)
+}
+fn main() i64 {
+    let mut s: String = string_from("ab")
+    append(&mut s, 'c')
+    append(&mut s, 'd')
+    return string_len(s) as i64
+}

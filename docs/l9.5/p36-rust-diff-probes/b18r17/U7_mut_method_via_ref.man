@@ -1,0 +1,22 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct S {
+    n: i64
+}
+impl S {
+    fn add(&mut self, d: i64) i64 {
+        self.n = self.n + d
+        return self.n
+    }
+}
+fn twice(s: &mut S, d: i64) i64 {
+    s.add(d)
+    return s.add(d)
+}
+fn main() i64 {
+    let mut s: S = S(1i64)
+    let r: i64 = twice(&mut s, 2i64)
+    return r + s.n
+}

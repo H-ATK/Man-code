@@ -6902,3 +6902,43 @@ fn b18_r16_matrix_loops_opt_levels() {
         cases.len()
     );
 }
+
+/// B18-R17（B18 第十七轮；GAP-25/GL-11j 错编译检测体系化（批 144；`&mut` 参数/借用方法组合 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r17；exit code=返回值低 8 位）：
+/// U1 `fn inc(p: &mut i64)` 两次→**7**；U2 `fn bump(s: &mut S, d)`→**17**；U3 `swap2(&mut x,&mut y)`→**83**；
+/// U4 `push2(v: &mut Vec<i64>, x)`→**27**；U5 `append(s: &mut String, c: char)`→**4**；U6 `set(v: &mut Vec<i64>, i, x)`→**13**；
+/// U7 `fn twice(s: &mut S, d)` 内调 `s.add(d)` 两次→**10**；U8 `fn fill(a: &mut [i64], x)`→**12**；
+/// U9 `addboth(x: &mut i64, y: &mut i64, d)`→**75**。
+/// 记录：`&mut i64` 解引用写 `*p = *p + 1`；`&mut S` 字段写 `s.n = ...`；`&mut Vec<i64>`/`&mut String`/`&mut [i64]` 参数；
+/// `&mut self` 方法经 `&mut S` 参数调用可用；两个 `&mut` 参数同调可用。
+/// 限制：`fn fill(a: &mut [i64; 3])` 直接 `a[i]` → **E-TYPE-MISMATCH**（改 `&mut [i64]` 切片参数或 `(*a)[i]` 可用）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r17_mut_params_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r17/U1_mut_i64_inc.man", 7),
+        ("b18r17/U2_mut_struct_bump.man", 17),
+        ("b18r17/U3_swap2.man", 83),
+        ("b18r17/U4_mut_vec_push.man", 27),
+        ("b18r17/U5_mut_string_push.man", 4),
+        ("b18r17/U6_mut_vec_set.man", 13),
+        ("b18r17/U7_mut_method_via_ref.man", 10),
+        ("b18r17/U8_mut_array_param.man", 12),
+        ("b18r17/U9_mut_two_params.man", 75),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：&mut 参数/借用方法运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B18_BATCH144_MUT_PARAMS cases={} opt_levels=4", cases.len());
+}
