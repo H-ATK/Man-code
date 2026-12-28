@@ -1,0 +1,47 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn max3(a: i64, b: i64, c: i64) i64 {
+    let mut m: i64 = a
+    if b > m {
+        m = b
+    }
+    if c > m {
+        m = c
+    }
+    return m
+}
+fn msa(a: &[i64], l: i64, r: i64) i64 {
+    if l == r {
+        return a[l as usize]
+    }
+    let mid: i64 = (l + r) / 2i64
+    let left: i64 = msa(a, l, mid)
+    let right: i64 = msa(a, mid + 1i64, r)
+    let mut s1: i64 = 0i64
+    let mut best1: i64 = 0i64 - 999i64
+    let mut i: i64 = mid
+    while i >= l {
+        s1 = s1 + a[i as usize]
+        if s1 > best1 {
+            best1 = s1
+        }
+        i = i - 1i64
+    }
+    let mut s2: i64 = 0i64
+    let mut best2: i64 = 0i64 - 999i64
+    let mut j: i64 = mid + 1i64
+    while j <= r {
+        s2 = s2 + a[j as usize]
+        if s2 > best2 {
+            best2 = s2
+        }
+        j = j + 1i64
+    }
+    return max3(left, right, best1 + best2)
+}
+fn main() i64 {
+    let a: [i64; 9] = [0i64 - 2i64, 1i64, 0i64 - 3i64, 4i64, 0i64 - 1i64, 2i64, 1i64, 0i64 - 5i64, 4i64]
+    return msa(&a, 0i64, 8i64) * 10i64 + 9i64
+}

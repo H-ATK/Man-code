@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn comb(n: i64, k: i64) i64 {
+    if k == 0i64 || k == n {
+        return 1i64
+    }
+    return comb(n - 1i64, k - 1i64) + comb(n - 1i64, k)
+}
+fn main() i64 {
+    return comb(10i64, 3i64) + comb(8i64, 4i64)
+}

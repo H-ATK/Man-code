@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn hanoi(n: i64, from: i64, to: i64, via: i64, out: &mut [i64]) {
+    if n == 0i64 {
+        return
+    }
+    hanoi(n - 1i64, from, via, to, out)
+    out[0] = out[0] + 1i64
+    hanoi(n - 1i64, via, to, from, out)
+}
+fn main() i64 {
+    let mut out: [i64; 1] = [0i64]
+    hanoi(4i64, 1i64, 3i64, 2i64, &mut out)
+    let a: i64 = out[0]
+    out[0] = 0i64
+    hanoi(3i64, 1i64, 3i64, 2i64, &mut out)
+    return a * 10i64 + out[0]
+}

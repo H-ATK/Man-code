@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn gcd(a: i64, b: i64) i64 {
+    if b == 0i64 {
+        return a
+    }
+    return gcd(b, a % b)
+}
+fn main() i64 {
+    return gcd(48i64, 18i64) * 10i64 + gcd(1071i64, 462i64)
+}

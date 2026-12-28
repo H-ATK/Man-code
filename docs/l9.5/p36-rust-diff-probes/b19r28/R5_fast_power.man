@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn pw(base: i64, e: i64) i64 {
+    if e == 0i64 {
+        return 1i64
+    }
+    let h: i64 = pw(base, e / 2i64)
+    if e % 2i64 == 0i64 {
+        return h * h
+    }
+    return h * h * base
+}
+fn main() i64 {
+    let a: i64 = pw(2i64, 10i64)
+    let b: i64 = pw(3i64, 5i64)
+    return a % 256i64 + b % 256i64
+}

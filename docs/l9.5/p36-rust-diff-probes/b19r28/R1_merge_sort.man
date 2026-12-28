@@ -1,0 +1,52 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn msort(a: &mut [i64], l: usize, r: usize, tmp: &mut [i64]) {
+    if r - l <= 1usize {
+        return
+    }
+    let m: usize = (l + r) / 2usize
+    msort(a, l, m, tmp)
+    msort(a, m, r, tmp)
+    let mut i: usize = l
+    let mut j: usize = m
+    let mut k: usize = l
+    while i < m && j < r {
+        if a[i] <= a[j] {
+            tmp[k] = a[i]
+            i = i + 1usize
+        } else {
+            tmp[k] = a[j]
+            j = j + 1usize
+        }
+        k = k + 1usize
+    }
+    while i < m {
+        tmp[k] = a[i]
+        i = i + 1usize
+        k = k + 1usize
+    }
+    while j < r {
+        tmp[k] = a[j]
+        j = j + 1usize
+        k = k + 1usize
+    }
+    let mut t: usize = l
+    while t < r {
+        a[t] = tmp[t]
+        t = t + 1usize
+    }
+}
+fn main() i64 {
+    let mut a: [i64; 6] = [5i64, 2i64, 9i64, 1i64, 5i64, 6i64]
+    let mut tmp: [i64; 6] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    msort(&mut a, 0usize, 6usize, &mut tmp)
+    let mut s: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 6usize {
+        s = s + a[i] * ((i as i64) + 1i64)
+        i = i + 1usize
+    }
+    return s
+}

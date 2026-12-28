@@ -8835,3 +8835,40 @@ fn b19_r27_trait_objects_polymorphism_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R28（B19 第二十八轮；GAP-25/GL-11j 错编译检测体系化（批 194；递归与分治（归并排序/快速排序/递归二分/汉诺塔/快速幂/逆序对/最大子数组分治/递归 gcd/递归组合数） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r28；exit code=返回值低 8 位）：
+/// R1 `递归归并排序 [5,2,9,1,5,6] → [1,2,5,5,6,9] 加权和 124`→**124**；R2 `递归快排 [4,7,2,9,1,8,3] → [1,2,3,4,7,8,9] 平方和 224`→**224**；R3 `递归二分：7 在下标 3、4 未命中 −1 → 3*10+(−1+1)=30`→**30**；R4 `汉诺塔步数：n=4 → 15、n=3 → 7 → 157`→**157**；R5 `递归快速幂：2^10=1024、3^5=243 → (1024%256)+(243%256)=243`→**243**；R6 `归并统计逆序对 [2,4,1,3,5] → 3 个、n=5 → 35`→**35**；R7 `分治最大子数组 [-2,1,-3,4,-1,2,1,-5,4] → 6、n=9 → 69`→**69**；R8 `递归 gcd：gcd(48,18)=6、gcd(1071,462)=21 → 81`→**81**；R9 `递归组合数：C(10,3)=120、C(8,4)=70 → 190`→**190**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r28_recursion_divide_conquer_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r28/R1_merge_sort.man", 124),
+        ("b19r28/R2_quick_sort.man", 224),
+        ("b19r28/R3_recursive_bsearch.man", 30),
+        ("b19r28/R4_hanoi_count.man", 157),
+        ("b19r28/R5_fast_power.man", 243),
+        ("b19r28/R6_count_inversions.man", 35),
+        ("b19r28/R7_max_subarray_divide.man", 69),
+        ("b19r28/R8_recursive_gcd.man", 81),
+        ("b19r28/R9_recursive_comb.man", 190),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：递归与分治运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH194_RECURSION_DIVIDE_CONQUER cases={} opt_levels=4",
+        cases.len()
+    );
+}

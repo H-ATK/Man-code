@@ -1146,6 +1146,10 @@
     "r264": [
       "**B19-R27（R264；GAP-25/GL-11j 批 193：trait 对象与多态组合（Vec<&dyn>/&dyn 参数/双 trait 对象/切片聚合/String 返回/enum 实现 trait/match 选 dyn/数组 dyn/&mut dyn 累加））**：W1→38；W2→25；W3→68；W4→25；W5→30；W6→92；W7→37；W8→21；W9→25（9 形×4 O 级、stderr 空）；记录：`trait Op { fn run(&self, x: i64) i64 }` + `impl Op for A`；`&a as &dyn Op`；`Vec<&dyn Op>` for-in；函数不能返回引用（E-BORROW-ESCAPE：`fn f(...) &dyn Op` 拒绝；改为参数传入）；`struct Pair { x: &dyn Op, y: &dyn Op }`；同一 struct 实现两个 trait（`&dyn P` + `&dyn Q`）；trait 方法收 `&[i64]` 切片；trait 方法返回 `String`；enum 实现 trait 后 `&s as &dyn Area`；`[&dyn Op; 2]` 数组；`&mut dyn Acc` 累加；限制：无默认方法/关联类型/泛型 trait/超 trait；trait 对象仅 `&dyn`（无 Box<dyn>）；未测生命周期显式标注；String 返回仅长度比较（`string_len` 是 u64，需 `as i64`）；impl 数 2–3；未测 trait 对象嵌套 trait",
       "新 `miscompile_probes::b19_r27_trait_objects_polymorphism_opt_levels`；`miscompile_probes` 209→**210/210**；探针 `b19r27/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2135→**2136**；矩阵 129 行不变"
+    ],
+    "r265": [
+      "**B19-R28（R265；GAP-25/GL-11j 批 194：递归与分治（归并排序/快速排序/递归二分/汉诺塔/快速幂/逆序对/最大子数组分治/递归 gcd/递归组合数））**：R1→124；R2→224；R3→30；R4→157；R5→243；R6→35；R7→69；R8→81；R9→190（9 形×4 O 级、stderr 空）；记录：递归 `fn f(a: &mut [i64], l: usize, r: usize, tmp: &mut [i64])`；归并排序 + 辅助 `tmp` 数组；Lomuto 快排（`i64` 下标、`pivot`）；递归二分；汉诺塔计数 `&mut [i64]`；快速幂 `e/2`/`e%2`；归并逆序对（取右时 `m-i`）；分治最大子数组（跨中扫描 + `max3`）；递归 gcd；递归组合数 Pascal；限制：数组 5–9 元素；递归深度浅（≤9）；未测栈溢出/尾递归优化；快排最坏 O(n²) 未测；汉诺塔仅计数（不验证步骤）；未测大 n 幂溢出",
+      "新 `miscompile_probes::b19_r28_recursion_divide_conquer_opt_levels`；`miscompile_probes` 210→**211/211**；探针 `b19r28/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2136→**2137**；矩阵 129 行不变"
     ]
   },
   "rows": [

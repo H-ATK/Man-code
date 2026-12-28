@@ -1,0 +1,23 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn bs(a: &[i64], lo: i64, hi: i64, x: i64) i64 {
+    if lo > hi {
+        return 0i64 - 1i64
+    }
+    let mid: i64 = (lo + hi) / 2i64
+    if a[mid as usize] == x {
+        return mid
+    }
+    if a[mid as usize] < x {
+        return bs(a, mid + 1i64, hi, x)
+    }
+    return bs(a, lo, mid - 1i64, x)
+}
+fn main() i64 {
+    let a: [i64; 6] = [1i64, 3i64, 5i64, 7i64, 9i64, 11i64]
+    let x: i64 = bs(&a, 0i64, 5i64, 7i64)
+    let y: i64 = bs(&a, 0i64, 5i64, 4i64)
+    return x * 10i64 + (y + 1i64)
+}
