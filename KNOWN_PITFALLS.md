@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-445（B15-R38，GAP-25/GL-11j 批 83：`str_*` 谓词 + String/Vec 容量操作 4 O 级；测试/探针轮；**CI：B15-R29/R30 新 success**；B15 38/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b15-r38-str-predicates-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r38/`（9 `.man` + README）；新 `miscompile_probes::b15_r38_str_predicates_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1 str_contains→1；T2 str_starts_with→1；T3 str_ends_with→1；T4 contains 假→1；T5 starts 假→1；T6 ends 假→1；T7c string_push_char→len 4；T8b string_reserve+push_str→len 5；T9c vec_drain(0,2)→len 1。
+- **可用**：`str_contains`/`str_starts_with`/`str_ends_with`（bool）；`string_push_char(s,'d')`（`()`）；`string_reserve(s,u64)`；`vec_drain(v,usize,usize)`（`()`；len 3→1）；`string_try_reserve(s,10u64)`→**bool**（另验 1）。
+- **签名/类型记录**：`string_len` 返回 **u64**（需 `as i64`）；`string_reserve`/`string_try_reserve` 第二参 **u64**；`vec_drain` start/end 需 **usize**（i64 → E-TYPE-MISMATCH：`vec_drain 的起始下标需要 u64`）；`string_push_char` 返回 `()`；`string_try_reserve` 返回值必须使用（否则 E-UNUSED-RESULT）。
+- **矩阵**：JSON `summary.r154` + MD `批 83`；行数 129 不变；`miscompile_probes` 98→**99/99**；tests 2024→**2025**；evidence OK（131/2029/6/2023/2025）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 21:20:52）**：**B15-R29 `753e608a`、R30 `1ac59bde` 新 success**；success R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R21/R23–R26/R28–R30；failure 保留 R10–R14/R35主/B15-R25–R27 att1；in_progress R27 att2、R27/R29、B15-R31–R35/R37；R37/R40/B15-R1/R6/R10/R22 skip。
+- **门**：锁 busy（句柄被占）→ 全量门未跑；不称 clean；B14 0/40、B15 0/38。
+- 状态：**B15 38/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI（R27 att2；R31–R35、R37、R38）；锁窗口全量门；GL-11j 批 84+；B15 末段盘点；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b15r38/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b15-r38-str-predicates-opt-levels-2026-12-29.md`、B15 台账 R38、P-445、21 §679。
+
 ## P-444（B15-R37，GAP-25/GL-11j 批 82：`usize` 4 O 级；测试/探针轮；**CI：B15-R28 `83a5691f` → success（33min 正常；印证 R36 更正：非挂起）**；B15 37/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b15-r37-usize-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r37/`（9 `.man` + README）；新 `miscompile_probes::b15_r37_usize_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：U1 变量下标→40；U2 usize 算术→7；U3 usize→i64→15；U4 i64→usize 下标→4；U5 Vec 变量下标→20；U6 usize 循环求和→10；U7 usize 比较→1；U8 usize 除→14；U9 usize 移位→16。

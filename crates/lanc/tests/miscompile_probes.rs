@@ -4432,3 +4432,42 @@ fn b15_r37_usize_opt_levels() {
     }
     println!("B15_BATCH82_USIZE cases={} opt_levels=4", cases.len());
 }
+
+/// B15-R38（B15 第三十八轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 83；`str_*` 谓词 + String/Vec 容量操作 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r38；exit code=返回值低 8 位）：
+/// T1 str_contains→**1**；T2 str_starts_with→**1**；T3 str_ends_with→**1**；T4 contains 假→**1**；T5 starts 假→**1**；
+/// T6 ends 假→**1**；T7c string_push_char→len **4**；T8b string_reserve+push_str→len **5**；T9c vec_drain(0,2)→len **1**。
+/// 记录：string_len 返回 u64；string_reserve 第二参 u64；vec_drain 的 start/end 需 usize；string_push_char 返回 ()；string_try_reserve 返回 bool。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r38_str_predicates_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r38/T1_str_contains.man", 1),
+        ("b15r38/T2_str_starts.man", 1),
+        ("b15r38/T3_str_ends.man", 1),
+        ("b15r38/T4_str_contains_false.man", 1),
+        ("b15r38/T5_str_starts_false.man", 1),
+        ("b15r38/T6_str_ends_false.man", 1),
+        ("b15r38/T7c_push_char.man", 4),
+        ("b15r38/T8b_string_reserve.man", 5),
+        ("b15r38/T9c_vec_drain.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：str 谓词/容量操作运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B15_BATCH83_STR_PREDICATES cases={} opt_levels=4",
+        cases.len()
+    );
+}

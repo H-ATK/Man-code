@@ -702,6 +702,10 @@
     "r153": [
       "**B15-R37（R153；GAP-25/GL-11j 批 82：`usize` 算术/索引/转换 4 O 级）**：U1 变量下标→**40**；U2 usize 算术→**7**；U3 usize→i64→**15**；U4 i64→usize 下标→**4**；U5 Vec 变量下标→**20**；U6 usize 循环求和→**10**；U7 usize 比较→**1**；U8 usize 除→**14**；U9 usize 移位→**16**（9 形×4 O 级、stderr 空）；记录：`a[i]`/`v[i]` 变量下标（usize）；`i64 as usize`/`usize as i64`；usize `+ * / << == <`",
       "新 `miscompile_probes::b15_r37_usize_opt_levels`；`miscompile_probes` 97→**98/98**；探针 `b15r37/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2023→**2024**；矩阵 129 行不变"
+    ],
+    "r154": [
+      "**B15-R38（R154；GAP-25/GL-11j 批 83：`str_*` 谓词 + String/Vec 容量操作 4 O 级）**：T1 str_contains→**1**；T2 str_starts_with→**1**；T3 str_ends_with→**1**；T4 contains 假→**1**；T5 starts 假→**1**；T6 ends 假→**1**；T7c string_push_char→len **4**；T8b string_reserve+push_str→len **5**；T9c vec_drain(0,2)→len **1**（9 形×4 O 级、stderr 空）；记录：string_len 返回 u64；string_reserve 第二参 u64；vec_drain start/end 需 usize；string_push_char 返回 ()；string_try_reserve 返回 bool",
+      "新 `miscompile_probes::b15_r38_str_predicates_opt_levels`；`miscompile_probes` 98→**99/99**；探针 `b15r38/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2024→**2025**；矩阵 129 行不变"
     ]
   },
   "rows": [

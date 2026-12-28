@@ -1,0 +1,10 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    if str_starts_with("hello", "lo") {
+        return 0i64
+    }
+    return 1i64
+}
