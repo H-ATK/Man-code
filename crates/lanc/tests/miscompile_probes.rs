@@ -8027,3 +8027,37 @@ fn b19_r5_binary_search_answer_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R6（B19 第六轮；GAP-25/GL-11j 错编译检测体系化（批 172；并查集（连通分量计数/冗余边检测/连通查询/合并次数/朋友圈/按大小合并/图连通分量/环检测/连通对数） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r6；exit code=返回值低 8 位）：
+/// F1 `连通分量计数 n=6 边 (0,1),(1,2),(3,4) → 分量 3、合并 3 → 33`→**33**；F2 `冗余边检测（(0,1),(1,2),(2,0),(3,4)）→ 下标 2、u=2 → 22`→**22**；F3 `连通查询（n=8：0-1-2-3、5-6-7；(0,3) 是、(0,7) 否、(5,7) 是、(3,4) 否）→ 是2、否2、合并5 → 225`→**225**；F4 `合并次数（n=10、7 条边全合并）→ 分量 3、成功合并 7 → 37`→**37**；F5 `朋友圈（n=5 边 (0,1),(1,2),(3,4)）→ 圈数 2、最大 3、合并 3 → 233`→**233**；F6 `按大小合并（n=6 链式 union(0..5)）→ 根尺寸 6、合并 5 → 65`→**65**；F7 `图连通分量（n=5 边 (0,1),(2,3),(3,4)）→ 分量 2、最大 3、合并 3 → 23`→**23**；F8 `并查集环检测（(0,1),(1,2),(2,3),(3,1)）→ 冗余 1、首个下标 3 → 13`→**13**；F9 `连通对数（n=8 → 两个 4 元分量）→ 对数 12、合并 6 → 126`→**126**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r6_union_find_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r6/F1_component_count.man", 33),
+        ("b19r6/F2_redundant_edge.man", 22),
+        ("b19r6/F3_connectivity_queries.man", 225),
+        ("b19r6/F4_merge_count.man", 37),
+        ("b19r6/F5_friend_circles.man", 233),
+        ("b19r6/F6_union_by_size.man", 65),
+        ("b19r6/F7_graph_components.man", 23),
+        ("b19r6/F8_cycle_detect.man", 13),
+        ("b19r6/F9_connected_pairs.man", 126),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：并查集运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B19_BATCH172_UNION_FIND cases={} opt_levels=4", cases.len());
+}

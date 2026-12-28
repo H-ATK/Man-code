@@ -1,0 +1,50 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn find(p: &mut [i64], x: i64) i64 {
+    let mut r: i64 = x
+    while p[r as usize] != r {
+        r = p[r as usize]
+    }
+    let mut c: i64 = x
+    while p[c as usize] != r {
+        let nxt: i64 = p[c as usize]
+        p[c as usize] = r
+        c = nxt
+    }
+    return r
+}
+fn union(p: &mut [i64], a: i64, b: i64) i64 {
+    let ra: i64 = find(p, a)
+    let rb: i64 = find(p, b)
+    if ra == rb {
+        return 0i64
+    }
+    p[ra as usize] = rb
+    return 1i64
+}
+fn main() i64 {
+    let mut p: [i64; 8] = [0i64, 1i64, 2i64, 3i64, 4i64, 5i64, 6i64, 7i64]
+    let mut merges: i64 = 0i64
+    merges = merges + union(&mut p, 0i64, 1i64)
+    merges = merges + union(&mut p, 2i64, 3i64)
+    merges = merges + union(&mut p, 4i64, 5i64)
+    merges = merges + union(&mut p, 6i64, 7i64)
+    merges = merges + union(&mut p, 1i64, 2i64)
+    merges = merges + union(&mut p, 5i64, 6i64)
+    let mut sz: [i64; 8] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut i: i64 = 0i64
+    while i < 8i64 {
+        let r: i64 = find(&mut p, i)
+        sz[r as usize] = sz[r as usize] + 1i64
+        i = i + 1i64
+    }
+    let mut pairs: i64 = 0i64
+    let mut j: usize = 0usize
+    while j < 8usize {
+        pairs = pairs + sz[j] * (sz[j] - 1i64) / 2i64
+        j = j + 1usize
+    }
+    return pairs * 10i64 + merges
+}

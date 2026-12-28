@@ -1,0 +1,39 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn find(p: &mut [i64], x: i64) i64 {
+    let mut r: i64 = x
+    while p[r as usize] != r {
+        r = p[r as usize]
+    }
+    let mut c: i64 = x
+    while p[c as usize] != r {
+        let nxt: i64 = p[c as usize]
+        p[c as usize] = r
+        c = nxt
+    }
+    return r
+}
+fn union(p: &mut [i64], a: i64, b: i64) i64 {
+    let ra: i64 = find(p, a)
+    let rb: i64 = find(p, b)
+    if ra == rb {
+        return 0i64
+    }
+    p[ra as usize] = rb
+    return 1i64
+}
+fn main() i64 {
+    let mut p: [i64; 5] = [0i64, 1i64, 2i64, 3i64, 4i64]
+    let us: [i64; 4] = [0i64, 1i64, 2i64, 3i64]
+    let vs: [i64; 4] = [1i64, 2i64, 0i64, 4i64]
+    let mut i: usize = 0usize
+    while i < 4usize {
+        if union(&mut p, us[i], vs[i]) == 0i64 {
+            return (i as i64) * 10i64 + us[i]
+        }
+        i = i + 1usize
+    }
+    return 0i64
+}
