@@ -1,0 +1,18 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pt {
+    x: i64,
+    y: i64
+}
+fn mk() Pt {
+    return Pt(7i64, 8i64)
+}
+fn sum(p: Pt) i64 {
+    return p.x + p.y
+}
+fn main() i64 {
+    let t: (Pt, i64) = (Pt(1i64, 2i64), 5i64)
+    return t.0.x + t.1
+}

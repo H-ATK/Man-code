@@ -5539,3 +5539,43 @@ fn b17_r21_tuple_destructure_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R22（B17 第二十二轮；GAP-25/GL-11j 错编译检测体系化（批 111；struct 值语义/容器元素 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r22；exit code=返回值低 8 位）：
+/// T1 值拷贝 `b.x=9` 不影响 `a.x` → **19**；T2 `Vec<Pt>` 元素字段→**3**；T3 `v[0].x=9` 可写→**9**；
+/// T4 `Option<Pt>`→**5**；T5 `Result<Pt,i64>`→**12**；T6 `[Pt;2]` 字段→**4**；T7 按值传参→**7**；
+/// T8 返回 struct 后 `.x` 链→**8**；T9 tuple 内 struct `t.0.x+t.1`→**6**。
+/// 记录：struct 值拷贝语义（修改拷贝不改原值）、Vec/数组/Option/Result/tuple 容器元素字段访问与写可用。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r22_struct_value_container_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r22/T1_copy.man", 19),
+        ("b17r22/T2_vec_field.man", 3),
+        ("b17r22/T3_vec_field_assign.man", 9),
+        ("b17r22/T4_option_pt.man", 5),
+        ("b17r22/T5_result_pt.man", 12),
+        ("b17r22/T6_arr_field.man", 4),
+        ("b17r22/T7_fn_param.man", 7),
+        ("b17r22/T8_fn_ret_chain.man", 8),
+        ("b17r22/T9_tuple_pt.man", 6),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：struct 值语义/容器元素运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH111_STRUCT_VALUE_CONTAINER cases={} opt_levels=4",
+        cases.len()
+    );
+}

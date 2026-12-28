@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-475（B17-R22，GAP-25/GL-11j 批 111：struct 值语义/容器元素 4 O 级；**CI：B17-R11 att2 success → B17 11 轮**；**待 Lead：P-462 未决**；B17 22/40）
+- **报告** `docs/l9.5/b17-r22-struct-value-container-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r22/`（9 `.man` + README）；新 `miscompile_probes::b17_r22_struct_value_container_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1 值拷贝 `b.x=9` 不改 `a.x`→19；T2 `Vec<Pt>` 元素字段→3；T3 `v[0].x=9` 可写→9；T4 `Option<Pt>`→5；T5 `Result<Pt,i64>`→12；T6 `[Pt;2]` 字段→4；T7 按值传参→7；T8 返回 struct 后 `.x` 链→8；T9 tuple 内 struct→6。
+- **可用**：**struct 按值拷贝语义**（修改拷贝不改原值）；`Vec<Pt>` 元素字段读/写；`Option<Pt>`/`Result<Pt,i64>` match 绑定 struct 后字段访问；`[Pt;2]` 元素字段；struct 按值传参；函数返回 struct 后直接 `.x`；tuple 内嵌 struct `t.0.x`。
+- **矩阵**：JSON `summary.r182` + MD `批 111`；行数 129 不变；`miscompile_probes` 126→**127/127**；tests 2052→**2053**；evidence OK（131/2057/6/2051/2053）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 23:18:54–23:20:37）**：**B17-R11 att2 → success**（52318160968；att1 failure 保留：linux-full 旧 manc audit `struct_pointer_reads_and_writes_the_same_memory` P-18 同族；重跑通过）→ **B17 success 11 轮（R1、R3、R5、R6、R7、R8、R9、R10、R13、R14、R11-att2）**；**B17-R12 att2**（52318707964）in_progress（att1 failure 保留：Windows QEMU choco）；in_progress R15 `e514b464`（52320580673；~20min）、R16 `15bc6cc7`（52321195219）、R17 `f8984819`（52321794196）、R18 `c5c1e2d8`（52322346513）、R19 `d1602875`（52323101149）、R20 `cbfaa564`（52323677104）、R21 `d6a08211`（52324377129）；B17-R22 queued；B17-R4 无独立 run。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/22；不称 clean。
+- 状态：**B17 22/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462 待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步：等 Lead 对 P-462 定级；回填 CI（B17-R12 att2、R15–R22）；锁窗口全量门；GL-11j 批 112+；SL-2；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r22/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r22-struct-value-container-opt-levels-2026-12-29.md`、B17 台账 R22、P-475、21 §709。
+
 ## P-474（B17-R21，GAP-25/GL-11j 批 110：元组解构 `let (a,b)` 4 O 级；**CI：B17-R14 success → B17 9 轮**；**待 Lead：P-462 未决**；B17 21/40）
 - **报告** `docs/l9.5/b17-r21-tuple-destructure-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r21/`（9 `.man` + README）；新 `miscompile_probes::b17_r21_tuple_destructure_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：D1 `(a,b)=(3,4)`→34；D2 交换新名→21；D3 嵌套带标注→123；D4 函数返回解构→56；D5 while 内解构→9；D6 三元组→123；D7 嵌套带标注 `(a,(b,c))`→15；D8 `_` 通配→7；D9 无标注+带标注→97；D11 `for (k,v) in Vec<(i64,i64)>` 另验 46。
