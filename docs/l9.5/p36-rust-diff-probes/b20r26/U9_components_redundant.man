@@ -1,0 +1,46 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn find(par: &mut [i64], x: i64) i64 {
+    let mut r: i64 = x
+    while par[r as usize] != r {
+        r = par[r as usize]
+    }
+    let mut cur: i64 = x
+    while par[cur as usize] != r {
+        let nx: i64 = par[cur as usize]
+        par[cur as usize] = r
+        cur = nx
+    }
+    return r
+}
+fn unite(par: &mut [i64], a: i64, b: i64) i64 {
+    let ra: i64 = find(par, a)
+    let rb: i64 = find(par, b)
+    if ra == rb {
+        return 0i64
+    }
+    par[ra as usize] = rb
+    return 1i64
+}
+
+fn main() i64 {
+    let a: [i64; 6] = [0i64, 2i64, 1i64, 4i64, 3i64, 5i64]
+    let b: [i64; 6] = [1i64, 3i64, 2i64, 5i64, 4i64, 0i64]
+    let mut p: [i64; 6] = [0i64, 1i64, 2i64, 3i64, 4i64, 5i64]
+    let mut comp: i64 = 6i64
+    let mut redundant: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 6usize {
+        let r: i64 = unite(&mut p, a[i], b[i])
+        if r == 1i64 {
+            comp = comp - 1i64
+        } else {
+            redundant = redundant + 1i64
+        }
+        i = i + 1usize
+    }
+    return comp * 10i64 + redundant
+}

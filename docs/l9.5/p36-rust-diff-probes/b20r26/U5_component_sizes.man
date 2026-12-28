@@ -1,0 +1,58 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn find(par: &mut [i64], x: i64) i64 {
+    let mut r: i64 = x
+    while par[r as usize] != r {
+        r = par[r as usize]
+    }
+    let mut cur: i64 = x
+    while par[cur as usize] != r {
+        let nx: i64 = par[cur as usize]
+        par[cur as usize] = r
+        cur = nx
+    }
+    return r
+}
+fn unite(par: &mut [i64], a: i64, b: i64) i64 {
+    let ra: i64 = find(par, a)
+    let rb: i64 = find(par, b)
+    if ra == rb {
+        return 0i64
+    }
+    par[ra as usize] = rb
+    return 1i64
+}
+
+fn main() i64 {
+    let mut p: [i64; 7] = [0i64, 1i64, 2i64, 3i64, 4i64, 5i64, 6i64]
+    let a: [i64; 3] = [0i64, 1i64, 4i64]
+    let b: [i64; 3] = [1i64, 2i64, 5i64]
+    let mut i: usize = 0usize
+    while i < 3usize {
+        let _r: i64 = unite(&mut p, a[i], b[i])
+        i = i + 1usize
+    }
+    let mut sz: [i64; 7] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    i = 0usize
+    while i < 7usize {
+        let r: i64 = find(&mut p, i as i64)
+        sz[r as usize] = sz[r as usize] + 1i64
+        i = i + 1usize
+    }
+    let mut mx: i64 = 0i64
+    let mut comp: i64 = 0i64
+    i = 0usize
+    while i < 7usize {
+        if sz[i] > 0i64 {
+            comp = comp + 1i64
+        }
+        if sz[i] > mx {
+            mx = sz[i]
+        }
+        i = i + 1usize
+    }
+    return (mx * 100i64 + comp * 10i64 + 7i64) % 256i64
+}

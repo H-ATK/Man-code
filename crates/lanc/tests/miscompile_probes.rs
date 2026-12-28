@@ -10198,3 +10198,40 @@ fn b20_r25_two_pointers_sliding_window_ii_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R26（B20 第二十六轮；GAP-25/GL-11j 错编译检测体系化（批 231；并查集应用 II（省份数量/冗余连接/等式方程/岛屿数量/连通块大小/分组权重和/离线连通时间/连通对数/冗余边统计） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r26；exit code=返回值低 8 位）：
+/// U1 `省份数量（3×3 邻接矩阵 [[1,1,0],[1,1,0],[0,0,1]]）→ 2 省、3 点 → 23`→**23**；U2 `冗余连接 edges (1,2)(2,3)(3,4)(1,4)(1,5) → 首条冗余 (1,4) → 14`→**14**；U3 `等式方程可满足性：三组分别 否/是/否 → 0,1,0 → 10`→**10**；U4 `4×4 网格并查集岛屿数 3（含孤立 (3,0)）→ 3*10+4=34`→**34**；U5 `连通块大小（7 点，边 0-1、1-2、4-5）→ [3,2,1,1]：最大 3、4 块、7 点 → 91`→**91**；U6 `分组权重和：权 [3,1,4,1,5]、边 (0-1)(2-3) → 组和 4/5/5，最大 5、3 组 → 53`→**53**；U7 `离线连通时间：边 (0-1,2)(1-2,3)(0-2,10) → 0 与 2 最早在 t=3 连通 → 3`→**3**；U8 `连通对数：组大小 [2,3,5] → 1+3+10=14 对、3 组 → 143`→**143**；U9 `6 点 6 边并查集：1 分量、冗余 1 条 → 11`→**11**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r26_union_find_applications_ii_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r26/U1_provinces.man", 23),
+        ("b20r26/U2_redundant_edge.man", 14),
+        ("b20r26/U3_equations.man", 10),
+        ("b20r26/U4_islands.man", 34),
+        ("b20r26/U5_component_sizes.man", 91),
+        ("b20r26/U6_group_weights.man", 53),
+        ("b20r26/U7_offline_time.man", 3),
+        ("b20r26/U8_connected_pairs.man", 143),
+        ("b20r26/U9_components_redundant.man", 11),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：并查集应用 II运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH231_UNION_FIND_APPLICATIONS_II cases={} opt_levels=4",
+        cases.len()
+    );
+}

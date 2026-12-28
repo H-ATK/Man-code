@@ -1,0 +1,53 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn find(par: &mut [i64], x: i64) i64 {
+    let mut r: i64 = x
+    while par[r as usize] != r {
+        r = par[r as usize]
+    }
+    let mut cur: i64 = x
+    while par[cur as usize] != r {
+        let nx: i64 = par[cur as usize]
+        par[cur as usize] = r
+        cur = nx
+    }
+    return r
+}
+fn unite(par: &mut [i64], a: i64, b: i64) i64 {
+    let ra: i64 = find(par, a)
+    let rb: i64 = find(par, b)
+    if ra == rb {
+        return 0i64
+    }
+    par[ra as usize] = rb
+    return 1i64
+}
+
+fn main() i64 {
+    let par: [i64; 3] = [0i64, 1i64, 2i64]
+    let mut p: [i64; 3] = par
+    let m: [[i64; 3]; 3] = [[1i64, 1i64, 0i64], [1i64, 1i64, 0i64], [0i64, 0i64, 1i64]]
+    let mut i: usize = 0usize
+    while i < 3usize {
+        let mut j: usize = i + 1usize
+        while j < 3usize {
+            if m[i][j] == 1i64 {
+                let _r: i64 = unite(&mut p, i as i64, j as i64)
+            }
+            j = j + 1usize
+        }
+        i = i + 1usize
+    }
+    let mut roots: i64 = 0i64
+    i = 0usize
+    while i < 3usize {
+        if find(&mut p, i as i64) == i as i64 {
+            roots = roots + 1i64
+        }
+        i = i + 1usize
+    }
+    return roots * 10i64 + 3i64
+}

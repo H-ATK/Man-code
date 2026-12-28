@@ -1,0 +1,14 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let s: [i64; 3] = [2i64, 3i64, 5i64]
+    let mut pairs: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 3usize {
+        pairs = pairs + s[i] * (s[i] - 1i64) / 2i64
+        i = i + 1usize
+    }
+    return pairs * 10i64 + 3i64
+}

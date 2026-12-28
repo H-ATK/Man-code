@@ -1,0 +1,51 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn find(par: &mut [i64], x: i64) i64 {
+    let mut r: i64 = x
+    while par[r as usize] != r {
+        r = par[r as usize]
+    }
+    let mut cur: i64 = x
+    while par[cur as usize] != r {
+        let nx: i64 = par[cur as usize]
+        par[cur as usize] = r
+        cur = nx
+    }
+    return r
+}
+fn unite(par: &mut [i64], a: i64, b: i64) i64 {
+    let ra: i64 = find(par, a)
+    let rb: i64 = find(par, b)
+    if ra == rb {
+        return 0i64
+    }
+    par[ra as usize] = rb
+    return 1i64
+}
+
+fn main() i64 {
+    let mut p1: [i64; 4] = [0i64, 1i64, 2i64, 3i64]
+    let _a: i64 = unite(&mut p1, 0i64, 1i64)
+    let _b: i64 = unite(&mut p1, 2i64, 0i64)
+    let mut f1: i64 = 1i64
+    if find(&mut p1, 1i64) == find(&mut p1, 2i64) {
+        f1 = 0i64
+    }
+    let mut p2: [i64; 4] = [0i64, 1i64, 2i64, 3i64]
+    let _c: i64 = unite(&mut p2, 0i64, 1i64)
+    let _d: i64 = unite(&mut p2, 1i64, 2i64)
+    let mut f2: i64 = 1i64
+    if find(&mut p2, 0i64) != find(&mut p2, 2i64) {
+        f2 = 0i64
+    }
+    let mut p3: [i64; 4] = [0i64, 1i64, 2i64, 3i64]
+    let _e: i64 = unite(&mut p3, 0i64, 1i64)
+    let mut f3: i64 = 1i64
+    if find(&mut p3, 0i64) == find(&mut p3, 1i64) {
+        f3 = 0i64
+    }
+    return f1 * 100i64 + f2 * 10i64 + f3
+}

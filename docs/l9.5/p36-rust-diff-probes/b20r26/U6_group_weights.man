@@ -1,0 +1,54 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn find(par: &mut [i64], x: i64) i64 {
+    let mut r: i64 = x
+    while par[r as usize] != r {
+        r = par[r as usize]
+    }
+    let mut cur: i64 = x
+    while par[cur as usize] != r {
+        let nx: i64 = par[cur as usize]
+        par[cur as usize] = r
+        cur = nx
+    }
+    return r
+}
+fn unite(par: &mut [i64], a: i64, b: i64) i64 {
+    let ra: i64 = find(par, a)
+    let rb: i64 = find(par, b)
+    if ra == rb {
+        return 0i64
+    }
+    par[ra as usize] = rb
+    return 1i64
+}
+
+fn main() i64 {
+    let w: [i64; 5] = [3i64, 1i64, 4i64, 1i64, 5i64]
+    let mut p: [i64; 5] = [0i64, 1i64, 2i64, 3i64, 4i64]
+    let _a: i64 = unite(&mut p, 0i64, 1i64)
+    let _b: i64 = unite(&mut p, 2i64, 3i64)
+    let mut sum: [i64; 5] = [0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut i: usize = 0usize
+    while i < 5usize {
+        let r: i64 = find(&mut p, i as i64)
+        sum[r as usize] = sum[r as usize] + w[i]
+        i = i + 1usize
+    }
+    let mut mx: i64 = 0i64
+    let mut groups: i64 = 0i64
+    i = 0usize
+    while i < 5usize {
+        if sum[i] > 0i64 {
+            groups = groups + 1i64
+        }
+        if sum[i] > mx {
+            mx = sum[i]
+        }
+        i = i + 1usize
+    }
+    return mx * 10i64 + groups
+}
