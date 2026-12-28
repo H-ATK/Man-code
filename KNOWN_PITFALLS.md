@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-401（B14-R35，GAP-25/GL-11j 批 49：位运算与移位 4 O 级；测试/探针轮；B14 35/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b14-r35-bitwise-shift-opt-levels-2026-12-28.md`；探针 `docs/l9.5/p36-rust-diff-probes/b14r35/`（9 `.man` + README）；新 `miscompile_probes::b14_r35_bitwise_shift_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空；exit code=返回值低 8 位）**：B1 `(0xF0 & 0x3C) | (0xF0 ^ 0x3C)`→252；B2 `1u64 << 5`+3→35；B3 `(0x1234u64 >> 4) & 0xFF`→35；B4 `(-16i64) >> 2`=-4→b*b→16；B5 `((0xFF00FF00u32 >> 8) & 0xF)+1`→16；B6 flags=10u64、(flags & 2)!=0→7；B7 `((1u64 << 40) >> 33) >> 5`+64→68；B8 `-1i64 & 0xFF`→255（补码）；B9 XOR 交换 a=3,b=5→5*10+3→53。
+- **记录**：移位/位运算需 `#[panic_handler]`（移位越界检查；缺则 E-NO-PANIC-HANDLER）；`wrapping_add/sub/mul` **方法不存在**（E-METHOD-NOT-FOUND；未实现）；位移越界/负移位 panic 路径、i32/u8 位运算未测。
+- **矩阵**：JSON `summary.r120` + MD `批 49`；**行数 129 不变**；`miscompile_probes` 64→**65/65**；tests 1988→**1989**；evidence OK（129/1993/6/1987/1989）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **未做**：GL-04c M1 真竞争/多核/QEMU 实测（不称多核安全）；OC-5 panic；SL-2 一般 borrow（P-384）；E-STATIC-NOT-SYNC 负例；性能数字；CS 单独负例；Option 其它形态。
+- CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R34 in_progress；R35 待回填；门：锁 busy → 全量门未跑；不称 clean；clean 0/35。
+- 状态：**B14 35/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 R27–R35 CI；M1 验收矩阵 v3；多核/QEMU 真竞争验证；OC-5；锁窗口全量门；交 Lead 独立 verify。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b14r35/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b14-r35-bitwise-shift-opt-levels-2026-12-28.md`、B14 台账 R35、P-401、21 §637。
+
 ## P-400（B14-R34，task-147 GL-04c M1 第十八刀：once_get 聚合 T 单测；test-only；B14 34/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b14-r34-gl04c-m1-once-get-aggregate-2026-12-28.md`。
 - **改动（test-only）**：新 `const_static::gl04c_m1_once_get_aggregate`：`Once<(i64,i64)>`（tuple）与 `Once<Pt>`（struct）：`once_get` 前 → `Option::None`（match→0）；`call_once` 后 → `Option::Some((3,4))` / `Some(Pt(3,4))`（t.0+t.1=7 / p.x+p.y=7）；4 O 级 exit 0；IR 含 `fence acquire`（聚合 payload 读）与 `store i32 0`/`store i32 1`（SomeIdx/NoneIdx tag 写）。

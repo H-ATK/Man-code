@@ -3136,3 +3136,40 @@ fn b14_r21_array_opt_levels() {
     }
     println!("B14_BATCH48_ARRAY cases={} opt_levels=4", cases.len());
 }
+
+/// B14-R35（B14 第三十五轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 49；位运算与移位 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b14r35；exit code=返回值低 8 位）：
+/// B1 `(0xF0 & 0x3C) | (0xF0 ^ 0x3C)` → **252**；B2 `1u64 << 5` + 3 → **35**；B3 `(0x1234u64 >> 4) & 0xFF` → **35**；
+/// B4 `(-16i64) >> 2` = -4 → b*b → **16**；B5 `((0xFF00FF00u32 >> 8) & 0xF) + 1` → **16**；B6 flags=10、(flags & 2)!=0 → **7**；
+/// B7 `((1u64 << 40) >> 33) >> 5` + 64 → **68**；B8 `-1i64 & 0xFF` → **255**（补码）；B9 XOR 交换 a=3,b=5 → 5*10+3 → **53**。
+/// 注：移位/位运算需 `#[panic_handler]`（移位越界检查）；`wrapping_add/sub/mul` 方法不存在（未实现，记录）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B14 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b14_r35_bitwise_shift_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b14r35/B1_and_or_xor.man", 252),
+        ("b14r35/B2_shl.man", 35),
+        ("b14r35/B3_shr.man", 35),
+        ("b14r35/B4_i64_neg_shift.man", 16),
+        ("b14r35/B5_u32_mask.man", 16),
+        ("b14r35/B6_if_bit.man", 7),
+        ("b14r35/B7_shift_chain.man", 68),
+        ("b14r35/B8_i64_neg_and.man", 255),
+        ("b14r35/B9_xor_swap.man", 53),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：位运算/移位运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B14_BATCH49_BITWISE cases={} opt_levels=4", cases.len());
+}

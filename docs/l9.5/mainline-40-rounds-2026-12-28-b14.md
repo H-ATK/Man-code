@@ -343,3 +343,13 @@
 - CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R33 in_progress；R34 待回填；门：锁 busy → 全量门未跑；不称 clean；clean 0/34。
 - 状态：**B14 34/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B14-R35+）：回填 R27–R34 CI；M1 验收矩阵 v3；多核/QEMU 真竞争验证；OC-5；锁窗口全量门；交 Lead 独立 verify。
+| B14-R35 | 2026-12-29 | **GAP-25/GL-11j 批 49：位运算与移位 4 O 级**：`b14-r35-bitwise-shift-opt-levels-2026-12-28.md`——新探针 `b14r35/`（9 `.man` + README）+ 新 `miscompile_probes::b14_r35_bitwise_shift_opt_levels`：B1 `(0xF0&0x3C)|(0xF0^0x3C)`→252；B2 `1u64<<5`+3→35；B3 `(0x1234u64>>4)&0xFF`→35；B4 `(-16i64)>>2`→b*b→16；B5 `((0xFF00FF00u32>>8)&0xF)+1`→16；B6 (flags&2)!=0→7；B7 `((1u64<<40)>>33)>>5`+64→68；B8 `-1i64&0xFF`→255；B9 XOR 交换→53（9 形×4 O 级、stderr 空）；记录：移位/位运算需 `#[panic_handler]`；`wrapping_add/sub/mul` 方法不存在（未实现）；矩阵 JSON `summary.r120` + MD 批 49；**行数 129 不变**；`miscompile_probes` 64→**65/65**；tests 1988→**1989**；evidence OK（129/1993/6/1987/1989）；clippy 0；contract-bi PASS；**未做：wrapping_*、位移越界/负移位、i32/u8 位运算**；**CI：R15–R26 success；R27–R34 in_progress；R35 待回填**；锁 busy 全量门未跑；不关闭 GL-04c；B14 35/40 | miscompile_probes 65/65（新测试过）；clippy 0；contract-bi PASS；tests 1989；evidence OK（129/1993/6/1987/1989）；borrow 179；矩阵 129 行不变；R-12 11/11 | **CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R34 in_progress；R35 本轮 push 待回填**；全量门未跑（锁 busy） | `b14-r35-bitwise-shift-opt-levels-2026-12-28.md`；`b14r35/` |
+
+## B14-R35（2026-12-29，B14 第三十五轮；GAP-25/GL-11j 批 49：位运算与移位 4 O 级）
+- 报告 `b14-r35-bitwise-shift-opt-levels-2026-12-28.md`；探针 `b14r35/`（9 `.man` + README）；新 `miscompile_probes::b14_r35_bitwise_shift_opt_levels`（B1–B9：252/35/35/16/16/7/68/255/53；4 O 级 stderr 空）。
+- 矩阵 JSON summary.r120 + MD 批 49；**行数 129 不变**；`miscompile_probes` 64→**65/65**；tests 1988→**1989**；evidence OK（129/1993/6/1987/1989）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- 记录：移位/位运算需 `#[panic_handler]`；`wrapping_add/sub/mul` 方法不存在（未实现）；位移越界/负移位未测；位运算 u64/i64/u32。
+- **未做**：GL-04c M1 真竞争/多核/QEMU 实测、OC-5、SL-2 一般 borrow、E-STATIC-NOT-SYNC 负例、性能数字。
+- CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R34 in_progress；R35 待回填；门：锁 busy → 全量门未跑；不称 clean；clean 0/35。
+- 状态：**B14 35/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B14-R36+）：回填 R27–R35 CI；M1 验收矩阵 v3；多核/QEMU 真竞争验证；OC-5；锁窗口全量门；交 Lead 独立 verify。
