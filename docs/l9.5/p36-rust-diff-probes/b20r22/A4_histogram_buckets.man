@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let ages: [i64; 7] = [12i64, 23i64, 35i64, 47i64, 18i64, 29i64, 55i64]
+    let mut cnt: [i64; 3] = [0i64, 0i64, 0i64]
+    let mut i: usize = 0usize
+    while i < 7usize {
+        let b: usize = (ages[i] / 20i64) as usize
+        cnt[b] = cnt[b] + 1i64
+        i = i + 1usize
+    }
+    return cnt[0usize] * 100i64 + cnt[1usize] * 10i64 + cnt[2usize]
+}

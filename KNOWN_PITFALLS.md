@@ -1240,6 +1240,17 @@
 - **B20 进度**：**B20 21/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r21/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r21-matrix-linear-algebra-opt-levels-2026-12-29.md`、B20 台账 R21、P-593、21 §828。
 
+## P-594（B20-R22，GAP-25/GL-11j 批 227：数据聚合与报表（分组求和/总均值/竞赛排名/分桶直方图/中位数与 p90/运行和/二维透视/移动平均/Top-3） 4 O 级；B20 22/40）
+- **报告** `docs/l9.5/b20-r22-data-aggregation-reports-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b20r22/`（9 `.man` + README）；新 `miscompile_probes::b20_r22_data_aggregation_reports_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：A1→17；A2→165；A3→145；A4→232；A5→128；A6→138；A7→66；A8→183；A9→243。
+- **可用**：`HashMap<i64,i64>` 分组累加（键=部门码 65/66/67）；数组分组求和/总均值；竞赛排名 `1 + 严格大于计数`；分桶 `age/20` 计数；中位数 `(a[4]+a[5])/2`、p90 下标 `(90*(n-1))/100`；运行和；3×2 透视行和/列和/总；滑窗 3 均值；降序冒泡 Top-3 和
+- **注意**：数据 5–10 条、整数；未测浮点均值/NaN；未测多级分组/排序稳定性；p90 线性插值未用（取最近秩）；透视仅 3×2；未测大表/表连接；输入写死
+- **矩阵**：JSON `summary.r298` + MD `批 227`；行数 129 不变；`miscompile_probes` **244/244**（243→244）；tests 2169→**2170**；evidence OK（131/2174/6/2168/2170）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 06:56–06:56）**：**B20**：success 12 轮（R1–R11、R13）；in_progress/queued R12、R14–R22；**B19**：success 39 轮（R1–R39）；R40 skip；**B18**：success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B20 不重开 P0/IR。
+- **B20 进度**：**B20 22/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r22/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r22-data-aggregation-reports-opt-levels-2026-12-29.md`、B20 台账 R22、P-594、21 §829。
+
 ## P-572（B19-R40 终稿，2026-12-29：**B19 40/40 收口**；GL-11j 批 167–205；停手报 Lead、不自行开 B20）
 - **终稿** `docs/l9.5/b19-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b19.md`（R1–R40）。
 - **B19 实绩**：R1–R40（39 批测轮 批 167–205 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b19r1–b19r39）；`miscompile_probes` 183→**222/222**（+39 个 b19 `#[test]`）；tests 2109→**2148**；矩阵 summary 202→276（r238–r276）/MD 批 149→205、行 129 不变；evidence 131/2152/6/2146/2148；P-533…P-571 + P-572；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。

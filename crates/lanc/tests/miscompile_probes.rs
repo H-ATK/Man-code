@@ -10050,3 +10050,40 @@ fn b20_r21_matrix_linear_algebra_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R22（B20 第二十二轮；GAP-25/GL-11j 错编译检测体系化（批 227；数据聚合与报表（分组求和/总均值/竞赛排名/分桶直方图/中位数与 p90/运行和/二维透视/移动平均/Top-3） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r22；exit code=返回值低 8 位）：
+/// A1 `分组求和：A=25、B=27、C=5 → 最大 27、3 组 → 273%256=17`→**17**；A2 `总均值：A[10,20,30]、B[5,15] → 80/5=16、5 条 → 165`→**165**；A3 `竞赛排名 [90,85,85,70,95] → 秩 [2,3,3,5,1]，秩和 14、5 人 → 145`→**145**；A4 `分桶直方图 ages[12,23,35,47,18,29,55] /20 → [2,3,2] → 232`→**232**；A5 `中位数 55（(50+60)/2）、p90 下标 8 → 90 → (55*10+90)%256=128`→**128**；A6 `运行和 [3,1,4,1,5] → [3,4,8,9,14]：和 38、最大 14 → 138`→**138**；A7 `3×2 透视 [[5,7],[3,8],[6,2]]：总和 31、最大行和 12 → 322%256=66`→**66**；A8 `滑窗 3 均值 [2,4,6,8,10] → 4/6/8（3 窗）→ 18*10+3=183`→**183**；A9 `Top-3：[5,9,2,8,7,1] → 9+8+7=24、3 个 → 243`→**243**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r22_data_aggregation_reports_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r22/A1_group_sum.man", 17),
+        ("b20r22/A2_group_mean.man", 165),
+        ("b20r22/A3_competition_rank.man", 145),
+        ("b20r22/A4_histogram_buckets.man", 232),
+        ("b20r22/A5_percentile.man", 128),
+        ("b20r22/A6_running_sum.man", 138),
+        ("b20r22/A7_pivot.man", 66),
+        ("b20r22/A8_moving_average.man", 183),
+        ("b20r22/A9_top3.man", 243),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：数据聚合与报表运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH227_DATA_AGGREGATION_REPORTS cases={} opt_levels=4",
+        cases.len()
+    );
+}
