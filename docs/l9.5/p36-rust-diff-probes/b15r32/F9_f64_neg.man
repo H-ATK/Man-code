@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    x: f64,
+    y: f64
+}
+fn main() i64 {
+    let x: f64 = 2.5f64
+    let y: f64 = 0.0f64 - x
+    return (y + 10.0f64) as i64
+}
