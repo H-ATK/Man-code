@@ -882,6 +882,10 @@
     "r198": [
       "**B17-R39（R198；GAP-25/GL-11j 批 127：HashMap 算法 4 O 级）**：H1 频次统计→**23**；H2 len+contains→**21**；H3 remove→bool + len→**11**；H4 keys 和→**3**；H5 entries 和→**33**；H6 get_or_insert→**20**；H7 两键计数→**21**；H8 remove 后 keys→**42**；H9 distinct→**3**（9 形×4 O 级、stderr 空）；记录：hashmap_new/insert/get/contains/len/remove(→bool)/keys(Vec<i64>)/entries(Vec<(i64,i64)>)/get_or_insert 可用；限制：hashmap_remove 结果当 i64 用 → E-TYPE-MISMATCH（返回 bool）",
       "新 `miscompile_probes::b17_r39_hashmap_algorithms_opt_levels`；`miscompile_probes` 143→**144/144**；探针 `b17r39/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2069→**2070**；矩阵 129 行不变"
+    ],
+    "r199": [
+      "**B18-R1（R199；GAP-25/GL-11j 批 128：Vec 排序 + 二分查找 + 查找/位置 + 排序后去重）**：V1→15；V2→6；V3→30；V4→11；V5→111；V6→30；V7→115；V8→33；V9→34（9 形×4 O 级、stderr 空）；记录：`vec_sort(v)`（i64 升序、原地）；`vec_binary_search(v, x)` → 下标或 **-1**；`vec_position(v, x)` → 首个匹配下标或 -1；`vec_contains(v, x)` → bool；`vec_reverse(v)`；`usize` 循环变量与 `vec_len(v)` 比较 + `v[i]` 下标；`while` 内 `vec_push` 去重；限制：`vec_binary_search` 要求升序（先 `vec_sort`）；`vec_position` 线性首匹配（未排序也可）；未命中 -1；负数排序正确、重复保留",
+      "新 `miscompile_probes::b18_r1_vec_sort_search_opt_levels`；`miscompile_probes` 144→**145/145**；探针 `b18r1/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2070→**2071**；矩阵 129 行不变"
     ]
   },
   "rows": [

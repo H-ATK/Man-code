@@ -6253,3 +6253,41 @@ fn b17_r39_hashmap_algorithms_opt_levels() {
         cases.len()
     );
 }
+
+/// B18-R1（B18 首轮；GAP-25/GL-11j 错编译检测体系化（批 128；Vec 排序 + 二分查找 + 查找/位置 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r1；exit code=返回值低 8 位）：
+/// V1 `[5,1,4,2,3]` sort→**15**；V2 重复排序→**6**；V3 bs(8)*10+bs(2)→**30**；V4 未命中 -1→**11**；
+/// V5 contains/position→**111**；V6 乱序 sort 后 bs→**30**；V7 负数排序→**115**；
+/// V8 排序去重→**33**；V9 sort→reverse→sort→**34**。
+/// 记录：`vec_sort`（i64 升序原地）；`vec_binary_search` → 下标或 -1；`vec_position` 首匹配或 -1；
+/// `vec_contains` bool；`vec_reverse`；usize 循环变量 + `vec_len` 比较 + `v[i]` 下标可用。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r1_vec_sort_search_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r1/V1_sort_basic.man", 15),
+        ("b18r1/V2_sort_duplicates.man", 6),
+        ("b18r1/V3_binary_search_found.man", 30),
+        ("b18r1/V4_binary_search_missing.man", 11),
+        ("b18r1/V5_contains_position.man", 111),
+        ("b18r1/V6_sort_then_bsearch.man", 30),
+        ("b18r1/V7_negative_sort.man", 115),
+        ("b18r1/V8_dedup_sorted.man", 33),
+        ("b18r1/V9_sort_reverse_roundtrip.man", 34),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Vec 排序/二分查找运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B18_BATCH128_VEC_SORT_SEARCH cases={} opt_levels=4", cases.len());
+}

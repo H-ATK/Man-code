@@ -1,46 +1,37 @@
-> **▶ D431（00:32）：B17 已 40/40 收口（D430）；Lead 已派新 AI `b18-mainline`（DSH subagent；无付费）开 B18 R1–R40（GL-11j/GAP-25 批 128+）。** B17 停手、无并行 mainline；B18 40/40 后停手报 Lead；自动检查已删；watcher goal paused；无付费；D398 待用户；不称 clean。
-
-> **▶ Lead D429（00:00）：P-462 = GAP-25/GL-11j P1 codegen bug（必修；非新 IR/P0；不关 IR-83；不 waiver）**；`v[s.n]`/`v[tt.0]` 裸字段作 Vec 下标→clang invalid IR；目标 l-mir，B17 R35+ 或 B18 第一优先，带 V1–V7 回归；修前不入套件。B17 34/40（00:00）；未派新 AI；00:30 再查。
-
-> **▶ 用户 22:03（D426）：“我半夜睡觉没法给你发消息。。”→ 已设自动交接检查**：`schedule-85a871a4…` **00:00 起每 30 分钟**（COUNT=16，至约 07:30；target=this_session；**22:30–23:30 不查**；D428）；**B17 未 40/40 时静默不派**；**到 40/40/终稿→核终稿→确认主线停手/无双写→立刻派 DSH subagent 开 B18 R1–R40→删定时任务**。watcher goal 仍 paused（模型不能 resume）；无需你发消息。
-
-> **▶ 用户 2026-12-29 22:0x（D425）：“你不用每轮都盯着。等他结束后再派新的ai接手。”** Lead 停止逐轮巡检/状态播报；watcher goal `goal-af1efcc3…` **paused/disarmed**；B17 继续由主线推（22:02 3/40）；**B17 40/40 结束后**再核终稿并派新 AI 接 B18 40 轮（简报已备 `docs/l9.5/b18-handoff-brief-2026-12-29.md`）；D423 防双写不变。
-
-> **▶ 用户 2026-12-29 21:53（D423）**：**B17 40/40 收口后主线停手、不自动开 B18；Lead 在 B17 终稿后立刻派新 AI（DSH subagent；deepseek-official；连接器未启用/不付费）开 B18 40 轮，接续 B17 进度。** 当前 B17 1/40（`b6ad95f6`）；B16 6/40 暂停；B15 40/40 收口。Lead 新 goal `goal-af1efcc3…` active（监控；不自行 complete；不提前换人）；防止双写；无付费。
-
-> **▶ 已恢复（2026-12-28 11:54 用户：“主线ai去跑主线了。能并行的直接开。”；D416）**：暂停解除；主线外部已去跑（11:54 HEAD 15324e4e；B14 R1 未落）；Lead 并行 task-170/171/172；**goal 仍 paused（需用户恢复）**；不代写 core；无付费。
-> **▶ B15 进行中（2026-12-29；mainline；D423：B17 40/40 后停手、不自动开 B18；不自行 complete goal）：** **B17 40/40 收口（停手交 Lead；不自动开 B18）**（B16 6/40 暂停）。B15 40/40；B16-R1–R6；B17-R1–R40；tests 2070；**⚠ P-462（D429 P1 codegen bug）：`v[s.n]` 裸字段作 Vec 下标 → invalid IR；B17-R35 已修 l-mir+V1–V7（未关 IR-83/未 waiver；待独立复核）**；仅剩 verify+gate+CI → M1 未达退出；不关闭 GL-04c；**锁 busy → 全量门未跑；不称 clean；B14/B15 0/40、B16 0/6、B17 0/40**；**CI：B15 success 33 轮；B16 6/6 success；B17 success 25 轮（R1、R3、R5–R10、R11-att2、R12-att2、R13–R22、R23–R26、R28；att1 保留：R11 manc audit P-18、R12 QEMU choco、R22 ETXTBSY）；B17-R30/R32–R39 in_progress**；B13 40/40 自停；B9 clean 36/40；IR-83 OPEN；GL-07 F1；GL-04a/GL-04c 未完成；Gate-L NOT_PASSED；1.0 未完成；D398 待用户；无付费。
+> **▶ B18 进行中（2026-12-29；Lead D431 派 DSH subagent `b18-mainline` 为唯一 core writer；接 B17 40/40 进度）**：**B18 1/40**（R1 批 128 Vec 排序 + 二分查找 + 查找/位置 + 排序后去重；tests 2071；miscompile 145/145；探针 40 目录/358 `.man`）；B17 40/40 收口 `cfc68bc3`（D430；clean 0/40）；**B17 CI 回填：R30/R32–R35 → 5 轮新 success（R31 已计入）→ B17 success 33 轮；in_progress R36–R39（4 轮）**；B18 40/40 后停手报 Lead（不自行开 B19）；无付费；不称 clean。
 >
-# HANDOFF — 当前状态（2026-12-28 12:04；B14 1/40 进行中，连续制）
+> **▶ Lead D431/D430（00:32/00:24）**：B17 40/40 终稿 `cfc68bc3` 验收（clean 0/40；tests 2070；miscompile 144/144；CI 28→33 success/4 in_progress；P-462 修复 R35 待独立复核）；派 `b18-mainline` 开 B18 R1–R40（GL-11j/GAP-25 批 128+）；B17 停手、唯一 core writer；自动检查已删；watcher goal paused；无付费。
+> **▶ Lead D429（00:00）**：P-462 = GAP-25/GL-11j P1 codegen bug（必修；非新 IR/P0；不关 IR-83；不 waiver）；`v[s.n]`/`v[tt.0]` 裸字段作 Vec 下标 → clang invalid IR；B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；**FIXED（限定；D434：task-175 verify + task-176 accepted；不关 P-462/IR-83）**。
+> **▶ 用户 D428/D423**：B17 40/40 收口后主线停手、不自动开 B18；Lead 派新 AI 接 B18 40 轮（D431 已派 `b18-mainline`）；B18 40/40 后停手报 Lead；B16 6/40 暂停；B15 40/40 收口。
 
-> **08:54 用户纠正：“我的意思是晚上别停。”** Lead 00:40 把夜间 goal 误标 complete → 00:40–08:54 空档约 8h14m（无新提交/B14）；**纠正：不再以一批 40 轮为停点；B14 已宣告（40轮）；B14 40/40 后自动接下一批/下一 Gate-L 块；Lead 连续 goal `goal-522f0f38…` active（max 100），不自行 complete；D398 仍待用户；无付费。** **但 08:55 45s 无 B14 R1：外部主线（唯一 core writer）未自动接；需用户发“重开40轮/继续”启动主线；Lead 不写 Man 代码/不启动第二 core writer。** Lead 已派 task-170（Ubuntu strict air-gap/Debian 资产）并行。
+# HANDOFF — 当前状态（2026-12-29 00:45；B18 1/40 进行中）
 
 ## 一句话
-**B13 40/40 完成/自停（`5697b1ba`；非 B9）；B13 clean 0/40（全量门未跑；不称 clean）；B10 28/B11 6/B12 1 停；B9 40/40 收口、clean 36/40 不变。** 最终审计/终稿门在跑：task-165 independent、task-166 verify。**B14 不自动开，等用户。**
+**B18 1/40**（Lead D431 派 `b18-mainline`，唯一 core writer；接 B17 40/40 `cfc68bc3`）：GL-11j/GAP-25 批 128（Vec 排序 + 二分查找 + 查找/位置 + 排序后去重）；tests 2071；miscompile 145/145；clean 0/1（锁 busy、全量门未跑；不称 clean）；B17 已停手；IR-83 OPEN；GL-04c 未关闭；Gate-L NOT_PASSED；1.0 未完成。
 
-## 当前阶段（Lead D407）
-- **task-163 final `a42244a1` 已验收**：B13 R28–R36 探针 54/54（累计 **84/84**）；R37–R40 = docs-only 收尾审计/终稿（**非 verify/非 independent/非 clean 判定**）。
-- **B13 终稿计数**：tests **1932→1963**；miscompile **25→56**；探针 **31 目录**；矩阵 **129**；borrow 179；R-12 11/11；**A65–A68 FIXED**；**C12 CLOSED/UNVERIFIED 0**；evidence 129/1967/6/1961/1963。
-- **CI**：B13 R1–R33 success（R9 att2；att1 P-18 候选保留）；R34/R36 success；R35 att1 Windows infra failure 保留 + 免费 rerun att2 success；R37–R40 docs-only skip。
-- **B13 clean 0/40 保留**（全期锁 busy；终稿全量门 PASS 仅终稿门证据、不追溯 clean）。task-166 `770cf09d` 终稿门 GATE_EXIT=0/901s（contract-all 0/1/5；contract-bi 0/0/2；manual-qemu 8/8）。
-- 体量：本轮已裁 AGENTS≤14KB、HANDOFF≤8KB、manifest≤30KB；历史留 19/台账。
+## 当前阶段（B18）
+- **B18 R1–R40**（2026-12-29；用户 21:53 / D423：每 40 轮由 Lead 重新派 AI；D431 派 `b18-mainline`）。
+- 最新：R1（批 128；Vec 排序 + 二分查找 + 查找/位置 + 排序后去重）→ `b18-r1-vec-sort-search-opt-levels-2026-12-29.md`；`miscompile_probes` →145；tests →2071；矩阵 summary r199/批 128；P-493；21 §728。
+- **B17 40/40 收口 `cfc68bc3`**（D430）：38 批测轮（批 90–127）+ R35 P-462 修复 + R40 终稿；39 探针目录/349 `.man`；tests 2070；miscompile 144/144；clean 0/40。**B17 文件/终稿不改**；CI 回填只在 B18 台账/状态记。
+- **B17 CI 回填（B18-R1 读数 00:39–00:46）**：R30/R32–R35 → 5 轮新 success（R31 已计入 28；含 R35 P-462 修复 run 4/4）→ **B17 success 33 轮**（R1、R3、R5–R35）；att1 failure 保留 R11/R12/R22；in_progress 4 轮：R36–R39；B17 未全绿 → 不称 clean。
+- **P-462**：B17-R35 已修 l-mir + V1–V7 回归（`c2f4d960`）；**FIXED（限定；D434：task-175 verify + task-176 accepted；不关 P-462/IR-83）**；未关 IR-83、未 waiver、未新开 IR/P0；B18 本轮复跑 V1–V7 1 passed。
+- **GL-04c M1**：§9-2 QEMU 单核/§9-4 asm 已落；**§9-7 verify + independent + 全量门 + CI 4/4 未完成 → M1 未达退出**；不关闭 GL-04c；SL-2 一般 borrow（P-384）待 Lead；不碰 M2/多核。
+- **锁**：`ai-write.lock` 存在（旧句柄被占；D407 不回收）→ **全量门未跑**；B14 0/40、B15 0/40、B16 0/6、B17 0/40、B18 0/1；不称 clean。
 
 ## 门况（不变）
-- **Gate-L NOT_PASSED**；Gate-E BLOCKED_BY_GATE_L；Gate-S BLOCKED_BY_GATE_E；**1.0 未完成**；无 Release/tag。
-- **GL-05/06/07=1/3（仅 GL-07 CLOSED，F1 限定，D385/D386）**；**GL-05/06 0/2 未关**；GL-04a、GL-04c 未完成。
-- **GAP-03 2 / GAP-07 / GAP-25 / FP 2 / FP-STRUCT 1 / FN-DIFF 3 仍开**；**IR-83 [P0] OPEN**；P0 不 waiver；L2；不宣称安全。
-- **GL-04c M1**：设计 v2 `eefb0cbb` 已批准；**进行中（§9-2 QEMU 单核 4 O ✅ R7、§9-4 asm ✅ R8；仅剩 §9-7 verify+independent+全量门+CI 4/4）**；不自动关闭 GL-04c；不新开 IR/P0。
-- **GL-01 glibc 边界（D398/D402/D403，待用户确认）**：**lanc 本体=musl static-pie，无 glibc 动态依赖**；**完整工具链最低 glibc ≥2.38**（libstdc++.so.6 2.38/2.36、libgcc_s 2.35）；**Rocky 9.9：lanc/安装/rpm/回滚可运行；完整工具链（doctor/--run）不支持；整体不通过**；Ubuntu 24.04（deb 32/0/2）、Fedora 43（strict air-gap 62/0/3）通过；Rocky 10 当前 bundle 未复测（旧 F-04 33/0/1 旧证据保留不当当前已验）；Debian 12 镜像占位；旧 lanc≥2.39 历史化。**GL-01 未关；GL-10 未过**。
-- **EFI/UEFI**：仅可行性（app-level OVMF 已有；kernel loader stub 未实现；task-122 未做；物理 UEFI ENV/用户）。**Windows clean VM/UAC、真机、外部审计、发布、Gitee 付费=用户项**。
-- **DAP**：task-148 历史 flaky 候选（att1 fail→免费 att2 success；根因未证；att1 保留；task-153 加固已完成 R10；不称 clean）。
+- Gate-L NOT_PASSED；Gate-E BLOCKED_BY_GATE_L；Gate-S BLOCKED_BY_GATE_E；1.0 未完成；无 Release/tag。
+- GL-05/06/07 = 1/3（仅 GL-07 CLOSED F1）；GL-05/06 0/2；GL-04a/GL-04c 未完成。
+- GAP-03 2 / GAP-07 / GAP-25 / FP 2 / FP-STRUCT 1 / FN-DIFF 3 仍开；IR-83 [P0] OPEN；P0 不 waiver；L2；不称安全/多核。
+- GL-01 glibc 边界（D398/D402/D403 待用户）：lanc=musl static-pie；完整工具链最低 glibc ≥2.38；Rocky 9.9 整体不通过；Rocky 10.3 当前 bundle PASS；D398 待用户；GL-01 未关；GL-10 未过。
+- EFI/UEFI 仅可行性；Windows clean VM/UAC、真机、外部审计、发布、Gitee 付费 = 用户项。
 
-## 下一步 / 待用户
-1. **B17 继续（R36+）**：回填 CI（R22 att2、R26–R35）；锁窗口全量门；GL-11j 批 124+；Lead 独立复核 P-462；Lead verify（§9-7）。
-2. **D398 待用户确认**：接受“完整工具链 glibc≥2.38 / Rocky9 整体不通过”边界，还是另做旧 glibc LLVM 工具链（后续可选；不现在做）。
-3. **D398 待用户**；B15 不自行停。
-4. 后续 Gate-L core 队列（不自动启动）：**GL-11j 批（GAP-25 余项）→ GAP-07/GL-04d → GL-04c M1（task-147，先 3 spikes）→ GL-11j**；GAP-03 余项、GL-04a/GL-04c 收尾；GL-05/06 0/2；GL-01/GL-10 缺口；COMMON-01 外部用户。
-5. **wake-up**：B17 35/40（tests 2066；miscompile 140/140）；B13 自停/clean 0/40；D398 待定；无付费；未发布。
+## 下一步（B18-R2+）
+1. 继续 **GL-11j/GAP-25 批 129+**（每轮 9 形×4 O 级、`b18rN/`、`b18_rN_*`、矩阵/evidence/台账/报告/P/21/17/三环/状态）。
+2. 每轮回填 CI（B17 R35–R39；B18 runs）；每 5–10 轮阶段盘点/全量 `miscompile_probes`；锁窗口全量门。
+3. P-462 等 Lead/独立复核；§9-7 verify（Lead）；SL-2 待 Lead；不关 GL-04c、不关 IR-83。
+4. **B18 40/40 后停手报 Lead（不自行开 B19）**；新 P0 候选/用户项/真阻塞 → 停报 Lead。
+5. D398 待用户；不发布、不 tag、无付费、P0 不 waiver、L2、不预判 v57、不称安全/多核/1.0/Gate-L/M1 完成。
 
 ## 成本
-- **无付费**；公开仓/本地/$0；无支付方式、$0 预算、无欠款（D367）；docs/state `[skip ci]`；code/fix 不 skip；无 Release/tag；Gitee 无付费操作。
-- 历史/决策：`设计文档/19`（D407 最新）、`docs/l9.5/b13-final-2026-12-27.md`、B13 台账、git；瘦身副本 `Man大文件\token-slim-2026-12-27\`。
+- 无付费；公开仓标准 runner / 本地 / $0（D367）；docs/state-only `[skip ci]`；code/fix 不 skip；每轮单次推送；无 Release/tag；只推 main。
+- 历史/决策：`设计文档/19`（Lead 追加；B18 不改）、B18 台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b18.md`、B17 终稿 `docs/l9.5/b17-final-2026-12-29.md`、git。

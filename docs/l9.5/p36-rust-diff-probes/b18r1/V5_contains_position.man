@@ -1,0 +1,21 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 10i64)
+    vec_push(v, 20i64)
+    vec_push(v, 30i64)
+    vec_push(v, 20i64)
+    let p: i64 = vec_position(v, 20i64)
+    let q: i64 = vec_position(v, 99i64)
+    let mut score: i64 = 0i64
+    if vec_contains(v, 30i64) {
+        score = score + 100i64
+    }
+    if vec_contains(v, 31i64) {
+        score = score + 50i64
+    }
+    return score + p * 10i64 + (q + 2i64)
+}

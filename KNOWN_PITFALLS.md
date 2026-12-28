@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-493（B18-R1，GAP-25/GL-11j 批 128：Vec 排序 + 二分查找 + 查找/位置 + 排序后去重 4 O 级；B18 1/40）
+- **报告** `docs/l9.5/b18-r1-vec-sort-search-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b18r1/`（9 `.man` + README）；新 `miscompile_probes::b18_r1_vec_sort_search_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：V1→15；V2→6；V3→30；V4→11；V5→111；V6→30；V7→115；V8→33；V9→34。
+- **可用**：`vec_sort(v)`（i64 升序、原地）；`vec_binary_search(v, x)` → 下标或 **-1**；`vec_position(v, x)` → 首个匹配下标或 -1；`vec_contains(v, x)` → bool；`vec_reverse(v)`；`usize` 循环变量与 `vec_len(v)` 比较 + `v[i]` 下标；`while` 内 `vec_push` 去重。
+- **注意**：`vec_binary_search` 要求升序（先 `vec_sort`）；`vec_position` 线性首匹配（未排序也可）；未命中 -1；负数排序正确、重复保留。
+- **矩阵**：JSON `summary.r199` + MD `批 128`；行数 129 不变；`miscompile_probes` **145/145**（144→145）；tests 2070→**2071**；evidence OK（131/2075/6/2069/2071）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 00:39–00:46）**：**B17 回填**：R30 `d02539e2`、R31 `644de459`、R32 `e4f2c1e1`、R33 `0b28e5a9`、R34 `2e1356b9` → **4/4 success** → B17 success 28→**32 轮**（R1、R3、R5–R34）；att1 failure 保留 R11/R12/R22；**in_progress 5 轮** R35 `c2f4d960`（P-462 修复）、R36 `edcb1681`、R37 `69d99147`、R38 `26bbf7df`、R39 `dce7c77c`；B17 未全绿 → 不称 clean；B18-R1 提交后 queued。B16 6/6 success；B15 success 33 轮。
+- **B18 进度**：**B18 1/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r1/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r1-vec-sort-search-opt-levels-2026-12-29.md`、B18 台账 R1、P-493、21 §728。
+
 ## P-492（B17-R40 终稿，2026-12-29：**B17 40/40 收口**；GL-11j 批 90–127 + P-462 修复；停手交 Lead、不自动开 B18）
 - **终稿** `docs/l9.5/b17-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b17.md`（R1–R40）。
 - **B17 实绩**：R1–R40（38 批测轮 批 90–127 + R35 P-462 修复 + R40 终稿）；探针 **39 入套件目录 / 349 `.man` + 39 README**（b17r1–b17r34、b17r35-p462 7、b17r36–b17r39）+ 归档 b17r9-defect（2）；`miscompile_probes` 105→**144/144**（+39 个 b17 `#[test]`）；tests 2031→**2070**；矩阵 summary 数字键 125→**163**（r161–r198）/MD 批 72→**110**（批 90–127）；行 **129 不变**；evidence 131/2074/6/2068/2070；P-454…P-491 + P-492；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。

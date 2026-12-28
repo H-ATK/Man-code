@@ -1,3 +1,5 @@
+> **▶ B18 进行中（2026-12-29；Lead D431 派 DSH subagent `b18-mainline` 为唯一 core writer；接 B17 40/40）：B18 1/40（R1 批 128 Vec 排序 + 二分查找 + 查找/位置 + 排序后去重；tests 2071；miscompile 145/145；探针 40 目录/358 `.man`）；B17 40/40 收口 `cfc68bc3`（clean 0/40）；B17 CI 回填 R30/R32–R35 → 5 轮新 success（R31 已计入）（B17 success 33 轮）、R36–R39 in_progress；B18 40/40 后停手报 Lead（不自行开 B19）；无付费；不称 clean。**
+>
 > **▶ D431（00:32）：B17 40/40 终稿 `cfc68bc3` 已验收并收口（D430；clean 0/40；tests 2070；miscompile 144/144；CI 28 success/9 in_progress；P-462 修复 R35 待独立复核）；Lead 已派新 AI `b18-mainline`（DSH subagent；deepseek-official；无付费）开 B18 R1–R40（GL-11j/GAP-25 批 128+）；B17 停手、唯一 core writer；B18 40/40 后停手报 Lead；自动检查已删；watcher goal paused；无付费。**
 >
 > **▶ Lead D429（00:00）：P-462 定级 = GAP-25/GL-11j P1 codegen bug（必修；非新 IR/P0；不关 IR-83；不 waiver）。** `v[s.n]`/`v[tt.0]` 裸字段作 Vec 下标 → clang invalid IR；目标修 l-mir（B17 R35+ 或 B18 第一优先；带 V1–V7 回归；修前缺陷探针不入套件）。B17 已 40/40 收口（D430）；B18 已派 `b18-mainline`（D431）。
@@ -6,8 +8,7 @@
 >
 > **▶ 用户 21:53（D423）：B17 40/40 后主线停手、不自动开 B18；Lead 派新 AI 接 B18 40 轮。** B17 继续推完即可；B16 6/40 暂停；B15 40/40 收口。
 >
-> **▶ 已恢复（2026-12-28 11:54 用户：“主线ai去跑主线了。能并行的直接开。”；D416）**：解除 09:00 高峰暂停；主线（外部 core writer）已去跑主线（11:54 HEAD 15324e4e；B14 R1 未落）；Lead 并行：task-170 verify（Ubuntu strict air-gap/Debian）、task-171 docs（GL-01 Rocky10 同步）、task-172 independent（D398 证据/选项）；**goal 仍 paused（系统不允许模型自恢复；需用户在 goal 恢复）**；不代写 core；无付费。
-> **▶ B15 进行中（2026-12-29；D413 连续制；B14 40/40 已收口 → B15 R1 起；goal active；不自行 complete goal）：** B17 40/40 收口（停手交 Lead、不自动开 B18；B16 6/40 暂停；B15 收口）。B15 R1–R40 收口（`b15-final-2026-12-29.md`；tests 2025；探针 31 目录/277 `.man`）；**B16-R1–R6 批 84–89（b16r1–r6/）；B17-R1–R40（b17r1–r34/ + b17r35-p462/ + b17r36–r39/；144/144）**；M1 未达退出；不关闭 GL-04c；**D423：B17 40/40 后停手、不自动开 B18**；**⚠ P-462（D429 P1 codegen bug）：`v[s.n]`/`v[tt.0]` 裸字段作 Vec 下标 → clang invalid IR；B17-R35 已修 l-mir+V1–V7（未关 IR-83/未 waiver；待独立复核）**；**CI 补记：B16 6/6 success + B17-R1/R3/R5/R6/R7/R8/R9/R10/R13–R21/R23 success + B17-R11/R12/R22 att2（att1 保留：R11 manc audit P-18；R12 QEMU choco；R22 lanc cli ETXTBSY 测试竞态）B15-R25–27 att1 QEMU choco failure 保留→att2 success；B17-R30/R32–R39 in_progress；**B14：tests 1992；miscompile 68/68；矩阵 129；BI sha `58cd568f…`；M1 非竞争/单线程/x86_64 SL/OC 全条已落（含 call_once/once_get）；未落 SL-2 一般 borrow、性能数字；**锁 busy → 全量门未跑；不称 clean；B14 0/40、B15 0/40、B16 0/6、B17 0/40**；**CI 旧账：B15 success 33 轮（R25–R27 att1 QEMU choco failure 保留→att2）；R10–R14/R35主 failure 保留**；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28/B11 6/B12 1 停；B9 clean 36/40；IR-83 OPEN；GL-07 F1；GL-04a/GL-04c 未完成；Gate-L NOT_PASSED；1.0 未完成；D398 待用户；无付费。
+> **▶ 历史：** B15 40/40 收口；B16 6/40 暂停；**B17 40/40 收口 `cfc68bc3`**（D430；tests 2070；miscompile 144/144；39 探针目录/349 `.man`；CI 33 success/4 in_progress；clean 0/40）；P-462：B17-R35 已修 l-mir+V1–V7（`c2f4d960`；**FIXED（限定；D434：task-175 verify + task-176 accepted；不关 P-462/IR-83）**；未关 IR-83/未 waiver）；GL-04c M1 未达退出；锁 busy → B14/B15/B16/B17 全量门未跑、clean 0。
 >
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-28 精简版）
 
