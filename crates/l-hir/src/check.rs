@@ -46,6 +46,7 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
         place_ctx: false,
         guard_depth: 0,
         locked_locals: Vec::new(),
+        cs_depth: 0,
     };
 
     // 先记下所有函数签名（调用点要查）
@@ -225,6 +226,8 @@ struct Checker<'a> {
     guard_depth: usize,
     /// GL-04c M1（B14-R23；SL-2）：已被 `spin_lock(&l)` 锁定的本地 lock id（guard 存活期间不可再被使用/移动/借用；块结束恢复）
     locked_locals: Vec<u32>,
+    /// GL-04c M1（B14-R30；SL-6/OC-4）：当前存活的 CriticalSection 令牌数（`let cs: CriticalSection = critical_section_enter()` → 块结束；CS 期间禁 spin_lock/call_once）
+    cs_depth: usize,
 }
 
 impl Checker<'_> {
@@ -258,6 +261,7 @@ impl Checker<'_> {
         // GL-04c M1（B14-R23）：每个函数独立——guard 深度与已锁定本地重置
         self.guard_depth = 0;
         self.locked_locals.clear();
+        self.cs_depth = 0;
         self.in_user_domain = f.is_user_domain;
         self.current_fn_span = f.span;
         // 规划 D40 / P0-15：`asm!` 要求 unsafe 上下文。
@@ -318,6 +322,7 @@ impl Checker<'_> {
         // GL-04c M1（B14-R19）：guard 存活按块计——进入块保存，离开块恢复（guard 作用域 = 所在块）
         let saved_guard = self.guard_depth;
         let saved_locked = self.locked_locals.len();
+        let saved_cs = self.cs_depth;
         for stmt in &mut block.stmts {
             self.check_stmt(stmt);
         }
@@ -326,6 +331,7 @@ impl Checker<'_> {
         }
         self.guard_depth = saved_guard;
         self.locked_locals.truncate(saved_locked);
+        self.cs_depth = saved_cs;
     }
 
     fn check_stmt(&mut self, stmt: &mut HirStmt) {
@@ -512,6 +518,10 @@ impl Checker<'_> {
                 // GL-04c M1（B14-R19；SL-3）：`let [mut] g = ... SpinGuard<T>` → 记录 guard 存活（到本块结束）
                 if matches!(self.types.data(final_ty), TyData::SpinGuard(_)) {
                     self.guard_depth += 1;
+                }
+                // GL-04c M1（B14-R30；SL-6/OC-4）：CS 令牌存活（到本块结束）→ CS 期间禁 spin_lock/call_once
+                if self.types.contains_critical_section(final_ty) {
+                    self.cs_depth += 1;
                 }
             }
 
@@ -1097,6 +1107,20 @@ impl Checker<'_> {
                         )
                         .with_help(
                             "guard 作用域内只做 `*g` 读/写与局部运算；调用/分配/加锁放到 guard 作用域之外（例如独立函数返回后）",
+                        ),
+                    );
+                    return None;
+                }
+                // GL-04c M1（B14-R30；SL-6/OC-4）：CriticalSection 令牌存活期间禁止 spin_lock/call_once（CS↔SpinLock 不嵌套）
+                if self.cs_depth > 0 && matches!(callee, Callee::SpinLock | Callee::CallOnce) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            expr.span,
+                            "CriticalSection 令牌存活期间禁止 `spin_lock`/`call_once`（CS↔SpinLock 不嵌套；SL-6/OC-4）",
+                        )
+                        .with_help(
+                            "先让 CS 令牌离开作用域（drop）再 spin_lock/call_once；guard 存活期也禁 critical_section_enter（SL-3）",
                         ),
                     );
                     return None;

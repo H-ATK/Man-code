@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-396（B14-R30，task-147 GL-04c M1 第十四刀：CS↔SpinLock 不嵌套（SL-6/OC-4）；代码轮；B14 30/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b14-r30-gl04c-m1-cs-spinlock-nesting-2026-12-28.md`。
+- **改动**：`l-hir/check.rs` 新 `Checker.cs_depth`（`HirStmt::Let` 的 `final_ty` `contains_critical_section` → `cs_depth += 1`；`check_block` 保存/恢复；`check_fn` 重置）；`HirExprKind::Call` 顶部：`cs_depth > 0 && matches!(callee, Callee::SpinLock | Callee::CallOnce)` → **E-UNSUPPORTED「CriticalSection 令牌存活期间禁止 `spin_lock`/`call_once`（CS↔SpinLock 不嵌套；SL-6/OC-4）」** + help。
+- **实测**：`let cs = critical_section_enter(); spin_lock(&*L)` → 拒（CS/SL-6/OC-4）；CS 内 `call_once(&*O, init)` → 拒；guard 后 `critical_section_enter()` → 拒（SL-3，R19）；CS 单独 `--check` 过；if 块内 CS（块结束 cs_depth 恢复）后 `spin_lock(&*L)` `--check` 过（`critical_section_enter` 在 host `--run` 执行 `cli` → host 不适用，仅 `--check`）。
+- **测试**：新 `const_static::gl04c_m1_cs_spinlock_nesting`（3 负例+1 正例）；const_static **20 passed**（14 M1）；clippy 0；contract-bi PASS；tests 1984→**1985**；evidence OK（129/1989/6/1983/1985）
+- **未做（M1 仍进行中；不关闭 GL-04c）**：once_get（缺 Option 类型；待 Lead）；真竞争/多核/QEMU 实测（R29 状态机未实测；不称多核安全）；OC-5/6/7 单测；OC-3 近似/一般 borrow 边界（P-384）；`cs_depth` 仅按 let 绑定作用域（CS 转交 helper 保守）；CS 内 alloc/blocking 既有 `critical_section_effects`、ISR 内 CS 既有 E-ISR-CS；无 contention/多核/ARM。
+- CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R29 in_progress；R30 待回填；门：锁 busy → 全量门未跑；不称 clean。
+- 状态：**B14 30/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 R27–R30 CI；once_get/Option 决策；多核/QEMU 真竞争验证；OC-5/6/7；锁窗口全量门。
+- **位置/证据**：`crates/l-hir/src/check.rs`、`crates/lanc/tests/const_static.rs`、`docs/l9.5/b14-r30-gl04c-m1-cs-spinlock-nesting-2026-12-28.md`、B14 台账 R30、P-396、21 §632。
+
 ## P-395（B14-R29，task-147 GL-04c M1 第十三刀：call_once OC-2 状态机（CAS 唯一赢家/InProgress/输家自旋）；代码轮；B14 29/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b14-r29-gl04c-m1-call-once-cas-2026-12-28.md`。
 - **改动**：`l-codegen-llvm/emit.rs` `Rvalue::CallOnce` 重写：`0=Uninit / 1=InProgress / 2=Done`；`chk`: state `load atomic i32 acquire` → Done? 读 payload : `try`: state==0 → `casblk`: **`cmpxchg ptr %p, i32 0, i32 1 acq_rel acquire` 唯一赢家** → `init`: call init → store payload @+8 → `store atomic i32 2 release` → done；**输家 / st==1 → 回 chk 自旋**；标量 payload `load atomic acquire`、聚合 `fence acquire`+load（R26）；`phi` 汇合。**替换 R24 的非竞争 0→2 简化版**。

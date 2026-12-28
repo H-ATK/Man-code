@@ -1218,3 +1218,55 @@ fn gl04c_m1_isr_sl5_oc4() {
     let (ok, stderr) = compile(&["--check"], &ok_src);
     assert!(ok, "ISR 仅用原子 + unsafe reason 应 --check 通过：{stderr}");
 }
+
+// ---------------------------------------------------------------- GL-04c M1（B14-R30 第十四刀；task-147）：CS↔SpinLock 不嵌套（SL-6/OC-4）——CS 令牌存活期禁 spin_lock/call_once；guard 存活期禁 critical_section_enter（SL-3）
+/// GL-04c M1 第十四刀（B14-R30；task-147）：**CriticalSection ↔ SpinLock 不嵌套**——
+/// checker 新 `cs_depth`：`let cs: CriticalSection = critical_section_enter()` → CS 令牌存活到所在块结束；`Call` 中 `Callee::SpinLock | Callee::CallOnce` 且 `cs_depth>0` → **E-UNSUPPORTED**「CriticalSection 令牌存活期间禁止 `spin_lock`/`call_once`（CS↔SpinLock 不嵌套；SL-6/OC-4）」；`check_block` 保存/恢复 `cs_depth`；`check_fn` 重置。
+/// 反方向：guard 存活期 `critical_section_enter()` 已由 SL-3（guard 内禁调用）拒。
+/// 负例：CS 内 `spin_lock(&*L)`；CS 内 `call_once(&*O, init)`；guard 后 `critical_section_enter()`（SL-3）。
+/// 正例：CS 单独（`let cs; let _ = cs`）通过；`if` 块内 CS（块结束→cs_depth 恢复）后 `spin_lock(&*L)` 放行（仅 `--check`；`critical_section_enter` 在 host `--run` 会执行 cli→host 不适用）。
+/// 未做：CS 令牌移动/转交 helper 期间（只按绑定作用域计，保守）；CS 内 alloc/blocking 由既有 `critical_section_effects` 管；ISR 内 CS 由既有 E-ISR-CS 管；once_get（缺 Option）；不关闭 GL-04c；不称安全；不新开 IR/P0；不预判 v57。
+#[test]
+fn gl04c_m1_cs_spinlock_nesting() {
+    let hdr = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic L: SpinLock<u64> = spin_new(0u64)\nstatic O: Once<u64> = once_new()\nfn init() u64 {\n    return 7u64\n}\n";
+    let bad_cases: &[(&str, &str, &str)] = &[
+        (
+            "gl04c_m1_cs_then_spinlock.man",
+            "fn main() i64 {\n    let cs: CriticalSection = critical_section_enter()\n    let g = spin_lock(&*L)\n    let v: u64 = *g\n    let _ = cs\n    let _ = v\n    return 0i64\n}\n",
+            "SL-6/OC-4",
+        ),
+        (
+            "gl04c_m1_cs_then_call_once.man",
+            "fn main() i64 {\n    let cs: CriticalSection = critical_section_enter()\n    let a: u64 = call_once(&*O, init)\n    let _ = cs\n    let _ = a\n    return 0i64\n}\n",
+            "SL-6/OC-4",
+        ),
+        (
+            "gl04c_m1_guard_then_cs.man",
+            "fn main() i64 {\n    let g = spin_lock(&*L)\n    let cs: CriticalSection = critical_section_enter()\n    let v: u64 = *g\n    let _ = cs\n    let _ = v\n    return 0i64\n}\n",
+            "SL-3",
+        ),
+    ];
+    for (name, body, needle) in bad_cases {
+        let bad = source(name, &format!("{hdr}{body}"));
+        let (ok, stderr) = compile(&["--check"], &bad);
+        assert!(!ok, "{name} 应被 CS↔SpinLock 规则拒");
+        assert!(
+            stderr.contains("E-UNSUPPORTED") && stderr.contains(needle),
+            "{name} 应报 E-UNSUPPORTED（{needle}）：{stderr}"
+        );
+        if *needle == "SL-6/OC-4" {
+            assert!(
+                stderr.contains("CriticalSection"),
+                "{name} 应提示 CriticalSection：{stderr}"
+            );
+        }
+    }
+    // 正例：if 块内 CS（块结束 cs_depth 恢复）后 spin_lock 放行
+    let ok_src = format!(
+        "{hdr}fn main() i64 {{\n    if true {{\n        let cs: CriticalSection = critical_section_enter()\n        let _ = cs\n    }}\n    let g = spin_lock(&*L)\n    let v: u64 = *g\n    return v as i64\n}}\n"
+    );
+    let src = source("gl04c_m1_cs_block_then_spin.man", &ok_src);
+    // 注：`critical_section_enter()` 在 host `--run` 会执行 cli/恢复 IF（内核/中断特性）→ host 运行不适用；此处仅 `--check`（作用域检查）。
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(ok, "if 块内 CS 结束后的 spin_lock 应可 --check：{stderr}");
+}
