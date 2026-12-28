@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-488（B17-R36，GAP-25/GL-11j 批 124：字符串数字解析 4 O 级；B17 36/40）
+- **报告** `docs/l9.5/b17-r36-string-parse-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r36/`（9 `.man` + README）；新 `miscompile_probes::b17_r36_string_parse_opt_levels`（R35 原定批，因 D429 P-462 修复轮顺延）。
+- **实测（9 形×4 O 级；stderr 空）**：N1 `parse("123")`→123；N2 `"42"`→42；N3 `"9"`→9；N4 digit sum→15；N5 pop 反序 123→321 %100→21；N6 `parse("12")+parse("34")`→46；N7 `"100"`→100；N8 `"250"`→250；N9 `parse("42") > parse("7")`→1。
+- **可用**：`fn parse(s: &str) i64`（返回类型不写 `->`；&str 参数接受 `&s` 与字面量 `"42"`）；`string_from(s)`；`string_pop` 逐字符；char→i64 `-'0'`；位权累加 `n + d*place`；反序累加 `n*10+d`；parse 结果算术/比较。
+- **矩阵**：JSON `summary.r195` + MD `批 124`；行数 129 不变；`miscompile_probes` 140→**141/141**；tests 2066→**2067**；evidence OK（131/2071/6/2065/2067）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 00:10:22–00:11:28）**：无新完成结果——B17 success 25 轮（R1、R3、R5–R10、R11-att2、R12-att2、R13–R22、R23–R26、R28）；att1 failure 保留：R11 manc audit P-18、R12 QEMU choco、R22 lanc cli ETXTBSY（att2 success）；in_progress R27 `bf73f9d9`（52327700871；23:31 起 ~40min）、R29 `29ab6d0f`（52328803766）、R30 `d02539e2`（52329373808）、R31 `644de459`（52329864755）、R32 `e4f2c1e1`（52330426802）、R33 `0b28e5a9`（52331057272）、R34 `2e1356b9`（52331586934）、R35 `c2f4d960`（52333617145；P-462 修复）；B17-R36 queued；B17-R4 无独立 run。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/36；不称 clean。
+- 状态：**B17 36/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ P-462（D429 P1 codegen bug）**：B17-R35 已修 l-mir lower_array_index + V1–V7 回归（`c2f4d960`）；**FIXED-待独立复核**；未关 IR-83、未 waiver；全量门未跑。
+- 下一步：等 Lead/独立复核确认 P-462 修复；回填 CI（B17-R27、R29–R36）；锁窗口全量门；GL-11j 批 125+；SL-2；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r36/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r36-string-parse-opt-levels-2026-12-29.md`、B17 台账 R36、P-488、21 §723。
+
 ## P-487（B17-R34，GAP-25/GL-11j 批 123：char→i64/字符分类 4 O 级；**CI：B17-R23 success → B17 20 轮**；**待 Lead：P-462 未决**；B17 34/40）
 - **报告** `docs/l9.5/b17-r34-char-cast-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r34/`（9 `.man` + README）；新 `miscompile_probes::b17_r34_char_cast_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：C1 `'a' as i64 - 90`→7；C2 `'z'-'a'`→25；C3 `'7'-'0'`→7；C4 char 比较→2；C5 `'A' as i64`→65；C6 `'0' as i64 - 40`→8；C7 pop 求和→95；C8 数小写→5；C9 数数字→3。

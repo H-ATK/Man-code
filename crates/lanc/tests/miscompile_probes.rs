@@ -6095,3 +6095,44 @@ fn b17_r35_p462_field_index_regression() {
         cases.len()
     );
 }
+
+/// B17-R36（B17 第三十六轮；GAP-25/GL-11j 错编译检测体系化（批 124；字符串数字解析 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r36；exit code=返回值低 8 位）：
+/// N1 `parse("123")`→**123**；N2 `"42"`→**42**；N3 `"9"`→**9**；N4 digit sum→**15**；
+/// N5 pop 反序 123→321 %100→**21**；N6 `parse("12")+parse("34")`→**46**；N7 `"100"`→**100**；
+/// N8 `"250"`→**250**；N9 `parse("42") > parse("7")`→**1**。
+/// 记录：`fn parse(s: &str) i64`（返回类型不写 `->`；&str 参数接受 `&s` 与字面量）；string_from(&str)、string_pop、
+/// char→i64 `-'0'`、位权累加/反序累加、parse 结果算术/比较可用。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r36_string_parse_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r36/N1_parse123.man", 123),
+        ("b17r36/N2_parse42.man", 42),
+        ("b17r36/N3_parse9.man", 9),
+        ("b17r36/N4_digit_sum.man", 15),
+        ("b17r36/N5_reverse.man", 21),
+        ("b17r36/N6_sum_parsed.man", 46),
+        ("b17r36/N7_parse100.man", 100),
+        ("b17r36/N8_parse250.man", 250),
+        ("b17r36/N9_compare.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：字符串数字解析运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH124_STRING_PARSE cases={} opt_levels=4",
+        cases.len()
+    );
+}

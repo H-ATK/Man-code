@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn parse(s: &str) i64 {
+    let mut t: String = string_from(s)
+    let mut n: i64 = 0i64
+    let mut place: i64 = 1i64
+    while string_len(t) > 0usize {
+        let c: char = string_pop(t)
+        n = n + (c as i64 - '0' as i64) * place
+        place = place * 10i64
+    }
+    return n
+}
+fn main() i64 {
+    let x: i64 = parse("250")
+    return x
+}

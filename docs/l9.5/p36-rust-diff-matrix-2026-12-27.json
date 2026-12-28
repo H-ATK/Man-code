@@ -866,6 +866,10 @@
     "r194": [
       "**B17-R34（R194；GAP-25/GL-11j 批 123：char→i64 转换 + 字符分类 4 O 级）**：C1 `'a' as i64 - 90`→**7**；C2 `'z'-\\'a'`→**25**；C3 `'7'-\\'0'`→**7**；C4 char 比较→**2**；C5 `'A' as i64`→**65**；C6 `'0' as i64 - 40`→**8**；C7 pop 求和→**95**；C8 数小写→**5**；C9 数数字→**3**（9 形×4 O 级、stderr 空）；记录：`char as i64`、char 比较、string_pop 循环内字符分类、数字字符转值可用；限制：`i64 as char` → E-CAST-INVALID（as 允许整数→整数/整数→浮点/浮点→浮点/指针→整数/指针→指针/bool,char→整数；无整数→char）",
       "新 `miscompile_probes::b17_r34_char_cast_opt_levels`；`miscompile_probes` 138→**139/139**；探针 `b17r34/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2064→**2065**；矩阵 129 行不变"
+    ],
+    "r195": [
+      "**B17-R36（R195；GAP-25/GL-11j 批 124：字符串数字解析 4 O 级）**：N1 `parse(\"123\")`→**123**；N2 `\"42\"`→**42**；N3 `\"9\"`→**9**；N4 digit sum→**15**；N5 pop 反序 123→321 %100→**21**；N6 `parse(\"12\")+parse(\"34\")`→**46**；N7 `\"100\"`→**100**；N8 `\"250\"`→**250**；N9 `parse(\"42\") > parse(\"7\")`→**1**（9 形×4 O 级、stderr 空）；记录：`fn parse(s: &str) i64`（返回类型不写 `->`；&str 参数接受 `&s` 与字面量）、string_from(&str)、string_pop、char→i64 `-'0'`、位权累加/反序累加、parse 结果算术/比较可用",
+      "新 `miscompile_probes::b17_r36_string_parse_opt_levels`；`miscompile_probes` 140→**141/141**；探针 `b17r36/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2066→**2067**；矩阵 129 行不变"
     ]
   },
   "rows": [
