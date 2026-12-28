@@ -1,0 +1,14 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("")
+    let mut i: i64 = 0i64
+    while i < 4i64 {
+        string_push_char(s, 'z')
+        i = i + 1i64
+    }
+    string_truncate(s, 2u64)
+    return string_len(s) as i64
+}

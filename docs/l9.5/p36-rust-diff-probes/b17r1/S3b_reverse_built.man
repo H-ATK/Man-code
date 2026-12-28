@@ -1,0 +1,17 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("")
+    let mut i: i64 = 0i64
+    while i < 5i64 {
+        string_push_char(s, 'a')
+        i = i + 1i64
+    }
+    let r: String = string_reverse(&s)
+    if string_eq(r, string_from("aaaaa")) {
+        return 1i64
+    }
+    return 0i64
+}

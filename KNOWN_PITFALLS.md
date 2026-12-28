@@ -159,6 +159,20 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-454（B17-R1，**B17 首轮**；GAP-25/GL-11j 批 90：String 循环构建 + 变更 4 O 级；**CI：B15-R35/R37 success（B15 success 32 轮）**；**首次运行瞬态 lld-link permission denied（lanc-30152；同 R18/R34/B16-R4）重跑全过**；B17 1/40）
+- **背景**：用户 21:45“继续。先清空后台剩余的待发送目标消息。然后重新开40轮从第一轮开始继续推进度”；schedule_list=0、无 running job（无需清空）；**goal 工具拒绝模型 resume（需用户恢复）→ goal 仍 paused**；B17-R1 按用户直接指示执行。
+- **报告** `docs/l9.5/b17-r1-string-build-loops-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r1/`（9 `.man` + README）；新 `miscompile_probes::b17_r1_string_build_loops_opt_levels`；B17 台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b17.md`。
+- **实测（9 形×4 O 级；stderr 空）**：S1 循环 push_str→8；S2 循环 push_char→5；S3b reverse+eq→1；S4b eq→1；S5b truncate→2；S6b remove→3；S7b insert→5；S8b pop+eq→12；S9b 交替构建→1。
+- **可用**：循环 `string_push_str`/`string_push_char` 构建；`string_eq(a,b)`（两参均 String）；`string_reverse(&s)`（参 &str；返回 String）；`string_truncate(s,u64)`；`string_remove(s,usize)` 返回 char（须绑定）；`string_insert(s,u64,char)`；`string_pop` 返回 char（须使用）。
+- **签名/类型记录**：`string_eq` 参必须 String（&str → E-TYPE-MISMATCH）；`string_reverse` 参需 `&str`（String → E-TYPE-MISMATCH）；`string_truncate` 新长度 u64；`string_remove` 位置 u64/usize 且返回值必须使用（E-UNUSED-RESULT）；`string_insert` 位置 u64、第三参 char。
+- **⚠ 瞬态（第 3 次同路径；非错编译；不登记 FN/P0）**：首次运行 `b17_r1` 遇 `lld-link … 'Temp\lanc-30152\a.out': permission denied`；重跑 19.21s 全过；累计瞬态：R2、R18、R19-C9、R34、B16-R4、B17-R1。
+- **矩阵**：JSON `summary.r161` + MD `批 90`；行数 129 不变；`miscompile_probes` 105→**106/106**；tests 2031→**2032**；evidence OK（131/2036/6/2030/2032）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 21:49:05）**：**B15-R35 `69cf325b`、B15-R37 `2ff46224` 新 success**（B15 success 32 轮：R2–R5、R7–R9、R11–R21、R23–R27、R28–R35、R37）；failure 保留 R25/R26/R27 att1；in_progress B15-R38、B16-R1–R6；R1/R6/R10/R22/R36/R39/R40 skip。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/1；不称 clean。
+- 状态：**B17 1/40**（用户 21:45 新开 40 轮）；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI（B15-R38、B16-R1–R6、B17-R1）；锁窗口全量门；GL-11j 批 91+；SL-2；§9-7 verify；23 章同步；**goal 仍 paused（需用户恢复）**。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r1/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r1-string-build-loops-opt-levels-2026-12-29.md`、B17 台账 R1、P-454、21 §688。
+
 ## P-453（B16-R6，GAP-25/GL-11j 批 89：容器嵌套组合 4 O 级；测试/探针轮；**本轮后暂停（用户指示）**；B16 6/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b16-r6-nested-containers-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b16r6/`（9 `.man` + README）；新 `miscompile_probes::b16_r6_nested_containers_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：V1 `Vec<Option<i64>>`→10；V2 `Option<Vec<i64>>`→20；V3 `Vec<(i64,i64)>`→10；V4 `Option<(i64,i64)>`→25；V7 `Result<Vec<i64>,i64>`→1；W2 `Result<(i64,i64),i64>`→23；W3 `Vec<Option<i64>>` pop→10；W4 `Vec<Result<i64,i64>>`→105；W5 `Option<Vec<(i64,i64)>>`→15。

@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("")
+    let mut i: i64 = 0i64
+    while i < 6i64 {
+        if i % 2i64 == 0i64 {
+            string_push_char(s, '0')
+        } else {
+            string_push_char(s, '1')
+        }
+        i = i + 1i64
+    }
+    if string_eq(s, string_from("010101")) {
+        return 1i64
+    }
+    return 0i64
+}

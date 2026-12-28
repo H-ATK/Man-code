@@ -1,0 +1,16 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("")
+    let mut i: i64 = 0i64
+    while i < 3i64 {
+        string_push_str(s, "ab")
+        i = i + 1i64
+    }
+    if string_eq(s, string_from("ababab")) {
+        return 1i64
+    }
+    return 0i64
+}

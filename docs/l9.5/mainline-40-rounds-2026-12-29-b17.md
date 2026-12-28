@@ -1,0 +1,17 @@
+# 主线 40 轮台账 —— B17（2026-12-29 起；用户 21:45：“继续…重新开40轮从第一轮开始继续推进度”）
+
+> B17 R1 起（新批首轮；GAP-25/GL-11j 批 90 起）。B16 6/40（R1–R6 后暂停）；B15 终稿 `b15-final-2026-12-29.md`；B14 终稿 `b14-final-2026-12-29.md`；B13 终稿 `b13-final-2026-12-27.md`。当前值只认 `status/manifest.json` + `HANDOFF.md`。**goal 工具拒绝模型 resume（需用户恢复）；本轮 B17-R1 按用户直接指示执行；goal 仍 paused。**
+
+| 轮次 | 日期 | 主题/结论 | 计数（tests / miscompile / evidence / 门-CI） | 报告/探针 |
+|---|---|---|---|---|
+| B17-R1 | 2026-12-29 | **GAP-25/GL-11j 批 90：String 循环构建 + 变更 4 O 级**：`b17-r1-string-build-loops-opt-levels-2026-12-29.md`——新探针 `b17r1/`（9 `.man` + README）+ 新 `miscompile_probes::b17_r1_string_build_loops_opt_levels`：S1→8；S2→5；S3b→1；S4b→1；S5b→2；S6b→3；S7b→5；S8b→12；S9b→1（9 形×4 O 级、stderr 空）；记录：string_eq 参须 String；string_reverse 参需 &str；string_truncate u64；string_remove 返回 char（须绑定）；string_insert 位置 u64；首次运行瞬态 lld-link permission denied（lanc-30152；同 R18/R34/R4）重跑全过；矩阵 JSON `summary.r161` + MD 批 90；行数 129 不变；`miscompile_probes` 105→**106/106**；tests 2031→**2032**；evidence OK（131/2036/6/2030/2032）；clippy 0；contract-bi PASS；**CI：B15-R35/R37 新 success（B15 success 32 轮）；R38、B16-R1–R6 in_progress**；锁 busy 全量门未跑；B17 1/40 | miscompile 106/106；clippy 0；tests 2032；evidence 131/2036/6/2030/2032；borrow 179；矩阵 129；R-12 11/11 | **CI：B15-R35/R37 新 success（B15 success 32 轮）；R25/R26/R27 att1 failure 保留；B15-R38、B16-R1–R6 in_progress**；全量门未跑 | `b17-r1-string-build-loops-opt-levels-2026-12-29.md`；`b17r1/` |
+
+## B17-R1（2026-12-29，B17 首轮；GAP-25/GL-11j 批 90：String 循环构建 + 变更 4 O 级；**CI：B15-R35/R37 success**；瞬态 lld-link）
+- 报告 `b17-r1-string-build-loops-opt-levels-2026-12-29.md`；探针 `b17r1/`（9 `.man` + README）；新 `miscompile_probes::b17_r1_string_build_loops_opt_levels`（9 形：8/5/1/1/2/3/5/12/1；4 O 级 stderr 空）。
+- 可用：循环 push_str/push_char 构建；string_eq（String）；string_reverse(&s)（&str→String）；string_truncate(s,u64)；string_remove(s,usize) 返回 char；string_insert(s,u64,char)；string_pop 返回 char。
+- **瞬态**：首次运行 lld-link permission denied（`lanc-30152`；同 R18/R34/B16-R4）→ 重跑 19.21s 全过；非错编译；不登记 FN/P0。
+- **CI**：**B15-R35 `69cf325b`、B15-R37 `2ff46224` → success**（**B15 success 32 轮**：R2–R5、R7–R9、R11–R21、R23–R27、R28–R35、R37）；B15-R38、B16-R1–R6 in_progress。
+- 矩阵 JSON r161 + MD 批90；行数 129 不变；`miscompile_probes` 105→**106/106**；tests **2032**；evidence OK（131/2036/6/2030/2032）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- 状态：**B17 1/40**（用户 21:45 指示新开 40 轮）；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **后台待发送消息**：schedule_list 0 / job_list 无 running（无需清空）。
+- 下一步（B17-R2+）：回填 CI；锁窗口全量门；GL-11j 批 91+；SL-2（待 Lead）；§9-7 verify；23 章同步；**goal 仍 paused（工具拒绝模型 resume）**。

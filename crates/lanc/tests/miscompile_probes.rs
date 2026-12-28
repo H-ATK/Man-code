@@ -4704,3 +4704,42 @@ fn b16_r6_nested_containers_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R1（B17 首轮；GAP-25/GL-11j 错编译检测体系化（批 90；String 循环构建 + 变更 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r1；exit code=返回值低 8 位）：
+/// S1 循环 push_str→**8**；S2 循环 push_char→**5**；S3b reverse+eq→**1**；S4b eq→**1**；S5b truncate→**2**；
+/// S6b remove→**3**；S7b insert→**5**；S8b pop+eq→**12**；S9b 交替构建→**1**。
+/// 记录：string_eq 参须 String；string_reverse 参需 &str；string_truncate u64；string_remove 返回 char（须绑定）；string_insert 位置 u64。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r1_string_build_loops_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r1/S1_loop_pushstr.man", 8),
+        ("b17r1/S2_loop_pushchar.man", 5),
+        ("b17r1/S3b_reverse_built.man", 1),
+        ("b17r1/S4b_eq_built.man", 1),
+        ("b17r1/S5b_truncate_built.man", 2),
+        ("b17r1/S6b_remove_built.man", 3),
+        ("b17r1/S7b_insert_built.man", 5),
+        ("b17r1/S8b_pop_built.man", 12),
+        ("b17r1/S9b_alternate_build.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：String 循环构建运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH90_STRING_BUILD cases={} opt_levels=4",
+        cases.len()
+    );
+}
