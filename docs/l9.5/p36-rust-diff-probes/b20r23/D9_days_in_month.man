@@ -1,0 +1,22 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn dim(y: i64, m: i64) i64 {
+    let md: [i64; 12] = [31i64, 28i64, 31i64, 30i64, 31i64, 30i64, 31i64, 31i64, 30i64, 31i64, 30i64, 31i64]
+    if m == 2i64 {
+        if y % 4i64 == 0i64 && y % 100i64 != 0i64 {
+            return 29i64
+        }
+        if y % 400i64 == 0i64 {
+            return 29i64
+        }
+    }
+    return md[(m - 1i64) as usize]
+}
+fn main() i64 {
+    let a: i64 = dim(2024i64, 2i64)
+    let b: i64 = dim(2023i64, 2i64)
+    let c: i64 = dim(2024i64, 4i64)
+    return (a * 100i64 + b * 10i64 + c) % 256i64
+}

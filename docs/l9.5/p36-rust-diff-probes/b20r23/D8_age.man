@@ -1,0 +1,16 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn age(by: i64, bm: i64, bd: i64, ty: i64, tm: i64, td: i64) i64 {
+    let mut a: i64 = ty - by
+    if tm < bm || (tm == bm && td < bd) {
+        a = a - 1i64
+    }
+    return a
+}
+fn main() i64 {
+    let a: i64 = age(1990i64, 5i64, 15i64, 2025i64, 12i64, 29i64)
+    let b: i64 = age(2000i64, 12i64, 31i64, 2025i64, 12i64, 29i64)
+    return (a * 10i64 + b) % 256i64
+}

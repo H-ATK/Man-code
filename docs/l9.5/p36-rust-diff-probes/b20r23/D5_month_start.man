@@ -1,0 +1,32 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn dow(y: i64, m: i64, d: i64) i64 {
+    let t: [i64; 12] = [0i64, 3i64, 2i64, 5i64, 0i64, 3i64, 5i64, 1i64, 4i64, 6i64, 2i64, 4i64]
+    let mut yy: i64 = y
+    if m < 3i64 {
+        yy = yy - 1i64
+    }
+    return (yy + yy / 4i64 - yy / 100i64 + yy / 400i64 + t[(m - 1i64) as usize] + d) % 7i64
+}
+
+fn dim(y: i64, m: i64) i64 {
+    let md: [i64; 12] = [31i64, 28i64, 31i64, 30i64, 31i64, 30i64, 31i64, 31i64, 30i64, 31i64, 30i64, 31i64]
+    if m == 2i64 {
+        if y % 4i64 == 0i64 && y % 100i64 != 0i64 {
+            return 29i64
+        }
+        if y % 400i64 == 0i64 {
+            return 29i64
+        }
+    }
+    return md[(m - 1i64) as usize]
+}
+
+fn main() i64 {
+    let days: i64 = dim(2024i64, 2i64)
+    let w: i64 = dow(2024i64, 2i64, 1i64)
+    return (days * 10i64 + w) % 256i64
+}

@@ -10087,3 +10087,40 @@ fn b20_r22_data_aggregation_reports_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R23（B20 第二十三轮；GAP-25/GL-11j 错编译检测体系化（批 228；日期与日历 II（闰年/星期几/日期差/年内第几天/月历起始/第 100 天/次日/年龄/月份天数） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r23；exit code=返回值低 8 位）：
+/// D1 `闰年 [1900,2000,2024,2100] → 2000/2024 是（2 个）、4 年 → 24`→**24**；D2 `Sakamoto：2025-01-01→三(3)、2024-02-29→四(4)、2000-01-01→六(6) → 346%256=90`→**90**；D3 `日期差：2024-01-01→03-01 为 60 天（闰）、2023 为 59 天 → 659%256=147`→**147**；D4 `年内第几天：2024-03-01→61、2023-03-01→60 → 670%256=158`→**158**；D5 `2024 年 2 月：29 天、1 日周四(4) → 294%256=38`→**38**；D6 `2024 年第 100 天 = 4-9、周二(2) → 100*10+2=1002%256=234`→**234**；D7 `次日：2024-02-28→29、2023-02-28→03-01、2024-12-31→01-01 → 日 29/1/1 → 2911%256=95`→**95**；D8 `年龄（2025-12-29）：1990-05-15→35、2000-12-31→24 → 374%256=118`→**118**；D9 `月份天数：(2024,2)=29、(2023,2)=28、(2024,4)=30 → 3210%256=138`→**138**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r23_date_calendar_ii_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r23/D1_leap_year.man", 24),
+        ("b20r23/D2_day_of_week.man", 90),
+        ("b20r23/D3_date_diff.man", 147),
+        ("b20r23/D4_day_of_year.man", 158),
+        ("b20r23/D5_month_start.man", 38),
+        ("b20r23/D6_day100.man", 234),
+        ("b20r23/D7_next_day.man", 95),
+        ("b20r23/D8_age.man", 118),
+        ("b20r23/D9_days_in_month.man", 138),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：日期与日历 II运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH228_DATE_CALENDAR_II cases={} opt_levels=4",
+        cases.len()
+    );
+}
