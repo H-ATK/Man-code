@@ -582,16 +582,24 @@ fn hold() i64 {
     let g = spin_lock(&*L)
     return 0i64
 }
-fn main() i64 {
+fn read_l2() i64 {
     let g = spin_lock(&*L2)
     let v: u64 = *g
-    let a: i64 = hold()
-    let b: i64 = hold()
+    return v as i64
+}
+fn read_local() i64 {
     let l: SpinLock<u64> = spin_new(5u64)
     let gl = spin_lock(&l)
     let w: u64 = *gl
-    if w != 5u64 { return 90i64 }
-    if v != 7u64 { return 91i64 }
+    return w as i64
+}
+fn main() i64 {
+    let a: i64 = hold()
+    let b: i64 = hold()
+    let v: i64 = read_l2()
+    let w: i64 = read_local()
+    if w != 5i64 { return 90i64 }
+    if v != 7i64 { return 91i64 }
     if a != 0i64 { return 92i64 }
     if b != 0i64 { return 93i64 }
     return 0i64
@@ -682,16 +690,26 @@ fn on_panic() ! {
     loop { }
 }
 static L: SpinLock<u64> = spin_new(0u64)
-fn main() i64 {
+fn write_static() i64 {
     let mut g = spin_lock(&*L)
     *g = 9u64
     let v: u64 = *g
     if v != 9u64 { return 1i64 }
+    return 0i64
+}
+fn write_local() i64 {
     let l: SpinLock<u64> = spin_new(5u64)
     let mut gl = spin_lock(&l)
     *gl = 42u64
     let w: u64 = *gl
     if w != 42u64 { return 2i64 }
+    return 0i64
+}
+fn main() i64 {
+    let a: i64 = write_static()
+    if a != 0i64 { return 3i64 }
+    let b: i64 = write_local()
+    if b != 0i64 { return 4i64 }
     return 0i64
 }
 "#;
@@ -795,5 +813,56 @@ fn gl04c_m1_sl2_borrow_move_boundaries() {
     assert!(
         ok,
         "一般借用后移动整个本地当前也通过（v1 借用检查边界，非 SpinLock 专属）：{stderr}"
+    );
+}
+
+// ---------------------------------------------------------------- GL-04c M1（B14-R19 第六刀；task-147）：SL-3 guard 存活期间禁调用/分配/嵌套锁/CS（`let` 绑定 → 块结束；禁 Call/MethodCall，构造器除外）
+/// GL-04c M1 第六刀（B14-R19；task-147）：**SL-3 效果禁令（第一版）**——
+/// guard（`let [mut] g = ... SpinGuard<T>`）存活（到所在块结束）期间：**禁止任何调用**（`Callee::Fn`/内建/方法调用；含 `spin_lock` 嵌套、`spin_new`/`once_new`、`box_new`/`vec_*`/`string_*` 分配、`hold()` 等）→ `E-UNSUPPORTED`；构造器 `Struct(...)` 不算调用（放行）。guard 作用域内仅 `*g` 读/写、局部运算、if/比较。
+/// 覆盖：负例——guard 内调用 `hold()`；嵌套 `spin_lock(&*L)`；`box_new` 分配；`spin_new` 构造；正例——把 guard 限制在独立函数内（`read_l2`/`write_static`/`write_local`），函数外调用；if 块内 guard（块结束→guard 死）后调用放行（若语法允许）。
+/// 未实现：SL-2 强制（已知缺口 P-384）、SL-6 重入、call_once/once_get、ISR/CS、blocking-effect、#[no_alloc]。不关闭 GL-04c；不称安全；不新开 IR/P0；不预判 v57。
+#[test]
+fn gl04c_m1_sl3_guard_no_call() {
+    let hdr = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic L: SpinLock<u64> = spin_new(0u64)\nfn hold() i64 {\n    let g = spin_lock(&*L)\n    return 0i64\n}\n";
+    let bad_cases: &[(&str, &str, &str)] = &[
+        (
+            "gl04c_m1_sl3_call.man",
+            "fn main() i64 {\n    let g = spin_lock(&*L)\n    let r: i64 = hold()\n    return r\n}\n",
+            "hold",
+        ),
+        (
+            "gl04c_m1_sl3_nested_lock.man",
+            "fn main() i64 {\n    let g = spin_lock(&*L)\n    let g2 = spin_lock(&*L)\n    return 0i64\n}\n",
+            "spin_lock",
+        ),
+        (
+            "gl04c_m1_sl3_alloc.man",
+            "fn main() i64 {\n    let g = spin_lock(&*L)\n    let b: Box<i64> = box_new(1i64)\n    return 0i64\n}\n",
+            "box_new",
+        ),
+        (
+            "gl04c_m1_sl3_spin_new.man",
+            "fn main() i64 {\n    let g = spin_lock(&*L)\n    let x: SpinLock<u64> = spin_new(0u64)\n    return 0i64\n}\n",
+            "spin_new",
+        ),
+    ];
+    for (name, body, _needle) in bad_cases {
+        let bad = source(name, &format!("{hdr}{body}"));
+        let (ok, stderr) = compile(&["--check"], &bad);
+        assert!(!ok, "{name} 应被 SL-3 拒绝");
+        assert!(
+            stderr.contains("E-UNSUPPORTED") && stderr.contains("SL-3"),
+            "{name} 应报 E-UNSUPPORTED（SL-3）：{stderr}"
+        );
+    }
+    // 正例：guard 限制在独立函数内（调用在 guard 作用域外）；if 块内 guard（块结束→恢复）
+    let ok_src = format!(
+        "{hdr}fn use_in_block() i64 {{\n    if true {{\n        let g = spin_lock(&*L)\n        let v: u64 = *g\n        if v != 0u64 {{ return 1i64 }}\n    }}\n    let r: i64 = hold()\n    return r\n}}\nfn main() i64 {{\n    let r: i64 = use_in_block()\n    return r\n}}\n"
+    );
+    let src = source("gl04c_m1_sl3_ok.man", &ok_src);
+    let (ok, stderr) = compile(&["--run"], &src);
+    assert!(
+        ok,
+        "SL-3 正例（guard 限于函数/if 块内，块外调用）应可 --run：{stderr}"
     );
 }

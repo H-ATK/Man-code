@@ -43,6 +43,7 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
         static_muts: hir.statics.iter().map(|s| s.mutable).collect(),
         const_tys: hir.consts.iter().map(|c| c.ty).collect(),
         place_ctx: false,
+        guard_depth: 0,
     };
 
     // 先记下所有函数签名（调用点要查）
@@ -215,6 +216,8 @@ struct Checker<'a> {
     /// B5-R5（GAP-03）：**地点上下文**——`&v[i]`/`&mut v[i]`/`v[i].field`/`v[i].method()`/嵌套 `v[i][j]` 的
     /// 基/操作数允许 `Vec<S>` 非 Copy 元素（只取地点/读 Copy/借用，不按值搬出）；值位置仍 `E-UNSUPPORTED`。
     place_ctx: bool,
+    /// GL-04c M1（B14-R19；SL-3）：当前存活的 SpinGuard 数量（`let` 绑定 → 块结束；guard 内禁调用/分配/嵌套/CS）
+    guard_depth: usize,
 }
 
 impl Checker<'_> {
@@ -302,12 +305,15 @@ impl Checker<'_> {
     }
 
     fn check_block(&mut self, block: &mut HirBlock) {
+        // GL-04c M1（B14-R19）：guard 存活按块计——进入块保存，离开块恢复（guard 作用域 = 所在块）
+        let saved_guard = self.guard_depth;
         for stmt in &mut block.stmts {
             self.check_stmt(stmt);
         }
         if let Some(tail) = &mut block.tail {
             let _ = self.infer(tail, None);
         }
+        self.guard_depth = saved_guard;
     }
 
     fn check_stmt(&mut self, stmt: &mut HirStmt) {
@@ -490,6 +496,10 @@ impl Checker<'_> {
                     if expr.ty.is_none() {
                         expr.ty = Some(final_ty);
                     }
+                }
+                // GL-04c M1（B14-R19；SL-3）：`let [mut] g = ... SpinGuard<T>` → 记录 guard 存活（到本块结束）
+                if matches!(self.types.data(final_ty), TyData::SpinGuard(_)) {
+                    self.guard_depth += 1;
                 }
             }
 
@@ -1049,6 +1059,20 @@ impl Checker<'_> {
             }
 
             HirExprKind::Call { callee, args } => {
+                // GL-04c M1（B14-R19；SL-3）：SpinGuard 存活期间禁止调用（含分配/嵌套锁/CS）；构造器 `Struct` 不算调用。
+                if self.guard_depth > 0 && !matches!(callee, Callee::Struct(_)) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            expr.span,
+                            "SpinGuard 存活期间禁止调用（SL-3：guard 内禁调用/分配/嵌套锁/CS）",
+                        )
+                        .with_help(
+                            "guard 作用域内只做 `*g` 读/写与局部运算；调用/分配/加锁放到 guard 作用域之外（例如独立函数返回后）",
+                        ),
+                    );
+                    return None;
+                }
                 // 实参按"期望类型"推断，这样字面量能落位到参数/字段类型上
                 // （否则 `Point(1, 2)` 里的 1 会默认成 i32）
                 match callee {
@@ -5558,6 +5582,20 @@ impl Checker<'_> {
                 args,
                 target,
             } => {
+                // GL-04c M1（B14-R19；SL-3）：SpinGuard 存活期间禁止方法调用（同 Call 禁令）
+                if self.guard_depth > 0 {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            expr.span,
+                            "SpinGuard 存活期间禁止调用（SL-3：guard 内禁调用/分配/嵌套锁/CS）",
+                        )
+                        .with_help(
+                            "guard 作用域内只做 `*g` 读/写与局部运算；调用/分配/加锁放到 guard 作用域之外",
+                        ),
+                    );
+                    return None;
+                }
                 // D65 S2b：静态分派——按接收者的**具体类型**找 trait impl 方法。
                 // B5-R5（GAP-03）：接收者按地点上下文（`v[i].method()` 允许非 Copy 元素；`&mut self` 需基可写）。
                 let recv_ty = self.infer_place(recv);
