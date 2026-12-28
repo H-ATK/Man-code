@@ -1,0 +1,12 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let raw: String = string_from("  hi  ")
+    let t: String = string_from(str_trim(&raw))
+    if !string_eq_str(t, "hi") {
+        return 1i64
+    }
+    return string_len(t) as i64
+}

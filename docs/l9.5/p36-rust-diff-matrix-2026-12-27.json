@@ -894,6 +894,10 @@
     "r201": [
       "**B18-R3（R201；GAP-25/GL-11j 批 130：HashMap values/容量/with_capacity/clear/reserve/shrink）**：M1→60；M2→40；M3→35；M4→43；M5→50；M6→21；M7→99；M8→60；M9→12（9 形×4 O 级、stderr 空）；记录：`hashmap_values(m)` / `hashmap_keys(m)` for-in 可用；`hashmap_with_capacity(usize)`；`hashmap_capacity(m)` → usize；`hashmap_reserve(m, usize)`；`hashmap_try_reserve(m, usize)` → bool；`hashmap_clear(m)` 保留容量（clear 后 capacity 不变、len=0）；`hashmap_shrink_to_fit(m)`；同键 insert 覆盖、len 不变；限制：`hashmap_get` 缺键 = panic（旧已知）；`hashmap_len` / `hashmap_capacity` 返回 usize；`hashmap_remove` 仍返回 bool（非被删值）",
       "新 `miscompile_probes::b18_r3_hashmap_capacity_opt_levels`；`miscompile_probes` 146→**147/147**；探针 `b18r3/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2072→**2073**；矩阵 129 行不变"
+    ],
+    "r202": [
+      "**B18-R4（R202；GAP-25/GL-11j 批 131：String 比较/替换/所有权/move/unsafe string_free）**：S1→10；S2→10；S3→22；S4→7；S5→2；S6→33；S7→6；S8→55；S9→33（9 形×4 O 级、stderr 空）；记录：`string_eq_str(String, &str)` → bool；`string_eq(String, String)` → bool；`string_replace(&s, from, to) -> String`（全量替换；未命中返回原串）；`str_trim(&s)` → `&str`；`string_from(&str)` 接住；**`string_free(s)` 必须 `unsafe { string_free(s) }`**；unsafe 块可作语句；String move（`let b: String = a`）后 b 可用；循环内分配 + `unsafe` free 可用；限制：`string_free(s)` 不带 unsafe → **E-UNSAFE-REQUIRED**（「`string_free` 必须包在 `unsafe` 里」）；`string_free` 后 s 已移动，不可再用（自动清理不再发生）；`string_eq_str` 第一参为 String、第二参 `&str`（字面量可用）",
+      "新 `miscompile_probes::b18_r4_string_ownership_opt_levels`；`miscompile_probes` 147→**148/148**；探针 `b18r4/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2073→**2074**；矩阵 129 行不变"
     ]
   },
   "rows": [

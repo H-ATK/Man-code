@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("ab")
+    string_push_str(s, "cd")
+    string_push_char(s, 'e')
+    if string_eq_str(s, "abcde") {
+        return 55i64
+    }
+    return 1i64
+}

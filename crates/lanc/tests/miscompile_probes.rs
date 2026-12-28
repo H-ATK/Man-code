@@ -6369,3 +6369,41 @@ fn b18_r3_hashmap_capacity_opt_levels() {
     }
     println!("B18_BATCH130_HASHMAP_CAPACITY cases={} opt_levels=4", cases.len());
 }
+
+/// B18-R4（B18 第四轮；GAP-25/GL-11j 错编译检测体系化（批 131；String 比较/替换/所有权/显式释放 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r4；exit code=返回值低 8 位）：
+/// S1 `string_eq_str`→**10**；S2 `string_eq`→**10**；S3 String move→**22**；S4 `string_replace` 全量替换→**7**；
+/// S5 `str_trim` 后 `string_from`→**2**；S6 `unsafe { string_free(s) }` 后 len→**33**；S7 循环内 free→**6**；
+/// S8 push_str+push_char 后 eq_str→**55**；S9 replace 未命中返回原串→**33**。
+/// 记录：`string_eq_str(String, &str)`；`string_eq(String, String)`；`string_replace(&s, from, to) -> String`（全量替换/未命中原串）；
+/// `str_trim(&s)`→`&str`；**`string_free(s)` 必须 `unsafe { ... }`**（否则 E-UNSAFE-REQUIRED）；unsafe 块可作语句、循环内 free 可用。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r4_string_ownership_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r4/S1_eq_str.man", 10),
+        ("b18r4/S2_eq_owned.man", 10),
+        ("b18r4/S3_move.man", 22),
+        ("b18r4/S4_replace_all.man", 7),
+        ("b18r4/S5_trim_roundtrip.man", 2),
+        ("b18r4/S6_free_len.man", 33),
+        ("b18r4/S7_free_loop.man", 6),
+        ("b18r4/S8_build_eq.man", 55),
+        ("b18r4/S9_replace_missing.man", 33),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：String 比较/替换/所有权运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B18_BATCH131_STRING_OWNERSHIP cases={} opt_levels=4", cases.len());
+}

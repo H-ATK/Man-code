@@ -1,0 +1,18 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let s: String = string_from("hello")
+    let mut score: i64 = 0i64
+    if string_eq_str(s, "hello") {
+        score = score + 10i64
+    }
+    if string_eq_str(s, "world") {
+        score = score + 5i64
+    }
+    if string_eq_str(s, "") {
+        score = score + 2i64
+    }
+    return score
+}

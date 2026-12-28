@@ -191,6 +191,17 @@
 - **B18 进度**：**B18 3/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r3/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r3-hashmap-capacity-opt-levels-2026-12-29.md`、B18 台账 R3、P-495、21 §730。
 
+## P-496（B18-R4，GAP-25/GL-11j 批 131：String 比较/替换/所有权/move/unsafe string_free 4 O 级；B18 4/40）
+- **报告** `docs/l9.5/b18-r4-string-ownership-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b18r4/`（9 `.man` + README）；新 `miscompile_probes::b18_r4_string_ownership_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：S1→10；S2→10；S3→22；S4→7；S5→2；S6→33；S7→6；S8→55；S9→33。
+- **可用**：`string_eq_str(String, &str)` → bool；`string_eq(String, String)` → bool；`string_replace(&s, from, to) -> String`（全量替换；未命中返回原串）；`str_trim(&s)` → `&str`；`string_from(&str)` 接住；**`string_free(s)` 必须 `unsafe { string_free(s) }`**；unsafe 块可作语句；String move（`let b: String = a`）后 b 可用；循环内分配 + `unsafe` free 可用。
+- **注意**：`string_free(s)` 不带 unsafe → **E-UNSAFE-REQUIRED**（「`string_free` 必须包在 `unsafe` 里」）；`string_free` 后 s 已移动，不可再用（自动清理不再发生）；`string_eq_str` 第一参为 String、第二参 `&str`（字面量可用）。
+- **矩阵**：JSON `summary.r202` + MD `批 131`；行数 129 不变；`miscompile_probes` **148/148**（147→148）；tests 2073→**2074**；evidence OK（131/2078/6/2072/2074）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 00:53–00:56）**：**B17**：**CI 37/37 runs success（全绿）**；att1 failure 保留 R11/R12/R22（att2 success）；R2/R4 无独立 run；R40 docs-only skip；**B17 clean 仍 0/40（全量门未跑）→ 不称 clean**。**B18-R1 `2ca02c61`**（52340172970）、**B18-R2 `8f55245b`**（52340950975）、**B18-R3 `ed81dbd9`**（52341433256）in_progress；B18-R4 提交后 queued。B16 6/6 success；B15 success 33 轮；B13 产品轮 32/32 success。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B18 不重开 P0/IR。
+- **B18 进度**：**B18 4/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r4/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r4-string-ownership-opt-levels-2026-12-29.md`、B18 台账 R4、P-496、21 §731。
+
 ## P-492（B17-R40 终稿，2026-12-29：**B17 40/40 收口**；GL-11j 批 90–127 + P-462 修复；停手交 Lead、不自动开 B18）
 - **终稿** `docs/l9.5/b17-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b17.md`（R1–R40）。
 - **B17 实绩**：R1–R40（38 批测轮 批 90–127 + R35 P-462 修复 + R40 终稿）；探针 **39 入套件目录 / 349 `.man` + 39 README**（b17r1–b17r34、b17r35-p462 7、b17r36–b17r39）+ 归档 b17r9-defect（2）；`miscompile_probes` 105→**144/144**（+39 个 b17 `#[test]`）；tests 2031→**2070**；矩阵 summary 数字键 125→**163**（r161–r198）/MD 批 72→**110**（批 90–127）；行 **129 不变**；evidence 131/2074/6/2068/2070；P-454…P-491 + P-492；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。

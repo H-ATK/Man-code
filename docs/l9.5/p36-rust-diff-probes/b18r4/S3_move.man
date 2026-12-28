@@ -1,0 +1,9 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: String = string_from("xy")
+    let b: String = a
+    return string_len(b) as i64 * 10i64 + 2i64
+}

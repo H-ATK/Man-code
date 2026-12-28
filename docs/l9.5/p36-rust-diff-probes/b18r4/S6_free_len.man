@@ -1,0 +1,10 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let s: String = string_from("abc")
+    let n: i64 = string_len(s) as i64
+    unsafe { string_free(s) }
+    return n * 10i64 + 3i64
+}
