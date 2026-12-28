@@ -8357,3 +8357,40 @@ fn b19_r14_tree_traversal_advanced_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R15（B19 第十五轮；GAP-25/GL-11j 错编译检测体系化（批 181；BST 与有序集合（插入/查找/中序有序/高度/合法性验证/最小最大/floor-ceil/第 k 小/范围计数/前驱后继） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r15；exit code=返回值低 8 位）：
+/// B1 `BST 插入 [5,3,7,1,4,6,8] 查找 4/8 命中、9 未命中 → 21`→**21**；B2 `BST 中序 [5,3,7,1,4,6,8] → [1,3,4,5,6,7,8] 加权和 167`→**167**；B3 `BST 高度（节点数）→ 3、节点 7 → 37`→**37**；B4 `BST 合法性：有效树真、左子树含 6 的树假 → 11`→**11**；B5 `BST 最小 1、最大 8 → 18`→**18**；B6 `BST floor/ceil：floor(6)=6、ceil(6)=6、floor(2)=1、ceil(2)=3 → 16`→**16**；B7 `BST 第 3 小 → 4、k=3 → 43`→**43**；B8 `BST 范围 [3,7] 计数 5、和 25 → 75`→**75**；B9 `BST 前驱/后继（5 的前驱 4、后继 6）→ 46`→**46**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r15_bst_ordered_set_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r15/B1_insert_search.man", 21),
+        ("b19r15/B2_inorder_sorted.man", 167),
+        ("b19r15/B3_bst_height.man", 37),
+        ("b19r15/B4_validate_bst.man", 11),
+        ("b19r15/B5_min_max.man", 18),
+        ("b19r15/B6_floor_ceil.man", 16),
+        ("b19r15/B7_kth_smallest.man", 43),
+        ("b19r15/B8_range_count.man", 75),
+        ("b19r15/B9_pred_succ.man", 46),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：BST 与有序集合运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH181_BST_ORDERED_SET cases={} opt_levels=4",
+        cases.len()
+    );
+}

@@ -1,0 +1,63 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn insert(vals: &mut [i64], left: &mut [i64], right: &mut [i64], meta: &mut [i64], x: i64) {
+    let idx: usize = meta[0] as usize
+    vals[idx] = x
+    left[idx] = 0i64 - 1i64
+    right[idx] = 0i64 - 1i64
+    meta[0] = meta[0] + 1i64
+    if meta[1] == 0i64 - 1i64 {
+        meta[1] = idx as i64
+        return
+    }
+    let mut cur: i64 = meta[1]
+    let mut go: bool = true
+    while go {
+        if x < vals[cur as usize] {
+            if left[cur as usize] == 0i64 - 1i64 {
+                left[cur as usize] = idx as i64
+                go = false
+            } else {
+                cur = left[cur as usize]
+            }
+        } else {
+            if right[cur as usize] == 0i64 - 1i64 {
+                right[cur as usize] = idx as i64
+                go = false
+            } else {
+                cur = right[cur as usize]
+            }
+        }
+    }
+}
+fn inorder(vals: &[i64], left: &[i64], right: &[i64], u: i64, out: &mut Vec<i64>) {
+    if u == 0i64 - 1i64 {
+        return
+    }
+    inorder(vals, left, right, left[u as usize], out)
+    vec_push(out, vals[u as usize])
+    inorder(vals, left, right, right[u as usize], out)
+}
+fn main() i64 {
+    let mut vals: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut left: [i64; 16] = [0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64]
+    let mut right: [i64; 16] = [0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64]
+    let mut meta: [i64; 2] = [0i64, 0i64 - 1i64]
+    let xs: [i64; 7] = [5i64, 3i64, 7i64, 1i64, 4i64, 6i64, 8i64]
+    for x in xs {
+        insert(&mut vals, &mut left, &mut right, &mut meta, x)
+    }
+    let mut out: Vec<i64> = vec_new()
+    inorder(&vals, &left, &right, meta[1], &mut out)
+    let mut cnt: i64 = 0i64
+    let mut s: i64 = 0i64
+    for v in out {
+        if v >= 3i64 && v <= 7i64 {
+            cnt = cnt + 1i64
+            s = s + v
+        }
+    }
+    return cnt * 10i64 + s
+}

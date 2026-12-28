@@ -1,0 +1,57 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn insert(vals: &mut [i64], left: &mut [i64], right: &mut [i64], meta: &mut [i64], x: i64) {
+    let idx: usize = meta[0] as usize
+    vals[idx] = x
+    left[idx] = 0i64 - 1i64
+    right[idx] = 0i64 - 1i64
+    meta[0] = meta[0] + 1i64
+    if meta[1] == 0i64 - 1i64 {
+        meta[1] = idx as i64
+        return
+    }
+    let mut cur: i64 = meta[1]
+    let mut go: bool = true
+    while go {
+        if x < vals[cur as usize] {
+            if left[cur as usize] == 0i64 - 1i64 {
+                left[cur as usize] = idx as i64
+                go = false
+            } else {
+                cur = left[cur as usize]
+            }
+        } else {
+            if right[cur as usize] == 0i64 - 1i64 {
+                right[cur as usize] = idx as i64
+                go = false
+            } else {
+                cur = right[cur as usize]
+            }
+        }
+    }
+}
+fn ht(vals: &[i64], left: &[i64], right: &[i64], u: i64) i64 {
+    if u == 0i64 - 1i64 {
+        return 0i64
+    }
+    let l: i64 = ht(vals, left, right, left[u as usize])
+    let r: i64 = ht(vals, left, right, right[u as usize])
+    let mut m: i64 = l
+    if r > m {
+        m = r
+    }
+    return 1i64 + m
+}
+fn main() i64 {
+    let mut vals: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut left: [i64; 16] = [0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64]
+    let mut right: [i64; 16] = [0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64]
+    let mut meta: [i64; 2] = [0i64, 0i64 - 1i64]
+    let xs: [i64; 7] = [5i64, 3i64, 7i64, 1i64, 4i64, 6i64, 8i64]
+    for x in xs {
+        insert(&mut vals, &mut left, &mut right, &mut meta, x)
+    }
+    return ht(&vals, &left, &right, meta[1]) * 10i64 + meta[0]
+}

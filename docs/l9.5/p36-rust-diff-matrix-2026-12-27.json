@@ -1094,6 +1094,10 @@
     "r251": [
       "**B19-R14（R251；GAP-25/GL-11j 批 180：树与遍历进阶（层序 BFS/最大深度/根叶路径和/直径/平衡判断/迭代中序/右视图/对称/最近公共祖先））**：E1→75；E2→47；E3→33；E4→57；E5→21；E6→121；E7→164；E8→11；E9→213（9 形×4 O 级、stderr 空）；记录：堆式数组树 `[i64; 9]`（0=空；子 `2i+1`/`2i+2`）；`Vec<i64>` 队列 BFS（`head` 推进）；递归 `&[i64]` 树 + `usize` 下标（高度/深度/路径和/直径）；迭代中序用 `Vec<i64>` 栈 + `while cur != -1 || vec_len(stack) > 0`；层级扫描右视图；镜像递归 `sym(l, r)` 成对比较；LCA 用父下标 `(i-1)/2` 对齐上爬；限制：树 7–9 节点写死；0 作空哨兵（不支持节点值 0）；数组树按堆式编号；未测超深递归/大分支；直径以边数计；未测 0 值节点/森林",
       "新 `miscompile_probes::b19_r14_tree_traversal_advanced_opt_levels`；`miscompile_probes` 196→**197/197**；探针 `b19r14/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2122→**2123**；矩阵 129 行不变"
+    ],
+    "r252": [
+      "**B19-R15（R252；GAP-25/GL-11j 批 181：BST 与有序集合（插入/查找/中序有序/高度/合法性验证/最小最大/floor-ceil/第 k 小/范围计数/前驱后继））**：B1→21；B2→167；B3→37；B4→11；B5→18；B6→16；B7→43；B8→75；B9→46（9 形×4 O 级、stderr 空）；记录：数组节点池 BST（`vals`/`left`/`right` 各 16，-1 空；`meta[0]=n`、`meta[1]=root`）；迭代插入/查找/floor/ceil/pred/succ；递归中序（`&mut Vec<i64>` 收集）；递归高度/合法性（值域 `lo/hi` 边界）；`vals[cur]` 比较分支 `x < v`；查找走 `left`/`right`；限制：节点数 ≤8（池 16）；未测删除/平衡/重复键；未测退化链的迭代深度（递归高度仅 3）；floor/ceil 以 -1 表示无；未测大量随机插入",
+      "新 `miscompile_probes::b19_r15_bst_ordered_set_opt_levels`；`miscompile_probes` 197→**198/198**；探针 `b19r15/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2123→**2124**；矩阵 129 行不变"
     ]
   },
   "rows": [
