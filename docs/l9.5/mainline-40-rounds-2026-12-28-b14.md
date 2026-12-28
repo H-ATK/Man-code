@@ -111,3 +111,12 @@
 - CI：B14-R1–R4/R8 4/4 success；R9 in_progress；R10 queued；R11 本轮 push 待回填；B13 终稿产品轮 32/32 success（R9/R35 att2；att1 保留）；门：锁 busy → 全量门未跑；不称 clean。
 - 状态：**B14 11/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B14-R12+）：`spin_lock`/guard 第一刀（SpinGuard 类型 + CAS acquire 循环 + `*g` 读写 + drop release + SL 规则）；call_once/once_get；锁窗口全量门；CI 回填 R9–R11。
+| B14-R12 | 2026-12-28 | **GAP-25/GL-11j 批 46（数值转换 4 O 级）**：新 `miscompile_probes::b14_r12_casts_opt_levels`——C1 i64→f64→i64→**7**；C2 f64 3.9→i64→**3**；C3 f64 -2.9→i64+10→**8**；C4 i32 -5→i64+10→**5**；C5 u32 4000000000→i64/1e9→**4**；C6 char 'A'→i64-55→**10**；C9 i64 300→u8→**44**（7 形×4 O 级、stderr 空）；记录：as 显式、f64→i64 向零截断、i32→i64 符号扩展、u32→i64 零扩展、i64→u8 截断、char→整数；`miscompile_probes` 61→**62/62**；clippy 0；tests 1971→**1972**；evidence OK（129/1976/6/1970/1972）；矩阵 129 行不变（`summary.r117`）；探针 `b14r12/`；**锁 busy（verify）→ 全量门未跑**；**CI：R1–R4/R8 4/4 success；R9/R10/R11 in_progress；R12 本轮 push 待回填**；B14 12/40 | miscompile_probes 62/62；clippy 0；tests 1972；evidence OK（129/1976/6/1970/1972）；R-12 11/11（sha `AADCC60594F1B8FA`）；borrow 179 | **CI：R1–R4/R8 4/4；R9–R11 in_progress；R12 待回填**；全量门未跑（锁 busy） | `b14-r12-casts-opt-levels-2026-12-28.md`；`b14r12/` |
+
+## B14-R12（2026-12-28，B14 第十二轮；GAP-25/GL-11j 批 46；数值转换 4 O 级）
+- 新 `b14_r12_casts_opt_levels`（归档 `b14r12/` C1–C6/C9 + README）：C1→**7**；C2→**3**；C3→**8**；C4→**5**；C5→**4**；C6→**10**；C9→**44**（7 形×4 O 级、stderr 空）；`miscompile_probes` 61→**62/62**；clippy 0；tests 1971→**1972**；evidence OK（129/1976/6/1970/1972）；矩阵 129 行不变（`summary.r117`）。
+- 记录：`as` 显式转换；f64→i64 向零截断（-2.9→-2）；i32→i64 符号扩展；u32→i64 零扩展；i64→u8 低位截断；char→整数（'A'=65）。
+- CI：B14-R1–R4/R8 4/4 success；R9 `6744b442` in_progress；R10 `32f2d220` in_progress；R11 `c462c129` in_progress；R12 本轮 push 待回填；B13 终稿产品轮 32/32 success（R9/R35 att2；att1 保留）。
+- 门：锁 busy（Lead 并行 verify 占锁）→ 全量门未跑；B14-R12 不称 clean；task-173/174 已验收；D398 待用户。
+- 状态：**B14 12/40**（连续制 D413）；非 B13/B12/B11/B10/B9；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B14-R13+）：GL-04c M1 `spin_lock`/guard 第一刀（SpinGuard<T> + CAS acquire 循环 + `*g` copy 读写 + drop→release + SL 规则；static `&*LOCK`）；call_once/once_get；锁窗口全量门；CI 回填 R9–R12。

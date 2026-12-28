@@ -1,0 +1,9 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: u32 = 4000000000u32
+    let b: i64 = a as i64
+    return b / 1000000000i64
+}

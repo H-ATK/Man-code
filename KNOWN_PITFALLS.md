@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-378（B14-R12，GAP-25/GL-11j 批 46：数值转换 4 O 级；miscompile 62/62；B14 12/40；锁 busy 全量门未跑）
+- **新测试** `miscompile_probes::b14_r12_casts_opt_levels`（归档 b14r12）：C1→**7**；C2→**3**；C3→**8**；C4→**5**；C5→**4**；C6→**10**；C9→**44**（7×4 O 级、stderr 空）。
+- **记录**：`as` 显式转换；f64→i64 向零截断（3.9→3；-2.9→-2）；i32→i64 符号扩展；u32→i64 零扩展；i64→u8 低位截断（300→44）；char→整数值（'A'=65）。
+- **计数**：`miscompile_probes` 61→**62/62**；clippy 0；tests 1971→**1972**；evidence OK（129/1976/6/1970/1972）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）；borrow 179；矩阵 129 行不变（`summary.r117`）；探针 `b14r12/`。
+- **CI**：B14-R1–R4/R8 4/4 success；R9 `6744b442` in_progress；R10 `32f2d220` in_progress；R11 `c462c129` in_progress；R12 本轮 push 待回填；Lead docs `151fd5a0` success；B13 终稿产品轮 32/32 success（R9/R35 att2；att1 保留）。
+- **门**：锁 busy（Lead 并行 verify 占锁）→ 全量门未跑；**B14-R12 不称 clean**；task-173/174 已验收；D398 待用户。
+- **状态**：**B14 12/40**（连续制 D413）；非 B13/B12/B11/B10/B9；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b14r12/`、`docs/l9.5/b14-r12-casts-opt-levels-2026-12-28.md`、B14 台账 R12、P-378、21 §614。
+
 ## P-377（B14-R11，task-147 GL-04c M1：SL-1/SL-2 部分 move/borrow 语义 + static 共享借用形式；**test-only**；B14 11/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b14-r11-gl04c-m1-move-borrow-2026-12-28.md`；新 `const_static::gl04c_m1_move_borrow_semantics`。
 - 允：`let b = a` 后 b 可用；`take(b)`；`peek(&c)` 两次；`&*L`/`&*O` 得 `&SpinLock<T>`/`&Once<T>`；本地 `&l`。拒：move 后复用（E-USE-AFTER-MOVE；let/传参/Once）；`&mut *L`（E-ASSIGN-IMMUTABLE）。

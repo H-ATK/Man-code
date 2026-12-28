@@ -3030,3 +3030,39 @@ fn b14_r8_atomics_opt_levels() {
     }
     println!("B14_BATCH45_ATOMICS cases={} opt_levels=4", cases.len());
 }
+
+// ---------------------------------------------------------------- B14-R12（GAP-25/GL-11j 批 46）：数值转换 4 O 级——i64↔f64、f64 截断、负数截断、i32 符号扩展、u32 零扩展、char→i64、i64→u8 截断
+/// B14-R12（B14 第十二轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 46；数值转换 4 O 级）**）：
+/// 7 形状×4 O 级、stderr 空（归档 b14r12；exit code=返回值低 8 位）：
+/// C1 i64 7→f64→i64→**7**；C2 f64 3.9→i64（截断）→**3**；C3 f64 -2.9→i64→+10→**8**；
+/// C4 i32 -5→i64（符号扩展）→+10→**5**；C5 u32 4000000000→i64（零扩展）/1e9→**4**；
+/// C6 char 'A'→i64→-55→**10**；C9 i64 300→u8（截断）→i64→**44**。
+/// 记录：`as` 显式转换；f64→i64 向零截断；i32→i64 符号扩展；u32→i64 零扩展；i64→u8 低位截断；char→整数值。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B14 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b14_r12_casts_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b14r12/C1_i64_f64_i64.man", 7),
+        ("b14r12/C2_f64_trunc.man", 3),
+        ("b14r12/C3_neg_float_cast.man", 8),
+        ("b14r12/C4_i32_sign_extend.man", 5),
+        ("b14r12/C5_u32_zero_extend.man", 4),
+        ("b14r12/C6_char_to_i64.man", 10),
+        ("b14r12/C9_u8_trunc.man", 44),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：数值转换运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B14_BATCH46_CASTS cases={} opt_levels=4", cases.len());
+}

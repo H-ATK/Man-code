@@ -1,0 +1,9 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let c: char = 'A'
+    let n: i64 = c as i64
+    return n - 55i64
+}
