@@ -1,0 +1,73 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn push(h: &mut Vec<i64>, x: i64) {
+    vec_push(h, x)
+    let mut i: usize = vec_len(h) - 1usize
+    while i > 0usize {
+        let p: usize = (i - 1usize) / 2usize
+        if h[i] < h[p] {
+            let t: i64 = h[i]
+            h[i] = h[p]
+            h[p] = t
+            i = p
+        } else {
+            break
+        }
+    }
+}
+fn pop(h: &mut Vec<i64>) i64 {
+    let n: usize = vec_len(h)
+    let top: i64 = h[0usize]
+    let last: i64 = vec_pop(h)
+    if n > 1usize {
+        h[0usize] = last
+        let mut i: usize = 0usize
+        let mut go: bool = true
+        while go {
+            let l: usize = i * 2usize + 1usize
+            if l >= vec_len(h) {
+                go = false
+            } else {
+                let mut r: usize = l + 1usize
+                let mut m: usize = l
+                if r < vec_len(h) && h[r] < h[l] {
+                    m = r
+                }
+                if h[m] < h[i] {
+                    let t: i64 = h[i]
+                    h[i] = h[m]
+                    h[m] = t
+                    i = m
+                } else {
+                    go = false
+                }
+            }
+        }
+    }
+    return top
+}
+fn main() i64 {
+    let a: [i64; 3] = [1i64, 4i64, 7i64]
+    let b: [i64; 3] = [2i64, 5i64, 8i64]
+    let c: [i64; 3] = [3i64, 6i64, 9i64]
+    let mut h: Vec<i64> = vec_new()
+    for x in a {
+        push(&mut h, x)
+    }
+    for x in b {
+        push(&mut h, x)
+    }
+    for x in c {
+        push(&mut h, x)
+    }
+    let mut s: i64 = 0i64
+    let mut i: i64 = 0i64
+    while vec_len(h) > 0usize {
+        let v: i64 = pop(&mut h)
+        s = s + v * ((i % 3i64) + 1i64)
+        i = i + 1i64
+    }
+    return s
+}

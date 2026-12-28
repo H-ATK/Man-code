@@ -1082,6 +1082,10 @@
     "r248": [
       "**B19-R11（R248；GAP-25/GL-11j 批 177：字符串匹配（朴素计数/str_find/str_rfind/KMP 前缀函数/KMP 搜索/Z 函数/重叠计数/最小周期/旋转判断/变位词））**：M1→37；M2→36；M3→134；M4→38；M5→144；M6→45；M7→23；M8→11；M9→21（9 形×4 O 级、stderr 空）；记录：`&s[i..i+1usize]` 单字符切片 + `str_eq` 比较（KMP/Z 前缀函数）；`str_find(a, pat)` → 首下标或 -1；`str_rfind`；`str_contains`；朴素 `&s[i..i+m]` 切片比较；`&mut [i64]` pi 数组；最小周期 `n % p == 0` + `s[i] == s[i % p]`；旋转用 `str_find(doubled, a) >= 0`；变位词 `Vec<char>` + `vec_sort` + 下标比较；限制：ASCII/字节级；串长 ≤10；未测多字节 UTF-8；未测空模式；KMP 用小 pi 数组（8）；变位词限小写字母；未测多模式/大文本",
       "新 `miscompile_probes::b19_r11_string_matching_opt_levels`；`miscompile_probes` 193→**194/194**；探针 `b19r11/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2119→**2120**；矩阵 129 行不变"
+    ],
+    "r249": [
+      "**B19-R12（R249；GAP-25/GL-11j 批 178：堆与优先队列（最小堆 push/pop 排序/第 k 大/前 k 大和/三有序数组归并/两有序中位数/堆根/struct 手写堆/第 k 小/最小 k 对和））**：H1→128；H2→52；H3→213；H4→96；H5→25；H6→13；H7→122；H8→73；H9→15（9 形×4 O 级、stderr 空）；记录：`&mut Vec<i64>` 手写最小堆（`sift-up` 用 `(i-1)/2`、`sift-down` 用 `2i+1`/`2i+2`）；`vec_pop` 返回值接住；`while go` 布尔终止；struct `MinHeap { data: [i64; 8], n: i64 }` + `&mut self` 方法（数组字段 push/pop/len）；`vec_sort`；计数排序式第 k 小（#小于==k-1）；两有序数组归并取中位；k 对和排序取前 k；限制：堆容量写死 8；第 k 大/小用排序或计数（未测 quickselect 分区）；未测泛型堆/自定义比较器/惰性删除；两数组中位数仅 2–4 元素；k 对和暴力 9 项排序",
+      "新 `miscompile_probes::b19_r12_heap_priority_queue_opt_levels`；`miscompile_probes` 194→**195/195**；探针 `b19r12/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2120→**2121**；矩阵 129 行不变"
     ]
   },
   "rows": [

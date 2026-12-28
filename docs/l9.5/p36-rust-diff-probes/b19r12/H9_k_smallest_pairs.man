@@ -1,0 +1,22 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: [i64; 3] = [1i64, 7i64, 11i64]
+    let b: [i64; 3] = [2i64, 4i64, 6i64]
+    let mut sums: Vec<i64> = vec_new()
+    for x in a {
+        for y in b {
+            vec_push(sums, x + y)
+        }
+    }
+    vec_sort(sums)
+    let mut s: i64 = 0i64
+    let mut k: usize = 0usize
+    while k < 3usize {
+        s = s + sums[k]
+        k = k + 1usize
+    }
+    return s
+}

@@ -1,0 +1,70 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct MinHeap {
+    data: [i64; 8],
+    n: i64
+}
+impl MinHeap {
+    fn new() MinHeap {
+        return MinHeap([0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], 0i64)
+    }
+    fn push(&mut self, x: i64) {
+        self.data[self.n as usize] = x
+        self.n = self.n + 1i64
+        let mut i: usize = (self.n as usize) - 1usize
+        while i > 0usize {
+            let p: usize = (i - 1usize) / 2usize
+            if self.data[i] < self.data[p] {
+                let t: i64 = self.data[i]
+                self.data[i] = self.data[p]
+                self.data[p] = t
+                i = p
+            } else {
+                break
+            }
+        }
+    }
+    fn pop(&mut self) i64 {
+        let top: i64 = self.data[0usize]
+        self.n = self.n - 1i64
+        self.data[0usize] = self.data[self.n as usize]
+        let mut i: usize = 0usize
+        let mut go: bool = true
+        while go {
+            let l: usize = i * 2usize + 1usize
+            if l >= self.n as usize {
+                go = false
+            } else {
+                let mut r: usize = l + 1usize
+                let mut m: usize = l
+                if r < self.n as usize && self.data[r] < self.data[l] {
+                    m = r
+                }
+                if self.data[m] < self.data[i] {
+                    let t: i64 = self.data[i]
+                    self.data[i] = self.data[m]
+                    self.data[m] = t
+                    i = m
+                } else {
+                    go = false
+                }
+            }
+        }
+        return top
+    }
+    fn len(&self) i64 {
+        return self.n
+    }
+}
+fn main() i64 {
+    let mut h: MinHeap = MinHeap::new()
+    h.push(4i64)
+    h.push(2i64)
+    h.push(7i64)
+    h.push(1i64)
+    let a: i64 = h.pop()
+    let b: i64 = h.pop()
+    return (a * 10i64 + b) * 10i64 + h.len()
+}

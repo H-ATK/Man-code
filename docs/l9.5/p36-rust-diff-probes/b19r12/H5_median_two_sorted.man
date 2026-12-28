@@ -1,0 +1,32 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn median2(a: &[i64], na: usize, b: &[i64], nb: usize) i64 {
+    let mut all: Vec<i64> = vec_new()
+    let mut i: usize = 0usize
+    while i < na {
+        vec_push(all, a[i])
+        i = i + 1usize
+    }
+    let mut j: usize = 0usize
+    while j < nb {
+        vec_push(all, b[j])
+        j = j + 1usize
+    }
+    vec_sort(all)
+    let n: usize = vec_len(all)
+    if n % 2usize == 1usize {
+        return all[n / 2usize]
+    }
+    return all[n / 2usize - 1usize] + all[n / 2usize]
+}
+fn main() i64 {
+    let a: [i64; 2] = [1i64, 3i64]
+    let b: [i64; 1] = [2i64]
+    let c: [i64; 2] = [1i64, 2i64]
+    let d: [i64; 2] = [3i64, 4i64]
+    let x: i64 = median2(&a, 2usize, &b, 1usize)
+    let y: i64 = median2(&c, 2usize, &d, 2usize)
+    return x * 10i64 + y
+}

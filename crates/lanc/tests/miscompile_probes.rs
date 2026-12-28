@@ -8246,3 +8246,40 @@ fn b19_r11_string_matching_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R12（B19 第十二轮；GAP-25/GL-11j 错编译检测体系化（批 178；堆与优先队列（最小堆 push/pop 排序/第 k 大/前 k 大和/三有序数组归并/两有序中位数/堆根/struct 手写堆/第 k 小/最小 k 对和） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r12；exit code=返回值低 8 位）：
+/// H1 `最小堆 push [5,3,8,1,9,2] 后全 pop → [1,2,3,5,8,9] 加权和 128`→**128**；H2 `第 k 大（[3,2,1,5,6,4]、k=2）→ 5、k=2 → 52`→**52**；H3 `前 3 大之和（[1,5,3,9,7,2]）→ 9+7+5=21、个数 3 → 213`→**213**；H4 `三有序数组合并入最小堆全 pop → 1..9 周期加权和 96`→**96**；H5 `两有序数组中位数（[1,3]+[2]→2；[1,2]+[3,4]→2+3=5）→ 25`→**25**；H6 `最小堆 [9,7,5,3,1] 根 1、pop 后根 3 → 13`→**13**；H7 `struct MinHeap（数组字段 + &mut self 方法）：push 4,2,7,1；pop→1、2；len=2 → 122`→**122**；H8 `第 k 小（[7,10,4,3,20,15]、k=3）→ 7、k=3 → 73`→**73**；H9 `最小 k 对和（a [1,7,11]、b [2,4,6]、k=3）→ 3+5+7=15`→**15**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r12_heap_priority_queue_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r12/H1_min_heap_pop_order.man", 128),
+        ("b19r12/H2_kth_largest.man", 52),
+        ("b19r12/H3_top_k_sum.man", 213),
+        ("b19r12/H4_merge_three_sorted.man", 96),
+        ("b19r12/H5_median_two_sorted.man", 25),
+        ("b19r12/H6_heap_root_after_pop.man", 13),
+        ("b19r12/H7_struct_min_heap.man", 122),
+        ("b19r12/H8_kth_smallest.man", 73),
+        ("b19r12/H9_k_smallest_pairs.man", 15),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：堆与优先队列运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH178_HEAP_PRIORITY_QUEUE cases={} opt_levels=4",
+        cases.len()
+    );
+}
