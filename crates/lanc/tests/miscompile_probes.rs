@@ -5498,3 +5498,44 @@ fn b17_r20_f64_opt_levels() {
     }
     println!("B17_BATCH109_F64 cases={} opt_levels=4", cases.len());
 }
+
+/// B17-R21（B17 第二十一轮；GAP-25/GL-11j 错编译检测体系化（批 110；元组解构 `let (a,b)` 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r21；exit code=返回值低 8 位）：
+/// D1 `(a,b)=(3,4)`→**34**；D2 交换新名→**21**；D3 嵌套带标注→**123**；D4 函数返回解构→**56**；
+/// D5 while 内解构→**9**；D6 三元组→**123**；D7 嵌套带标注 `(a,(b,c))`→**15**；D8 `_` 通配→**7**；
+/// D9 无标注+带标注→**97**。
+/// 记录：嵌套元组模式需显式类型标注（无标注 → E-TYPE-MISMATCH）；同作用域重名 → E-RESOLVE-DUPLICATE；
+/// 块表达式 `let b = { … }` → E-PARSE-EXPR；D11 `for (k,v) in Vec<(i64,i64)>` 另验 46。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r21_tuple_destructure_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r21/D1_let_tuple.man", 34),
+        ("b17r21/D2_swap_blk.man", 21),
+        ("b17r21/D3_nested.man", 123),
+        ("b17r21/D4_fn_ret.man", 56),
+        ("b17r21/D5_loop.man", 9),
+        ("b17r21/D6_triple.man", 123),
+        ("b17r21/D7_nested_typed.man", 15),
+        ("b17r21/D8_wildcard.man", 7),
+        ("b17r21/D9_typed_after.man", 97),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：元组解构运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH110_TUPLE_DESTRUCTURE cases={} opt_levels=4",
+        cases.len()
+    );
+}

@@ -203,3 +203,13 @@
 - 状态：**B17 20/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - **⚠ 未决**：P-462 缺陷候选待 Lead 定级/归族；未新开 IR/P0、未修复。
 - 下一步（B17-R21+）：等 Lead 对 P-462 定级；回填 CI（R11 att2、R12 att2、R13–R20）；锁窗口全量门；GL-11j 批 110+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。
+| B17-R21 | 2026-12-29 | **GAP-25/GL-11j 批 110：元组解构 `let (a, b)` 4 O 级**：`b17-r21-tuple-destructure-opt-levels-2026-12-29.md`——新探针 `b17r21/`（9 `.man` + README）+ 新 `miscompile_probes::b17_r21_tuple_destructure_opt_levels`：D1→34；D2→21；D3→123；D4→56；D5→9；D6→123；D7→15；D8→7；D9→97（9 形×4 O 级、stderr 空）；记录：`let (a,b): (i64,i64) = expr`、函数返回解构、三元组、嵌套带显式类型标注、`_` 通配、循环内解构可用；嵌套无标注 → E-TYPE-MISMATCH；同作用域重名 → E-RESOLVE-DUPLICATE；块表达式 `let b = { … }` → E-PARSE-EXPR；矩阵 JSON `summary.r181` + MD 批 110；行数 129 不变；`miscompile_probes` 125→**126/126**；tests 2051→**2052**；evidence OK（131/2056/6/2050/2052）；clippy 0；contract-bi PASS；**CI：B17-R14 `1d02b632` 新 success（B17 success 9 轮 R1/R3/R5/R6/R7/R8/R9/R10/R14）；B17-R11 att2、R12 att2 in_progress；B17-R13/R15–R20 in_progress**；锁 busy 全量门未跑；B17 21/40 | miscompile 126/126；clippy 0；tests 2052；evidence 131/2056/6/2050/2052；borrow 179；矩阵 129；R-12 11/11 | **CI：B17-R14 新 success（B17 success 9 轮）；B17-R11 att1 failure 保留 + att2 in_progress；B17-R12 att1 failure 保留 + att2 in_progress；B16 6/6 success；B15 success 33 轮；R25–27 att1 failure 保留；B17-R13/R15–R20 in_progress**；全量门未跑 | `b17-r21-tuple-destructure-opt-levels-2026-12-29.md`；`b17r21/` |
+
+## B17-R21（2026-12-29，B17 第二十一轮；GAP-25/GL-11j 批 110：元组解构 4 O 级；**CI：B17-R14 success**）
+- 报告 `b17-r21-tuple-destructure-opt-levels-2026-12-29.md`；探针 `b17r21/`（9 `.man` + README）；新 `miscompile_probes::b17_r21_tuple_destructure_opt_levels`（9 形：34/21/123/56/9/123/15/7/97；4 O 级 stderr 空）。
+- 可用：`let (a,b): (i64,i64) = expr`；函数返回解构；三元组；嵌套带显式类型标注；`_` 通配；循环内解构；D11 `for (k,v) in Vec<(i64,i64)>` 另验 46。**限制**：嵌套无标注 → E-TYPE-MISMATCH；同作用域重名 → E-RESOLVE-DUPLICATE；块表达式 → E-PARSE-EXPR。
+- **CI**：**B17-R14 `1d02b632` → success**（52319834104）→ **B17 success 9 轮（R1、R3、R5、R6、R7、R8、R9、R10、R14）**；B17-R11 att2、R12 att2 in_progress；B17-R13/R15–R20 in_progress。
+- 矩阵 JSON r181 + MD 批110；行数 129 不变；`miscompile_probes` 125→**126/126**；tests **2052**；evidence OK（131/2056/6/2050/2052）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- 状态：**B17 21/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462 缺陷候选待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步（B17-R22+）：等 Lead 对 P-462 定级；回填 CI（R11 att2、R12 att2、R13、R15–R21）；锁窗口全量门；GL-11j 批 111+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。

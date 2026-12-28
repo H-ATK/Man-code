@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn pair() (i64, i64) {
+    return (5i64, 6i64)
+}
+fn triple() (i64, i64, i64) {
+    return (1i64, 2i64, 3i64)
+}
+fn main() i64 {
+    let (a, b) = (8i64, 1i64)
+    let (c, d): (i64, i64) = (a + b, a - b)
+    return c * 10i64 + d
+}

@@ -810,6 +810,10 @@
     "r180": [
       "**B17-R20（R180；GAP-25/GL-11j 批 109：f64 运算/循环/struct 方法 4 O 级）**：F1 add→**4**；F2 mul→**3**；F3 cmp→**1**；F4 loop 累加→**10**；F5 (-7.0)/2.0 as i64=-3→+10=**7**；F6 struct xi()→**13**；F7 eq→**1**；F8 `3i64 as f64 * 1.5`→**4**；F9 struct sumi()→**10**（9 形×4 O 级、stderr 空）；记录：f64 加减乘除/比较、i64↔f64 as 转换（as i64 向零截断）、while 累加、struct f64 字段方法、Option<f64> match 可用",
       "新 `miscompile_probes::b17_r20_f64_opt_levels`；`miscompile_probes` 124→**125/125**；探针 `b17r20/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2050→**2051**；矩阵 129 行不变"
+    ],
+    "r181": [
+      "**B17-R21（R181；GAP-25/GL-11j 批 110：元组解构 `let (a,b)` 4 O 级）**：D1 `(a,b)=(3,4)`→**34**；D2 交换新名→**21**；D3 嵌套带标注→**123**；D4 函数返回解构→**56**；D5 while 内解构→**9**；D6 三元组→**123**；D7 嵌套带标注 `(a,(b,c))`→**15**；D8 `_` 通配→**7**；D9 无标注+带标注→**97**（9 形×4 O 级、stderr 空）；记录：`let (a,b): (i64,i64) = expr`、函数返回解构、三元组、嵌套带显式类型标注、`_` 通配、循环内解构可用；嵌套无标注 → E-TYPE-MISMATCH；同作用域重名 → E-RESOLVE-DUPLICATE；块表达式 `let b = { … }` → E-PARSE-EXPR",
+      "新 `miscompile_probes::b17_r21_tuple_destructure_opt_levels`；`miscompile_probes` 125→**126/126**；探针 `b17r21/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2051→**2052**；矩阵 129 行不变"
     ]
   },
   "rows": [
