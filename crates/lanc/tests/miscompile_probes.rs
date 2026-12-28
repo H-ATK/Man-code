@@ -10679,3 +10679,40 @@ fn b20_r38_bank_ledger_system_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R39（B20 第三十九轮；GAP-25/GL-11j 错编译检测体系化（批 244；综合算法挑战（成绩统计/接雨水/合并区间/约瑟夫环/螺旋矩阵/区间最大重叠/灯泡开关/最长有效括号/矩阵置零） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r39；exit code=返回值低 8 位）：
+/// T1 `成绩 [88,92,75,92,60]：均分 81、最高 92、及格 5 人 → 902%256=134`→**134**；T2 `接雨水 [0,1,0,2,1,0,1,3,2,1,2,1] → 6、12 元素 → 72`→**72**；T3 `合并区间 [[1,3],[2,6],[8,10],[15,18]] → 3 段、总长 10 → 40`→**40**；T4 `约瑟夫环 n=7、k=3 → 幸存者下标 3（0-based）→ 37`→**37**；T5 `螺旋遍历 [[1,2,3],[4,5,6],[7,8,9]] → [1,2,3,6,9,8,7,4,5]：第 5 个 9、和 45 → 135`→**135**；T6 `区间最大重叠 [[0,30],[5,10],[15,20]] → 峰值 2、3 段 → 23`→**23**；T7 `灯泡开关 n=10 → 亮灯 = 完美平方数 3 个 → 3*10+10=40`→**40**；T8 `最长有效括号："(()"→2、")()())"→4 → 24`→**24**；T9 `矩阵置零 [[1,1,1],[1,0,1],[1,1,1]] → 中心置零后 5 个 0、3×3 → 59`→**59**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r39_composite_algorithm_challenges_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r39/T1_score_stats.man", 134),
+        ("b20r39/T2_trapping_rain.man", 72),
+        ("b20r39/T3_merge_intervals.man", 40),
+        ("b20r39/T4_josephus.man", 37),
+        ("b20r39/T5_spiral_matrix.man", 135),
+        ("b20r39/T6_max_overlap.man", 23),
+        ("b20r39/T7_bulb_switch.man", 40),
+        ("b20r39/T8_longest_valid_parens.man", 24),
+        ("b20r39/T9_set_matrix_zero.man", 59),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：综合算法挑战运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH244_COMPOSITE_ALGORITHM_CHALLENGES cases={} opt_levels=4",
+        cases.len()
+    );
+}

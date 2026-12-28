@@ -1,0 +1,28 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let h: [i64; 12] = [0i64, 1i64, 0i64, 2i64, 1i64, 0i64, 1i64, 3i64, 2i64, 1i64, 2i64, 1i64]
+    let mut l: usize = 0usize
+    let mut r: i64 = 11i64
+    let mut lm: i64 = 0i64
+    let mut rm: i64 = 0i64
+    let mut w: i64 = 0i64
+    while (l as i64) < r {
+        if h[l] < h[r as usize] {
+            if h[l] > lm {
+                lm = h[l]
+            }
+            w = w + lm - h[l]
+            l = l + 1usize
+        } else {
+            if h[r as usize] > rm {
+                rm = h[r as usize]
+            }
+            w = w + rm - h[r as usize]
+            r = r - 1i64
+        }
+    }
+    return w * 10i64 + 12i64
+}

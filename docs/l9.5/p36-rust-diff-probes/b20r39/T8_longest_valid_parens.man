@@ -1,0 +1,40 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn lvp(src: &str) i64 {
+    let mut s: String = string_from(src)
+    let mut a: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut n: usize = 0usize
+    while string_len(s) > 0usize {
+        a[n] = string_remove(s, 0usize) as i64
+        n = n + 1usize
+    }
+    let mut st: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut top: usize = 1usize
+    st[0usize] = 0i64 - 1i64
+    let mut best: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < n {
+        if a[i] == 40i64 {
+            st[top] = i as i64
+            top = top + 1usize
+        } else {
+            top = top - 1usize
+            if top == 0usize {
+                st[0usize] = i as i64
+                top = 1usize
+            } else {
+                let len: i64 = (i as i64) - st[top - 1usize]
+                if len > best {
+                    best = len
+                }
+            }
+        }
+        i = i + 1usize
+    }
+    return best
+}
+fn main() i64 {
+    return lvp("(()") * 10i64 + lvp(")()())")
+}

@@ -1,0 +1,23 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let s: [i64; 5] = [88i64, 92i64, 75i64, 92i64, 60i64]
+    let mut sum: i64 = 0i64
+    let mut mx: i64 = 0i64
+    let mut pass: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 5usize {
+        sum = sum + s[i]
+        if s[i] > mx {
+            mx = s[i]
+        }
+        if s[i] >= 60i64 {
+            pass = pass + 1i64
+        }
+        i = i + 1usize
+    }
+    let avg: i64 = sum / 5i64
+    return (avg * 10i64 + mx) % 256i64
+}

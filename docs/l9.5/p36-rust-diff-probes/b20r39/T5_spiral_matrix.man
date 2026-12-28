@@ -1,0 +1,61 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let m: [[i64; 3]; 3] = [[1i64, 2i64, 3i64], [4i64, 5i64, 6i64], [7i64, 8i64, 9i64]]
+    let mut top: i64 = 0i64
+    let mut bottom: i64 = 2i64
+    let mut left: i64 = 0i64
+    let mut right: i64 = 2i64
+    let mut sum: i64 = 0i64
+    let mut pos: i64 = 0i64
+    let mut mid: i64 = 0i64
+    while top <= bottom && left <= right {
+        let mut j: i64 = left
+        while j <= right {
+            sum = sum + m[top as usize][j as usize]
+            pos = pos + 1i64
+            if pos == 5i64 {
+                mid = m[top as usize][j as usize]
+            }
+            j = j + 1i64
+        }
+        top = top + 1i64
+        let mut i: i64 = top
+        while i <= bottom {
+            sum = sum + m[i as usize][right as usize]
+            pos = pos + 1i64
+            if pos == 5i64 {
+                mid = m[i as usize][right as usize]
+            }
+            i = i + 1i64
+        }
+        right = right - 1i64
+        if top <= bottom {
+            let mut j2: i64 = right
+            while j2 >= left {
+                sum = sum + m[bottom as usize][j2 as usize]
+                pos = pos + 1i64
+                if pos == 5i64 {
+                    mid = m[bottom as usize][j2 as usize]
+                }
+                j2 = j2 - 1i64
+            }
+            bottom = bottom - 1i64
+        }
+        if left <= right {
+            let mut i2: i64 = bottom
+            while i2 >= top {
+                sum = sum + m[i2 as usize][left as usize]
+                pos = pos + 1i64
+                if pos == 5i64 {
+                    mid = m[i2 as usize][left as usize]
+                }
+                i2 = i2 - 1i64
+            }
+            left = left + 1i64
+        }
+    }
+    return mid * 10i64 + sum
+}
