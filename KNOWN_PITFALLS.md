@@ -159,6 +159,19 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-470（B17-R17，GAP-25/GL-11j 批 106：const / static 4 O 级；**CI：B17-R8/R9 success → B17 7 轮**；**待 Lead：P-462 未决**；B17 17/40）
+- **报告** `docs/l9.5/b17-r17-const-static-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r17/`（9 `.man` + README）；新 `miscompile_probes::b17_r17_const_static_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：C1 const→10；C2 派生 const→7；C3 const 循环上界→6；C4 const bool→1；C5 const 算术→15；S1 `*X`→5；S4 `*X+7`→12；S5 static bool `*ON`→1；S6 两 static→6。另验 C6 const char→1；C7 const f64 as i64→3；C8 const 实参→20；C9 const usize Vec 下标→30。
+- **可用**：`const NAME: i64/bool/char/f64/usize = …`；const 派生；const 作 while 上界/实参/Vec 下标/比较；`static X: i64 = 5i64` 读须解引用 `*X`；`static ON: bool` → `*ON`。
+- **限制**：`static X` 直接当值（`return X`）→ **E-TYPE-MISMATCH**（需 i64 得 `*const i64`；static 名是地址）；`unsafe { … }` 表达式块 → **E-PARSE-EXPR**（`static mut` 未测通）；`if` 作表达式（`let x = if c {1} else {2}`）→ **E-PARSE-EXPR**。
+- **矩阵**：JSON `summary.r177` + MD `批 106`；行数 129 不变；`miscompile_probes` 121→**122/122**；tests 2047→**2048**；evidence OK（131/2052/6/2046/2048）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 23:01:47–23:03:56）**：**B17-R9 `ea1967db` → success**（52317008534）；**B17-R8 `337d461b` → success**（52316184075）→ **B17 success 7 轮（R1、R3、R5、R6、R7、R8、R9）**；B17-R12 att2（52318707964）in_progress（att1 failure 保留：Windows QEMU choco）；in_progress B17-R10 `403aecc5`（52317532798；~23min）、R11 `6b83718e`、R12 att2、R13 `cbe0db02`、R14 `1d02b632`、R15 `e514b464`、R16 `15bc6cc7`；B17-R17 queued；B17-R4 无独立 run。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/17；不称 clean。
+- 状态：**B17 17/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462 待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步：等 Lead 对 P-462 定级；回填 CI（B17-R10–R17 含 R12 att2）；锁窗口全量门；GL-11j 批 107+；SL-2；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r17/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r17-const-static-opt-levels-2026-12-29.md`、B17 台账 R17、P-470、21 §704。
+
 ## P-469（B17-R16，GAP-25/GL-11j 批 105：`?` 操作符 / Result 提前返回 4 O 级；**CI：B17-R7 success → B17 5 轮；B17-R12 att2 in_progress**；**待 Lead：P-462 未决**；B17 16/40）
 - **报告** `docs/l9.5/b17-r16-try-operator-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r16/`（9 `.man` + README）；新 `miscompile_probes::b17_r16_try_operator_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：Q1 Ok→12；Q2 Err→99；Q3 链式→13；Q5 loop 内 `?`→18；Q6 loop 内 Err→99；Q7 串行 `?`→11；Q8 `Result<String,i64>` 的 `?`→3；Q9 嵌套 Err→99；Q10 映射→1。

@@ -5343,3 +5343,43 @@ fn b17_r16_try_operator_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R17（B17 第十七轮；GAP-25/GL-11j 错编译检测体系化（批 106；const / static 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r17；exit code=返回值低 8 位）：
+/// C1 const→**10**；C2 派生 const→**7**；C3 const 循环上界→**6**；C4 const bool→**1**；C5 const 算术→**15**；
+/// S1 static `*X`→**5**；S4 `*X+7`→**12**；S5 static bool `*ON`→**1**；S6 两 static→**6**。
+/// 记录：const i64/bool/char/f64/usize、派生、实参、Vec 下标可用；static 读须解引用 `*X`（裸 static 名是地址 →
+/// E-TYPE-MISMATCH）；`unsafe { … }` 表达式块 → E-PARSE-EXPR；`if` 作表达式 → E-PARSE-EXPR；C6-C9 另验。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r17_const_static_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r17/C1_const_val.man", 10),
+        ("b17r17/C2_const_derived.man", 7),
+        ("b17r17/C3_const_loop.man", 6),
+        ("b17r17/C4_const_bool.man", 1),
+        ("b17r17/C5_const_add.man", 15),
+        ("b17r17/S1_static_star.man", 5),
+        ("b17r17/S4_static_add.man", 12),
+        ("b17r17/S5_static_bool.man", 1),
+        ("b17r17/S6_static_two.man", 6),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：const/static 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH106_CONST_STATIC cases={} opt_levels=4",
+        cases.len()
+    );
+}

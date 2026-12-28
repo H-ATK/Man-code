@@ -1,0 +1,14 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+const N: i64 = 4i64
+fn main() i64 {
+    let mut i: i64 = 0i64
+    let mut s: i64 = 0i64
+    while i < N {
+        s = s + i
+        i = i + 1i64
+    }
+    return s
+}
