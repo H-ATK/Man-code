@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: [[i64; 3]; 3] = [[1i64, 2i64, 3i64], [4i64, 5i64, 6i64], [7i64, 8i64, 9i64]]
+    let trace: i64 = a[0usize][0usize] + a[1usize][1usize] + a[2usize][2usize]
+    let mut w: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 3usize {
+        let mut j: usize = 0usize
+        while j < 3usize {
+            w = w + a[j][i] * ((i as i64) * 3i64 + (j as i64) + 1i64)
+            j = j + 1usize
+        }
+        i = i + 1usize
+    }
+    return trace * 10i64 + w % 256i64
+}

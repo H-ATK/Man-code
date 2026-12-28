@@ -1,0 +1,9 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let m: [[i64; 3]; 3] = [[6i64, 1i64, 1i64], [4i64, 0i64 - 2i64, 5i64], [0i64 - 2i64, 7i64, 2i64]]
+    let d: i64 = m[0usize][0usize] * (m[1usize][1usize] * m[2usize][2usize] - m[1usize][2usize] * m[2usize][1usize]) - m[0usize][1usize] * (m[1usize][0usize] * m[2usize][2usize] - m[1usize][2usize] * m[2usize][0usize]) + m[0usize][2usize] * (m[1usize][0usize] * m[2usize][1usize] - m[1usize][1usize] * m[2usize][0usize])
+    return (d % 256i64 + 256i64) % 256i64
+}

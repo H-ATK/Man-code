@@ -1,0 +1,53 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn rank3(m: &mut [i64]) i64 {
+    let mut rank: i64 = 0i64
+    let mut row: usize = 0usize
+    let mut col: usize = 0usize
+    while col < 3usize && row < 3usize {
+        let mut piv: i64 = 0i64 - 1i64
+        let mut i: usize = row
+        while i < 3usize {
+            if m[i * 3usize + col] != 0i64 && piv < 0i64 {
+                piv = i as i64
+            }
+            i = i + 1usize
+        }
+        if piv >= 0i64 {
+            let pr: usize = piv as usize
+            let mut j: usize = 0usize
+            while j < 3usize {
+                let t: i64 = m[row * 3usize + j]
+                m[row * 3usize + j] = m[pr * 3usize + j]
+                m[pr * 3usize + j] = t
+                j = j + 1usize
+            }
+            let p: i64 = m[row * 3usize + col]
+            let mut i2: usize = row + 1usize
+            while i2 < 3usize {
+                let f: i64 = m[i2 * 3usize + col]
+                let mut j2: usize = 0usize
+                while j2 < 3usize {
+                    m[i2 * 3usize + j2] = m[i2 * 3usize + j2] * p - m[row * 3usize + j2] * f
+                    j2 = j2 + 1usize
+                }
+                i2 = i2 + 1usize
+            }
+            rank = rank + 1i64
+            row = row + 1usize
+        }
+        col = col + 1usize
+    }
+    return rank
+}
+fn main() i64 {
+    let mut a: [i64; 9] = [1i64, 2i64, 3i64, 4i64, 5i64, 6i64, 7i64, 8i64, 9i64]
+    let mut b: [i64; 9] = [1i64, 2i64, 3i64, 2i64, 4i64, 6i64, 3i64, 6i64, 9i64]
+    let mut c: [i64; 9] = [1i64, 0i64, 0i64, 0i64, 1i64, 0i64, 0i64, 0i64, 1i64]
+    let ra: i64 = rank3(&mut a)
+    let rb: i64 = rank3(&mut b)
+    let rc: i64 = rank3(&mut c)
+    return ra * 100i64 + rb * 10i64 + rc
+}

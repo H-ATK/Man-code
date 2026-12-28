@@ -10013,3 +10013,40 @@ fn b20_r20_text_layout_statistics_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R21（B20 第二十一轮；GAP-25/GL-11j 错编译检测体系化（批 226；矩阵与线性代数（2×2 矩阵乘/3×3 行列式/Cramer 2×2/矩阵快速幂 Fibonacci/迹与转置/矩阵平方/秩/点积范数/Cramer 3×3） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r21；exit code=返回值低 8 位）：
+/// M1 `2×2 矩阵乘 [[1,2],[3,4]]×[[5,6],[7,8]] = [[19,22],[43,50]]，迹 69 → 69`→**69**；M2 `3×3 行列式 [[6,1,1],[4,−2,5],[−2,7,2]] → −228 → %256=28`→**28**；M3 `Cramer 2×2：2x+y=5、x+3y=10 → det=5 → x=1、y=3 → 13`→**13**；M4 `2×2 矩阵快速幂 [[1,1],[1,0]]^20 → F20=6765 → %256=109`→**109**；M5 `3×3 [[1..9]] 迹 15、转置加权和 261%256=5 → 155`→**155**；M6 `矩阵平方 [[1,2],[3,4]]² = [[7,10],[15,22]]，元素和 54 → 54`→**54**；M7 `平铺矩阵分数免高斯消元求秩：[[1..9]]→2、[[1,2,3],[2,4,6],[3,6,9]]→1、单位阵→3 → 213`→**213**；M8 `点积 [1,2,3]·[4,5,6]=32、平方范数 14 → (32*10+14)%256=78`→**78**；M9 `Cramer 3×3：x+2y+z=9、2x−y+3z=4、3x+y−z=8 → det 25 → x=2,y=3,z=1 → 231`→**231**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r21_matrix_linear_algebra_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r21/M1_matmul2.man", 69),
+        ("b20r21/M2_det3.man", 28),
+        ("b20r21/M3_cramer2.man", 13),
+        ("b20r21/M4_fib_matrix_pow.man", 109),
+        ("b20r21/M5_trace_transpose.man", 155),
+        ("b20r21/M6_matrix_square.man", 54),
+        ("b20r21/M7_rank.man", 213),
+        ("b20r21/M8_dot_norm.man", 78),
+        ("b20r21/M9_cramer3.man", 231),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：矩阵与线性代数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH226_MATRIX_LINEAR_ALGEBRA cases={} opt_levels=4",
+        cases.len()
+    );
+}

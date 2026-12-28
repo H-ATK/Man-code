@@ -1,0 +1,18 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn det3(m: &[i64]) i64 {
+    return m[0usize] * (m[4usize] * m[8usize] - m[5usize] * m[7usize]) - m[1usize] * (m[3usize] * m[8usize] - m[5usize] * m[6usize]) + m[2usize] * (m[3usize] * m[7usize] - m[4usize] * m[6usize])
+}
+fn main() i64 {
+    let a: [i64; 9] = [1i64, 2i64, 1i64, 2i64, 0i64 - 1i64, 3i64, 3i64, 1i64, 0i64 - 1i64]
+    let ax: [i64; 9] = [9i64, 2i64, 1i64, 4i64, 0i64 - 1i64, 3i64, 8i64, 1i64, 0i64 - 1i64]
+    let ay: [i64; 9] = [1i64, 9i64, 1i64, 2i64, 4i64, 3i64, 3i64, 8i64, 0i64 - 1i64]
+    let az: [i64; 9] = [1i64, 2i64, 9i64, 2i64, 0i64 - 1i64, 4i64, 3i64, 1i64, 8i64]
+    let d: i64 = det3(&a)
+    let x: i64 = det3(&ax) / d
+    let y: i64 = det3(&ay) / d
+    let z: i64 = det3(&az) / d
+    return x * 100i64 + y * 10i64 + z
+}
