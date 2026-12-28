@@ -1,0 +1,21 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let p: [i64; 6] = [7i64, 1i64, 5i64, 3i64, 6i64, 4i64]
+    let mut minp: i64 = p[0usize]
+    let mut best: i64 = 0i64
+    let mut i: i64 = 1i64
+    while i < 6i64 {
+        if p[i as usize] < minp {
+            minp = p[i as usize]
+        }
+        let gain: i64 = p[i as usize] - minp
+        if gain > best {
+            best = gain
+        }
+        i = i + 1i64
+    }
+    return best
+}

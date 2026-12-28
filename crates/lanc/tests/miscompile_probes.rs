@@ -7589,3 +7589,45 @@ fn b18_r33_tuple_containers_opt_levels() {
         cases.len()
     );
 }
+
+/// B18-R34（B18 第三十四轮；GAP-25/GL-11j 错编译检测体系化（批 161；综合算法：区间/贪心/拓扑/Dijkstra 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r34；exit code=返回值低 8 位）：
+/// J1 区间合并（1,4）(2,6)(8,10)(9,12)→2 段、末 end=12 → 2*10+12=**32**；J2 并集长度 5+4=**9**；
+/// J3 会议重叠最大并发（0-30 覆盖全部 3 个）→**3**；J4 Kahn 拓扑序长度 6 即有效→**1**；J5 5 节点 Dijkstra 距离和（0+3+1+8+11）→**23**；
+/// J6 贪心找零 63（25/10/5/1）→**6** 枚；J7 活动选择（按 end 排序）→**3**；J8 买卖股票最大利润（1→6）→**5**；
+/// J9 旋转有序数组找 0 → 下标**4**。
+/// 记录：`Vec<(i64,i64)>` 按 start/end 冒泡；区间合并/并集长度/重叠计数；Kahn（indeg 数组 + 邻接矩阵 + 队列 Vec）；
+/// O(n²) Dijkstra（`999` 为 INF、`vis` 数组、松弛）；贪心找零；活动选择；股票最大利润；旋转数组二分。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r34_advanced_algorithms_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r34/J1_interval_merge.man", 32),
+        ("b18r34/J2_interval_union_len.man", 9),
+        ("b18r34/J3_meeting_rooms.man", 3),
+        ("b18r34/J4_topological.man", 1),
+        ("b18r34/J5_dijkstra_small.man", 23),
+        ("b18r34/J6_greedy_coins.man", 6),
+        ("b18r34/J7_activity_selection.man", 3),
+        ("b18r34/J8_buy_sell_stock.man", 5),
+        ("b18r34/J9_rotated_search.man", 4),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：综合算法运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B18_BATCH161_ADVANCED_ALGORITHMS cases={} opt_levels=4",
+        cases.len()
+    );
+}

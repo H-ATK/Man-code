@@ -1014,6 +1014,10 @@
     "r231": [
       "**B18-R33（R231；GAP-25/GL-11j 批 160：tuple 容器 `Vec<(i64,i64)>`/数组/按和排序/映射/过滤）**：I1→21；I2→79；I3→83；I4→44；I5→3；I6→15；I7→65；I8→8；I9→7（9 形×4 O 级、stderr 空）；记录：`(i64,i64)` 作 `Vec` 元素、`[(i64,i64);3]` 数组元素、函数参数/返回值；`p.0`/`p.1` 访问；`vec_push(v, (x,y))`；`for p in v` 解构访问；tuple 整体赋值 `v[j]=b`（值语义）；tuple 不能直接 `<` 比较：按自定义键 `a.0+a.1` 冒泡排序；元组映射 `fn map_pair(p:(i64,i64)) (i64,i64)`；过滤求和；绝对值；限制：tuple 无内建 Ord/比较（排序用自定义键 O(n²) 冒泡）；`Vec<(i64,i64)>` 长度 5 左右；未测 tuple 嵌套；未测 tuple 作 HashMap 键（HashMap 仅 i64,i64）",
       "新 `miscompile_probes::b18_r33_tuple_containers_opt_levels`；`miscompile_probes` 176→**177/177**；探针 `b18r33/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2102→**2103**；矩阵 129 行不变"
+    ],
+    "r232": [
+      "**B18-R34（R232；GAP-25/GL-11j 批 161：综合算法（区间合并/并集/会议重叠/拓扑/Dijkstra/贪心/活动选择/股票/旋转数组））**：J1→32；J2→9；J3→3；J4→1；J5→23；J6→6；J7→3；J8→5；J9→4（9 形×4 O 级、stderr 空）；记录：`Vec<(i64,i64)>` 按 start/end 冒泡；区间合并/并集长度/会议重叠计数；Kahn 拓扑：`indeg` 数组 + 邻接矩阵 `[[i64;6];6]` + `Vec` 队列；O(n²) Dijkstra：`999` INF 矩阵、`vis` 数组、松弛；距离和；贪心找零；活动选择（按 end 排序）；股票最大利润（minp/gain）；旋转数组二分（`a[lo] <= a[mid]` 分支）；限制：图规模写死 5/6 节点；Dijkstra O(n²) 未用堆；J3 会议重叠含自身（0-30 覆盖 3 个 → 3）；贪心找零仅对 canonical 币值（25/10/5/1）；未测一般币值",
+      "新 `miscompile_probes::b18_r34_advanced_algorithms_opt_levels`；`miscompile_probes` 177→**178/178**；探针 `b18r34/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2103→**2104**；矩阵 129 行不变"
     ]
   },
   "rows": [

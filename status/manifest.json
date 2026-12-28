@@ -1,8 +1,8 @@
 {
   "stage": "**B13 40/40 完成/自停（2026-12-27；新批）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R39 收尾审计（docs-only）；**R40 终稿/自停（`b13-final-2026-12-27.md`）**；borrow 179；探针 b13r1–b13r31；**B9 40/40、clean 36/40（D355）**；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；**CI：29 轮 4/4（R1–R33；R9 att2=P-18）；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）**；**B13 0 clean（锁全期 busy；全量门未跑；不宣称 clean）**；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED（F1）；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**自停**；未完成/交接见终稿 §4/§6；⚠AGENTS 22,997B>14KB/HANDOFF 73KB>8KB 待 Lead。",
-  "updated_at": "2026-12-29T02:55:00+08:00",
-  "tests": 2103,
-  "commit": "B18-R33（GL-11j 批 160 tuple 容器 `Vec<(i64,i64)>`/数组/按和排序/映射/过滤；miscompile 177/177；tests 2103；见 git log）",
+  "updated_at": "2026-12-29T01:00:00+08:00",
+  "tests": 2104,
+  "commit": "B18-R34（GL-11j 批 161 综合算法（区间合并/并集/会议重叠/拓扑/Dijkstra/贪心/活动选择/股票/旋转数组）；miscompile 178/178；tests 2104；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -40,7 +40,8 @@
     "status": "frozen"
   },
   "tasks": {
-    "b18_ci_rerun": "task-177 in_progress (verify): free att2 rerun R24/R27 + B18 CI backfill; no clean; no closure"
+    "b18_ci_rerun": "task-177 in_progress (verify): free att2 rerun R24/R27 + B18 CI backfill; no clean; no closure",
+    "mainline": "B18 34/40（Lead D431 派 `b18-mainline`；唯一 core writer）；GL-11j/GAP-25 批 161（综合算法（区间合并/并集/会议重叠/拓扑/Dijkstra/贪心/活动选择/股票/旋转数组））；tests 2104；miscompile 178/178；B17 40/40 收口；**CI：B18 success 20 轮（R5–R23、R25）；R1–R4 failure=Format 保留；R24 infra / R27 windows audit flake att2 rerun in_progress（D438/task-177）；R26、R28–R33 in_progress；R34 queued；B17 37/37 全绿、clean 0/40**；§9-7 未完成 → M1 未达退出；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/40、B18 0/34；不称 clean"
   },
   "b7": {
     "rounds_done": 29,
@@ -371,7 +372,7 @@
     "state": "pause lifted; mainline external running (HEAD 15324e4e at 11:54; no B14 R1 yet); Lead parallel tasks 170/171/172 active; goal remains paused (system: model cannot resume paused goal; user must resume); no paid"
   },
   "m1_readiness": "S1-S3 conditional pass -> task-147 M1 implementation may start (not proof/acceptance/safety); S1 HIR FnRef; S2 builtin generic/const init/Sync/zero-init+state gate; S3 acq_rel cmpxchg/acquire load/release store/lock cmpxchg retained; payload must atomic acquire/volatile in impl; x86_64 single-core only; SpinLock/Once not implemented; M1 non-contention only; M1 exit unmet; GL-04c not closed",
-  "miscompile_probes": 177,
+  "miscompile_probes": 178,
   "b15": {
     "rounds_done": 40,
     "rounds_committed": 40,
@@ -387,7 +388,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R11/R12/R22 retained; att2 success); tests 2070; miscompile 144/144; P-462 FIXED limited (D434); mainline stopped"
   },
-  "state": "B18 33/40（B17 40/40 收口 `cfc68bc3`；Lead D431 派 b18-mainline；唯一 core writer）；tests 2103；miscompile 177/177；**CI：B18 success 19 轮（R5–R23）；R1–R4 failure=Format 保留；R24 linux-full 基础设施 failure（LLVM 下载 exit 56）；R27 windows `manc` audit flake（旧有测试）；R25–R26、R28–R32 in_progress；R33 queued；B17 37/37 全绿、clean 0/40**；§9-7 未完成 → M1 未达退出；GL-04c 未关闭；IR-83 OPEN；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/40、B18 0/33；不称 clean",
+  "state": "B18 34/40（B17 40/40 收口 `cfc68bc3`；Lead D431 派 b18-mainline；唯一 core writer）；tests 2104；miscompile 178/178；**CI：B18 success 20 轮（R5–R23、R25）；R1–R4 failure=Format 保留；R24 infra / R27 windows audit flake att2 rerun in_progress（D438/task-177）；R26、R28–R33 in_progress；R34 queued；B17 37/37 全绿、clean 0/40**；§9-7 未完成 → M1 未达退出；GL-04c 未关闭；IR-83 OPEN；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/40、B18 0/34；不称 clean",
   "handoff": {
     "status": "DONE 00:32 D431",
     "b17": "40/40 cfc68bc3 accepted D430; clean 0/40",
@@ -404,10 +405,13 @@
   "d429": "00:00 auto-check: B17 34/40; no dispatch; P-462 triaged as GAP-25/GL-11j P1 codegen bug mandatory fix (not new IR/P0; not IR-83; no waiver; fix B17 R35+ or B18 first; V1-V7 regression); D423/D428 unchanged; D398 pending; no paid; no release",
   "d430": "B17 40/40 final cfc68bc3 accepted (40/40; tests 2070; miscompile 144/144; matrix 129; CI 28 success/9 in_progress; clean 0/40; P-462 fixed R35 pending independent; M1 not exit; GL-11j/GAP-25 open); mainline stopped; B18 handoff next; no paid; no release",
   "b18": {
-    "state": "ACTIVE 33/40 at 02:53 (97e58134 R33; tests 2103; miscompile 177/177; probes 72 dirs/646; matrix r231; CI success 19 rounds R5-R23; R1-R4 Format failure retained; R24 Linux LLVM download infra failure; R27 Windows audit flake; both free att2 rerun authorized D438/task-177; R25-R26/R28-R32 in_progress; R33 queued; B18 clean 0/33; continues R34-R40; R40 stop/report Lead)",
-    "rounds_done": 33,
+    "state": "ACTIVE 34/40 (b18-mainline; unique core writer); R34 batch 161 综合算法（区间合并/并集/会议重叠/拓扑/Dijkstra/贪心/活动选择/股票/旋转数组）; tests 2104; miscompile 178/178; stop/report Lead at 40/40 (no B19 auto)",
+    "rounds_done": 34,
     "rounds_total": 40,
-    "owner": "b18-mainline"
+    "owner": "b18-mainline",
+    "current_round": 34,
+    "last_report": "docs/l9.5/b18-r34-advanced-algorithms-opt-levels-2026-12-29.md",
+    "ci_note": "**CI：B18 success 20 轮（R5–R23、R25）；R1–R4 failure=Format 保留；R24 infra / R27 windows audit flake att2 rerun in_progress（D438/task-177）；R26、R28–R33 in_progress；R34 queued；B17 37/37 全绿、clean 0/40**"
   },
   "d431": "B17 40/40 accepted; handoff done: new DSH subagent b18-mainline dispatched for B18 R1-R40 (GL-11j/GAP-25 batch 128+; continuous from B17); B17 mainline stopped; schedule-85a871a4 deleted; watcher goal paused; no dual writer; no paid; D398 pending; no release",
   "d432": "B18 new AI b18-mainline observed working (cargo/lanc; first commit pending); task-175 verify (B17/P-462/CI) + task-176 independent (B17 final/P-462/handoff) dispatched in parallel; schedule deleted; no paid; no release; D398 pending",
