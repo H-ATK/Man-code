@@ -1,3 +1,5 @@
+> **▶ D454（07:58）：⚠ B20 重建台账 8 轮（R15–R19、R27–R29）evidence 不符当轮 committed evidence；原 ledger.json 从未入 git；台账为派生件（结构 40/40 通过）；B20 终稿/台账已加 Lead D454 更正；verify task-184 逐轮重算；B21 每轮双写+核验；不影响 tests 2187/miscompile 261/探针 351/clean 0/40；不称台账完全验证/不称 clean。**
+
 > **▶ D453（07:53）：Lead 已派新 AI `b21-mainline` 开 B21 R1–R40（GL-11j/GAP-25 批 245+；DSH subagent；无付费）；B20 40/40 已收口（`c933bed3`；tests 2187；miscompile 261/261；CI 29 success；R37 DAP flake；clean 0/40）并停手；B21 唯一 core writer；B21 40/40 后停手报 Lead（不自行开 B22）；task-184 verify + task-185 independent 已派；不称 clean；D398 待用户。**
 
 > **▶ D452（07:52）：B20 40/40 终稿 `c933bed3` 已验收（tests 2187；miscompile 261/261；CI 29 success；R37 DAP flake；clean 0/40；台账重建待核）；B20 停手；Lead 续派 B21 `b21-mainline`（GL-11j/GAP-25 批 245+；brief `b21-handoff-brief-2026-12-29.md`）；B20-R37 免费 att2 rerun 已授权（task-184）；B20 verify/independent 并行；不称 clean；无付费。**

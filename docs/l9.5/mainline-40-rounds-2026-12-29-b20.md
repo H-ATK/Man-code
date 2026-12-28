@@ -1,5 +1,7 @@
 # 主线 40 轮台账 —— B20（2026-12-29 起；Lead D447 派 `b20-mainline` 接 B19 40/40 进度）
 
+> **⚠ Lead D454 更正（07:58）：B20 R40 台账系从 git 历史重建的派生件；8 轮（R15–R19、R27–R29）evidence 不符当轮 committed evidence；原 ledger.json 从未入 git；结构 40/40 通过；tests 2187/miscompile 261/探针 351/clean 0/40 不受影响；待 verify 重算/更正。**
+
 > B20 R1–R40（GL-11j/GAP-25 批 206 起）；**B19 40/40 收口 `910f778f`（D446；clean 0/40；tests 2148；miscompile 222/222）**；B18 40/40 收口 `4e70c0ec`（D440；clean 0/40）；B17 40/40 收口 `cfc68bc3`（D430；clean 0/40）；B16 6/40（暂停时）；B15 40/40 收口；B14/B13 40/40；B9 clean 36/40 不变；**B20 40/40 后停手报 Lead（不自行开 B21）**。当前值只认 `status/manifest.json` + `HANDOFF.md`。**B19/B18/B17 CI 回填只在 B20 台账/状态记，不改 B19/B18/B17 终稿历史**。
 
 | 轮次 | 日期 | 主题/结论 | 计数（tests / miscompile / evidence / 门-CI） | 报告/探针 |
@@ -406,3 +408,11 @@
 - CI（读数 local 07:51）：B20 success 29 轮（R1–R29；R4 att2 success、att1 failure 保留）；failure R37（att1 保留：windows DAP 时序旧 flake）；in_progress/queued 9 轮（R30–R36、R38–R39）；R40 `[skip ci]`；B19 success 39 轮；R40 skip；B18 success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；B17 37/37 全绿、clean 0/40。**未全绿 → 不称 clean**。
 - 状态：**B20 40/40 收口**；B19 40/40 收口 `910f778f`；B18 40/40 收口 `4e70c0ec`；B17 40/40 收口（D430；clean 0/40）；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步：**停手报 Lead（不自行开 B21）**；CI 回填（Lead/verify）；锁窗口全量门；P-462 FIXED 限定（D434）；§9-7 verify；SL-2（待 Lead）。
+
+## Lead D454 更正（2026-12-29 07:58；基于 task-185 independent `91593f01`）
+
+- **B20 R40 台账系从 git 历史重建的派生件**（原 `ledger.json` 从未入 git；R40 `76fa6e45` 一次性新增 391 行）；结构/映射/计数 40/40 通过（40 行+40 节，无缺轮/重复；R1–R39 与 test 提交/报告/9 探针/`#[test]`/tests/矩阵逐轮对应）。
+- **⚠ 8 轮 evidence 不符**：**R15–R19、R27–R29** 重建台账/报告写的 evidence 值（2167/2161/2163…、2179/2173/2175…）与当轮 committed evidence（2166/2160/2162/R14、2178/2172/2174/R26）不符；中间快照未提交、重建值无 git 证据（疑按期望推导）。**原台账未完全核验；不得称台账完全验证/原始已核**；待 verify task-184 逐轮重算/更正。
+- **不影响**：tests 2187；miscompile 261/261；39 目录/351 探针；矩阵 129/r315/批 244；R20/R30/R40 全量 191?/242/252/261 检查点（以报告为准）；代码/clean 0/40 口径；无新 FN/P0/IR。**B20 clean 0/40 不追溯；不称 clean**。
+- **整改**：B21 起台账每轮双写/保留备份并核 evidence；B20 台账/终稿标注“重建派生、8 轮 evidence 待更正”；verify task-184 输出逐轮实际值 vs 重建值。
+
