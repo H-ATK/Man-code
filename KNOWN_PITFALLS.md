@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-383（B14-R17，task-147 GL-04c M1 第五刀：聚合 static 可写 global（递归 interior-mut）；B14 17/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b14-r17-gl04c-m1-nested-static-2026-12-28.md`。
+- **改动**：`crates/l-codegen-llvm/src/emit.rs` 新 `type_has_interior_mut`（struct/tuple/array/enum/Box 递归含 SpinLock/Once）；global `kw` = `g.mutable || type_has_interior_mut(types, g.ty)`；修复 R14「含 SpinLock 字段的 static struct/数组仍发 constant（加锁会 fault）」限制。
+- **实测**：`struct Holder { lock: SpinLock<u64>, pad: u64 }`；`static H: Holder = Holder(spin_new(3u64), 11u64)` → **`@H = internal global %struct.0 { { i64, i64 } { i64 0, i64 3 }, i64 11 }`**；`let h: &Holder = &*H; let g = spin_lock(&h.lock); *g` → **3**（`--run` exit 0）；`h.pad` → 11；`spin_lock(&(*H).lock)` 亦可。**记录**：`H.lock` 直接字段访问不支持（E-TYPE-MISMATCH）；须 `(*H).lock` 或 `let h: &Holder = &*H; &h.lock`。
+- **测试**：新 `const_static::gl04c_m1_spin_static_nested_struct`；const_static **12 passed**；clippy 0；contract-bi PASS（0 fail/1 warn/2 info）；tests 1975→**1976**；evidence OK（129/1980/6/1974/1976）
+- **未做（M1 仍进行中；不关闭 GL-04c）**：SL-3 guard 内禁调用/分配/嵌套/CS；SL-6 静态重入；call_once/once_get（OC-1..7）；ISR/CS；blocking-effect；#[no_alloc]；数组 static 加锁探针（`&ARR[1]` 语法不支持；未测 `(*ARR)[1]`）；无 contention/多核/ARM。
+- CI：B14-R1–R4/R8/R9 4/4 success；R10–R13 Windows step13 failure（BI 漂移；保留）；R14–R16 in_progress（R15 修复验证中）；R17 待回填；门：锁 busy → 全量门未跑；不称 clean。
+- 状态：**B14 17/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 R14–R17 CI；SL-3 效果禁令 + SL-6 重入；call_once/once_get；ISR/CS/#[no_alloc]。
+- **位置/证据**：`crates/l-codegen-llvm/src/emit.rs`、`crates/lanc/tests/const_static.rs`、`docs/l9.5/b14-r17-gl04c-m1-nested-static-2026-12-28.md`、B14 台账 R17、P-383、21 §619。
+
 ## P-382（B14-R16，task-147 GL-04c M1 第四刀：`*g = v` 写 guard 内 payload（`let mut g`）；代码轮；B14 16/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b14-r16-gl04c-m1-guard-write-2026-12-28.md`。
 - **改动**：`crates/l-hir/src/check.rs` `place_mutability` 的 `Unary Deref` 加 `TyData::SpinGuard(_)` arm——`let mut g` → `PlaceMut::Yes`；`let g` → `PlaceMut::No("这个变量没有用 `let mut` 声明")`（E-ASSIGN-IMMUTABLE）；非 Local base 拒。写走 `place_addr`（SpinGuard deref → 锁地址 +8）→ `store T` 写 payload（不动锁字）。

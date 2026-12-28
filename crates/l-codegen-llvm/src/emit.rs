@@ -1084,7 +1084,8 @@ pub fn emit_module_opts_debug(
         let init = global_init_text(types, g.ty, &g.init, &mir.strings, &mir.fns);
         // `static mut` 一律用 `global`（可写）；只读的以后再说
         // GL-04c M1：SpinLock<T>/Once<T> 静态值内部可变（原子锁字/状态字）→ 必须放可写数据段（`global`）；否则常量只读段 CAS 写入会 fault
-        let kw = if g.mutable || matches!(types.data(g.ty), TyData::SpinLock(_) | TyData::Once(_)) {
+        // B14-R17：递归到 struct/tuple/array/enum/Box 字段（含 SpinLock/Once 的聚合 static 也发 global）。
+        let kw = if g.mutable || type_has_interior_mut(types, g.ty) {
             "global"
         } else {
             "constant"
@@ -4266,6 +4267,27 @@ fn drop_place_ty(f: &l_mir::MirFn, place: &l_mir::Place) -> Option<TyId> {
 }
 
 /// 收集所有 `Statement::Drop` 需要的 glue 类型（递归到 Vec/Array/Tuple/Struct 的元素）。
+/// GL-04c M1（B14-R17）：类型是否（递归）含内部可变的 SpinLock/Once —— 这样的 static 必须发 `global`（可写数据段）。
+fn type_has_interior_mut(types: &TypeTable, ty: TyId) -> bool {
+    match types.data(ty) {
+        TyData::SpinLock(_) | TyData::Once(_) => true,
+        TyData::Array { elem, .. } => type_has_interior_mut(types, *elem),
+        TyData::Tuple(items) => items.iter().any(|t| type_has_interior_mut(types, *t)),
+        TyData::Struct(id) => types.struct_def(*id).is_some_and(|def| {
+            def.fields
+                .iter()
+                .any(|f| type_has_interior_mut(types, f.ty))
+        }),
+        TyData::Enum(id) => types.enum_def(*id).is_some_and(|def| {
+            def.variants
+                .iter()
+                .any(|v| v.fields.iter().any(|t| type_has_interior_mut(types, *t)))
+        }),
+        TyData::Box(inner) => type_has_interior_mut(types, *inner),
+        _ => false,
+    }
+}
+
 fn collect_drop_types(mir: &l_mir::Mir, types: &TypeTable) -> std::collections::BTreeSet<u32> {
     use std::collections::BTreeSet;
     let mut need: BTreeSet<u32> = BTreeSet::new();

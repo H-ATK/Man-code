@@ -707,3 +707,51 @@ fn main() i64 {
     let (ok, stderr) = compile(&["--run"], &src);
     assert!(ok, "spin guard 写/回读应可 --run（9/42，exit 0）：{stderr}");
 }
+
+// ---------------------------------------------------------------- GL-04c M1（B14-R17；task-147）：含 SpinLock 字段的 static struct 也发可写 `internal global`（递归 interior-mut）并可经字段加锁
+/// GL-04c M1（B14-R17；task-147）：R14 只对直接 `static L: SpinLock<T>`/`Once<T>` 发 `global`；本轮递归到 struct/tuple/array/enum/Box 字段。
+/// `struct Holder { lock: SpinLock<u64>, pad: u64 }`；`static H: Holder = Holder(spin_new(3u64), 11u64)` → IR `@H = internal global %struct.0 { { i64, i64 } { i64 0, i64 3 }, i64 11 }`（可写）；
+/// `let h: &Holder = &*H; let g = spin_lock(&h.lock); *g == 3` → `--run` exit 0（若仍发 constant，CAS 写只读段会 fault/崩溃）。
+/// 记录：`H.lock` 直接字段访问不支持（E-TYPE-MISMATCH：不能直接透过裸指针访问字段）；须 `(*H).lock` 或 `let h: &Holder = &*H; &h.lock`。
+/// 未实现：SL-3 效果禁令、SL-6 重入、call_once/once_get、数组 static 加锁探针（`&ARR[1]` 语法不支持；可 `(*ARR)[1]`，未测）。
+/// 不关闭 GL-04c；不称安全；不新开 IR/P0；不预判 v57。
+#[test]
+fn gl04c_m1_spin_static_nested_struct() {
+    let ok_src = r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Holder {
+    lock: SpinLock<u64>,
+    pad: u64
+}
+static H: Holder = Holder(spin_new(3u64), 11u64)
+fn main() i64 {
+    let h: &Holder = &*H
+    let g = spin_lock(&h.lock)
+    let v: u64 = *g
+    if v != 3u64 { return 1i64 }
+    let p: u64 = h.pad
+    if p != 11u64 { return 2i64 }
+    return 0i64
+}
+"#;
+    let src = source("gl04c_m1_spin_static_nested_struct.man", ok_src);
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(
+        ok,
+        "含 SpinLock 字段的 static struct 加锁应可 --check：{stderr}"
+    );
+    let (ok, ir) = compile_stdout(&["--emit-ir"], &src);
+    assert!(ok, "--emit-ir 应成功：{ir}");
+    assert!(
+        ir.contains("@H = internal global %struct.")
+            && ir.contains("{ i64, i64 } { i64 0, i64 3 }"),
+        "static Holder（含 SpinLock 字段）应发 internal global（可写）：{ir}"
+    );
+    let (ok, stderr) = compile(&["--run"], &src);
+    assert!(
+        ok,
+        "spin_lock(&h.lock) 读 payload 3 / pad 11 应 --run（exit 0，不 fault）：{stderr}"
+    );
+}
