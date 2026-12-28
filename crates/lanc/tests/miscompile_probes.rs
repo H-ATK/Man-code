@@ -7257,3 +7257,45 @@ fn b18_r25_dp_opt_levels() {
     }
     println!("B18_BATCH152_DP cases={} opt_levels=4", cases.len());
 }
+
+/// B18-R26（B18 第二十六轮；GAP-25/GL-11j 错编译检测体系化（批 153；HashMap 排序/去重/Top-K 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r26；exit code=返回值低 8 位）：
+/// D1 词频（c1*10+c3）→**31**；D2 去重（len 前后比较）→**4**；D3 最大频次→**3**；D4 众数 `bk*10+bc`→**14**；
+/// D5 Top-2 键和（3+1）→**4**；D6 键排序后 `ks0*10+ks4`→**15**；D7 字符频次（`char as i64` 键，a=5）→**5**；
+/// D8 两数和哈希（2+7=9）→**1**；D9 最长连续序列（1,2,3,4）→**4**。
+/// 记录：**`hashmap_get` 缺键 = panic（旧已知）→ 须先 `hashmap_contains(m,k)` 或保证键存在**（本批首版 5 形全 O 级 timeout，改 contains 后通过）；
+/// `HashMap` 仅支持 `<i64,i64>`（char 键/值 → E-UNSUPPORTED；`char as i64` 作键可行）；`hashmap_keys`/`hashmap_values` for-in；
+/// 去重使用 `hashmap_len` 前后比较；Top-2 用 keys 遍历 + 手写 best/second；键集 `Vec<i64>` + `vec_sort`。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r26_hashmap_algorithms_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r26/D1_word_count.man", 31),
+        ("b18r26/D2_dedup.man", 4),
+        ("b18r26/D3_max_freq.man", 3),
+        ("b18r26/D4_majority.man", 14),
+        ("b18r26/D5_top2_sum.man", 4),
+        ("b18r26/D6_sort_keys.man", 15),
+        ("b18r26/D7_char_freq.man", 5),
+        ("b18r26/D8_two_sum_hash.man", 1),
+        ("b18r26/D9_longest_consecutive.man", 4),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：HashMap 算法运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B18_BATCH153_HASHMAP_ALGORITHMS cases={} opt_levels=4",
+        cases.len()
+    );
+}

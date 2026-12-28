@@ -433,6 +433,17 @@
 - **B18 进度**：**B18 25/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r25/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r25-dp-opt-levels-2026-12-29.md`、B18 台账 R25、P-517、21 §752。
 
+## P-518（B18-R26，GAP-25/GL-11j 批 153：HashMap 排序/去重/Top-K（词频/众数/键排序/两数和/最长连续序列）4 O 级；B18 26/40）
+- **报告** `docs/l9.5/b18-r26-hashmap-algorithms-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b18r26/`（9 `.man` + README）；新 `miscompile_probes::b18_r26_hashmap_algorithms_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：D1→31；D2→4；D3→3；D4→14；D5→4；D6→15；D7→5；D8→1；D9→4。
+- **可用**：`HashMap<i64,i64>`：`hashmap_insert`/`hashmap_get`/`hashmap_contains`/`hashmap_len`/`hashmap_keys`/`hashmap_values`/`hashmap_remove`；**`hashmap_contains(m,k)` 先判存在再 `get`**（`hashmap_get` 缺键 = panic，旧已知）；去重：`hashmap_len` 前后比较；Top-2：keys 遍历 + best/second；键集 `Vec<i64>` + `vec_sort`；`char as i64` 作 HashMap 键（HashMap 仅支持 i64,i64）；`char as i64` 可用；两数和哈希（存 index+1 避开 0 哨兵）；最长连续序列（contains 邻居 + 扩张）。
+- **注意**：**`hashmap_get` 缺键 = panic（旧已知）** → 首版 5 形全 O 级 timeout；必须 `hashmap_contains` 或保证键存在；**`HashMap` 仅支持 `<i64,i64>`**（char 键 → E-UNSUPPORTED；`char as i64` 作键可行）；键序不保证（本批对 keys 显式 `vec_sort`；Top-2 只依赖计数，与键序无关）。
+- **矩阵**：JSON `summary.r224` + MD `批 153`；行数 129 不变；`miscompile_probes` **170/170**（169→170）；tests 2095→**2096**；evidence OK（131/2100/6/2094/2096）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 02:26–02:28）**：**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。**B18**：success 14 轮（R5–R17、R19；R17/R19 本轮新 success）；R1–R4 failure @ Format 步（保留）；R18 `5a714ab5`、R20–R25 in_progress（R18 windows 慢 runner）；R26 提交后 queued。B16 6/6 success；B15 success 33 轮。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B18 不重开 P0/IR。
+- **B18 进度**：**B18 26/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r26/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r26-hashmap-algorithms-opt-levels-2026-12-29.md`、B18 台账 R26、P-518、21 §753。
+
 ## P-492（B17-R40 终稿，2026-12-29：**B17 40/40 收口**；GL-11j 批 90–127 + P-462 修复；停手交 Lead、不自动开 B18）
 - **终稿** `docs/l9.5/b17-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b17.md`（R1–R40）。
 - **B17 实绩**：R1–R40（38 批测轮 批 90–127 + R35 P-462 修复 + R40 终稿）；探针 **39 入套件目录 / 349 `.man` + 39 README**（b17r1–b17r34、b17r35-p462 7、b17r36–b17r39）+ 归档 b17r9-defect（2）；`miscompile_probes` 105→**144/144**（+39 个 b17 `#[test]`）；tests 2031→**2070**；矩阵 summary 数字键 125→**163**（r161–r198）/MD 批 72→**110**（批 90–127）；行 **129 不变**；evidence 131/2074/6/2068/2070；P-454…P-491 + P-492；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。
