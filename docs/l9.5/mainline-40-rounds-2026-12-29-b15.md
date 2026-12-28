@@ -282,3 +282,8 @@
 - CI：未变——B15-R25 att2 in_progress；B15-R28 in_progress；B15-R27 in_progress；R27/R29/B15-R21/R23/R24/R26 in_progress；R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R20 success；R10–R14/R35主/B15-R25 att1 failure 保留；门：锁 busy → 全量门未跑；不称 clean；B14 0/40、B15 0/29。
 - 状态：**B15 29/40**（D413 连续制）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B15-R30+）：回填 CI（R25 att2 等）；锁窗口全量门；GL-11j 批 76+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
+
+### B15-R29 CI 补记（2026-12-29）
+- **B15-R26 `31711dcc` att1 → failure（run 52296255617；保留；非代码）**：windows job step「LLVM 23.1.7 + QEMU (Windows test oracle)」→ `QEMU not found at C:\Program Files\qemu after choco install`；三 Linux job success；同 B15-R25 att1（choco/QEMU 安装失败）→ 外部环境 flaky；非错编译；不登记 FN/P0。
+- **处置**：`rerun-failed-jobs`（201）→ **run 52296255617 att=2 queued**；att1 failure 保留、不追溯、不称成功；R25 att2 仍 in_progress。
+- **CI 状态**：B15-R28 `83a5691f` in_progress；B15-R29 `753e608a` queued；R27/R29/B15-R21/R23/R24 in_progress；B15-R20 success。

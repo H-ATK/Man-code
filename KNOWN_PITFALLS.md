@@ -179,6 +179,8 @@
 - 状态：**B15 28/40**（D413 连续制）；tests 2016；miscompile **90/90**；矩阵 129；borrow 179；R-12 11/11；evidence OK（131/2020/6/2014/2016）；BI 58cd568f…；B13 40/40 自停（clean 0/40）；B9 clean 36/40；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - **位置/证据**：R25 报告 §5「CI 补记」；R28 报告 §3；B15 台账 R28；`docs/l9.5/evidence-counts.json`；run `52295739609` jobs/annotations（GitHub API）。
 
+- **追加（B15-R29 轮查询）**：**B15-R26 `31711dcc` att1 → failure（run `52296255617`；保留；非代码）**：同因——三个 Linux job success，**test(windows-latest) failure 于 step「LLVM 23.1.7 + QEMU (Windows test oracle)」**，annotation `QEMU not found at C:\Program Files\qemu after choco install`。已 `rerun-failed-jobs`（201）→ **att2 queued**；att1 failure 保留、不追溯、不称成功。B15-R25 att2 仍 in_progress。→ **Windows runner choco QEMU 安装连续两轮失败（R25/R26），属外部环境 flaky；不登记 FN/P0；不当 miscompile**。
+
 ## P-434（B15-R28，GAP-25/GL-11j 批 74：String 所有权/容器 4 O 级；测试/探针轮；B15 28/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b15-r28-string-ownership-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r28/`（9 `.man` + README）；新 `miscompile_probes::b15_r28_string_ownership_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：S4 Shelf→22；S5 Book→13；S6 Option<String> Some→14；S7 (String,i64)→7；S8 返回 String→5；S9 push_str+eq→16；S10 Vec<String> len→31；S11 Vec<String> pop→13；S14 Option<String> None→7。
