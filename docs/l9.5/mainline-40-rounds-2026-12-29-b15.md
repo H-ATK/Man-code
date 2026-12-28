@@ -353,3 +353,12 @@
 - att1 `QEMU not found` failure 仍成立（R25/R26/R27；非代码）；rerun att2 等待中；无新回填、不称成功。
 - **B15 36/40**（docs-only；tests 2023；miscompile 97/97；矩阵 129；evidence 131/2027/6/2021/2023；clippy 0；contract-bi PASS；borrow 179；R-12 11/11；BI 58cd568f…）。
 - CI：R25/R26/R27 att2、R27/R29、B15-R28–R35 in_progress（正常等待）；R37/R40/B15-R1/R6/R10/R22 skip；门：锁 busy → 全量门未跑；不称 clean；B14 0/40、B15 0/36。
+| B15-R37 | 2026-12-29 | **GAP-25/GL-11j 批 82：`usize` 算术/索引/转换 4 O 级**：`b15-r37-usize-opt-levels-2026-12-29.md`——新探针 `b15r37/`（9 `.man` + README）+ 新 `miscompile_probes::b15_r37_usize_opt_levels`：U1→40；U2→7；U3→15；U4→4；U5→20；U6→10；U7→1；U8→14；U9→16（9 形×4 O 级、stderr 空）；记录：`a[i]`/`v[i]` 变量下标（usize）；`i64 as usize`/`usize as i64`；usize `+ * / << == <`；矩阵 JSON `summary.r153` + MD 批 82；**行数 129 不变**；`miscompile_probes` 97→**98/98**；tests 2023→**2024**；evidence OK（131/2028/6/2022/2024）；clippy 0；contract-bi PASS；本轮 `--only` 含全部 9 `.man`+README；**CI：B15-R28 `83a5691f` 新 success（21:14:49 本地；33min；印证 R36 更正非挂起）；R25/R26/R27 att2、R29–R35 in_progress**；锁 busy 全量门未跑；B15 37/40 | miscompile_probes 98/98；clippy 0；tests 2024；evidence OK（131/2028/6/2022/2024）；borrow 179；矩阵 129 行不变；R-12 11/11 | **CI：B15-R28 新 success；R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R21/R23/R24/R28 success；R10–R14/R35主/B15-R25–R27 att1 failure 保留；R25–R27 att2、R27/R29/B15-R29–R35 in_progress**；全量门未跑（锁 busy） | `b15-r37-usize-opt-levels-2026-12-29.md`；`b15r37/` |
+
+## B15-R37（2026-12-29，B15 第三十七轮；GAP-25/GL-11j 批 82：usize 4 O 级；**CI：B15-R28 success；非挂起印证**）
+- 报告 `b15-r37-usize-opt-levels-2026-12-29.md`；探针 `b15r37/`（9 `.man` + README）；新 `miscompile_probes::b15_r37_usize_opt_levels`（9 形：40/7/15/4/20/10/1/14/16；4 O 级 stderr 空）。
+- 可用：usize 变量/算术/移位/比较；`a[i]`/`v[i]` 变量下标；i64↔usize as 转换。未测溢出/负 cast/isize。
+- **CI**：**B15-R28 `83a5691f` 新 success**（updated 13:14:49Z=21:14:49 本地；启动 20:42 → 33min；印证 R36 更正：非挂起）；R25/R26/R27 att2、R29–R35 in_progress（正常等待）。
+- 矩阵 JSON r153 + MD 批82；行数 129 不变；`miscompile_probes` 97→**98/98**；tests 2023→**2024**；evidence OK（131/2028/6/2022/2024）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- 状态：**B15 37/40**（D413 连续制）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B15-R38+）：回填 CI；锁窗口全量门；GL-11j 批 83+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。

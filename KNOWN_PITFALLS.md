@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-444（B15-R37，GAP-25/GL-11j 批 82：`usize` 4 O 级；测试/探针轮；**CI：B15-R28 `83a5691f` → success（33min 正常；印证 R36 更正：非挂起）**；B15 37/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b15-r37-usize-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r37/`（9 `.man` + README）；新 `miscompile_probes::b15_r37_usize_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：U1 变量下标→40；U2 usize 算术→7；U3 usize→i64→15；U4 i64→usize 下标→4；U5 Vec 变量下标→20；U6 usize 循环求和→10；U7 usize 比较→1；U8 usize 除→14；U9 usize 移位→16。
+- **可用**：`usize` 变量/算术 `+ * /`、移位 `<<`、比较 `==`/`<`；**数组 `a[i]` 与 `Vec` `v[i]` 变量下标（usize）**；`i64 as usize` / `usize as i64` 显式转换；`while i < len_usize`。
+- **未测**：usize 溢出/回绕、负 i64→usize 转换（可能 panic/E）、`isize`、`usize` 边界（2^64-1）。
+- **矩阵**：JSON `summary.r153` + MD `批 82`；行数 129 不变；`miscompile_probes` 97→**98/98**；tests 2023→**2024**；evidence OK（131/2028/6/2022/2024）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 21:14:46 = 13:14:46Z）**：**B15-R28 `83a5691f` → success**（run 52297209875；updated 13:14:49Z；启动 ~12:42Z → 约 33 分钟；基线 20–27min）→ **印证 R36 更正：in_progress 正常等待，非挂起**。success R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R21/R23/R24/R28；failure 保留 R10–R14/R35主/B15-R25/R26/R27 att1；in_progress R25/R26/R27 att2、R27/R29、B15-R29–R35；R37/R40/B15-R1/R6/R10/R22 skip。
+- **门**：锁 busy（句柄被占）→ 全量门未跑；不称 clean；B14 0/40、B15 0/37。
+- 状态：**B15 37/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI（R25/R26/R27 att2；R29–R35；R27/R29）；锁窗口全量门；GL-11j 批 83+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b15r37/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b15-r37-usize-opt-levels-2026-12-29.md`、B15 台账 R37、P-444、21 §678。
+
 ## P-443（B15-R36，**文档更正**：R35 所记「CI Windows Tests 挂起 >2.5h」系**时间基准误读**，已撤回；实际正常 in_progress（1–31 分钟；基线 20–27min）；无挂起证据；att1 `QEMU not found` failure 保留；B15 36/40）
 - **更正**：B15-R35 的 P-442 / R35 报告 §2 / 21 §677 / R35 台账 / 17/三环 / AGENTS / HANDOFF / manifest 曾写「Windows `Tests` 步骤 >2.5h 挂起、runner 环境退化」。**撤回**。根因：把实际时钟 **21:03–21:13 本地（12:52–13:13Z）**当成 23:50–00:00，导致把 12:42–13:12Z 启动的 run 误算成 >2.5h。实测 `datetime.now()`：**21:13:20 本地 = 13:13:20Z**；各 run 仅启动 1–31 分钟；基线 R20–R24 Windows job 20–27 分钟（R24：QEMU 7min、Tests 9min、整 job 22min）→ 正常 in_progress。R27 att2 QEMU 步骤 21:07:44 本地起 → 查询时 ~6 分钟，正常。
 - **仍成立**：B15-R25/R26/R27 att1 failure：Windows job step「LLVM 23.1.7 + QEMU (Windows test oracle)」→ annotation `QEMU not found at C:\Program Files\qemu after choco install`（三 Linux job success；非代码）；已 rerun → att2；att1 failure 保留、不追溯、不称成功；B15-R23/R24/R20 success。

@@ -1,0 +1,9 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let i: usize = 3usize
+    let a: [i64; 4] = [10i64, 20i64, 30i64, 40i64]
+    return a[i]
+}

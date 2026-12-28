@@ -1,0 +1,9 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let n: usize = 2usize
+    let m: usize = n * 3usize + 1usize
+    return m as i64
+}

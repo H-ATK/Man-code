@@ -4396,3 +4396,39 @@ fn b15_r35_loop_match_opt_levels() {
     }
     println!("B15_BATCH81_LOOP_MATCH cases={} opt_levels=4", cases.len());
 }
+
+/// B15-R37（B15 第三十七轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 82；`usize` 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r37；exit code=返回值低 8 位）：
+/// U1 变量下标→**40**；U2 usize 算术→**7**；U3 usize→i64→**15**；U4 i64→usize 下标→**4**；U5 Vec 变量下标→**20**；
+/// U6 usize 循环求和→**10**；U7 usize 比较→**1**；U8 usize 除→**14**；U9 usize 移位→**16**。
+/// 记录：`a[i]`/`v[i]` 变量下标（usize）；`i64 as usize`/`usize as i64`；usize `+ * / << == <`。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r37_usize_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r37/U1_usize_index.man", 40),
+        ("b15r37/U2_usize_arith.man", 7),
+        ("b15r37/U3_usize_to_i64.man", 15),
+        ("b15r37/U4_i64_to_usize.man", 4),
+        ("b15r37/U5_vec_index.man", 20),
+        ("b15r37/U6_usize_loop.man", 10),
+        ("b15r37/U7_usize_cmp.man", 1),
+        ("b15r37/U8_usize_div.man", 14),
+        ("b15r37/U9_usize_shift.man", 16),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：usize 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B15_BATCH82_USIZE cases={} opt_levels=4", cases.len());
+}
