@@ -1,0 +1,12 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let x: i64 = 5i64
+    let y: i64 = 0i64
+    if x > 0i64 && (y > 0i64 || x == 5i64) {
+        return 1i64
+    }
+    return 0i64
+}

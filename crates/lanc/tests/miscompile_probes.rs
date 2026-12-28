@@ -5144,3 +5144,42 @@ fn b17_r11_vec_mutation_combos_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R12（B17 第十二轮；GAP-25/GL-11j 错编译检测体系化（批 101；布尔/循环中止条件状态机 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r12；exit code=返回值低 8 位）：
+/// L1 while &&→**5**；L2 while ||→**5**；L3 while !done→**4**；L4 bool 表达式→**1**；
+/// L5 continue→**15**；L6 偶数累加→**20**；L7 嵌套 found 标志→**23**；L8 != →**6**；L9 &&/|| 混合→**1**。
+/// 记录：while 条件 &&/||/!/==/!= 可用；bool 标志须 let mut；break/continue；嵌套 break + 标志可用。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r12_loop_flag_boolean_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r12/L1_while_and.man", 5),
+        ("b17r12/L2_while_or.man", 5),
+        ("b17r12/L3_flag_break.man", 4),
+        ("b17r12/L4_bool_expr.man", 1),
+        ("b17r12/L5_continue.man", 15),
+        ("b17r12/L6_even_sum.man", 20),
+        ("b17r12/L7_nested_flag_break.man", 23),
+        ("b17r12/L8_not_equal.man", 6),
+        ("b17r12/L9_and_or_mix.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：布尔/循环状态机运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH101_LOOP_FLAG_BOOLEAN cases={} opt_levels=4",
+        cases.len()
+    );
+}

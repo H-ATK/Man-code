@@ -1,0 +1,25 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut i: i64 = 0i64
+    let mut found: bool = false
+    let mut hit: i64 = 0i64
+    while i < 5i64 {
+        let mut j: i64 = 0i64
+        while j < 5i64 {
+            if i * j == 6i64 {
+                found = true
+                hit = i * 10i64 + j
+                break
+            }
+            j = j + 1i64
+        }
+        if found {
+            break
+        }
+        i = i + 1i64
+    }
+    return hit
+}

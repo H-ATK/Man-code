@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-465（B17-R12，GAP-25/GL-11j 批 101：布尔/循环中止条件状态机 4 O 级；**CI：B17-R3 success → B17 success 2 轮**；**待 Lead：P-462 未决**；B17 12/40）
+- **报告** `docs/l9.5/b17-r12-loop-flag-boolean-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r12/`（9 `.man` + README）；新 `miscompile_probes::b17_r12_loop_flag_boolean_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：L1 `while i<5 && !done`→5；L2 `while i<5 || flag`→5；L3 `while !done`→4；L4 复杂 bool 表达式→1；L5 `continue` 跳过 2/4 求和→15；L6 偶数累加→20；L7 嵌套 while + found/hit 标志→23；L8 `while i != 7`+`if i != 3`→6；L9 `&&` 括号+`||` 混合→1。
+- **可用**：`while` 条件含 `&&`/`||`/`!`/`!=`/`==`；`while !done` 布尔标志；循环内修改 `bool` 标志（**须 `let mut flag: bool`**，否则 E-ASSIGN-IMMUTABLE）；`break`/`continue`；嵌套 while 用 `found`/`hit` 标志跳出两层；复杂布尔表达式优先级 `&&` > `||`。
+- **矩阵**：JSON `summary.r172` + MD `批 101`；行数 129 不变；`miscompile_probes` 116→**117/117**；tests 2042→**2043**；evidence OK（131/2047/6/2041/2043）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 22:44:35–22:46:26）**：**B17-R3 `b5e744fa` → success**（52310594206；~44min；Windows 23min LLVM/QEMU + 10min Tests + 4min Conformance + Manual QEMU 等）→ **B17 success 2 轮（R1、R3）**；B16 6/6 success；B15 success 33 轮；failure 保留 R10–R14/R35主/R25–27 att1；in_progress B17-R5 `1997e1fa`（52314405268）、R6 `e4b3b2bb`（52315010638）、R7 `2e5f5107`（52315570561）、R8 `337d461b`（52316184075）、R9 `ea1967db`（52317008534）、R10 `403aecc5`（52317532798）、R11 `6b83718e`（52318160968）；B17-R12 提交后 queued；R1/R6/R10/R22/R36/R39/R40 skip。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/12；不称 clean。
+- 状态：**B17 12/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462 待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步：等 Lead 对 P-462 定级；回填 CI（B17-R5–R12）；锁窗口全量门；GL-11j 批 102+；SL-2；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r12/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r12-loop-flag-boolean-opt-levels-2026-12-29.md`、B17 台账 R12、P-465、21 §699。
+
 ## P-464（B17-R11，GAP-25/GL-11j 批 100：Vec 变更组合 4 O 级；**待 Lead：P-462 未决**；B17 11/40）
 - **报告** `docs/l9.5/b17-r11-vec-mutation-combos-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r11/`（9 `.man` + README）；新 `miscompile_probes::b17_r11_vec_mutation_combos_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：W1 `vec_insert`→103；W2 `vec_remove`→210；W3 `vec_binary_search` 命中→12；W4 未命中 -1→1；W5 `vec_position`→21；W6 `vec_reverse`→14；W7 `vec_truncate`→12；W8 `vec_drain`→13；W9a `vec_extend(a, &b)`→44。
