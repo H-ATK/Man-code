@@ -1,0 +1,55 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn iso(a: &[i64], b: &[i64], n: usize) bool {
+    let mut m1: HashMap<i64, i64> = hashmap_new()
+    let mut m2: HashMap<i64, i64> = hashmap_new()
+    let mut i: usize = 0usize
+    while i < n {
+        let x: i64 = a[i]
+        let y: i64 = b[i]
+        if hashmap_contains(m1, x) {
+            if hashmap_get(m1, x) != y {
+                return false
+            }
+        } else {
+            hashmap_insert(m1, x, y)
+        }
+        if hashmap_contains(m2, y) {
+            if hashmap_get(m2, y) != x {
+                return false
+            }
+        } else {
+            hashmap_insert(m2, y, x)
+        }
+        i = i + 1usize
+    }
+    return true
+}
+fn main() i64 {
+    let a1: [i64; 4] = [1i64, 2i64, 2i64, 1i64]
+    let b1: [i64; 4] = [3i64, 4i64, 4i64, 3i64]
+    let a2: [i64; 3] = [1i64, 1i64, 2i64]
+    let b2: [i64; 3] = [1i64, 2i64, 2i64]
+    let a3: [i64; 4] = [5i64, 5i64, 6i64, 6i64]
+    let b3: [i64; 4] = [7i64, 7i64, 8i64, 8i64]
+    let mut yes: i64 = 0i64
+    let mut no: i64 = 0i64
+    if iso(&a1, &b1, 4usize) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    if iso(&a2, &b2, 3usize) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    if iso(&a3, &b3, 4usize) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    return yes * 10i64 + no
+}
