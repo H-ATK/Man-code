@@ -368,3 +368,12 @@
 - CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R35 in_progress；R36 待回填；门：锁 busy → 全量门未跑；不称 clean；clean 0/36。
 - 状态：**B14 36/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B14-R37+）：回填 R27–R36 CI；M1 验收矩阵 v3；多核/QEMU 真竞争验证；OC-5；锁窗口全量门；交 Lead 独立 verify。
+| B14-R37 | 2026-12-29 | **GL-04c M1 验收状态矩阵 v3（R9–R36 盘点；docs-only）**：`gl-04c-m1-acceptance-status-v3-2026-12-29.md`——SL-1..9 / OC-1..7 逐条（已落/部分/未落+证据）；**v3 关键变化**：更正 `Option<T>` 内建可用；**`once_get` 已实现（R33；聚合 T R34；OC-2/OC-4 收口）**；SL-3 禁 `&*g`/`&mut *g`（R31）；CS↔SpinLock（R30）；OC-3 负例（R27/R32）；OC-2 CAS 赢家（R29）；**SL/OC 全条已落（非竞争/单线程/x86_64）**；**剩：真竞争/多核/QEMU 实测、OC-5 测试、SL-2 一般 borrow（P-384）、性能数字、E-STATIC-NOT-SYNC 负例、CS 单独负例、Option 其它形态**；**不关闭 GL-04c；不称 M1 完成/安全/多核；clean 0/37**；**锁：句柄被占（mtime 旧但打不开；无 cargo/lanc/qemu 进程）→ 全量门未跑**；**CI：R15–R26 success；R27–R36 in_progress；R37 docs-only skip**；B14 37/40 | docs-only；矩阵 v3；borrow 179；矩阵 129；tests 1990；R-12 11/11 | **CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R36 in_progress；R37 docs-only skip**；全量门未跑（锁句柄被占） | `gl-04c-m1-acceptance-status-v3-2026-12-29.md` |
+
+## B14-R37（2026-12-29，B14 第三十七轮；GL-04c M1 验收状态矩阵 v3（docs-only））
+- 报告/矩阵 `gl-04c-m1-acceptance-status-v3-2026-12-29.md`；**docs-only**：SL-1..9 / OC-1..7 逐条（已落/部分/未落+证据）；v3 变化：Option 内建更正、once_get 已实现（R33/R34；OC-2/OC-4 收口）、SL-3 引用逃逸（R31）、CS↔SpinLock（R30）、OC-3 负例（R27/R32）、OC-2 CAS 赢家（R29）；**非竞争/单线程/x86_64 切片：SL/OC 全条已落**。
+- **剩**：真竞争/多核/QEMU 实测（不称多核安全）；OC-5 panic→InProgress 测试；SL-2 一般 borrow（P-384）；性能数字；E-STATIC-NOT-SYNC 负例；CS 单独负例；Option 其它形态。
+- 锁：`ai-write.lock` 存在（1B，mtime 2026-12-28 12:19 旧）但**打不开（句柄被占）**；无 cargo/lanc/qemu 进程 → 不回收、全量门未跑；clean 0/37；不称 clean。
+- CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R36 in_progress；R37 docs-only skip；不关闭 GL-04c；不称 M1 完成/安全/多核；不新开 IR/P0；不预判 v57。
+- 状态：**B14 37/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2。
+- 下一步（B14-R38+）：回填 R27–R37 CI；GL-11j 批 51（或 OC-5/多核验证）；锁窗口全量门；交 Lead 独立 verify。

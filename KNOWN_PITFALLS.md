@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-403（B14-R37，GL-04c M1 验收状态矩阵 v3（docs-only）；B14 37/40；未关闭 GL-04c）
+- **矩阵** `docs/l9.5/gl-04c-m1-acceptance-status-v3-2026-12-29.md`（v2 的 R33 更新节已被 v3 取代；v2 文件保留历史）。
+- **v3 要点**：SL-1..9 / OC-1..7 逐条（已落/部分/未落+证据）；**v3 变化**：更正 `Option<T>` 内建可用；**`once_get` 已实现（R33；聚合 T R34）→ OC-2/OC-4 收口**；SL-3 禁 `&*g`/`&mut *g`（R31）；CS↔SpinLock 不嵌套（R30）；OC-3 分类负例（R27/R32）；OC-2 状态机 CAS 赢家（R29）。**非竞争/单线程/x86_64 切片：SL/OC 全条已落**。
+- **仍剩（不得称 M1 完成/安全/多核）**：真竞争/多核/QEMU 实测；OC-5 panic→InProgress 测试；SL-2 一般 borrow（P-384）；性能数字；E-STATIC-NOT-SYNC 负例；CS 单独负例；Option 其它形态；SL-4 forget。
+- **锁/门**：`ai-write.lock` 存在（1B；mtime 2026-12-28 12:19 旧）但**打不开（句柄被占）**；无 cargo/lanc/qemu 进程 → 不回收；**全量门未跑；clean 0/37**；不称 clean。
+- CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R36 in_progress；R37 docs-only skip。
+- 状态：**B14 37/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 R27–R37 CI；GL-11j 批 51（或 OC-5/多核验证）；锁窗口全量门；交 Lead 独立 verify。
+- **位置/证据**：`docs/l9.5/gl-04c-m1-acceptance-status-v3-2026-12-29.md`、B14 台账 R37、P-403、21 §639。
+
 ## P-402（B14-R36，GAP-25/GL-11j 批 50：impl 方法/trait 静态与 dyn 分派 4 O 级；测试/探针轮；B14 36/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b14-r36-impl-trait-opt-levels-2026-12-28.md`；探针 `docs/l9.5/p36-rust-diff-probes/b14r36/`（8 `.man` + README）；新 `miscompile_probes::b14_r36_impl_trait_opt_levels`。
 - **实测（8 形×4 O 级；stderr 空；exit code=返回值低 8 位）**：M1 `P(3,2).add(4)`→7；M2 `p.add_to(5)`→p.x=8；M3 `P(10,0).consume(5)`→15；M4 `P::make(3)`→x+y=9；M5 `p.mix(2)`+p.y→8；M6 `(&p as &dyn T).mix(3)`→9；M7 `apply(&p as &dyn T,4)`→12；M8 `P::make(2).add(3)`→5。
