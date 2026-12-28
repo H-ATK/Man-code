@@ -1,0 +1,30 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn stats(xs: &[i64], out: &mut [i64]) {
+    let mut s: i64 = 0i64
+    let mut mn: i64 = 999i64
+    let mut mx: i64 = 0i64 - 999i64
+    for x in xs {
+        s = s + x
+        if x < mn {
+            mn = x
+        }
+        if x > mx {
+            mx = x
+        }
+    }
+    out[0usize] = s
+    out[1usize] = mn
+    out[2usize] = mx
+}
+fn main() i64 {
+    let a: [i64; 4] = [4i64, 9i64, 2i64, 7i64]
+    let mut out: [i64; 3] = [0i64, 0i64, 0i64]
+    stats(&a, &mut out)
+    if out[1usize] != 2i64 {
+        return 0i64
+    }
+    return out[0usize] * 10i64 + (out[2usize] - out[1usize])
+}

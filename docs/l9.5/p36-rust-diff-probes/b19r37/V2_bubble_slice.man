@@ -1,0 +1,28 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn sort(a: &mut [i64], n: usize) {
+    let mut i: usize = 0usize
+    while i < n - 1usize {
+        let mut j: usize = 0usize
+        while j + 1usize < n - i {
+            if a[j] > a[j + 1usize] {
+                let t: i64 = a[j]
+                a[j] = a[j + 1usize]
+                a[j + 1usize] = t
+            }
+            j = j + 1usize
+        }
+        i = i + 1usize
+    }
+}
+fn main() i64 {
+    let mut a: [i64; 5] = [5i64, 1i64, 4i64, 2i64, 3i64]
+    sort(&mut a, 5usize)
+    let mut s: i64 = 0i64
+    for x in a {
+        s = s + x
+    }
+    return s * 10i64 + 5i64
+}

@@ -976,6 +976,17 @@
 - **B19 进度**：**B19 36/40**（Lead D441 派 `b19-mainline` 接 B18 40/40；B18 停手；B19 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b19r36/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b19-r36-business-programs-opt-levels-2026-12-29.md`、B19 台账 R36、P-568、21 §803。
 
+## P-569（B19-R37，GAP-25/GL-11j 批 203：借用与切片组合（&mut [i64] 反转/冒泡/旋转；&mut i64 交换；&mut Vec push；&mut struct bump；&[i64] 统计；&mut String 追加；切片计数；多参数借用组合） 4 O 级；B19 37/40）
+- **报告** `docs/l9.5/b19-r37-borrow-slices-combinations-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b19r37/`（9 `.man` + README）；新 `miscompile_probes::b19_r37_borrow_slices_combinations_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：V1→35；V2→155；V3→83；V4→144；V5→61；V6→227；V7→35；V8→31；V9→40。
+- **可用**：`&mut [i64]` 切片参数（带 `n` 长度；`a[i]` 读写、双指针交换）；`&mut i64` 解引用读写（`*a`/`*b`）；`&mut Vec<i64>` push + `vec_len`；`&mut Point` 字段写；`&[i64]` 统计（sum/min/max 写 `&mut [i64]` out）；`&mut String` + `string_push_char`；`&[i64]` 计数；原地旋转（`tmp` 数组 / 逐次左移）；多 `&mut` 参数组合
+- **注意**：切片长度写死 4–5；未测重叠切片/别名冲突负例（应诊断 E-BORROW-*，本批全为合法借用）；未测引用返回（E-BORROW-ESCAPE 见 R27）；未测 `&mut [T]` 泛型；旋转用 O(nk)
+- **矩阵**：JSON `summary.r274` + MD `批 203`；行数 129 不变；`miscompile_probes` **220/220**（219→220）；tests 2145→**2146**；evidence OK（131/2150/6/2144/2146）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 05:12–05:12）**：**B19**：success 27 轮（R1–R27）；in_progress/queued R28–R37；**B18**：success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B19 不重开 P0/IR。
+- **B19 进度**：**B19 37/40**（Lead D441 派 `b19-mainline` 接 B18 40/40；B18 停手；B19 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b19r37/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b19-r37-borrow-slices-combinations-opt-levels-2026-12-29.md`、B19 台账 R37、P-569、21 §804。
+
 ## P-532（B18-R40 终稿，2026-12-29：**B18 40/40 收口**；GL-11j 批 128–166；停手报 Lead、不自行开 B19）
 - **终稿** `docs/l9.5/b18-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b18.md`（R1–R40）。
 - **B18 实绩**：R1–R40（39 批测轮 批 128–166 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b18r1–b18r39）；`miscompile_probes` 144→**183/183**（+39 个 b18 `#[test]`）；tests 2070→**2109**；矩阵 summary 数字键 163→**202**（r199–r237）/MD 批 110→**149**（批 128–166）；行 **129 不变**；evidence 131/2113/6/2107/2109；P-493…P-531 + P-532；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。

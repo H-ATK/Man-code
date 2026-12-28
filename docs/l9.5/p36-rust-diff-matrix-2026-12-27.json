@@ -1182,6 +1182,10 @@
     "r273": [
       "**B19-R36（R273；GAP-25/GL-11j 批 202：业务程序（多 struct：库存/银行账户/图书馆/订单折扣/工资加班/停车场/选课容量/投票计票/会议室分配））**：B1→161；B2→32；B3→33；B4→104；B5→211；B6→23；B7→32；B8→13；B9→24（9 形×4 O 级、stderr 空）；记录：struct + Vec<T> + 索引字段读写（`v[i].bal = ...`）；`&mut self` 业务方法（deposit/withdraw/borrow/return/enroll）；条件折扣；加班 1.5 倍分段计薪；计数容量表；`HashMap` 计票；按开始时间排序 + 房间结束时间贪心；`if/else` 分支；`for` 聚合；限制：每程序规模 3–6 条记录；整数金额/工时；未测多文件/模块化拆分（单文件）；未测持久化/输入解析/I/O；业务规则简化为固定序列；未测错误路径（余额不足等部分分支未触发）",
       "新 `miscompile_probes::b19_r36_business_programs_opt_levels`；`miscompile_probes` 218→**219/219**；探针 `b19r36/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2144→**2145**；矩阵 129 行不变"
+    ],
+    "r274": [
+      "**B19-R37（R274；GAP-25/GL-11j 批 203：借用与切片组合（&mut [i64] 反转/冒泡/旋转；&mut i64 交换；&mut Vec push；&mut struct bump；&[i64] 统计；&mut String 追加；切片计数；多参数借用组合））**：V1→35；V2→155；V3→83；V4→144；V5→61；V6→227；V7→35；V8→31；V9→40（9 形×4 O 级、stderr 空）；记录：`&mut [i64]` 切片参数（带 `n` 长度；`a[i]` 读写、双指针交换）；`&mut i64` 解引用读写（`*a`/`*b`）；`&mut Vec<i64>` push + `vec_len`；`&mut Point` 字段写；`&[i64]` 统计（sum/min/max 写 `&mut [i64]` out）；`&mut String` + `string_push_char`；`&[i64]` 计数；原地旋转（`tmp` 数组 / 逐次左移）；多 `&mut` 参数组合；限制：切片长度写死 4–5；未测重叠切片/别名冲突负例（应诊断 E-BORROW-*，本批全为合法借用）；未测引用返回（E-BORROW-ESCAPE 见 R27）；未测 `&mut [T]` 泛型；旋转用 O(nk)",
+      "新 `miscompile_probes::b19_r37_borrow_slices_combinations_opt_levels`；`miscompile_probes` 219→**220/220**；探针 `b19r37/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2145→**2146**；矩阵 129 行不变"
     ]
   },
   "rows": [

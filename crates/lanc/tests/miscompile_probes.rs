@@ -9168,3 +9168,40 @@ fn b19_r36_business_programs_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R37（B19 第三十七轮；GAP-25/GL-11j 错编译检测体系化（批 203；借用与切片组合（&mut [i64] 反转/冒泡/旋转；&mut i64 交换；&mut Vec push；&mut struct bump；&[i64] 统计；&mut String 追加；切片计数；多参数借用组合） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r37；exit code=返回值低 8 位）：
+/// V1 `&mut [i64] 反转 [1,2,3,4,5] → [5,4,3,2,1] 加权和 35`→**35**；V2 `&mut [i64] 冒泡 [5,1,4,2,3] → [1,2,3,4,5] 和 15、n=5 → 155`→**155**；V3 `&mut i64 解引用交换：x=3,y=8 → 交换后 8,3 → 83`→**83**；V4 `&mut Vec push：push_twice 5、push_twice 2 → [5,5,2,2] 和 14、4 个 → 144`→**144**；V5 `&mut struct：Point(3,4) bump 2 → (5,6)、norm2 61 → 61`→**61**；V6 `&[i64] 统计 [4,9,2,7]：和 22、min 2、max 9 → 22*10+(9−2)=227`→**227**；V7 `&[i64] 计数 >4：[3,8,1,9,5] → 3 个、n=5 → 35`→**35**；V8 `&mut String 追加 'a','b','c' → 长度 3、1 个串 → 31`→**31**；V9 `&mut [i64] 左旋 2：[1,2,3,4,5] → [3,4,5,1,2] 加权和 40`→**40**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r37_borrow_slices_combinations_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r37/V1_reverse_slice.man", 35),
+        ("b19r37/V2_bubble_slice.man", 155),
+        ("b19r37/V3_swap_mut_refs.man", 83),
+        ("b19r37/V4_push_twice.man", 144),
+        ("b19r37/V5_bump_point.man", 61),
+        ("b19r37/V6_slice_stats.man", 227),
+        ("b19r37/V7_count_gt.man", 35),
+        ("b19r37/V8_append_mut_string.man", 31),
+        ("b19r37/V9_rotate_left.man", 40),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：借用与切片组合运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH203_BORROW_SLICES_COMBINATIONS cases={} opt_levels=4",
+        cases.len()
+    );
+}

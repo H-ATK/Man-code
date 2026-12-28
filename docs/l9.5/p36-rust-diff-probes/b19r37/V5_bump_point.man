@@ -1,0 +1,17 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Point {
+    x: i64,
+    y: i64
+}
+fn bump(p: &mut Point, d: i64) {
+    p.x = p.x + d
+    p.y = p.y + d
+}
+fn main() i64 {
+    let mut p: Point = Point(3i64, 4i64)
+    bump(&mut p, 2i64)
+    return p.x * p.x + p.y * p.y
+}

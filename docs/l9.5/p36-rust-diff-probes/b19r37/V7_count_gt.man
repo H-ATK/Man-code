@@ -1,0 +1,17 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn count_gt(a: &[i64], x: i64) i64 {
+    let mut c: i64 = 0i64
+    for v in a {
+        if v > x {
+            c = c + 1i64
+        }
+    }
+    return c
+}
+fn main() i64 {
+    let a: [i64; 5] = [3i64, 8i64, 1i64, 9i64, 5i64]
+    return count_gt(&a, 4i64) * 10i64 + 5i64
+}
