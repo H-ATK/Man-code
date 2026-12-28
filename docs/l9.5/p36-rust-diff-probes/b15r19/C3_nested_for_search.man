@@ -1,0 +1,16 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut found: i64 = 0i64
+    for i in 0i64..4i64 {
+        for j in 0i64..4i64 {
+            if i * 4i64 + j == 7i64 {
+                found = i * 10i64 + j
+                break
+            }
+        }
+    }
+    return found
+}

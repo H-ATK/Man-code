@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-425（B15-R19，GAP-25/GL-11j 批 66：控制流组合 4 O 级；测试/探针轮；**C9 -O2 一次 rc=1 系瞬态（复跑全 8）**；B15 19/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b15-r19-control-flow-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r19/`（9 `.man` + README）；新 `miscompile_probes::b15_r19_control_flow_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：C1→25；C2→10；C3→13；C4→15；C5→6；C6→5；C8→18；C9→8；C10→21。
+- **记录（不支持）**：`if` 表达式（`let x = if b { 10 } else { 20 }`）→ E-PARSE-EXPR（`if` 仅语句/块）。
+- **⚠ 瞬态 rc=1（非错编译；不登记 FN）**：C9 首次探测在 `-O2` 返回 1；复跑 `-O0/-O1/-O2/-O3/-Os` 各 4 次全部 8、stderr 空 → 瞬态（同 R2 `-Os` 一次 rc=1、R18 `lld-link permission denied`）；**累计 3 次瞬态类同观测**（R2、R18、R19-C9）；均系 `--run` 临时构建/链接失败类，非 miscompile；后续 probe 捕获 stderr 以区分。
+- **矩阵**：JSON `summary.r137` + MD `批 66`；行数 129 不变；`miscompile_probes` 81→**82/82**；tests 2007→**2008**；evidence OK（131/2012/6/2006/2008）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：success R1–R4/R8/R9/R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9；failure 保留 R10–R14（BI 漂移）、R35 主 1336f02f（探针缺失；不追溯）；in_progress R27/R29/B15-R11–R18；R37/R40/B15-R1/R6/R10 skip。
+- **门**：锁 busy（句柄被占）→ 全量门未跑；不称 clean；B14 0/40、B15 0/19。
+- 状态：**B15 19/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI；锁窗口全量门；GL-11j 批 67+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b15r19/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b15-r19-control-flow-opt-levels-2026-12-29.md`、B15 台账 R19、P-425、21 §661。
+
 ## P-424（B15-R18，GAP-25/GL-11j 批 65：嵌套元组/结构体组合 4 O 级；测试/探针轮；**首次运行瞬态 lld-link permission denied（重跑全过；非错编译）**；B15 18/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b15-r18-nested-tuple-struct-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r18/`（9 `.man` + README）；新 `miscompile_probes::b15_r18_nested_tuple_struct_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1 嵌套元组→6；T2 struct 含元组→5；T3 元组含 struct→9；T4 嵌套 struct→18；T5 3 元组→123；T6 Vec<(i64,(i64,i64))> for→21；T7 元组字段可变→10；T8 [(i64,i64);2]→10；T9 struct 内元组可变→15。

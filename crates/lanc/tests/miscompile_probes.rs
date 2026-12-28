@@ -3790,3 +3790,42 @@ fn b15_r18_nested_tuple_struct_opt_levels() {
         cases.len()
     );
 }
+
+/// B15-R19（B15 第十九轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 66；控制流组合 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r19；exit code=返回值低 8 位）：
+/// C1 while+continue→**25**；C2 loop+break→**10**；C3 嵌套 for 搜索→**13**；C4 for+break→**15**；C5 嵌套 while+break→**6**；
+/// C6 early return→**5**；C8 for+continue→**18**；C9 嵌套 while+continue+break→**8**；C10 while &&→**21**。
+/// 记录（不支持）：`if` 表达式（E-PARSE-EXPR）；C9 首次 -O2 rc=1 系瞬态（复跑 4× 各 O 全 8；非错编译；不登记 FN）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r19_control_flow_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r19/C1_while_continue.man", 25),
+        ("b15r19/C2_loop_break.man", 10),
+        ("b15r19/C3_nested_for_search.man", 13),
+        ("b15r19/C4_for_break.man", 15),
+        ("b15r19/C5_nested_while_break.man", 6),
+        ("b15r19/C6_early_return.man", 5),
+        ("b15r19/C8_for_continue.man", 18),
+        ("b15r19/C9_nested_while_continue.man", 8),
+        ("b15r19/C10_while_and.man", 21),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：控制流组合运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B15_BATCH66_CONTROL_FLOW cases={} opt_levels=4",
+        cases.len()
+    );
+}

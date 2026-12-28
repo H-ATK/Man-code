@@ -634,6 +634,10 @@
     "r136": [
       "**B15-R18（R136；GAP-25/GL-11j 批 65：嵌套元组/结构体组合 4 O 级）**：T1 嵌套元组→**6**；T2 struct 含元组→**5**；T3 元组含 struct→**9**；T4 嵌套 struct→**18**；T5 3 元组→**123**；T6 Vec<(i64,(i64,i64))> for→**21**；T7 元组字段可变→**10**；T8 [(i64,i64);2]→**10**；T9 struct 内元组可变→**15**（9 形×4 O 级、stderr 空）；记录：嵌套解构/`t.0.x`/`w.t.0` 可变可用；首次运行遇瞬态 lld-link permission denied（重跑全过；非错编译）",
       "新 `miscompile_probes::b15_r18_nested_tuple_struct_opt_levels`；`miscompile_probes` 80→**81/81**；探针 `b15r18/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2006→**2007**；矩阵 129 行不变"
+    ],
+    "r137": [
+      "**B15-R19（R137；GAP-25/GL-11j 批 66：控制流组合 4 O 级）**：C1 while+continue→**25**；C2 loop+break→**10**；C3 嵌套 for 搜索→**13**；C4 for+break→**15**；C5 嵌套 while+break→**6**；C6 early return→**5**；C8 for+continue→**18**；C9 嵌套 while+continue+break→**8**；C10 while &&→**21**（9 形×4 O 级、stderr 空）；记录：`if` 表达式 E-PARSE-EXPR 不支持；C9 首次 -O2 rc=1 系瞬态（复跑 4× 各 O 全 8；非错编译；不登记 FN；累计第 3 次瞬态）",
+      "新 `miscompile_probes::b15_r19_control_flow_opt_levels`；`miscompile_probes` 81→**82/82**；探针 `b15r19/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2007→**2008**；矩阵 129 行不变"
     ]
   },
   "rows": [
