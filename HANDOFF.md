@@ -1,3 +1,5 @@
+> **▶ D430（00:30）：B17 40/40 终稿 `cfc68bc3` 已验收并收口**（clean 0/40；tests 2070；miscompile 144/144；CI 28 success/9 in_progress；P-462 修复 R35 待独立复核）；**B17 停手；Lead 正派新 AI 接 B18 R1–R40。** 旧锁句柄占用→全量门未跑（不追溯）；D423/D428 不变。
+
 > **▶ Lead D429（00:00）：P-462 = GAP-25/GL-11j P1 codegen bug（必修；非新 IR/P0；不关 IR-83；不 waiver）**；`v[s.n]`/`v[tt.0]` 裸字段作 Vec 下标→clang invalid IR；目标 l-mir，B17 R35+ 或 B18 第一优先，带 V1–V7 回归；修前不入套件。B17 34/40（00:00）；未派新 AI；00:30 再查。
 
 > **▶ 用户 22:03（D426）：“我半夜睡觉没法给你发消息。。”→ 已设自动交接检查**：`schedule-85a871a4…` **00:00 起每 30 分钟**（COUNT=16，至约 07:30；target=this_session；**22:30–23:30 不查**；D428）；**B17 未 40/40 时静默不派**；**到 40/40/终稿→核终稿→确认主线停手/无双写→立刻派 DSH subagent 开 B18 R1–R40→删定时任务**。watcher goal 仍 paused（模型不能 resume）；无需你发消息。

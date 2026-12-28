@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 完成/自停（2026-12-27；新批）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R39 收尾审计（docs-only）；**R40 终稿/自停（`b13-final-2026-12-27.md`）**；borrow 179；探针 b13r1–b13r31；**B9 40/40、clean 36/40（D355）**；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；**CI：29 轮 4/4（R1–R33；R9 att2=P-18）；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）**；**B13 0 clean（锁全期 busy；全量门未跑；不宣称 clean）**；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED（F1）；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**自停**；未完成/交接见终稿 §4/§6；⚠AGENTS 22,997B>14KB/HANDOFF 73KB>8KB 待 Lead。",
-  "updated_at": "2026-12-29T00:24:11+08:00",
+  "updated_at": "2026-12-29T00:32:00+08:00",
   "tests": 2070,
   "commit": "B17-R40 终稿（docs-only [skip ci]；B17 40/40 收口；停手交 Lead、不自动开 B18；见 docs/l9.5/b17-final-2026-12-29.md）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -39,45 +39,7 @@
     "archive_count": 27,
     "status": "frozen"
   },
-  "tasks": {
-    "mainline": "B17 40/40 收口（2026-12-29；停手交 Lead、不自动开 B18；D423/D428）；B15 R1–R40；B16-R1–R6；B17-R1–R40（b17r1–b17r34 + b17r35-p462 + b17r36–b17r39；144/144；P-462 已修 R35）；B17 终稿 docs/l9.5/b17-final-2026-12-29.md；CI：B17 success 28 轮（R1/R3/R5–R10/R11-att2/R12-att2/R13–R22/R23–R29/R31）；att1 failure 保留：R11/R12/R22；in_progress R30/R32–R39；R40 docs-only [skip ci]；B16 6/6；B15 success 33 轮；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/40；§9-7 未完成 → M1 未达退出",
-    "gate_l": "task-114/115 已交；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1 限定）；B10/B11 复核待",
-    "docs": "task-113/116/117/126/128/135–139 已验收；B5 教程 v0.3.3；R-03 修待 verify",
-    "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
-    "docs_night_prep": "COMPLETED/accepted（详见 B13 台账/19）",
-    "gl04c_design_draft": "COMPLETED/accepted（详见 B13 台账/19）",
-    "gl04c_m1_impl": "task-147 READY (after B13; see 19)",
-    "independent_night_audit": "task-145 COMPLETED/accepted: 6685159d",
-    "dap_triage": "task-148 COMPLETED/accepted: 537e62f0",
-    "batch_verify": "task-149 COMPLETED/accepted: 91022da7",
-    "independent_continue": "task-150 COMPLETED/accepted: c7bdeca7",
-    "records_align": "task-151 COMPLETED/accepted: 0d2a5420",
-    "gl04c_spec_v2": "task-152 COMPLETED/accepted: eefb0cbb (spec v2)",
-    "verify_night_gl0110": "task-154 COMPLETED/accepted: 93519bdf (Ubuntu deb 32/0/2; Fedora strict air-gap 62/0/3; Rocky 9.9 52/10/3 GLIBC_2.38 gap; matrix delta; no clean/Gate-L)",
-    "dap_hardening": "task-153 DONE by B13-R10 (test-only; 3 local PASS)",
-    "independent_continue2": "task-155 COMPLETED/accepted: 86c22712",
-    "a59_verify": "COMPLETED/accepted（详见 B13 台账/19）",
-    "v2_baseline_update": "COMPLETED/accepted（详见 B13 台账/19）",
-    "task143_first_batch": "COMPLETED/accepted（详见 B13 台账/19）",
-    "b13_batch_verify_2": "COMPLETED/accepted（详见 B13 台账/19）",
-    "b13_independent_audit_2": "COMPLETED/accepted（详见 B13 台账/19）",
-    "glibc_boundary_docs": "COMPLETED/accepted（详见 B13 台账/19）",
-    "b13_ci_followup": "done（见 19/台账）",
-    "glibc_docs_correction": "done（见 19/台账）",
-    "b13_batch_verify_3": "done（见 19/台账）",
-    "b13_independent_audit_3": "done（见 19/台账）",
-    "b13_final_independent": "done（见 19/台账）",
-    "b13_final_gate": "done（见 19/台账）",
-    "b13_final_audit_2": "done（见 19/台账）",
-    "overnight_summary": "done（见 19/台账）",
-    "rocky10_retest": "done（见 19/台账）",
-    "ubuntu_airgap": "task-170 COMPLETED/accepted: 2b2f8cac",
-    "glibc_docs_rocky10": "task-171 COMPLETED/accepted: 94959683",
-    "d398_independent": "task-172 COMPLETED/accepted: 43b05c4b (D398 evidence audit; Option A recommended; D412 wording tighten; D398 pending user; no clean)",
-    "d398_review": "task-172 COMPLETED: 43b05c4b; Option A recommended; D398 pending user (4 questions); no closure",
-    "b14_batch_verify": "task-173 COMPLETED/accepted: e1a6045e",
-    "b14_independent_audit": "task-174 COMPLETED/accepted: 151fd5a0"
-  },
+  "tasks": {},
   "b7": {
     "rounds_done": 29,
     "rounds_total": 40,
@@ -421,11 +383,7 @@
   },
   "b17": {
     "rounds_done": 40,
-    "state": "B17 40/40 收口（2026-12-29；主线停手交 Lead、不自动开 B18；D423/D428）；P-462 已修 R35（FIXED-待独立复核）；tests 2070；miscompile 144/144；B17 success 28 轮；clean 0/40",
-    "rounds_committed": 40,
-    "current_round": 40,
-    "report": "docs/l9.5/b17-final-2026-12-29.md",
-    "ci_note": "B17 success 28 轮（R1/R3/R5–R10/R11-att2/R12-att2/R13–R22/R23–R29/R31）；in_progress R30/R32–R39；att1 failure 保留：R11/R12/R22；R40 docs-only [skip ci]"
+    "state": "B17 40/40 CLOSED at cfc68bc3 (00:24); final b17-final-2026-12-29.md; tests 2070; miscompile 144/144; matrix 129; borrow 179; R-12 11/11; CI 28 success/9 in_progress; clean 0/40; P-462 fixed R35 (FIXED-pending independent); mainline stopped; handoff to B18 in progress"
   },
   "state": "B17 40/40 收口（2026-12-29；主线停手交 Lead；D423/D428 不自动开 B18）；P-462 已修 R35（FIXED-待独立复核）；tests 2070；miscompile 144/144；B17 success 28 轮；B15 success 33 轮；§9-7 未完成 → M1 未达退出；GL-04c 未关闭；IR-83 OPEN；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/40；不称 clean",
   "handoff": {
@@ -447,6 +405,7 @@
   },
   "d427": "User 22:05: check every 30 min; schedule-85a871a4 updated to DTSTART 22:30, INTERVAL=30, COUNT=16 (until ~06:00); silent until B17 40/40; then verify/dispatch B18; watcher goal paused; B17 4/40; D398 pending; no paid; no release",
   "d428": "User 22:07: start checking at 00:00; schedule-85a871a4 updated DTSTART 2026-12-29T00:00 Asia/Shanghai, INTERVAL=30, COUNT=16 (until ~07:30); no 22:30-23:30 checks; silent until B17 40/40 then verify/dispatch B18; B17 4/40; D398 pending; no paid; no release",
-  "p462": "Lead D429 triage: GAP-25/GL-11j P1 codegen bug (mandatory fix; NOT new IR/P0; not IR-83; no waiver); v[s.n]/v[tt.0] bare field index -> clang invalid IR; fix target l-mir, V1-V7 regression; may fix B17 R35+ or B18 first priority; defect probes not in miscompile suite until fixed",
-  "d429": "00:00 auto-check: B17 34/40; no dispatch; P-462 triaged as GAP-25/GL-11j P1 codegen bug mandatory fix (not new IR/P0; not IR-83; no waiver; fix B17 R35+ or B18 first; V1-V7 regression); D423/D428 unchanged; D398 pending; no paid; no release"
+  "p462": "Lead D429 triage: GAP-25/GL-11j P1 codegen bug (mandatory fix; not new IR/P0; not IR-83; no waiver); B17-R35 c2f4d960 fixed l-mir + V1-V7 regression (b17r35-p462); FIXED-pending independent review; no closure of IR-83",
+  "d429": "00:00 auto-check: B17 34/40; no dispatch; P-462 triaged as GAP-25/GL-11j P1 codegen bug mandatory fix (not new IR/P0; not IR-83; no waiver; fix B17 R35+ or B18 first; V1-V7 regression); D423/D428 unchanged; D398 pending; no paid; no release",
+  "d430": "B17 40/40 final cfc68bc3 accepted (40/40; tests 2070; miscompile 144/144; matrix 129; CI 28 success/9 in_progress; clean 0/40; P-462 fixed R35 pending independent; M1 not exit; GL-11j/GAP-25 open); mainline stopped; B18 handoff next; no paid; no release"
 }
