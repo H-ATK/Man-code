@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-397（B14-R31，task-147 GL-04c M1 第十五刀：SL-3 收紧（禁 `&*g`/`&mut *g`）+ 早返回 + M1 验收矩阵；代码轮；B14 31/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b14-r31-gl04c-m1-sl3-ref-escape-2026-12-28.md`、`gl-04c-m1-acceptance-status-2026-12-29.md`（SL-1..9 / OC-1..7 状态矩阵 v2）。
+- **改动**：`l-hir/check.rs` `UnOp::Ref|RefMut`：`&*g`/`&mut *g`（`*g` 的基为 SpinGuard 本地/已定型 SpinGuard）→ **E-UNSUPPORTED「SL-3：不允许 `&*g` / `&mut *g`（SpinGuard 内仅 `*g` copy 读写；无引用/指针逃逸）」**；**R31 前这两者 `--check` 通过（漏洞，本轮修复）**。
+- **记录**：`drop(g)` 在 guard 存活期被 SL-3（guard 内禁调用）拒（保守）；`fn peek(g: &SpinGuard<u64>)` 参数 → 既有 E-UNSUPPORTED（L8c 泛型类型未实现；guard 不能按引用传参）；早返回 `hold()` 两次获取→release、不死锁、exit 0。
+- **测试**：新 `const_static::gl04c_m1_sl3_guard_ref_escape_and_early_return`（3 负例+1 正例）；const_static **21 passed**（15 M1）；clippy 0；contract-bi PASS；tests 1985→**1986**；evidence OK（129/1990/6/1984/1986）
+- **M1 状态（R31 盘点）**：SL-1..9 / OC-1..7 逐条见矩阵；**非竞争/单线程/x86_64 切片基本就位（除 once_get/Option）**；**未落/未验证**：once_get（缺 Option 类型；待 Lead）、OC-4 ISR only once_get、OC-5 panic 测试、真竞争/多核/QEMU 实测、SL-2 一般 borrow（P-384）、性能数字、E-STATIC-NOT-SYNC 专门负例；近似：SL-3 guard 仅 let 绑定/块作用域/Struct 放行；cs_depth 仅 let 作用域；OC-3 allowlist 保守。
+- **不称 M1 完成/安全/多核；不关闭 GL-04c**；全量门未跑（锁 busy）→ clean 0/31；独立 verify/task-147 验收未做（非本线）。
+- CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R30 in_progress；R31 待回填；门：锁 busy → 全量门未跑；不称 clean。
+- 状态：**B14 31/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 R27–R31 CI；once_get/Option 决策；多核/QEMU 真竞争验证；OC-5/6/7 单测；锁窗口全量门；交 Lead 独立 verify。
+- **位置/证据**：`crates/l-hir/src/check.rs`、`crates/lanc/tests/const_static.rs`、`docs/l9.5/b14-r31-gl04c-m1-sl3-ref-escape-2026-12-28.md`、`docs/l9.5/gl-04c-m1-acceptance-status-2026-12-29.md`、B14 台账 R31、P-397、21 §633。
+
 ## P-396（B14-R30，task-147 GL-04c M1 第十四刀：CS↔SpinLock 不嵌套（SL-6/OC-4）；代码轮；B14 30/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b14-r30-gl04c-m1-cs-spinlock-nesting-2026-12-28.md`。
 - **改动**：`l-hir/check.rs` 新 `Checker.cs_depth`（`HirStmt::Let` 的 `final_ty` `contains_critical_section` → `cs_depth += 1`；`check_block` 保存/恢复；`check_fn` 重置）；`HirExprKind::Call` 顶部：`cs_depth > 0 && matches!(callee, Callee::SpinLock | Callee::CallOnce)` → **E-UNSUPPORTED「CriticalSection 令牌存活期间禁止 `spin_lock`/`call_once`（CS↔SpinLock 不嵌套；SL-6/OC-4）」** + help。

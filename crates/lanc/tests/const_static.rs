@@ -1270,3 +1270,46 @@ fn gl04c_m1_cs_spinlock_nesting() {
     let (ok, stderr) = compile(&["--check"], &src);
     assert!(ok, "if 块内 CS 结束后的 spin_lock 应可 --check：{stderr}");
 }
+
+// ---------------------------------------------------------------- GL-04c M1（B14-R31 第十五刀；task-147）：SL-3 收紧——禁 `&*g`/`&mut *g`（guard 引用逃逸）；早返回 guard drop→release 验证
+/// GL-04c M1 第十五刀（B14-R31；task-147）：**SL-3 引用/指针逃逸禁**——checker `UnOp::Ref|RefMut` 若 `&*g`/`&mut *g`（`*g` 的基为 SpinGuard 本地）→ **E-UNSUPPORTED**「SL-3：不允许 `&*g` / `&mut *g`（SpinGuard 内仅 `*g` copy 读写；无引用/指针逃逸）」。
+/// **早返回**：`fn hold() i64 { let g = spin_lock(&*L); let v: u64 = *g; if v == 0u64 { return 0i64 } return 1i64 }` 连续两次 → 早返回路径 guard drop→release，不死锁、`--run` exit 0。
+/// 另记录：`drop(g)` 在 guard 存活期被 SL-3（guard 内禁调用）拒（保守）；`fn peek(g: &SpinGuard<u64>)` 参数 → 既有 E-UNSUPPORTED（L8c 泛型类型未实现；guard 不能按引用传参）；可 `let r: &u64 = &*g` 已禁。
+/// 未做：once_get（缺 Option）；真竞争/多核/QEMU 实测；OC-5/6/7 单测；不关闭 GL-04c；不称安全；不新开 IR/P0；不预判 v57。
+#[test]
+fn gl04c_m1_sl3_guard_ref_escape_and_early_return() {
+    let hdr = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic L: SpinLock<u64> = spin_new(0u64)\n";
+    let bad_cases: &[(&str, &str)] = &[
+        (
+            "gl04c_m1_sl3_refg.man",
+            "fn main() i64 {\n    let g = spin_lock(&*L)\n    let r: &u64 = &*g\n    let v: u64 = *r\n    let _ = v\n    return 0i64\n}\n",
+        ),
+        (
+            "gl04c_m1_sl3_refmutg.man",
+            "fn main() i64 {\n    let mut g = spin_lock(&*L)\n    let r: &mut u64 = &mut *g\n    let _ = r\n    return 0i64\n}\n",
+        ),
+        (
+            "gl04c_m1_sl3_drop_g.man",
+            "fn main() i64 {\n    let g = spin_lock(&*L)\n    drop(g)\n    let v: u64 = *g\n    return v as i64\n}\n",
+        ),
+    ];
+    for (name, body) in bad_cases {
+        let bad = source(name, &format!("{hdr}{body}"));
+        let (ok, stderr) = compile(&["--check"], &bad);
+        assert!(!ok, "{name} 应拒（SL-3）");
+        assert!(
+            stderr.contains("E-UNSUPPORTED") && stderr.contains("SL-3"),
+            "{name} 应报 E-UNSUPPORTED（SL-3）：{stderr}"
+        );
+    }
+    // 早返回：guard drop→release（两次获取不死锁）
+    let ok_src = format!(
+        "{hdr}fn hold() i64 {{\n    let g = spin_lock(&*L)\n    let v: u64 = *g\n    if v == 0u64 {{ return 0i64 }}\n    return 1i64\n}}\nfn main() i64 {{\n    let a: i64 = hold()\n    let b: i64 = hold()\n    if a != 0i64 {{ return 9i64 }}\n    if b != 0i64 {{ return 8i64 }}\n    return 0i64\n}}\n"
+    );
+    let src = source("gl04c_m1_early_return_release.man", &ok_src);
+    let (ok, stderr) = compile(&["--run"], &src);
+    assert!(
+        ok,
+        "早返回路径 guard drop→release 应 --run（两次获取不死锁；exit 0）：{stderr}"
+    );
+}

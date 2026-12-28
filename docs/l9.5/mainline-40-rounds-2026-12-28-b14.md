@@ -303,3 +303,13 @@
 - CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R29 in_progress；R30 待回填；门：锁 busy → 全量门未跑；不称 clean。
 - 状态：**B14 30/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B14-R31+）：回填 R27–R30 CI；once_get/Option 决策；多核/QEMU 真竞争验证；OC-5/6/7；锁窗口全量门。
+| B14-R31 | 2026-12-29 | **task-147 GL-04c M1 第十五刀：SL-3 收紧（禁 `&*g`/`&mut *g`）+ 早返回 release 验证 + M1 验收状态矩阵 v2**：`b14-r31-gl04c-m1-sl3-ref-escape-2026-12-28.md`；`gl-04c-m1-acceptance-status-2026-12-29.md`——checker `UnOp::Ref|RefMut`：`&*g`/`&mut *g`（基为 SpinGuard 本地）→ E-UNSUPPORTED「SL-3：不允许 `&*g`/`&mut *g`（无引用/指针逃逸）」（R31 前漏洞：两者 `--check` 通过）；`drop(g)` 期被 SL-3 拒（保守）；早返回 `hold()` 两次获取不死锁 exit 0；新 `const_static::gl04c_m1_sl3_guard_ref_escape_and_early_return`（3 负+1 正）；const_static **21 passed**（15 M1）；clippy 0；contract-bi PASS；tests 1985→**1986**；evidence OK（129/1990/6/1984/1986）；SL-1..9/OC-1..7 盘点：M1 非竞争/单线程/x86_64 切片基本就位（**除 once_get/Option**）；**未做：once_get（缺 Option 待 Lead）、真竞争/多核/QEMU 实测、OC-5 测试、SL-2 一般 borrow**；**CI：R15–R26 success；R27–R30 in_progress；R31 待回填**；锁 busy 全量门未跑；不关闭 GL-04c；B14 31/40 | const_static 21 passed；clippy 0；contract-bi PASS；tests 1986；evidence OK（129/1990/6/1984/1986）；borrow 179；矩阵 129 不变；R-12 11/11 | **CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R30 in_progress；R31 本轮 push 待回填**；全量门未跑（锁 busy） | `b14-r31-gl04c-m1-sl3-ref-escape-2026-12-28.md`；`gl-04c-m1-acceptance-status-2026-12-29.md` |
+
+## B14-R31（2026-12-29，B14 第三十一轮；task-147 GL-04c M1 第十五刀：SL-3 引用逃逸禁 + 早返回 + M1 验收矩阵）
+- 报告 `b14-r31-gl04c-m1-sl3-ref-escape-2026-12-28.md`、`gl-04c-m1-acceptance-status-2026-12-29.md`；**代码轮**：checker `UnOp::Ref|RefMut` 禁 `&*g`/`&mut *g`（基 SpinGuard 本地；E-UNSUPPORTED SL-3）；早返回 release 验证；新 `gl04c_m1_sl3_guard_ref_escape_and_early_return`。
+- 发现并修复：R31 前 `&*g`/`&mut *g` `--check` 通过（SL-3 未强制）；现拒。`drop(g)` 被 SL-3 拒（保守）；`&SpinGuard` 参数触发既有 L8c 泛型限制。
+- 结果：const_static **21 passed**（15 M1）；clippy 0；contract-bi PASS；tests 1985→**1986**；evidence OK（129/1990/6/1984/1986）；borrow 179；矩阵 129 不变；R-12 11/11。
+- **M1 验收状态矩阵 v2**：SL-1..9 / OC-1..7 逐条（已落/部分/未落/证据）；**M1 非竞争/单线程/x86_64 切片基本就位（除 once_get/Option）**；**未落/未验证：once_get（缺 Option 待 Lead）、OC-4 ISR only once_get、OC-5 panic 测试、真竞争/多核/QEMU 实测、SL-2 一般 borrow（P-384）、性能数字、E-STATIC-NOT-SYNC 专门负例**；**不称 M1 完成/安全/多核；不关闭 GL-04c**。
+- CI：R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27–R30 in_progress；R31 待回填；门：锁 busy → 全量门未跑；不称 clean。
+- 状态：**B14 31/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B14-R32+）：回填 R27–R31 CI；once_get/Option 决策；多核/QEMU 真竞争验证；OC-5/6/7 单测；锁窗口全量门；交 Lead 独立 verify。

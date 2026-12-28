@@ -5388,6 +5388,36 @@ impl Checker<'_> {
                     }
                 }
                 UnOp::Ref | UnOp::RefMut => {
+                    // GL-04c M1（B14-R31；SL-3）：`&*g` / `&mut *g` 禁（guard 内仅 `*g` copy 读写；无引用/指针逃逸）
+                    if let HirExprKind::Unary {
+                        op: UnOp::Deref,
+                        expr: d,
+                    } = &inner.kind
+                    {
+                        // 注：此处尚未 infer(inner)，用局部表/已定型类型判断 `d` 的基是否为 SpinGuard。
+                        // `*g` 的基（`d`）是 guard 本地（或已定型为 SpinGuard）
+                        let guard = match &d.kind {
+                            HirExprKind::Local(id) => self.locals.get(id).is_some_and(|t| {
+                                matches!(self.types.data(*t), TyData::SpinGuard(_))
+                            }),
+                            _ => d.ty.is_some_and(|t| {
+                                matches!(self.types.data(t), TyData::SpinGuard(_))
+                            }),
+                        };
+                        if guard {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    expr.span,
+                                    "SL-3：不允许 `&*g` / `&mut *g`（SpinGuard 内仅 `*g` copy 读写；无引用/指针逃逸）",
+                                )
+                                .with_help(
+                                    "直接读 `let v: T = *g` / 写 `*g = v`（需 `let mut g`）；引用/字段引用/指针逃逸留 M2",
+                                ),
+                            );
+                            return None;
+                        }
+                    }
                     let mutable = *op == UnOp::RefMut;
                     // B2-R29（GAP-03/GAP-28）：`&mut (*X)` 的根是不可变 `static` → 拒绝。
                     // 只读全局写不进去（常量折叠后静默丢写）；可变全局须 `static mut` + unsafe。
