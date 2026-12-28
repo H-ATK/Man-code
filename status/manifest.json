@@ -423,6 +423,6 @@
     "current_round": 32,
     "ledger": "docs/l9.5/mainline-40-rounds-2026-12-29-b15.md",
     "report": "docs/l9.5/b15-r32-float-ops-opt-levels-2026-12-29.md",
-    "state": "B15 32/40（94/94；tests 2020）；B15-R20 success；B15-R25/R26 att1 Windows QEMU choco failure（non-code；保留；rerun att2）；B15-R25/R26 att2/R27–R31 in_prog；仅剩 §9-7 verify+gate+CI 4/4 → M1 未达退出标准；不关闭 GL-04c；R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R21/R23/R24 success、R10–R14/R35主/B15-R25/R26 att1 failure 保留、R27/R29/B15-R21/R23/R24/R26/R27 in_progress；锁 busy 全量门未跑；B15 不称 clean"
+    "state": "B15 32/40（94/94；tests 2020）；B15-R20 success；B15-R25/R26 att1 Windows QEMU choco failure（non-code；保留；att2）；B15-R25/R26 att2/R27–R31 in_prog；仅剩 §9-7 verify+gate+CI 4/4 → M1 未达退出标准；不关闭 GL-04c；R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R21/R23/R24 success、R10–R14/R35主/B15-R25/R26 att1 failure 保留、R27/R29/B15-R21/R23/R24/R26/R27 in_progress；锁 busy 全量门未跑；B15 不称 clean"
   }
 }
