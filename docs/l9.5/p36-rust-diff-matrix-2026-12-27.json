@@ -902,6 +902,10 @@
     "r203": [
       "**B18-R5（R203；GAP-25/GL-11j 批 132：Option/Result 组合 + `?` 链）**：R1→71；R2→5；R3→14；R4→46；R5→53；R6→92；R7→4；R8→41；R9→19（9 形×4 O 级、stderr 空）；记录：`Option::Some`/`Option::None` + match；`Result::Ok`/`Result::Err` + `?`（链式/循环内/Err 提前返回）；`Result<Option<i64>, i64>` 两层 match；struct 字段 `Option<i64>`；`Vec<Option<i64>>` for-in + `sum = sum + match o {…}`；`?` 在 `while` 循环内提前返回；限制：直接 `Result::Ok(Option::Some(5i64))` 嵌套构造 → **E-INFER-AMBIGUOUS**（「无法推断 `Option` 的实例：需要类型上下文」）；先 `let o: Option<i64> = Option::Some(5i64)` 再 `Result::Ok(o)` 可用；`?` 仅可用于返回 Result 的函数（旧已知）；match 臂为表达式；带 `{}` 块语句的臂不支持（旧已知）",
       "新 `miscompile_probes::b18_r5_option_result_opt_levels`；`miscompile_probes` 148→**149/149**；探针 `b18r5/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2074→**2075**；矩阵 129 行不变"
+    ],
+    "r204": [
+      "**B18-R6（R204；GAP-25/GL-11j 批 133：闭包捕获/组合）**：L1→13；L2→12；L3→6；L4→12；L5→6；L6→12；L7→33；L8→17；L9→17（9 形×4 O 级、stderr 空）；记录：`|x: i64, y: i64| -> i64 { return ... }` 两参闭包；捕获局部/struct 字段/顶层 fn；`let mut inc = || -> i64 { ... }` FnMut 修改捕获并调用；闭包互调/三层 compose；嵌套闭包捕获外层参数；闭包返回 `(i64,i64)`；`r.0`/`r.1`；闭包只读捕获 Vec 并多次调用；限制：闭包须显式 `->` 返回类型（旧已知；省略 → E-PARSE-TYPE）；闭包只在局部绑定后调用；未测/未声称闭包作 struct 字段或 Vec 元素；FnMut 捕获变量须 `let mut`",
+      "新 `miscompile_probes::b18_r6_closures_opt_levels`；`miscompile_probes` 149→**150/150**；探针 `b18r6/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2075→**2076**；矩阵 129 行不变"
     ]
   },
   "rows": [

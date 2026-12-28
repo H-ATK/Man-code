@@ -1,0 +1,12 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    x: i64
+}
+fn main() i64 {
+    let p: P = P(5i64)
+    let f = |y: i64| -> i64 { return y + p.x * 2i64 }
+    return f(2i64)
+}

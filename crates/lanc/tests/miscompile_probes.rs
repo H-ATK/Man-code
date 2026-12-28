@@ -6460,3 +6460,41 @@ fn b18_r5_option_result_opt_levels() {
         cases.len()
     );
 }
+
+/// B18-R6（B18 第六轮；GAP-25/GL-11j 错编译检测体系化（批 133；闭包捕获/组合 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r6；exit code=返回值低 8 位）：
+/// L1 两参闭包→**13**；L2 捕获 struct 字段→**12**；L3 FnMut 累加（3 次 inc 求和）→**6**；
+/// L4 三层 compose g/f/h→**12**；L5 嵌套闭包捕获外层参数→**6**；L6 闭包返回 tuple→**12**；
+/// L7 捕获 Vec 读 len→**33**；L8 闭包调用顶层 fn+捕获→**17**；L9 FnMut 状态步进→**17**。
+/// 记录：`|x: i64, y: i64| -> i64 { ... }`；捕获局部/struct/顶层 fn；`let mut inc = || -> i64 {...}` FnMut 改捕获；
+/// 闭包互调/三层 compose；嵌套闭包捕获外层参数；闭包返回 `(i64,i64)`；闭包只读捕获 Vec 可多次调用。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r6_closures_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r6/L1_two_params.man", 13),
+        ("b18r6/L2_capture_struct.man", 12),
+        ("b18r6/L3_mut_accum.man", 6),
+        ("b18r6/L4_compose.man", 12),
+        ("b18r6/L5_nested.man", 6),
+        ("b18r6/L6_tuple_return.man", 12),
+        ("b18r6/L7_capture_vec.man", 33),
+        ("b18r6/L8_closure_with_fn.man", 17),
+        ("b18r6/L9_state_step.man", 17),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：闭包捕获/组合运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B18_BATCH133_CLOSURES cases={} opt_levels=4", cases.len());
+}

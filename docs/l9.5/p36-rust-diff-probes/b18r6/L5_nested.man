@@ -1,0 +1,11 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let outer = |a: i64| -> i64 {
+        let inner = |b: i64| -> i64 { return b + a }
+        return inner(a)
+    }
+    return outer(3i64)
+}

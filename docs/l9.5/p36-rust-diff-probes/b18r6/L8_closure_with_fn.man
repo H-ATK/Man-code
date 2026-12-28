@@ -1,0 +1,12 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn dbl(x: i64) i64 {
+    return x * 2i64
+}
+fn main() i64 {
+    let k: i64 = 7i64
+    let f = |x: i64| -> i64 { return dbl(x) + k }
+    return f(5i64)
+}

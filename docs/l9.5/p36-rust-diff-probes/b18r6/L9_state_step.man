@@ -1,0 +1,14 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut state: i64 = 1i64
+    let mut step = || -> i64 {
+        state = state * 3i64 + 1i64
+        return state
+    }
+    let a: i64 = step()
+    let b: i64 = step()
+    return a + b
+}
