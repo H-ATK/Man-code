@@ -45,3 +45,7 @@
 - `docs/l9.5/gl-04c-m1-oc5-probe-2026-12-29/`：`P0_control`（init=7 → exit 0）；`P1_init_divzero_panic`（init 除零 → panic → `on_panic loop {}` → `call_once` 永不返回；`lanc -O0 --run` 超 6s timeout → kill 本进程）。
 - 结论：**OC-5 语义观测**——init panic → fail-stop/挂起（无重试/无恢复；不 UB）；state 留 1（InProgress）；对手自旋依 R29 状态机推得（**未做多核/多线程对手观测**）。**仍无 cargo 自动测试**（挂起不适合进 cargo test）；OC-5 状态更新为「**部分（探测证据；非自动测试）**」。
 - 其余同 v3（未落：真竞争/多核/QEMU 实测、SL-2 一般 borrow、性能数字、E-STATIC-NOT-SYNC 负例、CS 单独负例、Option 其它形态）。
+
+## B15-R7 更新（2026-12-29）——**QEMU 单核非竞争 4 O 运行补上（§9-2）**
+- 新测试 `crates/lanc/tests/gl04c_m1_qemu.rs`：QEMU x86_64 单核（无 `-smp`）；`-O0/-O2/-O3/-Os` 四档串口 `BLK`（7 断言：once_get 前 None；spin_lock 读/写/早返回；call_once 标量 7；once_get Some(7)；call_once 聚合 (3,4)；once_get 聚合 7；t.0=3/t.1=4）。
+- **未做**：asm 断言（x86_64；`lanc --emit-asm` 可用未断言）；verify+independent+全量门+CI 4/4。**M1 未达退出标准；不称 M1 完成/安全/多核；不关闭 GL-04c。**

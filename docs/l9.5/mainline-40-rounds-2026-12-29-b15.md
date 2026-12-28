@@ -67,3 +67,14 @@
 - **CI 回填**：**R35 补提交 `19b3afc2` → success（确认修复有效）**；R35 主 `1336f02f` failure 保留不追溯；R33/R34 success；R27/R29/R36/R38/R39/B15-R2/R3/R4/R5 in_progress；R37/R40/B15-R1 skip；锁 busy → 全量门未跑；B14 0/40、B15 0/6。
 - 状态：**B15 6/40**（D413 连续制）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B15-R7+）：**QEMU 单核 4 O 运行尝试（M1 示例接入 QEMU harness）**；asm 断言；回填 CI；SL-2 一般 borrow（待 Lead）；GL-11j 批 57+；锁窗口全量门；交 Lead/task-147 独立 verify。
+| B15-R7 | 2026-12-29 | **GL-04c M1 §9-2：QEMU 单核非竞争 4 O 级运行**（新测试 `gl04c_m1_qemu`）：`b15-r7-gl04c-m1-qemu-single-core-2026-12-29.md`——`crates/lanc/tests/gl04c_m1_qemu.rs::gl04c_m1_qemu_single_core_4_opt_levels`；QEMU x86_64（不传 `-smp` → 单核）启动 `lanc --freestanding` M1 内核；7 断言（once_get 前 None；spin_lock 读 0 写 5 早返回；call_once init=7；once_get Some(7)；call_once 聚合 (3,4)；once_get 聚合求和 7；t.0=3/t.1=4）；`-O0/-O2/-O3/-Os` 串口 **`BLK`** 一致（实跑 `GL04C_M1_QEMU_SINGLE_CORE serial=BLK opt_levels=4`，22.28s）；**§9-2 QEMU 缺口关闭**；排障：动态 `outb %al` 未声明 clobber → 测试内核 UB（非编译器缺陷；不登记 FN）；改固定立即数+内核内比较只输出 K/F；tests 1996→**1997**（evidence bins 130 / 2001/6/1995/1997）；clippy 0；contract-bi PASS；**CI 新 success：R36 `c456ccc2`**；R27/R29/R38/R39/B15-R2–R5 in_progress；锁 busy 全量门未跑；**仍缺 asm/verify/gate/CI 4/4 → M1 未达退出标准；不关闭 GL-04c**；B15 7/40 | 新 `gl04c_m1_qemu` 1 passed（QEMU 4 O；22.28s）；tests 1997；evidence OK（bins 130；2001/6/1995/1997）；clippy 0；miscompile 72/72；矩阵 129 | **CI：R15–R26/R28/R30–R34/R35补/R36 success；R10–R14/R35主 failure 保留；R27/R29/R38/R39/B15-R2–R5 in_progress**；全量门未跑（锁 busy） | `b15-r7-gl04c-m1-qemu-single-core-2026-12-29.md`；`crates/lanc/tests/gl04c_m1_qemu.rs` |
+
+## B15-R7（2026-12-29，B15 第七轮；GL-04c M1 §9-2：QEMU 单核非竞争 4 O 级运行；新测试 gl04c_m1_qemu）
+- 报告 `b15-r7-gl04c-m1-qemu-single-core-2026-12-29.md`；新测试 `crates/lanc/tests/gl04c_m1_qemu.rs`（1 test；QEMU 4 O；22.28s；实跑 BLK）。
+- 7 断言：once_get 前 None；spin_lock 读 0 写 5 早返回；call_once 标量 7；once_get Some(7)；call_once 聚合 (3,4)；once_get 聚合求和 7；t.0=3/t.1=4。
+- **§9-2 QEMU 缺口关闭**（audit/matrix v3 追加 R7 更新）；**仍缺 asm、verify/independent/全量门/CI 4/4 → M1 未达退出标准；不关闭 GL-04c**。
+- 排障：动态 `outb %al` 未声明 clobber（v1 asm 仅 in/out）→ 测试内核 UB（非编译器缺陷；不登记 FN）；固定立即数 + 内核内比较只输出 K/F。
+- tests 1996→**1997**；evidence OK（bins 130；2001/6/1995/1997）；clippy 0；contract-bi PASS；miscompile 72/72；矩阵 129；borrow 179；R-12 11/11。
+- CI：**R36 新 success**；R15–R26/R28/R30–R34/R35补/R36 success；R10–R14/R35主 failure 保留；R27/R29/R38/R39/B15-R2–R5 in_progress；锁 busy → 全量门未跑；B14 0/40、B15 0/7。
+- 状态：**B15 7/40**（D413 连续制）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B15-R8+）：**asm 断言（x86_64；lanc --emit-asm）**；回填 CI；锁窗口全量门；GL-11j 批 57+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify。

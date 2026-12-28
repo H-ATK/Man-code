@@ -29,3 +29,9 @@
 
 ## 4. 引用
 - `gl-04c-minimal-spinlock-once-design-draft-2026-12-27.md`（v2 §9/§10）；`gl-04c-m1-acceptance-status-v3-2026-12-29.md`（矩阵 v3）+ R33/B15-R1 更新；`b14-final-2026-12-29.md`；B15 台账 R1–R6；`b15-r1-gl04c-m1-oc5-probe-2026-12-29.md`；`KNOWN_PITFALLS.md` P-375..P-412；`设计文档/18` §7 + `gl-07-bi-index-2026-12-27.json`（`58cd568f…`）。
+
+## B15-R7 更新（2026-12-29）——**§9-2 QEMU 单核非竞争 4 O：✅ 已补（缺口关闭）**
+- 新测试 `crates/lanc/tests/gl04c_m1_qemu.rs::gl04c_m1_qemu_single_core_4_opt_levels`：`lanc --freestanding` M1 示例内核在 **QEMU x86_64（不传 `-smp` → 单核）** 运行；`-O0/-O2/-O3/-Os` 四档串口 **`BLK`** 一致（7 项断言：once_get 前 None；spin_lock 读 0 写 5 早返回；call_once init=7 标量；once_get Some(7)；call_once 聚合 `(3,4)`；once_get 聚合求和 7；t.0=3/t.1=4）。实跑：`GL04C_M1_QEMU_SINGLE_CORE serial=BLK opt_levels=4`（22.28s）。
+- **§9-2 更新为 ✅**（QEMU 单核非竞争 4 O 补上；host 4 O 证据保留）；**§9-4 asm 断言仍 ❌**（`lanc --emit-asm` 可用；未做断言）；**§9-7 verify+independent+全量门+CI 4/4 仍 ❌**；§9-6 Lead 文档同步/复核仍待；其余不变。
+- **结论不变：M1 未达退出标准（asm、verify/gate/CI）；不称 M1 完成/安全/多核；不关闭 GL-04c；不写 1.0 就绪。**
+- 排障（非编译器缺陷）：动态 `outb %al` 的 inline asm 未声明 clobber（v1 asm 仅 in/out）致 `-O2+` 测试内核活值被破坏/`outb %r9b` 非法 → 改固定立即数 + 内核内比较只输出 `K/F`；**不登记 FN/P0**。详见 `b15-r7-gl04c-m1-qemu-single-core-2026-12-29.md`。
