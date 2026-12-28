@@ -1,0 +1,10 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    if -2i64 < 1i64 {
+        return 1i64
+    }
+    return 0i64
+}

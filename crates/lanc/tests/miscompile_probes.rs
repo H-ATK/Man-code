@@ -4625,3 +4625,42 @@ fn b16_r4_early_return_loops_opt_levels() {
         cases.len()
     );
 }
+
+/// B16-R5（B16 第五轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 88；有符号除法/取余/负数运算 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b16r5；exit code=返回值低 8 位）：
+/// D1 -7/2+10→**7**；D2 -7%2+10→**9**；D3 7/-2+10→**7**；D4 -7/-2→**3**；D5 -9%3+5→**5**；
+/// D6 -10/3+10→**7**；D7 (-5)*(-3)→**15**；D8 -2<1→**1**；D9 (-1)+(-1)+10→**8**。
+/// 记录：除法向零截断；`%` 符号随被除数（-7%2=-1；-7%-2=-1）；未测 MIN/-1 溢出与除零。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B16 非 B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b16_r5_signed_arith_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b16r5/D1_neg_div.man", 7),
+        ("b16r5/D2_neg_mod.man", 9),
+        ("b16r5/D3_pos_negdiv.man", 7),
+        ("b16r5/D4_neg_negdiv.man", 3),
+        ("b16r5/D5_neg_mod3.man", 5),
+        ("b16r5/D6_neg_div3.man", 7),
+        ("b16r5/D7_neg_mul.man", 15),
+        ("b16r5/D8_neg_cmp.man", 1),
+        ("b16r5/D9_neg_add.man", 8),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：有符号运算运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B16_BATCH88_SIGNED_ARITH cases={} opt_levels=4",
+        cases.len()
+    );
+}

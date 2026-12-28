@@ -42,3 +42,12 @@
 - 矩阵 JSON r158 + MD 批87；行数 129 不变；`miscompile_probes` 102→**103/103**；tests **2029**；evidence OK（131/2033/6/2027/2029）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
 - 状态：**B16 4/40**（D413 连续制）；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B16-R5+）：回填 CI；锁窗口全量门；GL-11j 批 88+；SL-2（待 Lead）；§9-7 verify；23 章同步。
+| B16-R5 | 2026-12-29 | **GAP-25/GL-11j 批 88：有符号除法/取余/负数运算 4 O 级**：`b16-r5-signed-arith-opt-levels-2026-12-29.md`——新探针 `b16r5/`（9 `.man` + README）+ 新 `miscompile_probes::b16_r5_signed_arith_opt_levels`：D1→7；D2→9；D3→7；D4→3；D5→5；D6→7；D7→15；D8→1；D9→8（9 形×4 O 级、stderr 空）；记录：除法向零截断；`%` 符号随被除数（-7%2=-1；-7%-2=-1）；未测 MIN/-1 与除零；矩阵 JSON `summary.r159` + MD 批 88；行数 129 不变；`miscompile_probes` 103→**104/104**；tests 2029→**2030**；evidence OK（131/2034/6/2028/2030）；clippy 0；contract-bi PASS；CI 未变（B15 30 轮 success；R35、R37/R38、B16-R1–R4 in_progress）；锁 busy 全量门未跑；B16 5/40 | miscompile 104/104；clippy 0；tests 2030；evidence 131/2034/6/2028/2030；borrow 179；矩阵 129；R-12 11/11 | **CI：B15 success 30 轮；R25/R26/R27 att1 failure 保留；R35、R37/R38、B16-R1–R4 in_progress**；全量门未跑 | `b16-r5-signed-arith-opt-levels-2026-12-29.md`；`b16r5/` |
+
+## B16-R5（2026-12-29，B16 第五轮；GAP-25/GL-11j 批 88：有符号除法/取余/负数运算 4 O 级）
+- 报告 `b16-r5-signed-arith-opt-levels-2026-12-29.md`；探针 `b16r5/`（9 `.man` + README）；新 `miscompile_probes::b16_r5_signed_arith_opt_levels`（9 形：7/9/7/3/5/7/15/1/8；4 O 级 stderr 空）。
+- 记录：除法向零截断；`%` 符号随被除数（-7%2=-1、-7%-2=-1、-9%3=0）；负数运算正常；未测 MIN/-1 溢出与除零。
+- 矩阵 JSON r159 + MD 批88；行数 129 不变；`miscompile_probes` 103→**104/104**；tests **2030**；evidence OK（131/2034/6/2028/2030）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- CI：未变——B15 30 轮 success；R35、R37/R38、B16-R1–R4 in_progress。
+- 状态：**B16 5/40**（D413 连续制）；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B16-R6+）：回填 CI；锁窗口全量门；GL-11j 批 89+；SL-2（待 Lead）；§9-7 verify；23 章同步。

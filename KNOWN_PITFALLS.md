@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-452（B16-R5，GAP-25/GL-11j 批 88：有符号除法/取余/负数运算 4 O 级；测试/探针轮；B16 5/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b16-r5-signed-arith-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b16r5/`（9 `.man` + README）；新 `miscompile_probes::b16_r5_signed_arith_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：D1 -7/2+10→7；D2 -7%2+10→9；D3 7/-2+10→7；D4 -7/-2→3；D5 -9%3+5→5；D6 -10/3+10→7；D7 (-5)*(-3)→15；D8 -2<1→1；D9 (-1)+(-1)+10→8。
+- **语义实测**：**除法向零截断**（-7/2=-3、7/-2=-3、-10/3=-3、-7/-2=3）；**`%` 符号随被除数**（-7%2=-1、-7%-2=-1、-9%3=0）；负数一元/括号/比较/乘法/加法正常；`-7%-2` 另验 9（未入 9 形）。
+- **未测**：`i64::MIN / -1` 溢出、除零陷阱、`%` 除零；不宣称全边界语义。
+- **矩阵**：JSON `summary.r159` + MD `批 88`；行数 129 不变；`miscompile_probes` 103→**104/104**；tests 2029→**2030**；evidence OK（131/2034/6/2028/2030）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 21:41:52）**：无新变化——B15 success 30 轮（R2–R5、R7–R9、R11–R21、R23–R27、R28–R34；R25/R26/R27 att2）；failure 保留 R25/R26/R27 att1；in_progress B15-R35、R37/R38、B16-R1–R4；R1/R6/R10/R22/R36/R39/R40 skip。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/5；不称 clean。
+- 状态：**B16 5/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI（R35、R37–R38、B16-R1–R4）；锁窗口全量门；GL-11j 批 89+；SL-2（待 Lead）；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b16r5/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b16-r5-signed-arith-opt-levels-2026-12-29.md`、B16 台账 R5、P-452、21 §686。
+
 ## P-451（B16-R4，GAP-25/GL-11j 批 87：早返回/嵌套循环 break/continue 4 O 级；**CI：B15-R27 att2 success（R25/R26/R27 att2 均 success；B15 success 30 轮）**；**首次运行瞬态 lld-link permission denied（`lanc-30152`；同 R18/R34）重跑全过**；B16 4/40）
 - **报告** `docs/l9.5/b16-r4-early-return-loops-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b16r4/`（9 `.man` + README）；新 `miscompile_probes::b16_r4_early_return_loops_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：E1 while 早返回→4；E2 for 早返回→50；E3 嵌套 while 早返回→12；E4 内层 break→8；E5b continue→8；E7 gcd→6；E8 多早返回→9；E10 for continue 奇数和→9；E11 嵌套 break+continue→12。
