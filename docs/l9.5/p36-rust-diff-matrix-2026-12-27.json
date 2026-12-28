@@ -890,6 +890,10 @@
     "r200": [
       "**B18-R2（R200；GAP-25/GL-11j 批 129：Vec 插入/删除/扩展/drain/clear/pop）**：E1→93；E2→97；E3→33；E4→18；E5→50；E6→34；E7→55；E8→15；E9→50（9 形×4 O 级、stderr 空）；记录：`vec_insert(v, usize, x)`；`vec_remove(v, usize)` 返回被删元素（须 `let` 接住）；`vec_extend(v, &[..])` / `vec_extend(v, &w)`（源须 `&[T]`）；`vec_drain(v, usize, usize)`（区间 [start,end)）；`vec_clear(v)`；`vec_pop(v)` 循环求和；`usize` 下标字面量；限制：`vec_remove` 结果丢弃 → **E-UNUSED-RESULT**（须 `let` 接住）；`vec_extend(v, w)` 直接传 `Vec<i64>` → **E-TYPE-MISMATCH**（需 `&w`/`&[..]`）；`vec_drain` 结束下标开区间",
       "新 `miscompile_probes::b18_r2_vec_insert_drain_opt_levels`；`miscompile_probes` 145→**146/146**；探针 `b18r2/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2071→**2072**；矩阵 129 行不变"
+    ],
+    "r201": [
+      "**B18-R3（R201；GAP-25/GL-11j 批 130：HashMap values/容量/with_capacity/clear/reserve/shrink）**：M1→60；M2→40；M3→35；M4→43；M5→50；M6→21；M7→99；M8→60；M9→12（9 形×4 O 级、stderr 空）；记录：`hashmap_values(m)` / `hashmap_keys(m)` for-in 可用；`hashmap_with_capacity(usize)`；`hashmap_capacity(m)` → usize；`hashmap_reserve(m, usize)`；`hashmap_try_reserve(m, usize)` → bool；`hashmap_clear(m)` 保留容量（clear 后 capacity 不变、len=0）；`hashmap_shrink_to_fit(m)`；同键 insert 覆盖、len 不变；限制：`hashmap_get` 缺键 = panic（旧已知）；`hashmap_len` / `hashmap_capacity` 返回 usize；`hashmap_remove` 仍返回 bool（非被删值）",
+      "新 `miscompile_probes::b18_r3_hashmap_capacity_opt_levels`；`miscompile_probes` 146→**147/147**；探针 `b18r3/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2072→**2073**；矩阵 129 行不变"
     ]
   },
   "rows": [

@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut m: HashMap<i64, i64> = hashmap_with_capacity(2usize)
+    hashmap_insert(m, 1i64, 10i64)
+    hashmap_insert(m, 2i64, 20i64)
+    hashmap_reserve(m, 64usize)
+    if hashmap_capacity(m) < 64usize {
+        return 1i64
+    }
+    hashmap_insert(m, 3i64, 30i64)
+    return hashmap_len(m) as i64 + 40i64
+}

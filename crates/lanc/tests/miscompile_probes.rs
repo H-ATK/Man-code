@@ -6330,3 +6330,42 @@ fn b18_r2_vec_insert_drain_opt_levels() {
     }
     println!("B18_BATCH129_VEC_INSERT_DRAIN cases={} opt_levels=4", cases.len());
 }
+
+/// B18-R3（B18 第三轮；GAP-25/GL-11j 错编译检测体系化（批 130；HashMap values/capacity/with_capacity/clear/reserve/shrink 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r3；exit code=返回值低 8 位）：
+/// M1 values 求和→**60**；M2 remove 后 values 求和→**40**；M3 with_capacity(8)+len→**35**；
+/// M4 reserve(64) 后容量→**43**；M5 clear 保容量+重插→**50**；M6 shrink_to_fit→**21**；
+/// M7 同键覆盖 values→**99**；M8 keys+values 求和→**60**；M9 try_reserve(32)→**12**。
+/// 记录：`hashmap_values(m)`/`hashmap_keys(m)` for-in 可用；`hashmap_with_capacity(usize)`；`hashmap_capacity(m)` usize；
+/// `hashmap_reserve(m,usize)`；`hashmap_try_reserve(m,usize) -> bool`；`hashmap_clear(m)` 保留容量；`hashmap_shrink_to_fit(m)`；
+/// 同键 insert 覆盖、len 不变。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r3_hashmap_capacity_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r3/M1_values_sum.man", 60),
+        ("b18r3/M2_values_after_remove.man", 40),
+        ("b18r3/M3_with_capacity_len.man", 35),
+        ("b18r3/M4_reserve_growth.man", 43),
+        ("b18r3/M5_clear_reinsert.man", 50),
+        ("b18r3/M6_shrink_to_fit.man", 21),
+        ("b18r3/M7_overwrite_value.man", 99),
+        ("b18r3/M8_keys_values_sum.man", 60),
+        ("b18r3/M9_try_reserve.man", 12),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：HashMap 容量/values 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B18_BATCH130_HASHMAP_CAPACITY cases={} opt_levels=4", cases.len());
+}
