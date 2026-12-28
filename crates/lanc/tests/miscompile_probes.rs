@@ -3634,3 +3634,42 @@ fn b15_r14_compound_assign_opt_levels() {
         cases.len()
     );
 }
+
+/// B15-R15（B15 第十五轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 62；数组算法 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r15；exit code=返回值低 8 位）：
+/// S1 冒泡→**23**；S2 插入→**123**；S3 二分查找→**12**；S4 反转→**41**；S5 max/min→**92**；
+/// S6 计数→**32**；S7 前缀和→**11**；S8 合并 Vec→**21**；S10 回文双指针→**7**。
+/// 记录：usize 下标、显式 as 转换、`break`/`&&`、复合下标表达式。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r15_array_algorithms_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r15/S1_bubble_sort.man", 23),
+        ("b15r15/S2_insertion_sort.man", 123),
+        ("b15r15/S3_binary_search.man", 12),
+        ("b15r15/S4_reverse.man", 41),
+        ("b15r15/S5_max_min.man", 92),
+        ("b15r15/S6_count_gt.man", 32),
+        ("b15r15/S7_prefix.man", 11),
+        ("b15r15/S8_merge.man", 21),
+        ("b15r15/S10_palindrome.man", 7),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：数组算法运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B15_BATCH62_ARRAY_ALGORITHMS cases={} opt_levels=4",
+        cases.len()
+    );
+}

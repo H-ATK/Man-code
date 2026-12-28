@@ -1,0 +1,27 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn bsearch(a: [i64; 6], target: i64) i64 {
+    let mut lo: i64 = 0i64
+    let mut hi: i64 = 5i64
+    while lo <= hi {
+        let mid: i64 = (lo + hi) / 2i64
+        let m: usize = mid as usize
+        if a[m] == target {
+            return mid
+        }
+        if a[m] < target {
+            lo = mid + 1i64
+        } else {
+            hi = mid - 1i64
+        }
+    }
+    return 0i64 - 1i64
+}
+fn main() i64 {
+    let a: [i64; 6] = [1i64, 3i64, 5i64, 7i64, 9i64, 11i64]
+    let x: i64 = bsearch(a, 7i64)
+    let y: i64 = bsearch(a, 4i64)
+    return x + 10i64 + y
+}

@@ -618,6 +618,10 @@
     "r132": [
       "**B15-R14（R132；GAP-25/GL-11j 批 61：复合赋值 4 O 级）**：A2 -=→**70**；A3 *=→**42**；A4 /=→**20**；A5 %=→**2**；A8 数组 +=/*=→**12**；A9 字段 +=/*=→**10**；A11 +=→**13**；A12 guard 内 `*g += 5; *g *= 2`→**10**；A14 数组 -=/%=/*=→**104**（9 形×4 O 级、stderr 空）；记录（不支持）：`&=`/`|=`/`^=`/`<<=`/`>>=` → E-PARSE-EXPR",
       "新 `miscompile_probes::b15_r14_compound_assign_opt_levels`；`miscompile_probes` 76→**77/77**；探针 `b15r14/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2002→**2003**；矩阵 129 行不变"
+    ],
+    "r133": [
+      "**B15-R15（R133；GAP-25/GL-11j 批 62：数组算法 4 O 级）**：S1 冒泡→**23**；S2 插入→**123**；S3 二分查找（含未命中 -1）→**12**；S4 反转→**41**；S5 max/min→**92**；S6 计数→**32**；S7 前缀和→**11**；S8 合并 Vec→**21**；S10 回文双指针→**7**（9 形×4 O 级、stderr 空）；记录：usize 下标、显式 as、break/&&、复合下标",
+      "新 `miscompile_probes::b15_r15_array_algorithms_opt_levels`；`miscompile_probes` 77→**78/78**；探针 `b15r15/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2003→**2004**；矩阵 129 行不变"
     ]
   },
   "rows": [

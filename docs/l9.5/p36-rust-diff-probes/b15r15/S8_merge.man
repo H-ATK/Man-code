@@ -1,0 +1,33 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: [i64; 3] = [1i64, 3i64, 5i64]
+    let b: [i64; 3] = [2i64, 4i64, 6i64]
+    let mut out: Vec<i64> = vec_new()
+    let mut i: usize = 0usize
+    let mut j: usize = 0usize
+    while i < 3usize && j < 3usize {
+        if a[i] <= b[j] {
+            vec_push(out, a[i])
+            i = i + 1usize
+        } else {
+            vec_push(out, b[j])
+            j = j + 1usize
+        }
+    }
+    while i < 3usize {
+        vec_push(out, a[i])
+        i = i + 1usize
+    }
+    while j < 3usize {
+        vec_push(out, b[j])
+        j = j + 1usize
+    }
+    let mut s: i64 = 0i64
+    for x in out {
+        s = s + x
+    }
+    return s
+}
