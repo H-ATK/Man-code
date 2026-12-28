@@ -22,3 +22,12 @@
 - 矩阵 JSON r156 + MD 批85；行数 129 不变；`miscompile_probes` 100→**101/101**；tests 2026→**2027**；evidence OK（131/2031/6/2025/2027）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
 - 状态：**B16 2/40**（B15 40/40 收口；D413 连续制）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B16-R3+）：回填 CI；锁窗口全量门；GL-11j 批 86+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
+| B16-R3 | 2026-12-29 | **GAP-25/GL-11j 批 86：比较运算符与布尔组合/优先级 4 O 级**：`b16-r3-cmp-bool-opt-levels-2026-12-29.md`——新探针 `b16r3/`（9 `.man` + README）+ 新 `miscompile_probes::b16_r3_cmp_bool_opt_levels`：C1→1；C2→1；C3→1；C4→1；C5→1；C6→1；C7→1；C8→3；C9→1（9 形×4 O 级、stderr 空）；记录：`&&` 优先级高于 `||`（C7 判别）；矩阵 JSON `summary.r157` + MD 批 86；行数 129 不变；`miscompile_probes` 101→**102/102**；tests 2027→**2028**；evidence OK（131/2032/6/2026/2028）；clippy 0；contract-bi PASS；CI 未变（B15 28 轮 success；R27 att2、R34/R35、R37/R38、B16-R1–R2 in_progress）；锁 busy 全量门未跑；B16 3/40 | miscompile 102/102；clippy 0；tests 2028；evidence 131/2032/6/2026/2028；borrow 179；矩阵 129；R-12 11/11 | **CI：B15 success 28 轮；R25/R26/R27 att1 failure 保留；R27 att2、R34/R35、R37/R38、B16-R1–R2 in_progress**；全量门未跑 | `b16-r3-cmp-bool-opt-levels-2026-12-29.md`；`b16r3/` |
+
+## B16-R3（2026-12-29，B16 第三轮；GAP-25/GL-11j 批 86：比较/布尔组合/优先级 4 O 级）
+- 报告 `b16-r3-cmp-bool-opt-levels-2026-12-29.md`；探针 `b16r3/`（9 `.man` + README）；新 `miscompile_probes::b16_r3_cmp_bool_opt_levels`（9 形：1/1/1/1/1/1/1/3/1；4 O 级 stderr 空）。
+- 可用：`<=`、`>=`、`!=`、`!`、`&&`/`||` 组合、`&&` 优先于 `||`、while `&&` 条件。
+- 矩阵 JSON r157 + MD 批86；行数 129 不变；`miscompile_probes` 101→**102/102**；tests 2027→**2028**；evidence OK（131/2032/6/2026/2028）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- CI：未变（B15 28 轮 success；R27 att2、R34/R35、R37/R38、B16-R1–R2 in_progress）。
+- 状态：**B16 3/40**（D413 连续制）；B15 40/40 收口；B13 40/40 自停；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B16-R4+）：回填 CI；锁窗口全量门；GL-11j 批 87+；SL-2（待 Lead）；§9-7 verify；23 章同步。

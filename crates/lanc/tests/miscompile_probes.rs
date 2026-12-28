@@ -4550,3 +4550,39 @@ fn b16_r2_tuple_arrays_opt_levels() {
         cases.len()
     );
 }
+
+/// B16-R3（B16 第三轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 86；比较运算符与布尔组合/优先级 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b16r3；exit code=返回值低 8 位）：
+/// C1 `<=`→**1**；C2 `>=`→**1**；C3 `!=`→**1**；C4 `!(a==b)`→**1**；C5 `&&` 比较链→**1**；C6 `||`→**1**；
+/// C7 `a||b&&c` 优先级→**1**；C8 while `&&`→**3**；C9 `<= && !=`→**1**。
+/// 记录：`&&` 优先级高于 `||`（C7 判别：a||b&&c 为 1 而非 0）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B16 非 B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b16_r3_cmp_bool_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b16r3/C1_le.man", 1),
+        ("b16r3/C2_ge.man", 1),
+        ("b16r3/C3_ne.man", 1),
+        ("b16r3/C4_not_eq.man", 1),
+        ("b16r3/C5_and_chain.man", 1),
+        ("b16r3/C6_or.man", 1),
+        ("b16r3/C7_precedence.man", 1),
+        ("b16r3/C8_while_and.man", 3),
+        ("b16r3/C9_le_ne.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：比较/布尔运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B16_BATCH86_CMP_BOOL cases={} opt_levels=4", cases.len());
+}

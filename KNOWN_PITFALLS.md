@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-450（B16-R3，GAP-25/GL-11j 批 86：比较运算符与布尔组合/优先级 4 O 级；测试/探针轮；B16 3/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b16-r3-cmp-bool-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b16r3/`（9 `.man` + README）；新 `miscompile_probes::b16_r3_cmp_bool_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：C1 `<=`→1；C2 `>=`→1；C3 `!=`→1；C4 `!(a==b)`→1；C5 `&&` 比较链→1；C6 `||`→1；C7 `a||b&&c` 优先级→1；C8 while `&&`→3；C9 `<= && !=`→1。
+- **可用**：`<=`、`>=`、`!=`、`!`；`&&`/`||` 比较链；**`&&` 优先级高于 `||`**（C7 判别：a||b&&c 为 1 而非 0）；while 条件含 `&&`。
+- **矩阵**：JSON `summary.r157` + MD `批 86`；行数 129 不变；`miscompile_probes` 101→**102/102**；tests 2027→**2028**；evidence OK（131/2032/6/2026/2028）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 21:34:42）**：无新变化——B15 success 28 轮（R2–R5、R7–R9、R11–R21、R23–R26、R28–R33）；failure 保留 R25/R26/R27 att1；in_progress R27 att2、R34/R35、R37/R38、B16-R1–R2；R1/R6/R10/R22/R36/R39/R40 skip。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/3；不称 clean。
+- 状态：**B16 3/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI（R27 att2；R34–R35、R37–R38、B16-R1–R2）；锁窗口全量门；GL-11j 批 87+；SL-2（待 Lead）；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b16r3/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b16-r3-cmp-bool-opt-levels-2026-12-29.md`、B16 台账 R3、P-450、21 §684。
+
 ## P-449（B16-R2，GAP-25/GL-11j 批 85：tuple 数组/解构/交换 4 O 级；测试/探针轮；**CI：B15-R33 success（B15 success 28 轮）**；B16 2/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b16-r2-tuple-arrays-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b16r2/`（9 `.man` + README）；新 `miscompile_probes::b16_r2_tuple_arrays_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1 `let (a,b)=t` 解构→34；T2 tuple 数组下标→7；T3 for-in tuple 数组→66；T4 tuple 交换→21；T5 3-tuple→65（1+20+300=321 & 0xFF）；T6 嵌套 tuple→23；T7 struct tuple 字段→56；T8 函数返回 tuple→89；T9 tuple 数组元素赋值→98。
