@@ -100,3 +100,14 @@
 - CI：B14-R1–R4 4/4 success；R8 in_progress；R9 queued；R10 本轮 push 待回填；B13 终稿产品轮 32/32 success（R9/R35 att2；att1 保留）；门：锁 busy → 全量门未跑；不称 clean。
 - 状态：**B14 10/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B14-R11+）：`spin_lock`/guard/RAII + `*g` 读写 + SL 规则；`call_once`/`once_get`；SL/OC/ISR/CS 检查与测试；锁窗口全量门；CI 回填 R8–R10。
+| B14-R11 | 2026-12-28 | **task-147 GL-04c M1（test-only）：SL-1/SL-2 部分——SpinLock/Once move/borrow 语义 + static 共享借用形式**：`b14-r11-gl04c-m1-move-borrow-2026-12-28.md`——新 `const_static::gl04c_m1_move_borrow_semantics`：允 move→新绑定可用/take(b)/peek(&c)×2/`&*L`/`&*O`/本地 `&l`；拒 move 后复用（E-USE-AFTER-MOVE；let/传参/Once）与 `&mut *L`（E-ASSIGN-IMMUTABLE）；**记录：`&L`（static 名）当前类型 `&*const SpinLock<u64>`（非 `&SpinLock<u64>`）→ static 共享借用需 `&*LOCK`（spin_lock/once_get 签名需 handle；交 task-147/Lead）**；无核心改动；const_static 9 passed；clippy 0；tests 1970→**1971**；evidence OK（129/1975/6/1969/1971）；borrow 179；矩阵 129；**未做：spin_lock/guard、call_once/once_get、SL/OC**；锁 busy 全量门未跑；不关闭 GL-04c；B14 11/40 | const_static 9 passed；clippy 0；tests 1971；evidence OK（129/1975/6/1969/1971）；borrow 179；矩阵 129 不变；R-12 11/11 | **CI：R1–R4/R8 4/4 success；R9 in_progress；R10 queued；R11 本轮 push 待回填**；全量门未跑（锁 busy） | `b14-r11-gl04c-m1-move-borrow-2026-12-28.md` |
+
+## B14-R11（2026-12-28，B14 第十一轮；task-147 GL-04c M1：SL-1/SL-2 部分 move/borrow 语义；**test-only**）
+- 报告 `b14-r11-gl04c-m1-move-borrow-2026-12-28.md`；新 `const_static::gl04c_m1_move_borrow_semantics`。
+- 允：`let b = a` 后 b 可用；`take(b)`；`peek(&c)` 两次；`&*L`/`&*O` 得 `&SpinLock<T>`/`&Once<T>`；本地 `&l`。拒：move 后复用（E-USE-AFTER-MOVE；let/传参/Once）；`&mut *L`（E-ASSIGN-IMMUTABLE）。
+- **记录**：`&L`（static 名）当前类型 `&*const SpinLock<u64>`（非 `&SpinLock<u64>`）→ static 共享借用需 `&*LOCK`；`spin_lock`/`once_get` 签名/static 用法需 handle（交 task-147/Lead；v2 文字 `spin_lock(&lock)` 需对齐）。
+- 无核心改动（test-only）；const_static **9 passed**；clippy 0；tests 1970→**1971**；evidence OK（129/1975/6/1969/1971）；borrow 179；矩阵 129 不变；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）。
+- **未做（M1 仍进行中；不关闭 GL-04c）**：spin_lock/guard/*g/RAII（SL-1..9 其余）；call_once/once_get（OC-1..7）；ISR/CS；blocking-effect；#[no_alloc]；枚举白名单歧义待 Lead。
+- CI：B14-R1–R4/R8 4/4 success；R9 in_progress；R10 queued；R11 本轮 push 待回填；B13 终稿产品轮 32/32 success（R9/R35 att2；att1 保留）；门：锁 busy → 全量门未跑；不称 clean。
+- 状态：**B14 11/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B14-R12+）：`spin_lock`/guard 第一刀（SpinGuard 类型 + CAS acquire 循环 + `*g` 读写 + drop release + SL 规则）；call_once/once_get；锁窗口全量门；CI 回填 R9–R11。

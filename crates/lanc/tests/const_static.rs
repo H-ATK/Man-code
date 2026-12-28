@@ -475,3 +475,90 @@ fn main() i64 {
         "once_new arity 应报 E-CALL-ARITY：{stderr}"
     );
 }
+
+// ---------------------------------------------------------------- GL-04c M1（B14-R11；task-147）：SL-1/SL-2 部分——SpinLock<T>/Once<T> 的 move/borrow 语义 + static 共享借用形式（`&*LOCK`）
+/// GL-04c M1 第三刀前置验证（B14-R11；task-147；**test-only**）：不实现 spin_lock/guard；验证 R9/R10 已建类型/构造器的 move/borrow 语义，并钉住 static 借用形式。
+/// 允：`let b = a`（move 后 b 可用）；`take(b)`（按值传参）；`peek(&a)` 两次共享借用；`&*L` / `&*O` 得 `&SpinLock<T>`/`&Once<T>`（static 共享借用）；本地 `&l`。
+/// 拒：move 后复用（E-USE-AFTER-MOVE；let/按值传参/Once 同理）；`&mut *L`（E-ASSIGN-IMMUTABLE：不可变 static 不能 &mut）。
+/// 记录：`&L`（static 名）当前类型为 `&*const SpinLock<T>`（不是 `&SpinLock<T>`）→ 共享借用 static 需写 `&*L`；spin_lock/once_get 的签名与静态用法需 handle 此点（交 task-147/Lead）。
+/// 未实现 spin_lock/guard/call_once/once_get；不关闭 GL-04c；不称安全；不新开 IR/P0；不预判 v57。
+#[test]
+fn gl04c_m1_move_borrow_semantics() {
+    let hdr = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn take(l: SpinLock<u64>) i64 {\n    return 0i64\n}\nfn peek(l: &SpinLock<u64>) i64 {\n    return 0i64\n}\nfn take_once(o: Once<u64>) i64 {\n    return 0i64\n}\n";
+    // 1) 允：move 后使用新绑定 / 按值传参 / 共享借用两次
+    let ok_src = format!(
+        "{hdr}fn main() i64 {{\n    let a: SpinLock<u64> = spin_new(1u64)\n    let b: SpinLock<u64> = a\n    let r: i64 = take(b)\n    let c: SpinLock<u64> = spin_new(2u64)\n    let r1: i64 = peek(&c)\n    let r2: i64 = peek(&c)\n    let o: Once<u64> = once_new()\n    let r3: i64 = take_once(o)\n    return r + r1 + r2 + r3\n}}\n"
+    );
+    let src = source("gl04c_m1_move_ok.man", &ok_src);
+    let (ok, stderr) = compile(&["--run"], &src);
+    assert!(ok, "SpinLock/Once move/borrow 正例应可 --run：{stderr}");
+
+    // 2) 拒：move 后复用（let 绑定 / 按值传参 / Once）
+    let rejects: &[(&str, &str, &str)] = &[
+        (
+            "gl04c_m1_move_reuse.man",
+            "fn main() i64 {\n    let a: SpinLock<u64> = spin_new(1u64)\n    let b: SpinLock<u64> = a\n    let c: SpinLock<u64> = a\n    return 0i64\n}\n",
+            "`a`",
+        ),
+        (
+            "gl04c_m1_move_reuse_fn.man",
+            "fn main() i64 {\n    let a: SpinLock<u64> = spin_new(1u64)\n    let r: i64 = take(a)\n    let r2: i64 = take(a)\n    return r + r2\n}\n",
+            "`a`",
+        ),
+        (
+            "gl04c_m1_once_move_reuse.man",
+            "fn main() i64 {\n    let a: Once<u64> = once_new()\n    let b: Once<u64> = a\n    let c: Once<u64> = a\n    return 0i64\n}\n",
+            "`a`",
+        ),
+    ];
+    for (name, body, needle) in rejects {
+        let bad = source(name, &format!("{hdr}{body}"));
+        let (ok, stderr) = compile(&["--check"], &bad);
+        assert!(!ok, "{name} 应拒");
+        assert!(
+            stderr.contains("E-USE-AFTER-MOVE") && stderr.contains(needle),
+            "{name} 应报 E-USE-AFTER-MOVE（{needle}）：{stderr}"
+        );
+    }
+
+    // 3) static 共享借用：`&*L` / `&*O` 可；`&mut *L` 拒（不可变 static）
+    let static_ok = source(
+        "gl04c_m1_static_ref.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic L: SpinLock<u64> = spin_new(1u64)\nstatic O: Once<u64> = once_new()\nfn main() i64 {\n    let p: &SpinLock<u64> = &*L\n    let q: &Once<u64> = &*O\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &static_ok);
+    assert!(ok, "&*L / &*O 共享借用 static 应可：{stderr}");
+    let static_mut = source(
+        "gl04c_m1_static_mut_ref.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic L: SpinLock<u64> = spin_new(1u64)\nfn main() i64 {\n    let p: &mut SpinLock<u64> = &mut *L\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &static_mut);
+    assert!(!ok, "&mut *L 应拒");
+    assert!(
+        stderr.contains("E-ASSIGN-IMMUTABLE"),
+        "&mut *L 应报 E-ASSIGN-IMMUTABLE：{stderr}"
+    );
+
+    // 4) 本地 `&l` 可
+    let local_ref = source(
+        "gl04c_m1_local_ref.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let l: SpinLock<u64> = spin_new(1u64)\n    let p: &SpinLock<u64> = &l\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &local_ref);
+    assert!(ok, "本地 &l 应可：{stderr}");
+
+    // 5) 记录：`&L`（static 名）当前类型为 `&*const SpinLock<T>`（不是 `&SpinLock<T>`）
+    let amp_static = source(
+        "gl04c_m1_amp_static.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic L: SpinLock<u64> = spin_new(1u64)\nfn main() i64 {\n    let p: &SpinLock<u64> = &L\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &amp_static);
+    assert!(
+        !ok,
+        "&L 当前不是 &SpinLock<u64>（应为 &*const SpinLock<u64>）"
+    );
+    assert!(
+        stderr.contains("E-TYPE-MISMATCH") && stderr.contains("&*const SpinLock<u64>"),
+        "&L 诊断应显示 &*const SpinLock<u64>：{stderr}"
+    );
+}

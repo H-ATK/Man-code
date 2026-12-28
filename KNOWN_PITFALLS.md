@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-377（B14-R11，task-147 GL-04c M1：SL-1/SL-2 部分 move/borrow 语义 + static 共享借用形式；**test-only**；B14 11/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b14-r11-gl04c-m1-move-borrow-2026-12-28.md`；新 `const_static::gl04c_m1_move_borrow_semantics`。
+- 允：`let b = a` 后 b 可用；`take(b)`；`peek(&c)` 两次；`&*L`/`&*O` 得 `&SpinLock<T>`/`&Once<T>`；本地 `&l`。拒：move 后复用（E-USE-AFTER-MOVE；let/传参/Once）；`&mut *L`（E-ASSIGN-IMMUTABLE）。
+- **关键发现（实现需 handle）**：`&L`（static 名）当前类型 `&*const SpinLock<u64>`（非 `&SpinLock<u64>`）；static 共享借用需 `&*LOCK`；`spin_lock`/`once_get` 签名与 static 用法（v2 文字 `spin_lock(&lock)`）需对齐或 builtin 额外接受 `&*const SpinLock<T>`（交 task-147/Lead）。
+- 无核心改动；const_static **9 passed**；clippy 0；tests 1970→**1971**；evidence OK（129/1975/6/1969/1971）；borrow 179；矩阵 129 不变；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）。
+- **未做（M1 仍进行中；不关闭 GL-04c）**：spin_lock/guard/*g/RAII（SL-1..9 其余）；call_once/once_get（OC-1..7；S1 `FnRef`+`!is_decl`；S3 序）；ISR/CS；blocking-effect；#[no_alloc]；枚举白名单歧义待 Lead。
+- CI：B14-R1–R4/R8 4/4 success；R9 in_progress；R10 queued；R11 本轮 push 待回填；门：锁 busy → 全量门未跑；不称 clean。
+- 状态：**B14 11/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：`spin_lock`/guard 第一刀（SpinGuard 类型 + CAS acquire 循环 + `*g` 读写 + drop release + SL 规则）；call_once/once_get；锁窗口全量门；CI 回填 R9–R11。
+- **位置/证据**：`crates/lanc/tests/const_static.rs`、`docs/l9.5/b14-r11-gl04c-m1-move-borrow-2026-12-28.md`、B14 台账 R11、P-377、21 §613。
+
 ## P-376（B14-R10，task-147 GL-04c M1 第二刀：spin_new/once_new 常量构造器 + 隐藏布局初始化 + IR；代码轮；B14 10/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b14-r10-gl04c-m1-constructors-2026-12-28.md`。
 - **改动**：`Callee::SpinNew`/`OnceNew`（hir/resolve/check）；`Rvalue::MakeHidden { payload: Option<Operand>, ty }`（mir/lower/dce/print/verify/borrow/move_check/emit）；emit：`insertvalue { i64, T } zeroinitializer, v, 1` / `zeroinitializer`；`eval_static_init`：`spin_new(v)`→Aggregate([Int(0), payload])、`once_new()`→Zero；`global_init_text` `{ i64 0, T payload }`。
