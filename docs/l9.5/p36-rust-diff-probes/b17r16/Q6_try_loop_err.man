@@ -1,0 +1,27 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn add(x: i64) Result<i64, i64> {
+    if x < 0i64 {
+        return Result::Err(99i64)
+    }
+    return Result::Ok(x + 5i64)
+}
+fn sum_shift(n: i64) Result<i64, i64> {
+    let mut i: i64 = 0i64
+    let mut s: i64 = 0i64
+    while i < n {
+        let v: i64 = add(i - 2i64)?
+        s = s + v
+        i = i + 1i64
+    }
+    return Result::Ok(s)
+}
+fn main() i64 {
+    let r: Result<i64, i64> = sum_shift(3i64)
+    return match r {
+        Result::Ok(x) => 0i64,
+        Result::Err(e) => e,
+    }
+}

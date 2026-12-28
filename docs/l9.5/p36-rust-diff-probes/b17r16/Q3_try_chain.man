@@ -1,0 +1,26 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn add(x: i64) Result<i64, i64> {
+    if x < 0i64 {
+        return Result::Err(99i64)
+    }
+    return Result::Ok(x + 5i64)
+}
+fn step(x: i64) Result<i64, i64> {
+    let v: i64 = add(x)?
+    return Result::Ok(v * 2i64)
+}
+fn sum2() Result<i64, i64> {
+    let a: i64 = add(1i64)?
+    let b: i64 = add(2i64)?
+    return Result::Ok(a + b)
+}
+fn main() i64 {
+    let r: Result<i64, i64> = sum2()
+    return match r {
+        Result::Ok(x) => x,
+        Result::Err(e) => 0i64,
+    }
+}

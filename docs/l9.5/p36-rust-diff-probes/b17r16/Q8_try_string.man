@@ -1,0 +1,27 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn add(x: i64) Result<i64, i64> {
+    if x < 0i64 {
+        return Result::Err(99i64)
+    }
+    return Result::Ok(x + 5i64)
+}
+fn mk(x: i64) Result<String, i64> {
+    if x < 0i64 {
+        return Result::Err(7i64)
+    }
+    return Result::Ok(string_from("abc"))
+}
+fn wrap(x: i64) Result<String, i64> {
+    let s: String = mk(x)?
+    return Result::Ok(s)
+}
+fn main() i64 {
+    let r: Result<String, i64> = wrap(1i64)
+    return match r {
+        Result::Ok(s) => string_len(s) as i64,
+        Result::Err(e) => 0i64,
+    }
+}

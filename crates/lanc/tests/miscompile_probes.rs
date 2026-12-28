@@ -5303,3 +5303,43 @@ fn b17_r15_recursion_opt_levels() {
     }
     println!("B17_BATCH104_RECURSION cases={} opt_levels=4", cases.len());
 }
+
+/// B17-R16（B17 第十六轮；GAP-25/GL-11j 错编译检测体系化（批 105；`?` 操作符 / Result 提前返回 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r16；exit code=返回值低 8 位）：
+/// Q1 Ok→**12**；Q2 Err→**99**；Q3 链式→**13**；Q5 loop 内 `?`→**18**；Q6 loop 内 Err→**99**；
+/// Q7 串行 `?`→**11**；Q8 `Result<String,i64>` 的 `?`→**3**；Q9 嵌套 Err→**99**；Q10 映射→**1**。
+/// 记录：`expr?`（`let v: i64 = add(x)?`）在返回 Result<_,E> 的函数内；Ok 取 T、Err 提前返回；
+/// 链式/循环/嵌套/`Result<String,i64>` 可用；v1 无 From 转换。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r16_try_operator_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r16/Q1_try_ok.man", 12),
+        ("b17r16/Q2_try_err.man", 99),
+        ("b17r16/Q3_try_chain.man", 13),
+        ("b17r16/Q5_try_loop.man", 18),
+        ("b17r16/Q6_try_loop_err.man", 99),
+        ("b17r16/Q7_try_serial.man", 11),
+        ("b17r16/Q8_try_string.man", 3),
+        ("b17r16/Q9_try_nested_err.man", 99),
+        ("b17r16/Q10_try_bool_map.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：? 操作符运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH105_TRY_OPERATOR cases={} opt_levels=4",
+        cases.len()
+    );
+}

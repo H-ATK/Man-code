@@ -790,6 +790,10 @@
     "r175": [
       "**B17-R15（R175；GAP-25/GL-11j 批 104：递归函数 4 O 级）**：R1 fact(5)→**120**；R2 fib(10)→**55**；R3 sum_to(10)→**55**；R4 gcd(48,18)→**6**；R5 pow2(7)→**128**；R6 fact(4)+fib(6)→**32**；R7 互递归 is_even(10)→**1**；R8 sum_acc(10,0)→**55**；R9 loop 内 fact（1..4 和）→**33**（9 形×4 O 级、stderr 空）；记录：自递归/互递归（is_even↔is_odd，前向引用后定义函数）/尾递归累加器/循环内递归/递归返回 bool 可用；exit code 低 8 位截断",
       "新 `miscompile_probes::b17_r15_recursion_opt_levels`；`miscompile_probes` 119→**120/120**；探针 `b17r15/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2045→**2046**；矩阵 129 行不变"
+    ],
+    "r176": [
+      "**B17-R16（R176；GAP-25/GL-11j 批 105：`?` 操作符 / Result 提前返回 4 O 级）**：Q1 Ok→**12**；Q2 Err→**99**；Q3 链式→**13**；Q5 loop 内 `?`→**18**；Q6 loop 内 Err→**99**；Q7 串行 `?`→**11**；Q8 `Result<String,i64>` 的 `?`→**3**；Q9 嵌套 Err→**99**；Q10 映射→**1**（9 形×4 O 级、stderr 空）；记录：`expr?`（`let v: i64 = add(x)?`）在返回 Result<_,E> 函数内；Ok 取 T、Err 提前返回；链式/循环/嵌套/`Result<String,i64>` 可用；v1 无 From 转换",
+      "新 `miscompile_probes::b17_r16_try_operator_opt_levels`；`miscompile_probes` 120→**121/121**；探针 `b17r16/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2046→**2047**；矩阵 129 行不变"
     ]
   },
   "rows": [

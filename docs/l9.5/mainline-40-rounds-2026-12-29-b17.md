@@ -152,3 +152,13 @@
 - 状态：**B17 15/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - **⚠ 未决**：P-462 缺陷候选待 Lead 定级/归族；未新开 IR/P0、未修复。
 - 下一步（B17-R16+）：等 Lead 对 P-462 定级；回填 CI（B17-R6–R15 含 R12 att2）；锁窗口全量门；GL-11j 批 105+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。
+| B17-R16 | 2026-12-29 | **GAP-25/GL-11j 批 105：`?` 操作符（Result 提前返回）4 O 级**：`b17-r16-try-operator-opt-levels-2026-12-29.md`——新探针 `b17r16/`（9 `.man` + README）+ 新 `miscompile_probes::b17_r16_try_operator_opt_levels`：Q1→12；Q2→99；Q3→13；Q5→18；Q6→99；Q7→11；Q8→3；Q9→99；Q10→1（9 形×4 O 级、stderr 空）；记录：`expr?` 在返回 Result<_,E> 的函数内；Ok 取 T、Err 提前返回；链式/循环/嵌套/`Result<String,i64>` 可用；v1 无 From 转换；矩阵 JSON `summary.r176` + MD 批 105；行数 129 不变；`miscompile_probes` 120→**121/121**；tests 2046→**2047**；evidence OK（131/2051/6/2045/2047）；clippy 0；contract-bi PASS；**CI：B17-R7 `2e5f5107` 新 success（B17 success 5 轮 R1/R3/R5/R6/R7）；B17-R12 att2 in_progress；B17-R8–R15 in_progress**；锁 busy 全量门未跑；B17 16/40 | miscompile 121/121；clippy 0；tests 2047；evidence 131/2051/6/2045/2047；borrow 179；矩阵 129；R-12 11/11 | **CI：B17-R7 新 success（B17 success 5 轮 R1/R3/R5/R6/R7）；B17-R12 att1 failure 保留 + att2 in_progress；B16 6/6 success；B15 success 33 轮；R25–27 att1 failure 保留；B17-R8–R15 in_progress**；全量门未跑 | `b17-r16-try-operator-opt-levels-2026-12-29.md`；`b17r16/` |
+
+## B17-R16（2026-12-29，B17 第十六轮；GAP-25/GL-11j 批 105：`?` 操作符 / Result 提前返回 4 O 级；**CI：B17-R7 success**）
+- 报告 `b17-r16-try-operator-opt-levels-2026-12-29.md`；探针 `b17r16/`（9 `.man` + README）；新 `miscompile_probes::b17_r16_try_operator_opt_levels`（9 形：12/99/13/18/99/11/3/99/1；4 O 级 stderr 空）。
+- 可用：`expr?`（`let v: i64 = add(x)?`）在返回 `Result<_,E>` 的函数内；Ok 取 T、Err 提前返回；链式/循环/嵌套/`Result<String,i64>`；v1 无 From 转换。
+- **CI**：**B17-R7 `2e5f5107` → success**（52315570561）→ **B17 success 5 轮（R1、R3、R5、R6、R7）**；**B17-R12 att2** in_progress；B17-R8–R15 in_progress。
+- 矩阵 JSON r176 + MD 批105；行数 129 不变；`miscompile_probes` 120→**121/121**；tests **2047**；evidence OK（131/2051/6/2045/2047）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- 状态：**B17 16/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462 缺陷候选待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步（B17-R17+）：等 Lead 对 P-462 定级；回填 CI（B17-R8–R16 含 R12 att2）；锁窗口全量门；GL-11j 批 106+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。
