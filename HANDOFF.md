@@ -5,7 +5,7 @@
 > **▶ 用户 2026-12-29 21:53（D423）**：**B17 40/40 收口后主线停手、不自动开 B18；Lead 在 B17 终稿后立刻派新 AI（DSH subagent；deepseek-official；连接器未启用/不付费）开 B18 40 轮，接续 B17 进度。** 当前 B17 1/40（`b6ad95f6`）；B16 6/40 暂停；B15 40/40 收口。Lead 新 goal `goal-af1efcc3…` active（监控；不自行 complete；不提前换人）；防止双写；无付费。
 
 > **▶ 已恢复（2026-12-28 11:54 用户：“主线ai去跑主线了。能并行的直接开。”；D416）**：暂停解除；主线外部已去跑（11:54 HEAD 15324e4e；B14 R1 未落）；Lead 并行 task-170/171/172；**goal 仍 paused（需用户恢复）**；不代写 core；无付费。
-> **▶ B15 进行中（2026-12-29；mainline；D423：B17 40/40 后停手、不自动开 B18；不自行 complete goal）：** **B17 3/40**（B16 6/40 暂停；B15 收口）。B15 40/40；B16-R1–R6；B17-R1–R3（b17r1–r3/）；tests 2034；仅剩 verify+gate+CI → M1 未达退出；不关闭 GL-04c；**锁 busy → 全量门未跑；不称 clean；B14/B15 0/40、B16 0/6、B17 0/3**；**CI：B15 success 33 轮；B16-R1 success；B16-R2–R6、B17-R1 in_progress**；B13 40/40 自停；B9 clean 36/40；IR-83 OPEN；GL-07 F1；GL-04a/GL-04c 未完成；Gate-L NOT_PASSED；1.0 未完成；D398 待用户；无付费。
+> **▶ B15 进行中（2026-12-29；mainline；D423：B17 40/40 后停手、不自动开 B18；不自行 complete goal）：** **B17 4/40**（B16 6/40 暂停）。B15 40/40；B16-R1–R6；B17-R1–R4；tests 2035；仅剩 verify+gate+CI → M1 未达退出；不关闭 GL-04c；**锁 busy → 全量门未跑；不称 clean；B14/B15 0/40、B16 0/6、B17 0/4**；**CI：B15 success 33 轮；B16-R1/R2 success；B16-R3–R6、B17-R1/R3 in_progress**；B13 40/40 自停；B9 clean 36/40；IR-83 OPEN；GL-07 F1；GL-04a/GL-04c 未完成；Gate-L NOT_PASSED；1.0 未完成；D398 待用户；无付费。
 >
 # HANDOFF — 当前状态（2026-12-28 12:04；B14 1/40 进行中，连续制）
 
@@ -17,8 +17,8 @@
 ## 当前阶段（Lead D407）
 - **task-163 final `a42244a1` 已验收**：B13 R28–R36 探针 54/54（累计 **84/84**）；R37–R40 = docs-only 收尾审计/终稿（**非 verify/非 independent/非 clean 判定**）。
 - **B13 终稿计数**：tests **1932→1963**；miscompile **25→56**；探针 **31 目录**；矩阵 **129**；borrow 179；R-12 11/11；**A65–A68 FIXED**；**C12 CLOSED/UNVERIFIED 0**；evidence 129/1967/6/1961/1963。
-- **CI**：**R1–R33 success**（R9 att2 success；att1 P-18 仅“偶发候选”、att1 保留，不写已确认 flaky）；**R34 `1ab156fb` `52133601110`、R36 `49d3c6a8` `52134385792` in_progress**；**R35 `62b64c5a` `52133979373` att1 Windows infra failure 保留**（choco QEMU 下载 404→QEMU not found；tests skipped；非代码回归；另 3 job success）；**Lead 决定：公开仓免费 rerun failed job 一次**；若仍 403 → 记 infra/ENV 保留，不改代码、不称 clean。
-- **B13 clean 0/40 保留**（全期锁 busy、全量门未逐轮跑；**终稿全量门 PASS 仅终稿门证据，不追溯 clean**）。**task-166 `770cf09d` 已验收（D410）**：`scripts\check.cmd` **GATE_EXIT=0 / 901s / QUALITY GATE PASSED**（跑点 `265f0e83` = 5697b1ba + docs/state；crates/tests diff 空）；contract-all 0 fail/1 warn `binary_stale`/5 info；contract-bi 0/0/2；manual-qemu 8/8；H1 fuzz 1/1；lock 已释放。R34/R36 att1 success；**R35 att1 infra failure 保留 + 免费 rerun att2 success**；R1–R36 产品轮 CI 全成功（R9/R35 用 att2）。
+- **CI**：B13 R1–R33 success（R9 att2；att1 P-18 候选保留）；R34/R36 success；R35 att1 Windows infra failure 保留 + 免费 rerun att2 success；R37–R40 docs-only skip。
+- **B13 clean 0/40 保留**（全期锁 busy；终稿全量门 PASS 仅终稿门证据、不追溯 clean）。task-166 `770cf09d` 终稿门 GATE_EXIT=0/901s（contract-all 0/1/5；contract-bi 0/0/2；manual-qemu 8/8）。
 - **task-173 `e1a6045e` 已验收（D422）**：B14 R1–R8 探针 34/34；CI R1–R4 4/4、R8 windows in_progress；R5–R7 spikes 条件通过；**无全量门→B14 clean 0/8 未证**；cargo 在跑（可能门）。
 - **task-174 `151fd5a0` 已验收（D421）**：B14 R1–R8 独立审计 34/34；M1 就绪=可启动实现（条件通过）；clean 0/8 未证。
 - **task-170 `2b2f8cac` 已验收（D420）**：Ubuntu strict air-gap=ENV/未完成；Debian12 ENV；锁释放。

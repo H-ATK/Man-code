@@ -1,0 +1,28 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Word {
+    s: String
+}
+impl Word {
+    fn add_char(&mut self, c: char) {
+        string_push_char(self.s, c)
+    }
+    fn has(&self, t: &str) bool {
+        return str_contains(&self.s, t)
+    }
+    fn ends(&self, t: &str) bool {
+        return str_ends_with(&self.s, t)
+    }
+}
+fn main() i64 {
+    let mut w: Word = Word(string_from(""))
+    w.add_char('a')
+    w.add_char('b')
+    w.add_char('c')
+    if w.has("bc") {
+        return 1i64
+    }
+    return 0i64
+}

@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-457（B17-R4，GAP-25/GL-11j 批 93：struct 持 String 字段 + 方法操作 4 O 级；**CI：B16-R2 success（B16 success 2 轮）**；B17 4/40）
+- **报告** `docs/l9.5/b17-r4-string-field-methods-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r4/`（9 `.man` + README）；新 `miscompile_probes::b17_r4_string_field_methods_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：W1 add_char×3→3；W2 add_str×2→4；W3 rev+eq→1；W4 starts→1；W5 loop add_char→4；W6 trunc→2；W7 pop+eq→12；W8 `self.add_char`×2→4；W9 `has(&str)`→1。
+- **可用**：`struct Word { s: String }`；`impl` 方法内 `string_push_char(self.s,c)`、`string_push_str(self.s,"ab")`、`string_len(self.s) as i64`、`string_reverse(&self.s)`、`string_truncate(self.s,u64)`、`string_pop(self.s)`；**方法参数 `t: &str` 传给 `str_contains(&self.s,t)`/`str_starts_with`/`str_ends_with`**；`self.add_char(c)` 互调；`string_eq(String,String)`；W10 另验 1。
+- **签名/类型记录**：方法参数可用 `t: &str`；`string_reverse(&self.s)` 参需 `&str`；`string_truncate` 新长度 u64；`string_pop` 返回 char（须使用）。
+- **矩阵**：JSON `summary.r164` + MD `批 93`；行数 129 不变；`miscompile_probes` 108→**109/109**；tests 2034→**2035**；evidence OK（131/2039/6/2033/2035）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 22:02:21–22:04:20）**：**B16-R2 `33dfffb0` → success**（run 52305582001）→ B16 success 2 轮（R1、R2）；B15 success 33 轮；failure 保留 R10–R14/R35主/R25–27 att1；in_progress B16-R3–R6、B17-R1、B17-R3；R1/R6/R10/R22/R36/R39/R40 skip。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/4；不称 clean。
+- 状态：**B17 4/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI（B16-R3–R6、B17-R1/R3–R4）；锁窗口全量门；GL-11j 批 94+；SL-2；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r4/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r4-string-field-methods-opt-levels-2026-12-29.md`、B17 台账 R4、P-457、21 §691。
+
 ## P-456（B17-R3，GAP-25/GL-11j 批 92：struct 持 Vec 字段 + 方法操作 4 O 级；**CI：B16-R1 success（B16 success 1 轮）**；B17 3/40）
 - **报告** `docs/l9.5/b17-r3-vec-field-methods-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r3/`（9 `.man` + README）；新 `miscompile_probes::b17_r3_vec_field_methods_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：B1 add×3 total→6；B2 len→2；B3 first+10→17；B4 has→1；B5 loop add→10；B6 vec_sort first→1；B8 `self.add(x)`×2→10；B9 方法内 `vec_pop`→18；B10 `vec_truncate(items,0u64)`→5。

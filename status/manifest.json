@@ -1,8 +1,8 @@
 {
   "stage": "**B13 40/40 完成/自停（2026-12-27；新批）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R39 收尾审计（docs-only）；**R40 终稿/自停（`b13-final-2026-12-27.md`）**；borrow 179；探针 b13r1–b13r31；**B9 40/40、clean 36/40（D355）**；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；**CI：29 轮 4/4（R1–R33；R9 att2=P-18）；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）**；**B13 0 clean（锁全期 busy；全量门未跑；不宣称 clean）**；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED（F1）；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**自停**；未完成/交接见终稿 §4/§6；⚠AGENTS 22,997B>14KB/HANDOFF 73KB>8KB 待 Lead。",
-  "updated_at": "2026-12-28T22:06:00+08:00",
+  "updated_at": "2026-12-28T22:04:49+08:00",
   "tests": 2035,
-  "commit": "B17-R3（GL-11j 批 92 Vec 字段方法 4 O；见 git log）",
+  "commit": "B17-R4（GL-11j 批 93 String 字段方法 4 O；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -40,13 +40,13 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B17 3/40（B16 6/40 暂停；B15 40/40 收口；D423 后 B17 40/40 停手）；B15 R1–R40；B16-R1–R6；B17-R1–R3；§9-7 未完成 → M1 未达退出；CI：B15 success 33 轮；B16-R2–R6、B17-R1 in_progress；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/3",
+    "mainline": "B17 4/40（B16 6/40 暂停；B15 40/40 收口；D423 后 B17 40/40 停手）；B15 R1–R40；B16-R1–R6；B17-R1–R4；§9-7 未完成 → M1 未达退出；CI：B15 success 33 轮；B16-R3–R6、B17-R1/R3 in_progress；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/4",
     "gate_l": "task-114/115 已交；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1 限定）；B10/B11 复核待",
     "docs": "task-113/116/117/126/128/135–139 已验收；B5 教程 v0.3.3；R-03 修待 verify",
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
     "docs_night_prep": "COMPLETED/accepted（详见 B13 台账/19）",
     "gl04c_design_draft": "COMPLETED/accepted（详见 B13 台账/19）",
-    "gl04c_m1_impl": "task-147 READY (blocked_by task-152 cleared) but sequenced after B13 current GL-04a/GL-11j/GAP-25 -> GAP-03 -> GAP-07/GL-04d; first 3 spikes; multi-crate; 23/03/18 + tests/QEMU/verify/independent; no auto closure; no new IR/P0/safety claim",
+    "gl04c_m1_impl": "task-147 READY (after B13; see 19)",
     "independent_night_audit": "task-145 COMPLETED/accepted: 6685159d",
     "dap_triage": "task-148 COMPLETED/accepted: 537e62f0",
     "batch_verify": "task-149 COMPLETED/accepted: 91022da7",
@@ -370,9 +370,7 @@
       "manual_qemu": "8/8",
       "h1_fuzz": "1/1",
       "warn": "binary_stale: lanc 22:31:40 older than tests source 23:59:32; tests-only not rebuilt; not contract drift"
-    },
-    "final_audit": "task-167 65bce345: final gate PASS verified; crates/tests diff empty; SHA256SUMS 8/8; contract-all 0/1warn binary_stale/5; CI R34/R36 att1 success; R35 att2 success/att1 infra retained; R9 att1 P-18 retained; R1-R36 product rounds 32/32 success; B13 clean 0/40; 0 overclaim",
-    "final_summary": "40/40 self-stop 5697b1ba; non-B9; clean 0/40; final gate PASS 901s (final-gate evidence only); product CI 32/32 success (R9/R35 att2; R35 att1 infra retained; R9 att1 P-18 retained); tests 1963; miscompile 56; probes 31; matrix 129; borrow 179; A65-A68 FIXED; C12 CLOSED; task-164/165/167 audit chain; task-169 overnight summary; B14 not auto"
+    }
   },
   "overnight": {
     "mode": "user sleep acceleration window (2026-12-27 21:53 → wake)",
@@ -397,13 +395,9 @@
     "state": "B14 40/40 收口（tests 1992；miscompile 68/68；矩阵 129；M1 非竞争切片 SL/OC 全条已落；clean 0/40）",
     "rounds_done": 40,
     "rounds_total": 40,
-    "mainline_started": true,
     "rounds_committed": 40,
     "current_round": 40,
-    "ledger": "docs/l9.5/mainline-40-rounds-2026-12-28-b14.md",
     "report": "docs/l9.5/b14-final-2026-12-29.md",
-    "ci_backfill": "B14-R1–R4/R8/R9/R15–R26/R28/R30–R34 success；R10–R14 Windows step13 failure（BI 漂移；保留）；**R35 主提交 1336f02f failure（探针缺失；linux-full+windows；保留不追溯；补提交 19b3afc2 CI in_progress）**；R27/R29/R35–R36/R38–R39 in_progress；R5–R7/R22/R37/R40 docs-only skip",
-    "paused_by_user": false,
     "bi_block_sha256": "58cd568f9d7941095e5550511c79bbdb0454f3003c2e8bc159e159f5a3cf5194"
   },
   "paused": false,
@@ -429,10 +423,13 @@
     "current_round": 6
   },
   "b17": {
-    "rounds_done": 3,
-    "state": "B17 3/40 at 22:02 (b5e744fa R3; 108/108); mainline continues; Lead not polling per user; watcher goal paused; after 40/40 Lead dispatches new AI for B18"
+    "rounds_done": 4,
+    "state": "B17 4/40 (22:0x); Lead not polling; after 40/40 Lead dispatches new AI for B18",
+    "rounds_committed": 4,
+    "current_round": 4,
+    "report": "docs/l9.5/b17-r4-string-field-methods-opt-levels-2026-12-29.md"
   },
-  "state": "B17 3/40（B16 6/40 暂停）；tests 2034；miscompile 108/108；B15 success 33 轮；§9-7 未完成 → M1 未达退出；GL-04c 未关闭；IR-83 OPEN；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/3；不称 clean",
+  "state": "B17 4/40（B16 6/40 暂停）；tests 2035；miscompile 109/109；B15 success 33 轮；§9-7 未完成 → M1 未达退出；GL-04c 未关闭；IR-83 OPEN；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/4；不称 clean",
   "handoff": {
     "user_instruction": "2026-12-29 21:53: after mainline AI finishes its 40 rounds (B17), Lead dispatches a fresh AI for the next 40 rounds (B18) continuing B17 progress",
     "current": "B17 1/40 (21:49 b6ad95f6); B16 6/40 paused; B15 40/40 closed; B14/B13 40/40; watch only until B17 40/40",

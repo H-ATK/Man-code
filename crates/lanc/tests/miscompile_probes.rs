@@ -4822,3 +4822,43 @@ fn b17_r3_vec_field_methods_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R4（B17 第四轮；GAP-25/GL-11j 错编译检测体系化（批 93；struct 持 String 字段 + 方法操作 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r4；exit code=返回值低 8 位）：
+/// W1 add_char×3→**3**；W2 add_str×2→**4**；W3 rev+eq→**1**；W4 starts→**1**；W5 loop add_char→**4**；
+/// W6 trunc→**2**；W7 pop+eq→**12**；W8 self.add_char×2→**4**；W9 `has(&str)`→**1**。
+/// 记录：struct 持 String 字段 + impl 方法内 string_push_char/push_str/len/reverse(&self.s)/truncate/pop 可用；
+/// 方法参数 `t: &str` 可用；`self.add_char(c)` 互调；string_reverse 参需 &str。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r4_string_field_methods_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r4/W1_chars.man", 3),
+        ("b17r4/W2_add_str.man", 4),
+        ("b17r4/W3_rev_eq.man", 1),
+        ("b17r4/W4_starts.man", 1),
+        ("b17r4/W5_loop_chars.man", 4),
+        ("b17r4/W6_trunc.man", 2),
+        ("b17r4/W7_pop.man", 12),
+        ("b17r4/W8_add_twice.man", 4),
+        ("b17r4/W9_has_method.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：struct 持 String 字段运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH93_STRING_FIELD_METHODS cases={} opt_levels=4",
+        cases.len()
+    );
+}

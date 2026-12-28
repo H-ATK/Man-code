@@ -1,0 +1,40 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Word {
+    s: String
+}
+impl Word {
+    fn add_char(&mut self, c: char) {
+        string_push_char(self.s, c)
+    }
+    fn add_str(&mut self) {
+        string_push_str(self.s, "ab")
+    }
+    fn len(&self) i64 {
+        return string_len(self.s) as i64
+    }
+    fn rev(&self) String {
+        return string_reverse(&self.s)
+    }
+    fn trunc(&mut self, n: u64) {
+        string_truncate(self.s, n)
+    }
+    fn pop(&mut self) char {
+        return string_pop(self.s)
+    }
+    fn starts(&self) bool {
+        return str_starts_with(&self.s, "ab")
+    }
+    fn add_twice(&mut self, c: char) {
+        self.add_char(c)
+        self.add_char(c)
+    }
+}
+fn main() i64 {
+    let mut w: Word = Word(string_from(""))
+    w.add_twice('z')
+    w.add_twice('y')
+    return w.len()
+}
