@@ -159,6 +159,19 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-464（B17-R11，GAP-25/GL-11j 批 100：Vec 变更组合 4 O 级；**待 Lead：P-462 未决**；B17 11/40）
+- **报告** `docs/l9.5/b17-r11-vec-mutation-combos-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r11/`（9 `.man` + README）；新 `miscompile_probes::b17_r11_vec_mutation_combos_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：W1 `vec_insert`→103；W2 `vec_remove`→210；W3 `vec_binary_search` 命中→12；W4 未命中 -1→1；W5 `vec_position`→21；W6 `vec_reverse`→14；W7 `vec_truncate`→12；W8 `vec_drain`→13；W9a `vec_extend(a, &b)`→44。
+- **返回值/类型记录**：`vec_position(v,x)` 与 `vec_binary_search(v,x)` 返回 **i64**（找到=下标；未找到=**-1**）；`vec_remove(v,usize)` 返回被删 **i64**；`vec_drain(v,start,end)` 返回 **unit**（bare 调用；不能 `@{...}` → E-FORMAT-TYPE）；`vec_insert(v,usize,i64)`；`vec_truncate(v,usize)`；`vec_reverse(v)`。
+- **`vec_extend`**：`Vec<i64>` 需源切片 `vec_extend(a, &b)` 或 `vec_extend(a, &[3i64,4i64])` → 44；直接 `vec_extend(a, b)` → **E-TYPE-MISMATCH**（源切片需 `&[i64]`，却得到 `Vec<i64>`）。**对照 B6 旧探针 `vec_extend(v1, v2)` 用 `Vec<P>`（struct 元素）直接传可用**——元素类型差异（i64 需切片，struct 直传）；记录不判 bug。
+- **矩阵**：JSON `summary.r171` + MD `批 100`；行数 129 不变；`miscompile_probes` 115→**116/116**；tests 2041→**2042**；evidence OK（131/2046/6/2040/2042）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 22:40:55–22:43:22）**：无新完成结果——B16 6/6 success；B17-R1 success；B15 success 33 轮；in_progress B17-R3 `b5e744fa`（52310594206；~41min；Windows Tests 已过→Conformance）、R5 `1997e1fa`、R6 `e4b3b2bb`、R7 `2e5f5107`、R8 `337d461b`、R9 `ea1967db`、R10 `403aecc5`；B17-R11 提交后 queued；B17-R4 无独立 run。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/11；不称 clean。
+- 状态：**B17 11/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462 待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步：等 Lead 对 P-462 定级；回填 CI（B17-R3/R5–R11）；锁窗口全量门；GL-11j 批 101+；SL-2；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r11/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r11-vec-mutation-combos-opt-levels-2026-12-29.md`、B17 台账 R11、P-464、21 §698。
+
 ## P-463（B17-R10，GAP-25/GL-11j 批 99：char 处理 4 O 级；**待 Lead：P-462 缺陷候选未决**；B17 10/40）
 - **报告** `docs/l9.5/b17-r10-char-handling-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r10/`（9 `.man` + README）；新 `miscompile_probes::b17_r10_char_handling_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：C1 `match c` 'a'→1；C2 `'a' < 'b'`→1；C3 `string_pop`→match 'c'→10；C4 push_char 'q'→pop→match→7；C5 `c == 'z'`→1；C6 tuple char 字段→5；C7 struct `Tag{c,n}` 字段 match→3；C8 `!=`→2；C9 `>=`→1。

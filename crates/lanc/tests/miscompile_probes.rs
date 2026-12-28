@@ -5104,3 +5104,43 @@ fn b17_r10_char_handling_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R11（B17 第十一轮；GAP-25/GL-11j 错编译检测体系化（批 100；Vec 变更组合 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r11；exit code=返回值低 8 位）：
+/// W1 insert→**103**；W2 remove→**210**；W3 binary_search 命中→**12**；W4 未命中 -1→**1**；
+/// W5 position→**21**；W6 reverse→**14**；W7 truncate→**12**；W8 drain→**13**；W9a extend(&b)→**44**。
+/// 记录：vec_position/vec_binary_search 返回 i64（未找到 -1）；vec_remove 返回 i64；vec_drain 返回 unit；
+/// vec_extend 对 Vec<i64> 需 &b / &[..] 切片（直接 b → E-TYPE-MISMATCH）；B6 Vec<P> 直传旧例对照。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r11_vec_mutation_combos_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r11/W1_insert.man", 103),
+        ("b17r11/W2_remove.man", 210),
+        ("b17r11/W3_binsearch.man", 12),
+        ("b17r11/W4_binsearch_missing.man", 1),
+        ("b17r11/W5_position.man", 21),
+        ("b17r11/W6_reverse.man", 14),
+        ("b17r11/W7_truncate.man", 12),
+        ("b17r11/W8_drain.man", 13),
+        ("b17r11/W9a_extend_amp.man", 44),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Vec 变更组合运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH100_VEC_MUTATION_COMBOS cases={} opt_levels=4",
+        cases.len()
+    );
+}

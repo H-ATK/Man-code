@@ -770,6 +770,10 @@
     "r170": [
       "**B17-R10（R170；GAP-25/GL-11j 批 99：char 处理 4 O 级）**：C1 match char→**1**；C2 `'a' < 'b'`→**1**；C3 `string_pop`→match 'c'→**10**；C4 push_char 'q'→pop→match→**7**；C5 `c == 'z'`→**1**；C6 tuple char 字段→**5**；C7 struct `Tag{c,n}` 字段 match→**3**；C8 `!=`→**2**；C9 `>=`→**1**（9 形×4 O 级、stderr 空）；记录：match on char（字面量+`_`）、char 比较 < == != >=、string_pop/push_char 的 char、tuple/struct char 字段可用",
       "新 `miscompile_probes::b17_r10_char_handling_opt_levels`；`miscompile_probes` 114→**115/115**；探针 `b17r10/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2040→**2041**；矩阵 129 行不变"
+    ],
+    "r171": [
+      "**B17-R11（R171；GAP-25/GL-11j 批 100：Vec 变更组合 4 O 级）**：W1 vec_insert→**103**；W2 vec_remove→**210**；W3 vec_binary_search 命中→**12**；W4 未命中 -1→**1**；W5 vec_position→**21**；W6 vec_reverse→**14**；W7 vec_truncate→**12**；W8 vec_drain→**13**；W9a vec_extend(a,&b)→**44**（9 形×4 O 级、stderr 空）；记录：vec_position/vec_binary_search 返回 i64（未找到 -1）；vec_remove 返回 i64；vec_drain 返回 unit；vec_extend 对 Vec<i64> 需 &b/&[..] 切片（直接 b → E-TYPE-MISMATCH；对照 B6 Vec<P> 直传旧例）",
+      "新 `miscompile_probes::b17_r11_vec_mutation_combos_opt_levels`；`miscompile_probes` 115→**116/116**；探针 `b17r11/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2041→**2042**；矩阵 129 行不变"
     ]
   },
   "rows": [
