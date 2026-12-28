@@ -22,6 +22,7 @@
 - **矩阵**：JSON `summary.r296` + MD `批 225`；**行数 129 不变**；**`miscompile_probes` **242/242**（241→242）**（新测试 1 passed；`--list` 计数 242）；tests 2167→**2168**；evidence OK（**131/2172/6/2166/2168**）；clippy **0**；contract-bi **PASS**（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
 
 ## 2. CI / 门 / 锁（本轮查询，带读数时间）
+- **R20 全量 checkpoint**：`cargo test -p lanc --test miscompile_probes` → **242 passed / 0 failed（817.08s）**（B19 222 → B20 242；R1–R20 全量）。
 - **读数**：`local 06:40–06:40`（Asia/Shanghai）。
 - **B20 CI**：success 8 轮（R1–R3、R5–R9）；in_progress/queued R4、R10–R20。
 - **B19 CI**：success 39 轮（R1–R39）；R40 skip。

@@ -1438,6 +1438,16 @@
 - **B20 进度**：**B20 39/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r39/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r39-composite-algorithm-challenges-opt-levels-2026-12-29.md`、B20 台账 R39、P-611、21 §846。
 
+## P-612（B20-R40 终稿，2026-12-29：**B20 40/40 收口**；GL-11j 批 206–244；停手报 Lead、不自行开 B21）
+- **终稿** `docs/l9.5/b20-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b20.md`（R1–R40）。
+- **B20 实绩**：R1–R40（39 批测轮 批 206–244 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b20r1–b20r39）；`miscompile_probes` 222→**261/261**（+39 个 b20 `#[test]`）；tests 2148→**2187**；矩阵 summary 276→315（r277–r315）/MD 批 205→244、行 129 不变；evidence 131/2191/6/2185/2187；P-573…P-611 + P-612；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。
+- **全量 checkpoint**：R10 232/0（753.40s）；R20 242/0（817.08s）；R30 252/0（841.18s）；R40 **261/0（868.89s）**。
+- **CI（读数 local 07:49）**：B20 success 28 轮（R1–R28；R4 att2 success、att1 failure 保留）；in_progress/queued 11 轮（R29–R39）；R40 `[skip ci]`；B19 success 39 轮；R40 skip；B18 success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；B17 37/37 全绿。**未全绿 → 不称 clean**。
+- **门/体量**：锁 busy → **全量门未跑**；B14 0/40、B15 0/40、B16 0/6、B17 0/40、B18 0/40、B19 0/40、B20 0/40；AGENTS ≤14,336B；HANDOFF ≤8,192B；manifest ≤30,000B。
+- **观测（非错编译，limits）**：R16 mm 分支 return 需尾 return；R19 未用变量 W-UNUSED-VARIABLE；R25 `->` 返回类型 E-PARSE-TOKEN；R27 字面量 `@` E-RESOLVE-UNDEFINED、string_replace 需 &str；R31 `&mut [i64]` 游标递归下降可用；R34 i64 模拟 32 位掩码。
+- 状态：**B20 40/40 收口**；B19 40/40 收口（D446）；B18 40/40 收口（D440）；B17 40/40 收口（D430）；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；D398 待用户；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置**：`docs/l9.5/b20-final-2026-12-29.md`、B20 台账 R1–R40、探针 b20r1–b20r39、矩阵、evidence、21 §847、17/三环、HANDOFF、AGENTS、manifest。
+
 ## P-572（B19-R40 终稿，2026-12-29：**B19 40/40 收口**；GL-11j 批 167–205；停手报 Lead、不自行开 B20）
 - **终稿** `docs/l9.5/b19-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b19.md`（R1–R40）。
 - **B19 实绩**：R1–R40（39 批测轮 批 167–205 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b19r1–b19r39）；`miscompile_probes` 183→**222/222**（+39 个 b19 `#[test]`）；tests 2109→**2148**；矩阵 summary 202→276（r238–r276）/MD 批 149→205、行 129 不变；evidence 131/2152/6/2146/2148；P-533…P-571 + P-572；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。
