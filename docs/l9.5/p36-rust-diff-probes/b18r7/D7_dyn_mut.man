@@ -1,0 +1,23 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+trait Counter {
+    fn bump(&mut self, x: i64) i64
+}
+struct Cnt {
+    n: i64
+}
+impl Counter for Cnt {
+    fn bump(&mut self, x: i64) i64 {
+        self.n = self.n + x
+        return self.n
+    }
+}
+fn main() i64 {
+    let mut c: Cnt = Cnt(1i64)
+    let m: &mut dyn Counter = &mut c as &mut dyn Counter
+    let a: i64 = m.bump(2i64)
+    let b: i64 = m.bump(3i64)
+    return a * 10i64 + b
+}

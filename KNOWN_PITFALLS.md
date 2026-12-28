@@ -224,6 +224,17 @@
 - **B18 进度**：**B18 6/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r6/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r6-closures-opt-levels-2026-12-29.md`、B18 台账 R6、P-498、21 §733。
 
+## P-499（B18-R7，GAP-25/GL-11j 批 134：trait 对象/动态分派 4 O 级；B18 7/40）
+- **报告** `docs/l9.5/b18-r7-trait-object-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b18r7/`（9 `.man` + README）；新 `miscompile_probes::b18_r7_trait_object_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：D1→12；D2→20；D3→121；D4→121；D5→21；D6→151；D7→36；D8→25；D9→82。
+- **可用**：`trait Op { fn run(&self, x: i64) i64 }` + `impl Op for A/B`；`let oa: &dyn Op = &a as &dyn Op` 强转；`fn apply(t: &dyn Op, x: i64) i64` 参数；struct 字段 `&dyn Op`（Holder 持对象）；**`&mut dyn Counter`（`&mut self` 方法改 self 字段）可用**：`&mut c as &mut dyn Counter`；静态调用与 dyn 调用混用；trait 多方法（run/tag）；dyn 参数链式调用。
+- **注意**：trait 方法声明无函数体；实现须显式 `&self`/`&mut self`；`&mut dyn` 需 `let mut c` 且强转 `&mut c as &mut dyn Counter`；未测闭包 trait 对象/泛型约束（未声称）。
+- **矩阵**：JSON `summary.r205` + MD `批 134`；行数 129 不变；`miscompile_probes` **151/151**（150→151）；tests 2076→**2077**；evidence OK（131/2081/6/2075/2077）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 01:07–01:10）**：**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。**B18**：R1 `2ca02c61`、R2 `8f55245b`、R3 `ed81dbd9` → failure @ Format 步（保留；已 fmt 于 R5）；R4 `df58ffb7`、R5 `f1df03ff`（fmt 修复）、R6 `4653229c` in_progress；R7 提交后 queued。B16 6/6 success；B15 success 33 轮。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B18 不重开 P0/IR。
+- **B18 进度**：**B18 7/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r7/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r7-trait-object-opt-levels-2026-12-29.md`、B18 台账 R7、P-499、21 §734。
+
 ## P-492（B17-R40 终稿，2026-12-29：**B17 40/40 收口**；GL-11j 批 90–127 + P-462 修复；停手交 Lead、不自动开 B18）
 - **终稿** `docs/l9.5/b17-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b17.md`（R1–R40）。
 - **B17 实绩**：R1–R40（38 批测轮 批 90–127 + R35 P-462 修复 + R40 终稿）；探针 **39 入套件目录 / 349 `.man` + 39 README**（b17r1–b17r34、b17r35-p462 7、b17r36–b17r39）+ 归档 b17r9-defect（2）；`miscompile_probes` 105→**144/144**（+39 个 b17 `#[test]`）；tests 2031→**2070**；矩阵 summary 数字键 125→**163**（r161–r198）/MD 批 72→**110**（批 90–127）；行 **129 不变**；evidence 131/2074/6/2068/2070；P-454…P-491 + P-492；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。

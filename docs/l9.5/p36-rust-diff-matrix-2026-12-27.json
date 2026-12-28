@@ -906,6 +906,10 @@
     "r204": [
       "**B18-R6（R204；GAP-25/GL-11j 批 133：闭包捕获/组合）**：L1→13；L2→12；L3→6；L4→12；L5→6；L6→12；L7→33；L8→17；L9→17（9 形×4 O 级、stderr 空）；记录：`|x: i64, y: i64| -> i64 { return ... }` 两参闭包；捕获局部/struct 字段/顶层 fn；`let mut inc = || -> i64 { ... }` FnMut 修改捕获并调用；闭包互调/三层 compose；嵌套闭包捕获外层参数；闭包返回 `(i64,i64)`；`r.0`/`r.1`；闭包只读捕获 Vec 并多次调用；限制：闭包须显式 `->` 返回类型（旧已知；省略 → E-PARSE-TYPE）；闭包只在局部绑定后调用；未测/未声称闭包作 struct 字段或 Vec 元素；FnMut 捕获变量须 `let mut`",
       "新 `miscompile_probes::b18_r6_closures_opt_levels`；`miscompile_probes` 149→**150/150**；探针 `b18r6/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2075→**2076**；矩阵 129 行不变"
+    ],
+    "r205": [
+      "**B18-R7（R205；GAP-25/GL-11j 批 134：trait 对象/动态分派）**：D1→12；D2→20；D3→121；D4→121；D5→21；D6→151；D7→36；D8→25；D9→82（9 形×4 O 级、stderr 空）；记录：`trait Op { fn run(&self, x: i64) i64 }` + `impl Op for A/B`；`let oa: &dyn Op = &a as &dyn Op` 强转；`fn apply(t: &dyn Op, x: i64) i64` 参数；struct 字段 `&dyn Op`（Holder 持对象）；**`&mut dyn Counter`（`&mut self` 方法改 self 字段）可用**：`&mut c as &mut dyn Counter`；静态调用与 dyn 调用混用；trait 多方法（run/tag）；dyn 参数链式调用；限制：trait 方法声明无函数体；实现须显式 `&self`/`&mut self`；`&mut dyn` 需 `let mut c` 且强转 `&mut c as &mut dyn Counter`；未测闭包 trait 对象/泛型约束（未声称）",
+      "新 `miscompile_probes::b18_r7_trait_object_opt_levels`；`miscompile_probes` 150→**151/151**；探针 `b18r7/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2076→**2077**；矩阵 129 行不变"
     ]
   },
   "rows": [

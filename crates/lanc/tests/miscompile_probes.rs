@@ -6498,3 +6498,44 @@ fn b18_r6_closures_opt_levels() {
     }
     println!("B18_BATCH133_CLOSURES cases={} opt_levels=4", cases.len());
 }
+
+/// B18-R7（B18 第七轮；GAP-25/GL-11j 错编译检测体系化（批 134；trait 对象/动态分派 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r7；exit code=返回值低 8 位）：
+/// D1 单 dyn 基本→**12**；D2 两 impl 经 `&dyn Op` 参数→**20**；D3 Holder 持 `&dyn Op` 两方法→**121**；
+/// D4 dyn 直调两方法→**121**；D5 dyn 参数链式 `apply(oa, apply(oa,1))`→**21**；D6 Holder{dyn,k}→**151**；
+/// D7 `&mut dyn Counter` 改 self→**36**；D8 静态+动态混调→**25**；D9 B impl 分派→**82**。
+/// 记录：`trait Op { fn run(&self, x: i64) i64 }`；`impl Op for A/B`；`let oa: &dyn Op = &a as &dyn Op`；
+/// `fn apply(t: &dyn Op, x: i64) i64`；struct 字段 `&dyn Op`；**`&mut dyn Counter = &mut c as &mut dyn Counter` 改 self 可用**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r7_trait_object_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r7/D1_dyn_basic.man", 12),
+        ("b18r7/D2_dyn_two_impls.man", 20),
+        ("b18r7/D3_dyn_holder.man", 121),
+        ("b18r7/D4_dyn_two_methods.man", 121),
+        ("b18r7/D5_dyn_param_chain.man", 21),
+        ("b18r7/D6_holder_with_k.man", 151),
+        ("b18r7/D7_dyn_mut.man", 36),
+        ("b18r7/D8_static_and_dyn.man", 25),
+        ("b18r7/D9_b_dispatch.man", 82),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：trait 对象/动态分派运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B18_BATCH134_TRAIT_OBJECT cases={} opt_levels=4",
+        cases.len()
+    );
+}
