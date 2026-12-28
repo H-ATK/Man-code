@@ -5064,3 +5064,43 @@ fn b17_r9_primitive_field_methods_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R10（B17 第十轮；GAP-25/GL-11j 错编译检测体系化（批 99；char 处理 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r10；exit code=返回值低 8 位）：
+/// C1 match char→**1**；C2 `'a'<'b'`→**1**；C3 pop→match 'c'→**10**；C4 push_char→pop→match→**7**；
+/// C5 `c=='z'`→**1**；C6 tuple char 字段→**5**；C7 struct char 字段 match→**3**；C8 `!=`→**2**；C9 `>=`→**1**。
+/// 记录：match on char（字面量 + `_`）可用；char 比较 < == != >= 可用；string_pop/push_char 的 char 可用；
+/// tuple/struct 的 char 字段可用。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r10_char_handling_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r10/C1_match_char_a.man", 1),
+        ("b17r10/C2_char_cmp.man", 1),
+        ("b17r10/C3_pop_match.man", 10),
+        ("b17r10/C4_push_char_match.man", 7),
+        ("b17r10/C5_char_if.man", 1),
+        ("b17r10/C6_char_tuple.man", 5),
+        ("b17r10/C7_char_struct.man", 3),
+        ("b17r10/C8_char_ne.man", 2),
+        ("b17r10/C9_char_ge.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：char 处理运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH99_CHAR_HANDLING cases={} opt_levels=4",
+        cases.len()
+    );
+}

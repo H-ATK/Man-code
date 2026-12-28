@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Tag {
+    c: char,
+    n: i64
+}
+fn main() i64 {
+    let c: char = 'z'
+    if c >= 'a' {
+        return 1i64
+    }
+    return 0i64
+}

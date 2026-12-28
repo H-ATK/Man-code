@@ -1,0 +1,17 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Tag {
+    c: char,
+    n: i64
+}
+fn main() i64 {
+    let mut s: String = string_from("")
+    string_push_char(s, 'q')
+    let c: char = string_pop(s)
+    return match c {
+        'q' => 7i64,
+        _ => 0i64,
+    }
+}

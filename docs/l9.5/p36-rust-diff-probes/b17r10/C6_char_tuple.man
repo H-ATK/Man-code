@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Tag {
+    c: char,
+    n: i64
+}
+fn main() i64 {
+    let t: (char, i64) = ('x', 5i64)
+    if t.0 == 'x' {
+        return t.1
+    }
+    return 0i64
+}

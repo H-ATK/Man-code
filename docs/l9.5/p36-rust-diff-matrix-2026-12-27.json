@@ -766,6 +766,10 @@
     "r169": [
       "**B17-R9（R169；GAP-25/GL-11j 批 98：struct 持 usize/bool/char/f64 字段 + 方法 4 O 级）**：U2 bool 字段→**1**；U3 char 字段→**1**；U4 `v[m.idx()]`→**30**；U5 f64 as i64→**7**；U6 pick→**5**；U7 is_x→**3**；U8 `t.xs[t.i]`→**6**；U9 usize 算术→**5**；V3 `let k=s.n; v[k]`→**20**（9 形×4 O 级、stderr 空）；**⚠ 缺陷候选（b17r9-defect/；待 Lead 定级/归族；未新开 IR/P0）**：`v[s.n]`/`v[tt.0]` 裸字段作 Vec 下标 → clang invalid IR（`icmp ult %struct.0 %t5, %t6`；索引 lowering 成整个 struct 值）；数组 `ar[s.n]`、`v[s.n+0usize]`、`let k=s.n;v[k]`、`v[m.idx()]` 正常",
       "新 `miscompile_probes::b17_r9_primitive_field_methods_opt_levels`；`miscompile_probes` 113→**114/114**；探针 `b17r9/`（9 `.man` + README）+ 缺陷归档 `b17r9-defect/`（2 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2039→**2040**；矩阵 129 行不变"
+    ],
+    "r170": [
+      "**B17-R10（R170；GAP-25/GL-11j 批 99：char 处理 4 O 级）**：C1 match char→**1**；C2 `'a' < 'b'`→**1**；C3 `string_pop`→match 'c'→**10**；C4 push_char 'q'→pop→match→**7**；C5 `c == 'z'`→**1**；C6 tuple char 字段→**5**；C7 struct `Tag{c,n}` 字段 match→**3**；C8 `!=`→**2**；C9 `>=`→**1**（9 形×4 O 级、stderr 空）；记录：match on char（字面量+`_`）、char 比较 < == != >=、string_pop/push_char 的 char、tuple/struct char 字段可用",
+      "新 `miscompile_probes::b17_r10_char_handling_opt_levels`；`miscompile_probes` 114→**115/115**；探针 `b17r10/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2040→**2041**；矩阵 129 行不变"
     ]
   },
   "rows": [

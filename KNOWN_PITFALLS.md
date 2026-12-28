@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-463（B17-R10，GAP-25/GL-11j 批 99：char 处理 4 O 级；**待 Lead：P-462 缺陷候选未决**；B17 10/40）
+- **报告** `docs/l9.5/b17-r10-char-handling-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r10/`（9 `.man` + README）；新 `miscompile_probes::b17_r10_char_handling_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：C1 `match c` 'a'→1；C2 `'a' < 'b'`→1；C3 `string_pop`→match 'c'→10；C4 push_char 'q'→pop→match→7；C5 `c == 'z'`→1；C6 tuple char 字段→5；C7 struct `Tag{c,n}` 字段 match→3；C8 `!=`→2；C9 `>=`→1。
+- **可用**：`match` on `char`（字面量臂 + `_` 兜底）；char 比较 `<`/`==`/`!=`/`>=`；`string_pop`/`string_push_char` 的 char 结果；tuple 的 char 字段；struct 的 char 字段。
+- **矩阵**：JSON `summary.r170` + MD `批 99`；行数 129 不变；`miscompile_probes` 114→**115/115**；tests 2040→**2041**；evidence OK（131/2045/6/2039/2041）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 22:37:53–22:39:30）**：无新结果——B16 6/6 success；B17-R1 success；B15 success 33 轮；in_progress B17-R3 `b5e744fa`（52310594206；37min；Windows **Tests 已过** → Conformance → 接近完成）、R5 `1997e1fa`（52314405268；Tests）、R6 `e4b3b2bb`（52315010638；Clippy）、R7 `2e5f5107`、R8 `337d461b`、R9 `ea1967db`；B17-R10 提交后 queued；B17-R4 无独立 run（push-head `[skip ci]`）。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/10；不称 clean。
+- 状态：**B17 10/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462（B17-R9；`v[s.n]`/`v[tt.0]` 裸字段作 Vec 下标 → clang invalid IR）待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步：等 Lead 对 P-462 定级；回填 CI（B17-R3/R5/R6/R7/R8/R9/R10）；锁窗口全量门；GL-11j 批 100+；SL-2；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r10/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r10-char-handling-opt-levels-2026-12-29.md`、B17 台账 R10、P-463、21 §697。
+
 ## P-462（B17-R9，GAP-25/GL-11j 批 98：primitive 字段 struct + 方法 4 O 级；**⚠ 缺陷候选（待 Lead 定级/归族；未新开 IR/P0、不修复）**：`v[s.n]`/`v[tt.0]` 裸字段作 Vec 下标 → invalid LLVM IR；B17 9/40）
 - **报告** `docs/l9.5/b17-r9-vec-field-index-defect-and-primitive-fields-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r9/`（9 `.man` + README）；缺陷归档 `docs/l9.5/p36-rust-diff-probes/b17r9-defect/`（2 `.man` + README）；新 `miscompile_probes::b17_r9_primitive_field_methods_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：U2 bool 字段→1；U3 char 字段→1；U4 `v[m.idx()]`→30；U5 f64 as i64→7；U6 pick→5；U7 is_x→3；U8 `t.xs[t.i]`→6；U9 usize 算术→5；V3 `let k=s.n; v[k]`→20。
