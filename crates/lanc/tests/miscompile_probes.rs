@@ -7098,3 +7098,44 @@ fn b18_r21_search_opt_levels() {
     }
     println!("B18_BATCH148_SEARCH cases={} opt_levels=4", cases.len());
 }
+
+/// B18-R22（B18 第二十二轮；GAP-25/GL-11j 错编译检测体系化（批 149；字符串算法 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r22；exit code=返回值低 8 位）：
+/// V1 反转（pop→push_char）→**5**；V2 回文（racecar 真/abc 假/空 真）→**11**；V3 数 'l'（2 次）*10+5→**25**；
+/// V4 KMP 前缀函数 "ababab" 末值→**4**；V5 元音计数 "education"→**5**；V6 anagram（Vec<char> 排序比较）→**11**；
+/// V7 空格计数+1 词数→**4**；V8 去重（Vec<char> 成员检查）→len*10+1=**31**；V9 切片左旋 `s[2..6]+s[0..2]`→**61**。
+/// 记录：`string_pop` 第一参须 `let mut s`（否则 E-TYPE-MISMATCH）；`&s[i..i+1usize]` 单字符切片比较（KMP 用）；
+/// `Vec<char>` + `vec_sort` + 下标比较（anagram）；`string_from(&str)` + `string_push_str` 拼接；char `==` 比较。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r22_string_algorithms_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r22/V1_reverse.man", 5),
+        ("b18r22/V2_palindrome.man", 11),
+        ("b18r22/V3_count_char.man", 25),
+        ("b18r22/V4_kmp_prefix.man", 4),
+        ("b18r22/V5_vowels.man", 5),
+        ("b18r22/V6_anagram.man", 11),
+        ("b18r22/V7_count_words.man", 4),
+        ("b18r22/V8_unique.man", 31),
+        ("b18r22/V9_rotate.man", 61),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：字符串算法运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B18_BATCH149_STRING_ALGORITHMS cases={} opt_levels=4",
+        cases.len()
+    );
+}

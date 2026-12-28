@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("the quick brown fox")
+    let mut spaces: i64 = 0i64
+    while string_len(s) > 0usize {
+        let c: char = string_pop(s)
+        if c == ' ' {
+            spaces = spaces + 1i64
+        }
+    }
+    return spaces + 1i64
+}

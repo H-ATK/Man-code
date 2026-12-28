@@ -1,0 +1,23 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("abacbc")
+    let mut u: Vec<char> = vec_new()
+    while string_len(s) > 0usize {
+        let c: char = string_pop(s)
+        let mut found: bool = false
+        let mut k: usize = 0usize
+        while k < vec_len(u) {
+            if u[k] == c {
+                found = true
+            }
+            k = k + 1usize
+        }
+        if !found {
+            vec_push(u, c)
+        }
+    }
+    return vec_len(u) as i64 * 10i64 + 1i64
+}

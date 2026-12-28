@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let s: String = string_from("abcdef")
+    let t = s[2..6]
+    let w = s[0..2]
+    let mut r: String = string_from(t)
+    string_push_str(r, w)
+    if !str_eq(&r, "cdefab") {
+        return 1i64
+    }
+    return string_len(r) as i64 * 10i64 + 1i64
+}

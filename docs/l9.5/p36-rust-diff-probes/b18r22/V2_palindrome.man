@@ -1,0 +1,38 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: String = string_from("racecar")
+    let mut t: String = string_from("racecar")
+    let mut rev: String = string_new()
+    while string_len(t) > 0usize {
+        let c: char = string_pop(t)
+        string_push_char(rev, c)
+    }
+    let mut score: i64 = 0i64
+    if string_eq(a, rev) {
+        score = score + 10i64
+    }
+    let b: String = string_from("abc")
+    let mut t2: String = string_from("abc")
+    let mut rev2: String = string_new()
+    while string_len(t2) > 0usize {
+        let c: char = string_pop(t2)
+        string_push_char(rev2, c)
+    }
+    if string_eq(b, rev2) {
+        score = score + 5i64
+    }
+    let e: String = string_from("")
+    let mut t3: String = string_from("")
+    let mut rev3: String = string_new()
+    while string_len(t3) > 0usize {
+        let c: char = string_pop(t3)
+        string_push_char(rev3, c)
+    }
+    if string_eq(e, rev3) {
+        score = score + 1i64
+    }
+    return score
+}

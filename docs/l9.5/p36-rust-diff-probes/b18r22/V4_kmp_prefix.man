@@ -1,0 +1,27 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let s: String = string_from("ababab")
+    let n: usize = string_len(s)
+    let mut pi: Vec<i64> = vec_new()
+    let mut z: usize = 0usize
+    while z < n {
+        vec_push(pi, 0i64)
+        z = z + 1usize
+    }
+    let mut i: usize = 1usize
+    while i < n {
+        let mut j: usize = pi[i - 1usize] as usize
+        while j > 0usize && !str_eq(&s[i..i + 1usize], &s[j..j + 1usize]) {
+            j = pi[j - 1usize] as usize
+        }
+        if str_eq(&s[i..i + 1usize], &s[j..j + 1usize]) {
+            j = j + 1usize
+        }
+        pi[i] = j as i64
+        i = i + 1usize
+    }
+    return pi[n - 1usize]
+}
