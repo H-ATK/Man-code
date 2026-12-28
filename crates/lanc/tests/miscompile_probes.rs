@@ -6619,3 +6619,44 @@ fn b18_r9_associated_fn_opt_levels() {
         cases.len()
     );
 }
+
+/// B18-R10（B18 第十轮；GAP-25/GL-11j 错编译检测体系化（批 137；递归/记忆化 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r10；exit code=返回值低 8 位）：
+/// M1 fact(5)→**120**；M2 朴素 fib(10)→**55**；M3 Ackermann(2,3)→**9**；M4 递归数位和→**15**；
+/// M5 递归幂 3^5→**243**；M6 `&mut Vec<i64>` 记忆化 fib(10)→**55**；M7 互递归 even/odd→**11**；
+/// M8 记忆化 stairs(6)→**13**；M9 `&[i64]` 递归求和→**10**。
+/// 记录：直接递归/嵌套递归（ack）/互递归（is_even↔is_odd 前向引用可用）；`&mut Vec<i64>` 记忆化读写 `memo[n as usize]` 可用；
+/// `&[i64]` 切片递归 `v[i as usize]` 可用；递归深度/大值边界未测。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r10_recursion_memo_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r10/M1_fact_rec.man", 120),
+        ("b18r10/M2_fib_rec.man", 55),
+        ("b18r10/M3_ackermann.man", 9),
+        ("b18r10/M4_digit_sum_rec.man", 15),
+        ("b18r10/M5_pow_rec.man", 243),
+        ("b18r10/M6_memo_fib.man", 55),
+        ("b18r10/M7_mutual_rec.man", 11),
+        ("b18r10/M8_memo_stairs.man", 13),
+        ("b18r10/M9_slice_sum_rec.man", 10),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：递归/记忆化运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B18_BATCH137_RECURSION_MEMO cases={} opt_levels=4",
+        cases.len()
+    );
+}

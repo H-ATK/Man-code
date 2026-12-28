@@ -1,0 +1,24 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn fibm(n: i64, memo: &mut Vec<i64>) i64 {
+    if n < 2i64 {
+        return n
+    }
+    if memo[n as usize] != 0i64 {
+        return memo[n as usize]
+    }
+    let v: i64 = fibm(n - 1i64, memo) + fibm(n - 2i64, memo)
+    memo[n as usize] = v
+    return v
+}
+fn main() i64 {
+    let mut memo: Vec<i64> = vec_new()
+    let mut i: i64 = 0i64
+    while i < 21i64 {
+        vec_push(memo, 0i64)
+        i = i + 1i64
+    }
+    return fibm(10i64, &mut memo)
+}

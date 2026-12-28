@@ -1,0 +1,14 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn sum_rec(v: &[i64], i: i64) i64 {
+    if i == 0i64 {
+        return v[0usize]
+    }
+    return v[i as usize] + sum_rec(v, i - 1i64)
+}
+fn main() i64 {
+    let a: [i64; 4] = [1i64, 2i64, 3i64, 4i64]
+    return sum_rec(&a[0..4], 3i64)
+}

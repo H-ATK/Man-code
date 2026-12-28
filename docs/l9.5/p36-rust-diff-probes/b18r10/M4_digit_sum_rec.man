@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn dsum(n: i64) i64 {
+    if n < 10i64 {
+        return n
+    }
+    return n % 10i64 + dsum(n / 10i64)
+}
+fn main() i64 {
+    return dsum(12345i64)
+}

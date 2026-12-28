@@ -1,0 +1,16 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn ack(m: i64, n: i64) i64 {
+    if m == 0i64 {
+        return n + 1i64
+    }
+    if n == 0i64 {
+        return ack(m - 1i64, 1i64)
+    }
+    return ack(m - 1i64, ack(m, n - 1i64))
+}
+fn main() i64 {
+    return ack(2i64, 3i64)
+}

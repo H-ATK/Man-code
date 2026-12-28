@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn pw(b: i64, e: i64) i64 {
+    if e == 0i64 {
+        return 1i64
+    }
+    return b * pw(b, e - 1i64)
+}
+fn main() i64 {
+    return pw(3i64, 5i64)
+}
