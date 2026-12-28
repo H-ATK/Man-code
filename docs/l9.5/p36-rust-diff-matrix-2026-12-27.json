@@ -818,6 +818,10 @@
     "r182": [
       "**B17-R22（R182；GAP-25/GL-11j 批 111：struct 值语义 / 容器元素 4 O 级）**：T1 值拷贝 `b.x=9` 不改 `a.x`→**19**；T2 `Vec<Pt>` 元素字段 `v[1].x`→**3**；T3 `v[0].x=9` 可写→**9**；T4 `Option<Pt>`→**5**；T5 `Result<Pt,i64>`→**12**；T6 `[Pt;2]` 字段→**4**；T7 按值传参→**7**；T8 返回 struct 后 `.x` 链→**8**；T9 tuple 内 struct→**6**（9 形×4 O 级、stderr 空）；记录：struct 值拷贝语义（修改拷贝不改原值）、Vec/数组/Option/Result/tuple 元素字段访问与写可用",
       "新 `miscompile_probes::b17_r22_struct_value_container_opt_levels`；`miscompile_probes` 126→**127/127**；探针 `b17r22/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2052→**2053**；矩阵 129 行不变"
+    ],
+    "r183": [
+      "**B17-R23（R183；GAP-25/GL-11j 批 112：多参数/混合类型调用 4 O 级）**：M1 sum8(1..8)→**36**；M2 sum9 加权 285→**29**（exit code 低 8 位）；M3 `mix(Pt,(i64,i64),bool,char,f64,i64)`→**24**；M4→**103**；M5→**7**；M6 嵌套 `sum8`→`sum9` %100→**60**；M7 while 内 sum8→**48**；M8 负数 mix→**93**；M9 sum8(…,5)→**5**（9 形×4 O 级、stderr 空）；记录：8/9 个 i64 参数、混合 6 参（struct+tuple+bool+char+f64+i64）、嵌套调用、循环内多参调用可用；exit code 低 8 位截断；局部累加须 let mut",
+      "新 `miscompile_probes::b17_r23_many_args_opt_levels`；`miscompile_probes` 127→**128/128**；探针 `b17r23/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2053→**2054**；矩阵 129 行不变"
     ]
   },
   "rows": [

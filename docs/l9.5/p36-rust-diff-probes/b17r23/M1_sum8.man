@@ -1,0 +1,24 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pt {
+    x: i64,
+    y: i64
+}
+fn mix(p: Pt, t: (i64, i64), b: bool, ch: char, x: f64, n: i64) i64 {
+    let mut base: i64 = p.x + p.y + t.0 + t.1 + n + (x as i64)
+    if b {
+        base = base + 1i64
+    }
+    if ch == 'a' {
+        base = base + 2i64
+    }
+    return base
+}
+fn main() i64 {
+    return sum8(1i64, 2i64, 3i64, 4i64, 5i64, 6i64, 7i64, 8i64)
+}
+fn sum8(a: i64, b: i64, c: i64, d: i64, e: i64, f: i64, g: i64, h: i64) i64 {
+    return a + b + c + d + e + f + g + h
+}

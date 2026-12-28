@@ -5579,3 +5579,41 @@ fn b17_r22_struct_value_container_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R23（B17 第二十三轮；GAP-25/GL-11j 错编译检测体系化（批 112；多参数/混合类型调用 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r23；exit code=返回值低 8 位）：
+/// M1 sum8(1..8)→**36**；M2 sum9 加权 285→**29**（低 8 位）；M3 mix→**24**；M4 mix2→**103**；
+/// M5 mix 全假→**7**；M6 嵌套 sum8→sum9 %100→**60**；M7 while 内 sum8→**48**；M8 负数 mix→**93**；
+/// M9 sum8(…,5)→**5**。
+/// 记录：8/9 个 i64 参数；混合参数（struct+tuple+bool+char+f64+i64）；嵌套调用；循环内多参调用可用；
+/// exit code 低 8 位截断；局部累加须 let mut（E-ASSIGN-IMMUTABLE）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r23_many_args_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r23/M1_sum8.man", 36),
+        ("b17r23/M2_sum9w.man", 29),
+        ("b17r23/M3_mix.man", 24),
+        ("b17r23/M4_mix2.man", 103),
+        ("b17r23/M5_mix_flag_false.man", 7),
+        ("b17r23/M6_nested_call.man", 60),
+        ("b17r23/M7_loop_many.man", 48),
+        ("b17r23/M8_mix_ret_neg.man", 93),
+        ("b17r23/M9_sum8_zero.man", 5),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：多参数/混合类型调用运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B17_BATCH112_MANY_ARGS cases={} opt_levels=4", cases.len());
+}
