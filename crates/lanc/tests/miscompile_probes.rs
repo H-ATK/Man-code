@@ -7060,3 +7060,41 @@ fn b18_r20_sorting_opt_levels() {
     }
     println!("B18_BATCH147_SORTING cases={} opt_levels=4", cases.len());
 }
+
+/// B18-R21（B18 第二十一轮；GAP-25/GL-11j 错编译检测体系化（批 148；搜索/二分算法手写 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r21；exit code=返回值低 8 位）：
+/// T1 手写二分查 8→下标**3**；T2 查 7 未命中 ans=-1 → **11**；T3 lower_bound(3)→**13**；T4 线性查 9→**29**；
+/// T5 计数 2（3 次，首现 1）→**31**；T6 有序两数和 target 9 → i*10+j=**13**；T7 滑窗 k=3 最大和→**17**；
+/// T8 二分找峰（[1,3,7,12,8,4]）→**42**；T9 缺数（1,2,4,5 → 3）→**3**。
+/// 记录：`[i64; N]` 数组 + 手写 lo/hi 二分（`while lo <= hi`/`lo < hi`、`break`）；`(lo+hi)/2` 中点；lower_bound；
+/// 线性搜索；出现次数+首现；两指针 two-sum；滑窗 max；峰查找；`n*(n+1)/2` 缺数。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r21_search_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r21/T1_bsearch_found.man", 3),
+        ("b18r21/T2_bsearch_missing.man", 11),
+        ("b18r21/T3_lower_bound.man", 13),
+        ("b18r21/T4_linear_search.man", 29),
+        ("b18r21/T5_count_occurrences.man", 31),
+        ("b18r21/T6_two_sum.man", 13),
+        ("b18r21/T7_window_max.man", 17),
+        ("b18r21/T8_peak_find.man", 42),
+        ("b18r21/T9_missing_number.man", 3),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：搜索/二分算法运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B18_BATCH148_SEARCH cases={} opt_levels=4", cases.len());
+}

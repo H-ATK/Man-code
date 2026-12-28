@@ -378,6 +378,17 @@
 - **B18 进度**：**B18 20/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r20/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r20-sorting-opt-levels-2026-12-29.md`、B18 台账 R20、P-512、21 §747。
 
+## P-513（B18-R21，GAP-25/GL-11j 批 148：搜索/二分算法手写 4 O 级；B18 21/40）
+- **报告** `docs/l9.5/b18-r21-search-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b18r21/`（9 `.man` + README）；新 `miscompile_probes::b18_r21_search_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→11；T3→13；T4→29；T5→31；T6→13；T7→17；T8→42；T9→3。
+- **可用**：`[i64; N]` 数组 + 手写 lo/hi 二分（`while lo <= hi`/`lo < hi`、`break`）；`(lo + hi) / 2i64` 中点；lower_bound（`v[mid] >= x` 右移 hi）；线性搜索 + `return` 提前返回；出现次数 + 首现；有序两指针 two-sum；滑窗 max；二分找峰；`n*(n+1i64)/2i64` 求和公式。
+- **注意**：二分要求数组有序；边界 lo<=hi 与 lo<hi 两种写法；滑窗/两指针均界内；越界下标=trap（未触发）；数组长度写死（`[i64; 6]` 等）；未测空数组。
+- **矩阵**：JSON `summary.r219` + MD `批 148`；行数 129 不变；`miscompile_probes` **165/165**（164→165）；tests 2090→**2091**；evidence OK（131/2095/6/2089/2091）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 02:05–02:08）**：**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。**B18**：R5–R11 success（7 轮）；R1–R4 failure @ Format 步（保留）；R12–R19 in_progress；R20 queued；R21 提交后 queued。B16 6/6 success；B15 success 33 轮。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B18 不重开 P0/IR。
+- **B18 进度**：**B18 21/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r21/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r21-search-opt-levels-2026-12-29.md`、B18 台账 R21、P-513、21 §748。
+
 ## P-492（B17-R40 终稿，2026-12-29：**B17 40/40 收口**；GL-11j 批 90–127 + P-462 修复；停手交 Lead、不自动开 B18）
 - **终稿** `docs/l9.5/b17-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b17.md`（R1–R40）。
 - **B17 实绩**：R1–R40（38 批测轮 批 90–127 + R35 P-462 修复 + R40 终稿）；探针 **39 入套件目录 / 349 `.man` + 39 README**（b17r1–b17r34、b17r35-p462 7、b17r36–b17r39）+ 归档 b17r9-defect（2）；`miscompile_probes` 105→**144/144**（+39 个 b17 `#[test]`）；tests 2031→**2070**；矩阵 summary 数字键 125→**163**（r161–r198）/MD 批 72→**110**（批 90–127）；行 **129 不变**；evidence 131/2074/6/2068/2070；P-454…P-491 + P-492；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。

@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let v: [i64; 5] = [1i64, 2i64, 2i64, 2i64, 3i64]
+    let mut cnt: i64 = 0i64
+    let mut first: i64 = -1i64
+    let mut i: i64 = 0i64
+    while i < 5i64 {
+        if v[i as usize] == 2i64 {
+            if first < 0i64 {
+                first = i
+            }
+            cnt = cnt + 1i64
+        }
+        i = i + 1i64
+    }
+    return cnt * 10i64 + first
+}

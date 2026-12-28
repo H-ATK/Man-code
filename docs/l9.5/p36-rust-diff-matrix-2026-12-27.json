@@ -962,6 +962,10 @@
     "r218": [
       "**B18-R20（R218；GAP-25/GL-11j 批 147：手写排序算法（冒泡/选择/插入/计数/归并/划分/逆序对））**：S1→15；S2→37；S3→34；S4→13；S5→51；S6→64；S7→33；S8→45；S9→10（9 形×4 O 级、stderr 空）；记录：嵌套 `while` + `usize` 循环变量 + `vec_len`；`v[j as usize]` / `v[j - 1usize]` 下标与交换；冒泡/选择/插入（原地）/计数（`[i64;5]` 计数数组）/归并（两有序 Vec）/Lomuto 划分/有序插入/逆序对；`vec_insert(v, pos, x)` 保持有序；两有序 Vec 归并（`a[i] <= b[j]` 分支 + 尾巴循环）；限制：**`-1i64 as usize + 1usize` → usize 溢出 trap（panic_handler loop；4 O 级一致）**；`-1i64 as usize` 单独 = usize::MAX（`as i64` 得 -1 → exit 255）——checked overflow = defined failure（非错编译）；插入排序/选择排序用 `usize` 下标避免负值转 usize；负 j 不可再 `+1usize`；越界下标 = trap（本批全部界内）",
       "新 `miscompile_probes::b18_r20_sorting_opt_levels`；`miscompile_probes` 163→**164/164**；探针 `b18r20/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2089→**2090**；矩阵 129 行不变"
+    ],
+    "r219": [
+      "**B18-R21（R219；GAP-25/GL-11j 批 148：搜索/二分算法手写）**：T1→3；T2→11；T3→13；T4→29；T5→31；T6→13；T7→17；T8→42；T9→3（9 形×4 O 级、stderr 空）；记录：`[i64; N]` 数组 + 手写 lo/hi 二分（`while lo <= hi`/`lo < hi`、`break`）；`(lo + hi) / 2i64` 中点；lower_bound（`v[mid] >= x` 右移 hi）；线性搜索 + `return` 提前返回；出现次数 + 首现；有序两指针 two-sum；滑窗 max；二分找峰；`n*(n+1i64)/2i64` 求和公式；限制：二分要求数组有序；边界 lo<=hi 与 lo<hi 两种写法；滑窗/两指针均界内；越界下标=trap（未触发）；数组长度写死（`[i64; 6]` 等）；未测空数组",
+      "新 `miscompile_probes::b18_r21_search_opt_levels`；`miscompile_probes` 164→**165/165**；探针 `b18r21/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2090→**2091**；矩阵 129 行不变"
     ]
   },
   "rows": [
