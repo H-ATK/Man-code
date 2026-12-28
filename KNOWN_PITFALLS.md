@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-414（B15-R8，GL-04c M1 §9-4：x86_64 asm 断言；新测试 gl04c_m1_asm；**§9-4 缺口关闭**；B15 8/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b15-r8-gl04c-m1-asm-evidence-2026-12-29.md`；新测试 `crates/lanc/tests/gl04c_m1_asm.rs::gl04c_m1_asm_x86_64_atomic_evidence`；audit/matrix v3 追加 R8 更新。
+- **实测**：`lanc --target x86_64-unknown-none --emit-asm`（4 O；与宿主架构无关）——断言：`lock cmpxchgl`（L/O/T 三处 CAS）四档皆有；聚合 `#MEMBARRIER` ≥2；无 `lfence`/`sfence`；无 `malloc`/`calloc`/`pthread`；`l.init`；`-O2/-O3/-Os`：`movl $0, L(%rip)`（guard drop release）、`movl $2, O(%rip)`/`T(%rip)`（Done）、`L+8(%rip)`（payload）；`-O0` 走 GOT 仅通用断言。实跑 `GL04C_M1_ASM_X86_64`（1 passed；1.43s）。
+- **审计**：§9-4 → ✅；§9-2 ✅（R7）；**仅剩 §9-7 verify+independent+全量门+CI 4/4 ❌**；§9-6 Lead 文档同步/复核待。**M1 未达退出标准；不称 M1 完成/安全/多核；不关闭 GL-04c。**
+- 计数：tests 1997→**1998**；evidence OK（bins **131**；2002/6/1996/1998）；clippy 0；contract-bi PASS（sha 58cd568f…）；miscompile 72/72；矩阵 129；borrow 179；R-12 11/11。
+- **CI**：**R39 `bc359746` 新 success**；R15–R26/R28/R30–R34/R35补/R36/R39 success；R10–R14/R35主 failure 保留；R27/R29/R38/B15-R2–R5/R7 in_progress；R37/R40/B15-R1/R6 skip。
+- **门**：锁 busy（句柄被占）→ 全量门未跑；B14 0/40、B15 0/8；不称 clean。
+- 状态：**B15 8/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI；锁窗口全量门；GL-11j 批 57+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
+- **位置/证据**：`crates/lanc/tests/gl04c_m1_asm.rs`、`docs/l9.5/b15-r8-gl04c-m1-asm-evidence-2026-12-29.md`、`gl-04c-m1-exit-criteria-audit-2026-12-29.md`、`gl-04c-m1-acceptance-status-v3-2026-12-29.md`、B15 台账 R8、P-414、21 §650。
+
 ## P-413（B15-R7，GL-04c M1 §9-2：QEMU 单核非竞争 4 O 级运行；新测试 gl04c_m1_qemu；**§9-2 缺口关闭**；B15 7/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b15-r7-gl04c-m1-qemu-single-core-2026-12-29.md`；新测试 `crates/lanc/tests/gl04c_m1_qemu.rs::gl04c_m1_qemu_single_core_4_opt_levels`；audit/matrix v3 追加 R7 更新。
 - **实测**：QEMU x86_64（`-m 128 -serial file:… -display none -no-reboot`；**不传 `-smp` → 单核**）跑 `lanc --freestanding` M1 内核；7 断言（once_get 前 None；spin_lock 读 0 写 5 早返回；call_once init=7；once_get Some(7)；call_once 聚合 (3,4)；once_get 聚合求和 7；t.0=3/t.1=4）；`-O0/-O2/-O3/-Os` 串口 **`BLK`** 一致；`GL04C_M1_QEMU_SINGLE_CORE serial=BLK opt_levels=4`（22.28s）。

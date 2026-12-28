@@ -49,3 +49,7 @@
 ## B15-R7 更新（2026-12-29）——**QEMU 单核非竞争 4 O 运行补上（§9-2）**
 - 新测试 `crates/lanc/tests/gl04c_m1_qemu.rs`：QEMU x86_64 单核（无 `-smp`）；`-O0/-O2/-O3/-Os` 四档串口 `BLK`（7 断言：once_get 前 None；spin_lock 读/写/早返回；call_once 标量 7；once_get Some(7)；call_once 聚合 (3,4)；once_get 聚合 7；t.0=3/t.1=4）。
 - **未做**：asm 断言（x86_64；`lanc --emit-asm` 可用未断言）；verify+independent+全量门+CI 4/4。**M1 未达退出标准；不称 M1 完成/安全/多核；不关闭 GL-04c。**
+
+## B15-R8 更新（2026-12-29）——**x86_64 asm 断言补上（§9-4）**
+- 新测试 `crates/lanc/tests/gl04c_m1_asm.rs`：`--target x86_64-unknown-none --emit-asm` 4 O；断言 `lock cmpxchgl`（L/O/T CAS）、`#MEMBARRIER` ≥2、无 `lfence`/`sfence`、无 `malloc`/`calloc`/`pthread`、`movl $0, L(%rip)`（guard drop release）、`movl $2, O/T(%rip)`（Done）、`L+8(%rip)` payload；O0 走 GOT 仅通用断言。
+- **仅剩 §9-7（verify+independent+全量门+CI 4/4）**；**M1 未达退出标准；不称 M1 完成/安全/多核；不关闭 GL-04c。**

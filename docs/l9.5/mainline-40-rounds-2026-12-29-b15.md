@@ -78,3 +78,13 @@
 - CI：**R36 新 success**；R15–R26/R28/R30–R34/R35补/R36 success；R10–R14/R35主 failure 保留；R27/R29/R38/R39/B15-R2–R5 in_progress；锁 busy → 全量门未跑；B14 0/40、B15 0/7。
 - 状态：**B15 7/40**（D413 连续制）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B15-R8+）：**asm 断言（x86_64；lanc --emit-asm）**；回填 CI；锁窗口全量门；GL-11j 批 57+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify。
+| B15-R8 | 2026-12-29 | **GL-04c M1 §9-4：x86_64 asm 断言**（新测试 `gl04c_m1_asm`）：`b15-r8-gl04c-m1-asm-evidence-2026-12-29.md`——`crates/lanc/tests/gl04c_m1_asm.rs::gl04c_m1_asm_x86_64_atomic_evidence`；`--target x86_64-unknown-none --emit-asm` 4 O；断言 `lock cmpxchgl`（L/O/T 三处 CAS）、`#MEMBARRIER` ≥2（聚合 fence）、无 `lfence`/`sfence`、无 `malloc`/`calloc`/`pthread`、`l.init`、`-O2/-O3/-Os`：`movl $0, L(%rip)`（guard drop release）、`movl $2, O(%rip)`/`T(%rip)`（Done）、`L+8(%rip)` payload；实跑 `GL04C_M1_ASM_X86_64`（1 passed；1.43s）；**§9-4 缺口关闭；仅剩 §9-7 verify+independent+全量门+CI 4/4 → M1 未达退出标准；不关闭 GL-04c**；tests 1997→**1998**（evidence bins 131 / 2002/6/1996/1998）；clippy 0；contract-bi PASS；**CI 新 success：R39 `bc359746`**；R27/R29/R38/B15-R2–R5/R7 in_progress；锁 busy 全量门未跑；B15 8/40 | 新 `gl04c_m1_asm` 1 passed（1.43s）；tests 1998；evidence OK（bins 131；2002/6/1996/1998）；clippy 0；miscompile 72/72；矩阵 129 | **CI：R15–R26/R28/R30–R34/R35补/R36/R39 success；R10–R14/R35主 failure 保留；R27/R29/R38/B15-R2–R5/R7 in_progress**；全量门未跑（锁 busy） | `b15-r8-gl04c-m1-asm-evidence-2026-12-29.md`；`crates/lanc/tests/gl04c_m1_asm.rs` |
+
+## B15-R8（2026-12-29，B15 第八轮；GL-04c M1 §9-4：x86_64 asm 断言；新测试 gl04c_m1_asm）
+- 报告 `b15-r8-gl04c-m1-asm-evidence-2026-12-29.md`；新测试 `crates/lanc/tests/gl04c_m1_asm.rs`（1 test；1.43s）。
+- 断言：`lock cmpxchgl`（L/O/T CAS）；`#MEMBARRIER` ≥2；无 `lfence`/`sfence`/`malloc`/`calloc`/`pthread`；`l.init`；`-O2/-O3/-Os`：`movl $0, L(%rip)`、`movl $2, O/T(%rip)`、`L+8(%rip)`。
+- **§9-4 缺口关闭**（audit/matrix v3 追加 R8 更新）；**仅剩 §9-7 verify+independent+全量门+CI 4/4 → M1 未达退出标准；不关闭 GL-04c**。
+- tests 1997→**1998**；evidence OK（bins 131；2002/6/1996/1998）；clippy 0；contract-bi PASS；miscompile 72/72；矩阵 129；borrow 179；R-12 11/11。
+- CI：**R39 新 success**；R15–R26/R28/R30–R34/R35补/R36/R39 success；R10–R14/R35主 failure 保留；R27/R29/R38/B15-R2–R5/R7 in_progress；锁 busy → 全量门未跑；B14 0/40、B15 0/8。
+- 状态：**B15 8/40**（D413 连续制）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B15-R9+）：回填 CI；锁窗口全量门；GL-11j 批 57+；SL-2 一般 borrow（待 Lead）；交 Lead/task-147 独立 verify（§9-7）；23 章/文档同步。

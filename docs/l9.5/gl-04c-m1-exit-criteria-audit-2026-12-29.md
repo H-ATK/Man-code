@@ -35,3 +35,9 @@
 - **§9-2 更新为 ✅**（QEMU 单核非竞争 4 O 补上；host 4 O 证据保留）；**§9-4 asm 断言仍 ❌**（`lanc --emit-asm` 可用；未做断言）；**§9-7 verify+independent+全量门+CI 4/4 仍 ❌**；§9-6 Lead 文档同步/复核仍待；其余不变。
 - **结论不变：M1 未达退出标准（asm、verify/gate/CI）；不称 M1 完成/安全/多核；不关闭 GL-04c；不写 1.0 就绪。**
 - 排障（非编译器缺陷）：动态 `outb %al` 的 inline asm 未声明 clobber（v1 asm 仅 in/out）致 `-O2+` 测试内核活值被破坏/`outb %r9b` 非法 → 改固定立即数 + 内核内比较只输出 `K/F`；**不登记 FN/P0**。详见 `b15-r7-gl04c-m1-qemu-single-core-2026-12-29.md`。
+
+## B15-R8 更新（2026-12-29）——**§9-4 asm 断言（x86_64）：✅ 已补（缺口关闭）**
+- 新测试 `crates/lanc/tests/gl04c_m1_asm.rs::gl04c_m1_asm_x86_64_atomic_evidence`：`lanc --target x86_64-unknown-none --emit-asm`（4 O；与宿主架构无关）；断言：`lock cmpxchgl`（L/O/T 三处 CAS）四档皆有；聚合 `#MEMBARRIER` ≥2；无 `lfence`/`sfence`；无 `malloc`/`calloc`/`pthread`；`-O2/-O3/-Os`：`movl $0, L(%rip)`（guard drop release）、`movl $2, O(%rip)`/`T(%rip)`（Done）、`L+8(%rip)`（payload）、`l.init`。
+- 实跑：`GL04C_M1_ASM_X86_64 -O0:… -O2:… -O3:… -Os:…`（1 passed；1.43s）。
+- **§9-4 → ✅**（IR 断言 + asm 断言齐）；**§9-2 ✅（R7）**；**仅剩 §9-7 verify+independent+全量门+CI 4/4 ❌**；§9-6 Lead 文档同步/复核待。
+- **结论不变：M1 未达退出标准（验收链）；不称 M1 完成/安全/多核；不关闭 GL-04c；不写 1.0 就绪。**

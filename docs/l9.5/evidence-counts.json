@@ -1,13 +1,13 @@
 {
     "schema":  "man-evidence-counts/v1",
-    "generated_at":  "2026-12-28T19:33:21+08:00",
-    "commit":  "033db8d06e2e84159d4f9c9a746e27a137f0d605206ea3850258b1d061669b38",
+    "generated_at":  "2026-12-28T19:36:06+08:00",
+    "commit":  "460a97395bb511fe1cba2f31fb67bc3445d5783be5c2f3f663e516b4efe41b7e",
     "method":  "cargo test -p \u003cpkg\u003e --test \u003cbin\u003e -- --list (tests); #[ignore] lines in source (ignored)",
     "totals":  {
-                   "tests":  2001,
+                   "tests":  2002,
                    "ignored":  6,
-                   "cargo_passed":  1995,
-                   "gate_expected":  1997,
+                   "cargo_passed":  1996,
+                   "gate_expected":  1998,
                    "explicit_ignored_reruns":  2
                },
     "bins":  {
@@ -551,6 +551,12 @@
                                       "tests":  2,
                                       "ignored":  2
                                   },
+                 "lanc/gl04c_m1_asm":  {
+                                           "package":  "lanc",
+                                           "kind":  "test",
+                                           "tests":  1,
+                                           "ignored":  0
+                                       },
                  "lanc/gl04c_m1_qemu":  {
                                             "package":  "lanc",
                                             "kind":  "test",
