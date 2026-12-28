@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-407（B15-R1，GL-04c M1 OC-5 探测：init panic → fail-stop / 挂起；探测证据非 cargo 测试；B15 1/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b15-r1-gl04c-m1-oc5-probe-2026-12-29.md`；探针 `docs/l9.5/gl-04c-m1-oc5-probe-2026-12-29/`（`P0_control.man`、`P1_init_divzero_panic.man`、README）；矩阵 v3 追加 B15-R1 更新节。
+- **实测**：`P0_control`（`init()->7`）→ `lanc -O0 --run` exit 0；`P1_init_divzero_panic`（`init` 内 `5u64 / 0u64` → panic；`#[panic_handler] fn on_panic() ! { loop { } }`）→ `call_once` 永不返回（Popen+poll 0.5s×12；>6s 判挂起 → kill 本进程；无孤儿 `lanc` 进程）。
+- **OC-5 结论**：init panic → **fail-stop / 挂起**（无重试/无恢复；**不 UB**）；与 R29 状态机一致：init 在 CAS(0→1) 赢家路径 panic → state 留 1（InProgress）；并发对手见 st==1 → 回 chk 自旋 → 卡住（**推得；未观测多核/多线程对手**）。
+- **限制**：单线程探针；**非 cargo 测试**（挂起不适合进 cargo test；不入 tests 计数）；未做 panic 后恢复（设计不允许）；handler abort 则进程终止=同样 fail-stop。
+- **计数**：无源码改动；tests **1992** 不变；miscompile 68/68；矩阵 129；evidence OK（129/1996/6/1990/1992）；borrow 179；R-12 11/11；BI sha `58cd568f…`。
+- **CI**：**新 success R31 `9801f676`**；R1–R4/R8/R9/R15–R26/R28 success；R10–R14 failure 保留（BI 漂移；修复前）；R27/R29–R30/R32–R36/R38–R39 in_progress；R37/R40 skip；B14 未全绿。
+- **锁/门**：`ai-write.lock` 1B/旧 mtime 但打不开（句柄被占）；无 cargo/lanc/qemu 进程 → 不回收；全量门未跑；**B15 不称 clean**（B14 终 clean 0/40）。
+- 状态：**B15 1/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 B14/B15 CI；多核/QEMU 真竞争实测；SL-2 一般 borrow（P-384；待 Lead）；GL-11j 批 53+；锁窗口全量门；交 Lead/task-147 独立 verify；D398 等用户项。
+- **位置/证据**：`docs/l9.5/b15-r1-gl04c-m1-oc5-probe-2026-12-29.md`、`docs/l9.5/gl-04c-m1-oc5-probe-2026-12-29/`、`docs/l9.5/mainline-40-rounds-2026-12-29-b15.md`、`gl-04c-m1-acceptance-status-v3-2026-12-29.md`、P-407、21 §643。
+
 ## P-406（B14-R40，**B14 40/40 收口盘点（docs-only）**；D413 连续制：R41 起接 B15；未关闭 GL-04c；未全绿）
 - **终稿** `docs/l9.5/b14-final-2026-12-29.md`（40 轮一览/数值变化/M1 状态/GAP-25 批 41–52/CI·门·锁/继续）。
 - **数值**：tests 1963→**1992**（+29）；const_static 23（17 个 `gl04c_m1_*`）；miscompile 56→**68/68**（+12）；矩阵 **129 行**（summary r117–r123；MD 批 46–52）；borrow 179；R-12 11/11；evidence OK（129/1996/6/1990/1992）；BI sha ac14aa5f…→**58cd568f…**（R33 Sync；18 §7 + JSON）。

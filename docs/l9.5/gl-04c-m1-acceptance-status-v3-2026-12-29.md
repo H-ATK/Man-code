@@ -40,3 +40,8 @@
 - 测试：`crates/lanc/tests/const_static.rs` 的 17 个 `gl04c_m1_*`（type_skeleton/constructors/move_borrow/spin_lock_acquire/spin_guard_write/static_nested_struct/sl2_borrow_move_boundaries/sl3_guard_no_call/guard_loop_scope_and_sl6/call_once/call_once_aggregate/call_once_init_effects/isr_sl5_oc4/cs_spinlock_nesting/sl3_guard_ref_escape_and_early_return/once_get/once_get_aggregate）；const_static 23 passed；tests 1990；evidence 129/1994/6/1988/1990；`miscompile_probes` 66/66；`isr_async` 3/`isr_shared` 1。
 - 设计：`gl-04c-minimal-spinlock-once-design-draft-2026-12-27.md`（v2 `eefb0cbb`）；spikes S1–S3（R5–R7）；R22/R31/R37 盘点。
 - BI：`设计文档/18` §7 + `docs/l9.5/gl-07-bi-index-2026-12-27.json`（sha `58cd568f…`；once_get 引入时 R33 Sync）。
+
+## B15-R1 更新（2026-12-29）——**OC-5 探测证据（非 cargo 测试）**
+- `docs/l9.5/gl-04c-m1-oc5-probe-2026-12-29/`：`P0_control`（init=7 → exit 0）；`P1_init_divzero_panic`（init 除零 → panic → `on_panic loop {}` → `call_once` 永不返回；`lanc -O0 --run` 超 6s timeout → kill 本进程）。
+- 结论：**OC-5 语义观测**——init panic → fail-stop/挂起（无重试/无恢复；不 UB）；state 留 1（InProgress）；对手自旋依 R29 状态机推得（**未做多核/多线程对手观测**）。**仍无 cargo 自动测试**（挂起不适合进 cargo test）；OC-5 状态更新为「**部分（探测证据；非自动测试）**」。
+- 其余同 v3（未落：真竞争/多核/QEMU 实测、SL-2 一般 borrow、性能数字、E-STATIC-NOT-SYNC 负例、CS 单独负例、Option 其它形态）。
