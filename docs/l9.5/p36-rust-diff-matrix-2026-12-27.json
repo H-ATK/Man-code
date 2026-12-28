@@ -914,6 +914,10 @@
     "r206": [
       "**B18-R8（R206；GAP-25/GL-11j 批 135：切片（数组/Vec/String/&str）+ &[T] 参数）**：A1→50；A2→60；A3→31；A4→4；A5→50；A6→6；A7→4；A8→42；A9→42（9 形×4 O 级、stderr 空）；记录：数组切片 `&a[start..end]` → `&[i64]`；for-in / `s[0usize]` 下标；`fn sum(xs: &[i64]) i64` 参数 + for-in；`&str` 切片 `s[1..4]` 与 String 切片 `&s[1..4]` → `&str`；`&v[1..3]` Vec 切片 → `&[i64]`；`vec_extend(v, &a[0..2])` 以切片为源；str 切片后 `str_eq`/`str_find` 可用；限制：for-in 变量未读 → **W-UNUSED-VARIABLE**（须使用 x，否则 stderr 非空）；切片范围须在界内（越界 = trap，未在正例中触发）；切片类型写 `&[i64]` / `&str`（无 `[T]` 值所有权）",
       "新 `miscompile_probes::b18_r8_slice_opt_levels`；`miscompile_probes` 151→**152/152**；探针 `b18r8/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2077→**2078**；矩阵 129 行不变"
+    ],
+    "r207": [
+      "**B18-R9（R207；GAP-25/GL-11j 批 136：关联函数/构造器/方法链/多个 impl）**：N1→15；N2→27；N3→9；N4→97；N5→15；N6→6；N7→12；N8→7；N9→6（9 形×4 O 级、stderr 空）；记录：关联函数 `impl P { fn new(x: i64) P { return P(x, x*2) } }` → `P::new(...)`；构造器返回 `Result<P,i64>`（`Result::Ok(P(...))` / `Result::Err(e)`）；值 `self` 方法返回 P 可链式 `P::new(1).bump().bump().sum()`；关联函数互调 `P::base()`；递归 `P::gcd(b,a%b)`；关联函数收 `Vec<i64>`；**同类型多个 `impl P` 块可用**；`(i64,i64)` 元组参数 + `t.0/t.1` 构造；限制：`fn bump(self) P` 消费值并返回新 P（值语义链）；关联函数用完整类型名 `P::` 调用（未测 `Self` 别名，不声称）；构造器返回 Result 时须两层 match（`Result::Ok(p)=>p.sum()`）",
+      "新 `miscompile_probes::b18_r9_associated_fn_opt_levels`；`miscompile_probes` 152→**153/153**；探针 `b18r9/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2078→**2079**；矩阵 129 行不变"
     ]
   },
   "rows": [

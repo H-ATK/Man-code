@@ -1,0 +1,18 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    x: i64
+}
+impl P {
+    fn gcd(a: i64, b: i64) i64 {
+        if b == 0i64 {
+            return a
+        }
+        return P::gcd(b, a % b)
+    }
+}
+fn main() i64 {
+    return P::gcd(48i64, 18i64)
+}

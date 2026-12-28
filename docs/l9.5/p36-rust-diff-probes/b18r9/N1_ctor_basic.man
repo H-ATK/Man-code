@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    x: i64,
+    y: i64
+}
+impl P {
+    fn new(x: i64) P {
+        return P(x, x * 2i64)
+    }
+    fn sum(&self) i64 {
+        return self.x + self.y
+    }
+}
+fn main() i64 {
+    let p: P = P::new(5i64)
+    return p.sum()
+}

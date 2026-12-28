@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    x: i64,
+    y: i64
+}
+impl P {
+    fn from_pair(t: (i64, i64)) P {
+        return P(t.0, t.1)
+    }
+    fn sum(&self) i64 {
+        return self.x + self.y
+    }
+}
+fn main() i64 {
+    let p: P = P::from_pair((3i64, 4i64))
+    return p.sum()
+}

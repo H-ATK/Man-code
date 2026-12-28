@@ -1,0 +1,32 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    x: i64,
+    y: i64
+}
+impl P {
+    fn checked(x: i64) Result<P, i64> {
+        if x < 0i64 {
+            return Result::Err(7i64)
+        }
+        return Result::Ok(P(x, x + 1i64))
+    }
+    fn sum(&self) i64 {
+        return self.x + self.y
+    }
+}
+fn main() i64 {
+    let r1: Result<P, i64> = P::checked(4i64)
+    let a: i64 = match r1 {
+        Result::Ok(p) => p.sum(),
+        Result::Err(e) => e,
+    }
+    let r2: Result<P, i64> = P::checked(-1i64)
+    let b: i64 = match r2 {
+        Result::Ok(p) => p.sum(),
+        Result::Err(e) => e,
+    }
+    return a * 10i64 + b
+}

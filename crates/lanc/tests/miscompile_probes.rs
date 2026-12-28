@@ -6577,3 +6577,45 @@ fn b18_r8_slice_opt_levels() {
     }
     println!("B18_BATCH135_SLICES cases={} opt_levels=4", cases.len());
 }
+
+/// B18-R9（B18 第九轮；GAP-25/GL-11j 错编译检测体系化（批 136；关联函数/构造器/方法链/多个 impl 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r9；exit code=返回值低 8 位）：
+/// N1 `P::new(5)`+`sum`→**15**；N2 `new`→`from_sum` 构造链→**27**；N3 值 self 方法链 `new(1).bump().bump().sum()`→**9**；
+/// N4 `checked` 构造器返回 `Result<P,i64>`（Ok→9、Err→7）→**97**；N5 关联函数互调 `P::base()+5`→**15**；
+/// N6 关联函数收 Vec `P::total(v)+P::zero()`→**6**；N7 同类型两个 `impl P` 块→**12**；N8 `from_pair((3,4))`→**7**；
+/// N9 关联函数递归 `P::gcd(48,18)`→**6**。
+/// 记录：`impl P { fn new(x: i64) P { return P(...) } }` + `P::new(...)`；值 `self` 方法返回 P 可链；
+/// 构造器可返回 `Result<P,i64>`；**同类型多个 `impl P` 块可用**；关联函数递归/互调/收 Vec 可用。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r9_associated_fn_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r9/N1_ctor_basic.man", 15),
+        ("b18r9/N2_ctor_chain.man", 27),
+        ("b18r9/N3_method_chain_value.man", 9),
+        ("b18r9/N4_checked_ctor.man", 97),
+        ("b18r9/N5_static_call_other.man", 15),
+        ("b18r9/N6_associated_with_vec.man", 6),
+        ("b18r9/N7_multiple_impl.man", 12),
+        ("b18r9/N8_ctor_from_tuple.man", 7),
+        ("b18r9/N9_associated_recursion.man", 6),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：关联函数/构造器/方法链运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B18_BATCH136_ASSOCIATED_FN cases={} opt_levels=4",
+        cases.len()
+    );
+}

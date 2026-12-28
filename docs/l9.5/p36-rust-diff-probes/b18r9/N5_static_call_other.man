@@ -1,0 +1,18 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    x: i64
+}
+impl P {
+    fn base() i64 {
+        return 10i64
+    }
+    fn plus(v: i64) i64 {
+        return P::base() + v
+    }
+}
+fn main() i64 {
+    return P::plus(5i64)
+}
