@@ -986,6 +986,10 @@
     "r224": [
       "**B18-R26（R224；GAP-25/GL-11j 批 153：HashMap 排序/去重/Top-K（词频/众数/键排序/两数和/最长连续序列））**：D1→31；D2→4；D3→3；D4→14；D5→4；D6→15；D7→5；D8→1；D9→4（9 形×4 O 级、stderr 空）；记录：`HashMap<i64,i64>`：`hashmap_insert`/`hashmap_get`/`hashmap_contains`/`hashmap_len`/`hashmap_keys`/`hashmap_values`/`hashmap_remove`；**`hashmap_contains(m,k)` 先判存在再 `get`**（`hashmap_get` 缺键 = panic，旧已知）；去重：`hashmap_len` 前后比较；Top-2：keys 遍历 + best/second；键集 `Vec<i64>` + `vec_sort`；`char as i64` 作 HashMap 键（HashMap 仅支持 i64,i64）；`char as i64` 可用；两数和哈希（存 index+1 避开 0 哨兵）；最长连续序列（contains 邻居 + 扩张）；限制：**`hashmap_get` 缺键 = panic（旧已知）** → 首版 5 形全 O 级 timeout；必须 `hashmap_contains` 或保证键存在；**`HashMap` 仅支持 `<i64,i64>`**（char 键 → E-UNSUPPORTED；`char as i64` 作键可行）；键序不保证（本批对 keys 显式 `vec_sort`；Top-2 只依赖计数，与键序无关）",
       "新 `miscompile_probes::b18_r26_hashmap_algorithms_opt_levels`；`miscompile_probes` 169→**170/170**；探针 `b18r26/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2095→**2096**；矩阵 129 行不变"
+    ],
+    "r225": [
+      "**B18-R27（R225；GAP-25/GL-11j 批 154：进制转换/大数（2/3/10/16 进制、罗马数字、竖式乘法、快速幂））**：A1→4；A2→45；A3→47；A4→50；A5→14；A6→15；A7→27；A8→24；A9→46（9 形×4 O 级、stderr 空）；记录：`%`/`/` 进制拆分与重组（2/3/10/16）；`[i64;2]` 数字数组；`fn rv(c: &str) i64` + `&s[i..i+1]` 逐字符罗马数字减法规则；学校竖式卷积 `r[i+j] += a[i]*b[j]` + 进位（123×456）；快速幂 `exp%2`/`exp/2` + `base=base*base % m`；数位和/位计数；`[i64;6]` 乘积位数组；限制：大数用十进制位数组（i64 每格 0..9）；未测任意精度除法；罗马数字只支持 I/V/X/L/C；未测 D/M/非法串；未测溢出边界；快速幂 m=1000 范围内",
+      "新 `miscompile_probes::b18_r27_number_systems_opt_levels`；`miscompile_probes` 170→**171/171**；探针 `b18r27/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2096→**2097**；矩阵 129 行不变"
     ]
   },
   "rows": [

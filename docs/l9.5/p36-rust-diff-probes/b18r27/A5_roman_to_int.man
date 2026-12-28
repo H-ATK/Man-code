@@ -1,0 +1,43 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn rv(c: &str) i64 {
+    if str_eq(c, "I") {
+        return 1i64
+    }
+    if str_eq(c, "V") {
+        return 5i64
+    }
+    if str_eq(c, "X") {
+        return 10i64
+    }
+    if str_eq(c, "L") {
+        return 50i64
+    }
+    if str_eq(c, "C") {
+        return 100i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let s: String = string_from("XIV")
+    let n: usize = string_len(s)
+    let mut total: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < n {
+        let cur: i64 = rv(&s[i..i + 1usize])
+        if i + 1usize < n {
+            let nxt: i64 = rv(&s[i + 1usize..i + 2usize])
+            if cur < nxt {
+                total = total - cur
+            } else {
+                total = total + cur
+            }
+        } else {
+            total = total + cur
+        }
+        i = i + 1usize
+    }
+    return total
+}

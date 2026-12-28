@@ -1,0 +1,14 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let digits: [i64; 2] = [2i64, 15i64]
+    let mut val: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < 2i64 {
+        val = val * 16i64 + digits[i as usize]
+        i = i + 1i64
+    }
+    return val
+}

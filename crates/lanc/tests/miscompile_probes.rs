@@ -7299,3 +7299,44 @@ fn b18_r26_hashmap_algorithms_opt_levels() {
         cases.len()
     );
 }
+
+/// B18-R27（B18 第二十七轮；GAP-25/GL-11j 错编译检测体系化（批 154；进制转换/大数（i64）4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r27；exit code=返回值低 8 位）：
+/// A1 45 的二进制 101101 中 1 的个数→**4**；A2 二进制串 101101→**45**；A3 hex 数字 [2,15]→**47**；
+/// A4 255→hex 位数 2、位和 30 → 2*10+30=**50**；A5 罗马数字 "XIV"→**14**（减法规则）；A6 12345 数位和→**15**；
+/// A7 大数竖式 123×456=56088 数位和→**27**；A8 快速幂 2^10 mod 1000→**24**；A9 50 的 3 进制（1212）位数 4、位和 6 → **46**。
+/// 记录：`%`/`/` 进制拆分与重组；`[i64;2]` 数字数组；`fn rv(c: &str) i64` + `&s[i..i+1]` 逐字符罗马数字；
+/// 学校竖式卷积 `r[i+j] += a[i]*b[j]` + 进位；快速幂 `exp%2`/`exp/2`；`base=base*base % m`。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r27_number_systems_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r27/A1_dec_to_bin_ones.man", 4),
+        ("b18r27/A2_bin_to_dec.man", 45),
+        ("b18r27/A3_hex_digits_to_dec.man", 47),
+        ("b18r27/A4_dec_to_hex_count_sum.man", 50),
+        ("b18r27/A5_roman_to_int.man", 14),
+        ("b18r27/A6_digit_sum.man", 15),
+        ("b18r27/A7_big_mul_digit_sum.man", 27),
+        ("b18r27/A8_powmod.man", 24),
+        ("b18r27/A9_base3_convert.man", 46),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：进制转换/大数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B18_BATCH154_NUMBER_SYSTEMS cases={} opt_levels=4",
+        cases.len()
+    );
+}

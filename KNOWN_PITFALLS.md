@@ -444,6 +444,17 @@
 - **B18 进度**：**B18 26/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r26/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r26-hashmap-algorithms-opt-levels-2026-12-29.md`、B18 台账 R26、P-518、21 §753。
 
+## P-519（B18-R27，GAP-25/GL-11j 批 154：进制转换/大数（2/3/10/16 进制、罗马数字、竖式乘法、快速幂）4 O 级；B18 27/40）
+- **报告** `docs/l9.5/b18-r27-number-systems-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b18r27/`（9 `.man` + README）；新 `miscompile_probes::b18_r27_number_systems_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：A1→4；A2→45；A3→47；A4→50；A5→14；A6→15；A7→27；A8→24；A9→46。
+- **可用**：`%`/`/` 进制拆分与重组（2/3/10/16）；`[i64;2]` 数字数组；`fn rv(c: &str) i64` + `&s[i..i+1]` 逐字符罗马数字减法规则；学校竖式卷积 `r[i+j] += a[i]*b[j]` + 进位（123×456）；快速幂 `exp%2`/`exp/2` + `base=base*base % m`；数位和/位计数；`[i64;6]` 乘积位数组。
+- **注意**：大数用十进制位数组（i64 每格 0..9）；未测任意精度除法；罗马数字只支持 I/V/X/L/C；未测 D/M/非法串；未测溢出边界；快速幂 m=1000 范围内。
+- **矩阵**：JSON `summary.r225` + MD `批 154`；行数 129 不变；`miscompile_probes` **171/171**（170→171）；tests 2096→**2097**；evidence OK（131/2101/6/2095/2097）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 02:28–02:30）**：**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。**B18**：success 14 轮（R5–R17、R19）；R1–R4 failure @ Format 步（保留）；R18 `5a714ab5`、R20–R26 in_progress（R18 windows 慢 runner）；R27 提交后 queued。B16 6/6 success；B15 success 33 轮。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B18 不重开 P0/IR。
+- **B18 进度**：**B18 27/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r27/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r27-number-systems-opt-levels-2026-12-29.md`、B18 台账 R27、P-519、21 §754。
+
 ## P-492（B17-R40 终稿，2026-12-29：**B17 40/40 收口**；GL-11j 批 90–127 + P-462 修复；停手交 Lead、不自动开 B18）
 - **终稿** `docs/l9.5/b17-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b17.md`（R1–R40）。
 - **B17 实绩**：R1–R40（38 批测轮 批 90–127 + R35 P-462 修复 + R40 终稿）；探针 **39 入套件目录 / 349 `.man` + 39 README**（b17r1–b17r34、b17r35-p462 7、b17r36–b17r39）+ 归档 b17r9-defect（2）；`miscompile_probes` 105→**144/144**（+39 个 b17 `#[test]`）；tests 2031→**2070**；矩阵 summary 数字键 125→**163**（r161–r198）/MD 批 72→**110**（批 90–127）；行 **129 不变**；evidence 131/2074/6/2068/2070；P-454…P-491 + P-492；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。
