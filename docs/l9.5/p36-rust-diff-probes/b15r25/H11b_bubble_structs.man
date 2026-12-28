@@ -1,0 +1,51 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Item {
+    id: i64,
+    val: i64
+}
+impl Item {
+    fn score(&self) i64 {
+        return self.id * 10i64 + self.val
+    }
+}
+fn top(a: [Item; 4]) i64 {
+    let mut best: Item = a[0usize]
+    let mut i: usize = 1usize
+    while i < 4usize {
+        if a[i].val > best.val {
+            best = a[i]
+        }
+        i = i + 1usize
+    }
+    return best.id
+}
+fn find_id(a: [Item; 4], target: i64) i64 {
+    let mut i: usize = 0usize
+    while i < 4usize {
+        if a[i].id == target {
+            return i as i64
+        }
+        i = i + 1usize
+    }
+    return 0i64 - 1i64
+}
+fn main() i64 {
+    let mut a: [Item; 4] = [Item(1i64, 40i64), Item(2i64, 10i64), Item(3i64, 30i64), Item(4i64, 20i64)]
+    let mut i: usize = 0usize
+    while i < 3usize {
+        let mut j: usize = 0usize
+        while j < 3usize - i {
+            if a[j].val > a[j + 1usize].val {
+                let t: Item = a[j]
+                a[j] = a[j + 1usize]
+                a[j + 1usize] = t
+            }
+            j = j + 1usize
+        }
+        i = i + 1usize
+    }
+    return a[0usize].id * 100i64 + a[3usize].id
+}

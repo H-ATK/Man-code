@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-431（B15-R25，GAP-25/GL-11j 批 71：结构体数组算法 4 O 级；测试/探针轮；B15 25/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b15-r25-struct-array-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r25/`（9 `.man` + README）；新 `miscompile_probes::b15_r25_struct_array_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：H1 按字段 max→40；H2 筛选求和→9；H3 struct 交换→41；H4 循环内字段更新→104；H5 Vec<Item>→60；H6 元素方法→50；H7 top→4；H10 find_id→21；H11b 按 val 冒泡 struct→201。
+- **可用**：`[Item; 4]` 数组 for 按值遍历/下标字段/字段赋值/struct 互换；`Vec<Item>` push/for；数组元素调 `&self` 方法；struct 数组传参；线性查找；冒泡排序 struct。
+- **不支持/限制**：`HashMap<Item>` 等非 `HashMap<i64,i64>` → **E-UNSUPPORTED**（第一版只支持 `HashMap<i64,i64>`；其他键/值、迭代与 Entry API 后续轮）；`vec_get(&v,i)` → E-TYPE-MISMATCH（第一参数须 `Vec<T>` **按值**；返回 `T` 非 `Option<T>`，如 `let it: Item = vec_get(v,1usize)`）。
+- **矩阵**：JSON `summary.r142` + MD `批 71`；行数 129 不变；`miscompile_probes` 86→**87/87**；tests 2012→**2013**；evidence OK（131/2017/6/2011/2013）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：success R1–R4/R8/R9/R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R16；failure 保留 R10–R14（BI 漂移）、R35 主 1336f02f（探针缺失；不追溯）；in_progress R27/R29/B15-R17–R21/R23/R24；R37/R40/B15-R1/R6/R10/R22 skip。
+- **门**：锁 busy（句柄被占）→ 全量门未跑；不称 clean；B14 0/40、B15 0/25。
+- 状态：**B15 25/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI；锁窗口全量门；GL-11j 批 72+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b15r25/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b15-r25-struct-array-opt-levels-2026-12-29.md`、B15 台账 R25、P-431、21 §667。
+
 ## P-430（B15-R24，GAP-25/GL-11j 批 70：闭包返回复合类型 + else-if 链 4 O 级；测试/探针轮；B15 24/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b15-r24-closure-elseif-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r24/`（9 `.man` + README）；新 `miscompile_probes::b15_r24_closure_elseif_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：G2 数组捕获→10；G3 tuple 返回→56；G4 struct 返回→18；G7 capture var→31；G8 bool 闭包→1；G5b else-if 语句链→34；G9 两捕获→89；G10 Vec 捕获→7；G11 bool 参数→30。

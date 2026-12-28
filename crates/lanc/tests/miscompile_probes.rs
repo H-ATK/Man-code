@@ -3983,3 +3983,42 @@ fn b15_r24_closure_elseif_opt_levels() {
         cases.len()
     );
 }
+
+/// B15-R25（B15 第二十五轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 71；结构体数组算法 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r25；exit code=返回值低 8 位）：
+/// H1 max_by_field→**40**；H2 sum_ids_where→**9**；H3 swap_structs→**41**；H4 update_in_loop→**104**；H5 Vec<Item>→**60**；
+/// H6 method_elem→**50**；H7 top_fn→**4**；H10 find_id→**21**；H11b bubble_structs→**201**。
+/// 记录：HashMap 仅支持 `<i64,i64>`（HashMap<Item> E-UNSUPPORTED）；`vec_get(v,i)` 按值取 Vec 返回 T（非 Option）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r25_struct_array_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r25/H1_max_by_field.man", 40),
+        ("b15r25/H2_sum_ids_where.man", 9),
+        ("b15r25/H3_swap_structs.man", 41),
+        ("b15r25/H4_update_in_loop.man", 104),
+        ("b15r25/H5_vec_struct.man", 60),
+        ("b15r25/H6_method_elem.man", 50),
+        ("b15r25/H7_top_fn.man", 4),
+        ("b15r25/H10_find_id.man", 21),
+        ("b15r25/H11b_bubble_structs.man", 201),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：结构体数组算法运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B15_BATCH71_STRUCT_ARRAY cases={} opt_levels=4",
+        cases.len()
+    );
+}
