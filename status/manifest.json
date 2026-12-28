@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 完成/自停（2026-12-27；新批）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R39 收尾审计（docs-only）；**R40 终稿/自停（`b13-final-2026-12-27.md`）**；borrow 179；探针 b13r1–b13r31；**B9 40/40、clean 36/40（D355）**；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；**CI：29 轮 4/4（R1–R33；R9 att2=P-18）；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）**；**B13 0 clean（锁全期 busy；全量门未跑；不宣称 clean）**；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED（F1）；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**自停**；未完成/交接见终稿 §4/§6；⚠AGENTS 22,997B>14KB/HANDOFF 73KB>8KB 待 Lead。",
-  "updated_at": "2026-12-28T12:32:06+08:00",
+  "updated_at": "2026-12-28T12:35:00+08:00",
   "tests": 1968,
   "commit": "B14-R8（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -71,10 +71,12 @@
     "b13_final_audit_2": "done（见 19/台账）",
     "overnight_summary": "done（见 19/台账）",
     "rocky10_retest": "done（见 19/台账）",
-    "ubuntu_airgap": "task-170 in_progress (verify): Ubuntu 24.04 strict air-gap retry + Debian12 asset check; QEMU running (lock busy); no closure/no clean; D398 pending user",
+    "ubuntu_airgap": "task-170 COMPLETED/accepted: 2b2f8cac (Ubuntu strict air-gap ENV/incomplete after 3 attempts; attempt2 26/6/2 placeholder false errors not PASS; phase2 cloud-init stuck; Debian12 ENV; lock released; no clean; GL-01/GL-10 not closed)",
     "glibc_docs_rocky10": "task-171 COMPLETED/accepted: 94959683 (GL-01 matrix/README/18 synced with Rocky 10.3 current bundle PASS task-168; Ubuntu/Fedora/Rocky10 pass; Rocky9.9 overall fail; D398 pending user; contract-bi 0/0/2; [skip ci])",
     "d398_independent": "task-172 COMPLETED/accepted: 43b05c4b (D398 evidence audit; Option A recommended; D412 wording tighten; D398 pending user; no clean)",
-    "d398_review": "task-172 COMPLETED: 43b05c4b; Option A recommended; D398 pending user (4 questions); no closure"
+    "d398_review": "task-172 COMPLETED: 43b05c4b; Option A recommended; D398 pending user (4 questions); no closure",
+    "b14_batch_verify": "task-173 in_progress (verify): B14 R1-R8 probes/CI/verify; no full gate/no clean; non-B9",
+    "b14_independent_audit": "task-174 in_progress (independent, read-only): audit B14 R1-R8 + spikes S1-S3/task-147 readiness; no overclaim; no clean"
   },
   "b7": {
     "rounds_done": 29,
@@ -392,15 +394,10 @@
   "gl01_glibc": "D412: Rocky 10.3 current bundle clean VM strict air-gap 62/0/3 PASS (task-168 092760f3; full toolchain pass; doctor 0/0; LLVM found; tar/rpm/D180/rollback; --run ENV crt/gcc; deb untested). Ubuntu 24.04 pass, Fedora 43 pass, Rocky 10.3 pass; Rocky 9.9 overall fail 52/10/3 (glibc 2.34 lacks GLIBC_2.38; lanc/install/rpm/rollback run). lanc=musl static-pie no glibc; full toolchain min glibc >=2.38. Old F-04 33/0/1 kept; current Rocky10 evidence=task-168. D398 minimum-glibc boundary still pending user; not close GL-01/GL-10/Gate-L; no clean; no release",
   "goal": "goal-522f0f38-5b14-4af2-8b2f-887af6b36120 paused/disarmed rev2 (system refused model resume; create duplicate rejected); user may resume goal in UI if auto-continuation desired; Lead operating via user instruction/tasks",
   "b14": {
-    "state": "B14 8/40 ACTIVE（R8 GAP-25 批45 原子内建 7 形；miscompile 61/61；tests 1968；GL-04c M1 基线；连续制 D413；CI B14-R1/R2/R3 4/4 success；R4 in_progress；锁 busy 全量门未跑；B13 40/40 自停 clean 0/40；非 B9）",
+    "state": "ACTIVE 8/40 (continuous; non-B9); R1-R4 GAP-25 batches 41-44 HashMap (57->60/60; tests 1964-1967; CI R1-R3 4/4; R4 in_progress); R5-R7 GL-04c M1 spikes S1-S3 read-only conditional pass (S1-S3 done -> task-147 M1 can enter; not implemented); R8 atomics 61/61 tests 1968 evidence 129/1972/6/1966/1968; full gate not run (lock busy task-170); B14 clean 0/8 not claimed; CI R8 pending; R9+ running",
     "rounds_done": 8,
     "rounds_total": 40,
-    "mainline_started": true,
-    "rounds_committed": 8,
-    "current_round": 8,
-    "ledger": "docs/l9.5/mainline-40-rounds-2026-12-28-b14.md",
-    "report": "docs/l9.5/b14-r8-atomics-opt-levels-2026-12-28.md",
-    "ci_backfill": "B14-R1/R2/R3 4/4 success；B14-R4 98671d47 in_progress；B14-R8 push 待回填；R5–R7 docs-only skip"
+    "mainline_started": true
   },
   "paused": false,
   "resumed": {
@@ -408,5 +405,5 @@
     "by": "user: 主线ai去跑主线了。能并行的直接开。",
     "state": "pause lifted; mainline external running (HEAD 15324e4e at 11:54; no B14 R1 yet); Lead parallel tasks 170/171/172 active; goal remains paused (system: model cannot resume paused goal; user must resume); no paid"
   },
-  "d419": "B14 started 1/40 at 12:01 (ac5ed915; R1 batch41 HashMap; miscompile 57/57; tests 1964; evidence 129/1968/6/1962/1964); mainline running continuous; full gate not run due lock busy (task-170 QEMU); no clean; task-170 verify running; D398 pending user; goal paused; no paid; no release"
+  "d420": "task-170 2b2f8cac accepted (Ubuntu strict air-gap ENV/incomplete; attempt2 placeholder false errors not PASS; phase2 cloud-init stuck; Debian12 ENV; lock released; GL-01/GL-10 not closed); B14 8/40 (R1-R4 GAP-25 HashMap; R5-R7 spikes S1-S3 conditional pass; R8 atomics 61/61/1968; full gate not run due lock -> B14 clean 0/8 not claimed); task-173 verify + task-174 independent new; D398 pending user; goal paused; no paid; no release"
 }
