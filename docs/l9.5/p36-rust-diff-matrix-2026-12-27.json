@@ -1086,6 +1086,10 @@
     "r249": [
       "**B19-R12（R249；GAP-25/GL-11j 批 178：堆与优先队列（最小堆 push/pop 排序/第 k 大/前 k 大和/三有序数组归并/两有序中位数/堆根/struct 手写堆/第 k 小/最小 k 对和））**：H1→128；H2→52；H3→213；H4→96；H5→25；H6→13；H7→122；H8→73；H9→15（9 形×4 O 级、stderr 空）；记录：`&mut Vec<i64>` 手写最小堆（`sift-up` 用 `(i-1)/2`、`sift-down` 用 `2i+1`/`2i+2`）；`vec_pop` 返回值接住；`while go` 布尔终止；struct `MinHeap { data: [i64; 8], n: i64 }` + `&mut self` 方法（数组字段 push/pop/len）；`vec_sort`；计数排序式第 k 小（#小于==k-1）；两有序数组归并取中位；k 对和排序取前 k；限制：堆容量写死 8；第 k 大/小用排序或计数（未测 quickselect 分区）；未测泛型堆/自定义比较器/惰性删除；两数组中位数仅 2–4 元素；k 对和暴力 9 项排序",
       "新 `miscompile_probes::b19_r12_heap_priority_queue_opt_levels`；`miscompile_probes` 194→**195/195**；探针 `b19r12/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2120→**2121**；矩阵 129 行不变"
+    ],
+    "r250": [
+      "**B19-R13（R250；GAP-25/GL-11j 批 179：链表模拟（数组 next：反转/合并有序/中间节点/环检测/删倒数第 k/删值/相交/奇偶重排/回文））**：L1→35；L2→33；L3→60；L4→11；L5→114；L6→124；L7→82；L8→117；L9→11（9 形×4 O 级、stderr 空）；记录：数组 `vals` + `next`（-1 结尾）模拟链表；`prev`/`cur`/`nxt` 原地反转 `next`；双指针合并；快慢指针找中点；Floyd 判环 + 入口（`p`/`q` 同步）；长度对齐找交点；`next[prev] = next[cur]` 删节点；奇偶下标两遍拼接；`Vec<i64>` 收集做回文；限制：节点数写死 4–8；节点池下标手写；未测真实堆分配/Box 链表；未测环形链表入口长链；交点测试共享同一节点池；未测重复删除链",
+      "新 `miscompile_probes::b19_r13_linked_list_via_arrays_opt_levels`；`miscompile_probes` 195→**196/196**；探针 `b19r13/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2121→**2122**；矩阵 129 行不变"
     ]
   },
   "rows": [

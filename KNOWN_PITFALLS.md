@@ -709,6 +709,17 @@
 - **B19 进度**：**B19 12/40**（Lead D441 派 `b19-mainline` 接 B18 40/40；B18 停手；B19 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b19r12/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b19-r12-heap-priority-queue-opt-levels-2026-12-29.md`、B19 台账 R12、P-544、21 §779。
 
+## P-545（B19-R13，GAP-25/GL-11j 批 179：链表模拟（数组 next：反转/合并有序/中间节点/环检测/删倒数第 k/删值/相交/奇偶重排/回文） 4 O 级；B19 13/40）
+- **报告** `docs/l9.5/b19-r13-linked-list-via-arrays-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b19r13/`（9 `.man` + README）；新 `miscompile_probes::b19_r13_linked_list_via_arrays_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：L1→35；L2→33；L3→60；L4→11；L5→114；L6→124；L7→82；L8→117；L9→11。
+- **可用**：数组 `vals` + `next`（-1 结尾）模拟链表；`prev`/`cur`/`nxt` 原地反转 `next`；双指针合并；快慢指针找中点；Floyd 判环 + 入口（`p`/`q` 同步）；长度对齐找交点；`next[prev] = next[cur]` 删节点；奇偶下标两遍拼接；`Vec<i64>` 收集做回文
+- **注意**：节点数写死 4–8；节点池下标手写；未测真实堆分配/Box 链表；未测环形链表入口长链；交点测试共享同一节点池；未测重复删除链
+- **矩阵**：JSON `summary.r250` + MD `批 179`；行数 129 不变；`miscompile_probes` **196/196**（195→196）；tests 2121→**2122**；evidence OK（131/2126/6/2120/2122）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 04:01–04:01）**：**B19**：success 2 轮（R1–R2）；in_progress/queued R3–R13；**B18**：success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B19 不重开 P0/IR。
+- **B19 进度**：**B19 13/40**（Lead D441 派 `b19-mainline` 接 B18 40/40；B18 停手；B19 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b19r13/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b19-r13-linked-list-via-arrays-opt-levels-2026-12-29.md`、B19 台账 R13、P-545、21 §780。
+
 ## P-532（B18-R40 终稿，2026-12-29：**B18 40/40 收口**；GL-11j 批 128–166；停手报 Lead、不自行开 B19）
 - **终稿** `docs/l9.5/b18-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b18.md`（R1–R40）。
 - **B18 实绩**：R1–R40（39 批测轮 批 128–166 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b18r1–b18r39）；`miscompile_probes` 144→**183/183**（+39 个 b18 `#[test]`）；tests 2070→**2109**；矩阵 summary 数字键 163→**202**（r199–r237）/MD 批 110→**149**（批 128–166）；行 **129 不变**；evidence 131/2113/6/2107/2109；P-493…P-531 + P-532；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。

@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn middle(vals: &[i64], next: &[i64]) i64 {
+    let mut slow: i64 = 0i64
+    let mut fast: i64 = 0i64
+    while fast != 0i64 - 1i64 && next[fast as usize] != 0i64 - 1i64 {
+        slow = next[slow as usize]
+        fast = next[next[fast as usize] as usize]
+    }
+    return vals[slow as usize]
+}
+fn main() i64 {
+    let av: [i64; 6] = [10i64, 20i64, 30i64, 40i64, 50i64, 60i64]
+    let an: [i64; 6] = [1i64, 2i64, 3i64, 4i64, 5i64, 0i64 - 1i64]
+    let bv: [i64; 3] = [10i64, 20i64, 30i64]
+    let bn: [i64; 3] = [1i64, 2i64, 0i64 - 1i64]
+    return middle(&av, &an) + middle(&bv, &bn)
+}

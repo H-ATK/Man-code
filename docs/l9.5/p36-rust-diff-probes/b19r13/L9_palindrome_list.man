@@ -1,0 +1,42 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn is_pal(vals: &[i64], next: &[i64]) bool {
+    let mut buf: Vec<i64> = vec_new()
+    let mut u: i64 = 0i64
+    while u != 0i64 - 1i64 {
+        vec_push(buf, vals[u as usize])
+        u = next[u as usize]
+    }
+    let n: usize = vec_len(buf)
+    let mut l: usize = 0usize
+    let mut r: usize = n - 1usize
+    while l < r {
+        if buf[l] != buf[r] {
+            return false
+        }
+        l = l + 1usize
+        r = r - 1usize
+    }
+    return true
+}
+fn main() i64 {
+    let av: [i64; 5] = [1i64, 2i64, 3i64, 2i64, 1i64]
+    let an: [i64; 5] = [1i64, 2i64, 3i64, 4i64, 0i64 - 1i64]
+    let bv: [i64; 3] = [1i64, 2i64, 3i64]
+    let bn: [i64; 3] = [1i64, 2i64, 0i64 - 1i64]
+    let mut yes: i64 = 0i64
+    let mut no: i64 = 0i64
+    if is_pal(&av, &an) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    if is_pal(&bv, &bn) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    return yes * 10i64 + no
+}

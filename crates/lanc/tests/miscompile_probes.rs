@@ -8283,3 +8283,40 @@ fn b19_r12_heap_priority_queue_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R13（B19 第十三轮；GAP-25/GL-11j 错编译检测体系化（批 179；链表模拟（数组 next：反转/合并有序/中间节点/环检测/删倒数第 k/删值/相交/奇偶重排/回文） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r13；exit code=返回值低 8 位）：
+/// L1 `数组链表反转（[1,2,3,4,5] → [5,4,3,2,1]）加权和 35`→**35**；L2 `合并两有序链表（[1,3,5]+[2,4,6]）→ 1,2,3,4,5,6 奇偶权 33`→**33**；L3 `快慢指针中间节点（6 节点→40；3 节点→20）→ 60`→**60**；L4 `Floyd 判环 + 入口（有环入口 1、无环 -1）→ 11`→**11**；L5 `删倒数第 2 个（[1,2,3,4,5]→[1,2,3,5]）→ 和 11、计数 4 → 114`→**114**；L6 `删所有值 3（[1,2,3,4,3,5]→[1,2,4,5]）→ 和 12、计数 4 → 124`→**124**；L7 `链表相交（共享节点池，交点索引 2、值 8）→ 82`→**82**；L8 `奇偶下标重排（[2,1,3,5,6,4,7]→[2,3,6,7,1,5,4]）加权和 117`→**117**；L9 `回文链表（[1,2,3,2,1] 是、[1,2,3] 否）→ 11`→**11**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r13_linked_list_via_arrays_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r13/L1_reverse_list.man", 35),
+        ("b19r13/L2_merge_sorted_lists.man", 33),
+        ("b19r13/L3_middle_node.man", 60),
+        ("b19r13/L4_cycle_entry.man", 11),
+        ("b19r13/L5_remove_nth_from_end.man", 114),
+        ("b19r13/L6_remove_value.man", 124),
+        ("b19r13/L7_intersection.man", 82),
+        ("b19r13/L8_odd_even_reorder.man", 117),
+        ("b19r13/L9_palindrome_list.man", 11),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：链表模拟（数组）运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH179_LINKED_LIST_VIA_ARRAYS cases={} opt_levels=4",
+        cases.len()
+    );
+}
