@@ -381,3 +381,12 @@
 - §9：§9-2 ✅ R7、§9-4 ✅ R8、**§9-7 未完成 → M1 未达退出标准**；不关闭 GL-04c；IR-83 OPEN；GAP-25/GL-11j 仍开；GAP-07/GL-04d 未开始；SL-2 待 Lead。
 - 锁 busy → 全量门未跑；不称 clean；B14 0/40、B15 0/39；B13 40/40 自停（clean 0/40）；B9 clean 36/40；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（R40）：B15 终稿/收口 + 连续制接下一批（B16 R1：GL-11j 批 84+ / SL-2 / §9-7 verify / 锁窗口全量门）；不自行 complete goal。
+| B15-R40 | 2026-12-29 | **B15 终稿/收口**（docs-only）：`b15-final-2026-12-29.md`——R1–R40 实绩（31 批测轮+9 非批测轮；31 目录/277 `.man`；tests 1992→2025；miscompile 68→99/99；矩阵 129；evidence 131/2029/6/2023/2025；borrow 179；R-12 11/11；BI 58cd568f…；clippy 0；P-407…P-447）；§9-2 ✅ R7、§9-4 ✅ R8、**§9-7 未完成 → M1 未达退出标准**；CI：B15 success 25 轮（R2–R5、R7–R9、R11–R21、R23–R26、R28–R30）；att1 failure 保留 R25/R26/R27；in_progress R27 att2、R31–R35、R37/R38；**B15 clean 0/40（锁 busy 全量门未跑）**；**B15 40/40 收口 → D413 连续制接 B16-R1（不自停、不自行 complete goal）** | tests 2025；miscompile 99/99；探针 31/277；矩阵 129；evidence 131/2029/6/2023/2025 | **CI：B15 success 25；R25/R26/R27 att1 failure 保留；R27 att2、R31–R35、R37/R38 in_progress**；全量门未跑（锁 busy） | `b15-final-2026-12-29.md` |
+
+## B15-R40（2026-12-29，B15 第四十轮；**B15 终稿/收口**；docs-only；D413 连续制 → 接 B16-R1）
+- 终稿 `docs/l9.5/b15-final-2026-12-29.md`。
+- 实绩：R1–R40；31 批测轮（R2–R5、R9、R11–R21、R23–R35、R37–R38）+ 9 非批测轮（R1/R6/R7/R8/R10/R22/R36/R39/R40）；探针 31 目录/277 `.man`/31 README；tests 1992→**2025**；miscompile 68→**99/99**；矩阵 129；evidence 131/2029/6/2023/2025；borrow 179；R-12 11/11；BI 58cd568f…；clippy 0；P-407…P-447。
+- GL-04c M1：§9-2 ✅ R7、§9-4 ✅ R8；**§9-7 未完成 → M1 未达退出标准；不关闭 GL-04c**。
+- CI：B15 success 25 轮（R2–R5、R7–R9、R11–R21、R23–R26、R28–R30；R25/R26 att2）；failure 保留 R25/R26/R27 att1（Windows QEMU choco；非代码）；in_progress R27 att2、R31–R35、R37/R38；**未 4/4**。
+- 门：锁 busy → 全量门整个 B15 未跑；**B14 clean 0/40、B15 clean 0/40；不称 clean**；B13 40/40 自停（clean 0/40）；B9 clean 36/40；IR-83 OPEN；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **B15 40/40 收口 → D413 连续制：下一轮 B16-R1 起（GL-11j 批 84+ / SL-2 / §9-7 verify / 锁窗口全量门）；不自停；不自行 complete goal。**

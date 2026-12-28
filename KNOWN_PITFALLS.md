@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-447（B15-R40，**B15 终稿/收口** docs-only；R1–R40；tests 1992→2025；miscompile 68→99/99；探针 31 目录/277 `.man`；**B15 clean 0/40**；**CI 未 4/4 → M1 未达退出标准**；D413 连续制接 B16-R1）
+- **终稿** `docs/l9.5/b15-final-2026-12-29.md`。
+- **B15 40 轮**：31 批测轮（R2–R5 批 53–56、R9 批 57、R11–R21 批 58–68、R23–R35 批 69–81、R37–R38 批 82–83）+ 9 非批测轮（R1 OC-5 探测；R6 审计；R7 QEMU §9-2 ✅；R8 asm §9-4 ✅；R10/R22/R39 盘点；R36 更正；R40 终稿）。
+- **数值**：tests **1992→2025（+33）**；miscompile **68→99/99（+31）**；探针 **31 目录 / 277 `.man` / 31 README**；矩阵 129；evidence **131/2029/6/2023/2025**；borrow 179；R-12 11/11；BI `58cd568f…`；clippy 0；contract-bi PASS；P-407…P-447。
+- **§9/GL-04c**：§9-2 ✅ R7、§9-4 ✅ R8；**§9-7（verify+independent+全量门+CI 4/4）未完成 → M1 未达退出标准**；§9-6 待；GL-04c 未关闭；IR-83 OPEN；GL-11j/GAP-25 仍开；GAP-07/GL-04d 未开始；SL-2（P-384）待 Lead；D398 待用户。
+- **CI 终稿时点（local 21:23）**：B15 success **25 轮**（R2–R5、R7–R9、R11–R21、R23–R26、R28–R30；R25/R26 att2）；failure 保留 R25/R26/R27 att1（Windows QEMU choco；非代码）；in_progress R27 att2、R31–R35、R37/R38；R1/R6/R10/R22/R36/R39/R40 skip。
+- **门**：锁 busy（句柄被占）→ 全量门整个 B15 未跑；**B14 clean 0/40、B15 clean 0/40；不称 clean**；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28/B11 6/B12 1 停；B9 clean 36/40；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **B15 40/40 收口 → D413 连续制：B16-R1 起（GL-11j 批 84+ / SL-2 / §9-7 verify / 锁窗口全量门）；不自停；不自行 complete goal。**
+- **位置/证据**：`docs/l9.5/b15-final-2026-12-29.md`、B15 台账 R40、P-447、21 §681、17/三环 R40、AGENTS/HANDOFF/manifest。
+
 ## P-446（B15-R39，**B15 末段盘点/核对** docs-only；实绩核对 + 补台账 R36 行；CI：B15 已确认 success 25 轮、R27 att2/R31–R35/R37–R38 in_progress；§9-7 未完成 → M1 未达退出标准；B15 39/40）
 - **报告** `docs/l9.5/b15-r39-status-checkpoint-2026-12-29.md`。
 - **实绩核对（脚本）**：31 批测轮（R2–R5、R9、R11–R21、R23–R35、R37–R38）= 31 个 `b15_*` 测试 = 31 个 `b15r*` 探针目录（31/31 有 README）= `.man` **277**（`b15r4`/`b15r5` 各 8，其余 29 各 9）；其他 8 轮（R1 OC-5、R6 审计、R7 QEMU §9-2、R8 asm §9-4、R10/R22/R36/R39 盘点/更正）。`miscompile_probes.rs` `#[test]` 99（b15 31）。
