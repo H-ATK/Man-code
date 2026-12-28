@@ -376,3 +376,13 @@
 - 状态：**B17 37/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - **⚠ P-462**：B17-R35 已修 l-mir + V1–V7 回归（`c2f4d960`）；FIXED-待独立复核；未关 IR-83/未 waiver；全量门未跑。
 - 下一步（B17-R38+）：等 Lead/独立复核确认 P-462 修复；回填 CI（R29–R37）；锁窗口全量门；GL-11j 批 126+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。
+| B17-R38 | 2026-12-29 | **GAP-25/GL-11j 批 126：if / else-if 链 + 嵌套条件 + 短路布尔 4 O 级**：`b17-r38-if-chain-opt-levels-2026-12-29.md`——新探针 `b17r38/`（9 `.man` + README）+ 新 `miscompile_probes::b17_r38_if_chain_opt_levels`：I1→3；I2→2；I3→3；I4→9；I5→6；I6→7；I7→2；I8→33；I9→55（9 形×4 O 级、stderr 空）；记录：赋值+末尾 return 形式的 else-if 链、嵌套 if、`&&`/`||` 短路（`i<2 && v[i]` 越界下标不求值→不 trap）、`!ok`、比较链、while 内 if 可用；旧已知：各分支直接 return → E-MISSING-RETURN；矩阵 JSON `summary.r197` + MD 批 126；行数 129 不变；`miscompile_probes` 142→**143/143**；tests 2068→**2069**；evidence OK（131/2073/6/2067/2069）；clippy 0；contract-bi PASS；**CI：无新完成结果（B17 success 26 轮 R1/R3/R5–R10/R11-att2/R12-att2/R13–R22/R23–R28；B17-R29–R37 in_progress）**；锁 busy 全量门未跑；B17 38/40 | miscompile 143/143；clippy 0；tests 2069；evidence 131/2073/6/2067/2069；borrow 179；矩阵 129；R-12 11/11 | **CI：B17 success 26 轮；B17-R22/R11/R12 att1 failure 保留；B16 6/6 success；B15 success 33 轮；R25–27 att1 failure 保留；B17-R29–R37 in_progress**；全量门未跑 | `b17-r38-if-chain-opt-levels-2026-12-29.md`；`b17r38/` |
+
+## B17-R38（2026-12-29，B17 第三十八轮；GAP-25/GL-11j 批 126：if/else-if 链 + 短路布尔 4 O 级）
+- 报告 `b17-r38-if-chain-opt-levels-2026-12-29.md`；探针 `b17r38/`（9 `.man` + README）；新 `miscompile_probes::b17_r38_if_chain_opt_levels`（9 形：3/2/3/9/6/7/2/33/55；4 O 级 stderr 空）。
+- 可用：赋值+末尾 return 形式的 if/else-if/else 链；嵌套 if；`&&`/`||` 短路（`i<2 && v[i as usize]` i=5 越界不求值→不 trap）；`!ok`；比较链；while 内 if/else；5 层链。旧已知：各分支直接 return → E-MISSING-RETURN（非错编译）。
+- 矩阵 JSON r197 + MD 批126；行数 129 不变；`miscompile_probes` 142→**143/143**；tests **2069**；evidence OK（131/2073/6/2067/2069）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- CI：无新完成结果；B17 success 26 轮；B17-R29–R37 in_progress。
+- 状态：**B17 38/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ P-462**：B17-R35 已修 l-mir + V1–V7 回归（`c2f4d960`）；FIXED-待独立复核；未关 IR-83/未 waiver；全量门未跑。
+- 下一步（B17-R39+）：等 Lead/独立复核确认 P-462 修复；回填 CI（R29–R38）；锁窗口全量门；GL-11j 批 127+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。

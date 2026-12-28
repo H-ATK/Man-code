@@ -874,6 +874,10 @@
     "r196": [
       "**B17-R37（R196；GAP-25/GL-11j 批 125：整数 match 分派 4 O 级）**：M1 `match 2`→**30**；M2 `match -1`→**7**；M3 1..=15 取模分派→**53**；M4 10 臂→**8**；M5 `match x*2`→**2**；M6 `_` 兜底→**42**；M7 bool match（带 `_`）→**11**；M8 函数内 match 循环→**132**；M9 嵌套 match→**3**（9 形×4 O 级、stderr 空）；记录：负字面量模式、取模分派、10 臂、表达式 scrutinee、bool match（须 `_`）、嵌套 match 可用；限制：bool match 无 `_` → E-MATCH-NON-EXHAUSTIVE；元组模式 `(a,b) =>` → E-PARSE-TOKEN",
       "新 `miscompile_probes::b17_r37_match_dispatch_opt_levels`；`miscompile_probes` 141→**142/142**；探针 `b17r37/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2067→**2068**；矩阵 129 行不变"
+    ],
+    "r197": [
+      "**B17-R38（R197；GAP-25/GL-11j 批 126：if/else-if 链 + 嵌套条件 + 短路布尔 4 O 级）**：I1 else-if 链→**3**；I2 else 单分支→**2**；I3 嵌套 if→**3**；I4 短路守卫 `i<2 && v[i]`（i=5 越界不求值→不 trap）→**9**；I5 grade 链在循环→**6**；I6 `!ok`→**7**；I7 比较链→**2**；I8 while+if/else 累加→**33**；I9 5 层链→**55**（9 形×4 O 级、stderr 空）；记录：赋值+末尾 return 形式的 else-if 链、嵌套 if、`&&`/`||` 短路、`!ok`、比较链、while 内 if 可用；旧已知：各分支直接 return → E-MISSING-RETURN",
+      "新 `miscompile_probes::b17_r38_if_chain_opt_levels`；`miscompile_probes` 142→**143/143**；探针 `b17r38/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2068→**2069**；矩阵 129 行不变"
     ]
   },
   "rows": [

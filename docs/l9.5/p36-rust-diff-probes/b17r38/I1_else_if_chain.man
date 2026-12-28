@@ -1,0 +1,18 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let score: i64 = 85i64
+    let mut g: i64 = 0i64
+    if score >= 90i64 {
+        g = 4i64
+    } else if score >= 80i64 {
+        g = 3i64
+    } else if score >= 70i64 {
+        g = 2i64
+    } else {
+        g = 1i64
+    }
+    return g
+}

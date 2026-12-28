@@ -1,0 +1,24 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn grade(s: i64) i64 {
+    let mut g: i64 = 0i64
+    if s >= 90i64 {
+        g = 4i64
+    } else if s >= 60i64 {
+        g = 2i64
+    } else {
+        g = 0i64
+    }
+    return g
+}
+fn main() i64 {
+    let mut total: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < 3i64 {
+        total = total + grade(50i64 + i * 20i64)
+        i = i + 1i64
+    }
+    return total
+}

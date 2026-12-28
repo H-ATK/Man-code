@@ -6176,3 +6176,40 @@ fn b17_r37_match_dispatch_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R38（B17 第三十八轮；GAP-25/GL-11j 错编译检测体系化（批 126；if/else-if 链 + 嵌套条件 + 短路布尔 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r38；exit code=返回值低 8 位）：
+/// I1 else-if 链→**3**；I2 else 单分支→**2**；I3 嵌套 if→**3**；I4 短路守卫 `i<2 && v[i]`（i=5，不 trap）→**9**；
+/// I5 grade 链在循环→**6**；I6 `!ok`→**7**；I7 比较链→**2**；I8 while+if/else 累加→**33**；I9 5 层链→**55**。
+/// 记录：赋值+末尾 return 形式的 else-if 链、嵌套 if、`&&`/`||` 短路（越界下标不求值）、`!ok`、比较链、while 内 if 可用；
+/// 旧已知限制：各分支直接 return → E-MISSING-RETURN（非错编译）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r38_if_chain_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r38/I1_else_if_chain.man", 3),
+        ("b17r38/I2_else_only.man", 2),
+        ("b17r38/I3_nested_if.man", 3),
+        ("b17r38/I4_short_circuit_guard.man", 9),
+        ("b17r38/I5_chain_in_loop.man", 6),
+        ("b17r38/I6_not_if.man", 7),
+        ("b17r38/I7_compare_chain.man", 2),
+        ("b17r38/I8_while_if_accum.man", 33),
+        ("b17r38/I9_deep_chain.man", 55),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：if/else-if 链运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B17_BATCH126_IF_CHAIN cases={} opt_levels=4", cases.len());
+}

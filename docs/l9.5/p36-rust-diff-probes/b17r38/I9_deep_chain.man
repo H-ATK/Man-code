@@ -1,0 +1,22 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let x: i64 = 5i64
+    let mut r: i64 = 0i64
+    if x == 1i64 {
+        r = 1i64
+    } else if x == 2i64 {
+        r = 2i64
+    } else if x == 3i64 {
+        r = 3i64
+    } else if x == 4i64 {
+        r = 4i64
+    } else if x == 5i64 {
+        r = 55i64
+    } else {
+        r = 0i64
+    }
+    return r
+}

@@ -159,6 +159,19 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-490（B17-R38，GAP-25/GL-11j 批 126：if/else-if 链 + 嵌套条件 + 短路布尔 4 O 级；B17 38/40）
+- **报告** `docs/l9.5/b17-r38-if-chain-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r38/`（9 `.man` + README）；新 `miscompile_probes::b17_r38_if_chain_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：I1 else-if 链→3；I2 else 单分支→2；I3 嵌套 if→3；I4 短路守卫 `i<2 && v[i as usize]>0`（i=5 越界下标不求值→不 trap）→9；I5 grade 链在循环→6；I6 `!ok`→7；I7 比较链→2；I8 while+if/else 累加→33；I9 5 层链→55。另验 `a>0 && (b==0 || c==1)` → 5。
+- **可用**：`if/else if/else` 语句链（**赋值 + 末尾 `return` 形式**）；嵌套 if；`&&`/`||` **短路**（越界下标不被求值 → 不 trap）；`!ok`；比较链；while 内 if/else；5 层 else-if。
+- **旧已知限制（B13/B15 已录）**：**`if/else if/else` 各分支直接 `return` → E-MISSING-RETURN**（「函数 main 声明了返回类型，但没有 return」；须改赋值+末尾 return；检查保守、非错编译）。
+- **矩阵**：JSON `summary.r197` + MD `批 126`；行数 129 不变；`miscompile_probes` 142→**143/143**；tests 2068→**2069**；evidence OK（131/2073/6/2067/2069）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 00:15:45–00:17:42）**：无新完成结果——B17 success 26 轮（R1、R3、R5–R10、R11-att2、R12-att2、R13–R22、R23–R28）；att1 failure 保留：R11 manc audit P-18、R12 QEMU choco、R22 lanc cli ETXTBSY（att2 success）；in_progress R29 `29ab6d0f`（52328803766；23:35 起 ~42min）、R30 `d02539e2`（52329373808）、R31 `644de459`（52329864755）、R32 `e4f2c1e1`（52330426802）、R33 `0b28e5a9`（52331057272）、R34 `2e1356b9`（52331586934）、R35 `c2f4d960`（52333617145；P-462 修复）、R36 `edcb1681`（52334072503）、R37 `69d99147`（52334621999）；B17-R38 queued；B17-R4 无独立 run。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/38；不称 clean。
+- 状态：**B17 38/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ P-462（D429 P1 codegen bug）**：B17-R35 已修 l-mir + V1–V7 回归（`c2f4d960`）；**FIXED-待独立复核**；未关 IR-83、未 waiver；全量门未跑。
+- 下一步：等 Lead/独立复核确认 P-462 修复；回填 CI（B17-R29–R38）；锁窗口全量门；GL-11j 批 127+；SL-2；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r38/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r38-if-chain-opt-levels-2026-12-29.md`、B17 台账 R38、P-490、21 §725。
+
 ## P-489（B17-R37，GAP-25/GL-11j 批 125：整数 match 分派 4 O 级；B17 37/40）
 - **报告** `docs/l9.5/b17-r37-match-dispatch-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r37/`（9 `.man` + README）；新 `miscompile_probes::b17_r37_match_dispatch_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：M1 `match 2`→30；M2 `match -1`→7；M3 1..=15 取模分派→53；M4 10 臂→8；M5 `match x*2`→2；M6 `_` 兜底→42；M7 bool match（带 `_`）→11；M8 函数内 match 循环→132；M9 嵌套 match→3。
