@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 完成/自停（2026-12-27；新批）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R39 收尾审计（docs-only）；**R40 终稿/自停（`b13-final-2026-12-27.md`）**；borrow 179；探针 b13r1–b13r31；**B9 40/40、clean 36/40（D355）**；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；**CI：29 轮 4/4（R1–R33；R9 att2=P-18）；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）**；**B13 0 clean（锁全期 busy；全量门未跑；不宣称 clean）**；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED（F1）；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**自停**；未完成/交接见终稿 §4/§6；⚠AGENTS 22,997B>14KB/HANDOFF 73KB>8KB 待 Lead。",
-  "updated_at": "2026-12-28T22:06:00+08:00",
+  "updated_at": "2026-12-28T22:08:00+08:00",
   "tests": 2035,
   "commit": "B17-R4（GL-11j 批 93 String 字段方法 4 O；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -430,16 +430,17 @@
     "after_b17": "verify B17 final; dispatch fresh DSH subagent (deepseek-official; connectors not installed/disabled; no cost) for B18 R1-R40; prevent dual writer: mainline stops after B17 40/40; Lead coordinates; new AI reads AGENTS/HANDOFF/19/B17 ledgers; continuous; no paid; no release",
     "goal": "goal-af1efcc3 active max 100",
     "brief": "docs/l9.5/b18-handoff-brief-2026-12-29.md (prepared; not dispatched; B17 2/40 at 21:57)",
-    "watching": "AUTO: schedule schedule-85a871a4 every 30 min from 22:30 (COUNT=16; until ~06:00); silent until B17 40/40; then verify B17 final, ensure no dual writer, dispatch DSH subagent for B18 R1-R40; delete schedule after handoff; watcher goal paused"
+    "watching": "AUTO: schedule schedule-85a871a4 every 30 min starting 00:00 (COUNT=16; until ~07:30); no checks 22:30-23:30; silent until B17 40/40; then verify B17 final, ensure no dual writer, dispatch DSH subagent for B18 R1-R40; delete schedule after handoff; watcher goal paused"
   },
   "schedule": {
     "id": "schedule-85a871a4-be7a-46c6-be09-ca4599f2126d",
-    "title": "B17 结束自动交接检查（每30分钟；用户睡眠）",
+    "title": "B17 结束自动交接检查（00:00 起每30分钟；用户睡眠）",
     "target": "this_session",
-    "rrule": "DTSTART;TZID=Asia/Shanghai:20261228T223000; FREQ=MINUTELY;INTERVAL=30;COUNT=16",
-    "next": "2026-12-28T22:30:00+08:00",
-    "until": "~2026-12-29T06:00:00+08:00",
-    "purpose": "auto-detect B17 40/40 and dispatch B18 new AI without user message; silent unless ready"
+    "rrule": "DTSTART;TZID=Asia/Shanghai:20261229T000000; FREQ=MINUTELY;INTERVAL=30;COUNT=16",
+    "next": "2026-12-29T00:00:00+08:00",
+    "until": "~2026-12-29T07:30:00+08:00",
+    "purpose": "auto-detect B17 40/40 and dispatch B18 new AI without user message; starts 00:00; silent unless ready"
   },
-  "d427": "User 22:05: check every 30 min; schedule-85a871a4 updated to DTSTART 22:30, INTERVAL=30, COUNT=16 (until ~06:00); silent until B17 40/40; then verify/dispatch B18; watcher goal paused; B17 4/40; D398 pending; no paid; no release"
+  "d427": "User 22:05: check every 30 min; schedule-85a871a4 updated to DTSTART 22:30, INTERVAL=30, COUNT=16 (until ~06:00); silent until B17 40/40; then verify/dispatch B18; watcher goal paused; B17 4/40; D398 pending; no paid; no release",
+  "d428": "User 22:07: start checking at 00:00; schedule-85a871a4 updated DTSTART 2026-12-29T00:00 Asia/Shanghai, INTERVAL=30, COUNT=16 (until ~07:30); no 22:30-23:30 checks; silent until B17 40/40 then verify/dispatch B18; B17 4/40; D398 pending; no paid; no release"
 }
