@@ -1,0 +1,40 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let words: [&str; 3] = ["cat", "car", "dog"]
+    let mut first: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut nxt: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut cd: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut term: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut nodes: i64 = 0i64
+    let mut wi: usize = 0usize
+    while wi < 3usize {
+        let mut s: String = string_from(words[wi])
+        let mut cur: usize = 0usize
+        while string_len(s) > 0usize {
+            let c: i64 = string_remove(s, 0usize) as i64
+            let mut p: i64 = first[cur]
+            let mut found: i64 = 0i64
+            while p != 0i64 {
+                if cd[p as usize] == c {
+                    found = p
+                    break
+                }
+                p = nxt[p as usize]
+            }
+            if found == 0i64 {
+                nodes = nodes + 1i64
+                cd[nodes as usize] = c
+                nxt[nodes as usize] = first[cur]
+                first[cur] = nodes
+                found = nodes
+            }
+            cur = found as usize
+        }
+        term[cur] = 1i64
+        wi = wi + 1usize
+    }
+    return nodes * 10i64 + 3i64
+}

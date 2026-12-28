@@ -1,0 +1,69 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let words: [&str; 4] = ["cat", "car", "dog", "do"]
+    let qs: [&str; 4] = ["cat", "can", "do", "dog"]
+    let mut first: [i64; 32] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut nxt: [i64; 32] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut cd: [i64; 32] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut term: [i64; 32] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut nodes: i64 = 0i64
+    let mut wi: usize = 0usize
+    while wi < 4usize {
+        let mut s: String = string_from(words[wi])
+        let mut cur: usize = 0usize
+        while string_len(s) > 0usize {
+            let c: i64 = string_remove(s, 0usize) as i64
+            let mut p: i64 = first[cur]
+            let mut found: i64 = 0i64
+            while p != 0i64 {
+                if cd[p as usize] == c {
+                    found = p
+                    break
+                }
+                p = nxt[p as usize]
+            }
+            if found == 0i64 {
+                nodes = nodes + 1i64
+                cd[nodes as usize] = c
+                nxt[nodes as usize] = first[cur]
+                first[cur] = nodes
+                found = nodes
+            }
+            cur = found as usize
+        }
+        term[cur] = 1i64
+        wi = wi + 1usize
+    }
+    let mut foundn: i64 = 0i64
+    let mut qi: usize = 0usize
+    while qi < 4usize {
+        let mut s: String = string_from(qs[qi])
+        let mut cur: usize = 0usize
+        let mut ok: i64 = 1i64
+        while string_len(s) > 0usize {
+            let c: i64 = string_remove(s, 0usize) as i64
+            let mut p: i64 = first[cur]
+            let mut f: i64 = 0i64
+            while p != 0i64 {
+                if cd[p as usize] == c {
+                    f = p
+                    break
+                }
+                p = nxt[p as usize]
+            }
+            if f == 0i64 {
+                ok = 0i64
+                break
+            }
+            cur = f as usize
+        }
+        if ok == 1i64 && term[cur] == 1i64 {
+            foundn = foundn + 1i64
+        }
+        qi = qi + 1usize
+    }
+    return foundn * 10i64 + 4i64
+}

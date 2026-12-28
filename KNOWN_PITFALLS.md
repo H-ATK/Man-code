@@ -1075,6 +1075,17 @@
 - **B20 进度**：**B20 6/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r6/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r6-monotonic-stack-queue-opt-levels-2026-12-29.md`、B20 台账 R6、P-578、21 §813。
 
+## P-579（B20-R7，GAP-25/GL-11j 批 212：字典树 Trie（插入查询/前缀计数/最长公共前缀/节点数/单词拆分/二进制异或/删除/字典序/最小前缀替换） 4 O 级；B20 7/40）
+- **报告** `docs/l9.5/b20-r7-trie-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b20r7/`（9 `.man` + README）；新 `miscompile_probes::b20_r7_trie_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→34；T2→73；T3→23；T4→73；T5→23；T6→28；T7→21；T8→184；T9→39。
+- **可用**：手写 Trie：`first/nxt/cd/term` 兄弟链表（`nodes=0` 为根、0 为无子）；`string_from` + `string_remove(s,0)` + `char as i64` 正向取字符；逐字符查子节点；前缀计数 DFS `count_sub`；`str_eq(&s[i..i+1],...)` 求 LCP；Trie+DP 单词拆分；5 位二进制 Trie 求最大异或（`c0/c1`）；删除=清 `term`；字典序 DFS（a/b/c 三字母 `ch[node*3+c]`）；最小前缀替换（沿 Trie 找首个 terminal）
+- **注意**：单词短（≤7 字符）、节点 ≤32；字母表小写；未测 Unicode/UTF-8 多字节；未测压缩 Trie/大量词；二进制 Trie 仅 5 位（数值 <32）；删除未剪枝；T9 仅 3 个 root；输入写死
+- **矩阵**：JSON `summary.r283` + MD `批 212`；行数 129 不变；`miscompile_probes` **229/229**（228→229）；tests 2154→**2155**；evidence OK（131/2159/6/2153/2155）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 06:03–06:03）**：**B20**：in_progress/queued R1–R7；**B19**：success 38 轮（R1–R36、R38–R39）；failure R37（保留）；R40 skip；**B18**：success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B20 不重开 P0/IR。
+- **B20 进度**：**B20 7/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r7/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r7-trie-opt-levels-2026-12-29.md`、B20 台账 R7、P-579、21 §814。
+
 ## P-572（B19-R40 终稿，2026-12-29：**B19 40/40 收口**；GL-11j 批 167–205；停手报 Lead、不自行开 B20）
 - **终稿** `docs/l9.5/b19-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b19.md`（R1–R40）。
 - **B19 实绩**：R1–R40（39 批测轮 批 167–205 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b19r1–b19r39）；`miscompile_probes` 183→**222/222**（+39 个 b19 `#[test]`）；tests 2109→**2148**；矩阵 summary 202→276（r238–r276）/MD 批 149→205、行 129 不变；evidence 131/2152/6/2146/2148；P-533…P-571 + P-572；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。

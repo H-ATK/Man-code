@@ -1,0 +1,44 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn dfs(ch: &[i64], term: &[i64], node: usize, depth: i64, cnt: &mut i64, wsum: &mut i64) {
+    if term[node] == 1i64 {
+        *cnt = *cnt + 1i64
+        *wsum = *wsum + (*cnt) * depth
+    }
+    let mut c: usize = 0usize
+    while c < 3usize {
+        let nx: i64 = ch[node * 3usize + c]
+        if nx != 0i64 {
+            dfs(ch, term, nx as usize, depth + 1i64, cnt, wsum)
+        }
+        c = c + 1usize
+    }
+}
+fn main() i64 {
+    let words: [&str; 4] = ["abc", "ab", "ac", "b"]
+    let mut ch: [i64; 48] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut term: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut nodes: i64 = 0i64
+    let mut wi: usize = 0usize
+    while wi < 4usize {
+        let mut s: String = string_from(words[wi])
+        let mut cur: usize = 0usize
+        while string_len(s) > 0usize {
+            let c: i64 = (string_remove(s, 0usize) as i64) - 97i64
+            let idx: usize = cur * 3usize + (c as usize)
+            if ch[idx] == 0i64 {
+                nodes = nodes + 1i64
+                ch[idx] = nodes
+            }
+            cur = ch[idx] as usize
+        }
+        term[cur] = 1i64
+        wi = wi + 1usize
+    }
+    let mut cnt: i64 = 0i64
+    let mut wsum: i64 = 0i64
+    dfs(&ch, &term, 0usize, 0i64, &mut cnt, &mut wsum)
+    return (wsum * 10i64 + cnt) % 256i64
+}

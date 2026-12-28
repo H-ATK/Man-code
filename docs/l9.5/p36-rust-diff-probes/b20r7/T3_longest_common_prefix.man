@@ -1,0 +1,27 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let words: [&str; 3] = ["flower", "flow", "flight"]
+    let s0: String = string_from(words[0])
+    let s1: String = string_from(words[1])
+    let s2: String = string_from(words[2])
+    let n0: usize = string_len(s0)
+    let n1: usize = string_len(s1)
+    let n2: usize = string_len(s2)
+    let mut i: usize = 0usize
+    let mut lcp: usize = 0usize
+    let mut stop: i64 = 0i64
+    while i < n0 && stop == 0i64 {
+        if i >= n1 || i >= n2 {
+            stop = 1i64
+        } else if str_eq(&s0[i..i + 1usize], &s1[i..i + 1usize]) && str_eq(&s0[i..i + 1usize], &s2[i..i + 1usize]) {
+            lcp = lcp + 1usize
+        } else {
+            stop = 1i64
+        }
+        i = i + 1usize
+    }
+    return (lcp as i64) * 10i64 + 3i64
+}

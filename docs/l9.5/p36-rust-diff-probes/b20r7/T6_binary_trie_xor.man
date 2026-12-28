@@ -1,0 +1,66 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let nums: [i64; 6] = [3i64, 10i64, 5i64, 25i64, 2i64, 8i64]
+    let mut c0: [i64; 40] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut c1: [i64; 40] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut nodes: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 6usize {
+        let x: i64 = nums[i]
+        let mut node: usize = 0usize
+        let mut b: i64 = 4i64
+        while b >= 0i64 {
+            let bit: i64 = (x >> b) & 1i64
+            if bit == 0i64 {
+                if c0[node] == 0i64 {
+                    nodes = nodes + 1i64
+                    c0[node] = nodes
+                }
+                node = c0[node] as usize
+            } else {
+                if c1[node] == 0i64 {
+                    nodes = nodes + 1i64
+                    c1[node] = nodes
+                }
+                node = c1[node] as usize
+            }
+            b = b - 1i64
+        }
+        i = i + 1usize
+    }
+    let mut best: i64 = 0i64
+    i = 0usize
+    while i < 6usize {
+        let x: i64 = nums[i]
+        let mut node: usize = 0usize
+        let mut cur: i64 = 0i64
+        let mut b: i64 = 4i64
+        while b >= 0i64 {
+            let bit: i64 = (x >> b) & 1i64
+            if bit == 0i64 {
+                if c1[node] != 0i64 {
+                    cur = cur + (1i64 << b)
+                    node = c1[node] as usize
+                } else {
+                    node = c0[node] as usize
+                }
+            } else {
+                if c0[node] != 0i64 {
+                    cur = cur + (1i64 << b)
+                    node = c0[node] as usize
+                } else {
+                    node = c1[node] as usize
+                }
+            }
+            b = b - 1i64
+        }
+        if cur > best {
+            best = cur
+        }
+        i = i + 1usize
+    }
+    return best
+}

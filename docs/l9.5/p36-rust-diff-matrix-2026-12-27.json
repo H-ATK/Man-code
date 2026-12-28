@@ -1218,6 +1218,10 @@
     "r282": [
       "**B20-R6（R282；GAP-25/GL-11j 批 211：单调栈与单调队列（下一个更大/每日温度/最大矩形/滑动窗口最大/去 k 位/接雨水/下一个更小/股票跨度/子数组最小和））**：M1→103；M2→106；M3→10；M4→29；M5→134；M6→6；M7→64；M8→16；M9→17（9 形×4 O 级、stderr 空）；记录：数组当栈 `st: [i64; N]` + `top: usize`（`st[top-1]` 取栈顶）；单调递减栈求 next greater / 每日温度 / 最大矩形；单调递增栈去 k 位；单调队列 `dq + head/tail` 滑窗最大；左右前缀最大夹逼接雨水；股票跨度（`while sp[top]<=cur` pop）；子数组最小值贡献（prev strictly smaller + next smaller-or-equal 双栈）；限制：n=4–12；值小；未测大 n/性能；最大矩形只用高度 2–6；未测环形数组；未测 k 大于位数；未测重复元素的全部边界；输入写死",
       "新 `miscompile_probes::b20_r6_monotonic_stack_queue_opt_levels`；`miscompile_probes` 227→**228/228**；探针 `b20r6/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2153→**2154**；矩阵 129 行不变"
+    ],
+    "r283": [
+      "**B20-R7（R283；GAP-25/GL-11j 批 212：字典树 Trie（插入查询/前缀计数/最长公共前缀/节点数/单词拆分/二进制异或/删除/字典序/最小前缀替换））**：T1→34；T2→73；T3→23；T4→73；T5→23；T6→28；T7→21；T8→184；T9→39（9 形×4 O 级、stderr 空）；记录：手写 Trie：`first/nxt/cd/term` 兄弟链表（`nodes=0` 为根、0 为无子）；`string_from` + `string_remove(s,0)` + `char as i64` 正向取字符；逐字符查子节点；前缀计数 DFS `count_sub`；`str_eq(&s[i..i+1],...)` 求 LCP；Trie+DP 单词拆分；5 位二进制 Trie 求最大异或（`c0/c1`）；删除=清 `term`；字典序 DFS（a/b/c 三字母 `ch[node*3+c]`）；最小前缀替换（沿 Trie 找首个 terminal）；限制：单词短（≤7 字符）、节点 ≤32；字母表小写；未测 Unicode/UTF-8 多字节；未测压缩 Trie/大量词；二进制 Trie 仅 5 位（数值 <32）；删除未剪枝；T9 仅 3 个 root；输入写死",
+      "新 `miscompile_probes::b20_r7_trie_opt_levels`；`miscompile_probes` 228→**229/229**；探针 `b20r7/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2154→**2155**；矩阵 129 行不变"
     ]
   },
   "rows": [

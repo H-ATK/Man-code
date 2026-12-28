@@ -9501,3 +9501,37 @@ fn b20_r6_monotonic_stack_queue_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R7（B20 第七轮；GAP-25/GL-11j 错编译检测体系化（批 212；字典树 Trie（插入查询/前缀计数/最长公共前缀/节点数/单词拆分/二进制异或/删除/字典序/最小前缀替换） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r7；exit code=返回值低 8 位）：
+/// T1 `Trie 插入 cat/car/dog/do，查询 cat/can/do/dog → 命中 3/4 → 34`→**34**；T2 `Trie 前缀计数 apple/app/apricot/banana/band/bandit：app=2 ban=3 band=2 x=0 → 和 7、命中 3 → 73`→**73**；T3 `最长公共前缀 [flower,flow,flight] → "fl" 长 2、3 词 → 23`→**23**；T4 `Trie 插入 cat/car/dog → 非根节点 7（含根 8）、单词 3 → 73`→**73**；T5 `Trie/DP 单词拆分 "applepenapple" + [apple,pen] → 可拆（dp[13]=1）、长 13 → 23`→**23**；T6 `5 位二进制 Trie 最大异或 [3,10,5,25,2,8] → 5^25=28`→**28**；T7 `Trie 插入 cat/car/dog 后删除 car：命中 2/3、删除成功 1 → 21`→**21**；T8 `Trie 字典序 DFS [abc,ab,ac,b] → ab,abc,ac,b；加权和 18、4 词 → 184`→**184**；T9 `Trie 最小前缀替换 roots cat/bat/rat：7 词中替换 3 个（cattle→cat、rattled→rat、battery→bat），前缀长和 9 → 39`→**39**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r7_trie_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r7/T1_insert_query.man", 34),
+        ("b20r7/T2_prefix_count.man", 73),
+        ("b20r7/T3_longest_common_prefix.man", 23),
+        ("b20r7/T4_node_count.man", 73),
+        ("b20r7/T5_word_break.man", 23),
+        ("b20r7/T6_binary_trie_xor.man", 28),
+        ("b20r7/T7_delete.man", 21),
+        ("b20r7/T8_lexicographic.man", 184),
+        ("b20r7/T9_min_prefix_replace.man", 39),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：字典树 Trie运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B20_BATCH212_TRIE cases={} opt_levels=4", cases.len());
+}

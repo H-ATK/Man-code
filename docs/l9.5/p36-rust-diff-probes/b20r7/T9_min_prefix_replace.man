@@ -1,0 +1,76 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let roots: [&str; 3] = ["cat", "bat", "rat"]
+    let words: [&str; 7] = ["the", "cattle", "was", "rattled", "by", "the", "battery"]
+    let mut first: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut nxt: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut cd: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut term: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut nodes: i64 = 0i64
+    let mut wi: usize = 0usize
+    while wi < 3usize {
+        let mut s: String = string_from(roots[wi])
+        let mut cur: usize = 0usize
+        while string_len(s) > 0usize {
+            let c: i64 = string_remove(s, 0usize) as i64
+            let mut p: i64 = first[cur]
+            let mut found: i64 = 0i64
+            while p != 0i64 {
+                if cd[p as usize] == c {
+                    found = p
+                    break
+                }
+                p = nxt[p as usize]
+            }
+            if found == 0i64 {
+                nodes = nodes + 1i64
+                cd[nodes as usize] = c
+                nxt[nodes as usize] = first[cur]
+                first[cur] = nodes
+                found = nodes
+            }
+            cur = found as usize
+        }
+        term[cur] = 1i64
+        wi = wi + 1usize
+    }
+    let mut replaced: i64 = 0i64
+    let mut plen: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 7usize {
+        let mut s: String = string_from(words[i])
+        let mut node: usize = 0usize
+        let mut depth: i64 = 0i64
+        let mut hit: i64 = 0i64
+        while string_len(s) > 0usize && hit == 0i64 {
+            let c: i64 = string_remove(s, 0usize) as i64
+            let mut p: i64 = first[node]
+            let mut f: i64 = 0i64
+            while p != 0i64 {
+                if cd[p as usize] == c {
+                    f = p
+                    break
+                }
+                p = nxt[p as usize]
+            }
+            if f == 0i64 {
+                break
+            }
+            depth = depth + 1i64
+            if term[f as usize] == 1i64 {
+                hit = depth
+            } else {
+                node = f as usize
+            }
+        }
+        if hit > 0i64 {
+            replaced = replaced + 1i64
+            plen = plen + hit
+        }
+        i = i + 1usize
+    }
+    return replaced * 10i64 + plen
+}
