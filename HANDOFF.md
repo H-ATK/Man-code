@@ -1,3 +1,5 @@
+> **▶ 用户 22:03（D426）：“我半夜睡觉没法给你发消息。。”→ 已设自动交接检查**：`schedule-85a871a4…` 每 15 分钟（22:20 起，COUNT=24，至约 04:05；target=this_session；**不是逐轮巡检**）；**B17 未 40/40 时静默不派**；**到 40/40/终稿→核终稿→确认主线停手/无双写→立刻派 DSH subagent 开 B18 R1–R40→删定时任务**。watcher goal 仍 paused（模型不能 resume）；无需你发消息。
+
 > **▶ 用户 2026-12-29 22:0x（D425）：“你不用每轮都盯着。等他结束后再派新的ai接手。”** Lead 停止逐轮巡检/状态播报；watcher goal `goal-af1efcc3…` **paused/disarmed**；B17 继续由主线推（22:02 3/40）；**B17 40/40 结束后**再核终稿并派新 AI 接 B18 40 轮（简报已备 `docs/l9.5/b18-handoff-brief-2026-12-29.md`）；D423 防双写不变。
 
 > **▶ 用户 2026-12-29 21:53（D423）**：**B17 40/40 收口后主线停手、不自动开 B18；Lead 在 B17 终稿后立刻派新 AI（DSH subagent；deepseek-official；连接器未启用/不付费）开 B18 40 轮，接续 B17 进度。** 当前 B17 1/40（`b6ad95f6`）；B16 6/40 暂停；B15 40/40 收口。Lead 新 goal `goal-af1efcc3…` active（监控；不自行 complete；不提前换人）；防止双写；无付费。
@@ -18,7 +20,7 @@
 - **CI**：**R1–R33 success**（R9 att2 success；att1 P-18 仅“偶发候选”、att1 保留，不写已确认 flaky）；**R34 `1ab156fb` `52133601110`、R36 `49d3c6a8` `52134385792` in_progress**；**R35 `62b64c5a` `52133979373` att1 Windows infra failure 保留**（choco QEMU 下载 404→QEMU not found；tests skipped；非代码回归；另 3 job success）；**Lead 决定：公开仓免费 rerun failed job 一次**；若仍 403 → 记 infra/ENV 保留，不改代码、不称 clean。
 - **B13 clean 0/40 保留**（全期锁 busy、全量门未逐轮跑；**终稿全量门 PASS 仅终稿门证据，不追溯 clean**）。**task-166 `770cf09d` 已验收（D410）**：`scripts\check.cmd` **GATE_EXIT=0 / 901s / QUALITY GATE PASSED**（跑点 `265f0e83` = 5697b1ba + docs/state；crates/tests diff 空）；contract-all 0 fail/1 warn `binary_stale`/5 info；contract-bi 0/0/2；manual-qemu 8/8；H1 fuzz 1/1；lock 已释放。R34/R36 att1 success；**R35 att1 infra failure 保留 + 免费 rerun att2 success**；R1–R36 产品轮 CI 全成功（R9/R35 用 att2）。
 - **task-173 `e1a6045e` 已验收（D422）**：B14 R1–R8 探针 34/34；CI R1–R4 4/4、R8 windows in_progress；R5–R7 spikes 条件通过；**无全量门→B14 clean 0/8 未证**；cargo 在跑（可能门）。
-- **task-174 `151fd5a0` 已验收（D421）**：B14 R1–R8 独立审计（34/34；无新 FN/P0/IR；0 过度声明）；M1 就绪=**可启动实现（条件通过；非证明/验收/安全；SpinLock/Once 未实现；M1 仅非竞争）**；CI R1–R4 4/4、R8 in_progress；B14 clean 0/8 未证；task-173 verify 进行中。
+- **task-174 `151fd5a0` 已验收（D421）**：B14 R1–R8 独立审计 34/34；M1 就绪=可启动实现（条件通过）；clean 0/8 未证。
 - **task-170 `2b2f8cac` 已验收（D420）**：Ubuntu strict air-gap=ENV/未完成；Debian12 ENV；锁释放。
 - **task-172 `43b05c4b` 已验收（D418）**：D398 证据/选项独立复核；**建议 Option A 精确边界**（lanc 无 glibc；完整工具链≥2.38；Ubuntu/Fedora/Rocky10.3 支持带限定；Rocky9.9/RHEL9 整体不支持；旧 glibc LLVM 后置）；**D412 收紧**：完整工具链=LLVM/doctor/--check 通过、`--run` ENV；RHEL9 未单测；Rocky10 glibc≥2.39 未实测；**D398 仍待你四问**；GL-01/GL-10 未关。
 - **task-171 `94959683` 已验收（D417）**：GL-01 Rocky10.3 当前 PASS；Rocky9.9 不支持；D398 待用户。
