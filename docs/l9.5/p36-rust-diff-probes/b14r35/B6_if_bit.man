@@ -1,0 +1,11 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let flags: u64 = 10u64
+    if (flags & 2u64) != 0u64 {
+        return 7i64
+    }
+    return 0i64
+}

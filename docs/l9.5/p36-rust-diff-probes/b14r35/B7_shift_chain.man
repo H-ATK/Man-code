@@ -1,0 +1,8 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let x: u64 = (1u64 << 40u64) >> 33u64
+    return ((x >> 5u64) as i64) + 64i64
+}

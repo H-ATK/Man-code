@@ -1,0 +1,8 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let x: u64 = 0x1234u64 >> 4u64
+    return (x & 0xFFu64) as i64
+}
