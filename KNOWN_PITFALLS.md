@@ -159,7 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-443（B15-R36，**文档更正**：R35 所记「CI Windows Tests 挂起 >2.5h」系**时间基准误读**，已撤回；实际正常 in_progress（1–31 分钟；基线 20–27min）；无挂起证据；att1 `QEMU not found` failure 保留；B15 36/40）
+- **更正**：B15-R35 的 P-442 / R35 报告 §2 / 21 §677 / R35 台账 / 17/三环 / AGENTS / HANDOFF / manifest 曾写「Windows `Tests` 步骤 >2.5h 挂起、runner 环境退化」。**撤回**。根因：把实际时钟 **21:03–21:13 本地（12:52–13:13Z）**当成 23:50–00:00，导致把 12:42–13:12Z 启动的 run 误算成 >2.5h。实测 `datetime.now()`：**21:13:20 本地 = 13:13:20Z**；各 run 仅启动 1–31 分钟；基线 R20–R24 Windows job 20–27 分钟（R24：QEMU 7min、Tests 9min、整 job 22min）→ 正常 in_progress。R27 att2 QEMU 步骤 21:07:44 本地起 → 查询时 ~6 分钟，正常。
+- **仍成立**：B15-R25/R26/R27 att1 failure：Windows job step「LLVM 23.1.7 + QEMU (Windows test oracle)」→ annotation `QEMU not found at C:\Program Files\qemu after choco install`（三 Linux job success；非代码）；已 rerun → att2；att1 failure 保留、不追溯、不称成功；B15-R23/R24/R20 success。
+- **撤回表述**：「>2.5h 挂起」「Windows runner 环境退化」「Tests 卡死」；`timeout-minutes` 仅作为一般 CI 加固备选（**本轮未改 CI 工作流**，仍无 timeout）。
+- **新增读数规则**：CI 判断前先打印本地+UTC 当前时间，并与 run 的 `created_at/updated_at`、job/step `started_at` 同基准比较；不凭对话历史/假设推断当前时刻。
+- **B15-R36 = docs-only 更正轮**（无测试增量；tests 2023；miscompile 97/97；矩阵 129；evidence 131/2027/6/2021/2023；clippy 0；contract-bi PASS；borrow 179；R-12 11/11；BI `58cd568f…`）。
+- **CI 未变**：R25/R26/R27 att2、R27/R29、B15-R28–R35 in_progress（正常等待）；**无新回填、不称成功**；R37/R40/B15-R1/R6/R10/R22 skip；B13 终稿产品轮 32/32（R9/R35 att2）。
+- 状态：**B15 36/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；不称 clean；锁 busy 全量门未跑。
+- **位置/证据**：`docs/l9.5/b15-r36-ci-observation-correction-2026-12-29.md`、R35 报告 §2 更正、P-442 注、21 §677 更正、B15 台账 R36、17/三环 R36。
+
 ## P-442（B15-R35，GAP-25/GL-11j 批 81：循环 + match 4 O 级；测试/探针轮；**⚠ CI Windows runner `Tests` 步骤异常挂起（>2.5h；基线 9min）**；B15 35/40；未关闭 GL-04c）
+- **【B15-R36 更正：非挂起】** 本条「>2.5h 挂起 / runner 环境退化」系**时间基准误读，已撤回**；实际正常 in_progress（1–31 分钟；基线 20–27min）；详见 **P-443** 与 `b15-r36-ci-observation-correction-2026-12-29.md`。att1 `QEMU not found` failure 结论仍成立。
 - **报告** `docs/l9.5/b15-r35-loop-match-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r35/`（9 `.man` + README）；新 `miscompile_probes::b15_r35_loop_match_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：L1 整数状态机→10；L2 for match→18；L3 循环 Option→22；L4 break+match→4；L5 match+continue→6；L6 递减 while→30；L7 enum 状态机→3；L8 bool match→22；L9 嵌套循环 match→13。
 - **可用**：`state = match state` 整数状态机；`c = match c` enum 状态机（返回 enum）；for/while 内 match/`break`/`continue`；循环内 `Option` 构造与 match；递减 while；bool match（带 `_`）；嵌套循环 match。

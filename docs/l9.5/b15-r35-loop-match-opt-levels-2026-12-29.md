@@ -18,7 +18,9 @@
 - **可用**：`state = match state {…}` 整数状态机；`c = match c {…}` **enum 状态机（返回 enum）**；for/while 内 match/`break`/`continue`；循环内 `Option` 构造与 match；递减 while；bool match（带 `_`）；嵌套循环 match。
 - **矩阵**：JSON `summary.r152` + MD `批 81`；**行数 129 不变**；**`miscompile_probes` 96→97/97**（新测试通过）；tests 2022→**2023**；evidence OK（**131/2027/6/2021/2023**）；clippy **0**；contract-bi **PASS**（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
 
-## 2. ⚠ CI 异常挂起调查（本轮，B15-R35）
+## 2. ⚠ CI 观察（**B15-R36 更正：非挂起；原「>2.5h 挂起」系时间基准误读，撤回**）
+
+> **【B15-R36 更正】** 原记「Windows `Tests` 步骤 >2.5h 未完成 / 挂起 / runner 环境退化」**错误**：当时实际时钟为 Asia/Shanghai **21:03–21:13**（UTC 13:03–13:13），被误当 23:50–00:00。各 run 于 12:42–13:12Z（20:42–21:12 本地）启动，查询 13:13Z（21:13 本地）仅 **1–31 分钟**；基线 Windows job 20–27 分钟 → **正常 in_progress，无挂起证据**。att1 `QEMU not found` failure 结论仍成立。详见 `b15-r36-ci-observation-correction-2026-12-29.md` / P-443。以下原调查仅作误判留档：
 - **现象**：自 ~**12:52Z（20:52 本地）**起，Windows job 的 **`Tests` 步骤长时间 in_progress**：B15-R25 att2（`1b384509`；job 161735305194；`Tests` started 13:00:25Z）、B15-R26 att2（`31711dcc`；161738107233；13:01:53Z）、B15-R28 `83a5691f`（161740306973；13:03:54Z）…… 至 16:00Z 查询时已 **~2h50m 未完成**。
 - **基线**：B15-R24 `fa0605b9`（161727874366）Windows job：QEMU 步骤 12:29:25Z→12:36:32Z（7min）、**Tests 12:37:05Z→12:45:58Z（9min）**，整 job 22min；再早 R20–R24 均 20–27min。→ 现 **>2.5h 为异常**（非正常慢）。
 - **另一证据（QEMU 安装层）**：B15-R27 att2（`6799493c`；161748721575）**卡在 step「LLVM 23.1.7 + QEMU (Windows test oracle)」**（13:07:44Z 起 in_progress 数小时）；其 att1 同一步**失败**（`QEMU not found at C:\Program Files\qemu after choco install`）。→ **choco/QEMU 安装与 Windows runner 测试环境疑似退化（挂起/失败交替）**；B15-R25/R26/R27 att1 的失败同因。
