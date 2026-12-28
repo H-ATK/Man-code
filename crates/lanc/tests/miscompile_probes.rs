@@ -8650,3 +8650,40 @@ fn b19_r22_encoding_checksums_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R23（B19 第二十三轮；GAP-25/GL-11j 错编译检测体系化（批 189；解析器与表达式求值（双栈 +−*/ 与括号/嵌套括号/CSV 求和/CSV 最值/kv 求和/json-lite/参数求和/词法计数） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r23；exit code=返回值低 8 位）：
+/// X1 `双栈表达式 "12+3*4" → 24（乘法优先）`→**24**；X2 `双栈表达式 "2*(3+4)" → 14`→**14**；X3 `双栈表达式 "(1+2)*(3+4)-5" → 16`→**16**；X4 `CSV 求和 "1,2,3,4,5"（pop 右到左进位）→ 和 15、个数 5 → 155`→**155**；X5 `CSV 最值 "4,9,2,7,5" → 最大 9、最小 2 → 92`→**92**；X6 `kv 解析 "a=3;b=5;c=7" → 数字和 15、个数 3 → 153`→**153**；X7 `json-lite "{x:4,y:6}" → 值 4+6=10、2 字段 → 102`→**102**；X8 `参数 "--n=5 --k=3" → 数字和 8、个数 2 → 82`→**82**；X9 `词法计数 "12 + 34 * ( 5 - 2 )" → 9 token、4 数字 → 94`→**94**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r23_parsers_expression_eval_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r23/X1_eval_precedence.man", 24),
+        ("b19r23/X2_eval_parens.man", 14),
+        ("b19r23/X3_eval_nested.man", 16),
+        ("b19r23/X4_csv_sum.man", 155),
+        ("b19r23/X5_csv_max_min.man", 92),
+        ("b19r23/X6_kv_parse.man", 153),
+        ("b19r23/X7_json_lite.man", 102),
+        ("b19r23/X8_args_sum.man", 82),
+        ("b19r23/X9_tokenize_count.man", 94),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：解析器与表达式求值运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH189_PARSERS_EXPRESSION_EVAL cases={} opt_levels=4",
+        cases.len()
+    );
+}

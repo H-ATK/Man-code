@@ -1126,6 +1126,10 @@
     "r259": [
       "**B19-R22（R259；GAP-25/GL-11j 批 188：编码与校验（RLE 编码/解码/Base64 三字节/十六进制/XOR 校验和/二进制补码和/奇偶统计/ISBN-10））**：K1→36；K2→63；K3→31；K4→31；K5→11；K6→11；K7→66；K8→60；K9→228（9 形×4 O 级、stderr 空）；记录：`string_pop` 逆序扫描计数游程；配对解析（数字→char 连续 pop）；Base64 三字节 6-bit 分块 + 字母表 `&table[i..i+1]` + `string_push_str`；十六进制 `table` 高低半字节；XOR 字节校验；二进制补码和 `(256 - sum % 256) % 256`；`c as i64`/`'0' as i64` 数字转换；`x & 1`/`x >> 1` popcount；ISBN-10 权 1..10 从右累加 `% 11`；限制：ASCII/字节级（未测多字节 UTF-8）；Base64 仅 3 字节无填充；ISBN-10 不含 X 校验位；RLE 仅小写字母/单数字计数（≤9）；未测 CRC 多项式/大文件流式",
       "新 `miscompile_probes::b19_r22_encoding_checksums_opt_levels`；`miscompile_probes` 204→**205/205**；探针 `b19r22/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2130→**2131**；矩阵 129 行不变"
+    ],
+    "r260": [
+      "**B19-R23（R260；GAP-25/GL-11j 批 189：解析器与表达式求值（双栈 +−*/ 与括号/嵌套括号/CSV 求和/CSV 最值/kv 求和/json-lite/参数求和/词法计数））**：X1→24；X2→14；X3→16；X4→155；X5→92；X6→153；X7→102；X8→82；X9→94（9 形×4 O 级、stderr 空）；记录：字符 `Vec<char>`（`string_pop` 收集 + 原地反转）→ `&[char]` 参数；双栈表达式求值（`Vec<i64>` 值栈 + `Vec<char>` 运算符栈 + `prec` + `apply`；遇 `(`/`)` 弹栈）；空格跳过；数字扫描 `c as i64 - '0' as i64`；CSV/kv/参数从右到左 pop 解析（`mult` 进位）；`continue`；词法扫描计数数字 token 与符号 token；限制：表达式仅整数 + − *（无除法/一元负号/浮点）；括号配对合法输入；CSV/kv 仅数字无误；字符串字面量无引号转义；未测错误恢复/诊断/超长表达式",
+      "新 `miscompile_probes::b19_r23_parsers_expression_eval_opt_levels`；`miscompile_probes` 205→**206/206**；探针 `b19r23/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2131→**2132**；矩阵 129 行不变"
     ]
   },
   "rows": [

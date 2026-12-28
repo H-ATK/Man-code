@@ -1,0 +1,41 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("12 + 34 * ( 5 - 2 )")
+    let mut v: Vec<char> = vec_new()
+    while string_len(s) > 0usize {
+        let c: char = string_pop(s)
+        vec_push(v, c)
+    }
+    let mut l: usize = 0usize
+    let mut r: usize = vec_len(v)
+    while l + 1usize < r {
+        r = r - 1usize
+        let t: char = v[l]
+        v[l] = v[r]
+        v[r] = t
+        l = l + 1usize
+    }
+    let n: usize = vec_len(v)
+    let mut i: usize = 0usize
+    let mut toks: i64 = 0i64
+    let mut nums: i64 = 0i64
+    while i < n {
+        let c: char = v[i]
+        if c == ' ' {
+            i = i + 1usize
+        } else if c >= '0' && c <= '9' {
+            nums = nums + 1i64
+            toks = toks + 1i64
+            while i < n && v[i] >= '0' && v[i] <= '9' {
+                i = i + 1usize
+            }
+        } else {
+            toks = toks + 1i64
+            i = i + 1usize
+        }
+    }
+    return toks * 10i64 + nums
+}

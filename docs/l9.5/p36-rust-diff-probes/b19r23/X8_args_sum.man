@@ -1,0 +1,31 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("--n=5 --k=3")
+    let mut cur: i64 = 0i64
+    let mut mult: i64 = 1i64
+    let mut sum: i64 = 0i64
+    let mut cnt: i64 = 0i64
+    let mut any: bool = false
+    while string_len(s) > 0usize {
+        let c: char = string_pop(s)
+        if c >= '0' && c <= '9' {
+            cur = cur + (c as i64 - '0' as i64) * mult
+            mult = mult * 10i64
+            any = true
+        } else if any {
+            sum = sum + cur
+            cnt = cnt + 1i64
+            cur = 0i64
+            mult = 1i64
+            any = false
+        }
+    }
+    if any {
+        sum = sum + cur
+        cnt = cnt + 1i64
+    }
+    return sum * 10i64 + cnt
+}
