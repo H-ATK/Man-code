@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    x: i64,
+    y: i64
+}
+struct Outer {
+    inner: P,
+    k: i64
+}
+struct WithT {
+    t: (i64, i64)
+}
+fn main() i64 {
+    let o: Outer = Outer(P(5i64, 6i64), 7i64)
+    return o.inner.x + o.inner.y + o.k
+}

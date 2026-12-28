@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    x: i64,
+    y: i64
+}
+struct Outer {
+    inner: P,
+    k: i64
+}
+struct WithT {
+    t: (i64, i64)
+}
+fn main() i64 {
+    let mut w: WithT = WithT((2i64, 3i64))
+    w.t.0 = w.t.0 + 10i64
+    return w.t.0 + w.t.1
+}

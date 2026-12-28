@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    x: i64,
+    y: i64
+}
+struct Outer {
+    inner: P,
+    k: i64
+}
+struct WithT {
+    t: (i64, i64)
+}
+fn main() i64 {
+    let a: [(i64, i64); 2] = [(1i64, 2i64), (3i64, 4i64)]
+    return a[0usize].0 + a[0usize].1 + a[1usize].0 + a[1usize].1
+}

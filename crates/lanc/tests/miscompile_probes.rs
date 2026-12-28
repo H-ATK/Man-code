@@ -3751,3 +3751,42 @@ fn b15_r17_enum_methods_opt_levels() {
         cases.len()
     );
 }
+
+/// B15-R18（B15 第十八轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 65；嵌套元组/结构体组合 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r18；exit code=返回值低 8 位）：
+/// T1 嵌套元组解构→**6**；T2 struct 含元组→**5**；T3 元组含 struct→**9**；T4 嵌套 struct→**18**；T5 3 元组→**123**；
+/// T6 Vec<(i64,(i64,i64))> for→**21**；T7 元组字段可变→**10**；T8 [(i64,i64);2]→**10**；T9 struct 内元组可变→**15**。
+/// 记录：`let ((a,b),c) = t`、`t.0.x`/`w.t.0` 访问与可变赋值可用。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r18_nested_tuple_struct_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r18/T1_nested_tuple.man", 6),
+        ("b15r18/T2_tuple_in_struct.man", 5),
+        ("b15r18/T3_struct_in_tuple.man", 9),
+        ("b15r18/T4_nested_struct.man", 18),
+        ("b15r18/T5_three_tuple.man", 123),
+        ("b15r18/T6_vec_nested_tuple.man", 21),
+        ("b15r18/T7_tuple_mut.man", 10),
+        ("b15r18/T8_array_tuples.man", 10),
+        ("b15r18/T9_witht_mut.man", 15),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：嵌套元组/结构体运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B15_BATCH65_NESTED_TUPLE_STRUCT cases={} opt_levels=4",
+        cases.len()
+    );
+}

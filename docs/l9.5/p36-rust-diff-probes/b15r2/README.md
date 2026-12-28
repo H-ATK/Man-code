@@ -20,3 +20,5 @@
 - **不支持（记录）**：`Vec<Vec<i64>>` 的 `vec_get`（owned 元素非 Copy → E-UNSUPPORTED）；`for x in xs` 遇 `Vec<Vec<i64>>`/`Vec<Vec<Option<i64>>>`（for-each 是元素复制，非 Copy → E-UNSUPPORTED）；`HashMap<i64, Vec<i64>>`（HashMap 第一刀仅 i64/i64 → E-UNSUPPORTED）。
 - **异常观察（未定性）**：首次批跑 `N2_vec_option_for` 在 `-Os` 返回 1（仅一次；当时未捕获 stderr）；复跑 **24× `-Os` + 8× `-O0/-O2/-O3` + 2 轮全批**均 7、stderr 空；**不能定性为 miscompile**（疑 `--run` 临时构建/执行失败）；**不登记 FN**；记录待观察（后续 probe 捕获 stderr）。
 - **不称安全；不新开 IR/P0；IR-83 OPEN；不预判 v57。**
+
+- **B15-R18 补记（2026-12-29）**：B15-R18 首次跑测试遇瞬态 `lld-link: error: failed to write output …lanc-30152\a.out: permission denied`（stderr 已捕获；立即重跑 24.17s 全过）→ 同类**瞬态构建/链接失败**可解释本目录 N2 首次 `-Os` rc=1（未捕获 stderr）；**仍不登记 FN**。
