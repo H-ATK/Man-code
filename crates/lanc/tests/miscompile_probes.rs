@@ -7916,3 +7916,40 @@ fn b19_r2_prefix_sums_difference_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R3（B19 第三轮；GAP-25/GL-11j 错编译检测体系化（批 169；双指针与滑动窗口（定长窗口最大和/最短覆盖子数组/最长无重复/最多翻转最长1/移零/去重/两数和/三元组计数/偶奇划分） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r3；exit code=返回值低 8 位）：
+/// W1 `定长窗口 k=3 最大和（[2,1,5,1,3,2,6,1]）→ 3+2+6=11`→**11**；W2 `最短子数组和 ≥7（[2,3,1,2,4,3]）→ 长度 2、起点 4 → 24`→**24**；W3 `最长无重复子数组（[1,2,3,1,2,3,2,2]）→ 长度 3、n=8 → 38`→**38**；W4 `最多翻转 2 个 0 的最长 1 窗口（[1,0,1,0,1,1,0,1]）→ [1,0,1,1,0,1] 长 6`→**6**；W5 `原地移零（[0,1,0,3,12] → [1,3,12,0,0]）加权和 → 43`→**43**；W6 `有序数组原地去重（[1,1,2,2,3,4,4] → [1,2,3,4]）→ 4*10+10=50`→**50**；W7 `有序两数和 target=18（[2,7,11,15]）→ 1-based 下标 2,3 → 23`→**23**；W8 `三元组和 <10 计数（[1,2,3,4,5]）→ 6`→**6**；W9 `稳定偶/奇划分（[5,2,8,1,9,4] → [2,8,4,5,1,9]）加权和 → 109`→**109**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r3_two_pointers_sliding_window_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r3/W1_window_max_sum.man", 11),
+        ("b19r3/W2_min_window_len.man", 24),
+        ("b19r3/W3_longest_unique.man", 38),
+        ("b19r3/W4_longest_ones_flip.man", 6),
+        ("b19r3/W5_move_zeroes.man", 43),
+        ("b19r3/W6_remove_duplicates.man", 50),
+        ("b19r3/W7_two_sum_sorted.man", 23),
+        ("b19r3/W8_triplet_count.man", 6),
+        ("b19r3/W9_even_odd_partition.man", 109),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：双指针与滑动窗口运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH169_TWO_POINTERS_SLIDING_WINDOW cases={} opt_levels=4",
+        cases.len()
+    );
+}

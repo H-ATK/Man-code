@@ -1,0 +1,27 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: [i64; 6] = [5i64, 2i64, 8i64, 1i64, 9i64, 4i64]
+    let mut ev: Vec<i64> = vec_new()
+    let mut od: Vec<i64> = vec_new()
+    for x in a {
+        if x % 2i64 == 0i64 {
+            vec_push(ev, x)
+        } else {
+            vec_push(od, x)
+        }
+    }
+    let mut s: i64 = 0i64
+    let mut k: i64 = 1i64
+    for x in ev {
+        s = s + x * k
+        k = k + 1i64
+    }
+    for x in od {
+        s = s + x * k
+        k = k + 1i64
+    }
+    return s
+}
