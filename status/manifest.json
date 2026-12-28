@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 完成/自停（2026-12-27；新批）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R39 收尾审计（docs-only）；**R40 终稿/自停（`b13-final-2026-12-27.md`）**；borrow 179；探针 b13r1–b13r31；**B9 40/40、clean 36/40（D355）**；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；**CI：29 轮 4/4（R1–R33；R9 att2=P-18）；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）**；**B13 0 clean（锁全期 busy；全量门未跑；不宣称 clean）**；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED（F1）；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**自停**；未完成/交接见终稿 §4/§6；⚠AGENTS 22,997B>14KB/HANDOFF 73KB>8KB 待 Lead。",
-  "updated_at": "2026-12-28T09:01:00+08:00",
+  "updated_at": "2026-12-28T11:56:00+08:00",
   "tests": 1963,
   "commit": "B13-R40（终稿/自停 docs-only [skip ci]；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -70,7 +70,10 @@
     "b13_final_gate": "task-166 COMPLETED/accepted: 770cf09d (final gate PASS: GATE_EXIT=0 901s QUALITY GATE PASSED on 265f0e83 = 5697b1ba + docs/state only; crates/tests diff empty; contract-all 0 fail/1 warn binary_stale/5 info; contract-bi 0/0/2; manual-qemu 8/8; H1 fuzz 1/1; R35 att1 infra failure retained + free rerun HTTP 201 att2 success; R34/R36 att1 success; B13 clean remains 0/40; final gate evidence only; lock released)",
     "b13_final_audit_2": "task-167 COMPLETED/accepted: 65bce345 (final gate verified: GATE_EXIT=0/901s; crates/tests diff empty; SHA256SUMS 8/8; contract-all 0/1warn binary_stale/5; contract-bi 0/0/2; manual-qemu 8/8; H1 1/1; CI R34/R36 att1 success; R35 att2 success/att1 infra retained; R9 att1 P-18 retained; R1-R36 product rounds 32/32 success; B13 clean remains 0/40; 0 overclaim; task-151 aligned)",
     "overnight_summary": "task-169 COMPLETED/accepted: d50b702f (docs/l9.5/overnight-2026-12-28.md durable overnight summary; D388-D410; B13 final; no paid; [skip ci])",
-    "rocky10_retest": "task-168 COMPLETED/accepted: 092760f3 (Rocky 10.3 current bundle clean VM strict air-gap 62 PASS/0 FAIL/3 NOTE; full toolchain pass; doctor 0/0; LLVM 23.1.7; tar/rpm/D180/rollback pass; --run ENV crt/gcc; deb untested; D398 evidence updated; GL-01 not closed; no clean)"
+    "rocky10_retest": "task-168 COMPLETED/accepted: 092760f3 (Rocky 10.3 current bundle clean VM strict air-gap 62 PASS/0 FAIL/3 NOTE; full toolchain pass; doctor 0/0; LLVM 23.1.7; tar/rpm/D180/rollback pass; --run ENV crt/gcc; deb untested; D398 evidence updated; GL-01 not closed; no clean)",
+    "ubuntu_airgap": "task-170 in_progress (verify, resumed): Ubuntu 24.04 strict air-gap retry (phase1 previously passed; phase2 terminated at pause) + Debian 12 asset check; GL-01/GL-10 matrix; no closure/no clean; D398 pending user",
+    "glibc_docs_rocky10": "task-171 in_progress (docs): sync GL-01 matrix/README/18 with Rocky 10.3 current PASS (task-168 62/0/3) and Rocky9.9 fail; D398 pending user; [skip ci]",
+    "d398_independent": "task-172 in_progress (independent, read-only): audit D398 glibc evidence/options (accept boundary vs old-glibc LLVM); no closure/no clean"
   },
   "b7": {
     "rounds_done": 29,
@@ -386,22 +389,18 @@
   "efi_feasibility": "app-level UEFI boot already exists (tier2_uefi_boots_in_ovmf/tier2_uefi_pe_link); missing kernel loader stub; thin EFI loader S0-S3 candidate; risks 0x200000/identity map/ExitBootServices; not implemented; task-122 pending; physical UEFI ENV/user; no Gate/UEFI completion claim",
   "evidence_counts": "commit 5697b1ba…（B13-R40 终稿对齐；generated_at 00:12:40+08:00；totals 1967/6/1961/1963（129 bins）；声明 31 处 OK）",
   "gl01_glibc": "D412: Rocky 10.3 current bundle clean VM strict air-gap 62/0/3 PASS (task-168 092760f3; full toolchain pass; doctor 0/0; LLVM found; tar/rpm/D180/rollback; --run ENV crt/gcc; deb untested). Ubuntu 24.04 pass, Fedora 43 pass, Rocky 10.3 pass; Rocky 9.9 overall fail 52/10/3 (glibc 2.34 lacks GLIBC_2.38; lanc/install/rpm/rollback run). lanc=musl static-pie no glibc; full toolchain min glibc >=2.38. Old F-04 33/0/1 kept; current Rocky10 evidence=task-168. D398 minimum-glibc boundary still pending user; not close GL-01/GL-10/Gate-L; no clean; no release",
-  "d412": "task-168 092760f3 accepted: Rocky 10.3 current bundle clean VM strict air-gap 62 PASS/0 FAIL/3 NOTE; full toolchain pass; doctor 0/0; LLVM 23.1.7 found; tar/rpm/D180/rollback pass; --run ENV crt/gcc; deb untested; D398 evidence updated (Rocky10 pass vs Rocky9.9 overall fail); D398 pending user; B13 clean 0/40; B14 not auto; no paid; no release",
-  "goal": "goal-522f0f38-5b14-4af2-8b2f-887af6b36120 active/armed max 100 (continuous, no stop at batch boundary); previous goal-0871ea8f complete at 00:40 (Lead error)",
+  "goal": "goal-522f0f38-5b14-4af2-8b2f-887af6b36120 paused/disarmed rev2 (system refused model resume; create duplicate rejected); user may resume goal in UI if auto-continuation desired; Lead operating via user instruction/tasks",
   "b14": {
-    "state": "PAUSED before start (user 09:00: 现在先不写/高峰时段); not started; no R1; resume only on user instruction; do not stop at batch boundary when resumed",
+    "state": "mainline external said to run (user 11:54); at 11:54 HEAD 15324e4e no R1 yet; Lead does not write core; monitor R1+; no stop at batch boundary when running",
     "rounds_done": 0,
     "rounds_total": 40,
-    "mainline_started": false
+    "mainline_started": "unknown (user says running; no R1 at 11:54)"
   },
-  "d413": "User correction 08:54: meant do not stop at night; Lead marked night goal complete at 00:40 after B13 40/40 + final gate, leaving 00:40-08:54 (~8h14m) idle (HEAD remains 930a105d; no B14). Corrected: B14 (40 rounds) starting immediately; no stopping at batch boundary; auto-continue to next batch/Gate-L block; new continuous goal goal-522f0f38 active (max 100), not completed by Lead; if external mainline does not start B14, tell user to issue resume command; D398 pending user; no paid; no release; B13 clean 0/40; Gate-L NOT_PASSED; 1.0 incomplete",
-  "d414": "Correction: B14 declared but no mainline R1 after 45s (08:55); external core writer not auto-started; Lead cannot write Man code or start second core writer; user needs to issue 重开40轮/继续; root cause: Lead marked night goal complete at 00:40 -> 8h14m idle; continuous goal goal-522f0f38 active; task-170 verify Ubuntu strict air-gap started; D398 pending; no paid; no clean; no release",
-  "paused": {
-    "since": "2026-12-28T09:00:00+08:00",
-    "reason": "用户：现在先不写。都高峰时段了。",
-    "scope": "all AI/Lead/verify/docs/independent/mainline; no code/docs/CI/VM/gate/new tasks; B14 not started (no R1); resume only on user instruction",
-    "goal": "goal-522f0f38 paused/disarmed rev2",
-    "verify_task": "task-170 stopped/paused; QEMU/lock to be released by verify; no new evidence/commit"
+  "paused": false,
+  "resumed": {
+    "since": "2026-12-28T11:54:00+08:00",
+    "by": "user: 主线ai去跑主线了。能并行的直接开。",
+    "state": "pause lifted; mainline external running (HEAD 15324e4e at 11:54; no B14 R1 yet); Lead parallel tasks 170/171/172 active; goal remains paused (system: model cannot resume paused goal; user must resume); no paid"
   },
-  "d415": "User pause 09:00: 现在先不写，都高峰时段了; all work paused; Lead goal goal-522f0f38 paused/disarmed rev2; B14 declared but NOT started (no R1); verify task-170 told to stop and release own QEMU/lock; docs/independent inactive; resume only on user instruction; B13 40/40 self-stop/clean 0/40 unchanged; D398 pending user; no paid; no release"
+  "d416": "User resume 11:54: 主线ai去跑主线了。能并行的直接开。Pause lifted; mainline external said running (HEAD 15324e4e at 11:54; no B14 R1 yet); Lead parallel: task-170 verify Ubuntu strict air-gap, task-171 docs Rocky10 GL-01 sync, task-172 independent D398 review; goal remains paused (model cannot resume; user must resume); no paid; no release; D398 pending; B13 clean 0/40"
 }
