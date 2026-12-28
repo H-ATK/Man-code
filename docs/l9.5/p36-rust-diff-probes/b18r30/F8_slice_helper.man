@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn arrsum(a: &[i64]) i64 {
+    let mut s: i64 = 0i64
+    for x in a {
+        s = s + x
+    }
+    return s
+}
+fn main() i64 {
+    let arr: [i64; 4] = [1i64, 2i64, 3i64, 4i64]
+    return arrsum(&arr)
+}

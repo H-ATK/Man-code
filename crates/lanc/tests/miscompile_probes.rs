@@ -7423,3 +7423,44 @@ fn b18_r29_state_machine_opt_levels() {
         cases.len()
     );
 }
+
+/// B18-R30（B18 第三十轮；GAP-25/GL-11j 错编译检测体系化（批 157；多函数模块/相互调用 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r30；exit code=返回值低 8 位）：
+/// F1 函数链 f→g→h(4)=**22**；F2 `clamp(x,lo,hi)` 三例 3+0+5=**8**；F3 `fn sum(v: Vec<i64>) i64`→**10**；
+/// F4 `make(n) Pt`+`add(Pt,Pt) Pt`→(4,8)→**48**；F5 `classify→code` 1+2+3=**6**；F6 `safe_div→Option` 5+7=**12**；
+/// F7 `dsum(fact(5))`=dsum(120)=**3**；F8 `fn arrsum(a: &[i64])` + `arrsum(&arr)`→**10**；F9 `fn minmax → (i64,i64)`→**73**。
+/// 记录：多函数链式调用；多参数 helper；**Vec 按值传参**；**struct 返回/传参**；**enum 返回 + match 映射**；
+/// **Option 返回 + match 解包**；`&[i64]` 切片参数接受 `&arr`（`[i64;4]` 自动借为切片）；**tuple 返回 `(i64,i64)`**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r30_helper_functions_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r30/F1_fn_chain.man", 22),
+        ("b18r30/F2_clamp.man", 8),
+        ("b18r30/F3_sum_vec_helper.man", 10),
+        ("b18r30/F4_struct_helpers.man", 48),
+        ("b18r30/F5_enum_helpers.man", 6),
+        ("b18r30/F6_option_helper.man", 12),
+        ("b18r30/F7_fact_dsum.man", 3),
+        ("b18r30/F8_slice_helper.man", 10),
+        ("b18r30/F9_tuple_return.man", 73),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：多函数模块运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B18_BATCH157_HELPER_FUNCTIONS cases={} opt_levels=4",
+        cases.len()
+    );
+}

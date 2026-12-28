@@ -477,6 +477,17 @@
 - **B18 进度**：**B18 29/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r29/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r29-state-machine-opt-levels-2026-12-29.md`、B18 台账 R29、P-521、21 §756。
 
+## P-522（B18-R30，GAP-25/GL-11j 批 157：多函数模块/相互调用（函数链/多参/clamp/Vec/struct/enum/Option/切片/tuple）4 O 级；B18 30/40）
+- **报告** `docs/l9.5/b18-r30-helper-functions-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b18r30/`（9 `.man` + README）；新 `miscompile_probes::b18_r30_helper_functions_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：F1→22；F2→8；F3→10；F4→48；F5→6；F6→12；F7→3；F8→10；F9→73。
+- **可用**：多函数链式调用 f→g→h；多参数 helper `clamp(x,lo,hi)`；**Vec 按值传参** `fn sum(v: Vec<i64>) i64` + for-in；**struct 返回/传参** `make(n) Pt`、`add(Pt,Pt) Pt`；**enum 返回 + match 映射** `classify→code`；**Option 返回 + match 解包** `safe_div`；`&[i64]` 切片参数接受 `&arr`（`[i64;4]` 自动借为切片）；**tuple 返回** `fn minmax(a,b) (i64,i64)` + `p.1*10+p.0`。
+- **注意**：helper 均顶层 `fn`（v1 无模块/命名空间）；未测跨文件；Vec 按值传参为 move 语义（调用后原 Vec 不可再用）；`&[i64]` 接受 `&arr`；未测 `&Vec` 直接传参。
+- **矩阵**：JSON `summary.r228` + MD `批 157`；行数 129 不变；`miscompile_probes` **174/174**（173→174）；tests 2099→**2100**；evidence OK（131/2104/6/2098/2100）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 02:44–02:46）**：**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。**B18**：success 18 轮（R5–R22；R20/R21/R22 本轮新 success）；R1–R4 failure @ Format 步（保留）；R23–R29 in_progress；R30 提交后 queued。B16 6/6 success；B15 success 33 轮。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B18 不重开 P0/IR。
+- **B18 进度**：**B18 30/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r30/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r30-helper-functions-opt-levels-2026-12-29.md`、B18 台账 R30、P-522、21 §757。
+
 ## P-492（B17-R40 终稿，2026-12-29：**B17 40/40 收口**；GL-11j 批 90–127 + P-462 修复；停手交 Lead、不自动开 B18）
 - **终稿** `docs/l9.5/b17-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b17.md`（R1–R40）。
 - **B17 实绩**：R1–R40（38 批测轮 批 90–127 + R35 P-462 修复 + R40 终稿）；探针 **39 入套件目录 / 349 `.man` + 39 README**（b17r1–b17r34、b17r35-p462 7、b17r36–b17r39）+ 归档 b17r9-defect（2）；`miscompile_probes` 105→**144/144**（+39 个 b17 `#[test]`）；tests 2031→**2070**；矩阵 summary 数字键 125→**163**（r161–r198）/MD 批 72→**110**（批 90–127）；行 **129 不变**；evidence 131/2074/6/2068/2070；P-454…P-491 + P-492；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。

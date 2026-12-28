@@ -1,0 +1,21 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn safe_div(a: i64, b: i64) Option<i64> {
+    if b == 0i64 {
+        return Option::None
+    }
+    return Option::Some(a / b)
+}
+fn main() i64 {
+    let x: i64 = match safe_div(10i64, 2i64) {
+        Option::Some(v) => v,
+        Option::None => 7i64,
+    }
+    let y: i64 = match safe_div(1i64, 0i64) {
+        Option::Some(v) => v,
+        Option::None => 7i64,
+    }
+    return x + y
+}

@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pt {
+    x: i64,
+    y: i64
+}
+fn make(n: i64) Pt {
+    return Pt(n, n * 2i64)
+}
+fn add(a: Pt, b: Pt) Pt {
+    return Pt(a.x + b.x, a.y + b.y)
+}
+fn main() i64 {
+    let p: Pt = make(3i64)
+    let q: Pt = add(p, make(1i64))
+    return q.x * 10i64 + q.y
+}

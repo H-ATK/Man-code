@@ -1,0 +1,28 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum Kind {
+    Neg,
+    Zero,
+    Pos
+}
+fn classify(n: i64) Kind {
+    if n < 0i64 {
+        return Kind::Neg
+    }
+    if n == 0i64 {
+        return Kind::Zero
+    }
+    return Kind::Pos
+}
+fn code(k: Kind) i64 {
+    return match k {
+        Kind::Neg => 1i64,
+        Kind::Zero => 2i64,
+        Kind::Pos => 3i64,
+    }
+}
+fn main() i64 {
+    return code(classify(-3i64)) + code(classify(0i64)) + code(classify(5i64))
+}

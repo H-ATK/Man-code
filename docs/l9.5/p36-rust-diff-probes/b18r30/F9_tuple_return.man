@@ -1,0 +1,14 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn minmax(a: i64, b: i64) (i64, i64) {
+    if a < b {
+        return (a, b)
+    }
+    return (b, a)
+}
+fn main() i64 {
+    let p: (i64, i64) = minmax(7i64, 3i64)
+    return p.1 * 10i64 + p.0
+}
