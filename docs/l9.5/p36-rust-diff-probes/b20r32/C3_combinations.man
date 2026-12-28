@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut c: [[i64; 7]; 7] = [[0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]]
+    c[0usize][0usize] = 1i64
+    let mut n: usize = 1usize
+    while n <= 6usize {
+        c[n][0usize] = 1i64
+        c[n][n] = 1i64
+        let mut k: usize = 1usize
+        while k < n {
+            c[n][k] = c[n - 1usize][k - 1usize] + c[n - 1usize][k]
+            k = k + 1usize
+        }
+        n = n + 1usize
+    }
+    return c[5usize][2usize] * 10i64 + c[6usize][3usize]
+}

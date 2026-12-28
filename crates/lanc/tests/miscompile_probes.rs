@@ -10420,3 +10420,40 @@ fn b20_r31_string_matching_edit_distance_ii_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R32（B20 第三十二轮；GAP-25/GL-11j 错编译检测体系化（批 237；约束满足与回溯（括号生成/N 皇后/子集和/组合数 Pascal 三角/第 k 个排列/数独校验/数独求解/幂集/有效括号） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r32；exit code=返回值低 8 位）：
+/// C1 `括号生成计数：n=3→5、n=4→14 → 64`→**64**；C2 `子集和计数 [1,2,3,4,5] target 5 → 3 组（5/1+4/2+3）、5 元素 → 35`→**35**；C3 `组合数 Pascal：C(5,2)=10、C(6,3)=20 → 120`→**120**；C4 `第 k 个排列：[1,2,3] 第 3 个字典序（1-based）→ [2,1,3] → 213`→**213**；C5 `N 皇后计数：4→2、5→10、6→4 → 304%256=48`→**48**；C6 `数独校验：合法终盘有 9 有效行、9 有效列、9 有效宫 → 999%256=231`→**231**；C7 `数独回溯求解（经典题）→ (0,0)=5、(8,8)=9 → 59`→**59**；C8 `幂集：{1,2,3} 8 个子集、子集元素和总计 24 → 104`→**104**；C9 `有效括号：()[]{} 是、([)] 否、{[]} 是 → 101`→**101**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r32_constraint_backtracking_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r32/C1_bracket_generation.man", 64),
+        ("b20r32/C2_subset_sum_count.man", 35),
+        ("b20r32/C3_combinations.man", 120),
+        ("b20r32/C4_kth_permutation.man", 213),
+        ("b20r32/C5_n_queens.man", 48),
+        ("b20r32/C6_sudoku_validate.man", 231),
+        ("b20r32/C7_sudoku_solve.man", 59),
+        ("b20r32/C8_power_set.man", 104),
+        ("b20r32/C9_valid_brackets.man", 101),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：约束满足与回溯运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH237_CONSTRAINT_BACKTRACKING cases={} opt_levels=4",
+        cases.len()
+    );
+}

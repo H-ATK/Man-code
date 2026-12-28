@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn bg(o: i64, c: i64, n: i64) i64 {
+    if o == n && c == n {
+        return 1i64
+    }
+    let mut cnt: i64 = 0i64
+    if o < n {
+        cnt = cnt + bg(o + 1i64, c, n)
+    }
+    if c < o {
+        cnt = cnt + bg(o, c + 1i64, n)
+    }
+    return cnt
+}
+fn main() i64 {
+    return bg(0i64, 0i64, 3i64) * 10i64 + bg(0i64, 0i64, 4i64)
+}

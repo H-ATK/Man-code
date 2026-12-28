@@ -1,0 +1,61 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn ok9(g: &[i64]) i64 {
+    let mut seen: [i64; 10] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut i: usize = 0usize
+    while i < 9usize {
+        let v: i64 = g[i]
+        if v < 1i64 || v > 9i64 || seen[v as usize] == 1i64 {
+            return 0i64
+        }
+        seen[v as usize] = 1i64
+        i = i + 1usize
+    }
+    return 1i64
+}
+fn main() i64 {
+    let b: [i64; 81] = [5i64, 3i64, 4i64, 6i64, 7i64, 8i64, 9i64, 1i64, 2i64, 6i64, 7i64, 2i64, 1i64, 9i64, 5i64, 3i64, 4i64, 8i64, 1i64, 9i64, 8i64, 3i64, 4i64, 2i64, 5i64, 6i64, 7i64, 8i64, 5i64, 9i64, 7i64, 6i64, 1i64, 4i64, 2i64, 3i64, 4i64, 2i64, 6i64, 8i64, 5i64, 3i64, 7i64, 9i64, 1i64, 7i64, 1i64, 3i64, 9i64, 2i64, 4i64, 8i64, 5i64, 6i64, 9i64, 6i64, 1i64, 5i64, 3i64, 7i64, 2i64, 8i64, 4i64, 2i64, 8i64, 7i64, 4i64, 1i64, 9i64, 6i64, 3i64, 5i64, 3i64, 4i64, 5i64, 2i64, 8i64, 6i64, 1i64, 7i64, 9i64]
+    let mut rows: i64 = 0i64
+    let mut cols: i64 = 0i64
+    let mut boxes: i64 = 0i64
+    let mut t: [i64; 9] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut r: usize = 0usize
+    while r < 9usize {
+        let mut c: usize = 0usize
+        while c < 9usize {
+            t[c] = b[r * 9usize + c]
+            c = c + 1usize
+        }
+        rows = rows + ok9(&t)
+        r = r + 1usize
+    }
+    let mut c2: usize = 0usize
+    while c2 < 9usize {
+        let mut r2: usize = 0usize
+        while r2 < 9usize {
+            t[r2] = b[r2 * 9usize + c2]
+            r2 = r2 + 1usize
+        }
+        cols = cols + ok9(&t)
+        c2 = c2 + 1usize
+    }
+    let mut bi: usize = 0usize
+    while bi < 3usize {
+        let mut bj: usize = 0usize
+        while bj < 3usize {
+            let mut k: usize = 0usize
+            while k < 9usize {
+                let rr: usize = bi * 3usize + k / 3usize
+                let cc: usize = bj * 3usize + k % 3usize
+                t[k] = b[rr * 9usize + cc]
+                k = k + 1usize
+            }
+            boxes = boxes + ok9(&t)
+            bj = bj + 1usize
+        }
+        bi = bi + 1usize
+    }
+    return (rows * 100i64 + cols * 10i64 + boxes) % 256i64
+}

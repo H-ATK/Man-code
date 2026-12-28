@@ -1,0 +1,38 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn valid(src: &str) i64 {
+    let mut s: String = string_from(src)
+    let mut st: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut top: usize = 0usize
+    while string_len(s) > 0usize {
+        let c: i64 = string_remove(s, 0usize) as i64
+        if c == 40i64 || c == 91i64 || c == 123i64 {
+            st[top] = c
+            top = top + 1usize
+        } else {
+            if top == 0usize {
+                return 0i64
+            }
+            let o: i64 = st[top - 1usize]
+            if c == 41i64 && o != 40i64 {
+                return 0i64
+            }
+            if c == 93i64 && o != 91i64 {
+                return 0i64
+            }
+            if c == 125i64 && o != 123i64 {
+                return 0i64
+            }
+            top = top - 1usize
+        }
+    }
+    if top == 0usize {
+        return 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    return valid("()[]{}") * 100i64 + valid("([)]") * 10i64 + valid("{[]}")
+}

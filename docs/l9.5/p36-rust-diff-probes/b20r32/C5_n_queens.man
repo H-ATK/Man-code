@@ -1,0 +1,27 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn bt(row: i64, n: i64, cols: i64, d1: i64, d2: i64) i64 {
+    if row == n {
+        return 1i64
+    }
+    let mut cnt: i64 = 0i64
+    let mut col: i64 = 0i64
+    while col < n {
+        let cb: i64 = 1i64 << col
+        let b1: i64 = 1i64 << (row - col + n - 1i64)
+        let b2: i64 = 1i64 << (row + col)
+        if (cols & cb) == 0i64 && (d1 & b1) == 0i64 && (d2 & b2) == 0i64 {
+            cnt = cnt + bt(row + 1i64, n, cols | cb, d1 | b1, d2 | b2)
+        }
+        col = col + 1i64
+    }
+    return cnt
+}
+fn main() i64 {
+    let a: i64 = bt(0i64, 4i64, 0i64, 0i64, 0i64)
+    let b: i64 = bt(0i64, 5i64, 0i64, 0i64, 0i64)
+    let c: i64 = bt(0i64, 6i64, 0i64, 0i64, 0i64)
+    return (a * 100i64 + b * 10i64 + c) % 256i64
+}

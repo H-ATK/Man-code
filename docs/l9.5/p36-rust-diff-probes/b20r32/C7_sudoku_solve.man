@@ -1,0 +1,63 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn can(g: &[i64], idx: usize, v: i64) i64 {
+    let r: usize = idx / 9usize
+    let c: usize = idx % 9usize
+    let mut i: usize = 0usize
+    while i < 9usize {
+        if g[r * 9usize + i] == v || g[i * 9usize + c] == v {
+            return 0i64
+        }
+        i = i + 1usize
+    }
+    let br: usize = (r / 3usize) * 3usize
+    let bc: usize = (c / 3usize) * 3usize
+    let mut x: usize = 0usize
+    while x < 3usize {
+        let mut y: usize = 0usize
+        while y < 3usize {
+            if g[(br + x) * 9usize + bc + y] == v {
+                return 0i64
+            }
+            y = y + 1usize
+        }
+        x = x + 1usize
+    }
+    return 1i64
+}
+fn solve(g: &mut [i64]) i64 {
+    let mut idx: i64 = 0i64 - 1i64
+    let mut i: usize = 0usize
+    while i < 81usize {
+        if g[i] == 0i64 {
+            idx = i as i64
+            break
+        }
+        i = i + 1usize
+    }
+    if idx < 0i64 {
+        return 1i64
+    }
+    let mut v: i64 = 1i64
+    while v <= 9i64 {
+        if can(g, idx as usize, v) == 1i64 {
+            g[idx as usize] = v
+            if solve(g) == 1i64 {
+                return 1i64
+            }
+            g[idx as usize] = 0i64
+        }
+        v = v + 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let mut g: [i64; 81] = [5i64, 3i64, 0i64, 0i64, 7i64, 0i64, 0i64, 0i64, 0i64, 6i64, 0i64, 0i64, 1i64, 9i64, 5i64, 0i64, 0i64, 0i64, 0i64, 9i64, 8i64, 0i64, 0i64, 0i64, 0i64, 6i64, 0i64, 8i64, 0i64, 0i64, 0i64, 6i64, 0i64, 0i64, 0i64, 3i64, 4i64, 0i64, 0i64, 8i64, 0i64, 3i64, 0i64, 0i64, 1i64, 7i64, 0i64, 0i64, 0i64, 2i64, 0i64, 0i64, 0i64, 6i64, 0i64, 6i64, 0i64, 0i64, 0i64, 0i64, 2i64, 8i64, 0i64, 0i64, 0i64, 0i64, 4i64, 1i64, 9i64, 0i64, 0i64, 5i64, 0i64, 0i64, 0i64, 0i64, 8i64, 0i64, 0i64, 7i64, 9i64]
+    let ok: i64 = solve(&mut g)
+    if ok == 0i64 {
+        return 0i64
+    }
+    return g[0usize] * 10i64 + g[80usize]
+}
