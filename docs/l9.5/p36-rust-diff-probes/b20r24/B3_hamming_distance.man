@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn pc(x: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < 16i64 {
+        c = c + ((x >> i) & 1i64)
+        i = i + 1i64
+    }
+    return c
+}
+fn main() i64 {
+    let a: i64 = pc(10i64 ^ 7i64)
+    let b: i64 = pc(255i64 ^ 15i64)
+    let c: i64 = pc(0i64 ^ 1023i64)
+    return (a + b + c) * 10i64 + 3i64
+}

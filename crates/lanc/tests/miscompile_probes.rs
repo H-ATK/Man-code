@@ -10124,3 +10124,40 @@ fn b20_r23_date_calendar_ii_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R24（B20 第二十四轮；GAP-25/GL-11j 错编译检测体系化（批 229；位运算应用 II（位集并交差/格雷码/汉明距离/位反转/2 的幂/子集异或和/popcount 总和/单一数字/子集枚举） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r24；exit code=返回值低 8 位）：
+/// B1 `位集 A=11(1011)、B=13(1101)：交 2 位、并 4 位、差 2 位 → 242`→**242**；B2 `格雷码 Gray(n)=n^(n>>1)，n=0..7 → 0,1,3,2,6,7,5,4 和 28 → 28`→**28**；B3 `汉明距离：pop(10^7)=3、pop(255^15)=4、pop(0^1023)=10 → 17、3 对 → 173`→**173**；B4 `8 位位反转：177→141、1→128 → 和 269%256=13`→**13**；B5 `2 的幂判定 [1,2,3,4,8,15,16]：5 个、7 元素 → 57`→**57**；B6 `所有子集异或和 [1,2,3]：8 个子集 XOR 为 0,1,2,3,3,2,1,0 → 和 12`→**12**；B7 `0..15 的 popcount 总和 → 32`→**32**；B8 `XOR 找单一数字：[4,1,2,1,2]→4、[9,3,9]→3 → 43`→**43**；B9 `子集枚举 mask=13(1101)：8 个子集、和 52 → 132`→**132**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r24_bitwise_applications_ii_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r24/B1_bitset_ops.man", 242),
+        ("b20r24/B2_gray_code.man", 28),
+        ("b20r24/B3_hamming_distance.man", 173),
+        ("b20r24/B4_bit_reverse.man", 13),
+        ("b20r24/B5_power_of_two.man", 57),
+        ("b20r24/B6_subset_xor_sum.man", 12),
+        ("b20r24/B7_popcount_total.man", 32),
+        ("b20r24/B8_single_number.man", 43),
+        ("b20r24/B9_submask_enum.man", 132),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：位运算应用 II运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH229_BITWISE_APPLICATIONS_II cases={} opt_levels=4",
+        cases.len()
+    );
+}
