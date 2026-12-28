@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn rob(t: &[i64], i: usize) i64 {
+    if i >= 7usize || t[i] == 0i64 {
+        return 0i64
+    }
+    let mut skip: i64 = rob(t, i * 2usize + 1usize) + rob(t, i * 2usize + 2usize)
+    let take: i64 = t[i] + rob(t, i * 4usize + 3usize) + rob(t, i * 4usize + 4usize) + rob(t, i * 4usize + 5usize) + rob(t, i * 4usize + 6usize)
+    if take > skip {
+        skip = take
+    }
+    return skip
+}
+fn main() i64 {
+    let t: [i64; 7] = [3i64, 2i64, 3i64, 0i64, 3i64, 0i64, 1i64]
+    return rob(&t, 0usize) * 10i64 + 7i64
+}

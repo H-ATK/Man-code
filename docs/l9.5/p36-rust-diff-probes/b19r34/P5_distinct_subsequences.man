@@ -1,0 +1,25 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let s: &str = "aba"
+    let mut dp: [i64; 4] = [0i64, 0i64, 0i64, 0i64]
+    let mut last: [i64; 4] = [0i64, 0i64, 0i64, 0i64]
+    dp[0usize] = 1i64
+    let mut i: usize = 1usize
+    while i <= 3usize {
+        dp[i] = 2i64 * dp[i - 1usize]
+        let mut c: i64 = 1i64
+        if str_eq(s[i - 1usize..i], "a") {
+            c = 0i64
+        }
+        let p: i64 = last[c as usize]
+        if p > 0i64 {
+            dp[i] = dp[i] - dp[(p - 1i64) as usize]
+        }
+        last[c as usize] = i as i64
+        i = i + 1usize
+    }
+    return (dp[3usize] - 1i64) * 10i64 + 3i64
+}

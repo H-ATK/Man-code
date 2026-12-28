@@ -1,0 +1,25 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: &str = "abcde"
+    let b: &str = "abfde"
+    let mut dp: [[i64; 6]; 6] = [[0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64]]
+    let mut best: i64 = 0i64
+    let mut i: usize = 1usize
+    while i <= 5usize {
+        let mut j: usize = 1usize
+        while j <= 5usize {
+            if str_eq(a[i - 1usize..i], b[j - 1usize..j]) {
+                dp[i][j] = dp[i - 1usize][j - 1usize] + 1i64
+                if dp[i][j] > best {
+                    best = dp[i][j]
+                }
+            }
+            j = j + 1usize
+        }
+        i = i + 1usize
+    }
+    return best * 10i64 + 5i64
+}

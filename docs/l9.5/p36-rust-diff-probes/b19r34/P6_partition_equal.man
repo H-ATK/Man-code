@@ -1,0 +1,53 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn can(a: &[i64], n: usize) bool {
+    let mut sum: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < n {
+        sum = sum + a[i]
+        i = i + 1usize
+    }
+    if sum % 2i64 != 0i64 {
+        return false
+    }
+    let target: i64 = sum / 2i64
+    let mut dp: [bool; 32] = [false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false]
+    dp[0usize] = true
+    i = 0usize
+    while i < n {
+        let mut c: i64 = target
+        while c >= a[i] {
+            if dp[(c - a[i]) as usize] {
+                dp[c as usize] = true
+            }
+            c = c - 1i64
+        }
+        i = i + 1usize
+    }
+    return dp[target as usize]
+}
+fn main() i64 {
+    let a: [i64; 4] = [1i64, 5i64, 11i64, 5i64]
+    let b: [i64; 4] = [1i64, 2i64, 3i64, 5i64]
+    let c: [i64; 4] = [2i64, 2i64, 3i64, 3i64]
+    let mut yes: i64 = 0i64
+    let mut no: i64 = 0i64
+    if can(&a, 4usize) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    if can(&b, 4usize) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    if can(&c, 4usize) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    return yes * 10i64 + no
+}

@@ -9057,3 +9057,40 @@ fn b19_r33_hashmap_applications_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R34（B19 第三十四轮；GAP-25/GL-11j 错编译检测体系化（批 200；动态规划变体（0/1 背包/完全背包/矩阵链/树形 DP/不同子序列/等和划分/目标和/最长公共子串/最小路径和） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r34；exit code=返回值低 8 位）：
+/// P1 `0/1 背包 w[2,3,4,5] v[3,4,5,6] cap 5 → 最大 7 → 75`→**75**；P2 `完全背包 (2,3)(3,4)(4,5) cap 6 → 3+3+3=9 → 96`→**96**；P3 `矩阵链 [10,20,30,40] 最小代价 18000、%256 → 80`→**80**；P4 `树形 DP（打家劫舍 III）：树 [3,2,3,0,3,0,1] → 最大 7、7 节点 → 77`→**77**；P5 `不同子序列 "aba" → 含空 7、非空 6 → 63`→**63**；P6 `等和划分：[1,5,11,5] 是、[1,2,3,5] 否（奇和）、[2,2,3,3] 是 → 是2、否1 → 21`→**21**；P7 `目标和 [1,1,1,1,1] target 3 → 5 种、个数 5 → 55`→**55**；P8 `最长公共子串 "abcde"/"abfde" → 长 2、n=5 → 25`→**25**；P9 `最小路径和 [[1,3,1],[1,5,1],[4,2,1]] → 7、3 行 → 73`→**73**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r34_dp_variants_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r34/P1_knapsack01.man", 75),
+        ("b19r34/P2_unbounded_knapsack.man", 96),
+        ("b19r34/P3_matrix_chain.man", 80),
+        ("b19r34/P4_tree_dp_rob.man", 77),
+        ("b19r34/P5_distinct_subsequences.man", 63),
+        ("b19r34/P6_partition_equal.man", 21),
+        ("b19r34/P7_target_sum.man", 55),
+        ("b19r34/P8_longest_common_substring.man", 25),
+        ("b19r34/P9_min_path_sum.man", 73),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：动态规划变体运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH200_DP_VARIANTS cases={} opt_levels=4",
+        cases.len()
+    );
+}
