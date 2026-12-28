@@ -1,0 +1,17 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn fnv(src: &str) i64 {
+    let mut s: String = string_from(src)
+    let mut h: i64 = 2166136261i64
+    while string_len(s) > 0usize {
+        let c: i64 = string_remove(s, 0usize) as i64
+        h = h ^ c
+        h = (h * 16777619i64) & 4294967295i64
+    }
+    return h % 256i64
+}
+fn main() i64 {
+    return fnv("hello") * 10i64 + fnv("abc")
+}

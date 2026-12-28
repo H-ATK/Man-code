@@ -1,0 +1,24 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("123456789")
+    let mut crc: i64 = 4294967295i64
+    while string_len(s) > 0usize {
+        let b: i64 = string_remove(s, 0usize) as i64
+        let mut c: i64 = crc ^ b
+        let mut k: i64 = 0i64
+        while k < 8i64 {
+            if (c & 1i64) != 0i64 {
+                c = (c >> 1i64) ^ 0xEDB88320i64
+            } else {
+                c = c >> 1i64
+            }
+            k = k + 1i64
+        }
+        crc = c
+    }
+    crc = crc ^ 4294967295i64
+    return crc % 256i64
+}

@@ -10494,3 +10494,40 @@ fn b20_r33_bloom_filters_bitsets_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R34（B20 第三十四轮；GAP-25/GL-11j 错编译检测体系化（批 239；校验和与哈希 II（CRC32 位运算/Adler-32/FNV-1a/djb2/Fletcher-16/Luhn 校验/CRC-8/奇偶位计数/和与异或校验） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r34；exit code=返回值低 8 位）：
+/// K1 `CRC32("123456789") = 0xCBF43926 → %256=38`→**38**；K2 `Adler-32("Wikipedia") = 300286872 → %256=152`→**152**；K3 `FNV-1a 32：hello→%256=171、abc→11 → 185`→**185**；K4 `djb2("hello") = 261238937 → %256=153`→**153**；K5 `Fletcher-16("abcde") = 51440 → %256=240`→**240**；K6 `Luhn：4539148803436467 是、79927398713 是、79927398710 否 → 110`→**110**；K7 `CRC-8（poly 0x07）("123456789") = 0xF4=244`→**244**；K8 `奇偶位计数："abc" 的 1 位总数 10、3 字节 → 103`→**103**；K9 `和校验 294%256=38、异或校验 96 → 3896%256=56`→**56**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r34_checksums_hashes_ii_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r34/K1_crc32.man", 38),
+        ("b20r34/K2_adler32.man", 152),
+        ("b20r34/K3_fnv1a.man", 185),
+        ("b20r34/K4_djb2.man", 153),
+        ("b20r34/K5_fletcher16.man", 240),
+        ("b20r34/K6_luhn.man", 110),
+        ("b20r34/K7_crc8.man", 244),
+        ("b20r34/K8_parity_bits.man", 103),
+        ("b20r34/K9_sum_xor.man", 56),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：校验和与哈希 II运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH239_CHECKSUMS_HASHES_II cases={} opt_levels=4",
+        cases.len()
+    );
+}

@@ -1,0 +1,33 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn luhn(src: &str) i64 {
+    let mut s: String = string_from(src)
+    let mut a: [i64; 20] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut n: usize = 0usize
+    while string_len(s) > 0usize {
+        a[n] = (string_remove(s, 0usize) as i64) - 48i64
+        n = n + 1usize
+    }
+    let mut sum: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < n {
+        let mut d: i64 = a[n - 1usize - i]
+        if i % 2usize == 1usize {
+            d = d * 2i64
+            if d > 9i64 {
+                d = d - 9i64
+            }
+        }
+        sum = sum + d
+        i = i + 1usize
+    }
+    if sum % 10i64 == 0i64 {
+        return 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    return luhn("4539148803436467") * 100i64 + luhn("79927398713") * 10i64 + luhn("79927398710")
+}

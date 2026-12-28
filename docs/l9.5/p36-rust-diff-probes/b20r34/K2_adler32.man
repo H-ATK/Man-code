@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("Wikipedia")
+    let mut a: i64 = 1i64
+    let mut b: i64 = 0i64
+    while string_len(s) > 0usize {
+        let c: i64 = string_remove(s, 0usize) as i64
+        a = (a + c) % 65521i64
+        b = (b + a) % 65521i64
+    }
+    return ((b * 65536i64 + a) % 256i64)
+}
