@@ -647,7 +647,7 @@ fn main() i64 {
         }
     }
 
-    // guard 非 Copy：move 后复用拒；`*g =` 写尚未开放（E-NOT-A-PLACE）
+    // guard 非 Copy：move 后复用拒；`*g =` 写需 `let mut g`（不可变 guard 拒）
     let moved = source(
         "gl04c_m1_guard_move.man",
         "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic L: SpinLock<u64> = spin_new(0u64)\nfn main() i64 {\n    let g = spin_lock(&*L)\n    let h = g\n    let k = g\n    return 0i64\n}\n",
@@ -658,14 +658,52 @@ fn main() i64 {
         stderr.contains("E-USE-AFTER-MOVE"),
         "应报 E-USE-AFTER-MOVE：{stderr}"
     );
+    // `*g =` 写需 `let mut g`（不可变 guard 拒）
     let write_g = source(
-        "gl04c_m1_guard_write.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic L: SpinLock<u64> = spin_new(0u64)\nfn main() i64 {\n    let mut g = spin_lock(&*L)\n    *g = 9u64\n    return 0i64\n}\n",
+        "gl04c_m1_guard_write_nomut.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic L: SpinLock<u64> = spin_new(0u64)\nfn main() i64 {\n    let g = spin_lock(&*L)\n    *g = 9u64\n    return 0i64\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &write_g);
-    assert!(!ok, "*g = 写尚未开放（应 E-NOT-A-PLACE）");
+    assert!(!ok, "*g = 写需 `let mut g`（不可变 guard 应拒）");
     assert!(
-        stderr.contains("E-NOT-A-PLACE"),
-        "应报 E-NOT-A-PLACE：{stderr}"
+        stderr.contains("E-ASSIGN-IMMUTABLE") && stderr.contains("没有用 `let mut` 声明"),
+        "应报 E-ASSIGN-IMMUTABLE（let mut）：{stderr}"
     );
+}
+
+// ---------------------------------------------------------------- GL-04c M1（B14-R16 第四刀；task-147）：`*g = v` 写 guard 内 payload（`let mut g`）+ 回读 + 本地/static
+/// GL-04c M1 第四刀（B14-R16；task-147）：SL-3 的 `*g` copy 写（`let mut g` 才可写）。
+/// 覆盖：static `spin_lock(&*L)` 后 `*g = 9u64; *g == 9`；本地 `spin_new(5u64)` → `*g = 42u64; *g == 42`；`--run` exit 0；IR 写 payload（store i64）。
+/// 未实现：SL-3 guard 内禁调用/分配/嵌套/CS、SL-6 重入、call_once/once_get。不关闭 GL-04c；不称安全；不新开 IR/P0；不预判 v57。
+#[test]
+fn gl04c_m1_spin_guard_write() {
+    let ok_src = r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+static L: SpinLock<u64> = spin_new(0u64)
+fn main() i64 {
+    let mut g = spin_lock(&*L)
+    *g = 9u64
+    let v: u64 = *g
+    if v != 9u64 { return 1i64 }
+    let l: SpinLock<u64> = spin_new(5u64)
+    let mut gl = spin_lock(&l)
+    *gl = 42u64
+    let w: u64 = *gl
+    if w != 42u64 { return 2i64 }
+    return 0i64
+}
+"#;
+    let src = source("gl04c_m1_spin_guard_write.man", ok_src);
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(ok, "*g 写（let mut g）应可 --check：{stderr}");
+    let (ok, ir) = compile_stdout(&["--emit-ir"], &src);
+    assert!(ok, "--emit-ir 应成功：{ir}");
+    assert!(
+        ir.contains("store i64 9, ptr") || ir.contains("store i64 9, align"),
+        "*g = 9u64 应发 store i64 9：{ir}"
+    );
+    let (ok, stderr) = compile(&["--run"], &src);
+    assert!(ok, "spin guard 写/回读应可 --run（9/42，exit 0）：{stderr}");
 }

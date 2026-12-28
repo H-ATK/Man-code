@@ -8503,6 +8503,17 @@ impl Checker<'_> {
                         Err(pm) => pm,
                     }
                 }
+                // GL-04c M1（task-147）：`*g = v` 写 guard 内 payload —— 仅 `let mut g` 的 guard 可写（SL-3 `*g` copy 写）
+                Some(TyData::SpinGuard(_)) => match &inner.kind {
+                    HirExprKind::Local(id) => match self.muts.get(id) {
+                        Some(true) => PlaceMut::Yes,
+                        Some(false) => PlaceMut::No("这个变量没有用 `let mut` 声明".to_string()),
+                        None => PlaceMut::NotAPlace,
+                    },
+                    _ => {
+                        PlaceMut::No("guard 不可写（需 `let mut g = spin_lock(...)`）".to_string())
+                    }
+                },
                 _ => PlaceMut::NotAPlace,
             },
 

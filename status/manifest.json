@@ -1,8 +1,8 @@
 {
   "stage": "**B13 40/40 完成/自停（2026-12-27；新批）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R39 收尾审计（docs-only）；**R40 终稿/自停（`b13-final-2026-12-27.md`）**；borrow 179；探针 b13r1–b13r31；**B9 40/40、clean 36/40（D355）**；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；**CI：29 轮 4/4（R1–R33；R9 att2=P-18）；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）**；**B13 0 clean（锁全期 busy；全量门未跑；不宣称 clean）**；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED（F1）；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**自停**；未完成/交接见终稿 §4/§6；⚠AGENTS 22,997B>14KB/HANDOFF 73KB>8KB 待 Lead。",
-  "updated_at": "2026-12-28T13:12:55+08:00",
-  "tests": 1974,
-  "commit": "B14-R15（CI 修复：BI 单源同步；见 git log）",
+  "updated_at": "2026-12-28T13:17:55+08:00",
+  "tests": 1975,
+  "commit": "B14-R16（task-147 M1 第四刀 `*g=` 写；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -40,7 +40,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B14 R15/40（连续制 D413；B13 40/40 自停 clean 0/40）；R1–R4 批41–44（CI 4/4）；R5–R7 spikes S1–S3；R8 批45 原子（CI 4/4）；R9 M1 类型/布局/T 白名单（CI 4/4）；R10 spin_new/once_new；R11 test-only；R12 批46；R13 批47 Box<T>；R14 M1 第三刀 spin_lock/SpinGuard 读+release；**R15 CI 红修复：BI 单源漂移（R10–R12 Windows step13 failure）；contract-bi -Sync 修 18 §7+JSON；本地四步 PASS；R10–R12 失败保留；R13/R14 待回填；R15 不 skip 验证**；M1 进行中（未实现 *g= 写/SL-3/SL-6/call_once/once_get；未关闭 GL-04c）；锁 busy（verify）→ 全量门未跑；B12 1/B11 6/B10 28 停；B9 clean 36/40；D398 待用户",
+    "mainline": "B14 R16/40（连续制 D413；B13 40/40 自停 clean 0/40）；R1–R4 批41–44（CI 4/4）；R5–R7 spikes；R8 批45（CI 4/4）；R9 M1（CI 4/4）；R10–R13；R14 M1 spin_lock/SpinGuard 读+release；R15 CI 修复 BI 单源（R10–R12 failure 保留；本地四步 PASS）；**R16 M1 第四刀 `*g = v` 写（let mut g；static 9/local 42；let g 写 E-ASSIGN-IMMUTABLE；const_static 11 passed；l-types 50 passed；clippy 0；contract-bi PASS；tests 1975；evidence 129/1979/6/1973/1975）**；M1 进行中（未实现 SL-3 效果禁令/SL-6 重入/call_once/once_get；未关闭 GL-04c）；锁 busy → 全量门未跑；CI R10–R12 failure 保留、R13–R16 待回填；B12 1/B11 6/B10 28 停；B9 clean 36/40；D398 待用户",
     "gate_l": "task-114/115 已交；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1 限定）；B10/B11 复核待",
     "docs": "task-113/116/117/126/128/135–139 已验收；B5 教程 v0.3.3；R-03 修待 verify",
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
@@ -394,15 +394,15 @@
   "gl01_glibc": "D412: Rocky 10.3 current bundle clean VM strict air-gap 62/0/3 PASS (task-168 092760f3; full toolchain pass; doctor 0/0; LLVM found; tar/rpm/D180/rollback; --run ENV crt/gcc; deb untested). Ubuntu 24.04 pass, Fedora 43 pass, Rocky 10.3 pass; Rocky 9.9 overall fail 52/10/3 (glibc 2.34 lacks GLIBC_2.38; lanc/install/rpm/rollback run). lanc=musl static-pie no glibc; full toolchain min glibc >=2.38. Old F-04 33/0/1 kept; current Rocky10 evidence=task-168. D398 minimum-glibc boundary still pending user; not close GL-01/GL-10/Gate-L; no clean; no release",
   "goal": "goal-522f0f38-5b14-4af2-8b2f-887af6b36120 paused/disarmed rev2 (system refused model resume; create duplicate rejected); user may resume goal in UI if auto-continuation desired; Lead operating via user instruction/tasks",
   "b14": {
-    "state": "B14 15/40 ACTIVE（R15 CI 红修复：BI 单源漂移 contract-bi -Sync；R10–R12 Windows step13 failure 保留；R13/R14 待回填；R15 不 skip 验证；GL-04c M1 进行中；连续制 D413）",
-    "rounds_done": 15,
+    "state": "B14 16/40 ACTIVE（R16 task-147 GL-04c M1 第四刀：*g=v 写（let mut g）；const_static 11 passed；tests 1975；M1 进行中；CI R10–R12 failure 保留/R13–R16 待回填；锁 busy 全量门未跑；连续制 D413）",
+    "rounds_done": 16,
     "rounds_total": 40,
     "mainline_started": true,
-    "rounds_committed": 15,
-    "current_round": 15,
+    "rounds_committed": 16,
+    "current_round": 16,
     "ledger": "docs/l9.5/mainline-40-rounds-2026-12-28-b14.md",
-    "report": "docs/l9.5/b14-r15-ci-fix-bi-single-source-2026-12-28.md",
-    "ci_backfill": "B14-R1–R4/R8/R9 4/4 success；R10–R12 Windows step13 failure（BI 漂移；保留）；R13/R14 待回填；R15 本轮 push 验证（不 skip）；R5–R7 docs-only skip"
+    "report": "docs/l9.5/b14-r16-gl04c-m1-guard-write-2026-12-28.md",
+    "ci_backfill": "B14-R1–R4/R8/R9 4/4 success；R10–R12 Windows step13 failure（BI 漂移；保留）；R13–R16 待回填；R5–R7 docs-only skip"
   },
   "paused": false,
   "resumed": {

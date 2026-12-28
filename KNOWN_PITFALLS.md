@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-382（B14-R16，task-147 GL-04c M1 第四刀：`*g = v` 写 guard 内 payload（`let mut g`）；代码轮；B14 16/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b14-r16-gl04c-m1-guard-write-2026-12-28.md`。
+- **改动**：`crates/l-hir/src/check.rs` `place_mutability` 的 `Unary Deref` 加 `TyData::SpinGuard(_)` arm——`let mut g` → `PlaceMut::Yes`；`let g` → `PlaceMut::No("这个变量没有用 `let mut` 声明")`（E-ASSIGN-IMMUTABLE）；非 Local base 拒。写走 `place_addr`（SpinGuard deref → 锁地址 +8）→ `store T` 写 payload（不动锁字）。
+- **实测**：static `let mut g = spin_lock(&*L); *g = 9u64; *g` → **9**；local `spin_new(5u64)` + `*g = 42u64` → **42**；`--run` exit 0；IR `store i64 9, ptr`；`let g = spin_lock(&*L); *g = 9u64` → **E-ASSIGN-IMMUTABLE**。
+- **测试**：新 `const_static::gl04c_m1_spin_guard_write`；`gl04c_m1_spin_lock_acquire` 旧 `*g=` 负例改不可变 guard 拒；const_static **11 passed**；l-types **50 passed**；clippy 0；contract-bi PASS（0 fail/1 warn/2 info；block_sha256 `06792994…`）；tests 1974→**1975**；evidence OK（129/1979/6/1973/1975）
+- **未做（M1 仍进行中；不关闭 GL-04c）**：SL-3 guard 内禁调用/分配/嵌套/CS；SL-6 静态重入；call_once/once_get（OC-1..7）；ISR/CS；blocking-effect；#[no_alloc]；含 SpinLock 字段的 static struct/数组仍 constant（未支持）；无 contention/多核/ARM。
+- CI：B14-R1–R4/R8/R9 4/4 success；R10–R12 Windows step13 failure（BI 漂移；保留）；R13/R14 待回填；R15 修复验证中；R16 待回填；门：锁 busy → 全量门未跑；不称 clean。
+- 状态：**B14 16/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 R15/R16 CI；SL-3 效果禁令 + SL-6 重入；call_once/once_get；静态嵌套 global；ISR/CS/#[no_alloc]。
+- **位置/证据**：`crates/l-hir/src/check.rs`、`crates/lanc/tests/const_static.rs`、`docs/l9.5/b14-r16-gl04c-m1-guard-write-2026-12-28.md`、B14 台账 R16、P-382、21 §618。
+
 ## P-381（B14-R15，CI 红修复：BI 单源漂移（SpinLock/Once 新增内置类型/函数未同步 03→18 §7+JSON）；`contract-bi -Sync`；R10–R12 Windows step13 failure 保留；B14 15/40）
 - **报告** `docs/l9.5/b14-r15-ci-fix-bi-single-source-2026-12-28.md`。
 - **CI 红（如实）**：**B14-R10 `32f2d220`、R11 `c462c129`、R12 `f2b9f61d` Windows job step 13「Docs contracts + manual examples (GL-05/07)」failure（exit 1）**；其余 3 job success；**非测试失败/非代码回归**；R13/R14 同因待回填；R9 4/4 success。
