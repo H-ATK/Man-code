@@ -236,6 +236,8 @@ pub enum TyData {
     SpinLock(TyId),
     /// GL-04c M1（task-147）：`Once<T>` 一次性初始化单元（隐藏布局：状态字+payload；T 须 Copy 白名单；Sync；once_get/call_once）。
     Once(TyId),
+    /// GL-04c M1（task-147）：`SpinGuard<T>`（spin_lock 返回的 RAII guard；隐藏表示=锁地址 ptr；非 Copy；drop→release；!Send/!Sync）。
+    SpinGuard(TyId),
 }
 
 /// `TyData` 的**变体标签**（无载荷），供 `ALL_KINDS` 驱动类型矩阵测试。
@@ -277,6 +279,7 @@ pub enum TyKind {
     Shared,
     SpinLock,
     Once,
+    SpinGuard,
 }
 
 impl TyKind {
@@ -314,6 +317,7 @@ impl TyKind {
         TyKind::Shared,
         TyKind::SpinLock,
         TyKind::Once,
+        TyKind::SpinGuard,
     ];
 }
 
@@ -353,6 +357,7 @@ impl TyData {
             TyData::Shared(_) => TyKind::Shared,
             TyData::SpinLock(_) => TyKind::SpinLock,
             TyData::Once(_) => TyKind::Once,
+            TyData::SpinGuard(_) => TyKind::SpinGuard,
         }
     }
 
@@ -372,6 +377,8 @@ impl TyData {
             TyData::Shared(_) => true,
             // GL-04c M1：SpinLock<T>/Once<T> 同为共享单元（非 Copy、move 追踪；析构 glue 空操作）
             TyData::SpinLock(_) | TyData::Once(_) => true,
+            // GL-04c M1：SpinGuard<T> drop 时 release（needs_drop=true 保证 Drop/glue；glue 特判）
+            TyData::SpinGuard(_) => true,
             // 22 章 GAP-07（第 157 轮）：`Cap<T>` 同样**不拥有堆资源**（析构 glue 空操作），
             // 但必须按非 Copy 值做 move 追踪：否则 `[cap, cap]`、`take(cap); take(cap)`、
             // 含 Cap 结构体的 `let h2 = h; let h3 = h` 会复制能力（对抗性负例要求全拒）。
@@ -447,6 +454,8 @@ impl TyData {
             // 23 章 SYN-3（第 152 轮）：`Shared<T>` 是共享单元，复制会凭空多出一份别名 → 非 Copy
             TyData::Shared(_) => false,
             TyData::SpinLock(_) | TyData::Once(_) => false,
+            // GL-04c M1：guard 非 Copy（复制=双 release/绕过 RAII）
+            TyData::SpinGuard(_) => false,
             // 原子不是 Copy（有内部可变性；复制会掩盖别名语义）
             TyData::Atomic { .. } => false,
             // `Format` 不是普通值，谈不上 Copy；`str` v1 还没有布局
@@ -520,6 +529,8 @@ impl TyData {
             // （跨上下文访问由 `CriticalSection` 令牌/锁保护，T 本身不必 Sync）。
             TyData::Shared(inner) => table.data(*inner).send_sync(table, true, stack),
             // GL-04c M1：SpinLock<T>/Once<T> Send+Sync（与 Shared 同：T 须 Send；内部由原子/Payload 白名单约束）
+            // GL-04c M1：guard 绑上下文（SL-4）→ 非 Send、非 Sync
+            TyData::SpinGuard(_) => false,
             TyData::SpinLock(inner) | TyData::Once(inner) => {
                 table.data(*inner).send_sync(table, true, stack)
             }
@@ -917,6 +928,11 @@ impl TypeTable {
         self.intern(TyData::Once(inner))
     }
 
+    /// `SpinGuard<T>`（GL-04c M1；隐藏表示=锁地址 ptr）。
+    pub fn spinguard_ty(&mut self, inner: TyId) -> TyId {
+        self.intern(TyData::SpinGuard(inner))
+    }
+
     /// 函数指针（L9a）。
     pub fn fn_ty(&mut self, params: Vec<TyId>, ret: TyId) -> TyId {
         self.intern(TyData::Fn { params, ret })
@@ -1015,6 +1031,11 @@ impl TypeTable {
                 let size = (8 + p.size).div_ceil(align) * align;
                 Layout { size, align }
             }
+            // GL-04c M1：SpinGuard<T> 隐藏表示 = 锁地址（ptr 宽）
+            TyData::SpinGuard(_) => Layout {
+                size: self.target().pointer_bytes(),
+                align: self.target().pointer_bytes(),
+            },
             TyData::String | TyData::Vec(_) | TyData::HashMap { .. } => {
                 Layout { size: 24, align: 8 }
             }

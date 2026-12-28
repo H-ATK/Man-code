@@ -3751,6 +3751,45 @@ impl Checker<'_> {
                         }
                         Some(self.types.spinlock_ty(inner))
                     }
+                    Callee::SpinLock => {
+                        let unit_ty = self.types.unit();
+                        if args.len() != 1 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`spin_lock` 需要 1 个参数：`spin_lock(&lock)`",
+                            ));
+                            return Some(unit_ty);
+                        }
+                        let at = self.infer(&mut args[0], None)?;
+                        let inner = match self.types.data(at) {
+                            TyData::Ref {
+                                mutable: false,
+                                inner,
+                            } => match self.types.data(*inner) {
+                                TyData::SpinLock(t) => Some(*t),
+                                _ => None,
+                            },
+                            _ => None,
+                        };
+                        match inner {
+                            Some(t) => Some(self.types.spinguard_ty(t)),
+                            None => {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::UNSUPPORTED,
+                                        args[0].span,
+                                        format!(
+                                            "`spin_lock` 需要 `&SpinLock<T>`（共享借用；static 用 `spin_lock(&*LOCK)`），这里是 `{}`",
+                                            self.type_name(at)
+                                        ),
+                                    )
+                                    .with_help("本地：`spin_lock(&lock)`；static：`spin_lock(&*LOCK)`（`&LOCK` 当前是 `&*const SpinLock<T>`，不接受）"),
+                                );
+                                None
+                            }
+                        }
+                    }
                     Callee::OnceNew => {
                         if !args.is_empty() {
                             self.diags.push(Diagnostic::error(
@@ -5124,6 +5163,8 @@ impl Checker<'_> {
                         TyData::Ptr { inner, .. }
                         | TyData::Ref { inner, .. }
                         | TyData::Box(inner) => Some(*inner),
+                        // GL-04c M1：`*g` 读 guard 内 payload（T；写 `*g =` 尚未开放）
+                        TyData::SpinGuard(inner) => Some(*inner),
                         // GAP-07 R27：用户地址句柄不能直接解引用（必须先 copy_in/validate / 页表映射）
                         TyData::UserPtr(_) | TyData::UserSlice(_) => {
                             self.diags.push(
@@ -8777,6 +8818,7 @@ pub fn display_type(types: &TypeTable, id: TyId) -> String {
         TyData::UserPtr(elem) => format!("UserPtr<{}>", display_type(types, *elem)),
         TyData::SpinLock(inner) => format!("SpinLock<{}>", display_type(types, *inner)),
         TyData::Once(inner) => format!("Once<{}>", display_type(types, *inner)),
+        TyData::SpinGuard(inner) => format!("SpinGuard<{}>", display_type(types, *inner)),
 
         TyData::UserSlice(elem) => format!("UserSlice<{}>", display_type(types, *elem)),
         TyData::Volatile(inner) => format!("Volatile<{}>", display_type(types, *inner)),

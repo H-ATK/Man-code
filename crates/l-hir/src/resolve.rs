@@ -4217,6 +4217,8 @@ impl Resolver<'_> {
                     // GL-04c M1（task-147）：SpinLock<T>/Once<T> 构造器
                     "spin_new" => return Callee::SpinNew,
                     "once_new" => return Callee::OnceNew,
+                    // GL-04c M1：`spin_lock(&lock)`（仅 `&SpinLock<T>`；static 用 `&*LOCK`）
+                    "spin_lock" => return Callee::SpinLock,
                     "shared_read" => return Callee::SharedRead,
                     "shared_write" => return Callee::SharedWrite,
                     "format" => return Callee::Format,

@@ -89,6 +89,8 @@ pub fn llvm_ty(types: &TypeTable, ty: TyId) -> String {
         // D57：Volatile<T>/Mmio<T> 在 LLVM 里就是 T（volatile 体现在 load/store 指令上）
         TyData::Volatile(inner) | TyData::Mmio(inner) |         // GL-04c M1：隐藏布局 = { i64 头, payload }（16B/8 对齐；payload T ≤ 8B）
         TyData::SpinLock(inner) | TyData::Once(inner) => format!("{{ i64, {} }}", llvm_ty(types, *inner)),
+        // GL-04c M1：SpinGuard<T> 隐藏表示 = 锁地址（ptr）
+        TyData::SpinGuard(_) => "ptr".to_string(),
 TyData::Shared(inner) => {
             llvm_ty(types, *inner)
         }

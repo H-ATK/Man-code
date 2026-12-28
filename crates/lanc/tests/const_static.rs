@@ -402,11 +402,11 @@ fn main() i64 {
     let (ok, ir) = compile_stdout(&["--emit-ir"], &src);
     assert!(ok, "--emit-ir 应成功：{ir}");
     assert!(
-        ir.contains("@L = internal constant { i64, i64 } { i64 0, i64 42 }"),
+        ir.contains("@L = internal global { i64, i64 } { i64 0, i64 42 }"),
         "static SpinLock<u64> 常量初值 IR 不符：{ir}"
     );
     assert!(
-        ir.contains("@O = internal constant { i64, i64 } zeroinitializer"),
+        ir.contains("@O = internal global { i64, i64 } zeroinitializer"),
         "static Once<u64> 零初始化 IR 不符：{ir}"
     );
     assert!(
@@ -560,5 +560,112 @@ fn gl04c_m1_move_borrow_semantics() {
     assert!(
         stderr.contains("E-TYPE-MISMATCH") && stderr.contains("&*const SpinLock<u64>"),
         "&L 诊断应显示 &*const SpinLock<u64>：{stderr}"
+    );
+}
+
+// ---------------------------------------------------------------- GL-04c M1（B14-R14 第三刀；task-147）：`spin_lock(&SpinLock<T>) -> SpinGuard<T>` —— CAS acquire + guard `*g` 读 + drop release；static SpinLock/Once 须可写 global
+/// GL-04c M1 第三刀（B14-R14；task-147；**read-only guard 切片**）：
+/// `static L: SpinLock<u64> = spin_new(0u64)` 须发 `internal global`（可写；否则 CAS 写只读段 fault）；Once 同。
+/// `spin_lock(&*L)` / `spin_lock(&l)` → `SpinGuard<T>`；IR 含 `cmpxchg ptr ..., i32 0, i32 1 acq_rel acquire`；guard drop → `store atomic i32 0, ptr ..., release`；`*g` copy 读 payload（锁地址 +8）；两次获取（`fn hold()` 作用域结束释放）不死锁；`--run` 值正确。
+/// 拒绝：`spin_lock(&L)`（`&*const SpinLock<T>`；static 用 `&*LOCK`）、`spin_lock(L)`、`spin_lock()`（arity）、guard move 后复用（E-USE-AFTER-MOVE）。
+/// 边界：`*g = v` 写 **尚未开放**（E-NOT-A-PLACE；下一刀）；SL-3 guard 内禁调用/分配/嵌套/CS、SL-6 静态重入、call_once/once_get 均未实现。
+/// 不关闭 GL-04c；不称安全/多核；不新开 IR/P0；不预判 v57。
+#[test]
+fn gl04c_m1_spin_lock_acquire() {
+    let ok_src = r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+static L: SpinLock<u64> = spin_new(0u64)
+static L2: SpinLock<u64> = spin_new(7u64)
+fn hold() i64 {
+    let g = spin_lock(&*L)
+    return 0i64
+}
+fn main() i64 {
+    let g = spin_lock(&*L2)
+    let v: u64 = *g
+    let a: i64 = hold()
+    let b: i64 = hold()
+    let l: SpinLock<u64> = spin_new(5u64)
+    let gl = spin_lock(&l)
+    let w: u64 = *gl
+    if w != 5u64 { return 90i64 }
+    if v != 7u64 { return 91i64 }
+    if a != 0i64 { return 92i64 }
+    if b != 0i64 { return 93i64 }
+    return 0i64
+}
+"#;
+    let src = source("gl04c_m1_spin_lock_acquire.man", ok_src);
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(ok, "spin_lock/guard 应可 --check：{stderr}");
+    let (ok, ir) = compile_stdout(&["--emit-ir"], &src);
+    assert!(ok, "--emit-ir 应成功：{ir}");
+    assert!(
+        ir.contains("@L = internal global { i64, i64 }")
+            && ir.contains("@L2 = internal global { i64, i64 }"),
+        "SpinLock static 须为可写 internal global（非 constant）：{ir}"
+    );
+    assert!(
+        ir.contains("cmpxchg ptr") && ir.contains("acq_rel acquire"),
+        "spin_lock 应发 cmpxchg ... acq_rel acquire：{ir}"
+    );
+    assert!(
+        ir.contains("store atomic i32 0, ptr") && ir.contains("release"),
+        "guard drop 应发 store atomic i32 0 ... release：{ir}"
+    );
+    let (ok, stderr) = compile(&["--run"], &src);
+    assert!(
+        ok,
+        "spin_lock/guard 应可 --run（断言 v=7/w=5，两次获取不死锁，exit 0）：{stderr}"
+    );
+
+    // 拒绝：&L / L / 无参
+    for (name, body, needles) in [
+        (
+            "gl04c_m1_spin_lock_amp_static.man",
+            "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic L: SpinLock<u64> = spin_new(0u64)\nfn main() i64 {\n    let g = spin_lock(&L)\n    return 0i64\n}\n",
+            vec!["E-UNSUPPORTED", "&*const SpinLock<u64>"],
+        ),
+        (
+            "gl04c_m1_spin_lock_noref.man",
+            "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic L: SpinLock<u64> = spin_new(0u64)\nfn main() i64 {\n    let g = spin_lock(L)\n    return 0i64\n}\n",
+            vec!["E-UNSUPPORTED", "*const SpinLock<u64>"],
+        ),
+        (
+            "gl04c_m1_spin_lock_arity.man",
+            "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic L: SpinLock<u64> = spin_new(0u64)\nfn main() i64 {\n    let g = spin_lock()\n    return 0i64\n}\n",
+            vec!["E-CALL-ARITY"],
+        ),
+    ] {
+        let bad = source(name, body);
+        let (ok, stderr) = compile(&["--check"], &bad);
+        assert!(!ok, "{name} 应拒");
+        for n in &needles {
+            assert!(stderr.contains(n), "{name} 应含 {n}：{stderr}");
+        }
+    }
+
+    // guard 非 Copy：move 后复用拒；`*g =` 写尚未开放（E-NOT-A-PLACE）
+    let moved = source(
+        "gl04c_m1_guard_move.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic L: SpinLock<u64> = spin_new(0u64)\nfn main() i64 {\n    let g = spin_lock(&*L)\n    let h = g\n    let k = g\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &moved);
+    assert!(!ok, "guard move 后复用应拒");
+    assert!(
+        stderr.contains("E-USE-AFTER-MOVE"),
+        "应报 E-USE-AFTER-MOVE：{stderr}"
+    );
+    let write_g = source(
+        "gl04c_m1_guard_write.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic L: SpinLock<u64> = spin_new(0u64)\nfn main() i64 {\n    let mut g = spin_lock(&*L)\n    *g = 9u64\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &write_g);
+    assert!(!ok, "*g = 写尚未开放（应 E-NOT-A-PLACE）");
+    assert!(
+        stderr.contains("E-NOT-A-PLACE"),
+        "应报 E-NOT-A-PLACE：{stderr}"
     );
 }

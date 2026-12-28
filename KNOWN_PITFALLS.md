@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-380（B14-R14，task-147 GL-04c M1 第三刀：spin_lock/SpinGuard 读+release；代码轮；B14 14/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b14-r14-gl04c-m1-spin-lock-guard-2026-12-28.md`。
+- **改动**：`TyData::SpinGuard(TyId)`（隐藏表示=锁地址 ptr 8/8；非 Copy；needs_drop=true；!Send/!Sync）；`Callee::SpinLock`/resolve `"spin_lock"`/checker（1 参须 `&SpinLock<T>` 共享借用；`spin_lock(&*LOCK)` static、`spin_lock(&l)` 本地可；**`spin_lock(&L)` 不接受**（`&*const SpinLock<T>`）；arity E-CALL-ARITY）；`*g` 读 payload（Unary Deref → T）；MIR `Rvalue::SpinAcquire{ptr,ty}`；emit **CAS 自旋** `cmpxchg ptr %p, i32 0, i32 1 acq_rel acquire` + `extractvalue` + br loop；drop helper **`store atomic i32 0, ptr %g release`**；`place_addr` SpinGuard deref → 锁地址 +8；**static SpinLock/Once 改发 `internal global`（可写；原 constant 写只读段会 fault——修复前实测 run 5/崩溃）**；R10 测试 IR 期望 constant→global。
+- **实测**：`@L = internal global { i64, i64 } { i64 0, i64 0 }`；`spin_lock(&*L2); *g` → 7；本地 `spin_new(5u64)` + `*gl` → 5；`fn hold()` 连续两次获取（作用域末 drop release）**不死锁**；新 `const_static::gl04c_m1_spin_lock_acquire`；const_static **10 passed**；l-types **50 passed**；clippy 0；tests 1973→**1974**；evidence OK（129/1978/6/1972/1974）
+- **拒绝/边界**：`&L`/`L` → E-UNSUPPORTED；arity → E-CALL-ARITY；guard move 后复用 → E-USE-AFTER-MOVE；**`*g = 9u64` → E-NOT-A-PLACE（写尚未开放）**。
+- **未做（M1 仍进行中；不关闭 GL-04c）**：`*g = v` 写；**SL-3 guard 内禁调用/分配/嵌套/CS**；**SL-6 静态重入**；`call_once`/`once_get`（OC-1..7）；ISR/CS；blocking-effect；`#[no_alloc]`；含 SpinLock 字段的 static struct/数组仍发 constant（未支持/未测）；无 contention/多核/ARM。
+- CI：B14-R1–R4/R8/R9 4/4 success；R10–R13 in_progress；R14 待回填；门：锁 busy → 全量门未跑；不称 clean。
+- 状态：**B14 14/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：`*g = v` 写 + SL-3 效果禁令 + SL-6 重入；`call_once`/`once_get`；ISR/CS/`#[no_alloc]`；静态嵌套 global 修正；QEMU/4 O 探针。
+- **位置/证据**：`crates/l-types/src/lib.rs`、`crates/l-hir/src/{hir,resolve,check}.rs`、`crates/l-mir/src/{mir,lower,dce,print,verify}.rs`、`crates/l-borrow/src/{check,move_check}.rs`、`crates/l-codegen-llvm/src/{ty,emit}.rs`、`crates/lanc/tests/const_static.rs`、`docs/l9.5/b14-r14-gl04c-m1-spin-lock-guard-2026-12-28.md`、B14 台账 R14、P-380、21 §616。
+
 ## P-379（B14-R13，GAP-25/GL-11j 批 47：Box<T> 4 O 级；miscompile 63/63；**CI B14-R9 4/4 success**；B14 13/40）
 - **新测试** `miscompile_probes::b14_r13_box_opt_levels`（归档 b14r13）：B1→**7**；B2→**12**；B3→**7**；B4→**9**；B5→**5**；B6→**26**；B7→**3**（7×4 O 级、stderr 空）。
 - **记录**：Box<T> 支持标量/struct/嵌套 Box/Vec；`Hold(box_new(5i64))` 位置式构造；`box_take(h.b)` 取字段；循环内 box 自动 drop。

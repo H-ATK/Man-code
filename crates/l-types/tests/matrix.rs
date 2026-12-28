@@ -62,6 +62,8 @@ const EXPECTED: &[(TyKind, bool, bool, bool, bool, bool)] = &[
     // GL-04c M1（task-147）：SpinLock<T>/Once<T>：非 Copy；needs_drop=true（move 追踪；析构 glue 空操作）；隐藏布局 16B/8；Send+Sync（同 Shared：T 须 Send）
     (TyKind::SpinLock, false, true, true, true, true),
     (TyKind::Once, false, true, true, true, true),
+    // GL-04c M1：SpinGuard<T>：非 Copy；needs_drop=true（drop 时 release）；隐藏表示=锁地址 ptr（8B/8）；!Send/!Sync（SL-4 绑上下文）
+    (TyKind::SpinGuard, false, true, true, false, false),
 ];
 
 /// 为每个变体构造一个**真实、可布局**的代表类型。
@@ -105,6 +107,7 @@ fn sample(t: &mut TypeTable, kind: TyKind, i64_ty: l_types::TyId) -> l_types::Ty
         TyKind::Shared => t.shared_ty(i64_ty),
         TyKind::SpinLock => t.spinlock_ty(i64_ty),
         TyKind::Once => t.once_ty(i64_ty),
+        TyKind::SpinGuard => t.spinguard_ty(i64_ty),
     }
 }
 

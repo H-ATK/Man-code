@@ -253,6 +253,9 @@ fn every_tydata_variant_is_constructed_somewhere() {
     assert_eq!(align(&t, sl), 8, "SpinLock<u64> 对齐 8");
     assert_eq!(size(&t, oc), 16, "Once<u64> 隐藏布局 16B");
     assert_eq!(align(&t, oc), 8, "Once<u64> 对齐 8");
+    let sg = t.spinguard_ty(i64_id2);
+    assert_eq!(size(&t, sg), 8, "SpinGuard<u64> = 锁地址 ptr 8B");
+    assert_eq!(align(&t, sg), 8, "SpinGuard<u64> 对齐 8");
     let _ = t.tuple(vec![i8_id]);
     let _ = t.define_struct("S", vec![("f".to_string(), i8_id)]);
     let _ = t.define_enum(
@@ -300,6 +303,7 @@ fn every_tydata_variant_is_constructed_somewhere() {
             TyData::Shared(_) => "Shared",
             TyData::SpinLock(_) => "SpinLock",
             TyData::Once(_) => "Once",
+            TyData::SpinGuard(_) => "SpinGuard",
             TyData::Tuple(_) => "Tuple",
             TyData::Struct(_) => "Struct",
             TyData::Enum(_) => "Enum",
@@ -334,6 +338,7 @@ fn every_tydata_variant_is_constructed_somewhere() {
         "Shared",
         "SpinLock",
         "Once",
+        "SpinGuard",
         "Tuple",
         "Struct",
         "Enum",

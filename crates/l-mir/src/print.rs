@@ -179,6 +179,11 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
     match rv {
         Rvalue::Use(p) => print_place(p, f, types),
         Rvalue::Const(c) => print_const(c, types),
+        Rvalue::SpinAcquire { ptr, ty } => format!(
+            "spin_lock({}) : {}",
+            print_operand(ptr, f, types),
+            ty_name(types, *ty)
+        ),
         Rvalue::MakeHidden { payload, ty } => match payload {
             Some(v) => format!(
                 "hidden({}) : {}",
@@ -943,6 +948,7 @@ pub fn ty_name(types: &TypeTable, id: TyId) -> String {
         TyData::UserPtr(elem) => format!("UserPtr<{}>", ty_name(types, *elem)),
         TyData::SpinLock(inner) => format!("SpinLock<{}>", ty_name(types, *inner)),
         TyData::Once(inner) => format!("Once<{}>", ty_name(types, *inner)),
+        TyData::SpinGuard(inner) => format!("SpinGuard<{}>", ty_name(types, *inner)),
         TyData::UserSlice(elem) => format!("UserSlice<{}>", ty_name(types, *elem)),
         TyData::Volatile(inner) => format!("Volatile<{}>", ty_name(types, *inner)),
         TyData::Mmio(inner) => format!("Mmio<{}>", ty_name(types, *inner)),

@@ -306,6 +306,11 @@ pub enum FormatPart {
 #[derive(Clone, Debug)]
 pub enum Rvalue {
     /// 读一个 place
+    /// GL-04c M1（task-147）：`spin_lock(&lock)` —— CAS acquire 取锁；结果=guard（锁地址 ptr）
+    SpinAcquire {
+        ptr: Operand,
+        ty: TyId,
+    },
     /// GL-04c M1（task-147）：隐藏布局构造（SpinLock<T>/Once<T>）——`{ i64 0, payload }`；payload=None → 全零（Once）
     MakeHidden {
         payload: Option<Operand>,

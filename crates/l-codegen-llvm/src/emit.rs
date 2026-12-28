@@ -1083,7 +1083,12 @@ pub fn emit_module_opts_debug(
         let lt = llvm_ty(types, g.ty);
         let init = global_init_text(types, g.ty, &g.init, &mir.strings, &mir.fns);
         // `static mut` 一律用 `global`（可写）；只读的以后再说
-        let kw = if g.mutable { "global" } else { "constant" };
+        // GL-04c M1：SpinLock<T>/Once<T> 静态值内部可变（原子锁字/状态字）→ 必须放可写数据段（`global`）；否则常量只读段 CAS 写入会 fault
+        let kw = if g.mutable || matches!(types.data(g.ty), TyData::SpinLock(_) | TyData::Once(_)) {
+            "global"
+        } else {
+            "constant"
+        };
         // `#[repr(align(N))]`：显式对齐。没有它就只用类型的自然对齐——
         // `[u8; 4096]` 的自然对齐是 1，IDT 会变成 1 字节对齐。
         let align = match g.align {
@@ -4482,6 +4487,12 @@ fn emit_drop_helpers(mir: &l_mir::Mir, types: &TypeTable, out: &mut String) {
                     "  %ch = load i64, ptr %p\n  call void @__man_cap_revoke(i64 %ch)\n  ret void\n",
                 );
             }
+            // GL-04c M1：SpinGuard<T> drop = release store 到锁字（guard 值 = 锁地址 ptr）
+            TyData::SpinGuard(_) => {
+                out.push_str(
+                    "  %g = load ptr, ptr %p\n  store atomic i32 0, ptr %g release, align 4\n  ret void\n",
+                );
+            }
             _ => {
                 out.push_str("  ret void\n");
             }
@@ -6608,6 +6619,8 @@ fn is_aggregate(types: &TypeTable, ty: TyId) -> bool {
         // GAP-07 R27：UserPtr<T> = 单个 ptr
         | TyData::UserPtr(_)
         | TyData::Fn { .. } => false,
+        // GL-04c M1：SpinGuard<T> = 单个 ptr（标量 ABI）
+        | TyData::SpinGuard(_) => false,
     }
 }
 
@@ -6774,17 +6787,24 @@ impl FnCtx<'_> {
         }
 
         let mut addr = slot;
+        let mut cur_ty = self.f.locals[place.local.0 as usize].ty;
         for proj in &place.projections {
             match proj {
                 // 字节 GEP：偏移是 layout_of 算好的，不重算
-                Projection::Field { offset, .. } => {
+                Projection::Field { offset, ty, .. } => {
                     let t = self.tmp();
                     self.out.push_str(&format!(
                         "  {t} = getelementptr i8, ptr {addr}, i64 {offset}\n"
                     ));
                     addr = t;
+                    cur_ty = *ty;
                 }
-                Projection::Index { stride, index, .. } => {
+                Projection::Index {
+                    stride,
+                    index,
+                    elem,
+                    ..
+                } => {
                     let idx_slot = self.slots[index.0 as usize].clone();
                     let idx_ty = self.f.locals[index.0 as usize].ty;
                     let iv = self.tmp();
@@ -6815,13 +6835,24 @@ impl FnCtx<'_> {
                         "  {t} = getelementptr i8, ptr {addr}, i64 {off}\n"
                     ));
                     addr = t;
+                    cur_ty = *elem;
                 }
-                Projection::Deref { .. } => {
+                Projection::Deref { ty } => {
+                    let base_ty = cur_ty;
                     let v = self.tmp();
                     // 指针目标可能是 packed 字段：按 1 对齐（承诺越弱越安全）
                     self.out
                         .push_str(&format!("  {v} = load ptr, ptr {addr}, align 1\n"));
-                    addr = v;
+                    // GL-04c M1：SpinGuard<T> 的 `*g` → payload 在锁地址偏移 8（隐藏布局 `{i64 头, payload}`）
+                    if matches!(self.types.data(base_ty), TyData::SpinGuard(_)) {
+                        let p2 = self.tmp();
+                        self.out
+                            .push_str(&format!("  {p2} = getelementptr i8, ptr {v}, i64 8\n"));
+                        addr = p2;
+                    } else {
+                        addr = v;
+                    }
+                    cur_ty = *ty;
                 }
             }
         }
@@ -7421,6 +7452,20 @@ fn emit_format_buffer(ctx: &mut FnCtx, parts: &[l_mir::FormatPart]) -> String {
 fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
     let types = ctx.types;
     match rv {
+        // GL-04c M1（task-147）：`spin_lock(&lock)` —— CAS acquire 自旋（success=acq_rel, failure=acquire）；guard=锁地址
+        Rvalue::SpinAcquire { ptr, .. } => {
+            let (p, _) = emit_operand(ctx, ptr);
+            let l = ctx.tmp();
+            let ln = l.trim_start_matches('%').to_string();
+            let d = ctx.tmp();
+            let dn = d.trim_start_matches('%').to_string();
+            let rr = ctx.tmp();
+            let ok = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  br label %{ln}\n{ln}:\n  {rr} = cmpxchg ptr {p}, i32 0, i32 1 acq_rel acquire, align 4\n  {ok} = extractvalue {{ i32, i1 }} {rr}, 1\n  br i1 {ok}, label %{dn}, label %{ln}\n{dn}:\n"
+            ));
+            (p, "ptr".to_string())
+        }
         // GL-04c M1（task-147）：隐藏布局构造 `{ i64 0, payload }`（SpinLock<T>）；payload=None → zeroinitializer（Once<T>）
         Rvalue::MakeHidden { payload, ty } => {
             let lt = llvm_ty(types, *ty);

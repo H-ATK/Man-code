@@ -7733,6 +7733,11 @@ impl<'a> FnBuilder<'a> {
                         ty,
                     }),
                     HirCallee::OnceNew => Some(Rvalue::MakeHidden { payload: None, ty }),
+                    // GL-04c M1（task-147）：`spin_lock(&lock)` —— CAS acquire（success=acq_rel, failure=acquire）；guard=锁地址
+                    HirCallee::SpinLock => Some(Rvalue::SpinAcquire {
+                        ptr: lowered.first()?.clone(),
+                        ty,
+                    }),
                     HirCallee::SharedRead => {
                         let wrapper = args.first()?.ty?;
                         let inner = match self.types.data(wrapper) {

@@ -238,6 +238,8 @@ fn mark_rvalue(value: &Rvalue, read: &mut [u8]) {
                 mark_operand(v, read);
             }
         }
+        // GL-04c M1：spin_lock 读 ptr 操作数（有副作用，不纯）
+        Rvalue::SpinAcquire { ptr, .. } => mark_operand(ptr, read),
         // GAP-07 R27：用户地址句柄构造/取地址/切片构造（纯地址转换）
         Rvalue::UserPtrFrom { addr, .. } => mark_operand(addr, read),
         Rvalue::UserPtrAddr { ptr, .. } => mark_operand(ptr, read),
@@ -651,6 +653,8 @@ fn is_pure(value: &Rvalue) -> bool {
             Some(v) => operand_is_pure(v),
             None => true,
         },
+        // GL-04c M1：spin_lock 是原子读改写（自旋），不可当纯计算删掉
+        Rvalue::SpinAcquire { .. } => false,
         // GAP-07 R27：地址转换/切片句柄构造无副作用
         Rvalue::UserPtrFrom { addr, .. } => operand_is_pure(addr),
         Rvalue::UserPtrAddr { ptr, .. } => operand_is_pure(ptr),
