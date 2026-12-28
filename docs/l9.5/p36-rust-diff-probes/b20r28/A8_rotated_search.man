@@ -1,0 +1,34 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn rsearch(a: &[i64], n: usize, t: i64) i64 {
+    let mut lo: usize = 0usize
+    let mut hi: i64 = (n as i64) - 1i64
+    while (lo as i64) <= hi {
+        let mid: usize = (((lo as i64) + hi) / 2i64) as usize
+        if a[mid] == t {
+            return mid as i64
+        }
+        if a[lo] <= a[mid] {
+            if a[lo] <= t && t < a[mid] {
+                hi = (mid as i64) - 1i64
+            } else {
+                lo = mid + 1usize
+            }
+        } else {
+            if a[mid] < t && t <= a[hi as usize] {
+                lo = mid + 1usize
+            } else {
+                hi = (mid as i64) - 1i64
+            }
+        }
+    }
+    return 0i64 - 1i64
+}
+fn main() i64 {
+    let a: [i64; 7] = [4i64, 5i64, 6i64, 7i64, 0i64, 1i64, 2i64]
+    let x: i64 = rsearch(&a, 7usize, 0i64)
+    let y: i64 = rsearch(&a, 7usize, 5i64)
+    return x * 10i64 + y
+}

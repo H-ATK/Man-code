@@ -1,0 +1,28 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn lower(a: &[i64], n: usize, x: i64) i64 {
+    let mut lo: i64 = 0i64
+    let mut hi: i64 = n as i64
+    while lo < hi {
+        let mid: i64 = (lo + hi) / 2i64
+        if a[mid as usize] < x {
+            lo = mid + 1i64
+        } else {
+            hi = mid
+        }
+    }
+    return lo
+}
+fn main() i64 {
+    let a: [i64; 4] = [1i64, 3i64, 5i64, 6i64]
+    let t: [i64; 4] = [5i64, 2i64, 7i64, 0i64]
+    let mut sum: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 4usize {
+        sum = sum + lower(&a, 4usize, t[i])
+        i = i + 1usize
+    }
+    return sum * 10i64 + 4i64
+}

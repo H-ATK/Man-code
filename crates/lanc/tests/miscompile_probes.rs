@@ -10272,3 +10272,40 @@ fn b20_r27_string_formatting_ii_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R28（B20 第二十八轮；GAP-25/GL-11j 错编译检测体系化（批 233；数组与切片算法 II（旋转数组/合并有序数组/移除元素/二分插入/有序交集/奇偶重排/移动零/旋转查找/有序平方） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r28；exit code=返回值低 8 位）：
+/// A1 `旋转数组 [1..7] 右旋 3 → [5,6,7,1,2,3,4] 加权和 98 → 98`→**98**；A2 `原地合并有序数组 [1,2,3,0,0,0]+[2,5,6] → [1,2,2,3,5,6] 和 19 → 19`→**19**；A3 `移除元素 [3,2,2,3] 删 3 → [2,2]：2 个、和 4 → 24`→**24**；A4 `二分插入位置 [1,3,5,6]：5→2、2→1、7→4、0→0，位置和 7 → 74`→**74**；A5 `有序交集 [1,2,2,3]∩[2,2,4] → [2,2]：2 个、和 4 → 24`→**24**；A6 `奇偶重排 [1,2,3,4,5] → [2,4,1,3,5] 加权和 50 → 50`→**50**；A7 `移动零 [0,1,0,3,12] → [1,3,12,0,0] 加权和 43 → 43`→**43**；A8 `旋转数组二分查找 [4,5,6,7,0,1,2]：0→4、5→1 → 41`→**41**；A9 `有序平方 [-4,-1,0,3,10] → [0,1,9,16,100] 和 126 → 126`→**126**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r28_array_slice_algorithms_ii_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r28/A1_rotate_array.man", 98),
+        ("b20r28/A2_merge_sorted.man", 19),
+        ("b20r28/A3_remove_element.man", 24),
+        ("b20r28/A4_binary_insert.man", 74),
+        ("b20r28/A5_sorted_intersection.man", 24),
+        ("b20r28/A6_even_odd_reorder.man", 50),
+        ("b20r28/A7_move_zeros.man", 43),
+        ("b20r28/A8_rotated_search.man", 41),
+        ("b20r28/A9_sorted_squares.man", 126),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：数组与切片算法 II运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH233_ARRAY_SLICE_ALGORITHMS_II cases={} opt_levels=4",
+        cases.len()
+    );
+}
