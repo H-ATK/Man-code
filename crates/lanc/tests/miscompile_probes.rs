@@ -5617,3 +5617,42 @@ fn b17_r23_many_args_opt_levels() {
     }
     println!("B17_BATCH112_MANY_ARGS cases={} opt_levels=4", cases.len());
 }
+
+/// B17-R24（B17 第二十四轮；GAP-25/GL-11j 错编译检测体系化（批 113；`loop` + 函数指针 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r24；exit code=返回值低 8 位）：
+/// L1 `loop`+break→**6**；L2 `loop`+continue→**9**；L7 嵌套 loop→**6**；L9 loop 内调函数→**15**；
+/// L4 局部函数指针变量→**7**；L5 函数指针传参 `twice(add3,1)`→**7**；L10 返回函数指针 `mk()`→**5**；
+/// L12 `apply(mul2, add3, 1)`→**8**；L13 `apply(add3, mul2, 5)`→**13**。
+/// 记录：`loop { break; continue }`、嵌套 loop、`fn(i64) -> i64` 函数指针（须写 `->`）局部/参数/返回/间接调用可用；
+/// 限制：`for ..=` 不支持；match guard 不支持；`Box<List>` 递归 enum E-UNSUPPORTED；struct 字段函数指针
+/// `o.f()` E-METHOD-NOT-FOUND；数组元素 `fs[i]()` E-RESOLVE-NOT-CALLABLE。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r24_loop_fnptr_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r24/L1_loop_break.man", 6),
+        ("b17r24/L2_loop_continue.man", 9),
+        ("b17r24/L7_loop_nested.man", 6),
+        ("b17r24/L9_loop_fnptr.man", 15),
+        ("b17r24/L4_fnptr_var.man", 7),
+        ("b17r24/L5_fnptr_param.man", 7),
+        ("b17r24/L10_fnptr_ret.man", 5),
+        ("b17r24/L12_apply2.man", 8),
+        ("b17r24/L13_fnptr_arg_second.man", 13),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：loop/函数指针运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B17_BATCH113_LOOP_FNPTR cases={} opt_levels=4", cases.len());
+}

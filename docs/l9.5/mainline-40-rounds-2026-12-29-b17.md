@@ -233,3 +233,14 @@
 - 状态：**B17 23/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - **⚠ 未决**：P-462 缺陷候选待 Lead 定级/归族；未新开 IR/P0、未修复。
 - 下一步（B17-R24+）：等 Lead 对 P-462 定级；回填 CI（R12 att2、R15–R23）；锁窗口全量门；GL-11j 批 113+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。
+| B17-R24 | 2026-12-29 | **GAP-25/GL-11j 批 113：`loop` + 函数指针 4 O 级**：`b17-r24-loop-fnptr-opt-levels-2026-12-29.md`——新探针 `b17r24/`（9 `.man` + README）+ 新 `miscompile_probes::b17_r24_loop_fnptr_opt_levels`：L1→6；L2→9；L7→6；L9→15；L4→7；L5→7；L10→5；L12→8；L13→13（9 形×4 O 级、stderr 空）；记录：`loop { break; continue }`、嵌套 loop、`fn(i64) -> i64` 函数指针（须写 `->`）局部/参数/返回/间接调用可用；限制：`for ..=`/match guard 不支持；`Box<List>` 递归 enum E-UNSUPPORTED；struct 字段函数指针 `o.f()` E-METHOD-NOT-FOUND；数组元素 `fs[i]()` E-RESOLVE-NOT-CALLABLE；矩阵 JSON `summary.r184` + MD 批 113；行数 129 不变；`miscompile_probes` 128→**129/129**；tests 2054→**2055**；evidence OK（131/2059/6/2053/2055）；clippy 0；contract-bi PASS；**CI：无新完成结果（B17 success 11 轮 R1/R3/R5/R6/R7/R8/R9/R10/R13/R14/R11-att2；B17-R12 att2 in_progress；B17-R15–R23 in_progress）**；锁 busy 全量门未跑；B17 24/40 | miscompile 129/129；clippy 0；tests 2055；evidence 131/2059/6/2053/2055；borrow 179；矩阵 129；R-12 11/11 | **CI：B17 success 11 轮（R1/R3/R5/R6/R7/R8/R9/R10/R13/R14/R11-att2）；B17-R12 att1 failure 保留 + att2 in_progress；B16 6/6 success；B15 success 33 轮；R25–27 att1 failure 保留；B17-R15–R23 in_progress**；全量门未跑 | `b17-r24-loop-fnptr-opt-levels-2026-12-29.md`；`b17r24/` |
+
+## B17-R24（2026-12-29，B17 第二十四轮；GAP-25/GL-11j 批 113：loop + 函数指针 4 O 级）
+- 报告 `b17-r24-loop-fnptr-opt-levels-2026-12-29.md`；探针 `b17r24/`（9 `.man` + README）；新 `miscompile_probes::b17_r24_loop_fnptr_opt_levels`（9 形：6/9/6/15/7/7/5/8/13；4 O 级 stderr 空）。
+- 可用：`loop { break; continue }`；嵌套 loop；loop 内调函数；`fn(i64) -> i64` 函数指针（须写 `->`）局部/参数/返回/两函数指针参数/间接调用。
+- **限制**：`for ..=` → E-PARSE-EXPR；match guard → E-PARSE-TOKEN；`Box<List>` 递归 enum → E-UNSUPPORTED；struct 字段函数指针 `o.f()` → E-METHOD-NOT-FOUND；数组元素 `fs[i]()` → E-RESOLVE-NOT-CALLABLE；`fn(i64) i64` 缺 `->` → E-PARSE-TOKEN。
+- 矩阵 JSON r184 + MD 批113；行数 129 不变；`miscompile_probes` 128→**129/129**；tests **2055**；evidence OK（131/2059/6/2053/2055）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- CI：无新完成结果；B17 success 11 轮；B17-R12 att2 in_progress；B17-R15–R23 in_progress。
+- 状态：**B17 24/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462 缺陷候选待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步（B17-R25+）：等 Lead 对 P-462 定级；回填 CI（R12 att2、R15–R24）；锁窗口全量门；GL-11j 批 114+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。

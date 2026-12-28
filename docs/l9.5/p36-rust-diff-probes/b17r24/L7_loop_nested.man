@@ -1,0 +1,29 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn add3(x: i64) i64 {
+    return x + 3i64
+}
+fn twice(f: fn(i64) -> i64, x: i64) i64 {
+    return f(f(x))
+}
+fn main() i64 {
+    let mut i: i64 = 0i64
+    let mut s: i64 = 0i64
+    loop {
+        let mut j: i64 = 0i64
+        loop {
+            if j >= 2i64 {
+                break
+            }
+            s = s + 1i64
+            j = j + 1i64
+        }
+        i = i + 1i64
+        if i >= 3i64 {
+            break
+        }
+    }
+    return s
+}
