@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut t: String = string_from("<br/><img src=\"a\"/><p>")
+    let mut n: i64 = 0i64
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        if ch == '/' {
+            n = n + 1i64
+        }
+    }
+    return n
+}

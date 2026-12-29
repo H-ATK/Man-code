@@ -1,0 +1,17 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut t: String = string_from("<p>hi</p>")
+    let mut n: i64 = 0i64
+    let mut prev: char = ' '
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        if prev == '<' && ch == '/' {
+            n = n + 1i64
+        }
+        prev = ch
+    }
+    return n
+}

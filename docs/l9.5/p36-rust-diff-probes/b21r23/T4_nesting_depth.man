@@ -1,0 +1,37 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut t: String = string_from("<a><b><c></c></b></a>")
+    let mut depth: i64 = 0i64
+    let mut mx: i64 = 0i64
+    let mut in_tag: bool = false
+    let mut closing: bool = false
+    let mut first: bool = false
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        if ch == '<' {
+            in_tag = true
+            closing = false
+            first = true
+        } else if in_tag {
+            if first && ch == '/' {
+                closing = true
+            }
+            first = false
+            if ch == '>' {
+                if closing {
+                    depth = depth - 1i64
+                } else {
+                    depth = depth + 1i64
+                    if depth > mx {
+                        mx = depth
+                    }
+                }
+                in_tag = false
+            }
+        }
+    }
+    return mx
+}

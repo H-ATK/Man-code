@@ -11534,3 +11534,41 @@ fn b21_r22_lz77_decode_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R23（B21 第二十三轮；GAP-25/GL-11j 错编译检测体系化（批 267；HTML 标签扫描与解析 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r23；exit code=返回值低 8 位）：
+/// T1 标签数→**2**；T2 闭合→**1**；T3 属性数→**2**；T4 嵌套深度→**3**；T5 名字长度→**3**；
+/// T6 属性值长度→**3**；T7 自闭合斜杠→**2**；T8 文本长度→**5**；T9 标签名长度和→**14**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r23_html_tag_parse_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r23/T1_tag_count.man", 2),
+        ("b21r23/T2_close_count.man", 1),
+        ("b21r23/T3_attr_count.man", 2),
+        ("b21r23/T4_nesting_depth.man", 3),
+        ("b21r23/T5_name_len.man", 3),
+        ("b21r23/T6_attr_val_len.man", 3),
+        ("b21r23/T7_self_close.man", 2),
+        ("b21r23/T8_text_len.man", 5),
+        ("b21r23/T9_tag_name_sum.man", 14),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：HTML 标签扫描与解析运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH267_HTML_TAG_PARSE cases={} opt_levels=4",
+        cases.len()
+    );
+}

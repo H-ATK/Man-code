@@ -28,6 +28,7 @@
 | B21-R20 | 2026-12-29 | **GAP-25/GL-11j 批 264：摩尔斯电码编码/解码 4 O 级（里程碑 20/40）**：`b21-r20-morse-code-opt-levels-2026-12-29.md`——9 形：编码长度 11、点 6、划 3、解码计数 3、解码码和 245、A 编码 21、HELLO 编码长度 20、HELLO 解码计数 5、往返相等 1；`miscompile_probes` **281/281**；tests **2207**；矩阵 r335/批 264；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/20；B21 20/40 | miscompile 281/281；clippy 0；tests 2207；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r20-morse-code-opt-levels-2026-12-29.md`；`b21r20/` |
 | B21-R21 | 2026-12-29 | **GAP-25/GL-11j 批 265：字符串哈希与 Rabin-Karp 子串计数 4 O 级**：`b21-r21-hash-rabin-karp-opt-levels-2026-12-29.md`——9 形：hash("abc") 98、hash 相等 10、"ab" in "ababab" 3、重叠 "aa" 3、空串 0、hash 和 251、"a" in "banana" 3、缺席 0、"ll" in "hello" 1；`miscompile_probes` **282/282**；tests **2208**；矩阵 r336/批 265；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/21；B21 21/40 | miscompile 282/282；clippy 0；tests 2208；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r21-hash-rabin-karp-opt-levels-2026-12-29.md`；`b21r21/` |
 | B21-R22 | 2026-12-29 | **GAP-25/GL-11j 批 266：LZ77 令牌流解码 4 O 级**：`b21-r22-lz77-decode-opt-levels-2026-12-29.md`——9 形：ABABABAB 12、run a 229、长度 8、abc×3 114、aaaaab 71、xyxy 226、ABCABCBC 17、8 连 a 8、空 0；`miscompile_probes` **283/283**；tests **2209**；矩阵 r337/批 266；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/22；B21 22/40 | miscompile 283/283；clippy 0；tests 2209；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r22-lz77-decode-opt-levels-2026-12-29.md`；`b21r22/` |
+| B21-R23 | 2026-12-29 | **GAP-25/GL-11j 批 267：HTML 标签扫描与解析 4 O 级**：`b21-r23-html-tag-parse-opt-levels-2026-12-29.md`——9 形：标签数 2、闭合 1、属性数 2、嵌套深度 3、名字长度 3、属性值长度 3、自闭合 2、文本长度 5、标签名长度和 14；`miscompile_probes` **284/284**；tests **2210**；矩阵 r338/批 267；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/23；B21 23/40 | miscompile 284/284；clippy 0；tests 2210；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r23-html-tag-parse-opt-levels-2026-12-29.md`；`b21r23/` |
 
 ## B21-R1（2026-12-29，B21 第一轮；GAP-25/GL-11j 批 245：高斯消元与线性方程组 4 O 级；**CI：B21 尚无 run（本轮 push 后触发）；B20 success 34 轮（R1–R31、R33–R34、R36）；in_progress/queued R32、R35、R37–R39；R40 skip（终稿）**）
 - 报告 `b21-r1-gaussian-elimination-opt-levels-2026-12-29.md`；探针 `b21r1/`（9 `.man` + README）；新 `miscompile_probes::b21_r1_gaussian_elimination_opt_levels`（9 形：32/123/213/128/24/211/176/96/42；4 O 级 stderr 空）。
@@ -251,3 +252,11 @@
 - CI：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean。
 - 状态：**B21 22/40**；外部主线 AI 接回唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B21-R23+）：批 267+；B21 40/40 后不停、自动开 B22 40 轮，之后每 40 轮自动续下一批。
+
+## B21-R23（2026-12-29，B21 第二十三轮；GAP-25/GL-11j 批 267：HTML 标签扫描与解析 4 O 级）
+- 报告 `b21-r23-html-tag-parse-opt-levels-2026-12-29.md`；探针 `b21r23/`（9 `.man` + README）；新 `miscompile_probes::b21_r23_html_tag_parse_opt_levels`（9 形：2/1/2/3/3/3/2/5/14；4 O 级 stderr 空）。
+- 可用：string_remove 逐字符状态机（in_tag/closing/first/name_end）、prev 跟踪 </、in_val=!in_val 引号开关、depth/mx 最大嵌套、标签名/属性值长度累计。
+- 矩阵 JSON r338 + MD 批267；行数 129 不变；`miscompile_probes` 283→**284/284**；tests **2210**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean。
+- 状态：**B21 23/40**；外部主线 AI 接回唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B21-R24+）：批 268+；B21 40/40 后不停、自动开 B22 40 轮，之后每 40 轮自动续下一批。

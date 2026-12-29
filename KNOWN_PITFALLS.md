@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-635（B21-R23，GAP-25/GL-11j 批 267：HTML 标签扫描与解析 4 O 级；B21 23/40）
+- **报告** `docs/l9.5/b21-r23-html-tag-parse-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r23/`（9 `.man` + README）；新 `miscompile_probes::b21_r23_html_tag_parse_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1 标签数→2；T2 闭合→1；T3 属性数→2；T4 嵌套深度→3；T5 名字长度→3；T6 属性值长度→3；T7 自闭合→2；T8 文本长度→5；T9 标签名长度和→14。
+- **可用**：`string_remove(t,0usize)` 逐字符状态机（in_tag/closing/first/name_end 布尔 + if/else if）；`prev` 跟踪 `</`；`in_val = !in_val` 引号开关；`depth`/`mx` 最大嵌套；标签名/属性值长度累计。
+- **注意**：简化 HTML（无注释/脚本/CDATA/嵌套引号/实体/自闭合深度语义）；属性数按 '=' 计；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r338` + MD `批 267`；行数 129 不变；`miscompile_probes` 283→**284/284**；tests 2209→**2210**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean；CI failure 保留、不自动 rerun。
+- **门**：锁旧未回收 → 全量门未跑；B21 clean 0/23；不称 clean。
+- **B21 进度**：**B21 23/40**（外部主线 AI 接回唯一 core writer，D459/D460）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r23/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r23-html-tag-parse-opt-levels-2026-12-29.md`、B21 台账 R23、P-635、21 §871。
+
 ## P-634（B21-R22，GAP-25/GL-11j 批 266：LZ77 令牌流解码 4 O 级；B21 22/40）
 - **报告** `docs/l9.5/b21-r22-lz77-decode-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r22/`（9 `.man` + README）；新 `miscompile_probes::b21_r22_lz77_decode_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1 "ABABABAB"→12；T2 run "aaaaa"→229；T3 长度→8；T4 "abc"×3→114；T5 "aaaaab"→71；T6 "xyxy"→226；T7 "ABCABCBC"→17；T8 8 连 a→8；T9 空→0。

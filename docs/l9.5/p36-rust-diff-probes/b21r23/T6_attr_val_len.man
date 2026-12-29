@@ -1,0 +1,18 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut t: String = string_from("<a href=\"xyz\">")
+    let mut in_val: bool = false
+    let mut n: i64 = 0i64
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        if ch == '"' {
+            in_val = !in_val
+        } else if in_val {
+            n = n + 1i64
+        }
+    }
+    return n
+}

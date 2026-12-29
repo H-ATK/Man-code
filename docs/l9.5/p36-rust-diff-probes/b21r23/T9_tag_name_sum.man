@@ -1,0 +1,38 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut t: String = string_from("<div><span>x</span></div>")
+    let mut in_tag: bool = false
+    let mut first: bool = false
+    let mut name_end: bool = false
+    let mut nlen: i64 = 0i64
+    let mut sum: i64 = 0i64
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        if ch == '<' {
+            in_tag = true
+            first = true
+            name_end = false
+            nlen = 0i64
+        } else if in_tag {
+            if first && ch == '/' {
+                first = false
+            } else {
+                first = false
+                if ch == '>' {
+                    sum = sum + nlen
+                    in_tag = false
+                } else if !name_end {
+                    if ch == ' ' || ch == '/' {
+                        name_end = true
+                    } else {
+                        nlen = nlen + 1i64
+                    }
+                }
+            }
+        }
+    }
+    return sum
+}
