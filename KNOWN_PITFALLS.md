@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-780（B25-R8，GAP-25/GL-11j 批 412：多边形数 4 O 级；B25 8/40）
+- **报告** `docs/l9.5/b25-r8-polygonal-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r8/`（9 `.man` + README）；新 `miscompile_probes::b25_r8_polygonal_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→0；T3→1；T4→0；T5→1；T6→0；T7→8；T8→32；T9→7（tri(10)=1；tri(12)=0；pent(22)=1；pent(25)=0；hex(28)=1；hex(27)=0；五角 ≤100 共 8、和 288→32；六角 ≤100 共 7）。
+- **可用**：tri(n)=n(n+1)/2；pent(n)=n(3n−1)/2；hexa(n)=n(2n−1)；is_* 从 n=1 递增到 ≥x 判定相等；≤100 计数/求和：五角 {1,5,12,22,35,51,70,92}、六角 {1,6,15,28,45,66,91}。
+- **注意**：仅 x≤100 的判定与计数；未测大数/其他多边形/公式反解；输入写死；exit code 低 8 位（≤32）。
+- **矩阵**：JSON `summary.r483` + MD `批 412`；行数 129 不变；`miscompile_probes` 428→**429/429**；tests 2354→**2355**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R8 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/8（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 8/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r8/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r8-polygonal-opt-levels-2026-12-30.md`、B25 台账 R8、P-780、21 §1016。
+
 ## P-779（B25-R7，GAP-25/GL-11j 批 411：离散对数 BSGS 4 O 级；B25 7/40）
 - **报告** `docs/l9.5/b25-r7-bsgs-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r7/`（9 `.man` + README）；新 `miscompile_probes::b25_r7_bsgs_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→4；T2→7；T3→9；T4→12；T5→16；T6→19；T7→20；T8→5；T9→14（log_5(4)=4 mod 23；log_5(17)=7；log_5(11)=9；log_5(18)=12；log_5(3)=16；log_5(7)=19；log_5(12)=20；log_3(5)=5 mod 17；log_3(2)=14）。

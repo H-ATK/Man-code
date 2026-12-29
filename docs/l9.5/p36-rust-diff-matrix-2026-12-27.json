@@ -2018,6 +2018,10 @@
     "r482": [
       "**B25-R7（R482；GAP-25/GL-11j 批 411：离散对数 Baby-step giant-step（m=⌈√(p−1)⌉；baby 表 g^0..g^(m−1)；factor=g^(p−1−m)；γ=b·factor^j 匹配得 x=jm+k））**：T1→**4**；T2→**7**；T3→**9**；T4→**12**；T5→**16**；T6→**19**；T7→**20**；T8→**5**；T9→**14**（9 形×4 O 级、stderr 空）；记录：powmod、bsgs(g,b,p)、log_5(4)=4 mod 23、log_5(17)=7、log_5(11)=9、log_5(18)=12、log_5(3)=16、log_5(7)=19、log_5(12)=20、log_3(5)=5 mod 17、log_3(2)=14 可用",
       "新 `miscompile_probes::b25_r7_bsgs_opt_levels`；`miscompile_probes` 427→**428/428**；探针 `b25r7/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2353→**2354**；矩阵 129 行不变"
+    ],
+    "r483": [
+      "**B25-R8（R483；GAP-25/GL-11j 批 412：多边形数（三角 n(n+1)/2、五角 n(3n−1)/2、六角 n(2n−1)；逐 n 递增判定；≤100 计数/求和））**：T1→**1**；T2→**0**；T3→**1**；T4→**0**；T5→**1**；T6→**0**；T7→**8**；T8→**32**；T9→**7**（9 形×4 O 级、stderr 空）；记录：tri/pent/hexa 公式 + is_* 递增判定、tri(10)=1、tri(12)=0、pent(22)=1、pent(25)=0、hex(28)=1、hex(27)=0、五角 ≤100 共 8（和 288→32）、六角 ≤100 共 7 可用",
+      "新 `miscompile_probes::b25_r8_polygonal_opt_levels`；`miscompile_probes` 428→**429/429**；探针 `b25r8/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2354→**2355**；矩阵 129 行不变"
     ]
   },
   "rows": [

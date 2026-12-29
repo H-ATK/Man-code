@@ -1,0 +1,65 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn tri(n: i64) i64 {
+    return n * (n + 1i64) / 2i64
+}
+fn pent(n: i64) i64 {
+    return n * (3i64 * n - 1i64) / 2i64
+}
+fn hexa(n: i64) i64 {
+    return n * (2i64 * n - 1i64)
+}
+fn is_tri(x: i64) i64 {
+    let mut n: i64 = 1i64
+    while tri(n) < x {
+        n = n + 1i64
+    }
+    if tri(n) == x {
+        return 1i64
+    }
+    return 0i64
+}
+fn is_pent(x: i64) i64 {
+    let mut n: i64 = 1i64
+    while pent(n) < x {
+        n = n + 1i64
+    }
+    if pent(n) == x {
+        return 1i64
+    }
+    return 0i64
+}
+fn is_hex(x: i64) i64 {
+    let mut n: i64 = 1i64
+    while hexa(n) < x {
+        n = n + 1i64
+    }
+    if hexa(n) == x {
+        return 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let mut c5: i64 = 0i64
+    let mut s5: i64 = 0i64
+    let mut n: i64 = 1i64
+    while pent(n) <= 100i64 {
+        c5 = c5 + 1i64
+        s5 = s5 + pent(n)
+        n = n + 1i64
+    }
+    let mut c6: i64 = 0i64
+    n = 1i64
+    while hexa(n) <= 100i64 {
+        c6 = c6 + 1i64
+        n = n + 1i64
+    }
+    let s5m: i64 = s5 % 256i64
+    let guard: i64 = c5 + s5m + c6 + is_tri(10i64) + is_pent(22i64) + is_hex(28i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return is_hex(28i64)
+}

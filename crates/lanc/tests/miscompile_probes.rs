@@ -16720,3 +16720,37 @@ fn b25_r7_bsgs_opt_levels() {
     }
     println!("B25_BATCH411_BSGS cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R8（B25 第八轮；GAP-25/GL-11j 错编译检测体系化（批 412；多边形数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r8；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**0**；T3→**1**；T4→**0**；T5→**1**；T6→**0**；T7→**8**；T8→**32**；T9→**7**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r8_polygonal_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r8/T1_is_tri_10.man", 1),
+        ("b25r8/T2_is_tri_12.man", 0),
+        ("b25r8/T3_is_pent_22.man", 1),
+        ("b25r8/T4_is_pent_25.man", 0),
+        ("b25r8/T5_is_hex_28.man", 1),
+        ("b25r8/T6_is_hex_27.man", 0),
+        ("b25r8/T7_count_pent_100.man", 8),
+        ("b25r8/T8_sum_pent_100_mod256.man", 32),
+        ("b25r8/T9_count_hex_100.man", 7),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：多边形数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH412_POLYGONAL cases={} opt_levels=4", cases.len());
+}
