@@ -35,6 +35,7 @@
 | B21-R27 | 2026-12-29 | **GAP-25/GL-11j 批 271：8-puzzle 状态函数与可解性 4 O 级**：`b21-r27-eight-puzzle-state-opt-levels-2026-12-29.md`——9 形：曼哈顿 0/2/2、逆序数 1、可解 1、不可解 0、空格位置 4、中心 4 步、角 2 步；`miscompile_probes` **288/288**；tests **2214**；矩阵 r342/批 271；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/27；B21 27/40 | miscompile 288/288；clippy 0；tests 2214；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r27-eight-puzzle-state-opt-levels-2026-12-29.md`；`b21r27/` |
 | B21-R28 | 2026-12-29 | **GAP-25/GL-11j 批 272：2048 滑动合并 4 O 级**：`b21-r28-2048-slide-merge-opt-levels-2026-12-29.md`——9 形：左滑 40、单次合并 44、不二次 88、右滑 44、上滑 44、下滑 44、得分 8、终局 10、连锁 48；`miscompile_probes` **289/289**；tests **2215**；矩阵 r343/批 272；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/28；B21 28/40 | miscompile 289/289；clippy 0；tests 2215；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r28-2048-slide-merge-opt-levels-2026-12-29.md`；`b21r28/` |
 | B21-R29 | 2026-12-29 | **GAP-25/GL-11j 批 273：AVL 旋转与平衡 4 O 级**：`b21-r29-avl-rotations-opt-levels-2026-12-29.md`——9 形：高度 3、BF 1、右旋 20、左旋 30、LR 20、RL 20、旋转后 BF 0、平衡 10、LR 后高度 2；`miscompile_probes` **290/290**；tests **2216**；矩阵 r344/批 273；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/29；B21 29/40 | miscompile 290/290；clippy 0；tests 2216；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r29-avl-rotations-opt-levels-2026-12-29.md`；`b21r29/` |
+| B21-R30 | 2026-12-29 | **GAP-25/GL-11j 批 274：关键路径 CPM 4 O 级（里程碑 30/40）**：`b21-r30-critical-path-opt-levels-2026-12-29.md`——9 形：ES[D] 5、EF[E] 10、工期 12、关键任务 4、B/D 松弛 3、C 的 LS 3、A 的 LF 3、关键时长和 12；`miscompile_probes` **291/291**；tests **2217**；矩阵 r345/批 274；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/30；B21 30/40 | miscompile 291/291；clippy 0；tests 2217；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r30-critical-path-opt-levels-2026-12-29.md`；`b21r30/` |
 
 ## B21-R1（2026-12-29，B21 第一轮；GAP-25/GL-11j 批 245：高斯消元与线性方程组 4 O 级；**CI：B21 尚无 run（本轮 push 后触发）；B20 success 34 轮（R1–R31、R33–R34、R36）；in_progress/queued R32、R35、R37–R39；R40 skip（终稿）**）
 - 报告 `b21-r1-gaussian-elimination-opt-levels-2026-12-29.md`；探针 `b21r1/`（9 `.man` + README）；新 `miscompile_probes::b21_r1_gaussian_elimination_opt_levels`（9 形：32/123/213/128/24/211/176/96/42；4 O 级 stderr 空）。
@@ -314,3 +315,12 @@
 - CI：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean。
 - 状态：**B21 29/40**；外部主线 AI 接回唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B21-R30+）：批 274+；B21 40/40 后不停、自动开 B22 40 轮，之后每 40 轮自动续下一批。
+
+## B21-R30（2026-12-29，B21 第三十轮 / 30/40 里程碑；GAP-25/GL-11j 批 274：关键路径 CPM 4 O 级）
+- 报告 `b21-r30-critical-path-opt-levels-2026-12-29.md`；探针 `b21r30/`（9 `.man` + README）；新 `miscompile_probes::b21_r30_critical_path_opt_levels`（9 形：5/10/12/4/3/3/3/3/12；4 O 级 stderr 空）。
+- 可用：dur/eu/ev 边表、前向 ES、后向 LF 以项目工期初始化、ls=lf-dur、slack=ls-es、倒序 i64 循环。
+- 矩阵 JSON r345 + MD 批274；行数 129 不变；`miscompile_probes` 290→**291/291**；tests **2217**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean。
+- 状态：**B21 30/40（里程碑）**；外部主线 AI 接回唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 里程碑：R1–R30 = 30 批（批 245–274）、探针 30 目录/270 `.man`；tests 2187→2217（+30）；miscompile 261→291（+30）；全量 checkpoint 未跑（轻量；最近 R10 271/0）。
+- 下一步（B21-R31+）：批 275+ 直至 40/40；B21 40/40 后不停、自动开 B22 40 轮，之后每 40 轮自动续下一批。

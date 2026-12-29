@@ -11794,3 +11794,40 @@ fn b21_r29_avl_rotations_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R30（B21 第三十轮 / 30/40 里程碑；GAP-25/GL-11j 错编译检测体系化（批 274；关键路径 CPM 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r30；exit code=返回值低 8 位）：
+/// T1→**5**；T2→**10**；T3→**12**；T4→**4**；T5→**3**；T6→**3**；T7→**3**；T8→**3**；T9→**12**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r30_critical_path_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r30/T1_es_d.man", 5),
+        ("b21r30/T2_ef_e.man", 10),
+        ("b21r30/T3_duration.man", 12),
+        ("b21r30/T4_critical_count.man", 4),
+        ("b21r30/T5_slack_b.man", 3),
+        ("b21r30/T6_slack_d.man", 3),
+        ("b21r30/T7_late_start_c.man", 3),
+        ("b21r30/T8_late_finish_a.man", 3),
+        ("b21r30/T9_critical_sum.man", 12),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：关键路径 CPM 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH274_CRITICAL_PATH cases={} opt_levels=4",
+        cases.len()
+    );
+}

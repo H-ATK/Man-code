@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-642（B21-R30，GAP-25/GL-11j 批 274：关键路径 CPM 4 O 级；B21 30/40 里程碑）
+- **报告** `docs/l9.5/b21-r30-critical-path-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r30/`（9 `.man` + README）；新 `miscompile_probes::b21_r30_critical_path_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1 ES[D]→5；T2 EF[E]→10；T3 工期→12；T4 关键任务数→4；T5 B 松弛→3；T6 D 松弛→3；T7 C 的 LS→3；T8 A 的 LF→3；T9 关键时长和→12。
+- **可用**：`dur`/`eu`/`ev` 边表；前向 ES 循环（拓扑序边表）；**后向 LF 须以项目工期 `pd` 初始化**（若用 `dur[i]` 则 LS 为负）；`ls[i]=lf[i]-dur[i]`；slack=`ls-es`；`while i >= 0i64 { ...; i = i - 1i64 }` 倒序循环可用。
+- **注意**：6 任务固定 DAG（边序即拓扑序）；未测环/多起点/通用拓扑排序；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r345` + MD `批 274`；行数 129 不变；`miscompile_probes` 290→**291/291**；tests 2216→**2217**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean；CI failure 保留、不自动 rerun。
+- **门**：锁旧未回收 → 全量门未跑；B21 clean 0/30；不称 clean。
+- **里程碑**：B21 R1–R30（批 245–274，30 批 270 `.man`）；tests 2187→2217；miscompile 261→291；B21 30/40；全量 checkpoint 未跑（轻量）。
+- **B21 进度**：**B21 30/40**（外部主线 AI 接回唯一 core writer，D459/D460）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r30/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r30-critical-path-opt-levels-2026-12-29.md`、B21 台账 R30、P-642、21 §878。
+
 ## P-641（B21-R29，GAP-25/GL-11j 批 273：AVL 旋转与平衡 4 O 级；B21 29/40）
 - **报告** `docs/l9.5/b21-r29-avl-rotations-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r29/`（9 `.man` + README）；新 `miscompile_probes::b21_r29_avl_rotations_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1 高度→3；T2 BF→1；T3 右旋→20；T4 左旋→30；T5 LR→20；T6 RL→20；T7 旋转后 BF→0；T8 平衡判定→10；T9 LR 后高度→2。
