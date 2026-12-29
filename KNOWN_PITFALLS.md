@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-725（B23-R33，GAP-25/GL-11j 批 357：罗马数字转换 4 O 级；B23 33/40）
+- **报告** `docs/l9.5/b23-r33-roman-numerals-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r33/`（9 `.man` + README）；新 `miscompile_probes::b23_r33_roman_numerals_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→7；T2→6；T3→2；T4→202；T5→232；T6→188；T7→1；T8→1；T9→1（1994→MCMXCIV 长 7；2024→MMXXIV 长 6；4→IV 长 2；解码 1994%256=202、2024%256=232、444%256=188；已知匹配 1；长度匹配 1；IIII 非规范 1）。
+- **可用**：`roman_len(n)` 贪心表 vals[13]（1000,900,500,400,100,90,50,40,10,9,5,4,1）/ lens[13]（1,2,1,2,…）逐项减算长度；`rval(code)` 字符码→值（I73/V86/X88/L76/C67/D68/M77）；`from_roman(s,n)`：若 v<next → 减 v，否则加 v；数组 `s1..s5` 为 "MCMXCIV"/"MMXXIV"/"CDXLIV"/"XCIV"/"IIII" 字符码；`v1%256` 等压到 0..255；T7 已知解码匹配；T8 长度匹配；T9 `roman_len(from("IIII"))=2 != 4` → 非规范 1。
+- **教训**：`match` 是关键字（`E-PARSE-TOKEN`）→ 变量改名 `okm`。
+- **注意**：仅 1..3999 内的 4 个整数与 5 个串；未做完整合法性/边界 0/负数/超大/小写；表示法固定经典；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r428` + MD `批 357`；行数 129 不变；`miscompile_probes` 373→**374/374**；tests 2299→**2300**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~22:40）B23 R1–R13、R15、R17 success 15；R16、R18–R21、R23–R29 in_progress 12；**R22 failure（run 2687，windows-latest LLVM/QEMU 设置步；非测试断言；failure 保留不 rerun）**；R14 无独立 run；B22 窗口 R29–R40 success 12；B21 success 40（前次）；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/33（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 33/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r33/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r33-roman-numerals-opt-levels-2026-12-29.md`、B23 台账 R33、P-725、21 §961。
+
 ## P-724（B23-R32，GAP-25/GL-11j 批 356：中点圆光栅化 4 O 级；B23 32/40）
 - **报告** `docs/l9.5/b23-r32-midpoint-circle-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r32/`（9 `.man` + README）；新 `miscompile_probes::b23_r32_midpoint_circle_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→28；T2→4；T3→5；T4→16；T5→3；T6→3；T7→4；T8→13；T9→9（r=5：28 点/八分 4/max|x| 5/八分末 (3,4)/x>0 13；r=3：16 点/八分 3/x≥0 9）。
