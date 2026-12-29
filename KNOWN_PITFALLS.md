@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-803（B25-R31，GAP-25/GL-11j 批 435：幸运数筛 4 O 级；B25 31/40）
+- **报告** `docs/l9.5/b25-r31-lucky-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r31/`（9 `.man` + README）；新 `miscompile_probes::b25_r31_lucky_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空；261→5、613→101、19249→49）**：T1→4；T2→13；T3→23；T4→85；T5→153；T6→5；T7→101；T8→49；T9→79（计数 ≤10=4、≤50=13、≤100=23、≤500=85、≤1000=153；kth 20=79、50=261→5、100=613→101；Σ≤500=19249→49）。
+- **可用**：a[1001]/b[1001]；初始化 a[i]=2i+1（i<1000）；idx=1；while idx<len：step=a[idx]；若 step≤len：按 (j+1)%step≠0 过滤到 b、拷回、len=nl、idx++；否则 idx=len 终止；筛后 a[0..len] 为 ≤1999 的幸运数：1,3,7,9,13,15,21,25,31,33,37,43,49,51,63,67,69,73,75,79,87,93,99,105,111,115,127,129,133,135…；无 `break` 用 idx=len 退出。
+- **注意**：仅 ≤1999 奇数表 / 筛规则；未测大 N/幸运素数/与素数关系；不证明性质；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r506` + MD `批 435`；行数 129 不变；`miscompile_probes` 451→**452/452**；tests 2377→**2378**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R31 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/31（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 31/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r31/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r31-lucky-opt-levels-2026-12-30.md`、B25 台账 R31、P-803、21 §1039。
+
 ## P-802（B25-R30，GAP-25/GL-11j 批 434：算盘珠数 4 O 级；B25 30/40）
 - **报告** `docs/l9.5/b25-r30-suanpan-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r30/`（9 `.man` + README）；新 `miscompile_probes::b25_r30_suanpan_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→25；T2→8；T3→20；T4→10；T5→11；T6→20；T7→1；T8→3；T9→4（Σ珠(0..9)=25；2024→8；9999→20；5678→10；12345→11；88888→20；100→1；555→3；5678 上珠=4）。

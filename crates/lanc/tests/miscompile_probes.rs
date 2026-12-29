@@ -17511,3 +17511,37 @@ fn b25_r30_suanpan_opt_levels() {
     }
     println!("B25_BATCH434_SUANPAN cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R31（B25 第三十一轮；GAP-25/GL-11j 错编译检测体系化（批 435；幸运数筛 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r31；exit code=返回值低 8 位；261→5、613→101、19249→49）：
+/// T1→**4**；T2→**13**；T3→**23**；T4→**85**；T5→**153**；T6→**5**；T7→**101**；T8→**49**；T9→**79**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r31_lucky_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r31/T1_count_le_10.man", 4),
+        ("b25r31/T2_count_le_50.man", 13),
+        ("b25r31/T3_count_le_100.man", 23),
+        ("b25r31/T4_count_le_500.man", 85),
+        ("b25r31/T5_count_le_1000.man", 153),
+        ("b25r31/T6_kth_50_mod256.man", 5),
+        ("b25r31/T7_kth_100_mod256.man", 101),
+        ("b25r31/T8_sum_le_500_mod256.man", 49),
+        ("b25r31/T9_kth_20.man", 79),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：幸运数筛运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH435_LUCKY cases={} opt_levels=4", cases.len());
+}

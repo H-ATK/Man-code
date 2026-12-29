@@ -1,0 +1,73 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut a: [i64; 1001] = [0i64; 1001]
+    let mut b: [i64; 1001] = [0i64; 1001]
+    let mut len: i64 = 1000i64
+    let mut i: i64 = 0i64
+    while i < len {
+        a[i as usize] = 2i64 * i + 1i64
+        i = i + 1i64
+    }
+    let mut idx: i64 = 1i64
+    while idx < len {
+        let step: i64 = a[idx as usize]
+        if step <= len {
+            let mut nl: i64 = 0i64
+            let mut j: i64 = 0i64
+            while j < len {
+                if (j + 1i64) % step != 0i64 {
+                    b[nl as usize] = a[j as usize]
+                    nl = nl + 1i64
+                }
+                j = j + 1i64
+            }
+            j = 0i64
+            while j < nl {
+                a[j as usize] = b[j as usize]
+                j = j + 1i64
+            }
+            len = nl
+            idx = idx + 1i64
+        } else {
+            idx = len
+        }
+    }
+    let mut c10: i64 = 0i64
+    let mut c50: i64 = 0i64
+    let mut c100: i64 = 0i64
+    let mut c500: i64 = 0i64
+    let mut c1000: i64 = 0i64
+    let mut s500: i64 = 0i64
+    let mut k: i64 = 0i64
+    while k < len {
+        let v: i64 = a[k as usize]
+        if v <= 10i64 {
+            c10 = c10 + 1i64
+        }
+        if v <= 50i64 {
+            c50 = c50 + 1i64
+        }
+        if v <= 100i64 {
+            c100 = c100 + 1i64
+        }
+        if v <= 500i64 {
+            c500 = c500 + 1i64
+            s500 = s500 + v
+        }
+        if v <= 1000i64 {
+            c1000 = c1000 + 1i64
+        }
+        k = k + 1i64
+    }
+    let k50: i64 = a[49i64 as usize] % 256i64
+    let k100: i64 = a[99i64 as usize] % 256i64
+    let s500m: i64 = s500 % 256i64
+    let guard: i64 = c10 + c50 + c100 + c500 + c1000 + k50 + k100 + s500m + len
+    if guard < 0i64 {
+        return -1i64
+    }
+    return c50
+}
