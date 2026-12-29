@@ -12294,3 +12294,40 @@ fn b22_r3_semver_compare_opt_levels() {
         cases.len()
     );
 }
+
+/// B22-R4（B22 第四轮；GAP-25/GL-11j 错编译检测体系化（批 288；自动售货机状态机 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r4；exit code=返回值低 8 位）：
+/// T1→**10**；T2→**15**；T3→**10**；T4→**0**；T5→**25**；T6→**25**；T7→**2**；T8→**40**；T9→**85**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r4_vending_machine_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r4/T1_insert_coin.man", 10),
+        ("b22r4/T2_select_ok.man", 15),
+        ("b22r4/T3_insufficient.man", 10),
+        ("b22r4/T4_sold_out.man", 0),
+        ("b22r4/T5_refund.man", 25),
+        ("b22r4/T6_change_multi.man", 25),
+        ("b22r4/T7_stock_decrement.man", 2),
+        ("b22r4/T8_total_revenue.man", 40),
+        ("b22r4/T9_change_85.man", 85),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：自动售货机状态机运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B22_BATCH288_VENDING_MACHINE cases={} opt_levels=4",
+        cases.len()
+    );
+}

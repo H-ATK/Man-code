@@ -1522,6 +1522,10 @@
     "r358": [
       "**B22-R3（R358；GAP-25/GL-11j 批 287：语义化版本比较 semver（major/minor/patch + alpha/beta/rc 预发布））**：T1→**0**；T2→**2**；T3→**1**；T4→**0**；T5→**2**；T6→**0**；T7→**0**；T8→**2**；T9→**10**（9 形×4 O 级、stderr 空）；记录：fn parse 返回 [i64;4] 可用、逐字符解析、预发布等级、string_eq 判等、返回类型不写箭头",
       "新 `miscompile_probes::b22_r3_semver_compare_opt_levels`；`miscompile_probes` 303→**304/304**；探针 `b22r3/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2229→**2230**；矩阵 129 行不变"
+    ],
+    "r359": [
+      "**B22-R4（R359；GAP-25/GL-11j 批 288：自动售货机状态机（投币/选货/出货/找零/退款/缺货/库存扣减/营收））**：T1→**10**；T2→**15**；T3→**10**；T4→**0**；T5→**25**；T6→**25**；T7→**2**；T8→**40**；T9→**85**（9 形×4 O 级、stderr 空）；记录：run(ops,n) op 编码、stock/prices、分段编码 change/revenue/dispensed/credit、guard 可用",
+      "新 `miscompile_probes::b22_r4_vending_machine_opt_levels`；`miscompile_probes` 304→**305/305**；探针 `b22r4/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2230→**2231**；矩阵 129 行不变"
     ]
   },
   "rows": [

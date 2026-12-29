@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-656（B22-R4，GAP-25/GL-11j 批 288：自动售货机状态机 4 O 级；B22 4/40）
+- **报告** `docs/l9.5/b22-r4-vending-machine-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r4/`（9 `.man` + README）；新 `miscompile_probes::b22_r4_vending_machine_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→10；T2→15；T3→10；T4→0；T5→25；T6→25；T7→2；T8→40；T9→85。
+- **可用**：`run(ops: &[i64], n: i64)` 循环处理 op（>0 投币、-1/-2/-3 买对应商品、-4 退款）；`stock[6]`、`prices[3]`、`credit/revenue/dispensed/change`；结果编码 `change*1000000 + revenue*10000 + dispensed*100 + credit`（各段 ≤99，避免位段重叠）；解码 `%100`、`/100%100`、`/10000%100`、`/1000000`；guard 防 unused。
+- **注意**：固定 3 商品/库存 2,1,0；无找零硬币分解/并发/货币单位；缺货与余额不足均静默保留余额；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r359` + MD `批 288`；行数 129 不变；`miscompile_probes` 304→**305/305**；tests 2230→**2231**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（13:21）R1–R28、R30 success（29）；R29、R31–R39 in_progress（10）；未见 failure；R40 新 run 待跑；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/4（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 4/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r4/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r4-vending-machine-opt-levels-2026-12-29.md`、B22 台账 R4、P-656、21 §892。
+
 ## P-655（B22-R3，GAP-25/GL-11j 批 287：语义化版本比较 semver 4 O 级；B22 3/40）
 - **报告** `docs/l9.5/b22-r3-semver-compare-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r3/`（9 `.man` + README）；新 `miscompile_probes::b22_r3_semver_compare_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→0；T2→2；T3→1；T4→0；T5→2；T6→0；T7→0；T8→2；T9→10。

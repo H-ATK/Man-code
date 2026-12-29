@@ -1,0 +1,49 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn run(ops: &[i64], n: i64) i64 {
+    let prices: [i64; 3] = [15i64, 25i64, 10i64]
+    let mut stock: [i64; 6] = [2i64, 1i64, 0i64, 0i64, 0i64, 0i64]
+    let mut credit: i64 = 0i64
+    let mut revenue: i64 = 0i64
+    let mut dispensed: i64 = 0i64
+    let mut change: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < n as usize {
+        let op: i64 = ops[i]
+        if op > 0i64 {
+            credit = credit + op
+        } else if op == -4i64 {
+            change = change + credit
+            credit = 0i64
+        } else {
+            let idx: i64 = 0i64 - op - 1i64
+            if idx >= 0i64 && idx < 3i64 {
+                if stock[idx as usize] > 0i64 && credit >= prices[idx as usize] {
+                    credit = credit - prices[idx as usize]
+                    revenue = revenue + prices[idx as usize]
+                    stock[idx as usize] = stock[idx as usize] - 1i64
+                    dispensed = dispensed + 1i64
+                    change = change + credit
+                    credit = 0i64
+                }
+            }
+        }
+        i = i + 1usize
+    }
+    return change * 1000000i64 + revenue * 10000i64 + dispensed * 100i64 + credit
+}
+fn main() i64 {
+    let ops: [i64; 8] = [30i64, -1i64, 30i64, -1i64, 30i64, -1i64, 0i64, 0i64]
+    let code: i64 = run(&ops, 6i64)
+    let credit: i64 = code % 100i64
+    let dispensed: i64 = (code / 100i64) % 100i64
+    let revenue: i64 = (code / 10000i64) % 100i64
+    let change: i64 = code / 1000000i64
+    let guard: i64 = credit + dispensed + revenue + change
+    if guard < -1000i64 {
+        return -1i64
+    }
+    return dispensed
+}
