@@ -44,6 +44,7 @@
 | B22-R36 | 2026-12-29 | **GAP-25/GL-11j 批 320：RAID5 奇偶校验 4 O 级**：`b22-r36-raid5-opt-levels-2026-12-29.md`——9 形：52、12、25、33、1、1、0、2、9；矩阵 r391/批 320；`miscompile_probes` **337/337**；tests **2263**；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~19:47）B21 R1–R40 success 40；B22 R1–R14 success 14；B22 R15–R27 in_progress 13；未见 failure；clean 0/36；B22 36/40 | miscompile 337/337；clippy 0；tests 2263；evidence 131/2267/6/2261/2263；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R40 success 40；B22 R1–R14 success 14；B22 R15–R27 in_progress 13；未见 failure**；全量门未跑 | `b22-r36-raid5-opt-levels-2026-12-29.md`；`b22r36/` |
 | B22-R37 | 2026-12-29 | **GAP-25/GL-11j 批 321：哲学家进餐 4 O 级**：`b22-r37-philosophers-opt-levels-2026-12-29.md`——9 形：5、5、0、5、0、0、1、0、2；矩阵 r392/批 321；`miscompile_probes` **338/338**；tests **2264**；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~19:47）B21 R1–R40 success 40；B22 R1–R14 success 14；B22 R15–R27 in_progress 13；未见 failure；clean 0/37；B22 37/40 | miscompile 338/338；clippy 0；tests 2264；evidence 131/2268/6/2262/2264；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R40 success 40；B22 R1–R14 success 14；B22 R15–R27 in_progress 13；未见 failure**；全量门未跑 | `b22-r37-philosophers-opt-levels-2026-12-29.md`；`b22r37/` |
 | B22-R38 | 2026-12-29 | **GAP-25/GL-11j 批 322：首次适应/最佳适应动态分区分配 4 O 级**：`b22-r38-fit-allocation-opt-levels-2026-12-29.md`——9 形：3、50、1、4、30、0、40、10、9；矩阵 r393/批 322；`miscompile_probes` **339/339**；tests **2265**；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~19:47）B21 R1–R40 success 40；B22 R1–R14 success 14；B22 R15–R27 in_progress 13；未见 failure；clean 0/38；B22 38/40 | miscompile 339/339；clippy 0；tests 2265；evidence 131/2269/6/2263/2265；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R40 success 40；B22 R1–R14 success 14；B22 R15–R27 in_progress 13；未见 failure**；全量门未跑 | `b22-r38-fit-allocation-opt-levels-2026-12-29.md`；`b22r38/` |
+| B22-R39 | 2026-12-29 | **GAP-25/GL-11j 批 323：B 树（t=2）4 O 级**：`b22-r39-btree-opt-levels-2026-12-29.md`——9 形：5、3、20、1、10、5、50、1、19；矩阵 r394/批 323；`miscompile_probes` **340/340**；tests **2266**；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~19:47）B21 R1–R40 success 40；B22 R1–R14 success 14；B22 R15–R27 in_progress 13；未见 failure；clean 0/39；B22 39/40 | miscompile 340/340；clippy 0；tests 2266；evidence 131/2270/6/2264/2266；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R40 success 40；B22 R1–R14 success 14；B22 R15–R27 in_progress 13；未见 failure**；全量门未跑 | `b22-r39-btree-opt-levels-2026-12-29.md`；`b22r39/` |
 
 ## B22-R1（2026-12-29，B22 第一轮；GAP-25/GL-11j 批 285：Wordle 猜词反馈 4 O 级）
 - 报告 `b22-r1-wordle-feedback-opt-levels-2026-12-29.md`；探针 `b22r1/`（9 `.man` + README）；新 `miscompile_probes::b22_r1_wordle_feedback_opt_levels`（9 形：5/5/1/4/3/1/7/15/4；4 O 级 stderr 空）。
@@ -351,3 +352,12 @@
 - CI 查询（~19:47）：B21 R1–R40 success（40）；B22 R1–R14 success（14）；B22 R15–R27 in_progress（13）；未见 failure；不 rerun；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B22 38/40**；B21 40/40 收口 `a4bbe524`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B22-R39+）：批 323+；B22 40/40 后不停、自动开 B23 40 轮，之后每 40 轮自动续下一批。
+
+## B22-R39（2026-12-29，B22 第三十九轮；GAP-25/GL-11j 批 323：B 树 4 O 级）
+- 报告 `b22-r39-btree-opt-levels-2026-12-29.md`；探针 `b22r39/`（9 `.man` + README）；新 `miscompile_probes::b22_r39_btree_opt_levels`（9 形：5/3/20/1/10/5/50/1/19；4 O 级 stderr 空）。
+- 可用：keys[32×4]/ch[32×5]（子 stride=5）/nk[32]；迭代插入+路径栈；4 键分裂提升 keys[1]；根分裂；insum/find/height/min/max。
+- 教训：`[-1i64; N]` 负常量重复字面量 E-UNSUPPORTED → 循环写 −1；ch stride=4 会越界覆盖并死循环（曾超时）→ stride=5；一次定向测试 -Os 因旧被杀进程的 stale temp 目录(32256) permission denied，重跑通过（87.7s）。
+- 矩阵 JSON r394 + MD 批323；行数 129 不变；`miscompile_probes` 339→**340/340**；tests **2266**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 查询（~19:47）：B21 R1–R40 success（40）；B22 R1–R14 success（14）；B22 R15–R27 in_progress（13）；未见 failure；不 rerun；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B22 39/40**；B21 40/40 收口 `a4bbe524`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B22-R40）：批 324 收口轮 → 终稿 `b22-final-2026-12-29.md` + 里程碑 CI 查询 + 自动开 B23。

@@ -1662,6 +1662,10 @@
     "r393": [
       "**B22-R38（R393；GAP-25/GL-11j 批 322：动态分区内存分配（首次适应/最佳适应；整块分配））**：T1→**3**；T2→**50**；T3→**1**；T4→**4**；T5→**30**；T6→**0**；T7→**40**；T8→**10**；T9→**9**（9 形×4 O 级、stderr 空）；记录：sim 返回 [allocs,fails,firstblock,remaining,firstrem]；u[6] 占用标志；首次适应最小下标/最佳适应最小 size；整块分配（不分割）",
       "新 `miscompile_probes::b22_r38_fit_allocation_opt_levels`；`miscompile_probes` 338→**339/339**；探针 `b22r38/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2264→**2265**；矩阵 129 行不变"
+    ],
+    "r394": [
+      "**B22-R39（R394；GAP-25/GL-11j 批 323：B 树（t=2；插入/分裂/提升/查找/中序/高度））**：T1→**5**；T2→**3**；T3→**20**；T4→**1**；T5→**10**；T6→**5**；T7→**50**；T8→**1**；T9→**19**（9 形×4 O 级、stderr 空）；记录：keys[32×4]/ch[32×5]/nk[32]、迭代插入+路径栈、4 键分裂提升 keys[1]；教训：[-1i64;N] 负常量重复字面量 E-UNSUPPORTED、ch stride=4 越界死循环",
+      "新 `miscompile_probes::b22_r39_btree_opt_levels`；`miscompile_probes` 339→**340/340**；探针 `b22r39/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2265→**2266**；矩阵 129 行不变"
     ]
   },
   "rows": [

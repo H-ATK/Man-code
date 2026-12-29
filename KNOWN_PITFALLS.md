@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-691（B22-R39，GAP-25/GL-11j 批 323：B 树 4 O 级；B22 39/40）
+- **报告** `docs/l9.5/b22-r39-btree-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r39/`（9 `.man` + README）；新 `miscompile_probes::b22_r39_btree_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→5；T2→3；T3→20；T4→1；T5→10；T6→5；T7→50；T8→1；T9→19（插 10,20,30,40,50,25,35,5,15,45；根 [20,30,40]；中序和 275%256=19）。
+- **可用**：`keys[32×4]`、`ch[32×5]`（**子指针 stride=5：4 键溢出时最多 5 子**）、`nk[32]`；自顶向下迭代插入 + `path_n/path_i/depth` 路径栈；满(4 键)分裂：提升 `keys[1]`、左留 1 键 2 子、右 2 键 3 子；根分裂新建根；`insum` 递归中序和；`find` 迭代查找；`height/min/max`。
+- **注意**：仅 10 键/无删除/无重复键；t=2（最大 3 键）；**`[-1i64; N]` 负常量重复字面量 E-UNSUPPORTED（v1 只支持常量初值，负号非 const）→ 用 `[0i64; N]` 后循环写 −1**；**`ch` stride 用 4 会越界覆盖相邻节点并死循环（曾超时，已 kill 自启 lanc PID 32256）→ 用 5**；exit code 低 8 位。
+- **运行事故**：一次定向测试 `-Os` 因旧被杀进程的 stale temp 目录 `Temp\lanc-32256\a.out`（被占用）permission denied 失败；重跑通过（87.7s）；该目录无法删除（被占用）但已不阻塞（新 PID 新目录）；如实记录，非产品失败。
+- **矩阵**：JSON `summary.r394` + MD `批 323`；行数 129 不变；`miscompile_probes` 339→**340/340**；tests 2265→**2266**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（~19:47）R1–R40 success（40）；B22 R1–R14 success（14）；B22 R15–R27 in_progress（13）；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/39（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 39/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r39/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r39-btree-opt-levels-2026-12-29.md`、B22 台账 R39、P-691、21 §927。
+
 ## P-690（B22-R38，GAP-25/GL-11j 批 322：首次适应/最佳适应动态分区分配 4 O 级；B22 38/40）
 - **报告** `docs/l9.5/b22-r38-fit-allocation-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r38/`（9 `.man` + README）；新 `miscompile_probes::b22_r38_fit_allocation_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→50；T3→1；T4→4；T5→30；T6→0；T7→40；T8→10；T9→9（块 [10,50,20,30,60]，请求 [21,42,11,43]）。

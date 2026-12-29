@@ -13529,3 +13529,37 @@ fn b22_r38_fit_allocation_opt_levels() {
         cases.len()
     );
 }
+
+/// B22-R39（B22 第三十九轮；GAP-25/GL-11j 错编译检测体系化（批 323；B 树 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r39；exit code=返回值低 8 位）：
+/// T1→**5**；T2→**3**；T3→**20**；T4→**1**；T5→**10**；T6→**5**；T7→**50**；T8→**1**；T9→**19**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r39_btree_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r39/T1_nodes.man", 5),
+        ("b22r39/T2_root_nkeys.man", 3),
+        ("b22r39/T3_root_key0.man", 20),
+        ("b22r39/T4_height.man", 1),
+        ("b22r39/T5_inorder_count.man", 10),
+        ("b22r39/T6_min.man", 5),
+        ("b22r39/T7_max.man", 50),
+        ("b22r39/T8_search_35.man", 1),
+        ("b22r39/T9_inorder_sum_mod256.man", 19),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：B 树运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B22_BATCH323_BTREE cases={} opt_levels=4", cases.len());
+}

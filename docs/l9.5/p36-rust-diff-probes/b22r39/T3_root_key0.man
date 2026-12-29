@@ -1,0 +1,151 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn insum(i: i64, keys: &[i64], ch: &[i64], nk: &[i64]) i64 {
+    let mut s: i64 = 0i64
+    if ch[(i * 5i64) as usize] == -1i64 {
+        let mut j: i64 = 0i64
+        while j < nk[i as usize] {
+            s = s + keys[(i * 4i64 + j) as usize]
+            j = j + 1i64
+        }
+        return s
+    }
+    let mut k: i64 = 0i64
+    while k < nk[i as usize] {
+        s = s + insum(ch[(i * 5i64 + k) as usize], keys, ch, nk)
+        s = s + keys[(i * 4i64 + k) as usize]
+        k = k + 1i64
+    }
+    s = s + insum(ch[(i * 5i64 + nk[i as usize]) as usize], keys, ch, nk)
+    return s
+}
+fn find(x: i64, keys: &[i64], ch: &[i64], nk: &[i64], root: i64) i64 {
+    let mut node: i64 = root
+    while node >= 0i64 {
+        let mut j: i64 = 0i64
+        while j < nk[node as usize] && x > keys[(node * 4i64 + j) as usize] {
+            j = j + 1i64
+        }
+        if j < nk[node as usize] && keys[(node * 4i64 + j) as usize] == x {
+            return 1i64
+        }
+        if ch[(node * 5i64) as usize] == -1i64 {
+            return 0i64
+        }
+        node = ch[(node * 5i64 + j) as usize]
+    }
+    return 0i64
+}
+fn main() i64 {
+    let ks: [i64; 10] = [10i64, 20i64, 30i64, 40i64, 50i64, 25i64, 35i64, 5i64, 15i64, 45i64]
+    let mut keys: [i64; 128] = [0i64; 128]
+    let mut ch: [i64; 160] = [0i64; 160]
+    let mut ci: i64 = 0i64
+    while ci < 160i64 {
+        ch[ci as usize] = -1i64
+        ci = ci + 1i64
+    }
+    let mut nk: [i64; 32] = [0i64; 32]
+    let mut root: i64 = 0i64
+    let mut nn: i64 = 1i64
+    let mut q: i64 = 0i64
+    while q < 10i64 {
+        let x: i64 = ks[q as usize]
+        let mut path_n: [i64; 16] = [0i64; 16]
+        let mut path_i: [i64; 16] = [0i64; 16]
+        let mut depth: i64 = 0i64
+        let mut cur: i64 = root
+        while ch[(cur * 5i64) as usize] != -1i64 {
+            let mut j: i64 = 0i64
+            while j < nk[cur as usize] && x > keys[(cur * 4i64 + j) as usize] {
+                j = j + 1i64
+            }
+            path_n[depth as usize] = cur
+            path_i[depth as usize] = j
+            depth = depth + 1i64
+            cur = ch[(cur * 5i64 + j) as usize]
+        }
+        let mut pos: i64 = 0i64
+        while pos < nk[cur as usize] && keys[(cur * 4i64 + pos) as usize] < x {
+            pos = pos + 1i64
+        }
+        let mut t: i64 = nk[cur as usize]
+        while t > pos {
+            keys[(cur * 4i64 + t) as usize] = keys[(cur * 4i64 + t - 1i64) as usize]
+            t = t - 1i64
+        }
+        keys[(cur * 4i64 + pos) as usize] = x
+        nk[cur as usize] = nk[cur as usize] + 1i64
+        while cur >= 0i64 && nk[cur as usize] == 4i64 {
+            let promote: i64 = keys[(cur * 4i64 + 1i64) as usize]
+            let right: i64 = nn
+            nn = nn + 1i64
+            nk[right as usize] = 2i64
+            keys[(right * 4i64) as usize] = keys[(cur * 4i64 + 2i64) as usize]
+            keys[(right * 4i64 + 1i64) as usize] = keys[(cur * 4i64 + 3i64) as usize]
+            ch[(right * 5i64) as usize] = ch[(cur * 5i64 + 2i64) as usize]
+            ch[(right * 5i64 + 1i64) as usize] = ch[(cur * 5i64 + 3i64) as usize]
+            ch[(right * 5i64 + 2i64) as usize] = ch[(cur * 5i64 + 4i64) as usize]
+            nk[cur as usize] = 1i64
+            if depth == 0i64 {
+                let nr: i64 = nn
+                nn = nn + 1i64
+                nk[nr as usize] = 1i64
+                keys[(nr * 4i64) as usize] = promote
+                ch[(nr * 5i64) as usize] = cur
+                ch[(nr * 5i64 + 1i64) as usize] = right
+                root = nr
+                cur = -1i64
+            } else {
+                depth = depth - 1i64
+                let p: i64 = path_n[depth as usize]
+                let pp: i64 = path_i[depth as usize]
+                let mut t2: i64 = nk[p as usize]
+                while t2 > pp {
+                    keys[(p * 4i64 + t2) as usize] = keys[(p * 4i64 + t2 - 1i64) as usize]
+                    t2 = t2 - 1i64
+                }
+                keys[(p * 4i64 + pp) as usize] = promote
+                let mut c: i64 = nk[p as usize] + 1i64
+                while c > pp + 1i64 {
+                    ch[(p * 5i64 + c) as usize] = ch[(p * 5i64 + c - 1i64) as usize]
+                    c = c - 1i64
+                }
+                ch[(p * 5i64 + pp + 1i64) as usize] = right
+                nk[p as usize] = nk[p as usize] + 1i64
+                cur = p
+            }
+        }
+        q = q + 1i64
+    }
+    let mut cnt: i64 = 0i64
+    let mut z: i64 = 0i64
+    while z < nn {
+        cnt = cnt + nk[z as usize]
+        z = z + 1i64
+    }
+    let mut h: i64 = 0i64
+    let mut node: i64 = root
+    while ch[(node * 5i64) as usize] != -1i64 {
+        node = ch[(node * 5i64) as usize]
+        h = h + 1i64
+    }
+    let mut mn: i64 = root
+    while ch[(mn * 5i64) as usize] != -1i64 {
+        mn = ch[(mn * 5i64) as usize]
+    }
+    let mut mx: i64 = root
+    while ch[(mx * 5i64) as usize] != -1i64 {
+        mx = ch[(mx * 5i64 + nk[mx as usize]) as usize]
+    }
+    let sm: i64 = insum(root, &keys, &ch, &nk)
+    let hit35: i64 = find(35i64, &keys, &ch, &nk, root)
+    let hit99: i64 = find(99i64, &keys, &ch, &nk, root)
+    let guard: i64 = cnt + h + mn + mx + sm + hit35 + hit99 + nn + nk[root as usize] + root
+    if guard < 0i64 {
+        return -1i64
+    }
+    return keys[(root * 4i64) as usize]
+}
