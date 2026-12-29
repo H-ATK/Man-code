@@ -10827,3 +10827,40 @@ fn b21_r3_poker_hand_evaluation_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R4（B21 第四轮；GAP-25/GL-11j 错编译检测体系化（批 248；霍夫曼编码 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r4；exit code=返回值低 8 位）：
+/// T1 `频次统计 abracadabra：distinct 5、总 11 → 5*10+11=61`→**61**；T2 `合并代价：权重 [2,3,5,7,9] → 5+10+16+26=57`→**57**；T3 `WPL=Σw·l：w=[5,2,7,3,9]、l=[2,3,3,4,4] → 10+6+21+12+36=85`→**85**；T4 `定制前缀码位长：a=0、b=10、r=110、c=1110、d=1111 → abracadabra 共 23 位`→**23**；T5 `前缀码位流解码：0|10|110|0|1110|0|1111|0|10|110|0 → 11 符号、校验 1 → 11*10+1=111`→**111**；T6 `压缩节省：11 字符×8 位=88、编码 23 位 → 88−23=65`→**65**；T7 `等权合并：4 个 4 → 代价 32；5 个 1 → 代价 12 → 32*10+12=332 → 332%256=76`→**76**；T8 `最小堆 push 5,2,7,3,9 → pop 2、3 → push 1 → pop 1、5 → 2315%256=11`→**11**；T9 `定长 2 位码解码 hello（h=00,e=01,l=10,o=11）→ 104+101+108+108+111=532 → 532%256=20`→**20**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r4_huffman_coding_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r4/T1_char_frequencies.man", 61),
+        ("b21r4/T2_merge_cost.man", 57),
+        ("b21r4/T3_weighted_path_length.man", 85),
+        ("b21r4/T4_code_length_sum.man", 23),
+        ("b21r4/T5_decode_prefix_bits.man", 111),
+        ("b21r4/T6_bit_savings.man", 65),
+        ("b21r4/T7_equal_weight_merge.man", 76),
+        ("b21r4/T8_min_heap_ops.man", 11),
+        ("b21r4/T9_fixed_code_decode.man", 20),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：霍夫曼编码运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH248_HUFFMAN_CODING cases={} opt_levels=4",
+        cases.len()
+    );
+}

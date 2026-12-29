@@ -1,0 +1,68 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn push(h: &mut [i64], np: &mut [i64], v: i64) {
+    let mut n: usize = np[0usize] as usize
+    h[n] = v
+    let mut i: usize = n
+    n = n + 1usize
+    let mut go: i64 = 1i64
+    while go == 1i64 && i > 0usize {
+        let p: usize = (i - 1usize) / 2usize
+        if h[p] > h[i] {
+            let t: i64 = h[p]
+            h[p] = h[i]
+            h[i] = t
+            i = p
+        } else {
+            go = 0i64
+        }
+    }
+    np[0usize] = n as i64
+}
+fn pop(h: &mut [i64], np: &mut [i64]) i64 {
+    let mut n: usize = np[0usize] as usize
+    let top: i64 = h[0usize]
+    n = n - 1usize
+    h[0usize] = h[n]
+    let mut i: usize = 0usize
+    let mut go: i64 = 1i64
+    while go == 1i64 {
+        let l: usize = 2usize * i + 1usize
+        let r: usize = l + 1usize
+        let mut m: usize = i
+        if l < n && h[l] < h[m] {
+            m = l
+        }
+        if r < n && h[r] < h[m] {
+            m = r
+        }
+        if m == i {
+            go = 0i64
+        } else {
+            let t: i64 = h[i]
+            h[i] = h[m]
+            h[m] = t
+            i = m
+        }
+    }
+    np[0usize] = n as i64
+    return top
+}
+fn main() i64 {
+    let mut h: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut np: [i64; 1] = [0i64]
+    let vals: [i64; 5] = [5i64, 2i64, 7i64, 3i64, 9i64]
+    let mut k: usize = 0usize
+    while k < 5usize {
+        push(&mut h, &mut np, vals[k])
+        k = k + 1usize
+    }
+    let a: i64 = pop(&mut h, &mut np)
+    let b: i64 = pop(&mut h, &mut np)
+    push(&mut h, &mut np, 1i64)
+    let c: i64 = pop(&mut h, &mut np)
+    let d: i64 = pop(&mut h, &mut np)
+    return (((a * 10i64 + b) * 10i64 + c) * 10i64 + d) % 256i64
+}

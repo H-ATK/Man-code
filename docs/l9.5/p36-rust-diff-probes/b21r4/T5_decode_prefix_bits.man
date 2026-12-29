@@ -1,0 +1,32 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let bits: [i64; 23] = [0i64, 1i64, 0i64, 1i64, 1i64, 0i64, 0i64, 1i64, 1i64, 1i64, 0i64, 0i64, 1i64, 1i64, 1i64, 1i64, 0i64, 1i64, 0i64, 1i64, 1i64, 0i64, 0i64]
+    let mut i: usize = 0usize
+    let mut n: i64 = 0i64
+    let mut ok: i64 = 1i64
+    while i < 23usize {
+        if bits[i] == 0i64 {
+            n = n + 1i64
+            i = i + 1usize
+        } else if i + 1usize < 23usize && bits[i + 1usize] == 0i64 {
+            n = n + 1i64
+            i = i + 2usize
+        } else if i + 2usize < 23usize && bits[i + 2usize] == 0i64 {
+            n = n + 1i64
+            i = i + 3usize
+        } else if i + 3usize < 23usize {
+            n = n + 1i64
+            i = i + 4usize
+        } else {
+            ok = 0i64
+            i = 23usize
+        }
+    }
+    if n != 11i64 {
+        return 0i64
+    }
+    return n * 10i64 + ok
+}

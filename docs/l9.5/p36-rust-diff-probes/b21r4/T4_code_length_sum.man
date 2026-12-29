@@ -1,0 +1,21 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("abracadabra")
+    let mut bits: i64 = 0i64
+    while string_len(s) > 0usize {
+        let c: i64 = string_remove(s, 0usize) as i64
+        if c == 97i64 {
+            bits = bits + 1i64
+        } else if c == 98i64 {
+            bits = bits + 2i64
+        } else if c == 114i64 {
+            bits = bits + 3i64
+        } else {
+            bits = bits + 4i64
+        }
+    }
+    return bits
+}

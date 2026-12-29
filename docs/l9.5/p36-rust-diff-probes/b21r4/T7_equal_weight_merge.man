@@ -1,0 +1,39 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn merge_cost(w: &[i64], n0: usize) i64 {
+    let mut a: [i64; 8] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut i: usize = 0usize
+    while i < n0 {
+        a[i] = w[i]
+        i = i + 1usize
+    }
+    let mut n: usize = n0
+    let mut total: i64 = 0i64
+    while n > 1usize {
+        let s: i64 = a[0usize] + a[1usize]
+        total = total + s
+        let mut k: usize = 0usize
+        while k + 2usize < n {
+            a[k] = a[k + 2usize]
+            k = k + 1usize
+        }
+        n = n - 2usize
+        let mut pos: usize = n
+        while pos > 0usize && a[pos - 1usize] > s {
+            a[pos] = a[pos - 1usize]
+            pos = pos - 1usize
+        }
+        a[pos] = s
+        n = n + 1usize
+    }
+    return total
+}
+fn main() i64 {
+    let w4: [i64; 4] = [4i64, 4i64, 4i64, 4i64]
+    let w5: [i64; 5] = [1i64, 1i64, 1i64, 1i64, 1i64]
+    let c4: i64 = merge_cost(&w4, 4usize)
+    let c5: i64 = merge_cost(&w5, 5usize)
+    return (c4 * 10i64 + c5) % 256i64
+}
