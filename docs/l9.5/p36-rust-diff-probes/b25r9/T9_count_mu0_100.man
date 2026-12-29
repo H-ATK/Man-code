@@ -1,0 +1,60 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn mobius(n: i64) i64 {
+    if n == 1i64 {
+        return 1i64
+    }
+    let mut m: i64 = n
+    let mut cnt: i64 = 0i64
+    let mut d: i64 = 2i64
+    while d * d <= m {
+        if m % d == 0i64 {
+            m = m / d
+            if m % d == 0i64 {
+                return 0i64
+            }
+            cnt = cnt + 1i64
+        }
+        d = d + 1i64
+    }
+    if m > 1i64 {
+        cnt = cnt + 1i64
+    }
+    if cnt % 2i64 == 1i64 {
+        return -1i64
+    }
+    return 1i64
+}
+fn mu_enc(n: i64) i64 {
+    let v: i64 = mobius(n)
+    if v == -1i64 {
+        return 2i64
+    }
+    return v
+}
+fn main() i64 {
+    let mut mert: i64 = 0i64
+    let mut mert10: i64 = 0i64
+    let mut zeros: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= 100i64 {
+        let v: i64 = mobius(n)
+        mert = mert + v
+        if n == 10i64 {
+            mert10 = mert
+        }
+        if v == 0i64 {
+            zeros = zeros + 1i64
+        }
+        n = n + 1i64
+    }
+    let m10m: i64 = mert10 % 256i64
+    let m100m: i64 = mert % 256i64
+    let guard: i64 = zeros + m10m + m100m + mu_enc(1i64) + mu_enc(2i64) + mu_enc(6i64) + mu_enc(12i64) + mu_enc(30i64) + mu_enc(42i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return zeros
+}

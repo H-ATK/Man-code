@@ -79,3 +79,12 @@
 - CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B25 8/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B25-R9+）：批 413+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
+| B25-R9 | 2026-12-30 | **GAP-25/GL-11j 批 413：莫比乌斯/Mertens 函数 4 O 级**：`b25-r9-mobius-opt-levels-2026-12-30.md`——9 形：1、2、1、0、2、2、255、1、39（μ −1 编码 2；M mod 256）；矩阵 r484/批 413；`miscompile_probes` **430/430**；tests **2356**；evidence OK（131/2360/6/2354/2356）；行 129 不变；clippy 0；contract-bi PASS；CI 里程碑（~01:40）B24 success 18；failure 2（R6/R7 设置步，保留不 rerun）；in_progress 15；queued 5；clean 0/9；B25 9/40 | miscompile 430/430；clippy 0；tests 2356；evidence 131/2360/6/2354/2356；borrow 179；矩阵 129；R-12 11/11 | **CI（~01:40）：B24 success 18；failure 2（R6/R7 设置步，非测试断言）；in_progress 15；queued 5**；全量门未跑 | `b25-r9-mobius-opt-levels-2026-12-30.md`；`b25r9/` |
+
+## B25-R9（2026-12-30，B25 第九轮；GAP-25/GL-11j 批 413：莫比乌斯/Mertens 函数 4 O 级）
+- 报告 `b25-r9-mobius-opt-levels-2026-12-30.md`；探针 `b25r9/`（9 `.man` + README）；新 `miscompile_probes::b25_r9_mobius_opt_levels`（9 形：1/2/1/0/2/2/255/1/39；4 O 级 stderr 空；μ −1 编码 2）。
+- 可用：mobius(n) 试除（含平方因子→0；否则 cnt 奇偶 ±1）；mu_enc −1→2；M 累加：M(10)=−1→255、M(100)=1；1..100 μ=0 计 39；μ(1)=1、μ(6)=1、μ(12)=0、μ(30)=−1、μ(42)=−1。
+- 矩阵 JSON r484 + MD 批413；行数 129 不变；`miscompile_probes` 429→**430/430**；tests **2356**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B25 9/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B25-R10+）：批 414+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
