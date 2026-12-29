@@ -1611,7 +1611,8 @@
 - **矩阵**：JSON `summary.r515` + MD `批 444`；行数 129 不变；`miscompile_probes` 460→**461/461**；tests 2386→**2387**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
 - **CI（~04:40 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿。
 - **门**：锁旧未回收 → 全量门未跑；B25 clean 0/40（B24 clean 0/40）；不称 clean。
-- **R40 全量 checkpoint**：`cargo test -p lanc --test miscompile_probes -- --test-threads=1` → **461 passed / 0 failed**（1039.31s）；R10/R20/R30 未跑（旧主线；如实）。
+- **R40 全量 checkpoint**：`cargo test -p lanc --test miscompile_probes`（默认并行）→ **461 passed / 0 failed**（1039.31s）；R10/R20/R30 未跑（旧主线；如实）。
+- **P-804 根因（D463）**：首跑 451/10，10 失败全为 `lanc-32256\a.out` permission denied；系 9 个 12-29 遗留孤儿 `a.out`（9–26 CPU 小时/个；含锁该目录的 31092）+ 12,179 stale `lanc-*` 临时目录；精确 PID 清理后重跑 461/0。
 - **B25 进度**：**B25 40/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r40/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r40-thue-morse-opt-levels-2026-12-30.md`、B25 台账 R40、P-812、21 §1048。
 

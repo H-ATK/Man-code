@@ -24,7 +24,7 @@
 - **B25 收口**：B25 40/40（R1–R40；批 405–444；矩阵 r476–r515）；终稿 `docs/l9.5/b25-final-2026-12-30.md`；R10/R20/R30 检查点未跑（旧主线）；R40 全量 `miscompile_probes` checkpoint：461 passed / 0 failed（1039.31s）；R10/R20/R30 未跑（旧主线）。
 - **下一步**：不停，自动开 **B26 R1（批 445；矩阵 r516）**；之后 B26 R1–R40、B27… 每 40 轮自动续批。
 - **历史**：B24 40/40 收口 `17a52a76`（终稿 `b24-final-2026-12-30.md`；tests 2347；miscompile 421/421）；B23 40/40 `a57d379b`；B22 40/40 `6303063d`；B21 40/40 `a4bbe524`；B20 40/40 `c933bed3`；B19 40/40 `910f778f`；B18 40/40 `4e70c0ec`；B17 40/40 `cfc68bc3`。
-- **CI（~04:40 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿 → 不称 clean。
+- **CI（~05:50 查询）**：B25 success 39（R1–R39）；in_progress 0（无）；failure 0；未全绿 → 不称 clean。
 - **锁**：`ai-write.lock` 旧（D407 不回收）→ 全量门未跑；B25 clean 0/40（B24 clean 0/40）。
 - **P-462** FIXED 限定（D434）；不关 IR-83/GL-04c；IR-83 OPEN；GL-04c 未关闭。
 

@@ -378,7 +378,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R11/R12/R22 retained; att2 success); tests 2070; miscompile 144/144; P-462 FIXED limited (D434); mainline stopped"
   },
-  "state": "▶ B25 40/40（R40 图厄–摩尔斯序列）；tests 2387；miscompile 461/461；探针 200/1800；CI：B25 success 30；in_progress 5（R28、R30、R33–R35）；failure 0；clean 0/40；R40 全量 checkpoint 461/461；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B25 40/40（R40 图厄–摩尔斯序列）；tests 2387；miscompile 461/461；探针 200/1800；CI：B25 success 39；in_progress 0；failure 0；clean 0/40；R40 全量 checkpoint 461/461；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "status": "deleted after handoff (D431)"
   },
@@ -471,10 +471,11 @@
   },
   "ledger_b24": "docs/l9.5/mainline-40-rounds-2026-12-29-b24.md",
   "b25": {
-    "state": "CLOSED 40/40 by b25-takeover; R40 b444 Thue-Morse; tests 2387; miscompile 461/461; probes 200 dirs/1800; matrix r515; R40 full checkpoint 461/461",
+    "state": "CLOSED 40/40 by b25-takeover; R40 b444 Thue-Morse; tests 2387; miscompile 461/461; probes 200 dirs/1800; matrix r515; R40 full checkpoint 461/461; CI success 39/in_progress 0",
     "rounds_done": 40,
     "rounds_total": 40,
-    "owner": "b25-takeover"
+    "owner": "b25-takeover",
+    "final": "docs/l9.5/b25-final-2026-12-30.md"
   },
   "env_cleanup": {
     "by": "b25-takeover",

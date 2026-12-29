@@ -373,7 +373,8 @@
 - 矩阵 JSON r515 + MD 批444；行数 129 不变；`miscompile_probes` 460→**461/461**；tests **2387**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
 - **CI 查询（~04:40）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，均 windows-latest 挂起；其余 3 job success）；failure 0；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B25 40/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
-- **全量 checkpoint（R40）**：`cargo test -p lanc --test miscompile_probes -- --test-threads=1` → **461 passed / 0 failed**（1039.31s）；R10/R20/R30 未跑（旧主线；如实）；R40 为首个实跑全量 checkpoint。
+- **全量 checkpoint（R40）**：`cargo test -p lanc --test miscompile_probes`（默认并行）→ **461 passed / 0 failed**（1039.31s）；R10/R20/R30 未跑（旧主线；如实）；R40 为首个实跑全量 checkpoint。
+- **checkpoint 首跑**：首跑（默认并行；1761s）451 passed / 10 failed：10 个失败全部为 `lanc-32256\a.out` permission denied（clang/lld-link 写失败；非断言/非错值）；根因＝%TEMP% 中 9 个 12-29 遗留孤儿 `a.out` 进程（含锁 lanc-32256 的 31092）+ 12,179 stale `lanc-*` 临时目录（P-804 根因；Lead D463 已记）；按精确 PID/Path/StartTime 终止 9 孤儿并清 12,179 stale 目录后重跑 → 以 461 passed / 0 failed 为准。
 - 下一步（不停）：**B26 R1（批 445；矩阵 r516）** 起 40 轮；B26 40/40 后自动开 B27…；每 40 轮报 Lead 并继续。
 - **B25 收口轮**：R40（批 444）为 B25 第 40 轮；B25 = 40/40（R1–R40；R36–R40 由 b25-takeover 接管）；终稿 `b25-final-2026-12-30.md`；R10/R20/R30 全量 checkpoint 未跑（旧主线，如实）；R40 全量 `miscompile_probes` checkpoint 见报告；不停，下一步自动开 B26 R1（批 445；矩阵 r516）。
 
@@ -383,3 +384,8 @@
 - 全量 checkpoint：R10/R20/R30 未跑（旧主线；如实）；**R40 全量 `miscompile_probes` 461 passed / 0 failed（1039.31s）**（见 R40 报告/21）。
 - **clean 0/40**（锁旧全量门未跑）；不称 clean；IR-83 OPEN；GL-04c 未关闭；Gate-L NOT_PASSED；1.0 未完成；无新 IR/P0；不发布/P0 不 waiver/L2；无付费。
 - 下一步（不停）：**B26 R1（批 445；矩阵 r516）** 自动续；B26 40/40 后自动开 B27…；每 40/40 报 Lead ≤12 行并继续。
+
+## B25 CI 回填（2026-12-30 ~05:50 查询；GitHub API；B25 R1–R40 共 40 run：52578123484–52620262547）
+- **success 39**：R1–R39。
+- **queued 1**：R40。
+- 判读：未全绿 → **不称 clean**；全量门未跑（`ai-write.lock` 旧句柄被占，D407）→ **B25 clean 0/40**。

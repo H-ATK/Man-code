@@ -25,5 +25,10 @@
 - **下一步**：**B26 R1（批 445；矩阵 r516）** 起 40 轮；B26 40/40 后不停自动开 B27…；P-462 保持 FIXED 限定；IR-83 OPEN；不关 GL-04c。
 
 ## 3. R40 全量 checkpoint
-- `cargo test -p lanc --test miscompile_probes -- --test-threads=1` → **461 passed / 0 failed**（1039.31s）；R40 树（含 b25r36–b25r40 新测）；逐次 stderr 空。
+- `cargo test -p lanc --test miscompile_probes`（默认并行）→ **461 passed / 0 failed**（1039.31s）；R40 树（含 b25r36–b25r40 新测）；逐次 stderr 空。
+- 首跑（默认并行；1761s）451 passed / 10 failed：10 个失败全部为 `lanc-32256\a.out` permission denied（clang/lld-link 写失败；非断言/非错值）；根因＝%TEMP% 中 9 个 12-29 遗留孤儿 `a.out` 进程（含锁 lanc-32256 的 31092）+ 12,179 stale `lanc-*` 临时目录（P-804 根因；Lead D463 已记）；按精确 PID/Path/StartTime 终止 9 孤儿并清 12,179 stale 目录后重跑 → 以 461 passed / 0 failed 为准。
 - R10/R20/R30 全量 checkpoint 未跑（旧主线；如实）；R40 为 b25-takeover 接管后实跑的全量 checkpoint；**clean 仍 0/40**（全量门未跑）→ 不称 clean。
+
+## 4. CI 回填（~05:50 查询）
+- success 39（R1–R39）；in_progress 0（无）；failure 0；queued 1。
+- 判读：未全绿 → 不称 clean；B25 clean 0/40。
