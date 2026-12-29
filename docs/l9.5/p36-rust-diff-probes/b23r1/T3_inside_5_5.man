@@ -1,0 +1,81 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn inside(px: i64, py: i64, xs: &[i64], ys: &[i64], n: i64) i64 {
+    let mut i: i64 = 0i64
+    while i < n {
+        let j: i64 = (i + 1i64) % n
+        let x1: i64 = xs[i as usize]
+        let y1: i64 = ys[i as usize]
+        let x2: i64 = xs[j as usize]
+        let y2: i64 = ys[j as usize]
+        let cross: i64 = (x2 - x1) * (py - y1) - (y2 - y1) * (px - x1)
+        let mut inx: i64 = 0i64
+        if px >= x1 && px <= x2 {
+            inx = 1i64
+        }
+        if px >= x2 && px <= x1 {
+            inx = 1i64
+        }
+        let mut iny: i64 = 0i64
+        if py >= y1 && py <= y2 {
+            iny = 1i64
+        }
+        if py >= y2 && py <= y1 {
+            iny = 1i64
+        }
+        if cross == 0i64 && inx == 1i64 && iny == 1i64 {
+            return 1i64
+        }
+        i = i + 1i64
+    }
+    let mut cnt: i64 = 0i64
+    i = 0i64
+    while i < n {
+        let j: i64 = (i + 1i64) % n
+        let x1: i64 = xs[i as usize]
+        let y1: i64 = ys[i as usize]
+        let x2: i64 = xs[j as usize]
+        let y2: i64 = ys[j as usize]
+        if (y1 - py) * (y2 - py) < 0i64 {
+            let xint: i64 = x1 + (x2 - x1) * (py - y1) / (y2 - y1)
+            if px < xint {
+                cnt = cnt + 1i64
+            }
+        }
+        i = i + 1i64
+    }
+    return cnt % 2i64
+}
+fn main() i64 {
+    let xs: [i64; 4] = [2i64, 12i64, 12i64, 2i64]
+    let ys: [i64; 4] = [2i64, 2i64, 12i64, 12i64]
+    let mut area2: i64 = 0i64
+    let mut per: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < 4i64 {
+        let j: i64 = (i + 1i64) % 4i64
+        area2 = area2 + xs[i as usize] * ys[j as usize] - xs[j as usize] * ys[i as usize]
+        let mut dx: i64 = xs[j as usize] - xs[i as usize]
+        if dx < 0i64 {
+            dx = 0i64 - dx
+        }
+        let mut dy: i64 = ys[j as usize] - ys[i as usize]
+        if dy < 0i64 {
+            dy = 0i64 - dy
+        }
+        per = per + dx + dy
+        i = i + 1i64
+    }
+    let mut ar: i64 = area2
+    if ar < 0i64 {
+        ar = 0i64 - ar
+    }
+    ar = ar / 2i64
+    let guard: i64 = ar + per
+    if guard < 0i64 {
+        return -1i64
+    }
+    return inside(5i64, 5i64, &xs, &ys, 4i64)
+}

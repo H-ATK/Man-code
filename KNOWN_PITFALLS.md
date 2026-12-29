@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-693（B23-R1，GAP-25/GL-11j 批 325：点在多边形内/面积/周长 4 O 级；B23 1/40）
+- **报告** `docs/l9.5/b23-r1-point-in-polygon-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r1/`（9 `.man` + README）；新 `miscompile_probes::b23_r1_point_in_polygon_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→100；T2→40；T3→1；T4→0；T5→0；T6→1；T7→0；T8→1；T9→1（方形 [(2,2),(12,2),(12,12),(2,12)]）。
+- **可用**：`inside(px,py,xs,ys,n)`：先边界（`cross==0` 且 x/y 在边 bbox 内 → 1），再射线法（`(y1-py)*(y2-py)<0`；`xint=x1+(x2-x1)*(py-y1)/(y2-y1)`；`px<xint` 计数；`cnt%2`）；鞋带 `area2 += x_i*y_j − x_j*y_i`；周长 `|dx|+|dy|`；`&[i64]` 切片形参；负值用 `0i64 - x`。
+- **注意**：仅凸轴对齐方形 4 顶点；射线法整数除法（y 不过顶点时精确）；边界并入 1（未单列 2）；未测凹/自交多边形；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r396` + MD `批 325`；行数 129 不变；`miscompile_probes` 341→**342/342**；tests 2267→**2268**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~20:35）B21 R1–R40 success（40）；B22 R1–R29 success（29）；B22 R30–R39 in_progress（10）；R40 新 run 待跑；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/1（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 1/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r1/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r1-point-in-polygon-opt-levels-2026-12-29.md`、B23 台账 R1、P-693、21 §929。
+
 ## P-692（B22-R40，GAP-25/GL-11j 批 324：Clock 页面置换 4 O 级；**B22 40/40 收口**）
 - **报告** `docs/l9.5/b22-r40-clock-replacement-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r40/`（9 `.man` + README）；新 `miscompile_probes::b22_r40_clock_replacement_opt_levels`；终稿 `docs/l9.5/b22-final-2026-12-29.md`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→9；T2→3；T3→6；T4→1；T5→12；T6→3；T7→0；T8→4；T9→2（3 帧 12 串 [1,2,3,4,1,2,5,1,2,3,4,5]；B22-R19 仅 FIFO/OPT，本轮补 Clock）。

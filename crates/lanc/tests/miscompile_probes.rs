@@ -13597,3 +13597,40 @@ fn b22_r40_clock_replacement_opt_levels() {
     }
     println!("B22_BATCH324_CLOCK cases={} opt_levels=4", cases.len());
 }
+
+/// B23-R1（B23 第一轮；GAP-25/GL-11j 错编译检测体系化（批 325；点在多边形内/面积/周长 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r1；exit code=返回值低 8 位）：
+/// T1→**100**；T2→**40**；T3→**1**；T4→**0**；T5→**0**；T6→**1**；T7→**0**；T8→**1**；T9→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r1_point_in_polygon_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r1/T1_area.man", 100),
+        ("b23r1/T2_perimeter.man", 40),
+        ("b23r1/T3_inside_5_5.man", 1),
+        ("b23r1/T4_out_15_5.man", 0),
+        ("b23r1/T5_out_1_5.man", 0),
+        ("b23r1/T6_inside_11_11.man", 1),
+        ("b23r1/T7_out_5_1.man", 0),
+        ("b23r1/T8_boundary_vertex.man", 1),
+        ("b23r1/T9_boundary_edge.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：点在多边形内运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B23_BATCH325_POINT_IN_POLYGON cases={} opt_levels=4",
+        cases.len()
+    );
+}
