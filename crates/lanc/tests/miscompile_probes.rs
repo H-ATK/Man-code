@@ -11720,3 +11720,40 @@ fn b21_r27_eight_puzzle_state_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R28（B21 第二十八轮；GAP-25/GL-11j 错编译检测体系化（批 272；2048 滑动合并 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r28；exit code=返回值低 8 位）：
+/// T1→**40**；T2→**44**；T3→**88**；T4→**44**；T5→**44**；T6→**44**；T7→**8**；T8→**10**；T9→**48**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r28_2048_slide_merge_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r28/T1_slide_left.man", 40),
+        ("b21r28/T2_merge_once.man", 44),
+        ("b21r28/T3_no_double.man", 88),
+        ("b21r28/T4_slide_right.man", 44),
+        ("b21r28/T5_slide_up.man", 44),
+        ("b21r28/T6_slide_down.man", 44),
+        ("b21r28/T7_score.man", 8),
+        ("b21r28/T8_game_over.man", 10),
+        ("b21r28/T9_slide_left_cascade.man", 48),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：2048 滑动合并运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH272_2048_SLIDE_MERGE cases={} opt_levels=4",
+        cases.len()
+    );
+}

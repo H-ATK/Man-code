@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-640（B21-R28，GAP-25/GL-11j 批 272：2048 滑动合并 4 O 级；B21 28/40）
+- **报告** `docs/l9.5/b21-r28-2048-slide-merge-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r28/`（9 `.man` + README）；新 `miscompile_probes::b21_r28_2048_slide_merge_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1 左滑→40；T2 单次合并→44；T3 不二次→88；T4 右滑→44；T5 上滑→44；T6 下滑→44；T7 得分→8；T8 终局→10；T9 连锁→48。
+- **可用**：`slide_left4`（压实→单次合并→压实）；`slide_right4`（反转后左滑）；`score_left4`；`game_over`（满盘+无相邻同值）；`[i64; 16]` 棋盘 + `r*4+c` 索引；`vals[n as usize] = ...` 动态下标写。
+- **注意**：单行/列函数 + 满盘终局判定（未写完整 4×4 移动/新块生成循环）；[2,2,4,4]→[4,8]（单次合并，不回滚）；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r343` + MD `批 272`；行数 129 不变；`miscompile_probes` 288→**289/289**；tests 2214→**2215**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean；CI failure 保留、不自动 rerun。
+- **门**：锁旧未回收 → 全量门未跑；B21 clean 0/28；不称 clean。
+- **B21 进度**：**B21 28/40**（外部主线 AI 接回唯一 core writer，D459/D460）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r28/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r28-2048-slide-merge-opt-levels-2026-12-29.md`、B21 台账 R28、P-640、21 §876。
+
 ## P-639（B21-R27，GAP-25/GL-11j 批 271：8-puzzle 状态函数与可解性 4 O 级；B21 27/40）
 - **报告** `docs/l9.5/b21-r27-eight-puzzle-state-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r27/`（9 `.man` + README）；新 `miscompile_probes::b21_r27_eight_puzzle_state_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1 曼哈顿目标→0；T2 B→2；T3 C→2；T4 逆序数 B→1；T5 可解 D→1；T6 不可解 B→0；T7 空格位置→4；T8 中心步数→4；T9 角步数→2。

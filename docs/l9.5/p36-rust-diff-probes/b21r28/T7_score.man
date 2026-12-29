@@ -1,0 +1,91 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn slide_left4(g: &[i64]) i64 {
+    let mut vals: [i64; 4] = [0i64, 0i64, 0i64, 0i64]
+    let mut n: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 4usize {
+        if g[i] != 0i64 {
+            vals[n as usize] = g[i]
+            n = n + 1i64
+        }
+        i = i + 1usize
+    }
+    let mut out: [i64; 4] = [0i64, 0i64, 0i64, 0i64]
+    let mut o: i64 = 0i64
+    let mut k: i64 = 0i64
+    while k < n {
+        if k + 1i64 < n && vals[k as usize] == vals[(k + 1i64) as usize] {
+            out[o as usize] = vals[k as usize] * 2i64
+            o = o + 1i64
+            k = k + 2i64
+        } else {
+            out[o as usize] = vals[k as usize]
+            o = o + 1i64
+            k = k + 1i64
+        }
+    }
+    return out[0] * 10i64 + out[1]
+}
+fn slide_right4(g: &[i64]) i64 {
+    let mut rev: [i64; 4] = [0i64, 0i64, 0i64, 0i64]
+    let mut i: usize = 0usize
+    while i < 4usize {
+        rev[i] = g[3usize - i]
+        i = i + 1usize
+    }
+    return slide_left4(&rev)
+}
+fn score_left4(g: &[i64]) i64 {
+    let mut vals: [i64; 4] = [0i64, 0i64, 0i64, 0i64]
+    let mut n: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 4usize {
+        if g[i] != 0i64 {
+            vals[n as usize] = g[i]
+            n = n + 1i64
+        }
+        i = i + 1usize
+    }
+    let mut sc: i64 = 0i64
+    let mut k: i64 = 0i64
+    while k < n {
+        if k + 1i64 < n && vals[k as usize] == vals[(k + 1i64) as usize] {
+            sc = sc + vals[k as usize] * 2i64
+            k = k + 2i64
+        } else {
+            k = k + 1i64
+        }
+    }
+    return sc
+}
+fn game_over(g: &[i64]) i64 {
+    let mut i: usize = 0usize
+    while i < 16usize {
+        if g[i] == 0i64 {
+            return 0i64
+        }
+        i = i + 1usize
+    }
+    let mut r: usize = 0usize
+    while r < 4usize {
+        let mut c: usize = 0usize
+        while c < 4usize {
+            if c + 1usize < 4usize && g[r * 4usize + c] == g[r * 4usize + c + 1usize] {
+                return 0i64
+            }
+            if r + 1usize < 4usize && g[r * 4usize + c] == g[(r + 1usize) * 4usize + c] {
+                return 0i64
+            }
+            c = c + 1usize
+        }
+        r = r + 1usize
+    }
+    return 1i64
+}
+fn main() i64 {
+    let g: [i64; 4] = [2i64, 2i64, 2i64, 2i64]
+    return score_left4(&g)
+}

@@ -33,6 +33,7 @@
 | B21-R25 | 2026-12-29 | **GAP-25/GL-11j 批 269：行级 diff（LCS/编辑脚本/增删/相似度）4 O 级**：`b21-r25-line-diff-lcs-opt-levels-2026-12-29.md`——9 形：LCS 3、2、编辑脚本 1、新增 1、删除 2、相同 0、空→3、相似度 25、多重 LCS 3；`miscompile_probes` **286/286**；tests **2212**；矩阵 r340/批 269；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/25；B21 25/40 | miscompile 286/286；clippy 0；tests 2212；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r25-line-diff-lcs-opt-levels-2026-12-29.md`；`b21r25/` |
 | B21-R26 | 2026-12-29 | **GAP-25/GL-11j 批 270：cron 字段匹配 4 O 级**：`b21-r26-cron-field-match-opt-levels-2026-12-29.md`——9 形：`*` 1、`5` 10、`1-5` 10、`1,3,5` 10、`*/15` 10、`1-10/3` 10、`*/15` 命中 4、`1-10/3` 命中 4、`5,10-12,*/20` 命中 7；`miscompile_probes` **287/287**；tests **2213**；矩阵 r341/批 270；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/26；B21 26/40 | miscompile 287/287；clippy 0；tests 2213；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r26-cron-field-match-opt-levels-2026-12-29.md`；`b21r26/` |
 | B21-R27 | 2026-12-29 | **GAP-25/GL-11j 批 271：8-puzzle 状态函数与可解性 4 O 级**：`b21-r27-eight-puzzle-state-opt-levels-2026-12-29.md`——9 形：曼哈顿 0/2/2、逆序数 1、可解 1、不可解 0、空格位置 4、中心 4 步、角 2 步；`miscompile_probes` **288/288**；tests **2214**；矩阵 r342/批 271；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/27；B21 27/40 | miscompile 288/288；clippy 0；tests 2214；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r27-eight-puzzle-state-opt-levels-2026-12-29.md`；`b21r27/` |
+| B21-R28 | 2026-12-29 | **GAP-25/GL-11j 批 272：2048 滑动合并 4 O 级**：`b21-r28-2048-slide-merge-opt-levels-2026-12-29.md`——9 形：左滑 40、单次合并 44、不二次 88、右滑 44、上滑 44、下滑 44、得分 8、终局 10、连锁 48；`miscompile_probes` **289/289**；tests **2215**；矩阵 r343/批 272；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/28；B21 28/40 | miscompile 289/289；clippy 0；tests 2215；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r28-2048-slide-merge-opt-levels-2026-12-29.md`；`b21r28/` |
 
 ## B21-R1（2026-12-29，B21 第一轮；GAP-25/GL-11j 批 245：高斯消元与线性方程组 4 O 级；**CI：B21 尚无 run（本轮 push 后触发）；B20 success 34 轮（R1–R31、R33–R34、R36）；in_progress/queued R32、R35、R37–R39；R40 skip（终稿）**）
 - 报告 `b21-r1-gaussian-elimination-opt-levels-2026-12-29.md`；探针 `b21r1/`（9 `.man` + README）；新 `miscompile_probes::b21_r1_gaussian_elimination_opt_levels`（9 形：32/123/213/128/24/211/176/96/42；4 O 级 stderr 空）。
@@ -296,3 +297,11 @@
 - CI：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean。
 - 状态：**B21 27/40**；外部主线 AI 接回唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B21-R28+）：批 272+；B21 40/40 后不停、自动开 B22 40 轮，之后每 40 轮自动续下一批。
+
+## B21-R28（2026-12-29，B21 第二十八轮；GAP-25/GL-11j 批 272：2048 滑动合并 4 O 级）
+- 报告 `b21-r28-2048-slide-merge-opt-levels-2026-12-29.md`；探针 `b21r28/`（9 `.man` + README）；新 `miscompile_probes::b21_r28_2048_slide_merge_opt_levels`（9 形：40/44/88/44/44/44/8/10/48；4 O 级 stderr 空）。
+- 可用：slide_left4/slide_right4/score_left4/game_over、动态下标写、[i64;16] 棋盘。
+- 矩阵 JSON r343 + MD 批272；行数 129 不变；`miscompile_probes` 288→**289/289**；tests **2215**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean。
+- 状态：**B21 28/40**；外部主线 AI 接回唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B21-R29+）：批 273+；B21 40/40 后不停、自动开 B22 40 轮，之后每 40 轮自动续下一批。
