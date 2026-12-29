@@ -1,0 +1,112 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn num(s: &str) i64 {
+    let mut t: String = string_from(s)
+    let mut n: i64 = 0i64
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        n = n * 10i64 + ((ch as i64) - 48i64)
+    }
+    return n
+}
+fn has_ch(s: &str, target: char) i64 {
+    let mut t: String = string_from(s)
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        if ch == target {
+            return 1i64
+        }
+    }
+    return 0i64
+}
+fn part_before(s: &str, sep: char) String {
+    let mut t: String = string_from(s)
+    let mut out: String = string_from("")
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        if ch == sep {
+            return out
+        }
+        string_push_char(out, ch)
+    }
+    return out
+}
+fn part_after(s: &str, sep: char) String {
+    let mut t: String = string_from(s)
+    let mut out: String = string_from("")
+    let mut seen: i64 = 0i64
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        if seen == 1i64 {
+            string_push_char(out, ch)
+        } else if ch == sep {
+            seen = 1i64
+        }
+    }
+    return out
+}
+fn token_match(tok: &str, v: i64) i64 {
+    let mut left: String = string_from(tok)
+    let mut step: i64 = 1i64
+    if has_ch(tok, '/') == 1i64 {
+        left = part_before(tok, '/')
+        let right: String = part_after(tok, '/')
+        step = num(&right)
+    }
+    let mut a: i64 = 0i64
+    let mut b: i64 = 59i64
+    if string_len(left) > 0usize {
+        if string_eq(left, string_from("*")) {
+            a = 0i64
+            b = 59i64
+        } else if has_ch(&left, '-') == 1i64 {
+            let lo: String = part_before(&left, '-')
+            let hi: String = part_after(&left, '-')
+            a = num(&lo)
+            b = num(&hi)
+        } else {
+            a = num(&left)
+            b = a
+        }
+    }
+    let mut cur: i64 = a
+    while cur <= b {
+        if cur == v {
+            return 1i64
+        }
+        cur = cur + step
+    }
+    return 0i64
+}
+fn field_match(expr: &str, v: i64) i64 {
+    let mut t: String = string_from(expr)
+    let mut cur: String = string_from("")
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        if ch == ',' {
+            if token_match(&cur, v) == 1i64 {
+                return 1i64
+            }
+            cur = string_from("")
+        } else {
+            string_push_char(cur, ch)
+        }
+    }
+    if string_len(cur) > 0usize {
+        if token_match(&cur, v) == 1i64 {
+            return 1i64
+        }
+    }
+    return 0i64
+}
+fn main() i64 {
+    let mut n: i64 = 0i64
+    let mut v: i64 = 0i64
+    while v < 60i64 {
+        n = n + field_match("1-10/3", v)
+        v = v + 1i64
+    }
+    return n
+}

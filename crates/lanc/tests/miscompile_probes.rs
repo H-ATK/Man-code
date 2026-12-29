@@ -11646,3 +11646,40 @@ fn b21_r25_line_diff_lcs_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R26（B21 第二十六轮；GAP-25/GL-11j 错编译检测体系化（批 270；cron 字段匹配 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r26；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**10**；T3→**10**；T4→**10**；T5→**10**；T6→**10**；T7→**4**；T8→**4**；T9→**7**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r26_cron_field_match_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r26/T1_wildcard.man", 1),
+        ("b21r26/T2_single.man", 10),
+        ("b21r26/T3_range.man", 10),
+        ("b21r26/T4_list.man", 10),
+        ("b21r26/T5_step_wild.man", 10),
+        ("b21r26/T6_range_step.man", 10),
+        ("b21r26/T7_count_wild_step.man", 4),
+        ("b21r26/T8_count_range_step.man", 4),
+        ("b21r26/T9_count_mixed.man", 7),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：cron 字段匹配运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH270_CRON_FIELD_MATCH cases={} opt_levels=4",
+        cases.len()
+    );
+}
