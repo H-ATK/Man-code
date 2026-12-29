@@ -1,0 +1,43 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn kmp_count(p: &[i64], pl: usize, s: &[i64], sl: usize) i64 {
+    let mut pi: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut i: usize = 1usize
+    while i < pl {
+        let mut j: i64 = pi[i - 1usize]
+        while j > 0i64 && p[i] != p[j as usize] {
+            j = pi[(j - 1i64) as usize]
+        }
+        if p[i] == p[j as usize] {
+            j = j + 1i64
+        }
+        pi[i] = j
+        i = i + 1usize
+    }
+    let mut j: i64 = 0i64
+    let mut cnt: i64 = 0i64
+    let mut k: usize = 0usize
+    while k < sl {
+        while j > 0i64 && s[k] != p[j as usize] {
+            j = pi[(j - 1i64) as usize]
+        }
+        if s[k] == p[j as usize] {
+            j = j + 1i64
+        }
+        if j == pl as i64 {
+            cnt = cnt + 1i64
+            j = pi[(j - 1i64) as usize]
+        }
+        k = k + 1usize
+    }
+    return cnt
+}
+
+fn main() i64 {
+    let s: [i64; 11] = [97i64, 98i64, 97i64, 98i64, 97i64, 98i64, 97i64, 99i64, 97i64, 98i64, 97i64]
+    let p: [i64; 3] = [97i64, 98i64, 97i64]
+    let c: i64 = kmp_count(&p, 3usize, &s, 11usize)
+    return c * 10i64 + 4i64
+}

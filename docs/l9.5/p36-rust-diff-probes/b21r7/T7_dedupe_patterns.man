@@ -1,0 +1,65 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn at(p: &[i64], pl: usize, s: &[i64], sl: usize, pos: usize) i64 {
+    if pos + pl > sl {
+        return 0i64
+    }
+    let mut k: usize = 0usize
+    while k < pl {
+        if p[k] != s[pos + k] {
+            return 0i64
+        }
+        k = k + 1usize
+    }
+    return 1i64
+}
+fn occ(p: &[i64], pl: usize, s: &[i64], sl: usize) i64 {
+    let mut cnt: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < sl {
+        if at(p, pl, s, sl, i) == 1i64 {
+            cnt = cnt + 1i64
+        }
+        i = i + 1usize
+    }
+    return cnt
+}
+fn eqp(a: &[i64], la: usize, b: &[i64], lb: usize) i64 {
+    if la != lb {
+        return 0i64
+    }
+    let mut i: usize = 0usize
+    while i < la {
+        if a[i] != b[i] {
+            return 0i64
+        }
+        i = i + 1usize
+    }
+    return 1i64
+}
+
+fn main() i64 {
+    let s: [i64; 3] = [97i64, 98i64, 99i64]
+    let p0: [i64; 2] = [97i64, 98i64]
+    let p1: [i64; 2] = [97i64, 98i64]
+    let p2: [i64; 3] = [97i64, 98i64, 99i64]
+    let p3: [i64; 1] = [98i64]
+    let mut raw: i64 = 0i64
+    raw = raw + occ(&p0, 2usize, &s, 3usize)
+    raw = raw + occ(&p1, 2usize, &s, 3usize)
+    raw = raw + occ(&p2, 3usize, &s, 3usize)
+    raw = raw + occ(&p3, 1usize, &s, 3usize)
+    let mut distinct: i64 = 1i64
+    if eqp(&p1, 2usize, &p0, 2usize) == 0i64 {
+        distinct = distinct + 1i64
+    }
+    if eqp(&p2, 3usize, &p0, 2usize) == 0i64 && eqp(&p2, 3usize, &p1, 2usize) == 0i64 {
+        distinct = distinct + 1i64
+    }
+    if eqp(&p3, 1usize, &p0, 2usize) == 0i64 && eqp(&p3, 1usize, &p1, 2usize) == 0i64 && eqp(&p3, 1usize, &p2, 3usize) == 0i64 {
+        distinct = distinct + 1i64
+    }
+    return distinct * 10i64 + raw
+}

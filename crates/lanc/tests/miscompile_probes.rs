@@ -10938,3 +10938,40 @@ fn b21_r6_sudoku_latin_square_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R7（B21 第七轮；GAP-25/GL-11j 错编译检测体系化（批 251；多模式匹配与前缀函数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r7；exit code=返回值低 8 位）：
+/// T1 `KMP 前缀函数：ababaca → pi=[0,0,1,2,3,0,1] → pi[4]*10+pi[6]=31`→**31**；T2 `KMP 搜索：abababacaba 中 aba 重叠出现 4 次 → 4*10+4=44`→**44**；T3 `多模式计数 he/she/his/hers × ushers → he@2、she@1、hers@2 → 3 命中 → 3*10+4=34`→**34**；T4 `首末位置：bc/cd/de 在 abcde → first 1、last 3、count 3 → 1*100+3*10+3=133`→**133**；T5 `重叠计数：aaaaa 中 aa 重叠出现 4 次 → 4*10+4=44`→**44**；T6 `最长匹配：a/abc/bcde 对 abcde → 最长 4、命中模式 3 → 4*10+3=43`→**43**；T7 `去重模式：ab、ab、abc、b 对 abc → distinct 3、raw 4 → 3*10+4=34`→**34**；T8 `无匹配：xy/zz/qq 对 abcabc → 命中 0 → 0*10+6=6`→**6**；T9 `命中×位置：ab/ba/aba 对 ababa → 总 6 次、起点和 8 → 6*10+8=68`→**68**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r7_multi_pattern_matching_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r7/T1_prefix_function.man", 31),
+        ("b21r7/T2_kmp_count.man", 44),
+        ("b21r7/T3_multi_pattern_count.man", 34),
+        ("b21r7/T4_first_last_position.man", 133),
+        ("b21r7/T5_overlap_count.man", 44),
+        ("b21r7/T6_longest_match.man", 43),
+        ("b21r7/T7_dedupe_patterns.man", 34),
+        ("b21r7/T8_no_match.man", 6),
+        ("b21r7/T9_weighted_positions.man", 68),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：多模式匹配与前缀函数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH251_MULTI_PATTERN_MATCHING cases={} opt_levels=4",
+        cases.len()
+    );
+}

@@ -1,0 +1,48 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn at(p: &[i64], pl: usize, s: &[i64], sl: usize, pos: usize) i64 {
+    if pos + pl > sl {
+        return 0i64
+    }
+    let mut k: usize = 0usize
+    while k < pl {
+        if p[k] != s[pos + k] {
+            return 0i64
+        }
+        k = k + 1usize
+    }
+    return 1i64
+}
+fn occ(p: &[i64], pl: usize, s: &[i64], sl: usize) i64 {
+    let mut cnt: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < sl {
+        if at(p, pl, s, sl, i) == 1i64 {
+            cnt = cnt + 1i64
+        }
+        i = i + 1usize
+    }
+    return cnt
+}
+fn eqp(a: &[i64], la: usize, b: &[i64], lb: usize) i64 {
+    if la != lb {
+        return 0i64
+    }
+    let mut i: usize = 0usize
+    while i < la {
+        if a[i] != b[i] {
+            return 0i64
+        }
+        i = i + 1usize
+    }
+    return 1i64
+}
+
+fn main() i64 {
+    let s: [i64; 5] = [97i64, 97i64, 97i64, 97i64, 97i64]
+    let p: [i64; 2] = [97i64, 97i64]
+    let c: i64 = occ(&p, 2usize, &s, 5usize)
+    return c * 10i64 + 4i64
+}
