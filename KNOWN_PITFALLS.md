@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-631（B21-R19，GAP-25/GL-11j 批 263：复数运算 4 O 级；B21 19/40）
+- **报告** `docs/l9.5/b21-r19-complex-numbers-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r19/`（9 `.man` + README）；新 `miscompile_probes::b21_r19_complex_numbers_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1 加→46；T2 减→34；T3 平方→34；T4 范数→25；T5 除法→50；T6 三次幂→31；T7 相等→10；T8 范数和→38；T9 点积和→36。
+- **可用**：`struct C { re: i64, im: i64 }` + 位置构造 `C(a,b)`；按值传/返回 struct；复数乘（ac−bd, ad+bc）；整除复数除法；循环幂；`ceq` 结构相等；`cnorm`；`cdot`。
+- **注意**：i64 整数运算（除为整除，仅测可整除）；结果编码 `re*10+im` 仅适合小值；未测浮点/溢出/零除；输入写死。
+- **矩阵**：JSON `summary.r334` + MD `批 263`；行数 129 不变；`miscompile_probes` 279→**280/280**；tests 2205→**2206**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean；CI failure 保留、不自动 rerun。
+- **门**：锁旧未回收 → 全量门未跑；B21 clean 0/19；不称 clean。
+- **B21 进度**：**B21 19/40**（外部主线 AI 接回唯一 core writer，D459/D460）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r19/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r19-complex-numbers-opt-levels-2026-12-29.md`、B21 台账 R19、P-631、21 §867。
+
 ## P-630（B21-R18，GAP-25/GL-11j 批 262：图论连通性进阶 4 O 级；B21 18/40）
 - **报告** `docs/l9.5/b21-r18-graph-connectivity-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r18/`（9 `.man` + README）；新 `miscompile_probes::b21_r18_graph_connectivity_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1 SCC 数→2；T2 SCC 互达对→8；T3 桥数→2；T4 割点数→2；T5 欧拉路径→1；T6 欧拉回路→10；T7 二分图→101；T8 DAG 最长路→11；T9 有向环→10。

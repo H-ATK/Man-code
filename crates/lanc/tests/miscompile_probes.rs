@@ -11385,3 +11385,41 @@ fn b21_r18_graph_connectivity_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R19（B21 第十九轮；GAP-25/GL-11j 错编译检测体系化（批 263；复数运算 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r19；exit code=返回值低 8 位）：
+/// T1 加法→**46**；T2 减法→**34**；T3 平方→**34**；T4 范数→**25**；T5 除法→**50**；
+/// T6 三次幂→**31**；T7 相等→**10**；T8 范数和→**38**；T9 点积和→**36**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r19_complex_numbers_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r19/T1_add.man", 46),
+        ("b21r19/T2_sub.man", 34),
+        ("b21r19/T3_mul_square.man", 34),
+        ("b21r19/T4_norm.man", 25),
+        ("b21r19/T5_div.man", 50),
+        ("b21r19/T6_pow3.man", 31),
+        ("b21r19/T7_eq.man", 10),
+        ("b21r19/T8_norm_sum.man", 38),
+        ("b21r19/T9_dot.man", 36),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：复数运算运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH263_COMPLEX_NUMBERS cases={} opt_levels=4",
+        cases.len()
+    );
+}

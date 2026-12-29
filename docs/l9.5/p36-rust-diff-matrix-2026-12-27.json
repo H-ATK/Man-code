@@ -1422,6 +1422,10 @@
     "r333": [
       "**B21-R18（R333；GAP-25/GL-11j 批 262：图论连通性进阶（SCC 数/SCC 互达对/桥数/割点数/欧拉路径/欧拉回路/二分图/DAG 最长路/有向环））**：T1→**2**；T2→**8**；T3→**2**；T4→**2**；T5→**1**；T6→**10**；T7→**101**；T8→**11**；T9→**10**（9 形×4 O 级、stderr 空）；记录：邻接矩阵+&[i64] 切片、Floyd 闭包、逐边/逐点暴力、度奇偶、BFS 二染色、Kahn 拓扑+DP、Kahn 判环可用",
       "新 `miscompile_probes::b21_r18_graph_connectivity_opt_levels`；`miscompile_probes` 278→**279/279**；探针 `b21r18/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2204→**2205**；矩阵 129 行不变"
+    ],
+    "r334": [
+      "**B21-R19（R334；GAP-25/GL-11j 批 263：复数运算（加/减/平方乘/范数/整除/三次幂/相等/范数和/点积））**：T1→**46**；T2→**34**；T3→**34**；T4→**25**；T5→**50**；T6→**31**；T7→**10**；T8→**38**；T9→**36**（9 形×4 O 级、stderr 空）；记录：struct C 位置构造、按值传/返回 struct、复数乘/整除/循环幂/结构相等/范数/点积可用",
+      "新 `miscompile_probes::b21_r19_complex_numbers_opt_levels`；`miscompile_probes` 279→**280/280**；探针 `b21r19/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2205→**2206**；矩阵 129 行不变"
     ]
   },
   "rows": [
