@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-634（B21-R22，GAP-25/GL-11j 批 266：LZ77 令牌流解码 4 O 级；B21 22/40）
+- **报告** `docs/l9.5/b21-r22-lz77-decode-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r22/`（9 `.man` + README）；新 `miscompile_probes::b21_r22_lz77_decode_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1 "ABABABAB"→12；T2 run "aaaaa"→229；T3 长度→8；T4 "abc"×3→114；T5 "aaaaab"→71；T6 "xyxy"→226；T7 "ABCABCBC"→17；T8 8 连 a→8；T9 空→0。
+- **可用**：`&[i64]` 令牌数组 + `[i64; 32]` 输出缓冲；**切片下标须 `usize`**（`tok[(i*3i64) as usize]`，否则 **E-UNSUPPORTED**）；重叠复制须先 `let base0: i64 = n - off` 再 `src = base0 + k`（每步用变动的 n 会拷错）。
+- **注意**：仅解码（未实现 greedy 编码器）；令牌/输入写死；输出 ≤32；`decode_sum`/`decode_len` 两函数；exit code 低 8 位。
+- **矩阵**：JSON `summary.r337` + MD `批 266`；行数 129 不变；`miscompile_probes` 282→**283/283**；tests 2208→**2209**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean；CI failure 保留、不自动 rerun。
+- **门**：锁旧未回收 → 全量门未跑；B21 clean 0/22；不称 clean。
+- **B21 进度**：**B21 22/40**（外部主线 AI 接回唯一 core writer，D459/D460）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r22/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r22-lz77-decode-opt-levels-2026-12-29.md`、B21 台账 R22、P-634、21 §870。
+
 ## P-633（B21-R21，GAP-25/GL-11j 批 265：字符串哈希与 Rabin-Karp 子串计数 4 O 级；B21 21/40）
 - **报告** `docs/l9.5/b21-r21-hash-rabin-karp-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r21/`（9 `.man` + README）；新 `miscompile_probes::b21_r21_rabin_karp_hash_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1 hash("abc")%256→98；T2 hash 相等→10；T3 "ab" in "ababab"→3；T4 重叠 "aa"→3；T5 空串→0；T6 hash 和→251；T7 "a" in "banana"→3；T8 缺席→0；T9 "ll" in "hello"→1。

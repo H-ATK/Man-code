@@ -1,0 +1,62 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn decode_sum(tok: &[i64], m: i64) i64 {
+    let mut out: [i64; 32] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut n: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < m {
+        let off: i64 = tok[(i * 3i64) as usize]
+        let len: i64 = tok[(i * 3i64 + 1i64) as usize]
+        let nxt: i64 = tok[(i * 3i64 + 2i64) as usize]
+        let base0: i64 = n - off
+        let mut k: i64 = 0i64
+        while k < len {
+            let src: i64 = base0 + k
+            out[n as usize] = out[src as usize]
+            n = n + 1i64
+            k = k + 1i64
+        }
+        if nxt != 0i64 {
+            out[n as usize] = nxt
+            n = n + 1i64
+        }
+        i = i + 1i64
+    }
+    let mut s: i64 = 0i64
+    let mut j: i64 = 0i64
+    while j < n {
+        s = s + out[j as usize]
+        j = j + 1i64
+    }
+    return s % 256i64
+}
+fn decode_len(tok: &[i64], m: i64) i64 {
+    let mut out: [i64; 32] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut n: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < m {
+        let off: i64 = tok[(i * 3i64) as usize]
+        let len: i64 = tok[(i * 3i64 + 1i64) as usize]
+        let nxt: i64 = tok[(i * 3i64 + 2i64) as usize]
+        let base0: i64 = n - off
+        let mut k: i64 = 0i64
+        while k < len {
+            let src: i64 = base0 + k
+            out[n as usize] = out[src as usize]
+            n = n + 1i64
+            k = k + 1i64
+        }
+        if nxt != 0i64 {
+            out[n as usize] = nxt
+            n = n + 1i64
+        }
+        i = i + 1i64
+    }
+    return n
+}
+fn main() i64 {
+    let t: [i64; 15] = [0i64, 0i64, 65i64, 0i64, 0i64, 66i64, 0i64, 0i64, 67i64, 3i64, 3i64, 0i64, 2i64, 2i64, 0i64]
+    return decode_sum(&t, 5i64)
+}

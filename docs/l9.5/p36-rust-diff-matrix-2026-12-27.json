@@ -1434,6 +1434,10 @@
     "r336": [
       "**B21-R21（R336；GAP-25/GL-11j 批 265：字符串哈希与 Rabin-Karp 子串计数（poly hash/hash 相等/子串计数/重叠计数/空串/hash 和/单字符/缺席/hello））**：T1→**98**；T2→**10**；T3→**3**；T4→**3**；T5→**0**；T6→**251**；T7→**3**；T8→**0**；T9→**1**（9 形×4 O 级、stderr 空）；记录：多项式哈希 %1000003、逐窗建串+hash+string_eq 二次确认、string_remove 取首字符、skip 防未用警告可用",
       "新 `miscompile_probes::b21_r21_rabin_karp_hash_opt_levels`；`miscompile_probes` 281→**282/282**；探针 `b21r21/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2207→**2208**；矩阵 129 行不变"
+    ],
+    "r337": [
+      "**B21-R22（R337；GAP-25/GL-11j 批 266：LZ77 令牌流解码（重叠复制/字面量/长度/空令牌））**：T1→**12**；T2→**229**；T3→**8**；T4→**114**；T5→**71**；T6→**226**；T7→**17**；T8→**8**；T9→**0**（9 形×4 O 级、stderr 空）；记录：&[i64] 令牌数组、[i64;32] 输出缓冲、切片下标须 usize、重叠复制 base0=n-off 再 src=base0+k",
+      "新 `miscompile_probes::b21_r22_lz77_decode_opt_levels`；`miscompile_probes` 282→**283/283**；探针 `b21r22/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2208→**2209**；矩阵 129 行不变"
     ]
   },
   "rows": [
