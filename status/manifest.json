@@ -1,8 +1,8 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-29T22:52:14+08:00",
-  "tests": 2301,
-  "commit": "B23-R34（GL-11j 批 358 摩斯电码 4 O；miscompile 375/375；tests 2301；B23 34/40；见 git log）",
+  "updated_at": "2026-12-29T22:54:55+08:00",
+  "tests": 2302,
+  "commit": "B23-R35（GL-11j 批 359 漏桶限流 4 O；miscompile 376/376；tests 2302；B23 35/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -344,7 +344,7 @@
   "gl04c_design_review": "D392: M1 conditional; v2 task-152; spikes 3; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6; once_is_done/spin_try_lock M2; R7 docs; no closure",
   "gl04c_spec_v2": "D393 task-152 eefb0cbb accepted; M1 spec v2; 3 spikes prerequisite; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6 mandatory; once_is_done/spin_try_lock M2; R7 docs complete; task-147 ready but after B13 current sequence; GL-04c not closed",
   "efi_feasibility": "app-level UEFI boot already exists (tier2_uefi_boots_in_ovmf/tier2_uefi_pe_link); missing kernel loader stub; thin EFI loader S0-S3 candidate; risks 0x200000/identity map/ExitBootServices; not implemented; task-122 pending; physical UEFI ENV/user; no Gate/UEFI completion claim",
-  "evidence_counts": "B23-R34 aligned; totals 131/2305/6/2299/2301 (131 bins); snapshot docs/l9.5/evidence-counts.json",
+  "evidence_counts": "B23-R35 aligned; totals 131/2306/6/2300/2302 (131 bins); snapshot docs/l9.5/evidence-counts.json",
   "gl01_glibc": "D412: Rocky 10.3 current bundle clean VM strict air-gap 62/0/3 PASS (task-168 092760f3; full toolchain pass; doctor 0/0; LLVM found; tar/rpm/D180/rollback; --run ENV crt/gcc; deb untested). Ubuntu 24.04 pass, Fedora 43 pass, Rocky 10.3 pass; Rocky 9.9 overall fail 52/10/3 (glibc 2.34 lacks GLIBC_2.38; lanc/install/rpm/rollback run). lanc=musl static-pie no glibc; full toolchain min glibc >=2.38. Old F-04 33/0/1 kept; current Rocky10 evidence=task-168. D398 minimum-glibc boundary still pending user; not close GL-01/GL-10/Gate-L; no clean; no release",
   "goal": "goal-af1efcc3-b290-45b9-9a58-764f8f148ad8 paused/disarmed rev2 (user: do not watch every round; wait until B17 ends then dispatch new AI); handoff brief ready",
   "b14": {
@@ -362,7 +362,7 @@
     "state": "pause lifted; mainline external running; Lead parallel tasks 170/171/172; old goal paused; no paid"
   },
   "m1_readiness": "S1-S3 conditional pass -> task-147 M1 implementation may start (not proof/acceptance/safety); S1 HIR FnRef; S2 builtin generic/const init/Sync/zero-init+state gate; S3 acq_rel cmpxchg/acquire load/release store/lock cmpxchg retained; payload must atomic acquire/volatile in impl; x86_64 single-core only; SpinLock/Once not implemented; M1 non-contention only; M1 exit unmet; GL-04c not closed",
-  "miscompile_probes": 375,
+  "miscompile_probes": 376,
   "b15": {
     "rounds_done": 40,
     "rounds_committed": 40,
@@ -378,7 +378,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R11/R12/R22 retained; att2 success); tests 2070; miscompile 144/144; P-462 FIXED limited (D434); mainline stopped"
   },
-  "state": "▶ B23 34/40（用户指令恢复；每轮自动续；唯一 core writer；R34 批 358 摩斯电码）；tests 2301；miscompile 375/375；探针 114 目录/1026 `.man`；CI 查询（~22:40）：B23 success 15，in_progress 12，R22 failure（windows LLVM/QEMU 设置步；保留不 rerun），R14 无独立 run，B22 窗口 success 12，B21 success 40；clean 0/34（锁 busy 全量门未跑）；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B23 35/40（用户指令恢复；每轮自动续；唯一 core writer；R35 批 359 漏桶限流）；tests 2302；miscompile 376/376；探针 115 目录/1035 `.man`；CI 查询（~22:40）：B23 success 15，in_progress 12，R22 failure（windows LLVM/QEMU 设置步；保留不 rerun），R14 无独立 run，B22 窗口 success 12，B21 success 40；clean 0/35（锁 busy 全量门未跑）；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "status": "deleted after handoff (D431)"
   },
@@ -459,8 +459,8 @@
   },
   "ledger_b22": "docs/l9.5/mainline-40-rounds-2026-12-29-b22.md",
   "b23": {
-    "state": "ACTIVE 34/40 (resumed by user); R34 b358 Morse code; tests 2301; miscompile 375/375; probes 114 dirs/1026; matrix r429; B23 -> 40/40 then B24",
-    "rounds_done": 34,
+    "state": "ACTIVE 35/40 (resumed by user); R35 b359 leaky bucket; tests 2302; miscompile 376/376; probes 115 dirs/1035; matrix r430; B23 -> 40/40 then B24",
+    "rounds_done": 35,
     "rounds_total": 40,
     "owner": "mainline(external;D459/D460)"
   },

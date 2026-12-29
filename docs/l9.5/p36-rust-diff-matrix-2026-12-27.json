@@ -1806,6 +1806,10 @@
     "r429": [
       "**B23-R34（R429；GAP-25/GL-11j 批 358：摩斯电码位编码（点=0/划=1 前缀 1 哨兵/位长/点划统计））**：T1→**9**；T2→**6**；T3→**3**；T4→**5**；T5→**63**；T6→**5**；T7→**16**；T8→**11**；T9→**5**（9 形×4 O 级、stderr 空）；记录：哨兵 1 位编码 code=code*2+bit、S=8/O=15/A=5/H=16/E=2/L=20/0=63、解码 while c>1 bit=c%2; c/=2、SOS/HELLO 统计可用",
       "新 `miscompile_probes::b23_r34_morse_code_opt_levels`；`miscompile_probes` 374→**375/375**；探针 `b23r34/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2300→**2301**；矩阵 129 行不变"
+    ],
+    "r430": [
+      "**B23-R35（R430；GAP-25/GL-11j 批 359：漏桶限流（容量 5/恒定漏水率 1/先漏后入/溢出拒绝/水位峰值））**：T1→**4**；T2→**2**；T3→**4**；T4→**9**；T5→**6**；T6→**5**；T7→**1**；T8→**3**；T9→**4**（9 形×4 O 级、stderr 空）；记录：amts[6]、先漏 w=max(0,w−rate)、w+a≤cap 接受/拒绝计数/接受量/拒绝量/峰值/首个拒绝时刻/水位可用",
+      "新 `miscompile_probes::b23_r35_leaky_bucket_opt_levels`；`miscompile_probes` 375→**376/376**；探针 `b23r35/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2301→**2302**；矩阵 129 行不变"
     ]
   },
   "rows": [

@@ -1,0 +1,50 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let amts: [i64; 6] = [3i64, 4i64, 1i64, 2i64, 3i64, 2i64]
+    let cap: i64 = 5i64
+    let rate: i64 = 1i64
+    let mut w: i64 = 0i64
+    let mut acc: i64 = 0i64
+    let mut rej: i64 = 0i64
+    let mut accv: i64 = 0i64
+    let mut rejv: i64 = 0i64
+    let mut mx: i64 = 0i64
+    let mut mt: i64 = -1i64
+    let mut first: i64 = -1i64
+    let mut w3: i64 = 0i64
+    let mut t: i64 = 0i64
+    while t < 6i64 {
+        w = w - rate
+        if w < 0i64 {
+            w = 0i64
+        }
+        let a: i64 = amts[t as usize]
+        if w + a <= cap {
+            w = w + a
+            acc = acc + 1i64
+            accv = accv + a
+            if w > mx {
+                mx = w
+                mt = t
+            }
+        } else {
+            rej = rej + 1i64
+            rejv = rejv + a
+            if first < 0i64 {
+                first = t
+            }
+        }
+        if t == 3i64 {
+            w3 = w
+        }
+        t = t + 1i64
+    }
+    let guard: i64 = w + acc + rej + accv + rejv + mx + mt + first + w3
+    if guard < 0i64 {
+        return -1i64
+    }
+    return rejv
+}
