@@ -1,0 +1,94 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: [i64; 7] = [65i64, 66i64, 67i64, 65i64, 66i64, 66i64, 65i64]
+    let b: [i64; 6] = [67i64, 66i64, 65i64, 66i64, 65i64, 67i64]
+    let na: i64 = 7i64
+    let nb: i64 = 6i64
+    let off: i64 = 20i64
+    let mut v: [i64; 41] = [0i64; 41]
+    let mut d: i64 = 0i64
+    let mut done: i64 = 0i64
+    let mut dd: i64 = -1i64
+    let mut s1: i64 = -1i64
+    let mut s2: i64 = -1i64
+    let mut s3: i64 = -1i64
+    let mut s4: i64 = -1i64
+    while d <= 13i64 && done == 0i64 {
+        let mut k: i64 = -d
+        while k <= d && done == 0i64 {
+            let mut x: i64 = 0i64
+            if k == -d || (k != d && v[(off + k - 1i64) as usize] < v[(off + k + 1i64) as usize]) {
+                x = v[(off + k + 1i64) as usize]
+            } else {
+                x = v[(off + k - 1i64) as usize] + 1i64
+            }
+            let mut y: i64 = x - k
+            while x < na && y < nb && a[x as usize] == b[y as usize] {
+                x = x + 1i64
+                y = y + 1i64
+            }
+            v[(off + k) as usize] = x
+            if d == 1i64 && k == 1i64 {
+                s1 = x
+            }
+            if d == 2i64 && k == 0i64 {
+                s2 = x
+            }
+            if d == 2i64 && k == 2i64 {
+                s3 = x
+            }
+            if d == 3i64 && k == 1i64 {
+                s4 = x
+            }
+            if x >= na && y >= nb {
+                dd = d
+                done = 1i64
+            }
+            k = k + 2i64
+        }
+        d = d + 1i64
+    }
+    // DP edit distance (insert/delete/substitute) for cross-check
+    let mut ed: [i64; 56] = [0i64; 56]
+    let mut i: i64 = 0i64
+    while i <= na {
+        ed[(i * 7i64 + 0i64) as usize] = i
+        i = i + 1i64
+    }
+    i = 0i64
+    while i <= nb {
+        ed[(0i64 * 7i64 + i) as usize] = i
+        i = i + 1i64
+    }
+    i = 1i64
+    while i <= na {
+        let mut j: i64 = 1i64
+        while j <= nb {
+            let mut best: i64 = ed[((i - 1i64) * 7i64 + j) as usize] + 1i64
+            let c2: i64 = ed[(i * 7i64 + j - 1i64) as usize] + 1i64
+            if c2 < best {
+                best = c2
+            }
+            let mut c3: i64 = ed[((i - 1i64) * 7i64 + j - 1i64) as usize]
+            if a[(i - 1i64) as usize] != b[(j - 1i64) as usize] {
+                c3 = c3 + 1i64
+            }
+            if c3 < best {
+                best = c3
+            }
+            ed[(i * 7i64 + j) as usize] = best
+            j = j + 1i64
+        }
+        i = i + 1i64
+    }
+    let dp: i64 = ed[(na * 7i64 + nb) as usize]
+    let matches: i64 = (na + nb - dd) / 2i64
+    let guard: i64 = dd + dp + matches + na + nb + s1 + s2 + s3 + s4
+    if guard < 0i64 {
+        return -1i64
+    }
+    return s4
+}

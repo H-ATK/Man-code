@@ -15038,3 +15038,37 @@ fn b23_r40_miller_rabin_opt_levels() {
         cases.len()
     );
 }
+
+/// B24-R1（B24 第一轮；GAP-25/GL-11j 错编译检测体系化（批 365；Myers diff 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b24r1；exit code=返回值低 8 位）：
+/// T1→**5**；T2→**7**；T3→**6**；T4→**4**；T5→**4**；T6→**1**；T7→**2**；T8→**5**；T9→**3**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B24 非 B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b24_r1_myers_diff_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b24r1/T1_D.man", 5),
+        ("b24r1/T2_lenA.man", 7),
+        ("b24r1/T3_lenB.man", 6),
+        ("b24r1/T4_matches.man", 4),
+        ("b24r1/T5_dp_edit.man", 4),
+        ("b24r1/T6_v_d1_k1.man", 1),
+        ("b24r1/T7_v_d2_k0.man", 2),
+        ("b24r1/T8_v_d3_k1.man", 5),
+        ("b24r1/T9_v_d2_k2.man", 3),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Myers diff 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B24_BATCH365_MYERS_DIFF cases={} opt_levels=4", cases.len());
+}

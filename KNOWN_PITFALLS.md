@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-733（B24-R1，GAP-25/GL-11j 批 365：Myers diff 4 O 级；B24 1/40）
+- **报告** `docs/l9.5/b24-r1-myers-diff-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r1/`（9 `.man` + README）；新 `miscompile_probes::b24_r1_myers_diff_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→5；T2→7；T3→6；T4→4；T5→4；T6→1；T7→2；T8→5；T9→3（A="ABCABBA"、B="CBABAC"：Myers D=5；matches=4；DP 替换编辑距离 4；V 快照 (d1,k1)=1、(d2,k0)=2、(d2,k2)=3、(d3,k1)=5）。
+- **可用**：`v[41]`、`off=20`；d=0..13、k=−d..d 步 2：`k==−d || (k!=d && v[off+k−1]<v[off+k+1])` → `x=v[off+k+1]` 否则 `x=v[off+k−1]+1`；`y=x−k`；蛇形前进；`v[off+k]=x`；到 `x>=na && y>=nb` → dd=d；7×6 DP（substitution 1）对照。
+- **瞬态**：首轮验证 T3 -Os / T4 -O0 各一次 15s 超时（系统负载）；复测 4 级全通过（T4 -O0 9.1s）；非稳定失败。
+- **注意**：仅 1 组字符串（Myers 论文例）；未测回溯生成脚本/多解并列/大输入/线性空间变体；DP 替换 1 与 Myers SES 定义不同属正常；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r436` + MD `批 365`；行数 129 不变；`miscompile_probes` 381→**382/382**；tests 2307→**2308**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~23:10）**：B23 R1–R13、R15–R21、R23–R25 success 23；R26、R27、R29–R39 in_progress 13；**R22、R28 failure**（windows-latest LLVM/QEMU 设置步；另 3 job success；tests skipped；非测试断言；failure 保留不 rerun）；R14 无独立 run；R40 待跑。
+- **门**：锁旧未回收 → 全量门未跑；B24 clean 0/1（B23 clean 0/40）；不称 clean。
+- **B24 进度**：**B24 1/40**（外部主线 AI 唯一 core writer，D459/D460；**B23 40/40 收口 `a57d379b`、终稿 `b23-final-2026-12-29.md`；B22 40/40 收口 `6303063d`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b24r1/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b24-r1-myers-diff-opt-levels-2026-12-29.md`、B24 台账 R1、P-733、21 §969。
+
 ## P-732（B23-R40，GAP-25/GL-11j 批 364：Miller-Rabin 素性测试 4 O 级；**B23 40/40 收口**）
 - **报告** `docs/l9.5/b23-r40-miller-rabin-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r40/`（9 `.man` + README）；新 `miscompile_probes::b23_r40_miller_rabin_opt_levels`；**B23 终稿 `docs/l9.5/b23-final-2026-12-29.md`**。
 - **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→0；T3→0；T4→0；T5→1；T6→1；T7→1；T8→4；T9→0（MR 基 [2,3,5,7]：97/1009 素；561/1105/2047/1729 合数；Fermat 2^560≡1 mod 561；2^96≡1 mod 97；561 四个基皆见证）。
