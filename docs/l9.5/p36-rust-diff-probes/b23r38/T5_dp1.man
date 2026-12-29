@@ -1,0 +1,72 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let st: [i64; 6] = [1i64, 3i64, 2i64, 5i64, 6i64, 8i64]
+    let en: [i64; 6] = [3i64, 4i64, 5i64, 7i64, 8i64, 10i64]
+    let wt: [i64; 6] = [5i64, 4i64, 6i64, 8i64, 3i64, 6i64]
+    let mut p: [i64; 6] = [-1i64, -1i64, -1i64, -1i64, -1i64, -1i64]
+    let mut i: i64 = 0i64
+    while i < 6i64 {
+        let mut j: i64 = i - 1i64
+        let mut stop: i64 = 0i64
+        while j >= 0i64 && stop == 0i64 {
+            if en[j as usize] <= st[i as usize] {
+                p[i as usize] = j
+                stop = 1i64
+            }
+            j = j - 1i64
+        }
+        i = i + 1i64
+    }
+    let mut dp: [i64; 6] = [0i64; 6]
+    i = 0i64
+    while i < 6i64 {
+        let mut take: i64 = wt[i as usize]
+        if p[i as usize] >= 0i64 {
+            take = take + dp[p[i as usize] as usize]
+        }
+        let mut skip: i64 = 0i64
+        if i > 0i64 {
+            skip = dp[(i - 1i64) as usize]
+        }
+        if take > skip {
+            dp[i as usize] = take
+        } else {
+            dp[i as usize] = skip
+        }
+        i = i + 1i64
+    }
+    let mut se: [i64; 6] = [0i64; 6]
+    let mut cnt: i64 = 0i64
+    let mut sums: i64 = 0i64
+    let mut sume: i64 = 0i64
+    let mut k: i64 = 5i64
+    while k >= 0i64 {
+        let mut take: i64 = wt[k as usize]
+        if p[k as usize] >= 0i64 {
+            take = take + dp[p[k as usize] as usize]
+        }
+        let mut skip: i64 = 0i64
+        if k > 0i64 {
+            skip = dp[(k - 1i64) as usize]
+        }
+        if take > skip {
+            se[cnt as usize] = en[k as usize]
+            cnt = cnt + 1i64
+            sums = sums + st[k as usize]
+            sume = sume + en[k as usize]
+            k = p[k as usize]
+        } else {
+            k = k - 1i64
+        }
+    }
+    let first_end: i64 = se[(cnt - 1i64) as usize]
+    let last_end: i64 = se[0usize]
+    let guard: i64 = dp[5usize] + cnt + sums + sume + first_end + last_end + p[3usize] + dp[1usize] + dp[3usize]
+    if guard < 0i64 {
+        return -1i64
+    }
+    return dp[1usize]
+}

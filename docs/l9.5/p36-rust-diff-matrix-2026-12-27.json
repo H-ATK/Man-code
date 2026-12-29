@@ -1818,6 +1818,10 @@
     "r432": [
       "**B23-R37（R432；GAP-25/GL-11j 批 361：拜占庭将军 OM(1) 口头消息/多数表决（4 将 1 叛、转发值、maj3、忠实一致））**：T1→**1**；T2→**0**；T3→**1**；T4→**1**；T5→**0**；T6→**1**；T7→**1**；T8→**1**；T9→**1**（9 形×4 O 级、stderr 空）；记录：maj3(a,b,c)、举报矩阵 ra[6]、场景 A 指挥官忠+L2 叛、场景 B 指挥官叛发 [1,0,1] 全取 1 可用；非完整 BFT",
       "新 `miscompile_probes::b23_r37_byzantine_om1_opt_levels`；`miscompile_probes` 377→**378/378**；探针 `b23r37/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2303→**2304**；矩阵 129 行不变"
+    ],
+    "r433": [
+      "**B23-R38（R433；GAP-25/GL-11j 批 362：带权区间调度（按结束排序/p 前缀/DP/回溯选区间））**：T1→**23**；T2→**4**；T3→**17**；T4→**24**；T5→**9**；T6→**17**；T7→**2**；T8→**3**；T9→**10**（9 形×4 O 级、stderr 空）；记录：st/en/wt[6] 已排序、p 前驱、dp take/skip、回溯 se/cnt/sums/sume 可用",
+      "新 `miscompile_probes::b23_r38_weighted_interval_opt_levels`；`miscompile_probes` 378→**379/379**；探针 `b23r38/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2304→**2305**；矩阵 129 行不变"
     ]
   },
   "rows": [

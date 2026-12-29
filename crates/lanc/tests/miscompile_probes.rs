@@ -14927,3 +14927,40 @@ fn b23_r37_byzantine_om1_opt_levels() {
         cases.len()
     );
 }
+
+/// B23-R38（B23 第三十八轮；GAP-25/GL-11j 错编译检测体系化（批 362；带权区间调度 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r38；exit code=返回值低 8 位）：
+/// T1→**23**；T2→**4**；T3→**17**；T4→**24**；T5→**9**；T6→**17**；T7→**2**；T8→**3**；T9→**10**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r38_weighted_interval_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r38/T1_max_weight.man", 23),
+        ("b23r38/T2_count_selected.man", 4),
+        ("b23r38/T3_sum_starts_sel.man", 17),
+        ("b23r38/T4_sum_ends_sel.man", 24),
+        ("b23r38/T5_dp1.man", 9),
+        ("b23r38/T6_dp3.man", 17),
+        ("b23r38/T7_p3.man", 2),
+        ("b23r38/T8_first_sel_end.man", 3),
+        ("b23r38/T9_last_sel_end.man", 10),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：带权区间调度运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B23_BATCH362_WEIGHTED_INTERVAL cases={} opt_levels=4",
+        cases.len()
+    );
+}
