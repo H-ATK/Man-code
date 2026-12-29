@@ -1,0 +1,27 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let hand: [i64; 5] = [0i64, 13i64, 29i64, 42i64, 8i64]
+    let mut cnt: [i64; 13] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut i: usize = 0usize
+    while i < 5usize {
+        let r: i64 = hand[i] % 13i64
+        cnt[r as usize] = cnt[r as usize] + 1i64
+        i = i + 1usize
+    }
+    let mut pairs: i64 = 0i64
+    let mut distinct: i64 = 0i64
+    let mut k: usize = 0usize
+    while k < 13usize {
+        if cnt[k] > 0i64 {
+            distinct = distinct + 1i64
+        }
+        if cnt[k] >= 2i64 {
+            pairs = pairs + 1i64
+        }
+        k = k + 1usize
+    }
+    return pairs * 10i64 + distinct
+}

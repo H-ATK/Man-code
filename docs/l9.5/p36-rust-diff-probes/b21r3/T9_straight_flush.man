@@ -1,0 +1,52 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn is_straight(h: &[i64], n: usize) i64 {
+    let mut cnt: [i64; 13] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut i: usize = 0usize
+    while i < n {
+        let r: i64 = h[i] % 13i64
+        cnt[r as usize] = cnt[r as usize] + 1i64
+        i = i + 1usize
+    }
+    let mut s: usize = 0usize
+    while s <= 8usize {
+        let mut ok: i64 = 1i64
+        let mut k: usize = 0usize
+        while k < 5usize {
+            if cnt[s + k] == 0i64 {
+                ok = 0i64
+            }
+            k = k + 1usize
+        }
+        if ok == 1i64 {
+            return 1i64
+        }
+        s = s + 1usize
+    }
+    return 0i64
+}
+fn is_flush(h: &[i64], n: usize) i64 {
+    let s: i64 = h[0usize] / 13i64
+    let mut i: usize = 1usize
+    while i < n {
+        if h[i] / 13i64 != s {
+            return 0i64
+        }
+        i = i + 1usize
+    }
+    return 1i64
+}
+fn main() i64 {
+    let hands: [[i64; 5]; 3] = [[26i64, 27i64, 28i64, 29i64, 30i64], [0i64, 14i64, 28i64, 42i64, 4i64], [26i64, 28i64, 30i64, 32i64, 34i64]]
+    let mut cnt: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 3usize {
+        if is_straight(&hands[i], 5usize) == 1i64 && is_flush(&hands[i], 5usize) == 1i64 {
+            cnt = cnt + 1i64
+        }
+        i = i + 1usize
+    }
+    return cnt * 100i64 + 3i64
+}

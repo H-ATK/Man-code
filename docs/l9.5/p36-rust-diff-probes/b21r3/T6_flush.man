@@ -1,0 +1,27 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn is_flush(h: &[i64], n: usize) i64 {
+    let s: i64 = h[0usize] / 13i64
+    let mut i: usize = 1usize
+    while i < n {
+        if h[i] / 13i64 != s {
+            return 0i64
+        }
+        i = i + 1usize
+    }
+    return 1i64
+}
+fn main() i64 {
+    let hands: [[i64; 5]; 4] = [[26i64, 28i64, 30i64, 32i64, 34i64], [0i64, 15i64, 30i64, 45i64, 8i64], [13i64, 15i64, 17i64, 19i64, 21i64], [0i64, 2i64, 14i64, 28i64, 42i64]]
+    let mut cnt: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 4usize {
+        if is_flush(&hands[i], 5usize) == 1i64 {
+            cnt = cnt + 1i64
+        }
+        i = i + 1usize
+    }
+    return cnt * 10i64 + 4i64
+}

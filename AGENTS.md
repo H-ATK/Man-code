@@ -1,6 +1,6 @@
 > **▶ B18 40/40 收口（2026-12-29）：tests 2109；miscompile 183/183；终稿 `docs/l9.5/b18-final-2026-12-29.md`；CI 35 success（R1–R4 Format failure 保留）；clean 0/40。**
 > **▶ D453（07:53）：B20 40/40 终稿 `c933bed3` 已验收（D452）；Lead 已派新 AI `b21-mainline`（DSH subagent；deepseek-official；无付费）开 B21 R1–R40（GL-11j/GAP-25 批 245+）；B20 停手；B21 唯一 core writer；B21 40/40 后停手报 Lead（不自行开 B22）；B20 终稿 tests 2187；miscompile 261/261；CI 29 success；R37 DAP flake；clean 0/40；台账重建待核；B20-R37 rerun 已授权（task-184）；B20 verify/independent 并行；B21 0/40 起；无付费。**
-> **▶ B21 进行中（2026-12-29；Lead D453 派 `b21-mainline` 唯一 core writer；接 B20 40/40 `c933bed3`）：B21 2/40（R2 批 246 正则表达式与通配符匹配；tests 2189；miscompile 263/263；探针 2 目录/18 `.man`；累计 119/1071）；CI：B21 in_progress/queued R1；40/40 后停手报 Lead（不自行开 B22）；无付费；不称 clean。**
+> **▶ B21 进行中（2026-12-29；Lead D453 派 `b21-mainline` 唯一 core writer；接 B20 40/40 `c933bed3`）：B21 3/40（R3 批 247 扑克牌型判定；tests 2190；miscompile 264/264；探针 3 目录/27 `.man`；累计 120/1080）；CI：B21 in_progress/queued R1；40/40 后停手报 Lead（不自行开 B22）；无付费；不称 clean。**
 > **▶ D447（05:32）：B19 40/40 收口 `910f778f` 已验收（D446）；Lead 已派新 AI `b20-mainline`（DSH subagent；无付费）开 B20 R1–R40（GL-11j/GAP-25 批 206+）；B19 停手；B20 唯一 core writer；B20 40/40 后停手报 Lead（不自行开 B21）；B19 终稿：tests 2148；miscompile 222/222；CI 29 success/8 in_progress/2 queued；clean 0/40。**
 >
 > **▶ D431（00:32）：B17 40/40 终稿 `cfc68bc3` 已验收并收口（D430；clean 0/40；tests 2070；miscompile 144/144；P-462 修复 R35 待独立复核）；Lead 已派新 AI `b18-mainline`（DSH subagent；无付费）开 B18 R1–R40（GL-11j/GAP-25 批 128+）；B17 停手、唯一 core writer；B18 40/40 后停手报 Lead；watcher goal paused。**

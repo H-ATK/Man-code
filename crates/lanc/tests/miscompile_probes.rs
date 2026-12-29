@@ -10790,3 +10790,40 @@ fn b21_r2_regex_wildcard_matching_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R3（B21 第三轮；GAP-25/GL-11j 错编译检测体系化（批 247；扑克牌型判定 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r3；exit code=返回值低 8 位）：
+/// T1 `高牌手：点数 [0,2,4,6,8] 互异 → 对子数 0、distinct 5 → 0*10+5=5`→**5**；T2 `一对：点数 [0,2,4,6,6] → 对子组 1、distinct 4 → 1*10+4=14`→**14**；T3 `两对：点数 [0,0,3,3,8] → 对子组 2、distinct 3 → 2*10+3=23`→**23**；T4 `三条：点数 [0,0,0,2,5] → 三条 1 组、对子 0 → 1*10+0=10`→**10**；T5 `顺子窗口：点数 [0,1,2,3,4] → 顺子 1、最高 4 → 1*10+4=14`→**14**；T6 `同花：4 手中 2 手全同花色 → 2*10+4=24`→**24**；T7 `葫芦：3 手中 [0,0,0,2,2] 为葫芦 → 1 组 → 1*10+3=13`→**13**；T8 `四条：2 手中 [0,0,0,0,5] 为四条 → 1 组 → 1*10+2=12`→**12**；T9 `同花顺：3 手中仅同花 0–4 为同花顺 → 1 组 → 1*100+3=103`→**103**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r3_poker_hand_evaluation_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r3/T1_high_card_no_pair.man", 5),
+        ("b21r3/T2_one_pair.man", 14),
+        ("b21r3/T3_two_pair.man", 23),
+        ("b21r3/T4_three_of_a_kind.man", 10),
+        ("b21r3/T5_straight_window.man", 14),
+        ("b21r3/T6_flush.man", 24),
+        ("b21r3/T7_full_house.man", 13),
+        ("b21r3/T8_four_of_a_kind.man", 12),
+        ("b21r3/T9_straight_flush.man", 103),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：扑克牌型判定运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH247_POKER_HAND_EVALUATION cases={} opt_levels=4",
+        cases.len()
+    );
+}
