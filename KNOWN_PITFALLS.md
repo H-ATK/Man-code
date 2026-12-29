@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-828（B26-R16，GAP-25/GL-11j 批 460：威佐夫对/贝蒂序列 4 O 级；B26 16/40）
+- **报告** `docs/l9.5/b26-r16-wythoff-beatty-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r16/`（9 `.man` + README）；新 `miscompile_probes::b26_r16_wythoff_beatty_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→16；T2→32；T3→48；T4→80；T5→161；T6→26；T7→52；T8→130；T9→139。
+- **可用**：a(n)=⌊nφ⌋、b(n)=a(n)+n；n=1..10 对=(1,2),(3,5),(4,7),(6,10),(8,13),(9,15),(11,18),(12,20),(14,23),(16,26)；a1..a20=1,3,4,6,8,9,11,12,14,16,17,19,21,22,24,25,27,29,30,32；b1..b20=2,5,7,10,13,15,18,20,23,26,28,31,34,36,39,41,44,47,49,52；a10=16、a20=32、a30=48、a50=80、a100=161；b10=26、b20=52、b50=130；Σb1..10=139；a(1..20) 中偶数 10 个；a(1..15) 和→187；a(1..30) 奇数 15 个。
+- **注意**：仅 n≤100 的 a/b 与和；未验证 Wythoff 互补定理/必胜策略；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r531` + MD `批 460`；行数 129 不变；`miscompile_probes` 476→**477/477**；tests 2402→**2403**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~06:02 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/16（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 16/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r16/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r16-wythoff-beatty-opt-levels-2026-12-30.md`、B26 台账 R16、P-828、21 §1064。
+
 ## P-827（B26-R15，GAP-25/GL-11j 批 459：素积数/幸运数 4 O 级；B26 15/40）
 - **报告** `docs/l9.5/b26-r15-primorial-fortunate-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r15/`（9 `.man` + README）；新 `miscompile_probes::b26_r15_primorial_fortunate_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→210；T2→6；T3→78；T4→46；T5→106；T6→13；T7→23；T8→61；T9→110。

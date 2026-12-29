@@ -18374,3 +18374,37 @@ fn b26_r15_primorial_fortunate_opt_levels() {
         cases.len()
     );
 }
+
+/// B26-R16（B26 第十六轮；GAP-25/GL-11j 错编译检测体系化（批 460；威佐夫对/贝蒂序列 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b26r16；exit code=返回值低 8 位）：
+/// T1→**16**；T2→**32**；T3→**48**；T4→**80**；T5→**161**；T6→**26**；T7→**52**；T8→**130**；T9→**139**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B26 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b26_r16_wythoff_beatty_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b26r16/T1_a10.man", 16),
+        ("b26r16/T2_a20.man", 32),
+        ("b26r16/T3_a30.man", 48),
+        ("b26r16/T4_a50.man", 80),
+        ("b26r16/T5_a100.man", 161),
+        ("b26r16/T6_b10.man", 26),
+        ("b26r16/T7_b20.man", 52),
+        ("b26r16/T8_b50.man", 130),
+        ("b26r16/T9_sum_b_1_10.man", 139),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：威佐夫对/贝蒂序列运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B26_BATCH460_WYTHOFF cases={} opt_levels=4", cases.len());
+}

@@ -141,3 +141,12 @@
 - **CI 查询（~06:02）**：B25 success 39（R1–R39）；R40 in_progress（windows-latest 1 job 挂起；其余 3 job success）；B26 R1–R9 in_progress（ubuntu 2 job success；linux-full 与 windows-latest 未完成）；R10 queued；failure 0；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B26 15/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B26-R16+）：批 460+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。
+| B26-R16 | 2026-12-30 | **GAP-25/GL-11j 批 460：威佐夫对/贝蒂序列 4 O 级**：`b26-r16-wythoff-beatty-opt-levels-2026-12-30.md`——9 形：16、32、48、80、161、26、52、130、139；矩阵 r531/批 460；`miscompile_probes` **477/477**；tests **2403**；evidence OK（131/2407/6/2401/2403）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~06:02）B25 success 39；R40 in_progress；B26 R1–R9 in_progress（linux-full/windows-latest）；R10 queued；failure 0；clean 0/16；B26 16/40 | miscompile 477/477；clippy 0；tests 2403；evidence 131/2407/6/2401/2403；borrow 179；矩阵 129；R-12 11/11 | **CI（~06:02）：B25 success 39；R40 in_progress；B26 R1–R9 in_progress；R10 queued；failure 0**；全量门未跑 | `b26-r16-wythoff-beatty-opt-levels-2026-12-30.md`；`b26r16/` |
+
+## B26-R16（2026-12-30，B26 第十六轮；GAP-25/GL-11j 批 460：威佐夫对/贝蒂序列 4 O 级）
+- 报告 `b26-r16-wythoff-beatty-opt-levels-2026-12-30.md`；探针 `b26r16/`（9 `.man` + README）；新 `miscompile_probes::b26_r16_wythoff_beatty_opt_levels`（9 形：16/32/48/80/161/26/52/130/139；4 O 级，逐次 stderr 空）。
+- 可用：a(n)=⌊nφ⌋、b(n)=a(n)+n；n=1..10 对=(1,2),(3,5),(4,7),(6,10),(8,13),(9,15),(11,18),(12,20),(14,23),(16,26)；a1..a20=1,3,4,6,8,9,11,12,14,16,17,19,21,22,24,25,27,29,30,32；b1..b20=2,5,7,10,13,15,18,20,23,26,28,31,34,36,39,41,44,47,49,52；a10=16、a20=32、a30=48、a50=80、a100=161；b10=26、b20=52、b50=130；Σb1..10=139；a(1..20) 中偶数 10 个；a(1..15) 和→187；a(1..30) 奇数 15 个。
+- 矩阵 JSON r531 + MD 批460；行数 129 不变；`miscompile_probes` 476→**477/477**；tests **2403**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~06:02）**：B25 success 39（R1–R39）；R40 in_progress（windows-latest 1 job 挂起；其余 3 job success）；B26 R1–R9 in_progress（ubuntu 2 job success；linux-full 与 windows-latest 未完成）；R10 queued；failure 0；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B26 16/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B26-R17+）：批 461+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。
