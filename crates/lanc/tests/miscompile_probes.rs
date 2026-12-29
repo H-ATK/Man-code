@@ -14674,3 +14674,40 @@ fn b23_r30_bresenham_line_opt_levels() {
     }
     println!("B23_BATCH354_BRESENHAM cases={} opt_levels=4", cases.len());
 }
+
+/// B23-R31（B23 第三十一轮；GAP-25/GL-11j 错编译检测体系化（批 355；Sutherland-Hodgman 多边形裁剪 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r31；exit code=返回值低 8 位）：
+/// T1→**7**；T2→**4**；T3→**0**；T4→**10**；T5→**6**；T6→**33**；T7→**33**；T8→**148**；T9→**3**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r31_polygon_clipping_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r31/T1_n.man", 7),
+        ("b23r31/T2_v0_x.man", 4),
+        ("b23r31/T3_v0_y.man", 0),
+        ("b23r31/T4_v2_x.man", 10),
+        ("b23r31/T5_v2_y.man", 6),
+        ("b23r31/T6_sumx.man", 33),
+        ("b23r31/T7_sumy.man", 33),
+        ("b23r31/T8_area2.man", 148),
+        ("b23r31/T9_v4_x.man", 3),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：多边形裁剪运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B23_BATCH355_POLYGON_CLIPPING cases={} opt_levels=4",
+        cases.len()
+    );
+}

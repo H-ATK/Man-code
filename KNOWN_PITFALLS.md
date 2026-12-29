@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-723（B23-R31，GAP-25/GL-11j 批 355：Sutherland-Hodgman 多边形裁剪 4 O 级；B23 31/40）
+- **报告** `docs/l9.5/b23-r31-polygon-clipping-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r31/`（9 `.man` + README）；新 `miscompile_probes::b23_r31_polygon_clipping_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→7；T2→4；T3→0；T4→10；T5→6；T6→33；T7→33；T8→148；T9→3（三角形 (−4,−4),(12,4),(4,12) 裁剪到 [0,10]² → 7 顶点 (4,0),(10,3),(10,6),(6,10),(3,10),(0,4),(0,0)；sumx 33；sumy 33；area2 148；v4.x=3）。
+- **可用**：`px/py` 顶点表（16）；输入 3 点；4 个边界 `k=0..3`（x≥0、x≤10、y≥0、y≤10，`b=0/10/0/10`）；`isin(x,y,k,b)` 返回 1/0；对每条边 a→b：若 a 内 → 输出 a；若内点状态不同 → 算交点：k≤1 时 `qx=b, qy=ay+((b−ax)*(by−ay))/(bx−ax)`；k≥2 时 `qy=b, qx=ax+((b−ay)*(bx−ax))/(by−ay)`（本数据整除，无舍入）；输出复制回 px/py、cnt=nc；最后算 sumx/sumy/shoelace area2（取正）。
+- **注意**：仅 1 组三角形裁剪到 [0,10]²；未测凹多边形/多组件/退化边/非整除交点（需有理数）；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r426` + MD `批 355`；行数 129 不变；`miscompile_probes` 371→**372/372**；tests 2297→**2298**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~22:40）B23 R1–R13、R15、R17 success 15；R16、R18–R21、R23–R29 in_progress 12；**R22 failure（run 2687，windows-latest LLVM/QEMU 设置步；非测试断言；failure 保留不 rerun）**；R14 无独立 run；B22 窗口 R29–R40 success 12；B21 success 40（前次）；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/31（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 31/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r31/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r31-polygon-clipping-opt-levels-2026-12-29.md`、B23 台账 R31、P-723、21 §959。
+
 ## P-722（B23-R30，GAP-25/GL-11j 批 354：Bresenham 直线光栅化 4 O 级；B23 30/40 里程碑）
 - **报告** `docs/l9.5/b23-r30-bresenham-line-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r30/`（9 `.man` + README）；新 `miscompile_probes::b23_r30_bresenham_line_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→8；T2→28；T3→12；T4→3；T5→1；T6→8；T7→12；T8→6；T9→8（(0,0)→(7,3)：8 点，sumx 28，sumy 12，第 4 点 (3,1)；(0,0)→(3,7)：8 点 sumx 12；竖线 (2,5)→(2,0)：6 点；(−3,−2)→(4,4)：sumy 8）。
