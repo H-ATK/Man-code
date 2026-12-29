@@ -18621,3 +18621,37 @@ fn b26_r22_paperfolding_opt_levels() {
         cases.len()
     );
 }
+
+/// B26-R23（B26 第二十三轮；GAP-25/GL-11j 错编译检测体系化（批 467；范埃克序列 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b26r23；exit code=返回值低 8 位）：
+/// T1→**6**；T2→**4**；T3→**17**；T4→**1**；T5→**23**；T6→**25**；T7→**56**；T8→**193**；T9→**24**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B26 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b26_r23_van_eck_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b26r23/T1_v9.man", 6),
+        ("b26r23/T2_v16.man", 4),
+        ("b26r23/T3_v40.man", 17),
+        ("b26r23/T4_v50.man", 1),
+        ("b26r23/T5_v100.man", 23),
+        ("b26r23/T6_zeros_100.man", 25),
+        ("b26r23/T7_max_100.man", 56),
+        ("b26r23/T8_sum_100.man", 193),
+        ("b26r23/T9_distinct_100.man", 24),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：范埃克序列运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B26_BATCH467_VAN_ECK cases={} opt_levels=4", cases.len());
+}

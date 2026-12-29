@@ -1,0 +1,83 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn ve_run(n: i64, mode: i64) i64 {
+    let mut v: [i64; 128] = [0i64; 128]
+    let mut last: [i64; 128] = [0i64; 128]
+    v[0] = 0i64
+    let mut i: i64 = 1i64
+    while i < n {
+        let cur: i64 = v[(i - 1i64) as usize]
+        let lp: i64 = last[cur as usize]
+        if lp == 0i64 {
+            v[i as usize] = 0i64
+        } else {
+            v[i as usize] = i - lp
+        }
+        last[cur as usize] = i
+        i = i + 1i64
+    }
+    if mode == 0i64 {
+        return v[(n - 1i64) as usize] % 256i64
+    }
+    if mode == 1i64 {
+        let mut c: i64 = 0i64
+        let mut j: i64 = 0i64
+        while j < n {
+            if v[j as usize] == 0i64 {
+                c = c + 1i64
+            }
+            j = j + 1i64
+        }
+        return c % 256i64
+    }
+    if mode == 2i64 {
+        let mut mx: i64 = 0i64
+        let mut j: i64 = 0i64
+        while j < n {
+            if v[j as usize] > mx {
+                mx = v[j as usize]
+            }
+            j = j + 1i64
+        }
+        return mx % 256i64
+    }
+    if mode == 3i64 {
+        let mut sm: i64 = 0i64
+        let mut j: i64 = 0i64
+        while j < n {
+            sm = sm + v[j as usize]
+            j = j + 1i64
+        }
+        return sm % 256i64
+    }
+    let mut seen: [i64; 128] = [0i64; 128]
+    let mut c: i64 = 0i64
+    let mut j: i64 = 0i64
+    while j < n {
+        let x: i64 = v[j as usize]
+        if seen[x as usize] == 0i64 {
+            seen[x as usize] = 1i64
+            c = c + 1i64
+        }
+        j = j + 1i64
+    }
+    return c % 256i64
+}
+fn main() i64 {
+    let v1: i64 = ve_run(10i64, 0i64)
+    let v2: i64 = ve_run(17i64, 0i64)
+    let v3: i64 = ve_run(41i64, 0i64)
+    let v4: i64 = ve_run(51i64, 0i64)
+    let v5: i64 = ve_run(101i64, 0i64)
+    let v6: i64 = ve_run(100i64, 1i64)
+    let v7: i64 = ve_run(100i64, 2i64)
+    let v8: i64 = ve_run(100i64, 3i64)
+    let v9: i64 = ve_run(100i64, 4i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v9
+}

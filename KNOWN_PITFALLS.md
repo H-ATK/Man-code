@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-835（B26-R23，GAP-25/GL-11j 批 467：范埃克序列 4 O 级；B26 23/40）
+- **报告** `docs/l9.5/b26-r23-van-eck-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r23/`（9 `.man` + README）；新 `miscompile_probes::b26_r23_van_eck_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→6；T2→4；T3→17；T4→1；T5→23；T6→25；T7→56；T8→193；T9→24。
+- **可用**：v0=0；v(n)=0 若 v(n−1) 此前未出现，否则 n−1 与其上次出现位置之差；v0..v40=0,0,1,0,2,0,2,2,1,6,0,5,0,2,6,5,4,0,5,3,0,3,2,9,0,4,9,3,6,14,0,6,3,5,15,0,5,3,5,2,17；v9=6、v16=4、v40=17、v50=1、v100=23；前 100 项（v0..v99）零 25 个、最大 56、和 705→193、不同值 24 个；零的下标 0,1,3,5,10,12,17,20,24,30,35,41,44,47,52,56,59,63,66,72,81,84,89,92,98。
+- **注意**：仅前 101 项；未验证 Van Eck 序列的未解问题（每数字出现频率等）；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r538` + MD `批 467`；行数 129 不变；`miscompile_probes` 483→**484/484**；tests 2409→**2410**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~06:46 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/23（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 23/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r23/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r23-van-eck-opt-levels-2026-12-30.md`、B26 台账 R23、P-835、21 §1071。
+
 ## P-834（B26-R22，GAP-25/GL-11j 批 466：纸折叠序列 4 O 级；B26 22/40）
 - **报告** `docs/l9.5/b26-r22-paperfolding-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r22/`（9 `.man` + README）；新 `miscompile_probes::b26_r22_paperfolding_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→17；T2→33；T3→52；T4→64；T5→32；T6→51；T7→9；T8→240；T9→0。
