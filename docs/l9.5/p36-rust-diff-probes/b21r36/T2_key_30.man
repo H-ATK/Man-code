@@ -1,0 +1,28 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn hash_pos(s: &str) i64 {
+    let mut t: String = string_from(s)
+    let mut h: i64 = 0i64
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        h = (h * 31i64 + (ch as i64)) % 360i64
+    }
+    return h
+}
+fn ring_lookup(p: i64) i64 {
+    let pos: [i64; 8] = [30i64, 60i64, 90i64, 150i64, 210i64, 240i64, 270i64, 330i64]
+    let node: [i64; 8] = [1i64, 3i64, 2i64, 1i64, 2i64, 3i64, 1i64, 2i64]
+    let mut i: usize = 0usize
+    while i < 8usize {
+        if pos[i] >= p {
+            return node[i]
+        }
+        i = i + 1usize
+    }
+    return node[0usize]
+}
+fn main() i64 {
+    return ring_lookup(30i64)
+}

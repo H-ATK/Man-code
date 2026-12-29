@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-648（B21-R36，GAP-25/GL-11j 批 280：一致性哈希 4 O 级；B21 36/40）
+- **报告** `docs/l9.5/b21-r36-consistent-hash-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r36/`（9 `.man` + README）；新 `miscompile_probes::b21_r36_consistent_hash_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→1；T3→3；T4→1；T5→3；T6→2；T7→1；T8→3；T9→235。
+- **可用**：`hash_pos(s)`（`h=(h*31+code)%360`）；`ring_lookup(p)` 在 `pos[8]` 线性找第一个 `>= p`，否则回绕 `node[0]`；闭环位置+节点 id 数组；`[&str; 10]` 字符串数组字面量可遍历。
+- **注意**：固定 8 虚拟节点/3 节点/环长 360；未测真实 MD5/节点动态增减/重映射率；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r351` + MD `批 280`；行数 129 不变；`miscompile_probes` 296→**297/297**；tests 2222→**2223**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean；CI failure 保留、不自动 rerun。
+- **门**：锁旧未回收 → 全量门未跑；B21 clean 0/36；不称 clean。
+- **B21 进度**：**B21 36/40**（外部主线 AI 接回唯一 core writer，D459/D460）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r36/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r36-consistent-hash-opt-levels-2026-12-29.md`、B21 台账 R36、P-648、21 §884。
+
 ## P-647（B21-R35，GAP-25/GL-11j 批 279：路由表最长前缀匹配 LPM 4 O 级；B21 35/40）
 - **报告** `docs/l9.5/b21-r35-lpm-routing-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r35/`（9 `.man` + README）；新 `miscompile_probes::b21_r35_lpm_routing_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→4；T2→3；T3→2；T4→1；T5→7；T6→5；T7→6；T8→1；T9→6。

@@ -41,6 +41,7 @@
 | B21-R33 | 2026-12-29 | **GAP-25/GL-11j 批 277：Boyer-Moore 字符串搜索 4 O 级**：`b21-r33-boyer-moore-search-opt-levels-2026-12-29.md`——9 形：命中 3、未命中 0、首 1、尾 2、模式过长 0、末次出现 3、缺席 0、非重叠计数 2、比较 4；`miscompile_probes` **294/294**；tests **2220**；矩阵 r348/批 277；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/33；B21 33/40 | miscompile 294/294；clippy 0；tests 2220；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r33-boyer-moore-search-opt-levels-2026-12-29.md`；`b21r33/` |
 | B21-R34 | 2026-12-29 | **GAP-25/GL-11j 批 278：LFU 缓存淘汰 4 O 级**：`b21-r34-lfu-cache-opt-levels-2026-12-29.md`——9 形：hit 1、miss 0、最小频淘汰 2、淘汰顺序 3、freq 2、平局 2、命中计数 2、提升 1、淘汰数 3；`miscompile_probes` **295/295**；tests **2221**；矩阵 r349/批 278；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/34；B21 34/40 | miscompile 295/295；clippy 0；tests 2221；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r34-lfu-cache-opt-levels-2026-12-29.md`；`b21r34/` |
 | B21-R35 | 2026-12-29 | **GAP-25/GL-11j 批 279：路由表最长前缀匹配 LPM 4 O 级**：`b21-r35-lpm-routing-opt-levels-2026-12-29.md`——9 形：10.1.2.3→4、10.1.9.9→3、10.9.9.9→2、8.8.8.8→1、192.168.1.5→7、192.168.2.5→5、172.20.0.1→6、172.32.0.1→1、172.31.255.1→6；`miscompile_probes` **296/296**；tests **2222**；矩阵 r350/批 279；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/35；B21 35/40 | miscompile 296/296；clippy 0；tests 2222；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r35-lpm-routing-opt-levels-2026-12-29.md`；`b21r35/` |
+| B21-R36 | 2026-12-29 | **GAP-25/GL-11j 批 280：一致性哈希 4 O 级**：`b21-r36-consistent-hash-opt-levels-2026-12-29.md`——9 形：p10 1、p30 1、p45 3、p100 1、p220 3、p300 2、p350 1、hash("abc") 3、10 词分布 235；`miscompile_probes` **297/297**；tests **2223**；矩阵 r351/批 280；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/36；B21 36/40 | miscompile 297/297；clippy 0；tests 2223；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r36-consistent-hash-opt-levels-2026-12-29.md`；`b21r36/` |
 
 ## B21-R1（2026-12-29，B21 第一轮；GAP-25/GL-11j 批 245：高斯消元与线性方程组 4 O 级；**CI：B21 尚无 run（本轮 push 后触发）；B20 success 34 轮（R1–R31、R33–R34、R36）；in_progress/queued R32、R35、R37–R39；R40 skip（终稿）**）
 - 报告 `b21-r1-gaussian-elimination-opt-levels-2026-12-29.md`；探针 `b21r1/`（9 `.man` + README）；新 `miscompile_probes::b21_r1_gaussian_elimination_opt_levels`（9 形：32/123/213/128/24/211/176/96/42；4 O 级 stderr 空）。
@@ -369,3 +370,11 @@
 - CI：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean。
 - 状态：**B21 35/40**；外部主线 AI 接回唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B21-R36+）：批 280+；B21 40/40 后不停、自动开 B22 40 轮，之后每 40 轮自动续下一批。
+
+## B21-R36（2026-12-29，B21 第三十六轮；GAP-25/GL-11j 批 280：一致性哈希 4 O 级）
+- 报告 `b21-r36-consistent-hash-opt-levels-2026-12-29.md`；探针 `b21r36/`（9 `.man` + README）；新 `miscompile_probes::b21_r36_consistent_hash_opt_levels`（9 形：1/1/3/1/3/2/1/3/235；4 O 级 stderr 空）。
+- 可用：hash_pos %360、ring_lookup 线性后继+回绕、[&str;10] 遍历。
+- 矩阵 JSON r351 + MD 批280；行数 129 不变；`miscompile_probes` 296→**297/297**；tests **2223**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean。
+- 状态：**B21 36/40**；外部主线 AI 接回唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B21-R37+）：批 281+；B21 40/40 后不停、自动开 B22 40 轮，之后每 40 轮自动续下一批。

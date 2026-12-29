@@ -12007,3 +12007,40 @@ fn b21_r35_lpm_routing_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R36（B21 第三十六轮；GAP-25/GL-11j 错编译检测体系化（批 280；一致性哈希 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r36；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**1**；T3→**3**；T4→**1**；T5→**3**；T6→**2**；T7→**1**；T8→**3**；T9→**235**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r36_consistent_hash_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r36/T1_key_10.man", 1),
+        ("b21r36/T2_key_30.man", 1),
+        ("b21r36/T3_key_45.man", 3),
+        ("b21r36/T4_key_100.man", 1),
+        ("b21r36/T5_key_220.man", 3),
+        ("b21r36/T6_key_300.man", 2),
+        ("b21r36/T7_key_350.man", 1),
+        ("b21r36/T8_hash_abc.man", 3),
+        ("b21r36/T9_balance_a.man", 235),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：一致性哈希运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH280_CONSISTENT_HASH cases={} opt_levels=4",
+        cases.len()
+    );
+}

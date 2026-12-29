@@ -1490,6 +1490,10 @@
     "r350": [
       "**B21-R35（R350；GAP-25/GL-11j 批 279：路由表最长前缀匹配 LPM（7 路由 × 9 地址））**：T1→**4**；T2→**3**；T3→**2**；T4→**1**；T5→**7**；T6→**5**；T7→**6**；T8→**1**；T9→**6**（9 形×4 O 级、stderr 空）；记录：IPv4 压 i64、sh=32-plen、addr>>sh 比较、最大 plen、默认 /0 可用",
       "新 `miscompile_probes::b21_r35_lpm_routing_opt_levels`；`miscompile_probes` 295→**296/296**；探针 `b21r35/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2221→**2222**；矩阵 129 行不变"
+    ],
+    "r351": [
+      "**B21-R36（R351；GAP-25/GL-11j 批 280：一致性哈希（哈希环/顺时针后继/字符串哈希/分布））**：T1→**1**；T2→**1**；T3→**3**；T4→**1**；T5→**3**；T6→**2**；T7→**1**；T8→**3**；T9→**235**（9 形×4 O 级、stderr 空）；记录：hash_pos %360、ring_lookup 线性后继+回绕、[&str;10] 遍历可用",
+      "新 `miscompile_probes::b21_r36_consistent_hash_opt_levels`；`miscompile_probes` 296→**297/297**；探针 `b21r36/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2222→**2223**；矩阵 129 行不变"
     ]
   },
   "rows": [
