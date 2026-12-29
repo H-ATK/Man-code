@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-752（B24-R20，GAP-25/GL-11j 批 384：乘法持久性 4 O 级；**B24 20/40 里程碑**）
+- **报告** `docs/l9.5/b24-r20-multiplicative-persistence-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r20/`（9 `.man` + README）；新 `miscompile_probes::b24_r20_multiplicative_persistence_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→4；T3→5；T4→2；T5→1；T6→0；T7→11；T8→6；T9→174（39→3 步；77→4；679→5；25→2；10→1；0→0；277777788888899→11 步；≤10000 最大 6；1..100 步数和 174）。
+- **可用**：`mp(n)`：`while n>=10`：逐位乘积 p（m>0 循环）、n=p、c++；39→27→14→4；77→49→36→18→8；679→378→168→48→32→6；25→10→0；10→0；0→0。
+- **瞬态**：首跑定向测试 -O2 遇 `Temp\lanc-11684` 残留目录权限拒绝（clang/lld-link permission denied）；重跑即通过（4 O 级全通过）；非产品失败（stale temp PID 复用）。
+- **里程碑**：B24 20/40（R1–R20：Myers diff、倒排索引、时间轮、Brainfuck、仿射密码、下一个排列、栅栏密码、培根密码、海明码、康托展开、数根、24 点、快乐数、波利比奥斯、水仙花数、卡布列克 6174、Collatz、完全数、自守数、乘法持久性）。
+- **矩阵**：JSON `summary.r455` + MD `批 384`；行数 129 不变；`miscompile_probes` 400→**401/401**；tests 2326→**2327**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~23:10）**：B23 R1–R13、R15–R21、R23–R25 success 23；R26、R27、R29–R39 in_progress 13；**R22、R28 failure**（windows-latest LLVM/QEMU 设置步；另 3 job success；tests skipped；非测试断言；failure 保留不 rerun）；R14 无独立 run；R40 待跑。
+- **门**：锁旧未回收 → 全量门未跑；B24 clean 0/20（B23 clean 0/40）；不称 clean。
+- **B24 进度**：**B24 20/40**（外部主线 AI 唯一 core writer，D459/D460；**B23 40/40 收口 `a57d379b`、终稿 `b23-final-2026-12-29.md`；B22 40/40 收口 `6303063d`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b24r20/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b24-r20-multiplicative-persistence-opt-levels-2026-12-30.md`、B24 台账 R20、P-752、21 §988。
+
 ## P-751（B24-R19，GAP-25/GL-11j 批 383：自守数 4 O 级；B24 19/40；miscompile 400/400 里程碑）
 - **报告** `docs/l9.5/b24-r19-automorphic-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r19/`（9 `.man` + README）；新 `miscompile_probes::b24_r19_automorphic_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→1；T3→1；T4→1；T5→1；T6→0；T7→8；T8→250；T9→160（1/5/6/25/76 自守；10 否；≤10000 共 8 个：1,5,6,25,76,376,625,9376；和 10490%256=250；末 9376%256=160）。

@@ -174,3 +174,14 @@
 - CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B24 19/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B24-R20+）：批 384+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。
+| B24-R20 | 2026-12-30 | **GAP-25/GL-11j 批 384：乘法持久性 4 O 级（20/40 里程碑）**：`b24-r20-multiplicative-persistence-opt-levels-2026-12-30.md`——9 形：3、4、5、2、1、0、11、6、174；矩阵 r455/批 384；`miscompile_probes` **401/401**；tests **2327**；evidence OK（131/2331/6/2325/2327）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~23:10）B23 success 23；in_progress 13；R22、R28 failure（环境设置步，保留不 rerun）；R14 无独立 run；clean 0/20；B24 20/40 | miscompile 401/401；clippy 0；tests 2327；evidence 131/2331/6/2325/2327；borrow 179；矩阵 129；R-12 11/11 | **CI：B23 success 23；in_progress 13；R22、R28 failure（环境设置步，非测试断言）；failure 保留不 rerun**；全量门未跑 | `b24-r20-multiplicative-persistence-opt-levels-2026-12-30.md`；`b24r20/` |
+
+## B24-R20（2026-12-30，B24 第二十轮 / **20/40 里程碑**；GAP-25/GL-11j 批 384：乘法持久性 4 O 级）
+- 报告 `b24-r20-multiplicative-persistence-opt-levels-2026-12-30.md`；探针 `b24r20/`（9 `.man` + README）；新 `miscompile_probes::b24_r20_multiplicative_persistence_opt_levels`（9 形：3/4/5/2/1/0/11/6/174；4 O 级 stderr 空）。
+- 可用：mp 逐位乘积迭代计数；39→3、77→4、679→5、25→2、10→1、0→0、大数 277777788888899→11；≤10000 最大 6；1..100 步数和 174。
+- 瞬态：首跑 -O2 遇 stale temp `lanc-11684` permission denied；重跑通过。
+- **20/40 里程碑**：B24 R1–R20（Myers diff、倒排索引、时间轮、Brainfuck、仿射密码、下一个排列、栅栏密码、培根密码、海明码、康托展开、数根、24 点、快乐数、波利比奥斯、水仙花数、卡布列克 6174、Collatz、完全数、自守数、乘法持久性）。
+- 矩阵 JSON r455 + MD 批384；行数 129 不变；`miscompile_probes` 400→**401/401**；tests **2327**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B24 20/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B24-R21+）：批 385+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。

@@ -15717,3 +15717,40 @@ fn b24_r19_automorphic_opt_levels() {
         cases.len()
     );
 }
+
+/// B24-R20（B24 第二十轮 / 20/40 里程碑；GAP-25/GL-11j 错编译检测体系化（批 384；乘法持久性 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b24r20；exit code=返回值低 8 位）：
+/// T1→**3**；T2→**4**；T3→**5**；T4→**2**；T5→**1**；T6→**0**；T7→**11**；T8→**6**；T9→**174**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B24 非 B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b24_r20_multiplicative_persistence_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b24r20/T1_mpers_39.man", 3),
+        ("b24r20/T2_mpers_77.man", 4),
+        ("b24r20/T3_mpers_679.man", 5),
+        ("b24r20/T4_mpers_25.man", 2),
+        ("b24r20/T5_mpers_10.man", 1),
+        ("b24r20/T6_mpers_0.man", 0),
+        ("b24r20/T7_mpers_big.man", 11),
+        ("b24r20/T8_max_10000.man", 6),
+        ("b24r20/T9_sum_1_100_mod256.man", 174),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：乘法持久性运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B24_BATCH384_MULTIPLICATIVE_PERSISTENCE cases={} opt_levels=4",
+        cases.len()
+    );
+}
