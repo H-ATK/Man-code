@@ -18442,3 +18442,37 @@ fn b26_r17_gray_code_opt_levels() {
     }
     println!("B26_BATCH461_GRAY_CODE cases={} opt_levels=4", cases.len());
 }
+
+/// B26-R18（B26 第十八轮；GAP-25/GL-11j 错编译检测体系化（批 462；汉诺塔 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b26r18；exit code=返回值低 8 位）：
+/// T1→**15**；T2→**31**；T3→**63**；T4→**127**；T5→**255**；T6→**122**；T7→**49**；T8→**167**；T9→**158**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B26 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b26_r18_tower_of_hanoi_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b26r18/T1_T4.man", 15),
+        ("b26r18/T2_T5.man", 31),
+        ("b26r18/T3_T6.man", 63),
+        ("b26r18/T4_T7.man", 127),
+        ("b26r18/T5_T8.man", 255),
+        ("b26r18/T6_hsum5.man", 122),
+        ("b26r18/T7_hsum6.man", 49),
+        ("b26r18/T8_hsum7.man", 167),
+        ("b26r18/T9_hsum8.man", 158),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：汉诺塔运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B26_BATCH462_HANOI cases={} opt_levels=4", cases.len());
+}

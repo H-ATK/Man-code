@@ -159,3 +159,12 @@
 - **CI 查询（~06:02）**：B25 success 39（R1–R39）；R40 in_progress（windows-latest 1 job 挂起；其余 3 job success）；B26 R1–R9 in_progress（ubuntu 2 job success；linux-full 与 windows-latest 未完成）；R10 queued；failure 0；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B26 17/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B26-R18+）：批 462+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。
+| B26-R18 | 2026-12-30 | **GAP-25/GL-11j 批 462：汉诺塔 4 O 级**：`b26-r18-tower-of-hanoi-opt-levels-2026-12-30.md`——9 形：15、31、63、127、255、122、49、167、158；矩阵 r533/批 462；`miscompile_probes` **479/479**；tests **2405**；evidence OK（131/2409/6/2403/2405）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~06:02）B25 success 39；R40 in_progress；B26 R1–R9 in_progress（linux-full/windows-latest）；R10 queued；failure 0；clean 0/18；B26 18/40 | miscompile 479/479；clippy 0；tests 2405；evidence 131/2409/6/2403/2405；borrow 179；矩阵 129；R-12 11/11 | **CI（~06:02）：B25 success 39；R40 in_progress；B26 R1–R9 in_progress；R10 queued；failure 0**；全量门未跑 | `b26-r18-tower-of-hanoi-opt-levels-2026-12-30.md`；`b26r18/` |
+
+## B26-R18（2026-12-30，B26 第十八轮；GAP-25/GL-11j 批 462：汉诺塔 4 O 级）
+- 报告 `b26-r18-tower-of-hanoi-opt-levels-2026-12-30.md`；探针 `b26r18/`（9 `.man` + README）；新 `miscompile_probes::b26_r18_tower_of_hanoi_opt_levels`（9 形：15/31/63/127/255/122/49/167/158；4 O 级，逐次 stderr 空）。
+- 可用：T(n)=2^n−1：T4=15、T5=31、T6=63、T7=127、T8=255；标准递归（A→C→B 次序）移动序列校验和 Σ(disk·10+to_peg)：n=3→125、n=4→292→36、n=5→634→122、n=6→1329→49、n=7→2727→167、n=8→5534→158；n=1..8 的 T 已含；盘 k（1=最小）移动 2^(n−k) 次；n=6 到 2 号柱 24 次、到 3 号柱 21 次、到 1 号柱 18 次。
+- 矩阵 JSON r533 + MD 批462；行数 129 不变；`miscompile_probes` 478→**479/479**；tests **2405**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~06:02）**：B25 success 39（R1–R39）；R40 in_progress（windows-latest 1 job 挂起；其余 3 job success）；B26 R1–R9 in_progress（ubuntu 2 job success；linux-full 与 windows-latest 未完成）；R10 queued；failure 0；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B26 18/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B26-R19+）：批 463+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。

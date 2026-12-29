@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-830（B26-R18，GAP-25/GL-11j 批 462：汉诺塔 4 O 级；B26 18/40）
+- **报告** `docs/l9.5/b26-r18-tower-of-hanoi-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r18/`（9 `.man` + README）；新 `miscompile_probes::b26_r18_tower_of_hanoi_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→15；T2→31；T3→63；T4→127；T5→255；T6→122；T7→49；T8→167；T9→158。
+- **可用**：T(n)=2^n−1：T4=15、T5=31、T6=63、T7=127、T8=255；标准递归（A→C→B 次序）移动序列校验和 Σ(disk·10+to_peg)：n=3→125、n=4→292→36、n=5→634→122、n=6→1329→49、n=7→2727→167、n=8→5534→158；n=1..8 的 T 已含；盘 k（1=最小）移动 2^(n−k) 次；n=6 到 2 号柱 24 次、到 3 号柱 21 次、到 1 号柱 18 次。
+- **注意**：仅 3 柱、n≤8；未验证 Frame–Stewart（4 柱）或最优性证明；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r533` + MD `批 462`；行数 129 不变；`miscompile_probes` 478→**479/479**；tests 2404→**2405**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~06:02 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/18（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 18/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r18/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r18-tower-of-hanoi-opt-levels-2026-12-30.md`、B26 台账 R18、P-830、21 §1066。
+
 ## P-829（B26-R17，GAP-25/GL-11j 批 461：格雷码 4 O 级；B26 17/40）
 - **报告** `docs/l9.5/b26-r17-gray-code-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r17/`（9 `.man` + README）；新 `miscompile_probes::b26_r17_gray_code_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→7；T2→15；T3→30；T4→43；T5→86；T6→128；T7→100；T8→4；T9→120。
