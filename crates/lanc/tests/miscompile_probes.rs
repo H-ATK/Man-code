@@ -19041,3 +19041,40 @@ fn b26_r34_crt_opt_levels() {
     }
     println!("B26_BATCH478_CRT cases={} opt_levels=4", cases.len());
 }
+
+/// B26-R35（B26 第三十五轮；GAP-25/GL-11j 错编译检测体系化（批 479；两平方和表示计数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b26r35；exit code=返回值低 8 位）：
+/// T1→**4**；T2→**8**；T3→**12**；T4→**16**；T5→**16**；T6→**24**；T7→**43**；T8→**217**；T9→**79**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B26 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b26_r35_sum_of_two_squares_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b26r35/T1_r2_1.man", 4),
+        ("b26r35/T2_r2_5.man", 8),
+        ("b26r35/T3_r2_25.man", 12),
+        ("b26r35/T4_r2_65.man", 16),
+        ("b26r35/T5_r2_125.man", 16),
+        ("b26r35/T6_r2_325.man", 24),
+        ("b26r35/T7_rep_100.man", 43),
+        ("b26r35/T8_sumrep_100.man", 217),
+        ("b26r35/T9_rep_200.man", 79),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：两平方和表示计数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B26_BATCH479_TWO_SQUARES cases={} opt_levels=4",
+        cases.len()
+    );
+}

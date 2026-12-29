@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-847（B26-R35，GAP-25/GL-11j 批 479：两平方和表示计数 4 O 级；B26 35/40）
+- **报告** `docs/l9.5/b26-r35-sum-of-two-squares-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r35/`（9 `.man` + README）；新 `miscompile_probes::b26_r35_sum_of_two_squares_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→4；T2→8；T3→12；T4→16；T5→16；T6→24；T7→43；T8→217；T9→79。
+- **可用**：r2(n)=#{(a,b)∈Z²：a²+b²=n}：r2(1)=4、r2(2)=4、r2(4)=4、r2(5)=8、r2(9)=4、r2(13)=8、r2(25)=12、r2(45)=8、r2(49)=4、r2(50)=12、r2(65)=16、r2(85)=16、r2(100)=12、r2(125)=16、r2(169)=12、r2(325)=24；≤100 可表示 43 个、和 217；≤200 79 个；Σ_{n≤100} r2(n)=60；r2(65)=16（65=1²+8²=4²+7² 及其对称）。
+- **注意**：仅 n≤200 的表示计数；未验证二平方和定理（Fermat 两平方定理的素因子判据）；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r550` + MD `批 479`；行数 129 不变；`miscompile_probes` 495→**496/496**；tests 2421→**2422**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~07:10）**：B25 success 40（R1–R40 全绿）；B26 success 11（R1–R10、R12）；in_progress 14（R11、R13–R25；windows-latest 多挂起）；queued 5（R26–R30）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/35（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 35/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r35/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r35-sum-of-two-squares-opt-levels-2026-12-30.md`、B26 台账 R35、P-847、21 §1083。
+
 ## P-846（B26-R34，GAP-25/GL-11j 批 478：中国剩余定理 4 O 级；B26 34/40）
 - **报告** `docs/l9.5/b26-r34-crt-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r34/`（9 `.man` + README）；新 `miscompile_probes::b26_r34_crt_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→23；T2→23；T3→187；T4→52；T5→17；T6→17；T7→57；T8→1；T9→76。
