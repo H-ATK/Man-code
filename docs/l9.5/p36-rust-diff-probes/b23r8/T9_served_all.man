@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let req: [i64; 11] = [0i64, 1i64, 1i64, 1i64, 0i64, 0i64, 0i64, 1i64, 1i64, 1i64, 1i64]
+    let mut stops: i64 = 0i64
+    let mut f: i64 = 1i64
+    while f <= 10i64 {
+        if req[f as usize] == 1i64 {
+            stops = stops + 1i64
+        }
+        f = f + 1i64
+    }
+    if stops == 7i64 {
+        return 1i64
+    }
+    return 0i64
+}

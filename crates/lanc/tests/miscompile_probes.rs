@@ -13850,3 +13850,40 @@ fn b23_r7_vector_clock_opt_levels() {
         cases.len()
     );
 }
+
+/// B23-R8（B23 第八轮；GAP-25/GL-11j 错编译检测体系化（批 332；电梯调度 LOOK 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r8；exit code=返回值低 8 位）：
+/// T1→**14**；T2→**7**；T3→**1**；T4→**4**；T5→**3**；T6→**10**；T7→**10**；T8→**7**；T9→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r8_elevator_look_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r8/T1_total_distance.man", 14),
+        ("b23r8/T2_first_stop.man", 7),
+        ("b23r8/T3_last_stop.man", 1),
+        ("b23r8/T4_up_stops.man", 4),
+        ("b23r8/T5_down_stops.man", 3),
+        ("b23r8/T6_max_floor.man", 10),
+        ("b23r8/T7_turn_floor.man", 10),
+        ("b23r8/T8_stops_total.man", 7),
+        ("b23r8/T9_served_all.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：电梯调度运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B23_BATCH332_ELEVATOR_LOOK cases={} opt_levels=4",
+        cases.len()
+    );
+}

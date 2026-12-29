@@ -1,0 +1,48 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let req: [i64; 11] = [0i64, 1i64, 1i64, 1i64, 0i64, 0i64, 0i64, 1i64, 1i64, 1i64, 1i64]
+    let start: i64 = 5i64
+    let mut dist: i64 = 0i64
+    let mut up: i64 = 0i64
+    let mut down: i64 = 0i64
+    let mut first: i64 = 0i64
+    let mut last: i64 = 0i64
+    let mut turn: i64 = start
+    let mut maxf: i64 = 0i64
+    let mut prev: i64 = start
+    let mut f: i64 = start
+    while f <= 10i64 {
+        if req[f as usize] == 1i64 {
+            if first == 0i64 {
+                first = f
+            }
+            dist = dist + (f - prev)
+            prev = f
+            up = up + 1i64
+            turn = f
+            if f > maxf {
+                maxf = f
+            }
+        }
+        f = f + 1i64
+    }
+    f = start - 1i64
+    while f >= 1i64 {
+        if req[f as usize] == 1i64 {
+            dist = dist + (prev - f)
+            prev = f
+            down = down + 1i64
+            last = f
+        }
+        f = f - 1i64
+    }
+    let stops: i64 = up + down
+    let guard: i64 = dist + up + down + first + last + turn + maxf + prev + stops
+    if guard < 0i64 {
+        return -1i64
+    }
+    return dist
+}

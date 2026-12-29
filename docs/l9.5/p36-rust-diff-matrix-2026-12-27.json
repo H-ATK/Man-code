@@ -1698,6 +1698,10 @@
     "r402": [
       "**B23-R7（R402；GAP-25/GL-11j 批 331：向量时钟（本地事件/发送接收合并/偏序 happens-before/并发判定））**：T1→**2**；T2→**2**；T3→**2**；T4→**1**；T5→**0**；T6→**1**；T7→**7**；T8→**1**；T9→**1**（9 形×4 O 级、stderr 空）；记录：hb_at 逐分量 le/ge、并发双向 hb 均 0、max 合并自增可用",
       "新 `miscompile_probes::b23_r7_vector_clock_opt_levels`；`miscompile_probes` 347→**348/348**；探针 `b23r7/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2273→**2274**；矩阵 129 行不变"
+    ],
+    "r403": [
+      "**B23-R8（R403；GAP-25/GL-11j 批 332：电梯调度 LOOK（上行/下行/换向/停靠/总行程））**：T1→**14**；T2→**7**；T3→**1**；T4→**4**；T5→**3**；T6→**10**；T7→**10**；T8→**7**；T9→**1**（9 形×4 O 级、stderr 空）；记录：req[11] 请求位、上行扫 start..10、换向 prev、下行扫 start−1..1、dist 累加可用",
+      "新 `miscompile_probes::b23_r8_elevator_look_opt_levels`；`miscompile_probes` 348→**349/349**；探针 `b23r8/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2274→**2275**；矩阵 129 行不变"
     ]
   },
   "rows": [
