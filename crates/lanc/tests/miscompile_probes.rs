@@ -14239,3 +14239,40 @@ fn b23_r18_token_bucket_opt_levels() {
         cases.len()
     );
 }
+
+/// B23-R19（B23 第十九轮；GAP-25/GL-11j 错编译检测体系化（批 343；熔断器状态机 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r19；exit code=返回值低 8 位）：
+/// T1→**2**；T2→**7**；T3→**3**；T4→**3**；T5→**2**；T6→**1**；T7→**3**；T8→**0**；T9→**12**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r19_circuit_breaker_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r19/T1_successes.man", 2),
+        ("b23r19/T2_failures.man", 7),
+        ("b23r19/T3_rejected.man", 3),
+        ("b23r19/T4_opens.man", 3),
+        ("b23r19/T5_trials.man", 2),
+        ("b23r19/T6_final_state.man", 1),
+        ("b23r19/T7_first_open_t.man", 3),
+        ("b23r19/T8_state_after_t5.man", 0),
+        ("b23r19/T9_final_open_until.man", 12),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：熔断器运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B23_BATCH343_CIRCUIT_BREAKER cases={} opt_levels=4",
+        cases.len()
+    );
+}

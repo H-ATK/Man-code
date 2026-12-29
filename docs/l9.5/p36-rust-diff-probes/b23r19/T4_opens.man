@@ -1,0 +1,71 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let oc: [i64; 12] = [1i64, 0i64, 0i64, 0i64, 0i64, 1i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut st: i64 = 0i64
+    let mut cf: i64 = 0i64
+    let mut opens: i64 = 0i64
+    let mut trials: i64 = 0i64
+    let mut succ: i64 = 0i64
+    let mut fail: i64 = 0i64
+    let mut rej: i64 = 0i64
+    let mut until: i64 = 0i64
+    let mut firstopen: i64 = -1i64
+    let mut state5: i64 = -1i64
+    let mut t: i64 = 0i64
+    while t < 12i64 {
+        let o: i64 = oc[t as usize]
+        let mut handled: i64 = 0i64
+        if st == 1i64 {
+            if t >= until {
+                st = 2i64
+                trials = trials + 1i64
+            } else {
+                rej = rej + 1i64
+                handled = 1i64
+            }
+        }
+        if handled == 0i64 {
+            if st == 2i64 {
+                if o == 1i64 {
+                    st = 0i64
+                    cf = 0i64
+                    succ = succ + 1i64
+                } else {
+                    fail = fail + 1i64
+                    st = 1i64
+                    opens = opens + 1i64
+                    until = t + 2i64
+                }
+            } else {
+                if o == 1i64 {
+                    succ = succ + 1i64
+                    cf = 0i64
+                } else {
+                    fail = fail + 1i64
+                    cf = cf + 1i64
+                    if cf >= 3i64 {
+                        st = 1i64
+                        opens = opens + 1i64
+                        until = t + 2i64
+                        cf = 0i64
+                        if opens == 1i64 {
+                            firstopen = t
+                        }
+                    }
+                }
+            }
+        }
+        if t == 5i64 {
+            state5 = st
+        }
+        t = t + 1i64
+    }
+    let guard: i64 = succ + fail + rej + opens + trials + st + firstopen + state5 + until + cf
+    if guard < 0i64 {
+        return -1i64
+    }
+    return opens
+}

@@ -1742,6 +1742,10 @@
     "r413": [
       "**B23-R18（R413；GAP-25/GL-11j 批 342：令牌桶限流（容量 10/速率 2/加令牌/封顶/允许与拒绝/消耗））**：T1→**7**；T2→**2**；T3→**9**；T4→**0**；T5→**26**；T6→**2**；T7→**0**；T8→**1**；T9→**1**（9 形×4 O 级、stderr 空）；记录：加令牌 rate*(t−last)、封顶 cap、扣减/拒绝、firstdeny、consumed 可用",
       "新 `miscompile_probes::b23_r18_token_bucket_opt_levels`；`miscompile_probes` 358→**359/359**；探针 `b23r18/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2284→**2285**；矩阵 129 行不变"
+    ],
+    "r414": [
+      "**B23-R19（R414；GAP-25/GL-11j 批 343：熔断器状态机（CLOSED/OPEN/HALF_OPEN、阈值 3、冷却 2、短路拒绝、半开试探））**：T1→**2**；T2→**7**；T3→**3**；T4→**3**；T5→**2**；T6→**1**；T7→**3**；T8→**0**；T9→**12**（9 形×4 O 级、stderr 空）；记录：状态码 0/1/2、OPEN 拒绝或转 HALF、HALF 成功→CLOSED/失败→OPEN(t+2)、连续失败 3→OPEN、firstopen/state5/until 可用",
+      "新 `miscompile_probes::b23_r19_circuit_breaker_opt_levels`；`miscompile_probes` 359→**360/360**；探针 `b23r19/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2285→**2286**；矩阵 129 行不变"
     ]
   },
   "rows": [
