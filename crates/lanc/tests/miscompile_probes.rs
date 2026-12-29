@@ -16183,3 +16183,40 @@ fn b24_r32_derangements_opt_levels() {
         cases.len()
     );
 }
+
+/// B24-R33（B24 第三十三轮；GAP-25/GL-11j 错编译检测体系化（批 397；贝尔数 B(n) 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b24r33；exit code=返回值低 8 位）：
+/// T1→**5**；T2→**15**；T3→**52**；T4→**203**；T5→**109**；T6→**7**；T7→**209**；T8→**41**；T9→**81**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B24 非 B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b24_r33_bell_numbers_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b24r33/T1_B3.man", 5),
+        ("b24r33/T2_B4.man", 15),
+        ("b24r33/T3_B5.man", 52),
+        ("b24r33/T4_B6.man", 203),
+        ("b24r33/T5_B7_mod256.man", 109),
+        ("b24r33/T6_B10_mod256.man", 7),
+        ("b24r33/T7_B15_mod256.man", 209),
+        ("b24r33/T8_B24_mod256.man", 41),
+        ("b24r33/T9_sum_1_10_mod256.man", 81),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：贝尔数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B24_BATCH397_BELL_NUMBERS cases={} opt_levels=4",
+        cases.len()
+    );
+}

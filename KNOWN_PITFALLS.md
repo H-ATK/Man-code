@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-765（B24-R33，GAP-25/GL-11j 批 397：贝尔数 B(n) 4 O 级；B24 33/40）
+- **报告** `docs/l9.5/b24-r33-bell-numbers-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r33/`（9 `.man` + README）；新 `miscompile_probes::b24_r33_bell_numbers_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→5；T2→15；T3→52；T4→203；T5→109；T6→7；T7→209；T8→41；T9→81（B3=5；B4=15；B5=52；B6=203；B7=877→109；B10=115975→7；B15=1382958545→209；B24=445958869294805289→41；1..10 和 142417→81）。
+- **可用**：一维 `[i64; 625]` 展平 25×25（stride 25）；a[0]=1；n=1..24：a[n*25]=a[(n−1)*25+n−1]；k=1..n：a[n*25+k]=a[n*25+k−1]+a[(n−1)*25+k−1]。
+- **注意**：仅 n≤24（B25 行内项超 i64，故截到 24；本探针不测 n≥25）；>255 显式 %256；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r468` + MD `批 397`；行数 129 不变；`miscompile_probes` 413→**414/414**；tests 2339→**2340**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~23:10）**：B23 R1–R13、R15–R21、R23–R25 success 23；R26、R27、R29–R39 in_progress 13；**R22、R28 failure**（windows-latest LLVM/QEMU 设置步；另 3 job success；tests skipped；非测试断言；failure 保留不 rerun）；R14 无独立 run；R40 待跑。
+- **门**：锁旧未回收 → 全量门未跑；B24 clean 0/33（B23 clean 0/40）；不称 clean。
+- **B24 进度**：**B24 33/40**（外部主线 AI 唯一 core writer，D459/D460；**B23 40/40 收口 `a57d379b`、终稿 `b23-final-2026-12-29.md`；B22 40/40 收口 `6303063d`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b24r33/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b24-r33-bell-numbers-opt-levels-2026-12-30.md`、B24 台账 R33、P-765、21 §1001。
+
 ## P-764（B24-R32，GAP-25/GL-11j 批 396：错排数 D(n) 4 O 级；B24 32/40）
 - **报告** `docs/l9.5/b24-r32-derangements-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r32/`（9 `.man` + README）；新 `miscompile_probes::b24_r32_derangements_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→2；T2→9；T3→44；T4→62；T5→241；T6→120；T7→177；T8→233；T9→153（D3=2；D4=9；D5=44；D7=1854→62；D8=14833→241；D9=133496→120；D10=1334961→177；D20=895014631192902121→233；1..10 和 1485465→153）。
