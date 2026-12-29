@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-645（B21-R33，GAP-25/GL-11j 批 277：Boyer-Moore 字符串搜索 4 O 级；B21 33/40）
+- **报告** `docs/l9.5/b21-r33-boyer-moore-search-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r33/`（9 `.man` + README）；新 `miscompile_probes::b21_r33_boyer_moore_search_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1 命中→3；T2 未命中→0；T3 首→1；T4 尾→2；T5 模式过长→0；T6 末次出现→3；T7 缺席→0；T8 非重叠计数→2；T9 比较次数→4。
+- **可用**：`char_at(s, idx)`（`string_remove` 顺序丢弃 + `skip` 累加避免 W-UNUSED-VARIABLE）；`last_in(p, ch)`；`bm` 从右向左比较 + 坏字符位移 `shift += max(1, j - last)`；`bm_count` 非重叠计数；`idx+1` 编码避免负退出码。
+- **注意**：未建 256 项坏字符表（`last_in` 现算，小串）；仅 ASCII 小写；未测好后缀规则；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r348` + MD `批 277`；行数 129 不变；`miscompile_probes` 293→**294/294**；tests 2219→**2220**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean；CI failure 保留、不自动 rerun。
+- **门**：锁旧未回收 → 全量门未跑；B21 clean 0/33；不称 clean。
+- **B21 进度**：**B21 33/40**（外部主线 AI 接回唯一 core writer，D459/D460）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r33/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r33-boyer-moore-search-opt-levels-2026-12-29.md`、B21 台账 R33、P-645、21 §881。
+
 ## P-644（B21-R32，GAP-25/GL-11j 批 276：图像处理基础 4 O 级；B21 32/40）
 - **报告** `docs/l9.5/b21-r32-image-ops-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r32/`（9 `.man` + README）；新 `miscompile_probes::b21_r32_image_ops_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1 阈值→5；T2 均值→50；T3 众数→3；T4 模糊→50；T5 拉普拉斯→40；T6 翻转→30；T7 旋转→70；T8 反色→245；T9 极差→80。

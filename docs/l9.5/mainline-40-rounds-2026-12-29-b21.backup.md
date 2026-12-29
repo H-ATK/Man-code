@@ -38,6 +38,7 @@
 | B21-R30 | 2026-12-29 | **GAP-25/GL-11j 批 274：关键路径 CPM 4 O 级（里程碑 30/40）**：`b21-r30-critical-path-opt-levels-2026-12-29.md`——9 形：ES[D] 5、EF[E] 10、工期 12、关键任务 4、B/D 松弛 3、C 的 LS 3、A 的 LF 3、关键时长和 12；`miscompile_probes` **291/291**；tests **2217**；矩阵 r345/批 274；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/30；B21 30/40 | miscompile 291/291；clippy 0；tests 2217；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r30-critical-path-opt-levels-2026-12-29.md`；`b21r30/` |
 | B21-R31 | 2026-12-29 | **GAP-25/GL-11j 批 275：跳表（Skip List）搜索/层遍历/高度/极值 4 O 级**：`b21-r31-skip-list-opt-levels-2026-12-29.md`——9 形：找 50 1、找 55 0、步数 1、L0 8、L1 4、L2 2、高度 3、最小 10、最大 80；`miscompile_probes` **292/292**；tests **2218**；矩阵 r346/批 275；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/31；B21 31/40 | miscompile 292/292；clippy 0；tests 2218；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r31-skip-list-opt-levels-2026-12-29.md`；`b21r31/` |
 | B21-R32 | 2026-12-29 | **GAP-25/GL-11j 批 276：图像处理基础 4 O 级**：`b21-r32-image-ops-opt-levels-2026-12-29.md`——9 形：阈值 5、均值 50、众数 3、模糊 50、拉普拉斯 40、翻转 30、旋转 70、反色 245、极差 80；`miscompile_probes` **293/293**；tests **2219**；矩阵 r347/批 276；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/32；B21 32/40 | miscompile 293/293；clippy 0；tests 2219；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r32-image-ops-opt-levels-2026-12-29.md`；`b21r32/` |
+| B21-R33 | 2026-12-29 | **GAP-25/GL-11j 批 277：Boyer-Moore 字符串搜索 4 O 级**：`b21-r33-boyer-moore-search-opt-levels-2026-12-29.md`——9 形：命中 3、未命中 0、首 1、尾 2、模式过长 0、末次出现 3、缺席 0、非重叠计数 2、比较 4；`miscompile_probes` **294/294**；tests **2220**；矩阵 r348/批 277；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/33；B21 33/40 | miscompile 294/294；clippy 0；tests 2220；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r33-boyer-moore-search-opt-levels-2026-12-29.md`；`b21r33/` |
 
 ## B21-R1（2026-12-29，B21 第一轮；GAP-25/GL-11j 批 245：高斯消元与线性方程组 4 O 级；**CI：B21 尚无 run（本轮 push 后触发）；B20 success 34 轮（R1–R31、R33–R34、R36）；in_progress/queued R32、R35、R37–R39；R40 skip（终稿）**）
 - 报告 `b21-r1-gaussian-elimination-opt-levels-2026-12-29.md`；探针 `b21r1/`（9 `.man` + README）；新 `miscompile_probes::b21_r1_gaussian_elimination_opt_levels`（9 形：32/123/213/128/24/211/176/96/42；4 O 级 stderr 空）。
@@ -342,3 +343,11 @@
 - CI：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean。
 - 状态：**B21 32/40**；外部主线 AI 接回唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B21-R33+）：批 277+；B21 40/40 后不停、自动开 B22 40 轮，之后每 40 轮自动续下一批。
+
+## B21-R33（2026-12-29，B21 第三十三轮；GAP-25/GL-11j 批 277：Boyer-Moore 字符串搜索 4 O 级）
+- 报告 `b21-r33-boyer-moore-search-opt-levels-2026-12-29.md`；探针 `b21r33/`（9 `.man` + README）；新 `miscompile_probes::b21_r33_boyer_moore_search_opt_levels`（9 形：3/0/1/2/0/3/0/2/4；4 O 级 stderr 空）。
+- 可用：char_at（string_remove 顺序丢弃 + skip 防 unused）、last_in 末次出现、坏字符位移 max(1, j-last)、非重叠计数、idx+1 编码。
+- 矩阵 JSON r348 + MD 批277；行数 129 不变；`miscompile_probes` 293→**294/294**；tests **2220**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean。
+- 状态：**B21 33/40**；外部主线 AI 接回唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B21-R34+）：批 278+；B21 40/40 后不停、自动开 B22 40 轮，之后每 40 轮自动续下一批。

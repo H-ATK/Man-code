@@ -1,0 +1,90 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn char_at(s: &str, idx: i64) char {
+    let mut t: String = string_from(s)
+    let mut i: i64 = 0i64
+    let mut skip: i64 = 0i64
+    while i < idx {
+        let x: char = string_remove(t, 0usize)
+        skip = skip + (x as i64)
+        i = i + 1i64
+    }
+    if skip < 0i64 {
+        return ' '
+    }
+    return string_remove(t, 0usize)
+}
+fn last_in(p: &str, target: char) i64 {
+    let mut t: String = string_from(p)
+    let mut idx: i64 = 0i64
+    let mut last: i64 = -1i64
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        if ch == target {
+            last = idx
+        }
+        idx = idx + 1i64
+    }
+    return last
+}
+fn bm(s: &str, p: &str) i64 {
+    let n: i64 = string_len(string_from(s)) as i64
+    let m: i64 = string_len(string_from(p)) as i64
+    if m == 0i64 {
+        return 0i64
+    }
+    if m > n {
+        return -1i64
+    }
+    let mut shift: i64 = 0i64
+    while shift + m <= n {
+        let mut j: i64 = m - 1i64
+        while j >= 0i64 && char_at(p, j) == char_at(s, shift + j) {
+            j = j - 1i64
+        }
+        if j < 0i64 {
+            return shift
+        }
+        let bad: char = char_at(s, shift + j)
+        let last: i64 = last_in(p, bad)
+        let mut sh: i64 = j - last
+        if sh < 1i64 {
+            sh = 1i64
+        }
+        shift = shift + sh
+    }
+    return -1i64
+}
+fn bm_count(s: &str, p: &str) i64 {
+    let n: i64 = string_len(string_from(s)) as i64
+    let m: i64 = string_len(string_from(p)) as i64
+    if m == 0i64 {
+        return 0i64
+    }
+    let mut shift: i64 = 0i64
+    let mut c: i64 = 0i64
+    while shift + m <= n {
+        let mut j: i64 = m - 1i64
+        while j >= 0i64 && char_at(p, j) == char_at(s, shift + j) {
+            j = j - 1i64
+        }
+        if j < 0i64 {
+            c = c + 1i64
+            shift = shift + m
+        } else {
+            let bad: char = char_at(s, shift + j)
+            let last: i64 = last_in(p, bad)
+            let mut sh: i64 = j - last
+            if sh < 1i64 {
+                sh = 1i64
+            }
+            shift = shift + sh
+        }
+    }
+    return c
+}
+fn main() i64 {
+    return last_in("abac", 'a') + 1i64
+}
