@@ -1718,6 +1718,10 @@
     "r407": [
       "**B23-R12（R407；GAP-25/GL-11j 批 336：ChaCha20 轮函数（quarter round/列轮/对角轮/10 双轮/加原态））**：T1→**236**；T2→**30**；T3→**52**；T4→**191**；T5→**183**；T6→**74**；T7→**73**；T8→**3**；T9→**144**（9 形×4 O 级、stderr 空）；记录：qr 返回 [i64;4]、32 位掩码、rotl 乘除代移位、cidx/didx 驱动轮函数、10 双轮、block=(w+s0)&mask 可用",
       "新 `miscompile_probes::b23_r12_chacha20_opt_levels`；`miscompile_probes` 352→**353/353**；探针 `b23r12/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2278→**2279**；矩阵 129 行不变"
+    ],
+    "r408": [
+      "**B23-R13（R408；GAP-25/GL-11j 批 337：莫队算法（块排序/双指针移动/不同值计数/答案））**：T1→**3**；T2→**4**；T3→**3**；T4→**4**；T5→**18**；T6→**3**；T7→**4**；T8→**5**；T9→**3**（9 形×4 O 级、stderr 空）；记录：块 2、key=块*100+(偶块 r / 奇块 100−r)、选择排序 ord、cnt+dist 四向双指针、ans 原序可用",
+      "新 `miscompile_probes::b23_r13_mos_algorithm_opt_levels`；`miscompile_probes` 353→**354/354**；探针 `b23r13/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2279→**2280**；矩阵 129 行不变；**用户指令：本轮后暂停（B23 13/40）**"
     ]
   },
   "rows": [

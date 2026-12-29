@@ -14026,3 +14026,40 @@ fn b23_r12_chacha20_opt_levels() {
     }
     println!("B23_BATCH336_CHACHA20 cases={} opt_levels=4", cases.len());
 }
+
+/// B23-R13（B23 第十三轮；GAP-25/GL-11j 错编译检测体系化（批 337；莫队算法 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r13；exit code=返回值低 8 位）：
+/// T1→**3**；T2→**4**；T3→**3**；T4→**4**；T5→**18**；T6→**3**；T7→**4**；T8→**5**；T9→**3**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r13_mos_algorithm_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r13/T1_ans_0_3.man", 3),
+        ("b23r13/T2_ans_2_6.man", 4),
+        ("b23r13/T3_ans_4_7.man", 3),
+        ("b23r13/T4_ans_1_5.man", 4),
+        ("b23r13/T5_sum_answers.man", 18),
+        ("b23r13/T6_first_sorted_r.man", 3),
+        ("b23r13/T7_max_answer.man", 4),
+        ("b23r13/T8_n_queries.man", 5),
+        ("b23r13/T9_last_answer.man", 3),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：莫队运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B23_BATCH337_MOS_ALGORITHM cases={} opt_levels=4",
+        cases.len()
+    );
+}

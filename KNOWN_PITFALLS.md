@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-705（B23-R13，GAP-25/GL-11j 批 337：莫队算法 4 O 级；B23 13/40；**本轮后暂停（用户指令）**）
+- **报告** `docs/l9.5/b23-r13-mos-algorithm-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r13/`（9 `.man` + README）；新 `miscompile_probes::b23_r13_mos_algorithm_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→4；T3→3；T4→4；T5→18；T6→3；T7→4；T8→5；T9→3（arr=[1,2,1,3,2,4,1,2]，5 查询）。
+- **可用**：块大小 2；key = 块*100 + (偶块 ? r : 100−r)，选择排序 `ord`；`cnt[5]` 计数、`dist` 不同值数；add/remove 时 `cnt==1`/`cnt==0` 调 dist；双指针 `curL/curR` 四向移动；答案写回原 query 下标 `ans[qi]`；后缀和/最大/首排序 r/末答案。
+- **注意**：仅 8 元素/5 查询/定块 2；值域 1..4 写死；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r408` + MD `批 337`；行数 129 不变；`miscompile_probes` 353→**354/354**；tests 2279→**2280**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~20:35）B21 R1–R40 success（40）；B22 R1–R29 success（29）；B22 R30–R39 in_progress（10）；R40 新 run 待跑；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/13（B22 clean 0/40）；不称 clean。
+- **暂停**：**用户指令“本轮结束后先暂停”**→ B23 13/40 停；不自动开 B23-R14/B24；恢复需用户指令（从 B23-R14 批 338 继续）。
+- **B23 进度**：**B23 13/40（暂停）**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r13/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r13-mos-algorithm-opt-levels-2026-12-29.md`、B23 台账 R13、P-705、21 §941。
+
 ## P-704（B23-R12，GAP-25/GL-11j 批 336：ChaCha20 轮函数 4 O 级；B23 12/40）
 - **报告** `docs/l9.5/b23-r12-chacha20-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r12/`（9 `.man` + README）；新 `miscompile_probes::b23_r12_chacha20_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→236；T2→30；T3→52；T4→191；T5→183；T6→74；T7→73；T8→3；T9→144（常量+密钥 1..8+counter0+nonce 9,10,11）。

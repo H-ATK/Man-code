@@ -1,0 +1,97 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let arr: [i64; 8] = [1i64, 2i64, 1i64, 3i64, 2i64, 4i64, 1i64, 2i64]
+    let ql: [i64; 5] = [0i64, 2i64, 4i64, 1i64, 0i64]
+    let qr: [i64; 5] = [3i64, 6i64, 7i64, 5i64, 7i64]
+    let mut ord: [i64; 5] = [0i64, 1i64, 2i64, 3i64, 4i64]
+    let mut keys: [i64; 5] = [0i64; 5]
+    let mut i: i64 = 0i64
+    while i < 5i64 {
+        let b: i64 = ql[i as usize] / 2i64
+        let mut k: i64 = b * 100i64 + qr[i as usize]
+        if b % 2i64 == 1i64 {
+            k = b * 100i64 + (100i64 - qr[i as usize])
+        }
+        keys[i as usize] = k
+        i = i + 1i64
+    }
+    let mut a: i64 = 0i64
+    while a < 4i64 {
+        let mut b2: i64 = a + 1i64
+        while b2 < 5i64 {
+            if keys[ord[b2 as usize] as usize] < keys[ord[a as usize] as usize] {
+                let tmp: i64 = ord[a as usize]
+                ord[a as usize] = ord[b2 as usize]
+                ord[b2 as usize] = tmp
+            }
+            b2 = b2 + 1i64
+        }
+        a = a + 1i64
+    }
+    let mut cnt: [i64; 5] = [0i64; 5]
+    let mut curL: i64 = 0i64
+    let mut curR: i64 = -1i64
+    let mut dist: i64 = 0i64
+    let mut ans: [i64; 5] = [0i64; 5]
+    let mut s: i64 = 0i64
+    while s < 5i64 {
+        let qi: i64 = ord[s as usize]
+        let l: i64 = ql[qi as usize]
+        let r: i64 = qr[qi as usize]
+        while curL > l {
+            curL = curL - 1i64
+            let v: i64 = arr[curL as usize]
+            cnt[v as usize] = cnt[v as usize] + 1i64
+            if cnt[v as usize] == 1i64 {
+                dist = dist + 1i64
+            }
+        }
+        while curR < r {
+            curR = curR + 1i64
+            let v2: i64 = arr[curR as usize]
+            cnt[v2 as usize] = cnt[v2 as usize] + 1i64
+            if cnt[v2 as usize] == 1i64 {
+                dist = dist + 1i64
+            }
+        }
+        while curL < l {
+            let v3: i64 = arr[curL as usize]
+            cnt[v3 as usize] = cnt[v3 as usize] - 1i64
+            if cnt[v3 as usize] == 0i64 {
+                dist = dist - 1i64
+            }
+            curL = curL + 1i64
+        }
+        while curR > r {
+            let v4: i64 = arr[curR as usize]
+            cnt[v4 as usize] = cnt[v4 as usize] - 1i64
+            if cnt[v4 as usize] == 0i64 {
+                dist = dist - 1i64
+            }
+            curR = curR - 1i64
+        }
+        ans[qi as usize] = dist
+        s = s + 1i64
+    }
+    let mut sum: i64 = 0i64
+    let mut mx: i64 = 0i64
+    let mut j: i64 = 0i64
+    while j < 5i64 {
+        sum = sum + ans[j as usize]
+        if ans[j as usize] > mx {
+            mx = ans[j as usize]
+        }
+        j = j + 1i64
+    }
+    let lastq: i64 = ord[4usize]
+    let lastans: i64 = ans[lastq as usize]
+    let firstr: i64 = qr[ord[0usize] as usize]
+    let guard: i64 = sum + mx + lastans + firstr + ans[0usize] + ans[1usize] + ans[2usize] + ans[3usize] + ans[4usize] + curL + curR + dist
+    if guard < 0i64 {
+        return -1i64
+    }
+    return ans[0usize]
+}
