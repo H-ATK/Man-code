@@ -1603,6 +1603,19 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-706（B23-R14，GAP-25/GL-11j 批 338：2-SAT 4 O 级；B23 14/40；**用户指令恢复**）
+- **报告** `docs/l9.5/b23-r14-two-sat-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r14/`（9 `.man` + README）；新 `miscompile_probes::b23_r14_two_sat_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→6；T2→8；T3→2；T4→1；T5→2；T6→1；T7→1；T8→0；T9→3（3 变量 6 文字 8 边 + 不可满足 2 变量实例）。
+- **可用**：文字 = 2*var + (0 正/1 负)，否定 `lit^1`；子句 (a∨b) → 边 ¬a→b、¬b→a；`r[N*N]` 对角 1 + 边；Floyd 闭包；`rep[i]=min j (r[i][j]&&r[j][i])`；SCC 数=`rep[i]==i`；矛盾=`r[2i][2i+1]&&r[2i+1][2i]`；赋值暴力 0..7 取首个。
+- **事故**：一次定向测试 `-O2` 因 stale temp 目录 `lanc-11684\a.out`（R10 调试 kill 的 lanc PID 11684；PID 复用）permission denied 失败；重跑通过（29.0s）；非产品失败。
+- **注意**：仅 3 变量 4 子句 + 不可满足 2 变量 4 子句；用可达闭包代替 Kosaraju（O(N³) 小 N）；赋值用暴力（非 SCC 拓扑）；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r409` + MD `批 338`；行数 129 不变；`miscompile_probes` 354→**355/355**；tests 2280→**2281**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~20:35）B21 R1–R40 success（40）；B22 R1–R29 success（29）；B22 R30–R39 in_progress（10）；R40 新 run 待跑；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/14（B22 clean 0/40）；不称 clean。
+- **恢复**：**用户 2026-12-29 指令“重开40轮然后继续推。每轮结束后自动继续下一轮”** → 从 B23-R14 恢复，自动续轮。
+- **B23 进度**：**B23 14/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r14-two-sat-opt-levels-2026-12-29.md`、B23 台账 R14、P-706、21 §942。
+
 ## P-705（B23-R13，GAP-25/GL-11j 批 337：莫队算法 4 O 级；B23 13/40；**本轮后暂停（用户指令）**）
 - **报告** `docs/l9.5/b23-r13-mos-algorithm-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r13/`（9 `.man` + README）；新 `miscompile_probes::b23_r13_mos_algorithm_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→4；T3→3；T4→4；T5→18；T6→3；T7→4；T8→5；T9→3（arr=[1,2,1,3,2,4,1,2]，5 查询）。

@@ -1,0 +1,176 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut r: [i64; 36] = [0i64; 36]
+    let eu: [i64; 8] = [1i64, 3i64, 0i64, 5i64, 2i64, 4i64, 1i64, 4i64]
+    let ev: [i64; 8] = [2i64, 0i64, 4i64, 1i64, 5i64, 3i64, 5i64, 0i64]
+    let mut i: i64 = 0i64
+    while i < 6i64 {
+        r[(i * 6i64 + i) as usize] = 1i64
+        i = i + 1i64
+    }
+    i = 0i64
+    while i < 8i64 {
+        r[(eu[i as usize] * 6i64 + ev[i as usize]) as usize] = 1i64
+        i = i + 1i64
+    }
+    let mut k: i64 = 0i64
+    while k < 6i64 {
+        let mut x: i64 = 0i64
+        while x < 6i64 {
+            if r[(x * 6i64 + k) as usize] == 1i64 {
+                let mut y: i64 = 0i64
+                while y < 6i64 {
+                    if r[(k * 6i64 + y) as usize] == 1i64 {
+                        r[(x * 6i64 + y) as usize] = 1i64
+                    }
+                    y = y + 1i64
+                }
+            }
+            x = x + 1i64
+        }
+        k = k + 1i64
+    }
+    let mut rep: [i64; 6] = [0i64; 6]
+    i = 0i64
+    while i < 6i64 {
+        let mut j: i64 = 0i64
+        let mut mn: i64 = 6i64
+        while j < 6i64 {
+            if r[(i * 6i64 + j) as usize] == 1i64 && r[(j * 6i64 + i) as usize] == 1i64 {
+                if j < mn {
+                    mn = j
+                }
+            }
+            j = j + 1i64
+        }
+        rep[i as usize] = mn
+        i = i + 1i64
+    }
+    let mut scc: i64 = 0i64
+    i = 0i64
+    while i < 6i64 {
+        if rep[i as usize] == i {
+            scc = scc + 1i64
+        }
+        i = i + 1i64
+    }
+    let mut contra: i64 = 0i64
+    i = 0i64
+    while i < 3i64 {
+        if r[(2i64 * i * 6i64 + 2i64 * i + 1i64) as usize] == 1i64 && r[((2i64 * i + 1i64) * 6i64 + 2i64 * i) as usize] == 1i64 {
+            contra = 1i64
+        }
+        i = i + 1i64
+    }
+    let mut satf: i64 = 0i64
+    if contra == 0i64 {
+        satf = 1i64
+    }
+    let p2: [i64; 3] = [1i64, 2i64, 4i64]
+    let cl: [i64; 8] = [0i64, 2i64, 1i64, 4i64, 3i64, 5i64, 0i64, 5i64]
+    let mut a: i64 = 0i64
+    let mut found: i64 = -1i64
+    while a < 8i64 && found == -1i64 {
+        let mut ok: i64 = 1i64
+        let mut ci: i64 = 0i64
+        while ci < 4i64 {
+            let l1: i64 = cl[(ci * 2i64) as usize]
+            let l2: i64 = cl[(ci * 2i64 + 1i64) as usize]
+            let mut v1: i64 = (a / p2[(l1 / 2i64) as usize]) % 2i64
+            if l1 % 2i64 == 1i64 {
+                v1 = 1i64 - v1
+            }
+            let mut v2: i64 = (a / p2[(l2 / 2i64) as usize]) % 2i64
+            if l2 % 2i64 == 1i64 {
+                v2 = 1i64 - v2
+            }
+            if v1 == 0i64 && v2 == 0i64 {
+                ok = 0i64
+            }
+            ci = ci + 1i64
+        }
+        if ok == 1i64 {
+            found = a
+        }
+        a = a + 1i64
+    }
+    let mut size0: i64 = 0i64
+    i = 0i64
+    while i < 6i64 {
+        if rep[i as usize] == rep[0usize] {
+            size0 = size0 + 1i64
+        }
+        i = i + 1i64
+    }
+    // unsat instance: N=4
+    let mut q: [i64; 16] = [0i64; 16]
+    let fu: [i64; 8] = [1i64, 3i64, 1i64, 2i64, 0i64, 3i64, 0i64, 2i64]
+    let fv: [i64; 8] = [2i64, 0i64, 3i64, 0i64, 2i64, 1i64, 3i64, 1i64]
+    i = 0i64
+    while i < 4i64 {
+        q[(i * 4i64 + i) as usize] = 1i64
+        i = i + 1i64
+    }
+    i = 0i64
+    while i < 8i64 {
+        q[(fu[i as usize] * 4i64 + fv[i as usize]) as usize] = 1i64
+        i = i + 1i64
+    }
+    let mut k2: i64 = 0i64
+    while k2 < 4i64 {
+        let mut x2: i64 = 0i64
+        while x2 < 4i64 {
+            if q[(x2 * 4i64 + k2) as usize] == 1i64 {
+                let mut y2: i64 = 0i64
+                while y2 < 4i64 {
+                    if q[(k2 * 4i64 + y2) as usize] == 1i64 {
+                        q[(x2 * 4i64 + y2) as usize] = 1i64
+                    }
+                    y2 = y2 + 1i64
+                }
+            }
+            x2 = x2 + 1i64
+        }
+        k2 = k2 + 1i64
+    }
+    let mut rep2: [i64; 4] = [0i64; 4]
+    i = 0i64
+    while i < 4i64 {
+        let mut j2: i64 = 0i64
+        let mut mn2: i64 = 4i64
+        while j2 < 4i64 {
+            if q[(i * 4i64 + j2) as usize] == 1i64 && q[(j2 * 4i64 + i) as usize] == 1i64 {
+                if j2 < mn2 {
+                    mn2 = j2
+                }
+            }
+            j2 = j2 + 1i64
+        }
+        rep2[i as usize] = mn2
+        i = i + 1i64
+    }
+    let mut scc2: i64 = 0i64
+    i = 0i64
+    while i < 4i64 {
+        if rep2[i as usize] == i {
+            scc2 = scc2 + 1i64
+        }
+        i = i + 1i64
+    }
+    let mut contra2: i64 = 0i64
+    i = 0i64
+    while i < 2i64 {
+        if q[(2i64 * i * 4i64 + 2i64 * i + 1i64) as usize] == 1i64 && q[((2i64 * i + 1i64) * 4i64 + 2i64 * i) as usize] == 1i64 {
+            contra2 = 1i64
+        }
+        i = i + 1i64
+    }
+    let guard: i64 = scc + contra + satf + found + size0 + scc2 + contra2
+    if guard < 0i64 {
+        return -1i64
+    }
+    return contra2
+}
