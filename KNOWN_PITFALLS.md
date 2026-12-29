@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-720（B23-R28，GAP-25/GL-11j 批 352：椭圆曲线点加/倍点/标量乘 4 O 级；B23 28/40）
+- **报告** `docs/l9.5/b23-r28-elliptic-curve-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r28/`（9 `.man` + README）；新 `miscompile_probes::b23_r28_elliptic_curve_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→6；T2→19；T3→3；T4→13；T5→28；T6→11；T7→3；T8→3；T9→22（曲线 y²=x³+x+1 mod 23，G=(0,1)；2G=(6,19)；3G=(3,13)；7G=(11,3)；阶 28；−G y=22）。
+- **可用**：`norm(x,p)`（负余归正）；`pw(base,e,m)`（Fermat 逆 `pw(den,p−2,p)`）；`padd(x1,y1,x2,y2,p,a)` 返回 `[x,y]`，无穷远用 x=−1 表示：空操作/负点抵消 (x1==x2 且 (y1+y2)%p==0) → [−1,−1]；倍点 lam=(3x²+a)/(2y)；异点 lam=(y2−y1)/(x2−x1)；x3=lam²−x1−x2、y3=lam(x1−x3)−y1 均 norm；主程序：2G..7G 连加；沿 G 累加至无穷远 count 得阶 28；G+2G x；−G 的 y=norm(−y,p)。
+- **注意**：仅 p=23 曲线 y²=x³+x+1；未测其他曲线/大素数/常数时间侧信道/点压缩；非 ECDSA；教学用；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r423` + MD `批 352`；行数 129 不变；`miscompile_probes` 368→**369/369**；tests 2294→**2295**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~22:00）B23 R1–R8 success 8；R9–R13、R15–R19 in_progress 10；R14 无独立 run（Lead D461 [skip ci]）；B22 窗口 success 22；B21 success 40；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/28（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 28/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r28/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r28-elliptic-curve-opt-levels-2026-12-29.md`、B23 台账 R28、P-720、21 §956。
+
 ## P-719（B23-R27，GAP-25/GL-11j 批 351：稳定婚姻 Gale-Shapley 4 O 级；B23 27/40）
 - **报告** `docs/l9.5/b23-r27-stable-matching-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r27/`（9 `.man` + README）；新 `miscompile_probes::b23_r27_stable_matching_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→0；T3→2；T4→7；T5→0；T6→1；T7→4；T8→2；T9→3（男偏好 [0,1,2],[1,0,2],[0,1,2]；wrank [1,0,2],[0,2,1],[0,1,2]；wife [1,0,2]；proposals 7；blocking 0）。

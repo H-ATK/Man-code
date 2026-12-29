@@ -1778,6 +1778,10 @@
     "r422": [
       "**B23-R27（R422；GAP-25/GL-11j 批 351：稳定婚姻 Gale-Shapley（偏好表/提议/拒绝/换人/稳定性阻塞对检查））**：T1→**1**；T2→**0**；T3→**2**；T4→**7**；T5→**0**；T6→**1**；T7→**4**；T8→**2**；T9→**3**（9 形×4 O 级、stderr 空）；记录：mp[9]/wrank[9] 偏好表、wife/husband/nxt/free 栈提议-拒绝-换人、proposals/rank 和/blocking 对检查/stable 可用",
       "新 `miscompile_probes::b23_r27_stable_matching_opt_levels`；`miscompile_probes` 367→**368/368**；探针 `b23r27/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2293→**2294**；矩阵 129 行不变"
+    ],
+    "r423": [
+      "**B23-R28（R423；GAP-25/GL-11j 批 352：椭圆曲线点加/倍点/标量乘（y²=x³+x+1 mod 23；G=(0,1)；Fermat 求逆））**：T1→**6**；T2→**19**；T3→**3**；T4→**13**；T5→**28**；T6→**11**；T7→**3**；T8→**3**；T9→**22**（9 形×4 O 级、stderr 空）；记录：norm/pw(Fermat 逆)/padd（无穷远 x=−1；倍点/异点公式）、2G..7G 连加、阶 28、G+2G、−G y 可用",
+      "新 `miscompile_probes::b23_r28_elliptic_curve_opt_levels`；`miscompile_probes` 368→**369/369**；探针 `b23r28/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2294→**2295**；矩阵 129 行不变"
     ]
   },
   "rows": [

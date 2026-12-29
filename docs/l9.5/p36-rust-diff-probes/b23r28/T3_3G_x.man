@@ -1,0 +1,79 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn norm(x: i64, p: i64) i64 {
+    let r: i64 = x % p
+    if r < 0i64 {
+        return r + p
+    }
+    return r
+}
+fn pw(base: i64, e: i64, m: i64) i64 {
+    let mut r: i64 = 1i64
+    let mut i: i64 = 0i64
+    while i < e {
+        r = norm(r * base, m)
+        i = i + 1i64
+    }
+    return r
+}
+fn padd(x1: i64, y1: i64, x2: i64, y2: i64, p: i64, a: i64) [i64; 2] {
+    let mut out: [i64; 2] = [-1i64, -1i64]
+    if x1 < 0i64 {
+        out[0] = x2
+        out[1] = y2
+        return out
+    }
+    if x2 < 0i64 {
+        out[0] = x1
+        out[1] = y1
+        return out
+    }
+    if x1 == x2 && norm(y1 + y2, p) == 0i64 {
+        return out
+    }
+    let mut lam: i64 = 0i64
+    if x1 == x2 && y1 == y2 {
+        let num: i64 = norm(3i64 * x1 * x1 + a, p)
+        let den: i64 = norm(2i64 * y1, p)
+        lam = norm(num * pw(den, p - 2i64, p), p)
+    } else {
+        let num2: i64 = norm(y2 - y1, p)
+        let den2: i64 = norm(x2 - x1, p)
+        lam = norm(num2 * pw(den2, p - 2i64, p), p)
+    }
+    let x3: i64 = norm(lam * lam - x1 - x2, p)
+    let y3: i64 = norm(lam * (x1 - x3) - y1, p)
+    out[0] = x3
+    out[1] = y3
+    return out
+}
+fn main() i64 {
+    let p: i64 = 23i64
+    let a: i64 = 1i64
+    let gx: i64 = 0i64
+    let gy: i64 = 1i64
+    let g2: [i64; 2] = padd(gx, gy, gx, gy, p, a)
+    let g3: [i64; 2] = padd(g2[0usize], g2[1usize], gx, gy, p, a)
+    let g4: [i64; 2] = padd(g3[0usize], g3[1usize], gx, gy, p, a)
+    let g5: [i64; 2] = padd(g4[0usize], g4[1usize], gx, gy, p, a)
+    let g6: [i64; 2] = padd(g5[0usize], g5[1usize], gx, gy, p, a)
+    let g7: [i64; 2] = padd(g6[0usize], g6[1usize], gx, gy, p, a)
+    let mut cx: i64 = gx
+    let mut cy: i64 = gy
+    let mut k: i64 = 1i64
+    while cx >= 0i64 {
+        let t: [i64; 2] = padd(cx, cy, gx, gy, p, a)
+        cx = t[0usize]
+        cy = t[1usize]
+        k = k + 1i64
+    }
+    let g12: [i64; 2] = padd(gx, gy, g2[0usize], g2[1usize], p, a)
+    let negy: i64 = norm(-gy, p)
+    let guard: i64 = g2[0usize] + g2[1usize] + g3[0usize] + g3[1usize] + g7[0usize] + g7[1usize] + g12[0usize] + k + negy
+    if guard < 0i64 {
+        return -1i64
+    }
+    return g3[0usize]
+}

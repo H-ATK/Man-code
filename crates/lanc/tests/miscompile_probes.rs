@@ -14566,3 +14566,40 @@ fn b23_r27_stable_matching_opt_levels() {
         cases.len()
     );
 }
+
+/// B23-R28（B23 第二十八轮；GAP-25/GL-11j 错编译检测体系化（批 352；椭圆曲线点加/倍点/标量乘 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r28；exit code=返回值低 8 位）：
+/// T1→**6**；T2→**19**；T3→**3**；T4→**13**；T5→**28**；T6→**11**；T7→**3**；T8→**3**；T9→**22**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r28_elliptic_curve_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r28/T1_2G_x.man", 6),
+        ("b23r28/T2_2G_y.man", 19),
+        ("b23r28/T3_3G_x.man", 3),
+        ("b23r28/T4_3G_y.man", 13),
+        ("b23r28/T5_order.man", 28),
+        ("b23r28/T6_7G_x.man", 11),
+        ("b23r28/T7_7G_y.man", 3),
+        ("b23r28/T8_G_plus_2G_x.man", 3),
+        ("b23r28/T9_negG_y.man", 22),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：椭圆曲线运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B23_BATCH352_ELLIPTIC_CURVE cases={} opt_levels=4",
+        cases.len()
+    );
+}
