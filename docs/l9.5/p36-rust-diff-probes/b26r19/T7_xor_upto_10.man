@@ -1,0 +1,88 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn nim3(a: i64, b: i64, c: i64) i64 {
+    return a ^ b ^ c
+}
+fn win3(a: i64, b: i64, c: i64) i64 {
+    let mut w: i64 = 0i64
+    let mut y: i64 = 0i64
+    while y < a {
+        if (y ^ b ^ c) == 0i64 {
+            w = w + 1i64
+        }
+        y = y + 1i64
+    }
+    y = 0i64
+    while y < b {
+        if (a ^ y ^ c) == 0i64 {
+            w = w + 1i64
+        }
+        y = y + 1i64
+    }
+    y = 0i64
+    while y < c {
+        if (a ^ b ^ y) == 0i64 {
+            w = w + 1i64
+        }
+        y = y + 1i64
+    }
+    return w
+}
+fn xor_upto(n: i64) i64 {
+    let mut r: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i <= n {
+        r = r ^ i
+        i = i + 1i64
+    }
+    return r
+}
+fn sg_count(n: i64, want: i64) i64 {
+    let mut g: [i64; 128] = [0i64; 128]
+    let mut i: i64 = 1i64
+    while i <= n {
+        let mut seen: [i64; 8] = [0i64; 8]
+        if i >= 1i64 {
+            seen[g[(i - 1i64) as usize] as usize] = 1i64
+        }
+        if i >= 3i64 {
+            seen[g[(i - 3i64) as usize] as usize] = 1i64
+        }
+        if i >= 4i64 {
+            seen[g[(i - 4i64) as usize] as usize] = 1i64
+        }
+        let mut m: i64 = 0i64
+        while seen[m as usize] == 1i64 {
+            m = m + 1i64
+        }
+        g[i as usize] = m
+        i = i + 1i64
+    }
+    let mut c: i64 = 0i64
+    let mut j: i64 = 0i64
+    while j <= n {
+        if g[j as usize] == want {
+            c = c + 1i64
+        }
+        j = j + 1i64
+    }
+    return c % 256i64
+}
+fn main() i64 {
+    let v1: i64 = nim3(3i64, 4i64, 5i64)
+    let v2: i64 = nim3(7i64, 8i64, 9i64)
+    let v3: i64 = nim3(1i64, 2i64, 4i64)
+    let v4: i64 = nim3(12i64, 15i64, 18i64)
+    let v5: i64 = win3(3i64, 4i64, 5i64)
+    let v6: i64 = win3(5i64, 6i64, 7i64)
+    let v7: i64 = xor_upto(10i64)
+    let v8: i64 = sg_count(100i64, 0i64)
+    let v9: i64 = sg_count(100i64, 1i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v7
+}

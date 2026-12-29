@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-831（B26-R19，GAP-25/GL-11j 批 463：Nim/减法游戏 SG 4 O 级；B26 19/40）
+- **报告** `docs/l9.5/b26-r19-nim-subtraction-sg-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r19/`（9 `.man` + README）；新 `miscompile_probes::b26_r19_nim_subtraction_sg_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→2；T2→6；T3→7；T4→17；T5→1；T6→3；T7→11；T8→30；T9→29。
+- **可用**：三堆 xor：xor(1,2,3)=0（P）、xor(3,4,5)=2、xor(7,8,9)=6、xor(1,2,4)=7、xor(5,6,7)=4、xor(12,15,18)=17、xor(10,20,30)=0；必胜走法数：(3,4,5)=1、(1,2,4)=1、(5,6,7)=3、(12,15,18)=1、(1,2,3)=0；xor 0..n：0..5=1、0..10=11、0..15=0、0..20=20、0..50=51、0..100=100、0..255=0；减法集 {1,3,4}：G0..30=0,1,0,1,2,3,2,0,1,0,1,2,3,2,0,1,0,1,2,3,2,0,1,0,1,2,3,2,0,1,0（周期 7）；P 位置 ≤100=0,2,7,9,14,16,21,23,28,30,35,37,42,44,49,51,56,58,63,65,70,72,77,79,84,86,91,93,98,100（30 个）；G=1 位置 29 个；G(50)=1、G(100)=0。
+- **注意**：仅小规模 Nim/减法游戏 DP；未验证 Sprague–Grundy 定理一般证明或更大堆；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r534` + MD `批 463`；行数 129 不变；`miscompile_probes` 479→**480/480**；tests 2405→**2406**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~06:02 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/19（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 19/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r19/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r19-nim-subtraction-sg-opt-levels-2026-12-30.md`、B26 台账 R19、P-831、21 §1067。
+
 ## P-830（B26-R18，GAP-25/GL-11j 批 462：汉诺塔 4 O 级；B26 18/40）
 - **报告** `docs/l9.5/b26-r18-tower-of-hanoi-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r18/`（9 `.man` + README）；新 `miscompile_probes::b26_r18_tower_of_hanoi_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→15；T2→31；T3→63；T4→127；T5→255；T6→122；T7→49；T8→167；T9→158。

@@ -18476,3 +18476,37 @@ fn b26_r18_tower_of_hanoi_opt_levels() {
     }
     println!("B26_BATCH462_HANOI cases={} opt_levels=4", cases.len());
 }
+
+/// B26-R19（B26 第十九轮；GAP-25/GL-11j 错编译检测体系化（批 463；Nim/减法游戏 SG 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b26r19；exit code=返回值低 8 位）：
+/// T1→**2**；T2→**6**；T3→**7**；T4→**17**；T5→**1**；T6→**3**；T7→**11**；T8→**30**；T9→**29**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B26 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b26_r19_nim_subtraction_sg_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b26r19/T1_nim_3_4_5.man", 2),
+        ("b26r19/T2_nim_7_8_9.man", 6),
+        ("b26r19/T3_nim_1_2_4.man", 7),
+        ("b26r19/T4_nim_12_15_18.man", 17),
+        ("b26r19/T5_win_3_4_5.man", 1),
+        ("b26r19/T6_win_5_6_7.man", 3),
+        ("b26r19/T7_xor_upto_10.man", 11),
+        ("b26r19/T8_pcount_100.man", 30),
+        ("b26r19/T9_g1count_100.man", 29),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Nim/减法游戏 SG 运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B26_BATCH463_NIM_SG cases={} opt_levels=4", cases.len());
+}
