@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-30T05:28:00+08:00",
+  "updated_at": "2026-12-30T05:47:00+08:00",
   "tests": 2387,
   "commit": "B25-R40（GL-11j 批 444 图厄–摩尔斯序列 4 O；miscompile 461/461；tests 2387；B25 40/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -471,11 +471,10 @@
   },
   "ledger_b24": "docs/l9.5/mainline-40-rounds-2026-12-29-b24.md",
   "b25": {
-    "state": "CLOSED 40/40 by b25-takeover; R40 b444 Thue-Morse; tests 2387; miscompile 461/461; probes 200 dirs/1800; matrix r515; R40 full checkpoint 461/461; CI success 39/in_progress 0",
+    "state": "CLOSED 40/40 at b7673852 (05:45); final b25-final-2026-12-30.md; R40 2600d518; tests 2387; miscompile 461/461; probes 200 dirs/1800; matrix r515; R40 full 461/0 1039.31s; first run 451/10 env; CI 39 success + R40 queued/4 in_progress; failure 0; clean 0/40; R10/R20/R30 not run (old mainline); accepted D464",
     "rounds_done": 40,
     "rounds_total": 40,
-    "owner": "b25-takeover",
-    "final": "docs/l9.5/b25-final-2026-12-30.md"
+    "owner": "b25-takeover"
   },
   "env_cleanup": {
     "by": "b25-takeover",
@@ -484,5 +483,11 @@
     "root_cause": "P-804 stale temp lanc-32256 permission denied; explains slowdown/transients; not product/new IR/P0",
     "r40_first": "451 passed / 10 failed (1761s); all 10 clang/lld-link write permission denied on lanc-32256; isolated reruns pass; rerun in progress"
   },
-  "d463": "b25-takeover found 9 orphan a.out probe processes from prior mainline + 12,179 stale lanc-* temp dirs (P-804 root cause); killed by exact PID; R40 first full checkpoint 451/10 failed from permission denied (non-product), isolated reruns pass; R40 rerun; B25 40/40 then B26; no paid; no clean"
+  "b26": {
+    "state": "ACTIVE R1 started (batch 445 Delannoy; tests 2388; miscompile 462/462; matrix r516; P-813); auto-continue R1-R40; checkpoints R10/R20/R30/R40; b25-takeover; 40/40 then report Lead; no paid; no clean",
+    "rounds_done": 1,
+    "rounds_total": 40,
+    "owner": "b25-takeover"
+  },
+  "d464": "B25 40/40 final b7673852 accepted (tests 2387; miscompile 461/461; probes 200/1800; R40 461/0 1039.31s; R10/R20/R30 not run; CI 39 success/R40 queued; clean 0/40; not clean); B26 R1 started (tests 2388; miscompile 462/462; r516); auto-continue; no paid; no release"
 }
