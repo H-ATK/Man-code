@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-850（B26-R38，GAP-25/GL-11j 批 482：蒙乔森/杜德尼数 4 O 级；B26 38/40）
+- **报告** `docs/l9.5/b26-r38-munchausen-dudeney-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r38/`（9 `.man` + README）；新 `miscompile_probes::b26_r38_munchausen_dudeney_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→2；T2→107；T3→108；T4→6；T5→49；T6→200；T7→168；T8→227；T9→133。
+- **可用**：蒙乔森数 n=Σ d^d（数字 0 贡献 0）：≤5000 为 1,3435（2 个；1=1¹、3435=3³+4⁴+3³+5⁵）；和 3436→108；杜德尼数 n=digit_sum(n)³：≤100000 为 1,512,4913,5832,17576,19683（6 个）；和 48517→133；512=8³、4913=17³、5832=18³、17576=26³、19683=27³；mod256：3435→107、4913→49、5832→200、17576→168、19683→227。
+- **注意**：仅有限范围枚举（Munchausen ≤5000；Dudeney ≤100000）；未验证这类数有限的证明；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r553` + MD `批 482`；行数 129 不变；`miscompile_probes` 498→**499/499**；tests 2424→**2425**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~07:10）**：B25 success 40（R1–R40 全绿）；B26 success 11（R1–R10、R12）；in_progress 14（R11、R13–R25；windows-latest 多挂起）；queued 5（R26–R30）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/38（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 38/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r38/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r38-munchausen-dudeney-opt-levels-2026-12-30.md`、B26 台账 R38、P-850、21 §1086。
+
 ## P-849（B26-R37，GAP-25/GL-11j 批 481：史密斯数 4 O 级；B26 37/40）
 - **报告** `docs/l9.5/b26-r37-smith-numbers-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r37/`（9 `.man` + README）；新 `miscompile_probes::b26_r37_smith_numbers_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→6；T2→20；T3→49；T4→4；T5→4；T6→85；T7→9；T8→122；T9→227。

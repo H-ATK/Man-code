@@ -19146,3 +19146,40 @@ fn b26_r37_smith_numbers_opt_levels() {
     }
     println!("B26_BATCH481_SMITH cases={} opt_levels=4", cases.len());
 }
+
+/// B26-R38（B26 第三十八轮；GAP-25/GL-11j 错编译检测体系化（批 482；蒙乔森/杜德尼数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b26r38；exit code=返回值低 8 位）：
+/// T1→**2**；T2→**107**；T3→**108**；T4→**6**；T5→**49**；T6→**200**；T7→**168**；T8→**227**；T9→**133**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B26 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b26_r38_munchausen_dudeney_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b26r38/T1_munch_cnt.man", 2),
+        ("b26r38/T2_munch_nth2_mod.man", 107),
+        ("b26r38/T3_munch_sum_mod.man", 108),
+        ("b26r38/T4_dud_cnt.man", 6),
+        ("b26r38/T5_dud_nth3_mod.man", 49),
+        ("b26r38/T6_dud_nth4_mod.man", 200),
+        ("b26r38/T7_dud_nth5_mod.man", 168),
+        ("b26r38/T8_dud_nth6_mod.man", 227),
+        ("b26r38/T9_dud_sum_mod.man", 133),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：蒙乔森/杜德尼数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B26_BATCH482_MUNCHAUSEN_DUDENEY cases={} opt_levels=4",
+        cases.len()
+    );
+}
