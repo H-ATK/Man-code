@@ -1,0 +1,39 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn pw(base: i64, e: i64, m: i64) i64 {
+    let mut r: i64 = 1i64
+    let mut i: i64 = 0i64
+    while i < e {
+        r = (r * base) % m
+        i = i + 1i64
+    }
+    return r
+}
+fn main() i64 {
+    let p: i64 = 23i64
+    let g: i64 = 5i64
+    let a: i64 = 6i64
+    let b: i64 = 15i64
+    let A: i64 = pw(g, a, p)
+    let B: i64 = pw(g, b, p)
+    let s1: i64 = pw(B, a, p)
+    let s2: i64 = pw(A, b, p)
+    let mut eq: i64 = 0i64
+    if s1 == s2 {
+        eq = 1i64
+    }
+    let ab: i64 = (A * B) % p
+    let gab: i64 = pw(g, a + b, p)
+    let p2: i64 = 47i64
+    let A2: i64 = pw(5i64, 7i64, p2)
+    let B2: i64 = pw(5i64, 11i64, p2)
+    let s3: i64 = pw(B2, 7i64, p2)
+    let s4: i64 = pw(A2, 11i64, p2)
+    let guard: i64 = p + g + a + b + A + B + s1 + s2 + eq + ab + gab + A2 + B2 + s3 + s4
+    if guard < 0i64 {
+        return -1i64
+    }
+    return s2
+}

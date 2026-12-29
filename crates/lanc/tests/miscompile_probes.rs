@@ -14131,3 +14131,40 @@ fn b23_r15_two_phase_commit_opt_levels() {
     }
     println!("B23_BATCH339_2PC cases={} opt_levels=4", cases.len());
 }
+
+/// B23-R16（B23 第十六轮；GAP-25/GL-11j 错编译检测体系化（批 340；Diffie-Hellman 密钥交换 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r16；exit code=返回值低 8 位）：
+/// T1→**8**；T2→**19**；T3→**2**；T4→**2**；T5→**1**；T6→**14**；T7→**14**；T8→**11**；T9→**39**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r16_diffie_hellman_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r16/T1_A.man", 8),
+        ("b23r16/T2_B.man", 19),
+        ("b23r16/T3_shared_alice.man", 2),
+        ("b23r16/T4_shared_bob.man", 2),
+        ("b23r16/T5_shared_equal.man", 1),
+        ("b23r16/T6_AB_mod_p.man", 14),
+        ("b23r16/T7_g_ab_mod_p.man", 14),
+        ("b23r16/T8_A2.man", 11),
+        ("b23r16/T9_shared2.man", 39),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Diffie-Hellman 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B23_BATCH340_DIFFIE_HELLMAN cases={} opt_levels=4",
+        cases.len()
+    );
+}

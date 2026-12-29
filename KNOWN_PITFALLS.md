@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-708（B23-R16，GAP-25/GL-11j 批 340：Diffie-Hellman 密钥交换 4 O 级；B23 16/40）
+- **报告** `docs/l9.5/b23-r16-diffie-hellman-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r16/`（9 `.man` + README）；新 `miscompile_probes::b23_r16_diffie_hellman_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→8；T2→19；T3→2；T4→2；T5→1；T6→14；T7→14；T8→11；T9→39（p=23,g=5,a=6,b=15；p=47,g=5,a=7,b=11）。
+- **可用**：`pw(base,e,m)` 逐次乘 `r=(r*base)%m`（小指数 ≤21，无溢出）；`A=pw(g,a,p)`、`B=pw(g,b,p)`、`s1=pw(B,a,p)`、`s2=pw(A,b,p)`；相等标志；`(A*B)%p` 与 `pw(g,a+b,p)` 对照；第二组 p=47。
+- **注意**：仅小素数（23/47）与固定私钥；无大数/安全素数/椭圆/中间人/签名；教学用；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r411` + MD `批 340`；行数 129 不变；`miscompile_probes` 356→**357/357**；tests 2282→**2283**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~20:35）B21 R1–R40 success（40）；B22 R1–R29 success（29）；B22 R30–R39 in_progress（10）；R40 新 run 待跑；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/16（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 16/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r16/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r16-diffie-hellman-opt-levels-2026-12-29.md`、B23 台账 R16、P-708、21 §944。
+
 ## P-707（B23-R15，GAP-25/GL-11j 批 339：两阶段提交 2PC 4 O 级；B23 15/40）
 - **报告** `docs/l9.5/b23-r15-two-phase-commit-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r15/`（9 `.man` + README）；新 `miscompile_probes::b23_r15_two_phase_commit_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→2；T2→3；T3→1；T4→5；T5→7；T6→4；T7→6；T8→1；T9→1（5 事务票 (yes,yes),(yes,no),(yes,timeout),(no,yes),(yes,yes)）。
