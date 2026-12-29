@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-692（B22-R40，GAP-25/GL-11j 批 324：Clock 页面置换 4 O 级；**B22 40/40 收口**）
+- **报告** `docs/l9.5/b22-r40-clock-replacement-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r40/`（9 `.man` + README）；新 `miscompile_probes::b22_r40_clock_replacement_opt_levels`；终稿 `docs/l9.5/b22-final-2026-12-29.md`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→9；T2→3；T3→6；T4→1；T5→12；T6→3；T7→0；T8→4；T9→2（3 帧 12 串 [1,2,3,4,1,2,5,1,2,3,4,5]；B22-R19 仅 FIFO/OPT，本轮补 Clock）。
+- **可用**：`fr[3]`（0=空位）、`rf[3]` 引用位、`hand`；命中 → `rf=1`（指针不动）；缺页 → `while rf[hand]==1 { rf[hand]=0; hand=(hand+1)%3 }` → 替换/记淘汰 → `rf[hand]=1; hand=(hand+1)%3`；guard 读全计数。
+- **注意**：3 帧固定、12 串、全 0 初态；无脏页写回；顺序模拟；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r395` + MD `批 324`；行数 129 不变；`miscompile_probes` 340→**341/341**；tests 2266→**2267**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~20:35）**：B21 R1–R40 success（40）；B22 R1–R29 success（29）；B22 R30–R39 in_progress（10）；R40 新 run 待跑；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/40（B21 clean 0/40）；不称 clean。
+- **B22 收口 40/40**：批 285–324；探针 40 目录/360 `.man`（累计 80/720）；矩阵 r356–r395；P-653–P-692；§889–§928；tests 2227→2267（+40）；miscompile 301→341（+40）；clean 0/40；终稿 `b22-final-2026-12-29.md`。
+- **B23**：不停，自动开 B23 R1（批 325；r396；tests 2268；miscompile 342；探针 `b23r1/`）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r40/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r40-clock-replacement-opt-levels-2026-12-29.md`、`docs/l9.5/b22-final-2026-12-29.md`、B22 台账 R40、P-692、21 §928。
+
 ## P-691（B22-R39，GAP-25/GL-11j 批 323：B 树 4 O 级；B22 39/40）
 - **报告** `docs/l9.5/b22-r39-btree-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r39/`（9 `.man` + README）；新 `miscompile_probes::b22_r39_btree_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→5；T2→3；T3→20；T4→1；T5→10；T6→5；T7→50；T8→1；T9→19（插 10,20,30,40,50,25,35,5,15,45；根 [20,30,40]；中序和 275%256=19）。

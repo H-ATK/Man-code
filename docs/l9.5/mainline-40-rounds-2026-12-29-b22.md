@@ -45,6 +45,7 @@
 | B22-R37 | 2026-12-29 | **GAP-25/GL-11j 批 321：哲学家进餐 4 O 级**：`b22-r37-philosophers-opt-levels-2026-12-29.md`——9 形：5、5、0、5、0、0、1、0、2；矩阵 r392/批 321；`miscompile_probes` **338/338**；tests **2264**；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~19:47）B21 R1–R40 success 40；B22 R1–R14 success 14；B22 R15–R27 in_progress 13；未见 failure；clean 0/37；B22 37/40 | miscompile 338/338；clippy 0；tests 2264；evidence 131/2268/6/2262/2264；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R40 success 40；B22 R1–R14 success 14；B22 R15–R27 in_progress 13；未见 failure**；全量门未跑 | `b22-r37-philosophers-opt-levels-2026-12-29.md`；`b22r37/` |
 | B22-R38 | 2026-12-29 | **GAP-25/GL-11j 批 322：首次适应/最佳适应动态分区分配 4 O 级**：`b22-r38-fit-allocation-opt-levels-2026-12-29.md`——9 形：3、50、1、4、30、0、40、10、9；矩阵 r393/批 322；`miscompile_probes` **339/339**；tests **2265**；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~19:47）B21 R1–R40 success 40；B22 R1–R14 success 14；B22 R15–R27 in_progress 13；未见 failure；clean 0/38；B22 38/40 | miscompile 339/339；clippy 0；tests 2265；evidence 131/2269/6/2263/2265；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R40 success 40；B22 R1–R14 success 14；B22 R15–R27 in_progress 13；未见 failure**；全量门未跑 | `b22-r38-fit-allocation-opt-levels-2026-12-29.md`；`b22r38/` |
 | B22-R39 | 2026-12-29 | **GAP-25/GL-11j 批 323：B 树（t=2）4 O 级**：`b22-r39-btree-opt-levels-2026-12-29.md`——9 形：5、3、20、1、10、5、50、1、19；矩阵 r394/批 323；`miscompile_probes` **340/340**；tests **2266**；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~19:47）B21 R1–R40 success 40；B22 R1–R14 success 14；B22 R15–R27 in_progress 13；未见 failure；clean 0/39；B22 39/40 | miscompile 340/340；clippy 0；tests 2266；evidence 131/2270/6/2264/2266；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R40 success 40；B22 R1–R14 success 14；B22 R15–R27 in_progress 13；未见 failure**；全量门未跑 | `b22-r39-btree-opt-levels-2026-12-29.md`；`b22r39/` |
+| B22-R40 | 2026-12-29 | **GAP-25/GL-11j 批 324：Clock 页面置换 4 O 级（B22 40/40 收口）**：`b22-r40-clock-replacement-opt-levels-2026-12-29.md`；终稿 `b22-final-2026-12-29.md`——9 形：9、3、6、1、12、3、0、4、2；矩阵 r395/批 324；`miscompile_probes` **341/341**；tests **2267**；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~20:35）B21 R1–R40 success 40；B22 R1–R29 success 29；B22 R30–R39 in_progress 10；未见 failure；clean 0/40；**B22 40/40 收口** | miscompile 341/341；clippy 0；tests 2267；evidence 131/2271/6/2265/2267；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R40 success 40；B22 R1–R29 success 29；B22 R30–R39 in_progress 10；未见 failure**；全量门未跑 | `b22-r40-clock-replacement-opt-levels-2026-12-29.md`；`b22-final-2026-12-29.md`；`b22r40/` |
 
 ## B22-R1（2026-12-29，B22 第一轮；GAP-25/GL-11j 批 285：Wordle 猜词反馈 4 O 级）
 - 报告 `b22-r1-wordle-feedback-opt-levels-2026-12-29.md`；探针 `b22r1/`（9 `.man` + README）；新 `miscompile_probes::b22_r1_wordle_feedback_opt_levels`（9 形：5/5/1/4/3/1/7/15/4；4 O 级 stderr 空）。
@@ -361,3 +362,19 @@
 - CI 查询（~19:47）：B21 R1–R40 success（40）；B22 R1–R14 success（14）；B22 R15–R27 in_progress（13）；未见 failure；不 rerun；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B22 39/40**；B21 40/40 收口 `a4bbe524`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B22-R40）：批 324 收口轮 → 终稿 `b22-final-2026-12-29.md` + 里程碑 CI 查询 + 自动开 B23。
+
+## B22-R40（2026-12-29，B22 第四十轮 / 收口轮；GAP-25/GL-11j 批 324：Clock 页面置换 4 O 级）
+- 报告 `b22-r40-clock-replacement-opt-levels-2026-12-29.md`；探针 `b22r40/`（9 `.man` + README）；新 `miscompile_probes::b22_r40_clock_replacement_opt_levels`（9 形：9/3/6/1/12/3/0/4/2；4 O 级 stderr 空）。
+- 可用：fr[3]/rf[3]/hand 环形扫描；引用位清零二次机会；缺页/命中/淘汰/首次/末次计数；guard 读全计数。
+- 矩阵 JSON r395 + MD 批324；行数 129 不变；`miscompile_probes` 340→**341/341**；tests **2267**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~20:35）**：B21 R1–R40 success（40）；B22 R1–R29 success（29）；B22 R30–R39 in_progress（10）；R40 新 run 待跑；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **B22 40/40 收口**：R1–R40（批 285–324）；探针 40 目录/360 `.man`（累计 80/720）；矩阵 r356–r395；P-653–P-692；§889–§928；tests 2227→2267（+40）；miscompile 301→341（+40）；clean 0/40；终稿 `b22-final-2026-12-29.md`。
+- 下一步：不停，自动开 **B23 R1（批 325）**；B23 40/40 后同样自动续下一批；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+
+## B22 收口（2026-12-29；40/40）
+- **范围**：B22 R1–R40（GAP-25/GL-11j 批 285–324）；外部主线 AI 唯一 core writer（D459/D460）；B21 40/40 收口 `a4bbe524` 后不停；用户暂停后 R11 恢复。
+- **计数**：tests 2227→**2267**（+40）；`miscompile_probes` 301→**341/341**（+40）；探针 **40 目录/360 `.man`**（累计 80 目录/720 `.man`）；矩阵 r356–r395（129 行不变）；P-653–P-692；21 §889–§928；borrow 179；R-12 11/11。
+- **CI（~20:35 查询）**：B21 R1–R40 success（40）；B22 R1–R29 success（29）；B22 R30–R39 in_progress（10）；R40 新 run 待跑；未见 failure；不 rerun；未全绿 → **不称 clean**。
+- **门/锁**：锁 busy → 全量门未跑；clean **0/40**（B21 clean 0/40 不变）；不称 clean/安全。
+- **状态**：IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57；D398 待用户。
+- **下一批**：不停，自动开 **B23（批 325 起；R1=r396）**；B23 40/40 后继续按 40 轮自动续批。

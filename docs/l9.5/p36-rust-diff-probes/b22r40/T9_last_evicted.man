@@ -1,0 +1,57 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let seq: [i64; 12] = [1i64, 2i64, 3i64, 4i64, 1i64, 2i64, 5i64, 1i64, 2i64, 3i64, 4i64, 5i64]
+    let mut fr: [i64; 3] = [0i64; 3]
+    let mut rf: [i64; 3] = [0i64; 3]
+    let mut hand: i64 = 0i64
+    let mut faults: i64 = 0i64
+    let mut hits: i64 = 0i64
+    let mut evs: i64 = 0i64
+    let mut first: i64 = 0i64
+    let mut last: i64 = 0i64
+    let mut f4: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < 12i64 {
+        let x: i64 = seq[i as usize]
+        let mut f: i64 = -1i64
+        let mut j: i64 = 0i64
+        while j < 3i64 {
+            if fr[j as usize] == x {
+                f = j
+            }
+            j = j + 1i64
+        }
+        if f >= 0i64 {
+            hits = hits + 1i64
+            rf[f as usize] = 1i64
+        } else {
+            faults = faults + 1i64
+            while rf[hand as usize] == 1i64 {
+                rf[hand as usize] = 0i64
+                hand = (hand + 1i64) % 3i64
+            }
+            if fr[hand as usize] != 0i64 {
+                evs = evs + 1i64
+                if evs == 1i64 {
+                    first = fr[hand as usize]
+                }
+                last = fr[hand as usize]
+            }
+            fr[hand as usize] = x
+            rf[hand as usize] = 1i64
+            hand = (hand + 1i64) % 3i64
+        }
+        if i == 3i64 {
+            f4 = faults
+        }
+        i = i + 1i64
+    }
+    let guard: i64 = faults + hits + evs + first + last + f4 + hand + fr[0usize] + fr[1usize] + fr[2usize] + rf[0usize] + rf[1usize] + rf[2usize]
+    if guard < 0i64 {
+        return -1i64
+    }
+    return last
+}
