@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-753（B24-R21，GAP-25/GL-11j 批 385：亲和数 4 O 级；B24 21/40）
+- **报告** `docs/l9.5/b24-r21-amicable-numbers-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r21/`（9 `.man` + README）；新 `miscompile_probes::b24_r21_amicable_numbers_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→28；T2→220；T3→186；T4→160；T5→5；T6→138；T7→220；T8→224；T9→1（220↔284、1184↔1210 亲和；<10000 共 5 对；和 31626%256=138；最小 220；最大 6368%256=224）。
+- **可用**：`sdiv(n)` 真因子和（s=1；d=2..√n：n%d==0 → s+=d、q=n/d、q≠d 则 s+=q）；枚举 a=2..9999：b=sdiv(a)；b>a 且 b<10000 且 sdiv(b)==a → 亲和对；cnt=5、sm=31626→138、mn=220、mx=6368→224；sdiv(220)=284（%256=28）、sdiv(1184)=1210（%256=186）、sdiv(1210)=1184（%256=160）。
+- **注意**：仅 <10000/正整数/十进制；未测大数/多对链/社交数；输入写死；exit code 低 8 位（sdiv 值 >255 时取低 8 位：284→28、1210→186、1184→160）。
+- **矩阵**：JSON `summary.r456` + MD `批 385`；行数 129 不变；`miscompile_probes` 401→**402/402**；tests 2327→**2328**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~23:10）**：B23 R1–R13、R15–R21、R23–R25 success 23；R26、R27、R29–R39 in_progress 13；**R22、R28 failure**（windows-latest LLVM/QEMU 设置步；另 3 job success；tests skipped；非测试断言；failure 保留不 rerun）；R14 无独立 run；R40 待跑。
+- **门**：锁旧未回收 → 全量门未跑；B24 clean 0/21（B23 clean 0/40）；不称 clean。
+- **B24 进度**：**B24 21/40**（外部主线 AI 唯一 core writer，D459/D460；**B23 40/40 收口 `a57d379b`、终稿 `b23-final-2026-12-29.md`；B22 40/40 收口 `6303063d`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b24r21/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b24-r21-amicable-numbers-opt-levels-2026-12-30.md`、B24 台账 R21、P-753、21 §989。
+
 ## P-752（B24-R20，GAP-25/GL-11j 批 384：乘法持久性 4 O 级；**B24 20/40 里程碑**）
 - **报告** `docs/l9.5/b24-r20-multiplicative-persistence-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r20/`（9 `.man` + README）；新 `miscompile_probes::b24_r20_multiplicative_persistence_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→4；T3→5；T4→2；T5→1；T6→0；T7→11；T8→6；T9→174（39→3 步；77→4；679→5；25→2；10→1；0→0；277777788888899→11 步；≤10000 最大 6；1..100 步数和 174）。

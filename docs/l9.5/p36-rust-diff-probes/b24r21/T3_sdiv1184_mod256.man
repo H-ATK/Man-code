@@ -1,0 +1,50 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn sdiv(n: i64) i64 {
+    if n < 2i64 {
+        return 0i64
+    }
+    let mut s: i64 = 1i64
+    let mut d: i64 = 2i64
+    while d * d <= n {
+        if n % d == 0i64 {
+            s = s + d
+            let q: i64 = n / d
+            if q != d {
+                s = s + q
+            }
+        }
+        d = d + 1i64
+    }
+    return s
+}
+fn main() i64 {
+    let mut cnt: i64 = 0i64
+    let mut sm: i64 = 0i64
+    let mut mn: i64 = 0i64
+    let mut mx: i64 = 0i64
+    let mut a: i64 = 2i64
+    while a < 10000i64 {
+        let b: i64 = sdiv(a)
+        if b > a && b < 10000i64 {
+            if sdiv(b) == a {
+                if cnt == 0i64 {
+                    mn = a
+                }
+                mx = b
+                cnt = cnt + 1i64
+                sm = sm + a + b
+            }
+        }
+        a = a + 1i64
+    }
+    let tot: i64 = sm % 256i64
+    let mxm: i64 = mx % 256i64
+    let guard: i64 = cnt + tot + mn + mxm + sdiv(220i64) + sdiv(1184i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return sdiv(1184i64) % 256i64
+}
