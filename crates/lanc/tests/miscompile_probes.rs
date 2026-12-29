@@ -11865,3 +11865,37 @@ fn b21_r31_skip_list_opt_levels() {
     }
     println!("B21_BATCH275_SKIP_LIST cases={} opt_levels=4", cases.len());
 }
+
+/// B21-R32（B21 第三十二轮；GAP-25/GL-11j 错编译检测体系化（批 276；图像处理基础 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r32；exit code=返回值低 8 位）：
+/// T1→**5**；T2→**50**；T3→**3**；T4→**50**；T5→**40**；T6→**30**；T7→**70**；T8→**245**；T9→**80**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r32_image_ops_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r32/T1_threshold.man", 5),
+        ("b21r32/T2_mean.man", 50),
+        ("b21r32/T3_mode.man", 3),
+        ("b21r32/T4_blur_center.man", 50),
+        ("b21r32/T5_laplace_center.man", 40),
+        ("b21r32/T6_flip_h.man", 30),
+        ("b21r32/T7_rotate90.man", 70),
+        ("b21r32/T8_invert.man", 245),
+        ("b21r32/T9_max_minus_min.man", 80),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：图像处理基础运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B21_BATCH276_IMAGE_OPS cases={} opt_levels=4", cases.len());
+}

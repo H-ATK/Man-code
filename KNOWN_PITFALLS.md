@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-644（B21-R32，GAP-25/GL-11j 批 276：图像处理基础 4 O 级；B21 32/40）
+- **报告** `docs/l9.5/b21-r32-image-ops-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r32/`（9 `.man` + README）；新 `miscompile_probes::b21_r32_image_ops_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1 阈值→5；T2 均值→50；T3 众数→3；T4 模糊→50；T5 拉普拉斯→40；T6 翻转→30；T7 旋转→70；T8 反色→245；T9 极差→80。
+- **可用**：`[i64; 9]` 3×3 像素（`r*3+c`）；阈值计数；均值整除；众数（候选值循环+计数）；`out[r*3+c]=g[r*3+(2-c)]` 水平翻转；`out[r*3+c]=g[(2-c)*3+r]` 顺时针旋转；反色；极差；**数组字面量不要多套一层 `[`**（`[[i64; 9]; 1]` → E-TYPE-MISMATCH）。
+- **注意**：3×3 单通道、整数像素；未测 2D 卷积核/边界填充/彩色；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r347` + MD `批 276`；行数 129 不变；`miscompile_probes` 292→**293/293**；tests 2218→**2219**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean；CI failure 保留、不自动 rerun。
+- **门**：锁旧未回收 → 全量门未跑；B21 clean 0/32；不称 clean。
+- **B21 进度**：**B21 32/40**（外部主线 AI 接回唯一 core writer，D459/D460）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r32/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r32-image-ops-opt-levels-2026-12-29.md`、B21 台账 R32、P-644、21 §880。
+
 ## P-643（B21-R31，GAP-25/GL-11j 批 275：跳表搜索/层遍历/高度/极值 4 O 级；B21 31/40）
 - **报告** `docs/l9.5/b21-r31-skip-list-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r31/`（9 `.man` + README）；新 `miscompile_probes::b21_r31_skip_list_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1 找 50→1；T2 找 55→0；T3 步数→1；T4 L0→8；T5 L1→4；T6 L2→2；T7 高度→3；T8 最小→10；T9 最大→80。
