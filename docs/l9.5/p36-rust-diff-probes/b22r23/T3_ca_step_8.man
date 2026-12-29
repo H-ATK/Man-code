@@ -1,0 +1,31 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn next_cwnd(cwnd: i64, ssthresh: i64) i64 {
+    if cwnd < ssthresh {
+        return cwnd * 2i64
+    }
+    return cwnd + 1i64
+}
+fn after_rounds(cwnd: i64, ssthresh: i64, k: i64) i64 {
+    let mut c: i64 = cwnd
+    let mut i: i64 = 0i64
+    while i < k {
+        c = next_cwnd(c, ssthresh)
+        i = i + 1i64
+    }
+    return c
+}
+fn rounds_to(limit: i64, ssthresh: i64) i64 {
+    let mut c: i64 = 1i64
+    let mut r: i64 = 0i64
+    while c < limit {
+        c = next_cwnd(c, ssthresh)
+        r = r + 1i64
+    }
+    return r
+}
+fn main() i64 {
+    return after_rounds(8i64, 8i64, 1i64)
+}

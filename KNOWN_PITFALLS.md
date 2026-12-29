@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-675（B22-R23，GAP-25/GL-11j 批 307：TCP/AIMD 拥塞窗口 4 O 级；B22 23/40）
+- **报告** `docs/l9.5/b22-r23-aimd-cwnd-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r23/`（9 `.man` + README）；新 `miscompile_probes::b22_r23_aimd_cwnd_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→8；T2→4；T3→9；T4→10；T5→4；T6→1；T7→4；T8→11；T9→5。
+- **可用**：`next_cwnd(cwnd,ssthresh)`（cwnd<ssthresh 翻倍，否则 +1）；`after_rounds(cwnd,ss,k)`；`rounds_to(limit,ss)`；快恢复/超时 ssthresh=cwnd/2、cwnd=ssthresh/1。
+- **注意**：整数 cwnd、无延迟 ACK/丢包概率/多流；单位 MSS 抽象；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r378` + MD `批 307`；行数 129 不变；`miscompile_probes` 323→**324/324**；tests 2249→**2250**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（~19:12）R1–R40 success（40）；B22 R1–R10 success（10）；B22 R11–R19 in_progress（9）；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/23（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 23/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r23/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r23-aimd-cwnd-opt-levels-2026-12-29.md`、B22 台账 R23、P-675、21 §911。
+
 ## P-674（B22-R22，GAP-25/GL-11j 批 306：信号量 PV 与生产者-消费者 4 O 级；B22 22/40）
 - **报告** `docs/l9.5/b22-r22-semaphore-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r22/`（9 `.man` + README）；新 `miscompile_probes::b22_r22_semaphore_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→0；T2→1；T3→1；T4→0；T5→1；T6→4；T7→4；T8→1；T9→2。

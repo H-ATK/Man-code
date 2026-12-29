@@ -1598,6 +1598,10 @@
     "r377": [
       "**B22-R22（R377；GAP-25/GL-11j 批 306：信号量 PV 与有界缓冲区生产者-消费者（阻塞计数））**：T1→**0**；T2→**1**；T3→**1**；T4→**0**；T5→**1**；T6→**4**；T7→**4**；T8→**1**；T9→**2**（9 形×4 O 级、stderr 空）；记录：pv（P/V/blocked 编码）、prodcons（cap3 段编码）、guard 可用",
       "新 `miscompile_probes::b22_r22_semaphore_opt_levels`；`miscompile_probes` 322→**323/323**；探针 `b22r22/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2248→**2249**；矩阵 129 行不变"
+    ],
+    "r378": [
+      "**B22-R23（R378；GAP-25/GL-11j 批 307：TCP/AIMD 拥塞窗口（慢启动/拥塞避免/快恢复/超时））**：T1→**8**；T2→**4**；T3→**9**；T4→**10**；T5→**4**；T6→**1**；T7→**4**；T8→**11**；T9→**5**（9 形×4 O 级、stderr 空）；记录：next_cwnd（翻倍/cwnd+1）、after_rounds、rounds_to、快恢复/超时 ssthresh=cwnd/2 可用",
+      "新 `miscompile_probes::b22_r23_aimd_cwnd_opt_levels`；`miscompile_probes` 323→**324/324**；探针 `b22r23/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2249→**2250**；矩阵 129 行不变"
     ]
   },
   "rows": [
