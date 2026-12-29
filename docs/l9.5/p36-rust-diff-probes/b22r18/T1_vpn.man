@@ -1,0 +1,25 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn pt(vpn: i64) i64 {
+    let pfns: [i64; 8] = [5i64, 7i64, 2i64, -1i64, 9i64, 1i64, -1i64, 3i64]
+    if vpn < 0i64 || vpn > 7i64 {
+        return -1i64
+    }
+    return pfns[vpn as usize]
+}
+fn tlb_lookup(vpn: i64) i64 {
+    let keys: [i64; 2] = [1i64, 4i64]
+    let mut i: usize = 0usize
+    while i < 2usize {
+        if keys[i] == vpn {
+            return 1i64
+        }
+        i = i + 1usize
+    }
+    return 0i64
+}
+fn main() i64 {
+    return 73780i64 / 4096i64
+}

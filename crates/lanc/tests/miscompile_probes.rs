@@ -12782,3 +12782,37 @@ fn b22_r17_disk_scheduling_opt_levels() {
     }
     println!("B22_BATCH301_DISK_SCHED cases={} opt_levels=4", cases.len());
 }
+
+/// B22-R18（B22 第十八轮；GAP-25/GL-11j 错编译检测体系化（批 302；分页地址翻译与页表 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r18；exit code=返回值低 8 位）：
+/// T1→**18**；T2→**52**；T3→**7**；T4→**52**；T5→**1**；T6→**0**；T7→**1**；T8→**5**；T9→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r18_paging_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r18/T1_vpn.man", 18),
+        ("b22r18/T2_offset.man", 52),
+        ("b22r18/T3_pfn.man", 7),
+        ("b22r18/T4_phys_low8.man", 52),
+        ("b22r18/T5_tlb_hit.man", 1),
+        ("b22r18/T6_tlb_miss.man", 0),
+        ("b22r18/T7_l1_index.man", 1),
+        ("b22r18/T8_l2_index.man", 5),
+        ("b22r18/T9_fault.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：分页地址翻译运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B22_BATCH302_PAGING cases={} opt_levels=4", cases.len());
+}
