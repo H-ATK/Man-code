@@ -1,0 +1,67 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut isp: [i64; 1001] = [1i64; 1001]
+    isp[0usize] = 0i64
+    isp[1usize] = 0i64
+    let mut i: i64 = 2i64
+    while i * i <= 1000i64 {
+        if isp[i as usize] == 1i64 {
+            let mut j: i64 = i * i
+            while j <= 1000i64 {
+                isp[j as usize] = 0i64
+                j = j + i
+            }
+        }
+        i = i + 1i64
+    }
+    let mut pi: i64 = 0i64
+    let mut pi100: i64 = 0i64
+    let mut pi10: i64 = 0i64
+    let mut sm100: i64 = 0i64
+    let mut twins: i64 = 0i64
+    let mut prev: i64 = 0i64
+    let mut maxg: i64 = 0i64
+    let mut gs: i64 = 0i64
+    let mut ge: i64 = 0i64
+    let mut mg100: i64 = 0i64
+    let mut n: i64 = 2i64
+    while n <= 1000i64 {
+        if isp[n as usize] == 1i64 {
+            pi = pi + 1i64
+            if n <= 100i64 {
+                pi100 = pi100 + 1i64
+                sm100 = sm100 + n
+            }
+            if n <= 10i64 {
+                pi10 = pi10 + 1i64
+            }
+            if prev > 0i64 {
+                let g: i64 = n - prev
+                if n <= 100i64 && g > mg100 {
+                    mg100 = g
+                }
+                if g > maxg {
+                    maxg = g
+                    gs = prev
+                    ge = n
+                }
+            }
+            if n + 2i64 <= 1000i64 && isp[(n + 2i64) as usize] == 1i64 {
+                twins = twins + 1i64
+            }
+            prev = n
+        }
+        n = n + 1i64
+    }
+    let tot: i64 = sm100 % 256i64
+    let gsm: i64 = gs % 256i64
+    let gem: i64 = ge % 256i64
+    let guard: i64 = pi + pi100 + pi10 + tot + twins + maxg + gsm + gem + mg100
+    if guard < 0i64 {
+        return -1i64
+    }
+    return twins
+}

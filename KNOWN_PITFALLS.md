@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-768（B24-R36，GAP-25/GL-11j 批 400：素数筛/素数间隙/孪生素数 4 O 级；批 400 里程碑；B24 36/40）
+- **报告** `docs/l9.5/b24-r36-prime-gaps-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r36/`（9 `.man` + README）；新 `miscompile_probes::b24_r36_prime_gaps_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→4；T2→25；T3→168；T4→20；T5→8；T6→35；T7→36；T8→119；T9→139（π(10)=4、π(100)=25、π(1000)=168；≤1000 最大间隙 20（887→907）；≤100 最大间隙 8；孪生素数对 35；≤100 素数和 1060→36；gap20 起 887→119、止 907→139）。
+- **可用**：`let mut isp: [i64; 1001] = [1i64; 1001]`（重复字面量）；isp[0]=isp[1]=0；i=2..√1000 若 isp[i] 则 j=i*i 每步 +i 置 0；扫描 2..1000 统计 pi/pi100/pi10/sm100/twins/maxg/maxg100。
+- **注意**：仅 n≤1000 的筛/间隙计数；非证明素数无限/孪生素数猜想；输入写死；exit code 低 8 位。
+- **批 400 里程碑**（GL-11j 批 365 起）。
+- **矩阵**：JSON `summary.r471` + MD `批 400`；行数 129 不变；`miscompile_probes` 416→**417/417**；tests 2342→**2343**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~23:10）**：B23 R1–R13、R15–R21、R23–R25 success 23；R26、R27、R29–R39 in_progress 13；**R22、R28 failure**（windows-latest LLVM/QEMU 设置步；另 3 job success；tests skipped；非测试断言；failure 保留不 rerun）；R14 无独立 run；R40 待跑。
+- **门**：锁旧未回收 → 全量门未跑；B24 clean 0/36（B23 clean 0/40）；不称 clean。
+- **B24 进度**：**B24 36/40**（外部主线 AI 唯一 core writer，D459/D460；**B23 40/40 收口 `a57d379b`、终稿 `b23-final-2026-12-29.md`；B22 40/40 收口 `6303063d`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b24r36/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b24-r36-prime-gaps-opt-levels-2026-12-30.md`、B24 台账 R36、P-768、21 §1004。
+
 ## P-767（B24-R35，GAP-25/GL-11j 批 399：欧拉数 A(n,k) 4 O 级；B24 35/40）
 - **报告** `docs/l9.5/b24-r35-eulerian-numbers-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r35/`（9 `.man` + README）；新 `miscompile_probes::b24_r35_eulerian_numbers_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→4；T2→11；T3→26；T4→66；T5→46；T6→112；T7→146；T8→192；T9→138（A(3,1)=4；A(4,1)=11；A(5,1)=26；A(5,2)=66；A(6,2)=302→46；A(7,3)=2416→112；A(10,4)=1310354→146；A(15,7)=447538817472→192；A(20,10)=679562217794156938→138）。
