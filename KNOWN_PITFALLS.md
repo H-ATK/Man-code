@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-777（B25-R5，GAP-25/GL-11j 批 409：Jacobi 符号 4 O 级；B25 5/40）
+- **报告** `docs/l9.5/b25-r5-jacobi-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r5/`（9 `.man` + README）；新 `miscompile_probes::b25_r5_jacobi_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空；−1 编码 2）**：T1→1；T2→0；T3→2；T4→2；T5→1；T6→1；T7→2；T8→0；T9→1（J(2,15)=1；J(5,15)=0；J(7,15)=−1；J(2,21)=−1；J(3,35)=1；J(5,21)=1；J(11,91)=−1；J(3,9)=0；J(2,25)=1）。
+- **可用**：`jacobi_enc(a,n)`：a%=n；r=1；while a!=0：a 偶则 a/=2 且 n%8∈{3,5} 时 r=−r；交换 a,n；a%4==3 && n%4==3 时 r=−r；a%=n；结束后 n!=1→0；r==−1→2（否则 r）。
+- **注意**：仅所列 (a,n)（合数 n）；−1 以 2 编码（exit code 255 会与失败混淆，故编码）；不证明互反律；输入写死；exit code 低 8 位（0/1/2）。
+- **矩阵**：JSON `summary.r480` + MD `批 409`；行数 129 不变；`miscompile_probes` 425→**426/426**；tests 2351→**2352**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R5 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/5（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 5/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r5/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r5-jacobi-opt-levels-2026-12-30.md`、B25 台账 R5、P-777、21 §1013。
+
 ## P-776（B25-R4，GAP-25/GL-11j 批 408：乘法阶与最小原根 4 O 级；B25 4/40）
 - **报告** `docs/l9.5/b25-r4-primitive-root-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r4/`（9 `.man` + README）；新 `miscompile_probes::b25_r4_primitive_root_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→6；T3→12；T4→3；T5→8；T6→16；T7→11；T8→5；T9→6（ord_7(2)=3、ord_7(3)=6、ord_13(2)=12、ord_13(3)=3、ord_17(2)=8、ord_17(3)=16、ord_23(2)=11；最小原根 mod 23=5、mod 41=6）。

@@ -2006,6 +2006,10 @@
     "r479": [
       "**B25-R4（R479；GAP-25/GL-11j 批 408：乘法阶与最小原根（a^k≡1 mod p 的最小 k；原根 g 使 ord(g)=p−1；逐 g 试））**：T1→**3**；T2→**6**；T3→**12**；T4→**3**；T5→**8**；T6→**16**；T7→**11**；T8→**5**；T9→**6**（9 形×4 O 级、stderr 空）；记录：order(a,p)（x=a%p；while x!=1：x=x*a%p、k++）、primroot(p)（g=2 起 while order(g,p)!=p−1）、ord_7(2)=3、ord_7(3)=6、ord_13(2)=12、ord_13(3)=3、ord_17(2)=8、ord_17(3)=16、ord_23(2)=11、最小原根 mod 23=5、mod 41=6 可用",
       "新 `miscompile_probes::b25_r4_primitive_root_opt_levels`；`miscompile_probes` 424→**425/425**；探针 `b25r4/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2350→**2351**；矩阵 129 行不变"
+    ],
+    "r480": [
+      "**B25-R5（R480；GAP-25/GL-11j 批 409：Jacobi 符号（二次互反/2 的幂剥离算法；输出编码 0→0、1→1、−1→2））**：T1→**1**；T2→**0**；T3→**2**；T4→**2**；T5→**1**；T6→**1**；T7→**2**；T8→**0**；T9→**1**（9 形×4 O 级、stderr 空；−1 编码 2）；记录：jacobi_enc(a,n)（二次互反算法）、J(2,15)=1、J(5,15)=0、J(7,15)=−1、J(2,21)=−1、J(3,35)=1、J(5,21)=1、J(11,91)=−1、J(3,9)=0、J(2,25)=1 可用",
+      "新 `miscompile_probes::b25_r5_jacobi_opt_levels`；`miscompile_probes` 425→**426/426**；探针 `b25r5/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2351→**2352**；矩阵 129 行不变"
     ]
   },
   "rows": [
