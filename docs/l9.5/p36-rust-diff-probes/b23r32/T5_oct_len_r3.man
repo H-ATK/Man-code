@@ -1,0 +1,145 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut visA: [i64; 121] = [0i64; 121]
+    let mut nA: i64 = 0i64
+    let mut xA: i64 = 0i64
+    let mut yA: i64 = 5i64
+    let mut dA: i64 = 1i64 - 5i64
+    let mut octA: i64 = 0i64
+    let mut lxA: i64 = 0i64
+    let mut lyA: i64 = 0i64
+    while xA <= yA {
+        let mut swA: i64 = 0i64
+        while swA < 2i64 {
+            let mut aA: i64 = xA
+            let mut bA: i64 = yA
+            if swA == 1i64 {
+                aA = yA
+                bA = xA
+            }
+            let mut s1A: i64 = -1i64
+            while s1A <= 1i64 {
+                let mut s2A: i64 = -1i64
+                while s2A <= 1i64 {
+                    let pxA: i64 = s1A * aA + 5i64
+                    let pyA: i64 = s2A * bA + 5i64
+                    let idA: i64 = pxA * 11i64 + pyA
+                    if visA[idA as usize] == 0i64 {
+                        visA[idA as usize] = 1i64
+                        nA = nA + 1i64
+                    }
+                    s2A = s2A + 2i64
+                }
+                s1A = s1A + 2i64
+            }
+            swA = swA + 1i64
+        }
+        octA = octA + 1i64
+        lxA = xA
+        lyA = yA
+        if dA < 0i64 {
+            dA = dA + 2i64 * xA + 3i64
+        } else {
+            dA = dA + 2i64 * (xA - yA) + 5i64
+            yA = yA - 1i64
+        }
+        xA = xA + 1i64
+    }
+    let mut xgtA: i64 = 0i64
+    let mut xgeA: i64 = 0i64
+    let mut mxA: i64 = 0i64
+    let mut iiA: i64 = 0i64
+    while iiA < 11i64 {
+        let mut jjA: i64 = 0i64
+        while jjA < 11i64 {
+            if visA[(iiA * 11i64 + jjA) as usize] == 1i64 {
+                if iiA - 5i64 > 0i64 {
+                    xgtA = xgtA + 1i64
+                }
+                if iiA - 5i64 >= 0i64 {
+                    xgeA = xgeA + 1i64
+                }
+                if iiA - 5i64 > mxA {
+                    mxA = iiA - 5i64
+                }
+            }
+            jjA = jjA + 1i64
+        }
+        iiA = iiA + 1i64
+    }
+    let mut visB: [i64; 121] = [0i64; 121]
+    let mut nB: i64 = 0i64
+    let mut xB: i64 = 0i64
+    let mut yB: i64 = 3i64
+    let mut dB: i64 = 1i64 - 3i64
+    let mut octB: i64 = 0i64
+    let mut lxB: i64 = 0i64
+    let mut lyB: i64 = 0i64
+    while xB <= yB {
+        let mut swB: i64 = 0i64
+        while swB < 2i64 {
+            let mut aB: i64 = xB
+            let mut bB: i64 = yB
+            if swB == 1i64 {
+                aB = yB
+                bB = xB
+            }
+            let mut s1B: i64 = -1i64
+            while s1B <= 1i64 {
+                let mut s2B: i64 = -1i64
+                while s2B <= 1i64 {
+                    let pxB: i64 = s1B * aB + 5i64
+                    let pyB: i64 = s2B * bB + 5i64
+                    let idB: i64 = pxB * 11i64 + pyB
+                    if visB[idB as usize] == 0i64 {
+                        visB[idB as usize] = 1i64
+                        nB = nB + 1i64
+                    }
+                    s2B = s2B + 2i64
+                }
+                s1B = s1B + 2i64
+            }
+            swB = swB + 1i64
+        }
+        octB = octB + 1i64
+        lxB = xB
+        lyB = yB
+        if dB < 0i64 {
+            dB = dB + 2i64 * xB + 3i64
+        } else {
+            dB = dB + 2i64 * (xB - yB) + 5i64
+            yB = yB - 1i64
+        }
+        xB = xB + 1i64
+    }
+    let mut xgtB: i64 = 0i64
+    let mut xgeB: i64 = 0i64
+    let mut mxB: i64 = 0i64
+    let mut iiB: i64 = 0i64
+    while iiB < 11i64 {
+        let mut jjB: i64 = 0i64
+        while jjB < 11i64 {
+            if visB[(iiB * 11i64 + jjB) as usize] == 1i64 {
+                if iiB - 5i64 > 0i64 {
+                    xgtB = xgtB + 1i64
+                }
+                if iiB - 5i64 >= 0i64 {
+                    xgeB = xgeB + 1i64
+                }
+                if iiB - 5i64 > mxB {
+                    mxB = iiB - 5i64
+                }
+            }
+            jjB = jjB + 1i64
+        }
+        iiB = iiB + 1i64
+    }
+    let guard: i64 = nA + octA + lxA + lyA + xgtA + xgeA + mxA + nB + octB + xgtB + xgeB + mxB + lxB + lyB
+    if guard < 0i64 {
+        return -1i64
+    }
+    return octB
+}

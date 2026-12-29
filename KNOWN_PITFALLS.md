@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-724（B23-R32，GAP-25/GL-11j 批 356：中点圆光栅化 4 O 级；B23 32/40）
+- **报告** `docs/l9.5/b23-r32-midpoint-circle-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r32/`（9 `.man` + README）；新 `miscompile_probes::b23_r32_midpoint_circle_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→28；T2→4；T3→5；T4→16；T5→3；T6→3；T7→4；T8→13；T9→9（r=5：28 点/八分 4/max|x| 5/八分末 (3,4)/x>0 13；r=3：16 点/八分 3/x≥0 9）。
+- **可用**：`vis[121]` 11×11 网格（偏移 +5）去重；`x=0,y=r,d=1−r`；`while x<=y`：对 (x,y) 做 2 次 swap × 4 符号组合（`sw<2`、`s1/s2` 从 −1 到 1 步 2）共 8 向标记去重计数；`d<0` → `d+=2x+3`；否则 `d+=2(x−y)+5; y−=1`；x+=1；octlen++、记 last (x,y)；统计 x>0、x≥0、max|x|。
+- **教训**：未读的局部变量会产生 `W-UNUSED-VARIABLE`（stderr 非空）→ 计入 guard 后 stderr 空。
+- **注意**：仅 r=5/r=3 两圆；仅整数像素点集/8 对称；未测椭圆/填充/反走样；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r427` + MD `批 356`；行数 129 不变；`miscompile_probes` 372→**373/373**；tests 2298→**2299**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~22:40）B23 R1–R13、R15、R17 success 15；R16、R18–R21、R23–R29 in_progress 12；**R22 failure（run 2687，windows-latest LLVM/QEMU 设置步；非测试断言；failure 保留不 rerun）**；R14 无独立 run；B22 窗口 R29–R40 success 12；B21 success 40（前次）；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/32（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 32/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r32/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r32-midpoint-circle-opt-levels-2026-12-29.md`、B23 台账 R32、P-724、21 §960。
+
 ## P-723（B23-R31，GAP-25/GL-11j 批 355：Sutherland-Hodgman 多边形裁剪 4 O 级；B23 31/40）
 - **报告** `docs/l9.5/b23-r31-polygon-clipping-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r31/`（9 `.man` + README）；新 `miscompile_probes::b23_r31_polygon_clipping_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→7；T2→4；T3→0；T4→10；T5→6；T6→33；T7→33；T8→148；T9→3（三角形 (−4,−4),(12,4),(4,12) 裁剪到 [0,10]² → 7 顶点 (4,0),(10,3),(10,6),(6,10),(3,10),(0,4),(0,0)；sumx 33；sumy 33；area2 148；v4.x=3）。

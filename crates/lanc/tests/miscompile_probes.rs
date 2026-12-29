@@ -14711,3 +14711,40 @@ fn b23_r31_polygon_clipping_opt_levels() {
         cases.len()
     );
 }
+
+/// B23-R32（B23 第三十二轮；GAP-25/GL-11j 错编译检测体系化（批 356；中点圆光栅化 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r32；exit code=返回值低 8 位）：
+/// T1→**28**；T2→**4**；T3→**5**；T4→**16**；T5→**3**；T6→**3**；T7→**4**；T8→**13**；T9→**9**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r32_midpoint_circle_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r32/T1_n_r5.man", 28),
+        ("b23r32/T2_oct_len_r5.man", 4),
+        ("b23r32/T3_maxx_r5.man", 5),
+        ("b23r32/T4_n_r3.man", 16),
+        ("b23r32/T5_oct_len_r3.man", 3),
+        ("b23r32/T6_oct_last_x_r5.man", 3),
+        ("b23r32/T7_oct_last_y_r5.man", 4),
+        ("b23r32/T8_xgt0_r5.man", 13),
+        ("b23r32/T9_xge0_r3.man", 9),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：中点圆运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B23_BATCH356_MIDPOINT_CIRCLE cases={} opt_levels=4",
+        cases.len()
+    );
+}
