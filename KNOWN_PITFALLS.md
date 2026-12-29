@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-792（B25-R20，GAP-25/GL-11j 批 424：初等元胞自动机 Rule 30/110 4 O 级；**B25 半程 20/40**）
+- **报告** `docs/l9.5/b25-r20-eca-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r20/`（9 `.man` + README）；新 `miscompile_probes::b25_r20_eca_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→6；T3→9；T4→12；T5→11；T6→73；T7→3；T8→8；T9→47（Rule30 1 数 t1=3、t3=6、t5=9、t7=12、t10=11、total 0..10=73；Rule110 t2=3、t8=8、total=47）。
+- **可用**：`step(rule,l,c,r)`：pat=l·4+c·2+r；v=rule 右移 pat 位（循环除 2）取 v%2；数组 row[63]/nxt[63] 带 0 边界（index 1..61，种子 31）；t=1..10 逐代，记录指定行的 1 个数与总量；Rule30 每行 ones [1,3,3,6,4,9,5,12,7,12,11]、Rule110 [1,2,3,3,5,3,5,6,8,5,6]。
+- **注意**：仅 61 宽、t≤10 的有限窗口（边界填 0）与两规则；非无限网格/非 Rule 30 密码学性质；输入写死；exit code 低 8 位（≤73）。
+- **矩阵**：JSON `summary.r495` + MD `批 424`；行数 129 不变；`miscompile_probes` 440→**441/441**；tests 2366→**2367**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R20 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/20（B24 clean 0/40）；不称 clean。
+- **B25 半程**：**20/40**（R1–R20；批 405–424；矩阵 r476–r495）；余 R21–R40（批 425–444）；**B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批**。外部主线 AI 唯一 core writer（D459/D460）；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r20/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r20-eca-opt-levels-2026-12-30.md`、B25 台账 R20、P-792、21 §1028。
+
 ## P-791（B25-R19，GAP-25/GL-11j 批 423：棋盘马步 4 O 级；B25 19/40；含一次 lld-link 瞬态）
 - **报告** `docs/l9.5/b25-r19-knight-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r19/`（9 `.man` + README）；新 `miscompile_probes::b25_r19_knight_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空；336 mod 256=80）**：T1→16；T2→48；T3→96；T4→80；T5→1；T6→16；T7→2；T8→8；T9→8（总步数 3→16、4→48、5→96、8→336→80；5×5 度 8 格数 1；8×8 度 8 格数 16；8×8 角 2；5×5 中心 8；5×5 最大度 8）。

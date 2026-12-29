@@ -17132,3 +17132,37 @@ fn b25_r19_knight_opt_levels() {
     }
     println!("B25_BATCH423_KNIGHT cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R20（B25 第二十轮 / 半程；GAP-25/GL-11j 错编译检测体系化（批 424；初等元胞自动机 Rule 30/110 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r20；exit code=返回值低 8 位）：
+/// T1→**3**；T2→**6**；T3→**9**；T4→**12**；T5→**11**；T6→**73**；T7→**3**；T8→**8**；T9→**47**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r20_eca_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r20/T1_r30_ones_t1.man", 3),
+        ("b25r20/T2_r30_ones_t3.man", 6),
+        ("b25r20/T3_r30_ones_t5.man", 9),
+        ("b25r20/T4_r30_ones_t7.man", 12),
+        ("b25r20/T5_r30_ones_t10.man", 11),
+        ("b25r20/T6_r30_total_0_10.man", 73),
+        ("b25r20/T7_r110_ones_t2.man", 3),
+        ("b25r20/T8_r110_ones_t8.man", 8),
+        ("b25r20/T9_r110_total_0_10.man", 47),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：元胞自动机运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH424_ECA cases={} opt_levels=4", cases.len());
+}

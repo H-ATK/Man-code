@@ -181,3 +181,13 @@
 - CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B25 19/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B25-R20+）：批 424+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
+| B25-R20 | 2026-12-30 | **GAP-25/GL-11j 批 424：初等元胞自动机 Rule 30/110 4 O 级（半程 20/40）**：`b25-r20-eca-opt-levels-2026-12-30.md`——9 形：3、6、9、12、11、73、3、8、47；矩阵 r495/批 424；`miscompile_probes` **441/441**；tests **2367**；evidence OK（131/2371/6/2365/2367）；行 129 不变；clippy 0；contract-bi PASS；CI 里程碑（~01:40）B24 success 18；failure 2（R6/R7 设置步，保留不 rerun）；in_progress 15；queued 5；clean 0/20；B25 20/40 | miscompile 441/441；clippy 0；tests 2367；evidence 131/2371/6/2365/2367；borrow 179；矩阵 129；R-12 11/11 | **CI（~01:40）：B24 success 18；failure 2（R6/R7 设置步，非测试断言）；in_progress 15；queued 5**；全量门未跑 | `b25-r20-eca-opt-levels-2026-12-30.md`；`b25r20/` |
+
+## B25-R20（2026-12-30，B25 第二十轮 / **半程 20/40**；GAP-25/GL-11j 批 424：初等元胞自动机 Rule 30/110 4 O 级）
+- 报告 `b25-r20-eca-opt-levels-2026-12-30.md`；探针 `b25r20/`（9 `.man` + README）；新 `miscompile_probes::b25_r20_eca_opt_levels`（9 形：3/6/9/12/11/73/3/8/47；4 O 级 stderr 空）。
+- 可用：step(rule,l,c,r)（pat=l·4+c·2+r；rule 右移 pat 位取 %2）；row[63]/nxt[63] 0 边界（1..61，种子 31）；Rule30 ones [1,3,3,6,4,9,5,12,7,12,11] total 73；Rule110 [1,2,3,3,5,3,5,6,8,5,6] total 47。
+- 矩阵 JSON r495 + MD 批424；行数 129 不变；`miscompile_probes` 440→**441/441**；tests **2367**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
+- **半程**：B25 20/40（R1–R20；批 405–424；矩阵 r476–r495）；余 R21–R40（批 425–444）。
+- 状态：**B25 20/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B25-R21+）：批 425+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。

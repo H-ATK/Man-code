@@ -1,0 +1,96 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn step(rule: i64, l: i64, c: i64, r: i64) i64 {
+    let pat: i64 = l * 4i64 + c * 2i64 + r
+    let mut v: i64 = rule
+    let mut i: i64 = 0i64
+    while i < pat {
+        v = v / 2i64
+        i = i + 1i64
+    }
+    return v % 2i64
+}
+fn main() i64 {
+    let mut row: [i64; 63] = [0i64; 63]
+    let mut nxt: [i64; 63] = [0i64; 63]
+    let mut r30_1: i64 = 0i64
+    let mut r30_3: i64 = 0i64
+    let mut r30_5: i64 = 0i64
+    let mut r30_7: i64 = 0i64
+    let mut r30_10: i64 = 0i64
+    let mut r30_tot: i64 = 1i64
+    let mut r110_2: i64 = 0i64
+    let mut r110_8: i64 = 0i64
+    let mut r110_tot: i64 = 1i64
+    let mut ones: i64 = 0i64
+    let mut t: i64 = 0i64
+    let mut i: i64 = 0i64
+    row[31] = 1i64
+    while t < 10i64 {
+        i = 1i64
+        while i <= 61i64 {
+            nxt[i] = step(30i64, row[i - 1i64], row[i], row[i + 1i64])
+            i = i + 1i64
+        }
+        i = 1i64
+        ones = 0i64
+        while i <= 61i64 {
+            ones = ones + nxt[i]
+            row[i] = nxt[i]
+            i = i + 1i64
+        }
+        r30_tot = r30_tot + ones
+        t = t + 1i64
+        if t == 1i64 {
+            r30_1 = ones
+        }
+        if t == 3i64 {
+            r30_3 = ones
+        }
+        if t == 5i64 {
+            r30_5 = ones
+        }
+        if t == 7i64 {
+            r30_7 = ones
+        }
+        if t == 10i64 {
+            r30_10 = ones
+        }
+    }
+    i = 0i64
+    while i <= 62i64 {
+        row[i] = 0i64
+        i = i + 1i64
+    }
+    row[31] = 1i64
+    t = 0i64
+    while t < 10i64 {
+        i = 1i64
+        while i <= 61i64 {
+            nxt[i] = step(110i64, row[i - 1i64], row[i], row[i + 1i64])
+            i = i + 1i64
+        }
+        i = 1i64
+        ones = 0i64
+        while i <= 61i64 {
+            ones = ones + nxt[i]
+            row[i] = nxt[i]
+            i = i + 1i64
+        }
+        r110_tot = r110_tot + ones
+        t = t + 1i64
+        if t == 2i64 {
+            r110_2 = ones
+        }
+        if t == 8i64 {
+            r110_8 = ones
+        }
+    }
+    let guard: i64 = r30_1 + r30_3 + r30_5 + r30_7 + r30_10 + r30_tot + r110_2 + r110_8 + r110_tot
+    if guard < 0i64 {
+        return -1i64
+    }
+    return r110_2
+}
