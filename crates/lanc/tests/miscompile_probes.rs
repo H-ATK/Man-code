@@ -12609,3 +12609,37 @@ fn b22_r12_unit_conversion_opt_levels() {
         cases.len()
     );
 }
+
+/// B22-R13（B22 第十三轮；GAP-25/GL-11j 错编译检测体系化（批 297；BWT 与逆 BWT 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r13；exit code=返回值低 8 位）：
+/// T1→**6**；T2→**3**；T3→**110**；T4→**98**；T5→**97**；T6→**98**；T7→**97**；T8→**110**；T9→**97**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r13_bwt_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r13/T1_bwt_len.man", 6),
+        ("b22r13/T2_bwt_start.man", 3),
+        ("b22r13/T3_bwt_L0.man", 110),
+        ("b22r13/T4_bwt_L2.man", 98),
+        ("b22r13/T5_bwt_L5.man", 97),
+        ("b22r13/T6_inv_first.man", 98),
+        ("b22r13/T7_inv_last.man", 97),
+        ("b22r13/T8_inv_mid.man", 110),
+        ("b22r13/T9_bwt_sum.man", 97),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：BWT 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B22_BATCH297_BWT cases={} opt_levels=4", cases.len());
+}

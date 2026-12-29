@@ -1,0 +1,122 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn cmp_rot(c: &[i64], n: i64, a: i64, b: i64) i64 {
+    let mut k: i64 = 0i64
+    while k < n {
+        let x: i64 = c[((a + k) % n) as usize]
+        let y: i64 = c[((b + k) % n) as usize]
+        if x < y {
+            return -1i64
+        }
+        if x > y {
+            return 1i64
+        }
+        k = k + 1i64
+    }
+    return 0i64
+}
+fn bwt(s: &str) [i64; 16] {
+    let mut t: String = string_from(s)
+    let mut c: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut n: i64 = 0i64
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        c[n as usize] = ch as i64
+        n = n + 1i64
+    }
+    let mut order: [i64; 16] = [0i64, 1i64, 2i64, 3i64, 4i64, 5i64, 6i64, 7i64, 8i64, 9i64, 10i64, 11i64, 12i64, 13i64, 14i64, 15i64]
+    let mut i: i64 = 0i64
+    while i < n {
+        let mut best: i64 = i
+        let mut j: i64 = i + 1i64
+        while j < n {
+            if cmp_rot(&c, n, order[j as usize], order[best as usize]) < 0i64 {
+                best = j
+            }
+            j = j + 1i64
+        }
+        let tmp: i64 = order[i as usize]
+        order[i as usize] = order[best as usize]
+        order[best as usize] = tmp
+        i = i + 1i64
+    }
+    let mut out: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    out[0] = n
+    let mut i2: i64 = 0i64
+    while i2 < n {
+        if order[i2 as usize] == 0i64 {
+            out[1] = i2
+        }
+        out[(2i64 + i2) as usize] = c[((order[i2 as usize] + n - 1i64) % n) as usize]
+        i2 = i2 + 1i64
+    }
+    return out
+}
+fn inverse_at(res: &[i64], pos: i64) i64 {
+    let n: i64 = res[0]
+    let start: i64 = res[1]
+    let mut L: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut F: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut LF: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut i: i64 = 0i64
+    while i < n {
+        L[i as usize] = res[(2i64 + i) as usize]
+        i = i + 1i64
+    }
+    let mut i2: i64 = 0i64
+    while i2 < n {
+        let mut best: i64 = i2
+        let mut j: i64 = i2 + 1i64
+        while j < n {
+            if L[j as usize] < L[best as usize] {
+                best = j
+            }
+            j = j + 1i64
+        }
+        let tmp: i64 = L[i2 as usize]
+        L[i2 as usize] = L[best as usize]
+        L[best as usize] = tmp
+        i2 = i2 + 1i64
+    }
+    let mut i3: i64 = 0i64
+    while i3 < n {
+        F[i3 as usize] = L[i3 as usize]
+        i3 = i3 + 1i64
+    }
+    let mut i4: i64 = 0i64
+    while i4 < n {
+        let mut less: i64 = 0i64
+        let mut occ: i64 = 0i64
+        let mut j2: i64 = 0i64
+        while j2 < n {
+            let lv: i64 = res[(2i64 + j2) as usize]
+            if lv < res[(2i64 + i4) as usize] {
+                less = less + 1i64
+            }
+            if j2 < i4 && lv == res[(2i64 + i4) as usize] {
+                occ = occ + 1i64
+            }
+            j2 = j2 + 1i64
+        }
+        LF[i4 as usize] = less + occ
+        i4 = i4 + 1i64
+    }
+    let mut row: i64 = start
+    let mut k: i64 = 0i64
+    let mut ans: i64 = 0i64
+    while k <= pos {
+        ans = F[row as usize]
+        if k == pos {
+            break
+        }
+        row = LF[row as usize]
+        k = k + 1i64
+    }
+    return ans
+}
+fn main() i64 {
+    let r: [i64; 16] = bwt("banana")
+    return r[4usize]
+}

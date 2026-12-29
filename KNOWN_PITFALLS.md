@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-665（B22-R13，GAP-25/GL-11j 批 297：BWT 与逆 BWT 4 O 级；B22 13/40）
+- **报告** `docs/l9.5/b22-r13-bwt-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r13/`（9 `.man` + README）；新 `miscompile_probes::b22_r13_bwt_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→6；T2→3；T3→110；T4→98；T5→97；T6→98；T7→97；T8→110；T9→97（"banana" → L="nnbaaa"；原串排序行 3）。
+- **可用**：`cmp_rot(c,n,a,b)` 比较两旋转（`(a+k)%n`）；`bwt(s) [i64; 16]` 返回 `[n, 原串行, L[0..n]]`（选择排序 order 数组）；`inverse_at(res,pos)`：F=排序 L、`LF[i]=less+occ`（扫描计数）、`row=start; ans=F[row]; row=LF[row]` 复原；`break` 退出 while。
+- **注意**：无哨兵 `$`（原串行由排序确定，仅供测试）；选择排序 O(n²)；不处理相同旋转的歧义；输入 "banana" 写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r368` + MD `批 297`；行数 129 不变；`miscompile_probes` 313→**314/314**；tests 2239→**2240**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（~18:47）R1–R40 success（40）；B22 R1–R10 success（10）；R11 新 run 待跑；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/13（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 13/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r13/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r13-bwt-opt-levels-2026-12-29.md`、B22 台账 R13、P-665、21 §901。
+
 ## P-664（B22-R12，GAP-25/GL-11j 批 296：单位换算 4 O 级；B22 12/40）
 - **报告** `docs/l9.5/b22-r12-unit-conversion-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r12/`（9 `.man` + README）；新 `miscompile_probes::b22_r12_unit_conversion_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→212；T2→32；T3→100；T4→0；T5→254；T6→152；T7→9；T8→227；T9→18。
