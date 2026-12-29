@@ -1,3 +1,5 @@
+> **▶ 用户 12:03（D459）：“主线我还是让主线去推。现在推主线的ai让他这轮结束后就不用推了。”** `b21-mainline` **只完成当前轮 R15 后停手**（不再 R16/批/不开 B22）；**外部主线 AI 接回唯一 core writer**（等 b21 确认停手后开，勿双写）；B21 当前 14/40 起/R15 收尾；Lead 停止派工；verify/independent inactive；不称 clean；无付费；不发布。
+
 > **▶ 用户 12:00 恢复（D458）：“用既省token 开发速度又快的方法继续推。”** 解除 08:47 暂停；**B21 从 R15 续跑 14/40→40/40**（沿用 `b21-mainline`）；**轻量快跑**：每 5 轮一批、批末单次 commit/push、每批≤40行报告+台账5行、不逐轮写 P/21/17/三环、不逐轮查 CI（批末/R20/R30/R40；R8–R14 第一批末回填）、不跑全量门；R40 后停手报 Lead、不开 B22；不称 clean；无付费。
 
 > **▶ D453（07:53）：Lead 已派新 AI `b21-mainline` 开 B21 R1–R40（GL-11j/GAP-25 批 245+；DSH subagent；无付费）；B20 40/40 已收口（`c933bed3`；tests 2187；miscompile 261/261；CI 29 success；R37 DAP flake；clean 0/40）并停手；B21 唯一 core writer；B21 40/40 后停手报 Lead（不自行开 B22）；task-184 verify + task-185 independent 已派；不称 clean；D398 待用户。**
