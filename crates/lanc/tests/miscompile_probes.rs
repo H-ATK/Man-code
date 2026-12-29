@@ -15109,3 +15109,40 @@ fn b24_r2_inverted_index_opt_levels() {
         cases.len()
     );
 }
+
+/// B24-R3（B24 第三轮；GAP-25/GL-11j 错编译检测体系化（批 367；时间轮定时器 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b24r3；exit code=返回值低 8 位）：
+/// T1→**4**；T2→**3**；T3→**3**；T4→**10**；T5→**28**；T6→**4**；T7→**9**；T8→**12**；T9→**2**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B24 非 B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b24_r3_timing_wheel_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b24r3/T1_expired.man", 4),
+        ("b24r3/T2_first_t.man", 3),
+        ("b24r3/T3_first_id.man", 3),
+        ("b24r3/T4_sum_id.man", 10),
+        ("b24r3/T5_sum_t.man", 28),
+        ("b24r3/T6_A_t.man", 4),
+        ("b24r3/T7_B_t.man", 9),
+        ("b24r3/T8_D_t.man", 12),
+        ("b24r3/T9_slot4_count.man", 2),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：时间轮运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B24_BATCH367_TIMING_WHEEL cases={} opt_levels=4",
+        cases.len()
+    );
+}

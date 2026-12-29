@@ -16,3 +16,12 @@
 - CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B24 2/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B24-R3+）：批 367+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。
+| B24-R3 | 2026-12-29 | **GAP-25/GL-11j 批 367：时间轮定时器 4 O 级**：`b24-r3-timing-wheel-opt-levels-2026-12-29.md`——9 形：4、3、3、10、28、4、9、12、2；矩阵 r438/批 367；`miscompile_probes` **384/384**；tests **2310**；evidence OK（131/2314/6/2308/2310）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~23:10）B23 success 23；in_progress 13；R22、R28 failure（环境设置步，保留不 rerun）；R14 无独立 run；clean 0/3；B24 3/40 | miscompile 384/384；clippy 0；tests 2310；evidence 131/2314/6/2308/2310；borrow 179；矩阵 129；R-12 11/11 | **CI：B23 success 23；in_progress 13；R22、R28 failure（环境设置步，非测试断言）；failure 保留不 rerun**；全量门未跑 | `b24-r3-timing-wheel-opt-levels-2026-12-29.md`；`b24r3/` |
+
+## B24-R3（2026-12-29，B24 第三轮；GAP-25/GL-11j 批 367：时间轮定时器 4 O 级）
+- 报告 `b24-r3-timing-wheel-opt-levels-2026-12-29.md`；探针 `b24r3/`（9 `.man` + README）；新 `miscompile_probes::b24_r3_timing_wheel_opt_levels`（9 形：4/3/3/10/28/4/9/12/2；4 O 级 stderr 空）。
+- 可用：bids/bexp[32]+blen[8]；slot=e%8；tick 加任务与处理槽 s=t%8；bexp==t → expired；expired 序 C@3,A@4,B@9,D@12；slot4cnt=2。
+- 矩阵 JSON r438 + MD 批367；行数 129 不变；`miscompile_probes` 383→**384/384**；tests **2310**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B24 3/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B24-R4+）：批 368+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。
