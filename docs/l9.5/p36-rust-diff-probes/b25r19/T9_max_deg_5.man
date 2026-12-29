@@ -1,0 +1,83 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn degree(n: i64, r: i64, c: i64) i64 {
+    let drs: [i64; 8] = [1i64, 2i64, 1i64, 2i64, -1i64, -2i64, -1i64, -2i64]
+    let dcs: [i64; 8] = [2i64, 1i64, -2i64, -1i64, 2i64, 1i64, -2i64, -1i64]
+    let mut k: i64 = 0i64
+    let mut t: i64 = 0i64
+    while t < 8i64 {
+        let rr: i64 = r + drs[t as usize]
+        let cc: i64 = c + dcs[t as usize]
+        if rr >= 0i64 && rr < n && cc >= 0i64 && cc < n {
+            k = k + 1i64
+        }
+        t = t + 1i64
+    }
+    return k
+}
+fn main() i64 {
+    let mut mv3: i64 = 0i64
+    let mut mv4: i64 = 0i64
+    let mut mv5: i64 = 0i64
+    let mut mv8: i64 = 0i64
+    let mut d85: i64 = 0i64
+    let mut d88: i64 = 0i64
+    let mut max5: i64 = 0i64
+    let mut r: i64 = 0i64
+    while r < 5i64 {
+        let mut c: i64 = 0i64
+        while c < 5i64 {
+            let dd: i64 = degree(5i64, r, c)
+            mv5 = mv5 + dd
+            if dd == 8i64 {
+                d85 = d85 + 1i64
+            }
+            if dd > max5 {
+                max5 = dd
+            }
+            c = c + 1i64
+        }
+        r = r + 1i64
+    }
+    r = 0i64
+    while r < 3i64 {
+        let mut c: i64 = 0i64
+        while c < 3i64 {
+            mv3 = mv3 + degree(3i64, r, c)
+            c = c + 1i64
+        }
+        r = r + 1i64
+    }
+    r = 0i64
+    while r < 4i64 {
+        let mut c: i64 = 0i64
+        while c < 4i64 {
+            mv4 = mv4 + degree(4i64, r, c)
+            c = c + 1i64
+        }
+        r = r + 1i64
+    }
+    r = 0i64
+    while r < 8i64 {
+        let mut c: i64 = 0i64
+        while c < 8i64 {
+            let dd: i64 = degree(8i64, r, c)
+            mv8 = mv8 + dd
+            if dd == 8i64 {
+                d88 = d88 + 1i64
+            }
+            c = c + 1i64
+        }
+        r = r + 1i64
+    }
+    let mv8m: i64 = mv8 % 256i64
+    let corner8: i64 = degree(8i64, 0i64, 0i64)
+    let center5: i64 = degree(5i64, 2i64, 2i64)
+    let guard: i64 = mv3 + mv4 + mv5 + mv8m + d85 + d88 + corner8 + center5 + max5
+    if guard < 0i64 {
+        return -1i64
+    }
+    return max5
+}

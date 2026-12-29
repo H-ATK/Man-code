@@ -17098,3 +17098,37 @@ fn b25_r18_lpf_opt_levels() {
     }
     println!("B25_BATCH422_LPF cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R19（B25 第十九轮；GAP-25/GL-11j 错编译检测体系化（批 423；棋盘马步 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r19；exit code=返回值低 8 位；336 mod 256=80）：
+/// T1→**16**；T2→**48**；T3→**96**；T4→**80**；T5→**1**；T6→**16**；T7→**2**；T8→**8**；T9→**8**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r19_knight_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r19/T1_moves_3.man", 16),
+        ("b25r19/T2_moves_4.man", 48),
+        ("b25r19/T3_moves_5.man", 96),
+        ("b25r19/T4_moves_8_mod256.man", 80),
+        ("b25r19/T5_deg8_count_5.man", 1),
+        ("b25r19/T6_deg8_count_8.man", 16),
+        ("b25r19/T7_corner_deg_8.man", 2),
+        ("b25r19/T8_center_deg_5.man", 8),
+        ("b25r19/T9_max_deg_5.man", 8),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：棋盘马步运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH423_KNIGHT cases={} opt_levels=4", cases.len());
+}

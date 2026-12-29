@@ -171,3 +171,13 @@
 - CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B25 18/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B25-R19+）：批 423+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
+| B25-R19 | 2026-12-30 | **GAP-25/GL-11j 批 423：棋盘马步 4 O 级**：`b25-r19-knight-opt-levels-2026-12-30.md`——9 形：16、48、96、80、1、16、2、8、8（336→80）；矩阵 r494/批 423；`miscompile_probes` **440/440**；tests **2366**；evidence OK（131/2370/6/2364/2366）；行 129 不变；clippy 0；contract-bi PASS；CI 里程碑（~01:40）B24 success 18；failure 2（R6/R7 设置步，保留不 rerun）；in_progress 15；queued 5；clean 0/19；B25 19/40；定向测试首跑 lld-link permission denied（stale temp）重试通过 | miscompile 440/440；clippy 0；tests 2366；evidence 131/2370/6/2364/2366；borrow 179；矩阵 129；R-12 11/11 | **CI（~01:40）：B24 success 18；failure 2（R6/R7 设置步，非测试断言）；in_progress 15；queued 5**；全量门未跑 | `b25-r19-knight-opt-levels-2026-12-30.md`；`b25r19/` |
+
+## B25-R19（2026-12-30，B25 第十九轮；GAP-25/GL-11j 批 423：棋盘马步 4 O 级）
+- 报告 `b25-r19-knight-opt-levels-2026-12-30.md`；探针 `b25r19/`（9 `.man` + README）；新 `miscompile_probes::b25_r19_knight_opt_levels`（9 形：16/48/96/80/1/16/2/8/8；4 O 级 stderr 空；336→80）。
+- 可用：degree(n,r,c)（8 位移 drs/dcs；越界不计数）；总步数 3→16、4→48、5→96、6→160、8→336→80；5×5 度 8 格数 1、8×8 度 8 格数 16；8×8 角 2；5×5 中心 8；5×5 最大度 8。
+- **瞬态**：定向 cargo 测试首跑 lld-link permission denied（Temp\lanc-11684\a.out；stale temp），重试第 2 次通过；已知环境瞬态；不称 clean。
+- 矩阵 JSON r494 + MD 批423；行数 129 不变；`miscompile_probes` 439→**440/440**；tests **2366**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B25 19/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B25-R20+）：批 424+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。

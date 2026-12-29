@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-791（B25-R19，GAP-25/GL-11j 批 423：棋盘马步 4 O 级；B25 19/40；含一次 lld-link 瞬态）
+- **报告** `docs/l9.5/b25-r19-knight-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r19/`（9 `.man` + README）；新 `miscompile_probes::b25_r19_knight_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空；336 mod 256=80）**：T1→16；T2→48；T3→96；T4→80；T5→1；T6→16；T7→2；T8→8；T9→8（总步数 3→16、4→48、5→96、8→336→80；5×5 度 8 格数 1；8×8 度 8 格数 16；8×8 角 2；5×5 中心 8；5×5 最大度 8）。
+- **可用**：`degree(n,r,c)`：8 位移 drs=[1,2,1,2,−1,−2,−1,−2]、dcs=[2,1,−2,−1,2,1,−2,−1]；越界不计数；逐格循环求和/计数度 8/最大度。
+- **注意**：仅 n∈{3,4,5,8} 的无向步数统计（有向=2×无向）；未测巡游/可达性/马步覆盖；不证明闭式；输入写死；exit code 低 8 位（336→80）。
+- **瞬态**：定向 cargo 测试首跑 `lld-link: error: failed to write output 'C:\Users\20823\AppData\Local\Temp\lanc-11684\a.out': permission denied`（stale temp 目录）；**重试第 2 次通过**（1 passed；29.2s）。已知环境瞬态；不称 clean。
+- **矩阵**：JSON `summary.r494` + MD `批 423`；行数 129 不变；`miscompile_probes` 439→**440/440**；tests 2365→**2366**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R19 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/19（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 19/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r19/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r19-knight-opt-levels-2026-12-30.md`、B25 台账 R19、P-791、21 §1027。
+
 ## P-790（B25-R18，GAP-25/GL-11j 批 422：最大质因数 4 O 级；B25 18/40）
 - **报告** `docs/l9.5/b25-r18-lpf-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r18/`（9 `.man` + README）；新 `miscompile_probes::b25_r18_lpf_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→2；T2→3；T3→7；T4→23；T5→97；T6→5；T7→37；T8→23；T9→123（LPF(2)=2；12→3；35→7；46→23；97→97；100→5；999→37；2024→23；ΣLPF(2..100) mod 256=123）。
