@@ -19078,3 +19078,37 @@ fn b26_r35_sum_of_two_squares_opt_levels() {
         cases.len()
     );
 }
+
+/// B26-R36（B26 第三十六轮；GAP-25/GL-11j 错编译检测体系化（批 480；卡迈克尔数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b26r36；exit code=返回值低 8 位）：
+/// T1→**7**；T2→**129**；T3→**49**；T4→**81**；T5→**193**；T6→**161**；T7→**5**；T8→**201**；T9→**207**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B26 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b26_r36_carmichael_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b26r36/T1_cnt_10000.man", 7),
+        ("b26r36/T2_sum_10000.man", 129),
+        ("b26r36/T3_nth1.man", 49),
+        ("b26r36/T4_nth2.man", 81),
+        ("b26r36/T5_nth3.man", 193),
+        ("b26r36/T6_nth4.man", 161),
+        ("b26r36/T7_nth5.man", 5),
+        ("b26r36/T8_nth6.man", 201),
+        ("b26r36/T9_nth7.man", 207),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：卡迈克尔数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B26_BATCH480_CARMICHAEL cases={} opt_levels=4", cases.len());
+}

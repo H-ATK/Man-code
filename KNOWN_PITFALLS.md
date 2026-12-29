@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-848（B26-R36，GAP-25/GL-11j 批 480：卡迈克尔数 4 O 级；B26 36/40）
+- **报告** `docs/l9.5/b26-r36-carmichael-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r36/`（9 `.man` + README）；新 `miscompile_probes::b26_r36_carmichael_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→7；T2→129；T3→49；T4→81；T5→193；T6→161；T7→5；T8→201；T9→207。
+- **可用**：Korselt 判据：n 无平方因子且 ∀素数 p|n 有 (p−1)|(n−1)；≤10000 卡迈克尔数=561,1105,1729,2465,2821,6601,8911（7 个；和 24193→129）；mod256：561→49、1105→81、1729→193、2465→161、2821→5、6601→201、8911→207；≤20000 共 9 个；561=3·11·17、1105=5·13·17、1729=7·13·19（Ramanujan 数）、2465=5·17·29、2821=7·13·31、6601=7·23·41、8911=7·19·67。
+- **注意**：仅 ≤20000 的 Korselt 判据枚举（试除分解）；未验证 Korselt 定理证明或无穷性；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r551` + MD `批 480`；行数 129 不变；`miscompile_probes` 496→**497/497**；tests 2422→**2423**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~07:10）**：B25 success 40（R1–R40 全绿）；B26 success 11（R1–R10、R12）；in_progress 14（R11、R13–R25；windows-latest 多挂起）；queued 5（R26–R30）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/36（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 36/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r36/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r36-carmichael-opt-levels-2026-12-30.md`、B26 台账 R36、P-848、21 §1084。
+
 ## P-847（B26-R35，GAP-25/GL-11j 批 479：两平方和表示计数 4 O 级；B26 35/40）
 - **报告** `docs/l9.5/b26-r35-sum-of-two-squares-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r35/`（9 `.man` + README）；新 `miscompile_probes::b26_r35_sum_of_two_squares_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→4；T2→8；T3→12；T4→16；T5→16；T6→24；T7→43；T8→217；T9→79。

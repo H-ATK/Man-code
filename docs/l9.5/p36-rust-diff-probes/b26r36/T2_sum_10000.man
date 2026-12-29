@@ -1,0 +1,77 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn car_ok(n: i64) i64 {
+    let mut x: i64 = n
+    let mut d: i64 = 2i64
+    let mut cnt: i64 = 0i64
+    let mut ok: i64 = 1i64
+    while d * d <= x {
+        if x % d == 0i64 {
+            let mut c: i64 = 0i64
+            while x % d == 0i64 {
+                x = x / d
+                c = c + 1i64
+            }
+            cnt = cnt + 1i64
+            if c > 1i64 {
+                ok = 0i64
+            }
+            if (n - 1i64) % (d - 1i64) != 0i64 {
+                ok = 0i64
+            }
+        }
+        d = d + 1i64
+    }
+    if x > 1i64 {
+        cnt = cnt + 1i64
+        if (n - 1i64) % (x - 1i64) != 0i64 {
+            ok = 0i64
+        }
+    }
+    if cnt >= 3i64 && ok == 1i64 {
+        return 1i64
+    }
+    return 0i64
+}
+fn car_run(limit: i64, mode: i64, arg: i64) i64 {
+    let mut cnt: i64 = 0i64
+    let mut sm: i64 = 0i64
+    let mut nth: i64 = 0i64
+    let mut n: i64 = 2i64
+    while n <= limit {
+        if car_ok(n) == 1i64 {
+            cnt = cnt + 1i64
+            sm = sm + n
+            if mode == 2i64 && cnt == arg {
+                nth = n
+                n = limit
+            }
+        }
+        n = n + 1i64
+    }
+    if mode == 0i64 {
+        return cnt % 256i64
+    }
+    if mode == 1i64 {
+        return sm % 256i64
+    }
+    return nth % 256i64
+}
+fn main() i64 {
+    let v1: i64 = car_run(10000i64, 0i64, 0i64)
+    let v2: i64 = car_run(10000i64, 1i64, 0i64)
+    let v3: i64 = car_run(10000i64, 2i64, 1i64)
+    let v4: i64 = car_run(10000i64, 2i64, 2i64)
+    let v5: i64 = car_run(10000i64, 2i64, 3i64)
+    let v6: i64 = car_run(10000i64, 2i64, 4i64)
+    let v7: i64 = car_run(10000i64, 2i64, 5i64)
+    let v8: i64 = car_run(10000i64, 2i64, 6i64)
+    let v9: i64 = car_run(10000i64, 2i64, 7i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v2
+}

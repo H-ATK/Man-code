@@ -323,3 +323,12 @@
 - **CI 查询（~07:10）**：B25 success 40（R1–R40 全绿）；B26 success 11（R1–R10、R12）；in_progress 14（R11、R13–R25；windows-latest 多挂起）；queued 5（R26–R30）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B26 35/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B26-R36+）：批 480+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。
+| B26-R36 | 2026-12-30 | **GAP-25/GL-11j 批 480：卡迈克尔数 4 O 级**：`b26-r36-carmichael-opt-levels-2026-12-30.md`——9 形：7、129、49、81、193、161、5、201、207；矩阵 r551/批 480；`miscompile_probes` **497/497**；tests **2423**；evidence OK（131/2427/6/2421/2423）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~07:10）B25 success 40；B26 success 11（R1–R10、R12）；in_progress 14（R11、R13–R25，windows-latest 挂起）；queued 5（R26–R30）；failure 0；clean 0/36；B26 36/40 | miscompile 497/497；clippy 0；tests 2423；evidence 131/2427/6/2421/2423；borrow 179；矩阵 129；R-12 11/11 | **CI（~07:10）：B25 success 40；B26 success 11；in_progress 14（R11、R13–R25）；queued 5（R26–R30）；failure 0**；全量门未跑 | `b26-r36-carmichael-opt-levels-2026-12-30.md`；`b26r36/` |
+
+## B26-R36（2026-12-30，B26 第三十六轮；GAP-25/GL-11j 批 480：卡迈克尔数 4 O 级）
+- 报告 `b26-r36-carmichael-opt-levels-2026-12-30.md`；探针 `b26r36/`（9 `.man` + README）；新 `miscompile_probes::b26_r36_carmichael_opt_levels`（9 形：7/129/49/81/193/161/5/201/207；4 O 级，逐次 stderr 空）。
+- 可用：Korselt 判据：n 无平方因子且 ∀素数 p|n 有 (p−1)|(n−1)；≤10000 卡迈克尔数=561,1105,1729,2465,2821,6601,8911（7 个；和 24193→129）；mod256：561→49、1105→81、1729→193、2465→161、2821→5、6601→201、8911→207；≤20000 共 9 个；561=3·11·17、1105=5·13·17、1729=7·13·19（Ramanujan 数）、2465=5·17·29、2821=7·13·31、6601=7·23·41、8911=7·19·67。
+- 矩阵 JSON r551 + MD 批480；行数 129 不变；`miscompile_probes` 496→**497/497**；tests **2423**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~07:10）**：B25 success 40（R1–R40 全绿）；B26 success 11（R1–R10、R12）；in_progress 14（R11、R13–R25；windows-latest 多挂起）；queued 5（R26–R30）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B26 36/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B26-R37+）：批 481+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。
