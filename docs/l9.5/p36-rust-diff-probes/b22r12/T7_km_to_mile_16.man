@@ -1,0 +1,7 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    return 16000i64 / 1609i64
+}

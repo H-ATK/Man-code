@@ -12572,3 +12572,40 @@ fn b22_r11_blackjack_opt_levels() {
     }
     println!("B22_BATCH295_BLACKJACK cases={} opt_levels=4", cases.len());
 }
+
+/// B22-R12（B22 第十二轮；GAP-25/GL-11j 错编译检测体系化（批 296；单位换算 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r12；exit code=返回值低 8 位）：
+/// T1→**212**；T2→**32**；T3→**100**；T4→**0**；T5→**254**；T6→**152**；T7→**9**；T8→**227**；T9→**18**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r12_unit_conversion_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r12/T1_c2f_100.man", 212),
+        ("b22r12/T2_c2f_0.man", 32),
+        ("b22r12/T3_f2c_212.man", 100),
+        ("b22r12/T4_f2c_32.man", 0),
+        ("b22r12/T5_inch_to_mm_10.man", 254),
+        ("b22r12/T6_ft_to_cm_5.man", 152),
+        ("b22r12/T7_km_to_mile_16.man", 9),
+        ("b22r12/T8_lb_to_kg100_5.man", 227),
+        ("b22r12/T9_temp_diff_10.man", 18),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：单位换算运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B22_BATCH296_UNIT_CONVERSION cases={} opt_levels=4",
+        cases.len()
+    );
+}
