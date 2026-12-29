@@ -1,0 +1,31 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn hexv(c: char) i64 {
+    let x: i64 = c as i64
+    if x >= 48i64 && x <= 57i64 {
+        return x - 48i64
+    }
+    if x >= 65i64 && x <= 70i64 {
+        return x - 55i64
+    }
+    if x >= 97i64 && x <= 102i64 {
+        return x - 87i64
+    }
+    return 0i64
+}
+
+fn main() i64 {
+    let mut s: String = string_from("/a/b/c")
+    let mut n: i64 = 0i64
+    let mut prev: char = '/'
+    while string_len(s) > 0usize {
+        let ch: char = string_remove(s, 0usize)
+        if ch != '/' && prev == '/' {
+            n = n + 1i64
+        }
+        prev = ch
+    }
+    return n
+}

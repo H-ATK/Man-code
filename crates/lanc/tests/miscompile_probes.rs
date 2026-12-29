@@ -11234,3 +11234,40 @@ fn b21_r14_path_normalization_fs_tree_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R15（B21 第十五轮；GAP-25/GL-11j 错编译检测体系化（批 259；URL 解析与查询串 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r15；exit code=返回值低 8 位）：
+/// T1 `scheme 长度：https://example.com/x → 读到 : 前 5 字符 → 5`→**5**；T2 `查询参数数：a=1&b=2&c=3 → & 2 个 +1 → 3`→**3**；T3 `取参数 b：a=1&b=2&c=3 中 b= 后一位 → 2`→**2**；T4 `百分号解码：%41%42%43 → 65+66+67=198`→**198**；T5 `默认端口：http→80、https→443 → (80+443)%256=11`→**11**；T6 `路径段数：/a/b/c → 3`→**3**；T7 `端口解析：example.com:8080 → 8080 → 8080%256=144`→**144**；T8 `scheme 合法性：http://a、https://b 合法，ftp://c 非法 → 2`→**2**；T9 `查询串校验和：x=1&y=2 字符码和 %256 → 244`→**244**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r15_url_parsing_query_string_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r15/T1_scheme_length.man", 5),
+        ("b21r15/T2_query_param_count.man", 3),
+        ("b21r15/T3_query_get.man", 2),
+        ("b21r15/T4_percent_decode.man", 198),
+        ("b21r15/T5_default_ports.man", 11),
+        ("b21r15/T6_path_segments.man", 3),
+        ("b21r15/T7_port_parse.man", 144),
+        ("b21r15/T8_scheme_valid_count.man", 2),
+        ("b21r15/T9_query_checksum.man", 244),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：URL 解析与查询串运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH259_URL_PARSING_QUERY_STRING cases={} opt_levels=4",
+        cases.len()
+    );
+}

@@ -1,0 +1,35 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn hexv(c: char) i64 {
+    let x: i64 = c as i64
+    if x >= 48i64 && x <= 57i64 {
+        return x - 48i64
+    }
+    if x >= 65i64 && x <= 70i64 {
+        return x - 55i64
+    }
+    if x >= 97i64 && x <= 102i64 {
+        return x - 87i64
+    }
+    return 0i64
+}
+
+fn main() i64 {
+    let urls: [&str; 3] = ["http://a", "https://b", "ftp://c"]
+    let mut cnt: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 3usize {
+        let mut ok: i64 = 0i64
+        if str_find(urls[i], "http://") == 0i64 {
+            ok = 1i64
+        }
+        if str_find(urls[i], "https://") == 0i64 {
+            ok = 1i64
+        }
+        cnt = cnt + ok
+        i = i + 1usize
+    }
+    return cnt
+}

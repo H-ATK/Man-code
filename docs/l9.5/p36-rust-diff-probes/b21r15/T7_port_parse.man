@@ -1,0 +1,33 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn hexv(c: char) i64 {
+    let x: i64 = c as i64
+    if x >= 48i64 && x <= 57i64 {
+        return x - 48i64
+    }
+    if x >= 65i64 && x <= 70i64 {
+        return x - 55i64
+    }
+    if x >= 97i64 && x <= 102i64 {
+        return x - 87i64
+    }
+    return 0i64
+}
+
+fn main() i64 {
+    let p: i64 = str_find("example.com:8080", ":")
+    let mut s: String = string_from("example.com:8080")
+    let mut k: i64 = 0i64
+    while k < p + 1i64 {
+        let _c: char = string_remove(s, 0usize)
+        k = k + 1i64
+    }
+    let mut v: i64 = 0i64
+    while string_len(s) > 0usize {
+        let ch: char = string_remove(s, 0usize)
+        v = v * 10i64 + ((ch as i64) - 48i64)
+    }
+    return v % 256i64
+}

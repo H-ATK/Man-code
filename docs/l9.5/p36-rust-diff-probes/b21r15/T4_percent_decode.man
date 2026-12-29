@@ -1,0 +1,31 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn hexv(c: char) i64 {
+    let x: i64 = c as i64
+    if x >= 48i64 && x <= 57i64 {
+        return x - 48i64
+    }
+    if x >= 65i64 && x <= 70i64 {
+        return x - 55i64
+    }
+    if x >= 97i64 && x <= 102i64 {
+        return x - 87i64
+    }
+    return 0i64
+}
+
+fn main() i64 {
+    let mut s: String = string_from("%41%42%43")
+    let mut sum: i64 = 0i64
+    while string_len(s) > 0usize {
+        let ch: char = string_remove(s, 0usize)
+        if ch == '%' {
+            let h1: char = string_remove(s, 0usize)
+            let h2: char = string_remove(s, 0usize)
+            sum = sum + hexv(h1) * 16i64 + hexv(h2)
+        }
+    }
+    return sum % 256i64
+}
