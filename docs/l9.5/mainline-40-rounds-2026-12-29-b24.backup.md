@@ -80,3 +80,13 @@
 - CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B24 9/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B24-R10+）：批 374+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。
+| B24-R10 | 2026-12-29 | **GAP-25/GL-11j 批 374：康托展开 4 O 级（10/40 里程碑）**：`b24-r10-cantor-expansion-opt-levels-2026-12-29.md`——9 形：13、0、23、3、1、4、2、10、1；矩阵 r445/批 374；`miscompile_probes` **391/391**；tests **2317**；evidence OK（131/2321/6/2315/2317）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~23:10）B23 success 23；in_progress 13；R22、R28 failure（环境设置步，保留不 rerun）；R14 无独立 run；clean 0/10；B24 10/40 | miscompile 391/391；clippy 0；tests 2317；evidence 131/2321/6/2315/2317；borrow 179；矩阵 129；R-12 11/11 | **CI：B23 success 23；in_progress 13；R22、R28 failure（环境设置步，非测试断言）；failure 保留不 rerun**；全量门未跑 | `b24-r10-cantor-expansion-opt-levels-2026-12-29.md`；`b24r10/` |
+
+## B24-R10（2026-12-29，B24 第十轮 / **10/40 里程碑**；GAP-25/GL-11j 批 374：康托展开 4 O 级）
+- 报告 `b24-r10-cantor-expansion-opt-levels-2026-12-29.md`；探针 `b24r10/`（9 `.man` + README）；新 `miscompile_probes::b24_r10_cantor_expansion_opt_levels`（9 形：13/0/23/3/1/4/2/10/1；4 O 级 stderr 空）。
+- 可用：rank4（f=[6,2,1,1]，c_i 右侧更小计数）；unrank4（av 选 idx 左移删除）；全 24 往返 OK。
+- **10/40 里程碑**：B24 R1–R10（Myers diff、倒排索引、时间轮、Brainfuck、仿射密码、下一个排列、栅栏密码、培根密码、海明码、康托展开）。
+- 矩阵 JSON r445 + MD 批374；行数 129 不变；`miscompile_probes` 390→**391/391**；tests **2317**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B24 10/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B24-R11+）：批 375+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。

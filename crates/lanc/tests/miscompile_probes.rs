@@ -15362,3 +15362,40 @@ fn b24_r9_hamming_code_opt_levels() {
         cases.len()
     );
 }
+
+/// B24-R10（B24 第十轮 / 10/40 里程碑；GAP-25/GL-11j 错编译检测体系化（批 374；康托展开 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b24r10；exit code=返回值低 8 位）：
+/// T1→**13**；T2→**0**；T3→**23**；T4→**3**；T5→**1**；T6→**4**；T7→**2**；T8→**10**；T9→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B24 非 B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b24_r10_cantor_expansion_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b24r10/T1_rank_3142.man", 13),
+        ("b24r10/T2_rank_1234.man", 0),
+        ("b24r10/T3_rank_4321.man", 23),
+        ("b24r10/T4_unrank_13_0.man", 3),
+        ("b24r10/T5_unrank_13_1.man", 1),
+        ("b24r10/T6_unrank_13_2.man", 4),
+        ("b24r10/T7_unrank_13_3.man", 2),
+        ("b24r10/T8_rank_2413.man", 10),
+        ("b24r10/T9_roundtrip.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：康托展开运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B24_BATCH374_CANTOR_EXPANSION cases={} opt_levels=4",
+        cases.len()
+    );
+}

@@ -1,0 +1,69 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn rank4(p: &[i64]) i64 {
+    let f: [i64; 4] = [6i64, 2i64, 1i64, 1i64]
+    let mut r: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < 4i64 {
+        let mut c: i64 = 0i64
+        let mut j: i64 = i + 1i64
+        while j < 4i64 {
+            if p[j as usize] < p[i as usize] {
+                c = c + 1i64
+            }
+            j = j + 1i64
+        }
+        r = r + c * f[i as usize]
+        i = i + 1i64
+    }
+    return r
+}
+fn unrank4(r0: i64) [i64; 4] {
+    let f: [i64; 4] = [6i64, 2i64, 1i64, 1i64]
+    let mut av: [i64; 4] = [1i64, 2i64, 3i64, 4i64]
+    let mut m: i64 = 4i64
+    let mut out: [i64; 4] = [0i64; 4]
+    let mut r: i64 = r0
+    let mut i: i64 = 0i64
+    while i < 4i64 {
+        let fct: i64 = f[i as usize]
+        let idx: i64 = r / fct
+        r = r % fct
+        out[i as usize] = av[idx as usize]
+        let mut k: i64 = idx
+        while k < m - 1i64 {
+            av[k as usize] = av[(k + 1i64) as usize]
+            k = k + 1i64
+        }
+        m = m - 1i64
+        i = i + 1i64
+    }
+    return out
+}
+fn main() i64 {
+    let p1: [i64; 4] = [3i64, 1i64, 4i64, 2i64]
+    let p0: [i64; 4] = [1i64, 2i64, 3i64, 4i64]
+    let p2: [i64; 4] = [4i64, 3i64, 2i64, 1i64]
+    let p3: [i64; 4] = [2i64, 4i64, 1i64, 3i64]
+    let r13: i64 = rank4(&p1)
+    let r0: i64 = rank4(&p0)
+    let r23: i64 = rank4(&p2)
+    let r10: i64 = rank4(&p3)
+    let u: [i64; 4] = unrank4(13i64)
+    let mut ok: i64 = 1i64
+    let mut rr: i64 = 0i64
+    while rr < 24i64 {
+        let uu: [i64; 4] = unrank4(rr)
+        if rank4(&uu) != rr {
+            ok = 0i64
+        }
+        rr = rr + 1i64
+    }
+    let guard: i64 = r13 + r0 + r23 + r10 + u[0usize] + u[1usize] + u[2usize] + u[3usize] + ok
+    if guard < 0i64 {
+        return -1i64
+    }
+    return u[0usize]
+}

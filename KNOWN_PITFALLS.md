@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-742（B24-R10，GAP-25/GL-11j 批 374：康托展开 4 O 级；**B24 10/40 里程碑**）
+- **报告** `docs/l9.5/b24-r10-cantor-expansion-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r10/`（9 `.man` + README）；新 `miscompile_probes::b24_r10_cantor_expansion_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→13；T2→0；T3→23；T4→3；T5→1；T6→4；T7→2；T8→10；T9→1（rank(3,1,4,2)=13；rank(1,2,3,4)=0；rank(4,3,2,1)=23；rank(2,4,1,3)=10；unrank(13)=(3,1,4,2)；24/24 往返 OK）。
+- **可用**：`rank4(p)`：f=[6,2,1,1]；c_i=数右侧比 p[i] 小的个数；r+=c_i*f[i]；`unrank4(r)`：av=[1,2,3,4]、m=4；i=0..3：fct=f[i]、idx=r/fct、r%=fct、out[i]=av[idx]、左移删 av[idx]、m−−；全 24 个 r 做 rank(unrank(r))==r → ok=1。
+- **注意**：仅 n=4（24 排列）；未测 n>4/大数/带重复元素/字典序第 k 个（只测一个 13）；输入写死；exit code 低 8 位。
+- **里程碑**：B24 10/40（B24 R1–R10：Myers diff、倒排索引、时间轮、Brainfuck、仿射密码、下一个排列、栅栏密码、培根密码、海明码、康托展开）。
+- **矩阵**：JSON `summary.r445` + MD `批 374`；行数 129 不变；`miscompile_probes` 390→**391/391**；tests 2316→**2317**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~23:10）**：B23 R1–R13、R15–R21、R23–R25 success 23；R26、R27、R29–R39 in_progress 13；**R22、R28 failure**（windows-latest LLVM/QEMU 设置步；另 3 job success；tests skipped；非测试断言；failure 保留不 rerun）；R14 无独立 run；R40 待跑。
+- **门**：锁旧未回收 → 全量门未跑；B24 clean 0/10（B23 clean 0/40）；不称 clean。
+- **B24 进度**：**B24 10/40**（外部主线 AI 唯一 core writer，D459/D460；**B23 40/40 收口 `a57d379b`、终稿 `b23-final-2026-12-29.md`；B22 40/40 收口 `6303063d`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b24r10/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b24-r10-cantor-expansion-opt-levels-2026-12-29.md`、B24 台账 R10、P-742、21 §978。
+
 ## P-741（B24-R9，GAP-25/GL-11j 批 373：海明码 Hamming(7,4) 4 O 级；B24 9/40）
 - **报告** `docs/l9.5/b24-r9-hamming-code-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r9/`（9 `.man` + README）；新 `miscompile_probes::b24_r9_hamming_code_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→51；T2→0；T3→1；T4→0；T5→5；T6→51；T7→11；T8→0；T9→1（数据 1011：p1=0,p2=1,p4=0；码字 0110011=51；无错校验子 0；翻第 5 位校验子 5；纠正后 51；解码 11；detected=1）。

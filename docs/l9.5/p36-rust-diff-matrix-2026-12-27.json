@@ -1866,6 +1866,10 @@
     "r444": [
       "**B24-R9（R444；GAP-25/GL-11j 批 373：海明码 Hamming(7,4)（偶校验 p1/p2/p4/编码 7 位/校验子/单比特纠错/解码））**：T1→**51**；T2→**0**；T3→**1**；T4→**0**；T5→**5**；T6→**51**；T7→**11**；T8→**0**；T9→**1**（9 形×4 O 级、stderr 空）；记录：syn(c) 三校验+s1+2s2+4s4、val(c) c1 MSB、d=1011 → 码字 51、flip c5 → syn=5 → 纠回、解码 11、无错 syn=0、detected=1 可用",
       "新 `miscompile_probes::b24_r9_hamming_code_opt_levels`；`miscompile_probes` 389→**390/390**；探针 `b24r9/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2315→**2316**；矩阵 129 行不变"
+    ],
+    "r445": [
+      "**B24-R10（R445；GAP-25/GL-11j 批 374：康托展开 / 逆康托展开（4 元排列 rank 0..23；阶乘系数；选未用第 idx 个；全 24 往返））**：T1→**13**；T2→**0**；T3→**23**；T4→**3**；T5→**1**；T6→**4**；T7→**2**；T8→**10**；T9→**1**（9 形×4 O 级、stderr 空）；记录：rank4（f=[6,2,1,1]、c_i 右侧更小计数）、unrank4（av 选 idx 左移删除）、全 24 往返 OK；**B24 10/40 里程碑**",
+      "新 `miscompile_probes::b24_r10_cantor_expansion_opt_levels`；`miscompile_probes` 390→**391/391**；探针 `b24r10/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2316→**2317**；矩阵 129 行不变"
     ]
   },
   "rows": [
