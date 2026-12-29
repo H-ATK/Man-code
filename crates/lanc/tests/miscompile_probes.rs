@@ -17855,3 +17855,37 @@ fn b25_r40_thue_morse_opt_levels() {
     }
     println!("B25_BATCH444_THUE_MORSE cases={} opt_levels=4", cases.len());
 }
+
+/// B26-R1（B26 第一轮；GAP-25/GL-11j 错编译检测体系化（批 445；德兰诺伊数 4 O 级（B26 开批）））：
+/// 9 形状×4 O 级。stderr 空（归档 b26r1；exit code=返回值低 8 位）：
+/// T1→**63**；T2→**147**；T3→**29**；T4→**255**；T5→**1**；T6→**35**；T7→**173**；T8→**13**；T9→**121**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B26 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b26_r1_delannoy_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b26r1/T1_D3_3.man", 63),
+        ("b26r1/T2_D5_5.man", 147),
+        ("b26r1/T3_D6_6.man", 29),
+        ("b26r1/T4_D7_7.man", 255),
+        ("b26r1/T5_D8_8.man", 1),
+        ("b26r1/T6_D9_9.man", 35),
+        ("b26r1/T7_D10_10.man", 173),
+        ("b26r1/T8_D10_5.man", 13),
+        ("b26r1/T9_odd_0_10.man", 121),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：德兰诺伊数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B26_BATCH445_DELANNOY cases={} opt_levels=4", cases.len());
+}

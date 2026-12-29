@@ -1,0 +1,16 @@
+# 主线 40 轮台账 —— B26（2026-12-30 起；b25-takeover 唯一 core writer 连续制；B25 40/40 收口后不停直接开 B26）
+
+> B26 R1–R40（GL-11j/GAP-25 批 445 起）；**B25 40/40 收口 `2600d518`（终稿 `b25-final-2026-12-30.md`；tests 2387；miscompile 461/461；探针 200 目录/1800 `.man`；矩阵 r515）**；B24 40/40 收口 `17a52a76`（终稿 `b24-final-2026-12-30.md`）；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；B21 40/40 收口 `a4bbe524`；B20 40/40 收口 `c933bed3`（D452）；B19 40/40 收口 `910f778f`；B18 40/40 收口 `4e70c0ec`；B17 40/40 收口 `cfc68bc3`；B16 6/40（暂停时）；B15/B14/B13 40/40；B9 clean 36/40 不变；**B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批，直至用户明确叫停/真阻塞/需用户决策**。当前值只认 `status/manifest.json` + `HANDOFF.md`。**不改 19/B17–B25 已收口历史**。
+> 台账双写：本文件 + 同内容备份 `docs/l9.5/mainline-40-rounds-2026-12-30-b26.backup.md`（每轮同写）+ 仓外 `Man本地文件\b26-work\ledger-backup.md`（防丢失）。
+| 轮次 | 日期 | 主题/结论 | 计数（tests / miscompile / evidence / 门/CI） | 报告/探针 |
+|---|---|---|---|---|
+
+| B26-R1 | 2026-12-30 | **GAP-25/GL-11j 批 445：德兰诺伊数 4 O 级（B26 开批）**：`b26-r1-delannoy-opt-levels-2026-12-30.md`——9 形：63、147、29、255、1、35、173、13、121；矩阵 r516/批 445；`miscompile_probes` **462/462**；tests **2388**；evidence OK（131/2392/6/2386/2388）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~05:50）B25 success 39（R1–R39）；R40 queued（run 52620262547；4 job in_progress）；failure 0；clean 0/1；B26 1/40 | miscompile 462/462；clippy 0；tests 2388；evidence 131/2392/6/2386/2388；borrow 179；矩阵 129；R-12 11/11 | **CI（~05:50）：B25 success 39（R1–R39）；R40 queued（run 52620262547；4 job in_progress）；failure 0**；全量门未跑 | `b26-r1-delannoy-opt-levels-2026-12-30.md`；`b26r1/` |
+
+## B26-R1（2026-12-30，B26 第一轮；GAP-25/GL-11j 批 445：德兰诺伊数 4 O 级（B26 开批））
+- 报告 `b26-r1-delannoy-opt-levels-2026-12-30.md`；探针 `b26r1/`（9 `.man` + README）；新 `miscompile_probes::b26_r1_delannoy_opt_levels`（9 形：63/147/29/255/1/35/173/13/121；4 O 级，逐次 stderr 空）。
+- 可用：D(m,n) 为 (0,0)→(m,n) 走 (1,0)/(0,1)/(1,1) 的路径数；D(0,n)=D(m,0)=1；中心 D(0..10,0..10)=1,3,13,63,321,1683,8989,48639,265729,1462563,8097453；mod 256：D3,3=63、D5,5=147、D6,6=29、D7,7=255、D8,8=1、D9,9=35、D10,10=173；D10,5=36365→13；D(0..10,0..10) 中奇数 121 个；Σj D(10,j)→155；D(20,20) mod 256=65；D(25,25) mod 256=99。
+- 矩阵 JSON r516 + MD 批445；行数 129 不变；`miscompile_probes` 461→**462/462**；tests **2388**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~05:50）**：B25 success 39（R1–R39）；R40 queued（run 52620262547；4 job 已 in_progress）；failure 0；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B26 1/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B26-R2+）：批 446+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。
