@@ -1,0 +1,71 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn las_run(term: i64, mode: i64, digit: i64) i64 {
+    let mut a: [i64; 128] = [0i64; 128]
+    let mut b: [i64; 128] = [0i64; 128]
+    a[0] = 1i64
+    let mut len: i64 = 1i64
+    let mut t: i64 = 1i64
+    while t < term {
+        let mut blen: i64 = 0i64
+        let mut i: i64 = 0i64
+        while i < len {
+            let d: i64 = a[i as usize]
+            let mut j: i64 = i
+            while j < len && a[j as usize] == d {
+                j = j + 1i64
+            }
+            let cnt: i64 = j - i
+            b[blen as usize] = cnt
+            b[(blen + 1i64) as usize] = d
+            blen = blen + 2i64
+            i = j
+        }
+        let mut k: i64 = 0i64
+        while k < blen {
+            a[k as usize] = b[k as usize]
+            k = k + 1i64
+        }
+        len = blen
+        t = t + 1i64
+    }
+    if mode == 0i64 {
+        return len
+    }
+    if mode == 1i64 {
+        let mut cnt: i64 = 0i64
+        let mut i: i64 = 0i64
+        while i < len {
+            if a[i as usize] == digit {
+                cnt = cnt + 1i64
+            }
+            i = i + 1i64
+        }
+        return cnt
+    }
+    let mut sm: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < len {
+        sm = sm + a[i as usize]
+        i = i + 1i64
+    }
+    return sm % 256i64
+}
+fn main() i64 {
+    let v1: i64 = las_run(8i64, 0i64, 0i64)
+    let v2: i64 = las_run(10i64, 0i64, 0i64)
+    let v3: i64 = las_run(12i64, 0i64, 0i64)
+    let v4: i64 = las_run(14i64, 0i64, 0i64)
+    let v5: i64 = las_run(10i64, 1i64, 1i64)
+    let v6: i64 = las_run(12i64, 1i64, 2i64)
+    let v7: i64 = las_run(14i64, 1i64, 3i64)
+    let v8: i64 = las_run(10i64, 2i64, 0i64)
+    let v9: i64 = las_run(12i64, 2i64, 0i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v3
+}

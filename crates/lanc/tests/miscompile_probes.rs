@@ -17716,3 +17716,40 @@ fn b25_r36_recaman_opt_levels() {
     }
     println!("B25_BATCH440_RECAMAN cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R37（B25 第三十七轮；GAP-25/GL-11j 错编译检测体系化（批 441；外观数列 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r37；exit code=返回值低 8 位）：
+/// T1→**10**；T2→**20**；T3→**34**；T4→**62**；T5→**12**；T6→**10**；T7→**11**；T8→**32**；T9→**56**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r37_look_and_say_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r37/T1_len_8.man", 10),
+        ("b25r37/T2_len_10.man", 20),
+        ("b25r37/T3_len_12.man", 34),
+        ("b25r37/T4_len_14.man", 62),
+        ("b25r37/T5_count1_10.man", 12),
+        ("b25r37/T6_count2_12.man", 10),
+        ("b25r37/T7_count3_14.man", 11),
+        ("b25r37/T8_sum_10.man", 32),
+        ("b25r37/T9_sum_12.man", 56),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：外观数列运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B25_BATCH441_LOOK_AND_SAY cases={} opt_levels=4",
+        cases.len()
+    );
+}
