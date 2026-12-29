@@ -17235,3 +17235,38 @@ fn b25_r22_turing_opt_levels() {
     }
     println!("B25_BATCH426_TURING cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R23（B25 第二十三轮；GAP-25/GL-11j 错编译检测体系化（批 427；七段数码管 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r23；exit code=返回值低 8 位）：
+/// T1→**49**；T2→**20**；T3→**28**；T4→**14**；T5→**3**；T6→**7**；T7→**2**；T8→**5**；T9→**28**。
+/// 备注：首次批量跑 T2 的 -O2 曾一次返回 1；重跑 48/48=20 且本测试通过；见 README/P-795。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r23_seven_seg_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r23/T1_seg_sum_0_9.man", 49),
+        ("b25r23/T2_seg_2024.man", 20),
+        ("b25r23/T3_seg_8888.man", 28),
+        ("b25r23/T4_seg_1977.man", 14),
+        ("b25r23/T5_count_6seg.man", 3),
+        ("b25r23/T6_max_seg.man", 7),
+        ("b25r23/T7_min_seg.man", 2),
+        ("b25r23/T8_trans_1_2.man", 5),
+        ("b25r23/T9_trans_total_0_8.man", 28),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：七段数码管运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH427_SEVEN_SEG cases={} opt_levels=4", cases.len());
+}

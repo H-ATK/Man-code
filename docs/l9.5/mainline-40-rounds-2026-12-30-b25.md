@@ -210,3 +210,13 @@
 - CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B25 22/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B25-R23+）：批 427+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
+| B25-R23 | 2026-12-30 | **GAP-25/GL-11j 批 427：七段数码管 4 O 级**：`b25-r23-seven-seg-opt-levels-2026-12-30.md`——9 形：49、20、28、14、3、7、2、5、28；矩阵 r498/批 427；`miscompile_probes` **444/444**；tests **2370**；evidence OK（131/2374/6/2368/2370）；行 129 不变；clippy 0；contract-bi PASS；CI 里程碑（~01:40）B24 success 18；failure 2（R6/R7 设置步，保留不 rerun）；in_progress 15；queued 5；clean 0/23；B25 23/40；**瞬态：T2 -O2 首次=1，重跑 48/48=20、cargo 测试通过（P-795；第 2 次单 O 级偶发 1）** | miscompile 444/444；clippy 0；tests 2370；evidence 131/2374/6/2368/2370；borrow 179；矩阵 129；R-12 11/11 | **CI（~01:40）：B24 success 18；failure 2（R6/R7 设置步，非测试断言）；in_progress 15；queued 5**；全量门未跑 | `b25-r23-seven-seg-opt-levels-2026-12-30.md`；`b25r23/` |
+
+## B25-R23（2026-12-30，B25 第二十三轮；GAP-25/GL-11j 批 427：七段数码管 4 O 级）
+- 报告 `b25-r23-seven-seg-opt-levels-2026-12-30.md`；探针 `b25r23/`（9 `.man` + README）；新 `miscompile_probes::b25_r23_seven_seg_opt_levels`（9 形：49/20/28/14/3/7/2/5/28；4 O 级 stderr 空）。
+- 可用：7 段掩码 ms=[63,6,91,79,102,109,125,7,127,111]；pc/dseg/segsum/trans；seg(0..9)=[6,2,5,5,4,5,6,3,7,6]；seg(2024)=20、8888=28、1977=14；6 段数字 3；max 7、min 2；trans(1,2)=5；Σtrans(0..8)=28。
+- **瞬态（第 2 次）**：T2_seg_2024 -O2 首次=1（其余 20，stderr 空）；重跑 -O0/-O2/-O3/-Os 各 12 次=48/48=20；cargo 定向 4 O 级通过；第 1 次为 R12 T8_pell_x_12 -O0（12/12 未复现）；未定位；疑环境瞬态；不新开 IR/P0；不称 clean；记 P-795；若复现报 Lead。
+- 矩阵 JSON r498 + MD 批427；行数 129 不变；`miscompile_probes` 443→**444/444**；tests **2370**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B25 23/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B25-R24+）：批 428+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。

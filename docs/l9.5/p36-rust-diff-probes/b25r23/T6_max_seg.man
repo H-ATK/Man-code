@@ -1,0 +1,68 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn pc(x: i64) i64 {
+    let mut v: i64 = x
+    let mut c: i64 = 0i64
+    while v > 0i64 {
+        if v % 2i64 == 1i64 {
+            c = c + 1i64
+        }
+        v = v / 2i64
+    }
+    return c
+}
+fn dseg(d: i64) i64 {
+    let ms: [i64; 10] = [63i64, 6i64, 91i64, 79i64, 102i64, 109i64, 125i64, 7i64, 127i64, 111i64]
+    return pc(ms[d as usize])
+}
+fn trans(a: i64, b: i64) i64 {
+    let ms: [i64; 10] = [63i64, 6i64, 91i64, 79i64, 102i64, 109i64, 125i64, 7i64, 127i64, 111i64]
+    return pc(ms[a as usize] ^ ms[b as usize])
+}
+fn segsum(n0: i64) i64 {
+    let mut n: i64 = n0
+    let mut s: i64 = 0i64
+    while n > 0i64 {
+        s = s + dseg(n % 10i64)
+        n = n / 10i64
+    }
+    return s
+}
+fn main() i64 {
+    let mut sum09: i64 = 0i64
+    let mut six: i64 = 0i64
+    let mut mx: i64 = 0i64
+    let mut mn: i64 = 99i64
+    let mut d: i64 = 0i64
+    while d <= 9i64 {
+        let sg: i64 = dseg(d)
+        sum09 = sum09 + sg
+        if sg == 6i64 {
+            six = six + 1i64
+        }
+        if sg > mx {
+            mx = sg
+        }
+        if sg < mn {
+            mn = sg
+        }
+        d = d + 1i64
+    }
+    let mut tt: i64 = 0i64
+    d = 0i64
+    while d < 9i64 {
+        tt = tt + trans(d, d + 1i64)
+        d = d + 1i64
+    }
+    let s2024: i64 = segsum(2024i64)
+    let s8888: i64 = segsum(8888i64)
+    let s1977: i64 = segsum(1977i64)
+    let t12: i64 = trans(1i64, 2i64)
+    let guard: i64 = sum09 + s2024 + s8888 + s1977 + six + mx + mn + t12 + tt
+    if guard < 0i64 {
+        return -1i64
+    }
+    return mx
+}

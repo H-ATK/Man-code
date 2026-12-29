@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-795（B25-R23，GAP-25/GL-11j 批 427：七段数码管 4 O 级；B25 23/40；**第 2 次「单 O 级偶发 1」瞬态**）
+- **报告** `docs/l9.5/b25-r23-seven-seg-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r23/`（9 `.man` + README）；新 `miscompile_probes::b25_r23_seven_seg_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→49；T2→20；T3→28；T4→14；T5→3；T6→7；T7→2；T8→5；T9→28（Σseg(0..9)=49；seg(2024)=20；8888=28；1977=14；6 段数字 3 个；max 7；min 2；trans(1,2)=5；Σtrans(0..8)=28）。
+- **可用**：7 段掩码 ms=[63,6,91,79,102,109,125,7,127,111]（a=1,b=2,c=4,d=8,e=16,f=32,g=64）；pc(x) 数 1 位；dseg(d)=pc(ms[d])；segsum(n) 逐位 n%10；trans(a,b)=pc(ms[a]^ms[b])；seg(0..9) 位数 [6,2,5,5,4,5,6,3,7,6]。
+- **瞬态（第 2 次「单个 O 级偶发 1」；如实记；不称 clean）**：首次批量跑 **T2_seg_2024 的 -O2 一次返回 1**（其余 20；stderr 空）；随后该探针 -O0/-O2/-O3/-Os 各重跑 12 次 = **48/48 = 20**；定向 cargo 测试 4 O 级通过。第 1 次为 **B25-R12 T8_pell_x_12 的 -O0 一次 1**（后 12/12=7 未复现）。未定位原因（疑环境/临时目录瞬态，非确定性差异）；不新开 IR/P0；若再复现报 Lead。
+- **注意**：仅十进制数字/上述 n 值；未测十六进制/负号/小数点/驱动电路；不证明编码；输入写死；exit code 低 8 位（≤49）。
+- **矩阵**：JSON `summary.r498` + MD `批 427`；行数 129 不变；`miscompile_probes` 443→**444/444**；tests 2369→**2370**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R23 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/23（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 23/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r23/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r23-seven-seg-opt-levels-2026-12-30.md`、B25 台账 R23、P-795、21 §1031。
+
 ## P-794（B25-R22，GAP-25/GL-11j 批 426：图灵机 BB(3) 4 O 级；B25 22/40）
 - **报告** `docs/l9.5/b25-r22-turing-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r22/`（9 `.man` + README）；新 `miscompile_probes::b25_r22_turing_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→14；T2→6；T3→1；T4→2；T5→3；T6→4；T7→4；T8→2；T9→4（steps=14、ones=6、终头偏移=2、maxoff=4；ones t1/t3/t4/t6/t10=1/2/3/4/4）。

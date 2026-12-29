@@ -2078,6 +2078,10 @@
     "r497": [
       "**B25-R22（R497；GAP-25/GL-11j 批 426：图灵机（3 状态 2 符号 Busy Beaver 冠军机；tape[61] 中央起；转移表 ws/mvs/nsts；步数/1 个数/头偏移/最大偏移））**：T1→**14**；T2→**6**；T3→**1**；T4→**2**；T5→**3**；T6→**4**；T7→**4**；T8→**2**；T9→**4**（9 形×4 O 级、stderr 空）；记录：BB(3) 冠军机 ws=[1,1,0,1,1,1]、mvs=[1,1,1,1,−1,−1]、nsts=[1,3,2,1,2,0]、steps=14、ones=6、终头偏移 2、maxoff 4、ones t1/t3/t4/t6/t10=1/2/3/4/4 可用",
       "新 `miscompile_probes::b25_r22_turing_opt_levels`；`miscompile_probes` 442→**443/443**；探针 `b25r22/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2368→**2369**；矩阵 129 行不变"
+    ],
+    "r498": [
+      "**B25-R23（R498；GAP-25/GL-11j 批 427：七段数码管（7-segment masks：0..9 的 a..g 位掩码；popcount；n 的段数和；6 段数字个数；段切换 XOR popcount））**：T1→**49**；T2→**20**；T3→**28**；T4→**14**；T5→**3**；T6→**7**；T7→**2**；T8→**5**；T9→**28**（9 形×4 O 级、stderr 空）；记录：7 段掩码 ms=[63,6,91,79,102,109,125,7,127,111]、pc/dseg/segsum/trans、seg(0..9)=[6,2,5,5,4,5,6,3,7,6]、seg(2024)=20、8888=28、1977=14、6 段数字 3、max 7、min 2、trans(1,2)=5、Σtrans(0..8)=28 可用；瞬态：T2 -O2 首次=1、重跑 48/48=20（P-795）",
+      "新 `miscompile_probes::b25_r23_seven_seg_opt_levels`；`miscompile_probes` 443→**444/444**；探针 `b25r23/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2369→**2370**；矩阵 129 行不变"
     ]
   },
   "rows": [
