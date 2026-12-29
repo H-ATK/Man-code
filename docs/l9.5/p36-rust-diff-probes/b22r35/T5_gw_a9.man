@@ -1,0 +1,64 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let ops: [i64; 12] = [1i64, 1i64, 2i64, 1i64, 3i64, 3i64, 2i64, 1i64, 4i64, 4i64, 3i64, 3i64]
+    let mut h: [i64; 78] = [0i64; 78]
+    let mut r: i64 = 0i64
+    let mut wa: i64 = 0i64
+    let mut wr: i64 = 0i64
+    let mut ww: i64 = 0i64
+    let mut gr: i64 = 0i64
+    let mut gw: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < 12i64 {
+        let o: i64 = ops[i as usize]
+        if o == 1i64 {
+            if wa == 0i64 && ww == 0i64 {
+                r = r + 1i64
+                gr = gr + 1i64
+            } else {
+                wr = wr + 1i64
+            }
+        } else if o == 2i64 {
+            if wa == 0i64 && r == 0i64 {
+                wa = 1i64
+                gw = gw + 1i64
+            } else {
+                ww = ww + 1i64
+            }
+        } else if o == 3i64 {
+            if r > 0i64 {
+                r = r - 1i64
+            }
+            if r == 0i64 && wa == 0i64 && ww > 0i64 {
+                ww = ww - 1i64
+                wa = 1i64
+                gw = gw + 1i64
+            }
+        } else {
+            if wa == 1i64 {
+                wa = 0i64
+                if ww > 0i64 {
+                    ww = ww - 1i64
+                    wa = 1i64
+                    gw = gw + 1i64
+                } else if wr > 0i64 {
+                    r = wr
+                    gr = gr + r
+                    wr = 0i64
+                }
+            }
+        }
+        let b: i64 = (i + 1i64) * 6i64
+        h[b as usize] = r
+        h[(b + 1i64) as usize] = wa
+        h[(b + 2i64) as usize] = wr
+        h[(b + 3i64) as usize] = ww
+        h[(b + 4i64) as usize] = gr
+        h[(b + 5i64) as usize] = gw
+        i = i + 1i64
+    }
+    return h[59usize]
+}

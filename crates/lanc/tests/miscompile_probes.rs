@@ -13384,3 +13384,40 @@ fn b22_r34_feistel_opt_levels() {
     }
     println!("B22_BATCH318_FEISTEL cases={} opt_levels=4", cases.len());
 }
+
+/// B22-R35（B22 第三十五轮；GAP-25/GL-11j 错编译检测体系化（批 319；读者-写者读写锁 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r35；exit code=返回值低 8 位）：
+/// T1→**2**；T2→**1**；T3→**1**；T4→**1**；T5→**2**；T6→**1**；T7→**2**；T8→**2**；T9→**6**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r35_reader_writer_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r35/T1_readers_a2.man", 2),
+        ("b22r35/T2_ww_a3.man", 1),
+        ("b22r35/T3_wr_a4.man", 1),
+        ("b22r35/T4_wa_a6.man", 1),
+        ("b22r35/T5_gw_a9.man", 2),
+        ("b22r35/T6_ww_a8.man", 1),
+        ("b22r35/T7_wr_a8.man", 2),
+        ("b22r35/T8_readers_a10.man", 2),
+        ("b22r35/T9_total_grants.man", 6),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：读者-写者运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B22_BATCH319_READER_WRITER cases={} opt_levels=4",
+        cases.len()
+    );
+}
