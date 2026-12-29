@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-655（B22-R3，GAP-25/GL-11j 批 287：语义化版本比较 semver 4 O 级；B22 3/40）
+- **报告** `docs/l9.5/b22-r3-semver-compare-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r3/`（9 `.man` + README）；新 `miscompile_probes::b22_r3_semver_compare_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→0；T2→2；T3→1；T4→0；T5→2；T6→0；T7→0；T8→2；T9→10。
+- **可用**：**`fn parse(s: &str) [i64; 4]` 数组返回可用**（`return parts`）；`fn cmp(a: &str, b: &str) i64`；逐字符解析 major/minor/patch（遇 '.' 切段、累加 `(ch as i64)-48`）、`-` 后收预发布串；`string_eq(pre, string_from("alpha"))`；pre 空=4（release）> rc=3 > beta=2 > alpha=1；**Man 函数返回类型不能写 `->`**（`fn f() T {`）。
+- **注意**：仅单标识符预发布（alpha/beta/rc/其他=0）；未测 build metadata / 多段 prerelease / 排序稳定性；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r358` + MD `批 287`；行数 129 不变；`miscompile_probes` 303→**304/304**；tests 2229→**2230**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（13:21）R1–R28、R30 success（29）；R29、R31–R39 in_progress（10）；未见 failure；R40 新 run 待跑；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/3（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 3/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r3/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r3-semver-compare-opt-levels-2026-12-29.md`、B22 台账 R3、P-655、21 §891。
+
 ## P-654（B22-R2，GAP-25/GL-11j 批 286：Markdown 行内解析 4 O 级；B22 2/40）
 - **报告** `docs/l9.5/b22-r2-markdown-inline-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r2/`（9 `.man` + README）；新 `miscompile_probes::b22_r2_markdown_inline_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→5；T3→2；T4→2；T5→5；T6→2；T7→3；T8→2；T9→3。

@@ -1,0 +1,61 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn parse(s: &str) [i64; 4] {
+    let mut t: String = string_from(s)
+    let mut parts: [i64; 4] = [0i64, 0i64, 0i64, 4i64]
+    let mut idx: i64 = 0i64
+    let mut cur: i64 = 0i64
+    let mut in_pre: i64 = 0i64
+    let mut pre: String = string_from("")
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        if ch == '.' {
+            if idx < 3i64 {
+                parts[idx as usize] = cur
+                cur = 0i64
+                idx = idx + 1i64
+            }
+        } else if ch == '-' {
+            in_pre = 1i64
+        } else if in_pre == 1i64 {
+            string_push_char(pre, ch)
+        } else if ch >= '0' && ch <= '9' {
+            cur = cur * 10i64 + ((ch as i64) - 48i64)
+        }
+    }
+    if idx < 3i64 {
+        parts[idx as usize] = cur
+    }
+    if in_pre == 1i64 {
+        if string_eq(pre, string_from("alpha")) {
+            parts[3] = 1i64
+        } else if string_eq(pre, string_from("beta")) {
+            parts[3] = 2i64
+        } else if string_eq(pre, string_from("rc")) {
+            parts[3] = 3i64
+        } else {
+            parts[3] = 0i64
+        }
+    }
+    return parts
+}
+fn cmp(a: &str, b: &str) i64 {
+    let pa: [i64; 4] = parse(a)
+    let pb: [i64; 4] = parse(b)
+    let mut i: usize = 0usize
+    while i < 4usize {
+        if pa[i] < pb[i] {
+            return -1i64
+        }
+        if pa[i] > pb[i] {
+            return 1i64
+        }
+        i = i + 1usize
+    }
+    return 0i64
+}
+fn main() i64 {
+    return cmp("1.0.0-alpha", "1.0.0-beta") + 1i64
+}

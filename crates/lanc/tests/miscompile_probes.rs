@@ -12257,3 +12257,40 @@ fn b22_r2_markdown_inline_opt_levels() {
         cases.len()
     );
 }
+
+/// B22-R3（B22 第三轮；GAP-25/GL-11j 错编译检测体系化（批 287；语义化版本比较 semver 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r3；exit code=返回值低 8 位）：
+/// T1→**0**；T2→**2**；T3→**1**；T4→**0**；T5→**2**；T6→**0**；T7→**0**；T8→**2**；T9→**10**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r3_semver_compare_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r3/T1_cmp_major.man", 0),
+        ("b22r3/T2_cmp_minor_numeric.man", 2),
+        ("b22r3/T3_cmp_equal.man", 1),
+        ("b22r3/T4_cmp_zero.man", 0),
+        ("b22r3/T5_cmp_patch.man", 2),
+        ("b22r3/T6_pre_lt_release.man", 0),
+        ("b22r3/T7_pre_order.man", 0),
+        ("b22r3/T8_pre_gt.man", 2),
+        ("b22r3/T9_max_minor.man", 10),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：semver 比较运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B22_BATCH287_SEMVER_COMPARE cases={} opt_levels=4",
+        cases.len()
+    );
+}
