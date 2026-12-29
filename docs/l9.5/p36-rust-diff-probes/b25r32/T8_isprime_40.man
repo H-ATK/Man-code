@@ -1,0 +1,44 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn poly(n: i64) i64 {
+    return n * n + n + 41i64
+}
+fn is_prime(x: i64) i64 {
+    if x < 2i64 {
+        return 0i64
+    }
+    if x % 2i64 == 0i64 {
+        if x == 2i64 {
+            return 1i64
+        }
+        return 0i64
+    }
+    let mut i: i64 = 3i64
+    while i * i <= x {
+        if x % i == 0i64 {
+            return 0i64
+        }
+        i = i + 2i64
+    }
+    return 1i64
+}
+fn main() i64 {
+    let mut cnt: i64 = 0i64
+    let mut n: i64 = 0i64
+    while n <= 39i64 {
+        cnt = cnt + is_prime(poly(n))
+        n = n + 1i64
+    }
+    let p20: i64 = poly(20i64) % 256i64
+    let p30: i64 = poly(30i64) % 256i64
+    let p40: i64 = poly(40i64) % 256i64
+    let ip40: i64 = is_prime(poly(40i64))
+    let ip41: i64 = is_prime(poly(41i64))
+    let guard: i64 = cnt + p20 + p30 + p40 + ip40 + ip41 + poly(0i64) + poly(1i64) + poly(10i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return ip40
+}

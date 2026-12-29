@@ -292,3 +292,13 @@
 - CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B25 31/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B25-R32+）：批 436+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
+| B25-R32 | 2026-12-30 | **GAP-25/GL-11j 批 436：欧拉多项式 n²+n+41 4 O 级**：`b25-r32-euler-poly-opt-levels-2026-12-30.md`——9 形：41、43、151、205、203、145、40、0、0（461→205、971→203、1681→145）；矩阵 r507/批 436；`miscompile_probes` **453/453**；tests **2379**；evidence OK（131/2383/6/2377/2379）；行 129 不变；clippy 0；contract-bi PASS；CI 里程碑（~01:40）B24 success 18；failure 2（R6/R7 设置步，保留不 rerun）；in_progress 15；queued 5；clean 0/32；B25 32/40；**瞬态第 3 次：T1 -O0 首次=1，重跑 48/48=41、cargo 通过；同轮 lld-link permission denied 首跑、重试过；更正前两次“stderr 空”系脚本误记（P-804）** | miscompile 453/453；clippy 0；tests 2379；evidence 131/2383/6/2377/2379；borrow 179；矩阵 129；R-12 11/11 | **CI（~01:40）：B24 success 18；failure 2（R6/R7 设置步，非测试断言）；in_progress 15；queued 5**；全量门未跑 | `b25-r32-euler-poly-opt-levels-2026-12-30.md`；`b25r32/` |
+
+## B25-R32（2026-12-30，B25 第三十二轮；GAP-25/GL-11j 批 436：欧拉多项式 n²+n+41 4 O 级）
+- 报告 `b25-r32-euler-poly-opt-levels-2026-12-30.md`；探针 `b25r32/`（9 `.man` + README）；新 `miscompile_probes::b25_r32_euler_poly_opt_levels`（9 形：41/43/151/205/203/145/40/0/0；4 O 级）。
+- 可用：poly(n)=n·n+n+41；is_prime 试除；n=0..39 全素=40；p(40)=1681=41² 合；p(41)=1763=41·43 合；p(20)=461→205、p(30)=971→203、p(40)=1681→145、p(39)=1601→65；p(42)=1847 素。
+- **瞬态第 3 次 + 更正**：T1_p_0 -O0 首次=1；重跑 48/48=41、cargo 通过；同轮定向测试首跑 lld-link permission denied（Temp\lanc-32256\a.out），重试通过；**更正**：前两次（R12、R23）探针脚本只打印最后一个 O 级的 stderr → “stderr 空”系误记；推断三次同属环境瞬态（杀软/并发锁 exe；conformance.rs 已记）；后续脚本逐次记 stderr；不新开 IR/P0；不称 clean；记 P-804；建议 Lead 关注。
+- 矩阵 JSON r507 + MD 批436；行数 129 不变；`miscompile_probes` 452→**453/453**；tests **2379**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B25 32/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B25-R33+）：批 437+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。

@@ -17545,3 +17545,38 @@ fn b25_r31_lucky_opt_levels() {
     }
     println!("B25_BATCH435_LUCKY cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R32（B25 第三十二轮；GAP-25/GL-11j 错编译检测体系化（批 436；欧拉多项式 n²+n+41 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r32；exit code=返回值低 8 位；461→205、971→203、1681→145）：
+/// T1→**41**；T2→**43**；T3→**151**；T4→**205**；T5→**203**；T6→**145**；T7→**40**；T8→**0**；T9→**0**。
+/// 备注：首次批量跑 T1 的 -O0 曾一次返回 1；重跑 48/48=41 且本测试通过；见 README/P-804（第 3 次瞬态）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r32_euler_poly_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r32/T1_p_0.man", 41),
+        ("b25r32/T2_p_1.man", 43),
+        ("b25r32/T3_p_10.man", 151),
+        ("b25r32/T4_p_20_mod256.man", 205),
+        ("b25r32/T5_p_30_mod256.man", 203),
+        ("b25r32/T6_p_40_mod256.man", 145),
+        ("b25r32/T7_count_primes_0_39.man", 40),
+        ("b25r32/T8_isprime_40.man", 0),
+        ("b25r32/T9_isprime_41.man", 0),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：欧拉多项式运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH436_EULER_POLY cases={} opt_levels=4", cases.len());
+}

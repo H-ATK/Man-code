@@ -1603,6 +1603,19 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-804（B25-R32，GAP-25/GL-11j 批 436：欧拉多项式 n²+n+41 4 O 级；B25 32/40；**第 3 次「单 O 级偶发 1」+ 更正 + lld-link 首跑**）
+- **报告** `docs/l9.5/b25-r32-euler-poly-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r32/`（9 `.man` + README）；新 `miscompile_probes::b25_r32_euler_poly_opt_levels`。
+- **实测（9 形×4 O 级；461→205、971→203、1681→145）**：T1→41；T2→43；T3→151；T4→205；T5→203；T6→145；T7→40；T8→0；T9→0（p(0)=41、p(1)=43、p(10)=151、p(20)=461→205、p(30)=971→203、p(40)=1681→145；n=0..39 素数计数 40；p(40)=1681=41² 合；p(41)=1763=41·43 合）。
+- **可用**：`poly(n)=n·n+n+41`；`is_prime(x)` 试除（x<2→0；偶→x==2；i=3 至 i²≤x）；p(42)=1847 素；p(39)=1601→65。
+- **瞬态第 3 次（如实记；不称 clean）**：首次批量跑 **T1_p_0 的 -O0 一次返回 1**（其余 41）；随后该探针 `-O0/-O2/-O3/-Os` 各重跑 12 次 = **48/48 = 41**；定向 cargo 测试通过。**同轮**定向测试**首跑**遇 `lld-link: error: failed to write output 'C:\Users\...\Temp\lanc-32256\a.out': permission denied`（`conformance.rs` 已记「已知环境 flake：杀软/并发会锁住刚生成的 exe，lld-link 报 permission denied」）；重试第 2 次通过（1 passed，28.1s）。
+- **更正（重要）**：前两次偶发 1（B25-R12 T8_pell_x_12 -O0 一次 1；B25-R23 T2_seg_2024 -O2 一次 1）当时探针脚本仅打印**最后一个 O 级**的 stderr（变量被覆盖）→ “stderr 空”是误记，无法确认该次 stderr；结合本轮 lld-link permission denied 与 conformance.rs 记载，**推断三次「1」同属环境瞬态（杀软/并发锁新 exe；lanc --run 失败路径以 ExitCode::FAILURE=1 返回）**，非确定性代码生成差异；**后续探针脚本改为逐次记录每次运行的 stderr**；第 3 次出现，**建议 Lead 关注是否需排查 `--run` 瞬态（不新开 IR/P0）**。
+- **注意**：仅 n≤41 计数与所列 n；试除至 √x；不证明素数生成定理；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r507` + MD `批 436`；行数 129 不变；`miscompile_probes` 452→**453/453**；tests 2378→**2379**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R32 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/32（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 32/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r32/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r32-euler-poly-opt-levels-2026-12-30.md`、B25 台账 R32、P-804、21 §1040。
+
 ## P-803（B25-R31，GAP-25/GL-11j 批 435：幸运数筛 4 O 级；B25 31/40）
 - **报告** `docs/l9.5/b25-r31-lucky-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r31/`（9 `.man` + README）；新 `miscompile_probes::b25_r31_lucky_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空；261→5、613→101、19249→49）**：T1→4；T2→13；T3→23；T4→85；T5→153；T6→5；T7→101；T8→49；T9→79（计数 ≤10=4、≤50=13、≤100=23、≤500=85、≤1000=153；kth 20=79、50=261→5、100=613→101；Σ≤500=19249→49）。
