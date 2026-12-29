@@ -1498,6 +1498,10 @@
     "r352": [
       "**B21-R37（R352；GAP-25/GL-11j 批 281：K-means 聚类（一维/两簇/迭代收敛/SSE/终质心））**：T1→**3**；T2→**2**；T3→**11**；T4→**31**；T5→**1**；T6→**2**；T7→**4**；T8→**2**；T9→**11**（9 形×4 O 级、stderr 空）；记录：pts/a0/c0/c1 数组、absv 最近质心、均值整数除法、changed+iter 收敛循环、SSE 可用",
       "新 `miscompile_probes::b21_r37_kmeans_1d_opt_levels`；`miscompile_probes` 297→**298/298**；探针 `b21r37/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2223→**2224**；矩阵 129 行不变"
+    ],
+    "r353": [
+      "**B21-R38（R353；GAP-25/GL-11j 批 282：LZW 解码（字典表/前缀链/KwKwK））**：T1→**7**；T2→**202**；T3→**1**；T4→**2**；T5→**5**；T6→**6**；T7→**5**；T8→**116**；T9→**8**（9 形×4 O 级、stderr 空）；记录：plen/psum/pfirst 字典、nc=256、k<nc 常规项、k==nc KwKwK 情形、长度/码和增量可用",
+      "新 `miscompile_probes::b21_r38_lzw_decode_opt_levels`；`miscompile_probes` 298→**299/299**；探针 `b21r38/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2224→**2225**；矩阵 129 行不变"
     ]
   },
   "rows": [

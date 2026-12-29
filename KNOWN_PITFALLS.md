@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-650（B21-R38，GAP-25/GL-11j 批 282：LZW 解码 4 O 级；B21 38/40）
+- **报告** `docs/l9.5/b21-r38-lzw-decode-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r38/`（9 `.man` + README）；新 `miscompile_probes::b21_r38_lzw_decode_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→7；T2→202；T3→1；T4→2；T5→5；T6→6；T7→5；T8→116；T9→8。
+- **可用**：`plen[512]`/`psum[512]`/`pfirst[512]` 字典（0..255 字面量）；`nc=256` 新码分配；`prev` 旧串；`k<nc` 常规项；`k==nc` 的 **KwKwK** 情形（`prev + first(prev)`）；长度/码和增量维护。
+- **注意**：仅解码（未做编码器）；码流写死小串；字典上限 512 未满；未测 >511/位宽打包；exit code 低 8 位。
+- **矩阵**：JSON `summary.r353` + MD `批 282`；行数 129 不变；`miscompile_probes` 298→**299/299**；tests 2224→**2225**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean；CI failure 保留、不自动 rerun。
+- **门**：锁旧未回收 → 全量门未跑；B21 clean 0/38；不称 clean。
+- **B21 进度**：**B21 38/40**（外部主线 AI 接回唯一 core writer，D459/D460）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r38/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r38-lzw-decode-opt-levels-2026-12-29.md`、B21 台账 R38、P-650、21 §886。
+
 ## P-649（B21-R37，GAP-25/GL-11j 批 281：K-means 聚类 4 O 级；B21 37/40）
 - **报告** `docs/l9.5/b21-r37-kmeans-1d-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r37/`（9 `.man` + README）；新 `miscompile_probes::b21_r37_kmeans_1d_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→2；T3→11；T4→31；T5→1；T6→2；T7→4；T8→2；T9→11。

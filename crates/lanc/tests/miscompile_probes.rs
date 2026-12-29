@@ -12078,3 +12078,37 @@ fn b21_r37_kmeans_1d_opt_levels() {
     }
     println!("B21_BATCH281_KMEANS_1D cases={} opt_levels=4", cases.len());
 }
+
+/// B21-R38（B21 第三十八轮；GAP-25/GL-11j 错编译检测体系化（批 282；LZW 解码 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r38；exit code=返回值低 8 位）：
+/// T1→**7**；T2→**202**；T3→**1**；T4→**2**；T5→**5**；T6→**6**；T7→**5**；T8→**116**；T9→**8**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r38_lzw_decode_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r38/T1_abababa_len.man", 7),
+        ("b21r38/T2_abababa_sum.man", 202),
+        ("b21r38/T3_single_a.man", 1),
+        ("b21r38/T4_two_ab.man", 2),
+        ("b21r38/T5_a_run_len.man", 5),
+        ("b21r38/T6_ababab_len.man", 6),
+        ("b21r38/T7_hello_len.man", 5),
+        ("b21r38/T8_hello_sum.man", 116),
+        ("b21r38/T9_abcabc_len.man", 8),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：LZW 解码运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B21_BATCH282_LZW_DECODE cases={} opt_levels=4", cases.len());
+}
