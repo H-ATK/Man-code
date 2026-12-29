@@ -16649,3 +16649,40 @@ fn b25_r5_jacobi_opt_levels() {
     }
     println!("B25_BATCH409_JACOBI cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R6（B25 第六轮；GAP-25/GL-11j 错编译检测体系化（批 410；Tonelli–Shanks 模平方根 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r6；exit code=返回值低 8 位）：
+/// T1→**6**；T2→**8**；T3→**18**；T4→**23**；T5→**10**；T6→**22**；T7→**9**；T8→**17**；T9→**28**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r6_tonelli_shanks_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r6/T1_sqrt_2_17.man", 6),
+        ("b25r6/T2_sqrt_13_17.man", 8),
+        ("b25r6/T3_sqrt_5_29.man", 18),
+        ("b25r6/T4_sqrt_7_29.man", 23),
+        ("b25r6/T5_sqrt_13_29.man", 10),
+        ("b25r6/T6_sqrt_3_37.man", 22),
+        ("b25r6/T7_sqrt_7_37.man", 9),
+        ("b25r6/T8_sqrt_2_41.man", 17),
+        ("b25r6/T9_sqrt_5_41.man", 28),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Tonelli–Shanks 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B25_BATCH410_TONELLI_SHANKS cases={} opt_levels=4",
+        cases.len()
+    );
+}

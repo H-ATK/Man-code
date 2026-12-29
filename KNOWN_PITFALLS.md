@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-778（B25-R6，GAP-25/GL-11j 批 410：Tonelli–Shanks 模平方根 4 O 级；B25 6/40）
+- **报告** `docs/l9.5/b25-r6-tonelli-shanks-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r6/`（9 `.man` + README）；新 `miscompile_probes::b25_r6_tonelli_shanks_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→6；T2→8；T3→18；T4→23；T5→10；T6→22；T7→9；T8→17；T9→28（sqrt(2)%17=6；sqrt(13)%17=8；sqrt(5)%29=18；sqrt(7)%29=23；sqrt(13)%29=10；sqrt(3)%37=22；sqrt(7)%37=9；sqrt(2)%41=17；sqrt(5)%41=28）。
+- **可用**：powmod；`tonelli(a,p)`：a%=p；a==0→0；p%4==3 → powmod(a,(p+1)/4,p)；否则 p−1=q·2^s；z=2 起找 powmod(z,(p−1)/2,p)==p−1；m=s、c=z^q、t=a^q、r=a^((q+1)/2)；while t≠1：找最小 i 使 t^(2^i)=1、b=c^(2^(m−i−1))、r=r·b、c=b²、t=t·c、m=i；返回 r（一个根，未必最小）。
+- **注意**：仅所列 (a,p)（p∈{17,29,37,41} 全为 1 mod 4）；未测非剩余/复合模/最小根；不证明算法；输入写死；exit code 低 8 位（值 ≤28）。
+- **矩阵**：JSON `summary.r481` + MD `批 410`；行数 129 不变；`miscompile_probes` 426→**427/427**；tests 2352→**2353**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R6 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/6（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 6/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r6/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r6-tonelli-shanks-opt-levels-2026-12-30.md`、B25 台账 R6、P-778、21 §1014。
+
 ## P-777（B25-R5，GAP-25/GL-11j 批 409：Jacobi 符号 4 O 级；B25 5/40）
 - **报告** `docs/l9.5/b25-r5-jacobi-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r5/`（9 `.man` + README）；新 `miscompile_probes::b25_r5_jacobi_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空；−1 编码 2）**：T1→1；T2→0；T3→2；T4→2；T5→1；T6→1；T7→2；T8→0；T9→1（J(2,15)=1；J(5,15)=0；J(7,15)=−1；J(2,21)=−1；J(3,35)=1；J(5,21)=1；J(11,91)=−1；J(3,9)=0；J(2,25)=1）。

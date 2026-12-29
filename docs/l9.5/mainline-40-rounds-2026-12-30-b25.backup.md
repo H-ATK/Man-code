@@ -52,3 +52,12 @@
 - CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B25 5/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B25-R6+）：批 410+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
+| B25-R6 | 2026-12-30 | **GAP-25/GL-11j 批 410：Tonelli–Shanks 模平方根 4 O 级**：`b25-r6-tonelli-shanks-opt-levels-2026-12-30.md`——9 形：6、8、18、23、10、22、9、17、28；矩阵 r481/批 410；`miscompile_probes` **427/427**；tests **2353**；evidence OK（131/2357/6/2351/2353）；行 129 不变；clippy 0；contract-bi PASS；CI 里程碑（~01:40）B24 success 18；failure 2（R6/R7 设置步，保留不 rerun）；in_progress 15；queued 5；clean 0/6；B25 6/40 | miscompile 427/427；clippy 0；tests 2353；evidence 131/2357/6/2351/2353；borrow 179；矩阵 129；R-12 11/11 | **CI（~01:40）：B24 success 18；failure 2（R6/R7 设置步，非测试断言）；in_progress 15；queued 5**；全量门未跑 | `b25-r6-tonelli-shanks-opt-levels-2026-12-30.md`；`b25r6/` |
+
+## B25-R6（2026-12-30，B25 第六轮；GAP-25/GL-11j 批 410：Tonelli–Shanks 模平方根 4 O 级）
+- 报告 `b25-r6-tonelli-shanks-opt-levels-2026-12-30.md`；探针 `b25r6/`（9 `.man` + README）；新 `miscompile_probes::b25_r6_tonelli_shanks_opt_levels`（9 形：6/8/18/23/10/22/9/17/28；4 O 级 stderr 空）。
+- 可用：powmod；tonelli(a,p)（p%4==3 直接幂；否则 q·2^s 分解、找非剩余 z、迭代）；sqrt(2)%17=6、sqrt(13)%17=8、sqrt(5)%29=18、sqrt(7)%29=23、sqrt(13)%29=10、sqrt(3)%37=22、sqrt(7)%37=9、sqrt(2)%41=17、sqrt(5)%41=28。
+- 矩阵 JSON r481 + MD 批410；行数 129 不变；`miscompile_probes` 426→**427/427**；tests **2353**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B25 6/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B25-R7+）：批 411+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。

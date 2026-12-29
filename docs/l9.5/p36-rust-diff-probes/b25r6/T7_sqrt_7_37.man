@@ -1,0 +1,66 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn powmod(a: i64, e: i64, m: i64) i64 {
+    let mut r: i64 = 1i64
+    let mut b: i64 = a % m
+    let mut e2: i64 = e
+    while e2 > 0i64 {
+        if e2 % 2i64 == 1i64 {
+            r = r * b % m
+        }
+        b = b * b % m
+        e2 = e2 / 2i64
+    }
+    return r
+}
+fn tonelli(a: i64, p: i64) i64 {
+    let a1: i64 = a % p
+    if a1 == 0i64 {
+        return 0i64
+    }
+    if p % 4i64 == 3i64 {
+        return powmod(a1, (p + 1i64) / 4i64, p)
+    }
+    let mut q: i64 = p - 1i64
+    let mut s: i64 = 0i64
+    while q % 2i64 == 0i64 {
+        q = q / 2i64
+        s = s + 1i64
+    }
+    let mut z: i64 = 2i64
+    while powmod(z, (p - 1i64) / 2i64, p) != p - 1i64 {
+        z = z + 1i64
+    }
+    let mut m: i64 = s
+    let mut c: i64 = powmod(z, q, p)
+    let mut t: i64 = powmod(a1, q, p)
+    let mut r: i64 = powmod(a1, (q + 1i64) / 2i64, p)
+    while t != 1i64 {
+        let mut i: i64 = 0i64
+        let mut tt: i64 = t
+        while tt != 1i64 {
+            tt = tt * tt % p
+            i = i + 1i64
+        }
+        let mut b: i64 = c
+        let mut j: i64 = 0i64
+        while j < m - i - 1i64 {
+            b = b * b % p
+            j = j + 1i64
+        }
+        r = r * b % p
+        c = b * b % p
+        t = t * c % p
+        m = i
+    }
+    return r
+}
+fn main() i64 {
+    let guard: i64 = tonelli(2i64, 17i64) + tonelli(13i64, 17i64) + tonelli(5i64, 29i64) + tonelli(7i64, 29i64) + tonelli(13i64, 29i64) + tonelli(3i64, 37i64) + tonelli(7i64, 37i64) + tonelli(2i64, 41i64) + tonelli(5i64, 41i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return tonelli(7i64, 37i64)
+}
