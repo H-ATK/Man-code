@@ -161,3 +161,11 @@
 - 状态：**B21 14/40**；B20 40/40 收口 `c933bed3`；B19 40/40 收口 `910f778f`；B18 40/40 收口 `4e70c0ec`；B17 40/40 收口（D430；clean 0/40）；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B21-R15+）：GL-11j/GAP-25 批 259+；跟踪 B21 CI；R10/R20/R30/R40 全量 checkpoint；锁窗口全量门；P-462 已 FIXED 限定（D434）；§9-7 verify；SL-2（待 Lead）；**B21 40/40 后停手报 Lead（不自行开 B22）**。
 
+
+## B21 暂停记录（2026-12-29；用户 08:47 指示；Lead D456）——R14 后停手、14/40 未完成、等用户恢复
+- **停在哪**：B21 **14/40**（R1–R14 批 245–258）；HEAD `b227c236`（R14 提交；随后暂停记录 docs-only `[skip ci]`）；tests **2201**；miscompile **275/275**；探针 14 目录/126 `.man`（全仓累计 131/1179）；矩阵 r316–r329/批 245–258；P-613…P-626；21 §848–§861。
+- **R10 全量 checkpoint**：271 passed / 0 failed（899.52s）；R20/R30/R40 checkpoint 未做。
+- **CI（暂停时读数）**：B21 success 7 轮（R1–R7）；in_progress/queued R8–R13；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；**未全绿 → 不称 clean**。
+- **clean 0/14**（锁 busy 全量门未跑）；不称 clean/安全/多核/M1 完成；IR-83 OPEN；GL-04c 未关闭；Gate-L NOT_PASSED；P-462 FIXED 限定（D434）；D398 待用户。
+- **暂停要求**：不开始 R15、不新开 CI rerun/全量门/任务/构建、不自行开 B22；恢复等用户明确“继续/恢复”；恢复后从 R15（批 259）继续并回填 CI R8–R14。
+- 暂停报告：`docs/l9.5/b21-pause-2026-12-29.md`。
