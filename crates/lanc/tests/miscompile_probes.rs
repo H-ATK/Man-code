@@ -18797,3 +18797,37 @@ fn b26_r27_fibonacci_word_opt_levels() {
     }
     println!("B26_BATCH471_FIB_WORD cases={} opt_levels=4", cases.len());
 }
+
+/// B26-R28（B26 第二十八轮；GAP-25/GL-11j 错编译检测体系化（批 472；雅各布斯塔尔数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b26r28；exit code=返回值低 8 位）：
+/// T1→**11**；T2→**43**；T3→**85**；T4→**171**；T5→**85**；T6→**85**；T7→**21**；T8→**170**；T9→**7**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B26 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b26_r28_jacobsthal_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b26r28/T1_J5.man", 11),
+        ("b26r28/T2_J7.man", 43),
+        ("b26r28/T3_J8.man", 85),
+        ("b26r28/T4_J9.man", 171),
+        ("b26r28/T5_J10_mod.man", 85),
+        ("b26r28/T6_J12_mod.man", 85),
+        ("b26r28/T7_sum_0_5.man", 21),
+        ("b26r28/T8_sum_0_8.man", 170),
+        ("b26r28/T9_div3_20.man", 7),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：雅各布斯塔尔数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B26_BATCH472_JACOBSTHAL cases={} opt_levels=4", cases.len());
+}
