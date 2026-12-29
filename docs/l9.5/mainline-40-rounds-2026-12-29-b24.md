@@ -231,3 +231,12 @@
 - CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B24 25/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B24-R26+）：批 390+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。
+| B24-R26 | 2026-12-30 | **GAP-25/GL-11j 批 390：双基回文数 4 O 级**：`b24-r26-dual-base-palindrome-opt-levels-2026-12-30.md`——9 形：1、1、1、0、0、1、10、236、205；矩阵 r461/批 390；`miscompile_probes` **407/407**；tests **2333**；evidence OK（131/2337/6/2331/2333）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~23:10）B23 success 23；in_progress 13；R22、R28 failure（环境设置步，保留不 rerun）；R14 无独立 run；clean 0/26；B24 26/40 | miscompile 407/407；clippy 0；tests 2333；evidence 131/2337/6/2331/2333；borrow 179；矩阵 129；R-12 11/11 | **CI：B23 success 23；in_progress 13；R22、R28 failure（环境设置步，非测试断言）；failure 保留不 rerun**；全量门未跑 | `b24-r26-dual-base-palindrome-opt-levels-2026-12-30.md`；`b24r26/` |
+
+## B24-R26（2026-12-30，B24 第二十六轮；GAP-25/GL-11j 批 390：双基回文数 4 O 级）
+- 报告 `b24-r26-dual-base-palindrome-opt-levels-2026-12-30.md`；探针 `b24r26/`（9 `.man` + README）；新 `miscompile_probes::b24_r26_dual_base_palindrome_opt_levels`（9 形：1/1/1/0/0/1/10/236/205；4 O 级 stderr 空）。
+- 可用：pal10 反转十进制；pal2 反转二进制；is_db 组合；1..1000 共 10 个（1,3,5,7,9,33,99,313,585,717）；和 1772%256=236；末 717%256=205；10/100 非。
+- 矩阵 JSON r461 + MD 批390；行数 129 不变；`miscompile_probes` 406→**407/407**；tests **2333**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B24 26/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B24-R27+）：批 391+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。

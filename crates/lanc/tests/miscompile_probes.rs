@@ -15930,3 +15930,40 @@ fn b24_r25_factorion_opt_levels() {
     }
     println!("B24_BATCH389_FACTORION cases={} opt_levels=4", cases.len());
 }
+
+/// B24-R26（B24 第二十六轮；GAP-25/GL-11j 错编译检测体系化（批 390；双基回文数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b24r26；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**1**；T3→**1**；T4→**0**；T5→**0**；T6→**1**；T7→**10**；T8→**236**；T9→**205**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B24 非 B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b24_r26_dual_base_palindrome_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b24r26/T1_db_585.man", 1),
+        ("b24r26/T2_db_313.man", 1),
+        ("b24r26/T3_db_33.man", 1),
+        ("b24r26/T4_db_10.man", 0),
+        ("b24r26/T5_db_100.man", 0),
+        ("b24r26/T6_db_717.man", 1),
+        ("b24r26/T7_count_1000.man", 10),
+        ("b24r26/T8_sum_mod256.man", 236),
+        ("b24r26/T9_last_mod256.man", 205),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：双基回文运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B24_BATCH390_DUAL_BASE_PALINDROME cases={} opt_levels=4",
+        cases.len()
+    );
+}
