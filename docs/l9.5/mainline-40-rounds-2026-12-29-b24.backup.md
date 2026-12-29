@@ -278,3 +278,13 @@
 - CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B24 30/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B24-R31+）：批 395+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。
+| B24-R31 | 2026-12-30 | **GAP-25/GL-11j 批 395：整数分拆数 p(n) 4 O 级**：`b24-r31-partition-opt-levels-2026-12-30.md`——9 形：1、7、42、115、228、218、194、76、153；矩阵 r466/批 395；`miscompile_probes` **412/412**；tests **2338**；evidence OK（131/2342/6/2336/2338）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~23:10）B23 success 23；in_progress 13；R22、R28 failure（环境设置步，保留不 rerun）；R14 无独立 run；clean 0/31；B24 31/40 | miscompile 412/412；clippy 0；tests 2338；evidence 131/2342/6/2336/2338；borrow 179；矩阵 129；R-12 11/11 | **CI：B23 success 23；in_progress 13；R22、R28 failure（环境设置步，非测试断言）；failure 保留不 rerun**；全量门未跑 | `b24-r31-partition-opt-levels-2026-12-30.md`；`b24r31/` |
+
+## B24-R31（2026-12-30，B24 第三十一轮；GAP-25/GL-11j 批 395：整数分拆数 p(n) 4 O 级）
+- 报告 `b24-r31-partition-opt-levels-2026-12-30.md`；探针 `b24r31/`（9 `.man` + README）；新 `miscompile_probes::b24_r31_partition_opt_levels`（9 形：1/7/42/115/228/218/194/76/153；4 O 级 stderr 空）。
+- 可用：DP 数组 [i64; 101]（重复字面量可用）；w[0]=1；w[s]+=w[s−k]；p(1..100)（p(20)=627→115 … p(100)=190569292→76）；1..20 和 2713→153。
+- 瞬态：首跑遇 stale temp `lanc-32256` permission denied；重跑通过。
+- 矩阵 JSON r466 + MD 批395；行数 129 不变；`miscompile_probes` 411→**412/412**；tests **2338**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B24 31/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B24-R32+）：批 396+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。

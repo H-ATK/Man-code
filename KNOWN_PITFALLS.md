@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-763（B24-R31，GAP-25/GL-11j 批 395：整数分拆数 p(n) 4 O 级；B24 31/40）
+- **报告** `docs/l9.5/b24-r31-partition-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r31/`（9 `.man` + README）；新 `miscompile_probes::b24_r31_partition_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→7；T3→42；T4→115；T5→228；T6→218；T7→194；T8→76；T9→153（p(1)=1；p(5)=7；p(10)=42；p(20)=627→115；p(30)=5604→228；p(40)=37338→218；p(50)=204226→194；p(100)=190569292→76；1..20 和 2713→153）。
+- **可用**：`let mut w: [i64; 101] = [0i64; 101]`（数组重复字面量可用）；w[0]=1；k=1..100：s=k..100：w[s]+=w[s−k]；p(n) 查表。
+- **瞬态**：定向测试首跑遇 `Temp\lanc-32256` 残留目录 permission denied（lld-link failed to write output）；重跑通过（4 O 级全过 23.1s）；非产品失败。
+- **注意**：仅 p(1..100)/i64（p(100)=190569292 在 i64 内）；不证明递推数学；输入写死；exit code 低 8 位（>255 取值 %256）。
+- **矩阵**：JSON `summary.r466` + MD `批 395`；行数 129 不变；`miscompile_probes` 411→**412/412**；tests 2337→**2338**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~23:10）**：B23 R1–R13、R15–R21、R23–R25 success 23；R26、R27、R29–R39 in_progress 13；**R22、R28 failure**（windows-latest LLVM/QEMU 设置步；另 3 job success；tests skipped；非测试断言；failure 保留不 rerun）；R14 无独立 run；R40 待跑。
+- **门**：锁旧未回收 → 全量门未跑；B24 clean 0/31（B23 clean 0/40）；不称 clean。
+- **B24 进度**：**B24 31/40**（外部主线 AI 唯一 core writer，D459/D460；**B23 40/40 收口 `a57d379b`、终稿 `b23-final-2026-12-29.md`；B22 40/40 收口 `6303063d`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b24r31/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b24-r31-partition-opt-levels-2026-12-30.md`、B24 台账 R31、P-763、21 §999。
+
 ## P-762（B24-R30，GAP-25/GL-11j 批 394：连续整数和表示数 4 O 级；B24 30/40）
 - **报告** `docs/l9.5/b24-r30-consecutive-sum-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r30/`（9 `.man` + README）；新 `miscompile_probes::b24_r30_consecutive_sum_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→1；T3→3；T4→4；T5→3；T6→8；T7→16；T8→19；T9→177（ways(1)=1；ways(8)=1；ways(9)=3；ways(15)=4；ways(100)=3；ways(105)=8；ways(945)=16；1..100 和 275%256=19；≤1000 最大 16 在 945）。
