@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-762（B24-R30，GAP-25/GL-11j 批 394：连续整数和表示数 4 O 级；B24 30/40）
+- **报告** `docs/l9.5/b24-r30-consecutive-sum-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r30/`（9 `.man` + README）；新 `miscompile_probes::b24_r30_consecutive_sum_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→1；T3→3；T4→4；T5→3；T6→8；T7→16；T8→19；T9→177（ways(1)=1；ways(8)=1；ways(9)=3；ways(15)=4；ways(100)=3；ways(105)=8；ways(945)=16；1..100 和 275%256=19；≤1000 最大 16 在 945）。
+- **可用**：`ways(n)`：k=1 起 `while k(k+1)/2<=n`：rem=n−k(k−1)/2；`rem%k==0 && rem/k>=1` → c++；1..100 和 275→19；≤1000 最大 16（argmax=945→%256=177）。
+- **瞬态**：首轮探针 T2 一次 -Os 运行出现 clang 失败（stale temp 类）；随后复核 T2 四 O 级均 rc=1、stderr 空；正式测试四 O 级通过（stderr 空）。非产品失败。
+- **注意**：仅 1..1000/十进制正整数；k≥1、a≥1（不含 0 起点/负数）；未测大数；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r465` + MD `批 394`；行数 129 不变；`miscompile_probes` 410→**411/411**；tests 2336→**2337**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~23:10）**：B23 R1–R13、R15–R21、R23–R25 success 23；R26、R27、R29–R39 in_progress 13；**R22、R28 failure**（windows-latest LLVM/QEMU 设置步；另 3 job success；tests skipped；非测试断言；failure 保留不 rerun）；R14 无独立 run；R40 待跑。
+- **门**：锁旧未回收 → 全量门未跑；B24 clean 0/30（B23 clean 0/40）；不称 clean。
+- **B24 进度**：**B24 30/40**（外部主线 AI 唯一 core writer，D459/D460；**B23 40/40 收口 `a57d379b`、终稿 `b23-final-2026-12-29.md`；B22 40/40 收口 `6303063d`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b24r30/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b24-r30-consecutive-sum-opt-levels-2026-12-30.md`、B24 台账 R30、P-762、21 §998。
+
 ## P-761（B24-R29，GAP-25/GL-11j 批 393：哥德巴赫分拆数 4 O 级；B24 29/40）
 - **报告** `docs/l9.5/b24-r29-goldbach-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r29/`（9 `.man` + README）；新 `miscompile_probes::b24_r29_goldbach_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→2；T3→2；T4→6；T5→28；T6→188；T7→52；T8→222；T9→0（g(4)=1；g(10)=2；g(28)=2；g(100)=6；g(1000)=28；4..100 和 188；≤1000 最大 52 在 990；g(2)=0）。

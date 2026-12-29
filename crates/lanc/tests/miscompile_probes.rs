@@ -16075,3 +16075,40 @@ fn b24_r29_goldbach_opt_levels() {
     }
     println!("B24_BATCH393_GOLDBACH cases={} opt_levels=4", cases.len());
 }
+
+/// B24-R30（B24 第三十轮；GAP-25/GL-11j 错编译检测体系化（批 394；连续整数和表示数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b24r30；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**1**；T3→**3**；T4→**4**；T5→**3**；T6→**8**；T7→**16**；T8→**19**；T9→**177**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B24 非 B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b24_r30_consecutive_sum_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b24r30/T1_ways_1.man", 1),
+        ("b24r30/T2_ways_8.man", 1),
+        ("b24r30/T3_ways_9.man", 3),
+        ("b24r30/T4_ways_15.man", 4),
+        ("b24r30/T5_ways_100.man", 3),
+        ("b24r30/T6_ways_105.man", 8),
+        ("b24r30/T7_ways_945.man", 16),
+        ("b24r30/T8_sum_1_100_mod256.man", 19),
+        ("b24r30/T9_argmax_mod256.man", 177),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：连续整数和表示数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B24_BATCH394_CONSECUTIVE_SUM cases={} opt_levels=4",
+        cases.len()
+    );
+}

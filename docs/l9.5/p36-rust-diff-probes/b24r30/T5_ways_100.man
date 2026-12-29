@@ -1,0 +1,42 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn ways(n: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut k: i64 = 1i64
+    while k * (k + 1i64) / 2i64 <= n {
+        let rem: i64 = n - k * (k - 1i64) / 2i64
+        if rem % k == 0i64 && rem / k >= 1i64 {
+            c = c + 1i64
+        }
+        k = k + 1i64
+    }
+    return c
+}
+fn main() i64 {
+    let mut mx: i64 = 0i64
+    let mut arg: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= 1000i64 {
+        let v: i64 = ways(n)
+        if v > mx {
+            mx = v
+            arg = n
+        }
+        n = n + 1i64
+    }
+    let mut sm: i64 = 0i64
+    n = 1i64
+    while n <= 100i64 {
+        sm = sm + ways(n)
+        n = n + 1i64
+    }
+    let tot: i64 = sm % 256i64
+    let argm: i64 = arg % 256i64
+    let guard: i64 = mx + tot + argm + ways(9i64) + ways(100i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return ways(100i64)
+}

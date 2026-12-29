@@ -268,3 +268,13 @@
 - CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B24 29/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B24-R30+）：批 394+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。
+| B24-R30 | 2026-12-30 | **GAP-25/GL-11j 批 394：连续整数和表示数 4 O 级**：`b24-r30-consecutive-sum-opt-levels-2026-12-30.md`——9 形：1、1、3、4、3、8、16、19、177；矩阵 r465/批 394；`miscompile_probes` **411/411**；tests **2337**；evidence OK（131/2341/6/2335/2337）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~23:10）B23 success 23；in_progress 13；R22、R28 failure（环境设置步，保留不 rerun）；R14 无独立 run；clean 0/30；B24 30/40 | miscompile 411/411；clippy 0；tests 2337；evidence 131/2341/6/2335/2337；borrow 179；矩阵 129；R-12 11/11 | **CI：B23 success 23；in_progress 13；R22、R28 failure（环境设置步，非测试断言）；failure 保留不 rerun**；全量门未跑 | `b24-r30-consecutive-sum-opt-levels-2026-12-30.md`；`b24r30/` |
+
+## B24-R30（2026-12-30，B24 第三十轮；GAP-25/GL-11j 批 394：连续整数和表示数 4 O 级）
+- 报告 `b24-r30-consecutive-sum-opt-levels-2026-12-30.md`；探针 `b24r30/`（9 `.man` + README）；新 `miscompile_probes::b24_r30_consecutive_sum_opt_levels`（9 形：1/1/3/4/3/8/16/19/177；4 O 级 stderr 空）。
+- 可用：ways(k 枚举、rem 整除)；ways(1)=1、8→1、9→3、15→4、100→3、105→8、945→16；1..100 和 275→19；≤1000 最大 16（argmax 945→%256=177）。
+- 瞬态：首轮 T2 一次 -Os clang 失败，复核四 O 级 stderr 空；正式测试通过。
+- 矩阵 JSON r465 + MD 批394；行数 129 不变；`miscompile_probes` 410→**411/411**；tests **2337**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B24 30/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B24-R31+）：批 395+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。
