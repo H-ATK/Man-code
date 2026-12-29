@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-726（B23-R34，GAP-25/GL-11j 批 358：摩斯电码位编码 4 O 级；B23 34/40）
+- **报告** `docs/l9.5/b23-r34-morse-code-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r34/`（9 `.man` + README）；新 `miscompile_probes::b23_r34_morse_code_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→9；T2→6；T3→3；T4→5；T5→63；T6→5；T7→16；T8→11；T9→5（SOS：9 符号，点 6 划 3；A=5；0=63 位长 5；HELLO：16 符号，点 11 划 5）。
+- **可用**：摩斯码编码成整数 `code`：哨兵 1 起，逐符号 `code=code*2+bit`（点 0/划 1）；如 S="..."→8、O="---"→15、A=".-"→5、H="...."→16、E="."→2、L=".-.."→20、0="-----"→63；解码循环 `while c>1 { bit=c%2; 点/划++; c/=2 }`；输入数组 `sos[3]`、`hello[5]`；统计符号/点/划/位长。
+- **注意**：仅 6 字母 (S,O,A,H,E,L)+数字 0 的码值；不含字母分隔/定时/数字 1–9 全表；非完整 ITU 表；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r429` + MD `批 358`；行数 129 不变；`miscompile_probes` 374→**375/375**；tests 2300→**2301**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~22:40）B23 R1–R13、R15、R17 success 15；R16、R18–R21、R23–R29 in_progress 12；**R22 failure（run 2687，windows-latest LLVM/QEMU 设置步；非测试断言；failure 保留不 rerun）**；R14 无独立 run；B22 窗口 R29–R40 success 12；B21 success 40（前次）；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/34（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 34/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r34/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r34-morse-code-opt-levels-2026-12-29.md`、B23 台账 R34、P-726、21 §962。
+
 ## P-725（B23-R33，GAP-25/GL-11j 批 357：罗马数字转换 4 O 级；B23 33/40）
 - **报告** `docs/l9.5/b23-r33-roman-numerals-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r33/`（9 `.man` + README）；新 `miscompile_probes::b23_r33_roman_numerals_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→7；T2→6；T3→2；T4→202；T5→232；T6→188；T7→1；T8→1；T9→1（1994→MCMXCIV 长 7；2024→MMXXIV 长 6；4→IV 长 2；解码 1994%256=202、2024%256=232、444%256=188；已知匹配 1；长度匹配 1；IIII 非规范 1）。

@@ -1,0 +1,57 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let sos: [i64; 3] = [8i64, 15i64, 8i64]
+    let hello: [i64; 5] = [16i64, 2i64, 20i64, 20i64, 15i64]
+    let code_a: i64 = 5i64
+    let code_0: i64 = 63i64
+    let mut dots_s: i64 = 0i64
+    let mut dash_s: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < 3i64 {
+        let mut c: i64 = sos[i as usize]
+        while c > 1i64 {
+            if c % 2i64 == 0i64 {
+                dots_s = dots_s + 1i64
+            } else {
+                dash_s = dash_s + 1i64
+            }
+            c = c / 2i64
+        }
+        i = i + 1i64
+    }
+    let mut dots_h: i64 = 0i64
+    let mut dash_h: i64 = 0i64
+    i = 0i64
+    while i < 5i64 {
+        let mut c2: i64 = hello[i as usize]
+        while c2 > 1i64 {
+            if c2 % 2i64 == 0i64 {
+                dots_h = dots_h + 1i64
+            } else {
+                dash_h = dash_h + 1i64
+            }
+            c2 = c2 / 2i64
+        }
+        i = i + 1i64
+    }
+    let mut len0: i64 = 0i64
+    let mut c0: i64 = code_0
+    while c0 > 1i64 {
+        len0 = len0 + 1i64
+        c0 = c0 / 2i64
+    }
+    let mut len_a: i64 = 0i64
+    let mut ca: i64 = code_a
+    while ca > 1i64 {
+        len_a = len_a + 1i64
+        ca = ca / 2i64
+    }
+    let guard: i64 = dots_s + dash_s + dots_h + dash_h + len0 + len_a + code_a + code_0
+    if guard < 0i64 {
+        return -1i64
+    }
+    return dots_h + dash_h
+}
