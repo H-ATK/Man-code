@@ -16959,3 +16959,40 @@ fn b25_r14_hcn_opt_levels() {
     }
     println!("B25_BATCH418_HCN cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R15（B25 第十五轮；GAP-25/GL-11j 错编译检测体系化（批 419；幻方 Siamese 构造 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r15；exit code=返回值低 8 位）：
+/// T1→**15**；T2→**65**；T3→**175**；T4→**34**；T5→**5**；T6→**13**；T7→**41**；T8→**65**；T9→**175**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r15_magic_square_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r15/T1_M3.man", 15),
+        ("b25r15/T2_M5.man", 65),
+        ("b25r15/T3_M7.man", 175),
+        ("b25r15/T4_M4.man", 34),
+        ("b25r15/T5_center_3.man", 5),
+        ("b25r15/T6_center_5.man", 13),
+        ("b25r15/T7_center_9.man", 41),
+        ("b25r15/T8_row0_sum_5.man", 65),
+        ("b25r15/T9_diag_sum_7.man", 175),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：幻方运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B25_BATCH419_MAGIC_SQUARE cases={} opt_levels=4",
+        cases.len()
+    );
+}

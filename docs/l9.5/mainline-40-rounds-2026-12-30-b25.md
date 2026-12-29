@@ -135,3 +135,12 @@
 - CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B25 14/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B25-R15+）：批 419+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
+| B25-R15 | 2026-12-30 | **GAP-25/GL-11j 批 419：幻方（Siamese）4 O 级**：`b25-r15-magic-square-opt-levels-2026-12-30.md`——9 形：15、65、175、34、5、13、41、65、175；矩阵 r490/批 419；`miscompile_probes` **436/436**；tests **2362**；evidence OK（131/2366/6/2360/2362）；行 129 不变；clippy 0；contract-bi PASS；CI 里程碑（~01:40）B24 success 18；failure 2（R6/R7 设置步，保留不 rerun）；in_progress 15；queued 5；clean 0/15；B25 15/40 | miscompile 436/436；clippy 0；tests 2362；evidence 131/2366/6/2360/2362；borrow 179；矩阵 129；R-12 11/11 | **CI（~01:40）：B24 success 18；failure 2（R6/R7 设置步，非测试断言）；in_progress 15；queued 5**；全量门未跑 | `b25-r15-magic-square-opt-levels-2026-12-30.md`；`b25r15/` |
+
+## B25-R15（2026-12-30，B25 第十五轮；GAP-25/GL-11j 批 419：幻方 Siamese 构造 4 O 级）
+- 报告 `b25-r15-magic-square-opt-levels-2026-12-30.md`；探针 `b25r15/`（9 `.man` + README）；新 `miscompile_probes::b25_r15_magic_square_opt_levels`（9 形：15/65/175/34/5/13/41/65/175；4 O 级 stderr 空）。
+- 可用：Siamese（g[81] 步长 9；奇 n∈{3,5,7,9}：r=0、c=n/2；k=1..n²：g[r*9+c]=k；nr=(r+n−1)%n、nc=(c+1)%n；占用→下移）；中心 3→5、5→13、9→41；5 阶首行和 65；7 阶对角和 175；M3=15、M4=34、M5=65、M7=175。
+- 矩阵 JSON r490 + MD 批419；行数 129 不变；`miscompile_probes` 435→**436/436**；tests **2362**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B25 15/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B25-R16+）：批 420+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
