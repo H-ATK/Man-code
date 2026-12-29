@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-820（B26-R8，GAP-25/GL-11j 批 452：卡罗尔/凯尼亚数 4 O 级；B26 8/40）
+- **报告** `docs/l9.5/b26-r8-carol-kynea-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r8/`（9 `.man` + README）；新 `miscompile_probes::b26_r8_carol_kynea_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→223；T2→191；T3→127；T4→255；T5→31；T6→63；T7→127；T8→6；T9→6。
+- **可用**：Carol C(n)=(2^n−1)²−2：n=1..12 → −1,7,47,223,959,3967,16127,65023,261119,1046527,4190207,16769023；Kynea K(n)=(2^n+1)²−2：7,23,79,287,1087,4223,16639,66047,263167,1050623,4198399,16785407；mod256：C4=223、C5=191、C6=127、C7=255；K4=31、K5=63、K6=127；素数（试除）：Carol n∈{2,3,4,6,7,10,12,15}（n≤10 共 6 个）；Kynea n∈{1,2,3,5,8,9,12,15}（n≤10 共 6 个）。
+- **注意**：仅 n≤15（素数计数 n≤10）；试除判素非证明；未验证 Carol/Kynea 素数的无穷性等猜想；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r523` + MD `批 452`；行数 129 不变；`miscompile_probes` 468→**469/469**；tests 2394→**2395**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~05:50 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/8（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 8/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r8/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r8-carol-kynea-opt-levels-2026-12-30.md`、B26 台账 R8、P-820、21 §1056。
+
 ## P-819（B26-R7，GAP-25/GL-11j 批 451：费马数 4 O 级；B26 7/40）
 - **报告** `docs/l9.5/b26-r7-fermat-numbers-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r7/`（9 `.man` + README）；新 `miscompile_probes::b26_r7_fermat_numbers_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→3；T2→17；T3→155；T4→1；T5→1；T6→0；T7→0；T8→129；T9→5。

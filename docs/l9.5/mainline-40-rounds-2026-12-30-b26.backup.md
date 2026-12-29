@@ -68,3 +68,12 @@
 - **CI 查询（~05:50）**：B25 success 39（R1–R39）；R40 queued（run 52620262547；4 job 已 in_progress）；failure 0；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B26 7/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B26-R8+）：批 452+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。
+| B26-R8 | 2026-12-30 | **GAP-25/GL-11j 批 452：卡罗尔/凯尼亚数 4 O 级**：`b26-r8-carol-kynea-opt-levels-2026-12-30.md`——9 形：223、191、127、255、31、63、127、6、6；矩阵 r523/批 452；`miscompile_probes` **469/469**；tests **2395**；evidence OK（131/2399/6/2393/2395）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~05:50）B25 success 39（R1–R39）；R40 queued（run 52620262547；4 job in_progress）；failure 0；clean 0/8；B26 8/40 | miscompile 469/469；clippy 0；tests 2395；evidence 131/2399/6/2393/2395；borrow 179；矩阵 129；R-12 11/11 | **CI（~05:50）：B25 success 39（R1–R39）；R40 queued（run 52620262547；4 job in_progress）；failure 0**；全量门未跑 | `b26-r8-carol-kynea-opt-levels-2026-12-30.md`；`b26r8/` |
+
+## B26-R8（2026-12-30，B26 第八轮；GAP-25/GL-11j 批 452：卡罗尔/凯尼亚数 4 O 级）
+- 报告 `b26-r8-carol-kynea-opt-levels-2026-12-30.md`；探针 `b26r8/`（9 `.man` + README）；新 `miscompile_probes::b26_r8_carol_kynea_opt_levels`（9 形：223/191/127/255/31/63/127/6/6；4 O 级，逐次 stderr 空）。
+- 可用：Carol C(n)=(2^n−1)²−2：n=1..12 → −1,7,47,223,959,3967,16127,65023,261119,1046527,4190207,16769023；Kynea K(n)=(2^n+1)²−2：7,23,79,287,1087,4223,16639,66047,263167,1050623,4198399,16785407；mod256：C4=223、C5=191、C6=127、C7=255；K4=31、K5=63、K6=127；素数（试除）：Carol n∈{2,3,4,6,7,10,12,15}（n≤10 共 6 个）；Kynea n∈{1,2,3,5,8,9,12,15}（n≤10 共 6 个）。
+- 矩阵 JSON r523 + MD 批452；行数 129 不变；`miscompile_probes` 468→**469/469**；tests **2395**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~05:50）**：B25 success 39（R1–R39）；R40 queued（run 52620262547；4 job 已 in_progress）；failure 0；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B26 8/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B26-R9+）：批 453+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。
