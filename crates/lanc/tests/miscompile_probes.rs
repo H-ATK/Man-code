@@ -11609,3 +11609,40 @@ fn b21_r24_mandelbrot_julia_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R25（B21 第二十五轮；GAP-25/GL-11j 错编译检测体系化（批 269；行级 diff LCS/编辑脚本/增删/相似度 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r25；exit code=返回值低 8 位）：
+/// T1→**3**；T2→**2**；T3→**1**；T4→**1**；T5→**2**；T6→**0**；T7→**3**；T8→**25**；T9→**3**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r25_line_diff_lcs_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r25/T1_lcs_len.man", 3),
+        ("b21r25/T2_lcs_len2.man", 2),
+        ("b21r25/T3_edit_script.man", 1),
+        ("b21r25/T4_added.man", 1),
+        ("b21r25/T5_removed.man", 2),
+        ("b21r25/T6_identical.man", 0),
+        ("b21r25/T7_empty_a.man", 3),
+        ("b21r25/T8_similarity.man", 25),
+        ("b21r25/T9_lcs_multi.man", 3),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：行级 diff LCS 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH269_LINE_DIFF_LCS cases={} opt_levels=4",
+        cases.len()
+    );
+}

@@ -1,0 +1,35 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn lcs(a: &[i64], na: i64, b: &[i64], nb: i64) i64 {
+    let mut dp: [i64; 64] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut i: i64 = 1i64
+    while i <= na {
+        let mut j: i64 = 1i64
+        while j <= nb {
+            let ai: i64 = a[(i - 1i64) as usize]
+            let bj: i64 = b[(j - 1i64) as usize]
+            if ai == bj {
+                dp[(i * 8i64 + j) as usize] = dp[((i - 1i64) * 8i64 + (j - 1i64)) as usize] + 1i64
+            } else {
+                let up: i64 = dp[((i - 1i64) * 8i64 + j) as usize]
+                let left: i64 = dp[(i * 8i64 + (j - 1i64)) as usize]
+                if up > left {
+                    dp[(i * 8i64 + j) as usize] = up
+                } else {
+                    dp[(i * 8i64 + j) as usize] = left
+                }
+            }
+            j = j + 1i64
+        }
+        i = i + 1i64
+    }
+    return dp[(na * 8i64 + nb) as usize]
+}
+fn main() i64 {
+    let a: [i64; 8] = [1i64, 2i64, 3i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let b: [i64; 8] = [1i64, 9i64, 2i64, 3i64, 0i64, 0i64, 0i64, 0i64]
+    let l: i64 = lcs(&a, 3i64, &b, 4i64)
+    return 4i64 - l
+}

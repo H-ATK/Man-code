@@ -1446,6 +1446,10 @@
     "r339": [
       "**B21-R24（R339；GAP-25/GL-11j 批 268：分形与迭代（Mandelbrot/Julia 定点：c=0/1/2/0.5、Julia、逃逸和、c=i、max 20））**：T1→**10**；T2→**3**；T3→**2**；T4→**5**；T5→**10**；T6→**2**；T7→**20**；T8→**10**；T9→**20**（9 形×4 O 级、stderr 空）；记录：定点 ×100 复数迭代、逃逸判定 >40000、break、mandel/julia 函数、迭代计数可用",
       "新 `miscompile_probes::b21_r24_mandelbrot_julia_opt_levels`；`miscompile_probes` 284→**285/285**；探针 `b21r24/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2210→**2211**；矩阵 129 行不变"
+    ],
+    "r340": [
+      "**B21-R25（R340；GAP-25/GL-11j 批 269：行级 diff（LCS/编辑脚本/增删/相似度/空→3/多重匹配））**：T1→**3**；T2→**2**；T3→**1**；T4→**1**；T5→**2**；T6→**0**；T7→**3**；T8→**25**；T9→**3**（9 形×4 O 级、stderr 空）；记录：[i64;64] 扁平 DP + &[i64]、dp 索引须 usize、LCS 递推、编辑脚本 n+m-2·LCS、相似度 LCS*100/(n+m) 可用",
+      "新 `miscompile_probes::b21_r25_line_diff_lcs_opt_levels`；`miscompile_probes` 285→**286/286**；探针 `b21r25/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2211→**2212**；矩阵 129 行不变"
     ]
   },
   "rows": [

@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-637（B21-R25，GAP-25/GL-11j 批 269：行级 diff LCS/编辑脚本/增删/相似度 4 O 级；B21 25/40）
+- **报告** `docs/l9.5/b21-r25-line-diff-lcs-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r25/`（9 `.man` + README）；新 `miscompile_probes::b21_r25_line_diff_lcs_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1 LCS→3；T2→2；T3 编辑脚本→1；T4 新增→1；T5 删除→2；T6 相同→0；T7 空→3 行→3；T8 相似度→25；T9 多重 LCS→3。
+- **可用**：`[i64; 64]` 扁平 DP（8×8）+ `&[i64]` 数组 + 长度参数；`dp[(i*8+j) as usize]` 索引（须 usize）；LCS 递推（相等→左上+1；否则 max(上,左)）；编辑脚本 `n+m−2·LCS`；相似度 `LCS*100/(n+m)` 整除。
+- **注意**：行用整数 id 代替字符串；规模 ≤7 行；未测字符串行切分/Unicode/性能；输入写死。
+- **矩阵**：JSON `summary.r340` + MD `批 269`；行数 129 不变；`miscompile_probes` 285→**286/286**；tests 2211→**2212**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean；CI failure 保留、不自动 rerun。
+- **门**：锁旧未回收 → 全量门未跑；B21 clean 0/25；不称 clean。
+- **B21 进度**：**B21 25/40**（外部主线 AI 接回唯一 core writer，D459/D460）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r25/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r25-line-diff-lcs-opt-levels-2026-12-29.md`、B21 台账 R25、P-637、21 §873。
+
 ## P-636（B21-R24，GAP-25/GL-11j 批 268：分形与迭代 Mandelbrot/Julia 定点 4 O 级；B21 24/40）
 - **报告** `docs/l9.5/b21-r24-mandelbrot-julia-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r24/`（9 `.man` + README）；新 `miscompile_probes::b21_r24_mandelbrot_julia_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1 c=0→10；T2 c=1→3；T3 c=2→2；T4 c=0.5→5；T5 Julia z0=1→10；T6 Julia c=0.5→2；T7 逃逸和→20；T8 c=i→10（有界周期）；T9 max20→20。

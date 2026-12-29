@@ -30,6 +30,7 @@
 | B21-R22 | 2026-12-29 | **GAP-25/GL-11j 批 266：LZ77 令牌流解码 4 O 级**：`b21-r22-lz77-decode-opt-levels-2026-12-29.md`——9 形：ABABABAB 12、run a 229、长度 8、abc×3 114、aaaaab 71、xyxy 226、ABCABCBC 17、8 连 a 8、空 0；`miscompile_probes` **283/283**；tests **2209**；矩阵 r337/批 266；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/22；B21 22/40 | miscompile 283/283；clippy 0；tests 2209；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r22-lz77-decode-opt-levels-2026-12-29.md`；`b21r22/` |
 | B21-R23 | 2026-12-29 | **GAP-25/GL-11j 批 267：HTML 标签扫描与解析 4 O 级**：`b21-r23-html-tag-parse-opt-levels-2026-12-29.md`——9 形：标签数 2、闭合 1、属性数 2、嵌套深度 3、名字长度 3、属性值长度 3、自闭合 2、文本长度 5、标签名长度和 14；`miscompile_probes` **284/284**；tests **2210**；矩阵 r338/批 267；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/23；B21 23/40 | miscompile 284/284；clippy 0；tests 2210；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r23-html-tag-parse-opt-levels-2026-12-29.md`；`b21r23/` |
 | B21-R24 | 2026-12-29 | **GAP-25/GL-11j 批 268：分形与迭代（Mandelbrot/Julia 定点）4 O 级**：`b21-r24-mandelbrot-julia-opt-levels-2026-12-29.md`——9 形：c=0 10、c=1 3、c=2 2、c=0.5 5、Julia z0=1 10、Julia c=0.5 2、逃逸和 20、c=i 10、max 20→20；`miscompile_probes` **285/285**；tests **2211**；矩阵 r339/批 268；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/24；B21 24/40 | miscompile 285/285；clippy 0；tests 2211；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r24-mandelbrot-julia-opt-levels-2026-12-29.md`；`b21r24/` |
+| B21-R25 | 2026-12-29 | **GAP-25/GL-11j 批 269：行级 diff（LCS/编辑脚本/增删/相似度）4 O 级**：`b21-r25-line-diff-lcs-opt-levels-2026-12-29.md`——9 形：LCS 3、2、编辑脚本 1、新增 1、删除 2、相同 0、空→3、相似度 25、多重 LCS 3；`miscompile_probes` **286/286**；tests **2212**；矩阵 r340/批 269；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/25；B21 25/40 | miscompile 286/286；clippy 0；tests 2212；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r25-line-diff-lcs-opt-levels-2026-12-29.md`；`b21r25/` |
 
 ## B21-R1（2026-12-29，B21 第一轮；GAP-25/GL-11j 批 245：高斯消元与线性方程组 4 O 级；**CI：B21 尚无 run（本轮 push 后触发）；B20 success 34 轮（R1–R31、R33–R34、R36）；in_progress/queued R32、R35、R37–R39；R40 skip（终稿）**）
 - 报告 `b21-r1-gaussian-elimination-opt-levels-2026-12-29.md`；探针 `b21r1/`（9 `.man` + README）；新 `miscompile_probes::b21_r1_gaussian_elimination_opt_levels`（9 形：32/123/213/128/24/211/176/96/42；4 O 级 stderr 空）。
@@ -269,3 +270,11 @@
 - CI：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean。
 - 状态：**B21 24/40**；外部主线 AI 接回唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B21-R25+）：批 269+；B21 40/40 后不停、自动开 B22 40 轮，之后每 40 轮自动续下一批。
+
+## B21-R25（2026-12-29，B21 第二十五轮；GAP-25/GL-11j 批 269：行级 diff LCS/编辑脚本/增删/相似度 4 O 级）
+- 报告 `b21-r25-line-diff-lcs-opt-levels-2026-12-29.md`；探针 `b21r25/`（9 `.man` + README）；新 `miscompile_probes::b21_r25_line_diff_lcs_opt_levels`（9 形：3/2/1/1/2/0/3/25/3；4 O 级 stderr 空）。
+- 可用：[i64;64] 扁平 DP + &[i64]、dp 索引须 usize、LCS 递推、编辑脚本 n+m-2·LCS、相似度 LCS*100/(n+m)。
+- 矩阵 JSON r340 + MD 批269；行数 129 不变；`miscompile_probes` 285→**286/286**；tests **2212**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean。
+- 状态：**B21 25/40**；外部主线 AI 接回唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B21-R26+）：批 270+；B21 40/40 后不停、自动开 B22 40 轮，之后每 40 轮自动续下一批。
