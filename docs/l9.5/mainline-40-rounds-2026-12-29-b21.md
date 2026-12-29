@@ -1,0 +1,19 @@
+# 主线 40 轮台账 —— B21（2026-12-29 起；Lead D453 派 `b21-mainline` 接 B20 40/40 进度）
+
+> B21 R1–R40（GL-11j/GAP-25 批 245 起）；**B20 40/40 收口 `c933bed3`（D452；clean 0/40；tests 2187；miscompile 261/261）**；B19 40/40 收口 `910f778f`（D446；clean 0/40）；B18 40/40 收口 `4e70c0ec`（D440；clean 0/40）；B17 40/40 收口 `cfc68bc3`（D430；clean 0/40）；B16 6/40（暂停时）；B15 40/40 收口；B14/B13 40/40；B9 clean 36/40 不变；**B21 40/40 后停手报 Lead（不自行开 B22）**。当前值只认 `status/manifest.json` + `HANDOFF.md`。**B20/B19/B18/B17 CI 回填只在 B21 台账/状态记，不改其终稿历史**。
+
+> 台账双写：本文件 + 同内容备份 `docs/l9.5/mainline-40-rounds-2026-12-29-b21.backup.md`（每轮同写）+ 仓外 `Man本地文件\b21-work\ledger-backup.md`（防丢失；B20 原 ledger.json 丢失教训）。
+
+| 轮次 | 日期 | 主题/结论 | 计数（tests / miscompile / evidence / 门-CI） | 报告/探针 |
+|---|---|---|---|---|
+| B21-R1 | 2026-12-29 | **GAP-25/GL-11j 批 245：高斯消元与线性方程组 4 O 级**：`b21-r1-gaussian-elimination-opt-levels-2026-12-29.md`——T1→32；T2→123；T3→213；T4→128；T5→24；T6→211；T7→176；T8→96；T9→42（9 形×4 O 级、stderr 空）；记录：2×2/3×3 整数高斯消元（行缩放消元 + 回代）；主元交换（零主元换行）；3×3 行列式余子式展开 + 迹；秩（列主元扫描 + 行缩放）；无解判定（消元后 0=非零）；上三角回代；3×3 矩阵乘向量；2×2 高斯-约当求逆 + 乘法校验；矩阵 JSON `summary.r316` + MD 批 245；行数 129 不变；`miscompile_probes` **262/262**（261→262）；tests 2188；evidence OK（131/2192/6/2186/2188）；clippy 0；contract-bi PASS；**CI：B21 尚无 run（本轮 push 后触发）；B20 success 34 轮（R1–R31、R33–R34、R36）；in_progress/queued R32、R35、R37–R39；R40 skip（终稿）**；锁 busy 全量门未跑；B21 1/40 | miscompile 262/262；clippy 0；tests 2188；evidence 131/2192/6/2186/2188；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 尚无 run（本轮 push 后触发）；B20 success 34 轮（R1–R31、R33–R34、R36）；in_progress/queued R32、R35、R37–R39；R40 skip（终稿）**；全量门未跑 | `b21-r1-gaussian-elimination-opt-levels-2026-12-29.md`；`b21r1/` |
+
+## B21-R1（2026-12-29，B21 第一轮；GAP-25/GL-11j 批 245：高斯消元与线性方程组 4 O 级；**CI：B21 尚无 run（本轮 push 后触发）；B20 success 34 轮（R1–R31、R33–R34、R36）；in_progress/queued R32、R35、R37–R39；R40 skip（终稿）**）
+- 报告 `b21-r1-gaussian-elimination-opt-levels-2026-12-29.md`；探针 `b21r1/`（9 `.man` + README）；新 `miscompile_probes::b21_r1_gaussian_elimination_opt_levels`（9 形：32/123/213/128/24/211/176/96/42；4 O 级 stderr 空）。
+- 可用：2×2/3×3 整数高斯消元（行缩放消元 + 回代）；主元交换（零主元换行）；3×3 行列式余子式展开 + 迹；秩（列主元扫描 + 行缩放）；无解判定（消元后 0=非零）；上三角回代；3×3 矩阵乘向量；2×2 高斯-约当求逆 + 乘法校验
+- 注意：整数；规模 ≤3×3 / 3×4；行缩放可能放大中间量（仍远小于 i64）；未测浮点/部分主元数值稳定/大矩阵；未测无解以外的奇异情形；输入写死
+- 矩阵 JSON r316 + MD 批245；行数 129 不变；`miscompile_probes` **262/262**（261→262）；tests **2188**；evidence OK（131/2192/6/2186/2188）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- CI：B21 尚无 run（本轮 push 后触发）；B20 success 34 轮（R1–R31、R33–R34、R36）；in_progress/queued R32、R35、R37–R39；R40 skip（终稿）。
+- 状态：**B21 1/40**；B20 40/40 收口 `c933bed3`；B19 40/40 收口 `910f778f`；B18 40/40 收口 `4e70c0ec`；B17 40/40 收口（D430；clean 0/40）；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B21-R2+）：GL-11j/GAP-25 批 246+；跟踪 B21 CI；R10/R20/R30/R40 全量 checkpoint；锁窗口全量门；P-462 已 FIXED 限定（D434）；§9-7 verify；SL-2（待 Lead）；**B21 40/40 后停手报 Lead（不自行开 B22）**。
+

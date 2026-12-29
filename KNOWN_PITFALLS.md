@@ -1448,6 +1448,17 @@
 - 状态：**B20 40/40 收口**；B19 40/40 收口（D446）；B18 40/40 收口（D440）；B17 40/40 收口（D430）；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；D398 待用户；不发布/P0 不 waiver/L2；不预判 v57。
 - **位置**：`docs/l9.5/b20-final-2026-12-29.md`、B20 台账 R1–R40、探针 b20r1–b20r39、矩阵、evidence、21 §847、17/三环、HANDOFF、AGENTS、manifest。
 
+## P-613（B21-R1，GAP-25/GL-11j 批 245：高斯消元与线性方程组 4 O 级；B21 1/40）
+- **报告** `docs/l9.5/b21-r1-gaussian-elimination-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r1/`（9 `.man` + README）；新 `miscompile_probes::b21_r1_gaussian_elimination_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→32；T2→123；T3→213；T4→128；T5→24；T6→211；T7→176；T8→96；T9→42。
+- **可用**：2×2/3×3 整数高斯消元（行缩放消元 + 回代）；主元交换（零主元换行）；3×3 行列式余子式展开 + 迹；秩（列主元扫描 + 行缩放）；无解判定（消元后 0=非零）；上三角回代；3×3 矩阵乘向量；2×2 高斯-约当求逆 + 乘法校验
+- **注意**：整数；规模 ≤3×3 / 3×4；行缩放可能放大中间量（仍远小于 i64）；未测浮点/部分主元数值稳定/大矩阵；未测无解以外的奇异情形；输入写死
+- **矩阵**：JSON `summary.r316` + MD `批 245`；行数 129 不变；`miscompile_probes` **262/262**（261→262）；tests 2187→**2188**；evidence OK（131/2192/6/2186/2188）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 07:59）**：B21 尚无 run（本轮 push 后触发）；B20 success 34 轮（R1–R31、R33–R34、R36）；in_progress/queued R32、R35、R37–R39；R40 skip（终稿）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B21 不重开 P0/IR。
+- **B21 进度**：**B21 1/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r1/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r1-gaussian-elimination-opt-levels-2026-12-29.md`、B21 台账 R1、P-613、21 §848。
+
 ## P-572（B19-R40 终稿，2026-12-29：**B19 40/40 收口**；GL-11j 批 167–205；停手报 Lead、不自行开 B20）
 - **终稿** `docs/l9.5/b19-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b19.md`（R1–R40）。
 - **B19 实绩**：R1–R40（39 批测轮 批 167–205 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b19r1–b19r39）；`miscompile_probes` 183→**222/222**（+39 个 b19 `#[test]`）；tests 2109→**2148**；矩阵 summary 202→276（r238–r276）/MD 批 149→205、行 129 不变；evidence 131/2152/6/2146/2148；P-533…P-571 + P-572；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。

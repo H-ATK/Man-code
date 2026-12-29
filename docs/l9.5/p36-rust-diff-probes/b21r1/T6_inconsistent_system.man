@@ -1,0 +1,38 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn solve2(m: &mut [i64]) i64 {
+    if m[0usize] == 0i64 {
+        let mut k: usize = 0usize
+        while k < 3usize {
+            let t: i64 = m[k]
+            m[k] = m[3usize + k]
+            m[3usize + k] = t
+            k = k + 1usize
+        }
+    }
+    let g: i64 = m[0usize]
+    let f: i64 = m[3usize]
+    let mut k: usize = 0usize
+    while k < 3usize {
+        m[3usize + k] = m[3usize + k] * g - m[k] * f
+        k = k + 1usize
+    }
+    if m[4usize] == 0i64 {
+        if m[5usize] == 0i64 {
+            return 0i64 - 2i64
+        }
+        return 0i64 - 1i64
+    }
+    let y: i64 = m[5usize] / m[4usize]
+    let x: i64 = (m[2usize] - m[1usize] * y) / m[0usize]
+    return x * 10i64 + y
+}
+fn main() i64 {
+    let mut c1: [i64; 6] = [1i64, 1i64, 3i64, 1i64, 0i64 - 1i64, 1i64]
+    let mut c2: [i64; 6] = [1i64, 1i64, 2i64, 2i64, 2i64, 5i64]
+    let r1: i64 = solve2(&mut c1)
+    let r2: i64 = solve2(&mut c2)
+    return r1 * 10i64 + (0i64 - r2)
+}

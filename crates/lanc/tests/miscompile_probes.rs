@@ -10716,3 +10716,40 @@ fn b20_r39_composite_algorithm_challenges_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R1（B21 第一轮；GAP-25/GL-11j 错编译检测体系化（批 245；高斯消元与线性方程组 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r1；exit code=返回值低 8 位）：
+/// T1 `2×2 消元 2x+y=8、x+2y=7 → x=3,y=2 → 32`→**32**；T2 `3×3 消元 [2,1,1|7;1,3,2|13;1,1,1|6] → x=1,y=2,z=3 → 123`→**123**；T3 `零主元换行 3×3 [0,1,2|7;1,0,3|11;4,2,0|10] → x=2,y=1,z=3 → 213`→**213**；T4 `3×3 [[3,2,1],[1,2,3],[2,1,3]]：行列式 12、迹 8 → 12*10+8=128`→**128**；T5 `3×4 秩 [[1,2,3,4],[2,4,6,8],[1,0,1,2]]：row2=2*row1 → 秩 2 → 2*10+4=24`→**24**；T6 `无解判定：x+y=3,x−y=1 → x=2,y=1；x+y=2,2x+2y=5 → 无解 → 21*10+1=211`→**211**；T7 `上三角 [2,1,3|17;0,4,1|14;0,0,2|4] 回代 → x=4,y=3,z=2 → 432%256=176`→**176**；T8 `矩阵乘向量 [[2,1,3],[1,0,2],[4,1,0]]×[1,2,3] → [13,7,6] → 1376%256=96`→**96**；T9 `2×2 [[2,1],[7,4]] 高斯-约当求逆 → [[4,−1],[−7,2]]（A·A⁻¹=I）→ 4*10+2=42`→**42**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r1_gaussian_elimination_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r1/T1_two_by_two.man", 32),
+        ("b21r1/T2_three_by_three.man", 123),
+        ("b21r1/T3_pivot_swap.man", 213),
+        ("b21r1/T4_determinant_trace.man", 128),
+        ("b21r1/T5_matrix_rank.man", 24),
+        ("b21r1/T6_inconsistent_system.man", 211),
+        ("b21r1/T7_back_substitution.man", 176),
+        ("b21r1/T8_matrix_vector.man", 96),
+        ("b21r1/T9_gauss_jordan_inverse.man", 42),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：高斯消元与线性方程组运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH245_GAUSSIAN_ELIMINATION cases={} opt_levels=4",
+        cases.len()
+    );
+}
