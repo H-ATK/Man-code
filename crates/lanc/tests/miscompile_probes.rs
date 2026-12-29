@@ -13350,3 +13350,37 @@ fn b22_r33_rc4_opt_levels() {
     }
     println!("B22_BATCH317_RC4 cases={} opt_levels=4", cases.len());
 }
+
+/// B22-R34（B22 第三十四轮；GAP-25/GL-11j 错编译检测体系化（批 318；Feistel 网络 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r34；exit code=返回值低 8 位）：
+/// T1→**18**；T2→**52**；T3→**52**；T4→**143**；T5→**155**；T6→**91**；T7→**142**；T8→**91**；T9→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r34_feistel_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r34/T1_L0.man", 18),
+        ("b22r34/T2_R0.man", 52),
+        ("b22r34/T3_L1.man", 52),
+        ("b22r34/T4_R1.man", 143),
+        ("b22r34/T5_R2.man", 155),
+        ("b22r34/T6_R3.man", 91),
+        ("b22r34/T7_cipher_R.man", 142),
+        ("b22r34/T8_cipher_L.man", 91),
+        ("b22r34/T9_roundtrip.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Feistel 网络运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B22_BATCH318_FEISTEL cases={} opt_levels=4", cases.len());
+}

@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-686（B22-R34，GAP-25/GL-11j 批 318：Feistel 网络 4 O 级；B22 34/40）
+- **报告** `docs/l9.5/b22-r34-feistel-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r34/`（9 `.man` + README）；新 `miscompile_probes::b22_r34_feistel_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→18；T2→52；T3→52；T4→143；T5→155；T6→91；T7→142；T8→91；T9→1（块 (18,52)=0x1234；F(r,k)=(3r+k)%256；keys [1,2,3,4]）。
+- **可用**：`^` 位异或可用于 i64；轮 `nl=r; nr=l^F(r,k)`；逆轮 `pl=dr^F(dl,k); pr=dl`（逆序 keys）；`h[10]` 记录中间 L/R；`if a && b` 条件可用。
+- **注意**：4 轮、16-bit 块（8-bit 半块）、玩具轮函数/固定 keys；非标准/非安全密码；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r389` + MD `批 318`；行数 129 不变；`miscompile_probes` 334→**335/335**；tests 2260→**2261**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（~19:47）R1–R40 success（40）；B22 R1–R14 success（14）；B22 R15–R27 in_progress（13）；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/34（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 34/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r34/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r34-feistel-opt-levels-2026-12-29.md`、B22 台账 R34、P-686、21 §922。
+
 ## P-685（B22-R33，GAP-25/GL-11j 批 317：RC4 密钥流 4 O 级；B22 33/40）
 - **报告** `docs/l9.5/b22-r33-rc4-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r33/`（9 `.man` + README）；新 `miscompile_probes::b22_r33_rc4_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→235；T2→159；T3→119；T4→129；T5→183；T6→52；T7→202；T8→114；T9→167（key "Key"=75,101,121；与 Python 参照/已知测试向量 EB 9F 77 81 B7 34 CA 72 A7 一致）。

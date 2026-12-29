@@ -1642,6 +1642,10 @@
     "r388": [
       "**B22-R33（R388；GAP-25/GL-11j 批 317：RC4 流密码（KSA 密钥调度/PRGA 伪随机生成/密钥流字节））**：T1→**235**；T2→**159**；T3→**119**；T4→**129**；T5→**183**；T6→**52**；T7→**202**；T8→**114**；T9→**167**（9 形×4 O 级、stderr 空）；记录：[0i64;256] 重复数组、KSA/PRGA/swap 可用；key \"Key\" 前 9 字节与 Python/测试向量一致",
       "新 `miscompile_probes::b22_r33_rc4_opt_levels`；`miscompile_probes` 333→**334/334**；探针 `b22r33/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2259→**2260**；矩阵 129 行不变"
+    ],
+    "r389": [
+      "**B22-R34（R389；GAP-25/GL-11j 批 318：Feistel 网络（4 轮/L·R 半块/XOR 轮函数/解密回环））**：T1→**18**；T2→**52**；T3→**52**；T4→**143**；T5→**155**；T6→**91**；T7→**142**；T8→**91**；T9→**1**（9 形×4 O 级、stderr 空）；记录：^ 异或、F(r,k)=(3r+k)%256、4 轮加解密回环、h 中间记录、if a && b 可用",
+      "新 `miscompile_probes::b22_r34_feistel_opt_levels`；`miscompile_probes` 334→**335/335**；探针 `b22r34/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2260→**2261**；矩阵 129 行不变"
     ]
   },
   "rows": [
