@@ -1,0 +1,26 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn lookup(addr: i64, pfx: &[i64], plen: &[i64], nh: &[i64], m: i64) i64 {
+    let mut best: i64 = -1i64
+    let mut bestlen: i64 = -1i64
+    let mut i: i64 = 0i64
+    while i < m {
+        let sh: i64 = 32i64 - plen[i as usize]
+        if (addr >> sh) == (pfx[i as usize] >> sh) {
+            if plen[i as usize] > bestlen {
+                bestlen = plen[i as usize]
+                best = nh[i as usize]
+            }
+        }
+        i = i + 1i64
+    }
+    return best
+}
+fn main() i64 {
+    let pfx: [i64; 7] = [0i64, 167772160i64, 167837696i64, 167838208i64, 3232235520i64, 2886729728i64, 3232235776i64]
+    let plen: [i64; 7] = [0i64, 8i64, 16i64, 24i64, 16i64, 12i64, 24i64]
+    let nh: [i64; 7] = [1i64, 2i64, 3i64, 4i64, 5i64, 6i64, 7i64]
+    return lookup(167838211i64, &pfx, &plen, &nh, 7i64)
+}

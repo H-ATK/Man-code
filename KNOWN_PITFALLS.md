@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-647（B21-R35，GAP-25/GL-11j 批 279：路由表最长前缀匹配 LPM 4 O 级；B21 35/40）
+- **报告** `docs/l9.5/b21-r35-lpm-routing-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r35/`（9 `.man` + README）；新 `miscompile_probes::b21_r35_lpm_routing_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→4；T2→3；T3→2；T4→1；T5→7；T6→5；T7→6；T8→1；T9→6。
+- **可用**：IPv4 点分地址压成 i64（`a<<24|b<<16|c<<8|d`）；`lookup(addr, &pfx, &plen, &nh, m)`：`sh=32-plen`，`(addr>>sh)==(pfx>>sh)` → 匹配，取 `plen` 最大者；默认路由 `pfx=0, plen=0`（`>>32` 得 0 恒匹配）；`>>` 位移量用 i64 可用。
+- **注意**：仅 7 条固定路由/非负地址；未测前缀树/路由更新/并列；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r350` + MD `批 279`；行数 129 不变；`miscompile_probes` 295→**296/296**；tests 2221→**2222**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean；CI failure 保留、不自动 rerun。
+- **门**：锁旧未回收 → 全量门未跑；B21 clean 0/35；不称 clean。
+- **B21 进度**：**B21 35/40**（外部主线 AI 接回唯一 core writer，D459/D460）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r35/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r35-lpm-routing-opt-levels-2026-12-29.md`、B21 台账 R35、P-647、21 §883。
+
 ## P-646（B21-R34，GAP-25/GL-11j 批 278：LFU 缓存淘汰 4 O 级；B21 34/40）
 - **报告** `docs/l9.5/b21-r34-lfu-cache-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r34/`（9 `.man` + README）；新 `miscompile_probes::b21_r34_lfu_cache_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1 命中→1；T2 未命中→0；T3 最小频淘汰→2；T4 淘汰顺序→3；T5 频次递增→2；T6 平局 LRU→2；T7 命中计数→2；T8 提升→1；T9 淘汰数→3。

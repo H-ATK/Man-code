@@ -11970,3 +11970,40 @@ fn b21_r34_lfu_cache_opt_levels() {
     }
     println!("B21_BATCH278_LFU_CACHE cases={} opt_levels=4", cases.len());
 }
+
+/// B21-R35（B21 第三十五轮；GAP-25/GL-11j 错编译检测体系化（批 279；路由表最长前缀匹配 LPM 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r35；exit code=返回值低 8 位）：
+/// T1→**4**；T2→**3**；T3→**2**；T4→**1**；T5→**7**；T6→**5**；T7→**6**；T8→**1**；T9→**6**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r35_lpm_routing_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r35/T1_lpm_10_1_2_3.man", 4),
+        ("b21r35/T2_lpm_10_1_9_9.man", 3),
+        ("b21r35/T3_lpm_10_9_9_9.man", 2),
+        ("b21r35/T4_lpm_default.man", 1),
+        ("b21r35/T5_lpm_192_168_1_5.man", 7),
+        ("b21r35/T6_lpm_192_168_2_5.man", 5),
+        ("b21r35/T7_lpm_172_20_0_1.man", 6),
+        ("b21r35/T8_lpm_172_32_0_1.man", 1),
+        ("b21r35/T9_lpm_172_31_255_1.man", 6),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：路由表 LPM 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH279_LPM_ROUTING cases={} opt_levels=4",
+        cases.len()
+    );
+}
