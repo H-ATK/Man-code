@@ -1766,6 +1766,10 @@
     "r419": [
       "**B23-R24（R419；GAP-25/GL-11j 批 348：树的直径与中心（BFS/两次最远点/离心率/半径/叶数/路径和））**：T1→**4**；T2→**5**；T3→**2**；T4→**2**；T5→**1**；T6→**3**；T7→**2**；T8→**4**；T9→**11**（9 形×4 O 级、stderr 空）；记录：adj[49] 邻接矩阵、bfs 返回 [i64;7]（255 未访）、两次最远点、逐点 ecc→radius/center、叶数、父指针路径和可用",
       "新 `miscompile_probes::b23_r24_tree_diameter_opt_levels`；`miscompile_probes` 364→**365/365**；探针 `b23r24/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2290→**2291**；矩阵 129 行不变"
+    ],
+    "r420": [
+      "**B23-R25（R420；GAP-25/GL-11j 批 349：Booth 最小表示法（循环串最小字典序旋转/双指针/比较跳跃））**：T1→**1**；T2→**3**；T3→**0**；T4→**97**；T5→**98**；T6→**97**；T7→**99**；T8→**135**；T9→**1**（9 形×4 O 级、stderr 空）；记录：booth(s,n) i/j/k 双指针比较跳跃、s1=[99,97,98,97](\"caba\")、旋转字符/和验证可用",
+      "新 `miscompile_probes::b23_r25_booth_min_rotation_opt_levels`；`miscompile_probes` 365→**366/366**；探针 `b23r25/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2291→**2292**；矩阵 129 行不变"
     ]
   },
   "rows": [

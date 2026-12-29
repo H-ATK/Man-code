@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-717（B23-R25，GAP-25/GL-11j 批 349：Booth 最小表示法 4 O 级；B23 25/40）
+- **报告** `docs/l9.5/b23-r25-booth-min-rotation-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r25/`（9 `.man` + README）；新 `miscompile_probes::b23_r25_booth_min_rotation_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→3；T3→0；T4→97；T5→98；T6→97；T7→99；T8→135；T9→1（"caba"→idx 1 "abac"；"baca"→idx 3；"aaaa"→idx 0）。
+- **可用**：`booth(s,n)`：i=0,j=1,k=0；比较 `s[(i+k)%n]` 与 `s[(j+k)%n]`；相等 k++；a>b → `i=i+k+1`（i==j 则再+1）、k=0；a<b 对称；返回 min(i,j)；字符数组 `s1=[99,97,98,97]`（"caba"）等；验证旋转字符与和。
+- **事故**：一次定向测试 `-O2` 因旧被杀进程（R39 B 树超时，lanc PID 32256）stale temp 目录 `Temp\lanc-32256\a.out` 被占用 permission denied 失败；重跑通过（23.5s）；该目录长期占锁不可删，PID 复用时偶发；非产品失败。
+- **注意**：仅 4 字符 3 组（caba/baca/aaaa）；无重复串最少前缀优化；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r420` + MD `批 349`；行数 129 不变；`miscompile_probes` 365→**366/366**；tests 2291→**2292**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~22:00）B23 R1–R8 success 8；R9–R13、R15–R19 in_progress 10；R14 无独立 run（Lead D461 [skip ci]）；B22 窗口 success 22；B21 success 40；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/25（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 25/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r25/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r25-booth-min-rotation-opt-levels-2026-12-29.md`、B23 台账 R25、P-717、21 §953。
+
 ## P-716（B23-R24，GAP-25/GL-11j 批 348：树的直径与中心 4 O 级；B23 24/40）
 - **报告** `docs/l9.5/b23-r24-tree-diameter-center-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r24/`（9 `.man` + README）；新 `miscompile_probes::b23_r24_tree_diameter_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→4；T2→5；T3→2；T4→2；T5→1；T6→3；T7→2；T8→4；T9→11（7 节点树边 0-1,1-3,3-5,3-6,1-4,0-2）。

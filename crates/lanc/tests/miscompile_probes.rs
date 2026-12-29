@@ -14458,3 +14458,40 @@ fn b23_r24_tree_diameter_opt_levels() {
         cases.len()
     );
 }
+
+/// B23-R25（B23 第二十五轮；GAP-25/GL-11j 错编译检测体系化（批 349；Booth 最小表示法 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r25；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**3**；T3→**0**；T4→**97**；T5→**98**；T6→**97**；T7→**99**；T8→**135**；T9→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r25_booth_min_rotation_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r25/T1_idx_caba.man", 1),
+        ("b23r25/T2_idx_baca.man", 3),
+        ("b23r25/T3_idx_aaaa.man", 0),
+        ("b23r25/T4_first_caba.man", 97),
+        ("b23r25/T5_second_caba.man", 98),
+        ("b23r25/T6_third_caba.man", 97),
+        ("b23r25/T7_fourth_caba.man", 99),
+        ("b23r25/T8_sum_minrot_mod256.man", 135),
+        ("b23r25/T9_check_abac.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Booth 最小表示运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B23_BATCH349_BOOTH_MIN_ROTATION cases={} opt_levels=4",
+        cases.len()
+    );
+}

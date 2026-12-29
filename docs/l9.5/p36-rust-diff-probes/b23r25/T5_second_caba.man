@@ -1,0 +1,56 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn booth(s: &[i64], n: i64) i64 {
+    let mut i: i64 = 0i64
+    let mut j: i64 = 1i64
+    let mut k: i64 = 0i64
+    while i < n && j < n && k < n {
+        let a: i64 = s[((i + k) % n) as usize]
+        let b: i64 = s[((j + k) % n) as usize]
+        if a == b {
+            k = k + 1i64
+        }
+        if a > b {
+            i = i + k + 1i64
+            if i == j {
+                i = i + 1i64
+            }
+            k = 0i64
+        }
+        if a < b {
+            j = j + k + 1i64
+            if i == j {
+                j = j + 1i64
+            }
+            k = 0i64
+        }
+    }
+    if i < j {
+        return i
+    }
+    return j
+}
+fn main() i64 {
+    let s1: [i64; 4] = [99i64, 97i64, 98i64, 97i64]
+    let s2: [i64; 4] = [98i64, 97i64, 99i64, 97i64]
+    let s3: [i64; 4] = [97i64, 97i64, 97i64, 97i64]
+    let i1: i64 = booth(&s1, 4i64)
+    let i2: i64 = booth(&s2, 4i64)
+    let i3: i64 = booth(&s3, 4i64)
+    let c0: i64 = s1[((i1) % 4i64) as usize]
+    let c1: i64 = s1[((i1 + 1i64) % 4i64) as usize]
+    let c2: i64 = s1[((i1 + 2i64) % 4i64) as usize]
+    let c3: i64 = s1[((i1 + 3i64) % 4i64) as usize]
+    let sum: i64 = c0 + c1 + c2 + c3
+    let mut chk: i64 = 0i64
+    if c0 == 97i64 && c1 == 98i64 && c2 == 97i64 && c3 == 99i64 {
+        chk = 1i64
+    }
+    let guard: i64 = i1 + i2 + i3 + c0 + c1 + c2 + c3 + sum + chk
+    if guard < 0i64 {
+        return -1i64
+    }
+    return c1
+}
