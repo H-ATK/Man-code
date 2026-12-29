@@ -12183,3 +12183,40 @@ fn b21_r40_dft4_opt_levels() {
     }
     println!("B21_BATCH284_DFT4 cases={} opt_levels=4", cases.len());
 }
+
+/// B22-R1（B22 第一轮；GAP-25/GL-11j 错编译检测体系化（批 285；Wordle 猜词反馈 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r1；exit code=返回值低 8 位）：
+/// T1→**5**；T2→**5**；T3→**1**；T4→**4**；T5→**3**；T6→**1**；T7→**7**；T8→**15**；T9→**4**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r1_wordle_feedback_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r1/T1_greens_exact.man", 5),
+        ("b22r1/T2_grays_unrelated.man", 5),
+        ("b22r1/T3_greens_nacre.man", 1),
+        ("b22r1/T4_yellows_nacre.man", 4),
+        ("b22r1/T5_greens_trace.man", 3),
+        ("b22r1/T6_grays_trace.man", 1),
+        ("b22r1/T7_score_nacre.man", 7),
+        ("b22r1/T8_score_exact.man", 15),
+        ("b22r1/T9_score_eerie.man", 4),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Wordle 反馈运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B22_BATCH285_WORDLE_FEEDBACK cases={} opt_levels=4",
+        cases.len()
+    );
+}

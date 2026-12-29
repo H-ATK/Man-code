@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-653（B22-R1，GAP-25/GL-11j 批 285：Wordle 猜词反馈 4 O 级；B22 1/40）
+- **报告** `docs/l9.5/b22-r1-wordle-feedback-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r1/`（9 `.man` + README）；新 `miscompile_probes::b22_r1_wordle_feedback_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→5；T2→5；T3→1；T4→4；T5→3；T6→1；T7→7；T8→15；T9→4。
+- **可用**：`fb(ans,guess)` 返回 `g*100+y*10+gray` 编码；`[i64; 5]` 字符码数组 + `used[5]`；先标绿（精确位）再对非绿位在剩余 answer 中查黄（重复字母只匹配一次）；`string_remove` 逐字符取码；`guard` 读取 g/y/gr 防 W-UNUSED-VARIABLE。
+- **注意**：仅 5 字母小写 ASCII；硬编码答案 "crane"；`fb` 内部先绿后黄；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r356` + MD `批 285`；行数 129 不变；`miscompile_probes` 301→**302/302**；tests 2227→**2228**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（13:21）R1–R28、R30 success（29）；R29、R31–R39 in_progress（10）；未见 failure；R40 新 run 待跑；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/1（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 1/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r1/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r1-wordle-feedback-opt-levels-2026-12-29.md`、B22 台账 R1、P-653、21 §889。
+
 ## P-652（B21-R40，GAP-25/GL-11j 批 284：4 点 DFT 4 O 级；B21 40/40 收口）
 - **报告** `docs/l9.5/b21-r40-dft4-opt-levels-2026-12-29.md`；终稿 `docs/l9.5/b21-final-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r40/`（9 `.man` + README）；新 `miscompile_probes::b21_r40_dft4_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→10；T2→8；T3→4；T4→1；T5→1；T6→4；T7→0；T8→2；T9→120。

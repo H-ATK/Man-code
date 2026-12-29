@@ -1510,6 +1510,10 @@
     "r355": [
       "**B21-R40（R355；GAP-25/GL-11j 批 284：4 点 DFT（X0/功率谱/Parseval 能量）；B21 40/40 收口）**：T1→**10**；T2→**8**；T3→**4**；T4→**1**；T5→**1**；T6→**4**；T7→**0**；T8→**2**；T9→**120**（9 形×4 O 级、stderr 空）；记录：4 点 DFT 闭式、|X|²、Parseval 校验、guard 防 unused 可用",
       "新 `miscompile_probes::b21_r40_dft4_opt_levels`；`miscompile_probes` 300→**301/301**；探针 `b21r40/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2226→**2227**；矩阵 129 行不变；**B21 40/40 收口**"
+    ],
+    "r356": [
+      "**B22-R1（R356；GAP-25/GL-11j 批 285：Wordle 猜词反馈（绿/黄/灰 + 重复字母计数））**：T1→**5**；T2→**5**；T3→**1**；T4→**4**；T5→**3**；T6→**1**；T7→**7**；T8→**15**；T9→**4**（9 形×4 O 级、stderr 空）；记录：fb 编码 g*100+y*10+gray、[i64;5]+used[5]、先绿后黄、string_remove 逐字符、guard 防 unused 可用",
+      "新 `miscompile_probes::b22_r1_wordle_feedback_opt_levels`；`miscompile_probes` 301→**302/302**；探针 `b22r1/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2227→**2228**；矩阵 129 行不变"
     ]
   },
   "rows": [

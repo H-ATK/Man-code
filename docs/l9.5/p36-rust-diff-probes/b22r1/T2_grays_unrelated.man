@@ -1,0 +1,59 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn fb(ans: &str, guess: &str) i64 {
+    let mut t1: String = string_from(ans)
+    let mut t2: String = string_from(guess)
+    let mut a: [i64; 5] = [0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut g: [i64; 5] = [0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut i: usize = 0usize
+    while i < 5usize {
+        let c1: char = string_remove(t1, 0usize)
+        let c2: char = string_remove(t2, 0usize)
+        a[i] = c1 as i64
+        g[i] = c2 as i64
+        i = i + 1usize
+    }
+    let mut used: [i64; 5] = [0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut greens: i64 = 0i64
+    let mut j: usize = 0usize
+    while j < 5usize {
+        if a[j] == g[j] {
+            used[j] = 1i64
+            greens = greens + 1i64
+        }
+        j = j + 1usize
+    }
+    let mut yellows: i64 = 0i64
+    let mut k: usize = 0usize
+    while k < 5usize {
+        if a[k] != g[k] {
+            let mut found: i64 = -1i64
+            let mut m: usize = 0usize
+            while m < 5usize {
+                if used[m] == 0i64 && a[m] == g[k] && found < 0i64 {
+                    found = m as i64
+                }
+                m = m + 1usize
+            }
+            if found >= 0i64 {
+                used[found as usize] = 1i64
+                yellows = yellows + 1i64
+            }
+        }
+        k = k + 1usize
+    }
+    return greens * 100i64 + yellows * 10i64 + (5i64 - greens - yellows)
+}
+fn main() i64 {
+    let code: i64 = fb("crane", "bumpy")
+    let g: i64 = code / 100i64
+    let y: i64 = (code / 10i64) % 10i64
+    let gr: i64 = code % 10i64
+    let guard: i64 = g + y + gr
+    if guard < -100i64 {
+        return -1i64
+    }
+    return gr
+}
