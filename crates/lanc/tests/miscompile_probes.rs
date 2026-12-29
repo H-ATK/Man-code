@@ -15967,3 +15967,40 @@ fn b24_r26_dual_base_palindrome_opt_levels() {
         cases.len()
     );
 }
+
+/// B24-R27（B24 第二十七轮；GAP-25/GL-11j 错编译检测体系化（批 391；CSMA/CD 二进制指数退避 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b24r27；exit code=返回值低 8 位）：
+/// T1→**0**；T2→**3**；T3→**4**；T4→**5**；T5→**10**；T6→**59**；T7→**24**；T8→**113**；T9→**196**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B24 非 B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b24_r27_csmacd_backoff_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b24r27/T1_bo_c1.man", 0),
+        ("b24r27/T2_bo_c2.man", 3),
+        ("b24r27/T3_bo_c3.man", 4),
+        ("b24r27/T4_bo_c4.man", 5),
+        ("b24r27/T5_bo_c5.man", 10),
+        ("b24r27/T6_bo_c6.man", 59),
+        ("b24r27/T7_bo_c7.man", 24),
+        ("b24r27/T8_bo_c8.man", 113),
+        ("b24r27/T9_bo_c11_cap.man", 196),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：CSMA/CD 退避运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B24_BATCH391_CSMACD_BACKOFF cases={} opt_levels=4",
+        cases.len()
+    );
+}

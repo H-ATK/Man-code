@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-759（B24-R27，GAP-25/GL-11j 批 391：CSMA/CD 二进制指数退避 4 O 级；B24 27/40）
+- **报告** `docs/l9.5/b24-r27-csmacd-backoff-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r27/`（9 `.man` + README）；新 `miscompile_probes::b24_r27_csmacd_backoff_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→0；T2→3；T3→4；T4→5；T5→10；T6→59；T7→24；T8→113；T9→196（c=1..8 退避槽 0,3,4,5,10,59,24,113；c=11 上限 2^10 后 196；LCG seed=12345）。
+- **可用**：pw=[2,4,…,1024]；seed=12345；c=1..11：`seed=(seed*1103515245+12345)%2^31`；cap=min(c,10)；bo[c]=seed%pw[cap−1]；c=1..8 → 0,3,4,5,10,59,24,113；c=11 → 196。
+- **注意**：仅确定性 LCG 模拟 11 次冲突/单站；未测真实介质/多站竞争/16 次上限丢弃/时隙时间；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r462` + MD `批 391`；行数 129 不变；`miscompile_probes` 407→**408/408**；tests 2333→**2334**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~23:10）**：B23 R1–R13、R15–R21、R23–R25 success 23；R26、R27、R29–R39 in_progress 13；**R22、R28 failure**（windows-latest LLVM/QEMU 设置步；另 3 job success；tests skipped；非测试断言；failure 保留不 rerun）；R14 无独立 run；R40 待跑。
+- **门**：锁旧未回收 → 全量门未跑；B24 clean 0/27（B23 clean 0/40）；不称 clean。
+- **B24 进度**：**B24 27/40**（外部主线 AI 唯一 core writer，D459/D460；**B23 40/40 收口 `a57d379b`、终稿 `b23-final-2026-12-29.md`；B22 40/40 收口 `6303063d`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b24r27/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b24-r27-csmacd-backoff-opt-levels-2026-12-30.md`、B24 台账 R27、P-759、21 §995。
+
 ## P-758（B24-R26，GAP-25/GL-11j 批 390：双基回文数 4 O 级；B24 26/40）
 - **报告** `docs/l9.5/b24-r26-dual-base-palindrome-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r26/`（9 `.man` + README）；新 `miscompile_probes::b24_r26_dual_base_palindrome_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→1；T3→1；T4→0；T5→0；T6→1；T7→10；T8→236；T9→205（585/313/33/717 双基回文；10/100 否；≤1000 共 10 个：1,3,5,7,9,33,99,313,585,717；和 1772%256=236；末 717%256=205）。

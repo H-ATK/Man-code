@@ -1,0 +1,24 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let pw: [i64; 10] = [2i64, 4i64, 8i64, 16i64, 32i64, 64i64, 128i64, 256i64, 512i64, 1024i64]
+    let mut seed: i64 = 12345i64
+    let mut bo: [i64; 13] = [0i64; 13]
+    let mut c: i64 = 1i64
+    while c <= 11i64 {
+        seed = (seed * 1103515245i64 + 12345i64) % 2147483648i64
+        let mut cap: i64 = c
+        if cap > 10i64 {
+            cap = 10i64
+        }
+        bo[c as usize] = seed % pw[(cap - 1i64) as usize]
+        c = c + 1i64
+    }
+    let guard: i64 = bo[1usize] + bo[2usize] + bo[3usize] + bo[4usize] + bo[5usize] + bo[6usize] + bo[7usize] + bo[8usize] + bo[11usize] + seed % 256i64
+    if guard < 0i64 {
+        return -1i64
+    }
+    return bo[1usize]
+}
