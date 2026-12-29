@@ -13063,3 +13063,37 @@ fn b22_r25_expression_tree_opt_levels() {
         cases.len()
     );
 }
+
+/// B22-R26（B22 第二十六轮；GAP-25/GL-11j 错编译检测体系化（批 310；XML 扫描 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r26；exit code=返回值低 8 位）：
+/// T1→**2**；T2→**2**；T3→**1**；T4→**2**；T5→**3**；T6→**1**；T7→**7**；T8→**60**；T9→**38**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r26_xml_scan_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r26/T1_opens.man", 2),
+        ("b22r26/T2_closes.man", 2),
+        ("b22r26/T3_selfs.man", 1),
+        ("b22r26/T4_maxdepth.man", 2),
+        ("b22r26/T5_textlen.man", 3),
+        ("b22r26/T6_balanced.man", 1),
+        ("b22r26/T7_attr_id.man", 7),
+        ("b22r26/T8_entity_lt.man", 60),
+        ("b22r26/T9_entity_amp.man", 38),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：XML 扫描运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B22_BATCH310_XML_SCAN cases={} opt_levels=4", cases.len());
+}

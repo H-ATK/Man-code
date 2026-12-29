@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-678（B22-R26，GAP-25/GL-11j 批 310：XML 扫描 4 O 级；B22 26/40）
+- **报告** `docs/l9.5/b22-r26-xml-scan-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r26/`（9 `.man` + README）；新 `miscompile_probes::b22_r26_xml_scan_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→2；T2→2；T3→1；T4→2；T5→3；T6→1；T7→7；T8→60；T9→38（样例 `<root id="7"><item>abc</item><empty/></root>`）。
+- **可用**：字符串→字符码数组；`scan(x)` 用 `'<'`…`'>'` 找标签，`c[i+1]=='/'` 判闭、`c[j-1]=='/'` 判自闭合；`depth/maxd`；`textlen`；`attr_id` 匹配 `id="` 后读数字；`decode_ent`（`string_eq` 匹配 `&lt;`/`&amp;`/`&gt;`）。
+- **注意**：仅简单格式/单 XML 样例；无命名空间/CDATA/注释/多属性；未做完整良构校验（只 open==close 且 depth 归零）；**String 实参要 `&str`（传字面量，`string_from` 后不可直接当 `&str`）**；exit code 低 8 位。
+- **矩阵**：JSON `summary.r381` + MD `批 310`；行数 129 不变；`miscompile_probes` 326→**327/327**；tests 2252→**2253**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（~19:12）R1–R40 success（40）；B22 R1–R10 success（10）；B22 R11–R19 in_progress（9）；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/26（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 26/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r26/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r26-xml-scan-opt-levels-2026-12-29.md`、B22 台账 R26、P-678、21 §914。
+
 ## P-677（B22-R25，GAP-25/GL-11j 批 309：表达式树 4 O 级；B22 25/40）
 - **报告** `docs/l9.5/b22-r25-expression-tree-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r25/`（9 `.man` + README）；新 `miscompile_probes::b22_r25_expression_tree_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→14；T2→3；T3→3；T4→14；T5→5；T6→5；T7→1；T8→29；T9→4。

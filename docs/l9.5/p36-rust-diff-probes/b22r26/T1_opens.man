@@ -1,0 +1,98 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn scan(x: &str) i64 {
+    let mut t: String = string_from(x)
+    let mut c: [i64; 64] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut n: usize = 0usize
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        c[n] = ch as i64
+        n = n + 1usize
+    }
+    let mut opens: i64 = 0i64
+    let mut closes: i64 = 0i64
+    let mut selfs: i64 = 0i64
+    let mut depth: i64 = 0i64
+    let mut maxd: i64 = 0i64
+    let mut textlen: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < n {
+        if c[i] == 60i64 {
+            let mut j: usize = i + 1usize
+            while j < n && c[j] != 62i64 {
+                j = j + 1usize
+            }
+            if j >= n {
+                break
+            }
+            if i + 1usize < n && c[i + 1usize] == 47i64 {
+                closes = closes + 1i64
+                depth = depth - 1i64
+            } else if c[j - 1usize] == 47i64 {
+                selfs = selfs + 1i64
+            } else {
+                opens = opens + 1i64
+                depth = depth + 1i64
+                if depth > maxd {
+                    maxd = depth
+                }
+            }
+            i = j + 1usize
+        } else {
+            textlen = textlen + 1i64
+            i = i + 1usize
+        }
+    }
+    let mut balanced: i64 = 0i64
+    if opens == closes && depth == 0i64 {
+        balanced = 1i64
+    }
+    return opens * 1000000i64 + closes * 100000i64 + selfs * 10000i64 + maxd * 1000i64 + textlen * 10i64 + balanced
+}
+fn attr_id(x: &str) i64 {
+    let mut t: String = string_from(x)
+    let mut c: [i64; 64] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut n: usize = 0usize
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        c[n] = ch as i64
+        n = n + 1usize
+    }
+    let mut i: usize = 0usize
+    let mut val: i64 = -1i64
+    let mut state: i64 = 0i64
+    while i < n {
+        if state == 0i64 && c[i] == 105i64 && i + 3usize < n && c[i + 1usize] == 100i64 && c[i + 2usize] == 61i64 && c[i + 3usize] == 34i64 {
+            state = 1i64
+            i = i + 4usize
+            val = 0i64
+        } else if state == 1i64 && c[i] >= 48i64 && c[i] <= 57i64 {
+            val = val * 10i64 + (c[i] - 48i64)
+            i = i + 1usize
+        } else if state == 1i64 {
+            state = 2i64
+            i = i + 1usize
+        } else {
+            i = i + 1usize
+        }
+    }
+    return val
+}
+fn decode_ent(t: &str) i64 {
+    if string_eq(string_from(t), string_from("&lt;")) {
+        return 60i64
+    }
+    if string_eq(string_from(t), string_from("&amp;")) {
+        return 38i64
+    }
+    if string_eq(string_from(t), string_from("&gt;")) {
+        return 62i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let s: i64 = scan("<root id=\"7\"><item>abc</item><empty/></root>")
+    return s / 1000000i64
+}
