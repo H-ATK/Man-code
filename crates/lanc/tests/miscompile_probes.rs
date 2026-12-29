@@ -13887,3 +13887,37 @@ fn b23_r8_elevator_look_opt_levels() {
         cases.len()
     );
 }
+
+/// B23-R9（B23 第九轮；GAP-25/GL-11j 错编译检测体系化（批 333；DNS 缓存 TTL+LRU 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r9；exit code=返回值低 8 位）：
+/// T1→**3**；T2→**9**；T3→**5**；T4→**1**；T5→**3**；T6→**9**；T7→**1**；T8→**0**；T9→**2**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r9_dns_cache_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r9/T1_hits.man", 3),
+        ("b23r9/T2_misses.man", 9),
+        ("b23r9/T3_evictions.man", 5),
+        ("b23r9/T4_expired.man", 1),
+        ("b23r9/T5_final_count.man", 3),
+        ("b23r9/T6_final_ip_sum.man", 9),
+        ("b23r9/T7_final_has_A.man", 1),
+        ("b23r9/T8_final_has_B.man", 0),
+        ("b23r9/T9_first_evicted_ip.man", 2),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：DNS 缓存运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B23_BATCH333_DNS_CACHE cases={} opt_levels=4", cases.len());
+}

@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-701（B23-R9，GAP-25/GL-11j 批 333：DNS 缓存 TTL+LRU 4 O 级；B23 9/40）
+- **报告** `docs/l9.5/b23-r9-dns-cache-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r9/`（9 `.man` + README）；新 `miscompile_probes::b23_r9_dns_cache_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→9；T3→5；T4→1；T5→3；T6→9；T7→1；T8→0；T9→2（容量 3、TTL 5、12 次查询 A..E）。
+- **可用**：槽数组 `sn/sip/sexp/slast[3]`；名字→ip 同行；查询：找同 name 槽 → `sexp>t` 则 hit（更新 slast）否则 miss（若存在则 expired++ 清槽）；满 3 时扫最小 slast 淘汰（记录 firstev）；找空槽插入 `exp=t+5`；末计数/ip 和/含 A/B 判定。
+- **注意**：固定 12 次查询/5 个名字/容量 3/TTL 5；无负缓存/并发/真实 IP 文本；LRU 仅按 slast；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r404` + MD `批 333`；行数 129 不变；`miscompile_probes` 349→**350/350**；tests 2275→**2276**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~20:35）B21 R1–R40 success（40）；B22 R1–R29 success（29）；B22 R30–R39 in_progress（10）；R40 新 run 待跑；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/9（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 9/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r9/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r9-dns-cache-opt-levels-2026-12-29.md`、B23 台账 R9、P-701、21 §937。
+
 ## P-700（B23-R8，GAP-25/GL-11j 批 332：电梯调度 LOOK 4 O 级；B23 8/40）
 - **报告** `docs/l9.5/b23-r8-elevator-look-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r8/`（9 `.man` + README）；新 `miscompile_probes::b23_r8_elevator_look_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→14；T2→7；T3→1；T4→4；T5→3；T6→10；T7→10；T8→7；T9→1（10 层、起点 5 上行、请求 {1,2,3,7,8,9,10}）。

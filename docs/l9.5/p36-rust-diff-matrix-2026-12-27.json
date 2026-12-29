@@ -1702,6 +1702,10 @@
     "r403": [
       "**B23-R8（R403；GAP-25/GL-11j 批 332：电梯调度 LOOK（上行/下行/换向/停靠/总行程））**：T1→**14**；T2→**7**；T3→**1**；T4→**4**；T5→**3**；T6→**10**；T7→**10**；T8→**7**；T9→**1**（9 形×4 O 级、stderr 空）；记录：req[11] 请求位、上行扫 start..10、换向 prev、下行扫 start−1..1、dist 累加可用",
       "新 `miscompile_probes::b23_r8_elevator_look_opt_levels`；`miscompile_probes` 348→**349/349**；探针 `b23r8/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2274→**2275**；矩阵 129 行不变"
+    ],
+    "r404": [
+      "**B23-R9（R404；GAP-25/GL-11j 批 333：DNS 缓存（TTL 过期/命中/未命中/LRU 淘汰））**：T1→**3**；T2→**9**；T3→**5**；T4→**1**；T5→**3**；T6→**9**；T7→**1**；T8→**0**；T9→**2**（9 形×4 O 级、stderr 空）；记录：槽数组 sn/sip/sexp/slast、TTL 过期、LRU 最小 slast 淘汰、空槽插入可用",
+      "新 `miscompile_probes::b23_r9_dns_cache_opt_levels`；`miscompile_probes` 349→**350/350**；探针 `b23r9/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2275→**2276**；矩阵 129 行不变"
     ]
   },
   "rows": [
