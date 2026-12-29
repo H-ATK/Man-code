@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-676（B22-R24，GAP-25/GL-11j 批 308：模幂与 RSA 4 O 级；B22 24/40）
+- **报告** `docs/l9.5/b22-r24-rsa-modpow-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r24/`（9 `.man` + README）；新 `miscompile_probes::b22_r24_rsa_modpow_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→5；T2→24；T3→195；T4→17；T5→161；T6→230；T7→65；T8→193；T9→1（RSA p=61,q=53,n=3233,φ=3120,e=17,d=2753）。
+- **可用**：`modpow(b,e,m)`（`exp%2==1 → res=res*base%m`；`base=base*base%m`；`exp=exp/2`）；`invmod(a,m)` 迭代扩展欧几里得（`t/newt/r/newr`；负 t 加 m）；`gcd` 欧几里得；RSA 小参数 c=65¹⁷ mod 3233=2790、m=2790²⁷⁵³ mod 3233=65。
+- **注意**：小整数（不涉大数/字节编码/PKCS#1）；无填充；输入写死；exit code 低 8 位（大值取低 8 位或 /16、%256）。
+- **矩阵**：JSON `summary.r379` + MD `批 308`；行数 129 不变；`miscompile_probes` 324→**325/325**；tests 2250→**2251**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（~19:12）R1–R40 success（40）；B22 R1–R10 success（10）；B22 R11–R19 in_progress（9）；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/24（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 24/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r24/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r24-rsa-modpow-opt-levels-2026-12-29.md`、B22 台账 R24、P-676、21 §912。
+
 ## P-675（B22-R23，GAP-25/GL-11j 批 307：TCP/AIMD 拥塞窗口 4 O 级；B22 23/40）
 - **报告** `docs/l9.5/b22-r23-aimd-cwnd-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r23/`（9 `.man` + README）；新 `miscompile_probes::b22_r23_aimd_cwnd_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→8；T2→4；T3→9；T4→10；T5→4；T6→1；T7→4；T8→11；T9→5。

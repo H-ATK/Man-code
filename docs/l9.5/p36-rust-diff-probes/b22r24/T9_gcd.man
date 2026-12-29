@@ -1,0 +1,49 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn modpow(b: i64, e: i64, m: i64) i64 {
+    let mut res: i64 = 1i64
+    let mut base: i64 = b % m
+    let mut exp: i64 = e
+    while exp > 0i64 {
+        if exp % 2i64 == 1i64 {
+            res = res * base % m
+        }
+        base = base * base % m
+        exp = exp / 2i64
+    }
+    return res
+}
+fn invmod(a: i64, m: i64) i64 {
+    let mut t: i64 = 0i64
+    let mut newt: i64 = 1i64
+    let mut r: i64 = m
+    let mut newr: i64 = a % m
+    while newr != 0i64 {
+        let q: i64 = r / newr
+        let tmp: i64 = t - q * newt
+        t = newt
+        newt = tmp
+        let tmp2: i64 = r - q * newr
+        r = newr
+        newr = tmp2
+    }
+    if t < 0i64 {
+        t = t + m
+    }
+    return t
+}
+fn gcd(a: i64, b: i64) i64 {
+    let mut x: i64 = a
+    let mut y: i64 = b
+    while y != 0i64 {
+        let t: i64 = x % y
+        x = y
+        y = t
+    }
+    return x
+}
+fn main() i64 {
+    return gcd(17i64, 3120i64)
+}
