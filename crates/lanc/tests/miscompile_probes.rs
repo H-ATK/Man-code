@@ -15507,3 +15507,37 @@ fn b24_r13_happy_number_opt_levels() {
         cases.len()
     );
 }
+
+/// B24-R14（B24 第十四轮；GAP-25/GL-11j 错编译检测体系化（批 378；波利比奥斯方阵 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b24r14；exit code=返回值低 8 位）：
+/// T1→**10**；T2→**2**；T3→**3**；T4→**1**；T5→**5**；T6→**26**；T7→**23**；T8→**34**；T9→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B24 非 B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b24_r14_polybius_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b24r14/T1_len.man", 10),
+        ("b24r14/T2_d0.man", 2),
+        ("b24r14/T3_d1.man", 3),
+        ("b24r14/T4_d2.man", 1),
+        ("b24r14/T5_d3.man", 5),
+        ("b24r14/T6_sum.man", 26),
+        ("b24r14/T7_pair0.man", 23),
+        ("b24r14/T8_last_pair.man", 34),
+        ("b24r14/T9_roundtrip.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：波利比奥斯方阵运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B24_BATCH378_POLYBIUS cases={} opt_levels=4", cases.len());
+}

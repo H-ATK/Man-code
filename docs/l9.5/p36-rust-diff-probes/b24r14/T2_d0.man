@@ -1,0 +1,51 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let pt: [i64; 5] = [72i64, 69i64, 76i64, 76i64, 79i64]
+    let mut digs: [i64; 10] = [0i64; 10]
+    let mut i: i64 = 0i64
+    while i < 5i64 {
+        let c: i64 = pt[i as usize]
+        let mut idx: i64 = 0i64
+        if c <= 73i64 {
+            idx = c - 65i64
+        } else {
+            idx = c - 66i64
+        }
+        digs[(2i64 * i) as usize] = idx / 5i64 + 1i64
+        digs[(2i64 * i + 1i64) as usize] = idx % 5i64 + 1i64
+        i = i + 1i64
+    }
+    let mut sm: i64 = 0i64
+    i = 0i64
+    while i < 10i64 {
+        sm = sm + digs[i as usize]
+        i = i + 1i64
+    }
+    let pair0: i64 = digs[0usize] * 10i64 + digs[1usize]
+    let plast: i64 = digs[8usize] * 10i64 + digs[9usize]
+    let mut ok: i64 = 1i64
+    i = 0i64
+    while i < 5i64 {
+        let r: i64 = digs[(2i64 * i) as usize]
+        let c2: i64 = digs[(2i64 * i + 1i64) as usize]
+        let idx2: i64 = (r - 1i64) * 5i64 + (c2 - 1i64)
+        let mut code: i64 = 0i64
+        if idx2 < 9i64 {
+            code = 65i64 + idx2
+        } else {
+            code = 66i64 + idx2
+        }
+        if code != pt[i as usize] {
+            ok = 0i64
+        }
+        i = i + 1i64
+    }
+    let guard: i64 = sm + pair0 + plast + ok + digs[0usize] + digs[1usize] + digs[4usize]
+    if guard < 0i64 {
+        return -1i64
+    }
+    return digs[0usize]
+}

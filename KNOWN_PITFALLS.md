@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-746（B24-R14，GAP-25/GL-11j 批 378：波利比奥斯方阵 4 O 级；B24 14/40；R14 起日期 2026-12-30）
+- **报告** `docs/l9.5/b24-r14-polybius-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r14/`（9 `.man` + README）；新 `miscompile_probes::b24_r14_polybius_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→10；T2→2；T3→3；T4→1；T5→5；T6→26；T7→23；T8→34；T9→1（"HELLO" → 23 15 31 31 34；10 位；数字和 26；首对 23；末对 34；解码回 HELLO）。
+- **可用**：25 字母（去 J）方阵；`idx = c<=73 ? c−65 : c−66`；row=idx/5+1、col=idx%5+1 → digs[2i],digs[2i+1]；解码 idx2=(r−1)*5+(c−1)，`idx2<9 → 65+idx2 否则 66+idx2`；比 pt → ok；sm=26；pair0=digs0*10+digs1=23；plast=digs8*10+digs9=34。
+- **注意**：仅 "HELLO"/5×5/J 合并一种变体；未测 6×6 数字/小写/非字母；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r449` + MD `批 378`；行数 129 不变；`miscompile_probes` 394→**395/395**；tests 2320→**2321**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~23:10）**：B23 R1–R13、R15–R21、R23–R25 success 23；R26、R27、R29–R39 in_progress 13；**R22、R28 failure**（windows-latest LLVM/QEMU 设置步；另 3 job success；tests skipped；非测试断言；failure 保留不 rerun）；R14 无独立 run；R40 待跑。
+- **门**：锁旧未回收 → 全量门未跑；B24 clean 0/14（B23 clean 0/40）；不称 clean。
+- **B24 进度**：**B24 14/40**（外部主线 AI 唯一 core writer，D459/D460；**B23 40/40 收口 `a57d379b`、终稿 `b23-final-2026-12-29.md`；B22 40/40 收口 `6303063d`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b24r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b24-r14-polybius-opt-levels-2026-12-30.md`、B24 台账 R14、P-746、21 §982。
+
 ## P-745（B24-R13，GAP-25/GL-11j 批 377：快乐数 4 O 级；B24 13/40）
 - **报告** `docs/l9.5/b24-r13-happy-number-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r13/`（9 `.man` + README）；新 `miscompile_probes::b24_r13_happy_number_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→4；T3→1；T4→5；T5→0；T6→1；T7→1；T8→1；T9→0（19 快乐 4 步；7 快乐 5 步；2 不快乐；1 快乐；100 快乐 1 步；999 不快乐；23 快乐 3 步）。
