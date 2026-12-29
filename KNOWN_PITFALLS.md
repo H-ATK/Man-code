@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-651（B21-R39，GAP-25/GL-11j 批 283：算术编码 4 O 级；B21 39/40）
+- **报告** `docs/l9.5/b21-r39-arithmetic-coding-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r39/`（9 `.man` + README）；新 `miscompile_probes::b21_r39_arithmetic_coding_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→84；T2→6；T3→3；T4→27；T5→156；T6→180；T7→38；T8→54；T9→2。
+- **可用**：`enc_low`/`enc_range`：`range=216`，a→`range*3/6`，b→`low+=range*3/6; range=range*2/6`，c→`low+=range*5/6; range=range*1/6`；`dec_sum(v,n)`：`r3=range*3/6; r2=range*2/6`，按 `v < low+r3` / `< low+r3+r2` 分支；解码需已知长度 n。
+- **注意**：固定频表 a3:b2:c1、3 符号、整数除法截断；未测自适应/位流/溢出；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r354` + MD `批 283`；行数 129 不变；`miscompile_probes` 299→**300/300**；tests 2225→**2226**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean；CI failure 保留、不自动 rerun。
+- **门**：锁旧未回收 → 全量门未跑；B21 clean 0/39；不称 clean。
+- **B21 进度**：**B21 39/40**（外部主线 AI 接回唯一 core writer，D459/D460）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r39/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r39-arithmetic-coding-opt-levels-2026-12-29.md`、B21 台账 R39、P-651、21 §887。
+
 ## P-650（B21-R38，GAP-25/GL-11j 批 282：LZW 解码 4 O 级；B21 38/40）
 - **报告** `docs/l9.5/b21-r38-lzw-decode-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r38/`（9 `.man` + README）；新 `miscompile_probes::b21_r38_lzw_decode_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→7；T2→202；T3→1；T4→2；T5→5；T6→6；T7→5；T8→116；T9→8。

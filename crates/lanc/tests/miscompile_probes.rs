@@ -12112,3 +12112,40 @@ fn b21_r38_lzw_decode_opt_levels() {
     }
     println!("B21_BATCH282_LZW_DECODE cases={} opt_levels=4", cases.len());
 }
+
+/// B21-R39（B21 第三十九轮；GAP-25/GL-11j 错编译检测体系化（批 283；算术编码 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r39；exit code=返回值低 8 位）：
+/// T1→**84**；T2→**6**；T3→**3**；T4→**27**；T5→**156**；T6→**180**；T7→**38**；T8→**54**；T9→**2**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r39_arithmetic_coding_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r39/T1_encode_abc_low.man", 84),
+        ("b21r39/T2_encode_abc_range.man", 6),
+        ("b21r39/T3_decode_abc_count.man", 3),
+        ("b21r39/T4_encode_aaa_range.man", 27),
+        ("b21r39/T5_encode_bbb_low.man", 156),
+        ("b21r39/T6_encode_ca_low.man", 180),
+        ("b21r39/T7_decode_bbb_sum.man", 38),
+        ("b21r39/T8_encode_ab_low.man", 54),
+        ("b21r39/T9_decode_ca_count.man", 2),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：算术编码运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH283_ARITHMETIC_CODING cases={} opt_levels=4",
+        cases.len()
+    );
+}

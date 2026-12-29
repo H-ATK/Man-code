@@ -1,0 +1,31 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn dec_sum(v: i64, n: i64) i64 {
+    let mut low: i64 = 0i64
+    let mut range: i64 = 216i64
+    let mut sum: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < n {
+        let r3: i64 = range * 3i64 / 6i64
+        let r2: i64 = range * 2i64 / 6i64
+        if v < low + r3 {
+            sum = sum + 97i64
+            range = r3
+        } else if v < low + r3 + r2 {
+            sum = sum + 98i64
+            low = low + r3
+            range = r2
+        } else {
+            sum = sum + 99i64
+            low = low + r3 + r2
+            range = range - r3 - r2
+        }
+        i = i + 1i64
+    }
+    return sum
+}
+fn main() i64 {
+    return dec_sum(180i64, 2i64) % 1i64 + 2i64
+}

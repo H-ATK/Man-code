@@ -1,0 +1,46 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn enc_low(s: &str) i64 {
+    let mut t: String = string_from(s)
+    let mut low: i64 = 0i64
+    let mut range: i64 = 216i64
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        let x: i64 = ch as i64
+        if x == 97i64 {
+            range = range * 3i64 / 6i64
+        } else if x == 98i64 {
+            low = low + range * 3i64 / 6i64
+            range = range * 2i64 / 6i64
+        } else {
+            low = low + range * 5i64 / 6i64
+            range = range * 1i64 / 6i64
+        }
+    }
+    return low
+}
+fn enc_range(s: &str) i64 {
+    let mut t: String = string_from(s)
+    let mut low: i64 = 0i64
+    let mut range: i64 = 216i64
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        let x: i64 = ch as i64
+        if x == 97i64 {
+            range = range * 3i64 / 6i64
+        } else if x == 98i64 {
+            low = low + range * 3i64 / 6i64
+            range = range * 2i64 / 6i64
+        } else {
+            low = low + range * 5i64 / 6i64
+            range = range * 1i64 / 6i64
+        }
+    }
+    let _u: i64 = low
+    return range
+}
+fn main() i64 {
+    return enc_range("abc")
+}

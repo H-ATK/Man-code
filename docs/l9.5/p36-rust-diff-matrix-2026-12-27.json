@@ -1502,6 +1502,10 @@
     "r353": [
       "**B21-R38（R353；GAP-25/GL-11j 批 282：LZW 解码（字典表/前缀链/KwKwK））**：T1→**7**；T2→**202**；T3→**1**；T4→**2**；T5→**5**；T6→**6**；T7→**5**；T8→**116**；T9→**8**（9 形×4 O 级、stderr 空）；记录：plen/psum/pfirst 字典、nc=256、k<nc 常规项、k==nc KwKwK 情形、长度/码和增量可用",
       "新 `miscompile_probes::b21_r38_lzw_decode_opt_levels`；`miscompile_probes` 298→**299/299**；探针 `b21r38/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2224→**2225**；矩阵 129 行不变"
+    ],
+    "r354": [
+      "**B21-R39（R354；GAP-25/GL-11j 批 283：算术编码（整数区间/固定频表 a3:b2:c1/编码-解码））**：T1→**84**；T2→**6**；T3→**3**；T4→**27**；T5→**156**；T6→**180**；T7→**38**；T8→**54**；T9→**2**（9 形×4 O 级、stderr 空）；记录：range=216 频表区间缩放、enc_low/enc_range、dec_sum 按 r3/r2 区间判定可用",
+      "新 `miscompile_probes::b21_r39_arithmetic_coding_opt_levels`；`miscompile_probes` 299→**300/300**；探针 `b21r39/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2225→**2226**；矩阵 129 行不变"
     ]
   },
   "rows": [
