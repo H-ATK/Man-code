@@ -1,0 +1,54 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let cap: i64 = 10i64
+    let rate: i64 = 2i64
+    let ts: [i64; 9] = [0i64, 1i64, 2i64, 3i64, 4i64, 5i64, 6i64, 7i64, 8i64]
+    let cs: [i64; 9] = [5i64, 4i64, 6i64, 3i64, 6i64, 2i64, 1i64, 4i64, 5i64]
+    let mut tokens: i64 = cap
+    let mut last: i64 = 0i64
+    let mut allow: i64 = 0i64
+    let mut deny: i64 = 0i64
+    let mut consumed: i64 = 0i64
+    let mut firstdeny: i64 = -1i64
+    let mut tok4: i64 = 0i64
+    let mut f6: i64 = 0i64
+    let mut f7: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < 9i64 {
+        let t: i64 = ts[i as usize]
+        let c: i64 = cs[i as usize]
+        tokens = tokens + rate * (t - last)
+        if tokens > cap {
+            tokens = cap
+        }
+        last = t
+        if tokens >= c {
+            tokens = tokens - c
+            allow = allow + 1i64
+            consumed = consumed + c
+            if i == 6i64 {
+                f6 = 1i64
+            }
+        } else {
+            deny = deny + 1i64
+            if firstdeny == -1i64 {
+                firstdeny = t
+            }
+            if i == 7i64 {
+                f7 = 1i64
+            }
+        }
+        if i == 4i64 {
+            tok4 = tokens
+        }
+        i = i + 1i64
+    }
+    let guard: i64 = tokens + last + allow + deny + consumed + firstdeny + tok4 + f6 + f7
+    if guard < 0i64 {
+        return -1i64
+    }
+    return f6
+}

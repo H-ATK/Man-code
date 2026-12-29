@@ -14202,3 +14202,40 @@ fn b23_r17_elgamal_opt_levels() {
     }
     println!("B23_BATCH341_ELGAMAL cases={} opt_levels=4", cases.len());
 }
+
+/// B23-R18（B23 第十八轮；GAP-25/GL-11j 错编译检测体系化（批 342；令牌桶限流 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r18；exit code=返回值低 8 位）：
+/// T1→**7**；T2→**2**；T3→**9**；T4→**0**；T5→**26**；T6→**2**；T7→**0**；T8→**1**；T9→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r18_token_bucket_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r18/T1_allowed.man", 7),
+        ("b23r18/T2_denied.man", 2),
+        ("b23r18/T3_requests.man", 9),
+        ("b23r18/T4_final_tokens.man", 0),
+        ("b23r18/T5_consumed.man", 26),
+        ("b23r18/T6_first_denied_t.man", 2),
+        ("b23r18/T7_tokens_after_t4.man", 0),
+        ("b23r18/T8_allowed_t6.man", 1),
+        ("b23r18/T9_denied_t7.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：令牌桶运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B23_BATCH342_TOKEN_BUCKET cases={} opt_levels=4",
+        cases.len()
+    );
+}

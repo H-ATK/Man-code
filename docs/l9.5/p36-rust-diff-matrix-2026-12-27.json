@@ -1738,6 +1738,10 @@
     "r412": [
       "**B23-R17（R412；GAP-25/GL-11j 批 341：ElGamal 加解密（公钥/随机 k/密文对/模逆/解密回原））**：T1→**8**；T2→**10**；T3→**6**；T4→**19**；T5→**6**；T6→**4**；T7→**7**；T8→**1**；T9→**15**（9 形×4 O 级、stderr 空）；记录：pw、y/c1/s/c2、解密 s2、费马逆元 pw(s2,p−2,p)、m_dec、往返、第二组可用",
       "新 `miscompile_probes::b23_r17_elgamal_opt_levels`；`miscompile_probes` 357→**358/358**；探针 `b23r17/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2283→**2284**；矩阵 129 行不变"
+    ],
+    "r413": [
+      "**B23-R18（R413；GAP-25/GL-11j 批 342：令牌桶限流（容量 10/速率 2/加令牌/封顶/允许与拒绝/消耗））**：T1→**7**；T2→**2**；T3→**9**；T4→**0**；T5→**26**；T6→**2**；T7→**0**；T8→**1**；T9→**1**（9 形×4 O 级、stderr 空）；记录：加令牌 rate*(t−last)、封顶 cap、扣减/拒绝、firstdeny、consumed 可用",
+      "新 `miscompile_probes::b23_r18_token_bucket_opt_levels`；`miscompile_probes` 358→**359/359**；探针 `b23r18/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2284→**2285**；矩阵 129 行不变"
     ]
   },
   "rows": [

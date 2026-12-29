@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-710（B23-R18，GAP-25/GL-11j 批 342：令牌桶限流 4 O 级；B23 18/40）
+- **报告** `docs/l9.5/b23-r18-token-bucket-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r18/`（9 `.man` + README）；新 `miscompile_probes::b23_r18_token_bucket_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→7；T2→2；T3→9；T4→0；T5→26；T6→2；T7→0；T8→1；T9→1（容量 10、速率 2、9 请求 t=0..8 cost [5,4,6,3,6,2,1,4,5]）。
+- **可用**：`tokens += rate*(t−last)`；`if tokens>cap tokens=cap`；`last=t`；`tokens>=c` → 扣减、allow++、consumed+=c；否则 deny++ 记 firstdeny（不扣令牌）。逐请求数组 `ts[9]`/`cs[9]`。
+- **注意**：仅容量 10/速率 2/9 请求固定；无突发窗口/并发/分布式；整数秒；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r413` + MD `批 342`；行数 129 不变；`miscompile_probes` 358→**359/359**；tests 2284→**2285**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~20:35）B21 R1–R40 success（40）；B22 R1–R29 success（29）；B22 R30–R39 in_progress（10）；R40 新 run 待跑；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/18（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 18/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r18/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r18-token-bucket-opt-levels-2026-12-29.md`、B23 台账 R18、P-710、21 §946。
+
 ## P-709（B23-R17，GAP-25/GL-11j 批 341：ElGamal 加解密 4 O 级；B23 17/40）
 - **报告** `docs/l9.5/b23-r17-elgamal-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r17/`（9 `.man` + README）；新 `miscompile_probes::b23_r17_elgamal_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→8；T2→10；T3→6；T4→19；T5→6；T6→4；T7→7；T8→1；T9→15（p=23,g=5,x=6,k=3,m=7；第二组 k=5,m=11）。
