@@ -1,0 +1,56 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn bip(n: usize, m: usize, e: &[i64]) i64 {
+    let mut adj: [i64; 25] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut j: usize = 0usize
+    while j < m {
+        let u: usize = e[j * 2usize] as usize
+        let w: usize = e[j * 2usize + 1usize] as usize
+        adj[u * 5usize + w] = 1i64
+        adj[w * 5usize + u] = 1i64
+        j = j + 1usize
+    }
+    let mut color: [i64; 5] = [0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut start: usize = 0usize
+    while start < n {
+        if color[start] == 0i64 {
+            color[start] = 1i64
+            let mut q: [i64; 5] = [0i64, 0i64, 0i64, 0i64, 0i64]
+            let mut head: usize = 0usize
+            let mut tail: usize = 0usize
+            q[tail] = start as i64
+            tail = tail + 1usize
+            while head < tail {
+                let u: usize = q[head] as usize
+                head = head + 1usize
+                let mut w: usize = 0usize
+                while w < n {
+                    if adj[u * 5usize + w] == 1i64 {
+                        if color[w] == 0i64 {
+                            if color[u] == 1i64 {
+                                color[w] = 2i64
+                            } else {
+                                color[w] = 1i64
+                            }
+                            q[tail] = w as i64
+                            tail = tail + 1usize
+                        } else if color[w] == color[u] {
+                            return 0i64
+                        }
+                    }
+                    w = w + 1usize
+                }
+            }
+        }
+        start = start + 1usize
+    }
+    return 1i64
+}
+fn main() i64 {
+    let g1: [i64; 8] = [0i64, 1i64, 1i64, 2i64, 2i64, 3i64, 3i64, 0i64]
+    let g2: [i64; 8] = [0i64, 1i64, 1i64, 2i64, 2i64, 0i64, 0i64, 0i64]
+    let g3: [i64; 8] = [0i64, 1i64, 1i64, 2i64, 2i64, 3i64, 0i64, 0i64]
+    return bip(4usize, 4usize, &g1) * 100i64 + bip(3usize, 3usize, &g2) * 10i64 + bip(4usize, 3usize, &g3)
+}

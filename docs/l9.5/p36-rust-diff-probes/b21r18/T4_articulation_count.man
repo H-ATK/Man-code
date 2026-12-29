@@ -1,0 +1,66 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let e: [i64; 10] = [0i64, 1i64, 1i64, 2i64, 2i64, 3i64, 3i64, 4i64, 1i64, 3i64]
+    let mut arts: i64 = 0i64
+    let mut v: usize = 0usize
+    while v < 5usize {
+        let mut r: [i64; 25] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+        let mut i: usize = 0usize
+        while i < 5usize {
+            r[i * 5usize + i] = 1i64
+            i = i + 1usize
+        }
+        let mut j: usize = 0usize
+        while j < 5usize {
+            let u: usize = e[j * 2usize] as usize
+            let w: usize = e[j * 2usize + 1usize] as usize
+            if u != v && w != v {
+                r[u * 5usize + w] = 1i64
+                r[w * 5usize + u] = 1i64
+            }
+            j = j + 1usize
+        }
+    let mut kk: usize = 0usize
+    while kk < 5usize {
+        let mut aa: usize = 0usize
+        while aa < 5usize {
+            if r[aa * 5usize + kk] == 1i64 {
+                let mut jj: usize = 0usize
+                while jj < 5usize {
+                    if r[kk * 5usize + jj] == 1i64 {
+                        r[aa * 5usize + jj] = 1i64
+                    }
+                    jj = jj + 1usize
+                }
+            }
+            aa = aa + 1usize
+        }
+        kk = kk + 1usize
+    }
+        let mut seen: [i64; 5] = [0i64, 0i64, 0i64, 0i64, 0i64]
+        let mut comps: i64 = 0i64
+        let mut x: usize = 0usize
+        while x < 5usize {
+            if x != v && seen[x] == 0i64 {
+                comps = comps + 1i64
+                seen[x] = 1i64
+                let mut y: usize = 0usize
+                while y < 5usize {
+                    if y != v && r[x * 5usize + y] == 1i64 {
+                        seen[y] = 1i64
+                    }
+                    y = y + 1usize
+                }
+            }
+            x = x + 1usize
+        }
+        if comps >= 2i64 {
+            arts = arts + 1i64
+        }
+        v = v + 1usize
+    }
+    return arts
+}

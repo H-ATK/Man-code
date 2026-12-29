@@ -1,0 +1,67 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let e: [i64; 8] = [0i64, 1i64, 1i64, 2i64, 2i64, 0i64, 2i64, 3i64]
+    let mut deg: [i64; 5] = [0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut j: usize = 0usize
+    while j < 4usize {
+        let u: usize = e[j * 2usize] as usize
+        let w: usize = e[j * 2usize + 1usize] as usize
+        deg[u] = deg[u] + 1i64
+        deg[w] = deg[w] + 1i64
+        j = j + 1usize
+    }
+    let mut odd: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 4usize {
+        if deg[i] % 2i64 == 1i64 {
+            odd = odd + 1i64
+        }
+        i = i + 1usize
+    }
+    let mut r: [i64; 25] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut k: usize = 0usize
+    while k < 4usize {
+        r[k * 5usize + k] = 1i64
+        k = k + 1usize
+    }
+    let mut j2: usize = 0usize
+    while j2 < 4usize {
+        let u: usize = e[j2 * 2usize] as usize
+        let w: usize = e[j2 * 2usize + 1usize] as usize
+        r[u * 5usize + w] = 1i64
+        r[w * 5usize + u] = 1i64
+        j2 = j2 + 1usize
+    }
+    let mut kk: usize = 0usize
+    while kk < 5usize {
+        let mut aa: usize = 0usize
+        while aa < 5usize {
+            if r[aa * 5usize + kk] == 1i64 {
+                let mut jj: usize = 0usize
+                while jj < 5usize {
+                    if r[kk * 5usize + jj] == 1i64 {
+                        r[aa * 5usize + jj] = 1i64
+                    }
+                    jj = jj + 1usize
+                }
+            }
+            aa = aa + 1usize
+        }
+        kk = kk + 1usize
+    }
+    let mut reach: i64 = 0i64
+    let mut y: usize = 0usize
+    while y < 4usize {
+        if r[0usize * 5usize + y] == 1i64 {
+            reach = reach + 1i64
+        }
+        y = y + 1usize
+    }
+    if (odd == 0i64 || odd == 2i64) && reach == 4i64 {
+        return 1i64
+    }
+    return 0i64
+}

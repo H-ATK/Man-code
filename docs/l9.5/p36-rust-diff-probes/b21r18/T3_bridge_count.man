@@ -1,0 +1,57 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let e: [i64; 10] = [0i64, 1i64, 1i64, 2i64, 2i64, 0i64, 2i64, 3i64, 3i64, 4i64]
+    let mut bridges: i64 = 0i64
+    let mut k: usize = 0usize
+    while k < 5usize {
+        let mut r: [i64; 25] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+        let mut i: usize = 0usize
+        while i < 5usize {
+            r[i * 5usize + i] = 1i64
+            i = i + 1usize
+        }
+        let mut j: usize = 0usize
+        while j < 5usize {
+            if j != k {
+                let u: usize = e[j * 2usize] as usize
+                let v: usize = e[j * 2usize + 1usize] as usize
+                r[u * 5usize + v] = 1i64
+                r[v * 5usize + u] = 1i64
+            }
+            j = j + 1usize
+        }
+    let mut kk: usize = 0usize
+    while kk < 5usize {
+        let mut aa: usize = 0usize
+        while aa < 5usize {
+            if r[aa * 5usize + kk] == 1i64 {
+                let mut jj: usize = 0usize
+                while jj < 5usize {
+                    if r[kk * 5usize + jj] == 1i64 {
+                        r[aa * 5usize + jj] = 1i64
+                    }
+                    jj = jj + 1usize
+                }
+            }
+            aa = aa + 1usize
+        }
+        kk = kk + 1usize
+    }
+        let mut reach: i64 = 0i64
+        let mut y: usize = 0usize
+        while y < 5usize {
+            if r[0usize * 5usize + y] == 1i64 {
+                reach = reach + 1i64
+            }
+            y = y + 1usize
+        }
+        if reach < 5i64 {
+            bridges = bridges + 1i64
+        }
+        k = k + 1usize
+    }
+    return bridges
+}

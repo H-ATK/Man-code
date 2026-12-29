@@ -11347,3 +11347,41 @@ fn b21_r17_classical_ciphers_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R18（B21 第十八轮；GAP-25/GL-11j 错编译检测体系化（批 262；图论连通性进阶 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r18；exit code=返回值低 8 位）：
+/// T1 SCC 数→**2**；T2 SCC 互达对→**8**；T3 桥数→**2**；T4 割点数→**2**；T5 欧拉路径→**1**；
+/// T6 欧拉回路→**10**；T7 二分图→**101**；T8 DAG 最长路→**11**；T9 有向环→**10**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r18_graph_connectivity_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r18/T1_scc_count.man", 2),
+        ("b21r18/T2_scc_pairs.man", 8),
+        ("b21r18/T3_bridge_count.man", 2),
+        ("b21r18/T4_articulation_count.man", 2),
+        ("b21r18/T5_euler_path.man", 1),
+        ("b21r18/T6_euler_circuit.man", 10),
+        ("b21r18/T7_bipartite.man", 101),
+        ("b21r18/T8_dag_longest.man", 11),
+        ("b21r18/T9_directed_cycle.man", 10),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：图论连通性进阶运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH262_GRAPH_CONNECTIVITY cases={} opt_levels=4",
+        cases.len()
+    );
+}

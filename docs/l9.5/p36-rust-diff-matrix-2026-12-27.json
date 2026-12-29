@@ -1418,6 +1418,10 @@
     "r332": [
       "**B21-R17（R332；GAP-25/GL-11j 批 261：古典密码与简单加密（凯撒 +3/-3/ROT13/维吉尼亚/Atbash/XOR 往返/字符频次/反序码和/加权校验和））**：T1→**47**；T2→**38**；T3→**59**；T4→**50**；T5→**243**；T6→**3**；T7→**5**；T8→**38**；T9→**222**（9 形×4 O 级、stderr 空）；记录：string_remove 取首字符、char as i64 算术、字母表回绕、219-x、^ XOR、string_reverse、key 重置、加权 Σ 可用",
       "新 `miscompile_probes::b21_r17_classical_ciphers_opt_levels`；`miscompile_probes` 277→**278/278**；探针 `b21r17/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2203→**2204**；矩阵 129 行不变"
+    ],
+    "r333": [
+      "**B21-R18（R333；GAP-25/GL-11j 批 262：图论连通性进阶（SCC 数/SCC 互达对/桥数/割点数/欧拉路径/欧拉回路/二分图/DAG 最长路/有向环））**：T1→**2**；T2→**8**；T3→**2**；T4→**2**；T5→**1**；T6→**10**；T7→**101**；T8→**11**；T9→**10**（9 形×4 O 级、stderr 空）；记录：邻接矩阵+&[i64] 切片、Floyd 闭包、逐边/逐点暴力、度奇偶、BFS 二染色、Kahn 拓扑+DP、Kahn 判环可用",
+      "新 `miscompile_probes::b21_r18_graph_connectivity_opt_levels`；`miscompile_probes` 278→**279/279**；探针 `b21r18/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2204→**2205**；矩阵 129 行不变"
     ]
   },
   "rows": [

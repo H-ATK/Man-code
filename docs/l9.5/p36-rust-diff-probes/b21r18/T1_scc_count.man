@@ -1,0 +1,52 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut r: [i64; 25] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    r[1] = 1i64
+    r[7] = 1i64
+    r[10] = 1i64
+    r[13] = 1i64
+    r[19] = 1i64
+    r[23] = 1i64
+    let mut i: usize = 0usize
+    while i < 5usize {
+        r[i * 5usize + i] = 1i64
+        i = i + 1usize
+    }
+    let mut kk: usize = 0usize
+    while kk < 5usize {
+        let mut aa: usize = 0usize
+        while aa < 5usize {
+            if r[aa * 5usize + kk] == 1i64 {
+                let mut jj: usize = 0usize
+                while jj < 5usize {
+                    if r[kk * 5usize + jj] == 1i64 {
+                        r[aa * 5usize + jj] = 1i64
+                    }
+                    jj = jj + 1usize
+                }
+            }
+            aa = aa + 1usize
+        }
+        kk = kk + 1usize
+    }
+    let mut comp: [i64; 5] = [0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut cnt: i64 = 0i64
+    let mut x: usize = 0usize
+    while x < 5usize {
+        if comp[x] == 0i64 {
+            cnt = cnt + 1i64
+            let mut y: usize = 0usize
+            while y < 5usize {
+                if r[x * 5usize + y] == 1i64 && r[y * 5usize + x] == 1i64 {
+                    comp[y] = cnt
+                }
+                y = y + 1usize
+            }
+        }
+        x = x + 1usize
+    }
+    return cnt
+}

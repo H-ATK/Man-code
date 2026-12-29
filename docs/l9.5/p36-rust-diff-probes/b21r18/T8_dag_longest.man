@@ -1,0 +1,65 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut w: [i64; 25] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    w[1] = 3i64
+    w[2] = 5i64
+    w[7] = 2i64
+    w[8] = 1i64
+    w[13] = 4i64
+    w[19] = 2i64
+    let mut indeg: [i64; 5] = [0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut j: usize = 0usize
+    while j < 5usize {
+        let mut i: usize = 0usize
+        while i < 5usize {
+            if w[i * 5usize + j] > 0i64 {
+                indeg[j] = indeg[j] + 1i64
+            }
+            i = i + 1usize
+        }
+        j = j + 1usize
+    }
+    let mut q: [i64; 5] = [0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut head: usize = 0usize
+    let mut tail: usize = 0usize
+    let mut s: usize = 0usize
+    while s < 5usize {
+        if indeg[s] == 0i64 {
+            q[tail] = s as i64
+            tail = tail + 1usize
+        }
+        s = s + 1usize
+    }
+    let mut dp: [i64; 5] = [0i64, 0i64, 0i64, 0i64, 0i64]
+    while head < tail {
+        let u: usize = q[head] as usize
+        head = head + 1usize
+        let mut v: usize = 0usize
+        while v < 5usize {
+            if w[u * 5usize + v] > 0i64 {
+                let cand: i64 = dp[u] + w[u * 5usize + v]
+                if cand > dp[v] {
+                    dp[v] = cand
+                }
+                indeg[v] = indeg[v] - 1i64
+                if indeg[v] == 0i64 {
+                    q[tail] = v as i64
+                    tail = tail + 1usize
+                }
+            }
+            v = v + 1usize
+        }
+    }
+    let mut best: i64 = 0i64
+    let mut t: usize = 0usize
+    while t < 5usize {
+        if dp[t] > best {
+            best = dp[t]
+        }
+        t = t + 1usize
+    }
+    return best
+}

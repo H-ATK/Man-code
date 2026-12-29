@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-630（B21-R18，GAP-25/GL-11j 批 262：图论连通性进阶 4 O 级；B21 18/40）
+- **报告** `docs/l9.5/b21-r18-graph-connectivity-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r18/`（9 `.man` + README）；新 `miscompile_probes::b21_r18_graph_connectivity_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1 SCC 数→2；T2 SCC 互达对→8；T3 桥数→2；T4 割点数→2；T5 欧拉路径→1；T6 欧拉回路→10；T7 二分图→101；T8 DAG 最长路→11；T9 有向环→10。
+- **可用**：`[i64; 25]` 邻接矩阵 + `&[i64]` 切片参数；`e[j*2usize] as usize` 边表；Floyd 传递闭包；逐边/逐点删除暴力连通性；度奇偶判定；BFS 二染色（数组队列 head/tail）；Kahn 拓扑 + DP 最长路；Kahn 计数判环。
+- **注意**：规模 ≤5–6 点；暴力法不适用大图；自环/重边未测；输入写死；`let mut kk` 等内层变量避免与外层同名（同域重名 E-RESOLVE-DUPLICATE）。
+- **矩阵**：JSON `summary.r333` + MD `批 262`；行数 129 不变；`miscompile_probes` 278→**279/279**；tests 2204→**2205**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean；CI failure 保留、不自动 rerun。
+- **门**：锁旧未回收 → 全量门未跑；B21 clean 0/18；不称 clean。
+- **B21 进度**：**B21 18/40**（外部主线 AI 接回唯一 core writer，D459/D460）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r18/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r18-graph-connectivity-opt-levels-2026-12-29.md`、B21 台账 R18、P-630、21 §866。
+
 ## P-629（B21-R17，GAP-25/GL-11j 批 261：古典密码与简单加密 4 O 级；B21 17/40）
 - **报告** `docs/l9.5/b21-r17-classical-ciphers-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r17/`（9 `.man` + README）；新 `miscompile_probes::b21_r17_classical_ciphers_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1 凯撒 +3→47；T2 凯撒 -3→38；T3 ROT13→59；T4 维吉尼亚→50；T5 Atbash→243；T6 XOR 往返→3；T7 字符频次→5；T8 反序码和→38；T9 加权校验和→222。
