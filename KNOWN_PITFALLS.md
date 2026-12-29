@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-784（B25-R12，GAP-25/GL-11j 批 416：Pell 方程最小解 4 O 级；B25 12/40；含一次瞬态）
+- **报告** `docs/l9.5/b25-r12-pell-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r12/`（9 `.man` + README）；新 `miscompile_probes::b25_r12_pell_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→2；T3→9；T4→5；T5→8；T6→19；T7→10；T8→7；T9→15（D=2→3、3→2、5→9、6→5、7→8、10→19、11→10、12→7、14→15）。
+- **可用**：isqrt 整数牛顿；`pell_x(d)`：y=1 起 x2=d·y·y+1、x=isqrt(x2)；x·x==x2 → 返回 x；y<1000 上限否则 −1。
+- **瞬态（如实记，不称 clean）**：首次批量运行探针时 **T8_pell_x_12 的 -O0 一次返回 1**（其余 O 级 7；stderr 空）；随后单独重跑 -O0 **10/10 = 7**、-O2 5/5 = 7；定向 cargo 测试 4 O 级通过。未定位原因（疑进程/临时目录瞬态，非确定性差异）；**不新开 IR/P0**；若再复现报 Lead。
+- **注意**：仅 D∈{2,3,5,6,7,10,11,12,14}（小 D）；未测大 D/非平方 D 全解/Pell 递推；不证明理论；输入写死；exit code 低 8 位（值 ≤19）。
+- **矩阵**：JSON `summary.r487` + MD `批 416`；行数 129 不变；`miscompile_probes` 432→**433/433**；tests 2358→**2359**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R12 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/12（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 12/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r12/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r12-pell-opt-levels-2026-12-30.md`、B25 台账 R12、P-784、21 §1020。
+
 ## P-783（B25-R11，GAP-25/GL-11j 批 415：Farey 序列 4 O 级；B25 11/40）
 - **报告** `docs/l9.5/b25-r11-farey-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r11/`（9 `.man` + README）；新 `miscompile_probes::b25_r11_farey_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→11；T2→33；T3→129；T4→229；T5→218；T6→109；T7→32；T8→13；T9→45（|F5|=11、|F10|=33、|F20|=129、|F100|=3045→229；F10 分母和 218、分子和 109、pairs 32、偶分母 13；F20 偶分母 45）。

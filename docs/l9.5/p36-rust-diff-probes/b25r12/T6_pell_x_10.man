@@ -1,0 +1,35 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn isqrt(n: i64) i64 {
+    if n < 2i64 {
+        return n
+    }
+    let mut x: i64 = n
+    let mut y: i64 = (x + 1i64) / 2i64
+    while y < x {
+        x = y
+        y = (x + n / x) / 2i64
+    }
+    return x
+}
+fn pell_x(d: i64) i64 {
+    let mut y: i64 = 1i64
+    while y < 1000i64 {
+        let x2: i64 = d * y * y + 1i64
+        let x: i64 = isqrt(x2)
+        if x * x == x2 {
+            return x
+        }
+        y = y + 1i64
+    }
+    return -1i64
+}
+fn main() i64 {
+    let guard: i64 = pell_x(2i64) + pell_x(3i64) + pell_x(5i64) + pell_x(6i64) + pell_x(7i64) + pell_x(10i64) + pell_x(11i64) + pell_x(12i64) + pell_x(14i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return pell_x(10i64)
+}

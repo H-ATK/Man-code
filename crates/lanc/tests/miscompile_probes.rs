@@ -16856,3 +16856,38 @@ fn b25_r11_farey_opt_levels() {
     }
     println!("B25_BATCH415_FAREY cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R12（B25 第十二轮；GAP-25/GL-11j 错编译检测体系化（批 416；Pell 方程最小解 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r12；exit code=返回值低 8 位）：
+/// T1→**3**；T2→**2**；T3→**9**；T4→**5**；T5→**8**；T6→**19**；T7→**10**；T8→**7**；T9→**15**。
+/// 备注：首次批量生成时 T8 的 -O0 曾一次返回 1（重跑 10 次均 7）；见 README/P-784 瞬态记录。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r12_pell_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r12/T1_pell_x_2.man", 3),
+        ("b25r12/T2_pell_x_3.man", 2),
+        ("b25r12/T3_pell_x_5.man", 9),
+        ("b25r12/T4_pell_x_6.man", 5),
+        ("b25r12/T5_pell_x_7.man", 8),
+        ("b25r12/T6_pell_x_10.man", 19),
+        ("b25r12/T7_pell_x_11.man", 10),
+        ("b25r12/T8_pell_x_12.man", 7),
+        ("b25r12/T9_pell_x_14.man", 15),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Pell 方程最小解运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH416_PELL cases={} opt_levels=4", cases.len());
+}
