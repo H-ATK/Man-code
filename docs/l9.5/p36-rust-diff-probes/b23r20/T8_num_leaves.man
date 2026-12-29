@@ -1,0 +1,37 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn h(x: i64) i64 {
+    return (x * 31i64 + 17i64) % 251i64
+}
+fn hh(a: i64, b: i64) i64 {
+    return (a * 131i64 + b * 17i64 + 3i64) % 251i64
+}
+fn main() i64 {
+    let l0: i64 = h(10i64)
+    let l1: i64 = h(20i64)
+    let l2: i64 = h(30i64)
+    let l3: i64 = h(40i64)
+    let i0: i64 = hh(l0, l1)
+    let i1: i64 = hh(l2, l3)
+    let root: i64 = hh(i0, i1)
+    let p: i64 = hh(l2, l3)
+    let r: i64 = hh(i0, p)
+    let mut ver: i64 = 0i64
+    if r == root {
+        ver = 1i64
+    }
+    let l2t: i64 = h(31i64)
+    let pt: i64 = hh(l2t, l3)
+    let rt: i64 = hh(i0, pt)
+    let mut tam: i64 = 0i64
+    if rt != root {
+        tam = 1i64
+    }
+    let guard: i64 = l0 + l1 + l2 + l3 + i0 + i1 + root + p + r + ver + l2t + pt + rt + tam
+    if guard < 0i64 {
+        return -1i64
+    }
+    return 4i64
+}

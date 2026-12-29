@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-712（B23-R20，GAP-25/GL-11j 批 344：Merkle 树 4 O 级；B23 20/40 里程碑）
+- **报告** `docs/l9.5/b23-r20-merkle-tree-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r20/`（9 `.man` + README）；新 `miscompile_probes::b23_r20_merkle_tree_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→76；T2→135；T3→206；T4→75；T5→1；T6→1；T7→87；T8→4；T9→2（叶 [10,20,30,40]；h=(31x+17)%251；H=(131a+17b+3)%251）。
+- **可用**：`h(x)` 叶哈希；`hh(a,b)` 父哈希；4 叶→i0/i1→root；叶 2 证明=兄弟 l3 + i0 → hh(i0,hh(l2,l3)) 重算==root；篡改 h(31) 重算 87 ≠ 75 → 检测 1；值域 %251 便于 exit 0..250。
+- **注意**：玩具哈希（非密码学安全、无域分隔/长度前缀/第二原像保护）；仅 4 叶平衡树；证明只验叶 2；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r415` + MD `批 344`；行数 129 不变；`miscompile_probes` 360→**361/361**；tests 2286→**2287**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~22:00 里程碑查询，runs 2645–2684）**：B23 R1–R8 success（8）；R9–R13、R15–R19 in_progress（10）；**R14 无独立 run**（R14 a687a60a 之上 Lead D461 docs 提交 fb9a47b9 `[skip ci]`，推时 remote=fb9a47b9）；R20 待跑；B22 R19–R40 success（22，窗口内；B22 全 40 success）；B21 R1–R40 success（40；前次查询）；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/20（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 20/40（里程碑）**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r20/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r20-merkle-tree-opt-levels-2026-12-29.md`、B23 台账 R20、P-712、21 §948。
+
 ## P-711（B23-R19，GAP-25/GL-11j 批 343：熔断器状态机 4 O 级；B23 19/40）
 - **报告** `docs/l9.5/b23-r19-circuit-breaker-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r19/`（9 `.man` + README）；新 `miscompile_probes::b23_r19_circuit_breaker_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→2；T2→7；T3→3；T4→3；T5→2；T6→1；T7→3；T8→0；T9→12（12 步 S,F,F,F,F,S,F,F,F,F,F,F；阈值 3/冷却 2）。

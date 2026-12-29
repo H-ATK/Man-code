@@ -1746,6 +1746,10 @@
     "r414": [
       "**B23-R19（R414；GAP-25/GL-11j 批 343：熔断器状态机（CLOSED/OPEN/HALF_OPEN、阈值 3、冷却 2、短路拒绝、半开试探））**：T1→**2**；T2→**7**；T3→**3**；T4→**3**；T5→**2**；T6→**1**；T7→**3**；T8→**0**；T9→**12**（9 形×4 O 级、stderr 空）；记录：状态码 0/1/2、OPEN 拒绝或转 HALF、HALF 成功→CLOSED/失败→OPEN(t+2)、连续失败 3→OPEN、firstopen/state5/until 可用",
       "新 `miscompile_probes::b23_r19_circuit_breaker_opt_levels`；`miscompile_probes` 359→**360/360**；探针 `b23r19/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2285→**2286**；矩阵 129 行不变"
+    ],
+    "r415": [
+      "**B23-R20（R415；GAP-25/GL-11j 批 344：Merkle 树（叶子哈希/内部哈希/根/证明路径验证/篡改检测）；20/40 里程碑）**：T1→**76**；T2→**135**；T3→**206**；T4→**75**；T5→**1**；T6→**1**；T7→**87**；T8→**4**；T9→**2**（9 形×4 O 级、stderr 空）；记录：h(x)=(31x+17)%251、hh(a,b)=(131a+17b+3)%251、4 叶树根/证明重算/篡改检测可用（玩具哈希）；里程碑 CI 查询见台账",
+      "新 `miscompile_probes::b23_r20_merkle_tree_opt_levels`；`miscompile_probes` 360→**361/361**；探针 `b23r20/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2286→**2287**；矩阵 129 行不变；**20/40 里程碑 CI 查询：B23 R1–R8 success 8；R9–R13、R15–R19 in_progress 10；R14 无独立 run（Lead D461 [skip ci]）；未见 failure**"
     ]
   },
   "rows": [
