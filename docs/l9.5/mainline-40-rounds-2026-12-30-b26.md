@@ -32,3 +32,12 @@
 - **CI 查询（~05:50）**：B25 success 39（R1–R39）；R40 queued（run 52620262547；4 job 已 in_progress）；failure 0；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B26 3/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B26-R4+）：批 448+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。
+| B26-R4 | 2026-12-30 | **GAP-25/GL-11j 批 448：佩兰数列 4 O 级**：`b26-r4-perrin-opt-levels-2026-12-30.md`——9 形：17、68、21、106、2、181、14、104、10；矩阵 r519/批 448；`miscompile_probes` **465/465**；tests **2391**；evidence OK（131/2395/6/2389/2391）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~05:50）B25 success 39（R1–R39）；R40 queued（run 52620262547；4 job in_progress）；failure 0；clean 0/4；B26 4/40 | miscompile 465/465；clippy 0；tests 2391；evidence 131/2395/6/2389/2391；borrow 179；矩阵 129；R-12 11/11 | **CI（~05:50）：B25 success 39（R1–R39）；R40 queued（run 52620262547；4 job in_progress）；failure 0**；全量门未跑 | `b26-r4-perrin-opt-levels-2026-12-30.md`；`b26r4/` |
+
+## B26-R4（2026-12-30，B26 第四轮；GAP-25/GL-11j 批 448：佩兰数列 4 O 级）
+- 报告 `b26-r4-perrin-opt-levels-2026-12-30.md`；探针 `b26r4/`（9 `.man` + README）；新 `miscompile_probes::b26_r4_perrin_opt_levels`（9 形：17/68/21/106/2/181/14/104/10；4 O 级，逐次 stderr 空）。
+- 可用：q0=3,q1=0,q2=2；q(n)=q(n−2)+q(n−3)；q0..q25=3,0,2,3,2,5,5,7,10,12,17,22,29,39,51,68,90,119,158,209,277,367,486,644,853,1130；q10=17、q15=68、q20=277→21、q25=1130→106、q30=4610→2、q40=76725→181、q50=1276942→14；Σq0..20=1128→104、Σ0..30→117；奇数(0..30)=17；2..30 中 q(n)%n==0 恰为素数：2,3,5,7,11,13,17,19,23,29（10 个）；q(2..20)%n=0,0,2,0,5,0,2,3,7,0,5,0,9,8,10,0,14,0,17。
+- 矩阵 JSON r519 + MD 批448；行数 129 不变；`miscompile_probes` 464→**465/465**；tests **2391**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~05:50）**：B25 success 39（R1–R39）；R40 queued（run 52620262547；4 job 已 in_progress）；failure 0；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B26 4/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B26-R5+）：批 449+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。

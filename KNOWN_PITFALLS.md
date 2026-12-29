@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-816（B26-R4，GAP-25/GL-11j 批 448：佩兰数列 4 O 级；B26 4/40）
+- **报告** `docs/l9.5/b26-r4-perrin-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r4/`（9 `.man` + README）；新 `miscompile_probes::b26_r4_perrin_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→17；T2→68；T3→21；T4→106；T5→2；T6→181；T7→14；T8→104；T9→10。
+- **可用**：q0=3,q1=0,q2=2；q(n)=q(n−2)+q(n−3)；q0..q25=3,0,2,3,2,5,5,7,10,12,17,22,29,39,51,68,90,119,158,209,277,367,486,644,853,1130；q10=17、q15=68、q20=277→21、q25=1130→106、q30=4610→2、q40=76725→181、q50=1276942→14；Σq0..20=1128→104、Σ0..30→117；奇数(0..30)=17；2..30 中 q(n)%n==0 恰为素数：2,3,5,7,11,13,17,19,23,29（10 个）；q(2..20)%n=0,0,2,0,5,0,2,3,7,0,5,0,9,8,10,0,14,0,17。
+- **注意**：仅 n≤50 与 n≤30 的整除判据（未达 Perrin 伪素数 271441）；未验证 Perrin 素性判据的充分性；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r519` + MD `批 448`；行数 129 不变；`miscompile_probes` 464→**465/465**；tests 2390→**2391**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~05:50 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/4（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 4/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r4/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r4-perrin-opt-levels-2026-12-30.md`、B26 台账 R4、P-816、21 §1052。
+
 ## P-815（B26-R3，GAP-25/GL-11j 批 447：帕多瓦数列 4 O 级；B26 3/40）
 - **报告** `docs/l9.5/b26-r3-padovan-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r3/`（9 `.man` + README）；新 `miscompile_probes::b26_r3_padovan_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→12；T2→49；T3→200；T4→48；T5→1；T6→13；T7→109；T8→46；T9→24。

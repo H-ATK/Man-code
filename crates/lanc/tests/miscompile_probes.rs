@@ -17957,3 +17957,37 @@ fn b26_r3_padovan_opt_levels() {
     }
     println!("B26_BATCH447_PADOVAN cases={} opt_levels=4", cases.len());
 }
+
+/// B26-R4（B26 第四轮；GAP-25/GL-11j 错编译检测体系化（批 448；佩兰数列 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b26r4；exit code=返回值低 8 位）：
+/// T1→**17**；T2→**68**；T3→**21**；T4→**106**；T5→**2**；T6→**181**；T7→**14**；T8→**104**；T9→**10**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B26 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b26_r4_perrin_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b26r4/T1_q10.man", 17),
+        ("b26r4/T2_q15.man", 68),
+        ("b26r4/T3_q20.man", 21),
+        ("b26r4/T4_q25.man", 106),
+        ("b26r4/T5_q30.man", 2),
+        ("b26r4/T6_q40.man", 181),
+        ("b26r4/T7_q50.man", 14),
+        ("b26r4/T8_sum_0_20.man", 104),
+        ("b26r4/T9_divcount_2_30.man", 10),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：佩兰数列运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B26_BATCH448_PERRIN cases={} opt_levels=4", cases.len());
+}
