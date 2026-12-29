@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn mux4(sel: i64, a: i64, b: i64, c: i64, d: i64) i64 {
+    if sel == 0i64 {
+        return a
+    }
+    if sel == 1i64 {
+        return b
+    }
+    if sel == 2i64 {
+        return c
+    }
+    return d
+}
+fn main() i64 {
+    return mux4(2i64, 10i64, 20i64, 30i64, 40i64)
+}

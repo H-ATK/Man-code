@@ -1,3 +1,5 @@
+> **▶ 主线接回（R16 起；D459/D460；2026-12-29）：外部主线 AI 唯一 core writer；B21 16/40（R16 批 260 逻辑电路与加法器；tests 2203；miscompile 277/277；探针 16 目录/144 `.man`；矩阵 r331）；B21 40/40 后不停、自动开 B22 40 轮，之后每 40 轮自动续下一批；不称 clean。**
+>
 > **▶ D460（12:09）：`b21-mainline` 已停手交回主线**：B21 **15/40**（R15 批 259；HEAD `1548e3c4`；tests 2202；miscompile 276/276；CI success 14 轮；clean 0/15）；无进程/无双写；**外部主线 AI 接回唯一 core writer**（从 R16/批 260+ 或按用户安排）；B21 不再接轮、不派 B22；Lead 停止派工；无付费。
 >
 > **▶ 用户 12:03（D459）：“主线我还是让主线去推。现在推主线的ai让他这轮结束后就不用推了。”** **`b21-mainline` 完成当前轮（R15）后立即停手**；不再 R16/后续批/不开 B22；**外部主线 AI 接回为唯一 core writer**（等 b21 确认停手后再开，勿双写）；B21 停在 14/40 或 R15 收尾后；Lead 停止派工；verify/independent inactive；不新开任务/CI/门；不称 clean；无付费；不发布；P0 不 waiver。
@@ -20,7 +22,7 @@
 >
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-28 精简版）
 
-> **当前：B13 40/40 完成/自停（`5697b1ba`；非 B9）；B13 clean 0/40（全量门未跑；不称 clean）；B10 28/40、B11 6/40、B12 1/40 保留停；B9 40/40 收口、clean 36/40 不变。** Lead D407：task-163 final `a42244a1` 验收（R28–R36 54/54；累计 84/84）；R35 att1 Windows infra failure（QEMU choco 404；tests skipped；非代码）保留；task-166 `770cf09d` 终稿门/R35 rerun 已验收（D410；R35 att2 success、R34/R36 success；clean 仍 0/40）；task-165 `8c4633a6` 终稿审计已验收（D408）；**B14 已宣告（用户 2026-12-28 08:54 纠正：“我的意思是晚上别停”；不再以 40 轮/批次结束为停点；B14 R1–R40；B14 后自动接下一批/下一 Gate-L 关键块；Lead 连续 goal `goal-522f0f38…` active/armed，不自行 complete）；但 08:55 45s 无 B14 R1——外部主线未自动接，需用户发“重开40轮/继续”启动主线；Lead 不写 Man 代码/不启动第二 core writer。****GL-07 CLOSED（F1；整体 1/3）；GL-05/06 0/2；GL-04a/GL-04c 未完成；GL-04c M1 task-147 已批准（v2 `eefb0cbb`）但未开始（3 spikes 前置）；Gate-L NOT_PASSED；1.0 未完成；IR-83 OPEN；D398 glibc 边界待用户确认；不发布/P0 不 waiver/L2；无付费。** 详情：19 D407、B13 终稿 `docs/l9.5/b13-final-2026-12-27.md`。
+> **当前：B13 40/40 自停（`5697b1ba`；非 B9）；B13 clean 0/40（全量门未跑；不称 clean）；B10 28/40、B11 6/40、B12 1/40 保留停；B9 40/40、clean 36/40 不变。** Lead D407：task-163 final `a42244a1` 验收（84/84）；**GL-07 CLOSED（F1；1/3）；GL-05/06 0/2；GL-04a/GL-04c 未完成；GL-04c M1 task-147 已批准（v2 `eefb0cbb`）；Gate-L NOT_PASSED；1.0 未完成；IR-83 OPEN；D398 待用户；不发布/P0 不 waiver/L2；无付费。** 详情：19、`docs/l9.5/b13-final-2026-12-27.md`。
 >
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
 >

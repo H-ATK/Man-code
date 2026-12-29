@@ -1410,6 +1410,10 @@
     "r330": [
       "**B21-R15（R330；GAP-25/GL-11j 批 259：URL 解析与查询串（scheme 长度/查询参数计数/取参数/百分号解码/默认端口/路径段/端口解析/合法性/校验和））**：T1→5；T2→3；T3→2；T4→198；T5→11；T6→3；T7→144；T8→2；T9→244（9 形×4 O 级、stderr 空）；记录：`&str`/String 逐字符扫描；`str_find` 定位 `:`/`=`；查询串 `&` 分段计数；参数值定位后取字符；`%HH` 十六进制解码（hexv）；默认端口表；路径段计数；端口串转整数；scheme 合法性；字符码和校验；限制：URL 子集：scheme/http(s)、query 简单 kv、%HH；未测 fragment/userinfo/IPv6/相对 URL/编码 UTF-8/重复键/空值；端口 ≤65535 未校验；输入写死",
       "新 `miscompile_probes::b21_r15_url_parsing_query_string_opt_levels`；`miscompile_probes` 275→**276/276**；探针 `b21r15/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2201→**2202**；矩阵 129 行不变"
+    ],
+    "r331": [
+      "**B21-R16（R331；GAP-25/GL-11j 批 260：逻辑电路与加法器仿真（半加器/全加器/4 位行波/4:1 多路选择/门网络/ALU 操作码/奇偶/比较器/6 位行波））**：T1→**1**；T2→**11**；T3→**100**；T4→**30**；T5→**101**；T6→**50**；T7→**101**；T8→**7**；T9→**60**（9 形×4 O 级、stderr 空）；记录：`&`/`|`/`^`/`>>`/`<<`、取位、进位链、`(1i64-a)` 非门、match 操作码、比较器+尾 return、行波循环可用",
+      "新 `miscompile_probes::b21_r16_logic_circuits_adders_opt_levels`；`miscompile_probes` 276→**277/277**；探针 `b21r16/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2202→**2203**；矩阵 129 行不变"
     ]
   },
   "rows": [

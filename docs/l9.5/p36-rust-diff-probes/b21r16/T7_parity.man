@@ -1,0 +1,16 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn parity4(v: i64) i64 {
+    let mut p: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < 4i64 {
+        p = p ^ ((v >> i) & 1i64)
+        i = i + 1i64
+    }
+    return p
+}
+fn main() i64 {
+    return parity4(11i64) * 100i64 + parity4(15i64) * 10i64 + parity4(7i64)
+}

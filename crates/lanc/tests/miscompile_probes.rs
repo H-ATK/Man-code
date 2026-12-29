@@ -11271,3 +11271,41 @@ fn b21_r15_url_parsing_query_string_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R16（B21 第十六轮；GAP-25/GL-11j 错编译检测体系化（批 260；逻辑电路与加法器仿真 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r16；exit code=返回值低 8 位）：
+/// T1 半加器→**1**；T2 全加器→**11**；T3 4 位行波 9+7→**100**；T4 mux4→**30**；T5 门网络→**101**；
+/// T6 ALU 操作码和→**50**；T7 奇偶→**101**；T8 比较器→**7**；T9 6 位行波 40+20→**60**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r16_logic_circuits_adders_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r16/T1_half_adder.man", 1),
+        ("b21r16/T2_full_adder.man", 11),
+        ("b21r16/T3_ripple4.man", 100),
+        ("b21r16/T4_mux4.man", 30),
+        ("b21r16/T5_gate_network.man", 101),
+        ("b21r16/T6_alu_opcode.man", 50),
+        ("b21r16/T7_parity.man", 101),
+        ("b21r16/T8_comparator.man", 7),
+        ("b21r16/T9_ripple6.man", 60),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：逻辑电路与加法器运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH260_LOGIC_CIRCUITS_ADDERS cases={} opt_levels=4",
+        cases.len()
+    );
+}
