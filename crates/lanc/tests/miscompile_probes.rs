@@ -10864,3 +10864,40 @@ fn b21_r4_huffman_coding_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R5（B21 第五轮；GAP-25/GL-11j 错编译检测体系化（批 249；LRU 缓存模拟 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r5；exit code=返回值低 8 位）：
+/// T1 `容量 2：put(1,10)、put(2,20)、get(1)→10、put(3,30) 淘汰 2、get(2)→−1、get(3)→30 → 命中 2、缺失 1、淘汰 1 → 211`→**211**；T2 `更新已有键不新增：put(1,10)、put(2,20)、put(1,11)、get(1)→11、get(2)→20 → 命中 2、和 31 → (31*10+2)%256=56`→**56**；T3 `LRU 顺序：cap 3，put 1/2/3、get(1) 后 put(4) 淘汰 2；get(3)→3、get(4)→4 → 命中 3、缺失 1、淘汰 1 → 311%256=55`→**55**；T4 `命中/缺失统计：cap 2，get(1)、get(2) 命中；get(3) 缺失后 put(3) 淘汰 1；get(1) 缺失 → 命中 2、缺失 2 → 22`→**22**；T5 `容量 1：put(1,5)、get(1)→5、put(2,6) 淘汰 1、get(1)→−1、get(2)→6 → 和 10、淘汰 1 → 10*10+1=101`→**101**；T6 `LeetCode 146 示例：cap 2，get 序列 [1,−1,−1,3,4] → 命中 3、缺失 2 → 3*10+2=32`→**32**；T7 `连续填满淘汰：cap 2 连续 put 5 个不同键 → 淘汰 3；get(5) 命中、get(1) 缺失 → 淘汰 3、命中 1 → 3*10+1=31`→**31**；T8 `cap 3 混合：命中 3、缺失 2、淘汰 2 → 3*100+2*10+2=322 → 322%256=66`→**66**；T9 `重复 get 刷新近期度：cap 2，get(1)、get(1)、get(2) 后 put(3) 淘汰 1；get(1)→−1、get(2)→2 → 命中 4、缺失 1 → 4*10+1=41`→**41**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r5_lru_cache_simulation_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r5/T1_basic_evict.man", 211),
+        ("b21r5/T2_update_existing.man", 56),
+        ("b21r5/T3_lru_order.man", 55),
+        ("b21r5/T4_hit_rate_stats.man", 22),
+        ("b21r5/T5_capacity_one.man", 101),
+        ("b21r5/T6_leetcode_example.man", 32),
+        ("b21r5/T7_fill_evictions.man", 31),
+        ("b21r5/T8_eviction_and_hits.man", 66),
+        ("b21r5/T9_repeated_get_recency.man", 41),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：LRU 缓存模拟运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH249_LRU_CACHE_SIMULATION cases={} opt_levels=4",
+        cases.len()
+    );
+}

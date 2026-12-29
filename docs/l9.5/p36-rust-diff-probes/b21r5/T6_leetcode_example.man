@@ -1,0 +1,98 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn lru_sim(cap: usize, ops: &[i64], keys: &[i64], vals: &[i64], n: usize, what: i64) i64 {
+    let mut ks: [i64; 8] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut vs: [i64; 8] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut used: [i64; 8] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut stamp: [i64; 8] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut clock: i64 = 0i64
+    let mut hits: i64 = 0i64
+    let mut misses: i64 = 0i64
+    let mut total: i64 = 0i64
+    let mut evicts: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < n {
+        clock = clock + 1i64
+        if ops[i] == 0i64 {
+            let mut f: i64 = 0i64 - 1i64
+            let mut j: usize = 0usize
+            while j < cap {
+                if used[j] == 1i64 && ks[j] == keys[i] {
+                    f = j as i64
+                }
+                j = j + 1usize
+            }
+            if f >= 0i64 {
+                hits = hits + 1i64
+                total = total + vs[f as usize]
+                stamp[f as usize] = clock
+            } else {
+                misses = misses + 1i64
+                total = total - 1i64
+            }
+        } else {
+            let mut f: i64 = 0i64 - 1i64
+            let mut j: usize = 0usize
+            while j < cap {
+                if used[j] == 1i64 && ks[j] == keys[i] {
+                    f = j as i64
+                }
+                j = j + 1usize
+            }
+            if f >= 0i64 {
+                vs[f as usize] = vals[i]
+                stamp[f as usize] = clock
+            } else {
+                let mut slot: i64 = 0i64 - 1i64
+                j = 0usize
+                while j < cap {
+                    if used[j] == 0i64 {
+                        slot = j as i64
+                        break
+                    }
+                    j = j + 1usize
+                }
+                if slot < 0i64 {
+                    let mut m: usize = 0usize
+                    let mut ms: i64 = stamp[0usize]
+                    j = 1usize
+                    while j < cap {
+                        if stamp[j] < ms {
+                            ms = stamp[j]
+                            m = j
+                        }
+                        j = j + 1usize
+                    }
+                    slot = m as i64
+                    evicts = evicts + 1i64
+                }
+                ks[slot as usize] = keys[i]
+                vs[slot as usize] = vals[i]
+                used[slot as usize] = 1i64
+                stamp[slot as usize] = clock
+            }
+        }
+        i = i + 1usize
+    }
+    if what == 0i64 {
+        return hits
+    }
+    if what == 1i64 {
+        return misses
+    }
+    if what == 2i64 {
+        return total
+    }
+    return evicts
+}
+
+fn main() i64 {
+    let ops: [i64; 9] = [1i64, 1i64, 0i64, 1i64, 0i64, 1i64, 0i64, 0i64, 0i64]
+    let keys: [i64; 9] = [1i64, 2i64, 1i64, 3i64, 2i64, 4i64, 1i64, 3i64, 4i64]
+    let vals: [i64; 9] = [1i64, 2i64, 0i64, 3i64, 0i64, 4i64, 0i64, 0i64, 0i64]
+    let h = lru_sim(2usize, &ops, &keys, &vals, 9usize, 0i64)
+    let mi = lru_sim(2usize, &ops, &keys, &vals, 9usize, 1i64)
+    return h * 10i64 + mi
+}

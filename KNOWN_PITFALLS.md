@@ -1492,6 +1492,17 @@
 - **B21 进度**：**B21 4/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r4/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r4-huffman-coding-opt-levels-2026-12-29.md`、B21 台账 R4、P-616、21 §851。
 
+## P-617（B21-R5，GAP-25/GL-11j 批 249：LRU 缓存模拟 4 O 级；B21 5/40）
+- **报告** `docs/l9.5/b21-r5-lru-cache-simulation-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r5/`（9 `.man` + README）；新 `miscompile_probes::b21_r5_lru_cache_simulation_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→211；T2→56；T3→55；T4→22；T5→101；T6→32；T7→31；T8→66；T9→41。
+- **可用**：固定容量数组缓存（keys/vals/used/stamp）；get 命中更新 stamp、缺失计 −1；put 已有键更新值+stamp；未满找空槽；满则扫最小 stamp 淘汰；命中/缺失/命中值和/淘汰数统计；容量 1 边界；LeetCode 146 访问序列
+- **注意**：容量 ≤3、操作 ≤10、键为小整数；未测 HashMap+双向链表 O(1) 实现、未测并发、未测大容量/长序列、未测随机访问、未测 TTL；输入写死
+- **矩阵**：JSON `summary.r320` + MD `批 249`；行数 129 不变；`miscompile_probes` **266/266**（265→266）；tests 2191→**2192**；evidence OK（131/2196/6/2190/2192）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 08:11）**：B21 in_progress/queued R1–R4；B20 success 38 轮（R1–R36、R38–R39）；in_progress/queued R37；R40 skip（终稿）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B21 不重开 P0/IR。
+- **B21 进度**：**B21 5/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r5/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r5-lru-cache-simulation-opt-levels-2026-12-29.md`、B21 台账 R5、P-617、21 §852。
+
 ## P-572（B19-R40 终稿，2026-12-29：**B19 40/40 收口**；GL-11j 批 167–205；停手报 Lead、不自行开 B20）
 - **终稿** `docs/l9.5/b19-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b19.md`（R1–R40）。
 - **B19 实绩**：R1–R40（39 批测轮 批 167–205 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b19r1–b19r39）；`miscompile_probes` 183→**222/222**（+39 个 b19 `#[test]`）；tests 2109→**2148**；矩阵 summary 202→276（r238–r276）/MD 批 149→205、行 129 不变；evidence 131/2152/6/2146/2148；P-533…P-571 + P-572；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。
