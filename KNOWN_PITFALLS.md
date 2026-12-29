@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-782（B25-R10，GAP-25/GL-11j 批 414：Stern 二原子序列 4 O 级；B25 10/40）
+- **报告** `docs/l9.5/b25-r10-stern-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r10/`（9 `.man` + README）；新 `miscompile_probes::b25_r10_stern_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→2；T2→3；T3→4；T4→5；T5→4；T6→6；T7→7；T8→109；T9→34（s(3)=2；s(5)=3；s(9)=4；s(11)=5；s(15)=4；s(63)=6；s(100)=7；Σs(1..64)=365→109；max s(1..256)=34）。
+- **可用**：递归 `stern(n)`：n==0→0；n==1→1；n 偶→stern(n/2)；n 奇→stern(n/2)+stern(n/2+1)；1..N 累加/最大值循环。
+- **注意**：仅 n≤256 的取样/求和/最大值；未测 Stern–Brocot 树/连分数性质；不证明公式；输入写死；exit code 低 8 位（≤109）。
+- **矩阵**：JSON `summary.r485` + MD `批 414`；行数 129 不变；`miscompile_probes` 430→**431/431**；tests 2356→**2357**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R10 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/10（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 10/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r10/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r10-stern-opt-levels-2026-12-30.md`、B25 台账 R10、P-782、21 §1018。
+
 ## P-781（B25-R9，GAP-25/GL-11j 批 413：莫比乌斯/Mertens 函数 4 O 级；B25 9/40）
 - **报告** `docs/l9.5/b25-r9-mobius-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r9/`（9 `.man` + README）；新 `miscompile_probes::b25_r9_mobius_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空；μ −1 编码 2）**：T1→1；T2→2；T3→1；T4→0；T5→2；T6→2；T7→255；T8→1；T9→39（μ(1)=1；μ(2)=−1；μ(6)=1；μ(12)=0；μ(30)=−1；μ(42)=−1；M(10)=−1→255；M(100)=1；1..100 μ=0 计 39）。

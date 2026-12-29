@@ -88,3 +88,12 @@
 - CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B25 9/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B25-R10+）：批 414+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
+| B25-R10 | 2026-12-30 | **GAP-25/GL-11j 批 414：Stern 二原子序列 4 O 级**：`b25-r10-stern-opt-levels-2026-12-30.md`——9 形：2、3、4、5、4、6、7、109、34；矩阵 r485/批 414；`miscompile_probes` **431/431**；tests **2357**；evidence OK（131/2361/6/2355/2357）；行 129 不变；clippy 0；contract-bi PASS；CI 里程碑（~01:40）B24 success 18；failure 2（R6/R7 设置步，保留不 rerun）；in_progress 15；queued 5；clean 0/10；B25 10/40 | miscompile 431/431；clippy 0；tests 2357；evidence 131/2361/6/2355/2357；borrow 179；矩阵 129；R-12 11/11 | **CI（~01:40）：B24 success 18；failure 2（R6/R7 设置步，非测试断言）；in_progress 15；queued 5**；全量门未跑 | `b25-r10-stern-opt-levels-2026-12-30.md`；`b25r10/` |
+
+## B25-R10（2026-12-30，B25 第十轮；GAP-25/GL-11j 批 414：Stern 二原子序列 4 O 级）
+- 报告 `b25-r10-stern-opt-levels-2026-12-30.md`；探针 `b25r10/`（9 `.man` + README）；新 `miscompile_probes::b25_r10_stern_opt_levels`（9 形：2/3/4/5/4/6/7/109/34；4 O 级 stderr 空）。
+- 可用：递归 stern(n)（n==0→0、n==1→1、偶→stern(n/2)、奇→stern(n/2)+stern(n/2+1)）；s(3)=2、s(5)=3、s(9)=4、s(11)=5、s(15)=4、s(63)=6、s(100)=7；Σ1..64=365→109；max 1..256=34。
+- 矩阵 JSON r485 + MD 批414；行数 129 不变；`miscompile_probes` 430→**431/431**；tests **2357**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B25 10/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B25-R11+）：批 415+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
