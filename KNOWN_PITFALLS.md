@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-672（B22-R20，GAP-25/GL-11j 批 304：文件权限位运算 4 O 级；B22 20/40 里程碑）
+- **报告** `docs/l9.5/b22-r20-file-permissions-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r20/`（9 `.man` + README）；新 `miscompile_probes::b22_r20_file_permissions_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→0；T3→1；T4→7；T5→5；T6→5；T7→4；T8→7；T9→6。
+- **可用**：八进制转十进制常量（755=493、644=420、640=416、666=438、755 掩码=493）；位取字段 `(m>>6)&7`/`(m>>3)&7`/`m&7`；权限位 r=4、w=2、x=1；owner 位偏移 6、group 3；用 `m & 493` 代替 `~umask`；`|` 加权限位（u+x=64、g+w=16、g+x=8）。
+- **注意**：仅 9 位 rwx（未含 setuid/sticky/ACL）；硬编码十进制八进制值；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r375` + MD `批 304`；行数 129 不变；`miscompile_probes` 320→**321/321**；tests 2246→**2247**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~19:12，runs 2617–2645）**：B21 R1–R40 success（40）；B22 R1–R10 success（10）；B22 R11–R19 in_progress（9）；R20 新 run 待跑；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/20（B21 clean 0/40）；不称 clean。
+- **里程碑 B22 20/40**：批 285–304；探针 20 目录/180 `.man`；矩阵 r356–r375；P-653–P-672；§889–§908；tests 2227→2247；miscompile 301→321；clean 0/20。
+- **B22 进度**：**B22 20/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r20/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r20-file-permissions-opt-levels-2026-12-29.md`、B22 台账 R20、P-672、21 §908。
+
 ## P-671（B22-R19，GAP-25/GL-11j 批 303：页面置换 FIFO/OPT 4 O 级；B22 19/40）
 - **报告** `docs/l9.5/b22-r19-page-replacement-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r19/`（9 `.man` + README）；新 `miscompile_probes::b22_r19_page_replacement_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→15；T2→9；T3→5；T4→11；T5→7；T6→6；T7→9；T8→7；T9→6（经典 20 串 3 帧 + 小 12 串）。

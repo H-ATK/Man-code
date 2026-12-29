@@ -12853,3 +12853,37 @@ fn b22_r19_page_replacement_opt_levels() {
         cases.len()
     );
 }
+
+/// B22-R20（B22 第二十轮 / 20/40 里程碑；GAP-25/GL-11j 错编译检测体系化（批 304；文件权限位运算 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r20；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**0**；T3→**1**；T4→**7**；T5→**5**；T6→**5**；T7→**4**；T8→**7**；T9→**6**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r20_file_permissions_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r20/T1_owner_exec_755.man", 1),
+        ("b22r20/T2_other_write_644.man", 0),
+        ("b22r20/T3_group_read_640.man", 1),
+        ("b22r20/T4_owner_digit_755.man", 7),
+        ("b22r20/T5_group_digit_755.man", 5),
+        ("b22r20/T6_other_digit_755.man", 5),
+        ("b22r20/T7_umask_022.man", 4),
+        ("b22r20/T8_symbolic_ux.man", 7),
+        ("b22r20/T9_add_gw_644.man", 6),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：文件权限位运算运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B22_BATCH304_FILE_PERMS cases={} opt_levels=4", cases.len());
+}
