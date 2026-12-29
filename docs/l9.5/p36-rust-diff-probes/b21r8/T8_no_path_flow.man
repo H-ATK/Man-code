@@ -1,0 +1,184 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn maxflow(c: &mut [i64], n: usize, s: usize, t: usize) i64 {
+    let mut flow: i64 = 0i64
+    let mut go: i64 = 1i64
+    while go == 1i64 {
+        let mut parent: [i64; 16] = [0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64]
+        let mut q: [usize; 16] = [0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize]
+        let mut qh: usize = 0usize
+        let mut qt: usize = 0usize
+        parent[s] = s as i64
+        q[qt] = s
+        qt = qt + 1usize
+        while qh < qt {
+            let u: usize = q[qh]
+            qh = qh + 1usize
+            let mut v: usize = 0usize
+            while v < n {
+                if parent[v] < 0i64 && c[u * n + v] > 0i64 {
+                    parent[v] = u as i64
+                    q[qt] = v
+                    qt = qt + 1usize
+                }
+                v = v + 1usize
+            }
+        }
+        if parent[t] < 0i64 {
+            go = 0i64
+        } else {
+            let mut aug: i64 = 1000000i64
+            let mut v: usize = t
+            while v != s {
+                let u: usize = parent[v] as usize
+                if c[u * n + v] < aug {
+                    aug = c[u * n + v]
+                }
+                v = u
+            }
+            v = t
+            while v != s {
+                let u: usize = parent[v] as usize
+                c[u * n + v] = c[u * n + v] - aug
+                c[v * n + u] = c[v * n + u] + aug
+                v = u
+            }
+            flow = flow + aug
+        }
+    }
+    return flow
+}
+fn maxflow_aug(c: &mut [i64], n: usize, s: usize, t: usize) i64 {
+    let mut augs: i64 = 0i64
+    let mut go: i64 = 1i64
+    while go == 1i64 {
+        let mut parent: [i64; 16] = [0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64, 0i64 - 1i64]
+        let mut q: [usize; 16] = [0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize]
+        let mut qh: usize = 0usize
+        let mut qt: usize = 0usize
+        parent[s] = s as i64
+        q[qt] = s
+        qt = qt + 1usize
+        while qh < qt {
+            let u: usize = q[qh]
+            qh = qh + 1usize
+            let mut v: usize = 0usize
+            while v < n {
+                if parent[v] < 0i64 && c[u * n + v] > 0i64 {
+                    parent[v] = u as i64
+                    q[qt] = v
+                    qt = qt + 1usize
+                }
+                v = v + 1usize
+            }
+        }
+        if parent[t] < 0i64 {
+            go = 0i64
+        } else {
+            let mut aug: i64 = 1000000i64
+            let mut v: usize = t
+            while v != s {
+                let u: usize = parent[v] as usize
+                if c[u * n + v] < aug {
+                    aug = c[u * n + v]
+                }
+                v = u
+            }
+            v = t
+            while v != s {
+                let u: usize = parent[v] as usize
+                c[u * n + v] = c[u * n + v] - aug
+                c[v * n + u] = c[v * n + u] + aug
+                v = u
+            }
+            augs = augs + 1i64
+        }
+    }
+    return augs
+}
+fn min_cut(orig: &[i64], c: &mut [i64], n: usize, s: usize, t: usize, what: i64) i64 {
+    let _f: i64 = maxflow(c, n, s, t)
+    let mut vis: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut q: [usize; 16] = [0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize]
+    let mut qh: usize = 0usize
+    let mut qt: usize = 0usize
+    vis[s] = 1i64
+    q[qt] = s
+    qt = qt + 1usize
+    while qh < qt {
+        let u: usize = q[qh]
+        qh = qh + 1usize
+        let mut v: usize = 0usize
+        while v < n {
+            if c[u * n + v] > 0i64 && vis[v] == 0i64 {
+                vis[v] = 1i64
+                q[qt] = v
+                qt = qt + 1usize
+            }
+            v = v + 1usize
+        }
+    }
+    let mut cap: i64 = 0i64
+    let mut ecnt: i64 = 0i64
+    let mut u: usize = 0usize
+    while u < n {
+        let mut v: usize = 0usize
+        while v < n {
+            if vis[u] == 1i64 && vis[v] == 0i64 && orig[u * n + v] > 0i64 {
+                cap = cap + orig[u * n + v]
+                ecnt = ecnt + 1i64
+            }
+            v = v + 1usize
+        }
+        u = u + 1usize
+    }
+    if what == 0i64 {
+        return cap
+    }
+    return ecnt
+}
+fn reach_cnt(c: &[i64], n: usize, s: usize, t: usize) i64 {
+    let mut vis: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut q: [usize; 16] = [0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize]
+    let mut qh: usize = 0usize
+    let mut qt: usize = 0usize
+    vis[s] = 1i64
+    q[qt] = s
+    qt = qt + 1usize
+    while qh < qt {
+        let u: usize = q[qh]
+        qh = qh + 1usize
+        let mut v: usize = 0usize
+        while v < n {
+            if c[u * n + v] > 0i64 && vis[v] == 0i64 {
+                vis[v] = 1i64
+                q[qt] = v
+                qt = qt + 1usize
+            }
+            v = v + 1usize
+        }
+    }
+    let mut cnt: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < n {
+        if vis[i] == 1i64 {
+            cnt = cnt + 1i64
+        }
+        i = i + 1usize
+    }
+    let mut tflag: i64 = 1i64
+    if vis[t] == 1i64 {
+        tflag = 0i64
+    }
+    return cnt * 10i64 + tflag
+}
+
+fn main() i64 {
+    let mut c: [i64; 9] = [0i64, 5i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let f: i64 = maxflow(&mut c, 3usize, 0usize, 2usize)
+    let mut d: [i64; 9] = [0i64, 5i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let a: i64 = maxflow_aug(&mut d, 3usize, 0usize, 2usize)
+    return f * 10i64 + a
+}

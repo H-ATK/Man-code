@@ -1378,6 +1378,10 @@
     "r322": [
       "**B21-R7（R322；GAP-25/GL-11j 批 251：多模式匹配与前缀函数（KMP 前缀函数/KMP 搜索计数/多模式朴素计数/首末位置/重叠计数/最长匹配/模式去重/无匹配/命中×位置加权））**：T1→31；T2→44；T3→34；T4→133；T5→44；T6→43；T7→34；T8→6；T9→68（9 形×4 O 级、stderr 空）；记录：KMP 前缀函数 pi（含回溯）；KMP 搜索计数（重叠、失配回退）；朴素多模式 `at`/`occ`（ASCII 整数码）；多模式首末命中位置；重叠出现计数；最长命中模式；重复模式去重（eqp 比较）；无匹配路径；命中次数×起点和加权；限制：字符为 ASCII 整数码、文本 ≤11、模式 ≤4 个；未测 Aho-Corasick 失配自动机/Trie 多模式；未测 Unicode/大小写无关；未测大文本/多模式性能；输入写死",
       "新 `miscompile_probes::b21_r7_multi_pattern_matching_opt_levels`；`miscompile_probes` 267→**268/268**；探针 `b21r7/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2193→**2194**；矩阵 129 行不变"
+    ],
+    "r323": [
+      "**B21-R8（R323；GAP-25/GL-11j 批 252：最大流与二分图匹配（Edmonds-Karp 4 节点网/二分图匹配流归约/最小割容量/增广路计数/5 节点网/最小割边数/无通路/残量可达性））**：T1→5；T2→3；T3→55；T4→35；T5→23；T6→14；T7→25；T8→0；T9→115（9 形×4 O 级、stderr 空）；记录：邻接矩阵容量 flat `n*n`；Edmonds-Karp BFS 增广（parent/queue）+ 瓶颈 + 残量更新；增广次数计数；最小割（残量可达集 + 割容量/割边数）；二分图匹配归约（s→L→R→t 单位容量）；无通路提前终止；残量网络可达顶点数；限制：节点 ≤8、容量 ≤10；整数容量；未测 Dinic/HLPP/多源汇/带费用流；未测大规模稀疏图；未测上下界；输入写死",
+      "新 `miscompile_probes::b21_r8_max_flow_bipartite_matching_opt_levels`；`miscompile_probes` 268→**269/269**；探针 `b21r8/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2194→**2195**；矩阵 129 行不变"
     ]
   },
   "rows": [

@@ -10975,3 +10975,40 @@ fn b21_r7_multi_pattern_matching_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R8（B21 第八轮；GAP-25/GL-11j 错编译检测体系化（批 252；最大流与二分图匹配 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r8；exit code=返回值低 8 位）：
+/// T1 `Edmonds-Karp 最大流：4 节点网（0→1:3、0→2:2、1→2:1、1→3:2、2→3:3）→ 5`→**5**；T2 `二分图最大匹配（流归约）：L0{R0,R1}、L1{R0}、L2{R1,R2} → 3`→**3**；T3 `最小割：net4 最大流 5、残量可达集割容量 5（max-flow=min-cut）→ 5*10+5=55`→**55**；T4 `增广路计数：net4 用 BFS 增广 3 次（2、2、1）得流 5 → 3*10+5=35`→**35**；T5 `二分图匹配（流归约）：L0{R0}、L1{R0,R1}、L2{R1} → 2 → 2*10+3=23`→**23**；T6 `5 节点网最大流：0→1:10、0→2:10、1→2:2、1→3:4、2→3:9、2→4:8、3→4:6 → 14`→**14**；T7 `最小割边数：net4 最小割 {0}|{1,2,3} 为 0→1、0→2 两条边，容量和 5 → 2*10+5=25`→**25**；T8 `无通路：0→1:5，无 1→2 边 → 最大流 0、增广 0 次 → 0`→**0**；T9 `残量网络：net4 最大流后从 0 可达集 {0}（1 个），t 不可达 → reach_cnt=11、流 5 → 11*10+5=115`→**115**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r8_max_flow_bipartite_matching_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r8/T1_edmonds_karp_flow.man", 5),
+        ("b21r8/T2_bipartite_matching.man", 3),
+        ("b21r8/T3_min_cut_value.man", 55),
+        ("b21r8/T4_augment_path_count.man", 35),
+        ("b21r8/T5_matching_two.man", 23),
+        ("b21r8/T6_five_node_flow.man", 14),
+        ("b21r8/T7_min_cut_edges.man", 25),
+        ("b21r8/T8_no_path_flow.man", 0),
+        ("b21r8/T9_residual_reachability.man", 115),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：最大流与二分图匹配运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH252_MAX_FLOW_BIPARTITE_MATCHING cases={} opt_levels=4",
+        cases.len()
+    );
+}
