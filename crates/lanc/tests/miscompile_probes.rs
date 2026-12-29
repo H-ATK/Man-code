@@ -17889,3 +17889,37 @@ fn b26_r1_delannoy_opt_levels() {
     }
     println!("B26_BATCH445_DELANNOY cases={} opt_levels=4", cases.len());
 }
+
+/// B26-R2（B26 第二轮；GAP-25/GL-11j 错编译检测体系化（批 446；纳拉亚纳数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b26r2；exit code=返回值低 8 位）：
+/// T1→**6**；T2→**20**；T3→**50**；T4→**175**；T5→**234**；T6→**228**；T7→**172**；T8→**150**；T9→**29**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B26 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b26_r2_narayana_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b26r2/T1_N4_2.man", 6),
+        ("b26r2/T2_N5_3.man", 20),
+        ("b26r2/T3_N6_3.man", 50),
+        ("b26r2/T4_N7_4.man", 175),
+        ("b26r2/T5_N8_4.man", 234),
+        ("b26r2/T6_N9_5.man", 228),
+        ("b26r2/T7_N10_5.man", 172),
+        ("b26r2/T8_row8_sum.man", 150),
+        ("b26r2/T9_odd_count.man", 29),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：纳拉亚纳数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B26_BATCH446_NARAYANA cases={} opt_levels=4", cases.len());
+}

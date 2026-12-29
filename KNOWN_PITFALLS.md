@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-814（B26-R2，GAP-25/GL-11j 批 446：纳拉亚纳数 4 O 级；B26 2/40）
+- **报告** `docs/l9.5/b26-r2-narayana-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r2/`（9 `.man` + README）；新 `miscompile_probes::b26_r2_narayana_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→6；T2→20；T3→50；T4→175；T5→234；T6→228；T7→172；T8→150；T9→29。
+- **可用**：N(n,k)=C(n,k)·C(n,k−1)/n（1≤k≤n）；行 1..10：1；1,1；1,3,1；1,6,6,1；1,10,20,10,1；1,15,50,50,15,1；1,21,105,175,105,21,1；1,28,196,490,490,196,28,1；1,36,336,1176,1764,1176,336,36,1；1,45,540,2520,5292,5292,2520,540,45,1；行和 1,2,5,14,42,132,429,1430,4862,16796（=Catalan）；N4,2=6、N5,3=20、N6,3=50、N7,4=175、N8,4=490、N9,5=1764、N10,5=5292→172；N11,6=19404→204；N12,6=60984→56；行8 和 1430→150；n≤10 三角形奇数 29 个；Σk·N(8,k)=6435→35；行 9 最大 1764。
+- **注意**：仅 n≤10（N11/N12 仅提示）；未验证 Narayana 的对称/组合解释（Dyck 峰数）；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r517` + MD `批 446`；行数 129 不变；`miscompile_probes` 462→**463/463**；tests 2388→**2389**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~05:50 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/2（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 2/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r2/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r2-narayana-opt-levels-2026-12-30.md`、B26 台账 R2、P-814、21 §1050。
+
 ## P-813（B26-R1，GAP-25/GL-11j 批 445：德兰诺伊数 4 O 级（B26 开批）；B26 1/40）
 - **报告** `docs/l9.5/b26-r1-delannoy-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r1/`（9 `.man` + README）；新 `miscompile_probes::b26_r1_delannoy_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→63；T2→147；T3→29；T4→255；T5→1；T6→35；T7→173；T8→13；T9→121。
