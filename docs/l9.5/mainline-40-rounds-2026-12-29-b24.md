@@ -25,3 +25,12 @@
 - CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B24 3/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B24-R4+）：批 368+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。
+| B24-R4 | 2026-12-29 | **GAP-25/GL-11j 批 368：Brainfuck 解释器 4 O 级**：`b24-r4-brainfuck-opt-levels-2026-12-29.md`——9 形：12、1、32、13、8、33、0、1、9；矩阵 r439/批 368；`miscompile_probes` **385/385**；tests **2311**；evidence OK（131/2315/6/2309/2311）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~23:10）B23 success 23；in_progress 13；R22、R28 failure（环境设置步，保留不 rerun）；R14 无独立 run；clean 0/4；B24 4/40 | miscompile 385/385；clippy 0；tests 2311；evidence 131/2315/6/2309/2311；borrow 179；矩阵 129；R-12 11/11 | **CI：B23 success 23；in_progress 13；R22、R28 failure（环境设置步，非测试断言）；failure 保留不 rerun**；全量门未跑 | `b24-r4-brainfuck-opt-levels-2026-12-29.md`；`b24r4/` |
+
+## B24-R4（2026-12-29，B24 第四轮；GAP-25/GL-11j 批 368：Brainfuck 解释器 4 O 级）
+- 报告 `b24-r4-brainfuck-opt-levels-2026-12-29.md`；探针 `b24r4/`（9 `.man` + README）；新 `miscompile_probes::b24_r4_brainfuck_opt_levels`（9 形：12/1/32/13/8/33/0/1/9；4 O 级 stderr 空）。
+- 可用：bf(code,n)->[steps,ptr,tape0,tape1]；tape/stack 16；字符码；`[` 零则括号配对跳转，否则压栈；`]` 弹栈回跳；三程序 A/B/C（含嵌套 B）。
+- 矩阵 JSON r439 + MD 批368；行数 129 不变；`miscompile_probes` 384→**385/385**；tests **2311**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B24 4/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B24-R5+）：批 369+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。

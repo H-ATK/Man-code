@@ -1842,6 +1842,10 @@
     "r438": [
       "**B24-R3（R438；GAP-25/GL-11j 批 367：时间轮定时器（8 槽哈希桶/到期遍历/任务 id/过期序））**：T1→**4**；T2→**3**；T3→**3**；T4→**10**；T5→**28**；T6→**4**；T7→**9**；T8→**12**；T9→**2**（9 形×4 O 级、stderr 空）；记录：bids/bexp[32]+blen[8]、slot=e%8、tick 加任务与处理槽 s=t%8、bexp==t → expired、expired 序 C@3,A@4,B@9,D@12、slot4cnt=2 可用",
       "新 `miscompile_probes::b24_r3_timing_wheel_opt_levels`；`miscompile_probes` 383→**384/384**；探针 `b24r3/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2309→**2310**；矩阵 129 行不变"
+    ],
+    "r439": [
+      "**B24-R4（R439；GAP-25/GL-11j 批 368：Brainfuck 解释器（tape/指针/+-/<>/[] 循环栈/匹配跳转/步数））**：T1→**12**；T2→**1**；T3→**32**；T4→**13**；T5→**8**；T6→**33**；T7→**0**；T8→**1**；T9→**9**（9 形×4 O 级、stderr 空）；记录：bf(code,n)->[steps,ptr,tape0,tape1]、tape/stack 16、字符码、[ 零则括号配对跳转否则压栈、] 弹栈回跳、三程序 A/B/C（含嵌套 B）可用",
+      "新 `miscompile_probes::b24_r4_brainfuck_opt_levels`；`miscompile_probes` 384→**385/385**；探针 `b24r4/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2310→**2311**；矩阵 129 行不变"
     ]
   },
   "rows": [

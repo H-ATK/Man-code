@@ -1,0 +1,69 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn bf(code: &[i64], n: i64) [i64; 4] {
+    let mut tape: [i64; 16] = [0i64; 16]
+    let mut ptr: i64 = 0i64
+    let mut ip: i64 = 0i64
+    let mut steps: i64 = 0i64
+    let mut stack: [i64; 16] = [0i64; 16]
+    let mut sp: i64 = 0i64
+    while ip < n && steps < 10000i64 {
+        let c: i64 = code[ip as usize]
+        steps = steps + 1i64
+        if c == 62i64 {
+            ptr = ptr + 1i64
+        }
+        if c == 60i64 {
+            ptr = ptr - 1i64
+        }
+        if c == 43i64 {
+            tape[ptr as usize] = tape[ptr as usize] + 1i64
+        }
+        if c == 45i64 {
+            tape[ptr as usize] = tape[ptr as usize] - 1i64
+        }
+        if c == 91i64 {
+            if tape[ptr as usize] == 0i64 {
+                let mut d: i64 = 1i64
+                while d > 0i64 {
+                    ip = ip + 1i64
+                    if code[ip as usize] == 91i64 {
+                        d = d + 1i64
+                    }
+                    if code[ip as usize] == 93i64 {
+                        d = d - 1i64
+                    }
+                }
+            } else {
+                stack[sp as usize] = ip
+                sp = sp + 1i64
+            }
+        }
+        if c == 93i64 {
+            sp = sp - 1i64
+            ip = stack[sp as usize] - 1i64
+        }
+        ip = ip + 1i64
+    }
+    let mut out: [i64; 4] = [0i64, 0i64, 0i64, 0i64]
+    out[0usize] = steps
+    out[1usize] = ptr
+    out[2usize] = tape[0usize]
+    out[3usize] = tape[1usize]
+    return out
+}
+fn main() i64 {
+    let ca: [i64; 13] = [43i64, 43i64, 43i64, 91i64, 62i64, 43i64, 43i64, 43i64, 43i64, 60i64, 45i64, 93i64, 62i64]
+    let cb: [i64; 11] = [43i64, 43i64, 43i64, 43i64, 91i64, 62i64, 43i64, 43i64, 60i64, 45i64, 93i64]
+    let cc: [i64; 8] = [43i64, 91i64, 62i64, 43i64, 60i64, 45i64, 93i64, 62i64]
+    let ra: [i64; 4] = bf(&ca, 13i64)
+    let rb: [i64; 4] = bf(&cb, 11i64)
+    let rc: [i64; 4] = bf(&cc, 8i64)
+    let guard: i64 = ra[0usize] + ra[1usize] + ra[2usize] + ra[3usize] + rb[0usize] + rb[1usize] + rb[2usize] + rb[3usize] + rc[0usize] + rc[1usize] + rc[2usize] + rc[3usize] + 13i64 + 11i64 + 8i64
+    if guard < 0i64 {
+        return -1i64
+    }
+    return rb[0usize]
+}
