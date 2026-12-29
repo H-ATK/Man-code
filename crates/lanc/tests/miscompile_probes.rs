@@ -17064,3 +17064,37 @@ fn b25_r17_factoradic_opt_levels() {
     }
     println!("B25_BATCH421_FACTORADIC cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R18（B25 第十八轮；GAP-25/GL-11j 错编译检测体系化（批 422；最大质因数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r18；exit code=返回值低 8 位）：
+/// T1→**2**；T2→**3**；T3→**7**；T4→**23**；T5→**97**；T6→**5**；T7→**37**；T8→**23**；T9→**123**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r18_lpf_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r18/T1_lpf_2.man", 2),
+        ("b25r18/T2_lpf_12.man", 3),
+        ("b25r18/T3_lpf_35.man", 7),
+        ("b25r18/T4_lpf_46.man", 23),
+        ("b25r18/T5_lpf_97.man", 97),
+        ("b25r18/T6_lpf_100.man", 5),
+        ("b25r18/T7_lpf_999.man", 37),
+        ("b25r18/T8_lpf_2024.man", 23),
+        ("b25r18/T9_sum_lpf_2_100_mod256.man", 123),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：最大质因数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH422_LPF cases={} opt_levels=4", cases.len());
+}

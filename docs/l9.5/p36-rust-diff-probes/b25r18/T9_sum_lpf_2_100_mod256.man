@@ -1,0 +1,34 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn lpf(n0: i64) i64 {
+    let mut m: i64 = n0
+    let mut best: i64 = 0i64
+    let mut d: i64 = 2i64
+    while d * d <= m {
+        while m % d == 0i64 {
+            best = d
+            m = m / d
+        }
+        d = d + 1i64
+    }
+    if m > 1i64 {
+        best = m
+    }
+    return best
+}
+fn main() i64 {
+    let mut s: i64 = 0i64
+    let mut k: i64 = 2i64
+    while k <= 100i64 {
+        s = s + lpf(k)
+        k = k + 1i64
+    }
+    let sm: i64 = s % 256i64
+    let guard: i64 = sm + lpf(2i64) + lpf(12i64) + lpf(35i64) + lpf(46i64) + lpf(97i64) + lpf(100i64) + lpf(999i64) + lpf(2024i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return sm
+}

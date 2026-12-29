@@ -162,3 +162,12 @@
 - CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B25 17/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B25-R18+）：批 422+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
+| B25-R18 | 2026-12-30 | **GAP-25/GL-11j 批 422：最大质因数 LPF 4 O 级**：`b25-r18-lpf-opt-levels-2026-12-30.md`——9 形：2、3、7、23、97、5、37、23、123；矩阵 r493/批 422；`miscompile_probes` **439/439**；tests **2365**；evidence OK（131/2369/6/2363/2365）；行 129 不变；clippy 0；contract-bi PASS；CI 里程碑（~01:40）B24 success 18；failure 2（R6/R7 设置步，保留不 rerun）；in_progress 15；queued 5；clean 0/18；B25 18/40 | miscompile 439/439；clippy 0；tests 2365；evidence 131/2369/6/2363/2365；borrow 179；矩阵 129；R-12 11/11 | **CI（~01:40）：B24 success 18；failure 2（R6/R7 设置步，非测试断言）；in_progress 15；queued 5**；全量门未跑 | `b25-r18-lpf-opt-levels-2026-12-30.md`；`b25r18/` |
+
+## B25-R18（2026-12-30，B25 第十八轮；GAP-25/GL-11j 批 422：最大质因数 4 O 级）
+- 报告 `b25-r18-lpf-opt-levels-2026-12-30.md`；探针 `b25r18/`（9 `.man` + README）；新 `miscompile_probes::b25_r18_lpf_opt_levels`（9 形：2/3/7/23/97/5/37/23/123；4 O 级 stderr 空）。
+- 可用：lpf(n) 试除 d=2..√m（除尽 best=d；余 m>1 best=m）；2→2、12→3、35→7、46→23、97→97、100→5、999→37、1000→5、2024→23、2310→11、1024→2；ΣLPF(2..100) mod 256=123。
+- 矩阵 JSON r493 + MD 批422；行数 129 不变；`miscompile_probes` 438→**439/439**；tests **2365**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B25 18/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B25-R19+）：批 423+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。

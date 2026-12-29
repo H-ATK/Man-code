@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-790（B25-R18，GAP-25/GL-11j 批 422：最大质因数 4 O 级；B25 18/40）
+- **报告** `docs/l9.5/b25-r18-lpf-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r18/`（9 `.man` + README）；新 `miscompile_probes::b25_r18_lpf_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→2；T2→3；T3→7；T4→23；T5→97；T6→5；T7→37；T8→23；T9→123（LPF(2)=2；12→3；35→7；46→23；97→97；100→5；999→37；2024→23；ΣLPF(2..100) mod 256=123）。
+- **可用**：`lpf(n)`：m=n、best=0、d=2 起 while d²≤m：while m%d==0：best=d、m/=d；d++；循环后 m>1 → best=m；数据：2→2、12→3、35→7、46→23、97→97、100→5、999→37、1000→5、2024→23、2310→11、1024→2。
+- **注意**：仅所列 n≤2024 与 2..100 求和；未测大 n/整个数表；不证明性质；输入写死；exit code 低 8 位（≤123）。
+- **矩阵**：JSON `summary.r493` + MD `批 422`；行数 129 不变；`miscompile_probes` 438→**439/439**；tests 2364→**2365**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R18 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/18（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 18/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r18/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r18-lpf-opt-levels-2026-12-30.md`、B25 台账 R18、P-790、21 §1026。
+
 ## P-789（B25-R17，GAP-25/GL-11j 批 421：阶乘进制 4 O 级；B25 17/40）
 - **报告** `docs/l9.5/b25-r17-factoradic-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r17/`（9 `.man` + README）；新 `miscompile_probes::b25_r17_factoradic_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→6；T3→6；T4→9；T5→8；T6→12；T7→5；T8→3；T9→4（Σ位：10→3、23→6、100→6、463→9、1000→8、2024→12；位数(463)=5；首位(463)=3；最大位(2024)=4）。
