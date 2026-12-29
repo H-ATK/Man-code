@@ -1,8 +1,8 @@
 {
   "stage": "**B13 40/40 完成/自停（2026-12-27；新批）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R39 收尾审计（docs-only）；**R40 终稿/自停（`b13-final-2026-12-27.md`）**；borrow 179；探针 b13r1–b13r31；**B9 40/40、clean 36/40（D355）**；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；**CI：29 轮 4/4（R1–R33；R9 att2=P-18）；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）**；**B13 0 clean（锁全期 busy；全量门未跑；不宣称 clean）**；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED（F1）；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**自停**；未完成/交接见终稿 §4/§6；⚠AGENTS 22,997B>14KB/HANDOFF 73KB>8KB 待 Lead。",
-  "updated_at": "2026-12-29T08:49:00+08:00",
-  "tests": 2200,
-  "commit": "B21-R13（GL-11j 批 257 任务调度与优先级队列 II；miscompile 274/274；tests 2200；见 git log）",
+  "updated_at": "2026-12-29T08:50:04+08:00",
+  "tests": 2201,
+  "commit": "B21-R14（GL-11j 批 258 路径规范化与文件系统树；miscompile 275/275；tests 2201；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -53,7 +53,6 @@
     "rounds_done": 40,
     "rounds_committed": 40,
     "rounds_total": 40,
-    "current_round": 40,
     "state": "B9 40/40 closed; clean 36/40; P36a clean/P36b NOT clean/P36c clean/P36 not clean (D355 independent fded4637 + verify cfebe195); CI green R32/R36/R40; IR-83 OPEN; B10 1/40 non-B9",
     "r39": {
       "commit": "da7e29f5",
@@ -349,7 +348,7 @@
   "gl04c_design_review": "D392: M1 conditional; v2 task-152; spikes 3; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6; once_is_done/spin_try_lock M2; R7 docs; no closure",
   "gl04c_spec_v2": "D393 task-152 eefb0cbb accepted; M1 spec v2; 3 spikes prerequisite; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6 mandatory; once_is_done/spin_try_lock M2; R7 docs complete; task-147 ready but after B13 current sequence; GL-04c not closed",
   "efi_feasibility": "app-level UEFI boot already exists (tier2_uefi_boots_in_ovmf/tier2_uefi_pe_link); missing kernel loader stub; thin EFI loader S0-S3 candidate; risks 0x200000/identity map/ExitBootServices; not implemented; task-122 pending; physical UEFI ENV/user; no Gate/UEFI completion claim",
-  "evidence_counts": "B21-R13 aligned; totals 131/2204/6/2198/2200 (131 bins); snapshot docs/l9.5/evidence-counts.json",
+  "evidence_counts": "B21-R14 aligned; totals 131/2205/6/2199/2201 (131 bins); snapshot docs/l9.5/evidence-counts.json",
   "gl01_glibc": "D412: Rocky 10.3 current bundle clean VM strict air-gap 62/0/3 PASS (task-168 092760f3; full toolchain pass; doctor 0/0; LLVM found; tar/rpm/D180/rollback; --run ENV crt/gcc; deb untested). Ubuntu 24.04 pass, Fedora 43 pass, Rocky 10.3 pass; Rocky 9.9 overall fail 52/10/3 (glibc 2.34 lacks GLIBC_2.38; lanc/install/rpm/rollback run). lanc=musl static-pie no glibc; full toolchain min glibc >=2.38. Old F-04 33/0/1 kept; current Rocky10 evidence=task-168. D398 minimum-glibc boundary still pending user; not close GL-01/GL-10/Gate-L; no clean; no release",
   "goal": "goal-af1efcc3-b290-45b9-9a58-764f8f148ad8 paused/disarmed rev2 (user: do not watch every round; wait until B17 ends then dispatch new AI); handoff brief ready",
   "b14": {
@@ -368,7 +367,7 @@
     "state": "pause lifted; mainline external running (HEAD 15324e4e at 11:54; no B14 R1 yet); Lead parallel tasks 170/171/172 active; goal remains paused (system: model cannot resume paused goal; user must resume); no paid"
   },
   "m1_readiness": "S1-S3 conditional pass -> task-147 M1 implementation may start (not proof/acceptance/safety); S1 HIR FnRef; S2 builtin generic/const init/Sync/zero-init+state gate; S3 acq_rel cmpxchg/acquire load/release store/lock cmpxchg retained; payload must atomic acquire/volatile in impl; x86_64 single-core only; SpinLock/Once not implemented; M1 non-contention only; M1 exit unmet; GL-04c not closed",
-  "miscompile_probes": 274,
+  "miscompile_probes": 275,
   "b15": {
     "rounds_done": 40,
     "rounds_committed": 40,
@@ -384,7 +383,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R11/R12/R22 retained; att2 success); tests 2070; miscompile 144/144; P-462 FIXED limited (D434); mainline stopped"
   },
-  "state": "B21 13/40（Lead D453 派 `b21-mainline`；唯一 core writer；接 B20 40/40 收口 `c933bed3`；D452）；GL-11j/GAP-25 批 257（任务调度与优先级队列 II）；tests 2200；miscompile 274/274；**CI：B21 success 6 轮（R1–R6）；in_progress/queued R7–R11；B20 success 39 轮（R1–R39）；R40 skip（终稿）**；clean 0/13（锁 busy 全量门未跑，不称 clean）；B19 40/40 收口；B18 40/40 收口；B17 40/40 收口；§9-7 未完成 → M1 未达退出；GL-04c 未关闭；IR-83 OPEN；B14 0/40、B15 0/40、B16 0/6、B17 0/40、B18 0/40、B19 0/40、B20 0/40、B21 0/13；不称 clean",
+  "state": "B21 14/40（Lead D453 派 b21-mainline；接 B20 40/40 收口 c933bed3）；GL-11j/GAP-25 批 258（路径规范化与文件系统树）；tests 2201；miscompile 275/275；**CI：B21 success 7 轮（R1–R7）；in_progress/queued R8–R13；B20 success 39 轮（R1–R39）；R40 skip（终稿）**；clean 0/14（锁 busy 全量门未跑）；B19/B18/B17 40/40 收口；§9-7 未完成 → M1 未达退出；GL-04c 未关闭；IR-83 OPEN；不称 clean",
   "schedule": {
     "status": "deleted after handoff (D431)"
   },
@@ -416,12 +415,11 @@
   "d448": "task-182 1670955f accepted (B19 final independent; 0 overclaim; 54/54 repro; CI 33 success/6 in_progress/0 failure; R30-R33 success; R34-R39 in_progress; R7 att1 retained/att2 success; clean 0/40); B20 0/40 start (lanc running); task-181 verify pending; no paid; no release",
   "d449": "task-181 a99bcc14+d4535dbc accepted (B19 probes 351/351; CI 34 success/5 in_progress; R30-R34 success; R35-R39 in_progress; R7 att1 retained/att2 success; clean 0/40 untraced); B20 1/40 (tests 2149; miscompile 223/223; probes 79 dirs/711); no paid; no release",
   "b21": {
-    "state": "ACTIVE 13/40 (b21-mainline; unique core writer); R13 batch 257 任务调度与优先级队列 II; tests 2200; miscompile 274/274; probes 13 dirs/117 (total 130/1170); matrix r328; stop/report Lead at 40/40 (no B22 auto); no paid",
-    "rounds_done": 13,
+    "state": "ACTIVE 14/40 (b21-mainline; unique core writer); R14 b258; tests 2201; miscompile 275/275; probes 14 dirs/126 (total 131/1179); matrix r329; no B22 auto; no paid",
+    "rounds_done": 14,
     "rounds_total": 40,
     "owner": "b21-mainline",
-    "current_round": 13,
-    "last_report": "docs/l9.5/b21-r13-task-scheduling-priority-queue-ii-opt-levels-2026-12-29.md"
+    "current_round": 14
   },
   "d452": "B20 40/40 final c933bed3 accepted (tests 2187; miscompile 261/261; probes 39 dirs/351; matrix r315; CI 29 success/R37 DAP flake/R30-R36,R38-R39 in_progress; clean 0/40; ledger rebuilt from git risk; no new P0/IR); R37 free att2 rerun authorized; B20 stopped; Lead decides B21 fresh AI (batch 245+); no paid; no release",
   "tasks": {

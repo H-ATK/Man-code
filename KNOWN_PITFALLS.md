@@ -1592,6 +1592,17 @@
 - **B21 进度**：**B21 13/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r13/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r13-task-scheduling-priority-queue-ii-opt-levels-2026-12-29.md`、B21 台账 R13、P-625、21 §860。
 
+## P-626（B21-R14，GAP-25/GL-11j 批 258：路径规范化与文件系统树 4 O 级；B21 14/40）
+- **报告** `docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r14/`（9 `.man` + README）；新 `miscompile_probes::b21_r14_path_normalization_fs_tree_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→34；T2→42；T3→36；T4→40；T5→4；T6→8；T7→5；T8→4；T9→34。
+- **可用**：`&str` 路径逐字符扫描；`/` 分隔组件累积；`..` 用 `string_pop` 回退到上一个 `/`；`.` 跳过；空组件跳过；`string_push_char`/`string_push_str` 重建规范路径；根 `/` 归一；组件计数/长度；basename 扫描；扩展名取最后 `.` 之后；cd 序列拼接后规范化；字符码和 mod 256
+- **注意**：POSIX 风格 `/`；未测 `~`/环境变量/Windows 盘符/UNC/符号链接/大小写；未测长路径/相对路径基准；扩展名仅最后一个点；未测越界 `..` 行为（直接停根）；输入写死
+- **矩阵**：JSON `summary.r329` + MD `批 258`；行数 129 不变；`miscompile_probes` **275/275**（274→275）；tests 2200→**2201**；evidence OK（131/2205/6/2199/2201）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 08:49）**：B21 success 7 轮（R1–R7）；in_progress/queued R8–R13；B20 success 39 轮（R1–R39）；R40 skip（终稿）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B21 不重开 P0/IR。
+- **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
+
 ## P-572（B19-R40 终稿，2026-12-29：**B19 40/40 收口**；GL-11j 批 167–205；停手报 Lead、不自行开 B20）
 - **终稿** `docs/l9.5/b19-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b19.md`（R1–R40）。
 - **B19 实绩**：R1–R40（39 批测轮 批 167–205 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b19r1–b19r39）；`miscompile_probes` 183→**222/222**（+39 个 b19 `#[test]`）；tests 2109→**2148**；矩阵 summary 202→276（r238–r276）/MD 批 149→205、行 129 不变；evidence 131/2152/6/2146/2148；P-533…P-571 + P-572；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。

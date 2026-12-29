@@ -1,0 +1,47 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn normalize(path: &str, out: &mut String, what: i64) i64 {
+    let mut s: String = string_from(path)
+    let mut comp: String = string_from("")
+    let mut count: i64 = 0i64
+    string_push_char(s, '/')
+    while string_len(s) > 0usize {
+        let c: char = string_remove(s, 0usize)
+        if c == '/' {
+            if string_len(comp) > 0usize {
+                if string_eq_str(comp, "..") {
+                    while string_len(out) > 0usize {
+                        let pc: char = string_pop(out)
+                        if pc == '/' {
+                            break
+                        }
+                    }
+                } else if !string_eq_str(comp, ".") {
+                    string_push_char(out, '/')
+                    string_push_str(out, &comp)
+                    count = count + 1i64
+                }
+                comp = string_from("")
+            }
+        } else {
+            string_push_char(comp, c)
+        }
+    }
+    if string_len(out) == 0usize {
+        string_push_char(out, '/')
+    }
+    if what == 0i64 {
+        return count
+    }
+    return string_len(out) as i64
+}
+
+fn main() i64 {
+    let mut o: String = string_from("")
+    let c: i64 = normalize("/home/user/../docs", &mut o, 0i64)
+    let mut o2: String = string_from("")
+    let n: i64 = normalize("/home/user/../docs", &mut o2, 1i64)
+    return c * 10i64 + n
+}

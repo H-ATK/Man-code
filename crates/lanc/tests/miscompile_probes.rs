@@ -11197,3 +11197,40 @@ fn b21_r13_task_scheduling_priority_queue_ii_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R14（B21 第十四轮；GAP-25/GL-11j 错编译检测体系化（批 258；路径规范化与文件系统树 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r14；exit code=返回值低 8 位）：
+/// T1 `规范化 /a/b/../c → /a/c：压栈 3 次（a、b、c；b 被 .. 弹出）、长度 4 → 3*10+4=34`→**34**；T2 `规范化 /a/./b/ → /a/b：长度 4、组件 2 → 4*10+2=42`→**42**；T3 `路径深度 /a/b/c → 3 组件、长度 6 → 3*10+6=36`→**36**；T4 `拼接规范化 /home/user + ../docs → /home/docs：压栈 3 次（home、user、docs；user 被弹出）、长度 10 → 3*10+10=40`→**40**；T5 `父目录 /a/b/c → /a/b：长度 4`→**4**；T6 `basename /a/b/file.txt → file.txt：长度 8`→**8**；T7 `扩展名：file.tar.gz→gz(2)、main.man→man(3)、README→0 → 合计 5`→**5**；T8 `cd 序列：/home/user → docs → .. → /tmp → . → /tmp：长度 4`→**4**；T9 `规范化 /a/b/../c → /a/c：字符码和 47+97+47+99=290 → 290%256=34`→**34**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r14_path_normalization_fs_tree_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r14/T1_parent_escape.man", 34),
+        ("b21r14/T2_dot_and_slash.man", 42),
+        ("b21r14/T3_path_depth.man", 36),
+        ("b21r14/T4_join_and_normalize.man", 40),
+        ("b21r14/T5_parent_dir.man", 4),
+        ("b21r14/T6_basename_length.man", 8),
+        ("b21r14/T7_extension_lengths.man", 5),
+        ("b21r14/T8_cd_sequence.man", 4),
+        ("b21r14/T9_normalized_checksum.man", 34),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：路径规范化与文件系统树运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH258_PATH_NORMALIZATION_FS_TREE cases={} opt_levels=4",
+        cases.len()
+    );
+}
