@@ -1,0 +1,94 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn thue(n: i64) i64 {
+    let mut x: i64 = n
+    let mut p: i64 = 0i64
+    while x > 0i64 {
+        p = p + x % 2i64
+        x = x / 2i64
+    }
+    return p % 2i64
+}
+fn tm_run(n: i64, mode: i64, arg: i64) i64 {
+    if mode == 0i64 {
+        let mut c: i64 = 0i64
+        let mut i: i64 = 0i64
+        while i < n {
+            c = c + thue(i)
+            i = i + 1i64
+        }
+        return c
+    }
+    if mode == 1i64 {
+        let mut r: i64 = 1i64
+        let mut i: i64 = 1i64
+        while i < n {
+            if thue(i) != thue(i - 1i64) {
+                r = r + 1i64
+            }
+            i = i + 1i64
+        }
+        return r
+    }
+    if mode == 2i64 {
+        let mut c: i64 = 0i64
+        let mut i: i64 = 1i64
+        while i < n {
+            if thue(i) == 1i64 && thue(i - 1i64) == 1i64 {
+                c = c + 1i64
+            }
+            i = i + 1i64
+        }
+        return c
+    }
+    if mode == 3i64 {
+        let mut c: i64 = 0i64
+        let mut i: i64 = 1i64
+        while i < n {
+            if thue(i) == 0i64 && thue(i - 1i64) == 0i64 {
+                c = c + 1i64
+            }
+            i = i + 1i64
+        }
+        return c
+    }
+    if mode == 4i64 {
+        let mut seen: i64 = 0i64
+        let mut i: i64 = 0i64
+        while i < n {
+            if thue(i) == 1i64 {
+                seen = seen + 1i64
+                if seen == arg {
+                    return i
+                }
+            }
+            i = i + 1i64
+        }
+        return 0i64
+    }
+    let mut sm: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < n {
+        sm = sm + i * thue(i)
+        i = i + 1i64
+    }
+    return sm % 256i64
+}
+fn main() i64 {
+    let v1: i64 = tm_run(16i64, 0i64, 0i64)
+    let v2: i64 = tm_run(64i64, 0i64, 0i64)
+    let v3: i64 = tm_run(100i64, 0i64, 0i64)
+    let v4: i64 = tm_run(100i64, 1i64, 0i64)
+    let v5: i64 = tm_run(128i64, 1i64, 0i64)
+    let v6: i64 = tm_run(100i64, 2i64, 0i64)
+    let v7: i64 = tm_run(100i64, 3i64, 0i64)
+    let v8: i64 = tm_run(100i64, 4i64, 20i64)
+    let v9: i64 = tm_run(100i64, 5i64, 0i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v1
+}

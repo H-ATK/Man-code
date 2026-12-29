@@ -17821,3 +17821,37 @@ fn b25_r39_golomb_opt_levels() {
     }
     println!("B25_BATCH443_GOLOMB cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R40（B25 第四十轮；GAP-25/GL-11j 错编译检测体系化（批 444；图厄–摩尔斯序列 4 O 级（B25 收口轮）））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r40；exit code=返回值低 8 位）：
+/// T1→**8**；T2→**32**；T3→**50**；T4→**67**；T5→**86**；T6→**17**；T7→**16**；T8→**38**；T9→**171**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r40_thue_morse_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r40/T1_ones_16.man", 8),
+        ("b25r40/T2_ones_64.man", 32),
+        ("b25r40/T3_ones_100.man", 50),
+        ("b25r40/T4_runs_100.man", 67),
+        ("b25r40/T5_runs_128.man", 86),
+        ("b25r40/T6_pairs11_100.man", 17),
+        ("b25r40/T7_pairs00_100.man", 16),
+        ("b25r40/T8_pos_20th_one.man", 38),
+        ("b25r40/T9_weighted_100.man", 171),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：图厄–摩尔斯序列运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH444_THUE_MORSE cases={} opt_levels=4", cases.len());
+}

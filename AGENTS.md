@@ -2,28 +2,12 @@
 >
 > **▶ 用户 21:41（D461）：像昨晚一样——00:00 起每 30 分钟检查（schedule 已建；至 12-30 15:30，32 次）；主线退完/停手且无活跃写手 → Lead 核终稿后派新 DSH subagent 开 40 轮并自动续下一轮，接手主线任务；主线仍在推时不动作；直到主线推完再派新 AI 接；不称 clean；无付费。**
 >
-> **▶ 接管（B25 R39；D462）：`b25-takeover` 唯一 core writer；用户指令自动续轮；B25 39/40；tests 2386；miscompile 460/460；探针 199/1791；不称 clean。**
+> **▶ 接管（B25 R40；D462）：`b25-takeover` 唯一 core writer；用户指令自动续轮；B25 40/40；tests 2387；miscompile 461/461；探针 200/1800；不称 clean。**
 >
-> **▶ D460（12:09）：`b21-mainline` 已停手交回主线**：B21 **15/40**（R15 批 259；HEAD `1548e3c4`；tests 2202；miscompile 276/276；CI success 14 轮；clean 0/15）；无进程/无双写；**外部主线 AI 接回唯一 core writer**（从 R16/批 260+ 或按用户安排）；B21 不再接轮、不派 B22；Lead 停止派工；无付费。
+> **▶ B25 40/40 收口（2026-12-30）：B25 R1–R40 完成（R36–R40 由 b25-takeover 接管，D462）；tests 2387；miscompile 461/461；探针 200/1800；矩阵 r515；B25 clean 0/40；R40 全量 `miscompile_probes` 461 passed / 0 failed（1039.31s）；不停，自动开 B26 R1。**
 >
-> **▶ 用户 12:03（D459）：“主线我还是让主线去推。现在推主线的ai让他这轮结束后就不用推了。”** **`b21-mainline` 完成当前轮（R15）后立即停手**；不再 R16/后续批/不开 B22；**外部主线 AI 接回为唯一 core writer**（等 b21 确认停手后再开，勿双写）；B21 停在 14/40 或 R15 收尾后；Lead 停止派工；verify/independent inactive；不新开任务/CI/门；不称 clean；无付费；不发布；P0 不 waiver。
->
-> **▶ B18 40/40 收口（2026-12-29）：tests 2109；miscompile 183/183；终稿 `docs/l9.5/b18-final-2026-12-29.md`；CI 35 success（R1–R4 Format failure 保留）；clean 0/40。**
-> **▶ D453（07:53）：B20 40/40 终稿 `c933bed3` 已验收（D452）；Lead 已派新 AI `b21-mainline`（DSH subagent；deepseek-official；无付费）开 B21 R1–R40（GL-11j/GAP-25 批 245+）；B20 停手；B21 唯一 core writer；B21 40/40 后停手报 Lead（不自行开 B22）；B20 终稿 tests 2187；miscompile 261/261；CI 29 success；R37 DAP flake；clean 0/40；台账重建待核；B20-R37 rerun 已授权（task-184）；B20 verify/independent 并行；B21 0/40 起；无付费。**
-> **▶ B21 停手交回主线（D459）：14/40 起、R15 收尾即停；外部主线接回；不派 B22；无双写。**
-> **▶ B21 停手完成（D459；2026-12-29）：R15（批 259 URL 解析与查询串）收尾即停——B21 15/40（本 R15 提交；parent `ad08aa3f`）；tests 2202；miscompile 276/276；探针 15 目录/135 `.man`；CI：B21 success 14 轮（R1–R14）；**用户让回主线 AI；b21 停手，外部主线接回唯一 core writer；未完成、不再接轮次、不自行开 B22**；无付费；不称 clean。**
-> **▶ D447（05:32）：B19 40/40 收口 `910f778f`（D446）；派 `b20-mainline` 开 B20 R1–R40（批 206+）；B20 停手报 Lead；clean 0/40。**
->
-> **▶ D431（00:32）：B17 40/40 收口 `cfc68bc3`（D430）；派 `b18-mainline` 开 B18 R1–R40（批 128+）；B18 停手报 Lead；clean 0/40。**
->
-> **▶ Lead D429（00:00）：P-462 = GAP-25/GL-11j P1 codegen bug（必修；非新 IR/P0；不关 IR-83；不 waiver）。**
->
-> **▶ 用户 22:07（D428）：“晚上十二点再开始查。主线结束后再派新ai接手继续推。”** 00:00 起每 30 分钟（至约 07:30）；到 40/40 核终稿后自动派 DSH subagent 接下一批；watcher goal paused；**无需用户消息**；D423 防双写不变。
->
-> **▶ 用户 21:53（D423）：B17 40/40 后主线停手、不自动开下一批；Lead 派新 AI 接 B18 40 轮。** B16 6/40 暂停；B15 40/40 收口。
->
-> **▶ 历史：** B15 40/40 收口；B16 6/40 暂停；**B17 40/40 收口 `cfc68bc3`**（D430；tests 2070；miscompile 144/144；39 探针目录/349 `.man`；CI 33 success/4 in_progress；clean 0/40）；P-462：B17-R35 已修 l-mir+V1–V7（`c2f4d960`；**FIXED（限定；D434：task-175 verify + task-176 accepted；不关 P-462/IR-83）**；未关 IR-83/未 waiver）；GL-04c M1 未达退出；锁 busy → B14/B15/B16/B17 全量门未跑、clean 0。
->
+> **▶ 历史/决策（详见 `设计文档/19` 与 git）：** B24 40/40 收口 `17a52a76`（tests 2347；终稿 `b24-final-2026-12-30.md`）；B23 40/40 `a57d379b`；B22 40/40 `6303063d`；B21 40/40 `a4bbe524`；B20 40/40 `c933bed3`；B19 40/40 `910f778f`；B18 40/40 `4e70c0ec`；B17 40/40 `cfc68bc3`；B16 6/40、B10 28/40、B11 6/40、B12 1/40 停；B15/B14/B13 40/40；B9 clean 36/40 不变；D460/D459/D453/D447/D431/D429/D428/D423 等见 19；P-462 FIXED 限定（D434；不关 IR-83/未 waiver）。
+
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-28 精简版）
 
 > **当前：B13 40/40 自停（`5697b1ba`；非 B9）；B13 clean 0/40（全量门未跑；不称 clean）；B10 28/40、B11 6/40、B12 1/40 保留停；B9 40/40、clean 36/40 不变。** Lead D407：task-163 final `a42244a1` 验收（84/84）；**GL-07 CLOSED（F1；1/3）；GL-05/06 0/2；GL-04a/GL-04c 未完成；GL-04c M1 task-147 已批准（v2 `eefb0cbb`）；Gate-L NOT_PASSED；1.0 未完成；IR-83 OPEN；D398 待用户；不发布/P0 不 waiver/L2；无付费。** 详情：19、`docs/l9.5/b13-final-2026-12-27.md`。

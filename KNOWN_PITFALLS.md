@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-812（B25-R40，GAP-25/GL-11j 批 444：图厄–摩尔斯序列 4 O 级（B25 收口轮）；B25 40/40）
+- **报告** `docs/l9.5/b25-r40-thue-morse-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r40/`（9 `.man` + README）；新 `miscompile_probes::b25_r40_thue_morse_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→8；T2→32；T3→50；T4→67；T5→86；T6→17；T7→16；T8→38；T9→171。
+- **可用**：t(n)=popcount(n) mod 2（0/1）：t(0..31)=01101001100101101001011001101001；t(2n)=t(n)、t(2n+1)=1−t(n)；前 16 项 1×8；前 64 项 1×32；前 100 项 1×50（0×50）、游程 67、11 对 17、00 对 16；前 128 项 1×64、游程 86、11 对 21、00 对 21；前 256 项 1×128、游程 171；第 20 个 1 在 0-based 下标 38（第 30 个 59、第 50 个 98）；Σ0..99 i·t(i)=2475→171；最长游程（0..255）=2。
+- **注意**：仅前 ≤256 项与计数/游程/相邻对/位置/加权和；未验证 Thue–Morse 的立方自由/无重叠等组合性质；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r515` + MD `批 444`；行数 129 不变；`miscompile_probes` 460→**461/461**；tests 2386→**2387**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~04:40 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/40（B24 clean 0/40）；不称 clean。
+- **R40 全量 checkpoint**：`cargo test -p lanc --test miscompile_probes -- --test-threads=1` → **461 passed / 0 failed**（1039.31s）；R10/R20/R30 未跑（旧主线；如实）。
+- **B25 进度**：**B25 40/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r40/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r40-thue-morse-opt-levels-2026-12-30.md`、B25 台账 R40、P-812、21 §1048。
+
 ## P-811（B25-R39，GAP-25/GL-11j 批 443：戈洛姆自描述序列 4 O 级；B25 39/40）
 - **报告** `docs/l9.5/b25-r39-golomb-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r39/`（9 `.man` + README）；新 `miscompile_probes::b25_r39_golomb_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→5；T2→8；T3→10；T4→13；T5→21；T6→27；T7→32；T8→8；T9→178。
