@@ -256,3 +256,12 @@
 - CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B25 27/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B25-R28+）：批 432+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
+| B25-R28 | 2026-12-30 | **GAP-25/GL-11j 批 432：威尔逊定理验算 4 O 级**：`b25-r28-wilson-opt-levels-2026-12-30.md`——9 形：2、4、0、6、0、0、10、12、16；矩阵 r503/批 432；`miscompile_probes` **449/449**；tests **2375**；evidence OK（131/2379/6/2373/2375）；行 129 不变；clippy 0；contract-bi PASS；CI 里程碑（~01:40）B24 success 18；failure 2（R6/R7 设置步，保留不 rerun）；in_progress 15；queued 5；clean 0/28；B25 28/40 | miscompile 449/449；clippy 0；tests 2375；evidence 131/2379/6/2373/2375；borrow 179；矩阵 129；R-12 11/11 | **CI（~01:40）：B24 success 18；failure 2（R6/R7 设置步，非测试断言）；in_progress 15；queued 5**；全量门未跑 | `b25-r28-wilson-opt-levels-2026-12-30.md`；`b25r28/` |
+
+## B25-R28（2026-12-30，B25 第二十八轮；GAP-25/GL-11j 批 432：威尔逊定理验算 4 O 级）
+- 报告 `b25-r28-wilson-opt-levels-2026-12-30.md`；探针 `b25r28/`（9 `.man` + README）；新 `miscompile_probes::b25_r28_wilson_opt_levels`（9 形：2/4/0/6/0/0/10/12/16；4 O 级 stderr 空）。
+- 可用：wmod(n)：f=1、i=1；while i<n：f=f·i%n；4→2、5→4、6→0、7→6、8→0、9→0、10→0、11→10、12→0、13→12、17→16、19→18；素数 (n−1)!≡n−1，合数非 n−1。
+- 矩阵 JSON r503 + MD 批432；行数 129 不变；`miscompile_probes` 448→**449/449**；tests **2375**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B25 28/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B25-R29+）：批 433+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。

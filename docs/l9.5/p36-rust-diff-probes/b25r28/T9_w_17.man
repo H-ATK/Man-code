@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn wmod(n: i64) i64 {
+    let mut f: i64 = 1i64
+    let mut i: i64 = 1i64
+    while i < n {
+        f = f * i % n
+        i = i + 1i64
+    }
+    return f
+}
+fn main() i64 {
+    let guard: i64 = wmod(4i64) + wmod(5i64) + wmod(6i64) + wmod(7i64) + wmod(8i64) + wmod(9i64) + wmod(11i64) + wmod(13i64) + wmod(17i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return wmod(17i64)
+}

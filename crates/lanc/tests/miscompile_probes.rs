@@ -17409,3 +17409,37 @@ fn b25_r27_mersenne_opt_levels() {
     }
     println!("B25_BATCH431_MERSENNE cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R28（B25 第二十八轮；GAP-25/GL-11j 错编译检测体系化（批 432；威尔逊定理验算 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r28；exit code=返回值低 8 位）：
+/// T1→**2**；T2→**4**；T3→**0**；T4→**6**；T5→**0**；T6→**0**；T7→**10**；T8→**12**；T9→**16**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r28_wilson_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r28/T1_w_4.man", 2),
+        ("b25r28/T2_w_5.man", 4),
+        ("b25r28/T3_w_6.man", 0),
+        ("b25r28/T4_w_7.man", 6),
+        ("b25r28/T5_w_8.man", 0),
+        ("b25r28/T6_w_9.man", 0),
+        ("b25r28/T7_w_11.man", 10),
+        ("b25r28/T8_w_13.man", 12),
+        ("b25r28/T9_w_17.man", 16),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：威尔逊验算运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH432_WILSON cases={} opt_levels=4", cases.len());
+}
