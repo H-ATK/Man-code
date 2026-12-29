@@ -1,8 +1,8 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-30T01:39:10+08:00",
+  "updated_at": "2026-12-30T01:40:35+08:00",
   "tests": 2347,
-  "commit": "B24-R40（GL-11j 批 404 勾股数 4 O；B24 40/40 收口；miscompile 421/421；tests 2347；见 git log）",
+  "commit": "B24 40/40 收口（R40 46ac6474；终稿 b24-final-2026-12-30.md；tests 2347；miscompile 421/421）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -378,7 +378,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R11/R12/R22 retained; att2 success); tests 2070; miscompile 144/144; P-462 FIXED limited (D434); mainline stopped"
   },
-  "state": "▶ B24 40/40 收口（R40 勾股数；批 404）；tests 2347；miscompile 421/421；探针 160 目录/1440 `.man`；CI（~23:10）：B23 success 23，in_progress 13，R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun），R14 无独立 run；clean 0/40（锁 busy 全量门未跑）；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B24 40/40 收口；tests 2347；miscompile 421/421；探针 160/1440；CI：B24 success 18；failure 2（R6/R7 windows 设置步；保留不 rerun）；in_progress 15；queued 5；clean 0/40；不称 clean；下一步 B25 R1",
   "schedule": {
     "status": "deleted after handoff (D431)"
   },
@@ -473,10 +473,11 @@
   },
   "d461": "User 21:41: 00:00-15:30 every 30min checks (schedule-d726b8ac-280d-4cf7-993c-fc9ee935947b; 32; this_session); if mainline exits -> fresh AI 40 rounds auto-next; mainline B23 active; no paid",
   "b24": {
-    "state": "CLOSED 40/40; R40 b404 Pythagorean triples; tests 2347; miscompile 421/421; probes 160 dirs/1440; matrix r475; final b24-final-2026-12-30.md",
+    "state": "CLOSED 40/40; R1-R40; tests 2347; miscompile 421/421; probes 160 dirs/1440; final b24-final-2026-12-30.md; CI success 18, failure 2 (R6/R7 setup), in_progress 15, queued 5; clean 0/40",
     "rounds_done": 40,
     "rounds_total": 40,
     "owner": "mainline(external;D459/D460)"
   },
-  "ledger_b24": "docs/l9.5/mainline-40-rounds-2026-12-29-b24.md"
+  "ledger_b24": "docs/l9.5/mainline-40-rounds-2026-12-29-b24.md",
+  "next": "B25 R1（批 405；r476；tests 2348；miscompile 422/422；探针 161/1449）"
 }

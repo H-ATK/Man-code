@@ -370,3 +370,12 @@
 - CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
 - **B24 收口 40/40**（R1–R40）；终稿 `docs/l9.5/b24-final-2026-12-30.md`（另提交）；之后**不停、自动开 B25 R1（批 405；矩阵 r476）**。
 - 状态：**B24 40/40 收口**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+
+## B24 收口（2026-12-30）
+
+- **B24 40/40 收口**（R1–R40；批 365–404；矩阵 r436–r475；每轮 9 形×4 O 级 + 定向测试 + 单次推送）。
+- 终稿 `docs/l9.5/b24-final-2026-12-30.md`；末轮 `b24-r40-pythagorean-triples-opt-levels-2026-12-30.md`（R40 勾股数计数）。
+- 计数：tests 2308→**2347**（+39）；`miscompile_probes` 382→**421/421**（+39）；探针 120 目录/1080 `.man`→**160 目录/1440 `.man`**（+40/+360）；P P-732→**P-772**；21 §968→**§1008**；evidence OK **131/2351/6/2345/2347**；clippy 0；contract-bi PASS；fmt --check 0。
+- 里程碑 CI 查询（~01:40；B24 R1–R40 = run 2706–2745）：**success 18**（R1–R5、R8–R20）；**failure 2**（R6 run2711 `47d249f2`、R7 run2712 `4e7c56ad`；windows-latest `LLVM 23.1.7 + QEMU (Windows test oracle)` 设置步失败；其余 3 job success；非测试断言；**保留不 rerun**）；**in_progress 15**（R21–R35）；**queued 5**（R36–R40；R40 run2745 `46ac6474`）；B25 无 run。
+- 门：锁旧未回收 → 全量门未跑；**B24 clean 0/40**；不称 clean；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **下一步**：不停、自动开 **B25 R1（批 405；矩阵 r476）**；B25 40/40 后再自动续 B26；直到用户叫停/真阻塞/需决策。
