@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-681（B22-R29，GAP-25/GL-11j 批 313：分类评估指标 4 O 级；B22 29/40）
+- **报告** `docs/l9.5/b22-r29-classification-metrics-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r29/`（9 `.man` + README）；新 `miscompile_probes::b22_r29_classification_metrics_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→70；T2→80；T3→66；T4→75；T5→72；T6→60；T7→40；T8→25；T9→33（TP=40,FP=10,FN=20,TN=30）。
+- **可用**：`ratio(a,b)=a*100/b`（整数向下取整）；准确率/精确率/召回率/特异度/F1（`2TP/(2TP+FP+FN)`）/FPR/FNR；`guard` 读取 tp/fp/fn_/tn 防 unused（`guard<0` 恒假）。
+- **注意**：整数 ×100 截断（非四舍五入；recall 66.67→66、F1 72.7→72）；二分类；无宏平均/多分类/AUC；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r384` + MD `批 313`；行数 129 不变；`miscompile_probes` 329→**330/330**；tests 2255→**2256**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（~19:47）R1–R40 success（40）；B22 R1–R14 success（14）；B22 R15–R27 in_progress（13）；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/29（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 29/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r29/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r29-classification-metrics-opt-levels-2026-12-29.md`、B22 台账 R29、P-681、21 §917。
+
 ## P-680（B22-R28，GAP-25/GL-11j 批 312：RMQ 稀疏表 4 O 级；B22 28/40）
 - **报告** `docs/l9.5/b22-r28-sparse-table-rmq-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r28/`（9 `.man` + README）；新 `miscompile_probes::b22_r28_sparse_table_rmq_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→3；T3→8；T4→6；T5→3；T6→1；T7→8；T8→2；T9→4（a=[5,2,8,6,3,7,1,4]）。

@@ -1622,6 +1622,10 @@
     "r383": [
       "**B22-R28（R383；GAP-25/GL-11j 批 312：RMQ 稀疏表（ST 预处理/区间最小/区间最大/floor log2））**：T1→**1**；T2→**3**；T3→**8**；T4→**6**；T5→**3**；T6→**1**；T7→**8**；T8→**2**；T9→**4**（9 形×4 O 级、stderr 空）；记录：build/buildmax/qmin/qmax 可用；p2 数组代替移位（<< 需 u32）；&[i64;N] 形参不可下标 → &[i64]",
       "新 `miscompile_probes::b22_r28_sparse_table_rmq_opt_levels`；`miscompile_probes` 328→**329/329**；探针 `b22r28/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2254→**2255**；矩阵 129 行不变"
+    ],
+    "r384": [
+      "**B22-R29（R384；GAP-25/GL-11j 批 313：分类评估指标（混淆矩阵/准确率/精确率/召回率/F1/特异度/FPR/FNR））**：T1→**70**；T2→**80**；T3→**66**；T4→**75**；T5→**72**；T6→**60**；T7→**40**；T8→**25**；T9→**33**（9 形×4 O 级、stderr 空）；记录：ratio=a*100/b（截断）、acc/prec/rec/spec/F1/FPR/FNR、support 可用",
+      "新 `miscompile_probes::b22_r29_classification_metrics_opt_levels`；`miscompile_probes` 329→**330/330**；探针 `b22r29/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2255→**2256**；矩阵 129 行不变"
     ]
   },
   "rows": [

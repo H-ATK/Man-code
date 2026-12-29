@@ -13171,3 +13171,40 @@ fn b22_r28_sparse_table_rmq_opt_levels() {
         cases.len()
     );
 }
+
+/// B22-R29（B22 第二十九轮；GAP-25/GL-11j 错编译检测体系化（批 313；分类评估指标 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r29；exit code=返回值低 8 位）：
+/// T1→**70**；T2→**80**；T3→**66**；T4→**75**；T5→**72**；T6→**60**；T7→**40**；T8→**25**；T9→**33**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r29_classification_metrics_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r29/T1_accuracy.man", 70),
+        ("b22r29/T2_precision.man", 80),
+        ("b22r29/T3_recall.man", 66),
+        ("b22r29/T4_specificity.man", 75),
+        ("b22r29/T5_f1.man", 72),
+        ("b22r29/T6_support_pos.man", 60),
+        ("b22r29/T7_support_neg.man", 40),
+        ("b22r29/T8_fpr.man", 25),
+        ("b22r29/T9_fnr.man", 33),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：分类指标运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B22_BATCH313_CLASSIFICATION_METRICS cases={} opt_levels=4",
+        cases.len()
+    );
+}
