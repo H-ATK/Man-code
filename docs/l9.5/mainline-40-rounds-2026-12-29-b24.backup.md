@@ -315,3 +315,12 @@
 - CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B24 34/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B24-R35+）：批 399+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。
+| B24-R35 | 2026-12-30 | **GAP-25/GL-11j 批 399：欧拉数 A(n,k) 4 O 级**：`b24-r35-eulerian-numbers-opt-levels-2026-12-30.md`——9 形：4、11、26、66、46、112、146、192、138；矩阵 r470/批 399；`miscompile_probes` **416/416**；tests **2342**；evidence OK（131/2346/6/2340/2342）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~23:10）B23 success 23；in_progress 13；R22、R28 failure（环境设置步，保留不 rerun）；R14 无独立 run；clean 0/35；B24 35/40 | miscompile 416/416；clippy 0；tests 2342；evidence 131/2346/6/2340/2342；borrow 179；矩阵 129；R-12 11/11 | **CI：B23 success 23；in_progress 13；R22、R28 failure（环境设置步，非测试断言）；failure 保留不 rerun**；全量门未跑 | `b24-r35-eulerian-numbers-opt-levels-2026-12-30.md`；`b24r35/` |
+
+## B24-R35（2026-12-30，B24 第三十五轮；GAP-25/GL-11j 批 399：欧拉数 A(n,k) 4 O 级）
+- 报告 `b24-r35-eulerian-numbers-opt-levels-2026-12-30.md`；探针 `b24r35/`（9 `.man` + README）；新 `miscompile_probes::b24_r35_eulerian_numbers_opt_levels`（9 形：4/11/26/66/46/112/146/192/138；4 O 级 stderr 空）。
+- 可用：一维 [i64; 441] stride 21；e[21]=A(1,0)=1；v=(k+1)*e[(n−1)*21+k]；k>0 加 (n−k)*e[(n−1)*21+k−1]；n≤20；A(3,1)=4、A(4,1)=11、A(5,1)=26、A(5,2)=66、A(6,2)→46、A(7,3)→112、A(10,4)→146、A(15,7)→192、A(20,10)→138。
+- 矩阵 JSON r470 + MD 批399；行数 129 不变；`miscompile_probes` 415→**416/416**；tests **2342**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B24 35/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B24-R36+）：批 400+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。

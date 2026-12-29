@@ -16257,3 +16257,40 @@ fn b24_r34_stirling_second_opt_levels() {
         cases.len()
     );
 }
+
+/// B24-R35（B24 第三十五轮；GAP-25/GL-11j 错编译检测体系化（批 399；欧拉数 A(n,k) 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b24r35；exit code=返回值低 8 位）：
+/// T1→**4**；T2→**11**；T3→**26**；T4→**66**；T5→**46**；T6→**112**；T7→**146**；T8→**192**；T9→**138**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B24 非 B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b24_r35_eulerian_numbers_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b24r35/T1_A3_1.man", 4),
+        ("b24r35/T2_A4_1.man", 11),
+        ("b24r35/T3_A5_1.man", 26),
+        ("b24r35/T4_A5_2.man", 66),
+        ("b24r35/T5_A6_2_mod256.man", 46),
+        ("b24r35/T6_A7_3_mod256.man", 112),
+        ("b24r35/T7_A10_4_mod256.man", 146),
+        ("b24r35/T8_A15_7_mod256.man", 192),
+        ("b24r35/T9_A20_10_mod256.man", 138),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：欧拉数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B24_BATCH399_EULERIAN_NUMBERS cases={} opt_levels=4",
+        cases.len()
+    );
+}
