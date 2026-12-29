@@ -18970,3 +18970,40 @@ fn b26_r32_double_super_hyper_factorial_opt_levels() {
     }
     println!("B26_BATCH476_FACTORIALS cases={} opt_levels=4", cases.len());
 }
+
+/// B26-R33（B26 第三十三轮；GAP-25/GL-11j 错编译检测体系化（批 477；扩展欧几里得 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b26r33；exit code=返回值低 8 位）：
+/// T1→**21**；T2→**2**；T3→**247**；T4→**47**；T5→**253**；T6→**7**；T7→**167**；T8→**143**；T9→**7**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B26 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b26_r33_extended_gcd_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b26r33/T1_gcd_1071_462.man", 21),
+        ("b26r33/T2_gcd_240_46.man", 2),
+        ("b26r33/T3_x_240_46.man", 247),
+        ("b26r33/T4_y_240_46.man", 47),
+        ("b26r33/T5_x_1071_462.man", 253),
+        ("b26r33/T6_y_1071_462.man", 7),
+        ("b26r33/T7_inv_3_250.man", 167),
+        ("b26r33/T8_inv_7_200.man", 143),
+        ("b26r33/T9_sols_3_5_100.man", 7),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：扩展欧几里得运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B26_BATCH477_EXTENDED_GCD cases={} opt_levels=4",
+        cases.len()
+    );
+}

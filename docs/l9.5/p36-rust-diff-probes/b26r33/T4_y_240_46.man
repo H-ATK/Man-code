@@ -1,0 +1,68 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn eg_run(a: i64, b: i64, mode: i64) i64 {
+    let mut old_r: i64 = a
+    let mut r: i64 = b
+    let mut old_s: i64 = 1i64
+    let mut s: i64 = 0i64
+    let mut old_t: i64 = 0i64
+    let mut t: i64 = 1i64
+    while r != 0i64 {
+        let q: i64 = old_r / r
+        let nr: i64 = old_r - q * r
+        old_r = r
+        r = nr
+        let ns: i64 = old_s - q * s
+        old_s = s
+        s = ns
+        let nt: i64 = old_t - q * t
+        old_t = t
+        t = nt
+    }
+    if mode == 0i64 {
+        return old_r % 256i64
+    }
+    if mode == 1i64 {
+        return ((old_s % 256i64) + 256i64) % 256i64
+    }
+    return ((old_t % 256i64) + 256i64) % 256i64
+}
+fn inv_run(a: i64, m: i64) i64 {
+    let mut i: i64 = 1i64
+    while i < m {
+        if (a * i) % m == 1i64 {
+            return i % 256i64
+        }
+        i = i + 1i64
+    }
+    return 0i64
+}
+fn sols(a: i64, b: i64, c: i64) i64 {
+    let mut n: i64 = 0i64
+    let mut x: i64 = 0i64
+    while a * x <= c {
+        if (c - a * x) % b == 0i64 {
+            n = n + 1i64
+        }
+        x = x + 1i64
+    }
+    return n % 256i64
+}
+fn main() i64 {
+    let v1: i64 = eg_run(1071i64, 462i64, 0i64)
+    let v2: i64 = eg_run(240i64, 46i64, 0i64)
+    let v3: i64 = eg_run(240i64, 46i64, 1i64)
+    let v4: i64 = eg_run(240i64, 46i64, 2i64)
+    let v5: i64 = eg_run(1071i64, 462i64, 1i64)
+    let v6: i64 = eg_run(1071i64, 462i64, 2i64)
+    let v7: i64 = inv_run(3i64, 250i64)
+    let v8: i64 = inv_run(7i64, 200i64)
+    let v9: i64 = sols(3i64, 5i64, 100i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v4
+}
