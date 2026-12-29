@@ -14640,3 +14640,37 @@ fn b23_r29_leftist_heap_opt_levels() {
         cases.len()
     );
 }
+
+/// B23-R30（B23 第三十轮 / 30/40 里程碑；GAP-25/GL-11j 错编译检测体系化（批 354；Bresenham 直线光栅化 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r30；exit code=返回值低 8 位）：
+/// T1→**8**；T2→**28**；T3→**12**；T4→**3**；T5→**1**；T6→**8**；T7→**12**；T8→**6**；T9→**8**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r30_bresenham_line_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r30/T1_n_7_3.man", 8),
+        ("b23r30/T2_sumx_7_3.man", 28),
+        ("b23r30/T3_sumy_7_3.man", 12),
+        ("b23r30/T4_pt3_x.man", 3),
+        ("b23r30/T5_pt3_y.man", 1),
+        ("b23r30/T6_n_3_7.man", 8),
+        ("b23r30/T7_sumx_3_7.man", 12),
+        ("b23r30/T8_n_vert.man", 6),
+        ("b23r30/T9_sumy_neg.man", 8),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Bresenham 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B23_BATCH354_BRESENHAM cases={} opt_levels=4", cases.len());
+}

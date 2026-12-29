@@ -1786,6 +1786,10 @@
     "r424": [
       "**B23-R29（R424；GAP-25/GL-11j 批 353：左偏树/可并堆（节点 dist/右链合并/迭代栈/插入与弹出最小））**：T1→**1**；T2→**6**；T3→**1**；T4→**2**；T5→**3**；T6→**5**；T7→**7**；T8→**8**；T9→**26**（9 形×4 O 级、stderr 空）；记录：val/lc/rc/dist、迭代 merge 右链显式栈回溯、插入=merge(root,新节点)、弹出=merge(lc,rc)、6 键弹出序 1,2,3,5,7,8 可用",
       "新 `miscompile_probes::b23_r29_leftist_heap_opt_levels`；`miscompile_probes` 369→**370/370**；探针 `b23r29/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2295→**2296**；矩阵 129 行不变"
+    ],
+    "r425": [
+      "**B23-R30（R425；GAP-25/GL-11j 批 354：Bresenham 直线光栅化（整数误差项/步进/负坐标）；30/40 里程碑）**：T1→**8**；T2→**28**；T3→**12**；T4→**3**；T5→**1**；T6→**8**；T7→**12**；T8→**6**；T9→**8**（9 形×4 O 级、stderr 空）；记录：dx/dy/sx/sy、err=dx−dy、e2=2err 步进、返回 [cnt,sumx,sumy]、4 组线段含负坐标可用；里程碑 CI 查询：R22 failure 为 windows-latest LLVM/QEMU 设置步（非测试断言；failure 保留不 rerun）",
+      "新 `miscompile_probes::b23_r30_bresenham_line_opt_levels`；`miscompile_probes` 370→**371/371**；探针 `b23r30/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2296→**2297**；矩阵 129 行不变"
     ]
   },
   "rows": [
