@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-839（B26-R27，GAP-25/GL-11j 批 471：斐波那契词 4 O 级；B26 27/40）
+- **报告** `docs/l9.5/b26-r27-fibonacci-word-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r27/`（9 `.man` + README）；新 `miscompile_probes::b26_r27_fibonacci_word_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→144；T2→55；T3→111；T4→33；T5→121；T6→144；T7→33；T8→88；T9→21。
+- **可用**：F0=0、F1=01、F(n)=F(n−1)F(n−2)；F0..F6=0,01,010,01001,01001010,0100101001001,010010100100101001010；长度 1,2,3,5,8,13,21,34,55,89,144,233,377（F10=144、F12=377）；1 计数=0,1,1,2,3,5,8,13,21,34,55,89,144（F10=55、F12=144、F8=21）；游程 F10=111、F12=289→33；00 对 F10=33、F12=88；11 对恒 0。
+- **注意**：仅 F0..F12（≤377 项）；未验证 Fibonacci 词的 Sturmian/平衡性质；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r542` + MD `批 471`；行数 129 不变；`miscompile_probes` 487→**488/488**；tests 2413→**2414**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~06:46 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/27（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 27/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r27/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r27-fibonacci-word-opt-levels-2026-12-30.md`、B26 台账 R27、P-839、21 §1075。
+
 ## P-838（B26-R26，GAP-25/GL-11j 批 470：斯坦利序列 4 O 级；B26 26/40）
 - **报告** `docs/l9.5/b26-r26-stanley-cantor-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r26/`（9 `.man` + README）；新 `miscompile_probes::b26_r26_stanley_cantor_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→24；T2→64；T3→106；T4→252；T5→147；T6→28；T7→85；T8→118；T9→94。

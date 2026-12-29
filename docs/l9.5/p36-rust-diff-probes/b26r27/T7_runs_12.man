@@ -1,0 +1,93 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn fw_run(n: i64, mode: i64) i64 {
+    let mut a: [i64; 512] = [0i64; 512]
+    let mut b: [i64; 512] = [0i64; 512]
+    let mut c: [i64; 512] = [0i64; 512]
+    a[0] = 0i64
+    let mut la: i64 = 1i64
+    b[0] = 0i64
+    b[1] = 1i64
+    let mut lb: i64 = 2i64
+    if n == 0i64 {
+        b[0] = 0i64
+        lb = 1i64
+    }
+    let mut k: i64 = 1i64
+    while k < n {
+        let mut i: i64 = 0i64
+        while i < lb {
+            c[i as usize] = b[i as usize]
+            i = i + 1i64
+        }
+        let mut j: i64 = 0i64
+        while j < la {
+            c[(lb + j) as usize] = a[j as usize]
+            j = j + 1i64
+        }
+        let lc: i64 = lb + la
+        let mut i2: i64 = 0i64
+        while i2 < lb {
+            a[i2 as usize] = b[i2 as usize]
+            i2 = i2 + 1i64
+        }
+        la = lb
+        let mut i3: i64 = 0i64
+        while i3 < lc {
+            b[i3 as usize] = c[i3 as usize]
+            i3 = i3 + 1i64
+        }
+        lb = lc
+        k = k + 1i64
+    }
+    if mode == 0i64 {
+        return lb % 256i64
+    }
+    if mode == 1i64 {
+        let mut o: i64 = 0i64
+        let mut i: i64 = 0i64
+        while i < lb {
+            o = o + b[i as usize]
+            i = i + 1i64
+        }
+        return o % 256i64
+    }
+    if mode == 2i64 {
+        let mut r: i64 = 1i64
+        let mut i: i64 = 1i64
+        while i < lb {
+            if b[i as usize] != b[(i - 1i64) as usize] {
+                r = r + 1i64
+            }
+            i = i + 1i64
+        }
+        return r % 256i64
+    }
+    let mut z: i64 = 0i64
+    let mut i: i64 = 1i64
+    while i < lb {
+        if b[i as usize] == 0i64 && b[(i - 1i64) as usize] == 0i64 {
+            z = z + 1i64
+        }
+        i = i + 1i64
+    }
+    return z % 256i64
+}
+fn main() i64 {
+    let v1: i64 = fw_run(10i64, 0i64)
+    let v2: i64 = fw_run(10i64, 1i64)
+    let v3: i64 = fw_run(10i64, 2i64)
+    let v4: i64 = fw_run(10i64, 3i64)
+    let v5: i64 = fw_run(12i64, 0i64)
+    let v6: i64 = fw_run(12i64, 1i64)
+    let v7: i64 = fw_run(12i64, 2i64)
+    let v8: i64 = fw_run(12i64, 3i64)
+    let v9: i64 = fw_run(8i64, 1i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v7
+}
