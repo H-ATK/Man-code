@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-755（B24-R23，GAP-25/GL-11j 批 387：可逆素数 emirp 4 O 级；B24 23/40）
+- **报告** `docs/l9.5/b24-r23-emirp-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r23/`（9 `.man` + README）；新 `miscompile_probes::b24_r23_emirp_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→1；T3→1；T4→0；T5→0；T6→0；T7→8；T8→162；T9→97（13↔31、17↔71、79↔97 可逆；11（回文）/23（32 非素）/2 否；<100 共 8 个：13,17,31,37,71,73,79,97；和 418%256=162；末 97）。
+- **可用**：`is_prime(n)` 试除；`rev(n)` 反转十进制；`is_emirp = prime(n) && rev(n)!=n && prime(rev(n))`；枚举 2..99：cnt=8、sm=418→162、last=97。
+- **注意**：仅 <100/十进制；未测大数/其他进制；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r458` + MD `批 387`；行数 129 不变；`miscompile_probes` 403→**404/404**；tests 2329→**2330**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~23:10）**：B23 R1–R13、R15–R21、R23–R25 success 23；R26、R27、R29–R39 in_progress 13；**R22、R28 failure**（windows-latest LLVM/QEMU 设置步；另 3 job success；tests skipped；非测试断言；failure 保留不 rerun）；R14 无独立 run；R40 待跑。
+- **门**：锁旧未回收 → 全量门未跑；B24 clean 0/23（B23 clean 0/40）；不称 clean。
+- **B24 进度**：**B24 23/40**（外部主线 AI 唯一 core writer，D459/D460；**B23 40/40 收口 `a57d379b`、终稿 `b23-final-2026-12-29.md`；B22 40/40 收口 `6303063d`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b24r23/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b24-r23-emirp-opt-levels-2026-12-30.md`、B24 台账 R23、P-755、21 §991。
+
 ## P-754（B24-R22，GAP-25/GL-11j 批 386：回文素数 4 O 级；B24 22/40）
 - **报告** `docs/l9.5/b24-r22-palindromic-primes-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r22/`（9 `.man` + README）；新 `miscompile_probes::b24_r22_palindromic_primes_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→1；T3→1；T4→1；T5→0；T6→0；T7→20；T8→209；T9→161（2/11/101/131/929 是回文素数；121（非素）/13（非回文）否；≤1000 共 20 个；和 %256=209；末 929%256=161）。

@@ -1,0 +1,52 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn is_prime(n: i64) i64 {
+    if n < 2i64 {
+        return 0i64
+    }
+    let mut d: i64 = 2i64
+    while d * d <= n {
+        if n % d == 0i64 {
+            return 0i64
+        }
+        d = d + 1i64
+    }
+    return 1i64
+}
+fn rev(n: i64) i64 {
+    let mut m: i64 = n
+    let mut r: i64 = 0i64
+    while m > 0i64 {
+        r = r * 10i64 + m % 10i64
+        m = m / 10i64
+    }
+    return r
+}
+fn is_emirp(n: i64) i64 {
+    if is_prime(n) == 1i64 && rev(n) != n && is_prime(rev(n)) == 1i64 {
+        return 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let mut cnt: i64 = 0i64
+    let mut sm: i64 = 0i64
+    let mut last: i64 = 0i64
+    let mut n: i64 = 2i64
+    while n < 100i64 {
+        if is_emirp(n) == 1i64 {
+            last = n
+            cnt = cnt + 1i64
+            sm = sm + n
+        }
+        n = n + 1i64
+    }
+    let tot: i64 = sm % 256i64
+    let guard: i64 = cnt + tot + last + is_emirp(13i64) + is_emirp(11i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return last
+}
