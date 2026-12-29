@@ -1,0 +1,88 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mp: [i64; 9] = [0i64, 1i64, 2i64, 1i64, 0i64, 2i64, 0i64, 1i64, 2i64]
+    let wrank: [i64; 9] = [1i64, 0i64, 2i64, 0i64, 2i64, 1i64, 0i64, 1i64, 2i64]
+    let mut wife: [i64; 3] = [-1i64, -1i64, -1i64]
+    let mut husband: [i64; 3] = [-1i64, -1i64, -1i64]
+    let mut nxt: [i64; 3] = [0i64, 0i64, 0i64]
+    let mut free: [i64; 3] = [0i64, 1i64, 2i64]
+    let mut fc: i64 = 3i64
+    let mut prop: i64 = 0i64
+    while fc > 0i64 {
+        let m: i64 = free[(fc - 1i64) as usize]
+        fc = fc - 1i64
+        let w: i64 = mp[(m * 3i64 + nxt[m as usize]) as usize]
+        nxt[m as usize] = nxt[m as usize] + 1i64
+        prop = prop + 1i64
+        if husband[w as usize] == -1i64 {
+            husband[w as usize] = m
+            wife[m as usize] = w
+        } else {
+            let cur: i64 = husband[w as usize]
+            if wrank[(w * 3i64 + m) as usize] < wrank[(w * 3i64 + cur) as usize] {
+                husband[w as usize] = m
+                wife[m as usize] = w
+                wife[cur as usize] = -1i64
+                free[fc as usize] = cur
+                fc = fc + 1i64
+            } else {
+                free[fc as usize] = m
+                fc = fc + 1i64
+            }
+        }
+    }
+    let mut msum: i64 = 0i64
+    let mut wsum: i64 = 0i64
+    let mut matched: i64 = 0i64
+    let mut mm: i64 = 0i64
+    while mm < 3i64 {
+        let ww: i64 = wife[mm as usize]
+        if ww >= 0i64 {
+            matched = matched + 1i64
+            let mut r: i64 = 0i64
+            while mp[(mm * 3i64 + r) as usize] != ww {
+                r = r + 1i64
+            }
+            msum = msum + r
+        }
+        wsum = wsum + wrank[(mm * 3i64 + husband[mm as usize]) as usize]
+        mm = mm + 1i64
+    }
+    let mut blocking: i64 = 0i64
+    mm = 0i64
+    while mm < 3i64 {
+        let ww: i64 = wife[mm as usize]
+        let mut rcur: i64 = 0i64
+        while mp[(mm * 3i64 + rcur) as usize] != ww {
+            rcur = rcur + 1i64
+        }
+        let mut ww2: i64 = 0i64
+        while ww2 < 3i64 {
+            if ww2 != ww {
+                let mut r2: i64 = 0i64
+                while mp[(mm * 3i64 + r2) as usize] != ww2 {
+                    r2 = r2 + 1i64
+                }
+                if r2 < rcur {
+                    if wrank[(ww2 * 3i64 + mm) as usize] < wrank[(ww2 * 3i64 + husband[ww2 as usize]) as usize] {
+                        blocking = blocking + 1i64
+                    }
+                }
+            }
+            ww2 = ww2 + 1i64
+        }
+        mm = mm + 1i64
+    }
+    let mut stable: i64 = 0i64
+    if blocking == 0i64 && matched == 3i64 {
+        stable = 1i64
+    }
+    let guard: i64 = msum + wsum + blocking + prop + matched + stable + wife[0usize] + wife[1usize] + wife[2usize]
+    if guard < 0i64 {
+        return -1i64
+    }
+    return stable
+}

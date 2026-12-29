@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-719（B23-R27，GAP-25/GL-11j 批 351：稳定婚姻 Gale-Shapley 4 O 级；B23 27/40）
+- **报告** `docs/l9.5/b23-r27-stable-matching-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r27/`（9 `.man` + README）；新 `miscompile_probes::b23_r27_stable_matching_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→0；T3→2；T4→7；T5→0；T6→1；T7→4；T8→2；T9→3（男偏好 [0,1,2],[1,0,2],[0,1,2]；wrank [1,0,2],[0,2,1],[0,1,2]；wife [1,0,2]；proposals 7；blocking 0）。
+- **可用**：`mp[9]` 男偏好表（行×3）；`wrank[9]` 女对男的排名（行×3）；`wife[3]`/`husband[3]`/`nxt[3]`/`free[3]` 栈（fc）；循环：取栈顶男 m，向其下一选择 w 提议 prop++；w 空 → 配对；否则比 `wrank[w][m] < wrank[w][cur]` → 换人（cur 放回栈）；否则 m 回栈；统计男排名和/女排名和/配对；稳定性：对所有 m,w≠wife[m]，男更偏好 w 且 w 更偏好 m → blocking++；stable=blocking==0 且 matched==3。
+- **注意**：仅 3×3 一组偏好；固定男女各 3；无不完全偏好/平手/串行/多对多；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r422` + MD `批 351`；行数 129 不变；`miscompile_probes` 367→**368/368**；tests 2293→**2294**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~22:00）B23 R1–R8 success 8；R9–R13、R15–R19 in_progress 10；R14 无独立 run（Lead D461 [skip ci]）；B22 窗口 success 22；B21 success 40；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/27（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 27/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r27/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r27-stable-matching-opt-levels-2026-12-29.md`、B23 台账 R27、P-719、21 §955。
+
 ## P-718（B23-R26，GAP-25/GL-11j 批 350：回文自动机 Eertree 4 O 级；B23 26/40）
 - **报告** `docs/l9.5/b23-r26-eertree-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r26/`（9 `.man` + README）；新 `miscompile_probes::b23_r26_eertree_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→7；T2→5；T3→5；T4→9；T5→3；T6→6；T7→4；T8→4；T9→6（"ababa"→状态 7/不同 5/末最长 5/总 9；"abba"→6/4/4/6）。

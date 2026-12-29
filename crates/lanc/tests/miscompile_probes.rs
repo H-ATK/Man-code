@@ -14529,3 +14529,40 @@ fn b23_r26_eertree_opt_levels() {
     }
     println!("B23_BATCH350_EERTREE cases={} opt_levels=4", cases.len());
 }
+
+/// B23-R27（B23 第二十七轮；GAP-25/GL-11j 错编译检测体系化（批 351；稳定婚姻 Gale-Shapley 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r27；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**0**；T3→**2**；T4→**7**；T5→**0**；T6→**1**；T7→**4**；T8→**2**；T9→**3**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r27_stable_matching_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r27/T1_wife_m0.man", 1),
+        ("b23r27/T2_wife_m1.man", 0),
+        ("b23r27/T3_wife_m2.man", 2),
+        ("b23r27/T4_proposals.man", 7),
+        ("b23r27/T5_blocking.man", 0),
+        ("b23r27/T6_stable.man", 1),
+        ("b23r27/T7_men_rank_sum.man", 4),
+        ("b23r27/T8_women_rank_sum.man", 2),
+        ("b23r27/T9_matched.man", 3),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Gale-Shapley 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B23_BATCH351_STABLE_MATCHING cases={} opt_levels=4",
+        cases.len()
+    );
+}
