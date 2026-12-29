@@ -1,0 +1,50 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn is_prime(x: i64) i64 {
+    if x < 2i64 {
+        return 0i64
+    }
+    if x % 2i64 == 0i64 {
+        if x == 2i64 {
+            return 1i64
+        }
+        return 0i64
+    }
+    let mut i: i64 = 3i64
+    while i * i <= x {
+        if x % i == 0i64 {
+            return 0i64
+        }
+        i = i + 2i64
+    }
+    return 1i64
+}
+fn mersenne(p: i64) i64 {
+    let mut v: i64 = 1i64
+    let mut k: i64 = 0i64
+    while k < p {
+        v = v * 2i64
+        k = k + 1i64
+    }
+    return v - 1i64
+}
+fn mp(p: i64) i64 {
+    return is_prime(mersenne(p))
+}
+fn main() i64 {
+    let ps: [i64; 11] = [2i64, 3i64, 5i64, 7i64, 11i64, 13i64, 17i64, 19i64, 23i64, 29i64, 31i64]
+    let mut cnt: i64 = 0i64
+    let mut t: i64 = 0i64
+    while t < 11i64 {
+        cnt = cnt + mp(ps[t as usize])
+        t = t + 1i64
+    }
+    let m11m: i64 = mersenne(11i64) % 256i64
+    let guard: i64 = cnt + m11m + mp(2i64) + mp(7i64) + mp(11i64) + mp(13i64) + mp(19i64) + mp(23i64) + mp(31i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return mp(2i64)
+}

@@ -17375,3 +17375,37 @@ fn b25_r26_zeckendorf_opt_levels() {
     }
     println!("B25_BATCH430_ZECKENDORF cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R27（B25 第二十七轮；GAP-25/GL-11j 错编译检测体系化（批 431；梅森素数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r27；exit code=返回值低 8 位；M11 mod256=255）：
+/// T1→**1**；T2→**1**；T3→**0**；T4→**1**；T5→**1**；T6→**0**；T7→**1**；T8→**8**；T9→**255**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r27_mersenne_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r27/T1_mp2_prime.man", 1),
+        ("b25r27/T2_mp7_prime.man", 1),
+        ("b25r27/T3_mp11_prime.man", 0),
+        ("b25r27/T4_mp13_prime.man", 1),
+        ("b25r27/T5_mp19_prime.man", 1),
+        ("b25r27/T6_mp23_prime.man", 0),
+        ("b25r27/T7_mp31_prime.man", 1),
+        ("b25r27/T8_count_mp_le_31.man", 8),
+        ("b25r27/T9_mp11_mod256.man", 255),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：梅森素数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH431_MERSENNE cases={} opt_levels=4", cases.len());
+}

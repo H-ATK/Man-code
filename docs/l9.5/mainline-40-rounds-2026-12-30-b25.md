@@ -247,3 +247,12 @@
 - CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B25 26/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B25-R27+）：批 431+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
+| B25-R27 | 2026-12-30 | **GAP-25/GL-11j 批 431：梅森素数 4 O 级**：`b25-r27-mersenne-opt-levels-2026-12-30.md`——9 形：1、1、0、1、1、0、1、8、255；矩阵 r502/批 431；`miscompile_probes` **448/448**；tests **2374**；evidence OK（131/2378/6/2372/2374）；行 129 不变；clippy 0；contract-bi PASS；CI 里程碑（~01:40）B24 success 18；failure 2（R6/R7 设置步，保留不 rerun）；in_progress 15；queued 5；clean 0/27；B25 27/40 | miscompile 448/448；clippy 0；tests 2374；evidence 131/2378/6/2372/2374；borrow 179；矩阵 129；R-12 11/11 | **CI（~01:40）：B24 success 18；failure 2（R6/R7 设置步，非测试断言）；in_progress 15；queued 5**；全量门未跑 | `b25-r27-mersenne-opt-levels-2026-12-30.md`；`b25r27/` |
+
+## B25-R27（2026-12-30，B25 第二十七轮；GAP-25/GL-11j 批 431：梅森素数 4 O 级）
+- 报告 `b25-r27-mersenne-opt-levels-2026-12-30.md`；探针 `b25r27/`（9 `.man` + README）；新 `miscompile_probes::b25_r27_mersenne_opt_levels`（9 形：1/1/0/1/1/0/1/8/255；4 O 级 stderr 空）。
+- 可用：is_prime 试除；mersenne(p)=2^p−1；ps=[2,3,5,7,11,13,17,19,23,29,31]；素数 p 2,3,5,7,13,17,19,31（8 个）；合数 11→2047=23·89、23、29；M11 mod256=255；M31=2147483647。
+- 矩阵 JSON r502 + MD 批431；行数 129 不变；`miscompile_probes` 447→**448/448**；tests **2374**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B25 27/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B25-R28+）：批 432+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。

@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-799（B25-R27，GAP-25/GL-11j 批 431：梅森素数 4 O 级；B25 27/40）
+- **报告** `docs/l9.5/b25-r27-mersenne-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r27/`（9 `.man` + README）；新 `miscompile_probes::b25_r27_mersenne_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空；M11 mod256=255）**：T1→1；T2→1；T3→0；T4→1；T5→1；T6→0；T7→1；T8→8；T9→255（M2=3 素；M7=127 素；M11=2047=23·89 合；M13=8191 素；M19=524287 素；M23=8388607 合；M31=2147483647 素；p≤31 梅森素数 8 个；M11 mod256=255）。
+- **可用**：`is_prime(x)`：x<2→0；偶→(x==2)；i=3 起步 2 至 i²≤x 试除；`mersenne(p)`：v=1 乘 2 p 次 −1；ps=[2,3,5,7,11,13,17,19,23,29,31]；素数 p 2,3,5,7,13,17,19,31（8 个）；合数 p 11、23、29；M13=8191、M19=524287、M31=2147483647。
+- **注意**：仅 p∈{2,3,5,7,11,13,17,19,23,29,31}；试除至 √x（M31 约 23k 步）；未测更大指数/Lucas–Lehmer/卡迈克尔伪素；不证明判定；输入写死；exit code 低 8 位（255→255）。
+- **矩阵**：JSON `summary.r502` + MD `批 431`；行数 129 不变；`miscompile_probes` 447→**448/448**；tests 2373→**2374**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R27 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/27（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 27/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r27/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r27-mersenne-opt-levels-2026-12-30.md`、B25 台账 R27、P-799、21 §1035。
+
 ## P-798（B25-R26，GAP-25/GL-11j 批 430：Zeckendorf 表示 4 O 级；B25 26/40）
 - **报告** `docs/l9.5/b25-r26-zeckendorf-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r26/`（9 `.man` + README）；新 `miscompile_probes::b25_r26_zeckendorf_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空；1597 mod 256=61、10946 mod 256=194）**：T1→2；T2→3；T3→2；T4→5；T5→5；T6→8；T7→61；T8→194；T9→4（项数 10→2、100→3、1000→2、2024→5、12345→5、99999→8、123456→4；最大项 2024=1597→61、12345=10946→194）。
