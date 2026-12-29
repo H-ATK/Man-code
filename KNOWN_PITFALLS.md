@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-668（B22-R16，GAP-25/GL-11j 批 300：银行家算法 4 O 级；B22 16/40）
+- **报告** `docs/l9.5/b22-r16-banker-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r16/`（9 `.man` + README）；新 `miscompile_probes::b22_r16_banker_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→7；T2→0；T3→1；T4→5；T5→2；T6→10；T7→5；T8→13；T9→35。
+- **可用**：扁平 `alloc[15]`/`mx[15]`（进程×3 资源）；Need 现算 `mx−alloc`；`finish[5]`、`work[3]`、`seq[5]`；`changed` 外循环 + 内层找可满足进程（`need<=work` 三项）→ 释放 `work+=alloc`；结果打包 `[i64;16]` 返回。
+- **注意**：固定 5 进程 3 资源（经典快照）；未测不安全状态/拒绝请求；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r371` + MD `批 300`；行数 129 不变；`miscompile_probes` 316→**317/317**；tests 2242→**2243**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（~18:47）R1–R40 success（40）；B22 R1–R10 success（10）；R11 新 run 待跑；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/16（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 16/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r16/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r16-banker-opt-levels-2026-12-29.md`、B22 台账 R16、P-668、21 §904。
+
 ## P-667（B22-R15，GAP-25/GL-11j 批 299：LEB128 变长整数与 zigzag 4 O 级；B22 15/40）
 - **报告** `docs/l9.5/b22-r15-varint-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r15/`（9 `.man` + README）；新 `miscompile_probes::b22_r15_varint_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→2；T2→172；T3→2；T4→1；T5→2；T6→129；T7→44；T8→5；T9→7。

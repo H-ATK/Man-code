@@ -1,0 +1,69 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn run_b() [i64; 16] {
+    let alloc: [i64; 15] = [0i64, 1i64, 0i64, 2i64, 0i64, 0i64, 3i64, 0i64, 2i64, 2i64, 1i64, 1i64, 0i64, 0i64, 2i64]
+    let mx: [i64; 15] = [7i64, 5i64, 3i64, 3i64, 2i64, 2i64, 9i64, 0i64, 2i64, 2i64, 2i64, 2i64, 4i64, 3i64, 3i64]
+    let mut work: [i64; 3] = [3i64, 3i64, 2i64]
+    let mut finish: [i64; 5] = [0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut seq: [i64; 5] = [0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut cnt: i64 = 0i64
+    let mut changed: i64 = 1i64
+    while changed == 1i64 {
+        changed = 0i64
+        let mut i: i64 = 0i64
+        while i < 5i64 {
+            if finish[i as usize] == 0i64 {
+                let mut ok: i64 = 1i64
+                let mut j: i64 = 0i64
+                while j < 3i64 {
+                    let need: i64 = mx[(i * 3i64 + j) as usize] - alloc[(i * 3i64 + j) as usize]
+                    if need > work[j as usize] {
+                        ok = 0i64
+                    }
+                    j = j + 1i64
+                }
+                if ok == 1i64 {
+                    finish[i as usize] = 1i64
+                    seq[cnt as usize] = i
+                    cnt = cnt + 1i64
+                    let mut k: i64 = 0i64
+                    while k < 3i64 {
+                        work[k as usize] = work[k as usize] + alloc[(i * 3i64 + k) as usize]
+                        k = k + 1i64
+                    }
+                    changed = 1i64
+                }
+            }
+            i = i + 1i64
+        }
+    }
+    let mut out: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    out[0] = cnt
+    let mut q: i64 = 0i64
+    while q < 5i64 {
+        out[(1i64 + q) as usize] = seq[q as usize]
+        q = q + 1i64
+    }
+    out[6] = work[0]
+    out[7] = work[1]
+    out[8] = work[2]
+    if cnt == 5i64 {
+        out[9] = 1i64
+    }
+    let mut tot: i64 = 0i64
+    let mut a: i64 = 0i64
+    while a < 15i64 {
+        tot = tot + (mx[a as usize] - alloc[a as usize])
+        a = a + 1i64
+    }
+    out[10] = tot
+    out[11] = mx[0] - alloc[0]
+    out[12] = mx[7] - alloc[7]
+    return out
+}
+fn main() i64 {
+    let r: [i64; 16] = run_b()
+    return r[5usize]
+}

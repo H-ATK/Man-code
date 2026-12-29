@@ -12714,3 +12714,37 @@ fn b22_r15_varint_opt_levels() {
     }
     println!("B22_BATCH299_VARINT cases={} opt_levels=4", cases.len());
 }
+
+/// B22-R16（B22 第十六轮；GAP-25/GL-11j 错编译检测体系化（批 300；银行家算法 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r16；exit code=返回值低 8 位）：
+/// T1→**7**；T2→**0**；T3→**1**；T4→**5**；T5→**2**；T6→**10**；T7→**5**；T8→**13**；T9→**35**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r16_banker_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r16/T1_need_p0_r0.man", 7),
+        ("b22r16/T2_need_p2_r1.man", 0),
+        ("b22r16/T3_safe_first.man", 1),
+        ("b22r16/T4_safe_count.man", 5),
+        ("b22r16/T5_safe_last.man", 2),
+        ("b22r16/T6_work0.man", 10),
+        ("b22r16/T7_work1.man", 5),
+        ("b22r16/T8_order_code.man", 13),
+        ("b22r16/T9_need_total.man", 35),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：银行家算法运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B22_BATCH300_BANKER cases={} opt_levels=4", cases.len());
+}
