@@ -1,0 +1,55 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn dfact(n: i64) i64 {
+    let mut r: i64 = 1i64
+    let mut k: i64 = n
+    while k > 0i64 {
+        r = r * k
+        k = k - 2i64
+    }
+    return r % 256i64
+}
+fn sfmod(n: i64) i64 {
+    let mut fact: i64 = 1i64
+    let mut sf: i64 = 1i64
+    let mut k: i64 = 1i64
+    while k <= n {
+        fact = (fact * k) % 257i64
+        sf = (sf * fact) % 257i64
+        k = k + 1i64
+    }
+    return sf
+}
+fn hfmod(n: i64) i64 {
+    let mut h: i64 = 1i64
+    let mut k: i64 = 1i64
+    while k <= n {
+        let mut p: i64 = 1i64
+        let mut j: i64 = 0i64
+        while j < k {
+            p = (p * k) % 257i64
+            j = j + 1i64
+        }
+        h = (h * p) % 257i64
+        k = k + 1i64
+    }
+    return h
+}
+fn main() i64 {
+    let v1: i64 = dfact(7i64)
+    let v2: i64 = dfact(9i64)
+    let v3: i64 = dfact(11i64)
+    let v4: i64 = dfact(13i64)
+    let v5: i64 = dfact(8i64)
+    let v6: i64 = sfmod(6i64)
+    let v7: i64 = sfmod(8i64)
+    let v8: i64 = sfmod(10i64)
+    let v9: i64 = hfmod(7i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v4
+}
