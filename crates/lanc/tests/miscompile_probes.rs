@@ -16822,3 +16822,37 @@ fn b25_r10_stern_opt_levels() {
     }
     println!("B25_BATCH414_STERN cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R11（B25 第十一轮；GAP-25/GL-11j 错编译检测体系化（批 415；Farey 序列 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r11；exit code=返回值低 8 位）：
+/// T1→**11**；T2→**33**；T3→**129**；T4→**229**；T5→**218**；T6→**109**；T7→**32**；T8→**13**；T9→**45**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r11_farey_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r11/T1_len_F5.man", 11),
+        ("b25r11/T2_len_F10.man", 33),
+        ("b25r11/T3_len_F20.man", 129),
+        ("b25r11/T4_len_F100_mod256.man", 229),
+        ("b25r11/T5_sumden_F10_mod256.man", 218),
+        ("b25r11/T6_sumnum_F10_mod256.man", 109),
+        ("b25r11/T7_pairs_F10.man", 32),
+        ("b25r11/T8_even_den_F10.man", 13),
+        ("b25r11/T9_even_den_F20.man", 45),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Farey 序列运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH415_FAREY cases={} opt_levels=4", cases.len());
+}

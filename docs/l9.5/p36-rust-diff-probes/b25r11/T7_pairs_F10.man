@@ -1,0 +1,63 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let ns: [i64; 4] = [5i64, 10i64, 20i64, 100i64]
+    let mut lens: [i64; 4] = [0i64; 4]
+    let mut sdens: [i64; 4] = [0i64; 4]
+    let mut snums: [i64; 4] = [0i64; 4]
+    let mut pairss: [i64; 4] = [0i64; 4]
+    let mut evens: [i64; 4] = [0i64; 4]
+    let mut t: i64 = 0i64
+    while t < 4i64 {
+        let n: i64 = ns[t as usize]
+        let mut a: i64 = 0i64
+        let mut b: i64 = 1i64
+        let mut c: i64 = 1i64
+        let mut dd: i64 = n
+        let mut cnt: i64 = 1i64
+        let mut sd: i64 = 1i64
+        let mut sn: i64 = 0i64
+        let mut pr: i64 = 0i64
+        let mut ev: i64 = 0i64
+        while c <= n {
+            if c * b - a * dd == 1i64 {
+                pr = pr + 1i64
+            }
+            cnt = cnt + 1i64
+            sd = sd + dd
+            sn = sn + c
+            if dd % 2i64 == 0i64 {
+                ev = ev + 1i64
+            }
+            let k: i64 = (n + b) / dd
+            let na: i64 = c
+            let nb: i64 = dd
+            c = k * c - a
+            dd = k * dd - b
+            a = na
+            b = nb
+        }
+        lens[t as usize] = cnt
+        sdens[t as usize] = sd
+        snums[t as usize] = sn
+        pairss[t as usize] = pr
+        evens[t as usize] = ev
+        t = t + 1i64
+    }
+    let l5: i64 = lens[0]
+    let l10: i64 = lens[1]
+    let l20: i64 = lens[2]
+    let l100m: i64 = lens[3] % 256i64
+    let sd10: i64 = sdens[1] % 256i64
+    let sn10: i64 = snums[1] % 256i64
+    let p10: i64 = pairss[1]
+    let e10: i64 = evens[1]
+    let e20: i64 = evens[2]
+    let guard: i64 = l5 + l10 + l20 + l100m + sd10 + sn10 + p10 + e10 + e20
+    if guard < 0i64 {
+        return -1i64
+    }
+    return p10
+}

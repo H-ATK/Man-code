@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-783（B25-R11，GAP-25/GL-11j 批 415：Farey 序列 4 O 级；B25 11/40）
+- **报告** `docs/l9.5/b25-r11-farey-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r11/`（9 `.man` + README）；新 `miscompile_probes::b25_r11_farey_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→11；T2→33；T3→129；T4→229；T5→218；T6→109；T7→32；T8→13；T9→45（|F5|=11、|F10|=33、|F20|=129、|F100|=3045→229；F10 分母和 218、分子和 109、pairs 32、偶分母 13；F20 偶分母 45）。
+- **可用**：Farey 迭代：a=0,b=1,c=1,d=n；while c≤n：统计（pairs 判 c·b−a·d==1；cnt++；sd+=d；sn+=c；d 偶→ev++）；k=(n+b)/d；na=c、nb=d；c=k·c−a；d=k·d−b；a=na、b=nb；数组 [i64;4] 存各 n 统计。
+- **注意**：仅 n∈{5,10,20,100}；未测中位分数生成/大 n；不证明 Farey 性质；输入写死；exit code 低 8 位（值 ≤229）。
+- **矩阵**：JSON `summary.r486` + MD `批 415`；行数 129 不变；`miscompile_probes` 431→**432/432**；tests 2357→**2358**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R11 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/11（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 11/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r11/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r11-farey-opt-levels-2026-12-30.md`、B25 台账 R11、P-783、21 §1019。
+
 ## P-782（B25-R10，GAP-25/GL-11j 批 414：Stern 二原子序列 4 O 级；B25 10/40）
 - **报告** `docs/l9.5/b25-r10-stern-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r10/`（9 `.man` + README）；新 `miscompile_probes::b25_r10_stern_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→2；T2→3；T3→4；T4→5；T5→4；T6→6；T7→7；T8→109；T9→34（s(3)=2；s(5)=3；s(9)=4；s(11)=5；s(15)=4；s(63)=6；s(100)=7；Σs(1..64)=365→109；max s(1..256)=34）。
