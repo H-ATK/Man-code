@@ -17477,3 +17477,37 @@ fn b25_r29_euclid_opt_levels() {
     }
     println!("B25_BATCH433_EUCLID cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R30（B25 第三十轮；GAP-25/GL-11j 错编译检测体系化（批 434；算盘珠数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r30；exit code=返回值低 8 位）：
+/// T1→**25**；T2→**8**；T3→**20**；T4→**10**；T5→**11**；T6→**20**；T7→**1**；T8→**3**；T9→**4**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r30_suanpan_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r30/T1_beads_0_9_sum.man", 25),
+        ("b25r30/T2_beads_2024.man", 8),
+        ("b25r30/T3_beads_9999.man", 20),
+        ("b25r30/T4_beads_5678.man", 10),
+        ("b25r30/T5_beads_12345.man", 11),
+        ("b25r30/T6_beads_88888.man", 20),
+        ("b25r30/T7_beads_100.man", 1),
+        ("b25r30/T8_beads_555.man", 3),
+        ("b25r30/T9_upper_5678.man", 4),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：算盘珠数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH434_SUANPAN cases={} opt_levels=4", cases.len());
+}

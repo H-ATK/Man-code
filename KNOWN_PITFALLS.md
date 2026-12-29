@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-802（B25-R30，GAP-25/GL-11j 批 434：算盘珠数 4 O 级；B25 30/40）
+- **报告** `docs/l9.5/b25-r30-suanpan-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r30/`（9 `.man` + README）；新 `miscompile_probes::b25_r30_suanpan_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→25；T2→8；T3→20；T4→10；T5→11；T6→20；T7→1；T8→3；T9→4（Σ珠(0..9)=25；2024→8；9999→20；5678→10；12345→11；88888→20；100→1；555→3；5678 上珠=4）。
+- **可用**：`dbeads(d)`：v=(d≥5 ? 1 : 0) + d%5（0→0、1→1、2→2、3→3、4→4、5→1、6→2、7→3、8→4、9→5；Σ0..9=25）；`bsum(n)` 逐位 n%10 求和；`uppers(n)` 逐位计 d≥5 个数；数据：2024→8、9999→20、5678→10、12345→11、88888→20、100→1、555→3、6789→14；5678 上珠=4。
+- **注意**：仅十进制数字/上述 n 值；算盘规则按“1 上珠=5、下珠 1”标准（无 2 上珠/5 下珠全用）；未测负数/小数/真实拨珠路径；不证明计数；输入写死；exit code 低 8 位（≤25）。
+- **矩阵**：JSON `summary.r505` + MD `批 434`；行数 129 不变；`miscompile_probes` 450→**451/451**；tests 2376→**2377**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R30 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/30（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 30/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r30/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r30-suanpan-opt-levels-2026-12-30.md`、B25 台账 R30、P-802、21 §1038。
+
 ## P-801（B25-R29，GAP-25/GL-11j 批 433：欧几里得数 4 O 级；B25 29/40）
 - **报告** `docs/l9.5/b25-r29-euclid-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r29/`（9 `.man` + README）；新 `miscompile_probes::b25_r29_euclid_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空；E6..E10 取 mod256）**：T1→3；T2→7；T3→211；T4→79；T5→107；T6→135；T7→47；T8→0；T9→1（E1=3、E2=7、E4=211；E6=30031→79；E8=9699691→107；E9=223092871→135；E10=6469693231→47；E6 合 0；E5 素 1）。

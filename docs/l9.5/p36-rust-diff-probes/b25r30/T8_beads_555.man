@@ -1,0 +1,45 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn dbeads(d: i64) i64 {
+    let mut v: i64 = 0i64
+    if d >= 5i64 {
+        v = v + 1i64
+    }
+    v = v + d % 5i64
+    return v
+}
+fn bsum(n0: i64) i64 {
+    let mut n: i64 = n0
+    let mut s: i64 = 0i64
+    while n > 0i64 {
+        s = s + dbeads(n % 10i64)
+        n = n / 10i64
+    }
+    return s
+}
+fn uppers(n0: i64) i64 {
+    let mut n: i64 = n0
+    let mut c: i64 = 0i64
+    while n > 0i64 {
+        if n % 10i64 >= 5i64 {
+            c = c + 1i64
+        }
+        n = n / 10i64
+    }
+    return c
+}
+fn main() i64 {
+    let mut s09: i64 = 0i64
+    let mut d: i64 = 0i64
+    while d <= 9i64 {
+        s09 = s09 + dbeads(d)
+        d = d + 1i64
+    }
+    let guard: i64 = s09 + bsum(2024i64) + bsum(9999i64) + bsum(5678i64) + bsum(12345i64) + bsum(88888i64) + bsum(100i64) + bsum(555i64) + uppers(5678i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return bsum(555i64)
+}
