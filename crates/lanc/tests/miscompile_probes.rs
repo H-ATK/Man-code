@@ -10901,3 +10901,40 @@ fn b21_r5_lru_cache_simulation_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R6（B21 第六轮；GAP-25/GL-11j 错编译检测体系化（批 250；数独与拉丁方 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r6；exit code=返回值低 8 位）：
+/// T1 `行校验：合法 4×4 数独 4 行各为 1..4 → 行合法数 4 → 4*10+4=44`→**44**；T2 `列校验：合法盘 4 列各为 1..4 → 列合法数 4 → 4*10+3=43`→**43**；T3 `2×2 宫校验：合法盘 4 宫各为 1..4 → 宫合法数 4 → 4*10+2=42`→**42**；T4 `全盘合法：行 4/列 4/宫 4 → all_ok 1 → 1*10+1=11`→**11**；T5 `破坏一行：grid[0]=3 → 行 0/列 0/宫 0 冲突，其余 3 行合法 → 3*10+3=33`→**33**；T6 `拉丁方≠数独：行 4/列 4 合法但 4 宫全冲突 → latin 1、sudoku 0 → 10`→**10**；T7 `候选数：谜题 (0,1) 行缺 {2,4}、列缺 {1,2}、宫缺 {2,3} → 候选 {2} → 1*10+2=12`→**12**；T8 `空白 8 格、候选总数 8（每格唯一候选）→ 8*10+8=88`→**88**；T9 `回溯求解 4×4 数独：8 空位 → 唯一解，解后全盘合法 → 8*10+1=81`→**81**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r6_sudoku_latin_square_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r6/T1_row_check.man", 44),
+        ("b21r6/T2_column_check.man", 43),
+        ("b21r6/T3_box_check.man", 42),
+        ("b21r6/T4_full_valid.man", 11),
+        ("b21r6/T5_invalid_rows.man", 33),
+        ("b21r6/T6_latin_vs_sudoku.man", 10),
+        ("b21r6/T7_candidate_single.man", 12),
+        ("b21r6/T8_candidate_totals.man", 88),
+        ("b21r6/T9_backtrack_solve.man", 81),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：数独与拉丁方运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH250_SUDOKU_LATIN_SQUARE cases={} opt_levels=4",
+        cases.len()
+    );
+}

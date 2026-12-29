@@ -1503,6 +1503,17 @@
 - **B21 进度**：**B21 5/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r5/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r5-lru-cache-simulation-opt-levels-2026-12-29.md`、B21 台账 R5、P-617、21 §852。
 
+## P-618（B21-R6，GAP-25/GL-11j 批 250：数独与拉丁方 4 O 级；B21 6/40）
+- **报告** `docs/l9.5/b21-r6-sudoku-latin-square-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r6/`（9 `.man` + README）；新 `miscompile_probes::b21_r6_sudoku_latin_square_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→44；T2→43；T3→42；T4→11；T5→33；T6→10；T7→12；T8→88；T9→81。
+- **可用**：4×4 数独 flat `[i64; 16]`；位掩码行/列/宫校验（1<<v 去重）；全盘合法判定；破坏行导致行/列/宫冲突；拉丁方（行/列合法但宫冲突）与数独区分；候选数 `cand_count`（行∪列∪宫排除）；空白候选总数；回溯求解 `solve`（首个空格 + can_place + 撤销）
+- **注意**：仅 4×4（2×2 宫）；未测 9×9/更大；候选唯一解由构造保证；未测多解计数/剪枝/难度；未测位运算以外的加速；输入写死
+- **矩阵**：JSON `summary.r321` + MD `批 250`；行数 129 不变；`miscompile_probes` **267/267**（266→267）；tests 2192→**2193**；evidence OK（131/2197/6/2191/2193）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 08:13）**：B21 in_progress/queued R1–R5；B20 success 38 轮（R1–R36、R38–R39）；in_progress/queued R37；R40 skip（终稿）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B21 不重开 P0/IR。
+- **B21 进度**：**B21 6/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r6/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r6-sudoku-latin-square-opt-levels-2026-12-29.md`、B21 台账 R6、P-618、21 §853。
+
 ## P-572（B19-R40 终稿，2026-12-29：**B19 40/40 收口**；GL-11j 批 167–205；停手报 Lead、不自行开 B20）
 - **终稿** `docs/l9.5/b19-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b19.md`（R1–R40）。
 - **B19 实绩**：R1–R40（39 批测轮 批 167–205 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b19r1–b19r39）；`miscompile_probes` 183→**222/222**（+39 个 b19 `#[test]`）；tests 2109→**2148**；矩阵 summary 202→276（r238–r276）/MD 批 149→205、行 129 不变；evidence 131/2152/6/2146/2148；P-533…P-571 + P-572；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。

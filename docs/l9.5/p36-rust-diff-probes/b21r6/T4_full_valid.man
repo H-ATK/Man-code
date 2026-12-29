@@ -1,0 +1,129 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn row_ok(g: &[i64], r: usize) i64 {
+    let mut m: i64 = 0i64
+    let mut c: usize = 0usize
+    while c < 4usize {
+        let v: i64 = g[r * 4usize + c]
+        if v < 1i64 || v > 4i64 {
+            return 0i64
+        }
+        let b: i64 = 1i64 << v
+        if (m & b) != 0i64 {
+            return 0i64
+        }
+        m = m | b
+        c = c + 1usize
+    }
+    return 1i64
+}
+fn col_ok(g: &[i64], c: usize) i64 {
+    let mut m: i64 = 0i64
+    let mut r: usize = 0usize
+    while r < 4usize {
+        let v: i64 = g[r * 4usize + c]
+        if v < 1i64 || v > 4i64 {
+            return 0i64
+        }
+        let b: i64 = 1i64 << v
+        if (m & b) != 0i64 {
+            return 0i64
+        }
+        m = m | b
+        r = r + 1usize
+    }
+    return 1i64
+}
+fn box_ok(g: &[i64], br: usize, bc: usize) i64 {
+    let mut m: i64 = 0i64
+    let mut dr: usize = 0usize
+    while dr < 2usize {
+        let mut dc: usize = 0usize
+        while dc < 2usize {
+            let v: i64 = g[(br + dr) * 4usize + bc + dc]
+            if v < 1i64 || v > 4i64 {
+                return 0i64
+            }
+            let b: i64 = 1i64 << v
+            if (m & b) != 0i64 {
+                return 0i64
+            }
+            m = m | b
+            dc = dc + 1usize
+        }
+        dr = dr + 1usize
+    }
+    return 1i64
+}
+fn cand_count(g: &[i64], p: usize) i64 {
+    let r: usize = p / 4usize
+    let c: usize = p % 4usize
+    let mut n: i64 = 0i64
+    let mut v: i64 = 1i64
+    while v <= 4i64 {
+        let mut bad: i64 = 0i64
+        let mut i: usize = 0usize
+        while i < 4usize {
+            if g[r * 4usize + i] == v {
+                bad = 1i64
+            }
+            if g[i * 4usize + c] == v {
+                bad = 1i64
+            }
+            i = i + 1usize
+        }
+        let br: usize = (r / 2usize) * 2usize
+        let bc: usize = (c / 2usize) * 2usize
+        let mut dr: usize = 0usize
+        while dr < 2usize {
+            let mut dc: usize = 0usize
+            while dc < 2usize {
+                if g[(br + dr) * 4usize + bc + dc] == v {
+                    bad = 1i64
+                }
+                dc = dc + 1usize
+            }
+            dr = dr + 1usize
+        }
+        if bad == 0i64 {
+            n = n + 1i64
+        }
+        v = v + 1i64
+    }
+    return n
+}
+fn main() i64 {
+    let g: [i64; 16] = [1i64, 2i64, 3i64, 4i64, 3i64, 4i64, 1i64, 2i64, 2i64, 1i64, 4i64, 3i64, 4i64, 3i64, 2i64, 1i64]
+    let mut rn: i64 = 0i64
+    let mut cn: i64 = 0i64
+    let mut bn: i64 = 0i64
+    let mut r: usize = 0usize
+    while r < 4usize {
+        if row_ok(&g, r) == 1i64 {
+            rn = rn + 1i64
+        }
+        if col_ok(&g, r) == 1i64 {
+            cn = cn + 1i64
+        }
+        r = r + 1usize
+    }
+    let br: [usize; 2] = [0usize, 2usize]
+    let mut i: usize = 0usize
+    while i < 2usize {
+        let mut j: usize = 0usize
+        while j < 2usize {
+            if box_ok(&g, br[i], br[j]) == 1i64 {
+                bn = bn + 1i64
+            }
+            j = j + 1usize
+        }
+        i = i + 1usize
+    }
+    let mut all: i64 = 0i64
+    if rn == 4i64 && cn == 4i64 && bn == 4i64 {
+        all = 1i64
+    }
+    return all * 10i64 + 1i64
+}
