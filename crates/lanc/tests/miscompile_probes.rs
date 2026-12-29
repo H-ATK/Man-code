@@ -11936,3 +11936,37 @@ fn b21_r33_boyer_moore_search_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R34（B21 第三十四轮；GAP-25/GL-11j 错编译检测体系化（批 278；LFU 缓存淘汰 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r34；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**0**；T3→**2**；T4→**3**；T5→**2**；T6→**2**；T7→**2**；T8→**1**；T9→**3**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r34_lfu_cache_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r34/T1_hit.man", 1),
+        ("b21r34/T2_miss.man", 0),
+        ("b21r34/T3_evict_minfreq.man", 2),
+        ("b21r34/T4_evict_order.man", 3),
+        ("b21r34/T5_freq_inc.man", 2),
+        ("b21r34/T6_tie_break.man", 2),
+        ("b21r34/T7_hit_count.man", 2),
+        ("b21r34/T8_promote.man", 1),
+        ("b21r34/T9_evict_count.man", 3),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：LFU 缓存淘汰运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B21_BATCH278_LFU_CACHE cases={} opt_levels=4", cases.len());
+}

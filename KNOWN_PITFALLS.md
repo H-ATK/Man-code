@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-646（B21-R34，GAP-25/GL-11j 批 278：LFU 缓存淘汰 4 O 级；B21 34/40）
+- **报告** `docs/l9.5/b21-r34-lfu-cache-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r34/`（9 `.man` + README）；新 `miscompile_probes::b21_r34_lfu_cache_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1 命中→1；T2 未命中→0；T3 最小频淘汰→2；T4 淘汰顺序→3；T5 频次递增→2；T6 平局 LRU→2；T7 命中计数→2；T8 提升→1；T9 淘汰数→3。
+- **可用**：`keys[8]`/`fr[8]`/`ts[8]`/`n`/`clock`/`hits`/`evicted`/`evsum`；put 查找+容量/淘汰；淘汰选 min freq，平局 min ts（LRU）；get 递增 fr 并写 ts；**Man 不允许裸 `{ }` 块**（用唯一变量名 `i0`,`i1`,`k0` 等区分每次操作，否则 E-RESOLVE-DUPLICATE）；所有 `let mut hits` 须被读取（无 get 用例在 return 里加 hits 防 W-UNUSED-VARIABLE）。
+- **注意**：固定小容量 2/3；无并发/过期；未测 O(1) 频次桶实现（线性扫描）；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r349` + MD `批 278`；行数 129 不变；`miscompile_probes` 294→**295/295**；tests 2220→**2221**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean；CI failure 保留、不自动 rerun。
+- **门**：锁旧未回收 → 全量门未跑；B21 clean 0/34；不称 clean。
+- **B21 进度**：**B21 34/40**（外部主线 AI 接回唯一 core writer，D459/D460）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r34/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r34-lfu-cache-opt-levels-2026-12-29.md`、B21 台账 R34、P-646、21 §882。
+
 ## P-645（B21-R33，GAP-25/GL-11j 批 277：Boyer-Moore 字符串搜索 4 O 级；B21 33/40）
 - **报告** `docs/l9.5/b21-r33-boyer-moore-search-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r33/`（9 `.man` + README）；新 `miscompile_probes::b21_r33_boyer_moore_search_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1 命中→3；T2 未命中→0；T3 首→1；T4 尾→2；T5 模式过长→0；T6 末次出现→3；T7 缺席→0；T8 非重叠计数→2；T9 比较次数→4。

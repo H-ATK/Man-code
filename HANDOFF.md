@@ -1,4 +1,4 @@
-> **▶ 主线接回（R33 起；D459/D460；2026-12-29）：外部主线 AI 唯一 core writer；B21 33/40（R33 批 277 Boyer-Moore 搜索；tests 2220；miscompile 294/294；探针 33 目录/297 `.man`；矩阵 r348）；B21 40/40 后不停、自动开 B22 40 轮，之后每 40 轮自动续下一批；不称 clean。**
+> **▶ 主线接回（R34 起；D459/D460；2026-12-29）：外部主线 AI 唯一 core writer；B21 34/40（R34 批 278 LFU 缓存淘汰；tests 2221；miscompile 295/295；探针 34 目录/306 `.man`；矩阵 r349）；B21 40/40 后不停、自动开 B22 40 轮，之后每 40 轮自动续下一批；不称 clean。**
 
 > **▶ D460（12:09）：`b21-mainline` 已停手（B21 15/40；HEAD `1548e3c4`；R15 `67c9ac20`；tests 2202；miscompile 276/276；CI success 14；clean 0/15；无进程）→ 外部主线 AI 接回唯一 core writer；B21 不再接轮/不派 B22；Lead 停止派工；无付费；无双写。**
 

@@ -1,0 +1,127 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let cap: i64 = 2i64
+    let mut keys: [i64; 8] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut fr: [i64; 8] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut ts: [i64; 8] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut n: i64 = 0i64
+    let mut clock: i64 = 0i64
+    let mut hits: i64 = 0i64
+    let mut evicted: i64 = 0i64
+    let mut evsum: i64 = 0i64
+    let k0: i64 = 1i64
+    let mut found0: i64 = -1i64
+    let mut i0: usize = 0usize
+    while i0 < n as usize {
+        if keys[i0] == k0 { found0 = i0 as i64 }
+        i0 = i0 + 1usize }
+    if found0 < 0i64 {
+        if n < cap {
+            keys[n as usize] = k0
+            fr[n as usize] = 0i64
+            ts[n as usize] = clock
+            n = n + 1i64
+            clock = clock + 1i64
+        } else {
+            let mut victim0: usize = 0usize
+            let mut j0: usize = 1usize
+            while j0 < n as usize {
+                if fr[j0] < fr[victim0] || (fr[j0] == fr[victim0] && ts[j0] < ts[victim0]) { victim0 = j0 }
+                j0 = j0 + 1usize }
+            evicted = evicted + 1i64
+            evsum = evsum + keys[victim0]
+            keys[victim0] = k0
+            fr[victim0] = 0i64
+            ts[victim0] = clock
+            clock = clock + 1i64
+        }
+    }
+    let k1: i64 = 2i64
+    let mut found1: i64 = -1i64
+    let mut i1: usize = 0usize
+    while i1 < n as usize {
+        if keys[i1] == k1 { found1 = i1 as i64 }
+        i1 = i1 + 1usize }
+    if found1 < 0i64 {
+        if n < cap {
+            keys[n as usize] = k1
+            fr[n as usize] = 0i64
+            ts[n as usize] = clock
+            n = n + 1i64
+            clock = clock + 1i64
+        } else {
+            let mut victim1: usize = 0usize
+            let mut j1: usize = 1usize
+            while j1 < n as usize {
+                if fr[j1] < fr[victim1] || (fr[j1] == fr[victim1] && ts[j1] < ts[victim1]) { victim1 = j1 }
+                j1 = j1 + 1usize }
+            evicted = evicted + 1i64
+            evsum = evsum + keys[victim1]
+            keys[victim1] = k1
+            fr[victim1] = 0i64
+            ts[victim1] = clock
+            clock = clock + 1i64
+        }
+    }
+    let k2: i64 = 1i64
+    let mut i2: usize = 0usize
+    while i2 < n as usize {
+        if keys[i2] == k2 {
+            fr[i2] = fr[i2] + 1i64
+            ts[i2] = clock
+            clock = clock + 1i64
+            hits = hits + 1i64
+        }
+        i2 = i2 + 1usize }
+    let k3: i64 = 2i64
+    let mut i3: usize = 0usize
+    while i3 < n as usize {
+        if keys[i3] == k3 {
+            fr[i3] = fr[i3] + 1i64
+            ts[i3] = clock
+            clock = clock + 1i64
+            hits = hits + 1i64
+        }
+        i3 = i3 + 1usize }
+    let k4: i64 = 1i64
+    let mut i4: usize = 0usize
+    while i4 < n as usize {
+        if keys[i4] == k4 {
+            fr[i4] = fr[i4] + 1i64
+            ts[i4] = clock
+            clock = clock + 1i64
+            hits = hits + 1i64
+        }
+        i4 = i4 + 1usize }
+    let k5: i64 = 3i64
+    let mut found5: i64 = -1i64
+    let mut i5: usize = 0usize
+    while i5 < n as usize {
+        if keys[i5] == k5 { found5 = i5 as i64 }
+        i5 = i5 + 1usize }
+    if found5 < 0i64 {
+        if n < cap {
+            keys[n as usize] = k5
+            fr[n as usize] = 0i64
+            ts[n as usize] = clock
+            n = n + 1i64
+            clock = clock + 1i64
+        } else {
+            let mut victim5: usize = 0usize
+            let mut j5: usize = 1usize
+            while j5 < n as usize {
+                if fr[j5] < fr[victim5] || (fr[j5] == fr[victim5] && ts[j5] < ts[victim5]) { victim5 = j5 }
+                j5 = j5 + 1usize }
+            evicted = evicted + 1i64
+            evsum = evsum + keys[victim5]
+            keys[victim5] = k5
+            fr[victim5] = 0i64
+            ts[victim5] = clock
+            clock = clock + 1i64
+        }
+    }
+    return evsum
+}
