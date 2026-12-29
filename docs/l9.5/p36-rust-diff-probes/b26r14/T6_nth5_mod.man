@@ -1,0 +1,109 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn vam_ok(v: i64) i64 {
+    let mut vc: [i64; 10] = [0i64; 10]
+    let mut x: i64 = v
+    while x > 0i64 {
+        vc[(x % 10i64) as usize] = vc[(x % 10i64) as usize] + 1i64
+        x = x / 10i64
+    }
+    let mut a: i64 = 10i64
+    while a <= 99i64 {
+        if v % a == 0i64 {
+            let b: i64 = v / a
+            if b >= a && b <= 99i64 {
+                if a % 10i64 != 0i64 || b % 10i64 != 0i64 {
+                    let mut c: [i64; 10] = [0i64; 10]
+                    let mut t: i64 = a
+                    while t > 0i64 {
+                        c[(t % 10i64) as usize] = c[(t % 10i64) as usize] + 1i64
+                        t = t / 10i64
+                    }
+                    let mut t2: i64 = b
+                    while t2 > 0i64 {
+                        c[(t2 % 10i64) as usize] = c[(t2 % 10i64) as usize] + 1i64
+                        t2 = t2 / 10i64
+                    }
+                    let mut eq: i64 = 1i64
+                    let mut dg: i64 = 0i64
+                    while dg < 10i64 {
+                        if c[dg as usize] != vc[dg as usize] {
+                            eq = 0i64
+                        }
+                        dg = dg + 1i64
+                    }
+                    if eq == 1i64 {
+                        return a * 1000i64 + b
+                    }
+                }
+            }
+        }
+        a = a + 1i64
+    }
+    return 0i64
+}
+fn vam_run(mode: i64, arg: i64) i64 {
+    let mut cnt: i64 = 0i64
+    let mut sm: i64 = 0i64
+    let mut mn: i64 = 0i64
+    let mut mx: i64 = 0i64
+    let mut nth: i64 = 0i64
+    let mut sa: i64 = 0i64
+    let mut sb: i64 = 0i64
+    let mut v: i64 = 1000i64
+    while v <= 9999i64 {
+        let f: i64 = vam_ok(v)
+        if f > 0i64 {
+            cnt = cnt + 1i64
+            sm = sm + v
+            if mn == 0i64 {
+                mn = v
+            }
+            mx = v
+            sa = sa + f / 1000i64
+            sb = sb + f % 1000i64
+            if mode == 4i64 && cnt == arg {
+                nth = v
+                v = 9999i64
+            }
+        }
+        v = v + 1i64
+    }
+    if mode == 0i64 {
+        return cnt % 256i64
+    }
+    if mode == 1i64 {
+        return sm % 256i64
+    }
+    if mode == 2i64 {
+        return mn % 256i64
+    }
+    if mode == 3i64 {
+        return mx % 256i64
+    }
+    if mode == 4i64 {
+        return nth % 256i64
+    }
+    if mode == 5i64 {
+        return sa % 256i64
+    }
+    return sb % 256i64
+}
+fn main() i64 {
+    let v1: i64 = vam_run(0i64, 0i64)
+    let v2: i64 = vam_run(1i64, 0i64)
+    let v3: i64 = vam_run(2i64, 0i64)
+    let v4: i64 = vam_run(3i64, 0i64)
+    let v5: i64 = vam_run(4i64, 4i64)
+    let v6: i64 = vam_run(4i64, 5i64)
+    let v7: i64 = vam_run(4i64, 6i64)
+    let v8: i64 = vam_run(5i64, 0i64)
+    let v9: i64 = vam_run(6i64, 0i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v6
+}

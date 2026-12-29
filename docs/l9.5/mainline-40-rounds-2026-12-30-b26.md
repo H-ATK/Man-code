@@ -123,3 +123,12 @@
 - **CI 查询（~06:02）**：B25 success 39（R1–R39）；R40 in_progress（windows-latest 1 job 挂起；其余 3 job success）；B26 R1–R9 in_progress（ubuntu 2 job success；linux-full 与 windows-latest 未完成）；R10 queued；failure 0；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B26 13/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B26-R14+）：批 458+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。
+| B26-R14 | 2026-12-30 | **GAP-25/GL-11j 批 458：吸血鬼数 4 O 级**：`b26-r14-vampire-opt-levels-2026-12-30.md`——9 形：7、130、236、224、250、35、139、229、243；矩阵 r529/批 458；`miscompile_probes` **475/475**；tests **2401**；evidence OK（131/2405/6/2399/2401）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~06:02）B25 success 39；R40 in_progress；B26 R1–R9 in_progress（linux-full/windows-latest）；R10 queued；failure 0；clean 0/14；B26 14/40 | miscompile 475/475；clippy 0；tests 2401；evidence 131/2405/6/2399/2401；borrow 179；矩阵 129；R-12 11/11 | **CI（~06:02）：B25 success 39；R40 in_progress；B26 R1–R9 in_progress；R10 queued；failure 0**；全量门未跑 | `b26-r14-vampire-opt-levels-2026-12-30.md`；`b26r14/` |
+
+## B26-R14（2026-12-30，B26 第十四轮；GAP-25/GL-11j 批 458：吸血鬼数 4 O 级）
+- 报告 `b26-r14-vampire-opt-levels-2026-12-30.md`；探针 `b26r14/`（9 `.man` + README）；新 `miscompile_probes::b26_r14_vampire_opt_levels`（9 形：7/130/236/224/250/35/139/229/243；4 O 级，逐次 stderr 空）。
+- 可用：4 位吸血鬼数=1260=21×60、1395=15×93、1435=35×41、1530=30×51、1827=21×87、2187=27×81、6880=80×86；共 7 个；和=16514→130；min 1260→236、max 6880→224；第 4/5/6 个=1530→250、1827→35、2187→139；Σa=21+15+35+30+21+27+80=229；Σb=60+93+41+51+87+81+86=499→243；两因子可交换、不以 00 结尾；fangs 均 2 位。
+- 矩阵 JSON r529 + MD 批458；行数 129 不变；`miscompile_probes` 474→**475/475**；tests **2401**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~06:02）**：B25 success 39（R1–R39）；R40 in_progress（windows-latest 1 job 挂起；其余 3 job success）；B26 R1–R9 in_progress（ubuntu 2 job success；linux-full 与 windows-latest 未完成）；R10 queued；failure 0；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B26 14/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B26-R15+）：批 459+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。

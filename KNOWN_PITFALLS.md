@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-826（B26-R14，GAP-25/GL-11j 批 458：吸血鬼数 4 O 级；B26 14/40）
+- **报告** `docs/l9.5/b26-r14-vampire-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r14/`（9 `.man` + README）；新 `miscompile_probes::b26_r14_vampire_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→7；T2→130；T3→236；T4→224；T5→250；T6→35；T7→139；T8→229；T9→243。
+- **可用**：4 位吸血鬼数=1260=21×60、1395=15×93、1435=35×41、1530=30×51、1827=21×87、2187=27×81、6880=80×86；共 7 个；和=16514→130；min 1260→236、max 6880→224；第 4/5/6 个=1530→250、1827→35、2187→139；Σa=21+15+35+30+21+27+80=229；Σb=60+93+41+51+87+81+86=499→243；两因子可交换、不以 00 结尾；fangs 均 2 位。
+- **注意**：仅 4 位（1000..9999）与 fangs 2 位；未测 6/8 位吸血鬼数或伪吸血鬼；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r529` + MD `批 458`；行数 129 不变；`miscompile_probes` 474→**475/475**；tests 2400→**2401**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~06:02 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/14（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 14/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r14-vampire-opt-levels-2026-12-30.md`、B26 台账 R14、P-826、21 §1062。
+
 ## P-825（B26-R13，GAP-25/GL-11j 批 457：强力数 4 O 级；B26 13/40）
 - **报告** `docs/l9.5/b26-r13-powerful-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r13/`（9 `.man` + README）；新 `miscompile_probes::b26_r13_powerful_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→14；T2→54；T3→128；T4→1；T5→45；T6→169；T7→196；T8→21；T9→31。
