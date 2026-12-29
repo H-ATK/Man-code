@@ -14495,3 +14495,37 @@ fn b23_r25_booth_min_rotation_opt_levels() {
         cases.len()
     );
 }
+
+/// B23-R26（B23 第二十六轮；GAP-25/GL-11j 错编译检测体系化（批 350；回文自动机 Eertree 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r26；exit code=返回值低 8 位）：
+/// T1→**7**；T2→**5**；T3→**5**；T4→**9**；T5→**3**；T6→**6**；T7→**4**；T8→**4**；T9→**6**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r26_eertree_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r26/T1_states_ababa.man", 7),
+        ("b23r26/T2_distinct_ababa.man", 5),
+        ("b23r26/T3_lnlast_ababa.man", 5),
+        ("b23r26/T4_total_ababa.man", 9),
+        ("b23r26/T5_link_last_len_ababa.man", 3),
+        ("b23r26/T6_states_abba.man", 6),
+        ("b23r26/T7_distinct_abba.man", 4),
+        ("b23r26/T8_lnlast_abba.man", 4),
+        ("b23r26/T9_total_abba.man", 6),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Eertree 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B23_BATCH350_EERTREE cases={} opt_levels=4", cases.len());
+}

@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-718（B23-R26，GAP-25/GL-11j 批 350：回文自动机 Eertree 4 O 级；B23 26/40）
+- **报告** `docs/l9.5/b23-r26-eertree-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r26/`（9 `.man` + README）；新 `miscompile_probes::b23_r26_eertree_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→7；T2→5；T3→5；T4→9；T5→3；T6→6；T7→4；T8→4；T9→6（"ababa"→状态 7/不同 5/末最长 5/总 9；"abba"→6/4/4/6）。
+- **可用**：`ln[32]`（0 奇根 −1、1 偶根 0）、`link[32]`、`nxt[64]`（stride 2，−1 无转移）、`cnt[32]`、`ord[32]`；字符码 a=0,b=1；添加字符沿 link 回退找可扩展回文（`idx=i−ln[cur]−1`）；有转移 last=q，否则新建（len=ln[cur]+2；len==1→link=1；否则再找 `nxt[p][c]` 作 link）；`cnt[last]++`；按 len 降序传播 cnt；不同回文=sz−2；总数=Σcnt；末最长后缀=ln[last]；link[last] 长。
+- **教训**：同 `main` 里两段复制代码的顶层 `let` 变量重名 → `E-RESOLVE-DUPLICATE`；第二段改名 `zzB/kkB/a1B/b1B/q1B/t1B`。
+- **注意**：仅 2 字母 "ababa"(5) 与 "abba"(4)；固定 32 状态上限；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r421` + MD `批 350`；行数 129 不变；`miscompile_probes` 366→**367/367**；tests 2292→**2293**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~22:00）B23 R1–R8 success 8；R9–R13、R15–R19 in_progress 10；R14 无独立 run（Lead D461 [skip ci]）；B22 窗口 success 22；B21 success 40；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/26（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 26/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r26/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r26-eertree-opt-levels-2026-12-29.md`、B23 台账 R26、P-718、21 §954。
+
 ## P-717（B23-R25，GAP-25/GL-11j 批 349：Booth 最小表示法 4 O 级；B23 25/40）
 - **报告** `docs/l9.5/b23-r25-booth-min-rotation-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r25/`（9 `.man` + README）；新 `miscompile_probes::b23_r25_booth_min_rotation_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→3；T3→0；T4→97；T5→98；T6→97；T7→99；T8→135；T9→1（"caba"→idx 1 "abac"；"baca"→idx 3；"aaaa"→idx 0）。

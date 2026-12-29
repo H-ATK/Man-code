@@ -1,0 +1,209 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let s1: [i64; 5] = [0i64, 1i64, 0i64, 1i64, 0i64]
+    let s2: [i64; 4] = [0i64, 1i64, 1i64, 0i64]
+    let mut ln: [i64; 32] = [0i64; 32]
+    let mut link: [i64; 32] = [0i64; 32]
+    let mut nxt: [i64; 64] = [0i64; 64]
+    let mut cnt: [i64; 32] = [0i64; 32]
+    let mut ord: [i64; 32] = [0i64; 32]
+    let mut sz: i64 = 0i64
+    let mut last: i64 = 1i64
+    let mut i: i64 = 0i64
+    let mut total: i64 = 0i64
+    let mut zz: i64 = 0i64
+    while zz < 64i64 {
+        nxt[zz as usize] = -1i64
+        zz = zz + 1i64
+    }
+    zz = 0i64
+    while zz < 32i64 {
+        ln[zz as usize] = 0i64
+        link[zz as usize] = 0i64
+        cnt[zz as usize] = 0i64
+        zz = zz + 1i64
+    }
+    ln[0usize] = -1i64
+    ln[1usize] = 0i64
+    sz = 2i64
+    last = 1i64
+    i = 0i64
+    while i < 5i64 {
+        let c: i64 = s1[i as usize]
+        let mut cur: i64 = last
+        let mut stop: i64 = 0i64
+        while stop == 0i64 {
+            let idx: i64 = i - ln[cur as usize] - 1i64
+            if idx >= 0i64 && s1[idx as usize] == c {
+                stop = 1i64
+            } else {
+                cur = link[cur as usize]
+            }
+        }
+        let q: i64 = nxt[(cur * 2i64 + c) as usize]
+        if q != -1i64 {
+            last = q
+        } else {
+            let new: i64 = sz
+            sz = sz + 1i64
+            ln[new as usize] = ln[cur as usize] + 2i64
+            nxt[(cur * 2i64 + c) as usize] = new
+            if ln[new as usize] == 1i64 {
+                link[new as usize] = 1i64
+            } else {
+                let mut p2: i64 = link[cur as usize]
+                let mut st2: i64 = 0i64
+                while st2 == 0i64 {
+                    let idx2: i64 = i - ln[p2 as usize] - 1i64
+                    if idx2 >= 0i64 && s1[idx2 as usize] == c {
+                        st2 = 1i64
+                    } else {
+                        p2 = link[p2 as usize]
+                    }
+                }
+                link[new as usize] = nxt[(p2 * 2i64 + c) as usize]
+            }
+            last = new
+        }
+        cnt[last as usize] = cnt[last as usize] + 1i64
+        i = i + 1i64
+    }
+    let mut kk: i64 = 0i64
+    while kk < sz - 2i64 {
+        ord[kk as usize] = 2i64 + kk
+        kk = kk + 1i64
+    }
+    let mut a1: i64 = 0i64
+    while a1 < sz - 2i64 {
+        let mut b1: i64 = a1 + 1i64
+        while b1 < sz - 2i64 {
+            if ln[ord[b1 as usize] as usize] > ln[ord[a1 as usize] as usize] {
+                let t1: i64 = ord[a1 as usize]
+                ord[a1 as usize] = ord[b1 as usize]
+                ord[b1 as usize] = t1
+            }
+            b1 = b1 + 1i64
+        }
+        a1 = a1 + 1i64
+    }
+    let mut q1: i64 = 0i64
+    while q1 < sz - 2i64 {
+        let v: i64 = ord[q1 as usize]
+        let lk: i64 = link[v as usize]
+        if lk >= 2i64 {
+            cnt[lk as usize] = cnt[lk as usize] + cnt[v as usize]
+        }
+        q1 = q1 + 1i64
+    }
+    total = 0i64
+    q1 = 0i64
+    while q1 < sz - 2i64 {
+        total = total + cnt[(2i64 + q1) as usize]
+        q1 = q1 + 1i64
+    }
+    let sz1: i64 = sz
+    let lnl1: i64 = ln[last as usize]
+    let lkl1: i64 = ln[link[last as usize] as usize]
+    let tot1: i64 = total
+    let mut zzB: i64 = 0i64
+    while zzB < 64i64 {
+        nxt[zzB as usize] = -1i64
+        zzB = zzB + 1i64
+    }
+    zzB = 0i64
+    while zzB < 32i64 {
+        ln[zzB as usize] = 0i64
+        link[zzB as usize] = 0i64
+        cnt[zzB as usize] = 0i64
+        zzB = zzB + 1i64
+    }
+    ln[0usize] = -1i64
+    ln[1usize] = 0i64
+    sz = 2i64
+    last = 1i64
+    i = 0i64
+    while i < 4i64 {
+        let c: i64 = s2[i as usize]
+        let mut cur: i64 = last
+        let mut stop: i64 = 0i64
+        while stop == 0i64 {
+            let idx: i64 = i - ln[cur as usize] - 1i64
+            if idx >= 0i64 && s2[idx as usize] == c {
+                stop = 1i64
+            } else {
+                cur = link[cur as usize]
+            }
+        }
+        let q: i64 = nxt[(cur * 2i64 + c) as usize]
+        if q != -1i64 {
+            last = q
+        } else {
+            let new: i64 = sz
+            sz = sz + 1i64
+            ln[new as usize] = ln[cur as usize] + 2i64
+            nxt[(cur * 2i64 + c) as usize] = new
+            if ln[new as usize] == 1i64 {
+                link[new as usize] = 1i64
+            } else {
+                let mut p2: i64 = link[cur as usize]
+                let mut st2: i64 = 0i64
+                while st2 == 0i64 {
+                    let idx2: i64 = i - ln[p2 as usize] - 1i64
+                    if idx2 >= 0i64 && s2[idx2 as usize] == c {
+                        st2 = 1i64
+                    } else {
+                        p2 = link[p2 as usize]
+                    }
+                }
+                link[new as usize] = nxt[(p2 * 2i64 + c) as usize]
+            }
+            last = new
+        }
+        cnt[last as usize] = cnt[last as usize] + 1i64
+        i = i + 1i64
+    }
+    let mut kkB: i64 = 0i64
+    while kkB < sz - 2i64 {
+        ord[kkB as usize] = 2i64 + kkB
+        kkB = kkB + 1i64
+    }
+    let mut a1B: i64 = 0i64
+    while a1B < sz - 2i64 {
+        let mut b1B: i64 = a1B + 1i64
+        while b1B < sz - 2i64 {
+            if ln[ord[b1B as usize] as usize] > ln[ord[a1B as usize] as usize] {
+                let t1B: i64 = ord[a1B as usize]
+                ord[a1B as usize] = ord[b1B as usize]
+                ord[b1B as usize] = t1B
+            }
+            b1B = b1B + 1i64
+        }
+        a1B = a1B + 1i64
+    }
+    let mut q1B: i64 = 0i64
+    while q1B < sz - 2i64 {
+        let v: i64 = ord[q1B as usize]
+        let lk: i64 = link[v as usize]
+        if lk >= 2i64 {
+            cnt[lk as usize] = cnt[lk as usize] + cnt[v as usize]
+        }
+        q1B = q1B + 1i64
+    }
+    total = 0i64
+    q1B = 0i64
+    while q1B < sz - 2i64 {
+        total = total + cnt[(2i64 + q1B) as usize]
+        q1B = q1B + 1i64
+    }
+    let sz2: i64 = sz
+    let lnl2: i64 = ln[last as usize]
+    let tot2: i64 = total
+    let guard: i64 = sz1 + lnl1 + lkl1 + tot1 + sz2 + lnl2 + tot2 + last + i
+    if guard < 0i64 {
+        return -1i64
+    }
+    return tot1
+}
