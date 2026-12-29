@@ -1,0 +1,40 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn comb_small(n: i64, k: i64) i64 {
+    let mut kk: i64 = k
+    if kk > n - kk {
+        kk = n - kk
+    }
+    let mut c: i64 = 1i64
+    let mut i: i64 = 1i64
+    while i <= kk {
+        c = c * (n - kk + i) / i
+        i = i + 1i64
+    }
+    return c
+}
+fn lucas(n0: i64, k0: i64, p: i64) i64 {
+    let mut n: i64 = n0
+    let mut k: i64 = k0
+    let mut r: i64 = 1i64
+    while n > 0i64 || k > 0i64 {
+        let ni: i64 = n % p
+        let ki: i64 = k % p
+        if ki > ni {
+            return 0i64
+        }
+        r = r * comb_small(ni, ki) % p
+        n = n / p
+        k = k / p
+    }
+    return r
+}
+fn main() i64 {
+    let guard: i64 = lucas(10i64, 3i64, 7i64) + lucas(10i64, 3i64, 13i64) + lucas(20i64, 10i64, 7i64) + lucas(100i64, 50i64, 7i64) + lucas(50i64, 25i64, 11i64) + lucas(100i64, 30i64, 13i64) + lucas(123i64, 45i64, 13i64) + lucas(1000i64, 500i64, 11i64) + lucas(100i64, 50i64, 13i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return lucas(1000i64, 500i64, 11i64)
+}

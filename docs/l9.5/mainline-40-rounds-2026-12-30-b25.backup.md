@@ -16,3 +16,12 @@
 - CI 里程碑查询（~01:40）：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1 pending；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B25 1/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B25-R2+）：批 406+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
+| B25-R2 | 2026-12-30 | **GAP-25/GL-11j 批 406：Lucas 定理 C(n,k) mod p 4 O 级**：`b25-r2-lucas-opt-levels-2026-12-30.md`——9 形：1、3、5、4、10、7、6、3、0；矩阵 r477/批 406；`miscompile_probes` **423/423**；tests **2349**；evidence OK（131/2353/6/2347/2349）；行 129 不变；clippy 0；contract-bi PASS；CI 里程碑（~01:40）B24 success 18；failure 2（R6/R7 设置步，保留不 rerun）；in_progress 15；queued 5；clean 0/2；B25 2/40 | miscompile 423/423；clippy 0；tests 2349；evidence 131/2353/6/2347/2349；borrow 179；矩阵 129；R-12 11/11 | **CI（~01:40）：B24 success 18；failure 2（R6/R7 设置步，非测试断言）；in_progress 15；queued 5**；全量门未跑 | `b25-r2-lucas-opt-levels-2026-12-30.md`；`b25r2/` |
+
+## B25-R2（2026-12-30，B25 第二轮；GAP-25/GL-11j 批 406：Lucas 定理 C(n,k) mod p 4 O 级）
+- 报告 `b25-r2-lucas-opt-levels-2026-12-30.md`；探针 `b25r2/`（9 `.man` + README）；新 `miscompile_probes::b25_r2_lucas_opt_levels`（9 形：1/3/5/4/10/7/6/3/0；4 O 级 stderr 空）。
+- 可用：lucas(n,k,p)（p 进制逐位 comb_small；ki>ni→0）；comb_small k=min(k,n−k)、c=c*(n−k+i)/i；p∈{7,11,13}；C(10,3)%7=1、C(100,50)%13=0 等。
+- 矩阵 JSON r477 + MD 批406；行数 129 不变；`miscompile_probes` 422→**423/423**；tests **2349**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B25 2/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B25-R3+）：批 407+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
