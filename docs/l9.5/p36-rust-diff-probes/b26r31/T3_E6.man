@@ -1,0 +1,68 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn ez_run(n: i64, mode: i64) i64 {
+    let mut c: [i64; 289] = [0i64; 289]
+    let mut i: i64 = 0i64
+    while i <= 16i64 {
+        c[(i * 17i64) as usize] = 1i64
+        let mut j: i64 = 1i64
+        while j <= i {
+            c[(i * 17i64 + j) as usize] = c[((i - 1i64) * 17i64 + j) as usize] + c[((i - 1i64) * 17i64 + j - 1i64) as usize]
+            j = j + 1i64
+        }
+        i = i + 1i64
+    }
+    let mut e: [i64; 20] = [0i64; 20]
+    e[0] = 1i64
+    e[1] = 1i64
+    let mut m: i64 = 2i64
+    while m <= n {
+        let mut s: i64 = 0i64
+        let mut k: i64 = 0i64
+        while k < m {
+            s = s + c[((m - 1i64) * 17i64 + k) as usize] * e[k as usize] * e[(m - 1i64 - k) as usize]
+            k = k + 1i64
+        }
+        e[m as usize] = s / 2i64
+        m = m + 1i64
+    }
+    if mode == 0i64 {
+        return e[n as usize] % 256i64
+    }
+    if mode == 1i64 {
+        let mut sm: i64 = 0i64
+        let mut t: i64 = 0i64
+        while t <= n {
+            sm = sm + e[t as usize]
+            t = t + 1i64
+        }
+        return sm % 256i64
+    }
+    let mut cnt: i64 = 0i64
+    let mut t: i64 = 0i64
+    while t <= n {
+        if e[t as usize] % 2i64 == 1i64 {
+            cnt = cnt + 1i64
+        }
+        t = t + 1i64
+    }
+    return cnt % 256i64
+}
+fn main() i64 {
+    let v1: i64 = ez_run(4i64, 0i64)
+    let v2: i64 = ez_run(5i64, 0i64)
+    let v3: i64 = ez_run(6i64, 0i64)
+    let v4: i64 = ez_run(8i64, 0i64)
+    let v5: i64 = ez_run(10i64, 0i64)
+    let v6: i64 = ez_run(12i64, 0i64)
+    let v7: i64 = ez_run(14i64, 0i64)
+    let v8: i64 = ez_run(16i64, 0i64)
+    let v9: i64 = ez_run(12i64, 1i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v3
+}

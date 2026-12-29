@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-843（B26-R31，GAP-25/GL-11j 批 475：欧拉锯齿数 4 O 级；B26 31/40）
+- **报告** `docs/l9.5/b26-r31-euler-zigzag-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r31/`（9 `.man` + README）；新 `miscompile_probes::b26_r31_euler_zigzag_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→5；T2→16；T3→61；T4→105；T5→89；T6→173；T7→213；T8→81；T9→214。
+- **可用**：E0..E16=1,1,1,2,5,16,61,272,1385,7936,50521,353792,2702765,22368256,199360981,1903757312,19391512145；mod256：E4=5、E5=16、E6=61、E7=16、E8=105、E9=0、E10=89、E11=0、E12=173、E13=0、E14=213、E15=0、E16=81；ΣE0..12=214；奇数 E0..15 共 9 个。
+- **注意**：仅 E0..E16（DP 递推）；未验证 A000111 的生成函数/组合解释；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r546` + MD `批 475`；行数 129 不变；`miscompile_probes` 491→**492/492**；tests 2417→**2418**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~07:10）**：B25 success 40（R1–R40 全绿）；B26 success 11（R1–R10、R12）；in_progress 14（R11、R13–R25；windows-latest 多挂起）；queued 5（R26–R30）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/31（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 31/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r31/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r31-euler-zigzag-opt-levels-2026-12-30.md`、B26 台账 R31、P-843、21 §1079。
+
 ## P-842（B26-R30，GAP-25/GL-11j 批 474：NSW 数 4 O 级；B26 30/40）
 - **报告** `docs/l9.5/b26-r30-nsw-numbers-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r30/`（9 `.man` + README）；新 `miscompile_probes::b26_r30_nsw_numbers_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→41；T2→65；T3→35；T4→145；T5→95；T6→195；T7→145；T8→109；T9→16。
