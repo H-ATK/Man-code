@@ -52,3 +52,12 @@
 - CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B24 6/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B24-R7+）：批 371+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。
+| B24-R7 | 2026-12-29 | **GAP-25/GL-11j 批 371：栅栏密码 4 O 级**：`b24-r7-rail-fence-opt-levels-2026-12-29.md`——9 形：25、87、69、84、78、50、7、12、1；矩阵 r442/批 371；`miscompile_probes` **388/388**；tests **2314**；evidence OK（131/2318/6/2312/2314）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~23:10）B23 success 23；in_progress 13；R22、R28 failure（环境设置步，保留不 rerun）；R14 无独立 run；clean 0/7；B24 7/40 | miscompile 388/388；clippy 0；tests 2314；evidence 131/2318/6/2312/2314；borrow 179；矩阵 129；R-12 11/11 | **CI：B23 success 23；in_progress 13；R22、R28 failure（环境设置步，非测试断言）；failure 保留不 rerun**；全量门未跑 | `b24-r7-rail-fence-opt-levels-2026-12-29.md`；`b24r7/` |
+
+## B24-R7（2026-12-29，B24 第七轮；GAP-25/GL-11j 批 371：栅栏密码 4 O 级）
+- 报告 `b24-r7-rail-fence-opt-levels-2026-12-29.md`；探针 `b24r7/`（9 `.man` + README）；新 `miscompile_probes::b24_r7_rail_fence_opt_levels`（9 形：25/87/69/84/78/50/7/12/1；4 O 级 stderr 空）。
+- 可用：3 轨 r0/r1/r2+n0/n1/n2；r=0,dr=1 锯齿（r==0→dr=1，r==2→dr=−1）；读轨拼 ct；解密重算 pat/cnt 切轨再按 pat 读回；往返 ok=1；Σct%256=50。
+- 矩阵 JSON r442 + MD 批371；行数 129 不变；`miscompile_probes` 387→**388/388**；tests **2314**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B24 7/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B24-R8+）：批 372+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。

@@ -15254,3 +15254,37 @@ fn b24_r6_next_permutation_opt_levels() {
         cases.len()
     );
 }
+
+/// B24-R7（B24 第七轮；GAP-25/GL-11j 错编译检测体系化（批 371；栅栏密码 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b24r7；exit code=返回值低 8 位）：
+/// T1→**25**；T2→**87**；T3→**69**；T4→**84**；T5→**78**；T6→**50**；T7→**7**；T8→**12**；T9→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B24 非 B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b24_r7_rail_fence_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b24r7/T1_len.man", 25),
+        ("b24r7/T2_ct0.man", 87),
+        ("b24r7/T3_ct1.man", 69),
+        ("b24r7/T4_ct5.man", 84),
+        ("b24r7/T5_ct_last.man", 78),
+        ("b24r7/T6_sum_mod256.man", 50),
+        ("b24r7/T7_rail0_cnt.man", 7),
+        ("b24r7/T8_rail1_cnt.man", 12),
+        ("b24r7/T9_roundtrip.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：栅栏密码运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B24_BATCH371_RAIL_FENCE cases={} opt_levels=4", cases.len());
+}

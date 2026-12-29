@@ -1,0 +1,134 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let pt: [i64; 25] = [87i64, 69i64, 65i64, 82i64, 69i64, 68i64, 73i64, 83i64, 67i64, 79i64, 86i64, 69i64, 82i64, 69i64, 68i64, 70i64, 76i64, 69i64, 69i64, 65i64, 84i64, 79i64, 78i64, 67i64, 69i64]
+    let mut ct: [i64; 25] = [0i64; 25]
+    let mut r0: [i64; 25] = [0i64; 25]
+    let mut r1: [i64; 25] = [0i64; 25]
+    let mut r2: [i64; 25] = [0i64; 25]
+    let mut n0: i64 = 0i64
+    let mut n1: i64 = 0i64
+    let mut n2: i64 = 0i64
+    let mut r: i64 = 0i64
+    let mut dr: i64 = 1i64
+    let mut i: i64 = 0i64
+    while i < 25i64 {
+        if r == 0i64 {
+            r0[n0 as usize] = pt[i as usize]
+            n0 = n0 + 1i64
+        }
+        if r == 1i64 {
+            r1[n1 as usize] = pt[i as usize]
+            n1 = n1 + 1i64
+        }
+        if r == 2i64 {
+            r2[n2 as usize] = pt[i as usize]
+            n2 = n2 + 1i64
+        }
+        if r == 0i64 {
+            dr = 1i64
+        }
+        if r == 2i64 {
+            dr = -1i64
+        }
+        r = r + dr
+        i = i + 1i64
+    }
+    let mut k: i64 = 0i64
+    i = 0i64
+    while i < n0 {
+        ct[k as usize] = r0[i as usize]
+        k = k + 1i64
+        i = i + 1i64
+    }
+    i = 0i64
+    while i < n1 {
+        ct[k as usize] = r1[i as usize]
+        k = k + 1i64
+        i = i + 1i64
+    }
+    i = 0i64
+    while i < n2 {
+        ct[k as usize] = r2[i as usize]
+        k = k + 1i64
+        i = i + 1i64
+    }
+    // decrypt: rebuild rail contents from ct by pattern counts, then read zigzag
+    let mut pat: [i64; 25] = [0i64; 25]
+    let mut cnt: [i64; 3] = [0i64; 3]
+    r = 0i64
+    dr = 1i64
+    i = 0i64
+    while i < 25i64 {
+        pat[i as usize] = r
+        cnt[r as usize] = cnt[r as usize] + 1i64
+        if r == 0i64 {
+            dr = 1i64
+        }
+        if r == 2i64 {
+            dr = -1i64
+        }
+        r = r + dr
+        i = i + 1i64
+    }
+    let mut b0: [i64; 25] = [0i64; 25]
+    let mut b1: [i64; 25] = [0i64; 25]
+    let mut b2: [i64; 25] = [0i64; 25]
+    let mut p: i64 = 0i64
+    i = 0i64
+    while i < cnt[0usize] {
+        b0[i as usize] = ct[p as usize]
+        p = p + 1i64
+        i = i + 1i64
+    }
+    i = 0i64
+    while i < cnt[1usize] {
+        b1[i as usize] = ct[p as usize]
+        p = p + 1i64
+        i = i + 1i64
+    }
+    i = 0i64
+    while i < cnt[2usize] {
+        b2[i as usize] = ct[p as usize]
+        p = p + 1i64
+        i = i + 1i64
+    }
+    let mut ix0: i64 = 0i64
+    let mut ix1: i64 = 0i64
+    let mut ix2: i64 = 0i64
+    let mut ok: i64 = 1i64
+    i = 0i64
+    while i < 25i64 {
+        let mut c: i64 = 0i64
+        let pv: i64 = pat[i as usize]
+        if pv == 0i64 {
+            c = b0[ix0 as usize]
+            ix0 = ix0 + 1i64
+        }
+        if pv == 1i64 {
+            c = b1[ix1 as usize]
+            ix1 = ix1 + 1i64
+        }
+        if pv == 2i64 {
+            c = b2[ix2 as usize]
+            ix2 = ix2 + 1i64
+        }
+        if c != pt[i as usize] {
+            ok = 0i64
+        }
+        i = i + 1i64
+    }
+    let mut sm: i64 = 0i64
+    i = 0i64
+    while i < 25i64 {
+        sm = sm + ct[i as usize]
+        i = i + 1i64
+    }
+    let guard: i64 = sm + ok + n0 + n1 + n2 + ct[0usize] + ct[1usize] + ct[5usize] + ct[24usize] + cnt[0usize] + cnt[1usize] + cnt[2usize]
+    if guard < 0i64 {
+        return -1i64
+    }
+    return n0
+}
