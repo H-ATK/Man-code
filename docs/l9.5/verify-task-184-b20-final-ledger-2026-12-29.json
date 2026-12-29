@@ -1,0 +1,48 @@
+{
+  "schema": "man-verify-task-184-b20-final-ledger/v1",
+  "at": "2026-12-29T08:20:00+08:00",
+  "task": "task-184 (verify-release): B20 final batch verify — D452 free att2 rerun of B20-R37 (DAP timing flake); CI backfill R30-R39; probes/counts (tests 2187; miscompile 261; 39/351; whole repo 117/1053; matrix r315/批244; R40 261); ledger rebuild consistency audit (ledger.json lost; rebuilt R1-R40); B20 clean 0/40 not retroactive; not clean; no Gate; B21 untouched; no paid",
+  "snapshot": {"at": "07:58 +08", "head": "91593f01", "b20": "40/40 closed at c933bed3 (final 76fa6e45 + CI snapshot c933bed3); B21 started (untouched)", "binary": "target/debug/lanc.exe sha A663570B97F1AF14 mtime 2026-12-29 00:04:21 (B17 final build); source diff 910f778f..c933bed3 excl crates/lanc/tests = empty; c933bed3..HEAD excl tests = empty -> B20 tests/docs-only; binary valid", "no_lock": "ai-write.lock owner none; no lock taken; B21 untouched"},
+  "probes": {"result": "351/351 match on current binary (39 dirs b20r1..b20r39 x 9 shapes; README expectations auto-parsed; elapsed 209.2s; mismatch=0; bad=0)", "record": "C:\\tmp\\t184-b20-probes.txt"},
+  "counts": {"tests": "manifest 2187; evidence gate_expected 2187 (tests 2191/ignored 6/cargo_passed 2185)", "miscompile": "manifest 261; evidence bins lanc/miscompile_probes=261; final doc 261/261; R40 full 261 passed/0 failed/868.89s (record; not rerun)", "probe_dirs": "39 dirs / 351 .man (b20r1..b20r39; +README); all ran 351/351", "whole_repo": "117 dirs / 1053 .man (B18+B19+B20: 39/351 each) confirmed", "matrix": "rows 129 unchanged; summary numeric 315 (r277-r315); MD 244 (批206-244); latest r315/批244", "borrow": "179 (evidence lanc/borrow_soundness=179; unchanged)", "r12": "11/11 (same binary A663570B rerun in task-175; unchanged)", "bi_sha": "58cd568f9d7941095e5550511c79bbdb0454f3003c2e8bc159e159f5a3cf5194 unchanged"},
+  "r37_rerun": {
+    "commit": "fdb3455d", "run": 52409183989,
+    "att1": "completed/failure: windows-latest job 162116670068, step 10 Tests; dap_pause_during_step_in_into_long_call_then_continue ... FAILED; panicked at crates/lanc/tests/dap.rs:16067:5; test result: FAILED. 106 passed; 1 failed; 0 ignored; finished in 17.18s; other 3 jobs success (linux-full 162116669535, ubuntu 162116669885, arm 162116669958); known old DAP pause timing flake family",
+    "rerun": "POST rerun-failed-jobs -> HTTP 201; att2 started ~2026-12-29T07:53+08",
+    "att2": "in_progress at snapshot: windows-latest 162126338180 in_progress; linux-full 162126339581 / ubuntu 162126340454 / arm 162126340558 success",
+    "conclusion": "att2 pending snapshot; att1 failure preserved"
+  },
+  "ci_snapshot": {
+    "at": "07:58 +08",
+    "success": ["R30 cc85ec18 run 52407746092", "R31 9693c2b1 run 52407912412", "R32 70869cc4 run 52408087548", "R33 cfab46b6 run 52408245050", "R34 61c2c6c6 run 52408402305", "R36 90dc2e10 run 52408704033"],
+    "in_progress": ["R35 6d85540f run 52408554201", "R37 fdb3455d run 52409183989 att2 (windows)", "R38 5b79f623 run 52409336525", "R39 00711b16 run 52409494361"],
+    "summary": "B20 success 35 rounds (R1-R29 incl R4 att2 + R30-R34, R36); in_progress 4 (R35, R37-att2, R38, R39); R40 docs-only; B20 CI not all green -> not clean"
+  },
+  "ledger_audit": {
+    "note": "B20 reported original ledger.json lost; R40 rebuilt from git history. No ledger.json exists in repo or Desktop tree (searched); rebuilt artifact = docs/l9.5/mainline-40-rounds-2026-12-29-b20.md added in 76fa6e45 (391 lines added; 408 lines total).",
+    "rows": "40 (B20-R1..R40); unique 40; sequential 1..40 OK",
+    "sections": "40 (## B20-R1..R40); unique 40; sequential 1..40 OK",
+    "report_refs": "39 report files b20-r*-opt-levels-2026-12-29.md exist; R40 references b20-final-2026-12-29.md (no b20-r40 report; expected)",
+    "probe_refs": "39 dirs b20r1..b20r39 x 9 .man exist (total 351)",
+    "test_fns": "39 fns b20_r* in miscompile_probes.rs; miscompile_probes 222->261",
+    "tests_sequence": "2149..2187 (+1 each R1..R39; 38 increments); R40 final 2148->2187",
+    "miscompile_sequence": "223..261 (+1 each R1..R39; 38 increments); R40 final 222->261",
+    "commits": "R1-R39: exactly 1 commit each matching B20-Rn/40 (39); R40: 76fa6e45 final + c933bed3 CI snapshot update; 44 commits mention B20-R total (incl 4 Lead/verify commits: c933bed3, a7cda5ee, 538cf54c, aacd150d)",
+    "result": "Structure/mapping/counts/report+probe+test/commit mapping consistent (40 rows/40 sections); BUT 8 rounds evidence values mismatch (Lead D454 / task-185): R15-R19, R27-R29. Rebuilt ledger is R40-derived (conditional pass; NOT fully verified); original ledger.json never in git (unrecoverable) so lossless cannot be proven.",
+    "evidence_mismatch_8": [
+      {"round": "R15", "commit": "f86148ce", "committed_evidence": "131/2166/6/2160/2162", "rebuilt_ledger": "131/2167/6/2161/2163", "verdict": "mismatch: committed = R14 snapshot (commit field 062ed593); rebuilt = derived from tests 2148+n (gate_expected 2163)"},
+      {"round": "R16", "commit": "4f9050a1", "committed_evidence": "131/2166/6/2160/2162", "rebuilt_ledger": "131/2168/6/2162/2164", "verdict": "mismatch (same R14 snapshot)"},
+      {"round": "R17", "commit": "46e94e13", "committed_evidence": "131/2166/6/2160/2162", "rebuilt_ledger": "131/2169/6/2163/2165", "verdict": "mismatch (same R14 snapshot)"},
+      {"round": "R18", "commit": "af9ecc94", "committed_evidence": "131/2166/6/2160/2162", "rebuilt_ledger": "131/2170/6/2164/2166", "verdict": "mismatch (same R14 snapshot)"},
+      {"round": "R19", "commit": "6f5e4eb0", "committed_evidence": "131/2166/6/2160/2162", "rebuilt_ledger": "131/2171/6/2165/2167", "verdict": "mismatch (same R14 snapshot)"},
+      {"round": "R27", "commit": "de545b00", "committed_evidence": "131/2178/6/2172/2174", "rebuilt_ledger": "131/2179/6/2173/2175", "verdict": "mismatch: committed = R26 snapshot (commit field 4ebb9578); rebuilt = derived (gate_expected 2175)"},
+      {"round": "R28", "commit": "6911afc0", "committed_evidence": "131/2178/6/2172/2174", "rebuilt_ledger": "131/2180/6/2174/2176", "verdict": "mismatch (same R26 snapshot)"},
+      {"round": "R29", "commit": "93e43b85", "committed_evidence": "131/2178/6/2172/2174", "rebuilt_ledger": "131/2181/6/2175/2177", "verdict": "mismatch (same R26 snapshot)"}
+    ],
+    "evidence_mismatch_notes": "R15-R19 committed all = 131/2166/6/2160/2162 (R14); R20 = 131/2172/6/2166/2168; R27-R29 committed all = 131/2178/6/2172/2174 (R26); R30 = 131/2182/6/2176/2178. Intermediate evidence snapshots never committed; rebuilt values have no git evidence (likely derived from tests=2148+n: gate_expected 2163..2167 / 2175..2177). Do not treat rebuilt values as committed evidence.",
+    "addendum": "Lead D454 correction/recompute section appended to docs/l9.5/mainline-40-rounds-2026-12-29-b20.md and b20-final-2026-12-29.md (old records preserved; no test/code/B21 changes)."
+  },
+  "verdict": {"task_184": "B20 final batch verify done (limited) + Lead D454 recompute: 351/351 probes match; counts confirmed tests 2187/miscompile 261/probes 39/351/whole repo 117/1053/matrix rows 129 (r315/批244)/borrow 179/R-12 11/11/BI sha unchanged; R40 full 261 passed/868.89s per record; ledger rebuild: structure/counts/refs/commits 40/40 consistent BUT 8/40 evidence values mismatch committed evidence (R15-R19, R27-R29) -> B20 ledger is R40-derived rebuild, CONDITIONAL PASS / NOT fully verified; reformat/recompute section appended to B20 ledger & final (Lead D454); D452 R37 rerun HTTP 201 -> att2 in_progress (windows); B20 R30-R34/R36 success, R35/R37-att2/R38/R39 in_progress -> 35 success/4 pending; B20 clean 0/40 not retroactive; not clean; no Gate close/signoff; B21 untouched; no paid", "clean": false, "signoff": false},
+  "residuals": ["B20-R37 att2 windows-latest in_progress at snapshot; final conclusion pending", "B20 R35/R38/R39 in_progress; B20 CI not all green -> not clean", "B20 ledger: 8/40 evidence values in rebuilt ledger do NOT match committed evidence-counts.json (R15-R19 = R14 snapshot; R27-R29 = R26 snapshot); intermediate evidence snapshots never committed; rebuilt values likely derived from test counts; original ledger.json never in git -> ledger is R40-derived, conditional pass / not fully verified (Lead D454)", "R40 full 261-passed checkpoint not rerun (record from final); cargo suite not rerun", "B20 clean 0/40 (lock busy whole B20; full gate not run) not retroactive; B20 closed c933bed3; B21 untouched", "Probes on current binary A663570B (B20 tests/docs-only; source diff excl tests empty)", "B20 non-B19/B18/B17/B9; IR-83 OPEN; GL-07 F1; GL-04a/GL-04c open; Gate-L NOT_PASSED; 1.0 unfinished; D398 pending user"],
+  "evidence": {"docs": ["docs/l9.5/verify-task-184-b20-final-ledger-2026-12-29.md", "docs/l9.5/verify-task-184-b20-final-ledger-2026-12-29.json"], "archive": "Man大文件/task-184-b20-final-ledger-2026-12-29/"}
+}
