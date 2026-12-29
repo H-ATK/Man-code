@@ -1582,6 +1582,10 @@
     "r373": [
       "**B22-R18（R373；GAP-25/GL-11j 批 302：分页地址翻译与页表（VPN/偏移/PFN/TLB/两级页表/缺页））**：T1→**18**；T2→**52**；T3→**7**；T4→**52**；T5→**1**；T6→**0**；T7→**1**；T8→**5**；T9→**1**（9 形×4 O 级、stderr 空）；记录：addr/4096 与 %4096、pt(vpn)、tlb_lookup、两级索引、phys 计算可用",
       "新 `miscompile_probes::b22_r18_paging_opt_levels`；`miscompile_probes` 318→**319/319**；探针 `b22r18/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2244→**2245**；矩阵 129 行不变"
+    ],
+    "r374": [
+      "**B22-R19（R374；GAP-25/GL-11j 批 303：页面置换（FIFO / OPT-Belady 缺页/命中/首次淘汰/不同页））**：T1→**15**；T2→**9**；T3→**5**；T4→**11**；T5→**7**；T6→**6**；T7→**9**；T8→**7**；T9→**6**（9 形×4 O 级、stderr 空）；记录：in_frames、fifo_plain/evicts/first_evict、opt_faults（最远未来使用）、distinct 可用",
+      "新 `miscompile_probes::b22_r19_page_replacement_opt_levels`；`miscompile_probes` 319→**320/320**；探针 `b22r19/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2245→**2246**；矩阵 129 行不变"
     ]
   },
   "rows": [

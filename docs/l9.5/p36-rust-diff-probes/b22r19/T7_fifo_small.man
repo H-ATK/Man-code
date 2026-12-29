@@ -1,0 +1,163 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn in_frames(f: &[i64], p: i64) i64 {
+    let mut i: usize = 0usize
+    while i < 3usize {
+        if f[i] == p {
+            return 1i64
+        }
+        i = i + 1usize
+    }
+    return 0i64
+}
+fn fifo_faults(r: &[i64], n: i64) i64 {
+    let mut f: [i64; 3] = [-1i64, -1i64, -1i64]
+    let mut ptr: i64 = 0i64
+    let mut faults: i64 = 0i64
+    let mut evicted: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < n {
+        let p: i64 = r[i as usize]
+        if in_frames(&f, p) == 0i64 {
+            faults = faults + 1i64
+            if f[ptr as usize] != -1i64 {
+                evicted = evicted + 1i64
+            }
+            f[ptr as usize] = p
+            ptr = (ptr + 1i64) % 3i64
+        }
+        i = i + 1i64
+    }
+    if evicted > 0i64 {
+        return faults * 100i64 + evicted
+    }
+    return faults * 100i64
+}
+fn fifo_plain(r: &[i64], n: i64) i64 {
+    let mut f: [i64; 3] = [-1i64, -1i64, -1i64]
+    let mut ptr: i64 = 0i64
+    let mut faults: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < n {
+        let p: i64 = r[i as usize]
+        if in_frames(&f, p) == 0i64 {
+            faults = faults + 1i64
+            f[ptr as usize] = p
+            ptr = (ptr + 1i64) % 3i64
+        }
+        i = i + 1i64
+    }
+    return faults
+}
+fn fifo_evicts(r: &[i64], n: i64) i64 {
+    let mut f: [i64; 3] = [-1i64, -1i64, -1i64]
+    let mut ptr: i64 = 0i64
+    let mut ev: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < n {
+        let p: i64 = r[i as usize]
+        if in_frames(&f, p) == 0i64 {
+            if f[ptr as usize] != -1i64 {
+                ev = ev + 1i64
+            }
+            f[ptr as usize] = p
+            ptr = (ptr + 1i64) % 3i64
+        }
+        i = i + 1i64
+    }
+    return ev
+}
+fn fifo_first_evict(r: &[i64], n: i64) i64 {
+    let mut f: [i64; 3] = [-1i64, -1i64, -1i64]
+    let mut ptr: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < n {
+        let p: i64 = r[i as usize]
+        if in_frames(&f, p) == 0i64 {
+            if f[ptr as usize] != -1i64 {
+                return f[ptr as usize]
+            }
+            f[ptr as usize] = p
+            ptr = (ptr + 1i64) % 3i64
+        }
+        i = i + 1i64
+    }
+    return -1i64
+}
+fn opt_faults(r: &[i64], n: i64) i64 {
+    let mut f: [i64; 3] = [-1i64, -1i64, -1i64]
+    let mut faults: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < n {
+        let p: i64 = r[i as usize]
+        if in_frames(&f, p) == 0i64 {
+            faults = faults + 1i64
+            let mut slot: i64 = -1i64
+            let mut k: i64 = 0i64
+            while k < 3i64 {
+                if f[k as usize] == -1i64 {
+                    slot = k
+                }
+                k = k + 1i64
+            }
+            if slot < 0i64 {
+                let mut best: i64 = 0i64
+                let mut bestd: i64 = -1i64
+                let mut q: i64 = 0i64
+                while q < 3i64 {
+                    let pg: i64 = f[q as usize]
+                    let mut d: i64 = 1000000i64
+                    let mut j: i64 = i + 1i64
+                    let mut found: i64 = 0i64
+                    while j < n && found == 0i64 {
+                        if r[j as usize] == pg {
+                            d = j - i
+                            found = 1i64
+                        }
+                        j = j + 1i64
+                    }
+                    if d > bestd {
+                        bestd = d
+                        best = q
+                    }
+                    q = q + 1i64
+                }
+                slot = best
+            }
+            f[slot as usize] = p
+        }
+        i = i + 1i64
+    }
+    return faults
+}
+fn distinct(r: &[i64], n: i64) i64 {
+    let mut seen: [i64; 8] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut cnt: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < n {
+        let p: i64 = r[i as usize] % 8i64
+        if seen[p as usize] == 0i64 {
+            seen[p as usize] = 1i64
+            cnt = cnt + 1i64
+        }
+        i = i + 1i64
+    }
+    return cnt
+}
+fn big() [i64; 20] {
+    return [7i64, 0i64, 1i64, 2i64, 0i64, 3i64, 0i64, 4i64, 2i64, 3i64, 0i64, 3i64, 2i64, 1i64, 2i64, 0i64, 1i64, 7i64, 0i64, 1i64]
+}
+fn small() [i64; 20] {
+    return [1i64, 2i64, 3i64, 4i64, 1i64, 2i64, 5i64, 1i64, 2i64, 3i64, 4i64, 5i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+}
+fn main() i64 {
+    let q: [i64; 20] = big()
+    let s: [i64; 20] = small()
+    let guard: i64 = q[0usize] + s[0usize]
+    if guard < -100i64 {
+        return -1i64
+    }
+    return fifo_plain(&s, 12i64)
+}
