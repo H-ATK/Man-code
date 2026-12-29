@@ -1,0 +1,59 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn cval(r: i64) i64 {
+    if r == 1i64 {
+        return 11i64
+    }
+    if r >= 10i64 {
+        return 10i64
+    }
+    return r
+}
+fn total(cards: &[i64], n: i64) i64 {
+    let mut sum: i64 = 0i64
+    let mut aces: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < n as usize {
+        sum = sum + cval(cards[i])
+        if cards[i] == 1i64 {
+            aces = aces + 1i64
+        }
+        i = i + 1usize
+    }
+    while sum > 21i64 && aces > 0i64 {
+        sum = sum - 10i64
+        aces = aces - 1i64
+    }
+    return sum
+}
+fn dealer(hand: &[i64], hn: i64, deck: &[i64], dn: i64) i64 {
+    let mut sum: i64 = total(hand, hn)
+    let mut aces: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < hn as usize {
+        if hand[i] == 1i64 {
+            aces = aces + 1i64
+        }
+        i = i + 1usize
+    }
+    let mut k: usize = 0usize
+    while sum < 17i64 && k < dn as usize {
+        let v: i64 = cval(deck[k])
+        if deck[k] == 1i64 {
+            aces = aces + 1i64
+        }
+        sum = sum + v
+        while sum > 21i64 && aces > 0i64 {
+            sum = sum - 10i64
+            aces = aces - 1i64
+        }
+        k = k + 1usize
+    }
+    return sum
+}
+fn main() i64 {
+    let hand: [i64; 8] = [10i64, 9i64, 5i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    return total(&hand, 3)
+}

@@ -1550,6 +1550,10 @@
     "r365": [
       "**B22-R10（R365；GAP-25/GL-11j 批 294：Bulls and Cows（猜数字：公牛/母牛 + 重复数字）；B22 10/40 里程碑）**：T1→**40**；T2→**0**；T3→**4**；T4→**22**；T5→**13**；T6→**10**；T7→**30**；T8→**21**；T9→**12**（9 形×4 O 级、stderr 空）；记录：fb2、字符码数组、usedS/usedG 先公牛后母牛（重复只匹配一次）、bulls*10+cows 编码可用",
       "新 `miscompile_probes::b22_r10_bulls_cows_opt_levels`；`miscompile_probes` 310→**311/311**；探针 `b22r10/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2236→**2237**；矩阵 129 行不变；**B22 10/40；用户指令本轮后暂停**"
+    ],
+    "r366": [
+      "**B22-R11（R366；GAP-25/GL-11j 批 295：Blackjack / 21 点（A 软硬点数/爆牌/庄家补牌/比大小））**：T1→**17**；T2→**21**；T3→**16**；T4→**21**；T5→**24**；T6→**18**；T7→**21**；T8→**26**；T9→**1**（9 形×4 O 级、stderr 空）；记录：cval、total 软硬 A 降 10、dealer while sum<17 抽牌、比较 1/0/-1 可用",
+      "新 `miscompile_probes::b22_r11_blackjack_opt_levels`；`miscompile_probes` 311→**312/312**；探针 `b22r11/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2237→**2238**；矩阵 129 行不变；暂停后恢复首轮"
     ]
   },
   "rows": [

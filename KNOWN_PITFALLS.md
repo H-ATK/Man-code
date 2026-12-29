@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-663（B22-R11，GAP-25/GL-11j 批 295：Blackjack / 21 点 4 O 级；暂停后恢复首轮；B22 11/40）
+- **报告** `docs/l9.5/b22-r11-blackjack-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r11/`（9 `.man` + README）；新 `miscompile_probes::b22_r11_blackjack_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→17；T2→21；T3→16；T4→21；T5→24；T6→18；T7→21；T8→26；T9→1（rank 1=A,11=J,12=Q,13=K）。
+- **可用**：`cval(r)`（A=11；10/J/Q/K=10；2–9 面值）；`total(cards,n)` 先按 A=11 求和，再 `while sum>21 && aces>0 { sum-=10; aces-=1 }` 软硬转换；`dealer(hand,hn,deck,dn)`：`while sum<17 && k<dn` 抽牌并同样降 A；比较返回 1/0/-1（负返回→exit 255）。
+- **注意**：不看花色/分牌/双倍/保险/多副牌；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r366` + MD `批 295`；行数 129 不变；`miscompile_probes` 311→**312/312**；tests 2237→**2238**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~18:47，runs 2623–2636）**：B21 R1–R40 success（40）；B22 R1–R10 success（10）；R11 新 run 待跑；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/11（B21 clean 0/40）；不称 clean。
+- **恢复**：用户 13:5x 指令“本轮结束后先暂停” → R10 收口后暂停（goal paused）；18:44 goal 恢复（round 33）→ 本轮 B22-R11 继续；manifest `paused` 已移除。
+- **B22 进度**：**B22 11/40（ACTIVE）**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r11/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r11-blackjack-opt-levels-2026-12-29.md`、B22 台账 R11、P-663、21 §899。
+
 ## P-662（B22-R10，GAP-25/GL-11j 批 294：Bulls and Cows 4 O 级；B22 10/40 里程碑；用户指令本轮后暂停）
 - **报告** `docs/l9.5/b22-r10-bulls-cows-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r10/`（9 `.man` + README）；新 `miscompile_probes::b22_r10_bulls_cows_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→40；T2→0；T3→4；T4→22；T5→13；T6→10；T7→30；T8→21；T9→12（secret "1234"；值=公牛×10+母牛）。
