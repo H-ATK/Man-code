@@ -16891,3 +16891,37 @@ fn b25_r12_pell_opt_levels() {
     }
     println!("B25_BATCH416_PELL cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R13（B25 第十三轮；GAP-25/GL-11j 错编译检测体系化（批 417；Pisano 周期 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r13；exit code=返回值低 8 位）：
+/// T1→**3**；T2→**8**；T3→**6**；T4→**20**；T5→**24**；T6→**16**；T7→**12**；T8→**60**；T9→**10**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r13_pisano_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r13/T1_pisano_2.man", 3),
+        ("b25r13/T2_pisano_3.man", 8),
+        ("b25r13/T3_pisano_4.man", 6),
+        ("b25r13/T4_pisano_5.man", 20),
+        ("b25r13/T5_pisano_6.man", 24),
+        ("b25r13/T6_pisano_7.man", 16),
+        ("b25r13/T7_pisano_8.man", 12),
+        ("b25r13/T8_pisano_10.man", 60),
+        ("b25r13/T9_pisano_11.man", 10),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Pisano 周期运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH417_PISANO cases={} opt_levels=4", cases.len());
+}

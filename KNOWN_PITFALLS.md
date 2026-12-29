@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-785（B25-R13，GAP-25/GL-11j 批 417：Pisano 周期 4 O 级；B25 13/40；P-784 复查 12/12）
+- **报告** `docs/l9.5/b25-r13-pisano-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r13/`（9 `.man` + README）；新 `miscompile_probes::b25_r13_pisano_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→8；T3→6；T4→20；T5→24；T6→16；T7→12；T8→60；T9→10（π(2)=3、π(3)=8、π(4)=6、π(5)=20、π(6)=24、π(7)=16、π(8)=12、π(10)=60、π(11)=10）。
+- **可用**：`pisano(m)`：a=0、b=1、i=1..1000：t=(a+b)%m；a=b；b=t；若 a==0&&b==1 → 返回 i；超限 −1。
+- **注意**：仅 m∈{2,3,4,5,6,7,8,10,11}（小 m）；未测大 m/周期性质；不证明闭式；输入写死；exit code 低 8 位（≤60）。
+- **P-784 瞬态复查**：运行 T8_pell_x_12 四 O 级各 3 次（各 = 7 三次）= **12/12 = 7**；未复现；继续观察。
+- **矩阵**：JSON `summary.r488` + MD `批 417`；行数 129 不变；`miscompile_probes` 433→**434/434**；tests 2359→**2360**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R13 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/13（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 13/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r13/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r13-pisano-opt-levels-2026-12-30.md`、B25 台账 R13、P-785、21 §1021。
+
 ## P-784（B25-R12，GAP-25/GL-11j 批 416：Pell 方程最小解 4 O 级；B25 12/40；含一次瞬态）
 - **报告** `docs/l9.5/b25-r12-pell-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r12/`（9 `.man` + README）；新 `miscompile_probes::b25_r12_pell_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→2；T3→9；T4→5；T5→8；T6→19；T7→10；T8→7；T9→15（D=2→3、3→2、5→9、6→5、7→8、10→19、11→10、12→7、14→15）。

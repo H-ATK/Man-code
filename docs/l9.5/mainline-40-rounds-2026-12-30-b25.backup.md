@@ -116,3 +116,13 @@
 - CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B25 12/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B25-R13+）：批 417+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
+| B25-R13 | 2026-12-30 | **GAP-25/GL-11j 批 417：Pisano 周期 4 O 级**：`b25-r13-pisano-opt-levels-2026-12-30.md`——9 形：3、8、6、20、24、16、12、60、10；矩阵 r488/批 417；`miscompile_probes` **434/434**；tests **2360**；evidence OK（131/2364/6/2358/2360）；行 129 不变；clippy 0；contract-bi PASS；CI 里程碑（~01:40）B24 success 18；failure 2（R6/R7 设置步，保留不 rerun）；in_progress 15；queued 5；clean 0/13；B25 13/40；P-784 复查 12/12=7 未复现 | miscompile 434/434；clippy 0；tests 2360；evidence 131/2364/6/2358/2360；borrow 179；矩阵 129；R-12 11/11 | **CI（~01:40）：B24 success 18；failure 2（R6/R7 设置步，非测试断言）；in_progress 15；queued 5**；全量门未跑 | `b25-r13-pisano-opt-levels-2026-12-30.md`；`b25r13/` |
+
+## B25-R13（2026-12-30，B25 第十三轮；GAP-25/GL-11j 批 417：Pisano 周期 4 O 级）
+- 报告 `b25-r13-pisano-opt-levels-2026-12-30.md`；探针 `b25r13/`（9 `.man` + README）；新 `miscompile_probes::b25_r13_pisano_opt_levels`（9 形：3/8/6/20/24/16/12/60/10；4 O 级 stderr 空）。
+- 可用：pisano(m)（a=0,b=1,i=1..1000：t=(a+b)%m、a=b、b=t；a==0&&b==1 返回 i）；π(2)=3、π(3)=8、π(4)=6、π(5)=20、π(6)=24、π(7)=16、π(8)=12、π(10)=60、π(11)=10。
+- **P-784 复查**：T8_pell_x_12 四 O 级各 3 次 = 7（12/12）；未复现；继续观察；不称 clean。
+- 矩阵 JSON r488 + MD 批417；行数 129 不变；`miscompile_probes` 433→**434/434**；tests **2360**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B25 13/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B25-R14+）：批 418+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
