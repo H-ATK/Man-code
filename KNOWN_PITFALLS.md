@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-731（B23-R39，GAP-25/GL-11j 批 363：蓄水池抽样 4 O 级；B23 39/40）
+- **报告** `docs/l9.5/b23-r39-reservoir-sampling-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r39/`（9 `.man` + README）；新 `miscompile_probes::b23_r39_reservoir_sampling_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→6；T2→2；T3→2；T4→8；T5→1；T6→0；T7→113；T8→126；T9→2（k=2，n=10，seed=12345，LCG a=1103515245 c=12345 m=2^31；终池 [6,2]；替换 2 次；j(i=2)=1；(i=6)=0；末种子%256=113；i=2 种子%256=126）。
+- **可用**：`seed=12345`；LCG `seed=(seed*1103515245+12345) % 2147483648`（i64 安全）；i=2..9：`j=seed%(i+1)`；`j<k(2)` → `res[j]=i`、rep++；池初值 [0,1]；记 i==2/6 的 j 与 i==2 种子；末种子；终池 [6,2]；sum=8；k=2。
+- **注意**：仅 k=2/n=10/1 个 LCG seed；未测 Algorithm L/分布式/均匀性统计；非密码学随机；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r434` + MD `批 363`；行数 129 不变；`miscompile_probes` 379→**380/380**；tests 2305→**2306**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~22:40）B23 R1–R13、R15、R17 success 15；R16、R18–R21、R23–R29 in_progress 12；**R22 failure（run 2687，windows-latest LLVM/QEMU 设置步；非测试断言；failure 保留不 rerun）**；R14 无独立 run；B22 窗口 R29–R40 success 12；B21 success 40（前次）；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/39（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 39/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r39/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r39-reservoir-sampling-opt-levels-2026-12-29.md`、B23 台账 R39、P-731、21 §967。
+
 ## P-730（B23-R38，GAP-25/GL-11j 批 362：带权区间调度 4 O 级；B23 38/40）
 - **报告** `docs/l9.5/b23-r38-weighted-interval-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r38/`（9 `.man` + README）；新 `miscompile_probes::b23_r38_weighted_interval_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→23；T2→4；T3→17；T4→24；T5→9；T6→17；T7→2；T8→3；T9→10（6 区间 [(1,3,5),(3,4,4),(2,5,6),(5,7,8),(6,8,3),(8,10,6)]；最大权和 23；选 4 个；起点和 17；终点和 24；dp[1]=9、dp[3]=17；p[3]=2；首末终点 3/10）。
