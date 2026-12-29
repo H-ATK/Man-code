@@ -14,6 +14,7 @@
 | B22-R6 | 2026-12-29 | **GAP-25/GL-11j 批 290：运动学与抛体运动 4 O 级**：`b22-r6-kinematics-opt-levels-2026-12-29.md`——9 形：自由落体 45、速度 35、射程 6、最大高度 5、t1 高度 5、t2 高度 0、落地时间 2、弹跳 6/3；矩阵 r361/批 290；`miscompile_probes` **307/307**；tests **2233**；行 129 不变；clippy 0；contract-bi PASS；CI：B21 查询 R1–R28、R30 success 29；R29、R31–R39 in_progress 10；未见 failure；clean 0/6；B22 6/40 | miscompile 307/307；clippy 0；tests 2233；evidence 131/2237/6/2231/2233；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R28、R30 success 29；R29、R31–R39 in_progress 10；未见 failure；R40 新 run 待跑**；全量门未跑 | `b22-r6-kinematics-opt-levels-2026-12-29.md`；`b22r6/` |
 | B22-R7 | 2026-12-29 | **GAP-25/GL-11j 批 291：俄罗斯方块 4 O 级**：`b22-r7-tetris-opt-levels-2026-12-29.md`——9 形：旋转 idx 和 25/35、满行 2、两行分 3、落点 3、碰撞 1、放置满行 1、四行分 8、列 0 落点 3；矩阵 r362/批 291；`miscompile_probes` **308/308**；tests **2234**；行 129 不变；clippy 0；contract-bi PASS；CI：B21 查询 R1–R28、R30 success 29；R29、R31–R39 in_progress 10；未见 failure；clean 0/7；B22 7/40 | miscompile 308/308；clippy 0；tests 2234；evidence 131/2238/6/2232/2234；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R28、R30 success 29；R29、R31–R39 in_progress 10；未见 failure；R40 新 run 待跑**；全量门未跑 | `b22-r7-tetris-opt-levels-2026-12-29.md`；`b22r7/` |
 | B22-R8 | 2026-12-29 | **GAP-25/GL-11j 批 292：化学式摩尔质量 4 O 级**：`b22-r8-molar-mass-opt-levels-2026-12-29.md`——9 形：H2O 18、CO2 44、C6H12O6 180、NaCl 58、CaCO3 100、H2SO4 98、CH4 16、O2 32、Fe2O3 160；矩阵 r363/批 292；`miscompile_probes` **309/309**；tests **2235**；行 129 不变；clippy 0；contract-bi PASS；CI：B21 查询 R1–R28、R30 success 29；R29、R31–R39 in_progress 10；未见 failure；clean 0/8；B22 8/40 | miscompile 309/309；clippy 0；tests 2235；evidence 131/2239/6/2233/2235；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R28、R30 success 29；R29、R31–R39 in_progress 10；未见 failure；R40 新 run 待跑**；全量门未跑 | `b22-r8-molar-mass-opt-levels-2026-12-29.md`；`b22r8/` |
+| B22-R9 | 2026-12-29 | **GAP-25/GL-11j 批 293：贪吃蛇 4 O 级**：`b22-r9-snake-opt-levels-2026-12-29.md`——9 形：初始长 3、3 步、吃食 10、吃食长 4、撞墙 0、4 步、转向 1、3 步、自撞 0；矩阵 r364/批 293；`miscompile_probes` **310/310**；tests **2236**；行 129 不变；clippy 0；contract-bi PASS；CI：B21 查询 R1–R28、R30 success 29；R29、R31–R39 in_progress 10；未见 failure；clean 0/9；B22 9/40 | miscompile 310/310；clippy 0；tests 2236；evidence 131/2240/6/2234/2236；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R28、R30 success 29；R29、R31–R39 in_progress 10；未见 failure；R40 新 run 待跑**；全量门未跑 | `b22-r9-snake-opt-levels-2026-12-29.md`；`b22r9/` |
 
 ## B22-R1（2026-12-29，B22 第一轮；GAP-25/GL-11j 批 285：Wordle 猜词反馈 4 O 级）
 - 报告 `b22-r1-wordle-feedback-opt-levels-2026-12-29.md`；探针 `b22r1/`（9 `.man` + README）；新 `miscompile_probes::b22_r1_wordle_feedback_opt_levels`（9 形：5/5/1/4/3/1/7/15/4；4 O 级 stderr 空）。
@@ -78,3 +79,11 @@
 - CI：B21 查询 R1–R28、R30 success（29）；R29、R31–R39 in_progress（10）；未见 failure；R40 新 run 待跑；不 rerun；未全绿 → 不称 clean。
 - 状态：**B22 8/40**；B21 40/40 收口 `a4bbe524`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B22-R9+）：批 293+；B22 40/40 后不停、自动开 B23 40 轮，之后每 40 轮自动续下一批。
+
+## B22-R9（2026-12-29，B22 第九轮；GAP-25/GL-11j 批 293：贪吃蛇 4 O 级）
+- 报告 `b22-r9-snake-opt-levels-2026-12-29.md`；探针 `b22r9/`（9 `.man` + README）；新 `miscompile_probes::b22_r9_snake_opt_levels`（9 形：3/3/10/4/0/4/1/3/0；4 O 级 stderr 空）。
+- 可用：body[36] 蛇身、alive/score/len/steps/food、方向编码、结果编码+分段解码、while k>0 右移、自撞排除尾格、吃食扩身。
+- 矩阵 JSON r364 + MD 批293；行数 129 不变；`miscompile_probes` 309→**310/310**；tests **2236**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI：B21 查询 R1–R28、R30 success（29）；R29、R31–R39 in_progress（10）；未见 failure；R40 新 run 待跑；不 rerun；未全绿 → 不称 clean。
+- 状态：**B22 9/40**；B21 40/40 收口 `a4bbe524`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B22-R10+）：批 294+；B22 40/40 后不停、自动开 B23 40 轮，之后每 40 轮自动续下一批。

@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-661（B22-R9，GAP-25/GL-11j 批 293：贪吃蛇 4 O 级；B22 9/40）
+- **报告** `docs/l9.5/b22-r9-snake-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r9/`（9 `.man` + README）；新 `miscompile_probes::b22_r9_snake_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→3；T3→10；T4→4；T5→0；T6→4；T7→1；T8→3；T9→0。
+- **可用**：`body[36]` 蛇身（cell=r*6+c，头 body[0]）；`alive/score/len/steps/food`；方向 0 上/1 右/2 下/3 左；结果编码 `alive*100000+score*1000+len*10+steps` + 分段解码；`while k > 0usize { body[k]=body[k-1]; k=k-1 }` 右移（避免 usize 下溢）；自撞检查排除尾格（`j < len-1`）；吃食时先扩身再改头。
+- **注意**：固定 6×6、初始 [(0,2),(0,1),(0,0)]、食物 (0,4)→吃后 (1,4)=10；无穿墙/加速/多食；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r364` + MD `批 293`；行数 129 不变；`miscompile_probes` 309→**310/310**；tests 2235→**2236**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（13:21）R1–R28、R30 success（29）；R29、R31–R39 in_progress（10）；未见 failure；R40 新 run 待跑；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/9（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 9/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r9/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r9-snake-opt-levels-2026-12-29.md`、B22 台账 R9、P-661、21 §897。
+
 ## P-660（B22-R8，GAP-25/GL-11j 批 292：化学式摩尔质量 4 O 级；B22 8/40）
 - **报告** `docs/l9.5/b22-r8-molar-mass-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r8/`（9 `.man` + README）；新 `miscompile_probes::b22_r8_molar_mass_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→18；T2→44；T3→180；T4→58；T5→100；T6→98；T7→16；T8→32；T9→160。

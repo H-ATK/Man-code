@@ -12470,3 +12470,37 @@ fn b22_r8_molar_mass_opt_levels() {
     }
     println!("B22_BATCH292_MOLAR_MASS cases={} opt_levels=4", cases.len());
 }
+
+/// B22-R9（B22 第九轮；GAP-25/GL-11j 错编译检测体系化（批 293；贪吃蛇 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r9；exit code=返回值低 8 位）：
+/// T1→**3**；T2→**3**；T3→**10**；T4→**4**；T5→**0**；T6→**4**；T7→**1**；T8→**3**；T9→**0**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r9_snake_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r9/T1_len_start.man", 3),
+        ("b22r9/T2_steps3.man", 3),
+        ("b22r9/T3_eat_score.man", 10),
+        ("b22r9/T4_eat_len.man", 4),
+        ("b22r9/T5_alive_wall.man", 0),
+        ("b22r9/T6_steps_wall.man", 4),
+        ("b22r9/T7_alive_turn.man", 1),
+        ("b22r9/T8_steps_turn_right.man", 3),
+        ("b22r9/T9_alive_self_collision.man", 0),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：贪吃蛇运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B22_BATCH293_SNAKE cases={} opt_levels=4", cases.len());
+}

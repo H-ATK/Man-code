@@ -1,0 +1,82 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn sim(ops: &[i64], n: i64) i64 {
+    let mut body: [i64; 36] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    body[0] = 2i64
+    body[1] = 1i64
+    body[2] = 0i64
+    let mut len: i64 = 3i64
+    let mut food: i64 = 4i64
+    let mut score: i64 = 0i64
+    let mut alive: i64 = 1i64
+    let mut steps: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < n as usize && alive == 1i64 {
+        let dir: i64 = ops[i]
+        let head: i64 = body[0]
+        let hr: i64 = head / 6i64
+        let hc: i64 = head % 6i64
+        let mut nr: i64 = hr
+        let mut nc: i64 = hc
+        if dir == 0i64 {
+            nr = hr - 1i64
+        } else if dir == 1i64 {
+            nc = hc + 1i64
+        } else if dir == 2i64 {
+            nr = hr + 1i64
+        } else {
+            nc = hc - 1i64
+        }
+        if nr < 0i64 || nr > 5i64 || nc < 0i64 || nc > 5i64 {
+            alive = 0i64
+        } else {
+            let nh: i64 = nr * 6i64 + nc
+            let mut hit: i64 = 0i64
+            let mut j: usize = 0usize
+            while j < len as usize - 1usize {
+                if body[j] == nh {
+                    hit = 1i64
+                }
+                j = j + 1usize
+            }
+            if hit == 1i64 {
+                alive = 0i64
+            } else if nh == food {
+                let mut k: usize = len as usize
+                while k > 0usize {
+                    body[k] = body[k - 1usize]
+                    k = k - 1usize
+                }
+                body[0] = nh
+                len = len + 1i64
+                score = score + 10i64
+                food = 10i64
+            } else {
+                let mut k: usize = len as usize - 1usize
+                while k > 0usize {
+                    body[k] = body[k - 1usize]
+                    k = k - 1usize
+                }
+                body[0] = nh
+            }
+        }
+        i = i + 1usize
+        steps = steps + 1i64
+    }
+    return alive * 100000i64 + score * 1000i64 + len * 10i64 + steps
+}
+fn main() i64 {
+    let ops: [i64; 8] = [1i64, 1i64, 1i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let code: i64 = sim(&ops, 3i64)
+    let alive: i64 = code / 100000i64
+    let score: i64 = (code / 1000i64) % 100i64
+    let len: i64 = (code / 10i64) % 100i64
+    let steps: i64 = code % 10i64
+    let guard: i64 = alive + score + len + steps
+    if guard < -1000i64 {
+        return -1i64
+    }
+    return steps
+}
