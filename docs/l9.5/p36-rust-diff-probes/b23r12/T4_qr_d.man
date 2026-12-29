@@ -1,0 +1,119 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn qr(a: i64, b: i64, c: i64, d: i64) [i64; 4] {
+    let mask: i64 = 4294967295i64
+    let mut aa: i64 = a
+    let mut bb: i64 = b
+    let mut cc: i64 = c
+    let mut dd: i64 = d
+    aa = (aa + bb) & mask
+    dd = dd ^ aa
+    dd = ((dd * 65536i64) & mask) | (dd / 65536i64)
+    cc = (cc + dd) & mask
+    bb = bb ^ cc
+    bb = ((bb * 4096i64) & mask) | (bb / 1048576i64)
+    aa = (aa + bb) & mask
+    dd = dd ^ aa
+    dd = ((dd * 256i64) & mask) | (dd / 16777216i64)
+    cc = (cc + dd) & mask
+    bb = bb ^ cc
+    bb = ((bb * 128i64) & mask) | (bb / 33554432i64)
+    let mut o: [i64; 4] = [0i64, 0i64, 0i64, 0i64]
+    o[0] = aa
+    o[1] = bb
+    o[2] = cc
+    o[3] = dd
+    return o
+}
+fn main() i64 {
+    let s0: [i64; 16] = [1634760805i64, 857760878i64, 2036477234i64, 1797285236i64, 1i64, 2i64, 3i64, 4i64, 5i64, 6i64, 7i64, 8i64, 0i64, 9i64, 10i64, 11i64]
+    let cidx: [i64; 16] = [0i64, 4i64, 8i64, 12i64, 1i64, 5i64, 9i64, 13i64, 2i64, 6i64, 10i64, 14i64, 3i64, 7i64, 11i64, 15i64]
+    let didx: [i64; 16] = [0i64, 5i64, 10i64, 15i64, 1i64, 6i64, 11i64, 12i64, 2i64, 7i64, 8i64, 13i64, 3i64, 4i64, 9i64, 14i64]
+    let mut s: [i64; 16] = s0
+    let r0: [i64; 4] = qr(s[0usize], s[4usize], s[8usize], s[12usize])
+    s[0usize] = r0[0usize]
+    s[4usize] = r0[1usize]
+    s[8usize] = r0[2usize]
+    s[12usize] = r0[3usize]
+    let t1: i64 = s[0usize] % 256i64
+    let t2: i64 = s[4usize] % 256i64
+    let t3: i64 = s[8usize] % 256i64
+    let t4: i64 = s[12usize] % 256i64
+    let mut g1: i64 = 1i64
+    while g1 < 4i64 {
+        let ia: i64 = cidx[(g1 * 4i64) as usize]
+        let ib: i64 = cidx[(g1 * 4i64 + 1i64) as usize]
+        let ic: i64 = cidx[(g1 * 4i64 + 2i64) as usize]
+        let id: i64 = cidx[(g1 * 4i64 + 3i64) as usize]
+        let rr: [i64; 4] = qr(s[ia as usize], s[ib as usize], s[ic as usize], s[id as usize])
+        s[ia as usize] = rr[0usize]
+        s[ib as usize] = rr[1usize]
+        s[ic as usize] = rr[2usize]
+        s[id as usize] = rr[3usize]
+        g1 = g1 + 1i64
+    }
+    let t5: i64 = s[1usize] % 256i64
+    let mut g2: i64 = 0i64
+    while g2 < 4i64 {
+        let ja: i64 = didx[(g2 * 4i64) as usize]
+        let jb: i64 = didx[(g2 * 4i64 + 1i64) as usize]
+        let jc: i64 = didx[(g2 * 4i64 + 2i64) as usize]
+        let jd: i64 = didx[(g2 * 4i64 + 3i64) as usize]
+        let rq: [i64; 4] = qr(s[ja as usize], s[jb as usize], s[jc as usize], s[jd as usize])
+        s[ja as usize] = rq[0usize]
+        s[jb as usize] = rq[1usize]
+        s[jc as usize] = rq[2usize]
+        s[jd as usize] = rq[3usize]
+        g2 = g2 + 1i64
+    }
+    let t6: i64 = s[0usize] % 256i64
+    let t7: i64 = s[15usize] % 256i64
+    let mut w: [i64; 16] = s0
+    let mut dr: i64 = 0i64
+    while dr < 10i64 {
+        let mut gc: i64 = 0i64
+        while gc < 4i64 {
+            let ca: i64 = cidx[(gc * 4i64) as usize]
+            let cb: i64 = cidx[(gc * 4i64 + 1i64) as usize]
+            let cc2: i64 = cidx[(gc * 4i64 + 2i64) as usize]
+            let cd: i64 = cidx[(gc * 4i64 + 3i64) as usize]
+            let r1: [i64; 4] = qr(w[ca as usize], w[cb as usize], w[cc2 as usize], w[cd as usize])
+            w[ca as usize] = r1[0usize]
+            w[cb as usize] = r1[1usize]
+            w[cc2 as usize] = r1[2usize]
+            w[cd as usize] = r1[3usize]
+            gc = gc + 1i64
+        }
+        let mut gd: i64 = 0i64
+        while gd < 4i64 {
+            let da: i64 = didx[(gd * 4i64) as usize]
+            let db: i64 = didx[(gd * 4i64 + 1i64) as usize]
+            let dc: i64 = didx[(gd * 4i64 + 2i64) as usize]
+            let dd: i64 = didx[(gd * 4i64 + 3i64) as usize]
+            let r2: [i64; 4] = qr(w[da as usize], w[db as usize], w[dc as usize], w[dd as usize])
+            w[da as usize] = r2[0usize]
+            w[db as usize] = r2[1usize]
+            w[dc as usize] = r2[2usize]
+            w[dd as usize] = r2[3usize]
+            gd = gd + 1i64
+        }
+        dr = dr + 1i64
+    }
+    let mask2: i64 = 4294967295i64
+    let b0: i64 = (w[0usize] + s0[0usize]) & mask2
+    let t8: i64 = b0 % 256i64
+    let mut bsum: i64 = 0i64
+    let mut bi: i64 = 0i64
+    while bi < 16i64 {
+        bsum = bsum + ((w[bi as usize] + s0[bi as usize]) & mask2)
+        bi = bi + 1i64
+    }
+    let t9: i64 = (bsum & mask2) % 256i64
+    let guard: i64 = t1 + t2 + t3 + t4 + t5 + t6 + t7 + t8 + t9 + bsum
+    if guard < 0i64 {
+        return -1i64
+    }
+    return t4
+}

@@ -13992,3 +13992,37 @@ fn b23_r11_base58_opt_levels() {
     }
     println!("B23_BATCH335_BASE58 cases={} opt_levels=4", cases.len());
 }
+
+/// B23-R12（B23 第十二轮；GAP-25/GL-11j 错编译检测体系化（批 336；ChaCha20 轮函数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r12；exit code=返回值低 8 位）：
+/// T1→**236**；T2→**30**；T3→**52**；T4→**191**；T5→**183**；T6→**74**；T7→**73**；T8→**3**；T9→**144**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r12_chacha20_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r12/T1_qr_a.man", 236),
+        ("b23r12/T2_qr_b.man", 30),
+        ("b23r12/T3_qr_c.man", 52),
+        ("b23r12/T4_qr_d.man", 191),
+        ("b23r12/T5_col_state1.man", 183),
+        ("b23r12/T6_dbl_state0.man", 74),
+        ("b23r12/T7_dbl_state15.man", 73),
+        ("b23r12/T8_block0.man", 3),
+        ("b23r12/T9_block_sum.man", 144),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：ChaCha20 轮函数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B23_BATCH336_CHACHA20 cases={} opt_levels=4", cases.len());
+}

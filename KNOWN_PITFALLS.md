@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-704（B23-R12，GAP-25/GL-11j 批 336：ChaCha20 轮函数 4 O 级；B23 12/40）
+- **报告** `docs/l9.5/b23-r12-chacha20-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r12/`（9 `.man` + README）；新 `miscompile_probes::b23_r12_chacha20_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→236；T2→30；T3→52；T4→191；T5→183；T6→74；T7→73；T8→3；T9→144（常量+密钥 1..8+counter0+nonce 9,10,11）。
+- **可用**：`qr(a,b,c,d)` 返回 `[i64;4]`（32 位 `& 4294967295`；rotl 16/12/8/7 用 `((x*k)&mask)|(x/k2)` 乘除代移位）；`cidx`/`didx` 16 元素索引表驱动列轮/对角轮；循环里先取索引再调用 `qr` 回写 4 槽；10 双轮=20 轮；`block = (w + s0) & mask`；`%256` 取低字节入 exit。
+- **注意**：非 RFC 8439 标准密钥/向量（自选 key 1..8、nonce 9..11、counter 0，仅低字节探针）；未测字节流 XOR/加密；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r407` + MD `批 336`；行数 129 不变；`miscompile_probes` 352→**353/353**；tests 2278→**2279**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~20:35）B21 R1–R40 success（40）；B22 R1–R29 success（29）；B22 R30–R39 in_progress（10）；R40 新 run 待跑；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/12（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 12/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r12/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r12-chacha20-opt-levels-2026-12-29.md`、B23 台账 R12、P-704、21 §940。
+
 ## P-703（B23-R11，GAP-25/GL-11j 批 335：Base58 编解码 4 O 级；B23 11/40）
 - **报告** `docs/l9.5/b23-r11-base58-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r11/`（9 `.man` + README）；新 `miscompile_probes::b23_r11_base58_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→5；T2→50；T3→88；T4→155；T5→3；T6→49；T7→7；T8→57；T9→1（[1,2,3,4]→"2VfUX"；[0,0,1]→"112"；"Hello"→"9Ajdvzr"）。
