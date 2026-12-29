@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-821（B26-R9，GAP-25/GL-11j 批 453：伍德尔/卡伦数 4 O 级；B26 9/40）
+- **报告** `docs/l9.5/b26-r9-woodall-cullen-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r9/`（9 `.man` + README）；新 `miscompile_probes::b26_r9_woodall_cullen_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→23；T2→159；T3→127；T4→255；T5→65；T6→161；T7→129；T8→3；T9→1。
+- **可用**：W(n)=n·2^n−1：W1..W20=1,7,23,63,159,383,895,2047,4607,10239,22527,49151,106495,229375,491519,1048575,2228223,4718591,9961471,20971519；C(n)=n·2^n+1：3,9,25,65,161,385,897,2049,4609,10241,22529,49153,106497,229377,491521,1048577,2228225,4718593,9961473,20971521；mod256：W3=23、W5=159、W6=127、W8=255；C4=65、C5=161、C6=129；素数（试除）：Woodall n≤20 为 n=2,3,6（3 个）；Cullen n≤20 仅 n=1（1 个）。
+- **注意**：仅 n≤20（素数计数至 20）；试除判素非证明；未验证 Woodall/Cullen 素数无穷性猜想；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r524` + MD `批 453`；行数 129 不变；`miscompile_probes` 469→**470/470**；tests 2395→**2396**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~05:50 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/9（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 9/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r9/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r9-woodall-cullen-opt-levels-2026-12-30.md`、B26 台账 R9、P-821、21 §1057。
+
 ## P-820（B26-R8，GAP-25/GL-11j 批 452：卡罗尔/凯尼亚数 4 O 级；B26 8/40）
 - **报告** `docs/l9.5/b26-r8-carol-kynea-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r8/`（9 `.man` + README）；新 `miscompile_probes::b26_r8_carol_kynea_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→223；T2→191；T3→127；T4→255；T5→31；T6→63；T7→127；T8→6；T9→6。

@@ -18130,3 +18130,40 @@ fn b26_r8_carol_kynea_opt_levels() {
         cases.len()
     );
 }
+
+/// B26-R9（B26 第九轮；GAP-25/GL-11j 错编译检测体系化（批 453；伍德尔/卡伦数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b26r9；exit code=返回值低 8 位）：
+/// T1→**23**；T2→**159**；T3→**127**；T4→**255**；T5→**65**；T6→**161**；T7→**129**；T8→**3**；T9→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B26 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b26_r9_woodall_cullen_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b26r9/T1_W3.man", 23),
+        ("b26r9/T2_W5.man", 159),
+        ("b26r9/T3_W6.man", 127),
+        ("b26r9/T4_W8.man", 255),
+        ("b26r9/T5_C4.man", 65),
+        ("b26r9/T6_C5.man", 161),
+        ("b26r9/T7_C6.man", 129),
+        ("b26r9/T8_woodall_primes_20.man", 3),
+        ("b26r9/T9_cullen_primes_20.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：伍德尔/卡伦数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B26_BATCH453_WOODALL_CULLEN cases={} opt_levels=4",
+        cases.len()
+    );
+}
