@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-834（B26-R22，GAP-25/GL-11j 批 466：纸折叠序列 4 O 级；B26 22/40）
+- **报告** `docs/l9.5/b26-r22-paperfolding-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r22/`（9 `.man` + README）；新 `miscompile_probes::b26_r22_paperfolding_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→17；T2→33；T3→52；T4→64；T5→32；T6→51；T7→9；T8→240；T9→0。
+- **可用**：f(1..48)=110110011100100111011000110010011101100111001000；1..32 的 1 计数 17、1..64 33、1..100 52、1..127 64；1..16 为 9；游程 1..63=32、1..100=51；Σn·f(n) 1..32→0、1..64→240；f(10)=1、f(20)=1、f(30)=0、f(50)=1、f(64)=1、f(100)=1、f(127)=0。
+- **注意**：仅 n≤127 的计数/游程/加权和；未验证 paperfolding 的构造或自相似性质；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r537` + MD `批 466`；行数 129 不变；`miscompile_probes` 482→**483/483**；tests 2408→**2409**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~06:46 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/22（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 22/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r22/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r22-paperfolding-opt-levels-2026-12-30.md`、B26 台账 R22、P-834、21 §1070。
+
 ## P-833（B26-R21，GAP-25/GL-11j 批 465：鲁丁–夏皮罗序列 4 O 级；B26 21/40）
 - **报告** `docs/l9.5/b26-r21-rudin-shapiro-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r21/`（9 `.man` + README）；新 `miscompile_probes::b26_r21_rudin_shapiro_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→12；T2→28；T3→44；T4→56；T5→17；T6→52；T7→16；T8→28；T9→206。

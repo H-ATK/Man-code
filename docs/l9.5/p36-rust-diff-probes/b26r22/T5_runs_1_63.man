@@ -1,0 +1,59 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn pf_bit(n: i64) i64 {
+    let mut x: i64 = n
+    while x % 2i64 == 0i64 {
+        x = x / 2i64
+    }
+    if x % 4i64 == 1i64 {
+        return 1i64
+    }
+    return 0i64
+}
+fn pf_count(a: i64, b: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut i: i64 = a
+    while i < b {
+        c = c + pf_bit(i)
+        i = i + 1i64
+    }
+    return c % 256i64
+}
+fn pf_runs(a: i64, b: i64) i64 {
+    let mut r: i64 = 1i64
+    let mut i: i64 = a + 1i64
+    while i < b {
+        if pf_bit(i) != pf_bit(i - 1i64) {
+            r = r + 1i64
+        }
+        i = i + 1i64
+    }
+    return r % 256i64
+}
+fn pf_wsum(a: i64, b: i64) i64 {
+    let mut s: i64 = 0i64
+    let mut i: i64 = a
+    while i < b {
+        s = s + i * pf_bit(i)
+        i = i + 1i64
+    }
+    return s % 256i64
+}
+fn main() i64 {
+    let v1: i64 = pf_count(1i64, 33i64)
+    let v2: i64 = pf_count(1i64, 65i64)
+    let v3: i64 = pf_count(1i64, 101i64)
+    let v4: i64 = pf_count(1i64, 128i64)
+    let v5: i64 = pf_runs(1i64, 64i64)
+    let v6: i64 = pf_runs(1i64, 101i64)
+    let v7: i64 = pf_count(1i64, 17i64)
+    let v8: i64 = pf_wsum(1i64, 65i64)
+    let v9: i64 = pf_bit(127i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v5
+}
