@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-709（B23-R17，GAP-25/GL-11j 批 341：ElGamal 加解密 4 O 级；B23 17/40）
+- **报告** `docs/l9.5/b23-r17-elgamal-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r17/`（9 `.man` + README）；新 `miscompile_probes::b23_r17_elgamal_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→8；T2→10；T3→6；T4→19；T5→6；T6→4；T7→7；T8→1；T9→15（p=23,g=5,x=6,k=3,m=7；第二组 k=5,m=11）。
+- **可用**：`pw(base,e,m)`；`y=pw(g,x,p)`；`c1=pw(g,k,p)`；`s=pw(y,k,p)`；`c2=(m*s)%p`；解密 `s2=pw(c1,x,p)`；`inv=pw(s2,p−2,p)`（费马逆元）；`m'=(c2*inv)%p`；往返比较；第二组 k=5,m=11。
+- **注意**：仅小素数 p=23、固定 x/k/m；无随机源/填充/大数/CCA 安全；教学用；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r412` + MD `批 341`；行数 129 不变；`miscompile_probes` 357→**358/358**；tests 2283→**2284**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~20:35）B21 R1–R40 success（40）；B22 R1–R29 success（29）；B22 R30–R39 in_progress（10）；R40 新 run 待跑；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/17（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 17/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r17/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r17-elgamal-opt-levels-2026-12-29.md`、B23 台账 R17、P-709、21 §945。
+
 ## P-708（B23-R16，GAP-25/GL-11j 批 340：Diffie-Hellman 密钥交换 4 O 级；B23 16/40）
 - **报告** `docs/l9.5/b23-r16-diffie-hellman-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r16/`（9 `.man` + README）；新 `miscompile_probes::b23_r16_diffie_hellman_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→8；T2→19；T3→2；T4→2；T5→1；T6→14；T7→14；T8→11；T9→39（p=23,g=5,a=6,b=15；p=47,g=5,a=7,b=11）。

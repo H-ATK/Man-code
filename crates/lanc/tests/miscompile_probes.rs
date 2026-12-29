@@ -14168,3 +14168,37 @@ fn b23_r16_diffie_hellman_opt_levels() {
         cases.len()
     );
 }
+
+/// B23-R17（B23 第十七轮；GAP-25/GL-11j 错编译检测体系化（批 341；ElGamal 加解密 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r17；exit code=返回值低 8 位）：
+/// T1→**8**；T2→**10**；T3→**6**；T4→**19**；T5→**6**；T6→**4**；T7→**7**；T8→**1**；T9→**15**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r17_elgamal_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r17/T1_y.man", 8),
+        ("b23r17/T2_c1.man", 10),
+        ("b23r17/T3_s.man", 6),
+        ("b23r17/T4_c2.man", 19),
+        ("b23r17/T5_dec_shared.man", 6),
+        ("b23r17/T6_inv.man", 4),
+        ("b23r17/T7_m_dec.man", 7),
+        ("b23r17/T8_roundtrip_ok.man", 1),
+        ("b23r17/T9_c2_second.man", 15),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：ElGamal 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B23_BATCH341_ELGAMAL cases={} opt_levels=4", cases.len());
+}
