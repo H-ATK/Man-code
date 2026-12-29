@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-794（B25-R22，GAP-25/GL-11j 批 426：图灵机 BB(3) 4 O 级；B25 22/40）
+- **报告** `docs/l9.5/b25-r22-turing-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r22/`（9 `.man` + README）；新 `miscompile_probes::b25_r22_turing_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→14；T2→6；T3→1；T4→2；T5→3；T6→4；T7→4；T8→2；T9→4（steps=14、ones=6、终头偏移=2、maxoff=4；ones t1/t3/t4/t6/t10=1/2/3/4/4）。
+- **可用**：3 状态 2 符号 BB(3) 冠军机：A(0→1,R,B；1→1,R,H)、B(0→0,R,C；1→1,R,B)、C(0→1,L,C；1→1,L,A)；表 ws=[1,1,0,1,1,1]、mvs=[1,1,1,1,−1,−1]、nsts=[1,3,2,1,2,0]（idx=st·2+sym）；tape[61] 中心 30；while st≠3 且 steps<1000；记录 steps、ones、头偏移、最大偏移。
+- **注意**：仅单一 BB(3) 冠军机、61 格磁带、1000 步上限；未测 BB(4)/多带/停机判定；不证明 BB 性质；输入写死；exit code 低 8 位（≤14）。
+- **矩阵**：JSON `summary.r497` + MD `批 426`；行数 129 不变；`miscompile_probes` 442→**443/443**；tests 2368→**2369**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R22 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/22（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 22/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r22/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r22-turing-opt-levels-2026-12-30.md`、B25 台账 R22、P-794、21 §1030。
+
 ## P-793（B25-R21，GAP-25/GL-11j 批 425：兰顿蚂蚁 4 O 级；B25 21/40；**大数组字面量编译代价观察**）
 - **报告** `docs/l9.5/b25-r21-ant-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r21/`（9 `.man` + README）；新 `miscompile_probes::b25_r21_ant_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→6；T2→12；T3→20；T4→40；T5→62；T6→118；T7→2；T8→4；T9→6（黑格数 t10=6、t50=12、t100=20、t200=40、t500=62、t1000=118；|dr|200=2、|dc|200=4、|dr|1000=6）。

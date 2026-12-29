@@ -17201,3 +17201,37 @@ fn b25_r21_ant_opt_levels() {
     }
     println!("B25_BATCH425_ANT cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R22（B25 第二十二轮；GAP-25/GL-11j 错编译检测体系化（批 426；图灵机 BB(3) 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r22；exit code=返回值低 8 位）：
+/// T1→**14**；T2→**6**；T3→**1**；T4→**2**；T5→**3**；T6→**4**；T7→**4**；T8→**2**；T9→**4**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r22_turing_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r22/T1_steps.man", 14),
+        ("b25r22/T2_ones_final.man", 6),
+        ("b25r22/T3_ones_t1.man", 1),
+        ("b25r22/T4_ones_t3.man", 2),
+        ("b25r22/T5_ones_t4.man", 3),
+        ("b25r22/T6_ones_t6.man", 4),
+        ("b25r22/T7_ones_t10.man", 4),
+        ("b25r22/T8_final_head_offset.man", 2),
+        ("b25r22/T9_max_head_offset.man", 4),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：图灵机运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH426_TURING cases={} opt_levels=4", cases.len());
+}

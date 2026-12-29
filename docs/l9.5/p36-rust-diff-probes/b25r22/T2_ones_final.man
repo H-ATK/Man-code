@@ -1,0 +1,62 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut tape: [i64; 61] = [0i64; 61]
+    let ws: [i64; 6] = [1i64, 1i64, 0i64, 1i64, 1i64, 1i64]
+    let mvs: [i64; 6] = [1i64, 1i64, 1i64, 1i64, -1i64, -1i64]
+    let nsts: [i64; 6] = [1i64, 3i64, 2i64, 1i64, 2i64, 0i64]
+    let mut head: i64 = 30i64
+    let mut st: i64 = 0i64
+    let mut steps: i64 = 0i64
+    let mut ones: i64 = 0i64
+    let mut maxoff: i64 = 0i64
+    let mut o1: i64 = 0i64
+    let mut o3: i64 = 0i64
+    let mut o4: i64 = 0i64
+    let mut o6: i64 = 0i64
+    let mut o10: i64 = 0i64
+    while st != 3i64 && steps < 1000i64 {
+        let sym: i64 = tape[head as usize]
+        let idx: i64 = st * 2i64 + sym
+        let w: i64 = ws[idx as usize]
+        let mv: i64 = mvs[idx as usize]
+        let ns: i64 = nsts[idx as usize]
+        tape[head as usize] = w
+        if sym == 0i64 && w == 1i64 {
+            ones = ones + 1i64
+        }
+        if sym == 1i64 && w == 0i64 {
+            ones = ones - 1i64
+        }
+        head = head + mv
+        st = ns
+        steps = steps + 1i64
+        let off: i64 = head - 30i64
+        if off > maxoff {
+            maxoff = off
+        }
+        if steps == 1i64 {
+            o1 = ones
+        }
+        if steps == 3i64 {
+            o3 = ones
+        }
+        if steps == 4i64 {
+            o4 = ones
+        }
+        if steps == 6i64 {
+            o6 = ones
+        }
+        if steps == 10i64 {
+            o10 = ones
+        }
+    }
+    let finaloff: i64 = head - 30i64
+    let guard: i64 = steps + ones + o1 + o3 + o4 + o6 + o10 + finaloff + maxoff
+    if guard < 0i64 {
+        return -1i64
+    }
+    return ones
+}
