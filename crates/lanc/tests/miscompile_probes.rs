@@ -12436,3 +12436,37 @@ fn b22_r7_tetris_opt_levels() {
     }
     println!("B22_BATCH291_TETRIS cases={} opt_levels=4", cases.len());
 }
+
+/// B22-R8（B22 第八轮；GAP-25/GL-11j 错编译检测体系化（批 292；化学式摩尔质量 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r8；exit code=返回值低 8 位）：
+/// T1→**18**；T2→**44**；T3→**180**；T4→**58**；T5→**100**；T6→**98**；T7→**16**；T8→**32**；T9→**160**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r8_molar_mass_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r8/T1_h2o.man", 18),
+        ("b22r8/T2_co2.man", 44),
+        ("b22r8/T3_c6h12o6.man", 180),
+        ("b22r8/T4_nacl.man", 58),
+        ("b22r8/T5_caco3.man", 100),
+        ("b22r8/T6_h2so4.man", 98),
+        ("b22r8/T7_ch4.man", 16),
+        ("b22r8/T8_o2.man", 32),
+        ("b22r8/T9_fe2o3.man", 160),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：摩尔质量运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B22_BATCH292_MOLAR_MASS cases={} opt_levels=4", cases.len());
+}

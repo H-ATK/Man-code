@@ -1,0 +1,58 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn mass(f: &str) i64 {
+    let mut t: String = string_from(f)
+    let mut sym: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut n: usize = 0usize
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        sym[n] = ch as i64
+        n = n + 1usize
+    }
+    let mut total: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < n {
+        let c1: i64 = sym[i]
+        let mut c2: i64 = 0i64
+        if i + 1usize < n && sym[i + 1usize] >= 97i64 && sym[i + 1usize] <= 122i64 {
+            c2 = sym[i + 1usize]
+            i = i + 1usize
+        }
+        let mut w: i64 = 0i64
+        if c1 == 72i64 && c2 == 0i64 {
+            w = 1i64
+        } else if c1 == 67i64 && c2 == 0i64 {
+            w = 12i64
+        } else if c1 == 78i64 && c2 == 0i64 {
+            w = 14i64
+        } else if c1 == 79i64 && c2 == 0i64 {
+            w = 16i64
+        } else if c1 == 78i64 && c2 == 97i64 {
+            w = 23i64
+        } else if c1 == 83i64 && c2 == 0i64 {
+            w = 32i64
+        } else if c1 == 67i64 && c2 == 108i64 {
+            w = 35i64
+        } else if c1 == 67i64 && c2 == 97i64 {
+            w = 40i64
+        } else if c1 == 70i64 && c2 == 101i64 {
+            w = 56i64
+        }
+        i = i + 1usize
+        let mut cnt: i64 = 0i64
+        while i < n && sym[i] >= 48i64 && sym[i] <= 57i64 {
+            cnt = cnt * 10i64 + (sym[i] - 48i64)
+            i = i + 1usize
+        }
+        if cnt == 0i64 {
+            cnt = 1i64
+        }
+        total = total + w * cnt
+    }
+    return total
+}
+fn main() i64 {
+    return mass("NaCl")
+}

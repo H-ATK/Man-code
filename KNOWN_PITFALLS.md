@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-660（B22-R8，GAP-25/GL-11j 批 292：化学式摩尔质量 4 O 级；B22 8/40）
+- **报告** `docs/l9.5/b22-r8-molar-mass-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r8/`（9 `.man` + README）；新 `miscompile_probes::b22_r8_molar_mass_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→18；T2→44；T3→180；T4→58；T5→100；T6→98；T7→16；T8→32；T9→160。
+- **可用**：先 `string_remove` 把公式转 `[i64; 16]` 字符码数组；大写+小写双字符符号（Na=78,97；Cl=67,108；Ca=67,97；Fe=70,101）；下标多位 `cnt=cnt*10+(sym[i]-48)`；无下标默认 1。
+- **注意**：元素质量取整（Cl=35 非 35.5）；仅 9 种元素（H/C/N/O/Na/S/Cl/Ca/Fe）；无括号/水合物/电荷；未知元素=0；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r363` + MD `批 292`；行数 129 不变；`miscompile_probes` 308→**309/309**；tests 2234→**2235**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（13:21）R1–R28、R30 success（29）；R29、R31–R39 in_progress（10）；未见 failure；R40 新 run 待跑；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/8（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 8/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r8/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r8-molar-mass-opt-levels-2026-12-29.md`、B22 台账 R8、P-660、21 §896。
+
 ## P-659（B22-R7，GAP-25/GL-11j 批 291：俄罗斯方块 4 O 级；B22 7/40）
 - **报告** `docs/l9.5/b22-r7-tetris-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r7/`（9 `.man` + README）；新 `miscompile_probes::b22_r7_tetris_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→25；T2→35；T3→2；T4→3；T5→3；T6→1；T7→1；T8→8；T9→3。
