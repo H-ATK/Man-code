@@ -1,0 +1,70 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn gray17(n: i64) i64 {
+    return n ^ (n >> 1i64)
+}
+fn igray17(g: i64) i64 {
+    let mut n: i64 = 0i64
+    let mut x: i64 = g
+    while x > 0i64 {
+        n = n ^ x
+        x = x >> 1i64
+    }
+    return n
+}
+fn popc17(x: i64) i64 {
+    let mut v: i64 = x
+    let mut c: i64 = 0i64
+    while v > 0i64 {
+        c = c + (v & 1i64)
+        v = v >> 1i64
+    }
+    return c
+}
+fn gray_run(n: i64, mode: i64) i64 {
+    if mode == 0i64 {
+        return gray17(n) % 256i64
+    }
+    if mode == 1i64 {
+        return igray17(n) % 256i64
+    }
+    if mode == 2i64 {
+        return popc17(gray17(n))
+    }
+    if mode == 3i64 {
+        let mut sm: i64 = 0i64
+        let mut i: i64 = 0i64
+        while i <= n {
+            sm = sm + gray17(i)
+            i = i + 1i64
+        }
+        return sm % 256i64
+    }
+    let mut c: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i <= n {
+        if gray17(i) % 2i64 == 1i64 {
+            c = c + 1i64
+        }
+        i = i + 1i64
+    }
+    return c
+}
+fn main() i64 {
+    let v1: i64 = gray_run(5i64, 0i64)
+    let v2: i64 = gray_run(10i64, 0i64)
+    let v3: i64 = gray_run(20i64, 0i64)
+    let v4: i64 = gray_run(50i64, 0i64)
+    let v5: i64 = gray_run(100i64, 0i64)
+    let v6: i64 = gray_run(255i64, 0i64)
+    let v7: i64 = gray_run(86i64, 1i64)
+    let v8: i64 = gray_run(100i64, 2i64)
+    let v9: i64 = gray_run(15i64, 3i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v1
+}

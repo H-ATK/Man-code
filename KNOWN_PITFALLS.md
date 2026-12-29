@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-829（B26-R17，GAP-25/GL-11j 批 461：格雷码 4 O 级；B26 17/40）
+- **报告** `docs/l9.5/b26-r17-gray-code-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r17/`（9 `.man` + README）；新 `miscompile_probes::b26_r17_gray_code_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→7；T2→15；T3→30；T4→43；T5→86；T6→128；T7→100；T8→4；T9→120。
+- **可用**：g(n)=n^(n>>1)：g(0..15)=0,1,3,2,6,7,5,4,12,13,15,14,10,11,9,8；g5=7、g10=15、g20=30、g50=43、g100=86、g255=128；igray(86)=100；popcount(g(100))=4；Σg(0..15)=120；Σg(0..31)=240、Σg(0..63)=224；g(0..15) 中奇数 8 个；相邻 g(i) 与 g(i+1) 恰 1 位不同（0..15 全成立）。
+- **注意**：仅 n≤255 与 0..15 的相邻位差；未验证 Gray 码的 Hamiltonian 性质/汉明距离定理；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r532` + MD `批 461`；行数 129 不变；`miscompile_probes` 477→**478/478**；tests 2403→**2404**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~06:02 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/17（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 17/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r17/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r17-gray-code-opt-levels-2026-12-30.md`、B26 台账 R17、P-829、21 §1065。
+
 ## P-828（B26-R16，GAP-25/GL-11j 批 460：威佐夫对/贝蒂序列 4 O 级；B26 16/40）
 - **报告** `docs/l9.5/b26-r16-wythoff-beatty-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r16/`（9 `.man` + README）；新 `miscompile_probes::b26_r16_wythoff_beatty_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→16；T2→32；T3→48；T4→80；T5→161；T6→26；T7→52；T8→130；T9→139。
