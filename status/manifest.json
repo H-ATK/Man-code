@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-29T21:42:18+08:00",
+  "updated_at": "2026-12-29T21:45:00+08:00",
   "tests": 2281,
   "commit": "B23-R14（GL-11j 批 338 2-SAT 4 O；miscompile 355/355；tests 2281；B23 14/40；用户指令恢复；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -424,10 +424,9 @@
   },
   "ledger_risk": "B20 ledger rebuilt from git at R40; evidence 8/40 mismatch (R15-R19 actual 131/2166/6/2160/2162=R14 snapshot, rebuilt 2167..2171; R27-R29 actual 131/2178/6/2172/2174=R26 snapshot, rebuilt 2179..2181; intermediate snapshots never committed); original ledger never in git; conditional/unverified; correction appended to B20 ledger/final; tests 2187/miscompile 261/probes 351/clean 0/40 unaffected; B21 double-write; task-184 done",
   "pause": {
-    "state": "STOPPED_AFTER_R15_HANDED_BACK",
-    "since": "2026-12-29T12:00:00+08:00",
-    "user": "用既省token 开发速度又快的方法继续推",
-    "b21": "R15/40 finished; b21 stopped; mainline back to external mainline AI; no dual write; no R16; no B22"
+    "state": "RESUMED_MAINLINE_AUTO",
+    "since": "2026-12-29T21:41:00+08:00",
+    "note": "mainline B23 R14 auto-continue; Lead does not dispatch now"
   },
   "lean_mode": {
     "enabled": false,
@@ -469,5 +468,12 @@
     "rounds_total": 40,
     "owner": "mainline(external;D459/D460)"
   },
-  "ledger_b23": "docs/l9.5/mainline-40-rounds-2026-12-29-b23.md"
+  "ledger_b23": "docs/l9.5/mainline-40-rounds-2026-12-29-b23.md",
+  "handoff_plan": {
+    "user": "2026-12-29 21:41: like last night; after mainline exits Lead dispatches fresh AI for 40 rounds auto-next; checks from 00:00 every 30 min until mainline done",
+    "schedule_id": "schedule-d726b8ac-280d-4cf7-993c-fc9ee935947b",
+    "checks": "00:00-15:30 every 30min (32); target this_session; no checks before 00:00",
+    "action": "if write active: no action; if exited/paused and no active writer: verify final then dispatch fresh DSH subagent (deepseek-official; no paid) for 40 rounds auto-next; repeat"
+  },
+  "d461": "User 21:41: like last night; 00:00-15:30 every 30min checks (schedule-d726b8ac-280d-4cf7-993c-fc9ee935947b; 32 checks; this_session); when mainline exits dispatch fresh AI 40 rounds auto-next; until mainline done new AI takes over; no checks before 00:00; mainline B23 14/40 active; Lead no action now; no paid; no release"
 }
