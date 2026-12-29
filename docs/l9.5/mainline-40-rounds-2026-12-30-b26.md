@@ -86,3 +86,12 @@
 - **CI 查询（~05:50）**：B25 success 39（R1–R39）；R40 queued（run 52620262547；4 job 已 in_progress）；failure 0；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B26 9/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B26-R10+）：批 454+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。
+| B26-R10 | 2026-12-30 | **GAP-25/GL-11j 批 454：哈沙德数 4 O 级**：`b26-r10-harshad-opt-levels-2026-12-30.md`——9 形：33、128、213、198、100、131、210、9、158；矩阵 r525/批 454；`miscompile_probes` **471/471**；tests **2397**；evidence OK（131/2401/6/2395/2397）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~05:50）B25 success 39（R1–R39）；R40 queued（run 52620262547；4 job in_progress）；failure 0；clean 0/10；B26 10/40 | miscompile 471/471；clippy 0；tests 2397；evidence 131/2401/6/2395/2397；borrow 179；矩阵 129；R-12 11/11 | **CI（~05:50）：B25 success 39（R1–R39）；R40 queued（run 52620262547；4 job in_progress）；failure 0**；全量门未跑 | `b26-r10-harshad-opt-levels-2026-12-30.md`；`b26r10/` |
+
+## B26-R10（2026-12-30，B26 第十轮；GAP-25/GL-11j 批 454：哈沙德数 4 O 级）
+- 报告 `b26-r10-harshad-opt-levels-2026-12-30.md`；探针 `b26r10/`（9 `.man` + README）；新 `miscompile_probes::b26_r10_harshad_opt_levels`（9 形：33/128/213/198/100/131/210/9/158；4 O 级，逐次 stderr 空）。
+- 可用：n % digit_sum(n)==0；1..20 中 Harshad：1..10,12,18,20,21,24,27,30,36,40,42；≤100 33 个、≤500 128 个、≤1000 213 个；和 mod256：≤100→198、≤500→100、≤1000→131；≤1000 数位和之和 210；数位和=10 的 9 个；偶数 158 个；每百区间计数 33,26,25,22,22,20,16,18,17,14。
+- 矩阵 JSON r525 + MD 批454；行数 129 不变；`miscompile_probes` 470→**471/471**；tests **2397**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~05:50）**：B25 success 39（R1–R39）；R40 queued（run 52620262547；4 job 已 in_progress）；failure 0；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B26 10/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B26-R11+）：批 455+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。
