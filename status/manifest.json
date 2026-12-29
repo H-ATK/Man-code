@@ -1,8 +1,8 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-30T07:41:05+08:00",
-  "tests": 2425,
-  "commit": "B26-R38（GL-11j 批 482 蒙乔森数与杜德尼数 4 O；miscompile 499/499；tests 2425；B26 38/40；见 git log）",
+  "updated_at": "2026-12-30T07:43:03+08:00",
+  "tests": 2426,
+  "commit": "B26-R39（GL-11j 批 483 普洛尼克数与中心多边形数 4 O；miscompile 500/500；tests 2426；B26 39/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -344,7 +344,7 @@
   "gl04c_design_review": "D392: M1 conditional; v2 task-152; spikes 3; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6; once_is_done/spin_try_lock M2; R7 docs; no closure",
   "gl04c_spec_v2": "D393 task-152 eefb0cbb accepted; M1 spec v2; 3 spikes prerequisite; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6 mandatory; once_is_done/spin_try_lock M2; R7 docs complete; task-147 ready but after B13 current sequence; GL-04c not closed",
   "efi_feasibility": "app-level UEFI boot already exists (tier2_uefi_boots_in_ovmf/tier2_uefi_pe_link); missing kernel loader stub; thin EFI loader S0-S3 candidate; risks 0x200000/identity map/ExitBootServices; not implemented; task-122 pending; physical UEFI ENV/user; no Gate/UEFI completion claim",
-  "evidence_counts": "B26-R38 aligned; totals 131/2429/6/2423/2425 (131 bins); snapshot docs/l9.5/evidence-counts.json",
+  "evidence_counts": "B26-R39 aligned; totals 131/2430/6/2424/2426 (131 bins); snapshot docs/l9.5/evidence-counts.json",
   "gl01_glibc": "D412: Rocky 10.3 current bundle clean VM strict air-gap 62/0/3 PASS (task-168 092760f3; full toolchain pass; doctor 0/0; LLVM found; tar/rpm/D180/rollback; --run ENV crt/gcc; deb untested). Ubuntu 24.04 pass, Fedora 43 pass, Rocky 10.3 pass; Rocky 9.9 overall fail 52/10/3 (glibc 2.34 lacks GLIBC_2.38; lanc/install/rpm/rollback run). lanc=musl static-pie no glibc; full toolchain min glibc >=2.38. Old F-04 33/0/1 kept; current Rocky10 evidence=task-168. D398 minimum-glibc boundary still pending user; not close GL-01/GL-10/Gate-L; no clean; no release",
   "goal": "goal-af1efcc3-b290-45b9-9a58-764f8f148ad8 paused/disarmed rev2 (user: do not watch every round; wait until B17 ends then dispatch new AI); handoff brief ready",
   "b14": {
@@ -362,7 +362,7 @@
     "state": "pause lifted; mainline external running; Lead parallel tasks 170/171/172; old goal paused; no paid"
   },
   "m1_readiness": "S1-S3 conditional pass -> task-147 M1 implementation may start (not proof/acceptance/safety); S1 HIR FnRef; S2 builtin generic/const init/Sync/zero-init+state gate; S3 acq_rel cmpxchg/acquire load/release store/lock cmpxchg retained; payload must atomic acquire/volatile in impl; x86_64 single-core only; SpinLock/Once not implemented; M1 non-contention only; M1 exit unmet; GL-04c not closed",
-  "miscompile_probes": 499,
+  "miscompile_probes": 500,
   "b15": {
     "rounds_done": 40,
     "rounds_committed": 40,
@@ -378,7 +378,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R11/R12/R22 retained; att2 success); tests 2070; miscompile 144/144; P-462 FIXED limited (D434); mainline stopped"
   },
-  "state": "▶ B26 38/40（R38 蒙乔森数与杜德尼数）；tests 2425；miscompile 499/499；探针 238/2142；CI：B25 success 40；B26 success 11；in_progress 14；queued 5；failure 0；clean 0/38；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B26 39/40（R39 普洛尼克数与中心多边形数）；tests 2426；miscompile 500/500；探针 239/2151；CI：B25 success 40；B26 success 11；in_progress 14；queued 5；failure 0；clean 0/39；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "status": "deleted after handoff (D431)"
   },
@@ -484,14 +484,14 @@
     "r40_first": "451 passed / 10 failed (1761s); all 10 clang/lld-link write permission denied on lanc-32256; isolated reruns pass; rerun in progress"
   },
   "b26": {
-    "state": "ACTIVE 38/40 by b25-takeover; R38 b482 Munchausen & Dudeney numbers; tests 2425; miscompile 499/499; probes 238 dirs/2142; matrix r553",
-    "rounds_done": 38,
+    "state": "ACTIVE 39/40 by b25-takeover; R39 b483 Pronic & centered polygonal; tests 2426; miscompile 500/500; probes 239 dirs/2151; matrix r554",
+    "rounds_done": 39,
     "rounds_total": 40,
     "owner": "b25-takeover"
   },
   "d464": "B25 40/40 final b7673852 accepted (tests 2387; miscompile 461/461; probes 200/1800; R40 461/0 1039.31s; R10/R20/R30 not run; CI 39 success/R40 queued; clean 0/40; not clean); B26 R1 started (tests 2388; miscompile 462/462; r516); auto-continue; no paid; no release",
   "ledger_b26": "docs/l9.5/mainline-40-rounds-2026-12-30-b26.md",
   "takeover": {
-    "progress": "B26 38/40 at 2026-12-30"
+    "progress": "B26 39/40 at 2026-12-30"
   }
 }

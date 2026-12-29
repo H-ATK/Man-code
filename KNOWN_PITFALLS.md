@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-851（B26-R39，GAP-25/GL-11j 批 483：普洛尼克/中心多边形数 4 O 级；B26 39/40）
+- **报告** `docs/l9.5/b26-r39-pronic-centered-polygonal-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r39/`（9 `.man` + README）；新 `miscompile_probes::b26_r39_pronic_centered_polygonal_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→32；T2→160；T3→124；T4→18；T5→109；T6→16；T7→176；T8→14；T9→13。
+- **可用**：普洛尼克数 n(n+1)：0,2,6,12,20,30,42,56,72,90,110,132,156,182,210,240,272,306,342,380,420…（第 20 个 380→mod256=124、第 30 个 870）；≤1000 共 32 个、和 160；中心三角 1,4,10,19,31,46,64,85,109,136…（≤500 18 个、和 109）；中心正方 1,5,13,25,41,61,85,113,145,181…（≤500 16 个、和 176）；中心五边 1,6,16,31,51,76,106,141,181,226…（≤500 14 个、和 241）；中心六边 1,7,19,37,61,91,127,169,217,271…（≤500 13 个、和 149）。
+- **注意**：仅 ≤1000 的计数/和/顺序；未验证中心多边形数的多边形解释；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r554` + MD `批 483`；行数 129 不变；`miscompile_probes` 499→**500/500**；tests 2425→**2426**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~07:10）**：B25 success 40（R1–R40 全绿）；B26 success 11（R1–R10、R12）；in_progress 14（R11、R13–R25；windows-latest 多挂起）；queued 5（R26–R30）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/39（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 39/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r39/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r39-pronic-centered-polygonal-opt-levels-2026-12-30.md`、B26 台账 R39、P-851、21 §1087。
+
 ## P-850（B26-R38，GAP-25/GL-11j 批 482：蒙乔森/杜德尼数 4 O 级；B26 38/40）
 - **报告** `docs/l9.5/b26-r38-munchausen-dudeney-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r38/`（9 `.man` + README）；新 `miscompile_probes::b26_r38_munchausen_dudeney_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→2；T2→107；T3→108；T4→6；T5→49；T6→200；T7→168；T8→227；T9→133。

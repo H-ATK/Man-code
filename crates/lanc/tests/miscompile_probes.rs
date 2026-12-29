@@ -19183,3 +19183,40 @@ fn b26_r38_munchausen_dudeney_opt_levels() {
         cases.len()
     );
 }
+
+/// B26-R39（B26 第三十九轮；GAP-25/GL-11j 错编译检测体系化（批 483；普洛尼克/中心多边形数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b26r39；exit code=返回值低 8 位）：
+/// T1→**32**；T2→**160**；T3→**124**；T4→**18**；T5→**109**；T6→**16**；T7→**176**；T8→**14**；T9→**13**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B26 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b26_r39_pronic_centered_polygonal_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b26r39/T1_pronic_cnt_1000.man", 32),
+        ("b26r39/T2_pronic_sum_1000.man", 160),
+        ("b26r39/T3_pronic_20th.man", 124),
+        ("b26r39/T4_ctri_cnt_500.man", 18),
+        ("b26r39/T5_ctri_sum_500.man", 109),
+        ("b26r39/T6_csq_cnt_500.man", 16),
+        ("b26r39/T7_csq_sum_500.man", 176),
+        ("b26r39/T8_cpen_cnt_500.man", 14),
+        ("b26r39/T9_chex_cnt_500.man", 13),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：普洛尼克/中心多边形数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B26_BATCH483_PRONIC_CENTERED cases={} opt_levels=4",
+        cases.len()
+    );
+}
