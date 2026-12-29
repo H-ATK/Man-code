@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-806（B25-R34，GAP-25/GL-11j 批 438：大施罗德数 4 O 级；B25 34/40）
+- **报告** `docs/l9.5/b25-r34-schroder-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r34/`（9 `.man` + README）；新 `miscompile_probes::b25_r34_schroder_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空；394→138、1806→14、8558→110、41586→114、206098→18、1296281→153）**：T1→6；T2→22；T3→90；T4→138；T5→14；T6→110；T7→114；T8→18；T9→153（S2=6、S3=22、S4=90、S5=394→138、S6=1806→14、S7=8558→110、S8=41586→114、S9=206098→18；ΣS0..10=1296281→153）。
+- **可用**：`schroder(n)`：n=0→1、n=1→2；a=1(S0)、b=2(S1)；k=2..n：c=(3(2k−1)b−(k−2)a)/(k+1)；a=b；b=c；返回 b；序列 S0..S12 = 1,2,6,22,90,394,1806,8558,41586,206098,1037718,5293446,27297738；mod256：S5=138、S6=14、S7=110、S8=114、S9=18、S10=150、S11=134、S12=202；ΣS0..10=1296281→153。
+- **注意**：仅 n≤12 与 Σ0..10；整数精确递推（除法整除）；未测小施罗德/组合定义/大 n；不证明递推；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r509` + MD `批 438`；行数 129 不变；`miscompile_probes` 454→**455/455**；tests 2380→**2381**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R34 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/34（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 34/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r34/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r34-schroder-opt-levels-2026-12-30.md`、B25 台账 R34、P-806、21 §1042。
+
 ## P-805（B25-R33，GAP-25/GL-11j 批 437：莫茨金数 4 O 级；B25 33/40）
 - **报告** `docs/l9.5/b25-r33-motzkin-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r33/`（9 `.man` + README）；新 `miscompile_probes::b25_r33_motzkin_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空；323→67、835→67、2188→140、5798→166、15511→151、24871→39）**：T1→9；T2→51；T3→127；T4→67；T5→67；T6→140；T7→166；T8→151；T9→39（M4=9、M6=51、M7=127、M8=323→67、M9=835→67、M10=2188→140、M11=5798→166、M12=15511→151；ΣM0..12=24871→39）。

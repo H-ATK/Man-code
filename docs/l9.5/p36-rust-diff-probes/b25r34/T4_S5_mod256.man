@@ -1,0 +1,41 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn schroder(n: i64) i64 {
+    if n == 0i64 {
+        return 1i64
+    }
+    if n == 1i64 {
+        return 2i64
+    }
+    let mut a: i64 = 1i64
+    let mut b: i64 = 2i64
+    let mut k: i64 = 2i64
+    while k <= n {
+        let c: i64 = (3i64 * (2i64 * k - 1i64) * b - (k - 2i64) * a) / (k + 1i64)
+        a = b
+        b = c
+        k = k + 1i64
+    }
+    return b
+}
+fn main() i64 {
+    let mut sm: i64 = 0i64
+    let mut t: i64 = 0i64
+    while t <= 10i64 {
+        sm = sm + schroder(t)
+        t = t + 1i64
+    }
+    let smm: i64 = sm % 256i64
+    let s5: i64 = schroder(5i64) % 256i64
+    let s6: i64 = schroder(6i64) % 256i64
+    let s7: i64 = schroder(7i64) % 256i64
+    let s8: i64 = schroder(8i64) % 256i64
+    let s9: i64 = schroder(9i64) % 256i64
+    let guard: i64 = smm + s5 + s6 + s7 + s8 + s9 + schroder(2i64) + schroder(3i64) + schroder(4i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return s5
+}
