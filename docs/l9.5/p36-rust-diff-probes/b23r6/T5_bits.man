@@ -1,0 +1,27 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let b: [i64; 44] = [82i64, 73i64, 70i64, 70i64, 12i64, 4i64, 0i64, 0i64, 87i64, 65i64, 86i64, 69i64, 102i64, 109i64, 116i64, 32i64, 16i64, 0i64, 0i64, 0i64, 1i64, 0i64, 1i64, 0i64, 64i64, 31i64, 0i64, 0i64, 128i64, 62i64, 0i64, 0i64, 2i64, 0i64, 16i64, 0i64, 100i64, 97i64, 116i64, 97i64, 232i64, 3i64, 0i64, 0i64]
+    let mut riff: i64 = 0i64
+    if b[0usize] == 82i64 && b[1usize] == 73i64 && b[2usize] == 70i64 && b[3usize] == 70i64 {
+        riff = 1i64
+    }
+    let fmt: i64 = b[20usize] + 256i64 * b[21usize]
+    let ch: i64 = b[22usize] + 256i64 * b[23usize]
+    let sr: i64 = b[24usize] + 256i64 * b[25usize] + 65536i64 * b[26usize]
+    let br: i64 = b[28usize] + 256i64 * b[29usize] + 65536i64 * b[30usize]
+    let ba: i64 = b[32usize] + 256i64 * b[33usize]
+    let bits: i64 = b[34usize] + 256i64 * b[35usize]
+    let ds: i64 = b[40usize] + 256i64 * b[41usize] + 65536i64 * b[42usize]
+    let sr100: i64 = sr / 100i64
+    let br100: i64 = br / 100i64
+    let ds10: i64 = ds / 10i64
+    let dur: i64 = ds * 1000i64 / br
+    let guard: i64 = riff + fmt + ch + sr + br + ba + bits + ds + sr100 + br100 + ds10 + dur
+    if guard < 0i64 {
+        return -1i64
+    }
+    return bits
+}

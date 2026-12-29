@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-698（B23-R6，GAP-25/GL-11j 批 330：WAV/RIFF 头解析 4 O 级；B23 6/40）
+- **报告** `docs/l9.5/b23-r6-wav-header-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r6/`（9 `.man` + README）；新 `miscompile_probes::b23_r6_wav_header_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→1；T3→1；T4→80；T5→16；T6→2；T7→160；T8→100；T9→62（44 字节 PCM 头：8000Hz/1ch/16bit/16000B/s/data 1000）。
+- **可用**：44 字节头 `b[44]`；LE 读 `b[i]+256*b[i+1]+65536*b[i+2]`；字段偏移：format 20、channels 22、sampleRate 24、byteRate 28、blockAlign 32、bits 34、dataSize 40；`&&` 多条件判 `RIFF` 魔数；时长 `ds*1000/br`。
+- **注意**：仅固定 44 字节 PCM 头示例，不含扩展 fmt/多 chunk/实际采样数据；无文件 IO（字节硬编码）；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r401` + MD `批 330`；行数 129 不变；`miscompile_probes` 346→**347/347**；tests 2272→**2273**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~20:35）B21 R1–R40 success（40）；B22 R1–R29 success（29）；B22 R30–R39 in_progress（10）；R40 新 run 待跑；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/6（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 6/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r6/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r6-wav-header-opt-levels-2026-12-29.md`、B23 台账 R6、P-698、21 §934。
+
 ## P-697（B23-R5，GAP-25/GL-11j 批 329：伙伴系统 allocator 4 O 级；B23 5/40）
 - **报告** `docs/l9.5/b23-r5-buddy-allocator-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r5/`（9 `.man` + README）；新 `miscompile_probes::b23_r5_buddy_allocator_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→5；T2→3；T3→2；T4→0；T5→4；T6→8；T7→0；T8→0；T9→0（16 块 order 4；12 步）。

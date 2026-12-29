@@ -13779,3 +13779,37 @@ fn b23_r5_buddy_allocator_opt_levels() {
         cases.len()
     );
 }
+
+/// B23-R6（B23 第六轮；GAP-25/GL-11j 错编译检测体系化（批 330；WAV/RIFF 头解析 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r6；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**1**；T3→**1**；T4→**80**；T5→**16**；T6→**2**；T7→**160**；T8→**100**；T9→**62**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r6_wav_header_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r6/T1_riff_ok.man", 1),
+        ("b23r6/T2_format.man", 1),
+        ("b23r6/T3_channels.man", 1),
+        ("b23r6/T4_sample_rate_div100.man", 80),
+        ("b23r6/T5_bits.man", 16),
+        ("b23r6/T6_block_align.man", 2),
+        ("b23r6/T7_byte_rate_div100.man", 160),
+        ("b23r6/T8_data_size_div10.man", 100),
+        ("b23r6/T9_duration_ms.man", 62),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：WAV 头解析运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B23_BATCH330_WAV_HEADER cases={} opt_levels=4", cases.len());
+}

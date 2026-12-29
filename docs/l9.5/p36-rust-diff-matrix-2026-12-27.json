@@ -1690,6 +1690,10 @@
     "r400": [
       "**B23-R5（R400；GAP-25/GL-11j 批 329：伙伴系统 allocator（free list/分裂/合并/伙伴地址））**：T1→**5**；T2→**3**；T3→**2**；T4→**0**；T5→**4**；T6→**8**；T7→**0**；T8→**0**；T9→**0**（9 形×4 O 级、stderr 空）；记录：fl[5×8]+fc[5] 平铺 free list、alloc 分裂、buddy=a^2^o 合并/停止（go=0）可用",
       "新 `miscompile_probes::b23_r5_buddy_allocator_opt_levels`；`miscompile_probes` 345→**346/346**；探针 `b23r5/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2271→**2272**；矩阵 129 行不变"
+    ],
+    "r401": [
+      "**B23-R6（R401；GAP-25/GL-11j 批 330：WAV/RIFF 音频头解析（LE 读 16/32/44 字节/字段/时长））**：T1→**1**；T2→**1**；T3→**1**；T4→**80**；T5→**16**；T6→**2**；T7→**160**；T8→**100**；T9→**62**（9 形×4 O 级、stderr 空）；记录：44 字节头 b[44]、LE 读 b[i]+256*b[i+1]+65536*b[i+2]、字段偏移、&& 魔数、时长 ds*1000/br 可用",
+      "新 `miscompile_probes::b23_r6_wav_header_opt_levels`；`miscompile_probes` 346→**347/347**；探针 `b23r6/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2272→**2273**；矩阵 129 行不变"
     ]
   },
   "rows": [
