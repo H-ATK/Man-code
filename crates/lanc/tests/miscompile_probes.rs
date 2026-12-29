@@ -13316,3 +13316,37 @@ fn b22_r32_gini_split_opt_levels() {
     }
     println!("B22_BATCH316_GINI_SPLIT cases={} opt_levels=4", cases.len());
 }
+
+/// B22-R33（B22 第三十三轮；GAP-25/GL-11j 错编译检测体系化（批 317；RC4 密钥流 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r33；exit code=返回值低 8 位）：
+/// T1→**235**；T2→**159**；T3→**119**；T4→**129**；T5→**183**；T6→**52**；T7→**202**；T8→**114**；T9→**167**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r33_rc4_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r33/T1_ks0.man", 235),
+        ("b22r33/T2_ks1.man", 159),
+        ("b22r33/T3_ks2.man", 119),
+        ("b22r33/T4_ks3.man", 129),
+        ("b22r33/T5_ks4.man", 183),
+        ("b22r33/T6_ks5.man", 52),
+        ("b22r33/T7_ks6.man", 202),
+        ("b22r33/T8_ks7.man", 114),
+        ("b22r33/T9_ks8.man", 167),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：RC4 密钥流运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B22_BATCH317_RC4 cases={} opt_levels=4", cases.len());
+}

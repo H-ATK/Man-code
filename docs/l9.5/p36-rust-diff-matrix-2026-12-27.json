@@ -1638,6 +1638,10 @@
     "r387": [
       "**B22-R32（R387；GAP-25/GL-11j 批 316：决策树 Gini 不纯度与分裂增益（加权 Gini/gain/增益比/argmax））**：T1→**48**；T2→**32**；T3→**48**；T4→**50**；T5→**48**；T6→**32**；T7→**0**；T8→**16**；T9→**33**（9 形×4 O 级、stderr 空）；记录：gini（×100 截断）、weighted、gain、gain ratio 可用",
       "新 `miscompile_probes::b22_r32_gini_split_opt_levels`；`miscompile_probes` 332→**333/333**；探针 `b22r32/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2258→**2259**；矩阵 129 行不变"
+    ],
+    "r388": [
+      "**B22-R33（R388；GAP-25/GL-11j 批 317：RC4 流密码（KSA 密钥调度/PRGA 伪随机生成/密钥流字节））**：T1→**235**；T2→**159**；T3→**119**；T4→**129**；T5→**183**；T6→**52**；T7→**202**；T8→**114**；T9→**167**（9 形×4 O 级、stderr 空）；记录：[0i64;256] 重复数组、KSA/PRGA/swap 可用；key \"Key\" 前 9 字节与 Python/测试向量一致",
+      "新 `miscompile_probes::b22_r33_rc4_opt_levels`；`miscompile_probes` 333→**334/334**；探针 `b22r33/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2259→**2260**；矩阵 129 行不变"
     ]
   },
   "rows": [

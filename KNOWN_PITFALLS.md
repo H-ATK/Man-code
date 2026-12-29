@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-685（B22-R33，GAP-25/GL-11j 批 317：RC4 密钥流 4 O 级；B22 33/40）
+- **报告** `docs/l9.5/b22-r33-rc4-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r33/`（9 `.man` + README）；新 `miscompile_probes::b22_r33_rc4_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→235；T2→159；T3→119；T4→129；T5→183；T6→52；T7→202；T8→114；T9→167（key "Key"=75,101,121；与 Python 参照/已知测试向量 EB 9F 77 81 B7 34 CA 72 A7 一致）。
+- **可用**：`[0i64; 256]` 重复数组字面量（256 长度）；S 初始 0..255；KSA `j=(j+S[i]+key[i%3])%256`；PRGA `ii=(ii+1)%256`、`jj=(jj+S[ii])%256`、swap、`K=S[(S[ii]+S[jj])%256]`。
+- **注意**：仅密钥流前 9 字节（未做明文 XOR/解密）；固定 key "Key"；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r388` + MD `批 317`；行数 129 不变；`miscompile_probes` 333→**334/334**；tests 2259→**2260**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（~19:47）R1–R40 success（40）；B22 R1–R14 success（14）；B22 R15–R27 in_progress（13）；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/33（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 33/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r33/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r33-rc4-opt-levels-2026-12-29.md`、B22 台账 R33、P-685、21 §921。
+
 ## P-684（B22-R32，GAP-25/GL-11j 批 316：Gini 不纯度与分裂增益 4 O 级；B22 32/40）
 - **报告** `docs/l9.5/b22-r32-gini-split-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r32/`（9 `.man` + README）；新 `miscompile_probes::b22_r32_gini_split_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→48；T2→32；T3→48；T4→50；T5→48；T6→32；T7→0；T8→16；T9→33。
