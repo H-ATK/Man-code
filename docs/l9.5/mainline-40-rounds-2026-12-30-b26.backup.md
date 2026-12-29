@@ -359,3 +359,20 @@
 - **CI 查询（~07:10）**：B25 success 40（R1–R40 全绿）；B26 success 11（R1–R10、R12）；in_progress 14（R11、R13–R25；windows-latest 多挂起）；queued 5（R26–R30）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B26 39/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B26-R40+）：批 484+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。
+| B26-R40 | 2026-12-30 | **GAP-25/GL-11j 批 484：佩尔–卢卡斯数 4 O 级（B26 收口轮）**：`b26-r40-pell-lucas-opt-levels-2026-12-30.md`——9 形：82、222、130、226、70、110、178、190、218；矩阵 r555/批 484；`miscompile_probes` **501/501**；tests **2427**；evidence OK（131/2431/6/2425/2427）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~07:10）B25 success 40；B26 success 11（R1–R10、R12）；in_progress 14（R11、R13–R25，windows-latest 挂起）；queued 5（R26–R30）；failure 0；clean 0/40；B26 40/40 | miscompile 501/501；clippy 0；tests 2427；evidence 131/2431/6/2425/2427；borrow 179；矩阵 129；R-12 11/11 | **CI（~07:10）：B25 success 40；B26 success 11；in_progress 14（R11、R13–R25）；queued 5（R26–R30）；failure 0**；全量门未跑 | `b26-r40-pell-lucas-opt-levels-2026-12-30.md`；`b26r40/`；终稿 `b26-final-2026-12-30.md` |
+
+## B26-R40（2026-12-30，B26 第四十轮；GAP-25/GL-11j 批 484：佩尔–卢卡斯数 4 O 级（B26 收口轮））
+- 报告 `b26-r40-pell-lucas-opt-levels-2026-12-30.md`；探针 `b26r40/`（9 `.man` + README）；新 `miscompile_probes::b26_r40_pell_lucas_opt_levels`（9 形：82/222/130/226/70/110/178/190/218；4 O 级，逐次 stderr 空）。
+- 可用：Q0=Q1=2；Q(n)=2Q(n−1)+Q(n−2)；Q0..Q20=2,2,6,14,34,82,198,478,1154,2786,6726,16238,39202,94642,228486,551614,1331714,3215042,7761798,18738638,45239074；mod256：Q0=2、Q1=2、Q2=6、Q3=14、Q4=34、Q5=82、Q6=198、Q7=222、Q8=130、Q9=226、Q10=70、Q11=110、Q12=34、Q13=178、Q14=134、Q15=190、Q16=2、Q17=194、Q18=134、Q19=206、Q20=34；Q25→162、Q30→6；ΣQ0..10=218、ΣQ0..15=96；Q(0..20) 全偶（0 个奇数）。
+- 矩阵 JSON r555 + MD 批484；行数 129 不变；`miscompile_probes` 500→**501/501**；tests **2427**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~07:10）**：B25 success 40（R1–R40 全绿）；B26 success 11（R1–R10、R12）；in_progress 14（R11、R13–R25；windows-latest 多挂起）；queued 5（R26–R30）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B26 40/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B26-R41+）：批 485+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。
+- **B26 收口轮**：R40（批 484）为 B26 第 40 轮；B26 = 40/40（R1–R40；b25-takeover 连续）；终稿 `b26-final-2026-12-30.md`；R10 471/0、R20 481/0、R30 491/0 已跑，R40 全量 checkpoint 见报告；不停，下一步自动开 B27 R1（批 485；矩阵 r556）。
+
+## B26 收口（2026-12-30；B26 40/40；b25-takeover 连续）
+- B26 = **40/40**（R1–R40；批 445–484；矩阵 r516–r555）；终稿 `docs/l9.5/b26-final-2026-12-30.md`；R40 = 批 484 佩尔–卢卡斯数；B26 R1–R40 全部由 b25-takeover 完成（D462）。
+- 计数：tests 2387→**2427**（+40）；`miscompile_probes` 461→**501/501**（+40）；探针 200→**240 目录 / 2160 `.man`**（+40/+360）；矩阵 r515→**r555**；P-812→**P-852**；21 §1048→**§1088**；evidence 131/2432/6/2426/2427。
+- 全量 checkpoint：R10 471/0（1039.45s）；R20 481/0（1058.43s）；R30 491/0（1096.21s）；R40 501/0（见 R40 报告/21）。
+- **clean 0/40**（锁旧全量门未跑）；不称 clean；IR-83 OPEN；GL-04c 未关闭；Gate-L NOT_PASSED；1.0 未完成；无新 IR/P0；不发布/P0 不 waiver/L2；无付费。
+- 下一步（不停）：**B27 R1（批 485；矩阵 r556）** 自动续；B27 40/40 后自动开 B28…；每 40/40 报 Lead ≤12 行并继续。

@@ -1,0 +1,51 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn pl_run(n: i64, mode: i64) i64 {
+    let mut q: [i64; 40] = [0i64; 40]
+    q[0] = 2i64
+    q[1] = 2i64
+    let mut i: i64 = 2i64
+    while i <= n {
+        q[i as usize] = 2i64 * q[(i - 1i64) as usize] + q[(i - 2i64) as usize]
+        i = i + 1i64
+    }
+    if mode == 0i64 {
+        return q[n as usize] % 256i64
+    }
+    if mode == 1i64 {
+        let mut sm: i64 = 0i64
+        let mut t: i64 = 0i64
+        while t <= n {
+            sm = sm + q[t as usize]
+            t = t + 1i64
+        }
+        return sm % 256i64
+    }
+    let mut c: i64 = 0i64
+    let mut t: i64 = 0i64
+    while t <= n {
+        if q[t as usize] % 2i64 == 1i64 {
+            c = c + 1i64
+        }
+        t = t + 1i64
+    }
+    return c % 256i64
+}
+fn main() i64 {
+    let v1: i64 = pl_run(5i64, 0i64)
+    let v2: i64 = pl_run(7i64, 0i64)
+    let v3: i64 = pl_run(8i64, 0i64)
+    let v4: i64 = pl_run(9i64, 0i64)
+    let v5: i64 = pl_run(10i64, 0i64)
+    let v6: i64 = pl_run(11i64, 0i64)
+    let v7: i64 = pl_run(13i64, 0i64)
+    let v8: i64 = pl_run(15i64, 0i64)
+    let v9: i64 = pl_run(10i64, 1i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v5
+}

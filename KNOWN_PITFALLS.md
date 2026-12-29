@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-852（B26-R40，GAP-25/GL-11j 批 484：佩尔–卢卡斯数 4 O 级（B26 收口轮）；B26 40/40）
+- **报告** `docs/l9.5/b26-r40-pell-lucas-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r40/`（9 `.man` + README）；新 `miscompile_probes::b26_r40_pell_lucas_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→82；T2→222；T3→130；T4→226；T5→70；T6→110；T7→178；T8→190；T9→218。
+- **可用**：Q0=Q1=2；Q(n)=2Q(n−1)+Q(n−2)；Q0..Q20=2,2,6,14,34,82,198,478,1154,2786,6726,16238,39202,94642,228486,551614,1331714,3215042,7761798,18738638,45239074；mod256：Q0=2、Q1=2、Q2=6、Q3=14、Q4=34、Q5=82、Q6=198、Q7=222、Q8=130、Q9=226、Q10=70、Q11=110、Q12=34、Q13=178、Q14=134、Q15=190、Q16=2、Q17=194、Q18=134、Q19=206、Q20=34；Q25→162、Q30→6；ΣQ0..10=218、ΣQ0..15=96；Q(0..20) 全偶（0 个奇数）。
+- **注意**：仅 n≤30 的项/和/奇偶；未验证 Pell–Lucas 的恒等式（Q(n)=P(n)+P(n−1) 等）；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r555` + MD `批 484`；行数 129 不变；`miscompile_probes` 500→**501/501**；tests 2426→**2427**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~07:10）**：B25 success 40（R1–R40 全绿）；B26 success 11（R1–R10、R12）；in_progress 14（R11、R13–R25；windows-latest 多挂起）；queued 5（R26–R30）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/40（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 40/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r40/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r40-pell-lucas-opt-levels-2026-12-30.md`、B26 台账 R40、P-852、21 §1088。
+
 ## P-851（B26-R39，GAP-25/GL-11j 批 483：普洛尼克/中心多边形数 4 O 级；B26 39/40）
 - **报告** `docs/l9.5/b26-r39-pronic-centered-polygonal-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r39/`（9 `.man` + README）；新 `miscompile_probes::b26_r39_pronic_centered_polygonal_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→32；T2→160；T3→124；T4→18；T5→109；T6→16；T7→176；T8→14；T9→13。

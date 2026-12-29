@@ -19220,3 +19220,37 @@ fn b26_r39_pronic_centered_polygonal_opt_levels() {
         cases.len()
     );
 }
+
+/// B26-R40（B26 第四十轮；GAP-25/GL-11j 错编译检测体系化（批 484；佩尔–卢卡斯数 4 O 级（B26 收口轮）））：
+/// 9 形状×4 O 级。stderr 空（归档 b26r40；exit code=返回值低 8 位）：
+/// T1→**82**；T2→**222**；T3→**130**；T4→**226**；T5→**70**；T6→**110**；T7→**178**；T8→**190**；T9→**218**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B26 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b26_r40_pell_lucas_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b26r40/T1_Q5.man", 82),
+        ("b26r40/T2_Q7_mod.man", 222),
+        ("b26r40/T3_Q8_mod.man", 130),
+        ("b26r40/T4_Q9_mod.man", 226),
+        ("b26r40/T5_Q10_mod.man", 70),
+        ("b26r40/T6_Q11_mod.man", 110),
+        ("b26r40/T7_Q13_mod.man", 178),
+        ("b26r40/T8_Q15_mod.man", 190),
+        ("b26r40/T9_sum_0_10.man", 218),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：佩尔–卢卡斯数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B26_BATCH484_PELL_LUCAS cases={} opt_levels=4", cases.len());
+}
