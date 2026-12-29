@@ -1,0 +1,58 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn fact(k: i64) i64 {
+    let mut r: i64 = 1i64
+    let mut i: i64 = 2i64
+    while i <= k {
+        r = r * i
+        i = i + 1i64
+    }
+    return r
+}
+fn top_k(n: i64) i64 {
+    let mut k: i64 = 1i64
+    while fact(k + 1i64) <= n {
+        k = k + 1i64
+    }
+    return k
+}
+fn fsum(n: i64) i64 {
+    let mut rem: i64 = n
+    let mut k: i64 = top_k(n)
+    let mut s: i64 = 0i64
+    while k >= 1i64 {
+        let f: i64 = fact(k)
+        s = s + rem / f
+        rem = rem % f
+        k = k - 1i64
+    }
+    return s
+}
+fn ftop(n: i64) i64 {
+    let k: i64 = top_k(n)
+    return n / fact(k)
+}
+fn fmax(n: i64) i64 {
+    let mut rem: i64 = n
+    let mut k: i64 = top_k(n)
+    let mut mx: i64 = 0i64
+    while k >= 1i64 {
+        let f: i64 = fact(k)
+        let dd: i64 = rem / f
+        if dd > mx {
+            mx = dd
+        }
+        rem = rem % f
+        k = k - 1i64
+    }
+    return mx
+}
+fn main() i64 {
+    let guard: i64 = fsum(10i64) + fsum(23i64) + fsum(100i64) + fsum(463i64) + fsum(1000i64) + fsum(2024i64) + top_k(463i64) + ftop(463i64) + fmax(2024i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return fsum(100i64)
+}

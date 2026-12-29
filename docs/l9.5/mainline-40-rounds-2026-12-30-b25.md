@@ -153,3 +153,12 @@
 - CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B25 16/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B25-R17+）：批 421+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
+| B25-R17 | 2026-12-30 | **GAP-25/GL-11j 批 421：阶乘进制（factoradic）4 O 级**：`b25-r17-factoradic-opt-levels-2026-12-30.md`——9 形：3、6、6、9、8、12、5、3、4；矩阵 r492/批 421；`miscompile_probes` **438/438**；tests **2364**；evidence OK（131/2368/6/2362/2364）；行 129 不变；clippy 0；contract-bi PASS；CI 里程碑（~01:40）B24 success 18；failure 2（R6/R7 设置步，保留不 rerun）；in_progress 15；queued 5；clean 0/17；B25 17/40 | miscompile 438/438；clippy 0；tests 2364；evidence 131/2368/6/2362/2364；borrow 179；矩阵 129；R-12 11/11 | **CI（~01:40）：B24 success 18；failure 2（R6/R7 设置步，非测试断言）；in_progress 15；queued 5**；全量门未跑 | `b25-r17-factoradic-opt-levels-2026-12-30.md`；`b25r17/` |
+
+## B25-R17（2026-12-30，B25 第十七轮；GAP-25/GL-11j 批 421：阶乘进制 4 O 级）
+- 报告 `b25-r17-factoradic-opt-levels-2026-12-30.md`；探针 `b25r17/`（9 `.man` + README）；新 `miscompile_probes::b25_r17_factoradic_opt_levels`（9 形：3/6/6/9/8/12/5/3/4；4 O 级 stderr 空）。
+- 可用：fact(k)；top_k(n)；fsum/ftop/fmax；10=[1,2,0]、23=[3,2,1]、100=[4,0,2,0]、463=[3,4,1,0,1]、720=[1,0,0,0,0,0]、1000=[1,2,1,2,2,0]、2024=[2,4,4,1,1,0]、40320=[1,0×7]；Σ位=3/6/6/9/8/12；位数(463)=5；首位(463)=3；最大位(2024)=4。
+- 矩阵 JSON r492 + MD 批421；行数 129 不变；`miscompile_probes` 437→**438/438**；tests **2364**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B25 17/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B25-R18+）：批 422+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。

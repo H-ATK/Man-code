@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-789（B25-R17，GAP-25/GL-11j 批 421：阶乘进制 4 O 级；B25 17/40）
+- **报告** `docs/l9.5/b25-r17-factoradic-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r17/`（9 `.man` + README）；新 `miscompile_probes::b25_r17_factoradic_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→6；T3→6；T4→9；T5→8；T6→12；T7→5；T8→3；T9→4（Σ位：10→3、23→6、100→6、463→9、1000→8、2024→12；位数(463)=5；首位(463)=3；最大位(2024)=4）。
+- **可用**：fact(k) 阶乘；top_k(n)（k=1 起 while (k+1)!≤n k++）；fsum（逐位 d=rem/k!、rem%=k!）；ftop（n/top_k!）；fmax；表示：10=[1,2,0]、23=[3,2,1]、100=[4,0,2,0]、463=[3,4,1,0,1]、720=[1,0,0,0,0,0]、1000=[1,2,1,2,2,0]、2024=[2,4,4,1,1,0]、40320=[1,0×7]。
+- **注意**：仅所列 n≤40320；未测大 n/逆转换/排列 rank（Lehmer 码）；不证明唯一性；输入写死；exit code 低 8 位（≤12）。
+- **矩阵**：JSON `summary.r492` + MD `批 421`；行数 129 不变；`miscompile_probes` 437→**438/438**；tests 2363→**2364**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R17 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/17（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 17/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r17/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r17-factoradic-opt-levels-2026-12-30.md`、B25 台账 R17、P-789、21 §1025。
+
 ## P-788（B25-R16，GAP-25/GL-11j 批 420：埃及分数贪心分解 4 O 级；B25 16/40）
 - **报告** `docs/l9.5/b25-r16-egyptian-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r16/`（9 `.man` + README）；新 `miscompile_probes::b25_r16_egyptian_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空；468 mod 256=212、4070 mod 256=230）**：T1→2；T2→2；T3→3；T4→2；T5→3；T6→4；T7→70；T8→212；T9→230（2/3→2 项；3/4→2；4/5→3；5/6→2；5/7→3；8/11→4；5/7 末分母 70；4/13 末分母 468→212；8/11 末分母 4070→230）。

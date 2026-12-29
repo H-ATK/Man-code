@@ -17030,3 +17030,37 @@ fn b25_r16_egyptian_opt_levels() {
     }
     println!("B25_BATCH420_EGYPTIAN cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R17（B25 第十七轮；GAP-25/GL-11j 错编译检测体系化（批 421；阶乘进制 factoradic 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r17；exit code=返回值低 8 位）：
+/// T1→**3**；T2→**6**；T3→**6**；T4→**9**；T5→**8**；T6→**12**；T7→**5**；T8→**3**；T9→**4**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r17_factoradic_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r17/T1_sum_10.man", 3),
+        ("b25r17/T2_sum_23.man", 6),
+        ("b25r17/T3_sum_100.man", 6),
+        ("b25r17/T4_sum_463.man", 9),
+        ("b25r17/T5_sum_1000.man", 8),
+        ("b25r17/T6_sum_2024.man", 12),
+        ("b25r17/T7_len_463.man", 5),
+        ("b25r17/T8_top_463.man", 3),
+        ("b25r17/T9_maxdigit_2024.man", 4),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：阶乘进制运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH421_FACTORADIC cases={} opt_levels=4", cases.len());
+}
