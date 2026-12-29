@@ -15288,3 +15288,40 @@ fn b24_r7_rail_fence_opt_levels() {
     }
     println!("B24_BATCH371_RAIL_FENCE cases={} opt_levels=4", cases.len());
 }
+
+/// B24-R8（B24 第八轮；GAP-25/GL-11j 错编译检测体系化（批 372；培根密码 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b24r8；exit code=返回值低 8 位）：
+/// T1→**25**；T2→**8**；T3→**1**；T4→**0**；T5→**2**；T6→**14**；T7→**13**；T8→**66**；T9→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B24 非 B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b24_r8_bacon_cipher_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b24r8/T1_bits_len.man", 25),
+        ("b24r8/T2_ones.man", 8),
+        ("b24r8/T3_code_B.man", 1),
+        ("b24r8/T4_code_A.man", 0),
+        ("b24r8/T5_code_C.man", 2),
+        ("b24r8/T6_code_O.man", 14),
+        ("b24r8/T7_code_N.man", 13),
+        ("b24r8/T8_decode_first.man", 66),
+        ("b24r8/T9_roundtrip.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：培根密码运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B24_BATCH372_BACON_CIPHER cases={} opt_levels=4",
+        cases.len()
+    );
+}

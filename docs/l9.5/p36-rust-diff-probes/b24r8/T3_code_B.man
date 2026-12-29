@@ -1,0 +1,59 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let pt: [i64; 5] = [66i64, 65i64, 67i64, 79i64, 78i64]
+    let mut bits: [i64; 25] = [0i64; 25]
+    let mut i: i64 = 0i64
+    while i < 5i64 {
+        let v: i64 = pt[i as usize] - 65i64
+        let mut b: i64 = 0i64
+        while b < 5i64 {
+            let mut p: i64 = 1i64
+            let mut e: i64 = 4i64 - b
+            while e > 0i64 {
+                p = p * 2i64
+                e = e - 1i64
+            }
+            bits[(i * 5i64 + b) as usize] = v / p % 2i64
+            b = b + 1i64
+        }
+        i = i + 1i64
+    }
+    let mut ones: i64 = 0i64
+    i = 0i64
+    while i < 25i64 {
+        ones = ones + bits[i as usize]
+        i = i + 1i64
+    }
+    let mut codes: [i64; 5] = [0i64; 5]
+    let mut dec: [i64; 5] = [0i64; 5]
+    i = 0i64
+    while i < 5i64 {
+        let mut v2: i64 = 0i64
+        let mut p2: i64 = 16i64
+        let mut b2: i64 = 0i64
+        while b2 < 5i64 {
+            v2 = v2 + bits[(i * 5i64 + b2) as usize] * p2
+            p2 = p2 / 2i64
+            b2 = b2 + 1i64
+        }
+        codes[i as usize] = v2
+        dec[i as usize] = v2 + 65i64
+        i = i + 1i64
+    }
+    let mut ok: i64 = 1i64
+    i = 0i64
+    while i < 5i64 {
+        if dec[i as usize] != pt[i as usize] {
+            ok = 0i64
+        }
+        i = i + 1i64
+    }
+    let guard: i64 = ones + ok + codes[0usize] + codes[1usize] + codes[2usize] + codes[3usize] + codes[4usize] + dec[0usize]
+    if guard < 0i64 {
+        return -1i64
+    }
+    return codes[0usize]
+}
