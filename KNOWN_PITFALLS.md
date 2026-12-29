@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-702（B23-R10，GAP-25/GL-11j 批 334：段页式地址翻译 4 O 级；B23 10/40）
+- **报告** `docs/l9.5/b23-r10-segmented-paging-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r10/`（9 `.man` + README）；新 `miscompile_probes::b23_r10_segmented_paging_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→9；T2→11；T3→9；T4→100；T5→1；T6→1；T7→3；T8→5；T9→4（段0 4 页帧 [5,2,9,0]、段1 16 页帧 [1,3,4,6,7,8,10,11,12,13,14,15,0,2,5,9]）。
+- **可用**：`translate(va,pt)`：`seg=va/16384; rem=va%16384; vpn=rem/1024`；`seg>=2 → −1`；`seg0 && vpn>=4 → −1`；`seg1 && vpn>=16 → −1`；否则 `pt[seg*16+vpn]`（pt[32]：seg0 占 0..3，seg1 占 16..31）；偏移 `va%1024`。
+- **教训**：初版漏 `seg>=2` 守卫 → 32768→seg2 索引 pt[32] 越界 → 9 形全部 `--run` 20s 超时；加守卫后正常（9/11/9/100/1/1/3/5/4）。
+- **注意**：段0 限 4 页、段1 限 16 页；固定映射；无 TLB/缺页处理；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r405` + MD `批 334`；行数 129 不变；`miscompile_probes` 350→**351/351**；tests 2276→**2277**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~20:35）B21 R1–R40 success（40）；B22 R1–R29 success（29）；B22 R30–R39 in_progress（10）；R40 新 run 待跑；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/10（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 10/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r10/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r10-segmented-paging-opt-levels-2026-12-29.md`、B23 台账 R10、P-702、21 §938。
+
 ## P-701（B23-R9，GAP-25/GL-11j 批 333：DNS 缓存 TTL+LRU 4 O 级；B23 9/40）
 - **报告** `docs/l9.5/b23-r9-dns-cache-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r9/`（9 `.man` + README）；新 `miscompile_probes::b23_r9_dns_cache_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→9；T3→5；T4→1；T5→3；T6→9；T7→1；T8→0；T9→2（容量 3、TTL 5、12 次查询 A..E）。

@@ -13921,3 +13921,40 @@ fn b23_r9_dns_cache_opt_levels() {
     }
     println!("B23_BATCH333_DNS_CACHE cases={} opt_levels=4", cases.len());
 }
+
+/// B23-R10（B23 第十轮；GAP-25/GL-11j 错编译检测体系化（批 334；段页式地址翻译 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r10；exit code=返回值低 8 位）：
+/// T1→**9**；T2→**11**；T3→**9**；T4→**100**；T5→**1**；T6→**1**；T7→**3**；T8→**5**；T9→**4**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r10_segmented_paging_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r10/T1_frame_seg0_p2.man", 9),
+        ("b23r10/T2_frame_seg1_p7.man", 11),
+        ("b23r10/T3_frame_seg1_p15.man", 9),
+        ("b23r10/T4_offset_of_va.man", 100),
+        ("b23r10/T5_fault_seg0_p4.man", 1),
+        ("b23r10/T6_fault_seg2.man", 1),
+        ("b23r10/T7_fault_count.man", 3),
+        ("b23r10/T8_frame_seg0_p0.man", 5),
+        ("b23r10/T9_frame_seg1_p2.man", 4),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：段页式翻译运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B23_BATCH334_SEGMENTED_PAGING cases={} opt_levels=4",
+        cases.len()
+    );
+}

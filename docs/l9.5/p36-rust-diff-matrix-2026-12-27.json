@@ -1706,6 +1706,10 @@
     "r404": [
       "**B23-R9（R404；GAP-25/GL-11j 批 333：DNS 缓存（TTL 过期/命中/未命中/LRU 淘汰））**：T1→**3**；T2→**9**；T3→**5**；T4→**1**；T5→**3**；T6→**9**；T7→**1**；T8→**0**；T9→**2**（9 形×4 O 级、stderr 空）；记录：槽数组 sn/sip/sexp/slast、TTL 过期、LRU 最小 slast 淘汰、空槽插入可用",
       "新 `miscompile_probes::b23_r9_dns_cache_opt_levels`；`miscompile_probes` 349→**350/350**；探针 `b23r9/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2275→**2276**；矩阵 129 行不变"
+    ],
+    "r405": [
+      "**B23-R10（R405；GAP-25/GL-11j 批 334：段页式地址翻译（段表+页表/段界/页界/越界/偏移））**：T1→**9**；T2→**11**；T3→**9**；T4→**100**；T5→**1**；T6→**1**；T7→**3**；T8→**5**；T9→**4**（9 形×4 O 级、stderr 空）；记录：translate seg=va/16384、seg>=2 守卫、seg0 vpn>=4/seg1 vpn>=16 界、pt[seg*16+vpn]、偏移 va%1024 可用",
+      "新 `miscompile_probes::b23_r10_segmented_paging_opt_levels`；`miscompile_probes` 350→**351/351**；探针 `b23r10/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2276→**2277**；矩阵 129 行不变"
     ]
   },
   "rows": [

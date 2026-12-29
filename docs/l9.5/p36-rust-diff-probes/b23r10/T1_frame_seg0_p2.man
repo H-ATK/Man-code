@@ -1,0 +1,59 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn translate(va: i64, pt: &[i64]) i64 {
+    let seg: i64 = va / 16384i64
+    let rem: i64 = va % 16384i64
+    let vpn: i64 = rem / 1024i64
+    if seg >= 2i64 {
+        return -1i64
+    }
+    if seg == 0i64 && vpn >= 4i64 {
+        return -1i64
+    }
+    if seg == 1i64 && vpn >= 16i64 {
+        return -1i64
+    }
+    return pt[(seg * 16i64 + vpn) as usize]
+}
+fn main() i64 {
+    let pt: [i64; 32] = [5i64, 2i64, 9i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 1i64, 3i64, 4i64, 6i64, 7i64, 8i64, 10i64, 11i64, 12i64, 13i64, 14i64, 15i64, 0i64, 2i64, 5i64, 9i64]
+    let va1: i64 = 2i64 * 1024i64 + 100i64
+    let va2: i64 = 16384i64 + 7i64 * 1024i64 + 33i64
+    let va3: i64 = 16384i64 + 15i64 * 1024i64 + 1023i64
+    let va4: i64 = 4i64 * 1024i64
+    let va5: i64 = 32768i64
+    let va6: i64 = 0i64
+    let va7: i64 = 16384i64 + 2i64 * 1024i64 + 7i64
+    let f1: i64 = translate(va1, &pt)
+    let f2: i64 = translate(va2, &pt)
+    let f3: i64 = translate(va3, &pt)
+    let f4: i64 = translate(va4, &pt)
+    let f5: i64 = translate(va5, &pt)
+    let f6: i64 = translate(va6, &pt)
+    let f7: i64 = translate(va7, &pt)
+    let off1: i64 = va1 % 1024i64
+    let mut faults: i64 = 0i64
+    let vas: [i64; 7] = [4096i64, 32768i64, 2148i64, 23585i64, 0i64, 36864i64, 3077i64]
+    let mut i: i64 = 0i64
+    while i < 7i64 {
+        if translate(vas[i as usize], &pt) == -1i64 {
+            faults = faults + 1i64
+        }
+        i = i + 1i64
+    }
+    let mut t5: i64 = 0i64
+    if f4 == -1i64 {
+        t5 = 1i64
+    }
+    let mut t6: i64 = 0i64
+    if f5 == -1i64 {
+        t6 = 1i64
+    }
+    let guard: i64 = f1 + f2 + f3 + f4 + f6 + f7 + off1 + faults + t5 + t6
+    if guard < 0i64 {
+        return -1i64
+    }
+    return f1
+}
