@@ -1,8 +1,8 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-29T21:45:00+08:00",
-  "tests": 2281,
-  "commit": "B23-R14（GL-11j 批 338 2-SAT 4 O；miscompile 355/355；tests 2281；B23 14/40；用户指令恢复；见 git log）",
+  "updated_at": "2026-12-29T21:45:10+08:00",
+  "tests": 2282,
+  "commit": "B23-R15（GL-11j 批 339 两阶段提交 2PC 状态机 4 O；miscompile 356/356；tests 2282；B23 15/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -333,22 +333,18 @@
     }
   },
   "overnight": {
-    "mode": "user sleep acceleration window (2026-12-27 21:53 → wake)",
-    "lead_goal": "goal-0871ea8f-2c47-4162-a70b-cc790c9cb5e9 active/armed max 45",
-    "mainline": "B13 2/40 at 21:53; auto continues; B10 28/B11 6/B12 1 retained; non-B9",
-    "tasks": {
-      "task-143": "verify: GL-01/CI/Linux second distro/deb-rpm/air-gap + GL-09/10/11d gaps + EFI feasibility + B13 CI tracking; no paid",
-      "task-144": "docs: GL-05/06 closure readiness after GL-07; B13 trajectory; COMMON-01 prep; [skip ci]",
-      "task-145": "independent: audit B10 R25-R28/B11/B12/B13 continuity & A59-A64; read-only"
-    },
-    "rules": "no pause; no waiting user; no paid (D367); no release; P0 no waiver; user-only items parked (Windows clean VM/UAC, physical UEFI/hardware, external audit, release, Gitee paid); wake-up summary prepared",
+    "mode": "user sleep acceleration window (2026-12-27 21:53 -> wake)",
+    "lead_goal": "goal-0871ea8f-2c47-4162-a70b-cc790c9cb5e9 active max 45",
+    "mainline": "B13 2/40 at 21:53; B10 28/B11 6/B12 1 retained; non-B9",
+    "tasks": "task-143 verify; task-144 docs; task-145 independent",
+    "rules": "no pause; no paid; no release; P0 no waiver; parked items; no_paid",
     "no_paid": true
   },
   "gl04c": "NOT closed; Lead D390 approved M1 design Q1-Q9; D392: M1 conditionally approved; v2 spec task-152 required; 3 spikes; M1 non-contention scope only (cannot verify mutual exclusion/HB); T must Shared R16 whitelist; guard no calls/alloc/nesting; SL-6 static mandatory; once_is_done/spin_try_lock -> M2; R7 docs; no closure/new IR/P0/safety claim; implementation task-147 blocked_by task-152; after B13 current sequence",
   "gl04c_design_review": "D392: M1 conditional; v2 task-152; spikes 3; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6; once_is_done/spin_try_lock M2; R7 docs; no closure",
   "gl04c_spec_v2": "D393 task-152 eefb0cbb accepted; M1 spec v2; 3 spikes prerequisite; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6 mandatory; once_is_done/spin_try_lock M2; R7 docs complete; task-147 ready but after B13 current sequence; GL-04c not closed",
   "efi_feasibility": "app-level UEFI boot already exists (tier2_uefi_boots_in_ovmf/tier2_uefi_pe_link); missing kernel loader stub; thin EFI loader S0-S3 candidate; risks 0x200000/identity map/ExitBootServices; not implemented; task-122 pending; physical UEFI ENV/user; no Gate/UEFI completion claim",
-  "evidence_counts": "B23-R14 aligned; totals 131/2285/6/2279/2281 (131 bins); snapshot docs/l9.5/evidence-counts.json",
+  "evidence_counts": "B23-R15 aligned; totals 131/2286/6/2280/2282 (131 bins); snapshot docs/l9.5/evidence-counts.json",
   "gl01_glibc": "D412: Rocky 10.3 current bundle clean VM strict air-gap 62/0/3 PASS (task-168 092760f3; full toolchain pass; doctor 0/0; LLVM found; tar/rpm/D180/rollback; --run ENV crt/gcc; deb untested). Ubuntu 24.04 pass, Fedora 43 pass, Rocky 10.3 pass; Rocky 9.9 overall fail 52/10/3 (glibc 2.34 lacks GLIBC_2.38; lanc/install/rpm/rollback run). lanc=musl static-pie no glibc; full toolchain min glibc >=2.38. Old F-04 33/0/1 kept; current Rocky10 evidence=task-168. D398 minimum-glibc boundary still pending user; not close GL-01/GL-10/Gate-L; no clean; no release",
   "goal": "goal-af1efcc3-b290-45b9-9a58-764f8f148ad8 paused/disarmed rev2 (user: do not watch every round; wait until B17 ends then dispatch new AI); handoff brief ready",
   "b14": {
@@ -363,10 +359,10 @@
   "resumed": {
     "since": "2026-12-28T11:54:00+08:00",
     "by": "user: 主线ai去跑主线了。能并行的直接开。",
-    "state": "pause lifted; mainline external running (HEAD 15324e4e at 11:54; no B14 R1 yet); Lead parallel tasks 170/171/172 active; goal remains paused (system: model cannot resume paused goal; user must resume); no paid"
+    "state": "pause lifted; mainline external running; Lead parallel tasks 170/171/172; old goal paused; no paid"
   },
   "m1_readiness": "S1-S3 conditional pass -> task-147 M1 implementation may start (not proof/acceptance/safety); S1 HIR FnRef; S2 builtin generic/const init/Sync/zero-init+state gate; S3 acq_rel cmpxchg/acquire load/release store/lock cmpxchg retained; payload must atomic acquire/volatile in impl; x86_64 single-core only; SpinLock/Once not implemented; M1 non-contention only; M1 exit unmet; GL-04c not closed",
-  "miscompile_probes": 355,
+  "miscompile_probes": 356,
   "b15": {
     "rounds_done": 40,
     "rounds_committed": 40,
@@ -382,7 +378,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R11/R12/R22 retained; att2 success); tests 2070; miscompile 144/144; P-462 FIXED limited (D434); mainline stopped"
   },
-  "state": "▶ B23 14/40（用户指令恢复：重开40轮；R14 起自动续轮；外部主线 AI 唯一 core writer，D459/D460；R14 批 338 2-SAT）；tests 2281；miscompile 355/355；探针 94 目录/846 `.man`；CI 查询（~20:35）：B21 R1–R40 success 40，B22 R1–R29 success 29，B22 R30–R39 in_progress 10，未见 failure；clean 0/14（锁 busy 全量门未跑）；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B23 15/40（用户指令恢复：重开40轮；每轮自动续；外部主线 AI 唯一 core writer，D459/D460；R15 批 339 两阶段提交 2PC）；tests 2282；miscompile 356/356；探针 95 目录/855 `.man`；CI 查询（~20:35）：B21 R1–R40 success 40，B22 R1–R29 success 29，B22 R30–R39 in_progress 10，未见 failure；clean 0/15（锁 busy 全量门未跑）；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "status": "deleted after handoff (D431)"
   },
@@ -431,7 +427,7 @@
   "lean_mode": {
     "enabled": false,
     "since": "2026-12-29T12:00:00+08:00",
-    "rules": "5 rounds/batch; batch-end single commit/push; batch report <=40 lines; ledger append 5 rows; P/21/17/三环 only R20/R30/R40/final; AGENTS/HANDOFF/manifest per batch; no per-round CI polling; full miscompile at batch-end/R20/R30/R40; no full gate (lock old); no per-round Lead message; batch message <=4 lines; R40 final stop/report; no B22"
+    "rules": "5 rounds/batch; batch commit/push; ledger 5 rows; P/21/17/三环 at R20/R30/R40; AGENTS/HANDOFF/manifest per batch; no per-round CI poll; no full gate (lock old); batch report <=4 lines; R40 final stop"
   },
   "handback": {
     "user": "12:03 主线我还是让主线去推；现在推主线的ai这轮结束后不用推了",
@@ -463,17 +459,17 @@
   },
   "ledger_b22": "docs/l9.5/mainline-40-rounds-2026-12-29-b22.md",
   "b23": {
-    "state": "ACTIVE 14/40 (resumed by user: 重开40轮继续); R14 b338 2-SAT; tests 2281; miscompile 355/355; probes 94 dirs/846; matrix r409; B23 -> 40/40 then B24",
-    "rounds_done": 14,
+    "state": "ACTIVE 15/40 (resumed by user); R15 b339 2PC; tests 2282; miscompile 356/356; probes 95 dirs/855; matrix r410; B23 -> 40/40 then B24",
+    "rounds_done": 15,
     "rounds_total": 40,
     "owner": "mainline(external;D459/D460)"
   },
   "ledger_b23": "docs/l9.5/mainline-40-rounds-2026-12-29-b23.md",
   "handoff_plan": {
-    "user": "2026-12-29 21:41: like last night; after mainline exits Lead dispatches fresh AI for 40 rounds auto-next; checks from 00:00 every 30 min until mainline done",
+    "user": "2026-12-29 21:41: like last night; after mainline exits Lead dispatches fresh AI 40 rounds auto-next; checks 00:00-15:30 every 30min until mainline done",
     "schedule_id": "schedule-d726b8ac-280d-4cf7-993c-fc9ee935947b",
-    "checks": "00:00-15:30 every 30min (32); target this_session; no checks before 00:00",
-    "action": "if write active: no action; if exited/paused and no active writer: verify final then dispatch fresh DSH subagent (deepseek-official; no paid) for 40 rounds auto-next; repeat"
+    "checks": "32; this_session; none before 00:00",
+    "action": "if write active: no action; if exited/paused: verify final then dispatch fresh DSH subagent (deepseek-official; no paid) 40 rounds auto-next"
   },
-  "d461": "User 21:41: like last night; 00:00-15:30 every 30min checks (schedule-d726b8ac-280d-4cf7-993c-fc9ee935947b; 32 checks; this_session); when mainline exits dispatch fresh AI 40 rounds auto-next; until mainline done new AI takes over; no checks before 00:00; mainline B23 14/40 active; Lead no action now; no paid; no release"
+  "d461": "User 21:41: 00:00-15:30 every 30min checks (schedule-d726b8ac-280d-4cf7-993c-fc9ee935947b; 32; this_session); if mainline exits -> fresh AI 40 rounds auto-next; mainline B23 active; no paid"
 }
