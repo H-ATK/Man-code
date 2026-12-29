@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-846（B26-R34，GAP-25/GL-11j 批 478：中国剩余定理 4 O 级；B26 34/40）
+- **报告** `docs/l9.5/b26-r34-crt-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r34/`（9 `.man` + README）；新 `miscompile_probes::b26_r34_crt_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→23；T2→23；T3→187；T4→52；T5→17；T6→17；T7→57；T8→1；T9→76。
+- **可用**：合并两/三同余式（模数互素）：(2,3,3,5,2,7)→23 mod105；(1,2,2,3,3,5)→23 mod30；(3,4,5,7,7,9)→187 mod252；(1,3,2,5,3,7)→52 mod105；(5,6,4,11,3,17)→785 mod1122→17；(2,5,3,7)→17 mod35；(1,7,2,11)→57 mod77；(1,4,1,9,1,25)→1 mod900；(2,5,3,7,2,11)→332 mod385→76；(1,7,2,11,3,13)→211 mod1001→211。
+- **注意**：仅互素模数的小型系统；未验证 CRT 唯一性/存在性证明；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r549` + MD `批 478`；行数 129 不变；`miscompile_probes` 494→**495/495**；tests 2420→**2421**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~07:10）**：B25 success 40（R1–R40 全绿）；B26 success 11（R1–R10、R12）；in_progress 14（R11、R13–R25；windows-latest 多挂起）；queued 5（R26–R30）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/34（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 34/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r34/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r34-crt-opt-levels-2026-12-30.md`、B26 台账 R34、P-846、21 §1082。
+
 ## P-845（B26-R33，GAP-25/GL-11j 批 477：扩展欧几里得 4 O 级；B26 33/40）
 - **报告** `docs/l9.5/b26-r33-extended-gcd-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r33/`（9 `.man` + README）；新 `miscompile_probes::b26_r33_extended_gcd_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→21；T2→2；T3→247；T4→47；T5→253；T6→7；T7→167；T8→143；T9→7。

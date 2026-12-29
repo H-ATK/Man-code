@@ -1,0 +1,59 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn inv_mod(a: i64, m: i64) i64 {
+    let mut old_r: i64 = a
+    let mut r: i64 = m
+    let mut old_s: i64 = 1i64
+    let mut s: i64 = 0i64
+    while r != 0i64 {
+        let q: i64 = old_r / r
+        let nr: i64 = old_r - q * r
+        old_r = r
+        r = nr
+        let ns: i64 = old_s - q * s
+        old_s = s
+        s = ns
+    }
+    return ((old_s % m) + m) % m
+}
+fn crt3(a1: i64, m1: i64, a2: i64, m2: i64, a3: i64, m3: i64) i64 {
+    let mut x: i64 = ((a1 % m1) + m1) % m1
+    let mut mcur: i64 = m1
+    let inv2: i64 = inv_mod(mcur % m2, m2)
+    let mut k: i64 = (((a2 - x) % m2 + m2) % m2) * inv2 % m2
+    x = x + mcur * k
+    mcur = mcur * m2
+    let inv3: i64 = inv_mod(mcur % m3, m3)
+    k = (((a3 - x) % m3 + m3) % m3) * inv3 % m3
+    x = x + mcur * k
+    mcur = mcur * m3
+    x = ((x % mcur) + mcur) % mcur
+    return x % 256i64
+}
+fn crt2(a1: i64, m1: i64, a2: i64, m2: i64) i64 {
+    let mut x: i64 = ((a1 % m1) + m1) % m1
+    let inv2: i64 = inv_mod(m1 % m2, m2)
+    let k: i64 = (((a2 - x) % m2 + m2) % m2) * inv2 % m2
+    x = x + m1 * k
+    let mcur: i64 = m1 * m2
+    x = ((x % mcur) + mcur) % mcur
+    return x % 256i64
+}
+fn main() i64 {
+    let v1: i64 = crt3(2i64, 3i64, 3i64, 5i64, 2i64, 7i64)
+    let v2: i64 = crt3(1i64, 2i64, 2i64, 3i64, 3i64, 5i64)
+    let v3: i64 = crt3(3i64, 4i64, 5i64, 7i64, 7i64, 9i64)
+    let v4: i64 = crt3(1i64, 3i64, 2i64, 5i64, 3i64, 7i64)
+    let v5: i64 = crt3(5i64, 6i64, 4i64, 11i64, 3i64, 17i64)
+    let v6: i64 = crt2(2i64, 5i64, 3i64, 7i64)
+    let v7: i64 = crt2(1i64, 7i64, 2i64, 11i64)
+    let v8: i64 = crt3(1i64, 4i64, 1i64, 9i64, 1i64, 25i64)
+    let v9: i64 = crt3(2i64, 5i64, 3i64, 7i64, 2i64, 11i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v7
+}

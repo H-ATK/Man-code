@@ -19007,3 +19007,37 @@ fn b26_r33_extended_gcd_opt_levels() {
         cases.len()
     );
 }
+
+/// B26-R34（B26 第三十四轮；GAP-25/GL-11j 错编译检测体系化（批 478；中国剩余定理 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b26r34；exit code=返回值低 8 位）：
+/// T1→**23**；T2→**23**；T3→**187**；T4→**52**；T5→**17**；T6→**17**；T7→**57**；T8→**1**；T9→**76**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B26 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b26_r34_crt_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b26r34/T1_sys1.man", 23),
+        ("b26r34/T2_sys2.man", 23),
+        ("b26r34/T3_sys3.man", 187),
+        ("b26r34/T4_sys4.man", 52),
+        ("b26r34/T5_sys5_mod.man", 17),
+        ("b26r34/T6_crt2_a.man", 17),
+        ("b26r34/T7_crt2_b.man", 57),
+        ("b26r34/T8_sys8.man", 1),
+        ("b26r34/T9_sys9_mod.man", 76),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：中国剩余定理解值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B26_BATCH478_CRT cases={} opt_levels=4", cases.len());
+}
