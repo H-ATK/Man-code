@@ -4,20 +4,20 @@
 > **▶ D446（05:30）：B19 40/40 终稿 `910f778f` 已验收并收口（tests 2148；miscompile 222/222；CI 29 success/8 in_progress/2 queued；clean 0/40）；B19 已停手；Lead 续派新 AI `b20-mainline` 开 B20 R1–R40（GL-11j/GAP-25 批 206+；brief `b20-handoff-brief-2026-12-29.md`）；不称 clean；无付费。**
 > **▶ D441/D440/D431/D434**
 
-# HANDOFF — 当前状态（B21 1/40 进行中；2026-12-29）
+# HANDOFF — 当前状态（B21 2/40 进行中；2026-12-29）
 
 ## 一句话
-**B21 1/40**（Lead D453 派 `b21-mainline`，唯一 core writer；接 B20 40/40 `c933bed3`）：GL-11j/GAP-25 批 245–245（1 批 9 探针）；tests 2187→2188；miscompile 261→262/262；clean 0/1（锁 busy、全量门未跑；不称 clean）；B20 已收口；IR-83 OPEN；GL-04c 未关闭；Gate-L NOT_PASSED；1.0 未完成。
+**B21 2/40**（Lead D453 派 `b21-mainline`，唯一 core writer；接 B20 40/40 `c933bed3`）：GL-11j/GAP-25 批 245–246（2 批 18 探针）；tests 2187→2189；miscompile 261→263/263；clean 0/2（锁 busy、全量门未跑；不称 clean）；B20 已收口；IR-83 OPEN；GL-04c 未关闭；Gate-L NOT_PASSED；1.0 未完成。
 
 ## 当前阶段（B21）
 - **B21 R1–R40**（2026-12-29；Lead D453 派 `b21-mainline`；接 B20 40/40 `c933bed3`）：GL-11j/GAP-25 批 245+。
-- 最新：R1（批 245；高斯消元与线性方程组）→ `b21-r1-gaussian-elimination-opt-levels-2026-12-29.md`；`miscompile_probes` →262；tests →2188；矩阵 summary r316/批 245；P-613；21 §848；探针 1 目录/9 `.man`（B18+B19+B20+B21 累计 118 目录/1062 `.man`）。
+- 最新：R2（批 246；正则表达式与通配符匹配）→ `b21-r2-regex-wildcard-matching-opt-levels-2026-12-29.md`；`miscompile_probes` →263；tests →2189；矩阵 summary r317/批 246；P-614；21 §849；探针 2 目录/18 `.man`（B18+B19+B20+B21 累计 119 目录/1071 `.man`）。
 - **B20 40/40 收口 `c933bed3`**（D452；clean 0/40；tests 2187；miscompile 261/261；39 目录/351 `.man`；R40 全量 261/0/868.89s）；**B20 文件/终稿不改**。
 - **B19 40/40 收口 `910f778f`**（D446；clean 0/40；tests 2148；miscompile 222/222）；**B18 40/40 收口 `4e70c0ec`**（D440）；**B17 40/40 收口 `cfc68bc3`**（D430）。
 - **P-462**：B17-R35 已修 l-mir + V1–V7（`c2f4d960`）；FIXED（限定；D434）；不关 P-462/IR-83、不 waiver；未新开 IR/P0。
 - **GL-04c M1**：§9-7 verify + independent + 全量门 + CI 4/4 未完成 → M1 未达退出标准；不关闭 GL-04c；SL-2 一般 borrow（P-384）待 Lead；不碰 M2/多核。
-- **锁**：`ai-write.lock` 存在（目录；旧句柄被占；D407 不回收）→ **全量门未跑**；B14 0/40、B15 0/40、B16 0/6、B17 0/40、B18 0/40、B19 0/40、B20 0/40、B21 0/1；不称 clean。
-- **CI（读数 local 07:59）**：B21 尚无 run（本轮 push 后触发）；B20 success 34 轮（R1–R31、R33–R34、R36）；in_progress/queued R32、R35、R37–R39；R40 skip（终稿）；**未全绿 → 不称 clean**。
+- **锁**：`ai-write.lock` 存在（目录；旧句柄被占；D407 不回收）→ **全量门未跑**；B14 0/40、B15 0/40、B16 0/6、B17 0/40、B18 0/40、B19 0/40、B20 0/40、B21 0/2；不称 clean。
+- **CI（读数 local 08:03）**：B21 in_progress/queued R1；B20 success 36 轮（R1–R36）；in_progress/queued R37–R39；R40 skip（终稿）；**未全绿 → 不称 clean**。
 
 ## 门况（不变）
 - Gate-L NOT_PASSED；Gate-E BLOCKED_BY_GATE_L；Gate-S BLOCKED_BY_GATE_E；1.0 未完成；无 Release/tag。
@@ -26,8 +26,8 @@
 - GL-01 glibc 边界（D398/D402/D403 待用户）：lanc=musl static-pie；完整工具链最低 glibc ≥2.38；Rocky 9.9 整体不通过；Rocky 10.3 当前 bundle PASS；D398 待用户；GL-01 未关；GL-10 未过。
 - EFI/UEFI 仅可行性；Windows clean VM/UAC、真机、外部审计、发布、Gitee 付费 = 用户项。
 
-## 下一步（B21-R2+）
-1. 继续 **GL-11j/GAP-25 批 246+**（每轮 9 形×4 O 级、`b21rN/`、`b21_rN_*`、矩阵/evidence/台账/报告/P/21/17/三环/状态）。
+## 下一步（B21-R3+）
+1. 继续 **GL-11j/GAP-25 批 247+**（每轮 9 形×4 O 级、`b21rN/`、`b21_rN_*`、矩阵/evidence/台账/报告/P/21/17/三环/状态）。
 2. 每轮回填 CI（B21 runs；B20 CI 读数见上）；R10/R20/R30/R40 全量 `miscompile_probes` checkpoint；锁窗口全量门。
 3. P-462 已 FIXED 限定（D434；不关 IR/GL-04c）；§9-7 verify（Lead）；SL-2 待 Lead；不关 GL-04c、不关 IR-83。
 4. **B21 40/40 后停手报 Lead（不自行开 B22）**；新 P0 候选/用户项/真阻塞 → 停报 Lead。

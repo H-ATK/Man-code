@@ -1,0 +1,48 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn wc(p: &[i64], pl: usize, s: &[i64], sl: usize) i64 {
+    let mut dp: [[i64; 4]; 4] = [[0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64]]
+    dp[0usize][0usize] = 1i64
+    let mut i: usize = 1usize
+    while i <= pl {
+        let pi: i64 = p[i - 1usize]
+        let mut j: usize = 0usize
+        while j <= sl {
+            if pi == 42i64 {
+                if dp[i - 1usize][j] == 1i64 {
+                    dp[i][j] = 1i64
+                } else if j > 0usize && dp[i][j - 1usize] == 1i64 {
+                    dp[i][j] = 1i64
+                }
+            } else if j > 0usize {
+                if dp[i - 1usize][j - 1usize] == 1i64 && (pi == 63i64 || pi == s[j - 1usize]) {
+                    dp[i][j] = 1i64
+                }
+            }
+            j = j + 1usize
+        }
+        i = i + 1usize
+    }
+    return dp[pl][sl]
+}
+fn main() i64 {
+    let texts: [[i64; 3]; 2] = [[97i64, 98i64, 99i64], [120i64, 98i64, 99i64]]
+    let lens: [i64; 2] = [3i64, 3i64]
+    let pats: [[i64; 3]; 3] = [[97i64, 63i64, 99i64], [42i64, 98i64, 42i64], [120i64, 0i64, 0i64]]
+    let plens: [i64; 3] = [3i64, 3i64, 1i64]
+    let mut cnt: i64 = 0i64
+    let mut pi: usize = 0usize
+    while pi < 3usize {
+        let mut ti: usize = 0usize
+        while ti < 2usize {
+            if wc(&pats[pi], plens[pi] as usize, &texts[ti], lens[ti] as usize) == 1i64 {
+                cnt = cnt + 1i64
+            }
+            ti = ti + 1usize
+        }
+        pi = pi + 1usize
+    }
+    return cnt * 10i64 + 2i64
+}

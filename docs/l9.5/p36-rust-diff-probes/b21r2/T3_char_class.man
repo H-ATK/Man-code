@@ -1,0 +1,35 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn class_match(pat: &[i64], s: &[i64]) i64 {
+    let mut i: usize = 1usize
+    let mut found: i64 = 0i64
+    while pat[i] != 93i64 {
+        if pat[i] == s[0usize] {
+            found = 1i64
+        }
+        i = i + 1usize
+    }
+    if found == 1i64 && pat[i + 1usize] == s[1usize] {
+        return 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let pat: [i64; 6] = [91i64, 97i64, 98i64, 99i64, 93i64, 100i64]
+    let a: [i64; 2] = [97i64, 100i64]
+    let b: [i64; 2] = [98i64, 100i64]
+    let e: [i64; 2] = [101i64, 100i64]
+    let mut cnt: i64 = 0i64
+    if class_match(&pat, &a) == 1i64 {
+        cnt = cnt + 1i64
+    }
+    if class_match(&pat, &b) == 1i64 {
+        cnt = cnt + 1i64
+    }
+    if class_match(&pat, &e) == 1i64 {
+        cnt = cnt + 1i64
+    }
+    return cnt * 100i64 + 3i64
+}

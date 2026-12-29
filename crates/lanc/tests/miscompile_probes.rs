@@ -10753,3 +10753,40 @@ fn b21_r1_gaussian_elimination_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R2（B21 第二轮；GAP-25/GL-11j 错编译检测体系化（批 246；正则表达式与通配符匹配 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r2；exit code=返回值低 8 位）：
+/// T1 `通配 '*' DP：a*b 对 aaab → 匹配 → 10+4=14`→**14**；T2 `单字符 '?'：a?c 对 abc→匹配、ac→长度不符 → 1*10+3=13`→**13**；T3 `字符类 [abc]d 对 ad、bd、ed → 命中 2/3 → 2*100+3=203`→**203**；T4 `正则 '.'/'*'：a.*c 对 abbbc→1、abbb→0 → 1*10+5=15`→**15**；T5 `锚点 ^/$：^ab 对 abc、ab$ 对 cab → 2 命中 → 2*10+3=23`→**23**；T6 `大小写忽略 he*lo 对 HELLO→1、hello!→0 → 1*10+0*100+2=12`→**12**；T7 `多模式计数 a?c、*b*、x × abc、xbc → 3 命中 → 3*10+2=32`→**32**；T8 `转义字面 \*：a\*b 对 a*b→1、aab→0、aaab→0 → 1*10+3=13`→**13**；T9 `子串通配 b*c 在 abbc 的起点 → i=1、2 命中 → 2*10+4=24`→**24**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r2_regex_wildcard_matching_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r2/T1_wildcard_star_dp.man", 14),
+        ("b21r2/T2_single_char_question.man", 13),
+        ("b21r2/T3_char_class.man", 203),
+        ("b21r2/T4_dot_star_regex.man", 15),
+        ("b21r2/T5_anchors_start_end.man", 23),
+        ("b21r2/T6_case_insensitive.man", 12),
+        ("b21r2/T7_multi_pattern_count.man", 32),
+        ("b21r2/T8_escaped_literal.man", 13),
+        ("b21r2/T9_substring_wildcard.man", 24),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：正则表达式与通配符匹配运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH246_REGEX_WILDCARD_MATCHING cases={} opt_levels=4",
+        cases.len()
+    );
+}

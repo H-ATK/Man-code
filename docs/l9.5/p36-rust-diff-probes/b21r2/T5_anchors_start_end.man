@@ -1,0 +1,44 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn starts_with(s: &[i64], n: usize, pre: &[i64], m: usize) i64 {
+    if m > n {
+        return 0i64
+    }
+    let mut i: usize = 0usize
+    while i < m {
+        if s[i] != pre[i] {
+            return 0i64
+        }
+        i = i + 1usize
+    }
+    return 1i64
+}
+fn ends_with(s: &[i64], n: usize, suf: &[i64], m: usize) i64 {
+    if m > n {
+        return 0i64
+    }
+    let mut i: usize = 0usize
+    while i < m {
+        if s[n - m + i] != suf[i] {
+            return 0i64
+        }
+        i = i + 1usize
+    }
+    return 1i64
+}
+fn main() i64 {
+    let t1: [i64; 3] = [97i64, 98i64, 99i64]
+    let pre: [i64; 2] = [97i64, 98i64]
+    let t2: [i64; 3] = [99i64, 97i64, 98i64]
+    let suf: [i64; 2] = [97i64, 98i64]
+    let mut ok: i64 = 0i64
+    if starts_with(&t1, 3usize, &pre, 2usize) == 1i64 {
+        ok = ok + 1i64
+    }
+    if ends_with(&t2, 3usize, &suf, 2usize) == 1i64 {
+        ok = ok + 1i64
+    }
+    return ok * 10i64 + 3i64
+}

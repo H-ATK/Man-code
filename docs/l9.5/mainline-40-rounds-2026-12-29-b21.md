@@ -7,6 +7,7 @@
 | 轮次 | 日期 | 主题/结论 | 计数（tests / miscompile / evidence / 门-CI） | 报告/探针 |
 |---|---|---|---|---|
 | B21-R1 | 2026-12-29 | **GAP-25/GL-11j 批 245：高斯消元与线性方程组 4 O 级**：`b21-r1-gaussian-elimination-opt-levels-2026-12-29.md`——T1→32；T2→123；T3→213；T4→128；T5→24；T6→211；T7→176；T8→96；T9→42（9 形×4 O 级、stderr 空）；记录：2×2/3×3 整数高斯消元（行缩放消元 + 回代）；主元交换（零主元换行）；3×3 行列式余子式展开 + 迹；秩（列主元扫描 + 行缩放）；无解判定（消元后 0=非零）；上三角回代；3×3 矩阵乘向量；2×2 高斯-约当求逆 + 乘法校验；矩阵 JSON `summary.r316` + MD 批 245；行数 129 不变；`miscompile_probes` **262/262**（261→262）；tests 2188；evidence OK（131/2192/6/2186/2188）；clippy 0；contract-bi PASS；**CI：B21 尚无 run（本轮 push 后触发）；B20 success 34 轮（R1–R31、R33–R34、R36）；in_progress/queued R32、R35、R37–R39；R40 skip（终稿）**；锁 busy 全量门未跑；B21 1/40 | miscompile 262/262；clippy 0；tests 2188；evidence 131/2192/6/2186/2188；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 尚无 run（本轮 push 后触发）；B20 success 34 轮（R1–R31、R33–R34、R36）；in_progress/queued R32、R35、R37–R39；R40 skip（终稿）**；全量门未跑 | `b21-r1-gaussian-elimination-opt-levels-2026-12-29.md`；`b21r1/` |
+| B21-R2 | 2026-12-29 | **GAP-25/GL-11j 批 246：正则表达式与通配符匹配 4 O 级**：`b21-r2-regex-wildcard-matching-opt-levels-2026-12-29.md`——T1→14；T2→13；T3→203；T4→15；T5→23；T6→12；T7→32；T8→13；T9→24（9 形×4 O 级、stderr 空）；记录：通配 '*' DP（匹配任意序列）；'?' 单字符；字符类 [abc] 扫描；LeetCode 式 '.'+'*' 递归（零次/一次继续）；^/$ 锚点（startsWith/endsWith）；大小写折叠（ASCII 大写→小写）；多模式×多文本计数；反斜杠转义字面量；子串起点通配计数；矩阵 JSON `summary.r317` + MD 批 246；行数 129 不变；`miscompile_probes` **263/263**（262→263）；tests 2189；evidence OK（131/2193/6/2187/2189）；clippy 0；contract-bi PASS；**CI：B21 in_progress/queued R1；B20 success 36 轮（R1–R36）；in_progress/queued R37–R39；R40 skip（终稿）**；锁 busy 全量门未跑；B21 2/40 | miscompile 263/263；clippy 0；tests 2189；evidence 131/2193/6/2187/2189；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 in_progress/queued R1；B20 success 36 轮（R1–R36）；in_progress/queued R37–R39；R40 skip（终稿）**；全量门未跑 | `b21-r2-regex-wildcard-matching-opt-levels-2026-12-29.md`；`b21r2/` |
 
 ## B21-R1（2026-12-29，B21 第一轮；GAP-25/GL-11j 批 245：高斯消元与线性方程组 4 O 级；**CI：B21 尚无 run（本轮 push 后触发）；B20 success 34 轮（R1–R31、R33–R34、R36）；in_progress/queued R32、R35、R37–R39；R40 skip（终稿）**）
 - 报告 `b21-r1-gaussian-elimination-opt-levels-2026-12-29.md`；探针 `b21r1/`（9 `.man` + README）；新 `miscompile_probes::b21_r1_gaussian_elimination_opt_levels`（9 形：32/123/213/128/24/211/176/96/42；4 O 级 stderr 空）。
@@ -16,4 +17,14 @@
 - CI：B21 尚无 run（本轮 push 后触发）；B20 success 34 轮（R1–R31、R33–R34、R36）；in_progress/queued R32、R35、R37–R39；R40 skip（终稿）。
 - 状态：**B21 1/40**；B20 40/40 收口 `c933bed3`；B19 40/40 收口 `910f778f`；B18 40/40 收口 `4e70c0ec`；B17 40/40 收口（D430；clean 0/40）；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B21-R2+）：GL-11j/GAP-25 批 246+；跟踪 B21 CI；R10/R20/R30/R40 全量 checkpoint；锁窗口全量门；P-462 已 FIXED 限定（D434）；§9-7 verify；SL-2（待 Lead）；**B21 40/40 后停手报 Lead（不自行开 B22）**。
+
+
+## B21-R2（2026-12-29，B21 第二轮；GAP-25/GL-11j 批 246：正则表达式与通配符匹配 4 O 级；**CI：B21 in_progress/queued R1；B20 success 36 轮（R1–R36）；in_progress/queued R37–R39；R40 skip（终稿）**）
+- 报告 `b21-r2-regex-wildcard-matching-opt-levels-2026-12-29.md`；探针 `b21r2/`（9 `.man` + README）；新 `miscompile_probes::b21_r2_regex_wildcard_matching_opt_levels`（9 形：14/13/203/15/23/12/32/13/24；4 O 级 stderr 空）。
+- 可用：通配 '*' DP（匹配任意序列）；'?' 单字符；字符类 [abc] 扫描；LeetCode 式 '.'+'*' 递归（零次/一次继续）；^/$ 锚点（startsWith/endsWith）；大小写折叠（ASCII 大写→小写）；多模式×多文本计数；反斜杠转义字面量；子串起点通配计数
+- 注意：字符为 ASCII 整数码；模式/文本长度 ≤6；未测 UTF-8/非 ASCII/字符类范围 [a-z]/取反 [^a]/分组/或/花括号量词；未测回溯爆炸/长文本性能；输入写死
+- 矩阵 JSON r317 + MD 批246；行数 129 不变；`miscompile_probes` **263/263**（262→263）；tests **2189**；evidence OK（131/2193/6/2187/2189）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- CI：B21 in_progress/queued R1；B20 success 36 轮（R1–R36）；in_progress/queued R37–R39；R40 skip（终稿）。
+- 状态：**B21 2/40**；B20 40/40 收口 `c933bed3`；B19 40/40 收口 `910f778f`；B18 40/40 收口 `4e70c0ec`；B17 40/40 收口（D430；clean 0/40）；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B21-R3+）：GL-11j/GAP-25 批 247+；跟踪 B21 CI；R10/R20/R30/R40 全量 checkpoint；锁窗口全量门；P-462 已 FIXED 限定（D434）；§9-7 verify；SL-2（待 Lead）；**B21 40/40 后停手报 Lead（不自行开 B22）**。
 

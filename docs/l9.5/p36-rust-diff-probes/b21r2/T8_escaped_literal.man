@@ -1,0 +1,54 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn lit_match(p: &[i64], pl: usize, s: &[i64], sl: usize) i64 {
+    let mut i: usize = 0usize
+    let mut j: usize = 0usize
+    while i < pl {
+        if p[i] == 92i64 {
+            i = i + 1usize
+            if i >= pl {
+                return 0i64
+            }
+            if j >= sl || p[i] != s[j] {
+                return 0i64
+            }
+            i = i + 1usize
+            j = j + 1usize
+        } else if p[i] == 63i64 {
+            if j >= sl {
+                return 0i64
+            }
+            i = i + 1usize
+            j = j + 1usize
+        } else {
+            if j >= sl || p[i] != s[j] {
+                return 0i64
+            }
+            i = i + 1usize
+            j = j + 1usize
+        }
+    }
+    if j == sl {
+        return 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let p: [i64; 4] = [97i64, 92i64, 42i64, 98i64]
+    let s1: [i64; 3] = [97i64, 42i64, 98i64]
+    let s2: [i64; 3] = [97i64, 97i64, 98i64]
+    let s3: [i64; 4] = [97i64, 97i64, 97i64, 98i64]
+    let mut cnt: i64 = 0i64
+    if lit_match(&p, 4usize, &s1, 3usize) == 1i64 {
+        cnt = cnt + 1i64
+    }
+    if lit_match(&p, 4usize, &s2, 3usize) == 1i64 {
+        cnt = cnt + 1i64
+    }
+    if lit_match(&p, 4usize, &s3, 4usize) == 1i64 {
+        cnt = cnt + 1i64
+    }
+    return cnt * 10i64 + 3i64
+}

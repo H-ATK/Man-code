@@ -1,0 +1,30 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn match_q(p: &[i64], lp: usize, s: &[i64], ls: usize) i64 {
+    if lp != ls {
+        return 0i64
+    }
+    let mut i: usize = 0usize
+    while i < lp {
+        if p[i] != 63i64 && p[i] != s[i] {
+            return 0i64
+        }
+        i = i + 1usize
+    }
+    return 1i64
+}
+fn main() i64 {
+    let p: [i64; 3] = [97i64, 63i64, 99i64]
+    let s1: [i64; 3] = [97i64, 98i64, 99i64]
+    let s2: [i64; 2] = [97i64, 99i64]
+    let mut ok: i64 = 0i64
+    if match_q(&p, 3usize, &s1, 3usize) == 1i64 {
+        ok = ok + 1i64
+    }
+    if match_q(&p, 3usize, &s2, 2usize) == 1i64 {
+        ok = ok + 1i64
+    }
+    return ok * 10i64 + 3i64
+}

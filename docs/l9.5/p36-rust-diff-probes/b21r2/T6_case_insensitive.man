@@ -1,0 +1,46 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn low(c: i64) i64 {
+    if c >= 65i64 && c <= 90i64 {
+        return c + 32i64
+    }
+    return c
+}
+fn wc(p: &[i64], pl: usize, s: &[i64], sl: usize) i64 {
+    let mut dp: [[i64; 7]; 6] = [[0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64], [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]]
+    dp[0usize][0usize] = 1i64
+    let mut i: usize = 1usize
+    while i <= pl {
+        let pi: i64 = low(p[i - 1usize])
+        let mut j: usize = 0usize
+        while j <= sl {
+            if pi == 42i64 {
+                if dp[i - 1usize][j] == 1i64 {
+                    dp[i][j] = 1i64
+                } else if j > 0usize && dp[i][j - 1usize] == 1i64 {
+                    dp[i][j] = 1i64
+                }
+            } else if j > 0usize {
+                if dp[i - 1usize][j - 1usize] == 1i64 && pi == low(s[j - 1usize]) {
+                    dp[i][j] = 1i64
+                }
+            }
+            j = j + 1usize
+        }
+        i = i + 1usize
+    }
+    return dp[pl][sl]
+}
+fn main() i64 {
+    let p: [i64; 5] = [104i64, 101i64, 42i64, 108i64, 111i64]
+    let s1: [i64; 5] = [72i64, 69i64, 76i64, 76i64, 79i64]
+    let s2: [i64; 6] = [104i64, 101i64, 108i64, 108i64, 111i64, 33i64]
+    let r1: i64 = wc(&p, 5usize, &s1, 5usize)
+    let r2: i64 = wc(&p, 5usize, &s2, 6usize)
+    if r2 != 0i64 {
+        return 99i64
+    }
+    return r1 * 10i64 + r2 * 100i64 + 2i64
+}

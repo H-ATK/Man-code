@@ -1,0 +1,42 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn rm(p: &[i64], pi: usize, pl: usize, s: &[i64], si: usize, sl: usize) i64 {
+    if pi == pl {
+        if si == sl {
+            return 1i64
+        }
+        return 0i64
+    }
+    let mut star: i64 = 0i64
+    if pi + 1usize < pl && p[pi + 1usize] == 42i64 {
+        star = 1i64
+    }
+    if star == 1i64 {
+        if rm(p, pi + 2usize, pl, s, si, sl) == 1i64 {
+            return 1i64
+        }
+        if si < sl && (p[pi] == 46i64 || p[pi] == s[si]) {
+            if rm(p, pi, pl, s, si + 1usize, sl) == 1i64 {
+                return 1i64
+            }
+        }
+        return 0i64
+    }
+    if si < sl && (p[pi] == 46i64 || p[pi] == s[si]) {
+        return rm(p, pi + 1usize, pl, s, si + 1usize, sl)
+    }
+    return 0i64
+}
+fn main() i64 {
+    let p: [i64; 4] = [97i64, 46i64, 42i64, 99i64]
+    let s1: [i64; 5] = [97i64, 98i64, 98i64, 98i64, 99i64]
+    let s2: [i64; 4] = [97i64, 98i64, 98i64, 98i64]
+    let r1: i64 = rm(&p, 0usize, 4usize, &s1, 0usize, 5usize)
+    let r2: i64 = rm(&p, 0usize, 4usize, &s2, 0usize, 4usize)
+    if r2 != 0i64 {
+        return 99i64
+    }
+    return r1 * 10i64 + 5i64
+}
