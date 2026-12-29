@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-801（B25-R29，GAP-25/GL-11j 批 433：欧几里得数 4 O 级；B25 29/40）
+- **报告** `docs/l9.5/b25-r29-euclid-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r29/`（9 `.man` + README）；新 `miscompile_probes::b25_r29_euclid_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空；E6..E10 取 mod256）**：T1→3；T2→7；T3→211；T4→79；T5→107；T6→135；T7→47；T8→0；T9→1（E1=3、E2=7、E4=211；E6=30031→79；E8=9699691→107；E9=223092871→135；E10=6469693231→47；E6 合 0；E5 素 1）。
+- **可用**：is_prime 试除（x<2→0；偶→x==2；i=3 至 √x）；euclid(n)：prod=1、cnt=0、x=2；while cnt<n：若 is_prime(x) → prod*=x、cnt++；x++；返回 prod+1；数据：E1=3、E2=7、E3=31、E4=211、E5=2311、E6=30031(=59·509)、E7=510511、E8=9699691、E9=223092871、E10=6469693231；素性：E1–E5 素、E6–E10 合。
+- **注意**：仅 E1..E10；E10=6469693231 在 i64 内；未测大 n/欧几里得-梅森关系/素性证明；不证明定理；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r504` + MD `批 433`；行数 129 不变；`miscompile_probes` 449→**450/450**；tests 2375→**2376**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R29 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/29（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 29/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r29/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r29-euclid-opt-levels-2026-12-30.md`、B25 台账 R29、P-801、21 §1037。
+
 ## P-800（B25-R28，GAP-25/GL-11j 批 432：威尔逊定理验算 4 O 级；B25 28/40；**P 条目到 800**）
 - **报告** `docs/l9.5/b25-r28-wilson-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r28/`（9 `.man` + README）；新 `miscompile_probes::b25_r28_wilson_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→2；T2→4；T3→0；T4→6；T5→0；T6→0；T7→10；T8→12；T9→16（w(4)=2、5→4、6→0、7→6、8→0、9→0、11→10、13→12、17→16）。

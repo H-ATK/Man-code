@@ -17443,3 +17443,37 @@ fn b25_r28_wilson_opt_levels() {
     }
     println!("B25_BATCH432_WILSON cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R29（B25 第二十九轮；GAP-25/GL-11j 错编译检测体系化（批 433；欧几里得数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r29；exit code=返回值低 8 位；E6..E10 取 mod256）：
+/// T1→**3**；T2→**7**；T3→**211**；T4→**79**；T5→**107**；T6→**135**；T7→**47**；T8→**0**；T9→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r29_euclid_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r29/T1_E1.man", 3),
+        ("b25r29/T2_E2.man", 7),
+        ("b25r29/T3_E4.man", 211),
+        ("b25r29/T4_E6_mod256.man", 79),
+        ("b25r29/T5_E8_mod256.man", 107),
+        ("b25r29/T6_E9_mod256.man", 135),
+        ("b25r29/T7_E10_mod256.man", 47),
+        ("b25r29/T8_E6_prime.man", 0),
+        ("b25r29/T9_E5_prime.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：欧几里得数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH433_EUCLID cases={} opt_levels=4", cases.len());
+}
