@@ -23,10 +23,11 @@
 ## 当前阶段
 - **停点/续点**：B26 30/40（R30 批 474 NSW 数（纽曼–尚克斯–威廉姆斯） 4 O 级）；HEAD 本 R30 提交。
 - 最新：R30 → `b26-r30-nsw-numbers-opt-levels-2026-12-30.md`；`miscompile_probes` 491/491；tests 2417；探针 230 目录/2070 `.man`；矩阵 r545/批 474；evidence 131/2421/6/2415/2417。
+- **checkpoint**：B26 R30 全量 `miscompile_probes` 491 passed / 0 failed（1096.21s）；B26 30/40。
 - **checkpoint**：B26 R20 全量 `miscompile_probes` 481 passed / 0 failed（1058.43s）；B26 20/40。
 - **未做**：B26 R31–R40；B27 R1–R40（自动续）；全量门（锁旧）。
 - **历史**：B24 40/40 收口 `17a52a76`（终稿 `b24-final-2026-12-30.md`；tests 2347；miscompile 421/421）；B23 40/40 `a57d379b`；B22 40/40 `6303063d`；B21 40/40 `a4bbe524`；B20 40/40 `c933bed3`；B19 40/40 `910f778f`；B18 40/40 `4e70c0ec`；B17 40/40 `cfc68bc3`。
-- **CI（~06:46 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿 → 不称 clean。
+- **CI 查询（~07:10）**：B25 success 40（R1–R40 全绿）；B26 success 11（R1–R10、R12）；in_progress 14（R11、R13–R25；windows-latest 多挂起）；queued 5（R26–R30）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
 - **锁**：`ai-write.lock` 旧（D407 不回收）→ 全量门未跑；B26 clean 0/30（B24 clean 0/40）。
 - **P-462** FIXED 限定（D434）；不关 IR-83/GL-04c；IR-83 OPEN；GL-04c 未关闭。
 

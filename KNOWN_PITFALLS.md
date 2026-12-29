@@ -1611,6 +1611,7 @@
 - **矩阵**：JSON `summary.r545` + MD `批 474`；行数 129 不变；`miscompile_probes` 490→**491/491**；tests 2416→**2417**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
 - **CI（~06:46 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿。
 - **门**：锁旧未回收 → 全量门未跑；B26 clean 0/30（B24 clean 0/40）；不称 clean。
+- **R30 全量 checkpoint**：`cargo test -p lanc --test miscompile_probes`（默认并行）→ **491 passed / 0 failed**（1096.21s）；R10/R20/R30/R40 检查点（按里程碑）。
 - **B26 进度**：**B26 30/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r30/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r30-nsw-numbers-opt-levels-2026-12-30.md`、B26 台账 R30、P-842、21 §1078。
 

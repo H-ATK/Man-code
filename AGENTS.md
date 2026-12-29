@@ -4,6 +4,8 @@
 >
 > **▶ 接管（B26 R30；D462）：`b25-takeover` 唯一 core writer；用户指令自动续轮；B26 30/40；tests 2417；miscompile 491/491；探针 230/2070；不称 clean。**
 >
+> **▶ B26 R30 检查点（2026-12-30）：全量 `miscompile_probes` 491 passed / 0 failed（1096.21s）；B26 30/40；不称 clean。**
+>
 > **▶ B26 R20 检查点（2026-12-30）：全量 `miscompile_probes` 481 passed / 0 failed（1058.43s）；B26 20/40；不称 clean。**
 >
 > **▶ B26 R10 检查点（2026-12-30）：全量 `miscompile_probes` 471 passed / 0 failed（1039.45s）；B26 10/40；不称 clean。**

@@ -378,7 +378,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R11/R12/R22 retained; att2 success); tests 2070; miscompile 144/144; P-462 FIXED limited (D434); mainline stopped"
   },
-  "state": "▶ B26 30/40（R30 NSW 数（纽曼–尚克斯–威廉姆斯））；tests 2417；miscompile 491/491；探针 230/2070；CI：B25 success 40；B26 success 6；in_progress 14；failure 0；clean 0/30；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B26 30/40（R30 NSW 数（纽曼–尚克斯–威廉姆斯））；tests 2417；miscompile 491/491；探针 230/2070；CI：B25 success 40；B26 success 11；in_progress 14；queued 5；failure 0；clean 0/30；R30 全量 checkpoint 491/491；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "status": "deleted after handoff (D431)"
   },
@@ -484,7 +484,7 @@
     "r40_first": "451 passed / 10 failed (1761s); all 10 clang/lld-link write permission denied on lanc-32256; isolated reruns pass; rerun in progress"
   },
   "b26": {
-    "state": "ACTIVE 30/40 by b25-takeover; R30 b474 NSW numbers; tests 2417; miscompile 491/491; probes 230 dirs/2070; matrix r545",
+    "state": "ACTIVE 30/40 by b25-takeover; R30 b474 NSW numbers; tests 2417; miscompile 491/491; probes 230 dirs/2070; matrix r545; R30 full checkpoint 491/491",
     "rounds_done": 30,
     "rounds_total": 40,
     "owner": "b25-takeover"
