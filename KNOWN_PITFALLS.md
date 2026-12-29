@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-629（B21-R17，GAP-25/GL-11j 批 261：古典密码与简单加密 4 O 级；B21 17/40）
+- **报告** `docs/l9.5/b21-r17-classical-ciphers-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r17/`（9 `.man` + README）；新 `miscompile_probes::b21_r17_classical_ciphers_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1 凯撒 +3→47；T2 凯撒 -3→38；T3 ROT13→59；T4 维吉尼亚→50；T5 Atbash→243；T6 XOR 往返→3；T7 字符频次→5；T8 反序码和→38；T9 加权校验和→222。
+- **可用**：`string_remove(s, 0usize)` 取首字符；`char as i64` 算术；`((x-97+sh)%26)+97` 回绕；`219-x` Atbash；`^` XOR；`string_reverse(&s)`；`string_len(s)==0usize` 重置 key；加权 Σ。
+- **注意**：仅小写 ASCII；exit code 低 8 位（303→47、294→38、571→59、306→50、990→222）；输入写死。
+- **矩阵**：JSON `summary.r332` + MD `批 261`；行数 129 不变；`miscompile_probes` 277→**278/278**；tests 2203→**2204**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean；CI failure 保留、不自动 rerun。
+- **门**：锁旧未回收 → 全量门未跑；B21 clean 0/17；不称 clean。
+- **B21 进度**：**B21 17/40**（外部主线 AI 接回唯一 core writer，D459/D460）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r17/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r17-classical-ciphers-opt-levels-2026-12-29.md`、B21 台账 R17、P-629、21 §865。
+
 ## P-628（B21-R16，GAP-25/GL-11j 批 260：逻辑电路与加法器仿真 4 O 级；B21 16/40）
 - **报告** `docs/l9.5/b21-r16-logic-circuits-adders-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r16/`（9 `.man` + README）；新 `miscompile_probes::b21_r16_logic_circuits_adders_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1 半加器→1；T2 全加器→11；T3 4 位行波 9+7→100；T4 mux4→30；T5 门网络→101；T6 ALU 操作码和→50；T7 奇偶→101；T8 比较器→7；T9 6 位行波 40+20→60。

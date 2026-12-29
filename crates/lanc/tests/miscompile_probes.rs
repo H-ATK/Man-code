@@ -11309,3 +11309,41 @@ fn b21_r16_logic_circuits_adders_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R17（B21 第十七轮；GAP-25/GL-11j 错编译检测体系化（批 261；古典密码与简单加密 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r17；exit code=返回值低 8 位）：
+/// T1 凯撒 +3→**47**；T2 凯撒 -3→**38**；T3 ROT13→**59**；T4 维吉尼亚→**50**；T5 Atbash→**243**；
+/// T6 XOR 往返→**3**；T7 字符频次→**5**；T8 反序码和→**38**；T9 加权校验和→**222**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r17_classical_ciphers_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r17/T1_caesar_encode.man", 47),
+        ("b21r17/T2_caesar_decode.man", 38),
+        ("b21r17/T3_rot13.man", 59),
+        ("b21r17/T4_vigenere.man", 50),
+        ("b21r17/T5_atbash.man", 243),
+        ("b21r17/T6_xor_roundtrip.man", 3),
+        ("b21r17/T7_char_freq.man", 5),
+        ("b21r17/T8_reverse_sum.man", 38),
+        ("b21r17/T9_weighted_checksum.man", 222),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：古典密码与简单加密运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH261_CLASSICAL_CIPHERS cases={} opt_levels=4",
+        cases.len()
+    );
+}

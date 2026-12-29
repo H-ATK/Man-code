@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("abracadabra")
+    let mut n: i64 = 0i64
+    while string_len(s) > 0usize {
+        let ch: char = string_remove(s, 0usize)
+        if ch == 'a' {
+            n = n + 1i64
+        }
+    }
+    return n
+}

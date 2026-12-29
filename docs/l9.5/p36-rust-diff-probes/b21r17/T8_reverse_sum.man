@@ -1,0 +1,14 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let s: String = string_from("abc")
+    let mut r: String = string_reverse(&s)
+    let mut sum: i64 = 0i64
+    while string_len(r) > 0usize {
+        let ch: char = string_remove(r, 0usize)
+        sum = sum + (ch as i64)
+    }
+    return sum % 256i64
+}
