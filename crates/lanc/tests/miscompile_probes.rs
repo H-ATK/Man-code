@@ -12504,3 +12504,37 @@ fn b22_r9_snake_opt_levels() {
     }
     println!("B22_BATCH293_SNAKE cases={} opt_levels=4", cases.len());
 }
+
+/// B22-R10（B22 第十轮 / 10/40 里程碑；GAP-25/GL-11j 错编译检测体系化（批 294；Bulls and Cows 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r10；exit code=返回值低 8 位）：
+/// T1→**40**；T2→**0**；T3→**4**；T4→**22**；T5→**13**；T6→**10**；T7→**30**；T8→**21**；T9→**12**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r10_bulls_cows_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r10/T1_exact.man", 40),
+        ("b22r10/T2_none.man", 0),
+        ("b22r10/T3_all_cows.man", 4),
+        ("b22r10/T4_2b2c.man", 22),
+        ("b22r10/T5_1b3c.man", 13),
+        ("b22r10/T6_dup_1b0c.man", 10),
+        ("b22r10/T7_3b0c.man", 30),
+        ("b22r10/T8_2b1c.man", 21),
+        ("b22r10/T9_1b2c.man", 12),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Bulls and Cows 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B22_BATCH294_BULLS_COWS cases={} opt_levels=4", cases.len());
+}

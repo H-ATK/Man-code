@@ -1,0 +1,51 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn fb2(secret: &str, guess: &str) i64 {
+    let mut ts: String = string_from(secret)
+    let mut tg: String = string_from(guess)
+    let mut s: [i64; 4] = [0i64, 0i64, 0i64, 0i64]
+    let mut g: [i64; 4] = [0i64, 0i64, 0i64, 0i64]
+    let mut i: usize = 0usize
+    while i < 4usize {
+        let cs: char = string_remove(ts, 0usize)
+        let cg: char = string_remove(tg, 0usize)
+        s[i] = (cs as i64) - 48i64
+        g[i] = (cg as i64) - 48i64
+        i = i + 1usize
+    }
+    let mut usedS: [i64; 4] = [0i64, 0i64, 0i64, 0i64]
+    let mut usedG: [i64; 4] = [0i64, 0i64, 0i64, 0i64]
+    let mut bulls: i64 = 0i64
+    i = 0usize
+    while i < 4usize {
+        if s[i] == g[i] {
+            bulls = bulls + 1i64
+            usedS[i] = 1i64
+            usedG[i] = 1i64
+        }
+        i = i + 1usize
+    }
+    let mut cows: i64 = 0i64
+    i = 0usize
+    while i < 4usize {
+        if usedG[i] == 0i64 {
+            let mut found: i64 = 0i64
+            let mut j: usize = 0usize
+            while j < 4usize && found == 0i64 {
+                if usedS[j] == 0i64 && s[j] == g[i] {
+                    usedS[j] = 1i64
+                    cows = cows + 1i64
+                    found = 1i64
+                }
+                j = j + 1usize
+            }
+        }
+        i = i + 1usize
+    }
+    return bulls * 10i64 + cows
+}
+fn main() i64 {
+    return fb2("1234", "1342")
+}
