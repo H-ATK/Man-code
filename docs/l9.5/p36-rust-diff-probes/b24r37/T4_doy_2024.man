@@ -1,0 +1,44 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn easter_doy(y: i64) i64 {
+    let a: i64 = y % 19i64
+    let b: i64 = y / 100i64
+    let c: i64 = y % 100i64
+    let d: i64 = b / 4i64
+    let e: i64 = b % 4i64
+    let f: i64 = (b + 8i64) / 25i64
+    let g: i64 = (b - f + 1i64) / 3i64
+    let h: i64 = (19i64 * a + b - d - g + 15i64) % 30i64
+    let i: i64 = c / 4i64
+    let k: i64 = c % 4i64
+    let l: i64 = (32i64 + 2i64 * e + 2i64 * i - h - k) % 7i64
+    let m: i64 = (a + 11i64 * h + 22i64 * l) / 451i64
+    let mo: i64 = (h + l - 7i64 * m + 114i64) / 31i64
+    let da: i64 = ((h + l - 7i64 * m + 114i64) % 31i64) + 1i64
+    let mut doy: i64 = da
+    if mo > 1i64 {
+        doy = doy + 31i64
+    }
+    if mo > 2i64 {
+        doy = doy + 28i64
+    }
+    if mo > 3i64 {
+        doy = doy + 31i64
+    }
+    if mo > 4i64 {
+        doy = doy + 30i64
+    }
+    if mo > 2i64 && y % 4i64 == 0i64 && (y % 100i64 != 0i64 || y % 400i64 == 0i64) {
+        doy = doy + 1i64
+    }
+    return doy
+}
+fn main() i64 {
+    let guard: i64 = easter_doy(1900i64) + easter_doy(1954i64) + easter_doy(2000i64) + easter_doy(2024i64) + easter_doy(2025i64) + easter_doy(2026i64) + easter_doy(2027i64) + easter_doy(2028i64) + easter_doy(2038i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return easter_doy(2024i64)
+}

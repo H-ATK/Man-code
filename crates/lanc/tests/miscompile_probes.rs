@@ -16328,3 +16328,40 @@ fn b24_r36_prime_gaps_opt_levels() {
     }
     println!("B24_BATCH400_PRIME_GAPS cases={} opt_levels=4", cases.len());
 }
+
+/// B24-R37（B24 第三十七轮；GAP-25/GL-11j 错编译检测体系化（批 401；格里历复活节 computus 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b24r37；exit code=返回值低 8 位）：
+/// T1→**105**；T2→**108**；T3→**114**；T4→**91**；T5→**110**；T6→**95**；T7→**87**；T8→**107**；T9→**115**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B24 非 B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b24_r37_easter_computus_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b24r37/T1_doy_1900.man", 105),
+        ("b24r37/T2_doy_1954.man", 108),
+        ("b24r37/T3_doy_2000.man", 114),
+        ("b24r37/T4_doy_2024.man", 91),
+        ("b24r37/T5_doy_2025.man", 110),
+        ("b24r37/T6_doy_2026.man", 95),
+        ("b24r37/T7_doy_2027.man", 87),
+        ("b24r37/T8_doy_2028.man", 107),
+        ("b24r37/T9_doy_2038.man", 115),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：复活节 computus 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B24_BATCH401_EASTER_COMPUTUS cases={} opt_levels=4",
+        cases.len()
+    );
+}
