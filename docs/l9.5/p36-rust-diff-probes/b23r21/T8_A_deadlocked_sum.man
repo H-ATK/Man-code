@@ -1,0 +1,64 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn dead(owner: &[i64], req: &[i64], n: i64) [i64; 4] {
+    let mut cnt: i64 = 0i64
+    let mut minp: i64 = -1i64
+    let mut cyc: i64 = 0i64
+    let mut sum: i64 = 0i64
+    let mut p: i64 = 0i64
+    while p < n {
+        let mut cur: i64 = p
+        let mut steps: i64 = 0i64
+        let mut dd: i64 = 0i64
+        let mut stop: i64 = 0i64
+        while stop == 0i64 && steps < n {
+            let r: i64 = req[cur as usize]
+            if r < 0i64 {
+                stop = 1i64
+            } else {
+                let nx: i64 = owner[r as usize]
+                if nx < 0i64 {
+                    stop = 1i64
+                } else {
+                    cur = nx
+                    steps = steps + 1i64
+                    if cur == p {
+                        dd = 1i64
+                        stop = 1i64
+                    }
+                }
+            }
+        }
+        if dd == 1i64 {
+            cnt = cnt + 1i64
+            sum = sum + p
+            if minp < 0i64 {
+                minp = p
+                cyc = steps
+            }
+        }
+        p = p + 1i64
+    }
+    let mut out: [i64; 4] = [0i64, 0i64, 0i64, 0i64]
+    out[0] = cnt
+    out[1] = minp
+    out[2] = cyc
+    out[3] = sum
+    return out
+}
+fn main() i64 {
+    let owner: [i64; 4] = [0i64, 1i64, 2i64, -1i64]
+    let ra: [i64; 4] = [1i64, 2i64, 0i64, 3i64]
+    let rb: [i64; 4] = [1i64, 0i64, 3i64, 3i64]
+    let rc: [i64; 4] = [1i64, 3i64, 3i64, 0i64]
+    let a: [i64; 4] = dead(&owner, &ra, 4i64)
+    let b: [i64; 4] = dead(&owner, &rb, 4i64)
+    let c: [i64; 4] = dead(&owner, &rc, 4i64)
+    let guard: i64 = a[0usize] + a[1usize] + a[2usize] + a[3usize] + b[0usize] + b[1usize] + b[2usize] + b[3usize] + c[0usize] + c[1usize] + c[2usize] + c[3usize]
+    if guard < 0i64 {
+        return -1i64
+    }
+    return a[3usize]
+}

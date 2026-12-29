@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-713（B23-R21，GAP-25/GL-11j 批 345：死锁检测 4 O 级；B23 21/40）
+- **报告** `docs/l9.5/b23-r21-deadlock-detection-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r21/`（9 `.man` + README）；新 `miscompile_probes::b23_r21_deadlock_detection_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→3；T3→1；T4→2；T5→2；T6→0；T7→0；T8→3；T9→1（owner [0,1,2,-1]；A req [1,2,0,3]；B req [1,0,3,3]；C req [1,3,3,0]）。
+- **可用**：`owner[4]` 资源→进程（−1 空闲）；`req[4]` 进程→资源；`wait[p]=owner[req[p]]`；沿等待链走 ≤n 步，若回到 p → 在环上（steps=环长）；统计死锁数/最小 pid/环长/pid 和；`dead(owner,req,n)` 返回 `[cnt,minp,cyc,sum]`。
+- **教训**：`return if … else …` 不可（E-PARSE-EXPR）→ T3/T6 改语句式 `hA`/`hC`。
+- **注意**：单实例资源/每进程至多 1 请求/固定 4 进程；只检测不恢复；未测多实例/资源分配图；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r416` + MD `批 345`；行数 129 不变；`miscompile_probes` 361→**362/362**；tests 2287→**2288**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~22:00）B23 R1–R8 success 8；R9–R13、R15–R19 in_progress 10；R14 无独立 run（Lead D461 [skip ci]）；B22 窗口 success 22；B21 success 40；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/21（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 21/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r21/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r21-deadlock-detection-opt-levels-2026-12-29.md`、B23 台账 R21、P-713、21 §949。
+
 ## P-712（B23-R20，GAP-25/GL-11j 批 344：Merkle 树 4 O 级；B23 20/40 里程碑）
 - **报告** `docs/l9.5/b23-r20-merkle-tree-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r20/`（9 `.man` + README）；新 `miscompile_probes::b23_r20_merkle_tree_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→76；T2→135；T3→206；T4→75；T5→1；T6→1；T7→87；T8→4；T9→2（叶 [10,20,30,40]；h=(31x+17)%251；H=(131a+17b+3)%251）。

@@ -14313,3 +14313,40 @@ fn b23_r20_merkle_tree_opt_levels() {
         cases.len()
     );
 }
+
+/// B23-R21（B23 第二十一轮；GAP-25/GL-11j 错编译检测体系化（批 345；死锁检测 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r21；exit code=返回值低 8 位）：
+/// T1→**3**；T2→**3**；T3→**1**；T4→**2**；T5→**2**；T6→**0**；T7→**0**；T8→**3**；T9→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r21_deadlock_detection_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r21/T1_A_deadlocked.man", 3),
+        ("b23r21/T2_A_cycle_len.man", 3),
+        ("b23r21/T3_A_has_cycle.man", 1),
+        ("b23r21/T4_B_deadlocked.man", 2),
+        ("b23r21/T5_B_cycle_len.man", 2),
+        ("b23r21/T6_C_has_cycle.man", 0),
+        ("b23r21/T7_C_deadlocked.man", 0),
+        ("b23r21/T8_A_deadlocked_sum.man", 3),
+        ("b23r21/T9_B_deadlocked_sum.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：死锁检测运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B23_BATCH345_DEADLOCK_DETECTION cases={} opt_levels=4",
+        cases.len()
+    );
+}
