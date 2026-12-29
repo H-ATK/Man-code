@@ -1,0 +1,56 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn norm(x: i64, m: i64) i64 {
+    let r: i64 = x % m
+    if r < 0i64 {
+        return r + m
+    }
+    return r
+}
+fn main() i64 {
+    let pt: [i64; 6] = [65i64, 70i64, 70i64, 73i64, 78i64, 69i64]
+    let a: i64 = 5i64
+    let b: i64 = 8i64
+    let mut ct: [i64; 6] = [0i64; 6]
+    let mut i: i64 = 0i64
+    while i < 6i64 {
+        ct[i as usize] = norm(a * (pt[i as usize] - 65i64) + b, 26i64) + 65i64
+        i = i + 1i64
+    }
+    let mut inva: i64 = 0i64
+    i = 1i64
+    while i < 26i64 {
+        if norm(a * i, 26i64) == 1i64 {
+            inva = i
+        }
+        i = i + 1i64
+    }
+    let invb: i64 = norm(-inva * b, 26i64)
+    let mut dec: [i64; 6] = [0i64; 6]
+    i = 0i64
+    while i < 6i64 {
+        dec[i as usize] = norm(inva * ((ct[i as usize] - 65i64) - b), 26i64) + 65i64
+        i = i + 1i64
+    }
+    let mut ok: i64 = 1i64
+    i = 0i64
+    while i < 6i64 {
+        if dec[i as usize] != pt[i as usize] {
+            ok = 0i64
+        }
+        i = i + 1i64
+    }
+    let mut csum: i64 = 0i64
+    i = 0i64
+    while i < 6i64 {
+        csum = csum + ct[i as usize]
+        i = i + 1i64
+    }
+    let guard: i64 = csum + ok + inva + invb + ct[0usize] + dec[0usize]
+    if guard < 0i64 {
+        return -1i64
+    }
+    return inva
+}

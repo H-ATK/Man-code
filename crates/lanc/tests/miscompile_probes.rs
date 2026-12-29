@@ -15180,3 +15180,40 @@ fn b24_r4_brainfuck_opt_levels() {
     }
     println!("B24_BATCH368_BRAINFUCK cases={} opt_levels=4", cases.len());
 }
+
+/// B24-R5（B24 第五轮；GAP-25/GL-11j 错编译检测体系化（批 369；仿射密码 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b24r5；exit code=返回值低 8 位）：
+/// T1→**73**；T2→**72**；T3→**87**；T4→**21**；T5→**14**；T6→**1**；T7→**201**；T8→**6**；T9→**65**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B24 非 B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b24_r5_affine_cipher_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b24r5/T1_c0.man", 73),
+        ("b24r5/T2_c1.man", 72),
+        ("b24r5/T3_c3.man", 87),
+        ("b24r5/T4_inva.man", 21),
+        ("b24r5/T5_invb.man", 14),
+        ("b24r5/T6_roundtrip.man", 1),
+        ("b24r5/T7_ct_sum_mod256.man", 201),
+        ("b24r5/T8_len.man", 6),
+        ("b24r5/T9_dec_first.man", 65),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：仿射密码运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B24_BATCH369_AFFINE_CIPHER cases={} opt_levels=4",
+        cases.len()
+    );
+}

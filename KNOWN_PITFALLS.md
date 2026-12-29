@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-737（B24-R5，GAP-25/GL-11j 批 369：仿射密码 4 O 级；B24 5/40）
+- **报告** `docs/l9.5/b24-r5-affine-cipher-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r5/`（9 `.man` + README）；新 `miscompile_probes::b24_r5_affine_cipher_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→73；T2→72；T3→87；T4→21；T5→14；T6→1；T7→201；T8→6；T9→65（明文 "AFFINE" → 密文 "IHHWVC"；a=5,b=8；a⁻¹=21；b'=14；解密回 "AFFINE"；字符和 457%256=201）。
+- **可用**：`norm(x,m)` 负余归正；pt "AFFINE" 码 [65,70,70,73,78,69]；`ct=norm(a*(x−65)+b,26)+65`；`inva` 暴力 1..25 找 `a*i%26==1` → 21；`invb=norm(−inva*b,26)`=14；解密 `norm(inva*((c−65)−b),26)+65`；往返全等 → ok=1；csum=457→201。
+- **注意**：仅 a=5,b=8/明文 AFFINE；a 需 gcd(a,26)=1（本数据成立）；未测全部 12 个可逆 a/非字母/空格；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r440` + MD `批 369`；行数 129 不变；`miscompile_probes` 385→**386/386**；tests 2311→**2312**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~23:10）**：B23 R1–R13、R15–R21、R23–R25 success 23；R26、R27、R29–R39 in_progress 13；**R22、R28 failure**（windows-latest LLVM/QEMU 设置步；另 3 job success；tests skipped；非测试断言；failure 保留不 rerun）；R14 无独立 run；R40 待跑。
+- **门**：锁旧未回收 → 全量门未跑；B24 clean 0/5（B23 clean 0/40）；不称 clean。
+- **B24 进度**：**B24 5/40**（外部主线 AI 唯一 core writer，D459/D460；**B23 40/40 收口 `a57d379b`、终稿 `b23-final-2026-12-29.md`；B22 40/40 收口 `6303063d`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b24r5/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b24-r5-affine-cipher-opt-levels-2026-12-29.md`、B24 台账 R5、P-737、21 §973。
+
 ## P-736（B24-R4，GAP-25/GL-11j 批 368：Brainfuck 解释器 4 O 级；B24 4/40）
 - **报告** `docs/l9.5/b24-r4-brainfuck-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r4/`（9 `.man` + README）；新 `miscompile_probes::b24_r4_brainfuck_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→12；T2→1；T3→32；T4→13；T5→8；T6→33；T7→0；T8→1；T9→9（A="+++[>++++<-]>" c1=12/ptr=1/步 32/长 13；B="++++[>++<-]" c1=8/步 33/ptr=0；C="+[>+<-]>" c1=1/步 9）。

@@ -1846,6 +1846,10 @@
     "r439": [
       "**B24-R4（R439；GAP-25/GL-11j 批 368：Brainfuck 解释器（tape/指针/+-/<>/[] 循环栈/匹配跳转/步数））**：T1→**12**；T2→**1**；T3→**32**；T4→**13**；T5→**8**；T6→**33**；T7→**0**；T8→**1**；T9→**9**（9 形×4 O 级、stderr 空）；记录：bf(code,n)->[steps,ptr,tape0,tape1]、tape/stack 16、字符码、[ 零则括号配对跳转否则压栈、] 弹栈回跳、三程序 A/B/C（含嵌套 B）可用",
       "新 `miscompile_probes::b24_r4_brainfuck_opt_levels`；`miscompile_probes` 384→**385/385**；探针 `b24r4/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2310→**2311**；矩阵 129 行不变"
+    ],
+    "r440": [
+      "**B24-R5（R440；GAP-25/GL-11j 批 369：仿射密码（E(x)=(5x+8) mod 26/逆元 a⁻¹=21/解密/往返/字符和））**：T1→**73**；T2→**72**；T3→**87**；T4→**21**；T5→**14**；T6→**1**；T7→**201**；T8→**6**；T9→**65**（9 形×4 O 级、stderr 空）；记录：norm、AFFINE→IHHWVC（a=5,b=8）、inva=21、invb=14、解密往返 ok=1、csum 457%256=201 可用",
+      "新 `miscompile_probes::b24_r5_affine_cipher_opt_levels`；`miscompile_probes` 385→**386/386**；探针 `b24r5/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2311→**2312**；矩阵 129 行不变"
     ]
   },
   "rows": [
