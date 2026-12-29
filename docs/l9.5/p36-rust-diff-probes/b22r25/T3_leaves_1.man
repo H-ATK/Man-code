@@ -1,0 +1,73 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn expr(ts: &[i64], n: i64) [i64; 8] {
+    let z: [i64; 32] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut left: [i64; 32] = z
+    let mut right: [i64; 32] = z
+    let mut val: [i64; 32] = z
+    let mut ev: [i64; 32] = z
+    let mut h: [i64; 32] = z
+    let mut lf: [i64; 32] = z
+    let mut inn: [i64; 32] = z
+    let mut st: [i64; 32] = z
+    let mut sp: i64 = 0i64
+    let mut nodes: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < n as usize {
+        let t: i64 = ts[i]
+        let id: i64 = nodes
+        nodes = nodes + 1i64
+        if t >= 0i64 {
+            val[id as usize] = t
+            left[id as usize] = -1i64
+            right[id as usize] = -1i64
+            ev[id as usize] = t
+            h[id as usize] = 1i64
+            lf[id as usize] = 1i64
+            inn[id as usize] = 0i64
+        } else {
+            let ridx: i64 = st[(sp - 1i64) as usize]
+            sp = sp - 1i64
+            let lidx: i64 = st[(sp - 1i64) as usize]
+            sp = sp - 1i64
+            left[id as usize] = lidx
+            right[id as usize] = ridx
+            val[id as usize] = t
+            let hl: i64 = h[lidx as usize]
+            let hr: i64 = h[ridx as usize]
+            if hl > hr {
+                h[id as usize] = hl + 1i64
+            } else {
+                h[id as usize] = hr + 1i64
+            }
+            lf[id as usize] = lf[lidx as usize] + lf[ridx as usize]
+            inn[id as usize] = 1i64 + inn[lidx as usize] + inn[ridx as usize]
+            if t == -1i64 {
+                ev[id as usize] = ev[lidx as usize] + ev[ridx as usize]
+            } else if t == -2i64 {
+                ev[id as usize] = ev[lidx as usize] - ev[ridx as usize]
+            } else if t == -3i64 {
+                ev[id as usize] = ev[lidx as usize] * ev[ridx as usize]
+            } else {
+                ev[id as usize] = ev[lidx as usize] / ev[ridx as usize]
+            }
+        }
+        st[sp as usize] = id
+        sp = sp + 1i64
+        i = i + 1usize
+    }
+    let root: i64 = st[0usize]
+    let mut out: [i64; 8] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    out[0] = ev[root as usize]
+    out[1] = h[root as usize]
+    out[2] = lf[root as usize]
+    out[3] = inn[root as usize]
+    return out
+}
+fn main() i64 {
+    let t: [i64; 16] = [3i64, 4i64, -1i64, 2i64, -3i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let r: [i64; 8] = expr(&t, 5i64)
+    return r[2usize]
+}

@@ -13026,3 +13026,40 @@ fn b22_r24_rsa_modpow_opt_levels() {
     }
     println!("B22_BATCH308_RSA_MODPOW cases={} opt_levels=4", cases.len());
 }
+
+/// B22-R25（B22 第二十五轮；GAP-25/GL-11j 错编译检测体系化（批 309；表达式树 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r25；exit code=返回值低 8 位）：
+/// T1→**14**；T2→**3**；T3→**3**；T4→**14**；T5→**5**；T6→**5**；T7→**1**；T8→**29**；T9→**4**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r25_expression_tree_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r25/T1_eval_1.man", 14),
+        ("b22r25/T2_height_1.man", 3),
+        ("b22r25/T3_leaves_1.man", 3),
+        ("b22r25/T4_eval_2.man", 14),
+        ("b22r25/T5_height_2.man", 5),
+        ("b22r25/T6_leaves_2.man", 5),
+        ("b22r25/T7_eval_3.man", 1),
+        ("b22r25/T8_eval_4.man", 29),
+        ("b22r25/T9_internal_2.man", 4),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：表达式树运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B22_BATCH309_EXPRESSION_TREE cases={} opt_levels=4",
+        cases.len()
+    );
+}

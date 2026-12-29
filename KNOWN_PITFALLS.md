@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-677（B22-R25，GAP-25/GL-11j 批 309：表达式树 4 O 级；B22 25/40）
+- **报告** `docs/l9.5/b22-r25-expression-tree-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r25/`（9 `.man` + README）；新 `miscompile_probes::b22_r25_expression_tree_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→14；T2→3；T3→3；T4→14；T5→5；T6→5；T7→1；T8→29；T9→4。
+- **可用**：`expr(toks,n)` 后缀 token（非负=操作数；−1 +、−2 −、−3 ×、−4 ÷）；节点数组 `left/right/val/ev/h/lf/inn` 各 `[i64;32]`；栈 `st[32]`/`sp`；叶: h=1、lf=1、inn=0；内部: h=1+max、lf 相加、inn=1+两子树；求值四则；返回 `[eval,height,leaves,internal]`。
+- **注意**：单字符后缀 token（无中缀解析/括号/优先级）；整除、无负数中间结果（所选表达式）；32 节点上限；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r380` + MD `批 309`；行数 129 不变；`miscompile_probes` 325→**326/326**；tests 2251→**2252**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（~19:12）R1–R40 success（40）；B22 R1–R10 success（10）；B22 R11–R19 in_progress（9）；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/25（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 25/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r25/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r25-expression-tree-opt-levels-2026-12-29.md`、B22 台账 R25、P-677、21 §913。
+
 ## P-676（B22-R24，GAP-25/GL-11j 批 308：模幂与 RSA 4 O 级；B22 24/40）
 - **报告** `docs/l9.5/b22-r24-rsa-modpow-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r24/`（9 `.man` + README）；新 `miscompile_probes::b22_r24_rsa_modpow_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→5；T2→24；T3→195；T4→17；T5→161；T6→230；T7→65；T8→193；T9→1（RSA p=61,q=53,n=3233,φ=3120,e=17,d=2753）。
