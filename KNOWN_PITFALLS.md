@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-836（B26-R24，GAP-25/GL-11j 批 468：霍夫施塔特 Q 序列 4 O 级；B26 24/40）
+- **报告** `docs/l9.5/b26-r24-hofstadter-q-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r24/`（9 `.man` + README）；新 `miscompile_probes::b26_r24_hofstadter_q_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→6；T2→12；T3→16；T4→25；T5→40；T6→56；T7→17；T8→9；T9→32。
+- **可用**：Q1=Q2=1；Q(n)=Q(n−Q(n−1))+Q(n−Q(n−2))；Q1..Q30=1,1,2,3,3,4,5,5,6,6,6,8,8,8,10,9,10,11,11,12,12,12,12,16,14,14,16,16,16,16；Q10=6、Q20=12、Q30=16、Q50=25、Q70=40、Q100=56、Q150=79、Q200=93；ΣQ1..30→17、ΣQ1..50→207；奇数 Q1..30 共 9 个；max Q1..50=32、max Q1..100=64。
+- **注意**：仅 n≤200 的项/和/奇偶/极值；未验证 Q 序列的混沌/行为猜想；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r539` + MD `批 468`；行数 129 不变；`miscompile_probes` 484→**485/485**；tests 2410→**2411**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~06:46 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/24（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 24/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r24/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r24-hofstadter-q-opt-levels-2026-12-30.md`、B26 台账 R24、P-836、21 §1072。
+
 ## P-835（B26-R23，GAP-25/GL-11j 批 467：范埃克序列 4 O 级；B26 23/40）
 - **报告** `docs/l9.5/b26-r23-van-eck-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r23/`（9 `.man` + README）；新 `miscompile_probes::b26_r23_van_eck_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→6；T2→4；T3→17；T4→1；T5→23；T6→25；T7→56；T8→193；T9→24。

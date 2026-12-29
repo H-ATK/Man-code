@@ -18655,3 +18655,40 @@ fn b26_r23_van_eck_opt_levels() {
     }
     println!("B26_BATCH467_VAN_ECK cases={} opt_levels=4", cases.len());
 }
+
+/// B26-R24（B26 第二十四轮；GAP-25/GL-11j 错编译检测体系化（批 468；霍夫施塔特 Q 序列 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b26r24；exit code=返回值低 8 位）：
+/// T1→**6**；T2→**12**；T3→**16**；T4→**25**；T5→**40**；T6→**56**；T7→**17**；T8→**9**；T9→**32**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B26 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b26_r24_hofstadter_q_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b26r24/T1_Q10.man", 6),
+        ("b26r24/T2_Q20.man", 12),
+        ("b26r24/T3_Q30.man", 16),
+        ("b26r24/T4_Q50.man", 25),
+        ("b26r24/T5_Q70.man", 40),
+        ("b26r24/T6_Q100.man", 56),
+        ("b26r24/T7_sum_1_30.man", 17),
+        ("b26r24/T8_odd_1_30.man", 9),
+        ("b26r24/T9_max_1_50.man", 32),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：霍夫施塔特 Q 序列运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B26_BATCH468_HOFSTADTER_Q cases={} opt_levels=4",
+        cases.len()
+    );
+}
