@@ -1,0 +1,68 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn knext(n: i64) i64 {
+    let mut ds: [i64; 4] = [0i64; 4]
+    let mut m: i64 = n
+    let mut i: i64 = 0i64
+    while i < 4i64 {
+        ds[i as usize] = m % 10i64
+        m = m / 10i64
+        i = i + 1i64
+    }
+    let mut a: i64 = 0i64
+    while a < 4i64 {
+        let mut b: i64 = 0i64
+        while b < 3i64 - a {
+            if ds[b as usize] > ds[(b + 1i64) as usize] {
+                let t: i64 = ds[b as usize]
+                ds[b as usize] = ds[(b + 1i64) as usize]
+                ds[(b + 1i64) as usize] = t
+            }
+            b = b + 1i64
+        }
+        a = a + 1i64
+    }
+    let asc: i64 = ds[0usize] * 1000i64 + ds[1usize] * 100i64 + ds[2usize] * 10i64 + ds[3usize]
+    let desc: i64 = ds[3usize] * 1000i64 + ds[2usize] * 100i64 + ds[1usize] * 10i64 + ds[0usize]
+    return desc - asc
+}
+fn ksteps(n0: i64) i64 {
+    let mut n: i64 = n0
+    let mut c: i64 = 0i64
+    while n != 6174i64 && c < 20i64 {
+        n = knext(n)
+        c = c + 1i64
+    }
+    if n == 6174i64 {
+        return c
+    }
+    return -1i64
+}
+fn kreach(n: i64) i64 {
+    if ksteps(n) >= 0i64 {
+        return 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let mut mx: i64 = 0i64
+    let mut cnt: i64 = 0i64
+    let mut n: i64 = 1000i64
+    while n <= 9999i64 {
+        let s: i64 = ksteps(n)
+        if s >= 0i64 {
+            cnt = cnt + 1i64
+            if s > mx {
+                mx = s
+            }
+        }
+        n = n + 1i64
+    }
+    let guard: i64 = mx + cnt + ksteps(3524i64) + ksteps(1111i64) + kreach(1111i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return ksteps(3524i64)
+}

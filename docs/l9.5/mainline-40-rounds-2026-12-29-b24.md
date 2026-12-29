@@ -137,3 +137,12 @@
 - CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B24 15/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B24-R16+）：批 380+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。
+| B24-R16 | 2026-12-30 | **GAP-25/GL-11j 批 380：卡布列克常数 6174 4 O 级**：`b24-r16-kaprekar-opt-levels-2026-12-30.md`——9 形：3、5、0、5、7、0、7、31、7；矩阵 r451/批 380；`miscompile_probes` **397/397**；tests **2323**；evidence OK（131/2327/6/2321/2323）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~23:10）B23 success 23；in_progress 13；R22、R28 failure（环境设置步，保留不 rerun）；R14 无独立 run；clean 0/16；B24 16/40 | miscompile 397/397；clippy 0；tests 2323；evidence 131/2327/6/2321/2323；borrow 179；矩阵 129；R-12 11/11 | **CI：B23 success 23；in_progress 13；R22、R28 failure（环境设置步，非测试断言）；failure 保留不 rerun**；全量门未跑 | `b24-r16-kaprekar-opt-levels-2026-12-30.md`；`b24r16/` |
+
+## B24-R16（2026-12-30，B24 第十六轮；GAP-25/GL-11j 批 380：卡布列克常数 6174 4 O 级）
+- 报告 `b24-r16-kaprekar-opt-levels-2026-12-30.md`；探针 `b24r16/`（9 `.man` + README）；新 `miscompile_probes::b24_r16_kaprekar_opt_levels`（9 形：3/5/0/5/7/0/7/31/7；4 O 级 stderr 空）。
+- 可用：knext 4 位拆位/冒泡升序/desc−asc；ksteps ≤20 步；kreach；全 1000..9999：mx=7、cnt=8991（%256=31）；1111 不可达。
+- 矩阵 JSON r451 + MD 批380；行数 129 不变；`miscompile_probes` 396→**397/397**；tests **2323**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B24 16/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B24-R17+）：批 381+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。

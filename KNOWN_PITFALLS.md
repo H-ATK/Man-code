@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-748（B24-R16，GAP-25/GL-11j 批 380：卡布列克常数 6174 4 O 级；B24 16/40）
+- **报告** `docs/l9.5/b24-r16-kaprekar-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r16/`（9 `.man` + README）；新 `miscompile_probes::b24_r16_kaprekar_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→5；T3→0；T4→5；T5→7；T6→0；T7→7；T8→31；T9→7（3524→3 步；2111/1000→5 步；9831/2005→7 步；6174→0；1111 不可达；全 4 位数最大步数 7；可达 8991 个（%256=31））。
+- **可用**：`knext(n)`：4 位数拆 ds[4] → 冒泡升序 → asc/desc → desc−asc（含 1000→0999 前导零自然处理）；`ksteps(n)`：`while n!=6174 && c<20`：n=knext(n)、c++；到 6174 返 c 否则 −1；`kreach`：ksteps≥0→1 否则 0；全 4 位数 1000..9999 统计：mx=7、可达 cnt=8991；T8 返 `cnt%256=31`（exit code 低 8 位）。
+- **注意**：仅 4 位数/十进制/步数上限 20；未测 3 位/更多位/任意 k；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r451` + MD `批 380`；行数 129 不变；`miscompile_probes` 396→**397/397**；tests 2322→**2323**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~23:10）**：B23 R1–R13、R15–R21、R23–R25 success 23；R26、R27、R29–R39 in_progress 13；**R22、R28 failure**（windows-latest LLVM/QEMU 设置步；另 3 job success；tests skipped；非测试断言；failure 保留不 rerun）；R14 无独立 run；R40 待跑。
+- **门**：锁旧未回收 → 全量门未跑；B24 clean 0/16（B23 clean 0/40）；不称 clean。
+- **B24 进度**：**B24 16/40**（外部主线 AI 唯一 core writer，D459/D460；**B23 40/40 收口 `a57d379b`、终稿 `b23-final-2026-12-29.md`；B22 40/40 收口 `6303063d`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b24r16/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b24-r16-kaprekar-opt-levels-2026-12-30.md`、B24 台账 R16、P-748、21 §984。
+
 ## P-747（B24-R15，GAP-25/GL-11j 批 379：水仙花数 4 O 级；B24 15/40）
 - **报告** `docs/l9.5/b24-r15-armstrong-numbers-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r15/`（9 `.man` + README）；新 `miscompile_probes::b24_r15_armstrong_numbers_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→1；T3→1；T4→1；T5→0；T6→4；T7→21；T8→153；T9→151（153/370/371/407 是水仙花数；123 否；三位水仙花数 4 个；和 1301%256=21；首 153；末 407%256=151）。
