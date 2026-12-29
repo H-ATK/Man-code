@@ -1834,6 +1834,10 @@
     "r436": [
       "**B24-R1（R436；GAP-25/GL-11j 批 365：Myers diff（最短编辑脚本 SES/对角线 V 数组/蛇形前进/DP 对照））**：T1→**5**；T2→**7**；T3→**6**；T4→**4**；T5→**4**；T6→**1**；T7→**2**；T8→**5**；T9→**3**（9 形×4 O 级、stderr 空）；记录：A=\"ABCABBA\" B=\"CBABAC\"、V[41]+off20、对角线取 max/蛇形前进、dd=5、matches=4、DP(替换) 4 可用；瞬态：T3 -Os / T4 -O0 各一次 15s 超时（负载），复测通过",
       "新 `miscompile_probes::b24_r1_myers_diff_opt_levels`；`miscompile_probes` 381→**382/382**；探针 `b24r1/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2307→**2308**；矩阵 129 行不变；B24 1/40"
+    ],
+    "r437": [
+      "**B24-R2（R437；GAP-25/GL-11j 批 366：倒排索引（词项/文档位掩码 posting/AND 查询/首命中/popcount））**：T1→**5**；T2→**3**；T3→**2**；T4→**2**；T5→**1**；T6→**2**；T7→**1**；T8→**0**；T9→**9**（9 形×4 O 级、stderr 空）；记录：词项位掩码 masks[5]=[3,5,3,6,4]、pc 循环 m%2、AND=pc(m1&m2)、firstbit、总 posting 9 可用",
+      "新 `miscompile_probes::b24_r2_inverted_index_opt_levels`；`miscompile_probes` 382→**383/383**；探针 `b24r2/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2308→**2309**；矩阵 129 行不变"
     ]
   },
   "rows": [

@@ -15072,3 +15072,40 @@ fn b24_r1_myers_diff_opt_levels() {
     }
     println!("B24_BATCH365_MYERS_DIFF cases={} opt_levels=4", cases.len());
 }
+
+/// B24-R2（B24 第二轮；GAP-25/GL-11j 错编译检测体系化（批 366；倒排索引 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b24r2；exit code=返回值低 8 位）：
+/// T1→**5**；T2→**3**；T3→**2**；T4→**2**；T5→**1**；T6→**2**；T7→**1**；T8→**0**；T9→**9**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B24 非 B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b24_r2_inverted_index_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b24r2/T1_terms.man", 5),
+        ("b24r2/T2_docs.man", 3),
+        ("b24r2/T3_post_cat.man", 2),
+        ("b24r2/T4_post_the.man", 2),
+        ("b24r2/T5_and_cat_dog.man", 1),
+        ("b24r2/T6_and_the_sat.man", 2),
+        ("b24r2/T7_and_cat_sat.man", 1),
+        ("b24r2/T8_first_post_cat.man", 0),
+        ("b24r2/T9_total_postings.man", 9),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：倒排索引运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B24_BATCH366_INVERTED_INDEX cases={} opt_levels=4",
+        cases.len()
+    );
+}

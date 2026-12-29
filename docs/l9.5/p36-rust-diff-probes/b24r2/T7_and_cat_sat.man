@@ -1,0 +1,51 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn pc(m: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut x: i64 = m
+    while x > 0i64 {
+        if x % 2i64 == 1i64 {
+            c = c + 1i64
+        }
+        x = x / 2i64
+    }
+    return c
+}
+fn firstbit(m: i64) i64 {
+    let mut i: i64 = 0i64
+    while i < 8i64 {
+        let mut p: i64 = 1i64
+        let mut j: i64 = 0i64
+        while j < i {
+            p = p * 2i64
+            j = j + 1i64
+        }
+        if m / p % 2i64 == 1i64 {
+            return i
+        }
+        i = i + 1i64
+    }
+    return -1i64
+}
+fn main() i64 {
+    let masks: [i64; 5] = [3i64, 5i64, 3i64, 6i64, 4i64]
+    let mut total: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < 5i64 {
+        total = total + pc(masks[i as usize])
+        i = i + 1i64
+    }
+    let c_cat: i64 = pc(masks[1usize])
+    let c_the: i64 = pc(masks[0usize])
+    let and_cd: i64 = pc(masks[1usize] & masks[3usize])
+    let and_ts: i64 = pc(masks[0usize] & masks[2usize])
+    let and_cs: i64 = pc(masks[1usize] & masks[2usize])
+    let fb_cat: i64 = firstbit(masks[1usize])
+    let guard: i64 = total + c_cat + c_the + and_cd + and_ts + and_cs + fb_cat
+    if guard < 0i64 {
+        return -1i64
+    }
+    return and_cs
+}

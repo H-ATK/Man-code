@@ -7,3 +7,12 @@
 | 轮次 | 日期 | 主题/结论 | 计数（tests / miscompile / evidence / 门-CI） | 报告/探针 |
 |---|---|---|---|---|
 | B24-R1 | 2026-12-29 | **GAP-25/GL-11j 批 365：Myers diff 4 O 级**：`b24-r1-myers-diff-opt-levels-2026-12-29.md`——9 形：5、7、6、4、4、1、2、5、3；矩阵 r436/批 365；`miscompile_probes` **382/382**；tests **2308**；evidence OK（131/2312/6/2306/2308）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~23:10）B23 success 23；in_progress 13；R22、R28 failure（环境设置步，保留不 rerun）；R14 无独立 run；clean 0/1；B24 1/40 | miscompile 382/382；clippy 0；tests 2308；evidence 131/2312/6/2306/2308；borrow 179；矩阵 129；R-12 11/11 | **CI：B23 success 23；in_progress 13；R22、R28 failure（环境设置步，非测试断言）；failure 保留不 rerun**；全量门未跑 | `b24-r1-myers-diff-opt-levels-2026-12-29.md`；`b24r1/` |
+| B24-R2 | 2026-12-29 | **GAP-25/GL-11j 批 366：倒排索引 4 O 级**：`b24-r2-inverted-index-opt-levels-2026-12-29.md`——9 形：5、3、2、2、1、2、1、0、9；矩阵 r437/批 366；`miscompile_probes` **383/383**；tests **2309**；evidence OK（131/2313/6/2307/2309）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~23:10）B23 success 23；in_progress 13；R22、R28 failure（环境设置步，保留不 rerun）；R14 无独立 run；clean 0/2；B24 2/40 | miscompile 383/383；clippy 0；tests 2309；evidence 131/2313/6/2307/2309；borrow 179；矩阵 129；R-12 11/11 | **CI：B23 success 23；in_progress 13；R22、R28 failure（环境设置步，非测试断言）；failure 保留不 rerun**；全量门未跑 | `b24-r2-inverted-index-opt-levels-2026-12-29.md`；`b24r2/` |
+
+## B24-R2（2026-12-29，B24 第二轮；GAP-25/GL-11j 批 366：倒排索引 4 O 级）
+- 报告 `b24-r2-inverted-index-opt-levels-2026-12-29.md`；探针 `b24r2/`（9 `.man` + README）；新 `miscompile_probes::b24_r2_inverted_index_opt_levels`（9 形：5/3/2/2/1/2/1/0/9；4 O 级 stderr 空）。
+- 可用：词项位掩码 masks[5]=[3,5,3,6,4]；pc 循环 m%2 计数；AND = pc(m1&m2)；firstbit；总 posting=9。
+- 矩阵 JSON r437 + MD 批366；行数 129 不变；`miscompile_probes` 382→**383/383**；tests **2309**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B24 2/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B24-R3+）：批 367+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。
