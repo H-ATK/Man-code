@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-775（B25-R3，GAP-25/GL-11j 批 407：勒让德符号 4 O 级；B25 3/40）
+- **报告** `docs/l9.5/b25-r3-legendre-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r3/`（9 `.man` + README）；新 `miscompile_probes::b25_r3_legendre_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→6；T3→12；T4→1；T5→12；T6→1；T7→16；T8→6；T9→8（(1/7)=1；(3/7)=6；(2/13)=12；(3/13)=1；(5/13)=12；(2/17)=1；(3/17)=16；p=13 剩余数 6；p=17 剩余数 8）。
+- **可用**：`powmod(a,e,m)` 快速幂；`legendre(a,p)`：a=a%p；a==0→0；x=powmod(a,(p−1)/2,p)；x==1→1 否则 p−1；1..p−1 中 (a/p)=1 计数。
+- **注意**：仅 p∈{7,13,17} 与所列 a；不证明二次互反律；输入写死；exit code 低 8 位（值 ≤16）。
+- **矩阵**：JSON `summary.r478` + MD `批 407`；行数 129 不变；`miscompile_probes` 423→**424/424**；tests 2349→**2350**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R3 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/3（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 3/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r3/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r3-legendre-opt-levels-2026-12-30.md`、B25 台账 R3、P-775、21 §1011。
+
 ## P-774（B25-R2，GAP-25/GL-11j 批 406：Lucas 定理 C(n,k) mod p 4 O 级；B25 2/40）
 - **报告** `docs/l9.5/b25-r2-lucas-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r2/`（9 `.man` + README）；新 `miscompile_probes::b25_r2_lucas_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→3；T3→5；T4→4；T5→10；T6→7；T7→6；T8→3；T9→0（C(10,3)%7=1；C(10,3)%13=3；C(20,10)%7=5；C(100,50)%7=4；C(50,25)%11=10；C(100,30)%13=7；C(123,45)%13=6；C(1000,500)%11=3；C(100,50)%13=0）。

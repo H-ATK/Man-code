@@ -1998,6 +1998,10 @@
     "r477": [
       "**B25-R2（R477；GAP-25/GL-11j 批 406：Lucas 定理（C(n,k) mod p；n、k 的 p 进制逐位 C(ni,ki) 乘模 p；小组合数 comb_small））**：T1→**1**；T2→**3**；T3→**5**；T4→**4**；T5→**10**；T6→**7**；T7→**6**；T8→**3**；T9→**0**（9 形×4 O 级、stderr 空）；记录：lucas(n,k,p)（p 进制逐位 comb_small；ki>ni→0）、comb_small k=min(k,n−k)、c=c*(n−k+i)/i、p∈{7,11,13}、C(10,3)%7=1、C(100,50)%13=0 可用",
       "新 `miscompile_probes::b25_r2_lucas_opt_levels`；`miscompile_probes` 422→**423/423**；探针 `b25r2/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2348→**2349**；矩阵 129 行不变"
+    ],
+    "r478": [
+      "**B25-R3（R478；GAP-25/GL-11j 批 407：勒让德符号（Euler 判别 a^((p−1)/2) mod p → 1 / p−1 / 0；快速模幂 powmod；二次剩余计数））**：T1→**1**；T2→**6**；T3→**12**；T4→**1**；T5→**12**；T6→**1**；T7→**16**；T8→**6**；T9→**8**（9 形×4 O 级、stderr 空）；记录：powmod 快速幂、legendre(a,p)（a%p；a==0→0；x=powmod(a,(p−1)/2,p)；x==1→1 否则 p−1）、(1/7)=1、(3/7)=6、(2/13)=12、(3/13)=1、(5/13)=12、(2/17)=1、(3/17)=16、剩余数 13→6、17→8 可用",
+      "新 `miscompile_probes::b25_r3_legendre_opt_levels`；`miscompile_probes` 423→**424/424**；探针 `b25r3/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2349→**2350**；矩阵 129 行不变"
     ]
   },
   "rows": [

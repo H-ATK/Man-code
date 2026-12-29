@@ -1,0 +1,51 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn powmod(a: i64, e: i64, m: i64) i64 {
+    let mut r: i64 = 1i64
+    let mut b: i64 = a % m
+    let mut e2: i64 = e
+    while e2 > 0i64 {
+        if e2 % 2i64 == 1i64 {
+            r = r * b % m
+        }
+        b = b * b % m
+        e2 = e2 / 2i64
+    }
+    return r
+}
+fn legendre(a0: i64, p: i64) i64 {
+    let a: i64 = a0 % p
+    if a == 0i64 {
+        return 0i64
+    }
+    let x: i64 = powmod(a, (p - 1i64) / 2i64, p)
+    if x == 1i64 {
+        return 1i64
+    }
+    return p - 1i64
+}
+fn main() i64 {
+    let mut c13: i64 = 0i64
+    let mut c17: i64 = 0i64
+    let mut a: i64 = 1i64
+    while a < 13i64 {
+        if legendre(a, 13i64) == 1i64 {
+            c13 = c13 + 1i64
+        }
+        a = a + 1i64
+    }
+    a = 1i64
+    while a < 17i64 {
+        if legendre(a, 17i64) == 1i64 {
+            c17 = c17 + 1i64
+        }
+        a = a + 1i64
+    }
+    let guard: i64 = c13 + c17 + legendre(2i64, 7i64) + legendre(3i64, 7i64) + legendre(2i64, 13i64) + legendre(3i64, 13i64) + legendre(5i64, 13i64) + legendre(2i64, 17i64) + legendre(3i64, 17i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return legendre(2i64, 17i64)
+}
