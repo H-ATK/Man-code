@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-744（B24-R12，GAP-25/GL-11j 批 376：24 点游戏 4 O 级；B24 12/40）
+- **报告** `docs/l9.5/b24-r12-24-game-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r12/`（9 `.man` + README）；新 `miscompile_probes::b24_r12_24_game_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→4；T2→242；T3→24；T4→100；T5→16；T6→1；T7→0；T8→0；T9→131（[3,3,8,8]=4；[1,2,3,4]=242；[5,5,5,5]=24；[2,3,4,6]=100；[7,7,3,3]=16；[1,3,4,6]=1；[1,1,1,1]=0；[9,9,9,9]=0；六集总和 387%256=131）。
+- **可用**：有理数用 (num,den) 不约分；`on(an,ad,bn,bd,o)`/`od(ad,bn,bd,o)`：o=0 +、1 −、2 ×、3 ÷；`count24(a,b,c,d)`：4! 排列（i,j,k,l 互异）× o1,o2,o3∈0..3 × 5 形状（((a b)c)d、(a(b c))d、(a b)(c d)、a((b c)d)、a(b(c d))）；除法前检查除数分子 !=0（否则跳过该分支）；计数 z 满足 `zn==24*zd`。
+- **教训**：`od` 曾声明未用参数 an → W-UNUSED-VARIABLE（stderr 非空）；删去未用形参后 stderr 空。
+- **注意**：仅 8 组 4 数/整数输入；分数不约分（i64 安全范围内）；解计数含排列/形状重复（按枚举定义）故与“独立解”不同；未测浮点/负数/零输入；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r447` + MD `批 376`；行数 129 不变；`miscompile_probes` 392→**393/393**；tests 2318→**2319**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~23:10）**：B23 R1–R13、R15–R21、R23–R25 success 23；R26、R27、R29–R39 in_progress 13；**R22、R28 failure**（windows-latest LLVM/QEMU 设置步；另 3 job success；tests skipped；非测试断言；failure 保留不 rerun）；R14 无独立 run；R40 待跑。
+- **门**：锁旧未回收 → 全量门未跑；B24 clean 0/12（B23 clean 0/40）；不称 clean。
+- **B24 进度**：**B24 12/40**（外部主线 AI 唯一 core writer，D459/D460；**B23 40/40 收口 `a57d379b`、终稿 `b23-final-2026-12-29.md`；B22 40/40 收口 `6303063d`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b24r12/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b24-r12-24-game-opt-levels-2026-12-29.md`、B24 台账 R12、P-744、21 §980。
+
 ## P-743（B24-R11，GAP-25/GL-11j 批 375：数根与加法持久性 4 O 级；B24 11/40）
 - **报告** `docs/l9.5/b24-r11-digital-root-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r11/`（9 `.man` + README）；新 `miscompile_probes::b24_r11_digital_root_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→2；T2→3；T3→9；T4→2；T5→0；T6→0；T7→3；T8→1；T9→3（9875：dr 2/pers 3；999：dr 9/pers 2；0：0/0；123456：dr 3；199：dr 1/pers 3）。

@@ -100,3 +100,12 @@
 - 瞬态：T8 -O2 一次超时（负载），复测 4 级全通过。
 - 状态：**B24 11/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B24-R12+）：批 376+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。
+| B24-R12 | 2026-12-29 | **GAP-25/GL-11j 批 376：24 点游戏 4 O 级**：`b24-r12-24-game-opt-levels-2026-12-29.md`——9 形：4、242、24、100、16、1、0、0、131；矩阵 r447/批 376；`miscompile_probes` **393/393**；tests **2319**；evidence OK（131/2323/6/2317/2319）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~23:10）B23 success 23；in_progress 13；R22、R28 failure（环境设置步，保留不 rerun）；R14 无独立 run；clean 0/12；B24 12/40 | miscompile 393/393；clippy 0；tests 2319；evidence 131/2323/6/2317/2319；borrow 179；矩阵 129；R-12 11/11 | **CI：B23 success 23；in_progress 13；R22、R28 failure（环境设置步，非测试断言）；failure 保留不 rerun**；全量门未跑 | `b24-r12-24-game-opt-levels-2026-12-29.md`；`b24r12/` |
+
+## B24-R12（2026-12-29，B24 第十二轮；GAP-25/GL-11j 批 376：24 点游戏 4 O 级）
+- 报告 `b24-r12-24-game-opt-levels-2026-12-29.md`；探针 `b24r12/`（9 `.man` + README）；新 `miscompile_probes::b24_r12_24_game_opt_levels`（9 形：4/242/24/100/16/1/0/0/131；4 O 级 stderr 空）。
+- 可用：有理数 (num,den) 不约分；on/od 四则；count24：4! 排列×64 运算×5 括号形状；除零前检查分子 !=0；z 满足 zn==24*zd 计数。
+- 矩阵 JSON r447 + MD 批376；行数 129 不变；`miscompile_probes` 392→**393/393**；tests **2319**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B24 12/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B24-R13+）：批 377+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。

@@ -1,0 +1,160 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn on(an: i64, ad: i64, bn: i64, bd: i64, o: i64) i64 {
+    if o == 0i64 {
+        return an * bd + bn * ad
+    }
+    if o == 1i64 {
+        return an * bd - bn * ad
+    }
+    if o == 2i64 {
+        return an * bn
+    }
+    return an * bd
+}
+fn od(ad: i64, bn: i64, bd: i64, o: i64) i64 {
+    if o == 3i64 {
+        return ad * bn
+    }
+    return ad * bd
+}
+fn count24(a: i64, b: i64, c: i64, d: i64) i64 {
+    let v: [i64; 4] = [a, b, c, d]
+    let mut cnt: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < 4i64 {
+        let mut j: i64 = 0i64
+        while j < 4i64 {
+            if j != i {
+                let mut k: i64 = 0i64
+                while k < 4i64 {
+                    if k != i && k != j {
+                        let mut l: i64 = 0i64
+                        while l < 4i64 {
+                            if l != i && l != j && l != k {
+                                let an: i64 = v[i as usize]
+                                let bn: i64 = v[j as usize]
+                                let cn: i64 = v[k as usize]
+                                let dn: i64 = v[l as usize]
+                                let ad: i64 = 1i64
+                                let bd: i64 = 1i64
+                                let cd: i64 = 1i64
+                                let dd: i64 = 1i64
+                                let mut o1: i64 = 0i64
+                                while o1 < 4i64 {
+                                    let mut o2: i64 = 0i64
+                                    while o2 < 4i64 {
+                                        let mut o3: i64 = 0i64
+                                        while o3 < 4i64 {
+            if o1 != 3i64 || bn != 0i64 {
+                let t1n: i64 = on(an, ad, bn, bd, o1)
+                let t1d: i64 = od(ad, bn, bd, o1)
+                if o2 != 3i64 || cn != 0i64 {
+                    let t2n: i64 = on(t1n, t1d, cn, cd, o2)
+                    let t2d: i64 = od(t1d, cn, cd, o2)
+                    if o3 != 3i64 || dn != 0i64 {
+                        let t3n: i64 = on(t2n, t2d, dn, dd, o3)
+                        let t3d: i64 = od(t2d, dn, dd, o3)
+                        if t3n == 24i64 * t3d {
+                            cnt = cnt + 1i64
+                        }
+                    }
+                }
+            }
+            if o2 != 3i64 || cn != 0i64 {
+                let t1n: i64 = on(bn, bd, cn, cd, o2)
+                let t1d: i64 = od(bd, cn, cd, o2)
+                if o1 != 3i64 || t1n != 0i64 {
+                    let t2n: i64 = on(an, ad, t1n, t1d, o1)
+                    let t2d: i64 = od(ad, t1n, t1d, o1)
+                    if o3 != 3i64 || dn != 0i64 {
+                        let t3n: i64 = on(t2n, t2d, dn, dd, o3)
+                        let t3d: i64 = od(t2d, dn, dd, o3)
+                        if t3n == 24i64 * t3d {
+                            cnt = cnt + 1i64
+                        }
+                    }
+                }
+            }
+            if o1 != 3i64 || bn != 0i64 {
+                let t1n: i64 = on(an, ad, bn, bd, o1)
+                let t1d: i64 = od(ad, bn, bd, o1)
+                if o3 != 3i64 || dn != 0i64 {
+                    let t2n: i64 = on(cn, cd, dn, dd, o3)
+                    let t2d: i64 = od(cd, dn, dd, o3)
+                    if o2 != 3i64 || t2n != 0i64 {
+                        let t3n: i64 = on(t1n, t1d, t2n, t2d, o2)
+                        let t3d: i64 = od(t1d, t2n, t2d, o2)
+                        if t3n == 24i64 * t3d {
+                            cnt = cnt + 1i64
+                        }
+                    }
+                }
+            }
+            if o2 != 3i64 || cn != 0i64 {
+                let t1n: i64 = on(bn, bd, cn, cd, o2)
+                let t1d: i64 = od(bd, cn, cd, o2)
+                if o3 != 3i64 || dn != 0i64 {
+                    let t2n: i64 = on(t1n, t1d, dn, dd, o3)
+                    let t2d: i64 = od(t1d, dn, dd, o3)
+                    if o1 != 3i64 || t2n != 0i64 {
+                        let t3n: i64 = on(an, ad, t2n, t2d, o1)
+                        let t3d: i64 = od(ad, t2n, t2d, o1)
+                        if t3n == 24i64 * t3d {
+                            cnt = cnt + 1i64
+                        }
+                    }
+                }
+            }
+            if o3 != 3i64 || dn != 0i64 {
+                let t1n: i64 = on(cn, cd, dn, dd, o3)
+                let t1d: i64 = od(cd, dn, dd, o3)
+                if o2 != 3i64 || t1n != 0i64 {
+                    let t2n: i64 = on(bn, bd, t1n, t1d, o2)
+                    let t2d: i64 = od(bd, t1n, t1d, o2)
+                    if o1 != 3i64 || t2n != 0i64 {
+                        let t3n: i64 = on(an, ad, t2n, t2d, o1)
+                        let t3d: i64 = od(ad, t2n, t2d, o1)
+                        if t3n == 24i64 * t3d {
+                            cnt = cnt + 1i64
+                        }
+                    }
+                }
+            }
+                                            o3 = o3 + 1i64
+                                        }
+                                        o2 = o2 + 1i64
+                                    }
+                                    o1 = o1 + 1i64
+                                }
+                            }
+                            l = l + 1i64
+                        }
+                    }
+                    k = k + 1i64
+                }
+            }
+            j = j + 1i64
+        }
+        i = i + 1i64
+    }
+    return cnt
+}
+fn main() i64 {
+    let c1: i64 = count24(3i64, 3i64, 8i64, 8i64)
+    let c2: i64 = count24(1i64, 2i64, 3i64, 4i64)
+    let c3: i64 = count24(5i64, 5i64, 5i64, 5i64)
+    let c4: i64 = count24(2i64, 3i64, 4i64, 6i64)
+    let c5: i64 = count24(7i64, 7i64, 3i64, 3i64)
+    let c6: i64 = count24(1i64, 3i64, 4i64, 6i64)
+    let c7: i64 = count24(1i64, 1i64, 1i64, 1i64)
+    let c8: i64 = count24(9i64, 9i64, 9i64, 9i64)
+    let tot: i64 = (c1 + c2 + c3 + c4 + c5 + c6) % 256i64
+    let guard: i64 = c1 + c2 + c3 + c4 + c5 + c6 + c7 + c8 + tot
+    if guard < 0i64 {
+        return -1i64
+    }
+    return c8
+}

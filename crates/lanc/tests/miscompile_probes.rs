@@ -15436,3 +15436,37 @@ fn b24_r11_digital_root_opt_levels() {
         cases.len()
     );
 }
+
+/// B24-R12（B24 第十二轮；GAP-25/GL-11j 错编译检测体系化（批 376；24 点游戏 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b24r12；exit code=返回值低 8 位）：
+/// T1→**4**；T2→**242**；T3→**24**；T4→**100**；T5→**16**；T6→**1**；T7→**0**；T8→**0**；T9→**131**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B24 非 B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b24_r12_24_game_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b24r12/T1_cnt_3388.man", 4),
+        ("b24r12/T2_cnt_1234.man", 242),
+        ("b24r12/T3_cnt_5555.man", 24),
+        ("b24r12/T4_cnt_2346.man", 100),
+        ("b24r12/T5_cnt_7733.man", 16),
+        ("b24r12/T6_cnt_1346.man", 1),
+        ("b24r12/T7_cnt_1111.man", 0),
+        ("b24r12/T8_cnt_9999.man", 0),
+        ("b24r12/T9_total_mod256.man", 131),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：24 点游戏运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B24_BATCH376_24_GAME cases={} opt_levels=4", cases.len());
+}
