@@ -1,0 +1,41 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn is_fact(n: i64) i64 {
+    if n < 1i64 {
+        return 0i64
+    }
+    let ft: [i64; 10] = [1i64, 1i64, 2i64, 6i64, 24i64, 120i64, 720i64, 5040i64, 40320i64, 362880i64]
+    let mut m: i64 = n
+    let mut s: i64 = 0i64
+    while m > 0i64 {
+        s = s + ft[(m % 10i64) as usize]
+        m = m / 10i64
+    }
+    if s == n {
+        return 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let mut cnt: i64 = 0i64
+    let mut sm: i64 = 0i64
+    let mut last: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= 100000i64 {
+        if is_fact(n) == 1i64 {
+            last = n
+            cnt = cnt + 1i64
+            sm = sm + n
+        }
+        n = n + 1i64
+    }
+    let tot: i64 = sm % 256i64
+    let lastm: i64 = last % 256i64
+    let guard: i64 = cnt + tot + lastm + is_fact(145i64) + is_fact(40585i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return is_fact(145i64)
+}
