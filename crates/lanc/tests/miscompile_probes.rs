@@ -18831,3 +18831,37 @@ fn b26_r28_jacobsthal_opt_levels() {
     }
     println!("B26_BATCH472_JACOBSTHAL cases={} opt_levels=4", cases.len());
 }
+
+/// B26-R29（B26 第二十九轮；GAP-25/GL-11j 错编译检测体系化（批 473；佩尔数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b26r29；exit code=返回值低 8 位）：
+/// T1→**29**；T2→**152**；T3→**74**；T4→**36**；T5→**209**；T6→**146**；T7→**60**；T8→**219**；T9→**10**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B26 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b26_r29_pell_numbers_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b26r29/T1_P5.man", 29),
+        ("b26r29/T2_P8_mod.man", 152),
+        ("b26r29/T3_P10_mod.man", 74),
+        ("b26r29/T4_P12_mod.man", 36),
+        ("b26r29/T5_P15_mod.man", 209),
+        ("b26r29/T6_P18_mod.man", 146),
+        ("b26r29/T7_P20_mod.man", 60),
+        ("b26r29/T8_sum_0_10.man", 219),
+        ("b26r29/T9_odd_0_20.man", 10),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：佩尔数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B26_BATCH473_PELL cases={} opt_levels=4", cases.len());
+}
