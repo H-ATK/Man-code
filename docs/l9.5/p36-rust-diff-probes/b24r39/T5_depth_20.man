@@ -1,0 +1,57 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn phi(n: i64) i64 {
+    let mut r: i64 = n
+    let mut m: i64 = n
+    let mut d: i64 = 2i64
+    while d * d <= m {
+        if m % d == 0i64 {
+            while m % d == 0i64 {
+                m = m / d
+            }
+            r = r - r / d
+        }
+        d = d + 1i64
+    }
+    if m > 1i64 {
+        r = r - r / m
+    }
+    return r
+}
+fn depth(n0: i64) i64 {
+    let mut n: i64 = n0
+    let mut c: i64 = 0i64
+    while n > 1i64 {
+        n = phi(n)
+        c = c + 1i64
+    }
+    return c
+}
+fn main() i64 {
+    let mut sm: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= 100i64 {
+        sm = sm + depth(n)
+        n = n + 1i64
+    }
+    let tot: i64 = sm % 256i64
+    let mut mx: i64 = 0i64
+    let mut arg: i64 = 0i64
+    n = 1i64
+    while n <= 1000i64 {
+        let v: i64 = depth(n)
+        if v > mx {
+            mx = v
+            arg = n
+        }
+        n = n + 1i64
+    }
+    let argm: i64 = arg % 256i64
+    let guard: i64 = tot + mx + argm + depth(100i64) + depth(1000i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return depth(20i64)
+}
