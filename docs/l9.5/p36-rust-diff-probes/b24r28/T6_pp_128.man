@@ -1,0 +1,55 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn ppow(a: i64, b: i64) i64 {
+    let mut p: i64 = 1i64
+    let mut i: i64 = 0i64
+    while i < b {
+        p = p * a
+        i = i + 1i64
+    }
+    return p
+}
+fn is_pp(n: i64) i64 {
+    if n < 4i64 {
+        return 0i64
+    }
+    let mut b: i64 = 2i64
+    while ppow(2i64, b) <= n {
+        let mut a: i64 = 2i64
+        let mut found: i64 = 0i64
+        while ppow(a, b) <= n && found == 0i64 {
+            if ppow(a, b) == n {
+                found = 1i64
+            }
+            a = a + 1i64
+        }
+        if found == 1i64 {
+            return 1i64
+        }
+        b = b + 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let mut cnt: i64 = 0i64
+    let mut sm: i64 = 0i64
+    let mut last: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= 1000i64 {
+        if is_pp(n) == 1i64 {
+            last = n
+            cnt = cnt + 1i64
+            sm = sm + n
+        }
+        n = n + 1i64
+    }
+    let tot: i64 = sm % 256i64
+    let lastm: i64 = last % 256i64
+    let guard: i64 = cnt + tot + lastm + is_pp(64i64) + is_pp(12i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return is_pp(128i64)
+}

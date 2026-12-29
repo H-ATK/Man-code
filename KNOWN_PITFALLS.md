@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-760（B24-R28，GAP-25/GL-11j 批 392：完美幂 4 O 级；B24 28/40）
+- **报告** `docs/l9.5/b24-r28-perfect-powers-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r28/`（9 `.man` + README）；新 `miscompile_probes::b24_r28_perfect_powers_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→1；T3→1；T4→0；T5→0；T6→1；T7→40；T8→249；T9→232（64/100/27/128 是完美幂；12/1 否；≤1000 共 40 个；和 13049%256=249；末 1000%256=232）。
+- **可用**：`ppow(a,b)` 连乘；`is_pp(n)`：n<4→0；b=2 起 `while ppow(2,b)<=n`：a=2 起 `while ppow(a,b)<=n` 找相等；找到→1；1..1000 枚举：cnt=40、sm=13049→249、last=1000→232。
+- **注意**：仅 ≤1000/正整/十进制；按“至少一个 a≥2,b≥2”定义（含平方/立方/更高次）；未测大数/负数；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r463` + MD `批 392`；行数 129 不变；`miscompile_probes` 408→**409/409**；tests 2334→**2335**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~23:10）**：B23 R1–R13、R15–R21、R23–R25 success 23；R26、R27、R29–R39 in_progress 13；**R22、R28 failure**（windows-latest LLVM/QEMU 设置步；另 3 job success；tests skipped；非测试断言；failure 保留不 rerun）；R14 无独立 run；R40 待跑。
+- **门**：锁旧未回收 → 全量门未跑；B24 clean 0/28（B23 clean 0/40）；不称 clean。
+- **B24 进度**：**B24 28/40**（外部主线 AI 唯一 core writer，D459/D460；**B23 40/40 收口 `a57d379b`、终稿 `b23-final-2026-12-29.md`；B22 40/40 收口 `6303063d`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b24r28/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b24-r28-perfect-powers-opt-levels-2026-12-30.md`、B24 台账 R28、P-760、21 §996。
+
 ## P-759（B24-R27，GAP-25/GL-11j 批 391：CSMA/CD 二进制指数退避 4 O 级；B24 27/40）
 - **报告** `docs/l9.5/b24-r27-csmacd-backoff-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r27/`（9 `.man` + README）；新 `miscompile_probes::b24_r27_csmacd_backoff_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→0；T2→3；T3→4；T4→5；T5→10；T6→59；T7→24；T8→113；T9→196（c=1..8 退避槽 0,3,4,5,10,59,24,113；c=11 上限 2^10 后 196；LCG seed=12345）。
