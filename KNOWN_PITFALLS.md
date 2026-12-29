@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-652（B21-R40，GAP-25/GL-11j 批 284：4 点 DFT 4 O 级；B21 40/40 收口）
+- **报告** `docs/l9.5/b21-r40-dft4-opt-levels-2026-12-29.md`；终稿 `docs/l9.5/b21-final-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r40/`（9 `.man` + README）；新 `miscompile_probes::b21_r40_dft4_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→10；T2→8；T3→4；T4→1；T5→1；T6→4；T7→0；T8→2；T9→120。
+- **可用**：4 点 DFT 闭式（X0、X1r=x0−x2、X1i=x3−x1、X2=x0−x1+x2−x3、X3r=x0−x2、X3i=x1−x3）；功率 `Re²+Im²`；Parseval 校验；`guard` 读取所有中间变量防 W-UNUSED-VARIABLE（`xk0/p1/p2/p3/...`）。
+- **注意**：仅 N=4 整数旋转因子（±1/0，无三角函数）；未测 N=8/浮点/FFT 分治；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r355` + MD `批 284`；行数 129 不变；`miscompile_probes` 300→**301/301**；tests 2226→**2227**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（13:21 一次性查询，runs 2587–2625）**：B21 R1–R28、R30 success（29）；R29、R31–R39 in_progress（10）；未见 failure；R40 新 run 待跑；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B21 clean 0/40；不称 clean；全量 checkpoint 未跑（轻量）。
+- **B21 收口**：**B21 40/40**（R1–R40，批 245–284；外部主线 AI 接回唯一 core writer，D459/D460）；探针 40 目录/360 `.man`；矩阵 r316–r355；P-613–P-652；21 §848–§888；tests 2187→2227；miscompile 261→301；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **下一步**：**B22 R1（批 285）自动接续**（不停）；之后每 40 轮自动续下一批（B23…）；终稿 `docs/l9.5/b21-final-2026-12-29.md`。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r40/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r40-dft4-opt-levels-2026-12-29.md`、`docs/l9.5/b21-final-2026-12-29.md`、B21 台账 R40、P-652、21 §888。
+
 ## P-651（B21-R39，GAP-25/GL-11j 批 283：算术编码 4 O 级；B21 39/40）
 - **报告** `docs/l9.5/b21-r39-arithmetic-coding-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r39/`（9 `.man` + README）；新 `miscompile_probes::b21_r39_arithmetic_coding_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→84；T2→6；T3→3；T4→27；T5→156；T6→180；T7→38；T8→54；T9→2。
