@@ -132,3 +132,12 @@
 - **CI 查询（~06:02）**：B25 success 39（R1–R39）；R40 in_progress（windows-latest 1 job 挂起；其余 3 job success）；B26 R1–R9 in_progress（ubuntu 2 job success；linux-full 与 windows-latest 未完成）；R10 queued；failure 0；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B26 14/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B26-R15+）：批 459+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。
+| B26-R15 | 2026-12-30 | **GAP-25/GL-11j 批 459：素积数/幸运数 4 O 级**：`b26-r15-primorial-fortunate-opt-levels-2026-12-30.md`——9 形：210、6、78、46、106、13、23、61、110；矩阵 r530/批 459；`miscompile_probes` **476/476**；tests **2402**；evidence OK（131/2406/6/2400/2402）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~06:02）B25 success 39；R40 in_progress；B26 R1–R9 in_progress（linux-full/windows-latest）；R10 queued；failure 0；clean 0/15；B26 15/40 | miscompile 476/476；clippy 0；tests 2402；evidence 131/2406/6/2400/2402；borrow 179；矩阵 129；R-12 11/11 | **CI（~06:02）：B25 success 39；R40 in_progress；B26 R1–R9 in_progress；R10 queued；failure 0**；全量门未跑 | `b26-r15-primorial-fortunate-opt-levels-2026-12-30.md`；`b26r15/` |
+
+## B26-R15（2026-12-30，B26 第十五轮；GAP-25/GL-11j 批 459：素积数/幸运数 4 O 级）
+- 报告 `b26-r15-primorial-fortunate-opt-levels-2026-12-30.md`；探针 `b26r15/`（9 `.man` + README）；新 `miscompile_probes::b26_r15_primorial_fortunate_opt_levels`（9 形：210/6/78/46/106/13/23/61/110；4 O 级，逐次 stderr 空）。
+- 可用：p_n#=2,6,30,210,2310,30030,510510,9699690,223092870,6469693230（n=1..10）；mod256：p4=210、p5=6、p6=78、p7=46、p8=106、p9=134、p10=46；fortunate(1..10)=3,5,7,13,23,17,19,23,37,61；fort4=13、fort5=23、fort10=61；Σfortunate(1..8)=3+5+7+13+23+17+19+23=110。
+- 矩阵 JSON r530 + MD 批459；行数 129 不变；`miscompile_probes` 475→**476/476**；tests **2402**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~06:02）**：B25 success 39（R1–R39）；R40 in_progress（windows-latest 1 job 挂起；其余 3 job success）；B26 R1–R9 in_progress（ubuntu 2 job success；linux-full 与 windows-latest 未完成）；R10 queued；failure 0；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B26 15/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B26-R16+）：批 460+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。

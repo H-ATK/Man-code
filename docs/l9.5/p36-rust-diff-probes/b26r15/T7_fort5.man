@@ -1,0 +1,75 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn is_prime_q(x: i64) i64 {
+    if x < 2i64 {
+        return 0i64
+    }
+    if x == 2i64 {
+        return 1i64
+    }
+    if x % 2i64 == 0i64 {
+        return 0i64
+    }
+    let mut d: i64 = 3i64
+    while d * d <= x {
+        if x % d == 0i64 {
+            return 0i64
+        }
+        d = d + 2i64
+    }
+    return 1i64
+}
+fn primorial(n: i64) i64 {
+    let mut prod: i64 = 1i64
+    let mut cnt: i64 = 0i64
+    let mut x: i64 = 2i64
+    while cnt < n {
+        if is_prime_q(x) == 1i64 {
+            prod = prod * x
+            cnt = cnt + 1i64
+        }
+        x = x + 1i64
+    }
+    return prod
+}
+fn fortunate(n: i64) i64 {
+    let pr: i64 = primorial(n)
+    let mut m: i64 = 2i64
+    while is_prime_q(pr + m) == 0i64 {
+        m = m + 1i64
+    }
+    return m
+}
+fn fort_run(n: i64, mode: i64) i64 {
+    if mode == 2i64 {
+        return primorial(n) % 256i64
+    }
+    if mode == 0i64 {
+        return fortunate(n) % 256i64
+    }
+    let mut sm: i64 = 0i64
+    let mut j: i64 = 1i64
+    while j <= n {
+        sm = sm + fortunate(j)
+        j = j + 1i64
+    }
+    return sm % 256i64
+}
+fn main() i64 {
+    let v1: i64 = fort_run(4i64, 2i64)
+    let v2: i64 = fort_run(5i64, 2i64)
+    let v3: i64 = fort_run(6i64, 2i64)
+    let v4: i64 = fort_run(7i64, 2i64)
+    let v5: i64 = fort_run(8i64, 2i64)
+    let v6: i64 = fort_run(4i64, 0i64)
+    let v7: i64 = fort_run(5i64, 0i64)
+    let v8: i64 = fort_run(10i64, 0i64)
+    let v9: i64 = fort_run(8i64, 1i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v7
+}
