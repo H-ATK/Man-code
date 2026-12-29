@@ -1,0 +1,24 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn mandel(cx: i64, cy: i64, max: i64) i64 {
+    let mut zr: i64 = 0i64
+    let mut zi: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < max {
+        if zr * zr + zi * zi > 40000i64 {
+            break
+        }
+        let zr2: i64 = zr * zr / 100i64
+        let zi2: i64 = zi * zi / 100i64
+        let zri: i64 = 2i64 * zr * zi / 100i64
+        zr = zr2 - zi2 + cx
+        zi = zri + cy
+        i = i + 1i64
+    }
+    return i
+}
+fn main() i64 {
+    return mandel(0i64, 0i64, 20i64)
+}

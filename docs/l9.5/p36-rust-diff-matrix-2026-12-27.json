@@ -1442,6 +1442,10 @@
     "r338": [
       "**B21-R23（R338；GAP-25/GL-11j 批 267：HTML 标签扫描与解析（标签数/闭合/属性数/嵌套深度/名字长度/属性值长度/自闭合斜杠/文本长度/标签名长度和））**：T1→**2**；T2→**1**；T3→**2**；T4→**3**；T5→**3**；T6→**3**；T7→**2**；T8→**5**；T9→**14**（9 形×4 O 级、stderr 空）；记录：string_remove 逐字符状态机、prev 跟踪 </、in_val=!in_val 引号开关、depth/mx 最大嵌套、标签名/属性值长度累计可用",
       "新 `miscompile_probes::b21_r23_html_tag_parse_opt_levels`；`miscompile_probes` 283→**284/284**；探针 `b21r23/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2209→**2210**；矩阵 129 行不变"
+    ],
+    "r339": [
+      "**B21-R24（R339；GAP-25/GL-11j 批 268：分形与迭代（Mandelbrot/Julia 定点：c=0/1/2/0.5、Julia、逃逸和、c=i、max 20））**：T1→**10**；T2→**3**；T3→**2**；T4→**5**；T5→**10**；T6→**2**；T7→**20**；T8→**10**；T9→**20**（9 形×4 O 级、stderr 空）；记录：定点 ×100 复数迭代、逃逸判定 >40000、break、mandel/julia 函数、迭代计数可用",
+      "新 `miscompile_probes::b21_r24_mandelbrot_julia_opt_levels`；`miscompile_probes` 284→**285/285**；探针 `b21r24/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2210→**2211**；矩阵 129 行不变"
     ]
   },
   "rows": [

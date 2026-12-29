@@ -1,4 +1,4 @@
-> **▶ 主线接回（R23 起；D459/D460；2026-12-29）：外部主线 AI 唯一 core writer；B21 23/40（R23 批 267 HTML 标签扫描与解析；tests 2210；miscompile 284/284；探针 23 目录/207 `.man`；矩阵 r338）；B21 40/40 后不停、自动开 B22 40 轮，之后每 40 轮自动续下一批；不称 clean。**
+> **▶ 主线接回（R24 起；D459/D460；2026-12-29）：外部主线 AI 唯一 core writer；B21 24/40（R24 批 268 分形与迭代 Mandelbrot/Julia；tests 2211；miscompile 285/285；探针 24 目录/216 `.man`；矩阵 r339）；B21 40/40 后不停、自动开 B22 40 轮，之后每 40 轮自动续下一批；不称 clean。**
 
 > **▶ D460（12:09）：`b21-mainline` 已停手（B21 15/40；HEAD `1548e3c4`；R15 `67c9ac20`；tests 2202；miscompile 276/276；CI success 14；clean 0/15；无进程）→ 外部主线 AI 接回唯一 core writer；B21 不再接轮/不派 B22；Lead 停止派工；无付费；无双写。**
 

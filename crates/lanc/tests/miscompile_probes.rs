@@ -11572,3 +11572,40 @@ fn b21_r23_html_tag_parse_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R24（B21 第二十四轮；GAP-25/GL-11j 错编译检测体系化（批 268；分形与迭代 Mandelbrot/Julia 定点 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r24；exit code=返回值低 8 位）：
+/// T1→**10**；T2→**3**；T3→**2**；T4→**5**；T5→**10**；T6→**2**；T7→**20**；T8→**10**；T9→**20**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r24_mandelbrot_julia_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r24/T1_mandel_origin.man", 10),
+        ("b21r24/T2_mandel_c1.man", 3),
+        ("b21r24/T3_mandel_c2.man", 2),
+        ("b21r24/T4_mandel_c_half.man", 5),
+        ("b21r24/T5_julia_origin.man", 10),
+        ("b21r24/T6_julia_c_half.man", 2),
+        ("b21r24/T7_escape_sum.man", 20),
+        ("b21r24/T8_mandel_imag.man", 10),
+        ("b21r24/T9_max_iter_bound.man", 20),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：分形与迭代运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH268_MANDELBROT_JULIA cases={} opt_levels=4",
+        cases.len()
+    );
+}
