@@ -1581,6 +1581,17 @@
 - **B21 进度**：**B21 12/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r12/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r12-spreadsheet-formula-evaluation-opt-levels-2026-12-29.md`、B21 台账 R12、P-624、21 §859。
 
+## P-625（B21-R13，GAP-25/GL-11j 批 257：任务调度与优先级队列 II 4 O 级；B21 13/40）
+- **报告** `docs/l9.5/b21-r13-task-scheduling-priority-queue-ii-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r13/`（9 `.man` + README）；新 `miscompile_probes::b21_r13_task_scheduling_priority_queue_ii_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→13；T2→14；T3→171；T4→8；T5→3；T6→2；T7→17；T8→3；T9→92。
+- **可用**：FCFS 等待/周转（arrival 空闲推进 `if t<arr {t=arr}`）；RR 循环队列（q 数组/rem/时间片）；非抢占优先级（扫描最高 prio）；EDF（扫描最早 deadline + 逾期计数）；idle/makespan 统计；吞吐量（完成时刻 ≤ T）；SRTF（每步扫描 rem 最小已到达任务）
+- **注意**：任务 ≤4、时间 ≤12；单位时间整数；未测真实抢占切换开销/多核/优先级反转；未测截止期非 EDF 最优与资源约束；未测大规模/随机；输入写死
+- **矩阵**：JSON `summary.r328` + MD `批 257`；行数 129 不变；`miscompile_probes` **274/274**（273→274）；tests 2199→**2200**；evidence OK（131/2204/6/2198/2200）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 08:46）**：B21 success 6 轮（R1–R6）；in_progress/queued R7–R11；B20 success 39 轮（R1–R39）；R40 skip（终稿）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B21 不重开 P0/IR。
+- **B21 进度**：**B21 13/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r13/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r13-task-scheduling-priority-queue-ii-opt-levels-2026-12-29.md`、B21 台账 R13、P-625、21 §860。
+
 ## P-572（B19-R40 终稿，2026-12-29：**B19 40/40 收口**；GL-11j 批 167–205；停手报 Lead、不自行开 B20）
 - **终稿** `docs/l9.5/b19-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b19.md`（R1–R40）。
 - **B19 实绩**：R1–R40（39 批测轮 批 167–205 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b19r1–b19r39）；`miscompile_probes` 183→**222/222**（+39 个 b19 `#[test]`）；tests 2109→**2148**；矩阵 summary 202→276（r238–r276）/MD 批 149→205、行 129 不变；evidence 131/2152/6/2146/2148；P-533…P-571 + P-572；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。

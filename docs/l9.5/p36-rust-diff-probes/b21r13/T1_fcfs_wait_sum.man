@@ -1,0 +1,16 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let burst: [i64; 3] = [5i64, 3i64, 2i64]
+    let mut t: i64 = 0i64
+    let mut wait: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 3usize {
+        t = t + burst[i]
+        wait = wait + (t - burst[i])
+        i = i + 1usize
+    }
+    return wait
+}

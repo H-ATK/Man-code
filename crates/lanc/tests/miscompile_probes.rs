@@ -11160,3 +11160,40 @@ fn b21_r12_spreadsheet_formula_evaluation_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R13（B21 第十三轮；GAP-25/GL-11j 错编译检测体系化（批 257；任务调度与优先级队列 II 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r13；exit code=返回值低 8 位）：
+/// T1 `FCFS 等待和：arr=[0,0,0]、burst=[5,3,2] → 完成 5,8,10 → 等待 0+5+8=13`→**13**；T2 `FCFS 周转和：arr=[0,1,2]、burst=[3,2,4] → 完成 3,5,9 → 周转 3+4+7=14`→**14**；T3 `RR q=2：burst=[5,4,2]（arr=0）→ 完成 11,10,6 → 等待和 6+6+4=16、makespan 11 → 171`→**171**；T4 `非抢占优先级：burst=[4,3,2]、prio=[1,3,2] → 顺序 1,2,0 → 等待 0+3+5=8`→**8**；T5 `EDF：burst=[2,2,2]、deadline=[3,5,6] → 完成 2,4,6 全 ≤ deadline → 按时 3`→**3**；T6 `EDF 逾期：burst=[2,2,2]、deadline=[2,3,4] → 完成 2,4,6 → 逾期 2 个 → 2`→**2**；T7 `优先级+空闲：arr=[0,2,5]、burst=[2,2,2] → 完成 2,4,7；空闲 4–5 为 1、makespan 7 → 17`→**17**；T8 `吞吐量：FCFS burst=[2,3,1,4]（arr=0），T=6 → 完成 2,5,6,10 → 6 前完成 3 个 → 3`→**3**；T9 `SRTF：arr=[0,1,2]、burst=[6,4,2] → 完成 12,7,4 → 等待 6+2+0=8、makespan 12 → 92`→**92**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r13_task_scheduling_priority_queue_ii_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r13/T1_fcfs_wait_sum.man", 13),
+        ("b21r13/T2_fcfs_turnaround.man", 14),
+        ("b21r13/T3_round_robin.man", 171),
+        ("b21r13/T4_priority_order.man", 8),
+        ("b21r13/T5_edf_all_meet.man", 3),
+        ("b21r13/T6_edf_misses.man", 2),
+        ("b21r13/T7_priority_idle.man", 17),
+        ("b21r13/T8_throughput_by_time.man", 3),
+        ("b21r13/T9_srtf_wait_makespan.man", 92),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：任务调度与优先级队列 II运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH257_TASK_SCHEDULING_PRIORITY_QUEUE_II cases={} opt_levels=4",
+        cases.len()
+    );
+}

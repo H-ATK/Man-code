@@ -1,0 +1,31 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let burst: [i64; 3] = [2i64, 2i64, 2i64]
+    let dl: [i64; 3] = [2i64, 3i64, 4i64]
+    let mut used: [i64; 3] = [0i64, 0i64, 0i64]
+    let mut t: i64 = 0i64
+    let mut miss: i64 = 0i64
+    let mut k: usize = 0usize
+    while k < 3usize {
+        let mut best: usize = 0usize
+        let mut bd: i64 = 1000000i64
+        let mut i: usize = 0usize
+        while i < 3usize {
+            if used[i] == 0i64 && dl[i] < bd {
+                bd = dl[i]
+                best = i
+            }
+            i = i + 1usize
+        }
+        used[best] = 1i64
+        t = t + burst[best]
+        if t > dl[best] {
+            miss = miss + 1i64
+        }
+        k = k + 1usize
+    }
+    return miss
+}
