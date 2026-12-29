@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn stem(y: i64) i64 {
+    return (y - 4i64) % 10i64
+}
+fn branch(y: i64) i64 {
+    return (y - 4i64) % 12i64
+}
+fn sexa(y: i64) i64 {
+    return (y - 4i64) % 60i64
+}
+fn main() i64 {
+    let guard: i64 = stem(2024i64) + branch(2024i64) + stem(2000i64) + branch(2000i64) + stem(2026i64) + branch(2026i64) + sexa(2024i64) + sexa(2000i64) + sexa(1900i64) + stem(1984i64) + branch(1984i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return sexa(2000i64)
+}

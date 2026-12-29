@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-796（B25-R24，GAP-25/GL-11j 批 428：干支/生肖 4 O 级；B25 24/40）
+- **报告** `docs/l9.5/b25-r24-ganzhi-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r24/`（9 `.man` + README）；新 `miscompile_probes::b25_r24_ganzhi_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→0；T2→4；T3→4；T4→6；T5→4；T6→2；T7→6；T8→40；T9→16（2024 干 0 甲、支 4 辰、生肖 4 龙、甲子序 40；2000 干 6 庚、支 4 辰、序 16；2026 干 2 丙、支 6 午）。
+- **可用**：stem(y)=(y−4)%10（0=甲…9=癸）；branch(y)=(y−4)%12（0=子…11=亥；生肖同索引 0=鼠…11=猪）；sexa(y)=(y−4)%60（0=甲子）；数据：1984→(0,0,0) 甲子；2000→(6,4,16) 庚辰；2024→(0,4,40) 甲辰/龙；2026→(2,6,42) 丙午；1900→(6,0,36)；2044→(0,0,0)。
+- **注意**：仅公历年份→索引（post-4 CE 约定）；未测农历年界/月日/八字；不证明历法；输入写死；exit code 低 8 位（≤40）。
+- **矩阵**：JSON `summary.r499` + MD `批 428`；行数 129 不变；`miscompile_probes` 444→**445/445**；tests 2370→**2371**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R24 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/24（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 24/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r24/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r24-ganzhi-opt-levels-2026-12-30.md`、B25 台账 R24、P-796、21 §1032。
+
 ## P-795（B25-R23，GAP-25/GL-11j 批 427：七段数码管 4 O 级；B25 23/40；**第 2 次「单 O 级偶发 1」瞬态**）
 - **报告** `docs/l9.5/b25-r23-seven-seg-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r23/`（9 `.man` + README）；新 `miscompile_probes::b25_r23_seven_seg_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→49；T2→20；T3→28；T4→14；T5→3；T6→7；T7→2；T8→5；T9→28（Σseg(0..9)=49；seg(2024)=20；8888=28；1977=14；6 段数字 3 个；max 7；min 2；trans(1,2)=5；Σtrans(0..8)=28）。

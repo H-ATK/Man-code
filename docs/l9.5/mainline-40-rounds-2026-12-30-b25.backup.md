@@ -220,3 +220,12 @@
 - CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B25 23/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B25-R24+）：批 428+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
+| B25-R24 | 2026-12-30 | **GAP-25/GL-11j 批 428：干支/生肖 4 O 级**：`b25-r24-ganzhi-opt-levels-2026-12-30.md`——9 形：0、4、4、6、4、2、6、40、16；矩阵 r499/批 428；`miscompile_probes` **445/445**；tests **2371**；evidence OK（131/2375/6/2369/2371）；行 129 不变；clippy 0；contract-bi PASS；CI 里程碑（~01:40）B24 success 18；failure 2（R6/R7 设置步，保留不 rerun）；in_progress 15；queued 5；clean 0/24；B25 24/40 | miscompile 445/445；clippy 0；tests 2371；evidence 131/2375/6/2369/2371；borrow 179；矩阵 129；R-12 11/11 | **CI（~01:40）：B24 success 18；failure 2（R6/R7 设置步，非测试断言）；in_progress 15；queued 5**；全量门未跑 | `b25-r24-ganzhi-opt-levels-2026-12-30.md`；`b25r24/` |
+
+## B25-R24（2026-12-30，B25 第二十四轮；GAP-25/GL-11j 批 428：干支/生肖 4 O 级）
+- 报告 `b25-r24-ganzhi-opt-levels-2026-12-30.md`；探针 `b25r24/`（9 `.man` + README）；新 `miscompile_probes::b25_r24_ganzhi_opt_levels`（9 形：0/4/4/6/4/2/6/40/16；4 O 级 stderr 空）。
+- 可用：stem(y)=(y−4)%10；branch(y)=(y−4)%12（生肖同索引）；sexa(y)=(y−4)%60；1984→(0,0,0) 甲子；2000→(6,4,16) 庚辰；2024→(0,4,40) 甲辰/龙；2026→(2,6,42) 丙午；1900→(6,0,36)。
+- 矩阵 JSON r499 + MD 批428；行数 129 不变；`miscompile_probes` 444→**445/445**；tests **2371**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B25 24/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B25-R25+）：批 429+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
