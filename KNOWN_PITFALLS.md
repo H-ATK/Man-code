@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-818（B26-R6，GAP-25/GL-11j 批 450：莱昂纳多数 4 O 级；B26 6/40）
+- **报告** `docs/l9.5/b26-r6-leonardo-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r6/`（9 `.man` + README）；新 `miscompile_probes::b26_r6_leonardo_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→15；T2→67；T3→177；T4→181；T5→131；T6→97；T7→185；T8→30；T9→203。
+- **可用**：L0=L1=1；L(n)=L(n−1)+L(n−2)+1；L0..L20=1,1,3,5,9,15,25,41,67,109,177,287,465,753,1219,1973,3193,5167,8361,13529,21891；L5=15、L8=67、L10=177、L15=1973→181、L20=21891→131、L25=242785→97、L30=2692537→185、L35→95；ΣL0..15→30、Σ0..20→203；L(n)=2F(n+1)−1（F 为 Fibonacci）。
+- **注意**：仅 n≤35 的项/和；未验证 L(n)=2F(n+1)−1 恒等式或渐近；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r521` + MD `批 450`；行数 129 不变；`miscompile_probes` 466→**467/467**；tests 2392→**2393**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~05:50 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/6（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 6/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r6/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r6-leonardo-opt-levels-2026-12-30.md`、B26 台账 R6、P-818、21 §1054。
+
 ## P-817（B26-R5，GAP-25/GL-11j 批 449：特里波纳契数列 4 O 级；B26 5/40）
 - **报告** `docs/l9.5/b26-r5-tribonacci-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r5/`（9 `.man` + README）；新 `miscompile_probes::b26_r5_tribonacci_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→81；T2→169；T3→50；T4→20；T5→127；T6→177；T7→24；T8→60；T9→15。

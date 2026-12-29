@@ -18025,3 +18025,37 @@ fn b26_r5_tribonacci_opt_levels() {
     }
     println!("B26_BATCH449_TRIBONACCI cases={} opt_levels=4", cases.len());
 }
+
+/// B26-R6（B26 第六轮；GAP-25/GL-11j 错编译检测体系化（批 450；莱昂纳多数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b26r6；exit code=返回值低 8 位）：
+/// T1→**15**；T2→**67**；T3→**177**；T4→**181**；T5→**131**；T6→**97**；T7→**185**；T8→**30**；T9→**203**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B26 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b26_r6_leonardo_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b26r6/T1_L5.man", 15),
+        ("b26r6/T2_L8.man", 67),
+        ("b26r6/T3_L10.man", 177),
+        ("b26r6/T4_L15.man", 181),
+        ("b26r6/T5_L20.man", 131),
+        ("b26r6/T6_L25.man", 97),
+        ("b26r6/T7_L30.man", 185),
+        ("b26r6/T8_sum_0_15.man", 30),
+        ("b26r6/T9_sum_0_20.man", 203),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：莱昂纳多数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B26_BATCH450_LEONARDO cases={} opt_levels=4", cases.len());
+}

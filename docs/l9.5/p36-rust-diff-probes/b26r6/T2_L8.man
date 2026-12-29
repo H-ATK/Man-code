@@ -1,0 +1,40 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn leo_run(n: i64, mode: i64) i64 {
+    let mut l: [i64; 48] = [0i64; 48]
+    l[0] = 1i64
+    l[1] = 1i64
+    let mut i: i64 = 2i64
+    while i <= n {
+        l[i as usize] = l[(i - 1i64) as usize] + l[(i - 2i64) as usize] + 1i64
+        i = i + 1i64
+    }
+    if mode == 0i64 {
+        return l[n as usize] % 256i64
+    }
+    let mut sm: i64 = 0i64
+    let mut j: i64 = 0i64
+    while j <= n {
+        sm = sm + l[j as usize]
+        j = j + 1i64
+    }
+    return sm % 256i64
+}
+fn main() i64 {
+    let v1: i64 = leo_run(5i64, 0i64)
+    let v2: i64 = leo_run(8i64, 0i64)
+    let v3: i64 = leo_run(10i64, 0i64)
+    let v4: i64 = leo_run(15i64, 0i64)
+    let v5: i64 = leo_run(20i64, 0i64)
+    let v6: i64 = leo_run(25i64, 0i64)
+    let v7: i64 = leo_run(30i64, 0i64)
+    let v8: i64 = leo_run(15i64, 1i64)
+    let v9: i64 = leo_run(20i64, 1i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v2
+}
