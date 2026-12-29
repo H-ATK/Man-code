@@ -18865,3 +18865,37 @@ fn b26_r29_pell_numbers_opt_levels() {
     }
     println!("B26_BATCH473_PELL cases={} opt_levels=4", cases.len());
 }
+
+/// B26-R30（B26 第三十轮；GAP-25/GL-11j 错编译检测体系化（批 474；NSW 数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b26r30；exit code=返回值低 8 位）：
+/// T1→**41**；T2→**65**；T3→**35**；T4→**145**；T5→**95**；T6→**195**；T7→**145**；T8→**109**；T9→**16**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B26 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b26_r30_nsw_numbers_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b26r30/T1_S5.man", 41),
+        ("b26r30/T2_S8_mod.man", 65),
+        ("b26r30/T3_S10_mod.man", 35),
+        ("b26r30/T4_S12_mod.man", 145),
+        ("b26r30/T5_S15_mod.man", 95),
+        ("b26r30/T6_S18_mod.man", 195),
+        ("b26r30/T7_S20_mod.man", 145),
+        ("b26r30/T8_sum_0_10.man", 109),
+        ("b26r30/T9_odd_0_15.man", 16),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：NSW 数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B26_BATCH474_NSW cases={} opt_levels=4", cases.len());
+}
