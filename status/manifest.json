@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-30T03:31:52+08:00",
+  "updated_at": "2026-12-30T04:33:00+08:00",
   "tests": 2382,
   "commit": "B25-R35（GL-11j 批 439 乌拉姆螺旋 4 O；miscompile 456/456；tests 2382；B25 35/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -448,8 +448,6 @@
       "no_procs": true
     }
   },
-  "d459": "User 12:03: mainline will continue; b21 should finish current round (R15) then stop. b21 notified; no R16/batch/B22; external mainline resumes as sole core writer after b21 stop; no dual writer; Lead stops dispatch; no paid; no release",
-  "d460": "B21 stopped after R15 (15/40; HEAD 1548e3c4; R15 67c9ac20; tests 2202; miscompile 276/276; probes 15 dirs/135; matrix r330; CI 14 success; clean 0/15; no procs); handed back to external mainline as sole core writer; no R16/no B22/no dual writer; Lead stops dispatch; no paid; no release",
   "b21_final": "docs/l9.5/b21-final-2026-12-29.md",
   "b22": {
     "state": "DONE 40/40; final b22-final-2026-12-29.md; tests 2267; miscompile 341/341; next B23 R1",
@@ -465,13 +463,6 @@
     "owner": "mainline(external;D459/D460)"
   },
   "ledger_b23": "docs/l9.5/mainline-40-rounds-2026-12-29-b23.md",
-  "handoff_plan": {
-    "user": "2026-12-29 21:41: like last night; after mainline exits Lead dispatches fresh AI 40 rounds auto-next; checks 00:00-15:30 every 30min until mainline done",
-    "schedule_id": "schedule-d726b8ac-280d-4cf7-993c-fc9ee935947b",
-    "checks": "32; this_session; none before 00:00",
-    "action": "if write active: no action; if exited/paused: verify final then dispatch fresh DSH subagent (deepseek-official; no paid) 40 rounds auto-next"
-  },
-  "d461": "User 21:41: 00:00-15:30 every 30min checks (schedule-d726b8ac-280d-4cf7-993c-fc9ee935947b; 32; this_session); if mainline exits -> fresh AI 40 rounds auto-next; mainline B23 active; no paid",
   "b24": {
     "state": "CLOSED 40/40; final b24-final-2026-12-30.md; clean 0/40",
     "rounds_done": 40,
@@ -480,9 +471,17 @@
   },
   "ledger_b24": "docs/l9.5/mainline-40-rounds-2026-12-29-b24.md",
   "b25": {
-    "state": "ACTIVE 35/40; R35 b439 Ulam spiral; tests 2382; miscompile 456/456; probes 195 dirs/1755; matrix r510",
+    "state": "TAKEOVER 35/40 by b25-takeover (external mainline stalled at fa34ac8f 03:32); R36 batch 440 next; tests 2382; miscompile 456/456; probes 195 dirs/1755; matrix r510; B26 40 rounds auto-next after B25",
     "rounds_done": 35,
     "rounds_total": 40,
-    "owner": "mainline(external;D459/D460)"
-  }
+    "owner": "b25-takeover"
+  },
+  "takeover": {
+    "at": "2026-12-30T04:30:00+08:00",
+    "reason": "external mainline stale: last commit fa34ac8f 03:32; >58min no commit/procs/pause/final; 29 WIP untouched; ACTIVE stale",
+    "owner": "b25-takeover",
+    "scope": "B25 R36-40 then B26 R1-40 then auto B27...",
+    "rules": "sole core writer; old mainline must not write; no reset/clean of WIP; report Lead at 40/40; no paid; no clean"
+  },
+  "d462": "04:30 mainline stalled >58min (last fa34ac8f 03:32; no procs/pause/final; 29 WIP) -> Lead dispatched b25-takeover (DSH subagent; deepseek-official; no paid) as sole core writer: finish B25 R36-40 then B26 R1-40 auto-next; old mainline no write; no WIP reset/clean; schedule remains; no paid; no clean"
 }
