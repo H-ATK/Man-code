@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-810（B25-R38，GAP-25/GL-11j 批 442：科拉科斯基序列 4 O 级；B25 38/40）
+- **报告** `docs/l9.5/b25-r38-kolakoski-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r38/`（9 `.man` + README）；新 `miscompile_probes::b25_r38_kolakoski_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→10；T2→25；T3→49；T4→51；T5→151；T6→225；T7→66；T8→100；T9→59。
+- **可用**：K=1,2,2,1,1,2,1,2,2,1,2,2,1,1,2,1,1,2,2,1,2,1,1,2,1,2,2,1,1,2,…；k[0..2]=1,2,2，按 k[i] 个交替 1/2 扩张（游程长度=自身）；前 20 项 1×10/2×10；前 50 项 1×25/2×25；前 100 项 1×49、2×51、和 151、游程 66；前 150 项 1×75、2×75、和 225、游程 100；前 200 项和 300→44、游程 134；第 30 个 1 在位置 59（第 50 个在 101）；max 游程=2。
+- **注意**：仅前 ≤200 项与计数/游程/位置；未验证 Kolakoski 的密度/唯一性等猜想；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r513` + MD `批 442`；行数 129 不变；`miscompile_probes` 458→**459/459**；tests 2384→**2385**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~04:40 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/38（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 38/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r38/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r38-kolakoski-opt-levels-2026-12-30.md`、B25 台账 R38、P-810、21 §1046。
+
 ## P-809（B25-R37，GAP-25/GL-11j 批 441：外观数列 4 O 级；B25 37/40）
 - **报告** `docs/l9.5/b25-r37-look-and-say-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r37/`（9 `.man` + README）；新 `miscompile_probes::b25_r37_look_and_say_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→10；T2→20；T3→34；T4→62；T5→12；T6→10；T7→11；T8→32；T9→56。

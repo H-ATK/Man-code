@@ -17753,3 +17753,37 @@ fn b25_r37_look_and_say_opt_levels() {
         cases.len()
     );
 }
+
+/// B25-R38（B25 第三十八轮；GAP-25/GL-11j 错编译检测体系化（批 442；科拉科斯基序列 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r38；exit code=返回值低 8 位）：
+/// T1→**10**；T2→**25**；T3→**49**；T4→**51**；T5→**151**；T6→**225**；T7→**66**；T8→**100**；T9→**59**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r38_kolakoski_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r38/T1_ones_20.man", 10),
+        ("b25r38/T2_ones_50.man", 25),
+        ("b25r38/T3_ones_100.man", 49),
+        ("b25r38/T4_twos_100.man", 51),
+        ("b25r38/T5_sum_100.man", 151),
+        ("b25r38/T6_sum_150.man", 225),
+        ("b25r38/T7_runs_100.man", 66),
+        ("b25r38/T8_runs_150.man", 100),
+        ("b25r38/T9_pos_30th_one.man", 59),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：科拉科斯基序列运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH442_KOLAKOSKI cases={} opt_levels=4", cases.len());
+}
