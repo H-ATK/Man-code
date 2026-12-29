@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-770（B24-R38，GAP-25/GL-11j 批 402：第一类斯特林数（无符号）4 O 级；B24 38/40）
+- **报告** `docs/l9.5/b24-r38-stirling-first-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r38/`（9 `.man` + README）；新 `miscompile_probes::b24_r38_stirling_first_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→11；T3→50；T4→35；T5→18；T6→225；T7→88；T8→13；T9→115（c(3,2)=3；c(4,2)=11；c(5,2)=50；c(5,3)=35；c(6,2)=274→18；c(6,3)=225；c(7,3)=1624→88；c(10,5)=269325→13；c(20,10)=381922055502195→115）。
+- **可用**：一维 `[i64; 441]` 展平 21×21（stride 21）；c[0]=1；n=1..20：k=1..n：c[n*21+k]=c[(n−1)*21+k−1]+(n−1)*c[(n−1)*21+k]。
+- **注意**：仅 n≤20（最大项 668609730341153280 在 i64 内）；>255 显式 %256；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r473` + MD `批 402`；行数 129 不变；`miscompile_probes` 418→**419/419**；tests 2344→**2345**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~23:10）**：B23 R1–R13、R15–R21、R23–R25 success 23；R26、R27、R29–R39 in_progress 13；**R22、R28 failure**（windows-latest LLVM/QEMU 设置步；另 3 job success；tests skipped；非测试断言；failure 保留不 rerun）；R14 无独立 run；R40 待跑。
+- **门**：锁旧未回收 → 全量门未跑；B24 clean 0/38（B23 clean 0/40）；不称 clean。
+- **B24 进度**：**B24 38/40**（外部主线 AI 唯一 core writer，D459/D460；**B23 40/40 收口 `a57d379b`、终稿 `b23-final-2026-12-29.md`；B22 40/40 收口 `6303063d`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b24r38/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b24-r38-stirling-first-opt-levels-2026-12-30.md`、B24 台账 R38、P-770、21 §1006。
+
 ## P-769（B24-R37，GAP-25/GL-11j 批 401：格里历复活节 computus 4 O 级；B24 37/40）
 - **报告** `docs/l9.5/b24-r37-easter-computus-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r37/`（9 `.man` + README）；新 `miscompile_probes::b24_r37_easter_computus_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→105；T2→108；T3→114；T4→91；T5→110；T6→95；T7→87；T8→107；T9→115（1900-04-15、1954-04-18、2000-04-23、2024-03-31、2025-04-20、2026-04-05、2027-03-28、2028-04-16、2038-04-25 的 day-of-year）。
