@@ -16146,3 +16146,40 @@ fn b24_r31_partition_opt_levels() {
     }
     println!("B24_BATCH395_PARTITION cases={} opt_levels=4", cases.len());
 }
+
+/// B24-R32（B24 第三十二轮；GAP-25/GL-11j 错编译检测体系化（批 396；错排数 D(n) 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b24r32；exit code=返回值低 8 位）：
+/// T1→**2**；T2→**9**；T3→**44**；T4→**62**；T5→**241**；T6→**120**；T7→**177**；T8→**233**；T9→**153**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B24 非 B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b24_r32_derangements_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b24r32/T1_D3.man", 2),
+        ("b24r32/T2_D4.man", 9),
+        ("b24r32/T3_D5.man", 44),
+        ("b24r32/T4_D7_mod256.man", 62),
+        ("b24r32/T5_D8_mod256.man", 241),
+        ("b24r32/T6_D9_mod256.man", 120),
+        ("b24r32/T7_D10_mod256.man", 177),
+        ("b24r32/T8_D20_mod256.man", 233),
+        ("b24r32/T9_sum_1_10_mod256.man", 153),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：错排数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B24_BATCH396_DERANGEMENTS cases={} opt_levels=4",
+        cases.len()
+    );
+}
