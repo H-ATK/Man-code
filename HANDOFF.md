@@ -1,3 +1,5 @@
+> **▶ D460（12:09）：`b21-mainline` 已停手（B21 15/40；HEAD `1548e3c4`；R15 `67c9ac20`；tests 2202；miscompile 276/276；CI success 14；clean 0/15；无进程）→ 外部主线 AI 接回唯一 core writer；B21 不再接轮/不派 B22；Lead 停止派工；无付费；无双写。**
+
 > **▶ 用户 12:03（D459）：“主线我还是让主线去推。现在推主线的ai让他这轮结束后就不用推了。”** `b21-mainline` 只完成 R15 后停手；不再 R16/批/不开 B22；**外部主线 AI 接回唯一 core writer**（勿双写）；Lead 停止派工；verify/independent inactive；不称 clean；无付费；不发布；P0 不 waiver。
 > **▶ 用户 12:00 恢复（D458）**：轻量快跑（5 轮/批等）；实际仅完成 R15 单轮即按 D459 停手。
 > **▶ D453（07:53）**：Lead 派 `b21-mainline` 开 B21 R1–R40（GL-11j/GAP-25 批 245+；接 B20 40/40 `c933bed3`）；B20 停手。
