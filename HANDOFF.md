@@ -1,3 +1,5 @@
+> **⏸ 用户 08:47：“让ai本轮结束后先暂停。”** B21 完成当前轮即停（不开始下一轮/不派 B22/不新开 CI/门/任务）；verify/independent inactive；Lead 停止派工；goal paused；恢复等用户明确“继续”。以下为暂停前状态。
+
 > **▶ D453（07:53）：Lead 已派新 AI `b21-mainline` 开 B21 R1–R40（GL-11j/GAP-25 批 245+；DSH subagent；无付费）；B20 40/40 已收口（`c933bed3`；tests 2187；miscompile 261/261；CI 29 success；R37 DAP flake；clean 0/40）并停手；B21 唯一 core writer；B21 40/40 后停手报 Lead（不自行开 B22）；task-184 verify + task-185 independent 已派；不称 clean；D398 待用户。**
 > **▶ D452（07:52）：B20 40/40 终稿 `c933bed3` 已验收（tests 2187；miscompile 261/261；CI 29 success；R37 DAP flake；clean 0/40；台账重建待核）；B20 停手；Lead 续派 B21 `b21-mainline`（GL-11j/GAP-25 批 245+；brief `b21-handoff-brief-2026-12-29.md`）；B20-R37 免费 att2 rerun 已授权（task-184）；B20 verify/independent 并行；不称 clean；无付费。**
 > **▶ D447（05:32）：Lead 已派新 AI `b20-mainline` 开 B20 R1–R40（GL-11j/GAP-25 批 206+；DSH subagent；无付费）；B19 40/40 已收口（`910f778f`；tests 2148；miscompile 222/222；clean 0/40）并停手；B20 唯一 core writer；B20 40/40 后停手报 Lead（不自行开 B21）；不称 clean；D398 待用户。**

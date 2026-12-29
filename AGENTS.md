@@ -1,3 +1,5 @@
+> **⏸ 用户 08:47 指令：“让ai本轮结束后先暂停。”** **B21 完成当前轮后立即停手**；不开始下一轮、不派 B22、不新开 CI rerun/全量门/构建/任务；verify/independent 已 inactive 不唤醒；Lead 停止派工；goal 仍 paused；**恢复等用户明确“继续/恢复”**。以下为暂停前状态。
+>
 > **▶ B18 40/40 收口（2026-12-29）：tests 2109；miscompile 183/183；终稿 `docs/l9.5/b18-final-2026-12-29.md`；CI 35 success（R1–R4 Format failure 保留）；clean 0/40。**
 > **▶ D453（07:53）：B20 40/40 终稿 `c933bed3` 已验收（D452）；Lead 已派新 AI `b21-mainline`（DSH subagent；deepseek-official；无付费）开 B21 R1–R40（GL-11j/GAP-25 批 245+）；B20 停手；B21 唯一 core writer；B21 40/40 后停手报 Lead（不自行开 B22）；B20 终稿 tests 2187；miscompile 261/261；CI 29 success；R37 DAP flake；clean 0/40；台账重建待核；B20-R37 rerun 已授权（task-184）；B20 verify/independent 并行；B21 0/40 起；无付费。**
 > **▶ B21 进行中（2026-12-29；Lead D453 派 `b21-mainline` 唯一 core writer；接 B20 40/40 `c933bed3`）：B21 13/40（R13 批 257 任务调度与优先级队列 II；tests 2200；miscompile 274/274；探针 13 目录/117 `.man`；累计 130/1170）；CI：B21 success 6 轮（R1–R6）；in_progress/queued R7–R11；40/40 后停手报 Lead（不自行开 B22）；无付费；不称 clean。**
