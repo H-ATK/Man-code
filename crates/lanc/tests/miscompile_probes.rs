@@ -17166,3 +17166,38 @@ fn b25_r20_eca_opt_levels() {
     }
     println!("B25_BATCH424_ECA cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R21（B25 第二十一轮；GAP-25/GL-11j 错编译检测体系化（批 425；兰顿蚂蚁 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r21；exit code=返回值低 8 位）：
+/// T1→**6**；T2→**12**；T3→**20**；T4→**40**；T5→**62**；T6→**118**；T7→**2**；T8→**4**；T9→**6**。
+/// 备注：最初 201×201 `[0i64; 40401]` 版本编译耗时失控（clang ~19GB/10min+），改 41×41 后正常；见 README/P-793。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r21_ant_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r21/T1_black_10.man", 6),
+        ("b25r21/T2_black_50.man", 12),
+        ("b25r21/T3_black_100.man", 20),
+        ("b25r21/T4_black_200.man", 40),
+        ("b25r21/T5_black_500.man", 62),
+        ("b25r21/T6_black_1000.man", 118),
+        ("b25r21/T7_absdr_200.man", 2),
+        ("b25r21/T8_absdc_200.man", 4),
+        ("b25r21/T9_absdr_1000.man", 6),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：兰顿蚂蚁运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH425_ANT cases={} opt_levels=4", cases.len());
+}

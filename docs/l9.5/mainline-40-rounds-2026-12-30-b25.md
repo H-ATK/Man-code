@@ -191,3 +191,13 @@
 - **半程**：B25 20/40（R1–R20；批 405–424；矩阵 r476–r495）；余 R21–R40（批 425–444）。
 - 状态：**B25 20/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B25-R21+）：批 425+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
+| B25-R21 | 2026-12-30 | **GAP-25/GL-11j 批 425：兰顿蚂蚁 4 O 级**：`b25-r21-ant-opt-levels-2026-12-30.md`——9 形：6、12、20、40、62、118、2、4、6；矩阵 r496/批 425；`miscompile_probes` **442/442**；tests **2368**；evidence OK（131/2372/6/2366/2368）；行 129 不变；clippy 0；contract-bi PASS；CI 里程碑（~01:40）B24 success 18；failure 2（R6/R7 设置步，保留不 rerun）；in_progress 15；queued 5；clean 0/21；B25 21/40；**观察：201×201 `[0i64; 40401]` 编译失控（clang ~19GB/10min+），改 41×41 后正常（P-793；不新开 IR/P0）** | miscompile 442/442；clippy 0；tests 2368；evidence 131/2372/6/2366/2368；borrow 179；矩阵 129；R-12 11/11 | **CI（~01:40）：B24 success 18；failure 2（R6/R7 设置步，非测试断言）；in_progress 15；queued 5**；全量门未跑 | `b25-r21-ant-opt-levels-2026-12-30.md`；`b25r21/` |
+
+## B25-R21（2026-12-30，B25 第二十一轮；GAP-25/GL-11j 批 425：兰顿蚂蚁 4 O 级）
+- 报告 `b25-r21-ant-opt-levels-2026-12-30.md`；探针 `b25r21/`（9 `.man` + README）；新 `miscompile_probes::b25_r21_ant_opt_levels`（9 形：6/12/20/40/62/118/2/4/6；4 O 级 stderr 空）。
+- 可用：g[1681] 41×41 中心 (20,20)；白右转涂黑/黑左转涂白；d 上右下左；t=10..1000 记录 black 与 |位移|；黑格 10→6、50→12、100→20、200→40、500→62、1000→118；|dr|200=2、|dc|200=4、|dr|1000=6。
+- **重要观察（性能坑；不新开 IR/P0）**：初版 201×201 `[0i64; 40401]` 使 lanc 编译失控（clang ~19GB、10min+、600s 超时）；终止自启进程并改 41×41（1681）后正常（~5s/例）；疑似大数组字面量编译代价爆炸；记 P-793 供 Lead 评估；不称安全/clean。
+- 矩阵 JSON r496 + MD 批425；行数 129 不变；`miscompile_probes` 441→**442/442**；tests **2368**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B25 21/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B25-R22+）：批 426+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。

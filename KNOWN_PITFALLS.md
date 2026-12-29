@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-793（B25-R21，GAP-25/GL-11j 批 425：兰顿蚂蚁 4 O 级；B25 21/40；**大数组字面量编译代价观察**）
+- **报告** `docs/l9.5/b25-r21-ant-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r21/`（9 `.man` + README）；新 `miscompile_probes::b25_r21_ant_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→6；T2→12；T3→20；T4→40；T5→62；T6→118；T7→2；T8→4；T9→6（黑格数 t10=6、t50=12、t100=20、t200=40、t500=62、t1000=118；|dr|200=2、|dc|200=4、|dr|1000=6）。
+- **可用**：g[1681]（41×41；index r·41+c；中心 (20,20)）；d∈{0,1,2,3}=上/右/下/左；白格：d=(d+1)%4、g=1、black++；黑格：d=(d+3)%4、g=0、black−−；再按 drs=[−1,0,1,0]/dcs=[0,1,0,−1] 前进一步；t=10/50/100/200/500/1000 记录 black，t=200/1000 记位置并取 |r−20|/|c−20|。
+- **重要观察（性能坑；不新开 IR/P0；待 Lead 评估）**：初版 201×201 网格 **`[0i64; 40401]`** 导致 `lanc --check` 编译耗时失控（探针脚本 600s 超时；clang 单进程 ~19GB 内存、10 分钟未完成）；终止自启进程（PID 33112 python / 11040 lanc / 31992、34572 clang）后改 41×41 `[0i64; 1681]`（蚂蚁 1000 步最大偏移 11，足够）→ 每例 check ~5s、4 O 级一致。**疑似大数组字面量 `[0i64; N]` 编译代价爆炸**；不自行登记 GAP/IR/P0，供 Lead 评估（性能/GAP/是否 IR-83 同族）。
+- **注意**：仅 t≤1000 的有限步、41×41 网格；未测高速路阶段（t~10000+）/无限网格；输入写死；exit code 低 8 位（≤118）。
+- **矩阵**：JSON `summary.r496` + MD `批 425`；行数 129 不变；`miscompile_probes` 441→**442/442**；tests 2367→**2368**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R21 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/21（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 21/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r21/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r21-ant-opt-levels-2026-12-30.md`、B25 台账 R21、P-793、21 §1029、17/三环 B25-R21。
+
 ## P-792（B25-R20，GAP-25/GL-11j 批 424：初等元胞自动机 Rule 30/110 4 O 级；**B25 半程 20/40**）
 - **报告** `docs/l9.5/b25-r20-eca-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r20/`（9 `.man` + README）；新 `miscompile_probes::b25_r20_eca_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→6；T3→9；T4→12；T5→11；T6→73；T7→3；T8→8；T9→47（Rule30 1 数 t1=3、t3=6、t5=9、t7=12、t10=11、total 0..10=73；Rule110 t2=3、t8=8、total=47）。

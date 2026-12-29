@@ -1,0 +1,76 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut g: [i64; 1681] = [0i64; 1681]
+    let drs: [i64; 4] = [-1i64, 0i64, 1i64, 0i64]
+    let dcs: [i64; 4] = [0i64, 1i64, 0i64, -1i64]
+    let mut r: i64 = 20i64
+    let mut c: i64 = 20i64
+    let mut d: i64 = 0i64
+    let mut black: i64 = 0i64
+    let mut b10: i64 = 0i64
+    let mut b50: i64 = 0i64
+    let mut b100: i64 = 0i64
+    let mut b200: i64 = 0i64
+    let mut b500: i64 = 0i64
+    let mut b1000: i64 = 0i64
+    let mut r200: i64 = 0i64
+    let mut c200: i64 = 0i64
+    let mut r1000: i64 = 0i64
+    let mut t: i64 = 0i64
+    while t < 1000i64 {
+        let idx: i64 = r * 41i64 + c
+        if g[idx as usize] == 0i64 {
+            d = (d + 1i64) % 4i64
+            g[idx as usize] = 1i64
+            black = black + 1i64
+        } else {
+            d = (d + 3i64) % 4i64
+            g[idx as usize] = 0i64
+            black = black - 1i64
+        }
+        r = r + drs[d as usize]
+        c = c + dcs[d as usize]
+        t = t + 1i64
+        if t == 10i64 {
+            b10 = black
+        }
+        if t == 50i64 {
+            b50 = black
+        }
+        if t == 100i64 {
+            b100 = black
+        }
+        if t == 200i64 {
+            b200 = black
+            r200 = r
+            c200 = c
+        }
+        if t == 500i64 {
+            b500 = black
+        }
+        if t == 1000i64 {
+            b1000 = black
+            r1000 = r
+        }
+    }
+    let mut adr200: i64 = r200 - 20i64
+    let mut adc200: i64 = c200 - 20i64
+    let mut adr1000: i64 = r1000 - 20i64
+    if adr200 < 0i64 {
+        adr200 = -adr200
+    }
+    if adc200 < 0i64 {
+        adc200 = -adc200
+    }
+    if adr1000 < 0i64 {
+        adr1000 = -adr1000
+    }
+    let guard: i64 = b10 + b50 + b100 + b200 + b500 + b1000 + adr200 + adc200 + adr1000
+    if guard < 0i64 {
+        return -1i64
+    }
+    return b200
+}
