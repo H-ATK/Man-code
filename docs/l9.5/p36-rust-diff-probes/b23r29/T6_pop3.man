@@ -1,0 +1,101 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut val: [i64; 32] = [0i64; 32]
+    let mut lc: [i64; 32] = [0i64; 32]
+    let mut rc: [i64; 32] = [0i64; 32]
+    let mut dist: [i64; 32] = [0i64; 32]
+    let keys: [i64; 6] = [5i64, 3i64, 8i64, 1i64, 7i64, 2i64]
+    let mut root: i64 = 0i64
+    let mut cnt: i64 = 0i64
+    let mut stk: [i64; 32] = [0i64; 32]
+    let mut i: i64 = 0i64
+    while i < 6i64 {
+        let nn: i64 = cnt + 1i64
+        cnt = nn
+        val[nn as usize] = keys[i as usize]
+        dist[nn as usize] = 1i64
+        let mut x: i64 = root
+        let mut y: i64 = nn
+        let mut sp: i64 = 0i64
+        while x != 0i64 && y != 0i64 {
+            if val[x as usize] > val[y as usize] {
+                let t: i64 = x
+                x = y
+                y = t
+            }
+            stk[sp as usize] = x
+            sp = sp + 1i64
+            x = rc[x as usize]
+        }
+        let mut r: i64 = 0i64
+        if x != 0i64 {
+            r = x
+        } else {
+            r = y
+        }
+        while sp > 0i64 {
+            sp = sp - 1i64
+            let n2: i64 = stk[sp as usize]
+            rc[n2 as usize] = r
+            if dist[lc[n2 as usize] as usize] < dist[rc[n2 as usize] as usize] {
+                let t2: i64 = lc[n2 as usize]
+                lc[n2 as usize] = rc[n2 as usize]
+                rc[n2 as usize] = t2
+            }
+            dist[n2 as usize] = dist[rc[n2 as usize] as usize] + 1i64
+            r = n2
+        }
+        root = r
+        i = i + 1i64
+    }
+    let root_val: i64 = val[root as usize]
+    let n_nodes: i64 = cnt
+    let mut pops: [i64; 6] = [0i64; 6]
+    let mut psum: i64 = 0i64
+    let mut k: i64 = 0i64
+    while k < 6i64 {
+        pops[k as usize] = val[root as usize]
+        psum = psum + val[root as usize]
+        let mut x2: i64 = lc[root as usize]
+        let mut y2: i64 = rc[root as usize]
+        let mut sp2: i64 = 0i64
+        while x2 != 0i64 && y2 != 0i64 {
+            if val[x2 as usize] > val[y2 as usize] {
+                let t3: i64 = x2
+                x2 = y2
+                y2 = t3
+            }
+            stk[sp2 as usize] = x2
+            sp2 = sp2 + 1i64
+            x2 = rc[x2 as usize]
+        }
+        let mut r2: i64 = 0i64
+        if x2 != 0i64 {
+            r2 = x2
+        } else {
+            r2 = y2
+        }
+        while sp2 > 0i64 {
+            sp2 = sp2 - 1i64
+            let n3: i64 = stk[sp2 as usize]
+            rc[n3 as usize] = r2
+            if dist[lc[n3 as usize] as usize] < dist[rc[n3 as usize] as usize] {
+                let t4: i64 = lc[n3 as usize]
+                lc[n3 as usize] = rc[n3 as usize]
+                rc[n3 as usize] = t4
+            }
+            dist[n3 as usize] = dist[rc[n3 as usize] as usize] + 1i64
+            r2 = n3
+        }
+        root = r2
+        k = k + 1i64
+    }
+    let guard: i64 = root_val + n_nodes + psum + pops[0usize] + pops[1usize] + pops[2usize] + pops[3usize] + pops[4usize] + pops[5usize]
+    if guard < 0i64 {
+        return -1i64
+    }
+    return pops[3usize]
+}

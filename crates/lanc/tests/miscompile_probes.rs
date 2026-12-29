@@ -14603,3 +14603,40 @@ fn b23_r28_elliptic_curve_opt_levels() {
         cases.len()
     );
 }
+
+/// B23-R29（B23 第二十九轮；GAP-25/GL-11j 错编译检测体系化（批 353；左偏树/可并堆 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r29；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**6**；T3→**1**；T4→**2**；T5→**3**；T6→**5**；T7→**7**；T8→**8**；T9→**26**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r29_leftist_heap_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r29/T1_root_val.man", 1),
+        ("b23r29/T2_n_nodes.man", 6),
+        ("b23r29/T3_pop0.man", 1),
+        ("b23r29/T4_pop1.man", 2),
+        ("b23r29/T5_pop2.man", 3),
+        ("b23r29/T6_pop3.man", 5),
+        ("b23r29/T7_pop4.man", 7),
+        ("b23r29/T8_pop5.man", 8),
+        ("b23r29/T9_pop_sum.man", 26),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：左偏树运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B23_BATCH353_LEFTIST_HEAP cases={} opt_levels=4",
+        cases.len()
+    );
+}

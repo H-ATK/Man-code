@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-721（B23-R29，GAP-25/GL-11j 批 353：左偏树/可并堆 4 O 级；B23 29/40）
+- **报告** `docs/l9.5/b23-r29-leftist-heap-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r29/`（9 `.man` + README）；新 `miscompile_probes::b23_r29_leftist_heap_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→6；T3→1；T4→2；T5→3；T6→5；T7→7；T8→8；T9→26（插入 keys [5,3,8,1,7,2]；弹出序 1,2,3,5,7,8）。
+- **可用**：`val/lc/rc/dist` 数组（0 为空，dist[0]=0）；迭代 merge：`x=a,y=b,sp=0`；当 x,y 非 0：若 `val[x]>val[y]` 交换；压 x 入栈 `stk[sp]=x`；`x=rc[x]`；循环后 `r = x!=0 ? x : y`；回溯出栈：`rc[n]=r`；若 `dist[lc[n]]<dist[rc[n]]` 交换左右；`dist[n]=dist[rc[n]]+1`；`r=n`；最终 root=r。插入 = merge(root, 新节点)；弹出最小 = 记 val[root]，再 merge(lc[root],rc[root])。
+- **事故**：一次定向测试 `-Os` 因 stale temp `Temp\lanc-32256\a.out`（R39 B 树 kill 的 lanc PID 32256；PID 复用）permission denied 失败；重跑通过（22.3s）；非产品失败。
+- **注意**：固定 6 键/数组容量 32；迭代实现避免函数内改数组；未测删除任意节点/合并两棵大树；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r424` + MD `批 353`；行数 129 不变；`miscompile_probes` 369→**370/370**；tests 2295→**2296**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~22:00）B23 R1–R8 success 8；R9–R13、R15–R19 in_progress 10；R14 无独立 run（Lead D461 [skip ci]）；B22 窗口 success 22；B21 success 40；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/29（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 29/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r29/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r29-leftist-heap-opt-levels-2026-12-29.md`、B23 台账 R29、P-721、21 §957。
+
 ## P-720（B23-R28，GAP-25/GL-11j 批 352：椭圆曲线点加/倍点/标量乘 4 O 级；B23 28/40）
 - **报告** `docs/l9.5/b23-r28-elliptic-curve-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r28/`（9 `.man` + README）；新 `miscompile_probes::b23_r28_elliptic_curve_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→6；T2→19；T3→3；T4→13；T5→28；T6→11；T7→3；T8→3；T9→22（曲线 y²=x³+x+1 mod 23，G=(0,1)；2G=(6,19)；3G=(3,13)；7G=(11,3)；阶 28；−G y=22）。
