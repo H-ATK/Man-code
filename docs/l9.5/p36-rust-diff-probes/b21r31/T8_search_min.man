@@ -1,0 +1,17 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let key: [i64; 9] = [0i64, 10i64, 20i64, 30i64, 40i64, 50i64, 60i64, 70i64, 80i64]
+    let nxt: [i64; 27] = [1i64, 2i64, 4i64, 2i64, -1i64, -1i64, 3i64, 4i64, -1i64, 4i64, -1i64, -1i64, 5i64, 6i64, 8i64, 6i64, -1i64, -1i64, 7i64, 8i64, -1i64, 8i64, -1i64, -1i64, -1i64, -1i64, -1i64]
+    let guard: i64 = key[0usize]
+    if guard < 0i64 {
+        return -1i64
+    }
+    let first: i64 = nxt[0usize]
+    if first == -1i64 {
+        return 0i64
+    }
+    return key[first as usize]
+}

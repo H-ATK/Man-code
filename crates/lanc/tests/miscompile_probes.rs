@@ -11831,3 +11831,37 @@ fn b21_r30_critical_path_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R31（B21 第三十一轮；GAP-25/GL-11j 错编译检测体系化（批 275；跳表搜索/层遍历/高度/极值 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r31；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**0**；T3→**1**；T4→**8**；T5→**4**；T6→**2**；T7→**3**；T8→**10**；T9→**80**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r31_skip_list_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r31/T1_search_50.man", 1),
+        ("b21r31/T2_search_absent_55.man", 0),
+        ("b21r31/T3_search_steps_50.man", 1),
+        ("b21r31/T4_level0_count.man", 8),
+        ("b21r31/T5_level1_count.man", 4),
+        ("b21r31/T6_level2_count.man", 2),
+        ("b21r31/T7_height.man", 3),
+        ("b21r31/T8_search_min.man", 10),
+        ("b21r31/T9_search_max.man", 80),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：跳表运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B21_BATCH275_SKIP_LIST cases={} opt_levels=4", cases.len());
+}

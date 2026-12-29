@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-643（B21-R31，GAP-25/GL-11j 批 275：跳表搜索/层遍历/高度/极值 4 O 级；B21 31/40）
+- **报告** `docs/l9.5/b21-r31-skip-list-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r31/`（9 `.man` + README）；新 `miscompile_probes::b21_r31_skip_list_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1 找 50→1；T2 找 55→0；T3 步数→1；T4 L0→8；T5 L1→4；T6 L2→2；T7 高度→3；T8 最小→10；T9 最大→80。
+- **可用**：`key: [i64; 9]` + `nxt: [i64; 27]`（`node*3+level`，-1 表链尾）；`nxt[(cur as usize)*3usize + lv as usize]`；top-down 搜索（逐层 `< target` 下降）；内层 `while nx != -1` 跳到层末（求 max）；`key` 未用时加 `guard` 读取避免 **W-UNUSED-VARIABLE**；**guard 须在 `let key`/`let nxt` 之后声明**。
+- **注意**：静态固定 8 节点/3 层跳表（无随机层/插入/删除）；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r346` + MD `批 275`；行数 129 不变；`miscompile_probes` 291→**292/292**；tests 2217→**2218**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean；CI failure 保留、不自动 rerun。
+- **门**：锁旧未回收 → 全量门未跑；B21 clean 0/31；不称 clean。
+- **B21 进度**：**B21 31/40**（外部主线 AI 接回唯一 core writer，D459/D460）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r31/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r31-skip-list-opt-levels-2026-12-29.md`、B21 台账 R31、P-643、21 §879。
+
 ## P-642（B21-R30，GAP-25/GL-11j 批 274：关键路径 CPM 4 O 级；B21 30/40 里程碑）
 - **报告** `docs/l9.5/b21-r30-critical-path-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r30/`（9 `.man` + README）；新 `miscompile_probes::b21_r30_critical_path_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1 ES[D]→5；T2 EF[E]→10；T3 工期→12；T4 关键任务数→4；T5 B 松弛→3；T6 D 松弛→3；T7 C 的 LS→3；T8 A 的 LF→3；T9 关键时长和→12。

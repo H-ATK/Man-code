@@ -1470,6 +1470,10 @@
     "r345": [
       "**B21-R30（R345；GAP-25/GL-11j 批 274：关键路径 CPM（ES/EF/工期/关键任务数/松弛/LS/LF/关键路径时长）；30/40 里程碑）**：T1→**5**；T2→**10**；T3→**12**；T4→**4**；T5→**3**；T6→**3**；T7→**3**；T8→**3**；T9→**12**（9 形×4 O 级、stderr 空）；记录：dur/eu/ev 边表、前向 ES、后向 LF 以项目工期初始化、ls=lf-dur、slack=ls-es、倒序 i64 循环可用",
       "新 `miscompile_probes::b21_r30_critical_path_opt_levels`；`miscompile_probes` 290→**291/291**；探针 `b21r30/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2216→**2217**；矩阵 129 行不变；里程碑 B21 30/40"
+    ],
+    "r346": [
+      "**B21-R31（R346；GAP-25/GL-11j 批 275：跳表（Skip List）搜索/层遍历/高度/极值）**：T1→**1**；T2→**0**；T3→**1**；T4→**8**；T5→**4**；T6→**2**；T7→**3**；T8→**10**；T9→**80**（9 形×4 O 级、stderr 空）；记录：key[9]+nxt[27]（node*3+level，-1 链尾）、top-down 搜索、内层 while 跳到层末、guard 防 unused 可用",
+      "新 `miscompile_probes::b21_r31_skip_list_opt_levels`；`miscompile_probes` 291→**292/292**；探针 `b21r31/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2217→**2218**；矩阵 129 行不变"
     ]
   },
   "rows": [
