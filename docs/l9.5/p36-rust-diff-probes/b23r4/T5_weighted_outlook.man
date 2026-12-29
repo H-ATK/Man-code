@@ -1,0 +1,26 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn ent(n: i64, p: i64, lg: &[i64]) i64 {
+    return lg[n as usize] - (p * lg[p as usize] + (n - p) * lg[(n - p) as usize]) / n
+}
+fn main() i64 {
+    let lg: [i64; 15] = [0i64, 0i64, 100i64, 158i64, 200i64, 232i64, 258i64, 281i64, 300i64, 317i64, 332i64, 346i64, 358i64, 370i64, 381i64]
+    let root: i64 = ent(14i64, 9i64, &lg)
+    let sunny: i64 = ent(5i64, 2i64, &lg)
+    let overcast: i64 = ent(4i64, 4i64, &lg)
+    let rain: i64 = ent(5i64, 3i64, &lg)
+    let wow: i64 = (5i64 * sunny + 4i64 * overcast + 5i64 * rain) / 14i64
+    let gain_o: i64 = root - wow
+    let high: i64 = ent(7i64, 3i64, &lg)
+    let normal: i64 = ent(7i64, 6i64, &lg)
+    let wh: i64 = (7i64 * high + 7i64 * normal) / 14i64
+    let gain_h: i64 = root - wh
+    let e105: i64 = ent(10i64, 5i64, &lg)
+    let guard: i64 = root + sunny + overcast + rain + wow + gain_o + high + normal + wh + gain_h + e105
+    if guard < 0i64 {
+        return -1i64
+    }
+    return wow
+}

@@ -13705,3 +13705,40 @@ fn b23_r3_sokoban_opt_levels() {
     }
     println!("B23_BATCH327_SOKOBAN cases={} opt_levels=4", cases.len());
 }
+
+/// B23-R4（B23 第四轮；GAP-25/GL-11j 错编译检测体系化（批 328；ID3 信息熵与增益 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r4；exit code=返回值低 8 位）：
+/// T1→**95**；T2→**98**；T3→**0**；T4→**98**；T5→**70**；T6→**25**；T7→**79**；T8→**16**；T9→**100**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r4_id3_entropy_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r4/T1_ent_root.man", 95),
+        ("b23r4/T2_ent_sunny.man", 98),
+        ("b23r4/T3_ent_overcast.man", 0),
+        ("b23r4/T4_ent_rain.man", 98),
+        ("b23r4/T5_weighted_outlook.man", 70),
+        ("b23r4/T6_gain_outlook.man", 25),
+        ("b23r4/T7_weighted_humidity.man", 79),
+        ("b23r4/T8_gain_humidity.man", 16),
+        ("b23r4/T9_ent_10_5.man", 100),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：ID3 熵/增益运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B23_BATCH328_ID3_ENTROPY cases={} opt_levels=4",
+        cases.len()
+    );
+}

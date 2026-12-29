@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-696（B23-R4，GAP-25/GL-11j 批 328：ID3 信息熵与信息增益 4 O 级；B23 4/40）
+- **报告** `docs/l9.5/b23-r4-id3-entropy-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r4/`（9 `.man` + README）；新 `miscompile_probes::b23_r4_id3_entropy_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→95；T2→98；T3→0；T4→98；T5→70；T6→25；T7→79；T8→16；T9→100（14 样本 9 正 5 负；×100 定点）。
+- **可用**：`ent(n,p,lg) = lg[n] − (p·lg[p] + (n−p)·lg[n−p]) / n`（×100 定点）；`lg = [0,0,100,158,200,232,258,281,300,317,332,346,358,370,381]`（round(log2(k)·100) 查表）；加权 `(n1·H1 + n2·H2)/N`；增益 `root − weighted`。
+- **注意**：定点近似（×100 取整，非精确数学熵；H(root)=0.95 位、outlook 增益 0.25 位）；12/14 数据点固定；无完整树/连续阈值/剪枝；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r399` + MD `批 328`；行数 129 不变；`miscompile_probes` 344→**345/345**；tests 2270→**2271**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~20:35）B21 R1–R40 success（40）；B22 R1–R29 success（29）；B22 R30–R39 in_progress（10）；R40 新 run 待跑；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/4（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 4/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r4/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r4-id3-entropy-opt-levels-2026-12-29.md`、B23 台账 R4、P-696、21 §932。
+
 ## P-695（B23-R3，GAP-25/GL-11j 批 327：推箱子 Sokoban 推演 4 O 级；B23 3/40）
 - **报告** `docs/l9.5/b23-r3-sokoban-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r3/`（9 `.man` + README）；新 `miscompile_probes::b23_r3_sokoban_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→2；T3→1；T4→3；T5→3；T6→2；T7→1；T8→1；T9→9（5×5、玩家 (1,2)、箱 (2,2)、目标 7 格、9 步 D,L,U,L,R,D,R,U,R）。

@@ -1682,6 +1682,10 @@
     "r398": [
       "**B23-R3（R398；GAP-25/GL-11j 批 327：推箱子 Sokoban 推演（网格/墙/推箱/阻挡/目标/胜利））**：T1→**1**；T2→**2**；T3→**1**；T4→**3**；T5→**3**；T6→**2**；T7→**1**；T8→**1**；T9→**9**（9 形×4 O 级、stderr 空）；记录：wall/tgt/box 平铺 25、方向码、推箱/阻挡/目标/胜利判定可用",
       "新 `miscompile_probes::b23_r3_sokoban_opt_levels`；`miscompile_probes` 343→**344/344**；探针 `b23r3/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2269→**2270**；矩阵 129 行不变"
+    ],
+    "r399": [
+      "**B23-R4（R399；GAP-25/GL-11j 批 328：ID3 信息熵与信息增益（log2 定点表/条件熵/加权/增益））**：T1→**95**；T2→**98**；T3→**0**；T4→**98**；T5→**70**；T6→**25**；T7→**79**；T8→**16**；T9→**100**（9 形×4 O 级、stderr 空）；记录：ent(n,p,lg) 公式、log2×100 查表 lg[15]、加权熵、gain=root−weighted 可用",
+      "新 `miscompile_probes::b23_r4_id3_entropy_opt_levels`；`miscompile_probes` 344→**345/345**；探针 `b23r4/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2270→**2271**；矩阵 129 行不变"
     ]
   },
   "rows": [
