@@ -1694,6 +1694,10 @@
     "r401": [
       "**B23-R6（R401；GAP-25/GL-11j 批 330：WAV/RIFF 音频头解析（LE 读 16/32/44 字节/字段/时长））**：T1→**1**；T2→**1**；T3→**1**；T4→**80**；T5→**16**；T6→**2**；T7→**160**；T8→**100**；T9→**62**（9 形×4 O 级、stderr 空）；记录：44 字节头 b[44]、LE 读 b[i]+256*b[i+1]+65536*b[i+2]、字段偏移、&& 魔数、时长 ds*1000/br 可用",
       "新 `miscompile_probes::b23_r6_wav_header_opt_levels`；`miscompile_probes` 346→**347/347**；探针 `b23r6/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2272→**2273**；矩阵 129 行不变"
+    ],
+    "r402": [
+      "**B23-R7（R402；GAP-25/GL-11j 批 331：向量时钟（本地事件/发送接收合并/偏序 happens-before/并发判定））**：T1→**2**；T2→**2**；T3→**2**；T4→**1**；T5→**0**；T6→**1**；T7→**7**；T8→**1**；T9→**1**（9 形×4 O 级、stderr 空）；记录：hb_at 逐分量 le/ge、并发双向 hb 均 0、max 合并自增可用",
+      "新 `miscompile_probes::b23_r7_vector_clock_opt_levels`；`miscompile_probes` 347→**348/348**；探针 `b23r7/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2273→**2274**；矩阵 129 行不变"
     ]
   },
   "rows": [

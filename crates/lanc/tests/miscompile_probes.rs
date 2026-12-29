@@ -13813,3 +13813,40 @@ fn b23_r6_wav_header_opt_levels() {
     }
     println!("B23_BATCH330_WAV_HEADER cases={} opt_levels=4", cases.len());
 }
+
+/// B23-R7（B23 第七轮；GAP-25/GL-11j 错编译检测体系化（批 331；向量时钟 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r7；exit code=返回值低 8 位）：
+/// T1→**2**；T2→**2**；T3→**2**；T4→**1**；T5→**0**；T6→**1**；T7→**7**；T8→**1**；T9→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r7_vector_clock_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r7/T1_c0_after_e4.man", 2),
+        ("b23r7/T2_c1_after_e5_b.man", 2),
+        ("b23r7/T3_c0_after_e5.man", 2),
+        ("b23r7/T4_hb_e4_e5.man", 1),
+        ("b23r7/T5_hb_e4_e6.man", 0),
+        ("b23r7/T6_hb_e6_e7.man", 1),
+        ("b23r7/T7_sum_e7.man", 7),
+        ("b23r7/T8_concurrent_e4_e6.man", 1),
+        ("b23r7/T9_hb_e1_e8.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：向量时钟运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B23_BATCH331_VECTOR_CLOCK cases={} opt_levels=4",
+        cases.len()
+    );
+}

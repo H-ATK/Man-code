@@ -1,0 +1,91 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn hb_at(ev: &[i64], i: i64, j: i64) i64 {
+    let mut le: i64 = 1i64
+    let mut ge: i64 = 1i64
+    let mut k: i64 = 0i64
+    while k < 3i64 {
+        let a: i64 = ev[(i * 3i64 + k) as usize]
+        let b: i64 = ev[(j * 3i64 + k) as usize]
+        if a > b {
+            le = 0i64
+        }
+        if a < b {
+            ge = 0i64
+        }
+        k = k + 1i64
+    }
+    if le == 1i64 && ge == 0i64 {
+        return 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let mut c0: [i64; 3] = [0i64, 0i64, 0i64]
+    let mut c1: [i64; 3] = [0i64, 0i64, 0i64]
+    let mut c2: [i64; 3] = [0i64, 0i64, 0i64]
+    let mut ev: [i64; 27] = [0i64; 27]
+    // e1: P0 local
+    c0[0usize] = c0[0usize] + 1i64
+    ev[3usize] = c0[0usize]
+    ev[4usize] = c0[1usize]
+    ev[5usize] = c0[2usize]
+    // e2: P1 local
+    c1[1usize] = c1[1usize] + 1i64
+    ev[6usize] = c1[0usize]
+    ev[7usize] = c1[1usize]
+    ev[8usize] = c1[2usize]
+    // e3: P2 local
+    c2[2usize] = c2[2usize] + 1i64
+    ev[9usize] = c2[0usize]
+    ev[10usize] = c2[1usize]
+    ev[11usize] = c2[2usize]
+    // e4: P0 send (increment then msgA = c0)
+    c0[0usize] = c0[0usize] + 1i64
+    ev[12usize] = c0[0usize]
+    ev[13usize] = c0[1usize]
+    ev[14usize] = c0[2usize]
+    // e5: P1 recv msgA
+    if c0[0usize] > c1[0usize] {
+        c1[0usize] = c0[0usize]
+    }
+    c1[1usize] = c1[1usize] + 1i64
+    ev[15usize] = c1[0usize]
+    ev[16usize] = c1[1usize]
+    ev[17usize] = c1[2usize]
+    // e6: P2 send
+    c2[2usize] = c2[2usize] + 1i64
+    ev[18usize] = c2[0usize]
+    ev[19usize] = c2[1usize]
+    ev[20usize] = c2[2usize]
+    // e7: P1 recv msgB
+    if c2[2usize] > c1[2usize] {
+        c1[2usize] = c2[2usize]
+    }
+    c1[1usize] = c1[1usize] + 1i64
+    ev[21usize] = c1[0usize]
+    ev[22usize] = c1[1usize]
+    ev[23usize] = c1[2usize]
+    // e8: P0 local
+    c0[0usize] = c0[0usize] + 1i64
+    ev[24usize] = c0[0usize]
+    ev[25usize] = c0[1usize]
+    ev[26usize] = c0[2usize]
+    let h45: i64 = hb_at(&ev, 4i64, 5i64)
+    let h46: i64 = hb_at(&ev, 4i64, 6i64)
+    let h67: i64 = hb_at(&ev, 6i64, 7i64)
+    let h18: i64 = hb_at(&ev, 1i64, 8i64)
+    let h64: i64 = hb_at(&ev, 6i64, 4i64)
+    let mut conc: i64 = 0i64
+    if h46 == 0i64 && h64 == 0i64 {
+        conc = 1i64
+    }
+    let sum7: i64 = ev[21usize] + ev[22usize] + ev[23usize]
+    let guard: i64 = h45 + h46 + h67 + h18 + h64 + conc + sum7 + ev[12usize] + ev[16usize] + ev[15usize] + ev[26usize] + ev[24usize]
+    if guard < 0i64 {
+        return -1i64
+    }
+    return ev[12usize]
+}

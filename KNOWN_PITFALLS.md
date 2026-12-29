@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-699（B23-R7，GAP-25/GL-11j 批 331：向量时钟 4 O 级；B23 7/40）
+- **报告** `docs/l9.5/b23-r7-vector-clock-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r7/`（9 `.man` + README）；新 `miscompile_probes::b23_r7_vector_clock_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→2；T2→2；T3→2；T4→1；T5→0；T6→1；T7→7；T8→1；T9→1（3 进程 8 事件）。
+- **可用**：`hb_at(ev,i,j)` 对平铺向量 `ev[9×3]` 做逐分量 ≤ 比较：le=全部 a≤b 且 ge=全部 a≥b → hb=le&&!ge；并发 = hb(i,j)==0 && hb(j,i)==0；本地事件自增本人分量；接收先 `max` 合并消息向量再自增；发送 = 自增后发当前向量。
+- **注意**：3 进程 8 事件固定脚本；只测 1 对并发/4 对 hb；无消息丢失/重排/进程崩溃；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r402` + MD `批 331`；行数 129 不变；`miscompile_probes` 347→**348/348**；tests 2273→**2274**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~20:35）B21 R1–R40 success（40）；B22 R1–R29 success（29）；B22 R30–R39 in_progress（10）；R40 新 run 待跑；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/7（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 7/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r7/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r7-vector-clock-opt-levels-2026-12-29.md`、B23 台账 R7、P-699、21 §935。
+
 ## P-698（B23-R6，GAP-25/GL-11j 批 330：WAV/RIFF 头解析 4 O 级；B23 6/40）
 - **报告** `docs/l9.5/b23-r6-wav-header-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r6/`（9 `.man` + README）；新 `miscompile_probes::b23_r6_wav_header_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→1；T3→1；T4→80；T5→16；T6→2；T7→160；T8→100；T9→62（44 字节 PCM 头：8000Hz/1ch/16bit/16000B/s/data 1000）。
