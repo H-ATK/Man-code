@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-689（B22-R37，GAP-25/GL-11j 批 321：哲学家进餐 4 O 级；B22 37/40）
+- **报告** `docs/l9.5/b22-r37-philosophers-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r37/`（9 `.man` + README）；新 `miscompile_probes::b22_r37_philosophers_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→5；T2→5；T3→0；T4→5；T5→0；T6→0；T7→1；T8→0；T9→2（5 哲学家 5 叉）。
+- **可用**：`hf[5]`/`of[5]` 叉状态；朴素先持左叉 `hf[i]=1` 再试 `(i+1)%5` → 全阻塞；有序 `lo=min(p,(p+1)%5), hi=max(...)` 按 lo→hi 取叉，成功吃并释放；死锁判定 `wait==5`；容量 `5/2`；guard 读全计数。
+- **注意**：顺序模拟（非并发线程/无随机调度/无公平性）；固定 5 人 5 叉；固定两种策略；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r392` + MD `批 321`；行数 129 不变；`miscompile_probes` 337→**338/338**；tests 2263→**2264**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（~19:47）R1–R40 success（40）；B22 R1–R14 success（14）；B22 R15–R27 in_progress（13）；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/37（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 37/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r37/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r37-philosophers-opt-levels-2026-12-29.md`、B22 台账 R37、P-689、21 §925。
+
 ## P-688（B22-R36，GAP-25/GL-11j 批 320：RAID5 奇偶校验 4 O 级；B22 36/40）
 - **报告** `docs/l9.5/b22-r36-raid5-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r36/`（9 `.man` + README）；新 `miscompile_probes::b22_r36_raid5_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→52；T2→12；T3→25；T4→33；T5→1；T6→1；T7→0；T8→2；T9→9（d0=12,d1=25,d2=33）。

@@ -1,0 +1,74 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut hf: [i64; 5] = [0i64; 5]
+    let mut i: i64 = 0i64
+    while i < 5i64 {
+        hf[i as usize] = 1i64
+        i = i + 1i64
+    }
+    let mut nw: i64 = 0i64
+    i = 0i64
+    while i < 5i64 {
+        let rf: i64 = (i + 1i64) % 5i64
+        if hf[rf as usize] == 1i64 {
+            nw = nw + 1i64
+        } else {
+            hf[rf as usize] = 1i64
+        }
+        i = i + 1i64
+    }
+    let mut ne: i64 = 0i64
+    let mut nh: i64 = 0i64
+    i = 0i64
+    while i < 5i64 {
+        nh = nh + hf[i as usize]
+        i = i + 1i64
+    }
+    let mut nd: i64 = 0i64
+    if nw == 5i64 {
+        nd = 1i64
+    }
+    let mut of: [i64; 5] = [0i64; 5]
+    let mut oe: i64 = 0i64
+    let mut ow: i64 = 0i64
+    let mut p: i64 = 0i64
+    while p < 5i64 {
+        let a: i64 = p
+        let b: i64 = (p + 1i64) % 5i64
+        let mut lo: i64 = a
+        let mut hi: i64 = b
+        if b < a {
+            lo = b
+            hi = a
+        }
+        if of[lo as usize] == 0i64 && of[hi as usize] == 0i64 {
+            of[lo as usize] = 1i64
+            of[hi as usize] = 1i64
+            oe = oe + 1i64
+            of[lo as usize] = 0i64
+            of[hi as usize] = 0i64
+        } else {
+            ow = ow + 1i64
+        }
+        p = p + 1i64
+    }
+    let mut oh: i64 = 0i64
+    i = 0i64
+    while i < 5i64 {
+        oh = oh + of[i as usize]
+        i = i + 1i64
+    }
+    let mut od: i64 = 0i64
+    if ow == 5i64 {
+        od = 1i64
+    }
+    let cap: i64 = 5i64 / 2i64
+    let guard: i64 = ne + nh + nd + oe + ow + oh + od + cap + nw
+    if guard < 0i64 {
+        return -1i64
+    }
+    return od
+}

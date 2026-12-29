@@ -13455,3 +13455,40 @@ fn b22_r36_raid5_opt_levels() {
     }
     println!("B22_BATCH320_RAID5 cases={} opt_levels=4", cases.len());
 }
+
+/// B22-R37（B22 第三十七轮；GAP-25/GL-11j 错编译检测体系化（批 321；哲学家进餐 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r37；exit code=返回值低 8 位）：
+/// T1→**5**；T2→**5**；T3→**0**；T4→**5**；T5→**0**；T6→**0**；T7→**1**；T8→**0**；T9→**2**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r37_philosophers_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r37/T1_naive_held.man", 5),
+        ("b22r37/T2_naive_wait.man", 5),
+        ("b22r37/T3_naive_eat.man", 0),
+        ("b22r37/T4_ordered_eat.man", 5),
+        ("b22r37/T5_ordered_held.man", 0),
+        ("b22r37/T6_ordered_wait.man", 0),
+        ("b22r37/T7_naive_deadlock.man", 1),
+        ("b22r37/T8_ordered_deadlock.man", 0),
+        ("b22r37/T9_capacity.man", 2),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：哲学家进餐运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B22_BATCH321_PHILOSOPHERS cases={} opt_levels=4",
+        cases.len()
+    );
+}
