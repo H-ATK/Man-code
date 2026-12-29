@@ -16925,3 +16925,37 @@ fn b25_r13_pisano_opt_levels() {
     }
     println!("B25_BATCH417_PISANO cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R14（B25 第十四轮；GAP-25/GL-11j 错编译检测体系化（批 418；高合成数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r14；exit code=返回值低 8 位；840 mod 256=72）：
+/// T1→**9**；T2→**15**；T3→**20**；T4→**72**；T5→**60**；T6→**16**；T7→**24**；T8→**30**；T9→**32**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r14_hcn_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r14/T1_hcn_count_100.man", 9),
+        ("b25r14/T2_hcn_count_1000.man", 15),
+        ("b25r14/T3_hcn_count_10000.man", 20),
+        ("b25r14/T4_hcn_max_1000_mod256.man", 72),
+        ("b25r14/T5_hcn_max_100.man", 60),
+        ("b25r14/T6_d_120.man", 16),
+        ("b25r14/T7_d_360.man", 24),
+        ("b25r14/T8_d_720.man", 30),
+        ("b25r14/T9_d_840.man", 32),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：高合成数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH418_HCN cases={} opt_levels=4", cases.len());
+}

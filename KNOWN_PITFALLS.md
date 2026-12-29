@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-786（B25-R14，GAP-25/GL-11j 批 418：高合成数 4 O 级；B25 14/40）
+- **报告** `docs/l9.5/b25-r14-hcn-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r14/`（9 `.man` + README）；新 `miscompile_probes::b25_r14_hcn_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空；840 mod 256=72）**：T1→9；T2→15；T3→20；T4→72；T5→60；T6→16；T7→24；T8→30；T9→32（HCN ≤100 共 9；≤1000 共 15；≤10000 共 20；≤1000 最大 HCN=840→72；≤100 最大 60；d(120)=16；d(360)=24；d(720)=30；d(840)=32）。
+- **可用**：`divisors(n)` 试除 i=1..√n（i²≠n 时 +2）；n=1..10000：d=divisors(n)；d>best → best=d、计数++、记录 ≤100/≤1000 的 max；HCN ≤1000 = {1,2,4,6,12,24,36,48,60,120,180,240,360,720,840}。
+- **注意**：仅 n≤10000；未测大 n/反素数性质/素因子分解式；840>255 故 mod 256（72）；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r489` + MD `批 418`；行数 129 不变；`miscompile_probes` 434→**435/435**；tests 2360→**2361**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R14 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/14（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 14/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r14-hcn-opt-levels-2026-12-30.md`、B25 台账 R14、P-786、21 §1022。
+
 ## P-785（B25-R13，GAP-25/GL-11j 批 417：Pisano 周期 4 O 级；B25 13/40；P-784 复查 12/12）
 - **报告** `docs/l9.5/b25-r13-pisano-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r13/`（9 `.man` + README）；新 `miscompile_probes::b25_r13_pisano_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→8；T3→6；T4→20；T5→24；T6→16；T7→12；T8→60；T9→10（π(2)=3、π(3)=8、π(4)=6、π(5)=20、π(6)=24、π(7)=16、π(8)=12、π(10)=60、π(11)=10）。

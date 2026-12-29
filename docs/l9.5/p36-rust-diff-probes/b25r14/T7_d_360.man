@@ -1,0 +1,49 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn divisors(n: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut i: i64 = 1i64
+    while i * i <= n {
+        if n % i == 0i64 {
+            c = c + 1i64
+            if i * i != n {
+                c = c + 1i64
+            }
+        }
+        i = i + 1i64
+    }
+    return c
+}
+fn main() i64 {
+    let mut best: i64 = 0i64
+    let mut c100: i64 = 0i64
+    let mut c1000: i64 = 0i64
+    let mut c10000: i64 = 0i64
+    let mut m100: i64 = 0i64
+    let mut m1000: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= 10000i64 {
+        let dd: i64 = divisors(n)
+        if dd > best {
+            best = dd
+            c10000 = c10000 + 1i64
+            if n <= 100i64 {
+                c100 = c100 + 1i64
+                m100 = n
+            }
+            if n <= 1000i64 {
+                c1000 = c1000 + 1i64
+                m1000 = n
+            }
+        }
+        n = n + 1i64
+    }
+    let m1000m: i64 = m1000 % 256i64
+    let guard: i64 = c100 + c1000 + c10000 + m100 + m1000m + divisors(120i64) + divisors(360i64) + divisors(720i64) + divisors(840i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return divisors(360i64)
+}
