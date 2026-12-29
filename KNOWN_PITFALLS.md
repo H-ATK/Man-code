@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-808（B25-R36，GAP-25/GL-11j 批 440：雷卡曼数列 4 O 级；B25 36/40）
+- **报告** `docs/l9.5/b25-r36-recaman-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r36/`（9 `.man` + README）；新 `miscompile_probes::b25_r36_recaman_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→11；T2→42；T3→45；T4→38；T5→33；T6→28；T7→164；T8→92；T9→139。
+- **可用**：a0=0；递推 `cand=prev−i`，若 `cand>0` 且不在已生成项中则取 `cand`，否则取 `prev+i`；a0..a30=0,1,3,6,2,7,13,20,12,21,11,22,10,23,9,24,8,25,43,62,42,63,41,18,42,17,43,16,44,15,45；a40=38、a50=33、a60=28、a70=155、a80=154、a90=159、a100=164；a0..a100 有 92 个不同值（重复 9 次；含 a20=a24=42）；max a0..a100=228；Σa0..a49=1931→139；减步（用 sub 的步数）1..100 共 46。
+- **注意**：仅 n≤100 的雷卡曼数列/去重/和；未验证更大 n 或“重复值”定理；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r511` + MD `批 440`；行数 129 不变；`miscompile_probes` 456→**457/457**；tests 2382→**2383**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~04:40 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/36（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 36/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r36/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r36-recaman-opt-levels-2026-12-30.md`、B25 台账 R36、P-808、21 §1044。
+
 ## P-807（B25-R35，GAP-25/GL-11j 批 439：乌拉姆螺旋对角线素数计数 4 O 级；B25 35/40）
 - **报告** `docs/l9.5/b25-r35-ulam-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r35/`（9 `.man` + README）；新 `miscompile_probes::b25_r35_ulam_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→2；T2→3；T3→3；T4→5；T5→3；T6→6；T7→4；T8→6；T9→10（主/副对角线素数：5×5 2/3、7×7 3/5、9×9 3/6、11×11 4/6；11×11 总 10）。
