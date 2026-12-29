@@ -114,3 +114,12 @@
 - **CI 查询（~06:02）**：B25 success 39（R1–R39）；R40 in_progress（windows-latest 1 job 挂起；其余 3 job success）；B26 R1–R9 in_progress（ubuntu 2 job success；linux-full 与 windows-latest 未完成）；R10 queued；failure 0；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B26 12/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B26-R13+）：批 457+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。
+| B26-R13 | 2026-12-30 | **GAP-25/GL-11j 批 457：强力数 4 O 级**：`b26-r13-powerful-opt-levels-2026-12-30.md`——9 形：14、54、128、1、45、169、196、21、31；矩阵 r528/批 457；`miscompile_probes` **474/474**；tests **2400**；evidence OK（131/2404/6/2398/2400）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~06:02）B25 success 39；R40 in_progress；B26 R1–R9 in_progress（linux-full/windows-latest）；R10 queued；failure 0；clean 0/13；B26 13/40 | miscompile 474/474；clippy 0；tests 2400；evidence 131/2404/6/2398/2400；borrow 179；矩阵 129；R-12 11/11 | **CI（~06:02）：B25 success 39；R40 in_progress；B26 R1–R9 in_progress；R10 queued；failure 0**；全量门未跑 | `b26-r13-powerful-opt-levels-2026-12-30.md`；`b26r13/` |
+
+## B26-R13（2026-12-30，B26 第十三轮；GAP-25/GL-11j 批 457：强力数 4 O 级）
+- 报告 `b26-r13-powerful-opt-levels-2026-12-30.md`；探针 `b26r13/`（9 `.man` + README）；新 `miscompile_probes::b26_r13_powerful_opt_levels`（9 形：14/54/128/1/45/169/196/21/31；4 O 级，逐次 stderr 空）。
+- 可用：每个素因子指数≥2（1 计入）；≤200 列表=1,4,8,9,16,25,27,32,36,49,64,72,81,100,108,121,125,128,144,169,196,200；≤100 14 个、≤1000 54 个、≤5000 128 个；和 mod256：≤1000=1、≤5000=45；第 20 个 169、第 21 个 196；≤1000 中奇数 21 个、平方数 31 个；≤1000 最大 1000（10³）→232。
+- 矩阵 JSON r528 + MD 批457；行数 129 不变；`miscompile_probes` 473→**474/474**；tests **2400**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~06:02）**：B25 success 39（R1–R39）；R40 in_progress（windows-latest 1 job 挂起；其余 3 job success）；B26 R1–R9 in_progress（ubuntu 2 job success；linux-full 与 windows-latest 未完成）；R10 queued；failure 0；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B26 13/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B26-R14+）：批 458+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。
