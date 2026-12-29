@@ -11458,3 +11458,41 @@ fn b21_r20_morse_code_opt_levels() {
     }
     println!("B21_BATCH264_MORSE_CODE cases={} opt_levels=4", cases.len());
 }
+
+/// B21-R21（B21 第二十一轮；GAP-25/GL-11j 错编译检测体系化（批 265；字符串哈希与 Rabin-Karp 子串计数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r21；exit code=返回值低 8 位）：
+/// T1 hash("abc")%256→**98**；T2 hash 相等→**10**；T3 "ab" in "ababab"→**3**；T4 重叠 "aa"→**3**；T5 空串→**0**；
+/// T6 hash 和→**251**；T7 "a" in "banana"→**3**；T8 缺席→**0**；T9 "ll" in "hello"→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r21_rabin_karp_hash_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r21/T1_hash_abc.man", 98),
+        ("b21r21/T2_hash_eq.man", 10),
+        ("b21r21/T3_count_ab.man", 3),
+        ("b21r21/T4_count_overlap.man", 3),
+        ("b21r21/T5_hash_empty.man", 0),
+        ("b21r21/T6_hash_sum.man", 251),
+        ("b21r21/T7_count_single.man", 3),
+        ("b21r21/T8_count_absent.man", 0),
+        ("b21r21/T9_count_hello.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：字符串哈希与子串计数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH265_RABIN_KARP_HASH cases={} opt_levels=4",
+        cases.len()
+    );
+}

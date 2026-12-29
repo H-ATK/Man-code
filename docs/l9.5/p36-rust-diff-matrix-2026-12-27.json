@@ -1430,6 +1430,10 @@
     "r335": [
       "**B21-R20（R335；GAP-25/GL-11j 批 264：摩尔斯电码编码/解码（编码长度/点数/划数/解码计数/解码码和/A 编码/HELLO 编码长度/HELLO 解码计数/往返相等））**：T1→**11**；T2→**6**；T3→**3**；T4→**3**；T5→**245**；T6→**21**；T7→**20**；T8→**5**；T9→**1**（9 形×4 O 级、stderr 空）；记录：char→String if 链表、&str 参数、str_eq 查表、空格分隔累积、string_push_str 需 &str、string_eq 可用",
       "新 `miscompile_probes::b21_r20_morse_code_opt_levels`；`miscompile_probes` 280→**281/281**；探针 `b21r20/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2206→**2207**；矩阵 129 行不变"
+    ],
+    "r336": [
+      "**B21-R21（R336；GAP-25/GL-11j 批 265：字符串哈希与 Rabin-Karp 子串计数（poly hash/hash 相等/子串计数/重叠计数/空串/hash 和/单字符/缺席/hello））**：T1→**98**；T2→**10**；T3→**3**；T4→**3**；T5→**0**；T6→**251**；T7→**3**；T8→**0**；T9→**1**（9 形×4 O 级、stderr 空）；记录：多项式哈希 %1000003、逐窗建串+hash+string_eq 二次确认、string_remove 取首字符、skip 防未用警告可用",
+      "新 `miscompile_probes::b21_r21_rabin_karp_hash_opt_levels`；`miscompile_probes` 281→**282/282**；探针 `b21r21/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2207→**2208**；矩阵 129 行不变"
     ]
   },
   "rows": [

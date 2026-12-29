@@ -1,0 +1,48 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn phash(s: &str) i64 {
+    let mut t: String = string_from(s)
+    let mut h: i64 = 0i64
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        h = (h * 31i64 + (ch as i64)) % 1000003i64
+    }
+    return h
+}
+fn cnt_hash(s: &str, p: &str) i64 {
+    let n: i64 = string_len(string_from(s)) as i64
+    let m: i64 = string_len(string_from(p)) as i64
+    let hp: i64 = phash(p)
+    let mut c: i64 = 0i64
+    let mut skip: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i + m <= n {
+        let mut t: String = string_from(s)
+        let mut d: i64 = 0i64
+        while d < i {
+            let ch0: char = string_remove(t, 0usize)
+            skip = skip + (ch0 as i64)
+            d = d + 1i64
+        }
+        let mut win: String = string_from("")
+        let mut k: i64 = 0i64
+        while k < m {
+            let ch: char = string_remove(t, 0usize)
+            string_push_char(win, ch)
+            k = k + 1i64
+        }
+        if phash(&win) == hp && string_eq(win, string_from(p)) {
+            c = c + 1i64
+        }
+        i = i + 1i64
+    }
+    if skip < 0i64 {
+        return -1i64
+    }
+    return c
+}
+fn main() i64 {
+    return phash("abc") % 256i64
+}
