@@ -18510,3 +18510,40 @@ fn b26_r19_nim_subtraction_sg_opt_levels() {
     }
     println!("B26_BATCH463_NIM_SG cases={} opt_levels=4", cases.len());
 }
+
+/// B26-R20（B26 第二十轮；GAP-25/GL-11j 错编译检测体系化（批 464；帕斯卡三角 mod 2 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b26r20；exit code=返回值低 8 位）：
+/// T1→**4**；T2→**16**；T3→**32**；T4→**64**；T5→**8**；T6→**128**；T7→**37**；T8→**243**；T9→**217**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B26 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b26_r20_pascal_mod2_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b26r20/T1_row_10.man", 4),
+        ("b26r20/T2_row_15.man", 16),
+        ("b26r20/T3_row_31.man", 32),
+        ("b26r20/T4_row_63.man", 64),
+        ("b26r20/T5_row_100.man", 8),
+        ("b26r20/T6_row_127.man", 128),
+        ("b26r20/T7_tri_10.man", 37),
+        ("b26r20/T8_tri_31.man", 243),
+        ("b26r20/T9_tri_63_mod.man", 217),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：帕斯卡三角 mod 2 运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B26_BATCH464_PASCAL_MOD2 cases={} opt_levels=4",
+        cases.len()
+    );
+}
