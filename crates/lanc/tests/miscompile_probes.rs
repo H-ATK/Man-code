@@ -13634,3 +13634,40 @@ fn b23_r1_point_in_polygon_opt_levels() {
         cases.len()
     );
 }
+
+/// B23-R2（B23 第二轮；GAP-25/GL-11j 错编译检测体系化（批 326；后缀自动机 SAM 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r2；exit code=返回值低 8 位）：
+/// T1→**6**；T2→**9**；T3→**6**；T4→**7**；T5→**7**；T6→**2**；T7→**4**；T8→**7**；T9→**6**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r2_suffix_automaton_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r2/T1_states_ababa.man", 6),
+        ("b23r2/T2_distinct_ababa.man", 9),
+        ("b23r2/T3_trans_ababa.man", 6),
+        ("b23r2/T4_states_abbb.man", 7),
+        ("b23r2/T5_distinct_abbb.man", 7),
+        ("b23r2/T6_clones_abbb.man", 2),
+        ("b23r2/T7_len_last_abbb.man", 4),
+        ("b23r2/T8_trans_abbb.man", 7),
+        ("b23r2/T9_link_last_abbb.man", 6),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：后缀自动机运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B23_BATCH326_SUFFIX_AUTOMATON cases={} opt_levels=4",
+        cases.len()
+    );
+}

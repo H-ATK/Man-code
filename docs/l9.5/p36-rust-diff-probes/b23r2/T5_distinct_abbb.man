@@ -1,0 +1,95 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn sam(t: &[i64], n: i64) [i64; 6] {
+    let mut nxt: [i64; 128] = [0i64; 128]
+    let mut i: i64 = 0i64
+    while i < 128i64 {
+        nxt[i as usize] = -1i64
+        i = i + 1i64
+    }
+    let mut ln: [i64; 64] = [0i64; 64]
+    let mut link: [i64; 64] = [0i64; 64]
+    i = 0i64
+    while i < 64i64 {
+        link[i as usize] = -1i64
+        i = i + 1i64
+    }
+    let mut size: i64 = 1i64
+    let mut last: i64 = 0i64
+    let mut clones: i64 = 0i64
+    let mut k: i64 = 0i64
+    while k < n {
+        let c: i64 = t[k as usize]
+        let cur: i64 = size
+        size = size + 1i64
+        ln[cur as usize] = ln[last as usize] + 1i64
+        let mut p: i64 = last
+        while p != -1i64 && nxt[(p * 2i64 + c) as usize] == -1i64 {
+            nxt[(p * 2i64 + c) as usize] = cur
+            p = link[p as usize]
+        }
+        if p == -1i64 {
+            link[cur as usize] = 0i64
+        } else {
+            let q: i64 = nxt[(p * 2i64 + c) as usize]
+            if ln[p as usize] + 1i64 == ln[q as usize] {
+                link[cur as usize] = q
+            } else {
+                let clone: i64 = size
+                size = size + 1i64
+                clones = clones + 1i64
+                ln[clone as usize] = ln[p as usize] + 1i64
+                link[clone as usize] = link[q as usize]
+                nxt[(clone * 2i64) as usize] = nxt[(q * 2i64) as usize]
+                nxt[(clone * 2i64 + 1i64) as usize] = nxt[(q * 2i64 + 1i64) as usize]
+                while p != -1i64 && nxt[(p * 2i64 + c) as usize] == q {
+                    nxt[(p * 2i64 + c) as usize] = clone
+                    p = link[p as usize]
+                }
+                link[q as usize] = clone
+                link[cur as usize] = clone
+            }
+        }
+        last = cur
+        k = k + 1i64
+    }
+    let mut ds: i64 = 0i64
+    let mut trans: i64 = 0i64
+    let mut v: i64 = 1i64
+    while v < size {
+        ds = ds + ln[v as usize] - ln[link[v as usize] as usize]
+        v = v + 1i64
+    }
+    v = 0i64
+    while v < size {
+        let mut c2: i64 = 0i64
+        while c2 < 2i64 {
+            if nxt[(v * 2i64 + c2) as usize] != -1i64 {
+                trans = trans + 1i64
+            }
+            c2 = c2 + 1i64
+        }
+        v = v + 1i64
+    }
+    let mut out: [i64; 6] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    out[0] = size
+    out[1] = ds
+    out[2] = trans
+    out[3] = clones
+    out[4] = ln[last as usize]
+    out[5] = link[last as usize]
+    return out
+}
+fn main() i64 {
+    let s1: [i64; 5] = [0i64, 1i64, 0i64, 1i64, 0i64]
+    let s2: [i64; 4] = [0i64, 1i64, 1i64, 1i64]
+    let a: [i64; 6] = sam(&s1, 5i64)
+    let b: [i64; 6] = sam(&s2, 4i64)
+    let guard: i64 = a[0usize] + a[1usize] + a[2usize] + a[3usize] + a[4usize] + a[5usize] + b[0usize] + b[1usize] + b[2usize] + b[3usize] + b[4usize] + b[5usize]
+    if guard < 0i64 {
+        return -1i64
+    }
+    return b[1usize]
+}

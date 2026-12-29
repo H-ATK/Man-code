@@ -7,6 +7,7 @@
 | 轮次 | 日期 | 主题/结论 | 计数（tests / miscompile / evidence / 门-CI） | 报告/探针 |
 |---|---|---|---|---|
 | B23-R1 | 2026-12-29 | **GAP-25/GL-11j 批 325：点在多边形内（鞋带面积/周长/射线法/边界判定）4 O 级**：`b23-r1-point-in-polygon-opt-levels-2026-12-29.md`——9 形：100、40、1、0、0、1、0、1、1；方形 [(2,2),(12,2),(12,12),(2,12)]；矩阵 r396/批 325；`miscompile_probes` **342/342**；tests **2268**；evidence OK（131/2272/6/2266/2268）；row 129 不变；clippy 0；contract-bi PASS；CI 查询（~20:35）B21 R1–R40 success 40；B22 R1–R29 success 29；B22 R30–R39 in_progress 10；R40 新 run 待跑；未见 failure；clean 0/1；B23 1/40 | miscompile 342/342；clippy 0；tests 2268；evidence 131/2272/6/2266/2268；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R40 success 40；B22 R1–R29 success 29；B22 R30–R39 in_progress 10；R40 待跑；未见 failure**；全量门未跑 | `b23-r1-point-in-polygon-opt-levels-2026-12-29.md`；`b23r1/` |
+| B23-R2 | 2026-12-29 | **GAP-25/GL-11j 批 326：后缀自动机 SAM 4 O 级**：`b23-r2-suffix-automaton-opt-levels-2026-12-29.md`——9 形：6、9、6、7、7、2、4、7、6；"ababa"/"abbb"；矩阵 r397/批 326；`miscompile_probes` **343/343**；tests **2269**；evidence OK（131/2273/6/2267/2269）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~20:35）B21 R1–R40 success 40；B22 R1–R29 success 29；B22 R30–R39 in_progress 10；R40 待跑；未见 failure；clean 0/2；B23 2/40 | miscompile 343/343；clippy 0；tests 2269；evidence 131/2273/6/2267/2269；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R40 success 40；B22 R1–R29 success 29；B22 R30–R39 in_progress 10；R40 待跑；未见 failure**；全量门未跑 | `b23-r2-suffix-automaton-opt-levels-2026-12-29.md`；`b23r2/` |
 
 ## B23-R1（2026-12-29，B23 第一轮；GAP-25/GL-11j 批 325：点在多边形内/面积/周长 4 O 级）
 - 报告 `b23-r1-point-in-polygon-opt-levels-2026-12-29.md`；探针 `b23r1/`（9 `.man` + README）；新 `miscompile_probes::b23_r1_point_in_polygon_opt_levels`（9 形：100/40/1/0/0/1/0/1/1；4 O 级 stderr 空）。
@@ -15,3 +16,11 @@
 - CI 查询（~20:35）：B21 R1–R40 success（40）；B22 R1–R29 success（29）；B22 R30–R39 in_progress（10）；R40 新 run 待跑；未见 failure；不 rerun；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B23 1/40**；B22 40/40 收口 `6303063d`（终稿 `b22-final-2026-12-29.md`）；B21 40/40 收口 `a4bbe524`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B23-R2+）：批 326+；B23 40/40 后不停、自动开 B24 40 轮，之后每 40 轮自动续下一批。
+
+## B23-R2（2026-12-29，B23 第二轮；GAP-25/GL-11j 批 326：后缀自动机 SAM 4 O 级）
+- 报告 `b23-r2-suffix-automaton-opt-levels-2026-12-29.md`；探针 `b23r2/`（9 `.man` + README）；新 `miscompile_probes::b23_r2_suffix_automaton_opt_levels`（9 形：6/9/6/7/7/2/4/7/6；4 O 级 stderr 空）。
+- 可用：sam(t,n)→[states,distinct,trans,clones,len_last,link_last]；nxt[64×2]/ln[64]/link[64]（−1 哨兵循环写）；扩展+clone；Σ(len−len[link])；转移计数。
+- 矩阵 JSON r397 + MD 批326；行数 129 不变；`miscompile_probes` 342→**343/343**；tests **2269**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 查询（~20:35）：B21 R1–R40 success（40）；B22 R1–R29 success（29）；B22 R30–R39 in_progress（10）；R40 待跑；未见 failure；不 rerun；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B23 2/40**；B22 40/40 收口 `6303063d`；B21 40/40 收口 `a4bbe524`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B23-R3+）：批 327+；B23 40/40 后不停、自动开 B24 40 轮，之后每 40 轮自动续下一批。

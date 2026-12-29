@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-694（B23-R2，GAP-25/GL-11j 批 326：后缀自动机 SAM 4 O 级；B23 2/40）
+- **报告** `docs/l9.5/b23-r2-suffix-automaton-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r2/`（9 `.man` + README）；新 `miscompile_probes::b23_r2_suffix_automaton_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→6；T2→9；T3→6；T4→7；T5→7；T6→2；T7→4；T8→7；T9→6（"ababa"/"abbb"；字母 0/1）。
+- **可用**：`sam(t,n)` 返回 `[states, distinct, trans, clones, len_last, link_last]`；`nxt[64×2]`（stride=2）、`ln[64]`、`link[64]`（−1 哨兵，循环写 −1）；标准扩展（填 cur → link=0 或直链或 **clone** 复制 nxt/改 link/改指）；不同子串 `Σ(ln[v]−ln[link[v]])`；转移计数。
+- **注意**：仅 2 字母/短串 "ababa"(5)、"abbb"(4)；固定数组 64 态上限；未测多字母/最长重复子串/匹配；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r397` + MD `批 326`；行数 129 不变；`miscompile_probes` 342→**343/343**；tests 2268→**2269**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~20:35）B21 R1–R40 success（40）；B22 R1–R29 success（29）；B22 R30–R39 in_progress（10）；R40 新 run 待跑；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/2（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 2/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r2/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r2-suffix-automaton-opt-levels-2026-12-29.md`、B23 台账 R2、P-694、21 §930。
+
 ## P-693（B23-R1，GAP-25/GL-11j 批 325：点在多边形内/面积/周长 4 O 级；B23 1/40）
 - **报告** `docs/l9.5/b23-r1-point-in-polygon-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r1/`（9 `.man` + README）；新 `miscompile_probes::b23_r1_point_in_polygon_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→100；T2→40；T3→1；T4→0；T5→0；T6→1；T7→0；T8→1；T9→1（方形 [(2,2),(12,2),(12,12),(2,12)]）。
