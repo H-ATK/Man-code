@@ -12680,3 +12680,37 @@ fn b22_r14_numeric_methods_opt_levels() {
         cases.len()
     );
 }
+
+/// B22-R15（B22 第十五轮；GAP-25/GL-11j 错编译检测体系化（批 299；LEB128 变长整数与 zigzag 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r15；exit code=返回值低 8 位）：
+/// T1→**2**；T2→**172**；T3→**2**；T4→**1**；T5→**2**；T6→**129**；T7→**44**；T8→**5**；T9→**7**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r15_varint_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r15/T1_enc_300_len.man", 2),
+        ("b22r15/T2_enc_300_b0.man", 172),
+        ("b22r15/T3_enc_300_b1.man", 2),
+        ("b22r15/T4_enc_0_len.man", 1),
+        ("b22r15/T5_enc_128_len.man", 2),
+        ("b22r15/T6_dec_129.man", 129),
+        ("b22r15/T7_dec_300_low.man", 44),
+        ("b22r15/T8_zigzag_enc_neg3.man", 5),
+        ("b22r15/T9_zigzag_decode.man", 7),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：LEB128/zigzag 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B22_BATCH299_VARINT cases={} opt_levels=4", cases.len());
+}

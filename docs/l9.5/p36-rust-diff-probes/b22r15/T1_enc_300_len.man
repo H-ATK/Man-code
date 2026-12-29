@@ -1,0 +1,57 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn enc_len(n: i64) i64 {
+    let mut len: i64 = 1i64
+    let mut v: i64 = n / 128i64
+    while v > 0i64 {
+        len = len + 1i64
+        v = v / 128i64
+    }
+    return len
+}
+fn enc_byte(n: i64, idx: i64) i64 {
+    let mut v: i64 = n
+    let mut i: i64 = 0i64
+    while i < idx {
+        v = v / 128i64
+        i = i + 1i64
+    }
+    let b: i64 = v % 128i64
+    if v / 128i64 > 0i64 {
+        return b + 128i64
+    }
+    return b
+}
+fn dec(bs: &[i64], n: i64) i64 {
+    let mut v: i64 = 0i64
+    let mut mult: i64 = 1i64
+    let mut i: usize = 0usize
+    let mut cont: i64 = 1i64
+    while i < n as usize && cont == 1i64 {
+        let b: i64 = bs[i]
+        v = v + (b % 128i64) * mult
+        mult = mult * 128i64
+        if b < 128i64 {
+            cont = 0i64
+        }
+        i = i + 1usize
+    }
+    return v
+}
+fn zz(x: i64) i64 {
+    if x >= 0i64 {
+        return x * 2i64
+    }
+    return (0i64 - x) * 2i64 - 1i64
+}
+fn zz_dec(n: i64) i64 {
+    if n % 2i64 == 0i64 {
+        return n / 2i64
+    }
+    return 0i64 - (n + 1i64) / 2i64
+}
+fn main() i64 {
+    return enc_len(300i64)
+}

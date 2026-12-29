@@ -1566,6 +1566,10 @@
     "r369": [
       "**B22-R14（R369；GAP-25/GL-11j 批 298：数值方法（二分法/牛顿迭代/梯形/辛普森/中点积分））**：T1→**141**；T2→**141**；T3→**3**；T4→**9**；T5→**5**；T6→**72**；T7→**4**；T8→**2**；T9→**2**（9 形×4 O 级、stderr 空）；记录：整数定点二分、牛顿 √/∛、|Δ|≤1 收敛计数、梯形/辛普森/中点公式可用",
       "新 `miscompile_probes::b22_r14_numeric_methods_opt_levels`；`miscompile_probes` 314→**315/315**；探针 `b22r14/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2240→**2241**；矩阵 129 行不变"
+    ],
+    "r370": [
+      "**B22-R15（R370；GAP-25/GL-11j 批 299：LEB128 变长整数与 zigzag（编码/解码/多字节/负数））**：T1→**2**；T2→**172**；T3→**2**；T4→**1**；T5→**2**；T6→**129**；T7→**44**；T8→**5**；T9→**7**（9 形×4 O 级、stderr 空）；记录：enc_len/enc_byte/dec（7 位组+续位 128+mult*128）、zz/zz_dec 可用",
+      "新 `miscompile_probes::b22_r15_varint_opt_levels`；`miscompile_probes` 315→**316/316**；探针 `b22r15/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2241→**2242**；矩阵 129 行不变"
     ]
   },
   "rows": [

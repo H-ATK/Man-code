@@ -20,6 +20,7 @@
 | B22-R12 | 2026-12-29 | **GAP-25/GL-11j 批 296：单位换算 4 O 级**：`b22-r12-unit-conversion-opt-levels-2026-12-29.md`——9 形：212、32、100、0、254、152、9、227、18；矩阵 r367/批 296；`miscompile_probes` **313/313**；tests **2239**；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~18:47）B21 R1–R40 success 40；B22 R1–R10 success 10；R11 新 run 待跑；未见 failure；clean 0/12；B22 12/40 | miscompile 313/313；clippy 0；tests 2239；evidence 131/2243/6/2237/2239；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R40 success 40；B22 R1–R10 success 10；R11 新 run 待跑；未见 failure**；全量门未跑 | `b22-r12-unit-conversion-opt-levels-2026-12-29.md`；`b22r12/` |
 | B22-R13 | 2026-12-29 | **GAP-25/GL-11j 批 297：BWT 与逆 BWT 4 O 级**：`b22-r13-bwt-opt-levels-2026-12-29.md`——9 形："banana" 长 6、原串排序行 3、L0 110、L2 98、L5 97、逆变换 98/97/110、和%256 97；矩阵 r368/批 297；`miscompile_probes` **314/314**；tests **2240**；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~18:47）B21 R1–R40 success 40；B22 R1–R10 success 10；未见 failure；clean 0/13；B22 13/40 | miscompile 314/314；clippy 0；tests 2240；evidence 131/2244/6/2238/2240；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R40 success 40；B22 R1–R10 success 10；R11 新 run 待跑；未见 failure**；全量门未跑 | `b22-r13-bwt-opt-levels-2026-12-29.md`；`b22r13/` |
 | B22-R14 | 2026-12-29 | **GAP-25/GL-11j 批 298：数值方法 4 O 级**：`b22-r14-numeric-methods-opt-levels-2026-12-29.md`——9 形：二分 141、牛顿 141、迭代 3、梯形 9/5、辛普森 72/4、中点 2、∛8 2；矩阵 r369/批 298；`miscompile_probes` **315/315**；tests **2241**；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~18:47）B21 R1–R40 success 40；B22 R1–R10 success 10；未见 failure；clean 0/14；B22 14/40 | miscompile 315/315；clippy 0；tests 2241；evidence 131/2245/6/2239/2241；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R40 success 40；B22 R1–R10 success 10；R11 新 run 待跑；未见 failure**；全量门未跑 | `b22-r14-numeric-methods-opt-levels-2026-12-29.md`；`b22r14/` |
+| B22-R15 | 2026-12-29 | **GAP-25/GL-11j 批 299：LEB128 变长整数与 zigzag 4 O 级**：`b22-r15-varint-opt-levels-2026-12-29.md`——9 形：2、172、2、1、2、129、44、5、7；矩阵 r370/批 299；`miscompile_probes` **316/316**；tests **2242**；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~18:47）B21 R1–R40 success 40；B22 R1–R10 success 10；未见 failure；clean 0/15；B22 15/40 | miscompile 316/316；clippy 0；tests 2242；evidence 131/2246/6/2240/2242；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R40 success 40；B22 R1–R10 success 10；R11 新 run 待跑；未见 failure**；全量门未跑 | `b22-r15-varint-opt-levels-2026-12-29.md`；`b22r15/` |
 
 ## B22-R1（2026-12-29，B22 第一轮；GAP-25/GL-11j 批 285：Wordle 猜词反馈 4 O 级）
 - 报告 `b22-r1-wordle-feedback-opt-levels-2026-12-29.md`；探针 `b22r1/`（9 `.man` + README）；新 `miscompile_probes::b22_r1_wordle_feedback_opt_levels`（9 形：5/5/1/4/3/1/7/15/4；4 O 级 stderr 空）。
@@ -134,3 +135,11 @@
 - CI：B21 R1–R40 success（40）；B22 R1–R10 success（10）；R11 新 run 待跑；未见 failure；不 rerun；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B22 14/40**；B21 40/40 收口 `a4bbe524`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B22-R15+）：批 299+；B22 40/40 后不停、自动开 B23 40 轮，之后每 40 轮自动续下一批。
+
+## B22-R15（2026-12-29，B22 第十五轮；GAP-25/GL-11j 批 299：LEB128 变长整数与 zigzag 4 O 级）
+- 报告 `b22-r15-varint-opt-levels-2026-12-29.md`；探针 `b22r15/`（9 `.man` + README）；新 `miscompile_probes::b22_r15_varint_opt_levels`（9 形：2/172/2/1/2/129/44/5/7；4 O 级 stderr 空）。
+- 可用：enc_len/enc_byte/dec（LEB128 7 位组 + 续位 +128；mult*128）；zz/zz_dec zigzag。
+- 矩阵 JSON r370 + MD 批299；行数 129 不变；`miscompile_probes` 315→**316/316**；tests **2242**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI：B21 R1–R40 success（40）；B22 R1–R10 success（10）；R11 新 run 待跑；未见 failure；不 rerun；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B22 15/40**；B21 40/40 收口 `a4bbe524`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B22-R16+）：批 300+；B22 40/40 后不停、自动开 B23 40 轮，之后每 40 轮自动续下一批。
