@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-729（B23-R37，GAP-25/GL-11j 批 361：拜占庭将军 OM(1) 4 O 级；B23 37/40）
+- **报告** `docs/l9.5/b23-r37-byzantine-om1-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r37/`（9 `.man` + README）；新 `miscompile_probes::b23_r37_byzantine_om1_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→0；T3→1；T4→1；T5→0；T6→1；T7→1；T8→1；T9→1（A：指挥官忠 v=[1,1,1]、L2 叛向 L1/L3 报 0 → L1=1、L2=0、L3=1；忠实一致 1、全体一致 0；B：指挥官叛发 [1,0,1]、三副官忠 → 全取 1、全体一致 1）。
+- **可用**：`maj3(a,b,c)`：`a+b+c>=2 → 1 else 0`；`ra[6]` 举报值；L1=maj3(1,0,1)=1、L3=maj3(1,1,0)=1；L2 叛官自定 d=0；忠实一致 (d1==d3)=1、全体一致 0；B 三副官 maj3(1,0,1)/maj3(0,1,1)/maj3(1,1,0) 全 1。
+- **注意**：仅 4 将 1 叛/OM(1)/二值；未测 OM(m>1)/签名消息/多轮/一般 n；traitor 决策直接设 0；非完整 BFT 实现；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r432` + MD `批 361`；行数 129 不变；`miscompile_probes` 377→**378/378**；tests 2303→**2304**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~22:40）B23 R1–R13、R15、R17 success 15；R16、R18–R21、R23–R29 in_progress 12；**R22 failure（run 2687，windows-latest LLVM/QEMU 设置步；非测试断言；failure 保留不 rerun）**；R14 无独立 run；B22 窗口 R29–R40 success 12；B21 success 40（前次）；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/37（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 37/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r37/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r37-byzantine-om1-opt-levels-2026-12-29.md`、B23 台账 R37、P-729、21 §965。
+
 ## P-728（B23-R36，GAP-25/GL-11j 批 360：Playfair 双字母密码 4 O 级；B23 36/40）
 - **报告** `docs/l9.5/b23-r36-playfair-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r36/`（9 `.man` + README）；新 `miscompile_probes::b23_r36_playfair_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→12；T2→71；T3→65；T4→84；T5→65；T6→154；T7→77；T8→71；T9→6（key MONARCHY → sq[0]=M、sq[12]=G；明文 INSTRUMENTSX → 密文 GATLMZCLRQXA，char 和 922%256=154，6 对）。

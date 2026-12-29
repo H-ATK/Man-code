@@ -14890,3 +14890,40 @@ fn b23_r36_playfair_opt_levels() {
     }
     println!("B23_BATCH360_PLAYFAIR cases={} opt_levels=4", cases.len());
 }
+
+/// B23-R37（B23 第三十七轮；GAP-25/GL-11j 错编译检测体系化（批 361；拜占庭将军 OM(1) 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r37；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**0**；T3→**1**；T4→**1**；T5→**0**；T6→**1**；T7→**1**；T8→**1**；T9→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r37_byzantine_om1_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r37/T1_A_d1.man", 1),
+        ("b23r37/T2_A_d2.man", 0),
+        ("b23r37/T3_A_d3.man", 1),
+        ("b23r37/T4_A_loyal_agree.man", 1),
+        ("b23r37/T5_A_all_agree.man", 0),
+        ("b23r37/T6_B_d1.man", 1),
+        ("b23r37/T7_B_d2.man", 1),
+        ("b23r37/T8_B_d3.man", 1),
+        ("b23r37/T9_B_all_agree.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：拜占庭 OM(1) 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B23_BATCH361_BYZANTINE_OM1 cases={} opt_levels=4",
+        cases.len()
+    );
+}

@@ -1,0 +1,38 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn maj3(a: i64, b: i64, c: i64) i64 {
+    if a + b + c >= 2i64 {
+        return 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let va: [i64; 3] = [1i64, 1i64, 1i64]
+    let ra: [i64; 6] = [0i64, 1i64, 1i64, 0i64, 1i64, 1i64]
+    let vb: [i64; 3] = [1i64, 0i64, 1i64]
+    let mut ad1: i64 = maj3(va[0usize], ra[0usize], ra[1usize])
+    let mut ad2: i64 = 0i64
+    let mut ad3: i64 = maj3(va[2usize], ra[4usize], ra[5usize])
+    let mut bd1: i64 = maj3(vb[0usize], vb[1usize], vb[2usize])
+    let mut bd2: i64 = maj3(vb[1usize], vb[0usize], vb[2usize])
+    let mut bd3: i64 = maj3(vb[2usize], vb[0usize], vb[1usize])
+    let mut a_loyal: i64 = 0i64
+    if ad1 == ad3 {
+        a_loyal = 1i64
+    }
+    let mut a_all: i64 = 0i64
+    if ad1 == ad2 && ad2 == ad3 {
+        a_all = 1i64
+    }
+    let mut b_all: i64 = 0i64
+    if bd1 == bd2 && bd2 == bd3 {
+        b_all = 1i64
+    }
+    let guard: i64 = ad1 + ad2 + ad3 + bd1 + bd2 + bd3 + a_loyal + a_all + b_all + va[0usize] + vb[0usize] + ra[0usize]
+    if guard < 0i64 {
+        return -1i64
+    }
+    return a_all
+}
