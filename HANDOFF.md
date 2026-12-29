@@ -1,6 +1,6 @@
 > **▶ 用户 21:41（D461）：同昨晚——00:00 起每 30 分钟检查（schedule `schedule-d726b8ac…`，至 12-30 15:30，32 次；之前不查）；主线仍在推（B23 R14+ 自动续）→ Lead 不动作；主线退完/停手且无活跃写手 → 核终稿后派新 DSH subagent 开 40 轮自动续，接手主线任务；后续接力 AI 退完同样续派；不称 clean；无付费。**
 
-> **▶ 主线接回（B24 R21；D459/D460）：唯一 core writer；用户指令自动续轮；B24 21/40；tests 2328；miscompile 402/402；探针 141/1269；不称 clean。**
+> **▶ 主线接回（B24 R22；D459/D460）：唯一 core writer；用户指令自动续轮；B24 22/40；tests 2329；miscompile 403/403；探针 142/1278；不称 clean。**
 
 > **▶ D460（12:09）：`b21-mainline` 已停手（B21 15/40；HEAD `1548e3c4`；R15 `67c9ac20`；tests 2202；miscompile 276/276；CI success 14；clean 0/15；无进程）→ 外部主线 AI 接回唯一 core writer；B21 不再接轮/不派 B22；Lead 停止派工；无付费；无双写。**
 

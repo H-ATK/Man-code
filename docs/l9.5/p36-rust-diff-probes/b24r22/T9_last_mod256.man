@@ -1,0 +1,56 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn is_prime(n: i64) i64 {
+    if n < 2i64 {
+        return 0i64
+    }
+    let mut d: i64 = 2i64
+    while d * d <= n {
+        if n % d == 0i64 {
+            return 0i64
+        }
+        d = d + 1i64
+    }
+    return 1i64
+}
+fn is_pal(n: i64) i64 {
+    let mut m: i64 = n
+    let mut rev: i64 = 0i64
+    while m > 0i64 {
+        rev = rev * 10i64 + m % 10i64
+        m = m / 10i64
+    }
+    if rev == n {
+        return 1i64
+    }
+    return 0i64
+}
+fn is_pp(n: i64) i64 {
+    if is_prime(n) == 1i64 && is_pal(n) == 1i64 {
+        return 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let mut cnt: i64 = 0i64
+    let mut sm: i64 = 0i64
+    let mut last: i64 = 0i64
+    let mut n: i64 = 2i64
+    while n <= 1000i64 {
+        if is_pp(n) == 1i64 {
+            last = n
+            cnt = cnt + 1i64
+            sm = sm + n
+        }
+        n = n + 1i64
+    }
+    let tot: i64 = sm % 256i64
+    let lastm: i64 = last % 256i64
+    let guard: i64 = cnt + tot + lastm + is_pp(2i64) + is_pp(11i64) + is_pp(121i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return lastm
+}
