@@ -1,0 +1,130 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn lookup(name: String, keys: &[&str], nk: usize) i64 {
+    let mut i: usize = 0usize
+    while i < nk {
+        if string_eq_str(name, keys[i]) {
+            return i as i64
+        }
+        i = i + 1usize
+    }
+    return 0i64 - 1i64
+}
+fn render(tpl: &str, keys: &[&str], vals: &[&str], nk: usize, out: &mut String, what: i64) i64 {
+    let mut s: String = string_from(tpl)
+    let mut subs: i64 = 0i64
+    let mut misses: i64 = 0i64
+    while string_len(s) > 0usize {
+        let c: char = string_remove(s, 0usize)
+        if c == '{' {
+            let mut opened: i64 = 0i64
+            if string_len(s) > 0usize {
+                let c2: char = string_remove(s, 0usize)
+                if c2 == '{' {
+                    opened = 1i64
+                } else {
+                    string_push_char(out, '{')
+                    string_push_char(out, c2)
+                }
+            } else {
+                string_push_char(out, '{')
+            }
+            if opened == 1i64 {
+                let mut raw: String = string_from("")
+                let mut orig: String = string_from("")
+                let mut closed: i64 = 0i64
+                while string_len(s) > 0usize && closed == 0i64 {
+                    let ch: char = string_remove(s, 0usize)
+                    if ch == '}' {
+                        if string_len(s) > 0usize {
+                            let ch2: char = string_remove(s, 0usize)
+                            if ch2 == '}' {
+                                closed = 1i64
+                            } else {
+                                string_push_char(raw, '}')
+                                string_push_char(orig, '}')
+                                string_push_char(raw, ch2)
+                                string_push_char(orig, ch2)
+                            }
+                        } else {
+                            string_push_char(raw, '}')
+                            string_push_char(orig, '}')
+                        }
+                    } else {
+                        string_push_char(raw, ch)
+                        string_push_char(orig, ch)
+                    }
+                }
+                if closed == 1i64 {
+                    let mut nm: String = string_from("")
+                    let mut filt: String = string_from("")
+                    let mut seenbar: i64 = 0i64
+                    while string_len(raw) > 0usize {
+                        let ch: char = string_remove(raw, 0usize)
+                        if ch == '|' && seenbar == 0i64 {
+                            seenbar = 1i64
+                        } else if seenbar == 0i64 {
+                            string_push_char(nm, ch)
+                        } else {
+                            string_push_char(filt, ch)
+                        }
+                    }
+                    let idx: i64 = lookup(nm, keys, nk)
+                    if idx >= 0i64 {
+                        let v: &str = vals[idx as usize]
+                        if string_eq_str(filt, "upper") {
+                            let mut u: String = string_from(v)
+                            u = string_replace(&u, "m", "M")
+                            u = string_replace(&u, "a", "A")
+                            u = string_replace(&u, "n", "N")
+                            u = string_replace(&u, "h", "H")
+                            u = string_replace(&u, "e", "E")
+                            u = string_replace(&u, "l", "L")
+                            u = string_replace(&u, "o", "O")
+                            string_push_str(out, &u)
+                        } else if string_eq_str(filt, "len") {
+                            let ln: i64 = string_len(string_from(v)) as i64
+                            let mut dig: String = string_from("0123456789")
+                            let mut k: i64 = 0i64
+                            let mut ch: char = '0'
+                            while k < ln {
+                                ch = string_remove(dig, 0usize)
+                                k = k + 1i64
+                            }
+                            string_push_char(out, ch)
+                        } else {
+                            string_push_str(out, v)
+                        }
+                        subs = subs + 1i64
+                    } else {
+                        string_push_str(out, "{{")
+                        string_push_str(out, &orig)
+                        string_push_str(out, "}}")
+                        misses = misses + 1i64
+                    }
+                }
+            }
+        } else {
+            string_push_char(out, c)
+        }
+    }
+    if what == 0i64 {
+        return subs
+    }
+    if what == 1i64 {
+        return misses
+    }
+    return string_len(out) as i64
+}
+
+fn main() i64 {
+    let keys: [&str; 2] = ["a", "b"]
+    let vals: [&str; 2] = ["x", "yz"]
+    let mut out: String = string_from("")
+    let n: i64 = render("{{a}}-{{b}}-{{a}}", &keys, &vals, 2usize, &mut out, 2i64)
+    let mut out2: String = string_from("")
+    let s: i64 = render("{{a}}-{{b}}-{{a}}", &keys, &vals, 2usize, &mut out2, 0i64)
+    return s * 10i64 + n
+}

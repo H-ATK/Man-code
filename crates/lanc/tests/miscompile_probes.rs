@@ -11086,3 +11086,40 @@ fn b21_r10_protocol_frame_state_machine_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R11（B21 第十一轮；GAP-25/GL-11j 错编译检测体系化（批 255；模板引擎与占位符渲染 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r11；exit code=返回值低 8 位）：
+/// T1 `单占位符：Hello {{name}}! → Hello Man!（10）→ 10*10+1=101`→**101**；T2 `多占位符：{{a}}-{{b}}-{{a}} → x-yz-x（6）、替换 3 次 → 3*10+6=36`→**36**；T3 `相邻占位符：{{a}}{{b}}{{c}} → ABCD（4）、替换 3 次 → 3*10+4=34`→**34**；T4 `upper 过滤器：{{name|upper}}! 对 man → MAN!（4）、替换 1 次 → 4*10+1=41`→**41**；T5 `len 过滤器：{{name|len}} 对 hello → 5（1 字符）、替换 1 次 → 1*10+1=11`→**11**；T6 `字面花括号：set {x} and {{a}} → set {x} and V（13）、替换 1 次 → 13*10+1=131`→**131**；T7 `缺失占位符保留原文：→ 1+{{missing}}=2（15）、缺失 1 → 15*10+1=151`→**151**；T8 `过滤器组合：{{name|upper}}-{{name|len}} 对 man → MAN-3（5）、替换 2 次 → 5*10+2=52`→**52**；T9 `综合模板：Hi man, you have 5 chars in MAN.（32）、替换 3 次 → 32*10+3=323 → 323%256=67`→**67**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r11_template_engine_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r11/T1_single_placeholder.man", 101),
+        ("b21r11/T2_multiple_placeholders.man", 36),
+        ("b21r11/T3_adjacent_placeholders.man", 34),
+        ("b21r11/T4_filter_upper.man", 41),
+        ("b21r11/T5_filter_len.man", 11),
+        ("b21r11/T6_literal_braces.man", 131),
+        ("b21r11/T7_missing_literal.man", 151),
+        ("b21r11/T8_filter_chain.man", 52),
+        ("b21r11/T9_comprehensive.man", 67),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：模板引擎与占位符渲染运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH255_TEMPLATE_ENGINE cases={} opt_levels=4",
+        cases.len()
+    );
+}

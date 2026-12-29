@@ -1559,6 +1559,17 @@
 - **B21 进度**：**B21 10/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r10/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r10-protocol-frame-state-machine-opt-levels-2026-12-29.md`、B21 台账 R10、P-622、21 §857。
 
+## P-623（B21-R11，GAP-25/GL-11j 批 255：模板引擎与占位符渲染 4 O 级；B21 11/40）
+- **报告** `docs/l9.5/b21-r11-template-engine-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r11/`（9 `.man` + README）；新 `miscompile_probes::b21_r11_template_engine_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→101；T2→36；T3→34；T4→41；T5→11；T6→131；T7→151；T8→52；T9→67。
+- **可用**：`{{name}}` 占位符扫描（`{{` 开、`}}` 闭）；`&[&str]` keys/vals 查表（`string_eq_str`）；占位符内 `|upper`/`|len` 过滤器；`uppercase` 用 `string_replace` 映射 m/a/n/h/e/l/o；`len` 用数字串逐位取字符；字面 `{x}` 原样复制；缺失占位符保留 `{{name}}` 并计数；替换次数/缺失次数/输出长度三种返回值
+- **注意**：占位符名/值短 ASCII；upper 仅映射 m/a/n/h/e/l/o 七个字母；len 仅单个 0–9；未测嵌套块/条件/循环/转义 `\{{`/HTML 转义；未测 UTF-8/大模板/递归；输入写死
+- **矩阵**：JSON `summary.r326` + MD `批 255`；行数 129 不变；`miscompile_probes` **272/272**（271→272）；tests 2197→**2198**；evidence OK（131/2202/6/2196/2198）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 08:42）**：B21 success 5 轮（R1–R4、R6）；in_progress/queued R5、R7–R10；B20 success 39 轮（R1–R39）；R40 skip（终稿）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B21 不重开 P0/IR。
+- **B21 进度**：**B21 11/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r11/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r11-template-engine-opt-levels-2026-12-29.md`、B21 台账 R11、P-623、21 §858。
+
 ## P-572（B19-R40 终稿，2026-12-29：**B19 40/40 收口**；GL-11j 批 167–205；停手报 Lead、不自行开 B20）
 - **终稿** `docs/l9.5/b19-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b19.md`（R1–R40）。
 - **B19 实绩**：R1–R40（39 批测轮 批 167–205 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b19r1–b19r39）；`miscompile_probes` 183→**222/222**（+39 个 b19 `#[test]`）；tests 2109→**2148**；矩阵 summary 202→276（r238–r276）/MD 批 149→205、行 129 不变；evidence 131/2152/6/2146/2148；P-533…P-571 + P-572；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。
