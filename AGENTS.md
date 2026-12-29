@@ -4,6 +4,8 @@
 >
 > **▶ 接管（B26 R10；D462）：`b25-takeover` 唯一 core writer；用户指令自动续轮；B26 10/40；tests 2397；miscompile 471/471；探针 210/1890；不称 clean。**
 >
+> **▶ B26 R10 检查点（2026-12-30）：全量 `miscompile_probes` 471 passed / 0 failed（1039.45s）；B26 10/40；不称 clean。**
+>
 > **▶ B26 开批（2026-12-30）：B25 40/40 收口后不停，b25-takeover 续开 B26 R1–R40（批 445–484；矩阵 r516–r555）；每 40 轮自动续下一批（B27…）；不称 clean。**
 >
 > **▶ B25 40/40 收口（2026-12-30）：B25 R1–R40 完成（R36–R40 由 b25-takeover 接管，D462）；tests 2387；miscompile 461/461；探针 200/1800；矩阵 r515；B25 clean 0/40；R40 全量 `miscompile_probes` 461 passed / 0 failed（1039.31s）；不停，自动开 B26 R1。**

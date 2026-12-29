@@ -23,6 +23,7 @@
 ## 当前阶段
 - **停点/续点**：B26 10/40（R10 批 454 哈沙德数（尼文数） 4 O 级）；HEAD 本 R10 提交。
 - 最新：R10 → `b26-r10-harshad-opt-levels-2026-12-30.md`；`miscompile_probes` 471/471；tests 2397；探针 210 目录/1890 `.man`；矩阵 r525/批 454；evidence 131/2401/6/2395/2397。
+- **checkpoint**：B26 R10 全量 `miscompile_probes` 471 passed / 0 failed（1039.45s）；B26 10/40。
 - **未做**：B26 R11–R40；B27 R1–R40（自动续）；全量门（锁旧）。
 - **历史**：B24 40/40 收口 `17a52a76`（终稿 `b24-final-2026-12-30.md`；tests 2347；miscompile 421/421）；B23 40/40 `a57d379b`；B22 40/40 `6303063d`；B21 40/40 `a4bbe524`；B20 40/40 `c933bed3`；B19 40/40 `910f778f`；B18 40/40 `4e70c0ec`；B17 40/40 `cfc68bc3`。
 - **CI（~05:50 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿 → 不称 clean。
