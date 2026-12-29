@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-819（B26-R7，GAP-25/GL-11j 批 451：费马数 4 O 级；B26 7/40）
+- **报告** `docs/l9.5/b26-r7-fermat-numbers-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r7/`（9 `.man` + README）；新 `miscompile_probes::b26_r7_fermat_numbers_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→3；T2→17；T3→155；T4→1；T5→1；T6→0；T7→0；T8→129；T9→5。
+- **可用**：F(n)=2^(2^n)+1；F0..F5=3,5,17,257,65537,4294967297；F0..F4 为素数（3,5,17,257,65537），F5 合数=641×6700417；mod256：F0=3、F1=5、F2=17、F3=1、F4=1、F5=1；F4%641=155；F5%641=0；F5/641=6700417→129；F5%6700417=641→129；F(0..5) 素数个数 5。
+- **注意**：仅 F0..F5（F6=2^64+1 超出 i64 未测）；试除判素非证明；不验证 Fermat 数性质（两两互素/合数性定理）；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r522` + MD `批 451`；行数 129 不变；`miscompile_probes` 467→**468/468**；tests 2393→**2394**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~05:50 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/7（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 7/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r7/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r7-fermat-numbers-opt-levels-2026-12-30.md`、B26 台账 R7、P-819、21 §1055。
+
 ## P-818（B26-R6，GAP-25/GL-11j 批 450：莱昂纳多数 4 O 级；B26 6/40）
 - **报告** `docs/l9.5/b26-r6-leonardo-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r6/`（9 `.man` + README）；新 `miscompile_probes::b26_r6_leonardo_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→15；T2→67；T3→177；T4→181；T5→131；T6→97；T7→185；T8→30；T9→203。

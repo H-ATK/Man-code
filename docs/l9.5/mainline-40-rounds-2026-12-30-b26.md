@@ -59,3 +59,12 @@
 - **CI 查询（~05:50）**：B25 success 39（R1–R39）；R40 queued（run 52620262547；4 job 已 in_progress）；failure 0；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B26 6/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B26-R7+）：批 451+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。
+| B26-R7 | 2026-12-30 | **GAP-25/GL-11j 批 451：费马数 4 O 级**：`b26-r7-fermat-numbers-opt-levels-2026-12-30.md`——9 形：3、17、155、1、1、0、0、129、5；矩阵 r522/批 451；`miscompile_probes` **468/468**；tests **2394**；evidence OK（131/2398/6/2392/2394）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~05:50）B25 success 39（R1–R39）；R40 queued（run 52620262547；4 job in_progress）；failure 0；clean 0/7；B26 7/40 | miscompile 468/468；clippy 0；tests 2394；evidence 131/2398/6/2392/2394；borrow 179；矩阵 129；R-12 11/11 | **CI（~05:50）：B25 success 39（R1–R39）；R40 queued（run 52620262547；4 job in_progress）；failure 0**；全量门未跑 | `b26-r7-fermat-numbers-opt-levels-2026-12-30.md`；`b26r7/` |
+
+## B26-R7（2026-12-30，B26 第七轮；GAP-25/GL-11j 批 451：费马数 4 O 级）
+- 报告 `b26-r7-fermat-numbers-opt-levels-2026-12-30.md`；探针 `b26r7/`（9 `.man` + README）；新 `miscompile_probes::b26_r7_fermat_numbers_opt_levels`（9 形：3/17/155/1/1/0/0/129/5；4 O 级，逐次 stderr 空）。
+- 可用：F(n)=2^(2^n)+1；F0..F5=3,5,17,257,65537,4294967297；F0..F4 为素数（3,5,17,257,65537），F5 合数=641×6700417；mod256：F0=3、F1=5、F2=17、F3=1、F4=1、F5=1；F4%641=155；F5%641=0；F5/641=6700417→129；F5%6700417=641→129；F(0..5) 素数个数 5。
+- 矩阵 JSON r522 + MD 批451；行数 129 不变；`miscompile_probes` 467→**468/468**；tests **2394**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~05:50）**：B25 success 39（R1–R39）；R40 queued（run 52620262547；4 job 已 in_progress）；failure 0；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B26 7/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B26-R8+）：批 452+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。
