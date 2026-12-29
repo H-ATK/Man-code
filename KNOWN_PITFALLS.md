@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-666（B22-R14，GAP-25/GL-11j 批 298：数值方法 4 O 级；B22 14/40）
+- **报告** `docs/l9.5/b22-r14-numeric-methods-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r14/`（9 `.man` + README）；新 `miscompile_probes::b22_r14_numeric_methods_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→141；T2→141；T3→3；T4→9；T5→5；T6→72；T7→4；T8→2；T9→2。
+- **可用**：整数定点二分（`lo/hi/mid`，`mid*mid <= 2000000`）；牛顿 `x=(x+N/x)/2` 与 `(2x+N/x²)/3`；`done` 标志循环（|Δ|≤1）；梯形 `(f0+2(f1+…)+fn)/2`；辛普森 `(h/3)(f0+4f1+f2)`（h 不能漏乘）；中点 `(f(mid1)+f(mid2))` 缩放。
+- **注意**：整数截断/定点缩放（√2 毫单位 → /10）；小 n；未测浮点/自适应步长/高次积分；输入写死；exit code 低 8 位（>255 取低 8 位）。
+- **矩阵**：JSON `summary.r369` + MD `批 298`；行数 129 不变；`miscompile_probes` 314→**315/315**；tests 2240→**2241**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（~18:47）R1–R40 success（40）；B22 R1–R10 success（10）；R11 新 run 待跑；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/14（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 14/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r14-numeric-methods-opt-levels-2026-12-29.md`、B22 台账 R14、P-666、21 §902。
+
 ## P-665（B22-R13，GAP-25/GL-11j 批 297：BWT 与逆 BWT 4 O 级；B22 13/40）
 - **报告** `docs/l9.5/b22-r13-bwt-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r13/`（9 `.man` + README）；新 `miscompile_probes::b22_r13_bwt_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→6；T2→3；T3→110；T4→98；T5→97；T6→98；T7→97；T8→110；T9→97（"banana" → L="nnbaaa"；原串排序行 3）。

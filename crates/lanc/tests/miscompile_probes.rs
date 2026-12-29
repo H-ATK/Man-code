@@ -12643,3 +12643,40 @@ fn b22_r13_bwt_opt_levels() {
     }
     println!("B22_BATCH297_BWT cases={} opt_levels=4", cases.len());
 }
+
+/// B22-R14（B22 第十四轮；GAP-25/GL-11j 错编译检测体系化（批 298；数值方法 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r14；exit code=返回值低 8 位）：
+/// T1→**141**；T2→**141**；T3→**3**；T4→**9**；T5→**5**；T6→**72**；T7→**4**；T8→**2**；T9→**2**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r14_numeric_methods_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r14/T1_bisect_sqrt2.man", 141),
+        ("b22r14/T2_newton_sqrt2.man", 141),
+        ("b22r14/T3_newton_iters.man", 3),
+        ("b22r14/T4_trapezoid_x2.man", 9),
+        ("b22r14/T5_trapezoid_x3.man", 5),
+        ("b22r14/T6_simpson_x2.man", 72),
+        ("b22r14/T7_simpson_linear.man", 4),
+        ("b22r14/T8_midpoint_x2.man", 2),
+        ("b22r14/T9_newton_cube.man", 2),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：数值方法运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B22_BATCH298_NUMERIC_METHODS cases={} opt_levels=4",
+        cases.len()
+    );
+}
