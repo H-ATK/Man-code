@@ -18692,3 +18692,40 @@ fn b26_r24_hofstadter_q_opt_levels() {
         cases.len()
     );
 }
+
+/// B26-R25（B26 第二十五轮；GAP-25/GL-11j 错编译检测体系化（批 469；米安–乔拉序列 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b26r25；exit code=返回值低 8 位）：
+/// T1→**81**；T2→**204**；T3→**252**；T4→**34**；T5→**219**；T6→**54**；T7→**32**；T8→**2**；T9→**245**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B26 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b26_r25_mian_chowla_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b26r25/T1_a10.man", 81),
+        ("b26r25/T2_a15.man", 204),
+        ("b26r25/T3_a16.man", 252),
+        ("b26r25/T4_a17_mod.man", 34),
+        ("b26r25/T5_a20_mod.man", 219),
+        ("b26r25/T6_a25_mod.man", 54),
+        ("b26r25/T7_a30_mod.man", 32),
+        ("b26r25/T8_sum_1_15.man", 2),
+        ("b26r25/T9_sum_1_20.man", 245),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：米安–乔拉序列运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B26_BATCH469_MIAN_CHOWLA cases={} opt_levels=4",
+        cases.len()
+    );
+}
