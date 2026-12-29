@@ -1,0 +1,79 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn isqrt(n: i64) i64 {
+    if n < 2i64 {
+        return n
+    }
+    let mut x: i64 = n
+    let mut y: i64 = (x + 1i64) / 2i64
+    while y < x {
+        x = y
+        y = (x + n / x) / 2i64
+    }
+    return x
+}
+fn gcd(a: i64, b: i64) i64 {
+    let mut x: i64 = a
+    let mut y: i64 = b
+    while y != 0i64 {
+        let t: i64 = x % y
+        x = y
+        y = t
+    }
+    return x
+}
+fn main() i64 {
+    let mut cnt200: i64 = 0i64
+    let mut cnt100: i64 = 0i64
+    let mut cnt50: i64 = 0i64
+    let mut cnt20: i64 = 0i64
+    let mut cnt10: i64 = 0i64
+    let mut prim100: i64 = 0i64
+    let mut sumc: i64 = 0i64
+    let mut maxper: i64 = 0i64
+    let mut maxc: i64 = 0i64
+    let mut a: i64 = 1i64
+    while a <= 200i64 {
+        let mut b: i64 = a + 1i64
+        while b <= 200i64 {
+            let s: i64 = a * a + b * b
+            let c: i64 = isqrt(s)
+            if c * c == s && c <= 200i64 {
+                cnt200 = cnt200 + 1i64
+                if c <= 50i64 {
+                    cnt50 = cnt50 + 1i64
+                }
+                if c <= 20i64 {
+                    cnt20 = cnt20 + 1i64
+                }
+                if c <= 10i64 {
+                    cnt10 = cnt10 + 1i64
+                }
+                if c <= 100i64 {
+                    cnt100 = cnt100 + 1i64
+                    sumc = sumc + c
+                    let per: i64 = a + b + c
+                    if per > maxper {
+                        maxper = per
+                    }
+                    if c > maxc {
+                        maxc = c
+                    }
+                    if gcd(a, b) == 1i64 {
+                        prim100 = prim100 + 1i64
+                    }
+                }
+            }
+            b = b + 1i64
+        }
+        a = a + 1i64
+    }
+    let tot: i64 = sumc % 256i64
+    let guard: i64 = cnt200 + cnt100 + cnt50 + cnt20 + cnt10 + prim100 + tot + maxper + maxc
+    if guard < 0i64 {
+        return -1i64
+    }
+    return maxc
+}

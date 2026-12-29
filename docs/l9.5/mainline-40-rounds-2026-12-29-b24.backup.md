@@ -361,3 +361,12 @@
 - CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B24 39/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B24-R40+）：批 404（B24 收口轮）→ 终稿 `b24-final-2026-12-30.md` + 里程碑 CI 查询；之后自动开 B25 R1（批 405；矩阵 r476）。
+| B24-R40 | 2026-12-30 | **GAP-25/GL-11j 批 404：勾股数计数 4 O 级（B24 收口轮）**：`b24-r40-pythagorean-triples-opt-levels-2026-12-30.md`——9 形：2、6、20、52、16、127、184、240、100；矩阵 r475/批 404；`miscompile_probes` **421/421**；tests **2347**；evidence OK（131/2351/6/2345/2347）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~23:10）B23 success 23；in_progress 13；R22、R28 failure（环境设置步，保留不 rerun）；R14 无独立 run；clean 0/40；B24 40/40 收口 | miscompile 421/421；clippy 0；tests 2347；evidence 131/2351/6/2345/2347；borrow 179；矩阵 129；R-12 11/11 | **CI：B23 success 23；in_progress 13；R22、R28 failure（环境设置步，非测试断言）；failure 保留不 rerun**；全量门未跑 | `b24-r40-pythagorean-triples-opt-levels-2026-12-30.md`；`b24r40/`；终稿 `b24-final-2026-12-30.md` |
+
+## B24-R40（2026-12-30，B24 第四十轮 / **B24 收口轮**；GAP-25/GL-11j 批 404：勾股数计数 4 O 级）
+- 报告 `b24-r40-pythagorean-triples-opt-levels-2026-12-30.md`；探针 `b24r40/`（9 `.man` + README）；新 `miscompile_probes::b24_r40_pythagorean_triples_opt_levels`（9 形：2/6/20/52/16/127/184/240/100；4 O 级 stderr 空）。
+- 可用：isqrt 整数牛顿 + gcd 欧几里得；a<b≤200 枚举；c≤10=2、c≤20=6、c≤50=20、c≤100=52、prim100=16、c≤200=127、Σc=3000→184、maxper=240、maxc=100。
+- 矩阵 JSON r475 + MD 批404；行数 129 不变；`miscompile_probes` 420→**421/421**；tests **2347**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
+- **B24 收口 40/40**（R1–R40）；终稿 `docs/l9.5/b24-final-2026-12-30.md`（另提交）；之后**不停、自动开 B25 R1（批 405；矩阵 r476）**。
+- 状态：**B24 40/40 收口**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
