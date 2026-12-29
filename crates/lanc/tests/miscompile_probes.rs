@@ -15859,3 +15859,40 @@ fn b24_r23_emirp_opt_levels() {
     }
     println!("B24_BATCH387_EMIRP cases={} opt_levels=4", cases.len());
 }
+
+/// B24-R24（B24 第二十四轮；GAP-25/GL-11j 错编译检测体系化（批 388；卡普雷卡数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b24r24；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**1**；T3→**1**；T4→**1**；T5→**1**；T6→**0**；T7→**20**；T8→**255**；T9→**16**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B24 非 B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b24_r24_kaprekar_numbers_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b24r24/T1_kap_9.man", 1),
+        ("b24r24/T2_kap_45.man", 1),
+        ("b24r24/T3_kap_55.man", 1),
+        ("b24r24/T4_kap_99.man", 1),
+        ("b24r24/T5_kap_10.man", 1),
+        ("b24r24/T6_kap_11.man", 0),
+        ("b24r24/T7_count.man", 20),
+        ("b24r24/T8_sum_mod256.man", 255),
+        ("b24r24/T9_last_mod256.man", 16),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：卡普雷卡数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B24_BATCH388_KAPREKAR_NUMBERS cases={} opt_levels=4",
+        cases.len()
+    );
+}
