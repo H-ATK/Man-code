@@ -12402,3 +12402,37 @@ fn b22_r6_kinematics_opt_levels() {
     }
     println!("B22_BATCH290_KINEMATICS cases={} opt_levels=4", cases.len());
 }
+
+/// B22-R7（B22 第七轮；GAP-25/GL-11j 错编译检测体系化（批 291；俄罗斯方块 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r7；exit code=返回值低 8 位）：
+/// T1→**25**；T2→**35**；T3→**2**；T4→**3**；T5→**3**；T6→**1**；T7→**1**；T8→**8**；T9→**3**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r7_tetris_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r7/T1_rot_cw_idxsum.man", 25),
+        ("b22r7/T2_rot_ccw_idxsum.man", 35),
+        ("b22r7/T3_full_rows.man", 2),
+        ("b22r7/T4_score_two.man", 3),
+        ("b22r7/T5_drop_col2.man", 3),
+        ("b22r7/T6_collision.man", 1),
+        ("b22r7/T7_full_after_place.man", 1),
+        ("b22r7/T8_score_four.man", 8),
+        ("b22r7/T9_drop_col0.man", 3),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：俄罗斯方块运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B22_BATCH291_TETRIS cases={} opt_levels=4", cases.len());
+}

@@ -1,0 +1,73 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn rot_cw(p: &[i64]) [i64; 16] {
+    let mut o: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut r: usize = 0usize
+    while r < 4usize {
+        let mut c: usize = 0usize
+        while c < 4usize {
+            o[r * 4usize + c] = p[(3usize - c) * 4usize + r]
+            c = c + 1usize
+        }
+        r = r + 1usize
+    }
+    return o
+}
+fn rot_ccw(p: &[i64]) [i64; 16] {
+    let mut o: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut r: usize = 0usize
+    while r < 4usize {
+        let mut c: usize = 0usize
+        while c < 4usize {
+            o[r * 4usize + c] = p[c * 4usize + (3usize - r)]
+            c = c + 1usize
+        }
+        r = r + 1usize
+    }
+    return o
+}
+fn sum_idx(p: &[i64]) i64 {
+    let mut s: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 16usize {
+        if p[i] == 1i64 {
+            s = s + i as i64
+        }
+        i = i + 1usize
+    }
+    return s
+}
+fn full_rows(b: &[i64]) i64 {
+    let mut n: i64 = 0i64
+    let mut r: usize = 0usize
+    while r < 4usize {
+        let mut s: i64 = 0i64
+        let mut c: usize = 0usize
+        while c < 4usize {
+            s = s + b[r * 4usize + c]
+            c = c + 1usize
+        }
+        if s == 4i64 {
+            n = n + 1i64
+        }
+        r = r + 1usize
+    }
+    return n
+}
+fn score(n: i64) i64 {
+    if n == 1i64 {
+        return 100i64
+    } else if n == 2i64 {
+        return 300i64
+    } else if n == 3i64 {
+        return 500i64
+    } else if n == 4i64 {
+        return 800i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    return score(4i64) / 100i64
+}
