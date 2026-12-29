@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-741（B24-R9，GAP-25/GL-11j 批 373：海明码 Hamming(7,4) 4 O 级；B24 9/40）
+- **报告** `docs/l9.5/b24-r9-hamming-code-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r9/`（9 `.man` + README）；新 `miscompile_probes::b24_r9_hamming_code_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→51；T2→0；T3→1；T4→0；T5→5；T6→51；T7→11；T8→0；T9→1（数据 1011：p1=0,p2=1,p4=0；码字 0110011=51；无错校验子 0；翻第 5 位校验子 5；纠正后 51；解码 11；detected=1）。
+- **可用**：`syn(c)`：s1=(c1+c3+c5+c7)%2、s2=(c2+c3+c6+c7)%2、s4=(c4+c5+c6+c7)%2 → s1+2s2+4s4；`val(c)` c[1]为 MSB；d=[1,0,1,1]；p1=(d1+d2+d4)%2、p2=(d1+d3+d4)%2、p4=(d2+d3+d4)%2；c=[_,p1,p2,d1,p4,d2,d3,d4]；flip c[5] → syn=5 → 翻转 c2[5] 复原；data=8c3+4c5+2c6+c7=11。
+- **注意**：仅 (7,4)/偶校验/单比特错/1 组数据；未测双比特错/扩展海明/交织/多组；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r444` + MD `批 373`；行数 129 不变；`miscompile_probes` 389→**390/390**；tests 2315→**2316**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~23:10）**：B23 R1–R13、R15–R21、R23–R25 success 23；R26、R27、R29–R39 in_progress 13；**R22、R28 failure**（windows-latest LLVM/QEMU 设置步；另 3 job success；tests skipped；非测试断言；failure 保留不 rerun）；R14 无独立 run；R40 待跑。
+- **门**：锁旧未回收 → 全量门未跑；B24 clean 0/9（B23 clean 0/40）；不称 clean。
+- **B24 进度**：**B24 9/40**（外部主线 AI 唯一 core writer，D459/D460；**B23 40/40 收口 `a57d379b`、终稿 `b23-final-2026-12-29.md`；B22 40/40 收口 `6303063d`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b24r9/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b24-r9-hamming-code-opt-levels-2026-12-29.md`、B24 台账 R9、P-741、21 §977。
+
 ## P-740（B24-R8，GAP-25/GL-11j 批 372：培根密码 4 O 级；B24 8/40）
 - **报告** `docs/l9.5/b24-r8-bacon-cipher-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r8/`（9 `.man` + README）；新 `miscompile_probes::b24_r8_bacon_cipher_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→25；T2→8；T3→1；T4→0；T5→2；T6→14；T7→13；T8→66；T9→1（"BACON" → 00001 00000 00010 01110 01101；1 位数 8；组值 B=1、A=0、C=2、O=14、N=13；解码首字 66；往返 ok=1）。
