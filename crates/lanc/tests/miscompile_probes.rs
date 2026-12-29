@@ -11423,3 +11423,38 @@ fn b21_r19_complex_numbers_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R20（B21 第二十轮；GAP-25/GL-11j 错编译检测体系化（批 264；摩尔斯电码编码/解码 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r20；exit code=返回值低 8 位）：
+/// T1 编码长度→**11**；T2 点数→**6**；T3 划数→**3**；T4 解码字母数→**3**；T5 解码码和→**245**；
+/// T6 "A" 编码→**21**；T7 "HELLO" 编码长度→**20**；T8 解码 "HELLO" 字母数→**5**；T9 往返相等→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r20_morse_code_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r20/T1_encode_len.man", 11),
+        ("b21r20/T2_dot_count.man", 6),
+        ("b21r20/T3_dash_count.man", 3),
+        ("b21r20/T4_decode_count.man", 3),
+        ("b21r20/T5_decode_sum.man", 245),
+        ("b21r20/T6_encode_A.man", 21),
+        ("b21r20/T7_encode_hello_len.man", 20),
+        ("b21r20/T8_decode_hello_count.man", 5),
+        ("b21r20/T9_roundtrip_eq.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：摩尔斯电码运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B21_BATCH264_MORSE_CODE cases={} opt_levels=4", cases.len());
+}

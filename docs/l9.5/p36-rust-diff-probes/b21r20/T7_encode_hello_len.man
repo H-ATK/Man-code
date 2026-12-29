@@ -1,0 +1,44 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn ml(c: char) String {
+    if c == 'H' {
+        return string_from("....")
+    }
+    if c == 'E' {
+        return string_from(".")
+    }
+    if c == 'L' {
+        return string_from(".-..")
+    }
+    if c == 'O' {
+        return string_from("---")
+    }
+    if c == 'S' {
+        return string_from("...")
+    }
+    if c == 'A' {
+        return string_from(".-")
+    }
+    return string_from("")
+}
+fn encode(s: &str) String {
+    let mut t: String = string_from(s)
+    let mut out: String = string_from("")
+    let mut first: i64 = 1i64
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        if first == 0i64 {
+            string_push_str(out, " ")
+        }
+        let code: String = ml(ch)
+        string_push_str(out, &code)
+        first = 0i64
+    }
+    return out
+}
+fn main() i64 {
+    let m: String = encode("HELLO")
+    return string_len(m) as i64
+}

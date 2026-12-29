@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-632（B21-R20，GAP-25/GL-11j 批 264：摩尔斯电码编码/解码 4 O 级；B21 20/40 里程碑）
+- **报告** `docs/l9.5/b21-r20-morse-code-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r20/`（9 `.man` + README）；新 `miscompile_probes::b21_r20_morse_code_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1 编码长度→11；T2 点数→6；T3 划数→3；T4 解码计数→3；T5 解码码和→245；T6 "A" 编码→21；T7 "HELLO" 编码长度→20；T8 解码 "HELLO" 计数→5；T9 往返相等→1。
+- **可用**：`fn ml(c: char) String`（if 链）；`fn encode(s: &str) String`（**`string_push_str(out, &code)` 第二参需 `&str`**；传 String → **E-TYPE-MISMATCH**）；`fn dl(p: &str) i64` + `str_eq(p, "...")` 查表；`decode_count`/`decode_sum` 空格分隔累积；`string_eq(String, String)`。
+- **注意**：字母表子集 {H,E,L,O,S,A}；码表 if 链；空格分隔；exit code 低 8 位（245 未截断）；输入写死。
+- **矩阵**：JSON `summary.r335` + MD `批 264`；行数 129 不变；`miscompile_probes` 280→**281/281**；tests 2206→**2207**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean；CI failure 保留、不自动 rerun。
+- **门**：锁旧未回收 → 全量门未跑；B21 clean 0/20；不称 clean。
+- **里程碑**：B21 R1–R20（批 245–264，20 批 180 `.man`）；tests 2187→2207；miscompile 261→281；B21 20/40；全量 checkpoint 未跑（轻量）。
+- **B21 进度**：**B21 20/40**（外部主线 AI 接回唯一 core writer，D459/D460）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r20/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r20-morse-code-opt-levels-2026-12-29.md`、B21 台账 R20、P-632、21 §868。
+
 ## P-631（B21-R19，GAP-25/GL-11j 批 263：复数运算 4 O 级；B21 19/40）
 - **报告** `docs/l9.5/b21-r19-complex-numbers-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r19/`（9 `.man` + README）；新 `miscompile_probes::b21_r19_complex_numbers_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1 加→46；T2 减→34；T3 平方→34；T4 范数→25；T5 除法→50；T6 三次幂→31；T7 相等→10；T8 范数和→38；T9 点积和→36。

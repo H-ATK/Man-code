@@ -25,6 +25,7 @@
 | B21-R17 | 2026-12-29 | **GAP-25/GL-11j 批 261：古典密码与简单加密 4 O 级**：`b21-r17-classical-ciphers-opt-levels-2026-12-29.md`——9 形：凯撒 +3 47、凯撒 -3 38、ROT13 59、维吉尼亚 50、Atbash 243、XOR 往返 3、字符频次 5、反序码和 38、加权校验和 222；`miscompile_probes` **278/278**；tests **2204**；矩阵 r332/批 261；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/17；B21 17/40 | miscompile 278/278；clippy 0；tests 2204；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r17-classical-ciphers-opt-levels-2026-12-29.md`；`b21r17/` |
 | B21-R18 | 2026-12-29 | **GAP-25/GL-11j 批 262：图论连通性进阶 4 O 级**：`b21-r18-graph-connectivity-opt-levels-2026-12-29.md`——9 形：SCC 数 2、SCC 互达对 8、桥数 2、割点数 2、欧拉路径 1、欧拉回路 10、二分图 101、DAG 最长路 11、有向环 10；`miscompile_probes` **279/279**；tests **2205**；矩阵 r333/批 262；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/18；B21 18/40 | miscompile 279/279；clippy 0；tests 2205；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r18-graph-connectivity-opt-levels-2026-12-29.md`；`b21r18/` |
 | B21-R19 | 2026-12-29 | **GAP-25/GL-11j 批 263：复数运算 4 O 级**：`b21-r19-complex-numbers-opt-levels-2026-12-29.md`——9 形：加 46、减 34、平方 34、范数 25、除法 50、三次幂 31、相等 10、范数和 38、点积 36；`miscompile_probes` **280/280**；tests **2206**；矩阵 r334/批 263；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/19；B21 19/40 | miscompile 280/280；clippy 0；tests 2206；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r19-complex-numbers-opt-levels-2026-12-29.md`；`b21r19/` |
+| B21-R20 | 2026-12-29 | **GAP-25/GL-11j 批 264：摩尔斯电码编码/解码 4 O 级（里程碑 20/40）**：`b21-r20-morse-code-opt-levels-2026-12-29.md`——9 形：编码长度 11、点 6、划 3、解码计数 3、解码码和 245、A 编码 21、HELLO 编码长度 20、HELLO 解码计数 5、往返相等 1；`miscompile_probes` **281/281**；tests **2207**；矩阵 r335/批 264；行 129 不变；clippy 0；contract-bi PASS；CI：B21 success 14 轮（R1–R14）；clean 0/20；B21 20/40 | miscompile 281/281；clippy 0；tests 2207；borrow 179；矩阵 129 行；R-12 11/11 | CI：B21 success 14 轮（R1–R14）；未全绿 → 不称 clean | `b21-r20-morse-code-opt-levels-2026-12-29.md`；`b21r20/` |
 
 ## B21-R1（2026-12-29，B21 第一轮；GAP-25/GL-11j 批 245：高斯消元与线性方程组 4 O 级；**CI：B21 尚无 run（本轮 push 后触发）；B20 success 34 轮（R1–R31、R33–R34、R36）；in_progress/queued R32、R35、R37–R39；R40 skip（终稿）**）
 - 报告 `b21-r1-gaussian-elimination-opt-levels-2026-12-29.md`；探针 `b21r1/`（9 `.man` + README）；新 `miscompile_probes::b21_r1_gaussian_elimination_opt_levels`（9 形：32/123/213/128/24/211/176/96/42；4 O 级 stderr 空）。
@@ -223,3 +224,12 @@
 - CI：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean。
 - 状态：**B21 19/40**；外部主线 AI 接回唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B21-R20+）：批 264+；B21 40/40 后不停、自动开 B22 40 轮，之后每 40 轮自动续下一批。
+
+## B21-R20（2026-12-29，B21 第二十轮 / 20/40 里程碑；GAP-25/GL-11j 批 264：摩尔斯电码编码/解码 4 O 级）
+- 报告 `b21-r20-morse-code-opt-levels-2026-12-29.md`；探针 `b21r20/`（9 `.man` + README）；新 `miscompile_probes::b21_r20_morse_code_opt_levels`（9 形：11/6/3/3/245/21/20/5/1；4 O 级 stderr 空）。
+- 可用：char→String 查表（if 链）、`&str` 参数、`str_eq` 查表、空格分隔累积、`string_push_str` 需 `&str`、`string_eq` 比较。
+- 矩阵 JSON r335 + MD 批264；行数 129 不变；`miscompile_probes` 280→**281/281**；tests **2207**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean。
+- 状态：**B21 20/40（里程碑）**；外部主线 AI 接回唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 里程碑：R1–R20 = 20 批（批 245–264）、180 探针目录 `.man`、tests 2187→2207、miscompile 261→281；B21 20/40；全量 checkpoint 未跑（轻量；最近 R10 271/0）。
+- 下一步（B21-R21+）：批 265+ 直至 40/40；B21 40/40 后不停、自动开 B22 40 轮，之后每 40 轮自动续下一批。

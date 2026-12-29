@@ -1,0 +1,66 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn dl(p: &str) i64 {
+    if str_eq(p, "....") {
+        return 72i64
+    }
+    if str_eq(p, ".") {
+        return 69i64
+    }
+    if str_eq(p, ".-..") {
+        return 76i64
+    }
+    if str_eq(p, "---") {
+        return 79i64
+    }
+    if str_eq(p, "...") {
+        return 83i64
+    }
+    if str_eq(p, ".-") {
+        return 65i64
+    }
+    return 0i64
+}
+fn decode_sum(m: &str) i64 {
+    let mut t: String = string_from(m)
+    let mut cur: String = string_from("")
+    let mut sum: i64 = 0i64
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        if ch == ' ' {
+            sum = sum + dl(&cur)
+            cur = string_from("")
+        } else {
+            string_push_char(cur, ch)
+        }
+    }
+    if string_len(cur) > 0usize {
+        sum = sum + dl(&cur)
+    }
+    return sum
+}
+fn decode_count(m: &str) i64 {
+    let mut t: String = string_from(m)
+    let mut cur: String = string_from("")
+    let mut n: i64 = 0i64
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        if ch == ' ' {
+            if string_len(cur) > 0usize {
+                n = n + 1i64
+            }
+            cur = string_from("")
+        } else {
+            string_push_char(cur, ch)
+        }
+    }
+    if string_len(cur) > 0usize {
+        n = n + 1i64
+    }
+    return n
+}
+fn main() i64 {
+    return decode_count("... --- ...")
+}
