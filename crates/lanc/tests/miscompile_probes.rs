@@ -17787,3 +17787,37 @@ fn b25_r38_kolakoski_opt_levels() {
     }
     println!("B25_BATCH442_KOLAKOSKI cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R39（B25 第三十九轮；GAP-25/GL-11j 错编译检测体系化（批 443；戈洛姆自描述序列 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r39；exit code=返回值低 8 位）：
+/// T1→**5**；T2→**8**；T3→**10**；T4→**13**；T5→**21**；T6→**27**；T7→**32**；T8→**8**；T9→**178**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r39_golomb_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r39/T1_g_10.man", 5),
+        ("b25r39/T2_g_20.man", 8),
+        ("b25r39/T3_g_30.man", 10),
+        ("b25r39/T4_g_50.man", 13),
+        ("b25r39/T5_g_100.man", 21),
+        ("b25r39/T6_g_150.man", 27),
+        ("b25r39/T7_g_200.man", 32),
+        ("b25r39/T8_sum_1_100.man", 8),
+        ("b25r39/T9_first_ge30.man", 178),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：戈洛姆序列运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH443_GOLOMB cases={} opt_levels=4", cases.len());
+}

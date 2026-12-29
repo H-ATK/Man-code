@@ -356,3 +356,12 @@
 - **CI 查询（~04:40）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，均 windows-latest 挂起；其余 3 job success）；failure 0；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B25 38/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B25-R39+）：批 443+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
+| B25-R39 | 2026-12-30 | **GAP-25/GL-11j 批 443：戈洛姆自描述序列 4 O 级**：`b25-r39-golomb-opt-levels-2026-12-30.md`——9 形：5、8、10、13、21、27、32、8、178；矩阵 r514/批 443；`miscompile_probes` **460/460**；tests **2386**；evidence OK（131/2390/6/2384/2386）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~04:40）B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；clean 0/39；B25 39/40 | miscompile 460/460；clippy 0；tests 2386；evidence 131/2390/6/2384/2386；borrow 179；矩阵 129；R-12 11/11 | **CI（~04:40）：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0**；全量门未跑 | `b25-r39-golomb-opt-levels-2026-12-30.md`；`b25r39/` |
+
+## B25-R39（2026-12-30，B25 第三十九轮；GAP-25/GL-11j 批 443：戈洛姆自描述序列 4 O 级）
+- 报告 `b25-r39-golomb-opt-levels-2026-12-30.md`；探针 `b25r39/`（9 `.man` + README）；新 `miscompile_probes::b25_r39_golomb_opt_levels`（9 形：5/8/10/13/21/27/32/8/178；4 O 级，逐次 stderr 空）。
+- 可用：g(1)=1；g(n)=1+g(n−g(g(n−1)))（n≥2）；g1..g40=1,2,2,3,3,4,4,4,5,5,5,6,6,6,6,7,7,7,7,8,8,8,8,9,9,9,9,9,10,10,10,10,10,11,11,11,11,11,12,12；g10=5、g20=8、g30=10、g50=13、g100=21、g150=27、g200=32、g250=36、g300=41；Σg(1..100)=1288→8；Σg(1..200)=3940→100；g(1..200) 去重 32（=g(200)）；首个 g≥20 的下标 91、首个 g≥30 的下标 178。
+- 矩阵 JSON r514 + MD 批443；行数 129 不变；`miscompile_probes` 459→**460/460**；tests **2386**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~04:40）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，均 windows-latest 挂起；其余 3 job success）；failure 0；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B25 39/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B25-R40+）：批 444+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
