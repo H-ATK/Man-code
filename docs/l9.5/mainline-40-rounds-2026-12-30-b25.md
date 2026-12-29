@@ -302,3 +302,12 @@
 - CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B25 32/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B25-R33+）：批 437+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
+| B25-R33 | 2026-12-30 | **GAP-25/GL-11j 批 437：莫茨金数 4 O 级**：`b25-r33-motzkin-opt-levels-2026-12-30.md`——9 形：9、51、127、67、67、140、166、151、39（323→67、835→67、2188→140、5798→166、15511→151、24871→39）；矩阵 r508/批 437；`miscompile_probes` **454/454**；tests **2380**；evidence OK（131/2384/6/2378/2380）；行 129 不变；clippy 0；contract-bi PASS；CI 里程碑（~01:40）B24 success 18；failure 2（R6/R7 设置步，保留不 rerun）；in_progress 15；queued 5；clean 0/33；B25 33/40 | miscompile 454/454；clippy 0；tests 2380；evidence 131/2384/6/2378/2380；borrow 179；矩阵 129；R-12 11/11 | **CI（~01:40）：B24 success 18；failure 2（R6/R7 设置步，非测试断言）；in_progress 15；queued 5**；全量门未跑 | `b25-r33-motzkin-opt-levels-2026-12-30.md`；`b25r33/` |
+
+## B25-R33（2026-12-30，B25 第三十三轮；GAP-25/GL-11j 批 437：莫茨金数 4 O 级）
+- 报告 `b25-r33-motzkin-opt-levels-2026-12-30.md`；探针 `b25r33/`（9 `.man` + README）；新 `miscompile_probes::b25_r33_motzkin_opt_levels`（9 形：9/51/127/67/67/140/166/151/39；4 O 级，逐次 stderr 空）。
+- 可用：motzkin(n)：n=0/1→1；a=1、b=1；k=2..n：c=((2k+1)b+(3k−3)a)/(k+2)；序列 M0..M13=1,1,2,4,9,21,51,127,323,835,2188,5798,15511,41835；mod256：M8→67、M9→67、M10→140、M11→166、M12→151、M13→107；Σ0..12=24871→39。
+- 矩阵 JSON r508 + MD 批437；行数 129 不变；`miscompile_probes` 453→**454/454**；tests **2380**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 里程碑（~01:40）：B24 success 18；failure 2（R6/R7 设置步；保留不 rerun）；in_progress 15；queued 5；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B25 33/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B25-R34+）：批 438+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。

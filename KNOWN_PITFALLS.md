@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-805（B25-R33，GAP-25/GL-11j 批 437：莫茨金数 4 O 级；B25 33/40）
+- **报告** `docs/l9.5/b25-r33-motzkin-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r33/`（9 `.man` + README）；新 `miscompile_probes::b25_r33_motzkin_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空；323→67、835→67、2188→140、5798→166、15511→151、24871→39）**：T1→9；T2→51；T3→127；T4→67；T5→67；T6→140；T7→166；T8→151；T9→39（M4=9、M6=51、M7=127、M8=323→67、M9=835→67、M10=2188→140、M11=5798→166、M12=15511→151；ΣM0..12=24871→39）。
+- **可用**：`motzkin(n)`：n=0/1→1；a=1(M0)、b=1(M1)；k=2..n：c=((2k+1)b+(3k−3)a)/(k+2)；a=b；b=c；返回 b；序列 M0..M13 = 1,1,2,4,9,21,51,127,323,835,2188,5798,15511,41835；mod256：M8=67、M9=67、M10=140、M11=166、M12=151、M13=107；ΣM0..12=24871→39。
+- **注意**：仅 n≤13 与 Σ0..12；用整数精确递推（除法整除）；未测组合定义/大 n/渐近；不证明递推；输入写死；exit code 低 8 位（>255 取 mod）。
+- **本轮 stderr 记录升级**：探针脚本改为**逐次记录每次运行的 stderr**（不再只保留最后一次）；本轮 36 次运行 stderr 均空、无瞬态。
+- **矩阵**：JSON `summary.r508` + MD `批 437`；行数 129 不变；`miscompile_probes` 453→**454/454**；tests 2379→**2380**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R33 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/33（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 33/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r33/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r33-motzkin-opt-levels-2026-12-30.md`、B25 台账 R33、P-805、21 §1041。
+
 ## P-804（B25-R32，GAP-25/GL-11j 批 436：欧拉多项式 n²+n+41 4 O 级；B25 32/40；**第 3 次「单 O 级偶发 1」+ 更正 + lld-link 首跑**）
 - **报告** `docs/l9.5/b25-r32-euler-poly-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r32/`（9 `.man` + README）；新 `miscompile_probes::b25_r32_euler_poly_opt_levels`。
 - **实测（9 形×4 O 级；461→205、971→203、1681→145）**：T1→41；T2→43；T3→151；T4→205；T5→203；T6→145；T7→40；T8→0；T9→0（p(0)=41、p(1)=43、p(10)=151、p(20)=461→205、p(30)=971→203、p(40)=1681→145；n=0..39 素数计数 40；p(40)=1681=41² 合；p(41)=1763=41·43 合）。

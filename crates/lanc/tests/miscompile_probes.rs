@@ -17580,3 +17580,37 @@ fn b25_r32_euler_poly_opt_levels() {
     }
     println!("B25_BATCH436_EULER_POLY cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R33（B25 第三十三轮；GAP-25/GL-11j 错编译检测体系化（批 437；莫茨金数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r33；exit code=返回值低 8 位；323→67、835→67、2188→140、5798→166、15511→151、24871→39）：
+/// T1→**9**；T2→**51**；T3→**127**；T4→**67**；T5→**67**；T6→**140**；T7→**166**；T8→**151**；T9→**39**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r33_motzkin_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r33/T1_M4.man", 9),
+        ("b25r33/T2_M6.man", 51),
+        ("b25r33/T3_M7.man", 127),
+        ("b25r33/T4_M8_mod256.man", 67),
+        ("b25r33/T5_M9_mod256.man", 67),
+        ("b25r33/T6_M10_mod256.man", 140),
+        ("b25r33/T7_M11_mod256.man", 166),
+        ("b25r33/T8_M12_mod256.man", 151),
+        ("b25r33/T9_sum_M0_12_mod256.man", 39),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：莫茨金数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH437_MOTZKIN cases={} opt_levels=4", cases.len());
+}
