@@ -11123,3 +11123,40 @@ fn b21_r11_template_engine_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R12（B21 第十二轮；GAP-25/GL-11j 错编译检测体系化（批 256；电子表格公式求值 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r12；exit code=返回值低 8 位）：
+/// T1 `字面与加法：A1=10、A2=20、A3=A1+A2 → 30`→**30**；T2 `SUM 范围：A1..A4=1,2,3,4、A5=SUM(A1:A4) → 10`→**10**；T3 `AVERAGE 范围：10,20,30 → 60/3=20`→**20**；T4 `依赖链：A1=2、A2=3、A3=A1*A2=6、A4=A3+A1=8、A5=A4*A3=48 → 48`→**48**；T5 `循环引用：A1=A2+1、A2=A1+1 → 未解析 2 格、eval(A1)=−1 → 2*10+(−1+1)=20`→**20**；T6 `MAX/MIN 范围：4,9,2,7,5 → MAX=9、MIN=2 → 9*10+2=92`→**92**；T7 `减法为负：A1=5、A2=9、A3=A1−A2=−4 → (−4+256)%256=252`→**252**；T8 `公式字符串 A1+A2+A3：cells=[10,20,30] → 60`→**60**；T9 `公式字符串 A1+A2*3：cells=[10,20,30] → 10+60=70（先乘后加）`→**70**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r12_spreadsheet_formula_evaluation_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r12/T1_literal_add.man", 30),
+        ("b21r12/T2_sum_range.man", 10),
+        ("b21r12/T3_average_range.man", 20),
+        ("b21r12/T4_dependency_chain.man", 48),
+        ("b21r12/T5_cycle_detection.man", 20),
+        ("b21r12/T6_max_min_range.man", 92),
+        ("b21r12/T7_subtract_negative.man", 252),
+        ("b21r12/T8_formula_string_sum.man", 60),
+        ("b21r12/T9_formula_precedence.man", 70),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：电子表格公式求值运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH256_SPREADSHEET_FORMULA_EVALUATION cases={} opt_levels=4",
+        cases.len()
+    );
+}

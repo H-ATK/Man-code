@@ -1570,6 +1570,17 @@
 - **B21 进度**：**B21 11/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r11/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r11-template-engine-opt-levels-2026-12-29.md`、B21 台账 R11、P-623、21 §858。
 
+## P-624（B21-R12，GAP-25/GL-11j 批 256：电子表格公式求值 4 O 级；B21 12/40）
+- **报告** `docs/l9.5/b21-r12-spreadsheet-formula-evaluation-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r12/`（9 `.man` + README）；新 `miscompile_probes::b21_r12_spreadsheet_formula_evaluation_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→30；T2→10；T3→20；T4→48；T5→20；T6→92；T7→252；T8→60；T9→70。
+- **可用**：单元格操作码表（0 字面、1 加、2 乘、3 减、4 SUM、5 AVG、6 MAX、7 MIN）、`aa`/`bb` 操作数/范围端点；多轮迭代求值（未就绪跳过，changed 收敛）；依赖链拓扑推进；循环引用→未解析计数；范围聚合；`A1+A2`/`A1+A2*3` 字符扫描解析（先乘后加）
+- **注意**：≤8 格、整数；循环检测靠迭代收敛；未测字符串公式完整语法/括号/函数调用/绝对引用/跨表；未测浮点/错误传播/重算增量；未测真实表格规模；输入写死
+- **矩阵**：JSON `summary.r327` + MD `批 256`；行数 129 不变；`miscompile_probes` **273/273**（272→273）；tests 2198→**2199**；evidence OK（131/2203/6/2197/2199）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 08:44）**：B21 success 5 轮（R1–R4、R6）；in_progress/queued R5、R7–R10；B20 success 39 轮（R1–R39）；R40 skip（终稿）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B21 不重开 P0/IR。
+- **B21 进度**：**B21 12/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r12/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r12-spreadsheet-formula-evaluation-opt-levels-2026-12-29.md`、B21 台账 R12、P-624、21 §859。
+
 ## P-572（B19-R40 终稿，2026-12-29：**B19 40/40 收口**；GL-11j 批 167–205；停手报 Lead、不自行开 B20）
 - **终稿** `docs/l9.5/b19-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b19.md`（R1–R40）。
 - **B19 实绩**：R1–R40（39 批测轮 批 167–205 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b19r1–b19r39）；`miscompile_probes` 183→**222/222**（+39 个 b19 `#[test]`）；tests 2109→**2148**；矩阵 summary 202→276（r238–r276）/MD 批 149→205、行 129 不变；evidence 131/2152/6/2146/2148；P-533…P-571 + P-572；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。

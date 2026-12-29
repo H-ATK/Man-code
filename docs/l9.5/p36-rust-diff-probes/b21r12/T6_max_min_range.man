@@ -1,0 +1,107 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn eval_cells(ops: &[i64], aa: &[i64], bb: &[i64], n: usize, target: usize, what: i64) i64 {
+    let mut val: [i64; 8] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut done: [i64; 8] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut pass: usize = 0usize
+    while pass < n {
+        let mut changed: i64 = 0i64
+        let mut i: usize = 0usize
+        while i < n {
+            if done[i] == 0i64 {
+                let op: i64 = ops[i]
+                if op == 0i64 {
+                    val[i] = aa[i]
+                    done[i] = 1i64
+                    changed = 1i64
+                } else if op <= 3i64 {
+                    let a: usize = aa[i] as usize
+                    let b: usize = bb[i] as usize
+                    if a < n && b < n && done[a] == 1i64 && done[b] == 1i64 {
+                        if op == 1i64 {
+                            val[i] = val[a] + val[b]
+                        } else if op == 2i64 {
+                            val[i] = val[a] * val[b]
+                        } else {
+                            val[i] = val[a] - val[b]
+                        }
+                        done[i] = 1i64
+                        changed = 1i64
+                    }
+                } else {
+                    let a: usize = aa[i] as usize
+                    let b: usize = bb[i] as usize
+                    if a <= b && b < n {
+                        let mut ok: i64 = 1i64
+                        let mut k: usize = a
+                        while k <= b {
+                            if done[k] == 0i64 {
+                                ok = 0i64
+                            }
+                            k = k + 1usize
+                        }
+                        if ok == 1i64 {
+                            let mut s: i64 = 0i64
+                            let mut mx: i64 = val[a]
+                            let mut mn: i64 = val[a]
+                            k = a
+                            while k <= b {
+                                s = s + val[k]
+                                if val[k] > mx {
+                                    mx = val[k]
+                                }
+                                if val[k] < mn {
+                                    mn = val[k]
+                                }
+                                k = k + 1usize
+                            }
+                            if op == 4i64 {
+                                val[i] = s
+                            } else if op == 5i64 {
+                                val[i] = s / ((b - a) as i64 + 1i64)
+                            } else if op == 6i64 {
+                                val[i] = mx
+                            } else {
+                                val[i] = mn
+                            }
+                            done[i] = 1i64
+                            changed = 1i64
+                        }
+                    }
+                }
+            }
+            i = i + 1usize
+        }
+        if changed == 0i64 {
+            pass = n
+        } else {
+            pass = pass + 1usize
+        }
+    }
+    if what == 1i64 {
+        let mut c: i64 = 0i64
+        let mut i: usize = 0usize
+        while i < n {
+            if done[i] == 0i64 {
+                c = c + 1i64
+            }
+            i = i + 1usize
+        }
+        return c
+    }
+    if done[target] == 0i64 {
+        return 0i64 - 1i64
+    }
+    return val[target]
+}
+
+fn main() i64 {
+    let ops: [i64; 7] = [0i64, 0i64, 0i64, 0i64, 0i64, 6i64, 7i64]
+    let aa: [i64; 7] = [4i64, 9i64, 2i64, 7i64, 5i64, 0i64, 0i64]
+    let bb: [i64; 7] = [0i64, 0i64, 0i64, 0i64, 0i64, 4i64, 4i64]
+    let mx: i64 = eval_cells(&ops, &aa, &bb, 7usize, 5usize, 0i64)
+    let mn: i64 = eval_cells(&ops, &aa, &bb, 7usize, 6usize, 0i64)
+    return mx * 10i64 + mn
+}
