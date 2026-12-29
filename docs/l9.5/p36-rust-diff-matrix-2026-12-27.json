@@ -1754,6 +1754,10 @@
     "r416": [
       "**B23-R21（R416；GAP-25/GL-11j 批 345：死锁检测（wait-for 图/等待链/环/环长/死锁进程数））**：T1→**3**；T2→**3**；T3→**1**；T4→**2**；T5→**2**；T6→**0**；T7→**0**；T8→**3**；T9→**1**（9 形×4 O 级、stderr 空）；记录：owner/req → wait 链、沿链 ≤n 步回 p 即在环、dead() 返回 [cnt,minp,cyc,sum]、A/B/C 三场景可用；教训：return if 表达式不可（T3/T6 改语句式）",
       "新 `miscompile_probes::b23_r21_deadlock_detection_opt_levels`；`miscompile_probes` 361→**362/362**；探针 `b23r21/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2287→**2288**；矩阵 129 行不变"
+    ],
+    "r417": [
+      "**B23-R22（R417；GAP-25/GL-11j 批 346：桥与割点（无向图/删边连通性/删点连通分量/DFS））**：T1→**1**；T2→**2**；T3→**3**；T4→**2**；T5→**5**；T6→**1**；T7→**1**；T8→**0**；T9→**2**（9 形×4 O 级、stderr 空）；记录：边表+迭代 DFS、逐边跳过判桥、逐点跳过计连通分量判割点、整图连通、no2 可用",
+      "新 `miscompile_probes::b23_r22_bridges_cut_vertices_opt_levels`；`miscompile_probes` 362→**363/363**；探针 `b23r22/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2288→**2289**；矩阵 129 行不变"
     ]
   },
   "rows": [

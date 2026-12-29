@@ -1,0 +1,164 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let eu: [i64; 7] = [0i64, 1i64, 2i64, 2i64, 3i64, 4i64, 5i64]
+    let ev: [i64; 7] = [1i64, 2i64, 0i64, 3i64, 4i64, 5i64, 3i64]
+    let mut seen: [i64; 6] = [0i64; 6]
+    let mut stk: [i64; 6] = [0i64; 6]
+    let mut bridge_cnt: i64 = 0i64
+    let mut bu: i64 = -1i64
+    let mut bv: i64 = -1i64
+    let mut ei: i64 = 0i64
+    while ei < 7i64 {
+        let mut rs: i64 = 0i64
+        while rs < 6i64 {
+            seen[rs as usize] = 0i64
+            rs = rs + 1i64
+        }
+        let mut top: i64 = 0i64
+        stk[0usize] = 0i64
+        seen[0usize] = 1i64
+        top = 1i64
+        while top > 0i64 {
+            top = top - 1i64
+            let v: i64 = stk[top as usize]
+            let mut k: i64 = 0i64
+            while k < 7i64 {
+                if k != ei {
+                    let a: i64 = eu[k as usize]
+                    let b: i64 = ev[k as usize]
+                    if a == v && seen[b as usize] == 0i64 {
+                        seen[b as usize] = 1i64
+                        stk[top as usize] = b
+                        top = top + 1i64
+                    }
+                    if b == v && seen[a as usize] == 0i64 {
+                        seen[a as usize] = 1i64
+                        stk[top as usize] = a
+                        top = top + 1i64
+                    }
+                }
+                k = k + 1i64
+            }
+        }
+        let mut vis: i64 = 0i64
+        let mut j: i64 = 0i64
+        while j < 6i64 {
+            vis = vis + seen[j as usize]
+            j = j + 1i64
+        }
+        if vis < 6i64 {
+            bridge_cnt = bridge_cnt + 1i64
+            bu = eu[ei as usize]
+            bv = ev[ei as usize]
+        }
+        ei = ei + 1i64
+    }
+    let mut cut_cnt: i64 = 0i64
+    let mut cut_sum: i64 = 0i64
+    let mut cut0: i64 = 0i64
+    let mut no2: i64 = 0i64
+    let mut vv: i64 = 0i64
+    while vv < 6i64 {
+        let mut rs2: i64 = 0i64
+        while rs2 < 6i64 {
+            seen[rs2 as usize] = 0i64
+            rs2 = rs2 + 1i64
+        }
+        seen[vv as usize] = 1i64
+        let mut cc: i64 = 0i64
+        let mut s: i64 = 0i64
+        while s < 6i64 {
+            if seen[s as usize] == 0i64 {
+                cc = cc + 1i64
+                let mut top2: i64 = 0i64
+                stk[0usize] = s
+                seen[s as usize] = 1i64
+                top2 = 1i64
+                while top2 > 0i64 {
+                    top2 = top2 - 1i64
+                    let w: i64 = stk[top2 as usize]
+                    let mut k2: i64 = 0i64
+                    while k2 < 7i64 {
+                        let a2: i64 = eu[k2 as usize]
+                        let b2: i64 = ev[k2 as usize]
+                        if a2 == w && seen[b2 as usize] == 0i64 {
+                            seen[b2 as usize] = 1i64
+                            stk[top2 as usize] = b2
+                            top2 = top2 + 1i64
+                        }
+                        if b2 == w && seen[a2 as usize] == 0i64 {
+                            seen[a2 as usize] = 1i64
+                            stk[top2 as usize] = a2
+                            top2 = top2 + 1i64
+                        }
+                        k2 = k2 + 1i64
+                    }
+                }
+            }
+            s = s + 1i64
+        }
+        if cc > 1i64 {
+            cut_cnt = cut_cnt + 1i64
+            cut_sum = cut_sum + vv
+            if vv == 0i64 {
+                cut0 = 1i64
+            }
+        }
+        if vv == 2i64 {
+            no2 = cc
+        }
+        vv = vv + 1i64
+    }
+    // full connectivity
+    let mut rs3: i64 = 0i64
+    while rs3 < 6i64 {
+        seen[rs3 as usize] = 0i64
+        rs3 = rs3 + 1i64
+    }
+    let mut top3: i64 = 0i64
+    stk[0usize] = 0i64
+    seen[0usize] = 1i64
+    top3 = 1i64
+    while top3 > 0i64 {
+        top3 = top3 - 1i64
+        let w3: i64 = stk[top3 as usize]
+        let mut k3: i64 = 0i64
+        while k3 < 7i64 {
+            let a3: i64 = eu[k3 as usize]
+            let b3: i64 = ev[k3 as usize]
+            if a3 == w3 && seen[b3 as usize] == 0i64 {
+                seen[b3 as usize] = 1i64
+                stk[top3 as usize] = b3
+                top3 = top3 + 1i64
+            }
+            if b3 == w3 && seen[a3 as usize] == 0i64 {
+                seen[a3 as usize] = 1i64
+                stk[top3 as usize] = a3
+                top3 = top3 + 1i64
+            }
+            k3 = k3 + 1i64
+        }
+    }
+    let mut visf: i64 = 0i64
+    let mut jf: i64 = 0i64
+    while jf < 6i64 {
+        visf = visf + seen[jf as usize]
+        jf = jf + 1i64
+    }
+    let mut comp_full: i64 = 0i64
+    if visf == 6i64 {
+        comp_full = 1i64
+    }
+    let mut conn: i64 = 0i64
+    if comp_full == 1i64 {
+        conn = 1i64
+    }
+    let guard: i64 = bridge_cnt + bu + bv + cut_cnt + cut_sum + cut0 + no2 + comp_full + conn + visf
+    if guard < 0i64 {
+        return -1i64
+    }
+    return cut_sum
+}

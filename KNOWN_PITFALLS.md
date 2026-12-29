@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-714（B23-R22，GAP-25/GL-11j 批 346：桥与割点 4 O 级；B23 22/40）
+- **报告** `docs/l9.5/b23-r22-bridges-cut-vertices-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r22/`（9 `.man` + README）；新 `miscompile_probes::b23_r22_bridges_cut_vertices_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→2；T3→3；T4→2；T5→5；T6→1；T7→1；T8→0；T9→2（6 顶点 7 边：三角形 (0,1,2)+桥 (2,3)+三角形 (3,4,5)）。
+- **可用**：边表 `eu[7]`/`ev[7]`；迭代 DFS 用 `stk[6]`/`seen[6]`（`top--` 取点，压邻居）；删边：逐边 `k!=ei` 跳过做 DFS，`vis<6` → 桥，记端点；删点：`seen[v]=1` 后逐未访点起 DFS 计连通分量 `cc`，`cc>1` → 割点；整图 DFS 连通性；`vv==2` 时存 `no2=cc`。
+- **注意**：暴力重跑 DFS（O(E·(V+E))）仅小图；无向无重边自环；固定 6 顶点 7 边；未测多连通分量/重边；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r417` + MD `批 346`；行数 129 不变；`miscompile_probes` 362→**363/363**；tests 2288→**2289**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~22:00）B23 R1–R8 success 8；R9–R13、R15–R19 in_progress 10；R14 无独立 run（Lead D461 [skip ci]）；B22 窗口 success 22；B21 success 40；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/22（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 22/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r22/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r22-bridges-cut-vertices-opt-levels-2026-12-29.md`、B23 台账 R22、P-714、21 §950。
+
 ## P-713（B23-R21，GAP-25/GL-11j 批 345：死锁检测 4 O 级；B23 21/40）
 - **报告** `docs/l9.5/b23-r21-deadlock-detection-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r21/`（9 `.man` + README）；新 `miscompile_probes::b23_r21_deadlock_detection_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→3；T3→1；T4→2；T5→2；T6→0；T7→0；T8→3；T9→1（owner [0,1,2,-1]；A req [1,2,0,3]；B req [1,0,3,3]；C req [1,3,3,0]）。
