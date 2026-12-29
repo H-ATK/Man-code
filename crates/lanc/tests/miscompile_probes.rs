@@ -11012,3 +11012,40 @@ fn b21_r8_max_flow_bipartite_matching_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R9（B21 第九轮；GAP-25/GL-11j 错编译检测体系化（批 253；IPv4 地址与 CIDR 计算 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r9；exit code=返回值低 8 位）：
+/// T1 `解析 192.168.1.10 → 各段和 192+168+1+10=371 → 371%256=115`→**115**；T2 `合法性：192.168.1.10 合法、256.1.1.1 非法、1.2.3 非法、10.0.0.1 合法 → 2 → 2*10+4=24`→**24**；T3 `前缀 /24 → 掩码 255.255.255.0（首段 255）→ 24*10+255=495 → 495%256=239`→**239**；T4 `网络号：192.168.1.10/24 → 192.168.1.0 → 首段 192`→**192**；T5 `广播地址：192.168.1.10/24 → 192.168.1.255 → 末段 255`→**255**；T6 `同子网判定 3 对：192.168.1.10/200 /24→1；192.168.1.10/192.168.2.10 /24→0；10.0.0.1/10.0.0.2 /8→1 → 2*10+3=23`→**23**；T7 `主机数：/24 → 2^8−2=254；/30 → 2^2−2=2 → 254*10+2=2542 → 2542%256=238`→**238**；T8 `范围判定：192.168.1.130 在 /25→0、在 /24→1；10.1.2.3 在 10.1.0.0/16→1 → 2*10+3=23`→**23**；T9 `八位组校验和：10.20.30.40 → 10+20+30+40=100`→**100**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r9_ipv4_cidr_networking_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r9/T1_parse_ipv4.man", 115),
+        ("b21r9/T2_valid_ipv4_count.man", 24),
+        ("b21r9/T3_prefix_mask.man", 239),
+        ("b21r9/T4_network_address.man", 192),
+        ("b21r9/T5_broadcast_address.man", 255),
+        ("b21r9/T6_same_subnet.man", 23),
+        ("b21r9/T7_host_count.man", 238),
+        ("b21r9/T8_ip_in_cidr.man", 23),
+        ("b21r9/T9_octet_sum_checksum.man", 100),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：IPv4 地址与 CIDR 计算运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH253_IPV4_CIDR_NETWORKING cases={} opt_levels=4",
+        cases.len()
+    );
+}

@@ -1536,6 +1536,17 @@
 - **B21 进度**：**B21 8/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r8/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r8-max-flow-bipartite-matching-opt-levels-2026-12-29.md`、B21 台账 R8、P-620、21 §855。
 
+## P-621（B21-R9，GAP-25/GL-11j 批 253：IPv4 地址与 CIDR 计算 4 O 级；B21 9/40）
+- **报告** `docs/l9.5/b21-r9-ipv4-cidr-networking-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r9/`（9 `.man` + README）；新 `miscompile_probes::b21_r9_ipv4_cidr_networking_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→115；T2→24；T3→239；T4→192；T5→255；T6→23；T7→238；T8→23；T9→100。
+- **可用**：`&str` 点分十进制逐字符解析（要求 4 段 0..255）；32 位 i64 地址编码；前缀掩码 `(4294967295 << (32-prefix)) & 4294967295`；网络号 ip&mask；广播 `net | (~mask)`；同子网/范围判定 `(ip&m)==(base&m)`；主机数 2^(32-p)−2；八位组和校验
+- **注意**：仅 IPv4；前缀 0..32（未测 /0、/32 边界的减法下溢）；未测 IPv6/CIDR 合并/子网划分/路由聚合/反掩码；未测前导零/空白/超长输入；输入写死
+- **矩阵**：JSON `summary.r324` + MD `批 253`；行数 129 不变；`miscompile_probes` **270/270**（269→270）；tests 2195→**2196**；evidence OK（131/2200/6/2194/2196）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 08:21）**：B21 in_progress/queued R1–R8；B20 success 38 轮（R1–R36、R38–R39）；in_progress/queued R37；R40 skip（终稿）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B21 不重开 P0/IR。
+- **B21 进度**：**B21 9/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r9/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r9-ipv4-cidr-networking-opt-levels-2026-12-29.md`、B21 台账 R9、P-621、21 §856。
+
 ## P-572（B19-R40 终稿，2026-12-29：**B19 40/40 收口**；GL-11j 批 167–205；停手报 Lead、不自行开 B20）
 - **终稿** `docs/l9.5/b19-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b19.md`（R1–R40）。
 - **B19 实绩**：R1–R40（39 批测轮 批 167–205 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b19r1–b19r39）；`miscompile_probes` 183→**222/222**（+39 个 b19 `#[test]`）；tests 2109→**2148**；矩阵 summary 202→276（r238–r276）/MD 批 149→205、行 129 不变；evidence 131/2152/6/2146/2148；P-533…P-571 + P-572；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。

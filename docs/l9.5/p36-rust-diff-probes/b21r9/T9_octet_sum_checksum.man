@@ -1,0 +1,73 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn parse_ip(s: &str) i64 {
+    let mut st: String = string_from(s)
+    let mut parts: [i64; 4] = [0i64, 0i64, 0i64, 0i64]
+    let mut idx: usize = 0usize
+    let mut cur: i64 = 0i64
+    let mut digits: i64 = 0i64
+    while string_len(st) > 0usize {
+        let c: i64 = string_remove(st, 0usize) as i64
+        if c == 46i64 {
+            if digits == 0i64 || idx >= 4usize {
+                return 0i64 - 1i64
+            }
+            parts[idx] = cur
+            idx = idx + 1usize
+            cur = 0i64
+            digits = 0i64
+        } else if c >= 48i64 && c <= 57i64 {
+            cur = cur * 10i64 + (c - 48i64)
+            digits = digits + 1i64
+        } else {
+            return 0i64 - 1i64
+        }
+    }
+    if digits == 0i64 || idx != 3usize {
+        return 0i64 - 1i64
+    }
+    parts[3usize] = cur
+    let mut ok: i64 = 1i64
+    let mut i: usize = 0usize
+    while i < 4usize {
+        if parts[i] < 0i64 || parts[i] > 255i64 {
+            ok = 0i64
+        }
+        i = i + 1usize
+    }
+    if ok == 0i64 {
+        return 0i64 - 1i64
+    }
+    return parts[0usize] * 16777216i64 + parts[1usize] * 65536i64 + parts[2usize] * 256i64 + parts[3usize]
+}
+fn mask_of(prefix: i64) i64 {
+    if prefix <= 0i64 {
+        return 0i64
+    }
+    return (4294967295i64 << (32i64 - prefix)) & 4294967295i64
+}
+fn sum_octets(ip: i64) i64 {
+    let mut x: i64 = ip
+    let mut s: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 4usize {
+        s = s + (x % 256i64)
+        x = x / 256i64
+        i = i + 1usize
+    }
+    return s
+}
+fn in_cidr(ip: i64, base: i64, prefix: i64) i64 {
+    let m: i64 = mask_of(prefix)
+    if (ip & m) == (base & m) {
+        return 1i64
+    }
+    return 0i64
+}
+
+fn main() i64 {
+    let ip: i64 = parse_ip("10.20.30.40")
+    return sum_octets(ip)
+}
