@@ -1,0 +1,124 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let p2: [i64; 5] = [1i64, 2i64, 4i64, 8i64, 16i64]
+    let mut fl: [i64; 40] = [0i64; 40]
+    let mut fc: [i64; 5] = [0i64; 5]
+    fl[32usize] = 0i64
+    fc[4usize] = 1i64
+    let mut succ: i64 = 0i64
+    let mut fail: i64 = 0i64
+    let mut merges: i64 = 0i64
+    let mut a1: i64 = -1i64
+    let mut a2: i64 = -1i64
+    let mut a3: i64 = -1i64
+    let mut a4: i64 = -1i64
+    let mut a5: i64 = -1i64
+    let ops: [i64; 12] = [4i64, 4i64, 8i64, 1i64, 1064i64, 1068i64, 8i64, 2i64, 1128i64, 1136i64, 16i64, 1i64]
+    let mut m: i64 = 0i64
+    while m < 12i64 {
+        let op: i64 = ops[m as usize]
+        if op >= 1000i64 {
+            let raw: i64 = op - 1000i64
+            let sz: i64 = raw / 16i64
+            let mut a: i64 = raw % 16i64
+            let mut o: i64 = 0i64
+            while p2[o as usize] < sz {
+                o = o + 1i64
+            }
+            let mut go: i64 = 1i64
+            while o < 4i64 && go == 1i64 {
+                let b: i64 = a ^ p2[o as usize]
+                let mut found: i64 = 0i64
+                let mut j: i64 = 0i64
+                while j < fc[o as usize] {
+                    if fl[(o * 8i64 + j) as usize] == b {
+                        found = 1i64
+                    }
+                    j = j + 1i64
+                }
+                if found == 1i64 {
+                    let mut k: i64 = 0i64
+                    while k < fc[o as usize] {
+                        if fl[(o * 8i64 + k) as usize] == b {
+                            let mut z: i64 = k
+                            while z < fc[o as usize] - 1i64 {
+                                fl[(o * 8i64 + z) as usize] = fl[(o * 8i64 + z + 1i64) as usize]
+                                z = z + 1i64
+                            }
+                            fc[o as usize] = fc[o as usize] - 1i64
+                            k = fc[o as usize]
+                        } else {
+                            k = k + 1i64
+                        }
+                    }
+                    if b < a {
+                        a = b
+                    }
+                    o = o + 1i64
+                    merges = merges + 1i64
+                } else {
+                    go = 0i64
+                }
+            }
+            fl[(o * 8i64 + fc[o as usize]) as usize] = a
+            fc[o as usize] = fc[o as usize] + 1i64
+        } else {
+            let mut o: i64 = 0i64
+            while p2[o as usize] < op {
+                o = o + 1i64
+            }
+            let mut oo: i64 = o
+            while oo <= 4i64 && fc[oo as usize] == 0i64 {
+                oo = oo + 1i64
+            }
+            if oo > 4i64 {
+                fail = fail + 1i64
+            } else {
+                let mut a: i64 = fl[(oo * 8i64) as usize]
+                let mut z2: i64 = 0i64
+                while z2 < fc[oo as usize] - 1i64 {
+                    fl[(oo * 8i64 + z2) as usize] = fl[(oo * 8i64 + z2 + 1i64) as usize]
+                    z2 = z2 + 1i64
+                }
+                fc[oo as usize] = fc[oo as usize] - 1i64
+                while oo > o {
+                    oo = oo - 1i64
+                    let b: i64 = a + p2[oo as usize]
+                    fl[(oo * 8i64 + fc[oo as usize]) as usize] = b
+                    fc[oo as usize] = fc[oo as usize] + 1i64
+                }
+                succ = succ + 1i64
+                if succ == 1i64 {
+                    a1 = a
+                }
+                if succ == 2i64 {
+                    a2 = a
+                }
+                if succ == 3i64 {
+                    a3 = a
+                }
+                if succ == 4i64 {
+                    a4 = a
+                }
+                if succ == 5i64 {
+                    a5 = a
+                }
+            }
+        }
+        m = m + 1i64
+    }
+    let mut freecnt: i64 = 0i64
+    let mut q: i64 = 0i64
+    while q < 5i64 {
+        freecnt = freecnt + fc[q as usize]
+        q = q + 1i64
+    }
+    let guard: i64 = succ + fail + merges + a1 + a2 + a3 + a4 + a5 + freecnt + m
+    if guard < -1000i64 {
+        return -1i64
+    }
+    return a5
+}

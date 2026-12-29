@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-697（B23-R5，GAP-25/GL-11j 批 329：伙伴系统 allocator 4 O 级；B23 5/40）
+- **报告** `docs/l9.5/b23-r5-buddy-allocator-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r5/`（9 `.man` + README）；新 `miscompile_probes::b23_r5_buddy_allocator_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→5；T2→3；T3→2；T4→0；T5→4；T6→8；T7→0；T8→0；T9→0（16 块 order 4；12 步）。
+- **可用**：`p2=[1,2,4,8,16]`；free list 平铺 `fl[5×8]`+`fc[5]`（初始 order4 addr0）；alloc(k)：向上取 order → 找最小 oo 有空 → pop → `while oo>o: oo−=1; buddy=a+p2[oo]; push`；free(a,size)：`b=a^p2[o]` 在 free[o] 中则移除、`a=min(a,b)`、o++、merges++，否则停止（go=0），最后 push 到当前 order；`^` 异或。
+- **注意**：仅 16 块/order 4、12 步、单线程；free 列表 FIFO 取首，未测多种 order/free 顺序；输入写死；exit code 低 8 位。
+- **教训**：free 合并循环最初 `else { o = 4 }` 把块挂错 order（success 7/merge 0）→ 改 `go=0` 停止合并后正确（5/3/2）。
+- **矩阵**：JSON `summary.r400` + MD `批 329`；行数 129 不变；`miscompile_probes` 345→**346/346**；tests 2271→**2272**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~20:35）B21 R1–R40 success（40）；B22 R1–R29 success（29）；B22 R30–R39 in_progress（10）；R40 新 run 待跑；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/5（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 5/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r5/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r5-buddy-allocator-opt-levels-2026-12-29.md`、B23 台账 R5、P-697、21 §933。
+
 ## P-696（B23-R4，GAP-25/GL-11j 批 328：ID3 信息熵与信息增益 4 O 级；B23 4/40）
 - **报告** `docs/l9.5/b23-r4-id3-entropy-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r4/`（9 `.man` + README）；新 `miscompile_probes::b23_r4_id3_entropy_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→95；T2→98；T3→0；T4→98；T5→70；T6→25；T7→79；T8→16；T9→100（14 样本 9 正 5 负；×100 定点）。

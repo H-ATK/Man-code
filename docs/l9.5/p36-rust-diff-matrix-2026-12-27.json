@@ -1686,6 +1686,10 @@
     "r399": [
       "**B23-R4（R399；GAP-25/GL-11j 批 328：ID3 信息熵与信息增益（log2 定点表/条件熵/加权/增益））**：T1→**95**；T2→**98**；T3→**0**；T4→**98**；T5→**70**；T6→**25**；T7→**79**；T8→**16**；T9→**100**（9 形×4 O 级、stderr 空）；记录：ent(n,p,lg) 公式、log2×100 查表 lg[15]、加权熵、gain=root−weighted 可用",
       "新 `miscompile_probes::b23_r4_id3_entropy_opt_levels`；`miscompile_probes` 344→**345/345**；探针 `b23r4/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2270→**2271**；矩阵 129 行不变"
+    ],
+    "r400": [
+      "**B23-R5（R400；GAP-25/GL-11j 批 329：伙伴系统 allocator（free list/分裂/合并/伙伴地址））**：T1→**5**；T2→**3**；T3→**2**；T4→**0**；T5→**4**；T6→**8**；T7→**0**；T8→**0**；T9→**0**（9 形×4 O 级、stderr 空）；记录：fl[5×8]+fc[5] 平铺 free list、alloc 分裂、buddy=a^2^o 合并/停止（go=0）可用",
+      "新 `miscompile_probes::b23_r5_buddy_allocator_opt_levels`；`miscompile_probes` 345→**346/346**；探针 `b23r5/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2271→**2272**；矩阵 129 行不变"
     ]
   },
   "rows": [

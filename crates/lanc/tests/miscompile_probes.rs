@@ -13742,3 +13742,40 @@ fn b23_r4_id3_entropy_opt_levels() {
         cases.len()
     );
 }
+
+/// B23-R5（B23 第五轮；GAP-25/GL-11j 错编译检测体系化（批 329；伙伴系统 allocator 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r5；exit code=返回值低 8 位）：
+/// T1→**5**；T2→**3**；T3→**2**；T4→**0**；T5→**4**；T6→**8**；T7→**0**；T8→**0**；T9→**0**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r5_buddy_allocator_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r5/T1_success.man", 5),
+        ("b23r5/T2_fail.man", 3),
+        ("b23r5/T3_merges.man", 2),
+        ("b23r5/T4_first_addr.man", 0),
+        ("b23r5/T5_second_addr.man", 4),
+        ("b23r5/T6_third_addr.man", 8),
+        ("b23r5/T7_after_merge_addr.man", 0),
+        ("b23r5/T8_alloc16_addr.man", 0),
+        ("b23r5/T9_final_freecnt.man", 0),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：伙伴系统运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B23_BATCH329_BUDDY_ALLOCATOR cases={} opt_levels=4",
+        cases.len()
+    );
+}
