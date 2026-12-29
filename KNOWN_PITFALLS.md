@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-798（B25-R26，GAP-25/GL-11j 批 430：Zeckendorf 表示 4 O 级；B25 26/40）
+- **报告** `docs/l9.5/b25-r26-zeckendorf-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r26/`（9 `.man` + README）；新 `miscompile_probes::b25_r26_zeckendorf_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空；1597 mod 256=61、10946 mod 256=194）**：T1→2；T2→3；T3→2；T4→5；T5→5；T6→8；T7→61；T8→194；T9→4（项数 10→2、100→3、1000→2、2024→5、12345→5、99999→8、123456→4；最大项 2024=1597→61、12345=10946→194）。
+- **可用**：fibs[32]（F2=1、F3=2 起递推至 >n）；贪心 i=k−1..0：fibs[i]≤m → 取、m−=fibs[i]；zterms 计数、zmax 首个取到的最大项；表示：10=[8,2]、100=[89,8,3]、1000=[987,13]、2024=[1597,377,34,13,3]、12345=[10946,987,377,34,1]、99999=[75025,17711,6765,377,89,21,8,3]、123456=[121393,1597,377,89]、1000000（27 项）。
+- **注意**：仅所列 n≤123456（及 1000000 记录）；未测非连续 Fibonacci 校验/连分数关系；不证明 Zeckendorf 定理；输入写死；exit code 低 8 位（大项取 mod256）。
+- **矩阵**：JSON `summary.r501` + MD `批 430`；行数 129 不变；`miscompile_probes` 446→**447/447**；tests 2372→**2373**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R26 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/26（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 26/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r26/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r26-zeckendorf-opt-levels-2026-12-30.md`、B25 台账 R26、P-798、21 §1034。
+
 ## P-797（B25-R25，GAP-25/GL-11j 批 429：阶乘末尾零 4 O 级；B25 25/40）
 - **报告** `docs/l9.5/b25-r25-trailing-zero-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r25/`（9 `.man` + README）；新 `miscompile_probes::b25_r25_trailing_zero_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空；503 mod 256=247、1249 mod 256=225、1124 mod 256=100）**：T1→2；T2→6；T3→24；T4→249；T5→253；T6→247；T7→225；T8→96；T9→100（tz(10)=2；25→6；100→24；1000→249；1024→253；2024→503→247；5000→1249→225；1..100 tz>0 计数 96；Σtz(1..100)=1124→100）。

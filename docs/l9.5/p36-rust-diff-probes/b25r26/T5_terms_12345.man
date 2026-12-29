@@ -1,0 +1,52 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn zterms(n: i64) i64 {
+    let mut fibs: [i64; 32] = [0i64; 32]
+    fibs[0] = 1i64
+    fibs[1] = 2i64
+    let mut k: i64 = 2i64
+    while k < 31i64 && fibs[(k - 1i64) as usize] <= n {
+        fibs[k as usize] = fibs[(k - 1i64) as usize] + fibs[(k - 2i64) as usize]
+        k = k + 1i64
+    }
+    let mut m: i64 = n
+    let mut cnt: i64 = 0i64
+    let mut i: i64 = k - 1i64
+    while i >= 0i64 {
+        if fibs[i as usize] <= m {
+            m = m - fibs[i as usize]
+            cnt = cnt + 1i64
+        }
+        i = i - 1i64
+    }
+    return cnt
+}
+fn zmax(n: i64) i64 {
+    let mut fibs: [i64; 32] = [0i64; 32]
+    fibs[0] = 1i64
+    fibs[1] = 2i64
+    let mut k: i64 = 2i64
+    while k < 31i64 && fibs[(k - 1i64) as usize] <= n {
+        fibs[k as usize] = fibs[(k - 1i64) as usize] + fibs[(k - 2i64) as usize]
+        k = k + 1i64
+    }
+    let mut i: i64 = k - 1i64
+    while i >= 0i64 {
+        if fibs[i as usize] <= n {
+            return fibs[i as usize]
+        }
+        i = i - 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let m2024: i64 = zmax(2024i64) % 256i64
+    let m12345: i64 = zmax(12345i64) % 256i64
+    let guard: i64 = zterms(10i64) + zterms(100i64) + zterms(1000i64) + zterms(2024i64) + zterms(12345i64) + zterms(99999i64) + m2024 + m12345 + zterms(123456i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return zterms(12345i64)
+}

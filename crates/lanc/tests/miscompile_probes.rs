@@ -17341,3 +17341,37 @@ fn b25_r25_trailing_zero_opt_levels() {
         cases.len()
     );
 }
+
+/// B25-R26（B25 第二十六轮；GAP-25/GL-11j 错编译检测体系化（批 430；Zeckendorf 表示 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r26；exit code=返回值低 8 位；1597 mod 256=61、10946 mod 256=194）：
+/// T1→**2**；T2→**3**；T3→**2**；T4→**5**；T5→**5**；T6→**8**；T7→**61**；T8→**194**；T9→**4**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r26_zeckendorf_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r26/T1_terms_10.man", 2),
+        ("b25r26/T2_terms_100.man", 3),
+        ("b25r26/T3_terms_1000.man", 2),
+        ("b25r26/T4_terms_2024.man", 5),
+        ("b25r26/T5_terms_12345.man", 5),
+        ("b25r26/T6_terms_99999.man", 8),
+        ("b25r26/T7_maxfib_2024_mod256.man", 61),
+        ("b25r26/T8_maxfib_12345_mod256.man", 194),
+        ("b25r26/T9_terms_123456.man", 4),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Zeckendorf 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH430_ZECKENDORF cases={} opt_levels=4", cases.len());
+}
