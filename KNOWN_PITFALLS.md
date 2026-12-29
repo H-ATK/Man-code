@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-673（B22-R21，GAP-25/GL-11j 批 305：inode 多级索引 4 O 级；B22 21/40）
+- **报告** `docs/l9.5/b22-r21-inode-index-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r21/`（9 `.man` + README）；新 `miscompile_probes::b22_r21_inode_index_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→12；T2→64；T3→0；T4→1；T5→2；T6→2；T7→1；T8→1；T9→14（块 4096B；指针 4B；直接 12）。
+- **可用**：`level(lb)`（<12 直接；<1036 单间接；否则双间接）；`blocks_for(size)`（data=ceil(size/4096)；data>12 加 1 索引块；data>1036 加双间接：1 顶层 + 每 1024 数据块 1 个二级块）；每块 1024 指针、指针 4B。
+- **注意**：仅 12 direct + 1 单 + 1 双（未算三级）；索引块计数简化；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r376` + MD `批 305`；行数 129 不变；`miscompile_probes` 321→**322/322**；tests 2247→**2248**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（~19:12）R1–R40 success（40）；B22 R1–R10 success（10）；B22 R11–R19 in_progress（9）；R20 新 run 待跑；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/21（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 21/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r21/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r21-inode-index-opt-levels-2026-12-29.md`、B22 台账 R21、P-673、21 §909。
+
 ## P-672（B22-R20，GAP-25/GL-11j 批 304：文件权限位运算 4 O 级；B22 20/40 里程碑）
 - **报告** `docs/l9.5/b22-r20-file-permissions-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r20/`（9 `.man` + README）；新 `miscompile_probes::b22_r20_file_permissions_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→0；T3→1；T4→7；T5→5；T6→5；T7→4；T8→7；T9→6。

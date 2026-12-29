@@ -12887,3 +12887,40 @@ fn b22_r20_file_permissions_opt_levels() {
     }
     println!("B22_BATCH304_FILE_PERMS cases={} opt_levels=4", cases.len());
 }
+
+/// B22-R21（B22 第二十一轮；GAP-25/GL-11j 错编译检测体系化（批 305；inode 多级索引 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r21；exit code=返回值低 8 位）：
+/// T1→**12**；T2→**64**；T3→**0**；T4→**1**；T5→**2**；T6→**2**；T7→**1**；T8→**1**；T9→**14**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r21_inode_index_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r21/T1_direct_ptrs.man", 12),
+        ("b22r21/T2_ptrs_per_block_div16.man", 64),
+        ("b22r21/T3_level_11.man", 0),
+        ("b22r21/T4_level_12.man", 1),
+        ("b22r21/T5_level_1036.man", 2),
+        ("b22r21/T6_single_idx_14.man", 2),
+        ("b22r21/T7_double_l1_2060.man", 1),
+        ("b22r21/T8_double_l2_3085.man", 1),
+        ("b22r21/T9_blocks_50000.man", 14),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：inode 索引运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B22_BATCH305_INODE_INDEX cases={} opt_levels=4",
+        cases.len()
+    );
+}

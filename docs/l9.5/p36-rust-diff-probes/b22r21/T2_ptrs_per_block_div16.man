@@ -1,0 +1,35 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn level(lb: i64) i64 {
+    if lb < 12i64 {
+        return 0i64
+    }
+    if lb < 1036i64 {
+        return 1i64
+    }
+    return 2i64
+}
+fn blocks_for(size: i64) i64 {
+    let mut data: i64 = size / 4096i64
+    if size % 4096i64 != 0i64 {
+        data = data + 1i64
+    }
+    let mut idx: i64 = 0i64
+    if data > 12i64 {
+        idx = idx + 1i64
+        if data > 1036i64 {
+            let mut rest: i64 = data - 1036i64
+            idx = idx + 1i64
+            while rest > 1024i64 {
+                rest = rest - 1024i64
+                idx = idx + 1i64
+            }
+        }
+    }
+    return data + idx
+}
+fn main() i64 {
+    return (4096i64 / 4i64) / 16i64
+}

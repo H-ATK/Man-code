@@ -1590,6 +1590,10 @@
     "r375": [
       "**B22-R20（R375；GAP-25/GL-11j 批 304：文件权限位运算（rwx/八进制/owner/group/other/umask/chmod 符号）；B22 20/40 里程碑）**：T1→**1**；T2→**0**；T3→**1**；T4→**7**；T5→**5**；T6→**5**；T7→**4**；T8→**7**；T9→**6**（9 形×4 O 级、stderr 空）；记录：位字段 (m>>6)&7/(m>>3)&7/m&7、m&493 代替 ~umask、| 加权限位可用",
       "新 `miscompile_probes::b22_r20_file_permissions_opt_levels`；`miscompile_probes` 320→**321/321**；探针 `b22r20/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2246→**2247**；矩阵 129 行不变；**B22 20/40 里程碑**"
+    ],
+    "r376": [
+      "**B22-R21（R376；GAP-25/GL-11j 批 305：inode 多级索引与块数计算（direct/single/double、逻辑块级联、索引块计数））**：T1→**12**；T2→**64**；T3→**0**；T4→**1**；T5→**2**；T6→**2**；T7→**1**；T8→**1**；T9→**14**（9 形×4 O 级、stderr 空）；记录：level(lb)、blocks_for(size)（ceil+索引块）、每块 1024 指针可用",
+      "新 `miscompile_probes::b22_r21_inode_index_opt_levels`；`miscompile_probes` 321→**322/322**；探针 `b22r21/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2247→**2248**；矩阵 129 行不变"
     ]
   },
   "rows": [
