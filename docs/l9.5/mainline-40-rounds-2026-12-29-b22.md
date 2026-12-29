@@ -41,6 +41,7 @@
 | B22-R33 | 2026-12-29 | **GAP-25/GL-11j 批 317：RC4 密钥流 4 O 级**：`b22-r33-rc4-opt-levels-2026-12-29.md`——9 形：235、159、119、129、183、52、202、114、167；矩阵 r388/批 317；`miscompile_probes` **334/334**；tests **2260**；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~19:47）B21 R1–R40 success 40；B22 R1–R14 success 14；B22 R15–R27 in_progress 13；未见 failure；clean 0/33；B22 33/40 | miscompile 334/334；clippy 0；tests 2260；evidence 131/2264/6/2258/2260；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R40 success 40；B22 R1–R14 success 14；B22 R15–R27 in_progress 13；未见 failure**；全量门未跑 | `b22-r33-rc4-opt-levels-2026-12-29.md`；`b22r33/` |
 | B22-R34 | 2026-12-29 | **GAP-25/GL-11j 批 318：Feistel 网络 4 O 级**：`b22-r34-feistel-opt-levels-2026-12-29.md`——9 形：18、52、52、143、155、91、142、91、1；矩阵 r389/批 318；`miscompile_probes` **335/335**；tests **2261**；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~19:47）B21 R1–R40 success 40；B22 R1–R14 success 14；B22 R15–R27 in_progress 13；未见 failure；clean 0/34；B22 34/40 | miscompile 335/335；clippy 0；tests 2261；evidence 131/2265/6/2259/2261；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R40 success 40；B22 R1–R14 success 14；B22 R15–R27 in_progress 13；未见 failure**；全量门未跑 | `b22-r34-feistel-opt-levels-2026-12-29.md`；`b22r34/` |
 | B22-R35 | 2026-12-29 | **GAP-25/GL-11j 批 319：读者-写者问题 4 O 级**：`b22-r35-reader-writer-opt-levels-2026-12-29.md`——9 形：2、1、1、1、2、1、2、2、6；矩阵 r390/批 319；`miscompile_probes` **336/336**；tests **2262**；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~19:47）B21 R1–R40 success 40；B22 R1–R14 success 14；B22 R15–R27 in_progress 13；未见 failure；clean 0/35；B22 35/40 | miscompile 336/336；clippy 0；tests 2262；evidence 131/2266/6/2260/2262；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R40 success 40；B22 R1–R14 success 14；B22 R15–R27 in_progress 13；未见 failure**；全量门未跑 | `b22-r35-reader-writer-opt-levels-2026-12-29.md`；`b22r35/` |
+| B22-R36 | 2026-12-29 | **GAP-25/GL-11j 批 320：RAID5 奇偶校验 4 O 级**：`b22-r36-raid5-opt-levels-2026-12-29.md`——9 形：52、12、25、33、1、1、0、2、9；矩阵 r391/批 320；`miscompile_probes` **337/337**；tests **2263**；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~19:47）B21 R1–R40 success 40；B22 R1–R14 success 14；B22 R15–R27 in_progress 13；未见 failure；clean 0/36；B22 36/40 | miscompile 337/337；clippy 0；tests 2263；evidence 131/2267/6/2261/2263；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R40 success 40；B22 R1–R14 success 14；B22 R15–R27 in_progress 13；未见 failure**；全量门未跑 | `b22-r36-raid5-opt-levels-2026-12-29.md`；`b22r36/` |
 
 ## B22-R1（2026-12-29，B22 第一轮；GAP-25/GL-11j 批 285：Wordle 猜词反馈 4 O 级）
 - 报告 `b22-r1-wordle-feedback-opt-levels-2026-12-29.md`；探针 `b22r1/`（9 `.man` + README）；新 `miscompile_probes::b22_r1_wordle_feedback_opt_levels`（9 形：5/5/1/4/3/1/7/15/4；4 O 级 stderr 空）。
@@ -324,3 +325,11 @@
 - CI 查询（~19:47）：B21 R1–R40 success（40）；B22 R1–R14 success（14）；B22 R15–R27 in_progress（13）；未见 failure；不 rerun；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B22 35/40**；B21 40/40 收口 `a4bbe524`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B22-R36+）：批 320+；B22 40/40 后不停、自动开 B23 40 轮，之后每 40 轮自动续下一批。
+
+## B22-R36（2026-12-29，B22 第三十六轮；GAP-25/GL-11j 批 320：RAID5 奇偶校验 4 O 级）
+- 报告 `b22-r36-raid5-opt-levels-2026-12-29.md`；探针 `b22r36/`（9 `.man` + README）；新 `miscompile_probes::b22_r36_raid5_opt_levels`（9 形：52/12/25/33/1/1/0/2/9；4 O 级 stderr 空）。
+- 可用：^ 异或多值链、单盘重建 P^其他数据盘、校验比较/翻位检出、if 赋标志、stripe%n、容量。
+- 矩阵 JSON r391 + MD 批320；行数 129 不变；`miscompile_probes` 336→**337/337**；tests **2263**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 查询（~19:47）：B21 R1–R40 success（40）；B22 R1–R14 success（14）；B22 R15–R27 in_progress（13）；未见 failure；不 rerun；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B22 36/40**；B21 40/40 收口 `a4bbe524`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B22-R37+）：批 321+；B22 40/40 后不停、自动开 B23 40 轮，之后每 40 轮自动续下一批。

@@ -1,0 +1,34 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let d0: i64 = 12i64
+    let d1: i64 = 25i64
+    let d2: i64 = 33i64
+    let p: i64 = d0 ^ d1 ^ d2
+    let rec0: i64 = p ^ d1 ^ d2
+    let rec1: i64 = p ^ d0 ^ d2
+    let rec2: i64 = p ^ d0 ^ d1
+    let mut ok: i64 = 0i64
+    if (d0 ^ d1 ^ d2) == p {
+        ok = 1i64
+    }
+    let mut det: i64 = 0i64
+    if (d0 ^ (d1 ^ 1i64) ^ d2) != p {
+        det = 1i64
+    }
+    let failed: i64 = 2i64
+    let mut rec: i64 = 1i64
+    if failed > 1i64 {
+        rec = 0i64
+    }
+    let n: i64 = 4i64
+    let stripe: i64 = 2i64
+    let cap: i64 = (n - 1i64) * 3i64
+    let guard: i64 = p + rec0 + rec1 + rec2 + ok + det + rec + cap + failed + n + stripe + d0 + d1 + d2
+    if guard < 0i64 {
+        return -1i64
+    }
+    return p
+}

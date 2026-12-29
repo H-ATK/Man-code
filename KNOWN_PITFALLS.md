@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-688（B22-R36，GAP-25/GL-11j 批 320：RAID5 奇偶校验 4 O 级；B22 36/40）
+- **报告** `docs/l9.5/b22-r36-raid5-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r36/`（9 `.man` + README）；新 `miscompile_probes::b22_r36_raid5_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→52；T2→12；T3→25；T4→33；T5→1；T6→1；T7→0；T8→2；T9→9（d0=12,d1=25,d2=33）。
+- **可用**：`^` 异或多值链（`d0 ^ d1 ^ d2`）；单盘恢复 `P ^ 其他数据盘`；校验一致性比较；`!=` 检出翻位；`if … { v = 1 }` 赋标志（`return if` 不可）；`stripe % n` 轮转校验盘；容量 `(n−1)·block`。
+- **注意**：4 盘 3 数据 + 1 校验（XOR，单盘容错）；仅单条带示例；双盘失败只返回不可恢复标志；无热备/BBU/位衰减；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r391` + MD `批 320`；行数 129 不变；`miscompile_probes` 336→**337/337**；tests 2262→**2263**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（~19:47）R1–R40 success（40）；B22 R1–R14 success（14）；B22 R15–R27 in_progress（13）；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/36（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 36/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r36/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r36-raid5-opt-levels-2026-12-29.md`、B22 台账 R36、P-688、21 §924。
+
 ## P-687（B22-R35，GAP-25/GL-11j 批 319：读者-写者问题 4 O 级；B22 35/40）
 - **报告** `docs/l9.5/b22-r35-reader-writer-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r35/`（9 `.man` + README）；新 `miscompile_probes::b22_r35_reader_writer_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→2；T2→1；T3→1；T4→1；T5→2；T6→1；T7→2；T8→2；T9→6（12 步 [R,R,W,R,r,r,W,R,w,w,r,r]；写者优先）。
