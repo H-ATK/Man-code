@@ -16996,3 +16996,37 @@ fn b25_r15_magic_square_opt_levels() {
         cases.len()
     );
 }
+
+/// B25-R16（B25 第十六轮；GAP-25/GL-11j 错编译检测体系化（批 420；埃及分数贪心分解 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r16；exit code=返回值低 8 位；468 mod 256=212、4070 mod 256=230）：
+/// T1→**2**；T2→**2**；T3→**3**；T4→**2**；T5→**3**；T6→**4**；T7→**70**；T8→**212**；T9→**230**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r16_egyptian_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r16/T1_terms_2_3.man", 2),
+        ("b25r16/T2_terms_3_4.man", 2),
+        ("b25r16/T3_terms_4_5.man", 3),
+        ("b25r16/T4_terms_5_6.man", 2),
+        ("b25r16/T5_terms_5_7.man", 3),
+        ("b25r16/T6_terms_8_11.man", 4),
+        ("b25r16/T7_last_5_7.man", 70),
+        ("b25r16/T8_last_4_13_mod256.man", 212),
+        ("b25r16/T9_last_8_11_mod256.man", 230),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：埃及分数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH420_EGYPTIAN cases={} opt_levels=4", cases.len());
+}

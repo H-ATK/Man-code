@@ -1,0 +1,54 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn gcd(a: i64, b: i64) i64 {
+    let mut x: i64 = a
+    let mut y: i64 = b
+    while y != 0i64 {
+        let t: i64 = x % y
+        x = y
+        y = t
+    }
+    return x
+}
+fn egypt_terms(n0: i64, d0: i64) i64 {
+    let mut n: i64 = n0
+    let mut dd: i64 = d0
+    let mut cnt: i64 = 0i64
+    while n > 0i64 {
+        let q: i64 = (dd + n - 1i64) / n
+        cnt = cnt + 1i64
+        n = n * q - dd
+        dd = dd * q
+        let g: i64 = gcd(n, dd)
+        n = n / g
+        dd = dd / g
+    }
+    return cnt
+}
+fn egypt_last(n0: i64, d0: i64) i64 {
+    let mut n: i64 = n0
+    let mut dd: i64 = d0
+    let mut last: i64 = 0i64
+    while n > 0i64 {
+        let q: i64 = (dd + n - 1i64) / n
+        last = q
+        n = n * q - dd
+        dd = dd * q
+        let g: i64 = gcd(n, dd)
+        n = n / g
+        dd = dd / g
+    }
+    return last
+}
+fn main() i64 {
+    let l1: i64 = egypt_last(5i64, 7i64)
+    let l2: i64 = egypt_last(4i64, 13i64)
+    let l3: i64 = egypt_last(8i64, 11i64) % 256i64
+    let guard: i64 = egypt_terms(2i64, 3i64) + egypt_terms(3i64, 4i64) + egypt_terms(4i64, 5i64) + egypt_terms(5i64, 6i64) + egypt_terms(5i64, 7i64) + egypt_terms(8i64, 11i64) + l1 + l2 + l3
+    if guard < 0i64 {
+        return -1i64
+    }
+    return l2
+}
