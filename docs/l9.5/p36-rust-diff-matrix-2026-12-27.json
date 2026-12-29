@@ -1614,6 +1614,10 @@
     "r381": [
       "**B22-R26（R381；GAP-25/GL-11j 批 310：XML 扫描（开/闭/自闭合标签/嵌套深度/文本/属性/实体））**：T1→**2**；T2→**2**；T3→**1**；T4→**2**；T5→**3**；T6→**1**；T7→**7**；T8→**60**；T9→**38**（9 形×4 O 级、stderr 空）；记录：字符码数组扫描标签、depth/maxd、attr_id、decode_ent 可用；String 实参要 &str",
       "新 `miscompile_probes::b22_r26_xml_scan_opt_levels`；`miscompile_probes` 326→**327/327**；探针 `b22r26/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2252→**2253**；矩阵 129 行不变"
+    ],
+    "r382": [
+      "**B22-R27（R382；GAP-25/GL-11j 批 311：红黑树（插入/BST 定位/旋转/颜色修复/黑高/中序））**：T1→**20**；T2→**10**；T3→**5**；T4→**2**；T5→**4**；T6→**1**；T7→**50**；T8→**0**；T9→**203**（9 形×4 O 级、stderr 空）；记录：节点数组+CLRS 修复+旋转内联（&mut i64 形参不能赋值）、height/red_count/bh 递归可用；校验 minbh=maxbh=2/redred=0/inorder 203",
+      "新 `miscompile_probes::b22_r27_red_black_tree_opt_levels`；`miscompile_probes` 327→**328/328**；探针 `b22r27/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2253→**2254**；矩阵 129 行不变"
     ]
   },
   "rows": [

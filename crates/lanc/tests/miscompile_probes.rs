@@ -13097,3 +13097,40 @@ fn b22_r26_xml_scan_opt_levels() {
     }
     println!("B22_BATCH310_XML_SCAN cases={} opt_levels=4", cases.len());
 }
+
+/// B22-R27（B22 第二十七轮；GAP-25/GL-11j 错编译检测体系化（批 311；红黑树 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r27；exit code=返回值低 8 位）：
+/// T1→**20**；T2→**10**；T3→**5**；T4→**2**；T5→**4**；T6→**1**；T7→**50**；T8→**0**；T9→**203**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r27_red_black_tree_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r27/T1_rootkey.man", 20),
+        ("b22r27/T2_nodes.man", 10),
+        ("b22r27/T3_red_count.man", 5),
+        ("b22r27/T4_black_height.man", 2),
+        ("b22r27/T5_height.man", 4),
+        ("b22r27/T6_min.man", 1),
+        ("b22r27/T7_max.man", 50),
+        ("b22r27/T8_root_color.man", 0),
+        ("b22r27/T9_inorder_sum.man", 203),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：红黑树运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B22_BATCH311_RED_BLACK_TREE cases={} opt_levels=4",
+        cases.len()
+    );
+}

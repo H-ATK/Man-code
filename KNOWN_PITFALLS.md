@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-679（B22-R27，GAP-25/GL-11j 批 311：红黑树 4 O 级；B22 27/40）
+- **报告** `docs/l9.5/b22-r27-red-black-tree-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r27/`（9 `.man` + README）；新 `miscompile_probes::b22_r27_red_black_tree_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→20；T2→10；T3→5；T4→2；T5→4；T6→1；T7→50；T8→0；T9→203（插入 10,20,30,15,25,5,1,7,40,50）。
+- **可用**：节点数组 `key/l/r/par/col`（0=黑/NIL，1=红）+ root；BST 插入定位；CLRS 修复（叔红改色、叔黑旋转 + 变色）；**旋转内联**（`&mut i64` 形参赋值不可行 → 内联 `root/l/r/par` 更新）；`height`/`red_count`/`bh` 递归（`bh` 需累加黑节点、NIL 返回 0）；校验：minbh==maxbh==2、red-red 违规 0、中序和 203。
+- **注意**：固定 10 键序列（无删除/重复键）；递归最多 32 节点；**`&mut i64` 形参不能直接赋值（E-ASSIGN-IMMUTABLE/E-TYPE-MISMATCH）→ 内联或返回新值**；exit code 低 8 位。
+- **矩阵**：JSON `summary.r382` + MD `批 311`；行数 129 不变；`miscompile_probes` 327→**328/328**；tests 2253→**2254**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（~19:12）R1–R40 success（40）；B22 R1–R10 success（10）；B22 R11–R19 in_progress（9）；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/27（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 27/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r27/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r27-red-black-tree-opt-levels-2026-12-29.md`、B22 台账 R27、P-679、21 §915。
+
 ## P-678（B22-R26，GAP-25/GL-11j 批 310：XML 扫描 4 O 级；B22 26/40）
 - **报告** `docs/l9.5/b22-r26-xml-scan-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r26/`（9 `.man` + README）；新 `miscompile_probes::b22_r26_xml_scan_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→2；T2→2；T3→1；T4→2；T5→3；T6→1；T7→7；T8→60；T9→38（样例 `<root id="7"><item>abc</item><empty/></root>`）。

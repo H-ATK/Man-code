@@ -1,0 +1,241 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn height(i: i64, l: &[i64], r: &[i64]) i64 {
+    if i == 0i64 {
+        return 0i64
+    }
+    let hl: i64 = height(l[i as usize], l, r)
+    let hr: i64 = height(r[i as usize], l, r)
+    if hl > hr {
+        return hl + 1i64
+    }
+    return hr + 1i64
+}
+fn red_count(i: i64, l: &[i64], r: &[i64], c: &[i64]) i64 {
+    if i == 0i64 {
+        return 0i64
+    }
+    let mut n: i64 = 0i64
+    if c[i as usize] == 1i64 {
+        n = 1i64
+    }
+    return n + red_count(l[i as usize], l, r, c) + red_count(r[i as usize], l, r, c)
+}
+fn bh(i: i64, l: &[i64], r: &[i64], c: &[i64]) i64 {
+    if i == 0i64 {
+        return 0i64
+    }
+    let bl: i64 = bh(l[i as usize], l, r, c)
+    let br: i64 = bh(r[i as usize], l, r, c)
+    let mut m: i64 = bl
+    if br > m {
+        m = br
+    }
+    if c[i as usize] == 0i64 {
+        return m + 1i64
+    }
+    return m
+}
+fn minbh(i: i64, l: &[i64], r: &[i64], c: &[i64]) i64 {
+    if i == 0i64 {
+        return 0i64
+    }
+    let bl: i64 = minbh(l[i as usize], l, r, c)
+    let br: i64 = minbh(r[i as usize], l, r, c)
+    let mut m: i64 = bl
+    if br < m {
+        m = br
+    }
+    if c[i as usize] == 0i64 {
+        return m + 1i64
+    }
+    return m
+}
+fn redred(i: i64, l: &[i64], r: &[i64], c: &[i64]) i64 {
+    if i == 0i64 {
+        return 0i64
+    }
+    let mut v: i64 = 0i64
+    if c[i as usize] == 1i64 {
+        if l[i as usize] != 0i64 && c[l[i as usize] as usize] == 1i64 {
+            v = v + 1i64
+        }
+        if r[i as usize] != 0i64 && c[r[i as usize] as usize] == 1i64 {
+            v = v + 1i64
+        }
+    }
+    return v + redred(l[i as usize], l, r, c) + redred(r[i as usize], l, r, c)
+}
+fn insum(i: i64, l: &[i64], r: &[i64], key: &[i64]) i64 {
+    if i == 0i64 {
+        return 0i64
+    }
+    return insum(l[i as usize], l, r, key) + key[i as usize] + insum(r[i as usize], l, r, key)
+}
+fn rb(keys: &[i64], n: i64) [i64; 16] {
+    let z: [i64; 32] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut key: [i64; 32] = z
+    let mut l: [i64; 32] = z
+    let mut r: [i64; 32] = z
+    let mut par: [i64; 32] = z
+    let mut col: [i64; 32] = z
+    let mut root: i64 = 0i64
+    let mut nodes: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < n as usize {
+        let k: i64 = keys[i]
+        nodes = nodes + 1i64
+        let zz: i64 = nodes
+        key[zz as usize] = k
+        col[zz as usize] = 1i64
+        l[zz as usize] = 0i64
+        r[zz as usize] = 0i64
+        par[zz as usize] = 0i64
+        let mut y: i64 = 0i64
+        let mut xx: i64 = root
+        while xx != 0i64 {
+            y = xx
+            if k < key[xx as usize] {
+                xx = l[xx as usize]
+            } else {
+                xx = r[xx as usize]
+            }
+        }
+        par[zz as usize] = y
+        if y == 0i64 {
+            root = zz
+        } else if k < key[y as usize] {
+            l[y as usize] = zz
+        } else {
+            r[y as usize] = zz
+        }
+        let mut cur: i64 = zz
+        while par[cur as usize] != 0i64 && col[par[cur as usize] as usize] == 1i64 {
+            let p: i64 = par[cur as usize]
+            let g: i64 = par[p as usize]
+            if l[g as usize] == p {
+                let u: i64 = r[g as usize]
+                if col[u as usize] == 1i64 {
+                    col[p as usize] = 0i64
+                    col[u as usize] = 0i64
+                    col[g as usize] = 1i64
+                    cur = g
+                } else {
+                    if r[p as usize] == cur {
+                    let ya: i64 = r[p as usize]
+                    r[p as usize] = l[ya as usize]
+                    if l[ya as usize] != 0i64 {
+                        par[l[ya as usize] as usize] = p
+                    }
+                    par[ya as usize] = par[p as usize]
+                    if par[p as usize] == 0i64 {
+                        root = ya
+                    } else if p == l[par[p as usize] as usize] {
+                        l[par[p as usize] as usize] = ya
+                    } else {
+                        r[par[p as usize] as usize] = ya
+                    }
+                    l[ya as usize] = p
+                    par[p as usize] = ya
+                        cur = p
+                    }
+                    let p2: i64 = par[cur as usize]
+                    col[p2 as usize] = 0i64
+                    let g2: i64 = par[p2 as usize]
+                    col[g2 as usize] = 1i64
+                    let yb: i64 = l[g2 as usize]
+                    l[g2 as usize] = r[yb as usize]
+                    if r[yb as usize] != 0i64 {
+                        par[r[yb as usize] as usize] = g2
+                    }
+                    par[yb as usize] = par[g2 as usize]
+                    if par[g2 as usize] == 0i64 {
+                        root = yb
+                    } else if g2 == r[par[g2 as usize] as usize] {
+                        r[par[g2 as usize] as usize] = yb
+                    } else {
+                        l[par[g2 as usize] as usize] = yb
+                    }
+                    r[yb as usize] = g2
+                    par[g2 as usize] = yb
+                }
+            } else {
+                let u2: i64 = l[g as usize]
+                if col[u2 as usize] == 1i64 {
+                    col[p as usize] = 0i64
+                    col[u2 as usize] = 0i64
+                    col[g as usize] = 1i64
+                    cur = g
+                } else {
+                    if l[p as usize] == cur {
+                    let yc: i64 = l[p as usize]
+                    l[p as usize] = r[yc as usize]
+                    if r[yc as usize] != 0i64 {
+                        par[r[yc as usize] as usize] = p
+                    }
+                    par[yc as usize] = par[p as usize]
+                    if par[p as usize] == 0i64 {
+                        root = yc
+                    } else if p == r[par[p as usize] as usize] {
+                        r[par[p as usize] as usize] = yc
+                    } else {
+                        l[par[p as usize] as usize] = yc
+                    }
+                    r[yc as usize] = p
+                    par[p as usize] = yc
+                        cur = p
+                    }
+                    let p3: i64 = par[cur as usize]
+                    col[p3 as usize] = 0i64
+                    let g3: i64 = par[p3 as usize]
+                    col[g3 as usize] = 1i64
+                    let yd: i64 = r[g3 as usize]
+                    r[g3 as usize] = l[yd as usize]
+                    if l[yd as usize] != 0i64 {
+                        par[l[yd as usize] as usize] = g3
+                    }
+                    par[yd as usize] = par[g3 as usize]
+                    if par[g3 as usize] == 0i64 {
+                        root = yd
+                    } else if g3 == l[par[g3 as usize] as usize] {
+                        l[par[g3 as usize] as usize] = yd
+                    } else {
+                        r[par[g3 as usize] as usize] = yd
+                    }
+                    l[yd as usize] = g3
+                    par[g3 as usize] = yd
+                }
+            }
+        }
+        col[root as usize] = 0i64
+        i = i + 1usize
+    }
+    let mut out: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    out[0] = nodes
+    out[1] = key[root as usize]
+    out[2] = red_count(root, &l, &r, &col)
+    out[3] = bh(root, &l, &r, &col)
+    out[4] = height(root, &l, &r)
+    let mut mn: i64 = root
+    while l[mn as usize] != 0i64 {
+        mn = l[mn as usize]
+    }
+    out[5] = key[mn as usize]
+    let mut mx: i64 = root
+    while r[mx as usize] != 0i64 {
+        mx = r[mx as usize]
+    }
+    out[6] = key[mx as usize]
+    out[7] = col[root as usize]
+    out[8] = minbh(root, &l, &r, &col)
+    out[9] = redred(root, &l, &r, &col)
+    out[10] = insum(root, &l, &r, &key)
+    return out
+}
+fn main() i64 {
+    let ks: [i64; 16] = [10i64, 20i64, 30i64, 15i64, 25i64, 5i64, 1i64, 7i64, 40i64, 50i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let res: [i64; 16] = rb(&ks, 10i64)
+    return res[10usize] % 256i64
+}
