@@ -16220,3 +16220,40 @@ fn b24_r33_bell_numbers_opt_levels() {
         cases.len()
     );
 }
+
+/// B24-R34（B24 第三十四轮；GAP-25/GL-11j 错编译检测体系化（批 398；第二类斯特林数 S(n,k) 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b24r34；exit code=返回值低 8 位）：
+/// T1→**15**；T2→**25**；T3→**31**；T4→**90**；T5→**94**；T6→**29**；T7→**132**；T8→**213**；T9→**47**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B24 非 B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b24_r34_stirling_second_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b24r34/T1_S5_2.man", 15),
+        ("b24r34/T2_S5_3.man", 25),
+        ("b24r34/T3_S6_2.man", 31),
+        ("b24r34/T4_S6_3.man", 90),
+        ("b24r34/T5_S7_4_mod256.man", 94),
+        ("b24r34/T6_S10_5_mod256.man", 29),
+        ("b24r34/T7_S12_6_mod256.man", 132),
+        ("b24r34/T8_S15_7_mod256.man", 213),
+        ("b24r34/T9_S20_10_mod256.man", 47),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：第二类斯特林数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B24_BATCH398_STIRLING_SECOND cases={} opt_levels=4",
+        cases.len()
+    );
+}
