@@ -1,8 +1,8 @@
-> **⏸ 用户 08:47 指令：“让ai本轮结束后先暂停。”** **B21 完成当前轮后立即停手**；不开始下一轮、不派 B22、不新开 CI rerun/全量门/构建/任务；verify/independent 已 inactive 不唤醒；Lead 停止派工；goal 仍 paused；**恢复等用户明确“继续/恢复”**。以下为暂停前状态。
+> **▶ 用户 12:00 恢复：“用既省token 开发速度又快的方法继续推。”（D458；轻量快跑模式）** B21 从 **R15** 续跑（14/40→40/40；沿用 b21-mainline；不派新 AI/B22）；**每 5 轮一批**（R15–19/20–24/25–29/30–34/35–39/R40）：批内 9 形×4 O 探针+测试，**不逐轮写长报告/P/21/17/三环**，每批 1 份≤40 行 batch 报告+台账 5 行，**批末一次 commit+push**；AGENTS/HANDOFF/manifest 每批一次；**不逐轮查/等 CI**（批末/R20/R30/R40 查；R8–R14 第一批末一次回填；failure 保留不自动 rerun）；全量 `miscompile_probes` 只批末/R20/R30/R40；不跑全量门（锁旧）；批末只给 Lead ≤4 行；**R40 后停手报 Lead、不自行开 B22**；不称 clean/安全；不关 IR/Gate；不新开 IR/P0；无付费。
 >
 > **▶ B18 40/40 收口（2026-12-29）：tests 2109；miscompile 183/183；终稿 `docs/l9.5/b18-final-2026-12-29.md`；CI 35 success（R1–R4 Format failure 保留）；clean 0/40。**
 > **▶ D453（07:53）：B20 40/40 终稿 `c933bed3` 已验收（D452）；Lead 已派新 AI `b21-mainline`（DSH subagent；deepseek-official；无付费）开 B21 R1–R40（GL-11j/GAP-25 批 245+）；B20 停手；B21 唯一 core writer；B21 40/40 后停手报 Lead（不自行开 B22）；B20 终稿 tests 2187；miscompile 261/261；CI 29 success；R37 DAP flake；clean 0/40；台账重建待核；B20-R37 rerun 已授权（task-184）；B20 verify/independent 并行；B21 0/40 起；无付费。**
-> **▶ B21 暂停 14/40（2026-12-29；用户 08:47 指示本轮结束即暂停；Lead D456）：R14 批 258 路径规范化与文件系统树 后停（HEAD `b227c236`）；tests 2201；miscompile 275/275；探针 14 目录/126 `.man`（累计 131/1179）；CI：B21 success 7 轮（R1–R7）；in_progress R8–R13；未到 40/40、**未完成、等用户恢复**；不开始 R15、不自行开 B22；无付费；不称 clean。**
+> **▶ B21 续跑（D458）：14/40 起；R15–R40 轻量快跑；tests 2201；miscompile 275/275；探针 14/126；R14 `b227c236`；R40 后停手报 Lead；不派 B22。**
 > **▶ D447（05:32）：B19 40/40 收口 `910f778f`（D446）；派 `b20-mainline` 开 B20 R1–R40（批 206+）；B20 停手报 Lead；clean 0/40。**
 >
 > **▶ D431（00:32）：B17 40/40 收口 `cfc68bc3`（D430）；派 `b18-mainline` 开 B18 R1–R40（批 128+）；B18 停手报 Lead；clean 0/40。**
