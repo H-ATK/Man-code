@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-849（B26-R37，GAP-25/GL-11j 批 481：史密斯数 4 O 级；B26 37/40）
+- **报告** `docs/l9.5/b26-r37-smith-numbers-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r37/`（9 `.man` + README）；新 `miscompile_probes::b26_r37_smith_numbers_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→6；T2→20；T3→49；T4→4；T5→4；T6→85；T7→9；T8→122；T9→227。
+- **可用**：合数 n 且 digitsum(n)=Σdigitsum(p)（素因子计重数）；前 20 个=4,22,27,58,85,94,121,166,202,265,274,319,346,355,378,382,391,438,454,483；≤100=6、≤500=20、≤1000=49；和≤1000=25860→mod256=4；4=2·2（4=2+2）、22=2·11（4=2+2）、27=3^3（9=3+3+3）、58=2·29（13=2+11）、85=5·17（13=5+8）、94=2·47（13=2+11）。
+- **注意**：仅 ≤1000 的 Smith 数枚举；未验证 Smith 数无穷性等；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r552` + MD `批 481`；行数 129 不变；`miscompile_probes` 497→**498/498**；tests 2423→**2424**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~07:10）**：B25 success 40（R1–R40 全绿）；B26 success 11（R1–R10、R12）；in_progress 14（R11、R13–R25；windows-latest 多挂起）；queued 5（R26–R30）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/37（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 37/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r37/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r37-smith-numbers-opt-levels-2026-12-30.md`、B26 台账 R37、P-849、21 §1085。
+
 ## P-848（B26-R36，GAP-25/GL-11j 批 480：卡迈克尔数 4 O 级；B26 36/40）
 - **报告** `docs/l9.5/b26-r36-carmichael-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r36/`（9 `.man` + README）；新 `miscompile_probes::b26_r36_carmichael_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→7；T2→129；T3→49；T4→81；T5→193；T6→161；T7→5；T8→201；T9→207。
