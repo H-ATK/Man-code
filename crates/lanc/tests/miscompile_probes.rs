@@ -13282,3 +13282,37 @@ fn b22_r31_naive_bayes_opt_levels() {
         cases.len()
     );
 }
+
+/// B22-R32（B22 第三十二轮；GAP-25/GL-11j 错编译检测体系化（批 316；Gini 不纯度与分裂增益 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r32；exit code=返回值低 8 位）：
+/// T1→**48**；T2→**32**；T3→**48**；T4→**50**；T5→**48**；T6→**32**；T7→**0**；T8→**16**；T9→**33**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r32_gini_split_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r32/T1_gini_root.man", 48),
+        ("b22r32/T2_gini_4_1.man", 32),
+        ("b22r32/T3_gini_3_2.man", 48),
+        ("b22r32/T4_gini_4_4.man", 50),
+        ("b22r32/T5_weighted_a.man", 48),
+        ("b22r32/T6_weighted_b.man", 32),
+        ("b22r32/T7_gain_a.man", 0),
+        ("b22r32/T8_gain_b.man", 16),
+        ("b22r32/T9_gain_ratio.man", 33),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Gini 分裂运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B22_BATCH316_GINI_SPLIT cases={} opt_levels=4", cases.len());
+}

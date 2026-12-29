@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-684（B22-R32，GAP-25/GL-11j 批 316：Gini 不纯度与分裂增益 4 O 级；B22 32/40）
+- **报告** `docs/l9.5/b22-r32-gini-split-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r32/`（9 `.man` + README）；新 `miscompile_probes::b22_r32_gini_split_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→48；T2→32；T3→48；T4→50；T5→48；T6→32；T7→0；T8→16；T9→33。
+- **可用**：`gini(n,p)=100 − p²·100/n² − (n−p)²·100/n²`（×100 截断）；`weighted=(n1·g1+n2·g2)/(n1+n2)`；gain=root−weighted；gain ratio=gain·100/root；guard 读取全部中间量防 unused。
+- **注意**：×100 整数截断；仅两个二分裂（A=(5,3)+(5,3)、B=(5,4)+(5,4)）与四个 Gini 点；未实现完整树/多类别/连续阈值；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r387` + MD `批 316`；行数 129 不变；`miscompile_probes` 332→**333/333**；tests 2258→**2259**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（~19:47）R1–R40 success（40）；B22 R1–R14 success（14）；B22 R15–R27 in_progress（13）；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/32（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 32/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r32/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r32-gini-split-opt-levels-2026-12-29.md`、B22 台账 R32、P-684、21 §920。
+
 ## P-683（B22-R31，GAP-25/GL-11j 批 315：朴素贝叶斯 4 O 级；B22 31/40）
 - **报告** `docs/l9.5/b22-r31-naive-bayes-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r31/`（9 `.man` + README）；新 `miscompile_probes::b22_r31_naive_bayes_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→26；T2→4；T3→32；T4→22；T5→6；T6→19；T7→75；T8→24；T9→1（spam30/ham20；free 25/3；meeting 5/18；|V|=2）。

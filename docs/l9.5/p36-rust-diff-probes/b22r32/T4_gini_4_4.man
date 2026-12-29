@@ -1,0 +1,28 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn gini(n: i64, p: i64) i64 {
+    let q: i64 = n - p
+    let nn: i64 = n * n
+    let pos: i64 = p * p * 100i64 / nn
+    let neg: i64 = q * q * 100i64 / nn
+    return 100i64 - pos - neg
+}
+fn weighted(n1: i64, g1: i64, n2: i64, g2: i64) i64 {
+    return (n1 * g1 + n2 * g2) / (n1 + n2)
+}
+fn main() i64 {
+    let root: i64 = gini(10i64, 6i64)
+    let ga: i64 = gini(5i64, 3i64)
+    let gb: i64 = gini(5i64, 4i64)
+    let wa: i64 = weighted(5i64, ga, 5i64, ga)
+    let wb: i64 = weighted(5i64, gb, 5i64, gb)
+    let gain_a: i64 = root - wa
+    let gain_b: i64 = root - wb
+    let guard: i64 = root + ga + gb + wa + wb + gain_a + gain_b
+    if guard < 0i64 {
+        return -1i64
+    }
+    return gini(8i64, 4i64)
+}
