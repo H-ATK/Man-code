@@ -96,3 +96,12 @@
 - 状态：**B26 10/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - **全量 checkpoint（R10）**：`cargo test -p lanc --test miscompile_probes`（默认并行）→ **471 passed / 0 failed**（1039.45s）；B26 10/40。
 - 下一步（B26-R11+）：批 455+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。
+| B26-R11 | 2026-12-30 | **GAP-25/GL-11j 批 455：斯芬尼克数 4 O 级**：`b26-r11-sphenic-opt-levels-2026-12-30.md`——9 形：5、61、135、77、152、204、222、42、226；矩阵 r526/批 455；`miscompile_probes` **472/472**；tests **2398**；evidence OK（131/2402/6/2396/2398）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~06:02）B25 success 39；R40 in_progress；B26 R1–R9 in_progress（linux-full/windows-latest）；R10 queued；failure 0；clean 0/11；B26 11/40 | miscompile 472/472；clippy 0；tests 2398；evidence 131/2402/6/2396/2398；borrow 179；矩阵 129；R-12 11/11 | **CI（~06:02）：B25 success 39；R40 in_progress；B26 R1–R9 in_progress；R10 queued；failure 0**；全量门未跑 | `b26-r11-sphenic-opt-levels-2026-12-30.md`；`b26r11/` |
+
+## B26-R11（2026-12-30，B26 第十一轮；GAP-25/GL-11j 批 455：斯芬尼克数 4 O 级）
+- 报告 `b26-r11-sphenic-opt-levels-2026-12-30.md`；探针 `b26r11/`（9 `.man` + README）；新 `miscompile_probes::b26_r11_sphenic_opt_levels`（9 形：5/61/135/77/152/204/222/42/226；4 O 级，逐次 stderr 空）。
+- 可用：恰为 3 个不同素因子之积；前 20 个=30,42,66,70,78,102,105,110,114,130,138,154,165,170,174,182,186,190,195,222；≤100=5、≤500=61、≤1000=135、≤5000=845（→77）；和 mod256：≤1000=152、≤5000=204；≤1000 中奇数 42 个、最大 994→226；第 20 个 222、第 30 个 285、第 100 个 762；≤1000 中偶数 93 个。
+- 矩阵 JSON r526 + MD 批455；行数 129 不变；`miscompile_probes` 471→**472/472**；tests **2398**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~06:02）**：B25 success 39（R1–R39）；R40 in_progress（windows-latest 1 job 挂起；其余 3 job success）；B26 R1–R9 in_progress（ubuntu 2 job success；linux-full 与 windows-latest 未完成）；R10 queued；failure 0；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B26 11/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B26-R12+）：批 456+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。

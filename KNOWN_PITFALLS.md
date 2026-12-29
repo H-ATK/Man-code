@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-823（B26-R11，GAP-25/GL-11j 批 455：斯芬尼克数 4 O 级；B26 11/40）
+- **报告** `docs/l9.5/b26-r11-sphenic-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r11/`（9 `.man` + README）；新 `miscompile_probes::b26_r11_sphenic_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→5；T2→61；T3→135；T4→77；T5→152；T6→204；T7→222；T8→42；T9→226。
+- **可用**：恰为 3 个不同素因子之积；前 20 个=30,42,66,70,78,102,105,110,114,130,138,154,165,170,174,182,186,190,195,222；≤100=5、≤500=61、≤1000=135、≤5000=845（→77）；和 mod256：≤1000=152、≤5000=204；≤1000 中奇数 42 个、最大 994→226；第 20 个 222、第 30 个 285、第 100 个 762；≤1000 中偶数 93 个。
+- **注意**：仅 ≤5000 的计数/和/极值；未验证 Sphenic 数的密度/无穷性；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r526` + MD `批 455`；行数 129 不变；`miscompile_probes` 471→**472/472**；tests 2397→**2398**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~06:02 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/11（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 11/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r11/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r11-sphenic-opt-levels-2026-12-30.md`、B26 台账 R11、P-823、21 §1059。
+
 ## P-822（B26-R10，GAP-25/GL-11j 批 454：哈沙德数 4 O 级；B26 10/40）
 - **报告** `docs/l9.5/b26-r10-harshad-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r10/`（9 `.man` + README）；新 `miscompile_probes::b26_r10_harshad_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→33；T2→128；T3→213；T4→198；T5→100；T6→131；T7→210；T8→9；T9→158。

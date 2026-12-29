@@ -1,0 +1,85 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn is_sphenic(x: i64) i64 {
+    let mut n: i64 = x
+    let mut d: i64 = 2i64
+    let mut groups: i64 = 0i64
+    let mut ok: i64 = 1i64
+    while d * d <= n {
+        if n % d == 0i64 {
+            let mut c: i64 = 0i64
+            while n % d == 0i64 {
+                n = n / d
+                c = c + 1i64
+            }
+            groups = groups + 1i64
+            if c != 1i64 {
+                ok = 0i64
+            }
+        }
+        d = d + 1i64
+    }
+    if n > 1i64 {
+        groups = groups + 1i64
+    }
+    if groups == 3i64 && ok == 1i64 {
+        return 1i64
+    }
+    return 0i64
+}
+fn sph_run(n: i64, mode: i64, arg: i64) i64 {
+    let mut cnt: i64 = 0i64
+    let mut sm: i64 = 0i64
+    let mut mx: i64 = 0i64
+    let mut odd: i64 = 0i64
+    let mut nth: i64 = 0i64
+    let mut k: i64 = 2i64
+    while k <= n {
+        if is_sphenic(k) == 1i64 {
+            cnt = cnt + 1i64
+            sm = sm + k
+            if k > mx {
+                mx = k
+            }
+            if k % 2i64 == 1i64 {
+                odd = odd + 1i64
+            }
+            if mode == 4i64 && cnt == arg {
+                nth = k
+                k = n
+            }
+        }
+        k = k + 1i64
+    }
+    if mode == 0i64 {
+        return cnt % 256i64
+    }
+    if mode == 1i64 {
+        return sm % 256i64
+    }
+    if mode == 2i64 {
+        return mx % 256i64
+    }
+    if mode == 3i64 {
+        return odd % 256i64
+    }
+    return nth % 256i64
+}
+fn main() i64 {
+    let v1: i64 = sph_run(100i64, 0i64, 0i64)
+    let v2: i64 = sph_run(500i64, 0i64, 0i64)
+    let v3: i64 = sph_run(1000i64, 0i64, 0i64)
+    let v4: i64 = sph_run(5000i64, 0i64, 0i64)
+    let v5: i64 = sph_run(1000i64, 1i64, 0i64)
+    let v6: i64 = sph_run(5000i64, 1i64, 0i64)
+    let v7: i64 = sph_run(5000i64, 4i64, 20i64)
+    let v8: i64 = sph_run(1000i64, 3i64, 0i64)
+    let v9: i64 = sph_run(1000i64, 2i64, 0i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v7
+}

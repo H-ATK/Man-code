@@ -18201,3 +18201,37 @@ fn b26_r10_harshad_opt_levels() {
     }
     println!("B26_BATCH454_HARSHAD cases={} opt_levels=4", cases.len());
 }
+
+/// B26-R11（B26 第十一轮；GAP-25/GL-11j 错编译检测体系化（批 455；斯芬尼克数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b26r11；exit code=返回值低 8 位）：
+/// T1→**5**；T2→**61**；T3→**135**；T4→**77**；T5→**152**；T6→**204**；T7→**222**；T8→**42**；T9→**226**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B26 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b26_r11_sphenic_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b26r11/T1_cnt_100.man", 5),
+        ("b26r11/T2_cnt_500.man", 61),
+        ("b26r11/T3_cnt_1000.man", 135),
+        ("b26r11/T4_cnt_5000_mod.man", 77),
+        ("b26r11/T5_sum_1000.man", 152),
+        ("b26r11/T6_sum_5000.man", 204),
+        ("b26r11/T7_nth_20.man", 222),
+        ("b26r11/T8_odd_1000.man", 42),
+        ("b26r11/T9_max_1000_mod.man", 226),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：斯芬尼克数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B26_BATCH455_SPHENIC cases={} opt_levels=4", cases.len());
+}
