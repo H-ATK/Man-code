@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-815（B26-R3，GAP-25/GL-11j 批 447：帕多瓦数列 4 O 级；B26 3/40）
+- **报告** `docs/l9.5/b26-r3-padovan-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r3/`（9 `.man` + README）；新 `miscompile_probes::b26_r3_padovan_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→12；T2→49；T3→200；T4→48；T5→1；T6→13；T7→109；T8→46；T9→24。
+- **可用**：P0=P1=P2=1；P(n)=P(n−2)+P(n−3)；P0..P20=1,1,1,2,2,3,4,5,7,9,12,16,21,28,37,49,65,86,114,151,200；mod256：P25=48、P30=1、P35=13、P40=109、P45=238、P50=255、P55=176、P60=98；ΣP0..20=814→46、Σ0..30→11、Σ0..40→236；奇数(0..40)=24、偶数 17；P(i)%3==0（i≤40）12 个；P20..25 mod64=8,9,31,17,40,48。
+- **注意**：仅 n≤60 的项/和/奇偶；未验证 Padovan 的塑料常数渐近或与 Perrin 的关系；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r518` + MD `批 447`；行数 129 不变；`miscompile_probes` 463→**464/464**；tests 2389→**2390**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~05:50 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/3（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 3/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r3/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r3-padovan-opt-levels-2026-12-30.md`、B26 台账 R3、P-815、21 §1051。
+
 ## P-814（B26-R2，GAP-25/GL-11j 批 446：纳拉亚纳数 4 O 级；B26 2/40）
 - **报告** `docs/l9.5/b26-r2-narayana-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r2/`（9 `.man` + README）；新 `miscompile_probes::b26_r2_narayana_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→6；T2→20；T3→50；T4→175；T5→234；T6→228；T7→172；T8→150；T9→29。
