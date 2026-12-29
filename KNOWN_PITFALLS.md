@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-817（B26-R5，GAP-25/GL-11j 批 449：特里波纳契数列 4 O 级；B26 5/40）
+- **报告** `docs/l9.5/b26-r5-tribonacci-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r5/`（9 `.man` + README）；新 `miscompile_probes::b26_r5_tribonacci_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→81；T2→169；T3→50；T4→20；T5→127；T6→177；T7→24；T8→60；T9→15。
+- **可用**：T0=T1=0、T2=1；T(n)=T(n−1)+T(n−2)+T(n−3)；T0..T20=0,0,1,1,2,4,7,13,24,44,81,149,274,504,927,1705,3136,5768,10609,19513,35890；T10=81、T15=1705→169、T20=35890→50、T25=755476→20、T30=15902591→127、T35=334745777→177、T40=7046319384→24、T50→17、T60→194；ΣT0..20→60、Σ0..30→31、Σ0..40→228；奇数(0..30)=15；T(n) mod 2 周期 4（0,0,1,1）；T(0..30)%7==0 8 个。
+- **注意**：仅 n≤60 的项/和/奇偶；未验证 Tribonacci 常数极限或模周期；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r520` + MD `批 449`；行数 129 不变；`miscompile_probes` 465→**466/466**；tests 2391→**2392**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~05:50 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/5（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 5/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r5/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r5-tribonacci-opt-levels-2026-12-30.md`、B26 台账 R5、P-817、21 §1053。
+
 ## P-816（B26-R4，GAP-25/GL-11j 批 448：佩兰数列 4 O 级；B26 4/40）
 - **报告** `docs/l9.5/b26-r4-perrin-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r4/`（9 `.man` + README）；新 `miscompile_probes::b26_r4_perrin_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→17；T2→68；T3→21；T4→106；T5→2；T6→181；T7→14；T8→104；T9→10。
