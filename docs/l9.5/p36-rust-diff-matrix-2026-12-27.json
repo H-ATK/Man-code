@@ -1594,6 +1594,10 @@
     "r376": [
       "**B22-R21（R376；GAP-25/GL-11j 批 305：inode 多级索引与块数计算（direct/single/double、逻辑块级联、索引块计数））**：T1→**12**；T2→**64**；T3→**0**；T4→**1**；T5→**2**；T6→**2**；T7→**1**；T8→**1**；T9→**14**（9 形×4 O 级、stderr 空）；记录：level(lb)、blocks_for(size)（ceil+索引块）、每块 1024 指针可用",
       "新 `miscompile_probes::b22_r21_inode_index_opt_levels`；`miscompile_probes` 321→**322/322**；探针 `b22r21/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2247→**2248**；矩阵 129 行不变"
+    ],
+    "r377": [
+      "**B22-R22（R377；GAP-25/GL-11j 批 306：信号量 PV 与有界缓冲区生产者-消费者（阻塞计数））**：T1→**0**；T2→**1**；T3→**1**；T4→**0**；T5→**1**；T6→**4**；T7→**4**；T8→**1**；T9→**2**（9 形×4 O 级、stderr 空）；记录：pv（P/V/blocked 编码）、prodcons（cap3 段编码）、guard 可用",
+      "新 `miscompile_probes::b22_r22_semaphore_opt_levels`；`miscompile_probes` 322→**323/323**；探针 `b22r22/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2248→**2249**；矩阵 129 行不变"
     ]
   },
   "rows": [

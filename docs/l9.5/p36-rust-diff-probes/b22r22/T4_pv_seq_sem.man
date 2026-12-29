@@ -1,0 +1,58 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn pv(ops: &[i64], n: i64, init: i64) i64 {
+    let mut s: i64 = init
+    let mut blocked: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < n as usize {
+        if ops[i] == 1i64 {
+            if s > 0i64 {
+                s = s - 1i64
+            } else {
+                blocked = blocked + 1i64
+            }
+        } else {
+            s = s + 1i64
+        }
+        i = i + 1usize
+    }
+    return s * 100i64 + blocked
+}
+fn prodcons(ops: &[i64], n: i64) i64 {
+    let mut count: i64 = 0i64
+    let mut produced: i64 = 0i64
+    let mut consumed: i64 = 0i64
+    let mut fullb: i64 = 0i64
+    let mut emptyb: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < n as usize {
+        if ops[i] == 1i64 {
+            if count < 3i64 {
+                count = count + 1i64
+                produced = produced + 1i64
+            } else {
+                fullb = fullb + 1i64
+            }
+        } else {
+            if count > 0i64 {
+                count = count - 1i64
+                consumed = consumed + 1i64
+            } else {
+                emptyb = emptyb + 1i64
+            }
+        }
+        i = i + 1usize
+    }
+    return produced * 10000i64 + consumed * 1000i64 + fullb * 100i64 + emptyb * 10i64 + count
+}
+fn main() i64 {
+    let a: [i64; 8] = [1i64, 1i64, 2i64, 1i64, 0i64, 0i64, 0i64, 0i64]
+    let p: [i64; 12] = [1i64, 1i64, 1i64, 1i64, -1i64, 1i64, -1i64, -1i64, -1i64, -1i64, 0i64, 0i64]
+    let guard: i64 = a[0usize] + p[0usize]
+    if guard < -100i64 {
+        return -1i64
+    }
+    return pv(&a, 4i64, 1i64) / 100i64
+}

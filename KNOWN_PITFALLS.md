@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-674（B22-R22，GAP-25/GL-11j 批 306：信号量 PV 与生产者-消费者 4 O 级；B22 22/40）
+- **报告** `docs/l9.5/b22-r22-semaphore-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r22/`（9 `.man` + README）；新 `miscompile_probes::b22_r22_semaphore_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→0；T2→1；T3→1；T4→0；T5→1；T6→4；T7→4；T8→1；T9→2。
+- **可用**：`pv(ops,n,init)` 返回 `sem*100+blocked`（ops 1=P、2=V；s>0 减 1 否则 blocked++）；`prodcons(ops,n)` cap 3 返回 `produced*10000+consumed*1000+fullb*100+emptyb*10+count`（1=产、−1=消）；分段解码；`guard` 读取 a/p 防 unused。
+- **注意**：顺序模拟（非并发线程）；有界缓冲 3；无调度/竞态/条件变量；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r377` + MD `批 306`；行数 129 不变；`miscompile_probes` 322→**323/323**；tests 2248→**2249**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（~19:12）R1–R40 success（40）；B22 R1–R10 success（10）；B22 R11–R19 in_progress（9）；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/22（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 22/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r22/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r22-semaphore-opt-levels-2026-12-29.md`、B22 台账 R22、P-674、21 §910。
+
 ## P-673（B22-R21，GAP-25/GL-11j 批 305：inode 多级索引 4 O 级；B22 21/40）
 - **报告** `docs/l9.5/b22-r21-inode-index-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r21/`（9 `.man` + README）；新 `miscompile_probes::b22_r21_inode_index_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→12；T2→64；T3→0；T4→1；T5→2；T6→2；T7→1；T8→1；T9→14（块 4096B；指针 4B；直接 12）。
