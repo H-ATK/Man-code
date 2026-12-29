@@ -1547,6 +1547,18 @@
 - **B21 进度**：**B21 9/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r9/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r9-ipv4-cidr-networking-opt-levels-2026-12-29.md`、B21 台账 R9、P-621、21 §856。
 
+## P-622（B21-R10，GAP-25/GL-11j 批 254：协议帧解析与状态机 4 O 级；B21 10/40）
+- **报告** `docs/l9.5/b21-r10-protocol-frame-state-machine-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r10/`（9 `.man` + README）；新 `miscompile_probes::b21_r10_protocol_frame_state_machine_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→10；T2→160；T3→1；T4→31；T5→16；T6→51；T7→111；T8→2；T9→55。
+- **可用**：字节流 [i64] 有限状态机（IDLE→LEN→PAYLOAD→CHK→IDLE）；帧头 0xAA；长度 1..8；载荷和 mod 256 校验；合法/坏帧计数；payload 字节数与和；垃圾字节跳过与重同步；截断帧停留状态；状态转移计数；综合统计
+- **注意**：单字节长度/和校验；帧 ≤8 字节载荷、流 ≤22 字节；未测转义/字节填充/CRC16/大端长度/多字节校验；未测超时重传/窗口/ACK（另轮）；未测流式分片输入；输入写死
+- **矩阵**：JSON `summary.r325` + MD `批 254`；行数 129 不变；`miscompile_probes` **271/271**（270→271）；tests 2196→**2197**；evidence OK（131/2201/6/2195/2197）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 08:23）**：B21 in_progress/queued R1–R8；B20 success 38 轮（R1–R36、R38–R39）；in_progress/queued R37；R40 skip（终稿）。
+- **R10 全量 checkpoint**：`cargo test -p lanc --test miscompile_probes` → **271 passed / 0 failed（899.52s）**（B20 261 → B21 271；R1–R10 全量）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B21 不重开 P0/IR。
+- **B21 进度**：**B21 10/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r10/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r10-protocol-frame-state-machine-opt-levels-2026-12-29.md`、B21 台账 R10、P-622、21 §857。
+
 ## P-572（B19-R40 终稿，2026-12-29：**B19 40/40 收口**；GL-11j 批 167–205；停手报 Lead、不自行开 B20）
 - **终稿** `docs/l9.5/b19-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b19.md`（R1–R40）。
 - **B19 实绩**：R1–R40（39 批测轮 批 167–205 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b19r1–b19r39）；`miscompile_probes` 183→**222/222**（+39 个 b19 `#[test]`）；tests 2109→**2148**；矩阵 summary 202→276（r238–r276）/MD 批 149→205、行 129 不变；evidence 131/2152/6/2146/2148；P-533…P-571 + P-572；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。

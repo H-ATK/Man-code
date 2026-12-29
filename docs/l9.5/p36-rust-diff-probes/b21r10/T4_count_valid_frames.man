@@ -1,0 +1,74 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn parse_stream(bs: &[i64], n: usize, what: i64) i64 {
+    let mut st: i64 = 0i64
+    let mut len: i64 = 0i64
+    let mut left: i64 = 0i64
+    let mut sum: i64 = 0i64
+    let mut valid: i64 = 0i64
+    let mut bad: i64 = 0i64
+    let mut psum: i64 = 0i64
+    let mut pbytes: i64 = 0i64
+    let mut trans: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < n {
+        let b: i64 = bs[i]
+        if st == 0i64 {
+            if b == 170i64 {
+                st = 1i64
+                trans = trans + 1i64
+            }
+        } else if st == 1i64 {
+            if b > 0i64 && b <= 8i64 {
+                len = b
+                left = b
+                sum = 0i64
+                st = 2i64
+                trans = trans + 1i64
+            } else {
+                st = 0i64
+                trans = trans + 1i64
+            }
+        } else if st == 2i64 {
+            sum = sum + b
+            left = left - 1i64
+            if left == 0i64 {
+                st = 3i64
+                trans = trans + 1i64
+            }
+        } else {
+            if b == sum % 256i64 {
+                valid = valid + 1i64
+                psum = psum + sum
+                pbytes = pbytes + len
+            } else {
+                bad = bad + 1i64
+            }
+            st = 0i64
+            trans = trans + 1i64
+        }
+        i = i + 1usize
+    }
+    if what == 0i64 {
+        return valid
+    }
+    if what == 1i64 {
+        return psum
+    }
+    if what == 2i64 {
+        return trans
+    }
+    if what == 3i64 {
+        return bad
+    }
+    return pbytes
+}
+
+fn main() i64 {
+    let bs: [i64; 22] = [170i64, 3i64, 10i64, 20i64, 30i64, 60i64, 170i64, 2i64, 5i64, 6i64, 11i64, 170i64, 1i64, 9i64, 10i64, 170i64, 4i64, 1i64, 2i64, 3i64, 4i64, 10i64]
+    let v: i64 = parse_stream(&bs, 22usize, 0i64)
+    let b: i64 = parse_stream(&bs, 22usize, 3i64)
+    return v * 10i64 + b
+}

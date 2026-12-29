@@ -11049,3 +11049,40 @@ fn b21_r9_ipv4_cidr_networking_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R10（B21 第十轮；GAP-25/GL-11j 错编译检测体系化（批 254；协议帧解析与状态机 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r10；exit code=返回值低 8 位）：
+/// T1 `载荷校验和：字节 [1,2,3,4] 和 10 mod 256 → 10`→**10**；T2 `合法帧 [AA,3,10,20,30,60]：len 3、sum 60=chk → valid 1、payload 和 60 → 1*100+60=160`→**160**；T3 `坏校验帧 [AA,1,9,10]：sum 9≠chk 10 → valid 0、bad 1 → 1`→**1**；T4 `流 22 字节 4 帧（3 好 1 坏）→ valid 3、bad 1 → 3*10+1=31`→**31**；T5 `状态机转移：4 帧各 4 次（IDLE→LEN→PAYLOAD→CHK→IDLE）→ 16`→**16**；T6 `载荷统计：合法帧 payload 字节 9、和 81 → 81*10+9=819 → 819%256=51`→**51**；T7 `垃圾字节重同步 [0,99,AA,2,5,6,11]：IDLE 跳过 0/99 后收 1 帧 → valid 1、和 11 → 111`→**111**；T8 `截断帧 [AA,3,10,20]：停在 payload、valid 0；状态转移 2（IDLE→LEN→PAYLOAD）→ 2`→**2**；T9 `综合：valid 3、bad 1、payload 和 81 → 3*100+1*10+(81%10)=311 → 311%256=55`→**55**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r10_protocol_frame_state_machine_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r10/T1_payload_checksum.man", 10),
+        ("b21r10/T2_valid_single_frame.man", 160),
+        ("b21r10/T3_bad_checksum_frame.man", 1),
+        ("b21r10/T4_count_valid_frames.man", 31),
+        ("b21r10/T5_state_transitions.man", 16),
+        ("b21r10/T6_payload_bytes_and_sum.man", 51),
+        ("b21r10/T7_junk_resync.man", 111),
+        ("b21r10/T8_truncated_frame.man", 2),
+        ("b21r10/T9_stream_summary.man", 55),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：协议帧解析与状态机运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH254_PROTOCOL_FRAME_STATE_MACHINE cases={} opt_levels=4",
+        cases.len()
+    );
+}
