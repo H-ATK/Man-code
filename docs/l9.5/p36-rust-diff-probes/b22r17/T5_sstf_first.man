@@ -1,0 +1,170 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn absv(x: i64) i64 {
+    if x < 0i64 {
+        return 0i64 - x
+    }
+    return x
+}
+fn fcfs_total(r: &[i64], n: i64, h0: i64) i64 {
+    let mut head: i64 = h0
+    let mut tot: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < n as usize {
+        tot = tot + absv(r[i] - head)
+        head = r[i]
+        i = i + 1usize
+    }
+    return tot
+}
+fn sstf_at(r: &[i64], n: i64, h0: i64, idx: i64) i64 {
+    let mut used: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut head: i64 = h0
+    let mut k: i64 = 0i64
+    let mut ans: i64 = 0i64
+    while k <= idx {
+        let mut best: i64 = 0i64
+        let mut bd: i64 = 1000000i64
+        let mut i: usize = 0usize
+        while i < n as usize {
+            if used[i] == 0i64 {
+                let dd: i64 = absv(r[i] - head)
+                if dd < bd {
+                    bd = dd
+                    best = i as i64
+                }
+            }
+            i = i + 1usize
+        }
+        used[best as usize] = 1i64
+        head = r[best as usize]
+        ans = head
+        k = k + 1i64
+    }
+    return ans
+}
+fn sstf_total(r: &[i64], n: i64, h0: i64) i64 {
+    let mut used: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut head: i64 = h0
+    let mut tot: i64 = 0i64
+    let mut k: i64 = 0i64
+    while k < n {
+        let mut best: i64 = 0i64
+        let mut bd: i64 = 1000000i64
+        let mut i: usize = 0usize
+        while i < n as usize {
+            if used[i] == 0i64 {
+                let dd: i64 = absv(r[i] - head)
+                if dd < bd {
+                    bd = dd
+                    best = i as i64
+                }
+            }
+            i = i + 1usize
+        }
+        used[best as usize] = 1i64
+        tot = tot + bd
+        head = r[best as usize]
+        k = k + 1i64
+    }
+    return tot
+}
+fn scan_at(r: &[i64], n: i64, h0: i64, idx: i64) i64 {
+    let mut s: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut i: usize = 0usize
+    while i < n as usize {
+        s[i] = r[i]
+        i = i + 1usize
+    }
+    let mut a: usize = 0usize
+    while a < n as usize {
+        let mut b: usize = a
+        let mut c: usize = a + 1usize
+        while c < n as usize {
+            if s[c] < s[b] {
+                b = c
+            }
+            c = c + 1usize
+        }
+        let t: i64 = s[a]
+        s[a] = s[b]
+        s[b] = t
+        a = a + 1usize
+    }
+    let mut k: i64 = 0i64
+    let mut ans: i64 = 0i64
+    i = 0usize
+    while i < n as usize {
+        if s[i] >= h0 {
+            if k == idx {
+                ans = s[i]
+                return ans
+            }
+            k = k + 1i64
+        }
+        i = i + 1usize
+    }
+    let mut j: usize = n as usize
+    while j > 0usize {
+        j = j - 1usize
+        if s[j] < h0 {
+            if k == idx {
+                ans = s[j]
+                return ans
+            }
+            k = k + 1i64
+        }
+    }
+    return ans
+}
+fn scan_total(r: &[i64], n: i64, h0: i64) i64 {
+    let mut s: [i64; 16] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut i: usize = 0usize
+    while i < n as usize {
+        s[i] = r[i]
+        i = i + 1usize
+    }
+    let mut a: usize = 0usize
+    while a < n as usize {
+        let mut b: usize = a
+        let mut c: usize = a + 1usize
+        while c < n as usize {
+            if s[c] < s[b] {
+                b = c
+            }
+            c = c + 1usize
+        }
+        let t: i64 = s[a]
+        s[a] = s[b]
+        s[b] = t
+        a = a + 1usize
+    }
+    let mut head: i64 = h0
+    let mut tot: i64 = 0i64
+    i = 0usize
+    while i < n as usize {
+        if s[i] >= h0 {
+            tot = tot + absv(s[i] - head)
+            head = s[i]
+        }
+        i = i + 1usize
+    }
+    let mut j: usize = n as usize
+    while j > 0usize {
+        j = j - 1usize
+        if s[j] < h0 {
+            tot = tot + absv(s[j] - head)
+            head = s[j]
+        }
+    }
+    return tot
+}
+fn q_arr() [i64; 16] {
+    return [98i64, 183i64, 37i64, 122i64, 14i64, 124i64, 65i64, 67i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+}
+fn main() i64 {
+    let q: [i64; 16] = q_arr()
+    return sstf_at(&q, 8i64, 53i64, 0i64)
+}

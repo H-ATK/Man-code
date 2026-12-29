@@ -12748,3 +12748,37 @@ fn b22_r16_banker_opt_levels() {
     }
     println!("B22_BATCH300_BANKER cases={} opt_levels=4", cases.len());
 }
+
+/// B22-R17（B22 第十七轮；GAP-25/GL-11j 错编译检测体系化（批 301；磁盘调度 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r17；exit code=返回值低 8 位）：
+/// T1→**64**；T2→**23**；T3→**29**；T4→**98**；T5→**65**；T6→**67**；T7→**65**；T8→**14**；T9→**14**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r17_disk_scheduling_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r17/T1_fcfs_total_div10.man", 64),
+        ("b22r17/T2_sstf_total_div10.man", 23),
+        ("b22r17/T3_scan_total_div10.man", 29),
+        ("b22r17/T4_fcfs_first.man", 98),
+        ("b22r17/T5_sstf_first.man", 65),
+        ("b22r17/T6_sstf_second.man", 67),
+        ("b22r17/T7_scan_first.man", 65),
+        ("b22r17/T8_scan_last.man", 14),
+        ("b22r17/T9_sstf_fourth.man", 14),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：磁盘调度运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B22_BATCH301_DISK_SCHED cases={} opt_levels=4", cases.len());
+}

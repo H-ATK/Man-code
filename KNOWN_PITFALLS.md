@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-669（B22-R17，GAP-25/GL-11j 批 301：磁盘调度 4 O 级；B22 17/40）
+- **报告** `docs/l9.5/b22-r17-disk-scheduling-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r17/`（9 `.man` + README）；新 `miscompile_probes::b22_r17_disk_scheduling_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→64；T2→23；T3→29；T4→98；T5→65；T6→67；T7→65；T8→14；T9→14（队列 [98,183,37,122,14,124,65,67]，头 53）。
+- **可用**：`fcfs_total`（顺序累加 |r−head|）；`sstf_at`/`sstf_total`（`used[16]` 标记 + 每轮扫最小距离 `absv`）；`scan_at`/`scan_total`（复制+选择排序；先 `>=h0` 升序再 `<h0` 降序 = LOOK）；`absv` 绝对值。
+- **注意**：固定队列/头 53/LOOK 不到盘端；未测 SCAN 到 199/C-SCAN；输入写死；exit code 低 8 位（总量 /10）。
+- **矩阵**：JSON `summary.r372` + MD `批 301`；行数 129 不变；`miscompile_probes` 317→**318/318**；tests 2243→**2244**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（~18:47）R1–R40 success（40）；B22 R1–R10 success（10）；R11 新 run 待跑；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/17（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 17/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r17/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r17-disk-scheduling-opt-levels-2026-12-29.md`、B22 台账 R17、P-669、21 §905。
+
 ## P-668（B22-R16，GAP-25/GL-11j 批 300：银行家算法 4 O 级；B22 16/40）
 - **报告** `docs/l9.5/b22-r16-banker-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r16/`（9 `.man` + README）；新 `miscompile_probes::b22_r16_banker_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→7；T2→0；T3→1；T4→5；T5→2；T6→10；T7→5；T8→13；T9→35。
