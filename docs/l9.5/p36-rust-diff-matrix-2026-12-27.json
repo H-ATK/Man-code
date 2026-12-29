@@ -1626,6 +1626,10 @@
     "r384": [
       "**B22-R29（R384；GAP-25/GL-11j 批 313：分类评估指标（混淆矩阵/准确率/精确率/召回率/F1/特异度/FPR/FNR））**：T1→**70**；T2→**80**；T3→**66**；T4→**75**；T5→**72**；T6→**60**；T7→**40**；T8→**25**；T9→**33**（9 形×4 O 级、stderr 空）；记录：ratio=a*100/b（截断）、acc/prec/rec/spec/F1/FPR/FNR、support 可用",
       "新 `miscompile_probes::b22_r29_classification_metrics_opt_levels`；`miscompile_probes` 329→**330/330**；探针 `b22r29/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2255→**2256**；矩阵 129 行不变"
+    ],
+    "r385": [
+      "**B22-R30（R385；GAP-25/GL-11j 批 314：马尔可夫链（2 状态转移/整数概率分布/多步迭代））**：T1→**80**；T2→**20**；T3→**72**；T4→**28**；T5→**68**；T6→**31**；T7→**67**；T8→**32**；T9→**66**（9 形×4 O 级、stderr 空）；记录：run(n) 返回 [s,r]×1000、整数转移、数组可下标；注意整数截断致总量漂移（4 步 998/6 步 994）",
+      "新 `miscompile_probes::b22_r30_markov_chain_opt_levels`；`miscompile_probes` 330→**331/331**；探针 `b22r30/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2256→**2257**；矩阵 129 行不变"
     ]
   },
   "rows": [

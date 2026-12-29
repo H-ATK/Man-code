@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-682（B22-R30，GAP-25/GL-11j 批 314：马尔可夫链 4 O 级；B22 30/40）
+- **报告** `docs/l9.5/b22-r30-markov-chain-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r30/`（9 `.man` + README）；新 `miscompile_probes::b22_r30_markov_chain_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→80；T2→20；T3→72；T4→28；T5→68；T6→31；T7→67；T8→32；T9→66（晴→晴 0.8/雨 0.2；雨→晴 0.4/雨 0.6；初态晴）。
+- **可用**：`run(n)` 返回 `[s,r]`（×1000）；每步 `ns=(800*s)/1000+(400*r)/1000`、`nr=(200*s)/1000+(600*r)/1000`；初始 `[1000,0]`；结果数组可 `run(1i64)[0usize]` 直接下标；输出 `/10` 转 ×100。
+- **注意**：整数截断（各步取整 → 总量漂移：4 步 674+324=998；6 步 665+329=994，非守恒）；2 状态固定转移；无吸收态/稳态精确解；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r385` + MD `批 314`；行数 129 不变；`miscompile_probes` 330→**331/331**；tests 2256→**2257**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（~19:47）R1–R40 success（40）；B22 R1–R14 success（14）；B22 R15–R27 in_progress（13）；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/30（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 30/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r30/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r30-markov-chain-opt-levels-2026-12-29.md`、B22 台账 R30、P-682、21 §918。
+
 ## P-681（B22-R29，GAP-25/GL-11j 批 313：分类评估指标 4 O 级；B22 29/40）
 - **报告** `docs/l9.5/b22-r29-classification-metrics-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r29/`（9 `.man` + README）；新 `miscompile_probes::b22_r29_classification_metrics_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→70；T2→80；T3→66；T4→75；T5→72；T6→60；T7→40；T8→25；T9→33（TP=40,FP=10,FN=20,TN=30）。

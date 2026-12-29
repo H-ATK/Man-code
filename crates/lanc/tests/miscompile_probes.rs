@@ -13208,3 +13208,40 @@ fn b22_r29_classification_metrics_opt_levels() {
         cases.len()
     );
 }
+
+/// B22-R30（B22 第三十轮；GAP-25/GL-11j 错编译检测体系化（批 314；马尔可夫链 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r30；exit code=返回值低 8 位）：
+/// T1→**80**；T2→**20**；T3→**72**；T4→**28**；T5→**68**；T6→**31**；T7→**67**；T8→**32**；T9→**66**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r30_markov_chain_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r30/T1_s1.man", 80),
+        ("b22r30/T2_r1.man", 20),
+        ("b22r30/T3_s2.man", 72),
+        ("b22r30/T4_r2.man", 28),
+        ("b22r30/T5_s3.man", 68),
+        ("b22r30/T6_r3.man", 31),
+        ("b22r30/T7_s4.man", 67),
+        ("b22r30/T8_r4.man", 32),
+        ("b22r30/T9_s6.man", 66),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：马尔可夫链运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B22_BATCH314_MARKOV_CHAIN cases={} opt_levels=4",
+        cases.len()
+    );
+}
