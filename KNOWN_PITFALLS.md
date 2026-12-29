@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-728（B23-R36，GAP-25/GL-11j 批 360：Playfair 双字母密码 4 O 级；B23 36/40）
+- **报告** `docs/l9.5/b23-r36-playfair-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r36/`（9 `.man` + README）；新 `miscompile_probes::b23_r36_playfair_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→12；T2→71；T3→65；T4→84；T5→65；T6→154；T7→77；T8→71；T9→6（key MONARCHY → sq[0]=M、sq[12]=G；明文 INSTRUMENTSX → 密文 GATLMZCLRQXA，char 和 922%256=154，6 对）。
+- **可用**：`sq[25]`（5×5）；key "MONARCHY" 码 [77,79,78,65,82,67,72,89]，alpha A–Z 去 J；先 key 去重填入 n→再补字母表；`find(sq,ch)` 返回下标；`ra=ia/5, ca=ia%5`；加密对：同 row → 右移 `(ca+1)%5`；同 col → 下移 `(ra+1)%5`；否则矩形互换 `sq[ra*5+cb]`、`sq[rb*5+ca]`；明文 "INSTRUMENTSX" 码数组（含 X 补齐）；ct 数组 12；sum%256；pairs=6。
+- **注意**：仅 1 组 key/明文（经典 MONARCHY / INSTRUMENTSX）；未测 J 处理/重复字母插 X 规则全流程/解密；无密钥安全；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r431` + MD `批 360`；行数 129 不变；`miscompile_probes` 376→**377/377**；tests 2302→**2303**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~22:40）B23 R1–R13、R15、R17 success 15；R16、R18–R21、R23–R29 in_progress 12；**R22 failure（run 2687，windows-latest LLVM/QEMU 设置步；非测试断言；failure 保留不 rerun）**；R14 无独立 run；B22 窗口 R29–R40 success 12；B21 success 40（前次）；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/36（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 36/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r36/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r36-playfair-opt-levels-2026-12-29.md`、B23 台账 R36、P-728、21 §964。
+
 ## P-727（B23-R35，GAP-25/GL-11j 批 359：漏桶限流 4 O 级；B23 35/40）
 - **报告** `docs/l9.5/b23-r35-leaky-bucket-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r35/`（9 `.man` + README）；新 `miscompile_probes::b23_r35_leaky_bucket_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→4；T2→2；T3→4；T4→9；T5→6；T6→5；T7→1；T8→3；T9→4（容量 5、速率 1、入水 [3,4,1,2,3,2]；接受 4 拒绝 2；接受量 9 拒绝量 6；峰值 5 于 t=4；t3 水位 3）。

@@ -14856,3 +14856,37 @@ fn b23_r35_leaky_bucket_opt_levels() {
         cases.len()
     );
 }
+
+/// B23-R36（B23 第三十六轮；GAP-25/GL-11j 错编译检测体系化（批 360；Playfair 双字母密码 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r36；exit code=返回值低 8 位）：
+/// T1→**12**；T2→**71**；T3→**65**；T4→**84**；T5→**65**；T6→**154**；T7→**77**；T8→**71**；T9→**6**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r36_playfair_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r36/T1_ct_len.man", 12),
+        ("b23r36/T2_ct0.man", 71),
+        ("b23r36/T3_ct1.man", 65),
+        ("b23r36/T4_ct2.man", 84),
+        ("b23r36/T5_ct_last.man", 65),
+        ("b23r36/T6_ct_sum_mod256.man", 154),
+        ("b23r36/T7_sq_0_0.man", 77),
+        ("b23r36/T8_sq_2_2.man", 71),
+        ("b23r36/T9_pairs.man", 6),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Playfair 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B23_BATCH360_PLAYFAIR cases={} opt_levels=4", cases.len());
+}
