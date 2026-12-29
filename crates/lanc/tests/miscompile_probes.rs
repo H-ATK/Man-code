@@ -15470,3 +15470,40 @@ fn b24_r12_24_game_opt_levels() {
     }
     println!("B24_BATCH376_24_GAME cases={} opt_levels=4", cases.len());
 }
+
+/// B24-R13（B24 第十三轮；GAP-25/GL-11j 错编译检测体系化（批 377；快乐数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b24r13；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**4**；T3→**1**；T4→**5**；T5→**0**；T6→**1**；T7→**1**；T8→**1**；T9→**0**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B24 非 B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b24_r13_happy_number_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b24r13/T1_happy_19.man", 1),
+        ("b24r13/T2_steps_19.man", 4),
+        ("b24r13/T3_happy_7.man", 1),
+        ("b24r13/T4_steps_7.man", 5),
+        ("b24r13/T5_happy_2.man", 0),
+        ("b24r13/T6_happy_1.man", 1),
+        ("b24r13/T7_happy_100.man", 1),
+        ("b24r13/T8_steps_100.man", 1),
+        ("b24r13/T9_happy_999.man", 0),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：快乐数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B24_BATCH377_HAPPY_NUMBER cases={} opt_levels=4",
+        cases.len()
+    );
+}

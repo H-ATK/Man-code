@@ -1,0 +1,44 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn ssq(n0: i64) i64 {
+    let mut m: i64 = n0
+    let mut s: i64 = 0i64
+    while m > 0i64 {
+        let d: i64 = m % 10i64
+        s = s + d * d
+        m = m / 10i64
+    }
+    return s
+}
+fn happy(n0: i64) i64 {
+    let mut seen: [i64; 1000] = [0i64; 1000]
+    let mut n: i64 = n0
+    while n != 1i64 && seen[n as usize] == 0i64 {
+        seen[n as usize] = 1i64
+        n = ssq(n)
+    }
+    if n == 1i64 {
+        return 1i64
+    }
+    return 0i64
+}
+fn hsteps(n0: i64) i64 {
+    let mut seen: [i64; 1000] = [0i64; 1000]
+    let mut n: i64 = n0
+    let mut c: i64 = 0i64
+    while n != 1i64 && seen[n as usize] == 0i64 {
+        seen[n as usize] = 1i64
+        n = ssq(n)
+        c = c + 1i64
+    }
+    return c
+}
+fn main() i64 {
+    let guard: i64 = happy(19i64) + happy(7i64) + happy(2i64) + happy(1i64) + happy(100i64) + happy(999i64) + hsteps(19i64) + hsteps(7i64) + hsteps(100i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return hsteps(7i64)
+}
