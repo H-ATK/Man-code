@@ -1850,6 +1850,10 @@
     "r440": [
       "**B24-R5（R440；GAP-25/GL-11j 批 369：仿射密码（E(x)=(5x+8) mod 26/逆元 a⁻¹=21/解密/往返/字符和））**：T1→**73**；T2→**72**；T3→**87**；T4→**21**；T5→**14**；T6→**1**；T7→**201**；T8→**6**；T9→**65**（9 形×4 O 级、stderr 空）；记录：norm、AFFINE→IHHWVC（a=5,b=8）、inva=21、invb=14、解密往返 ok=1、csum 457%256=201 可用",
       "新 `miscompile_probes::b24_r5_affine_cipher_opt_levels`；`miscompile_probes` 385→**386/386**；探针 `b24r5/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2311→**2312**；矩阵 129 行不变"
+    ],
+    "r441": [
+      "**B24-R6（R441；GAP-25/GL-11j 批 370：下一个排列（字典序枚举/后缀反转/回绕复位））**：T1→**6**；T2→**213**；T3→**3**；T4→**1**；T5→**123**；T6→**132**；T7→**231**；T8→**1**；T9→**4**（9 形×4 O 级、stderr 空）；记录：nxt(&mut a,n) 字典序下一排列、code=a0*100+a1*10+a2、全枚举 6 并回绕复位可用；教训：exit code 低 8 位（312→56、321→65）",
+      "新 `miscompile_probes::b24_r6_next_permutation_opt_levels`；`miscompile_probes` 386→**387/387**；探针 `b24r6/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2312→**2313**；矩阵 129 行不变"
     ]
   },
   "rows": [

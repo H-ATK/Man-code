@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-738（B24-R6，GAP-25/GL-11j 批 370：下一个排列 4 O 级；B24 6/40）
+- **报告** `docs/l9.5/b24-r6-next-permutation-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r6/`（9 `.man` + README）；新 `miscompile_probes::b24_r6_next_permutation_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→6；T2→213；T3→3；T4→1；T5→123；T6→132；T7→231；T8→1；T9→4（[1,2,3] 字典序：123→132→213→231→312→321→回绕 123）。
+- **可用**：`nxt(a: &mut [i64], n) -> 0/1`：i=n−2 向前找 `a[i]<a[i+1]`；无 → 0（回绕）；j=n−1 找 `a[j]>a[i]`；swap(a[i],a[j])；反转 i+1..n−1；`code(a)=a0*100+a1*10+a2`；主循环记录 seq[0..6]（回绕时把 a 复位 [1,2,3]，seq[6]=123），wf 标志，cnt=6。
+- **教训**：exit code 仅低 8 位——3 位数 312→56、321→65；改用首/末位或在 0..255 内设计。
+- **注意**：仅 3 元 [1,2,3]/全枚举；未测含重复元素/自定义比较器/大 n；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r441` + MD `批 370`；行数 129 不变；`miscompile_probes` 386→**387/387**；tests 2312→**2313**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~23:10）**：B23 R1–R13、R15–R21、R23–R25 success 23；R26、R27、R29–R39 in_progress 13；**R22、R28 failure**（windows-latest LLVM/QEMU 设置步；另 3 job success；tests skipped；非测试断言；failure 保留不 rerun）；R14 无独立 run；R40 待跑。
+- **门**：锁旧未回收 → 全量门未跑；B24 clean 0/6（B23 clean 0/40）；不称 clean。
+- **B24 进度**：**B24 6/40**（外部主线 AI 唯一 core writer，D459/D460；**B23 40/40 收口 `a57d379b`、终稿 `b23-final-2026-12-29.md`；B22 40/40 收口 `6303063d`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b24r6/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b24-r6-next-permutation-opt-levels-2026-12-29.md`、B24 台账 R6、P-738、21 §974。
+
 ## P-737（B24-R5，GAP-25/GL-11j 批 369：仿射密码 4 O 级；B24 5/40）
 - **报告** `docs/l9.5/b24-r5-affine-cipher-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r5/`（9 `.man` + README）；新 `miscompile_probes::b24_r5_affine_cipher_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→73；T2→72；T3→87；T4→21；T5→14；T6→1；T7→201；T8→6；T9→65（明文 "AFFINE" → 密文 "IHHWVC"；a=5,b=8；a⁻¹=21；b'=14；解密回 "AFFINE"；字符和 457%256=201）。

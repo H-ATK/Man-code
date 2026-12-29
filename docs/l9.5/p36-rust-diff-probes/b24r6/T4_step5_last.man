@@ -1,0 +1,71 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn nxt(a: &mut [i64], n: i64) i64 {
+    let mut i: i64 = n - 2i64
+    let mut found: i64 = 0i64
+    while i >= 0i64 && found == 0i64 {
+        if a[i as usize] < a[(i + 1i64) as usize] {
+            found = 1i64
+        } else {
+            i = i - 1i64
+        }
+    }
+    if found == 0i64 {
+        return 0i64
+    }
+    let mut j: i64 = n - 1i64
+    let mut f2: i64 = 0i64
+    while j > i && f2 == 0i64 {
+        if a[j as usize] > a[i as usize] {
+            f2 = 1i64
+        } else {
+            j = j - 1i64
+        }
+    }
+    let t: i64 = a[i as usize]
+    a[i as usize] = a[j as usize]
+    a[j as usize] = t
+    let mut l: i64 = i + 1i64
+    let mut r: i64 = n - 1i64
+    while l < r {
+        let t2: i64 = a[l as usize]
+        a[l as usize] = a[r as usize]
+        a[r as usize] = t2
+        l = l + 1i64
+        r = r - 1i64
+    }
+    return 1i64
+}
+fn code(a: &[i64]) i64 {
+    return a[0usize] * 100i64 + a[1usize] * 10i64 + a[2usize]
+}
+fn main() i64 {
+    let mut a: [i64; 3] = [1i64, 2i64, 3i64]
+    let mut seq: [i64; 8] = [0i64; 8]
+    let mut cnt: i64 = 1i64
+    seq[0usize] = code(&a)
+    let mut wf: i64 = 0i64
+    let mut k: i64 = 0i64
+    while k < 7i64 {
+        let ok: i64 = nxt(&mut a, 3i64)
+        if ok == 1i64 {
+            seq[cnt as usize] = code(&a)
+            cnt = cnt + 1i64
+        } else {
+            wf = 1i64
+            a[0usize] = 1i64
+            a[1usize] = 2i64
+            a[2usize] = 3i64
+            seq[cnt as usize] = code(&a)
+            k = 7i64
+        }
+        k = k + 1i64
+    }
+    let guard: i64 = cnt + wf + seq[0usize] + seq[1usize] + seq[2usize] + seq[3usize] + seq[4usize] + seq[5usize]
+    if guard < 0i64 {
+        return -1i64
+    }
+    return seq[5usize] % 10i64
+}

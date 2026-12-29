@@ -43,3 +43,12 @@
 - CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B24 5/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B24-R6+）：批 370+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。
+| B24-R6 | 2026-12-29 | **GAP-25/GL-11j 批 370：下一个排列 4 O 级**：`b24-r6-next-permutation-opt-levels-2026-12-29.md`——9 形：6、213、3、1、123、132、231、1、4；矩阵 r441/批 370；`miscompile_probes` **387/387**；tests **2313**；evidence OK（131/2317/6/2311/2313）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~23:10）B23 success 23；in_progress 13；R22、R28 failure（环境设置步，保留不 rerun）；R14 无独立 run；clean 0/6；B24 6/40 | miscompile 387/387；clippy 0；tests 2313；evidence 131/2317/6/2311/2313；borrow 179；矩阵 129；R-12 11/11 | **CI：B23 success 23；in_progress 13；R22、R28 failure（环境设置步，非测试断言）；failure 保留不 rerun**；全量门未跑 | `b24-r6-next-permutation-opt-levels-2026-12-29.md`；`b24r6/` |
+
+## B24-R6（2026-12-29，B24 第六轮；GAP-25/GL-11j 批 370：下一个排列 4 O 级）
+- 报告 `b24-r6-next-permutation-opt-levels-2026-12-29.md`；探针 `b24r6/`（9 `.man` + README）；新 `miscompile_probes::b24_r6_next_permutation_opt_levels`（9 形：6/213/3/1/123/132/231/1/4；4 O 级 stderr 空）。
+- 可用：nxt(&mut a,n) 字典序下一排列（找 i、找 j、swap、反转后缀）；code=a0*100+a1*10+a2；全枚举 6 并回绕复位；教训：exit code 低 8 位（312→56、321→65）→ T3/T4 改取首/末位。
+- 矩阵 JSON r441 + MD 批370；行数 129 不变；`miscompile_probes` 386→**387/387**；tests **2313**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B24 6/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B24-R7+）：批 371+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。
