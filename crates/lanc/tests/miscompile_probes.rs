@@ -14421,3 +14421,40 @@ fn b23_r23_mlfq_opt_levels() {
     }
     println!("B23_BATCH347_MLFQ cases={} opt_levels=4", cases.len());
 }
+
+/// B23-R24（B23 第二十四轮；GAP-25/GL-11j 错编译检测体系化（批 348；树的直径与中心 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r24；exit code=返回值低 8 位）：
+/// T1→**4**；T2→**5**；T3→**2**；T4→**2**；T5→**1**；T6→**3**；T7→**2**；T8→**4**；T9→**11**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r24_tree_diameter_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r24/T1_diameter.man", 4),
+        ("b23r24/T2_end_a.man", 5),
+        ("b23r24/T3_end_b.man", 2),
+        ("b23r24/T4_radius.man", 2),
+        ("b23r24/T5_center.man", 1),
+        ("b23r24/T6_ecc_0.man", 3),
+        ("b23r24/T7_ecc_center.man", 2),
+        ("b23r24/T8_n_leaves.man", 4),
+        ("b23r24/T9_path_sum.man", 11),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：树直径运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B23_BATCH348_TREE_DIAMETER cases={} opt_levels=4",
+        cases.len()
+    );
+}

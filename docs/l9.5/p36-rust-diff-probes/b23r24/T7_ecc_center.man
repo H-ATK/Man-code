@@ -1,0 +1,133 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn bfs(s: i64, adj: &[i64]) [i64; 7] {
+    let mut d: [i64; 7] = [255i64, 255i64, 255i64, 255i64, 255i64, 255i64, 255i64]
+    let mut q: [i64; 7] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    d[s as usize] = 0i64
+    q[0usize] = s
+    let mut head: i64 = 0i64
+    let mut tail: i64 = 1i64
+    while head < tail {
+        let v: i64 = q[head as usize]
+        head = head + 1i64
+        let mut w: i64 = 0i64
+        while w < 7i64 {
+            if adj[(v * 7i64 + w) as usize] == 1i64 && d[w as usize] == 255i64 {
+                d[w as usize] = d[v as usize] + 1i64
+                q[tail as usize] = w
+                tail = tail + 1i64
+            }
+            w = w + 1i64
+        }
+    }
+    return d
+}
+fn main() i64 {
+    let mut adj: [i64; 49] = [0i64; 49]
+    let eu: [i64; 6] = [0i64, 1i64, 3i64, 3i64, 1i64, 0i64]
+    let ev: [i64; 6] = [1i64, 3i64, 5i64, 6i64, 4i64, 2i64]
+    let mut i: i64 = 0i64
+    while i < 6i64 {
+        let a: i64 = eu[i as usize]
+        let b: i64 = ev[i as usize]
+        adj[(a * 7i64 + b) as usize] = 1i64
+        adj[(b * 7i64 + a) as usize] = 1i64
+        i = i + 1i64
+    }
+    let d0: [i64; 7] = bfs(0i64, &adj)
+    let mut far: i64 = 0i64
+    let mut fard: i64 = -1i64
+    i = 0i64
+    while i < 7i64 {
+        if d0[i as usize] > fard {
+            fard = d0[i as usize]
+            far = i
+        }
+        i = i + 1i64
+    }
+    let d2: [i64; 7] = bfs(far, &adj)
+    let mut far2: i64 = 0i64
+    let mut diam: i64 = -1i64
+    i = 0i64
+    while i < 7i64 {
+        if d2[i as usize] > diam {
+            diam = d2[i as usize]
+            far2 = i
+        }
+        i = i + 1i64
+    }
+    let mut ecc: [i64; 7] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut v: i64 = 0i64
+    while v < 7i64 {
+        let dd: [i64; 7] = bfs(v, &adj)
+        let mut mx: i64 = 0i64
+        let mut j: i64 = 0i64
+        while j < 7i64 {
+            if dd[j as usize] > mx {
+                mx = dd[j as usize]
+            }
+            j = j + 1i64
+        }
+        ecc[v as usize] = mx
+        v = v + 1i64
+    }
+    let mut radius: i64 = 99i64
+    let mut center: i64 = 0i64
+    v = 0i64
+    while v < 7i64 {
+        if ecc[v as usize] < radius {
+            radius = ecc[v as usize]
+            center = v
+        }
+        v = v + 1i64
+    }
+    let mut leaves: i64 = 0i64
+    v = 0i64
+    while v < 7i64 {
+        let mut deg: i64 = 0i64
+        let mut j2: i64 = 0i64
+        while j2 < 7i64 {
+            deg = deg + adj[(v * 7i64 + j2) as usize]
+            j2 = j2 + 1i64
+        }
+        if deg == 1i64 {
+            leaves = leaves + 1i64
+        }
+        v = v + 1i64
+    }
+    // path sum on BFS from far
+    let mut par: [i64; 7] = [-1i64, -1i64, -1i64, -1i64, -1i64, -1i64, -1i64]
+    let mut pd: [i64; 7] = [255i64, 255i64, 255i64, 255i64, 255i64, 255i64, 255i64]
+    let mut pq: [i64; 7] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    pd[far as usize] = 0i64
+    pq[0usize] = far
+    let mut h: i64 = 0i64
+    let mut t: i64 = 1i64
+    while h < t {
+        let w2: i64 = pq[h as usize]
+        h = h + 1i64
+        let mut z: i64 = 0i64
+        while z < 7i64 {
+            if adj[(w2 * 7i64 + z) as usize] == 1i64 && pd[z as usize] == 255i64 {
+                pd[z as usize] = pd[w2 as usize] + 1i64
+                par[z as usize] = w2
+                pq[t as usize] = z
+                t = t + 1i64
+            }
+            z = z + 1i64
+        }
+    }
+    let mut ps: i64 = 0i64
+    let mut cur: i64 = far2
+    while cur != -1i64 {
+        ps = ps + cur
+        cur = par[cur as usize]
+    }
+    let guard: i64 = diam + far + far2 + radius + center + leaves + ps + ecc[0usize] + ecc[center as usize] + fard
+    if guard < 0i64 {
+        return -1i64
+    }
+    return ecc[center as usize]
+}
