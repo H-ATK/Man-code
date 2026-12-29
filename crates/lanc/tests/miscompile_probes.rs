@@ -13671,3 +13671,37 @@ fn b23_r2_suffix_automaton_opt_levels() {
         cases.len()
     );
 }
+
+/// B23-R3（B23 第三轮；GAP-25/GL-11j 错编译检测体系化（批 327；推箱子 Sokoban 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r3；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**2**；T3→**1**；T4→**3**；T5→**3**；T6→**2**；T7→**1**；T8→**1**；T9→**9**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r3_sokoban_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r3/T1_pushes.man", 1),
+        ("b23r3/T2_blocked.man", 2),
+        ("b23r3/T3_player_r.man", 1),
+        ("b23r3/T4_player_c.man", 3),
+        ("b23r3/T5_box_r.man", 3),
+        ("b23r3/T6_box_c.man", 2),
+        ("b23r3/T7_on_target.man", 1),
+        ("b23r3/T8_win.man", 1),
+        ("b23r3/T9_moves.man", 9),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：推箱子运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B23_BATCH327_SOKOBAN cases={} opt_levels=4", cases.len());
+}

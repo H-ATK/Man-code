@@ -1,0 +1,103 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut wall: [i64; 25] = [0i64; 25]
+    let mut tgt: [i64; 25] = [0i64; 25]
+    let mut box: [i64; 25] = [0i64; 25]
+    let mut r: i64 = 0i64
+    while r < 5i64 {
+        let mut c: i64 = 0i64
+        while c < 5i64 {
+            let i: i64 = r * 5i64 + c
+            if r == 0i64 || r == 4i64 || c == 0i64 || c == 4i64 {
+                wall[i as usize] = 1i64
+            }
+            c = c + 1i64
+        }
+        r = r + 1i64
+    }
+    tgt[6usize] = 1i64
+    tgt[8usize] = 1i64
+    tgt[11usize] = 1i64
+    tgt[13usize] = 1i64
+    tgt[16usize] = 1i64
+    tgt[17usize] = 1i64
+    tgt[18usize] = 1i64
+    box[12usize] = 1i64
+    let mut pr: i64 = 1i64
+    let mut pc: i64 = 2i64
+    let moves: [i64; 9] = [1i64, 3i64, 2i64, 3i64, 4i64, 1i64, 4i64, 2i64, 4i64]
+    let mut pushes: i64 = 0i64
+    let mut blocked: i64 = 0i64
+    let mut m: i64 = 0i64
+    while m < 9i64 {
+        let mv: i64 = moves[m as usize]
+        let mut dr: i64 = 0i64
+        let mut dc: i64 = 0i64
+        if mv == 1i64 {
+            dr = 1i64
+        } else if mv == 2i64 {
+            dr = 0i64 - 1i64
+        } else if mv == 3i64 {
+            dc = 0i64 - 1i64
+        } else {
+            dc = 1i64
+        }
+        let nr: i64 = pr + dr
+        let nc: i64 = pc + dc
+        let ni: i64 = nr * 5i64 + nc
+        if wall[ni as usize] == 1i64 {
+            blocked = blocked + 1i64
+        } else if box[ni as usize] == 1i64 {
+            let br: i64 = nr + dr
+            let bc: i64 = nc + dc
+            let bi: i64 = br * 5i64 + bc
+            if wall[bi as usize] == 1i64 || box[bi as usize] == 1i64 {
+                blocked = blocked + 1i64
+            } else {
+                box[ni as usize] = 0i64
+                box[bi as usize] = 1i64
+                pushes = pushes + 1i64
+                pr = nr
+                pc = nc
+            }
+        } else {
+            pr = nr
+            pc = nc
+        }
+        m = m + 1i64
+    }
+    let mut ont: i64 = 0i64
+    let mut cnt: i64 = 0i64
+    let mut k: i64 = 0i64
+    while k < 25i64 {
+        if box[k as usize] == 1i64 {
+            cnt = cnt + 1i64
+            if tgt[k as usize] == 1i64 {
+                ont = ont + 1i64
+            }
+        }
+        k = k + 1i64
+    }
+    let mut win: i64 = 0i64
+    if cnt > 0i64 && ont == cnt {
+        win = 1i64
+    }
+    let mut br2: i64 = 0i64
+    let mut bc2: i64 = 0i64
+    k = 0i64
+    while k < 25i64 {
+        if box[k as usize] == 1i64 {
+            br2 = k / 5i64
+            bc2 = k % 5i64
+        }
+        k = k + 1i64
+    }
+    let guard: i64 = pushes + blocked + pr + pc + br2 + bc2 + ont + win + cnt + m
+    if guard < 0i64 {
+        return -1i64
+    }
+    return ont
+}

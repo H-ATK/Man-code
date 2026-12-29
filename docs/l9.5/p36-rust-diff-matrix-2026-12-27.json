@@ -1678,6 +1678,10 @@
     "r397": [
       "**B23-R2（R397；GAP-25/GL-11j 批 326：后缀自动机 SAM（扩展/克隆/链接/状态数/不同子串数/转移数））**：T1→**6**；T2→**9**；T3→**6**；T4→**7**；T5→**7**；T6→**2**；T7→**4**；T8→**7**；T9→**6**（9 形×4 O 级、stderr 空）；记录：sam 返回 6 元组；nxt[64×2]/ln/link；扩展+clone；Σ(len−len[link]) 不同子串可用",
       "新 `miscompile_probes::b23_r2_suffix_automaton_opt_levels`；`miscompile_probes` 342→**343/343**；探针 `b23r2/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2268→**2269**；矩阵 129 行不变"
+    ],
+    "r398": [
+      "**B23-R3（R398；GAP-25/GL-11j 批 327：推箱子 Sokoban 推演（网格/墙/推箱/阻挡/目标/胜利））**：T1→**1**；T2→**2**；T3→**1**；T4→**3**；T5→**3**；T6→**2**；T7→**1**；T8→**1**；T9→**9**（9 形×4 O 级、stderr 空）；记录：wall/tgt/box 平铺 25、方向码、推箱/阻挡/目标/胜利判定可用",
+      "新 `miscompile_probes::b23_r3_sokoban_opt_levels`；`miscompile_probes` 343→**344/344**；探针 `b23r3/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2269→**2270**；矩阵 129 行不变"
     ]
   },
   "rows": [
