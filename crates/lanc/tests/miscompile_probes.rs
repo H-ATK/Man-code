@@ -16476,3 +16476,37 @@ fn b24_r40_pythagorean_triples_opt_levels() {
         cases.len()
     );
 }
+
+/// B25-R1（B25 第一轮；GAP-25/GL-11j 错编译检测体系化（批 405；阿克曼函数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r1；exit code=返回值低 8 位）：
+/// T1→**3**；T2→**7**；T3→**9**；T4→**5**；T5→**13**；T6→**29**；T7→**61**；T8→**125**；T9→**253**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r1_ackermann_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r1/T1_A1_1.man", 3),
+        ("b25r1/T2_A2_2.man", 7),
+        ("b25r1/T3_A2_3.man", 9),
+        ("b25r1/T4_A3_0.man", 5),
+        ("b25r1/T5_A3_1.man", 13),
+        ("b25r1/T6_A3_2.man", 29),
+        ("b25r1/T7_A3_3.man", 61),
+        ("b25r1/T8_A3_4.man", 125),
+        ("b25r1/T9_A3_5.man", 253),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：阿克曼函数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH405_ACKERMANN cases={} opt_levels=4", cases.len());
+}

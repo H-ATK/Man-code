@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-773（B25-R1，GAP-25/GL-11j 批 405：阿克曼函数 4 O 级；B25 1/40）
+- **报告** `docs/l9.5/b25-r1-ackermann-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r1/`（9 `.man` + README）；新 `miscompile_probes::b25_r1_ackermann_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→7；T3→9；T4→5；T5→13；T6→29；T7→61；T8→125；T9→253（A(1,1)=3；A(2,2)=7；A(2,3)=9；A(3,0)=5；A(3,1)=13；A(3,2)=29；A(3,3)=61；A(3,4)=125；A(3,5)=253）。
+- **可用**：递归 `ack(m,n)`：m==0 → n+1；n==0 → ack(m−1,1)；否则 ack(m−1, ack(m,n−1))；Man 递归函数可用。
+- **注意**：仅 m≤3、n≤5 的小参数（A(4,1)=65533 计算量过大未纳入本探针；递归深度约 5）；非证明 Ackermann 闭式；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r476` + MD `批 405`；行数 129 不变；`miscompile_probes` 421→**422/422**；tests 2347→**2348**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 R1–R40 40 runs：success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1 pending。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/1（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 1/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r1/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r1-ackermann-opt-levels-2026-12-30.md`、B25 台账 R1、P-773、21 §1009。
+
 ## P-772（B24-R40，GAP-25/GL-11j 批 404：勾股数计数 4 O 级；**B24 40/40 收口轮**）
 - **报告** `docs/l9.5/b24-r40-pythagorean-triples-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r40/`（9 `.man` + README）；新 `miscompile_probes::b24_r40_pythagorean_triples_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→2；T2→6；T3→20；T4→52；T5→16；T6→127；T7→184；T8→240；T9→100（c≤10:2；c≤20:6；c≤50:20；c≤100:52；本原 c≤100:16；c≤200:127；Σc=3000→184；maxper=240；maxc=100）。

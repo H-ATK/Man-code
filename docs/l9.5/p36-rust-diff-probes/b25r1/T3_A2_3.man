@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn ack(m: i64, n: i64) i64 {
+    if m == 0i64 {
+        return n + 1i64
+    }
+    if n == 0i64 {
+        return ack(m - 1i64, 1i64)
+    }
+    return ack(m - 1i64, ack(m, n - 1i64))
+}
+fn main() i64 {
+    let guard: i64 = ack(1i64, 1i64) + ack(2i64, 2i64) + ack(2i64, 3i64) + ack(3i64, 0i64) + ack(3i64, 1i64) + ack(3i64, 2i64) + ack(3i64, 3i64) + ack(3i64, 4i64) + ack(3i64, 5i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return ack(2i64, 3i64)
+}

@@ -1,0 +1,18 @@
+# 主线 40 轮台账 —— B25（2026-12-30 起；外部主线 AI 唯一 core writer 连续制；B24 40/40 收口后不停直接开 B25）
+
+> B25 R1–R40（GL-11j/GAP-25 批 405 起）；**B24 40/40 收口 `17a52a76`（终稿 `b24-final-2026-12-30.md`；tests 2347；miscompile 421/421；探针 160 目录/1440 `.man`；CI：success 18；failure 2（R6/R7 设置步，保留不 rerun）；in_progress 15；queued 5；clean 0/40）**；B23 40/40 收口 `a57d379b`（终稿 `b23-final-2026-12-29.md`；tests 2307；miscompile 381/381；clean 0/40）；B22 40/40 收口 `6303063d`（终稿 `b22-final-2026-12-29.md`；tests 2267；miscompile 341/341）；B21 40/40 收口 `a4bbe524`；B20 40/40 收口 `c933bed3`（D452）；B19 40/40 收口 `910f778f`；B18 40/40 收口 `4e70c0ec`；B17 40/40 收口 `cfc68bc3`；B16 6/40（暂停时）；B15/B14/B13 40/40；B9 clean 36/40 不变；**B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批，直至用户明确叫停/真阻塞/需用户决策**。当前值只认 `status/manifest.json` + `HANDOFF.md`。**不改 19/B17–B24 已收口历史**。
+
+> 台账双写：本文件 + 同内容备份 `docs/l9.5/mainline-40-rounds-2026-12-30-b25.backup.md`（每轮同写）+ 仓外 `Man本地文件\b25-work\ledger-backup.md`（防丢失）。
+
+| 轮次 | 日期 | 主题/结论 | 计数（tests / miscompile / evidence / 门-CI） | 报告/探针 |
+|---|---|---|---|---|
+
+| B25-R1 | 2026-12-30 | **GAP-25/GL-11j 批 405：阿克曼函数 4 O 级（B25 开批）**：`b25-r1-ackermann-opt-levels-2026-12-30.md`——9 形：3、7、9、5、13、29、61、125、253；矩阵 r476/批 405；`miscompile_probes` **422/422**；tests **2348**；evidence OK（131/2352/6/2346/2348）；行 129 不变；clippy 0；contract-bi PASS；CI 里程碑（~01:40）B24 success 18；failure 2（R6/R7 设置步，保留不 rerun）；in_progress 15；queued 5；B25 R1 pending；clean 0/1；B25 1/40 | miscompile 422/422；clippy 0；tests 2348；evidence 131/2352/6/2346/2348；borrow 179；矩阵 129；R-12 11/11 | **CI（~01:40）：B24 success 18；failure 2（R6/R7 设置步，非测试断言）；in_progress 15；queued 5；B25 R1 pending**；全量门未跑 | `b25-r1-ackermann-opt-levels-2026-12-30.md`；`b25r1/` |
+
+## B25-R1（2026-12-30，B25 第一轮；GAP-25/GL-11j 批 405：阿克曼函数 4 O 级）
+- 报告 `b25-r1-ackermann-opt-levels-2026-12-30.md`；探针 `b25r1/`（9 `.man` + README）；新 `miscompile_probes::b25_r1_ackermann_opt_levels`（9 形：3/7/9/5/13/29/61/125/253；4 O 级 stderr 空）。
+- 可用：递归 ack(m,n)（m==0 → n+1；n==0 → ack(m−1,1)；否则 ack(m−1,ack(m,n−1))）；A(1,1)=3、A(2,2)=7、A(2,3)=9、A(3,0)=5、A(3,1)=13、A(3,2)=29、A(3,3)=61、A(3,4)=125、A(3,5)=253。
+- 矩阵 JSON r476 + MD 批405；行数 129 不变；`miscompile_probes` 421→**422/422**；tests **2348**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 里程碑查询（~01:40）：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1 pending；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B25 1/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B25-R2+）：批 406+；B25 40/40 后不停、自动开 B26 40 轮，之后每 40 轮自动续下一批。
