@@ -13958,3 +13958,37 @@ fn b23_r10_segmented_paging_opt_levels() {
         cases.len()
     );
 }
+
+/// B23-R11（B23 第十一轮；GAP-25/GL-11j 错编译检测体系化（批 335；Base58 编解码 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r11；exit code=返回值低 8 位）：
+/// T1→**5**；T2→**50**；T3→**88**；T4→**155**；T5→**3**；T6→**49**；T7→**7**；T8→**57**；T9→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r11_base58_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r11/T1_len_1234.man", 5),
+        ("b23r11/T2_first_char_1234.man", 50),
+        ("b23r11/T3_last_char_1234.man", 88),
+        ("b23r11/T4_char_sum_mod256.man", 155),
+        ("b23r11/T5_len_001.man", 3),
+        ("b23r11/T6_first_char_001.man", 49),
+        ("b23r11/T7_len_hello.man", 7),
+        ("b23r11/T8_first_char_hello.man", 57),
+        ("b23r11/T9_roundtrip_ok.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Base58 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B23_BATCH335_BASE58 cases={} opt_levels=4", cases.len());
+}

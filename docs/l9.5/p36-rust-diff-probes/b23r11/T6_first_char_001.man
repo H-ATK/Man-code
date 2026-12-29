@@ -1,0 +1,71 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let alpha: [i64; 58] = [49i64, 50i64, 51i64, 52i64, 53i64, 54i64, 55i64, 56i64, 57i64, 65i64, 66i64, 67i64, 68i64, 69i64, 70i64, 71i64, 72i64, 74i64, 75i64, 76i64, 77i64, 78i64, 80i64, 81i64, 82i64, 83i64, 84i64, 85i64, 86i64, 87i64, 88i64, 89i64, 90i64, 97i64, 98i64, 99i64, 100i64, 101i64, 102i64, 103i64, 104i64, 105i64, 106i64, 107i64, 109i64, 110i64, 111i64, 112i64, 113i64, 114i64, 115i64, 116i64, 117i64, 118i64, 119i64, 120i64, 121i64, 122i64]
+    let mut n1: i64 = 16909060i64
+    let mut r1: [i64; 16] = [0i64; 16]
+    let mut l1: i64 = 0i64
+    while n1 > 0i64 {
+        r1[l1 as usize] = alpha[(n1 % 58i64) as usize]
+        n1 = n1 / 58i64
+        l1 = l1 + 1i64
+    }
+    let f1: i64 = r1[(l1 - 1i64) as usize]
+    let la1: i64 = r1[0usize]
+    let mut s1: i64 = 0i64
+    let mut z: i64 = 0i64
+    while z < l1 {
+        s1 = s1 + r1[z as usize]
+        z = z + 1i64
+    }
+    let mut n2: i64 = 1i64
+    let mut r2: [i64; 16] = [0i64; 16]
+    let mut l2: i64 = 2i64
+    let mut z2: i64 = 0i64
+    while z2 < 2i64 {
+        r2[z2 as usize] = 49i64
+        z2 = z2 + 1i64
+    }
+    while n2 > 0i64 {
+        r2[l2 as usize] = alpha[(n2 % 58i64) as usize]
+        n2 = n2 / 58i64
+        l2 = l2 + 1i64
+    }
+    let f2: i64 = r2[0usize]
+    let mut n3: i64 = 310939629990i64
+    let mut r3: [i64; 16] = [0i64; 16]
+    let mut l3: i64 = 0i64
+    while n3 > 0i64 {
+        r3[l3 as usize] = alpha[(n3 % 58i64) as usize]
+        n3 = n3 / 58i64
+        l3 = l3 + 1i64
+    }
+    let f3: i64 = r3[(l3 - 1i64) as usize]
+    let st: [i64; 5] = [50i64, 86i64, 102i64, 85i64, 88i64]
+    let mut dec: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < 5i64 {
+        let c: i64 = st[i as usize]
+        let mut idx: i64 = 0i64
+        let mut j: i64 = 0i64
+        while j < 58i64 {
+            if alpha[j as usize] == c {
+                idx = j
+            }
+            j = j + 1i64
+        }
+        dec = dec * 58i64 + idx
+        i = i + 1i64
+    }
+    let mut rt: i64 = 0i64
+    if dec == 16909060i64 {
+        rt = 1i64
+    }
+    let guard: i64 = l1 + f1 + la1 + s1 + l2 + f2 + l3 + f3 + dec + rt
+    if guard < 0i64 {
+        return -1i64
+    }
+    return f2
+}
