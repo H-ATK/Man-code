@@ -17648,3 +17648,37 @@ fn b25_r34_schroder_opt_levels() {
     }
     println!("B25_BATCH438_SCHRODER cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R35（B25 第三十五轮；GAP-25/GL-11j 错编译检测体系化（批 439；乌拉姆螺旋对角线素数计数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r35；exit code=返回值低 8 位）：
+/// T1→**2**；T2→**3**；T3→**3**；T4→**5**；T5→**3**；T6→**6**；T7→**4**；T8→**6**；T9→**10**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r35_ulam_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r35/T1_main_5.man", 2),
+        ("b25r35/T2_anti_5.man", 3),
+        ("b25r35/T3_main_7.man", 3),
+        ("b25r35/T4_anti_7.man", 5),
+        ("b25r35/T5_main_9.man", 3),
+        ("b25r35/T6_anti_9.man", 6),
+        ("b25r35/T7_main_11.man", 4),
+        ("b25r35/T8_anti_11.man", 6),
+        ("b25r35/T9_total_11.man", 10),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：乌拉姆螺旋运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH439_ULAM cases={} opt_levels=4", cases.len());
+}

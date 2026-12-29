@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-807（B25-R35，GAP-25/GL-11j 批 439：乌拉姆螺旋对角线素数计数 4 O 级；B25 35/40）
+- **报告** `docs/l9.5/b25-r35-ulam-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r35/`（9 `.man` + README）；新 `miscompile_probes::b25_r35_ulam_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→2；T2→3；T3→3；T4→5；T5→3；T6→6；T7→4；T8→6；T9→10（主/副对角线素数：5×5 2/3、7×7 3/5、9×9 3/6、11×11 4/6；11×11 总 10）。
+- **可用**：11×11 网格 g[121]；中心 (5,5)=1；d=0..3=右/上/左/下；每方向走 steps 步（1,1,2,2,3,3…）；`diagcnt(n,anti)`：中心 n×n 子方阵（start=(11−n)/2）主/副对角线值试除判素计数；对角线值：5×5 主 [17,5,1,9,25] 副 [13,3,1,7,21]；7×7 主 [37,17,5,1,9,25,49] 副 [31,13,3,1,7,21,43]；9×9 主 [65,37,17,5,1,9,25,49,81] 副 [57,31,13,3,1,7,21,43,73]；11×11 主 [101,65,37,17,5,1,9,25,49,81,121] 副 [91,57,31,13,3,1,7,21,43,73,111]。
+- **注意**：仅 11×11 网格/中心子方阵对角线/试除判素；未测更大 N/素数螺旋统计规律（如 41 对角线）；不证明任何分布；输入写死；exit code 低 8 位（≤10）。
+- **矩阵**：JSON `summary.r510` + MD `批 439`；行数 129 不变；`miscompile_probes` 455→**456/456**；tests 2381→**2382**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R35 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/35（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 35/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。**本轮为 goal 第 100/100 轮（上限）；B25 余 R36–R40 5 轮 + 后续 B26 未完成，goal 留 active 待续。**
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r35/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r35-ulam-opt-levels-2026-12-30.md`、B25 台账 R35、P-807、21 §1043。
+
 ## P-806（B25-R34，GAP-25/GL-11j 批 438：大施罗德数 4 O 级；B25 34/40）
 - **报告** `docs/l9.5/b25-r34-schroder-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r34/`（9 `.man` + README）；新 `miscompile_probes::b25_r34_schroder_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空；394→138、1806→14、8558→110、41586→114、206098→18、1296281→153）**：T1→6；T2→22；T3→90；T4→138；T5→14；T6→110；T7→114；T8→18；T9→153（S2=6、S3=22、S4=90、S5=394→138、S6=1806→14、S7=8558→110、S8=41586→114、S9=206098→18；ΣS0..10=1296281→153）。
