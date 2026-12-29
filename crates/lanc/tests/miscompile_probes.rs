@@ -13492,3 +13492,40 @@ fn b22_r37_philosophers_opt_levels() {
         cases.len()
     );
 }
+
+/// B22-R38（B22 第三十八轮；GAP-25/GL-11j 错编译检测体系化（批 322；首次适应/最佳适应内存分配 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r38；exit code=返回值低 8 位）：
+/// T1→**3**；T2→**50**；T3→**1**；T4→**4**；T5→**30**；T6→**0**；T7→**40**；T8→**10**；T9→**9**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r38_fit_allocation_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r38/T1_ff_allocs.man", 3),
+        ("b22r38/T2_ff_firstblock.man", 50),
+        ("b22r38/T3_ff_fails.man", 1),
+        ("b22r38/T4_bf_allocs.man", 4),
+        ("b22r38/T5_bf_firstblock.man", 30),
+        ("b22r38/T6_bf_fails.man", 0),
+        ("b22r38/T7_ff_remaining.man", 40),
+        ("b22r38/T8_bf_remaining.man", 10),
+        ("b22r38/T9_bf_firstrem.man", 9),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：动态分区分配运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B22_BATCH322_FIT_ALLOCATION cases={} opt_levels=4",
+        cases.len()
+    );
+}

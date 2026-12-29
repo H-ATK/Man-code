@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-690（B22-R38，GAP-25/GL-11j 批 322：首次适应/最佳适应动态分区分配 4 O 级；B22 38/40）
+- **报告** `docs/l9.5/b22-r38-fit-allocation-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r38/`（9 `.man` + README）；新 `miscompile_probes::b22_r38_fit_allocation_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→50；T3→1；T4→4；T5→30；T6→0；T7→40；T8→10；T9→9（块 [10,50,20,30,60]，请求 [21,42,11,43]）。
+- **可用**：`sim(blocks,reqs,nreqs,mode)` 返回 `[allocs,fails,firstblock,remaining,firstrem]`；`u[6]` 占用标志；首次适应取**最小下标**满足 `u==0 && size>=req`；最佳适应取**空闲块中最小 size** 满足；整块分配（不分割/不合并）；余量=空闲块合计；guard 读取 ff/bf 防 unused。
+- **注意**：整块分配的内部碎片不计入剩余（剩余仅空闲块）；未模拟释放/合并/分裂；固定 5 块 4 请求；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r393` + MD `批 322`；行数 129 不变；`miscompile_probes` 338→**339/339**；tests 2264→**2265**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（~19:47）R1–R40 success（40）；B22 R1–R14 success（14）；B22 R15–R27 in_progress（13）；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/38（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 38/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r38/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r38-fit-allocation-opt-levels-2026-12-29.md`、B22 台账 R38、P-690、21 §926。
+
 ## P-689（B22-R37，GAP-25/GL-11j 批 321：哲学家进餐 4 O 级；B22 37/40）
 - **报告** `docs/l9.5/b22-r37-philosophers-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r37/`（9 `.man` + README）；新 `miscompile_probes::b22_r37_philosophers_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→5；T2→5；T3→0；T4→5；T5→0；T6→0；T7→1；T8→0；T9→2（5 哲学家 5 叉）。

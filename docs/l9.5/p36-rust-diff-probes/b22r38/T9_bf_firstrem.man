@@ -1,0 +1,68 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn sim(blocks: &[i64], reqs: &[i64], nreqs: i64, mode: i64) [i64; 5] {
+    let mut u: [i64; 6] = [0i64; 6]
+    let mut allocs: i64 = 0i64
+    let mut fails: i64 = 0i64
+    let mut firstblock: i64 = 0i64
+    let mut firstrem: i64 = 0i64
+    let mut k: i64 = 0i64
+    while k < nreqs {
+        let req: i64 = reqs[k as usize]
+        let mut pick: i64 = -1i64
+        let mut i: i64 = 0i64
+        while i < 5i64 {
+            if u[i as usize] == 0i64 && blocks[i as usize] >= req {
+                if mode == 1i64 {
+                    if pick < 0i64 {
+                        pick = i
+                    }
+                } else {
+                    if pick < 0i64 || blocks[i as usize] < blocks[pick as usize] {
+                        pick = i
+                    }
+                }
+            }
+            i = i + 1i64
+        }
+        if pick >= 0i64 {
+            u[pick as usize] = 1i64
+            allocs = allocs + 1i64
+            if firstblock == 0i64 {
+                firstblock = blocks[pick as usize]
+                firstrem = blocks[pick as usize] - req
+            }
+        } else {
+            fails = fails + 1i64
+        }
+        k = k + 1i64
+    }
+    let mut rem: i64 = 0i64
+    let mut j: i64 = 0i64
+    while j < 5i64 {
+        if u[j as usize] == 0i64 {
+            rem = rem + blocks[j as usize]
+        }
+        j = j + 1i64
+    }
+    let mut out: [i64; 5] = [0i64, 0i64, 0i64, 0i64, 0i64]
+    out[0] = allocs
+    out[1] = fails
+    out[2] = firstblock
+    out[3] = rem
+    out[4] = firstrem
+    return out
+}
+fn main() i64 {
+    let b: [i64; 5] = [10i64, 50i64, 20i64, 30i64, 60i64]
+    let r: [i64; 4] = [21i64, 42i64, 11i64, 43i64]
+    let ff: [i64; 5] = sim(&b, &r, 4i64, 1i64)
+    let bf: [i64; 5] = sim(&b, &r, 4i64, 2i64)
+    let guard: i64 = ff[0usize] + ff[1usize] + ff[2usize] + ff[3usize] + ff[4usize] + bf[0usize] + bf[1usize] + bf[2usize] + bf[3usize] + bf[4usize]
+    if guard < 0i64 {
+        return -1i64
+    }
+    return bf[4usize]
+}
