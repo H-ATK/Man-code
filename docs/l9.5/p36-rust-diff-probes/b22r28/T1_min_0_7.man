@@ -1,0 +1,108 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn lg(t: &[i64]) i64 {
+    let mut n: i64 = 0i64
+    let mut v: i64 = 1i64
+    while v * 2i64 <= 8i64 {
+        v = v * 2i64
+        n = n + 1i64
+    }
+    let _u: i64 = t[0usize]
+    return n
+}
+fn build(a: &[i64]) [i64; 32] {
+    let z: [i64; 32] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let p2: [i64; 5] = [1i64, 2i64, 4i64, 8i64, 16i64]
+    let mut st: [i64; 32] = z
+    let mut i: usize = 0usize
+    while i < 8usize {
+        st[i] = a[i]
+        i = i + 1usize
+    }
+    let mut k: i64 = 1i64
+    while k < 4i64 {
+        let half: i64 = p2[(k - 1i64) as usize]
+        let len: i64 = 8i64 - p2[k as usize] + 1i64
+        let mut j: i64 = 0i64
+        while j < len {
+            let x: i64 = st[((k - 1i64) * 8i64 + j) as usize]
+            let y: i64 = st[((k - 1i64) * 8i64 + j + half) as usize]
+            if x < y {
+                st[(k * 8i64 + j) as usize] = x
+            } else {
+                st[(k * 8i64 + j) as usize] = y
+            }
+            j = j + 1i64
+        }
+        k = k + 1i64
+    }
+    return st
+}
+fn qmin(st: &[i64], l: i64, r: i64) i64 {
+    let p2: [i64; 5] = [1i64, 2i64, 4i64, 8i64, 16i64]
+    let len: i64 = r - l + 1i64
+    let mut k: i64 = 0i64
+    while p2[(k + 1i64) as usize] <= len {
+        k = k + 1i64
+    }
+    let x: i64 = st[(k * 8i64 + l) as usize]
+    let y: i64 = st[(k * 8i64 + r - p2[k as usize] + 1i64) as usize]
+    if x < y {
+        return x
+    }
+    return y
+}
+fn buildmax(a: &[i64]) [i64; 32] {
+    let z: [i64; 32] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let p2: [i64; 5] = [1i64, 2i64, 4i64, 8i64, 16i64]
+    let mut st: [i64; 32] = z
+    let mut i: usize = 0usize
+    while i < 8usize {
+        st[i] = a[i]
+        i = i + 1usize
+    }
+    let mut k: i64 = 1i64
+    while k < 4i64 {
+        let half: i64 = p2[(k - 1i64) as usize]
+        let len: i64 = 8i64 - p2[k as usize] + 1i64
+        let mut j: i64 = 0i64
+        while j < len {
+            let x: i64 = st[((k - 1i64) * 8i64 + j) as usize]
+            let y: i64 = st[((k - 1i64) * 8i64 + j + half) as usize]
+            if x > y {
+                st[(k * 8i64 + j) as usize] = x
+            } else {
+                st[(k * 8i64 + j) as usize] = y
+            }
+            j = j + 1i64
+        }
+        k = k + 1i64
+    }
+    return st
+}
+fn qmax(st: &[i64], l: i64, r: i64) i64 {
+    let p2: [i64; 5] = [1i64, 2i64, 4i64, 8i64, 16i64]
+    let len: i64 = r - l + 1i64
+    let mut k: i64 = 0i64
+    while p2[(k + 1i64) as usize] <= len {
+        k = k + 1i64
+    }
+    let x: i64 = st[(k * 8i64 + l) as usize]
+    let y: i64 = st[(k * 8i64 + r - p2[k as usize] + 1i64) as usize]
+    if x > y {
+        return x
+    }
+    return y
+}
+fn main() i64 {
+    let a: [i64; 8] = [5i64, 2i64, 8i64, 6i64, 3i64, 7i64, 1i64, 4i64]
+    let st: [i64; 32] = build(&a)
+    let sm: [i64; 32] = buildmax(&a)
+    let guard: i64 = st[0usize] + sm[0usize]
+    if guard < -100i64 {
+        return -1i64
+    }
+    return qmin(&st, 0i64, 7i64)
+}

@@ -1618,6 +1618,10 @@
     "r382": [
       "**B22-R27（R382；GAP-25/GL-11j 批 311：红黑树（插入/BST 定位/旋转/颜色修复/黑高/中序））**：T1→**20**；T2→**10**；T3→**5**；T4→**2**；T5→**4**；T6→**1**；T7→**50**；T8→**0**；T9→**203**（9 形×4 O 级、stderr 空）；记录：节点数组+CLRS 修复+旋转内联（&mut i64 形参不能赋值）、height/red_count/bh 递归可用；校验 minbh=maxbh=2/redred=0/inorder 203",
       "新 `miscompile_probes::b22_r27_red_black_tree_opt_levels`；`miscompile_probes` 327→**328/328**；探针 `b22r27/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2253→**2254**；矩阵 129 行不变"
+    ],
+    "r383": [
+      "**B22-R28（R383；GAP-25/GL-11j 批 312：RMQ 稀疏表（ST 预处理/区间最小/区间最大/floor log2））**：T1→**1**；T2→**3**；T3→**8**；T4→**6**；T5→**3**；T6→**1**；T7→**8**；T8→**2**；T9→**4**（9 形×4 O 级、stderr 空）；记录：build/buildmax/qmin/qmax 可用；p2 数组代替移位（<< 需 u32）；&[i64;N] 形参不可下标 → &[i64]",
+      "新 `miscompile_probes::b22_r28_sparse_table_rmq_opt_levels`；`miscompile_probes` 328→**329/329**；探针 `b22r28/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2254→**2255**；矩阵 129 行不变"
     ]
   },
   "rows": [

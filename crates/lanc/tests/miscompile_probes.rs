@@ -13134,3 +13134,40 @@ fn b22_r27_red_black_tree_opt_levels() {
         cases.len()
     );
 }
+
+/// B22-R28（B22 第二十八轮；GAP-25/GL-11j 错编译检测体系化（批 312；RMQ 稀疏表 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r28；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**3**；T3→**8**；T4→**6**；T5→**3**；T6→**1**；T7→**8**；T8→**2**；T9→**4**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r28_sparse_table_rmq_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r28/T1_min_0_7.man", 1),
+        ("b22r28/T2_min_2_4.man", 3),
+        ("b22r28/T3_max_1_5.man", 8),
+        ("b22r28/T4_min_3_3.man", 6),
+        ("b22r28/T5_log2_8.man", 3),
+        ("b22r28/T6_min_4_7.man", 1),
+        ("b22r28/T7_max_0_3.man", 8),
+        ("b22r28/T8_min_0_2.man", 2),
+        ("b22r28/T9_max_6_7.man", 4),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：RMQ 稀疏表运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B22_BATCH312_SPARSE_TABLE_RMQ cases={} opt_levels=4",
+        cases.len()
+    );
+}

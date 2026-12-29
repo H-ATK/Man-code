@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-680（B22-R28，GAP-25/GL-11j 批 312：RMQ 稀疏表 4 O 级；B22 28/40）
+- **报告** `docs/l9.5/b22-r28-sparse-table-rmq-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r28/`（9 `.man` + README）；新 `miscompile_probes::b22_r28_sparse_table_rmq_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→3；T3→8；T4→6；T5→3；T6→1；T7→8；T8→2；T9→4（a=[5,2,8,6,3,7,1,4]）。
+- **可用**：`build`/`buildmax` 建 ST；`qmin`/`qmax`（k=floor log2(len)；两段查表）；`lg`；**用 `p2` 数组代替移位**（`<<` 两侧需 u32、`1i64<<n` 报 E-TYPE-MISMATCH → `[1,2,4,8,16]` 查表）；**`&[i64; 8]`/`&[i64; 32]` 形参不可下标 → 用 `&[i64]` 切片**；guard 读取 st/sm 防 unused。
+- **注意**：固定 8 元素/4 层；闭区间；无更新；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r383` + MD `批 312`；行数 129 不变；`miscompile_probes` 328→**329/329**；tests 2254→**2255**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~19:47）**：B21 R1–R40 success（40）；B22 R1–R14 success（14）；B22 R15–R27 in_progress（13）；R28 新 run 待跑；未见 failure（一次 IncompleteRead 重试成功）；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/28（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 28/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r28/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r28-sparse-table-rmq-opt-levels-2026-12-29.md`、B22 台账 R28、P-680、21 §916。
+
 ## P-679（B22-R27，GAP-25/GL-11j 批 311：红黑树 4 O 级；B22 27/40）
 - **报告** `docs/l9.5/b22-r27-red-black-tree-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r27/`（9 `.man` + README）；新 `miscompile_probes::b22_r27_red_black_tree_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→20；T2→10；T3→5；T4→2；T5→4；T6→1；T7→50；T8→0；T9→203（插入 10,20,30,15,25,5,1,7,40,50）。
