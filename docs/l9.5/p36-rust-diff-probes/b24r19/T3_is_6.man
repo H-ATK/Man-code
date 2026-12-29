@@ -1,0 +1,35 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn is_auto(n: i64) i64 {
+    let mut m: i64 = 10i64
+    while m <= n {
+        m = m * 10i64
+    }
+    if (n * n) % m == n {
+        return 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let mut cnt: i64 = 0i64
+    let mut sm: i64 = 0i64
+    let mut last: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= 10000i64 {
+        if is_auto(n) == 1i64 {
+            last = n
+            cnt = cnt + 1i64
+            sm = sm + n
+        }
+        n = n + 1i64
+    }
+    let tot: i64 = sm % 256i64
+    let lastm: i64 = last % 256i64
+    let guard: i64 = cnt + tot + lastm + is_auto(1i64) + is_auto(10i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return is_auto(6i64)
+}

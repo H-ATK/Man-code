@@ -15680,3 +15680,40 @@ fn b24_r18_perfect_numbers_opt_levels() {
         cases.len()
     );
 }
+
+/// B24-R19（B24 第十九轮；GAP-25/GL-11j 错编译检测体系化（批 383；自守数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b24r19；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**1**；T3→**1**；T4→**1**；T5→**1**；T6→**0**；T7→**8**；T8→**250**；T9→**160**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B24 非 B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b24_r19_automorphic_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b24r19/T1_is_1.man", 1),
+        ("b24r19/T2_is_5.man", 1),
+        ("b24r19/T3_is_6.man", 1),
+        ("b24r19/T4_is_25.man", 1),
+        ("b24r19/T5_is_76.man", 1),
+        ("b24r19/T6_is_10.man", 0),
+        ("b24r19/T7_count.man", 8),
+        ("b24r19/T8_sum_mod256.man", 250),
+        ("b24r19/T9_last_mod256.man", 160),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：自守数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B24_BATCH383_AUTOMORPHIC cases={} opt_levels=4",
+        cases.len()
+    );
+}

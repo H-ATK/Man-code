@@ -164,3 +164,13 @@
 - CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B24 18/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B24-R19+）：批 383+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。
+| B24-R19 | 2026-12-30 | **GAP-25/GL-11j 批 383：自守数 4 O 级**：`b24-r19-automorphic-opt-levels-2026-12-30.md`——9 形：1、1、1、1、1、0、8、250、160；矩阵 r454/批 383；`miscompile_probes` **400/400**（里程碑）；tests **2326**；evidence OK（131/2330/6/2324/2326）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~23:10）B23 success 23；in_progress 13；R22、R28 failure（环境设置步，保留不 rerun）；R14 无独立 run；clean 0/19；B24 19/40 | miscompile 400/400；clippy 0；tests 2326；evidence 131/2330/6/2324/2326；borrow 179；矩阵 129；R-12 11/11 | **CI：B23 success 23；in_progress 13；R22、R28 failure（环境设置步，非测试断言）；failure 保留不 rerun**；全量门未跑 | `b24-r19-automorphic-opt-levels-2026-12-30.md`；`b24r19/` |
+
+## B24-R19（2026-12-30，B24 第十九轮；GAP-25/GL-11j 批 383：自守数 4 O 级）
+- 报告 `b24-r19-automorphic-opt-levels-2026-12-30.md`；探针 `b24r19/`（9 `.man` + README）；新 `miscompile_probes::b24_r19_automorphic_opt_levels`（9 形：1/1/1/1/1/0/8/250/160；4 O 级 stderr 空）。
+- 可用：is_auto 按位数取模 10^d；(n*n)%m==n；枚举 1..10000 得 1,5,6,25,76,376,625,9376（cnt=8）；sm=10490→250；last%256=160；10 非。
+- **miscompile_probes 达 400/400**。
+- 矩阵 JSON r454 + MD 批383；行数 129 不变；`miscompile_probes` 399→**400/400**；tests **2326**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B24 19/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B24-R20+）：批 384+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。
