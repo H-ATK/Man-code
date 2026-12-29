@@ -1,0 +1,27 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn order(a: i64, p: i64) i64 {
+    let mut x: i64 = a % p
+    let mut k: i64 = 1i64
+    while x != 1i64 {
+        x = x * a % p
+        k = k + 1i64
+    }
+    return k
+}
+fn primroot(p: i64) i64 {
+    let mut g: i64 = 2i64
+    while order(g, p) != p - 1i64 {
+        g = g + 1i64
+    }
+    return g
+}
+fn main() i64 {
+    let guard: i64 = order(2i64, 7i64) + order(3i64, 7i64) + order(2i64, 13i64) + order(3i64, 13i64) + order(2i64, 17i64) + order(3i64, 17i64) + order(2i64, 23i64) + primroot(23i64) + primroot(41i64) + order(8i64, 15i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return order(2i64, 13i64)
+}

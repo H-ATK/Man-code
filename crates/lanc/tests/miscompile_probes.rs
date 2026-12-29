@@ -16578,3 +16578,40 @@ fn b25_r3_legendre_opt_levels() {
     }
     println!("B25_BATCH407_LEGENDRE cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R4（B25 第四轮；GAP-25/GL-11j 错编译检测体系化（批 408；乘法阶与最小原根 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r4；exit code=返回值低 8 位）：
+/// T1→**3**；T2→**6**；T3→**12**；T4→**3**；T5→**8**；T6→**16**；T7→**11**；T8→**5**；T9→**6**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r4_primitive_root_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r4/T1_ord_2_7.man", 3),
+        ("b25r4/T2_ord_3_7.man", 6),
+        ("b25r4/T3_ord_2_13.man", 12),
+        ("b25r4/T4_ord_3_13.man", 3),
+        ("b25r4/T5_ord_2_17.man", 8),
+        ("b25r4/T6_ord_3_17.man", 16),
+        ("b25r4/T7_ord_2_23.man", 11),
+        ("b25r4/T8_primroot_23.man", 5),
+        ("b25r4/T9_primroot_41.man", 6),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：乘法阶/原根运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B25_BATCH408_PRIMITIVE_ROOT cases={} opt_levels=4",
+        cases.len()
+    );
+}
