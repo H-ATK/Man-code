@@ -18547,3 +18547,40 @@ fn b26_r20_pascal_mod2_opt_levels() {
         cases.len()
     );
 }
+
+/// B26-R21（B26 第二十一轮；GAP-25/GL-11j 错编译检测体系化（批 465；鲁丁–夏皮罗序列 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b26r21；exit code=返回值低 8 位）：
+/// T1→**12**；T2→**28**；T3→**44**；T4→**56**；T5→**17**；T6→**52**；T7→**16**；T8→**28**；T9→**206**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B26 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b26_r21_rudin_shapiro_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b26r21/T1_ones_0_31.man", 12),
+        ("b26r21/T2_ones_0_63.man", 28),
+        ("b26r21/T3_ones_0_100.man", 44),
+        ("b26r21/T4_ones_0_127.man", 56),
+        ("b26r21/T5_runs_0_31.man", 17),
+        ("b26r21/T6_runs_0_100.man", 52),
+        ("b26r21/T7_ones_32_63.man", 16),
+        ("b26r21/T8_ones_64_127.man", 28),
+        ("b26r21/T9_isum_0_31.man", 206),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：鲁丁–夏皮罗序列运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B26_BATCH465_RUDIN_SHAPIRO cases={} opt_levels=4",
+        cases.len()
+    );
+}

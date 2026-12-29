@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-833（B26-R21，GAP-25/GL-11j 批 465：鲁丁–夏皮罗序列 4 O 级；B26 21/40）
+- **报告** `docs/l9.5/b26-r21-rudin-shapiro-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r21/`（9 `.man` + README）；新 `miscompile_probes::b26_r21_rudin_shapiro_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→12；T2→28；T3→44；T4→56；T5→17；T6→52；T7→16；T8→28；T9→206。
+- **可用**：r(n)=bin(n) 中重叠「11」出现次数 mod 2：r(0..31)=00010010000111010001001011100010；0..31 的 1 计数 12、0..63 28、0..100 44、0..127 56；32..63 中 16 个、64..127 中 28 个；游程 0..31=17、0..63=32、0..100=52、0..127=65；0..31 中 r=1 下标和=206；r(50)=1、r(64)=0、r(100)=1。
+- **注意**：仅 n≤127 的计数/游程/下标和；未验证 Rudin–Shapiro 的自相关/正规性等性质；不证明任何分布；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r536` + MD `批 465`；行数 129 不变；`miscompile_probes` 481→**482/482**；tests 2407→**2408**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~06:46 查询）**：B25 success 30（R1–R27、R29、R31、R32）；in_progress 5（R28、R30、R33–R35，windows-latest 挂起）；failure 0；未全绿。
+- **门**：锁旧未回收 → 全量门未跑；B26 clean 0/21（B24 clean 0/40）；不称 clean。
+- **B26 进度**：**B26 21/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b26r21/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b26-r21-rudin-shapiro-opt-levels-2026-12-30.md`、B26 台账 R21、P-833、21 §1069。
+
 ## P-832（B26-R20，GAP-25/GL-11j 批 464：帕斯卡三角 mod 2 4 O 级；B26 20/40）
 - **报告** `docs/l9.5/b26-r20-pascal-mod2-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r20/`（9 `.man` + README）；新 `miscompile_probes::b26_r20_pascal_mod2_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→4；T2→16；T3→32；T4→64；T5→8；T6→128；T7→37；T8→243；T9→217。

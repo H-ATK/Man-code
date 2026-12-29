@@ -1,0 +1,65 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn rs_bit(n: i64) i64 {
+    let mut x: i64 = n
+    let mut prev: i64 = 0i64
+    let mut c: i64 = 0i64
+    while x > 0i64 {
+        let b: i64 = x & 1i64
+        if b == 1i64 && prev == 1i64 {
+            c = c + 1i64
+        }
+        prev = b
+        x = x >> 1i64
+    }
+    return c % 2i64
+}
+fn rs_count(a: i64, b: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut i: i64 = a
+    while i < b {
+        c = c + rs_bit(i)
+        i = i + 1i64
+    }
+    return c % 256i64
+}
+fn rs_runs(a: i64, b: i64) i64 {
+    let mut r: i64 = 1i64
+    let mut i: i64 = a + 1i64
+    while i < b {
+        if rs_bit(i) != rs_bit(i - 1i64) {
+            r = r + 1i64
+        }
+        i = i + 1i64
+    }
+    return r % 256i64
+}
+fn rs_isum(a: i64, b: i64) i64 {
+    let mut s: i64 = 0i64
+    let mut i: i64 = a
+    while i < b {
+        if rs_bit(i) == 1i64 {
+            s = s + i
+        }
+        i = i + 1i64
+    }
+    return s % 256i64
+}
+fn main() i64 {
+    let v1: i64 = rs_count(0i64, 32i64)
+    let v2: i64 = rs_count(0i64, 64i64)
+    let v3: i64 = rs_count(0i64, 101i64)
+    let v4: i64 = rs_count(0i64, 128i64)
+    let v5: i64 = rs_runs(0i64, 32i64)
+    let v6: i64 = rs_runs(0i64, 101i64)
+    let v7: i64 = rs_count(32i64, 64i64)
+    let v8: i64 = rs_count(64i64, 128i64)
+    let v9: i64 = rs_isum(0i64, 32i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v1
+}

@@ -187,3 +187,12 @@
 - 状态：**B26 20/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - **全量 checkpoint（R20）**：`cargo test -p lanc --test miscompile_probes`（默认并行）→ **481 passed / 0 failed**（1058.43s）；B26 20/40。
 - 下一步（B26-R21+）：批 465+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。
+| B26-R21 | 2026-12-30 | **GAP-25/GL-11j 批 465：鲁丁–夏皮罗序列 4 O 级**：`b26-r21-rudin-shapiro-opt-levels-2026-12-30.md`——9 形：12、28、44、56、17、52、16、28、206；矩阵 r536/批 465；`miscompile_probes` **482/482**；tests **2408**；evidence OK（131/2412/6/2406/2408）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~06:46）B25 success 40（R1–R40）；B26 success 6（R1–R3、R5–R7）；in_progress 14（R4、R8–R20，windows-latest 挂起）；failure 0；clean 0/21；B26 21/40 | miscompile 482/482；clippy 0；tests 2408；evidence 131/2412/6/2406/2408；borrow 179；矩阵 129；R-12 11/11 | **CI（~06:46）：B25 success 40；B26 success 6（R1–R3、R5–R7）；in_progress 14（R4、R8–R20）；failure 0**；全量门未跑 | `b26-r21-rudin-shapiro-opt-levels-2026-12-30.md`；`b26r21/` |
+
+## B26-R21（2026-12-30，B26 第二十一轮；GAP-25/GL-11j 批 465：鲁丁–夏皮罗序列 4 O 级）
+- 报告 `b26-r21-rudin-shapiro-opt-levels-2026-12-30.md`；探针 `b26r21/`（9 `.man` + README）；新 `miscompile_probes::b26_r21_rudin_shapiro_opt_levels`（9 形：12/28/44/56/17/52/16/28/206；4 O 级，逐次 stderr 空）。
+- 可用：r(n)=bin(n) 中重叠「11」出现次数 mod 2：r(0..31)=00010010000111010001001011100010；0..31 的 1 计数 12、0..63 28、0..100 44、0..127 56；32..63 中 16 个、64..127 中 28 个；游程 0..31=17、0..63=32、0..100=52、0..127=65；0..31 中 r=1 下标和=206；r(50)=1、r(64)=0、r(100)=1。
+- 矩阵 JSON r536 + MD 批465；行数 129 不变；`miscompile_probes` 481→**482/482**；tests **2408**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~06:46）**：B25 success 40（R1–R40 全绿）；B26 success 6（R1–R3、R5–R7）；in_progress 14（R4、R8–R20；windows-latest 多挂起）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B26 21/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B26-R22+）：批 466+；B26 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批。
