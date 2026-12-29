@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-641（B21-R29，GAP-25/GL-11j 批 273：AVL 旋转与平衡 4 O 级；B21 29/40）
+- **报告** `docs/l9.5/b21-r29-avl-rotations-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r29/`（9 `.man` + README）；新 `miscompile_probes::b21_r29_avl_rotations_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1 高度→3；T2 BF→1；T3 右旋→20；T4 左旋→30；T5 LR→20；T6 RL→20；T7 旋转后 BF→0；T8 平衡判定→10；T9 LR 后高度→2。
+- **可用**：`k`/`l`/`r` 数组（0=空，节点 1..5）+ `root: usize`；递归 `h(i,&l,&r)` 高度；`bal` 递归平衡判定；`absv`；单旋 3 行（`nr = l[root]`；`l[root] = r[nr]`；`r[nr] = root`；`root = nr`）；LR/RL 双旋就地改指针；`root as i64`。
+- **注意**：静态小树上的旋转/平衡函数（未实现递归插入+自动再平衡）；数组大小 6 固定；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r344` + MD `批 273`；行数 129 不变；`miscompile_probes` 289→**290/290**；tests 2215→**2216**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean；CI failure 保留、不自动 rerun。
+- **门**：锁旧未回收 → 全量门未跑；B21 clean 0/29；不称 clean。
+- **B21 进度**：**B21 29/40**（外部主线 AI 接回唯一 core writer，D459/D460）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r29/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r29-avl-rotations-opt-levels-2026-12-29.md`、B21 台账 R29、P-641、21 §877。
+
 ## P-640（B21-R28，GAP-25/GL-11j 批 272：2048 滑动合并 4 O 级；B21 28/40）
 - **报告** `docs/l9.5/b21-r28-2048-slide-merge-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r28/`（9 `.man` + README）；新 `miscompile_probes::b21_r28_2048_slide_merge_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1 左滑→40；T2 单次合并→44；T3 不二次→88；T4 右滑→44；T5 上滑→44；T6 下滑→44；T7 得分→8；T8 终局→10；T9 连锁→48。

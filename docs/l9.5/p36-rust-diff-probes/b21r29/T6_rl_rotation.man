@@ -1,0 +1,53 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn h(i: i64, l: &[i64], r: &[i64]) i64 {
+    if i == 0i64 {
+        return 0i64
+    }
+    let hl: i64 = h(l[i as usize], l, r)
+    let hr: i64 = h(r[i as usize], l, r)
+    if hl > hr {
+        return hl + 1i64
+    }
+    return hr + 1i64
+}
+fn absv(x: i64) i64 {
+    if x < 0i64 {
+        return 0i64 - x
+    }
+    return x
+}
+fn bal(i: i64, l: &[i64], r: &[i64]) i64 {
+    if i == 0i64 {
+        return 1i64
+    }
+    let hl: i64 = h(l[i as usize], l, r)
+    let hr: i64 = h(r[i as usize], l, r)
+    if absv(hl - hr) > 1i64 {
+        return 0i64
+    }
+    if bal(l[i as usize], l, r) == 0i64 {
+        return 0i64
+    }
+    if bal(r[i as usize], l, r) == 0i64 {
+        return 0i64
+    }
+    return 1i64
+}
+fn main() i64 {
+    let k: [i64; 6] = [0i64, 10i64, 30i64, 20i64, 0i64, 0i64]
+    let mut l: [i64; 6] = [0i64, 0i64, 3i64, 0i64, 0i64, 0i64]
+    let mut r: [i64; 6] = [0i64, 2i64, 0i64, 0i64, 0i64, 0i64]
+    let mut root: usize = 1usize
+    let nr1: usize = l[2usize] as usize
+    l[2] = r[nr1]
+    r[nr1] = 2i64
+    r[1] = nr1 as i64
+    let nr2: usize = r[1usize] as usize
+    r[1] = l[nr2]
+    l[nr2] = 1i64
+    root = nr2
+    return k[root]
+}

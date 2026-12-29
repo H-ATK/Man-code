@@ -11757,3 +11757,40 @@ fn b21_r28_2048_slide_merge_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R29（B21 第二十九轮；GAP-25/GL-11j 错编译检测体系化（批 273；AVL 旋转与平衡 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r29；exit code=返回值低 8 位）：
+/// T1→**3**；T2→**1**；T3→**20**；T4→**30**；T5→**20**；T6→**20**；T7→**0**；T8→**10**；T9→**2**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r29_avl_rotations_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r29/T1_height.man", 3),
+        ("b21r29/T2_balance_factor.man", 1),
+        ("b21r29/T3_rotate_right.man", 20),
+        ("b21r29/T4_rotate_left.man", 30),
+        ("b21r29/T5_lr_rotation.man", 20),
+        ("b21r29/T6_rl_rotation.man", 20),
+        ("b21r29/T7_bf_after_rotate.man", 0),
+        ("b21r29/T8_is_balanced.man", 10),
+        ("b21r29/T9_height_after_lr.man", 2),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：AVL 旋转与平衡运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH273_AVL_ROTATIONS cases={} opt_levels=4",
+        cases.len()
+    );
+}
