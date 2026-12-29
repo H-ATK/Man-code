@@ -17304,3 +17304,40 @@ fn b25_r24_ganzhi_opt_levels() {
     }
     println!("B25_BATCH428_GANZHI cases={} opt_levels=4", cases.len());
 }
+
+/// B25-R25（B25 第二十五轮；GAP-25/GL-11j 错编译检测体系化（批 429；阶乘末尾零 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r25；exit code=返回值低 8 位；503→247、1249→225、1124→100）：
+/// T1→**2**；T2→**6**；T3→**24**；T4→**249**；T5→**253**；T6→**247**；T7→**225**；T8→**96**；T9→**100**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r25_trailing_zero_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r25/T1_tz_10.man", 2),
+        ("b25r25/T2_tz_25.man", 6),
+        ("b25r25/T3_tz_100.man", 24),
+        ("b25r25/T4_tz_1000.man", 249),
+        ("b25r25/T5_tz_1024.man", 253),
+        ("b25r25/T6_tz_2024_mod256.man", 247),
+        ("b25r25/T7_tz_5000_mod256.man", 225),
+        ("b25r25/T8_count_pos_1_100.man", 96),
+        ("b25r25/T9_sum_tz_1_100_mod256.man", 100),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：阶乘末尾零运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B25_BATCH429_TRAILING_ZERO cases={} opt_levels=4",
+        cases.len()
+    );
+}

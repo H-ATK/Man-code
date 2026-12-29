@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-797（B25-R25，GAP-25/GL-11j 批 429：阶乘末尾零 4 O 级；B25 25/40）
+- **报告** `docs/l9.5/b25-r25-trailing-zero-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r25/`（9 `.man` + README）；新 `miscompile_probes::b25_r25_trailing_zero_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空；503 mod 256=247、1249 mod 256=225、1124 mod 256=100）**：T1→2；T2→6；T3→24；T4→249；T5→253；T6→247；T7→225；T8→96；T9→100（tz(10)=2；25→6；100→24；1000→249；1024→253；2024→503→247；5000→1249→225；1..100 tz>0 计数 96；Σtz(1..100)=1124→100）。
+- **可用**：`tz(n)`：s=0、p=5；while p≤n：s+=n/p；p*=5；数据：10→2、25→6、100→24、1000→249、1024→253、2024→503→247、5000→1249→225、100000→24999；1..100 tz>0 计数 96（即 n≥5）；Σtz(1..100)=1124→100；tz(125)=31、tz(250)=62。
+- **注意**：仅所列 n 与 1..100 统计；未测大 n 直算（仅公式）；不证明勒让德公式；输入写死；exit code 低 8 位（503→247 等）。
+- **矩阵**：JSON `summary.r500` + MD `批 429`；行数 129 不变；`miscompile_probes` 445→**446/446**；tests 2371→**2372**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R25 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/25（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 25/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r25/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r25-trailing-zero-opt-levels-2026-12-30.md`、B25 台账 R25、P-797、21 §1033。
+
 ## P-796（B25-R24，GAP-25/GL-11j 批 428：干支/生肖 4 O 级；B25 24/40）
 - **报告** `docs/l9.5/b25-r24-ganzhi-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r24/`（9 `.man` + README）；新 `miscompile_probes::b25_r24_ganzhi_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→0；T2→4；T3→4；T4→6；T5→4；T6→2；T7→6；T8→40；T9→16（2024 干 0 甲、支 4 辰、生肖 4 龙、甲子序 40；2000 干 6 庚、支 4 辰、序 16；2026 干 2 丙、支 6 午）。

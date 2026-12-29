@@ -1,0 +1,34 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn tz(n: i64) i64 {
+    let mut s: i64 = 0i64
+    let mut p: i64 = 5i64
+    while p <= n {
+        s = s + n / p
+        p = p * 5i64
+    }
+    return s
+}
+fn main() i64 {
+    let mut sm: i64 = 0i64
+    let mut cnt: i64 = 0i64
+    let mut k: i64 = 1i64
+    while k <= 100i64 {
+        let v: i64 = tz(k)
+        sm = sm + v
+        if v > 0i64 {
+            cnt = cnt + 1i64
+        }
+        k = k + 1i64
+    }
+    let smm: i64 = sm % 256i64
+    let t2024: i64 = tz(2024i64) % 256i64
+    let t5000: i64 = tz(5000i64) % 256i64
+    let guard: i64 = smm + cnt + t2024 + t5000 + tz(10i64) + tz(25i64) + tz(100i64) + tz(1000i64) + tz(1024i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return tz(25i64)
+}
