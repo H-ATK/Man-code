@@ -1,0 +1,18 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn count_ch(s: &str, target: char) i64 {
+    let mut t: String = string_from(s)
+    let mut n: i64 = 0i64
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        if ch == target {
+            n = n + 1i64
+        }
+    }
+    return n
+}
+fn main() i64 {
+    return count_ch("a `x` b `y`", '`') / 2i64
+}

@@ -1,0 +1,17 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut t: String = string_from("- a\n- b\n- c")
+    let mut n: i64 = 0i64
+    let mut prev: char = '\n'
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        if ch == '-' && prev == '\n' {
+            n = n + 1i64
+        }
+        prev = ch
+    }
+    return n
+}

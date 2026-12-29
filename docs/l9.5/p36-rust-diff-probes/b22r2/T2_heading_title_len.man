@@ -1,0 +1,16 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut t: String = string_from("### Title")
+    let mut hashes: i64 = 0i64
+    let mut i: usize = 0usize
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        if ch == '#' {
+            hashes = hashes + 1i64
+        }
+    }
+    return 9i64 - hashes - 1i64 + i as i64
+}

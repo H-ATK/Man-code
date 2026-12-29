@@ -1514,6 +1514,10 @@
     "r356": [
       "**B22-R1（R356；GAP-25/GL-11j 批 285：Wordle 猜词反馈（绿/黄/灰 + 重复字母计数））**：T1→**5**；T2→**5**；T3→**1**；T4→**4**；T5→**3**；T6→**1**；T7→**7**；T8→**15**；T9→**4**（9 形×4 O 级、stderr 空）；记录：fb 编码 g*100+y*10+gray、[i64;5]+used[5]、先绿后黄、string_remove 逐字符、guard 防 unused 可用",
       "新 `miscompile_probes::b22_r1_wordle_feedback_opt_levels`；`miscompile_probes` 301→**302/302**；探针 `b22r1/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2227→**2228**；矩阵 129 行不变"
+    ],
+    "r357": [
+      "**B22-R2（R357；GAP-25/GL-11j 批 286：Markdown 行内解析（标题/粗体/链接/行内码/列表/斜体/标题计数））**：T1→**3**；T2→**5**；T3→**2**；T4→**2**；T5→**5**；T6→**2**；T7→**3**；T8→**2**；T9→**3**（9 形×4 O 级、stderr 空）；记录：count_ch、prev 初始换行符跟踪行首、string_remove 逐字符、字符串换行转义可用",
+      "新 `miscompile_probes::b22_r2_markdown_inline_opt_levels`；`miscompile_probes` 302→**303/303**；探针 `b22r2/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2228→**2229**；矩阵 129 行不变"
     ]
   },
   "rows": [

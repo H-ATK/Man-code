@@ -7,6 +7,7 @@
 | 轮次 | 日期 | 主题/结论 | 计数（tests / miscompile / evidence / 门-CI） | 报告/探针 |
 |---|---|---|---|---|
 | B22-R1 | 2026-12-29 | **GAP-25/GL-11j 批 285：Wordle 猜词反馈（绿/黄/灰 + 重复字母计数）4 O 级**：`b22-r1-wordle-feedback-opt-levels-2026-12-29.md`——T1→5；T2→5；T3→1；T4→4；T5→3；T6→1；T7→7；T8→15；T9→4（9 形×4 O 级、stderr 空）；记录：fb 编码 g*100+y*10+gray；[i64;5] 字符码 + used[5]；先绿后黄（重复字母只匹配一次）；string_remove 逐字符；guard 防 unused；矩阵 JSON `summary.r356` + MD 批 285；行数 129 不变；`miscompile_probes` **302/302**（301→302）；tests 2228；evidence OK（131/2232/6/2226/2228）；clippy 0；contract-bi PASS；**CI：B21 查询（13:21）R1–R28、R30 success 29；R29、R31–R39 in_progress 10；未见 failure；R40 新 run 待跑**；锁 busy 全量门未跑；B22 1/40 | miscompile 302/302；clippy 0；tests 2228；evidence 131/2232/6/2226/2228；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R28、R30 success 29；R29、R31–R39 in_progress 10；未见 failure；R40 新 run 待跑**；全量门未跑 | `b22-r1-wordle-feedback-opt-levels-2026-12-29.md`；`b22r1/` |
+| B22-R2 | 2026-12-29 | **GAP-25/GL-11j 批 286：Markdown 行内解析 4 O 级**：`b22-r2-markdown-inline-opt-levels-2026-12-29.md`——9 形：标题级 3、标题长 5、粗体 2、链接 2、链接文本 5、行内码 2、列表 3、斜体 2、标题行 3；`miscompile_probes` **303/303**；tests **2229**；矩阵 r357/批 286；行 129 不变；clippy 0；contract-bi PASS；CI：B21 查询 R1–R28、R30 success 29；R29、R31–R39 in_progress 10；未见 failure；clean 0/2；B22 2/40 | miscompile 303/303；clippy 0；tests 2229；evidence 131/2233/6/2227/2229；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R28、R30 success 29；R29、R31–R39 in_progress 10；未见 failure；R40 新 run 待跑**；全量门未跑 | `b22-r2-markdown-inline-opt-levels-2026-12-29.md`；`b22r2/` |
 
 ## B22-R1（2026-12-29，B22 第一轮；GAP-25/GL-11j 批 285：Wordle 猜词反馈 4 O 级）
 - 报告 `b22-r1-wordle-feedback-opt-levels-2026-12-29.md`；探针 `b22r1/`（9 `.man` + README）；新 `miscompile_probes::b22_r1_wordle_feedback_opt_levels`（9 形：5/5/1/4/3/1/7/15/4；4 O 级 stderr 空）。
@@ -15,3 +16,11 @@
 - CI：B21 查询（13:21）R1–R28、R30 success（29）；R29、R31–R39 in_progress（10）；未见 failure；R40 新 run 待跑；不 rerun；未全绿 → 不称 clean。
 - 状态：**B22 1/40**；**B21 40/40 收口 `a4bbe524`**；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B22-R2+）：批 286+；B22 40/40 后不停、自动开 B23 40 轮，之后每 40 轮自动续下一批。
+
+## B22-R2（2026-12-29，B22 第二轮；GAP-25/GL-11j 批 286：Markdown 行内解析 4 O 级）
+- 报告 `b22-r2-markdown-inline-opt-levels-2026-12-29.md`；探针 `b22r2/`（9 `.man` + README）；新 `miscompile_probes::b22_r2_markdown_inline_opt_levels`（9 形：3/5/2/2/5/2/3/2/3；4 O 级 stderr 空）。
+- 可用：count_ch、prev 初始换行符跟踪行首、string_remove 逐字符、break、字符串换行转义可用。
+- 矩阵 JSON r357 + MD 批286；行数 129 不变；`miscompile_probes` 302→**303/303**；tests **2229**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI：B21 查询 R1–R28、R30 success（29）；R29、R31–R39 in_progress（10）；未见 failure；R40 新 run 待跑；不 rerun；未全绿 → 不称 clean。
+- 状态：**B22 2/40**；B21 40/40 收口 `a4bbe524`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B22-R3+）：批 287+；B22 40/40 后不停、自动开 B23 40 轮，之后每 40 轮自动续下一批。

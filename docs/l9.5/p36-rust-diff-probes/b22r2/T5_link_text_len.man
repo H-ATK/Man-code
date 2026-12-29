@@ -1,0 +1,23 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut t: String = string_from("[hello](url)")
+    let mut seen: i64 = 0i64
+    let mut n: i64 = 0i64
+    while string_len(t) > 0usize {
+        let ch: char = string_remove(t, 0usize)
+        if seen == 0i64 {
+            if ch == '[' {
+                seen = 1i64
+            }
+        } else {
+            if ch == ']' {
+                break
+            }
+            n = n + 1i64
+        }
+    }
+    return n
+}

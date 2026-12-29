@@ -12220,3 +12220,40 @@ fn b22_r1_wordle_feedback_opt_levels() {
         cases.len()
     );
 }
+
+/// B22-R2（B22 第二轮；GAP-25/GL-11j 错编译检测体系化（批 286；Markdown 行内解析 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r2；exit code=返回值低 8 位）：
+/// T1→**3**；T2→**5**；T3→**2**；T4→**2**；T5→**5**；T6→**2**；T7→**3**；T8→**2**；T9→**3**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r2_markdown_inline_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r2/T1_heading_level.man", 3),
+        ("b22r2/T2_heading_title_len.man", 5),
+        ("b22r2/T3_bold_count.man", 2),
+        ("b22r2/T4_link_count.man", 2),
+        ("b22r2/T5_link_text_len.man", 5),
+        ("b22r2/T6_code_span_count.man", 2),
+        ("b22r2/T7_list_item_count.man", 3),
+        ("b22r2/T8_italic_count.man", 2),
+        ("b22r2/T9_heading_count.man", 3),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Markdown 行内解析运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B22_BATCH286_MARKDOWN_INLINE cases={} opt_levels=4",
+        cases.len()
+    );
+}

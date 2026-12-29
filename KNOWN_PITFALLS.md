@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-654（B22-R2，GAP-25/GL-11j 批 286：Markdown 行内解析 4 O 级；B22 2/40）
+- **报告** `docs/l9.5/b22-r2-markdown-inline-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r2/`（9 `.man` + README）；新 `miscompile_probes::b22_r2_markdown_inline_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→5；T3→2；T4→2；T5→5；T6→2；T7→3；T8→2；T9→3。
+- **可用**：`count_ch(s, target)`；`string_remove(t,0usize)` 逐字符；`prev: char` 初始换行符跟踪行首（首字符也视为行首）；`break`；**字符串字面量换行转义可用**（a+换行+b 长度 3）。
+- **注意**：简化 Markdown（无嵌套/转义/引用/表格）；计数按字符次数除常数；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r357` + MD `批 286`；行数 129 不变；`miscompile_probes` 302→**303/303**；tests 2228→**2229**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（13:21）R1–R28、R30 success（29）；R29、R31–R39 in_progress（10）；未见 failure；R40 新 run 待跑；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/2（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 2/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r2/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r2-markdown-inline-opt-levels-2026-12-29.md`、B22 台账 R2、P-654、21 §890。
+
 ## P-653（B22-R1，GAP-25/GL-11j 批 285：Wordle 猜词反馈 4 O 级；B22 1/40）
 - **报告** `docs/l9.5/b22-r1-wordle-feedback-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r1/`（9 `.man` + README）；新 `miscompile_probes::b22_r1_wordle_feedback_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→5；T2→5；T3→1；T4→4；T5→3；T6→1；T7→7；T8→15；T9→4。
