@@ -1526,6 +1526,10 @@
     "r359": [
       "**B22-R4（R359；GAP-25/GL-11j 批 288：自动售货机状态机（投币/选货/出货/找零/退款/缺货/库存扣减/营收））**：T1→**10**；T2→**15**；T3→**10**；T4→**0**；T5→**25**；T6→**25**；T7→**2**；T8→**40**；T9→**85**（9 形×4 O 级、stderr 空）；记录：run(ops,n) op 编码、stock/prices、分段编码 change/revenue/dispensed/credit、guard 可用",
       "新 `miscompile_probes::b22_r4_vending_machine_opt_levels`；`miscompile_probes` 304→**305/305**；探针 `b22r4/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2230→**2231**；矩阵 129 行不变"
+    ],
+    "r360": [
+      "**B22-R5（R360；GAP-25/GL-11j 批 289：电阻网络与欧姆定律（串/并联/分压/电流/功率/混联））**：T1→**30**；T2→**6**；T3→**5**；T4→**30**；T5→**80**；T6→**10**；T7→**15**；T8→**25**；T9→**20**（9 形×4 O 级、stderr 空）；记录：series/parallel 整数除法、嵌套调用、缩放整数单位可用",
+      "新 `miscompile_probes::b22_r5_resistor_network_opt_levels`；`miscompile_probes` 305→**306/306**；探针 `b22r5/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2231→**2232**；矩阵 129 行不变"
     ]
   },
   "rows": [

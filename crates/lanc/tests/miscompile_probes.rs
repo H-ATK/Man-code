@@ -12331,3 +12331,40 @@ fn b22_r4_vending_machine_opt_levels() {
         cases.len()
     );
 }
+
+/// B22-R5（B22 第五轮；GAP-25/GL-11j 错编译检测体系化（批 289；电阻网络与欧姆定律 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r5；exit code=返回值低 8 位）：
+/// T1→**30**；T2→**6**；T3→**5**；T4→**30**；T5→**80**；T6→**10**；T7→**15**；T8→**25**；T9→**20**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r5_resistor_network_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r5/T1_series.man", 30),
+        ("b22r5/T2_parallel.man", 6),
+        ("b22r5/T3_parallel_equal.man", 5),
+        ("b22r5/T4_current_units.man", 30),
+        ("b22r5/T5_voltage_div.man", 80),
+        ("b22r5/T6_power.man", 10),
+        ("b22r5/T7_mixed.man", 15),
+        ("b22r5/T8_series_of_parallel.man", 25),
+        ("b22r5/T9_current_series.man", 20),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：电阻网络运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B22_BATCH289_RESISTOR_NETWORK cases={} opt_levels=4",
+        cases.len()
+    );
+}

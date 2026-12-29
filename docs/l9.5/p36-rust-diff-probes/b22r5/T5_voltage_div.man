@@ -1,0 +1,16 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn series(a: i64, b: i64) i64 {
+    return a + b
+}
+fn parallel(a: i64, b: i64) i64 {
+    return a * b / (a + b)
+}
+fn main() i64 {
+    let v: i64 = 12i64
+    let r1: i64 = 20i64
+    let r2: i64 = 40i64
+    return v * 10i64 * r2 / (r1 + r2)
+}

@@ -10,6 +10,7 @@
 | B22-R2 | 2026-12-29 | **GAP-25/GL-11j 批 286：Markdown 行内解析 4 O 级**：`b22-r2-markdown-inline-opt-levels-2026-12-29.md`——9 形：标题级 3、标题长 5、粗体 2、链接 2、链接文本 5、行内码 2、列表 3、斜体 2、标题行 3；`miscompile_probes` **303/303**；tests **2229**；矩阵 r357/批 286；行 129 不变；clippy 0；contract-bi PASS；CI：B21 查询 R1–R28、R30 success 29；R29、R31–R39 in_progress 10；未见 failure；clean 0/2；B22 2/40 | miscompile 303/303；clippy 0；tests 2229；evidence 131/2233/6/2227/2229；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R28、R30 success 29；R29、R31–R39 in_progress 10；未见 failure；R40 新 run 待跑**；全量门未跑 | `b22-r2-markdown-inline-opt-levels-2026-12-29.md`；`b22r2/` |
 | B22-R3 | 2026-12-29 | **GAP-25/GL-11j 批 287：semver 版本比较 4 O 级**：`b22-r3-semver-compare-opt-levels-2026-12-29.md`——9 形：cmp+1 0/2/1/0/2/0/0/2；最大 minor 10；矩阵 r358/批 287；`miscompile_probes` **304/304**；tests **2230**；行 129 不变；clippy 0；contract-bi PASS；CI：B21 查询 R1–R28、R30 success 29；R29、R31–R39 in_progress 10；未见 failure；clean 0/3；B22 3/40 | miscompile 304/304；clippy 0；tests 2230；evidence 131/2234/6/2228/2230；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R28、R30 success 29；R29、R31–R39 in_progress 10；未见 failure；R40 新 run 待跑**；全量门未跑 | `b22-r3-semver-compare-opt-levels-2026-12-29.md`；`b22r3/` |
 | B22-R4 | 2026-12-29 | **GAP-25/GL-11j 批 288：自动售货机状态机 4 O 级**：`b22-r4-vending-machine-opt-levels-2026-12-29.md`——9 形：投币 10、买1 营收 15、余额不足 10、缺货 0、退款 25、找零 25、库存耗尽 2、营收 40、找零 85；矩阵 r359/批 288；`miscompile_probes` **305/305**；tests **2231**；行 129 不变；clippy 0；contract-bi PASS；CI：B21 查询 R1–R28、R30 success 29；R29、R31–R39 in_progress 10；未见 failure；clean 0/4；B22 4/40 | miscompile 305/305；clippy 0；tests 2231；evidence 131/2235/6/2229/2231；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R28、R30 success 29；R29、R31–R39 in_progress 10；未见 failure；R40 新 run 待跑**；全量门未跑 | `b22-r4-vending-machine-opt-levels-2026-12-29.md`；`b22r4/` |
+| B22-R5 | 2026-12-29 | **GAP-25/GL-11j 批 289：电阻网络与欧姆定律 4 O 级**：`b22-r5-resistor-network-opt-levels-2026-12-29.md`——9 形：串联 30、并联 6、等值并联 5、电流 30、分压 80、功率 10、混联 15、并串 25、串阻电流 20；矩阵 r360/批 289；`miscompile_probes` **306/306**；tests **2232**；行 129 不变；clippy 0；contract-bi PASS；CI：B21 查询 R1–R28、R30 success 29；R29、R31–R39 in_progress 10；未见 failure；clean 0/5；B22 5/40 | miscompile 306/306；clippy 0；tests 2232；evidence 131/2236/6/2230/2232；borrow 179；矩阵 129；R-12 11/11 | **CI：B21 R1–R28、R30 success 29；R29、R31–R39 in_progress 10；未见 failure；R40 新 run 待跑**；全量门未跑 | `b22-r5-resistor-network-opt-levels-2026-12-29.md`；`b22r5/` |
 
 ## B22-R1（2026-12-29，B22 第一轮；GAP-25/GL-11j 批 285：Wordle 猜词反馈 4 O 级）
 - 报告 `b22-r1-wordle-feedback-opt-levels-2026-12-29.md`；探针 `b22r1/`（9 `.man` + README）；新 `miscompile_probes::b22_r1_wordle_feedback_opt_levels`（9 形：5/5/1/4/3/1/7/15/4；4 O 级 stderr 空）。
@@ -42,3 +43,11 @@
 - CI：B21 查询 R1–R28、R30 success（29）；R29、R31–R39 in_progress（10）；未见 failure；R40 新 run 待跑；不 rerun；未全绿 → 不称 clean。
 - 状态：**B22 4/40**；B21 40/40 收口 `a4bbe524`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B22-R5+）：批 289+；B22 40/40 后不停、自动开 B23 40 轮，之后每 40 轮自动续下一批。
+
+## B22-R5（2026-12-29，B22 第五轮；GAP-25/GL-11j 批 289：电阻网络与欧姆定律 4 O 级）
+- 报告 `b22-r5-resistor-network-opt-levels-2026-12-29.md`；探针 `b22r5/`（9 `.man` + README）；新 `miscompile_probes::b22_r5_resistor_network_opt_levels`（9 形：30/6/5/30/80/10/15/25/20；4 O 级 stderr 空）。
+- 可用：series/parallel 函数（整数除法）、嵌套调用、缩放整数单位。
+- 矩阵 JSON r360 + MD 批289；行数 129 不变；`miscompile_probes` 305→**306/306**；tests **2232**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI：B21 查询 R1–R28、R30 success（29）；R29、R31–R39 in_progress（10）；未见 failure；R40 新 run 待跑；不 rerun；未全绿 → 不称 clean。
+- 状态：**B22 5/40**；B21 40/40 收口 `a4bbe524`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B22-R6+）：批 290+；B22 40/40 后不停、自动开 B23 40 轮，之后每 40 轮自动续下一批。
