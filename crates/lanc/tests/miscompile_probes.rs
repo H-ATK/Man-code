@@ -12044,3 +12044,37 @@ fn b21_r36_consistent_hash_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R37（B21 第三十七轮；GAP-25/GL-11j 错编译检测体系化（批 281；K-means 聚类 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r37；exit code=返回值低 8 位）：
+/// T1→**3**；T2→**2**；T3→**11**；T4→**31**；T5→**1**；T6→**2**；T7→**4**；T8→**2**；T9→**11**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r37_kmeans_1d_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r37/T1_assign_c0.man", 3),
+        ("b21r37/T2_centroid_c0.man", 2),
+        ("b21r37/T3_centroid_c1.man", 11),
+        ("b21r37/T4_update_code.man", 31),
+        ("b21r37/T5_iters.man", 1),
+        ("b21r37/T6_iters_shifted.man", 2),
+        ("b21r37/T7_sse.man", 4),
+        ("b21r37/T8_final_c0.man", 2),
+        ("b21r37/T9_final_c1.man", 11),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：K-means 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B21_BATCH281_KMEANS_1D cases={} opt_levels=4", cases.len());
+}

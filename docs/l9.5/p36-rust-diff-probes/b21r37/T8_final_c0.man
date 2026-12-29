@@ -1,0 +1,54 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn absv(x: i64) i64 {
+    if x < 0i64 {
+        return 0i64 - x
+    }
+    return x
+}
+fn main() i64 {
+    let pts: [i64; 6] = [1i64, 2i64, 3i64, 10i64, 11i64, 12i64]
+    let mut c0: i64 = 5i64
+    let mut c1: i64 = 6i64
+    let mut a0: [i64; 6] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut iter: i64 = 0i64
+    let mut changed: i64 = 1i64
+    while changed == 1i64 && iter < 10i64 {
+        changed = 0i64
+        let mut i: usize = 0usize
+        while i < 6usize {
+            if absv(pts[i] - c0) <= absv(pts[i] - c1) {
+                a0[i] = 0i64
+            } else {
+                a0[i] = 1i64
+            }
+            i = i + 1usize
+        }
+        let mut s0: i64 = 0i64
+        let mut n0: i64 = 0i64
+        let mut s1: i64 = 0i64
+        let mut n1: i64 = 0i64
+        let mut j: usize = 0usize
+        while j < 6usize {
+            if a0[j] == 0i64 {
+                s0 = s0 + pts[j]
+                n0 = n0 + 1i64
+            } else {
+                s1 = s1 + pts[j]
+                n1 = n1 + 1i64
+            }
+            j = j + 1usize
+        }
+        let nc0: i64 = s0 / n0
+        let nc1: i64 = s1 / n1
+        if nc0 != c0 || nc1 != c1 {
+            changed = 1i64
+        }
+        c0 = nc0
+        c1 = nc1
+        iter = iter + 1i64
+    }
+        return c0
+}

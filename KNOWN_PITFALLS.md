@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-649（B21-R37，GAP-25/GL-11j 批 281：K-means 聚类 4 O 级；B21 37/40）
+- **报告** `docs/l9.5/b21-r37-kmeans-1d-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r37/`（9 `.man` + README）；新 `miscompile_probes::b21_r37_kmeans_1d_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→3；T2→2；T3→11；T4→31；T5→1；T6→2；T7→4；T8→2；T9→11。
+- **可用**：`pts[6]`+`c0/c1`+`a0[6]`；`absv`；最近质心 `<=`（平局归簇 0）；簇均值整数除法；`changed`+`iter<10` 收敛循环；SSE。
+- **注意**：一维 6 点、k=2 固定；整数均值截断；未测高维/空簇/k-means++/随机初始化；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r352` + MD `批 281`；行数 129 不变；`miscompile_probes` 297→**298/298**；tests 2223→**2224**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 success 14 轮（R1–R14）；B20 39 success/R40 skip；B18 35 success（R1–R4 Format failure 保留）；B17 37/37 全绿；未全绿 → 不称 clean；CI failure 保留、不自动 rerun。
+- **门**：锁旧未回收 → 全量门未跑；B21 clean 0/37；不称 clean。
+- **B21 进度**：**B21 37/40**（外部主线 AI 接回唯一 core writer，D459/D460）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r37/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r37-kmeans-1d-opt-levels-2026-12-29.md`、B21 台账 R37、P-649、21 §885。
+
 ## P-648（B21-R36，GAP-25/GL-11j 批 280：一致性哈希 4 O 级；B21 36/40）
 - **报告** `docs/l9.5/b21-r36-consistent-hash-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b21r36/`（9 `.man` + README）；新 `miscompile_probes::b21_r36_consistent_hash_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→1；T3→3；T4→1；T5→3；T6→2；T7→1；T8→3；T9→235。
