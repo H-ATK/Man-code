@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-715（B23-R23，GAP-25/GL-11j 批 347：多级反馈队列 MLFQ 4 O 级；B23 23/40）
+- **报告** `docs/l9.5/b23-r23-mlfq-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r23/`（9 `.man` + README）；新 `miscompile_probes::b23_r23_mlfq_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→11；T2→11；T3→8；T4→9；T5→4；T6→15；T7→8；T8→6；T9→6（4 进程 arr [0,1,2,3] burst [5,3,2,1]；Q0/Q1/Q2 量子 1/2/4）。
+- **可用**：3 队列平铺 `q[12]`（每队列 4 槽）+ `qc[3]`；pop 队首左移；`qz=[1,2,4]`；到达 `arr[i]<=t` 入 Q0；找最小非空队列 `found`；运行 `min(qz, rem[p])`；未完成降级 `min(found+1,2)`；完成记 `fin[p]=t`、done++；空转 t++；统计等待 `fin−burst−arr`、切换数、首次运行和。
+- **异常记录（如实；未复现）**：首次运行 T5_fin_p3 时 -O0 曾返回 1（其余 3 级 4）；随后 15 次复跑（4 级各 5 次）与整轮重生成均稳定 4 → **未复现的一次性异常**，不称 miscompile 证据；继续观察。
+- **注意**：4 进程/arr 0..3/固定 burst；无新到达抢占细节分支（到达只在每步开始入队）；无优先级提升/公平性；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r418` + MD `批 347`；行数 129 不变；`miscompile_probes` 363→**364/364**；tests 2289→**2290**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：查询（~22:00）B23 R1–R8 success 8；R9–R13、R15–R19 in_progress 10；R14 无独立 run（Lead D461 [skip ci]）；B22 窗口 success 22；B21 success 40；未见 failure；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B23 clean 0/23（B22 clean 0/40）；不称 clean。
+- **B23 进度**：**B23 23/40**（外部主线 AI 唯一 core writer，D459/D460；**B22 40/40 收口 `6303063d`、终稿 `b22-final-2026-12-29.md`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r23/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r23-mlfq-opt-levels-2026-12-29.md`、B23 台账 R23、P-715、21 §951。
+
 ## P-714（B23-R22，GAP-25/GL-11j 批 346：桥与割点 4 O 级；B23 22/40）
 - **报告** `docs/l9.5/b23-r22-bridges-cut-vertices-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r22/`（9 `.man` + README）；新 `miscompile_probes::b23_r22_bridges_cut_vertices_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→2；T3→3；T4→2；T5→5；T6→1；T7→1；T8→0；T9→2（6 顶点 7 边：三角形 (0,1,2)+桥 (2,3)+三角形 (3,4,5)）。

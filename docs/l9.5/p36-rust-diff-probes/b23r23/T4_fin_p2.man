@@ -1,0 +1,80 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let arr: [i64; 4] = [0i64, 1i64, 2i64, 3i64]
+    let burst: [i64; 4] = [5i64, 3i64, 2i64, 1i64]
+    let qz: [i64; 3] = [1i64, 2i64, 4i64]
+    let mut rem: [i64; 4] = [5i64, 3i64, 2i64, 1i64]
+    let mut fin: [i64; 4] = [0i64, 0i64, 0i64, 0i64]
+    let mut first: [i64; 4] = [-1i64, -1i64, -1i64, -1i64]
+    let mut q: [i64; 12] = [0i64; 12]
+    let mut qc: [i64; 3] = [0i64; 3]
+    let mut t: i64 = 0i64
+    let mut done: i64 = 0i64
+    let mut sw: i64 = 0i64
+    let mut i: i64 = 0i64
+    while done < 4i64 {
+        while i < 4i64 && arr[i as usize] <= t {
+            q[(qc[0usize]) as usize] = i
+            qc[0usize] = qc[0usize] + 1i64
+            i = i + 1i64
+        }
+        let mut found: i64 = -1i64
+        let mut k: i64 = 0i64
+        while k < 3i64 {
+            if found < 0i64 && qc[k as usize] > 0i64 {
+                found = k
+            }
+            k = k + 1i64
+        }
+        if found < 0i64 {
+            t = t + 1i64
+        } else {
+            let base: i64 = found * 4i64
+            let p: i64 = q[base as usize]
+            let mut z: i64 = 0i64
+            while z < qc[found as usize] - 1i64 {
+                q[(base + z) as usize] = q[(base + z + 1i64) as usize]
+                z = z + 1i64
+            }
+            qc[found as usize] = qc[found as usize] - 1i64
+            if first[p as usize] < 0i64 {
+                first[p as usize] = t
+            }
+            let mut run: i64 = qz[found as usize]
+            if rem[p as usize] < run {
+                run = rem[p as usize]
+            }
+            rem[p as usize] = rem[p as usize] - run
+            t = t + run
+            sw = sw + 1i64
+            if rem[p as usize] == 0i64 {
+                fin[p as usize] = t
+                done = done + 1i64
+            } else {
+                let mut nq: i64 = found + 1i64
+                if nq > 2i64 {
+                    nq = 2i64
+                }
+                q[(nq * 4i64 + qc[nq as usize]) as usize] = p
+                qc[nq as usize] = qc[nq as usize] + 1i64
+            }
+        }
+    }
+    let mut sumwait: i64 = 0i64
+    let mut frsum: i64 = 0i64
+    let mut j: i64 = 0i64
+    while j < 4i64 {
+        sumwait = sumwait + (fin[j as usize] - burst[j as usize] - arr[j as usize])
+        frsum = frsum + first[j as usize]
+        j = j + 1i64
+    }
+    let wait0: i64 = fin[0usize] - burst[0usize] - arr[0usize]
+    let guard: i64 = t + sw + sumwait + frsum + wait0 + done + fin[0usize] + fin[1usize] + fin[2usize] + fin[3usize]
+    if guard < 0i64 {
+        return -1i64
+    }
+    return fin[2usize]
+}
