@@ -1,0 +1,78 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn pw(base: i64, e: i64, m: i64) i64 {
+    let mut r: i64 = 1i64
+    let mut b: i64 = base % m
+    let mut k: i64 = e
+    while k > 0i64 {
+        if k % 2i64 == 1i64 {
+            r = (r * b) % m
+        }
+        b = (b * b) % m
+        k = k / 2i64
+    }
+    return r
+}
+fn wit(n: i64, a: i64) i64 {
+    let mut d: i64 = n - 1i64
+    let mut s: i64 = 0i64
+    while d % 2i64 == 0i64 {
+        d = d / 2i64
+        s = s + 1i64
+    }
+    let x0: i64 = pw(a, d, n)
+    if x0 == 1i64 || x0 == n - 1i64 {
+        return 0i64
+    }
+    let mut x: i64 = x0
+    let mut r: i64 = 1i64
+    while r < s {
+        x = (x * x) % n
+        if x == n - 1i64 {
+            return 0i64
+        }
+        r = r + 1i64
+    }
+    return 1i64
+}
+fn mr(n: i64) i64 {
+    if n < 2i64 {
+        return 0i64
+    }
+    if n % 2i64 == 0i64 {
+        if n == 2i64 {
+            return 1i64
+        }
+        return 0i64
+    }
+    let bases: [i64; 4] = [2i64, 3i64, 5i64, 7i64]
+    let mut i: i64 = 0i64
+    while i < 4i64 {
+        let a: i64 = bases[i as usize]
+        if a % n != 0i64 {
+            if wit(n, a) == 1i64 {
+                return 0i64
+            }
+        }
+        i = i + 1i64
+    }
+    return 1i64
+}
+fn main() i64 {
+    let mut w: i64 = 0i64
+    let wb: [i64; 4] = [2i64, 3i64, 5i64, 7i64]
+    let mut j: i64 = 0i64
+    while j < 4i64 {
+        w = w + wit(561i64, wb[j as usize])
+        j = j + 1i64
+    }
+    let f561: i64 = pw(2i64, 560i64, 561i64)
+    let f97: i64 = pw(2i64, 96i64, 97i64)
+    let guard: i64 = w + f561 + f97 + mr(97i64) + mr(561i64) + mr(1105i64) + mr(2047i64) + mr(1009i64) + mr(1729i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return mr(1009i64)
+}

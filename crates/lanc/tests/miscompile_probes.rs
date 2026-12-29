@@ -15001,3 +15001,40 @@ fn b23_r39_reservoir_sampling_opt_levels() {
         cases.len()
     );
 }
+
+/// B23-R40（B23 第四十轮 / 40/40 收口；GAP-25/GL-11j 错编译检测体系化（批 364；Miller-Rabin 素性测试 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b23r40；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**0**；T3→**0**；T4→**0**；T5→**1**；T6→**1**；T7→**1**；T8→**4**；T9→**0**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B23 非 B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b23_r40_miller_rabin_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b23r40/T1_prime_97.man", 1),
+        ("b23r40/T2_prime_561.man", 0),
+        ("b23r40/T3_prime_1105.man", 0),
+        ("b23r40/T4_prime_2047.man", 0),
+        ("b23r40/T5_prime_1009.man", 1),
+        ("b23r40/T6_fermat_561_b2.man", 1),
+        ("b23r40/T7_fermat_97_b2.man", 1),
+        ("b23r40/T8_witnesses_561.man", 4),
+        ("b23r40/T9_prime_1729.man", 0),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Miller-Rabin 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B23_BATCH364_MILLER_RABIN cases={} opt_levels=4",
+        cases.len()
+    );
+}

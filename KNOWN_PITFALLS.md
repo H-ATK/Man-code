@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-732（B23-R40，GAP-25/GL-11j 批 364：Miller-Rabin 素性测试 4 O 级；**B23 40/40 收口**）
+- **报告** `docs/l9.5/b23-r40-miller-rabin-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r40/`（9 `.man` + README）；新 `miscompile_probes::b23_r40_miller_rabin_opt_levels`；**B23 终稿 `docs/l9.5/b23-final-2026-12-29.md`**。
+- **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→0；T3→0；T4→0；T5→1；T6→1；T7→1；T8→4；T9→0（MR 基 [2,3,5,7]：97/1009 素；561/1105/2047/1729 合数；Fermat 2^560≡1 mod 561；2^96≡1 mod 97；561 四个基皆见证）。
+- **可用**：`pw(base,e,m)` 快速幂（平方乘）；`wit(n,a)`：n−1=d·2^s；`x0=pw(a,d,n)`；x0==1 或 n−1 → 0；循环 r=1..s−1 平方；到 n−1 → 0；否则见证 1；`mr(n)`：n<2/偶数 0；基 [2,3,5,7] 逐个 wit → 有见证 0；全过 1；Fermat 用 `pw(2,560,561)`、`pw(2,96,97)`；561 见证数 = Σ wit(561,a)=4。
+- **注意**：仅确定基 [2,3,5,7]（小 n 足够）；未测大 n/随机基/强伪素数全表；非概率化安全结论；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r435` + MD `批 364`；行数 129 不变；`miscompile_probes` 380→**381/381**；tests 2306→**2307**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~23:10 收口查询）**：B23 R1–R13、R15–R21、R23–R25 success 23；R26、R27、R29–R39 in_progress 13；**R22、R28 failure**（均 windows-latest “LLVM 23.1.7 + QEMU (Windows test oracle)” 设置步失败；另 3 job success；该 job Format/Clippy/Tests skipped→非测试断言；**failure 保留不 rerun**）；R14 无独立 run（Lead D461 [skip ci]）；R40 待跑。
+- **B23 收口**：**40/40**（R1–R40；40 主题；9 形×4 O=1440 运行值）；`miscompile_probes` 2282→**381**；tests 2282→**2307**；B23 新增 40 目录/360 `.man`（累计 120/1080）；**clean 0/40；CI 未全绿；不称 clean**；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；P-462 FIXED 限定（D434）；D398 待用户。
+- **下一步**：不停；自动开 **B24 R1（批 365）**；B24 40 轮序列，之后每 40 轮自动续下一批。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b23r40/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b23-r40-miller-rabin-opt-levels-2026-12-29.md`、`docs/l9.5/b23-final-2026-12-29.md`、B23 台账 R40、P-732、21 §968。
+
 ## P-731（B23-R39，GAP-25/GL-11j 批 363：蓄水池抽样 4 O 级；B23 39/40）
 - **报告** `docs/l9.5/b23-r39-reservoir-sampling-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b23r39/`（9 `.man` + README）；新 `miscompile_probes::b23_r39_reservoir_sampling_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→6；T2→2；T3→2；T4→8；T5→1；T6→0；T7→113；T8→126；T9→2（k=2，n=10，seed=12345，LCG a=1103515245 c=12345 m=2^31；终池 [6,2]；替换 2 次；j(i=2)=1；(i=6)=0；末种子%256=113；i=2 种子%256=126）。

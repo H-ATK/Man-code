@@ -1826,6 +1826,10 @@
     "r434": [
       "**B23-R39（R434；GAP-25/GL-11j 批 363：蓄水池抽样（LCG/等概率替换/保留槽/reservoir sampling））**：T1→**6**；T2→**2**；T3→**2**；T4→**8**；T5→**1**；T6→**0**；T7→**113**；T8→**126**；T9→**2**（9 形×4 O 级、stderr 空）；记录：LCG seed=12345（a=1103515245 c=12345 m=2^31）、i=2..9 j=seed%(i+1)、j<2 → res[j]=i、终池 [6,2]、rep 2、sum 8、j2=1、j6=0、末种子%256=113 可用",
       "新 `miscompile_probes::b23_r39_reservoir_sampling_opt_levels`；`miscompile_probes` 379→**380/380**；探针 `b23r39/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2305→**2306**；矩阵 129 行不变"
+    ],
+    "r435": [
+      "**B23-R40（R435；GAP-25/GL-11j 批 364：Miller-Rabin 素性测试 vs Fermat 伪素数（快速幂/2-adic 分解/见证基）；B23 40/40 收口）**：T1→**1**；T2→**0**；T3→**0**；T4→**0**；T5→**1**；T6→**1**；T7→**1**；T8→**4**；T9→**0**（9 形×4 O 级、stderr 空）；记录：pw 快速幂、wit(n,a) 2-adic 分解+平方、mr(n) 基 [2,3,5,7]、Fermat pw(2,560,561)=1、561 见证 4 可用；收口：B23 40/40、miscompile 381、tests 2307、clean 0/40、CI 未全绿（R22/R28 windows LLVM/QEMU 设置步 failure 保留不 rerun、R14 无独立 run）",
+      "新 `miscompile_probes::b23_r40_miller_rabin_opt_levels`；`miscompile_probes` 380→**381/381**；探针 `b23r40/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2306→**2307**；矩阵 129 行不变；终稿 `b23-final-2026-12-29.md`；下一轮 B24 R1（批 365）"
     ]
   },
   "rows": [
