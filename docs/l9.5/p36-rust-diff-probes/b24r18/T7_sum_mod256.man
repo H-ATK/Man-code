@@ -1,0 +1,50 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn is_perfect(n: i64) i64 {
+    if n < 2i64 {
+        return 0i64
+    }
+    let mut s: i64 = 1i64
+    let mut d: i64 = 2i64
+    while d * d <= n {
+        if n % d == 0i64 {
+            s = s + d
+            let q: i64 = n / d
+            if q != d {
+                s = s + q
+            }
+        }
+        d = d + 1i64
+    }
+    if s == n {
+        return 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let mut cnt: i64 = 0i64
+    let mut sm: i64 = 0i64
+    let mut first: i64 = 0i64
+    let mut last: i64 = 0i64
+    let mut n: i64 = 2i64
+    while n <= 10000i64 {
+        if is_perfect(n) == 1i64 {
+            if cnt == 0i64 {
+                first = n
+            }
+            last = n
+            cnt = cnt + 1i64
+            sm = sm + n
+        }
+        n = n + 1i64
+    }
+    let tot: i64 = sm % 256i64
+    let lastm: i64 = last % 256i64
+    let guard: i64 = cnt + tot + first + lastm + is_perfect(6i64) + is_perfect(12i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return tot
+}

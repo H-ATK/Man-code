@@ -155,3 +155,12 @@
 - CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B24 17/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B24-R18+）：批 382+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。
+| B24-R18 | 2026-12-30 | **GAP-25/GL-11j 批 382：完全数 4 O 级**：`b24-r18-perfect-numbers-opt-levels-2026-12-30.md`——9 形：1、1、1、1、0、4、210、6、192；矩阵 r453/批 382；`miscompile_probes` **399/399**；tests **2325**；evidence OK（131/2329/6/2323/2325）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~23:10）B23 success 23；in_progress 13；R22、R28 failure（环境设置步，保留不 rerun）；R14 无独立 run；clean 0/18；B24 18/40 | miscompile 399/399；clippy 0；tests 2325；evidence 131/2329/6/2323/2325；borrow 179；矩阵 129；R-12 11/11 | **CI：B23 success 23；in_progress 13；R22、R28 failure（环境设置步，非测试断言）；failure 保留不 rerun**；全量门未跑 | `b24-r18-perfect-numbers-opt-levels-2026-12-30.md`；`b24r18/` |
+
+## B24-R18（2026-12-30，B24 第十八轮；GAP-25/GL-11j 批 382：完全数 4 O 级）
+- 报告 `b24-r18-perfect-numbers-opt-levels-2026-12-30.md`；探针 `b24r18/`（9 `.man` + README）；新 `miscompile_probes::b24_r18_perfect_numbers_opt_levels`（9 形：1/1/1/1/0/4/210/6/192；4 O 级 stderr 空）。
+- 可用：is_perfect √n 因子对；枚举 2..10000 得 6/28/496/8128（cnt=4）；sm=8658→210；first=6；last%256=192；12 非。
+- 矩阵 JSON r453 + MD 批382；行数 129 不变；`miscompile_probes` 398→**399/399**；tests **2325**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B24 18/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B24-R19+）：批 383+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。

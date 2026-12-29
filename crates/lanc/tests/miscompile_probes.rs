@@ -15643,3 +15643,40 @@ fn b24_r17_collatz_opt_levels() {
     }
     println!("B24_BATCH381_COLLATZ cases={} opt_levels=4", cases.len());
 }
+
+/// B24-R18（B24 第十八轮；GAP-25/GL-11j 错编译检测体系化（批 382；完全数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b24r18；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**1**；T3→**1**；T4→**1**；T5→**0**；T6→**4**；T7→**210**；T8→**6**；T9→**192**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B24 非 B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b24_r18_perfect_numbers_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b24r18/T1_is_6.man", 1),
+        ("b24r18/T2_is_28.man", 1),
+        ("b24r18/T3_is_496.man", 1),
+        ("b24r18/T4_is_8128.man", 1),
+        ("b24r18/T5_is_12.man", 0),
+        ("b24r18/T6_count.man", 4),
+        ("b24r18/T7_sum_mod256.man", 210),
+        ("b24r18/T8_first.man", 6),
+        ("b24r18/T9_last_mod256.man", 192),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：完全数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B24_BATCH382_PERFECT_NUMBERS cases={} opt_levels=4",
+        cases.len()
+    );
+}

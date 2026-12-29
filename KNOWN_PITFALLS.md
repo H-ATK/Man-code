@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-750（B24-R18，GAP-25/GL-11j 批 382：完全数 4 O 级；B24 18/40）
+- **报告** `docs/l9.5/b24-r18-perfect-numbers-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r18/`（9 `.man` + README）；新 `miscompile_probes::b24_r18_perfect_numbers_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→1；T2→1；T3→1；T4→1；T5→0；T6→4；T7→210；T8→6；T9→192（6/28/496/8128 是完全数；12 否；≤10000 共 4 个；和 8658%256=210；首 6；末 8128%256=192）。
+- **可用**：`is_perfect(n)`：n<2→0；s=1；d=2..√n：`n%d==0` → s+=d、q=n/d、q≠d 则 s+=q；s==n→1；枚举 2..10000：cnt=4、sm=8658→210、first=6、last=8128→192。
+- **注意**：仅 ≤10000/enumeration/十进制整数；未测奇数完全数（未解之谜）/大数；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r453` + MD `批 382`；行数 129 不变；`miscompile_probes` 398→**399/399**；tests 2324→**2325**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~23:10）**：B23 R1–R13、R15–R21、R23–R25 success 23；R26、R27、R29–R39 in_progress 13；**R22、R28 failure**（windows-latest LLVM/QEMU 设置步；另 3 job success；tests skipped；非测试断言；failure 保留不 rerun）；R14 无独立 run；R40 待跑。
+- **门**：锁旧未回收 → 全量门未跑；B24 clean 0/18（B23 clean 0/40）；不称 clean。
+- **B24 进度**：**B24 18/40**（外部主线 AI 唯一 core writer，D459/D460；**B23 40/40 收口 `a57d379b`、终稿 `b23-final-2026-12-29.md`；B22 40/40 收口 `6303063d`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b24r18/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b24-r18-perfect-numbers-opt-levels-2026-12-30.md`、B24 台账 R18、P-750、21 §986。
+
 ## P-749（B24-R17，GAP-25/GL-11j 批 381：Collatz 角谷序列 4 O 级；B24 17/40）
 - **报告** `docs/l9.5/b24-r17-collatz-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r17/`（9 `.man` + README）；新 `miscompile_probes::b24_r17_collatz_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→8；T2→16；T3→19；T4→111；T5→16；T6→118；T7→178；T8→0；T9→20（6→8 步；7→16；9→19；27→111 步、峰 9232(%256=16)；97→118；871→178 步、峰 190996(%256=20)；1→0）。
