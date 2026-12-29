@@ -15541,3 +15541,37 @@ fn b24_r14_polybius_opt_levels() {
     }
     println!("B24_BATCH378_POLYBIUS cases={} opt_levels=4", cases.len());
 }
+
+/// B24-R15（B24 第十五轮；GAP-25/GL-11j 错编译检测体系化（批 379；水仙花数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b24r15；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**1**；T3→**1**；T4→**1**；T5→**0**；T6→**4**；T7→**21**；T8→**153**；T9→**151**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B24 非 B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b24_r15_armstrong_numbers_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b24r15/T1_is_153.man", 1),
+        ("b24r15/T2_is_370.man", 1),
+        ("b24r15/T3_is_371.man", 1),
+        ("b24r15/T4_is_407.man", 1),
+        ("b24r15/T5_is_123.man", 0),
+        ("b24r15/T6_count_3digit.man", 4),
+        ("b24r15/T7_sum_mod256.man", 21),
+        ("b24r15/T8_first.man", 153),
+        ("b24r15/T9_last_mod256.man", 151),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：水仙花数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B24_BATCH379_ARMSTRONG cases={} opt_levels=4", cases.len());
+}

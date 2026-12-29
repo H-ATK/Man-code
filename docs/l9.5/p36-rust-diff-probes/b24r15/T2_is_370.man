@@ -1,0 +1,42 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn is_arm(n: i64) i64 {
+    let mut m: i64 = n
+    let mut s: i64 = 0i64
+    while m > 0i64 {
+        let d: i64 = m % 10i64
+        s = s + d * d * d
+        m = m / 10i64
+    }
+    if s == n {
+        return 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let mut cnt: i64 = 0i64
+    let mut sm: i64 = 0i64
+    let mut first: i64 = 0i64
+    let mut last: i64 = 0i64
+    let mut n: i64 = 100i64
+    while n <= 999i64 {
+        if is_arm(n) == 1i64 {
+            if cnt == 0i64 {
+                first = n
+            }
+            last = n
+            cnt = cnt + 1i64
+            sm = sm + n
+        }
+        n = n + 1i64
+    }
+    let tot: i64 = sm % 256i64
+    let lastm: i64 = last % 256i64
+    let guard: i64 = cnt + tot + first + lastm + is_arm(153i64) + is_arm(123i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return is_arm(370i64)
+}
