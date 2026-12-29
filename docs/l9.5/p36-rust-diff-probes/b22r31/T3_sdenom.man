@@ -1,0 +1,29 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn ratio(a: i64, b: i64) i64 {
+    return a * 100i64 / b
+}
+fn main() i64 {
+    let spam_n: i64 = 30i64
+    let ham_n: i64 = 20i64
+    let f_s: i64 = 25i64
+    let f_h: i64 = 3i64
+    let m_s: i64 = 5i64
+    let m_h: i64 = 18i64
+    let v: i64 = 2i64
+    let s_free: i64 = f_s + 1i64
+    let h_free: i64 = f_h + 1i64
+    let s_meet: i64 = m_s + 1i64
+    let h_meet: i64 = m_h + 1i64
+    let sd: i64 = spam_n + v
+    let hd: i64 = ham_n + v
+    let sc_s: i64 = spam_n * s_free * s_meet
+    let sc_h: i64 = ham_n * h_free * h_meet
+    let guard: i64 = sd + hd + sc_s + sc_h
+    if guard < 0i64 {
+        return -1i64
+    }
+    return sd
+}

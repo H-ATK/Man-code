@@ -13245,3 +13245,40 @@ fn b22_r30_markov_chain_opt_levels() {
         cases.len()
     );
 }
+
+/// B22-R31（B22 第三十一轮；GAP-25/GL-11j 错编译检测体系化（批 315；朴素贝叶斯 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r31；exit code=返回值低 8 位）：
+/// T1→**26**；T2→**4**；T3→**32**；T4→**22**；T5→**6**；T6→**19**；T7→**75**；T8→**24**；T9→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r31_naive_bayes_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r31/T1_s_free.man", 26),
+        ("b22r31/T2_h_free.man", 4),
+        ("b22r31/T3_sdenom.man", 32),
+        ("b22r31/T4_hdenom.man", 22),
+        ("b22r31/T5_s_meet.man", 6),
+        ("b22r31/T6_h_meet.man", 19),
+        ("b22r31/T7_post_spam.man", 75),
+        ("b22r31/T8_post_ham.man", 24),
+        ("b22r31/T9_pred.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：朴素贝叶斯运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B22_BATCH315_NAIVE_BAYES cases={} opt_levels=4",
+        cases.len()
+    );
+}

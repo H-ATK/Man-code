@@ -1630,6 +1630,10 @@
     "r385": [
       "**B22-R30（R385；GAP-25/GL-11j 批 314：马尔可夫链（2 状态转移/整数概率分布/多步迭代））**：T1→**80**；T2→**20**；T3→**72**；T4→**28**；T5→**68**；T6→**31**；T7→**67**；T8→**32**；T9→**66**（9 形×4 O 级、stderr 空）；记录：run(n) 返回 [s,r]×1000、整数转移、数组可下标；注意整数截断致总量漂移（4 步 998/6 步 994）",
       "新 `miscompile_probes::b22_r30_markov_chain_opt_levels`；`miscompile_probes` 330→**331/331**；探针 `b22r30/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2256→**2257**；矩阵 129 行不变"
+    ],
+    "r386": [
+      "**B22-R31（R386；GAP-25/GL-11j 批 315：朴素贝叶斯（拉普拉斯平滑/似然/后验/分类））**：T1→**26**；T2→**4**；T3→**32**；T4→**22**；T5→**6**；T6→**19**；T7→**75**；T8→**24**；T9→**1**（9 形×4 O 级、stderr 空）；记录：Laplace 分子/分母、sc_s/sc_h、ratio 可用；`return if` 不可（E-PARSE-EXPR）→ if 语句",
+      "新 `miscompile_probes::b22_r31_naive_bayes_opt_levels`；`miscompile_probes` 331→**332/332**；探针 `b22r31/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2257→**2258**；矩阵 129 行不变"
     ]
   },
   "rows": [
