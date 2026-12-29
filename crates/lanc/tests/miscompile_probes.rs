@@ -16686,3 +16686,37 @@ fn b25_r6_tonelli_shanks_opt_levels() {
         cases.len()
     );
 }
+
+/// B25-R7（B25 第七轮；GAP-25/GL-11j 错编译检测体系化（批 411；离散对数 BSGS 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b25r7；exit code=返回值低 8 位）：
+/// T1→**4**；T2→**7**；T3→**9**；T4→**12**；T5→**16**；T6→**19**；T7→**20**；T8→**5**；T9→**14**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B25 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b25_r7_bsgs_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b25r7/T1_dlog_4_5_23.man", 4),
+        ("b25r7/T2_dlog_17_5_23.man", 7),
+        ("b25r7/T3_dlog_11_5_23.man", 9),
+        ("b25r7/T4_dlog_18_5_23.man", 12),
+        ("b25r7/T5_dlog_3_5_23.man", 16),
+        ("b25r7/T6_dlog_7_5_23.man", 19),
+        ("b25r7/T7_dlog_12_5_23.man", 20),
+        ("b25r7/T8_dlog_5_3_17.man", 5),
+        ("b25r7/T9_dlog_2_3_17.man", 14),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：BSGS 离散对数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B25_BATCH411_BSGS cases={} opt_levels=4", cases.len());
+}

@@ -2014,6 +2014,10 @@
     "r481": [
       "**B25-R6（R481；GAP-25/GL-11j 批 410：Tonelli–Shanks 模平方根（p 奇素数、a 二次剩余；q、s 分解；找非剩余 z；迭代求一个 r 使 r²≡a mod p））**：T1→**6**；T2→**8**；T3→**18**；T4→**23**；T5→**10**；T6→**22**；T7→**9**；T8→**17**；T9→**28**（9 形×4 O 级、stderr 空）；记录：powmod、tonelli(a,p)（p%4==3 直接幂；否则 q·2^s 分解、找非剩余 z、迭代）、sqrt(2)%17=6、sqrt(13)%17=8、sqrt(5)%29=18、sqrt(7)%29=23、sqrt(13)%29=10、sqrt(3)%37=22、sqrt(7)%37=9、sqrt(2)%41=17、sqrt(5)%41=28 可用",
       "新 `miscompile_probes::b25_r6_tonelli_shanks_opt_levels`；`miscompile_probes` 426→**427/427**；探针 `b25r6/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2352→**2353**；矩阵 129 行不变"
+    ],
+    "r482": [
+      "**B25-R7（R482；GAP-25/GL-11j 批 411：离散对数 Baby-step giant-step（m=⌈√(p−1)⌉；baby 表 g^0..g^(m−1)；factor=g^(p−1−m)；γ=b·factor^j 匹配得 x=jm+k））**：T1→**4**；T2→**7**；T3→**9**；T4→**12**；T5→**16**；T6→**19**；T7→**20**；T8→**5**；T9→**14**（9 形×4 O 级、stderr 空）；记录：powmod、bsgs(g,b,p)、log_5(4)=4 mod 23、log_5(17)=7、log_5(11)=9、log_5(18)=12、log_5(3)=16、log_5(7)=19、log_5(12)=20、log_3(5)=5 mod 17、log_3(2)=14 可用",
+      "新 `miscompile_probes::b25_r7_bsgs_opt_levels`；`miscompile_probes` 427→**428/428**；探针 `b25r7/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2353→**2354**；矩阵 129 行不变"
     ]
   },
   "rows": [

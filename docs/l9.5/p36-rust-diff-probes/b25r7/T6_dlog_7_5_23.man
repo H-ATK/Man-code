@@ -1,0 +1,53 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn powmod(a: i64, e: i64, m: i64) i64 {
+    let mut r: i64 = 1i64
+    let mut b: i64 = a % m
+    let mut e2: i64 = e
+    while e2 > 0i64 {
+        if e2 % 2i64 == 1i64 {
+            r = r * b % m
+        }
+        b = b * b % m
+        e2 = e2 / 2i64
+    }
+    return r
+}
+fn bsgs(g: i64, b: i64, p: i64) i64 {
+    let mut m: i64 = 1i64
+    while m * m < p - 1i64 {
+        m = m + 1i64
+    }
+    let mut baby: [i64; 16] = [0i64; 16]
+    let mut cur: i64 = 1i64
+    let mut i: i64 = 0i64
+    while i < m {
+        baby[i as usize] = cur
+        cur = cur * g % p
+        i = i + 1i64
+    }
+    let factor: i64 = powmod(g, p - 1i64 - m, p)
+    let mut gamma: i64 = b % p
+    let mut j: i64 = 0i64
+    while j <= m {
+        let mut k: i64 = 0i64
+        while k < m {
+            if baby[k as usize] == gamma {
+                return j * m + k
+            }
+            k = k + 1i64
+        }
+        gamma = gamma * factor % p
+        j = j + 1i64
+    }
+    return -1i64
+}
+fn main() i64 {
+    let guard: i64 = bsgs(5i64, 4i64, 23i64) + bsgs(5i64, 17i64, 23i64) + bsgs(5i64, 11i64, 23i64) + bsgs(5i64, 18i64, 23i64) + bsgs(5i64, 3i64, 23i64) + bsgs(5i64, 7i64, 23i64) + bsgs(5i64, 12i64, 23i64) + bsgs(3i64, 5i64, 17i64) + bsgs(3i64, 2i64, 17i64)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return bsgs(5i64, 7i64, 23i64)
+}

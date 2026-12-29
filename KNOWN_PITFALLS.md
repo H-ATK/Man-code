@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-779（B25-R7，GAP-25/GL-11j 批 411：离散对数 BSGS 4 O 级；B25 7/40）
+- **报告** `docs/l9.5/b25-r7-bsgs-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r7/`（9 `.man` + README）；新 `miscompile_probes::b25_r7_bsgs_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→4；T2→7；T3→9；T4→12；T5→16；T6→19；T7→20；T8→5；T9→14（log_5(4)=4 mod 23；log_5(17)=7；log_5(11)=9；log_5(18)=12；log_5(3)=16；log_5(7)=19；log_5(12)=20；log_3(5)=5 mod 17；log_3(2)=14）。
+- **可用**：powmod；`bsgs(g,b,p)`：m=1 起 while m²<p−1 m++；baby[16] 存 g^i（i=0..m−1）；factor=powmod(g,p−1−m,p)；γ=b%p；j=0..m：查 baby 得 k → 返回 j·m+k；γ=γ·factor%p；无解 −1。
+- **注意**：仅所列 (g,b,p)（p∈{17,23}，g 为生成元）；未测非生成元/无解/大 p；不证明 BSGS 复杂度；输入写死；exit code 低 8 位（x≤20）。
+- **矩阵**：JSON `summary.r482` + MD `批 411`；行数 129 不变；`miscompile_probes` 427→**428/428**；tests 2353→**2354**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~01:40 里程碑）**：B24 success 18；failure 2（R6/R7 windows LLVM/QEMU 设置步；保留不 rerun）；in_progress 15；queued 5；B25 R1–R7 run 待生成/排队。
+- **门**：锁旧未回收 → 全量门未跑；B25 clean 0/7（B24 clean 0/40）；不称 clean。
+- **B25 进度**：**B25 7/40**（外部主线 AI 唯一 core writer，D459/D460；**B24 40/40 收口 `17a52a76`、终稿 `b24-final-2026-12-30.md`；B23 40/40 收口 `a57d379b`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b25r7/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b25-r7-bsgs-opt-levels-2026-12-30.md`、B25 台账 R7、P-779、21 §1015。
+
 ## P-778（B25-R6，GAP-25/GL-11j 批 410：Tonelli–Shanks 模平方根 4 O 级；B25 6/40）
 - **报告** `docs/l9.5/b25-r6-tonelli-shanks-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b25r6/`（9 `.man` + README）；新 `miscompile_probes::b25_r6_tonelli_shanks_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→6；T2→8；T3→18；T4→23；T5→10；T6→22；T7→9；T8→17；T9→28（sqrt(2)%17=6；sqrt(13)%17=8；sqrt(5)%29=18；sqrt(7)%29=23；sqrt(13)%29=10；sqrt(3)%37=22；sqrt(7)%37=9；sqrt(2)%41=17；sqrt(5)%41=28）。
