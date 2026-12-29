@@ -378,7 +378,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R11/R12/R22 retained; att2 success); tests 2070; miscompile 144/144; P-462 FIXED limited (D434); mainline stopped"
   },
-  "state": "▶ B26 20/40（R20 帕斯卡三角 mod 2（谢尔宾斯基））；tests 2407；miscompile 481/481；探针 220/1980；CI：B25 success 39；R40 in_progress；B26 R1–R9 in_progress；R10 queued；failure 0；clean 0/20；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B26 20/40（R20 帕斯卡三角 mod 2（谢尔宾斯基））；tests 2407；miscompile 481/481；探针 220/1980；CI：B25 success 40；B26 success 6；in_progress 14；failure 0；clean 0/20；R20 全量 checkpoint 481/481；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "status": "deleted after handoff (D431)"
   },
@@ -484,7 +484,7 @@
     "r40_first": "451 passed / 10 failed (1761s); all 10 clang/lld-link write permission denied on lanc-32256; isolated reruns pass; rerun in progress"
   },
   "b26": {
-    "state": "ACTIVE 20/40 by b25-takeover; R20 b464 Pascal mod 2; tests 2407; miscompile 481/481; probes 220 dirs/1980; matrix r535",
+    "state": "ACTIVE 20/40 by b25-takeover; R20 b464 Pascal mod 2; tests 2407; miscompile 481/481; probes 220 dirs/1980; matrix r535; R20 full checkpoint 481/481",
     "rounds_done": 20,
     "rounds_total": 40,
     "owner": "b25-takeover"

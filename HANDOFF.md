@@ -23,6 +23,7 @@
 ## 当前阶段
 - **停点/续点**：B26 20/40（R20 批 464 帕斯卡三角 mod 2（谢尔宾斯基） 4 O 级）；HEAD 本 R20 提交。
 - 最新：R20 → `b26-r20-pascal-mod2-opt-levels-2026-12-30.md`；`miscompile_probes` 481/481；tests 2407；探针 220 目录/1980 `.man`；矩阵 r535/批 464；evidence 131/2411/6/2405/2407。
+- **checkpoint**：B26 R20 全量 `miscompile_probes` 481 passed / 0 failed（1058.43s）；B26 20/40。
 - **checkpoint**：B26 R10 全量 `miscompile_probes` 471 passed / 0 failed（1039.45s）；B26 10/40。
 - **未做**：B26 R21–R40；B27 R1–R40（自动续）；全量门（锁旧）。
 - **历史**：B24 40/40 收口 `17a52a76`（终稿 `b24-final-2026-12-30.md`；tests 2347；miscompile 421/421）；B23 40/40 `a57d379b`；B22 40/40 `6303063d`；B21 40/40 `a4bbe524`；B20 40/40 `c933bed3`；B19 40/40 `910f778f`；B18 40/40 `4e70c0ec`；B17 40/40 `cfc68bc3`。
