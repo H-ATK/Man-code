@@ -1,0 +1,41 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn dsum(n0: i64) i64 {
+    let mut n: i64 = n0
+    let mut s: i64 = 0i64
+    while n > 0i64 {
+        s = s + n % 10i64
+        n = n / 10i64
+    }
+    return s
+}
+fn dr(n0: i64) i64 {
+    let mut n: i64 = n0
+    while n >= 10i64 {
+        n = dsum(n)
+    }
+    return n
+}
+fn pers(n0: i64) i64 {
+    let mut n: i64 = n0
+    let mut c: i64 = 0i64
+    while n >= 10i64 {
+        n = dsum(n)
+        c = c + 1i64
+    }
+    return c
+}
+fn main() i64 {
+    let a: i64 = 9875i64
+    let b: i64 = 999i64
+    let c: i64 = 0i64
+    let e: i64 = 123456i64
+    let f: i64 = 199i64
+    let guard: i64 = dr(a) + dr(b) + dr(c) + dr(e) + dr(f) + pers(a) + pers(b) + pers(c) + pers(e) + pers(f)
+    if guard < 0i64 {
+        return -1i64
+    }
+    return dr(999i64)
+}

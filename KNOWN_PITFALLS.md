@@ -1603,6 +1603,18 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-743（B24-R11，GAP-25/GL-11j 批 375：数根与加法持久性 4 O 级；B24 11/40）
+- **报告** `docs/l9.5/b24-r11-digital-root-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r11/`（9 `.man` + README）；新 `miscompile_probes::b24_r11_digital_root_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→2；T2→3；T3→9；T4→2；T5→0；T6→0；T7→3；T8→1；T9→3（9875：dr 2/pers 3；999：dr 9/pers 2；0：0/0；123456：dr 3；199：dr 1/pers 3）。
+- **可用**：`dsum(n)`：循环 `s+=n%10; n/=10`；`dr(n)`：`while n>=10 n=dsum(n)` → 个位数；`pers(n)`：同循环计数；9875→29→11→2；999→27→9；199→19→10→1。
+- **瞬态**：首验 T8 的 -O2 一次超时（负载）；复测 4 级全通过（3.1s/2s/1s/1s）；非稳定失败。
+- **注意**：仅 5 个数/十进制/非负；未测大数/其他进制/乘法持久性；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r446` + MD `批 375`；行数 129 不变；`miscompile_probes` 391→**392/392**；tests 2317→**2318**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（~23:10）**：B23 R1–R13、R15–R21、R23–R25 success 23；R26、R27、R29–R39 in_progress 13；**R22、R28 failure**（windows-latest LLVM/QEMU 设置步；另 3 job success；tests skipped；非测试断言；failure 保留不 rerun）；R14 无独立 run；R40 待跑。
+- **门**：锁旧未回收 → 全量门未跑；B24 clean 0/11（B23 clean 0/40）；不称 clean。
+- **B24 进度**：**B24 11/40**（外部主线 AI 唯一 core writer，D459/D460；**B23 40/40 收口 `a57d379b`、终稿 `b23-final-2026-12-29.md`；B22 40/40 收口 `6303063d`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b24r11/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b24-r11-digital-root-opt-levels-2026-12-29.md`、B24 台账 R11、P-743、21 §979。
+
 ## P-742（B24-R10，GAP-25/GL-11j 批 374：康托展开 4 O 级；**B24 10/40 里程碑**）
 - **报告** `docs/l9.5/b24-r10-cantor-expansion-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b24r10/`（9 `.man` + README）；新 `miscompile_probes::b24_r10_cantor_expansion_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→13；T2→0；T3→23；T4→3；T5→1；T6→4；T7→2；T8→10；T9→1（rank(3,1,4,2)=13；rank(1,2,3,4)=0；rank(4,3,2,1)=23；rank(2,4,1,3)=10；unrank(13)=(3,1,4,2)；24/24 往返 OK）。

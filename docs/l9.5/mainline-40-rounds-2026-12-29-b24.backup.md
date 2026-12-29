@@ -90,3 +90,13 @@
 - CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B24 10/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B24-R11+）：批 375+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。
+| B24-R11 | 2026-12-29 | **GAP-25/GL-11j 批 375：数根与加法持久性 4 O 级**：`b24-r11-digital-root-opt-levels-2026-12-29.md`——9 形：2、3、9、2、0、0、3、1、3；矩阵 r446/批 375；`miscompile_probes` **392/392**；tests **2318**；evidence OK（131/2322/6/2316/2318）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~23:10）B23 success 23；in_progress 13；R22、R28 failure（环境设置步，保留不 rerun）；R14 无独立 run；clean 0/11；B24 11/40 | miscompile 392/392；clippy 0；tests 2318；evidence 131/2322/6/2316/2318；borrow 179；矩阵 129；R-12 11/11 | **CI：B23 success 23；in_progress 13；R22、R28 failure（环境设置步，非测试断言）；failure 保留不 rerun**；全量门未跑 | `b24-r11-digital-root-opt-levels-2026-12-29.md`；`b24r11/` |
+
+## B24-R11（2026-12-29，B24 第十一轮；GAP-25/GL-11j 批 375：数根与加法持久性 4 O 级）
+- 报告 `b24-r11-digital-root-opt-levels-2026-12-29.md`；探针 `b24r11/`（9 `.man` + README）；新 `miscompile_probes::b24_r11_digital_root_opt_levels`（9 形：2/3/9/2/0/0/3/1/3；4 O 级 stderr 空）。
+- 可用：dsum 循环；dr(n) while n>=10；pers 计数；9875→29→11→2（pers 3）；999→27→9（pers 2）；0→0；123456→21→3；199→19→10→1（pers 3）。
+- 矩阵 JSON r446 + MD 批375；行数 129 不变；`miscompile_probes` 391→**392/392**；tests **2318**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- CI 查询（~23:10）：B23 success 23；in_progress 13；R22、R28 failure（windows LLVM/QEMU 设置步；保留不 rerun）；R14 无独立 run；未全绿（全量门未跑）→ 不称 clean。
+- 瞬态：T8 -O2 一次超时（负载），复测 4 级全通过。
+- 状态：**B24 11/40**；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D459/D460）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B24-R12+）：批 376+；B24 40/40 后不停、自动开 B25 40 轮，之后每 40 轮自动续下一批。

@@ -15399,3 +15399,40 @@ fn b24_r10_cantor_expansion_opt_levels() {
         cases.len()
     );
 }
+
+/// B24-R11（B24 第十一轮；GAP-25/GL-11j 错编译检测体系化（批 375；数根与加法持久性 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b24r11；exit code=返回值低 8 位）：
+/// T1→**2**；T2→**3**；T3→**9**；T4→**2**；T5→**0**；T6→**0**；T7→**3**；T8→**1**；T9→**3**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B24 非 B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b24_r11_digital_root_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b24r11/T1_dr_9875.man", 2),
+        ("b24r11/T2_pers_9875.man", 3),
+        ("b24r11/T3_dr_999.man", 9),
+        ("b24r11/T4_pers_999.man", 2),
+        ("b24r11/T5_dr_0.man", 0),
+        ("b24r11/T6_pers_0.man", 0),
+        ("b24r11/T7_dr_123456.man", 3),
+        ("b24r11/T8_dr_199.man", 1),
+        ("b24r11/T9_pers_199.man", 3),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：数根运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B24_BATCH375_DIGITAL_ROOT cases={} opt_levels=4",
+        cases.len()
+    );
+}
