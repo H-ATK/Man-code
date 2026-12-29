@@ -11683,3 +11683,40 @@ fn b21_r26_cron_field_match_opt_levels() {
         cases.len()
     );
 }
+
+/// B21-R27（B21 第二十七轮；GAP-25/GL-11j 错编译检测体系化（批 271；8-puzzle 状态函数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b21r27；exit code=返回值低 8 位）：
+/// T1→**0**；T2→**2**；T3→**2**；T4→**1**；T5→**1**；T6→**0**；T7→**4**；T8→**4**；T9→**2**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B21 非 B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b21_r27_eight_puzzle_state_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b21r27/T1_manhattan_goal.man", 0),
+        ("b21r27/T2_manhattan_b.man", 2),
+        ("b21r27/T3_manhattan_c.man", 2),
+        ("b21r27/T4_inversions_b.man", 1),
+        ("b21r27/T5_solvable_d.man", 1),
+        ("b21r27/T6_unsolvable_b.man", 0),
+        ("b21r27/T7_blank_pos.man", 4),
+        ("b21r27/T8_moves_center.man", 4),
+        ("b21r27/T9_moves_corner.man", 2),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：8-puzzle 状态函数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B21_BATCH271_EIGHT_PUZZLE_STATE cases={} opt_levels=4",
+        cases.len()
+    );
+}

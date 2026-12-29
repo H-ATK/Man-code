@@ -1454,6 +1454,10 @@
     "r341": [
       "**B21-R26（R341；GAP-25/GL-11j 批 270：cron 字段匹配（*/单值/区间/列表/步长/区间步长/命中计数））**：T1→**1**；T2→**10**；T3→**10**；T4→**10**；T5→**10**；T6→**10**；T7→**4**；T8→**4**；T9→**7**（9 形×4 O 级、stderr 空）；记录：num/has_ch/part_before/part_after/token_match/field_match 字符串解析链可用",
       "新 `miscompile_probes::b21_r26_cron_field_match_opt_levels`；`miscompile_probes` 286→**287/287**；探针 `b21r26/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2212→**2213**；矩阵 129 行不变"
+    ],
+    "r342": [
+      "**B21-R27（R342；GAP-25/GL-11j 批 271：8-puzzle 状态函数与可解性（曼哈顿×3/逆序数/可解性/空格位置/中心角步数））**：T1→**0**；T2→**2**；T3→**2**；T4→**1**；T5→**1**；T6→**0**；T7→**4**；T8→**4**；T9→**2**（9 形×4 O 级、stderr 空）；记录：&[i64] 9 元状态、manhattan(/3 %3 absv)、inversions 双循环、blank_pos、moves 边界判断可用",
+      "新 `miscompile_probes::b21_r27_eight_puzzle_state_opt_levels`；`miscompile_probes` 287→**288/288**；探针 `b21r27/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2213→**2214**；矩阵 129 行不变"
     ]
   },
   "rows": [

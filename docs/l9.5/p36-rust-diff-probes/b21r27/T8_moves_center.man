@@ -1,0 +1,77 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn absv(x: i64) i64 {
+    if x < 0i64 {
+        return 0i64 - x
+    }
+    return x
+}
+fn manhattan(g: &[i64]) i64 {
+    let mut s: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 9usize {
+        let v: i64 = g[i]
+        if v != 0i64 {
+            let gi: i64 = v - 1i64
+            let gr: i64 = gi / 3i64
+            let gc: i64 = gi % 3i64
+            let r: i64 = (i as i64) / 3i64
+            let c: i64 = (i as i64) % 3i64
+            s = s + absv(r - gr) + absv(c - gc)
+        }
+        i = i + 1usize
+    }
+    return s
+}
+fn inversions(g: &[i64]) i64 {
+    let mut cnt: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 9usize {
+        if g[i] != 0i64 {
+            let mut j: usize = i + 1usize
+            while j < 9usize {
+                if g[j] != 0i64 && g[i] > g[j] {
+                    cnt = cnt + 1i64
+                }
+                j = j + 1usize
+            }
+        }
+        i = i + 1usize
+    }
+    return cnt
+}
+fn blank_pos(g: &[i64]) i64 {
+    let mut i: usize = 0usize
+    while i < 9usize {
+        if g[i] == 0i64 {
+            return i as i64
+        }
+        i = i + 1usize
+    }
+    return -1i64
+}
+fn moves(g: &[i64]) i64 {
+    let b: i64 = blank_pos(g)
+    let r: i64 = b / 3i64
+    let c: i64 = b % 3i64
+    let mut n: i64 = 0i64
+    if r > 0i64 {
+        n = n + 1i64
+    }
+    if r < 2i64 {
+        n = n + 1i64
+    }
+    if c > 0i64 {
+        n = n + 1i64
+    }
+    if c < 2i64 {
+        n = n + 1i64
+    }
+    return n
+}
+fn main() i64 {
+    let g: [i64; 9] = [1i64, 2i64, 3i64, 4i64, 0i64, 5i64, 6i64, 7i64, 8i64]
+    return moves(&g)
+}
