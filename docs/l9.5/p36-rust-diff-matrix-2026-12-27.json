@@ -1530,6 +1530,10 @@
     "r360": [
       "**B22-R5（R360；GAP-25/GL-11j 批 289：电阻网络与欧姆定律（串/并联/分压/电流/功率/混联））**：T1→**30**；T2→**6**；T3→**5**；T4→**30**；T5→**80**；T6→**10**；T7→**15**；T8→**25**；T9→**20**（9 形×4 O 级、stderr 空）；记录：series/parallel 整数除法、嵌套调用、缩放整数单位可用",
       "新 `miscompile_probes::b22_r5_resistor_network_opt_levels`；`miscompile_probes` 305→**306/306**；探针 `b22r5/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2231→**2232**；矩阵 129 行不变"
+    ],
+    "r361": [
+      "**B22-R6（R361；GAP-25/GL-11j 批 290：运动学与抛体运动（定点 g=10：自由落体/速度/射程/最大高度/轨迹/落地/弹跳））**：T1→**45**；T2→**35**；T3→**6**；T4→**5**；T5→**5**；T6→**0**；T7→**2**；T8→**6**；T9→**3**（9 形×4 O 级、stderr 空）；记录：整数定点 g=10、½gt²、2vy/g、vy·t−½gt²、弹跳 x*6/10 可用",
+      "新 `miscompile_probes::b22_r6_kinematics_opt_levels`；`miscompile_probes` 306→**307/307**；探针 `b22r6/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2232→**2233**；矩阵 129 行不变"
     ]
   },
   "rows": [

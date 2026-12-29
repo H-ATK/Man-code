@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-658（B22-R6，GAP-25/GL-11j 批 290：运动学与抛体运动 4 O 级；B22 6/40）
+- **报告** `docs/l9.5/b22-r6-kinematics-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r6/`（9 `.man` + README）；新 `miscompile_probes::b22_r6_kinematics_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：T1→45；T2→35；T3→6；T4→5；T5→5；T6→0；T7→2；T8→6；T9→3。
+- **可用**：整数定点 g=10；`g*t*t/2`；`v0+g*t`；`2*vy/g`；`vy*t − g*t*t/2`；弹跳衰减 `x*6/10` 连续两次（截断 6→3）；`let mut x` 重赋值。
+- **注意**：整数截断（弹跳 6→3 而非 3.6）；未测浮点/空气阻力/角度三角；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r361` + MD `批 290`；行数 129 不变；`miscompile_probes` 306→**307/307**；tests 2232→**2233**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：B21 查询（13:21）R1–R28、R30 success（29）；R29、R31–R39 in_progress（10）；未见 failure；R40 新 run 待跑；不 rerun；未全绿 → 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B22 clean 0/6（B21 clean 0/40）；不称 clean。
+- **B22 进度**：**B22 6/40**（外部主线 AI 唯一 core writer，D459/D460；**B21 40/40 收口 `a4bbe524`**）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b22r6/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b22-r6-kinematics-opt-levels-2026-12-29.md`、B22 台账 R6、P-658、21 §894。
+
 ## P-657（B22-R5，GAP-25/GL-11j 批 289：电阻网络与欧姆定律 4 O 级；B22 5/40）
 - **报告** `docs/l9.5/b22-r5-resistor-network-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b22r5/`（9 `.man` + README）；新 `miscompile_probes::b22_r5_resistor_network_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1→30；T2→6；T3→5；T4→30；T5→80；T6→10；T7→15；T8→25；T9→20。

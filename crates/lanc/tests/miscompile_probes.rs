@@ -12368,3 +12368,37 @@ fn b22_r5_resistor_network_opt_levels() {
         cases.len()
     );
 }
+
+/// B22-R6（B22 第六轮；GAP-25/GL-11j 错编译检测体系化（批 290；运动学与抛体运动 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b22r6；exit code=返回值低 8 位）：
+/// T1→**45**；T2→**35**；T3→**6**；T4→**5**；T5→**5**；T6→**0**；T7→**2**；T8→**6**；T9→**3**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B22 非 B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b22_r6_kinematics_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b22r6/T1_freefall_distance.man", 45),
+        ("b22r6/T2_velocity.man", 35),
+        ("b22r6/T3_projectile_range.man", 6),
+        ("b22r6/T4_max_height.man", 5),
+        ("b22r6/T5_trajectory_y_t1.man", 5),
+        ("b22r6/T6_trajectory_y_t2.man", 0),
+        ("b22r6/T7_land_time.man", 2),
+        ("b22r6/T8_bounce1.man", 6),
+        ("b22r6/T9_bounce2.man", 3),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：运动学运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B22_BATCH290_KINEMATICS cases={} opt_levels=4", cases.len());
+}
