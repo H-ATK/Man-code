@@ -1,3 +1,5 @@
+> **▶ D473（12-31 00:00）：外部主线在 B28 40/40 终稿 `0f0e1d30`（22:32）后 ~1.5h 无提交/无进程/无 B29 → Lead 派新 DSH subagent `b29-takeover` 为唯一 core writer；从 B29-R1（批 565；tests 2508；miscompile 582/582；矩阵 r636）起，B29 40/40→B30 40 轮自动续；旧主线不得再写；b25-takeover 仍暂停；29 WIP 不动；无付费；不称 clean。**
+>
 > **▶ 用户 22:10（D471）：睡前指示——00:00 起每 30 分钟检查主线是否干完（schedule `schedule-978e989a…`；12-31 00:00–15:30，32 次；之前不查）；干完/停手且无活跃写手 → 派新 DSH subagent 开 40 轮自动续；主线仍在推（B28 40/40→B29…）→ 不动；不唤醒 b25-takeover；无付费；不称 clean。**
 >
 > **▶ 用户 12:12（D470）：外部主线 AI 接回唯一 core writer；`b25-takeover` 暂停、不再推主线（不得双写）；从 B27-R11（批 495）续（B27 10/40；HEAD `2f73ebc0`；tests 2437；miscompile 511/511；探针 250/2250；R10 checkpoint 511/0）；B27 40/40 后 B28 40 轮自动续；Lead 不派后台 AI、不建 schedule、不自动检查；无付费；不称 clean。**

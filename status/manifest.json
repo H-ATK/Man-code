@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-30T22:20:00+08:00",
+  "updated_at": "2026-12-31T00:02:00+08:00",
   "tests": 2507,
   "commit": "B28-R40（GL-11j 批 564 2 的幂的数字和 4 O；miscompile 581/581；tests 2507；B28 40/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -496,5 +496,19 @@
     "old_temp_dirs": 16,
     "note": "current a.out/lanc are active B28-R40 checkpoint children; mainline should kill process tree on debug timeout"
   },
-  "d472": "User 22:18 asked about old orphan test programs: 05:25 cleanup (9 a.out/12179 dirs) done; new scan found 1 new orphan PID 19684 a.out from R30 debug (13:49; parent dead), killed exactly; 0 old a.out/lanc remains; 16 old temp dirs left; current a.out/lanc are active checkpoint children; no paid; no clean"
+  "d472": "User 22:18 asked about old orphan test programs: 05:25 cleanup (9 a.out/12179 dirs) done; new scan found 1 new orphan PID 19684 a.out from R30 debug (13:49; parent dead), killed exactly; 0 old a.out/lanc remains; 16 old temp dirs left; current a.out/lanc are active checkpoint children; no paid; no clean",
+  "takeover_b29": {
+    "at": "2026-12-31T00:00:00+08:00",
+    "reason": "external mainline silent after B28 final 0f0e1d30 22:32; ~1.5h no commit/procs/B29; running=0; B28 40/40 done",
+    "owner": "b29-takeover",
+    "scope": "B29 R1-40 (batch 565) -> B30 R1-40 -> auto-next",
+    "rules": "sole core writer; old mainline must not write; b25-takeover stays paused; no WIP reset/clean; no paid; no clean; 29 old WIP untouched"
+  },
+  "b29": {
+    "state": "ACTIVE R1 (batch 565; tests 2508; miscompile 582/582; probes 321/2889; matrix r636); b29-takeover; auto-continue R1-R40 then B30; stop/report Lead at 40/40; no paid; no clean",
+    "rounds_done": 1,
+    "rounds_total": 40,
+    "owner": "b29-takeover"
+  },
+  "d473": "00:00 12-31 check: mainline stopped after B28 final 0f0e1d30 22:32 (~1.5h no commit/procs/B29, running=0); Lead dispatched b29-takeover (DSH; deepseek-official; no paid) sole core writer from B29 R1 (batch 565); B29 40 -> B30 40 auto-next; old mainline no write; b25-takeover stays paused; 29 WIP untouched; no paid; no clean"
 }
