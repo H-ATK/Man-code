@@ -1,0 +1,24 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn cubesum(n: i64) i64 {
+    let t: i64 = n * (n + 1i64) / 2i64
+    return (t * t) % 256i64
+}
+fn main() i64 {
+    let v1: i64 = cubesum(10i64)
+    let v2: i64 = cubesum(20i64)
+    let v3: i64 = cubesum(30i64)
+    let v4: i64 = cubesum(40i64)
+    let v5: i64 = cubesum(50i64)
+    let v6: i64 = cubesum(60i64)
+    let v7: i64 = cubesum(70i64)
+    let v8: i64 = cubesum(80i64)
+    let v9: i64 = cubesum(100i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v7
+}
