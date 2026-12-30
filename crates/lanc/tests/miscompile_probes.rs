@@ -24515,3 +24515,40 @@ fn b30_r26_sum_of_powers_of_2_mod_1000_opt_levels() {
         cases.len()
     );
 }
+
+/// B30-R27（B30 第二十七轮；GAP-25/GL-11j 错编译检测体系化（批 631；阶乘模 256 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b30r27；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**2**；T3→**6**；T4→**24**；T5→**120**；T6→**208**；T7→**176**；T8→**128**；T9→**0**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B30 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b30_r27_factorial_mod_256_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b30r27/T1_n_1.man", 1),
+        ("b30r27/T2_n_2.man", 2),
+        ("b30r27/T3_n_3.man", 6),
+        ("b30r27/T4_n_4.man", 24),
+        ("b30r27/T5_n_5.man", 120),
+        ("b30r27/T6_n_6.man", 208),
+        ("b30r27/T7_n_7.man", 176),
+        ("b30r27/T8_n_8.man", 128),
+        ("b30r27/T9_n_10.man", 0),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：阶乘模 256 运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B30_BATCH631_FACTORIAL_MOD256 cases={} opt_levels=4",
+        cases.len()
+    );
+}
