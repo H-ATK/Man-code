@@ -21977,3 +21977,40 @@ fn b28_r37_digit_sum_squares_opt_levels() {
     }
     println!("B28_BATCH561_DSSQ cases={} opt_levels=4", cases.len());
 }
+
+/// B28-R38（B28 第三十八轮；GAP-25/GL-11j 错编译检测体系化（批 562；完全幂 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b28r38；exit code=返回值低 8 位）：
+/// T1→**12**；T2→**195**；T3→**40**；T4→**249**；T5→**124**；T6→**183**；T7→**1**；T8→**0**；T9→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B28 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b28_r38_perfect_powers_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b28r38/T1_cnt_100.man", 12),
+        ("b28r38/T2_sum_100.man", 195),
+        ("b28r38/T3_cnt_1000.man", 40),
+        ("b28r38/T4_sum_1000.man", 249),
+        ("b28r38/T5_cnt_10000.man", 124),
+        ("b28r38/T6_sum_10000.man", 183),
+        ("b28r38/T7_pp_64.man", 1),
+        ("b28r38/T8_pp_72.man", 0),
+        ("b28r38/T9_pp_100.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：完全幂运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B28_BATCH562_PERFECT_POWERS cases={} opt_levels=4",
+        cases.len()
+    );
+}
