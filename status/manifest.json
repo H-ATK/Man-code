@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-31T03:48:00+08:00",
+  "updated_at": "2026-12-31T03:52:00+08:00",
   "tests": 2547,
   "commit": "B29-R40（GL-11j 批 604 素数三元组计数 4 O；miscompile 621/621；tests 2547；B29 40/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -359,12 +359,17 @@
     "rules": "sole core writer; old mainline must not write; b25-takeover stays paused; no WIP reset/clean; no paid; no clean; 29 old WIP untouched"
   },
   "b29": {
-    "state": "CLOSED 40/40 by b29-takeover; R1-R40; tests 2547; miscompile 621/621; probes 360 dirs/3240; matrix r675; final b29-final-2026-12-31.md",
+    "state": "CLOSED 40/40 at 709af5e3; R40 dd34a056; final b29-final-2026-12-31.md; tests 2547; miscompile 621/621; probes 360/3240; matrix r675; R10-R40 591/601/611/621 all 0 fail; CI 32 success/7 in_progress/1 failure R31 retained; clean 0/40; accepted D474",
     "rounds_done": 40,
     "rounds_total": 40,
-    "owner": "b29-takeover",
-    "final": "docs/l9.5/b29-final-2026-12-31.md"
+    "owner": "b29-takeover"
   },
-  "d473": "00:00 12-31 check: mainline stopped after B28 final 0f0e1d30 22:32 (~1.5h no commit/procs/B29, running=0); Lead dispatched b29-takeover (DSH; deepseek-official; no paid) sole core writer from B29 R1 (batch 565); B29 40 -> B30 40 auto-next; old mainline no write; b25-takeover stays paused; 29 WIP untouched; no paid; no clean",
-  "ledger_b29": "docs/l9.5/mainline-40-rounds-2026-12-31-b29.md"
+  "ledger_b29": "docs/l9.5/mainline-40-rounds-2026-12-31-b29.md",
+  "b30": {
+    "state": "ACTIVE R1 (batch 605; tests 2548; miscompile 622/622; probes 361/3249; matrix r676); b29-takeover; auto-continue R1-R40; 40/40 report Lead; no paid; no clean",
+    "rounds_done": 1,
+    "rounds_total": 40,
+    "owner": "b29-takeover"
+  },
+  "d474": "B29 40/40 final 709af5e3 accepted (tests 2547; miscompile 621/621; probes 360/3240; matrix r675; R10-R40 591/601/611/621 all pass; CI 32 success/7 in_progress/1 failure R31 retained; B28 CI 39/1 R22; clean 0/40; not clean); B30 R1 started (tests 2548; miscompile 622/622; r676); auto-continue; no paid; no release"
 }
