@@ -37,7 +37,7 @@
 ## 当前阶段
 - **停点/续点**：B30 30/40（R30 批 634 相邻整数汉明距离之和 4 O 级）；HEAD 本 R30 提交。
 - 最新：R30 → `b30-r30-adjacent-hamming-distance-sums-opt-levels-2026-12-31.md`；`miscompile_probes` 651/651；tests 2577；探针 390 目录/3510 `.man`；矩阵 r705/批 634；evidence 131/2581/6/2575/2577。
-- **checkpoint**：B30 R20 全量 `miscompile_probes` 641 passed / 0 failed（1513.52s）；B30 20/40。
+- **checkpoint**：B30 R30 全量 `miscompile_probes` 651 passed / 0 failed（1519.2s）；B30 30/40。
 - **未做**：B30 R31–R40；B31 R1–R40（自动续）；全量门（锁旧）。
 - **B28 收口**：B28 40/40（R1–R40；批 525–564；矩阵 r596–r635）；终稿 `docs/l9.5/b28-final-2026-12-30.md`；R10 551/0、R20 561/0、R30 571/0、R40 581/0 全量 checkpoint 全过；R1–R40 外部主线（D470）。
 - **历史**：B27 40/40 收口 `5022c177`；B26 40/40 收口 `4f5e452c`；B25 40/40 收口 `b7673852`；B24 40/40 收口 `17a52a76`（终稿 `b24-final-2026-12-30.md`）；B23 40/40 `a57d379b`；B22 40/40 `6303063d`；B21 40/40 `a4bbe524`；B20 40/40 `c933bed3`；B19 40/40 `910f778f`；B18 40/40 `4e70c0ec`；B17 40/40 `cfc68bc3`。

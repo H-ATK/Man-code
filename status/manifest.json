@@ -224,7 +224,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R"
   },
-  "state": "▶ B30 30/40（R30 相邻整数汉明距离之和）；tests 2577；miscompile 651/651；探针 390/3510；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/30；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B30 30/40（R30 相邻整数汉明距离之和）；tests 2577；miscompile 651/651；探针 390/3510；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/30；R30 全量 checkpoint 651/651；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "active": true,
     "id": "schedule-978e989a-e129-46db-be9f-3d5eb178188c",
@@ -366,7 +366,7 @@
   },
   "ledger_b29": "docs/l9.5/mainline-40-rounds-2026-12-31-b29.md",
   "b30": {
-    "state": "ACTIVE 30/40 by b29-takeover; R30 b634 sum of adjacent-integer Hamming distances; tests 2577; miscompile 651/651; probes 390 dirs/3510; matrix r705",
+    "state": "ACTIVE 30/40 by b29-takeover; R30 b634 sum of adjacent-integer Hamming distances; tests 2577; miscompile 651/651; probes 390 dirs/3510; matrix r705; R30 full checkpoint 651/651",
     "rounds_done": 30,
     "rounds_total": 40,
     "owner": "b29-takeover"
