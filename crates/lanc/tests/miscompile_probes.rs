@@ -20501,3 +20501,40 @@ fn b27_r35_distinct_digits_opt_levels() {
         cases.len()
     );
 }
+
+/// B27-R36（B27 第三十六轮；GAP-25/GL-11j 错编译检测体系化（批 520；素数位和统计 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b27r36；exit code=返回值低 8 位）：
+/// T1→**214**；T2→**207**；T3→**118**；T4→**16**；T5→**17**；T6→**25**；T7→**15**；T8→**22**；T9→**239**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B27 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b27_r36_prime_digit_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b27r36/T1_pds_100.man", 214),
+        ("b27r36/T2_pds_1000.man", 207),
+        ("b27r36/T3_pds_10000.man", 118),
+        ("b27r36/T4_pds_100000.man", 16),
+        ("b27r36/T5_maxds_100.man", 17),
+        ("b27r36/T6_maxds_1000.man", 25),
+        ("b27r36/T7_cnt_ds10_1000.man", 15),
+        ("b27r36/T8_cnt_ge20_1000.man", 22),
+        ("b27r36/T9_cnt_ge20_10000_mod256.man", 239),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：素数位和统计运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B27_BATCH520_PRIME_DIGIT_SUMS cases={} opt_levels=4",
+        cases.len()
+    );
+}
