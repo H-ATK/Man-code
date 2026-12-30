@@ -23445,3 +23445,40 @@ fn b29_r37_decimal_palindrome_counts_opt_levels() {
         cases.len()
     );
 }
+
+/// B29-R38（B29 第三十八轮；GAP-25/GL-11j 错编译检测体系化（批 602；完全平方数末位数字统计 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b29r38；exit code=返回值低 8 位）：
+/// T1→**10**；T2→**20**；T3→**0**；T4→**0**；T5→**20**；T6→**10**；T7→**20**；T8→**0**；T9→**0**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B29 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b29_r38_square_last_digit_counts_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b29r38/T1_d_0.man", 10),
+        ("b29r38/T2_d_1.man", 20),
+        ("b29r38/T3_d_2.man", 0),
+        ("b29r38/T4_d_3.man", 0),
+        ("b29r38/T5_d_4.man", 20),
+        ("b29r38/T6_d_5.man", 10),
+        ("b29r38/T7_d_6.man", 20),
+        ("b29r38/T8_d_7.man", 0),
+        ("b29r38/T9_d_8.man", 0),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：完全平方数末位数字统计运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B29_BATCH602_SQUARE_LAST_DIGITS cases={} opt_levels=4",
+        cases.len()
+    );
+}

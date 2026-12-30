@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-970（B29-R38，GAP-25/GL-11j 批 602：完全平方数末位数字统计 4 O 级；B29 38/40）
+- **报告** `docs/l9.5/b29-r38-square-last-digit-counts-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b29r38/`（9 `.man` + README）；新 `miscompile_probes::b29_r38_square_last_digit_counts_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→10；T2→20；T3→0；T4→0；T5→20；T6→10；T7→20；T8→0；T9→0。
+- **可用**：1..100 的平方末位数字计数：0→10、1→20、2→0、3→0、4→20、5→10、6→20、7→0、8→0（9→20 未列；平方末位只可能 0,1,4,5,6,9）。
+- **注意**：仅 N=100（逐数算 n²%10）；未测更大 N；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r673` + MD `批 602`；行数 129 不变；`miscompile_probes` 618→**619/619**；tests 2544→**2545**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B29 clean 0/38（B28 clean 0/40）；不称 clean。
+- **B29 进度**：**B29 38/40**（b29-takeover 接管唯一 core writer，D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b29r38/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b29-r38-square-last-digit-counts-opt-levels-2026-12-31.md`、B29 台账 R38、P-970、21 §1206。
+
 ## P-969（B29-R37，GAP-25/GL-11j 批 601：回文数计数 4 O 级；B29 37/40）
 - **报告** `docs/l9.5/b29-r37-decimal-palindrome-counts-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b29r37/`（9 `.man` + README）；新 `miscompile_probes::b29_r37_decimal_palindrome_counts_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→9；T2→13；T3→18；T4→58；T5→108；T6→148；T7→198；T8→86；T9→74。
