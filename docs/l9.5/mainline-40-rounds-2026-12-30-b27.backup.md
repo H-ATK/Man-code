@@ -229,3 +229,12 @@
 - **CI 查询（~12:15）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；B27 未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B27 24/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B27-R25+）：批 509+；B27 40/40 后不停、自动开 B28 40 轮，之后每 40 轮自动续下一批。
+| B27-R25 | 2026-12-30 | **GAP-25/GL-11j 批 509：双进制回文数 4 O 级**：`b27-r25-double-base-palindromes-opt-levels-2026-12-30.md`——9 形：7、157、10、236、12、52、18、138、251；矩阵 r580/批 509；`miscompile_probes` **526/526**；tests **2452**；evidence OK（131/2456/6/2450/2452）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~12:15）B25 success 40；B26 success 40；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full；保留不 rerun）；clean 0/25；B27 25/40 | miscompile 526/526；clippy 0；tests 2452；evidence 131/2456/6/2450/2452；borrow 179；矩阵 129；R-12 11/11 | **CI（~12:15）：B25 success 40；B26 success 40；B27 success 9；failure 1（R3 linux-full）**；全量门未跑 | `b27-r25-double-base-palindromes-opt-levels-2026-12-30.md`；`b27r25/` |
+
+## B27-R25（2026-12-30，B27 第二十五轮；GAP-25/GL-11j 批 509：双进制回文数 4 O 级）
+- 报告 `b27-r25-double-base-palindromes-opt-levels-2026-12-30.md`；探针 `b27r25/`（9 `.man` + README）；新 `miscompile_probes::b27_r25_double_base_palindromes_opt_levels`（9 形：7/157/10/236/12/52/18/138/251；4 O 级，逐次 stderr 空）。
+- 可用：双进制回文数（OEIS A007632）：1,3,5,7,9,33,99,313,585,717,7447,9009,15351,32223,39993,53235,53835,73737,585585（共 19 个 ≤1e6）；Σ≤1e6=872187→251；≤100：7 个和 157；≤1000：10 个和 1772→236；≤10000：12 个和 18228→52；≤100000：18 个和 286602→138。
+- 矩阵 JSON r580 + MD 批509；行数 129 不变；`miscompile_probes` 525→**526/526**；tests **2452**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~12:15）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；B27 未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B27 25/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B27-R26+）：批 510+；B27 40/40 后不停、自动开 B28 40 轮，之后每 40 轮自动续下一批。

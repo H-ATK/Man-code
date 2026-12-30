@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-877（B27-R25，GAP-25/GL-11j 批 509：双进制回文数 4 O 级；B27 25/40）
+- **报告** `docs/l9.5/b27-r25-double-base-palindromes-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r25/`（9 `.man` + README）；新 `miscompile_probes::b27_r25_double_base_palindromes_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→7；T2→157；T3→10；T4→236；T5→12；T6→52；T7→18；T8→138；T9→251。
+- **可用**：双进制回文数（OEIS A007632）：1,3,5,7,9,33,99,313,585,717,7447,9009,15351,32223,39993,53235,53835,73737,585585（共 19 个 ≤1e6）；Σ≤1e6=872187→251；≤100：7 个和 157；≤1000：10 个和 1772→236；≤10000：12 个和 18228→52；≤100000：18 个和 286602→138。
+- **注意**：仅 n≤1000000；反序比较（十进制/二进制）；不证明分布/未测更大 N；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r580` + MD `批 509`；行数 129 不变；`miscompile_probes` 525→**526/526**；tests 2451→**2452**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~12:15）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B27 clean 0/25（B24 clean 0/40）；不称 clean。
+- **B27 进度**：**B27 25/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r25/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r25-double-base-palindromes-opt-levels-2026-12-30.md`、B27 台账 R25、P-877、21 §1113。
+
 ## P-876（B27-R24，GAP-25/GL-11j 批 508：凯莱公式 4 O 级；B27 24/40）
 - **报告** `docs/l9.5/b27-r24-cayley-trees-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r24/`（9 `.man` + README）；新 `miscompile_probes::b27_r24_cayley_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→3；T2→16；T3→125；T4→16；T5→167；T6→121；T7→43；T8→0；T9→236。
