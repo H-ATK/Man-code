@@ -20035,3 +20035,37 @@ fn b27_r22_gauss_circle_opt_levels() {
         cases.len()
     );
 }
+
+/// B27-R23（B27 第二十三轮；GAP-25/GL-11j 错编译检测体系化（批 507；皮克定理 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b27r23；exit code=返回值低 8 位）：
+/// T1→**12**；T2→**8**；T3→**3**；T4→**50**；T5→**20**；T6→**16**；T7→**66**；T8→**20**；T9→**24**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B27 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b27_r23_pick_theorem_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b27r23/T1_p1_a2.man", 12),
+        ("b27r23/T2_p1_B.man", 8),
+        ("b27r23/T3_p1_I.man", 3),
+        ("b27r23/T4_p2_a2.man", 50),
+        ("b27r23/T5_p2_B.man", 20),
+        ("b27r23/T6_p2_I.man", 16),
+        ("b27r23/T7_p3_a2.man", 66),
+        ("b27r23/T8_p3_B.man", 20),
+        ("b27r23/T9_p3_I.man", 24),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：皮克定理运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B27_BATCH507_PICK cases={} opt_levels=4", cases.len());
+}

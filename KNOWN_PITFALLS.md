@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-875（B27-R23，GAP-25/GL-11j 批 507：皮克定理 4 O 级；B27 23/40）
+- **报告** `docs/l9.5/b27-r23-pick-theorem-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r23/`（9 `.man` + README）；新 `miscompile_probes::b27_r23_pick_theorem_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→12；T2→8；T3→3；T4→50；T5→20；T6→16；T7→66；T8→20；T9→24。
+- **可用**：皮克定理验算：三角形 (0,0)(4,0)(0,3)：2A=12、B=8、I=3；正方形 5×5：2A=50、B=20、I=16；五边形 (0,0)(6,0)(6,4)(3,7)(0,4)：2A=66、B=20、I=24（均满足 2A=2I+B−2）。
+- **注意**：仅 3 个给定格点多边形；不证明 Pick 定理/未测非凸或带洞；输入写死；exit code 低 8 位（≤66）。
+- **矩阵**：JSON `summary.r578` + MD `批 507`；行数 129 不变；`miscompile_probes` 523→**524/524**；tests 2449→**2450**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~12:15）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B27 clean 0/23（B24 clean 0/40）；不称 clean。
+- **B27 进度**：**B27 23/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r23/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r23-pick-theorem-opt-levels-2026-12-30.md`、B27 台账 R23、P-875、21 §1111。
+
 ## P-874（B27-R22，GAP-25/GL-11j 批 506：格点圆内点数 4 O 级；B27 22/40）
 - **报告** `docs/l9.5/b27-r22-gauss-circle-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r22/`（9 `.man` + README）；新 `miscompile_probes::b27_r22_gauss_circle_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→13；T2→29；T3→81；T4→61；T5→233；T6→165；T7→185；T8→189；T9→173。

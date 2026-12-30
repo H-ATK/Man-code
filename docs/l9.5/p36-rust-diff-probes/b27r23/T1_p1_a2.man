@@ -1,0 +1,93 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn pick_poly(id: i64, mode: i64) i64 {
+    let mut xs: [i64; 5] = [0i64; 5]
+    let mut ys: [i64; 5] = [0i64; 5]
+    let mut n: i64 = 3i64
+    if id == 0i64 {
+        ys[0] = 0i64
+        xs[1] = 4i64
+        ys[1] = 0i64
+        xs[2] = 0i64
+        ys[2] = 3i64
+        n = 3i64
+    } else {
+        if id == 1i64 {
+            ys[0] = 0i64
+            xs[1] = 5i64
+            ys[1] = 0i64
+            xs[2] = 5i64
+            ys[2] = 5i64
+            xs[3] = 0i64
+            ys[3] = 5i64
+            n = 4i64
+        } else {
+            ys[0] = 0i64
+            xs[1] = 6i64
+            ys[1] = 0i64
+            xs[2] = 6i64
+            ys[2] = 4i64
+            xs[3] = 3i64
+            ys[3] = 7i64
+            xs[4] = 0i64
+            ys[4] = 4i64
+            n = 5i64
+        }
+    }
+    let mut a2: i64 = 0i64
+    let mut b: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < n {
+        let j: i64 = (i + 1i64) % n
+        let x1: i64 = xs[i as usize]
+        let y1: i64 = ys[i as usize]
+        let x2: i64 = xs[j as usize]
+        let y2: i64 = ys[j as usize]
+        a2 = a2 + x1 * y2 - x2 * y1
+        let mut dx: i64 = x2 - x1
+        if dx < 0i64 {
+            dx = -dx
+        }
+        let mut dy: i64 = y2 - y1
+        if dy < 0i64 {
+            dy = -dy
+        }
+        let mut a: i64 = dx
+        let mut bb: i64 = dy
+        while bb != 0i64 {
+            let t: i64 = a % bb
+            a = bb
+            bb = t
+        }
+        b = b + a
+        i = i + 1i64
+    }
+    if a2 < 0i64 {
+        a2 = -a2
+    }
+    if mode == 0i64 {
+        return a2
+    }
+    if mode == 1i64 {
+        return b % 256i64
+    }
+    return (a2 - b + 2i64) / 2i64 % 256i64
+}
+fn main() i64 {
+    let v1: i64 = pick_poly(0i64, 0i64)
+    let v2: i64 = pick_poly(0i64, 1i64)
+    let v3: i64 = pick_poly(0i64, 2i64)
+    let v4: i64 = pick_poly(1i64, 0i64)
+    let v5: i64 = pick_poly(1i64, 1i64)
+    let v6: i64 = pick_poly(1i64, 2i64)
+    let v7: i64 = pick_poly(2i64, 0i64)
+    let v8: i64 = pick_poly(2i64, 1i64)
+    let v9: i64 = pick_poly(2i64, 2i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v1
+}

@@ -211,3 +211,12 @@
 - **CI 查询（~12:15）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；B27 未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B27 22/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B27-R23+）：批 507+；B27 40/40 后不停、自动开 B28 40 轮，之后每 40 轮自动续下一批。
+| B27-R23 | 2026-12-30 | **GAP-25/GL-11j 批 507：皮克定理 4 O 级**：`b27-r23-pick-theorem-opt-levels-2026-12-30.md`——9 形：12、8、3、50、20、16、66、20、24；矩阵 r578/批 507；`miscompile_probes` **524/524**；tests **2450**；evidence OK（131/2454/6/2448/2450）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~12:15）B25 success 40；B26 success 40；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full；保留不 rerun）；clean 0/23；B27 23/40 | miscompile 524/524；clippy 0；tests 2450；evidence 131/2454/6/2448/2450；borrow 179；矩阵 129；R-12 11/11 | **CI（~12:15）：B25 success 40；B26 success 40；B27 success 9；failure 1（R3 linux-full）**；全量门未跑 | `b27-r23-pick-theorem-opt-levels-2026-12-30.md`；`b27r23/` |
+
+## B27-R23（2026-12-30，B27 第二十三轮；GAP-25/GL-11j 批 507：皮克定理 4 O 级）
+- 报告 `b27-r23-pick-theorem-opt-levels-2026-12-30.md`；探针 `b27r23/`（9 `.man` + README）；新 `miscompile_probes::b27_r23_pick_theorem_opt_levels`（9 形：12/8/3/50/20/16/66/20/24；4 O 级，逐次 stderr 空）。
+- 可用：皮克定理验算：三角形 (0,0)(4,0)(0,3)：2A=12、B=8、I=3；正方形 5×5：2A=50、B=20、I=16；五边形 (0,0)(6,0)(6,4)(3,7)(0,4)：2A=66、B=20、I=24（均满足 2A=2I+B−2）。
+- 矩阵 JSON r578 + MD 批507；行数 129 不变；`miscompile_probes` 523→**524/524**；tests **2450**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~12:15）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；B27 未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B27 23/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B27-R24+）：批 508+；B27 40/40 后不停、自动开 B28 40 轮，之后每 40 轮自动续下一批。
