@@ -479,7 +479,7 @@
   "d469": "Pause confirmed: B27 10/40; HEAD 0dd74e4a; R10 checkpoint 511/0 1696.55s; B27 CI 2 success/7 in_progress/1 failure R3 retained; clean 0/10; see 19 D469",
   "d470": "User 12:12: mainline takes back push (sole core writer); b25-takeover paused, not to push; resume B27 R11 (batch 495) -> B27 40/40 -> B28 40 auto-next; Lead no background AI/schedule; no paid; no clean",
   "b28": {
-    "state": "ACTIVE 39/40 by b25-takeover; R39 b563 sum of popcounts; tests 2506; miscompile 580/580; probes 319 dirs/2871; matrix r634",
+    "state": "ACTIVE 39/40 by b25-takeover",
     "rounds_done": 39,
     "rounds_total": 40,
     "owner": "b25-takeover"
