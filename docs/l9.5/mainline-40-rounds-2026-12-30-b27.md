@@ -265,3 +265,12 @@
 - **CI 查询（~12:15）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；B27 未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B27 28/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B27-R29+）：批 513+；B27 40/40 后不停、自动开 B28 40 轮，之后每 40 轮自动续下一批。
+| B27-R29 | 2026-12-30 | **GAP-25/GL-11j 批 513：超素数 4 O 级**：`b27-r29-super-primes-opt-levels-2026-12-30.md`——9 形：9、61、39、129、201、19、79、3、97；矩阵 r584/批 513；`miscompile_probes` **530/530**；tests **2456**；evidence OK（131/2460/6/2454/2456）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~12:15）B25 success 40；B26 success 40；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full；保留不 rerun）；clean 0/29；B27 29/40 | miscompile 530/530；clippy 0；tests 2456；evidence 131/2460/6/2454/2456；borrow 179；矩阵 129；R-12 11/11 | **CI（~12:15）：B25 success 40；B26 success 40；B27 success 9；failure 1（R3 linux-full）**；全量门未跑 | `b27-r29-super-primes-opt-levels-2026-12-30.md`；`b27r29/` |
+
+## B27-R29（2026-12-30，B27 第二十九轮；GAP-25/GL-11j 批 513：超素数 4 O 级）
+- 报告 `b27-r29-super-primes-opt-levels-2026-12-30.md`；探针 `b27r29/`（9 `.man` + README）；新 `miscompile_probes::b27_r29_super_primes_opt_levels`（9 形：9/61/39/129/201/19/79/3/97；4 O 级，逐次 stderr 空）。
+- 可用：超素数：3,5,11,17,31,41,59,67,83,109,127,157,179,191,211,241,277,283,331,353,…；≤100：9 个和 61；≤1000：39 个和→129；≤10000：201 个和→19；≤20000：335→79 和→3；第 20 个=353。
+- 矩阵 JSON r584 + MD 批513；行数 129 不变；`miscompile_probes` 529→**530/530**；tests **2456**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~12:15）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；B27 未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B27 29/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B27-R30+）：批 514+；B27 40/40 后不停、自动开 B28 40 轮，之后每 40 轮自动续下一批。

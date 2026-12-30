@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-881（B27-R29，GAP-25/GL-11j 批 513：超素数 4 O 级；B27 29/40）
+- **报告** `docs/l9.5/b27-r29-super-primes-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r29/`（9 `.man` + README）；新 `miscompile_probes::b27_r29_super_primes_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→9；T2→61；T3→39；T4→129；T5→201；T6→19；T7→79；T8→3；T9→97。
+- **可用**：超素数：3,5,11,17,31,41,59,67,83,109,127,157,179,191,211,241,277,283,331,353,…；≤100：9 个和 61；≤1000：39 个和→129；≤10000：201 个和→19；≤20000：335→79 和→3；第 20 个=353。
+- **注意**：仅 n≤20000 的试除；kth_20 取 mod 256（353→97）；不证明分布/未测更大 N；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r584` + MD `批 513`；行数 129 不变；`miscompile_probes` 529→**530/530**；tests 2455→**2456**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~12:15）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B27 clean 0/29（B24 clean 0/40）；不称 clean。
+- **B27 进度**：**B27 29/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r29/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r29-super-primes-opt-levels-2026-12-30.md`、B27 台账 R29、P-881、21 §1117。
+
 ## P-880（B27-R28，GAP-25/GL-11j 批 512：回文平方数 4 O 级；B27 28/40）
 - **报告** `docs/l9.5/b27-r28-palindromic-squares-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r28/`（9 `.man` + README）；新 `miscompile_probes::b27_r28_palindromic_squares_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→3；T2→14；T3→6；T4→15；T5→6；T6→15；T7→13；T8→151；T9→167。

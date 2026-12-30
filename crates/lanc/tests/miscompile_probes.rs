@@ -20242,3 +20242,40 @@ fn b27_r28_palindromic_squares_opt_levels() {
     }
     println!("B27_BATCH512_PAL_SQ cases={} opt_levels=4", cases.len());
 }
+
+/// B27-R29（B27 第二十九轮；GAP-25/GL-11j 错编译检测体系化（批 513；超素数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b27r29；exit code=返回值低 8 位）：
+/// T1→**9**；T2→**61**；T3→**39**；T4→**129**；T5→**201**；T6→**19**；T7→**79**；T8→**3**；T9→**97**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B27 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b27_r29_super_primes_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b27r29/T1_cnt_100.man", 9),
+        ("b27r29/T2_sum_100.man", 61),
+        ("b27r29/T3_cnt_1000.man", 39),
+        ("b27r29/T4_sum_1000.man", 129),
+        ("b27r29/T5_cnt_10000_mod256.man", 201),
+        ("b27r29/T6_sum_10000.man", 19),
+        ("b27r29/T7_cnt_20000_mod256.man", 79),
+        ("b27r29/T8_sum_20000.man", 3),
+        ("b27r29/T9_kth_20_mod256.man", 97),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：超素数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B27_BATCH513_SUPER_PRIMES cases={} opt_levels=4",
+        cases.len()
+    );
+}
