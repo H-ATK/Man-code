@@ -19640,3 +19640,40 @@ fn b27_r11_multiplicative_persistence_opt_levels() {
         cases.len()
     );
 }
+
+/// B27-R12（B27 第十二轮；GAP-25/GL-11j 错编译检测体系化（批 496；加性持久性/数码根 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b27r12；exit code=返回值低 8 位）：
+/// T1→**3**；T2→**3**；T3→**2**；T4→**6**；T5→**9**；T6→**3**；T7→**24**；T8→**211**；T9→**45**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B27 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b27_r12_additive_persistence_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b27r12/T1_ap_199.man", 3),
+        ("b27r12/T2_ap_1999.man", 3),
+        ("b27r12/T3_ap_9999.man", 2),
+        ("b27r12/T4_dr_12345.man", 6),
+        ("b27r12/T5_dr_999.man", 9),
+        ("b27r12/T6_max_1000.man", 3),
+        ("b27r12/T7_sum_1000.man", 24),
+        ("b27r12/T8_cnt_ap1_1000.man", 211),
+        ("b27r12/T9_cnt_ap3_1000.man", 45),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：加性持久性运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B27_BATCH496_ADD_PERSIST cases={} opt_levels=4",
+        cases.len()
+    );
+}
