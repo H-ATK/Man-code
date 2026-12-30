@@ -6,6 +6,10 @@
 >
 > **▶ 接管（B27 R10；D462）：`b25-takeover` 唯一 core writer；用户指令自动续轮；B27 10/40；tests 2437；miscompile 511/511；探针 250/2250；不称 clean。**
 >
+> **▶ B27 暂停（2026-12-30 09:14；用户 09:12/D468）：B27 10/40 停（R10 Collatz 完成 + R10 全量 checkpoint 511/0 1696.55s 已回填）；HEAD e3415d2e + docs 回填；tests 2437；miscompile 511/511；探针 250/2250；矩阵 r565；不开始 R11/B28；不新开 CI/门/任务；不自行恢复；等用户明确「继续/恢复」。**
+>
+> **▶ B27 R10 检查点（2026-12-30）：全量 `miscompile_probes` 511 passed / 0 failed（1696.55s）；B27 10/40；不称 clean。**
+>
 > **▶ B26 R40 检查点（2026-12-30）：全量 `miscompile_probes` 501 passed / 0 failed（1131.96s）；B26 40/40；不称 clean。**
 >
 > **▶ B26 40/40 收口（2026-12-30）：B26 R1–R40 完成（b25-takeover 连续，D462）；tests 2427；miscompile 501/501；探针 240/2160；矩阵 r555；B26 clean 0/40；R10/R20/R30/R40 全量 checkpoint 全过（471/481/491/501）；不停，自动开 B27 R1。**

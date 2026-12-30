@@ -94,4 +94,11 @@
 - 矩阵 JSON r565 + MD 批494；行数 129 不变；`miscompile_probes` 510→**511/511**；tests **2437**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
 - **CI 查询（~08:06）**：B25 success 40（R1–R40 全绿）；B26 success 29（R1–R29）；in_progress 11（R30–R40；windows-latest 多挂起）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B27 10/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- **全量 checkpoint（R10）**：`cargo test -p lanc --test miscompile_probes`（默认并行）→ **511 passed / 0 failed**（1696.55s）；B27 10/40。
 - 下一步（B27-R11+）：批 495+；B27 40/40 后不停、自动开 B28 40 轮，之后每 40 轮自动续下一批。
+
+## B27 暂停记录（2026-12-30 09:12；用户 D468）
+- 用户 09:12：“让所有ai本轮结束后先暂停。” b25-takeover 只完成当前轮（B27-R10，含 R10 全量 checkpoint 511/0 1696.55s 回填）即停；**B27 10/40**。
+- 停点：HEAD `e3415d2e`（R10 Collatz）＋ 本 docs 回填提交；tests 2437；miscompile 511/511；探针 250 目录/2250 `.man`；矩阵 r565/批 494；P-862；21 §1098；evidence 131/2441/6/2435/2437。
+- CI 快照（~09:13）：B25 success 40 全绿；B26 success 40 全绿；B27 success 2（R2、R4）；in_progress 7（R1、R5–R10）；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；clean 0/10（全量门未跑）→ 不称 clean。
+- 未做：B27 R11–R40（不开始）；B28+（不开始）；不新开 CI/门/任务；不自行恢复；恢复等用户明确“继续/恢复”。B27 R11–R15 spec 已备于 `b25-work\tools\specs`（未落盘）。
