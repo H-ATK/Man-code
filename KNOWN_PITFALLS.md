@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-870（B27-R18，GAP-25/GL-11j 批 502：勒让德 v_p(n!) 4 O 级；B27 18/40）
+- **报告** `docs/l9.5/b27-r18-legendre-vp-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r18/`（9 `.man` + README）；新 `miscompile_probes::b27_r18_legendre_vp_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→8；T2→4；T3→97；T4→24；T5→226；T6→242；T7→249；T8→164；T9→113。
+- **可用**：勒让德 v_p(n!)：v2(10!)=8、v3(10!)=4、v2(100!)=97、v5(100!)=24、v2(1000!)=994→226、v3(1000!)=498→242、v5(1000!)=249、v7(1000!)=164、v2+v3+v5+v7(1000!)=1905→113；v11(1000!)=98、v2(2024!)=2017→225、v5(2024!)=503→247、v7(2024!)=335→79。
+- **注意**：仅 p∈{2,3,5,7,11} 与 n∈{10,100,1000,2024}；不证明勒让德公式；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r573` + MD `批 502`；行数 129 不变；`miscompile_probes` 518→**519/519**；tests 2444→**2445**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~12:15）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B27 clean 0/18（B24 clean 0/40）；不称 clean。
+- **B27 进度**：**B27 18/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r18/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r18-legendre-vp-opt-levels-2026-12-30.md`、B27 台账 R18、P-870、21 §1106。
+
 ## P-869（B27-R17，GAP-25/GL-11j 批 501：阶乘末位非零数字 4 O 级；B27 17/40）
 - **报告** `docs/l9.5/b27-r17-last-nonzero-digit-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r17/`（9 `.man` + README）；新 `miscompile_probes::b27_r17_last_nonzero_digit_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→2；T2→8；T3→4；T4→2；T5→4；T6→2；T7→8；T8→229；T9→28。

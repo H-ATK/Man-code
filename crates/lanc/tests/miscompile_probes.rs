@@ -19856,3 +19856,40 @@ fn b27_r17_last_nonzero_digit_opt_levels() {
         cases.len()
     );
 }
+
+/// B27-R18（B27 第十八轮；GAP-25/GL-11j 错编译检测体系化（批 502；勒让德 v_p(n!) 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b27r18；exit code=返回值低 8 位）：
+/// T1→**8**；T2→**4**；T3→**97**；T4→**24**；T5→**226**；T6→**242**；T7→**249**；T8→**164**；T9→**113**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B27 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b27_r18_legendre_vp_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b27r18/T1_v2_10.man", 8),
+        ("b27r18/T2_v3_10.man", 4),
+        ("b27r18/T3_v2_100.man", 97),
+        ("b27r18/T4_v5_100.man", 24),
+        ("b27r18/T5_v2_1000_mod256.man", 226),
+        ("b27r18/T6_v3_1000_mod256.man", 242),
+        ("b27r18/T7_v5_1000.man", 249),
+        ("b27r18/T8_v7_1000.man", 164),
+        ("b27r18/T9_vpsum_1000.man", 113),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：勒让德 v_p(n!) 运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B27_BATCH502_LEGENDRE_VP cases={} opt_levels=4",
+        cases.len()
+    );
+}
