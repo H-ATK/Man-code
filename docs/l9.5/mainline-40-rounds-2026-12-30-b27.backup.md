@@ -156,3 +156,12 @@
 - **CI 查询（~12:15）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；B27 未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B27 16/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B27-R17+）：批 501+；B27 40/40 后不停、自动开 B28 40 轮，之后每 40 轮自动续下一批。
+| B27-R17 | 2026-12-30 | **GAP-25/GL-11j 批 501：阶乘末位非零数字 4 O 级**：`b27-r17-last-nonzero-digit-opt-levels-2026-12-30.md`——9 形：2、8、4、2、4、2、8、229、28；矩阵 r572/批 501；`miscompile_probes` **518/518**；tests **2444**；evidence OK（131/2448/6/2442/2444）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~12:15）B25 success 40；B26 success 40；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full；保留不 rerun）；clean 0/17；B27 17/40 | miscompile 518/518；clippy 0；tests 2444；evidence 131/2448/6/2442/2444；borrow 179；矩阵 129；R-12 11/11 | **CI（~12:15）：B25 success 40；B26 success 40；B27 success 9；failure 1（R3 linux-full）**；全量门未跑 | `b27-r17-last-nonzero-digit-opt-levels-2026-12-30.md`；`b27r17/` |
+
+## B27-R17（2026-12-30，B27 第十七轮；GAP-25/GL-11j 批 501：阶乘末位非零数字 4 O 级）
+- 报告 `b27-r17-last-nonzero-digit-opt-levels-2026-12-30.md`；探针 `b27r17/`（9 `.man` + README）；新 `miscompile_probes::b27_r17_last_nonzero_digit_opt_levels`（9 形：2/8/4/2/4/2/8/229/28；4 O 级，逐次 stderr 空）。
+- 可用：阶乘末位非零数字（A008904）：1,2,6,4,2,2,4,2,8,8,8,6,8,2,8,8,6,8,2,4,…；lzd(5)=2、lzd(10)=8、lzd(20)=4、lzd(50)=2、lzd(100)=4、lzd(1000)=2、lzd(2024)=8；Σlzd(1..100)=229 mod256；n≤100 中 lzd=2 共 28 个；已在 n≤1200 与精确 factorial 对照一致。
+- 矩阵 JSON r572 + MD 批501；行数 129 不变；`miscompile_probes` 517→**518/518**；tests **2444**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~12:15）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；B27 未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B27 17/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B27-R18+）：批 502+；B27 40/40 后不停、自动开 B28 40 轮，之后每 40 轮自动续下一批。
