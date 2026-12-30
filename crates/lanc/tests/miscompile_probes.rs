@@ -19393,3 +19393,40 @@ fn b27_r4_divisor_count_opt_levels() {
         cases.len()
     );
 }
+
+/// B27-R5（B27 第五轮；GAP-25/GL-11j 错编译检测体系化（批 489；约数和 σ(n) 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b27r5；exit code=返回值低 8 位）：
+/// T1→**114**；T2→**64**；T3→**36**；T4→**217**；T5→**107**；T6→**41**；T7→**83**；T8→**4**；T9→**246**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B27 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b27_r5_divisor_sum_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b27r5/T1_sigma_720.man", 114),
+        ("b27r5/T2_sigma_840.man", 64),
+        ("b27r5/T3_sigma_1000.man", 36),
+        ("b27r5/T4_sigma_100.man", 217),
+        ("b27r5/T5_sum_sigma_100.man", 107),
+        ("b27r5/T6_sum_sigma_1000.man", 41),
+        ("b27r5/T7_even_sigma_100.man", 83),
+        ("b27r5/T8_perfect_cnt_10000.man", 4),
+        ("b27r5/T9_abundant_cnt_1000.man", 246),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：约数和运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B27_BATCH489_DIVISOR_SUM cases={} opt_levels=4",
+        cases.len()
+    );
+}
