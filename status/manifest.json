@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-30T08:08:00+08:00",
+  "updated_at": "2026-12-30T08:05:00+08:00",
   "tests": 2427,
   "commit": "B26-R40（GL-11j 批 484 佩尔–卢卡斯数 4 O；miscompile 501/501；tests 2427；B26 40/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -484,15 +484,20 @@
     "r40_first": "first run 451/10 (stale lanc-32256; P-804); rerun 461/0 after cleanup"
   },
   "b26": {
-    "state": "CLOSED 40/40 at 195733b1 (08:06); final b26-final-2026-12-30.md; tests 2427; miscompile 501/501; probes 240/2160; matrix r555; ckpt 471/481/491/501; CI success 29/in_progress 11; clean 0/40; D463 cleanup",
+    "state": "CLOSED 40/40 at 4f5e452c; final b26-final-2026-12-30.md; R40 195733b1; tests 2427; miscompile 501/501; probes 240 dirs/2160; matrix r555; R10/R20/R30/R40 471/481/491/501 all 0 fail; CI 29 success/11 in_progress/failure 0; B25 CI 40 all green; clean 0/40; accepted D465",
     "rounds_done": 40,
     "rounds_total": 40,
-    "owner": "b25-takeover",
-    "final": "docs/l9.5/b26-final-2026-12-30.md"
+    "owner": "b25-takeover"
   },
-  "d464": "B25 40/40 final b7673852 accepted (tests 2387; miscompile 461/461; probes 200/1800; R40 461/0 1039.31s; R10/R20/R30 not run; CI 39 success/R40 queued; clean 0/40; not clean); B26 R1 started (tests 2388; miscompile 462/462; r516); auto-continue; no paid; no release",
   "ledger_b26": "docs/l9.5/mainline-40-rounds-2026-12-30-b26.md",
   "takeover": {
     "progress": "B26 40/40 at 2026-12-30"
-  }
+  },
+  "b27": {
+    "state": "ACTIVE R1 (batch 485; tests 2428; miscompile 502/502; matrix r556; P-853); auto-continue R1-R40; checkpoints; b25-takeover; 40/40 report Lead; no paid; no clean",
+    "rounds_done": 1,
+    "rounds_total": 40,
+    "owner": "b25-takeover"
+  },
+  "d465": "B26 40/40 final 4f5e452c accepted (tests 2427; miscompile 501/501; probes 240/2160; matrix r555; R10-R40 full 4/4; B25 CI 40 all green; B26 CI 29 success/11 in_progress; clean 0/40; not clean); doc corrections 5 items; B27 R1 started (tests 2428; miscompile 502/502); auto-continue; no paid; no release"
 }
