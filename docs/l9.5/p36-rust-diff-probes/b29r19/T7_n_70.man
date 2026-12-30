@@ -1,0 +1,37 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn qdist(n: i64) i64 {
+    let mut dp: [i64; 101] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    dp[0] = 1i64
+    let mut part: usize = 1usize
+    while part <= n as usize {
+        let mut s: usize = n as usize
+        while s >= part {
+            dp[s] = dp[s] + dp[s - part]
+            if s == part {
+                break
+            }
+            s = s - 1usize
+        }
+        part = part + 1usize
+    }
+    return dp[n as usize] % 256i64
+}
+fn main() i64 {
+    let v1: i64 = qdist(10i64)
+    let v2: i64 = qdist(20i64)
+    let v3: i64 = qdist(30i64)
+    let v4: i64 = qdist(40i64)
+    let v5: i64 = qdist(50i64)
+    let v6: i64 = qdist(60i64)
+    let v7: i64 = qdist(70i64)
+    let v8: i64 = qdist(80i64)
+    let v9: i64 = qdist(100i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v7
+}
