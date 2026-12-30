@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-958（B29-R26，GAP-25/GL-11j 批 590：数位平方和之和 4 O 级；B29 26/40）
+- **报告** `docs/l9.5/b29-r26-digit-square-sums-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b29r26/`（9 `.man` + README）；新 `miscompile_probes::b29_r26_digit_square_sums_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→1；T2→81；T3→5；T4→162；T5→14；T6→30；T7→69；T8→253；T9→33。
+- **可用**：数位平方和 s2(n)=Σd²：s2(1)=1、s2(9)=81、s2(12)=5、s2(99)=162、s2(123)=14；和 Σ_{n≤N} s2(n)：N=10→30、100→69、1000→253、10000→33。
+- **注意**：仅 N≤10000；未测更大 N；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r661` + MD `批 590`；行数 129 不变；`miscompile_probes` 606→**607/607**；tests 2532→**2533**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B29 clean 0/26（B28 clean 0/40）；不称 clean。
+- **B29 进度**：**B29 26/40**（b29-takeover 接管唯一 core writer，D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b29r26/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b29-r26-digit-square-sums-opt-levels-2026-12-31.md`、B29 台账 R26、P-958、21 §1194。
+
 ## P-957（B29-R25，GAP-25/GL-11j 批 589：四次方数位和 4 O 级；B29 25/40）
 - **报告** `docs/l9.5/b29-r25-fourth-power-digit-sums-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b29r25/`（9 `.man` + README）；新 `miscompile_probes::b29_r25_fourth_power_digit_sums_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→1；T2→16；T3→81；T4→161；T5→98；T6→98；T7→16；T8→2；T9→4。
