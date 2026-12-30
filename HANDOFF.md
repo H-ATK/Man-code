@@ -31,6 +31,7 @@
 ## 当前阶段
 - **停点/续点**：B28 10/40（R10 批 534 平方三角数 4 O 级）；HEAD 本 R10 提交。
 - 最新：R10 → `b28-r10-square-triangular-numbers-opt-levels-2026-12-30.md`；`miscompile_probes` 551/551；tests 2477；探针 290 目录/2610 `.man`；矩阵 r605/批 534；evidence 131/2481/6/2475/2477。
+- **checkpoint**：B28 R10 全量 `miscompile_probes` 551 passed / 0 failed（1648.25s）；B28 10/40。
 - **checkpoint**：B27 R40 全量 `miscompile_probes` 541 passed / 0 failed（1722.94s）；B27 40/40。
 - **未做**：B28 R11–R40；B29 R1–R40（自动续）；全量门（锁旧）。
 - **历史**：B24 40/40 收口 `17a52a76`（终稿 `b24-final-2026-12-30.md`；tests 2347；miscompile 421/421）；B23 40/40 `a57d379b`；B22 40/40 `6303063d`；B21 40/40 `a4bbe524`；B20 40/40 `c933bed3`；B19 40/40 `910f778f`；B18 40/40 `4e70c0ec`；B17 40/40 `cfc68bc3`。
