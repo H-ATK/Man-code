@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-935（B29-R3，GAP-25/GL-11j 批 567：中心三项式系数 4 O 级；B29 3/40）
+- **报告** `docs/l9.5/b29-r3-central-trinomial-coefficients-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b29r3/`（9 `.man` + README）；新 `miscompile_probes::b29_r3_central_trinomial_coefficients_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→1；T2→3；T3→19；T4→141；T5→83；T6→249；T7→61；T8→41；T9→93。
+- **可用**：中心三项式系数（OEIS A002426）：1,1,3,7,19,51,141,393,1107,3139,8953,…；T(6)=141、T(8)=1107→83、T(10)=8953→249、T(12)=73789→61；T(20)=377379369→41；Σn=0..20→93。
+- **注意**：仅 n≤20（i64 内，T(20)≈3.77e8；未测更大 n）；精确整除；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r638` + MD `批 567`；行数 129 不变；`miscompile_probes` 583→**584/584**；tests 2509→**2510**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B29 clean 0/3（B28 clean 0/40）；不称 clean。
+- **B29 进度**：**B29 3/40**（b29-takeover 接管唯一 core writer，D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b29r3/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b29-r3-central-trinomial-coefficients-opt-levels-2026-12-31.md`、B29 台账 R3、P-935、21 §1171。
+
 ## P-934（B29-R2，GAP-25/GL-11j 批 566：菱形十二面体数 4 O 级；B29 2/40）
 - **报告** `docs/l9.5/b29-r2-rhombic-dodecahedral-numbers-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b29r2/`（9 `.man` + README）；新 `miscompile_probes::b29_r2_rhombic_dodecahedral_numbers_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→1；T2→14；T3→55；T4→29；T5→166；T6→60；T7→158；T8→172；T9→58。
