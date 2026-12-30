@@ -23260,3 +23260,40 @@ fn b29_r32_digit_sums_powers_of_3_opt_levels() {
         cases.len()
     );
 }
+
+/// B29-R33（B29 第三十三轮；GAP-25/GL-11j 错编译检测体系化（批 597；分拆为平方数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b29r33；exit code=返回值低 8 位）：
+/// T1→**4**；T2→**12**；T3→**27**；T4→**55**；T5→**104**；T6→**178**；T7→**46**；T8→**220**；T9→**92**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B29 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b29_r33_square_partitions_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b29r33/T1_n_10.man", 4),
+        ("b29r33/T2_n_20.man", 12),
+        ("b29r33/T3_n_30.man", 27),
+        ("b29r33/T4_n_40.man", 55),
+        ("b29r33/T5_n_50.man", 104),
+        ("b29r33/T6_n_60.man", 178),
+        ("b29r33/T7_n_70.man", 46),
+        ("b29r33/T8_n_80.man", 220),
+        ("b29r33/T9_n_100.man", 92),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：分拆为平方数的方案数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B29_BATCH597_SQUARE_PARTITIONS cases={} opt_levels=4",
+        cases.len()
+    );
+}
