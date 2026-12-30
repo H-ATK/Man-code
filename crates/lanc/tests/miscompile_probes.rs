@@ -21517,3 +21517,40 @@ fn b28_r24_factorial_sums_opt_levels() {
     }
     println!("B28_BATCH548_FACT_SUMS cases={} opt_levels=4", cases.len());
 }
+
+/// B28-R25（B28 第二十五轮；GAP-25/GL-11j 错编译检测体系化（批 549；三素数之和 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b28r25；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**2**；T3→**1**；T4→**3**；T5→**2**；T6→**5**；T7→**9**；T8→**5**；T9→**30**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B28 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b28_r25_three_primes_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b28r25/T1_n_7.man", 1),
+        ("b28r25/T2_n_9.man", 2),
+        ("b28r25/T3_n_10.man", 1),
+        ("b28r25/T4_n_15.man", 3),
+        ("b28r25/T5_n_20.man", 2),
+        ("b28r25/T6_n_23.man", 5),
+        ("b28r25/T7_n_33.man", 9),
+        ("b28r25/T8_n_50.man", 5),
+        ("b28r25/T9_n_99.man", 30),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：三素数之和表示数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B28_BATCH549_THREE_PRIMES cases={} opt_levels=4",
+        cases.len()
+    );
+}
