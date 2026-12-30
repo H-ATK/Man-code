@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-30T07:45:21+08:00",
+  "updated_at": "2026-12-30T08:08:00+08:00",
   "tests": 2427,
   "commit": "B26-R40（GL-11j 批 484 佩尔–卢卡斯数 4 O；miscompile 501/501；tests 2427；B26 40/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -378,7 +378,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R11/R12/R22 retained; att2 success); tests 2070; miscompile 144/144; P-462 FIXED limited (D434); mainline stopped"
   },
-  "state": "▶ B26 40/40（R40 佩尔–卢卡斯数）；tests 2427；miscompile 501/501；探针 240/2160；CI：B25 success 40；B26 success 11；in_progress 14；queued 5；failure 0；clean 0/40；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B26 40/40（R40 佩尔–卢卡斯数）；tests 2427；miscompile 501/501；探针 240/2160；CI：B25 success 40；B26 success 29；in_progress 11；queued 0；failure 0；clean 0/40；R40 全量 checkpoint 501/501；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "status": "deleted after handoff (D431)"
   },
@@ -471,7 +471,7 @@
   },
   "ledger_b24": "docs/l9.5/mainline-40-rounds-2026-12-29-b24.md",
   "b25": {
-    "state": "CLOSED 40/40 at b7673852 (05:45); final b25-final-2026-12-30.md; R40 2600d518; tests 2387; miscompile 461/461; probes 200 dirs/1800; matrix r515; R40 full 461/0 1039.31s; first run 451/10 env; CI 39 success + R40 queued/4 in_progress; failure 0; clean 0/40; R10/R20/R30 not run (old mainline); accepted D464",
+    "state": "CLOSED 40/40 at b7673852 (05:45); final b25-final-2026-12-30.md; tests 2387; miscompile 461/461; probes 200/1800; matrix r515; R40 461/0 1039.31s; CI success 40; clean 0/40; R10/R20/R30 not run; accepted D464",
     "rounds_done": 40,
     "rounds_total": 40,
     "owner": "b25-takeover"
@@ -481,13 +481,14 @@
     "at": "2026-12-30T05:25:00+08:00",
     "what": "9 orphan a.out probe processes (7 from 01:51-01:55, 2 from 20:25/21:23; 9-26 CPU hours; 31092 locked lanc-32256 a.out) killed by exact PID+Path+StartTime; 12,179 stale lanc-* temp dirs cleaned",
     "root_cause": "P-804 stale temp lanc-32256 permission denied; explains slowdown/transients; not product/new IR/P0",
-    "r40_first": "451 passed / 10 failed (1761s); all 10 clang/lld-link write permission denied on lanc-32256; isolated reruns pass; rerun in progress"
+    "r40_first": "first run 451/10 (stale lanc-32256; P-804); rerun 461/0 after cleanup"
   },
   "b26": {
-    "state": "ACTIVE 40/40 by b25-takeover; R40 b484 Pell–Lucas numbers; tests 2427; miscompile 501/501; probes 240 dirs/2160; matrix r555",
+    "state": "CLOSED 40/40 at 195733b1 (08:06); final b26-final-2026-12-30.md; tests 2427; miscompile 501/501; probes 240/2160; matrix r555; ckpt 471/481/491/501; CI success 29/in_progress 11; clean 0/40; D463 cleanup",
     "rounds_done": 40,
     "rounds_total": 40,
-    "owner": "b25-takeover"
+    "owner": "b25-takeover",
+    "final": "docs/l9.5/b26-final-2026-12-30.md"
   },
   "d464": "B25 40/40 final b7673852 accepted (tests 2387; miscompile 461/461; probes 200/1800; R40 461/0 1039.31s; R10/R20/R30 not run; CI 39 success/R40 queued; clean 0/40; not clean); B26 R1 started (tests 2388; miscompile 462/462; r516); auto-continue; no paid; no release",
   "ledger_b26": "docs/l9.5/mainline-40-rounds-2026-12-30-b26.md",
