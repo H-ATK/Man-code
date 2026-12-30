@@ -224,7 +224,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R"
   },
-  "state": "▶ B29 20/40（R20 无符号拉赫数）；tests 2527；miscompile 601/601；探针 340/3060；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/20；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B29 20/40（R20 无符号拉赫数）；tests 2527；miscompile 601/601；探针 340/3060；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/20；R20 全量 checkpoint 601/601；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "active": true,
     "id": "schedule-978e989a-e129-46db-be9f-3d5eb178188c",
@@ -359,7 +359,7 @@
     "rules": "sole core writer; old mainline must not write; b25-takeover stays paused; no WIP reset/clean; no paid; no clean; 29 old WIP untouched"
   },
   "b29": {
-    "state": "ACTIVE 20/40 by b29-takeover; R20 b584 unsigned Lah numbers; tests 2527; miscompile 601/601; probes 340 dirs/3060; matrix r655",
+    "state": "ACTIVE 20/40 by b29-takeover; R20 b584 unsigned Lah numbers; tests 2527; miscompile 601/601; probes 340 dirs/3060; matrix r655; R20 full checkpoint 601/601",
     "rounds_done": 20,
     "rounds_total": 40,
     "owner": "b29-takeover"
