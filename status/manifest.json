@@ -347,7 +347,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R11/R12/R22 retained; att2 success); tests 2070; miscompile 144/144; P-462 FIXED limited (D434); mainline stopped"
   },
-  "state": "▶ B27 20/40（R20 整数立方根 icbrt）；tests 2447；miscompile 521/521；探针 260/2340；CI：B25 success 40；B26 success 40；B27 success 9；failure 1（R3 linux-full）；clean 0/20；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B27 20/40（R20 整数立方根 icbrt）；tests 2447；miscompile 521/521；探针 260/2340；CI：B25 success 40；B26 success 40；B27 success 9；failure 1（R3 linux-full）；clean 0/20；R20 全量 checkpoint 521/521；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "active": false,
     "note": "user 08:22 asked to turn off scheduled checks; schedule-d726b8ac deleted; schedule_list empty; no auto checks; B27 background continues; Lead acts on user messages or b25-takeover reports only"
@@ -464,7 +464,7 @@
     "progress": "B27 20/40 at 2026-12-30"
   },
   "b27": {
-    "state": "ACTIVE 20/40 by b25-takeover; R20 b504 integer cube root; tests 2447; miscompile 521/521; probes 260 dirs/2340; matrix r575",
+    "state": "ACTIVE 20/40 by b25-takeover; R20 b504 integer cube root; tests 2447; miscompile 521/521; probes 260 dirs/2340; matrix r575; R20 full checkpoint 521/521",
     "rounds_done": 20,
     "rounds_total": 40,
     "owner": "b25-takeover"

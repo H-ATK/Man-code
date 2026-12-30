@@ -31,6 +31,7 @@
 ## 当前阶段
 - **停点/续点**：B27 20/40（R20 批 504 整数立方根 icbrt 4 O 级）；HEAD 本 R20 提交。
 - 最新：R20 → `b27-r20-integer-cuberoot-opt-levels-2026-12-30.md`；`miscompile_probes` 521/521；tests 2447；探针 260 目录/2340 `.man`；矩阵 r575/批 504；evidence 131/2451/6/2445/2447。
+- **checkpoint**：B27 R20 全量 `miscompile_probes` 521 passed / 0 failed（1619.39s）；B27 20/40。
 - **checkpoint**：B27 R10 全量 `miscompile_probes` 511 passed / 0 failed（1696.55s）；B27 10/40。
 - **未做**：B27 R21–R40；B28 R1–R40（自动续）；全量门（锁旧）。
 - **历史**：B24 40/40 收口 `17a52a76`（终稿 `b24-final-2026-12-30.md`；tests 2347；miscompile 421/421）；B23 40/40 `a57d379b`；B22 40/40 `6303063d`；B21 40/40 `a4bbe524`；B20 40/40 `c933bed3`；B19 40/40 `910f778f`；B18 40/40 `4e70c0ec`；B17 40/40 `cfc68bc3`。
