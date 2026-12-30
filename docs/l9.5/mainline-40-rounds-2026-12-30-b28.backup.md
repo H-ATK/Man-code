@@ -278,3 +278,12 @@
 - 状态：**B28 30/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - **全量 checkpoint（R30）**：`cargo test -p lanc --test miscompile_probes`（默认并行）→ **571 passed / 0 failed**（1842.21s）；B28 30/40。
 - 下一步（B28-R31+）：批 555+；B28 40/40 后不停、自动开 B29 40 轮，之后每 40 轮自动续下一批。
+| B28-R31 | 2026-12-30 | **GAP-25/GL-11j 批 555：立方数位和 4 O 级**：`b28-r31-cube-digit-sums-opt-levels-2026-12-30.md`——9 形：122、44、163、63、189、82、1、18、36；矩阵 r626/批 555；`miscompile_probes` **572/572**；tests **2498**；evidence OK（131/2502/6/2496/2498）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~19:05）B27 success 29（R1–R2、R4–R30）；in_progress 10（R31–R40）；failure 1（R3 linux-full；保留不 rerun）；clean 0/31；B28 31/40 | miscompile 572/572；clippy 0；tests 2498；evidence 131/2502/6/2496/2498；borrow 179；矩阵 129；R-12 11/11 | **CI（~19:05）：B27 success 29；in_progress 10；failure 1（R3 linux-full）**；全量门未跑 | `b28-r31-cube-digit-sums-opt-levels-2026-12-30.md`；`b28r31/` |
+
+## B28-R31（2026-12-30，B28 第三十一轮；GAP-25/GL-11j 批 555：立方数位和 4 O 级）
+- 报告 `b28-r31-cube-digit-sums-opt-levels-2026-12-30.md`；探针 `b28r31/`（9 `.man` + README）；新 `miscompile_probes::b28_r31_cube_digit_sums_opt_levels`（9 形：122/44/163/63/189/82/1/18/36；4 O 级，逐次 stderr 空）。
+- 可用：立方数位和：Σ_{k≤100} s(k³)→122、最大 44；≤1000→163、最大 63；≤10000→189、最大 82；s(1)=1、s(1728)=18、s(970299)=36。
+- 矩阵 JSON r626 + MD 批555；行数 129 不变；`miscompile_probes` 571→**572/572**；tests **2498**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B28 31/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B28-R32+）：批 556+；B28 40/40 后不停、自动开 B29 40 轮，之后每 40 轮自动续下一批。
