@@ -2342,6 +2342,10 @@
     "r563": [
       "**B27-R8（R563；GAP-25/GL-11j 批 492：邪恶数（popcount 偶数）/可恶数（popcount 奇数）：≤100/≤1000 计数、和 mod 256、popcount(7)）**：T1→**50**；T2→**51**；T3→**245**；T4→**244**；T5→**171**；T6→**15**；T7→**126**；T8→**150**；T9→**1**（9 形×4 O 级、逐次 stderr 空）；记录：evil/odious（含 0）：≤100=50/51；≤1000=501/500；和≤100=171/15；≤1000=126/150；popcount(7)=3→odious 可用",
       "新 `miscompile_probes::b27_r8_evil_odious_opt_levels`；`miscompile_probes` 508→**509/509**；探针 `b27r8/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2434→**2435**；矩阵 129 行不变"
+    ],
+    "r564": [
+      "**B27-R9（R564；GAP-25/GL-11j 批 493：popcount 累计：Σpc(0..100/1000/10000) mod 256、max pc≤1000、pc=1 个数≤1000、pc(255/1023/4095)、pc(0)）**：T1→**63**；T2→**74**；T3→**101**；T4→**9**；T5→**10**；T6→**8**；T7→**10**；T8→**12**；T9→**0**（9 形×4 O 级、逐次 stderr 空）；记录：popcount：Σ0..100=63、0..1000=74、0..10000=101；max≤1000=9；pc=1≤1000=10；pc255=8、pc1023=10、pc4095=12、pc0=0 可用",
+      "新 `miscompile_probes::b27_r9_popcount_opt_levels`；`miscompile_probes` 509→**510/510**；探针 `b27r9/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2435→**2436**；矩阵 129 行不变"
     ]
   },
   "rows": [

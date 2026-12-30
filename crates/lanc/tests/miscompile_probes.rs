@@ -19535,3 +19535,37 @@ fn b27_r8_evil_odious_opt_levels() {
         cases.len()
     );
 }
+
+/// B27-R9（B27 第九轮；GAP-25/GL-11j 错编译检测体系化（批 493；二进制 popcount 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b27r9；exit code=返回值低 8 位）：
+/// T1→**63**；T2→**74**；T3→**101**；T4→**9**；T5→**10**；T6→**8**；T7→**10**；T8→**12**；T9→**0**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B27 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b27_r9_popcount_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b27r9/T1_sum_100.man", 63),
+        ("b27r9/T2_sum_1000.man", 74),
+        ("b27r9/T3_sum_10000.man", 101),
+        ("b27r9/T4_max_1000.man", 9),
+        ("b27r9/T5_cnt_pc1_1000.man", 10),
+        ("b27r9/T6_pc_255.man", 8),
+        ("b27r9/T7_pc_1023.man", 10),
+        ("b27r9/T8_pc_4095.man", 12),
+        ("b27r9/T9_pc_0.man", 0),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：popcount 运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B27_BATCH493_POPCOUNT cases={} opt_levels=4", cases.len());
+}

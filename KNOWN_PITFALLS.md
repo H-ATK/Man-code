@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-861（B27-R9，GAP-25/GL-11j 批 493：二进制 popcount 4 O 级；B27 9/40）
+- **报告** `docs/l9.5/b27-r9-popcount-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r9/`（9 `.man` + README）；新 `miscompile_probes::b27_r9_popcount_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→63；T2→74；T3→101；T4→9；T5→10；T6→8；T7→10；T8→12；T9→0。
+- **可用**：Σ popcount(0..100)=319→63、0..1000→74、0..10000→101（mod256）；max pc≤1000=9（511,767,895,959,991…）；pc(i)=1 的 i≤1000 共 10 个（1,2,4,…,512）；pc(255)=8、pc(1023)=10、pc(4095)=12、pc(0)=0。
+- **注意**：仅 n≤10000 的逐位统计；不验证 popcount 的递推/二分结论；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r564` + MD `批 493`；行数 129 不变；`miscompile_probes` 509→**510/510**；tests 2435→**2436**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~08:06）**：B25 success 40（R1–R40 全绿）；B26 success 29（R1–R29）；in_progress 11（R30–R40；windows-latest 多挂起）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B27 clean 0/9（B24 clean 0/40）；不称 clean。
+- **B27 进度**：**B27 9/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r9/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r9-popcount-opt-levels-2026-12-30.md`、B27 台账 R9、P-861、21 §1097。
+
 ## P-860（B27-R8，GAP-25/GL-11j 批 492：邪恶数/可恶数 4 O 级；B27 8/40）
 - **报告** `docs/l9.5/b27-r8-evil-odious-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r8/`（9 `.man` + README）；新 `miscompile_probes::b27_r8_evil_odious_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→50；T2→51；T3→245；T4→244；T5→171；T6→15；T7→126；T8→150；T9→1。
