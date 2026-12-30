@@ -1,6 +1,6 @@
 > **▶ 用户 12:12（D470）：主线接回继续推；`b25-takeover` 不再推主线（暂停；防双写）；主线从 B27-R11（批 495）续（B27 10/40；HEAD 2f73ebc0）；B27 40/40→B28 40 轮自动续；Lead 不派后台 AI、不建 schedule、不自动检查；无付费/不称 clean。**
 
-> **⏸ 用户 09:12（D468）：“让所有ai本轮结束后先暂停。”** `b25-takeover` 完成当前轮即停（不下一轮/B28；不新开 CI/门/任务）；全部 AI 暂停；schedule 0 项；不自动恢复；恢复等用户明确“继续/恢复”；无付费/不称 clean。
+> **⏸ 用户 14:47：“本轮结束后先暂停。”** 主线只完成当前轮（B27-R30，含 R30 全量 checkpoint）即停；**B27 30/40 停**；不开始 R31/B28；不新开 CI/门/任务；不自行恢复；等用户明确“继续/恢复”；无付费；不称 clean。**
 
 > **▶ D467（08:22）：用户“检查的定时任务关掉吧。暂时不用了。”——已删除 schedule `schedule-d726b8ac…`（0 项；不再每 30 分钟自动检查）；B27 后台继续（b25-takeover）；Lead 只在用户消息/B27 汇报时响应；不新建 schedule；无付费。**
 
@@ -31,8 +31,9 @@
 ## 当前阶段
 - **停点/续点**：B27 30/40（R30 批 514 安全素数（p 与 (p−1)/2 均素数） 4 O 级）；HEAD 本 R30 提交。
 - 最新：R30 → `b27-r30-safe-primes-opt-levels-2026-12-30.md`；`miscompile_probes` 531/531；tests 2457；探针 270 目录/2430 `.man`；矩阵 r585/批 514；evidence 131/2461/6/2455/2457。
+- **checkpoint**：B27 R30 全量 `miscompile_probes` 531 passed / 0 failed（1540.69s）；B27 30/40。
 - **checkpoint**：B27 R20 全量 `miscompile_probes` 521 passed / 0 failed（1619.39s）；B27 20/40。
-- **未做**：B27 R31–R40；B28 R1–R40（自动续）；全量门（锁旧）。
+- **未做**：B27 R31–R40；B28 R1–R40（自动续）；全量门（锁旧）。**⏸ 暂停中（用户“本轮结束后先暂停”）：不开始 R31/B28；不新开 CI/门/任务；不自行恢复；等用户明确“继续/恢复”。**
 - **历史**：B24 40/40 收口 `17a52a76`（终稿 `b24-final-2026-12-30.md`；tests 2347；miscompile 421/421）；B23 40/40 `a57d379b`；B22 40/40 `6303063d`；B21 40/40 `a4bbe524`；B20 40/40 `c933bed3`；B19 40/40 `910f778f`；B18 40/40 `4e70c0ec`；B17 40/40 `cfc68bc3`。
 - **CI 查询（~12:15）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；B27 未全绿（全量门未跑）→ 不称 clean。
 - **锁**：`ai-write.lock` 旧（D407 不回收）→ 全量门未跑；B27 clean 0/30（B24 clean 0/40）。
@@ -44,7 +45,8 @@
 - GL-01 glibc 边界（D398/D402/D403 待用户）不变：lanc=musl static-pie；完整工具链最低 glibc ≥2.38；Rocky 9.9 整体不通过；Rocky 10.3 当前 bundle PASS；GL-01 未关；GL-10 未过。
 
 ## 下一步
-0. **自动续轮**：B27-R31（批 515）起；每轮单提交 + push（含测试；不 skip）；`cargo fmt --check` + 定向测试；台账每轮双写/备份；R10/R20/R30/R40 全量 `miscompile_probes` checkpoint；CI 回填；每 40/40 报 Lead ≤12 行后继续。
+0. **⏸ 暂停中（用户“本轮结束后先暂停”）：B27 30/40 停；不开始 R31/B28；不新开 CI/门/任务；不自行恢复；等用户明确“继续/恢复”。恢复后从 B27-R31（批 515）起续（R31–R40 spec 已备）。**
+0b. 自动续轮（恢复后）：B27-R31（批 515）起；每轮单提交 + push（含测试；不 skip）；`cargo fmt --check` + 定向测试；台账每轮双写/备份；R10/R20/R30/R40 全量 `miscompile_probes` checkpoint；CI 回填；每 40/40 报 Lead ≤12 行后继续。
 1. 新 P0 候选/真阻塞 → 停报 Lead；不改 `设计文档/19` 与 B17–B24 历史；不写编辑器/UI/驱动/Pure；不发布/tag；无付费；不 reset/clean 29 项旧 WIP；只 add 自己文件。
 2. 不称 clean；不关 GL/Gate/IR-83；不新开 IR/P0；不预判 v57。
 

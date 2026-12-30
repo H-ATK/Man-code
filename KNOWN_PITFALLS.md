@@ -1611,9 +1611,11 @@
 - **矩阵**：JSON `summary.r585` + MD `批 514`；行数 129 不变；`miscompile_probes` 530→**531/531**；tests 2456→**2457**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
 - **CI 查询（~12:15）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；B27 未全绿（全量门未跑）→ 不称 clean。
 - **门**：锁旧未回收 → 全量门未跑；B27 clean 0/30（B24 clean 0/40）；不称 clean。
+- **R30 全量 checkpoint**：`cargo test -p lanc --test miscompile_probes`（默认并行）→ **531 passed / 0 failed**（1540.69s）；R10/R20/R30/R40 检查点（按里程碑）。
 - **B27 进度**：**B27 30/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r30/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r30-safe-primes-opt-levels-2026-12-30.md`、B27 台账 R30、P-882、21 §1118。
 
+- **首次 R30 全量 510/21（环境瞬态；非产品/非新 IR/P0）**：21 个失败均为 `lld-link: failed to write output '…\Temp\lanc-6764\a.out': permission denied`（stale `Temp\lanc-6764`；本会话调试进程被 kill 后遗留、PID 复用）；清理/重命名后重跑 **531 passed / 0 failed**（1540.69s）；不称 clean。
 ## P-881（B27-R29，GAP-25/GL-11j 批 513：超素数 4 O 级；B27 29/40）
 - **报告** `docs/l9.5/b27-r29-super-primes-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r29/`（9 `.man` + README）；新 `miscompile_probes::b27_r29_super_primes_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→9；T2→61；T3→39；T4→129；T5→201；T6→19；T7→79；T8→3；T9→97。
