@@ -24367,3 +24367,40 @@ fn b30_r22_cube_last_two_digits_opt_levels() {
         cases.len()
     );
 }
+
+/// B30-R23（B30 第二十三轮；GAP-25/GL-11j 错编译检测体系化（批 627；性感素数计数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b30r23；exit code=返回值低 8 位）：
+/// T1→**16**；T2→**46**；T3→**74**；T4→**129**；T5→**243**；T6→**155**；T7→**181**；T8→**139**；T9→**143**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B30 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b30_r23_sexy_primes_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b30r23/T1_n_100.man", 16),
+        ("b30r23/T2_n_500.man", 46),
+        ("b30r23/T3_n_1000.man", 74),
+        ("b30r23/T4_n_2000.man", 129),
+        ("b30r23/T5_n_5000.man", 243),
+        ("b30r23/T6_n_10000.man", 155),
+        ("b30r23/T7_n_20000.man", 181),
+        ("b30r23/T8_n_50000.man", 139),
+        ("b30r23/T9_n_100000.man", 143),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：性感素数计数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B30_BATCH627_SEXY_PRIMES cases={} opt_levels=4",
+        cases.len()
+    );
+}
