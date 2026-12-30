@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-30T08:43:26+08:00",
+  "updated_at": "2026-12-30T09:14:00+08:00",
   "tests": 2437,
   "commit": "B27-R10（GL-11j 批 494 科拉茨（Collatz）停时 4 O；miscompile 511/511；tests 2437；B27 10/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -394,9 +394,11 @@
   },
   "ledger_risk": "B20 ledger rebuilt from git at R40; evidence 8/40 mismatch (R15-R19 actual 131/2166/6/2160/2162=R14 snapshot, rebuilt 2167..2171; R27-R29 actual 131/2178/6/2172/2174=R26 snapshot, rebuilt 2179..2181; intermediate snapshots never committed); original ledger never in git; conditional/unverified; correction appended to B20 ledger/final; tests 2187/miscompile 261/probes 351/clean 0/40 unaffected; B21 double-write; task-184 done",
   "pause": {
-    "state": "RESUMED_MAINLINE_AUTO",
-    "since": "2026-12-29T21:41:00+08:00",
-    "note": "mainline B23 R14 auto-continue; Lead does not dispatch now"
+    "state": "PAUSE_REQUESTED_AFTER_CURRENT_ROUND",
+    "since": "2026-12-30T09:12:00+08:00",
+    "user": "让所有ai本轮结束后先暂停",
+    "owner": "b25-takeover (finish current round then stop)",
+    "others": "inactive; no other writers; no schedules; no new AI; Lead stops"
   },
   "lean_mode": {
     "enabled": false,
@@ -476,5 +478,6 @@
   "d465": "B26 40/40 final 4f5e452c accepted (tests 2427; miscompile 501/501; probes 240/2160; matrix r555; R10-R40 full 4/4; B25 CI 40 all green; B26 CI 29 success/11 in_progress; clean 0/40; not clean); doc corrections 5 items; B27 R1 started (tests 2428; miscompile 502/502); auto-continue; no paid; no release",
   "d466": "08:21 check: b25-takeover inactive, no procs, HEAD 97047922; B27 R1 claimed in manifest but no files/commit (tests 2427); Lead messaged b25-takeover to resume + fix state; actual B27 0/40; if no resume dispatch new AI; schedule active; no paid; no clean",
   "d467": "User 08:22: turn off scheduled checks; schedule-d726b8ac deleted; 0 schedules; no auto 30min checks; B27 continues in background (b25-takeover resumed, B27 0/40 R1); Lead only acts on user messages/b25-takeover reports; no paid; no clean",
-  "ledger_b27": "docs/l9.5/mainline-40-rounds-2026-12-30-b27.md"
+  "ledger_b27": "docs/l9.5/mainline-40-rounds-2026-12-30-b27.md",
+  "d468": "User 09:12: pause all AIs after current round; b25-takeover told to finish current round (B27 ~R10) then stop; no next round/B28; no new CI/gate/task; update stop point; no auto resume; schedules already deleted (0); no paid; no clean"
 }
