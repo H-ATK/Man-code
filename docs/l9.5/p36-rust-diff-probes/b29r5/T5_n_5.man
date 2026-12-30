@@ -1,0 +1,50 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn lucas(n: i64) i64 {
+    if n == 0i64 {
+        return 2i64
+    }
+    if n == 1i64 {
+        return 1i64
+    }
+    let mut a: i64 = 2i64
+    let mut b: i64 = 1i64
+    let mut k: i64 = 2i64
+    while k <= n {
+        let c: i64 = a + b
+        a = b
+        b = c
+        k = k + 1i64
+    }
+    return b
+}
+fn lucas_mod(n: i64) i64 {
+    return lucas(n) % 256i64
+}
+fn lucas_sum(K: i64) i64 {
+    let mut s: i64 = 0i64
+    let mut k: i64 = 0i64
+    while k <= K {
+        s = (s + lucas(k)) % 256i64
+        k = k + 1i64
+    }
+    return s
+}
+fn main() i64 {
+    let v1: i64 = lucas_mod(0i64)
+    let v2: i64 = lucas_mod(1i64)
+    let v3: i64 = lucas_mod(2i64)
+    let v4: i64 = lucas_mod(3i64)
+    let v5: i64 = lucas_mod(5i64)
+    let v6: i64 = lucas_mod(10i64)
+    let v7: i64 = lucas_mod(20i64)
+    let v8: i64 = lucas_mod(30i64)
+    let v9: i64 = lucas_sum(20i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v5
+}
