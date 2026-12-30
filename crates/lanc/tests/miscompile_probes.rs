@@ -19930,3 +19930,37 @@ fn b27_r19_prime_counting_opt_levels() {
         cases.len()
     );
 }
+
+/// B27-R20（B27 第二十轮；GAP-25/GL-11j 错编译检测体系化（批 504；整数立方根 icbrt 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b27r20；exit code=返回值低 8 位）：
+/// T1→**2**；T2→**3**；T3→**9**；T4→**10**；T5→**100**；T6→**232**；T7→**16**；T8→**128**；T9→**255**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B27 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b27_r20_icbrt_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b27r20/T1_cbrt_26.man", 2),
+        ("b27r20/T2_cbrt_27.man", 3),
+        ("b27r20/T3_cbrt_999.man", 9),
+        ("b27r20/T4_cbrt_1000.man", 10),
+        ("b27r20/T5_cbrt_1e6.man", 100),
+        ("b27r20/T6_cbrt_1e9_mod256.man", 232),
+        ("b27r20/T7_cbrt_1e12_mod256.man", 16),
+        ("b27r20/T8_cbrt_8e18_mod256.man", 128),
+        ("b27r20/T9_cbrt_i64max_mod256.man", 255),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：整数立方根运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B27_BATCH504_ICBRT cases={} opt_levels=4", cases.len());
+}

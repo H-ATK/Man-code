@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-872（B27-R20，GAP-25/GL-11j 批 504：整数立方根 icbrt 4 O 级；B27 20/40）
+- **报告** `docs/l9.5/b27-r20-integer-cuberoot-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r20/`（9 `.man` + README）；新 `miscompile_probes::b27_r20_icbrt_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→2；T2→3；T3→9；T4→10；T5→100；T6→232；T7→16；T8→128；T9→255。
+- **可用**：整数立方根 icbrt（floor∛n）：icbrt(26)=2、icbrt(27)=3、icbrt(999)=9、icbrt(1000)=10、icbrt(10^6)=100；icbrt(10^9)=1000→232、icbrt(10^12)=10000→16、icbrt(8·10^18)=2000000→128、icbrt(2^63−1)=2097151→255（mod256）；icbrt(0)=0、icbrt(1)=1。
+- **注意**：仅所列 n（含 2^63−1）；二分区间 hi=2100000（上界 ∛2^63≈2097152）；用 mid<=n/mid/mid 避免 mid³ 溢出；不证明立方根性质；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r575` + MD `批 504`；行数 129 不变；`miscompile_probes` 520→**521/521**；tests 2446→**2447**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~12:15）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B27 clean 0/20（B24 clean 0/40）；不称 clean。
+- **B27 进度**：**B27 20/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r20/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r20-integer-cuberoot-opt-levels-2026-12-30.md`、B27 台账 R20、P-872、21 §1108。
+
 ## P-871（B27-R19，GAP-25/GL-11j 批 503：素数计数 π(n) 4 O 级；B27 19/40）
 - **报告** `docs/l9.5/b27-r19-prime-counting-pi-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r19/`（9 `.man` + README）；新 `miscompile_probes::b27_r19_prime_counting_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→4；T2→25；T3→168；T4→205；T5→13；T6→120；T7→36；T8→95；T9→204。
