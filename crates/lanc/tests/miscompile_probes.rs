@@ -22375,3 +22375,40 @@ fn b29_r8_sum_of_divisor_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B29-R9（B29 第九轮；GAP-25/GL-11j 错编译检测体系化（批 573；欧拉函数之和 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b29r9；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**4**；T3→**40**；T4→**96**；T5→**144**；T6→**32**；T7→**228**；T8→**64**；T9→**46**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B29 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b29_r9_sum_of_totients_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b29r9/T1_phi_1.man", 1),
+        ("b29r9/T2_phi_12.man", 4),
+        ("b29r9/T3_phi_100.man", 40),
+        ("b29r9/T4_phi_360.man", 96),
+        ("b29r9/T5_phi_1000.man", 144),
+        ("b29r9/T6_sum_10.man", 32),
+        ("b29r9/T7_sum_100.man", 228),
+        ("b29r9/T8_sum_1000.man", 64),
+        ("b29r9/T9_sum_10000.man", 46),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：欧拉函数之和运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B29_BATCH573_TOTIENT_SUM cases={} opt_levels=4",
+        cases.len()
+    );
+}
