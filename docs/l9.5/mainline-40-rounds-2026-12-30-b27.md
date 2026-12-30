@@ -68,3 +68,12 @@
 - **CI 查询（~08:06）**：B25 success 40（R1–R40 全绿）；B26 success 29（R1–R29）；in_progress 11（R30–R40；windows-latest 多挂起）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B27 7/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B27-R8+）：批 492+；B27 40/40 后不停、自动开 B28 40 轮，之后每 40 轮自动续下一批。
+| B27-R8 | 2026-12-30 | **GAP-25/GL-11j 批 492：邪恶数/可恶数 4 O 级**：`b27-r8-evil-odious-opt-levels-2026-12-30.md`——9 形：50、51、245、244、171、15、126、150、1；矩阵 r563/批 492；`miscompile_probes` **509/509**；tests **2435**；evidence OK（131/2439/6/2433/2435）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~08:06）B25 success 40；B26 success 29（R1–R29）；in_progress 11（R30–R40，windows-latest 挂起）；failure 0；clean 0/8；B27 8/40 | miscompile 509/509；clippy 0；tests 2435；evidence 131/2439/6/2433/2435；borrow 179；矩阵 129；R-12 11/11 | **CI（~08:06）：B25 success 40；B26 success 29（R1–R29）；in_progress 11（R30–R40）；failure 0**；全量门未跑 | `b27-r8-evil-odious-opt-levels-2026-12-30.md`；`b27r8/` |
+
+## B27-R8（2026-12-30，B27 第八轮；GAP-25/GL-11j 批 492：邪恶数/可恶数 4 O 级）
+- 报告 `b27-r8-evil-odious-opt-levels-2026-12-30.md`；探针 `b27r8/`（9 `.man` + README）；新 `miscompile_probes::b27_r8_evil_odious_opt_levels`（9 形：50/51/245/244/171/15/126/150/1；4 O 级，逐次 stderr 空）。
+- 可用：evil=popcount 偶、odious=popcount 奇（含 0）：0..100 中 evil 50 个、odious 51 个；0..1000 中 501/500；evil 和≤100=171、odious 和=15；≤1000：126 / 150（mod256）；7=111₂ popcount 3 → odious（1）。
+- 矩阵 JSON r563 + MD 批492；行数 129 不变；`miscompile_probes` 508→**509/509**；tests **2435**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~08:06）**：B25 success 40（R1–R40 全绿）；B26 success 29（R1–R29）；in_progress 11（R30–R40；windows-latest 多挂起）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B27 8/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B27-R9+）：批 493+；B27 40/40 后不停、自动开 B28 40 轮，之后每 40 轮自动续下一批。

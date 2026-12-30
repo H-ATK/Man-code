@@ -1,0 +1,76 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn pc8(x: i64) i64 {
+    let mut t: i64 = x
+    let mut c: i64 = 0i64
+    while t > 0i64 {
+        c = c + (t & 1i64)
+        t = t >> 1i64
+    }
+    return c
+}
+fn evil_run(n: i64, mode: i64, arg: i64) i64 {
+    if mode == 4i64 {
+        return pc8(arg) % 2i64
+    }
+    if mode == 0i64 {
+        let mut cnt: i64 = 0i64
+        let mut i: i64 = 0i64
+        while i <= n {
+            if pc8(i) % 2i64 == 0i64 {
+                cnt = cnt + 1i64
+            }
+            i = i + 1i64
+        }
+        return cnt % 256i64
+    }
+    if mode == 1i64 {
+        let mut cnt2: i64 = 0i64
+        let mut i2: i64 = 0i64
+        while i2 <= n {
+            if pc8(i2) % 2i64 == 1i64 {
+                cnt2 = cnt2 + 1i64
+            }
+            i2 = i2 + 1i64
+        }
+        return cnt2 % 256i64
+    }
+    if mode == 2i64 {
+        let mut s: i64 = 0i64
+        let mut i3: i64 = 0i64
+        while i3 <= n {
+            if pc8(i3) % 2i64 == 0i64 {
+                s = (s + i3) % 256i64
+            }
+            i3 = i3 + 1i64
+        }
+        return s
+    }
+    let mut s2: i64 = 0i64
+    let mut i4: i64 = 0i64
+    while i4 <= n {
+        if pc8(i4) % 2i64 == 1i64 {
+            s2 = (s2 + i4) % 256i64
+        }
+        i4 = i4 + 1i64
+    }
+    return s2
+}
+fn main() i64 {
+    let v1: i64 = evil_run(100i64, 0i64, 0i64)
+    let v2: i64 = evil_run(100i64, 1i64, 0i64)
+    let v3: i64 = evil_run(1000i64, 0i64, 0i64)
+    let v4: i64 = evil_run(1000i64, 1i64, 0i64)
+    let v5: i64 = evil_run(100i64, 2i64, 0i64)
+    let v6: i64 = evil_run(100i64, 3i64, 0i64)
+    let v7: i64 = evil_run(1000i64, 2i64, 0i64)
+    let v8: i64 = evil_run(1000i64, 3i64, 0i64)
+    let v9: i64 = evil_run(0i64, 4i64, 7i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v7
+}

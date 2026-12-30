@@ -19498,3 +19498,40 @@ fn b27_r7_armstrong_opt_levels() {
     }
     println!("B27_BATCH491_ARMSTRONG cases={} opt_levels=4", cases.len());
 }
+
+/// B27-R8（B27 第八轮；GAP-25/GL-11j 错编译检测体系化（批 492；邪恶数/可恶数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b27r8；exit code=返回值低 8 位）：
+/// T1→**50**；T2→**51**；T3→**245**；T4→**244**；T5→**171**；T6→**15**；T7→**126**；T8→**150**；T9→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B27 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b27_r8_evil_odious_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b27r8/T1_evil_100.man", 50),
+        ("b27r8/T2_odious_100.man", 51),
+        ("b27r8/T3_evil_1000.man", 245),
+        ("b27r8/T4_odious_1000.man", 244),
+        ("b27r8/T5_evil_sum_100.man", 171),
+        ("b27r8/T6_odious_sum_100.man", 15),
+        ("b27r8/T7_evil_sum_1000.man", 126),
+        ("b27r8/T8_odious_sum_1000.man", 150),
+        ("b27r8/T9_pc_7.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：邪恶数/可恶数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B27_BATCH492_EVIL_ODIOUS cases={} opt_levels=4",
+        cases.len()
+    );
+}
