@@ -12,7 +12,7 @@
 >
 > **▶ 接管（B29 R30；D473）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B29 30/40；tests 2537；miscompile 611/611；探针 350/3150；不称 clean。**
 >
-> **▶ B29 检查点：R10 全量 miscompile_probes 591 passed / 0 failed（1436.64s）；R20 601 passed / 0 failed（1394.34s）；B29 20/40；不称 clean。**
+> **▶ B29 检查点：R10 591/0（1436.64s）、R20 601/0（1394.34s）、R30 611/0（1427.81s）全量 miscompile_probes 全过；B29 30/40；不称 clean。**
 >
 > **▶ B28 40/40 收口（2026-12-30）：B28 R1–R40 完成（外部主线 D470）；tests 2507；miscompile 581/581；探针 320/2880；矩阵 r635；B28 clean 0/40；R10/R20/R30/R40 全量 checkpoint 全过（551/561/571/581）；不停，自动开 B29 R1。**
 >
