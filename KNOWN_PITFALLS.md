@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-863（B27-R11，GAP-25/GL-11j 批 495：乘性持久性 4 O 级；B27 11/40）
+- **报告** `docs/l9.5/b27-r11-multiplicative-persistence-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r11/`（9 `.man` + README）；新 `miscompile_probes::b27_r11_multiplicative_persistence_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→3；T2→4；T3→5；T4→6；T5→4；T6→5；T7→191；T8→93；T9→33。
+- **可用**：乘性持久性：39→3（39→27→14→4）、77→4（77→49→36→18→8）、679→5、6788→6；n≤100 中 max=4（77）；n≤1000 中 max=5（679）；Σmp(1..1000)=191 mod256；mp≥4 共 93 个；mp=1 共 33 个（≤100）。
+- **注意**：仅 n≤1000 的逐位乘法步数；不验证 11 步（277777788888899）以上记录；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r566` + MD `批 495`；行数 129 不变；`miscompile_probes` 511→**512/512**；tests 2437→**2438**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~12:15）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B27 clean 0/11（B24 clean 0/40）；不称 clean。
+- **B27 进度**：**B27 11/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r11/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r11-multiplicative-persistence-opt-levels-2026-12-30.md`、B27 台账 R11、P-863、21 §1099。
+
 ## P-862（B27-R10，GAP-25/GL-11j 批 494：科拉茨停时 4 O 级；B27 10/40）
 - **报告** `docs/l9.5/b27-r10-collatz-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r10/`（9 `.man` + README）；新 `miscompile_probes::b27_r10_collatz_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→111；T2→118；T3→178；T4→12；T5→178；T6→103；T7→150；T8→0；T9→9。
