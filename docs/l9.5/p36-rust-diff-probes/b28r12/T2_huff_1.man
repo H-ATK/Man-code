@@ -1,0 +1,164 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn huff_cost(id: i64) i64 {
+    let mut xs: [i64; 12] = [0i64; 12]
+    let mut m: i64 = 0i64
+    if id == 0i64 {
+        xs[0] = 1i64
+        xs[1] = 1i64
+        xs[2] = 2i64
+        xs[3] = 3i64
+        xs[4] = 5i64
+        xs[5] = 8i64
+        xs[6] = 13i64
+        xs[7] = 21i64
+        m = 8i64
+    } else {
+        if id == 1i64 {
+            xs[0] = 1i64
+            xs[1] = 2i64
+            xs[2] = 3i64
+            xs[3] = 4i64
+            xs[4] = 5i64
+            xs[5] = 6i64
+            xs[6] = 7i64
+            xs[7] = 8i64
+            m = 8i64
+        } else {
+            if id == 2i64 {
+                xs[0] = 1i64
+                xs[1] = 1i64
+                xs[2] = 1i64
+                xs[3] = 1i64
+                xs[4] = 1i64
+                xs[5] = 1i64
+                xs[6] = 1i64
+                xs[7] = 1i64
+                m = 8i64
+            } else {
+                if id == 3i64 {
+                    xs[0] = 2i64
+                    xs[1] = 3i64
+                    xs[2] = 5i64
+                    xs[3] = 7i64
+                    xs[4] = 11i64
+                    xs[5] = 13i64
+                    xs[6] = 17i64
+                    xs[7] = 19i64
+                    m = 8i64
+                } else {
+                    if id == 4i64 {
+                        xs[0] = 5i64
+                        xs[1] = 9i64
+                        xs[2] = 12i64
+                        xs[3] = 13i64
+                        xs[4] = 16i64
+                        xs[5] = 45i64
+                        m = 6i64
+                    } else {
+                        if id == 5i64 {
+                            xs[0] = 1i64
+                            xs[1] = 2i64
+                            xs[2] = 4i64
+                            xs[3] = 8i64
+                            xs[4] = 16i64
+                            xs[5] = 32i64
+                            xs[6] = 64i64
+                            m = 7i64
+                        } else {
+                            if id == 6i64 {
+                                xs[0] = 3i64
+                                xs[1] = 3i64
+                                xs[2] = 3i64
+                                xs[3] = 3i64
+                                xs[4] = 3i64
+                                xs[5] = 3i64
+                                xs[6] = 3i64
+                                xs[7] = 3i64
+                                xs[8] = 3i64
+                                xs[9] = 3i64
+                                m = 10i64
+                            } else {
+                                if id == 7i64 {
+                                    xs[0] = 1i64
+                                    xs[1] = 2i64
+                                    xs[2] = 3i64
+                                    xs[3] = 4i64
+                                    xs[4] = 5i64
+                                    xs[5] = 6i64
+                                    xs[6] = 7i64
+                                    xs[7] = 8i64
+                                    xs[8] = 9i64
+                                    xs[9] = 10i64
+                                    m = 10i64
+                                } else {
+                                    xs[0] = 1i64
+                                    xs[1] = 1i64
+                                    xs[2] = 2i64
+                                    xs[3] = 3i64
+                                    xs[4] = 5i64
+                                    xs[5] = 8i64
+                                    xs[6] = 13i64
+                                    xs[7] = 21i64
+                                    xs[8] = 34i64
+                                    m = 9i64
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let mut cost: i64 = 0i64
+    while m > 1i64 {
+        let mut i1: i64 = 0i64
+        let mut i2: i64 = 1i64
+        if xs[1] < xs[0] {
+            i1 = 1i64
+            i2 = 0i64
+        }
+        let mut k: i64 = 2i64
+        while k < m {
+            if xs[k] < xs[i1] {
+                i2 = i1
+                i1 = k
+            } else {
+                if xs[k] < xs[i2] {
+                    i2 = k
+                }
+            }
+            k = k + 1i64
+        }
+        let s: i64 = xs[i1] + xs[i2]
+        cost = cost + s
+        if i1 == m - 1i64 {
+            xs[i2] = s
+        } else {
+            xs[i1] = s
+            if i2 != m - 1i64 {
+                xs[i2] = xs[m - 1i64]
+            }
+        }
+        m = m - 1i64
+    }
+    return cost % 256i64
+}
+fn main() i64 {
+    let v1: i64 = huff_cost(0i64)
+    let v2: i64 = huff_cost(1i64)
+    let v3: i64 = huff_cost(2i64)
+    let v4: i64 = huff_cost(3i64)
+    let v5: i64 = huff_cost(4i64)
+    let v6: i64 = huff_cost(5i64)
+    let v7: i64 = huff_cost(6i64)
+    let v8: i64 = huff_cost(7i64)
+    let v9: i64 = huff_cost(8i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v2
+}

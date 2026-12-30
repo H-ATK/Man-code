@@ -21066,3 +21066,37 @@ fn b28_r11_base3_palindromes_opt_levels() {
     }
     println!("B28_BATCH535_BASE3_PAL cases={} opt_levels=4", cases.len());
 }
+
+/// B28-R12（B28 第十二轮；GAP-25/GL-11j 错编译检测体系化（批 536；哈夫曼编码 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b28r12；exit code=返回值低 8 位）：
+/// T1→**132**；T2→**102**；T3→**24**；T4→**210**；T5→**224**；T6→**246**；T7→**102**；T8→**173**；T9→**220**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B28 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b28_r12_huffman_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b28r12/T1_huff_0.man", 132),
+        ("b28r12/T2_huff_1.man", 102),
+        ("b28r12/T3_huff_2.man", 24),
+        ("b28r12/T4_huff_3.man", 210),
+        ("b28r12/T5_huff_4.man", 224),
+        ("b28r12/T6_huff_5.man", 246),
+        ("b28r12/T7_huff_6.man", 102),
+        ("b28r12/T8_huff_7.man", 173),
+        ("b28r12/T9_huff_8.man", 220),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：哈夫曼编码代价运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B28_BATCH536_HUFFMAN cases={} opt_levels=4", cases.len());
+}
