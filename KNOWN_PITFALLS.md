@@ -1611,6 +1611,7 @@
 - **矩阵**：JSON `summary.r595` + MD `批 524`；行数 129 不变；`miscompile_probes` 540→**541/541**；tests 2466→**2467**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
 - **CI 查询（~14:50）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 30 run：success 19（R1、R2、R4–R20）；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；in_progress 9（R21–R29；windows-latest 挂起，其他 3 job success）；queued 1（R30）；B27 未全绿（全量门未跑）→ 不称 clean。
 - **门**：锁旧未回收 → 全量门未跑；B27 clean 0/40（B24 clean 0/40）；不称 clean。
+- **R40 全量 checkpoint**：`cargo test -p lanc --test miscompile_probes`（默认并行）→ **541 passed / 0 failed**（1722.94s）；R10/R20/R30/R40 检查点（按里程碑）。
 - **B27 进度**：**B27 40/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r40/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r40-isqrt-sums-opt-levels-2026-12-30.md`、B27 台账 R40、P-892、21 §1128。
 

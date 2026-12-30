@@ -380,7 +380,8 @@
 - 矩阵 JSON r595 + MD 批524；行数 129 不变；`miscompile_probes` 540→**541/541**；tests **2467**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
 - **CI 查询（~14:50）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 30 run：success 19（R1、R2、R4–R20）；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；in_progress 9（R21–R29；windows-latest 挂起，其他 3 job success）；queued 1（R30）；B27 未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B27 40/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
-- 下一步（B27-R41+）：批 525+；B27 40/40 后不停、自动开 B28 40 轮，之后每 40 轮自动续下一批。
+- **全量 checkpoint（R40）**：`cargo test -p lanc --test miscompile_probes`（默认并行）→ **541 passed / 0 failed**（1722.94s）；B27 40/40。
+- 下一步（B28-R1+）：批 525+；B27 40/40 后不停、自动开 B28 40 轮，之后每 40 轮自动续下一批。
 - **B27 收口轮**：R40（批 524）为 B27 第 40 轮；B27 = 40/40（R1–R40；R1–R10 b25-takeover；R11–R40 外部主线 D470）；终稿 `b27-final-2026-12-30.md`；R10 511/0、R20 521/0、R30 531/0 已跑，R40 全量 checkpoint 见报告；不停，下一步自动开 B28 R1（批 525；矩阵 r596）。
 
 ## B27 收口（2026-12-30；B27 40/40；R1–R10 b25-takeover；R11–R40 外部主线 D470）
