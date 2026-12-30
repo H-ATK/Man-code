@@ -8,13 +8,11 @@
 >
 > **▶ 接管（B31 R10；D473）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B31 10/40；tests 2597；miscompile 671/671；探针 410/3690；不称 clean。**
 >
+> **▶ B31 R10 检查点（2026-12-31）：全量 `miscompile_probes` 671 passed / 0 failed（1581.16s）；B31 10/40；不称 clean。**
+>
 > **▶ B30 40/40 收口（2026-12-31）：B30 R1–R40 完成（b29-takeover，D473）；tests 2587；miscompile 661/661；探针 400/3600；矩阵 r715；B30 clean 0/40；R10/R20/R30/R40 全量 checkpoint 全过（631/641/651/661）；不停，自动开 B31 R1。**
 >
-> **▶ B30 R40 检查点（2026-12-31）：全量 `miscompile_probes` 661 passed / 0 failed（1548.39s）；B30 40/40；不称 clean。**
->
 > **▶ B29 40/40 收口（2026-12-31）：B29 R1–R40 完成（b29-takeover，D473）；tests 2547；miscompile 621/621；探针 360/3240；矩阵 r675；B29 clean 0/40；R10/R20/R30/R40 全量 checkpoint 全过（591/601/611/621）；不停，自动开 B30 R1。**
->
-> **▶ B29 R40 检查点（2026-12-31）：全量 `miscompile_probes` 621 passed / 0 failed（1475.28s）；B29 40/40；不称 clean。**
 >
 > **▶ B28 40/40 收口（2026-12-30）：B28 R1–R40 完成（外部主线 D470）；tests 2507；miscompile 581/581；探针 320/2880；矩阵 r635；B28 clean 0/40；R10/R20/R30/R40 全量 checkpoint 全过（551/561/571/581）；不停，自动开 B29 R1。**
 >

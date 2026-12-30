@@ -224,7 +224,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R"
   },
-  "state": "▶ B31 10/40（R10 自守数计数（≤N））；tests 2597；miscompile 671/671；探针 410/3690；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/10；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B31 10/40（R10 自守数计数（≤N））；tests 2597；miscompile 671/671；探针 410/3690；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/10；R10 全量 checkpoint 671/671；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "active": true,
     "id": "schedule-978e989a-e129-46db-be9f-3d5eb178188c",
@@ -373,7 +373,7 @@
   },
   "ledger_b30": "docs/l9.5/mainline-40-rounds-2026-12-31-b30.md",
   "b31": {
-    "state": "ACTIVE 10/40 by b29-takeover; R10 b654 automorphic numbers up to N; tests 2597; miscompile 671/671; probes 410 dirs/3690; matrix r725",
+    "state": "ACTIVE 10/40 by b29-takeover; R10 b654 automorphic numbers up to N; tests 2597; miscompile 671/671; probes 410 dirs/3690; matrix r725; R10 full checkpoint 671/671",
     "rounds_done": 10,
     "rounds_total": 40,
     "owner": "b29-takeover"
