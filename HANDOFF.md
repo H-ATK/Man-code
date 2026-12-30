@@ -37,7 +37,7 @@
 ## 当前阶段
 - **停点/续点**：B29 10/40（R10 批 574 过剩数/亏数/完全数计数 4 O 级）；HEAD 本 R10 提交。
 - 最新：R10 → `b29-r10-abundant-deficient-perfect-counts-opt-levels-2026-12-31.md`；`miscompile_probes` 591/591；tests 2517；探针 330 目录/2970 `.man`；矩阵 r645/批 574；evidence 131/2521/6/2515/2517。
-- **checkpoint**：B28 R40 全量 `miscompile_probes` 581 passed / 0 failed（1511.86s）；B28 40/40。
+- **checkpoint**：B29 R10 全量 `miscompile_probes` 591 passed / 0 failed（1436.64s）；B29 10/40。
 - **未做**：B29 R11–R40；B30 R1–R40（自动续）；全量门（锁旧）。
 - **B28 收口**：B28 40/40（R1–R40；批 525–564；矩阵 r596–r635）；终稿 `docs/l9.5/b28-final-2026-12-30.md`；R10 551/0、R20 561/0、R30 571/0、R40 581/0 全量 checkpoint 全过；R1–R40 外部主线（D470）。
 - **历史**：B27 40/40 收口 `5022c177`；B26 40/40 收口 `4f5e452c`；B25 40/40 收口 `b7673852`；B24 40/40 收口 `17a52a76`（终稿 `b24-final-2026-12-30.md`）；B23 40/40 `a57d379b`；B22 40/40 `6303063d`；B21 40/40 `a4bbe524`；B20 40/40 `c933bed3`；B19 40/40 `910f778f`；B18 40/40 `4e70c0ec`；B17 40/40 `cfc68bc3`。
