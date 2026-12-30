@@ -21276,3 +21276,37 @@ fn b28_r17_digit_sum_primes_opt_levels() {
     }
     println!("B28_BATCH541_DSP cases={} opt_levels=4", cases.len());
 }
+
+/// B28-R18（B28 第十八轮；GAP-25/GL-11j 错编译检测体系化（批 542；lcm(1..n) mod 256 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b28r18；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**6**；T3→**60**；T4→**164**；T5→**216**；T6→**240**；T7→**176**；T8→**96**；T9→**192**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B28 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b28_r18_lcm_range_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b28r18/T1_n_1.man", 1),
+        ("b28r18/T2_n_3.man", 6),
+        ("b28r18/T3_n_5.man", 60),
+        ("b28r18/T4_n_7.man", 164),
+        ("b28r18/T5_n_10.man", 216),
+        ("b28r18/T6_n_20.man", 240),
+        ("b28r18/T7_n_30.man", 176),
+        ("b28r18/T8_n_50.man", 96),
+        ("b28r18/T9_n_100.man", 192),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：lcm(1..n) mod 256 运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B28_BATCH542_LCM cases={} opt_levels=4", cases.len());
+}
