@@ -1,0 +1,60 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn dsum(n: i64) i64 {
+    let mut t: i64 = n
+    let mut s: i64 = 0i64
+    while t > 0i64 {
+        s = s + t % 10i64
+        t = t / 10i64
+    }
+    return s
+}
+fn is_prime(x: i64) i64 {
+    if x < 2i64 {
+        return 0i64
+    }
+    if x % 2i64 == 0i64 {
+        if x == 2i64 {
+            return 1i64
+        }
+        return 0i64
+    }
+    let mut i: i64 = 3i64
+    while i * i <= x {
+        if x % i == 0i64 {
+            return 0i64
+        }
+        i = i + 2i64
+    }
+    return 1i64
+}
+fn count_comp_ds(N: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= N {
+        let s: i64 = dsum(n)
+        if s > 1i64 && is_prime(s) == 0i64 {
+            c = c + 1i64
+        }
+        n = n + 1i64
+    }
+    return c % 256i64
+}
+fn main() i64 {
+    let v1: i64 = count_comp_ds(20i64)
+    let v2: i64 = count_comp_ds(50i64)
+    let v3: i64 = count_comp_ds(100i64)
+    let v4: i64 = count_comp_ds(200i64)
+    let v5: i64 = count_comp_ds(500i64)
+    let v6: i64 = count_comp_ds(1000i64)
+    let v7: i64 = count_comp_ds(2000i64)
+    let v8: i64 = count_comp_ds(5000i64)
+    let v9: i64 = count_comp_ds(10000i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v6
+}

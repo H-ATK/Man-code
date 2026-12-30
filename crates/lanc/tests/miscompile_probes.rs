@@ -24182,3 +24182,40 @@ fn b30_r17_coprime_pairs_opt_levels() {
         cases.len()
     );
 }
+
+/// B30-R18（B30 第十八轮；GAP-25/GL-11j 错编译检测体系化（批 622；数位和是合数的数计数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b30r18；exit code=返回值低 8 位）：
+/// T1→**9**；T2→**26**；T3→**60**；T4→**122**；T5→**60**；T6→**144**；T7→**42**；T8→**53**；T9→**73**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B30 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b30_r18_composite_digit_sum_counts_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b30r18/T1_n_20.man", 9),
+        ("b30r18/T2_n_50.man", 26),
+        ("b30r18/T3_n_100.man", 60),
+        ("b30r18/T4_n_200.man", 122),
+        ("b30r18/T5_n_500.man", 60),
+        ("b30r18/T6_n_1000.man", 144),
+        ("b30r18/T7_n_2000.man", 42),
+        ("b30r18/T8_n_5000.man", 53),
+        ("b30r18/T9_n_10000.man", 73),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：数位和是合数的数计数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B30_BATCH622_COMPOSITE_DIGIT_SUM cases={} opt_levels=4",
+        cases.len()
+    );
+}
