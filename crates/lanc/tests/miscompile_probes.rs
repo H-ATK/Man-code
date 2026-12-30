@@ -22412,3 +22412,40 @@ fn b29_r9_sum_of_totients_opt_levels() {
         cases.len()
     );
 }
+
+/// B29-R10（B29 第十轮；GAP-25/GL-11j 错编译检测体系化（批 574；过剩数/亏数/完全数计数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b29r10；exit code=返回值低 8 位）：
+/// T1→**22**；T2→**69**；T3→**121**；T4→**246**；T5→**76**；T6→**120**；T7→**239**；T8→**2**；T9→**3**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B29 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b29_r10_abundant_deficient_perfect_counts_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b29r10/T1_ab_100.man", 22),
+        ("b29r10/T2_ab_300.man", 69),
+        ("b29r10/T3_ab_500.man", 121),
+        ("b29r10/T4_ab_1000.man", 246),
+        ("b29r10/T5_def_100.man", 76),
+        ("b29r10/T6_def_500.man", 120),
+        ("b29r10/T7_def_1000.man", 239),
+        ("b29r10/T8_perf_100.man", 2),
+        ("b29r10/T9_perf_1000.man", 3),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：过剩数/亏数/完全数计数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B29_BATCH574_ABUNDANT_DEFICIENT_PERFECT cases={} opt_levels=4",
+        cases.len()
+    );
+}
