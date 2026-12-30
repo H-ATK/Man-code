@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-871（B27-R19，GAP-25/GL-11j 批 503：素数计数 π(n) 4 O 级；B27 19/40）
+- **报告** `docs/l9.5/b27-r19-prime-counting-pi-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r19/`（9 `.man` + README）；新 `miscompile_probes::b27_r19_prime_counting_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→4；T2→25；T3→168；T4→205；T5→13；T6→120；T7→36；T8→95；T9→204。
+- **可用**：素数计数 π(n)：π(10)=4、π(100)=25、π(1000)=168、π(10000)=1229→205、π(50000)=5133→13、π(100000)=9592→120；Σp≤100=1060→36、Σp≤1000=76127→95、Σp≤10000→204。
+- **注意**：仅 n≤100000 试除计数（未用筛表）；不证明素数定理/未测更大 n；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r574` + MD `批 503`；行数 129 不变；`miscompile_probes` 519→**520/520**；tests 2445→**2446**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~12:15）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B27 clean 0/19（B24 clean 0/40）；不称 clean。
+- **B27 进度**：**B27 19/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r19/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r19-prime-counting-pi-opt-levels-2026-12-30.md`、B27 台账 R19、P-871、21 §1107。
+
 ## P-870（B27-R18，GAP-25/GL-11j 批 502：勒让德 v_p(n!) 4 O 级；B27 18/40）
 - **报告** `docs/l9.5/b27-r18-legendre-vp-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r18/`（9 `.man` + README）；新 `miscompile_probes::b27_r18_legendre_vp_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→8；T2→4；T3→97；T4→24；T5→226；T6→242；T7→249；T8→164；T9→113。
