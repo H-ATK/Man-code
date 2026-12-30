@@ -20140,3 +20140,37 @@ fn b27_r25_double_base_palindromes_opt_levels() {
         cases.len()
     );
 }
+
+/// B27-R26（B27 第二十六轮；GAP-25/GL-11j 错编译检测体系化（批 510；无零数字 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b27r26；exit code=返回值低 8 位）：
+/// T1→**9**；T2→**45**；T3→**90**；T4→**148**；T5→**51**；T6→**7**；T7→**212**；T8→**154**；T9→**125**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B27 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b27_r26_zeroless_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b27r26/T1_cnt_10.man", 9),
+        ("b27r26/T2_sum_10.man", 45),
+        ("b27r26/T3_cnt_100.man", 90),
+        ("b27r26/T4_sum_100.man", 148),
+        ("b27r26/T5_cnt_1000_mod256.man", 51),
+        ("b27r26/T6_sum_1000.man", 7),
+        ("b27r26/T7_cnt_10000_mod256.man", 212),
+        ("b27r26/T8_sum_10000.man", 154),
+        ("b27r26/T9_cnt_100000_mod256.man", 125),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：无零数字运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B27_BATCH510_ZEROLESS cases={} opt_levels=4", cases.len());
+}
