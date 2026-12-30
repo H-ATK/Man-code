@@ -1,8 +1,8 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-31T00:02:00+08:00",
-  "tests": 2507,
-  "commit": "B28-R40（GL-11j 批 564 2 的幂的数字和 4 O；miscompile 581/581；tests 2507；B28 40/40；见 git log）",
+  "updated_at": "2026-12-31T00:08:19+08:00",
+  "tests": 2508,
+  "commit": "B29-R1（GL-11j 批 565 八面体数 4 O；miscompile 582/582；tests 2508；B29 1/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -50,25 +50,8 @@
     "state": "ARCHIVED 29/40（R30–R40 未跑）；P32 R22–R29 归档；D234"
   },
   "b9": {
-    "rounds_done": 40,
-    "rounds_committed": 40,
-    "rounds_total": 40,
-    "state": "B9 40/40 closed; clean 36/40; P36a clean/P36b NOT clean/P36c clean/P36",
-    "r39": {
-      "commit": "da7e29f5",
-      "report": "b9-r39-fna-fnb-alias-chain-2026-12-27.md",
-      "status": "FnA/FnB fixed R39; R39 not clean",
-      "backfill": "da7e29f5"
-    },
-    "fn_open_a43": "D344：R38 残留 FN（FnA/FnB；真实运行时别名）；R39 修复；FN-OPEN 0（待 verify）",
-    "r40": {
-      "commit": "545d8bff",
-      "backfill": "51cf74d2",
-      "hash_fix": "5ab25f26",
-      "status": "B9 40/40 closed; not clean (CI billing D321); P36c not clean; R40 gate 765s/1904 PASS (R39 tree); verify d2f5814e complete",
-      "report": "b9-r40-p36-final-2026-12-27.md"
-    },
-    "clean": "36/40 (R1-R32, R37-R40); not clean 4/40 (R33-R36); P36a clean; P36b not clean; P36c clean; P36 not clean; clean 40/40 not established"
+    "state": "B9 40/40 closed; clean 36/40 (R1-R32,R37-R40; P36a/P36c clean; P36b/P36 not clean)",
+    "final": "b9-r40-p36-final-2026-12-27.md"
   },
   "repo_mirror": {
     "provider": "Gitee",
@@ -140,76 +123,13 @@
     "verification": "ManTerm/manterm/ManShell/mansh/mterm had 0 prior hits at D310"
   },
   "p36_plan": "P36 波次（D320）：P36a=R31–R32；P36b=R33–R36；P36c=R37–R40（历史）",
-  "editor_scope": {
-    "decision": "D326",
-    "initial_modes": [
-      "embedded",
-      "driver",
-      "library"
-    ],
-    "deferred_modes": [
-      "ISO",
-      "application"
-    ],
-    "project_center": true,
-    "five_mode_design": "retained; deferred not deleted/optional",
-    "language": "Gate-L unchanged; complete all current design",
-    "editor_start": "after Gate-L; no editor/UI code now",
-    "doc": "docs/l9.5/editor-scope-and-function-locator-bar-2026-12-27.md",
-    "open": "Gate-E/E0-E5 relation to three-mode initial scope to clarify before Gate-E; 1.0 not automatically reduced"
-  },
+  "editor_scope": "D326: initial modes embedded/driver/library + project center; ISO/application deferred (design retained); no editor code now; Gate-L unchanged",
   "function_locator_bar": {
     "status": "D331+D334+D336+D338 final; current fn demo confirmed; not implemented/frozen; details in 设计文档/19 + git (manifest trimmed for <=30KB limit)"
   },
   "p36b_review": "历史：P36b 复核记录见 docs/l9.5/independent-review-p36b-*",
-  "editor_file_associations": {
-    "decision": "D341+D343",
-    "requirement": "installer registers .man/.mas etc.; custom file icons; double-click opens file in editor",
-    "existing_design": "editor 16 §3.3.3 (.man ManIDE.Source/MIME; .mans ManIDE.Library/MIME; mans.toml optional no .toml hijack; per-user; uninstall restore; SHChangeNotify); 07 §3.8.3 icons; 02 installer registration; not implemented",
-    "mas": "D343: .mas is typo for .mans; no .mas format/association; first associations .man + .mans",
-    "formats": {
-      "implemented": [
-        ".man",
-        ".mans",
-        "mans.toml",
-        "mans.lock"
-      ],
-      "planned": [
-        ".manpkg",
-        ".pck",
-        ".gm",
-        "ISO/images/firmware (extensions not frozen)",
-        "project.toml (editor mode lock)",
-        ".mantheme",
-        ".manide/run.json"
-      ],
-      "build_artifacts": [
-        ".s",
-        ".ll",
-        ".exe",
-        ".elf",
-        ".o"
-      ],
-      "not_language": [
-        ".md"
-      ]
-    },
-    "proposed_associations": "first .man+.mans (+.mas if confirmed); toml optional no steal; .manpkg package inspector after D98; .gm/.pck launch/inspect not text; .mantheme after U2",
-    "pending": [
-      ".mas clarification (typo .mans vs new assembly format)",
-      "association scope/icons/double-click defaults"
-    ],
-    "doc": "docs/l9.5/editor-file-associations-formats-2026-12-27.md",
-    "icons": "D343: ALL associated file types use ONE unified editor icon (provisional/placeholder; final icon pending user); installer DefaultIcon/Linux Icon=; old per-type icons not used for file icons; project tree default unified",
-    "first_scope": ".man + .mans; toml optional no steal; .manpkg/.gm/.pck/.mantheme after implemented; ISO/firmware/executables not editor text associations"
-  },
-  "verify_r37": {
-    "commit": "014574e8",
-    "r37_fn2": "14 probes x R35/R37=28/28; R35 allow->R37 reject 6; alias closed; legal 6/6; reject 2/2; A40 conservative FP; zero regression 2096; borrow 166; R-12; real_bench",
-    "fn_status": "FN families A26 R34/A29 R35/FN-2 R37 fixed; FN-OPEN 0 (pending R40/P36 final verify)",
-    "r37": "not clean (P36c wave/CI; R40)",
-    "r38": "WIP (check.rs + borrow_soundness)"
-  },
+  "editor_file_associations": "D341+D343: .man/.mans associations, unified icon, toml optional; details in 19/git (manifest trimmed for <=30KB)",
+  "verify_r37": "R34/R35/R37 FN fixed (A26/A29/FN-2); FN-OPEN 0; details in 19",
   "p36_final": "历史：P36 终稿 9b03b5a3 + verify d2f5814e（见 19/台账）",
   "repo_visibility": {
     "Man-code": "PUBLIC (permanent, D353; user decided not to revert to private); other repos unchanged (only dsh-usage + fork awesome-dsh-plugin public); Gitee unchanged",
@@ -218,11 +138,8 @@
   },
   "b10": {
     "rounds_done": 28,
-    "rounds_committed": 28,
     "rounds_total": 40,
-    "current_round": 28,
-    "state": "B10 停在 28/40（用户 21:1x 重开 B11；B10 保留、不续 R29+；非 B9）",
-    "ci_backfill": "R1–R19、R21 4/4 success；R20 docs-only [skip ci]；R22–R27 全部 4/4 success；R28 待（暂停不跟查）；241cd7dd（非主线）failure"
+    "state": "B10 停 28/40（保留）"
   },
   "ci_status": "D321 账单阻塞（R32–R40 未 clean）→ D352 用户选 B 临时公开 → D353 保持 public；D354：R32/R36/R40 均 4/4 success；D355 clean 36/40（P36a/P36c clean、P36b/P36 不 clean）；B10-R1 run 52088269927 4/4 success；B10-R2 runs 52090083299/52090107261 排队/进行中",
   "p36": "P36 已收口（见 B9 台账/19）",
@@ -232,30 +149,17 @@
   },
   "gate_l_other": {
     "plan": "docs/l9.5/gate-l-other-key-blocks-fast-order-2026-12-27.md",
-    "verify_matrix": "734bc9e1 (36 items)",
     "p0": "GAP-03/07/25 OPEN",
-    "gl04": "GL-04c partial/GL-04d/GL-04b/e/f/GL-08 incomplete",
-    "gl11": "GL-11a-k incomplete; GL-11d env blocked/partial",
-    "gl09_10": "PARTIAL/GAP",
-    "gl01": "CI/Linux full evidenced; install partial; clean VM needs user",
-    "uefi": "no EFI stub; QEMU-UEFI not executable; physical ENV_BLOCKED",
-    "next": "B10 R2+: GAP-03 -> GAP-07/GL-04d -> GAP-25/GL-11j -> GL-04c; then GL-04a/b/e/f -> GL-08 -> GL-11; evidence parallel; clean VM/UEFI/real hw/external audit pending user",
-    "independent_matrix": "b553ead0; NOT_PASSED; 0 signable; core-first confirmed"
+    "gl04": "GL-04c partial; GL-04a/b/d/e/f/GL-08 incomplete",
+    "gl11": "GL-11a-k incomplete",
+    "next": "details in 19/git"
   },
   "pending_user": "human external auditor arrangement; clean-VM Windows UAC/window; physical UEFI hardware (optional); GL-10 release/rollback policy separate; COMMON-01 external users; clean VM Linux may need UAC/window",
   "gl07": "CLOSED (Lead D385; task-142 02e10a7c record landed) F1-limited: BI generation (03 §5->18 §7 BI-INDEX+JSON) + attrs/CLI/diagnostics/keywords read-only + CI; evidence R-03/R-04/A57 verified; fresh 0/0/5; BI 0/0/2; VerifyDrift 0; post-R-04 CI 52104731344 4/4; residual external audit pending/9 planned/83 source-only/BI only/VerifyDrift not CI/A57 bounded/IR-83 OPEN; GL-05/06 remain 0/2 (1/3); Gate-L NOT_PASSED; 1.0 not complete",
   "billing_incident": "2026-12-27 用户报 $300+；Man-code 12 月 2,500 runs（抽样 800：678 success/均 13.6m；4 jobs）；他仓 0；token 无 billing；疑私仓期高频 docs/state 触发全量 CI 超额；Lead 责任；详见 docs/l9.5/github-actions-usage-incident-2026-12-27.md；金额以用户 Billing 为准",
   "ci_governance": "pending user: cancel queued docs/state-only CI; paths-ignore for status/AGENTS/HANDOFF/19/docs/l9.5; batch commits; monitor minutes/queue; no private CI without limit; public free",
   "cost_governance": "D365: docs/state-only commits use [skip ci] or batch; code/fix commits always full CI; B10 single push per round; public repo standard runners free; cancel queued docs CI/paths-ignore still pending user; historical billing user/Support",
-  "billing_screenshot": "Usage page: Dec total usage curve ~$330; rows 12/12-12/14 total $1.73/$1.27/$1.36 but billed amount $0.00; need user check 账单金额/invoices/payment history; if invoice $300+ -> Support adjustment; if billed low -> do not pay yet; no Lead billing access",
-  "cost_approval_rule": {
-    "decision": "D367 (user 2026-12-27 18:41)",
-    "rule": "Any potentially billable action requires advance notice to user + explicit approval: private repo Actions/paid runners/Windows 2x/larger runners, private storage/LFS/Packages, Codespaces, Copilot/AI credits, cloud VM/API, third-party paid services, purchases/subscriptions/upgrades, adding payment methods/cards/top-ups",
-    "report": "what, platform/product, free quota/public, estimated usage/cost, hard cap/budget, free alternative, consequence of not doing",
-    "default": "free path: Man-code public standard runners; local gates/VM; no payment method; keep $0 budgets; docs/state [skip ci]; B10 single push",
-    "current": "no payment method; 5 budgets $0 and usage blocked; included usage $319.75 >= metered $319.63; Next payment due = -; no debt; no payment/binding; other private repos 0 runs",
-    "enforcement": "Lead/mainline/verify/independent/docs/repair; violation = process redline"
-  },
+  "cost_approval_rule": "D367: any potentially billable action requires advance notice + explicit approval (private/paid runners, cloud, paid services, purchases, payment methods); default free path: Man-code public standard runners + local + no payment method + $0 budgets; docs/state-only [skip ci]; code/fix never skip; current: no paid/no debt",
   "gl05_06_07": {
     "status": "1/3 CLOSED (GL-07 only); GL-05/06 open 0/2",
     "gl05": "not closed: clean VM/real hardware/P0 GAP-03/07/25/GL-04/08/11",
@@ -264,45 +168,21 @@
   },
   "b11": {
     "rounds_done": 6,
-    "rounds_committed": 6,
     "rounds_total": 40,
-    "current_round": 6,
-    "state": "B11 停 6/40（保留；非 B9）"
+    "state": "B11 停 6/40（保留）"
   },
   "b12": {
     "rounds_done": 1,
-    "rounds_committed": 1,
     "rounds_total": 40,
-    "current_round": 1,
-    "state": "B12 停 1/40（保留；非 B9）"
+    "state": "B12 停 1/40（保留）"
   },
   "b13": {
-    "rounds_done": 40,
-    "rounds_total": 40,
-    "current_round": 40,
-    "final_commit": "5697b1ba",
-    "state": "B13 40/40 自停（5697b1ba；clean 0/40；终稿门 PASS 仅终稿证据；见 b13-final）",
-    "clean": "0/40 (final-head gate PASS is final-gate evidence only; not retroactive clean)",
-    "ci": "R1-R36 product rounds 32/32 success (R9/R35 via att2; R35 att1 Windows infra failure retained; R9 att1 P-18 candidate retained); R3/R7/R11/R20/R37-R40 docs-only skip",
+    "state": "B13 40/40 自停（5697b1ba；clean 0/40；终稿门仅终稿证据）",
+    "final": "b13-final-2026-12-27.md",
     "counts": {
       "tests": 1963,
       "miscompile": 56,
-      "probes": 31,
-      "matrix": 129,
-      "borrow": 179
-    },
-    "final_gate": {
-      "commit": "770cf09d",
-      "head_tested": "265f0e83",
-      "code_tree": "5697b1ba",
-      "result": "PASS",
-      "exit": 0,
-      "seconds": 901,
-      "contract_all": "0 fail/1 warn binary_stale/5 info",
-      "contract_bi": "0/0/2",
-      "manual_qemu": "8/8",
-      "h1_fuzz": "1/1",
-      "warn": "binary_stale: lanc 22:31:40 older than tests source 23:59:32; tests-only not rebuilt; not contract drift"
+      "matrix": 129
     }
   },
   "overnight": {
@@ -316,21 +196,18 @@
   "gl04c_design_review": "D392: M1 conditional; v2 task-152; spikes 3; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6; once_is_done/spin_try_lock M2; R7 docs; no closure",
   "gl04c_spec_v2": "D393 task-152 eefb0cbb accepted; M1 spec v2; 3 spikes prerequisite; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6 mandatory; once_is_done/spin_try_lock M2; R7 docs complete; task-147 ready but after B13 current sequence; GL-04c not closed",
   "efi_feasibility": "app-level UEFI boot already exists (tier2_uefi_boots_in_ovmf/tier2_uefi_pe_link); missing kernel loader stub; thin EFI loader S0-S3 candidate; risks 0x200000/identity map/ExitBootServices; not implemented; task-122 pending; physical UEFI ENV/user; no Gate/UEFI completion claim",
-  "evidence_counts": "B28-R40 aligned; totals 131/2511/6/2505/2507 (131 bins); snapshot docs/l9.5/evidence-counts.json",
+  "evidence_counts": "B29-R1 aligned; totals 131/2512/6/2506/2508 (131 bins); snapshot docs/l9.5/evidence-counts.json",
   "gl01_glibc": "D412: Rocky 10.3 current bundle clean VM strict air-gap 62/0/3 PASS (task-168 092760f3; full toolchain pass; doctor 0/0; LLVM found; tar/rpm/D180/rollback; --run ENV crt/gcc; deb untested). Ubuntu 24.04 pass, Fedora 43 pass, Rocky 10.3 pass; Rocky 9.9 overall fail 52/10/3 (glibc 2.34 lacks GLIBC_2.38; lanc/install/rpm/rollback run). lanc=musl static-pie no glibc; full toolchain min glibc >=2.38. Old F-04 33/0/1 kept; current Rocky10 evidence=task-168. D398 minimum-glibc boundary still pending user; not close GL-01/GL-10/Gate-L; no clean; no release",
   "goal": "goal-af1efcc3-b290-45b9-9a58-764f8f148ad8 paused/disarmed rev2 (user: do not watch every round; wait until B17 ends then dispatch new AI); handoff brief ready",
   "b14": {
-    "state": "B14 40/40 收口（tests 1992；miscompile 68/68；矩阵 129；M1 非竞争切片 SL/OC 全条已落；cl",
     "rounds_done": 40,
     "rounds_total": 40,
-    "rounds_committed": 40,
-    "current_round": 40,
-    "report": "docs/l9.5/b14-final-2026-12-29.md",
-    "bi_block_sha256": "58cd568f9d7941095e5550511c79bbdb0454f3003c2e8bc159e159f5a3cf5194"
+    "state": "B14 40/40 收口",
+    "report": "docs/l9.5/b14-final-2026-12-29.md"
   },
   "resumed": "2026-12-28T11:54 user: mainline runs mainline; Lead parallel tasks 170/171/172; no paid",
   "m1_readiness": "S1-S3 conditional pass -> task-147 M1 implementation may start (not proof/acceptance/safety); S1 HIR FnRef; S2 builtin generic/const init/Sync/zero-init+state gate; S3 acq_rel cmpxchg/acquire load/release store/lock cmpxchg retained; payload must atomic acquire/volatile in impl; x86_64 single-core only; SpinLock/Once not implemented; M1 non-contention only; M1 exit unmet; GL-04c not closed",
-  "miscompile_probes": 581,
+  "miscompile_probes": 582,
   "b15": {
     "rounds_done": 40,
     "rounds_committed": 40,
@@ -340,13 +217,14 @@
   "b16": {
     "rounds_done": 6,
     "rounds_committed": 6,
-    "current_round": 6
+    "current_round": 6,
+    "state": "B16 6/40 暂停保留"
   },
   "b17": {
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R"
   },
-  "state": "▶ B28 40/40（R40 2 的幂的数字和）；tests 2507；miscompile 581/581；探针 320/2880；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/40；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B29 1/40（R1 八面体数）；tests 2508；miscompile 582/582；探针 321/2889；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/1；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "active": true,
     "id": "schedule-978e989a-e129-46db-be9f-3d5eb178188c",
@@ -389,7 +267,7 @@
   "tasks": {
     "b20_verify": "task-184 COMPLETED/accepted: b31eda17 (8-round evidence recompute; B20 ledger conditional/reconstructed; R37 att2 in_progress; B20 CI 35 success/4 pending; no clean; no closure)"
   },
-  "ledger_risk": "B20 ledger rebuilt from git at R40; evidence 8/40 mismatch (R15-R19 actual 131/2166/6/2160/2162=R14 snapshot, rebuilt 2167..2171; R27-R29 actual 131/2178/6/2172/2174=R26 snapshot, rebuilt 2179..2181; intermediate snapshots never committed); original ledger never in git; conditional/unverified; correction appended to B20 ledger/final; tests 2187/miscompile 261/probes 351/clean 0/40 unaffected; B21 double-write; task-184 done",
+  "ledger_risk": "B20 ledger reconstructed from git at R40 (conditional/unverified); correction appended to B20 ledger/final; counts unaffected",
   "pause": {
     "state": "RESUMED",
     "since": "2026-12-30T14:47:00+08:00",
@@ -401,25 +279,7 @@
     "since": "2026-12-29T12:00:00+08:00",
     "rules": "5 rounds/batch; batch commit/push; ledger 5 rows; P/21/17/三环 at R20/R30/R40; no per-round CI poll; no full gate (lock old); batch report <=4 lines"
   },
-  "handback": {
-    "user": "12:03 主线我还是让主线去推；现在推主线的ai这轮结束后不用推了",
-    "b21": "finish current round (R15) then stop; no R16/next batch; no B22; record stop point; report Lead",
-    "external_mainline": "resume as sole core writer after b21 stop confirmation; continue from b21 stop point; no dual writer; Lead stops dispatching",
-    "since": "2026-12-29T12:03:00+08:00",
-    "b21_stopped": {
-      "confirmed": "2026-12-29T12:09:00+08:00",
-      "rounds": "15/40",
-      "head": "1548e3c4",
-      "r15": "67c9ac20",
-      "tests": 2202,
-      "miscompile": "276/276",
-      "probes": "15 dirs/135 (total 132/1188)",
-      "matrix": "r330",
-      "ci": "B21 14 success (R1-R14); R15 pending",
-      "clean": "0/15",
-      "no_procs": true
-    }
-  },
+  "handback": "D459/D460: b21 finished R15 then stopped; external mainline resumed sole core writer; details in 19",
   "b21_final": "docs/l9.5/b21-final-2026-12-29.md",
   "b22": {
     "state": "DONE 40/40; final b22-final-2026-12-29.md; tests 2267; miscompile 341/",
@@ -448,13 +308,7 @@
     "rounds_total": 40,
     "owner": "b25-takeover"
   },
-  "env_cleanup": {
-    "by": "b25-takeover",
-    "at": "2026-12-30T05:25:00+08:00",
-    "what": "9 orphan a.out probe processes (7 from 01:51-01:55, 2 from 20:25/21:23; 9-26 CPU hours; 31092 locked lanc-32256 a.out) killed by exact PID+Path+StartTime; 12,179 stale lanc-* temp dirs cleaned",
-    "root_cause": "P-804 stale temp lanc-32256 permission denied; explains slowdown/transients; not product/new IR/P0",
-    "r40_first": "first run 451/10 (stale lanc-32256; P-804); rerun 461/0 after cleanup"
-  },
+  "env_cleanup": "D463/D472: old orphan a.out cleaned by exact PID; 0 old a.out/lanc remains; see orphan_check",
   "b26": {
     "state": "CLOSED 40/40 at 4f5e452c; final b26-final-2026-12-30.md; R40 195733b1;",
     "rounds_done": 40,
@@ -463,7 +317,7 @@
   },
   "ledger_b26": "docs/l9.5/mainline-40-rounds-2026-12-30-b26.md",
   "takeover": {
-    "progress": "B28 40/40 at 2026-12-30"
+    "progress": "B29 1/40 at 2026-12-31"
   },
   "b27": {
     "state": "CLOSED 40/40; R1-R10 b25-takeover (D462); R11-R40 external mainline (D",
@@ -505,10 +359,11 @@
     "rules": "sole core writer; old mainline must not write; b25-takeover stays paused; no WIP reset/clean; no paid; no clean; 29 old WIP untouched"
   },
   "b29": {
-    "state": "ACTIVE R1 (batch 565; tests 2508; miscompile 582/582; probes 321/2889; matrix r636); b29-takeover; auto-continue R1-R40 then B30; stop/report Lead at 40/40; no paid; no clean",
+    "state": "ACTIVE 1/40 by b29-takeover; R1 b565 octahedral numbers; tests 2508; miscompile 582/582; probes 321 dirs/2889; matrix r636",
     "rounds_done": 1,
     "rounds_total": 40,
     "owner": "b29-takeover"
   },
-  "d473": "00:00 12-31 check: mainline stopped after B28 final 0f0e1d30 22:32 (~1.5h no commit/procs/B29, running=0); Lead dispatched b29-takeover (DSH; deepseek-official; no paid) sole core writer from B29 R1 (batch 565); B29 40 -> B30 40 auto-next; old mainline no write; b25-takeover stays paused; 29 WIP untouched; no paid; no clean"
+  "d473": "00:00 12-31 check: mainline stopped after B28 final 0f0e1d30 22:32 (~1.5h no commit/procs/B29, running=0); Lead dispatched b29-takeover (DSH; deepseek-official; no paid) sole core writer from B29 R1 (batch 565); B29 40 -> B30 40 auto-next; old mainline no write; b25-takeover stays paused; 29 WIP untouched; no paid; no clean",
+  "ledger_b29": "docs/l9.5/mainline-40-rounds-2026-12-31-b29.md"
 }

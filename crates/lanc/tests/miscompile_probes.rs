@@ -22088,3 +22088,37 @@ fn b28_r40_digit_sums_powers_of_2_opt_levels() {
         cases.len()
     );
 }
+
+/// B29-R1（B29 第一轮；GAP-25/GL-11j 错编译检测体系化（批 565；八面体数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b29r1；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**6**；T3→**19**；T4→**85**；T5→**158**；T6→**220**；T7→**150**；T8→**76**；T9→**30**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B29 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b29_r1_octahedral_numbers_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b29r1/T1_n_1.man", 1),
+        ("b29r1/T2_n_2.man", 6),
+        ("b29r1/T3_n_3.man", 19),
+        ("b29r1/T4_n_5.man", 85),
+        ("b29r1/T5_n_10.man", 158),
+        ("b29r1/T6_n_20.man", 220),
+        ("b29r1/T7_n_50.man", 150),
+        ("b29r1/T8_n_100.man", 76),
+        ("b29r1/T9_sum_1_20.man", 30),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：八面体数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B29_BATCH565_OCTAHEDRAL cases={} opt_levels=4", cases.len());
+}
