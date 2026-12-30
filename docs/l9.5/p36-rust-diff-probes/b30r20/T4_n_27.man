@@ -1,0 +1,44 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn peak(n: i64) i64 {
+    let mut x: i64 = n
+    let mut m: i64 = n
+    while x != 1i64 {
+        if x % 2i64 == 0i64 {
+            x = x / 2i64
+        } else {
+            x = 3i64 * x + 1i64
+        }
+        if x > m {
+            m = x
+        }
+    }
+    return m % 256i64
+}
+fn peak_sum(K: i64) i64 {
+    let mut s: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= K {
+        s = (s + peak(n)) % 256i64
+        n = n + 1i64
+    }
+    return s
+}
+fn main() i64 {
+    let v1: i64 = peak(2i64)
+    let v2: i64 = peak(3i64)
+    let v3: i64 = peak(7i64)
+    let v4: i64 = peak(27i64)
+    let v5: i64 = peak(97i64)
+    let v6: i64 = peak(703i64)
+    let v7: i64 = peak(871i64)
+    let v8: i64 = peak(6171i64)
+    let v9: i64 = peak_sum(100i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v4
+}

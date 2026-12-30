@@ -24256,3 +24256,40 @@ fn b30_r19_prime_digit_numbers_opt_levels() {
         cases.len()
     );
 }
+
+/// B30-R20（B30 第二十轮；GAP-25/GL-11j 错编译检测体系化（批 624；Collatz 最大峰值 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b30r20；exit code=返回值低 8 位）：
+/// T1→**2**；T2→**16**；T3→**52**；T4→**16**；T5→**16**；T6→**136**；T7→**20**；T8→**40**；T9→**239**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B30 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b30_r20_collatz_max_peaks_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b30r20/T1_n_2.man", 2),
+        ("b30r20/T2_n_3.man", 16),
+        ("b30r20/T3_n_7.man", 52),
+        ("b30r20/T4_n_27.man", 16),
+        ("b30r20/T5_n_97.man", 16),
+        ("b30r20/T6_n_703.man", 136),
+        ("b30r20/T7_n_871.man", 20),
+        ("b30r20/T8_n_6171.man", 40),
+        ("b30r20/T9_sum_100.man", 239),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Collatz 最大峰值运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B30_BATCH624_COLLATZ_PEAKS cases={} opt_levels=4",
+        cases.len()
+    );
+}
