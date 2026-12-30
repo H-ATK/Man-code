@@ -8,7 +8,7 @@
 
 > **▶ 用户 21:41（D461）：同昨晚——00:00 起每 30 分钟检查（schedule `schedule-d726b8ac…`，至 12-30 15:30，32 次；之前不查）；主线仍在推（B23 R14+ 自动续）→ Lead 不动作；主线退完/停手且无活跃写手 → 核终稿后派新 DSH subagent 开 40 轮自动续，接手主线任务；后续接力 AI 退完同样续派；不称 clean；无付费。**
 
-> **▶ 主线接回（B27 R27；D470）：唯一 core writer；b25-takeover 暂停（不双写）；B27 27/40；tests 2454；miscompile 528/528；探针 267/2403；不称 clean。**
+> **▶ 主线接回（B27 R28；D470）：唯一 core writer；b25-takeover 暂停（不双写）；B27 28/40；tests 2455；miscompile 529/529；探针 268/2412；不称 clean。**
 
 > **▶ B26 40/40 收口（2026-12-30）：B26 R1–R40 完成（b25-takeover 连续，D462）；tests 2427；miscompile 501/501；探针 240/2160；矩阵 r555；B26 clean 0/40；R10/R20/R30/R40 全量 checkpoint 全过（471/481/491/501）；不停，自动开 B27 R1。**
 
@@ -23,19 +23,19 @@
 > **▶ D453（07:53）**：Lead 派 `b21-mainline` 开 B21 R1–R40（GL-11j/GAP-25 批 245+；接 B20 40/40 `c933bed3`）；B20 停手。
 > **▶ D447/D431/D429/D428/D423/历史**：见 AGENTS.md 与 设计文档/19。
 
-# HANDOFF — 当前状态（B27 27/40 **外部主线接回**；D470；2026-12-30）
+# HANDOFF — 当前状态（B27 28/40 **外部主线接回**；D470；2026-12-30）
 
 ## 一句话
-**外部主线 AI 自 B27-R11（批 495）接回唯一 core writer（D470；`b25-takeover` 暂停、不再推主线；不双写）；当前 B27 27/40；B27 40/40 → B28 40/40 后每 40 轮自动续下一批；不称 clean；无付费。**
+**外部主线 AI 自 B27-R11（批 495）接回唯一 core writer（D470；`b25-takeover` 暂停、不再推主线；不双写）；当前 B27 28/40；B27 40/40 → B28 40/40 后每 40 轮自动续下一批；不称 clean；无付费。**
 
 ## 当前阶段
-- **停点/续点**：B27 27/40（R27 批 511 二进制不含连续 1 的整数 4 O 级）；HEAD 本 R27 提交。
-- 最新：R27 → `b27-r27-binary-no-consecutive-ones-opt-levels-2026-12-30.md`；`miscompile_probes` 528/528；tests 2454；探针 267 目录/2403 `.man`；矩阵 r582/批 511；evidence 131/2458/6/2452/2454。
+- **停点/续点**：B27 28/40（R28 批 512 回文平方数 4 O 级）；HEAD 本 R28 提交。
+- 最新：R28 → `b27-r28-palindromic-squares-opt-levels-2026-12-30.md`；`miscompile_probes` 529/529；tests 2455；探针 268 目录/2412 `.man`；矩阵 r583/批 512；evidence 131/2459/6/2453/2455。
 - **checkpoint**：B27 R20 全量 `miscompile_probes` 521 passed / 0 failed（1619.39s）；B27 20/40。
-- **未做**：B27 R28–R40；B28 R1–R40（自动续）；全量门（锁旧）。
+- **未做**：B27 R29–R40；B28 R1–R40（自动续）；全量门（锁旧）。
 - **历史**：B24 40/40 收口 `17a52a76`（终稿 `b24-final-2026-12-30.md`；tests 2347；miscompile 421/421）；B23 40/40 `a57d379b`；B22 40/40 `6303063d`；B21 40/40 `a4bbe524`；B20 40/40 `c933bed3`；B19 40/40 `910f778f`；B18 40/40 `4e70c0ec`；B17 40/40 `cfc68bc3`。
 - **CI 查询（~12:15）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；B27 未全绿（全量门未跑）→ 不称 clean。
-- **锁**：`ai-write.lock` 旧（D407 不回收）→ 全量门未跑；B27 clean 0/27（B24 clean 0/40）。
+- **锁**：`ai-write.lock` 旧（D407 不回收）→ 全量门未跑；B27 clean 0/28（B24 clean 0/40）。
 - **P-462** FIXED 限定（D434）；不关 IR-83/GL-04c；IR-83 OPEN；GL-04c 未关闭。
 
 ## 门况（不变）
@@ -44,7 +44,7 @@
 - GL-01 glibc 边界（D398/D402/D403 待用户）不变：lanc=musl static-pie；完整工具链最低 glibc ≥2.38；Rocky 9.9 整体不通过；Rocky 10.3 当前 bundle PASS；GL-01 未关；GL-10 未过。
 
 ## 下一步
-0. **自动续轮**：B27-R28（批 512）起；每轮单提交 + push（含测试；不 skip）；`cargo fmt --check` + 定向测试；台账每轮双写/备份；R10/R20/R30/R40 全量 `miscompile_probes` checkpoint；CI 回填；每 40/40 报 Lead ≤12 行后继续。
+0. **自动续轮**：B27-R29（批 513）起；每轮单提交 + push（含测试；不 skip）；`cargo fmt --check` + 定向测试；台账每轮双写/备份；R10/R20/R30/R40 全量 `miscompile_probes` checkpoint；CI 回填；每 40/40 报 Lead ≤12 行后继续。
 1. 新 P0 候选/真阻塞 → 停报 Lead；不改 `设计文档/19` 与 B17–B24 历史；不写编辑器/UI/驱动/Pure；不发布/tag；无付费；不 reset/clean 29 项旧 WIP；只 add 自己文件。
 2. 不称 clean；不关 GL/Gate/IR-83；不新开 IR/P0；不预判 v57。
 
