@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-892（B27-R40，GAP-25/GL-11j 批 524：整数平方根之和 4 O 级；B27 40/40）
+- **报告** `docs/l9.5/b27-r40-isqrt-sums-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r40/`（9 `.man` + README）；新 `miscompile_probes::b27_r40_isqrt_sums_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→113；T2→135；T3→246；T4→234；T5→9；T6→10；T7→99；T8→100；T9→231。
+- **可用**：整数平方根：Σ_{n≤100}⌊√n⌋→113、≤1000→135、≤10000→246、≤100000→234（mod256）；isqrt(99)=9、isqrt(100)=10、isqrt(9999)=99、isqrt(10000)=100、isqrt(999999)=999→231；isqrt(0)=0。
+- **注意**：仅 T≤100000 与所列边界；用 mid<=x/mid 避免 mid² 溢出；不证明求和公式；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r595` + MD `批 524`；行数 129 不变；`miscompile_probes` 540→**541/541**；tests 2466→**2467**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~14:50）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 30 run：success 19（R1、R2、R4–R20）；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；in_progress 9（R21–R29；windows-latest 挂起，其他 3 job success）；queued 1（R30）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B27 clean 0/40（B24 clean 0/40）；不称 clean。
+- **B27 进度**：**B27 40/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r40/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r40-isqrt-sums-opt-levels-2026-12-30.md`、B27 台账 R40、P-892、21 §1128。
+
 ## P-891（B27-R39，GAP-25/GL-11j 批 523：数位积统计 4 O 级；B27 39/40）
 - **报告** `docs/l9.5/b27-r39-digit-product-stats-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r39/`（9 `.man` + README）；新 `miscompile_probes::b27_r39_digit_product_stats_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→22；T2→11；T3→28；T4→25；T5→181；T6→3；T7→217；T8→161；T9→60。

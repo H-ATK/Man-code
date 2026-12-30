@@ -1,0 +1,42 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn isqrt64(x: i64) i64 {
+    let mut lo: i64 = 0i64
+    let mut hi: i64 = 1000000007i64
+    while lo + 1i64 < hi {
+        let mid: i64 = (lo + hi) / 2i64
+        if mid <= x / mid {
+            lo = mid
+        } else {
+            hi = mid
+        }
+    }
+    return lo
+}
+fn isum(T: i64) i64 {
+    let mut s: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= T {
+        s = (s + isqrt64(n)) % 256i64
+        n = n + 1i64
+    }
+    return s
+}
+fn main() i64 {
+    let v1: i64 = isum(100i64)
+    let v2: i64 = isum(1000i64)
+    let v3: i64 = isum(10000i64)
+    let v4: i64 = isum(100000i64)
+    let v5: i64 = isqrt64(99i64)
+    let v6: i64 = isqrt64(100i64)
+    let v7: i64 = isqrt64(9999i64)
+    let v8: i64 = isqrt64(10000i64)
+    let v9: i64 = isqrt64(999999i64) % 256i64
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v7
+}

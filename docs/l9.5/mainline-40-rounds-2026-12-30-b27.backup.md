@@ -372,3 +372,20 @@
 - **CI 查询（~14:50）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 30 run：success 19（R1、R2、R4–R20）；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；in_progress 9（R21–R29；windows-latest 挂起，其他 3 job success）；queued 1（R30）；B27 未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B27 39/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B27-R40+）：批 524+；B27 40/40 后不停、自动开 B28 40 轮，之后每 40 轮自动续下一批。
+| B27-R40 | 2026-12-30 | **GAP-25/GL-11j 批 524：整数平方根之和 4 O 级**：`b27-r40-isqrt-sums-opt-levels-2026-12-30.md`——9 形：113、135、246、234、9、10、99、100、231；矩阵 r595/批 524；`miscompile_probes` **541/541**；tests **2467**；evidence OK（131/2471/6/2465/2467）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~14:50）B27 success 19（R1、R2、R4–R20）；in_progress 9（R21–R29）；queued 1（R30）；failure 1（R3 linux-full；保留不 rerun）；clean 0/40；B27 40/40 | miscompile 541/541；clippy 0；tests 2467；evidence 131/2471/6/2465/2467；borrow 179；矩阵 129；R-12 11/11 | **CI（~14:50）：B27 success 19；in_progress 9；queued 1；failure 1（R3 linux-full）**；全量门未跑 | `b27-r40-isqrt-sums-opt-levels-2026-12-30.md`；`b27r40/`；终稿 `b27-final-2026-12-30.md` |
+
+## B27-R40（2026-12-30，B27 第四十轮；GAP-25/GL-11j 批 524：整数平方根之和 4 O 级）
+- 报告 `b27-r40-isqrt-sums-opt-levels-2026-12-30.md`；探针 `b27r40/`（9 `.man` + README）；新 `miscompile_probes::b27_r40_isqrt_sums_opt_levels`（9 形：113/135/246/234/9/10/99/100/231；4 O 级，逐次 stderr 空）。
+- 可用：整数平方根：Σ_{n≤100}⌊√n⌋→113、≤1000→135、≤10000→246、≤100000→234（mod256）；isqrt(99)=9、isqrt(100)=10、isqrt(9999)=99、isqrt(10000)=100、isqrt(999999)=999→231；isqrt(0)=0。
+- 矩阵 JSON r595 + MD 批524；行数 129 不变；`miscompile_probes` 540→**541/541**；tests **2467**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~14:50）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 30 run：success 19（R1、R2、R4–R20）；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；in_progress 9（R21–R29；windows-latest 挂起，其他 3 job success）；queued 1（R30）；B27 未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B27 40/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B27-R41+）：批 525+；B27 40/40 后不停、自动开 B28 40 轮，之后每 40 轮自动续下一批。
+- **B27 收口轮**：R40（批 524）为 B27 第 40 轮；B27 = 40/40（R1–R40；R1–R10 b25-takeover；R11–R40 外部主线 D470）；终稿 `b27-final-2026-12-30.md`；R10 511/0、R20 521/0、R30 531/0 已跑，R40 全量 checkpoint 见报告；不停，下一步自动开 B28 R1（批 525；矩阵 r596）。
+
+## B27 收口（2026-12-30；B27 40/40；R1–R10 b25-takeover；R11–R40 外部主线 D470）
+- B27 = **40/40**（R1–R40；批 485–524；矩阵 r556–r595）；终稿 `docs/l9.5/b27-final-2026-12-30.md`；R40 = 批 524 整数平方根之和；R1–R10 由 b25-takeover 完成（D462），R11–R40 由外部主线 AI 接回完成（D470；R15 首次 Tetranacci 尝试因 spec 校验失败中止、未入库，改用新 spec 后通过）。
+- 计数：tests 2427→**2467**（+40）；`miscompile_probes` 501→**541/541**（+40）；探针 240→**280 目录 / 2520 `.man`**（+40/+360）；矩阵 r555→**r595**；P-852→**P-892**；21 §1088→**§1128**；evidence 131/2471/6/2465/2467。
+- 全量 checkpoint：R10 511/0（1696.55s）；R20 521/0（1619.39s）；R30 531/0（1540.69s；首跑 510/21 环境 stale `lanc-6764`，清理后重跑 531/0）；R40 541/0（见 R40 报告/21）。
+- **clean 0/40**（锁旧全量门未跑）；不称 clean；IR-83 OPEN；GL-04c 未关闭；Gate-L NOT_PASSED；1.0 未完成；无新 IR/P0；不发布/P0 不 waiver/L2；无付费。
+- 下一步（不停）：**B28 R1（批 525；矩阵 r596；P-893；21 §1129；tests 2468；miscompile 542/542；探针 281 目录/2529 `.man`）** 自动续；B28 40/40 后自动开 B29…；每 40/40 报 Lead ≤12 行并继续。
