@@ -1,0 +1,84 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn ugly_cnt(T: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut a: i64 = 1i64
+    while a <= T {
+        let mut b: i64 = a
+        while b <= T {
+            let mut cc: i64 = b
+            while cc <= T {
+                c = c + 1i64
+                cc = cc * 5i64
+            }
+            b = b * 3i64
+        }
+        a = a * 2i64
+    }
+    return c % 256i64
+}
+fn ugly_sum(T: i64) i64 {
+    let mut s: i64 = 0i64
+    let mut a: i64 = 1i64
+    while a <= T {
+        let mut b: i64 = a
+        while b <= T {
+            let mut cc: i64 = b
+            while cc <= T {
+                s = (s + cc) % 256i64
+                cc = cc * 5i64
+            }
+            b = b * 3i64
+        }
+        a = a * 2i64
+    }
+    return s
+}
+fn is_ugly(n: i64) i64 {
+    let mut t: i64 = n
+    while t % 2i64 == 0i64 {
+        t = t / 2i64
+    }
+    while t % 3i64 == 0i64 {
+        t = t / 3i64
+    }
+    while t % 5i64 == 0i64 {
+        t = t / 5i64
+    }
+    if t == 1i64 {
+        return 1i64
+    }
+    return 0i64
+}
+fn ugly_kth(k: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut n: i64 = 1i64
+    while c < k {
+        if is_ugly(n) == 1i64 {
+            c = c + 1i64
+            if c == k {
+                return n
+            }
+        }
+        n = n + 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let v1: i64 = ugly_cnt(100i64)
+    let v2: i64 = ugly_sum(100i64)
+    let v3: i64 = ugly_cnt(1000i64)
+    let v4: i64 = ugly_sum(1000i64)
+    let v5: i64 = ugly_cnt(10000i64)
+    let v6: i64 = ugly_sum(10000i64)
+    let v7: i64 = ugly_cnt(100000i64)
+    let v8: i64 = ugly_sum(100000i64)
+    let v9: i64 = ugly_kth(10i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v4
+}
