@@ -20538,3 +20538,37 @@ fn b27_r36_prime_digit_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B27-R37（B27 第三十七轮；GAP-25/GL-11j 错编译检测体系化（批 521；海伦三角形 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b27r37；exit code=返回值低 8 位）：
+/// T1→**20**；T2→**50**；T3→**78**；T4→**14**；T5→**9**；T6→**236**；T7→**6**；T8→**12**；T9→**84**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B27 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b27_r37_heronian_triangles_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b27r37/T1_cnt_P50.man", 20),
+        ("b27r37/T2_sum_P50.man", 50),
+        ("b27r37/T3_cnt_P100.man", 78),
+        ("b27r37/T4_sum_P100.man", 14),
+        ("b27r37/T5_cnt_P200_mod256.man", 9),
+        ("b27r37/T6_sum_P200.man", 236),
+        ("b27r37/T7_area_345.man", 6),
+        ("b27r37/T8_area_556.man", 12),
+        ("b27r37/T9_area_131415.man", 84),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：海伦三角形运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B27_BATCH521_HERON cases={} opt_levels=4", cases.len());
+}
