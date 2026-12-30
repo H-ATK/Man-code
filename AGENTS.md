@@ -8,6 +8,8 @@
 >
 > **▶ 主线接回（B28 R30；D470）：唯一 core writer；b25-takeover 暂停（不双写）；B28 30/40；tests 2497；miscompile 571/571；探针 310/2790；不称 clean。**
 >
+> **▶ B28 R30 检查点（2026-12-30）：全量 `miscompile_probes` 571 passed / 0 failed（1842.21s）；B28 30/40；不称 clean。**
+>
 > **▶ B28 R20 检查点（2026-12-30）：全量 `miscompile_probes` 561 passed / 0 failed（1767.57s）；B28 20/40；不称 clean。**
 >
 > **▶ B28 R10 检查点（2026-12-30）：全量 `miscompile_probes` 551 passed / 0 failed（1648.25s）；B28 10/40；不称 clean。**

@@ -31,6 +31,7 @@
 ## 当前阶段
 - **停点/续点**：B28 30/40（R30 批 554 平方数的数字和统计 4 O 级）；HEAD 本 R30 提交。
 - 最新：R30 → `b28-r30-square-digit-sums-opt-levels-2026-12-30.md`；`miscompile_probes` 571/571；tests 2497；探针 310 目录/2790 `.man`；矩阵 r625/批 554；evidence 131/2501/6/2495/2497。
+- **checkpoint**：B28 R30 全量 `miscompile_probes` 571 passed / 0 failed（1842.21s）；B28 30/40。
 - **checkpoint**：B28 R20 全量 `miscompile_probes` 561 passed / 0 failed（1767.57s）；B28 20/40。
 - **未做**：B28 R31–R40；B29 R1–R40（自动续）；全量门（锁旧）。
 - **历史**：B24 40/40 收口 `17a52a76`（终稿 `b24-final-2026-12-30.md`；tests 2347；miscompile 421/421）；B23 40/40 `a57d379b`；B22 40/40 `6303063d`；B21 40/40 `a4bbe524`；B20 40/40 `c933bed3`；B19 40/40 `910f778f`；B18 40/40 `4e70c0ec`；B17 40/40 `cfc68bc3`。

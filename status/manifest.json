@@ -347,7 +347,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R11/R12/R22 retained; att2 success); tests 2070; miscompile 144/144; P-462 FIXED limited (D434); mainline stopped"
   },
-  "state": "▶ B28 30/40（R30 平方数的数字和统计）；tests 2497；miscompile 571/571；探针 310/2790；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；clean 0/30；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B28 30/40（R30 平方数的数字和统计）；tests 2497；miscompile 571/571；探针 310/2790；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；clean 0/30；R30 全量 checkpoint 571/571；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "active": false,
     "note": "user 08:22 asked to turn off scheduled checks; schedule-d726b8ac deleted; schedule_list empty; no auto checks; B27 background continues; Lead acts on user messages or b25-takeover reports only"
