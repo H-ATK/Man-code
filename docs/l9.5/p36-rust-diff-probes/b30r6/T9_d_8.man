@@ -1,0 +1,36 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn fib_last_count(d: i64) i64 {
+    let mut x: i64 = 0i64
+    let mut y: i64 = 1i64
+    let mut c: i64 = 0i64
+    let mut k: i64 = 1i64
+    while k <= 100i64 {
+        if y == d {
+            c = c + 1i64
+        }
+        let nx: i64 = (x + y) % 10i64
+        x = y
+        y = nx
+        k = k + 1i64
+    }
+    return c % 256i64
+}
+fn main() i64 {
+    let v1: i64 = fib_last_count(0i64)
+    let v2: i64 = fib_last_count(1i64)
+    let v3: i64 = fib_last_count(2i64)
+    let v4: i64 = fib_last_count(3i64)
+    let v5: i64 = fib_last_count(4i64)
+    let v6: i64 = fib_last_count(5i64)
+    let v7: i64 = fib_last_count(6i64)
+    let v8: i64 = fib_last_count(7i64)
+    let v9: i64 = fib_last_count(8i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v9
+}
