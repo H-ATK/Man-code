@@ -359,3 +359,20 @@
 - **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B28 39/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B28-R40+）：批 564+；B28 40/40 后不停、自动开 B29 40 轮，之后每 40 轮自动续下一批。
+| B28-R40 | 2026-12-30 | **GAP-25/GL-11j 批 564：2 的幂数字和 4 O 级**：`b28-r40-digit-sums-of-powers-of-2-opt-levels-2026-12-30.md`——9 形：1、7、31、37、61、76、82、85、26；矩阵 r635/批 564；`miscompile_probes` **581/581**；tests **2507**；evidence OK（131/2511/6/2505/2507）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~19:05）B27 success 29（R1–R2、R4–R30）；in_progress 10（R31–R40）；failure 1（R3 linux-full；保留不 rerun）；clean 0/40；B28 40/40 | miscompile 581/581；clippy 0；tests 2507；evidence 131/2511/6/2505/2507；borrow 179；矩阵 129；R-12 11/11 | **CI（~19:05）：B27 success 29；in_progress 10；failure 1（R3 linux-full）**；全量门未跑 | `b28-r40-digit-sums-of-powers-of-2-opt-levels-2026-12-30.md`；`b28r40/`；终稿 `b28-final-2026-12-30.md` |
+
+## B28-R40（2026-12-30，B28 第四十轮；GAP-25/GL-11j 批 564：2 的幂数字和 4 O 级）
+- 报告 `b28-r40-digit-sums-of-powers-of-2-opt-levels-2026-12-30.md`；探针 `b28r40/`（9 `.man` + README）；新 `miscompile_probes::b28_r40_digit_sums_powers_of_2_opt_levels`（9 形：1/7/31/37/61/76/82/85/26；4 O 级，逐次 stderr 空）。
+- 可用：2 的幂的数字和：s(2^0)=1、2^10=1024→7、2^20→31、2^30→37、2^40→61、2^50→76、2^60→82、2^62→85；Σ_{k=0..62}→26；最大 92。
+- 矩阵 JSON r635 + MD 批564；行数 129 不变；`miscompile_probes` 580→**581/581**；tests **2507**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B28 40/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B28-R41+）：批 565+；B28 40/40 后不停、自动开 B29 40 轮，之后每 40 轮自动续下一批。
+- **B28 收口轮**：R40（批 564）为 B28 第 40 轮；B28 = 40/40（R1–R40；外部主线 D470）；终稿 `b28-final-2026-12-30.md`；R10 551/0、R20 561/0、R30 571/0 已跑，R40 全量 checkpoint 见报告；不停，下一步自动开 B29 R1（批 565；矩阵 r636）。
+
+## B28 收口（2026-12-30；B28 40/40；外部主线 D470）
+- B28 = **40/40**（R1–R40；批 525–564；矩阵 r596–r635）；终稿 `docs/l9.5/b28-final-2026-12-30.md`；R40 = 批 564 2 的幂的数字和；全批由外部主线 AI 完成（D470；18:10 恢复后 R1–R40 连续）。
+- 计数：tests 2467→**2507**（+40）；`miscompile_probes` 541→**581/581**（+40）；探针 280→**320 目录 / 2880 `.man`**（+40/+360）；矩阵 r595→**r635**；P-892→**P-932**；21 §1128→**§1168**；evidence 131/2511/6/2505/2507。
+- 全量 checkpoint：R10 551/0；R20 561/0；R30 571/0；R40 581/0（各见报告/21）。
+- **clean 0/40**（锁旧全量门未跑）；不称 clean；IR-83 OPEN；GL-04c 未关闭；Gate-L NOT_PASSED；1.0 未完成；无新 IR/P0；不发布/P0 不 waiver/L2；无付费。
+- 下一步（不停）：**B29 R1（批 565；矩阵 r636；P-933；21 §1169；tests 2508；miscompile 582/582；探针 321 目录/2889 `.man`）** 自动续；B29 40/40 后自动开 B30…；每 40/40 报 Lead ≤12 行并继续。

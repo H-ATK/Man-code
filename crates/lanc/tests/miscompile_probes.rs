@@ -22051,3 +22051,40 @@ fn b28_r39_sum_of_popcounts_opt_levels() {
         cases.len()
     );
 }
+
+/// B28-R40（B28 第四十轮；GAP-25/GL-11j 错编译检测体系化（批 564；2 的幂数字和 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b28r40；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**7**；T3→**31**；T4→**37**；T5→**61**；T6→**76**；T7→**82**；T8→**85**；T9→**26**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B28 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b28_r40_digit_sums_powers_of_2_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b28r40/T1_k_0.man", 1),
+        ("b28r40/T2_k_10.man", 7),
+        ("b28r40/T3_k_20.man", 31),
+        ("b28r40/T4_k_30.man", 37),
+        ("b28r40/T5_k_40.man", 61),
+        ("b28r40/T6_k_50.man", 76),
+        ("b28r40/T7_k_60.man", 82),
+        ("b28r40/T8_k_62.man", 85),
+        ("b28r40/T9_sum_0_62.man", 26),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：2 的幂数字和运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B28_BATCH564_POW2_DIGIT_SUM cases={} opt_levels=4",
+        cases.len()
+    );
+}
