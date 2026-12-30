@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-867（B27-R15，GAP-25/GL-11j 批 499：四阶 Tribonacci 数 4 O 级；B27 15/40）
+- **报告** `docs/l9.5/b27-r15-tetranacci-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r15/`（9 `.man` + README）；新 `miscompile_probes::b27_r15_tetranacci_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→56；T2→210；T3→224；T4→112；T5→9；T6→50；T7→220；T8→24；T9→216。
+- **可用**：四阶 Tribonacci（Tetranacci）：0,0,0,1,1,2,4,8,15,29,56,108,208,401,773,1490,2872,5536,10671,20569,39648,…；T10=56、T15=1490→210、T20=39648→224、T22=147312→112、T24=547337→9、T25=1055026→50、T26=2033628→220；ΣT0..15=24、ΣT0..20=216（mod256）。
+- **注意**：仅 n≤26 的整数递推（i64 内）；未测更大 n/母函数/组合解释；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r570` + MD `批 499`；行数 129 不变；`miscompile_probes` 515→**516/516**；tests 2441→**2442**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~12:15）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B27 clean 0/15（B24 clean 0/40）；不称 clean。
+- **B27 进度**：**B27 15/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r15/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r15-tetranacci-opt-levels-2026-12-30.md`、B27 台账 R15、P-867、21 §1103。
+
 ## P-866（B27-R14，GAP-25/GL-11j 批 498：十进制回文数 4 O 级；B27 14/40）
 - **报告** `docs/l9.5/b27-r14-decimal-palindromes-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r14/`（9 `.man` + README）；新 `miscompile_probes::b27_r14_decimal_palindromes_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→18；T2→108；T3→198；T4→28；T5→120；T6→11；T7→111；T8→212；T9→158。

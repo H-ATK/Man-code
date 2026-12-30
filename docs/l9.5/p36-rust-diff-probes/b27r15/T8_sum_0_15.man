@@ -1,0 +1,39 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn tet(n: i64) i64 {
+    let mut t: [i64; 41] = [0i64; 41]
+    t[3] = 1i64
+    let mut i: i64 = 4i64
+    while i <= n {
+        t[i as usize] = t[(i - 1i64) as usize] + t[(i - 2i64) as usize] + t[(i - 3i64) as usize] + t[(i - 4i64) as usize]
+        i = i + 1i64
+    }
+    return t[n as usize]
+}
+fn tsum(n: i64) i64 {
+    let mut s: i64 = 0i64
+    let mut k: i64 = 0i64
+    while k <= n {
+        s = (s + tet(k)) % 256i64
+        k = k + 1i64
+    }
+    return s
+}
+fn main() i64 {
+    let v1: i64 = tet(10i64) % 256i64
+    let v2: i64 = tet(15i64) % 256i64
+    let v3: i64 = tet(20i64) % 256i64
+    let v4: i64 = tet(22i64) % 256i64
+    let v5: i64 = tet(24i64) % 256i64
+    let v6: i64 = tet(25i64) % 256i64
+    let v7: i64 = tet(26i64) % 256i64
+    let v8: i64 = tsum(15i64)
+    let v9: i64 = tsum(20i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v8
+}
