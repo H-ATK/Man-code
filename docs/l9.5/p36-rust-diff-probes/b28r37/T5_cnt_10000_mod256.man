@@ -1,0 +1,68 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn dsum(n: i64) i64 {
+    let mut t: i64 = n
+    let mut s: i64 = 0i64
+    while t > 0i64 {
+        s = s + t % 10i64
+        t = t / 10i64
+    }
+    return s
+}
+fn dssq_ok(n: i64) i64 {
+    let d: i64 = dsum(n)
+    let mut lo: i64 = 0i64
+    let mut hi: i64 = 1000i64
+    while lo + 1i64 < hi {
+        let mid: i64 = (lo + hi) / 2i64
+        if mid * mid <= d {
+            lo = mid
+        } else {
+            hi = mid
+        }
+    }
+    if lo * lo == d {
+        return 1i64
+    }
+    return 0i64
+}
+fn dssq_cnt(T: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= T {
+        if dssq_ok(n) == 1i64 {
+            c = c + 1i64
+        }
+        n = n + 1i64
+    }
+    return c % 256i64
+}
+fn dssq_sum(T: i64) i64 {
+    let mut s: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= T {
+        if dssq_ok(n) == 1i64 {
+            s = (s + n) % 256i64
+        }
+        n = n + 1i64
+    }
+    return s
+}
+fn main() i64 {
+    let v1: i64 = dssq_cnt(100i64)
+    let v2: i64 = dssq_sum(100i64)
+    let v3: i64 = dssq_cnt(1000i64)
+    let v4: i64 = dssq_sum(1000i64)
+    let v5: i64 = dssq_cnt(10000i64)
+    let v6: i64 = dssq_sum(10000i64)
+    let v7: i64 = dssq_ok(9i64)
+    let v8: i64 = dssq_ok(2i64)
+    let v9: i64 = dssq_ok(11i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v5
+}

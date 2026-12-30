@@ -21943,3 +21943,37 @@ fn b28_r36_exactly_k_divisors_opt_levels() {
     }
     println!("B28_BATCH560_TAU_K cases={} opt_levels=4", cases.len());
 }
+
+/// B28-R37（B28 第三十七轮；GAP-25/GL-11j 错编译检测体系化（批 561；数位和是平方数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b28r37；exit code=返回值低 8 位）：
+/// T1→**21**；T2→**212**；T3→**149**；T4→**204**；T5→**218**；T6→**57**；T7→**1**；T8→**0**；T9→**0**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B28 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b28_r37_digit_sum_squares_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b28r37/T1_cnt_100.man", 21),
+        ("b28r37/T2_sum_100.man", 212),
+        ("b28r37/T3_cnt_1000.man", 149),
+        ("b28r37/T4_sum_1000.man", 204),
+        ("b28r37/T5_cnt_10000_mod256.man", 218),
+        ("b28r37/T6_sum_10000.man", 57),
+        ("b28r37/T7_ok_9.man", 1),
+        ("b28r37/T8_ok_2.man", 0),
+        ("b28r37/T9_ok_11.man", 0),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：数位和是平方数的数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B28_BATCH561_DSSQ cases={} opt_levels=4", cases.len());
+}
