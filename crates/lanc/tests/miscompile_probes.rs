@@ -21415,3 +21415,37 @@ fn b28_r21_reverse_and_add_opt_levels() {
     }
     println!("B28_BATCH545_RAP cases={} opt_levels=4", cases.len());
 }
+
+/// B28-R22（B28 第二十二轮；GAP-25/GL-11j 错编译检测体系化（批 546；公约数之和 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b28r22；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**3**；T3→**27**；T4→**40**；T5→**72**；T6→**135**；T7→**8**；T8→**145**；T9→**182**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B28 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b28_r22_gcd_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b28r22/T1_g_1.man", 1),
+        ("b28r22/T2_g_2.man", 3),
+        ("b28r22/T3_g_10.man", 27),
+        ("b28r22/T4_g_12.man", 40),
+        ("b28r22/T5_g_20.man", 72),
+        ("b28r22/T6_g_30.man", 135),
+        ("b28r22/T7_g_100_mod256.man", 8),
+        ("b28r22/T8_sum_100.man", 145),
+        ("b28r22/T9_sum_1000.man", 182),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：公约数之和运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B28_BATCH546_GCD_SUMS cases={} opt_levels=4", cases.len());
+}
