@@ -21693,3 +21693,40 @@ fn b28_r29_consecutive_composites_opt_levels() {
     }
     println!("B28_BATCH553_CC cases={} opt_levels=4", cases.len());
 }
+
+/// B28-R30（B28 第三十轮；GAP-25/GL-11j 错编译检测体系化（批 554；平方数位和 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b28r30；exit code=返回值低 8 位）：
+/// T1→**200**；T2→**31**；T3→**105**；T4→**46**；T5→**78**；T6→**63**；T7→**1**；T8→**9**；T9→**18**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B28 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b28_r30_square_digit_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b28r30/T1_sum_100.man", 200),
+        ("b28r30/T2_max_100.man", 31),
+        ("b28r30/T3_sum_1000.man", 105),
+        ("b28r30/T4_max_1000.man", 46),
+        ("b28r30/T5_sum_10000.man", 78),
+        ("b28r30/T6_max_10000.man", 63),
+        ("b28r30/T7_s_1.man", 1),
+        ("b28r30/T8_s_12.man", 9),
+        ("b28r30/T9_s_99.man", 18),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：平方数位和运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B28_BATCH554_SQ_DIGIT_SUMS cases={} opt_levels=4",
+        cases.len()
+    );
+}
