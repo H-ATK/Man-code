@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-931（B28-R39，GAP-25/GL-11j 批 563：popcount 之和 4 O 级；B28 39/40）
+- **报告** `docs/l9.5/b28-r39-sum-of-popcounts-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b28r39/`（9 `.man` + README）；新 `miscompile_probes::b28_r39_sum_of_popcounts_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→17；T2→63；T3→74；T4→101；T5→182；T6→3；T7→8；T8→1；T9→10。
+- **可用**：popcount 之和：Σ_{n≤10}=17；≤100→63；≤1000→74；≤10000→101；≤100000→182；popcount(7)=3、255→8、256→1、1023→10。
+- **注意**：仅 n≤100000 的逐位计数；不证明 popcount 求和公式；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r634` + MD `批 563`；行数 129 不变；`miscompile_probes` 579→**580/580**；tests 2505→**2506**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B28 clean 0/39（B24 clean 0/40）；不称 clean。
+- **B28 进度**：**B28 39/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b28r39/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b28-r39-sum-of-popcounts-opt-levels-2026-12-30.md`、B28 台账 R39、P-931、21 §1167。
+
 ## P-930（B28-R38，GAP-25/GL-11j 批 562：完全幂 4 O 级；B28 38/40）
 - **报告** `docs/l9.5/b28-r38-perfect-powers-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b28r38/`（9 `.man` + README）；新 `miscompile_probes::b28_r38_perfect_powers_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→12；T2→195；T3→40；T4→249；T5→124；T6→183；T7→1；T8→0；T9→1。
