@@ -23997,3 +23997,40 @@ fn b30_r12_sum_of_cubes_opt_levels() {
         cases.len()
     );
 }
+
+/// B30-R13（B30 第十三轮；GAP-25/GL-11j 错编译检测体系化（批 617；杨辉三角前 n 行奇数总个数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b30r13；exit code=返回值低 8 位）：
+/// T1→**37**；T2→**81**；T3→**103**；T4→**211**；T5→**243**；T6→**169**；T7→**217**；T8→**235**；T9→**161**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B30 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b30_r13_pascal_odd_prefix_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b30r13/T1_n_10.man", 37),
+        ("b30r13/T2_n_15.man", 81),
+        ("b30r13/T3_n_20.man", 103),
+        ("b30r13/T4_n_30.man", 211),
+        ("b30r13/T5_n_31.man", 243),
+        ("b30r13/T6_n_50.man", 169),
+        ("b30r13/T7_n_63.man", 217),
+        ("b30r13/T8_n_100.man", 235),
+        ("b30r13/T9_n_255.man", 161),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：杨辉三角前 n 行奇数总个数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B30_BATCH617_PASCAL_ODD_PREFIX cases={} opt_levels=4",
+        cases.len()
+    );
+}
