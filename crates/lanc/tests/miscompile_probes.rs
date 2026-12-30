@@ -19677,3 +19677,37 @@ fn b27_r12_additive_persistence_opt_levels() {
         cases.len()
     );
 }
+
+/// B27-R13（B27 第十三轮；GAP-25/GL-11j 错编译检测体系化（批 497；卡普雷卡尔 6174 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b27r13；exit code=返回值低 8 位）：
+/// T1→**3**；T2→**0**；T3→**5**；T4→**5**；T5→**5**；T6→**7**；T7→**31**；T8→**188**；T9→**81**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B27 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b27_r13_kaprekar_6174_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b27r13/T1_s_3524.man", 3),
+        ("b27r13/T2_s_6174.man", 0),
+        ("b27r13/T3_s_2111.man", 5),
+        ("b27r13/T4_s_1000.man", 5),
+        ("b27r13/T5_s_9998.man", 5),
+        ("b27r13/T6_max_reach.man", 7),
+        ("b27r13/T7_reach_cnt_mod256.man", 31),
+        ("b27r13/T8_cnt7_mod256.man", 188),
+        ("b27r13/T9_sum_reach.man", 81),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：卡普雷卡尔 6174 运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B27_BATCH497_KAPREKAR cases={} opt_levels=4", cases.len());
+}

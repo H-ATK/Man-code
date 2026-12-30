@@ -1,0 +1,101 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn kap_steps(x: i64) i64 {
+    let mut n: i64 = x
+    let mut c: i64 = 0i64
+    while n != 6174i64 && c < 20i64 {
+        let mut d: [i64; 4] = [0; 4]
+        let mut t: i64 = n
+        let mut i: i64 = 0i64
+        while i < 4i64 {
+            d[i as usize] = t % 10i64
+            t = t / 10i64
+            i = i + 1i64
+        }
+        let mut a: i64 = 0i64
+        while a < 4i64 {
+            let mut b: i64 = a + 1i64
+            while b < 4i64 {
+                if d[b as usize] < d[a as usize] {
+                    let tmp: i64 = d[a as usize]
+                    d[a as usize] = d[b as usize]
+                    d[b as usize] = tmp
+                }
+                b = b + 1i64
+            }
+            a = a + 1i64
+        }
+        let lo: i64 = d[0] * 1000i64 + d[1] * 100i64 + d[2] * 10i64 + d[3]
+        let hi: i64 = d[3] * 1000i64 + d[2] * 100i64 + d[1] * 10i64 + d[0]
+        n = hi - lo
+        c = c + 1i64
+    }
+    return c
+}
+fn kap_run(mode: i64, arg: i64) i64 {
+    if mode == 0i64 {
+        return kap_steps(arg) % 256i64
+    }
+    if mode == 1i64 {
+        let mut best: i64 = 0i64
+        let mut i: i64 = 1000i64
+        while i <= 9999i64 {
+            let s: i64 = kap_steps(i)
+            if s < 20i64 && s > best {
+                best = s
+            }
+            i = i + 1i64
+        }
+        return best % 256i64
+    }
+    if mode == 2i64 {
+        let mut cnt: i64 = 0i64
+        let mut i2: i64 = 1000i64
+        while i2 <= 9999i64 {
+            if kap_steps(i2) < 20i64 {
+                cnt = cnt + 1i64
+            }
+            i2 = i2 + 1i64
+        }
+        return cnt % 256i64
+    }
+    if mode == 3i64 {
+        let mut cnt2: i64 = 0i64
+        let mut i3: i64 = 1000i64
+        while i3 <= 9999i64 {
+            if kap_steps(i3) == arg {
+                cnt2 = cnt2 + 1i64
+            }
+            i3 = i3 + 1i64
+        }
+        return cnt2 % 256i64
+    }
+    let mut sm: i64 = 0i64
+    let mut i4: i64 = 1000i64
+    while i4 <= 9999i64 {
+        let s2: i64 = kap_steps(i4)
+        if s2 < 20i64 {
+            sm = (sm + s2) % 256i64
+        }
+        i4 = i4 + 1i64
+    }
+    return sm
+}
+fn main() i64 {
+    let v1: i64 = kap_run(0i64, 3524i64)
+    let v2: i64 = kap_run(0i64, 6174i64)
+    let v3: i64 = kap_run(0i64, 2111i64)
+    let v4: i64 = kap_run(0i64, 1000i64)
+    let v5: i64 = kap_run(0i64, 9998i64)
+    let v6: i64 = kap_run(1i64, 0i64)
+    let v7: i64 = kap_run(2i64, 0i64)
+    let v8: i64 = kap_run(3i64, 7i64)
+    let v9: i64 = kap_run(4i64, 0i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v9
+}

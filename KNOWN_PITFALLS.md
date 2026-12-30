@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-865（B27-R13，GAP-25/GL-11j 批 497：卡普雷卡尔 6174 4 O 级；B27 13/40）
+- **报告** `docs/l9.5/b27-r13-kaprekar-6174-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r13/`（9 `.man` + README）；新 `miscompile_probes::b27_r13_kaprekar_6174_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→3；T2→0；T3→5；T4→5；T5→5；T6→7；T7→31；T8→188；T9→81。
+- **可用**：4 位数（1000..9999）反复「降序数−升序数」：3524→3 步、6174→0 步、2111→5 步、1000→5 步、9998→5 步；可达（≤20 步）最大 7 步（1004/1005/…）；可达 8991 个（9 个重位数 1111..9999 到 0 循环，除外）；恰 7 步 1980 个；可达步数和 mod256=81。
+- **注意**：仅 4 位数的 ≤20 步迭代；不证明其它位数/循环分类；T7/T8 取 mod 256（8991→31、1980→188）；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r568` + MD `批 497`；行数 129 不变；`miscompile_probes` 513→**514/514**；tests 2439→**2440**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~12:15）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B27 clean 0/13（B24 clean 0/40）；不称 clean。
+- **B27 进度**：**B27 13/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r13/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r13-kaprekar-6174-opt-levels-2026-12-30.md`、B27 台账 R13、P-865、21 §1101。
+
 ## P-864（B27-R12，GAP-25/GL-11j 批 496：加性持久性/数码根 4 O 级；B27 12/40）
 - **报告** `docs/l9.5/b27-r12-additive-persistence-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r12/`（9 `.man` + README）；新 `miscompile_probes::b27_r12_additive_persistence_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→3；T2→3；T3→2；T4→6；T5→9；T6→3；T7→24；T8→211；T9→45。
