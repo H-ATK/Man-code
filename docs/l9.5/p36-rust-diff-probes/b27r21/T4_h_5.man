@@ -1,0 +1,43 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn powmod(a: i64, e: i64, m: i64) i64 {
+    let mut r: i64 = 1i64
+    let mut b: i64 = a % m
+    let mut k: i64 = e
+    while k > 0i64 {
+        if k % 2i64 == 1i64 {
+            r = (r * b) % m
+        }
+        b = (b * b) % m
+        k = k / 2i64
+    }
+    return r
+}
+fn hmod(n: i64) i64 {
+    let p: i64 = 1000000007i64
+    let mut h: i64 = 0i64
+    let mut k: i64 = 1i64
+    while k <= n {
+        h = (h + powmod(k, p - 2i64, p)) % p
+        k = k + 1i64
+    }
+    return h % 256i64
+}
+fn main() i64 {
+    let v1: i64 = hmod(1i64)
+    let v2: i64 = hmod(2i64)
+    let v3: i64 = hmod(3i64)
+    let v4: i64 = hmod(5i64)
+    let v5: i64 = hmod(10i64)
+    let v6: i64 = hmod(100i64)
+    let v7: i64 = hmod(1000i64)
+    let v8: i64 = hmod(10000i64)
+    let v9: i64 = hmod(100000i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v4
+}

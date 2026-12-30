@@ -19964,3 +19964,37 @@ fn b27_r20_icbrt_opt_levels() {
     }
     println!("B27_BATCH504_ICBRT cases={} opt_levels=4", cases.len());
 }
+
+/// B27-R21（B27 第二十一轮；GAP-25/GL-11j 错编译检测体系化（批 505；调和数 H_n mod p 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b27r21；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**5**；T3→**93**；T4→**219**；T5→**70**；T6→**167**；T7→**1**；T8→**117**；T9→**129**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B27 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b27_r21_harmonic_mod_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b27r21/T1_h_1.man", 1),
+        ("b27r21/T2_h_2.man", 5),
+        ("b27r21/T3_h_3.man", 93),
+        ("b27r21/T4_h_5.man", 219),
+        ("b27r21/T5_h_10.man", 70),
+        ("b27r21/T6_h_100.man", 167),
+        ("b27r21/T7_h_1000.man", 1),
+        ("b27r21/T8_h_10000.man", 117),
+        ("b27r21/T9_h_100000.man", 129),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：调和数 H_n mod p 运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B27_BATCH505_HARMONIC cases={} opt_levels=4", cases.len());
+}
