@@ -21242,3 +21242,37 @@ fn b28_r16_integer_triangles_opt_levels() {
         cases.len()
     );
 }
+
+/// B28-R17（B28 第十七轮；GAP-25/GL-11j 错编译检测体系化（批 541；数位和为素数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b28r17；exit code=返回值低 8 位）：
+/// T1→**37**；T2→**136**；T3→**84**；T4→**132**；T5→**194**；T6→**35**；T7→**127**；T8→**114**；T9→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B28 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b28_r17_digit_sum_primes_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b28r17/T1_cnt_100.man", 37),
+        ("b28r17/T2_sum_100.man", 136),
+        ("b28r17/T3_cnt_1000_mod256.man", 84),
+        ("b28r17/T4_sum_1000.man", 132),
+        ("b28r17/T5_cnt_10000_mod256.man", 194),
+        ("b28r17/T6_sum_10000.man", 35),
+        ("b28r17/T7_cnt_100000_mod256.man", 127),
+        ("b28r17/T8_sum_100000.man", 114),
+        ("b28r17/T9_dsp_11.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：数位和为素数的数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B28_BATCH541_DSP cases={} opt_levels=4", cases.len());
+}

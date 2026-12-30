@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-909（B28-R17，GAP-25/GL-11j 批 541：数位和为素数 4 O 级；B28 17/40）
+- **报告** `docs/l9.5/b28-r17-digit-sum-primes-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b28r17/`（9 `.man` + README）；新 `miscompile_probes::b28_r17_digit_sum_primes_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→37；T2→136；T3→84；T4→132；T5→194；T6→35；T7→127；T8→114；T9→1。
+- **可用**：数位和为素数（OEIS A028834）：2,3,5,7,11,12,14,16,20,21,23,25,29,30,32,34,38,41,43,47,49,50,52,56,58,61,65,67,70,74,76,83,85,89,92,94,98,…；≤100：37 个和→136；≤1000：340→84 个和→132；≤10000：3010→194 个和→35；≤100000：26751→127 个和→114；11 的位和 2 为素数。
+- **注意**：仅 n≤100000 的位和+试除判素；未测更大 N；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r612` + MD `批 541`；行数 129 不变；`miscompile_probes` 557→**558/558**；tests 2483→**2484**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B28 clean 0/17（B24 clean 0/40）；不称 clean。
+- **B28 进度**：**B28 17/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b28r17/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b28-r17-digit-sum-primes-opt-levels-2026-12-30.md`、B28 台账 R17、P-909、21 §1145。
+
 ## P-908（B28-R16，GAP-25/GL-11j 批 540：整数边三角形 4 O 级；B28 16/40）
 - **报告** `docs/l9.5/b28-r16-integer-triangles-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b28r16/`（9 `.man` + README）；新 `miscompile_probes::b28_r16_integer_triangles_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→1；T2→0；T3→1；T4→3；T5→12；T6→52；T7→72；T8→193；T9→136。
