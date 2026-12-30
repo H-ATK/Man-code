@@ -21554,3 +21554,37 @@ fn b28_r25_three_primes_opt_levels() {
         cases.len()
     );
 }
+
+/// B28-R26（B28 第二十六轮；GAP-25/GL-11j 错编译检测体系化（批 550；二进制分拆 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b28r26；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**4**；T3→**14**；T4→**60**；T5→**166**；T6→**18**；T7→**100**；T8→**90**；T9→**89**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B28 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b28_r26_binary_partitions_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b28r26/T1_b_1.man", 1),
+        ("b28r26/T2_b_4.man", 4),
+        ("b28r26/T3_b_10.man", 14),
+        ("b28r26/T4_b_20.man", 60),
+        ("b28r26/T5_b_30.man", 166),
+        ("b28r26/T6_b_50.man", 18),
+        ("b28r26/T7_b_100.man", 100),
+        ("b28r26/T8_b_200.man", 90),
+        ("b28r26/T9_sum_100.man", 89),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：二进制分拆运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B28_BATCH550_BINPART cases={} opt_levels=4", cases.len());
+}
