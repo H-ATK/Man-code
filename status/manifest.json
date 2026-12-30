@@ -465,10 +465,10 @@
     "progress": "B27 40/40 at 2026-12-30"
   },
   "b27": {
-    "state": "CLOSED 40/40; R1-R10 b25-takeover (D462); R11-R40 external mainline (D470); R15 first spec aborted; tests 2467; miscompile 541/541; probes 280 dirs/2520; matrix r595; R10 511/0 R20 521/0 R30 531/0 R40 541/0; CI success 29/in_progress 10/failure 1 R3 retained; clean 0/40; final b27-final-2026-12-30.md",
+    "state": "CLOSED 40/40; R1-R10 b25-takeover (D462); R11-R40 external mainline (D470); R15 first spec aborted; tests 2467; miscompile 541/541; probes 280 dirs/2520; matrix r595; R10 511 R20 521 R30 531 R40 541; CI success 29/in_progress 10/failure 1 R3 retained; clean 0/40; final b27-final-2026-12-30.md",
     "rounds_done": 40,
     "rounds_total": 40,
-    "owner": "b25-takeover (R1-R10; D462) + external mainline (R11-R40; D470)",
+    "owner": "b25-takeover (R1-R10) + external mainline (R11-R40)",
     "final": "docs/l9.5/b27-final-2026-12-30.md"
   },
   "d465": "B26 40/40 final 4f5e452c accepted (tests 2427; miscompile 501/501; probes 240/2160; matrix r555; R10-R40 4/4; clean 0/40); B27 R1 started; auto-continue; no paid; no release",
