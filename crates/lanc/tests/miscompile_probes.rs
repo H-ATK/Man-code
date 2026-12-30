@@ -21804,3 +21804,40 @@ fn b28_r32_prime_reciprocal_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B28-R33（B28 第三十三轮；GAP-25/GL-11j 错编译检测体系化（批 557；四平方和表示数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b28r33；exit code=返回值低 8 位）：
+/// T1→**8**；T2→**24**；T3→**32**；T4→**24**；T5→**48**；T6→**96**；T7→**64**；T8→**144**；T9→**232**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B28 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b28_r33_four_squares_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b28r33/T1_r4_1.man", 8),
+        ("b28r33/T2_r4_2.man", 24),
+        ("b28r33/T3_r4_3.man", 32),
+        ("b28r33/T4_r4_4.man", 24),
+        ("b28r33/T5_r4_5.man", 48),
+        ("b28r33/T6_r4_6.man", 96),
+        ("b28r33/T7_r4_7.man", 64),
+        ("b28r33/T8_r4_10.man", 144),
+        ("b28r33/T9_r4_100.man", 232),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：四平方和表示数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B28_BATCH557_FOUR_SQUARES cases={} opt_levels=4",
+        cases.len()
+    );
+}
