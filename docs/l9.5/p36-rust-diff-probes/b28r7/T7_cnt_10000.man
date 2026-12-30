@@ -1,0 +1,71 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn smap(d: i64) i64 {
+    if d == 0i64 || d == 1i64 || d == 8i64 {
+        return d
+    }
+    if d == 6i64 {
+        return 9i64
+    }
+    if d == 9i64 {
+        return 6i64
+    }
+    return -1i64
+}
+fn strobo(n: i64) i64 {
+    let mut t: i64 = n
+    let mut r: i64 = 0i64
+    while t > 0i64 {
+        let d: i64 = t % 10i64
+        let m: i64 = smap(d)
+        if m < 0i64 {
+            return 0i64
+        }
+        r = r * 10i64 + m
+        t = t / 10i64
+    }
+    if r == n {
+        return 1i64
+    }
+    return 0i64
+}
+fn strobo_cnt(T: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= T {
+        if strobo(n) == 1i64 {
+            c = c + 1i64
+        }
+        n = n + 1i64
+    }
+    return c % 256i64
+}
+fn strobo_sum(T: i64) i64 {
+    let mut s: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= T {
+        if strobo(n) == 1i64 {
+            s = (s + n) % 256i64
+        }
+        n = n + 1i64
+    }
+    return s
+}
+fn main() i64 {
+    let v1: i64 = strobo_cnt(10i64)
+    let v2: i64 = strobo_sum(10i64)
+    let v3: i64 = strobo_cnt(100i64)
+    let v4: i64 = strobo_sum(100i64)
+    let v5: i64 = strobo_cnt(1000i64)
+    let v6: i64 = strobo_sum(1000i64)
+    let v7: i64 = strobo_cnt(10000i64)
+    let v8: i64 = strobo_sum(10000i64)
+    let v9: i64 = strobo_cnt(100000i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v7
+}

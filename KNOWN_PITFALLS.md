@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-899（B28-R7，GAP-25/GL-11j 批 531：旋转对称数 4 O 级；B28 7/40）
+- **报告** `docs/l9.5/b28-r7-strobogrammatic-numbers-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b28r7/`（9 `.man` + README）；新 `miscompile_probes::b28_r7_strobogrammatic_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→2；T2→9；T3→6；T4→17；T5→18；T6→225；T7→38；T8→89；T9→98。
+- **可用**：旋转对称数/中心对称数（OEIS A000787）：1,8,11,69,88,96,101,111,181,609,619,689,808,818,888,906,916,986,1001,…；≤10：2 个和 9；≤100：6 个和 17；≤1000：18 个和→225；≤10000：38 个和→89；≤100000：98 个。
+- **注意**：仅 n≤100000 的逐位映射检查；未测带前导 0 形式（如 010）；未测更大 N；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r602` + MD `批 531`；行数 129 不变；`miscompile_probes` 547→**548/548**；tests 2473→**2474**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B28 clean 0/7（B24 clean 0/40）；不称 clean。
+- **B28 进度**：**B28 7/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b28r7/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b28-r7-strobogrammatic-numbers-opt-levels-2026-12-30.md`、B28 台账 R7、P-899、21 §1135。
+
 ## P-898（B28-R6，GAP-25/GL-11j 批 530：丑数（汉明数） 4 O 级；B28 6/40）
 - **报告** `docs/l9.5/b28-r6-ugly-numbers-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b28r6/`（9 `.man` + README）；新 `miscompile_probes::b28_r6_ugly_numbers_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→34；T2→234；T3→86；T4→35；T5→175；T6→85；T7→57；T8→54；T9→12。
