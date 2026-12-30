@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-856（B27-R4，GAP-25/GL-11j 批 488：约数个数 τ(n) 4 O 级；B27 4/40）
+- **报告** `docs/l9.5/b27-r4-divisor-count-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r4/`（9 `.man` + README）；新 `miscompile_probes::b27_r4_divisor_count_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→30；T2→32；T3→11；T4→24；T5→226；T6→157；T7→32；T8→10；T9→168。
+- **可用**：τ(n)=约数个数（n=720=2⁴·3²·5 → 5·3·2=30；840=2³·3·5·7 → 4·2·2·2=32；1024=2¹⁰ → 11；600=2³·3·5² → 4·2·3=24）；Στ(1..100)=226、Στ(1..1000)=157（mod256）；max τ≤1000=32（840/720/…）；τ 为奇数⇔完全平方，≤100 共 10 个；τ=2⇔素数，≤1000 共 168 个。
+- **注意**：仅 n≤1000（素性用 τ=2 试除判定，非筛法）；不验证 τ 的 Dirichlet 级数/平均阶；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r559` + MD `批 488`；行数 129 不变；`miscompile_probes` 504→**505/505**；tests 2430→**2431**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~08:06）**：B25 success 40（R1–R40 全绿）；B26 success 29（R1–R29）；in_progress 11（R30–R40；windows-latest 多挂起）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B27 clean 0/4（B24 clean 0/40）；不称 clean。
+- **B27 进度**：**B27 4/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r4/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r4-divisor-count-opt-levels-2026-12-30.md`、B27 台账 R4、P-856、21 §1092。
+
 ## P-855（B27-R3，GAP-25/GL-11j 批 487：电话数（对合数） 4 O 级；B27 3/40）
 - **报告** `docs/l9.5/b27-r3-telephone-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r3/`（9 `.man` + README）；新 `miscompile_probes::b27_r3_telephone_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→1；T2→10；T3→252；T4→24；T5→120；T6→224；T7→160；T8→152；T9→32。

@@ -19356,3 +19356,40 @@ fn b27_r3_telephone_opt_levels() {
     }
     println!("B27_BATCH487_TELEPHONE cases={} opt_levels=4", cases.len());
 }
+
+/// B27-R4（B27 第四轮；GAP-25/GL-11j 错编译检测体系化（批 488；约数个数 τ(n) 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b27r4；exit code=返回值低 8 位）：
+/// T1→**30**；T2→**32**；T3→**11**；T4→**24**；T5→**226**；T6→**157**；T7→**32**；T8→**10**；T9→**168**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B27 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b27_r4_divisor_count_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b27r4/T1_tau_720.man", 30),
+        ("b27r4/T2_tau_840.man", 32),
+        ("b27r4/T3_tau_1024.man", 11),
+        ("b27r4/T4_tau_600.man", 24),
+        ("b27r4/T5_sum_tau_100.man", 226),
+        ("b27r4/T6_sum_tau_1000.man", 157),
+        ("b27r4/T7_max_tau_1000.man", 32),
+        ("b27r4/T8_odd_tau_100.man", 10),
+        ("b27r4/T9_prime_cnt_1000.man", 168),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：约数个数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B27_BATCH488_DIVISOR_COUNT cases={} opt_levels=4",
+        cases.len()
+    );
+}
