@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-854（B27-R2，GAP-25/GL-11j 批 486：有序贝尔数（Fubini） 4 O 级；B27 2/40）
+- **报告** `docs/l9.5/b27-r2-fubini-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r2/`（9 `.man` + README）；新 `miscompile_probes::b27_r2_fubini_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→13；T2→29；T3→189；T4→139；T5→107；T6→157；T7→75；T8→213；T9→93。
+- **可用**：a(n)=有序集合划分数（Fubini）：a0..a10=1,1,3,13,75,541,4683,47293,545835,7087261,102247563；mod 256：a3=13、a5=29、a7=189、a10=139、a20=107、a25=157、a30=75；Σa0..10=213、Σa0..20=93。
+- **注意**：仅 n≤30 的 mod 256 DP（Pascal 行 + 卷积）；不验证闭式 Σ k!S(n,k)；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r557` + MD `批 486`；行数 129 不变；`miscompile_probes` 502→**503/503**；tests 2428→**2429**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~08:06）**：B25 success 40（R1–R40 全绿）；B26 success 29（R1–R29）；in_progress 11（R30–R40；windows-latest 多挂起）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B27 clean 0/2（B24 clean 0/40）；不称 clean。
+- **B27 进度**：**B27 2/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r2/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r2-fubini-opt-levels-2026-12-30.md`、B27 台账 R2、P-854、21 §1090。
+
 ## P-853（B27-R1，GAP-25/GL-11j 批 485：卡特兰数 4 O 级；B27 1/40）
 - **报告** `docs/l9.5/b27-r1-catalan-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r1/`（9 `.man` + README）；新 `miscompile_probes::b27_r1_catalan_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→42；T2→156；T3→125；T4→100；T5→72；T6→162；T7→139；T8→7；T9→73。

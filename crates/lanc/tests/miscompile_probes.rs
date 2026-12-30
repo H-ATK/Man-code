@@ -19288,3 +19288,37 @@ fn b27_r1_catalan_opt_levels() {
     }
     println!("B27_BATCH485_CATALAN cases={} opt_levels=4", cases.len());
 }
+
+/// B27-R2（B27 第二轮；GAP-25/GL-11j 错编译检测体系化（批 486；有序贝尔数（Fubini） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b27r2；exit code=返回值低 8 位）：
+/// T1→**13**；T2→**29**；T3→**189**；T4→**139**；T5→**107**；T6→**157**；T7→**75**；T8→**213**；T9→**93**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B27 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b27_r2_fubini_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b27r2/T1_F3.man", 13),
+        ("b27r2/T2_F5.man", 29),
+        ("b27r2/T3_F7.man", 189),
+        ("b27r2/T4_F10.man", 139),
+        ("b27r2/T5_F20.man", 107),
+        ("b27r2/T6_F25.man", 157),
+        ("b27r2/T7_F30.man", 75),
+        ("b27r2/T8_sum_0_10.man", 213),
+        ("b27r2/T9_sum_0_20.man", 93),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：有序贝尔数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B27_BATCH486_FUBINI cases={} opt_levels=4", cases.len());
+}

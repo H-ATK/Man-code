@@ -1,0 +1,52 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn fub_run(limit: i64, mode: i64, arg: i64) i64 {
+    let mut a: [i64; 64] = [0; 64]
+    let mut row: [i64; 64] = [0; 64]
+    row[0] = 1i64
+    a[0] = 1i64
+    let mut n: i64 = 1i64
+    while n <= limit {
+        let mut k: i64 = n
+        while k >= 1i64 {
+            row[k as usize] = (row[k as usize] + row[(k - 1i64) as usize]) % 256i64
+            k = k - 1i64
+        }
+        let mut sm: i64 = 0i64
+        let mut k2: i64 = 1i64
+        while k2 <= n {
+            sm = (sm + row[k2 as usize] * a[(n - k2) as usize]) % 256i64
+            k2 = k2 + 1i64
+        }
+        a[n as usize] = sm
+        n = n + 1i64
+    }
+    if mode == 0i64 {
+        return a[arg as usize] % 256i64
+    }
+    let mut s: i64 = 0i64
+    let mut i2: i64 = 0i64
+    while i2 <= limit {
+        s = (s + a[i2 as usize]) % 256i64
+        i2 = i2 + 1i64
+    }
+    return s
+}
+fn main() i64 {
+    let v1: i64 = fub_run(3i64, 0i64, 3i64)
+    let v2: i64 = fub_run(5i64, 0i64, 5i64)
+    let v3: i64 = fub_run(7i64, 0i64, 7i64)
+    let v4: i64 = fub_run(10i64, 0i64, 10i64)
+    let v5: i64 = fub_run(20i64, 0i64, 20i64)
+    let v6: i64 = fub_run(25i64, 0i64, 25i64)
+    let v7: i64 = fub_run(30i64, 0i64, 30i64)
+    let v8: i64 = fub_run(10i64, 1i64, 0i64)
+    let v9: i64 = fub_run(20i64, 1i64, 0i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v6
+}
