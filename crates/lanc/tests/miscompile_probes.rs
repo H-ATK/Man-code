@@ -19430,3 +19430,37 @@ fn b27_r5_divisor_sum_opt_levels() {
         cases.len()
     );
 }
+
+/// B27-R6（B27 第六轮；GAP-25/GL-11j 错编译检测体系化（批 490；快乐数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b27r6；exit code=返回值低 8 位）：
+/// T1→**20**；T2→**143**；T3→**0**；T4→**231**；T5→**44**；T6→**100**；T7→**64**；T8→**123**；T9→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B27 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b27_r6_happy_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b27r6/T1_cnt_100.man", 20),
+        ("b27r6/T2_cnt_1000.man", 143),
+        ("b27r6/T3_sum_100.man", 0),
+        ("b27r6/T4_sum_1000.man", 231),
+        ("b27r6/T5_nth_10.man", 44),
+        ("b27r6/T6_nth_20.man", 100),
+        ("b27r6/T7_nth_50.man", 64),
+        ("b27r6/T8_cnt_101_1000.man", 123),
+        ("b27r6/T9_is_7.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：快乐数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B27_BATCH490_HAPPY cases={} opt_levels=4", cases.len());
+}

@@ -1,0 +1,78 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn is_happy(x: i64) i64 {
+    let mut n: i64 = x
+    let mut steps: i64 = 0i64
+    while n != 1i64 && steps < 200i64 {
+        let mut s: i64 = 0i64
+        let mut t: i64 = n
+        while t > 0i64 {
+            let d: i64 = t % 10i64
+            s = s + d * d
+            t = t / 10i64
+        }
+        n = s
+        steps = steps + 1i64
+    }
+    if n == 1i64 {
+        return 1i64
+    }
+    return 0i64
+}
+fn happy_run(n: i64, mode: i64, arg: i64) i64 {
+    if mode == 0i64 {
+        let mut cnt: i64 = 0i64
+        let mut i: i64 = 1i64
+        while i <= n {
+            cnt = cnt + is_happy(i)
+            i = i + 1i64
+        }
+        return cnt % 256i64
+    }
+    if mode == 1i64 {
+        let mut s: i64 = 0i64
+        let mut i2: i64 = 1i64
+        while i2 <= n {
+            if is_happy(i2) == 1i64 {
+                s = (s + i2) % 256i64
+            }
+            i2 = i2 + 1i64
+        }
+        return s
+    }
+    if mode == 3i64 {
+        return is_happy(arg)
+    }
+    let mut cnt2: i64 = 0i64
+    let mut i3: i64 = 1i64
+    let mut ans: i64 = 0i64
+    while i3 <= 5000i64 {
+        if is_happy(i3) == 1i64 {
+            cnt2 = cnt2 + 1i64
+            if cnt2 == arg {
+                ans = i3
+                i3 = 5000i64
+            }
+        }
+        i3 = i3 + 1i64
+    }
+    return ans % 256i64
+}
+fn main() i64 {
+    let v1: i64 = happy_run(100i64, 0i64, 0i64)
+    let v2: i64 = happy_run(1000i64, 0i64, 0i64)
+    let v3: i64 = happy_run(100i64, 1i64, 0i64)
+    let v4: i64 = happy_run(1000i64, 1i64, 0i64)
+    let v5: i64 = happy_run(0i64, 2i64, 10i64)
+    let v6: i64 = happy_run(0i64, 2i64, 20i64)
+    let v7: i64 = happy_run(0i64, 2i64, 50i64)
+    let v8: i64 = happy_run(1000i64, 0i64, 0i64) - happy_run(100i64, 0i64, 0i64)
+    let v9: i64 = happy_run(0i64, 3i64, 7i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v8
+}
