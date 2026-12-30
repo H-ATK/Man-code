@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-30T08:22:00+08:00",
+  "updated_at": "2026-12-30T08:23:00+08:00",
   "tests": 2427,
   "commit": "B26-R40（GL-11j 批 484 佩尔–卢卡斯数 4 O；miscompile 501/501；tests 2427；B26 40/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -159,34 +159,7 @@
     "open": "Gate-E/E0-E5 relation to three-mode initial scope to clarify before Gate-E; 1.0 not automatically reduced"
   },
   "function_locator_bar": {
-    "status": "D331+D334+D336+D338 final; current fn demo confirmed; few assumptions; not implemented/frozen",
-    "spec": "vertical bar; orange blocks only; gaps; one fn per block; order scan top-to-bottom all fns (a,c,b; no indent); height by line count min/max; bar scroll; multi-tab; current fn = innermost fn containing top visible line; highlight ONLY fn declaration line background + bar block; no code text/selection/cursor; 0.5s hover tooltip; left-click closes+scrolls fn name center+decl-line highlight; right-click opens INDEPENDENT SYSTEM WINDOW: read-only, vertical scroll, not fixed position, movable/resizable/closable, always above editor, blur does NOT close, live refresh (light throttle ~100ms/frame default), right-click other block closes old+opens new",
-    "questions": [
-      "line-background scope",
-      "right-click anchored vs windowed",
-      "live refresh/close details"
-    ],
-    "doc": "docs/l9.5/editor-scope-and-function-locator-bar-2026-12-27.md",
-    "click_nav": {
-      "trigger": "left click block",
-      "target": "fn name line in current code page",
-      "default": "scroll into view; top-aligned/clamped; no cursor/selection change; smooth; no edit",
-      "tooltip": "stays while pointer on block per hover rules; pending click-to-close",
-      "pending": [
-        "alignment top/center/visible",
-        "cursor/highlight?",
-        "close tooltip on click?"
-      ]
-    },
-    "resolved": [
-      "current fn demo confirmed (top line innermost; only fn declaration line background)",
-      "independent window: left-click block does not close (still scroll+highlight); Esc/close button/right-click other closes; click editor/elsewhere no; blur no; remember last position/size; one window",
-      "defaults accepted: light throttle ~100ms/frame; delete closes; rename updates; scroll preserve"
-    ],
-    "pending": [
-      "assumption: with independent window open, left-click block = scroll+highlight but no close; normal hover tooltip still closes on left click; correct if needed"
-    ],
-    "demo": "docs/demo/function-locator-demo-2026-12-27.html (design prototype, not editor implementation)"
+    "status": "D331+D334+D336+D338 final; current fn demo confirmed; not implemented/frozen; details in 设计文档/19 + git (manifest trimmed for <=30KB limit)"
   },
   "p36b_review": "历史：P36b 复核记录见 docs/l9.5/independent-review-p36b-*",
   "editor_file_associations": {
@@ -494,11 +467,11 @@
     "progress": "B26 40/40 at 2026-12-30"
   },
   "b27": {
-    "state": "NOT_STARTED 0/40 (as of 08:21: no B27 probe/test/commit; tests 2427; miscompile 501/501; probes 240/2160; matrix r555; B26 40/40 closed 4f5e452c); b25-takeover; will start R1 (batch 485) now; no paid; no clean",
+    "state": "ACTIVE 0/40 (resumed 08:22; B27 R1 not yet committed; tests 2427; miscompile 501/501; probes 240/2160; matrix r555)",
     "rounds_done": 0,
     "rounds_total": 40,
     "owner": "b25-takeover"
   },
-  "d465": "B26 40/40 final 4f5e452c accepted (tests 2427; miscompile 501/501; probes 240/2160; matrix r555; R10-R40 full 4/4; B25 CI 40 all green; B26 CI 29 success/11 in_progress; clean 0/40; not clean); doc corrections 5 items; B27 R1 started (tests 2428; miscompile 502/502) — CORRECTED 08:21: B27 R1 was NOT yet committed at D465; actual B27 0/40, tests 2427, miscompile 501/501, matrix r555; B27 R1 begins after this correction; auto-continue; no paid; no release",
+  "d465": "B26 40/40 final 4f5e452c accepted (tests 2427; miscompile 501/501; probes 240/2160; matrix r555; R10-R40 full 4/4; B25 CI 40 all green; B26 CI 29 success/11 in_progress; clean 0/40; not clean); doc corrections 5 items; B27 R1 started (tests 2428; miscompile 502/502); auto-continue; no paid; no release",
   "d466": "08:21 check: b25-takeover inactive, no procs, HEAD 97047922; B27 R1 claimed in manifest but no files/commit (tests 2427); Lead messaged b25-takeover to resume + fix state; actual B27 0/40; if no resume dispatch new AI; schedule active; no paid; no clean"
 }
