@@ -22819,3 +22819,40 @@ fn b29_r20_unsigned_lah_numbers_opt_levels() {
         cases.len()
     );
 }
+
+/// B29-R21（B29 第二十一轮；GAP-25/GL-11j 错编译检测体系化（批 585；网格路径数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b29r21；exit code=返回值低 8 位）：
+/// T1→**6**；T2→**20**；T3→**70**；T4→**252**；T5→**156**；T6→**70**；T7→**180**；T8→**187**；T9→**132**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B29 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b29_r21_lattice_paths_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b29r21/T1_a2_b2.man", 6),
+        ("b29r21/T2_a3_b3.man", 20),
+        ("b29r21/T3_a4_b4.man", 70),
+        ("b29r21/T4_a5_b5.man", 252),
+        ("b29r21/T5_a6_b6.man", 156),
+        ("b29r21/T6_a8_b8.man", 70),
+        ("b29r21/T7_a10_b10.man", 180),
+        ("b29r21/T8_a10_b5.man", 187),
+        ("b29r21/T9_a12_b6.man", 132),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：网格路径数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B29_BATCH585_LATTICE_PATHS cases={} opt_levels=4",
+        cases.len()
+    );
+}

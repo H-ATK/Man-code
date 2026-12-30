@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-953（B29-R21，GAP-25/GL-11j 批 585：网格路径数 4 O 级；B29 21/40）
+- **报告** `docs/l9.5/b29-r21-lattice-paths-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b29r21/`（9 `.man` + README）；新 `miscompile_probes::b29_r21_lattice_paths_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→6；T2→20；T3→70；T4→252；T5→156；T6→70；T7→180；T8→187；T9→132。
+- **可用**：单调网格路径数 C(a+b,a)：C(4,2)=6、C(6,3)=20、C(8,4)=70、C(10,5)=252、C(12,6)=924→156、C(16,8)=12870→70、C(20,10)=184756→180、C(15,5)=3003→187、C(18,6)=18564→132。
+- **注意**：仅 a,b≤12（C(20,10)=184756 于 i64 内）；未测更大 a,b；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r656` + MD `批 585`；行数 129 不变；`miscompile_probes` 601→**602/602**；tests 2527→**2528**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B29 clean 0/21（B28 clean 0/40）；不称 clean。
+- **B29 进度**：**B29 21/40**（b29-takeover 接管唯一 core writer，D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b29r21/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b29-r21-lattice-paths-opt-levels-2026-12-31.md`、B29 台账 R21、P-953、21 §1189。
+
 ## P-952（B29-R20，GAP-25/GL-11j 批 584：无符号拉赫数 4 O 级；B29 20/40）
 - **报告** `docs/l9.5/b29-r20-unsigned-lah-numbers-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b29r20/`（9 `.man` + README）；新 `miscompile_probes::b29_r20_unsigned_lah_numbers_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→6；T2→24；T3→36；T4→120；T5→240；T6→8；T7→176；T8→56；T9→64。
