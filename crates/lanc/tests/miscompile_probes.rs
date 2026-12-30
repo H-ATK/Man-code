@@ -20995,3 +20995,40 @@ fn b28_r9_fermat_pseudoprimes_opt_levels() {
     }
     println!("B28_BATCH533_FPP2 cases={} opt_levels=4", cases.len());
 }
+
+/// B28-R10（B28 第十轮；GAP-25/GL-11j 错编译检测体系化（批 534；平方三角数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b28r10；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**201**；T3→**89**；T4→**2**；T5→**37**；T6→**4**；T7→**126**；T8→**6**；T9→**27**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B28 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b28_r10_square_triangular_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b28r10/T1_st_1.man", 1),
+        ("b28r10/T2_st_3_mod256.man", 201),
+        ("b28r10/T3_st_5_mod256.man", 89),
+        ("b28r10/T4_cnt_100.man", 2),
+        ("b28r10/T5_sum_100.man", 37),
+        ("b28r10/T6_cnt_100000.man", 4),
+        ("b28r10/T7_sum_100000.man", 126),
+        ("b28r10/T8_cnt_1e9.man", 6),
+        ("b28r10/T9_sum_1e9.man", 27),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：平方三角数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B28_BATCH534_SQ_TRIANGULAR cases={} opt_levels=4",
+        cases.len()
+    );
+}

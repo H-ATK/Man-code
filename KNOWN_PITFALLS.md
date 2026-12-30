@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-902（B28-R10，GAP-25/GL-11j 批 534：平方三角数 4 O 级；B28 10/40）
+- **报告** `docs/l9.5/b28-r10-square-triangular-numbers-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b28r10/`（9 `.man` + README）；新 `miscompile_probes::b28_r10_square_triangular_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→1；T2→201；T3→89；T4→2；T5→37；T6→4；T7→126；T8→6；T9→27。
+- **可用**：平方三角数（OEIS A001110）：1,36,1225,41616,1413721,48024900,1631432881,…；递推 a_n=34a_{n−1}−a_{n−2}+2；第 1/3/5 个=1/1225→201/1413721→89；≤100：2 个和→37；≤100000：4 个和→126；≤1e9：6 个和→27。
+- **注意**：仅 ≤1e9 的递推序列（i64 内）；未测更大项/不证明递推；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r605` + MD `批 534`；行数 129 不变；`miscompile_probes` 550→**551/551**；tests 2476→**2477**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B28 clean 0/10（B24 clean 0/40）；不称 clean。
+- **B28 进度**：**B28 10/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b28r10/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b28-r10-square-triangular-numbers-opt-levels-2026-12-30.md`、B28 台账 R10、P-902、21 §1138。
+
 ## P-901（B28-R9，GAP-25/GL-11j 批 533：费马伪素数 4 O 级；B28 9/40）
 - **报告** `docs/l9.5/b28-r9-fermat-pseudoprimes-base2-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b28r9/`（9 `.man` + README）；新 `miscompile_probes::b28_r9_fermat_pseudoprimes_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→3；T2→11；T3→22；T4→202；T5→78；T6→174；T7→1；T8→1；T9→0。

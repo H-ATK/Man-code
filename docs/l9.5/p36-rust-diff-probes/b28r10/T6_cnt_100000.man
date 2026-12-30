@@ -1,0 +1,56 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn st_cnt(T: i64) i64 {
+    let mut a: i64 = 0i64
+    let mut b: i64 = 1i64
+    let mut c: i64 = 0i64
+    while b <= T {
+        c = c + 1i64
+        let nx: i64 = 34i64 * b - a + 2i64
+        a = b
+        b = nx
+    }
+    return c % 256i64
+}
+fn st_sum(T: i64) i64 {
+    let mut a: i64 = 0i64
+    let mut b: i64 = 1i64
+    let mut s: i64 = 0i64
+    while b <= T {
+        s = (s + b) % 256i64
+        let nx: i64 = 34i64 * b - a + 2i64
+        a = b
+        b = nx
+    }
+    return s
+}
+fn st_val(k: i64) i64 {
+    let mut a: i64 = 0i64
+    let mut b: i64 = 1i64
+    let mut i: i64 = 1i64
+    while i < k {
+        let nx: i64 = 34i64 * b - a + 2i64
+        a = b
+        b = nx
+        i = i + 1i64
+    }
+    return b % 256i64
+}
+fn main() i64 {
+    let v1: i64 = st_val(1i64)
+    let v2: i64 = st_val(3i64)
+    let v3: i64 = st_val(5i64)
+    let v4: i64 = st_cnt(100i64)
+    let v5: i64 = st_sum(100i64)
+    let v6: i64 = st_cnt(100000i64)
+    let v7: i64 = st_sum(100000i64)
+    let v8: i64 = st_cnt(1000000000i64)
+    let v9: i64 = st_sum(1000000000i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v6
+}
