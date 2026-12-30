@@ -1,0 +1,44 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn comb(n: i64, k: i64) i64 {
+    let mut r: i64 = 1i64
+    let mut i: i64 = 1i64
+    while i <= k {
+        r = r * (n - k + i) / i
+        i = i + 1i64
+    }
+    return r
+}
+fn fuss(n: i64) i64 {
+    return comb(3i64 * n, n) / (2i64 * n + 1i64)
+}
+fn fuss_mod(n: i64) i64 {
+    return fuss(n) % 256i64
+}
+fn fuss_sum(K: i64) i64 {
+    let mut s: i64 = 0i64
+    let mut n: i64 = 0i64
+    while n <= K {
+        s = (s + fuss(n)) % 256i64
+        n = n + 1i64
+    }
+    return s
+}
+fn main() i64 {
+    let v1: i64 = fuss_mod(0i64)
+    let v2: i64 = fuss_mod(1i64)
+    let v3: i64 = fuss_mod(2i64)
+    let v4: i64 = fuss_mod(3i64)
+    let v5: i64 = fuss_mod(4i64)
+    let v6: i64 = fuss_mod(5i64)
+    let v7: i64 = fuss_mod(6i64)
+    let v8: i64 = fuss_mod(8i64)
+    let v9: i64 = fuss_sum(10i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v7
+}
