@@ -1,0 +1,40 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn gauss(r: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut x: i64 = -r
+    while x <= r {
+        let yy: i64 = r * r - x * x
+        let mut lo: i64 = 0i64
+        let mut hi: i64 = r + 1i64
+        while lo + 1i64 < hi {
+            let mid: i64 = (lo + hi) / 2i64
+            if mid * mid <= yy {
+                lo = mid
+            } else {
+                hi = mid
+            }
+        }
+        c = c + 2i64 * lo + 1i64
+        x = x + 1i64
+    }
+    return c % 256i64
+}
+fn main() i64 {
+    let v1: i64 = gauss(2i64)
+    let v2: i64 = gauss(3i64)
+    let v3: i64 = gauss(5i64)
+    let v4: i64 = gauss(10i64)
+    let v5: i64 = gauss(20i64)
+    let v6: i64 = gauss(50i64)
+    let v7: i64 = gauss(100i64)
+    let v8: i64 = gauss(200i64)
+    let v9: i64 = gauss(1000i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v5
+}
