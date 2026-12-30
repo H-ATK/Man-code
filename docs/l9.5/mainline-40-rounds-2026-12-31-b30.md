@@ -359,3 +359,20 @@
 - **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B30 39/40**；B28 40/40 收口 `0f0e1d30`；B27 40/40 收口 `5022c177`；B26 40/40 收口 `4f5e452c`；b29-takeover 接管唯一 core writer（D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B30-R40+）：批 644+；B30 40/40 后不停、自动开 B31 40 轮，之后每 40 轮自动续下一批。
+| B30-R40 | 2026-12-31 | **GAP-25/GL-11j 批 644：素数之和 4 O 级**：`b30-r40-sum-of-primes-opt-levels-2026-12-31.md`——9 形：17、77、72、36、32、95、104、204、121；矩阵 r715/批 644；`miscompile_probes` **661/661**；tests **2587**；evidence OK（131/2591/6/2585/2587）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~00:00）B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；clean 0/40；B30 40/40 | miscompile 661/661；clippy 0；tests 2587；evidence 131/2591/6/2585/2587；borrow 179；矩阵 129；R-12 11/11 | **CI（~00:00）：B27 success 29；in_progress 10；failure 1（R3 linux-full）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）**；全量门未跑 | `b30-r40-sum-of-primes-opt-levels-2026-12-31.md`；`b30r40/`；终稿 `b30-final-2026-12-31.md` |
+
+## B30-R40（2026-12-31，B30 第四十轮；GAP-25/GL-11j 批 644：素数之和 4 O 级）
+- 报告 `b30-r40-sum-of-primes-opt-levels-2026-12-31.md`；探针 `b30r40/`（9 `.man` + README）；新 `miscompile_probes::b30_r40_sum_of_primes_opt_levels`（9 形：17/77/72/36/32/95/104/204/121；4 O 级，逐次 stderr 空）。
+- 可用：素数之和：≤10→17、≤20→77、≤50→72、≤100→1060→36、≤500→32、≤1000→76127→95、≤5000→104、≤10000→5736396→204、≤100000→454396537→121。
+- 矩阵 JSON r715 + MD 批644；行数 129 不变；`miscompile_probes` 660→**661/661**；tests **2587**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B30 40/40**；B28 40/40 收口 `0f0e1d30`；B27 40/40 收口 `5022c177`；B26 40/40 收口 `4f5e452c`；b29-takeover 接管唯一 core writer（D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B30-R41+）：批 645+；B30 40/40 后不停、自动开 B31 40 轮，之后每 40 轮自动续下一批。
+- **B30 收口轮**：R40（批 644）为 B30 第 40 轮；B30 = 40/40（R1–R40；b29-takeover D473）；终稿 `b30-final-2026-12-31.md`；R10 601/0、R20 611/0、R30 621/0 已跑，R40 全量 checkpoint 见报告；不停，下一步自动开 B31 R1（批 645；矩阵 r716）。
+
+## B30 收口（2026-12-31；B30 40/40；b29-takeover D473）
+- B30 = **40/40**（R1–R40；批 605–644；矩阵 r676–r715）；终稿 `docs/l9.5/b30-final-2026-12-31.md`；R40 = 批 644 素数之和；全批由 b29-takeover 完成（D473）。
+- 计数：tests 2547→**2587**（+40）；`miscompile_probes` 621→**661/661**（+40）；探针 360→**400 目录 / 3600 `.man`**（+40/+360）；矩阵 r675→**r715**；P-972→**P-1012**；21 §1208→**§1248**；evidence 131/2591/6/2585/2587。
+- 全量 checkpoint：R10 601/0；R20 611/0；R30 621/0；R40 661/0（各见报告/21）。
+- **clean 0/40**（锁旧全量门未跑）；不称 clean；IR-83 OPEN；GL-04c 未关闭；Gate-L NOT_PASSED；1.0 未完成；无新 IR/P0；不发布/P0 不 waiver/L2；无付费。
+- 下一步（不停）：**B31 R1（批 645；矩阵 r716；P-1013；21 §1249；tests 2588；miscompile 662/662；探针 401 目录/3609 `.man`）** 自动续；B31 40/40 后自动开 B32…；每 40/40 报 Lead ≤12 行并继续。

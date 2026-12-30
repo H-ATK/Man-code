@@ -24984,3 +24984,40 @@ fn b30_r39_non_squarefree_counts_opt_levels() {
         cases.len()
     );
 }
+
+/// B30-R40（B30 第四十轮；GAP-25/GL-11j 错编译检测体系化（批 644；素数之和 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b30r40；exit code=返回值低 8 位）：
+/// T1→**17**；T2→**77**；T3→**72**；T4→**36**；T5→**32**；T6→**95**；T7→**104**；T8→**204**；T9→**121**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B30 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b30_r40_sum_of_primes_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b30r40/T1_n_10.man", 17),
+        ("b30r40/T2_n_20.man", 77),
+        ("b30r40/T3_n_50.man", 72),
+        ("b30r40/T4_n_100.man", 36),
+        ("b30r40/T5_n_500.man", 32),
+        ("b30r40/T6_n_1000.man", 95),
+        ("b30r40/T7_n_5000.man", 104),
+        ("b30r40/T8_n_10000.man", 204),
+        ("b30r40/T9_n_100000.man", 121),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：素数之和运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B30_BATCH644_SUM_OF_PRIMES cases={} opt_levels=4",
+        cases.len()
+    );
+}
