@@ -1,0 +1,40 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn sigma(n: i64) i64 {
+    let mut s: i64 = 0i64
+    let mut d: i64 = 1i64
+    while d <= n {
+        if n % d == 0i64 {
+            s = s + d
+        }
+        d = d + 1i64
+    }
+    return s % 256i64
+}
+fn sigma_sum(N: i64) i64 {
+    let mut s: i64 = 0i64
+    let mut d: i64 = 1i64
+    while d <= N {
+        s = (s + d * (N / d)) % 256i64
+        d = d + 1i64
+    }
+    return s
+}
+fn main() i64 {
+    let v1: i64 = sigma(1i64)
+    let v2: i64 = sigma(12i64)
+    let v3: i64 = sigma(100i64)
+    let v4: i64 = sigma(360i64)
+    let v5: i64 = sigma(720i64)
+    let v6: i64 = sigma_sum(10i64)
+    let v7: i64 = sigma_sum(100i64)
+    let v8: i64 = sigma_sum(1000i64)
+    let v9: i64 = sigma_sum(10000i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v2
+}

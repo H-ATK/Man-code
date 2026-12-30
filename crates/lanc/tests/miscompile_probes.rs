@@ -22338,3 +22338,40 @@ fn b29_r7_sum_of_divisor_counts_opt_levels() {
         cases.len()
     );
 }
+
+/// B29-R8（B29 第八轮；GAP-25/GL-11j 错编译检测体系化（批 572；约数和之和 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b29r8；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**28**；T3→**217**；T4→**146**；T5→**114**；T6→**87**；T7→**107**；T8→**41**；T9→**142**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B29 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b29_r8_sum_of_divisor_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b29r8/T1_sigma_1.man", 1),
+        ("b29r8/T2_sigma_12.man", 28),
+        ("b29r8/T3_sigma_100.man", 217),
+        ("b29r8/T4_sigma_360.man", 146),
+        ("b29r8/T5_sigma_720.man", 114),
+        ("b29r8/T6_sum_10.man", 87),
+        ("b29r8/T7_sum_100.man", 107),
+        ("b29r8/T8_sum_1000.man", 41),
+        ("b29r8/T9_sum_10000.man", 142),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：约数和之和运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B29_BATCH572_DIVISOR_SUM_SUM cases={} opt_levels=4",
+        cases.len()
+    );
+}
