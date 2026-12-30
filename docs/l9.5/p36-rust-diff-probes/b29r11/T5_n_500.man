@@ -1,0 +1,40 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn count1(N: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut f: i64 = 1i64
+    while f <= N {
+        let hi: i64 = N / (f * 10i64)
+        let cur: i64 = (N / f) % 10i64
+        let lo: i64 = N % f
+        if cur == 0i64 {
+            c = c + hi * f
+        } else {
+            if cur == 1i64 {
+                c = c + hi * f + lo + 1i64
+            } else {
+                c = c + (hi + 1i64) * f
+            }
+        }
+        f = f * 10i64
+    }
+    return c % 256i64
+}
+fn main() i64 {
+    let v1: i64 = count1(10i64)
+    let v2: i64 = count1(13i64)
+    let v3: i64 = count1(50i64)
+    let v4: i64 = count1(100i64)
+    let v5: i64 = count1(500i64)
+    let v6: i64 = count1(1000i64)
+    let v7: i64 = count1(5000i64)
+    let v8: i64 = count1(10000i64)
+    let v9: i64 = count1(100000i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v5
+}

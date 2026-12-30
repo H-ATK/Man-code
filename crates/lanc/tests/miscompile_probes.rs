@@ -22449,3 +22449,40 @@ fn b29_r10_abundant_deficient_perfect_counts_opt_levels() {
         cases.len()
     );
 }
+
+/// B29-R11（B29 第十一轮；GAP-25/GL-11j 错编译检测体系化（批 575；数字 1 出现次数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b29r11；exit code=返回值低 8 位）：
+/// T1→**2**；T2→**6**；T3→**15**；T4→**21**；T5→**200**；T6→**45**；T7→**196**；T8→**161**；T9→**81**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B29 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b29_r11_count_digit_1_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b29r11/T1_n_10.man", 2),
+        ("b29r11/T2_n_13.man", 6),
+        ("b29r11/T3_n_50.man", 15),
+        ("b29r11/T4_n_100.man", 21),
+        ("b29r11/T5_n_500.man", 200),
+        ("b29r11/T6_n_1000.man", 45),
+        ("b29r11/T7_n_5000.man", 196),
+        ("b29r11/T8_n_10000.man", 161),
+        ("b29r11/T9_n_100000.man", 81),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：数字 1 出现次数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B29_BATCH575_COUNT_DIGIT_1 cases={} opt_levels=4",
+        cases.len()
+    );
+}
