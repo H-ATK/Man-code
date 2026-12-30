@@ -19569,3 +19569,37 @@ fn b27_r9_popcount_opt_levels() {
     }
     println!("B27_BATCH493_POPCOUNT cases={} opt_levels=4", cases.len());
 }
+
+/// B27-R10（B27 第十轮；GAP-25/GL-11j 错编译检测体系化（批 494；科拉茨停时 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b27r10；exit code=返回值低 8 位）：
+/// T1→**111**；T2→**118**；T3→**178**；T4→**12**；T5→**178**；T6→**103**；T7→**150**；T8→**0**；T9→**9**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B27 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b27_r10_collatz_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b27r10/T1_cl_27.man", 111),
+        ("b27r10/T2_cl_97.man", 118),
+        ("b27r10/T3_cl_871.man", 178),
+        ("b27r10/T4_cl_837799.man", 12),
+        ("b27r10/T5_max_1000.man", 178),
+        ("b27r10/T6_argmax_1000.man", 103),
+        ("b27r10/T7_sum_1000.man", 150),
+        ("b27r10/T8_cl_1.man", 0),
+        ("b27r10/T9_cl_12.man", 9),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：科拉茨停时运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B27_BATCH494_COLLATZ cases={} opt_levels=4", cases.len());
+}

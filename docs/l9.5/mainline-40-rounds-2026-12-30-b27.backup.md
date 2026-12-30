@@ -86,3 +86,12 @@
 - **CI 查询（~08:06）**：B25 success 40（R1–R40 全绿）；B26 success 29（R1–R29）；in_progress 11（R30–R40；windows-latest 多挂起）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B27 9/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B27-R10+）：批 494+；B27 40/40 后不停、自动开 B28 40 轮，之后每 40 轮自动续下一批。
+| B27-R10 | 2026-12-30 | **GAP-25/GL-11j 批 494：科拉茨停时 4 O 级**：`b27-r10-collatz-opt-levels-2026-12-30.md`——9 形：111、118、178、12、178、103、150、0、9；矩阵 r565/批 494；`miscompile_probes` **511/511**；tests **2437**；evidence OK（131/2441/6/2435/2437）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~08:06）B25 success 40；B26 success 29（R1–R29）；in_progress 11（R30–R40，windows-latest 挂起）；failure 0；clean 0/10；B27 10/40 | miscompile 511/511；clippy 0；tests 2437；evidence 131/2441/6/2435/2437；borrow 179；矩阵 129；R-12 11/11 | **CI（~08:06）：B25 success 40；B26 success 29（R1–R29）；in_progress 11（R30–R40）；failure 0**；全量门未跑 | `b27-r10-collatz-opt-levels-2026-12-30.md`；`b27r10/` |
+
+## B27-R10（2026-12-30，B27 第十轮；GAP-25/GL-11j 批 494：科拉茨停时 4 O 级）
+- 报告 `b27-r10-collatz-opt-levels-2026-12-30.md`；探针 `b27r10/`（9 `.man` + README）；新 `miscompile_probes::b27_r10_collatz_opt_levels`（9 形：111/118/178/12/178/103/150/0/9；4 O 级，逐次 stderr 空）。
+- 可用：Collatz 总停时：27→111、97→118、871→178、837799→12、1→0、12→9；n≤1000 中 max=178（n=871）、Σ=150（mod256）；n≤100 中 max=118（97）。
+- 矩阵 JSON r565 + MD 批494；行数 129 不变；`miscompile_probes` 510→**511/511**；tests **2437**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~08:06）**：B25 success 40（R1–R40 全绿）；B26 success 29（R1–R29）；in_progress 11（R30–R40；windows-latest 多挂起）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B27 10/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B27-R11+）：批 495+；B27 40/40 后不停、自动开 B28 40 轮，之后每 40 轮自动续下一批。

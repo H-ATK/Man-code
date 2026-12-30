@@ -1,0 +1,71 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn col_steps(x: i64) i64 {
+    let mut n: i64 = x
+    let mut c: i64 = 0i64
+    while n != 1i64 && c < 1000i64 {
+        if n % 2i64 == 0i64 {
+            n = n / 2i64
+        } else {
+            n = 3i64 * n + 1i64
+        }
+        c = c + 1i64
+    }
+    return c
+}
+fn col_run(n: i64, mode: i64, arg: i64) i64 {
+    if mode == 0i64 {
+        return col_steps(arg) % 256i64
+    }
+    if mode == 1i64 {
+        let mut best: i64 = 0i64
+        let mut i: i64 = 1i64
+        while i <= n {
+            let s: i64 = col_steps(i)
+            if s > best {
+                best = s
+            }
+            i = i + 1i64
+        }
+        return best % 256i64
+    }
+    if mode == 2i64 {
+        let mut best: i64 = 0i64
+        let mut bidx: i64 = 1i64
+        let mut i2: i64 = 1i64
+        while i2 <= n {
+            let s2: i64 = col_steps(i2)
+            if s2 > best {
+                best = s2
+                bidx = i2
+            }
+            i2 = i2 + 1i64
+        }
+        return bidx % 256i64
+    }
+    let mut sm: i64 = 0i64
+    let mut i3: i64 = 1i64
+    while i3 <= n {
+        sm = (sm + col_steps(i3)) % 256i64
+        i3 = i3 + 1i64
+    }
+    return sm
+}
+fn main() i64 {
+    let v1: i64 = col_run(0i64, 0i64, 27i64)
+    let v2: i64 = col_run(0i64, 0i64, 97i64)
+    let v3: i64 = col_run(0i64, 0i64, 871i64)
+    let v4: i64 = col_run(0i64, 0i64, 837799i64)
+    let v5: i64 = col_run(1000i64, 1i64, 0i64)
+    let v6: i64 = col_run(1000i64, 2i64, 0i64)
+    let v7: i64 = col_run(1000i64, 3i64, 0i64)
+    let v8: i64 = col_run(0i64, 0i64, 1i64)
+    let v9: i64 = col_run(0i64, 0i64, 12i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v1
+}
