@@ -21310,3 +21310,40 @@ fn b28_r18_lcm_range_opt_levels() {
     }
     println!("B28_BATCH542_LCM cases={} opt_levels=4", cases.len());
 }
+
+/// B28-R19（B28 第十九轮；GAP-25/GL-11j 错编译检测体系化（批 543；素数的幂和 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b28r19；exit code=返回值低 8 位）：
+/// T1→**226**；T2→**4**；T3→**99**；T4→**248**；T5→**171**；T6→**130**；T7→**61**；T8→**74**；T9→**191**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B28 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b28_r19_prime_power_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b28r19/T1_psq_50.man", 226),
+        ("b28r19/T2_psq_100.man", 4),
+        ("b28r19/T3_psq_1000.man", 99),
+        ("b28r19/T4_psq_10000.man", 248),
+        ("b28r19/T5_psq_100000.man", 171),
+        ("b28r19/T6_pcube_100.man", 130),
+        ("b28r19/T7_pcube_1000.man", 61),
+        ("b28r19/T8_pcube_10000.man", 74),
+        ("b28r19/T9_pcube_100000.man", 191),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：素数的幂和运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B28_BATCH543_PRIME_POWER_SUMS cases={} opt_levels=4",
+        cases.len()
+    );
+}
