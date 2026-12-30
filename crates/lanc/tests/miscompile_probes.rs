@@ -24623,3 +24623,40 @@ fn b30_r29_bit_reversal_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B30-R30（B30 第三十轮；GAP-25/GL-11j 错编译检测体系化（批 634；相邻整数汉明距离之和 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b30r30；exit code=返回值低 8 位）：
+/// T1→**18**；T2→**38**；T3→**97**；T4→**197**；T5→**141**；T6→**226**；T7→**202**；T8→**11**；T9→**27**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B30 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b30_r30_adjacent_hamming_distance_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b30r30/T1_n_10.man", 18),
+        ("b30r30/T2_n_20.man", 38),
+        ("b30r30/T3_n_50.man", 97),
+        ("b30r30/T4_n_100.man", 197),
+        ("b30r30/T5_n_200.man", 141),
+        ("b30r30/T6_n_500.man", 226),
+        ("b30r30/T7_n_1000.man", 202),
+        ("b30r30/T8_n_5000.man", 11),
+        ("b30r30/T9_n_10000.man", 27),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：相邻整数汉明距离之和运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B30_BATCH634_ADJ_HAMMING cases={} opt_levels=4",
+        cases.len()
+    );
+}
