@@ -21347,3 +21347,37 @@ fn b28_r19_prime_power_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B28-R20（B28 第二十轮；GAP-25/GL-11j 错编译检测体系化（批 544；项链计数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b28r20；exit code=返回值低 8 位）：
+/// T1→**130**；T2→**108**；T3→**80**；T4→**36**；T5→**147**；T6→**208**；T7→**20**；T8→**46**；T9→**96**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B28 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b28_r20_necklaces_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b28r20/T1_n6_k3.man", 130),
+        ("b28r20/T2_n10_k2.man", 108),
+        ("b28r20/T3_n12_k3_mod256.man", 80),
+        ("b28r20/T4_n8_k2.man", 36),
+        ("b28r20/T5_n9_k3_mod256.man", 147),
+        ("b28r20/T6_n5_k4.man", 208),
+        ("b28r20/T7_n7_k2.man", 20),
+        ("b28r20/T8_n10_k3_mod256.man", 46),
+        ("b28r20/T9_n12_k2_mod256.man", 96),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：项链计数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B28_BATCH544_NECKLACE cases={} opt_levels=4", cases.len());
+}
