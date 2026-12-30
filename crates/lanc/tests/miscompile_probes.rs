@@ -24947,3 +24947,40 @@ fn b30_r38_sum_of_squared_divisors_opt_levels() {
     }
     println!("B30_BATCH642_SIGMA2 cases={} opt_levels=4", cases.len());
 }
+
+/// B30-R39（B30 第三十九轮；GAP-25/GL-11j 错编译检测体系化（批 643；含平方因子的数计数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b30r39；exit code=返回值低 8 位）：
+/// T1→**7**；T2→**11**；T3→**19**；T4→**39**；T5→**194**；T6→**136**；T7→**17**；T8→**166**；T9→**77**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B30 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b30_r39_non_squarefree_counts_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b30r39/T1_n_20.man", 7),
+        ("b30r39/T2_n_30.man", 11),
+        ("b30r39/T3_n_50.man", 19),
+        ("b30r39/T4_n_100.man", 39),
+        ("b30r39/T5_n_500.man", 194),
+        ("b30r39/T6_n_1000.man", 136),
+        ("b30r39/T7_n_2000.man", 17),
+        ("b30r39/T8_n_5000.man", 166),
+        ("b30r39/T9_n_10000.man", 77),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：含平方因子的数计数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B30_BATCH643_NON_SQUAREFREE cases={} opt_levels=4",
+        cases.len()
+    );
+}
