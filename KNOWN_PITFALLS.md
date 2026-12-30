@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-913（B28-R21，GAP-25/GL-11j 批 545：反序相加 4 O 级；B28 21/40）
+- **报告** `docs/l9.5/b28-r21-reverse-and-add-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b28r21/`（9 `.man` + README）；新 `miscompile_probes::b28_r21_reverse_and_add_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→2；T2→24；T3→0；T4→0；T5→178；T6→24；T7→13；T8→101；T9→30。
+- **可用**：反序相加：19→2 步（19+91=110→121）、89→24 步、1/11→0 步；≤100 步数和→178、最大 24；≤1000 步数和（cap30）→101、30 步内未收敛 13 个（含 196）；196→30（cap）未收敛。
+- **注意**：cap=30（i64 内最大中间值 ~1.76e16 对 ≤1000）；Lychrel 未证明；未测更大 N；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r616` + MD `批 545`；行数 129 不变；`miscompile_probes` 561→**562/562**；tests 2487→**2488**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B28 clean 0/21（B24 clean 0/40）；不称 clean。
+- **B28 进度**：**B28 21/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b28r21/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b28-r21-reverse-and-add-opt-levels-2026-12-30.md`、B28 台账 R21、P-913、21 §1149。
+
 ## P-912（B28-R20，GAP-25/GL-11j 批 544：项链计数 4 O 级；B28 20/40）
 - **报告** `docs/l9.5/b28-r20-necklace-counting-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b28r20/`（9 `.man` + README）；新 `miscompile_probes::b28_r20_necklaces_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→130；T2→108；T3→80；T4→36；T5→147；T6→208；T7→20；T8→46；T9→96。
@@ -1611,6 +1622,7 @@
 - **矩阵**：JSON `summary.r615` + MD `批 544`；行数 129 不变；`miscompile_probes` 560→**561/561**；tests 2486→**2487**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
 - **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
 - **门**：锁旧未回收 → 全量门未跑；B28 clean 0/20（B24 clean 0/40）；不称 clean。
+- **R20 全量 checkpoint**：`cargo test -p lanc --test miscompile_probes`（默认并行）→ **561 passed / 0 failed**（1767.57s）；R10/R20/R30/R40 检查点（按里程碑）。
 - **B28 进度**：**B28 20/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b28r20/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b28-r20-necklace-counting-opt-levels-2026-12-30.md`、B28 台账 R20、P-912、21 §1148。
 

@@ -21381,3 +21381,37 @@ fn b28_r20_necklaces_opt_levels() {
     }
     println!("B28_BATCH544_NECKLACE cases={} opt_levels=4", cases.len());
 }
+
+/// B28-R21（B28 第二十一轮；GAP-25/GL-11j 错编译检测体系化（批 545；反序相加 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b28r21；exit code=返回值低 8 位）：
+/// T1→**2**；T2→**24**；T3→**0**；T4→**0**；T5→**178**；T6→**24**；T7→**13**；T8→**101**；T9→**30**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B28 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b28_r21_reverse_and_add_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b28r21/T1_steps_19.man", 2),
+        ("b28r21/T2_steps_89.man", 24),
+        ("b28r21/T3_steps_1.man", 0),
+        ("b28r21/T4_steps_11.man", 0),
+        ("b28r21/T5_sum_100.man", 178),
+        ("b28r21/T6_max_100.man", 24),
+        ("b28r21/T7_notok_1000.man", 13),
+        ("b28r21/T8_sum_1000.man", 101),
+        ("b28r21/T9_steps_196.man", 30),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：反序相加运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B28_BATCH545_RAP cases={} opt_levels=4", cases.len());
+}

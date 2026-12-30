@@ -185,4 +185,14 @@
 - 矩阵 JSON r615 + MD 批544；行数 129 不变；`miscompile_probes` 560→**561/561**；tests **2487**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
 - **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B28 20/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- **全量 checkpoint（R20）**：`cargo test -p lanc --test miscompile_probes`（默认并行）→ **561 passed / 0 failed**（1767.57s）；B28 20/40。
 - 下一步（B28-R21+）：批 545+；B28 40/40 后不停、自动开 B29 40 轮，之后每 40 轮自动续下一批。
+| B28-R21 | 2026-12-30 | **GAP-25/GL-11j 批 545：反序相加 4 O 级**：`b28-r21-reverse-and-add-opt-levels-2026-12-30.md`——9 形：2、24、0、0、178、24、13、101、30；矩阵 r616/批 545；`miscompile_probes` **562/562**；tests **2488**；evidence OK（131/2492/6/2486/2488）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~19:05）B27 success 29（R1–R2、R4–R30）；in_progress 10（R31–R40）；failure 1（R3 linux-full；保留不 rerun）；clean 0/21；B28 21/40 | miscompile 562/562；clippy 0；tests 2488；evidence 131/2492/6/2486/2488；borrow 179；矩阵 129；R-12 11/11 | **CI（~19:05）：B27 success 29；in_progress 10；failure 1（R3 linux-full）**；全量门未跑 | `b28-r21-reverse-and-add-opt-levels-2026-12-30.md`；`b28r21/` |
+
+## B28-R21（2026-12-30，B28 第二十一轮；GAP-25/GL-11j 批 545：反序相加 4 O 级）
+- 报告 `b28-r21-reverse-and-add-opt-levels-2026-12-30.md`；探针 `b28r21/`（9 `.man` + README）；新 `miscompile_probes::b28_r21_reverse_and_add_opt_levels`（9 形：2/24/0/0/178/24/13/101/30；4 O 级，逐次 stderr 空）。
+- 可用：反序相加：19→2 步（19+91=110→121）、89→24 步、1/11→0 步；≤100 步数和→178、最大 24；≤1000 步数和（cap30）→101、30 步内未收敛 13 个（含 196）；196→30（cap）未收敛。
+- 矩阵 JSON r616 + MD 批545；行数 129 不变；`miscompile_probes` 561→**562/562**；tests **2488**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B28 21/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B28-R22+）：批 546+；B28 40/40 后不停、自动开 B29 40 轮，之后每 40 轮自动续下一批。

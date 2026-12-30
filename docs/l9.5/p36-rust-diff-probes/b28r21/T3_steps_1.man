@@ -1,0 +1,88 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn revnum(n: i64) i64 {
+    let mut t: i64 = n
+    let mut r: i64 = 0i64
+    while t > 0i64 {
+        r = r * 10i64 + t % 10i64
+        t = t / 10i64
+    }
+    return r
+}
+fn is_pal(n: i64) i64 {
+    if revnum(n) == n {
+        return 1i64
+    }
+    return 0i64
+}
+fn rap_steps(n: i64) i64 {
+    let mut x: i64 = n
+    let mut k: i64 = 0i64
+    while is_pal(x) == 0i64 && k < 30i64 {
+        x = x + revnum(x)
+        k = k + 1i64
+    }
+    return k
+}
+fn rap_ok(n: i64) i64 {
+    let mut x: i64 = n
+    let mut k: i64 = 0i64
+    while is_pal(x) == 0i64 && k < 30i64 {
+        x = x + revnum(x)
+        k = k + 1i64
+    }
+    if is_pal(x) == 1i64 {
+        return 1i64
+    }
+    return 0i64
+}
+fn rap_sum(T: i64) i64 {
+    let mut s: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= T {
+        s = (s + rap_steps(n)) % 256i64
+        n = n + 1i64
+    }
+    return s
+}
+fn rap_max(T: i64) i64 {
+    let mut m: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= T {
+        let k: i64 = rap_steps(n)
+        if k > m {
+            m = k
+        }
+        n = n + 1i64
+    }
+    return m % 256i64
+}
+fn rap_notok(T: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= T {
+        if rap_ok(n) == 0i64 {
+            c = c + 1i64
+        }
+        n = n + 1i64
+    }
+    return c % 256i64
+}
+fn main() i64 {
+    let v1: i64 = rap_steps(19i64)
+    let v2: i64 = rap_steps(89i64)
+    let v3: i64 = rap_steps(1i64)
+    let v4: i64 = rap_steps(11i64)
+    let v5: i64 = rap_sum(100i64)
+    let v6: i64 = rap_max(100i64)
+    let v7: i64 = rap_notok(1000i64)
+    let v8: i64 = rap_sum(1000i64)
+    let v9: i64 = rap_steps(196i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v3
+}
