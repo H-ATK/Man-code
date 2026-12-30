@@ -1,0 +1,62 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn norm256(x: i64) i64 {
+    let mut r: i64 = x % 256i64
+    if r < 0i64 {
+        r = r + 256i64
+    }
+    return r
+}
+fn gpow_re(n: i64) i64 {
+    let mut re: i64 = 1i64
+    let mut im: i64 = 0i64
+    let mut k: i64 = 0i64
+    while k < n {
+        let nr: i64 = 2i64 * re - im
+        let ni: i64 = re + 2i64 * im
+        re = nr
+        im = ni
+        k = k + 1i64
+    }
+    return norm256(re)
+}
+fn gpow_im(n: i64) i64 {
+    let mut re: i64 = 1i64
+    let mut im: i64 = 0i64
+    let mut k: i64 = 0i64
+    while k < n {
+        let nr: i64 = 2i64 * re - im
+        let ni: i64 = re + 2i64 * im
+        re = nr
+        im = ni
+        k = k + 1i64
+    }
+    return norm256(im)
+}
+fn pow5(n: i64) i64 {
+    let mut r: i64 = 1i64
+    let mut k: i64 = 0i64
+    while k < n {
+        r = r * 5i64 % 256i64
+        k = k + 1i64
+    }
+    return r
+}
+fn main() i64 {
+    let v1: i64 = gpow_re(1i64)
+    let v2: i64 = gpow_im(1i64)
+    let v3: i64 = gpow_re(2i64)
+    let v4: i64 = gpow_im(2i64)
+    let v5: i64 = gpow_re(3i64)
+    let v6: i64 = gpow_im(3i64)
+    let v7: i64 = gpow_re(10i64)
+    let v8: i64 = gpow_im(10i64)
+    let v9: i64 = pow5(10i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v8
+}

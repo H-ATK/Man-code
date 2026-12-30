@@ -21449,3 +21449,37 @@ fn b28_r22_gcd_sums_opt_levels() {
     }
     println!("B28_BATCH546_GCD_SUMS cases={} opt_levels=4", cases.len());
 }
+
+/// B28-R23（B28 第二十三轮；GAP-25/GL-11j 错编译检测体系化（批 547；高斯整数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b28r23；exit code=返回值低 8 位）：
+/// T1→**2**；T2→**1**；T3→**3**；T4→**4**；T5→**2**；T6→**11**；T7→**19**；T8→**212**；T9→**249**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B28 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b28_r23_gaussian_powers_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b28r23/T1_re_1.man", 2),
+        ("b28r23/T2_im_1.man", 1),
+        ("b28r23/T3_re_2.man", 3),
+        ("b28r23/T4_im_2.man", 4),
+        ("b28r23/T5_re_3.man", 2),
+        ("b28r23/T6_im_3.man", 11),
+        ("b28r23/T7_re_10.man", 19),
+        ("b28r23/T8_im_10.man", 212),
+        ("b28r23/T9_norm_10.man", 249),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：高斯整数幂运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B28_BATCH547_GAUSSIAN cases={} opt_levels=4", cases.len());
+}
