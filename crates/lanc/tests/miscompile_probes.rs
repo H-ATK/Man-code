@@ -20069,3 +20069,37 @@ fn b27_r23_pick_theorem_opt_levels() {
     }
     println!("B27_BATCH507_PICK cases={} opt_levels=4", cases.len());
 }
+
+/// B27-R24（B27 第二十四轮；GAP-25/GL-11j 错编译检测体系化（批 508；凯莱公式 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b27r24；exit code=返回值低 8 位）：
+/// T1→**3**；T2→**16**；T3→**125**；T4→**16**；T5→**167**；T6→**121**；T7→**43**；T8→**0**；T9→**236**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B27 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b27_r24_cayley_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b27r24/T1_c_3.man", 3),
+        ("b27r24/T2_c_4.man", 16),
+        ("b27r24/T3_c_5.man", 125),
+        ("b27r24/T4_c_6.man", 16),
+        ("b27r24/T5_c_7.man", 167),
+        ("b27r24/T6_c_9.man", 121),
+        ("b27r24/T7_c_11.man", 43),
+        ("b27r24/T8_c_12.man", 0),
+        ("b27r24/T9_sum_2_12.man", 236),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：凯莱公式运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B27_BATCH508_CAYLEY cases={} opt_levels=4", cases.len());
+}
