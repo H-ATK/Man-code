@@ -20316,3 +20316,40 @@ fn b27_r30_safe_primes_opt_levels() {
         cases.len()
     );
 }
+
+/// B27-R31（B27 第三十一轮；GAP-25/GL-11j 错编译检测体系化（批 515；索菲·热尔曼素数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b27r31；exit code=返回值低 8 位）：
+/// T1→**10**；T2→**83**；T3→**37**；T4→**144**；T5→**190**；T6→**155**；T7→**70**；T8→**77**；T9→**53**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B27 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b27_r31_sophie_germain_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b27r31/T1_cnt_100.man", 10),
+        ("b27r31/T2_sum_100.man", 83),
+        ("b27r31/T3_cnt_1000.man", 37),
+        ("b27r31/T4_sum_1000.man", 144),
+        ("b27r31/T5_cnt_10000.man", 190),
+        ("b27r31/T6_sum_10000.man", 155),
+        ("b27r31/T7_cnt_20000.man", 70),
+        ("b27r31/T8_sum_20000.man", 77),
+        ("b27r31/T9_kth_8.man", 53),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：索菲·热尔曼素数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B27_BATCH515_SOPHIE_GERMAIN cases={} opt_levels=4",
+        cases.len()
+    );
+}

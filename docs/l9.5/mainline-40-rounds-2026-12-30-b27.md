@@ -291,3 +291,12 @@
 - **in_progress 9**：R21–R29（均 windows-latest in_progress；其余 3 job success）。
 - **queued 1**：R30（run 52690670928）。
 - 判读：未全绿 → 不称 clean；全量门未跑（ai-write.lock 旧句柄被占，D407）→ B27 clean 0/30。
+| B27-R31 | 2026-12-30 | **GAP-25/GL-11j 批 515：索菲·热尔曼素数 4 O 级**：`b27-r31-sophie-germain-primes-opt-levels-2026-12-30.md`——9 形：10、83、37、144、190、155、70、77、53；矩阵 r586/批 515；`miscompile_probes` **532/532**；tests **2458**；evidence OK（131/2462/6/2456/2458）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~14:50）B27 success 19（R1、R2、R4–R20）；in_progress 9（R21–R29）；queued 1（R30）；failure 1（R3 linux-full；保留不 rerun）；clean 0/31；B27 31/40 | miscompile 532/532；clippy 0；tests 2458；evidence 131/2462/6/2456/2458；borrow 179；矩阵 129；R-12 11/11 | **CI（~14:50）：B27 success 19；in_progress 9；queued 1；failure 1（R3 linux-full）**；全量门未跑 | `b27-r31-sophie-germain-primes-opt-levels-2026-12-30.md`；`b27r31/` |
+
+## B27-R31（2026-12-30，B27 第三十一轮；GAP-25/GL-11j 批 515：索菲·热尔曼素数 4 O 级）
+- 报告 `b27-r31-sophie-germain-primes-opt-levels-2026-12-30.md`；探针 `b27r31/`（9 `.man` + README）；新 `miscompile_probes::b27_r31_sophie_germain_opt_levels`（9 形：10/83/37/144/190/155/70/77/53；4 O 级，逐次 stderr 空）。
+- 可用：索菲·热尔曼素数：2,3,5,11,23,29,41,53,83,89,113,131,173,179,191,233,239,251,281,293,…；≤100：10 个和 83；≤1000：37 个和→144；≤10000：190 个和→155；≤20000：326→70 和→77；第 8 个=83。
+- 矩阵 JSON r586 + MD 批515；行数 129 不变；`miscompile_probes` 531→**532/532**；tests **2458**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~14:50）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 30 run：success 19（R1、R2、R4–R20）；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；in_progress 9（R21–R29；windows-latest 挂起，其他 3 job success）；queued 1（R30）；B27 未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B27 31/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B27-R32+）：批 516+；B27 40/40 后不停、自动开 B28 40 轮，之后每 40 轮自动续下一批。
