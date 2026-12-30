@@ -24071,3 +24071,40 @@ fn b30_r14_integer_fourth_root_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B30-R15（B30 第十五轮；GAP-25/GL-11j 错编译检测体系化（批 619；完全平方数与完全立方数计数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b30r15；exit code=返回值低 8 位）：
+/// T1→**3**；T2→**10**；T3→**31**；T4→**100**；T5→**60**；T6→**2**；T7→**4**；T8→**10**；T9→**21**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B30 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b30_r15_square_and_cube_counts_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b30r15/T1_sq_10.man", 3),
+        ("b30r15/T2_sq_100.man", 10),
+        ("b30r15/T3_sq_1000.man", 31),
+        ("b30r15/T4_sq_10000.man", 100),
+        ("b30r15/T5_sq_100000.man", 60),
+        ("b30r15/T6_cu_10.man", 2),
+        ("b30r15/T7_cu_100.man", 4),
+        ("b30r15/T8_cu_1000.man", 10),
+        ("b30r15/T9_cu_10000.man", 21),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：完全平方数与完全立方数计数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B30_BATCH619_SQUARE_CUBE_COUNTS cases={} opt_levels=4",
+        cases.len()
+    );
+}
