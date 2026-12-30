@@ -1,3 +1,5 @@
+> **▶ 用户 12:12（D470）：外部主线 AI 接回唯一 core writer；`b25-takeover` 暂停、不再推主线（不得双写）；从 B27-R11（批 495）续（B27 10/40；HEAD `2f73ebc0`；tests 2437；miscompile 511/511；探针 250/2250；R10 checkpoint 511/0）；B27 40/40 后 B28 40 轮自动续；Lead 不派后台 AI、不建 schedule、不自动检查；无付费；不称 clean。**
+>
 > **⏸ 用户 09:12（D468）：“让所有ai本轮结束后先暂停。”** `b25-takeover` **只完成当前轮即停**；不开始下一轮/B28；不新开 CI/门/任务；全部 AI 暂停（其余 inactive）；**不自动恢复**；schedule 已删（0）；恢复等用户明确“继续/恢复”。
 >
 > **▶ D462（04:30）：外部主线失联 >58 分钟（最后提交 `fa34ac8f` 03:32；无进程/无 pause/终稿；29 项 WIP 未动）→ Lead 派新 DSH subagent `b25-takeover` 接管（唯一 core writer；旧主线不得再写/不得双写）；从 B25 R36（批 440）续到 40/40，然后开 B26 R1–R40 并自动续下一轮/下一批；WIP 不 reset/clean；无付费；不称 clean。**
