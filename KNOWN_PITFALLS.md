@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-952（B29-R20，GAP-25/GL-11j 批 584：无符号拉赫数 4 O 级；B29 20/40）
+- **报告** `docs/l9.5/b29-r20-unsigned-lah-numbers-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b29r20/`（9 `.man` + README）；新 `miscompile_probes::b29_r20_unsigned_lah_numbers_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→6；T2→24；T3→36；T4→120；T5→240；T6→8；T7→176；T8→56；T9→64。
+- **可用**：无符号拉赫数（OEIS A105278）：L(3,1)=6、L(4,1)=24、L(4,2)=36、L(5,1)=120、L(5,2)=240、L(6,2)=1800→8、L(6,3)=1200→176、L(7,3)=12600→56、L(8,3)=141120→64。
+- **注意**：仅 n≤8（8!=40320 于 i64 内）；公式 comb·fact；未测更大 n；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r655` + MD `批 584`；行数 129 不变；`miscompile_probes` 600→**601/601**；tests 2526→**2527**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B29 clean 0/20（B28 clean 0/40）；不称 clean。
+- **B29 进度**：**B29 20/40**（b29-takeover 接管唯一 core writer，D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b29r20/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b29-r20-unsigned-lah-numbers-opt-levels-2026-12-31.md`、B29 台账 R20、P-952、21 §1188。
+
 ## P-951（B29-R19，GAP-25/GL-11j 批 583：分拆为不同部分数 4 O 级；B29 19/40）
 - **报告** `docs/l9.5/b29-r19-distinct-part-partitions-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b29r19/`（9 `.man` + README）；新 `miscompile_probes::b29_r19_distinct_part_partitions_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→10；T2→64；T3→40；T4→89；T5→74；T6→128；T7→231；T8→0；T9→121。

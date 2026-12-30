@@ -1,0 +1,42 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn fact(n: i64) i64 {
+    let mut r: i64 = 1i64
+    let mut i: i64 = 2i64
+    while i <= n {
+        r = r * i
+        i = i + 1i64
+    }
+    return r
+}
+fn comb(n: i64, k: i64) i64 {
+    let mut r: i64 = 1i64
+    let mut i: i64 = 1i64
+    while i <= k {
+        r = r * (n - k + i) / i
+        i = i + 1i64
+    }
+    return r
+}
+fn lah(n: i64, k: i64) i64 {
+    let c: i64 = comb(n - 1i64, k - 1i64)
+    return c * fact(n) / fact(k) % 256i64
+}
+fn main() i64 {
+    let v1: i64 = lah(3i64, 1i64)
+    let v2: i64 = lah(4i64, 1i64)
+    let v3: i64 = lah(4i64, 2i64)
+    let v4: i64 = lah(5i64, 1i64)
+    let v5: i64 = lah(5i64, 2i64)
+    let v6: i64 = lah(6i64, 2i64)
+    let v7: i64 = lah(6i64, 3i64)
+    let v8: i64 = lah(7i64, 3i64)
+    let v9: i64 = lah(8i64, 3i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v4
+}

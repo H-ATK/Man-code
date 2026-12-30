@@ -22782,3 +22782,40 @@ fn b29_r19_distinct_part_partitions_opt_levels() {
         cases.len()
     );
 }
+
+/// B29-R20（B29 第二十轮；GAP-25/GL-11j 错编译检测体系化（批 584；无符号拉赫数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b29r20；exit code=返回值低 8 位）：
+/// T1→**6**；T2→**24**；T3→**36**；T4→**120**；T5→**240**；T6→**8**；T7→**176**；T8→**56**；T9→**64**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B29 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b29_r20_unsigned_lah_numbers_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b29r20/T1_n3_k1.man", 6),
+        ("b29r20/T2_n4_k1.man", 24),
+        ("b29r20/T3_n4_k2.man", 36),
+        ("b29r20/T4_n5_k1.man", 120),
+        ("b29r20/T5_n5_k2.man", 240),
+        ("b29r20/T6_n6_k2.man", 8),
+        ("b29r20/T7_n6_k3.man", 176),
+        ("b29r20/T8_n7_k3.man", 56),
+        ("b29r20/T9_n8_k3.man", 64),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：无符号拉赫数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B29_BATCH584_UNSIGNED_LAH cases={} opt_levels=4",
+        cases.len()
+    );
+}
