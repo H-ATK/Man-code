@@ -23775,3 +23775,40 @@ fn b30_r6_fibonacci_last_digit_counts_opt_levels() {
         cases.len()
     );
 }
+
+/// B30-R7（B30 第七轮；GAP-25/GL-11j 错编译检测体系化（批 611；平方数约数个数之和 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b30r7；exit code=返回值低 8 位）：
+/// T1→**15**；T2→**48**；T3→**132**；T4→**240**；T5→**214**；T6→**170**；T7→**140**；T8→**120**；T9→**0**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B30 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b30_r7_sum_tau_of_squares_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b30r7/T1_n_5.man", 15),
+        ("b30r7/T2_n_10.man", 48),
+        ("b30r7/T3_n_20.man", 132),
+        ("b30r7/T4_n_30.man", 240),
+        ("b30r7/T5_n_50.man", 214),
+        ("b30r7/T6_n_100.man", 170),
+        ("b30r7/T7_n_200.man", 140),
+        ("b30r7/T8_n_300.man", 120),
+        ("b30r7/T9_n_500.man", 0),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：平方数约数个数之和运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B30_BATCH611_SUM_TAU_SQUARES cases={} opt_levels=4",
+        cases.len()
+    );
+}
