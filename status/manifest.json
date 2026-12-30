@@ -366,12 +366,17 @@
   },
   "ledger_b29": "docs/l9.5/mainline-40-rounds-2026-12-31-b29.md",
   "b30": {
-    "state": "CLOSED 40/40 by b29-takeover; R1-R40; tests 2587; miscompile 661/661; probes 400 dirs/3600; matrix r715; final b30-final-2026-12-31.md",
+    "state": "CLOSED 40/40 at 5b4cb253; R40 3c1425b7; final b30-final-2026-12-31.md; tests 2587; miscompile 661/661; probes 400/3600; matrix r715; R10-R40 631/641/651/661 all 0 fail; CI 29 success/10 in_progress/1 failure R26 retained; clean 0/40; accepted D475",
     "rounds_done": 40,
     "rounds_total": 40,
-    "owner": "b29-takeover",
-    "final": "docs/l9.5/b30-final-2026-12-31.md"
+    "owner": "b29-takeover"
   },
-  "d474": "B29 40/40 final 709af5e3 accepted (tests 2547; miscompile 621/621; probes 360/3240; matrix r675; R10-R40 591/601/611/621 all pass; CI 32 success/7 in_progress/1 failure R31 retained; B28 CI 39/1 R22; clean 0/40; not clean); B30 R1 started (tests 2548; miscompile 622/622; r676); auto-continue; no paid; no release",
-  "ledger_b30": "docs/l9.5/mainline-40-rounds-2026-12-31-b30.md"
+  "ledger_b30": "docs/l9.5/mainline-40-rounds-2026-12-31-b30.md",
+  "b31": {
+    "state": "ACTIVE R1 (batch 645; tests 2588; miscompile 662/662; probes 401/3609; matrix r716); b29-takeover; auto-continue R1-R40; 40/40 report Lead; no paid; no clean",
+    "rounds_done": 1,
+    "rounds_total": 40,
+    "owner": "b29-takeover"
+  },
+  "d475": "B30 40/40 final 5b4cb253 accepted (tests 2587; miscompile 661/661; probes 400/3600; matrix r715; R10-R40 631/641/651/661 all pass; CI 29 success/10 in_progress/1 failure R26 retained; clean 0/40; not clean); B31 R1 started (tests 2588; miscompile 662/662; r716); auto-continue; no paid; no release"
 }
