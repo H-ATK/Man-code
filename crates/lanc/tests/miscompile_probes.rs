@@ -23038,3 +23038,40 @@ fn b29_r26_digit_square_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B29-R27（B29 第二十七轮；GAP-25/GL-11j 错编译检测体系化（批 591；Fibonacci 数位和 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b29r27；exit code=返回值低 8 位）：
+/// T1→**10**；T2→**24**；T3→**17**；T4→**24**；T5→**46**；T6→**54**；T7→**62**；T8→**84**；T9→**73**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B29 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b29_r27_fibonacci_digit_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b29r27/T1_n_10.man", 10),
+        ("b29r27/T2_n_20.man", 24),
+        ("b29r27/T3_n_30.man", 17),
+        ("b29r27/T4_n_40.man", 24),
+        ("b29r27/T5_n_50.man", 46),
+        ("b29r27/T6_n_60.man", 54),
+        ("b29r27/T7_n_70.man", 62),
+        ("b29r27/T8_n_80.man", 84),
+        ("b29r27/T9_n_90.man", 73),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Fibonacci 数位和运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B29_BATCH591_FIBONACCI_DIGIT_SUM cases={} opt_levels=4",
+        cases.len()
+    );
+}
