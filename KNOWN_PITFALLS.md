@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-928（B28-R36，GAP-25/GL-11j 批 560：恰好 k 个约数 4 O 级；B28 36/40）
+- **报告** `docs/l9.5/b28-r36-exactly-k-divisors-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b28r36/`（9 `.man` + README）；新 `miscompile_probes::b28_r36_exactly_k_divisors_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→168；T2→11；T3→36；T4→3；T5→110；T6→180；T7→97；T8→48；T9→16。
+- **可用**：恰好 k 个正约数（≤1000 计数）：k=2（素数）168、k=3（素平方）11、k=4 292→36、k=5 3、k=6 110、k=8 180、k=12 97、k=16 48、k=24 16；k=2 时 ≤100 为 25、k=4 时 ≤100 为 32。
+- **注意**：仅 n≤1000 的试除约数计数；不证明约数个数公式；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r631` + MD `批 560`；行数 129 不变；`miscompile_probes` 576→**577/577**；tests 2502→**2503**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B28 clean 0/36（B24 clean 0/40）；不称 clean。
+- **B28 进度**：**B28 36/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b28r36/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b28-r36-exactly-k-divisors-opt-levels-2026-12-30.md`、B28 台账 R36、P-928、21 §1164。
+
 ## P-927（B28-R35，GAP-25/GL-11j 批 559：不含数字 4 的数 4 O 级；B28 35/40）
 - **报告** `docs/l9.5/b28-r35-avoid-digit-4-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b28r35/`（9 `.man` + README）；新 `miscompile_probes::b28_r35_no_digit4_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→81；T2→63；T3→217；T4→223；T5→161；T6→167；T7→169；T8→127；T9→1。

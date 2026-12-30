@@ -21909,3 +21909,37 @@ fn b28_r35_no_digit4_opt_levels() {
     }
     println!("B28_BATCH559_NO4 cases={} opt_levels=4", cases.len());
 }
+
+/// B28-R36（B28 第三十六轮；GAP-25/GL-11j 错编译检测体系化（批 560；恰好 k 个约数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b28r36；exit code=返回值低 8 位）：
+/// T1→**168**；T2→**11**；T3→**36**；T4→**3**；T5→**110**；T6→**180**；T7→**97**；T8→**48**；T9→**16**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B28 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b28_r36_exactly_k_divisors_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b28r36/T1_k_2.man", 168),
+        ("b28r36/T2_k_3.man", 11),
+        ("b28r36/T3_k_4.man", 36),
+        ("b28r36/T4_k_5.man", 3),
+        ("b28r36/T5_k_6.man", 110),
+        ("b28r36/T6_k_8.man", 180),
+        ("b28r36/T7_k_12.man", 97),
+        ("b28r36/T8_k_16.man", 48),
+        ("b28r36/T9_k_24.man", 16),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：恰好 k 个约数的数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B28_BATCH560_TAU_K cases={} opt_levels=4", cases.len());
+}
