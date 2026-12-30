@@ -1,0 +1,78 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn is_semi(n: i64) i64 {
+    let mut t: i64 = n
+    let mut c: i64 = 0i64
+    let mut d: i64 = 2i64
+    while d * d <= t {
+        while t % d == 0i64 {
+            c = c + 1i64
+            t = t / d
+            if c > 2i64 {
+                return 0i64
+            }
+        }
+        d = d + 1i64
+    }
+    if t > 1i64 {
+        c = c + 1i64
+    }
+    if c == 2i64 {
+        return 1i64
+    }
+    return 0i64
+}
+fn semi_cnt(T: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut n: i64 = 2i64
+    while n <= T {
+        if is_semi(n) == 1i64 {
+            c = c + 1i64
+        }
+        n = n + 1i64
+    }
+    return c % 256i64
+}
+fn semi_sum(T: i64) i64 {
+    let mut s: i64 = 0i64
+    let mut n: i64 = 2i64
+    while n <= T {
+        if is_semi(n) == 1i64 {
+            s = (s + n) % 256i64
+        }
+        n = n + 1i64
+    }
+    return s
+}
+fn semi_kth(k: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut n: i64 = 2i64
+    while c < k {
+        if is_semi(n) == 1i64 {
+            c = c + 1i64
+            if c == k {
+                return n
+            }
+        }
+        n = n + 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let v1: i64 = semi_cnt(100i64)
+    let v2: i64 = semi_sum(100i64)
+    let v3: i64 = semi_cnt(1000i64)
+    let v4: i64 = semi_sum(1000i64)
+    let v5: i64 = semi_cnt(10000i64)
+    let v6: i64 = semi_sum(10000i64)
+    let v7: i64 = semi_kth(10i64)
+    let v8: i64 = semi_kth(20i64)
+    let v9: i64 = semi_kth(30i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v4
+}

@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-896（B28-R4，GAP-25/GL-11j 批 528：半素数 4 O 级；B28 4/40）
+- **报告** `docs/l9.5/b28-r4-semiprimes-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b28r4/`（9 `.man` + README）；新 `miscompile_probes::b28_r4_semiprimes_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→34；T2→171；T3→43；T4→238；T5→65；T6→146；T7→26；T8→57；T9→87。
+- **可用**：半素数（OEIS A001358）：4,6,9,10,14,15,21,22,25,26,33,34,35,38,39,46,49,51,55,57,58,62,65,69,74,77,82,85,86,87,…；≤100：34 个和 171；≤1000：299→43 个和→238；≤10000：2625→65 个和→146；第 10/20/30 个=26/57/87。
+- **注意**：仅 n≤10000 的试除分解；未测更大 N；不证明计数公式；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r599` + MD `批 528`；行数 129 不变；`miscompile_probes` 544→**545/545**；tests 2470→**2471**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B28 clean 0/4（B24 clean 0/40）；不称 clean。
+- **B28 进度**：**B28 4/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b28r4/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b28-r4-semiprimes-opt-levels-2026-12-30.md`、B28 台账 R4、P-896、21 §1132。
+
 ## P-895（B28-R3，GAP-25/GL-11j 批 527：表亲素数 4 O 级；B28 3/40）
 - **报告** `docs/l9.5/b28-r3-cousin-primes-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b28r3/`（9 `.man` + README）；新 `miscompile_probes::b28_r3_cousin_primes_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→9；T2→109；T3→41；T4→27；T5→203；T6→159；T7→192；T8→94；T9→103。
