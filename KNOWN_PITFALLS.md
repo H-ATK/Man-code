@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-879（B27-R27，GAP-25/GL-11j 批 511：二进制无连续 1 计数 4 O 级；B27 27/40）
+- **报告** `docs/l9.5/b27-r27-binary-no-consecutive-ones-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r27/`（9 `.man` + README）；新 `miscompile_probes::b27_r27_no_consecutive_ones_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→7；T2→39；T3→33；T4→109；T5→143；T6→155；T7→74；T8→120；T9→84。
+- **可用**：二进制无连续 1 的整数（OEIS A003714 变体；含 1..T）：1,2,4,5,8,9,10,16,17,18,20,…；1..10：7 个和 39；≤100：33 个和→109；≤1000：143 个和→155；≤10000：842→74 和→120；≤100000：4180→84。
+- **注意**：仅 n≤100000 的逐位检查；不含 0；不证明 Fibonacci 计数恒等式；未测更大 N；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r582` + MD `批 511`；行数 129 不变；`miscompile_probes` 527→**528/528**；tests 2453→**2454**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~12:15）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B27 clean 0/27（B24 clean 0/40）；不称 clean。
+- **B27 进度**：**B27 27/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r27/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r27-binary-no-consecutive-ones-opt-levels-2026-12-30.md`、B27 台账 R27、P-879、21 §1115。
+
 ## P-878（B27-R26，GAP-25/GL-11j 批 510：无零数字 4 O 级；B27 26/40）
 - **报告** `docs/l9.5/b27-r26-zeroless-numbers-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r26/`（9 `.man` + README）；新 `miscompile_probes::b27_r26_zeroless_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→9；T2→45；T3→90；T4→148；T5→51；T6→7；T7→212；T8→154；T9→125。

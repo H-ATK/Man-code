@@ -20174,3 +20174,37 @@ fn b27_r26_zeroless_opt_levels() {
     }
     println!("B27_BATCH510_ZEROLESS cases={} opt_levels=4", cases.len());
 }
+
+/// B27-R27（B27 第二十七轮；GAP-25/GL-11j 错编译检测体系化（批 511；二进制无连续 1 计数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b27r27；exit code=返回值低 8 位）：
+/// T1→**7**；T2→**39**；T3→**33**；T4→**109**；T5→**143**；T6→**155**；T7→**74**；T8→**120**；T9→**84**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B27 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b27_r27_no_consecutive_ones_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b27r27/T1_cnt_10.man", 7),
+        ("b27r27/T2_sum_10.man", 39),
+        ("b27r27/T3_cnt_100.man", 33),
+        ("b27r27/T4_sum_100.man", 109),
+        ("b27r27/T5_cnt_1000.man", 143),
+        ("b27r27/T6_sum_1000.man", 155),
+        ("b27r27/T7_cnt_10000_mod256.man", 74),
+        ("b27r27/T8_sum_10000.man", 120),
+        ("b27r27/T9_cnt_100000_mod256.man", 84),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：二进制无连续 1 计数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B27_BATCH511_NO11 cases={} opt_levels=4", cases.len());
+}
