@@ -1,0 +1,84 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn is_prime(x: i64) i64 {
+    if x < 2i64 {
+        return 0i64
+    }
+    if x % 2i64 == 0i64 {
+        if x == 2i64 {
+            return 1i64
+        }
+        return 0i64
+    }
+    let mut i: i64 = 3i64
+    while i * i <= x {
+        if x % i == 0i64 {
+            return 0i64
+        }
+        i = i + 2i64
+    }
+    return 1i64
+}
+fn cc_max(T: i64) i64 {
+    let mut best: i64 = 0i64
+    let mut cur: i64 = 0i64
+    let mut n: i64 = 2i64
+    while n <= T {
+        if is_prime(n) == 0i64 {
+            cur = cur + 1i64
+            if cur > best {
+                best = cur
+            }
+        } else {
+            cur = 0i64
+        }
+        n = n + 1i64
+    }
+    return best % 256i64
+}
+fn cc_runs(T: i64) i64 {
+    let mut runs: i64 = 0i64
+    let mut cur: i64 = 0i64
+    let mut n: i64 = 2i64
+    while n <= T {
+        if is_prime(n) == 0i64 {
+            cur = cur + 1i64
+        } else {
+            if cur > 0i64 {
+                runs = runs + 1i64
+            }
+            cur = 0i64
+        }
+        n = n + 1i64
+    }
+    return runs % 256i64
+}
+fn cc_cnt(T: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut n: i64 = 2i64
+    while n <= T {
+        if is_prime(n) == 0i64 {
+            c = c + 1i64
+        }
+        n = n + 1i64
+    }
+    return c % 256i64
+}
+fn main() i64 {
+    let v1: i64 = cc_max(50i64)
+    let v2: i64 = cc_runs(50i64)
+    let v3: i64 = cc_max(100i64)
+    let v4: i64 = cc_runs(100i64)
+    let v5: i64 = cc_max(500i64)
+    let v6: i64 = cc_runs(500i64)
+    let v7: i64 = cc_max(10000i64)
+    let v8: i64 = cc_runs(10000i64)
+    let v9: i64 = cc_cnt(1000i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v4
+}

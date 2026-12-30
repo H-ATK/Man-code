@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-921（B28-R29，GAP-25/GL-11j 批 553：连续合数段 4 O 级；B28 29/40）
+- **报告** `docs/l9.5/b28-r29-consecutive-composites-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b28r29/`（9 `.man` + README）；新 `miscompile_probes::b28_r29_consecutive_composites_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→5；T2→13；T3→7；T4→23；T5→13；T6→93；T7→35；T8→203；T9→63。
+- **可用**：连续合数段：≤50 最长 5、13 段；≤100 最长 7、23 段；≤500 最长 13、93 段；≤1000 最长 19、166 段；≤10000 最长 35、1227→203 段（905–?）；2..1000 合数 831→63 个。
+- **注意**：仅 T≤10000 的试除统计；不证明合数段分布/未测更大；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r624` + MD `批 553`；行数 129 不变；`miscompile_probes` 569→**570/570**；tests 2495→**2496**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B28 clean 0/29（B24 clean 0/40）；不称 clean。
+- **B28 进度**：**B28 29/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b28r29/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b28-r29-consecutive-composites-opt-levels-2026-12-30.md`、B28 台账 R29、P-921、21 §1157。
+
 ## P-920（B28-R28，GAP-25/GL-11j 批 552：欧拉 φ 迭代链 4 O 级；B28 28/40）
 - **报告** `docs/l9.5/b28-r28-phi-chains-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b28r28/`（9 `.man` + README）；新 `miscompile_probes::b28_r28_phi_chains_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→0；T2→1；T3→3；T4→6；T5→9；T6→22；T7→3；T8→230；T9→216。
