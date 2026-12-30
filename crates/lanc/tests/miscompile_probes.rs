@@ -22560,3 +22560,40 @@ fn b29_r13_alternating_digit_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B29-R14（B29 第十四轮；GAP-25/GL-11j 错编译检测体系化（批 578；仅含偶数字的数计数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b29r14；exit code=返回值低 8 位）：
+/// T1→**4**；T2→**24**；T3→**74**；T4→**124**；T5→**125**；T6→**118**；T7→**112**；T8→**82**；T9→**52**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B29 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b29_r14_even_digit_numbers_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b29r14/T1_n_10.man", 4),
+        ("b29r14/T2_n_100.man", 24),
+        ("b29r14/T3_n_500.man", 74),
+        ("b29r14/T4_n_1000.man", 124),
+        ("b29r14/T5_n_2000.man", 125),
+        ("b29r14/T6_n_5000.man", 118),
+        ("b29r14/T7_n_10000.man", 112),
+        ("b29r14/T8_n_50000.man", 82),
+        ("b29r14/T9_n_100000.man", 52),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：仅含偶数字的数计数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B29_BATCH578_EVEN_DIGITS cases={} opt_levels=4",
+        cases.len()
+    );
+}

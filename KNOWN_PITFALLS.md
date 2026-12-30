@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-946（B29-R14，GAP-25/GL-11j 批 578：仅含偶数字的数计数 4 O 级；B29 14/40）
+- **报告** `docs/l9.5/b29-r14-even-digit-numbers-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b29r14/`（9 `.man` + README）；新 `miscompile_probes::b29_r14_even_digit_numbers_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→4；T2→24；T3→74；T4→124；T5→125；T6→118；T7→112；T8→82；T9→52。
+- **可用**：仅含偶数字的数（各位∈{0,2,4,6,8}，无前导零）：≤10→4（2,4,6,8）、≤100→24、≤500→74、≤1000→124、≤2000→125、≤5000→374→118、≤10000→624→112、≤50000→1874→82、≤100000→3124→52。
+- **注意**：仅 N≤100000（逐数检查）；未测更大 N；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r649` + MD `批 578`；行数 129 不变；`miscompile_probes` 594→**595/595**；tests 2520→**2521**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B29 clean 0/14（B28 clean 0/40）；不称 clean。
+- **B29 进度**：**B29 14/40**（b29-takeover 接管唯一 core writer，D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b29r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b29-r14-even-digit-numbers-opt-levels-2026-12-31.md`、B29 台账 R14、P-946、21 §1182。
+
 ## P-945（B29-R13，GAP-25/GL-11j 批 577：数位交替和之和 4 O 级；B29 13/40）
 - **报告** `docs/l9.5/b29-r13-alternating-digit-sums-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b29r13/`（9 `.man` + README）；新 `miscompile_probes::b29_r13_alternating_digit_sums_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→44；T2→78；T3→120；T4→1；T5→102；T6→237；T7→147；T8→207；T9→1。
