@@ -224,7 +224,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R"
   },
-  "state": "▶ B30 20/40（R20 Collatz 最大峰值）；tests 2567；miscompile 641/641；探针 380/3420；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/20；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B30 20/40（R20 Collatz 最大峰值）；tests 2567；miscompile 641/641；探针 380/3420；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/20；R20 全量 checkpoint 641/641；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "active": true,
     "id": "schedule-978e989a-e129-46db-be9f-3d5eb178188c",
@@ -366,7 +366,7 @@
   },
   "ledger_b29": "docs/l9.5/mainline-40-rounds-2026-12-31-b29.md",
   "b30": {
-    "state": "ACTIVE 20/40 by b29-takeover; R20 b624 maximum values of Collatz trajectories; tests 2567; miscompile 641/641; probes 380 dirs/3420; matrix r695",
+    "state": "ACTIVE 20/40 by b29-takeover; R20 b624 maximum values of Collatz trajectories; tests 2567; miscompile 641/641; probes 380 dirs/3420; matrix r695; R20 full checkpoint 641/641",
     "rounds_done": 20,
     "rounds_total": 40,
     "owner": "b29-takeover"
