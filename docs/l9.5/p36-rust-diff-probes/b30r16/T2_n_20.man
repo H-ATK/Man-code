@@ -1,0 +1,35 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn triparts(n: i64) i64 {
+    let mut dp: [i64; 101] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    dp[0] = 1i64
+    let mut k: i64 = 1i64
+    while k * (k + 1i64) / 2i64 <= n {
+        let t: i64 = k * (k + 1i64) / 2i64
+        let mut s: usize = t as usize
+        while s <= n as usize {
+            dp[s] = dp[s] + dp[s - t as usize]
+            s = s + 1usize
+        }
+        k = k + 1i64
+    }
+    return dp[n as usize] % 256i64
+}
+fn main() i64 {
+    let v1: i64 = triparts(10i64)
+    let v2: i64 = triparts(20i64)
+    let v3: i64 = triparts(30i64)
+    let v4: i64 = triparts(40i64)
+    let v5: i64 = triparts(50i64)
+    let v6: i64 = triparts(60i64)
+    let v7: i64 = triparts(70i64)
+    let v8: i64 = triparts(80i64)
+    let v9: i64 = triparts(100i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v2
+}

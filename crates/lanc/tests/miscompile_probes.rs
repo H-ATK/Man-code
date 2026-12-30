@@ -24108,3 +24108,40 @@ fn b30_r15_square_and_cube_counts_opt_levels() {
         cases.len()
     );
 }
+
+/// B30-R16（B30 第十六轮；GAP-25/GL-11j 错编译检测体系化（批 620；分拆为三角数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b30r16；exit code=返回值低 8 位）：
+/// T1→**7**；T2→**25**；T3→**81**；T4→**197**；T5→**161**；T6→**101**；T7→**118**；T8→**118**；T9→**228**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B30 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b30_r16_triangular_partitions_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b30r16/T1_n_10.man", 7),
+        ("b30r16/T2_n_20.man", 25),
+        ("b30r16/T3_n_30.man", 81),
+        ("b30r16/T4_n_40.man", 197),
+        ("b30r16/T5_n_50.man", 161),
+        ("b30r16/T6_n_60.man", 101),
+        ("b30r16/T7_n_70.man", 118),
+        ("b30r16/T8_n_80.man", 118),
+        ("b30r16/T9_n_100.man", 228),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：分拆为三角数的方案数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B30_BATCH620_TRIANGULAR_PARTITIONS cases={} opt_levels=4",
+        cases.len()
+    );
+}
