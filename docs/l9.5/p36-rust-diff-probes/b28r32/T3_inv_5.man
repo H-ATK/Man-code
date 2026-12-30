@@ -1,0 +1,68 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn is_prime(x: i64) i64 {
+    if x < 2i64 {
+        return 0i64
+    }
+    if x % 2i64 == 0i64 {
+        if x == 2i64 {
+            return 1i64
+        }
+        return 0i64
+    }
+    let mut i: i64 = 3i64
+    while i * i <= x {
+        if x % i == 0i64 {
+            return 0i64
+        }
+        i = i + 2i64
+    }
+    return 1i64
+}
+fn powmod(a: i64, e: i64, m: i64) i64 {
+    let mut r: i64 = 1i64
+    let mut b: i64 = a % m
+    let mut k: i64 = e
+    while k > 0i64 {
+        if k % 2i64 == 1i64 {
+            r = (r * b) % m
+        }
+        b = (b * b) % m
+        k = k / 2i64
+    }
+    return r
+}
+fn precip(T: i64) i64 {
+    let p: i64 = 1000000007i64
+    let mut s: i64 = 0i64
+    let mut q: i64 = 2i64
+    while q <= T {
+        if is_prime(q) == 1i64 {
+            s = (s + powmod(q, p - 2i64, p)) % p
+        }
+        q = q + 1i64
+    }
+    return s % 256i64
+}
+fn pinv(q: i64) i64 {
+    let p: i64 = 1000000007i64
+    return powmod(q, p - 2i64, p) % 256i64
+}
+fn main() i64 {
+    let v1: i64 = pinv(2i64)
+    let v2: i64 = pinv(3i64)
+    let v3: i64 = pinv(5i64)
+    let v4: i64 = pinv(7i64)
+    let v5: i64 = pinv(11i64)
+    let v6: i64 = pinv(13i64)
+    let v7: i64 = precip(100i64)
+    let v8: i64 = precip(1000i64)
+    let v9: i64 = precip(10000i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v3
+}

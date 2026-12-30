@@ -21767,3 +21767,40 @@ fn b28_r31_cube_digit_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B28-R32（B28 第三十二轮；GAP-25/GL-11j 错编译检测体系化（批 556；素数倒数和 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b28r32；exit code=返回值低 8 位）：
+/// T1→**4**；T2→**88**；T3→**3**；T4→**184**；T5→**192**；T6→**139**；T7→**41**；T8→**151**；T9→**77**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B28 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b28_r32_prime_reciprocal_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b28r32/T1_inv_2.man", 4),
+        ("b28r32/T2_inv_3.man", 88),
+        ("b28r32/T3_inv_5.man", 3),
+        ("b28r32/T4_inv_7.man", 184),
+        ("b28r32/T5_inv_11.man", 192),
+        ("b28r32/T6_inv_13.man", 139),
+        ("b28r32/T7_sum_100.man", 41),
+        ("b28r32/T8_sum_1000.man", 151),
+        ("b28r32/T9_sum_10000.man", 77),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：素数倒数和运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B28_BATCH556_PRIME_RECIP cases={} opt_levels=4",
+        cases.len()
+    );
+}
