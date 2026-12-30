@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-893（B28-R1，GAP-25/GL-11j 批 525：四面体数 4 O 级；B28 1/40）
+- **报告** `docs/l9.5/b28-r1-tetrahedral-numbers-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b28r1/`（9 `.man` + README）；新 `miscompile_probes::b28_r1_tetrahedral_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→35；T2→220；T3→4；T4→96；T5→84；T6→180；T7→203；T8→151；T9→217。
+- **可用**：四面体数（OEIS A000292）：1,4,10,20,35,56,84,120,165,220,286,364,455,560,680,816,…；T5=35、T10=220、T20=1540→4、T30=4960→96、T50=22100→84、T100=171700→180；ΣT1..10=203、ΣT1..20→151、ΣT1..50→217。
+- **注意**：仅 n≤100 的精确 i64 递推；未测 n>100/母函数；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r596` + MD `批 525`；行数 129 不变；`miscompile_probes` 541→**542/542**；tests 2467→**2468**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~14:50）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 30 run：success 19（R1、R2、R4–R20）；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；in_progress 9（R21–R29；windows-latest 挂起，其他 3 job success）；queued 1（R30）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B28 clean 0/1（B24 clean 0/40）；不称 clean。
+- **B28 进度**：**B28 1/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b28r1/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b28-r1-tetrahedral-numbers-opt-levels-2026-12-30.md`、B28 台账 R1、P-893、21 §1129。
+
 ## P-892（B27-R40，GAP-25/GL-11j 批 524：整数平方根之和 4 O 级；B27 40/40）
 - **报告** `docs/l9.5/b27-r40-isqrt-sums-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r40/`（9 `.man` + README）；新 `miscompile_probes::b27_r40_isqrt_sums_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→113；T2→135；T3→246；T4→234；T5→9；T6→10；T7→99；T8→100；T9→231。
