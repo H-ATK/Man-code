@@ -4,13 +4,13 @@
 >
 > **▶ 用户 12:12（D470）：外部主线 AI 接回唯一 core writer；`b25-takeover` 暂停、不再推主线（不得双写）；从 B27-R11（批 495）续（B27 10/40；HEAD `2f73ebc0`；tests 2437；miscompile 511/511；探针 250/2250；R10 checkpoint 511/0）；B27 40/40 后 B28 40 轮自动续；Lead 不派后台 AI、不建 schedule、不自动检查；无付费；不称 clean。**
 >
-> **▶ D462（04:30）：外部主线失联 >58 分钟（最后提交 `fa34ac8f` 03:32；无进程/无 pause/终稿；29 项 WIP 未动）→ Lead 派新 DSH subagent `b25-takeover` 接管（唯一 core writer；旧主线不得再写/不得双写）；从 B25 R36（批 440）续到 40/40，然后开 B26 R1–R40 并自动续下一轮/下一批；WIP 不 reset/clean；无付费；不称 clean。**
->
 > **▶ 用户 21:41（D461）：像昨晚一样——00:00 起每 30 分钟检查（schedule 已建；至 12-30 15:30，32 次）；主线退完/停手且无活跃写手 → Lead 核终稿后派新 DSH subagent 开 40 轮并自动续下一轮，接手主线任务；主线仍在推时不动作；直到主线推完再派新 AI 接；不称 clean；无付费。**
 >
 > **▶ 接管（B30 R40；D473）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B30 40/40；tests 2587；miscompile 661/661；探针 400/3600；不称 clean。**
 >
-> **▶ B30 检查点：R10 631/0、R20 641/0、R30 651/0 全量 miscompile_probes 全过；B30 30/40；不称 clean。**
+> **▶ B30 40/40 收口（2026-12-31）：B30 R1–R40 完成（b29-takeover，D473）；tests 2587；miscompile 661/661；探针 400/3600；矩阵 r715；B30 clean 0/40；R10/R20/R30/R40 全量 checkpoint 全过（631/641/651/661）；不停，自动开 B31 R1。**
+>
+> **▶ B30 R40 检查点（2026-12-31）：全量 `miscompile_probes` 661 passed / 0 failed（1548.39s）；B30 40/40；不称 clean。**
 >
 > **▶ B29 40/40 收口（2026-12-31）：B29 R1–R40 完成（b29-takeover，D473）；tests 2547；miscompile 621/621；探针 360/3240；矩阵 r675；B29 clean 0/40；R10/R20/R30/R40 全量 checkpoint 全过（591/601/611/621）；不停，自动开 B30 R1。**
 >

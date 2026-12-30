@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-31T06:19:31+08:00",
+  "updated_at": "2026-12-31T06:50:00+08:00",
   "tests": 2587,
   "commit": "B30-R40（GL-11j 批 644 素数之和（≤N） 4 O；miscompile 661/661；tests 2587；B30 40/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -224,7 +224,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R"
   },
-  "state": "▶ B30 40/40（R40 素数之和（≤N））；tests 2587；miscompile 661/661；探针 400/3600；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/40；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B30 40/40（R40 素数之和）；tests 2587；miscompile 661/661；探针 400/3600；clean 0/40；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "active": true,
     "id": "schedule-978e989a-e129-46db-be9f-3d5eb178188c",
@@ -366,10 +366,11 @@
   },
   "ledger_b29": "docs/l9.5/mainline-40-rounds-2026-12-31-b29.md",
   "b30": {
-    "state": "ACTIVE 40/40 by b29-takeover; R40 b644 sum of primes up to N; tests 2587; miscompile 661/661; probes 400 dirs/3600; matrix r715",
+    "state": "CLOSED 40/40 by b29-takeover; R1-R40; tests 2587; miscompile 661/661; probes 400 dirs/3600; matrix r715; final b30-final-2026-12-31.md",
     "rounds_done": 40,
     "rounds_total": 40,
-    "owner": "b29-takeover"
+    "owner": "b29-takeover",
+    "final": "docs/l9.5/b30-final-2026-12-31.md"
   },
   "d474": "B29 40/40 final 709af5e3 accepted (tests 2547; miscompile 621/621; probes 360/3240; matrix r675; R10-R40 591/601/611/621 all pass; CI 32 success/7 in_progress/1 failure R31 retained; B28 CI 39/1 R22; clean 0/40; not clean); B30 R1 started (tests 2548; miscompile 622/622; r676); auto-continue; no paid; no release",
   "ledger_b30": "docs/l9.5/mainline-40-rounds-2026-12-31-b30.md"
