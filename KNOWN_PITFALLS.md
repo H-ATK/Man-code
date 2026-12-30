@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-1007（B30-R35，GAP-25/GL-11j 批 639：回文数之和 4 O 级；B30 35/40）
+- **报告** `docs/l9.5/b30-r35-palindrome-sums-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b30r35/`（9 `.man` + README）；新 `miscompile_probes::b30_r35_palindrome_sums_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→45；T2→56；T3→155；T4→28；T5→208；T6→152；T7→120；T8→212；T9→16。
+- **可用**：十进制回文数之和：≤10→45、≤20→56、≤50→155、≤100→28、≤200→208、≤500→152、≤1000→120、≤5000→212、≤10000→16（mod256）。
+- **注意**：仅 N≤10000（逐数反转比较）；未测更大 N；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r710` + MD `批 639`；行数 129 不变；`miscompile_probes` 655→**656/656**；tests 2581→**2582**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B30 clean 0/35（B28 clean 0/40）；不称 clean。
+- **B30 进度**：**B30 35/40**（b29-takeover 接管唯一 core writer，D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b30r35/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b30-r35-palindrome-sums-opt-levels-2026-12-31.md`、B30 台账 R35、P-1007、21 §1243。
+
 ## P-1006（B30-R34，GAP-25/GL-11j 批 638：n^n 的末位数字统计 4 O 级；B30 34/40）
 - **报告** `docs/l9.5/b30-r34-self-power-last-digit-counts-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b30r34/`（9 `.man` + README）；新 `miscompile_probes::b30_r34_self_power_last_digit_counts_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→10；T2→10；T3→0；T4→10；T5→10；T6→10；T7→30；T8→10；T9→0。
