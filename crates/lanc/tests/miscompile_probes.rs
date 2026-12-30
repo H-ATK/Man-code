@@ -20353,3 +20353,40 @@ fn b27_r31_sophie_germain_opt_levels() {
         cases.len()
     );
 }
+
+/// B27-R32（B27 第三十二轮；GAP-25/GL-11j 错编译检测体系化（批 516；循环素数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b27r32；exit code=返回值低 8 位）：
+/// T1→**4**；T2→**13**；T3→**190**；T4→**25**；T5→**40**；T6→**33**；T7→**192**；T8→**43**；T9→**172**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B27 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b27_r32_circular_primes_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b27r32/T1_cnt_10.man", 4),
+        ("b27r32/T2_cnt_100.man", 13),
+        ("b27r32/T3_sum_100.man", 190),
+        ("b27r32/T4_cnt_1000.man", 25),
+        ("b27r32/T5_sum_1000.man", 40),
+        ("b27r32/T6_cnt_10000.man", 33),
+        ("b27r32/T7_sum_10000.man", 192),
+        ("b27r32/T8_cnt_100000.man", 43),
+        ("b27r32/T9_sum_100000.man", 172),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：循环素数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B27_BATCH516_CIRCULAR_PRIMES cases={} opt_levels=4",
+        cases.len()
+    );
+}

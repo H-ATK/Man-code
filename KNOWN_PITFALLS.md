@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-884（B27-R32，GAP-25/GL-11j 批 516：循环素数 4 O 级；B27 32/40）
+- **报告** `docs/l9.5/b27-r32-circular-primes-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r32/`（9 `.man` + README）；新 `miscompile_probes::b27_r32_circular_primes_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→4；T2→13；T3→190；T4→25；T5→40；T6→33；T7→192；T8→43；T9→172。
+- **可用**：循环素数（OEIS A016114）：2,3,5,7,11,13,17,31,37,71,73,79,97,113,131,197,199,311,337,373,…；≤100：13 个和 190；≤1000：25 个和→40；≤10000：33 个和→192；≤100000：43 个和→172。
+- **注意**：仅 n≤100000 试除+逐位旋转；不证明循环素数分布/未测更大 N；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r587` + MD `批 516`；行数 129 不变；`miscompile_probes` 532→**533/533**；tests 2458→**2459**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~14:50）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 30 run：success 19（R1、R2、R4–R20）；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；in_progress 9（R21–R29；windows-latest 挂起，其他 3 job success）；queued 1（R30）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B27 clean 0/32（B24 clean 0/40）；不称 clean。
+- **B27 进度**：**B27 32/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r32/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r32-circular-primes-opt-levels-2026-12-30.md`、B27 台账 R32、P-884、21 §1120。
+
 ## P-883（B27-R31，GAP-25/GL-11j 批 515：索菲·热尔曼素数 4 O 级；B27 31/40）
 - **报告** `docs/l9.5/b27-r31-sophie-germain-primes-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r31/`（9 `.man` + README）；新 `miscompile_probes::b27_r31_sophie_germain_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→10；T2→83；T3→37；T4→144；T5→190；T6→155；T7→70；T8→77；T9→53。
