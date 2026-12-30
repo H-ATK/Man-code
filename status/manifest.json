@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-30T09:14:00+08:00",
+  "updated_at": "2026-12-30T09:16:00+08:00",
   "tests": 2437,
   "commit": "B27-R10（GL-11j 批 494 科拉茨（Collatz）停时 4 O；miscompile 511/511；tests 2437；B27 10/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -394,10 +394,11 @@
   },
   "ledger_risk": "B20 ledger rebuilt from git at R40; evidence 8/40 mismatch (R15-R19 actual 131/2166/6/2160/2162=R14 snapshot, rebuilt 2167..2171; R27-R29 actual 131/2178/6/2172/2174=R26 snapshot, rebuilt 2179..2181; intermediate snapshots never committed); original ledger never in git; conditional/unverified; correction appended to B20 ledger/final; tests 2187/miscompile 261/probes 351/clean 0/40 unaffected; B21 double-write; task-184 done",
   "pause": {
-    "at": "2026-12-30T09:14:00+08:00",
-    "by": "用户 09:12（D468）",
-    "state": "B27 10/40 停；不开始 R11/B28；不自行恢复；等用户明确「继续/恢复」",
-    "head": "e3415d2e + docs backfill commit"
+    "state": "PAUSED_AFTER_B27_R10",
+    "since": "2026-12-30T09:14:00+08:00",
+    "b27": "10/40; R10 completed; HEAD 0dd74e4a; no R11/B28; no auto resume; all AIs paused/inactive",
+    "schedule": "0 (deleted D467)",
+    "resume": "user 明确继续/恢复 → R11 (batch 495)"
   },
   "lean_mode": {
     "enabled": false,
@@ -469,7 +470,7 @@
     "progress": "B27 10/40 at 2026-12-30"
   },
   "b27": {
-    "state": "PAUSED 10/40 (用户 09:12/D468 本轮结束后暂停; R10 Collatz done; R10 full checkpoint 511/0 1696.55s; tests 2437; miscompile 511/511; probes 250/2250; matrix r565; CI success 2/in_progress 7/failure 1(R3 linux-full); HEAD e3415d2e + docs backfill; no R11/B28; no auto-resume)",
+    "state": "PAUSED 10/40 after R10 (batch 494 Collatz; HEAD 0dd74e4a; tests 2437; miscompile 511/511; probes 250/2250; matrix r565; R10 checkpoint 511/0 1696.55s; CI B27 2 success/7 in_progress/1 failure R3 retained; clean 0/10; no R11/B28; resume on user)",
     "rounds_done": 10,
     "rounds_total": 40,
     "owner": "b25-takeover"
@@ -478,5 +479,6 @@
   "d466": "08:21 check: b25-takeover inactive, no procs, HEAD 97047922; B27 R1 claimed in manifest but no files/commit (tests 2427); Lead messaged b25-takeover to resume + fix state; actual B27 0/40; if no resume dispatch new AI; schedule active; no paid; no clean",
   "d467": "User 08:22: turn off scheduled checks; schedule-d726b8ac deleted; 0 schedules; no auto 30min checks; B27 continues in background (b25-takeover resumed, B27 0/40 R1); Lead only acts on user messages/b25-takeover reports; no paid; no clean",
   "ledger_b27": "docs/l9.5/mainline-40-rounds-2026-12-30-b27.md",
-  "d468": "User 09:12: pause all AIs after current round; b25-takeover told to finish current round (B27 ~R10) then stop; no next round/B28; no new CI/gate/task; update stop point; no auto resume; schedules already deleted (0); no paid; no clean"
+  "d468": "User 09:12: pause all AIs after current round; b25-takeover told to finish current round (B27 ~R10) then stop; no next round/B28; no new CI/gate/task; update stop point; no auto resume; schedules already deleted (0); no paid; no clean",
+  "d469": "Pause confirmed: b25-takeover stopped after B27-R10 (10/40; HEAD 0dd74e4a; tests 2437; miscompile 511/511; probes 250/2250; R10 checkpoint 511/0 1696.55s; B27 CI 2 success/7 in_progress/1 failure R3 retained; clean 0/10); all AIs paused/inactive; schedule 0; no auto resume; no paid; no clean"
 }
