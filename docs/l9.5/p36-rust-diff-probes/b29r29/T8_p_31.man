@@ -1,0 +1,38 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn count_qr(p: i64) i64 {
+    let mut seen: [i64; 64] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut x: i64 = 1i64
+    while x < p {
+        let r: i64 = (x * x) % p
+        seen[r as usize] = 1i64
+        x = x + 1i64
+    }
+    let mut c: i64 = 0i64
+    let mut a: i64 = 1i64
+    while a < p {
+        if seen[a as usize] == 1i64 {
+            c = c + 1i64
+        }
+        a = a + 1i64
+    }
+    return c % 256i64
+}
+fn main() i64 {
+    let v1: i64 = count_qr(7i64)
+    let v2: i64 = count_qr(11i64)
+    let v3: i64 = count_qr(13i64)
+    let v4: i64 = count_qr(17i64)
+    let v5: i64 = count_qr(19i64)
+    let v6: i64 = count_qr(23i64)
+    let v7: i64 = count_qr(29i64)
+    let v8: i64 = count_qr(31i64)
+    let v9: i64 = count_qr(37i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v8
+}
