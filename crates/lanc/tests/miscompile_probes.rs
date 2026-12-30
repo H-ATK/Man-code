@@ -21205,3 +21205,40 @@ fn b28_r15_perfect_cubes_opt_levels() {
     }
     println!("B28_BATCH539_CUBES cases={} opt_levels=4", cases.len());
 }
+
+/// B28-R16（B28 第十六轮；GAP-25/GL-11j 错编译检测体系化（批 540；整数边三角形 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b28r16；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**0**；T3→**1**；T4→**3**；T5→**12**；T6→**52**；T7→**72**；T8→**193**；T9→**136**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B28 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b28_r16_integer_triangles_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b28r16/T1_t_3.man", 1),
+        ("b28r16/T2_t_4.man", 0),
+        ("b28r16/T3_t_5.man", 1),
+        ("b28r16/T4_t_12.man", 3),
+        ("b28r16/T5_t_24.man", 12),
+        ("b28r16/T6_t_50.man", 52),
+        ("b28r16/T7_le_20.man", 72),
+        ("b28r16/T8_le_100_mod256.man", 193),
+        ("b28r16/T9_le_500_mod256.man", 136),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：整数边三角形计数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B28_BATCH540_INT_TRIANGLES cases={} opt_levels=4",
+        cases.len()
+    );
+}

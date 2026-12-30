@@ -1,0 +1,45 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn tri_exact(p: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut a: i64 = 1i64
+    while a <= p / 3i64 {
+        let mut b: i64 = a
+        while b <= (p - a) / 2i64 {
+            let cc: i64 = p - a - b
+            if b <= cc && a + b > cc {
+                c = c + 1i64
+            }
+            b = b + 1i64
+        }
+        a = a + 1i64
+    }
+    return c % 256i64
+}
+fn tri_le(N: i64) i64 {
+    let mut s: i64 = 0i64
+    let mut p: i64 = 1i64
+    while p <= N {
+        s = (s + tri_exact(p)) % 256i64
+        p = p + 1i64
+    }
+    return s
+}
+fn main() i64 {
+    let v1: i64 = tri_exact(3i64)
+    let v2: i64 = tri_exact(4i64)
+    let v3: i64 = tri_exact(5i64)
+    let v4: i64 = tri_exact(12i64)
+    let v5: i64 = tri_exact(24i64)
+    let v6: i64 = tri_exact(50i64)
+    let v7: i64 = tri_le(20i64)
+    let v8: i64 = tri_le(100i64)
+    let v9: i64 = tri_le(500i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v8
+}
