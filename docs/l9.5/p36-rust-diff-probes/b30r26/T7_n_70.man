@@ -1,0 +1,31 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn p2m_sum(N: i64) i64 {
+    let mut a: i64 = 1i64
+    let mut s: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= N {
+        a = (a * 2i64) % 1000i64
+        s = (s + a) % 256i64
+        n = n + 1i64
+    }
+    return s
+}
+fn main() i64 {
+    let v1: i64 = p2m_sum(10i64)
+    let v2: i64 = p2m_sum(20i64)
+    let v3: i64 = p2m_sum(30i64)
+    let v4: i64 = p2m_sum(40i64)
+    let v5: i64 = p2m_sum(50i64)
+    let v6: i64 = p2m_sum(60i64)
+    let v7: i64 = p2m_sum(70i64)
+    let v8: i64 = p2m_sum(80i64)
+    let v9: i64 = p2m_sum(100i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v7
+}
