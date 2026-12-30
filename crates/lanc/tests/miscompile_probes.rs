@@ -24913,3 +24913,37 @@ fn b30_r37_distinct_prime_factor_count_sums_opt_levels() {
     }
     println!("B30_BATCH641_OMEGA_SUM cases={} opt_levels=4", cases.len());
 }
+
+/// B30-R38（B30 第三十八轮；GAP-25/GL-11j 错编译检测体系化（批 642；约数平方和 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b30r38；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**5**；T3→**10**；T4→**50**；T5→**210**；T6→**20**；T7→**213**；T8→**11**；T9→**59**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B30 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b30_r38_sum_of_squared_divisors_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b30r38/T1_sigma2_1.man", 1),
+        ("b30r38/T2_sigma2_2.man", 5),
+        ("b30r38/T3_sigma2_3.man", 10),
+        ("b30r38/T4_sigma2_6.man", 50),
+        ("b30r38/T5_sigma2_12.man", 210),
+        ("b30r38/T6_sigma2_30.man", 20),
+        ("b30r38/T7_sum_10.man", 213),
+        ("b30r38/T8_sum_100.man", 11),
+        ("b30r38/T9_sum_1000.man", 59),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：约数平方和运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B30_BATCH642_SIGMA2 cases={} opt_levels=4", cases.len());
+}

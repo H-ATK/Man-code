@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-1010（B30-R38，GAP-25/GL-11j 批 642：约数平方和 4 O 级；B30 38/40）
+- **报告** `docs/l9.5/b30-r38-sum-of-squared-divisors-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b30r38/`（9 `.man` + README）；新 `miscompile_probes::b30_r38_sum_of_squared_divisors_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→1；T2→5；T3→10；T4→50；T5→210；T6→20；T7→213；T8→11；T9→59。
+- **可用**：约数平方和 σ₂(n)=Σd²：σ₂(1)=1、σ₂(2)=5、σ₂(3)=10、σ₂(6)=50、σ₂(12)=210、σ₂(30)=1300→20；和 Σ_{n≤N} σ₂(n)：N=10→213、100→11、1000→59（mod256）。
+- **注意**：仅 N≤1000（试除 σ₂ + 求和）；未测更大 N；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r713` + MD `批 642`；行数 129 不变；`miscompile_probes` 658→**659/659**；tests 2584→**2585**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B30 clean 0/38（B28 clean 0/40）；不称 clean。
+- **B30 进度**：**B30 38/40**（b29-takeover 接管唯一 core writer，D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b30r38/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b30-r38-sum-of-squared-divisors-opt-levels-2026-12-31.md`、B30 台账 R38、P-1010、21 §1246。
+
 ## P-1009（B30-R37，GAP-25/GL-11j 批 641：不同素因子个数之和 4 O 级；B30 37/40）
 - **报告** `docs/l9.5/b30-r37-distinct-prime-factor-count-sums-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b30r37/`（9 `.man` + README）；新 `miscompile_probes::b30_r37_distinct_prime_factor_count_sums_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→11；T2→26；T3→77；T4→171；T5→113；T6→240；T7→78；T8→218；T9→236。
