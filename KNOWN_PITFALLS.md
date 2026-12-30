@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-1022（B31-R10，GAP-25/GL-11j 批 654：自守数计数（≤N） 4 O 级；B31 10/40）
+- **报告** `docs/l9.5/b31-r10-automorphic-number-counts-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b31r10/`（9 `.man` + README）；新 `miscompile_probes::b31_r10_automorphic_number_counts_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→3；T2→5；T3→7；T4→8；T5→8；T6→9；T7→10；T8→11；T9→13。
+- **可用**：自守数计数（≤N）：N=10→3、N=100→5、N=1000→7、N=10000→8、N=50000→8、N=100000→9、N=500000→10、N=1000000→11、N=10000000→13 可用。
+- **注意**：仅列值域内（i64 内）；未测更大输入；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r725` + MD `批 654`；行数 129 不变；`miscompile_probes` 670→**671/671**；tests 2596→**2597**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B31 clean 0/10（B28 clean 0/40）；不称 clean。
+- **B31 进度**：**B31 10/40**（b29-takeover 接管唯一 core writer，D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b31r10/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b31-r10-automorphic-number-counts-opt-levels-2026-12-31.md`、B31 台账 R10、P-1022、21 §1258。
+
 ## P-1021（B31-R9，GAP-25/GL-11j 批 653：快乐数计数（≤N） 4 O 级；B31 9/40）
 - **报告** `docs/l9.5/b31-r9-happy-number-counts-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b31r9/`（9 `.man` + README）；新 `miscompile_probes::b31_r9_happy_number_counts_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→3；T2→5；T3→11；T4→20；T5→32；T6→76；T7→143；T8→42；T9→222。
