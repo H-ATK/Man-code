@@ -24771,3 +24771,40 @@ fn b30_r33_digit_sum_equals_product_counts_opt_levels() {
         cases.len()
     );
 }
+
+/// B30-R34（B30 第三十四轮；GAP-25/GL-11j 错编译检测体系化（批 638；n^n 的末位数字统计 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b30r34；exit code=返回值低 8 位）：
+/// T1→**10**；T2→**10**；T3→**0**；T4→**10**；T5→**10**；T6→**10**；T7→**30**；T8→**10**；T9→**0**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B30 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b30_r34_self_power_last_digit_counts_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b30r34/T1_d_0.man", 10),
+        ("b30r34/T2_d_1.man", 10),
+        ("b30r34/T3_d_2.man", 0),
+        ("b30r34/T4_d_3.man", 10),
+        ("b30r34/T5_d_4.man", 10),
+        ("b30r34/T6_d_5.man", 10),
+        ("b30r34/T7_d_6.man", 30),
+        ("b30r34/T8_d_7.man", 10),
+        ("b30r34/T9_d_8.man", 0),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：n^n 的末位数字统计运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B30_BATCH638_SELF_POWER_LAST_DIGITS cases={} opt_levels=4",
+        cases.len()
+    );
+}
