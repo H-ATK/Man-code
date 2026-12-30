@@ -6,7 +6,7 @@
 >
 > **▶ 用户 21:41（D461）：像昨晚一样——00:00 起每 30 分钟检查（schedule 已建；至 12-30 15:30，32 次）；主线退完/停手且无活跃写手 → Lead 核终稿后派新 DSH subagent 开 40 轮并自动续下一轮，接手主线任务；主线仍在推时不动作；直到主线推完再派新 AI 接；不称 clean；无付费。**
 >
-> **▶ 主线接回（B27 R33；D470）：唯一 core writer；b25-takeover 暂停（不双写）；B27 33/40；tests 2460；miscompile 534/534；探针 273/2457；不称 clean。**
+> **▶ 主线接回（B27 R34；D470）：唯一 core writer；b25-takeover 暂停（不双写）；B27 34/40；tests 2461；miscompile 535/535；探针 274/2466；不称 clean。**
 >
 > **▶ B27 R30 检查点（2026-12-30）：全量 `miscompile_probes` 531 passed / 0 failed（1540.69s）；B27 30/40；不称 clean。**
 >
