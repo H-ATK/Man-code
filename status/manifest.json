@@ -53,7 +53,7 @@
     "rounds_done": 40,
     "rounds_committed": 40,
     "rounds_total": 40,
-    "state": "B9 40/40 closed; clean 36/40; P36a clean/P36b NOT clean/P36c clean/P36 not clean (D355 independent fded4637 + verify cfebe195); CI green R32/R36/R40; IR-83 OPEN; B10 1/40 non-B9",
+    "state": "B9 40/40 closed; clean 36/40; P36a clean/P36b NOT clean/P36c clean/P36",
     "r39": {
       "commit": "da7e29f5",
       "report": "b9-r39-fna-fnb-alias-chain-2026-12-27.md",
@@ -320,7 +320,7 @@
   "gl01_glibc": "D412: Rocky 10.3 current bundle clean VM strict air-gap 62/0/3 PASS (task-168 092760f3; full toolchain pass; doctor 0/0; LLVM found; tar/rpm/D180/rollback; --run ENV crt/gcc; deb untested). Ubuntu 24.04 pass, Fedora 43 pass, Rocky 10.3 pass; Rocky 9.9 overall fail 52/10/3 (glibc 2.34 lacks GLIBC_2.38; lanc/install/rpm/rollback run). lanc=musl static-pie no glibc; full toolchain min glibc >=2.38. Old F-04 33/0/1 kept; current Rocky10 evidence=task-168. D398 minimum-glibc boundary still pending user; not close GL-01/GL-10/Gate-L; no clean; no release",
   "goal": "goal-af1efcc3-b290-45b9-9a58-764f8f148ad8 paused/disarmed rev2 (user: do not watch every round; wait until B17 ends then dispatch new AI); handoff brief ready",
   "b14": {
-    "state": "B14 40/40 收口（tests 1992；miscompile 68/68；矩阵 129；M1 非竞争切片 SL/OC 全条已落；clean 0/40）",
+    "state": "B14 40/40 收口（tests 1992；miscompile 68/68；矩阵 129；M1 非竞争切片 SL/OC 全条已落；cl",
     "rounds_done": 40,
     "rounds_total": 40,
     "rounds_committed": 40,
@@ -344,9 +344,9 @@
   },
   "b17": {
     "rounds_done": 40,
-    "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R11/R12/R22 retained; att2 success); tests 2070; miscompile 144/144; P-462 FIXED limited (D434); mainline stopped"
+    "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R"
   },
-  "state": "▶ B28 40/40（R40 2 的幂的数字和）；tests 2507；miscompile 581/581；探针 320/2880；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；clean 0/40；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B28 40/40（R40 2 的幂的数字和）；tests 2507；miscompile 581/581；探针 320/2880；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/40；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "active": true,
     "id": "schedule-978e989a-e129-46db-be9f-3d5eb178188c",
@@ -355,13 +355,13 @@
   },
   "p462": "P-462 FIXED (limited; verify task-175 2bebf2a0 + independent task-176 8093565b agree; pre-fix R34 7/7 clang invalid IR; post-fix V1-V7 4-O 28/28; l-mir 54 passed; miscompile 144; no full workspace/gate/CI 4/4; no IR-83/P-462 closure; no waiver)",
   "b18": {
-    "state": "CLOSED 40/40 at 4e70c0ec; accepted D440; tests 2109; miscompile 183/183; probes 351/351; CI 35 success (R5-R39; R24/R27 att2); R1-R4 Format failure retained; clean 0/40; B18 not clean",
+    "state": "CLOSED 40/40 at 4e70c0ec; accepted D440; tests 2109; miscompile 183/18",
     "rounds_done": 40,
     "rounds_total": 40,
     "owner": "b18-mainline"
   },
   "b19": {
-    "state": "CLOSED 40/40 at 910f778f; CI FINAL 39 success (R1-R39; R7/R37 att2; R40 skip)/0 failure; att1 R7/R37 retained; clean 0/40; tests 2148; miscompile 222/222; probes 351/351",
+    "state": "CLOSED 40/40 at 910f778f; CI FINAL 39 success (R1-R39; R7/R37 att2; R4",
     "rounds_done": 40,
     "rounds_total": 40,
     "owner": "b19-mainline"
@@ -371,7 +371,7 @@
   "d442": "task-179 db05aeb2 accepted (B18 final independent; 0 overclaim; 45/45 repro; CI 28 success/7 in_progress/4 failure; R27 att2 success; R33-R39 in_progress; clean 0/40; 4 retained Format failures prevent CI 4/4; B19 0/40 start; no dual; no paid; no release)",
   "d443": "task-178 2b6a262d accepted (B18 probes 351/351; CI 30 success/5 in_progress at 03:23; R27 att2 success; R32-R34 success; R35-R39 in_progress; counts OK; clean 0/40 untraced); B19 0/40 running; no dual; no paid; no release",
   "b20": {
-    "state": "CLOSED 40/40 at c933bed3; D452 accepted; independent task-185 conditional D454; verify task-184 D455 accepted; ledger derived/8-of-40 evidence mismatch corrected/conditional; tests 2187; miscompile 261/261; probes 351/351; CI 35 success/4 pending (R35/R37-att2/R38/R39); clean 0/40",
+    "state": "CLOSED 40/40 at c933bed3; D452 accepted; independent task-185 conditio",
     "rounds_done": 40,
     "rounds_total": 40,
     "owner": "b20-mainline"
@@ -381,7 +381,7 @@
   "d448": "task-182 1670955f accepted (B19 final independent; 0 overclaim; 54/54 repro; CI 33 success/6 in_progress/0 failure; R30-R33 success; R34-R39 in_progress; R7 att1 retained/att2 success; clean 0/40); B20 0/40 start (lanc running); task-181 verify pending; no paid; no release",
   "d449": "task-181 a99bcc14+d4535dbc accepted (B19 probes 351/351; CI 34 success/5 in_progress; R30-R34 success; R35-R39 in_progress; R7 att1 retained/att2 success; clean 0/40 untraced); B20 1/40 (tests 2149; miscompile 223/223; probes 79 dirs/711); no paid; no release",
   "b21": {
-    "state": "CLOSED 40/40 (R1-R40, batches 245-284); final docs/l9.5/b21-final-2026-12-29.md; tests 2227; miscompile 301/301; probes 40 dirs/360 .man; matrix r316-r355; CI: R1-R28,R30 success(29), R29,R31-R39 in_progress(10), no failure; clean 0/40; B22 R1 (batch 285) auto-next",
+    "state": "CLOSED 40/40 (R1-R40, batches 245-284); final docs/l9.5/b21-final-2026",
     "rounds_done": 40,
     "rounds_total": 40,
     "owner": "mainline(external;D459/D460)"
@@ -422,7 +422,7 @@
   },
   "b21_final": "docs/l9.5/b21-final-2026-12-29.md",
   "b22": {
-    "state": "DONE 40/40; final b22-final-2026-12-29.md; tests 2267; miscompile 341/341; next B23 R1",
+    "state": "DONE 40/40; final b22-final-2026-12-29.md; tests 2267; miscompile 341/",
     "rounds_done": 40,
     "rounds_total": 40,
     "owner": "mainline(external;D459/D460)"
@@ -443,7 +443,7 @@
   },
   "ledger_b24": "docs/l9.5/mainline-40-rounds-2026-12-29-b24.md",
   "b25": {
-    "state": "CLOSED 40/40 at b7673852 (05:45); final b25-final-2026-12-30.md; tests 2387; miscompile 461/461; probes 200/1800; matrix r515; R40 461/0 1039.31s; CI success 40; clean 0/40; R10/R20/R30 not run; accepted D464",
+    "state": "CLOSED 40/40 at b7673852 (05:45); final b25-final-2026-12-30.md; tests",
     "rounds_done": 40,
     "rounds_total": 40,
     "owner": "b25-takeover"
@@ -456,7 +456,7 @@
     "r40_first": "first run 451/10 (stale lanc-32256; P-804); rerun 461/0 after cleanup"
   },
   "b26": {
-    "state": "CLOSED 40/40 at 4f5e452c; final b26-final-2026-12-30.md; R40 195733b1; tests 2427; miscompile 501/501; probes 240 dirs/2160; matrix r555; R10/R20/R30/R40 471/481/491/501 all 0 fail",
+    "state": "CLOSED 40/40 at 4f5e452c; final b26-final-2026-12-30.md; R40 195733b1;",
     "rounds_done": 40,
     "rounds_total": 40,
     "owner": "b25-takeover"
@@ -466,7 +466,7 @@
     "progress": "B28 40/40 at 2026-12-30"
   },
   "b27": {
-    "state": "CLOSED 40/40; R1-R10 b25-takeover (D462); R11-R40 external mainline (D470); R15 first spec aborted; tests 2467; miscompile 541/541; probes 280 dirs/2520; matrix r595; R10 511 R20 521 R30 531 R40 541; CI success",
+    "state": "CLOSED 40/40; R1-R10 b25-takeover (D462); R11-R40 external mainline (D",
     "rounds_done": 40,
     "rounds_total": 40,
     "owner": "b25-takeover (R1-R10) + external mainline (R11-R40)",
@@ -480,10 +480,11 @@
   "d469": "Pause confirmed: B27 10/40; HEAD 0dd74e4a; R10 checkpoint 511/0 1696.55s; B27 CI 2 success/7 in_progress/1 failure R3 retained; clean 0/10; see 19 D469",
   "d470": "User 12:12: mainline takes back push (sole core writer); b25-takeover paused, not to push; resume B27 R11 (batch 495) -> B27 40/40 -> B28 40 auto-next; Lead no background AI/schedule; no paid; no clean",
   "b28": {
-    "state": "ACTIVE 40/40 by b25-takeover; R40 b564 digit sums of powers of 2; tests 2507; miscompile 581/581; probes 320 dirs/2880; matrix r635",
+    "state": "CLOSED 40/40; external mainline (D470); tests 2507; miscompile 581/581",
     "rounds_done": 40,
     "rounds_total": 40,
-    "owner": "b25-takeover"
+    "owner": "external mainline (D470)",
+    "final": "docs/l9.5/b28-final-2026-12-30.md"
   },
   "ledger_b28": "docs/l9.5/mainline-40-rounds-2026-12-30-b28.md",
   "d471": "User 22:10 sleep: 00:00-15:30 every 30min check mainline; when done dispatch fresh AI 40 rounds auto-next; schedule-978e989a created (32 checks); current mainline B28 40/40 auto B29 active; b25-takeover stays paused; no checks before 00:00; no paid; no clean",

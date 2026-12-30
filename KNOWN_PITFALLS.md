@@ -1611,6 +1611,7 @@
 - **矩阵**：JSON `summary.r635` + MD `批 564`；行数 129 不变；`miscompile_probes` 580→**581/581**；tests 2506→**2507**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
 - **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
 - **门**：锁旧未回收 → 全量门未跑；B28 clean 0/40（B24 clean 0/40）；不称 clean。
+- **R40 全量 checkpoint**：`cargo test -p lanc --test miscompile_probes`（默认并行）→ **581 passed / 0 failed**（1511.86s）；R10/R20/R30/R40 检查点（按里程碑）。
 - **B28 进度**：**B28 40/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b28r40/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b28-r40-digit-sums-of-powers-of-2-opt-levels-2026-12-30.md`、B28 台账 R40、P-932、21 §1168。
 

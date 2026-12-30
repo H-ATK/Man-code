@@ -35,11 +35,11 @@
 ## 当前阶段
 - **停点/续点**：B28 40/40（R40 批 564 2 的幂的数字和 4 O 级）；HEAD 本 R40 提交。
 - 最新：R40 → `b28-r40-digit-sums-of-powers-of-2-opt-levels-2026-12-30.md`；`miscompile_probes` 581/581；tests 2507；探针 320 目录/2880 `.man`；矩阵 r635/批 564；evidence 131/2511/6/2505/2507。
-- **checkpoint**：B28 R30 全量 `miscompile_probes` 571 passed / 0 failed（1842.21s）；B28 30/40。
-- **B25 收口**：B25 40/40（R1–R40；批 405–444；矩阵 r476–r515）；终稿 `docs/l9.5/b28-final-2026-12-30.md`；R10/R20/R30 检查点未跑（旧主线）；R40 全量 `miscompile_probes` checkpoint：见 R40 报告。
-- **下一步**：不停，自动开 **B26 R1（批 445；矩阵 r516）**；之后 B26 R1–R40、B27… 每 40 轮自动续批。
+- **checkpoint**：B28 R40 全量 `miscompile_probes` 581 passed / 0 failed；B28 40/40。R10 551/0；R20 561/0；R30 571/0。
+- **B28 收口**：B28 40/40（R1–R40；批 525–564；矩阵 r596–r635）；终稿 `docs/l9.5/b28-final-2026-12-30.md`；R10 551/0（1648.25s）、R20 561/0（1767.57s）、R30 571/0（1842.21s）、R40 581/0 全量 checkpoint 全过；R1–R40 外部主线（D470）。B27 40/40 收口 `5022c177`（终稿 `b27-final-2026-12-30.md`）。
+- **下一步**：不停，自动开 **B29 R1（批 565；矩阵 r636；P-933；21 §1169；tests 2508；miscompile 582/582；探针 321 目录/2889 `.man`）**；之后 B29 R1–R40、B30… 每 40 轮自动续批。
 - **历史**：B24 40/40 收口 `17a52a76`（终稿 `b24-final-2026-12-30.md`；tests 2347；miscompile 421/421）；B23 40/40 `a57d379b`；B22 40/40 `6303063d`；B21 40/40 `a4bbe524`；B20 40/40 `c933bed3`；B19 40/40 `910f778f`；B18 40/40 `4e70c0ec`；B17 40/40 `cfc68bc3`。
-- **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **CI 查询（~22:20）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 test (windows-latest) failure，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest in_progress）；B28 未全绿（全量门未跑）→ 不称 clean。
 - **锁**：`ai-write.lock` 旧（D407 不回收）→ 全量门未跑；B28 clean 0/40（B24 clean 0/40）。
 - **P-462** FIXED 限定（D434）；不关 IR-83/GL-04c；IR-83 OPEN；GL-04c 未关闭。
 
@@ -49,7 +49,7 @@
 - GL-01 glibc 边界（D398/D402/D403 待用户）不变：lanc=musl static-pie；完整工具链最低 glibc ≥2.38；Rocky 9.9 整体不通过；Rocky 10.3 当前 bundle PASS；GL-01 未关；GL-10 未过。
 
 ## 下一步
-0. **自动续轮**：B28-R41（批 565）起；每轮单提交 + push（含测试；不 skip）；`cargo fmt --check` + 定向测试；台账每轮双写/备份；R10/R20/R30/R40 全量 `miscompile_probes` checkpoint；CI 回填；每 40/40 报 Lead ≤12 行后继续。
+0. **自动续轮**：B29-R1（批 565）起；每轮单提交 + push（含测试；不 skip）；`cargo fmt --check` + 定向测试；台账每轮双写/备份；R10/R20/R30/R40 全量 `miscompile_probes` checkpoint；CI 回填；每 40/40 报 Lead ≤12 行后继续。
 1. 新 P0 候选/真阻塞 → 停报 Lead；不改 `设计文档/19` 与 B17–B24 历史；不写编辑器/UI/驱动/Pure；不发布/tag；无付费；不 reset/clean 29 项旧 WIP；只 add 自己文件。
 2. 不称 clean；不关 GL/Gate/IR-83；不新开 IR/P0；不预判 v57。
 

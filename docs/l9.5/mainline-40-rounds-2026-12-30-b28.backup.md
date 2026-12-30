@@ -367,7 +367,8 @@
 - 矩阵 JSON r635 + MD 批564；行数 129 不变；`miscompile_probes` 580→**581/581**；tests **2507**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
 - **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B28 40/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；外部主线 AI 唯一 core writer（D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
-- 下一步（B28-R41+）：批 565+；B28 40/40 后不停、自动开 B29 40 轮，之后每 40 轮自动续下一批。
+- **全量 checkpoint（R40）**：`cargo test -p lanc --test miscompile_probes`（默认并行）→ **581 passed / 0 failed**（1511.86s）；B28 40/40。
+- 下一步（B29-R1+）：批 565+；B28 40/40 后不停、自动开 B29 40 轮，之后每 40 轮自动续下一批。
 - **B28 收口轮**：R40（批 564）为 B28 第 40 轮；B28 = 40/40（R1–R40；外部主线 D470）；终稿 `b28-final-2026-12-30.md`；R10 551/0、R20 561/0、R30 571/0 已跑，R40 全量 checkpoint 见报告；不停，下一步自动开 B29 R1（批 565；矩阵 r636）。
 
 ## B28 收口（2026-12-30；B28 40/40；外部主线 D470）
@@ -376,3 +377,9 @@
 - 全量 checkpoint：R10 551/0；R20 561/0；R30 571/0；R40 581/0（各见报告/21）。
 - **clean 0/40**（锁旧全量门未跑）；不称 clean；IR-83 OPEN；GL-04c 未关闭；Gate-L NOT_PASSED；1.0 未完成；无新 IR/P0；不发布/P0 不 waiver/L2；无付费。
 - 下一步（不停）：**B29 R1（批 565；矩阵 r636；P-933；21 §1169；tests 2508；miscompile 582/582；探针 321 目录/2889 `.man`）** 自动续；B29 40/40 后自动开 B30…；每 40/40 报 Lead ≤12 行并继续。
+
+## B28 CI 回填（2026-12-30 ~22:20 查询；GitHub API；B28 R1–R40 共 40 run：52737329407–52766305749）
+- **success 29**：R1–R21、R23–R30。
+- **failure 1**：R22（run 52754259403；test (windows-latest)=completed/failure）（保留不 rerun；非测试断言）。
+- **in_progress 10**：R31–R40（windows-latest in_progress；其余 3 job success）。
+- 判读：未全绿 → **不称 clean**；全量门未跑（`ai-write.lock` 旧句柄被占，D407）→ **B28 clean 0/40**。B25/B26 CI 已全绿（success 40）；B27 success 29/in_progress 10/failure 1（R3 保留）。
