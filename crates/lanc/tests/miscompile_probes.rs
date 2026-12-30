@@ -21100,3 +21100,37 @@ fn b28_r12_huffman_opt_levels() {
     }
     println!("B28_BATCH536_HUFFMAN cases={} opt_levels=4", cases.len());
 }
+
+/// B28-R13（B28 第十三轮；GAP-25/GL-11j 错编译检测体系化（批 537；生日悖论 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b28r13；exit code=返回值低 8 位）：
+/// T1→**9**；T2→**123**；T3→**74**；T4→**154**；T5→**220**；T6→**255**；T7→**137**；T8→**235**；T9→**41**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B28 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b28_r13_birthday_paradox_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b28r13/T1_k_10.man", 9),
+        ("b28r13/T2_k_20.man", 123),
+        ("b28r13/T3_k_23.man", 74),
+        ("b28r13/T4_k_30.man", 154),
+        ("b28r13/T5_k_40.man", 220),
+        ("b28r13/T6_k_50.man", 255),
+        ("b28r13/T7_k_60.man", 137),
+        ("b28r13/T8_k_70.man", 235),
+        ("b28r13/T9_k_80.man", 41),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：生日悖论概率运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B28_BATCH537_BIRTHDAY cases={} opt_levels=4", cases.len());
+}
