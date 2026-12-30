@@ -23075,3 +23075,40 @@ fn b29_r27_fibonacci_digit_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B29-R28（B29 第二十八轮；GAP-25/GL-11j 错编译检测体系化（批 592；数位和小于数位积的数计数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b29r28；exit code=返回值低 8 位）：
+/// T1→**63**；T2→**200**；T3→**102**；T4→**246**；T5→**167**；T6→**32**；T7→**88**；T8→**164**；T9→**98**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B29 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b29_r28_digit_sum_less_than_product_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b29r28/T1_n_100.man", 63),
+        ("b29r28/T2_n_300.man", 200),
+        ("b29r28/T3_n_500.man", 102),
+        ("b29r28/T4_n_1000.man", 246),
+        ("b29r28/T5_n_2000.man", 167),
+        ("b29r28/T6_n_5000.man", 32),
+        ("b29r28/T7_n_10000.man", 88),
+        ("b29r28/T8_n_20000.man", 164),
+        ("b29r28/T9_n_50000.man", 98),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：数位和小于数位积的数计数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B29_BATCH592_SUM_LT_PRODUCT cases={} opt_levels=4",
+        cases.len()
+    );
+}
