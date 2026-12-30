@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-887（B27-R35，GAP-25/GL-11j 批 519：不同数字计数 4 O 级；B27 35/40）
+- **报告** `docs/l9.5/b27-r35-distinct-digit-numbers-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r35/`（9 `.man` + README）；新 `miscompile_probes::b27_r35_distinct_digits_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→10；T2→55；T3→90；T4→103；T5→226；T6→199；T7→154；T8→234；T9→71。
+- **可用**：各位数字互不相同的数：1..9,10,12..19,20,21,23..,…；≤10：10 个和 55；≤100：90 个和→103；≤1000：738→226 和→199；≤10000：5274→154；≤100000：32490→234 和→71。
+- **注意**：仅 n≤100000 的逐位检查；不证明递推公式；未测更大 N；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r590` + MD `批 519`；行数 129 不变；`miscompile_probes` 535→**536/536**；tests 2461→**2462**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~14:50）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 30 run：success 19（R1、R2、R4–R20）；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；in_progress 9（R21–R29；windows-latest 挂起，其他 3 job success）；queued 1（R30）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B27 clean 0/35（B24 clean 0/40）；不称 clean。
+- **B27 进度**：**B27 35/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r35/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r35-distinct-digit-numbers-opt-levels-2026-12-30.md`、B27 台账 R35、P-887、21 §1123。
+
 ## P-886（B27-R34，GAP-25/GL-11j 批 518：四生素数 4 O 级；B27 34/40）
 - **报告** `docs/l9.5/b27-r34-prime-quadruplets-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r34/`（9 `.man` + README）；新 `miscompile_probes::b27_r34_prime_quadruplets_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→5；T2→105；T3→12；T4→196；T5→38；T6→234；T7→166；T8→246；T9→101。
