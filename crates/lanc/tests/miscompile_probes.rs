@@ -19782,3 +19782,40 @@ fn b27_r15_tetranacci_opt_levels() {
     }
     println!("B27_BATCH499_TETRANACCI cases={} opt_levels=4", cases.len());
 }
+
+/// B27-R16（B27 第十六轮；GAP-25/GL-11j 错编译检测体系化（批 500；中心二项式系数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b27r16；exit code=返回值低 8 位）：
+/// T1→**252**；T2→**180**；T3→**208**；T4→**52**；T5→**120**；T6→**240**；T7→**157**；T8→**95**；T9→**5**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B27 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b27_r16_central_binomial_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b27r16/T1_cb_5.man", 252),
+        ("b27r16/T2_cb_10.man", 180),
+        ("b27r16/T3_cb_15.man", 208),
+        ("b27r16/T4_cb_20.man", 52),
+        ("b27r16/T5_cb_25.man", 120),
+        ("b27r16/T6_cb_30.man", 240),
+        ("b27r16/T7_sum_0_15.man", 157),
+        ("b27r16/T8_sum_0_20.man", 95),
+        ("b27r16/T9_mod4eq2_30.man", 5),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：中心二项式系数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B27_BATCH500_CENTRAL_BINOM cases={} opt_levels=4",
+        cases.len()
+    );
+}

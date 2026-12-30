@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-868（B27-R16，GAP-25/GL-11j 批 500：中心二项式系数 4 O 级；B27 16/40）
+- **报告** `docs/l9.5/b27-r16-central-binomial-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r16/`（9 `.man` + README）；新 `miscompile_probes::b27_r16_central_binomial_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→252；T2→180；T3→208；T4→52；T5→120；T6→240；T7→157；T8→95；T9→5。
+- **可用**：中心二项式系数 C(2n,n)：1,2,6,20,70,252,924,3432,12870,48620,184756,705432,…；C(10,5)=252、C(20,10)=184756→180、C(30,15)→208、C(40,20)→52、C(50,25)→120、C(60,30)→240；Σ n=0..15→157、Σ0..20→95；n≤30 中 C(2n,n)≡2 (mod4) 共 5 个（n=1,3,7,15,31? 仅 ≤30: 1,3,7,15,与?）；C(2n,n) 奇数仅 n=0（1 个）。
+- **注意**：仅 n≤30（i64 内精确）；未测更大 n/模幂/组合恒等式；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r571` + MD `批 500`；行数 129 不变；`miscompile_probes` 516→**517/517**；tests 2442→**2443**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~12:15）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 success 9（R1、R2、R4–R10）；in_progress 0；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B27 clean 0/16（B24 clean 0/40）；不称 clean。
+- **B27 进度**：**B27 16/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r16/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r16-central-binomial-opt-levels-2026-12-30.md`、B27 台账 R16、P-868、21 §1104。
+
 ## P-867（B27-R15，GAP-25/GL-11j 批 499：四阶 Tribonacci 数 4 O 级；B27 15/40）
 - **报告** `docs/l9.5/b27-r15-tetranacci-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r15/`（9 `.man` + README）；新 `miscompile_probes::b27_r15_tetranacci_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→56；T2→210；T3→224；T4→112；T5→9；T6→50；T7→220；T8→24；T9→216。
