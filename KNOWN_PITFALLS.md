@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-853（B27-R1，GAP-25/GL-11j 批 485：卡特兰数 4 O 级；B27 1/40）
+- **报告** `docs/l9.5/b27-r1-catalan-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r1/`（9 `.man` + README）；新 `miscompile_probes::b27_r1_catalan_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→42；T2→156；T3→125；T4→100；T5→72；T6→162；T7→139；T8→7；T9→73。
+- **可用**：C(n)=C(0..n−1) 卷积（C(0)=1）：C0..C10=1,1,2,5,14,42,132,429,1430,4862,16796；mod 256：C5=42、C10=156、C15=125、C20=100、C100=72；ΣC0..10=162、ΣC0..20=139；C0..100 中奇数 7 个（n=2^k−1）、≡0 mod4 73 个。
+- **注意**：仅 n≤100 的 mod 256 卷积计数；不验证闭式 C(2n,n)/(n+1) 的整除性/渐近；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r556` + MD `批 485`；行数 129 不变；`miscompile_probes` 501→**502/502**；tests 2427→**2428**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~08:06）**：B25 success 40（R1–R40 全绿）；B26 success 29（R1–R29）；in_progress 11（R30–R40；windows-latest 多挂起）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B27 clean 0/1（B24 clean 0/40）；不称 clean。
+- **B27 进度**：**B27 1/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r1/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r1-catalan-opt-levels-2026-12-30.md`、B27 台账 R1、P-853、21 §1089。
+
 ## P-852（B26-R40，GAP-25/GL-11j 批 484：佩尔–卢卡斯数 4 O 级（B26 收口轮）；B26 40/40）
 - **报告** `docs/l9.5/b26-r40-pell-lucas-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b26r40/`（9 `.man` + README）；新 `miscompile_probes::b26_r40_pell_lucas_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→82；T2→222；T3→130；T4→226；T5→70；T6→110；T7→178；T8→190；T9→218。

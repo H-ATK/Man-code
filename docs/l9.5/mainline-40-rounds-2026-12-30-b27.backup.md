@@ -1,0 +1,16 @@
+# 主线 40 轮台账 —— B27（2026-12-30 起；b25-takeover 唯一 core writer 连续制；B26 40/40 收口后不停直接开 B27）
+
+> B27 R1–R40（GL-11j/GAP-25 批 485 起）；**B26 40/40 收口 `195733b1`（终稿 `b26-final-2026-12-30.md`；tests 2427；miscompile 501/501；探针 240 目录/2160 `.man`；矩阵 r555）**；B24 40/40 收口 `17a52a76`（终稿 `b24-final-2026-12-30.md`）；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；B21 40/40 收口 `a4bbe524`；B20 40/40 收口 `c933bed3`（D452）；B19 40/40 收口 `910f778f`；B18 40/40 收口 `4e70c0ec`；B17 40/40 收口 `cfc68bc3`；B16 6/40（暂停时）；B15/B14/B13 40/40；B9 clean 36/40 不变；**B27 40/40 后不停、自动开 B27 40 轮，之后每 40 轮自动续下一批，直至用户明确叫停/真阻塞/需用户决策**。当前值只认 `status/manifest.json` + `HANDOFF.md`。**不改 19/B17–B25 已收口历史**。
+> 台账双写：本文件 + 同内容备份 `docs/l9.5/mainline-40-rounds-2026-12-30-b27.backup.md`（每轮同写）+ 仓外 `Man本地文件\b27-work\ledger-backup.md`（防丢失）。
+| 轮次 | 日期 | 主题/结论 | 计数（tests / miscompile / evidence / 门/CI） | 报告/探针 |
+|---|---|---|---|---|
+
+| B27-R1 | 2026-12-30 | **GAP-25/GL-11j 批 485：卡特兰数 4 O 级**：`b27-r1-catalan-opt-levels-2026-12-30.md`——9 形：42、156、125、100、72、162、139、7、73；矩阵 r556/批 485；`miscompile_probes` **502/502**；tests **2428**；evidence OK（131/2432/6/2426/2428）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~08:06）B25 success 40；B26 success 29（R1–R29）；in_progress 11（R30–R40，windows-latest 挂起）；failure 0；clean 0/1；B27 1/40 | miscompile 502/502；clippy 0；tests 2428；evidence 131/2432/6/2426/2428；borrow 179；矩阵 129；R-12 11/11 | **CI（~08:06）：B25 success 40；B26 success 29（R1–R29）；in_progress 11（R30–R40）；failure 0**；全量门未跑 | `b27-r1-catalan-opt-levels-2026-12-30.md`；`b27r1/` |
+
+## B27-R1（2026-12-30，B27 第一轮；GAP-25/GL-11j 批 485：卡特兰数 4 O 级）
+- 报告 `b27-r1-catalan-opt-levels-2026-12-30.md`；探针 `b27r1/`（9 `.man` + README）；新 `miscompile_probes::b27_r1_catalan_opt_levels`（9 形：42/156/125/100/72/162/139/7/73；4 O 级，逐次 stderr 空）。
+- 可用：C(n)=C(0..n−1) 卷积（C(0)=1）：C0..C10=1,1,2,5,14,42,132,429,1430,4862,16796；mod 256：C5=42、C10=156、C15=125、C20=100、C100=72；ΣC0..10=162、ΣC0..20=139；C0..100 中奇数 7 个（n=2^k−1）、≡0 mod4 73 个。
+- 矩阵 JSON r556 + MD 批485；行数 129 不变；`miscompile_probes` 501→**502/502**；tests **2428**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~08:06）**：B25 success 40（R1–R40 全绿）；B26 success 29（R1–R29）；in_progress 11（R30–R40；windows-latest 多挂起）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B27 1/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B27-R2+）：批 486+；B27 40/40 后不停、自动开 B28 40 轮，之后每 40 轮自动续下一批。

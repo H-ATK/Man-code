@@ -1,0 +1,67 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn cat_run(n: i64, mode: i64, arg: i64) i64 {
+    let mut c: [i64; 128] = [0; 128]
+    c[0] = 1i64
+    let mut i: i64 = 1i64
+    while i <= n {
+        let mut sm: i64 = 0i64
+        let mut j: i64 = 0i64
+        while j < i {
+            sm = (sm + c[j as usize] * c[(i - 1i64 - j) as usize]) % 256i64
+            j = j + 1i64
+        }
+        c[i as usize] = sm
+        i = i + 1i64
+    }
+    if mode == 0i64 {
+        return c[arg as usize] % 256i64
+    }
+    if mode == 1i64 {
+        let mut s: i64 = 0i64
+        let mut k: i64 = 0i64
+        while k <= n {
+            s = (s + c[k as usize]) % 256i64
+            k = k + 1i64
+        }
+        return s
+    }
+    if mode == 2i64 {
+        let mut cnt: i64 = 0i64
+        let mut k2: i64 = 0i64
+        while k2 <= n {
+            if c[k2 as usize] % 2i64 == 1i64 {
+                cnt = cnt + 1i64
+            }
+            k2 = k2 + 1i64
+        }
+        return cnt % 256i64
+    }
+    let mut cnt2: i64 = 0i64
+    let mut k3: i64 = 0i64
+    while k3 <= n {
+        if c[k3 as usize] % 4i64 == 0i64 {
+            cnt2 = cnt2 + 1i64
+        }
+        k3 = k3 + 1i64
+    }
+    return cnt2 % 256i64
+}
+fn main() i64 {
+    let v1: i64 = cat_run(5i64, 0i64, 5i64)
+    let v2: i64 = cat_run(10i64, 0i64, 10i64)
+    let v3: i64 = cat_run(15i64, 0i64, 15i64)
+    let v4: i64 = cat_run(20i64, 0i64, 20i64)
+    let v5: i64 = cat_run(100i64, 0i64, 100i64)
+    let v6: i64 = cat_run(10i64, 1i64, 0i64)
+    let v7: i64 = cat_run(20i64, 1i64, 0i64)
+    let v8: i64 = cat_run(100i64, 2i64, 0i64)
+    let v9: i64 = cat_run(100i64, 3i64, 0i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v3
+}
