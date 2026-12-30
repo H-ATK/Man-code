@@ -19322,3 +19322,37 @@ fn b27_r2_fubini_opt_levels() {
     }
     println!("B27_BATCH486_FUBINI cases={} opt_levels=4", cases.len());
 }
+
+/// B27-R3（B27 第三轮；GAP-25/GL-11j 错编译检测体系化（批 487；电话数（对合数） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b27r3；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**10**；T3→**252**；T4→**24**；T5→**120**；T6→**224**；T7→**160**；T8→**152**；T9→**32**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B27 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b27_r3_telephone_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b27r3/T1_I0.man", 1),
+        ("b27r3/T2_I4.man", 10),
+        ("b27r3/T3_I8.man", 252),
+        ("b27r3/T4_I10.man", 24),
+        ("b27r3/T5_I12.man", 120),
+        ("b27r3/T6_I15.man", 224),
+        ("b27r3/T7_I20.man", 160),
+        ("b27r3/T8_sum_0_12.man", 152),
+        ("b27r3/T9_sum_0_20.man", 32),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：电话数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B27_BATCH487_TELEPHONE cases={} opt_levels=4", cases.len());
+}

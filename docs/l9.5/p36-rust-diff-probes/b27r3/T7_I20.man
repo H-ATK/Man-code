@@ -1,0 +1,42 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn tel_run(limit: i64, mode: i64, arg: i64) i64 {
+    let mut t: [i64; 64] = [0; 64]
+    t[0] = 1i64
+    if limit >= 1i64 {
+        t[1] = 1i64
+    }
+    let mut n: i64 = 2i64
+    while n <= limit {
+        t[n as usize] = (t[(n - 1i64) as usize] + (n - 1i64) * t[(n - 2i64) as usize]) % 256i64
+        n = n + 1i64
+    }
+    if mode == 0i64 {
+        return t[arg as usize] % 256i64
+    }
+    let mut s: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i <= limit {
+        s = (s + t[i as usize]) % 256i64
+        i = i + 1i64
+    }
+    return s
+}
+fn main() i64 {
+    let v1: i64 = tel_run(0i64, 0i64, 0i64)
+    let v2: i64 = tel_run(4i64, 0i64, 4i64)
+    let v3: i64 = tel_run(8i64, 0i64, 8i64)
+    let v4: i64 = tel_run(10i64, 0i64, 10i64)
+    let v5: i64 = tel_run(12i64, 0i64, 12i64)
+    let v6: i64 = tel_run(15i64, 0i64, 15i64)
+    let v7: i64 = tel_run(20i64, 0i64, 20i64)
+    let v8: i64 = tel_run(12i64, 1i64, 0i64)
+    let v9: i64 = tel_run(20i64, 1i64, 0i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v7
+}

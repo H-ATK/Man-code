@@ -23,3 +23,12 @@
 - **CI 查询（~08:06）**：B25 success 40（R1–R40 全绿）；B26 success 29（R1–R29）；in_progress 11（R30–R40；windows-latest 多挂起）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B27 2/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B27-R3+）：批 487+；B27 40/40 后不停、自动开 B28 40 轮，之后每 40 轮自动续下一批。
+| B27-R3 | 2026-12-30 | **GAP-25/GL-11j 批 487：电话数（对合数） 4 O 级**：`b27-r3-telephone-opt-levels-2026-12-30.md`——9 形：1、10、252、24、120、224、160、152、32；矩阵 r558/批 487；`miscompile_probes` **504/504**；tests **2430**；evidence OK（131/2434/6/2428/2430）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~08:06）B25 success 40；B26 success 29（R1–R29）；in_progress 11（R30–R40，windows-latest 挂起）；failure 0；clean 0/3；B27 3/40 | miscompile 504/504；clippy 0；tests 2430；evidence 131/2434/6/2428/2430；borrow 179；矩阵 129；R-12 11/11 | **CI（~08:06）：B25 success 40；B26 success 29（R1–R29）；in_progress 11（R30–R40）；failure 0**；全量门未跑 | `b27-r3-telephone-opt-levels-2026-12-30.md`；`b27r3/` |
+
+## B27-R3（2026-12-30，B27 第三轮；GAP-25/GL-11j 批 487：电话数（对合数） 4 O 级）
+- 报告 `b27-r3-telephone-opt-levels-2026-12-30.md`；探针 `b27r3/`（9 `.man` + README）；新 `miscompile_probes::b27_r3_telephone_opt_levels`（9 形：1/10/252/24/120/224/160/152/32；4 O 级，逐次 stderr 空）。
+- 可用：I(n)=n 个元素的 involution 数（电话数）：I0..I10=1,1,2,4,10,26,76,232,764,2620,9496；mod 256：I0=1、I4=10、I8=252、I10=24、I12=120、I15=224、I20=160；ΣI0..12=152、ΣI0..20=32。
+- 矩阵 JSON r558 + MD 批487；行数 129 不变；`miscompile_probes` 503→**504/504**；tests **2430**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~08:06）**：B25 success 40（R1–R40 全绿）；B26 success 29（R1–R29）；in_progress 11（R30–R40；windows-latest 多挂起）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B27 3/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B27-R4+）：批 488+；B27 40/40 后不停、自动开 B28 40 轮，之后每 40 轮自动续下一批。
