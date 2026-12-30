@@ -23701,3 +23701,40 @@ fn b30_r4_square_digit_sum_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B30-R5（B30 第五轮；GAP-25/GL-11j 错编译检测体系化（批 609；2 的幂末三位 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b30r5；exit code=返回值低 8 位）：
+/// T1→**24**；T2→**64**；T3→**56**；T4→**8**；T5→**112**；T6→**208**；T7→**168**；T8→**176**；T9→**120**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B30 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b30_r5_powers_of_2_mod_1000_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b30r5/T1_n_10.man", 24),
+        ("b30r5/T2_n_20.man", 64),
+        ("b30r5/T3_n_30.man", 56),
+        ("b30r5/T4_n_40.man", 8),
+        ("b30r5/T5_n_50.man", 112),
+        ("b30r5/T6_n_60.man", 208),
+        ("b30r5/T7_n_70.man", 168),
+        ("b30r5/T8_n_80.man", 176),
+        ("b30r5/T9_n_100.man", 120),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：2 的幂末三位运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B30_BATCH609_POW2_MOD1000 cases={} opt_levels=4",
+        cases.len()
+    );
+}
