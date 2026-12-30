@@ -23556,3 +23556,40 @@ fn b29_r40_prime_triplets_opt_levels() {
         cases.len()
     );
 }
+
+/// B30-R1（B30 第一轮；GAP-25/GL-11j 错编译检测体系化（批 605；素数阶乘 mod256 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b30r1；exit code=返回值低 8 位）：
+/// T1→**2**；T2→**6**；T3→**30**；T4→**210**；T5→**6**；T6→**78**；T7→**106**；T8→**146**；T9→**146**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B30 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b30_r1_primorial_mod_256_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b30r1/T1_p_2.man", 2),
+        ("b30r1/T2_p_3.man", 6),
+        ("b30r1/T3_p_5.man", 30),
+        ("b30r1/T4_p_7.man", 210),
+        ("b30r1/T5_p_11.man", 6),
+        ("b30r1/T6_p_13.man", 78),
+        ("b30r1/T7_p_19.man", 106),
+        ("b30r1/T8_p_31.man", 146),
+        ("b30r1/T9_p_47.man", 146),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：素数阶乘运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B30_BATCH605_PRIMORIAL_MOD256 cases={} opt_levels=4",
+        cases.len()
+    );
+}
