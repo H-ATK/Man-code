@@ -20717,3 +20717,40 @@ fn b28_r1_tetrahedral_opt_levels() {
         cases.len()
     );
 }
+
+/// B28-R2（B28 第二轮；GAP-25/GL-11j 错编译检测体系化（批 526；平方金字塔数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b28r2；exit code=返回值低 8 位）：
+/// T1→**55**；T2→**129**；T3→**54**；T4→**239**；T5→**173**；T6→**174**；T7→**186**；T8→**42**；T9→**94**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B28 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b28_r2_square_pyramidal_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b28r2/T1_P5.man", 55),
+        ("b28r2/T2_P10_mod256.man", 129),
+        ("b28r2/T3_P20_mod256.man", 54),
+        ("b28r2/T4_P30_mod256.man", 239),
+        ("b28r2/T5_P50_mod256.man", 173),
+        ("b28r2/T6_P100_mod256.man", 174),
+        ("b28r2/T7_sum_1_10.man", 186),
+        ("b28r2/T8_sum_1_20.man", 42),
+        ("b28r2/T9_sum_1_50.man", 94),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：平方金字塔数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B28_BATCH526_SQ_PYRAMIDAL cases={} opt_levels=4",
+        cases.len()
+    );
+}
