@@ -1,0 +1,80 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn gcd(a: i64, b: i64) i64 {
+    let mut x: i64 = a
+    let mut y: i64 = b
+    while y != 0i64 {
+        let t: i64 = x % y
+        x = y
+        y = t
+    }
+    return x
+}
+fn lcm(a: i64, b: i64) i64 {
+    return a / gcd(a, b) * b
+}
+fn ipow(b: i64, e: i64) i64 {
+    let mut r: i64 = 1i64
+    let mut i: i64 = 0i64
+    while i < e {
+        r = r * b
+        i = i + 1i64
+    }
+    return r
+}
+fn lam(n: i64) i64 {
+    if n == 1i64 {
+        return 1i64
+    }
+    let mut t: i64 = n
+    let mut r: i64 = 1i64
+    let mut p: i64 = 2i64
+    while p * p <= t {
+        if t % p == 0i64 {
+            let mut e: i64 = 0i64
+            while t % p == 0i64 {
+                t = t / p
+                e = e + 1i64
+            }
+            let mut v: i64 = 1i64
+            if p == 2i64 && e >= 3i64 {
+                v = ipow(2i64, e - 2i64)
+            } else {
+                v = (p - 1i64) * ipow(p, e - 1i64)
+            }
+            r = lcm(r, v)
+        }
+        p = p + 1i64
+    }
+    if t > 1i64 {
+        r = lcm(r, t - 1i64)
+    }
+    return r
+}
+fn lam_sum(N: i64) i64 {
+    let mut s: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= N {
+        s = (s + lam(n)) % 256i64
+        n = n + 1i64
+    }
+    return s
+}
+fn main() i64 {
+    let v1: i64 = lam(1i64)
+    let v2: i64 = lam(8i64)
+    let v3: i64 = lam(12i64)
+    let v4: i64 = lam(16i64)
+    let v5: i64 = lam(100i64)
+    let v6: i64 = lam_sum(10i64)
+    let v7: i64 = lam_sum(100i64)
+    let v8: i64 = lam_sum(1000i64)
+    let v9: i64 = lam_sum(2000i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v7
+}

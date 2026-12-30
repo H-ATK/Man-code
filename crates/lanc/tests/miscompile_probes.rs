@@ -24441,3 +24441,40 @@ fn b30_r24_central_binomial_coefficients_opt_levels() {
         cases.len()
     );
 }
+
+/// B30-R25（B30 第二十五轮；GAP-25/GL-11j 错编译检测体系化（批 629；卡迈克尔函数 λ(n) 部分和 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b30r25；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**2**；T3→**2**；T4→**4**；T5→**20**；T6→**30**；T7→**136**；T8→**78**；T9→**220**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B30 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b30_r25_carmichael_lambda_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b30r25/T1_lam_1.man", 1),
+        ("b30r25/T2_lam_8.man", 2),
+        ("b30r25/T3_lam_12.man", 2),
+        ("b30r25/T4_lam_16.man", 4),
+        ("b30r25/T5_lam_100.man", 20),
+        ("b30r25/T6_sum_10.man", 30),
+        ("b30r25/T7_sum_100.man", 136),
+        ("b30r25/T8_sum_1000.man", 78),
+        ("b30r25/T9_sum_2000.man", 220),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：卡迈克尔函数部分和运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B30_BATCH629_CARMICHAEL_LAMBDA cases={} opt_levels=4",
+        cases.len()
+    );
+}
