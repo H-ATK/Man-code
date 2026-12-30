@@ -1,0 +1,38 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn cr(p: i64) i64 {
+    let mut seen: [i64; 1024] = [0i64; 1024]
+    let mut x: i64 = 0i64
+    while x < p {
+        let y: i64 = x * x % p * x % p
+        seen[y as usize] = 1i64
+        x = x + 1i64
+    }
+    let mut c: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < p {
+        if seen[i as usize] == 1i64 {
+            c = c + 1i64
+        }
+        i = i + 1i64
+    }
+    return c % 256i64
+}
+fn main() i64 {
+    let v1: i64 = cr(5i64)
+    let v2: i64 = cr(7i64)
+    let v3: i64 = cr(11i64)
+    let v4: i64 = cr(13i64)
+    let v5: i64 = cr(19i64)
+    let v6: i64 = cr(31i64)
+    let v7: i64 = cr(37i64)
+    let v8: i64 = cr(97i64)
+    let v9: i64 = cr(1009i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v7
+}

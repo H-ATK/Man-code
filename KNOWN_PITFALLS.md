@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-926（B28-R34，GAP-25/GL-11j 批 558：三次剩余 4 O 级；B28 34/40）
+- **报告** `docs/l9.5/b28-r34-cubic-residues-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b28r34/`（9 `.man` + README）；新 `miscompile_probes::b28_r34_cubic_residues_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→5；T2→3；T3→11；T4→5；T5→7；T6→11；T7→13；T8→33；T9→81。
+- **可用**：三次剩余计数（含 0）：cr(5)=5、cr(7)=3、cr(11)=11、cr(13)=5、cr(19)=7、cr(31)=11、cr(37)=13、cr(97)=33、cr(1009)=337→81；公式 (p−1)/gcd(3,p−1)+1。
+- **注意**：仅所列素数 p≤1009 的枚举；不证明三次剩余公式；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r629` + MD `批 558`；行数 129 不变；`miscompile_probes` 574→**575/575**；tests 2500→**2501**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B28 clean 0/34（B24 clean 0/40）；不称 clean。
+- **B28 进度**：**B28 34/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b28r34/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b28-r34-cubic-residues-opt-levels-2026-12-30.md`、B28 台账 R34、P-926、21 §1162。
+
 ## P-925（B28-R33，GAP-25/GL-11j 批 557：四平方和表示数 4 O 级；B28 33/40）
 - **报告** `docs/l9.5/b28-r33-four-squares-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b28r33/`（9 `.man` + README）；新 `miscompile_probes::b28_r33_four_squares_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→8；T2→24；T3→32；T4→24；T5→48；T6→96；T7→64；T8→144；T9→232。
