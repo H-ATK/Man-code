@@ -1,0 +1,68 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn phi(n: i64) i64 {
+    let mut r: i64 = n
+    let mut t: i64 = n
+    let mut d: i64 = 2i64
+    while d * d <= t {
+        if t % d == 0i64 {
+            while t % d == 0i64 {
+                t = t / d
+            }
+            r = r - r / d
+        }
+        d = d + 1i64
+    }
+    if t > 1i64 {
+        r = r - r / t
+    }
+    return r
+}
+fn chain(n: i64) i64 {
+    let mut x: i64 = n
+    let mut k: i64 = 0i64
+    while x != 1i64 {
+        x = phi(x)
+        k = k + 1i64
+    }
+    return k
+}
+fn chain_sum(T: i64) i64 {
+    let mut s: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= T {
+        s = (s + chain(n)) % 256i64
+        n = n + 1i64
+    }
+    return s
+}
+fn chain_max(T: i64) i64 {
+    let mut m: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= T {
+        let k: i64 = chain(n)
+        if k > m {
+            m = k
+        }
+        n = n + 1i64
+    }
+    return m % 256i64
+}
+fn main() i64 {
+    let v1: i64 = chain(1i64)
+    let v2: i64 = chain(2i64)
+    let v3: i64 = chain(10i64)
+    let v4: i64 = chain(100i64)
+    let v5: i64 = chain(1000i64)
+    let v6: i64 = chain_sum(10i64)
+    let v7: i64 = chain_max(10i64)
+    let v8: i64 = chain_sum(100i64)
+    let v9: i64 = chain_sum(1000i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v5
+}
