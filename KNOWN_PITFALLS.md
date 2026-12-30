@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-986（B30-R14，GAP-25/GL-11j 批 618：整数四次方根之和 4 O 级；B30 14/40）
+- **报告** `docs/l9.5/b30-r14-integer-fourth-root-sums-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b30r14/`（9 `.man` + README）；新 `miscompile_probes::b30_r14_integer_fourth_root_sums_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→10；T2→25；T3→85；T4→205；T5→249；T6→114；T7→186；T8→3；T9→181。
+- **可用**：整数四次方根之和：≤10→10、≤20→25、≤50→85、≤100→205、≤200→249、≤500→114、≤1000→186、≤2000→3、≤10000→181。
+- **注意**：仅 N≤10000（整数递推，无浮点）；未测更大 N；输入写死；exit code 低 8 位（>255 取 mod）。
+- **矩阵**：JSON `summary.r689` + MD `批 618`；行数 129 不变；`miscompile_probes` 634→**635/635**；tests 2560→**2561**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B30 clean 0/14（B28 clean 0/40）；不称 clean。
+- **B30 进度**：**B30 14/40**（b29-takeover 接管唯一 core writer，D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b30r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b30-r14-integer-fourth-root-sums-opt-levels-2026-12-31.md`、B30 台账 R14、P-986、21 §1222。
+
 ## P-985（B30-R13，GAP-25/GL-11j 批 617：杨辉三角前 n 行奇数总个数 4 O 级；B30 13/40）
 - **报告** `docs/l9.5/b30-r13-pascal-odd-prefix-sums-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b30r13/`（9 `.man` + README）；新 `miscompile_probes::b30_r13_pascal_odd_prefix_sums_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→37；T2→81；T3→103；T4→211；T5→243；T6→169；T7→217；T8→235；T9→161。
