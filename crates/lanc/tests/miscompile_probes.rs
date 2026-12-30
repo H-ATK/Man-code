@@ -21032,3 +21032,37 @@ fn b28_r10_square_triangular_opt_levels() {
         cases.len()
     );
 }
+
+/// B28-R11（B28 第十一轮；GAP-25/GL-11j 错编译检测体系化（批 535；三进制回文数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b28r11；exit code=返回值低 8 位）：
+/// T1→**19**；T2→**208**；T3→**62**；T4→**230**；T5→**202**；T6→**243**；T7→**140**；T8→**215**；T9→**0**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B28 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b28_r11_base3_palindromes_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b28r11/T1_cnt_100.man", 19),
+        ("b28r11/T2_sum_100.man", 208),
+        ("b28r11/T3_cnt_1000.man", 62),
+        ("b28r11/T4_sum_1000.man", 230),
+        ("b28r11/T5_cnt_10000.man", 202),
+        ("b28r11/T6_sum_10000.man", 243),
+        ("b28r11/T7_cnt_100000_mod256.man", 140),
+        ("b28r11/T8_sum_100000.man", 215),
+        ("b28r11/T9_pal_5.man", 0),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：三进制回文数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B28_BATCH535_BASE3_PAL cases={} opt_levels=4", cases.len());
+}

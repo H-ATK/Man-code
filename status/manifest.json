@@ -1,8 +1,8 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-30T19:28:58+08:00",
-  "tests": 2477,
-  "commit": "B28-R10（GL-11j 批 534 平方三角数 4 O；miscompile 551/551；tests 2477；B28 10/40；见 git log）",
+  "updated_at": "2026-12-30T19:59:08+08:00",
+  "tests": 2478,
+  "commit": "B28-R11（GL-11j 批 535 三进制回文数 4 O；miscompile 552/552；tests 2478；B28 11/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -317,7 +317,7 @@
   "gl04c_design_review": "D392: M1 conditional; v2 task-152; spikes 3; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6; once_is_done/spin_try_lock M2; R7 docs; no closure",
   "gl04c_spec_v2": "D393 task-152 eefb0cbb accepted; M1 spec v2; 3 spikes prerequisite; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6 mandatory; once_is_done/spin_try_lock M2; R7 docs complete; task-147 ready but after B13 current sequence; GL-04c not closed",
   "efi_feasibility": "app-level UEFI boot already exists (tier2_uefi_boots_in_ovmf/tier2_uefi_pe_link); missing kernel loader stub; thin EFI loader S0-S3 candidate; risks 0x200000/identity map/ExitBootServices; not implemented; task-122 pending; physical UEFI ENV/user; no Gate/UEFI completion claim",
-  "evidence_counts": "B28-R10 aligned; totals 131/2481/6/2475/2477 (131 bins); snapshot docs/l9.5/evidence-counts.json",
+  "evidence_counts": "B28-R11 aligned; totals 131/2482/6/2476/2478 (131 bins); snapshot docs/l9.5/evidence-counts.json",
   "gl01_glibc": "D412: Rocky 10.3 current bundle clean VM strict air-gap 62/0/3 PASS (task-168 092760f3; full toolchain pass; doctor 0/0; LLVM found; tar/rpm/D180/rollback; --run ENV crt/gcc; deb untested). Ubuntu 24.04 pass, Fedora 43 pass, Rocky 10.3 pass; Rocky 9.9 overall fail 52/10/3 (glibc 2.34 lacks GLIBC_2.38; lanc/install/rpm/rollback run). lanc=musl static-pie no glibc; full toolchain min glibc >=2.38. Old F-04 33/0/1 kept; current Rocky10 evidence=task-168. D398 minimum-glibc boundary still pending user; not close GL-01/GL-10/Gate-L; no clean; no release",
   "goal": "goal-af1efcc3-b290-45b9-9a58-764f8f148ad8 paused/disarmed rev2 (user: do not watch every round; wait until B17 ends then dispatch new AI); handoff brief ready",
   "b14": {
@@ -331,7 +331,7 @@
   },
   "resumed": "2026-12-28T11:54 user: mainline runs mainline; Lead parallel tasks 170/171/172; no paid",
   "m1_readiness": "S1-S3 conditional pass -> task-147 M1 implementation may start (not proof/acceptance/safety); S1 HIR FnRef; S2 builtin generic/const init/Sync/zero-init+state gate; S3 acq_rel cmpxchg/acquire load/release store/lock cmpxchg retained; payload must atomic acquire/volatile in impl; x86_64 single-core only; SpinLock/Once not implemented; M1 non-contention only; M1 exit unmet; GL-04c not closed",
-  "miscompile_probes": 551,
+  "miscompile_probes": 552,
   "b15": {
     "rounds_done": 40,
     "rounds_committed": 40,
@@ -347,7 +347,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R11/R12/R22 retained; att2 success); tests 2070; miscompile 144/144; P-462 FIXED limited (D434); mainline stopped"
   },
-  "state": "▶ B28 10/40（R10 平方三角数）；tests 2477；miscompile 551/551；探针 290/2610；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；clean 0/10；R10 全量 checkpoint 551/551；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B28 11/40（R11 三进制回文数）；tests 2478；miscompile 552/552；探针 291/2619；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；clean 0/11；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "active": false,
     "note": "user 08:22 asked to turn off scheduled checks; schedule-d726b8ac deleted; schedule_list empty; no auto checks; B27 background continues; Lead acts on user messages or b25-takeover reports only"
@@ -462,7 +462,7 @@
   },
   "ledger_b26": "docs/l9.5/mainline-40-rounds-2026-12-30-b26.md",
   "takeover": {
-    "progress": "B28 10/40 at 2026-12-30"
+    "progress": "B28 11/40 at 2026-12-30"
   },
   "b27": {
     "state": "CLOSED 40/40; R1-R10 b25-takeover (D462); R11-R40 external mainline (D470); R15 first spec aborted; tests 2467; miscompile 541/541; probes 280 dirs/2520; matrix r595; R10 511 R20 521 R30 531 R40 541; CI success",
@@ -479,8 +479,8 @@
   "d469": "Pause confirmed: B27 10/40; HEAD 0dd74e4a; R10 checkpoint 511/0 1696.55s; B27 CI 2 success/7 in_progress/1 failure R3 retained; clean 0/10; see 19 D469",
   "d470": "User 12:12: mainline takes back push (sole core writer); b25-takeover paused, not to push; resume B27 R11 (batch 495) -> B27 40/40 -> B28 40 auto-next; Lead no background AI/schedule; no paid; no clean",
   "b28": {
-    "state": "ACTIVE 10/40 by b25-takeover; R10 full checkpoint 551/551",
-    "rounds_done": 10,
+    "state": "ACTIVE 11/40 by b25-takeover; R11 b535 ternary palindromes; tests 2478; miscompile 552/552; probes 291 dirs/2619; matrix r606",
+    "rounds_done": 11,
     "rounds_total": 40,
     "owner": "b25-takeover"
   },
