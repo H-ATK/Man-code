@@ -19464,3 +19464,37 @@ fn b27_r6_happy_opt_levels() {
     }
     println!("B27_BATCH490_HAPPY cases={} opt_levels=4", cases.len());
 }
+
+/// B27-R7（B27 第七轮；GAP-25/GL-11j 错编译检测体系化（批 491；水仙花数（Armstrong） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b27r7；exit code=返回值低 8 位）：
+/// T1→**16**；T2→**13**；T3→**182**；T4→**153**；T5→**115**；T6→**98**；T7→**2**；T8→**1**；T9→**3**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B27 非 B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b27_r7_armstrong_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b27r7/T1_cnt_10000.man", 16),
+        ("b27r7/T2_cnt_1000.man", 13),
+        ("b27r7/T3_sum_10000.man", 182),
+        ("b27r7/T4_nth_10.man", 153),
+        ("b27r7/T5_nth_12.man", 115),
+        ("b27r7/T6_nth_14.man", 98),
+        ("b27r7/T7_nth_16.man", 2),
+        ("b27r7/T8_is_153.man", 1),
+        ("b27r7/T9_cnt_4digit.man", 3),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：水仙花数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B27_BATCH491_ARMSTRONG cases={} opt_levels=4", cases.len());
+}

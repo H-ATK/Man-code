@@ -59,3 +59,12 @@
 - **CI 查询（~08:06）**：B25 success 40（R1–R40 全绿）；B26 success 29（R1–R29）；in_progress 11（R30–R40；windows-latest 多挂起）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B27 6/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B27-R7+）：批 491+；B27 40/40 后不停、自动开 B28 40 轮，之后每 40 轮自动续下一批。
+| B27-R7 | 2026-12-30 | **GAP-25/GL-11j 批 491：水仙花数（Armstrong） 4 O 级**：`b27-r7-armstrong-opt-levels-2026-12-30.md`——9 形：16、13、182、153、115、98、2、1、3；矩阵 r562/批 491；`miscompile_probes` **508/508**；tests **2434**；evidence OK（131/2438/6/2432/2434）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~08:06）B25 success 40；B26 success 29（R1–R29）；in_progress 11（R30–R40，windows-latest 挂起）；failure 0；clean 0/7；B27 7/40 | miscompile 508/508；clippy 0；tests 2434；evidence 131/2438/6/2432/2434；borrow 179；矩阵 129；R-12 11/11 | **CI（~08:06）：B25 success 40；B26 success 29（R1–R29）；in_progress 11（R30–R40）；failure 0**；全量门未跑 | `b27-r7-armstrong-opt-levels-2026-12-30.md`；`b27r7/` |
+
+## B27-R7（2026-12-30，B27 第七轮；GAP-25/GL-11j 批 491：水仙花数（Armstrong） 4 O 级）
+- 报告 `b27-r7-armstrong-opt-levels-2026-12-30.md`；探针 `b27r7/`（9 `.man` + README）；新 `miscompile_probes::b27_r7_armstrong_opt_levels`（9 形：16/13/182/153/115/98/2/1/3；4 O 级，逐次 stderr 空）。
+- 可用：Armstrong 数 ≤10000：1..9,153,370,371,407,1634,8208,9474（共 16 个，和 18472→182 mod256）；≤1000 共 13 个（1..9+153/370/371/407）；第 10=153、第 12=371→115、第 14=1634→98、第 16=9474→2；4 位 3 个（1634/8208/9474）。
+- 矩阵 JSON r562 + MD 批491；行数 129 不变；`miscompile_probes` 507→**508/508**；tests **2434**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~08:06）**：B25 success 40（R1–R40 全绿）；B26 success 29（R1–R29）；in_progress 11（R30–R40；windows-latest 多挂起）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B27 7/40**；B24 40/40 收口 `17a52a76`；B23 40/40 收口 `a57d379b`；B22 40/40 收口 `6303063d`；b25-takeover 唯一 core writer（D462）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B27-R8+）：批 492+；B27 40/40 后不停、自动开 B28 40 轮，之后每 40 轮自动续下一批。

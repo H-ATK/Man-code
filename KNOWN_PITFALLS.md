@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-859（B27-R7，GAP-25/GL-11j 批 491：水仙花数（Armstrong） 4 O 级；B27 7/40）
+- **报告** `docs/l9.5/b27-r7-armstrong-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r7/`（9 `.man` + README）；新 `miscompile_probes::b27_r7_armstrong_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→16；T2→13；T3→182；T4→153；T5→115；T6→98；T7→2；T8→1；T9→3。
+- **可用**：Armstrong 数 ≤10000：1..9,153,370,371,407,1634,8208,9474（共 16 个，和 18472→182 mod256）；≤1000 共 13 个（1..9+153/370/371/407）；第 10=153、第 12=371→115、第 14=1634→98、第 16=9474→2；4 位 3 个（1634/8208/9474）。
+- **注意**：仅 n≤10000（位数 k=1..5 的幂和）；不验证 10 位以上 Armstrong 数；输入写死；exit code 低 8 位（≤255）。
+- **矩阵**：JSON `summary.r562` + MD `批 491`；行数 129 不变；`miscompile_probes` 507→**508/508**；tests 2433→**2434**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~08:06）**：B25 success 40（R1–R40 全绿）；B26 success 29（R1–R29）；in_progress 11（R30–R40；windows-latest 多挂起）；failure 0；B26 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B27 clean 0/7（B24 clean 0/40）；不称 clean。
+- **B27 进度**：**B27 7/40**（b25-takeover 唯一 core writer，D462；R36 起接管）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r7/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r7-armstrong-opt-levels-2026-12-30.md`、B27 台账 R7、P-859、21 §1095。
+
 ## P-858（B27-R6，GAP-25/GL-11j 批 490：快乐数 4 O 级；B27 6/40）
 - **报告** `docs/l9.5/b27-r6-happy-opt-levels-2026-12-30.md`；探针 `docs/l9.5/p36-rust-diff-probes/b27r6/`（9 `.man` + README）；新 `miscompile_probes::b27_r6_happy_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→20；T2→143；T3→0；T4→231；T5→44；T6→100；T7→64；T8→123；T9→1。
