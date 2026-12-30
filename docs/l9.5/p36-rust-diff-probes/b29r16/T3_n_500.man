@@ -1,0 +1,44 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn mono_down(n0: i64) i64 {
+    let mut t: i64 = n0
+    let mut last: i64 = 0i64
+    while t > 0i64 {
+        let d: i64 = t % 10i64
+        if d < last {
+            return 0i64
+        }
+        last = d
+        t = t / 10i64
+    }
+    return 1i64
+}
+fn count_mono_down(N: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= N {
+        if mono_down(n) == 1i64 {
+            c = c + 1i64
+        }
+        n = n + 1i64
+    }
+    return c % 256i64
+}
+fn main() i64 {
+    let v1: i64 = count_mono_down(10i64)
+    let v2: i64 = count_mono_down(100i64)
+    let v3: i64 = count_mono_down(500i64)
+    let v4: i64 = count_mono_down(1000i64)
+    let v5: i64 = count_mono_down(2000i64)
+    let v6: i64 = count_mono_down(5000i64)
+    let v7: i64 = count_mono_down(10000i64)
+    let v8: i64 = count_mono_down(50000i64)
+    let v9: i64 = count_mono_down(100000i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v3
+}
