@@ -34,7 +34,7 @@
 - **checkpoint**：B27 R40 全量 `miscompile_probes` 541 passed / 0 failed（1722.94s）；B27 40/40。
 - **未做**：B28 R2–R40；B29 R1–R40（自动续）；全量门（锁旧）。
 - **历史**：B24 40/40 收口 `17a52a76`（终稿 `b24-final-2026-12-30.md`；tests 2347；miscompile 421/421）；B23 40/40 `a57d379b`；B22 40/40 `6303063d`；B21 40/40 `a4bbe524`；B20 40/40 `c933bed3`；B19 40/40 `910f778f`；B18 40/40 `4e70c0ec`；B17 40/40 `cfc68bc3`。
-- **CI 查询（~14:50）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 30 run：success 19（R1、R2、R4–R20）；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；in_progress 9（R21–R29；windows-latest 挂起，其他 3 job success）；queued 1（R30）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
 - **锁**：`ai-write.lock` 旧（D407 不回收）→ 全量门未跑；B28 clean 0/1（B24 clean 0/40）。
 - **P-462** FIXED 限定（D434）；不关 IR-83/GL-04c；IR-83 OPEN；GL-04c 未关闭。
 

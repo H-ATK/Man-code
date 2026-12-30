@@ -1609,7 +1609,7 @@
 - **可用**：四面体数（OEIS A000292）：1,4,10,20,35,56,84,120,165,220,286,364,455,560,680,816,…；T5=35、T10=220、T20=1540→4、T30=4960→96、T50=22100→84、T100=171700→180；ΣT1..10=203、ΣT1..20→151、ΣT1..50→217。
 - **注意**：仅 n≤100 的精确 i64 递推；未测 n>100/母函数；输入写死；exit code 低 8 位（>255 取 mod）。
 - **矩阵**：JSON `summary.r596` + MD `批 525`；行数 129 不变；`miscompile_probes` 541→**542/542**；tests 2467→**2468**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
-- **CI 查询（~14:50）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 30 run：success 19（R1、R2、R4–R20）；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；in_progress 9（R21–R29；windows-latest 挂起，其他 3 job success）；queued 1（R30）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
 - **门**：锁旧未回收 → 全量门未跑；B28 clean 0/1（B24 clean 0/40）；不称 clean。
 - **B28 进度**：**B28 1/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b28r1/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b28-r1-tetrahedral-numbers-opt-levels-2026-12-30.md`、B28 台账 R1、P-893、21 §1129。
@@ -1620,7 +1620,7 @@
 - **可用**：整数平方根：Σ_{n≤100}⌊√n⌋→113、≤1000→135、≤10000→246、≤100000→234（mod256）；isqrt(99)=9、isqrt(100)=10、isqrt(9999)=99、isqrt(10000)=100、isqrt(999999)=999→231；isqrt(0)=0。
 - **注意**：仅 T≤100000 与所列边界；用 mid<=x/mid 避免 mid² 溢出；不证明求和公式；输入写死；exit code 低 8 位（>255 取 mod）。
 - **矩阵**：JSON `summary.r595` + MD `批 524`；行数 129 不变；`miscompile_probes` 540→**541/541**；tests 2466→**2467**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
-- **CI 查询（~14:50）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 30 run：success 19（R1、R2、R4–R20）；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；in_progress 9（R21–R29；windows-latest 挂起，其他 3 job success）；queued 1（R30）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
 - **门**：锁旧未回收 → 全量门未跑；B27 clean 0/40（B24 clean 0/40）；不称 clean。
 - **R40 全量 checkpoint**：`cargo test -p lanc --test miscompile_probes`（默认并行）→ **541 passed / 0 failed**（1722.94s）；R10/R20/R30/R40 检查点（按里程碑）。
 - **B27 进度**：**B27 40/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
@@ -1632,7 +1632,7 @@
 - **可用**：数位积统计：Σ p(1..100)→22、≤1000→11、≤10000→28、≤100000→25；≤1000 中含 0 数字（积=0）181 个、积=1（1,11,111）3 个；最大数位积 ≤1000=729（999）→217、≤10000=6561（9999）→161；≤10000 积=0 共 2620→60 个。
 - **注意**：仅 n≤100000 的逐位乘积；不证明公式/未测更大 N；输入写死；exit code 低 8 位（>255 取 mod）。
 - **矩阵**：JSON `summary.r594` + MD `批 523`；行数 129 不变；`miscompile_probes` 539→**540/540**；tests 2465→**2466**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
-- **CI 查询（~14:50）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 30 run：success 19（R1、R2、R4–R20）；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；in_progress 9（R21–R29；windows-latest 挂起，其他 3 job success）；queued 1（R30）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
 - **门**：锁旧未回收 → 全量门未跑；B27 clean 0/39（B24 clean 0/40）；不称 clean。
 - **B27 进度**：**B27 39/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r39/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r39-digit-product-stats-opt-levels-2026-12-30.md`、B27 台账 R39、P-891、21 §1127。
@@ -1643,7 +1643,7 @@
 - **可用**：数位和统计：Σ s(1..100)=1500? →133；≤1000 →189；≤10000 →33；≤100000 →17；位和=1 的 ≤1000 共 4 个（1,10,100,1000）；位和=2 共 6 个（2,11,20,101,110,200）；最大位和 ≤1000=27（999）；位和≡0 mod9：≤1000 111 个、≤10000 1111→87。
 - **注意**：仅 n≤100000 的逐位求和；不证明公式/未测更大 N；输入写死；exit code 低 8 位（>255 取 mod）。
 - **矩阵**：JSON `summary.r593` + MD `批 522`；行数 129 不变；`miscompile_probes` 538→**539/539**；tests 2464→**2465**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
-- **CI 查询（~14:50）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 30 run：success 19（R1、R2、R4–R20）；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；in_progress 9（R21–R29；windows-latest 挂起，其他 3 job success）；queued 1（R30）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
 - **门**：锁旧未回收 → 全量门未跑；B27 clean 0/38（B24 clean 0/40）；不称 clean。
 - **B27 进度**：**B27 38/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r38/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r38-digit-sum-totals-opt-levels-2026-12-30.md`、B27 台账 R38、P-890、21 §1126。
@@ -1654,7 +1654,7 @@
 - **可用**：海伦三角形（整数边、整数面积）：周长≤50：20 个、面积和→50；≤100：78 个、和→14；≤200：265→9 个、和→236；3-4-5 面积 6、5-5-6 面积 12、13-14-15 面积 84。
 - **注意**：仅 a+b+c≤200 的枚举；海伦公式整数判别（s2 平方且 r%4==0）；未测更大 P/不证明计数公式；输入写死；exit code 低 8 位（>255 取 mod）。
 - **矩阵**：JSON `summary.r592` + MD `批 521`；行数 129 不变；`miscompile_probes` 537→**538/538**；tests 2463→**2464**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
-- **CI 查询（~14:50）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 30 run：success 19（R1、R2、R4–R20）；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；in_progress 9（R21–R29；windows-latest 挂起，其他 3 job success）；queued 1（R30）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
 - **门**：锁旧未回收 → 全量门未跑；B27 clean 0/37（B24 clean 0/40）；不称 clean。
 - **B27 进度**：**B27 37/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r37/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r37-heron-triangles-opt-levels-2026-12-30.md`、B27 台账 R37、P-889、21 §1125。
@@ -1665,7 +1665,7 @@
 - **可用**：素数位和（OEIS A007605 相关）：≤100 的素数位和总和 6098? →214；≤1000 →207；≤10000 →118；≤100000 →16；≤100 素数最大位和 17（89）、≤1000 最大 25（997）；≤1000 位和=10 的 15 个；位和≥20：≤1000 22 个、≤10000 495→239。
 - **注意**：仅 n≤100000 的试除与位和；不证明分布/未测更大 N；输入写死；exit code 低 8 位（>255 取 mod）。
 - **矩阵**：JSON `summary.r591` + MD `批 520`；行数 129 不变；`miscompile_probes` 536→**537/537**；tests 2462→**2463**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
-- **CI 查询（~14:50）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 30 run：success 19（R1、R2、R4–R20）；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；in_progress 9（R21–R29；windows-latest 挂起，其他 3 job success）；queued 1（R30）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
 - **门**：锁旧未回收 → 全量门未跑；B27 clean 0/36（B24 clean 0/40）；不称 clean。
 - **B27 进度**：**B27 36/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r36/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r36-prime-digit-sums-opt-levels-2026-12-30.md`、B27 台账 R36、P-888、21 §1124。
@@ -1676,7 +1676,7 @@
 - **可用**：各位数字互不相同的数：1..9,10,12..19,20,21,23..,…；≤10：10 个和 55；≤100：90 个和→103；≤1000：738→226 和→199；≤10000：5274→154；≤100000：32490→234 和→71。
 - **注意**：仅 n≤100000 的逐位检查；不证明递推公式；未测更大 N；输入写死；exit code 低 8 位（>255 取 mod）。
 - **矩阵**：JSON `summary.r590` + MD `批 519`；行数 129 不变；`miscompile_probes` 535→**536/536**；tests 2461→**2462**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
-- **CI 查询（~14:50）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 30 run：success 19（R1、R2、R4–R20）；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；in_progress 9（R21–R29；windows-latest 挂起，其他 3 job success）；queued 1（R30）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
 - **门**：锁旧未回收 → 全量门未跑；B27 clean 0/35（B24 clean 0/40）；不称 clean。
 - **B27 进度**：**B27 35/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r35/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r35-distinct-digit-numbers-opt-levels-2026-12-30.md`、B27 台账 R35、P-887、21 §1123。
@@ -1687,7 +1687,7 @@
 - **可用**：四生素数（OEIS A007530）：(5,7,11,13)、(11,13,17,19)、(101,103,107,109)、(191,193,197,199)、(821,823,827,829),…；≤1000：5 组和 105；≤10000：12 组和→196；≤100000：38 组和→234；≤1e6：166 组和→246；第 3 组首项=101。
 - **注意**：仅 p+8≤1e6 的试除；未测更大 N/五生素数；不证明分布；输入写死；exit code 低 8 位（>255 取 mod）。
 - **矩阵**：JSON `summary.r589` + MD `批 518`；行数 129 不变；`miscompile_probes` 534→**535/535**；tests 2460→**2461**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
-- **CI 查询（~14:50）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 30 run：success 19（R1、R2、R4–R20）；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；in_progress 9（R21–R29；windows-latest 挂起，其他 3 job success）；queued 1（R30）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
 - **门**：锁旧未回收 → 全量门未跑；B27 clean 0/34（B24 clean 0/40）；不称 clean。
 - **B27 进度**：**B27 34/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r34/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r34-prime-quadruplets-opt-levels-2026-12-30.md`、B27 台账 R34、P-886、21 §1122。
@@ -1698,7 +1698,7 @@
 - **可用**：右截断素数（OEIS A024770）：2,3,5,7,23,29,31,37,53,59,71,73,79,233,239,293,311,313,317,373,379,…；≤100：13 个和 216；≤1000：27 个和→198；≤10000：43 个和→244；≤100000：58 个和→187；≤1e6：70 个。
 - **注意**：仅 ≤1e6 的 BFS（右截断方向）；未测左截断/更大 N；不证明有限性；输入写死；exit code 低 8 位（>255 取 mod）。
 - **矩阵**：JSON `summary.r588` + MD `批 517`；行数 129 不变；`miscompile_probes` 533→**534/534**；tests 2459→**2460**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
-- **CI 查询（~14:50）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 30 run：success 19（R1、R2、R4–R20）；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；in_progress 9（R21–R29；windows-latest 挂起，其他 3 job success）；queued 1（R30）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
 - **门**：锁旧未回收 → 全量门未跑；B27 clean 0/33（B24 clean 0/40）；不称 clean。
 - **B27 进度**：**B27 33/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r33/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r33-right-truncatable-primes-opt-levels-2026-12-30.md`、B27 台账 R33、P-885、21 §1121。
@@ -1709,7 +1709,7 @@
 - **可用**：循环素数（OEIS A016114）：2,3,5,7,11,13,17,31,37,71,73,79,97,113,131,197,199,311,337,373,…；≤100：13 个和 190；≤1000：25 个和→40；≤10000：33 个和→192；≤100000：43 个和→172。
 - **注意**：仅 n≤100000 试除+逐位旋转；不证明循环素数分布/未测更大 N；输入写死；exit code 低 8 位（>255 取 mod）。
 - **矩阵**：JSON `summary.r587` + MD `批 516`；行数 129 不变；`miscompile_probes` 532→**533/533**；tests 2458→**2459**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
-- **CI 查询（~14:50）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 30 run：success 19（R1、R2、R4–R20）；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；in_progress 9（R21–R29；windows-latest 挂起，其他 3 job success）；queued 1（R30）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
 - **门**：锁旧未回收 → 全量门未跑；B27 clean 0/32（B24 clean 0/40）；不称 clean。
 - **B27 进度**：**B27 32/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r32/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r32-circular-primes-opt-levels-2026-12-30.md`、B27 台账 R32、P-884、21 §1120。
@@ -1720,7 +1720,7 @@
 - **可用**：索菲·热尔曼素数：2,3,5,11,23,29,41,53,83,89,113,131,173,179,191,233,239,251,281,293,…；≤100：10 个和 83；≤1000：37 个和→144；≤10000：190 个和→155；≤20000：326→70 和→77；第 8 个=83。
 - **注意**：仅 n≤20000 的试除；kth_8=53（第 8 个）；不证明索菲·热尔曼素数分布/未测更大 N；输入写死；exit code 低 8 位（>255 取 mod）。
 - **矩阵**：JSON `summary.r586` + MD `批 515`；行数 129 不变；`miscompile_probes` 531→**532/532**；tests 2457→**2458**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
-- **CI 查询（~14:50）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 30 run：success 19（R1、R2、R4–R20）；failure 1（R3 linux-full，其余 3 job success；日志需 auth 未查；保留不 rerun）；in_progress 9（R21–R29；windows-latest 挂起，其他 3 job success）；queued 1（R30）；B27 未全绿（全量门未跑）→ 不称 clean。
+- **CI 查询（~19:05）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40；windows-latest 挂起；R35–R40 另 linux-full in_progress）；B27 未全绿（全量门未跑）→ 不称 clean。
 - **门**：锁旧未回收 → 全量门未跑；B27 clean 0/31（B24 clean 0/40）；不称 clean。
 - **B27 进度**：**B27 31/40**（外部主线 AI 唯一 core writer，D470；b25-takeover 暂停不双写）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b27r31/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b27-r31-sophie-germain-primes-opt-levels-2026-12-30.md`、B27 台账 R31、P-883、21 §1119。
