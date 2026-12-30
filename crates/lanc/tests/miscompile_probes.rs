@@ -20924,3 +20924,40 @@ fn b28_r7_strobogrammatic_opt_levels() {
     }
     println!("B28_BATCH531_STROBO cases={} opt_levels=4", cases.len());
 }
+
+/// B28-R8（B28 第八轮；GAP-25/GL-11j 错编译检测体系化（批 532；全循环素数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b28r8；exit code=返回值低 8 位）：
+/// T1→**6**；T2→**16**；T3→**18**；T4→**22**；T5→**28**；T6→**96**；T7→**9**；T8→**103**；T9→**60**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B28 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b28_r8_full_reptend_primes_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b28r8/T1_period_13.man", 6),
+        ("b28r8/T2_period_17.man", 16),
+        ("b28r8/T3_period_19.man", 18),
+        ("b28r8/T4_period_23.man", 22),
+        ("b28r8/T5_period_29.man", 28),
+        ("b28r8/T6_period_97.man", 96),
+        ("b28r8/T7_cnt_100.man", 9),
+        ("b28r8/T8_sum_100.man", 103),
+        ("b28r8/T9_cnt_1000.man", 60),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：全循环素数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B28_BATCH532_FULL_REPTEND cases={} opt_levels=4",
+        cases.len()
+    );
+}
