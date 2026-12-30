@@ -23223,3 +23223,40 @@ fn b29_r31_binary_zero_bit_counts_opt_levels() {
         cases.len()
     );
 }
+
+/// B29-R32（B29 第三十二轮；GAP-25/GL-11j 错编译检测体系化（批 596；3 的幂的数位和 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b29r32；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**3**；T3→**9**；T4→**9**；T5→**27**；T6→**45**；T7→**63**；T8→**81**；T9→**225**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B29 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b29_r32_digit_sums_powers_of_3_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b29r32/T1_k_0.man", 1),
+        ("b29r32/T2_k_1.man", 3),
+        ("b29r32/T3_k_2.man", 9),
+        ("b29r32/T4_k_3.man", 9),
+        ("b29r32/T5_k_10.man", 27),
+        ("b29r32/T6_k_20.man", 45),
+        ("b29r32/T7_k_30.man", 63),
+        ("b29r32/T8_k_39.man", 81),
+        ("b29r32/T9_sum_0_20.man", 225),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：3 的幂的数位和运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B29_BATCH596_POW3_DIGIT_SUM cases={} opt_levels=4",
+        cases.len()
+    );
+}
