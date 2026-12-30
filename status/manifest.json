@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-30T08:05:00+08:00",
+  "updated_at": "2026-12-30T08:22:00+08:00",
   "tests": 2427,
   "commit": "B26-R40（GL-11j 批 484 佩尔–卢卡斯数 4 O；miscompile 501/501；tests 2427；B26 40/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -494,10 +494,11 @@
     "progress": "B26 40/40 at 2026-12-30"
   },
   "b27": {
-    "state": "ACTIVE R1 (batch 485; tests 2428; miscompile 502/502; matrix r556; P-853); auto-continue R1-R40; checkpoints; b25-takeover; 40/40 report Lead; no paid; no clean",
-    "rounds_done": 1,
+    "state": "STALLED/PHANTOM R1 at 08:21: b25-takeover inactive; no B27 files/commit; actual 0/40; tests 2427; miscompile 501/501; probes 240/2160; matrix r555; wake message sent; resume B27 R1 (batch 485) or Lead dispatches new AI",
+    "rounds_done": 0,
     "rounds_total": 40,
     "owner": "b25-takeover"
   },
-  "d465": "B26 40/40 final 4f5e452c accepted (tests 2427; miscompile 501/501; probes 240/2160; matrix r555; R10-R40 full 4/4; B25 CI 40 all green; B26 CI 29 success/11 in_progress; clean 0/40; not clean); doc corrections 5 items; B27 R1 started (tests 2428; miscompile 502/502); auto-continue; no paid; no release"
+  "d465": "B26 40/40 final 4f5e452c accepted (tests 2427; miscompile 501/501; probes 240/2160; matrix r555; R10-R40 full 4/4; B25 CI 40 all green; B26 CI 29 success/11 in_progress; clean 0/40; not clean); doc corrections 5 items; B27 R1 started (tests 2428; miscompile 502/502); auto-continue; no paid; no release",
+  "d466": "08:21 check: b25-takeover inactive, no procs, HEAD 97047922; B27 R1 claimed in manifest but no files/commit (tests 2427); Lead messaged b25-takeover to resume + fix state; actual B27 0/40; if no resume dispatch new AI; schedule active; no paid; no clean"
 }
