@@ -1,0 +1,79 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn isqrt64(x: i64) i64 {
+    let mut lo: i64 = 0i64
+    let mut hi: i64 = 100000007i64
+    while lo + 1i64 < hi {
+        let mid: i64 = (lo + hi) / 2i64
+        if mid <= x / mid {
+            lo = mid
+        } else {
+            hi = mid
+        }
+    }
+    return lo
+}
+fn r3(n: i64) i64 {
+    let mut c: i64 = 0i64
+    let r: i64 = isqrt64(n)
+    let mut a: i64 = -r
+    while a <= r {
+        let mut b: i64 = -r
+        while b <= r {
+            let rem: i64 = n - a * a - b * b
+            if rem >= 0i64 {
+                let s: i64 = isqrt64(rem)
+                if s * s == rem {
+                    if s == 0i64 {
+                        c = c + 1i64
+                    } else {
+                        c = c + 2i64
+                    }
+                }
+            }
+            b = b + 1i64
+        }
+        a = a + 1i64
+    }
+    return c % 256i64
+}
+fn r3_cnt(N: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= N {
+        if r3(n) > 0i64 {
+            c = c + 1i64
+        }
+        n = n + 1i64
+    }
+    return c % 256i64
+}
+fn r3_sum(N: i64) i64 {
+    let mut s: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= N {
+        if r3(n) > 0i64 {
+            s = (s + n) % 256i64
+        }
+        n = n + 1i64
+    }
+    return s
+}
+fn main() i64 {
+    let v1: i64 = r3(1i64)
+    let v2: i64 = r3(2i64)
+    let v3: i64 = r3(5i64)
+    let v4: i64 = r3(10i64)
+    let v5: i64 = r3(14i64)
+    let v6: i64 = r3(49i64)
+    let v7: i64 = r3(100i64)
+    let v8: i64 = r3_cnt(100i64)
+    let v9: i64 = r3_sum(100i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v6
+}
