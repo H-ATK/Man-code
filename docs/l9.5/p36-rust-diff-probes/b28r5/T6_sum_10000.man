@@ -1,0 +1,90 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn prac(n: i64) i64 {
+    if n == 1i64 {
+        return 1i64
+    }
+    let mut t: i64 = n
+    let mut d: i64 = 2i64
+    let mut sig: i64 = 1i64
+    let mut seen: i64 = 0i64
+    while d * d <= t {
+        if t % d == 0i64 {
+            let mut e: i64 = 0i64
+            while t % d == 0i64 {
+                t = t / d
+                e = e + 1i64
+            }
+            if seen == 0i64 {
+                if d != 2i64 {
+                    return 0i64
+                }
+            } else {
+                if d > sig + 1i64 {
+                    return 0i64
+                }
+            }
+            seen = 1i64
+            let mut pw: i64 = 1i64
+            let mut i: i64 = 0i64
+            while i < e + 1i64 {
+                pw = pw * d
+                i = i + 1i64
+            }
+            sig = sig * ((pw - 1i64) / (d - 1i64))
+        }
+        d = d + 1i64
+    }
+    if t > 1i64 {
+        if seen == 0i64 {
+            if t == 2i64 {
+                return 1i64
+            }
+            return 0i64
+        }
+        if t > sig + 1i64 {
+            return 0i64
+        }
+    }
+    return 1i64
+}
+fn prac_cnt(T: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= T {
+        if prac(n) == 1i64 {
+            c = c + 1i64
+        }
+        n = n + 1i64
+    }
+    return c % 256i64
+}
+fn prac_sum(T: i64) i64 {
+    let mut s: i64 = 0i64
+    let mut n: i64 = 1i64
+    while n <= T {
+        if prac(n) == 1i64 {
+            s = (s + n) % 256i64
+        }
+        n = n + 1i64
+    }
+    return s
+}
+fn main() i64 {
+    let v1: i64 = prac_cnt(100i64)
+    let v2: i64 = prac_sum(100i64)
+    let v3: i64 = prac_cnt(1000i64)
+    let v4: i64 = prac_sum(1000i64)
+    let v5: i64 = prac_cnt(10000i64)
+    let v6: i64 = prac_sum(10000i64)
+    let v7: i64 = prac(1i64)
+    let v8: i64 = prac(12i64)
+    let v9: i64 = prac(14i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v6
+}

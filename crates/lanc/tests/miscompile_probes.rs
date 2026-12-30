@@ -20822,3 +20822,37 @@ fn b28_r4_semiprimes_opt_levels() {
     }
     println!("B28_BATCH528_SEMIPRIME cases={} opt_levels=4", cases.len());
 }
+
+/// B28-R5（B28 第五轮；GAP-25/GL-11j 错编译检测体系化（批 529；实践数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b28r5；exit code=返回值低 8 位）：
+/// T1→**30**；T2→**75**；T3→**198**；T4→**217**；T5→**176**；T6→**139**；T7→**1**；T8→**1**；T9→**0**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B28 非 B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b28_r5_practical_numbers_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b28r5/T1_cnt_100.man", 30),
+        ("b28r5/T2_sum_100.man", 75),
+        ("b28r5/T3_cnt_1000.man", 198),
+        ("b28r5/T4_sum_1000.man", 217),
+        ("b28r5/T5_cnt_10000_mod256.man", 176),
+        ("b28r5/T6_sum_10000.man", 139),
+        ("b28r5/T7_prac_1.man", 1),
+        ("b28r5/T8_prac_12.man", 1),
+        ("b28r5/T9_prac_14.man", 0),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：实践数运行值应恒为运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B28_BATCH529_PRACTICAL cases={} opt_levels=4", cases.len());
+}
