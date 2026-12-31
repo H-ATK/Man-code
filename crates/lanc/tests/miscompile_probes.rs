@@ -28308,3 +28308,40 @@ fn b33_r9_digit_8_occurrences_opt_levels() {
         cases.len()
     );
 }
+
+/// B33-R10（B33 十轮；GAP-25/GL-11j 错编译检测体系化（批 734；四进制数位和之和 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b33r10；exit code=返回值低 8 位）：
+/// T1→**25**；T2→**60**；T3→**204**；T4→**198**；T5→**77**；T6→**138**；T7→**234**；T8→**200**；T9→**200**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B33 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b33_r10_base_4_digit_sum_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b33r10/T1_n_10.man", 25),
+        ("b33r10/T2_n_20.man", 60),
+        ("b33r10/T3_n_50.man", 204),
+        ("b33r10/T4_n_100.man", 198),
+        ("b33r10/T5_n_200.man", 77),
+        ("b33r10/T6_n_500.man", 138),
+        ("b33r10/T7_n_1000.man", 234),
+        ("b33r10/T8_n_2000.man", 200),
+        ("b33r10/T9_n_5000.man", 200),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：四进制数位和之和运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B33_BATCH734_BASE_4_DIGIT_SUM_SUMS cases={} opt_levels=4",
+        cases.len()
+    );
+}
