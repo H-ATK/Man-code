@@ -32483,3 +32483,40 @@ fn b36_r2_binary_pattern_11_counts_opt_levels() {
         cases.len()
     );
 }
+
+/// B36-R3（B36 三轮；GAP-25/GL-11j 错编译检测体系化（批 847；二进制 '01' 出现次数之和（≤N） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b36r3；exit code=返回值低 8 位）：
+/// T1→**3**；T2→**9**；T3→**39**；T4→**101**；T5→**250**；T6→**249**；T7→**234**；T8→**198**；T9→**211**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B36 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b36_r3_binary_pattern_01_counts_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b36r3/T1_n_10.man", 3),
+        ("b36r3/T2_n_20.man", 9),
+        ("b36r3/T3_n_50.man", 39),
+        ("b36r3/T4_n_100.man", 101),
+        ("b36r3/T5_n_200.man", 250),
+        ("b36r3/T6_n_500.man", 249),
+        ("b36r3/T7_n_1000.man", 234),
+        ("b36r3/T8_n_2000.man", 198),
+        ("b36r3/T9_n_5000.man", 211),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：二进制 '01' 出现次数之和（≤N）运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B36_BATCH847_BINARY_PATTERN_01_COUNTS cases={} opt_levels=4",
+        cases.len()
+    );
+}
