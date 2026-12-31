@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-1040（B31-R28，GAP-25/GL-11j 批 672：数位和之和 4 O 级；B31 28/40）
+- **报告** `docs/l9.5/b31-r28-digit-sum-sums-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b31r28/`（9 `.man` + README）；新 `miscompile_probes::b31_r28_digit_sum_sums_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→46；T2→102；T3→74；T4→133；T5→110；T6→129；T7→189；T8→98；T9→193。
+- **可用**：数位和之和：N=10→46、N=20→102、N=50→74、N=100→133、N=200→110、N=500→129、N=1000→189、N=2000→98、N=5000→193 可用。
+- **注意**：仅列值域内（i64 内）；未测更大输入；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r743` + MD `批 672`；行数 129 不变；`miscompile_probes` 688→**689/689**；tests 2614→**2615**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B31 clean 0/28（B28 clean 0/40）；不称 clean。
+- **B31 进度**：**B31 28/40**（b29-takeover 接管唯一 core writer，D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b31r28/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b31-r28-digit-sum-sums-opt-levels-2026-12-31.md`、B31 台账 R28、P-1040、21 §1276。
+
 ## P-1039（B31-R27，GAP-25/GL-11j 批 671：数位和为素数的数计数 4 O 级；B31 27/40）
 - **报告** `docs/l9.5/b31-r27-prime-digit-sum-counts-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b31r27/`（9 `.man` + README）；新 `miscompile_probes::b31_r27_prime_digit_sum_counts_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→4；T2→9；T3→22；T4→37；T5→75；T6→181；T7→84；T8→162；T9→79。
