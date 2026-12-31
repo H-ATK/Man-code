@@ -8,7 +8,7 @@
 >
 > **▶ 接管（B35 R20；D473）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B35 20/40；tests 2767；miscompile 841/841；探针 580/5220；不称 clean。**
 >
-> **▶ B35 R10 检查点（2026-12-31）：全量 `miscompile_probes` 831 passed / 0 failed（1285.35s）；B35 10/40；不称 clean。**
+> **▶ B35 检查点：R10 831/0（1285.35s）、R20 841/0（1391.28s）全量 miscompile_probes 全过；B35 20/40；不称 clean。**
 >
 > **▶ B34 40/40 收口（2026-12-31）：B34 R1–R40 完成（b29-takeover，D473）；tests 2747；miscompile 821/821；探针 560/5040；矩阵 r875；B34 clean 0/40；R10/R20/R30/R40 全量 checkpoint 全过（791/801/811/821）；不停，自动开 B35 R1。**
 >

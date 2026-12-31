@@ -226,7 +226,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R"
   },
-  "state": "▶ B35 20/40（R20 回文素数之和（≤N））；tests 2767；miscompile 841/841；探针 580/5220；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/20；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B35 20/40（R20 回文素数之和（≤N））；tests 2767；miscompile 841/841；探针 580/5220；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/20；R20 全量 checkpoint 841/841；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "active": true,
     "id": "schedule-af161231-49de-406a-8230-4260f0cbe3d0",
@@ -408,7 +408,7 @@
   },
   "ledger_b34": "docs/l9.5/mainline-40-rounds-2026-12-31-b34.md",
   "b35": {
-    "state": "ACTIVE 20/40 by b29-takeover; R20 b824 sum of palindromic primes; tests 2767; miscompile 841/841; probes 580 dirs/5220; matrix r895",
+    "state": "ACTIVE 20/40 by b29-takeover; R20 b824 sum of palindromic primes; tests 2767; miscompile 841/841; probes 580 dirs/5220; matrix r895; R20 full checkpoint 841/841",
     "rounds_done": 20,
     "rounds_total": 40,
     "owner": "b29-takeover"
