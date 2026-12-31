@@ -226,7 +226,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R"
   },
-  "state": "▶ B37 20/40（R20 数字 7 出现次数（≤N））；tests 2847；miscompile 921/921；探针 660/5940；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/20；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B37 20/40（R20 数字 7 出现次数（≤N））；tests 2847；miscompile 921/921；探针 660/5940；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/20；R20 全量 checkpoint 921/921；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "active": true,
     "id": "schedule-af161231-49de-406a-8230-4260f0cbe3d0",
@@ -422,7 +422,7 @@
   },
   "ledger_b36": "docs/l9.5/mainline-40-rounds-2026-12-31-b36.md",
   "b37": {
-    "state": "ACTIVE 20/40 by b29-takeover; R20 b904 occurrences of digit 7; tests 2847; miscompile 921/921; probes 660 dirs/5940; matrix r975",
+    "state": "ACTIVE 20/40 by b29-takeover; R20 b904 occurrences of digit 7; tests 2847; miscompile 921/921; probes 660 dirs/5940; matrix r975; R20 full checkpoint 921/921",
     "rounds_done": 20,
     "rounds_total": 40,
     "owner": "b29-takeover"
