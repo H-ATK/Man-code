@@ -28123,3 +28123,40 @@ fn b33_r4_prime_power_counts_opt_levels() {
         cases.len()
     );
 }
+
+/// B33-R5（B33 五轮；GAP-25/GL-11j 错编译检测体系化（批 729；表亲素数计数（p,p+4） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b33r5；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**3**；T3→**6**；T4→**8**；T5→**14**；T6→**26**；T7→**41**；T8→**64**；T9→**121**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B33 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b33_r5_cousin_prime_counts_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b33r5/T1_n_10.man", 1),
+        ("b33r5/T2_n_20.man", 3),
+        ("b33r5/T3_n_50.man", 6),
+        ("b33r5/T4_n_100.man", 8),
+        ("b33r5/T5_n_200.man", 14),
+        ("b33r5/T6_n_500.man", 26),
+        ("b33r5/T7_n_1000.man", 41),
+        ("b33r5/T8_n_2000.man", 64),
+        ("b33r5/T9_n_5000.man", 121),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：表亲素数计数（p,p+4）运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B33_BATCH729_COUSIN_PRIME_COUNTS cases={} opt_levels=4",
+        cases.len()
+    );
+}
