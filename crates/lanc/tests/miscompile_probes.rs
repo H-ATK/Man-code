@@ -30226,3 +30226,40 @@ fn b34_r21_k_times_two_powers_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B34-R22（B34 二十二轮；GAP-25/GL-11j 错编译检测体系化（批 786；Σ k·3^k 模 256 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b34r22；exit code=返回值低 8 位）：
+/// T1→**233**；T2→**82**；T3→**13**；T4→**154**；T5→**52**；T6→**2**；T7→**4**；T8→**8**；T9→**20**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B34 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b34_r22_k_times_three_powers_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b34r22/T1_n_10.man", 233),
+        ("b34r22/T2_n_20.man", 82),
+        ("b34r22/T3_n_50.man", 13),
+        ("b34r22/T4_n_100.man", 154),
+        ("b34r22/T5_n_200.man", 52),
+        ("b34r22/T6_n_500.man", 2),
+        ("b34r22/T7_n_1000.man", 4),
+        ("b34r22/T8_n_2000.man", 8),
+        ("b34r22/T9_n_5000.man", 20),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Σ k·3^k 模 256运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B34_BATCH786_K_TIMES_THREE_POWERS_SUMS cases={} opt_levels=4",
+        cases.len()
+    );
+}
