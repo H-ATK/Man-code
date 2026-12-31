@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-1225（B36-R13，GAP-25/GL-11j 批 857：Σ (2^n mod 257)（n≤N） 4 O 级；B36 13/40）
+- **报告** `docs/l9.5/b36-r13-two-powers-mod-257-sums-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b36r13/`（9 `.man` + README）；新 `miscompile_probes::b36_r13_two_powers_mod_257_sums_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→250；T2→38；T3→30；T4→78；T5→94；T6→22；T7→238；T8→232；T9→190。
+- **可用**：Σ (2^n mod 257)（n≤N）：N=10→250、N=20→38、N=50→30、N=100→78、N=200→94、N=500→22、N=1000→238、N=2000→232、N=5000→190 可用。
+- **注意**：仅列值域内（i64 内）；未测更大输入；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r928` + MD `批 857`；行数 129 不变；`miscompile_probes` 873→**874/874**；tests 2799→**2800**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B36 clean 0/13（B28 clean 0/40）；不称 clean。
+- **B36 进度**：**B36 13/40**（b29-takeover 接管唯一 core writer，D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b36r13/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b36-r13-two-powers-mod-257-sums-opt-levels-2026-12-31.md`、B36 台账 R13、P-1225、21 §1461。
+
 ## P-1224（B36-R12，GAP-25/GL-11j 批 856：Σ (n! mod 257)（n≤N） 4 O 级；B36 12/40）
 - **报告** `docs/l9.5/b36-r12-factorial-mod-257-sums-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b36r12/`（9 `.man` + README）；新 `miscompile_probes::b36_r12_factorial_mod_257_sums_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→190；T2→156；T3→238；T4→252；T5→230；T6→14；T7→14；T8→14；T9→14。
