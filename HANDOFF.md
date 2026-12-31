@@ -37,7 +37,7 @@
 ## 当前阶段
 - **停点/续点**：B33 30/40（R30 批 754 Σ 2^{ω(n)}（平方自由约数个数和） 4 O 级）；HEAD 本 R30 提交。
 - 最新：R30 → `b33-r30-distinct-prime-factor-divisor-count-sums-opt-levels-2026-12-31.md`；`miscompile_probes` 771/771；tests 2697；探针 510 目录/4590 `.man`；矩阵 r825/批 754；evidence 131/2701/6/2695/2697。
-- **checkpoint**：B33 R20 全量 `miscompile_probes` 761 passed / 0 failed（1730.45s）；B33 20/40。
+- **checkpoint**：B33 R30 全量 `miscompile_probes` 771 passed / 0 failed（1705.01s）；B33 30/40。
 - **未做**：B33 R31–R40；B34 R1–R40（自动续）；全量门（锁旧）。
 - **B28 收口**：B28 40/40（R1–R40；批 525–564；矩阵 r596–r635）；终稿 `docs/l9.5/b28-final-2026-12-30.md`；R10 551/0、R20 561/0、R30 571/0、R40 581/0 全量 checkpoint 全过；R1–R40 外部主线（D470）。
 - **历史**：B27 40/40 收口 `5022c177`；B26 40/40 收口 `4f5e452c`；B25 40/40 收口 `b7673852`；B24 40/40 收口 `17a52a76`（终稿 `b24-final-2026-12-30.md`）；B23 40/40 `a57d379b`；B22 40/40 `6303063d`；B21 40/40 `a4bbe524`；B20 40/40 `c933bed3`；B19 40/40 `910f778f`；B18 40/40 `4e70c0ec`；B17 40/40 `cfc68bc3`。
