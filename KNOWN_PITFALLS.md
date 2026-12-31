@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-1186（B35-R14，GAP-25/GL-11j 批 818：二进制连续 1 的最长长度之和（≤N） 4 O 级；B35 14/40）
+- **报告** `docs/l9.5/b35-r14-longest-one-run-sums-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b35r14/`（9 `.man` + README）；新 `miscompile_probes::b35_r14_longest_one_run_sums_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→14；T2→33；T3→96；T4→211；T5→202；T6→13；T7→160；T8→58；T9→226。
+- **可用**：二进制连续 1 的最长长度之和（≤N）：N=10→14、N=20→33、N=50→96、N=100→211、N=200→202、N=500→13、N=1000→160、N=2000→58、N=5000→226 可用。
+- **注意**：仅列值域内（i64 内）；未测更大输入；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r889` + MD `批 818`；行数 129 不变；`miscompile_probes` 834→**835/835**；tests 2760→**2761**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B35 clean 0/14（B28 clean 0/40）；不称 clean。
+- **B35 进度**：**B35 14/40**（b29-takeover 接管唯一 core writer，D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b35r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b35-r14-longest-one-run-sums-opt-levels-2026-12-31.md`、B35 台账 R14、P-1186、21 §1422。
+
 ## P-1185（B35-R13，GAP-25/GL-11j 批 817：数位严格递减的数计数（≤N） 4 O 级；B35 13/40）
 - **报告** `docs/l9.5/b35-r13-strictly-decreasing-digit-counts-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b35r13/`（9 `.man` + README）；新 `miscompile_probes::b35_r13_strictly_decreasing_digit_counts_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→10；T2→11；T3→20；T4→54；T5→54；T6→64；T7→174；T8→174；T9→179。
