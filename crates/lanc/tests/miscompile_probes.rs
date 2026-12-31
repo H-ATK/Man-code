@@ -32002,3 +32002,40 @@ fn b35_r29_tau_omega_product_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B35-R30（B35 三十轮；GAP-25/GL-11j 错编译检测体系化（批 834；Σ τ(n)·Ω(n) 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b35r30；exit code=返回值低 8 位）：
+/// T1→**48**；T2→**146**；T3→**44**；T4→**168**；T5→**24**；T6→**196**；T7→**86**；T8→**82**；T9→**102**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B35 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b35_r30_tau_big_omega_product_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b35r30/T1_n_10.man", 48),
+        ("b35r30/T2_n_20.man", 146),
+        ("b35r30/T3_n_50.man", 44),
+        ("b35r30/T4_n_100.man", 168),
+        ("b35r30/T5_n_200.man", 24),
+        ("b35r30/T6_n_500.man", 196),
+        ("b35r30/T7_n_1000.man", 86),
+        ("b35r30/T8_n_2000.man", 82),
+        ("b35r30/T9_n_5000.man", 102),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Σ τ(n)·Ω(n)运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B35_BATCH834_TAU_BIG_OMEGA_PRODUCT_SUMS cases={} opt_levels=4",
+        cases.len()
+    );
+}
