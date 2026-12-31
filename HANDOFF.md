@@ -1,3 +1,5 @@
+> **▶ 用户 18:03（D483）：“继续”**——已唤醒 `b29-takeover` 从 **B32-R21（批 705）** 续；B32 40/40 → B33 R1–R40 → 自动续不停；schedule 0 项；无付费/不称 clean。
+
 > **⏸ D482（12-31 14:15）：B32-R20 收尾并暂停——全量 checkpoint 721/0（1410.93s）；`bb1b09228`；B32 20/40；tests 2647；miscompile 721/721；探针 460/4140；矩阵 r775；全部 AI inactive；schedule 0；不 R21/B33；不自动恢复；无付费/不称 clean。**
 
 > **⏸ 用户 13:58（D481）：“让ai本轮结束后先暂停。”** `b29-takeover` 只完成 B32-R20（checkpoint）即停；不 R21/B33；schedule 0 项；不自动恢复；无付费/不称 clean。
