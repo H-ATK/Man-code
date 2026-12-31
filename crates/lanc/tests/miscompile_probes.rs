@@ -26532,3 +26532,40 @@ fn b32_r1_fourth_power_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B32-R2（B32 二轮；GAP-25/GL-11j 错编译检测体系化（批 686；五次方和 Σk⁵ 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b32r2；exit code=返回值低 8 位）：
+/// T1→**153**；T2→**244**；T3→**81**；T4→**212**；T5→**80**；T6→**180**；T7→**208**；T8→**64**；T9→**80**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B32 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b32_r2_fifth_power_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b32r2/T1_n_10.man", 153),
+        ("b32r2/T2_n_20.man", 244),
+        ("b32r2/T3_n_50.man", 81),
+        ("b32r2/T4_n_100.man", 212),
+        ("b32r2/T5_n_200.man", 80),
+        ("b32r2/T6_n_500.man", 180),
+        ("b32r2/T7_n_1000.man", 208),
+        ("b32r2/T8_n_2000.man", 64),
+        ("b32r2/T9_n_5000.man", 80),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：五次方和 Σk⁵运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B32_BATCH686_FIFTH_POWER_SUMS cases={} opt_levels=4",
+        cases.len()
+    );
+}
