@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-1218（B36-R6，GAP-25/GL-11j 批 850：最大连续合数段长度（≤N） 4 O 级；B36 6/40）
+- **报告** `docs/l9.5/b36-r6-longest-composite-run-lengths-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b36r6/`（9 `.man` + README）；新 `miscompile_probes::b36_r6_longest_composite_run_lengths_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→3；T2→3；T3→5；T4→7；T5→13；T6→13；T7→19；T8→33；T9→33。
+- **可用**：最大连续合数段长度（≤N）：N=10→3、N=20→3、N=50→5、N=100→7、N=200→13、N=500→13、N=1000→19、N=2000→33、N=5000→33 可用。
+- **注意**：仅列值域内（i64 内）；未测更大输入；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r921` + MD `批 850`；行数 129 不变；`miscompile_probes` 866→**867/867**；tests 2792→**2793**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B36 clean 0/6（B28 clean 0/40）；不称 clean。
+- **B36 进度**：**B36 6/40**（b29-takeover 接管唯一 core writer，D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b36r6/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b36-r6-longest-composite-run-lengths-opt-levels-2026-12-31.md`、B36 台账 R6、P-1218、21 §1454。
+
 ## P-1217（B36-R5，GAP-25/GL-11j 批 849：连续相同数字最大长度之和（≤N） 4 O 级；B36 5/40）
 - **报告** `docs/l9.5/b36-r5-longest-equal-digit-run-sums-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b36r5/`（9 `.man` + README）；新 `miscompile_probes::b36_r5_longest_equal_digit_run_sums_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→10；T2→21；T3→54；T4→110；T5→230；T6→78；T7→167；T8→178；T9→211。

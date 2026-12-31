@@ -32594,3 +32594,40 @@ fn b36_r5_longest_equal_digit_run_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B36-R6（B36 六轮；GAP-25/GL-11j 错编译检测体系化（批 850；最大连续合数段长度（≤N） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b36r6；exit code=返回值低 8 位）：
+/// T1→**3**；T2→**3**；T3→**5**；T4→**7**；T5→**13**；T6→**13**；T7→**19**；T8→**33**；T9→**33**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B36 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b36_r6_longest_composite_run_lengths_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b36r6/T1_n_10.man", 3),
+        ("b36r6/T2_n_20.man", 3),
+        ("b36r6/T3_n_50.man", 5),
+        ("b36r6/T4_n_100.man", 7),
+        ("b36r6/T5_n_200.man", 13),
+        ("b36r6/T6_n_500.man", 13),
+        ("b36r6/T7_n_1000.man", 19),
+        ("b36r6/T8_n_2000.man", 33),
+        ("b36r6/T9_n_5000.man", 33),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：最大连续合数段长度（≤N）运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B36_BATCH850_LONGEST_COMPOSITE_RUN_LENGTHS cases={} opt_levels=4",
+        cases.len()
+    );
+}
