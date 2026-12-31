@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2027-01-01T03:18:47+08:00",
+  "updated_at": "2026-12-31T03:45:00+08:00",
   "tests": 2787,
   "commit": "B35-R40（GL-11j 批 844 Σ π(n)（n≤N） 4 O；miscompile 861/861；tests 2787；B35 40/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -226,7 +226,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R"
   },
-  "state": "▶ B35 40/40（R40 Σ π(n)（n≤N））；tests 2787；miscompile 861/861；探针 600/5400；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/40；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B35 40/40（R40 Σ π(n)（n≤N））；tests 2787；miscompile 861/861；探针 600/5400；clean 0/40；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "active": true,
     "id": "schedule-af161231-49de-406a-8230-4260f0cbe3d0",
@@ -408,10 +408,11 @@
   },
   "ledger_b34": "docs/l9.5/mainline-40-rounds-2026-12-31-b34.md",
   "b35": {
-    "state": "ACTIVE 40/40 by b29-takeover; R40 b844 sum of prime counting function pi(n); tests 2787; miscompile 861/861; probes 600 dirs/5400; matrix r915",
+    "state": "CLOSED 40/40 by b29-takeover; R1-R40; tests 2787; miscompile 861/861; probes 600 dirs/5400; matrix r915; final b35-final-2026-12-31.md",
     "rounds_done": 40,
     "rounds_total": 40,
-    "owner": "b29-takeover"
+    "owner": "b29-takeover",
+    "final": "docs/l9.5/b35-final-2026-12-31.md"
   },
   "d487": "B34 40/40 final 02a510406 accepted (tests 2747; miscompile 821/821; probes 560/5040; matrix r875; checkpoints 791/801/811/821; CI 19 success/15 in_progress/5 queued/1 failure R1; clean 0/40; not clean); B35 R1 started (tests 2748; miscompile 822/822; r876); auto-continue; relay schedule active; no paid; no release",
   "ledger_b35": "docs/l9.5/mainline-40-rounds-2026-12-31-b35.md"

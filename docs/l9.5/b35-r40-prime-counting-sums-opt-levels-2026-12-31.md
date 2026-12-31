@@ -23,3 +23,11 @@
 - **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
 - **锁/全量门**：`ai-write.lock` 旧句柄被占（D407 不回收）→ **全量门未跑；B35 clean 0/40（B28 clean 0/40）；不称 clean**。
 - **下一步**：B35-R41（批 845）起直至 40/40；B35 40/40 后不停、自动开 B36 40 轮；P-462 保持 FIXED 限定；IR-83 OPEN；不关 GL-04c。
+
+## 3. 全量 checkpoint（R40）
+- `cargo test -p lanc --test miscompile_probes`（默认并行）→ **861 passed / 0 failed**（1385.48s）；R40 树（含 b35r1–b35r40 新测）；逐次 stderr 空。
+- **clean 仍 0/40**（全量门未跑）→ 不称 clean。
+
+## 4. CI 回填（~03:45 查询）
+- success 11（R1–R11）；in_progress 16（R12–R27）；queued 13（R28–R40）；failure 0。
+- 判读：未全绿 → 不称 clean；B35 clean 0/40。
