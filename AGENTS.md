@@ -6,11 +6,11 @@
 >
 > **▶ 用户 11:55（D479）：“继续”**——`b29-takeover` 已恢复，唯一 core writer；从 **B31-R31（批 675）** 续，B31 40/40 → B32 R1–R40 → 每 40 轮自动续不停；**schedule 仍 0 项**；无付费；不称 clean。
 >
-> **▶ 断电（D477；09:24）：用户“让后台ai把本轮弄完。弄完后先暂停。”** `b29-takeover` 被唤醒**只补完当前 B31-R30（R30 全量 checkpoint 未回填）**→ 回填/commit/push 后**立即暂停**；不开始 R31/B32；不新开 CI/门/任务；不自行恢复；schedule 0 项（已删）；无付费；不称 clean。
->
 > **▶ D473（12-31 00:00）：外部主线在 B28 40/40 终稿 `0f0e1d30`（22:32）后 ~1.5h 无提交/无进程/无 B29 → Lead 派新 DSH subagent `b29-takeover` 为唯一 core writer；从 B29-R1（批 565；tests 2508；miscompile 582/582；矩阵 r636）起，B29 40/40→B30 40 轮自动续；旧主线不得再写；b25-takeover 仍暂停；29 WIP 不动；无付费；不称 clean。**
 >
 > **▶ 接管（B34 R10；D473）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B34 10/40；tests 2717；miscompile 791/791；探针 530/4770；不称 clean。**
+>
+> **▶ B34 R10 检查点（2026-12-31）：全量 `miscompile_probes` 791 passed / 0 failed（1482.41s）；B34 10/40；不称 clean。**
 >
 > **▶ B33 40/40 收口（2026-12-31）：B33 R1–R40 完成（b29-takeover，D473）；tests 2707；miscompile 781/781；探针 520/4680；矩阵 r835；B33 clean 0/40；R10/R20/R30/R40 全量 checkpoint 全过（751/761/771/781）；不停，自动开 B34 R1。**
 >
