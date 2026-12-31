@@ -27087,3 +27087,40 @@ fn b32_r16_max_totient_values_opt_levels() {
         cases.len()
     );
 }
+
+/// B32-R17（B32 十七轮；GAP-25/GL-11j 错编译检测体系化（批 701；n! 的质因数个数 Ω(n!) 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b32r17；exit code=返回值低 8 位）：
+/// T1→**5**；T2→**15**；T3→**36**；T4→**108**；T5→**239**；T6→**0**；T7→**96**；T8→**61**；T9→**83**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B32 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b32_r17_factorial_prime_factor_counts_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b32r17/T1_n_5.man", 5),
+        ("b32r17/T2_n_10.man", 15),
+        ("b32r17/T3_n_20.man", 36),
+        ("b32r17/T4_n_50.man", 108),
+        ("b32r17/T5_n_100.man", 239),
+        ("b32r17/T6_n_200.man", 0),
+        ("b32r17/T7_n_500.man", 96),
+        ("b32r17/T8_n_1000.man", 61),
+        ("b32r17/T9_n_2000.man", 83),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：n! 的质因数个数 Ω(n!)运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B32_BATCH701_FACTORIAL_PRIME_FACTOR_COUNTS cases={} opt_levels=4",
+        cases.len()
+    );
+}
