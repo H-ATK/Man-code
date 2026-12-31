@@ -30633,3 +30633,40 @@ fn b34_r32_squared_modulo_n_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B34-R33（B34 三十三轮；GAP-25/GL-11j 错编译检测体系化（批 797；Σ (i³ mod N)（i=1..N） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b34r33；exit code=返回值低 8 位）：
+/// T1→**45**；T2→**180**；T3→**101**；T4→**148**；T5→**80**；T6→**116**；T7→**208**；T8→**224**；T9→**144**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B34 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b34_r33_cubed_modulo_n_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b34r33/T1_n_10.man", 45),
+        ("b34r33/T2_n_20.man", 180),
+        ("b34r33/T3_n_50.man", 101),
+        ("b34r33/T4_n_100.man", 148),
+        ("b34r33/T5_n_200.man", 80),
+        ("b34r33/T6_n_500.man", 116),
+        ("b34r33/T7_n_1000.man", 208),
+        ("b34r33/T8_n_2000.man", 224),
+        ("b34r33/T9_n_5000.man", 144),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Σ (i³ mod N)（i=1..N）运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B34_BATCH797_CUBED_MODULO_N_SUMS cases={} opt_levels=4",
+        cases.len()
+    );
+}
