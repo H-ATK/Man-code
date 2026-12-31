@@ -26421,3 +26421,40 @@ fn b31_r38_gcd_sums_opt_levels() {
     }
     println!("B31_BATCH682_GCD_SUMS cases={} opt_levels=4", cases.len());
 }
+
+/// B31-R39（B31 三十九轮；GAP-25/GL-11j 错编译检测体系化（批 683；二进制末尾零的个数之和 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b31r39；exit code=返回值低 8 位）：
+/// T1→**8**；T2→**18**；T3→**47**；T4→**97**；T5→**197**；T6→**238**；T7→**226**；T8→**202**；T9→**131**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B31 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b31_r39_binary_trailing_zero_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b31r39/T1_n_10.man", 8),
+        ("b31r39/T2_n_20.man", 18),
+        ("b31r39/T3_n_50.man", 47),
+        ("b31r39/T4_n_100.man", 97),
+        ("b31r39/T5_n_200.man", 197),
+        ("b31r39/T6_n_500.man", 238),
+        ("b31r39/T7_n_1000.man", 226),
+        ("b31r39/T8_n_2000.man", 202),
+        ("b31r39/T9_n_5000.man", 131),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：二进制末尾零的个数之和运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B31_BATCH683_BINARY_TRAILING_ZERO_SUMS cases={} opt_levels=4",
+        cases.len()
+    );
+}
