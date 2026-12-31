@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-1073（B32-R21，GAP-25/GL-11j 批 705：约数个数为 4 的数计数（≤N） 4 O 级；B32 21/40）
+- **报告** `docs/l9.5/b32-r21-tau-four-counts-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b32r21/`（9 `.man` + README）；新 `miscompile_probes::b32_r21_tau_four_counts_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→3；T2→5；T3→15；T4→32；T5→59；T6→149；T7→36；T8→56；T9→73。
+- **可用**：约数个数为 4 的数计数（≤N）：N=10→3、N=20→5、N=50→15、N=100→32、N=200→59、N=500→149、N=1000→36、N=2000→56、N=5000→73 可用。
+- **注意**：仅列值域内（i64 内）；未测更大输入；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r776` + MD `批 705`；行数 129 不变；`miscompile_probes` 721→**722/722**；tests 2647→**2648**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B32 clean 0/21（B28 clean 0/40）；不称 clean。
+- **B32 进度**：**B32 21/40**（b29-takeover 接管唯一 core writer，D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b32r21/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b32-r21-tau-four-counts-opt-levels-2026-12-31.md`、B32 台账 R21、P-1073、21 §1309。
+
 ## P-1072（B32-R20，GAP-25/GL-11j 批 704：数位平方和之和 4 O 级；B32 20/40）
 - **报告** `docs/l9.5/b32-r20-digit-square-sum-sums-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b32r20/`（9 `.man` + README）；新 `miscompile_probes::b32_r20_digit_square_sum_sums_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→30；T2→72；T3→214；T4→69；T5→240；T6→37；T7→253；T8→228；T9→53。
