@@ -33038,3 +33038,40 @@ fn b36_r17_binomial_n_choose_2_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B36-R18（B36 十八轮；GAP-25/GL-11j 错编译检测体系化（批 862；Σ C(n,3) 模 256 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b36r18；exit code=返回值低 8 位）：
+/// T1→**74**；T2→**97**；T3→**44**；T4→**237**；T5→**14**；T6→**105**；T7→**102**；T8→**156**；T9→**30**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B36 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b36_r18_binomial_n_choose_3_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b36r18/T1_n_10.man", 74),
+        ("b36r18/T2_n_20.man", 97),
+        ("b36r18/T3_n_50.man", 44),
+        ("b36r18/T4_n_100.man", 237),
+        ("b36r18/T5_n_200.man", 14),
+        ("b36r18/T6_n_500.man", 105),
+        ("b36r18/T7_n_1000.man", 102),
+        ("b36r18/T8_n_2000.man", 156),
+        ("b36r18/T9_n_5000.man", 30),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Σ C(n,3) 模 256运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B36_BATCH862_BINOMIAL_N_CHOOSE_3_SUMS cases={} opt_levels=4",
+        cases.len()
+    );
+}
