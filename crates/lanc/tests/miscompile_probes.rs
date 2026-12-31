@@ -25647,3 +25647,40 @@ fn b31_r17_cube_digit_sum_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B31-R18（B31 十八轮；GAP-25/GL-11j 错编译检测体系化（批 662；Σ floor(√i) 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b31r18；exit code=返回值低 8 位）：
+/// T1→**19**；T2→**54**；T3→**217**；T4→**113**；T5→**7**；T6→**59**；T7→**135**；T8→**50**；T9→**59**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B31 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b31_r18_floor_sqrt_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b31r18/T1_n_10.man", 19),
+        ("b31r18/T2_n_20.man", 54),
+        ("b31r18/T3_n_50.man", 217),
+        ("b31r18/T4_n_100.man", 113),
+        ("b31r18/T5_n_200.man", 7),
+        ("b31r18/T6_n_500.man", 59),
+        ("b31r18/T7_n_1000.man", 135),
+        ("b31r18/T8_n_2000.man", 50),
+        ("b31r18/T9_n_5000.man", 59),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Σ floor(√i)运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B31_BATCH662_FLOOR_SQRT_SUMS cases={} opt_levels=4",
+        cases.len()
+    );
+}
