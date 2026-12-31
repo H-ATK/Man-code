@@ -1,0 +1,52 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn ishappy(n: i64) i64 {
+    let mut x: i64 = n
+    let mut steps: i64 = 0i64
+    while steps < 60i64 {
+        if x == 1i64 {
+            return 1i64
+        }
+        let mut t: i64 = 0i64
+        while x > 0i64 {
+            let d: i64 = x % 10i64
+            t = t + d * d
+            x = x / 10i64
+        }
+        x = t
+        steps = steps + 1i64
+    }
+    return 0i64
+}
+fn nthh(k: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut i: i64 = 1i64
+    while c < k {
+        if ishappy(i) == 1i64 {
+            c = c + 1i64
+        }
+        if c == k {
+            return i % 256i64
+        }
+        i = i + 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let v1: i64 = nthh(1i64)
+    let v2: i64 = nthh(5i64)
+    let v3: i64 = nthh(10i64)
+    let v4: i64 = nthh(20i64)
+    let v5: i64 = nthh(50i64)
+    let v6: i64 = nthh(100i64)
+    let v7: i64 = nthh(200i64)
+    let v8: i64 = nthh(500i64)
+    let v9: i64 = nthh(1000i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v2
+}
