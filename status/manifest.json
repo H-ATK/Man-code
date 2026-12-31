@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-31T03:45:00+08:00",
+  "updated_at": "2027-01-01T03:46:00+08:00",
   "tests": 2787,
   "commit": "B35-R40（GL-11j 批 844 Σ π(n)（n≤N） 4 O；miscompile 861/861；tests 2787；B35 40/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -408,12 +408,17 @@
   },
   "ledger_b34": "docs/l9.5/mainline-40-rounds-2026-12-31-b34.md",
   "b35": {
-    "state": "CLOSED 40/40 by b29-takeover; R1-R40; tests 2787; miscompile 861/861; probes 600 dirs/5400; matrix r915; final b35-final-2026-12-31.md",
+    "state": "CLOSED 40/40 at b70976735; R40 33d2e2575; final b35-final-2026-12-31.md; tests 2787; miscompile 861/861; probes 600/5400; matrix r915; R10-R40 831/841/851/861 all 0 fail; CI 11 success/16 in_progress/13 queued/0 failure; clean 0/40; accepted D488",
     "rounds_done": 40,
     "rounds_total": 40,
-    "owner": "b29-takeover",
-    "final": "docs/l9.5/b35-final-2026-12-31.md"
+    "owner": "b29-takeover"
   },
-  "d487": "B34 40/40 final 02a510406 accepted (tests 2747; miscompile 821/821; probes 560/5040; matrix r875; checkpoints 791/801/811/821; CI 19 success/15 in_progress/5 queued/1 failure R1; clean 0/40; not clean); B35 R1 started (tests 2748; miscompile 822/822; r876); auto-continue; relay schedule active; no paid; no release",
-  "ledger_b35": "docs/l9.5/mainline-40-rounds-2026-12-31-b35.md"
+  "ledger_b35": "docs/l9.5/mainline-40-rounds-2026-12-31-b35.md",
+  "b36": {
+    "state": "ACTIVE R1 (batch 845; tests 2788; miscompile 862/862; probes 601/5409; matrix r916; P-1213; 21 §1449; precheck 40/40 pass); b29-takeover; auto-continue R1-R40; 40/40 report Lead; no paid; no clean",
+    "rounds_done": 1,
+    "rounds_total": 40,
+    "owner": "b29-takeover"
+  },
+  "d488": "B35 40/40 final b70976735 accepted (tests 2787; miscompile 861/861; probes 600/5400; matrix r915; checkpoints 831/841/851/861; CI 11 success/16 in_progress/13 queued/0 failure; clean 0/40; not clean); B36 R1 started (tests 2788; miscompile 862/862; r916); auto-continue; relay schedule active; no paid; no release"
 }
