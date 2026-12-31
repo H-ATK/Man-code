@@ -28012,3 +28012,40 @@ fn b33_r1_padovan_sequence_mod_256_opt_levels() {
         cases.len()
     );
 }
+
+/// B33-R2（B33 二轮；GAP-25/GL-11j 错编译检测体系化（批 726；Jacobsthal 数模 256 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b33r2；exit code=返回值低 8 位）：
+/// T1→**11**；T2→**85**；T3→**85**；T4→**85**；T5→**85**；T6→**85**；T7→**85**；T8→**85**；T9→**85**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B33 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b33_r2_jacobsthal_numbers_mod_256_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b33r2/T1_n_5.man", 11),
+        ("b33r2/T2_n_10.man", 85),
+        ("b33r2/T3_n_20.man", 85),
+        ("b33r2/T4_n_30.man", 85),
+        ("b33r2/T5_n_50.man", 85),
+        ("b33r2/T6_n_100.man", 85),
+        ("b33r2/T7_n_200.man", 85),
+        ("b33r2/T8_n_500.man", 85),
+        ("b33r2/T9_n_1000.man", 85),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Jacobsthal 数模 256运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B33_BATCH726_JACOBSTHAL_NUMBERS_MOD_256 cases={} opt_levels=4",
+        cases.len()
+    );
+}
