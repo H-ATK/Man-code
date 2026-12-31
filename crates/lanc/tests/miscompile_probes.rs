@@ -25758,3 +25758,40 @@ fn b31_r20_triangular_number_counts_opt_levels() {
         cases.len()
     );
 }
+
+/// B31-R21（B31 二十一轮；GAP-25/GL-11j 错编译检测体系化（批 665；五边形数计数（≤N） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b31r21；exit code=返回值低 8 位）：
+/// T1→**8**；T2→**18**；T3→**25**；T4→**57**；T5→**81**；T6→**182**；T7→**2**；T8→**65**；T9→**48**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B31 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b31_r21_pentagonal_number_counts_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b31r21/T1_n_100.man", 8),
+        ("b31r21/T2_n_500.man", 18),
+        ("b31r21/T3_n_1000.man", 25),
+        ("b31r21/T4_n_5000.man", 57),
+        ("b31r21/T5_n_10000.man", 81),
+        ("b31r21/T6_n_50000.man", 182),
+        ("b31r21/T7_n_100000.man", 2),
+        ("b31r21/T8_n_500000.man", 65),
+        ("b31r21/T9_n_1000000.man", 48),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：五边形数计数（≤N）运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B31_BATCH665_PENTAGONAL_NUMBER_COUNTS cases={} opt_levels=4",
+        cases.len()
+    );
+}
