@@ -26643,3 +26643,40 @@ fn b32_r4_perrin_sequence_mod_256_opt_levels() {
         cases.len()
     );
 }
+
+/// B32-R5（B32 五轮；GAP-25/GL-11j 错编译检测体系化（批 689；错排数 !n 模 256 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b32r5；exit code=返回值低 8 位）：
+/// T1→**0**；T2→**1**；T3→**2**；T4→**44**；T5→**177**；T6→**233**；T7→**161**；T8→**73**；T9→**113**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B32 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b32_r5_derangement_numbers_mod_256_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b32r5/T1_n_1.man", 0),
+        ("b32r5/T2_n_2.man", 1),
+        ("b32r5/T3_n_3.man", 2),
+        ("b32r5/T4_n_5.man", 44),
+        ("b32r5/T5_n_10.man", 177),
+        ("b32r5/T6_n_20.man", 233),
+        ("b32r5/T7_n_50.man", 161),
+        ("b32r5/T8_n_100.man", 73),
+        ("b32r5/T9_n_200.man", 113),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：错排数 !n 模 256运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B32_BATCH689_DERANGEMENT_NUMBERS_MOD_256 cases={} opt_levels=4",
+        cases.len()
+    );
+}
