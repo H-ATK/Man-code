@@ -1,0 +1,38 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn factmod(k: i64) i64 {
+    let mut r: i64 = 1i64
+    let mut i: i64 = 1i64
+    while i <= k {
+        r = (r * i) % 256i64
+        i = i + 1i64
+    }
+    return r
+}
+fn fsum(n: i64) i64 {
+    let mut s: i64 = 0i64
+    let mut k: i64 = 1i64
+    while k <= n {
+        s = (s + factmod(k)) % 256i64
+        k = k + 1i64
+    }
+    return s
+}
+fn main() i64 {
+    let v1: i64 = fsum(1i64)
+    let v2: i64 = fsum(2i64)
+    let v3: i64 = fsum(3i64)
+    let v4: i64 = fsum(5i64)
+    let v5: i64 = fsum(10i64)
+    let v6: i64 = fsum(20i64)
+    let v7: i64 = fsum(50i64)
+    let v8: i64 = fsum(100i64)
+    let v9: i64 = fsum(200i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v8
+}
