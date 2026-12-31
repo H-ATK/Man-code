@@ -1,0 +1,43 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn trib(n: i64) i64 {
+    if n == 0i64 {
+        return 0i64
+    }
+    if n == 1i64 {
+        return 0i64
+    }
+    if n == 2i64 {
+        return 1i64
+    }
+    let mut a: i64 = 0i64
+    let mut b: i64 = 0i64
+    let mut c: i64 = 1i64
+    let mut k: i64 = 3i64
+    while k <= n {
+        let d: i64 = (a + b + c) % 256i64
+        a = b
+        b = c
+        c = d
+        k = k + 1i64
+    }
+    return c
+}
+fn main() i64 {
+    let v1: i64 = trib(5i64)
+    let v2: i64 = trib(10i64)
+    let v3: i64 = trib(20i64)
+    let v4: i64 = trib(30i64)
+    let v5: i64 = trib(50i64)
+    let v6: i64 = trib(100i64)
+    let v7: i64 = trib(200i64)
+    let v8: i64 = trib(500i64)
+    let v9: i64 = trib(1000i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v2
+}
