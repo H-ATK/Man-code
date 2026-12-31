@@ -35,7 +35,7 @@
 ## 当前阶段
 - **停点/续点**：B36 10/40（R10 批 854 Σ floor(n²/N)（n=1..N） 4 O 级）；HEAD 本 R10 提交。
 - 最新：R10 → `b36-r10-squared-divided-by-N-sums-opt-levels-2026-12-31.md`；`miscompile_probes` 871/871；tests 2797；探针 610 目录/5490 `.man`；矩阵 r925/批 854；evidence 131/2801/6/2795/2797。
-- **checkpoint**：B35 R40 全量 `miscompile_probes` 861 passed / 0 failed（1385.48s）；B35 40/40。
+- **checkpoint**：B36 R10 全量 `miscompile_probes` 871 passed / 0 failed（1364.63s）；B36 10/40。
 - **未做**：B36 R11–R40；B37 R1–R40（自动续）；全量门（锁旧）。
 - **B28 收口**：B28 40/40（R1–R40；批 525–564；矩阵 r596–r635）；终稿 `docs/l9.5/b28-final-2026-12-30.md`；R10 551/0、R20 561/0、R30 571/0、R40 581/0 全量 checkpoint 全过；R1–R40 外部主线（D470）。
 - **历史**：B27 40/40 收口 `5022c177`；B26 40/40 收口 `4f5e452c`；B25 40/40 收口 `b7673852`；B24 40/40 收口 `17a52a76`（终稿 `b24-final-2026-12-30.md`）；B23 40/40 `a57d379b`；B22 40/40 `6303063d`；B21 40/40 `a4bbe524`；B20 40/40 `c933bed3`；B19 40/40 `910f778f`；B18 40/40 `4e70c0ec`；B17 40/40 `cfc68bc3`。
