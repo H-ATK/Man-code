@@ -96,3 +96,12 @@
 - 状态：**B37 10/40**；B28 40/40 收口 `0f0e1d30`；B27 40/40 收口 `5022c177`；B26 40/40 收口 `4f5e452c`；b29-takeover 接管唯一 core writer（D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - **全量 checkpoint（R10）**：`cargo test -p lanc --test miscompile_probes`（默认并行）→ **911 passed / 0 failed**（1434.37s）；B37 10/40。
 - 下一步（B37-R11+）：批 895+；B37 40/40 后不停、自动开 B38 40 轮，之后每 40 轮自动续下一批。
+| B37-R11 | 2026-12-31 | **GAP-25/GL-11j 批 895：n + 反转数(n) 为回文数的计数（≤N） 4 O 级**：`b37-r11-palindromic-reversal-sum-counts-opt-levels-2026-12-31.md`——9 形：5、14、38、58、103、211、35、18、176；矩阵 r966/批 895；`miscompile_probes` **912/912**；tests **2838**；evidence OK（131/2842/6/2836/2838）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~00:00）B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；clean 0/11；B37 11/40 | miscompile 912/912；clippy 0；tests 2838；evidence 131/2842/6/2836/2838；borrow 179；矩阵 129；R-12 11/11 | **CI（~00:00）：B27 success 29；in_progress 10；failure 1（R3 linux-full）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）**；全量门未跑 | `b37-r11-palindromic-reversal-sum-counts-opt-levels-2026-12-31.md`；`b37r11/` |
+
+## B37-R11（2026-12-31，B37 十一轮；GAP-25/GL-11j 批 895：n + 反转数(n) 为回文数的计数（≤N） 4 O 级）
+- 报告 `b37-r11-palindromic-reversal-sum-counts-opt-levels-2026-12-31.md`；探针 `b37r11/`（9 `.man` + README）；新 `miscompile_probes::b37_r11_palindromic_reversal_sum_counts_opt_levels`（9 形：5/14/38/58/103/211/35/18/176；4 O 级，逐次 stderr 空）。
+- 可用：n + 反转数(n) 为回文数的计数（≤N）：N=10→5、N=20→14、N=50→38、N=100→58、N=200→103、N=500→211、N=1000→35、N=2000→18、N=5000→176 可用。
+- 矩阵 JSON r966 + MD 批895；行数 129 不变；`miscompile_probes` 911→**912/912**；tests **2838**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B37 11/40**；B28 40/40 收口 `0f0e1d30`；B27 40/40 收口 `5022c177`；B26 40/40 收口 `4f5e452c`；b29-takeover 接管唯一 core writer（D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B37-R12+）：批 896+；B37 40/40 后不停、自动开 B38 40 轮，之后每 40 轮自动续下一批。
