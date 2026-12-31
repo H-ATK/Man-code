@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-31T06:20:00+08:00",
+  "updated_at": "2027-01-01T06:22:00+08:00",
   "tests": 2827,
   "commit": "B36-R40（GL-11j 批 884 Σ i·gcd(i, 30)（i≤N） 4 O；miscompile 901/901；tests 2827；B36 40/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -415,12 +415,17 @@
   },
   "ledger_b35": "docs/l9.5/mainline-40-rounds-2026-12-31-b35.md",
   "b36": {
-    "state": "CLOSED 40/40 by b29-takeover; R1-R40; tests 2827; miscompile 901/901; probes 640 dirs/5760; matrix r955; final b36-final-2026-12-31.md",
+    "state": "CLOSED 40/40 at 179693c32; R40 f2e64de6d; final b36-final-2026-12-31.md; tests 2827; miscompile 901/901; probes 640/5760; matrix r955; R10-R40 871/881/891/901 all 0 fail; CI 5 success/15 in_progress/20 queued/0 failure; clean 0/40; accepted D489",
     "rounds_done": 40,
     "rounds_total": 40,
-    "owner": "b29-takeover",
-    "final": "docs/l9.5/b36-final-2026-12-31.md"
+    "owner": "b29-takeover"
   },
-  "d488": "B35 40/40 final b70976735 accepted (tests 2787; miscompile 861/861; probes 600/5400; matrix r915; checkpoints 831/841/851/861; CI 11 success/16 in_progress/13 queued/0 failure; clean 0/40; not clean); B36 R1 started (tests 2788; miscompile 862/862; r916); auto-continue; relay schedule active; no paid; no release",
-  "ledger_b36": "docs/l9.5/mainline-40-rounds-2026-12-31-b36.md"
+  "ledger_b36": "docs/l9.5/mainline-40-rounds-2026-12-31-b36.md",
+  "b37": {
+    "state": "ACTIVE R1 (batch 885; tests 2828; miscompile 902/902; probes 641/5769; matrix r956; P-1253; 21 §1489; precheck 40/40 pass); b29-takeover; auto-continue R1-R40; 40/40 report Lead; no paid; no clean",
+    "rounds_done": 1,
+    "rounds_total": 40,
+    "owner": "b29-takeover"
+  },
+  "d489": "B36 40/40 final 179693c32 accepted (tests 2827; miscompile 901/901; probes 640/5760; matrix r955; checkpoints 871/881/891/901; CI 5 success/15 in_progress/20 queued/0 failure; clean 0/40; not clean); B37 R1 started (tests 2828; miscompile 902/902; r956); auto-continue; relay schedule active; no paid; no release"
 }
