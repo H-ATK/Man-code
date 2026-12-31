@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-31T14:20:00+08:00",
+  "updated_at": "2026-12-31T14:17:00+08:00",
   "tests": 2647,
   "commit": "B32-R20（GL-11j 批 704 数位平方和之和 4 O；miscompile 721/721；tests 2647；B32 20/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -267,17 +267,12 @@
   },
   "ledger_risk": "B20 ledger reconstructed from git at R40 (conditional/unverified); correction appended to B20 ledger/final; counts unaffected",
   "pause": {
-    "at": "2026-12-31T13:58:00+08:00",
-    "note": "用户 D481：B32-R20 补完即暂停；不开始 R21/B33；不新开 CI/门/任务；不自行恢复；恢复等用户明确“继续/恢复”；schedule 0 项",
-    "cycle": "B32",
-    "round": 20,
-    "head": "189738352d69da608b9c5b13e68defe6ff246b098d641b84d114b145879c1b2b",
-    "tests": 2647,
-    "miscompile": 721,
-    "probe_dirs": 460,
-    "probe_mans": 4140,
-    "matrix_r": 775,
-    "checkpoint": "R20 721 passed / 0 failed（1410.93s）"
+    "state": "PAUSED",
+    "since": "2026-12-31T14:15:00+08:00",
+    "user": "D481; 让ai本轮结束后先暂停",
+    "owner": "all AI inactive; b29-takeover paused after B32-R20; b25-takeover paused",
+    "schedule": "0 active; no auto checks; no auto dispatch",
+    "rules": "no R21/B33; no new CI/gate/build/task; no auto resume; wait user"
   },
   "lean_mode": {
     "enabled": false,
@@ -387,12 +382,11 @@
   "d476": "User: pause background AI after current round; b29-takeover told to finish current B31 round then stop; no next round/B32; schedule-978e989a deleted (0); no auto checks/dispatch; wait user resume; no paid; no clean",
   "paused": true,
   "b32": {
-    "state": "PAUSED 20/40 by b29-takeover (user D481; wait for user resume); R20 b704 digit square sum sums; tests 2647; miscompile 721/721; probes 460 dirs/4140; matrix r775; R20 full checkpoint 721/721",
+    "state": "PAUSED 20/40 by b29-takeover (D481; wait user resume); R20 b704 digit square sum sums; tests 2647; miscompile 721/721; probes 460 dirs/4140; matrix r775; R10 checkpoint 711/0 1470.15s; R20 checkpoint 721/0 1410.93s; no CI query; B32 clean 0/20",
     "rounds_done": 20,
     "rounds_total": 40,
-    "owner": "b29-takeover",
-    "paused": true
+    "owner": "b29-takeover"
   },
   "ledger_b32": "docs/l9.5/mainline-40-rounds-2026-12-31-b32.md",
-  "d481": "User 13:58: pause background AI after current round; b29-takeover finishing B32-R20 (checkpoint) then stop; no R21/B33; schedule 0; no auto resume; no paid; no clean"
+  "d482": "B32-R20 finished then paused: checkpoint 721/0 1410.93s; commit bb1b09228; B32 20/40; tests 2647; miscompile 721/721; probes 460/4140; r775; all AI inactive; schedule 0; no R21/B33; no CI backfill; no paid; no clean"
 }
