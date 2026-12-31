@@ -96,3 +96,12 @@
 - 状态：**B32 10/40**；B28 40/40 收口 `0f0e1d30`；B27 40/40 收口 `5022c177`；B26 40/40 收口 `4f5e452c`；b29-takeover 接管唯一 core writer（D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - **全量 checkpoint（R10）**：`cargo test -p lanc --test miscompile_probes`（默认并行）→ **711 passed / 0 failed**（1470.15s）；B32 10/40。
 - 下一步（B32-R11+）：批 695+；B32 40/40 后不停、自动开 B33 40 轮，之后每 40 轮自动续下一批。
+| B32-R11 | 2026-12-31 | **GAP-25/GL-11j 批 695：Harshad 数计数（≤N） 4 O 级**：`b32-r11-harshad-number-counts-opt-levels-2026-12-31.md`——9 形：10、13、23、33、59、128、213、144、131；矩阵 r766/批 695；`miscompile_probes` **712/712**；tests **2638**；evidence OK（131/2642/6/2636/2638）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~00:00）B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；clean 0/11；B32 11/40 | miscompile 712/712；clippy 0；tests 2638；evidence 131/2642/6/2636/2638；borrow 179；矩阵 129；R-12 11/11 | **CI（~00:00）：B27 success 29；in_progress 10；failure 1（R3 linux-full）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）**；全量门未跑 | `b32-r11-harshad-number-counts-opt-levels-2026-12-31.md`；`b32r11/` |
+
+## B32-R11（2026-12-31，B32 十一轮；GAP-25/GL-11j 批 695：Harshad 数计数（≤N） 4 O 级）
+- 报告 `b32-r11-harshad-number-counts-opt-levels-2026-12-31.md`；探针 `b32r11/`（9 `.man` + README）；新 `miscompile_probes::b32_r11_harshad_number_counts_opt_levels`（9 形：10/13/23/33/59/128/213/144/131；4 O 级，逐次 stderr 空）。
+- 可用：Harshad 数计数（≤N）：N=10→10、N=20→13、N=50→23、N=100→33、N=200→59、N=500→128、N=1000→213、N=2000→144、N=5000→131 可用。
+- 矩阵 JSON r766 + MD 批695；行数 129 不变；`miscompile_probes` 711→**712/712**；tests **2638**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B32 11/40**；B28 40/40 收口 `0f0e1d30`；B27 40/40 收口 `5022c177`；B26 40/40 收口 `4f5e452c`；b29-takeover 接管唯一 core writer（D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B32-R12+）：批 696+；B32 40/40 后不停、自动开 B33 40 轮，之后每 40 轮自动续下一批。
