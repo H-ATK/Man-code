@@ -14,8 +14,6 @@
 
 > **▶ 用户 12:12（D470）：主线接回继续推；`b25-takeover` 不再推主线（暂停；防双写）；主线从 B27-R11（批 495）续（B27 10/40；HEAD 2f73ebc0）；B27 40/40→B28 40 轮自动续；Lead 不派后台 AI、不建 schedule、不自动检查；无付费/不称 clean。**
 
-> **▶ 用户 18:10：主线恢复继续推；从 B27-R31（批 515）续；B27 40/40 后 B28 40 轮自动续；不停、不等确认；无付费；不称 clean。**
-
 > **▶ 接管（B31 R40；D473）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B31 40/40；tests 2627；miscompile 701/701；探针 440/3960；不称 clean。**
 
 > **▶ B26 40/40 收口（2026-12-30）：B26 R1–R40 完成（b25-takeover 连续，D462）；tests 2427；miscompile 501/501；探针 240/2160；矩阵 r555；B26 clean 0/40；R10/R20/R30/R40 全量 checkpoint 全过（471/481/491/501）；不停，自动开 B27 R1。**
@@ -34,18 +32,17 @@
 # HANDOFF — 当前状态（B31 40/40 **b29-takeover 接管**；D473；2026-12-31）
 
 ## 一句话
-**b29-takeover 自 B29-R1（批 565）接管唯一 core writer（D473；旧主线停手不写；`b25-takeover` 暂停、不再推主线）；当前 B31 40/40；B28 40/40 → B29 40/40 后每 40 轮自动续下一批；不称 clean；无付费。**
+**b29-takeover 自 B29-R1（批 565）接管唯一 core writer（D473；旧主线停手不写；`b25-takeover` 暂停、不再推主线）；当前 B31 40/40；B31 40/40 后不停、自动开 B32 R1–R40 并每 40 轮自动续下一批；不称 clean；无付费。**
 
 ## 当前阶段
-- **停点/续点**：B31 40/40（R40 批 684 勾股三元组计数（c≤N） 4 O 级）；HEAD 本 R40 提交。
+- **停点/续点**：B31 40/40（R40 批 684 勾股三元组计数 4 O 级）；HEAD 本 R40 提交。
 - 最新：R40 → `b31-r40-pythagorean-triple-counts-opt-levels-2026-12-31.md`；`miscompile_probes` 701/701；tests 2627；探针 440 目录/3960 `.man`；矩阵 r755/批 684；evidence 131/2631/6/2625/2627。
-- **checkpoint**：B31 R30 全量 `miscompile_probes` 691 passed / 0 failed（1742.11s）；B31 30/40。
-- **B29 收口**：B29 40/40（R1–R40；批 565–604；矩阵 r636–r675）；终稿 `docs/l9.5/b31-final-2026-12-31.md`；R10/R20/R30/R40 全量 checkpoint（见报告）。
-- **下一步**：不停，自动开 **B30 R1（批 605；矩阵 r676；P-973；21 §1209；tests 2548；miscompile 622/622；探针 361 目录/3249 `.man`）**；之后 B30 R1–R40、B31… 每 40 轮自动续批。
-- **B28 收口**：B28 40/40（R1–R40；批 525–564；矩阵 r596–r635）；终稿 `docs/l9.5/b28-final-2026-12-30.md`；R10 551/0、R20 561/0、R30 571/0、R40 581/0 全量 checkpoint 全过；R1–R40 外部主线（D470）。
-- **历史**：B27 40/40 收口 `5022c177`；B26 40/40 收口 `4f5e452c`；B25 40/40 收口 `b7673852`；B24 40/40 收口 `17a52a76`（终稿 `b24-final-2026-12-30.md`）；B23 40/40 `a57d379b`；B22 40/40 `6303063d`；B21 40/40 `a4bbe524`；B20 40/40 `c933bed3`；B19 40/40 `910f778f`；B18 40/40 `4e70c0ec`；B17 40/40 `cfc68bc3`。
-- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
-- **锁**：`ai-write.lock` 旧（D407 不回收）→ 全量门未跑；B31 clean 0/40（B28 clean 0/40）。
+- **checkpoint**：B31 R40 全量 `miscompile_probes` 701 passed / 0 failed；B31 40/40。R10 671/0；R20 681/0；R30 691/0。
+- **B31 收口**：B31 40/40（R1–R40；批 645–684；矩阵 r716–r755）；终稿 `docs/l9.5/b31-final-2026-12-31.md`；R10/R20/R30/R40 全量 checkpoint 全过；R1–R40 b29-takeover（D473）。
+- **下一步**：不停，自动开 **B32 R1（批 685；矩阵 r756；P-1053；21 §1289；tests 2628；miscompile 702/702；探针 441 目录/3969 `.man`）**；之后 B32 R1–R40、B33… 每 40 轮自动续批。
+- **历史**：B30 40/40 收口 `3c1425b7`；B29 40/40 收口 `dd34a056`；B28 40/40 收口 `0f0e1d30`；B27 40/40 收口 `5022c177`；B26 40/40 收口 `4f5e452c`；B25 40/40 收口 `b7673852`；B24 40/40 收口 `17a52a76`；B23 40/40 `a57d379b`；B22 40/40 `6303063d`；B21 40/40 `a4bbe524`；B20 40/40 `c933bed3`；B19 40/40 `910f778f`；B18 40/40 `4e70c0ec`；B17 40/40 `cfc68bc3`。
+- **CI 查询（~12:40）**：B28 success 39；failure 1（R22 windows-latest）；B29 success 32；in_progress 7；failure 1（R31 linux-full）；B30 success 29；in_progress 10；failure 1（R26 linux-full）；B31 success 28；in_progress 10；failure 2；B31 未全绿（全量门未跑）→ 不称 clean。
+- **锁**：`ai-write.lock` 旧（D407 不回收）→ 全量门未跑；B31 clean 0/40。
 - **P-462** FIXED 限定（D434）；不关 IR-83/GL-04c；IR-83 OPEN；GL-04c 未关闭。
 
 ## 门况（不变）
@@ -54,10 +51,10 @@
 - GL-01 glibc 边界（D398/D402/D403 待用户）不变：lanc=musl static-pie；完整工具链最低 glibc ≥2.38；Rocky 9.9 整体不通过；Rocky 10.3 当前 bundle PASS；GL-01 未关；GL-10 未过。
 
 ## 下一步
-0. **自动续轮**：B31-R41（批 685）起；每轮单提交 + push（含测试；不 skip）；`cargo fmt --check` + 定向测试；台账每轮双写/备份；R10/R20/R30/R40 全量 `miscompile_probes` checkpoint；CI 回填；每 40/40 报 Lead ≤12 行后继续。
-1. 新 P0 候选/真阻塞 → 停报 Lead；不改 `设计文档/19` 与 B17–B28 历史；不写编辑器/UI/驱动/Pure；不发布/tag；无付费；不 reset/clean 29 项旧 WIP；只 add 自己文件。
+0. **自动续轮**：B32-R1（批 685）起；每轮单提交 + push（含测试；不 skip）；`cargo fmt --check` + 定向测试；台账每轮双写/备份；R10/R20/R30/R40 全量 `miscompile_probes` checkpoint；CI 回填；每 40/40 报 Lead ≤12 行后继续。
+1. 新 P0 候选/真阻塞 → 停报 Lead；不改 `设计文档/19` 与 B17–B31 历史；不写编辑器/UI/驱动/Pure；不发布/tag；无付费；不 reset/clean 29 项旧 WIP；只 add 自己文件。
 2. 不称 clean；不关 GL/Gate/IR-83；不新开 IR/P0；不预判 v57。
 
 ## 成本
 - 无付费；公开仓标准 runner / 本地 / $0（D367）；docs/state-only `[skip ci]`；code/fix 不 skip；无 Release/tag；只推 main（单次 push）。
-- 历史/决策：`设计文档/19`（Lead 写）、B28 终稿 `docs/l9.5/b28-final-2026-12-30.md`、B27 台账 `docs/l9.5/mainline-40-rounds-2026-12-30-b27.md`、B26 终稿 `docs/l9.5/b26-final-2026-12-30.md`、git。
+- 历史/决策：`设计文档/19`（Lead 写）、B31 终稿 `docs/l9.5/b31-final-2026-12-31.md`、B30 终稿 `docs/l9.5/b30-final-2026-12-31.md`、B29 终稿 `docs/l9.5/b29-final-2026-12-31.md`、B28 终稿 `docs/l9.5/b28-final-2026-12-30.md`、B27 台账 `docs/l9.5/mainline-40-rounds-2026-12-30-b27.md`、git。
