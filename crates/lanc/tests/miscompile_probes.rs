@@ -29415,3 +29415,40 @@ fn b33_r39_coprime_residue_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B33-R40（B33 四十轮；GAP-25/GL-11j 错编译检测体系化（批 764；Collatz 步数最大值（n≤N） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b33r40；exit code=返回值低 8 位）：
+/// T1→**19**；T2→**20**；T3→**111**；T4→**118**；T5→**124**；T6→**143**；T7→**178**；T8→**181**；T9→**237**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B33 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b33_r40_collatz_max_steps_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b33r40/T1_n_10.man", 19),
+        ("b33r40/T2_n_20.man", 20),
+        ("b33r40/T3_n_50.man", 111),
+        ("b33r40/T4_n_100.man", 118),
+        ("b33r40/T5_n_200.man", 124),
+        ("b33r40/T6_n_500.man", 143),
+        ("b33r40/T7_n_1000.man", 178),
+        ("b33r40/T8_n_2000.man", 181),
+        ("b33r40/T9_n_5000.man", 237),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Collatz 步数最大值（n≤N）运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B33_BATCH764_COLLATZ_MAX_STEPS cases={} opt_levels=4",
+        cases.len()
+    );
+}
