@@ -29930,3 +29930,40 @@ fn b34_r13_radical_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B34-R14（B34 十四轮；GAP-25/GL-11j 错编译检测体系化（批 778；Σ n·σ(n) 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b34r14；exit code=返回值低 8 位）：
+/// T1→**110**；T2→**84**；T3→**218**；T4→**195**；T5→**141**；T6→**89**；T7→**234**；T8→**122**；T9→**59**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B34 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b34_r14_weighted_sigma_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b34r14/T1_n_10.man", 110),
+        ("b34r14/T2_n_20.man", 84),
+        ("b34r14/T3_n_50.man", 218),
+        ("b34r14/T4_n_100.man", 195),
+        ("b34r14/T5_n_200.man", 141),
+        ("b34r14/T6_n_500.man", 89),
+        ("b34r14/T7_n_1000.man", 234),
+        ("b34r14/T8_n_2000.man", 122),
+        ("b34r14/T9_n_5000.man", 59),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Σ n·σ(n)运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B34_BATCH778_WEIGHTED_SIGMA_SUMS cases={} opt_levels=4",
+        cases.len()
+    );
+}
