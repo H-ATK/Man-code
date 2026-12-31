@@ -10,7 +10,7 @@
 >
 > **▶ 用户 22:10（D471）：睡前指示——00:00 起每 30 分钟检查主线是否干完（schedule `schedule-978e989a…`；12-31 00:00–15:30，32 次；之前不查）；干完/停手且无活跃写手 → 派新 DSH subagent 开 40 轮自动续；主线仍在推（B28 40/40→B29…）→ 不动；不唤醒 b25-takeover；无付费；不称 clean。**
 >
-> **▶ 接管（B32 R11；D473）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B32 11/40；tests 2638；miscompile 712/712；探针 451/4059；不称 clean。**
+> **▶ 接管（B32 R12；D473）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B32 12/40；tests 2639；miscompile 713/713；探针 452/4068；不称 clean。**
 >
 > **▶ B32 R10 检查点（2026-12-31）：全量 `miscompile_probes` 711 passed / 0 failed（1470.15s）；B32 10/40；不称 clean。**
 >
