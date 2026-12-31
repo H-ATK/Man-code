@@ -31299,3 +31299,40 @@ fn b35_r10_no_digit_3_counts_opt_levels() {
         cases.len()
     );
 }
+
+/// B35-R11（B35 十一轮；GAP-25/GL-11j 错编译检测体系化（批 815；无相邻相同数字的数计数（≤N） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b35r11；exit code=返回值低 8 位）：
+/// T1→**10**；T2→**19**；T3→**46**；T4→**90**；T5→**171**；T6→**158**；T7→**51**；T8→**12**；T9→**151**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B35 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b35_r11_no_adjacent_equal_digit_counts_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b35r11/T1_n_10.man", 10),
+        ("b35r11/T2_n_20.man", 19),
+        ("b35r11/T3_n_50.man", 46),
+        ("b35r11/T4_n_100.man", 90),
+        ("b35r11/T5_n_200.man", 171),
+        ("b35r11/T6_n_500.man", 158),
+        ("b35r11/T7_n_1000.man", 51),
+        ("b35r11/T8_n_2000.man", 12),
+        ("b35r11/T9_n_5000.man", 151),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：无相邻相同数字的数计数（≤N）运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B35_BATCH815_NO_ADJACENT_EQUAL_DIGIT_COUNTS cases={} opt_levels=4",
+        cases.len()
+    );
+}
