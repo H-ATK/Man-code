@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-1191（B35-R19，GAP-25/GL-11j 批 823：Σ (N mod 2^i)（2^i≤N） 4 O 级；B35 19/40）
+- **报告** `docs/l9.5/b35-r19-power-of-two-modulo-sums-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b35r19/`（9 `.man` + README）；新 `miscompile_probes::b35_r19_power_of_two_modulo_sums_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→4；T2→8；T3→24；T4→48；T5→96；T6→184；T7→112；T8→224；T9→200。
+- **可用**：Σ (N mod 2^i)（2^i≤N）：N=10→4、N=20→8、N=50→24、N=100→48、N=200→96、N=500→184、N=1000→112、N=2000→224、N=5000→200 可用。
+- **注意**：仅列值域内（i64 内）；未测更大输入；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r894` + MD `批 823`；行数 129 不变；`miscompile_probes` 839→**840/840**；tests 2765→**2766**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B35 clean 0/19（B28 clean 0/40）；不称 clean。
+- **B35 进度**：**B35 19/40**（b29-takeover 接管唯一 core writer，D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b35r19/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b35-r19-power-of-two-modulo-sums-opt-levels-2026-12-31.md`、B35 台账 R19、P-1191、21 §1427。
+
 ## P-1190（B35-R18，GAP-25/GL-11j 批 822：Σ floor(N/2^i)（i≥1） 4 O 级；B35 18/40）
 - **报告** `docs/l9.5/b35-r18-half-power-floor-sums-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b35r18/`（9 `.man` + README）；新 `miscompile_probes::b35_r18_half_power_floor_sums_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→8；T2→18；T3→47；T4→97；T5→197；T6→238；T7→226；T8→202；T9→131。
