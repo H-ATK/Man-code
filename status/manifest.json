@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-31T01:10:00+08:00",
+  "updated_at": "2027-01-01T01:13:00+08:00",
   "tests": 2747,
   "commit": "B34-R40（GL-11j 批 804 Σ σ(n)·φ(n)（n≤N） 4 O；miscompile 821/821；tests 2747；B34 40/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -401,12 +401,17 @@
   },
   "ledger_b33": "docs/l9.5/mainline-40-rounds-2026-12-31-b33.md",
   "b34": {
-    "state": "CLOSED 40/40 by b29-takeover; R1-R40; tests 2747; miscompile 821/821; probes 560 dirs/5040; matrix r875; final b34-final-2026-12-31.md",
+    "state": "CLOSED 40/40 at 02a510406; R40 a7f83b149; final b34-final-2026-12-31.md; tests 2747; miscompile 821/821; probes 560/5040; matrix r875; R10-R40 791/801/811/821 all 0 fail; CI 19 success/15 in_progress/5 queued/1 failure R1 windows; clean 0/40; accepted D487",
     "rounds_done": 40,
     "rounds_total": 40,
-    "owner": "b29-takeover",
-    "final": "docs/l9.5/b34-final-2026-12-31.md"
+    "owner": "b29-takeover"
   },
-  "d486": "B33 40/40 final 1bf0f4d66 accepted (tests 2707; miscompile 781/781; probes 520/4680; matrix r835; checkpoints 751/761/771/781 corrected; CI 20 success/16 in_progress/2 queued/2 failure R3/R16; clean 0/40; not clean); B34 R1 started (tests 2708; miscompile 782/782; r836); auto-continue; D485 relay schedule active; no paid; no release",
-  "ledger_b34": "docs/l9.5/mainline-40-rounds-2026-12-31-b34.md"
+  "ledger_b34": "docs/l9.5/mainline-40-rounds-2026-12-31-b34.md",
+  "b35": {
+    "state": "ACTIVE R1 (batch 805; tests 2748; miscompile 822/822; probes 561/5049; matrix r876; P-1173; 21 §1409); b29-takeover; auto-continue R1-R40; 40/40 report Lead; no paid; no clean",
+    "rounds_done": 1,
+    "rounds_total": 40,
+    "owner": "b29-takeover"
+  },
+  "d487": "B34 40/40 final 02a510406 accepted (tests 2747; miscompile 821/821; probes 560/5040; matrix r875; checkpoints 791/801/811/821; CI 19 success/15 in_progress/5 queued/1 failure R1; clean 0/40; not clean); B35 R1 started (tests 2748; miscompile 822/822; r876); auto-continue; relay schedule active; no paid; no release"
 }
