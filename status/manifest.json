@@ -226,7 +226,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R"
   },
-  "state": "▶ B37 10/40（R10 Σ (n × 反转数(n))（n≤N））；tests 2837；miscompile 911/911；探针 650/5850；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/10；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B37 10/40（R10 Σ (n × 反转数(n))（n≤N））；tests 2837；miscompile 911/911；探针 650/5850；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/10；R10 全量 checkpoint 911/911；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "active": true,
     "id": "schedule-af161231-49de-406a-8230-4260f0cbe3d0",
@@ -422,7 +422,7 @@
   },
   "ledger_b36": "docs/l9.5/mainline-40-rounds-2026-12-31-b36.md",
   "b37": {
-    "state": "ACTIVE 10/40 by b29-takeover; R10 b894 sum of n times digit reversal; tests 2837; miscompile 911/911; probes 650 dirs/5850; matrix r965",
+    "state": "ACTIVE 10/40 by b29-takeover; R10 b894 sum of n times digit reversal; tests 2837; miscompile 911/911; probes 650 dirs/5850; matrix r965; R10 full checkpoint 911/911",
     "rounds_done": 10,
     "rounds_total": 40,
     "owner": "b29-takeover"

@@ -8,6 +8,8 @@
 >
 > **▶ 接管（B37 R10；D473）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B37 10/40；tests 2837；miscompile 911/911；探针 650/5850；不称 clean。**
 >
+> **▶ B37 检查点：R10 911/0（1434.37s）全量 miscompile_probes 全过；B37 10/40；不称 clean。**
+>
 > **▶ B36 40/40 收口（2026-12-31）：B36 R1–R40 完成（b29-takeover，D473）；tests 2827；miscompile 901/901；探针 640/5760；矩阵 r955；B36 clean 0/40；R10/R20/R30/R40 全量 checkpoint 全过（871/881/891/901）；不停，自动开 B37 R1。**
 >
 > **▶ B35 40/40 收口（2026-12-31）：B35 R1–R40 完成（b29-takeover，D473）；tests 2787；miscompile 861/861；探针 600/5400；矩阵 r915；B35 clean 0/40；R10/R20/R30/R40 全量 checkpoint 全过（831/841/851/861）；不停，自动开 B36 R1。**
