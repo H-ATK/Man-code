@@ -226,7 +226,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R"
   },
-  "state": "▶ B34 30/40（R30 Σ |n − rev(n)|（n≤N））；tests 2737；miscompile 811/811；探针 550/4950；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/30；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B34 30/40（R30 Σ |n − rev(n)|（n≤N））；tests 2737；miscompile 811/811；探针 550/4950；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/30；R30 全量 checkpoint 811/811；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "active": true,
     "id": "schedule-af161231-49de-406a-8230-4260f0cbe3d0",
@@ -401,7 +401,7 @@
   },
   "ledger_b33": "docs/l9.5/mainline-40-rounds-2026-12-31-b33.md",
   "b34": {
-    "state": "ACTIVE 30/40 by b29-takeover; R30 b794 sum of absolute digit-reversal differences; tests 2737; miscompile 811/811; probes 550 dirs/4950; matrix r865",
+    "state": "ACTIVE 30/40 by b29-takeover; R30 b794 sum of absolute digit-reversal differences; tests 2737; miscompile 811/811; probes 550 dirs/4950; matrix r865; R30 full checkpoint 811/811",
     "rounds_done": 30,
     "rounds_total": 40,
     "owner": "b29-takeover"
