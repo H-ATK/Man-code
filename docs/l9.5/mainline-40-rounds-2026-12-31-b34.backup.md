@@ -359,3 +359,20 @@
 - **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B34 39/40**；B28 40/40 收口 `0f0e1d30`；B27 40/40 收口 `5022c177`；B26 40/40 收口 `4f5e452c`；b29-takeover 接管唯一 core writer（D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 下一步（B34-R40+）：批 804+；B34 40/40 后不停、自动开 B35 40 轮，之后每 40 轮自动续下一批。
+| B34-R40 | 2026-12-31 | **GAP-25/GL-11j 批 804：Σ σ(n)·φ(n)（n≤N） 4 O 级**：`b34-r40-sigma-phi-product-sums-opt-levels-2026-12-31.md`——9 形：76、230、116、216、152、184、24、176、182；矩阵 r875/批 804；`miscompile_probes` **821/821**；tests **2747**；evidence OK（131/2751/6/2745/2747）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~00:00）B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；clean 0/40；B34 40/40 | miscompile 821/821；clippy 0；tests 2747；evidence 131/2751/6/2745/2747；borrow 179；矩阵 129；R-12 11/11 | **CI（~00:00）：B27 success 29；in_progress 10；failure 1（R3 linux-full）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）**；全量门未跑 | `b34-r40-sigma-phi-product-sums-opt-levels-2026-12-31.md`；`b34r40/`；终稿 `b34-final-2026-12-31.md` |
+
+## B34-R40（2026-12-31，B34 四十轮；GAP-25/GL-11j 批 804：Σ σ(n)·φ(n)（n≤N） 4 O 级）
+- 报告 `b34-r40-sigma-phi-product-sums-opt-levels-2026-12-31.md`；探针 `b34r40/`（9 `.man` + README）；新 `miscompile_probes::b34_r40_sigma_phi_product_sums_opt_levels`（9 形：76/230/116/216/152/184/24/176/182；4 O 级，逐次 stderr 空）。
+- 可用：Σ σ(n)·φ(n)（n≤N）：N=10→76、N=20→230、N=50→116、N=100→216、N=200→152、N=500→184、N=1000→24、N=2000→176、N=5000→182 可用。
+- 矩阵 JSON r875 + MD 批804；行数 129 不变；`miscompile_probes` 820→**821/821**；tests **2747**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B34 40/40**；B28 40/40 收口 `0f0e1d30`；B27 40/40 收口 `5022c177`；B26 40/40 收口 `4f5e452c`；b29-takeover 接管唯一 core writer（D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B34-R41+）：批 805+；B34 40/40 后不停、自动开 B35 40 轮，之后每 40 轮自动续下一批。
+- **B34 收口轮**：R40（批 804）为 B34 第 40 轮；B34 = 40/40（R1–R40；b29-takeover D473）；终稿 `b34-final-2026-12-31.md`；R10 791/0、R20 801/0、R30 811/0 已跑，R40 全量 checkpoint 见报告；不停，下一步自动开 B35 R1（批 805；矩阵 r876）。
+
+## B34 收口（2026-12-31；B34 40/40；b29-takeover D473）
+- B34 = **40/40**（R1–R40；批 765–804；矩阵 r836–r875）；终稿 `docs/l9.5/b34-final-2026-12-31.md`；R40 = 批 804 Σ σ(n)·φ(n)；全批由 b29-takeover 完成（D473）。
+- 计数：tests 2707→**2747**（+40）；`miscompile_probes` 781→**821/821**（+40）；探针 520→**560 目录 / 5040 `.man`**（+40/+360）；矩阵 r835→**r875**；P-1132→**P-1172**；21 §1368→**§1408**；evidence 131/2751/6/2745/2747。
+- 全量 checkpoint：R10 791/0；R20 801/0；R30 811/0；R40 821/0（各见报告/21）。
+- **clean 0/40**（锁旧全量门未跑）；不称 clean；IR-83 OPEN；GL-04c 未关闭；Gate-L NOT_PASSED；1.0 未完成；无新 IR/P0；不发布/P0 不 waiver/L2；无付费。
+- 下一步（不停）：**B35 R1（批 805；矩阵 r876；P-1173；21 §1409；tests 2748；miscompile 822/822；探针 561 目录/5049 `.man`）** 自动续；B34 40/40 后自动开 B35…；每 40/40 报 Lead ≤12 行并继续。
