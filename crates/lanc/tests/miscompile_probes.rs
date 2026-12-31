@@ -29489,3 +29489,37 @@ fn b34_r1_stern_sequence_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B34-R2（B34 二轮；GAP-25/GL-11j 错编译检测体系化（批 766；第 n 个素数 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b34r2；exit code=返回值低 8 位）：
+/// T1→**2**；T2→**29**；T3→**229**；T4→**29**；T5→**199**；T6→**243**；T7→**239**；T8→**237**；T9→**57**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B34 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b34_r2_nth_primes_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b34r2/T1_n_1.man", 2),
+        ("b34r2/T2_n_10.man", 29),
+        ("b34r2/T3_n_50.man", 229),
+        ("b34r2/T4_n_100.man", 29),
+        ("b34r2/T5_n_200.man", 199),
+        ("b34r2/T6_n_500.man", 243),
+        ("b34r2/T7_n_1000.man", 239),
+        ("b34r2/T8_n_2000.man", 237),
+        ("b34r2/T9_n_3000.man", 57),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：第 n 个素数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B34_BATCH766_NTH_PRIMES cases={} opt_levels=4", cases.len());
+}
