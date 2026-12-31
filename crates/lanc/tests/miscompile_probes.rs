@@ -26680,3 +26680,40 @@ fn b32_r5_derangement_numbers_mod_256_opt_levels() {
         cases.len()
     );
 }
+
+/// B32-R6（B32 六轮；GAP-25/GL-11j 错编译检测体系化（批 690；半素数计数（≤N） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b32r6；exit code=返回值低 8 位）：
+/// T1→**4**；T2→**6**；T3→**17**；T4→**34**；T5→**62**；T6→**153**；T7→**43**；T8→**65**；T9→**85**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B32 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b32_r6_semiprime_counts_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b32r6/T1_n_10.man", 4),
+        ("b32r6/T2_n_20.man", 6),
+        ("b32r6/T3_n_50.man", 17),
+        ("b32r6/T4_n_100.man", 34),
+        ("b32r6/T5_n_200.man", 62),
+        ("b32r6/T6_n_500.man", 153),
+        ("b32r6/T7_n_1000.man", 43),
+        ("b32r6/T8_n_2000.man", 65),
+        ("b32r6/T9_n_5000.man", 85),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：半素数计数（≤N）运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B32_BATCH690_SEMIPRIME_COUNTS cases={} opt_levels=4",
+        cases.len()
+    );
+}
