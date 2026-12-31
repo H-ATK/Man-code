@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-1159（B34-R27，GAP-25/GL-11j 批 791：7^n 模 256 4 O 级；B34 27/40）
+- **报告** `docs/l9.5/b34-r27-powers-of-seven-mod-256-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b34r27/`（9 `.man` + README）；新 `miscompile_probes::b34_r27_powers_of_seven_mod_256_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→7；T2→49；T3→87；T4→167；T5→241；T6→225；T7→177；T8→97；T9→193。
+- **可用**：7^n 模 256：N=1→7、N=2→49、N=3→87、N=5→167、N=10→241、N=20→225、N=50→177、N=100→97、N=200→193 可用。
+- **注意**：仅列值域内（i64 内）；未测更大输入；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r862` + MD `批 791`；行数 129 不变；`miscompile_probes` 807→**808/808**；tests 2733→**2734**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B34 clean 0/27（B28 clean 0/40）；不称 clean。
+- **B34 进度**：**B34 27/40**（b29-takeover 接管唯一 core writer，D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b34r27/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b34-r27-powers-of-seven-mod-256-opt-levels-2026-12-31.md`、B34 台账 R27、P-1159、21 §1395。
+
 ## P-1158（B34-R26，GAP-25/GL-11j 批 790：5^n 模 256 4 O 级；B34 26/40）
 - **报告** `docs/l9.5/b34-r26-powers-of-five-mod-256-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b34r26/`（9 `.man` + README）；新 `miscompile_probes::b34_r26_powers_of_five_mod_256_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→5；T2→25；T3→125；T4→53；T5→249；T6→49；T7→89；T8→241；T9→225。

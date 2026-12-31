@@ -30411,3 +30411,40 @@ fn b34_r26_powers_of_five_mod_256_opt_levels() {
         cases.len()
     );
 }
+
+/// B34-R27（B34 二十七轮；GAP-25/GL-11j 错编译检测体系化（批 791；7^n 模 256 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b34r27；exit code=返回值低 8 位）：
+/// T1→**7**；T2→**49**；T3→**87**；T4→**167**；T5→**241**；T6→**225**；T7→**177**；T8→**97**；T9→**193**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B34 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b34_r27_powers_of_seven_mod_256_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b34r27/T1_n_1.man", 7),
+        ("b34r27/T2_n_2.man", 49),
+        ("b34r27/T3_n_3.man", 87),
+        ("b34r27/T4_n_5.man", 167),
+        ("b34r27/T5_n_10.man", 241),
+        ("b34r27/T6_n_20.man", 225),
+        ("b34r27/T7_n_50.man", 177),
+        ("b34r27/T8_n_100.man", 97),
+        ("b34r27/T9_n_200.man", 193),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：7^n 模 256运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B34_BATCH791_POWERS_OF_SEVEN_MOD_256 cases={} opt_levels=4",
+        cases.len()
+    );
+}
