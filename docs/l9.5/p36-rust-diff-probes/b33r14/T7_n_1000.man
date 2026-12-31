@@ -1,0 +1,46 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn distinctd(n: i64) i64 {
+    let mut x: i64 = n
+    while x > 0i64 {
+        let d: i64 = x % 10i64
+        let mut y: i64 = x / 10i64
+        while y > 0i64 {
+            if y % 10i64 == d {
+                return 0i64
+            }
+            y = y / 10i64
+        }
+        x = x / 10i64
+    }
+    return 1i64
+}
+fn dd_cnt(N: i64) i64 {
+    let mut c: i64 = 0i64
+    let mut i: i64 = 1i64
+    while i <= N {
+        if distinctd(i) == 1i64 {
+            c = c + 1i64
+        }
+        i = i + 1i64
+    }
+    return c % 256i64
+}
+fn main() i64 {
+    let v1: i64 = dd_cnt(10i64)
+    let v2: i64 = dd_cnt(20i64)
+    let v3: i64 = dd_cnt(50i64)
+    let v4: i64 = dd_cnt(100i64)
+    let v5: i64 = dd_cnt(200i64)
+    let v6: i64 = dd_cnt(500i64)
+    let v7: i64 = dd_cnt(1000i64)
+    let v8: i64 = dd_cnt(2000i64)
+    let v9: i64 = dd_cnt(5000i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v7
+}
