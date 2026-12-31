@@ -1,0 +1,29 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn cat(n: i64) i64 {
+    let mut c: i64 = 1i64
+    let mut k: i64 = 1i64
+    while k <= n {
+        c = c * (4i64 * k - 2i64) / (k + 1i64)
+        k = k + 1i64
+    }
+    return c % 256i64
+}
+fn main() i64 {
+    let v1: i64 = cat(1i64)
+    let v2: i64 = cat(2i64)
+    let v3: i64 = cat(3i64)
+    let v4: i64 = cat(5i64)
+    let v5: i64 = cat(10i64)
+    let v6: i64 = cat(15i64)
+    let v7: i64 = cat(20i64)
+    let v8: i64 = cat(25i64)
+    let v9: i64 = cat(30i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v5
+}
