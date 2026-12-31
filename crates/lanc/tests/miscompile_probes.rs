@@ -25539,3 +25539,40 @@ fn b31_r14_factorial_trailing_zeros_opt_levels() {
         cases.len()
     );
 }
+
+/// B31-R15（B31 十五轮；GAP-25/GL-11j 错编译检测体系化（批 659；平方和 Σk² 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b31r15；exit code=返回值低 8 位）：
+/// T1→**129**；T2→**54**；T3→**173**；T4→**174**；T5→**236**；T6→**6**；T7→**28**；T8→**120**；T9→**12**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B31 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b31_r15_square_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b31r15/T1_n_10.man", 129),
+        ("b31r15/T2_n_20.man", 54),
+        ("b31r15/T3_n_50.man", 173),
+        ("b31r15/T4_n_100.man", 174),
+        ("b31r15/T5_n_200.man", 236),
+        ("b31r15/T6_n_500.man", 6),
+        ("b31r15/T7_n_1000.man", 28),
+        ("b31r15/T8_n_2000.man", 120),
+        ("b31r15/T9_n_5000.man", 12),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：平方和 Σk²运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B31_BATCH659_SQUARE_SUMS cases={} opt_levels=4",
+        cases.len()
+    );
+}
