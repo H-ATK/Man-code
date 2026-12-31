@@ -34037,3 +34037,40 @@ fn b37_r4_bit_reversal_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B37-R5（B37 五轮；GAP-25/GL-11j 错编译检测体系化（批 889；二进制回文数计数（≤N） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b37r5；exit code=返回值低 8 位）：
+/// T1→**5**；T2→**7**；T3→**12**；T4→**19**；T5→**27**；T6→**45**；T7→**61**；T8→**92**；T9→**140**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B37 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b37_r5_binary_palindrome_counts_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b37r5/T1_n_10.man", 5),
+        ("b37r5/T2_n_20.man", 7),
+        ("b37r5/T3_n_50.man", 12),
+        ("b37r5/T4_n_100.man", 19),
+        ("b37r5/T5_n_200.man", 27),
+        ("b37r5/T6_n_500.man", 45),
+        ("b37r5/T7_n_1000.man", 61),
+        ("b37r5/T8_n_2000.man", 92),
+        ("b37r5/T9_n_5000.man", 140),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：二进制回文数计数（≤N）运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B37_BATCH889_BINARY_PALINDROME_COUNTS cases={} opt_levels=4",
+        cases.len()
+    );
+}
