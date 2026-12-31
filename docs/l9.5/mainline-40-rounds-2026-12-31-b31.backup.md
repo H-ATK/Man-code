@@ -276,4 +276,12 @@
 - 矩阵 JSON r745 + MD 批674；行数 129 不变；`miscompile_probes` 690→**691/691**；tests **2617**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
 - **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B31 30/40**；B28 40/40 收口 `0f0e1d30`；B27 40/40 收口 `5022c177`；B26 40/40 收口 `4f5e452c`；b29-takeover 接管唯一 core writer（D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- **全量 checkpoint（R30）**：`cargo test -p lanc --test miscompile_probes`（默认并行）→ **691 passed / 0 failed**（1742.11s）；B31 30/40。
 - 下一步（B31-R31+）：批 675+；B31 40/40 后不停、自动开 B32 40 轮，之后每 40 轮自动续下一批。
+
+## 暂停（2026-12-31 09:24；用户 D476/D477）
+- 用户 09:2x：“让后台ai本轮结束后先暂停。” → 09:24 断电恢复后：“让后台ai把本轮弄完。弄完后先暂停。”；Lead D477 唤醒只补完 B31-R30；**R30 收尾即停**。
+- B31 = 30/40；R30 = 批 674 无平方因子数计数；HEAD `68eabe7cb`（+ Lead D477 `807eaef9d`）；tests 2617；miscompile 691/691；探针 430 目录/3870 `.man`；矩阵 r745；evidence 131/2621/6/2615/2617。
+- R30 全量 checkpoint：**691 passed / 0 failed（1742.11s）**；断电前 09:08 中断于 310/691，09:24 重跑全量通过。
+- **暂停**：不开始 B31-R31/B32；不新开 CI/全量门/构建/任务；不自行恢复；恢复等用户明确“继续/恢复”；schedule 0 项。
+- 29 项旧 WIP 未动；无付费；不称 clean；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2。

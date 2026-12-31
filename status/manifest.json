@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-31T09:26:00+08:00",
+  "updated_at": "2026-12-31T09:56:00+08:00",
   "tests": 2617,
   "commit": "B31-R30（GL-11j 批 674 无平方因子数计数 4 O；miscompile 691/691；tests 2617；B31 30/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -224,7 +224,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R"
   },
-  "state": "▶ B31 30/40（R30 无平方因子数计数）；tests 2617；miscompile 691/691；探针 430/3870；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/30；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "⏸ B31 30/40 暂停（用户 D476/D477；恢复等用户）；tests 2617；miscompile 691/691；探针 430/3870；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/30；R30 全量 checkpoint 691/691；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "active": false,
     "note": "schedule-978e989a deleted 2026-12-31 09:2x per pause instruction; schedule_list 0; no auto checks; no auto dispatch while paused"
@@ -267,11 +267,17 @@
   },
   "ledger_risk": "B20 ledger reconstructed from git at R40 (conditional/unverified); correction appended to B20 ledger/final; counts unaffected",
   "pause": {
-    "state": "RESUMING_TO_FINISH_R30",
-    "since": "2026-12-31T09:24:00+08:00",
-    "user": "刚刚断电了。让后台ai把本轮弄完。弄完后先暂停",
-    "owner": "b29-takeover: finish B31-R30 (R30 full checkpoint) then stop; no R31/B32; no auto resume",
-    "schedule": "0 active; no auto checks"
+    "at": "2026-12-31T09:24:00+08:00",
+    "note": "用户 D476/D477：B31-R30 补完即暂停；不开始 R31/B32；不新开 CI/门/任务；不自行恢复；恢复等用户明确“继续/恢复”；schedule 0 项",
+    "cycle": "B31",
+    "round": 30,
+    "head": "68eabe7cbfe10dd590e3ddeacb97bdf9f0a7e53466034f66fddad45e341c956b",
+    "tests": 2617,
+    "miscompile": 691,
+    "probe_dirs": 430,
+    "probe_mans": 3870,
+    "matrix_r": 745,
+    "checkpoint": "R30 691 passed / 0 failed（1742.11s）"
   },
   "lean_mode": {
     "enabled": false,
@@ -372,12 +378,14 @@
   },
   "ledger_b30": "docs/l9.5/mainline-40-rounds-2026-12-31-b30.md",
   "b31": {
-    "state": "ACTIVE 30/40 by b29-takeover; R30 b674 squarefree numbers up to N; tests 2617; miscompile 691/691; probes 430 dirs/3870; matrix r745",
+    "state": "PAUSED 30/40 by b29-takeover (user D476/D477; wait for user resume); R30 b674 squarefree numbers up to N; tests 2617; miscompile 691/691; probes 430 dirs/3870; matrix r745; R30 full checkpoint 691/691",
     "rounds_done": 30,
     "rounds_total": 40,
-    "owner": "b29-takeover"
+    "owner": "b29-takeover",
+    "paused": true
   },
   "ledger_b31": "docs/l9.5/mainline-40-rounds-2026-12-31-b31.md",
   "d476": "User: pause background AI after current round; b29-takeover told to finish current B31 round then stop; no next round/B32; schedule-978e989a deleted (0); no auto checks/dispatch; wait user resume; no paid; no clean",
-  "d477": "Power outage; 09:24 user: let background AI finish current round then pause. b29-takeover inactive after R30 test 68eabe7cb 09:08; R30 full checkpoint not recorded. Lead woke b29-takeover to rerun/finish R30 checkpoint, update docs, commit, then stop; no R31/B32; schedule 0; no paid; no clean"
+  "d477": "Power outage; 09:24 user: let background AI finish current round then pause. b29-takeover inactive after R30 test 68eabe7cb 09:08; R30 full checkpoint not recorded. Lead woke b29-takeover to rerun/finish R30 checkpoint, update docs, commit, then stop; no R31/B32; schedule 0; no paid; no clean",
+  "paused": true
 }
