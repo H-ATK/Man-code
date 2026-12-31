@@ -27457,3 +27457,40 @@ fn b32_r26_digit_cube_sum_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B32-R27（B32 二十七轮；GAP-25/GL-11j 错编译检测体系化（批 711；2^n 的数位和（n≤60） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b32r27；exit code=返回值低 8 位）：
+/// T1→**2**；T2→**5**；T3→**7**；T4→**31**；T5→**37**；T6→**61**；T7→**76**；T8→**92**；T9→**82**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B32 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b32_r27_power_of_two_digit_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b32r27/T1_n_1.man", 2),
+        ("b32r27/T2_n_5.man", 5),
+        ("b32r27/T3_n_10.man", 7),
+        ("b32r27/T4_n_20.man", 31),
+        ("b32r27/T5_n_30.man", 37),
+        ("b32r27/T6_n_40.man", 61),
+        ("b32r27/T7_n_50.man", 76),
+        ("b32r27/T8_n_55.man", 92),
+        ("b32r27/T9_n_60.man", 82),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：2^n 的数位和（n≤60）运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B32_BATCH711_POWER_OF_TWO_DIGIT_SUMS cases={} opt_levels=4",
+        cases.len()
+    );
+}
