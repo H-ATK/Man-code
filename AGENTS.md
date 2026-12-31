@@ -6,7 +6,7 @@
 >
 > **▶ D473（12-31 00:00）：外部主线在 B28 40/40 终稿 `0f0e1d30`（22:32）后 ~1.5h 无提交/无进程/无 B29 → Lead 派新 DSH subagent `b29-takeover` 为唯一 core writer；从 B29-R1（批 565；tests 2508；miscompile 582/582；矩阵 r636）起，B29 40/40→B30 40 轮自动续；旧主线不得再写；b25-takeover 仍暂停；29 WIP 不动；无付费；不称 clean。**
 >
-> **▶ 接管（B37 R23；D473）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B37 23/40；tests 2850；miscompile 924/924；探针 663/5967；不称 clean。**
+> **▶ 接管（B37 R24；D473）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B37 24/40；tests 2851；miscompile 925/925；探针 664/5976；不称 clean。**
 >
 > **▶ B37 检查点：R10 911/0（1434.37s）、R20 921/0（1530.28s）全量 miscompile_probes 全过；B37 20/40；不称 clean。**
 >
