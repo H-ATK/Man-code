@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-31T22:35:00+08:00",
+  "updated_at": "2026-12-31T22:38:00+08:00",
   "tests": 2707,
   "commit": "B33-R40（GL-11j 批 764 Collatz 步数最大值（n≤N） 4 O；miscompile 781/781；tests 2707；B33 40/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -394,12 +394,17 @@
   },
   "ledger_b32": "docs/l9.5/mainline-40-rounds-2026-12-31-b32.md",
   "b33": {
-    "state": "CLOSED 40/40 by b29-takeover; R1-R40; tests 2707; miscompile 781/781; probes 520 dirs/4680; matrix r835; final b33-final-2026-12-31.md",
+    "state": "CLOSED 40/40 at 1bf0f4d66; R40 0fa70f1fc; final b33-final-2026-12-31.md; tests 2707; miscompile 781/781; probes 520/4680; matrix r835; checkpoints R10-R40 751/761/771/781 (corrected from miswrite 741/751/761/771); CI 20 success/16 in_progress/2 queued/2 failure R3/R16; clean 0/40; accepted D486",
     "rounds_done": 40,
     "rounds_total": 40,
-    "owner": "b29-takeover",
-    "final": "docs/l9.5/b33-final-2026-12-31.md"
+    "owner": "b29-takeover"
   },
   "ledger_b33": "docs/l9.5/mainline-40-rounds-2026-12-31-b33.md",
-  "d485": "User 22:25 设: created relay-check schedule-af161231 00:00-09:00 (19 checks); if writer stopped -> dispatch fresh DSH subagent to continue auto batches to 09:00; no action while active; never wake b25-takeover; schedule was 0 before; no paid; no clean"
+  "b34": {
+    "state": "ACTIVE R1 (batch 765; tests 2708; miscompile 782/782; probes 521/4689; matrix r836; P-1133; 21 §1369); b29-takeover; auto-continue R1-R40; 40/40 report Lead; no paid; no clean",
+    "rounds_done": 1,
+    "rounds_total": 40,
+    "owner": "b29-takeover"
+  },
+  "d486": "B33 40/40 final 1bf0f4d66 accepted (tests 2707; miscompile 781/781; probes 520/4680; matrix r835; checkpoints 751/761/771/781 corrected; CI 20 success/16 in_progress/2 queued/2 failure R3/R16; clean 0/40; not clean); B34 R1 started (tests 2708; miscompile 782/782; r836); auto-continue; D485 relay schedule active; no paid; no release"
 }
