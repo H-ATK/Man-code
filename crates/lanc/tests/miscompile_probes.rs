@@ -27346,3 +27346,40 @@ fn b32_r23_prime_popcount_counts_opt_levels() {
         cases.len()
     );
 }
+
+/// B32-R24（B32 二十四轮；GAP-25/GL-11j 错编译检测体系化（批 708；立方数计数（≤N） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b32r24；exit code=返回值低 8 位）：
+/// T1→**2**；T2→**3**；T3→**4**；T4→**7**；T5→**10**；T6→**17**；T7→**21**；T8→**36**；T9→**46**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B32 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b32_r24_cube_number_counts_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b32r24/T1_n_10.man", 2),
+        ("b32r24/T2_n_50.man", 3),
+        ("b32r24/T3_n_100.man", 4),
+        ("b32r24/T4_n_500.man", 7),
+        ("b32r24/T5_n_1000.man", 10),
+        ("b32r24/T6_n_5000.man", 17),
+        ("b32r24/T7_n_10000.man", 21),
+        ("b32r24/T8_n_50000.man", 36),
+        ("b32r24/T9_n_100000.man", 46),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：立方数计数（≤N）运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B32_BATCH708_CUBE_NUMBER_COUNTS cases={} opt_levels=4",
+        cases.len()
+    );
+}
