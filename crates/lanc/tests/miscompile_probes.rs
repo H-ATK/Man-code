@@ -29230,3 +29230,40 @@ fn b33_r34_max_prime_digit_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B33-R35（B33 三十五轮；GAP-25/GL-11j 错编译检测体系化（批 759；Thue–Morse 部分和 Σ(−1)^popcount（n=0..N−1） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b33r35；exit code=返回值低 8 位）：
+/// T1→**0**；T2→**0**；T3→**0**；T4→**0**；T5→**0**；T6→**0**；T7→**0**；T8→**0**；T9→**0**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B33 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b33_r35_thue_morse_partial_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b33r35/T1_n_10.man", 0),
+        ("b33r35/T2_n_20.man", 0),
+        ("b33r35/T3_n_50.man", 0),
+        ("b33r35/T4_n_100.man", 0),
+        ("b33r35/T5_n_200.man", 0),
+        ("b33r35/T6_n_500.man", 0),
+        ("b33r35/T7_n_1000.man", 0),
+        ("b33r35/T8_n_2000.man", 0),
+        ("b33r35/T9_n_5000.man", 0),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Thue–Morse 部分和 Σ(−1)^popcount（n=0..N−1）运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B33_BATCH759_THUE_MORSE_PARTIAL_SUMS cases={} opt_levels=4",
+        cases.len()
+    );
+}
