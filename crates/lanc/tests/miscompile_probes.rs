@@ -29560,3 +29560,40 @@ fn b34_r3_nth_composites_opt_levels() {
         cases.len()
     );
 }
+
+/// B34-R4（B34 四轮；GAP-25/GL-11j 错编译检测体系化（批 768；相邻数位差绝对值之和（≤N） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b34r4；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**39**；T3→**125**；T4→**30**；T5→**219**；T6→**250**；T7→**218**；T8→**23**；T9→**222**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B34 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b34_r4_adjacent_digit_difference_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b34r4/T1_n_10.man", 1),
+        ("b34r4/T2_n_20.man", 39),
+        ("b34r4/T3_n_50.man", 125),
+        ("b34r4/T4_n_100.man", 30),
+        ("b34r4/T5_n_200.man", 219),
+        ("b34r4/T6_n_500.man", 250),
+        ("b34r4/T7_n_1000.man", 218),
+        ("b34r4/T8_n_2000.man", 23),
+        ("b34r4/T9_n_5000.man", 222),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：相邻数位差绝对值之和（≤N）运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B34_BATCH768_ADJACENT_DIGIT_DIFFERENCE_SUMS cases={} opt_levels=4",
+        cases.len()
+    );
+}
