@@ -3658,6 +3658,10 @@
     "r892": [
       "**B35-R17（R892；GAP-25/GL-11j 批 821：Σ_{n≤N} popcount(n)·(二进制位数−popcount(n)) mod256（N=10/20/50/100/200/500/1000/2000/5000））**：T1→**18**；T2→**59**；T3→**9**；T4→**249**；T5→**38**；T6→**135**；T7→**151**；T8→**45**；T9→**171**（9 形×4 O 级、逐次 stderr 空）；记录：Σ popcount(n)·(位数−popcount(n))（n≤N）：T1→18、T2→59、T3→9、T4→249、T5→38、T6→135、T7→151、T8→45、T9→171 可用",
       "新 `miscompile_probes::b35_r17_popcount_zero_product_sums_opt_levels`；`miscompile_probes` 837→**838/838**；探针 `b35r17/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2763→**2764**；矩阵 129 行不变"
+    ],
+    "r893": [
+      "**B35-R18（R893；GAP-25/GL-11j 批 822：Σ_{i≥1, 2^i≤N} floor(N/2^i) mod256（N=10/20/50/100/200/500/1000/2000/5000））**：T1→**8**；T2→**18**；T3→**47**；T4→**97**；T5→**197**；T6→**238**；T7→**226**；T8→**202**；T9→**131**（9 形×4 O 级、逐次 stderr 空）；记录：Σ floor(N/2^i)（i≥1）：T1→8、T2→18、T3→47、T4→97、T5→197、T6→238、T7→226、T8→202、T9→131 可用",
+      "新 `miscompile_probes::b35_r18_half_power_floor_sums_opt_levels`；`miscompile_probes` 838→**839/839**；探针 `b35r18/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2764→**2765**；矩阵 129 行不变"
     ]
   },
   "rows": [
