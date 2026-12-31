@@ -1,0 +1,47 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn phi(n: i64) i64 {
+    let mut r: i64 = n
+    let mut x: i64 = n
+    let mut p: i64 = 2i64
+    while p * p <= x {
+        if x % p == 0i64 {
+            r = r / p * (p - 1i64)
+            while x % p == 0i64 {
+                x = x / p
+            }
+        }
+        p = p + 1i64
+    }
+    if x > 1i64 {
+        r = r / x * (x - 1i64)
+    }
+    return r
+}
+fn nmodphi_sum(N: i64) i64 {
+    let mut s: i64 = 0i64
+    let mut i: i64 = 1i64
+    while i <= N {
+        s = (s + i % phi(i)) % 256i64
+        i = i + 1i64
+    }
+    return s
+}
+fn main() i64 {
+    let v1: i64 = nmodphi_sum(10i64)
+    let v2: i64 = nmodphi_sum(20i64)
+    let v3: i64 = nmodphi_sum(50i64)
+    let v4: i64 = nmodphi_sum(100i64)
+    let v5: i64 = nmodphi_sum(200i64)
+    let v6: i64 = nmodphi_sum(500i64)
+    let v7: i64 = nmodphi_sum(1000i64)
+    let v8: i64 = nmodphi_sum(2000i64)
+    let v9: i64 = nmodphi_sum(5000i64)
+    let guard: i64 = v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9
+    if guard < 0i64 {
+        return -1i64
+    }
+    return v1
+}
