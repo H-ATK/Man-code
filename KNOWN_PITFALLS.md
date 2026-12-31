@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-1080（B32-R28，GAP-25/GL-11j 批 712：3^n 模 256 4 O 级；B32 28/40）
+- **报告** `docs/l9.5/b32-r28-powers-of-three-mod-256-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b32r28/`（9 `.man` + README）；新 `miscompile_probes::b32_r28_powers_of_three_mod_256_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→3；T2→9；T3→27；T4→243；T5→169；T6→145；T7→201；T8→209；T9→161。
+- **可用**：3^n 模 256：n=1→3、n=2→9、n=3→27、n=5→243、n=10→169、n=20→145、n=50→201、n=100→209、n=200→161 可用。
+- **注意**：仅列值域内（i64 内）；未测更大输入；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r783` + MD `批 712`；行数 129 不变；`miscompile_probes` 728→**729/729**；tests 2654→**2655**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B32 clean 0/28（B28 clean 0/40）；不称 clean。
+- **B32 进度**：**B32 28/40**（b29-takeover 接管唯一 core writer，D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b32r28/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b32-r28-powers-of-three-mod-256-opt-levels-2026-12-31.md`、B32 台账 R28、P-1080、21 §1316。
+
 ## P-1079（B32-R27，GAP-25/GL-11j 批 711：2^n 的数位和（n≤60） 4 O 级；B32 27/40）
 - **报告** `docs/l9.5/b32-r27-power-of-two-digit-sums-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b32r27/`（9 `.man` + README）；新 `miscompile_probes::b32_r27_power_of_two_digit_sums_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→2；T2→5；T3→7；T4→31；T5→37；T6→61；T7→76；T8→92；T9→82。
