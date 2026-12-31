@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-31T09:57:00+08:00",
+  "updated_at": "2026-12-31T11:57:00+08:00",
   "tests": 2617,
   "commit": "B31-R30（GL-11j 批 674 无平方因子数计数 4 O；miscompile 691/691；tests 2617；B31 30/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -267,12 +267,12 @@
   },
   "ledger_risk": "B20 ledger reconstructed from git at R40 (conditional/unverified); correction appended to B20 ledger/final; counts unaffected",
   "pause": {
-    "state": "PAUSED",
-    "since": "2026-12-31T09:54:00+08:00",
-    "user": "D476/D477; 断电后让后台ai把本轮弄完再暂停",
-    "owner": "all AI inactive; b29-takeover paused after B31-R30; b25-takeover paused",
-    "schedule": "0 active; no auto checks; no auto dispatch",
-    "rules": "no R31/B32; no new CI/gate/build/task; no auto resume; wait user"
+    "state": "RESUMED",
+    "since": "2026-12-31T11:55:00+08:00",
+    "user": "继续",
+    "owner": "b29-takeover resumed from B31-R31; sole core writer",
+    "schedule": "0 active; no auto checks",
+    "rules": "B31 R31-R40 -> B32 R1-R40 -> auto-next; stop only user/blocker; no paid; no clean"
   },
   "lean_mode": {
     "enabled": false,
@@ -373,7 +373,7 @@
   },
   "ledger_b30": "docs/l9.5/mainline-40-rounds-2026-12-31-b30.md",
   "b31": {
-    "state": "PAUSED 30/40 by b29-takeover (D476/D477; wait user resume); R30 b674 squarefree numbers up to N; tests 2617; miscompile 691/691; probes 430 dirs/3870; matrix r745; R30 checkpoint 691/0 (1742.11s); no CI query for B31; no clean",
+    "state": "ACTIVE 30/40 resumed by b29-takeover (D479); next R31 batch 675; tests 2617; miscompile 691/691; probes 430/3870; matrix r745; R30 checkpoint 691/0; B31 clean 0/30; no CI query yet",
     "rounds_done": 30,
     "rounds_total": 40,
     "owner": "b29-takeover"
@@ -381,5 +381,5 @@
   "ledger_b31": "docs/l9.5/mainline-40-rounds-2026-12-31-b31.md",
   "d476": "User: pause background AI after current round; b29-takeover told to finish current B31 round then stop; no next round/B32; schedule-978e989a deleted (0); no auto checks/dispatch; wait user resume; no paid; no clean",
   "paused": true,
-  "d478": "After outage R30 finished: 691 passed/0 failed 1742.11s; commit 074b2e142; B31 30/40 paused; tests 2617; miscompile 691/691; probes 430/3870; matrix r745; all AI inactive; schedule 0; no R31/B32; no CI backfill; no paid; no clean"
+  "d479": "User 11:55 继续: resumed b29-takeover from B31-R31 (batch 675) -> B31 40/40 -> B32 R1-R40 -> auto-next; schedule 0 (not recreated); sole core writer; no paid; no clean"
 }
