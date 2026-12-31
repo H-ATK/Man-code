@@ -34629,3 +34629,40 @@ fn b37_r20_digit_7_occurrence_counts_opt_levels() {
         cases.len()
     );
 }
+
+/// B37-R21（B37 二十一轮；GAP-25/GL-11j 错编译检测体系化（批 905；数字 8 出现次数（≤N） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b37r21；exit code=返回值低 8 位）：
+/// T1→**1**；T2→**2**；T3→**5**；T4→**20**；T5→**40**；T6→**100**；T7→**44**；T8→**88**；T9→**220**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B37 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b37_r21_digit_8_occurrence_counts_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b37r21/T1_n_10.man", 1),
+        ("b37r21/T2_n_20.man", 2),
+        ("b37r21/T3_n_50.man", 5),
+        ("b37r21/T4_n_100.man", 20),
+        ("b37r21/T5_n_200.man", 40),
+        ("b37r21/T6_n_500.man", 100),
+        ("b37r21/T7_n_1000.man", 44),
+        ("b37r21/T8_n_2000.man", 88),
+        ("b37r21/T9_n_5000.man", 220),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：数字 8 出现次数（≤N）运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B37_BATCH905_DIGIT_8_OCCURRENCE_COUNTS cases={} opt_levels=4",
+        cases.len()
+    );
+}
