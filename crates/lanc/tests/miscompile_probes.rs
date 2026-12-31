@@ -29708,3 +29708,40 @@ fn b34_r7_digit_9_occurrences_opt_levels() {
         cases.len()
     );
 }
+
+/// B34-R8（B34 八轮；GAP-25/GL-11j 错编译检测体系化（批 772；二进制中 0 的个数之和（≤N） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b34r8；exit code=返回值低 8 位）：
+/// T1→**12**；T2→**32**；T3→**107**；T4→**5**；T5→**106**；T6→**240**；T7→**209**；T8→**134**；T9→**133**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B34 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b34_r8_binary_zero_bit_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b34r8/T1_n_10.man", 12),
+        ("b34r8/T2_n_20.man", 32),
+        ("b34r8/T3_n_50.man", 107),
+        ("b34r8/T4_n_100.man", 5),
+        ("b34r8/T5_n_200.man", 106),
+        ("b34r8/T6_n_500.man", 240),
+        ("b34r8/T7_n_1000.man", 209),
+        ("b34r8/T8_n_2000.man", 134),
+        ("b34r8/T9_n_5000.man", 133),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：二进制中 0 的个数之和（≤N）运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B34_BATCH772_BINARY_ZERO_BIT_SUMS cases={} opt_levels=4",
+        cases.len()
+    );
+}
