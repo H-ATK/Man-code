@@ -285,3 +285,12 @@
 - R30 全量 checkpoint：**691 passed / 0 failed（1742.11s）**；断电前 09:08 中断于 310/691，09:24 重跑全量通过。
 - **暂停**：不开始 B31-R31/B32；不新开 CI/全量门/构建/任务；不自行恢复；恢复等用户明确“继续/恢复”；schedule 0 项。
 - 29 项旧 WIP 未动；无付费；不称 clean；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2。
+| B31-R31 | 2026-12-31 | **GAP-25/GL-11j 批 675：Mertens 函数 M(N) 4 O 级**：`b31-r31-mertens-function-values-opt-levels-2026-12-31.md`——9 形：255、253、253、1、248、250、2、5、2；矩阵 r746/批 675；`miscompile_probes` **692/692**；tests **2618**；evidence OK（131/2622/6/2616/2618）；行 129 不变；clippy 0；contract-bi PASS；CI 查询（~00:00）B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；clean 0/31；B31 31/40 | miscompile 692/692；clippy 0；tests 2618；evidence 131/2622/6/2616/2618；borrow 179；矩阵 129；R-12 11/11 | **CI（~00:00）：B27 success 29；in_progress 10；failure 1（R3 linux-full）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）**；全量门未跑 | `b31-r31-mertens-function-values-opt-levels-2026-12-31.md`；`b31r31/` |
+
+## B31-R31（2026-12-31，B31 三十一轮；GAP-25/GL-11j 批 675：Mertens 函数 M(N) 4 O 级）
+- 报告 `b31-r31-mertens-function-values-opt-levels-2026-12-31.md`；探针 `b31r31/`（9 `.man` + README）；新 `miscompile_probes::b31_r31_mertens_function_values_opt_levels`（9 形：255/253/253/1/248/250/2/5/2；4 O 级，逐次 stderr 空）。
+- 可用：Mertens 函数 M(N)：N=10→255、N=20→253、N=50→253、N=100→1、N=200→248、N=500→250、N=1000→2、N=2000→5、N=5000→2 可用。
+- 矩阵 JSON r746 + MD 批675；行数 129 不变；`miscompile_probes` 691→**692/692**；tests **2618**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
+- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
+- 状态：**B31 31/40**；B28 40/40 收口 `0f0e1d30`；B27 40/40 收口 `5022c177`；B26 40/40 收口 `4f5e452c`；b29-takeover 接管唯一 core writer（D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 下一步（B31-R32+）：批 676+；B31 40/40 后不停、自动开 B32 40 轮，之后每 40 轮自动续下一批。
