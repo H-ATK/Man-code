@@ -27309,3 +27309,40 @@ fn b32_r22_prime_digit_sum_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B32-R23（B32 二十三轮；GAP-25/GL-11j 错编译检测体系化（批 707；popcount 为素数的数计数（≤N） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b32r23；exit code=返回值低 8 位）：
+/// T1→**6**；T2→**14**；T3→**35**；T4→**65**；T5→**121**；T6→**21**；T7→**18**；T8→**235**；T9→**16**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B32 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b32_r23_prime_popcount_counts_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b32r23/T1_n_10.man", 6),
+        ("b32r23/T2_n_20.man", 14),
+        ("b32r23/T3_n_50.man", 35),
+        ("b32r23/T4_n_100.man", 65),
+        ("b32r23/T5_n_200.man", 121),
+        ("b32r23/T6_n_500.man", 21),
+        ("b32r23/T7_n_1000.man", 18),
+        ("b32r23/T8_n_2000.man", 235),
+        ("b32r23/T9_n_5000.man", 16),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：popcount 为素数的数计数（≤N）运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B32_BATCH707_PRIME_POPCOUNT_COUNTS cases={} opt_levels=4",
+        cases.len()
+    );
+}
