@@ -28530,3 +28530,40 @@ fn b33_r15_contains_digit_1_counts_opt_levels() {
         cases.len()
     );
 }
+
+/// B33-R16（B33 十六轮；GAP-25/GL-11j 错编译检测体系化（批 740；数位平方和为素数的数计数（≤N） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b33r16；exit code=返回值低 8 位）：
+/// T1→**0**；T2→**4**；T3→**13**；T4→**25**；T5→**53**；T6→**127**；T7→**238**；T8→**168**；T9→**197**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B33 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b33_r16_prime_digit_square_sum_counts_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b33r16/T1_n_10.man", 0),
+        ("b33r16/T2_n_20.man", 4),
+        ("b33r16/T3_n_50.man", 13),
+        ("b33r16/T4_n_100.man", 25),
+        ("b33r16/T5_n_200.man", 53),
+        ("b33r16/T6_n_500.man", 127),
+        ("b33r16/T7_n_1000.man", 238),
+        ("b33r16/T8_n_2000.man", 168),
+        ("b33r16/T9_n_5000.man", 197),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：数位平方和为素数的数计数（≤N）运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B33_BATCH740_PRIME_DIGIT_SQUARE_SUM_COUNTS cases={} opt_levels=4",
+        cases.len()
+    );
+}
