@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-31T19:30:00+08:00",
+  "updated_at": "2026-12-31T19:32:00+08:00",
   "tests": 2667,
   "commit": "B32-R40（GL-11j 批 724 Collatz 总步数之和（n≤N） 4 O；miscompile 741/741；tests 2667；B32 40/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -383,12 +383,17 @@
   "d476": "User: pause background AI after current round; b29-takeover told to finish current B31 round then stop; no next round/B32; schedule-978e989a deleted (0); no auto checks/dispatch; wait user resume; no paid; no clean",
   "paused": false,
   "b32": {
-    "state": "CLOSED 40/40 by b29-takeover; R1-R40; tests 2667; miscompile 741/741; probes 480 dirs/4320; matrix r795; final b32-final-2026-12-31.md",
+    "state": "CLOSED 40/40 at 6c14f8adb; R40 1d1972900; final b32-final-2026-12-31.md; tests 2667; miscompile 741/741; probes 480/4320; matrix r795; R10-R40 711/721/731/741 all 0 fail; CI 26 success/14 in_progress/0 failure; clean 0/40; accepted D484",
     "rounds_done": 40,
     "rounds_total": 40,
-    "owner": "b29-takeover",
-    "final": "docs/l9.5/b32-final-2026-12-31.md"
+    "owner": "b29-takeover"
   },
   "ledger_b32": "docs/l9.5/mainline-40-rounds-2026-12-31-b32.md",
-  "d483": "User 18:03 继续: resumed b29-takeover from B32-R21 (batch 705) -> B32 40/40 -> B33 R1-R40 -> auto-next; schedule 0 (not recreated); sole core writer; no paid; no clean"
+  "b33": {
+    "state": "ACTIVE R1 (batch 725; tests 2668; miscompile 742/742; probes 481/4329; matrix r796; P-1093; 21 §1329; B33 precheck all pass); b29-takeover; auto-continue R1-R40; 40/40 report Lead; no paid; no clean",
+    "rounds_done": 1,
+    "rounds_total": 40,
+    "owner": "b29-takeover"
+  },
+  "d484": "B32 40/40 final 6c14f8adb accepted (tests 2667; miscompile 741/741; probes 480/4320; matrix r795; R10-R40 711/721/731/741 all pass; CI 26 success/14 in_progress/0 failure; clean 0/40; not clean); B33 R1 started (tests 2668; miscompile 742/742; r796); auto-continue; no paid; no release"
 }
