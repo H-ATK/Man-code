@@ -226,7 +226,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R"
   },
-  "state": "▶ B35 30/40（R30 Σ τ(n)·Ω(n)）；tests 2777；miscompile 851/851；探针 590/5310；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/30；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B35 30/40（R30 Σ τ(n)·Ω(n)）；tests 2777；miscompile 851/851；探针 590/5310；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/30；R30 全量 checkpoint 851/851；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "active": true,
     "id": "schedule-af161231-49de-406a-8230-4260f0cbe3d0",
@@ -408,7 +408,7 @@
   },
   "ledger_b34": "docs/l9.5/mainline-40-rounds-2026-12-31-b34.md",
   "b35": {
-    "state": "ACTIVE 30/40 by b29-takeover; R30 b834 sum of tau(n) times big Omega(n); tests 2777; miscompile 851/851; probes 590 dirs/5310; matrix r905",
+    "state": "ACTIVE 30/40 by b29-takeover; R30 b834 sum of tau(n) times big Omega(n); tests 2777; miscompile 851/851; probes 590 dirs/5310; matrix r905; R30 full checkpoint 851/851",
     "rounds_done": 30,
     "rounds_total": 40,
     "owner": "b29-takeover"
