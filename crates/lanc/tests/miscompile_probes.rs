@@ -33778,3 +33778,40 @@ fn b36_r37_coprime_to_12_counts_opt_levels() {
         cases.len()
     );
 }
+
+/// B36-R38（B36 三十八轮；GAP-25/GL-11j 错编译检测体系化（批 882；与 30 互质的 i 计数（i≤N） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b36r38；exit code=返回值低 8 位）：
+/// T1→**2**；T2→**6**；T3→**14**；T4→**26**；T5→**54**；T6→**134**；T7→**10**；T8→**22**；T9→**54**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B36 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b36_r38_coprime_to_30_counts_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b36r38/T1_n_10.man", 2),
+        ("b36r38/T2_n_20.man", 6),
+        ("b36r38/T3_n_50.man", 14),
+        ("b36r38/T4_n_100.man", 26),
+        ("b36r38/T5_n_200.man", 54),
+        ("b36r38/T6_n_500.man", 134),
+        ("b36r38/T7_n_1000.man", 10),
+        ("b36r38/T8_n_2000.man", 22),
+        ("b36r38/T9_n_5000.man", 54),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：与 30 互质的 i 计数（i≤N）运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B36_BATCH882_COPRIME_TO_30_COUNTS cases={} opt_levels=4",
+        cases.len()
+    );
+}
