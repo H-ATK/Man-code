@@ -34333,3 +34333,40 @@ fn b37_r12_palindromic_reversal_product_counts_opt_levels() {
         cases.len()
     );
 }
+
+/// B37-R13（B37 十三轮；GAP-25/GL-11j 错编译检测体系化（批 897；Harshad 数计数（≤N） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b37r13；exit code=返回值低 8 位）：
+/// T1→**10**；T2→**13**；T3→**23**；T4→**33**；T5→**59**；T6→**128**；T7→**213**；T8→**144**；T9→**131**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B37 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b37_r13_harshad_number_counts_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b37r13/T1_n_10.man", 10),
+        ("b37r13/T2_n_20.man", 13),
+        ("b37r13/T3_n_50.man", 23),
+        ("b37r13/T4_n_100.man", 33),
+        ("b37r13/T5_n_200.man", 59),
+        ("b37r13/T6_n_500.man", 128),
+        ("b37r13/T7_n_1000.man", 213),
+        ("b37r13/T8_n_2000.man", 144),
+        ("b37r13/T9_n_5000.man", 131),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Harshad 数计数（≤N）运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B37_BATCH897_HARSHAD_NUMBER_COUNTS cases={} opt_levels=4",
+        cases.len()
+    );
+}
