@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-31T22:28:00+08:00",
+  "updated_at": "2026-12-31T22:35:00+08:00",
   "tests": 2707,
   "commit": "B33-R40（GL-11j 批 764 Collatz 步数最大值（n≤N） 4 O；miscompile 781/781；tests 2707；B33 40/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -226,7 +226,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R"
   },
-  "state": "▶ B33 40/40（R40 Collatz 步数最大值（n≤N））；tests 2707；miscompile 781/781；探针 520/4680；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/40；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B33 40/40（R40 Collatz 步数最大值）；tests 2707；miscompile 781/781；探针 520/4680；clean 0/40；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "active": true,
     "id": "schedule-af161231-49de-406a-8230-4260f0cbe3d0",
@@ -394,10 +394,11 @@
   },
   "ledger_b32": "docs/l9.5/mainline-40-rounds-2026-12-31-b32.md",
   "b33": {
-    "state": "ACTIVE 40/40 by b29-takeover; R40 b764 maximum Collatz stopping time up to N; tests 2707; miscompile 781/781; probes 520 dirs/4680; matrix r835",
+    "state": "CLOSED 40/40 by b29-takeover; R1-R40; tests 2707; miscompile 781/781; probes 520 dirs/4680; matrix r835; final b33-final-2026-12-31.md",
     "rounds_done": 40,
     "rounds_total": 40,
-    "owner": "b29-takeover"
+    "owner": "b29-takeover",
+    "final": "docs/l9.5/b33-final-2026-12-31.md"
   },
   "ledger_b33": "docs/l9.5/mainline-40-rounds-2026-12-31-b33.md",
   "d485": "User 22:25 设: created relay-check schedule-af161231 00:00-09:00 (19 checks); if writer stopped -> dispatch fresh DSH subagent to continue auto batches to 09:00; no action while active; never wake b25-takeover; schedule was 0 before; no paid; no clean"
