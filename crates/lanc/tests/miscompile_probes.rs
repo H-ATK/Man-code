@@ -25465,3 +25465,40 @@ fn b31_r12_square_digit_product_counts_opt_levels() {
         cases.len()
     );
 }
+
+/// B31-R13（B31 十三轮；GAP-25/GL-11j 错编译检测体系化（批 657；二进制 1 的个数之和 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b31r13；exit code=返回值低 8 位）：
+/// T1→**17**；T2→**42**；T3→**136**；T4→**63**；T5→**223**；T6→**174**；T7→**74**；T8→**118**；T9→**113**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B31 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b31_r13_popcount_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b31r13/T1_n_10.man", 17),
+        ("b31r13/T2_n_20.man", 42),
+        ("b31r13/T3_n_50.man", 136),
+        ("b31r13/T4_n_100.man", 63),
+        ("b31r13/T5_n_200.man", 223),
+        ("b31r13/T6_n_500.man", 174),
+        ("b31r13/T7_n_1000.man", 74),
+        ("b31r13/T8_n_2000.man", 118),
+        ("b31r13/T9_n_5000.man", 113),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：二进制 1 的个数之和运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B31_BATCH657_POPCOUNT_SUMS cases={} opt_levels=4",
+        cases.len()
+    );
+}
