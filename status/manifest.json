@@ -106,10 +106,15 @@
   "design_docs_audit": "D505 finalized; D507 public repos; D508 token-slim (archive+backup; evidence preserved)",
   "token_slim": {
     "date": "2027-01-01",
-    "targets": "AGENTS≤14KB; HANDOFF≤8KB; manifest≤30KB（目标更小）；17/21/KNOWN_PITFALLS/Gate 历史归档；默认只读最小入口",
     "backup": "C:\\Users\\20823\\Desktop\\Man大文件\\token-slim-2027-01-01\\",
     "archive": "docs/l9.5/archive/token-slim-2027-01-01/",
-    "note": "D508: history preserved in archive/19/git; no evidence deleted; no spec downgraded"
+    "main_7_files": "10,214,506 -> 399,418 B (-96.1%)",
+    "main_active_docs": "12,743KB -> 2,614KB (-79.5%)",
+    "editor": "1,599,142 -> 1,116,378 B (-30.2%)",
+    "pure_private": "681,637 -> 493,716 B (-27.6%)",
+    "ui_driver_7_repos": "311,787 -> 218,210 B (-30.0%)",
+    "language_22_chapters": "1,684,103 -> 1,146,700 B (-31.9%)",
+    "note": "history preserved in archive/backup/19/git; no evidence deleted; no spec/Gate change; see docs/l9.5/token-slim-2027-01-01.md"
   },
   "cost_approval_rule": "任何可能计费动作先报用户并获明确同意（D367）；当前无付费"
 }
