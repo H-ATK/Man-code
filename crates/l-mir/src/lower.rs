@@ -541,13 +541,6 @@ fn eval_static_init(
                 args,
             },
         ) if *ty == expected => {
-            // OQ-U-05（v1 边界）：static 初始化里的位域结构体构造尚未支持 → 显式拒绝。
-            if types.struct_has_bitfields(*ty) {
-                return Err((
-                    expr.span,
-                    "static 初始化中的位域结构体构造尚未支持（OQ-U-05 v1 边界：运行期构造/读写已支持）".to_string(),
-                ));
-            }
             let fields: Vec<TyId> = match types.data(*ty) {
                 T::Struct(id) => types
                     .struct_def(*id)
@@ -561,6 +554,11 @@ fn eval_static_init(
             let mut values = Vec::with_capacity(args.len());
             for (a, f) in args.iter().zip(fields.iter()) {
                 values.push(eval_static_init(a, *f, types, consts, fns, statics, ctx)?);
+            }
+            // OQ-U-05（GL-11a 2027-01-01）：位域结构体按物理存储单元打包（与运行期构造/LLVM 布局一致）。
+            if types.struct_has_bitfields(*ty) {
+                return const_bitfield_pack(types, *ty, &values)
+                    .ok_or_else(|| (expr.span, "位域结构体常量打包失败".to_string()));
             }
             Ok(GlobalInit::Aggregate(values))
         }
@@ -720,14 +718,6 @@ fn eval_const_expr(
             callee: HirCallee::Struct(ty),
             args,
         } => {
-            // OQ-U-05（v1 边界）：const/static/const fn 里的位域结构体构造尚未支持 → 显式拒绝，
-            // 不静默按逻辑字段产出与布局不符的常量（运行期构造/读写已支持）。
-            if types.struct_has_bitfields(*ty) {
-                return Err((
-                    expr.span,
-                    "const/static/const fn 中的位域结构体构造尚未支持（OQ-U-05 v1 边界：运行期构造/读写已支持；常量初始化请改用普通字段或运行期局部）".to_string(),
-                ));
-            }
             let fields: Vec<TyId> = match types.data(*ty) {
                 TyData::Struct(id) => types
                     .struct_def(*id)
@@ -741,6 +731,11 @@ fn eval_const_expr(
             let mut values = Vec::with_capacity(args.len());
             for (a, f) in args.iter().zip(fields.iter()) {
                 values.push(eval_const_expr(a, *f, types, consts, fns, ctx)?);
+            }
+            // OQ-U-05（GL-11a 2027-01-01）：位域结构体按物理存储单元打包（逻辑字段 → 存储单元整型）。
+            if types.struct_has_bitfields(*ty) {
+                return const_bitfield_pack(types, *ty, &values)
+                    .ok_or_else(|| (expr.span, "位域结构体常量打包失败".to_string()));
             }
             Ok(GlobalInit::Aggregate(values))
         }
@@ -1152,18 +1147,78 @@ fn eval_const_field(
             ));
         }
     };
+    // OQ-U-05（GL-11a 2027-01-01）：位域结构体常量为**物理成员**（普通字段 + 存储单元整型）；
+    // 这里把逻辑字段下标映射到物理成员下标，位域字段从存储单元取 `(unit >> bit_offset) & mask`。
+    let bitfield = types.bit_field(base_ty, idx);
+    let phys = match types.data(base_ty) {
+        TyData::Struct(id) => types.struct_def(*id).and_then(|def| {
+            if !def.bit_fields.iter().any(|b| b.is_some()) {
+                return Some(idx);
+            }
+            let mut phys = 0usize;
+            let mut i = 0usize;
+            while i < def.fields.len() {
+                if let Some(pos) = def.bit_fields.get(i).copied().flatten() {
+                    let mut j = i;
+                    while j < def.fields.len() {
+                        let Some(p) = def.bit_fields.get(j).copied().flatten() else {
+                            break;
+                        };
+                        if p.unit_offset != pos.unit_offset {
+                            break;
+                        }
+                        if j == idx {
+                            return Some(phys);
+                        }
+                        j += 1;
+                    }
+                    phys += 1;
+                    i = j;
+                } else {
+                    if i == idx {
+                        return Some(phys);
+                    }
+                    phys += 1;
+                    i += 1;
+                }
+            }
+            None
+        }),
+        _ => None,
+    };
+    let Some(phys) = phys else {
+        return Err((
+            base.span,
+            format!("const fn 结构体字段 `{name}` 无法定位（位域物理成员映射失败）"),
+        ));
+    };
     let v = eval_const_expr(base, base_ty, types, consts, fns, ctx)?;
     match v {
         GlobalInit::Zero => Ok(const_zero_value(types, field_ty)),
-        GlobalInit::Aggregate(items) => items.get(idx).cloned().ok_or_else(|| {
-            (
-                base.span,
-                format!(
-                    "const fn 结构体字段 `{name}` 缺失（聚合只有 {} 项）",
-                    items.len()
-                ),
-            )
-        }),
+        GlobalInit::Aggregate(items) => {
+            if let Some(pos) = bitfield {
+                let raw = items
+                    .get(phys)
+                    .and_then(const_int_value)
+                    .ok_or_else(|| (base.span, format!("const fn 位域 `{name}` 的存储单元缺失")))?;
+                let mask = if pos.width >= 64 {
+                    u64::MAX
+                } else {
+                    (1u64 << pos.width) - 1
+                };
+                let value = (raw >> pos.bit_offset) & mask;
+                return Ok(GlobalInit::Int(value));
+            }
+            items.get(phys).cloned().ok_or_else(|| {
+                (
+                    base.span,
+                    format!(
+                        "const fn 结构体字段 `{name}` 缺失（聚合只有 {} 项）",
+                        items.len()
+                    ),
+                )
+            })
+        }
         _ => Err((
             base.span,
             format!("const fn 字段基不是结构体常量（字段 `{name}`）"),
@@ -1927,6 +1982,54 @@ fn const_zero_value(types: &TypeTable, ty: TyId) -> GlobalInit {
         // 聚合/指针/原子/枚举/结构体：零值仍用 `Zero`（整值零初始化），需要元素时再递归展开。
         _ => GlobalInit::Zero,
     }
+}
+
+/// OQ-U-05（GL-11a 2027-01-01）：把位域结构体的**逻辑字段常量值**打包为物理成员聚合
+/// （普通字段原样 + 每个位域存储单元一个整型：同单元连续位域按 LSB 位序 OR 合并，宽度掩码截断）。
+/// 与运行期 `lower_bitfield_ctor`/`bitfield_contribution` 语义一致；非位域结构体/坏定义返回 `None`。
+fn const_bitfield_pack(types: &TypeTable, ty: TyId, values: &[GlobalInit]) -> Option<GlobalInit> {
+    let TyData::Struct(id) = types.data(ty) else {
+        return None;
+    };
+    let def = types.struct_def(*id)?;
+    if def.fields.len() != values.len() || !def.bit_fields.iter().any(|b| b.is_some()) {
+        return None;
+    }
+    let mut items: Vec<GlobalInit> = Vec::new();
+    let mut i = 0usize;
+    while i < def.fields.len() {
+        if let Some(pos) = def.bit_fields.get(i).copied().flatten() {
+            let unit_mask = if pos.unit_bits >= 64 {
+                u64::MAX
+            } else {
+                (1u64 << pos.unit_bits) - 1
+            };
+            let mut acc = 0u64;
+            let mut j = i;
+            while j < def.fields.len() {
+                let Some(p) = def.bit_fields.get(j).copied().flatten() else {
+                    break;
+                };
+                if p.unit_offset != pos.unit_offset {
+                    break;
+                }
+                let raw = const_int_value(&values[j]).unwrap_or(0);
+                let fmask = if p.width >= 64 {
+                    u64::MAX
+                } else {
+                    (1u64 << p.width) - 1
+                };
+                acc |= ((raw & fmask) << p.bit_offset) & unit_mask;
+                j += 1;
+            }
+            items.push(GlobalInit::Int(acc & unit_mask));
+            i = j;
+        } else {
+            items.push(values[i].clone());
+            i += 1;
+        }
+    }
+    Some(GlobalInit::Aggregate(items))
 }
 
 /// GL-11a 主线 R1：整数比较（`==`/`!=` 按位宽截断；`<` 等按有符号/无符号）。
@@ -3550,13 +3653,18 @@ impl<'a> FnBuilder<'a> {
                 Some(self.aggregate(ty, fields))
             }
             TyData::Struct(id) => {
-                let field_tys: Vec<TyId> = self
-                    .types
-                    .struct_def(id)?
-                    .fields
-                    .iter()
-                    .map(|f| f.ty)
-                    .collect();
+                // OQ-U-05（GL-11a 2027-01-01）：位域结构体常量物化为**物理成员**聚合（普通字段 + 存储单元整型），
+                // 与运行期构造 / LLVM 物理布局一致；非位域结构体仍按逻辑字段。
+                let field_tys: Vec<TyId> = match self.types.struct_physical_members(ty) {
+                    Some(members) => members.into_iter().map(|(t, _)| t).collect(),
+                    None => self
+                        .types
+                        .struct_def(id)?
+                        .fields
+                        .iter()
+                        .map(|f| f.ty)
+                        .collect(),
+                };
                 let mut fields = Vec::new();
                 if matches!(init, GlobalInit::Zero) {
                     for f in &field_tys {

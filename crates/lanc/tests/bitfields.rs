@@ -9,8 +9,10 @@
 //! - S5：泛型 struct 位域（含 const 泛型参数作位宽 `N`/`8 - N` 与泛型 impl 方法）、`#[repr(packed)]`、
 //!   `#[repr(align(N))]`、u64 宽位域、`Volatile`/`Mmio`/`Cap<Mmio>` 含位域 T 显式拒绝。
 //!
-//! 仍未做（v1 显式拒绝；见计划 S5/S6）：`const`/`static`/`const fn` 中位域结构体构造与读取
-//! **显式 `E-UNSUPPORTED`**；`Volatile<T>`/`Mmio<T>`/`Cap<Mmio<T>>` 含位域 T 显式拒绝；
+//! - S6（2027-01-01）：`const`/`static`/`const fn` 位域结构体构造与读取（常量求值按物理存储单元
+//!   打包：逻辑字段 → 存储单元整型；全局初值/常量聚合按物理成员落位；`const fn` 内字段赋值仍不支持）。
+//!
+//! 仍未做（v1 显式拒绝）：`Volatile<T>`/`Mmio<T>`/`Cap<Mmio<T>>` 含位域 T 显式拒绝；
 //! volatile/MMIO 位域 RMW、C 位域布局交叉验证、真实 MMIO 驱动回归未做。GAP-28/GL-11a 仍开（不写收口）。
 use std::path::PathBuf;
 use std::process::Command;
@@ -493,41 +495,141 @@ fn bitfield_rmw_on_uninitialized_struct_is_rejected() {
     );
 }
 
-/// S4 边界：`const`/`static` 初始化里的位域结构体构造 v1 显式 `E-UNSUPPORTED`（不静默错布局）。
+/// S6（GL-11a 2027-01-01）：`const`/`static`/`const fn` 位域结构体构造与读取——常量打包为物理存储单元；
+/// 涵盖多单元/普通字段混合、数组/枚举载荷、packed 宽位域、static mut 写回、截断语义；
+/// `const fn` 内字段赋值仍不支持（v1 边界，仍显式报错）。
 #[test]
-fn bitfield_const_and_static_init_are_explicitly_unsupported() {
-    prepare("const");
-    let home = target_home("const");
-    let ctext = prog(
+fn bitfield_const_static_and_const_fn_construction_and_reads() {
+    prepare("const6");
+    let home = target_home("const6");
+    let text = prog(
         &[r#"struct Reg {
     a: u8 : 3,
     b: u8 : 5,
 }
-const C: Reg = Reg(1u8, 2u8)"#],
-        "    return 0i64",
-    );
-    let src = source("const", "bitfield_const.man", &ctext);
-    let (c, _, err) = run_env(&home, &["--check", src.to_str().expect("utf8")]);
-    assert_eq!(c, Some(1), "const 位域构造应显式拒绝：{err}");
-    assert!(
-        err.contains("E-UNSUPPORTED") && err.contains("位域") && err.contains("尚未支持"),
-        "诊断应说明 v1 边界：{err}"
-    );
 
-    let stext = prog(
+struct Mix {
+    a: u8 : 3,
+    b: u8 : 2,
+    pad: i64,
+    c: u16 : 9,
+    d: u16 : 7,
+}
+
+#[repr(packed)]
+struct Wide {
+    a: u64 : 33,
+    b: u64 : 31,
+}
+
+enum E {
+    A,
+    B(Reg),
+}
+
+const C: Reg = Reg(1u8, 2u8)
+const T: Reg = Reg(9u8, 33u8)
+static S: Reg = Reg(3u8, 4u8)
+static mut W: Reg = Reg(1u8, 2u8)
+const M: Mix = Mix(5u8, 2u8, -7i64, 300u16, 100u16)
+static SM: Mix = Mix(1u8, 3u8, 42i64, 7u16, 127u16)
+const ARR: [Reg; 2] = [Reg(1u8, 2u8), Reg(3u8, 4u8)]
+const EV: E = E::B(Reg(1u8, 2u8))
+const WIDE: Wide = Wide(4294967297u64, 2147483647u64)
+
+const fn make(x: u8, y: u8) Reg {
+    return Reg(x, y)
+}
+
+const fn get_a(r: Reg) u8 {
+    return r.a
+}
+
+const fn sum(r: Reg) u8 {
+    return r.a + r.b
+}
+
+const fn arr_a() u8 {
+    return ARR[1].a
+}
+
+const FN: Reg = make(2u8, 3u8)
+const FA: u8 = get_a(FN)
+const FS: u8 = sum(FN)
+const AA: u8 = arr_a()"#],
+        r#"    print("C=@{C.a},@{C.b}\n")
+    print("T=@{T.a},@{T.b}\n")
+    unsafe { print("S=@{(*S).a},@{(*S).b}\n") }
+    unsafe {
+        (*W).a = 7u8
+        (*W).b = 9u8
+        print("W=@{(*W).a},@{(*W).b}\n")
+    }
+    print("M=@{M.a},@{M.b},@{M.pad},@{M.c},@{M.d}\n")
+    unsafe { print("SM=@{(*SM).a},@{(*SM).b},@{(*SM).pad},@{(*SM).c},@{(*SM).d}\n") }
+    print("ARR=@{ARR[0].a},@{ARR[0].b},@{ARR[1].a},@{ARR[1].b}\n")
+    print("WIDE=@{WIDE.a},@{WIDE.b}\n")
+    let x: E = EV
+    let r: Reg = match x {
+        E::A => Reg(0u8, 0u8),
+        E::B(v) => v,
+    }
+    print("EV=@{r.a},@{r.b}\n")
+    if FA != 2u8 { return 1i64 }
+    if FS != 5u8 { return 2i64 }
+    if AA != 3u8 { return 3i64 }
+    let rt: Reg = make(4u8, 5u8)
+    if rt.a != 4u8 { return 4i64 }
+    if rt.b != 5u8 { return 5i64 }
+    let rc: Reg = C
+    if rc.a != 1u8 { return 6i64 }
+    if rc.b != 2u8 { return 7i64 }
+    return 0i64"#,
+    );
+    let src = source("const6", "bitfield_const6.man", &text);
+    let (c, out, err) = run_env(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        c,
+        Some(0),
+        "S6 位域常量程序应运行返回 0：stdout={out} stderr={err}"
+    );
+    let norm = out.replace("\r\n", "\n");
+    for want in [
+        "C=1,2",
+        "T=1,1",
+        "S=3,4",
+        "W=7,9",
+        "M=5,2,-7,300,100",
+        "SM=1,3,42,7,127",
+        "ARR=1,2,3,4",
+        "WIDE=4294967297,2147483647",
+        "EV=1,2",
+    ] {
+        assert!(norm.contains(want), "S6 输出应含 `{want}`：{norm}");
+    }
+
+    // 边界：const fn 内字段赋值仍不支持（v1 边界，显式报错）。
+    let bad = prog(
         &[r#"struct Reg {
     a: u8 : 3,
     b: u8 : 5,
 }
-static R: Reg = Reg(1u8, 2u8)"#],
+
+const fn set_a() Reg {
+    let mut r: Reg = Reg(1u8, 2u8)
+    r.a = 1u8
+    return r
+}
+
+const R2: Reg = set_a()"#],
         "    return 0i64",
     );
-    let src = source("const", "bitfield_static.man", &stext);
+    let src = source("const6", "bitfield_const_fn_assign.man", &bad);
     let (c, _, err) = run_env(&home, &["--check", src.to_str().expect("utf8")]);
-    assert_eq!(c, Some(1), "static 位域构造应显式拒绝：{err}");
+    assert_eq!(c, Some(1), "const fn 位域字段赋值应仍显式拒绝：{err}");
     assert!(
-        err.contains("E-UNSUPPORTED") && err.contains("位域") && err.contains("尚未支持"),
-        "诊断应说明 v1 边界：{err}"
+        err.contains("const fn 暂不支持给字段"),
+        "诊断应说明 const fn 字段赋值边界：{err}"
     );
 }
 

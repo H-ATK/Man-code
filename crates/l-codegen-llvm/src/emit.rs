@@ -11411,7 +11411,10 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                     Some(variant) => types
                         .enum_payload_field_offset(agg_ty, variant, i - 1)
                         .unwrap_or(0),
-                    None => types.field_offset(agg_ty, i).unwrap_or(0),
+                    None => match types.struct_physical_members(agg_ty) {
+                        Some(members) => members.get(i).map(|(_, off)| *off).unwrap_or(0),
+                        None => types.field_offset(agg_ty, i).unwrap_or(0),
+                    },
                 };
                 let addr = ctx.tmp();
                 ctx.out.push_str(&format!(
@@ -11832,18 +11835,33 @@ fn global_init_text(
                 let Some(def) = types.struct_def(*id) else {
                     return "zeroinitializer".to_string();
                 };
-                let parts: Vec<String> = def
-                    .fields
-                    .iter()
-                    .zip(items.iter())
-                    .map(|(f, item)| {
-                        format!(
-                            "{} {}",
-                            llvm_ty(types, f.ty),
-                            global_init_text(types, f.ty, item, strings, fns)
-                        )
-                    })
-                    .collect();
+                // OQ-U-05（GL-11a 2027-01-01）：位域结构体按物理成员（普通字段 + 存储单元整型）发射；
+                // 常量项已由 `const_bitfield_pack` 打包为物理顺序。非位域结构体仍按逻辑字段。
+                let parts: Vec<String> = if let Some(members) = types.struct_physical_members(ty) {
+                    members
+                        .iter()
+                        .zip(items.iter())
+                        .map(|((mt, _), item)| {
+                            format!(
+                                "{} {}",
+                                llvm_ty(types, *mt),
+                                global_init_text(types, *mt, item, strings, fns)
+                            )
+                        })
+                        .collect()
+                } else {
+                    def.fields
+                        .iter()
+                        .zip(items.iter())
+                        .map(|(f, item)| {
+                            format!(
+                                "{} {}",
+                                llvm_ty(types, f.ty),
+                                global_init_text(types, f.ty, item, strings, fns)
+                            )
+                        })
+                        .collect()
+                };
                 if def.packed {
                     format!("<{{ {} }}>", parts.join(", "))
                 } else {
@@ -11964,7 +11982,12 @@ fn init_const_bytes(
                 }
             }
             TyData::Struct(id) => {
-                if let Some(def) = types.struct_def(*id) {
+                if let Some(members) = types.struct_physical_members(ty) {
+                    // OQ-U-05（GL-11a 2027-01-01）：位域结构体按物理成员字节偏移落盘。
+                    for (item, (mt, moff)) in items.iter().zip(members.iter()) {
+                        init_const_bytes(types, *mt, item, off + *moff as usize, buf);
+                    }
+                } else if let Some(def) = types.struct_def(*id) {
                     for (i, (item, f)) in items.iter().zip(def.fields.iter()).enumerate() {
                         if let Some(fo) = types.field_offset(ty, i) {
                             init_const_bytes(types, f.ty, item, off + fo as usize, buf);

@@ -1663,6 +1663,36 @@ impl TypeTable {
             .unwrap_or(false)
     }
 
+    /// OQ-U-05（GL-11a）：含位域结构体的**物理成员**（按 LLVM 表示顺序：普通字段 + 每个位域存储单元
+    /// 一个整型），返回 `(成员类型, 字节偏移)`。非位域结构体/非结构体返回 `None`。
+    /// 常量聚合（`GlobalInit::Aggregate`）、全局初值与 `Rvalue::Aggregate` 按此列表消费物理项。
+    pub fn struct_physical_members(&self, ty: TyId) -> Option<Vec<(TyId, u64)>> {
+        let TyData::Struct(id) = self.data(ty) else {
+            return None;
+        };
+        let def = self.struct_def(*id)?;
+        if !def.bit_fields.iter().any(|b| b.is_some()) {
+            return None;
+        }
+        let mut out = Vec::new();
+        let mut last_unit: Option<u64> = None;
+        for (i, f) in def.fields.iter().enumerate() {
+            match def.bit_fields.get(i).copied().flatten() {
+                Some(pos) => {
+                    if last_unit != Some(pos.unit_offset) {
+                        out.push((f.ty, pos.unit_offset));
+                        last_unit = Some(pos.unit_offset);
+                    }
+                }
+                None => {
+                    last_unit = None;
+                    out.push((f.ty, self.field_offset(ty, i)?));
+                }
+            }
+        }
+        Some(out)
+    }
+
     /// OQ-U-05：类型按值是否含位域（结构体字段/数组/元组/包装递归；深度保护）。
     /// 用于 `Volatile<T>`/`Mmio<T>` 等 v1 显式边界判定。
     pub fn type_contains_bitfields(&self, ty: TyId) -> bool {
