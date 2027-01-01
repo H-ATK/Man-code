@@ -174,6 +174,8 @@ pub struct VariantDecl {
 pub struct FieldDecl {
     pub name: String,
     pub ty: Type,
+    /// OQ-U-05：位域宽度（`field: u8 : 3`）；`None` = 普通字段。v1 语法/校验先落，语义见 06/19。
+    pub bit_width: Option<Expr>,
     pub span: Span,
 }
 

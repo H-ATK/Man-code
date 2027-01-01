@@ -94,7 +94,11 @@ fn dump_item(out: &mut String, item: &Item, level: usize) {
                 let _ = writeln!(out, "struct {}", s.name);
                 for field in &s.fields {
                     indent(out, level + 1);
-                    let _ = writeln!(out, "{}: {}", field.name, ty(&field.ty));
+                    let bw = match &field.bit_width {
+                        Some(w) => format!(" : {}", expr(w)),
+                        None => String::new(),
+                    };
+                    let _ = writeln!(out, "{}: {}{}", field.name, ty(&field.ty), bw);
                 }
             }
         }

@@ -1476,6 +1476,7 @@ impl<'a> Mono<'a> {
                 .map(|f| ast::FieldDecl {
                     name: f.name.clone(),
                     ty: self.ty(&f.ty, map),
+                    bit_width: f.bit_width.clone(),
                     span: f.span,
                 })
                 .collect(),
@@ -1645,6 +1646,7 @@ impl<'a> Mono<'a> {
                     .map(|f| ast::FieldDecl {
                         name: f.name.clone(),
                         ty: self.ty(&f.ty, &map),
+                        bit_width: f.bit_width.clone(),
                         span: f.span,
                     })
                     .collect();

@@ -2908,6 +2908,23 @@ impl Resolver<'_> {
     }
 
     fn fill_struct_decl(&mut self, s: &ast::StructDecl) {
+        // OQ-U-05（位域）：v1 仅落地语法/宽度校验；布局/读写/借用禁令在语义切片实现。
+        // 这里显式报未实现，避免把位域静默当普通字段（不埋 P0）。
+        for f in &s.fields {
+            if f.bit_width.is_some() {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        f.span,
+                        format!(
+                            "位域字段 `{}.{}` 的语义尚未实现（OQ-U-05 语义切片：布局/LSB 打包/掩码读写/禁借用）",
+                            s.name, f.name
+                        ),
+                    )
+                    .with_help("语法 `field: u8 : N` 已被解析并校验；在语义切片落地前请改用普通字段或手工掩码"),
+                );
+            }
+        }
         let Some(&id) = self.type_names.get(&s.name) else {
             return;
         };

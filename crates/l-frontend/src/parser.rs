@@ -453,6 +453,7 @@ impl Parser {
                 fields.push(FieldDecl {
                     name: idx.to_string(),
                     ty,
+                    bit_width: None,
                     span,
                 });
                 idx += 1;
@@ -482,10 +483,74 @@ impl Parser {
                 };
                 self.expect(&TokenKind::Colon, "`:`");
                 let ty = self.parse_type();
+                // OQ-U-05：位域字段 `name: u8 : N`（显式基类型 + 位宽；v1 仅无符号整数基类型）
+                let mut bit_width = None;
+                if self.eat(&TokenKind::Colon) {
+                    let w = self.parse_const_arg_expr();
+                    match &ty {
+                        Type::Scalar(sk)
+                            if matches!(
+                                sk,
+                                ScalarTy::U8 | ScalarTy::U16 | ScalarTy::U32 | ScalarTy::U64
+                            ) =>
+                        {
+                            let bits = match sk {
+                                ScalarTy::U8 => 8u64,
+                                ScalarTy::U16 => 16,
+                                ScalarTy::U32 => 32,
+                                _ => 64,
+                            };
+                            match &w {
+                                Expr::Int { value, .. } => {
+                                    if *value == 0 || *value > bits {
+                                        self.diags.push(
+                                            Diagnostic::error(
+                                                codes::UNSUPPORTED,
+                                                w.span(),
+                                                format!(
+                                                    "位域 `{fname}` 的宽度 `{value}` 必须在 1..={bits}（基类型 `{}`）",
+                                                    sk.as_str()
+                                                ),
+                                            )
+                                            .with_help("位宽为 0 或超过基类型位宽都不合法；OQ-U-05 v1 只支持 u8/u16/u32/u64 基类型"),
+                                        );
+                                    }
+                                }
+                                Expr::Unary { op: UnOp::Neg, .. } => {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::UNSUPPORTED,
+                                            w.span(),
+                                            format!(
+                                                "位域 `{fname}` 的宽度必须是非负整数（1..={bits}）"
+                                            ),
+                                        )
+                                        .with_help("位宽为 0 或负数不合法"),
+                                    );
+                                }
+                                _ => {}
+                            }
+                        }
+                        _ => {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    fstart.merge(self.prev_span()),
+                                    format!(
+                                        "位域 `{fname}` 的基类型必须是无符号整数 `u8`/`u16`/`u32`/`u64`"
+                                    ),
+                                )
+                                .with_help("写成 `field: u8 : 3`；有符号/浮点/引用/结构体等基类型不支持"),
+                            );
+                        }
+                    }
+                    bit_width = Some(w);
+                }
                 let span = fstart.merge(self.prev_span());
                 fields.push(FieldDecl {
                     name: fname,
                     ty,
+                    bit_width,
                     span,
                 });
 
