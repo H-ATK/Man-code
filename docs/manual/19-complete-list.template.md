@@ -12,10 +12,10 @@
 | 属性 | `crates/l-hir/src/resolve.rs::KNOWN_ATTRS`/`UNSUPPORTED_ATTRS` | 18 §5 属性总表索引 | `scripts/contract-attrs.ps1` |
 | 内建名 BI-01..32 | `设计文档/03` §5（BI 表） | 18 §7 BI-INDEX 生成块（原样抽取） | `scripts/contract-bi.ps1`（单源/漂移/分类） |
 | 工具命令 | `lanc --help` + `crates/lanc/src/main.rs` | 18 §8.1/§8.2 表 | `scripts/contract-cli.ps1` |
-| 诊断码 103 | `crates/l-frontend/src/diag.rs::codes::ALL` | 18 §3.0 生成表；脚本再把 `codes::ALL` 与表逐码双向对照 | `scripts/gen-diag-list.ps1` + `contract-all.ps1` diagnostics |
+| 诊断码 104 | `crates/l-frontend/src/diag.rs::codes::ALL` | 18 §3.0 生成表；脚本再把 `codes::ALL` 与表逐码双向对照 | `scripts/gen-diag-list.ps1` + `contract-all.ps1` diagnostics |
 | 概念/术语 | 教程 00 附录 D（概念索引）/附录 G（术语表） | 附录 D 表原样抽取；术语表见教程附录 G | 教程片段不变量（`manual-fragments-check.ps1`） |
 
-> 本页只做“可核对索引”：关键字/属性/BI/CLI/诊断码的**数量/名称/顺序/状态**以源与设计 18 为准；触发规则与完整语义看 18 章与各规范章。脚本在每次生成/校验时核对：关键字 27、属性表 30 行（`KNOWN_ATTRS` 27 + `UNSUPPORTED_ATTRS` 字面量 11）、BI 32 条、诊断码 103 且与 `codes::ALL` 集合一致；任何不符直接失败（不写半份清单）。
+> 本页只做“可核对索引”：关键字/属性/BI/CLI/诊断码的**数量/名称/顺序/状态**以源与设计 18 为准；触发规则与完整语义看 18 章与各规范章。脚本在每次生成/校验时核对：关键字 27、属性表 30 行（`KNOWN_ATTRS` 27 + `UNSUPPORTED_ATTRS` 字面量 11）、BI 32 条、诊断码 104 且与 `codes::ALL` 集合一致；任何不符直接失败（不写半份清单）。
 
 ## 1. 27 关键字（1.0 = 27；源码 `KEYWORDS` 顺序）
 
@@ -53,7 +53,7 @@
 
 > 说明：`--diag-format human|json` 默认 human；`--overflow-checks=on|off` 默认所有 `-O` 级别检查溢出（D70）；未知 flag 报错 exit 2；`--param-attrs=on|off` 默认 off（GAP-02 实验性）；`lanc test --help` 给测试选项（`--list`/`--filter`/`--exact`/`--jobs`/`--timeout`/`--retry`/`--shuffle`/`--fail-fast`）。退出码与诊断格式细节见 18 §8.4；以当前 `lanc --help` 为准。
 
-## 5. 诊断码（103；源码 `crates/l-frontend/src/diag.rs::codes::ALL`）
+## 5. 诊断码（104；源码 `crates/l-frontend/src/diag.rs::codes::ALL`）
 
 ### 5.1 分类计数（按码前缀）
 
@@ -63,7 +63,7 @@
 
 {{DIAG_TABLE}}
 
-> 边界：本表是**已注册码** `codes::ALL`；已注册但从未发出（如 `E-ITEM-INTERNAL`）、已使用但未注册（工具/审计级）、建议/规划码，见 18 §4（含 18 §4.1–§4.4 的逐项说明）。`contract-all` 2027-01-01 只读复核：`103 codes, 27 extras, 0 missing`。新增码（如 `E-MONO-BUDGET`）由源码 + `gen-diag-list.ps1` + 18 §3.0 同步；本页不追加第二份码表。
+> 边界：本表是**已注册码** `codes::ALL`；已注册但从未发出（如 `E-ITEM-INTERNAL`）、已使用但未注册（工具/审计级）、建议/规划码，见 18 §4（含 18 §4.1–§4.4 的逐项说明）。`contract-all` 2027-01-01 只读复核：`104 codes, 27 extras, 0 missing`。新增码（如 `E-MONO-BUDGET`）由源码 + `gen-diag-list.ps1` + 18 §3.0 同步；本页不追加第二份码表。
 
 ## 6. 概念索引（教程附录 D）与术语表
 

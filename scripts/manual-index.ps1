@@ -14,7 +14,7 @@
 #
 # Never edits 03/18/source/tutorial. Only -Sync writes the two GL-05 generated files.
 # Counts enforced: 27 keywords; 30 attr rows (KNOWN_ATTRS 27 + UNSUPPORTED_ATTRS literal 11);
-# 32 BI rows; 103 diagnostics with a bidirectional codes::ALL <-> 18 section 3.0 check.
+# 32 BI rows; 104 diagnostics with a bidirectional codes::ALL <-> 18 section 3.0 check.
 # ASCII-safe? This file is saved as UTF-8 with BOM because it contains Chinese file names/text;
 # it is tested with Windows PowerShell 5.1 (powershell -NoProfile -File ...).
 param(
@@ -210,7 +210,7 @@ $cliOptions = ($optLines -join "`n`n")
 $sec30 = Get-Section $doc18 '### 3.0 ' '## 4. '
 $diagLines = Get-TableLines $sec30
 $diagData = Get-DataRows $diagLines
-if ($diagData.Count -ne 103) { Add-Error "diag: 18 section 3.0 table rows $($diagData.Count) != 103" }
+if ($diagData.Count -ne 104) { Add-Error "diag: 18 section 3.0 table rows $($diagData.Count) != 104" }
 
 $diagMap = @{}
 foreach ($x in [regex]::Matches($diag, 'pub const ([A-Z][A-Z0-9_]*): &str = "([^"]+)";')) {
@@ -220,7 +220,7 @@ $allM = [regex]::Match($diag, 'pub const ALL: &\[&str\] = &\[(.*?)\];', [Text.Re
 if (-not $allM.Success) { throw 'cannot locate codes::ALL in diag.rs' }
 $allIds = @()
 foreach ($x in [regex]::Matches($allM.Groups[1].Value, '\b([A-Z][A-Z0-9_]+)\b')) { $allIds += $x.Groups[1].Value }
-if ($allIds.Count -ne 103) { Add-Error "diag: codes::ALL count $($allIds.Count) != 103" }
+if ($allIds.Count -ne 104) { Add-Error "diag: codes::ALL count $($allIds.Count) != 104" }
 $srcCodes = @()
 foreach ($id in $allIds) {
     if (-not $diagMap.ContainsKey($id)) { Add-Error "diag: codes::ALL identifier '$id' has no const string"; continue }

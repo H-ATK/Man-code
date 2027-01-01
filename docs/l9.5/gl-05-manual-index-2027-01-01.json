@@ -1,18 +1,18 @@
 {
     "kind":  "man-complete-list-evidence/1",
-    "generated_at":  "2027-01-01 14:02:56 +08:00",
+    "generated_at":  "2027-01-01 14:08:11 +08:00",
     "generator":  "scripts/manual-index.ps1 -Sync",
-    "source_commit":  "db5f56283",
+    "source_commit":  "840744887",
     "output":  "docs\\manual\\19-complete-list.md",
-    "md_len":  19053,
-    "md_sha256":  "f525e08b1063caa8e0d044eb20234f2ec47eed19f41cc25543b3d90a7c466a33",
+    "md_len":  19196,
+    "md_sha256":  "569c2c15d5e791e45413aad479723f8910f23907ea4ad9beba52f212438e6981",
     "counts":  {
                    "keywords":  27,
                    "attr_rows":  30,
                    "known_attrs":  27,
                    "unsupported_attrs_literal":  11,
                    "bi_rows":  32,
-                   "diagnostics":  103,
+                   "diagnostics":  104,
                    "cli_rows":  19,
                    "concepts":  21
                },
@@ -23,7 +23,7 @@
                         "E-ISR-*":  10,
                         "E-PARSE-*":  7,
                         "W-*":  3,
-                        "E-*（其余）":  55
+                        "E-*（其余）":  56
                     },
     "checks":  {
                    "keywords_appendix_a":  true,

@@ -2,7 +2,7 @@
 
 > 状态：🟡 **生成页（2027-01-01；GL-05 未关闭）**。本页由 `scripts/manual-index.ps1 -Sync` 从设计 18/03、源码表与教程附录提取生成；**不要手改本页**，改模板/源后用脚本重生成；`-CheckOnly` 校验漂移。定位：GL-05 判据 2/5 的“完整清单”入口；**不是规范正文**，权威 = 真实行为/实测 > 规范 > 20/21；**不称 clean / Gate 通过 / 1.0 完成**；不把 ⬜/planned 写成可用。
 >
-> 计数：27 关键字；30 属性行（KNOWN_ATTRS 27 + UNSUPPORTED_ATTRS 字面量 11）；32 BI；103 诊断码；18 §8.1 表 19 行；教程附录 D 21 行
+> 计数：27 关键字；30 属性行（KNOWN_ATTRS 27 + UNSUPPORTED_ATTRS 字面量 11）；32 BI；104 诊断码；18 §8.1 表 19 行；教程附录 D 21 行
 
 ## 0. 来源链与“不手写第二份”
 
@@ -12,10 +12,10 @@
 | 属性 | `crates/l-hir/src/resolve.rs::KNOWN_ATTRS`/`UNSUPPORTED_ATTRS` | 18 §5 属性总表索引 | `scripts/contract-attrs.ps1` |
 | 内建名 BI-01..32 | `设计文档/03` §5（BI 表） | 18 §7 BI-INDEX 生成块（原样抽取） | `scripts/contract-bi.ps1`（单源/漂移/分类） |
 | 工具命令 | `lanc --help` + `crates/lanc/src/main.rs` | 18 §8.1/§8.2 表 | `scripts/contract-cli.ps1` |
-| 诊断码 103 | `crates/l-frontend/src/diag.rs::codes::ALL` | 18 §3.0 生成表；脚本再把 `codes::ALL` 与表逐码双向对照 | `scripts/gen-diag-list.ps1` + `contract-all.ps1` diagnostics |
+| 诊断码 104 | `crates/l-frontend/src/diag.rs::codes::ALL` | 18 §3.0 生成表；脚本再把 `codes::ALL` 与表逐码双向对照 | `scripts/gen-diag-list.ps1` + `contract-all.ps1` diagnostics |
 | 概念/术语 | 教程 00 附录 D（概念索引）/附录 G（术语表） | 附录 D 表原样抽取；术语表见教程附录 G | 教程片段不变量（`manual-fragments-check.ps1`） |
 
-> 本页只做“可核对索引”：关键字/属性/BI/CLI/诊断码的**数量/名称/顺序/状态**以源与设计 18 为准；触发规则与完整语义看 18 章与各规范章。脚本在每次生成/校验时核对：关键字 27、属性表 30 行（`KNOWN_ATTRS` 27 + `UNSUPPORTED_ATTRS` 字面量 11）、BI 32 条、诊断码 103 且与 `codes::ALL` 集合一致；任何不符直接失败（不写半份清单）。
+> 本页只做“可核对索引”：关键字/属性/BI/CLI/诊断码的**数量/名称/顺序/状态**以源与设计 18 为准；触发规则与完整语义看 18 章与各规范章。脚本在每次生成/校验时核对：关键字 27、属性表 30 行（`KNOWN_ATTRS` 27 + `UNSUPPORTED_ATTRS` 字面量 11）、BI 32 条、诊断码 104 且与 `codes::ALL` 集合一致；任何不符直接失败（不写半份清单）。
 
 ## 1. 27 关键字（1.0 = 27；源码 `KEYWORDS` 顺序）
 
@@ -177,7 +177,7 @@
 
 > 说明：`--diag-format human|json` 默认 human；`--overflow-checks=on|off` 默认所有 `-O` 级别检查溢出（D70）；未知 flag 报错 exit 2；`--param-attrs=on|off` 默认 off（GAP-02 实验性）；`lanc test --help` 给测试选项（`--list`/`--filter`/`--exact`/`--jobs`/`--timeout`/`--retry`/`--shuffle`/`--fail-fast`）。退出码与诊断格式细节见 18 §8.4；以当前 `lanc --help` 为准。
 
-## 5. 诊断码（103；源码 `crates/l-frontend/src/diag.rs::codes::ALL`）
+## 5. 诊断码（104；源码 `crates/l-frontend/src/diag.rs::codes::ALL`）
 
 ### 5.1 分类计数（按码前缀）
 
@@ -189,8 +189,8 @@
 | `E-ISR-*` | 中断/ISR | 10 |
 | `E-DOCTOR-*` | 工具自检（doctor） | 11 |
 | `W-*` | 警告 | 3 |
-| `E-*（其余）` | 类型/解析/借用/能力/格式/其他语义 | 55 |
-| **合计** | codes::ALL | **103** |
+| `E-*（其余）` | 类型/解析/借用/能力/格式/其他语义 | 56 |
+| **合计** | codes::ALL | **104** |
 
 ### 5.2 全量（18 §3.0 生成表，原样抽取）
 
@@ -287,20 +287,21 @@
 | 89 | `E-RESOLVE-USE` | `BAD_USE_PATH` |
 | 90 | `E-SHADOW-WITHOUT-OVERRIDE` | `SHADOW_WITHOUT_OVERRIDE` |
 | 91 | `E-STATIC-NOT-SYNC` | `STATIC_NOT_SYNC` |
-| 92 | `E-TRAIT-METHOD-MISSING` | `TRAIT_METHOD_MISSING` |
-| 93 | `E-TYPE-MISMATCH` | `TYPE_MISMATCH` |
-| 94 | `E-TYPE-UNKNOWN` | `UNKNOWN_TYPE` |
-| 95 | `E-UNINIT-USE` | `UNINIT_USE` |
-| 96 | `E-UNSAFE-REQUIRED` | `UNSAFE_REQUIRED` |
-| 97 | `E-UNSUPPORTED` | `UNSUPPORTED` |
-| 98 | `E-UNUSED-RESULT` | `UNUSED_RESULT` |
-| 99 | `E-USE-AFTER-MOVE` | `USE_AFTER_MOVE` |
-| 100 | `E-VARIANT-UNKNOWN` | `VARIANT_UNKNOWN` |
-| 101 | `W-DEPRECATED` | `DEPRECATED` |
-| 102 | `W-MUST-USE` | `MUST_USE` |
-| 103 | `W-UNUSED-VARIABLE` | `UNUSED_VARIABLE` |
+| 92 | `E-TRAIT-BOUND` | `TRAIT_BOUND` |
+| 93 | `E-TRAIT-METHOD-MISSING` | `TRAIT_METHOD_MISSING` |
+| 94 | `E-TYPE-MISMATCH` | `TYPE_MISMATCH` |
+| 95 | `E-TYPE-UNKNOWN` | `UNKNOWN_TYPE` |
+| 96 | `E-UNINIT-USE` | `UNINIT_USE` |
+| 97 | `E-UNSAFE-REQUIRED` | `UNSAFE_REQUIRED` |
+| 98 | `E-UNSUPPORTED` | `UNSUPPORTED` |
+| 99 | `E-UNUSED-RESULT` | `UNUSED_RESULT` |
+| 100 | `E-USE-AFTER-MOVE` | `USE_AFTER_MOVE` |
+| 101 | `E-VARIANT-UNKNOWN` | `VARIANT_UNKNOWN` |
+| 102 | `W-DEPRECATED` | `DEPRECATED` |
+| 103 | `W-MUST-USE` | `MUST_USE` |
+| 104 | `W-UNUSED-VARIABLE` | `UNUSED_VARIABLE` |
 
-> 边界：本表是**已注册码** `codes::ALL`；已注册但从未发出（如 `E-ITEM-INTERNAL`）、已使用但未注册（工具/审计级）、建议/规划码，见 18 §4（含 18 §4.1–§4.4 的逐项说明）。`contract-all` 2027-01-01 只读复核：`103 codes, 27 extras, 0 missing`。新增码（如 `E-MONO-BUDGET`）由源码 + `gen-diag-list.ps1` + 18 §3.0 同步；本页不追加第二份码表。
+> 边界：本表是**已注册码** `codes::ALL`；已注册但从未发出（如 `E-ITEM-INTERNAL`）、已使用但未注册（工具/审计级）、建议/规划码，见 18 §4（含 18 §4.1–§4.4 的逐项说明）。`contract-all` 2027-01-01 只读复核：`104 codes, 27 extras, 0 missing`。新增码（如 `E-MONO-BUDGET`）由源码 + `gen-diag-list.ps1` + 18 §3.0 同步；本页不追加第二份码表。
 
 ## 6. 概念索引（教程附录 D）与术语表
 
@@ -322,7 +323,7 @@
 | `CriticalSection`/`Shared` | 关中断令牌 + 令牌门控共享 | 9 |
 | `Volatile`/`Mmio` | 设备内存访问，DCE 不得删除 | 9 |
 | C ABI/FFI | `extern "C"`、`repr(C)`、回调；完整 ABI 未完成 | 9/12 |
-| 用户泛型 | `T` 参数化；当前未完成 ⬜ | 8/12 |
+| 用户泛型 | 实施中（GL-04b）：泛型函数/struct/impl 方法/泛型 enum 与约束 Copy/Send/Sync 已可用（S1–S5）；推演式/用户 trait bound/coherence 等未落；是否收口由 Lead 验收 | 8/12 |
 | const 泛型/位域 | const 泛型/位域未完成；基本 const 已可用 | 2/6/12 |
 | 系统服务 std/async | Box/HashMap/线程/TLS/事件循环未全部完成 | 6/10/12 |
 | SMP/内存模型 | 锁/优先级/弱内存/litmus 未全部完成 | 9/12 |
