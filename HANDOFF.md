@@ -1,12 +1,10 @@
 > **▶ 用户 09:50（D494）：“继续。npm已批”**——已唤醒 `b29-takeover` 从 **B38-R11（批 935）** 续；B38 40/40 → B39 R1–R40 → 自动续不停；schedule 0 项；dsh-usage 1.15.10 npm 已上线（gitHead 5637dad）；无付费/不称 clean。
-
-> **⏸ D493（01-01 09:45）：B38-R10 收尾并暂停——checkpoint 951/0（1830s）；`06a9a5aec`；B38 10/40；tests 2877；miscompile 951/951；探针 690/6210；矩阵 r1005；全部 AI inactive；schedule 0；不 R11/B39；不自动恢复；无付费/不称 clean。**
-
-> **⏸ 用户 09:44（D492）：“那就让所有ai本轮结束后先暂停。”** `b29-takeover` 只完成 B38-R10（含 checkpoint）即停；不 R11/B39；不新开 CI/门/任务；不自动恢复；全部 AI 暂停；schedule 0 项；无付费/不称 clean。
+>
+> **🧭 用户 10:42（D495）：问“能否开写 UI/驱动库/开新工作区”；并要求“设计清单先只开发编辑器需要用到的 UI 库”**——**答复：按 D72/Gate 现在仍不能开写**。Gate-L **NOT_PASSED**；Gate 行45：现在→Gate-L **不写编辑器/UI/驱动/Pure 实现（文档/契约/计划可）**。**范围收窄（未来 Gate-E）**：**先只开发编辑器所需的 `Man应用ui库` 子集（U0→U1→U2 + P0 MU-REQ；以 editor-ui-requirements.md 为准）**；纯应用 UI/U5 后置；系统 UI Gate-S 后、嵌入式 UI 与四驱动库（core/common/iso/embedded）全部 **post-Gate-E**；B0 属 Pure S0/M1，Gate-E 前不写。当前只可文档/契约/计划；不建实现工作区、不写代码。**未授权破例；HOLD 仓未动；不影响 b29。**
 
 > **▶ 用户 08:4x（D490）：“那就不用检查了。等他全部跑完无法自动下一轮的情况下再派新的ai接力就行。”** 已删 schedule（0 项）；`b29-takeover` 继续自动续不暂停；仅当它无法自动下一轮/发停点（或用户告知）→ Lead 核终稿后派新 AI 接力；不主动检查；无付费/不称 clean。
 
-> **🌙 用户 22:25（D485）回“设”**：接力检查 schedule `schedule-af161231…`（01-01 00:00–09:00 每 30 分，19 次）；在推不动；停/退完→派新 AI 接棒 40 轮自动续到 09:00；09:00 后不续建；不唤醒 b25-takeover；无付费/不称 clean。
+> **⏸/▶ 历史（D485→D493，已归档）**：D485 接力 schedule（D490 已删、0 项）；D492 用户 09:44 全 AI 本轮后暂停 → D493 R10 收尾暂停；D494 09:50 恢复；详 19。
 
 > **▶ 用户 18:03（D483）：“继续”**——已唤醒 `b29-takeover` 从 **B32-R21（批 705）** 续；B32 40/40 → B33 R1–R40 → 自动续不停；schedule 0 项；无付费/不称 clean。
 
@@ -39,6 +37,7 @@
 - 最新：R27 → `b38-r27-mod-13-power-2-sums-opt-levels-2026-12-31.md`；`miscompile_probes` 968/968；tests 2894；探针 707 目录/6363 `.man`；矩阵 r1022/批 951；evidence 131/2898/6/2892/2894。
 - **checkpoint**：B38 R20 全量 `miscompile_probes` 961 passed / 0 failed（1635.11s）；B38 20/40。
 - **未做**：B38 R28–R40；B39 R1–R40（自动续）；全量门（锁旧）。
+- **UI/驱动范围（D495）**：Gate-L 未过仍不写实现；Gate-E 起只先开发编辑器所需 `Man应用ui库` 子集（U0–U2 + P0 MU-REQ）；纯应用 UI/U5、系统 UI、嵌入式 UI、四驱动库后置（驱动全部 post-Gate-E）；HOLD 仓未动。
 - **B28 收口**：B28 40/40（R1–R40；批 525–564；矩阵 r596–r635）；终稿 `docs/l9.5/b28-final-2026-12-30.md`；R10 551/0、R20 561/0、R30 571/0、R40 581/0 全量 checkpoint 全过；R1–R40 外部主线（D470）。
 - **历史**：B27 40/40 收口 `5022c177`；B26 40/40 收口 `4f5e452c`；B25 40/40 收口 `b7673852`；B24 40/40 收口 `17a52a76`（终稿 `b24-final-2026-12-30.md`）；B23 40/40 `a57d379b`；B22 40/40 `6303063d`；B21 40/40 `a4bbe524`；B20 40/40 `c933bed3`；B19 40/40 `910f778f`；B18 40/40 `4e70c0ec`；B17 40/40 `cfc68bc3`。
 - **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
