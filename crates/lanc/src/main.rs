@@ -15,7 +15,7 @@ use std::process::ExitCode;
 
 use l_codegen_llvm::{emit_module_opts_debug, CodegenOptions};
 use l_frontend::parse;
-use l_hir::{check, resolve, resolve_with_packages, NoLibraries, PackageCtx};
+use l_hir::{check, resolve, resolve_with_platform, NoLibraries, PackageCtx};
 use l_mir::{print_program, verify};
 use l_types::Target;
 
@@ -1308,7 +1308,10 @@ fn run_main() -> ExitCode {
             _ => None,
         })
         .collect();
-    let mut hir = resolve_with_packages(
+    // GL-08 G8-5a：平台能力投影由「有效目标 triple + freestanding/boot」决定（源码不可覆盖；
+    // 24 章 §4.7 R-24.7-b）。当前用于 `use std` 能力门（`has_os=false` → E-PLATFORM-STD-UNAVAILABLE）。
+    let platform = l_types::PlatformSpec::from_triple(&chosen, freestanding || boot_image);
+    let mut hir = resolve_with_platform(
         &program,
         Target {
             freestanding: freestanding || boot_image,
@@ -1317,6 +1320,7 @@ fn run_main() -> ExitCode {
         &lib_index,
         &lib_spans,
         &pkg_ctx,
+        platform,
     );
     phase_mark!("resolve");
     if report_map(&sources, diag_json, &hir.diags) {

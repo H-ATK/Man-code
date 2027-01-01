@@ -1,0 +1,233 @@
+//! GL-08 G8-5a：`PlatformSpec` 能力投影 + `use std` 编译期能力门（24 章 §4.7/§5.2；GAP-20）。
+//!
+//! 规则（有界 v1）：`PlatformSpec` 由「有效目标 triple + `--freestanding`」决定（源码不得覆盖）。
+//! `has_os=false` 的目标（freestanding/裸机、wasm32、thumbv8m、UEFI）`use std[::...]`
+//! → `E-PLATFORM-STD-UNAVAILABLE`。host 目标**不**报这个码：`std` 尚未实现，仍走既有
+//! `E-LIB-NOT-FOUND`（不假称 `std` 已可用）。其余 `E-PLATFORM-NO-*`/`ALLOC-NOT-INJECTED`/
+//! `SPEC-CONFLICT`/`DEP-DIRECTION` 仍为计划码（未注册、未发射；GL-08 未关闭）。
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn lanc() -> &'static str {
+    env!("CARGO_BIN_EXE_lanc")
+}
+
+fn prepare(tag: &str) -> PathBuf {
+    let d = std::env::temp_dir()
+        .join(format!("lanc-platform-{}", std::process::id()))
+        .join(tag);
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).expect("建临时目录");
+    d
+}
+
+fn target_home(tag: &str) -> PathBuf {
+    let home = std::env::temp_dir().join(format!("lanc-platform-home-{tag}"));
+    let _ = std::fs::remove_dir_all(&home);
+    home
+}
+
+const HDR: &str = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
+
+fn run_env(home: &Path, args: &[&str]) -> (Option<i32>, String, String) {
+    let out = Command::new(lanc())
+        .args(args)
+        .env("MAN_HOME", home)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("跑 lanc");
+    (
+        out.status.code(),
+        String::from_utf8_lossy(&out.stdout).to_string(),
+        String::from_utf8_lossy(&out.stderr).to_string(),
+    )
+}
+
+fn write_src(tag: &str, name: &str, body: &str) -> PathBuf {
+    let dir = prepare(tag);
+    let p = dir.join(name);
+    std::fs::write(&p, format!("{HDR}{body}")).expect("写源码");
+    p
+}
+
+/// 负例：裸机目标（`--freestanding`）`use std::fs::read` → `E-PLATFORM-STD-UNAVAILABLE`
+/// （不是 `E-LIB-NOT-FOUND`，也不是静默通过）。
+#[test]
+fn none_target_use_std_rejected() {
+    let p = write_src(
+        "none_use",
+        "use_std.man",
+        "use std::fs::read\nfn main() i64 { return 0i64 }\n",
+    );
+    let home = target_home("none_use");
+    let (c, _, err) = run_env(
+        &home,
+        &["--check", "--freestanding", p.to_str().expect("utf8")],
+    );
+    assert_eq!(c, Some(1), "裸机 `use std` 应编译失败：{err}");
+    assert!(
+        err.contains("E-PLATFORM-STD-UNAVAILABLE"),
+        "应报 E-PLATFORM-STD-UNAVAILABLE：{err}"
+    );
+    assert!(
+        !err.contains("E-LIB-NOT-FOUND"),
+        "能力门应先于库查找（不报 E-LIB-NOT-FOUND）：{err}"
+    );
+}
+
+/// 负例：`use std`（裸形式，无 `::`）在裸机目标 → 同一能力码（不落 `E-RESOLVE-USE`）。
+#[test]
+fn none_target_bare_use_std_rejected() {
+    let p = write_src(
+        "none_bare",
+        "use_std_bare.man",
+        "use std\nfn main() i64 { return 0i64 }\n",
+    );
+    let home = target_home("none_bare");
+    let (c, _, err) = run_env(
+        &home,
+        &["--check", "--freestanding", p.to_str().expect("utf8")],
+    );
+    assert_eq!(c, Some(1), "裸机 `use std` 应编译失败：{err}");
+    assert!(
+        err.contains("E-PLATFORM-STD-UNAVAILABLE"),
+        "应报 E-PLATFORM-STD-UNAVAILABLE：{err}"
+    );
+}
+
+/// 负例：显式裸机 triple（不带 `--freestanding` 标志）同样按目标判 `has_os=false`。
+#[test]
+fn bare_triple_use_std_rejected_without_freestanding_flag() {
+    let p = write_src(
+        "bare_triple",
+        "use_std_triple.man",
+        "use std::env::var\nfn main() i64 { return 0i64 }\n",
+    );
+    let home = target_home("bare_triple");
+    let (c, _, err) = run_env(
+        &home,
+        &[
+            "--check",
+            "--target",
+            "x86_64-unknown-none",
+            p.to_str().expect("utf8"),
+        ],
+    );
+    assert_eq!(c, Some(1), "裸机 triple `use std` 应编译失败：{err}");
+    assert!(
+        err.contains("E-PLATFORM-STD-UNAVAILABLE"),
+        "应报 E-PLATFORM-STD-UNAVAILABLE：{err}"
+    );
+}
+
+/// 负例：wasm32 目标无 OS → `use std` 被拒。
+#[test]
+fn wasm_target_use_std_rejected() {
+    let p = write_src(
+        "wasm",
+        "use_std_wasm.man",
+        "use std::io::stdout\nfn main() i64 { return 0i64 }\n",
+    );
+    let home = target_home("wasm");
+    let (c, _, err) = run_env(
+        &home,
+        &[
+            "--check",
+            "--target",
+            "wasm32-unknown-unknown",
+            p.to_str().expect("utf8"),
+        ],
+    );
+    assert_eq!(c, Some(1), "wasm32 `use std` 应编译失败：{err}");
+    assert!(
+        err.contains("E-PLATFORM-STD-UNAVAILABLE"),
+        "应报 E-PLATFORM-STD-UNAVAILABLE：{err}"
+    );
+}
+
+/// 负例：UEFI 虽按矩阵 fs/alloc/stdio/time 为真，但 `has_os=false` → v1 `use std` 仍不可用。
+#[test]
+fn uefi_target_use_std_rejected() {
+    let p = write_src(
+        "uefi",
+        "use_std_uefi.man",
+        "use std::fs::read\nfn main() i64 { return 0i64 }\n",
+    );
+    let home = target_home("uefi");
+    let (c, _, err) = run_env(
+        &home,
+        &[
+            "--check",
+            "--target",
+            "x86_64-unknown-uefi",
+            p.to_str().expect("utf8"),
+        ],
+    );
+    assert_eq!(c, Some(1), "UEFI `use std` 应编译失败：{err}");
+    assert!(
+        err.contains("E-PLATFORM-STD-UNAVAILABLE"),
+        "应报 E-PLATFORM-STD-UNAVAILABLE：{err}"
+    );
+}
+
+/// 对照（不假称 std 已可用）：host 目标 `use std::fs::read` 仍报 `E-LIB-NOT-FOUND`
+/// （std 模块不存在），**不是** `E-PLATFORM-STD-UNAVAILABLE`。
+#[test]
+fn host_use_std_still_reports_lib_not_found() {
+    let p = write_src(
+        "host_std",
+        "use_std_host.man",
+        "use std::fs::read\nfn main() i64 { return 0i64 }\n",
+    );
+    let home = target_home("host_std");
+    let (c, _, err) = run_env(&home, &["--check", p.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "host 无 std crate，应失败：{err}");
+    assert!(
+        err.contains("E-LIB-NOT-FOUND"),
+        "host 仍应报 E-LIB-NOT-FOUND：{err}"
+    );
+    assert!(
+        !err.contains("E-PLATFORM-STD-UNAVAILABLE"),
+        "host 不应报能力码：{err}"
+    );
+}
+
+/// 能力门只针对 `std` 库名：裸机目标 `use stdf::x` 仍走普通库查找错误。
+#[test]
+fn gate_applies_only_to_std_lib() {
+    let p = write_src(
+        "other_lib",
+        "use_other.man",
+        "use stdf::x\nfn main() i64 { return 0i64 }\n",
+    );
+    let home = target_home("other_lib");
+    let (c, _, err) = run_env(
+        &home,
+        &["--check", "--freestanding", p.to_str().expect("utf8")],
+    );
+    assert_eq!(c, Some(1), "未知库应失败：{err}");
+    assert!(
+        err.contains("E-LIB-NOT-FOUND"),
+        "非 std 库名仍报 E-LIB-NOT-FOUND：{err}"
+    );
+    assert!(
+        !err.contains("E-PLATFORM-STD-UNAVAILABLE"),
+        "不应误报能力码：{err}"
+    );
+}
+
+/// 回归：不用 `std` 的裸机程序 `--check --freestanding` 仍通过（能力门不误伤正常程序）。
+#[test]
+fn freestanding_program_without_std_still_checks() {
+    let p = write_src(
+        "none_ok",
+        "plain.man",
+        "fn main() i64 {\n    let x: i64 = 40i64 + 2i64\n    return x\n}\n",
+    );
+    let home = target_home("none_ok");
+    let (c, _, err) = run_env(
+        &home,
+        &["--check", "--freestanding", p.to_str().expect("utf8")],
+    );
+    assert_eq!(c, Some(0), "无 std 的裸机程序应通过 --check：{err}");
+}

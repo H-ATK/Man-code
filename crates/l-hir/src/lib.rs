@@ -23,5 +23,6 @@ pub use hir::{
     NoLibraries, StringBuiltin, UnOp, VecBuiltin, VolatileOp,
 };
 pub use resolve::{
-    has_errors, resolve, resolve_with_libs, resolve_with_packages, PackageCtx, ResolveResult,
+    has_errors, resolve, resolve_with_libs, resolve_with_packages, resolve_with_platform,
+    PackageCtx, ResolveResult,
 };

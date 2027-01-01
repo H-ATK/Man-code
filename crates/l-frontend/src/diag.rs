@@ -192,6 +192,11 @@ pub mod codes {
     /// `#[must_use]` 返回值被 `let _ =` 丢弃（警告）
     pub const MUST_USE: &str = "W-MUST-USE";
     pub const FORMAT_TYPE: &str = "E-FORMAT-TYPE";
+
+    /// GL-08 G8-5a：目标没有 OS（`PlatformSpec.has_os=false`）时 `use std`（24 章 §4.7 R-24.7-d）。
+    /// 其余 `E-PLATFORM-NO-*` / `ALLOC-NOT-INJECTED` / `SPEC-CONFLICT` / `DEP-DIRECTION` 仍为计划码，
+    /// **未**进本表（各自发射点落地时再加；不登记未发射的码）。
+    pub const PLATFORM_STD_UNAVAILABLE: &str = "E-PLATFORM-STD-UNAVAILABLE";
     pub const FORMAT_NEEDS_FORMAT: &str = "E-FORMAT-NEEDS-FORMAT";
     pub const FORMAT_MISUSE: &str = "E-FORMAT-MISUSE";
     /// `lanc doctor` 的检查码（L7p，14 章 §3.9.9）
@@ -356,5 +361,6 @@ pub mod codes {
         DOCTOR_SMOKE,
         DOCTOR_PKG,
         DOCTOR_MANIFEST,
+        PLATFORM_STD_UNAVAILABLE,
     ];
 }

@@ -78,6 +78,75 @@ impl Target {
     }
 }
 
+/// GL-08 G8-5a：平台能力投影（24 章 §4.7 `PlatformSpec`）。
+///
+/// 由**构建目标**决定（编译器内置 triple 能力表；源码不得声明/覆盖），
+/// 用于编译期能力门：`has_os=false` 的目标 `use std` → `E-PLATFORM-STD-UNAVAILABLE`。
+/// v1 只接 `has_os` 这一门（其余能力位现有矩阵中与 `has_os` 同真同假，
+/// 对应的 `E-PLATFORM-NO-*` 门待 std 模块/目标收窄落地；见 24 章 §5.2）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PlatformSpec {
+    /// 有进程/文件/时间等 OS 抽象；为假时 `use std` = 编译错误。
+    pub has_os: bool,
+    pub has_threads: bool,
+    pub has_fs: bool,
+    /// 有可用分配器（host 默认真；freestanding 注入后真——v1 无注入，恒假）。
+    pub has_alloc: bool,
+    pub has_stdio: bool,
+    pub has_time: bool,
+}
+
+impl PlatformSpec {
+    /// host 目标（Windows/Linux/macOS 等有 OS 的 triple）：六项全真。
+    pub const HOST: PlatformSpec = PlatformSpec {
+        has_os: true,
+        has_threads: true,
+        has_fs: true,
+        has_alloc: true,
+        has_stdio: true,
+        has_time: true,
+    };
+    /// freestanding / wasm32 / thumbv8m 等无 OS 目标：六项全假（v1 无分配器注入）。
+    pub const FREESTANDING: PlatformSpec = PlatformSpec {
+        has_os: false,
+        has_threads: false,
+        has_fs: false,
+        has_alloc: false,
+        has_stdio: false,
+        has_time: false,
+    };
+    /// UEFI：无 os/threads；fs/alloc/stdio/time 按 24 章 §5.2 为真（当前均未实现/未验收）。
+    /// v1 `use std` 仍不可用（`has_os=false` → `E-PLATFORM-STD-UNAVAILABLE`）。
+    pub const UEFI: PlatformSpec = PlatformSpec {
+        has_os: false,
+        has_threads: false,
+        has_fs: true,
+        has_alloc: true,
+        has_stdio: true,
+        has_time: true,
+    };
+
+    /// 由目标三元组与 `--freestanding` 得到能力投影（规则见 24 章 §5.2）。
+    ///
+    /// - 含 `uefi` → [`UEFI`](Self::UEFI)（即使带 `--freestanding`，能力仍按固件族单列）；
+    /// - `--freestanding` 或 triple 含 `none` / 以 `wasm` 开头 → [`FREESTANDING`](Self::FREESTANDING)；
+    /// - 其余（windows/linux/darwin 等有 OS 的 triple）→ [`HOST`](Self::HOST)。
+    pub fn from_triple(triple: &str, freestanding: bool) -> PlatformSpec {
+        if triple.contains("uefi") {
+            return Self::UEFI;
+        }
+        if freestanding || triple.contains("none") || triple.starts_with("wasm") {
+            return Self::FREESTANDING;
+        }
+        Self::HOST
+    }
+
+    /// `std` 是否可用：只要求 `has_os`（24 章 §4.7 表 / §5.2 `std` 列）。
+    pub fn std_available(&self) -> bool {
+        self.has_os
+    }
+}
+
 // ----------------------------------------------------------------------
 // 类型
 // ----------------------------------------------------------------------

@@ -91,11 +91,35 @@ pub fn resolve_with_packages(
     lib_spans: &std::collections::HashSet<Span>,
     packages: &PackageCtx,
 ) -> ResolveResult {
+    resolve_with_platform(
+        program,
+        target,
+        libs,
+        lib_spans,
+        packages,
+        l_types::PlatformSpec::HOST,
+    )
+}
+
+/// GL-08 G8-5a：带平台能力投影的解析入口（`lanc` 编译入口用）。
+///
+/// `platform` 由 `lanc` 按目标 triple + `--freestanding` 计算（`PlatformSpec::from_triple`）。
+/// 目前只用于 `use std` 的能力门：`has_os=false` → `E-PLATFORM-STD-UNAVAILABLE`（24 章 §4.7）。
+/// 传 [`PlatformSpec::HOST`](l_types::PlatformSpec::HOST) 时行为与 `resolve_with_packages` 相同。
+pub fn resolve_with_platform(
+    program: &ast::Program,
+    target: Target,
+    libs: &dyn LibraryIndex,
+    lib_spans: &std::collections::HashSet<Span>,
+    packages: &PackageCtx,
+    platform: l_types::PlatformSpec,
+) -> ResolveResult {
     let mut resolver = Resolver {
         types: TypeTable::new(target),
         libs,
         lib_spans: lib_spans.clone(),
         packages: packages.clone(),
+        platform,
         internal_fns: HashMap::new(),
         internal_consts: HashMap::new(),
         internal_statics: HashMap::new(),
@@ -566,6 +590,8 @@ struct Resolver<'a> {
     lib_spans: HashSet<Span>,
     /// GL-04e：包/可见性上下文（空 = 不启用跨包 `#[internal]` 检查）。
     packages: PackageCtx,
+    /// GL-08 G8-5a：目标能力投影（`use std` 能力门；默认 host 六项全真）。
+    platform: l_types::PlatformSpec,
     /// GL-04e：`#[internal]` 顶层项的属包（名字 → 包下标；包检查未启用时只记录不判定）。
     internal_fns: HashMap<String, u32>,
     internal_consts: HashMap<String, u32>,
@@ -1588,6 +1614,20 @@ impl Resolver<'_> {
     // ------------------------------------------------------------------
 
     fn resolve_use(&mut self, u: &ast::UseDecl) {
+        // GL-08 G8-5a：`use std[::...]` 能力门——目标没有 OS（`has_os=false`：freestanding/裸机、
+        // wasm32、thumbv8m、UEFI）时 `std` 不可用 → `E-PLATFORM-STD-UNAVAILABLE`（24 章 §4.7 R-24.7-d）。
+        // host 目标不在此报错：`std` 尚未实现，仍走既有 `E-LIB-NOT-FOUND`（不假称 `std` 已可用）。
+        if u.path.first().map(|s| s == "std").unwrap_or(false) && !self.platform.std_available() {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::PLATFORM_STD_UNAVAILABLE,
+                    u.span,
+                    "`use std` 不可用：当前目标没有 OS（`has_os = false`；freestanding/裸机或固件目标）",
+                )
+                .with_help("去掉 `use std`；裸机/固件目标只用 core 层能力（24 章 §4.7/§5.2）"),
+            );
+            return;
+        }
         if u.path.len() < 2 {
             self.diags.push(
                 Diagnostic::error(codes::BAD_USE_PATH, u.span, "`use` 需要 `库::名字`")
