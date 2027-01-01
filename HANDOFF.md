@@ -1,13 +1,14 @@
-# HANDOFF — 当前状态（D516/D517/D522/D523：主线 AI 接手；2027-01-01）
+# HANDOFF — 当前状态（D516–D524：主线 AI 接手 + 自动续轮；2027-01-01）
 
 > **D514** 清单优先：逐项写→轻量自检→问题入 open-issues 交 fixer→继续；全清单写完后统一全量检查/性能/优化/审计/Gate 收口（D91 最终验证阶段恢复；期间不称 clean）。
 > **D515** 能并行全部并行：写域隔离/小读集/grep/无全量门-probes/短报告。
-> **D516** b29 退役（上下文/时间近极限）；**core-2** 接唯一 compiler core writer，做 OQ-U-05 位域 S2–S6。
+> **D516** b29 退役；**core-2** 接 compiler core writer（位域 S2–S6，后暂停）。
 > **D517** 共享 git index 混提交事故：`aecc0794e` 带入 std-host Pool 分片（内容未丢/不重写）；**提交必须 `git add -- own` + `git commit --only -- own` 并核对 stat**。
-> **D518（“直接开”）**：D398 定案；B7 外部试用准备、auditor 独立预审（非外部人工审计）、verify-runtime 无遥测观察；COMMON-01-4 ⬜；D514 大验证不变。
-> **D519（用户）**：整个语言设计全部写完再搞试用；B7 材料仅草稿，不公开/不邀请；COMMON-01-4 仍 ⬜；auditor/verify-runtime 继续有界预审/观察。
+> **D518** D398 定案；auditor 预审/verify-runtime 观察（已完成，非外部人工审计）。
+> **D519（用户）**：整个语言设计写完再搞试用；B7 仅草稿；COMMON-01-4 ⬜。
 > **D522（用户）**：core-2 暂停（`552e4a6fa`；GL-04e S1–S2；无 WIP）；其他 AI inactive。
 > **D523（主线 AI 接手，2027-01-01 14:51）**：GL-04e S3–S4 已交；**GL-08 G8-5a 已交（`b5f632d18`）**；下一步 GL-08 余项 → GL-04f；D514 清单优先；不称 clean。
+> **D524（用户 15:08）**：压缩每点非开发文档；主线每轮自动下一轮直到整个 Gate-L 清单全部推完（含最终验证/性能/优化）；详见 19 D524 + `docs/l9.5/mainline-auto-loop-2027-01-01.md`。
 
 ## 一句话
 **主线 AI 已接手（GL-04e S1–S4、GL-08 G8-5a 已交）；下一步 GL-08 余项 → GL-04f；Gate-L NOT_PASSED、1.0 未完成、不称 clean。**

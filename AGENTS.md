@@ -8,9 +8,9 @@
 > **▶ B39 检查点：R10 991/991（2010.83s）；HEAD 47cbfcc77；B39 clean 0/10；不称 clean。**
 >
 
-# AGENTS.md — 开工须知（AI 规则唯一入口；2027-01-01 D522 精简版）
+# AGENTS.md — 开工须知（AI 规则唯一入口；2027-01-01 D524 精简版）
 
-> **▶ D514/D515（用户 2027-01-01 ~13:50/13:57）：清单优先 + 能并行全部并行**：停止无限探针/中期大检查；逐项写完整 Gate-L 清单（首项 GL-04b）→轻量自检→无问题继续；问题入 open-issues 交 fixer；并行：core-2 OQ-U-05、manual-writer GL-05、dap-debug DAP、std-host GL-08；共享核心文件不并写；全清单写完后统一全量检查/性能/优化/审计/Gate 收口（D91 最终验证阶段恢复）；19 D514–D517。**
+> **▶ D514/D515/D524（用户 2027-01-01）：清单优先 + 自动续轮 + 文档压缩**：逐项写 Gate-L 清单→轻量自检→继续；问题入 open-issues；并行写域隔离；**D524**：每切片只写代码+测试+必要规范/诊断表（不写独立报告/状态/计划）；每 GL 项完成汇总一次（≤30 行+更新 HANDOFF/manifest）；每轮提交+push 后立即自动下一轮，直到整个 Gate-L 清单推完并完成最终验证；仅用户叫停/硬阻塞/需决策停；详见 19 D524 + `docs/l9.5/mainline-auto-loop-2027-01-01.md`。**
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。D505：除 Pure 外全部 MITNC；Pure 非商用计划见 §1。
 >
@@ -35,7 +35,7 @@
 
 ## 2. 角色与写入规则
 - **Lead**：计划/评审/验收/文档/状态；**不写 Man 代码**；只写 Lead 文件（19/AGENTS/HANDOFF/manifest/Gate/BOMB/README/规划清单/archive）；不代签、不发布。
-- **主线 AI（core-2；b29 已退役）**：唯一 compiler core writer；新 P0 候选先报 Lead；**D514：逐项写清单→轻量自检→问题入 open-issues 交 fixer→继续；不等 Lead；不刷探针、不跑中期大检查**。**D515 并行**：manual-writer=GL-05 文档、dap-debug=GL-11e DAP、std-host=GL-08 新文件；共享核心文件只 core-2 写；各写域见 19 D515/HANDOFF。**D517**：提交用路径限定（见 §3）。
+- **主线 AI（D523 接任）**：唯一 compiler core writer；新 P0 先报 Lead；**D524：每切片只写代码+测试+必要规范（不写独立报告/状态）；每 GL 项汇总一次；每轮提交+push 后自动下一轮，直到整个 Gate-L 清单完成并最终验证；仅用户叫停/硬阻塞/需决策/外部依赖/上下文极限停**；D517 路径限定提交。
 - **docs-delivery / verify-release / independent-review / repair**：只写各自范围；不代签、不关 IR/Gate；独立复核/verify 不可省。
 - **锁**：共享文件/提交/全量门前抢 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock`；门中只读、不跑 cargo/check.cmd、不抢全量门；只清自己进程，禁止全局按名杀。
 - **提交**：只 add 自己文件；禁止 `git add -A`/`git add .`；不 force/reset/clean；只推 main；不改 remote；失败停报；docs-only 可 `[skip ci]`，code/fix 绝不 skip；每轮单次推送。

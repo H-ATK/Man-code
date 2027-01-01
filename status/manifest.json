@@ -1,10 +1,10 @@
 {
-  "updated_at": "2027-01-01T14:50:09+08:00",
+  "updated_at": "2027-01-01T15:10:49+08:00",
   "stage": "D522 PAUSED/HANDOFF（2027-01-01 14:50）：core-2 收尾 GL-04e S1–S2 后暂停；HEAD 552e4a6fa；无新任务/新派 AI；待用户主线 AI 接手；D514/D519 仍在；Gate-L NOT_PASSED；不称 clean。",
   "tests": 2917,
   "commit": "latest 552e4a6fa（GL-04e S2）；origin/main 同步；D522 docs 见 git log",
   "miscompile_probes": 991,
-  "state": "▶ 2027-01-01 15:10 主线 AI（D523）：GL-04e S1–S4 已交（S3 3cedef04f/S4 d967f474b）；GL-08 G8-5a 已交（b5f632d18：PlatformSpec + use std 门 E-PLATFORM-STD-UNAVAILABLE；codes 105；platform 7+8 tests）；下一步 GL-08 余项（Man std 模块/其余 E-PLATFORM-*/try_*/OOM 注入/ISS-02）→ GL-04f 余项；B39 R10 停（tests 2917；miscompile 991/991；探针 730/6570）；Gate-L NOT_PASSED；1.0 未完成；不称 clean",
+  "state": "▶ D524 清单优先：主线 AI（D523 接手）自动续轮 + 文档压缩——每轮只代码+测试+必要规范（不写独立报告/状态）；每 GL 项完成汇总一次；立即自动下一轮/下一项直到整个 Gate-L 清单推完并完成最终验证/性能/优化；当前 GL-08 余项→GL-04f；Gate-L NOT_PASSED；不称 clean",
   "evidence_counts": "B39-R10 aligned; totals 131/2921/6/2915/2917 (131 bins); snapshot docs/l9.5/evidence-counts.json",
   "release_status": "无正式 Release；无远端 tag；本地保留 6 个 D121 前历史 tag（v0.1.0–v0.5.0、dev-latest），未推远端/不用于发布；Gate-L NOT_PASSED；1.0 未完成",
   "release_policy": {
@@ -68,7 +68,7 @@
     "owner": "b29-takeover",
     "scope": "D514/D515: compiler core writer for GL-04b (S1 committed af11c4165, continue S2-S6); sole core writer; other lanes docs/DAP/new files; no paid; no clean; D91 final gate restored only at final verification"
   },
-  "pending_user": "主线 AI 接手（用户 D522；core-2 已暂停）；外部人工审计；外部试用后置到语言设计清单写完（D519；需用户确认）；白帽启动/Pure 范围/任何 waiver；发布/alpha 需用户明确批准；Pure 非商用文本（恢复前定稿）；D398 已定案（D518）",
+  "pending_user": "外部人工审计；外部试用后置到语言设计清单写完（D519；需用户确认）；白帽启动/Pure 范围/任何 waiver；发布/alpha 需用户明确批准；Pure 非商用文本（恢复前定稿）；D398 已定案（D518）",
   "repo_visibility": {
     "public": [
       "Man-code",
@@ -292,5 +292,15 @@
   },
   "gl04e": "S1-S4 landed 2027-01-01 (S1 f11d5df8c; S2 552e4a6fa; S3 3cedef04f; S4 d967f474b); package_visibility 14 tests; l-hir visibility 13; NOT closed (GAP-07/GAP-05 still OPEN); next GL-08 core wiring",
   "head": "b5f632d18",
-  "gl08": "G8-5a landed 2027-01-01 (b5f632d18): PlatformSpec from_triple (host/bare-metal/wasm32/UEFI) + use std gate E-PLATFORM-STD-UNAVAILABLE (has_os=false; host still E-LIB-NOT-FOUND, std crate not implemented); codes 104->105; tests l-types/platform 7 + lanc/platform 8; NOT closed (Man std module, 8 remaining E-PLATFORM-*, try_*/allocator injection, lanc env std, std/ root workspace, G8-2/G8-4 pending)"
+  "gl08": "G8-5a landed 2027-01-01 (b5f632d18): PlatformSpec from_triple (host/bare-metal/wasm32/UEFI) + use std gate E-PLATFORM-STD-UNAVAILABLE (has_os=false; host still E-LIB-NOT-FOUND, std crate not implemented); codes 104->105; tests l-types/platform 7 + lanc/platform 8; NOT closed (Man std module, 8 remaining E-PLATFORM-*, try_*/allocator injection, lanc env std, std/ root workspace, G8-2/G8-4 pending)",
+  "d524": {
+    "date": "2027-01-01",
+    "user": "压缩。并且让他每轮结束后自动下一轮。直到整个语言设计清单所有内容全部推完为止。",
+    "compression": "per slice only code+tests+necessary spec/diag docs (+open-issues if real); no per-slice reports/state/plans; per GL item one <=30-line summary + update HANDOFF/manifest/plan; AGENTS only milestones/rules; 19 only actual decisions; 17/Gate/21/KP/evidence/audit/manual only milestones/final (GL-05/06 as checklist deliverables excepted); doc_budget pass; minimal reading",
+    "auto_loop": "after each round/slice clean commit+push, immediately start next round/item without waiting; do not stop at single item/slice/batch/context boundary; continue until entire Gate-L language design checklist is fully pushed; then automatically enter final verification/performance/optimization per D514/D91 and continue until all checklist items done or only external/user-blocked remain; report and stop",
+    "stop_conditions": "user stop; hard blocker/new P0/needs user decision; external dependency (external user/trial D519, external human audit) reached; context/tool limit -> clean commit+push, continuation point, handoff",
+    "unchanged": "D514 list-first + final verification deferred; D517 path-limited commits; D519 trial deferred; P0 no waiver; no Gate/GL/IR closure; no clean; no release/tag/binary; no paid; no schedule/no new AI",
+    "rule_file": "docs/l9.5/mainline-auto-loop-2027-01-01.md"
+  },
+  "auto_loop": true
 }
