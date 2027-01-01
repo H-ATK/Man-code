@@ -32,6 +32,11 @@
 
 ## 最近条目（保留最近 5 条与最新 P 锚点；更早见 archive）
 
+## P-1336（B39-R4，GAP-25/GL-11j 批 968：Σ floor(cbrt(n))²（n≤N） 4 O 级 4 O 级；B39 4/40）
+- 报告 `b39-r4-floor-cube-root-squared-sums-opt-levels-2026-12-31.md`；探针 `b39r4/`；新 `miscompile_probes::b39_r4_floor_cube_root_squared_sums_opt_levels`；T1→19；T2→59；T3→43；T4→240；T5→220；T6→109；T7→235；T8→8；T9→136。
+- 可用：Σ floor(cbrt(n))²（n≤N）：N=10→19、N=20→59、N=50→43、N=100→240、N=200→220、N=500→109、N=1000→235、N=2000→8、N=5000→136 可用。
+- **B39 进度**：**B39 4/40**；矩阵 r1039/批 968；`miscompile_probes` 984→**985/985**；tests 2910→**2911**；clean 0/4；不称 clean；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）。
+
 ## P-1335（B39-R3，GAP-25/GL-11j 批 967：Σ floor(sqrt(n))²（n≤N） 4 O 级 4 O 级；B39 3/40）
 - 报告 `b39-r3-floor-square-root-squared-sums-opt-levels-2026-12-31.md`；探针 `b39r3/`；新 `miscompile_probes::b39_r3_floor_square_root_squared_sums_opt_levels`；T1→41；T2→166；T3→47；T4→83；T5→185；T6→245；T7→89；T8→66；T9→141。
 - 可用：Σ floor(sqrt(n))²（n≤N）：N=10→41、N=20→166、N=50→47、N=100→83、N=200→185、N=500→245、N=1000→89、N=2000→66、N=5000→141 可用。
