@@ -433,13 +433,16 @@
   "ledger_b38": "docs/l9.5/mainline-40-rounds-2026-12-31-b38.md",
   "d494": "User 09:50: continue + npm approved. npm latest dsh-usage-balance-card = 1.15.10 gitHead 5637dad verified. Resumed b29-takeover from B38-R11 (batch 935) -> B38 40/40 -> B39 -> auto-next; schedule 0; relay only when cannot auto-continue; no paid; no clean",
   "ui_driver_scope": {
-    "decision": "D495 (user 10:42)",
+    "decision": "D495 (user 10:42); amended by D496 (user 10:48): scope narrowing applies ONLY to UI/driver plans; language plan unaffected",
+    "language": "Unchanged and must be completed in full: 1.0 = Gate-L + all language design checklist items (D103/D171); D495/D496 does NOT narrow/remove/defer any language item; Gate-L/GL/GAP/COMMON-01 unchanged",
     "gate": "Gate-L NOT_PASSED; Gate-E BLOCKED_BY_GATE_L; no UI/driver implementation now",
     "gate_e_first": "only editor-needed Man-ui-application subset: U0-U2 + P0 MU-REQ (editor-ui-requirements.md); U3/U4 system UI deferred to post-Gate-S; U5 deferred",
     "drivers": "all four driver libraries (core/common/iso/embedded) deferred post-Gate-E; core/common may run parallel with B0; B0 is Pure S0/M1; embedded after target/BSP",
+    "driver_first_batch": "per 10:42 wording and D496 drivers remain post-Gate-E; if user wants drivers in first batch, confirm explicitly",
     "allowed_now": "docs/contracts/plans only; no implementation workspace/code/packages",
     "hold_repos": "Man应用ui库/pure系统ui库/embedded系统ui库/驱动核心库/通用驱动库/iso驱动库/embedded驱动库 untouched (HOLD)",
     "exception": "not authorized; requires explicit user override recorded as new D"
   },
-  "d495": "User 10:42 asked whether UI/driver libraries can start (new workspace) and directed: only develop editor-needed UI library first. Answer: NOT YET under D72/Gate: Gate-L NOT_PASSED; Gate-L phase forbids editor/UI/driver/Pure implementation (docs/contracts/plans only). Scope narrowing for Gate-E: only editor-needed Man-ui-application subset (U0-U2 + P0 MU-REQ); pure app UI/U5, system UI, embedded UI and all four driver libraries deferred; all drivers post-Gate-E; B0 is Pure S0/M1. No exception authorized; HOLD repos untouched; b29-takeover unaffected; no paid; no clean."
+  "d495": "User 10:42 asked whether UI/driver libraries can start (new workspace) and directed: only develop editor-needed UI library first. Answer: NOT YET under D72/Gate: Gate-L NOT_PASSED; Gate-L phase forbids editor/UI/driver/Pure implementation (docs/contracts/plans only). Scope narrowing for Gate-E: only editor-needed Man-ui-application subset (U0-U2 + P0 MU-REQ); pure app UI/U5, system UI, embedded UI and all four driver libraries deferred; all drivers post-Gate-E; B0 is Pure S0/M1. No exception authorized; HOLD repos untouched; b29-takeover unaffected; no paid; no clean.",
+  "d496": "User 10:48 clarification: the temporary editor-UI-only (and driver) scope belongs to the UI/driver-side plans, NOT the language plan. Language design checklist must be completed in full; no narrowing/removal/deferral of any language item; 1.0 remains Gate-L + all language checklist items (D103/D171). UI/driver side: editor-needed Man应用ui库 subset first (U0-U2 + P0 MU-REQ); driver libraries remain post-Gate-E per 10:42 wording pending explicit confirmation; HOLD repos untouched; no implementation; no paid; no clean."
 }

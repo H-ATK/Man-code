@@ -1,6 +1,6 @@
 > **▶ 用户 09:50（D494）：“继续。npm已批”**——已唤醒 `b29-takeover` 从 **B38-R11（批 935）** 续；B38 40/40 → B39 R1–R40 → 自动续不停；schedule 0 项；dsh-usage 1.15.10 npm 已上线（gitHead 5637dad）；无付费/不称 clean。
 >
-> **🧭 用户 10:42（D495）：问“能否开写 UI/驱动库/开新工作区”；并要求“设计清单先只开发编辑器需要用到的 UI 库”**——**答复：按 D72/Gate 现在仍不能开写**。Gate-L **NOT_PASSED**；Gate 行45：现在→Gate-L **不写编辑器/UI/驱动/Pure 实现（文档/契约/计划可）**。**范围收窄（未来 Gate-E）**：**先只开发编辑器所需的 `Man应用ui库` 子集（U0→U1→U2 + P0 MU-REQ；以 editor-ui-requirements.md 为准）**；纯应用 UI/U5 后置；系统 UI Gate-S 后、嵌入式 UI 与四驱动库（core/common/iso/embedded）全部 **post-Gate-E**；B0 属 Pure S0/M1，Gate-E 前不写。当前只可文档/契约/计划；不建实现工作区、不写代码。**未授权破例；HOLD 仓未动；不影响 b29。**
+> **🧭 用户 10:42（D495）/10:48（D496）**：问能否开写 UI/驱动 → **按现行 Gate/D72 不能**（Gate-L NOT_PASSED；Gate 行45 不写编辑器/UI/驱动/Pure 实现，文档/契约/计划可）。**范围收窄仅限 UI/驱动侧计划，不改语言侧；语言设计清单仍全部完成（不删/不降/不后置）**；UI/驱动侧先只做编辑器所需 `Man应用ui库` 子集（U0–U2 + P0 MU-REQ）；纯应用 UI/U5、系统 UI、嵌入式 UI、四驱动库后置（驱动全部 post-Gate-E）；B0 属 Pure S0/M1。未授权破例；HOLD 仓未动；不影响 b29。
 
 > **▶ 用户 08:4x（D490）：“那就不用检查了。等他全部跑完无法自动下一轮的情况下再派新的ai接力就行。”** 已删 schedule（0 项）；`b29-takeover` 继续自动续不暂停；仅当它无法自动下一轮/发停点（或用户告知）→ Lead 核终稿后派新 AI 接力；不主动检查；无付费/不称 clean。
 
@@ -45,6 +45,7 @@
 
 ## 门况（不变）
 - Gate-L NOT_PASSED；Gate-E BLOCKED_BY_GATE_L；Gate-S BLOCKED_BY_GATE_E；1.0 未完成；无 Release/tag。
+- **D496 范围澄清（仅 UI/驱动侧）**：语言设计清单不缩减、全部完成；UI/驱动侧先做编辑器所需 UI 子集，四驱动库后置。
 - GL-05/06/07 = 1/3（仅 GL-07 CLOSED F1）；GL-04a/GL-04c 未完成；GAP-03 2 / GAP-07 / GAP-25 / FP 2 / FP-STRUCT 1 / FN-DIFF 3 仍开；IR-83 [P0] OPEN；P0 不 waiver；L2；不称安全/多核。
 - GL-01 glibc 边界（D398/D402/D403 待用户）不变：lanc=musl static-pie；完整工具链最低 glibc ≥2.38；Rocky 9.9 整体不通过；Rocky 10.3 当前 bundle PASS；GL-01 未关；GL-10 未过。
 

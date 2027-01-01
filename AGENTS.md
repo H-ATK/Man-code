@@ -1,6 +1,6 @@
 > **▶ 用户 09:50（D494）：“继续。npm已批”**——`b29-takeover` 已恢复，唯一 core writer；从 **B38-R11（批 935）** 续，B38 40/40 → B39 R1–R40 → 每 40 轮自动续不停；**schedule 仍 0 项**（不检查；仅无法自动续才派新 AI 接力）；dsh-usage **1.15.10 npm 已上线**（gitHead 5637dad）；无付费；不称 clean。
 >
-> **🧭 用户 10:42（D495）：问“能否开写 UI/驱动库/开新工作区”；并要求“设计清单先只开发编辑器需要用到的 UI 库”**——**答复：按 D72/Gate 现在仍不能开写**。Gate-L **NOT_PASSED**；Gate 行45：现在→Gate-L **不写编辑器/UI/驱动/Pure 实现（文档/契约/计划可）**。**范围收窄（未来 Gate-E）**：**先只开发编辑器所需的 `Man应用ui库` 子集（U0→U1→U2 + P0 MU-REQ；以 editor-ui-requirements.md 为准）**；纯应用 UI/U5 后置；系统 UI Gate-S 后、嵌入式 UI 与四驱动库（core/common/iso/embedded）全部 **post-Gate-E**；B0 属 Pure S0/M1，Gate-E 前不写。当前只可文档/契约/计划；不建实现工作区、不写代码。**未授权破例；B38 26/40 与 B38/B39 40/40 都不等于 Gate-L 通过。**
+> **🧭 用户 10:42（D495）/10:48（D496）**：问能否开写 UI/驱动 → **按 D72/Gate 仍不能开写**。**范围收窄只适用于 UI 库/驱动库那边计划，不改语言侧；语言设计清单仍全部完成（不删/不降/不后置；1.0=Gate-L+全部语言清单项）**。UI/驱动侧先只做编辑器所需 `Man应用ui库` 子集（U0→U1→U2 + P0 MU-REQ）；纯应用 UI/U5、系统 UI、嵌入式 UI、四驱动库后置（驱动全部 post-Gate-E）；B0 属 Pure S0/M1。当前只可文档/契约/计划，不建实现工作区/不写代码；未授权破例；HOLD 仓未动；B38/B39 40/40 不等于 Gate-L。
 >
 >
 >
@@ -44,7 +44,7 @@
 ## 1. 当前口径
 - **1.0 = Gate-L + 其余全部设计清单项**（D103/D171）；缺一项不算 1.0；**不发布**；发布仅用户决定（D121–D125；无 Release/dev-latest；`release.yml` disabled）。
 - **顺序**：Gate-L → Gate-E → Gate-S；Gate-L 未过不写编辑器/UI/驱动/Pure 实现；不新增 Gate/语法/第六模式/方言；BOMB Must 不删/不静默加。
-- **D495 范围收窄**：Gate-E 先只交付编辑器所需 `Man应用ui库` 子集（U0–U2 + P0 MU-REQ）；纯应用 UI/U5、系统 UI、嵌入式 UI、四驱动库后置（驱动全部 post-Gate-E）；Gate-L 未过仍不写任何实现。
+- **D495/D496 范围（仅 UI/驱动侧）**：Gate-E 先只交付编辑器所需 `Man应用ui库` 子集（U0–U2 + P0 MU-REQ）；纯应用 UI/U5、系统 UI、嵌入式 UI、四驱动库后置（驱动全部 post-Gate-E）；**语言设计清单不缩减、全部完成**；Gate-L 未过仍不写实现。
 - **边界**：C+4 冻结/D178；C+5=A；C+3/C+2 不动；GAP-35 OPEN（D180 先卸载旧版再装新版）；D196/D108/D109/D112/D113/D185/D186/D193 照旧（详见 19）。
 - **红线**：P0 不 waiver；L2；独立复核/verify 不可省；不把 GAP 写成已实现；不宣称 Gate-L/1.0/clean 未证；安全>性能>简洁>易用；不删证据。
 - **当前门况**：Gate-L **NOT_PASSED**；Gate-E BLOCKED_BY_GATE_L；Gate-S BLOCKED_BY_GATE_E；1.0 未完成；**GL-05/06/07=1/3（仅 GL-07 CLOSED F1）**；GAP-03 2/GAP-07/GAP-25/FP 2/FP-STRUCT 1/FN-DIFF 3 仍开；IR-83 **OPEN**；D398 待用户确认；外部人工审计待。
