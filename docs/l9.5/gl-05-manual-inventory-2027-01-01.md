@@ -1,0 +1,53 @@
+# GL-05 手册/清单/教程缺口盘点与补齐记录（2027-01-01；D514/D515 并行车道 manual-writer；只写文档；GL-05 未关闭）
+
+> 角色：manual-writer（D515 并行车道，仅 GL-05 文档；写域 `docs/manual/**`、`docs/l9.5/gl-05*`、`docs/l9.5/parallel-docs-*`、`docs/l9.5/open-issues-2027-01-01.md` 追加、必要时 `scripts/manual-*`）。**只写文档，不改 Man 编译器代码，不勾 Gate 清单、不自行关闭 GL-05/Gate/IR、不代签**。
+> 阶段：D514/D515 清单优先（逐项补文档 → 轻量自检 → 提交；不跑全量 `scripts\check.cmd` / 完整 conformance / QEMU / 探针 / 性能 / CI 等待）。
+> 时点：2027-01-01 14:0x（Asia/Shanghai）。快照 HEAD `910e46061`（GL-04b S2 泛型 struct；S1 `af11c4165`），`target/debug/lanc.exe` mtime 2027-01-01 13:55:16（S1/S2 已构建验证对照用；S3+ 进行中，以 b29 最新提交为准）。**GL-05 当前未关闭（GL-05/06/07 = 1/3，仅 GL-07 CLOSED F1）；Gate-L NOT_PASSED；1.0 未完成。**
+
+## 0. 一句话结论
+
+GL-05 的“教程 + 示例集 + 不变量 + UART（QEMU 目标机）”已有较厚基础（教程 v0.3.3 / 12A、示例 34/34、完整块 11/11、片段 39、QEMU 8/8）；**最大缺口是“参考手册 01–13 仍只在 README 目录里”**（README §2 表 01–13 全部标 ⬜ 骨架）、**完整清单没有一份用户可见的源码对照生成页**（27 关键字/属性/BI/CLI/诊断码散落设计 18 + 教程附录 A–E，且附录 B/C 落后于当前源码）、**教程对 GL-04b 用户泛型仍写“尚未实现”**（S1 `af11c4165` 已落泛型函数；S2 `910e46061` 已落泛型 struct；S3+ 未落）、**布局（size_of/align_of/offset_of/repr）无专节**。本批按此顺序补：①自动生成完整清单；②教程 v0.3.4（GL-04b 当前/规划、布局专节、附录修正）；③参考手册 01–13；④不变量状态注；⑤逐例校验证据。
+
+## 1. GL-05 清单逐项（`规划清单/Man三环Gate清单.md` L133–L142；本线不勾选，只列现状）
+
+| # | 判据 | 已有证据（2027-01-01 复核） | 缺口（本批可补/不可补） | 本批 |
+|---|---|---|---|---|
+| 1 | 只读文档能写代码：语法/类型/布局/失败语义/unsafe/能力/工具链 | 教程 00（v0.3.3）覆盖主线；14–18 章 | **01–13 参考手册章节缺失**（README 仅目录，均 ⬜）；无“只读文档→可写代码”独立试用；布局无专节 | **补 01–13 参考手册（草稿，标 ✅/🟡/⬜）**；不宣称“只读能写代码”已证 |
+| 2 | 完整清单：27 关键字、属性、BI-01..32、概念/术语、工具命令、诊断码；与源码对照、不手写第二份 | 设计 18 §3.0（103 codes，生成）、§5 属性、§6 关键字、§7 BI-INDEX（生成）、§8 CLI；`contract-all` 0 fail；`contract-bi` 0 fail/1 warn；教程附录 A/B/C/D 为手写摘要 | 手册侧无“完整清单”；教程附录 B 把 `#[test]` 标 ⬜、附录 C 缺 BI-31/32 与 2026-12 后新增内建；BI 是 32 项概念索引（源码 131 函数/33 类型，`Once`/`SpinLock` source-only WARN） | **新增 `docs/manual/19-完整清单（源码对照）.md` + `scripts/manual-index.ps1`（生成/校验）**；重生成不改源码/设计 18 |
+| 3 | 零基础教程（HTML/维护源/生成器）+ 每节“概念→例子→预期/错误→常见坑”+ ✅/⬜ + 可校验 | 教程 v0.3.3（113,419 B）；HTML 263,565/`ae773781…`@2026-12-27 19:25:08；归档 28/28（历史）；示例 34/34、完整块 11/11、片段 39（28/28） | GL-04b S1/S2 未进教程（§8.4/§12 仍写“未实现”）；附录 B/C/D 滞后；布局无专节；B10–B13 未进教程（仅 12A B9） | **教程 v0.3.4 小增量**（不重写全文）；重建 HTML、记录新大小/SHA；旧归档不删 |
+| 4 | 教程覆盖：变量…所有权/借用/unsafe/asm/Cap/MMIO/中断/包/工具链/UART | 教程 §1–§11 覆盖清单全部；§12 未完成能力；QEMU 8/8 | 布局专节缺；用户泛型当前状态过时；`mod` 仍整体未实现（教程已如实写 ⬜） | 补 §2.9 布局；改 §8.4/§12 用户泛型为“实施中/部分可用（S1/S2）+ 规划（S3–S5）” |
+| 5 | 每个关键字/内建/概念在教程或附录至少一个解释 + 例子 | 教程附录 A（27 关键字解释）、附录 C（常用内建）、附录 D（概念）、§1–§9 例子；示例集 34 例 | 无逐项“解释+例子”的机器可查映射；部分关键字（`extern`/`mod`/`asm`）例子分散且部分为 ⬜/受限 | **19 完整清单**给关键字→教程附录 A 解释 + 示例文件/章节指针；BI→教程/03；概念→附录 D；不伪造未实现例子 |
+| 6 | 第一个 UART 驱动教程（x86 freestanding/QEMU；空目录到串口输出） | 教程 §11 + `examples/qemu/uart.man`→`BLM`；`lanc new`→`build --freestanding`→QEMU `BLM`；QEMU 8/8；CI blocking（历史）；真机/arm64/干净 VM ENV_BLOCKED | 本批未发现内容缺口；不重跑 QEMU（D514 禁止）；真机/干净 VM 非文档可解 | **核指针即可；不改**；边界如实 |
+| 7 | 不变量清单 | 15 章 INV-01..10 + 四条红线 + §15.6 B9 边界；权威 01/22；GAP-03/07/25 OPEN | 缺 2027-01-01 当前状态注（D514/D515、B10–B13/GL-04b 未覆盖说明、新参考手册指针） | **15 §15.7 小增量注**（不加新不变量、不写已证明） |
+
+**不在本线范围/不可解**：P0 GAP-03/07/25 收口、GL-04a/04c/04b 实现、GL-08/GL-11、clean VM/真机/arm64、独立“只读能写代码”验证、Lead 签核；B10–B13 语义逐条进教程（仅 12A/B9 已入；本批不追未收口批次）；`Once`/`SpinLock` 是否进 BI 表（设计 03/18 属 Lead/GL-07，见 §4 请求）。
+
+## 2. 本批轻量自检基线（2027-01-01；只读脚本；不跑全量门/CI/QEMU）
+
+| 检查 | 结果 | 说明 |
+|---|---|---|
+| `scripts/contract-all.ps1 -CheckOnly` | `fail=0 warn=1 info=5 -> PASS`；diagnostics 103 codes/27 extras/0 missing；attrs/keywords/cli PASS | 只读；GL-07 既有状态，非本线关闭 |
+| `scripts/contract-bi.ps1 -CheckOnly` | `0 fail, 1 warn, 2 info -> PASS`；03 32/85; 18 §7 32/85；source funcs 131/types 33；source-missing 9（planned）；source-only types `Once`/`SpinLock`（WARN） | 同上；本线不改 03/18 |
+| `scripts/manual-verify.ps1 -CheckOnly` | **34 passed / 0 failed** | 19 正例 + 15 负例；宿主 |
+| `scripts/manual-tutorial-check.ps1 -CheckOnly` | **PASS**（11 完整 `fn main` 块） | 教程 v0.3.3；改教程后重跑 |
+| `scripts/manual-fragments-check.ps1 -CheckOnly` | **0 failed invariants**（fences 126；complete-main 11；blocks 63；fragments 39） | 脚本会写 `gl-05-fragments-2026-12-22.json`；本线不提交该旧名证据 |
+
+## 3. 本批提交计划（逐块 commit+push，小增量，docs-only `[skip ci]`）
+
+1. **B0 盘点**：本文件（`docs/l9.5/gl-05-manual-inventory-2027-01-01.md`）。
+2. **B1 完整清单（生成）**：`docs/manual/19-完整清单（源码对照）.md` + `docs/manual/19-完整清单.template.md` + `scripts/manual-index.ps1`（`-Sync`/`-CheckOnly`/`-JsonOut`；只读提取设计 18 §3.0/§5/§6/§7/§8 + 教程附录 A/D，对照 `token.rs::KEYWORDS`/`diag.rs::codes::ALL` 计数）+ 生成证据 `docs/l9.5/gl-05-manual-index-2027-01-01.json`。
+3. **B2 教程 v0.3.4**：`00-零基础教程.md` 小增量（§2.9 布局；§8.4/§12 用户泛型当前/规划；附录 B/C/D 以当前源码为准；文首版本注）；重建桌面 HTML、记录大小/SHA；更新校验证据（manual-verify / tutorial-blocks / fragments / fragments-check）；不删旧归档/旧证据。
+4. **B3 参考手册 01–13**：13 个新章节（草稿；✅/🟡/⬜；每章概念→最小例子→预期/错误→常见坑；引用教程/14–18/19）；`scripts/manual-reference-check.ps1` 校验 `man` 完整块 + 证据 JSON。
+5. **B4 不变量/README/请求**：15 §15.7 状态注；README §2 章节表与当前版本/证据/指针；`docs/l9.5/parallel-docs-requests-2027-01-01.md` 记录请求/剩余；如发现文档-源码不一致追加 `open-issues-2027-01-01.md`（只追加）。
+
+## 4. 需要 Lead/其他线确认的事项（本线不自行改）
+
+- **教程附录 B/C/D 与源码不一致**：附录 B `#[test]` 标 ⬜ 规划、缺 `#[blocking]`；附录 C 缺 BI-31/32 与 `spin_*`/`once_*` 等；附录 D 用户泛型写 ⬜。本批在教程内直接修正（文档写域内），并在 19 生成清单标明以 18/源码为准；HTML 随之重建（旧归档保留）。
+- **`Once`/`SpinLock`（源码 builtin types）不在 03 §5 BI 表**：`contract-bi` WARN `source_only_types`；属 GL-07/设计 03 的 BI 单一源决定（本线不改 03/18/BI 表；可在 19 中注明 source-only 存在、不写成 BI 条目）。
+- **B10–B13 语义未进教程/15**：本批只写 GL-04b 当前实现（S1/S2，时间戳+提交）；B10–B13 逐条进教程/15 留后续 docs 批（需 Lead 定范围/不重跑验证）。
+- **“只读文档能写代码”独立验证、clean VM/真机/arm64**：非文档可解，留独立/用户/环境窗口；本批不宣称。
+- **GL-05 关闭/Gate 勾选**：Lead 验收；本线不勾、不关、不代签。
+
+## 5. 不宣称
+
+不宣称 GL-05 关闭、Gate-L 通过、1.0 完成、clean、已发布、`只读文档能写代码` 已独立验证、真机/干净 VM/arm64 已跑、S3–S5/泛型 impl/enum/约束已可用、B10–B13 已进教程、P0 已收口。所有新增内容为文档草稿/生成对照/轻量校验；GL-04b 进行中，未落形态按 ⬜ 规划标注。
