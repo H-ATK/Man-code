@@ -426,7 +426,7 @@
       "id": "G-S-68",
       "rule": "Arm",
       "expect": "accept",
-      "source": "fn f(v: E) i64 { match v { E::A => 0, E::B(x) => x } }"
+      "source": "fn f(v: E) i64 { match v { E::A => 0, E::B(x) if x > 0 => x, _ => 0 } }"
     },
     {
       "id": "G-S-69",

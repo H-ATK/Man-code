@@ -1340,6 +1340,29 @@ fn eval_const_match(
             if let Some(frame) = ctx.frames.last_mut() {
                 frame.extend(binds);
             }
+            // 2027-01-02 GL-04f：常量 match 的守卫与运行期同语义——模式命中后守卫为 false 继续
+            // 尝试后续分支（v1 守卫仅字面量/`_`，无载荷绑定；仍先建帧以保持与后续扩展一致）。
+            if let Some(guard) = &arm.guard {
+                let Some(gty) = guard.ty else {
+                    if let Some(frame) = ctx.frames.last_mut() {
+                        frame.truncate(saved);
+                    }
+                    if pushed_frame {
+                        ctx.frames.pop();
+                    }
+                    return Err((guard.span, "常量 match 守卫缺少类型".to_string()));
+                };
+                let gv = eval_const_expr(guard, gty, types, consts, fns, ctx)?;
+                if !matches!(gv, GlobalInit::Bool(true)) {
+                    if let Some(frame) = ctx.frames.last_mut() {
+                        frame.truncate(saved);
+                    }
+                    if pushed_frame {
+                        ctx.frames.pop();
+                    }
+                    continue;
+                }
+            }
             let arm_ty = arm.body.ty.unwrap_or(expected);
             let result = eval_const_expr(&arm.body, arm_ty, types, consts, fns, ctx);
             if let Some(frame) = ctx.frames.last_mut() {
@@ -12088,16 +12111,39 @@ impl<'a> FnBuilder<'a> {
         for _ in arms {
             arm_blocks.push(self.new_block());
         }
+        // 2027-01-02 GL-04f：标量 `match` 守卫 v1——守卫分支额外分配 body/fallback 块。
+        // 守卫只允许字面量/`_`（checker 已保证无绑定/无 owned 载荷），fallback 在同一个
+        // 判别值临时上重派发后续分支（首个匹配优先；首个 `_` 作兜底）。
+        let mut body_blocks = Vec::with_capacity(arms.len());
+        let mut fallback_blocks: Vec<Option<BlockId>> = Vec::with_capacity(arms.len());
+        for (i, arm) in arms.iter().enumerate() {
+            if arm.guard.is_some() {
+                body_blocks.push(self.new_block());
+                fallback_blocks.push(Some(self.new_block()));
+            } else {
+                body_blocks.push(arm_blocks[i]);
+                fallback_blocks.push(None);
+            }
+        }
         let wildcard_block = self.new_block();
         // 汇合块最后分配（同枚举 match：保证活跃性扫描顺序）。
         let join = self.new_block();
 
         let mut targets = Vec::new();
         let mut otherwise = wildcard_block;
+        let mut seen_values: Vec<u64> = Vec::new();
         for (arm, block) in arms.iter().zip(arm_blocks.iter()) {
             match &arm.pat {
-                HirArmPat::Lit { value, .. } => targets.push((*value, *block)),
-                HirArmPat::Wild => otherwise = *block,
+                HirArmPat::Lit { value, .. } => {
+                    if !seen_values.contains(value) {
+                        seen_values.push(*value);
+                        targets.push((*value, *block));
+                    }
+                }
+                HirArmPat::Wild => {
+                    otherwise = *block;
+                    break;
+                }
                 _ => {}
             }
         }
@@ -12107,13 +12153,54 @@ impl<'a> FnBuilder<'a> {
             otherwise,
         });
 
+        // 守卫失败后的回退分派：只考虑当前分支之后的剩余分支。
+        for i in 0..arms.len() {
+            let Some(fb) = fallback_blocks[i] else {
+                continue;
+            };
+            self.switch_to(fb);
+            let mut t = Vec::new();
+            let mut oth = wildcard_block;
+            let mut seen: Vec<u64> = Vec::new();
+            for (arm, block) in arms.iter().zip(arm_blocks.iter()).skip(i + 1) {
+                match &arm.pat {
+                    HirArmPat::Lit { value, .. } => {
+                        if !seen.contains(value) {
+                            seen.push(*value);
+                            t.push((*value, *block));
+                        }
+                    }
+                    HirArmPat::Wild => {
+                        oth = *block;
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+            self.terminate(Terminator::SwitchInt {
+                discriminant: Operand::Copy(Place::local(discr)),
+                targets: t,
+                otherwise: oth,
+            });
+        }
+
         let mut wildcard_used = false;
-        for (arm, block) in arms.iter().zip(arm_blocks.iter()) {
-            self.switch_to(*block);
+        for (i, arm) in arms.iter().enumerate() {
+            self.switch_to(arm_blocks[i]);
             // GL-04f：同上——分支体可为 Block（`if let` 去糖），含 `return` 时按分支恢复 live。
             self.branch_bases.push(self.locals.len());
-            if matches!(arm.pat, HirArmPat::Wild) {
+            if matches!(arm.pat, HirArmPat::Wild) && arm.guard.is_none() {
                 wildcard_used = true;
+            }
+            if let Some(guard) = &arm.guard {
+                if let Some(g) = self.lower_operand(guard) {
+                    self.terminate(Terminator::SwitchInt {
+                        discriminant: g,
+                        targets: vec![(1, body_blocks[i])],
+                        otherwise: fallback_blocks[i].unwrap_or(wildcard_block),
+                    });
+                    self.switch_to(body_blocks[i]);
+                }
             }
             let arm_mark = self.begin_scope();
             let _ = &arm.pat;
@@ -14143,6 +14230,9 @@ fn dynamic_shapes(f: &HirFn, types: &TypeTable) -> HashMap<u32, Vec<DynShape>> {
             HirExprKind::Match { scrutinee, arms } => {
                 walk_expr(scrutinee, cand, types, out);
                 for arm in arms {
+                    if let Some(guard) = &arm.guard {
+                        walk_expr(guard, cand, types, out);
+                    }
                     walk_expr(&arm.body, cand, types, out);
                 }
             }
@@ -14626,6 +14716,9 @@ impl<'a> FlagScan<'a> {
             HirExprKind::Match { scrutinee, arms } => {
                 self.scan_value(scrutinee, cf);
                 for arm in arms {
+                    if let Some(guard) = &arm.guard {
+                        self.scan_value(guard, true);
+                    }
                     self.scan_value(&arm.body, true);
                 }
             }

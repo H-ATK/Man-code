@@ -540,6 +540,8 @@ pub enum MatchPat {
 #[derive(Clone, Debug, PartialEq)]
 pub struct MatchArm {
     pub pat: MatchPat,
+    /// GL-04f（2027-01-02）：分支守卫 `pat if cond => body`（v1 仅标量字面量/`_` 分支）。
+    pub guard: Option<Expr>,
     pub body: Expr,
     pub span: Span,
 }

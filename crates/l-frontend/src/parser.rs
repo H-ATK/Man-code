@@ -3610,10 +3610,21 @@ impl<'a> Parser<'a> {
                 let astart = self.span();
                 let before = self.pos;
                 let pat = self.parse_match_pat();
+                self.skip_newlines();
+                let guard = if self.eat(&TokenKind::If) {
+                    Some(self.parse_expr())
+                } else {
+                    None
+                };
                 self.expect(&TokenKind::FatArrow, "`=>`");
                 let body = self.parse_expr();
                 let span = astart.merge(self.prev_span());
-                arms.push(MatchArm { pat, body, span });
+                arms.push(MatchArm {
+                    pat,
+                    guard,
+                    body,
+                    span,
+                });
 
                 let _ = self.eat(&TokenKind::Comma);
 

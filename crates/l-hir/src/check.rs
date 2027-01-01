@@ -7643,7 +7643,10 @@ impl Checker<'_> {
 
                     match &mut arm.pat {
                         HirArmPat::Wild => {
-                            has_wild = true;
+                            // 2027-01-02 GL-04f：带守卫的 `_` 不等于兜底（守卫可能失败后继续匹配后续分支）。
+                            if arm.guard.is_none() {
+                                has_wild = true;
+                            }
                         }
                         // 上面已经解析掉；走到这里是错误路径（已报诊断）
                         HirArmPat::PreludeVariant { .. } => {}
@@ -7664,8 +7667,10 @@ impl Checker<'_> {
                             if enum_ty != scrutinee_ty {
                                 self.mismatch(enum_ty, scrutinee_ty, arm.span, "模式里的枚举");
                             }
-                            if let Some(slot) = covered.get_mut(index as usize) {
-                                *slot = true;
+                            if arm.guard.is_none() {
+                                if let Some(slot) = covered.get_mut(index as usize) {
+                                    *slot = true;
+                                }
                             }
                             let fields = variants
                                 .get(index as usize)
@@ -7830,6 +7835,29 @@ impl Checker<'_> {
                         }
                     }
 
+                    // 2027-01-02 GL-04f：`match` 守卫 v1——仅标量字面量（整数/bool/char）与 `_` 分支；
+                    // 枚举/绑定模式守卫后续切片（当前显式拒绝，不静默忽略）。
+                    if let Some(guard) = &mut arm.guard {
+                        let supported = matches!(&arm.pat, HirArmPat::Wild | HirArmPat::Lit { .. });
+                        if !supported {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    arm.span,
+                                    "带守卫的 `match` v1 仅支持标量字面量（整数/bool/char）与 `_` 分支；枚举变体/绑定模式守卫后续切片",
+                                )
+                                .with_help(
+                                    "改写为普通 `match` 分支，在分支体内用 `if` 语句处理条件；或先把值投影为标量后再 match",
+                                ),
+                            );
+                        }
+                        let bool_ty = self.types.bool();
+                        if let Some(got) = self.infer(guard, Some(bool_ty)) {
+                            if got != bool_ty {
+                                self.mismatch(got, bool_ty, guard.span, "match 守卫");
+                            }
+                        }
+                    }
                     let want_arm = result_ty.or(expected);
                     let mut body_ty = self.infer(&mut arm.body, want_arm);
                     // B5-R12：match 分支的 unsized/重借用强转（`match c { true => &a, _ => &b }` → `&[T]`；

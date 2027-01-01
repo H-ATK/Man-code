@@ -894,6 +894,8 @@ impl AtomicBuiltin {
 #[derive(Debug)]
 pub struct HirArm {
     pub pat: HirArmPat,
+    /// GL-04f（2027-01-02）：`match` 分支守卫；`if let` 去糖产生的分支为 `None`。
+    pub guard: Option<HirExpr>,
     pub body: HirExpr,
     pub span: Span,
 }

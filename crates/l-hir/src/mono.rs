@@ -2265,6 +2265,7 @@ impl<'a> Mono<'a> {
     fn rewrite_arm(&mut self, a: &MatchArm, map: &HashMap<String, Type>) -> MatchArm {
         MatchArm {
             pat: self.rewrite_match_pat(&a.pat, map),
+            guard: a.guard.as_ref().map(|g| self.rewrite_expr(g, map)),
             body: self.rewrite_expr(&a.body, map),
             span: a.span,
         }

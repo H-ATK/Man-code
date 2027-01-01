@@ -257,6 +257,9 @@ fn walk_expr(e: &HirExpr, c: &mut Counts) {
         HirExprKind::Match { scrutinee, arms } => {
             walk_expr(scrutinee, c);
             for arm in arms {
+                if let Some(guard) = &arm.guard {
+                    walk_expr(guard, c);
+                }
                 walk_expr(&arm.body, c);
             }
         }

@@ -526,6 +526,9 @@ fn walk_expr_muts(
         } => {
             walk_expr_muts(scrutinee, out, hints, mut_only);
             for arm in arms {
+                if let Some(guard) = &arm.guard {
+                    walk_expr_muts(guard, out, hints, mut_only);
+                }
                 walk_expr_muts(&arm.body, out, hints, mut_only);
             }
         }
@@ -5099,11 +5102,13 @@ impl Resolver<'_> {
                 let arms = vec![
                     HirArm {
                         pat,
+                        guard: None,
                         body: block_expr(then_block),
                         span: *span,
                     },
                     HirArm {
                         pat: HirArmPat::Wild,
+                        guard: None,
                         body: block_expr(else_block),
                         span: *span,
                     },
@@ -5523,10 +5528,12 @@ impl Resolver<'_> {
                     // 每个分支独立作用域：绑定只在该分支体内可见
                     self.push_scope();
                     let pat = self.resolve_arm_pat(&arm.pat);
+                    let guard = arm.guard.as_ref().map(|g| self.resolve_expr(g));
                     let body = self.resolve_expr(&arm.body);
                     self.pop_scope();
                     resolved.push(HirArm {
                         pat,
+                        guard,
                         body,
                         span: arm.span,
                     });
