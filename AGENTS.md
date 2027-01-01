@@ -10,7 +10,7 @@
 
 # AGENTS.md — 开工须知（AI 规则唯一入口；2027-01-01 D515 精简版）
 
-> **▶ D514/D515（用户 2027-01-01 ~13:50/13:57）：清单优先 + 能并行全部并行**：停止无限探针/中期大检查；逐项写完整 Gate-L 清单（首项 GL-04b）→轻量自检→无问题直接继续；问题入 open-issues 交 fixer AI；并行车道：core-2 核心 OQ-U-05、manual-writer GL-05 文档、dap-debug GL-11e DAP、std-host GL-08 新文件；共享核心文件不并写；省 token：小读集/grep/无全量门-probes/短报告/写域隔离；全清单写完后统一全量检查/性能/优化/审计/Gate 收口（D91 最终验证阶段恢复）；19 D514–D517。**
+> **▶ D514/D515（用户 2027-01-01 ~13:50/13:57）：清单优先 + 能并行全部并行**：停止无限探针/中期大检查；逐项写完整 Gate-L 清单（首项 GL-04b）→轻量自检→无问题继续；问题入 open-issues 交 fixer；并行：core-2 OQ-U-05、manual-writer GL-05、dap-debug DAP、std-host GL-08；共享核心文件不并写；全清单写完后统一全量检查/性能/优化/审计/Gate 收口（D91 最终验证阶段恢复）；19 D514–D517。**
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。D505：除 Pure 外全部 MITNC；Pure 非商用计划见 §1。
 >
@@ -31,7 +31,7 @@
 - **D508 token 瘦身**：历史归档到 `docs/l9.5/archive/token-slim-2027-01-01/`；备份 `C:\Users\20823\Desktop\Man大文件\token-slim-2027-01-01\`；不删证据、不降质量、不 P0 waiver。
 - **边界**：C+4 冻结/D178；C+5=A；C+3/C+2 不动；GAP-35 OPEN（D180 先卸载旧版再装新版）；D196/D108/D109/D112/D113/D185/D186/D193 照旧（详见 19）。
 - **红线**：P0 不 waiver；L2；独立复核/verify 不可省；不把 GAP 写成已实现；不宣称未证；安全>性能>简洁>易用；不删证据。
-- **当前门况**：Gate-L **NOT_PASSED**；Gate-E BLOCKED_BY_GATE_L；Gate-S（Pure 最后阶段、当前搁置）未开始；1.0 未完成；**GL-05/06/07=1/3（仅 GL-07 CLOSED F1）**；GL-04a/04c 未完成；GAP-03/07/25/FP 2/FP-STRUCT 1/FN-DIFF 3 仍开；IR-83 **OPEN**；D398 待用户；外部人工审计待。
+- **当前门况**：Gate-L **NOT_PASSED**；Gate-E BLOCKED_BY_GATE_L；Gate-S（Pure 最后阶段、当前搁置）未开始；1.0 未完成；**GL-05/06/07=1/3（仅 GL-07 CLOSED F1）**；GL-04a/04c 未完成；GAP-03/07/25/FP 2/FP-STRUCT 1/FN-DIFF 3 仍开；IR-83 **OPEN**；D398 已定案（19 D518）；外部人工审计/外部试用待。
 
 ## 2. 角色与写入规则
 - **Lead**：计划/评审/验收/文档/状态；**不写 Man 代码**；只写 Lead 文件（19/AGENTS/HANDOFF/manifest/Gate/BOMB/README/规划清单/archive）；不代签、不发布。
@@ -61,7 +61,7 @@
 - 开发期：不 tag/不发 Release/不 bump；产物仅本地/内部；不提交 target/dist/out/日志/临时/密钥；CI/源码/提交正常。
 - 测试：`scripts\check.cmd` 绿；H0 smoke；QEMU/孤儿清理；证据计数与 manifest.tests 对齐；H0–H3 按门。
 - 发布红线 D121–D125；`release.yml` 停用；正式发布仅全清单+全门+全测试/验收+用户同意。
-- GL-01 glibc 边界（D398 待用户；GL-01/GL-10 未过）：lanc=musl static-pie；完整工具链最低 glibc≥2.38；Rocky 9.9 整体不通过；Rocky 10.3 当前 bundle 复测 PASS；Ubuntu 24.04/Fedora 43 通过；Debian 12 占位；详见 19/21 归档。
+- GL-01 glibc 边界（D398 已按用户“直接开”定案，19 D518；GL-01/GL-10 未过）：lanc=musl static-pie；完整工具链最低 glibc≥2.38；Rocky 9.9 整体不通过；Rocky 10.3 当前 bundle 复测 PASS；Ubuntu 24.04/Fedora 43 通过；Debian 12 占位；详见 19/21 归档。
 - Gitee 镜像私有（CopperCoin/man-lang；PAT 已撤销、SSH only、仅 main）；origin GitHub 不变；详见 19。
 
 ## 6. 仓库/平台边界
@@ -81,4 +81,4 @@
 - 体量：AGENTS≤14KB、HANDOFF≤8KB、manifest≤30KB；长内容只写报告/19/archive；入口文件保持精简。
 - **防膨胀（D509，自动）**：入口只放当前状态+指针；逐轮细节只进轮报告/台账；17/Gate 留最近 20 条 bullet、21 留最近 10 节、KP 留 P-01..P-24 摘要+最近 10 条 P；超窗自动归档 `docs/l9.5/archive/round-logs/`（`python scripts/trim_docs.py`，幂等）；提交前必须 `python scripts/doc_budget.py` 通过（`--all` 查全仓；超硬上限禁止提交）；硬上限/窗口见 `docs/l9.5/doc-growth-policy.md`；归档是证据不删；不再依赖人工周期清理。
 - **省 token**：默认最小读集；17/19/21/KNOWN_PITFALLS/Gate/archive 不整读；历史归档 `docs/l9.5/archive/token-slim-2027-01-01/`；备份 `Man大文件\token-slim-2027-01-01\`。
-- 待用户决定：D398 glibc 边界；外部人工审计；白帽启动/Pure 范围/任何 waiver/范围变更；发布与二进制 alpha 需明确批准；Pure 非商用许可文本（恢复前定稿）。
+- 待用户决定：外部人工审计/真实外部试用反馈；白帽启动/Pure 范围/任何 waiver/范围变更；发布与二进制 alpha 需明确批准；Pure 非商用许可文本（恢复前定稿）；D398 已按用户“直接开”定案（19 D518）。

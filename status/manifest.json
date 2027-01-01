@@ -1,10 +1,10 @@
 {
-  "updated_at": "2027-01-01T14:28:34+08:00",
-  "stage": "D514–D517 清单优先 + 并行（2027-01-01）：core-2 位域 S2 已推/S3-S4 WIP；dap-debug 切片3 已推 + ISS-06 emit-only；manual-writer GL-05 B5 + COMMON-01 B6 完成；std-host 停等接入；fixer ISS-01/03 FIXED；COMMON-01/GL-05/GL-08/GL-11e 未关；Gate-L NOT_PASSED；不称 clean。",
+  "updated_at": "2027-01-01T14:31:26+08:00",
+  "stage": "D518（用户“直接开”）：D398 按推荐边界定案；启动外部试用准备（manual-writer B7）、独立预审（auditor）、运行态无遥测观察（verify-runtime）；core-2 位域 S3/S4 WIP；dap-debug 全局 DWARF DIE 6d2ac69a4；清单优先/无中期全量门/性能/探针；Gate-L NOT_PASSED；不称 clean。",
   "tests": 2917,
-  "commit": "latest code 93f67a816（dap 切片3）/ d26385267（位域 S2）；manual B6 51ae12fad；docs D516/D517 见 git log",
+  "commit": "latest code 6d2ac69a4（ISS-06 子项2 emit-only）；core-2 S2 d26385267；manual B6 51ae12fad；D518 文档见 git log",
   "miscompile_probes": 991,
-  "state": "▶ 并行清单优先（B39 停于 R10/40）；core-2 位域 S2 `d26385267`（S3/S4 WIP）；b29 已交 GL-04b v1/OQ-U-06 v1/OQ-U-05 S1 退役；dap-debug 93f67a816；manual-writer GL-05 B5 + COMMON-01 B6；std-host 停等 ISS-02；COMMON-01-4 外部用户 ⬜；不称 clean",
+  "state": "▶ D518 清单优先并行（B39 停于 R10/40）；core-2 位域 S3/S4 WIP（S1/S2 已推）；dap-debug 全局 DWARF DIE 6d2ac69a4（DAP Globals 继续）；manual-writer B7 外部试用准备；auditor/verify-runtime 启动；D398 定案；COMMON-01-4 ⬜；不称 clean",
   "evidence_counts": "B39-R10 aligned; totals 131/2921/6/2915/2917 (131 bins); snapshot docs/l9.5/evidence-counts.json",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
@@ -68,7 +68,7 @@
     "owner": "b29-takeover",
     "scope": "D514/D515: compiler core writer for GL-04b (S1 committed af11c4165, continue S2-S6); sole core writer; other lanes docs/DAP/new files; no paid; no clean; D91 final gate restored only at final verification"
   },
-  "pending_user": "D398 glibc 边界；外部人工审计；COMMON-01 外部用户；Pure 非商用许可正式文本（Pure 恢复前）；二进制/alpha 发布需用户明确批准；D501 生态细化；并行 docs/verify/independent 线 token 成本（Lead 报备后启动）",
+  "pending_user": "外部人工审计/真实外部试用反馈（COMMON-01-4）；白帽启动/Pure 范围/任何 waiver/范围变更；发布与二进制 alpha 需用户明确批准；Pure 非商用许可正式文本（Pure 恢复前）；D398 已按用户“直接开”定案（19 D518）",
   "repo_visibility": {
     "public": [
       "Man-code",
@@ -197,12 +197,14 @@
     "gate_status": "Gate-L NOT_PASSED; 1.0 incomplete; no clean/OSI claim; D91 full gate/complete conformance/independent review restored at final verification only"
   },
   "team": {
-    "core-2": "running: OQ-U-05 bitfields S3/S4 (S2 d26385267 pushed)",
-    "dap-debug": "running: ISS-06 emit-only DWARF slice (slice3 93f67a816 pushed); ISS-05/06 OPEN",
-    "manual-writer": "inactive: GL-05 B5 + COMMON-01 B6 done; awaits core-2 S3/S4 for doc sync",
+    "core-2": "running: OQ-U-05 bitfields S3/S4 (S1 516ed13f8, S2 d26385267 pushed)",
+    "dap-debug": "running: DAP Globals display slice (after emit-only 6d2ac69a4); ISS-05/06 OPEN",
+    "manual-writer": "running: B7 external trial kit + .github issue form (docs/.github only)",
+    "auditor": "running: independent pre-audit (not external human audit); docs/l9.5/independent-preaudit-2027-01-01.md",
+    "verify-runtime": "running: bounded runtime network/no-telemetry observation; docs/l9.5/common-01-runtime-network-observation-2027-01-01.md",
     "std-host": "inactive: std runtime slices 1-4 complete (55/55); waits ISS-02 integration",
     "fixer": "inactive: ISS-01/ISS-03 FIXED; on demand",
-    "b29-takeover": "inactive: retired after GL-04b v1 + OQ-U-06 v1 + OQ-U-05 S1",
+    "b29-takeover": "inactive: retired",
     "lead": "running"
   },
   "core_writer": "core-2 (b29 retired at 2027-01-01 14:16; sole compiler core writer)",
@@ -235,6 +237,15 @@
     "item4_real_use": "NOT MET (no external users/market evidence; internal dogfood not counted); needs user arrangement",
     "item5_honest_status": "entry docs honest; old pointer/community files missing; external audit pending",
     "status": "NOT CLOSED; all 5 items unsigned; COMMON-01-4 unmet; no clean/release",
-    "pending_user": "external trial/feedback, external audit, runtime no-telemetry observation/final verification, D398"
+    "pending_user": "external trial participants/feedback + external human audit; runtime observation (verify-runtime); final verification rerun; D398 decided per D518"
+  },
+  "d518": {
+    "date": "2027-01-01",
+    "user": "直接开 (in response to pending COMMON-01-4/external audit/runtime no-telemetry/D398)",
+    "d398": "decided by Lead interpretation: lanc=musl static-pie; full toolchain min glibc>=2.38; Rocky 9.9/RHEL9 full toolchain unsupported/overall not pass; Rocky 10.3 current bundle PASS; Ubuntu 24.04/Fedora 43 PASS; Debian 12 placeholder; old-glibc LLVM independent toolchain not in current 1.0; GL-01/GL-10 still not passed",
+    "external_trial": "manual-writer B7 trial kit + .github/ISSUE_TEMPLATE/trial-feedback.yml; no binary/release/tag; no public posting/invites yet; COMMON-01-4 remains NOT MET pending real external users",
+    "independent_preaudit": "auditor (independent AI pre-audit; NOT external human audit); read-only; no code/status edits; report docs/l9.5/independent-preaudit-2027-01-01.md",
+    "runtime_observation": "verify-runtime bounded runtime network/no-telemetry observation; not full gate/perf/CI; result is observation only, not complete proof",
+    "boundary": "D514 full-list-first verification/perf/optimization/independent audit/Gate closure still deferred; D518 is pre-start/evidence prep; no COMMON-01/GL-01/GL-10/Gate closure; no clean; no paid"
   }
 }
