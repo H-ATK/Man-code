@@ -383,3 +383,352 @@ impl S {
         );
     }
 }
+
+// ---------------------------------------------------------------------------- S3：测试固化 + 回归
+
+/// 三包树：`app` → `liba` → `libb`（transitive；`libb` 无依赖）。
+/// 返回 (入口 `app/src/main.man`, app 目录, liba 目录)。
+fn three_package_tree(
+    tag: &str,
+    libb_man: &str,
+    liba_man: &str,
+    app_man: &str,
+) -> (PathBuf, PathBuf, PathBuf) {
+    let root = prepare(tag);
+    write(
+        &root,
+        "app/mans.toml",
+        "[package]\nname = \"app\"\nversion = \"0.1.0\"\n\n[dependencies]\nliba = { path = \"../liba\" }\n",
+    );
+    write(
+        &root,
+        "liba/mans.toml",
+        "[package]\nname = \"liba\"\nversion = \"0.1.0\"\n\n[dependencies]\nlibb = { path = \"../libb\" }\n",
+    );
+    write(
+        &root,
+        "libb/mans.toml",
+        "[package]\nname = \"libb\"\nversion = \"0.1.0\"\n",
+    );
+    write(&root, "libb/src/libb.mans", libb_man);
+    write(&root, "liba/src/liba.mans", liba_man);
+    write(&root, "app/src/main.man", &format!("{HDR}{app_man}"));
+    (
+        root.join("app").join("src").join("main.man"),
+        root.join("app"),
+        root.join("liba"),
+    )
+}
+
+/// libb：公开函数 + `#[internal]` 函数（transitive 用例共用的最小依赖）。
+const LIBB_SRC: &str = r#"#[internal]
+fn libb_secret(x: i64) i64 {
+    return x + 100
+}
+
+fn libb_pub(x: i64) i64 {
+    return x * 3
+}
+"#;
+
+/// S3 正例：transitive 依赖 `app → liba → libb`——app 直接调用 libb 的公开 API（transitive 依赖包被
+/// 加载 + 运行期正确）；liba 的公开函数内部调用 libb 公开函数正常（同包/公开 API 可用）。
+#[test]
+fn transitive_dependencies_load_and_run() {
+    let (entry, _app_dir, _liba_dir) = three_package_tree(
+        "trans_ok",
+        LIBB_SRC,
+        r#"fn liba_via_pub(x: i64) i64 {
+    return libb_pub(x)
+}
+"#,
+        r#"fn main() i64 {
+    let a: i64 = libb_pub(4i64)
+    let b: i64 = liba_via_pub(5i64)
+    if a != 12i64 { return 1i64 }
+    if b != 15i64 { return 2i64 }
+    return 0i64
+}
+"#,
+    );
+    let home = target_home("trans_ok");
+    let (c, _, err) = run_env(&home, &["--run", entry.to_str().expect("utf8")]);
+    assert_eq!(
+        c,
+        Some(0),
+        "transitive 依赖包的公开 API 应可加载并运行正确：{err}"
+    );
+}
+
+/// S3 负例：transitive——app 直接使用 libb（孙依赖）的 `#[internal]` 函数 → `E-ITEM-INTERNAL`，
+/// 属包 `libb`、引用包 `app`。
+#[test]
+fn transitive_internal_used_from_app_is_rejected() {
+    let (entry, _app_dir, _liba_dir) = three_package_tree(
+        "trans_app_internal",
+        LIBB_SRC,
+        r#"fn liba_via_pub(x: i64) i64 {
+    return libb_pub(x)
+}
+"#,
+        r#"fn main() i64 {
+    let a: i64 = libb_secret(1i64)
+    return a
+}
+"#,
+    );
+    let home = target_home("trans_app_internal");
+    let (c, _, err) = run_env(&home, &["--check", entry.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "app 用孙依赖的 internal 应被拒：{err}");
+    assert!(
+        err.contains("E-ITEM-INTERNAL")
+            && err.contains("`libb_secret` 是包 `libb` 的 `#[internal]` 函数，不能从包 `app` 访问"),
+        "应报 E-ITEM-INTERNAL 并点名属包 libb / 引用包 app：{err}"
+    );
+}
+
+/// S3 负例：transitive——中间包 liba 自己引用 libb 的 `#[internal]` 函数 → `E-ITEM-INTERNAL`，
+/// 属包 `libb`、引用包 `liba`，且 span 落在 `liba.mans`（不是入口 `main.man`）。
+#[test]
+fn transitive_internal_used_from_intermediate_package_is_rejected() {
+    let (entry, _app_dir, liba_dir) = three_package_tree(
+        "trans_mid_internal",
+        LIBB_SRC,
+        r#"fn liba_via_secret(x: i64) i64 {
+    return libb_secret(x)
+}
+"#,
+        r#"fn main() i64 {
+    let a: i64 = liba_via_secret(1i64)
+    return a
+}
+"#,
+    );
+    let home = target_home("trans_mid_internal");
+    let (c, _, err) = run_env(&home, &["--check", entry.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "中间包 liba 用 libb internal 应被拒：{err}");
+    assert!(
+        err.contains("E-ITEM-INTERNAL")
+            && err
+                .contains("`libb_secret` 是包 `libb` 的 `#[internal]` 函数，不能从包 `liba` 访问"),
+        "应报 E-ITEM-INTERNAL 并点名属包 libb / 引用包 liba：{err}"
+    );
+    let liba_file = liba_dir.join("src").join("liba.mans");
+    let liba_name = liba_file
+        .file_name()
+        .expect("liba.mans")
+        .to_string_lossy()
+        .to_string();
+    assert!(
+        err.contains(&liba_name),
+        "span 应落在 liba 源文件 `{liba_name}`：{err}"
+    );
+}
+
+/// liba（S3 泛型 internal 用例）：`#[internal]` 泛型函数 + 泛型 struct；公开函数内部同包使用它们。
+const LIBA_GENERIC_INTERNAL: &str = r#"#[internal]
+fn liba_gen<T>(x: T) T {
+    return x
+}
+
+#[internal]
+struct LibAGen<T> {
+    v: T,
+}
+
+fn liba_pub(x: i64) i64 {
+    let g: LibAGen<i64> = LibAGen::<i64>(x)
+    return liba_gen::<i64>(g.v)
+}
+"#;
+
+/// S3 正例：依赖包公开函数内部使用本包 `#[internal]` 泛型函数 / 泛型 struct（同包允许），运行期正确。
+#[test]
+fn generic_internal_items_are_usable_within_package() {
+    let (entry, _) = two_package_tree(
+        "gen_same_pkg",
+        LIBA_GENERIC_INTERNAL,
+        r#"fn main() i64 {
+    let a: i64 = liba_pub(41i64)
+    if a != 41i64 { return 1i64 }
+    return 0i64
+}
+"#,
+    );
+    let home = target_home("gen_same_pkg");
+    let (c, _, err) = run_env(&home, &["--run", entry.to_str().expect("utf8")]);
+    assert_eq!(
+        c,
+        Some(0),
+        "同包 `#[internal]` 泛型函数/泛型 struct 应可用且运行正确：{err}"
+    );
+}
+
+/// S3 负例：跨包使用 `#[internal]` 泛型函数（`liba_gen::<i64>`）/ 泛型 struct（`LibAGen::<i64>`）→
+/// `E-ITEM-INTERNAL`（泛型不绕过包可见性）。
+#[test]
+fn generic_internal_items_are_rejected_cross_package() {
+    let cases: &[(&str, &str, &str)] = &[
+        (
+            "gen_fn",
+            r#"fn main() i64 {
+    let a: i64 = liba_gen::<i64>(2i64)
+    return a
+}
+"#,
+            "`liba_gen` 是包 `liba` 的 `#[internal]` 函数，不能从包 `app` 访问",
+        ),
+        (
+            "gen_struct",
+            r#"fn main() i64 {
+    let g: LibAGen<i64> = LibAGen::<i64>(1i64)
+    return g.v
+}
+"#,
+            "`LibAGen` 是包 `liba` 的 `#[internal]` 类型，不能从包 `app` 访问",
+        ),
+    ];
+    for (tag, app_man, expect) in cases {
+        let (entry, _) =
+            two_package_tree(&format!("gen_cross_{tag}"), LIBA_GENERIC_INTERNAL, app_man);
+        let home = target_home(&format!("gen_cross_{tag}"));
+        let (c, _, err) = run_env(&home, &["--check", entry.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{tag}] 跨包 internal 泛型应被拒：{err}");
+        assert!(
+            err.contains("E-ITEM-INTERNAL") && err.contains(expect),
+            "[{tag}] 应报 E-ITEM-INTERNAL 并点名项/属包/引用包：{err}"
+        );
+    }
+}
+
+/// S3：`lanc build` 端到端——app 依赖 liba：用公开 API → `lanc build` 成功，产物可运行且结果正确；
+/// 改用 liba `#[internal]` → `lanc build` 退出 1 且 stderr 报 `E-ITEM-INTERNAL`（不只 `--check` 强制）。
+#[test]
+fn lanc_build_enforces_package_visibility() {
+    let (entry, app_dir) = two_package_tree(
+        "build_vis",
+        r#"#[internal]
+fn liba_internal(x: i64) i64 {
+    return x + 2i64
+}
+
+fn liba_pub(x: i64) i64 {
+    return x + 1i64
+}
+"#,
+        r#"fn main() i64 {
+    let a: i64 = liba_pub(4i64)
+    if a != 5i64 { return 1i64 }
+    return 0i64
+}
+"#,
+    );
+    let home = target_home("build_vis");
+    let (c, out, err) = run_in_dir(&home, &app_dir, &["build"]);
+    assert_eq!(c, Some(0), "用公开 API 的 `lanc build` 应成功：{out}{err}");
+    let exe = if cfg!(windows) {
+        app_dir.join("target").join("app.exe")
+    } else {
+        app_dir.join("target").join("app")
+    };
+    assert!(
+        exe.is_file(),
+        "`lanc build` 产物应在 target/app*：{}",
+        exe.display()
+    );
+    let run = Command::new(&exe).output().expect("跑构建产物");
+    assert_eq!(
+        run.status.code(),
+        Some(0),
+        "构建产物应运行正确（stderr={}）",
+        String::from_utf8_lossy(&run.stderr)
+    );
+
+    // 负例：入口改用 liba 的 `#[internal]` 函数 → `lanc build` 应失败并报 E-ITEM-INTERNAL。
+    write(
+        &app_dir,
+        "src/main.man",
+        &format!("{HDR}fn main() i64 {{\n    let a: i64 = liba_internal(4i64)\n    return a\n}}\n"),
+    );
+    let (c2, _out2, err2) = run_in_dir(&home, &app_dir, &["build"]);
+    assert_eq!(c2, Some(1), "跨包 internal 的 `lanc build` 应失败：{err2}");
+    assert!(
+        err2.contains("E-ITEM-INTERNAL")
+            && err2
+                .contains("`liba_internal` 是包 `liba` 的 `#[internal]` 函数，不能从包 `app` 访问"),
+        "`lanc build` 应报 E-ITEM-INTERNAL 并点名项/属包/引用包：{err2}"
+    );
+    let _ = entry;
+}
+
+/// S3 回归：无 `mans.toml` 的旧 `.mans` 拼接模式——同目录 `.mans` 的 `#[internal]` 项仍可用（旧行为不变），
+/// 且不误报 `E-ITEM-INTERNAL`（包检查未启用 = 单包）。
+#[test]
+fn no_manifest_legacy_mans_internal_is_still_usable() {
+    let root = prepare("legacy_no_manifest");
+    write(
+        &root,
+        "helpers.mans",
+        r#"#[internal]
+fn legacy_secret(x: i64) i64 {
+    return x + 7i64
+}
+
+const LEGACY_K: i64 = 3i64
+"#,
+    );
+    write(
+        &root,
+        "main.man",
+        &format!(
+            "{HDR}fn main() i64 {{\n    let a: i64 = legacy_secret(2i64) + LEGACY_K\n    if a != 12i64 {{ return 1i64 }}\n    return 0i64\n}}\n"
+        ),
+    );
+    let entry = root.join("main.man");
+    let home = target_home("legacy_no_manifest");
+    let (c, _, err) = run_env(&home, &["--run", entry.to_str().expect("utf8")]);
+    assert_eq!(
+        c,
+        Some(0),
+        "无 manifest 的旧 `.mans` 拼接模式（同包）应保持可用：{err}"
+    );
+    assert!(
+        !err.contains("E-ITEM-INTERNAL"),
+        "无 manifest 不应误报跨包 E-ITEM-INTERNAL：{err}"
+    );
+}
+
+/// S3：公开 API 运行期正例（`use liba::liba_pub` 导入公开函数；liba 公开函数内部用本包
+/// `#[internal]` helper/const，同包允许）→ `--run` 退出 0。
+#[test]
+fn public_api_with_internal_helpers_is_usable_via_use() {
+    let (entry, _) = two_package_tree(
+        "use_public",
+        r#"#[internal]
+fn liba_hidden(x: i64) i64 {
+    return x + 9i64
+}
+
+#[internal]
+const LIBA_PRIV: i64 = 4
+
+fn liba_pub(x: i64) i64 {
+    return liba_hidden(x) + LIBA_PRIV
+}
+"#,
+        r#"use liba::liba_pub
+fn main() i64 {
+    let a: i64 = liba_pub(2i64)
+    if a != 15i64 { return 1i64 }
+    return 0i64
+}
+"#,
+    );
+    let home = target_home("use_public");
+    let (c, _, err) = run_env(&home, &["--run", entry.to_str().expect("utf8")]);
+    assert_eq!(
+        c,
+        Some(0),
+        "`use liba::liba_pub` 公开 API 应可用且运行期正确：{err}"
+    );
+}

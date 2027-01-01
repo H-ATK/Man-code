@@ -699,15 +699,30 @@ impl Resolver<'_> {
         if !self.packages.is_enabled() {
             return;
         }
-        let owner = match kind {
-            InternalKind::Fn => self.internal_fns.get(name),
-            InternalKind::Const => self.internal_consts.get(name),
-            InternalKind::Static => self.internal_statics.get(name),
-            InternalKind::Type => self.internal_types.get(name),
+        let owner_of = |this: &Self, key: &str| {
+            match kind {
+                InternalKind::Fn => this.internal_fns.get(key),
+                InternalKind::Const => this.internal_consts.get(key),
+                InternalKind::Static => this.internal_statics.get(key),
+                InternalKind::Type => this.internal_types.get(key),
+            }
+            .copied()
+        };
+        // GL-04e S3：泛型实例名在解析期可能带单态化后缀（`liba_gen$i64` / `LibAGen$i64`）；按 `$` 前的
+        // 源码项名回查 `#[internal]` 记录，诊断也点源码名（不把 mangling 后缀暴露给用户）。
+        let mut owner = owner_of(self, name);
+        if owner.is_none() {
+            if let Some((base, _)) = name.split_once('$') {
+                owner = owner_of(self, base);
+            }
         }
-        .copied();
         let Some(owner) = owner else {
             return;
+        };
+        // 诊断点名源码项名（去掉单态化 `$<实参>` 后缀，如 `liba_gen$i64` → `liba_gen`）。
+        let display = match name.split_once('$') {
+            Some((base, _)) => base,
+            None => name,
         };
         let from = self.pkg_of(span);
         if owner == from {
@@ -720,7 +735,7 @@ impl Resolver<'_> {
                 codes::ITEM_INTERNAL,
                 span,
                 format!(
-                    "`{name}` 是包 `{owner_name}` 的 `#[internal]` {}，不能从包 `{from_name}` 访问",
+                    "`{display}` 是包 `{owner_name}` 的 `#[internal]` {}，不能从包 `{from_name}` 访问",
                     kind.label()
                 ),
             )
