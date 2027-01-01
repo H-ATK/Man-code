@@ -394,11 +394,15 @@ fn walk_stmt_muts(
         }
         ast::Stmt::IfLet {
             scrutinee,
+            guard,
             then,
             otherwise,
             ..
         } => {
             walk_expr_muts(scrutinee, out, hints, mut_only);
+            if let Some(g) = guard {
+                walk_expr_muts(g, out, hints, mut_only);
+            }
             walk_block_muts(then, out, hints, mut_only);
             if let Some(o) = otherwise {
                 walk_stmt_muts(o, out, hints, mut_only);
@@ -5054,6 +5058,7 @@ impl Resolver<'_> {
             Stmt::IfLet {
                 pat,
                 scrutinee,
+                guard,
                 then,
                 otherwise,
                 span,
@@ -5061,6 +5066,7 @@ impl Resolver<'_> {
                 let scrutinee = self.resolve_expr(scrutinee);
                 self.push_scope();
                 let pat = self.resolve_arm_pat(pat);
+                let guard = guard.as_ref().map(|g| self.resolve_expr(g));
                 let then_block = self.resolve_block(then);
                 self.pop_scope();
                 let block_expr = |b: HirBlock| HirExpr {
@@ -5070,7 +5076,7 @@ impl Resolver<'_> {
                 };
                 // `_` 模式无条件匹配：不建 match（对任意类型 scrutinee 都合法；只求值一次并丢弃），
                 // 等价于「`let _ = e` 后执行 then」；else 不可达、不降级。
-                if matches!(pat, HirArmPat::Wild) {
+                if matches!(pat, HirArmPat::Wild) && guard.is_none() {
                     let mut stmts = vec![HirStmt::Let {
                         local: LocalId(u32::MAX),
                         name: "_".to_string(),
@@ -5102,7 +5108,7 @@ impl Resolver<'_> {
                 let arms = vec![
                     HirArm {
                         pat,
-                        guard: None,
+                        guard,
                         body: block_expr(then_block),
                         span: *span,
                     },

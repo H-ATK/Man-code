@@ -2118,6 +2118,40 @@ fn eval_const_iflet_stmt(
         if let Some(frame) = ctx.frames.last_mut() {
             frame.extend(binds);
         }
+        // 2027-01-02 GL-04f：`if let`/`while let` 守卫——模式命中后守卫为 false 时走后续
+        // `_`/break 臂（与运行期同一语义）；守卫仍可读本 arm 绑定。
+        if let Some(guard) = &arm.guard {
+            let Some(gty) = guard.ty else {
+                if let Some(frame) = ctx.frames.last_mut() {
+                    frame.truncate(saved);
+                }
+                if pushed_frame {
+                    ctx.frames.pop();
+                }
+                return Err((guard.span, "常量 if let 守卫缺少类型".to_string()));
+            };
+            let gv = match eval_const_expr(guard, gty, types, consts, fns, ctx) {
+                Ok(v) => v,
+                Err(e) => {
+                    if let Some(frame) = ctx.frames.last_mut() {
+                        frame.truncate(saved);
+                    }
+                    if pushed_frame {
+                        ctx.frames.pop();
+                    }
+                    return Err(e);
+                }
+            };
+            if !matches!(gv, GlobalInit::Bool(true)) {
+                if let Some(frame) = ctx.frames.last_mut() {
+                    frame.truncate(saved);
+                }
+                if pushed_frame {
+                    ctx.frames.pop();
+                }
+                continue;
+            }
+        }
         let result = eval_const_stmt_block(block, ret_ty, fallback, types, consts, fns, ctx);
         if let Some(frame) = ctx.frames.last_mut() {
             frame.truncate(saved);

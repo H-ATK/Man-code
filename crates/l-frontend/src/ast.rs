@@ -439,6 +439,8 @@ pub enum Stmt {
     IfLet {
         pat: MatchPat,
         scrutinee: Expr,
+        /// GL-04f（2027-01-02）：可选守卫 `if let P = e if cond { ... }`；`while let` 同形。
+        guard: Option<Expr>,
         then: Block,
         otherwise: Option<Box<Stmt>>,
         span: Span,

@@ -240,11 +240,25 @@ fn dump_stmt(out: &mut String, stmt: &Stmt, level: usize) {
         Stmt::IfLet {
             pat,
             scrutinee,
+            guard,
             then,
             otherwise,
             ..
         } => {
-            let _ = writeln!(out, "if let {} = {}", pat_text(pat), expr(scrutinee));
+            match guard {
+                Some(g) => {
+                    let _ = writeln!(
+                        out,
+                        "if let {} = {} if {}",
+                        pat_text(pat),
+                        expr(scrutinee),
+                        expr(g)
+                    );
+                }
+                None => {
+                    let _ = writeln!(out, "if let {} = {}", pat_text(pat), expr(scrutinee));
+                }
+            }
             dump_block(out, then, level + 1);
             if let Some(other) = otherwise {
                 indent(out, level);

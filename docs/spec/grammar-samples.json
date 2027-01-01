@@ -594,13 +594,13 @@
       "id": "G-S-96",
       "rule": "IfLetStmt",
       "expect": "accept",
-      "source": "fn f(o: Option<i64>) i64 {\n    if let Option::Some(v) = o {\n        return v\n    } else {\n        return 0i64\n    }\n}"
+      "source": "fn f(o: Option<i64>) i64 {\n    if let Option::Some(v) = o if v > 0i64 {\n        return v\n    } else {\n        return 0i64\n    }\n}"
     },
     {
       "id": "G-S-97",
       "rule": "WhileLetStmt",
       "expect": "accept",
-      "source": "fn f(o: Option<i64>) i64 {\n    let mut x: Option<i64> = o\n    while let Option::Some(v) = x {\n        x = Option::None\n    }\n    return 0i64\n}"
+      "source": "fn f(o: Option<i64>) i64 {\n    let mut x: Option<i64> = o\n    while let Option::Some(v) = x if v > 0i64 {\n        x = Option::None\n    }\n    return 0i64\n}"
     },
     {
       "id": "G-S-98",

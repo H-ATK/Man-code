@@ -2667,7 +2667,14 @@ impl<'a> Parser<'a> {
                     self.bump(); // let
                     let pat = self.parse_match_pat();
                     self.expect(&TokenKind::Eq, "`=`");
-                    Some((pat, self.parse_expr()))
+                    let scrutinee = self.parse_expr();
+                    // GL-04f（2027-01-02）：可选守卫 `if let P = e if cond { ... }`。
+                    let guard = if self.eat(&TokenKind::If) {
+                        Some(self.parse_expr())
+                    } else {
+                        None
+                    };
+                    Some((pat, scrutinee, guard))
                 } else {
                     None
                 };
@@ -2680,10 +2687,11 @@ impl<'a> Parser<'a> {
 
                 let otherwise = self.parse_else_tail();
                 let span = start.merge(self.prev_span());
-                if let Some((pat, scrutinee)) = let_pat {
+                if let Some((pat, scrutinee, guard)) = let_pat {
                     Stmt::IfLet {
                         pat,
                         scrutinee,
+                        guard,
                         then,
                         otherwise,
                         span,
@@ -2706,11 +2714,18 @@ impl<'a> Parser<'a> {
                     let pat = self.parse_match_pat();
                     self.expect(&TokenKind::Eq, "`=`");
                     let scrutinee = self.parse_expr();
+                    // GL-04f（2027-01-02）：`while let P = e if cond { body }`——守卫失败退出循环。
+                    let guard = if self.eat(&TokenKind::If) {
+                        Some(self.parse_expr())
+                    } else {
+                        None
+                    };
                     let body = self.parse_block();
                     let span = start.merge(self.prev_span());
                     let iflet = Stmt::IfLet {
                         pat,
                         scrutinee,
+                        guard,
                         then: body,
                         otherwise: Some(Box::new(Stmt::Break(span))),
                         span,

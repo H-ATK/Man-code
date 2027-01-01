@@ -2068,12 +2068,14 @@ impl<'a> Mono<'a> {
             Stmt::IfLet {
                 pat,
                 scrutinee,
+                guard,
                 then,
                 otherwise,
                 span,
             } => Stmt::IfLet {
                 pat: self.rewrite_match_pat(pat, map),
                 scrutinee: self.rewrite_expr(scrutinee, map),
+                guard: guard.as_ref().map(|g| self.rewrite_expr(g, map)),
                 then: self.rewrite_block(then, map),
                 otherwise: otherwise
                     .as_ref()

@@ -3,7 +3,8 @@
 //! v1 范围：标量字面量（整数/bool/char）与 `_` 分支，以及 Copy/no-drop 枚举变体（含 Copy 载荷绑定）守卫；
 //! 模式命中后守卫为 false 继续按顺序尝试后续分支（同值字面量/同变体/后续 `_`/兜底）；守卫类型必须 bool；
 //! 守卫 `_` 与守卫变体不算穷尽覆盖（穷尽性仍需无守卫分支）。需要析构的被匹配值（如含 String 的 enum）
-//! 或非 Copy 载荷绑定显式 `E-UNSUPPORTED`；`if let`/`while let`/`let ... else` 守卫后续。
+//! 或非 Copy 载荷绑定显式 `E-UNSUPPORTED`；`if let P = e if cond` / `while let P = e if cond` 同样支持
+//! （守卫 false 走 else / 退出循环）；`let ... else` 守卫后续。
 //! 运行期与常量求值（`const`/`const fn`）同语义（`eval_const_match`）。
 use std::path::PathBuf;
 use std::process::Command;
@@ -188,6 +189,80 @@ fn main() i64 {
         c,
         Some(0),
         "枚举 Copy/no-drop 守卫（含前缀 &e 与 const）应 exit 0：{out}{err}"
+    );
+}
+
+#[test]
+fn if_let_and_while_let_guards_run_and_const() {
+    const SRC: &str = r#"
+enum E { A, B(i64) }
+fn main() i64 {
+    let mut sum = 0i64
+    let e1 = E::B(5i64)
+    if let E::B(x) = e1 if x > 0i64 {
+        sum += x
+    } else {
+        return 1i64
+    }
+    let e2 = E::B(-1i64)
+    if let E::B(x) = e2 if x > 0i64 {
+        return 2i64
+    } else {
+        sum += 1i64
+    }
+    if sum != 6i64 { return 3i64 }
+
+    let mut count = 0i64
+    if let 1i64 = 1i64 if count == 0i64 {
+        count += 1i64
+    } else {
+        return 4i64
+    }
+    if let 2i64 = 1i64 if true {
+        return 5i64
+    } else {
+        count += 10i64
+    }
+    if count != 11i64 { return 6i64 }
+
+    while let 1i64 = 1i64 if count < 13i64 {
+        count += 1i64
+    }
+    if count != 13i64 { return 7i64 }
+
+    let mut k = 0i64
+    while let E::B(_) = E::B(1i64) if k < 2i64 {
+        k += 1i64
+    }
+    if k != 2i64 { return 8i64 }
+    return 0i64
+}
+
+const fn wl(limit: i64) i64 {
+    let mut k = 0i64
+    while let 1i64 = 1i64 if k < limit {
+        k += 1i64
+    }
+    return k
+}
+const fn ifl(flag: bool) i64 {
+    let mut r = 0i64
+    if let 1i64 = 1i64 if flag {
+        r = 10i64
+    } else {
+        r = 20i64
+    }
+    return r
+}
+const _: () = assert(wl(3i64) == 3i64)
+const _: () = assert(ifl(true) == 10i64)
+const _: () = assert(ifl(false) == 20i64)
+"#;
+    let (c, out, err) = run("iflet", SRC, false);
+    assert_eq!(
+        c,
+        Some(0),
+        "if let / while let 守卫（运行期与 const fn）应 exit 0：{out}{err}"
     );
 }
 
