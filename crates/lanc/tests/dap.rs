@@ -1,4 +1,4 @@
-﻿//! `lanc dap` 的端到端回归（Windows x64）。
+//! `lanc dap` 的端到端回归（Windows x64）。
 //!
 //! 用真正的 stdio DAP 帧驱动：编译一个 Man 程序，设行断点，跑过去，
 //! 查栈帧行号，再继续到退出。比单测 `LineTable` 更能抓住
@@ -36,6 +36,16 @@ fn json_path(path: &Path) -> String {
             .replace('\\', "\\\\")
             .replace('"', "\\\"")
     )
+}
+
+/// GL-11e：从 DAP `variables` 响应里取指定变量/寄存器名的 `value` 字符串（`"name":"x","value":"…"`）。
+fn dap_var_value(msg: &str, name: &str) -> String {
+    let pat = format!("\"name\":\"{name}\",\"value\":\"");
+    let i = msg
+        .find(&pat)
+        .unwrap_or_else(|| panic!("DAP 响应里应有变量/寄存器 {name}：{msg}"))
+        + pat.len();
+    msg[i..].split('"').next().unwrap_or("").to_string()
 }
 
 /// 第 299 轮：测试临时目录守卫——测试 panic / 提前返回时也在 Drop 里删除，避免失败运行把
@@ -9713,14 +9723,16 @@ fn main() i64 {
     dap.send("scopes", "{\"frameId\":2}");
     let sc2 = dap.response(dap.seq);
     assert!(
-        sc2.contains("\"variablesReference\":102") && !sc2.contains("\"Registers\""),
-        "帧 2 scopes 应为 Locals ref=102（无 Registers）：{sc2}"
+        sc2.contains("\"variablesReference\":102")
+            && sc2.contains("\"variablesReference\":202")
+            && sc2.contains("\"Registers\""),
+        "帧 2 scopes 应为 Locals ref=102 + Registers ref=202：{sc2}"
     );
     dap.send("scopes", "{\"frameId\":3}");
     let sc3 = dap.response(dap.seq);
     assert!(
-        sc3.contains("\"variablesReference\":103"),
-        "帧 3 scopes 应为 Locals ref=103：{sc3}"
+        sc3.contains("\"variablesReference\":103") && sc3.contains("\"variablesReference\":203"),
+        "帧 3 scopes 应为 Locals ref=103 + Registers ref=203：{sc3}"
     );
     // 第 301 轮：frameId 越界明确报错（与 295 evaluate 一致；不再静默空）。
     dap.send("scopes", "{\"frameId\":9}");
@@ -9768,6 +9780,59 @@ fn main() i64 {
     assert!(
         v3.contains("\"name\":\"v\"") && v3.contains("\"value\":\"5\""),
         "帧 3 Locals v：{v3}"
+    );
+
+    // GL-11e 切片 2：调用者帧 Registers（ref=200+N）——非 volatile 为恢复值（0x…）；volatile 标「不可用」。
+    dap.send("variables", "{\"variablesReference\":202}");
+    let reg2 = dap.response(dap.seq);
+    for name in [
+        "rip", "rsp", "rbp", "rbx", "rsi", "rdi", "r12", "r13", "r14", "r15",
+    ] {
+        let val = dap_var_value(&reg2, name);
+        assert!(
+            val.starts_with("0x") && val.len() == 18,
+            "帧 2 Registers 的 {name} 应为 0x…/16 位恢复值（实际 {val}）：{reg2}"
+        );
+    }
+    for name in ["rax", "rcx", "rdx", "r8", "r9", "r10", "r11"] {
+        assert_eq!(
+            dap_var_value(&reg2, name),
+            "不可用（调用者帧 volatile 寄存器未恢复）",
+            "帧 2 volatile 寄存器 {name} 应标不可用：{reg2}"
+        );
+    }
+    dap.send("variables", "{\"variablesReference\":203}");
+    let reg3 = dap.response(dap.seq);
+    assert!(
+        dap_var_value(&reg3, "rip").starts_with("0x")
+            && dap_var_value(&reg3, "rbp").starts_with("0x"),
+        "帧 3 Registers rip/rbp 应为 0x…：{reg3}"
+    );
+    dap.send("variables", "{\"variablesReference\":1}");
+    let reg1 = dap.response(dap.seq);
+    let hex_reg = |msg: &str, name: &str| -> u64 {
+        u64::from_str_radix(dap_var_value(msg, name).trim_start_matches("0x"), 16)
+            .unwrap_or_else(|_| panic!("寄存器 {name} 应为 16 位十六进制：{msg}"))
+    };
+    // 调用者帧 RSP 逐层升高（栈向下增长）；当前 Man 函数都是 RSP 帧，RBP 为传播值（不在此断言值差异）。
+    let (rsp1, rsp2, rsp3) = (
+        hex_reg(&reg1, "rsp"),
+        hex_reg(&reg2, "rsp"),
+        hex_reg(&reg3, "rsp"),
+    );
+    assert_ne!(
+        dap_var_value(&reg1, "rip"),
+        dap_var_value(&reg2, "rip"),
+        "帧 2 RIP 应为调用点（≠ 当前帧 RIP）：{reg1} / {reg2}"
+    );
+    assert_ne!(
+        dap_var_value(&reg2, "rip"),
+        dap_var_value(&reg3, "rip"),
+        "帧 2/3 RIP 应分别为各自调用点：{reg2} / {reg3}"
+    );
+    assert!(
+        rsp1 < rsp2 && rsp2 < rsp3,
+        "调用者帧 RSP 应逐层升高：帧1={rsp1:#x} 帧2={rsp2:#x} 帧3={rsp3:#x}"
     );
 
     // 第 301 轮：调用者帧 Locals ref=100+N 越界、无效 ref=100 明确报错（不再静默空）。
@@ -9818,6 +9883,78 @@ fn main() i64 {
         e3.contains("\"success\":true") && e3.contains("\"result\":\"6\""),
         "帧 3 evaluate v + 1：{e3}"
     );
+
+    // GL-11e 切片 2：调用者帧 `$reg`——非 volatile 可用（不返回当前帧值）；volatile 明确报错。
+    let hex_result = |s: &str| -> String {
+        let pat = "\"result\":\"0x";
+        let i = s
+            .find(pat)
+            .unwrap_or_else(|| panic!("evaluate 结果应为 0x…：{s}"))
+            + pat.len();
+        s[i..]
+            .chars()
+            .take_while(|c| c.is_ascii_hexdigit())
+            .collect()
+    };
+    let rip1 = ev(&mut dap, "$rip", 1);
+    let rip2 = ev(&mut dap, "$rip", 2);
+    let rip3 = ev(&mut dap, "$rip", 3);
+    for (frame, r) in [(1u32, &rip1), (2, &rip2), (3, &rip3)] {
+        assert!(
+            r.contains("\"success\":true") && r.contains("\"result\":\"0x"),
+            "帧 {frame} $rip 应成功且为 0x…：{r}"
+        );
+    }
+    assert_ne!(
+        hex_result(&rip1),
+        hex_result(&rip2),
+        "帧 2 $rip 不得等于当前帧 $rip（不得静默给当前帧寄存器）：{rip1} / {rip2}"
+    );
+    assert_ne!(
+        hex_result(&rip2),
+        hex_result(&rip3),
+        "帧 2/3 $rip 应分别为各自调用点：{rip2} / {rip3}"
+    );
+    let rbx2 = ev(&mut dap, "$rbx", 2);
+    assert!(
+        rbx2.contains("\"success\":true") && rbx2.contains("\"result\":\"0x"),
+        "帧 2 $rbx 应可用（非 volatile 恢复）：{rbx2}"
+    );
+    let rbp2 = ev(&mut dap, "$rbp", 2);
+    let rbp3 = ev(&mut dap, "$rbp", 3);
+    assert!(
+        rbp2.contains("\"success\":true")
+            && rbp3.contains("\"success\":true")
+            && rbp2.contains("\"result\":\"0x")
+            && rbp3.contains("\"result\":\"0x"),
+        "帧 2/3 $rbp 应可用（调用者帧非 volatile 寄存器）：{rbp2} / {rbp3}"
+    );
+    let rsp1v = ev(&mut dap, "$rsp", 1);
+    let rsp2v = ev(&mut dap, "$rsp", 2);
+    let rsp3v = ev(&mut dap, "$rsp", 3);
+    let as_hex = |s: &str| -> u64 {
+        u64::from_str_radix(&hex_result(s), 16)
+            .unwrap_or_else(|_| panic!("$rsp 结果应为十六进制：{s}"))
+    };
+    assert!(
+        as_hex(&rsp1v) < as_hex(&rsp2v) && as_hex(&rsp2v) < as_hex(&rsp3v),
+        "调用者帧 $rsp 应逐层升高：{rsp1v} / {rsp2v} / {rsp3v}"
+    );
+    for reg in ["$rax", "$rcx", "$rdx", "$r8", "$r9", "$r10", "$r11"] {
+        let r = ev(&mut dap, reg, 2);
+        assert!(
+            r.contains("\"success\":false"),
+            "帧 2 {reg} 应失败（volatile 不可随调用栈恢复）：{r}"
+        );
+        assert!(
+            r.contains("volatile") && r.contains("不随调用栈恢复") && r.contains("调用者帧"),
+            "帧 2 {reg} 错误应解释 volatile 不随调用栈恢复：{r}"
+        );
+        assert!(
+            !r.contains("\"result\":\"0x"),
+            "帧 2 {reg} 不得返回当前帧寄存器值：{r}"
+        );
+    }
 
     // continue：inner 返回 11、outer 返回 11、main 返回 11 → exitCode=11。
     dap.send("continue", "{\"threadId\":1}");
@@ -10373,16 +10510,48 @@ fn main() i64 {
         "帧 1 $rip 应成功且为 0x…：{r1}"
     );
 
-    // 调用者帧（2）的 $reg 明确报错（寄存器未恢复，不静默给当前线程寄存器）。
+    // GL-11e 切片 2：调用者帧（2）的**非 volatile** `$reg` 由 PE 展开恢复，可用（不得返回当前帧值）；
+    // 旧行为（295–切片 1）是调用者帧任何 `$reg` 都报错——现按寄存器类别区分。
+    let hex_result = |s: &str| -> String {
+        let pat = "\"result\":\"0x";
+        let i = s
+            .find(pat)
+            .unwrap_or_else(|| panic!("evaluate 结果应为 0x…：{s}"))
+            + pat.len();
+        s[i..]
+            .chars()
+            .take_while(|c| c.is_ascii_hexdigit())
+            .collect()
+    };
     let r2 = ev(&mut dap, "$rip", 2);
-    assert!(r2.contains("\"success\":false"), "帧 2 $rip 应失败：{r2}");
     assert!(
-        r2.contains("当前帧") && r2.contains("调用者帧"),
-        "帧 2 $reg 错误应说明仅当前帧/调用者帧寄存器未恢复：{r2}"
+        r2.contains("\"success\":true") && r2.contains("\"result\":\"0x"),
+        "帧 2 $rip 应成功且为 0x…（PE 展开恢复）：{r2}"
+    );
+    assert_ne!(
+        hex_result(&r1),
+        hex_result(&r2),
+        "帧 2 $rip 不得等于帧 1 $rip（不静默给当前帧寄存器）：{r1} / {r2}"
+    );
+    let r2_rsp = ev(&mut dap, "$rsp", 2);
+    assert!(
+        r2_rsp.contains("\"success\":true") && r2_rsp.contains("\"result\":\"0x"),
+        "帧 2 $rsp 应成功且为 0x…：{r2_rsp}"
+    );
+    let r2_rax = ev(&mut dap, "$rax", 2);
+    assert!(
+        r2_rax.contains("\"success\":false"),
+        "帧 2 $rax 应失败（volatile 不可恢复）：{r2_rax}"
     );
     assert!(
-        !r2.contains("\"result\":\"0x"),
-        "帧 2 $reg 不得返回当前帧寄存器值：{r2}"
+        r2_rax.contains("调用者帧")
+            && r2_rax.contains("volatile")
+            && r2_rax.contains("不随调用栈恢复"),
+        "帧 2 $rax 错误应说明调用者帧 volatile 不随调用栈恢复：{r2_rax}"
+    );
+    assert!(
+        !r2_rax.contains("\"result\":\"0x"),
+        "帧 2 $rax 不得返回当前帧寄存器值：{r2_rax}"
     );
 
     // 调用者帧的普通局部/表达式仍可用。
@@ -12916,7 +13085,6 @@ fn main() i64 {
             .map(|i| i as u32 + 1)
             .unwrap_or_else(|| panic!("源码里应有 {needle}"))
     };
-    let boom_decl_line = find("fn boom(x: i64) i64 {");
     let boom_line = find("return m + x");
     let mid_line = find("let r = boom(y)");
     let main_line = find("let out = mid(v)");
@@ -12965,8 +13133,8 @@ fn main() i64 {
         "panic 故障帧应 reason=exception：{st}"
     );
     assert!(
-        st.contains("panic 故障帧") && st.contains("l.boom:"),
-        "stopped text 应说明 panic 故障帧并给出 caller 帧 l.boom：{st}"
+        st.contains("panic 故障帧") && st.contains(&format!("l.boom:{boom_line}")),
+        "stopped text 应说明 panic 故障帧并给出 caller 帧 l.boom:{boom_line}：{st}"
     );
     assert!(
         !st.contains("第二次机会"),
@@ -13000,36 +13168,17 @@ fn main() i64 {
             && stack.contains("\"name\":\"main\""),
         "帧名应为 l.panic/l.boom/l.mid/main：{stack}"
     );
-    // 调用者帧 mid/main 的行号是调用行；panic 调用所在帧 `l.boom` 当前行表把 `call @l.panic` 冷路径
-    // 归到函数声明行（见 open-issues `ISS-...-DAP-PANIC-LINE`；DAP 只如实报 DWARF 行表）。断言允许
-    // [声明行, panic 表达式行] 区间：若后续 codegen 修正 debug location 到表达式行，测试仍通过。
-    let bi = stack
-        .find("\"name\":\"l.boom\"")
-        .unwrap_or_else(|| panic!("栈里应有 l.boom：{stack}"));
-    let lp = "\"line\":";
-    let li = stack[bi..]
-        .find(lp)
-        .map(|i| bi + i + lp.len())
-        .unwrap_or_else(|| panic!("l.boom 帧应有 line：{stack}"));
-    let boom_stack_line: u32 = stack[li..]
-        .chars()
-        .take_while(|c| c.is_ascii_digit())
-        .collect::<String>()
-        .parse()
-        .unwrap_or_else(|_| panic!("解析 l.boom 帧行号失败：{stack}"));
+    // panic 调用帧 `l.boom` 的行号应指向 panic 表达式行（`return m + x`）；mid/main 为调用行。
+    // （ISS-20270101-03 已由 fixer 3376fbaae 修：-g 下 panic/trap 冷块沿用触发检查表达式的行。）
     assert!(
-        (boom_decl_line..=boom_line).contains(&boom_stack_line),
-        "l.boom 帧行号应在声明行 {boom_decl_line} 与 panic 表达式行 {boom_line} 之间（实际 {boom_stack_line}）：{stack}"
-    );
-    assert!(
-        stack.contains(&format!("\"line\":{mid_line}"))
-            && stack.contains(&format!("\"line\":{main_line}")),
-        "调用者帧行号应为 mid={mid_line}/main={main_line}：{stack}"
+        stack.contains(&format!("\"name\":\"l.boom\",\"line\":{boom_line}"))
+            && stack.contains(&format!("\"name\":\"l.mid\",\"line\":{mid_line}"))
+            && stack.contains(&format!("\"name\":\"main\",\"line\":{main_line}")),
+        "调用者帧行号应为 boom={boom_line}/mid={mid_line}/main={main_line}：{stack}"
     );
 
-    // 调用者帧 Locals：boom 的 x、mid 的 y、main 的 v。注意：boom 帧行号当前是函数声明行 8，
-    // 按源码块可见性（声明行 9 的 `m` 尚未到达）只列参数 x——行表归因问题见 open-issues
-    // `ISS-20270101-03`（codegen debug location；DAP 不伪造行号）。
+    // 调用者帧 Locals：boom 的 m/x、mid 的 y/x、main 的 v。行号指向 panic 表达式行后，
+    // 声明行 9 的 `m` 也应可见（ISS-20270101-03 修复后回归）。
     dap.send("scopes", "{\"frameId\":2}");
     let sc = dap.response(dap.seq);
     assert!(
@@ -13039,10 +13188,19 @@ fn main() i64 {
     dap.send("variables", "{\"variablesReference\":102}");
     let vs = dap.response(dap.seq);
     assert!(
-        vs.contains("\"name\":\"x\"") && vs.contains("\"value\":\"5\""),
-        "panic 故障帧的 boom Locals 应含 x=5：{vs}"
+        vs.contains("\"name\":\"m\"")
+            && vs.contains("\"value\":\"9223372036854775807\"")
+            && vs.contains("\"name\":\"x\"")
+            && vs.contains("\"value\":\"5\""),
+        "panic 故障帧的 boom Locals 应含 m=MAX、x=5：{vs}"
     );
-    for (frame, expr, expect) in [(2, "x", "5"), (3, "y", "5"), (3, "x", "2"), (4, "v", "2")] {
+    for (frame, expr, expect) in [
+        (2, "m", "9223372036854775807"),
+        (2, "x", "5"),
+        (3, "y", "5"),
+        (3, "x", "2"),
+        (4, "v", "2"),
+    ] {
         dap.send(
             "evaluate",
             &format!("{{\"expression\":\"{expr}\",\"frameId\":{frame},\"context\":\"watch\"}}"),
@@ -15729,6 +15887,25 @@ fn main() i64 {
         oob.contains("\"success\":false") && oob.contains("越界"),
         "ref=100 应 failure 越界：{oob}"
     );
+    // GL-11e 切片 2：调用者帧 Registers ref=200+N 也校验（N≥2 且 ≤ 当前帧数；本停点只有 1 帧）。
+    for bad in [200u64, 201, 203, 299] {
+        dap.send("variables", &format!("{{\"variablesReference\":{bad}}}"));
+        let r = dap.response(dap.seq);
+        assert!(
+            r.contains("\"success\":false")
+                && (r.contains("越界") || r.contains("无效"))
+                && !r.contains("\"variables\":[{"),
+            "调用者帧 Registers ref={bad} 应 failure（越界/无效；不得返回列表）：{r}"
+        );
+    }
+    for bad in [300u64, 999] {
+        dap.send("variables", &format!("{{\"variablesReference\":{bad}}}"));
+        let r = dap.response(dap.seq);
+        assert!(
+            r.contains("\"success\":false") && r.contains("无效"),
+            "ref={bad} 应 failure 无效：{r}"
+        );
+    }
 
     // 清掉循环行断点再 continue（否则下一轮循环又命中同一 bp 停住，不会退出）。
     dap.send(

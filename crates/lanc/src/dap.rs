@@ -1,4 +1,4 @@
-﻿//! `lanc dap` —— Debug Adapter Protocol（stdio）。
+//! `lanc dap` —— Debug Adapter Protocol（stdio）。
 //!
 //! 范围（v1，Windows x64）：
 //! - 行断点：用 `llvm-dwarfdump --debug-line` 读产物行表，行号 ⇄ 地址；
@@ -75,20 +75,29 @@
 //!   `continue`→再 `pause`；`next` 跨调用（返回地址临时断点）期间 `pause` 停在 callee（主线程）；
 //!   已停住时 `pause` 只应答、后续 `continue` 不注入 pause 停点。
 //! - 第 295 轮：`evaluate` 的 `frameId` 校验——越界报错（`frameId=N 越界（当前停点只有 M 帧）`）；
-//!   调用者帧（frameId>1）里含 `$reg` 的表达式明确报错（寄存器未恢复，不静默给当前线程寄存器）；
-//!   调用者帧的普通局部/表达式仍正常；`jmp`/尾调边界实测当前 codegen 不可达（`-g`/`-g -O2`）。
+//!   调用者帧（frameId>1）里含 `$reg` 的表达式曾明确报错（寄存器未恢复）；GL-11e 切片 2 起改为
+//!   恢复并支持调用者帧**非 volatile** 寄存器（rip/rsp/rbp/rbx/rsi/rdi/r12..r15），volatile
+//!   （rax/rcx/rdx/r8..r11）仍明确报错、不静默给当前线程寄存器；调用者帧的普通局部/表达式仍正常；
+//!   `jmp`/尾调边界实测当前 codegen 不可达（`-g`/`-g -O2`）。
 //! - 第 292 轮：**多帧栈回溯 + 调用者帧 Locals/evaluate**——PE `.pdata`/`.xdata` 展开（RSP 帧与
 //!   RBP 帧寄存器帧；不依赖 DWARF CFI；仅 Man 函数帧，CRT 边界即停）；`stackTrace` 返回 top→callers
-//!   （id 1..N）；`scopes` frameId=N 返回 Locals ref=100+N（帧 1 仍 ref=2 + Registers ref=1）；
+//!   （id 1..N）；`scopes` frameId=N 返回 Locals ref=100+N + Registers ref=200+N（帧 1 仍 ref=2/1）；
 //!   `evaluate` 按 frameId 取对应帧局部（表达式/聚合路径）；调用者帧 `RBP` 帧基与聚合子变量可用。
+//! - GL-11e 切片 2：**调用者帧 `$reg`/Registers 恢复**——PE `.pdata`/`.xdata` 的 unwinding 同时恢复
+//!   非 volatile 寄存器（RBX/RSI/RDI/R12..R15 及 RBP；RSP/RIP 由展开给出）；调用者帧 Registers 列出
+//!   17 个寄存器：已恢复者显示 `0x…`，volatile（RAX/RCX/RDX/R8..R11）显示「不可用」；`evaluate`
+//!   在调用者帧可读已恢复寄存器与表达式（`$rbp`、`$rsp as i64` 等），volatile `$rax` 明确报错；
+//!   不返回当前帧寄存器值。RIP 为调用指令地址（`call_pc`，与该帧显示行一致）。当前 `-g`/`-g -O2`
+//!   实测 Man 函数均为 RSP 帧（`DW_OP_reg7 RSP`）；RBP 帧恢复路径沿用既有 unwind，未在 Man RBP 帧样本
+//!   上端到端验证（RBP 在 RSP 帧调用链里按非 volatile 值传播）。
 //! - 第 293 轮：**`stepOut` 用 PE 展开求返回地址**（旧实现对 `RBP!=0` 读 `[RBP+8]`，在 RSP 帧函数上
 //!   取错地址 → 临时断点永不命中、程序直接跑完）；顶层 `main`（返回 CRT）的 `stepOut` 直接跑到退出
 //!   （不再停在 CRT/未知地址）；`stepOut` 运行中 `pause` 停在被调函数；补回归 inner→outer（RBP 帧）→main。
 //! - GL-11e：**panic 故障帧**——在 `l.panic`（用户 `#[panic_handler]` 的 DWARF 符号）入口装隐藏断点；
 //!   命中报 `reason=exception`、`text` 说明 panic 故障帧、`exceptionInfo` 返回 `exceptionId="panic"`；
-//!   `stackTrace` 顶层为 `l.panic`、调用者帧为 panic 调用所在函数（帧名/可见局部/`evaluate` 可用；
-//!   当前 panic 冷路径行表把 `call @l.panic` 归到函数声明行 → 行号显示声明行、声明行之前的局部按块
-//!   可见性不列，见 open-issues `ISS-20270101-03`；DAP 只如实报 DWARF 行表，不伪造行号）；
+//!   `stackTrace` 顶层为 `l.panic`、调用者帧为 panic 调用所在函数（帧名/行号/可见局部/`evaluate` 可用；
+//!   调用者帧行号=panic 表达式行：fixer `3376fbaae` 修 open-issues `ISS-20270101-03` 后，`l.boom` 的
+//!   溢出 `call @l.panic` 归到 `return m + x` 行，声明行之前的局部因此也可见；DAP 只如实报 DWARF 行表）；
 //!   `continue` 先单步越过入口再继续执行 handler（`loop {}` 或 `exit` 型都行）；`disconnect keepDebuggee`
 //!   的 `detach` 会还原入口原字节（不把 0xCC 留给目标）。用户断点/临时断点/pause 清理/`pending_reinsert`
 //!   与断点同路径；找不到 `l.panic`（无 handler/被 DCE/无 DWARF）则不装，行为与旧版一致。
@@ -107,9 +116,10 @@
 //! - 多帧展开是 **PE `.pdata`/`.xdata` 启发式（非 DWARF CFI）**：仅 Man 函数帧（到 CRT 停止）；链式
 //!   unwind（CHAININFO）停止展开；无 `.pdata` 的叶子函数按 `[RSP]` 返回地址处理；内联帧/尾调不显示；
 //!   `scopes`/`variables` 的 `frameId`/`variablesReference` 越界：第 295 轮起 `evaluate` 对越界 `frameId`
-//!   与调用者帧（frameId>1）的 `$reg` **明确报错**（不再静默给当前线程寄存器）；第 301 轮起 `scopes`
-//!   （frameId 越界）与 `variables`（调用者帧 Locals ref=100+N 越界、无效 ref=100）也**明确报错**
-//!   （不再静默空 Locals；未停止仍空、聚合子变量 ref≥1000 越界仍空为既有边界）；仅单线程目标验证
+//!   明确报错；第 301 轮起 `scopes`（frameId 越界）与 `variables`（调用者帧 Locals ref=100+N 越界、
+//!   无效 ref=100）也**明确报错**（不再静默空 Locals；未停止仍空、聚合子变量 ref≥1000 越界仍空为既有
+//!   边界）；GL-11e 切片 2 起调用者帧 Registers ref=200+N（N≥2，越界同样报错），**volatile 寄存器不随
+//!   调用栈恢复**（unwind 信息无法给出；Registers 显示不可用、`evaluate $rax` 等明确报错）；仅单线程目标验证
 //!   （Man 尚无线程原语，多线程目标暂不可测）；
 //!   `jmp`/尾调：295 实测 `-g` 与 `-g -O2` 均不发跨函数 `jmp`（`return g()` 为 `call+ret` 或被内联），
 //!   当前不可达，保留为未来 codegen 优化开启时的边界。
@@ -118,8 +128,8 @@
 //!   当前 `-g`/`-g -O2` 实测 panic 调用均为 `call @l.panic`；若未来 codegen 改为尾跳，调用者帧会缺失
 //!   （边界）。panic handler 无参数，message 不含 panic 文本/位置；若用户行断点落在 `l.panic` 入口同一
 //!   地址，命中按 panic 故障帧处理（不再报 breakpoint）；`l.panic` 入口已有外部 0xCC 时不覆盖（不装）。
-//!   panic 调用帧的行号归因（`call @l.panic` 冷块行表 = 函数声明行）是 codegen 调试信息问题，记在
-//!   open-issues `ISS-20270101-03`（不阻塞本项；修好后 DAP 自动显示真实行号）。
+//!   panic 调用帧行号归因（`ISS-20270101-03`：panic 冷块行表原归到函数声明行）已由 fixer `3376fbaae`
+//!   在 codegen 侧修复（`-g` 下按触发检查表达式行）；DAP 侧不改 codegen、只显示 DWARF 行表。
 //! - 第 426 轮：**`stepOut` 返回地址已有用户断点的显式守护**——两处 StepOut 分支补 `!breakpoints.contains_key(&ret)`
 //!   （与 `next`/`entry` 一致）：返回地址若已有用户断点就不装临时断点（用户断点自己会停），避免
 //!   `make_temp` 报「临时断点与已有断点重叠」→ resume Err → 调试器错误 + terminated；并补真正 callee 场景端到端
@@ -2799,7 +2809,8 @@ impl Adapter {
 
             "scopes" => {
                 // 第 292 轮：多帧——frameId=1 → Locals ref=2 + Registers ref=1；
-                // frameId=N≥2（调用者帧）→ Locals ref=100+N（仅 RSP 帧基可读；Registers 仅当前帧）。
+                // frameId=N≥2（调用者帧）→ Locals ref=100+N + Registers ref=200+N（GL-11e：调用者帧
+                // 恢复非 volatile 寄存器；volatile 在 Registers 里标「不可用」，不返回当前帧值）。
                 let frame_id = args.get("frameId").and_then(as_i64).unwrap_or(1).max(1) as usize;
                 // 第 301 轮：frameId 越界**明确报错**（与 295 `evaluate` 一致）；此前静默返回空 scopes。
                 // 未停止（无 debugger）仍返回空（既有行为）；`frameId=0` 按 1 处理（`.max(1)`）。
@@ -2827,13 +2838,17 @@ impl Adapter {
                             ("expensive", Json::Bool(false)),
                         ]));
                     }
-                    if frame_id == 1 {
-                        arr.push(jobj(vec![
-                            ("name", js("Registers")),
-                            ("variablesReference", jn(1)),
-                            ("expensive", Json::Bool(false)),
-                        ]));
-                    }
+                    // GL-11e：所有帧都给 Registers（帧 1 ref=1；调用者帧 N ref=200+N，恢复非 volatile）。
+                    let regs_ref = if frame_id == 1 {
+                        1
+                    } else {
+                        200 + frame_id as u64
+                    };
+                    arr.push(jobj(vec![
+                        ("name", js("Registers")),
+                        ("variablesReference", jn(regs_ref)),
+                        ("expensive", Json::Bool(false)),
+                    ]));
                     Json::Arr(arr)
                 } else {
                     Json::Arr(Vec::new())
@@ -2855,7 +2870,8 @@ impl Adapter {
                     .and_then(as_usize)
                     .unwrap_or(0);
                 // 第 292 轮：ref=2 → 当前帧 Locals；ref=100+N → 调用者帧 N 的 Locals；
-                // ref≥1000 → 聚合子变量；其余 → 寄存器（当前帧）。
+                // GL-11e 切片 2：ref=200+N → 调用者帧 N 的 Registers（非 volatile 恢复值）；
+                // ref=1 → 当前帧寄存器；ref≥1000 → 聚合子变量；其余 → 无效。
                 // 第 301 轮：调用者帧 Locals ref=100+N 越界明确报错（与 evaluate/scopes 一致）；
                 // ref=100（frame 0）视为无效引用；ref≥1000 聚合子变量越界仍返回空（既有边界）；
                 // 未停止（无 debugger）仍返回空（既有行为）。
@@ -2864,17 +2880,24 @@ impl Adapter {
                 // 当寄存器返回（过期/错引用 ref=0 会给客户端一堆寄存器，误导）。停住时无效引用明确报错；
                 // 未停止（无 debugger）保持既有「返回空」行为。
                 if let Some(dbg) = &self.debugger {
-                    if (100..1000).contains(&reference) {
+                    let frame_count = dbg.frames.len().max(1);
+                    if (100..200).contains(&reference) {
                         let frame = reference - 100;
-                        let frame_count = dbg.frames.len().max(1);
                         if frame == 0 || frame > frame_count {
                             return Err(format!(
                                 "variables 的 variablesReference={reference}（frameId={frame}）越界（当前停点只有 {frame_count} 帧）"
                             ));
                         }
+                    } else if (200..300).contains(&reference) {
+                        let frame = reference - 200;
+                        if frame < 2 || frame > frame_count {
+                            return Err(format!(
+                                "variables 的 variablesReference={reference}（调用者帧 Registers frameId={frame}）越界或无效（有效 200+N：N≥2 且 ≤ 当前帧数 {frame_count}）"
+                            ));
+                        }
                     } else if reference != 1 && reference != 2 && reference < 1000 {
                         return Err(format!(
-                            "variables 的 variablesReference={reference} 无效（有效：1=Registers、2=当前帧 Locals、100+N=调用者帧 N 的 Locals、≥1000=聚合子变量）"
+                            "variables 的 variablesReference={reference} 无效（有效：1=当前帧 Registers、2=当前帧 Locals、100+N=调用者帧 N 的 Locals、200+N=调用者帧 N 的 Registers、≥1000=聚合子变量）"
                         ));
                     }
                 }
@@ -2882,7 +2905,7 @@ impl Adapter {
                     .debugger
                     .as_mut()
                     .map(|d| {
-                        if reference == 2 || (100..1000).contains(&reference) {
+                        if reference == 2 || (100..200).contains(&reference) {
                             let frame = if reference == 2 { 1 } else { reference - 100 };
                             d.locals_variables(
                                 frame,
@@ -2890,6 +2913,8 @@ impl Adapter {
                                 &self.aggregates,
                                 &self.enums,
                             )
+                        } else if (200..300).contains(&reference) {
+                            d.register_variables_for_frame(reference - 200)
                         } else if reference >= 1000 {
                             d.aggregate_variables(reference as u64, &self.aggregates, &self.enums)
                         } else {
@@ -2988,8 +3013,9 @@ impl Adapter {
                 // 第 174/176/178 轮：先字面量、再当前帧可见标量/指针/结构体摘要（保留原类型）；
                 // 否则按整数/bool 表达式求值；表达式不使用聚合/调用/浮点/char/寄存器。
                 // 第 292 轮：按 frameId 选择调用者帧的可见局部。
-                // 第 295 轮：frameId 越界、以及调用者帧（frameId>1）的 `$reg` 明确报错——
-                // 不再静默返回当前停点线程寄存器（会误导为调用者寄存器）/空局部。
+                // 第 295 轮：frameId 越界明确报错。GL-11e 切片 2：调用者帧 `$reg` 改为用 PE 展开恢复的
+                // 非 volatile 寄存器求值；volatile 寄存器明确报错（下方 eval 失败时补说明），绝不静默
+                // 返回当前停点线程寄存器。
                 let frame = args.get("frameId").and_then(as_i64).unwrap_or(1).max(1) as usize;
                 let frame_count = self
                     .debugger
@@ -2999,11 +3025,6 @@ impl Adapter {
                 if self.debugger.is_some() && frame > frame_count {
                     return Err(format!(
                         "evaluate 的 frameId={frame} 越界（当前停点只有 {frame_count} 帧）"
-                    ));
-                }
-                if frame > 1 && expr.contains('$') {
-                    return Err(format!(
-                        "`$reg` 只支持当前帧（frameId=1）；frameId={frame} 是调用者帧，寄存器未恢复（可看该帧 Locals 或 evaluate 局部）"
                     ));
                 }
                 let locals = self
@@ -3335,17 +3356,27 @@ impl Adapter {
                 } else {
                     // 第 268 轮：寄存器求值——`$rax`/`$rip`/`$rsp`/…（17 个通用寄存器）。
                     // 顶层 `$reg` 按 Registers 面板同格式；表达式内按整数参与运算/`as`。
+                    // GL-11e 切片 2：调用者帧用 PE 展开恢复出的非 volatile 寄存器；volatile 不在 map 中
+                    // → 明确报错并解释不可恢复（不返回当前帧值）。
                     let regs: std::collections::BTreeMap<String, u64> = self
                         .debugger
                         .as_ref()
                         .map(|d| {
-                            d.register_values()
+                            d.frame_register_values(frame)
                                 .into_iter()
-                                .map(|(k, v)| (k.to_string(), v))
+                                .filter_map(|(k, v)| v.map(|v| (k.to_string(), v)))
                                 .collect()
                         })
                         .unwrap_or_default();
-                    eval_expression_regs(&expr, &scalar_locals, &regs)?
+                    match eval_expression_regs(&expr, &scalar_locals, &regs) {
+                        Ok(v) => v,
+                        Err(e) if frame > 1 && e.starts_with("未知寄存器：") => {
+                            return Err(format!(
+                                "{e}；调用者帧（frameId={frame}）只恢复非 volatile 寄存器（rip/rsp/rbp/rbx/rsi/rdi/r12..r15），volatile（rax/rcx/rdx/r8..r11）不随调用栈恢复，也不返回当前帧值"
+                            ));
+                        }
+                        Err(e) => return Err(e),
+                    }
                 };
                 self.respond(
                     out,
@@ -4245,6 +4276,143 @@ fn read_u64(data: &[u8], off: usize) -> u64 {
     u64::from_le_bytes(data[off..off + 8].try_into().unwrap())
 }
 
+/// GL-11e：把 PE `.xdata` 的 unwind codes 应用到「当前帧 → 调用者」的寄存器状态（纯逻辑，无进程读写；
+/// 内存读取由 `read` 提供；`Debugger::unwind_step` 与单测共用）。
+///
+/// - `codes`：UNWIND_CODE 数组（`count` 个 2 字节槽；部分操作后跟立即数槽）；`off`：当前 pc 相对函数
+///   起始的偏移（只应用 `off >= CodeOffset` 的已执行操作）；`frame_off`：`UNWIND_INFO.FrameOffset`。
+/// - `sp`/`bp`：当前帧 RSP/RBP；`regs`：当前帧已知寄存器值（索引见 `FrameRegs`；只读已知的非 volatile
+///   起点），成功时就地更新为调用者寄存器值：PUSH_NONVOL / SAVE_NONVOL / SAVE_NONVOL_FAR 恢复对应寄存器
+///   （含 RBP 帧基）；未被本帧保存的寄存器保持传入值（非 volatile 传播给调用者；volatile 起点为 None
+///   则保持 None）。RSP 由 ALLOC/SET_FPREG/PUSH 累加得出；**不**读返回地址（调用方在返回的 sp 处读）。
+/// - 返回 `Some((调用者 RSP 前的展开后 sp, 调用者 RBP))`；RBP 帧基读取失败/未知操作忽略（按旧行为）。
+///   注意：返回的第一项是展开后的 sp（尚未 +8 跳过返回地址），调用方负责 `read_u64_at(sp)` 取返回地址、
+///   `sp + 8` 为调用者 RSP 并写回 `regs[4]`/`regs[5]`。
+#[cfg(windows)]
+fn apply_unwind_codes(
+    codes: &[u8],
+    count: usize,
+    off: u64,
+    frame_off: u64,
+    sp_init: u64,
+    bp_init: u64,
+    regs: &mut [Option<u64>; 16],
+    read: &mut dyn FnMut(u64) -> Option<u64>,
+) -> Option<(u64, u64)> {
+    let mut sp = sp_init;
+    let mut bp = bp_init;
+    let mut idx = 0usize;
+    while idx < count {
+        let code_off = codes[idx * 2] as u64;
+        let b = codes[idx * 2 + 1];
+        let op = b & 0x0f;
+        let info = b >> 4;
+        let executed = off >= code_off;
+        match op {
+            0 => {
+                // PUSH_NONVOL：展开=弹出（RSP += 8）并恢复该寄存器；RBP 被压栈时同时更新帧基。
+                if executed {
+                    if (info as usize) < 16 && info != 4 {
+                        match read(sp) {
+                            Some(v) => {
+                                regs[info as usize] = Some(v);
+                                if info == 5 {
+                                    bp = v;
+                                }
+                            }
+                            // RBP 是帧基：读失败必须中止展开（保持旧语义）；其它寄存器读失败
+                            // 只丢该寄存器恢复，不阻断栈展开。
+                            None if info == 5 => return None,
+                            None => {}
+                        }
+                    }
+                    sp = sp.wrapping_add(8);
+                }
+                idx += 1;
+            }
+            1 => {
+                // ALLOC_LARGE：info=0 → 下一槽 size/8；info=1 → 下两槽 size。
+                let size = if info == 0 {
+                    let v = read_u16(codes, (idx + 1) * 2) as u64 * 8;
+                    idx += 2;
+                    v
+                } else {
+                    let v = read_u32(codes, (idx + 1) * 2) as u64;
+                    idx += 3;
+                    v
+                };
+                if executed {
+                    sp = sp.wrapping_add(size);
+                }
+            }
+            2 => {
+                // ALLOC_SMALL：size = info * 8 + 8。
+                let size = (info as u64 + 1) * 8;
+                if executed {
+                    sp = sp.wrapping_add(size);
+                }
+                idx += 1;
+            }
+            3 => {
+                // SET_FPREG：RSP = 帧寄存器 - FrameOffset*16（帧指针帧恢复 RSP 用）。
+                if executed {
+                    sp = bp.wrapping_sub(frame_off.wrapping_mul(16));
+                }
+                idx += 1;
+            }
+            4 => {
+                // SAVE_NONVOL：从 [RSP + offset*8] 恢复该寄存器；RBP 被保存时同时更新帧基。
+                let offset = read_u16(codes, (idx + 1) * 2) as u64 * 8;
+                if executed {
+                    match read(sp.wrapping_add(offset)) {
+                        Some(v) => {
+                            if (info as usize) < 16 && info != 4 {
+                                regs[info as usize] = Some(v);
+                            }
+                            if info == 5 {
+                                bp = v;
+                            }
+                        }
+                        None if info == 5 => return None,
+                        None => {}
+                    }
+                }
+                idx += 2;
+            }
+            5 => {
+                // SAVE_NONVOL_FAR：offset 为 32 位；同样恢复寄存器（RBP 同时更新帧基）。
+                let offset = read_u32(codes, (idx + 1) * 2) as u64;
+                if executed {
+                    match read(sp.wrapping_add(offset)) {
+                        Some(v) => {
+                            if (info as usize) < 16 && info != 4 {
+                                regs[info as usize] = Some(v);
+                            }
+                            if info == 5 {
+                                bp = v;
+                            }
+                        }
+                        None if info == 5 => return None,
+                        None => {}
+                    }
+                }
+                idx += 3;
+            }
+            8 => idx += 2, // SAVE_XMM128
+            9 => idx += 3, // SAVE_XMM128_FAR
+            10 => {
+                // PUSH_MACHFRAME。
+                if executed {
+                    sp = sp.wrapping_add(if info == 0 { 40 } else { 48 });
+                }
+                idx += 1;
+            }
+            _ => idx += 1,
+        }
+    }
+    Some((sp, bp))
+}
+
 #[cfg(windows)]
 #[derive(Clone, Copy)]
 struct Breakpoint {
@@ -4330,6 +4498,20 @@ struct FrameInfo {
     /// 帧基寄存器值：`RSP`（`DW_OP_reg7 RSP` 帧）或恢复出的 `RBP`（`DW_OP_reg6 RBP` 帧）。
     rsp: u64,
     rbp: u64,
+    /// GL-11e：调用者帧恢复出的寄存器（top 帧为 `None`，直接用当前线程 Context）。
+    regs: Option<FrameRegs>,
+}
+
+/// GL-11e：调用者帧的寄存器状态（PE `.pdata`/`.xdata` 展开得到）。
+/// `regs` 按 x64 寄存器编码索引：0=rax,1=rcx,2=rdx,3=rbx,4=rsp,5=rbp,6=rsi,7=rdi,8..=15=r8..r15；
+/// `None` = volatile 寄存器不可恢复（被调函数可任意覆盖，unwind 信息无法还原；仅当前帧 Context 有值）。
+/// 非 volatile（rbx/rbp/rsi/rdi/r12..r15）由 unwind 操作恢复；rsp/rbp/rip 由展开结果单独给出。
+#[cfg(windows)]
+#[derive(Clone, Copy)]
+struct FrameRegs {
+    /// 调用者帧的 RIP：调用指令地址（`call_pc`，与该帧显示源码行一致）。
+    rip: u64,
+    regs: [Option<u64>; 16],
 }
 
 #[cfg(windows)]
@@ -5093,8 +5275,17 @@ impl Debugger {
 
     /// 第 292 轮：按 PE `.pdata`/`.xdata` 展开一步（支持 RSP 帧与 RBP 帧寄存器；跟踪 RSP/RBP）。
     /// `pc`：top=当前 RIP；caller=返回地址-1（函数/序言内位置）。返回（返回地址, 调用者 RSP, 调用者 RBP）。
+    /// GL-11e：`regs` 为当前帧已知寄存器值（索引见 `FrameRegs`）；成功后就地更新为调用者寄存器值
+    /// （PUSH_NONVOL/SAVE_NONVOL 恢复的寄存器；未被本帧保存的非 volatile 值原样传给调用者；volatile
+    /// 若未被本帧保存则保持 `None`）。RSP/RBP 在末尾按展开结果写回。
     /// 无 `.pdata` 条目按叶子函数处理（返回地址在 `[RSP]`）；链式 unwind（CHAININFO）返回 None。
-    fn unwind_step(&self, pc: u64, rsp: u64, rbp: u64) -> Option<(u64, u64, u64)> {
+    fn unwind_step(
+        &self,
+        pc: u64,
+        rsp: u64,
+        rbp: u64,
+        regs: &mut [Option<u64>; 16],
+    ) -> Option<(u64, u64, u64)> {
         let rva = pc.checked_sub(self.image_base)?;
         let entry = self
             .pdata
@@ -5122,85 +5313,18 @@ impl Debugger {
             }
             // 在序言中时只应用“已执行完”的操作（CodeOffset 是操作结束处的函数内偏移）。
             let off = rva.saturating_sub(begin as u64);
-            let mut idx = 0usize;
-            while idx < count {
-                let code_off = codes[idx * 2] as u64;
-                let b = codes[idx * 2 + 1];
-                let op = b & 0x0f;
-                let info = b >> 4;
-                let executed = off >= code_off;
-                match op {
-                    0 => {
-                        // PUSH_NONVOL：展开=弹出（RSP += 8）；RBP 被压栈时同时恢复 RBP。
-                        if executed {
-                            if info == 5 {
-                                bp = self.read_u64_at(sp)?;
-                            }
-                            sp = sp.wrapping_add(8);
-                        }
-                        idx += 1;
-                    }
-                    1 => {
-                        // ALLOC_LARGE：info=0 → 下一槽 size/8；info=1 → 下两槽 size。
-                        let size = if info == 0 {
-                            let v = read_u16(&codes, (idx + 1) * 2) as u64 * 8;
-                            idx += 2;
-                            v
-                        } else {
-                            let v = read_u32(&codes, (idx + 1) * 2) as u64;
-                            idx += 3;
-                            v
-                        };
-                        if executed {
-                            sp = sp.wrapping_add(size);
-                        }
-                    }
-                    2 => {
-                        // ALLOC_SMALL：size = info * 8 + 8。
-                        let size = (info as u64 + 1) * 8;
-                        if executed {
-                            sp = sp.wrapping_add(size);
-                        }
-                        idx += 1;
-                    }
-                    3 => {
-                        // SET_FPREG：RSP = 帧寄存器 - FrameOffset*16（帧指针帧恢复 RSP 用）。
-                        if executed {
-                            sp = bp.wrapping_sub(frame_off.wrapping_mul(16));
-                        }
-                        idx += 1;
-                    }
-                    4 => {
-                        // SAVE_NONVOL：从 [RSP + offset*8] 恢复；RBP 被保存时恢复 RBP。
-                        let offset = read_u16(&codes, (idx + 1) * 2) as u64 * 8;
-                        if executed && info == 5 {
-                            bp = self.read_u64_at(sp.wrapping_add(offset))?;
-                        }
-                        idx += 2;
-                    }
-                    5 => {
-                        // SAVE_NONVOL_FAR：offset 为 32 位。
-                        let offset = read_u32(&codes, (idx + 1) * 2) as u64;
-                        if executed && info == 5 {
-                            bp = self.read_u64_at(sp.wrapping_add(offset))?;
-                        }
-                        idx += 3;
-                    }
-                    8 => idx += 2, // SAVE_XMM128
-                    9 => idx += 3, // SAVE_XMM128_FAR
-                    10 => {
-                        // PUSH_MACHFRAME。
-                        if executed {
-                            sp = sp.wrapping_add(if info == 0 { 40 } else { 48 });
-                        }
-                        idx += 1;
-                    }
-                    _ => idx += 1,
-                }
-            }
+            let (sp_out, bp_out) =
+                apply_unwind_codes(&codes, count, off, frame_off, sp, bp, regs, &mut |addr| {
+                    self.read_u64_at(addr)
+                })?;
+            sp = sp_out;
+            bp = bp_out;
         }
         let ret = self.read_u64_at(sp)?;
-        Some((ret, sp.wrapping_add(8), bp))
+        let caller_rsp = sp.wrapping_add(8);
+        regs[4] = Some(caller_rsp);
+        regs[5] = Some(bp);
+        Some((ret, caller_rsp, bp))
     }
 
     /// 第 292 轮：在当前停点展开栈帧（top→callers）。只保留 Man 函数帧（返回地址落在
@@ -5221,15 +5345,29 @@ impl Debugger {
             line: top_line,
             rsp: ctx.rsp,
             rbp: ctx.rbp,
+            regs: None,
         }];
         if self.pdata.is_empty() {
             return out;
         }
+        // GL-11e：把当前帧的非 volatile 寄存器（含 RSP/RBP）作为传播起点；volatile 不传给调用者帧
+        // （被调函数可任意覆盖它；只有本帧 unwind 信息显式保存了某个 volatile 寄存器时才从栈恢复）。
+        let mut regs: [Option<u64>; 16] = [None; 16];
+        regs[3] = Some(ctx.rbx);
+        regs[4] = Some(ctx.rsp);
+        regs[5] = Some(ctx.rbp);
+        regs[6] = Some(ctx.rsi);
+        regs[7] = Some(ctx.rdi);
+        regs[12] = Some(ctx.r12);
+        regs[13] = Some(ctx.r13);
+        regs[14] = Some(ctx.r14);
+        regs[15] = Some(ctx.r15);
         let mut pc = ctx.rip;
         let mut rsp = ctx.rsp;
         let mut rbp = ctx.rbp;
         for _ in 0..15 {
-            let Some((ret, caller_rsp, caller_rbp)) = self.unwind_step(pc, rsp, rbp) else {
+            let Some((ret, caller_rsp, caller_rbp)) = self.unwind_step(pc, rsp, rbp, &mut regs)
+            else {
                 break;
             };
             if ret == 0 {
@@ -5245,6 +5383,7 @@ impl Debugger {
                 line,
                 rsp: caller_rsp,
                 rbp: caller_rbp,
+                regs: Some(FrameRegs { rip: call_pc, regs }),
             });
             pc = call_pc;
             rsp = caller_rsp;
@@ -5283,18 +5422,65 @@ impl Debugger {
         ]
     }
 
-    fn register_variables(&self) -> Vec<Json> {
-        self.register_values()
+    /// GL-11e：指定帧的寄存器值（与 Registers 面板同集合/顺序）。帧 1 = 当前线程 17 个寄存器；
+    /// 帧 ≥2 = PE 展开恢复出的调用者帧寄存器：`Some` 为已恢复值，`None` = volatile 不可用。
+    /// 帧越界/无展开信息返回空。
+    fn frame_register_values(&self, frame: usize) -> Vec<(&'static str, Option<u64>)> {
+        if frame <= 1 {
+            return self
+                .register_values()
+                .into_iter()
+                .map(|(name, value)| (name, Some(value)))
+                .collect();
+        }
+        let Some(fi) = self.frames.get(frame - 1) else {
+            return Vec::new();
+        };
+        let Some(fr) = fi.regs else {
+            return Vec::new();
+        };
+        vec![
+            ("rip", Some(fr.rip)),
+            ("rsp", Some(fi.rsp)),
+            ("rbp", Some(fi.rbp)),
+            ("rax", None),
+            ("rbx", fr.regs[3]),
+            ("rcx", None),
+            ("rdx", None),
+            ("rsi", fr.regs[6]),
+            ("rdi", fr.regs[7]),
+            ("r8", None),
+            ("r9", None),
+            ("r10", None),
+            ("r11", None),
+            ("r12", fr.regs[12]),
+            ("r13", fr.regs[13]),
+            ("r14", fr.regs[14]),
+            ("r15", fr.regs[15]),
+        ]
+    }
+
+    /// GL-11e：指定帧的 Registers 变量列表（当前帧/调用者帧共用格式；调用者帧 volatile 显示「不可用」）。
+    fn register_variables_for_frame(&self, frame: usize) -> Vec<Json> {
+        self.frame_register_values(frame)
             .into_iter()
             .map(|(name, value)| {
+                let value = match value {
+                    Some(v) => format!("0x{v:016x}"),
+                    None => "不可用（调用者帧 volatile 寄存器未恢复）".to_string(),
+                };
                 jobj(vec![
                     ("name", js(name)),
-                    ("value", js(format!("0x{value:016x}"))),
+                    ("value", js(value)),
                     ("type", js("u64")),
                     ("variablesReference", jn(0)),
                 ])
             })
             .collect()
+    }
+
+    fn register_variables(&self) -> Vec<Json> {
+        self.register_variables_for_frame(1)
     }
 
     /// 第 174 轮：当前帧可见标量局部变量/参数 → `name -> (value, type)`。
@@ -6441,7 +6627,10 @@ impl Debugger {
     /// 第 293 轮：当前帧的返回地址——用 PE `.pdata`/`.xdata` 展开（Man 函数用 RSP 帧；旧实现在
     /// RBP 非 0 时读 `[RBP+8]` 会拿到错误地址 → `stepOut` 的临时断点永不命中、程序直接跑完）。
     fn return_address(&self, ctx: &Context) -> Result<Option<u64>, String> {
-        if let Some((ret, _caller_rsp, _caller_rbp)) = self.unwind_step(ctx.rip, ctx.rsp, ctx.rbp) {
+        let mut regs = [None; 16];
+        if let Some((ret, _caller_rsp, _caller_rbp)) =
+            self.unwind_step(ctx.rip, ctx.rsp, ctx.rbp, &mut regs)
+        {
             if ret != 0 {
                 return Ok(Some(ret));
             }
@@ -7619,5 +7808,99 @@ Address            Line   Column File   ISA Discriminator OpIndex Flags
         );
         assert_eq!(format_scalar("String", &[0u8; 8]), None);
         assert_eq!(format_scalar("ptr", &[0u8; 8]), None);
+    }
+
+    /// GL-11e：PUSH_NONVOL 恢复调用者寄存器（含 RBP 帧基）；unwind codes 按倒序处理。
+    /// 序言 `push rbx (off 1)` → `push rbp (off 2)`；codes = [PUSH rbp, PUSH rbx]。
+    #[cfg(windows)]
+    #[test]
+    fn unwind_codes_restore_pushed_nonvol_registers() {
+        // b = (info << 4) | op：PUSH rbp = 0x50，PUSH rbx = 0x30。
+        let codes = vec![2, 0x50, 1, 0x30];
+        let mut regs: [Option<u64>; 16] = [None; 16];
+        regs[4] = Some(0x1000);
+        regs[5] = Some(0x9999);
+        let mut mem = std::collections::BTreeMap::new();
+        mem.insert(0x1000u64, 0xaaaa_0000_0000_0001u64); // saved rbp
+        mem.insert(0x1008u64, 0xbbbb_0000_0000_0002u64); // saved rbx
+        let mut read = |addr: u64| mem.get(&addr).copied();
+        let (sp, bp) =
+            apply_unwind_codes(&codes, 2, 2, 0, 0x1000, 0x9999, &mut regs, &mut read).unwrap();
+        assert_eq!(sp, 0x1010);
+        assert_eq!(bp, 0xaaaa_0000_0000_0001);
+        assert_eq!(regs[5], Some(bp));
+        assert_eq!(regs[3], Some(0xbbbb_0000_0000_0002));
+        assert_eq!(regs[0], None); // 起点 None 的 volatile 不被编造
+    }
+
+    /// GL-11e：SAVE_NONVOL 相对「序言结束后的 RSP」读取（codes 倒序：先 SAVE 再 ALLOC）。
+    /// 序言 `sub rsp, 0x20 (ALLOC_SMALL info=3)` → `mov [rsp+0x10], rbx (SAVE_NONVOL info=3, offset=2*8)`。
+    #[cfg(windows)]
+    #[test]
+    fn unwind_codes_restore_saved_nonvol_relative_to_frame_rsp() {
+        let codes = vec![4, 0x34, 2, 0, 3, 0x32];
+        let mut regs: [Option<u64>; 16] = [None; 16];
+        regs[3] = Some(0x1111);
+        let mut mem = std::collections::BTreeMap::new();
+        mem.insert(0x1010u64, 0xcccc_dddd_eeee_ffffu64);
+        let mut read = |addr: u64| mem.get(&addr).copied();
+        let (sp, bp) =
+            apply_unwind_codes(&codes, 3, 4, 0, 0x1000, 0x2000, &mut regs, &mut read).unwrap();
+        assert_eq!(sp, 0x1020);
+        assert_eq!(bp, 0x2000);
+        assert_eq!(regs[3], Some(0xcccc_dddd_eeee_ffff));
+    }
+
+    /// GL-11e：SAVE_NONVOL_FAR（32 位 offset）与 SET_FPREG。
+    #[cfg(windows)]
+    #[test]
+    fn unwind_codes_restore_save_nonvol_far_and_set_fpreg() {
+        // SAVE_NONVOL_FAR rsi（info=6; op=5; offset=0x20）——3 槽（code + u32 两槽）。
+        let codes = vec![4, 0x65, 0x20, 0x00, 0x00, 0x00];
+        let mut regs: [Option<u64>; 16] = [None; 16];
+        let mut mem = std::collections::BTreeMap::new();
+        mem.insert(0x1020u64, 0xdddd_0000_0000_0006u64);
+        let mut read = |addr: u64| mem.get(&addr).copied();
+        let (sp, bp) =
+            apply_unwind_codes(&codes, 3, 4, 0, 0x1000, 0x2000, &mut regs, &mut read).unwrap();
+        assert_eq!((sp, bp), (0x1000, 0x2000));
+        assert_eq!(regs[6], Some(0xdddd_0000_0000_0006));
+        // SET_FPREG（op=3）：RSP = RBP - FrameOffset*16。
+        let codes_set = vec![4, 0x03];
+        let mut regs2: [Option<u64>; 16] = [None; 16];
+        let mut no_mem = |_addr: u64| -> Option<u64> { None };
+        let (sp2, bp2) =
+            apply_unwind_codes(&codes_set, 1, 4, 2, 0x1000, 0x2000, &mut regs2, &mut no_mem)
+                .unwrap();
+        assert_eq!((sp2, bp2), (0x1fe0, 0x2000));
+    }
+
+    /// GL-11e：序言未执行的操作跳过；非 RBP 寄存器读失败不中止展开；RBP 读失败返回 None。
+    #[cfg(windows)]
+    #[test]
+    fn unwind_codes_skip_unexecuted_and_missing_reads() {
+        let codes = vec![1, 0x30]; // PUSH rbx（info=3, op=0）, code_off=1
+        let mut regs: [Option<u64>; 16] = [None; 16];
+        regs[3] = Some(0x77);
+        let mut no_mem = |_addr: u64| -> Option<u64> { None };
+        // off=0：未执行 → sp/regs 原样。
+        let (sp, bp) =
+            apply_unwind_codes(&codes, 1, 0, 0, 0x1000, 0x2000, &mut regs, &mut no_mem).unwrap();
+        assert_eq!((sp, bp), (0x1000, 0x2000));
+        assert_eq!(regs[3], Some(0x77));
+        // off=1：已执行但读失败 → 非 RBP 丢恢复（保留当前值），sp 仍 += 8。
+        let mut regs2: [Option<u64>; 16] = [None; 16];
+        regs2[3] = Some(0x77);
+        let (sp2, _bp2) =
+            apply_unwind_codes(&codes, 1, 1, 0, 0x1000, 0x2000, &mut regs2, &mut no_mem).unwrap();
+        assert_eq!(sp2, 0x1008);
+        assert_eq!(regs2[3], Some(0x77));
+        // RBP 帧基读失败 → 展开失败（None）。
+        let codes_rbp = vec![1, 0x50]; // PUSH rbp（info=5, op=0）
+        let mut regs3: [Option<u64>; 16] = [None; 16];
+        assert!(
+            apply_unwind_codes(&codes_rbp, 1, 1, 0, 0x1000, 0x2000, &mut regs3, &mut no_mem)
+                .is_none()
+        );
     }
 }

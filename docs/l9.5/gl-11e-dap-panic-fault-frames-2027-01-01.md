@@ -78,3 +78,10 @@
 - 行号归因证据：`llvm-dwarfdump --debug-line <exe>`（`0x...1038 line 10` → `0x...1070 line 8` → `0x...1075 line 10`）；`llvm-objdump -d <exe>`（`callq l.panic` @ `0x...1070`；越界场景 @ `0x...109e` 同样 line 8）。
 - 关联：`docs/l9.5/verify-task-148-dap-failure-triage-2026-12-27.md`（DAP flaky triage）；`docs/l9.5/open-issues-2027-01-01.md` ISS-20270101-03；`规划清单/Man三环Gate清单.md:179/207`；`dap.rs` 文件头「范围」与「明确没做」。
 - 本切片**不是** GL-11e 完成/验收/clean 声明；不关 Gate-L/GAP-24/IR-83。
+
+## 7. 更新（2027-01-01 稍后）：ISS-20270101-03 已修，切片 1 断言收紧
+
+- fixer `3376fbaae` 已修 `ISS-20270101-03`（`crates/l-codegen-llvm/src/emit.rs`，Lead 复核 `panic_debug_loc` 1/1 通过；open-issues 由 fixer/Lead 回填 FIXED；本线未改 `emit.rs`/未覆盖 fixer 的 open-issues 修改）。
+- 修复后实测：panic 调用帧 `l.boom` 行号=**10**（`return m + x`，原为声明行 8）；`stopped` 文本 `l.boom:10`；`stackTrace` `l.panic:4 / l.boom:10 / l.mid:14 / main:19`；`l.boom` Locals 含 `m=9223372036854775807` 与 `x=5`。
+- 切片 2 中已按 Lead 邀请收紧 `dap_panic_fault_frame_and_exception_info`：去掉 `[声明行, 表达式行]` 宽松区间，精确断言 `l.boom` 行号=表达式行、`m` 可见并在 `evaluate frameId=2 m` 可读；该测试仍通过（见切片 2 报告 `gl-11e-dap-caller-frame-registers-2027-01-01.md`）。
+- 本文件 §4 第 1 条的「行号=声明行」描述保留为切片 1 当时事实；现状以本节 + open-issues `ISS-20270101-03`（FIXED）为准。
