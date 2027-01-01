@@ -2507,7 +2507,8 @@ fn collect_used_locals(rv: &Rvalue, out: &mut Vec<l_hir::LocalId>) {
                     | crate::mir::FormatPart::Float { value, .. }
                     | crate::mir::FormatPart::Bool { value, .. }
                     | crate::mir::FormatPart::Str { value, .. }
-                    | crate::mir::FormatPart::String { value, .. } => collect_operand(value, out),
+                    | crate::mir::FormatPart::String { value, .. }
+                    | crate::mir::FormatPart::Char { value, .. } => collect_operand(value, out),
                 }
             }
         }
@@ -2520,7 +2521,8 @@ fn collect_used_locals(rv: &Rvalue, out: &mut Vec<l_hir::LocalId>) {
                     | crate::mir::FormatPart::Float { value, .. }
                     | crate::mir::FormatPart::Bool { value, .. }
                     | crate::mir::FormatPart::Str { value, .. }
-                    | crate::mir::FormatPart::String { value, .. } => collect_operand(value, out),
+                    | crate::mir::FormatPart::String { value, .. }
+                    | crate::mir::FormatPart::Char { value, .. } => collect_operand(value, out),
                 }
             }
         }

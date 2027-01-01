@@ -602,3 +602,99 @@ fn _start() {
         "kprint String 应调用宽度填充 helper 并写 UART 字节:\n{ir}"
     );
 }
+
+/// 2027-01-01 GL-04f：`@` 直接插值 `char`（UTF-8 编码输出；宽度/对齐/填充按 UTF-8 字节计）——
+/// print/format/format_into + freestanding kprint IR；ASCII/多字节 `é`/字面量；零填充显式拒绝。
+#[test]
+fn format_spec_char_interpolation_and_width() {
+    let body = r#"
+fn main() i64 {
+    let c: char = 'A'
+    let e: char = 'é'
+    let m: char = '中'
+    let g: char = '😀'
+    print("a=@{c} b=@{c:>3} c=@{c:*^5} d=@{c:<2} e=@{e} e2=@{e:>4} em=@{e:^4}\n")
+    print("m=@{m:>5} g=@{g:>6}\n")
+    let u: String = format("@{m}@{g}")
+    if string_len(u) != 7usize { return 6i64 }
+    let f: String = format("f=[@{c:>3}]")
+    if string_len(f) != 7usize { return 1i64 }
+    let mut buf: [u8; 64] = [0u8; 64]
+    let r: Result<usize, usize> = format_into(&mut buf, "g=[@{e:>4}]")
+    let n = match r {
+        Result::Ok(k) => k,
+        Result::Err(k) => k,
+    }
+    if n != 8usize { return 2i64 }
+    if buf[5] != 195u8 { return 3i64 }
+    if buf[6] != 169u8 { return 4i64 }
+    if buf[7] != 93u8 { return 5i64 }
+    print("lit=@{'Z':>3}\n")
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("charfmt", body);
+    assert_eq!(c, Some(0), "char 插值程序应成功：{out}{err}");
+    assert!(
+        out.contains("a=A b=  A c=**A** d=A  e=é e2=  é em= é"),
+        "char 宽度/对齐/填充（UTF-8 字节计）输出不对：{out:?}"
+    );
+    assert!(out.contains("lit=  Z"), "char 字面量插值输出不对：{out:?}");
+    assert!(
+        out.contains("m=  中 g=  😀"),
+        "char 3/4 字节 UTF-8（宽度按字节计）输出不对：{out:?}"
+    );
+
+    let (c, _, err) = check(
+        "charzero",
+        "fn main() i64 {\n    let c: char = 'A'\n    print(\"@{c:05}\\n\")\n    return 0i64\n}\n",
+    );
+    assert_eq!(c, Some(1), "char 零填充应报错：{err}");
+    assert!(
+        err.contains("E-FORMAT-MISUSE") || err.contains("E-FORMAT-TYPE"),
+        "应报格式说明符错误：{err}"
+    );
+
+    // kprint sink（freestanding）：`--emit-ir` 核对 `__man_char_utf8` + `fmt_str_pad` + kprint 字节。
+    let dir = prepare("charkprint");
+    let ksrc = r#"#[entry]
+fn _start() {
+    let c: char = 'é'
+    kprint("k=@{c:>4}\n")
+    loop { }
+}
+"#;
+    let src = dir.join("k.man");
+    let ll = dir.join("k.ll");
+    std::fs::write(&src, format!("{HDR}{ksrc}")).expect("写 kprint 源码");
+    let home = std::env::temp_dir().join(format!(
+        "lanc-fmtspec-home-charkprint-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&home);
+    let out = Command::new(lanc())
+        .args([
+            "--freestanding",
+            "--emit-ir",
+            src.to_str().expect("utf8"),
+            "-o",
+            ll.to_str().expect("utf8"),
+        ])
+        .env("MAN_HOME", &home)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("跑 lanc --freestanding --emit-ir");
+    assert!(
+        out.status.success(),
+        "freestanding kprint char 编译应成功：{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = std::fs::read_to_string(&ll).expect("读 kprint IR");
+    assert!(
+        ir.contains("__man_char_utf8")
+            && ir.contains("__man_fmt_str_pad")
+            && ir.contains("__man_kprint_bytes"),
+        "kprint char 应编码 UTF-8 并走宽度填充 helper:\\n{ir}"
+    );
+}

@@ -9,7 +9,7 @@
 - `String` 常用内建：`string_new()`、`string_from("...")`、`string_push_str(s, "...")`、`string_len(s)`（u64）、`string_eq`/`string_eq_str`、`string_pop`/`insert`/`remove`/`push_char`/`truncate`/`clear`/`capacity`/`reserve`/`try_reserve`/`shrink_to_fit`、`string_replace`/`string_reverse`（后两者见源码/BI）；完整接口以 03 §5/源码为准。
 - `&str` 只读接口：`str_trim`、`str_contains`、`str_starts_with`、`str_ends_with`、`str_find`、`str_rfind`、`str_eq`；按字节，不分配；`&str` 可直接 `==`/`!=` 比较内容、`<` 等按字节字典序；`&str` 与 `&mut str` 混用 → `E-TYPE-MISMATCH`。
 - 切片：`s[0..5]` 按字节偏移（半开）；越界/逆序/切在 UTF-8 字符中间 → panic（有定义失败）；切片是只读借用，借用活着时改原串会冲突（`E-BORROW-CONFLICT`）。
-- 互操作：`string_free(s)` 是**过渡接口**（需 `unsafe`，消费 `s`；不手动释放则作用域末自动清理；不要重复释放/双 free）；`String` 值可直接 `@` 插值（2027-01-01 起；不消费，宽度/对齐/填充同 `&str`）；`&String`/`char` 仍 `E-FORMAT-TYPE`；完整 `Display` 未完成。
+- 互操作：`string_free(s)` 是**过渡接口**（需 `unsafe`，消费 `s`；不手动释放则作用域末自动清理；不要重复释放/双 free）；`String`/`char` 值可直接 `@` 插值（2027-01-01 起；`String` 不消费，`char` 按 UTF-8 输出；宽度/对齐/填充按 UTF-8 字节）；`&String` 仍 `E-FORMAT-TYPE`；完整 `Display` 未完成。
 - 规划：`String` 的完整 `str`/`Hash`/字符迭代/`split`、`str` 完整 API、`c"..."`/`CStr` 等未完成（`12` 章）。
 
 ```man
@@ -34,7 +34,7 @@ fn main() i64 {
 **预期输出**：`t=hello n=11 eq=true contains=true formatted_len=34`（与 `examples/09-string-format.man` 的 `examples.json` 期望一致；`format` 返回 `String`，插值 `&str`/整数/`bool` 可用；该示例文件头注释旧写 `20` 已改）。
 
 - `format("...@x...")` 返回 `String`（显式分配）；`format_into(buf, "...@x...")` 写入缓冲（无堆，适合 `#[no_alloc]`/ISR 周边；`buf` 类型/签名以 03 §5/源码为准）；`print`/`kprint` 接受 `Format`；**格式串必须含 `@`**（否则 `E-FORMAT-MISUSE`）；`@` 只能在字符串里；`@{}` 里不能放赋值/语句/尾随 token（教程 §3.2.1）。
-- 插值类型：整数/浮点/`bool`/`str`/`&str`/`&mut str`/`String`（变量/切片/表达式；`String` 值直接插值、不消费）；`char`、`&String`、`&[T]`、`&&str` 拒绝（`E-FORMAT-TYPE`）。
+- 插值类型：整数/浮点/`bool`/`str`/`&str`/`&mut str`/`String`/`char`（变量/切片/表达式；`String` 值直接插值、不消费；`char` UTF-8 输出）；`&String`、`&[T]`、`&&str` 拒绝（`E-FORMAT-TYPE`）。
 - **整数格式说明符（2027-01-01）**：进制 `@{expr:x}`/`:X`/`:b`（按类型位宽位模式，负数补码）；宽度/对齐/零填充/居中/自定义填充 `@{expr:8}` 右对齐空格填充、`@{expr:<8}` 左对齐、`@{expr:^8}` 居中、`@{expr:08}` 零填充（仅右对齐，十进制负数符号在零前）、`@{expr:*<8}`/`@{expr:_>6}`/`@{expr:0>5}` 自定义单 ASCII 填充字符（`*^8` 居中；填充 `'0'` 非符号感知，区别于 `:05`；自定义填充不能与零填充同时使用），可与进制组合 `@{expr:8x}`/`@{expr:<8x}`/`@{expr:08x}`/`@{expr:*<8x}`（宽度 1..=64）；`v=0` → `0`；`print`/`kprint`/`format_into`/`format` 四入口一致；浮点格式说明符 `@{expr:8.2}` 右对齐空格填充、`@{expr:<8.2}` 左对齐、`@{expr:^8.2}` 居中、`@{expr:*<8.2}` 自定义填充、`@{expr:08.2}` 零填充（符号感知，`-3.14159` → `-0003.14`；`inf`/`NaN` 回退空格并整串前置空格）、`@{expr:.N}` 精度（N 0..=9；固定 N 位小数、half-up 舍入、保留尾随零；`NaN`/`inf`/`-inf` 拼写不变；`|x| >= 2^64` 指数形式尾数同精度）；浮点不支持进制（→ `E-FORMAT-TYPE`）；整数用 `.N` → `E-FORMAT-MISUSE`；`bool`/`str`/`&str` 宽度/对齐/居中/自定义填充（`str` 宽度按 UTF-8 字节计；零填充/精度/进制不支持）；`Display` 未做。
 
 ## 9.2 `Vec<T>`
@@ -253,7 +253,7 @@ fn main() i64 {
 
 | 现象 | 原因 | 改法 |
 |---|---|---|
-| `@` 打印 `&String`/`char` 报 `E-FORMAT-TYPE` | 仅 `String` 值可直接插值；`&String`/`char` 不支持 | `String` 直接 `@s`；`&String` 先转 `&str`；`char` 先转整数/字符串 |
+| `@` 打印 `&String` 报 `E-FORMAT-TYPE` | 仅 `String`/`char` 值可直接插值；`&String` 不支持 | `String` 直接 `@s`、`char` 直接 `@c`；`&String` 先转 `&str` |
 | `print` 报 `E-FORMAT-MISUSE` | 格式串无 `@` | 加 `@`（如 `print("x=@x\n")`） |
 | `"a" + "b"` 报错 | 字符串不能用 `+` | `format`/`string_push_str`/`format_into` |
 | `vec_get`/`v[i]` 对 `Vec<String>` 报错 | 只支持 Copy/纯数据子集 | `vec_pop`/`vec_set` 搬移；或 `Vec<&T>` 只读 |

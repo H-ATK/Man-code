@@ -1237,7 +1237,7 @@ impl Checker<'_> {
                         if let Some(t) = self.infer(e, None) {
                             // 第 247 轮：`&str`/`&mut str`（运行时胖指针）也可插值——lower 走
                             // `FormatPart::Str`（`__man_string_push_str`/kprint 读 ptr+len）。
-                            // 2027-01-01 GL-04f：`String` 值也可直接插值（不消费，读 ptr/len）；`&String`/`&[T]`/结构体等仍拒绝。
+                            // 2027-01-01 GL-04f：`String` 值也可直接插值（不消费，读 ptr/len）；`char` 插值 UTF-8 编码输出；`&String`/`&[T]`/结构体等仍拒绝。
                             let str_ref = matches!(
                                 self.types.data(t),
                                 TyData::Ref { inner, .. }
@@ -1247,7 +1247,7 @@ impl Checker<'_> {
                                 || self.types.is_float(t)
                                 || matches!(
                                     self.types.data(t),
-                                    TyData::Bool | TyData::Str | TyData::String
+                                    TyData::Bool | TyData::Str | TyData::String | TyData::Char
                                 )
                                 || str_ref;
                             if !ok {
@@ -1256,7 +1256,7 @@ impl Checker<'_> {
                                     Diagnostic::error(
                                         codes::FORMAT_TYPE,
                                         span,
-                                        "`@{...}` 里只能是整数 / 浮点 / `str` / `&str` / `String` / `bool`",
+                                        "`@{...}` 里只能是整数 / 浮点 / `str` / `&str` / `String` / `bool` / `char`",
                                     )
                                     .with_help(
                                         "其他类型先转成字符串，或改用别的方式（`&String` 先转 `&str`）",
@@ -1265,7 +1265,7 @@ impl Checker<'_> {
                             }
                             // 2027-01-01 GL-04f：`@{}` 格式说明符。整数 v1 支持进制/宽度/对齐/
                             // 零填充/自定义填充；浮点 v1 支持宽度/对齐/零填充/居中/自定义填充
-                            // 与精度 `.N`（不支持进制）；`bool`/`str`/`&str`/`String` v1 支持宽度/对齐/
+                            // 与精度 `.N`（不支持进制）；`bool`/`str`/`&str`/`String`/`char` v1 支持宽度/对齐/
                             // 居中/自定义填充（`str` 宽度按字节计），进制/精度/零填充显式报错不静默。
                             if self.types.is_integer(t) {
                                 if spec.precision.is_some() {
@@ -1294,7 +1294,7 @@ impl Checker<'_> {
                                     );
                                 }
                             } else if !spec.is_plain() {
-                                // `bool`/`str`/`&str`/`String`：v1 宽度/对齐/居中/自定义填充（`str`/`String` 宽度按字节）；
+                                // `bool`/`str`/`&str`/`String`/`char`：v1 宽度/对齐/居中/自定义填充（`str`/`String`/`char` 宽度按 UTF-8 字节）；
                                 // 进制/精度/零填充对非数值类型未做，显式报错。
                                 if spec.radix != l_frontend::ast::FormatRadix::Dec {
                                     self.diags.push(
@@ -1304,7 +1304,7 @@ impl Checker<'_> {
                                             "进制说明符 `:x`/`:X`/`:b` 只用于整数（v1）",
                                         )
                                         .with_help(
-                                            "`bool`/`str`/`&str`/`String` 去掉进制；可用宽度/对齐/居中/自定义填充（`str`/`String` 宽度按字节计）",
+                                            "`bool`/`str`/`&str`/`String`/`char` 去掉进制；可用宽度/对齐/居中/自定义填充（`str`/`String`/`char` 宽度按 UTF-8 字节计）",
                                         ),
                                     );
                                 } else if spec.precision.is_some() {
@@ -1315,7 +1315,7 @@ impl Checker<'_> {
                                             "精度说明符 `.N` 只能用于浮点（v1）",
                                         )
                                         .with_help(
-                                            "`bool`/`str`/`&str`/`String` 去掉 `.N`；可用宽度/对齐/居中/自定义填充",
+                                            "`bool`/`str`/`&str`/`String`/`char` 去掉 `.N`；可用宽度/对齐/居中/自定义填充",
                                         ),
                                     );
                                 } else if spec.zero {
@@ -1326,7 +1326,7 @@ impl Checker<'_> {
                                             "零填充 `0` 只支持整数/浮点（v1）",
                                         )
                                         .with_help(
-                                            "`bool`/`str`/`&str`/`String` 用自定义填充（如 `:0>8`）或在宽度前不加 `0`；宽度/对齐仍可用",
+                                            "`bool`/`str`/`&str`/`String`/`char` 用自定义填充（如 `:0>8`）或在宽度前不加 `0`；宽度/对齐仍可用",
                                         ),
                                     );
                                 }

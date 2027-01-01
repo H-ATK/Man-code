@@ -325,6 +325,12 @@ pub enum FormatPart {
         value: Operand,
         spec: l_frontend::ast::FormatSpec,
     },
+    /// 2027-01-01 GL-04f：`char`（`i32` 码点）插值——UTF-8 编码输出，宽度按 UTF-8 字节计；
+    /// `spec` 同 `&str`（宽度/对齐/填充；无零填充/进制/精度）。
+    Char {
+        value: Operand,
+        spec: l_frontend::ast::FormatSpec,
+    },
 }
 
 #[derive(Clone, Debug)]

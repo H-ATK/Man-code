@@ -2340,6 +2340,8 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
     let mut need_fmt = false;
     let mut need_print = false;
     let mut need_float = false;
+    // 2027-01-01 GL-04f：`@` 插值 `char` 的 UTF-8 编码 helper（`__man_char_utf8`）按需发射。
+    let mut need_char_fmt = false;
     let mut need_into = false;
     let mut need_kprint = false;
     // 第 297 轮（A2）：`assert_eq`/`assert_ne` 的数组/切片/Vec 断言 helper。
@@ -2367,18 +2369,32 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
                             need_float |= parts
                                 .iter()
                                 .any(|p| matches!(p, l_mir::FormatPart::Float { .. }));
+                            need_char_fmt |= parts
+                                .iter()
+                                .any(|p| matches!(p, l_mir::FormatPart::Char { .. }));
                         }
                         l_mir::Rvalue::Print { parts, .. } => {
                             need_print = true;
                             need_float |= parts
                                 .iter()
                                 .any(|p| matches!(p, l_mir::FormatPart::Float { .. }));
+                            need_char_fmt |= parts
+                                .iter()
+                                .any(|p| matches!(p, l_mir::FormatPart::Char { .. }));
                         }
-                        l_mir::Rvalue::FormatInto { .. } => need_into = true,
-                        l_mir::Rvalue::Kprint { .. } => {
+                        l_mir::Rvalue::FormatInto { parts, .. } => {
+                            need_into = true;
+                            need_char_fmt |= parts
+                                .iter()
+                                .any(|p| matches!(p, l_mir::FormatPart::Char { .. }));
+                        }
+                        l_mir::Rvalue::Kprint { parts, .. } => {
                             need_kprint = true;
                             // kprint 复用 format_into 的 fmt_* 缓冲 helper（无堆、无 CRT）
                             need_into = true;
+                            need_char_fmt |= parts
+                                .iter()
+                                .any(|p| matches!(p, l_mir::FormatPart::Char { .. }));
                         }
                         l_mir::Rvalue::StrEq { .. }
                         | l_mir::Rvalue::StringEq { .. }
@@ -4311,6 +4327,83 @@ enc4:
   store i8 %o40, ptr %buf
   call void @__man_string_push_str(ptr %s, ptr %buf, i64 4)
   ret void
+}
+
+"#,
+        );
+    }
+    // 2027-01-01 GL-04f：`@` 插值 `char`——把 Unicode 码点编码进调用方 4 字节缓冲，返回 UTF-8 字节数
+    // （1..4）；`print`/`format` 走 `__man_string_push_str[_pad]`，`format_into`/`kprint` 走 `__man_fmt_str_pad`/`__man_fmt_copy`。
+    if need_char_fmt {
+        out.push_str(
+            r#"define i64 @__man_char_utf8(ptr %buf, i32 %cp) {
+entry:
+  %c1 = icmp ule i32 %cp, 127
+  br i1 %c1, label %enc1, label %chk2
+enc1:
+  %b0 = trunc i32 %cp to i8
+  store i8 %b0, ptr %buf
+  ret i64 1
+chk2:
+  %c2 = icmp ule i32 %cp, 2047
+  br i1 %c2, label %enc2, label %chk3
+enc2:
+  %cp2 = and i32 %cp, 63
+  %b21 = trunc i32 %cp2 to i8
+  %o21 = or i8 %b21, -128
+  %p21 = getelementptr i8, ptr %buf, i64 1
+  store i8 %o21, ptr %p21
+  %shr2 = lshr i32 %cp, 6
+  %h2 = and i32 %shr2, 31
+  %b20 = trunc i32 %h2 to i8
+  %o20 = or i8 %b20, -64
+  store i8 %o20, ptr %buf
+  ret i64 2
+chk3:
+  %c3 = icmp ule i32 %cp, 65535
+  br i1 %c3, label %enc3, label %enc4
+enc3:
+  %cp3 = and i32 %cp, 63
+  %b32 = trunc i32 %cp3 to i8
+  %o32 = or i8 %b32, -128
+  %p32 = getelementptr i8, ptr %buf, i64 2
+  store i8 %o32, ptr %p32
+  %shr3 = lshr i32 %cp, 6
+  %m3 = and i32 %shr3, 63
+  %b31 = trunc i32 %m3 to i8
+  %o31 = or i8 %b31, -128
+  %p31 = getelementptr i8, ptr %buf, i64 1
+  store i8 %o31, ptr %p31
+  %shr3b = lshr i32 %cp, 12
+  %h3 = and i32 %shr3b, 15
+  %b30 = trunc i32 %h3 to i8
+  %o30 = or i8 %b30, -32
+  store i8 %o30, ptr %buf
+  ret i64 3
+enc4:
+  %cp4 = and i32 %cp, 63
+  %b43 = trunc i32 %cp4 to i8
+  %o43 = or i8 %b43, -128
+  %p43 = getelementptr i8, ptr %buf, i64 3
+  store i8 %o43, ptr %p43
+  %shr4 = lshr i32 %cp, 6
+  %m4 = and i32 %shr4, 63
+  %b42 = trunc i32 %m4 to i8
+  %o42 = or i8 %b42, -128
+  %p42 = getelementptr i8, ptr %buf, i64 2
+  store i8 %o42, ptr %p42
+  %shr4b = lshr i32 %cp, 12
+  %m4b = and i32 %shr4b, 63
+  %b41 = trunc i32 %m4b to i8
+  %o41 = or i8 %b41, -128
+  %p41 = getelementptr i8, ptr %buf, i64 1
+  store i8 %o41, ptr %p41
+  %shr4c = lshr i32 %cp, 18
+  %h4 = and i32 %shr4c, 7
+  %b40 = trunc i32 %h4 to i8
+  %o40 = or i8 %b40, -16
+  store i8 %o40, ptr %buf
+  ret i64 4
 }
 
 "#,
@@ -8549,6 +8642,36 @@ fn emit_format_buffer(ctx: &mut FnCtx, parts: &[l_mir::FormatPart]) -> String {
                     ));
                 }
             }
+            l_mir::FormatPart::Char { value, spec } => {
+                let (v, vt) = emit_operand(ctx, value);
+                let cv = if vt == "i32" {
+                    v
+                } else {
+                    let t = ctx.tmp();
+                    ctx.out.push_str(&format!("  {t} = zext {vt} {v} to i32\n"));
+                    t
+                };
+                let cb = ctx.entry_alloca("alloca [4 x i8], align 1".to_string(), 4);
+                let clen = ctx.tmp();
+                ctx.out.push_str(&format!(
+                    "  {clen} = call i64 @__man_char_utf8(ptr {cb}, i32 {cv})\n"
+                ));
+                if let Some(w) = spec.width {
+                    let align_code: u64 = match spec.align {
+                        l_frontend::ast::FormatAlign::Right => 0,
+                        l_frontend::ast::FormatAlign::Left => 1,
+                        l_frontend::ast::FormatAlign::Center => 2,
+                    };
+                    let fill: u64 = spec.fill as u64;
+                    ctx.out.push_str(&format!(
+                        "  call void @__man_string_push_str_pad(ptr {sp}, ptr {cb}, i64 {clen}, i64 {w}, i64 {align_code}, i64 0, i64 {fill})\n"
+                    ));
+                } else {
+                    ctx.out.push_str(&format!(
+                        "  call void @__man_string_push_str(ptr {sp}, ptr {cb}, i64 {clen})\n"
+                    ));
+                }
+            }
         }
     }
     sp
@@ -10525,6 +10648,40 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             ));
                         }
                     }
+                    l_mir::FormatPart::Char { value, spec } => {
+                        let (v, vt) = emit_operand(ctx, value);
+                        let cv = if vt == "i32" {
+                            v
+                        } else {
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!("  {t} = zext {vt} {v} to i32\n"));
+                            t
+                        };
+                        let cb = ctx.entry_alloca("alloca [4 x i8], align 1".to_string(), 4);
+                        let clen = ctx.tmp();
+                        ctx.out.push_str(&format!(
+                            "  {clen} = call i64 @__man_char_utf8(ptr {cb}, i32 {cv})\n"
+                        ));
+                        if let Some(w) = spec.width {
+                            let align_code: u64 = match spec.align {
+                                l_frontend::ast::FormatAlign::Right => 0,
+                                l_frontend::ast::FormatAlign::Left => 1,
+                                l_frontend::ast::FormatAlign::Center => 2,
+                            };
+                            let fill: u64 = spec.fill as u64;
+                            let end = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {end} = call i64 @__man_fmt_str_pad(ptr {buf}, i64 64, i64 0, ptr {cb}, i64 {clen}, i64 {w}, i64 {align_code}, i64 0, i64 {fill})\n"
+                            ));
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_kprint_bytes(ptr {buf}, i64 {end})\n"
+                            ));
+                        } else {
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_kprint_bytes(ptr {cb}, i64 {clen})\n"
+                            ));
+                        }
+                    }
                     l_mir::FormatPart::Bool { value, spec } => {
                         let (v, _) = emit_operand(ctx, value);
                         let p = ctx.tmp();
@@ -10799,6 +10956,36 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                         } else {
                             ctx.out.push_str(&format!(
                                 "  {t} = call i64 @__man_fmt_copy(ptr {dp}, i64 {cap}, i64 {pos}, ptr {d}, i64 {l})\n"
+                            ));
+                        }
+                    }
+                    l_mir::FormatPart::Char { value, spec } => {
+                        let (v, vt) = emit_operand(ctx, value);
+                        let cv = if vt == "i32" {
+                            v
+                        } else {
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!("  {t} = zext {vt} {v} to i32\n"));
+                            t
+                        };
+                        let cb = ctx.entry_alloca("alloca [4 x i8], align 1".to_string(), 4);
+                        let clen = ctx.tmp();
+                        ctx.out.push_str(&format!(
+                            "  {clen} = call i64 @__man_char_utf8(ptr {cb}, i32 {cv})\n"
+                        ));
+                        if let Some(w) = spec.width {
+                            let align_code: u64 = match spec.align {
+                                l_frontend::ast::FormatAlign::Right => 0,
+                                l_frontend::ast::FormatAlign::Left => 1,
+                                l_frontend::ast::FormatAlign::Center => 2,
+                            };
+                            let fill: u64 = spec.fill as u64;
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i64 @__man_fmt_str_pad(ptr {dp}, i64 {cap}, i64 {pos}, ptr {cb}, i64 {clen}, i64 {w}, i64 {align_code}, i64 0, i64 {fill})\n"
+                            ));
+                        } else {
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i64 @__man_fmt_copy(ptr {dp}, i64 {cap}, i64 {pos}, ptr {cb}, i64 {clen})\n"
                             ));
                         }
                     }

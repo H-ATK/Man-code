@@ -7468,7 +7468,8 @@ fn stmt_paths_for_root(f: &MirFn, stmt: &Statement, root: u32) -> Vec<Vec<String
                             }
                             FormatPart::Bool { value: op, .. }
                             | FormatPart::Str { value: op, .. }
-                            | FormatPart::String { value: op, .. } => add_op(op, &mut out),
+                            | FormatPart::String { value: op, .. }
+                            | FormatPart::Char { value: op, .. } => add_op(op, &mut out),
                             FormatPart::Lit { .. } => {}
                         }
                     }
@@ -7482,7 +7483,8 @@ fn stmt_paths_for_root(f: &MirFn, stmt: &Statement, root: u32) -> Vec<Vec<String
                             }
                             FormatPart::Bool { value: op, .. }
                             | FormatPart::Str { value: op, .. }
-                            | FormatPart::String { value: op, .. } => add_op(op, &mut out),
+                            | FormatPart::String { value: op, .. }
+                            | FormatPart::Char { value: op, .. } => add_op(op, &mut out),
                             FormatPart::Lit { .. } => {}
                         }
                     }
@@ -7756,7 +7758,8 @@ fn closure_capture_paths(body: &MirFn) -> Vec<(usize, Vec<String>)> {
                                     }
                                     FormatPart::Bool { value: op, .. }
                                     | FormatPart::Str { value: op, .. }
-                                    | FormatPart::String { value: op, .. } => {
+                                    | FormatPart::String { value: op, .. }
+                                    | FormatPart::Char { value: op, .. } => {
                                         add_op(op, &mut out);
                                     }
                                     FormatPart::Lit { .. } => {}
@@ -7773,7 +7776,8 @@ fn closure_capture_paths(body: &MirFn) -> Vec<(usize, Vec<String>)> {
                                     }
                                     FormatPart::Bool { value: op, .. }
                                     | FormatPart::Str { value: op, .. }
-                                    | FormatPart::String { value: op, .. } => {
+                                    | FormatPart::String { value: op, .. }
+                                    | FormatPart::Char { value: op, .. } => {
                                         add_op(op, &mut out);
                                     }
                                     FormatPart::Lit { .. } => {}
@@ -8033,7 +8037,8 @@ fn closure_capture_paths_deep(
                                     }
                                     FormatPart::Bool { value: op, .. }
                                     | FormatPart::Str { value: op, .. }
-                                    | FormatPart::String { value: op, .. } => {
+                                    | FormatPart::String { value: op, .. }
+                                    | FormatPart::Char { value: op, .. } => {
                                         add_op(op, &mut out);
                                     }
                                     FormatPart::Lit { .. } => {}
@@ -8050,7 +8055,8 @@ fn closure_capture_paths_deep(
                                     }
                                     FormatPart::Bool { value: op, .. }
                                     | FormatPart::Str { value: op, .. }
-                                    | FormatPart::String { value: op, .. } => {
+                                    | FormatPart::String { value: op, .. }
+                                    | FormatPart::Char { value: op, .. } => {
                                         add_op(op, &mut out);
                                     }
                                     FormatPart::Lit { .. } => {}
@@ -8133,7 +8139,8 @@ fn agg_collect_place_paths(rv: &Rvalue, out: &mut Vec<(u32, Vec<String>)>) {
                     }
                     FormatPart::Bool { value: op, .. }
                     | FormatPart::Str { value: op, .. }
-                    | FormatPart::String { value: op, .. } => agg_push_op(op, out),
+                    | FormatPart::String { value: op, .. }
+                    | FormatPart::Char { value: op, .. } => agg_push_op(op, out),
                     FormatPart::Lit { .. } => {}
                 }
             }
@@ -8147,7 +8154,8 @@ fn agg_collect_place_paths(rv: &Rvalue, out: &mut Vec<(u32, Vec<String>)>) {
                     }
                     FormatPart::Bool { value: op, .. }
                     | FormatPart::Str { value: op, .. }
-                    | FormatPart::String { value: op, .. } => agg_push_op(op, out),
+                    | FormatPart::String { value: op, .. }
+                    | FormatPart::Char { value: op, .. } => agg_push_op(op, out),
                     FormatPart::Lit { .. } => {}
                 }
             }
@@ -8958,7 +8966,8 @@ fn check_aggregate_move_uses(
                                         }
                                         FormatPart::Bool { value: op, .. }
                                         | FormatPart::Str { value: op, .. }
-                                        | FormatPart::String { value: op, .. } => {
+                                        | FormatPart::String { value: op, .. }
+                                        | FormatPart::Char { value: op, .. } => {
                                             if op_hits(op) {
                                                 Some(true)
                                             } else {
@@ -8988,7 +8997,8 @@ fn check_aggregate_move_uses(
                                         }
                                         FormatPart::Bool { value: op, .. }
                                         | FormatPart::Str { value: op, .. }
-                                        | FormatPart::String { value: op, .. } => {
+                                        | FormatPart::String { value: op, .. }
+                                        | FormatPart::Char { value: op, .. } => {
                                             if op_hits(op) {
                                                 Some(true)
                                             } else {
@@ -11223,7 +11233,8 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
                     | l_mir::FormatPart::Float { value, .. }
                     | l_mir::FormatPart::Bool { value, .. }
                     | l_mir::FormatPart::Str { value, .. }
-                    | l_mir::FormatPart::String { value, .. } => out.push(value),
+                    | l_mir::FormatPart::String { value, .. }
+                    | l_mir::FormatPart::Char { value, .. } => out.push(value),
                 }
             }
         }
@@ -11236,7 +11247,8 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
                     | l_mir::FormatPart::Float { value, .. }
                     | l_mir::FormatPart::Bool { value, .. }
                     | l_mir::FormatPart::Str { value, .. }
-                    | l_mir::FormatPart::String { value, .. } => out.push(value),
+                    | l_mir::FormatPart::String { value, .. }
+                    | l_mir::FormatPart::Char { value, .. } => out.push(value),
                 }
             }
         }
@@ -11610,9 +11622,8 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
                     | l_mir::FormatPart::Float { value, .. }
                     | l_mir::FormatPart::Bool { value, .. }
                     | l_mir::FormatPart::Str { value, .. }
-                    | l_mir::FormatPart::String { value, .. } => {
-                        collect_operand_refs(value, out, f)
-                    }
+                    | l_mir::FormatPart::String { value, .. }
+                    | l_mir::FormatPart::Char { value, .. } => collect_operand_refs(value, out, f),
                 }
             }
         }
@@ -11625,9 +11636,8 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
                     | l_mir::FormatPart::Float { value, .. }
                     | l_mir::FormatPart::Bool { value, .. }
                     | l_mir::FormatPart::Str { value, .. }
-                    | l_mir::FormatPart::String { value, .. } => {
-                        collect_operand_refs(value, out, f)
-                    }
+                    | l_mir::FormatPart::String { value, .. }
+                    | l_mir::FormatPart::Char { value, .. } => collect_operand_refs(value, out, f),
                 }
             }
         }
