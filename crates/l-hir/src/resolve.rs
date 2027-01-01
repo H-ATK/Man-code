@@ -6842,6 +6842,10 @@ impl Resolver<'_> {
                     "str_find" => return Callee::String(crate::hir::StringBuiltin::StrFind),
                     "str_rfind" => return Callee::String(crate::hir::StringBuiltin::StrRfind),
                     "str_trim" => return Callee::String(crate::hir::StringBuiltin::StrTrim),
+                    "str_trim_start" => {
+                        return Callee::String(crate::hir::StringBuiltin::StrTrimStart)
+                    }
+                    "str_trim_end" => return Callee::String(crate::hir::StringBuiltin::StrTrimEnd),
                     "str_is_char_boundary" => {
                         return Callee::String(crate::hir::StringBuiltin::StrIsCharBoundary)
                     }

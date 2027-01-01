@@ -5917,6 +5917,57 @@ impl Checker<'_> {
                                 }
                                 Some(str_ref)
                             }
+                            // 2027-01-02 GL-11c/GL-08：`str_trim_start(s) -> &str`——只去开头 ASCII 空白
+                            //（空格/TAB/LF/CR）；返回原串子视图（不分配、不改原串）。
+                            StringBuiltin::StrTrimStart => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`str_trim_start` 需要 1 个参数：`str_trim_start(s)`",
+                                    ));
+                                    return Some(str_ref);
+                                }
+                                let span = args[0].span;
+                                let a = self.infer(&mut args[0], Some(str_ref));
+                                if a.is_some() {
+                                    self.coerce_ref_string_to_str(&mut args[0], str_ref);
+                                    if let Some(t) = args[0].ty {
+                                        if !self.is_str_ref_like(t) {
+                                            self.mismatch(
+                                                t,
+                                                str_ref,
+                                                span,
+                                                "str_trim_start 的参数",
+                                            );
+                                        }
+                                    }
+                                }
+                                Some(str_ref)
+                            }
+                            // 2027-01-02 GL-11c/GL-08：`str_trim_end(s) -> &str`——只去结尾 ASCII 空白
+                            //（空格/TAB/LF/CR）；返回原串子视图（不分配、不改原串）。
+                            StringBuiltin::StrTrimEnd => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`str_trim_end` 需要 1 个参数：`str_trim_end(s)`",
+                                    ));
+                                    return Some(str_ref);
+                                }
+                                let span = args[0].span;
+                                let a = self.infer(&mut args[0], Some(str_ref));
+                                if a.is_some() {
+                                    self.coerce_ref_string_to_str(&mut args[0], str_ref);
+                                    if let Some(t) = args[0].ty {
+                                        if !self.is_str_ref_like(t) {
+                                            self.mismatch(t, str_ref, span, "str_trim_end 的参数");
+                                        }
+                                    }
+                                }
+                                Some(str_ref)
+                            }
                             // 2027-01-02 GL-11c/GL-08：`str_is_char_boundary(s, i) -> bool`——
                             // i 为字节下标：i==len 或第 i 字节不是 UTF-8 续字节；i>len 为 false。
                             StringBuiltin::StrIsCharBoundary => {

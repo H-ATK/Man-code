@@ -2460,6 +2460,9 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
     // 第 259 轮：`str_rfind` 与 `str_trim` 的 helper。
     let mut need_str_rfind = false;
     let mut need_str_trim = false;
+    // 2027-01-02 GL-11c/GL-08：`str_trim_start`/`str_trim_end` 的 helper。
+    let mut need_str_trim_start = false;
+    let mut need_str_trim_end = false;
     // B5-R19：`string_replace` 的 helper（`@__man_str_find_from` + `@__man_str_replace`）。
     let mut need_str_replace = false;
     // B5-R22：`string_reverse` 的 helper（`@__man_str_reverse`）。
@@ -2570,6 +2573,8 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
                         l_mir::Rvalue::StrFind { .. } => need_str_find = true,
                         l_mir::Rvalue::StrRfind { .. } => need_str_rfind = true,
                         l_mir::Rvalue::StrTrim { .. } => need_str_trim = true,
+                        l_mir::Rvalue::StrTrimStart { .. } => need_str_trim_start = true,
+                        l_mir::Rvalue::StrTrimEnd { .. } => need_str_trim_end = true,
                         l_mir::Rvalue::StrIsCharBoundary { .. } => {
                             need_str_char_boundary = true;
                         }
@@ -4022,6 +4027,77 @@ fin:
   %outlen = sub i64 %j, %i
   %r0 = insertvalue { i8*, i64 } undef, ptr %outp, 0
   %r1 = insertvalue { i8*, i64 } %r0, i64 %outlen, 1
+  ret { i8*, i64 } %r1
+}
+
+"#,
+        );
+    }
+    // 2027-01-02 GL-11c/GL-08：`str_trim_start(s) -> &str`——只去开头 ASCII 空白
+    //（空格 0x20 / TAB 0x09 / LF 0x0A / CR 0x0D）；返回原串子视图（ptr+i, len-i）；不分配。
+    if need_str_trim_start {
+        out.push_str(
+            r#"define { i8*, i64 } @__man_str_trim_start(ptr %d, i64 %len) {
+entry:
+  br label %left
+left:
+  %i = phi i64 [ 0, %entry ], [ %inext, %lnext ]
+  %ldone = icmp uge i64 %i, %len
+  br i1 %ldone, label %fin, label %lbody
+lbody:
+  %lp = getelementptr i8, ptr %d, i64 %i
+  %lb = load i8, ptr %lp
+  %ls1 = icmp eq i8 %lb, 32
+  %ls2 = icmp eq i8 %lb, 9
+  %ls3 = icmp eq i8 %lb, 10
+  %ls4 = icmp eq i8 %lb, 13
+  %ls12 = or i1 %ls1, %ls2
+  %ls34 = or i1 %ls3, %ls4
+  %lws = or i1 %ls12, %ls34
+  br i1 %lws, label %lnext, label %fin
+lnext:
+  %inext = add i64 %i, 1
+  br label %left
+fin:
+  %outp = getelementptr i8, ptr %d, i64 %i
+  %outlen = sub i64 %len, %i
+  %r0 = insertvalue { i8*, i64 } undef, ptr %outp, 0
+  %r1 = insertvalue { i8*, i64 } %r0, i64 %outlen, 1
+  ret { i8*, i64 } %r1
+}
+
+"#,
+        );
+    }
+    // 2027-01-02 GL-11c/GL-08：`str_trim_end(s) -> &str`——只去结尾 ASCII 空白
+    //（空格 0x20 / TAB 0x09 / LF 0x0A / CR 0x0D）；返回原串子视图（ptr, j）；不分配。
+    if need_str_trim_end {
+        out.push_str(
+            r#"define { i8*, i64 } @__man_str_trim_end(ptr %d, i64 %len) {
+entry:
+  br label %right
+right:
+  %j = phi i64 [ %len, %entry ], [ %jprev, %rnext ]
+  %rdone = icmp eq i64 %j, 0
+  br i1 %rdone, label %fin, label %rbody
+rbody:
+  %jm1 = sub i64 %j, 1
+  %rp = getelementptr i8, ptr %d, i64 %jm1
+  %rb = load i8, ptr %rp
+  %rs1 = icmp eq i8 %rb, 32
+  %rs2 = icmp eq i8 %rb, 9
+  %rs3 = icmp eq i8 %rb, 10
+  %rs4 = icmp eq i8 %rb, 13
+  %rs12 = or i1 %rs1, %rs2
+  %rs34 = or i1 %rs3, %rs4
+  %rws = or i1 %rs12, %rs34
+  br i1 %rws, label %rnext, label %fin
+rnext:
+  %jprev = sub i64 %j, 1
+  br label %right
+fin:
+  %r0 = insertvalue { i8*, i64 } undef, ptr %d, 0
+  %r1 = insertvalue { i8*, i64 } %r0, i64 %j, 1
   ret { i8*, i64 } %r1
 }
 
@@ -10896,6 +10972,36 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let t = ctx.tmp();
             ctx.out.push_str(&format!(
                 "  {t} = call {{ i8*, i64 }} @__man_str_trim(ptr {d}, i64 {l})\n"
+            ));
+            (t, "{ i8*, i64 }".to_string())
+        }
+        // 2027-01-02 GL-11c/GL-08：`str_trim_start(s) -> &str`（只去开头 ASCII 空白；原串子视图）。
+        Rvalue::StrTrimStart { s, .. } => {
+            let (sv, _) = emit_operand(ctx, s);
+            let d = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {d} = extractvalue {{ i8*, i64 }} {sv}, 0\n"));
+            let l = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {l} = extractvalue {{ i8*, i64 }} {sv}, 1\n"));
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call {{ i8*, i64 }} @__man_str_trim_start(ptr {d}, i64 {l})\n"
+            ));
+            (t, "{ i8*, i64 }".to_string())
+        }
+        // 2027-01-02 GL-11c/GL-08：`str_trim_end(s) -> &str`（只去结尾 ASCII 空白；原串子视图）。
+        Rvalue::StrTrimEnd { s, .. } => {
+            let (sv, _) = emit_operand(ctx, s);
+            let d = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {d} = extractvalue {{ i8*, i64 }} {sv}, 0\n"));
+            let l = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {l} = extractvalue {{ i8*, i64 }} {sv}, 1\n"));
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call {{ i8*, i64 }} @__man_str_trim_end(ptr {d}, i64 {l})\n"
             ));
             (t, "{ i8*, i64 }".to_string())
         }

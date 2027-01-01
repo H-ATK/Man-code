@@ -762,6 +762,12 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_operand(b, f, types)
         ),
         Rvalue::StrTrim { s, .. } => format!("str_trim({})", print_operand(s, f, types)),
+        Rvalue::StrTrimStart { s, .. } => {
+            format!("str_trim_start({})", print_operand(s, f, types))
+        }
+        Rvalue::StrTrimEnd { s, .. } => {
+            format!("str_trim_end({})", print_operand(s, f, types))
+        }
         Rvalue::StrIsCharBoundary { s, index, .. } => format!(
             "str_is_char_boundary({}, {})",
             print_operand(s, f, types),

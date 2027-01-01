@@ -10542,6 +10542,14 @@ impl<'a> FnBuilder<'a> {
                             s: lowered.first()?.clone(),
                             ret: ty,
                         }),
+                        l_hir::StringBuiltin::StrTrimStart => Some(Rvalue::StrTrimStart {
+                            s: lowered.first()?.clone(),
+                            ret: ty,
+                        }),
+                        l_hir::StringBuiltin::StrTrimEnd => Some(Rvalue::StrTrimEnd {
+                            s: lowered.first()?.clone(),
+                            ret: ty,
+                        }),
                         l_hir::StringBuiltin::StrIsCharBoundary => {
                             Some(Rvalue::StrIsCharBoundary {
                                 s: lowered.first()?.clone(),

@@ -788,6 +788,16 @@ pub enum Rvalue {
         s: Operand,
         ret: TyId,
     },
+    /// 2027-01-02 GL-11c/GL-08：`str_trim_start(s) -> &str`（去开头 ASCII 空白；原串子视图，不分配）。
+    StrTrimStart {
+        s: Operand,
+        ret: TyId,
+    },
+    /// 2027-01-02 GL-11c/GL-08：`str_trim_end(s) -> &str`（去结尾 ASCII 空白；原串子视图，不分配）。
+    StrTrimEnd {
+        s: Operand,
+        ret: TyId,
+    },
     /// B5-R19：`string_replace(s, from, to) -> String`（按字节全量替换；空 from → 拷贝；分配新 String）。
     StrReplace {
         s: Operand,

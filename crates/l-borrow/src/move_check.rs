@@ -908,6 +908,9 @@ fn check_rvalue(
         Rvalue::StrTrim { s: operand, .. } => {
             check_operand(operand, dropped, f, span, report, types)
         }
+        Rvalue::StrTrimStart { s: operand, .. } | Rvalue::StrTrimEnd { s: operand, .. } => {
+            check_operand(operand, dropped, f, span, report, types)
+        }
         Rvalue::StrIsCharBoundary { s, index, .. } => {
             check_operand(s, dropped, f, span, report, types);
             check_operand(index, dropped, f, span, report, types);

@@ -852,6 +852,12 @@ pub enum StringBuiltin {
     StrRfind,
     /// 第 259 轮：`str_trim(s) -> &str`（去掉两端 ASCII 空白 ` ` / `\t` / `\r` / `\n`；返回原串的子视图，不分配）
     StrTrim,
+    /// 2027-01-02 GL-11c/GL-08：`str_trim_start(s) -> &str`——去掉开头 ASCII 空白
+    ///（空格/TAB/LF/CR）；返回原串子视图，不分配。
+    StrTrimStart,
+    /// 2027-01-02 GL-11c/GL-08：`str_trim_end(s) -> &str`——去掉结尾 ASCII 空白
+    ///（空格/TAB/LF/CR）；返回原串子视图，不分配。
+    StrTrimEnd,
     /// 2027-01-02 GL-11c/GL-08：`str_is_char_boundary(s, i) -> bool`——`i <= len` 且 `i==len`
     /// 或第 `i` 字节不是 UTF-8 续字节（`0b10xxxxxx`）；越界为 false；不分配。
     StrIsCharBoundary,
