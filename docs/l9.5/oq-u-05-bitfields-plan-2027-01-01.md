@@ -1,6 +1,6 @@
 # OQ-U-05 位域（GL-11a）设计 / 切片计划（2027-01-01）
 
-> 状态：**S1（语法 + 基类型/位宽校验 + 显式 `E-UNSUPPORTED`）已落地**；**语义（布局/打包/读写/禁取址/MMIO 边界）尚未实现**。
+> 状态：**S1（语法 + 基类型/位宽校验）与 S2（存储单元布局 + 常量宽度求值 + `offset_of` 拒绝）已落地**；**读写/构造/借用禁令/MMIO 边界（S3–S5）尚未实现**（S2 期间构造/字段访问仍显式 `E-UNSUPPORTED`，不静默）。
 > GAP-28 / GL-11a **不写收口**；本计划只记录设计目标与切片，不把未做项写成已实现。
 
 ## 1. 背景与定位
@@ -22,7 +22,7 @@ struct Flags {
 - 仅**命名结构体**字段；元组结构体（`struct S(u8)`）不支持位域。
 - 基类型仅 `u8`/`u16`/`u32`/`u64`（无符号整数）；其他基类型（`i64`/`f64`/`bool`/`usize` 等）→ `E-UNSUPPORTED`（带消息“位域 `x` 的基类型必须是无符号整数 u8/u16/u32/u64”）。
 - 位宽必须是常量表达式；S1 解析为常量表达式并校验字面量范围 `1..=bits(Base)`（`0`/超宽/负数 → `E-UNSUPPORTED`，消息“位域 `x` 的宽度 `N` 必须在 1..=`bits`”）；非常量宽度（引用 const / N+1 等）留给 S2 常量求值（S1 明确报错，不静默）。
-- 解析通过后，`--check` 阶段 resolve 明确报 `E-UNSUPPORTED`：“位域字段 `S.f` 的语义尚未实现（OQ-U-05 语义切片：布局/LSB 打包/掩码读写/禁借用）”；**不静默当普通字段**。
+- 解析通过后 S1 曾统一报 `E-UNSUPPORTED`（语义未实现）；**S2 起声明/布局可用**，但字段读写/构造仍显式 `E-UNSUPPORTED`（S3/S4 落地前不静默当普通字段）。
 - dump（`--emit-ast` 等）按 `name: Base : Width` 写回；mono 泛型实例化保留 `bit_width`。
 
 ## 3. 语义目标（S2–S5 待实现；以下为设计约定，非现状）
@@ -66,20 +66,19 @@ struct Flags {
 | 切片 | 内容 | 状态 |
 |---|---|---|
 | S1 | AST `FieldDecl.bit_width`；parser `name: Base : W` 解析；基类型/宽度字面量校验；dump；mono 透传；resolve 显式 `E-UNSUPPORTED`；`bitfields` 4 tests | ✅ 已落（2027-01-01） |
-| S2 | l-types `FieldDef`/`StructDef` 位域元数据 + 显示存储单元布局；resolve 填充；常量表达式宽度求值（顶层 const / 算术） | ⬜ 待做 |
+| S2 | l-types `FieldDef`/`StructDef` 位域元数据 + 存储单元布局；resolve 填充；常量表达式宽度求值（顶层 const / 算术）；`offset_of` 拒绝；codegen `%struct` 按物理单元生成 | ✅ 已落（2027-01-01） |
 | S3 | checker：字段读写类型规则、构造打包、取址/借用拒绝、`offset_of` 拒绝 | ⬜ 待做 |
 | S4 | lower.rs：读掩码/移位、写 RMW 展开、构造打包（不改 emit.rs，或用现成位运算/赋值）；MIR 验证 | ⬜ 待做 |
 | S5 | 泛型 struct 位域、`#[repr(packed)]`/`align`、`Volatile`/`Mmio` 显式边界、方法/模式/常量求值交互、负例/边界/预算测试 | ⬜ 待做 |
 | S6 | 05/06/22/19 规范回填 + GAP-28 现状（仍 OPEN，不写收口）；代码审阅与最终验证后交 Lead | ⬜ 待做 |
 
-## 5. 已知限制 / 未做（截至 S1）
+## 5. 已知限制 / 未做（截至 S2）
 
-- **语义全部未实现**：任何含位域的结构体现在 `--check` 都会 `E-UNSUPPORTED`（S1 明确拒绝）。
-- 位宽非常量表达式、顶层 `const` 位宽未支持（S2）。
-- 泛型 struct 中位域未支持（mono 透传了 `bit_width`，但 resolve 仍报未实现）。
-- 位域取址/借用/`offset_of`、构造、方法访问、模式解构、`const`/`static` 初始化、`Volatile`/`Mmio` 交互均未做。
+- **读写/构造语义未实现**：字段访问/构造在 S2 仍显式 `E-UNSUPPORTED`（S3/S4 落地）；不静默当普通字段。
+- 位域取址/借用、构造、方法访问、模式、`const`/`static` 初始化、`Volatile`/`Mmio` 交互均未做（S3–S5）。
+- 已做：同基类型连续 LSB 打包、换基类型/普通字段开新单元、剩余位不足开新单元、packed/align 布局、`size_of`/`align_of`、`offset_of` 拒绝、顶层 `const`/算术位宽。
 - 无位域布局与 C 的交叉验证；无 MMIO 场景回归。
-- 证据：`crates/lanc/tests/bitfields.rs`（4 tests：合法语法被解析但语义显式未实现；非法基类型；宽度范围；普通 struct 回归）。
+- 证据：`crates/lanc/tests/bitfields.rs`（7 tests：布局/对齐/常量位宽、基类型、宽度范围、常量宽度负例、`offset_of` 拒绝、S2 语义显式未实现、普通 struct 回归）。
 
 ## 6. 落点与依赖（供 S2+ 接手）
 

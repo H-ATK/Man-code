@@ -1057,7 +1057,21 @@ impl Checker<'_> {
                         let fname = field.as_deref().unwrap_or("");
                         match self.types.data(target) {
                             TyData::Struct(_) => {
-                                if self.types.field_by_name(target, fname).is_none() {
+                                // OQ-U-05：位域没有独立字节偏移 → 显式拒绝（`size_of`/`align_of` 仍用布局）。
+                                if self.types.bit_field_named(target, fname).is_some() {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::UNSUPPORTED,
+                                            expr.span,
+                                            format!(
+                                                "位域 `{fname}` 没有独立字节偏移，不能用于 `offset_of`"
+                                            ),
+                                        )
+                                        .with_help(
+                                            "位域没有独立地址/偏移；`size_of`/`align_of` 可正常反映整体布局",
+                                        ),
+                                    );
+                                } else if self.types.field_by_name(target, fname).is_none() {
                                     self.diags.push(
                                         Diagnostic::error(
                                             codes::FIELD_UNKNOWN,
@@ -1237,6 +1251,19 @@ impl Checker<'_> {
 
                     Callee::Struct(ty) => {
                         let ty = *ty;
+                        // OQ-U-05 S2 占位（S3/S4 删除）：位域结构体构造语义未实现 → 显式拒绝。
+                        if self.types.struct_has_bitfields(ty) {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    expr.span,
+                                    "位域结构体的构造语义尚未实现（OQ-U-05 S3/S4 切片）",
+                                )
+                                .with_help(
+                                    "当前仅布局（`size_of`/`align_of`）可用；不静默按普通字段构造",
+                                ),
+                            );
+                        }
                         let fields: Option<Vec<(String, TyId)>> = match self.types.data(ty) {
                             TyData::Struct(id) => self.types.struct_def(*id).map(|def| {
                                 def.fields.iter().map(|f| (f.name.clone(), f.ty)).collect()
@@ -6080,6 +6107,22 @@ impl Checker<'_> {
                 // B5-R5（GAP-03）：字段基按地点上下文（`v[i].field`/`&v[i].t` 允许非 Copy 元素；值位置搬 owned 由
                 // move_check 报 `E-MOVE-OUT-OF-REF`）。
                 let base_ty = self.infer_place(base)?;
+                // OQ-U-05 S2 占位（S3/S4 删除）：位域读写语义未实现 → 显式拒绝，绝不静默当普通字段。
+                if let Some((cur, idx, _pos)) = self.bitfield_field_of(base_ty, name) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            expr.span,
+                            format!("位域字段 `{name}` 的读写语义尚未实现（OQ-U-05 S3/S4 切片）"),
+                        )
+                        .with_help("当前仅布局（`size_of`/`align_of`）可用；不静默当普通字段"),
+                    );
+                    let ty = match self.types.data(cur) {
+                        TyData::Struct(id) => self.types.struct_def(*id).map(|d| d.fields[idx].ty),
+                        _ => None,
+                    };
+                    return ty;
+                }
                 // L8 C3b3：切片的 `len` 是**内建字段读**（不引入 trait）。
                 // 切片与 `str` 都是内建胖指针：`.len` 读第 2 字段
                 let is_slice = match self.types.data(base_ty) {
@@ -8543,6 +8586,31 @@ impl Checker<'_> {
             };
         }
         self.place_mutability(expr)
+    }
+
+    /// OQ-U-05：字段访问 `base.name` 是否落在位域上（自动剥 `&`/`&mut`/`Box` 链）。
+    /// 返回 (结构体类型, 字段下标, 位域落位)；非位域/未知字段返回 None。
+    fn bitfield_field_of(
+        &self,
+        base_ty: TyId,
+        name: &str,
+    ) -> Option<(TyId, usize, l_types::BitFieldPos)> {
+        let mut cur = base_ty;
+        let mut depth = 0;
+        while let TyData::Ref { inner, .. } | TyData::Box(inner) = *self.types.data(cur) {
+            cur = inner;
+            depth += 1;
+            if depth > 8 {
+                return None;
+            }
+        }
+        let TyData::Struct(id) = *self.types.data(cur) else {
+            return None;
+        };
+        let def = self.types.struct_def(id)?;
+        let index = def.fields.iter().position(|f| f.name == name)?;
+        let pos = def.bit_fields.get(index).copied().flatten()?;
+        Some((cur, index, pos))
     }
 
     /// B3-R4（GL-11c）：`Box<Vec<T>>` / `Box<String>` / `Box<HashMap<i64,i64>>` 作内建接收者时**自动解引用**——

@@ -126,7 +126,29 @@ pub fn llvm_typedefs(types: &TypeTable) -> Vec<String> {
     // 所以这里按 id 递增探测（id 与插入顺序一致）。
     let mut struct_id = 0u32;
     while let Some(def) = types.struct_def(l_types::StructId(struct_id)) {
-        let fields: Vec<String> = def.fields.iter().map(|f| llvm_ty(types, f.ty)).collect();
+        let fields: Vec<String> = if def.bit_fields.iter().any(|b| b.is_some()) {
+            // OQ-U-05：含位域的结构体按**物理存储单元**发 LLVM 字段（普通字段 + 每个存储单元一个整型），
+            // 与 l-types 的布局扫描一一对应；逻辑位域不各占 LLVM 字段（否则大小/对齐/偏移与 layout_of 不符）。
+            let mut phys: Vec<String> = Vec::new();
+            let mut last_unit: Option<u64> = None;
+            for (i, f) in def.fields.iter().enumerate() {
+                match def.bit_fields.get(i).copied().flatten() {
+                    Some(pos) => {
+                        if last_unit != Some(pos.unit_offset) {
+                            phys.push(llvm_ty(types, f.ty)); // 存储单元 = 基类型
+                            last_unit = Some(pos.unit_offset);
+                        }
+                    }
+                    None => {
+                        last_unit = None;
+                        phys.push(llvm_ty(types, f.ty));
+                    }
+                }
+            }
+            phys
+        } else {
+            def.fields.iter().map(|f| llvm_ty(types, f.ty)).collect()
+        };
         if def.packed {
             // D57 `#[repr(packed)]`：LLVM 类型也必须是 **packed struct** `<{...}>`，
             // 否则 LLVM 按 ABI 在字段间插填充，字段偏移就和 `layout_of` 不一致（错值）。

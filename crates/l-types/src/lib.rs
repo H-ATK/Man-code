@@ -96,6 +96,24 @@ pub struct StructId(pub u32);
 pub struct FieldDef {
     pub name: String,
     pub ty: TyId,
+    /// OQ-U-05：位域宽度（`field: u8 : N`）；`None` = 普通字段。
+    /// 位域的 `ty` 是基类型（仅 `u8`/`u16`/`u32`/`u64`），值域 `0..=width` 位。
+    pub bit_width: Option<u32>,
+}
+
+/// OQ-U-05：位域字段在结构体里的物理落位（`StructDef::bit_fields` 与 `fields` 等长）。
+///
+/// 位域没有独立地址/偏移：`field_offset` 对位域返回 `None`，`offset_of`/取址由语义层拒绝。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BitFieldPos {
+    /// 存储单元起始字节偏移（相对结构体起始）
+    pub unit_offset: u64,
+    /// 在存储单元内的 LSB 起始位
+    pub bit_offset: u32,
+    /// 位宽（1..=unit_bits）
+    pub width: u32,
+    /// 存储单元位数（= 基类型位数：8/16/32/64）
+    pub unit_bits: u32,
 }
 
 /// 名义类型（enum）的标识。
@@ -127,6 +145,8 @@ pub struct StructDef {
     pub fields: Vec<FieldDef>,
     /// 定义时算好，之后只读——布局只有一个时刻算错的机会
     pub layout: Layout,
+    /// OQ-U-05：位域落位（与 `fields` 等长；非位域为 `None`）。由布局扫描生成，唯一来源。
+    pub bit_fields: Vec<Option<BitFieldPos>>,
     /// `#[repr(align(N))]` 覆盖（必须 ≥ 自然对齐）；`None` = 自然对齐
     pub align: Option<u64>,
     /// `#[repr(packed)]`：字段无填充、整体对齐 1（D57，寄存器/DMA 结构）
@@ -628,6 +648,14 @@ fn round_up(value: u64, align: u64) -> u64 {
         return value;
     }
     value.div_ceil(align) * align
+}
+
+/// OQ-U-05：`scan_struct_fields` 的结果（布局 + 位域落位 + 普通字段偏移）。
+struct StructScan {
+    layout: Layout,
+    bit_fields: Vec<Option<BitFieldPos>>,
+    /// 普通字段的字节偏移（位域字段为 `None`：位域没有独立地址/偏移）。
+    offsets: Vec<Option<u64>>,
 }
 
 // ----------------------------------------------------------------------
@@ -1294,46 +1322,122 @@ impl TypeTable {
         align_override: Option<u64>,
         packed: bool,
     ) -> TyId {
-        let mut size = 0u64;
-        let mut align = 1u64;
-        let mut defs = Vec::with_capacity(fields.len());
-
-        for (field_name, ty) in fields {
-            let field = self.layout_of(ty);
-            if packed {
-                // packed：紧挨着排，不插填充
-                size += field.size;
-            } else {
-                size = round_up(size, field.align) + field.size;
-                align = align.max(field.align);
-            }
-            defs.push(FieldDef {
+        let defs: Vec<FieldDef> = fields
+            .into_iter()
+            .map(|(field_name, ty)| FieldDef {
                 name: field_name,
                 ty,
-            });
-        }
-
-        if packed {
-            // packed 与 align 互斥；这里强制 1
-            align = 1;
-        }
-        if let Some(n) = align_override {
-            align = align.max(n);
-        }
-        let layout = Layout {
-            size: round_up(size, align),
-            align,
-        };
+                bit_width: None,
+            })
+            .collect();
+        // OQ-U-05：布局统一走 `scan_struct_fields`（普通字段与位域同一份扫描/唯一来源）。
+        let scan = self.scan_struct_fields(&defs, packed, align_override);
+        let layout = scan.layout;
 
         let id = StructId(self.structs.len() as u32);
         self.structs.push(StructDef {
             name: name.into(),
             fields: defs,
             layout,
+            bit_fields: scan.bit_fields,
             align: align_override,
             packed,
         });
         self.intern(TyData::Struct(id))
+    }
+
+    /// OQ-U-05：结构体字段序列 → 布局 + 位域落位 + 普通字段偏移（**唯一布局扫描**）。
+    ///
+    /// 规则（06 章/计划 S2）：
+    /// - 按字段声明顺序扫描；**同基类型**的连续位域按 LSB-first 打进同一存储单元（单元类型 = 基类型，
+    ///   8/16/32/64 位）；当前单元剩余位不足 → 关单元开新单元；遇不同基类型或普通字段先关单元。
+    /// - 存储单元在结构体中的位置 = 该组位域首次出现处；对齐 = 基类型自然对齐。
+    /// - `#[repr(packed)]`：字段/单元之间无填充、整体对齐 1（`align_override` 若给仍按旧规则取 max）。
+    /// - `#[repr(align(N))]`：整体对齐取 max(自然对齐, N)，尾部补齐。
+    fn scan_struct_fields(
+        &self,
+        fields: &[FieldDef],
+        packed: bool,
+        align_override: Option<u64>,
+    ) -> StructScan {
+        let mut size = 0u64;
+        let mut align = 1u64;
+        let mut bit_fields = vec![None; fields.len()];
+        let mut offsets = vec![None; fields.len()];
+        // 当前打开中的存储单元：(基类型, 起始偏移, 单元位数, 已用位数)
+        let mut open: Option<(TyId, u64, u32, u32)> = None;
+        for (i, field) in fields.iter().enumerate() {
+            if let Some(width) = field.bit_width {
+                let unit = self.layout_of(field.ty);
+                let unit_bits = (unit.size * 8) as u32;
+                debug_assert!(
+                    width >= 1 && width <= unit_bits,
+                    "位域宽度越界（{width} not in 1..={unit_bits}）；应由语义层先校验"
+                );
+                let width = width.clamp(1, unit_bits.max(1));
+                let reuse = match open {
+                    Some((ty, _, bits, used)) => {
+                        ty == field.ty && u64::from(used) + u64::from(width) <= u64::from(bits)
+                    }
+                    None => false,
+                };
+                if reuse {
+                    let (ty, off, bits, used) = open.expect("复用单元必须已打开");
+                    bit_fields[i] = Some(BitFieldPos {
+                        unit_offset: off,
+                        bit_offset: used,
+                        width,
+                        unit_bits: bits,
+                    });
+                    open = Some((ty, off, bits, used + width));
+                } else {
+                    // 关旧单元（其整单元大小在打开时已计入 `size`），按自然对齐开新单元。
+                    let off = if packed {
+                        size
+                    } else {
+                        round_up(size, unit.align.max(1))
+                    };
+                    if !packed {
+                        align = align.max(unit.align.max(1));
+                    }
+                    size = off + unit.size;
+                    bit_fields[i] = Some(BitFieldPos {
+                        unit_offset: off,
+                        bit_offset: 0,
+                        width,
+                        unit_bits,
+                    });
+                    open = Some((field.ty, off, unit_bits, width));
+                }
+            } else {
+                // 普通字段：先关当前位域单元，再按普通字段规则落位。
+                open = None;
+                let fl = self.layout_of(field.ty);
+                if packed {
+                    offsets[i] = Some(size);
+                    size += fl.size;
+                } else {
+                    let off = round_up(size, fl.align.max(1));
+                    offsets[i] = Some(off);
+                    size = off + fl.size;
+                    align = align.max(fl.align.max(1));
+                }
+            }
+        }
+        if packed {
+            align = 1;
+        }
+        if let Some(n) = align_override {
+            align = align.max(n);
+        }
+        StructScan {
+            layout: Layout {
+                size: round_up(size, align),
+                align,
+            },
+            bit_fields,
+            offsets,
+        }
     }
 
     pub fn struct_def(&self, id: StructId) -> Option<&StructDef> {
@@ -1343,13 +1447,29 @@ impl TypeTable {
     /// 两遍类型声明用：先占位（空字段），解析完所有字段后再填。
     /// 只接受 `TyData::Struct`；递归类型由 HIR 检查负责拒绝/放行。
     pub fn fill_struct(&mut self, id: TyId, fields: Vec<(String, TyId)>) {
+        self.fill_struct_bits(
+            id,
+            fields
+                .into_iter()
+                .map(|(name, ty)| (name, ty, None))
+                .collect(),
+        );
+    }
+
+    /// OQ-U-05：与 [`Self::fill_struct`] 相同，但每个字段可带位域宽度（`None` = 普通字段）。
+    /// 宽度由语义层校验（1..=基类型位数）；布局/落位统一在 [`Self::refresh_nominal`] 里算。
+    pub fn fill_struct_bits(&mut self, id: TyId, fields: Vec<(String, TyId, Option<u32>)>) {
         let TyData::Struct(sid) = *self.data(id) else {
             return;
         };
         let def = &mut self.structs[sid.0 as usize];
         def.fields = fields
             .into_iter()
-            .map(|(name, ty)| FieldDef { name, ty })
+            .map(|(name, ty, bit_width)| FieldDef {
+                name,
+                ty,
+                bit_width,
+            })
             .collect();
         self.refresh_nominal(id);
     }
@@ -1361,28 +1481,12 @@ impl TypeTable {
             TyData::Struct(sid) => {
                 let fields = self.structs[sid.0 as usize].fields.clone();
                 let packed = self.structs[sid.0 as usize].packed;
-                let mut size = 0u64;
-                let mut align = 1u64;
-                for field in &fields {
-                    let layout = self.layout_of(field.ty);
-                    if packed {
-                        size += layout.size;
-                    } else {
-                        size = round_up(size, layout.align) + layout.size;
-                        align = align.max(layout.align);
-                    }
-                }
-                if packed {
-                    align = 1;
-                } else if let Some(n) = self.structs[sid.0 as usize].align {
-                    align = align.max(n);
-                }
-                let layout = Layout {
-                    size: round_up(size, align),
-                    align,
-                };
+                let align_override = self.structs[sid.0 as usize].align;
+                let scan = self.scan_struct_fields(&fields, packed, align_override);
+                let layout = scan.layout;
                 let old = self.structs[sid.0 as usize].layout;
                 self.structs[sid.0 as usize].layout = layout;
+                self.structs[sid.0 as usize].bit_fields = scan.bit_fields;
                 old != layout
             }
             TyData::Enum(eid) => {
@@ -1440,8 +1544,72 @@ impl TypeTable {
         };
         let def = self.struct_def(*id)?;
         let index = def.fields.iter().position(|f| f.name == name)?;
-        let offset = self.field_offset(ty, index)?;
+        // OQ-U-05：位域没有独立字节偏移；这里返回**存储单元起始偏移**（仅供字段类型/位域路径），
+        // 独立地址语义（`offset_of`/取址/普通地点）由 `field_offset == None` 与语义层显式拒绝。
+        let offset = match self.bit_field(ty, index) {
+            Some(pos) => pos.unit_offset,
+            None => self.field_offset(ty, index)?,
+        };
         Some((index, offset, def.fields[index].ty))
+    }
+
+    /// OQ-U-05：结构体第 `index` 个字段的位域落位；非位域/越界返回 `None`。
+    pub fn bit_field(&self, ty: TyId, index: usize) -> Option<BitFieldPos> {
+        let TyData::Struct(id) = self.data(ty) else {
+            return None;
+        };
+        self.struct_def(*id)?
+            .bit_fields
+            .get(index)
+            .copied()
+            .flatten()
+    }
+
+    /// OQ-U-05：按名字查位域落位；普通字段/未知字段返回 `None`。
+    pub fn bit_field_named(&self, ty: TyId, name: &str) -> Option<BitFieldPos> {
+        let TyData::Struct(id) = self.data(ty) else {
+            return None;
+        };
+        let def = self.struct_def(*id)?;
+        let index = def.fields.iter().position(|f| f.name == name)?;
+        def.bit_fields.get(index).copied().flatten()
+    }
+
+    /// OQ-U-05：结构体是否直接含位域字段。
+    pub fn struct_has_bitfields(&self, ty: TyId) -> bool {
+        let TyData::Struct(id) = self.data(ty) else {
+            return false;
+        };
+        self.struct_def(*id)
+            .map(|def| def.bit_fields.iter().any(|b| b.is_some()))
+            .unwrap_or(false)
+    }
+
+    /// OQ-U-05：类型按值是否含位域（结构体字段/数组/元组/包装递归；深度保护）。
+    /// 用于 `Volatile<T>`/`Mmio<T>` 等 v1 显式边界判定。
+    pub fn type_contains_bitfields(&self, ty: TyId) -> bool {
+        fn go(types: &TypeTable, ty: TyId, depth: u32) -> bool {
+            if depth > 16 {
+                return false;
+            }
+            match types.data(ty) {
+                TyData::Struct(id) => types
+                    .struct_def(*id)
+                    .map(|def| {
+                        def.bit_fields.iter().any(|b| b.is_some())
+                            || def.fields.iter().any(|f| go(types, f.ty, depth + 1))
+                    })
+                    .unwrap_or(false),
+                TyData::Array { elem, .. }
+                | TyData::Vec(elem)
+                | TyData::Box(elem)
+                | TyData::Volatile(elem)
+                | TyData::Mmio(elem) => go(types, *elem, depth + 1),
+                TyData::Tuple(items) => items.iter().any(|item| go(types, *item, depth + 1)),
+                _ => false,
+            }
+        }
+        go(self, ty, 0)
     }
 
     /// 枚举某个变体的 payload 字段偏移（相对枚举起始）。
@@ -1530,18 +1698,9 @@ impl TypeTable {
             // `repr(packed)` 时字段之间**没有任何填充**。
             TyData::Struct(sid) => {
                 let def = self.struct_def(*sid)?;
-                let mut offset = 0u64;
-                for (i, field) in def.fields.iter().enumerate() {
-                    let field_layout = self.layout_of(field.ty);
-                    if !def.packed {
-                        offset = round_up(offset, field_layout.align);
-                    }
-                    if i == index {
-                        return Some(offset);
-                    }
-                    offset += field_layout.size;
-                }
-                None
+                // OQ-U-05：与布局同一份扫描（位域单元占整单元大小；位域字段本身 `None`）。
+                let scan = self.scan_struct_fields(&def.fields, def.packed, def.align);
+                scan.offsets.get(index).copied().flatten()
             }
             TyData::Tuple(items) => {
                 let mut offset = 0u64;

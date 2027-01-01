@@ -1933,11 +1933,18 @@ impl Resolver<'_> {
                     return Err("`offset_of` 缺少字段名".to_string());
                 };
                 match self.types.data(target) {
-                    TyData::Struct(_) => self
-                        .types
-                        .field_by_name(target, fname)
-                        .map(|(_, off, _)| off)
-                        .ok_or_else(|| format!("结构体没有字段 `{fname}`（`offset_of`）")),
+                    TyData::Struct(_) => {
+                        // OQ-U-05：位域没有独立字节偏移 → 显式拒绝（`size_of`/`align_of` 仍可反映布局）。
+                        if self.types.bit_field_named(target, fname).is_some() {
+                            return Err(format!(
+                                "位域 `{fname}` 没有独立字节偏移，不能用于 `offset_of`（`size_of`/`align_of` 可正常反映布局）"
+                            ));
+                        }
+                        self.types
+                            .field_by_name(target, fname)
+                            .map(|(_, off, _)| off)
+                            .ok_or_else(|| format!("结构体没有字段 `{fname}`（`offset_of`）"))
+                    }
                     _ => Err("`offset_of` 的第一个参数必须是结构体类型".to_string()),
                 }
             }
@@ -2908,23 +2915,7 @@ impl Resolver<'_> {
     }
 
     fn fill_struct_decl(&mut self, s: &ast::StructDecl) {
-        // OQ-U-05（位域）：v1 仅落地语法/宽度校验；布局/读写/借用禁令在语义切片实现。
-        // 这里显式报未实现，避免把位域静默当普通字段（不埋 P0）。
-        for f in &s.fields {
-            if f.bit_width.is_some() {
-                self.diags.push(
-                    Diagnostic::error(
-                        codes::UNSUPPORTED,
-                        f.span,
-                        format!(
-                            "位域字段 `{}.{}` 的语义尚未实现（OQ-U-05 语义切片：布局/LSB 打包/掩码读写/禁借用）",
-                            s.name, f.name
-                        ),
-                    )
-                    .with_help("语法 `field: u8 : N` 已被解析并校验；在语义切片落地前请改用普通字段或手工掩码"),
-                );
-            }
-        }
+        // OQ-U-05（位域 S2）：布局/存储单元在 l-types；这里做宽度常量求值 + 范围校验并填充元数据。
         let Some(&id) = self.type_names.get(&s.name) else {
             return;
         };
@@ -2946,9 +2937,54 @@ impl Resolver<'_> {
                 continue;
             }
             let ty = self.lower_type(&field.ty, field.span);
-            fields.push((field.name.clone(), ty));
+            // 位域：仅 u8/u16/u32/u64 基类型参与布局（其余基类型 S1 已在 parser 报 E-UNSUPPORTED；
+            // 这里按普通字段占位，编译已失败，不会产生错误布局的可用产物）。
+            let base_bits = match &field.ty {
+                ast::Type::Scalar(ScalarTy::U8) => Some(8u16),
+                ast::Type::Scalar(ScalarTy::U16) => Some(16),
+                ast::Type::Scalar(ScalarTy::U32) => Some(32),
+                ast::Type::Scalar(ScalarTy::U64) => Some(64),
+                _ => None,
+            };
+            let bit_width = match (&field.bit_width, base_bits) {
+                (Some(w), Some(bits)) => {
+                    // 常量表达式求值（顶层 const/算术/位运算…；与数组长度同一求值器与整数语义）。
+                    // 字面量范围 S1 已在 parser 校验；这里统一复算（非常量/负值/溢出在这里诊断）。
+                    let what = format!("位域 `{}` 的宽度", field.name);
+                    match self.resolve_const_len_expr(w, field.span, &what) {
+                        Some(v) => {
+                            if v == 0 || v > u64::from(bits) {
+                                // 字面量越界 parser 已报；非常量结果越界在这里报（同码同口径）。
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::UNSUPPORTED,
+                                        field.span,
+                                        format!(
+                                            "位域 `{}` 的宽度 `{v}` 必须在 1..={bits}（基类型 `{}`）",
+                                            field.name,
+                                            match bits {
+                                                8 => "u8",
+                                                16 => "u16",
+                                                32 => "u32",
+                                                _ => "u64",
+                                            }
+                                        ),
+                                    )
+                                    .with_help("位域宽度必须是 1..=基类型位数的整数常量表达式；OQ-U-05 v1 只支持 u8/u16/u32/u64 基类型"),
+                                );
+                                None
+                            } else {
+                                Some(v as u32)
+                            }
+                        }
+                        None => None, // 已报诊断（非常量/负值/溢出…）；按普通字段占位，编译失败
+                    }
+                }
+                _ => None,
+            };
+            fields.push((field.name.clone(), ty, bit_width));
         }
-        self.types.fill_struct(id, fields);
+        self.types.fill_struct_bits(id, fields);
         self.filling_types.remove(&s.name);
     }
 
