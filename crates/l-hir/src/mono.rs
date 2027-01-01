@@ -538,6 +538,97 @@ impl<'a> Mono<'a> {
             .ok_or_else(|| "const 泛型布局计算溢出".to_string())
     }
 
+    /// 2027-01-02 GL-11a：泛型 struct/enum 具体实例的类型参数/const 参数绑定（含默认值）。
+    fn const_arg_bind_generic_params(
+        &self,
+        tpl_kind: &str,
+        name: &str,
+        params: &[ast::TypeParam],
+        args: &[Type],
+        bound: &HashMap<String, ConstArgValue>,
+        depth: u8,
+    ) -> Result<(HashMap<String, Type>, HashMap<String, ConstArgValue>), String> {
+        if depth > 32 {
+            return Err("const 泛型布局表达式嵌套过深/存在循环".to_string());
+        }
+        if args.len() > params.len() {
+            return Err(format!(
+                "泛型 {tpl_kind} `{name}` 实参过多：需要 {} 个，给了 {} 个",
+                params.len(),
+                args.len()
+            ));
+        }
+        let mut map: HashMap<String, Type> = HashMap::new();
+        let mut local_bound = bound.clone();
+        for (i, tp) in params.iter().enumerate() {
+            if tp.is_const {
+                let kind = const_param_kind(tp);
+                let value = if let Some(a) = args.get(i) {
+                    match a {
+                        Type::Const(e) => {
+                            self.eval_const_expr_hint(e, &local_bound, depth + 1, None)?
+                        }
+                        Type::Named(n) => self.eval_const_expr_hint(
+                            &Expr::Path(n.clone(), tp.span),
+                            &local_bound,
+                            depth + 1,
+                            None,
+                        )?,
+                        _ => {
+                            return Err(format!(
+                                "泛型 {tpl_kind} `{name}` 的 const 参数 `{}` 需要编译期常量",
+                                tp.name
+                            ));
+                        }
+                    }
+                } else if let Some(def) = &tp.default {
+                    self.eval_const_expr_hint(def, &local_bound, depth + 1, None)?
+                } else {
+                    return Err(format!(
+                        "泛型 {tpl_kind} `{name}` 缺少 const 实参 `{}`",
+                        tp.name
+                    ));
+                };
+                let ok = matches!(
+                    (kind, value),
+                    (ConstParamKind::Usize, ConstArgValue::Int(_))
+                        | (ConstParamKind::Bool, ConstArgValue::Bool(_))
+                        | (ConstParamKind::Char, ConstArgValue::Char(_))
+                );
+                if !ok {
+                    return Err(format!(
+                        "泛型 {tpl_kind} `{name}` 的 const 参数 `{}` 类型不匹配（需要 {}，得到 {}）",
+                        tp.name,
+                        const_kind_name(kind),
+                        const_value_cn(value)
+                    ));
+                }
+                local_bound.insert(tp.name.clone(), value);
+            } else {
+                let arg = if let Some(a) = args.get(i) {
+                    a.clone()
+                } else if let Some(dt) = &tp.default_ty {
+                    subst_type(dt, &map)
+                } else {
+                    return Err(format!(
+                        "泛型 {tpl_kind} `{name}` 缺少类型实参 `{}`",
+                        tp.name
+                    ));
+                };
+                if matches!(arg, Type::Const(_))
+                    || matches!(&arg, Type::Named(n) if local_bound.contains_key(n))
+                {
+                    return Err(format!(
+                        "泛型 {tpl_kind} `{name}` 的布局实参 `{}` 不是类型",
+                        tp.name
+                    ));
+                }
+                map.insert(tp.name.clone(), arg);
+            }
+        }
+        Ok((map, local_bound))
+    }
+
     /// 2027-01-02 GL-11a：用户泛型 struct 具体实例的字段替换（类型参数/默认值 + const 参数/
     /// 默认值；repr、位域显式拒绝）。返回替换后的字段与局部 const 绑定；供 `size_of`/`align_of`
     /// 与 `offset_of` 共用。
@@ -564,84 +655,81 @@ impl<'a> Mono<'a> {
         if tpl.fields.iter().any(|f| f.bit_width.is_some()) {
             return Err(format!("const 泛型实参布局暂不支持位域 struct `{name}`"));
         }
-        if args.len() > tpl.type_params.len() {
-            return Err(format!(
-                "泛型 struct `{name}` 实参过多：需要 {} 个，给了 {} 个",
-                tpl.type_params.len(),
-                args.len()
-            ));
-        }
-        let mut map: HashMap<String, Type> = HashMap::new();
-        let mut local_bound = bound.clone();
-        for (i, tp) in tpl.type_params.iter().enumerate() {
-            if tp.is_const {
-                let kind = const_param_kind(tp);
-                let value = if let Some(a) = args.get(i) {
-                    match a {
-                        Type::Const(e) => {
-                            self.eval_const_expr_hint(e, &local_bound, depth + 1, None)?
-                        }
-                        Type::Named(n) => self.eval_const_expr_hint(
-                            &Expr::Path(n.clone(), tp.span),
-                            &local_bound,
-                            depth + 1,
-                            None,
-                        )?,
-                        _ => {
-                            return Err(format!(
-                                "泛型 struct `{name}` 的 const 参数 `{}` 需要编译期常量",
-                                tp.name
-                            ));
-                        }
-                    }
-                } else if let Some(def) = &tp.default {
-                    self.eval_const_expr_hint(def, &local_bound, depth + 1, None)?
-                } else {
-                    return Err(format!(
-                        "泛型 struct `{name}` 缺少 const 实参 `{}`",
-                        tp.name
-                    ));
-                };
-                let ok = matches!(
-                    (kind, value),
-                    (ConstParamKind::Usize, ConstArgValue::Int(_))
-                        | (ConstParamKind::Bool, ConstArgValue::Bool(_))
-                        | (ConstParamKind::Char, ConstArgValue::Char(_))
-                );
-                if !ok {
-                    return Err(format!(
-                        "泛型 struct `{name}` 的 const 参数 `{}` 类型不匹配（需要 {}，得到 {}）",
-                        tp.name,
-                        const_kind_name(kind),
-                        const_value_cn(value)
-                    ));
-                }
-                local_bound.insert(tp.name.clone(), value);
-            } else {
-                let arg = if let Some(a) = args.get(i) {
-                    a.clone()
-                } else if let Some(dt) = &tp.default_ty {
-                    subst_type(dt, &map)
-                } else {
-                    return Err(format!("泛型 struct `{name}` 缺少类型实参 `{}`", tp.name));
-                };
-                if matches!(arg, Type::Const(_))
-                    || matches!(&arg, Type::Named(n) if local_bound.contains_key(n))
-                {
-                    return Err(format!(
-                        "泛型 struct `{name}` 的布局实参 `{}` 不是类型",
-                        tp.name
-                    ));
-                }
-                map.insert(tp.name.clone(), arg);
-            }
-        }
+        let (map, local_bound) = self.const_arg_bind_generic_params(
+            "struct",
+            name,
+            &tpl.type_params,
+            args,
+            bound,
+            depth,
+        )?;
         let fields = tpl
             .fields
             .iter()
             .map(|f| (f.name.clone(), subst_type(&f.ty, &map)))
             .collect();
         Ok((fields, local_bound))
+    }
+
+    /// 2027-01-02 GL-11a：用户泛型 enum 具体实例的 variant 载荷类型替换（类型/const 参数与默认值；
+    /// repr 显式拒绝；enum 仅用于 size/align，offset_of 不开放）。
+    fn const_arg_generic_enum_variants(
+        &self,
+        name: &str,
+        args: &[Type],
+        bound: &HashMap<String, ConstArgValue>,
+        depth: u8,
+    ) -> Result<(Vec<Vec<Type>>, HashMap<String, ConstArgValue>), String> {
+        if depth > 32 {
+            return Err("const 泛型布局表达式嵌套过深/存在循环".to_string());
+        }
+        let Some(tpl) = self.generic_enums.get(name) else {
+            return Err(format!(
+                "const 泛型实参布局暂不支持泛型类型 `{name}`（仅用户泛型 struct/enum 的具体实例）"
+            ));
+        };
+        if tpl.attrs.iter().any(|a| a.name == "repr") {
+            return Err(format!(
+                "const 泛型实参布局暂不支持 `#[repr(...)]` enum `{name}`"
+            ));
+        }
+        let (map, local_bound) =
+            self.const_arg_bind_generic_params("enum", name, &tpl.type_params, args, bound, depth)?;
+        let variants = tpl
+            .variants
+            .iter()
+            .map(|v| v.fields.iter().map(|fty| subst_type(fty, &map)).collect())
+            .collect();
+        Ok((variants, local_bound))
+    }
+
+    /// 2027-01-02 GL-11a：默认枚举布局（与 l_types::define_enum 同规）：variant 载荷顺序对齐取最大；
+    /// tag 固定 4B、payload 起始 round_up(4, payload_align)，整体对齐 max(4, payload_align)。
+    fn const_arg_enum_layout(
+        &self,
+        variants: &[Vec<Type>],
+        bound: &HashMap<String, ConstArgValue>,
+        depth: u8,
+    ) -> Result<(u64, u64), String> {
+        let mut max_payload = 0u64;
+        let mut payload_align = 1u64;
+        for variant in variants {
+            let mut size = 0u64;
+            for fty in variant {
+                let (s, a) = self.const_arg_type_layout(fty, bound, depth + 1)?;
+                size = Self::round_up_const(size, a)?
+                    .checked_add(s)
+                    .ok_or_else(|| "const 泛型布局计算溢出".to_string())?;
+                payload_align = payload_align.max(a);
+            }
+            max_payload = max_payload.max(size);
+        }
+        let payload_offset = Self::round_up_const(4, payload_align)?;
+        let align = 4u64.max(payload_align);
+        let total = payload_offset
+            .checked_add(max_payload)
+            .ok_or_else(|| "const 泛型布局计算溢出".to_string())?;
+        Ok((Self::round_up_const(total, align)?, align))
     }
 
     fn const_arg_type_layout(
@@ -706,28 +794,9 @@ impl<'a> Mono<'a> {
                             "const 泛型实参布局暂不支持 `#[repr(...)]` enum `{name}`"
                         ));
                     }
-                    // 与 l_types::define_enum 默认布局同规：variant 载荷顺序对齐、取最大；
-                    // tag 固定 4B、payload 起始 round_up(4, payload_align)，整体对齐 max(4, payload_align)。
-                    let mut max_payload = 0u64;
-                    let mut payload_align = 1u64;
-                    for variant in &en.variants {
-                        let mut size = 0u64;
-                        for fty in &variant.fields {
-                            let (s, a) =
-                                self.const_arg_type_layout(fty, bound, depth + 1)?;
-                            size = Self::round_up_const(size, a)?
-                                .checked_add(s)
-                                .ok_or_else(|| "const 泛型布局计算溢出".to_string())?;
-                            payload_align = payload_align.max(a);
-                        }
-                        max_payload = max_payload.max(size);
-                    }
-                    let payload_offset = Self::round_up_const(4, payload_align)?;
-                    let align = 4u64.max(payload_align);
-                    let total = payload_offset
-                        .checked_add(max_payload)
-                        .ok_or_else(|| "const 泛型布局计算溢出".to_string())?;
-                    return Ok((Self::round_up_const(total, align)?, align));
+                    let variants: Vec<Vec<Type>> =
+                        en.variants.iter().map(|v| v.fields.clone()).collect();
+                    return self.const_arg_enum_layout(&variants, bound, depth);
                 }
                 let Some(decl) = self.all_structs.get(name) else {
                     return Err(format!(
@@ -760,8 +829,21 @@ impl<'a> Mono<'a> {
                 }
                 Ok((Self::round_up_const(size, align)?, align))
             }
-            // 2027-01-02 GL-11a：用户泛型 struct 的具体实例（类型参数/默认值、const 参数/默认值；按实参替换字段类型）。
+            // 2027-01-02 GL-11a：用户泛型 struct/enum 具体实例、内建 Option/Result（默认布局）。
             Type::Generic { name, args } => {
+                if name == "Option" && args.len() == 1 {
+                    let variants = vec![vec![args[0].clone()], Vec::new()];
+                    return self.const_arg_enum_layout(&variants, bound, depth);
+                }
+                if name == "Result" && args.len() == 2 {
+                    let variants = vec![vec![args[0].clone()], vec![args[1].clone()]];
+                    return self.const_arg_enum_layout(&variants, bound, depth);
+                }
+                if self.generic_enums.contains_key(name) {
+                    let (variants, local_bound) =
+                        self.const_arg_generic_enum_variants(name, args, bound, depth)?;
+                    return self.const_arg_enum_layout(&variants, &local_bound, depth);
+                }
                 let (fields, local_bound) =
                     self.const_arg_generic_struct_fields(name, args, bound, depth)?;
                 let mut size = 0u64;
@@ -776,7 +858,7 @@ impl<'a> Mono<'a> {
                 Ok((Self::round_up_const(size, align)?, align))
             }
             _ => Err(
-                "const 泛型实参布局暂只支持内建标量（不含 isize/usize）、元组、固定数组、非泛型普通 struct/enum 与用户泛型 struct 具体实例；泛型 enum/引用/指针/字符串等后续"
+                "const 泛型实参布局暂只支持内建标量（不含 isize/usize）、元组、固定数组、普通 struct/enum、用户泛型 struct/enum 具体实例与内建 Option/Result；其它泛型类型/引用/指针/字符串等后续"
                     .to_string(),
             ),
         }

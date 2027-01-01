@@ -1,9 +1,10 @@
 //! 2027-01-02 GL-11a：布局内建作 const 泛型实参/默认值（`f::<size_of::<u64>()>`）。
 //!
 //! mono 阶段（`TypeTable` 之前）支持目标无关的内建标量（不含 isize/usize）、元组、固定数组、
-//! 非泛型普通 struct/enum（无 repr/位域）与用户泛型 struct 的具体实例（类型参数/默认值、const 参数/默认值）；
+//! 非泛型普通 struct/enum（无 repr/位域）、用户泛型 struct/enum 的具体实例（类型参数/默认值、
+//! const 参数/默认值）与内建 Option/Result（默认枚举布局）；
 //! `size_of`/`align_of`/`offset_of`（元组/数组/普通及泛型 struct 实例字段路径）与 `l_types::layout_of` 同规则。
-//! 泛型 enum/`#[repr]`/位域/引用/指针/字符串/isize·usize 显式 `E-TYPE-MISMATCH`。
+//! `#[repr]`/位域/引用/指针/字符串/isize·usize/其它泛型类型显式 `E-TYPE-MISMATCH`。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -59,6 +60,9 @@ struct Chr<const C: char> { x: u16 }
 enum En { A, B(u64), C(i64, i64) }
 enum Un { X, Y }
 enum NestE { P(En), Q(u8) }
+enum Maybe<T> { Nope, Yep(T) }
+enum PairE<T, U = u64> { A(T), B(U), C }
+enum ArrE<const N: usize> { X([u8; N]), Y }
 fn f<const N: usize>(x: [u8; N]) i64 {
     return N as i64
 }
@@ -110,6 +114,18 @@ fn main() i64 {
     if f::<align_of::<Un>()>([0u8; 4]) != 4i64 { return 42i64 }
     if f::<size_of::<NestE>()>([0u8; 32]) != 32i64 { return 43i64 }
     if f::<align_of::<NestE>()>([0u8; 8]) != 8i64 { return 44i64 }
+    if f::<size_of::<Maybe<u64>>()>([0u8; 16]) != 16i64 { return 45i64 }
+    if f::<align_of::<Maybe<u64>>()>([0u8; 8]) != 8i64 { return 46i64 }
+    if f::<size_of::<Maybe<u8>>()>([0u8; 8]) != 8i64 { return 47i64 }
+    if f::<size_of::<PairE<u32>>()>([0u8; 16]) != 16i64 { return 48i64 }
+    if f::<size_of::<PairE<u8, u8>>()>([0u8; 8]) != 8i64 { return 49i64 }
+    if f::<size_of::<ArrE<8>>()>([0u8; 12]) != 12i64 { return 50i64 }
+    if f::<size_of::<Option<u64>>()>([0u8; 16]) != 16i64 { return 51i64 }
+    if f::<align_of::<Option<u64>>()>([0u8; 8]) != 8i64 { return 52i64 }
+    if f::<size_of::<Option<u8>>()>([0u8; 8]) != 8i64 { return 53i64 }
+    if f::<size_of::<Result<u32, u64>>()>([0u8; 16]) != 16i64 { return 54i64 }
+    if f::<align_of::<Result<u32, u64>>()>([0u8; 8]) != 8i64 { return 55i64 }
+    if f::<size_of::<Option<En>>()>([0u8; 32]) != 32i64 { return 56i64 }
     return 0i64
 }
 "#;
@@ -131,10 +147,10 @@ fn const_generic_layout_boundaries_are_explicit() {
             "`#[repr(...)]` enum",
         ),
         (
-            "generic_enum_unsupported",
-            "enum Maybe<T> { None, Some(T) }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<size_of::<Maybe<u64>>()>() }\n",
+            "generic_enum_bare_needs_instance",
+            "enum Maybe<T> { Nope, Yep(T) }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<size_of::<Maybe>()>() }\n",
             "E-TYPE-MISMATCH",
-            "暂不支持泛型类型",
+            "需具体实例",
         ),
         (
             "usize",
