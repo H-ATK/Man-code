@@ -558,12 +558,23 @@ fn main() i64 {
     );
 
     // kprint sink（freestanding）：`--emit-ir` 核对 String 走三字段 extract + `__man_fmt_str_pad` + kprint 字节。
+    // 2027-01-01 GL-08 G8-5b：freestanding 无分配器，`String`/`format` 必须在源码注入
+    // `#[no_mangle] extern "C" fn malloc/free`（v1 注入形态）；这里只 emit IR，不链接。
     let dir = prepare("stringkprint");
     let ksrc = r#"#[entry]
 fn _start() {
     let s: String = string_from("hi")
     kprint("k=@{s:>4}\n")
     loop { }
+}
+
+#[no_mangle]
+extern "C" fn malloc(n: usize) *mut u8 {
+    return 0usize as *mut u8
+}
+
+#[no_mangle]
+extern "C" fn free(p: *mut u8) {
 }
 "#;
     let src = dir.join("k.man");

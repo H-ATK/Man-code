@@ -323,3 +323,249 @@ fn uefi_and_host_alloc_are_not_blocked_by_no_alloc() {
         "host 不应报 NO-ALLOC：{err_host}"
     );
 }
+
+// ---------------------------------------------------------------------------- GL-08 G8-5b：分配 API 全覆盖 + 注入
+
+/// 分配 API（`String`/`Vec`/`HashMap`/`Box`/`format`）在 `has_alloc=false` 且未注入分配器时
+/// 都要报 `E-PLATFORM-NO-ALLOC`（不只 `alloc`/`free` 内建）；不分配的内建不在此列。
+#[test]
+fn freestanding_allocating_apis_rejected_without_allocator() {
+    let p = write_src(
+        "alloc_apis_fs",
+        "alloc_apis.man",
+        r#"fn main() i64 {
+    let x: i64 = 1i64
+    let f: String = format("x=@{x}")
+    let mut s: String = string_from("a")
+    string_push_str(s, "b")
+    let mut v: Vec<i64> = vec_with_capacity(4usize)
+    vec_push(v, 1i64)
+    let mut m: HashMap<i64, i64> = hashmap_with_capacity(4usize)
+    hashmap_insert(m, 1i64, 2i64)
+    let ks: Vec<i64> = hashmap_keys(m)
+    let b: Box<i64> = Box::new(7i64)
+    let r: String = string_replace("a", "a", "b")
+    return 0i64
+}
+"#,
+    );
+    let home = target_home("alloc_apis_fs");
+    let (c, _, err) = run_env(
+        &home,
+        &["--check", "--freestanding", p.to_str().expect("utf8")],
+    );
+    assert_eq!(c, Some(1), "freestanding 分配 API 应编译失败：{err}");
+    assert_eq!(
+        err.matches("E-PLATFORM-NO-ALLOC").count(),
+        10,
+        "应报 10 条分配能力错误（format/string_from/string_push_str/vec_with_capacity/vec_push/hashmap_with_capacity/hashmap_insert/hashmap_keys/Box::new/string_replace）：{err}"
+    );
+    for name in [
+        "`format`",
+        "`string_from`",
+        "`string_push_str`",
+        "`vec_with_capacity`",
+        "`vec_push`",
+        "`hashmap_with_capacity`",
+        "`hashmap_insert`",
+        "`hashmap_keys`",
+        "`Box::new/box_new`",
+        "`string_replace`",
+    ] {
+        assert!(err.contains(name), "应点名 {name}：{err}");
+    }
+    assert!(
+        err.contains("未注入用户分配器") && err.contains("extern \"C\" fn malloc/free"),
+        "诊断应说明未注入与 v1 注入形态：{err}"
+    );
+}
+
+/// 不分配的内建放行：`string_new`/`vec_new`/`hashmap_new`/`format_into`/`print`/len/capacity；
+/// 只有真正会分配的操作才需要分配器。
+#[test]
+fn freestanding_non_allocating_apis_are_allowed() {
+    let p = write_src(
+        "nonalloc_ok_fs",
+        "nonalloc.man",
+        r#"fn main() i64 {
+    let s: String = string_new()
+    let v: Vec<i64> = vec_new()
+    let m: HashMap<i64, i64> = hashmap_new()
+    let mut buf: [u8; 16] = [0u8; 16]
+    let r: Result<usize, usize> = format_into(&mut buf, "x=@{s}")
+    let n = string_len(s)
+    let k = vec_len(v)
+    let l = hashmap_len(m)
+    let e = string_capacity(s)
+    print("ok=@{n}@{k}@{l}@{e}\n")
+    return 0i64
+}
+"#,
+    );
+    let home = target_home("nonalloc_ok_fs");
+    let (c, _, err) = run_env(
+        &home,
+        &["--check", "--freestanding", p.to_str().expect("utf8")],
+    );
+    assert_eq!(c, Some(0), "不分配的内建在 freestanding 应通过：{err}");
+    assert!(
+        !err.contains("E-PLATFORM-NO-ALLOC"),
+        "不分配的内建不应报 NO-ALLOC：{err}"
+    );
+}
+
+/// 注入 v1 分配器（顶层 `#[no_mangle] extern "C" fn malloc/free` 定义）后，freestanding
+/// 分配 API 放行；`alloc`/`free` 内建也放行（24 章 §4.4-c）。
+#[test]
+fn freestanding_injected_allocator_allows_alloc_apis() {
+    let p = write_src(
+        "alloc_injected_fs",
+        "alloc_injected.man",
+        r#"#[no_mangle]
+extern "C" fn malloc(n: usize) *mut u8 {
+    return 0usize as *mut u8
+}
+
+#[no_mangle]
+extern "C" fn free(p: *mut u8) {
+}
+
+fn main() i64 {
+    let x: i64 = 1i64
+    let f: String = format("x=@{x}")
+    let mut s: String = string_from("a")
+    string_push_str(s, "b")
+    let mut v: Vec<i64> = vec_with_capacity(4usize)
+    vec_push(v, 1i64)
+    let mut m: HashMap<i64, i64> = hashmap_with_capacity(4usize)
+    hashmap_insert(m, 1i64, 2i64)
+    let b: Box<i64> = Box::new(7i64)
+    let p: *mut u8 = alloc(8usize, 8usize)
+    unsafe { free(p) }
+    return 0i64
+}
+"#,
+    );
+    let home = target_home("alloc_injected_fs");
+    let (c, _, err) = run_env(
+        &home,
+        &["--check", "--freestanding", p.to_str().expect("utf8")],
+    );
+    assert_eq!(
+        c,
+        Some(0),
+        "注入 malloc/free 后 freestanding 分配 API 应通过：{err}"
+    );
+    assert!(
+        !err.contains("E-PLATFORM-NO-ALLOC"),
+        "注入后不应报 NO-ALLOC：{err}"
+    );
+}
+
+/// 注入判定要求同时定义 `malloc` 与 `free`（`#[no_mangle] extern "C"` 且有函数体）；
+/// 只给 `malloc` 仍是未注入 → 分配 API 报 `E-PLATFORM-NO-ALLOC`。
+#[test]
+fn partial_allocator_injection_does_not_count() {
+    let p = write_src(
+        "alloc_partial_fs",
+        "alloc_partial.man",
+        r#"#[no_mangle]
+extern "C" fn malloc(n: usize) *mut u8 {
+    return 0usize as *mut u8
+}
+
+fn main() i64 {
+    let x: i64 = 1i64
+    let f: String = format("x=@{x}")
+    return 0i64
+}
+"#,
+    );
+    let home = target_home("alloc_partial_fs");
+    let (c, _, err) = run_env(
+        &home,
+        &["--check", "--freestanding", p.to_str().expect("utf8")],
+    );
+    assert_eq!(c, Some(1), "只注入 malloc 仍应被分配能力门拦：{err}");
+    assert!(
+        err.contains("E-PLATFORM-NO-ALLOC") && err.contains("`format`"),
+        "应报 format 的 NO-ALLOC：{err}"
+    );
+}
+
+/// 能力门按**目标**判定（不是只认 `--freestanding`）：wasm32（`has_alloc=false`）同样拦
+/// `format`/`String::from` 等分配 API。
+#[test]
+fn wasm_target_allocating_apis_rejected_without_allocator() {
+    let p = write_src(
+        "alloc_apis_wasm",
+        "alloc_apis_wasm.man",
+        r#"fn main() i64 {
+    let x: i64 = 1i64
+    let f: String = format("x=@{x}")
+    return 0i64
+}
+"#,
+    );
+    let home = target_home("alloc_apis_wasm");
+    let (c, _, err) = run_env(
+        &home,
+        &[
+            "--check",
+            "--target",
+            "wasm32-unknown-unknown",
+            p.to_str().expect("utf8"),
+        ],
+    );
+    assert_eq!(c, Some(1), "wasm32 分配 API 应编译失败：{err}");
+    assert!(
+        err.contains("E-PLATFORM-NO-ALLOC") && err.contains("`format`"),
+        "wasm32 应报 format 的 NO-ALLOC：{err}"
+    );
+}
+
+/// 对照：`has_alloc=true` 的目标（UEFI 按 §5.2；host）不拦分配 API（`format`/`String::from`/`Box::new`）。
+#[test]
+fn uefi_and_host_allocating_apis_are_not_blocked_by_no_alloc() {
+    let p = write_src(
+        "alloc_apis_ok",
+        "alloc_apis_ok.man",
+        r#"fn main() i64 {
+    let x: i64 = 1i64
+    let f: String = format("x=@{x}")
+    let s: String = string_from("a")
+    let b: Box<i64> = Box::new(7i64)
+    return 0i64
+}
+"#,
+    );
+    let home = target_home("alloc_apis_ok");
+    let (c_uefi, _, err_uefi) = run_env(
+        &home,
+        &[
+            "--check",
+            "--target",
+            "x86_64-unknown-uefi",
+            p.to_str().expect("utf8"),
+        ],
+    );
+    assert_eq!(
+        c_uefi,
+        Some(0),
+        "UEFI 的分配 API 不应被 NO-ALLOC 拦：{err_uefi}"
+    );
+    assert!(
+        !err_uefi.contains("E-PLATFORM-NO-ALLOC"),
+        "UEFI 不应报 NO-ALLOC：{err_uefi}"
+    );
+    let (c_host, _, err_host) = run_env(&home, &["--check", p.to_str().expect("utf8")]);
+    assert_eq!(
+        c_host,
+        Some(0),
+        "host 的分配 API 应通过 --check：{err_host}"
+    );
+    assert!(
+        !err_host.contains("E-PLATFORM-NO-ALLOC"),
+        "host 不应报 NO-ALLOC：{err_host}"
+    );
+}

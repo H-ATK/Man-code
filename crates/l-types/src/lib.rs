@@ -82,15 +82,18 @@ impl Target {
 ///
 /// 由**构建目标**决定（编译器内置 triple 能力表；源码不得声明/覆盖），
 /// 用于编译期能力门：`has_os=false` 的目标 `use std` → `E-PLATFORM-STD-UNAVAILABLE`。
-/// v1 只接 `has_os` 这一门（其余能力位现有矩阵中与 `has_os` 同真同假，
-/// 对应的 `E-PLATFORM-NO-*` 门待 std 模块/目标收窄落地；见 24 章 §5.2）。
+/// 已接 `has_os`（`use std` 门）与 `has_alloc`（分配 API 门，G8-5b：`has_alloc=false`
+/// 且未注入用户分配器 → `E-PLATFORM-NO-ALLOC`；用户 `#[no_mangle] extern "C" fn malloc/free`
+/// 注入由 `l-hir` 的 `user_allocator` 单独判定，不改本投影）。其余能力位对应的
+/// `E-PLATFORM-NO-*` 门待 std 模块/目标收窄落地；见 24 章 §5.2。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PlatformSpec {
     /// 有进程/文件/时间等 OS 抽象；为假时 `use std` = 编译错误。
     pub has_os: bool,
     pub has_threads: bool,
     pub has_fs: bool,
-    /// 有可用分配器（host 默认真；freestanding 注入后真——v1 无注入，恒假）。
+    /// 目标**自带**可用分配器（host/UEFI 真；freestanding 恒假）。v1 用户注入不改变此位，
+    /// 由 `l-hir` 在 `PlatformSpec` 之上叠加判定后放行分配 API。
     pub has_alloc: bool,
     pub has_stdio: bool,
     pub has_time: bool,
@@ -106,7 +109,8 @@ impl PlatformSpec {
         has_stdio: true,
         has_time: true,
     };
-    /// freestanding / wasm32 / thumbv8m 等无 OS 目标：六项全假（v1 无分配器注入）。
+    /// freestanding / wasm32 / thumbv8m 等无 OS 目标：六项全假（无自带分配器；
+    /// 用户注入 `malloc/free` 由 `l-hir` 判定）。
     pub const FREESTANDING: PlatformSpec = PlatformSpec {
         has_os: false,
         has_threads: false,

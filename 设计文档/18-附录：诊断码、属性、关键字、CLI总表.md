@@ -168,9 +168,9 @@
 |---|---|---|---|
 | ~~`E-CAP-COPY`~~ | `Cap<T>` 不可 Copy，复制即错 | **P0-21 已修**：`forbid_cap_copy` 发射 + 负例 | ✅ 已完成 |
 | ~~`E-ITEM-INTERNAL`~~ | 跨包访问 `#[internal]` | **GL-04e S2（`552e4a6fa`）已发射**：跨包引用/`use`/泛型实例；负例 `package_visibility` 14 tests + l-hir `visibility` 13 | ✅ 已发射（GAP-07/GAP-05 仍 OPEN） |
-| ~~`E-PLATFORM-STD-UNAVAILABLE`~~ | 无 OS 目标（`has_os=false`）`use std` | **GL-08 G8-5a（2027-01-01）已发射**：`l-hir/src/resolve.rs::resolve_use`；`lanc/tests/platform.rs` 8 tests + `l-types/tests/platform.rs` 7 tests | ✅ 已发射（其余 `E-PLATFORM-*` 仍计划码） |
+| ~~`E-PLATFORM-STD-UNAVAILABLE`~~ | 无 OS 目标（`has_os=false`）`use std` | **GL-08 G8-5a（2027-01-01）已发射**：`l-hir/src/resolve.rs::resolve_use`；`lanc/tests/platform.rs` 17 tests + `l-types/tests/platform.rs` 7 tests | ✅ 已发射（其余 `E-PLATFORM-*` 仍计划码） |
 | ~~`E-BLOCK-TAIL`~~ | 块尾表达式值被丢弃（v1 块全是语句位） | **GL-04f（2027-01-01）已发射**：`l-hir/src/check.rs::check_block`；`lanc/tests/block_tail.rs` 6 tests；`checks` 406/406 回归 | ✅ 已发射（GAP-19 条件 2；GAP-19 仍 OPEN） |
-| ~~`E-PLATFORM-NO-ALLOC`~~ | 无分配器目标用 `alloc`/`free` | **GL-08 G8-0（2027-01-01）已发射**：`l-hir/src/resolve.rs` 内建 `alloc`/`free` 解析（`has_alloc=false`）；`lanc/tests/platform.rs` 补 tests | ✅ 已发射（其余 `E-PLATFORM-*` 仍计划码） |
+| ~~`E-PLATFORM-NO-ALLOC`~~ | 无分配器目标用分配 API（`alloc`/`free` 内建 + `format`/`String`/`Vec`/`HashMap` 分配方法/`Box::new`） | **GL-08 G8-0/G8-5b（2027-01-01）已发射**：`l-hir/src/resolve.rs` 内建与分配 API 解析（`has_alloc=false` 且未注入；v1 注入 `#[no_mangle] extern "C" fn malloc/free` 放行）；`lanc/tests/platform.rs` 17 tests | ✅ 已发射（其余 `E-PLATFORM-*` 仍计划码） |
 
 ### 4.2 已使用但未在 `codes::ALL` 注册（工具级/审计级，6+）
 

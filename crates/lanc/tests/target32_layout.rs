@@ -151,7 +151,18 @@ fn main() i64 {
 "#;
 
 /// riscv32 IR 源码：String/Vec/HashMap 局部 + `P` 聚合（字段偏移 0/24/48）。
-const IR_SRC: &str = r#"struct P {
+const IR_SRC: &str = r#"// 2027-01-01 GL-08 G8-5b：freestanding 分配 API 需注入分配器（v1 注入形态：源码定义
+// `#[no_mangle] extern "C" fn malloc/free`）；本探针只 `--emit-ir` 检查布局，注入最小桩即可。
+#[no_mangle]
+extern "C" fn malloc(n: usize) *mut u8 {
+    return 0usize as *mut u8
+}
+
+#[no_mangle]
+extern "C" fn free(p: *mut u8) {
+}
+
+struct P {
     s: String,
     v: Vec<i64>,
     k: i64

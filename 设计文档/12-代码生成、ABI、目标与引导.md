@@ -536,7 +536,7 @@ ASSERT(!DEFINED(_start) || _start == 0x200000, "入口必须等于镜像基址�
 替代：聚合搬运用整体 load/store；清零用显式循环或 `rep stosb`（桩里已经这么做）；栈保护在 freestanding 下不启用。
 **兜底在链接器**：可执行文件里的未定义符号默认是链接错误（`ld.lld: undefined symbol: memcpy`），所以 B-6 事实上被链接器拦住。
 缺三件事：① 断言这条行为的测试；② 带码的诊断（现在只有链接器原文）；③ `--emit-ir`/`--kernel-only` 路径不链接，问题只在最终产镜像那步暴露。见 §12.8 P1-3。
-⚠️**与 13 章的边界（2026-12-14 校准）**：L8b/L8c 的 `String`/`Vec`/`alloc` 内建会生成引用 `malloc`/`free`/`memcpy` 的 helper（`emit.rs:135-169`、`1096-1129`、`1306+`），而 `malloc`/`free`/`llvm.memcpy` 三条 `declare` 是**无条件**发射的（`emit.rs:135-138`）。因此 freestanding 下用 `String`/`Vec`/`alloc` → 落到链接期未定义符号（显式失败）；`--emit-ir`/`--kernel-only` 不链接，问题只在最终链接暴露。完整边界与 OOM 缺陷见 13 章 §13.3.3-a / §13.3.5。
+⚠️**与 13 章的边界（2026-12-14 校准；2027-01-01 GL-08 G8-5b 更新）**：L8b/L8c 的 `String`/`Vec`/`alloc` 内建会生成引用 `malloc`/`free`/`llvm.memcpy` 的 helper（`emit.rs:135-169`、`1096-1129`、`1306+`）；`malloc`/`free` 在用户未定义时发 `declare`（B2-R3 起：用户 `#[no_mangle] extern "C" fn malloc/free` 时省略 declare，32 位 `size_t` ABI 经 `@__man_alloc_bytes` 适配）。2026-12-14 时 freestanding 下用 `String`/`Vec`/`alloc` 会落到链接期未定义符号；**2027-01-01 起 G8-5b 在 `l-hir` 编译期先拦**：`has_alloc=false` 且未注入 → `E-PLATFORM-NO-ALLOC`（`--emit-ir`/`--kernel-only` 同样拦，不再只在最终链接暴露）；注入 `malloc/free` 后可用并走用户分配器。OOM 缺陷见 13 章 §13.3.5。
 
 **R-12.3.8-e（必须）未定义符号诊断必须是**链接器原始输出**，不许吞掉。**
 `image.rs::run` 失败时把 stderr 原样带回（"诊断不能吞"）；但**没有诊断码**，见 §12.4.9。

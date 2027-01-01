@@ -221,6 +221,18 @@ const ALLOC_USER_SRC: &str = r#"fn main() i64 {
 }
 "#;
 
+/// GL-08 G8-5b：freestanding 分配 API 必须注入分配器。v1 注入形态是源码顶层定义
+/// `#[no_mangle] extern "C" fn malloc/free`；32 位 IR 探针只 `--emit-ir`，用最小桩即可。
+const ALLOC_STUB: &str = r#"#[no_mangle]
+extern "C" fn malloc(n: usize) *mut u8 {
+    return 0usize as *mut u8
+}
+
+#[no_mangle]
+extern "C" fn free(p: *mut u8) {
+}
+"#;
+
 fn emit_ir(args: &[&str], src: &std::path::Path, tag: &str) -> String {
     let out = Command::new(lanc())
         .args(args)
@@ -327,9 +339,11 @@ fn riscv32_qemu_string_vec_hashmap_run_with_c_abi_allocator() {
 }
 
 /// **IR ABI 证据**：
-/// - riscv32：`declare ptr @malloc(i32)`、调用全经 `@__man_alloc_bytes`（`trunc i64 to i32` + `call ptr @malloc(i32`），
-///   无 `declare ptr @malloc(i64)`；用户自带 `malloc/free` 时无 `declare ptr @malloc`/`declare void @free`，
-///   且有 `define ptr @malloc(i32`（与 C ABI/clang 内建一致）。
+/// - riscv32（v1 注入形态：源码定义 `malloc/free`）：调用全经 `@__man_alloc_bytes`
+///   （`trunc i64 to i32` + `call ptr @malloc(i32`），有 `define ptr @malloc(i32`（与 C ABI/clang 内建一致），
+///   无 `declare ptr @malloc`/`declare void @free`、无 `define ptr @malloc(i64`。
+///   2027-01-01 GL-08 G8-5b 起，freestanding 未注入的分配模块在编译期被 `E-PLATFORM-NO-ALLOC` 拒绝
+///   （`lanc/tests/platform.rs`），因此 32 位探针不再有"无注入 + declare"的合法形态。
 /// - 宿主 x86_64：仍 `declare ptr @malloc(i64)`、`call ptr @malloc(i64`，无 `@__man_alloc_bytes`（64 位行为不变）。
 #[test]
 fn malloc_abi_follows_target_pointer_width() {
@@ -337,7 +351,9 @@ fn malloc_abi_follows_target_pointer_width() {
     let src = d.join("alloc_user.man");
     std::fs::write(&src, ALLOC_USER_SRC).expect("写 IR 探针源");
 
-    // riscv32（无用户分配器）：32 位 ABI + 包装器
+    // riscv32（注入 malloc/free）：32 位 ABI + 包装器
+    let inj_src = d.join("alloc_user_injected.man");
+    std::fs::write(&inj_src, format!("{ALLOC_STUB}{ALLOC_USER_SRC}")).expect("写注入 IR 探针源");
     let r32 = emit_ir(
         &[
             "--target",
@@ -345,11 +361,12 @@ fn malloc_abi_follows_target_pointer_width() {
             "--freestanding",
             "-O0",
         ],
-        &src,
+        &inj_src,
         "riscv32",
     );
     for needle in [
-        "declare ptr @malloc(i32)",
+        "define ptr @malloc(i32",
+        "define void @free(ptr",
         "call ptr @__man_alloc_bytes(i64 ",
         "define internal ptr @__man_alloc_bytes(i64 %n)",
         "%n32 = trunc i64 %n to i32",
@@ -358,8 +375,10 @@ fn malloc_abi_follows_target_pointer_width() {
         assert!(r32.contains(needle), "riscv32 IR 应含 `{needle}`");
     }
     assert!(
-        !r32.contains("declare ptr @malloc(i64)") && !r32.contains("call ptr @malloc(i64 "),
-        "riscv32 IR 不应再有 `@malloc(i64)`（32 位 size_t=i32）"
+        !r32.contains("declare ptr @malloc")
+            && !r32.contains("call ptr @malloc(i64 ")
+            && !r32.contains("define ptr @malloc(i64"),
+        "riscv32 注入模块不应有 `declare ptr @malloc`/`@malloc(i64)`（32 位 size_t=i32）"
     );
 
     // 宿主 x86_64：64 位不变

@@ -104,8 +104,11 @@ pub fn resolve_with_packages(
 /// GL-08 G8-5a：带平台能力投影的解析入口（`lanc` 编译入口用）。
 ///
 /// `platform` 由 `lanc` 按目标 triple + `--freestanding` 计算（`PlatformSpec::from_triple`）。
-/// 目前只用于 `use std` 的能力门：`has_os=false` → `E-PLATFORM-STD-UNAVAILABLE`（24 章 §4.7）。
+/// 用于 `use std` 能力门（`has_os=false` → `E-PLATFORM-STD-UNAVAILABLE`）与分配能力门
+/// （`has_alloc=false` 且未注入用户分配器 → `E-PLATFORM-NO-ALLOC`；24 章 §4.7/§4.4-c）。
 /// 传 [`PlatformSpec::HOST`](l_types::PlatformSpec::HOST) 时行为与 `resolve_with_packages` 相同。
+/// v1 的注入形态：程序顶层定义 `#[no_mangle] extern "C" fn malloc/free`（与 codegen 的
+/// `user_sym` 及 `target32_heap` 测试一致）；`#[global_allocator]`/`Region` 仍未实现。
 pub fn resolve_with_platform(
     program: &ast::Program,
     target: Target,
@@ -120,6 +123,7 @@ pub fn resolve_with_platform(
         lib_spans: lib_spans.clone(),
         packages: packages.clone(),
         platform,
+        user_allocator: user_provides_allocator(program),
         internal_fns: HashMap::new(),
         internal_consts: HashMap::new(),
         internal_statics: HashMap::new(),
@@ -172,6 +176,34 @@ pub fn resolve_with_platform(
         diags,
         warnings,
     }
+}
+
+/// GL-08 G8-5b（GAP-20）：v1 分配器注入判定。
+///
+/// freestanding 等 `has_alloc=false` 目标默认没有分配器；用户可在源码顶层给出
+/// `#[no_mangle] extern "C" fn malloc(...)` 与 `free(...)` 的**定义**（codegen 据此省略 CRT
+/// `declare`，运行时分配走用户定义）。只有同时提供两者才算注入（只给一个是悬空符号）。
+/// `#[global_allocator]`/`Region`/`try_alloc` 仍是 GL-08 后续（24 章 §4.2、§4.4-c）。
+fn user_provides_allocator(program: &ast::Program) -> bool {
+    let mut has_malloc = false;
+    let mut has_free = false;
+    for item in &program.items {
+        let Item::Fn(f) = item else {
+            continue;
+        };
+        if f.is_decl || f.abi.as_deref() != Some("C") {
+            continue;
+        }
+        if !f.attrs.iter().any(|a| a.name == "no_mangle") {
+            continue;
+        }
+        match f.name.as_str() {
+            "malloc" => has_malloc = true,
+            "free" => has_free = true,
+            _ => {}
+        }
+    }
+    has_malloc && has_free
 }
 
 /// D67 S3：一个捕获草稿——闭包 body 里的新局部 ← 创建处的源局部（按值复制）。
@@ -614,6 +646,9 @@ struct Resolver<'a> {
     packages: PackageCtx,
     /// GL-08 G8-5a：目标能力投影（`use std` 能力门；默认 host 六项全真）。
     platform: l_types::PlatformSpec,
+    /// GL-08 G8-5b：用户是否注入分配器（顶层 `#[no_mangle] extern "C" fn malloc/free` 定义）。
+    /// `has_alloc=false` 目标上只有注入后才放行分配 API（24 章 §4.4-c）。
+    user_allocator: bool,
     /// GL-04e：`#[internal]` 顶层项的属包（名字 → 包下标；包检查未启用时只记录不判定）。
     internal_fns: HashMap<String, u32>,
     internal_consts: HashMap<String, u32>,
@@ -4090,7 +4125,9 @@ impl Resolver<'_> {
             },
 
             ast::Expr::Call { callee, args, .. } => {
+                let callee_span = callee.span();
                 let callee = self.resolve_callee(callee);
+                self.gate_platform_alloc(callee_span, &callee);
                 let args = args.iter().map(|a| self.resolve_expr(a)).collect();
                 HirExprKind::Call { callee, args }
             }
@@ -4696,6 +4733,71 @@ impl Resolver<'_> {
         HirExprKind::Error
     }
 
+    /// GL-08 G8-5b（GAP-20）：`has_alloc=false` 且未注入用户分配器时，会分配的内建 API
+    /// 在编译期报 `E-PLATFORM-NO-ALLOC`（24 章 §4.7 R-24.7-d、§4.4-c）。
+    /// 不分配的内建（`string_new`/`vec_new`/`hashmap_new`/`format_into`/`print`/`kprint`/str 查询等）不拦；
+    /// `alloc`/`free` 在各自分支单独报（说明更具体）。`free`/`string_free`/`vec_free`/`box_take` 是释放不是分配点。
+    fn gate_platform_alloc(&mut self, span: Span, callee: &Callee) {
+        if self.platform.has_alloc || self.user_allocator {
+            return;
+        }
+        let what: Option<&str> = match callee {
+            Callee::Format => Some("format"),
+            Callee::BoxNew => Some("Box::new/box_new"),
+            Callee::String(kind) => match kind {
+                crate::hir::StringBuiltin::From => Some("string_from"),
+                crate::hir::StringBuiltin::PushStr => Some("string_push_str"),
+                crate::hir::StringBuiltin::Reserve => Some("string_reserve"),
+                crate::hir::StringBuiltin::TryReserve => Some("string_try_reserve"),
+                crate::hir::StringBuiltin::PushChar => Some("string_push_char"),
+                crate::hir::StringBuiltin::ShrinkToFit => Some("string_shrink_to_fit"),
+                crate::hir::StringBuiltin::Insert => Some("string_insert"),
+                crate::hir::StringBuiltin::Replace => Some("string_replace"),
+                crate::hir::StringBuiltin::Reverse => Some("string_reverse"),
+                _ => None,
+            },
+            Callee::Vec(kind) => match kind {
+                crate::hir::VecBuiltin::Push => Some("vec_push"),
+                crate::hir::VecBuiltin::Extend => Some("vec_extend"),
+                crate::hir::VecBuiltin::Insert => Some("vec_insert"),
+                crate::hir::VecBuiltin::Reserve => Some("vec_reserve"),
+                crate::hir::VecBuiltin::TryReserve => Some("vec_try_reserve"),
+                crate::hir::VecBuiltin::ShrinkToFit => Some("vec_shrink_to_fit"),
+                crate::hir::VecBuiltin::WithCapacity => Some("vec_with_capacity"),
+                crate::hir::VecBuiltin::TryWithCapacity => Some("vec_try_with_capacity"),
+                _ => None,
+            },
+            Callee::HashMap(kind) => match kind {
+                crate::hir::HashMapBuiltin::Insert => Some("hashmap_insert"),
+                crate::hir::HashMapBuiltin::Reserve => Some("hashmap_reserve"),
+                crate::hir::HashMapBuiltin::TryReserve => Some("hashmap_try_reserve"),
+                crate::hir::HashMapBuiltin::ShrinkToFit => Some("hashmap_shrink_to_fit"),
+                crate::hir::HashMapBuiltin::WithCapacity => Some("hashmap_with_capacity"),
+                crate::hir::HashMapBuiltin::TryWithCapacity => Some("hashmap_try_with_capacity"),
+                crate::hir::HashMapBuiltin::Keys => Some("hashmap_keys"),
+                crate::hir::HashMapBuiltin::Values => Some("hashmap_values"),
+                crate::hir::HashMapBuiltin::Entries => Some("hashmap_entries"),
+                crate::hir::HashMapBuiltin::GetOrInsert => Some("hashmap_get_or_insert"),
+                _ => None,
+            },
+            _ => None,
+        };
+        if let Some(what) = what {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::PLATFORM_NO_ALLOC,
+                    span,
+                    format!(
+                        "`{what}` 不可用：当前目标没有分配器（`has_alloc = false`）且未注入用户分配器"
+                    ),
+                )
+                .with_help(
+                    "裸机请用 static/固定池；或注入 `#[no_mangle] extern \"C\" fn malloc/free`（v1 注入形态）；host 目标可直接分配",
+                ),
+            );
+        }
+    }
+
     fn resolve_callee(&mut self, callee: &ast::Expr) -> Callee {
         match callee {
             ast::Expr::Path(name, span) => {
@@ -4895,7 +4997,8 @@ impl Resolver<'_> {
                     "alloc" => {
                         // GL-08 G8-0：目标没有分配器（`has_alloc=false`：freestanding/wasm32/thumbv8m）
                         // → 分配内建编译期报错（不等到链接期 undefined symbol；24 章 §4.7 R-24.7-d）。
-                        if !self.platform.has_alloc {
+                        // G8-5b：用户注入 `#[no_mangle] extern "C" fn malloc/free` 后放行（v1 注入形态）。
+                        if !self.platform.has_alloc && !self.user_allocator {
                             self.diags.push(
                                 Diagnostic::error(
                                     codes::PLATFORM_NO_ALLOC,
@@ -4903,21 +5006,23 @@ impl Resolver<'_> {
                                     "`alloc` 不可用：当前目标没有分配器（`has_alloc = false`；freestanding/裸机无注入分配器）",
                                 )
                                 .with_help(
-                                    "裸机不要分配堆内存（用 static/固定池）；或改在 host 目标编译；分配器注入与 `try_*` 属 GL-08 后续",
+                                    "裸机不要分配堆内存（用 static/固定池）；或注入 `#[no_mangle] extern \"C\" fn malloc/free`；或改在 host 目标编译",
                                 ),
                             );
                         }
                         return Callee::Alloc(crate::hir::AllocBuiltin::Alloc);
                     }
                     "free" => {
-                        if !self.platform.has_alloc {
+                        if !self.platform.has_alloc && !self.user_allocator {
                             self.diags.push(
                                 Diagnostic::error(
                                     codes::PLATFORM_NO_ALLOC,
                                     callee.span(),
                                     "`free` 不可用：当前目标没有分配器（`has_alloc = false`；freestanding/裸机无注入分配器）",
                                 )
-                                .with_help("裸机不要使用堆（用 static/固定池）；host 目标可用 alloc/free"),
+                                .with_help(
+                                    "裸机不要使用堆（用 static/固定池）；或注入 `#[no_mangle] extern \"C\" fn malloc/free`；host 目标可用 alloc/free",
+                                ),
                             );
                         }
                         return Callee::Alloc(crate::hir::AllocBuiltin::Free);
