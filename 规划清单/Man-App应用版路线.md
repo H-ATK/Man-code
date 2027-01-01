@@ -6,6 +6,8 @@
 > 位置：`Man语言开发\规划清单\Man-App应用版路线.md`；2026-12-19 用户澄清：“**Man 语言本身只是系统性开发语言。而应用开发那一侧是 Man 语言的另一个版本，专门用于 Pure 系统应用开发。**”
 > 关联：**ED-56**、ED-54/ED-55、`BOMB-01全栈首发清单.md`、`全栈炸弹首发与野蛮生长.md`、`docs/strategy/man-language-family-platform-plan.md`（MLF）、Pure 09/10/11、编辑器 26 章 DM-APP。
 > 状态：**定位/路线稿，未实现**；Gate-L 仍未过；不写实现。正式名 **Man-App / Man 应用版**（2026-12-19 用户确认；不要与 `Man-ui-application` 应用 UI 库混淆）。
+>
+> **2027-01-01 D503 当前口径（优先）**：**Man-App 暂搁置**（范围保留、不删除、不写实现）；**Pure 为最后阶段、当前搁置**；路线：语言→编辑器→四驱动库→嵌入式通用内核→Pure→Man-App（待恢复时再明确 Man-App 与 Pure 的具体先后/集成）；不新增 Gate；Man-App 许可随恢复时再定（非 Pure 默认 MITNC-1.0，可商用+公开源码、反 Anthropic/Claude；Pure 恢复时源码公开但禁止商用）。
 
 ## 0. 一句话
 

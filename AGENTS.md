@@ -1,8 +1,7 @@
-> **▶ 用户 09:50（D494）：“继续。npm已批”**——`b29-takeover` 已恢复，唯一 core writer；从 **B38-R11（批 935）** 续，B38 40/40 → B39 R1–R40 → 每 40 轮自动续不停；**schedule 仍 0 项**（不检查；仅无法自动续才派新 AI 接力）；dsh-usage **1.15.10 npm 已上线**（gitHead 5637dad）；无付费；不称 clean。
 >
-> **▶ 用户 11:14/11:32（D499–D501）**：崩溃后 `b29-takeover` 已从 **B38-R31** 恢复（主线继续）；文档已推（main `69a67f52a`、编辑器 `146e08d`、UI `d53cab9`）。用户 **D500** 批准：Gate-E 两级验收、无模式文档页、GE-04 改库 dogfood、定位条默认、GAP-21/22 前置+GAP-11 限时 waiver、D94 后置。**D501**：语言+编辑器+驱动库完成后先写**开源的嵌入式通用内核**（方向；顺序/许可/范围待定；不写实现）。无付费/不称 clean。
+> **▶ 用户 11:14–11:53（D499–D503）**：崩溃后 b29 已恢复（B38-R31 续）；D500 已批准（两级 Gate-E/无模式文档页/GE-04 库 dogfood/定位条默认/GAP-21·22 前置+GAP-11 限时 waiver/D94 后置）并已落文档。**D501/D503**：语言→编辑器→驱动库→**嵌入式通用内核**→**Pure 最后且暂搁置**；**Man-App 暂搁置**；非 Pure 全部可商用+公开源码（MITNC-1.0，反 Anthropic/Claude；非 OSI）；**Pure 恢复时源码公开但禁止商用**；BOMB 在 Pure 后；不写实现。无付费/不称 clean。
 >
-> **🧭 用户 10:42–10:58（D495–D498）**：①语言清单全量（1.0=Gate-L+全部语言清单项）；顺序 **语言→编辑器→驱动库**；四驱动库 post-Gate-E；Pure/Gate-S 未改；Gate-L NOT_PASSED 仍不可开实现。②编辑器**各路径页面独立重写**（非统一界面，仅真可复用组件复用）；模式外功能不存在（非隐藏/禁用）；**函数定位条每页必备**；首期 EMB/DRV/LIB+项目中心（ISO/APP 设计保留、首期不展示入口）。③全设计文档审阅完成：语言/UI 文档已修；编辑器 27 章+MU-REQ-23/24；残余与待裁决 U-1..U-8/A5/A6 见 19 D498。④UI/驱动仓只做文档级修订（HOLD 对实现仍有效）；无付费/不称 clean。
+> **🧭 用户 10:42–10:58（D495–D498）**：①语言清单全量（1.0=Gate-L+全部语言清单项）；顺序 **语言→编辑器→驱动库**；四驱动库 post-Gate-E；D503：Pure 最后阶段且暂搁置、Man-App 暂搁置；Gate-L NOT_PASSED 仍不可开实现。②编辑器**各路径页面独立重写**（非统一界面，仅真可复用组件复用）；模式外功能不存在（非隐藏/禁用）；**函数定位条每页必备**；首期 EMB/DRV/LIB+项目中心（ISO/APP 设计保留、首期不展示入口）。③全设计文档审阅完成：语言/UI 文档已修；编辑器 27 章+MU-REQ-23/24；残余与待裁决 U-1..U-8/A5/A6 见 19 D498。④UI/驱动仓只做文档级修订（HOLD 对实现仍有效）；无付费/不称 clean。
 >
 >
 >
@@ -13,7 +12,7 @@
 >
 > **▶ D473（12-31 00:00）：外部主线在 B28 40/40 终稿 `0f0e1d30`（22:32）后 ~1.5h 无提交/无进程/无 B29 → Lead 派新 DSH subagent `b29-takeover` 为唯一 core writer；从 B29-R1（批 565；tests 2508；miscompile 582/582；矩阵 r636）起，B29 40/40→B30 40 轮自动续；旧主线不得再写；b25-takeover 仍暂停；29 WIP 不动；无付费；不称 clean。**
 >
-> **▶ 接管（B38 R31；D473）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B38 31/40；tests 2898；miscompile 972/972；探针 711/6399；不称 clean。**
+> **▶ 接管（B38 R32；D473）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B38 32/40；tests 2899；miscompile 973/973；探针 712/6408；不称 clean。**
 >
 > **▶ B38 检查点：R10 951/0（1830s）、R20 961/0（1635.11s）、R30 971/0（2183.73s）全量 miscompile_probes 全过；B38 30/40；不称 clean。**
 >
@@ -42,11 +41,11 @@
 
 ## 1. 当前口径
 - **1.0 = Gate-L + 其余全部设计清单项**（D103/D171）；缺一项不算 1.0；**不发布**；发布仅用户决定（D121–D125；无 Release/dev-latest；`release.yml` disabled）。
-- **顺序**：Gate-L → Gate-E → Gate-S；Gate-L 未过不写编辑器/UI/驱动/Pure 实现；不新增 Gate/语法/第六模式/方言；BOMB Must 不删/不静默加。
-- **D495–D497 范围/顺序**：语言设计清单全量不缩减；顺序 **语言→编辑器→驱动库**（四驱动库 post-Gate-E；Pure/Gate-S 未改）；UI 侧 Gate-E 先交付编辑器所需 `Man应用ui库` 子集（U0–U2 + P0 MU-REQ），纯应用 UI/U5、系统/嵌入式 UI 后置；**编辑器各路径页面独立重写（非统一界面，仅真可复用组件复用；不该出现功能必须不存在）；函数定位条每个编辑器必备**；Gate-L 未过不写实现。
+- **顺序（D503）**：Gate-L → Gate-E → 四驱动库 → 嵌入式通用内核 → **Pure（最后阶段，当前搁置）**；**Man-App 暂搁置**；BOMB 在 Pure 后；Gate-L 未过不写实现；不新增 Gate/语法/第六模式/方言；BOMB Must 不删/不静默加。
+- **D495–D497 范围/顺序**：语言设计清单全量不缩减；顺序 **语言→编辑器→驱动库**（四驱动库 post-Gate-E；D503：Pure 最后阶段且暂搁置，Man-App 暂搁置）；UI 侧 Gate-E 先交付编辑器所需 `Man应用ui库` 子集（U0–U2 + P0 MU-REQ），纯应用 UI/U5、系统/嵌入式 UI 后置；**编辑器各路径页面独立重写（非统一界面，仅真可复用组件复用；不该出现功能必须不存在）；函数定位条每个编辑器必备**；Gate-L 未过不写实现。
 - **边界**：C+4 冻结/D178；C+5=A；C+3/C+2 不动；GAP-35 OPEN（D180 先卸载旧版再装新版）；D196/D108/D109/D112/D113/D185/D186/D193 照旧（详见 19）。
 - **红线**：P0 不 waiver；L2；独立复核/verify 不可省；不把 GAP 写成已实现；不宣称 Gate-L/1.0/clean 未证；安全>性能>简洁>易用；不删证据。
-- **当前门况**：Gate-L **NOT_PASSED**；Gate-E BLOCKED_BY_GATE_L；Gate-S BLOCKED_BY_GATE_E；1.0 未完成；**GL-05/06/07=1/3（仅 GL-07 CLOSED F1）**；GAP-03 2/GAP-07/GAP-25/FP 2/FP-STRUCT 1/FN-DIFF 3 仍开；IR-83 **OPEN**；D398 待用户确认；外部人工审计待。
+- **当前门况**：Gate-L **NOT_PASSED**；Gate-E BLOCKED_BY_GATE_L；Gate-S（Pure，最后阶段、当前搁置）未开始；1.0 未完成；**GL-05/06/07=1/3（仅 GL-07 CLOSED F1）**；GAP-03 2/GAP-07/GAP-25/FP 2/FP-STRUCT 1/FN-DIFF 3 仍开；IR-83 **OPEN**；D398 待用户确认；外部人工审计待。
 
 ## 2. 角色与写入规则
 - **Lead**：计划/评审/验收/文档/状态；**不写 Man 代码**；只写 Lead 文件（19/AGENTS/HANDOFF/manifest/Gate/BOMB/README/docs 索引）；不代签、不发布。
@@ -87,8 +86,9 @@
 - UI 三仓：应用+编辑器=`Man应用ui库`（Gate-E）；系统=`pure系统ui库`（Gate-S 后）；嵌入式=`embedded系统ui库`（post-Gate-E）；不混用/不复制。
 - 四驱动库：core/common/iso/embedded（post-Gate-E；BSP 不进库；不按驱动改语言）。
 - 编辑器：Gate-E；首期只做嵌入式/驱动/库三界面 + 项目中心（D326）；ISO/应用暂缓（设计保留、不删除、不标可选）；现在不写编辑器；E0 起全 Man；无 Android/JNI/NDK/`.so`/`cdylib`。
-- Pure：Gate-S；PC/桌面；`.pck`/`.gm` 非库；安全/可追踪硬 NFR，不夸大绝对安全；白帽可选组件。
+- Pure：**最后阶段（Gate-S；当前搁置；D503）**；恢复时**源码公开但禁止商用**（单独许可待定）；PC/桌面；`.pck`/`.gm` 非库；安全/可追踪硬 NFR，不夸大绝对安全；白帽可选组件。
 - 库/驱动/UI 发布：D98 `.manpkg`/D99 整包验证；当前无 `.manpkg`/验证器/registry。
+- **许可（D503）**：非 Pure（语言/编辑器/三 UI/四驱动/嵌入式内核）**MITNC-1.0**：可商用+公开源码，排除 Anthropic/Claude；**source-available，非 OSI**；Pure 恢复时源码公开禁商用（单独许可待定）；Man-App 暂搁置、许可待定。
 - 兼容：D93 隔离/可选/非 TCB/可卸载；D94 AOT/胖包；不新增语法/设备特判。
 - **命名（D310）**：`ManTerm`/`manterm`、`ManShell`/`mansh`；`CLI` 仅通用术语；未实现/未冻结（Pure/Gate-S 后；Gate-L/Gate-E 未过，不写实现）。
 
