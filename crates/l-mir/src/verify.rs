@@ -2258,7 +2258,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         | Rvalue::HashMapGetOrInsert { ret, .. }
         | Rvalue::HashMapShrinkToFit { ret, .. }
         | Rvalue::HashMapTryReserve { ret, .. } => Some(*ret),
-        Rvalue::BoxNew { ty, .. } => Some(*ty),
+        Rvalue::BoxNew { ty, .. } | Rvalue::BoxTryNew { ty, .. } => Some(*ty),
         Rvalue::BoxTake { ty, .. } => Some(*ty),
         Rvalue::UserPtrFrom { ty, .. } => Some(*ty),
         Rvalue::UserPtrAddr { ret, .. } => Some(*ret),
@@ -2380,7 +2380,9 @@ fn collect_used_locals(rv: &Rvalue, out: &mut Vec<l_hir::LocalId>) {
     match rv {
         Rvalue::Repeat { .. } => {}
         Rvalue::GlobalAddr { .. } => {}
-        Rvalue::BoxNew { value, .. } | Rvalue::BoxTake { value, .. } => collect_operand(value, out),
+        Rvalue::BoxNew { value, .. }
+        | Rvalue::BoxTryNew { value, .. }
+        | Rvalue::BoxTake { value, .. } => collect_operand(value, out),
         // GL-04c M1：隐藏布局构造读 payload（若有）
         Rvalue::MakeHidden { payload, .. } => {
             if let Some(v) = payload {
@@ -2889,7 +2891,7 @@ fn alloc_usage(mir: &Mir, types: &TypeTable) -> Vec<bool> {
                     match value {
                         Rvalue::Alloc { .. } | Rvalue::Free { .. } => uses[i] = true,
                         // GL-11c R25：`box_new` = malloc + store → `#[no_alloc]`/ISR 视为分配。
-                        Rvalue::BoxNew { .. } => uses[i] = true,
+                        Rvalue::BoxNew { .. } | Rvalue::BoxTryNew { .. } => uses[i] = true,
                         // GL-11c R26：`box_take` = load + free（堆资源析构）→ 同样视为分配效果。
                         Rvalue::BoxTake { .. } => uses[i] = true,
                         // 第 245 轮：`vec_try_reserve` 可能 malloc——`#[no_alloc]`/ISR 同样视为分配。

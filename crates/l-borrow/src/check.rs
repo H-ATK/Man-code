@@ -1208,7 +1208,7 @@ fn check_fn(
                         }
                     }
                     // 引用值存进 Box（`box_new(d)`）：目标是 Box 局部。
-                    Rvalue::BoxNew { value: v, .. } => {
+                    Rvalue::BoxNew { value: v, .. } | Rvalue::BoxTryNew { value: v, .. } => {
                         if let Some(p) = operand_place(v) {
                             if place_ty_of(f, p).is_some_and(|t| ty_contains_ref(types, t, 0))
                                 && place_ty_of(f, place)
@@ -10651,7 +10651,7 @@ fn check_reads_in_rvalue(
             }
             return out;
         }
-        Rvalue::BoxNew { value, .. } => {
+        Rvalue::BoxNew { value, .. } | Rvalue::BoxTryNew { value, .. } => {
             if let Some(d) = check_move_or_read_operand(f, types, value, facts, state) {
                 out.push(d);
             }
@@ -11116,7 +11116,9 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
         }
         Rvalue::Unary { operand, .. } | Rvalue::Cast { operand, .. } => out.push(operand),
         // GL-11c R25/R26：`box_new(x)` 读 `x`（元素不含引用；不产生借用事实）；`box_take(b)` 读 `b`
-        Rvalue::BoxNew { value, .. } | Rvalue::BoxTake { value, .. } => out.push(value),
+        Rvalue::BoxNew { value, .. }
+        | Rvalue::BoxTryNew { value, .. }
+        | Rvalue::BoxTake { value, .. } => out.push(value),
         // GL-04c M1：隐藏布局构造读 payload（若有；T 为 Copy 白名单，不产生借用/移动）
         Rvalue::MakeHidden { payload, .. } => {
             if let Some(v) = payload {
@@ -11543,7 +11545,7 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         Rvalue::PtrOffset { .. } => {}
         Rvalue::OverflowFlag { .. } => {}
         // GL-11c R25/R26：`box_new(x)` / `box_take(b)` 不产生借用（元素判据禁止引用/裸指针）
-        Rvalue::BoxNew { .. } | Rvalue::BoxTake { .. } => {}
+        Rvalue::BoxNew { .. } | Rvalue::BoxTryNew { .. } | Rvalue::BoxTake { .. } => {}
         // GL-04c M1：隐藏布局构造不产生借用（payload 是 Copy 纯数据）
         Rvalue::MakeHidden { .. } => {}
         // GL-04c M1：spin_lock 本身不产生新借用（`&lock` 的 Ref 已产生）

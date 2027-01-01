@@ -2484,6 +2484,62 @@ impl Checker<'_> {
                         }
                         Some(boxed)
                     }
+                    // 2027-01-02 GL-08/GL-11c：`box_try_new(x) -> Option<Box<T>>`（可失败装箱；
+                    // malloc 失败返回 None 并析构已移入的值；`Box::try_new` 同义）。
+                    Callee::BoxTryNew => {
+                        if args.len() != 1 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`box_try_new` 需要 1 个参数：`box_try_new(x)`",
+                            ));
+                            return None;
+                        }
+                        let elem_expected =
+                            expected
+                                .and_then(|e| self.option_payload(e))
+                                .and_then(|inner| match self.types.data(inner) {
+                                    TyData::Box(elem) => Some(*elem),
+                                    _ => None,
+                                });
+                        let elem = self.infer(&mut args[0], elem_expected)?;
+                        if !box_elem_ok(self.types, elem, 0) {
+                            let msg = format!(
+                                "`Box<T>` 暂不支持元素 `{}`：元素不能含引用/裸指针/函数指针/切片/闭包/令牌/原子/共享单元（生命周期与别名追踪后续轮）",
+                                self.type_name(elem)
+                            );
+                            self.diags.push(
+                                Diagnostic::error(codes::UNSUPPORTED, expr.span, msg).with_help(
+                                    "用标量/纯数据/`String`/`Vec`/`Box` 或它们的 struct/enum/数组/元组；`let b: Option<Box<i64>> = Box::try_new(42i64)`",
+                                ),
+                            );
+                            return None;
+                        }
+                        let align = self.types.layout_of(elem).align;
+                        if align > 16 {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    expr.span,
+                                    format!(
+                                        "`Box<T>` 暂不支持对齐 {} 的元素 `{}`（malloc 只保证 16 对齐）",
+                                        align,
+                                        self.type_name(elem)
+                                    ),
+                                )
+                                .with_help("去掉 `#[repr(align(N))]`（N>16）或改用 `alloc`+`align` 手工分配"),
+                            );
+                            return None;
+                        }
+                        let boxed = self.types.box_ty(elem);
+                        let opt = option_ty_for(self.types, boxed);
+                        if let Some(exp) = expected {
+                            if exp != opt {
+                                self.expect(opt, exp, expr.span, "`box_try_new` 的结果");
+                            }
+                        }
+                        Some(opt)
+                    }
                     // GL-11c 主线 R26：`box_take(b) -> T`——把 Box 里的值移出来并释放 Box 外壳。
                     Callee::BoxTake => {
                         if args.len() != 1 {

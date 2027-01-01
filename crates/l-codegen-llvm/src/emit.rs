@@ -8541,6 +8541,7 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
                 | Rvalue::OnceGet { .. }
                 | Rvalue::VecTryWithCapacity { .. }
                 | Rvalue::StrTryToOwned { .. }
+                | Rvalue::BoxTryNew { .. }
                 | Rvalue::HashMapTryWithCapacity { .. } => {
                     let (src, _) = emit_rvalue(ctx, value);
                     let ty = ctx.place_ty(place);
@@ -9356,6 +9357,67 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             ctx.out
                 .push_str(&format!("  store {vty} {v}, ptr {p}, align {align}\n"));
             (p, "ptr".to_string())
+        }
+
+        // 2027-01-02 GL-08/GL-11c：`box_try_new(x) -> Option<Box<T>>`——malloc(size)；
+        // 失败返回 None（不 panic），并把已移入的非 Copy 有析构值析构；成功写 Some(ptr)。
+        Rvalue::BoxTryNew { value, elem, ty } => {
+            let opt = *ty;
+            let extent = types.layout_of(opt);
+            let slot = ctx.entry_alloca(
+                format!(
+                    "alloca i8, i64 {}, align {}",
+                    extent.size.max(1),
+                    extent.align.max(1)
+                ),
+                extent.size,
+            );
+            let some_idx = types.variant_index(opt, "Some").unwrap_or(0);
+            let none_idx = types.variant_index(opt, "None").unwrap_or(1);
+            let payload_off = types
+                .enum_payload_field_offset(opt, some_idx, 0)
+                .unwrap_or(8);
+            let (v, vty) = emit_operand(ctx, value);
+            let layout = types.layout_of(*elem);
+            let size = layout.size.max(1);
+            let align = layout.align.max(1);
+            let llty = llvm_ty(types, *elem);
+            let p = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {p} = call ptr @malloc(i64 {size})\n"));
+            let isnull = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {isnull} = icmp eq ptr {p}, null\n"));
+            let some = ctx.tmp();
+            let none = ctx.tmp();
+            let done = ctx.tmp();
+            let sn = some.trim_start_matches('%').to_string();
+            let nn = none.trim_start_matches('%').to_string();
+            let dn = done.trim_start_matches('%').to_string();
+            let needs_drop = types.data(*elem).needs_drop(types);
+            let drop_temp = if needs_drop {
+                let tmp =
+                    ctx.entry_alloca(format!("alloca {llty}, align {align}"), layout.size.max(1));
+                ctx.out
+                    .push_str(&format!("  store {vty} {v}, ptr {tmp}, align {align}\n"));
+                Some(tmp)
+            } else {
+                None
+            };
+            let pp = ctx.tmp();
+            let ts = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  br i1 {isnull}, label %{nn}, label %{sn}\n{sn}:\n  store {vty} {v}, ptr {p}, align {align}\n  {pp} = getelementptr i8, ptr {slot}, i64 {payload_off}\n  store ptr {p}, ptr {pp}, align 8\n  {ts} = getelementptr i8, ptr {slot}, i64 0\n  store i32 {some_idx}, ptr {ts}, align 4\n  br label %{dn}\n{nn}:\n"
+            ));
+            if let Some(tmp) = drop_temp {
+                ctx.out
+                    .push_str(&format!("  call void @{}(ptr {tmp})\n", drop_symbol(*elem)));
+            }
+            let tn = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {tn} = getelementptr i8, ptr {slot}, i64 0\n  store i32 {none_idx}, ptr {tn}, align 4\n  br label %{dn}\n{dn}:\n"
+            ));
+            (slot, "ptr".to_string())
         }
 
         // GL-11c R26：`box_take(b)` → 从堆指针 load T（按值移出）→ free(ptr)；返回 T。

@@ -230,7 +230,7 @@ fn mark_rvalue(value: &Rvalue, read: &mut [u8]) {
         Rvalue::EnumTag { place, .. } => mark_place_read(place, read),
         Rvalue::EnumPayload { place, .. } => mark_place_read(place, read),
         Rvalue::Ref { place, .. } => mark_place_read(place, read),
-        Rvalue::BoxNew { value, .. } => mark_operand(value, read),
+        Rvalue::BoxNew { value, .. } | Rvalue::BoxTryNew { value, .. } => mark_operand(value, read),
         Rvalue::BoxTake { value, .. } => mark_operand(value, read),
         // GL-04c M1：隐藏布局构造（读 payload 若有）
         Rvalue::MakeHidden { payload, .. } => {
@@ -657,7 +657,7 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::Call { .. } => false,
         Rvalue::Asm { .. } => false,
         // GL-11c R25：`box_new` 分配堆内存（副作用）——不可当纯计算删掉
-        Rvalue::BoxNew { .. } => false,
+        Rvalue::BoxNew { .. } | Rvalue::BoxTryNew { .. } => false,
         // GL-11c R26：`box_take` 读堆并 free（副作用 + 可能 MMIO）——不可当纯计算
         Rvalue::BoxTake { .. } => false,
         // GL-04c M1：隐藏布局构造（payload 纯则纯；Once 全零纯）

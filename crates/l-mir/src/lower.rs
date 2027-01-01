@@ -9570,6 +9570,16 @@ impl<'a> FnBuilder<'a> {
                         }
                         Some(Rvalue::BoxNew { value, elem, ty })
                     }
+                    // 2027-01-02 GL-08/GL-11c：`box_try_new(x) -> Option<Box<T>>`；同样把
+                    // 非 Copy 有析构值 move 进操作（失败路径由 codegen 负责析构，源不再 drop）。
+                    HirCallee::BoxTryNew => {
+                        let value = lowered.first()?.clone();
+                        let elem = args.first()?.ty?;
+                        if self.types.data(elem).needs_drop(self.types) {
+                            self.mark_operand_moved(&value);
+                        }
+                        Some(Rvalue::BoxTryNew { value, elem, ty })
+                    }
                     // GL-11c R26：`box_take(b)` → load T + free Box；`b` 被消费（标记移走，避免隐式 Drop 双 free）
                     HirCallee::BoxTake => {
                         let value = lowered.first()?.clone();

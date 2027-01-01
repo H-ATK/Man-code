@@ -739,7 +739,7 @@ fn check_rvalue(
         Rvalue::OnceGet { once, .. } => check_operand(once, dropped, f, span, report, types),
         // GL-11c R25/R26：`box_new(x)` 读 `x`；R26 起非 Copy 有析构元素是 **move 进堆**（标记源移走，
         // 否则作用域末析构源 → 双 free）；纯数据元素按复制（不标记）。
-        Rvalue::BoxNew { value, elem, .. } => {
+        Rvalue::BoxNew { value, elem, .. } | Rvalue::BoxTryNew { value, elem, .. } => {
             check_operand(value, dropped, f, span, report, types);
             if types.data(*elem).needs_drop(types) {
                 if let Some(p) = operand_place(value) {

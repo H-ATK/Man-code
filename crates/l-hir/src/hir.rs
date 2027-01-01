@@ -536,6 +536,9 @@ pub enum Callee {
     HashMap(HashMapBuiltin),
     /// GL-11c 主线 R25：`box_new(x) -> Box<T>`（堆上单值；R26 起 T 可含 String/Vec/Box/含堆聚合）。
     BoxNew,
+    /// 2027-01-02 GL-08/GL-11c：`box_try_new(x) -> Option<Box<T>>`（可失败装箱；malloc 失败
+    /// 返回 `None` 并析构已移入的值，不 panic；`Box::try_new` 同义）。
+    BoxTryNew,
     /// GL-11c 主线 R26：`box_take(b) -> T`（把 Box 里的值移出来并释放 Box 外壳）。
     BoxTake,
     /// GAP-07 主线 R27：`UserPtr<T>`/`UserSlice<T>` 构造与取地址（不可直接解引用/索引）。

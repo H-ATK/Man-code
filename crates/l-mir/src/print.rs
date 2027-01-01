@@ -208,6 +208,11 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_operand(value, f, types),
             ty_name(types, *elem)
         ),
+        Rvalue::BoxTryNew { value, elem, .. } => format!(
+            "box_try_new({}) : Option<Box<{}>>",
+            print_operand(value, f, types),
+            ty_name(types, *elem)
+        ),
         Rvalue::BoxTake { value, elem, .. } => format!(
             "box_take({}) : {}",
             print_operand(value, f, types),

@@ -974,6 +974,13 @@ pub enum Rvalue {
         elem: TyId,
         ty: TyId,
     },
+    /// 2027-01-02 GL-08/GL-11c：`box_try_new(x) -> Option<Box<T>>`；malloc 失败 = None
+    /// （已移入的值析构），成功 = Some(ptr)；`ty` 是结果类型 `Option<Box<T>>`。
+    BoxTryNew {
+        value: Operand,
+        elem: TyId,
+        ty: TyId,
+    },
     /// GL-11c 主线 R26：`box_take(b) -> T`：从堆指针 load `T`（按值移出）→ `free(ptr)`；`b` 被消费。
     BoxTake {
         value: Operand,

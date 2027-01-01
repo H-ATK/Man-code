@@ -5967,6 +5967,7 @@ impl Resolver<'_> {
         let what: Option<&str> = match callee {
             Callee::Format => Some("format"),
             Callee::BoxNew => Some("Box::new/box_new"),
+            Callee::BoxTryNew => Some("Box::try_new/box_try_new"),
             Callee::String(kind) => match kind {
                 crate::hir::StringBuiltin::From => Some("string_from"),
                 crate::hir::StringBuiltin::TryFrom => Some("string_try_from"),
@@ -6114,6 +6115,7 @@ impl Resolver<'_> {
                     "vec_new" => return Callee::Vec(crate::hir::VecBuiltin::New),
                     // GL-11c R25/R26：`box_new(x) -> Box<T>` / `box_take(b) -> T`
                     "box_new" => return Callee::BoxNew,
+                    "box_try_new" => return Callee::BoxTryNew,
                     "box_take" => return Callee::BoxTake,
                     // GL-11c R36：`HashMap<i64, i64>` 第一刀
                     "hashmap_new" => return Callee::HashMap(crate::hir::HashMapBuiltin::New),
@@ -6422,6 +6424,10 @@ impl Resolver<'_> {
                 // GL-11c R26：`Box::new(x)` 是 `box_new(x)` 的别名（内建类型没有 impl/关联函数表）。
                 if path.len() == 2 && path[0] == "Box" && path[1] == "new" {
                     return Callee::BoxNew;
+                }
+                // 2027-01-02 GL-08/GL-11c：`Box::try_new(x)` 是 `box_try_new(x)` 的别名。
+                if path.len() == 2 && path[0] == "Box" && path[1] == "try_new" {
+                    return Callee::BoxTryNew;
                 }
                 // 2027-01-02 GL-08/GL-11c：`String::try_from(&str)` 是 `string_try_from` 的别名。
                 if path.len() == 2 && path[0] == "String" && path[1] == "try_from" {
