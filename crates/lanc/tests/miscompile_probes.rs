@@ -35628,3 +35628,40 @@ fn b38_r7_sigma_digit_sum_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B38-R8（B38 八轮；GAP-25/GL-11j 错编译检测体系化（批 932；Σ τ(n)·数位和(n)（n≤N） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b38r8；exit code=返回值低 8 位）：
+/// T1→**134**；T2→**89**；T3→**118**；T4→**72**；T5→**151**；T6→**96**；T7→**211**；T8→**200**；T9→**227**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B38 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b38_r8_tau_digit_sum_product_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b38r8/T1_n_10.man", 134),
+        ("b38r8/T2_n_20.man", 89),
+        ("b38r8/T3_n_50.man", 118),
+        ("b38r8/T4_n_100.man", 72),
+        ("b38r8/T5_n_200.man", 151),
+        ("b38r8/T6_n_500.man", 96),
+        ("b38r8/T7_n_1000.man", 211),
+        ("b38r8/T8_n_2000.man", 200),
+        ("b38r8/T9_n_5000.man", 227),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Σ τ(n)·数位和(n)（n≤N）运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B38_BATCH932_TAU_DIGIT_SUM_PRODUCT_SUMS cases={} opt_levels=4",
+        cases.len()
+    );
+}
