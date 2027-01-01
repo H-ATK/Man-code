@@ -87,3 +87,16 @@
 ## 6. 附：与清单/验收的映射（不提前收口）
 - GL-04b 关闭条件（Gate 清单）：单态化、mangling、预算、去重 + 至少 Vec/Map 级 dogfood；本计划 S1–S5 覆盖机制，S6 出证据；**是否 closed 由 Lead/验收决定，本文不写 closed**。
 - 兼容：现有 tests/探针/证据全部保留；不删失败测试、不 waiver、不关 IR-83/GL/Gate；不写编辑器/UI/驱动/Pure；不发布；无付费；不称 clean。
+
+## 7. 落地状态（2027-01-01；S1–S5 已提交；S6 文档回填本提交）
+
+| 片 | 状态 | 提交 | 证据 |
+|---|---|---|---|
+| S1 泛型函数 | ✅ 已落地 | `af11c4165` | `fn f<T>` + `f::<T>(...)`；去重/预算/`E-MONO-BUDGET`/mangling；`generics` 3 tests（当时） |
+| S2 泛型 struct | ✅ 已落地 | `910e46061` | `Pair<T,U>`/`Wrap<T>`/嵌套/`Name::<T>(...)`/`size_of`；去重+预算；`generics` 5 tests |
+| S3 泛型 impl/方法 | ✅ 已落地 | `b746f7f52` | `impl<T> Pair<T,T>` 固有+关联函数；`impl<T> Trait for Wrap<T>` 静态分派；模式 `impl<T> Pair<T,i64>`；`generics` 6 tests |
+| S4 泛型 enum | ✅ 已落地 | `db5f56283` | `Maybe<T>`/`Either<A,B>`；`Name::<T>::Variant` 构造；`match` 显式实参模式；泛型 enum impl；`generics` 7 tests |
+| S5 约束/预算 | ✅ 已落地 | `6bc60d69d` | `Copy/Send/Sync` 内建谓词 + `E-TRAIT-BOUND`（码表 103→104；18/l1 同步）；未知约束 `E-UNSUPPORTED`；8MiB 体量预算；泛型 impl 约束；`generics` 8 tests |
+| S6 规范回填 | ✅ 本提交 | （见本提交） | 06 §3.4.5 实现状态；22 GAP-05 现状（仍 OPEN）；05 注；S0 计划状态；`ISS-20270101-01`（既有 `grammar_contract` 与 D508 瘦身漂移，交 fixer） |
+
+**未完成/后续（GL-04b 不写 closed；GAP-05 仍 OPEN）**：隐式实参推断；方法级泛型参数（现明确 `E-UNSUPPORTED`）；泛型 trait 声明（`E-UNSUPPORTED`）；用户 trait bound 求解/coherence；const 泛型 OQ-U-06（GL-04b 后立即做）；`Vec`/`Map` 级泛型容器 dogfood（依赖 trait bound/coherence）；未实例化泛型体的语义检查；LSP 泛型签名展示。**定向验证**：`cargo test -p lanc --test generics` 8/8；`cargo test -p l-frontend --test parser --test dump` 通过；`l-frontend contract` 6/6；既有 `checks::generic_types_are_rejected_explicitly_until_implemented` 已更新为 S2 语义并通过；`cargo fmt --all -- --check` 通过；`scripts/doc_budget.py` 通过。**未跑**：全量 `scripts\check.cmd`/完整 conformance/QEMU/CI 等待（按 D514 留到最终验证阶段）。
