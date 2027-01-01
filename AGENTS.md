@@ -1,24 +1,10 @@
 >
-> **▶ 用户 11:14–11:53（D499–D503）**：崩溃后 b29 已恢复（B38-R31 续）；D500 已批准（两级 Gate-E/无模式文档页/GE-04 库 dogfood/定位条默认/GAP-21·22 前置+GAP-11 限时 waiver/D94 后置）并已落文档。**D501/D503**：语言→编辑器→驱动库→**嵌入式通用内核**→**Pure 最后且暂搁置**；**Man-App 暂搁置**；非 Pure 全部可商用+公开源码（MITNC-1.0，反 Anthropic/Claude；非 OSI）；**Pure 恢复时源码公开但禁止商用**；BOMB 在 Pure 后；不写实现。无付费/不称 clean。
+> **▶ 用户 11:14–12:05（D499–D505）**：b29 已从 B38-R31 恢复（现 B38 38+/40）；D500 已落（两级 Gate-E/无模式文档页/GE-04 库 dogfood/定位条/GAP-21·22 前置+GAP-11 限时 waiver/D94 后置）。**D501/D503/D505**：路线 **语言→编辑器→四驱动库→嵌入式通用内核（K0–K3，非 Gate）→Pure（最后阶段、当前搁置）**；Man-App 暂搁置；BOMB 在 Pure 后。**许可终稿（D505，用户 12:05“你看着来”）**：**除 Pure 外全部 MITNC-1.0**（含三 UI/四驱动/内核/Man-App；可商用+公开源码；反 Anthropic/Claude；source-available 非 OSI）；**Pure 恢复时源码公开但禁止商用**（计划 PolyForm Noncommercial 1.0.0 + 反 Anthropic/Claude 附加条款；恢复前定稿；当前 LICENSE 不改；非 OSI）。**内核定稿**：Man 嵌入式通用内核（Man Embedded Kernel；计划仓库 `Man-embedded-kernel`，K0 才建仓）；K1 = QEMU riscv32 virt + STM32F407G-DISC1，K2 = ESP32-C6-DevKitC-1 + I2C/SPI；K1 后公开源码/示例/移植指南，二进制/Release 仍不发布；不写实现。无付费/不称 clean。
 >
 > **🧭 用户 10:42–10:58（D495–D498）**：①语言清单全量（1.0=Gate-L+全部语言清单项）；顺序 **语言→编辑器→驱动库**；四驱动库 post-Gate-E；D503：Pure 最后阶段且暂搁置、Man-App 暂搁置；Gate-L NOT_PASSED 仍不可开实现。②编辑器**各路径页面独立重写**（非统一界面，仅真可复用组件复用）；模式外功能不存在（非隐藏/禁用）；**函数定位条每页必备**；首期 EMB/DRV/LIB+项目中心（ISO/APP 设计保留、首期不展示入口）。③全设计文档审阅完成：语言/UI 文档已修；编辑器 27 章+MU-REQ-23/24；残余与待裁决 U-1..U-8/A5/A6 见 19 D498。④UI/驱动仓只做文档级修订（HOLD 对实现仍有效）；无付费/不称 clean。
 >
 >
->
->
-> **⏸/▶ 历史（D485→D493，已归档）**：D485 接力 schedule（D490 已删、0 项）；D492 用户 09:44 全 AI 本轮后暂停 → D493 R10 收尾暂停；D494 09:50 恢复；详 19。
->
->
->
-> **▶ D473（12-31 00:00）：外部主线在 B28 40/40 终稿 `0f0e1d30`（22:32）后 ~1.5h 无提交/无进程/无 B29 → Lead 派新 DSH subagent `b29-takeover` 为唯一 core writer；从 B29-R1（批 565；tests 2508；miscompile 582/582；矩阵 r636）起，B29 40/40→B30 40 轮自动续；旧主线不得再写；b25-takeover 仍暂停；29 WIP 不动；无付费；不称 clean。**
->
-> **▶ 接管（B38 R37；D473）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B38 37/40；tests 2904；miscompile 978/978；探针 717/6453；不称 clean。**
->
-> **▶ B38 检查点：R10 951/0（1830s）、R20 961/0（1635.11s）、R30 971/0（2183.73s）全量 miscompile_probes 全过；B38 30/40；不称 clean。**
->
-> **▶ B37 40/40 收口（2026-12-31）：B37 R1–R40 完成（b29-takeover，D473）；tests 2867；miscompile 941/941；探针 680/6120；矩阵 r995；B37 clean 0/40；R10/R20/R30/R40 全量 checkpoint 全过（911/921/931/941）；不停，自动开 B38 R1。**
->
-> **▶ 历史检查点：B37 R10 911/0、R20 921/0、R30 931/0、R40 941/0；B36 R10 871/0、R20 881/0、R30 891/0、R40 901/0；B35 R10 831/0、R20 841/0、R30 851/0、R40 861/0；B34 R10 791/0、R20 801/0、R30 811/0、R40 821/0；B33 R10 751/0、R20 761/0、R30 771/0、R40 781/0；B28–B25 检查点见台账/git。**
+> **▶ 接管（B38 R38；D473）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B38 38/40；tests 2905；miscompile 979/979；探针 718/6462；不称 clean。**
 >
 
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-28 精简版）
@@ -41,7 +27,7 @@
 
 ## 1. 当前口径
 - **1.0 = Gate-L + 其余全部设计清单项**（D103/D171）；缺一项不算 1.0；**不发布**；发布仅用户决定（D121–D125；无 Release/dev-latest；`release.yml` disabled）。
-- **顺序（D503）**：Gate-L → Gate-E → 四驱动库 → 嵌入式通用内核 → **Pure（最后阶段，当前搁置）**；**Man-App 暂搁置**；BOMB 在 Pure 后；Gate-L 未过不写实现；不新增 Gate/语法/第六模式/方言；BOMB Must 不删/不静默加。
+- **顺序（D503/D505）**：Gate-L → Gate-E → 四驱动库 → **嵌入式通用内核（K0–K3；里程碑非 Gate）** → **Pure（最后阶段，当前搁置）**；**Man-App 暂搁置**；BOMB 在 Pure 后；Gate-L 未过不写实现；不新增 Gate/语法/第六模式/方言；BOMB Must 不删/不静默加。
 - **D495–D497 范围/顺序**：语言设计清单全量不缩减；顺序 **语言→编辑器→驱动库**（四驱动库 post-Gate-E；D503：Pure 最后阶段且暂搁置，Man-App 暂搁置）；UI 侧 Gate-E 先交付编辑器所需 `Man应用ui库` 子集（U0–U2 + P0 MU-REQ），纯应用 UI/U5、系统/嵌入式 UI 后置；**编辑器各路径页面独立重写（非统一界面，仅真可复用组件复用；不该出现功能必须不存在）；函数定位条每个编辑器必备**；Gate-L 未过不写实现。
 - **边界**：C+4 冻结/D178；C+5=A；C+3/C+2 不动；GAP-35 OPEN（D180 先卸载旧版再装新版）；D196/D108/D109/D112/D113/D185/D186/D193 照旧（详见 19）。
 - **红线**：P0 不 waiver；L2；独立复核/verify 不可省；不把 GAP 写成已实现；不宣称 Gate-L/1.0/clean 未证；安全>性能>简洁>易用；不删证据。
@@ -86,9 +72,10 @@
 - UI 三仓：应用+编辑器=`Man应用ui库`（Gate-E）；系统=`pure系统ui库`（Gate-S 后）；嵌入式=`embedded系统ui库`（post-Gate-E）；不混用/不复制。
 - 四驱动库：core/common/iso/embedded（post-Gate-E；BSP 不进库；不按驱动改语言）。
 - 编辑器：Gate-E；首期只做嵌入式/驱动/库三界面 + 项目中心（D326）；ISO/应用暂缓（设计保留、不删除、不标可选）；现在不写编辑器；E0 起全 Man；无 Android/JNI/NDK/`.so`/`cdylib`。
-- Pure：**最后阶段（Gate-S；当前搁置；D503）**；恢复时**源码公开但禁止商用**（单独许可待定）；PC/桌面；`.pck`/`.gm` 非库；安全/可追踪硬 NFR，不夸大绝对安全；白帽可选组件。
+- Pure：**最后阶段（Gate-S；当前搁置；D503/D505）**；恢复时**源码公开但禁止商用**（计划 PolyForm Noncommercial 1.0.0 + 反 Anthropic/Claude 附加条款；恢复前定稿；当前 LICENSE 不改；非 OSI）；PC/桌面；`.pck`/`.gm` 非库；安全/可追踪硬 NFR，不夸大绝对安全；白帽可选组件。
 - 库/驱动/UI 发布：D98 `.manpkg`/D99 整包验证；当前无 `.manpkg`/验证器/registry。
-- **许可（D503）**：非 Pure（语言/编辑器/三 UI/四驱动/嵌入式内核）**MITNC-1.0**：可商用+公开源码，排除 Anthropic/Claude；**source-available，非 OSI**；Pure 恢复时源码公开禁商用（单独许可待定）；Man-App 暂搁置、许可待定。
+- **许可（D505 终稿）**：**除 Pure 外全部 MITNC-1.0**（语言/编辑器/三 UI/四驱动/嵌入式内核/工具文档示例/**Man-App**）：可商用+公开源码，排除 Anthropic/Claude；**source-available，非 OSI**。Pure 恢复时源码公开禁商用（计划 PolyForm NC 1.0.0 + 反 Anthropic/Claude；恢复前定稿；当前 LICENSE 不改；非 OSI）；Man-App 暂搁置、许可 MITNC-1.0。
+- **嵌入式内核（D505）**：Man 嵌入式通用内核（Man Embedded Kernel；计划仓库 `Man-embedded-kernel`、本地 `Man嵌入式内核`；K0 才建仓，不早于四驱动库）；K0–K3 里程碑；K1 = QEMU riscv32 virt + STM32F407G-DISC1，K2 = ESP32-C6-DevKitC-1 + I2C/SPI；K1 后公开源码（MITNC-1.0），二进制/Release 不发布；复用 common/embedded 驱动、PlatformSpec、C ABI、可选嵌入式 UI；非 Pure 克隆。
 - 兼容：D93 隔离/可选/非 TCB/可卸载；D94 AOT/胖包；不新增语法/设备特判。
 - **命名（D310）**：`ManTerm`/`manterm`、`ManShell`/`mansh`；`CLI` 仅通用术语；未实现/未冻结（Pure/Gate-S 后；Gate-L/Gate-E 未过，不写实现）。
 
