@@ -2,9 +2,9 @@
 //!
 //! mono 阶段（`TypeTable` 之前）支持目标无关的内建标量（不含 isize/usize）、元组、固定数组、
 //! 非泛型普通 struct/enum（无 repr/位域）、用户泛型 struct/enum 的具体实例（类型参数/默认值、
-//! const 参数/默认值）与内建 Option/Result（默认枚举布局）；
+//! const 参数/默认值）、String/Vec/HashMap（固定 24B/8）与内建 Option/Result（默认枚举布局）；
 //! `size_of`/`align_of`/`offset_of`（元组/数组/普通及泛型 struct 实例字段路径）与 `l_types::layout_of` 同规则。
-//! `#[repr]`/位域/引用/指针/字符串/isize·usize/其它泛型类型显式 `E-TYPE-MISMATCH`。
+//! `#[repr]`/位域/引用/指针/Box/str/切片/isize·usize/其它泛型类型显式 `E-TYPE-MISMATCH`。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -63,6 +63,7 @@ enum NestE { P(En), Q(u8) }
 enum Maybe<T> { Nope, Yep(T) }
 enum PairE<T, U = u64> { A(T), B(U), C }
 enum ArrE<const N: usize> { X([u8; N]), Y }
+struct Heap { s: String, v: Vec<u8>, m: HashMap<i64, i64> }
 fn f<const N: usize>(x: [u8; N]) i64 {
     return N as i64
 }
@@ -126,6 +127,12 @@ fn main() i64 {
     if f::<size_of::<Result<u32, u64>>()>([0u8; 16]) != 16i64 { return 54i64 }
     if f::<align_of::<Result<u32, u64>>()>([0u8; 8]) != 8i64 { return 55i64 }
     if f::<size_of::<Option<En>>()>([0u8; 32]) != 32i64 { return 56i64 }
+    if f::<size_of::<String>()>([0u8; 24]) != 24i64 { return 57i64 }
+    if f::<align_of::<String>()>([0u8; 8]) != 8i64 { return 58i64 }
+    if f::<size_of::<Vec<u8>>()>([0u8; 24]) != 24i64 { return 59i64 }
+    if f::<size_of::<HashMap<i64, i64>>()>([0u8; 24]) != 24i64 { return 60i64 }
+    if f::<size_of::<Heap>()>([0u8; 72]) != 72i64 { return 61i64 }
+    if f::<align_of::<Heap>()>([0u8; 8]) != 8i64 { return 62i64 }
     return 0i64
 }
 "#;

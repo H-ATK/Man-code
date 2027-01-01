@@ -780,6 +780,8 @@ impl<'a> Mono<'a> {
                     .ok_or_else(|| "const 泛型布局计算溢出".to_string())?;
                 Ok((Self::round_up_const(total, ea)?, ea))
             }
+            // 2027-01-02 GL-11a：String/Vec/HashMap 在 l_types 中固定 24B/8 对齐（目标无关）。
+            Type::String => Ok((24, 8)),
             // 2027-01-02 GL-11a：非泛型普通 struct/enum（默认布局与 l_types 同规；
             // repr/位域/泛型 enum 等布局变体显式拒绝；enum 仅 size/align，offset_of 另拒）。
             Type::Named(name) => {
@@ -831,6 +833,12 @@ impl<'a> Mono<'a> {
             }
             // 2027-01-02 GL-11a：用户泛型 struct/enum 具体实例、内建 Option/Result（默认布局）。
             Type::Generic { name, args } => {
+                if name == "Vec" && args.len() == 1 {
+                    return Ok((24, 8));
+                }
+                if name == "HashMap" && args.len() == 2 {
+                    return Ok((24, 8));
+                }
                 if name == "Option" && args.len() == 1 {
                     let variants = vec![vec![args[0].clone()], Vec::new()];
                     return self.const_arg_enum_layout(&variants, bound, depth);
@@ -858,7 +866,7 @@ impl<'a> Mono<'a> {
                 Ok((Self::round_up_const(size, align)?, align))
             }
             _ => Err(
-                "const 泛型实参布局暂只支持内建标量（不含 isize/usize）、元组、固定数组、普通 struct/enum、用户泛型 struct/enum 具体实例与内建 Option/Result；其它泛型类型/引用/指针/字符串等后续"
+                "const 泛型实参布局暂只支持内建标量（不含 isize/usize）、元组、固定数组、String/Vec/HashMap、普通 struct/enum、用户泛型 struct/enum 具体实例与内建 Option/Result；Box/引用/指针/str/切片等后续"
                     .to_string(),
             ),
         }
