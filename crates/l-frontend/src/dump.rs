@@ -337,6 +337,7 @@ pub fn ty(t: &Type) -> String {
                 }
             }
         }
+        Type::Const(e) => format!("const({})", expr(e)),
         Type::Error => "<error>".to_string(),
     }
 }

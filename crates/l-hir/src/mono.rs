@@ -124,6 +124,7 @@ pub fn mangle_type(t: &Type) -> String {
                 )
             }
         }
+        Type::Const(e) => format!("k{}", expr_key(e)),
         Type::Error => "err".to_string(),
     }
 }
@@ -165,6 +166,40 @@ fn subst_type(t: &Type, map: &HashMap<String, Type>) -> Type {
     }
 }
 
+fn const_int_literal(e: &Expr) -> Option<u64> {
+    match e {
+        Expr::Int { value, .. } => Some(*value),
+        Expr::Paren(inner) => const_int_literal(inner),
+        _ => None,
+    }
+}
+
+fn subst_const_expr(e: &Expr, consts: &HashMap<String, u64>) -> Expr {
+    match e {
+        Expr::Path(n, s) => match consts.get(n) {
+            Some(v) => Expr::Int {
+                value: *v,
+                suffix: None,
+                span: *s,
+            },
+            None => Expr::Path(n.clone(), *s),
+        },
+        Expr::Unary { op, expr, span } => Expr::Unary {
+            op: *op,
+            expr: Box::new(subst_const_expr(expr, consts)),
+            span: *span,
+        },
+        Expr::Binary { op, lhs, rhs, span } => Expr::Binary {
+            op: *op,
+            lhs: Box::new(subst_const_expr(lhs, consts)),
+            rhs: Box::new(subst_const_expr(rhs, consts)),
+            span: *span,
+        },
+        Expr::Paren(inner) => Expr::Paren(Box::new(subst_const_expr(inner, consts))),
+        other => other.clone(),
+    }
+}
+
 #[derive(Clone)]
 struct InstType {
     is_enum: bool,
@@ -198,6 +233,10 @@ struct Mono<'a> {
     ctx_span: Span,
     max_bytes: usize,
     total_bytes: usize,
+    /// 当前实例化上下文的 const 参数值（`N` → 4）。
+    cur_consts: HashMap<String, u64>,
+    /// 顶层 `const NAME: usize = ...` 的值表达式（const 实参求值用）。
+    const_defs: HashMap<String, &'a Expr>,
 }
 
 impl<'a> Mono<'a> {
@@ -213,8 +252,12 @@ impl<'a> Mono<'a> {
         let mut generic_impls = Vec::new();
         let mut all_structs = HashMap::new();
         let mut all_enums = HashMap::new();
+        let mut const_defs: HashMap<String, &'a Expr> = HashMap::new();
         for item in &program.items {
             match item {
+                Item::Const(c) if c.name != "_" => {
+                    const_defs.insert(c.name.clone(), &c.value);
+                }
                 Item::Fn(f) if !f.type_params.is_empty() => {
                     generics.insert(f.name.clone(), f);
                 }
@@ -261,6 +304,8 @@ impl<'a> Mono<'a> {
             ctx_span: Span::empty(0),
             max_bytes,
             total_bytes: 0,
+            cur_consts: HashMap::new(),
+            const_defs,
         }
     }
 
@@ -269,31 +314,240 @@ impl<'a> Mono<'a> {
             .push(Diagnostic::error(code, span, msg).with_help(help.to_string()));
     }
 
+    /// 从模板参数与已规范化的实参建立类型替换表与 const 绑定表。
+    fn type_consts(
+        &self,
+        tparams: &[ast::TypeParam],
+        args: &[Type],
+    ) -> (HashMap<String, Type>, HashMap<String, u64>) {
+        let mut map = HashMap::new();
+        let mut consts = HashMap::new();
+        for (p, a) in tparams.iter().zip(args.iter()) {
+            if p.is_const {
+                if let Type::Const(e) = a {
+                    if let Some(v) = const_int_literal(e) {
+                        consts.insert(p.name.clone(), v);
+                    }
+                }
+            } else {
+                map.insert(p.name.clone(), a.clone());
+            }
+        }
+        (map, consts)
+    }
+
+    /// OQ-U-06：整数常量表达式求值（仅 `+ - * / %`、括号、整数、const 名/当前 `N`）。
+    fn eval_const_expr(
+        &self,
+        e: &Expr,
+        bound: &HashMap<String, u64>,
+        depth: u8,
+    ) -> Result<u64, String> {
+        if depth > 32 {
+            return Err("常量表达式嵌套过深/存在循环引用".to_string());
+        }
+        match e {
+            Expr::Int { value, .. } => Ok(*value),
+            Expr::Paren(inner) => self.eval_const_expr(inner, bound, depth),
+            Expr::Path(n, _) => {
+                if let Some(v) = bound.get(n) {
+                    return Ok(*v);
+                }
+                if let Some(v) = self.cur_consts.get(n) {
+                    return Ok(*v);
+                }
+                if let Some(def) = self.const_defs.get(n) {
+                    return self.eval_const_expr(def, bound, depth + 1);
+                }
+                Err(format!("`{n}` 不是 const 参数或顶层 `const` 名"))
+            }
+            Expr::Unary {
+                op: ast::UnOp::Neg,
+                expr,
+                ..
+            } => {
+                let v = self.eval_const_expr(expr, bound, depth)?;
+                if v == 0 {
+                    Ok(0)
+                } else {
+                    Err(format!("const 表达式得到负数 `-{v}`（需要 usize 常量）"))
+                }
+            }
+            Expr::Binary { op, lhs, rhs, .. } => {
+                let a = self.eval_const_expr(lhs, bound, depth)?;
+                let b = self.eval_const_expr(rhs, bound, depth)?;
+                match op {
+                    ast::BinOp::Add => a
+                        .checked_add(b)
+                        .ok_or_else(|| format!("const 表达式溢出：{a} + {b}")),
+                    ast::BinOp::Sub => {
+                        if a >= b {
+                            Ok(a - b)
+                        } else {
+                            Err(format!(
+                                "const 表达式得到负数 `{a} - {b}`（需要 usize 常量）"
+                            ))
+                        }
+                    }
+                    ast::BinOp::Mul => a
+                        .checked_mul(b)
+                        .ok_or_else(|| format!("const 表达式溢出：{a} * {b}")),
+                    ast::BinOp::Div => {
+                        if b == 0 {
+                            Err("const 表达式除以 0".to_string())
+                        } else {
+                            Ok(a / b)
+                        }
+                    }
+                    ast::BinOp::Rem => {
+                        if b == 0 {
+                            Err("const 表达式对 0 取余".to_string())
+                        } else {
+                            Ok(a % b)
+                        }
+                    }
+                    _ => Err("const 泛型实参只支持 `+ - * / %` 整数算术".to_string()),
+                }
+            }
+            Expr::Bool(_, _) => Err("布尔值不能作 const 泛型实参（需要 usize 常量）".to_string()),
+            Expr::Char(_, _) => Err("字符不能作 const 泛型实参（需要 usize 常量）".to_string()),
+            _ => Err("仅支持整数/const 名/`N`/`+ - * / %`/括号的常量表达式".to_string()),
+        }
+    }
+
+    /// 求值一个 const 实参（`Type::Const(expr)` 或单名 `Type::Named`）；失败报 E-TYPE-MISMATCH。
+    fn const_arg_value(
+        &mut self,
+        base: &str,
+        pname: &str,
+        a: &Type,
+        bound: &HashMap<String, u64>,
+        span: Span,
+    ) -> Option<u64> {
+        match a {
+            Type::Const(e) => match self.eval_const_expr(e, bound, 0) {
+                Ok(v) => Some(v),
+                Err(msg) => {
+                    self.err(
+                        codes::TYPE_MISMATCH,
+                        span,
+                        format!("泛型 `{base}` 的 const 参数 `{pname}` 需要编译期常量（usize）：{msg}"),
+                        "const 实参写整数、顶层 const 名、`N` 或 `+ - * / %` 算术表达式；不得用运行时值/类型",
+                    );
+                    None
+                }
+            },
+            Type::Named(n) => match self.eval_const_expr(&Expr::Path(n.clone(), span), bound, 0) {
+                Ok(v) => Some(v),
+                Err(msg) => {
+                    self.err(
+                        codes::TYPE_MISMATCH,
+                        span,
+                        format!(
+                            "泛型 `{base}` 的 const 参数 `{pname}` 需要编译期常量：实参 `{n}` 不是常量（{msg}）"
+                        ),
+                        "const 实参写整数、顶层 const 名、`N` 或 `+ - * / %` 算术表达式；不得用运行时值/类型",
+                    );
+                    None
+                }
+            },
+            other => {
+                self.err(
+                    codes::TYPE_MISMATCH,
+                    span,
+                    format!(
+                        "泛型 `{base}` 的 const 参数 `{pname}` 需要编译期常量（usize），得到非 const 实参 `{}`",
+                        self.show_type(other)
+                    ),
+                    "const 实参写 `4`/`N`/`N + 1`/`LEN` 等常量表达式；类型实参位置才写类型",
+                );
+                None
+            }
+        }
+    }
+
+    /// 按模板参数种类规范化实参：const 参数求值为 `Type::Const(Int)`；类型参数保留类型。
+    fn bind_args(
+        &mut self,
+        base: &str,
+        tparams: &[ast::TypeParam],
+        raw: &[Type],
+        span: Span,
+    ) -> Option<Vec<Type>> {
+        let n_type = tparams.iter().filter(|p| !p.is_const).count();
+        let n_const = tparams.iter().filter(|p| p.is_const).count();
+        if tparams.len() != raw.len() {
+            self.err(
+                codes::TYPE_MISMATCH,
+                span,
+                format!(
+                    "泛型 `{base}` 需要 {} 个泛型实参（{} 类型 + {} const），这里给了 {}",
+                    tparams.len(),
+                    n_type,
+                    n_const,
+                    raw.len()
+                ),
+                "按声明顺序写实参：类型写类型（如 `i64`），const 参数写编译期常量（如 `4`/`N`）",
+            );
+            return None;
+        }
+        let mut out = Vec::new();
+        for (p, a) in tparams.iter().zip(raw.iter()) {
+            if p.is_const {
+                let bound: HashMap<String, u64> = HashMap::new();
+                let v = self.const_arg_value(base, &p.name, a, &bound, span)?;
+                out.push(Type::Const(Box::new(Expr::Int {
+                    value: v,
+                    suffix: None,
+                    span,
+                })));
+            } else {
+                if matches!(a, Type::Const(_)) {
+                    self.err(
+                        codes::TYPE_MISMATCH,
+                        span,
+                        format!(
+                            "泛型 `{base}` 的类型参数 `{}` 需要类型实参，却给了常量表达式",
+                            p.name
+                        ),
+                        "类型实参写类型（如 `i64`/`Pair<i64,u8>`）；const 实参写编译期常量",
+                    );
+                    return None;
+                }
+                if let Type::Named(n) = a {
+                    if tparams.iter().any(|q| q.is_const && &q.name == n) {
+                        self.err(
+                            codes::TYPE_MISMATCH,
+                            span,
+                            format!(
+                                "const 参数 `{n}` 不能当类型实参（`{base}` 的 `{}` 需要类型）",
+                                p.name
+                            ),
+                            "类型参数写类型实参；const 参数写在 const 位置",
+                        );
+                        return None;
+                    }
+                }
+                out.push(a.clone());
+            }
+        }
+        Some(out)
+    }
+
     /// 记一次实例化请求：去重 → 预算 → 入队；返回实例名（预算/arity 失败返回 None）。
     fn request_instance(&mut self, base: &str, args: &[Type], span: Span) -> Option<String> {
         let Some(tpl) = self.generics.get(base).copied() else {
             return None;
         };
-        let nparams = tpl.type_params.len();
-        if nparams != args.len() {
-            self.err(
-                codes::TYPE_MISMATCH,
-                span,
-                format!(
-                    "泛型函数 `{base}` 需要 {nparams} 个类型实参，这里给了 {}",
-                    args.len()
-                ),
-                &format!(
-                    "写法：`{base}::<{}>(...)`（每个类型参数一个实参）",
-                    "T, ..."
-                ),
-            );
+        let Some(args) = self.bind_args(base, &tpl.type_params, args, span) else {
             return None;
-        }
+        };
         if tpl.type_params.iter().any(|p| !p.bounds.is_empty()) {
             let mut bmap: HashMap<String, Type> = HashMap::new();
             for (p, a) in tpl.type_params.iter().zip(args.iter()) {
-                bmap.insert(p.name.clone(), a.clone());
+                if !p.is_const {
+                    bmap.insert(p.name.clone(), a.clone());
+                }
             }
             if !self.check_bounds_map(base, &tpl.type_params, &bmap, span) {
                 return None;
@@ -344,24 +598,15 @@ impl<'a> Mono<'a> {
         } else {
             return None;
         };
-        let kind = if is_enum { "枚举" } else { "结构体" };
-        let nparams = tparams.len();
-        if nparams != args.len() {
-            self.err(
-                codes::TYPE_MISMATCH,
-                span,
-                format!(
-                    "泛型{kind} `{base}` 需要 {nparams} 个类型实参，这里给了 {}",
-                    args.len()
-                ),
-                &format!("写法：类型位置 `{base}<T, ...>`；构造 `{base}::<T, ...>(...)`/`{base}::<T, ...>::Variant`"),
-            );
+        let Some(args) = self.bind_args(base, &tparams, args, span) else {
             return None;
-        }
+        };
         if tparams.iter().any(|p| !p.bounds.is_empty()) {
             let mut bmap: HashMap<String, Type> = HashMap::new();
             for (p, a) in tparams.iter().zip(args.iter()) {
-                bmap.insert(p.name.clone(), a.clone());
+                if !p.is_const {
+                    bmap.insert(p.name.clone(), a.clone());
+                }
             }
             if !self.check_bounds_map(base, &tparams, &bmap, span) {
                 return None;
@@ -400,12 +645,11 @@ impl<'a> Mono<'a> {
         self.per_generic.insert(gkey, base_count + 1);
         self.total += 1;
         // S5：立即记录实例的字段/载荷（供约束谓词 Copy/Send/Sync 判定，早于队列生成）
+        let prev_consts = std::mem::take(&mut self.cur_consts);
         if is_enum {
             if let Some(e) = self.generic_enums.get(base).copied() {
-                let mut map: HashMap<String, Type> = HashMap::new();
-                for (p, a) in e.type_params.iter().zip(args.iter()) {
-                    map.insert(p.name.clone(), a.clone());
-                }
+                let (map, consts) = self.type_consts(&e.type_params, &args);
+                self.cur_consts = consts;
                 let mut fields = Vec::new();
                 for v in &e.variants {
                     for f in &v.fields {
@@ -420,14 +664,13 @@ impl<'a> Mono<'a> {
                     },
                 );
             }
+            self.cur_consts = prev_consts;
             self.enum_queue
-                .push_back((base.to_string(), spec.clone(), args.to_vec(), span));
+                .push_back((base.to_string(), spec.clone(), args.clone(), span));
         } else {
             if let Some(st) = self.generic_structs.get(base).copied() {
-                let mut map: HashMap<String, Type> = HashMap::new();
-                for (p, a) in st.type_params.iter().zip(args.iter()) {
-                    map.insert(p.name.clone(), a.clone());
-                }
+                let (map, consts) = self.type_consts(&st.type_params, &args);
+                self.cur_consts = consts;
                 let fields: Vec<Type> = st.fields.iter().map(|f| self.ty(&f.ty, &map)).collect();
                 self.inst_types.insert(
                     spec.clone(),
@@ -437,8 +680,9 @@ impl<'a> Mono<'a> {
                     },
                 );
             }
+            self.cur_consts = prev_consts;
             self.ty_queue
-                .push_back((base.to_string(), spec.clone(), args.to_vec(), span));
+                .push_back((base.to_string(), spec.clone(), args.clone(), span));
         }
         Some(spec)
     }
@@ -477,7 +721,7 @@ impl<'a> Mono<'a> {
             Type::Cap(inner) => Type::Cap(Box::new(self.fix_type(inner, map))),
             Type::Array { elem, len } => Type::Array {
                 elem: Box::new(self.fix_type(elem, map)),
-                len: len.clone(),
+                len: Box::new(subst_const_expr(len, &self.cur_consts)),
             },
             Type::Slice { elem } => Type::Slice {
                 elem: Box::new(self.fix_type(elem, map)),
@@ -657,6 +901,7 @@ impl<'a> Mono<'a> {
                     .collect::<Vec<_>>()
                     .join(", ")
             ),
+            Type::Const(e) => format!("{}", expr_key(e)),
             Type::Error => "<error>".to_string(),
         }
     }
@@ -690,6 +935,7 @@ impl<'a> Mono<'a> {
                 }
                 false
             }
+            Type::Const(_) => false,
             Type::Error => false,
         }
     }
@@ -750,6 +996,7 @@ impl<'a> Mono<'a> {
                 }
                 false
             }
+            Type::Const(_) => false,
             Type::Error => false,
         }
     }
@@ -1011,7 +1258,14 @@ impl<'a> Mono<'a> {
             Expr::Char(c, s) => Expr::Char(*c, *s),
             Expr::Str(s, sp) => Expr::Str(s.clone(), *sp),
             Expr::Bool(b, s) => Expr::Bool(*b, *s),
-            Expr::Path(n, s) => Expr::Path(n.clone(), *s),
+            Expr::Path(n, s) => match self.cur_consts.get(n) {
+                Some(v) => Expr::Int {
+                    value: *v,
+                    suffix: None,
+                    span: *s,
+                },
+                None => Expr::Path(n.clone(), *s),
+            },
             Expr::GenericPath {
                 name,
                 type_args,
@@ -1365,10 +1619,8 @@ impl<'a> Mono<'a> {
                     );
                     continue;
                 }
-                let mut map = HashMap::new();
-                for (p, a) in tpl.type_params.iter().zip(args.iter()) {
-                    map.insert(p.name.clone(), a.clone());
-                }
+                let (map, consts) = self.type_consts(&tpl.type_params, &args);
+                self.cur_consts = consts;
                 let nf = self.rewrite_fn(tpl, &map, &spec);
                 // S5：IR 体量预算（估算：Debug 文本长度 ×2 + 64；可用 MAN_MONO_MAX_BYTES 覆盖，默认 8MiB）
                 let est = format!("{nf:?}").len() * 2 + 64;
@@ -1384,10 +1636,8 @@ impl<'a> Mono<'a> {
                 let Some(tpl) = self.generic_structs.get(base.as_str()).copied() else {
                     continue;
                 };
-                let mut map = HashMap::new();
-                for (p, a) in tpl.type_params.iter().zip(args.iter()) {
-                    map.insert(p.name.clone(), a.clone());
-                }
+                let (map, consts) = self.type_consts(&tpl.type_params, &args);
+                self.cur_consts = consts;
                 self.ctx_span = tpl.span;
                 let fields: Vec<ast::FieldDecl> = tpl
                     .fields
@@ -1421,10 +1671,8 @@ impl<'a> Mono<'a> {
                 let Some(tpl) = self.generic_enums.get(base.as_str()).copied() else {
                     continue;
                 };
-                let mut map = HashMap::new();
-                for (p, a) in tpl.type_params.iter().zip(args.iter()) {
-                    map.insert(p.name.clone(), a.clone());
-                }
+                let (map, consts) = self.type_consts(&tpl.type_params, &args);
+                self.cur_consts = consts;
                 self.ctx_span = tpl.span;
                 let variants: Vec<ast::VariantDecl> = tpl
                     .variants
@@ -1461,8 +1709,14 @@ impl<'a> Mono<'a> {
         }
     }
 
-    /// self 类型模式匹配：`impl<T> Pair<T, T>` / `impl<T> Pair<T, i64>` 对一个具体实参实例求绑定。
-    fn match_impl_pattern(tpl: &ImplDecl, args: &[Type]) -> Option<HashMap<String, Type>> {
+    /// self 类型模式匹配：`impl<T> Pair<T, T>` / `impl<T> Pair<T, i64>` / `impl<const N: usize> Buffer<N>`
+    /// 对一个具体实例（类型实参 + const 实参）求绑定；不匹配返回 None。
+    fn match_impl_pattern(
+        &mut self,
+        tpl: &ImplDecl,
+        base_tparams: &[ast::TypeParam],
+        args: &[Type],
+    ) -> Option<(HashMap<String, Type>, HashMap<String, u64>)> {
         let Type::Generic { args: pats, .. } = &tpl.self_ty else {
             return None;
         };
@@ -1470,34 +1724,85 @@ impl<'a> Mono<'a> {
             return None;
         }
         let mut map: HashMap<String, Type> = HashMap::new();
-        for (pat, actual) in pats.iter().zip(args.iter()) {
-            match pat {
-                Type::Named(n) if tpl.type_params.iter().any(|p| &p.name == n) => {
-                    if let Some(prev) = map.get(n) {
-                        if mangle_type(prev) != mangle_type(actual) {
+        let mut consts: HashMap<String, u64> = HashMap::new();
+        for ((pat, actual), btp) in pats.iter().zip(args.iter()).zip(base_tparams.iter()) {
+            if btp.is_const {
+                let actual_v = match actual {
+                    Type::Const(e) => const_int_literal(e)?,
+                    _ => return None,
+                };
+                match pat {
+                    Type::Named(n)
+                        if tpl.type_params.iter().any(|p| p.is_const && &p.name == n) =>
+                    {
+                        if let Some(prev) = consts.get(n) {
+                            if *prev != actual_v {
+                                return None;
+                            }
+                        } else {
+                            consts.insert(n.clone(), actual_v);
+                        }
+                    }
+                    Type::Const(expr) => {
+                        let v = self.eval_const_expr(expr, &consts, 0).ok()?;
+                        if v != actual_v {
                             return None;
                         }
-                    } else {
-                        map.insert(n.clone(), actual.clone());
                     }
+                    Type::Named(n) => {
+                        let v = self
+                            .eval_const_expr(&Expr::Path(n.clone(), tpl.span), &consts, 0)
+                            .ok()?;
+                        if v != actual_v {
+                            return None;
+                        }
+                    }
+                    _ => return None,
                 }
-                other => {
-                    if mangle_type(other) != mangle_type(actual) {
-                        return None;
+            } else {
+                match pat {
+                    Type::Named(n)
+                        if tpl.type_params.iter().any(|p| !p.is_const && &p.name == n) =>
+                    {
+                        if let Some(prev) = map.get(n) {
+                            if mangle_type(prev) != mangle_type(actual) {
+                                return None;
+                            }
+                        } else {
+                            map.insert(n.clone(), actual.clone());
+                        }
+                    }
+                    Type::Const(_) => return None,
+                    other => {
+                        if mangle_type(other) != mangle_type(actual) {
+                            return None;
+                        }
                     }
                 }
             }
         }
         for p in &tpl.type_params {
-            if !map.contains_key(&p.name) {
+            if p.is_const {
+                if !consts.contains_key(&p.name) {
+                    return None;
+                }
+            } else if !map.contains_key(&p.name) {
                 return None;
             }
         }
-        Some(map)
+        Some((map, consts))
     }
 
     /// GL-04b S3：为具体类型实例 `ty_base$args` 生成匹配的泛型 impl 具体版本。
     fn instantiate_impls_for(&mut self, ty_base: &str, ty_spec: &str, ty_args: &[Type]) {
+        let base_tparams: Vec<ast::TypeParam> =
+            if let Some(st) = self.generic_structs.get(ty_base).copied() {
+                st.type_params.clone()
+            } else if let Some(en) = self.generic_enums.get(ty_base).copied() {
+                en.type_params.clone()
+            } else {
+                return;
+            };
         let templates: Vec<&'a ImplDecl> = self.generic_impls.clone();
         for tpl in templates {
             let Type::Generic { name, .. } = &tpl.self_ty else {
@@ -1506,17 +1811,22 @@ impl<'a> Mono<'a> {
             if name != ty_base {
                 continue;
             }
-            let Some(map) = Self::match_impl_pattern(tpl, ty_args) else {
+            let Some((map, consts)) = self.match_impl_pattern(tpl, &base_tparams, ty_args) else {
                 continue;
             };
-            if !self.check_bounds_map(ty_base, &tpl.type_params, &map, tpl.span) {
-                continue;
+            if tpl.type_params.iter().any(|p| !p.bounds.is_empty()) {
+                if !self.check_bounds_map(ty_base, &tpl.type_params, &map, tpl.span) {
+                    continue;
+                }
             }
+            let savemap = std::mem::take(&mut self.cur_consts);
+            self.cur_consts = consts;
             let mut methods = Vec::new();
             for m in &tpl.methods {
                 let nf = self.rewrite_fn(m, &map, &m.name);
                 methods.push(nf);
             }
+            self.cur_consts = savemap;
             self.generated_impls.push(Item::Impl(ImplDecl {
                 attrs: tpl.attrs.clone(),
                 type_params: Vec::new(),

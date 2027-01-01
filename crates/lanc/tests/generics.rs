@@ -194,7 +194,7 @@ fn generic_function_negative_diagnostics() {
         err.contains("E-TYPE-MISMATCH"),
         "应为 E-TYPE-MISMATCH：{err}"
     );
-    assert!(err.contains("需要 1 个类型实参"), "诊断应说明 arity：{err}");
+    assert!(err.contains("需要 1 个泛型实参"), "诊断应说明 arity：{err}");
 
     // 2) 缺 turbofish：不得静默通过
     let text = prog(
@@ -317,7 +317,7 @@ fn generic_struct_negative_and_budget() {
         err.contains("E-TYPE-MISMATCH"),
         "应为 E-TYPE-MISMATCH：{err}"
     );
-    assert!(err.contains("需要 2 个类型实参"), "应说明 arity：{err}");
+    assert!(err.contains("需要 2 个泛型实参"), "应说明 arity：{err}");
 
     // 预算：两个不同类型实参的 Pair + 每 crate 实例上限 1 → 第 2 个触发 E-MONO-BUDGET
     let text2 = prog(
@@ -535,7 +535,7 @@ impl<T> Maybe<T> {
         err.contains("E-TYPE-MISMATCH"),
         "应为 E-TYPE-MISMATCH：{err}"
     );
-    assert!(err.contains("需要 1 个类型实参"), "应说明 arity：{err}");
+    assert!(err.contains("需要 1 个泛型实参"), "应说明 arity：{err}");
 
     // 负例：泛型 enum 变体缺 turbofish → 不得静默通过
     let neg2 = prog(

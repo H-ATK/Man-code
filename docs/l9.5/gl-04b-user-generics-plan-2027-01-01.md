@@ -100,3 +100,11 @@
 | S6 规范回填 | ✅ 本提交 | （见本提交） | 06 §3.4.5 实现状态；22 GAP-05 现状（仍 OPEN）；05 注；S0 计划状态；`ISS-20270101-01`（既有 `grammar_contract` 与 D508 瘦身漂移，交 fixer） |
 
 **未完成/后续（GL-04b 不写 closed；GAP-05 仍 OPEN）**：隐式实参推断；方法级泛型参数（现明确 `E-UNSUPPORTED`）；泛型 trait 声明（`E-UNSUPPORTED`）；用户 trait bound 求解/coherence；const 泛型 OQ-U-06（GL-04b 后立即做）；`Vec`/`Map` 级泛型容器 dogfood（依赖 trait bound/coherence）；未实例化泛型体的语义检查；LSP 泛型签名展示。**定向验证**：`cargo test -p lanc --test generics` 8/8；`cargo test -p l-frontend --test parser --test dump` 通过；`l-frontend contract` 6/6；既有 `checks::generic_types_are_rejected_explicitly_until_implemented` 已更新为 S2 语义并通过；`cargo fmt --all -- --check` 通过；`scripts/doc_budget.py` 通过。**未跑**：全量 `scripts\check.cmd`/完整 conformance/QEMU/CI 等待（按 D514 留到最终验证阶段）。
+
+## 8. OQ-U-06 const 泛型 v1（2027-01-01；GL-11a 后继项，已落地）
+
+- **范围**：`const N: usize`（仅 usize）；`struct Buffer<const N: usize> { data: [u8; N] }`、`enum Arr<const N: usize> { Data([u8; N]), Empty }`、`fn zeros<const N: usize>() [u8; N]`、`impl<const N: usize> Buffer<N>`；`N` 参与类型身份（`Buffer<4>` ≠ `Buffer<8>`；`Buffer<0>` 合法，size_of==0）；const 实参 = 整数 / 顶层 `const` 名 / 当前 `N` / `+ - * / %` 表达式；`Buffer<2 + 2>`、`zeros::<LEN>`、`sum_buf::<4>(&b)`、`Arr::<2>::Data(...)`、`size_of::<Buffer<4>>()` 通过；mangling `Buffer$k4`/`zeros$k3`；去重/预算沿用 GL-04b（4096/256/8MiB）。
+- **诊断**：非 const 实参 `Buffer<i64>`、运行时值 `Buffer<n>`、`4 / 0`、类型位置写 const `id::<4>`、arity 错、`Buffer<4>` vs `Buffer<8>` 类型身份不匹配 → `E-TYPE-MISMATCH`（带具体消息）；非 usize const 参数 `<const N: i64>` → `E-UNSUPPORTED`。
+- **测试**：`crates/lanc/tests/const_generics.rs` 3/3（正例 `Buffer<4>/<0>/<2+2>/LEN`、负例 7 类、去重/预算）；`generics` 8/8 回归通过（arity 文案随“类型+const 实参”更新）；l-frontend parser/dump/contract 通过；fmt 通过。
+- **已知限制（未做）**：const 参数仅 `usize`；const 表达式仅 `+ - * / %` 与括号（不支持比较/位运算/类型转换/函数调用）；无 const 泛型默认值；const 泛型与用户 trait bound/coherence 交互未做；无隐式 const 推断（实参必须显式）。
+- **GL-04b 已知缺口（记录待办，不写 closed；GAP-05 仍 OPEN）**：隐式泛型实参推断；方法级泛型参数（`E-UNSUPPORTED`）；泛型 trait 声明（`E-UNSUPPORTED`）；用户 trait bound 求解与 coherence；`Vec`/`Map` 级泛型容器 dogfood；未实例化泛型体的语义检查；LSP 泛型签名展示。

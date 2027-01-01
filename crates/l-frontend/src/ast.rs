@@ -68,6 +68,8 @@ pub struct UseDecl {
 pub struct TypeParam {
     pub name: String,
     pub bounds: Vec<String>,
+    /// GL-11a/OQ-U-06：`const N: usize` 值参数（与类型参数同列声明；bounds 仅类型参数用）。
+    pub is_const: bool,
     pub span: Span,
 }
 
@@ -308,6 +310,9 @@ pub enum Type {
     },
     /// `()` 是空元组
     Tuple(Vec<Type>),
+    /// GL-11a/OQ-U-06：泛型实参位置的常量表达式（`Buffer<4>`、`f::<N + 1>`）；只在泛型实参里合法，
+    /// 由 mono 按模板参数种类求值（const 参数）或报错（类型实参位置）。
+    Const(Box<Expr>),
     Error,
 }
 

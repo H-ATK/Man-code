@@ -241,6 +241,7 @@ pub(crate) fn type_str(ty: &Type) -> String {
             params.iter().map(type_str).collect::<Vec<_>>().join(", "),
             type_str(ret)
         ),
+        Type::Const(_) => "<const>".to_string(),
         Type::Error => "<错误>".to_string(),
     }
 }

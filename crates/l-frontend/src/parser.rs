@@ -355,30 +355,40 @@ impl Parser {
             if self.at(&TokenKind::Gt) || self.at_end() {
                 break;
             }
-            // OQ-U-06：const 泛型参数（`const N: usize`）在 GL-04b 之后立即做；这里先明确拒绝。
+            // OQ-U-06：const 泛型参数 `const N: usize`（v1 只支持 usize；值参与类型身份与单态化）
             if self.at(&TokenKind::Const) {
-                let span = self.span();
-                self.diags.push(
-                    Diagnostic::error(
-                        codes::UNSUPPORTED,
-                        span,
-                        "const 泛型参数（`const N: usize`）尚未实现（OQ-U-06；GL-04b 之后立即做）",
-                    )
-                    .with_help(
-                        "先使用类型参数 `<T>`；const 泛型参数在 GL-04b 类型参数框架落地后支持",
-                    ),
-                );
-                while !self.at(&TokenKind::Comma)
-                    && !self.at(&TokenKind::Gt)
-                    && !self.at(&TokenKind::Newline)
-                    && !self.at_end()
-                {
-                    self.bump();
+                let pspan = self.span();
+                self.bump(); // const
+                let pname = self.ident("const 参数名").unwrap_or_default();
+                if !self.eat(&TokenKind::Colon) {
+                    self.diags.push(Diagnostic::error(
+                        codes::EXPECTED_TOKEN,
+                        self.span(),
+                        "`const` 类型参数需要类型标注，例如 `const N: usize`",
+                    ));
                 }
-                if self.eat(&TokenKind::Comma) {
-                    continue;
+                let ty_span = self.span();
+                let ty = self.parse_type();
+                if !matches!(ty, Type::Scalar(ScalarTy::Usize)) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            ty_span,
+                            "const 泛型参数目前只支持 `usize`（OQ-U-06 v1）",
+                        )
+                        .with_help("写成 `const N: usize`；其他 const 参数类型后续切片"),
+                    );
                 }
-                break;
+                params.push(TypeParam {
+                    name: pname,
+                    bounds: Vec::new(),
+                    is_const: true,
+                    span: pspan,
+                });
+                if !self.eat(&TokenKind::Comma) {
+                    break;
+                }
+                continue;
             }
             let pspan = self.span();
             match self.ident("类型参数名") {
@@ -400,6 +410,7 @@ impl Parser {
                     params.push(TypeParam {
                         name: n,
                         bounds,
+                        is_const: false,
                         span: pspan,
                     });
                 }
@@ -1066,7 +1077,7 @@ impl Parser {
                 if self.at(&TokenKind::Gt) || self.at_end() {
                     break;
                 }
-                args.push(self.parse_type());
+                args.push(self.parse_generic_arg());
                 if self.pending_gt > 0 {
                     break;
                 }
@@ -1130,6 +1141,119 @@ impl Parser {
     // ------------------------------------------------------------------
     // 类型
     // ------------------------------------------------------------------
+
+    /// OQ-U-06：泛型实参里的常量表达式（整数 / const 名 / `N` / `+ - * / %` / 括号）。
+    fn parse_const_arg_atom(&mut self) -> Expr {
+        let start = self.span();
+        match self.peek().clone() {
+            TokenKind::Int { value, suffix } => {
+                self.bump();
+                Expr::Int {
+                    value,
+                    suffix,
+                    span: start,
+                }
+            }
+            TokenKind::Minus => {
+                self.bump();
+                let e = self.parse_const_arg_atom();
+                Expr::Unary {
+                    op: UnOp::Neg,
+                    expr: Box::new(e),
+                    span: start.merge(self.prev_span()),
+                }
+            }
+            TokenKind::LParen => {
+                self.bump();
+                let e = self.parse_const_arg_expr();
+                self.expect(&TokenKind::RParen, "`)`");
+                e
+            }
+            TokenKind::Ident(n) => {
+                self.bump();
+                Expr::Path(n, start)
+            }
+            _ => {
+                let got = self.peek().describe();
+                self.diags.push(Diagnostic::error(
+                    codes::EXPECTED_EXPR,
+                    start,
+                    format!(
+                        "const 泛型实参需要常量表达式（整数 / const 名 / `N` / 算术），却看到{got}"
+                    ),
+                ));
+                Expr::Error(start)
+            }
+        }
+    }
+
+    fn parse_const_arg_mul(&mut self) -> Expr {
+        let mut lhs = self.parse_const_arg_atom();
+        loop {
+            let op = match self.peek() {
+                TokenKind::Star => BinOp::Mul,
+                TokenKind::Slash => BinOp::Div,
+                TokenKind::Percent => BinOp::Rem,
+                _ => break,
+            };
+            let start = self.span();
+            self.bump();
+            let rhs = self.parse_const_arg_atom();
+            lhs = Expr::Binary {
+                op,
+                lhs: Box::new(lhs),
+                rhs: Box::new(rhs),
+                span: start.merge(self.prev_span()),
+            };
+        }
+        lhs
+    }
+
+    fn parse_const_arg_expr(&mut self) -> Expr {
+        let mut lhs = self.parse_const_arg_mul();
+        loop {
+            let op = match self.peek() {
+                TokenKind::Plus => BinOp::Add,
+                TokenKind::Minus => BinOp::Sub,
+                _ => break,
+            };
+            let start = self.span();
+            self.bump();
+            let rhs = self.parse_const_arg_mul();
+            lhs = Expr::Binary {
+                op,
+                lhs: Box::new(lhs),
+                rhs: Box::new(rhs),
+                span: start.merge(self.prev_span()),
+            };
+        }
+        lhs
+    }
+
+    /// OQ-U-06：泛型实参（类型或 const 表达式）。单名先记为 `Type::Named`（由 mono 按参数种类解析）；
+    /// 字面量/`-`/算术表达式 → `Type::Const`；其余走类型解析。
+    fn parse_generic_arg(&mut self) -> Type {
+        match self.peek().clone() {
+            TokenKind::Int { .. } => Type::Const(Box::new(self.parse_const_arg_expr())),
+            TokenKind::Minus => Type::Const(Box::new(self.parse_const_arg_expr())),
+            TokenKind::LParen => {
+                if matches!(self.peek_at(1), TokenKind::Int { .. } | TokenKind::Minus) {
+                    Type::Const(Box::new(self.parse_const_arg_expr()))
+                } else {
+                    self.parse_type()
+                }
+            }
+            TokenKind::Ident(_) => match self.peek_at(1) {
+                TokenKind::Plus
+                | TokenKind::Minus
+                | TokenKind::Star
+                | TokenKind::Slash
+                | TokenKind::Percent => Type::Const(Box::new(self.parse_const_arg_expr())),
+                _ => self.parse_type(),
+            },
+            _ => self.parse_type(),
+        }
+    }
 
     fn parse_type(&mut self) -> Type {
         match self.peek().clone() {
@@ -1241,7 +1365,7 @@ impl Parser {
                     let mut args = Vec::new();
                     loop {
                         self.skip_newlines();
-                        args.push(self.parse_type());
+                        args.push(self.parse_generic_arg());
                         // B2-R14：内层 `Box<Box<Q>>` 的 `>>` 拆出一个 pending `>` 属于本层闭合——
                         // 此时紧跟的 `,`（如结构体字段分隔 `b: Box<Box<Q>>, k: i64`）不是泛型实参分隔符。
                         if self.pending_gt > 0 {
@@ -2319,7 +2443,7 @@ impl Parser {
                         if self.at(&TokenKind::Gt) || self.at_end() {
                             break;
                         }
-                        type_args.push(self.parse_type());
+                        type_args.push(self.parse_generic_arg());
                         if self.pending_gt > 0 {
                             break;
                         }
@@ -2567,7 +2691,7 @@ impl Parser {
                 if self.at(&TokenKind::Gt) || self.at_end() {
                     break;
                 }
-                type_args.push(self.parse_type());
+                type_args.push(self.parse_generic_arg());
                 if self.pending_gt > 0 {
                     break;
                 }

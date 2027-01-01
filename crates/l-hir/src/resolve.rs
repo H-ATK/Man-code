@@ -476,6 +476,7 @@ fn ast_type_name(ty: &ast::Type) -> String {
         ast::Type::Fn { .. } => "函数指针".to_string(),
         ast::Type::Dyn { .. } | ast::Type::DynFn { .. } => "trait object".to_string(),
         ast::Type::Generic { name, .. } => name.clone(),
+        ast::Type::Const(_) => "const 实参".to_string(),
         ast::Type::Error => "错误类型".to_string(),
     }
 }
@@ -1729,6 +1730,17 @@ impl Resolver<'_> {
                     .with_help("`&[T]` 参数切片要等 L8 C3；数组 `[T; N]` 已可用"),
                 );
                 self.types.slice(inner)
+            }
+            ast::Type::Const(_) => {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        span,
+                        "const 实参只允许出现在泛型实参位置（`Name<...>` / `f::<...>`）",
+                    )
+                    .with_help("检查是否把整数/const 表达式写在了普通类型位置；const 泛型参数用 `const N: usize`"),
+                );
+                self.types.never()
             }
             ast::Type::Error => self.types.never(),
         }
