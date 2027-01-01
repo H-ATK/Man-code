@@ -261,7 +261,7 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 
 > 本表是**目标能力设计**，现状列才是实现状态。"真"= 规范上该目标族拥有该能力；"仅注入"= 只有显式提供分配器才为真；"std 可用"= 目标形态允许 `use std`（当前无 std crate，全部 ⛔）。UEFI 归 freestanding 家族（固件环境，无进程/线程模型），能力按固件协议单列。
 
-> **D94 兼容目标不改变本表**：32/64 位冷门/DIY 架构的 AOT 兼容（MIR→C/LLVM/胖包）是 1.0 兼容批次（19 §4.17），需目标 profile/BSP/证据；未实现/未验证不计入支持。8/16 位仍非目标。**A6/D500：D94 不阻塞 Gate-L/Gate-E；排在 Gate-E 后，与四驱动库/Pure 并行，BOMB-01 前完成**。
+> **D94 兼容目标不改变本表**：32/64 位冷门/DIY 架构的 AOT 兼容（MIR→C/LLVM/胖包）是 1.0 兼容批次（19 §4.17），需目标 profile/BSP/证据；未实现/未验证不计入支持。8/16 位仍非目标。**A6/D500：D94 不阻塞 Gate-L/Gate-E；排在 Gate-E 后，与四驱动库/嵌入式通用内核并行（Pure 最后且搁置，D503），BOMB-01 前完成**。
 
 ### 5.3 allocator 失败策略表
 
@@ -275,7 +275,7 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 
 ### 5.4 多架构目标 profile 与目标解析（D94；规划，未实现）
 
-> 决策见 19 §4.17 D94、D500（A6）；12 §12.4.4-C、14 §3.8.6。**规划；不改变当前平台矩阵/现状**。范围仅 32/64 位；8/16 位不做；**D94 不阻塞 Gate-L/Gate-E，Gate-E 后与四驱动库/Pure 并行，BOMB-01 前完成**。
+> 决策见 19 §4.17 D94、D500（A6）；12 §12.4.4-C、14 §3.8.6。**规划；不改变当前平台矩阵/现状**。范围仅 32/64 位；8/16 位不做；**D94 不阻塞 Gate-L/Gate-E，Gate-E 后与四驱动库/嵌入式通用内核并行（Pure 最后且搁置，D503），BOMB-01 前完成**。
 
 **目标 profile 字段（语义）**：
 
@@ -314,13 +314,13 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 
 | 平台层 | 组成 | 阶段/边界 |
 |---|---|---|
-| **PC/桌面** | Pure 内核/驱动宿主/FS/合成器/系统 UI/AppReg/进程/用户/桌面；Man-App/应用 UI；Windows 旧应用 W0/W1 桥接（非 TCB/可选）；GPU/W2 按 D103 纳入 1.0（阶段后置） | Gate-S/P1–P5；不新增语言特性；不替代 Windows 内核/反作弊 |
-| **嵌入式** | Man System/no_std + BSP/板卡 profile/驱动/嵌入式 UI/probe/烧录/真机；D94 目标/AOT + D95 烧录 | post-Gate-E 非阻塞；仅 32/64；8/16 非目标；不承诺所有板卡/无线 |
+| **PC/桌面** | Pure 内核/驱动宿主/FS/合成器/系统 UI/AppReg/进程/用户/桌面；Man-App/应用 UI；Windows 旧应用 W0/W1 桥接（非 TCB/可选）；GPU/W2 按 D103 纳入 1.0（阶段后置） | Gate-S/P1–P5；不新增语言特性；不替代 Windows 内核/反作弊；**D503：Pure 最后阶段、当前搁置（非当前主环）；Man-App 当前搁置（范围保留、不删除；许可待定）** |
+| **嵌入式** | Man System/no_std + BSP/板卡 profile/驱动/嵌入式 UI/probe/烧录/真机；**嵌入式通用内核 K0–K3（D501/D503；独立小内核、复用 `Man-driver-common/embedded`/PlatformSpec/C ABI/可选嵌入式 UI；MITNC-1.0 可商用+公开源码；不写实现）**；D94 目标/AOT + D95 烧录 | post-Gate-E 非阻塞；**四驱动库后 → 内核 K0–K3 → Pure 前**；仅 32/64；8/16 非目标；不承诺所有板卡/无线 |
 
 
 - **公共核心**：一套 Man System（Gate-L）+ C ABI/FFI + Cap/域/UserPtr + 并发/异步/线程/TLS + host std/allocator + 诊断/工具链 + 目标 profile/AOT；不在 core 写平台特判。
 - **四要求**：无 GC/隐藏分配/运行时；安全默认/不静默错值；语言核心/27 关键字不膨胀；平台 API 放独立 SDK/驱动/BSP/`compat/`；不承诺“一份代码/一个二进制通吃所有平台”。
-- **顺序**：Gate-L → Gate-E → Gate-S；嵌入式 post-Gate-E；**D94 不阻塞 Gate-L/Gate-E，排在 Gate-E 后，与四驱动库/Pure 并行，BOMB-01 前完成（A6/D500）**；**D95 可选 post-Gate-E，不计入 Gate-E 首期/DM-EMB 核心验收**；不改 D72/D90/ED-53/ED-55；不新开 Gate。**服务器线路已删除（D108）**。
+- **顺序（D503）**：**语言（Gate-L）→ 编辑器（Gate-E）→ 四驱动库 → 嵌入式通用内核（K0–K3）→ Pure（最后阶段、Gate-S、当前搁置、非当前主环）**；**Man-App 当前搁置（范围保留、不删除；许可随恢复再定）**；**BOMB-01 在 Pure 后**；不新增 Gate；**D94 不阻塞 Gate-L/Gate-E，排在 Gate-E 后，与四驱动库/嵌入式通用内核并行（Pure 最后且搁置，D503），BOMB-01 前完成（A6/D500）**；**D95 可选 post-Gate-E，不计入 Gate-E 首期/DM-EMB 核心验收**；不改 D72/D90/ED-53/ED-55。**服务器线路已删除（D108）**。
 - **不做**：8/16、XT/AT/8086、Windows 内核驱动/反作弊、平台 API 塞 core、语言方言/领域关键字、所有 DIY/板卡承诺；**服务器产品线/完整栈/服务器 profile（D108 删除）**。
 - 详见 19 D96/D108、17 §3.2.19/§5.4、22 GAP-27（已删除）、GAP-16/D94/D95、Pure 设计文档与 D95 编辑器文档。
 
@@ -358,7 +358,7 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 8. 服务器 API 已删除（D108）；network/tls 仅作 host/Pure 最小系统能力，嵌入/驱动/无能力目标 → 拒绝；不得新增第六模式；
 9. C/asm/unsafe 绕过被禁子系统 → 包/链接/审计拒绝（允许模式内的显式出口除外）。
 
-**阶段/归属**：GL-08/PlatformSpec + GAP-20；GAP-16/D94 profile；GAP-22/GL-04e 包元数据；编辑器 26.10/26.7.3；**D94 不阻塞 Gate-L/Gate-E，Gate-E 后与四驱动库/Pure 并行，BOMB-01 前完成（A6/D500）**；**D95 可选 post-Gate-E（不计入 Gate-E 首期/DM-EMB 核心验收）**；D97 设计/验收，**不是 Gate-L must、不新开 Gate**；未实现，不宣称当前已保证。**首期编辑器范围按 D326/D497/D500（EMB/DRV/LIB+项目中心；ISO/APP 设计保留、首期不展示入口；非统一页面；Gate-E 两级验收）**；**A5/D500：GAP-21/22 为 Gate-E 入口硬条件（语言阶段关闭、无通用 waiver）；GAP-11 仅 E0–E1 限时 waiver、E2 前必须关闭**。
+**阶段/归属**：GL-08/PlatformSpec + GAP-20；GAP-16/D94 profile；GAP-22/GL-04e 包元数据；编辑器 26.10/26.7.3；**D94 不阻塞 Gate-L/Gate-E，Gate-E 后与四驱动库/嵌入式通用内核并行（Pure 最后且搁置，D503），BOMB-01 前完成（A6/D500）**；**D95 可选 post-Gate-E（不计入 Gate-E 首期/DM-EMB 核心验收）**；D97 设计/验收，**不是 Gate-L must、不新开 Gate**；未实现，不宣称当前已保证。**首期编辑器范围按 D326/D497/D500（EMB/DRV/LIB+项目中心；ISO/APP 设计保留、首期不展示入口；非统一页面；Gate-E 两级验收）**；**A5/D500：GAP-21/22 为 Gate-E 入口硬条件（语言阶段关闭、无通用 waiver）；GAP-11 仅 E0–E1 限时 waiver、E2 前必须关闭**。
 
 ### 5.7 库包 `.manpkg` 的验证/目标/模式契约（D98/D99；规划）
 
