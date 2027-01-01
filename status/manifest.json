@@ -1,10 +1,10 @@
 {
-  "updated_at": "2027-01-01T14:34:02+08:00",
+  "updated_at": "2027-01-01T14:35:46+08:00",
   "stage": "D518（用户“直接开”）：D398 按推荐边界定案；启动外部试用准备（manual-writer B7）、独立预审（auditor）、运行态无遥测观察（verify-runtime）；core-2 位域 S3/S4 WIP；dap-debug 全局 DWARF DIE 6d2ac69a4；清单优先/无中期全量门/性能/探针；Gate-L NOT_PASSED；不称 clean。",
   "tests": 2917,
   "commit": "latest manual B7 1dd94f18f；core-2 S3/S4 7919f8d69；dap 6d2ac69a4；D518 文档见 git log",
   "miscompile_probes": 991,
-  "state": "▶ D518 清单优先并行（B39 停于 R10/40）；core-2 位域 S3/S4 `7919f8d69` 已推（S5/S6 WIP）；dap-debug 全局 DWARF DIE `6d2ac69a4`（DAP Globals 继续）；manual-writer B7 外部试用准备 `1dd94f18f` 完成、B8 同步位域文档；auditor/verify-runtime 运行中；D398 定案；COMMON-01-4 ⬜；不称 clean",
+  "state": "▶ D519 语言设计未完不搞试用（B39 停于 R10/40）；core-2 位域 S5 `b06e31aaa` 已推（S6 文档回填）；ISS-07 P1 交 fixer 独立复核；dap-debug DAP Globals；manual-writer B8；auditor/verify-runtime 有界进行；B7 试用材料仅草稿；不称 clean",
   "evidence_counts": "B39-R10 aligned; totals 131/2921/6/2915/2917 (131 bins); snapshot docs/l9.5/evidence-counts.json",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
@@ -68,7 +68,7 @@
     "owner": "b29-takeover",
     "scope": "D514/D515: compiler core writer for GL-04b (S1 committed af11c4165, continue S2-S6); sole core writer; other lanes docs/DAP/new files; no paid; no clean; D91 final gate restored only at final verification"
   },
-  "pending_user": "公开邀请/反馈处理/隐私与安全渠道（外部试用）；外部人工审计/真实外部试用反馈（COMMON-01-4）；白帽启动/Pure 范围/任何 waiver/范围变更；发布与二进制 alpha 需用户明确批准；Pure 非商用许可正式文本（Pure 恢复前）；D398 已定案（19 D518）",
+  "pending_user": "外部人工审计；外部试用后置到语言设计清单全部写完（D519；需用户确认）；白帽启动/Pure 范围/任何 waiver；发布/alpha 需用户明确批准；Pure 非商用许可正式文本（Pure 恢复前）；D398 已定案（D518）",
   "repo_visibility": {
     "public": [
       "Man-code",
@@ -199,7 +199,7 @@
   "team": {
     "core-2": "running: OQ-U-05 bitfields S3/S4 (S1 516ed13f8, S2 d26385267 pushed)",
     "dap-debug": "running: DAP Globals display slice (after emit-only 6d2ac69a4); ISS-05/06 OPEN",
-    "manual-writer": "running: B7 external trial kit + .github issue form (docs/.github only)",
+    "manual-writer": "running: B8 GL-05 bitfields S2-S4 doc sync (B7 trial kit draft only per D519)",
     "auditor": "running: independent pre-audit (not external human audit); docs/l9.5/independent-preaudit-2027-01-01.md",
     "verify-runtime": "running: bounded runtime network/no-telemetry observation; docs/l9.5/common-01-runtime-network-observation-2027-01-01.md",
     "std-host": "inactive: std runtime slices 1-4 complete (55/55); waits ISS-02 integration",
@@ -237,7 +237,7 @@
     "item4_real_use": "NOT MET (no external users/market evidence; internal dogfood not counted); needs user arrangement",
     "item5_honest_status": "entry docs honest; old pointer/community files missing; external audit pending",
     "status": "NOT CLOSED; all 5 items unsigned; COMMON-01-4 unmet; no clean/release",
-    "pending_user": "public invitation/feedback handling/privacy/security channel decision; external trial participants/feedback + external human audit; runtime observation (verify-runtime running); final verification rerun; D398 decided per D518"
+    "pending_user": "external trial deferred (D519; after language design list complete + user confirmation); external human audit; final verification rerun; runtime observation (verify-runtime running); D398 decided per D518"
   },
   "d518": {
     "date": "2027-01-01",
@@ -248,5 +248,12 @@
     "runtime_observation": "verify-runtime bounded runtime network/no-telemetry observation; not full gate/perf/CI; result is observation only, not complete proof",
     "boundary": "D514 full-list-first verification/perf/optimization/independent audit/Gate closure still deferred; D518 is pre-start/evidence prep; no COMMON-01/GL-01/GL-10/Gate closure; no clean; no paid",
     "public_invite": "pending Lead/user decision (no public post made)"
-  }
+  },
+  "d519": {
+    "date": "2027-01-01",
+    "user": "整个语言设计全部写完再搞试用",
+    "decision": "external trial deferred until entire language design checklist (Gate-L) is fully written and user confirms; B7 trial kit + trial-feedback.yml kept as draft only; no public posting/invites/external user evidence; COMMON-01-4 remains NOT MET; COMMON-01 not closed",
+    "continuing": "manual-writer B8 GL-05 bitfields S2-S4 doc sync; auditor independent pre-audit and verify-runtime bounded runtime observation are NOT trial and continue; D518 D398 decision unchanged; D514 full-list-first validation unchanged"
+  },
+  "trial_status": "DEFERRED_BY_D519 (until entire language design checklist complete + user confirmation); B7 material draft only; no public invitation"
 }

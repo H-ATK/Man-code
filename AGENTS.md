@@ -81,4 +81,4 @@
 - 体量：AGENTS≤14KB、HANDOFF≤8KB、manifest≤30KB；长内容只写报告/19/archive；入口文件保持精简。
 - **防膨胀（D509，自动）**：入口只放当前状态+指针；逐轮细节只进轮报告/台账；17/Gate 留最近 20 条 bullet、21 留最近 10 节、KP 留 P-01..P-24 摘要+最近 10 条 P；超窗自动归档 `docs/l9.5/archive/round-logs/`（`python scripts/trim_docs.py`，幂等）；提交前必须 `python scripts/doc_budget.py` 通过（`--all` 查全仓；超硬上限禁止提交）；硬上限/窗口见 `docs/l9.5/doc-growth-policy.md`；归档是证据不删；不再依赖人工周期清理。
 - **省 token**：默认最小读集；17/19/21/KNOWN_PITFALLS/Gate/archive 不整读；历史归档 `docs/l9.5/archive/token-slim-2027-01-01/`；备份 `Man大文件\token-slim-2027-01-01\`。
-- 待用户决定：外部人工审计/真实外部试用反馈；白帽启动/Pure 范围/任何 waiver/范围变更；发布与二进制 alpha 需明确批准；Pure 非商用许可文本（恢复前定稿）；D398 已按用户“直接开”定案（19 D518）。
+- 待用户决定：外部人工审计；试用后置到语言设计清单全部写完（D519）；白帽启动/Pure 范围/任何 waiver；发布/alpha 需明确批准；Pure 非商用文本（恢复前定稿）；D398 定案（D518）。
