@@ -443,7 +443,7 @@
     "hold_repos": "Man应用ui库/pure系统ui库/embedded系统ui库/驱动核心库/通用驱动库/iso驱动库/embedded驱动库 untouched (HOLD)",
     "exception": "not authorized; requires explicit user override recorded as new D"
   },
-  "design_docs_audit": "COMPLETE: 4 reports + fixes; D500 approved; residuals: Pure/driver P1 + editor 07/08/17/18 detail + U-5 visual QA; see 19 D498/D500",
+  "design_docs_audit": "COMPLETE+APPLIED: D500/D501 docs across language/editor/UI/driver/Pure; residuals in 19 D502; D501 open questions",
   "d500": "User 11:32 approved: two-level Gate-E (editor core/center + EMB/DRV/LIB page-level; DM-EMB/DM-DRV full later; ISO/APP hidden first phase; D95 optional); mode-less document page (generic edit/diag/locator only); GE-04 = library dogfood (R3/QEMU/panic to ISO revival); locator defaults (right side, 12px, gap2, min4/max64, orange #D97706/#FBBF24, hover clamp, close window on tab switch, Wayland fallback); GAP-21/22 Gate-E entry, GAP-11 time-boxed waiver E0-E1; D94 post-Gate-E parallel. Pure U-01/U-02 open.",
   "d501": "User 11:32: after language+editor+driver libraries, build an open-source embedded general-purpose kernel as adoption wedge; direction only, no implementation, no Gate/1.0 change; order vs Pure, 1.0/BOMB scope, license, targets, repo/name pending.",
   "embedded_kernel": {
@@ -452,5 +452,6 @@
     "goal": "open-source embedded general-purpose kernel after language + editor + driver libs, as adoption wedge for embedded community",
     "suggested_scope": "independent small RTOS-like kernel; reuse Man-driver-common/embedded, PlatformSpec, C ABI, optional embedded UI; QEMU + one Cortex-M/RISC-V board; scheduler/ISR/sync/time/static memory/determinism; no full POSIX/Linux/network/FS/desktop",
     "open_questions": "order vs Pure/Gate-S; 1.0/BOMB scope or separate track/gate; license (MITNC-1.0 vs OSI MIT/Apache-2.0); targets/scope; repo/name"
-  }
+  },
+  "d502": "D500 applied docs: main 83431458c, editor 84a3db5, UI 96bb0a8, pure 32bbdcf, drivers 65576db/e3a7e54/892d3c1/51b67d3; D501 direction draft added. Residual: Pure GS-M4 R2/QEMU vs ISO-revival timing; editor 17/18/23 detail; D501 open questions. b29 R31 testing; no clean."
 }
