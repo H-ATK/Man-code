@@ -1457,9 +1457,9 @@ fn arm(t: i64) i64 {
         "E-USE-AFTER-MOVE",
         "已 move/drop",
     );
-    // 负例 4（B11-R2 起）：下标字段 `drop(a[0].s)` → E-DROP-REF（Rust E0508；临时字段/整体已允许，
-    // 见 drop_frontend::drop_temporary_owned_values_b11r2）。
-    check_err(
+    // 2027-01-01 GL-04a：自有数组字面量下标元素字段 `drop(a[0].s)` 现已允许（原负例转正；见
+    // drop_frontend::drop_array_elements_b13r14）；剩余字段 `a[0].t`/`a[0].n` 由作用域末正常析构。
+    run_ok(
         &home,
         "field2",
         "drop_index_field.man",
@@ -1472,10 +1472,9 @@ fn arm(t: i64) i64 {
 "#],
             r#"    let a: [P; 1] = [P(string_from("aa"), string_from("bb"), 1i64)]
     drop(a[0].s)
+    if a[0].n != 1i64 { return 1i64 }
     return 0i64"#,
         ),
-        "E-DROP-REF",
-        "必须是直接局部变量",
     );
     // 边界：Box 字段路径（`p.b.s`）不做字段级 flag（Box 整棵 Drop 会与移出字段重复析构）——保持旧行为：
     // 条件移出仍可能泄漏（c=false），但**不双 free**；两路 run 均 0。

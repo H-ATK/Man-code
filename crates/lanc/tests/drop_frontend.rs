@@ -189,14 +189,14 @@ fn main() i64 {
 /// B10-R6（P46/B10 第六轮；**GL-04a Drop 全语义——字段级显式析构**；core-first，非 FP-only）：
 /// `drop(p.s)`（自有 Struct/Tuple 字段；含嵌套 `o.p.s`、Vec/枚举字段）——R7 起 E-DROP-REF「必须是直接局部变量
 ///（v1 不支持临时/字段）」；B10-R6 接受：lowering 已支持字段 place（`mark_place_moved` + `Drop{place}`；作用域末
-/// 仅析构剩余字段，R14/R25 部分移动机制）；仍拒临时（`drop(P(..).s)`）、下标（`drop(a[0].s)`；Rust E0508）、
+/// 仅析构剩余字段，R14/R25 部分移动机制）；仍拒经引用字段（`drop(r.s)`；Rust E0507）；2027-01-01 起自有数组元素字段
 /// 经引用/Box 字段（`drop(r.s)`；Rust E0507）、Copy 字段（E-DROP-COPY）。
 /// - **允（Rust 允；运行值断言）**：D1 `drop(p.s); p.k` → 1；E8 嵌套 `drop(o.p.s); o.z` → 2；E9 条件
 ///   `if c { drop(p.s) } return p.k` → 7；Vec 字段 `drop(v.v); v.k` → 7。
 /// - **拒（Rust 拒/既有规则）**：D2 `drop(p.s); drop(p)`（Rust E0382 部分移出；Man E-USE-AFTER-MOVE）；
 ///   D3 `drop(p.s); string_len(p.s)`（E-USE-AFTER-MOVE）；E1 重复 drop 字段（E-DOUBLE-DROP）；
 ///   E2/E3 借字段/借整根后 drop 字段（E-BORROW-CONFLICT）；E4 Copy 字段（E-DROP-COPY）；
-///   E5 `drop(r.s)`（经 &mut；E-DROP-REF）；E6 `drop(a[0].s)`（E-DROP-REF）；**E7 临时字段：B11-R2 起允许**（Rust 允）。
+///   E5 `drop(r.s)`（经 &mut；E-DROP-REF）；**E6 `drop(a[0].s)`：2027-01-01 起允许**（转正）；**E7 临时字段：B11-R2 起允许**（Rust 允）。
 /// - 不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
 #[test]
 fn drop_owned_field_moves_out_b10r6() {
@@ -289,10 +289,14 @@ fn drop_owned_field_moves_out_b10r6() {
         &format!("{st}fn main() i64 {{\n    let mut p: P = P(string_from(\"ab\"), 1i64)\n    let r: &mut P = &mut p\n    drop(r.s)\n    return 0i64\n}}\n"),
         "E-DROP-REF",
     );
-    rej(
-        "e6_index_field",
-        &format!("{st}fn main() i64 {{\n    let a: [P; 2] = [P(string_from(\"a\"), 1i64), P(string_from(\"b\"), 2i64)]\n    drop(a[0].s)\n    return 0i64\n}}\n"),
-        "E-DROP-REF",
+    // 2027-01-01 GL-04a：`drop(a[0].s)` 自有数组元素字段已允许（原 E6 负例转正；见 `drop_array_elements_b13r14`）。
+    assert_eq!(
+        run_exit(
+            "e6_index_field",
+            &format!("{st}fn main() i64 {{\n    let a: [P; 2] = [P(string_from(\"a\"), 1i64), P(string_from(\"b\"), 2i64)]\n    drop(a[0].s)\n    if a[0].k != 1i64 || string_len(a[1].s) != 1usize {{ return 1i64 }}\n    return 0i64\n}}\n")
+        ),
+        0,
+        "E6：drop(a[0].s) 自有数组元素字段（2027-01-01 起允许）"
     );
     // B11-R2（GL-04a）：临时字段现允许（Rust 允；B10-R6 时保守拒）→ 运行值 0。
     assert_eq!(
@@ -314,7 +318,7 @@ fn drop_owned_field_moves_out_b10r6() {
 /// `is_drop_place` 允许临时自有聚合（Call/Tuple/ArrayLit/Repeat/Variant）及其字段（lowering 已
 /// `lower_place` 物化临时 + `Drop{temp}`；作用域末只析构剩余字段）。
 /// - **允 + 运行值**：T1 `drop(P(..).s)`→1；T2 `drop(O(..).p.s)`→2；T3 `drop(P(..))`→3；`drop(string_from(..))`→0。
-/// - **仍拒（Rust E0508/E0507）**：`drop(a[0].s)`（下标；E-DROP-REF）；`drop(r.s)`（经 &mut；E-DROP-REF）；
+/// - **仍拒（Rust E0507 等）**：`drop(r.s)`（经 &mut；E-DROP-REF）；**`drop(a[0].s)`：2027-01-01 起自有数组字面量下标元素字段允许**（见 `drop_array_elements_b13r14`）；
 ///   `drop(p.b.s)` 经 Box 字段：**B11-R3 起允许**（Rust 允）；`drop(p.s); drop(p)`（E-USE-AFTER-MOVE）。
 ///
 /// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B11 非 B10/B9；不预判 v57。
@@ -351,8 +355,12 @@ fn drop_temporary_owned_values_b11r2() {
         0,
         "T4：drop(string_from(..)) 临时 String"
     );
-    // 仍拒：下标字段、经 &mut 字段、Box 字段（Rust E0508/E0507）
-    rej("idx_field", &format!("{st}fn main() i64 {{\n    let a: [P; 1] = [P(string_from(\"a\"), 1i64)]\n    drop(a[0].s)\n    return 0i64\n}}\n"), "E-DROP-REF");
+    // 2027-01-01 GL-04a：自有数组元素字段 `drop(a[0].s)` 已允许（见 `drop_array_elements_b13r14`）；仍拒经 &mut 字段。
+    assert_eq!(
+        run_exit("idx_field", &format!("{st}fn main() i64 {{\n    let a: [P; 1] = [P(string_from(\"a\"), 1i64)]\n    drop(a[0].s)\n    if a[0].k != 1i64 {{ return 1i64 }}\n    return 0i64\n}}\n")),
+        0,
+        "idx_field：drop(a[0].s) 自有数组元素字段（2027-01-01 起允许）"
+    );
     rej("ref_field", &format!("{st}fn main() i64 {{\n    let mut p: P = P(string_from(\"a\"), 1i64)\n    let r: &mut P = &mut p\n    drop(r.s)\n    return 0i64\n}}\n"), "E-DROP-REF");
     // B11-R3（R71）起经 Box 字段 `drop(p.b.s)` 允许（Rust 允；见 drop_box_field_b11r3）。
     assert_eq!(run_exit("box_field", &format!("{st}struct B {{\n    b: Box<P>,\n    k: i64\n}}\nfn main() i64 {{\n    let p: B = B(box_new(P(string_from(\"a\"), 1i64)), 2i64)\n    drop(p.b.s)\n    return p.k\n}}\n")), 2, "B11-R3：drop(p.b.s) 经 Box 字段应允（p.k=2）");
@@ -446,4 +454,106 @@ fn drop_box_deref_b11r4() {
     rej("d4_mut_ref", &format!("{st}fn main() i64 {{\n    let mut q: Q = Q(string_from(\"aa\"), 1i64)\n    let r: &mut Q = &mut q\n    drop(*r)\n    return 0i64\n}}\n"), "E-DROP-REF");
     rej("d5_shared_box_ref", &format!("{st}fn main() i64 {{\n    let b: Box<Q> = box_new(Q(string_from(\"aa\"), 3i64))\n    let rb: &Box<Q> = &b\n    drop(*rb)\n    return 0i64\n}}\n"), "E-DROP-REF");
     rej("d6_use_after_drop", &format!("{st}fn main() i64 {{\n    let b: Box<Q> = box_new(Q(string_from(\"aa\"), 3i64))\n    drop(*b)\n    return b.n\n}}\n"), "E-USE-AFTER-MOVE");
+}
+
+/// 2027-01-01 GL-04a：**自有数组元素 drop**（仅整数/带后缀字面量下标）——`drop(a[0])`/`drop(a[1usize])`/
+/// 嵌套 `drop(a[0][1])`/字段 `drop(a[0].s)`/Box 字段内数组 `drop(b.a[0])`；元素级 moved 跟踪（再用 →
+/// `E-USE-AFTER-MOVE`、重复 → `E-DOUBLE-DROP`）；剩余元素与作用域末析构正确、`drop(a[1]); a[1] = new` 后
+/// 重初始化可再析构（`--run` exit 0）。负例：动态下标/`const` 名下标（整数组保守 move）、切片、临时聚合
+/// 数组元素、指针解引用 → `E-DROP-REF`；Copy 元素仍 `E-DROP-COPY`。
+#[test]
+fn drop_array_elements_b13r14() {
+    let hdr = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
+    let run_exit = |name: &str, src: &str| -> i32 {
+        let p = source(&format!("b13r14-{name}.man"), &format!("{hdr}{src}"));
+        let out = Command::new(lanc())
+            .args(["--run", p.to_str().expect("utf8")])
+            .output()
+            .expect("跑 lanc --run");
+        assert!(
+            out.stderr.is_empty(),
+            "[{name}] --run 有 stderr：{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        out.status.code().unwrap_or(-1)
+    };
+    let rej = |name: &str, src: &str, needle: &str| {
+        let (ok, err) = check(&format!("{hdr}{src}"));
+        assert!(!ok, "[{name}] 应被拒绝：{err}");
+        assert!(err.contains(needle), "[{name}] 应含 {needle}：{err}");
+    };
+    let st = "struct H {\n    s: String,\n    n: i64\n}\n";
+    // a1：`drop(a[0])`；剩余 a[1] 正常可读
+    assert_eq!(
+        run_exit("a1", &format!("{st}fn main() i64 {{\n    let a: [String; 2] = [string_from(\"a\"), string_from(\"b\")]\n    drop(a[0])\n    if string_len(a[1]) != 1usize {{ return 1i64 }}\n    return 0i64\n}}\n")),
+        0, "a1 drop(a[0])"
+    );
+    // a2：`drop(a[1])` 后 `a[1] = new` 重初始化，作用域末再析构
+    assert_eq!(
+        run_exit("a2", &format!("{st}fn main() i64 {{\n    let mut a: [String; 2] = [string_from(\"a\"), string_from(\"b\")]\n    drop(a[1])\n    a[1] = string_from(\"cc\")\n    if string_len(a[1]) != 2usize {{ return 1i64 }}\n    if string_len(a[0]) != 1usize {{ return 2i64 }}\n    return 0i64\n}}\n")),
+        0, "a2 drop + 重初始化"
+    );
+    // a3：嵌套数组 `drop(a[0][1])`；a[0][0]/a[1][1] 仍可读
+    assert_eq!(
+        run_exit("a3", &format!("{st}fn main() i64 {{\n    let a: [[String; 2]; 2] = [[string_from(\"a\"), string_from(\"b\")], [string_from(\"c\"), string_from(\"d\")]]\n    drop(a[0][1])\n    if string_len(a[0][0]) != 1usize || string_len(a[1][1]) != 1usize {{ return 1i64 }}\n    return 0i64\n}}\n")),
+        0, "a3 嵌套数组元素"
+    );
+    // a4：数组元素字段 `drop(a[0].s)`；a[0].n / a[1].s 仍可读
+    assert_eq!(
+        run_exit("a4", &format!("{st}fn main() i64 {{\n    let a: [H; 2] = [H(string_from(\"a\"), 1i64), H(string_from(\"b\"), 2i64)]\n    drop(a[0].s)\n    if a[0].n != 1i64 || string_len(a[1].s) != 1usize {{ return 1i64 }}\n    return 0i64\n}}\n")),
+        0, "a4 drop(a[0].s)"
+    );
+    // a5：Box 字段内数组元素 `drop(b.a[0])`
+    assert_eq!(
+        run_exit("a5", "struct W {\n    a: [String; 2],\n    n: i64\n}\nfn main() i64 {\n    let b: Box<W> = box_new(W([string_from(\"a\"), string_from(\"b\")], 3i64))\n    drop(b.a[0])\n    if b.n != 3i64 || string_len(b.a[1]) != 1usize { return 1i64 }\n    return 0i64\n}\n"),
+        0, "a5 Box 字段数组元素"
+    );
+    // a6：带后缀字面量下标 `drop(a[1usize])`
+    assert_eq!(
+        run_exit("a6", &format!("{st}fn main() i64 {{\n    let a: [String; 2] = [string_from(\"a\"), string_from(\"b\")]\n    drop(a[1usize])\n    if string_len(a[0]) != 1usize {{ return 1i64 }}\n    return 0i64\n}}\n")),
+        0, "a6 后缀字面量下标"
+    );
+    // 负例：元素再用/重复 drop
+    rej(
+        "a_use",
+        &format!("{st}fn main() i64 {{\n    let a: [String; 2] = [string_from(\"a\"), string_from(\"b\")]\n    drop(a[0])\n    let n = string_len(a[0])\n    return 0i64\n}}\n"),
+        "E-USE-AFTER-MOVE",
+    );
+    rej(
+        "a_dup",
+        &format!("{st}fn main() i64 {{\n    let a: [String; 2] = [string_from(\"a\"), string_from(\"b\")]\n    drop(a[0])\n    drop(a[0])\n    return 0i64\n}}\n"),
+        "E-DOUBLE-DROP",
+    );
+    // 动态下标 / const 名下标（整数组保守 move）/ 临时聚合数组元素 / 切片 / 指针解引用 → E-DROP-REF
+    rej(
+        "a_dyn",
+        &format!("{st}fn main() i64 {{\n    let i: usize = 1usize\n    let a: [String; 2] = [string_from(\"a\"), string_from(\"b\")]\n    drop(a[i])\n    return 0i64\n}}\n"),
+        "E-DROP-REF",
+    );
+    rej(
+        "a_const_name",
+        &format!("const I: usize = 1\n{st}fn main() i64 {{\n    let a: [String; 2] = [string_from(\"a\"), string_from(\"b\")]\n    drop(a[I])\n    return 0i64\n}}\n"),
+        "E-DROP-REF",
+    );
+    rej(
+        "a_temp",
+        &format!("struct S {{ a: [String; 2] }}\n{st}fn mk() S {{ return S([string_from(\"a\"), string_from(\"b\")]) }}\nfn main() i64 {{\n    drop(mk().a[0])\n    return 0i64\n}}\n"),
+        "E-DROP-REF",
+    );
+    rej(
+        "a_slice",
+        &format!("{st}fn main() i64 {{\n    let a: [String; 2] = [string_from(\"a\"), string_from(\"b\")]\n    let s: &[String] = &a\n    drop(s[0])\n    return 0i64\n}}\n"),
+        "E-DROP-REF",
+    );
+    rej(
+        "a_ptr",
+        &format!("{st}fn main() i64 {{\n    let a: [String; 2] = [string_from(\"a\"), string_from(\"b\")]\n    let p: *const [String; 2] = (&a) as *const [String; 2]\n    drop((*p)[0])\n    return 0i64\n}}\n"),
+        "E-DROP-REF",
+    );
+    // Copy/纯数据元素仍 E-DROP-COPY
+    rej(
+        "a_copy",
+        "fn main() i64 {\n    let a: [i64; 2] = [1i64, 2i64]\n    drop(a[0])\n    return 0i64\n}\n",
+        "E-DROP-COPY",
+    );
 }

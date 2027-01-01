@@ -1147,9 +1147,23 @@ impl Checker<'_> {
     /// `expr.ty = ty`。嵌套表达式（`(p + i) + j`）的内层因此拿不到注解，
     /// 降级阶段会直接失败（见测试 I-16）。包装层负责补齐这一写回。
     /// B10-R6（GL-04a）：drop 实参可为「直接局部」或「自有聚合（Struct/Tuple）的字段链」（非经引用/Box/下标/解引用/临时）。
+    /// 2027-01-01 GL-04a：自有地点路径——局部 / 自有聚合字段 / 数组元素链（不含临时聚合、解引用、经引用）。
+    /// 用于 `drop(a[0])` 的基：仅 `a`/`p.a`/`b.a`/`a[0]` 这类自有地点，临时值数组 `mk().a[0]` 仍拒。
+    fn is_owned_place_path(&self, e: &HirExpr) -> bool {
+        match &e.kind {
+            HirExprKind::Local(_) => true,
+            HirExprKind::Field { base, .. } | HirExprKind::Index { base, .. } => {
+                self.is_owned_place_path(base)
+            }
+            _ => false,
+        }
+    }
+
     fn is_drop_place(&self, e: &HirExpr) -> bool {
         // B11-R2（R70；GL-04a）：临时自有聚合值/其字段可 `drop`（Rust 允：`drop(P(..).s)`、`drop(P(..))`、
-        // `drop(string_from(..))`）；仍拒下标（`drop(a[0].s)`，Rust E0508）、解引用/经引用/经 Box 字段（E0507）。
+        // `drop(string_from(..))`）；B11-R3 起经 Box 字段（`drop(b.s)`/`drop(p.b.s)`）允许；2027-01-01 起自有数组
+        // 字面量下标元素（`drop(a[0])`/`drop(a[0].s)`/嵌套）允许；仍拒解引用非 Box（`drop(*r)`；E0507）、经引用字段
+        // （`drop(r.s)`；E0507）、Vec/切片/动态或 const 名下标/临时聚合数组元素。
         if matches!(
             e.kind,
             HirExprKind::Call { .. }
@@ -1199,6 +1213,17 @@ impl Checker<'_> {
                 expr.ty
                     .is_some_and(|t| matches!(self.types.data(t), l_types::TyData::Box(_)))
                     && self.is_drop_place(expr)
+            }
+            // 2027-01-01 GL-04a：**数组元素 drop**（`drop(a[0])`/`drop(a[0].s)`/嵌套 `drop(a[0][1])`）——
+            // 仅自有数组地点（局部/自有聚合字段/数组元素/Box 字段内数组）+ 常量整数下标；元素级 move/drop
+            // 由既有地点跟踪/析构路径处理（`let s = a[0]` 已支持）。Vec/切片/动态下标/临时数组/引用解引用仍拒。
+            HirExprKind::Index { base, index } => {
+                let base_is_array = base
+                    .ty
+                    .is_some_and(|t| matches!(self.types.data(t), l_types::TyData::Array { .. }));
+                let const_index = matches!(index.kind, HirExprKind::Int { .. });
+                let base_is_place = self.is_owned_place_path(base);
+                base_is_array && const_index && base_is_place && self.is_drop_place(base)
             }
             _ => false,
         }
@@ -4909,13 +4934,15 @@ impl Checker<'_> {
                         }
                         // B10-R6（GL-04a Drop 全语义）：`drop(p.s)` / `drop(p.inner.s)`——**自有聚合的字段**可按值
                         // 移出并析构（Rust 允；lowering 已支持字段 place：标记 moved + Drop{place} + 作用域末仅析构
-                        // 剩余字段）；仍拒临时（`drop(f().s)`）、下标（`drop(a[0])`；Rust E0508）、解引用（`drop(*r)`；
-                        // Rust E0507）与经引用/Box 字段（`drop(r.s)`/`drop(b.s)`；Rust E0507）。
+                        // 剩余字段）；2027-01-01 起**自有数组元素**（常量下标 `drop(a[0])`/`drop(a[0].s)`/嵌套
+                        // `drop(a[0][1])`）亦按值移出并析构；仍拒临时（`drop(f().s)`）、Vec/切片/动态下标
+                        // （`drop(v[0])`/`drop(a[i])`；Rust E0508）、解引用（`drop(*r)`；Rust E0507）与经引用字段
+                        // （`drop(r.s)`；Rust E0507）。
                         if !self.is_drop_place(&args[0]) {
                             self.diags.push(Diagnostic::error(
                                 codes::DROP_REF,
                                 args[0].span,
-                                "`drop(v)` 的实参必须是直接局部变量或自有聚合的字段（不支持临时/下标/解引用/经引用或 Box 的字段）",
+                                "`drop(v)` 的实参必须是直接局部变量、自有聚合的字段或自有数组的常量下标元素（仅整数/带后缀字面量；`const` 名/动态下标/临时聚合/Vec/切片/解引用/经引用字段仍不支持）",
                             ));
                         }
                         Some(unit)
