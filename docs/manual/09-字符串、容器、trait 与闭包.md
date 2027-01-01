@@ -34,7 +34,7 @@ fn main() i64 {
 **预期输出**：`t=hello n=11 eq=true contains=true formatted_len=34`（与 `examples/09-string-format.man` 的 `examples.json` 期望一致；`format` 返回 `String`，插值 `&str`/整数/`bool` 可用；该示例文件头注释旧写 `20` 已改）。
 
 - `format("...@x...")` 返回 `String`（显式分配）；`format_into(buf, "...@x...")` 写入缓冲（无堆，适合 `#[no_alloc]`/ISR 周边；`buf` 类型/签名以 03 §5/源码为准）；`print`/`kprint` 接受 `Format`；**格式串必须含 `@`**（否则 `E-FORMAT-MISUSE`）；`@` 只能在字符串里；`@{}` 里不能放赋值/语句/尾随 token（教程 §3.2.1）。
-- 插值类型：整数/浮点/`bool`/`char`/`str`/`&str`/`&mut str`（变量/切片/表达式）；`String` 值、`&String`、`&[T]`、`&&str` 拒绝（`E-FORMAT-TYPE`）；`String` 用切片/`format` 组合。
+- 插值类型：整数/浮点/`bool`/`str`/`&str`/`&mut str`（变量/切片/表达式）；`char`、`String` 值、`&String`、`&[T]`、`&&str` 拒绝（`E-FORMAT-TYPE`）；`String` 用切片/`format` 组合。
 
 ## 9.2 `Vec<T>`
 

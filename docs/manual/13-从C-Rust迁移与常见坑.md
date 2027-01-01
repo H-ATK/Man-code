@@ -33,24 +33,24 @@
 | Rust | Man 当前 |
 |---|---|
 | 函数返回 `-> T` | **不写 `->`**：`fn f() i64`；闭包仍写 `|x: i64| -> i64 { ... }` |
-| 分号/`let` 表达式/块尾值 | 无分号；本手册/示例统一显式 `return`（块尾/分支表达式规则以 05/06 章与实测为准） |
+| 分号/`let` 表达式/块尾值 | 无分号；本手册/示例统一显式 `return`；**v1 块尾表达式必须为 `()` 或 `!`，否则 `E-BLOCK-TAIL`**；`if` 只作语句、不是表达式 |
 | `mod`/`use crate::`/`pub` | `mod` 未实现；`pub` 非关键字；`use` 子集；单文件/单包组织（`08` 章） |
 | 生命周期 `'a`、返回引用 | **无生命周期语法**；返回引用多被 `E-BORROW-ESCAPE` 保守拒绝（GAP） |
 | `Drop` trait、`?` 清理、panic unwind | 无用户 Drop trait；仅内建析构/显式 `drop`；panic 清理/abort 规则未完成（GL-04a）；不要依赖 |
 | `Rc`/`Arc`/`Cell`/`RefCell`/`MaybeUninit`/`CStr` | **未实现**（BI source-missing 9 名；`19` §3）；共享用 `Shared<T>`+CS 或原子；用户内存用 `UserPtr` |
 | `String`/`Vec`/`HashMap` 标准 API | 内建子集 + `string_*`/`vec_*`/`hashmap_*` 函数；不是方法 API；`HashMap` 仅 `<i64,i64>`；`Vec` 下标限 Copy/纯数据；缺 Entry/迭代 |
-| `format!`/`println!`/`Display`/`Debug` | 无宏/无 trait 格式化；`print`/`format`/`format_into` + `@` 插值（类型子集：整数/浮点/bool/char/`&str` 等；`String` 值不可直接插值） |
+| `format!`/`println!`/`Display`/`Debug` | 无宏/无 trait 格式化；`print`/`format`/`format_into` + `@` 插值（类型子集：整数/浮点/`bool`/`str`/`&str`/`&mut str`；`char`、`String` 值不可直接插值） |
 | `#[derive(Clone, Copy, Debug, ...)]` | **未实现**（`E-ATTR-UNSUPPORTED`）；手动实现或内建类型 |
 | `#[cfg]`/`macro_rules!` | 未实现；无宏系统（`asm!` 内建）；v1 无 `async`/`await` |
 | 泛型/trait bound/`where` | 用户泛型实施中：GL-04b S1–S5 已落地（函数/struct/impl/enum/约束 `Copy`·`Send`·`Sync`；显式 turbofish `f::<T>`）；**const 泛型 v1 已落地（OQ-U-06；`const N: usize`，仅 usize/显式实参/`+ - * / %`）**；无 `where`/用户 trait bound/默认方法/关联类型/coherence/生命周期泛型/const 泛型默认值（`09` §9.5.1、`12` 章） |
 | `Self`/`self` | `self`/`Self` 不是关键字（L9 目标；方法 `self` 按接收者处理）；无 `Self` 类型别名 |
-| `if let`/`while let`/`|` 或模式/区间模式/守卫 | 未支持；`let (a,b)` 元组解构/`for (a,b)` 可用；`match` 用字面量/枚举绑定/`_`；枚举 `match` 须写显式泛型实参（S4） |
+| `if let`/`while let`/`let ... else` | **2027-01-01 起可用**（模式子集同 `match`：字面量/枚举变体绑定/`_`；`let ... else` 的 else 必须发散）；择一或模式/区间模式/守卫/嵌套模式仍不支持；`let (a,b)` 元组解构/`for (a,b)` 可用；枚举 `match` 须写显式泛型实参（S4） |
 | `..=`/`for` 迭代器/`Iterator` | 仅 `a..b` 范围/数组/切片/`Vec`（元素 Copy/纯数据）；无 `Iterator` trait/适配器；owned 元素用索引+`vec_pop` |
 | `&mut` 借用规则 | 有 NLL，但部分 Rust 可过写法被保守拒（`&mut` 嵌套聚合按值复制、`vec_get` 值聚合等）；也有 Man 允而 Rust 保守（C23/H7/H8）；见 `12A`/`14` §14.9/`15` §15.6；IR-83 OPEN |
 | `unwrap`/`expect`/`?` | 仅 `Result`/`Option` 的 `?`；示例用 `match`；完整方法未承诺 |
 | `static` 直接当值 | 读 `static` 得 `*const T`，需 `unsafe { *S }`；`static mut` 需 `unsafe`；并发约束 |
 | `#[test]`/`cargo test` | `#[test]` + `lanc test`（返回 `i64` 0/`()`；`assert*`；失败 exit 9）；无 `cargo`/crate 生态；`mod` 未实现 |
-| `std`/`alloc`/`no_std` | 无完整 std；`#![no_std]` 未实现；`no_alloc` 是函数属性（调用链禁分配）；freestanding 模式 + `#[entry]`/`#[panic_handler]` |
+| `std`/`alloc`/`no_std` | 无完整 std；`#![no_std]` 未实现；`no_alloc` 是函数属性（调用链禁分配）；freestanding 模式 + `#[entry]`/`#[panic_handler]`；无 OS 目标 `use std` → `E-PLATFORM-STD-UNAVAILABLE`；无分配器目标（freestanding/裸机、wasm32、thumbv8m）`alloc`/`free` 内建 → `E-PLATFORM-NO-ALLOC`（host/UEFI 放行） |
 | 错误处理 `Box<dyn Error>`/`anyhow` | 无；用 `Result<T,E>`（错误类型自定，如 `i64`/枚举）；`?` 只做传播；不要用 0 冒充 |
 
 ## 13.3 迁移检查单（按顺序）
@@ -58,7 +58,7 @@
 1. **工程**：单文件或 `lanc new` 工程；不写 `mod`/`pub`；命令先 `lanc --check`。
 2. **入口**：`fn main() i64`（宿主）或 `#[entry] fn _start() !`（freestanding）；当前 host 运行要发散 `#[panic_handler]`。
 3. **类型**：所有整数/浮点显式类型/后缀；无隐式转换；`Result::Err(1i64)`；类型标注消除 `E-INFER-AMBIGUOUS`。
-4. **控制流**：`for i in 0i64..n`；`match` 穷尽+`_`；不用 `if let`/区间/守卫/`..=`；不写 `;`/`->`（闭包除外）。
+4. **控制流**：`for i in 0i64..n`；`match` 穷尽+`_`；可用 `if let`/`while let`/`let ... else`（模式子集同 `match`，else 必须发散）；不用 `|` 或/区间/守卫/`..=`；不写 `;`/`->`（闭包除外）。
 5. **所有权**：`String`/`Vec`/`Box` move 后不再用；借用缩短到 NLL 最后使用；不复制 `&mut` 聚合；对照 `12A` 边界。
 6. **错误**：`Result`/`Option` + `match`/`?`；panic 只用于有定义失败；`assert*` 检查不变量；不要依赖 panic 清理。
 7. **unsafe**：能不用就不用；必须用时写 `#[unsafe(reason="...")]` 并 `lanc audit unsafe`；裸指针/asm/static mut/Cap 构造/用户拷贝逐项证明。
