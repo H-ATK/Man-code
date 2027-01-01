@@ -1293,6 +1293,92 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// GL-11e（ISS-20270101-06 子项 3 复核）：`print(...)` 调用行在 `-g` 行表有独立行（`!DILocation` line 与
+/// `llvm-dwarfdump --debug-line` 行覆盖 print 调用）；断点设在该行可解析并停在该行（不再归到前一行）。
+#[test]
+fn dap_breakpoint_on_print_line_hits() {
+    const PRINT_SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let used = 7i64
+    print(\"in=@{used}\\n\")
+    return 0i64
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-printline");
+    let src = dir.join("printline.man");
+    let exe = dir.join("printline.exe");
+    std::fs::write(&src, PRINT_SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":7}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "print 行（第 7 行）应能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stopped.contains("\"line\":7"),
+        "应停在 print 行（第 7 行），不是前一行 6：{stopped}"
+    );
+    dap.send("variables", "{\"variablesReference\":2}");
+    let locals = dap.response(5);
+    assert!(
+        locals.contains("\"name\":\"used\"") && locals.contains("\"value\":\"7\""),
+        "print 行 Locals 应可见 used=7：{locals}"
+    );
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(6);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":0"),
+        "main 应 exit 0：{exited}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// 第 184 轮：DAP 显示切片参数 `&[i64]` 的 `ptr/len` 与前 8 个标量/指针元素（`elems: [...]`）。
 #[test]
 fn dap_shows_slice_elements() {
