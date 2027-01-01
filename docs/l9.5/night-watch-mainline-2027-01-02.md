@@ -11,6 +11,7 @@
 - 删除命令：`schedule_edit(id="schedule-63b72d9e-ed57-49fd-a30f-c56fb048bf5d", action="delete")`。
 - **05:01 接班完成**：旧主线 `session-ca8f…` 于 04:42 达 40/40 blocked、idle；新 AI 顶层会话 **`session-5d7d1dab-0403-4822-b1d9-09a2aae69110`**（标题“Man主线 Gate-L 清单自动推进”）已建并自建目标 **`goal-619a4a2e-e42b-4452-a318-2f537bce082f`**（max 40，active）。**巡查改为盯新会话**；稳定判定=连续 2 次巡查 rounds 递增 + 新提交/推进。
 - **06:30 状态**：审批已解决（06:24:44 allowed-once；06:25:10 权限已切 `danger-full-access`/approval=`never`）；新 AI 自动完成 Round 1 并提交 `fb695356d`，Round 2/40 已自动开始；待 07:00 连续第 2 次确认后停巡。
+- **06:49 用户叫停**：“不用自动检查了。” 已删除巡查日程 `schedule-63b72d9e-ed57-49fd-a30f-c56fb048bf5d`；**不再自动巡查/不再每 30 分钟检查**。新 AI 的 40 轮 goal 不受影响，继续自动推进（06:49 快照：active，12/40）。
 
 ## 1. 基线（2027-01-01 21:34）
 
@@ -95,3 +96,4 @@ print('turnBoundary', rows['turnBoundary']['val'])
 - 2027-01-02 05:30：新 AI goal 仍 active、**roundsStarted=0**（turn 1/step 84 进行中）；05:07:18 已提交 `298b8219e`（12 个自有文件，gl-04f 结构体 let 解构），但 `git push origin main` 因沙箱下 `ssh.exe` 创建信号管道被拒（Win32 error 5），正在等待用户批准 `danger-full-access` 审批卡（`approval/asked` seq 657，05:07:26）；origin 仍 `fa9cce7f0`。**这是等待用户审批，不是停摆**，未重复派 AI、未代点审批；待用户批准后继续观察自动 rounds。下次巡查 06:00。
 - 2027-01-02 06:00：新 AI goal 仍 active、roundsStarted=0；cache/会话文件仍停在 05:07:28/05:07:26（turn 1/step 84，待审批 `danger-full-access` push），审批未决；HEAD=origin `fb6b62263`（已含新 AI 的 `298b8219e`）；无 cargo/rustc/lanc 进程、无运行中命令 → **仍等待用户审批，非停摆**，未重复派 AI。下次巡查 06:30。
 - 2027-01-02 06:30：**审批已通过**（`approval/decided` allowed-once 06:24:44；06:25:10 新会话权限切为 `danger-full-access`、approval=`never`）。新 AI 自动轮已启动并连续运行：turn 1 收尾后 auto **Round 1/40**（turn 2，06:24:58–06:30:13）完成，产出新提交 **`fb695356d`**（06:30:04，origin 同步）；`<goal_round> Round 2/40` 已自动开始（turn 3，06:30:13），cache `roundsStarted=1`（Round 2 刚入 turn 3，缓存可能稍后才 +1），cache mtime 06:30:13。**这是第 1 次自动续轮确认**；按 runbook 还需 07:00 连续第 2 次确认（rounds≥2 + 新提交 + origin 推进）才停巡。下次巡查 07:00。
+- 2027-01-02 06:49：用户指示“不用自动检查了”；已删除巡查 schedule（`deleted:true`），active 日程 0；停止夜巡，不再自动检查。新 AI goal active、12/40，继续自动推进，未受影响。
