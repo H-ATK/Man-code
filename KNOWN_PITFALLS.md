@@ -1603,6 +1603,17 @@
 - **B21 进度**：**B21 14/40**（Lead D453 派 `b21-mainline` 接 B20 40/40；B21 40/40 后停手报 Lead（不自行开 B22））。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b21r14/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b21-r14-path-normalization-fs-tree-opt-levels-2026-12-29.md`、B21 台账 R14、P-626、21 §861。
 
+## P-1297（B38-R5，GAP-25/GL-11j 批 929：Σ 数位和(φ(n))（n≤N） 4 O 级；B38 5/40）
+- **报告** `docs/l9.5/b38-r5-phi-digit-sum-sums-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b38r5/`（9 `.man` + README）；新 `miscompile_probes::b38_r5_phi_digit_sum_sums_opt_levels`。
+- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→32；T2→92；T3→252；T4→120；T5→22；T6→115；T7→210；T8→68；T9→61。
+- **可用**：Σ 数位和(φ(n))（n≤N）：N=10→32、N=20→92、N=50→252、N=100→120、N=200→22、N=500→115、N=1000→210、N=2000→68、N=5000→61 可用。
+- **注意**：仅列值域内（i64 内）；未测更大输入；输入写死；exit code 低 8 位。
+- **矩阵**：JSON `summary.r1000` + MD `批 929`；行数 129 不变；`miscompile_probes` 945→**946/946**；tests 2871→**2872**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
+- **门**：锁旧未回收 → 全量门未跑；B38 clean 0/5（B28 clean 0/40）；不称 clean。
+- **B38 进度**：**B38 5/40**（b29-takeover 接管唯一 core writer，D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b38r5/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b38-r5-phi-digit-sum-sums-opt-levels-2026-12-31.md`、B38 台账 R5、P-1297、21 §1533。
+
 ## P-1296（B38-R4，GAP-25/GL-11j 批 928：Σ (最大质因数 − 最小质因数)（2≤n≤N） 4 O 级；B38 4/40）
 - **报告** `docs/l9.5/b38-r4-prime-factor-span-sums-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b38r4/`（9 `.man` + README）；新 `miscompile_probes::b38_r4_prime_factor_span_sums_opt_levels`。
 - **实测（9 形×4 O 级；逐次 stderr 空）**：T1→4；T2→16；T3→146；T4→146；T5→149；T6→52；T7→181；T8→68；T9→136。
