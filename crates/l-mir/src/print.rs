@@ -764,6 +764,12 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_operand(s, f, types),
             print_operand(index, f, types)
         ),
+        Rvalue::StrGet { s, start, end, .. } => format!(
+            "str_get({}, {}, {})",
+            print_operand(s, f, types),
+            print_operand(start, f, types),
+            print_operand(end, f, types)
+        ),
         Rvalue::StrReverse { s, .. } => {
             format!("string_reverse({})", print_operand(s, f, types))
         }

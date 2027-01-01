@@ -5935,6 +5935,44 @@ impl Checker<'_> {
                                 }
                                 Some(bool_ty)
                             }
+                            // 2027-01-02 GL-11c/GL-08：`str_get(s, start, end) -> Option<&str>`；
+                            // 字节范围 + 两端字符边界检查，失败 None（不 panic、不分配）。
+                            StringBuiltin::StrGet => {
+                                if args.len() != 3 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`str_get` 需要 3 个参数：`str_get(s, start, end)`",
+                                    ));
+                                    return Some(option_ty_for(self.types, str_ref));
+                                }
+                                let span0 = args[0].span;
+                                let a = self.infer(&mut args[0], Some(str_ref));
+                                if a.is_some() {
+                                    self.coerce_ref_string_to_str(&mut args[0], str_ref);
+                                    if let Some(t) = args[0].ty {
+                                        if !self.is_str_ref_like(t) {
+                                            self.mismatch(
+                                                t,
+                                                str_ref,
+                                                span0,
+                                                "str_get 的字符串参数",
+                                            );
+                                        }
+                                    }
+                                }
+                                for (i, what) in [(1, "起点"), (2, "终点")] {
+                                    if let Some(t) = self.infer(&mut args[i], Some(usize_ty)) {
+                                        self.expect(
+                                            t,
+                                            usize_ty,
+                                            args[i].span,
+                                            &format!("str_get 的{what}"),
+                                        );
+                                    }
+                                }
+                                Some(option_ty_for(self.types, str_ref))
+                            }
                             // B5-R19（GL-11c）：`string_replace(s, from, to) -> String`——按字节全量替换（空 from → 拷贝）。
                             StringBuiltin::Replace => {
                                 if args.len() != 3 {

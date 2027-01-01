@@ -2463,6 +2463,9 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
     let mut need_str_replace = false;
     // B5-R22：`string_reverse` 的 helper（`@__man_str_reverse`）。
     let mut need_str_reverse = false;
+    // 2027-01-02 GL-11c：UTF-8 字符边界判定与 `str_get` 的 helper。
+    let mut need_str_char_boundary = false;
+    let mut need_str_get = false;
     let mut need_fmt = false;
     let mut need_print = false;
     let mut need_float = false;
@@ -2563,6 +2566,13 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
                         l_mir::Rvalue::StrFind { .. } => need_str_find = true,
                         l_mir::Rvalue::StrRfind { .. } => need_str_rfind = true,
                         l_mir::Rvalue::StrTrim { .. } => need_str_trim = true,
+                        l_mir::Rvalue::StrIsCharBoundary { .. } => {
+                            need_str_char_boundary = true;
+                        }
+                        l_mir::Rvalue::StrGet { .. } => {
+                            need_str_char_boundary = true;
+                            need_str_get = true;
+                        }
                         l_mir::Rvalue::StrReplace { .. } => need_str_replace = true,
                         l_mir::Rvalue::StrReverse { .. } => need_str_reverse = true,
                         l_mir::Rvalue::AssertSeq { .. } => {
@@ -4005,6 +4015,64 @@ fin:
   %r0 = insertvalue { i8*, i64 } undef, ptr %outp, 0
   %r1 = insertvalue { i8*, i64 } %r0, i64 %outlen, 1
   ret { i8*, i64 } %r1
+}
+
+"#,
+        );
+    }
+    // 2027-01-02 GL-11c/GL-08：UTF-8 字符边界判定（i==len 或第 i 字节非续字节；越界 false）。
+    if need_str_char_boundary {
+        out.push_str(
+            r#"define i1 @__man_str_is_char_boundary(ptr %d, i64 %len, i64 %idx) {
+entry:
+  %oob = icmp ugt i64 %idx, %len
+  br i1 %oob, label %false, label %atlen
+atlen:
+  %atend = icmp eq i64 %idx, %len
+  br i1 %atend, label %true, label %check
+check:
+  %p = getelementptr i8, ptr %d, i64 %idx
+  %b = load i8, ptr %p
+  %m = and i8 %b, -64
+  %cont = icmp eq i8 %m, -128
+  br i1 %cont, label %false, label %true
+true:
+  ret i1 true
+false:
+  ret i1 false
+}
+
+"#,
+        );
+    }
+    // 2027-01-02 GL-11c/GL-08：`str_get(s, start, end) -> { ok, ptr, len }`（不分配）；
+    // 范围 start<=end<=len 且两端字符边界 -> 子视图；否则 ok=false。
+    if need_str_get {
+        out.push_str(
+            r#"define { i1, i8*, i64 } @__man_str_get(ptr %d, i64 %len, i64 %start, i64 %end) {
+entry:
+  %badorder = icmp ugt i64 %start, %end
+  %badoob = icmp ugt i64 %end, %len
+  %bad = or i1 %badorder, %badoob
+  br i1 %bad, label %fail, label %bounds
+bounds:
+  %bs = call i1 @__man_str_is_char_boundary(ptr %d, i64 %len, i64 %start)
+  br i1 %bs, label %checke, label %fail
+checke:
+  %be = call i1 @__man_str_is_char_boundary(ptr %d, i64 %len, i64 %end)
+  br i1 %be, label %ok, label %fail
+ok:
+  %p = getelementptr i8, ptr %d, i64 %start
+  %l = sub i64 %end, %start
+  %a0 = insertvalue { i1, i8*, i64 } undef, i1 true, 0
+  %a1 = insertvalue { i1, i8*, i64 } %a0, ptr %p, 1
+  %a2 = insertvalue { i1, i8*, i64 } %a1, i64 %l, 2
+  ret { i1, i8*, i64 } %a2
+fail:
+  %f0 = insertvalue { i1, i8*, i64 } undef, i1 false, 0
+  %f1 = insertvalue { i1, i8*, i64 } %f0, ptr null, 1
+  %f2 = insertvalue { i1, i8*, i64 } %f1, i64 0, 2
+  ret { i1, i8*, i64 } %f2
 }
 
 "#,
@@ -8541,6 +8609,7 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
                 | Rvalue::OnceGet { .. }
                 | Rvalue::VecTryWithCapacity { .. }
                 | Rvalue::StrTryToOwned { .. }
+                | Rvalue::StrGet { .. }
                 | Rvalue::BoxTryNew { .. }
                 | Rvalue::HashMapTryWithCapacity { .. } => {
                     let (src, _) = emit_rvalue(ctx, value);
@@ -10625,8 +10694,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             ));
             (t, "{ i8*, i64 }".to_string())
         }
-        // 2027-01-02 GL-11c/GL-08：`str_is_char_boundary(s, i) -> bool`——i==len 或第 i 字节
-        // 非 UTF-8 续字节（0b10xxxxxx）；i>len 为 false；不分配。
+        // 2027-01-02 GL-11c/GL-08：`str_is_char_boundary(s, i) -> bool`（helper：不分配）。
         Rvalue::StrIsCharBoundary { s, index, .. } => {
             let (sv, _) = emit_operand(ctx, s);
             let d = ctx.tmp();
@@ -10643,38 +10711,74 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             } else {
                 iv
             };
-            let oob = ctx.tmp();
-            ctx.out
-                .push_str(&format!("  {oob} = icmp ugt i64 {idx64}, {l}\n"));
-            let atlen = ctx.tmp();
-            let check = ctx.tmp();
-            let t_lbl = ctx.tmp();
-            let f_lbl = ctx.tmp();
-            let done = ctx.tmp();
-            let an = atlen.trim_start_matches('%').to_string();
-            let cn = check.trim_start_matches('%').to_string();
-            let tn = t_lbl.trim_start_matches('%').to_string();
-            let fnb = f_lbl.trim_start_matches('%').to_string();
-            let dn = done.trim_start_matches('%').to_string();
-            ctx.out.push_str(&format!(
-                "  br i1 {oob}, label %{fnb}, label %{an}\n{an}:\n"
-            ));
-            let atend = ctx.tmp();
-            ctx.out.push_str(&format!(
-                "  {atend} = icmp eq i64 {idx64}, {l}\n  br i1 {atend}, label %{tn}, label %{cn}\n{cn}:\n"
-            ));
-            let p = ctx.tmp();
-            let b = ctx.tmp();
-            let m = ctx.tmp();
-            let cont = ctx.tmp();
-            ctx.out.push_str(&format!(
-                "  {p} = getelementptr i8, ptr {d}, i64 {idx64}\n  {b} = load i8, ptr {p}\n  {m} = and i8 {b}, -64\n  {cont} = icmp eq i8 {m}, -128\n  br i1 {cont}, label %{fnb}, label %{tn}\n{tn}:\n  br label %{dn}\n{fnb}:\n  br label %{dn}\n{dn}:\n"
-            ));
             let res = ctx.tmp();
             ctx.out.push_str(&format!(
-                "  {res} = phi i1 [ true, %{tn} ], [ false, %{fnb} ]\n"
+                "  {res} = call i1 @__man_str_is_char_boundary(ptr {d}, i64 {l}, i64 {idx64})\n"
             ));
             (res, "i1".to_string())
+        }
+        // 2027-01-02 GL-11c/GL-08：`str_get(s, start, end) -> Option<&str>`——helper 返回
+        // {ok, ptr, len}；Some 写 tag + slice 视图，None 只写 tag（不分配、不 panic）。
+        Rvalue::StrGet { s, start, end, ty } => {
+            let opt = *ty;
+            let extent = types.layout_of(opt);
+            let slot = ctx.entry_alloca(
+                format!(
+                    "alloca i8, i64 {}, align {}",
+                    extent.size.max(1),
+                    extent.align.max(1)
+                ),
+                extent.size,
+            );
+            let some_idx = types.variant_index(opt, "Some").unwrap_or(0);
+            let none_idx = types.variant_index(opt, "None").unwrap_or(1);
+            let payload_off = types
+                .enum_payload_field_offset(opt, some_idx, 0)
+                .unwrap_or(8);
+            let (sv, _) = emit_operand(ctx, s);
+            let d = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {d} = extractvalue {{ i8*, i64 }} {sv}, 0\n"));
+            let l = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {l} = extractvalue {{ i8*, i64 }} {sv}, 1\n"));
+            let (st, _) = emit_operand(ctx, start);
+            let (en, _) = emit_operand(ctx, end);
+            let (st64, en64) = if types.target().pointer_bits == 32 {
+                let st64 = ctx.tmp();
+                let en64 = ctx.tmp();
+                ctx.out.push_str(&format!(
+                    "  {st64} = zext i32 {st} to i64\n  {en64} = zext i32 {en} to i64\n"
+                ));
+                (st64, en64)
+            } else {
+                (st, en)
+            };
+            let r = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {r} = call {{ i1, i8*, i64 }} @__man_str_get(ptr {d}, i64 {l}, i64 {st64}, i64 {en64})\n"
+            ));
+            let ok = ctx.tmp();
+            let p = ctx.tmp();
+            let n = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {ok} = extractvalue {{ i1, i8*, i64 }} {r}, 0\n  {p} = extractvalue {{ i1, i8*, i64 }} {r}, 1\n  {n} = extractvalue {{ i1, i8*, i64 }} {r}, 2\n"
+            ));
+            let some = ctx.tmp();
+            let none = ctx.tmp();
+            let done = ctx.tmp();
+            let sn = some.trim_start_matches('%').to_string();
+            let nn = none.trim_start_matches('%').to_string();
+            let dn = done.trim_start_matches('%').to_string();
+            let fp = ctx.tmp();
+            let fl = ctx.tmp();
+            let ts = ctx.tmp();
+            let tn = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  br i1 {ok}, label %{sn}, label %{nn}\n{sn}:\n  {fp} = getelementptr i8, ptr {slot}, i64 {payload_off}\n  store ptr {p}, ptr {fp}, align 8\n  {fl} = getelementptr i8, ptr {slot}, i64 {}\n  store i64 {n}, ptr {fl}, align 8\n  {ts} = getelementptr i8, ptr {slot}, i64 0\n  store i32 {some_idx}, ptr {ts}, align 4\n  br label %{dn}\n{nn}:\n  {tn} = getelementptr i8, ptr {slot}, i64 0\n  store i32 {none_idx}, ptr {tn}, align 4\n  br label %{dn}\n{dn}:\n",
+                payload_off + 8
+            ));
+            (slot, "ptr".to_string())
         }
         // B5-R22：`string_reverse(s) -> String`（按 UTF-8 码位反转；不修改 s；分配新 String）。
         Rvalue::StrReverse { s, .. } => {

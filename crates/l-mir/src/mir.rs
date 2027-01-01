@@ -764,6 +764,13 @@ pub enum Rvalue {
         index: Operand,
         ret: TyId,
     },
+    /// 2027-01-02 GL-11c/GL-08：`str_get(s, start, end) -> Option<&str>`（不分配；失败 None）。
+    StrGet {
+        s: Operand,
+        start: Operand,
+        end: Operand,
+        ty: TyId,
+    },
     /// 第 255 轮：`str_find(a, b) -> i64`（首个匹配的字节下标；未找到 -1；空 b 为 0）。
     StrFind {
         a: Operand,

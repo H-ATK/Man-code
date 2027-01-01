@@ -10549,6 +10549,12 @@ impl<'a> FnBuilder<'a> {
                                 ret: ty,
                             })
                         }
+                        l_hir::StringBuiltin::StrGet => Some(Rvalue::StrGet {
+                            s: lowered.first()?.clone(),
+                            start: lowered.get(1)?.clone(),
+                            end: lowered.get(2)?.clone(),
+                            ty,
+                        }),
                         l_hir::StringBuiltin::Replace => Some(Rvalue::StrReplace {
                             s: lowered.first()?.clone(),
                             from: lowered.get(1)?.clone(),

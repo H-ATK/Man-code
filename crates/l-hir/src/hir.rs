@@ -852,6 +852,9 @@ pub enum StringBuiltin {
     /// 2027-01-02 GL-11c/GL-08：`str_is_char_boundary(s, i) -> bool`——`i <= len` 且 `i==len`
     /// 或第 `i` 字节不是 UTF-8 续字节（`0b10xxxxxx`）；越界为 false；不分配。
     StrIsCharBoundary,
+    /// 2027-01-02 GL-11c/GL-08：`str_get(s, start, end) -> Option<&str>`——字节范围
+    /// `start <= end <= len` 且两端均为字符边界时返回子视图，否则 `None`；不分配。
+    StrGet,
     /// B5-R19（GL-11c）：`string_replace(s, from, to) -> String`——按字节把 `s` 中**所有** `from` 替换为 `to`
     ///（空 `from` → 原样拷贝 `s`；`from`/`to` 为合法 UTF-8 时结果仍是合法 UTF-8；不修改 `s`；分配新 String；
     /// 三参 `&str`/`&mut str`/`&String`/`&mut String`（后两者隐式转 `&str`））。
