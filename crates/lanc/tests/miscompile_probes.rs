@@ -35295,3 +35295,40 @@ fn b37_r38_mobius_zero_counts_opt_levels() {
         cases.len()
     );
 }
+
+/// B37-R39（B37 三十九轮；GAP-25/GL-11j 错编译检测体系化（批 923；ω(n) 为奇数的计数（n≤N） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b37r39；exit code=返回值低 8 位）：
+/// T1→**7**；T2→**12**；T3→**25**；T4→**43**；T5→**91**；T6→**228**；T7→**212**；T8→**192**；T9→**172**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B37 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b37_r39_mertens_popcount_style_omega_parity_counts_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b37r39/T1_n_10.man", 7),
+        ("b37r39/T2_n_20.man", 12),
+        ("b37r39/T3_n_50.man", 25),
+        ("b37r39/T4_n_100.man", 43),
+        ("b37r39/T5_n_200.man", 91),
+        ("b37r39/T6_n_500.man", 228),
+        ("b37r39/T7_n_1000.man", 212),
+        ("b37r39/T8_n_2000.man", 192),
+        ("b37r39/T9_n_5000.man", 172),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：ω(n) 为奇数的计数（n≤N）运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B37_BATCH923_MERTENS_POPCOUNT_STYLE_OMEGA_PARITY_COUNTS cases={} opt_levels=4",
+        cases.len()
+    );
+}
