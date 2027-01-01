@@ -197,12 +197,12 @@ fn main() i64 {
 
 ### 9.5.1 const 泛型 v1（OQ-U-06，2027-01-01 已落地）
 
-> 来源：`docs/l9.5/gl-04b-user-generics-plan-2027-01-01.md` §8、06 §3.4.5、`crates/lanc/tests/const_generics.rs`（4 tests）；本节例子经当前 `lanc --run` 实测（`len=4 sz=4 z0=0`）。**OQ-U-06 是 GL-04b 后立即做的 GL-11a 后继项；不表示 GL-04b/GAP-05 已关闭。**
+> 来源：`docs/l9.5/gl-04b-user-generics-plan-2027-01-01.md` §8、06 §3.4.5、`crates/lanc/tests/const_generics.rs`（5 tests）；本节例子经当前 `lanc --run` 实测（`len=4 sz=4 z0=0`）。**OQ-U-06 是 GL-04b 后立即做的 GL-11a 后继项；不表示 GL-04b/GAP-05 已关闭。**
 
 - **范围**：`const N: usize`（**仅 `usize`**）；`struct Buffer<const N: usize> { data: [u8; N] }`、`enum Arr<const N: usize> { Data([u8; N]), Empty }`、`fn zeros<const N: usize>() [u8; N]`、`impl<const N: usize> Buffer<N>`；`N` 参与类型身份（`Buffer<4>` ≠ `Buffer<8>`；**`N=0` 合法**，`size_of::<Buffer<0>>() == 0`）；`Buffer<4>` 等走已有 layout 唯一来源。
 - **实参**：整数 / 顶层 `const` 名 / 当前 `N` / `+ - * / %`（含括号）表达式；**必须显式**（`Buffer::<4>(...)`、`Buffer<2 + 2>`、`zeros::<3>()`、`zeros::<LEN>()`、`sum_buf::<4>(&b)`、`Arr::<2>::Data(...)`、`size_of::<Buffer<4>>()`）；去重/预算沿用 GL-04b（4096/256/8MiB；`E-MONO-BUDGET`）；mangling `Buffer$k4`、`zeros$k3`、`inherent_Buffer$k4_len`。
 - **失败语义**：非 const 实参（`Buffer<i64>`、运行时值 `Buffer<n>`、`4 / 0`）、类型位置写 const（`id::<4>`）、arity 错、`Buffer<4>` vs `Buffer<8>` 类型身份不匹配 → `E-TYPE-MISMATCH`（带具体消息）；非 `usize` const 参数（`<const N: i64>`）→ `E-UNSUPPORTED`（“只支持 `usize`”）；不静默接受。
-- **未做/限制（⬜）**：const 参数仅 `usize`；const 表达式支持 `+ - * / % & | ^ <<`、`as u8/u16/u32/u64/usize`（截断）与括号（不支持比较/逻辑/`>>`/函数调用）；无 const 泛型默认值；无隐式 const 推断（必须显式实参）；const 泛型与用户 trait bound/coherence 交互未做；const 泛型上的方法级泛型/泛型 trait 声明仍未落。
+- **未做/限制（⬜）**：const 参数仅 `usize`；const 表达式支持 `+ - * / % & | ^ <<`、括号内 `>>` 与比较、`as u8/u16/u32/u64/usize`（截断）与括号（不支持逻辑/函数调用；顶层无括号比较/`>>` 不支持）；无 const 泛型默认值；无隐式 const 推断（必须显式实参）；const 泛型与用户 trait bound/coherence 交互未做；const 泛型上的方法级泛型/泛型 trait 声明仍未落。
 
 ```man
 #[panic_handler]

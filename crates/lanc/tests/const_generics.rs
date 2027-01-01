@@ -2,8 +2,8 @@
 //!
 //! v1 范围：`Buffer<const N: usize> { data: [u8; N] }`、固定大小数组/缓冲区、const 参数出现在
 //! 泛型 struct/enum/fn/impl；const 实参 = 整数 / 顶层 `const` 名 / 当前 `N` / `+ - * / %` 表达式。
-//! 2027-01-01：const 表达式支持位运算 `& | ^`、左移 `<<`、`as` 无符号整数转换（截断；u8/u16/u32/u64/usize）与 `(N + 1)` 括号；
-//! 边界：只支持 `usize`；比较/逻辑/`>>`（与嵌套泛型闭合歧义）/函数调用仍不支持；非 const 实参明确报错。
+//! 2027-01-01：const 表达式支持位运算 `& | ^`、移位 `<<`/`>>`（`>>` 须括号）、括号内比较 `== != < <= > >=`、`bool` 中间值（`(N > 2) as usize`）、`as` 无符号整数转换（截断；u8/u16/u32/u64/usize）与 `(N + 1)` 括号；
+//! 边界：只支持 `usize`；逻辑 `&&`/`||`、函数调用、顶层（无括号）比较/`>>` 仍不支持；非 const 实参明确报错。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -374,5 +374,85 @@ fn check_ops<const N: usize>() i64 {
         c,
         Some(0),
         "const 泛型位运算/移位/转换/括号应返回 0：{out}{err}"
+    );
+}
+
+/// 2027-01-01 OQ-U-06：括号内比较（`== != < <= > >=`）、右移 `(N >> 1)`、`bool` 中间值 `(N > 2) as usize`、
+/// `true as usize`、比较链 `((N == 5) == true) as usize` 与优先级（`&` 先于 `==`、`as` 先于 `+`）。
+#[test]
+fn const_generics_comparisons_right_shift_and_bool_values_run() {
+    prepare("cmp");
+    let home = target_home("cmp");
+    let text = prog(
+        &[
+            BUFFER,
+            r#"fn check_cmp<const N: usize>() i64 {
+    if size_of::<Buffer<(N > 2) as usize>>() != 1usize { return 1i64 }
+    if size_of::<Buffer<(N >= 5) as usize>>() != 1usize { return 2i64 }
+    if size_of::<Buffer<(N < 10) as usize>>() != 1usize { return 3i64 }
+    if size_of::<Buffer<(N <= 5) as usize>>() != 1usize { return 4i64 }
+    if size_of::<Buffer<(N == 5) as usize>>() != 1usize { return 5i64 }
+    if size_of::<Buffer<(N != 4) as usize>>() != 1usize { return 6i64 }
+    if size_of::<Buffer<(N > 10) as usize>>() != 0usize { return 7i64 }
+    if size_of::<Buffer<(N < 2) as usize>>() != 0usize { return 8i64 }
+    if size_of::<Buffer<(N >> 1)>>() != 2usize { return 9i64 }
+    if size_of::<Buffer<((N + 1) >> 1)>>() != 3usize { return 10i64 }
+    if size_of::<Buffer<(N > 2) as usize + 2>>() != 3usize { return 11i64 }
+    if size_of::<Buffer<(true as usize) + 1>>() != 2usize { return 12i64 }
+    if size_of::<Buffer<((N == 5) == true) as usize>>() != 1usize { return 13i64 }
+    if size_of::<Buffer<((N & 3) == 1) as usize>>() != 1usize { return 14i64 }
+    return 0i64
+}"#,
+        ],
+        r#"    if check_cmp::<5>() != 0i64 { return 1i64 }
+    if size_of::<Buffer<(4 >> 1)>>() != 2usize { return 2i64 }
+    if size_of::<Buffer<((2 + 2) >> 1)>>() != 2usize { return 3i64 }
+    return 0i64"#,
+    );
+    let src = source("cmp", "constgen_cmp.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(
+        c,
+        Some(0),
+        "const 泛型比较/右移/bool 转换应返回 0：{out}{err}"
+    );
+
+    // 顶层裸 bool 不可作 usize const 实参：明确 E-TYPE-MISMATCH（不是静默/错值）。
+    let bad_bool = prog(
+        &[BUFFER],
+        r#"    let b: Buffer<true> = Buffer::<true>([0u8; 1])
+    return 0i64"#,
+    );
+    let src = source("cmp", "constgen_bool_top.man", &bad_bool);
+    let (c, _, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "Buffer<true> 应失败：{err}");
+    assert!(
+        err.contains("E-TYPE-MISMATCH"),
+        "应为 E-TYPE-MISMATCH：{err}"
+    );
+    assert!(err.contains("布尔值"), "诊断应说明布尔值需 usize：{err}");
+
+    // 比较两侧类型混用（整数 vs bool）：明确 E-TYPE-MISMATCH。
+    let bad_mix = prog(
+        &[
+            BUFFER,
+            r#"fn f<const N: usize>() i64 {
+    let b: Buffer<(N == true) as usize> = Buffer::<(N == true) as usize>([0u8; 1])
+    return 0i64
+}"#,
+        ],
+        r#"    return f::<5>()"#,
+    );
+    let src = source("cmp", "constgen_cmp_mix.man", &bad_mix);
+    let (c, _, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "N == true 应失败：{err}");
+    assert!(
+        err.contains("E-TYPE-MISMATCH"),
+        "应为 E-TYPE-MISMATCH：{err}"
+    );
+    assert!(
+        err.contains("同为整数或同为 bool"),
+        "诊断应说明比较两侧类型混用：{err}"
     );
 }

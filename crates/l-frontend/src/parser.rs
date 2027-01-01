@@ -28,6 +28,7 @@ pub fn parse_expr_only(src: &str) -> Option<Expr> {
         diags: lexed.diags.clone(),
         pending_gt: 0,
         depth: 0,
+        const_arg_parens: 0,
     };
     p.skip_newlines();
     let e = p.parse_expr();
@@ -227,6 +228,7 @@ pub fn parse_with_file(src: &str, file: u32) -> ParseResult {
         diags: Vec::new(),
         pending_gt: 0,
         depth: 0,
+        const_arg_parens: 0,
     };
     let program = parser.parse_program();
     diags.extend(parser.diags);
@@ -247,6 +249,9 @@ struct Parser {
     pending_gt: usize,
     /// 当前块嵌套深度（D66 H3：防止递归下降打爆进程栈）
     depth: usize,
+    /// OQ-U-06（2027-01-01）：const 泛型表达式括号深度——仅括号内启用比较与 `>>`，
+    /// 避免与泛型闭合 `>`/`>>` 歧义（`Buffer<(N > 2) as usize>`、`Buffer<(N >> 1)>`）。
+    const_arg_parens: usize,
 }
 
 impl Parser {
@@ -1414,9 +1419,19 @@ impl Parser {
                     span: start.merge(self.prev_span()),
                 }
             }
+            TokenKind::True => {
+                self.bump();
+                Expr::Bool(true, start)
+            }
+            TokenKind::False => {
+                self.bump();
+                Expr::Bool(false, start)
+            }
             TokenKind::LParen => {
                 self.bump();
+                self.const_arg_parens += 1;
                 let e = self.parse_const_arg_expr();
+                self.const_arg_parens -= 1;
                 self.expect(&TokenKind::RParen, "`)`");
                 e
             }
@@ -1430,7 +1445,7 @@ impl Parser {
                     codes::EXPECTED_EXPR,
                     start,
                     format!(
-                        "const 泛型实参需要常量表达式（整数 / const 名 / `N` / 算术 / 位运算 / `as`），却看到{got}"
+                        "const 泛型实参需要常量表达式（整数 / const 名 / `N` / 算术 / 位运算 / `as` / 括号内比较），却看到{got}"
                     ),
                 ));
                 Expr::Error(start)
@@ -1498,13 +1513,15 @@ impl Parser {
         lhs
     }
 
-    /// 左移 `<<`：优先级高于 `& | ^`、低于 `+ -`（与 Rust 一致）。
-    /// 右移 `>>` 在 const 泛型实参里与嵌套泛型闭合 `>>` 有歧义（`Buffer<8 >> 1>>`），本轮仍未支持。
+    /// 移位（`<<`/`>>`）：优先级高于 `& | ^`、低于 `+ -`（与 Rust 一致）。
+    /// 2027-01-01：`>>` 仅在括号内启用（`(N >> 1)`）——顶层 `>>` 与嵌套泛型闭合 `>>` 歧义
+    /// （`Buffer<8 >> 1>>`），仍不支持；`<<` 无歧义，始终可用。
     fn parse_const_arg_shift(&mut self) -> Expr {
         let mut lhs = self.parse_const_arg_add();
         loop {
             let op = match self.peek() {
                 TokenKind::Shl => BinOp::Shl,
+                TokenKind::Shr if self.const_arg_parens > 0 => BinOp::Shr,
                 _ => break,
             };
             let start = self.span();
@@ -1554,7 +1571,8 @@ impl Parser {
         lhs
     }
 
-    fn parse_const_arg_expr(&mut self) -> Expr {
+    /// 位或 `|`（高于比较、低于 `^`/`&`）。
+    fn parse_const_arg_bitor(&mut self) -> Expr {
         let mut lhs = self.parse_const_arg_bitxor();
         while self.at(&TokenKind::Pipe) {
             let start = self.span();
@@ -1570,30 +1588,41 @@ impl Parser {
         lhs
     }
 
-    /// 判断泛型实参里的 `(` 是 const 表达式括号还是类型括号/元组：以整数/`-` 开头按表达式；
-    /// 以标识符/`(` 开头时，括号内出现 const 运算符/`as` 才按表达式（`(N)` 仍按类型括号）。
-    fn const_arg_paren_is_expr(&self) -> bool {
-        let first = self.peek_at(1);
-        if matches!(first, TokenKind::Int { .. } | TokenKind::Minus) {
-            return true;
+    /// 比较（`== != < <= > >=`）：2027-01-01 起支持，但**仅在括号内**启用——顶层 `>`/`>>`
+    /// 与泛型闭合有歧义；比较结果是 bool，可经 `as usize` 转回 usize（如 `(N > 2) as usize`）。
+    fn parse_const_arg_expr(&mut self) -> Expr {
+        let mut lhs = self.parse_const_arg_bitor();
+        if self.const_arg_parens == 0 {
+            return lhs;
         }
-        if !matches!(first, TokenKind::Ident(_) | TokenKind::LParen) {
-            return false;
+        loop {
+            let op = match self.peek() {
+                TokenKind::EqEq => BinOp::Eq,
+                TokenKind::Ne => BinOp::Ne,
+                TokenKind::Lt => BinOp::Lt,
+                TokenKind::Le => BinOp::Le,
+                TokenKind::Gt => BinOp::Gt,
+                TokenKind::Ge => BinOp::Ge,
+                _ => break,
+            };
+            let start = self.span();
+            self.bump();
+            let rhs = self.parse_const_arg_bitor();
+            lhs = Expr::Binary {
+                op,
+                lhs: Box::new(lhs),
+                rhs: Box::new(rhs),
+                span: start.merge(self.prev_span()),
+            };
         }
-        let mut depth = 0usize;
-        let mut saw_op = false;
-        for i in 0..256usize {
-            match self.peek_at(i) {
-                TokenKind::LParen => depth += 1,
-                TokenKind::RParen => {
-                    depth = depth.saturating_sub(1);
-                    if depth == 0 {
-                        return saw_op;
-                    }
-                }
-                // 元组类型 `(i64, &i64)` 不是 const 表达式（const 泛型仅 usize，不支持元组表达式）。
-                TokenKind::Comma => return false,
-                TokenKind::Plus
+        lhs
+    }
+
+    /// const 表达式里可出现在标识符后的运算符/`as`/比较 token（括号判定用）。
+    fn const_arg_is_op(k: &TokenKind) -> bool {
+        matches!(
+            k,
+            TokenKind::Plus
                 | TokenKind::Minus
                 | TokenKind::Star
                 | TokenKind::Slash
@@ -1602,16 +1631,77 @@ impl Parser {
                 | TokenKind::Pipe
                 | TokenKind::Caret
                 | TokenKind::Shl
-                | TokenKind::As => {
-                    if depth >= 1 {
-                        saw_op = true;
-                    }
+                | TokenKind::Shr
+                | TokenKind::As
+                | TokenKind::EqEq
+                | TokenKind::Ne
+                | TokenKind::Lt
+                | TokenKind::Le
+                | TokenKind::Gt
+                | TokenKind::Ge
+        )
+    }
+
+    /// 判断泛型实参里的 `(` 是 const 表达式括号还是类型括号/元组。
+    /// 跳过开头嵌套 `(` 后看首个 token：整数/`-` 直接按表达式；标识符后跟运算符/`as`/比较按表达式
+    /// （`(N + 1)`、`(N & 3)`、`(N as usize)`、`(N > 2)`）；`(Foo<...>)`（同层有 `>`/`>>`）按类型；
+    /// `(i64, T)` 元组、`(&T)`、`(fn() -> T)` 按类型；`(N)` 仍按类型括号（旧行为）。
+    fn const_arg_paren_is_expr(&self) -> bool {
+        let mut i = 0usize;
+        let mut depth = 0usize;
+        loop {
+            match self.peek_at(i) {
+                TokenKind::LParen => {
+                    depth += 1;
+                    i += 1;
                 }
-                TokenKind::Eof => return false,
-                _ => {}
+                _ => break,
+            }
+            if i > 256 {
+                return false;
             }
         }
-        false
+        match self.peek_at(i) {
+            TokenKind::Int { .. } | TokenKind::Minus | TokenKind::True | TokenKind::False => {
+                return true
+            }
+            TokenKind::Ident(_) => {}
+            _ => return false,
+        }
+        let next = self.peek_at(i + 1);
+        if matches!(next, TokenKind::RParen) {
+            // `((N) as usize)`、`((N) + 1)`：首原子是括号内标识符，闭合后跟运算符 → 表达式；
+            // `((i64))`/`((N))` 闭合后无运算符 → 仍按类型括号。
+            let mut j = i + 1;
+            let mut d = depth;
+            while d > 0 && matches!(self.peek_at(j), TokenKind::RParen) {
+                d -= 1;
+                j += 1;
+            }
+            return Self::const_arg_is_op(self.peek_at(j));
+        }
+        if matches!(next, TokenKind::Lt) {
+            // `(Foo<...>)` 类型 vs `(N < ...)` 比较：扫描到最内层 `)` 前，同层出现 `>`/`>>` 视为泛型类型。
+            let mut j = i + 1;
+            let mut d = depth;
+            while j < i + 256 {
+                match self.peek_at(j) {
+                    TokenKind::LParen => d += 1,
+                    TokenKind::RParen => {
+                        d = d.saturating_sub(1);
+                        if d < depth {
+                            return true;
+                        }
+                    }
+                    TokenKind::Gt | TokenKind::Shr if d == depth => return false,
+                    TokenKind::Eof => return false,
+                    _ => {}
+                }
+                j += 1;
+            }
+            return false;
+        }
+        Self::const_arg_is_op(next)
     }
 
     /// OQ-U-06：泛型实参（类型或 const 表达式）。单名先记为 `Type::Named`（由 mono 按参数种类解析）；
@@ -1620,6 +1710,10 @@ impl Parser {
         match self.peek().clone() {
             TokenKind::Int { .. } => Type::Const(Box::new(self.parse_const_arg_expr())),
             TokenKind::Minus => Type::Const(Box::new(self.parse_const_arg_expr())),
+            // 2027-01-01：裸 bool 字面量按 const 表达式交给 mono（顶层仍需 usize → 明确 E-TYPE-MISMATCH）。
+            TokenKind::True | TokenKind::False => {
+                Type::Const(Box::new(self.parse_const_arg_expr()))
+            }
             TokenKind::LParen => {
                 if self.const_arg_paren_is_expr() {
                     Type::Const(Box::new(self.parse_const_arg_expr()))

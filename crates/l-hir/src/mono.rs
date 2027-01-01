@@ -166,6 +166,22 @@ fn subst_type(t: &Type, map: &HashMap<String, Type>) -> Type {
     }
 }
 
+/// OQ-U-06（2027-01-01）：const 泛型表达式中间值——整数（usize 语义）或比较结果 bool。
+#[derive(Clone, Copy)]
+enum ConstArgValue {
+    Int(u64),
+    Bool(bool),
+}
+
+impl ConstArgValue {
+    fn as_int(self) -> Option<u64> {
+        match self {
+            Self::Int(v) => Some(v),
+            Self::Bool(_) => None,
+        }
+    }
+}
+
 /// 2027-01-01 OQ-U-06：const 泛型表达式 `as` 的目标无符号整数掩码（usize/u64 → 全 1）。
 fn const_arg_cast_mask(ty: &Type) -> Option<u64> {
     let bits = match ty {
@@ -359,25 +375,27 @@ impl<'a> Mono<'a> {
         (map, consts)
     }
 
-    /// OQ-U-06：整数常量表达式求值（`+ - * / % & | ^ <<`、`as` 无符号整数转换、括号、整数、const 名/当前 `N`）。
+    /// OQ-U-06（2027-01-01）：常量表达式求值（`+ - * / % & | ^ << >>`、比较 `== != < <= > >=`、`as`
+    /// 无符号整数转换、括号、整数、const 名/当前 `N`）。返回整数或布尔中间值；顶层 const 实参须为整数。
     fn eval_const_expr(
         &self,
         e: &Expr,
         bound: &HashMap<String, u64>,
         depth: u8,
-    ) -> Result<u64, String> {
+    ) -> Result<ConstArgValue, String> {
         if depth > 32 {
             return Err("常量表达式嵌套过深/存在循环引用".to_string());
         }
         match e {
-            Expr::Int { value, .. } => Ok(*value),
+            Expr::Int { value, .. } => Ok(ConstArgValue::Int(*value)),
+            Expr::Bool(b, _) => Ok(ConstArgValue::Bool(*b)),
             Expr::Paren(inner) => self.eval_const_expr(inner, bound, depth),
             Expr::Path(n, _) => {
                 if let Some(v) = bound.get(n) {
-                    return Ok(*v);
+                    return Ok(ConstArgValue::Int(*v));
                 }
                 if let Some(v) = self.cur_consts.get(n) {
-                    return Ok(*v);
+                    return Ok(ConstArgValue::Int(*v));
                 }
                 if let Some(def) = self.const_defs.get(n) {
                     return self.eval_const_expr(def, bound, depth + 1);
@@ -389,81 +407,128 @@ impl<'a> Mono<'a> {
                 expr,
                 ..
             } => {
-                let v = self.eval_const_expr(expr, bound, depth)?;
+                let v = self
+                    .eval_const_expr(expr, bound, depth)?
+                    .as_int()
+                    .ok_or_else(|| "const 表达式 `-` 需要整数操作数（得到 bool）".to_string())?;
                 if v == 0 {
-                    Ok(0)
+                    Ok(ConstArgValue::Int(0))
                 } else {
                     Err(format!("const 表达式得到负数 `-{v}`（需要 usize 常量）"))
                 }
             }
-            // 2027-01-01 OQ-U-06：`as` 无符号整数转换（截断；usize/u64 恒等）。
+            // 2027-01-01 OQ-U-06：`as` 无符号整数转换（截断；usize/u64 恒等；bool → 0/1）。
             Expr::Cast { expr, ty, .. } => {
                 let v = self.eval_const_expr(expr, bound, depth)?;
-                const_arg_cast_mask(ty).map(|mask| v & mask).ok_or_else(|| {
-                    "const 泛型表达式的 `as` 只支持无符号整数类型（u8/u16/u32/u64/usize）"
-                        .to_string()
-                })
+                let mask = const_arg_cast_mask(ty).ok_or_else(|| {
+                    "const 泛型表达式的 `as` 只支持无符号整数类型（u8/u16/u32/u64/usize）".to_string()
+                })?;
+                Ok(ConstArgValue::Int(match v {
+                    ConstArgValue::Int(x) => x & mask,
+                    ConstArgValue::Bool(b) => (b as u64) & mask,
+                }))
             }
             Expr::Binary { op, lhs, rhs, .. } => {
                 let a = self.eval_const_expr(lhs, bound, depth)?;
                 let b = self.eval_const_expr(rhs, bound, depth)?;
+                // 2027-01-01 OQ-U-06：比较 → bool 中间值（整数按 usize 无符号比较；bool 支持 ==/!=）。
                 match op {
+                    ast::BinOp::Eq | ast::BinOp::Ne => {
+                        let eq = if let (ConstArgValue::Bool(x), ConstArgValue::Bool(y)) = (a, b) {
+                            x == y
+                        } else {
+                            let x = a.as_int().ok_or_else(|| {
+                                "const 表达式比较需要同为整数或同为 bool（得到 bool 与整数混用）"
+                                    .to_string()
+                            })?;
+                            let y = b.as_int().ok_or_else(|| {
+                                "const 表达式比较需要同为整数或同为 bool（得到整数与 bool 混用）"
+                                    .to_string()
+                            })?;
+                            x == y
+                        };
+                        let r = if matches!(op, ast::BinOp::Eq) { eq } else { !eq };
+                        return Ok(ConstArgValue::Bool(r));
+                    }
+                    ast::BinOp::Lt | ast::BinOp::Le | ast::BinOp::Gt | ast::BinOp::Ge => {
+                        let x = a.as_int().ok_or_else(|| {
+                            "const 表达式大小比较需要整数操作数（得到 bool）".to_string()
+                        })?;
+                        let y = b.as_int().ok_or_else(|| {
+                            "const 表达式大小比较需要整数操作数（得到 bool）".to_string()
+                        })?;
+                        let r = match op {
+                            ast::BinOp::Lt => x < y,
+                            ast::BinOp::Le => x <= y,
+                            ast::BinOp::Gt => x > y,
+                            _ => x >= y,
+                        };
+                        return Ok(ConstArgValue::Bool(r));
+                    }
+                    ast::BinOp::And | ast::BinOp::Or => {
+                        return Err("const 泛型实参暂不支持 `&&`/`||`".to_string());
+                    }
+                    _ => {}
+                }
+                let a = a.as_int().ok_or_else(|| {
+                    "const 表达式算术/位运算需要整数操作数（得到 bool）".to_string()
+                })?;
+                let b = b.as_int().ok_or_else(|| {
+                    "const 表达式算术/位运算需要整数操作数（得到 bool）".to_string()
+                })?;
+                let v = match op {
                     ast::BinOp::Add => a
                         .checked_add(b)
-                        .ok_or_else(|| format!("const 表达式溢出：{a} + {b}")),
+                        .ok_or_else(|| format!("const 表达式溢出：{a} + {b}"))?,
                     ast::BinOp::Sub => {
                         if a >= b {
-                            Ok(a - b)
+                            a - b
                         } else {
-                            Err(format!(
+                            return Err(format!(
                                 "const 表达式得到负数 `{a} - {b}`（需要 usize 常量）"
-                            ))
+                            ));
                         }
                     }
                     ast::BinOp::Mul => a
                         .checked_mul(b)
-                        .ok_or_else(|| format!("const 表达式溢出：{a} * {b}")),
+                        .ok_or_else(|| format!("const 表达式溢出：{a} * {b}"))?,
                     ast::BinOp::Div => {
                         if b == 0 {
-                            Err("const 表达式除以 0".to_string())
-                        } else {
-                            Ok(a / b)
+                            return Err("const 表达式除以 0".to_string());
                         }
+                        a / b
                     }
                     ast::BinOp::Rem => {
                         if b == 0 {
-                            Err("const 表达式对 0 取余".to_string())
-                        } else {
-                            Ok(a % b)
+                            return Err("const 表达式对 0 取余".to_string());
                         }
+                        a % b
                     }
-                    ast::BinOp::BitAnd => Ok(a & b),
-                    ast::BinOp::BitOr => Ok(a | b),
-                    ast::BinOp::BitXor => Ok(a ^ b),
-                    ast::BinOp::Shl => {
+                    ast::BinOp::BitAnd => a & b,
+                    ast::BinOp::BitOr => a | b,
+                    ast::BinOp::BitXor => a ^ b,
+                    ast::BinOp::Shl | ast::BinOp::Shr => {
                         if b >= 64 {
-                            Err(format!("const 表达式移位位数越界：{b}（应为 0..63）"))
+                            return Err(format!("const 表达式移位位数越界：{b}（应为 0..63）"));
+                        }
+                        if matches!(op, ast::BinOp::Shl) {
+                            a << b
                         } else {
-                            Ok(a << b)
+                            a >> b
                         }
                     }
-                    ast::BinOp::Shr => {
-                        if b >= 64 {
-                            Err(format!("const 表达式移位位数越界：{b}（应为 0..63）"))
-                        } else {
-                            Ok(a >> b)
-                        }
+                    _ => {
+                        return Err(
+                            "const 泛型实参只支持 `+ - * / % & | ^ << >>`、比较、`as` 无符号整数转换"
+                                .to_string(),
+                        )
                     }
-                    _ => Err(
-                        "const 泛型实参只支持 `+ - * / % & | ^ <<` 整数算术与 `as` 无符号整数转换"
-                            .to_string(),
-                    ),
-                }
+                };
+                Ok(ConstArgValue::Int(v))
             }
-            Expr::Bool(_, _) => Err("布尔值不能作 const 泛型实参（需要 usize 常量）".to_string()),
             Expr::Char(_, _) => Err("字符不能作 const 泛型实参（需要 usize 常量）".to_string()),
             _ => Err(
-                "仅支持整数/const 名/`N`/`+ - * / % & | ^ <<`/`as` 无符号整数转换/括号的常量表达式"
+                "仅支持整数/const 名/`N`/`+ - * / % & | ^ <<`、括号内 `>>` 与比较、`as` 无符号整数转换的常量表达式"
                     .to_string(),
             ),
         }
@@ -478,21 +543,46 @@ impl<'a> Mono<'a> {
         bound: &HashMap<String, u64>,
         span: Span,
     ) -> Option<u64> {
+        let help = "const 实参写整数、顶层 const 名、`N`、`+ - * / % & | ^ <<`、括号内 `>>`/比较（如 `(N > 2) as usize`）、`as` 无符号整数转换表达式；不得用运行时值/类型";
         match a {
-            Type::Const(e) => match self.eval_const_expr(e, bound, 0) {
-                Ok(v) => Some(v),
-                Err(msg) => {
-                    self.err(
+            Type::Const(e) => {
+                match self.eval_const_expr(e, bound, 0) {
+                    Ok(ConstArgValue::Int(v)) => Some(v),
+                    Ok(ConstArgValue::Bool(_)) => {
+                        self.err(
+                        codes::TYPE_MISMATCH,
+                        span,
+                        format!(
+                            "泛型 `{base}` 的 const 参数 `{pname}` 需要 usize 常量，却得到布尔值（比较结果可写 `(…) as usize`）"
+                        ),
+                        help,
+                    );
+                        None
+                    }
+                    Err(msg) => {
+                        self.err(
                         codes::TYPE_MISMATCH,
                         span,
                         format!("泛型 `{base}` 的 const 参数 `{pname}` 需要编译期常量（usize）：{msg}"),
-                        "const 实参写整数、顶层 const 名、`N` 或 `+ - * / % & | ^ <<`/`as` 无符号整数转换表达式；不得用运行时值/类型",
+                        help,
+                    );
+                        None
+                    }
+                }
+            }
+            Type::Named(n) => match self.eval_const_expr(&Expr::Path(n.clone(), span), bound, 0) {
+                Ok(ConstArgValue::Int(v)) => Some(v),
+                Ok(ConstArgValue::Bool(_)) => {
+                    self.err(
+                        codes::TYPE_MISMATCH,
+                        span,
+                        format!(
+                            "泛型 `{base}` 的 const 参数 `{pname}` 需要 usize 常量：实参 `{n}` 是布尔值（可 `as usize` 转换）"
+                        ),
+                        help,
                     );
                     None
                 }
-            },
-            Type::Named(n) => match self.eval_const_expr(&Expr::Path(n.clone(), span), bound, 0) {
-                Ok(v) => Some(v),
                 Err(msg) => {
                     self.err(
                         codes::TYPE_MISMATCH,
@@ -500,7 +590,7 @@ impl<'a> Mono<'a> {
                         format!(
                             "泛型 `{base}` 的 const 参数 `{pname}` 需要编译期常量：实参 `{n}` 不是常量（{msg}）"
                         ),
-                        "const 实参写整数、顶层 const 名、`N` 或 `+ - * / % & | ^ <<`/`as` 无符号整数转换表达式；不得用运行时值/类型",
+                        help,
                     );
                     None
                 }
@@ -1840,7 +1930,7 @@ impl<'a> Mono<'a> {
                         }
                     }
                     Type::Const(expr) => {
-                        let v = self.eval_const_expr(expr, &consts, 0).ok()?;
+                        let v = self.eval_const_expr(expr, &consts, 0).ok()?.as_int()?;
                         if v != actual_v {
                             return None;
                         }
@@ -1848,7 +1938,8 @@ impl<'a> Mono<'a> {
                     Type::Named(n) => {
                         let v = self
                             .eval_const_expr(&Expr::Path(n.clone(), tpl.span), &consts, 0)
-                            .ok()?;
+                            .ok()?
+                            .as_int()?;
                         if v != actual_v {
                             return None;
                         }
