@@ -2593,6 +2593,87 @@ emit:
 "#,
         );
     }
+    if need_fmt || need_print {
+        // 2027-01-01 GL-04f：整数宽度/对齐（`[<|>][宽度]`，空格填充）String sink helper。
+        out.push_str(
+            r#"
+@.man.fmtspec.spaces.s = private unnamed_addr constant [64 x i8] c"                                                                "
+
+define void @__man_string_push_int_pad(ptr %s, i64 %v, i64 %bits, i64 %base, i64 %upper, i64 %width, i64 %left, i64 %decsigned) {
+entry:
+  %isdec = icmp eq i64 %base, 10
+  %sgn = icmp ne i64 %decsigned, 0
+  %dec_signed = and i1 %isdec, %sgn
+  %neg = icmp slt i64 %v, 0
+  %negok = and i1 %dec_signed, %neg
+  %abs = sub i64 0, %v
+  %bm = sub i64 %bits, 1
+  %sh = shl i64 1, %bm
+  %sh2 = shl i64 %sh, 1
+  %mask = sub i64 %sh2, 1
+  %masked = and i64 %v, %mask
+  %mag_dec = select i1 %negok, i64 %abs, i64 %v
+  %mag = select i1 %isdec, i64 %mag_dec, i64 %masked
+  %upzero = icmp eq i64 %upper, 0
+  %isupper = xor i1 %upzero, true
+  %buf = alloca [64 x i8], align 1
+  %valp = alloca i64, align 8
+  store i64 %mag, ptr %valp
+  %posp = alloca i64, align 8
+  store i64 64, ptr %posp
+  br label %loop
+loop:
+  %p0 = load i64, ptr %posp
+  %p = sub i64 %p0, 1
+  store i64 %p, ptr %posp
+  %val = load i64, ptr %valp
+  %digit = urem i64 %val, %base
+  %q = udiv i64 %val, %base
+  %isbig = icmp uge i64 %digit, 10
+  %d10 = add i64 %digit, 48
+  %dA = add i64 %digit, 55
+  %da = add i64 %digit, 87
+  %upperd = select i1 %isupper, i64 %dA, i64 %da
+  %ch64 = select i1 %isbig, i64 %upperd, i64 %d10
+  %ch = trunc i64 %ch64 to i8
+  %bp = getelementptr [64 x i8], ptr %buf, i64 0, i64 %p
+  store i8 %ch, ptr %bp
+  %done = icmp eq i64 %q, 0
+  br i1 %done, label %sign, label %cont
+cont:
+  store i64 %q, ptr %valp
+  br label %loop
+sign:
+  br i1 %negok, label %dash, label %padcalc
+dash:
+  %p1 = load i64, ptr %posp
+  %p2 = sub i64 %p1, 1
+  store i64 %p2, ptr %posp
+  %np = getelementptr [64 x i8], ptr %buf, i64 0, i64 %p2
+  store i8 45, ptr %np
+  br label %padcalc
+padcalc:
+  %cstart = load i64, ptr %posp
+  %len = sub i64 64, %cstart
+  %less = icmp ult i64 %len, %width
+  %pad0 = sub i64 %width, %len
+  %pad = select i1 %less, i64 %pad0, i64 0
+  %isleft = icmp ne i64 %left, 0
+  %l0 = select i1 %isleft, i64 0, i64 %pad
+  %r0 = select i1 %isleft, i64 %pad, i64 0
+  %lpad = select i1 %less, i64 %l0, i64 0
+  %rpad = select i1 %less, i64 %r0, i64 0
+  %spc = getelementptr [64 x i8], ptr @.man.fmtspec.spaces.s, i64 0, i64 0
+  call void @__man_string_push_str(ptr %s, ptr %spc, i64 %lpad)
+  %cp = getelementptr [64 x i8], ptr %buf, i64 0, i64 %cstart
+  call void @__man_string_push_str(ptr %s, ptr %cp, i64 %len)
+  call void @__man_string_push_str(ptr %s, ptr %spc, i64 %rpad)
+  ret void
+}
+
+"#,
+        );
+    }
     if need_into || need_float {
         // 共享核心（String 浮点与 format_into 都用）：
         // 字节拷贝 + 无符号十进制数字 + 浮点缓冲区（不依赖 CRT，freestanding 同路径）。
@@ -2940,6 +3021,85 @@ emit:
   %sp = getelementptr [64 x i8], ptr %buf, i64 0, i64 %p3
   %end = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %pos, ptr %sp, i64 %len)
   ret i64 %end
+}
+
+"#,
+        );
+        // 2027-01-01 GL-04f：整数宽度/对齐（`[<|>][宽度]`，空格填充）缓冲 sink helper（format_into/kprint）。
+        out.push_str(
+            r#"
+@.man.fmtspec.spaces.b = private unnamed_addr constant [64 x i8] c"                                                                "
+
+define internal i64 @__man_fmt_int_pad(ptr %dst, i64 %cap, i64 %pos, i64 %v, i64 %bits, i64 %base, i64 %upper, i64 %width, i64 %left, i64 %decsigned) {
+entry:
+  %isdec = icmp eq i64 %base, 10
+  %sgn = icmp ne i64 %decsigned, 0
+  %dec_signed = and i1 %isdec, %sgn
+  %neg = icmp slt i64 %v, 0
+  %negok = and i1 %dec_signed, %neg
+  %abs = sub i64 0, %v
+  %bm = sub i64 %bits, 1
+  %sh = shl i64 1, %bm
+  %sh2 = shl i64 %sh, 1
+  %mask = sub i64 %sh2, 1
+  %masked = and i64 %v, %mask
+  %mag_dec = select i1 %negok, i64 %abs, i64 %v
+  %mag = select i1 %isdec, i64 %mag_dec, i64 %masked
+  %upzero = icmp eq i64 %upper, 0
+  %isupper = xor i1 %upzero, true
+  %buf = alloca [64 x i8], align 1
+  %valp = alloca i64, align 8
+  store i64 %mag, ptr %valp
+  %posp = alloca i64, align 8
+  store i64 64, ptr %posp
+  br label %loop
+loop:
+  %p0 = load i64, ptr %posp
+  %p = sub i64 %p0, 1
+  store i64 %p, ptr %posp
+  %val = load i64, ptr %valp
+  %digit = urem i64 %val, %base
+  %q = udiv i64 %val, %base
+  %isbig = icmp uge i64 %digit, 10
+  %d10 = add i64 %digit, 48
+  %dA = add i64 %digit, 55
+  %da = add i64 %digit, 87
+  %upperd = select i1 %isupper, i64 %dA, i64 %da
+  %ch64 = select i1 %isbig, i64 %upperd, i64 %d10
+  %ch = trunc i64 %ch64 to i8
+  %bp = getelementptr [64 x i8], ptr %buf, i64 0, i64 %p
+  store i8 %ch, ptr %bp
+  %done = icmp eq i64 %q, 0
+  br i1 %done, label %sign, label %cont
+cont:
+  store i64 %q, ptr %valp
+  br label %loop
+sign:
+  br i1 %negok, label %dash, label %padcalc
+dash:
+  %p1 = load i64, ptr %posp
+  %p2 = sub i64 %p1, 1
+  store i64 %p2, ptr %posp
+  %np = getelementptr [64 x i8], ptr %buf, i64 0, i64 %p2
+  store i8 45, ptr %np
+  br label %padcalc
+padcalc:
+  %cstart = load i64, ptr %posp
+  %len = sub i64 64, %cstart
+  %less = icmp ult i64 %len, %width
+  %pad0 = sub i64 %width, %len
+  %pad = select i1 %less, i64 %pad0, i64 0
+  %isleft = icmp ne i64 %left, 0
+  %l0 = select i1 %isleft, i64 0, i64 %pad
+  %r0 = select i1 %isleft, i64 %pad, i64 0
+  %lpad = select i1 %less, i64 %l0, i64 0
+  %rpad = select i1 %less, i64 %r0, i64 0
+  %spc = getelementptr [64 x i8], ptr @.man.fmtspec.spaces.b, i64 0, i64 0
+  %e1 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %pos, ptr %spc, i64 %lpad)
+  %cp = getelementptr [64 x i8], ptr %buf, i64 0, i64 %cstart
+  %e2 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %e1, ptr %cp, i64 %len)
+  %e3 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %e2, ptr %spc, i64 %rpad)
+  ret i64 %e3
 }
 
 "#,
@@ -7815,7 +7975,27 @@ fn emit_format_buffer(ctx: &mut FnCtx, parts: &[l_mir::FormatPart]) -> String {
                         .push_str(&format!("  {t} = {ext} {vt} {v} to i64\n"));
                     t
                 };
-                if *spec == l_frontend::ast::FormatSpec::Dec {
+                let bits = match ctx.types.data(*ty) {
+                    TyData::Int { bits, .. } => *bits as u64,
+                    _ => 64,
+                };
+                let (base, upper): (u64, u64) = match spec.radix {
+                    l_frontend::ast::FormatRadix::Dec => (10, 0),
+                    l_frontend::ast::FormatRadix::HexLower => (16, 0),
+                    l_frontend::ast::FormatRadix::HexUpper => (16, 1),
+                    l_frontend::ast::FormatRadix::Bin => (2, 0),
+                };
+                if let Some(w) = spec.width {
+                    let left: u64 = if spec.align == l_frontend::ast::FormatAlign::Left {
+                        1
+                    } else {
+                        0
+                    };
+                    let dec_signed: u64 = if base == 10 && !unsigned { 1 } else { 0 };
+                    ctx.out.push_str(&format!(
+                        "  call void @__man_string_push_int_pad(ptr {sp}, i64 {v64}, i64 {bits}, i64 {base}, i64 {upper}, i64 {w}, i64 {left}, i64 {dec_signed})\n"
+                    ));
+                } else if base == 10 {
                     let helper = if unsigned {
                         "__man_string_push_u64"
                     } else {
@@ -7824,16 +8004,6 @@ fn emit_format_buffer(ctx: &mut FnCtx, parts: &[l_mir::FormatPart]) -> String {
                     ctx.out
                         .push_str(&format!("  call void @{helper}(ptr {sp}, i64 {v64})\n"));
                 } else {
-                    let bits = match ctx.types.data(*ty) {
-                        TyData::Int { bits, .. } => *bits as u64,
-                        _ => 64,
-                    };
-                    let (base, upper): (u64, u64) = match spec {
-                        l_frontend::ast::FormatSpec::HexLower => (16, 0),
-                        l_frontend::ast::FormatSpec::HexUpper => (16, 1),
-                        l_frontend::ast::FormatSpec::Bin => (2, 0),
-                        l_frontend::ast::FormatSpec::Dec => unreachable!(),
-                    };
                     ctx.out.push_str(&format!(
                         "  call void @__man_string_push_radix(ptr {sp}, i64 {v64}, i64 {bits}, i64 {base}, i64 {upper})\n"
                     ));
@@ -9834,7 +10004,27 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             w
                         };
                         let end = ctx.tmp();
-                        if *spec == l_frontend::ast::FormatSpec::Dec {
+                        let bits = match ctx.types.data(*ty) {
+                            TyData::Int { bits, .. } => *bits as u64,
+                            _ => 64,
+                        };
+                        let (base, upper): (u64, u64) = match spec.radix {
+                            l_frontend::ast::FormatRadix::Dec => (10, 0),
+                            l_frontend::ast::FormatRadix::HexLower => (16, 0),
+                            l_frontend::ast::FormatRadix::HexUpper => (16, 1),
+                            l_frontend::ast::FormatRadix::Bin => (2, 0),
+                        };
+                        if let Some(w) = spec.width {
+                            let left: u64 = if spec.align == l_frontend::ast::FormatAlign::Left {
+                                1
+                            } else {
+                                0
+                            };
+                            let dec_signed: u64 = if base == 10 && !unsigned { 1 } else { 0 };
+                            ctx.out.push_str(&format!(
+                                "  {end} = call i64 @__man_fmt_int_pad(ptr {buf}, i64 64, i64 0, i64 {v64}, i64 {bits}, i64 {base}, i64 {upper}, i64 {w}, i64 {left}, i64 {dec_signed})\n"
+                            ));
+                        } else if base == 10 {
                             let helper = if unsigned {
                                 "__man_fmt_u64"
                             } else {
@@ -9844,16 +10034,6 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 "  {end} = call i64 @{helper}(ptr {buf}, i64 64, i64 0, i64 {v64})\n"
                             ));
                         } else {
-                            let bits = match ctx.types.data(*ty) {
-                                TyData::Int { bits, .. } => *bits as u64,
-                                _ => 64,
-                            };
-                            let (base, upper): (u64, u64) = match spec {
-                                l_frontend::ast::FormatSpec::HexLower => (16, 0),
-                                l_frontend::ast::FormatSpec::HexUpper => (16, 1),
-                                l_frontend::ast::FormatSpec::Bin => (2, 0),
-                                l_frontend::ast::FormatSpec::Dec => unreachable!(),
-                            };
                             ctx.out.push_str(&format!(
                                 "  {end} = call i64 @__man_fmt_radix(ptr {buf}, i64 64, i64 0, i64 {v64}, i64 {bits}, i64 {base}, i64 {upper})\n"
                             ));
@@ -9924,7 +10104,27 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 .push_str(&format!("  {w} = {ext} {vt} {v} to i64\n"));
                             w
                         };
-                        if *spec == l_frontend::ast::FormatSpec::Dec {
+                        let bits = match ctx.types.data(*ty) {
+                            TyData::Int { bits, .. } => *bits as u64,
+                            _ => 64,
+                        };
+                        let (base, upper): (u64, u64) = match spec.radix {
+                            l_frontend::ast::FormatRadix::Dec => (10, 0),
+                            l_frontend::ast::FormatRadix::HexLower => (16, 0),
+                            l_frontend::ast::FormatRadix::HexUpper => (16, 1),
+                            l_frontend::ast::FormatRadix::Bin => (2, 0),
+                        };
+                        if let Some(w) = spec.width {
+                            let left: u64 = if spec.align == l_frontend::ast::FormatAlign::Left {
+                                1
+                            } else {
+                                0
+                            };
+                            let dec_signed: u64 = if base == 10 && !unsigned { 1 } else { 0 };
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i64 @__man_fmt_int_pad(ptr {dp}, i64 {cap}, i64 {pos}, i64 {v64}, i64 {bits}, i64 {base}, i64 {upper}, i64 {w}, i64 {left}, i64 {dec_signed})\n"
+                            ));
+                        } else if base == 10 {
                             let helper = if unsigned {
                                 "__man_fmt_u64"
                             } else {
@@ -9934,16 +10134,6 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 "  {t} = call i64 @{helper}(ptr {dp}, i64 {cap}, i64 {pos}, i64 {v64})\n"
                             ));
                         } else {
-                            let bits = match ctx.types.data(*ty) {
-                                TyData::Int { bits, .. } => *bits as u64,
-                                _ => 64,
-                            };
-                            let (base, upper): (u64, u64) = match spec {
-                                l_frontend::ast::FormatSpec::HexLower => (16, 0),
-                                l_frontend::ast::FormatSpec::HexUpper => (16, 1),
-                                l_frontend::ast::FormatSpec::Bin => (2, 0),
-                                l_frontend::ast::FormatSpec::Dec => unreachable!(),
-                            };
                             ctx.out.push_str(&format!(
                                 "  {t} = call i64 @__man_fmt_radix(ptr {dp}, i64 {cap}, i64 {pos}, i64 {v64}, i64 {bits}, i64 {base}, i64 {upper})\n"
                             ));

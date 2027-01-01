@@ -87,6 +87,73 @@ fn split_interp_spec(inner: &str) -> (String, Option<String>) {
     }
 }
 
+/// 2027-01-01 GL-04f：解析 `@{}` 格式说明符 v1——`[<|>][宽度][x|X|b]`（仅整数）。
+/// 宽度 1..=64、空格填充；零填充/居中/自定义填充与 `Display` 未做（显式报错，不静默）。
+fn parse_format_spec(src: &str) -> Result<crate::ast::FormatSpec, String> {
+    use crate::ast::{FormatAlign, FormatRadix, FormatSpec};
+    if src.is_empty() {
+        return Err(
+            "空格式说明符（`@{...:}`）；v1 支持 `[<|>][宽度][x|X|b]`（仅整数）".to_string(),
+        );
+    }
+    let bytes = src.as_bytes();
+    let mut i = 0usize;
+    let mut align = FormatAlign::Right;
+    match bytes[0] {
+        b'<' => {
+            align = FormatAlign::Left;
+            i = 1;
+        }
+        b'>' => {
+            i = 1;
+        }
+        b'^' => {
+            return Err(format!(
+                "未知格式说明符 `:{src}`（v1 仅 `[<|>][宽度][x|X|b]`；零填充/居中/自定义填充未做）"
+            ));
+        }
+        _ => {}
+    }
+    let dstart = i;
+    while i < bytes.len() && bytes[i].is_ascii_digit() {
+        i += 1;
+    }
+    let width = if i > dstart {
+        let ds = &src[dstart..i];
+        if ds.starts_with('0') {
+            return Err(format!("格式宽度不能以 0 开头（零填充未做）：`:{src}`"));
+        }
+        let w: u32 = ds
+            .parse()
+            .map_err(|_| format!("格式宽度不合法：`:{src}`"))?;
+        if w == 0 || w > 64 {
+            return Err(format!("格式宽度必须在 1..=64：`:{src}`"));
+        }
+        Some(w)
+    } else {
+        None
+    };
+    let radix = match &src[i..] {
+        "" => FormatRadix::Dec,
+        "x" => FormatRadix::HexLower,
+        "X" => FormatRadix::HexUpper,
+        "b" => FormatRadix::Bin,
+        _ => {
+            return Err(format!(
+                "未知格式说明符 `:{src}`（v1 仅 `[<|>][宽度][x|X|b]`；零填充/居中/自定义填充未做）"
+            ));
+        }
+    };
+    if align != FormatAlign::Right && width.is_none() {
+        return Err(format!("对齐说明符需要配合宽度：`:{src}`"));
+    }
+    Ok(FormatSpec {
+        radix,
+        width,
+        align,
+    })
+}
+
 pub fn parse(src: &str) -> ParseResult {
     parse_with_file(src, 0)
 }
@@ -2455,24 +2522,17 @@ impl Parser {
                 }
                 // 2027-01-01 GL-04f：`@{expr:spec}`——顶层（非 `::`、非字符串内）最后一个 `:` 后为说明符。
                 let (expr_src, spec_src) = split_interp_spec(&inner);
-                let mut spec = crate::ast::FormatSpec::Dec;
-                if let Some(sp) = spec_src.as_deref() {
-                    spec = match sp {
-                        "x" => crate::ast::FormatSpec::HexLower,
-                        "X" => crate::ast::FormatSpec::HexUpper,
-                        "b" => crate::ast::FormatSpec::Bin,
-                        other => {
-                            self.diags.push(Diagnostic::error(
-                                codes::FORMAT_MISUSE,
-                                span,
-                                format!(
-                                    "未知格式说明符 `:{other}`（v1 支持 `:x`/`:X`/`:b`，仅整数）"
-                                ),
-                            ));
-                            crate::ast::FormatSpec::Dec
+                let spec = match spec_src.as_deref() {
+                    None => crate::ast::FormatSpec::plain(),
+                    Some(sp) => match parse_format_spec(sp) {
+                        Ok(s) => s,
+                        Err(msg) => {
+                            self.diags
+                                .push(Diagnostic::error(codes::FORMAT_MISUSE, span, msg));
+                            crate::ast::FormatSpec::plain()
                         }
-                    };
-                }
+                    },
+                };
                 match parse_expr_only(&expr_src) {
                     Some(e) => parts.push(FormatPart::Interp {
                         expr: Box::new(e),

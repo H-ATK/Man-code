@@ -149,7 +149,37 @@ fn format_spec_boundaries() {
             "emptyspec",
             "fn f() {\n    let x: i64 = 1i64\n    print(\"@{x:}\")\n}\n",
             "E-FORMAT-MISUSE",
+            "空格式说明符",
+        ),
+        (
+            "zerofill",
+            "fn f() {\n    let x: i64 = 1i64\n    print(\"@{x:08x}\")\n}\n",
+            "E-FORMAT-MISUSE",
+            "不能以 0 开头",
+        ),
+        (
+            "center",
+            "fn f() {\n    let x: i64 = 1i64\n    print(\"@{x:^8}\")\n}\n",
+            "E-FORMAT-MISUSE",
             "未知格式说明符",
+        ),
+        (
+            "alignnowidth",
+            "fn f() {\n    let x: i64 = 1i64\n    print(\"@{x:<}\")\n}\n",
+            "E-FORMAT-MISUSE",
+            "需要配合宽度",
+        ),
+        (
+            "toolarge",
+            "fn f() {\n    let x: i64 = 1i64\n    print(\"@{x:65}\")\n}\n",
+            "E-FORMAT-MISUSE",
+            "必须在 1..=64",
+        ),
+        (
+            "float_width",
+            "fn f() {\n    let x: f64 = 1.5f64\n    print(\"@{x:8}\")\n}\n",
+            "E-FORMAT-TYPE",
+            "只能用于整数",
         ),
         (
             "noexpr",
@@ -166,4 +196,41 @@ fn format_spec_boundaries() {
             "[{tag}] 应含 `{code}` 与 `{msg}`：{err}"
         );
     }
+}
+
+/// 宽度/对齐：`[<|>][宽度]`（空格填充、右对齐默认）+ 进制组合；format/format_into 长度与字节。
+#[test]
+fn format_spec_width_alignment() {
+    let body = r#"
+fn main() i64 {
+    let a: i64 = 42i64
+    let n: i64 = -7i64
+    let b: i8 = -1i8
+    print("[@{a:8}][@{a:<8}][@{a:8x}][@{a:<8x}][@{a:>8x}]\n")
+    print("[@{n:5}][@{n:<5}][@{b:5X}][@{0i64:4}]\n")
+    let s: String = format("@{a:8}")
+    if string_len(s) != 8usize { return 1i64 }
+    let mut buf: [u8; 64] = [0u8; 64]
+    let r: Result<usize, usize> = format_into(&mut buf, "x=@{a:<6}")
+    let k = match r {
+        Result::Ok(v) => v,
+        Result::Err(v) => v,
+    }
+    if k != 8usize { return 2i64 }
+    if buf[0] != 120u8 { return 3i64 }
+    if buf[1] != 61u8 { return 4i64 }
+    if buf[2] != 52u8 { return 5i64 }
+    if buf[3] != 50u8 { return 6i64 }
+    if buf[4] != 32u8 { return 7i64 }
+    if buf[7] != 32u8 { return 8i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("width", body);
+    assert_eq!(c, Some(0), "程序应成功：{out}{err}");
+    let norm = out.replace("\r\n", "\n");
+    assert_eq!(
+        norm, "[      42][42      ][      2a][2a      ][      2a]\n[   -7][-7   ][   FF][   0]\n",
+        "宽度/对齐输出不符：{out:?} err={err:?}"
+    );
 }

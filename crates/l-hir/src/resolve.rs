@@ -3861,7 +3861,7 @@ impl Resolver<'_> {
                                         ty: None,
                                         span: *span,
                                     },
-                                    spec: ast::FormatSpec::Dec,
+                                    spec: ast::FormatSpec::plain(),
                                 });
                             }
                             None => self.diags.push(

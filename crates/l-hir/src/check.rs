@@ -1261,17 +1261,15 @@ impl Checker<'_> {
                                 );
                             }
                             // 2027-01-01 GL-04f：`@{}` 格式说明符（v1 仅整数 `:x`/`:X`/`:b`）。
-                            if *spec != l_frontend::ast::FormatSpec::Dec
-                                && !self.types.is_integer(t)
-                            {
+                            if !spec.is_plain() && !self.types.is_integer(t) {
                                 self.diags.push(
                                     Diagnostic::error(
                                         codes::FORMAT_TYPE,
                                         e.span,
-                                        "`@{...}` 的格式说明符 `:x`/`:X`/`:b` 只能用于整数",
+                                        "`@{...}` 的格式说明符（进制/宽度/对齐）只能用于整数（v1）",
                                     )
                                     .with_help(
-                                        "浮点/`bool`/`str`/`&str` 不支持进制说明符；去掉 `:...` 或先转成整数",
+                                        "浮点/`bool`/`str`/`&str` 的进制/宽度/对齐说明符未做；去掉 `:...` 或先转成整数",
                                     ),
                                 );
                             }

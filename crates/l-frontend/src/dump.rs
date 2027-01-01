@@ -470,11 +470,22 @@ pub fn expr(e: &Expr) -> String {
                     FormatPart::Interp { expr, spec } => {
                         out.push_str("@{");
                         out.push_str(&self::expr(expr));
-                        match spec {
-                            crate::ast::FormatSpec::Dec => {}
-                            crate::ast::FormatSpec::HexLower => out.push_str(":x"),
-                            crate::ast::FormatSpec::HexUpper => out.push_str(":X"),
-                            crate::ast::FormatSpec::Bin => out.push_str(":b"),
+                        let mut s = String::new();
+                        if let Some(w) = spec.width {
+                            if spec.align == crate::ast::FormatAlign::Left {
+                                s.push('<');
+                            }
+                            s.push_str(&w.to_string());
+                        }
+                        match spec.radix {
+                            crate::ast::FormatRadix::Dec => {}
+                            crate::ast::FormatRadix::HexLower => s.push('x'),
+                            crate::ast::FormatRadix::HexUpper => s.push('X'),
+                            crate::ast::FormatRadix::Bin => s.push('b'),
+                        }
+                        if !s.is_empty() {
+                            out.push(':');
+                            out.push_str(&s);
                         }
                         out.push('}');
                     }

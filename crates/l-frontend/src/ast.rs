@@ -689,10 +689,10 @@ impl Expr {
 // ---------------------------------------------------------------- 内联汇编
 
 /// `"x=@x"` 被切成若干段
-/// 2027-01-01 GL-04f（GAP-19 条件 1）：`@{}` 格式说明符（v1 仅整数进制；宽度/对齐/精度与 `Display` 未做）。
+/// 2027-01-01 GL-04f（GAP-19 条件 1）：`@{}` 整数格式说明符的进制。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FormatSpec {
-    /// 无说明符：十进制（整数）/ 默认格式（其他）
+pub enum FormatRadix {
+    /// 无说明符：十进制（带负号）
     Dec,
     /// `:x` 小写十六进制（按整数类型位宽输出无符号位模式，负数为其补码）
     HexLower,
@@ -700,6 +700,38 @@ pub enum FormatSpec {
     HexUpper,
     /// `:b` 二进制
     Bin,
+}
+
+/// 格式说明符对齐（v1 仅左/右，空格填充；居中/零填充/自定义填充未做）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FormatAlign {
+    /// 默认：右对齐（`:<W` 可改左对齐）
+    Right,
+    /// `:<W` 左对齐
+    Left,
+}
+
+/// 2027-01-01 GL-04f：`@{}` 格式说明符（v1 仅整数：`[<|>][宽度][x|X|b]`；宽度 1..=64，空格填充）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FormatSpec {
+    pub radix: FormatRadix,
+    pub width: Option<u32>,
+    pub align: FormatAlign,
+}
+
+impl FormatSpec {
+    /// 无说明符（十进制、无宽度、右对齐）。
+    pub const fn plain() -> Self {
+        Self {
+            radix: FormatRadix::Dec,
+            width: None,
+            align: FormatAlign::Right,
+        }
+    }
+    /// 是否完全无说明符（`@{}` 默认格式）。
+    pub fn is_plain(&self) -> bool {
+        self.radix == FormatRadix::Dec && self.width.is_none() && self.align == FormatAlign::Right
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

@@ -5603,7 +5603,7 @@ impl<'a> FnBuilder<'a> {
             Some(crate::mir::FormatPart::Int {
                 value,
                 ty,
-                spec: l_frontend::ast::FormatSpec::Dec,
+                spec: l_frontend::ast::FormatSpec::plain(),
             })
         } else if self.types.is_float(ty) {
             Some(crate::mir::FormatPart::Float { value, ty })
