@@ -1,10 +1,10 @@
 {
-  "updated_at": "2027-01-01T13:57:44+08:00",
-  "stage": "D515 清单优先 + 并行车道（2027-01-01 13:57）：b29=GL-04b 核心；manual-writer=GL-05 文档；dap-debug=GL-11e DAP；std-host=GL-08 新文件基础；fixer 按需；共享核心文件不并写；无中期全量门/探针/性能；Gate-L NOT_PASSED；1.0 未完成；不称 clean。",
+  "updated_at": "2027-01-01T14:18:19+08:00",
+  "stage": "D516/D517（2027-01-01）：b29 退役→core-2 接 OQ-U-05 位域 S2–S6；并行 manual-writer(GL-05 B5)/dap-debug(DAP 切片3)/std-host(停等接入)/fixer(完成/按需)；共享 git index 混提交事故已记录；清单优先/无中期全量门/性能/探针；Gate-L NOT_PASSED；1.0 未完成；不称 clean。",
   "tests": 2917,
-  "commit": "b29 GL-04b S1 af11c4165（13:57）；D515 并行文档见 git log",
+  "commit": "latest code 97c272771（dap 切片2）；b29 S1 516ed13f8；D516/D517 文档见 git log",
   "miscompile_probes": 991,
-  "state": "▶ D515 并行清单优先（B39 停于 R10/40）；b29 GL-04b S1 已提交 af11c4165，继续 S2–S6；manual-writer/dap-debug/std-host 已启动；tests 2917；miscompile 991/991；探针 730/6570；最终验证后置；不称 clean",
+  "state": "▶ D516/D517 清单优先并行（B39 停于 R10/40）；core-2 接 OQ-U-05 位域 S2–S6（S1 516ed13f8 4/4）；b29 已交 GL-04b v1/OQ-U-06 v1（不收口）退役；manual-writer B5、dap-debug 切片3、std-host 停等 ISS-02、fixer ISS-01/03 FIXED；不称 clean",
   "evidence_counts": "B39-R10 aligned; totals 131/2921/6/2915/2917 (131 bins); snapshot docs/l9.5/evidence-counts.json",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
@@ -176,12 +176,12 @@
     "date": "2027-01-01",
     "user_decision": "能并行的全部并行；用省token的方法最大化开发进度（~13:57）",
     "lanes": {
-      "b29-takeover": "GL-04b user generics compiler core; sole compiler core writer; S1 af11c4165 committed; continue S2-S6",
-      "manual-writer": "GL-05 manual/tutorial/completeness docs; docs/manual/**, docs/l9.5/gl-05*/parallel-docs-*",
-      "dap-debug": "GL-11e DAP/debug tools; crates/lanc/src/dap.rs/lsp.rs/test_runner.rs (if needed), new tests/docs; avoid b29 core",
-      "std-host": "GL-08 G8-0/G8-1 groundwork; new files/dirs only; avoid b29 core/root Cargo without coordination",
-      "fixer": "on demand via docs/l9.5/open-issues-2027-01-01.md; currently none queued",
-      "lead": "plan/status/decisions/issue queue/acceptance/coordination; no Man code"
+      "core-2": "Replaces b29 as sole compiler core writer; OQ-U-05 bitfields S2-S6",
+      "manual-writer": "GL-05 docs; B0-B4 delivered; B5 in progress",
+      "dap-debug": "GL-11e DAP; panic frames 4110fd85e + caller registers 97c272771; slice3 DAP-only",
+      "std-host": "GL-08 standalone std runtime slices 1-4 (55/55); stopped pending core integration",
+      "fixer": "ISS-01/ISS-03 FIXED; on demand",
+      "lead": "status/coordination/issue queue; no Man code"
     },
     "serial_core": "GL-04e/f, GL-04a/c/d, GL-11a/b/c/f/g/h/i/k, GL-08 core integration, GL-11e changes needing emit/frontend: share b29 core files; serial now; evaluate second core writer after b29 stable slice/finishes GL-04b; GL-09/10/11d/11e verification/perf/audit deferred by D514; GL-06 D1-D4 waits GL-08",
     "token_saving": "curated briefs + minimal read set + grep not full reads (no 19 full, 318KB dap.rs, huge manual) + no full gates/complete conformance/full probes/QEMU/perf/optimization/CI wait + small commits + <=10-line reports + stop if blocked + fixer on demand/no idle lanes/no paid/no schedule",
@@ -197,11 +197,33 @@
     "gate_status": "Gate-L NOT_PASSED; 1.0 incomplete; no clean/OSI claim; D91 full gate/complete conformance/independent review restored at final verification only"
   },
   "team": {
-    "b29-takeover": "running: GL-04b core S2+",
-    "manual-writer": "running: GL-05 docs",
-    "dap-debug": "running: GL-11e DAP",
-    "std-host": "running: GL-08 groundwork",
-    "fixer": "not started; on demand",
+    "core-2": "running: OQ-U-05 bitfields S2-S6 (new compiler core writer)",
+    "b29-takeover": "inactive: retired after GL-04b v1 + OQ-U-06 v1 + OQ-U-05 S1 (clean handoff)",
+    "manual-writer": "running: GL-05 B5 docs (bounded)",
+    "dap-debug": "running: GL-11e DAP slice3 DAP-only",
+    "std-host": "inactive: slices 1-4 complete (std/ 55/55); waiting ISS-20270101-02 core integration",
+    "fixer": "inactive: ISS-01/ISS-03 FIXED; on demand",
     "lead": "running"
+  },
+  "core_writer": "core-2 (b29 retired at 2027-01-01 14:16; sole compiler core writer)",
+  "d516": {
+    "date": "2027-01-01",
+    "handoff": "b29 retired (context/time budget near limit); core-2 is sole compiler core writer",
+    "task": "OQ-U-05 bitfields S2-S6 per docs/l9.5/oq-u-05-bitfields-plan-2027-01-01.md; S1 516ed13f8 verified 4/4",
+    "not_closed": "GL-04b v1, OQ-U-06 const generics v1, OQ-U-05 S1 only; GL-11a/GAP-28/GAP-05 OPEN; no clean",
+    "parallel_status": "manual-writer B5; dap-debug 97c272771 slice2/3; std-host stopped after slice4 (55/55); fixer ISS-01/03 FIXED; ISS-02/04/05 OPEN"
+  },
+  "d517": {
+    "date": "2027-01-01",
+    "incident": "shared git index mix: manual-writer commit aecc0794e also included std-host staged G8-0 Pool slice4 files; content intact, history not rewritten; commit inherited [skip ci]; not counted as independent slice4 code commit/CI green",
+    "protocol": "git add -- own files; git commit --only -- own files -m ... (or git commit -m ... -- own files); verify git show --stat --oneline HEAD; no git add -A; no reset/force; report Lead if mixed",
+    "affected": "core-2, dap-debug, manual-writer notified; all future lanes same"
+  },
+  "open_issues": {
+    "ISS-20270101-01": "FIXED (fixer add72c116; Lead verified 5/5)",
+    "ISS-20270101-02": "OPEN (std-host runtime 55/55; core integration pending after GL-04b/core-2 stable)",
+    "ISS-20270101-03": "FIXED (fixer 3376fbaae; Lead verified panic_debug_loc 1/1)",
+    "ISS-20270101-04": "OPEN (Once/SpinLock source-only BI WARN P2; Lead/GL-07 classification)",
+    "ISS-20270101-05": "OPEN (GL-11e remaining CFI/cross-platform/bare-metal/panic payload; Lead scheduling)"
   }
 }

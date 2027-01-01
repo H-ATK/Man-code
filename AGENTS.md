@@ -3,16 +3,14 @@
 >
 > **🧭 用户 10:42–10:58（D495–D498）**：①语言清单全量（1.0=Gate-L+全部语言清单项）；顺序 **语言→编辑器→驱动库**（四驱动库 post-Gate-E；D503：Pure 最后且暂搁置）；Gate-L NOT_PASSED 仍不可开实现。②编辑器**各路径页面独立重写**（非统一界面，仅真可复用组件复用）；模式外功能不存在；**函数定位条每页必备**；首期 EMB/DRV/LIB+项目中心（ISO/APP 设计保留、首期不展示入口）。③全设计文档审阅完成（D498）；④UI/驱动仓只做文档级修订（HOLD 对实现仍有效）；无付费/不称 clean。
 >
-> **▶ 接管（B39 R10；D473/D513/D514）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B39 已停于 R10/40（R11–R40 不跑）；当前主线 Gate-L 清单优先（b29 写 GL-04b；逐项自检续写；问题交 fixer）；tests 2917；miscompile 991/991；探针 730/6570；不称 clean。**
+> **▶ 接管（B39 R10；D473/D513/D514/D516）：core-2 现为唯一 compiler core writer（b29 已退役）；B39 停于 R10/40；当前 Gate-L 清单优先（OQ-U-05 位域 S2–S6）；tests 2917；miscompile 991/991；探针 730/6570；不称 clean。**
 >
-> **▶ B39 检查点：R10 991/991（2010.83s）全量 `miscompile_probes` 全过；HEAD 47cbfcc77；B39 clean 0/10；不称 clean。**
->
-> **▶ B38 40/40 收口（2026-12-31）：R1–R40 完成（b29-takeover，D473）；tests 2907；miscompile 981/981；探针 720/6480；矩阵 r1035；B38 clean 0/40；checkpoint 951/961/971/981 全过；B39 待 Lead 通知（不自动开）。**
+> **▶ B39 检查点：R10 991/991（2010.83s）；HEAD 47cbfcc77；B39 clean 0/10；不称 clean。**
 >
 
 # AGENTS.md — 开工须知（AI 规则唯一入口；2027-01-01 D515 精简版）
 
-> **▶ D514/D515（用户 2027-01-01 ~13:50/13:57）：清单优先 + 能并行全部并行**：停止无限探针/中期大检查；逐项写完整 Gate-L 清单（首项 GL-04b）→轻量自检→无问题直接继续；问题入 open-issues 交 fixer AI；并行车道：b29 核心 GL-04b、manual-writer GL-05 文档、dap-debug GL-11e DAP、std-host GL-08 新文件；共享核心文件不并写；省 token：小读集/grep/无全量门-probes/短报告/写域隔离；全清单写完后统一全量检查/性能/优化/审计/Gate 收口（D91 最终验证阶段恢复）；计划 `docs/l9.5/gate-l-closure-mainline-plan-2027-01-01.md`；19 D514/D515。**
+> **▶ D514/D515（用户 2027-01-01 ~13:50/13:57）：清单优先 + 能并行全部并行**：停止无限探针/中期大检查；逐项写完整 Gate-L 清单（首项 GL-04b）→轻量自检→无问题直接继续；问题入 open-issues 交 fixer AI；并行车道：core-2 核心 OQ-U-05、manual-writer GL-05 文档、dap-debug GL-11e DAP、std-host GL-08 新文件；共享核心文件不并写；省 token：小读集/grep/无全量门-probes/短报告/写域隔离；全清单写完后统一全量检查/性能/优化/审计/Gate 收口（D91 最终验证阶段恢复）；19 D514–D517。**
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。D505：除 Pure 外全部 MITNC；Pure 非商用计划见 §1。
 >
@@ -37,7 +35,7 @@
 
 ## 2. 角色与写入规则
 - **Lead**：计划/评审/验收/文档/状态；**不写 Man 代码**；只写 Lead 文件（19/AGENTS/HANDOFF/manifest/Gate/BOMB/README/规划清单/archive）；不代签、不发布。
-- **主线 AI（b29）**：唯一 compiler core writer；新 P0 候选先报 Lead；**D514：逐项写清单→轻量自检→问题入 open-issues 交 fixer→继续；不等 Lead；不刷探针、不跑中期大检查**。**D515 并行**：manual-writer=GL-05 文档、dap-debug=GL-11e DAP、std-host=GL-08 新文件；共享核心文件只 b29 写；各写域见 19 D515/HANDOFF。
+- **主线 AI（core-2；b29 已退役）**：唯一 compiler core writer；新 P0 候选先报 Lead；**D514：逐项写清单→轻量自检→问题入 open-issues 交 fixer→继续；不等 Lead；不刷探针、不跑中期大检查**。**D515 并行**：manual-writer=GL-05 文档、dap-debug=GL-11e DAP、std-host=GL-08 新文件；共享核心文件只 core-2 写；各写域见 19 D515/HANDOFF。**D517**：提交用路径限定（见 §3）。
 - **docs-delivery / verify-release / independent-review / repair**：只写各自范围；不代签、不关 IR/Gate；独立复核/verify 不可省。
 - **锁**：共享文件/提交/全量门前抢 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock`；门中只读、不跑 cargo/check.cmd、不抢全量门；只清自己进程，禁止全局按名杀。
 - **提交**：只 add 自己文件；禁止 `git add -A`/`git add .`；不 force/reset/clean；只推 main；不改 remote；失败停报；docs-only 可 `[skip ci]`，code/fix 绝不 skip；每轮单次推送。
@@ -45,6 +43,7 @@
 
 ## 3. 门/流程 + 加速规则
 - **D514 清单优先阶段**：不跑全量门/完整 conformance/全量 QEMU/CI 等待/性能/优化；每项保留编译+fmt+定向测试+diff 自审；既有问题入 `docs/l9.5/open-issues-2027-01-01.md` 交 fixer AI；**全清单写完后进入最终验证阶段，恢复 D91 全量门/完整 conformance/独立复核/verify/L2**；期间不称 clean/不关 Gate/IR；P0 不 waiver。
+- **提交路径限定（D517）**：`git add -- 自己文件` 后 `git commit --only -- 自己文件 -m ...`（或 `git commit -m ... -- 自己文件`）；提交后 `git show --stat --oneline HEAD` 核对只含自己文件；禁 `git add -A`/整目录；混入别人 staged/文件 → 不 reset/force，报告 Lead。
 - **加速（D293）**：门前定向预检；门/CI 并行；复核/verify 批次化；IR-83 同族授权；门/CI 期间 docs/verify/independent 只读/探针。
 - **节奏**：D 每 2–3 轮/批次（≤10 行）；AGENTS/HANDOFF 每 5 轮/里程碑或重大事件；manifest 只当前字段；docs 每 5–10 轮；大段历史进 archive/19，不堆入口。
 - **成本（D363/D365/D367）**：公开仓标准 runner 免费；当前 $0/无付费；任何可能计费动作先报用户并获明确同意；code/fix 不 skip；不把估计当发票。

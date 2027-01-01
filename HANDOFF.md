@@ -1,44 +1,51 @@
-# HANDOFF — 当前状态（D514 清单优先；b29-takeover 唯一 core writer；2027-01-01）
+# HANDOFF — 当前状态（D516/D517：core-2 接位域 S2–S6；b29 退役；并行车道；2027-01-01）
 
-> **▶ D514（用户 2027-01-01 ~13:50“清单优先”）**：停止无限探针与中期大检查；**逐项写完整 Gate-L 清单**（首项 GL-04b 用户泛型）→轻量自检→无问题直接继续；既有问题入 `docs/l9.5/open-issues-2027-01-01.md` 交 fixer AI；**全清单写完后统一做全量检查/性能/优化/独立审计/Gate 收口**（D91 在最终验证阶段恢复）。D513 停 B39/停探针仍有效。计划 `docs/l9.5/gate-l-closure-mainline-plan-2027-01-01.md`；决策 19 D514。
->
-> **▶ D515（用户 2027-01-01 ~13:57“能并行的全部并行；省 token 最大化进度”）**：并行车道已启动——b29=GL-04b 核心；manual-writer=GL-05 文档；dap-debug=GL-11e DAP；std-host=GL-08 新文件基础；fixer 按 open-issues 按需。共享核心文件不并写；小读集/grep/无全量门-probes/短报告/写域隔离。详见 19 D515。
+> **D514** 清单优先：逐项写→轻量自检→问题入 open-issues 交 fixer→继续；全清单写完后统一全量检查/性能/优化/审计/Gate 收口（D91 最终验证阶段恢复；期间不称 clean）。
+> **D515** 能并行全部并行：写域隔离/小读集/grep/无全量门-probes/短报告。
+> **D516** b29 退役（上下文/时间近极限）；**core-2** 接唯一 compiler core writer，做 OQ-U-05 位域 S2–S6。
+> **D517** 共享 git index 混提交事故：`aecc0794e` 带入 std-host Pool 分片（内容未丢/不重写）；**提交必须 `git add -- own` + `git commit --only -- own` 并核对 stat**。
+> 计划 `docs/l9.5/gate-l-closure-mainline-plan-2027-01-01.md`；19 D513–D517。
 
 ## 一句话
-**b29 正在写 GL-04b 用户泛型（按 D514 逐项推进、不等 Lead）；B39 停于 R10/40；探针/中期大检查停止；最终验证后置；Gate-L NOT_PASSED、1.0 未完成；不称 clean；无付费。**
+**core-2 正在写 OQ-U-05 位域 S2–S6；b29 已退役（GL-04b v1、OQ-U-06 v1 已交但不收口）；并行文档/DAP/std 线在跑；Gate-L NOT_PASSED、1.0 未完成、不称 clean。**
 
-## 当前阶段（截至 2027-01-01 13:5x）
-- **B39 停点**：R10/40（R1–R10；R10 提交 `8657396f4`；checkpoint 回填 `47cbfcc77`；Lead D513 文档 `cf639947c`）；R11–R40 不跑、B40 不开。
-- 最新：B39-R10 全量 `miscompile_probes` checkpoint → **991 passed / 0 failed**（2010.83s）；tests 2917；miscompile 991/991；探针 730 目录/6570 `.man`；矩阵 r1045；B39 clean 0/10（不称 clean）。
-- **D514 工作方式**：b29 逐项写清单（代码+必要文档）→ 编译 + fmt + 本项定向测试/相关回归 + diff 自审 → 无问题直接 commit/push 继续；**不等 Lead**；只有设计决策/新 P0/真阻塞才停报。**b29 已提交 GL-04b S1** `af11c4165`（13:57，泛型函数最小闭环）→继续 S2–S6。
-- **问题队列**：`docs/l9.5/open-issues-2027-01-01.md`；既有代码/超范围问题由 Lead 派 fixer AI 修；b29 继续下一项；避免同文件冲突。
-- **停止/后置**：不再刷 Σ 探针批次；不再每 10 轮 checkpoint；不再中期跑全量 `scripts\check.cmd`/完整 conformance/全量 QEMU/等 CI/性能/优化/真机/独立审计。**全部清单写完后进入最终验证阶段**，恢复 D91 全量门/完整 conformance/独立复核/verify/L2/性能/优化/审计；期间不称 clean/Gate 通过。
-- **保留**：tests 2917、991 probes/730 目录、全部报告证据、B38 40/40、29 项旧 WIP 未动；不删失败测试、不 waiver P0、不关 IR/Gate。
-- **锁**：过期 `ai-write.lock` 已由 Lead 回收（D407 先例，13:47）。
+## 当前状态（截至 2027-01-01 14:17）
+- 最新：core-2 接 OQ-U-05 位域 S2–S6；dap-debug `97c272771`；manual-writer GL-05 B0–B4 完成、B5 继续；std-host 切片1–4 完成停等接入；fixer ISS-01/03 FIXED；b29 退役。
+- B39 停于 R10/40（`8657396f4`；checkpoint 回填 `47cbfcc77`；991/991，2010.83s）；R11–R40/B40 不跑。tests 2917；miscompile 991/991；探针 730 目录/6570；clean 0/10。
+- **b29 已交（不写 closed）**：GL-04b 用户泛型 v1 S1–S6（`af11c4165`/`910e46061`/`b746f7f52`/`db5f56283`/`6bc60d69d`/`1042ce592`；已知缺口：隐式推断、方法级泛型、泛型 trait 声明、用户 trait bound/coherence、Vec/Map 级 dogfood、未实例化泛型体检查、LSP）；OQ-U-06 const 泛型 v1（`aaae9bd36`；仅 usize/有限 const 表达式/无默认/无推断）。GAP-05/GL-11a 仍 OPEN。
+- **OQ-U-05 位域**：S1 语法/校验 `516ed13f8`（4/4 通过；语义未实现）；**core-2** 接 S2–S6（`docs/l9.5/oq-u-05-bitfields-plan-2027-01-01.md`）；GAP-28/GL-11a 未关。
+- **b29 退役**（上下文/时间近极限）；工作区干净提交。core-2 用独立 target。
+- **dap-debug**：panic 故障帧 `4110fd85e`（ISS-03 已修）；调用者帧 `$reg`/Registers `97c272771`（110 DAP + 72 bin；ISS-05 CFI/跨平台/裸机剩余）；GL-11e/GAP-24 未关。
+- **manual-writer**：GL-05 B0–B4 完成（教程 v0.3.4、完整清单 104 码、参考手册 01–13 草稿、34/34 等）；接受 B5 继续（OQ-U-06/位域 S1/GL-04b S6 状态同步 + B10–B13）；GL-05 未关。
+- **std-host**：G8-0/G8-1/G8-5前置/Pool 独立运行时参考切片1–4完成（`std/` 55/55；Windows 实跑；Linux musl 仅编译）；**非 Man 端到端、GL-08/GAP-17/20 未关**；停等 ISS-20270101-02 接入（GL-04b 后由 core writer）；切片4落在 `aecc0794e`（D517）。
+- **fixer**：ISS-20270101-01（grammar_contract，`add72c116`，Lead 复核 5/5）、ISS-20270101-03（panic 调试行号，`3376fbaae`，Lead 复核 panic_debug_loc 1/1）**FIXED**；fixer 退役待命。
+- **open-issues**：ISS-02（std 接入排期，OPEN）、ISS-04（Once/SpinLock source-only BI WARN，P2 OPEN，待 Lead/GL-07）、ISS-05（GL-11e 剩余 CFI/跨平台/裸机/panic 载荷，P2 OPEN，待 Lead 排期）；ISS-01/03 FIXED。
+- **锁**：过期 `ai-write.lock` 已回收（13:47，D407 先例）。
 
 ## 门况（不变）
 - Gate-L NOT_PASSED；Gate-E BLOCKED_BY_GATE_L；Gate-S（Pure 最后阶段、当前搁置）未开始；1.0 未完成；无 Release/tag。
 - GL-05/06/07 = 1/3（仅 GL-07 CLOSED F1）；GL-04a/GL-04c 未完成；GAP-03/07/25、FP 2、FP-STRUCT 1、FN-DIFF 3 仍开；IR-83 [P0] OPEN；P0 不 waiver；L2。
 - GL-01 glibc 边界（D398 待用户）不变：lanc=musl static-pie；完整工具链最低 glibc ≥2.38；Rocky 9.9 整体不通过；Rocky 10.3 当前 bundle PASS；GL-01 未关；GL-10 未过。
 
-## 下一步（b29 / Lead）
-0. **b29**：按 D514 逐项写 Gate-L 清单；当前首项 **GL-04b 用户泛型**（S0 压缩，不等待 Lead；直接 S1/S2…；每片轻量自检后继续）；随后 **GL-04e → GL-04f → GL-08 → GL-11 余项 → 其余按清单/依赖**。每个 GL 项/大切片完成或阻塞时 ≤12 行报 Lead。
-1. **Lead**：维护状态/决策/`open-issues` 队列；发现问题即派 fixer AI（另一个 AI）；控制成本；不写 Man 代码；不代签。
-2. **最终验证阶段（全部清单写完后）**：全量 `scripts\check.cmd` + 完整 conformance/QEMU + 全量 probes + CI + 性能/优化 + 真机/安装/干净 VM + 独立复核/verify/L2 + GL-09/10/11d/11e + COMMON-01/外部审计 + Gate-L 收口评估。**这是 D514 后移的检查，不是取消。**
-3. **待用户**：D398 glibc 边界；外部人工审计/COMMON-01 外部用户；发布/二进制 alpha；Pure 非商用文本；并行 docs/verify/independent 线 token 成本（需用户同意后启动）。
-4. **成本**：用户指出语言开发已花约 1500 元、大部分被浪费；D514 已停止最大浪费项（无上限探针批次 + 重复全量 checkpoint + 中期大检查）；无付费；后续按清单项报进度。
-
-## 并行车道（D515；2027-01-01 13:57 启动）
-
-| 车道 | 角色/写域 | 状态/当前 |
+## 并行车道（D515/D516）
+| 车道 | 写域/任务 | 当前 |
 |---|---|---|
-| b29-takeover | compiler core（`l-frontend`/`l-hir`/`l-types`/`l-mir`/`l-codegen-llvm`/`lanc/main` 等）；GL-04b | S1 已提交 `af11c4165`；继续 S2–S6 |
-| manual-writer | GL-05 文档；`docs/manual/**`、`docs/l9.5/gl-05*`/`parallel-docs-*` | 已启动 |
-| dap-debug | GL-11e DAP/工具；`crates/lanc/src/dap.rs`/`lsp.rs`/`test_runner.rs`（必要）、新测试/文档；不碰 b29 core | 已启动 |
-| std-host | GL-08 G8-0/G8-1 独立基础；新目录/新文件；不碰 b29 core/根 Cargo | 已启动 |
-| fixer | 按 `docs/l9.5/open-issues-2027-01-01.md` 队列按需启用 | 待命（当前无队列项） |
+| core-2 | compiler core；OQ-U-05 位域 S2–S6 | 已启动（b29 退役） |
+| manual-writer | GL-05 文档；`docs/manual/**` 等 | B5 继续 |
+| dap-debug | GL-11e DAP；`crates/lanc/src/dap.rs`/tests + 报告 | 切片2 已推；切片3 DAP-only |
+| std-host | GL-08 独立运行时参考；`std/**` | 切片1–4 完成，停等接入 |
+| fixer | open-issues 修复 | ISS-01/03 完成；按需 |
+| Lead | 状态/决策/队列/验收/协调；不写 Man 代码 | 运行中 |
 
-**不并写**：GL-04e/f、GL-04a/c/d、GL-11a/b/c/f/g/h/i/k、GL-08 核心集成、GL-11e 需 emit/前端改动——共享 b29 core 文件，暂串行；待 b29 稳定切片/完成 GL-04b 后评估增开第二核心写者或接力。GL-06 D1–D4 依赖 GL-08；GL-09/10/11d/11e 最终验证/性能/审计按 D514 后置。越界写 → 报 Lead/写 open-issues；不覆盖他人 WIP。
+**不并写**：core compiler 文件只 core-2 写；dap.rs 只 dap-debug；`std/**` 只 std-host（除非 core 接入另行指派）；写域越界→报告 Lead/写 open-issues。提交协议 D517 立即生效：`git add -- 自己文件` + `git commit --only -- 自己文件 -m ...`；提交后核对 stat；禁 `git add -A`/reset/clean；混入报告 Lead。
+
+## 下一步
+0. **core-2**：OQ-U-05 S2→S3→S4→S5→S6；每切片轻量自检后 commit+push，不等 Lead；上下文不足干净停报；之后按 D90（OQ-U-05/08/09、GAP-03 等）继续或由 Lead 新排程。
+1. **manual-writer**：B5 有界批次（OQ-U-06/位域 S1/GL-04b S6 文档同步 + B10–B13），只写 docs；GL-05 仍不关闭。
+2. **dap-debug**：DAP-only 切片3；只剩 CFI/跨平台/裸机则按 ISS-05 停报。
+3. **Lead**：维护状态/决策/队列；ISS-02 排到 core 接入；ISS-04/05 待裁定；D398 等用户；后续视 core-2 进度评估第二核心写者/接力。
+4. **最终验证阶段（全部清单写完后）**：恢复 D91 全量门/完整 conformance/QEMU/全量 probes/CI/性能/优化/真机/安装/独立审计/Gate-L 收口；D514 是时点后移，不是取消。
+5. **成本**：无付费；D514 停止探针/重复 checkpoint/中期大检查；后续按清单项报进度。
 
 ## 历史/决策
-- `设计文档/19`（D513/D514）、`docs/l9.5/gate-l-closure-mainline-plan-2027-01-01.md`、`docs/l9.5/open-issues-2027-01-01.md`、`docs/l9.5/archive/token-slim-2027-01-01/`、`docs/l9.5`、git。
+- `设计文档/19`（D513–D517）、`docs/l9.5/gate-l-closure-mainline-plan-2027-01-01.md`、`docs/l9.5/open-issues-2027-01-01.md`、`docs/l9.5/oq-u-05-bitfields-plan-2027-01-01.md`、`docs/manual/`、`std/`、`docs/l9.5/gl-05-*`、`gl-08-*`、`gl-11e-*`、git。
