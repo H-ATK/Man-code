@@ -82,3 +82,4 @@ print('turnBoundary', rows['turnBoundary']['val'])
 - 2027-01-02 02:00：mainline goal active 28/40（cache mtime 01:59:58；lastTurn 733）；HEAD `7632c4517`（01:56:17，origin 同步），01:34–01:56 有新提交 → 仍在自动推进，不打扰；未接班。下次巡查 02:30。
 - 2027-01-02 02:30：mainline goal active 31/40（cache mtime 02:28:42；lastTurn 736）；HEAD `f9b5878fd`（02:22:53，origin 同步），02:05–02:22 有新提交 → 仍在自动推进，不打扰；未接班。下次巡查 03:00。
 - 2027-01-02 03:00：mainline goal active 33/40（cache mtime 02:59:55；lastTurn 738）；HEAD `9172cf05a`（03:00:00，刚提交，origin 尚在 `ec8147949`），02:35–03:00 有新提交 → 仍在自动推进，不打扰；未接班。下次巡查 03:30。
+- 2027-01-02 03:30：mainline goal active 36/40（cache mtime 03:29:26；lastTurn 741）；HEAD `eed12b70f`（03:20:34，origin 同步），03:10–03:20 有新提交 → 仍在自动推进，不打扰；未接班。下次巡查 04:00。
