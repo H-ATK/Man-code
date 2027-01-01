@@ -1217,6 +1217,10 @@ impl<'a> Mono<'a> {
                 elems: elems.iter().map(|e| self.rewrite_pat(e, map)).collect(),
                 span: *span,
             },
+            Pat::Box { inner, span } => Pat::Box {
+                inner: Box::new(self.rewrite_pat(inner, map)),
+                span: *span,
+            },
             Pat::Error => Pat::Error,
         }
     }

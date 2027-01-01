@@ -340,6 +340,12 @@ pub enum Pat {
         elems: Vec<Pat>,
         span: Span,
     },
+    /// GL-11c（2027-01-01）：`Box(pat)` 模式——移动盒内值并释放外壳（`box_take`）；
+    /// `pat` 可为 `[mut] x` / `_` / 元组模式 / 嵌套 `Box(...)`。
+    Box {
+        inner: Box<Pat>,
+        span: Span,
+    },
     Error,
 }
 

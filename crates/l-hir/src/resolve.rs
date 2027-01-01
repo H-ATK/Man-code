@@ -3438,6 +3438,27 @@ impl Resolver<'_> {
 
         for stmt in &block.stmts {
             // B2-R6：元组解构 `let (a, b) = e` → 单个 `let` 语句降级成多条 HIR Let（临时 + 逐字段绑定）。
+            // GL-11c（2027-01-01）：`let Box(pat) = e` → `let __man_box$N = e; let outer = box_take(tmp); <绑定 pat>`。
+            if let Stmt::Let {
+                pat: ast::Pat::Box { .. },
+                ..
+            } = stmt
+            {
+                let Stmt::Let {
+                    pat,
+                    ty,
+                    init,
+                    span,
+                } = stmt
+                else {
+                    unreachable!()
+                };
+                let ast::Pat::Box { inner, span: pspan } = pat else {
+                    unreachable!()
+                };
+                self.resolve_box_let(inner, *pspan, ty, init, *span, &mut stmts);
+                continue;
+            }
             if let Stmt::Let {
                 pat: ast::Pat::Tuple { .. },
                 ..
@@ -3544,8 +3565,125 @@ impl Resolver<'_> {
                     });
                     self.expand_tuple_bindings(sub_local, sub, pat_span, out);
                 }
+                ast::Pat::Box { inner, span } => {
+                    // 嵌套盒模式（`(Box(x), y)`）：字段整体移进子临时后再盒解构。
+                    // 不能叫 `__man_tup$…_<n>`（checker 按该合成名把临时当 n 元组模式校验）；用独立的盒合成名。
+                    let sub_name = format!("__man_box${}_el", self.next_local);
+                    let sub_local = self.declare(&sub_name, *span);
+                    out.push(HirStmt::Let {
+                        local: sub_local,
+                        name: sub_name,
+                        mutable: false,
+                        ty: None,
+                        init: Some(field_expr),
+                    });
+                    self.expand_box_bindings(sub_local, inner, *span, out);
+                }
                 ast::Pat::Error => {}
             }
+        }
+    }
+
+    /// GL-11c（2027-01-01）：`let Box(pat) = e` 解糖——
+    /// `let __man_box$N = e; let __man_box$N$in = box_take(__man_box$N); <绑定 pat>`。
+    /// 临时名含 `$`（用户写不出）、不以 `_`/`<` 开头（自动 drop、不报未使用）；`box_take` 取回值并 free 外壳；
+    /// 绑定顺序 = 模式顺序；`_` 的值留在 `inner` 临时里到作用域末析构（非立即）；嵌套 `Box(Box(x))`/`Box((a,b))` 递归。
+    fn resolve_box_let(
+        &mut self,
+        inner: &ast::Pat,
+        pat_span: Span,
+        ty: &Option<ast::Type>,
+        init: &Option<ast::Expr>,
+        span: Span,
+        out: &mut Vec<HirStmt>,
+    ) {
+        if init.is_none() {
+            self.diags.push(Diagnostic::error(
+                codes::EXPECTED_TOKEN,
+                span,
+                "`let Box(...) = ...` 需要初始值 `= 表达式`",
+            ));
+        }
+        let tmp_name = format!("__man_box${}", self.next_local);
+        let tmp = self.declare(&tmp_name, span);
+        let declared = ty.as_ref().map(|t| self.lower_type(t, span));
+        let init_h = init.as_ref().map(|e| self.resolve_expr(e));
+        out.push(HirStmt::Let {
+            local: tmp,
+            name: tmp_name,
+            mutable: false,
+            ty: declared,
+            init: init_h,
+        });
+        self.expand_box_bindings(tmp, inner, pat_span, out);
+    }
+
+    /// 把盒内值（`box_take(box_local)`）绑定到模式：`[mut] x` / `_` / 元组模式 / 嵌套 `Box(...)`。
+    fn expand_box_bindings(
+        &mut self,
+        box_local: LocalId,
+        inner: &ast::Pat,
+        pat_span: Span,
+        out: &mut Vec<HirStmt>,
+    ) {
+        let in_name = format!("__man_box${}$in", self.next_local);
+        let in_local = self.declare(&in_name, pat_span);
+        let call = HirExpr {
+            kind: HirExprKind::Call {
+                callee: Callee::BoxTake,
+                args: vec![HirExpr {
+                    kind: HirExprKind::Local(box_local),
+                    ty: None,
+                    span: pat_span,
+                }],
+            },
+            ty: None,
+            span: pat_span,
+        };
+        out.push(HirStmt::Let {
+            local: in_local,
+            name: in_name,
+            mutable: false,
+            ty: None,
+            init: Some(call),
+        });
+        match inner {
+            ast::Pat::Ident { name, mutable } => {
+                let local = self.declare(name, pat_span);
+                if !name.starts_with('_') {
+                    self.declared.push((local, name.clone(), pat_span, false));
+                }
+                if *mutable {
+                    self.local_hints.insert(
+                        name.clone(),
+                        LocalHint {
+                            mutable: true,
+                            is_ref: false,
+                        },
+                    );
+                }
+                out.push(HirStmt::Let {
+                    local,
+                    name: name.clone(),
+                    mutable: *mutable,
+                    ty: None,
+                    init: Some(HirExpr {
+                        kind: HirExprKind::Local(in_local),
+                        ty: None,
+                        span: pat_span,
+                    }),
+                });
+            }
+            ast::Pat::Wild => {
+                // `_`：不绑定；值留在 `in_local` 里到作用域末析构（同元组 `_` 字段边界）。
+            }
+            ast::Pat::Tuple { elems, span } => {
+                self.expand_tuple_bindings(in_local, elems, *span, out);
+            }
+            ast::Pat::Box { inner, span } => {
+                self.expand_box_bindings(in_local, inner, *span, out);
+            }
+            ast::Pat::Error => {}
         }
     }
 
@@ -3586,8 +3724,9 @@ impl Resolver<'_> {
                         (self.declare(name, *span), name.clone(), *mutable)
                     }
                     ast::Pat::Wild => (LocalId(u32::MAX), "_".to_string(), false),
-                    // 元组模式由 `resolve_block` 展开（一般不会走到这里）；保持穷尽。
+                    // 元组/盒模式由 `resolve_block` 展开（一般不会走到这里）；保持穷尽。
                     ast::Pat::Tuple { .. } => (LocalId(u32::MAX), "<tuple>".to_string(), false),
+                    ast::Pat::Box { .. } => (LocalId(u32::MAX), "<box>".to_string(), false),
                     ast::Pat::Error => (LocalId(u32::MAX), "<error>".to_string(), false),
                 };
                 // B4-R2（GAP-25 P0）：`local_hints` 只被闭包 `&mut self` 自动判写消费，且判定是

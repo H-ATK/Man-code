@@ -1826,6 +1826,22 @@ impl Parser {
                     self.bump();
                     elems.push(Pat::Wild);
                 }
+                TokenKind::Ident(n)
+                    if n == "Box" && matches!(self.peek_at(1), TokenKind::LParen) =>
+                {
+                    // GL-11c：元组模式元素里的盒模式（`let (Box(a), b) = ...`）。
+                    if elem_mut && !outer_mut {
+                        let span = self.span();
+                        self.diags.push(Diagnostic::error(
+                            codes::EXPECTED_TOKEN,
+                            span,
+                            "嵌套模式前不能写 `mut`（`mut` 只能加在变量名前）",
+                        ));
+                        elems.push(self.parse_box_pat(outer_mut));
+                    } else {
+                        elems.push(self.parse_box_pat(elem_mut));
+                    }
+                }
                 TokenKind::Ident(n) => {
                     self.bump();
                     elems.push(Pat::Ident {
@@ -1882,6 +1898,75 @@ impl Parser {
 
     /// GL-04f：`let` 后可反驳模式（`E::V(..)`/字面量/`-` 负整数字面量）的起始判定；普通
     /// `let x`/`let mut x`/`let _`/`let (a, b)` 仍走既有不可反驳 `let` 路径。
+    /// GL-11c（2027-01-01）：`let Box(...)` 不可反驳解构模式的起始判定。
+    fn at_box_pat(&self) -> bool {
+        matches!(self.peek(), TokenKind::Ident(n) if n == "Box")
+            && matches!(self.peek_at(1), TokenKind::LParen)
+    }
+
+    /// GL-11c（2027-01-01）：`Box(pat)` 模式——`pat` = `[mut] x` / `_` / `(a, b)` / 嵌套 `Box(...)`。
+    /// `let mut Box(x)` 使所有绑定可变；`mut` 只能加在变量名前（同元组模式）。
+    fn parse_box_pat(&mut self, outer_mut: bool) -> Pat {
+        let start = self.span();
+        self.bump(); // `Box`
+        self.bump(); // `(`
+        self.skip_newlines();
+        let saw_mut = self.eat(&TokenKind::Mut);
+        let inner_mut = outer_mut || saw_mut;
+        let inner = if self.at(&TokenKind::LParen) {
+            if saw_mut && !outer_mut {
+                let span = self.span();
+                self.diags.push(Diagnostic::error(
+                    codes::EXPECTED_TOKEN,
+                    span,
+                    "嵌套模式前不能写 `mut`（`mut` 只能加在变量名前）",
+                ));
+            }
+            self.parse_tuple_pat(outer_mut)
+        } else if self.at_box_pat() {
+            if saw_mut && !outer_mut {
+                let span = self.span();
+                self.diags.push(Diagnostic::error(
+                    codes::EXPECTED_TOKEN,
+                    span,
+                    "嵌套模式前不能写 `mut`（`mut` 只能加在变量名前）",
+                ));
+            }
+            self.parse_box_pat(outer_mut)
+        } else if matches!(self.peek(), TokenKind::Ident(_)) {
+            if let TokenKind::Ident(n) = self.bump() {
+                if n == "_" {
+                    Pat::Wild
+                } else {
+                    Pat::Ident {
+                        name: n,
+                        mutable: inner_mut,
+                    }
+                }
+            } else {
+                Pat::Error
+            }
+        } else {
+            let span = self.span();
+            let got = self.peek().describe();
+            self.diags.push(Diagnostic::error(
+                codes::EXPECTED_TOKEN,
+                span,
+                format!(
+                    "`Box(...)` 模式里需要变量名、`_`、元组或嵌套 `Box(...)` 模式，却看到{got}"
+                ),
+            ));
+            Pat::Error
+        };
+        self.skip_newlines();
+        self.expect(&TokenKind::RParen, "`)`");
+        let span = start.merge(self.prev_span());
+        Pat::Box {
+            inner: Box::new(inner),
+            span,
+        }
+    }
+
     fn at_refutable_let_pat(&self) -> bool {
         match self.peek() {
             TokenKind::Int { .. } | TokenKind::Char(_) => true,
@@ -1958,8 +2043,11 @@ impl Parser {
                     };
                 }
                 // B2-R6：元组解构 `let (a, b) = ...`（可嵌套、元素可 `mut`）；顶层/元素 `mut` 都生效。
+                // GL-11c：`let Box(pat) = ...` 盒解构（移动盒内值 + 释放外壳）。
                 let pat = if self.at(&TokenKind::LParen) {
                     self.parse_tuple_pat(mutable)
+                } else if self.at_box_pat() {
+                    self.parse_box_pat(mutable)
                 } else {
                     if matches!(self.peek(), TokenKind::Ident(_)) {
                         if let TokenKind::Ident(n) = self.bump() {

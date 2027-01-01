@@ -314,6 +314,7 @@ fn pat_name(pat: &Pat) -> String {
                 format!("({})", parts.join(", "))
             }
         }
+        Pat::Box { inner, .. } => format!("Box({})", pat_name(inner)),
         Pat::Error => "<error>".to_string(),
     }
 }
