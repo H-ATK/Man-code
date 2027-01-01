@@ -261,7 +261,7 @@ fn const_len_expr_diagnostics() {
             "call_expr.man",
             "fn foo() usize {\n    return 2usize\n}\nfn main() i64 {\n    let a: [u8; foo()] = [0u8; 1]\n    return 0i64\n}\n",
             "E-UNSUPPORTED",
-            "暂不支持的常量表达式",
+            "不是本文件可调用的非泛型 const fn",
         ),
         (
             "cast_bool.man",

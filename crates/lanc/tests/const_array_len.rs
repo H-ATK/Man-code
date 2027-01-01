@@ -499,7 +499,7 @@ fn const_array_len_diagnostics() {
             "call_len.man",
             "fn foo() usize {\n    return 1usize\n}\nconst N: usize = foo()\nfn f(x: [u8; N]) i64 {\n    return 0i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
             "E-UNSUPPORTED",
-            "暂不支持的常量表达式",
+            "不是本文件可调用的非泛型 const fn",
         ),
         (
             "repeat_undef.man",

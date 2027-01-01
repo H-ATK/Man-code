@@ -135,6 +135,7 @@ pub fn resolve_with_platform(
         must_use_fns: HashSet::new(),
         consts: HashMap::new(),
         const_asts: HashMap::new(),
+        const_fn_asts: HashMap::new(),
         next_local: 0,
         hir: Hir::default(),
         imported: HashMap::new(),
@@ -687,6 +688,8 @@ struct Resolver<'a> {
     /// 数组长度/重复次数的 `const` 名解析用；在 `run()` 最开头收集（早于 struct 字段布局/函数签名），
     /// 所以支持前向引用；值由 `eval_const_len_name` 按与 l-mir 相同的整数语义现算。
     const_asts: HashMap<String, (ast::Type, ast::Expr)>,
+    /// 2027-01-02 GL-11a：非泛型 `const fn` AST（数组长度/重复次数里的线性体调用求值用）。
+    const_fn_asts: HashMap<String, ast::FnDecl>,
     next_local: u32,
     hir: Hir,
     /// `use math::PI` 导入的名字 → (库, 原名)
@@ -779,6 +782,47 @@ const UNSUPPORTED_ATTRS: &[&str] = &[
     "task",
     "fault_handler",
 ];
+
+/// 2027-01-02 GL-11a：长度位置 const fn 调用的局部参数/`let` 线性替换（返回表达式内联）。
+fn subst_len_locals(e: &ast::Expr, locals: &HashMap<String, ast::Expr>) -> ast::Expr {
+    use ast::Expr as E;
+    match e {
+        E::Path(n, _) => locals.get(n).cloned().unwrap_or_else(|| e.clone()),
+        E::Paren(inner) => E::Paren(Box::new(subst_len_locals(inner, locals))),
+        E::Unary { op, expr, span } => E::Unary {
+            op: *op,
+            expr: Box::new(subst_len_locals(expr, locals)),
+            span: *span,
+        },
+        E::Cast { expr, ty, span } => E::Cast {
+            expr: Box::new(subst_len_locals(expr, locals)),
+            ty: ty.clone(),
+            span: *span,
+        },
+        E::Binary { op, lhs, rhs, span } => E::Binary {
+            op: *op,
+            lhs: Box::new(subst_len_locals(lhs, locals)),
+            rhs: Box::new(subst_len_locals(rhs, locals)),
+            span: *span,
+        },
+        E::Call { callee, args, span } => E::Call {
+            callee: callee.clone(),
+            args: args.iter().map(|a| subst_len_locals(a, locals)).collect(),
+            span: *span,
+        },
+        E::Field { base, name, span } => E::Field {
+            base: Box::new(subst_len_locals(base, locals)),
+            name: name.clone(),
+            span: *span,
+        },
+        E::Index { base, index, span } => E::Index {
+            base: Box::new(subst_len_locals(base, locals)),
+            index: Box::new(subst_len_locals(index, locals)),
+            span: *span,
+        },
+        _ => e.clone(),
+    }
+}
 
 impl Resolver<'_> {
     /// GL-04e：span 所属包下标（未登记的文件按 0 = 入口包；仅在包检查启用时用于跨包判定）。
@@ -1054,6 +1098,16 @@ impl Resolver<'_> {
                     self.const_asts
                         .entry(c.name.clone())
                         .or_insert_with(|| (c.ty.clone(), c.value.clone()));
+                }
+            }
+        }
+        // 2027-01-02 GL-11a：收集非泛型 const fn（数组长度/重复次数里的线性体调用）。
+        for item in &program.items {
+            if let Item::Fn(f) = item {
+                if f.is_const && !f.is_decl && f.type_params.is_empty() && f.receiver.is_none() {
+                    self.const_fn_asts
+                        .entry(f.name.clone())
+                        .or_insert_with(|| f.clone());
                 }
             }
         }
@@ -2110,6 +2164,12 @@ impl Resolver<'_> {
                     walk(base, const_asts, missing, found);
                     walk(index, const_asts, missing, found);
                 }
+                // 2027-01-02 GL-11a：const fn 调用的实参里也检查 const 名；callee 由类型/值阶段查。
+                E::Call { args, .. } => {
+                    for a in args {
+                        walk(a, const_asts, missing, found);
+                    }
+                }
                 _ => {}
             }
         }
@@ -2397,6 +2457,46 @@ impl Resolver<'_> {
                     None => Ok(Some(LenTy::Other(ast_type_name(&elem_ty)))),
                 }
             }
+            // 2027-01-02 GL-11a：数组长度/重复次数里的非泛型 const fn 调用（线性体 v1）。
+            E::Call { callee, args, .. } => {
+                let E::Path(name, _) = &**callee else {
+                    return Err(LenExprErr::Unsupported(
+                        "长度位置的函数调用只支持直接写 const fn 名（方法/函数指针/间接调用不支持）"
+                            .to_string(),
+                    ));
+                };
+                let Some(f) = self.const_fn_asts.get(name) else {
+                    return Err(LenExprErr::Unsupported(format!(
+                        "`{name}` 不是本文件可调用的非泛型 const fn（数组长度位置暂不支持普通/泛型函数/方法调用）"
+                    )));
+                };
+                if args.len() != f.params.len() {
+                    return Err(LenExprErr::Type(format!(
+                        "const fn `{name}` 需要 {} 个实参，给了 {} 个",
+                        f.params.len(),
+                        args.len()
+                    )));
+                }
+                for (a, p) in args.iter().zip(f.params.iter()) {
+                    if let Some(want) = self.const_len_ty_of_decl(&p.ty) {
+                        if let Some(at) = self.infer_len_expr_ty(a)? {
+                            if at != want {
+                                return Err(LenExprErr::Type(format!(
+                                    "const fn `{name}` 的参数 `{}` 类型不一致（需要显式 `as` 转换）",
+                                    p.name
+                                )));
+                            }
+                        }
+                    }
+                }
+                match f.ret.as_ref() {
+                    None => Ok(Some(LenTy::Other("()".to_string()))),
+                    Some(rt) => match self.const_len_ty_of_decl(rt) {
+                        Some(t) => Ok(Some(t)),
+                        None => Ok(Some(LenTy::Other(ast_type_name(rt)))),
+                    },
+                }
+            }
             E::Unary { op, expr, .. } => match op {
                 ast::UnOp::Not => Ok(Some(LenTy::Bool)),
                 ast::UnOp::Neg => match self.infer_len_expr_ty(expr)? {
@@ -2512,8 +2612,9 @@ impl Resolver<'_> {
             E::Str(..) => Err(LenExprErr::Unsupported(
                 "不支持字符串（长度表达式）".to_string(),
             )),
-            E::Call { .. } | E::MethodCall { .. } => Err(LenExprErr::Unsupported(
-                "暂不支持的常量表达式（函数调用不是常量；长度表达式只做常量）".to_string(),
+            E::MethodCall { .. } => Err(LenExprErr::Unsupported(
+                "暂不支持的常量表达式（方法调用不是长度位置可用的常量；仅支持本文件非泛型 const fn 线性体）"
+                    .to_string(),
             )),
             _ => Err(LenExprErr::Unsupported(
                 "暂不支持的常量表达式（支持整数字面量/浮点、常量引用、一元 `-`/`!`、整数算术/位运算/移位与浮点算术、比较/逻辑、`as` 到整数/浮点、聚合字段/数组下标；函数调用/`const fn` 等暂不支持）"
@@ -2695,6 +2796,98 @@ impl Resolver<'_> {
     }
 
     /// 求值 `const` 初值 / 长度表达式 AST（R3/R4 的整数/bool/char 子集）。
+    /// 2027-01-02 GL-11a：数组长度/重复次数里的非泛型 const fn 调用（线性体 v1：参数先求值、
+    /// 参数/简单 `let` 线性替换、`return`/尾表达式求值；分支/循环/赋值/递归有界）。
+    fn eval_len_const_fn_call(
+        &mut self,
+        callee: &ast::Expr,
+        args: &[ast::Expr],
+        expected: LenTy,
+        visiting: &mut Vec<String>,
+    ) -> Result<LenVal, String> {
+        let ast::Expr::Path(name, _) = callee else {
+            return Err("长度位置的函数调用只支持直接写 const fn 名".to_string());
+        };
+        let Some(f) = self.const_fn_asts.get(name).cloned() else {
+            return Err(format!(
+                "`{name}` 不是本文件可调用的非泛型 const fn（数组长度位置暂不支持普通/泛型函数/方法调用）"
+            ));
+        };
+        if args.len() != f.params.len() {
+            return Err(format!(
+                "const fn `{name}` 需要 {} 个实参，给了 {} 个",
+                f.params.len(),
+                args.len()
+            ));
+        }
+        if visiting.len() > 32 {
+            return Err(format!("const fn `{name}` 调用嵌套过深/存在循环"));
+        }
+        // 实参先按参数类型求值：未使用参数里的错误也必须发现（常量求值无短路副作用）。
+        for (a, p) in args.iter().zip(f.params.iter()) {
+            let Some(want) = self.const_len_ty_of_decl(&p.ty) else {
+                return Err(format!(
+                    "const fn `{name}` 的参数 `{}` 类型 {} 在长度位置暂不支持",
+                    p.name,
+                    ast_type_name(&p.ty)
+                ));
+            };
+            self.eval_len_value(a, want, visiting)?;
+        }
+        let Some(rt) = f.ret.as_ref().and_then(|t| self.const_len_ty_of_decl(t)) else {
+            return Err(format!(
+                "const fn `{name}` 的返回类型不是长度可用的整数/bool/char/浮点"
+            ));
+        };
+        if rt != expected {
+            return Err(format!(
+                "const fn `{name}` 的返回类型与上下文不一致（需要显式 `as` 转换）"
+            ));
+        }
+        let mut locals: HashMap<String, ast::Expr> = HashMap::new();
+        for (p, a) in f.params.iter().zip(args.iter()) {
+            locals.insert(p.name.clone(), a.clone());
+        }
+        visiting.push(format!("\0fn:{name}"));
+        let mut value: Option<Result<LenVal, String>> = None;
+        for stmt in &f.body.stmts {
+            match stmt {
+                ast::Stmt::Let {
+                    pat: ast::Pat::Ident { name: lname, .. },
+                    init: Some(init),
+                    ..
+                } => {
+                    let e = subst_len_locals(init, &locals);
+                    locals.insert(lname.clone(), e);
+                }
+                ast::Stmt::Return { value: Some(e), .. } => {
+                    let e = subst_len_locals(e, &locals);
+                    value = Some(self.eval_len_value(&e, expected.clone(), visiting));
+                    break;
+                }
+                _ => {
+                    value = Some(Err(format!(
+                        "const fn `{name}` 在数组长度位置暂只支持线性函数体（简单 `let x = ...`、`return ...`）；分支/循环/赋值/嵌套调用等后续"
+                    )));
+                    break;
+                }
+            }
+        }
+        if value.is_none() {
+            value = Some(match &f.body.tail {
+                Some(tail) => {
+                    let e = subst_len_locals(tail, &locals);
+                    self.eval_len_value(&e, expected.clone(), visiting)
+                }
+                None => Err(format!(
+                    "const fn `{name}` 没有返回值（仅支持 `return ...` 或尾表达式）"
+                )),
+            });
+        }
+        visiting.pop();
+        value.expect("上面必已填")
+    }
+
     fn eval_len_value(
         &mut self,
         expr: &ast::Expr,
@@ -2704,6 +2897,10 @@ impl Resolver<'_> {
         use ast::Expr as E;
         match expr {
             E::Paren(inner) => self.eval_len_value(inner, expected, visiting),
+            // 2027-01-02 GL-11a：数组长度/重复次数里的 const fn 调用（线性体 v1）。
+            E::Call { callee, args, .. } => {
+                self.eval_len_const_fn_call(callee, args, expected, visiting)
+            }
             // GL-11a R9：长度上下文里的布局内建——按需填目标类型/刷新布局后求值。
             E::Layout {
                 kind,
