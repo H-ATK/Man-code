@@ -10574,6 +10574,12 @@ impl<'a> FnBuilder<'a> {
                             s: lowered.first()?.clone(),
                             ty,
                         }),
+                        l_hir::StringBuiltin::FromUtf8 => {
+                            let bytes = lowered.first()?.clone();
+                            // Vec<u8> 已移入本操作；helper 内部释放其缓冲（成功/失败都释放）。
+                            self.mark_operand_moved(&bytes);
+                            Some(Rvalue::StringFromUtf8 { bytes, ty })
+                        }
                         l_hir::StringBuiltin::Len => Some(Rvalue::StringLen {
                             value: lowered.first()?.clone(),
                             ret: ty,

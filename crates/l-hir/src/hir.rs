@@ -803,6 +803,9 @@ pub enum StringBuiltin {
     /// 2027-01-02 GL-08/GL-11c：`string_try_from(&str) -> Option<String>`（可失败拷贝；
     /// malloc 失败/长度溢出返回 `None`，不 panic；`String::try_from` 同义）。
     TryFrom,
+    /// 2027-01-02 GL-11c/GL-08：`string_from_utf8(bytes: Vec<u8>) -> Option<String>`——
+    /// 校验 UTF-8；合法则复制为 String（释放输入 Vec 缓冲），非法/分配失败返回 None。
+    FromUtf8,
     /// `string_len(String) -> usize`
     Len,
     /// `string_free(String) -> ()`

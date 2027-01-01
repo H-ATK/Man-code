@@ -652,6 +652,9 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
         Rvalue::StrTryToOwned { s, .. } => {
             format!("string_try_from({})", print_operand(s, f, types))
         }
+        Rvalue::StringFromUtf8 { bytes, .. } => {
+            format!("string_from_utf8({})", print_operand(bytes, f, types))
+        }
         Rvalue::StringLen { value, .. } => {
             format!("string_len({})", print_operand(value, f, types))
         }

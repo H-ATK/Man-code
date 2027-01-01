@@ -754,6 +754,19 @@ fn check_rvalue(
                 }
             }
         }
+        // 2027-01-02 GL-11c/GL-08：`string_from_utf8(Vec<u8>)` 消费 Vec（helper 释放其缓冲）。
+        Rvalue::StringFromUtf8 { bytes, .. } => {
+            check_operand(bytes, dropped, f, span, report, types);
+            if let Some(p) = operand_place(bytes) {
+                if derefs_borrowed_place(p, f, types) {
+                    if let Some(diags) = report.as_deref_mut() {
+                        diags.push(move_out_of_ref(f, span, p.local.0));
+                    }
+                } else if !is_moved(p, dropped, f, types) {
+                    mark_place_moved(p, dropped, f, types);
+                }
+            }
+        }
         // GAP-07 R27：用户地址句柄构造/取地址（只读整数/地址操作数；UserPtr 是 Copy，无 move）
         Rvalue::UserPtrFrom { addr, .. } => check_operand(addr, dropped, f, span, report, types),
         Rvalue::UserPtrAddr { ptr, .. } => check_operand(ptr, dropped, f, span, report, types),

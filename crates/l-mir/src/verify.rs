@@ -1091,6 +1091,11 @@ fn cs_transfer_impl(
                         Rvalue::StrTryToOwned { .. } => {
                             msgs.push("`string_try_from`/`String::try_from` 可能分配".to_string());
                         }
+                        Rvalue::StringFromUtf8 { .. } => {
+                            msgs.push(
+                                "`string_from_utf8`/`String::from_utf8` 可能分配".to_string(),
+                            );
+                        }
                         Rvalue::StringPushStr { .. } => {
                             msgs.push("`string_push_str` 可能分配".to_string());
                         }
@@ -2312,7 +2317,9 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::VecWithCapacity { ty, .. } => Some(*ty),
         Rvalue::VecTryWithCapacity { ty, .. } => Some(*ty),
         Rvalue::VecSlice { ret, .. } => Some(*ret),
-        Rvalue::StrToOwned { ty, .. } | Rvalue::StrTryToOwned { ty, .. } => Some(*ty),
+        Rvalue::StrToOwned { ty, .. }
+        | Rvalue::StrTryToOwned { ty, .. }
+        | Rvalue::StringFromUtf8 { ty, .. } => Some(*ty),
         Rvalue::StringLen { ret, .. } | Rvalue::StringCapacity { ret, .. } => Some(*ret),
         Rvalue::StrFromString { ret, .. } => Some(*ret),
         Rvalue::AssertSeq { ret, .. } => Some(*ret),
@@ -2572,6 +2579,7 @@ fn collect_used_locals(rv: &Rvalue, out: &mut Vec<l_hir::LocalId>) {
             collect_operand(value, out);
         }
         Rvalue::StrToOwned { s, .. } | Rvalue::StrTryToOwned { s, .. } => collect_operand(s, out),
+        Rvalue::StringFromUtf8 { bytes, .. } => collect_operand(bytes, out),
         Rvalue::StringLen { value, .. }
         | Rvalue::StringCapacity { value, .. }
         | Rvalue::StringFree { value, .. } => collect_operand(value, out),
@@ -2930,6 +2938,7 @@ fn alloc_usage(mir: &Mir, types: &TypeTable) -> Vec<bool> {
                         // `format`/`vec_retain` 等全部漏网（实测旧行为 exit 0）。现与 ISR/CS 清单对齐并补齐新内建：
                         Rvalue::StrToOwned { .. }
                         | Rvalue::StrTryToOwned { .. }
+                        | Rvalue::StringFromUtf8 { .. }
                         | Rvalue::StringPushStr { .. }
                         | Rvalue::StringPushChar { .. }
                         | Rvalue::StringReserve { .. }

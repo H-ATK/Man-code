@@ -418,6 +418,7 @@ fn mark_rvalue(value: &Rvalue, read: &mut [u8]) {
         }
         Rvalue::CapRevoke { cap, .. } | Rvalue::CapValid { cap, .. } => mark_operand(cap, read),
         Rvalue::StrToOwned { s, .. } | Rvalue::StrTryToOwned { s, .. } => mark_operand(s, read),
+        Rvalue::StringFromUtf8 { bytes, .. } => mark_operand(bytes, read),
         Rvalue::StringLen { value, .. }
         | Rvalue::StringCapacity { value, .. }
         | Rvalue::StringFree { value, .. } => mark_operand(value, read),
@@ -731,7 +732,9 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::CapMmioRead { .. } | Rvalue::CapMmioWrite { .. } => false,
         // OQ-U-10（R34）：Cap 生命周期有副作用（改状态表/可能 panic）——永不当纯值删
         Rvalue::CapDerive { .. } | Rvalue::CapRevoke { .. } | Rvalue::CapValid { .. } => false,
-        Rvalue::StrToOwned { .. } | Rvalue::StrTryToOwned { .. } => false,
+        Rvalue::StrToOwned { .. }
+        | Rvalue::StrTryToOwned { .. }
+        | Rvalue::StringFromUtf8 { .. } => false,
         Rvalue::StringLen { value, .. } | Rvalue::StringCapacity { value, .. } => {
             operand_is_pure(value)
         }

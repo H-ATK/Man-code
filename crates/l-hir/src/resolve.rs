@@ -6168,6 +6168,7 @@ impl Resolver<'_> {
             Callee::String(kind) => match kind {
                 crate::hir::StringBuiltin::From => Some("string_from"),
                 crate::hir::StringBuiltin::TryFrom => Some("string_try_from"),
+                crate::hir::StringBuiltin::FromUtf8 => Some("string_from_utf8"),
                 crate::hir::StringBuiltin::PushStr => Some("string_push_str"),
                 crate::hir::StringBuiltin::Reserve => Some("string_reserve"),
                 crate::hir::StringBuiltin::TryReserve => Some("string_try_reserve"),
@@ -6377,6 +6378,9 @@ impl Resolver<'_> {
                     "string_new" => return Callee::String(crate::hir::StringBuiltin::New),
                     "string_from" => return Callee::String(crate::hir::StringBuiltin::From),
                     "string_try_from" => return Callee::String(crate::hir::StringBuiltin::TryFrom),
+                    "string_from_utf8" => {
+                        return Callee::String(crate::hir::StringBuiltin::FromUtf8)
+                    }
                     "string_len" => return Callee::String(crate::hir::StringBuiltin::Len),
                     "string_free" => return Callee::String(crate::hir::StringBuiltin::Free),
                     "string_push_str" => return Callee::String(crate::hir::StringBuiltin::PushStr),
@@ -6633,6 +6637,10 @@ impl Resolver<'_> {
                 // 2027-01-02 GL-08/GL-11c：`String::try_from(&str)` 是 `string_try_from` 的别名。
                 if path.len() == 2 && path[0] == "String" && path[1] == "try_from" {
                     return Callee::String(crate::hir::StringBuiltin::TryFrom);
+                }
+                // 2027-01-02 GL-11c/GL-08：`String::from_utf8(bytes)` 是 `string_from_utf8` 的别名。
+                if path.len() == 2 && path[0] == "String" && path[1] == "from_utf8" {
+                    return Callee::String(crate::hir::StringBuiltin::FromUtf8);
                 }
                 // D65 S5：`结构体::关联函数(...)` 先认成 AssocName（checker 查 assoc_fns 表）。
                 // 枚举类型仍按变体构造解析（`Shape::Circle(3)`）。

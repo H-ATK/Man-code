@@ -1797,7 +1797,8 @@ fn uses_str_try_to_owned(mir: &Mir) -> bool {
                 matches!(
                     st,
                     l_mir::Statement::Assign {
-                        value: l_mir::Rvalue::StrTryToOwned { .. },
+                        value: l_mir::Rvalue::StrTryToOwned { .. }
+                            | l_mir::Rvalue::StringFromUtf8 { .. },
                         ..
                     }
                 )
@@ -2466,6 +2467,9 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
     // 2027-01-02 GL-11c：UTF-8 字符边界判定与 `str_get` 的 helper。
     let mut need_str_char_boundary = false;
     let mut need_str_get = false;
+    // 2027-01-02 GL-11c/GL-08：UTF-8 校验 + `String::from_utf8` 的 helper。
+    let mut need_utf8_valid = false;
+    let mut need_string_from_utf8 = false;
     let mut need_fmt = false;
     let mut need_print = false;
     let mut need_float = false;
@@ -2572,6 +2576,10 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
                         l_mir::Rvalue::StrGet { .. } => {
                             need_str_char_boundary = true;
                             need_str_get = true;
+                        }
+                        l_mir::Rvalue::StringFromUtf8 { .. } => {
+                            need_utf8_valid = true;
+                            need_string_from_utf8 = true;
                         }
                         l_mir::Rvalue::StrReplace { .. } => need_str_replace = true,
                         l_mir::Rvalue::StrReverse { .. } => need_str_reverse = true,
@@ -4073,6 +4081,145 @@ fail:
   %f1 = insertvalue { i1, i8*, i64 } %f0, ptr null, 1
   %f2 = insertvalue { i1, i8*, i64 } %f1, i64 0, 2
   ret { i1, i8*, i64 } %f2
+}
+
+"#,
+        );
+    }
+    // 2027-01-02 GL-11c/GL-08：UTF-8 合法性校验（严格，不接受超长编码/代理区/越界码点）。
+    if need_utf8_valid {
+        out.push_str(
+            r#"define i1 @__man_utf8_valid(ptr %d, i64 %len) {
+entry:
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %entry ], [ %n1, %ok1 ], [ %n2, %ok2 ], [ %n3, %ok3 ], [ %n4, %ok4 ]
+  %more = icmp ult i64 %i, %len
+  br i1 %more, label %body, label %ok
+body:
+  %p = getelementptr i8, ptr %d, i64 %i
+  %b0 = load i8, ptr %p
+  %rem = sub i64 %len, %i
+  %is_ascii = icmp ult i8 %b0, 128
+  br i1 %is_ascii, label %ok1, label %not_ascii
+not_ascii:
+  %lt_c2 = icmp ult i8 %b0, -62
+  br i1 %lt_c2, label %false, label %ge_c2
+ge_c2:
+  %lt_e0 = icmp ult i8 %b0, -32
+  br i1 %lt_e0, label %two, label %ge_e0
+two:
+  %rem2ok = icmp uge i64 %rem, 2
+  br i1 %rem2ok, label %chk2, label %false
+chk2:
+  %i1 = add i64 %i, 1
+  %p1 = getelementptr i8, ptr %d, i64 %i1
+  %b1 = load i8, ptr %p1
+  %c1 = and i8 %b1, -64
+  %iscont1 = icmp eq i8 %c1, -128
+  br i1 %iscont1, label %ok2, label %false
+ge_e0:
+  %lt_f0 = icmp ult i8 %b0, -16
+  br i1 %lt_f0, label %three, label %ge_f0
+three:
+  %rem3ok = icmp uge i64 %rem, 3
+  br i1 %rem3ok, label %chk3, label %false
+chk3:
+  %j1 = add i64 %i, 1
+  %p1c = getelementptr i8, ptr %d, i64 %j1
+  %b1c = load i8, ptr %p1c
+  %j2 = add i64 %i, 2
+  %p2 = getelementptr i8, ptr %d, i64 %j2
+  %b2 = load i8, ptr %p2
+  %c2a = and i8 %b1c, -64
+  %b1cont = icmp eq i8 %c2a, -128
+  %c2b = and i8 %b2, -64
+  %b2cont = icmp eq i8 %c2b, -128
+  %cont_ok = and i1 %b1cont, %b2cont
+  br i1 %cont_ok, label %chk3b, label %false
+chk3b:
+  %is_e0 = icmp eq i8 %b0, -32
+  %is_ed = icmp eq i8 %b0, -19
+  %lt_a0 = icmp ult i8 %b1c, -96
+  %ge_a0 = icmp uge i8 %b1c, -96
+  %bad_e0 = and i1 %is_e0, %lt_a0
+  %bad_ed = and i1 %is_ed, %ge_a0
+  %bad3 = or i1 %bad_e0, %bad_ed
+  br i1 %bad3, label %false, label %ok3
+ge_f0:
+  %le_f4 = icmp ule i8 %b0, -12
+  br i1 %le_f4, label %four, label %false
+four:
+  %rem4ok = icmp uge i64 %rem, 4
+  br i1 %rem4ok, label %chk4, label %false
+chk4:
+  %k1 = add i64 %i, 1
+  %p1d = getelementptr i8, ptr %d, i64 %k1
+  %b1d = load i8, ptr %p1d
+  %k2 = add i64 %i, 2
+  %p2b = getelementptr i8, ptr %d, i64 %k2
+  %b2b = load i8, ptr %p2b
+  %k3 = add i64 %i, 3
+  %p3 = getelementptr i8, ptr %d, i64 %k3
+  %b3 = load i8, ptr %p3
+  %c4a = and i8 %b1d, -64
+  %b1dcont = icmp eq i8 %c4a, -128
+  %c4b = and i8 %b2b, -64
+  %b2dcont = icmp eq i8 %c4b, -128
+  %c4c = and i8 %b3, -64
+  %b3cont = icmp eq i8 %c4c, -128
+  %cont4a = and i1 %b1dcont, %b2dcont
+  %cont4 = and i1 %cont4a, %b3cont
+  br i1 %cont4, label %chk4b, label %false
+chk4b:
+  %is_f0 = icmp eq i8 %b0, -16
+  %is_f4 = icmp eq i8 %b0, -12
+  %lt_90 = icmp ult i8 %b1d, -112
+  %ge_90 = icmp uge i8 %b1d, -112
+  %bad_f0 = and i1 %is_f0, %lt_90
+  %bad_f4 = and i1 %is_f4, %ge_90
+  %bad4 = or i1 %bad_f0, %bad_f4
+  br i1 %bad4, label %false, label %ok4
+ok1:
+  %n1 = add i64 %i, 1
+  br label %loop
+ok2:
+  %n2 = add i64 %i, 2
+  br label %loop
+ok3:
+  %n3 = add i64 %i, 3
+  br label %loop
+ok4:
+  %n4 = add i64 %i, 4
+  br label %loop
+ok:
+  ret i1 true
+false:
+  ret i1 false
+}
+
+"#,
+        );
+    }
+    // 2027-01-02 GL-11c/GL-08：`String::from_utf8` helper——先验 UTF-8；合法则调用
+    // `@__man_string_try_from` 复制为 String；无论成功/失败都 free 输入 Vec 缓冲。
+    if need_string_from_utf8 {
+        out.push_str(
+            r#"define { i1, ptr, i64, i64 } @__man_string_from_utf8(ptr %d, i64 %n) {
+entry:
+  %valid = call i1 @__man_utf8_valid(ptr %d, i64 %n)
+  br i1 %valid, label %copy, label %fail
+copy:
+  %r = call { i1, ptr, i64, i64 } @__man_string_try_from(ptr %d, i64 %n)
+  call void @free(ptr %d)
+  ret { i1, ptr, i64, i64 } %r
+fail:
+  call void @free(ptr %d)
+  %f0 = insertvalue { i1, ptr, i64, i64 } undef, i1 false, 0
+  %f1 = insertvalue { i1, ptr, i64, i64 } %f0, ptr null, 1
+  %f2 = insertvalue { i1, ptr, i64, i64 } %f1, i64 0, 2
+  %f3 = insertvalue { i1, ptr, i64, i64 } %f2, i64 0, 3
+  ret { i1, ptr, i64, i64 } %f3
 }
 
 "#,
@@ -8609,6 +8756,7 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
                 | Rvalue::OnceGet { .. }
                 | Rvalue::VecTryWithCapacity { .. }
                 | Rvalue::StrTryToOwned { .. }
+                | Rvalue::StringFromUtf8 { .. }
                 | Rvalue::StrGet { .. }
                 | Rvalue::BoxTryNew { .. }
                 | Rvalue::HashMapTryWithCapacity { .. } => {
@@ -10343,6 +10491,63 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let r = ctx.tmp();
             ctx.out.push_str(&format!(
                 "  {r} = call {{ i1, ptr, i64, i64 }} @__man_string_try_from(ptr {p}, i64 {n})\n"
+            ));
+            let ok = ctx.tmp();
+            let buf = ctx.tmp();
+            let len = ctx.tmp();
+            let cap = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {ok} = extractvalue {{ i1, ptr, i64, i64 }} {r}, 0\n  {buf} = extractvalue {{ i1, ptr, i64, i64 }} {r}, 1\n  {len} = extractvalue {{ i1, ptr, i64, i64 }} {r}, 2\n  {cap} = extractvalue {{ i1, ptr, i64, i64 }} {r}, 3\n"
+            ));
+            let some = ctx.tmp();
+            let none = ctx.tmp();
+            let done = ctx.tmp();
+            let sn = some.trim_start_matches('%').to_string();
+            let nn = none.trim_start_matches('%').to_string();
+            let dn = done.trim_start_matches('%').to_string();
+            let fp = ctx.tmp();
+            let fl = ctx.tmp();
+            let fc = ctx.tmp();
+            let ts = ctx.tmp();
+            let tn = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  br i1 {ok}, label %{sn}, label %{nn}\n{sn}:\n  {fp} = getelementptr i8, ptr {slot}, i64 {payload_off}\n  store ptr {buf}, ptr {fp}, align 8\n  {fl} = getelementptr i8, ptr {slot}, i64 {}\n  store i64 {len}, ptr {fl}, align 8\n  {fc} = getelementptr i8, ptr {slot}, i64 {}\n  store i64 {cap}, ptr {fc}, align 8\n  {ts} = getelementptr i8, ptr {slot}, i64 0\n  store i32 {some_idx}, ptr {ts}, align 4\n  br label %{dn}\n{nn}:\n  {tn} = getelementptr i8, ptr {slot}, i64 0\n  store i32 {none_idx}, ptr {tn}, align 4\n  br label %{dn}\n{dn}:\n",
+                payload_off + 8,
+                payload_off + 16
+            ));
+            (slot, "ptr".to_string())
+        }
+
+        // 2027-01-02 GL-11c/GL-08：`String::from_utf8(Vec<u8>)`——helper 校验 UTF-8、复制并
+        // 释放 Vec 缓冲；返回 {ok, ptr, len, cap}；Some 写 tag+String payload，None 只写 tag。
+        Rvalue::StringFromUtf8 { bytes, ty } => {
+            let opt = *ty;
+            let extent = types.layout_of(opt);
+            let slot = ctx.entry_alloca(
+                format!(
+                    "alloca i8, i64 {}, align {}",
+                    extent.size.max(1),
+                    extent.align.max(1)
+                ),
+                extent.size,
+            );
+            let some_idx = types.variant_index(opt, "Some").unwrap_or(0);
+            let none_idx = types.variant_index(opt, "None").unwrap_or(1);
+            let payload_off = types
+                .enum_payload_field_offset(opt, some_idx, 0)
+                .unwrap_or(8);
+            let (bv, _) = emit_operand(ctx, bytes);
+            let p = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {p} = extractvalue {{ ptr, i64, i64 }} {bv}, 0\n"
+            ));
+            let n = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {n} = extractvalue {{ ptr, i64, i64 }} {bv}, 1\n"
+            ));
+            let r = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {r} = call {{ i1, ptr, i64, i64 }} @__man_string_from_utf8(ptr {p}, i64 {n})\n"
             ));
             let ok = ctx.tmp();
             let buf = ctx.tmp();

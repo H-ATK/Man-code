@@ -5348,6 +5348,24 @@ impl Checker<'_> {
                                 }
                                 Some(option_ty_for(self.types, string_ty))
                             }
+                            // 2027-01-02 GL-11c/GL-08：`string_from_utf8(Vec<u8>) -> Option<String>`——
+                            // 校验 UTF-8；合法复制为 String（输入 Vec 缓冲被释放），非法/分配失败 None。
+                            StringBuiltin::FromUtf8 => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`string_from_utf8` 需要 1 个参数：`string_from_utf8(bytes: Vec<u8>)`",
+                                    ));
+                                    return Some(option_ty_for(self.types, string_ty));
+                                }
+                                let u8_ty = self.types.u8();
+                                let vec_u8 = self.types.vec_ty(u8_ty);
+                                if let Some(t) = self.infer(&mut args[0], Some(vec_u8)) {
+                                    self.expect(t, vec_u8, args[0].span, "string_from_utf8 的参数");
+                                }
+                                Some(option_ty_for(self.types, string_ty))
+                            }
                             StringBuiltin::Len => {
                                 if args.len() != 1 {
                                     self.diags.push(Diagnostic::error(

@@ -10651,7 +10651,9 @@ fn check_reads_in_rvalue(
             }
             return out;
         }
-        Rvalue::BoxNew { value, .. } | Rvalue::BoxTryNew { value, .. } => {
+        Rvalue::BoxNew { value, .. }
+        | Rvalue::BoxTryNew { value, .. }
+        | Rvalue::StringFromUtf8 { bytes: value, .. } => {
             if let Some(d) = check_move_or_read_operand(f, types, value, facts, state) {
                 out.push(d);
             }
@@ -11285,6 +11287,7 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
         Rvalue::CapRevoke { cap, .. } | Rvalue::CapValid { cap, .. } => out.push(cap),
         Rvalue::VolatileWrite { value, .. } => out.push(value),
         Rvalue::StrToOwned { s, .. } | Rvalue::StrTryToOwned { s, .. } => out.push(s),
+        Rvalue::StringFromUtf8 { bytes, .. } => out.push(bytes),
         Rvalue::StringLen { value, .. }
         | Rvalue::StringCapacity { value, .. }
         | Rvalue::StringFree { value, .. }
@@ -11554,7 +11557,10 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         Rvalue::PtrOffset { .. } => {}
         Rvalue::OverflowFlag { .. } => {}
         // GL-11c R25/R26：`box_new(x)` / `box_take(b)` 不产生借用（元素判据禁止引用/裸指针）
-        Rvalue::BoxNew { .. } | Rvalue::BoxTryNew { .. } | Rvalue::BoxTake { .. } => {}
+        Rvalue::BoxNew { .. }
+        | Rvalue::BoxTryNew { .. }
+        | Rvalue::BoxTake { .. }
+        | Rvalue::StringFromUtf8 { .. } => {}
         // GL-04c M1：隐藏布局构造不产生借用（payload 是 Copy 纯数据）
         Rvalue::MakeHidden { .. } => {}
         // GL-04c M1：spin_lock 本身不产生新借用（`&lock` 的 Ref 已产生）

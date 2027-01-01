@@ -1111,6 +1111,12 @@ pub enum Rvalue {
         s: Operand,
         ty: TyId,
     },
+    /// 2027-01-02 GL-11c/GL-08：`string_from_utf8(Vec<u8>) -> Option<String>`——
+    /// UTF-8 校验；合法复制为 String 并释放输入 Vec 缓冲；非法/分配失败 None。
+    StringFromUtf8 {
+        bytes: Operand,
+        ty: TyId,
+    },
     /// L8b-6 取 `String` 长度（第 2 字段）。
     StringLen {
         value: Operand,
