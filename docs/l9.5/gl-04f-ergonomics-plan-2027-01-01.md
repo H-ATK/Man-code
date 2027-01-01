@@ -1,6 +1,6 @@
 # GL-04f 语法人体工程学 —— S0 盘点与切片计划（2027-01-01；闭环 GAP-19 余项）
 
-> 状态：**S0 盘点/计划（本文件）；实现未开始**。GL-04f / GAP-19 **未关闭**；不称已实现；不新增 Gate/第六模式/方言。
+> 状态：**S0 盘点/计划 + 部分实现已落**（2027-01-01：fmt canonical 折行 `124ca8a95`、块尾值规则 `1265bada9`、命名/风格/诊断文案规范 `b670cb10e`；其余未做）。GL-04f / GAP-19 **未关闭**；不称已实现；不新增 Gate/第六模式/方言。
 > 写域：本文件（+ 提交时状态回填）；不改 `crates/**`。依据：`设计文档/05` §4.8、`设计文档/22` GAP-19、`规划清单/Man三环Gate清单.md` GL-04f、`设计文档/14` 折行注（L6e-2）、`crates/lanc/src/fmt.rs`、`crates/lanc/tests/{fmt,tuple_syntax,tuple_struct}.rs`。
 
 ## 1. 现状盘点（2027-01-01；只写查到的事实）
@@ -52,3 +52,22 @@
 - `@` 格式说明符/`Display` 与 GL-04b 用户泛型/const 泛型无关；`fmt` 折行只动空白；S3/S4 不改 borrow/MIR 规则（去糖为既有 `match`/控制流）。
 - S7 的"新手 30 分钟/示例行数"依赖 GL-05 手册与 GL-08 host std；不因此把 GL-04f 余项后置出 1.0（D103/D171）。
 - 本计划不关闭任何 GL/GAP/IR；状态只认 `status/manifest.json` + `HANDOFF.md`。
+
+## 6. 落点与续点（2027-01-01；D524 自动续轮）
+
+**已落（GL-04f 部分；GAP-19 仍 OPEN）**
+
+- **fmt canonical 折行**：`124ca8a95`（04 §3.1.5 / 14 §3.6.1 F6；`crates/lanc/src/fmt.rs`：行宽 100 字符、仅 `()`/`[]` 内 `,` 后折行、续行按既有层级公式、无安全断点不动；`tests/fmt.rs` 9 tests；幂等/--check 稳定/非换行 token 序列不变）。
+- **块尾值规则**：`1265bada9`（05 §3.8.1 写死：v1 块全是语句位，函数/闭包显式 `return`、`if` 只能作语句，块尾必须 `()`/`!`，否则新码 `E-BLOCK-TAIL`；`crates/l-hir/src/check.rs::check_block`；codes 105→106；`lanc/tests/block_tail.rs` 6 tests；`checks` 406/406 回归）。
+- **命名/风格/诊断文案规范**：`b670cb10e`（03 §9；GAP-19 条件 6 规范面；手册示例仍属 GL-05 未做）。
+- 顺带修：`1d336d0d9` conformance 陈旧负例（GL-04b 后 `user_generic` 泛型 struct 已支持 → 改 `user_generic_trait_decl`：泛型 trait 仍 `E-UNSUPPORTED`）；`ca753a237` fmt dead_code 清理。
+
+**续点（下一步，未开始）**
+
+1. **`if let` / `while let`**（GAP-19 条件 3）：`match` 臂**不支持块体**（`=> { ... }` 报 E-PARSE-EXPR），`if` 只能作语句 → 需新增 AST `Stmt::IfLet`/`Stmt::WhileLet`（复用 `MatchPat`）→ HIR（`HirStmt::IfLet`/`WhileLet`，或先加 `HirExprKind::Block`）→ parser（`if`/`while` 后遇 `let`）、resolve、check（模式绑定作用域 + scrutinee 类型）、lower（枚举 tag switch/字面量比较 + 绑定局部 + 循环栈/作用域；参考 `lower_if`/`lower_while`/`lower_match`/`lower_match_literals`）。注意 `HirStmt` 穷尽匹配：check.rs 3 处、lower.rs ~8–10 处、lanc audit.rs 2 / hover.rs 1、resolve.rs 2 处；`ast::Stmt` 在 mono/dump 等也可能需加 arm。测试建议新文件 `crates/lanc/tests/pattern_sugar.rs`。
+2. **`let ... else`**：else 块必须发散；绑定进入外层作用域（不能直接去糖成 `match` 臂——臂体不是语句块）；可在 resolve/lower 用「先求值临时 → tag/字面量测试 → 失败走发散块 → 成功绑定」实现。
+3. **`@` 格式说明符 + `Display`**（05 §4.8 表）：先写 S1 规范（语法形态/类型矩阵/四入口边界），再改 `FormatPart` 链（跨 ~15 文件：parser/ast/hir/resolve/check/lower/mir/emit/print/dce/verify/move_check/mono/dump/audit）。
+4. 语法糖清单逐条「去糖前后 token/IR 可对照」测试；手册示例与示例行数/新手回归（依赖 GL-05/GL-08）。
+5. 完成后按 D524 一次性写 ≤30 行落点总结 + 更新本计划状态/HANDOFF/manifest（GAP-19/GL-04f **不关闭**，除非 Lead/验收确认）。
+
+**测试注意**：`#[panic_handler]` 头必需；`print "..."` 是语句不是表达式；`()` 字面量不支持（unit 尾用 `fn u() { return }` 调用的尾）；`E-BLOCK-TAIL` 为 `codes::ALL` 第 106 码（18 章已重生成）。
