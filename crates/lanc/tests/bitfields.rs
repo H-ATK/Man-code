@@ -14,7 +14,8 @@
 //! - S7（2027-01-01）：`Volatile<T>`/`Mmio<T>`/`Cap<Mmio<T>>` 含位域 T 的**整字** volatile 读写
 //!   （`volatile_read`→值拷贝改字段→`volatile_write`；不提供位域级 volatile RMW）。
 //!
-//! 仍未做（v1 边界）：C 位域布局交叉验证、真实 MMIO 驱动回归未做。GAP-28/GL-11a 仍开（不写收口）。
+//! 仍未做（v1 边界）：真实 MMIO 驱动回归未做（C 位域布局交叉验证见 `l-types/tests/layout.rs::
+//! bitfield_layout_cross_checks_with_clang`）。GAP-28/GL-11a 仍开（不写收口）。
 use std::path::PathBuf;
 use std::process::Command;
 

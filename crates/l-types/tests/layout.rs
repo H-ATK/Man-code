@@ -518,6 +518,172 @@ int main(void) {
     assert_eq!(&nums[2..6], &ours_offsets[..], "字段偏移不一致");
 }
 
+/// OQ-U-05（GL-11a 2027-01-01）：C 位域布局交叉验证——同样的字段/宽度/打包在 clang 下的
+/// `sizeof`/`_Alignof` 必须与 `l-types` 位域布局一致（同基类型连续 LSB 打包、剩余位不足开新单元、
+/// 普通字段分隔、`packed`）；另断言关键位落位（unit_offset/bit_offset/width）。
+/// 没有 clang 就跳过（不假装验证过）；跨基类型合并等 C ABI 差异不在本测试范围（Man v1 不做跨基类型合并）。
+#[test]
+fn bitfield_layout_cross_checks_with_clang() {
+    let mut t = table64();
+    let u8_id = t.u8();
+    let u16_id = t.intern(TyData::Int {
+        bits: 16,
+        signed: false,
+    });
+    let u32_id = t.u32();
+    let u64_id = t.u64();
+
+    let def = |t: &mut TypeTable, name: &str, fields: Vec<(&str, TyId, Option<u32>)>| -> TyId {
+        let id = t.define_struct(name, vec![]);
+        t.fill_struct_bits(
+            id,
+            fields
+                .into_iter()
+                .map(|(n, ty, w)| (n.to_string(), ty, w))
+                .collect(),
+        );
+        id
+    };
+    let b1 = def(
+        &mut t,
+        "B1",
+        vec![
+            ("a", u8_id, Some(3)),
+            ("b", u8_id, Some(5)),
+            ("c", u32_id, Some(4)),
+            ("d", u32_id, Some(12)),
+        ],
+    );
+    let b2 = def(
+        &mut t,
+        "B2",
+        vec![("a", u8_id, Some(5)), ("b", u8_id, Some(5))],
+    );
+    let b3 = def(
+        &mut t,
+        "B3",
+        vec![
+            ("a", u16_id, Some(9)),
+            ("b", u16_id, Some(9)),
+            ("c", u8_id, Some(3)),
+        ],
+    );
+    let b4 = def(
+        &mut t,
+        "B4",
+        vec![
+            ("f", u8_id, Some(3)),
+            ("x", u32_id, None),
+            ("g", u8_id, Some(5)),
+        ],
+    );
+    let b5 = def(
+        &mut t,
+        "B5",
+        vec![("a", u64_id, Some(33)), ("b", u64_id, Some(31))],
+    );
+    let b6 = def(
+        &mut t,
+        "B6",
+        vec![("a", u32_id, Some(20)), ("b", u32_id, Some(20))],
+    );
+    let bp = t.define_struct_packed("BP", vec![]);
+    t.fill_struct_bits(
+        bp,
+        vec![
+            ("a".to_string(), u8_id, Some(3)),
+            ("x".to_string(), u64_id, None),
+            ("b".to_string(), u8_id, Some(5)),
+        ],
+    );
+
+    // 手动断言位落位（LSB-first；跨越不足开新单元；普通字段分隔；packed 无填充）。
+    let pos = |t: &TypeTable, ty: TyId, i: usize| {
+        let p = t.bit_field(ty, i).unwrap();
+        (p.unit_offset, p.bit_offset, p.width)
+    };
+    assert_eq!(pos(&t, b1, 0), (0, 0, 3));
+    assert_eq!(pos(&t, b1, 1), (0, 3, 5));
+    assert_eq!(pos(&t, b1, 2), (4, 0, 4));
+    assert_eq!(pos(&t, b1, 3), (4, 4, 12));
+    assert_eq!(pos(&t, b2, 1), (1, 0, 5));
+    assert_eq!(pos(&t, b3, 1), (2, 0, 9));
+    assert_eq!(pos(&t, b3, 2), (4, 0, 3));
+    assert_eq!(pos(&t, bp, 2), (9, 0, 5));
+
+    let ours: Vec<(u64, u64)> = [b1, b2, b3, b4, b5, b6, bp]
+        .iter()
+        .map(|id| (size(&t, *id), align(&t, *id)))
+        .collect();
+    assert_eq!(
+        ours,
+        vec![(8, 4), (2, 1), (6, 2), (12, 4), (8, 8), (8, 4), (10, 1)],
+        "Man 位域布局手算基线"
+    );
+
+    let dir = std::env::temp_dir().join("l-types-clang-bitfield-check");
+    let _ = std::fs::create_dir_all(&dir);
+    let src = dir.join("bitfield_layout.c");
+    let exe = dir.join("bitfield_layout.exe");
+    let c_src = r#"
+#include <stdio.h>
+struct B1 { unsigned char a:3; unsigned char b:5; unsigned int c:4; unsigned int d:12; };
+struct B2 { unsigned char a:5; unsigned char b:5; };
+struct B3 { unsigned short a:9; unsigned short b:9; unsigned char c:3; };
+struct B4 { unsigned char f:3; unsigned int x; unsigned char g:5; };
+struct B5 { unsigned long long a:33; unsigned long long b:31; };
+struct B6 { unsigned int a:20; unsigned int b:20; };
+struct __attribute__((packed)) BP { unsigned char a:3; unsigned long long x; unsigned char b:5; };
+int main(void) {
+    printf("%zu %zu %zu %zu %zu %zu %zu %zu %zu %zu %zu %zu %zu %zu
+",
+        sizeof(struct B1), _Alignof(struct B1),
+        sizeof(struct B2), _Alignof(struct B2),
+        sizeof(struct B3), _Alignof(struct B3),
+        sizeof(struct B4), _Alignof(struct B4),
+        sizeof(struct B5), _Alignof(struct B5),
+        sizeof(struct B6), _Alignof(struct B6),
+        sizeof(struct BP), _Alignof(struct BP));
+    return 0;
+}
+"#;
+    if std::fs::write(&src, c_src).is_err() {
+        eprintln!("跳过：写不了临时文件");
+        return;
+    }
+    let compiled = std::process::Command::new("clang")
+        .arg(&src)
+        .arg("-o")
+        .arg(&exe)
+        .output();
+    let Ok(compiled) = compiled else {
+        eprintln!("跳过：没有 clang");
+        return;
+    };
+    if !compiled.status.success() {
+        eprintln!(
+            "跳过：clang 编译失败：{}",
+            String::from_utf8_lossy(&compiled.stderr)
+        );
+        return;
+    }
+    let Ok(out) = std::process::Command::new(&exe).output() else {
+        eprintln!("跳过：跑不了产物");
+        return;
+    };
+    let text = String::from_utf8_lossy(&out.stdout);
+    let nums: Vec<u64> = text
+        .split_whitespace()
+        .filter_map(|s| s.parse().ok())
+        .collect();
+    assert_eq!(nums.len(), 14, "clang 输出格式变了：{text}");
+    let clang_pairs: Vec<(u64, u64)> = nums.chunks(2).map(|c| (c[0], c[1])).collect();
+    assert_eq!(
+        clang_pairs, ours,
+        "C 位域 sizeof/_Alignof 与 Man 位域布局不一致：clang={clang_pairs:?} man={ours:?}"
+    );
+}
+
 // ---------------------------------------------------------------- enum
 
 #[test]
