@@ -453,5 +453,6 @@
     "U-5: locator bar side/min-max/orange tokens/minimap coexistence/Wayland fallback",
     "U-6: D95 flash assistant in first phase?; U-7: forbidden-feature boundary; U-8: ISO/APP hidden in first-phase center?",
     "A5: GAP-21/22/11 before Gate-E?; A6: D94 timing; Pure U-01/U-02 (anti-cheat boundary, MR fallback)"
-  ]
+  ],
+  "d499": "User 11:14 crash/reconnect: b29 inactive at B38 30/40 (R30 0509ae51b), no WIP; Lead resumed b29 from B38-R31 (batch 955) at 11:15; docs committed: main 1ff3ccec1, editor 43fb7fe, UI d53cab9; docs-only; no paid; no clean."
 }
