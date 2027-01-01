@@ -922,6 +922,81 @@ fn const_bind_loop_local(
     }
 }
 
+/// GL-11a：常量求值里的模式匹配（`const fn` 的 `let ... else` 用；语义与运行期/`match` 同口径）：
+/// `_` 通配、字面量（整数/bool/char，按位宽）、枚举变体（`Aggregate` 首项 tag + 载荷；`Zero` 视为
+/// tag 0 + 零载荷）。匹配成功返回要绑定的载荷 `(LocalId, 值)`；失败返回 `None`。
+fn const_pat_match(
+    pat: &HirArmPat,
+    sv: &GlobalInit,
+    types: &TypeTable,
+) -> Option<Vec<(LocalId, GlobalInit)>> {
+    match pat {
+        HirArmPat::Wild => Some(Vec::new()),
+        HirArmPat::Lit { ty, value, .. } => {
+            let ok = match (sv, types.data(*ty)) {
+                (GlobalInit::Bool(b), _) => *b == ((*value & 1) != 0),
+                (GlobalInit::Char(c), _) => *c as u32 == *value as u32,
+                (GlobalInit::Int(raw), TyData::Int { bits, .. }) => {
+                    (raw & const_int_mask(*bits)) == (*value & const_int_mask(*bits))
+                }
+                (GlobalInit::Zero, _) => *value == 0,
+                _ => false,
+            };
+            if ok {
+                Some(Vec::new())
+            } else {
+                None
+            }
+        }
+        HirArmPat::Variant {
+            enum_ty,
+            index,
+            bindings,
+        }
+        | HirArmPat::PreludeVariant {
+            enum_ty,
+            index,
+            bindings,
+            ..
+        } => {
+            let fields: Vec<TyId> = match types.data(*enum_ty) {
+                TyData::Enum(eid) => types
+                    .enum_def(*eid)
+                    .and_then(|d| d.variants.get(*index as usize))
+                    .map(|v| v.fields.clone())
+                    .unwrap_or_default(),
+                _ => Vec::new(),
+            };
+            let (tag, payload): (u64, Vec<GlobalInit>) = match sv {
+                GlobalInit::Aggregate(items) if !items.is_empty() => {
+                    let tag = const_int_value(&items[0]).unwrap_or(u64::MAX);
+                    (tag, items[1..].to_vec())
+                }
+                GlobalInit::Zero => {
+                    let zeros = fields.iter().map(|t| const_zero_value(types, *t)).collect();
+                    (0u64, zeros)
+                }
+                _ => (u64::MAX, Vec::new()),
+            };
+            if tag != *index as u64 {
+                return None;
+            }
+            let mut binds = Vec::new();
+            for (i, b) in bindings.iter().enumerate() {
+                if let Some(local) = b {
+                    let v = payload
+                        .get(i)
+                        .cloned()
+                        .or_else(|| fields.get(i).map(|t| const_zero_value(types, *t)))
+                        .unwrap_or(GlobalInit::Zero);
+                    binds.push((*local, v));
+                }
+            }
+            Some(binds)
+        }
+    }
+}
+
 /// GL-11a 主线 R22（2026-12-19）：常量求值里的 `match` 表达式。
 ///
 /// 语义与运行期一致：按 arm 顺序找第一个匹配的模式——`_` 通配、字面量模式（整数/bool/char，按位宽
@@ -1518,8 +1593,32 @@ fn eval_const_block(
                 ctx.unchecked -= 1;
                 return r;
             }
-            HirStmt::LetElse { .. } => {
-                return Err((fallback, "const fn 暂不支持 let ... else".to_string()));
+            // GL-11a：`let P = e else { ... }`——scrutinee 求值后按常量模式匹配（同 match 口径）；
+            // 命中：载荷绑定进当前局部帧；未命中：执行 else 块（checker 保证发散 → 返回其控制流）。
+            HirStmt::LetElse {
+                pat,
+                scrutinee,
+                else_block,
+            } => {
+                let Some(sty) = scrutinee.ty else {
+                    return Err((
+                        scrutinee.span,
+                        "常量 let ... else 的被匹配值缺少类型".to_string(),
+                    ));
+                };
+                let sv = eval_const_expr(scrutinee, sty, types, consts, fns, ctx)?;
+                match const_pat_match(pat, &sv, types) {
+                    Some(binds) => {
+                        if let Some(frame) = ctx.frames.last_mut() {
+                            frame.extend(binds);
+                        }
+                    }
+                    None => {
+                        return eval_const_block(
+                            else_block, ret_ty, fallback, types, consts, fns, ctx,
+                        );
+                    }
+                }
             }
             HirStmt::Error => {
                 return Err((fallback, "常量求值遇到无效语句".to_string()));
