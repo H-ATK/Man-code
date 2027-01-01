@@ -7835,21 +7835,71 @@ impl Checker<'_> {
                         }
                     }
 
-                    // 2027-01-02 GL-04f：`match` 守卫 v1——仅标量字面量（整数/bool/char）与 `_` 分支；
-                    // 枚举/绑定模式守卫后续切片（当前显式拒绝，不静默忽略）。
+                    // 2027-01-02 GL-04f：`match` 守卫——标量字面量/`_` 与**枚举变体（Copy/no-drop）**；
+                    // 需要析构的被匹配值或非 Copy 载荷绑定暂不支持（显式拒绝，不静默忽略）。
                     if let Some(guard) = &mut arm.guard {
-                        let supported = matches!(&arm.pat, HirArmPat::Wild | HirArmPat::Lit { .. });
+                        let is_enum_pat = matches!(
+                            &arm.pat,
+                            HirArmPat::Variant { .. } | HirArmPat::PreludeVariant { .. }
+                        );
+                        let supported = matches!(&arm.pat, HirArmPat::Wild | HirArmPat::Lit { .. })
+                            || is_enum_pat;
                         if !supported {
                             self.diags.push(
                                 Diagnostic::error(
                                     codes::UNSUPPORTED,
                                     arm.span,
-                                    "带守卫的 `match` v1 仅支持标量字面量（整数/bool/char）与 `_` 分支；枚举变体/绑定模式守卫后续切片",
+                                    "带守卫的 `match` v1 仅支持标量字面量（整数/bool/char）、`_` 与 Copy/no-drop 枚举变体分支；当前模式不支持守卫",
                                 )
                                 .with_help(
                                     "改写为普通 `match` 分支，在分支体内用 `if` 语句处理条件；或先把值投影为标量后再 match",
                                 ),
                             );
+                        }
+                        if is_enum_pat {
+                            if !ref_match && self.types.data(scrutinee_ty).needs_drop(self.types) {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::UNSUPPORTED,
+                                        arm.span,
+                                        "带守卫的枚举 `match` 暂不支持需要析构的被匹配值（String/Vec/Box/含堆枚举）；先 `match &e` 或只用无堆值",
+                                    )
+                                    .with_help(
+                                        "改用 `match &e`（只读）并把载荷按 Copy 绑定；或在分支体内用 `if` 语句处理条件",
+                                    ),
+                                );
+                            }
+                            let (index, bindings) = match &arm.pat {
+                                HirArmPat::Variant {
+                                    index, bindings, ..
+                                }
+                                | HirArmPat::PreludeVariant {
+                                    index, bindings, ..
+                                } => (*index, bindings.clone()),
+                                _ => (u32::MAX, Vec::new()),
+                            };
+                            let fields = variants
+                                .get(index as usize)
+                                .map(|(_, f)| f.clone())
+                                .unwrap_or_default();
+                            let non_copy = bindings.iter().enumerate().any(|(i, b)| {
+                                b.is_some()
+                                    && fields
+                                        .get(i)
+                                        .is_some_and(|t| !element_copyable(self.types, *t, 0))
+                            });
+                            if non_copy {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::UNSUPPORTED,
+                                        arm.span,
+                                        "带守卫的枚举 `match` 暂不支持绑定 owned/非 Copy 载荷；用 `_` 或纯数据 Copy 载荷",
+                                    )
+                                    .with_help(
+                                        "枚举守卫 v1 仅支持 Copy/no-drop 载荷绑定；owned 载荷改用分支体内 `if` 或先 match 后判断",
+                                    ),
+                                );
+                            }
                         }
                         let bool_ty = self.types.bool();
                         if let Some(got) = self.infer(guard, Some(bool_ty)) {

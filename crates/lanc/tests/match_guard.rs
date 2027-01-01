@@ -1,8 +1,9 @@
 //! 2027-01-02 GL-04f：`match` 守卫 v1——`pat if cond => body`。
 //!
-//! v1 范围：标量字面量（整数/bool/char）与 `_` 分支的守卫；模式命中后守卫为 false 继续按顺序尝试
-//! 后续分支（同值字面量/后续 `_`/兜底）；守卫类型必须 bool；守卫 `_` 不算兜底（穷尽性仍需无守卫 `_`）。
-//! 枚举/绑定模式守卫本切片显式 `E-UNSUPPORTED`；`if let`/`while let`/`let ... else` 守卫后续。
+//! v1 范围：标量字面量（整数/bool/char）与 `_` 分支，以及 Copy/no-drop 枚举变体（含 Copy 载荷绑定）守卫；
+//! 模式命中后守卫为 false 继续按顺序尝试后续分支（同值字面量/同变体/后续 `_`/兜底）；守卫类型必须 bool；
+//! 守卫 `_` 与守卫变体不算穷尽覆盖（穷尽性仍需无守卫分支）。需要析构的被匹配值（如含 String 的 enum）
+//! 或非 Copy 载荷绑定显式 `E-UNSUPPORTED`；`if let`/`while let`/`let ... else` 守卫后续。
 //! 运行期与常量求值（`const`/`const fn`）同语义（`eval_const_match`）。
 use std::path::PathBuf;
 use std::process::Command;
@@ -137,6 +138,60 @@ fn main() i64 {
 }
 
 #[test]
+fn enum_match_guards_run_and_const() {
+    const SRC: &str = r#"
+enum E { A, B(i64), C(i64, i64) }
+fn pick(e: E, flag: bool) i64 {
+    return match e {
+        E::A if flag => 10i64,
+        E::A => 20i64,
+        E::B(x) if x > 0i64 => x,
+        E::B(x) if x < 0i64 => x + 100i64,
+        E::B(_) => 0i64,
+        E::C(a, b) if a == b => a + b,
+        E::C(a, _) => a,
+    }
+}
+fn pref(e: &E, flag: bool) i64 {
+    return match e {
+        E::A if flag => 1i64,
+        E::A => 2i64,
+        E::B(x) if x > 0i64 => x,
+        E::B(_) => 0i64,
+        E::C(a, _) => a,
+    }
+}
+const EC: E = E::B(5i64)
+const X: i64 = match EC {
+    E::B(x) if x > 0i64 => x,
+    _ => 0i64,
+}
+const _: () = assert(X == 5i64)
+fn main() i64 {
+    if pick(E::A, true) != 10i64 { return 1i64 }
+    if pick(E::A, false) != 20i64 { return 2i64 }
+    if pick(E::B(5i64), false) != 5i64 { return 3i64 }
+    if pick(E::B(-3i64), false) != 97i64 { return 4i64 }
+    if pick(E::B(0i64), false) != 0i64 { return 5i64 }
+    if pick(E::C(2i64, 2i64), false) != 4i64 { return 6i64 }
+    if pick(E::C(2i64, 3i64), false) != 2i64 { return 7i64 }
+    if pref(&E::A, true) != 1i64 { return 8i64 }
+    if pref(&E::A, false) != 2i64 { return 9i64 }
+    if pref(&E::B(7i64), false) != 7i64 { return 10i64 }
+    if pref(&E::C(9i64, 0i64), false) != 9i64 { return 11i64 }
+    if X != 5i64 { return 12i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("enum", SRC, false);
+    assert_eq!(
+        c,
+        Some(0),
+        "枚举 Copy/no-drop 守卫（含前缀 &e 与 const）应 exit 0：{out}{err}"
+    );
+}
+
+#[test]
 fn guard_diagnostics_and_boundaries() {
     let cases: Vec<(&str, String, &str, &str)> = vec![
         (
@@ -152,16 +207,16 @@ fn guard_diagnostics_and_boundaries() {
             "`match` 的字面量模式必须带 `_ => ...` 兜底",
         ),
         (
-            "enum_guard_unsupported",
-            "enum E { A, B }\nfn main() i64 { let e: E = E::A\n return match e { E::A if true => 1i64, _ => 0i64 } }\n".to_string(),
+            "enum_guard_needs_drop_unsupported",
+            "enum E { A, B(String) }\nfn main() i64 { let e: E = E::A\n return match e { E::A if true => 1i64, _ => 0i64 } }\n".to_string(),
             "E-UNSUPPORTED",
-            "带守卫的 `match` v1 仅支持标量字面量",
+            "带守卫的枚举 `match` 暂不支持需要析构的被匹配值",
         ),
         (
-            "binding_guard_unsupported",
-            "fn main() i64 { let o: Option<i64> = Option::Some(1i64)\n return match o { Option::Some(x) if x > 0i64 => 1i64, _ => 0i64 } }\n".to_string(),
+            "enum_guard_owned_binding_unsupported",
+            "enum E { A(String) }\nfn main() i64 { let e: E = E::A(string_from(\"x\"))\n return match &e { E::A(x) if true => string_len(x) as i64, _ => 0i64 } }\n".to_string(),
             "E-UNSUPPORTED",
-            "带守卫的 `match` v1 仅支持标量字面量",
+            "带守卫的枚举 `match` 暂不支持绑定 owned/非 Copy 载荷",
         ),
     ];
     for (tag, text, code, needle) in cases {

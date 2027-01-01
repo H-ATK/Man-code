@@ -11823,7 +11823,7 @@ impl<'a> FnBuilder<'a> {
         let TyData::Enum(eid) = self.types.data(enum_ty).clone() else {
             return None;
         };
-        let _variant_count = self.types.enum_def(eid).map(|d| d.variants.len())?;
+        let variant_count = self.types.enum_def(eid).map(|d| d.variants.len())?;
 
         let mut scrutinee_place = self.lower_place(scrutinee)?;
         if ref_scrutinee {
@@ -11895,6 +11895,19 @@ impl<'a> FnBuilder<'a> {
         for _ in arms {
             arm_blocks.push(self.new_block());
         }
+        // 2027-01-02 GL-04f：枚举守卫 v1（checker 限定：被匹配值无需析构、载荷绑定均 Copy/no-drop）。
+        // 守卫分支额外分配 body/fallback 块；fallback 在同一 tag 上重派发后续分支。
+        let mut body_blocks = Vec::with_capacity(arms.len());
+        let mut fallback_blocks: Vec<Option<BlockId>> = Vec::with_capacity(arms.len());
+        for (i, arm) in arms.iter().enumerate() {
+            if arm.guard.is_some() {
+                body_blocks.push(self.new_block());
+                fallback_blocks.push(Some(self.new_block()));
+            } else {
+                body_blocks.push(arm_blocks[i]);
+                fallback_blocks.push(None);
+            }
+        }
         let wildcard_block = self.new_block();
         // 汇合块**必须最后分配**：验证器按块序线性扫描活跃性，
         // 函数末尾的 StorageDead 落在 join 里；若 join 先于 arm 块，
@@ -11904,16 +11917,36 @@ impl<'a> FnBuilder<'a> {
         // 分派：按变体下标
         let mut targets = Vec::new();
         let mut otherwise = wildcard_block;
+        let mut seen_variants = vec![false; variant_count];
         for (arm, block) in arms.iter().zip(arm_blocks.iter()) {
             match &arm.pat {
-                HirArmPat::Variant { index, .. } => targets.push((*index as u64, *block)),
+                HirArmPat::Variant { index, .. } => {
+                    let idx = *index as usize;
+                    if let Some(slot) = seen_variants.get_mut(idx) {
+                        if *slot {
+                            continue;
+                        }
+                        *slot = true;
+                    }
+                    targets.push((*index as u64, *block));
+                }
                 // checker 会把 prelude 模式改写成普通变体模式；这里兜底保证穷尽
                 HirArmPat::PreludeVariant { index, .. } => {
                     if *index != u32::MAX {
+                        let idx = *index as usize;
+                        if let Some(slot) = seen_variants.get_mut(idx) {
+                            if *slot {
+                                continue;
+                            }
+                            *slot = true;
+                        }
                         targets.push((*index as u64, *block));
                     }
                 }
-                HirArmPat::Wild => otherwise = *block,
+                HirArmPat::Wild => {
+                    otherwise = *block;
+                    break;
+                }
                 // 第 256 轮：checker 已拒绝“枚举 match 里的字面量模式”；这里兜底跳过。
                 HirArmPat::Lit { .. } => {}
             }
@@ -11925,10 +11958,57 @@ impl<'a> FnBuilder<'a> {
             otherwise,
         });
 
+        // 守卫失败后的回退分派：只考虑当前分支之后的剩余分支。
+        for i in 0..arms.len() {
+            let Some(fb) = fallback_blocks[i] else {
+                continue;
+            };
+            self.switch_to(fb);
+            let mut t = Vec::new();
+            let mut oth = wildcard_block;
+            let mut seen = vec![false; variant_count];
+            for (arm, block) in arms.iter().zip(arm_blocks.iter()).skip(i + 1) {
+                match &arm.pat {
+                    HirArmPat::Variant { index, .. } => {
+                        let idx = *index as usize;
+                        if let Some(slot) = seen.get_mut(idx) {
+                            if *slot {
+                                continue;
+                            }
+                            *slot = true;
+                        }
+                        t.push((*index as u64, *block));
+                    }
+                    HirArmPat::PreludeVariant { index, .. } => {
+                        if *index != u32::MAX {
+                            let idx = *index as usize;
+                            if let Some(slot) = seen.get_mut(idx) {
+                                if *slot {
+                                    continue;
+                                }
+                                *slot = true;
+                            }
+                            t.push((*index as u64, *block));
+                        }
+                    }
+                    HirArmPat::Wild => {
+                        oth = *block;
+                        break;
+                    }
+                    HirArmPat::Lit { .. } => {}
+                }
+            }
+            self.terminate(Terminator::SwitchInt {
+                discriminant: Operand::Copy(Place::local(tag)),
+                targets: t,
+                otherwise: oth,
+            });
+        }
+
         // 每个分支体
         let mut wildcard_used = false;
-        for (arm, block) in arms.iter().zip(arm_blocks.iter()) {
-            self.switch_to(*block);
+        for (i, arm) in arms.iter().enumerate() {
+            self.switch_to(arm_blocks[i]);
             // GL-04f：分支体可能是 Block（`if let` 去糖），其中可含 `return`/`break`。与 `lower_if`
             // 一致：把该分支新建的局部（绑定/临时）划到 branch_base 之后，`Return` 的 live 恢复
             // 才不会把它们在全函数范围重新标活（否则落空路径会 StorageDead 未 StorageLive 的局部）。
@@ -11938,7 +12018,13 @@ impl<'a> FnBuilder<'a> {
             // 函数末」边界）。否则：未执行 arm 的隐藏局部在函数末被当活跃而 Drop（未初始化 garbage/双 free），
             // 且早期 return 的落空路径会漏掉它们；R9 修早期 return 状态后暴露了 R1 的这处潜在 UB。
             // 直接 `=> binding` 的 binding 会在下面 mark_local_moved（move 进 result）→ arm 结束不 Drop。
-            let arm_mark = self.begin_scope();
+            // 守卫分支的绑定/守卫临时放外层作用域（checker 保证 Copy/no-drop），守卫失败走 fallback；
+            // 守卫成功后只为 body 开 arm 作用域。无守卫分支保持原 arm 作用域语义。
+            let mut arm_mark = if arm.guard.is_some() {
+                None
+            } else {
+                Some(self.begin_scope())
+            };
 
             if let HirArmPat::Variant {
                 index, bindings, ..
@@ -12015,7 +12101,9 @@ impl<'a> FnBuilder<'a> {
                     }
                 }
             } else {
-                wildcard_used = true;
+                if arm.guard.is_none() {
+                    wildcard_used = true;
+                }
                 // GAP-03 2026-12-20：消费时 wildcard/兜底 arm 可能落在任意含 owned 载荷的变体；
                 // 把整个 scrutinee 移进隐藏局部（`unbound_enum`；R9 起随 **arm 作用域**结束按 tag Drop）。
                 if consuming {
@@ -12026,6 +12114,18 @@ impl<'a> FnBuilder<'a> {
                         value: Rvalue::Use(scrutinee_place.clone()),
                     });
                 }
+            }
+
+            if let Some(guard) = &arm.guard {
+                if let Some(g) = self.lower_operand(guard) {
+                    self.terminate(Terminator::SwitchInt {
+                        discriminant: g,
+                        targets: vec![(1, body_blocks[i])],
+                        otherwise: fallback_blocks[i].unwrap_or(wildcard_block),
+                    });
+                    self.switch_to(body_blocks[i]);
+                }
+                arm_mark = Some(self.begin_scope());
             }
 
             // v1：arm body 直接是 binding 时，binding 被 move 进 result，
@@ -12041,7 +12141,7 @@ impl<'a> FnBuilder<'a> {
                     value: rv,
                 });
             }
-            self.end_scope(arm_mark);
+            self.end_scope(arm_mark.unwrap());
             if self.current.is_some() {
                 self.terminate(Terminator::Goto { target: join });
             }
