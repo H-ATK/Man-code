@@ -1,8 +1,8 @@
 //! 2027-01-02 GL-11a：布局内建作 const 泛型实参/默认值（`f::<size_of::<u64>()>`）。
 //!
-//! mono 阶段（`TypeTable` 之前）支持目标无关的内建标量（不含 isize/usize）、元组与固定数组；
-//! `size_of`/`align_of`/`offset_of`（元组/数组数字路径）与 `l_types::layout_of` 同规则。
-//! 用户 struct/enum/引用/指针/字符串/泛型类型、isize/usize 显式 `E-TYPE-MISMATCH`。
+//! mono 阶段（`TypeTable` 之前）支持目标无关的内建标量（不含 isize/usize）、元组、固定数组与
+//! 非泛型普通 struct（无 repr/位域）；`size_of`/`align_of`/`offset_of`（元组/数组/struct 字段路径）
+//! 与 `l_types::layout_of` 同规则。enum/`#[repr]`/泛型/引用/指针/字符串/isize·usize 显式 `E-TYPE-MISMATCH`。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -45,6 +45,8 @@ fn run(tag: &str, body: &str, args: &[&str]) -> (Option<i32>, String, String) {
 #[test]
 fn const_generic_layout_builtins_run() {
     const SRC: &str = r#"
+struct S { a: u8, b: u64 }
+struct P(i64, u8)
 fn f<const N: usize>(x: [u8; N]) i64 {
     return N as i64
 }
@@ -62,6 +64,12 @@ fn main() i64 {
     if f::<align_of::<(u8, u64)>()>([0u8; 8]) != 8i64 { return 8i64 }
     if f::<offset_of(((u8, i64), u16), 0.1)>([0u8; 8]) != 8i64 { return 9i64 }
     if g([0u8; 8]) != 8i64 { return 10i64 }
+    if f::<size_of::<S>()>([0u8; 16]) != 16i64 { return 11i64 }
+    if f::<align_of::<S>()>([0u8; 8]) != 8i64 { return 12i64 }
+    if f::<offset_of(S, b)>([0u8; 8]) != 8i64 { return 13i64 }
+    if f::<offset_of(S, a)>([0u8; 0]) != 0i64 { return 14i64 }
+    if f::<size_of::<P>()>([0u8; 16]) != 16i64 { return 15i64 }
+    if f::<offset_of(P, 1)>([0u8; 8]) != 8i64 { return 16i64 }
     return 0i64
 }
 "#;
@@ -75,12 +83,12 @@ fn main() i64 {
 
 #[test]
 fn const_generic_layout_boundaries_are_explicit() {
-    let cases: [(&str, &str, &str, &str); 4] = [
+    let cases: [(&str, &str, &str, &str); 5] = [
         (
-            "user_struct",
-            "struct S { a: u8, b: u64 }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<size_of::<S>()>() }\n",
+            "enum_unsupported",
+            "enum E { A, B }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<size_of::<E>()>() }\n",
             "E-TYPE-MISMATCH",
-            "const 泛型实参布局",
+            "暂不支持 enum",
         ),
         (
             "usize",
@@ -99,6 +107,12 @@ fn const_generic_layout_boundaries_are_explicit() {
             "fn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<size_of::<&u8>()>() }\n",
             "E-TYPE-MISMATCH",
             "const 泛型实参布局",
+        ),
+        (
+            "repr_unsupported",
+            "#[repr(C)] struct R { a: u8, b: u64 }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<size_of::<R>()>() }\n",
+            "E-TYPE-MISMATCH",
+            "`#[repr(...)]` struct",
         ),
     ];
     for (tag, body, code, needle) in cases {

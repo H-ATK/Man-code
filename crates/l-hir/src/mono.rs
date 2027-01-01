@@ -586,8 +586,47 @@ impl<'a> Mono<'a> {
                     .ok_or_else(|| "const 泛型布局计算溢出".to_string())?;
                 Ok((Self::round_up_const(total, ea)?, ea))
             }
+            // 2027-01-02 GL-11a：非泛型普通 struct（字段对齐/尾部补齐与 l_types 默认布局同规；
+            // repr/位域/泛型 enum 等布局变体显式拒绝）。
+            Type::Named(name) => {
+                if self.all_enums.contains_key(name) {
+                    return Err(format!(
+                        "const 泛型实参布局暂不支持 enum `{name}`（仅普通 struct/内建标量/元组/固定数组）"
+                    ));
+                }
+                let Some(decl) = self.all_structs.get(name) else {
+                    return Err(format!(
+                        "const 泛型实参布局未知类型 `{name}`（仅内建标量/普通 struct/元组/固定数组）"
+                    ));
+                };
+                if !decl.type_params.is_empty() {
+                    return Err(format!(
+                        "const 泛型实参布局暂不支持泛型 struct `{name}`（需具体实例）"
+                    ));
+                }
+                if decl.attrs.iter().any(|a| a.name == "repr") {
+                    return Err(format!(
+                        "const 泛型实参布局暂不支持 `#[repr(...)]` struct `{name}`"
+                    ));
+                }
+                if decl.fields.iter().any(|f| f.bit_width.is_some()) {
+                    return Err(format!(
+                        "const 泛型实参布局暂不支持位域 struct `{name}`"
+                    ));
+                }
+                let mut size = 0u64;
+                let mut align = 1u64;
+                for f in &decl.fields {
+                    let (s, a) = self.const_arg_type_layout(&f.ty, bound, depth + 1)?;
+                    size = Self::round_up_const(size, a)?
+                        .checked_add(s)
+                        .ok_or_else(|| "const 泛型布局计算溢出".to_string())?;
+                    align = align.max(a);
+                }
+                Ok((Self::round_up_const(size, align)?, align))
+            }
             _ => Err(
-                "const 泛型实参布局暂只支持内建标量（不含 isize/usize）、元组与固定数组；用户 struct/enum/引用/指针/字符串/泛型类型后续"
+                "const 泛型实参布局暂只支持内建标量（不含 isize/usize）、元组、固定数组与非泛型普通 struct；enum/泛型类型/引用/指针/字符串后续"
                     .to_string(),
             ),
         }
@@ -657,9 +696,56 @@ impl<'a> Mono<'a> {
                         .ok_or_else(|| "const 泛型布局计算溢出".to_string())?;
                     cur = elem;
                 }
+                Type::Named(name) => {
+                    if self.all_enums.contains_key(name) {
+                        return Err(format!(
+                            "const 泛型 `offset_of` 暂不支持 enum `{name}`（仅普通 struct/元组/固定数组）"
+                        ));
+                    }
+                    let Some(decl) = self.all_structs.get(name) else {
+                        return Err(format!(
+                            "const 泛型 `offset_of` 未知类型 `{name}`（仅普通 struct/元组/固定数组）"
+                        ));
+                    };
+                    if !decl.type_params.is_empty()
+                        || decl.attrs.iter().any(|a| a.name == "repr")
+                        || decl.fields.iter().any(|f| f.bit_width.is_some())
+                    {
+                        return Err(format!(
+                            "const 泛型 `offset_of` 暂不支持泛型/repr/位域 struct `{name}`"
+                        ));
+                    }
+                    let Some(idx) = decl.fields.iter().position(|f| f.name == *seg) else {
+                        return Err(format!(
+                            "结构体 `{name}` 没有字段 `{seg}`（const 泛型 `offset_of`）"
+                        ));
+                    };
+                    let mut off = 0u64;
+                    let mut found = false;
+                    for (i, f) in decl.fields.iter().enumerate() {
+                        let (s, a) = self.const_arg_type_layout(&f.ty, bound, depth + 1)?;
+                        off = Self::round_up_const(off, a)?;
+                        if i == idx {
+                            total = total
+                                .checked_add(off)
+                                .ok_or_else(|| "const 泛型布局计算溢出".to_string())?;
+                            cur = &f.ty;
+                            found = true;
+                            break;
+                        }
+                        off = off
+                            .checked_add(s)
+                            .ok_or_else(|| "const 泛型布局计算溢出".to_string())?;
+                    }
+                    if !found {
+                        return Err(format!(
+                            "结构体 `{name}` 没有字段 `{seg}`（const 泛型 `offset_of`）"
+                        ));
+                    }
+                }
                 _ => {
                     return Err(format!(
-                        "const 泛型 `offset_of` 字段路径 `{fname}` 的 `.{seg}` 基类型不是元组/固定数组（暂不支持用户类型/引用）"
+                        "const 泛型 `offset_of` 字段路径 `{fname}` 的 `.{seg}` 基类型不是普通 struct/元组/固定数组（暂不支持 enum/泛型/引用）"
                     ));
                 }
             }
