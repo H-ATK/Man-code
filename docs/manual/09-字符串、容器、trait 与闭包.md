@@ -37,6 +37,35 @@ fn main() i64 {
 - 插值类型：整数/浮点/`bool`/`str`/`&str`/`&mut str`/`String`/`char`（变量/切片/表达式；`String` 值直接插值、不消费；`char` UTF-8 输出）；`&String`、`&[T]`、`&&str` 拒绝（`E-FORMAT-TYPE`）。
 - **整数格式说明符（2027-01-01）**：进制 `@{expr:x}`/`:X`/`:b`（按类型位宽位模式，负数补码）；宽度/对齐/零填充/居中/自定义填充 `@{expr:8}` 右对齐空格填充、`@{expr:<8}` 左对齐、`@{expr:^8}` 居中、`@{expr:08}` 零填充（仅右对齐，十进制负数符号在零前）、`@{expr:*<8}`/`@{expr:_>6}`/`@{expr:0>5}` 自定义单 ASCII 填充字符（`*^8` 居中；填充 `'0'` 非符号感知，区别于 `:05`；自定义填充不能与零填充同时使用），可与进制组合 `@{expr:8x}`/`@{expr:<8x}`/`@{expr:08x}`/`@{expr:*<8x}`（宽度 1..=64）；`v=0` → `0`；`print`/`kprint`/`format_into`/`format` 四入口一致；浮点格式说明符 `@{expr:8.2}` 右对齐空格填充、`@{expr:<8.2}` 左对齐、`@{expr:^8.2}` 居中、`@{expr:*<8.2}` 自定义填充、`@{expr:08.2}` 零填充（符号感知，`-3.14159` → `-0003.14`；`inf`/`NaN` 回退空格并整串前置空格）、`@{expr:.N}` 精度（N 0..=9；固定 N 位小数、half-up 舍入、保留尾随零；`NaN`/`inf`/`-inf` 拼写不变；`|x| >= 2^64` 指数形式尾数同精度）；浮点不支持进制（→ `E-FORMAT-TYPE`）；整数用 `.N` → `E-FORMAT-MISUSE`；`bool`/`str`/`&str` 宽度/对齐/居中/自定义填充（`str` 宽度按 UTF-8 字节计；零填充/精度/进制不支持）；`Display` 未做。
 
+**格式说明符 / `String` / `char` 插值示例（2027-01-01）**
+
+```man
+#[panic_handler]
+fn on_panic() ! { loop { } }
+
+fn main() i64 {
+    let n: i64 = 255i64
+    let c: char = 'A'
+    let e: char = 'é'
+    let s: String = string_from("man")
+    print("hex=@{n:x} bin=@{n:b} wide=@{n:>6} left=@{n:<6} fill=@{n:*^7}\n")
+    print("c=@{c:^3} e=@{e:>3} s=@{s:>5}\n")
+    let f: String = format("f=@{n:x}")
+    print("@{f}\n")
+    return 0i64
+}
+```
+
+**预期输出**：
+
+```text
+hex=ff bin=11111111 wide=   255 left=255    fill=**255**
+c= A  e= é s=  man
+f=ff
+```
+
+> 宽度/对齐/填充按 UTF-8 字节计（`char`/`String` 按字节；`é` 为 2 字节）；`String` 值插值**不消费** `s`；`format` 返回 `String`。`@{n:x}`/`@{n:b}` 按整数位宽输出位模式（细节见 §9.1 与 13 章）。
+
 ## 9.2 `Vec<T>`
 
 - 常用内建：`vec_new()`、`vec_with_capacity(n)`、`vec_try_with_capacity(n)`、`vec_push(v, x)`、`vec_pop(v)`、`vec_get(v, i)`、`vec_set(v, i, x)`、`vec_len(v)`、`vec_clear(v)`、`vec_insert`/`vec_remove`/`vec_swap_remove`/`vec_retain`/`vec_drain`/`vec_truncate`、`vec_sort`/`vec_contains`/`vec_position`/`vec_binary_search`/`vec_reverse`/`vec_extend`、`vec_capacity`/`vec_reserve`/`vec_try_reserve`/`vec_shrink_to_fit`、`vec_free`；以 03 §5/源码为准。
@@ -74,6 +103,37 @@ fn main() i64 {
 ```
 
 **预期输出**：`slice_sum=10 vec_len=3 first=10 last=30`（与 `examples/08-array-slice-vec.man` 一致）。
+
+**开区间切片与 `整数 as char` 示例（2027-01-01）**
+
+```man
+#[panic_handler]
+fn on_panic() ! { loop { } }
+
+fn main() i64 {
+    let s = "hello"
+    let a = s[2..]
+    let b = s[..3]
+    let c = s[..]
+    let st: String = string_from("world")
+    let t = st[1..]
+    let mut arr: [i64; 4] = [10i64, 20i64, 30i64, 40i64]
+    let tail = arr[2..]
+    let head = arr[..2]
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 1i64)
+    vec_push(v, 2i64)
+    vec_push(v, 3i64)
+    let vs = v[1..]
+    let code: char = 65i64 as char
+    print("a=@{a} b=@{b} c=@{c} t=@{t} tail0=@{tail[0]} head1=@{head[1]} vs0=@{vs[0]} code=@{code}\n")
+    return 0i64
+}
+```
+
+**预期输出**：`a=llo b=hel c=hello t=orld tail0=30 head1=20 vs0=2 code=A`
+
+> `s[2..]` 缺省 end 取字符串字节长度，`s[..3]` 缺省 start 取 0，`s[..]` 为整个切片；`String` 同（`&String` 也可）；数组/Vec/`&[T]` 同理（缺省 end 取元素个数/`Vec` 长度）。`65i64 as char` 校验合法 Unicode 标量值后得到 `'A'`；非法值运行期 panic、常量上下文编译期报错（规范见 06/13 章）。
 
 ## 9.3 `Box<T>`、`HashMap<i64, i64>`、`Option`/`Result`
 

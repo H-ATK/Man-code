@@ -39,7 +39,7 @@
 | `Drop` trait、`?` 清理、panic unwind | 无用户 Drop trait；仅内建析构/显式 `drop`；panic 清理/abort 规则未完成（GL-04a）；不要依赖 |
 | `Rc`/`Arc`/`Cell`/`RefCell`/`MaybeUninit`/`CStr` | **未实现**（BI source-missing 9 名；`19` §3）；共享用 `Shared<T>`+CS 或原子；用户内存用 `UserPtr` |
 | `String`/`Vec`/`HashMap` 标准 API | 内建子集 + `string_*`/`vec_*`/`hashmap_*` 函数；不是方法 API；`HashMap` 仅 `<i64,i64>`；`Vec` 下标限 Copy/纯数据；缺 Entry/迭代 |
-| `format!`/`println!`/`Display`/`Debug` | 无宏/无 trait 格式化；`print`/`format`/`format_into` + `@` 插值（类型子集：整数/浮点/`bool`/`str`/`&str`/`&mut str`；`char`、`String` 值不可直接插值） |
+| `format!`/`println!`/`Display`/`Debug` | 无宏/无 trait 格式化；`print`/`format`/`format_into` + `@` 插值（类型子集：整数/浮点/`bool`/`str`/`&str`/`&mut str`/`String`/`char`；2027-01-01 起 `String`/`char` 值可直接插值，`&String`/聚合仍拒绝；`Display` 未实现） |
 | `#[derive(Clone, Copy, Debug, ...)]` | **未实现**（`E-ATTR-UNSUPPORTED`）；手动实现或内建类型 |
 | `#[cfg]`/`macro_rules!` | 未实现；无宏系统（`asm!` 内建）；v1 无 `async`/`await` |
 | 泛型/trait bound/`where` | 用户泛型实施中：GL-04b S1–S5 已落地（函数/struct/impl/enum/约束 `Copy`·`Send`·`Sync`；显式 turbofish `f::<T>`）；**const 泛型 v1 已落地（OQ-U-06；`const N: usize`，仅 usize/显式实参/`+ - * / %`）**；无 `where`/用户 trait bound/默认方法/关联类型/coherence/生命周期泛型/const 泛型默认值（`09` §9.5.1、`12` 章） |
