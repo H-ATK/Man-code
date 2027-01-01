@@ -797,6 +797,9 @@ pub enum StringBuiltin {
     New,
     /// `string_from(&str) -> String`（拷到堆上）
     From,
+    /// 2027-01-02 GL-08/GL-11c：`string_try_from(&str) -> Option<String>`（可失败拷贝；
+    /// malloc 失败/长度溢出返回 `None`，不 panic；`String::try_from` 同义）。
+    TryFrom,
     /// `string_len(String) -> usize`
     Len,
     /// `string_free(String) -> ()`

@@ -1099,6 +1099,45 @@ pub fn emit_module_opts_debug(
              }\n\n",
         );
     }
+    // 2027-01-02 GL-08/GL-11c：`String::try_from`/`string_try_from`——可失败拷贝。
+    // malloc 失败或长度 `usize::MAX`（+1 溢出）返回 `{false, null, 0, 0}`，不 panic。
+    if uses_str_try_to_owned(mir) {
+        late_helpers.push_str(
+            "define { i1, ptr, i64, i64 } @__man_string_try_from(ptr %src, i64 %n) {\n\
+             entry:\n\
+             \x20 %ovf = icmp eq i64 %n, -1\n\
+             \x20 br i1 %ovf, label %fail, label %alloc\n\
+             alloc:\n\
+             \x20 %cap = add i64 %n, 1\n\
+             \x20 %buf = call ptr @malloc(i64 %cap)\n\
+             \x20 %isnull = icmp eq ptr %buf, null\n\
+             \x20 br i1 %isnull, label %fail, label %loop\n\
+             fail:\n\
+             \x20 %f0 = insertvalue { i1, ptr, i64, i64 } undef, i1 false, 0\n\
+             \x20 %f1 = insertvalue { i1, ptr, i64, i64 } %f0, ptr null, 1\n\
+             \x20 %f2 = insertvalue { i1, ptr, i64, i64 } %f1, i64 0, 2\n\
+             \x20 %f3 = insertvalue { i1, ptr, i64, i64 } %f2, i64 0, 3\n\
+             \x20 ret { i1, ptr, i64, i64 } %f3\n\
+             loop:\n\
+             \x20 %i = phi i64 [ 0, %alloc ], [ %i.next, %copy ]\n\
+             \x20 %done = icmp uge i64 %i, %n\n\
+             \x20 br i1 %done, label %finish, label %copy\n\
+             copy:\n\
+             \x20 %sp = getelementptr i8, ptr %src, i64 %i\n\
+             \x20 %ch = load i8, ptr %sp\n\
+             \x20 %dp = getelementptr i8, ptr %buf, i64 %i\n\
+             \x20 store i8 %ch, ptr %dp\n\
+             \x20 %i.next = add i64 %i, 1\n\
+             \x20 br label %loop\n\
+             finish:\n\
+             \x20 %s0 = insertvalue { i1, ptr, i64, i64 } undef, i1 true, 0\n\
+             \x20 %s1 = insertvalue { i1, ptr, i64, i64 } %s0, ptr %buf, 1\n\
+             \x20 %s2 = insertvalue { i1, ptr, i64, i64 } %s1, i64 %n, 2\n\
+             \x20 %s3 = insertvalue { i1, ptr, i64, i64 } %s2, i64 %cap, 3\n\
+             \x20 ret { i1, ptr, i64, i64 } %s3\n\
+             }\n\n",
+        );
+    }
     // G8-0（GAP-17）：`alloc(size, align)` 的不可恢复 OOM → panic（有定义失败；24 章 §5.3）。
     // 只在使用 `alloc` 内建时才发，freestanding 默认不白带 malloc 依赖。
     if uses_alloc_builtin(mir) {
@@ -1743,6 +1782,22 @@ fn uses_str_to_owned(mir: &Mir) -> bool {
                     st,
                     l_mir::Statement::Assign {
                         value: l_mir::Rvalue::StrToOwned { .. },
+                        ..
+                    }
+                )
+            })
+        })
+    })
+}
+/// 有没有 `string_try_from`/`String::try_from`（决定是否发 `@__man_string_try_from`）。
+fn uses_str_try_to_owned(mir: &Mir) -> bool {
+    mir.fns.iter().any(|f| {
+        f.blocks.iter().any(|b| {
+            b.stmts.iter().any(|st| {
+                matches!(
+                    st,
+                    l_mir::Statement::Assign {
+                        value: l_mir::Rvalue::StrTryToOwned { .. },
                         ..
                     }
                 )
@@ -8485,6 +8540,7 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
                 | Rvalue::Repeat { .. }
                 | Rvalue::OnceGet { .. }
                 | Rvalue::VecTryWithCapacity { .. }
+                | Rvalue::StrTryToOwned { .. }
                 | Rvalue::HashMapTryWithCapacity { .. } => {
                     let (src, _) = emit_rvalue(ctx, value);
                     let ty = ctx.place_ty(place);
@@ -10126,6 +10182,61 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 "  {r} = call {{ i8*, i64, i64 }} @__man_string_from(ptr {p}, i64 {n})\n"
             ));
             (r, "{ i8*, i64, i64 }".to_string())
+        }
+
+        // 2027-01-02 GL-08/GL-11c：`string_try_from(&str) -> Option<String>`——helper 返回
+        // {ok, ptr, len, cap}；Some → 写 tag + String payload；None → 只写 tag（不 panic）。
+        Rvalue::StrTryToOwned { s, ty } => {
+            let opt = *ty;
+            let extent = types.layout_of(opt);
+            let slot = ctx.entry_alloca(
+                format!(
+                    "alloca i8, i64 {}, align {}",
+                    extent.size.max(1),
+                    extent.align.max(1)
+                ),
+                extent.size,
+            );
+            let some_idx = types.variant_index(opt, "Some").unwrap_or(0);
+            let none_idx = types.variant_index(opt, "None").unwrap_or(1);
+            let payload_off = types
+                .enum_payload_field_offset(opt, some_idx, 0)
+                .unwrap_or(8);
+            let (sv, _) = emit_operand(ctx, s);
+            let p = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {p} = extractvalue {{ i8*, i64 }} {sv}, 0\n"));
+            let n = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {n} = extractvalue {{ i8*, i64 }} {sv}, 1\n"));
+            let r = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {r} = call {{ i1, ptr, i64, i64 }} @__man_string_try_from(ptr {p}, i64 {n})\n"
+            ));
+            let ok = ctx.tmp();
+            let buf = ctx.tmp();
+            let len = ctx.tmp();
+            let cap = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {ok} = extractvalue {{ i1, ptr, i64, i64 }} {r}, 0\n  {buf} = extractvalue {{ i1, ptr, i64, i64 }} {r}, 1\n  {len} = extractvalue {{ i1, ptr, i64, i64 }} {r}, 2\n  {cap} = extractvalue {{ i1, ptr, i64, i64 }} {r}, 3\n"
+            ));
+            let some = ctx.tmp();
+            let none = ctx.tmp();
+            let done = ctx.tmp();
+            let sn = some.trim_start_matches('%').to_string();
+            let nn = none.trim_start_matches('%').to_string();
+            let dn = done.trim_start_matches('%').to_string();
+            let fp = ctx.tmp();
+            let fl = ctx.tmp();
+            let fc = ctx.tmp();
+            let ts = ctx.tmp();
+            let tn = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  br i1 {ok}, label %{sn}, label %{nn}\n{sn}:\n  {fp} = getelementptr i8, ptr {slot}, i64 {payload_off}\n  store ptr {buf}, ptr {fp}, align 8\n  {fl} = getelementptr i8, ptr {slot}, i64 {}\n  store i64 {len}, ptr {fl}, align 8\n  {fc} = getelementptr i8, ptr {slot}, i64 {}\n  store i64 {cap}, ptr {fc}, align 8\n  {ts} = getelementptr i8, ptr {slot}, i64 0\n  store i32 {some_idx}, ptr {ts}, align 4\n  br label %{dn}\n{nn}:\n  {tn} = getelementptr i8, ptr {slot}, i64 0\n  store i32 {none_idx}, ptr {tn}, align 4\n  br label %{dn}\n{dn}:\n",
+                payload_off + 8,
+                payload_off + 16
+            ));
+            (slot, "ptr".to_string())
         }
 
         Rvalue::StringPushStr { string, s, .. } => {

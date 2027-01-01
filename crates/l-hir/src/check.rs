@@ -5263,6 +5263,31 @@ impl Checker<'_> {
                                 }
                                 Some(string_ty)
                             }
+                            // 2027-01-02 GL-08/GL-11c：`string_try_from(&str) -> Option<String>`——
+                            // 可失败拷贝；失败返回 `None`（不 panic）。`String::try_from` 同义。
+                            StringBuiltin::TryFrom => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`string_try_from` 需要 1 个参数：`string_try_from(s: &str)`",
+                                    ));
+                                    return Some(option_ty_for(self.types, string_ty));
+                                }
+                                let t = self.infer(&mut args[0], Some(str_ref));
+                                if t.is_some() {
+                                    self.coerce_ref_string_to_str(&mut args[0], str_ref);
+                                    if let Some(actual) = args[0].ty {
+                                        self.expect(
+                                            actual,
+                                            str_ref,
+                                            args[0].span,
+                                            "string_try_from 的参数",
+                                        );
+                                    }
+                                }
+                                Some(option_ty_for(self.types, string_ty))
+                            }
                             StringBuiltin::Len => {
                                 if args.len() != 1 {
                                     self.diags.push(Diagnostic::error(

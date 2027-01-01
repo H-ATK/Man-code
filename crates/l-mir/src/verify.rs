@@ -1086,6 +1086,9 @@ fn cs_transfer_impl(
                         Rvalue::StrToOwned { .. } => {
                             msgs.push("`String::from` 会分配".to_string());
                         }
+                        Rvalue::StrTryToOwned { .. } => {
+                            msgs.push("`string_try_from`/`String::try_from` 可能分配".to_string());
+                        }
                         Rvalue::StringPushStr { .. } => {
                             msgs.push("`string_push_str` 可能分配".to_string());
                         }
@@ -2307,7 +2310,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::VecWithCapacity { ty, .. } => Some(*ty),
         Rvalue::VecTryWithCapacity { ty, .. } => Some(*ty),
         Rvalue::VecSlice { ret, .. } => Some(*ret),
-        Rvalue::StrToOwned { ty, .. } => Some(*ty),
+        Rvalue::StrToOwned { ty, .. } | Rvalue::StrTryToOwned { ty, .. } => Some(*ty),
         Rvalue::StringLen { ret, .. } | Rvalue::StringCapacity { ret, .. } => Some(*ret),
         Rvalue::StrFromString { ret, .. } => Some(*ret),
         Rvalue::AssertSeq { ret, .. } => Some(*ret),
@@ -2562,7 +2565,7 @@ fn collect_used_locals(rv: &Rvalue, out: &mut Vec<l_hir::LocalId>) {
             out.push(place.local);
             collect_operand(value, out);
         }
-        Rvalue::StrToOwned { s, .. } => collect_operand(s, out),
+        Rvalue::StrToOwned { s, .. } | Rvalue::StrTryToOwned { s, .. } => collect_operand(s, out),
         Rvalue::StringLen { value, .. }
         | Rvalue::StringCapacity { value, .. }
         | Rvalue::StringFree { value, .. } => collect_operand(value, out),
@@ -2911,6 +2914,7 @@ fn alloc_usage(mir: &Mir, types: &TypeTable) -> Vec<bool> {
                         // `vec_reserve`/`vec_extend`/`string_from`/`string_push_str`/`string_replace`/`string_reverse`/
                         // `format`/`vec_retain` 等全部漏网（实测旧行为 exit 0）。现与 ISR/CS 清单对齐并补齐新内建：
                         Rvalue::StrToOwned { .. }
+                        | Rvalue::StrTryToOwned { .. }
                         | Rvalue::StringPushStr { .. }
                         | Rvalue::StringPushChar { .. }
                         | Rvalue::StringReserve { .. }

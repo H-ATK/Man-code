@@ -1085,6 +1085,12 @@ pub enum Rvalue {
         s: Operand,
         ty: TyId,
     },
+    /// 2027-01-02 GL-08/GL-11c：`string_try_from(&str) -> Option<String>`（可失败拷贝；
+    /// malloc 失败/长度溢出 = `None`，不 panic）。`ty` 是结果类型 `Option<String>`。
+    StrTryToOwned {
+        s: Operand,
+        ty: TyId,
+    },
     /// L8b-6 取 `String` 长度（第 2 字段）。
     StringLen {
         value: Operand,

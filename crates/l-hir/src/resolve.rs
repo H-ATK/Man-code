@@ -5969,6 +5969,7 @@ impl Resolver<'_> {
             Callee::BoxNew => Some("Box::new/box_new"),
             Callee::String(kind) => match kind {
                 crate::hir::StringBuiltin::From => Some("string_from"),
+                crate::hir::StringBuiltin::TryFrom => Some("string_try_from"),
                 crate::hir::StringBuiltin::PushStr => Some("string_push_str"),
                 crate::hir::StringBuiltin::Reserve => Some("string_reserve"),
                 crate::hir::StringBuiltin::TryReserve => Some("string_try_reserve"),
@@ -6176,6 +6177,7 @@ impl Resolver<'_> {
                     "vec_free" => return Callee::Vec(crate::hir::VecBuiltin::Free),
                     "string_new" => return Callee::String(crate::hir::StringBuiltin::New),
                     "string_from" => return Callee::String(crate::hir::StringBuiltin::From),
+                    "string_try_from" => return Callee::String(crate::hir::StringBuiltin::TryFrom),
                     "string_len" => return Callee::String(crate::hir::StringBuiltin::Len),
                     "string_free" => return Callee::String(crate::hir::StringBuiltin::Free),
                     "string_push_str" => return Callee::String(crate::hir::StringBuiltin::PushStr),
@@ -6420,6 +6422,10 @@ impl Resolver<'_> {
                 // GL-11c R26：`Box::new(x)` 是 `box_new(x)` 的别名（内建类型没有 impl/关联函数表）。
                 if path.len() == 2 && path[0] == "Box" && path[1] == "new" {
                     return Callee::BoxNew;
+                }
+                // 2027-01-02 GL-08/GL-11c：`String::try_from(&str)` 是 `string_try_from` 的别名。
+                if path.len() == 2 && path[0] == "String" && path[1] == "try_from" {
+                    return Callee::String(crate::hir::StringBuiltin::TryFrom);
                 }
                 // D65 S5：`结构体::关联函数(...)` 先认成 AssocName（checker 查 assoc_fns 表）。
                 // 枚举类型仍按变体构造解析（`Shape::Circle(3)`）。

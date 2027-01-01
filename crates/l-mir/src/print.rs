@@ -644,6 +644,9 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             }
         }
         Rvalue::StrToOwned { s, .. } => format!("string_from({})", print_operand(s, f, types)),
+        Rvalue::StrTryToOwned { s, .. } => {
+            format!("string_try_from({})", print_operand(s, f, types))
+        }
         Rvalue::StringLen { value, .. } => {
             format!("string_len({})", print_operand(value, f, types))
         }

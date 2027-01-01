@@ -10487,6 +10487,10 @@ impl<'a> FnBuilder<'a> {
                             s: lowered.first()?.clone(),
                             ty,
                         }),
+                        l_hir::StringBuiltin::TryFrom => Some(Rvalue::StrTryToOwned {
+                            s: lowered.first()?.clone(),
+                            ty,
+                        }),
                         l_hir::StringBuiltin::Len => Some(Rvalue::StringLen {
                             value: lowered.first()?.clone(),
                             ret: ty,

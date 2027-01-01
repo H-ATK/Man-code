@@ -11282,7 +11282,7 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
         }
         Rvalue::CapRevoke { cap, .. } | Rvalue::CapValid { cap, .. } => out.push(cap),
         Rvalue::VolatileWrite { value, .. } => out.push(value),
-        Rvalue::StrToOwned { s, .. } => out.push(s),
+        Rvalue::StrToOwned { s, .. } | Rvalue::StrTryToOwned { s, .. } => out.push(s),
         Rvalue::StringLen { value, .. }
         | Rvalue::StringCapacity { value, .. }
         | Rvalue::StringFree { value, .. }
@@ -11676,7 +11676,9 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         }
         Rvalue::VolatileRead { .. } => {}
         Rvalue::VolatileWrite { value, .. } => collect_operand_refs(value, out, f),
-        Rvalue::StrToOwned { s, .. } => collect_operand_refs(s, out, f),
+        Rvalue::StrToOwned { s, .. } | Rvalue::StrTryToOwned { s, .. } => {
+            collect_operand_refs(s, out, f)
+        }
         Rvalue::StringLen { value, .. }
         | Rvalue::StringCapacity { value, .. }
         | Rvalue::StringFree { value, .. } => collect_operand_refs(value, out, f),

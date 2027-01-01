@@ -865,6 +865,7 @@ fn check_rvalue(
         | Rvalue::Transparent { value: operand, .. }
         | Rvalue::CapFromRaw { addr: operand, .. }
         | Rvalue::StrToOwned { s: operand, .. }
+        | Rvalue::StrTryToOwned { s: operand, .. }
         | Rvalue::Alloc { size: operand, .. } => {
             check_operand(operand, dropped, f, span, report, types)
         }
