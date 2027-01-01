@@ -548,10 +548,16 @@ impl Parser {
                         .with_help("写成 `const N: usize`；其他 const 参数类型后续切片"),
                     );
                 }
+                // GL-11a（2027-01-01）：const 泛型默认值 `const N: usize = 4`（缺实参时由 mono 求值填入）。
+                let mut default = None;
+                if self.eat(&TokenKind::Eq) {
+                    default = Some(self.parse_const_arg_expr());
+                }
                 params.push(TypeParam {
                     name: pname,
                     bounds: Vec::new(),
                     is_const: true,
+                    default,
                     span: pspan,
                 });
                 if !self.eat(&TokenKind::Comma) {
@@ -580,6 +586,7 @@ impl Parser {
                         name: n,
                         bounds,
                         is_const: false,
+                        default: None,
                         span: pspan,
                     });
                 }

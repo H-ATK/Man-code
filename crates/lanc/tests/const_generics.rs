@@ -613,3 +613,95 @@ fn const_generic_aggregate_field_diagnostics() {
         );
     }
 }
+
+/// GL-11a（2027-01-01）：const 泛型默认值——`struct Buf<const N: usize = 4>` 裸类型/裸构造、缺省实参
+/// 用默认值；默认值可引用前面 const 参数（`const B: usize = A * 2`）与顶层 const；显式实参覆盖。
+#[test]
+fn const_generic_defaults_run() {
+    const DEFAULT_SRC: &str = r#"
+#[panic_handler]
+fn on_panic() ! { loop { } }
+struct Buf<const N: usize = 4> { data: [u8; N] }
+struct Pair<const A: usize, const B: usize = A * 2> { x: [u8; A], y: [u8; B] }
+struct Wrap<T, const N: usize = 2> { v: [T; N] }
+const BASE: usize = 3usize
+struct B<const N: usize = BASE + 1usize> { data: [u8; N] }
+fn take(b: Buf) i64 {
+    return size_of::<Buf>() as i64 + b.data[0] as i64
+}
+fn main() i64 {
+    let a: Buf = Buf([0u8; 4usize])
+    let b: Buf<8> = Buf::<8>([0u8; 8usize])
+    let p: Pair<3> = Pair::<3>([1u8, 2u8, 3u8], [0u8; 6usize])
+    let w: Wrap<i64> = Wrap::<i64>([1i64, 2i64])
+    let c: B = B([0u8; 4usize])
+    let d: B<BASE> = B::<BASE>([0u8; 3usize])
+    if size_of::<Buf>() != 4usize { return 1i64 }
+    if size_of::<Buf<8>>() != 8usize { return 2i64 }
+    if size_of::<Pair<3>>() != 9usize { return 3i64 }
+    if size_of::<Wrap<i64>>() != 16usize { return 4i64 }
+    if size_of::<B>() != 4usize { return 5i64 }
+    if size_of::<B<BASE>>() != 3usize { return 6i64 }
+    if take(a) != 4i64 { return 7i64 }
+    if b.data[7] != 0u8 || p.y[5] != 0u8 || w.v[1] != 2i64 || c.data[3] != 0u8 || d.data[2] != 0u8 {
+        return 8i64
+    }
+    return 0i64
+}
+"#;
+    let home = target_home("defaults");
+    let src = source("defaults", "constgen_defaults.man", DEFAULT_SRC);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(c, Some(0), "const 泛型默认值程序应 exit 0：{out}{err}");
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    for inst in [
+        "Buf$k4",
+        "Buf$k8",
+        "Pair$k3$k6",
+        "Wrap$i64$k2",
+        "B$k4",
+        "B$k3",
+    ] {
+        assert!(mir.contains(inst), "MIR 应含默认值实例 {inst}：\n{mir}");
+    }
+}
+
+/// GL-11a：const 泛型默认值负例——无默认值缺实参仍报 arity；bool 默认值/未知常量/默认值不尾部。
+#[test]
+fn const_generic_defaults_diagnostics() {
+    prepare("defneg");
+    let home = target_home("defneg");
+    let cases: &[(&str, String, &str)] = &[
+        (
+            "def_none",
+            "struct Buf<const N: usize> { data: [u8; N] }\nfn main() i64 {\n    let a: Buf = Buf([0u8; 1usize])\n    return 0i64\n}\n".to_string(),
+            "需要 1 个泛型实参（0 类型 + 1 const），这里给了 0",
+        ),
+        (
+            "def_bool",
+            "struct B<const N: usize = (1 < 2)> { data: [u8; N] }\nfn main() i64 {\n    let b: B = B([0u8; 1usize])\n    return 0i64\n}\n".to_string(),
+            "默认值需要 usize 常量，却得到布尔值",
+        ),
+        (
+            "def_unknown",
+            "struct B<const N: usize = NOPE> { data: [u8; N] }\nfn main() i64 {\n    let b: B = B([0u8; 1usize])\n    return 0i64\n}\n".to_string(),
+            "默认值不是编译期常量（usize）：`NOPE` 不是 const 参数或顶层 `const` 名",
+        ),
+        (
+            "def_nontrailing",
+            "struct S<const N: usize = 4, const M: usize> { x: [u8; N], y: [u8; M] }\nfn main() i64 {\n    let s: S = S([0u8; 4usize], [0u8; 2usize])\n    return 0i64\n}\n".to_string(),
+            "需要 2 个泛型实参（0 类型 + 2 const），这里给了 0",
+        ),
+    ];
+    for (tag, text, needle) in cases {
+        let src = source("defneg", &format!("{tag}.man"), text);
+        let (c, _, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{tag}] 应失败：{err}");
+        assert!(
+            err.contains("E-TYPE-MISMATCH") && err.contains(needle),
+            "[{tag}] 应报 E-TYPE-MISMATCH +「{needle}」：{err}"
+        );
+    }
+}

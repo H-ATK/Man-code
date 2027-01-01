@@ -742,7 +742,18 @@ impl<'a> Mono<'a> {
     ) -> Option<Vec<Type>> {
         let n_type = tparams.iter().filter(|p| !p.is_const).count();
         let n_const = tparams.iter().filter(|p| p.is_const).count();
-        if tparams.len() != raw.len() {
+        // GL-11a（2027-01-01）：const 参数默认值——尾部有默认值的 const 参数可缺省；
+        // 前面参数可被默认值表达式引用（bound 逐项累积）；类型参数默认值未实现（恒 required）。
+        let mut required = tparams.len();
+        while required > 0 {
+            let p = &tparams[required - 1];
+            if p.is_const && p.default.is_some() {
+                required -= 1;
+            } else {
+                break;
+            }
+        }
+        if raw.len() < required || raw.len() > tparams.len() {
             self.err(
                 codes::TYPE_MISMATCH,
                 span,
@@ -757,17 +768,59 @@ impl<'a> Mono<'a> {
             );
             return None;
         }
-        let mut out = Vec::new();
-        for (p, a) in tparams.iter().zip(raw.iter()) {
+        let mut out = Vec::with_capacity(tparams.len());
+        let mut bound: HashMap<String, u64> = HashMap::new();
+        for (idx, p) in tparams.iter().enumerate() {
             if p.is_const {
-                let bound: HashMap<String, u64> = HashMap::new();
-                let v = self.const_arg_value(base, &p.name, a, &bound, span)?;
+                let a: Type = if let Some(a) = raw.get(idx) {
+                    a.clone()
+                } else if let Some(def) = &p.default {
+                    match self.eval_const_expr(def, &bound, 0) {
+                        Ok(ConstArgValue::Int(v)) => Type::Const(Box::new(Expr::Int {
+                            value: v,
+                            suffix: None,
+                            span,
+                        })),
+                        Ok(ConstArgValue::Bool(_)) => {
+                            self.err(
+                                codes::TYPE_MISMATCH,
+                                span,
+                                format!(
+                                    "泛型 `{base}` 的 const 参数 `{}` 的默认值需要 usize 常量，却得到布尔值",
+                                    p.name
+                                ),
+                                "默认值写整数或 `(…) as usize`；比较结果须显式转换",
+                            );
+                            return None;
+                        }
+                        Err(msg) => {
+                            self.err(
+                                codes::TYPE_MISMATCH,
+                                span,
+                                format!(
+                                    "泛型 `{base}` 的 const 参数 `{}` 的默认值不是编译期常量（usize）：{msg}",
+                                    p.name
+                                ),
+                                "默认值写整数/const 名/当前参数/算术表达式；不得用运行时值",
+                            );
+                            return None;
+                        }
+                    }
+                } else {
+                    // 预检查已保证不会走到（缺省但无默认值）。
+                    return None;
+                };
+                let v = self.const_arg_value(base, &p.name, &a, &bound, span)?;
+                bound.insert(p.name.clone(), v);
                 out.push(Type::Const(Box::new(Expr::Int {
                     value: v,
                     suffix: None,
                     span,
                 })));
             } else {
+                let Some(a) = raw.get(idx) else {
+                    return None;
+                };
                 if matches!(a, Type::Const(_)) {
                     self.err(
                         codes::TYPE_MISMATCH,
@@ -1002,6 +1055,18 @@ impl<'a> Mono<'a> {
             },
             Type::Tuple(items) => {
                 Type::Tuple(items.iter().map(|i| self.fix_type(i, map)).collect())
+            }
+            // GL-11a（2027-01-01）：裸泛型类型用 const 默认值实例化（`Buf` → `Buf$k4`）；
+            // 无默认值的缺省仍由 bind_args 报 arity 错（不静默猜）。
+            Type::Named(n) => {
+                if self.generic_structs.contains_key(n) || self.generic_enums.contains_key(n) {
+                    match self.request_type_instance(n, &[], self.ctx_span) {
+                        Some(spec) => Type::Named(spec),
+                        None => Type::Error,
+                    }
+                } else {
+                    Type::Named(n.clone())
+                }
             }
             other => other.clone(),
         }
@@ -1595,11 +1660,27 @@ impl<'a> Mono<'a> {
                 ty: self.ty(ty, map),
                 span: *span,
             },
-            Expr::Call { callee, args, span } => Expr::Call {
-                callee: Box::new(self.rewrite_expr(callee, map)),
-                args: args.iter().map(|a| self.rewrite_expr(a, map)).collect(),
-                span: *span,
-            },
+            Expr::Call { callee, args, span } => {
+                // GL-11a：裸泛型 struct 构造器用 const 默认值（`Buf(...)` → `Buf$k4(...)`）；
+                // 有缺省且无默认值的参数时由 bind_args 报 arity 错。
+                let callee = if let Expr::Path(n, sp) = callee.as_ref() {
+                    if !self.generics.contains_key(n) && self.generic_structs.contains_key(n) {
+                        match self.request_type_instance(n, &[], *sp) {
+                            Some(spec) => Expr::Path(spec, *sp),
+                            None => Expr::Error(*sp),
+                        }
+                    } else {
+                        self.rewrite_expr(callee, map)
+                    }
+                } else {
+                    self.rewrite_expr(callee, map)
+                };
+                Expr::Call {
+                    callee: Box::new(callee),
+                    args: args.iter().map(|a| self.rewrite_expr(a, map)).collect(),
+                    span: *span,
+                }
+            }
             Expr::Field { base, name, span } => Expr::Field {
                 base: Box::new(self.rewrite_expr(base, map)),
                 name: name.clone(),

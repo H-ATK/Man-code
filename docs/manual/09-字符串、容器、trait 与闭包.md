@@ -257,12 +257,12 @@ fn main() i64 {
 
 ### 9.5.1 const 泛型 v1（OQ-U-06，2027-01-01 已落地）
 
-> 来源：`docs/l9.5/gl-04b-user-generics-plan-2027-01-01.md` §8、06 §3.4.5、`crates/lanc/tests/const_generics.rs`（8 tests）；本节例子经当前 `lanc --run` 实测（`len=4 sz=4 z0=0`）。**OQ-U-06 是 GL-04b 后立即做的 GL-11a 后继项；不表示 GL-04b/GAP-05 已关闭。**
+> 来源：`docs/l9.5/gl-04b-user-generics-plan-2027-01-01.md` §8、06 §3.4.5、`crates/lanc/tests/const_generics.rs`（10 tests）；本节例子经当前 `lanc --run` 实测（`len=4 sz=4 z0=0`）。**OQ-U-06 是 GL-04b 后立即做的 GL-11a 后继项；不表示 GL-04b/GAP-05 已关闭。**
 
 - **范围**：`const N: usize`（**仅 `usize`**）；`struct Buffer<const N: usize> { data: [u8; N] }`、`enum Arr<const N: usize> { Data([u8; N]), Empty }`、`fn zeros<const N: usize>() [u8; N]`、`impl<const N: usize> Buffer<N>`；`N` 参与类型身份（`Buffer<4>` ≠ `Buffer<8>`；**`N=0` 合法**，`size_of::<Buffer<0>>() == 0`）；`Buffer<4>` 等走已有 layout 唯一来源。
-- **实参**：整数 / 顶层 `const` 名 / 当前 `N` / 顶层 `const` 元组/结构体的聚合字段（`T.1`/`S.x`/嵌套 `T.0.1`/别名链；2027-01-01）/ `+ - * / %`（含括号）表达式；**必须显式**（`Buffer::<4>(...)`、`Buffer<2 + 2>`、`zeros::<3>()`、`zeros::<LEN>()`、`sum_buf::<4>(&b)`、`Arr::<2>::Data(...)`、`size_of::<Buffer<4>>()`）；去重/预算沿用 GL-04b（4096/256/8MiB；`E-MONO-BUDGET`）；mangling `Buffer$k4`、`zeros$k3`、`inherent_Buffer$k4_len`。
+- **实参**：整数 / 顶层 `const` 名 / 当前 `N` / 顶层 `const` 元组/结构体的聚合字段（`T.1`/`S.x`/嵌套 `T.0.1`/别名链；2027-01-01）/ `+ - * / %`（含括号）表达式；const 参数可带默认值 `const N: usize = 4`（尾部连续可缺省；默认值可引用前面 const 参数/顶层 `const`；裸类型 `Buf`/裸构造 `Buf(...)` 自动用默认值；显式实参覆盖；类型参数默认值未实现）；其余**必须显式**（`Buffer::<4>(...)`、`Buffer<2 + 2>`、`zeros::<3>()`、`zeros::<LEN>()`、`sum_buf::<4>(&b)`、`Arr::<2>::Data(...)`、`size_of::<Buffer<4>>()`）；去重/预算沿用 GL-04b（4096/256/8MiB；`E-MONO-BUDGET`）；mangling `Buffer$k4`、`zeros$k3`、`inherent_Buffer$k4_len`。
 - **失败语义**：非 const 实参（`Buffer<i64>`、运行时值 `Buffer<n>`、`4 / 0`）、类型位置写 const（`id::<4>`）、arity 错、`Buffer<4>` vs `Buffer<8>` 类型身份不匹配 → `E-TYPE-MISMATCH`（带具体消息）；非 `usize` const 参数（`<const N: i64>`）→ `E-UNSUPPORTED`（“只支持 `usize`”）；不静默接受。
-- **未做/限制（⬜）**：const 参数仅 `usize`；const 表达式支持 `+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑 `&&`/`||`（短路）与 `!`、`as u8/u16/u32/u64/usize`（截断）与括号（不支持函数调用；顶层无括号比较/逻辑/`>>` 不支持）；无 const 泛型默认值；无隐式 const 推断（必须显式实参）；const 泛型与用户 trait bound/coherence 交互未做；const 泛型上的方法级泛型/泛型 trait 声明仍未落。
+- **未做/限制（⬜）**：const 参数仅 `usize`；const 表达式支持 `+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑 `&&`/`||`（短路）与 `!`、`as u8/u16/u32/u64/usize`（截断）与括号（不支持函数调用；顶层无括号比较/逻辑/`>>` 不支持）；const 默认值已支持（类型参数默认值未做）；无隐式 const 推断（必须显式实参）；const 泛型与用户 trait bound/coherence 交互未做；const 泛型上的方法级泛型/泛型 trait 声明仍未落。
 
 ```man
 #[panic_handler]
@@ -321,7 +321,7 @@ fn main() i64 {
 | `match` 漏分支/模式不支持 | 穷尽/模式子集 | 补 `_`；不用区间/守卫/嵌套/择一；拆 helper |
 | 闭包不能用/字段调用 `h.cb(2)` 报错 | 当前调用语法/边界 | 先 `let cb = h.cb; cb(2)`；或静态分派 |
 | 泛型调用缺 turbofish / 约束报错 | S1–S5 要求显式实参；约束不满足 | 写 `id::<i64>(x)`；`T: Copy` 换满足类型；未落形态别用 |
-| const 泛型实参/身份报 `E-TYPE-MISMATCH`；非 usize 参数报 `E-UNSUPPORTED` | 实参不是常量（运行时值/`Buffer<i64>`）、类型位置写常量、arity 错、`Buffer<4>`≠`Buffer<8>`、`<const N: i64>` | 用整数/顶层 const/当前 `N`/聚合字段（`T.1`/`S.x`/嵌套/别名）/`+ - * / %` 显式实参；仅 `usize`；见 §9.5.1 |
+| const 泛型实参/身份报 `E-TYPE-MISMATCH`；非 usize 参数报 `E-UNSUPPORTED` | 实参不是常量（运行时值/`Buffer<i64>`）、类型位置写常量、arity 错、`Buffer<4>`≠`Buffer<8>`、`<const N: i64>` | 用整数/顶层 const/当前 `N`/聚合字段（`T.1`/`S.x`/嵌套/别名）/`+ - * / %` 显式实参或 const 参数默认值；仅 `usize`；见 §9.5.1 |
 | 想用 `Rc`/`Arc`/`Cell`/`RefCell`/`CStr`/`log`/`fmt::write` | 规划中（BI source-missing 9 名） | 用已实现子集/借用/原子；见 `19` §3、`12` 章 |
 
 ## 9.8 延伸
