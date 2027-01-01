@@ -456,6 +456,14 @@ pub enum MatchPat {
         bindings: Vec<Option<String>>,
         span: Span,
     },
+    /// GL-04b S4：显式泛型枚举模式 `Maybe::<i64>::Some(v)`（mono 实例化后改写为 Variant）。
+    GenericVariant {
+        name: String,
+        type_args: Vec<Type>,
+        variant: String,
+        bindings: Vec<Option<String>>,
+        span: Span,
+    },
     /// 第 256 轮：整数字面量模式（`1i64` / `-1i64` / `5`；`negative` 表示前导 `-`）
     Int {
         value: u64,

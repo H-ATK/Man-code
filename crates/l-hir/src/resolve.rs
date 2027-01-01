@@ -3895,6 +3895,23 @@ impl Resolver<'_> {
                 ty: TyId(u32::MAX),
                 value: 0,
             },
+            // GL-04b S4：显式泛型枚举模式应由 mono 改写为 Variant；此处兜底报错（不静默）。
+            ast::MatchPat::GenericVariant {
+                name,
+                variant,
+                span,
+                ..
+            } => {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        *span,
+                        format!("泛型枚举模式 `{name}::<...>::{variant}` 未实例化"),
+                    )
+                    .with_help("请确认 mono 前置 pass 已处理；若仍报错请报 Lead/登记 open-issues"),
+                );
+                HirArmPat::Wild
+            }
             ast::MatchPat::Variant {
                 path,
                 bindings,

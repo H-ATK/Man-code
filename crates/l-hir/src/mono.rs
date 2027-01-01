@@ -175,6 +175,7 @@ struct Mono<'a> {
     ty_dedup: HashMap<(String, String), String>,
     queue: VecDeque<(String, String, Vec<Type>, Span)>,
     ty_queue: VecDeque<(String, String, Vec<Type>, Span)>,
+    enum_queue: VecDeque<(String, String, Vec<Type>, Span)>,
     generic_impls: Vec<&'a ImplDecl>,
     generated: Vec<Item>,
     generated_types: Vec<Item>,
@@ -220,6 +221,7 @@ impl<'a> Mono<'a> {
             ty_dedup: HashMap::new(),
             queue: VecDeque::new(),
             ty_queue: VecDeque::new(),
+            enum_queue: VecDeque::new(),
             generated: Vec::new(),
             generated_types: Vec::new(),
             generated_impls: Vec::new(),
@@ -309,23 +311,28 @@ impl<'a> Mono<'a> {
 
     /// GL-04b S2：用户泛型 struct 的类型位置实例化（`Pair<T,U>` → `Pair$i64$u8`）。
     fn request_type_instance(&mut self, base: &str, args: &[Type], span: Span) -> Option<String> {
-        let Some(tpl) = self.generic_structs.get(base).copied() else {
+        let (tparams, is_enum) = if let Some(t) = self.generic_structs.get(base).copied() {
+            (t.type_params.clone(), false)
+        } else if let Some(e) = self.generic_enums.get(base).copied() {
+            (e.type_params.clone(), true)
+        } else {
             return None;
         };
-        let nparams = tpl.type_params.len();
+        let kind = if is_enum { "枚举" } else { "结构体" };
+        let nparams = tparams.len();
         if nparams != args.len() {
             self.err(
                 codes::TYPE_MISMATCH,
                 span,
                 format!(
-                    "泛型结构体 `{base}` 需要 {nparams} 个类型实参，这里给了 {}",
+                    "泛型{kind} `{base}` 需要 {nparams} 个类型实参，这里给了 {}",
                     args.len()
                 ),
-                &format!("写法：类型位置 `{base}<T, ...>`；构造 `{base}::<T, ...>(...)`"),
+                &format!("写法：类型位置 `{base}<T, ...>`；构造 `{base}::<T, ...>(...)`/`{base}::<T, ...>::Variant`"),
             );
             return None;
         }
-        if let Some(p) = tpl.type_params.iter().find(|p| !p.bounds.is_empty()) {
+        if let Some(p) = tparams.iter().find(|p| !p.bounds.is_empty()) {
             self.err(
                 codes::UNSUPPORTED,
                 span,
@@ -370,8 +377,13 @@ impl<'a> Mono<'a> {
         self.ty_dedup.insert(key, spec.clone());
         self.per_generic.insert(gkey, base_count + 1);
         self.total += 1;
-        self.ty_queue
-            .push_back((base.to_string(), spec.clone(), args.to_vec(), span));
+        if is_enum {
+            self.enum_queue
+                .push_back((base.to_string(), spec.clone(), args.to_vec(), span));
+        } else {
+            self.ty_queue
+                .push_back((base.to_string(), spec.clone(), args.to_vec(), span));
+        }
         Some(spec)
     }
 
@@ -385,7 +397,8 @@ impl<'a> Mono<'a> {
         match t {
             Type::Generic { name, args } => {
                 let args2: Vec<Type> = args.iter().map(|a| self.fix_type(a, map)).collect();
-                if self.generic_structs.contains_key(name) {
+                if self.generic_structs.contains_key(name) || self.generic_enums.contains_key(name)
+                {
                     match self.request_type_instance(name, &args2, self.ctx_span) {
                         Some(spec) => Type::Named(spec),
                         None => Type::Error,
@@ -469,13 +482,24 @@ impl<'a> Mono<'a> {
                 None => Expr::Error(span),
             }
         } else if self.generic_enums.contains_key(name) {
-            self.err(
-                codes::UNSUPPORTED,
-                span,
-                format!("泛型枚举 `{name}::<...>` 的构造/引用尚未实现（GL-04b S4 切片）"),
-                "S4 切片落地后支持 `Name::<T>::Variant`",
-            );
-            Expr::Error(span)
+            match self.request_type_instance(name, &args, span) {
+                Some(spec) => {
+                    if rest.is_empty() {
+                        self.err(
+                            codes::UNSUPPORTED,
+                            span,
+                            format!("泛型枚举 `{name}::<...>` 不能单独作值；要写 `{name}::<...>::Variant`"),
+                            "枚举值必须指定变体（如 `Maybe::<i64>::Some(5)`）",
+                        );
+                        Expr::Error(span)
+                    } else {
+                        let mut path = vec![spec];
+                        path.extend(rest.iter().cloned());
+                        Expr::Variant { path, span }
+                    }
+                }
+                None => Expr::Error(span),
+            }
         } else {
             self.err(
                 codes::UNSUPPORTED,
@@ -634,8 +658,36 @@ impl<'a> Mono<'a> {
         }
     }
 
-    fn rewrite_match_pat(&mut self, p: &MatchPat, _map: &HashMap<String, Type>) -> MatchPat {
-        p.clone()
+    fn rewrite_match_pat(&mut self, p: &MatchPat, map: &HashMap<String, Type>) -> MatchPat {
+        match p {
+            MatchPat::GenericVariant {
+                name,
+                type_args,
+                variant,
+                bindings,
+                span,
+            } => {
+                let args: Vec<Type> = type_args.iter().map(|a| self.ty(a, map)).collect();
+                if !self.generic_enums.contains_key(name) {
+                    self.err(
+                        codes::UNSUPPORTED,
+                        *span,
+                        format!("`{name}::<...>::{variant}`：`{name}` 不是泛型枚举"),
+                        "显式泛型实参用于泛型枚举变体：`Enum::<T>::Variant`",
+                    );
+                    return MatchPat::Error;
+                }
+                match self.request_type_instance(name, &args, *span) {
+                    Some(spec) => MatchPat::Variant {
+                        path: vec![spec, variant.clone()],
+                        bindings: bindings.clone(),
+                        span: *span,
+                    },
+                    None => MatchPat::Error,
+                }
+            }
+            other => other.clone(),
+        }
     }
 
     fn rewrite_arm(&mut self, a: &MatchArm, map: &HashMap<String, Type>) -> MatchArm {
@@ -963,7 +1015,20 @@ impl<'a> Mono<'a> {
             }
             Item::Enum(e) => {
                 if !e.type_params.is_empty() {
-                    return Some(item.clone());
+                    // GL-04b S4：泛型 enum 模板不进入输出（按需实例化）；未实例化声明合法。
+                    if let Some(p) = e.type_params.iter().find(|p| !p.bounds.is_empty()) {
+                        self.err(
+                            codes::UNSUPPORTED,
+                            e.span,
+                            format!(
+                                "泛型约束 `{}: {}` 尚未实现（GL-04b S5 切片：Copy/Send/Sync）",
+                                p.name,
+                                p.bounds.join(" + ")
+                            ),
+                            "S5 前先去掉约束；实现后不满足约束会报 E-TRAIT-BOUND",
+                        );
+                    }
+                    return None;
                 }
                 Some(Item::Enum(self.rewrite_enum(e, m)))
             }
@@ -1085,6 +1150,35 @@ impl<'a> Mono<'a> {
                     span: tpl.span,
                 }));
                 // S3：为这个具体类型实例生成匹配的泛型 impl（固有/trait）
+                self.instantiate_impls_for(&base, &spec, &args);
+                progressed = true;
+            }
+            // S4：泛型 enum 实例（按需；变体 payload 里的嵌套泛型继续入队）
+            while let Some((base, spec, args, _span)) = self.enum_queue.pop_front() {
+                let Some(tpl) = self.generic_enums.get(base.as_str()).copied() else {
+                    continue;
+                };
+                let mut map = HashMap::new();
+                for (p, a) in tpl.type_params.iter().zip(args.iter()) {
+                    map.insert(p.name.clone(), a.clone());
+                }
+                self.ctx_span = tpl.span;
+                let variants: Vec<ast::VariantDecl> = tpl
+                    .variants
+                    .iter()
+                    .map(|v| ast::VariantDecl {
+                        name: v.name.clone(),
+                        fields: v.fields.iter().map(|t| self.ty(t, &map)).collect(),
+                        span: v.span,
+                    })
+                    .collect();
+                self.generated_types.push(Item::Enum(ast::EnumDecl {
+                    attrs: tpl.attrs.clone(),
+                    name: spec.clone(),
+                    type_params: Vec::new(),
+                    variants,
+                    span: tpl.span,
+                }));
                 self.instantiate_impls_for(&base, &spec, &args);
                 progressed = true;
             }

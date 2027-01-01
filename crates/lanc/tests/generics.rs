@@ -461,3 +461,88 @@ impl S {
     assert!(err.contains("E-UNSUPPORTED"), "应为 E-UNSUPPORTED：{err}");
     assert!(err.contains("泛型方法"), "诊断应说明泛型方法：{err}");
 }
+
+/// S4：泛型 enum（`Maybe<T>`/`Either<A,B>`）+ `Name::<T>::Variant` 构造 + `match` 显式实参模式 +
+/// 泛型 fn 返回泛型 enum + 泛型 enum 的 impl 方法；负例：arity 错 / 缺 turbofish 不静默。
+#[test]
+fn generic_enums_construct_match_and_impl() {
+    prepare("enum");
+    let home = target_home("enum");
+    let text = prog(
+        &[r#"enum Maybe<T> {
+    Some(T),
+    None,
+}
+enum Either<A, B> {
+    Left(A),
+    Right(B),
+}
+fn mk<T>(x: T) Maybe<T> {
+    return Maybe::<T>::Some(x)
+}
+impl<T> Maybe<T> {
+    fn tag(&self) i64 {
+        return 7i64
+    }
+}"#],
+        r#"    let a: Maybe<i64> = Maybe::<i64>::Some(38i64)
+    let b: Maybe<i64> = Maybe::<i64>::None
+    let e: Either<i64, u8> = Either::<i64, u8>::Left(2i64)
+    let m: Maybe<i64> = mk::<i64>(3i64)
+    let v: i64 = match a { Maybe::<i64>::Some(x) => x, Maybe::<i64>::None => 0i64 }
+    let w: i64 = match b { Maybe::<i64>::Some(x) => x, Maybe::<i64>::None => 1i64 }
+    let z: i64 = match e { Either::<i64, u8>::Left(x) => x, Either::<i64, u8>::Right(y) => y as i64 }
+    let u: i64 = match m { Maybe::<i64>::Some(x) => x, Maybe::<i64>::None => 0i64 }
+    if v + w + z + u != 44i64 { return 11i64 }
+    if a.tag() != 7i64 { return 12i64 }
+    return 0i64"#,
+    );
+    let src = source("enum", "generic_enum_pos.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(c, Some(0), "--run 应 exit 0：{out}{err}");
+
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    assert!(mir.contains("Maybe$i64"), "MIR 应含 Maybe$i64：\n{mir}");
+    assert!(
+        mir.contains("Either$i64$u8"),
+        "MIR 应含 Either$i64$u8：\n{mir}"
+    );
+    assert!(mir.contains("mk$i64"), "MIR 应含 mk$i64");
+    assert!(
+        mir.contains("inherent_Maybe$i64_tag"),
+        "泛型 enum 的 impl 方法应实例化：\n{mir}"
+    );
+
+    // 负例：泛型 enum arity 错 → E-TYPE-MISMATCH
+    let neg = prog(
+        &[r#"enum Maybe<T> {
+    Some(T),
+    None,
+}"#],
+        r#"    let a: Maybe<i64, u8> = Maybe::<i64, u8>::None
+    return 0i64"#,
+    );
+    let nsrc = source("enum", "generic_enum_arity.man", &neg);
+    let (c, _, err) = run_env(&home, &[], &["--check", nsrc.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "泛型 enum arity 错应失败：{err}");
+    assert!(
+        err.contains("E-TYPE-MISMATCH"),
+        "应为 E-TYPE-MISMATCH：{err}"
+    );
+    assert!(err.contains("需要 1 个类型实参"), "应说明 arity：{err}");
+
+    // 负例：泛型 enum 变体缺 turbofish → 不得静默通过
+    let neg2 = prog(
+        &[r#"enum Maybe<T> {
+    Some(T),
+    None,
+}"#],
+        r#"    let a: Maybe<i64> = Maybe::Some(1i64)
+    return 0i64"#,
+    );
+    let nsrc2 = source("enum", "generic_enum_noturbo.man", &neg2);
+    let (c, _, err) = run_env(&home, &[], &["--check", nsrc2.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "泛型 enum 变体缺 turbofish 不应通过：{err}");
+}

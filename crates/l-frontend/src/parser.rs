@@ -2556,6 +2556,44 @@ impl Parser {
             Some(first) => path.push(first),
             None => return MatchPat::Error,
         }
+        // GL-04b S4：泛型枚举模式 `Maybe::<i64>::Some(v)`（显式实参；mono 实例化后改写为 Variant）
+        let mut generic_pat: Option<(Vec<Type>, String)> = None;
+        if self.at(&TokenKind::ColonColon) && matches!(self.peek_at(1), TokenKind::Lt) {
+            self.bump(); // `::`
+            self.bump(); // `<`
+            let mut type_args = Vec::new();
+            loop {
+                self.skip_newlines();
+                if self.at(&TokenKind::Gt) || self.at_end() {
+                    break;
+                }
+                type_args.push(self.parse_type());
+                if self.pending_gt > 0 {
+                    break;
+                }
+                if !self.eat(&TokenKind::Comma) {
+                    break;
+                }
+            }
+            if !self.eat_gt() {
+                self.diags.push(Diagnostic::error(
+                    codes::EXPECTED_TOKEN,
+                    self.span(),
+                    "这里需要 `>`",
+                ));
+            }
+            let variant = if self.eat(&TokenKind::ColonColon) {
+                self.ident("变体名").unwrap_or_default()
+            } else {
+                self.diags.push(Diagnostic::error(
+                    codes::EXPECTED_TOKEN,
+                    self.span(),
+                    "`Name::<...>` 后需要 `::变体名`",
+                ));
+                String::new()
+            };
+            generic_pat = Some((type_args, variant));
+        }
         while self.eat(&TokenKind::ColonColon) {
             match self.ident("变体名") {
                 Some(seg) => path.push(seg),
@@ -2590,6 +2628,18 @@ impl Parser {
         }
 
         let span = start.merge(self.prev_span());
+        if let Some((type_args, variant)) = generic_pat {
+            if let Some(first) = path.first() {
+                return MatchPat::GenericVariant {
+                    name: first.clone(),
+                    type_args,
+                    variant,
+                    bindings,
+                    span,
+                };
+            }
+            return MatchPat::Error;
+        }
         MatchPat::Variant {
             path,
             bindings,

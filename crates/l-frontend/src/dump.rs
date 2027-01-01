@@ -525,6 +525,25 @@ fn pat_text(pat: &MatchPat) -> String {
         ),
         MatchPat::Bool { value, .. } => value.to_string(),
         MatchPat::Char { value, .. } => format!("'{value}'"),
+        MatchPat::GenericVariant {
+            name,
+            type_args,
+            variant,
+            bindings,
+            ..
+        } => {
+            let targs: Vec<String> = type_args.iter().map(ty).collect();
+            let head = format!("{name}::<{}>::{variant}", targs.join(", "));
+            if bindings.is_empty() {
+                head
+            } else {
+                let parts: Vec<String> = bindings
+                    .iter()
+                    .map(|b| b.clone().unwrap_or_else(|| "_".to_string()))
+                    .collect();
+                format!("{head}({})", parts.join(", "))
+            }
+        }
         MatchPat::Variant { path, bindings, .. } => {
             let head = path.join("::");
             if bindings.is_empty() {
