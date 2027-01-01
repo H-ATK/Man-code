@@ -16,3 +16,10 @@
 - 状态：**B38 37/40**；B28 40/40 收口 `0f0e1d30`；B27 40/40 收口 `5022c177`；B26 40/40 收口 `4f5e452c`；b29-takeover 接管唯一 core writer（D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
 - 文档：`docs/l9.5/b38-r37-mod-100-power-2-sums-opt-levels-2026-12-31.md`、`b38r37/`、B38 台账 R37、P-1329、21 §1565、17/三环 B38-R37、HANDOFF、AGENTS、manifest。
 
+## 1566. 主线 B38-R38/40（2026-12-31；B38 三十八轮；GAP-25/GL-11j 批 962：Σ (n^3 mod 100)（n≤N） 4 O 级）：**9 形×4 O 级（225/188/77/148/40/228/200/144/232）；探针 b38r38/；miscompile_probes 979/979；矩阵 r1033/批962（行 129 不变）；tests 2905；B38 38/40**
+- 报告 `b38-r38-mod-100-power-3-sums-opt-levels-2026-12-31.md`。
+- 记录：Σ (n^3 mod 100)（n≤N）：N=10→225、N=20→188、N=50→77、N=100→148、N=200→40、N=500→228、N=1000→200、N=2000→144、N=5000→232 可用。
+- 结果：miscompile_probes **979/979**；clippy 0；contract-bi PASS（sha 58cd568f…）；tests **2905**；borrow 179；矩阵 129 行不变；R-12 11/11。
+- 状态：**B38 38/40**；B28 40/40 收口 `0f0e1d30`；B27 40/40 收口 `5022c177`；B26 40/40 收口 `4f5e452c`；b29-takeover 接管唯一 core writer（D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- 文档：`docs/l9.5/b38-r38-mod-100-power-3-sums-opt-levels-2026-12-31.md`、`b38r38/`、B38 台账 R38、P-1330、21 §1566、17/三环 B38-R38、HANDOFF、AGENTS、manifest。
+
