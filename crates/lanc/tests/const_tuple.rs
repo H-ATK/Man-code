@@ -232,6 +232,51 @@ fn main() i64 {
     );
 }
 
+/// 指针元组：`static mut`/嵌套/`const` 元组中的 `*const T` 元素（静态地址重定位），零指针元组。
+#[test]
+fn pointer_tuple_static_and_const_initializers() {
+    let body = r#"
+static X: i64 = 7i64
+static mut MT: (*const i64, i64) = (X, 5i64)
+static mut NT: ((*const i64, i64), i64) = ((X, 6i64), 7i64)
+const CT: (*const i64, i64) = (X, 9i64)
+const ZT: (*const i64, i64) = (0usize as *const i64, 4i64)
+fn main() i64 {
+    unsafe {
+        let t = *MT
+        let v = *(t.0)
+        print("mt=@{v},@{t.1}\n")
+        let n = *NT
+        let nv = *(n.0.0)
+        print("nt=@{nv},@{n.0.1},@{n.1}\n")
+        let c = CT
+        let cv = *(c.0)
+        print("ct=@{cv},@{c.1}\n")
+    }
+    let z = ZT
+    let zp = z.0 as usize
+    print("zt=@{zp},@{z.1}\n")
+    return 0i64
+}
+"#;
+    let (c, out, err) = run_args("ptr", body, &[]);
+    assert_eq!(c, Some(0), "指针元组程序应成功：{out}{err}");
+    assert!(
+        out.contains("mt=7,5") && out.contains("nt=7,6,7"),
+        "static mut 指针元组/嵌套输出不对：{out:?}"
+    );
+    assert!(
+        out.contains("ct=7,9") && out.contains("zt=0,4"),
+        "const 指针元组/零指针输出不对：{out:?}"
+    );
+    let (c2, out2, err2) = run_args("ptr_o2", body, &["-O2"]);
+    assert_eq!(c2, Some(0), "-O2 指针元组程序应成功：{out2}{err2}");
+    assert!(
+        out2.contains("mt=7,5") && out2.contains("ct=7,9") && out2.contains("zt=0,4"),
+        "-O2 指针元组输出不对：{out2:?}"
+    );
+}
+
 /// 既有诊断保持：元组字段越界 → `E-FIELD-UNKNOWN`；元素类型/元数不匹配 → `E-TYPE-MISMATCH`。
 #[test]
 fn const_tuple_keeps_field_and_type_diagnostics() {

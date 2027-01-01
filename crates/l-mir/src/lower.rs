@@ -107,7 +107,9 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
         // 走指针/函数指针感知求值（与 static 同源）；其余 const 仍走通用常量求值。
         let const_result = if matches!(
             types.data(c.ty),
-            l_types::TyData::Ptr { mutable: false, .. } | l_types::TyData::Fn { .. }
+            l_types::TyData::Ptr { mutable: false, .. }
+                | l_types::TyData::Fn { .. }
+                | l_types::TyData::Tuple(_)
         ) {
             eval_static_init(
                 &c.value,
@@ -559,6 +561,17 @@ fn eval_static_init(
             if types.struct_has_bitfields(*ty) {
                 return const_bitfield_pack(types, *ty, &values)
                     .ok_or_else(|| (expr.span, "位域结构体常量打包失败".to_string()));
+            }
+            Ok(GlobalInit::Aggregate(values))
+        }
+        // 2027-01-01 GL-11a：元组 static 初值——逐元素递归（允许指针/函数指针/字符串/嵌套聚合重定位）。
+        (T::Tuple(item_tys), HirExprKind::Tuple { elems }) => {
+            if item_tys.len() != elems.len() {
+                return Err((expr.span, "元组初值的元素个数与元组类型不一致".to_string()));
+            }
+            let mut values = Vec::with_capacity(elems.len());
+            for (e, ty) in elems.iter().zip(item_tys.iter()) {
+                values.push(eval_static_init(e, *ty, types, consts, fns, statics, ctx)?);
             }
             Ok(GlobalInit::Aggregate(values))
         }
@@ -4029,7 +4042,9 @@ impl<'a> FnBuilder<'a> {
         // B2-R27：指针常量（`const P: *const T = N` / `&(*B)[i]` / `&(*X).a`）按指针重定位求值。
         let const_result = if matches!(
             self.types.data(ty),
-            l_types::TyData::Ptr { mutable: false, .. } | l_types::TyData::Fn { .. }
+            l_types::TyData::Ptr { mutable: false, .. }
+                | l_types::TyData::Fn { .. }
+                | l_types::TyData::Tuple(_)
         ) {
             eval_static_init(
                 &c.value,
@@ -4247,6 +4262,17 @@ impl<'a> FnBuilder<'a> {
             }
             // B2-R22：聚合里的 `&str` 字段/元素（`const T: [&str;2]`、`const M: M = M("hi",1)`）。
             TyData::Ref { inner, .. } if matches!(self.types.data(inner), TyData::Str) => {
+                let rv = self.const_value_rvalue(ty, init)?;
+                let tmp = self.new_live_temp(ty);
+                self.emit(Statement::Assign {
+                    place: Place::local(tmp),
+                    value: rv,
+                });
+                Some(Operand::Copy(Place::local(tmp)))
+            }
+            // 2027-01-01 GL-11a：常量聚合里的指针元素/字段（`const T: (*const i64, i64) = (X, 9)`）——
+            // `PtrToGlobal`/`Zero` → `Rvalue::GlobalAddr`/`NullPtr` 临时。
+            TyData::Ptr { .. } => {
                 let rv = self.const_value_rvalue(ty, init)?;
                 let tmp = self.new_live_temp(ty);
                 self.emit(Statement::Assign {
