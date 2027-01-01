@@ -77,3 +77,4 @@ print('turnBoundary', rows['turnBoundary']['val'])
 ## 6. 巡查记录
 
 - 2027-01-01 21:34 baseline：mainline `goal-2ae9c68d…` active，roundsStarted=1/40；HEAD `74ab99607`；21:34 仍在推进；巡查任务已建（首 2027-01-02 01:00）；未做接班。
+- 2027-01-02 01:00：mainline goal active 22/40（cache mtime 01:00:03；lastTurn 727）；HEAD `f65f145e8`（00:56:29，origin 同步），00:14–00:56 有连续新提交 → 仍在自动推进，不打扰；未接班。下次巡查 01:30。
