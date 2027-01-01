@@ -500,7 +500,7 @@ fn bitfield_rmw_on_uninitialized_struct_is_rejected() {
 
 /// S6（GL-11a 2027-01-01）：`const`/`static`/`const fn` 位域结构体构造与读取——常量打包为物理存储单元；
 /// 涵盖多单元/普通字段混合、数组/枚举载荷、packed 宽位域、static mut 写回、截断语义；
-/// `const fn` 字段赋值（位域 RMW/普通字段/嵌套字段链/复合赋值/循环）；下标/解引用赋值仍不支持。
+/// `const fn` 字段赋值（位域 RMW/普通字段/嵌套字段链/复合赋值/循环）；数组下标赋值已支持（2027-01-01），解引用赋值仍不支持。
 #[test]
 fn bitfield_const_static_and_const_fn_construction_and_reads() {
     prepare("const6");

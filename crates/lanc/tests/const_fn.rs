@@ -15,7 +15,7 @@
 //!   全零结构体字段按类型还原零值；引用基字段读仍拒）；
 //!   **R22 起 `match` 表达式可作常量**（枚举/`Option`/`Result` 变体 + 载荷绑定、整数/bool/char
 //!   字面量、`_` 兜底；`const`/`static` 初值与 `const fn` 内皆可；arm 可读外层 `let`/参数）；
-//!   `for-each` 仅数组与 `&数组`/`&mut 数组`（2027-01-01，`const_fn_for_each_ref.rs` 2 tests；切片/Vec 仍拒）、下标/解引用赋值在常量求值里显式 `E-UNSUPPORTED`（运行期调用不受限；字段赋值已支持）；`let ... else` 常量求值已支持（`const_fn_let_else.rs` 3 tests）；
+//!   `for-each` 仅数组与 `&数组`/`&mut 数组`（2027-01-01，`const_fn_for_each_ref.rs` 2 tests；切片/Vec 仍拒）、字段与数组下标赋值（`a[i]`/复合/嵌套/结构体数组/位域元素；2027-01-01 起）在常量求值里已支持，解引用赋值仍显式 `E-UNSUPPORTED`（运行期调用不受限）；`let ... else` 常量求值已支持（`const_fn_let_else.rs` 3 tests）；
 //!   **2027-01-01 起**：`unsafe { }` 按普通块求值、`unchecked { }` 内整数 `+ - *` 回绕（`const_fn_unsafe.rs` 3 tests；`unchecked` 不泄漏进被调 `const fn`）；
 //!   `const fn` 调用预算 fuel=1024 次、调用嵌套上限 32 层、**循环迭代预算 fuel=4096 次**；
 //!   `const fn` 结果**暂不能用于数组长度/重复次数**（resolve 层长度求值未接函数调用，后续轮）；
@@ -780,11 +780,27 @@ fn const_fn_boundaries_are_diagnostics() {
             "循环迭代预算 4096",
         ),
         (
-            "assign_index.man".to_string(),
-            "const fn bad() i64 {\n    let mut a = [1i64, 2i64]\n    a[0] = 3i64\n    return a[0]\n}\nconst X: i64 = bad()\nfn main() i64 { return 0i64 }\n"
+            // 2027-01-01：数组下标赋值已支持（见 `const_fn_array_index_assignments_run`）；解引用赋值仍拒绝。
+            "assign_deref.man".to_string(),
+            "const fn bad(p: *mut i64) i64 {\n    unsafe { *p = 1i64 }\n    return 0i64\n}\nconst X: i64 = bad(0i64 as *mut i64)\nfn main() i64 { return 0i64 }\n"
                 .to_string(),
             "E-UNSUPPORTED",
-            "暂不支持给下标/解引用赋值",
+            "暂不支持给解引用赋值",
+        ),
+        (
+            // 动态下标（局部变量）绕过 checker 的静态越界检查，由常量求值器按读路径同口径报错。
+            "assign_index_oob.man".to_string(),
+            "const fn bad() i64 {\n    let mut a = [1i64, 2i64]\n    let n = 2i64\n    a[n] = 3i64\n    return a[0]\n}\nconst X: i64 = bad()\nfn main() i64 { return 0i64 }\n"
+                .to_string(),
+            "E-UNSUPPORTED",
+            "const fn 的下标越界",
+        ),
+        (
+            "assign_index_neg.man".to_string(),
+            "const fn bad() i64 {\n    let mut a = [1i64, 2i64]\n    let n = -1i64\n    a[n] = 3i64\n    return a[0]\n}\nconst X: i64 = bad()\nfn main() i64 { return 0i64 }\n"
+                .to_string(),
+            "E-UNSUPPORTED",
+            "const fn 的下标越界（下标 -1",
         ),
         (
             // R20：下标越界在编译期显式报错（不给错值/不拖到运行期）；`a[n]`（n=2，长度 2）。
@@ -854,4 +870,131 @@ fn const_fn_boundaries_are_diagnostics() {
         assert!(err.contains(code), "{name} 应含 {code}：{err}");
         assert!(err.contains(needle), "{name} 应含「{needle}」：{err}");
     }
+}
+
+/// 2027-01-01 GL-11a：`const fn` 内数组下标赋值——`a[i] = v`/`a[i] += v`（循环动态下标）、嵌套二维
+/// `m[i][j]`、结构体数组字段 `p.xs[i]`/`v[i].xs[j]`、位域数组元素 RMW 截断；`const`/`const _: () = assert`/
+/// `static` 初值与运行期普通调用一致；解引用赋值仍 `E-UNSUPPORTED`（见 `const_fn_boundaries_are_diagnostics`）。
+#[test]
+fn const_fn_array_index_assignments_run() {
+    let text = r#"#[panic_handler]
+fn on_panic() ! { loop { } }
+
+struct P {
+    xs: [i64; 3],
+    k: i64,
+}
+
+struct Reg {
+    a: u8 : 3,
+    b: u8 : 5,
+}
+
+const fn fill() i64 {
+    let mut a = [1i64, 2i64, 3i64]
+    a[0] = 10i64
+    a[1] += 5i64
+    return a[0] + a[1] + a[2]
+}
+
+const fn loop_sum() i64 {
+    let mut a = [0i64; 6]
+    let mut i = 0i64
+    while i < 6i64 {
+        a[i] = i * i
+        i += 1i64
+    }
+    let mut s = 0i64
+    let mut j = 0i64
+    while j < 6i64 {
+        s += a[j]
+        j += 1i64
+    }
+    return s
+}
+
+const fn nested() i64 {
+    let mut m = [[1i64, 2i64], [3i64, 4i64]]
+    m[1][0] = 9i64
+    m[0][1] += 3i64
+    return m[0][0] + m[0][1] + m[1][0] + m[1][1]
+}
+
+const fn st() i64 {
+    let mut p = P([1i64, 2i64, 3i64], 4i64)
+    p.xs[1] = 20i64
+    p.xs[2] += 5i64
+    return p.xs[0] + p.xs[1] + p.xs[2] + p.k
+}
+
+const fn arrst() i64 {
+    let mut v = [P([1i64, 2i64, 3i64], 4i64), P([5i64, 6i64, 7i64], 8i64)]
+    v[1].xs[0] = 50i64
+    v[1].k += 1i64
+    return v[0].xs[2] + v[1].xs[0] + v[1].k
+}
+
+const fn bf() u8 {
+    let mut rs = [Reg(0u8, 0u8), Reg(1u8, 2u8)]
+    rs[0].a = 5u8
+    rs[0].b = 3u8
+    rs[1].a += 7u8
+    return rs[0].a + rs[0].b + rs[1].a + rs[1].b
+}
+
+const fn usize_fill() i64 {
+    let mut a = [0i64; 3]
+    let mut i = 0usize
+    while i < 3usize {
+        a[i] = (i as i64) + 10i64
+        i += 1usize
+    }
+    return a[0] + a[2]
+}
+
+const fn alias_and_subarray() i64 {
+    let mut a = [5i64, 6i64, 7i64]
+    a[0] = a[1]
+    let mut m = [[1i64, 2i64], [3i64, 4i64]]
+    m[0] = [7i64, 8i64]
+    return a[0] + m[0][0] + m[0][1]
+}
+
+const A: i64 = fill()
+const _: () = assert(loop_sum() == 55i64)
+const U: i64 = usize_fill()
+const X: i64 = alias_and_subarray()
+const N: i64 = nested()
+const S: i64 = st()
+const R: i64 = arrst()
+const B: u8 = bf()
+static L: i64 = loop_sum()
+
+fn main() i64 {
+    if A != 20i64 { return 1i64 }
+    if N != 19i64 { return 2i64 }
+    if S != 33i64 { return 3i64 }
+    if R != 62i64 { return 4i64 }
+    if B != 10u8 { return 5i64 }
+    unsafe { if *L != 55i64 { return 6i64 } }
+    // 运行期仍走普通函数路径，结果与编译期求值一致。
+    if fill() != 20i64 { return 7i64 }
+    if loop_sum() != 55i64 { return 8i64 }
+    if bf() != 10u8 { return 9i64 }
+    if U != 22i64 { return 10i64 }
+    if X != 21i64 { return 11i64 }
+    return 0i64
+}
+"#;
+    let src = source("const_fn_index_assign.man", text);
+    let home = target_home("idxassign");
+    let (exit, out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(exit, Some(0), "--check 应通过：stdout={out} stderr={err}");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "const fn 数组下标赋值（静态/运行期）应返回 0：stdout={out} stderr={err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
 }

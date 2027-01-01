@@ -928,30 +928,63 @@ fn const_get_local(frames: &[Vec<(LocalId, GlobalInit)>], local: LocalId) -> Opt
         .map(|(_, v)| v)
 }
 
-/// GL-11a（2027-01-01）：`const fn` 字段赋值路径——`Local` 根 + 若干 `.字段`（嵌套字段链）。
-/// 返回 `(根局部, 根类型, 字段名链)`；下标/解引用等其余形态返回 `None`（仍显式不支持）。
-fn const_field_place(place: &HirExpr) -> Option<(LocalId, TyId, Vec<String>)> {
-    fn go<'a>(e: &'a HirExpr, path: &mut Vec<&'a str>) -> Option<(&'a HirExpr, TyId)> {
+/// GL-11a（2027-01-01）：`const fn` 赋值路径段——字段（普通/位域/嵌套）与数组下标（可嵌套）。
+#[derive(Clone)]
+enum ConstPathSeg {
+    Field(String),
+    Index(usize),
+}
+
+/// `const fn` 赋值目标：`Local` 根 + 字段/数组下标路径（`a[i] = v`、`p.xs[i].f = v` 等）。
+/// 返回 `(根局部, 根类型, 路径段)`；解引用等其余形态返回 `Ok(None)`（仍显式不支持）。
+/// 下标表达式在这里按常量求值并做数组边界检查（与读路径同口径）。
+fn const_assign_place(
+    place: &HirExpr,
+    types: &TypeTable,
+    consts: &[HirConst],
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
+) -> Result<Option<(LocalId, TyId, Vec<ConstPathSeg>)>, (l_frontend::Span, String)> {
+    fn go(
+        e: &HirExpr,
+        path: &mut Vec<ConstPathSeg>,
+        types: &TypeTable,
+        consts: &[HirConst],
+        fns: &[HirFn],
+        ctx: &mut ConstEvalCtx,
+    ) -> Result<Option<TyId>, (l_frontend::Span, String)> {
         match &e.kind {
-            HirExprKind::Local(_) => Some((e, e.ty?)),
+            HirExprKind::Local(_) => Ok(e.ty),
             HirExprKind::Field { base, name } => {
-                let (root, ty) = go(base, path)?;
-                path.push(name.as_str());
-                Some((root, ty))
+                let Some(ty) = go(base, path, types, consts, fns, ctx)? else {
+                    return Ok(None);
+                };
+                path.push(ConstPathSeg::Field(name.clone()));
+                Ok(Some(ty))
             }
-            _ => None,
+            HirExprKind::Index { base, index } => {
+                let Some(ty) = go(base, path, types, consts, fns, ctx)? else {
+                    return Ok(None);
+                };
+                let idx = const_eval_index_value(types, consts, fns, ctx, base, index)?;
+                path.push(ConstPathSeg::Index(idx as usize));
+                Ok(Some(ty))
+            }
+            _ => Ok(None),
         }
     }
-    let mut path: Vec<&str> = Vec::new();
-    let (root, root_ty) = go(place, &mut path)?;
-    let HirExprKind::Local(local) = &root.kind else {
-        return None;
+    let mut path = Vec::new();
+    let Some(root_ty) = go(place, &mut path, types, consts, fns, ctx)? else {
+        return Ok(None);
     };
-    Some((
-        *local,
-        root_ty,
-        path.into_iter().map(|s| s.to_string()).collect(),
-    ))
+    let mut cur = place;
+    while let HirExprKind::Field { base, .. } | HirExprKind::Index { base, .. } = &cur.kind {
+        cur = base;
+    }
+    let HirExprKind::Local(local) = &cur.kind else {
+        return Ok(None);
+    };
+    Ok(Some((*local, root_ty, path)))
 }
 
 /// OQ-U-05/GL-11a：位域结构体的逻辑字段下标 → 物理成员下标（普通字段/存储单元各算一个）；
@@ -990,73 +1023,99 @@ fn const_phys_field_index(def: &l_types::StructDef, idx: usize) -> Option<usize>
     None
 }
 
-/// OQ-U-05/GL-11a（2027-01-01）：在 `GlobalInit` 常量值上按字段路径写入并返回更新后的值。
+/// OQ-U-05/GL-11a：在 `GlobalInit` 常量值上按字段/数组下标路径写入并返回更新后的值。
 /// 普通字段替换；位域按 `(unit & !(mask<<off)) | ((v&mask)<<off)` RMW 保兄弟位域并截断（同运行期语义）；
-/// 嵌套字段链递归进入子结构体（全零值按物理成员展开）。
-fn const_field_update(
+/// 嵌套字段链递归进入子结构体（全零值按物理成员展开）；数组下标（2027-01-01 起）按元素写入，全零数组按
+/// 元素类型展开后再替换；字段/下标可任意交替（`p.xs[i].f`、`m[i][j]`）。
+fn const_path_update(
     types: &TypeTable,
     root_ty: TyId,
     cur: &GlobalInit,
-    path: &[String],
+    path: &[ConstPathSeg],
     value: GlobalInit,
 ) -> Option<GlobalInit> {
     let (first, rest) = path.split_first()?;
-    let TyData::Struct(id) = *types.data(root_ty) else {
-        return None;
-    };
-    let def = types.struct_def(id)?;
-    let idx = def.fields.iter().position(|f| &f.name == first)?;
-    let field_ty = def.fields[idx].ty;
-    let members = types.struct_physical_members(root_ty);
-    let member_tys: Vec<TyId> = match &members {
-        Some(ms) => ms.iter().map(|(t, _)| *t).collect(),
-        None => def.fields.iter().map(|f| f.ty).collect(),
-    };
-    let mut items: Vec<GlobalInit> = match cur {
-        GlobalInit::Zero => member_tys
-            .iter()
-            .map(|t| const_zero_value(types, *t))
-            .collect(),
-        GlobalInit::Aggregate(items) => {
-            if items.len() != member_tys.len() {
+    match first {
+        ConstPathSeg::Field(name) => {
+            let TyData::Struct(id) = *types.data(root_ty) else {
+                return None;
+            };
+            let def = types.struct_def(id)?;
+            let idx = def.fields.iter().position(|f| &f.name == name)?;
+            let field_ty = def.fields[idx].ty;
+            let members = types.struct_physical_members(root_ty);
+            let member_tys: Vec<TyId> = match &members {
+                Some(ms) => ms.iter().map(|(t, _)| *t).collect(),
+                None => def.fields.iter().map(|f| f.ty).collect(),
+            };
+            let mut items: Vec<GlobalInit> = match cur {
+                GlobalInit::Zero => member_tys
+                    .iter()
+                    .map(|t| const_zero_value(types, *t))
+                    .collect(),
+                GlobalInit::Aggregate(items) => {
+                    if items.len() != member_tys.len() {
+                        return None;
+                    }
+                    items.clone()
+                }
+                _ => return None,
+            };
+            let phys = const_phys_field_index(&def, idx)?;
+            let bitfield = def.bit_fields.get(idx).copied().flatten();
+            if rest.is_empty() {
+                if let Some(pos) = bitfield {
+                    let raw = const_int_value(&items[phys]).unwrap_or(0);
+                    let vraw = const_int_value(&value).unwrap_or(0);
+                    let fmask = if pos.width >= 64 {
+                        u64::MAX
+                    } else {
+                        (1u64 << pos.width) - 1
+                    };
+                    let umask = if pos.unit_bits >= 64 {
+                        u64::MAX
+                    } else {
+                        (1u64 << pos.unit_bits) - 1
+                    };
+                    let cleared = raw & !(fmask << pos.bit_offset);
+                    let newu = (cleared | ((vraw & fmask) << pos.bit_offset)) & umask;
+                    items[phys] = GlobalInit::Int(newu);
+                } else {
+                    items[phys] = value;
+                }
+            } else {
+                // 嵌套字段：位域字段是整数，不可能再有后续字段；其余进入子结构体/数组递归更新。
+                if bitfield.is_some() {
+                    return None;
+                }
+                let child = items[phys].clone();
+                let new_child = const_path_update(types, field_ty, &child, rest, value)?;
+                items[phys] = new_child;
+            }
+            Some(GlobalInit::Aggregate(items))
+        }
+        ConstPathSeg::Index(idx) => {
+            let TyData::Array { elem, len } = *types.data(root_ty) else {
+                return None;
+            };
+            let len = len as usize;
+            if *idx >= len {
                 return None;
             }
-            items.clone()
-        }
-        _ => return None,
-    };
-    let phys = const_phys_field_index(&def, idx)?;
-    let bitfield = def.bit_fields.get(idx).copied().flatten();
-    if rest.is_empty() {
-        if let Some(pos) = bitfield {
-            let raw = const_int_value(&items[phys]).unwrap_or(0);
-            let vraw = const_int_value(&value).unwrap_or(0);
-            let fmask = if pos.width >= 64 {
-                u64::MAX
-            } else {
-                (1u64 << pos.width) - 1
+            let mut items: Vec<GlobalInit> = match cur {
+                GlobalInit::Zero => (0..len).map(|_| const_zero_value(types, elem)).collect(),
+                GlobalInit::Aggregate(items) if items.len() == len => items.clone(),
+                _ => return None,
             };
-            let umask = if pos.unit_bits >= 64 {
-                u64::MAX
+            if rest.is_empty() {
+                items[*idx] = value;
             } else {
-                (1u64 << pos.unit_bits) - 1
-            };
-            let cleared = raw & !(fmask << pos.bit_offset);
-            let newu = (cleared | ((vraw & fmask) << pos.bit_offset)) & umask;
-            items[phys] = GlobalInit::Int(newu);
-        } else {
-            items[phys] = value;
+                let child = items[*idx].clone();
+                items[*idx] = const_path_update(types, elem, &child, rest, value)?;
+            }
+            Some(GlobalInit::Aggregate(items))
         }
-    } else {
-        // 嵌套字段：位域字段是整数，不可能再有后续字段；其余进入子结构体递归更新。
-        if bitfield.is_some() {
-            return None;
-        }
-        let child = items[phys].clone();
-        let new_child = const_field_update(types, field_ty, &child, rest, value)?;
-        items[phys] = new_child;
     }
-    Some(GlobalInit::Aggregate(items))
 }
 
 /// GL-11a：常量求值里的模式匹配（`const fn` 的 `let ... else` 用；语义与运行期/`match` 同口径）：
@@ -1335,24 +1394,21 @@ fn eval_const_field(
     }
 }
 
-/// GL-11a 主线 R20（2026-12-19）：常量求值里的数组下标读。
-///
-/// 支持 `const fn` 局部数组、`const` 数组与数组字面量（`a[i]`/`A[i]`/`[..][i]`）；基类型必须是数组
-/// （切片/Vec 的 `&[T]` 在常量求值里没有值表示，显式报错）；下标必须是整数常量，负下标/越界报
-/// 「const fn 的下标越界」而不是留到运行期或给错值。全零数组（`GlobalInit::Zero`）取任意元素仍是零值。
-fn eval_const_index(
-    base: &HirExpr,
-    index: &HirExpr,
+/// GL-11a（2027-01-01）：常量求值里的数组下标值——下标必须是整数常量，负下标/越界报
+/// 「const fn 的下标越界」；`const fn` 的读路径与赋值路径共用。
+fn const_eval_index_value(
     types: &TypeTable,
     consts: &[HirConst],
     fns: &[HirFn],
     ctx: &mut ConstEvalCtx,
-) -> Result<GlobalInit, (l_frontend::Span, String)> {
+    base: &HirExpr,
+    index: &HirExpr,
+) -> Result<u64, (l_frontend::Span, String)> {
     let Some(base_ty) = base.ty else {
         return Err((base.span, "const fn 下标基缺少类型".to_string()));
     };
-    let (elem, len) = match types.data(base_ty) {
-        TyData::Array { elem, len } => (*elem, *len),
+    let len = match types.data(base_ty) {
+        TyData::Array { len, .. } => *len,
         _ => {
             return Err((
                 base.span,
@@ -1391,6 +1447,35 @@ fn eval_const_index(
             format!("const fn 的下标越界（下标 {idx}，长度 {len}）"),
         ));
     }
+    Ok(idx)
+}
+
+/// GL-11a 主线 R20（2026-12-19）：常量求值里的数组下标读。
+///
+/// 支持 `const fn` 局部数组、`const` 数组与数组字面量（`a[i]`/`A[i]`/`[..][i]`）；基类型必须是数组
+/// （切片/Vec 的 `&[T]` 在常量求值里没有值表示，显式报错）；下标必须是整数常量，负下标/越界报
+/// 「const fn 的下标越界」而不是留到运行期或给错值。全零数组（`GlobalInit::Zero`）取任意元素仍是零值。
+fn eval_const_index(
+    base: &HirExpr,
+    index: &HirExpr,
+    types: &TypeTable,
+    consts: &[HirConst],
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
+) -> Result<GlobalInit, (l_frontend::Span, String)> {
+    let Some(base_ty) = base.ty else {
+        return Err((base.span, "const fn 下标基缺少类型".to_string()));
+    };
+    let (elem, len) = match types.data(base_ty) {
+        TyData::Array { elem, len } => (*elem, *len),
+        _ => {
+            return Err((
+                base.span,
+                "const fn 的下标只支持数组（切片/Vec 不支持）".to_string(),
+            ));
+        }
+    };
+    let idx = const_eval_index_value(types, consts, fns, ctx, base, index)?;
     let arr = eval_const_expr(base, base_ty, types, consts, fns, ctx)?;
     match arr {
         GlobalInit::Zero => Ok(const_zero_value(types, elem)),
@@ -1592,77 +1677,68 @@ fn eval_const_block(
                 eval_const_expr(e, t, types, consts, fns, ctx)?;
             }
             // GL-11a R12：局部变量赋值（`let mut`）；2027-01-01 起字段赋值支持普通字段替换 / 位域 RMW /
-            // 嵌套字段链（仅 `Local` 根）；下标/解引用赋值在常量求值里仍显式拒绝。
+            // 嵌套字段链，且支持数组下标赋值（`a[i] = v`、`p.xs[i].f = v`、`m[i][j] = v`）；解引用赋值仍显式拒绝。
             HirStmt::Assign { place, value } => {
+                let expected = place.ty.or(value.ty).unwrap_or(ret_ty);
+                let v = eval_const_expr(value, expected, types, consts, fns, ctx)?;
                 if let HirExprKind::Local(local) = &place.kind {
-                    let expected = place.ty.or(value.ty).unwrap_or(ret_ty);
-                    let v = eval_const_expr(value, expected, types, consts, fns, ctx)?;
                     if !const_set_local(&mut ctx.frames, *local, v) {
                         return Err((place.span, "const fn 赋值目标不是当前局部变量".to_string()));
                     }
-                } else if let Some((local, root_ty, path)) = const_field_place(place) {
-                    let expected = place.ty.or(value.ty).unwrap_or(ret_ty);
-                    let v = eval_const_expr(value, expected, types, consts, fns, ctx)?;
+                } else {
+                    let Some((local, root_ty, path)) =
+                        const_assign_place(place, types, consts, fns, ctx)?
+                    else {
+                        return Err((
+                            place.span,
+                            "const fn 暂不支持给解引用赋值（支持局部变量、字段与数组下标赋值）"
+                                .to_string(),
+                        ));
+                    };
                     let cur = const_get_local(&ctx.frames, local)
                         .cloned()
                         .ok_or_else(|| {
-                            (
-                                place.span,
-                                "const fn 字段赋值目标不是当前局部变量".to_string(),
-                            )
+                            (place.span, "const fn 赋值目标不是当前局部变量".to_string())
                         })?;
                     let newv =
-                        const_field_update(types, root_ty, &cur, &path, v).ok_or_else(|| {
-                            (
-                                place.span,
-                                "const fn 字段赋值失败（目标不可写）".to_string(),
-                            )
+                        const_path_update(types, root_ty, &cur, &path, v).ok_or_else(|| {
+                            (place.span, "const fn 赋值失败（目标不可写）".to_string())
                         })?;
                     if !const_set_local(&mut ctx.frames, local, newv) {
                         return Err((place.span, "const fn 赋值目标不是当前局部变量".to_string()));
                     }
-                } else {
-                    return Err((
-                        place.span,
-                        "const fn 暂不支持给下标/解引用赋值（支持局部变量与字段赋值）".to_string(),
-                    ));
                 }
             }
             // GL-11a R12：复合赋值（`+=` 等）——复用常量二元运算（place 作 lhs/结果类型）。
-            // 2027-01-01：字段复合赋值支持（位域先读旧值 → 基类型运算 → 掩码写回）。
+            // 2027-01-01：字段复合赋值支持（位域先读旧值 → 基类型运算 → 掩码写回）；数组下标复合赋值同口径。
             HirStmt::AssignOp { place, op, value } => {
+                let newv = eval_const_binary(*op, place, value, place, types, consts, fns, ctx)?;
                 if let HirExprKind::Local(local) = &place.kind {
-                    let newv =
-                        eval_const_binary(*op, place, value, place, types, consts, fns, ctx)?;
                     if !const_set_local(&mut ctx.frames, *local, newv) {
                         return Err((place.span, "const fn 赋值目标不是当前局部变量".to_string()));
                     }
-                } else if let Some((local, root_ty, path)) = const_field_place(place) {
-                    let newv =
-                        eval_const_binary(*op, place, value, place, types, consts, fns, ctx)?;
+                } else {
+                    let Some((local, root_ty, path)) =
+                        const_assign_place(place, types, consts, fns, ctx)?
+                    else {
+                        return Err((
+                            place.span,
+                            "const fn 暂不支持给解引用赋值（支持局部变量、字段与数组下标赋值）"
+                                .to_string(),
+                        ));
+                    };
                     let cur = const_get_local(&ctx.frames, local)
                         .cloned()
                         .ok_or_else(|| {
-                            (
-                                place.span,
-                                "const fn 字段赋值目标不是当前局部变量".to_string(),
-                            )
+                            (place.span, "const fn 赋值目标不是当前局部变量".to_string())
                         })?;
                     let upd =
-                        const_field_update(types, root_ty, &cur, &path, newv).ok_or_else(|| {
-                            (
-                                place.span,
-                                "const fn 字段赋值失败（目标不可写）".to_string(),
-                            )
+                        const_path_update(types, root_ty, &cur, &path, newv).ok_or_else(|| {
+                            (place.span, "const fn 赋值失败（目标不可写）".to_string())
                         })?;
                     if !const_set_local(&mut ctx.frames, local, upd) {
                         return Err((place.span, "const fn 赋值目标不是当前局部变量".to_string()));
                     }
-                } else {
-                    return Err((
-                        place.span,
-                        "const fn 暂不支持给下标/解引用赋值（支持局部变量与字段赋值）".to_string(),
-                    ));
                 }
             }
             // GL-11a R12：`while` 循环（每轮扣 loop_fuel；`break`/`continue`/`return` 按语句语义）。
