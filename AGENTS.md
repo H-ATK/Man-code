@@ -1,12 +1,12 @@
 > **▶ 用户 09:50（D494）：“继续。npm已批”**——`b29-takeover` 已恢复，唯一 core writer；从 **B38-R11（批 935）** 续，B38 40/40 → B39 R1–R40 → 每 40 轮自动续不停；**schedule 仍 0 项**（不检查；仅无法自动续才派新 AI 接力）；dsh-usage **1.15.10 npm 已上线**（gitHead 5637dad）；无付费；不称 clean。
 >
-> **⏸ D493（01-01 09:45）：B38-R10 收尾（checkpoint 951/0；1830s）；`06a9a5aec`；B38 10/40 暂停；tests 2877；miscompile 951/951；探针 690/6210；矩阵 r1005；全部 AI inactive（running=0）；schedule 0；不 R11/B39；不自动恢复；无付费/不称 clean。**
+> **🧭 用户 10:42（D495）：问“能否开写 UI/驱动库/开新工作区”；并要求“设计清单先只开发编辑器需要用到的 UI 库”**——**答复：按 D72/Gate 现在仍不能开写**。Gate-L **NOT_PASSED**；Gate 行45：现在→Gate-L **不写编辑器/UI/驱动/Pure 实现（文档/契约/计划可）**。**范围收窄（未来 Gate-E）**：**先只开发编辑器所需的 `Man应用ui库` 子集（U0→U1→U2 + P0 MU-REQ；以 editor-ui-requirements.md 为准）**；纯应用 UI/U5 后置；系统 UI Gate-S 后、嵌入式 UI 与四驱动库（core/common/iso/embedded）全部 **post-Gate-E**；B0 属 Pure S0/M1，Gate-E 前不写。当前只可文档/契约/计划；不建实现工作区、不写代码。**未授权破例；B38 26/40 与 B38/B39 40/40 都不等于 Gate-L 通过。**
 >
-> **⏸ 用户 09:44（D492）：“那就让所有ai本轮结束后先暂停。”** `b29-takeover` **只完成当前 B38-R10（含 R10 checkpoint）即停**；不开始 R11/B39；不新开 CI/门/任务；不自行恢复；schedule 0 项；全部 AI 暂停；等用户明确“继续/恢复”；无付费；不称 clean。
+>
 >
 > **▶ 用户 08:4x（D490）：“那就不用检查了。等他全部跑完无法自动下一轮的情况下再派新的ai接力就行。”** 已删 schedule（0 项；不再定时核查，09:00 最后一次取消）；**`b29-takeover` 不暂停**，继续自动下一轮/40/40 自动下一批；**只有它确实无法自动下一轮/会话到极限发停点（或用户明确告知）→ Lead 核终稿后派新 DSH subagent 接力**；不主动派 AI/不检查；无付费；不称 clean。
 >
-> **🌙 用户 22:25（D485）回“设”**：已建**接力检查 schedule** `schedule-af161231-49de-406a-8230-4260f0cbe3d0`（**01-01 00:00–09:00 每 30 分，19 次**）：在推→不动；**停/退完→派新 DSH subagent（无付费）接棒并 40 轮自动续 until 09:00**；不唤醒 b25-takeover；09:00 后不续建；无付费/不称 clean。当前 B33 40/40（R40 checkpoint）→自动 B34。
+> **⏸/▶ 历史（D485→D493，已归档）**：D485 接力 schedule（D490 已删、0 项）；D492 用户 09:44 全 AI 本轮后暂停 → D493 R10 收尾暂停；D494 09:50 恢复；详 19。
 >
 > **▶ 用户 18:03（D483）：“继续”**——`b29-takeover` 已恢复，唯一 core writer；从 **B32-R21（批 705）** 续，B32 40/40 → B33 R1–R40 → 每 40 轮自动续不停；**schedule 仍 0 项**；无付费；不称 clean。
 >
@@ -14,7 +14,7 @@
 >
 > **▶ D473（12-31 00:00）：外部主线在 B28 40/40 终稿 `0f0e1d30`（22:32）后 ~1.5h 无提交/无进程/无 B29 → Lead 派新 DSH subagent `b29-takeover` 为唯一 core writer；从 B29-R1（批 565；tests 2508；miscompile 582/582；矩阵 r636）起，B29 40/40→B30 40 轮自动续；旧主线不得再写；b25-takeover 仍暂停；29 WIP 不动；无付费；不称 clean。**
 >
-> **▶ 接管（B38 R26；D473）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B38 26/40；tests 2893；miscompile 967/967；探针 706/6354；不称 clean。**
+> **▶ 接管（B38 R27；D473）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B38 27/40；tests 2894；miscompile 968/968；探针 707/6363；不称 clean。**
 >
 > **▶ B38 检查点：R10 951/0（1830s）、R20 961/0（1635.11s）全量 miscompile_probes 全过；B38 20/40；不称 clean。**
 >
@@ -44,6 +44,7 @@
 ## 1. 当前口径
 - **1.0 = Gate-L + 其余全部设计清单项**（D103/D171）；缺一项不算 1.0；**不发布**；发布仅用户决定（D121–D125；无 Release/dev-latest；`release.yml` disabled）。
 - **顺序**：Gate-L → Gate-E → Gate-S；Gate-L 未过不写编辑器/UI/驱动/Pure 实现；不新增 Gate/语法/第六模式/方言；BOMB Must 不删/不静默加。
+- **D495 范围收窄**：Gate-E 先只交付编辑器所需 `Man应用ui库` 子集（U0–U2 + P0 MU-REQ）；纯应用 UI/U5、系统 UI、嵌入式 UI、四驱动库后置（驱动全部 post-Gate-E）；Gate-L 未过仍不写任何实现。
 - **边界**：C+4 冻结/D178；C+5=A；C+3/C+2 不动；GAP-35 OPEN（D180 先卸载旧版再装新版）；D196/D108/D109/D112/D113/D185/D186/D193 照旧（详见 19）。
 - **红线**：P0 不 waiver；L2；独立复核/verify 不可省；不把 GAP 写成已实现；不宣称 Gate-L/1.0/clean 未证；安全>性能>简洁>易用；不删证据。
 - **当前门况**：Gate-L **NOT_PASSED**；Gate-E BLOCKED_BY_GATE_L；Gate-S BLOCKED_BY_GATE_E；1.0 未完成；**GL-05/06/07=1/3（仅 GL-07 CLOSED F1）**；GAP-03 2/GAP-07/GAP-25/FP 2/FP-STRUCT 1/FN-DIFF 3 仍开；IR-83 **OPEN**；D398 待用户确认；外部人工审计待。
