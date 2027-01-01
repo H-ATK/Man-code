@@ -2795,106 +2795,46 @@ fn const_float_value(v: &GlobalInit) -> Option<f64> {
 
 /// GL-11a 主线 R2：按类型位宽把 f64 规整到 f32（32 位）或保留 f64（64 位）。
 fn const_float_round(v: f64, bits: u16) -> f64 {
-    if bits <= 32 {
-        (v as f32) as f64
-    } else {
-        v
-    }
+    // 2027-01-01 GL-11a：浮点常量语义集中在 l_types::const_eval，长度/const 泛型实参与 l-mir 共用。
+    l_types::const_eval::float_round(v, bits)
 }
 
 /// GL-11a 主线 R2：浮点二元运算（`+ - * / %`），按 f32/f64 精度与运行期 `fadd/fsub/fmul/fdiv/frem` 一致。
 /// IEEE 语义：除零/NaN/inf 不报错（与整数不同）；结果仍是常量。
 fn const_float_binop(op: l_frontend::ast::BinOp, a: f64, b: f64, bits: u16) -> Result<f64, String> {
     use l_frontend::ast::BinOp as B;
-    let (a, b) = (const_float_round(a, bits), const_float_round(b, bits));
-    if bits <= 32 {
-        let (x, y) = (a as f32, b as f32);
-        let r = match op {
-            B::Add => x + y,
-            B::Sub => x - y,
-            B::Mul => x * y,
-            B::Div => x / y,
-            B::Rem => x % y,
-            _ => return Err("暂不支持的浮点常量二元运算".to_string()),
-        };
-        Ok(r as f64)
-    } else {
-        let r = match op {
-            B::Add => a + b,
-            B::Sub => a - b,
-            B::Mul => a * b,
-            B::Div => a / b,
-            B::Rem => a % b,
-            _ => return Err("暂不支持的浮点常量二元运算".to_string()),
-        };
-        Ok(r)
-    }
+    use l_types::const_eval::FloatOp as F;
+    let fop = match op {
+        B::Add => F::Add,
+        B::Sub => F::Sub,
+        B::Mul => F::Mul,
+        B::Div => F::Div,
+        B::Rem => F::Rem,
+        _ => return Err("暂不支持的浮点常量二元运算".to_string()),
+    };
+    l_types::const_eval::float_binop(fop, a, b, bits)
 }
 
 /// GL-11a 主线 R2：浮点比较（与运行期 `fcmp` 谓词一致：`==`→oeq、`!=`→une、`<`→olt 等；NaN 语义同 IEEE）。
 fn const_float_compare(op: l_frontend::ast::BinOp, a: f64, b: f64, bits: u16) -> bool {
     use l_frontend::ast::BinOp as B;
-    let (a, b) = (const_float_round(a, bits), const_float_round(b, bits));
-    if bits <= 32 {
-        let (x, y) = (a as f32, b as f32);
-        match op {
-            B::Eq => x == y,
-            B::Ne => x != y,
-            B::Lt => x < y,
-            B::Le => x <= y,
-            B::Gt => x > y,
-            B::Ge => x >= y,
-            _ => false,
-        }
-    } else {
-        match op {
-            B::Eq => a == b,
-            B::Ne => a != b,
-            B::Lt => a < b,
-            B::Le => a <= b,
-            B::Gt => a > b,
-            B::Ge => a >= b,
-            _ => false,
-        }
-    }
+    use l_types::const_eval::CompareOp as C;
+    let cop = match op {
+        B::Eq => C::Eq,
+        B::Ne => C::Ne,
+        B::Lt => C::Lt,
+        B::Le => C::Le,
+        B::Gt => C::Gt,
+        B::Ge => C::Ge,
+        _ => return false,
+    };
+    l_types::const_eval::float_compare(cop, a, b, bits)
 }
 
 /// GL-11a 主线 R2：浮点→整数常量转换（截断向零）。
 /// NaN/无穷/越界在运行期 `fptosi/fptoui` 是 UB——**不在编译期给确定值**，直接报错（不静默错值）。
 fn const_float_to_int(x: f64, bits: u16, signed: bool) -> Result<u64, String> {
-    if !x.is_finite() {
-        return Err("常量转换：NaN/无穷大不能转成整数".to_string());
-    }
-    let t = x.trunc();
-    if signed {
-        let (min, lim) = if bits >= 64 {
-            (-9223372036854775808.0_f64, 9223372036854775808.0_f64)
-        } else {
-            let half = 1u64 << (bits - 1);
-            (-(half as f64), half as f64)
-        };
-        if t < min {
-            return Err("常量转换越界（浮点→有符号整数）".to_string());
-        }
-        if t >= lim {
-            return Err("常量转换越界（浮点→有符号整数）".to_string());
-        }
-        Ok((t as i64 as u64) & const_int_mask(bits))
-    } else {
-        if t < 0.0 {
-            return Err("常量转换越界（浮点→无符号整数为负）".to_string());
-        }
-        let lim = 2f64.powi(bits as i32);
-        if t >= lim {
-            return Err("常量转换越界（浮点→无符号整数）".to_string());
-        }
-        let v = t as u64;
-        Ok(if bits < 64 {
-            v & const_int_mask(bits)
-        } else {
-            v
-        })
-    }
+    l_types::const_eval::float_to_int(x, bits, signed)
 }
 
 /// GL-11a 主线 R2：常量 `as` 转换（与运行期 `Rvalue::Cast` 白名单/语义一致）。
@@ -2935,20 +2875,10 @@ fn eval_const_cast(
                     "整数→浮点常量转换的操作数不是整数常量".to_string(),
                 ));
             };
-            let masked = raw & const_int_mask(*bits);
-            // int→f32 必须**直接**做一次舍入（`sitofp/uitofp`），不能先转 f64 再转 f32（双重舍入）。
-            let out: f64 = if *to_bits <= 32 {
-                if *signed {
-                    (const_int_sext(masked, *bits) as f32) as f64
-                } else {
-                    (masked as f32) as f64
-                }
-            } else if *signed {
-                const_int_sext(masked, *bits) as f64
-            } else {
-                masked as f64
-            };
-            Ok(GlobalInit::Float(out))
+            // 2027-01-01 GL-11a：与长度/const 泛型实参共用 int→float 常量语义（f32 直接一次舍入）。
+            Ok(GlobalInit::Float(l_types::const_eval::int_to_float(
+                raw, *bits, *signed, *to_bits,
+            )))
         }
         (TyData::Float { bits: from_bits }, TyData::Float { bits: to_bits }) => {
             let Some(raw) = const_float_value(&v) else {

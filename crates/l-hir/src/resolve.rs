@@ -566,7 +566,11 @@ enum LenTy {
     },
     Bool,
     Char,
-    /// 非整数/布尔/字符类型（浮点、结构体等）——用于报「结果必须是整数（实际是 f64/…）」。
+    /// 浮点（2027-01-01 GL-11a 起进长度表达式/常量初值；最终长度仍须 `as` 成整数）。
+    Float {
+        bits: u16,
+    },
+    /// 其它类型（结构体等）——用于报「结果必须是整数（实际是 …）」。
     Other(String),
 }
 
@@ -576,6 +580,7 @@ enum LenVal {
     Int(u64),
     Bool(bool),
     Char(char),
+    Float(f64),
 }
 
 /// GL-11a R4：长度表达式静态推断/求值错误（区分类型错误与暂不支持，便于映射诊断码）。
@@ -622,6 +627,7 @@ fn len_ty_name(t: &LenTy) -> String {
         LenTy::Int { bits, signed } => format!("{}{bits}", if *signed { "i" } else { "u" }),
         LenTy::Bool => "bool".to_string(),
         LenTy::Char => "char".to_string(),
+        LenTy::Float { bits } => format!("f{bits}"),
         LenTy::Other(name) => name.clone(),
     }
 }
@@ -2286,9 +2292,11 @@ impl Resolver<'_> {
                     None => Err(LenExprErr::Type(format!("未知整数后缀 `{s}`"))),
                 },
             },
-            E::Float { suffix, .. } => Ok(Some(LenTy::Other(
-                suffix.clone().unwrap_or_else(|| "f64".to_string()),
-            ))),
+            E::Float { suffix, .. } => match suffix.as_deref() {
+                None | Some("f64") => Ok(Some(LenTy::Float { bits: 64 })),
+                Some("f32") => Ok(Some(LenTy::Float { bits: 32 })),
+                Some(s) => Err(LenExprErr::Type(format!("未知浮点后缀 `{s}`"))),
+            },
             E::Bool(..) => Ok(Some(LenTy::Bool)),
             E::Char(..) => Ok(Some(LenTy::Char)),
             E::Path(name, _) => match self.const_asts.get(name) {
@@ -2331,6 +2339,7 @@ impl Resolver<'_> {
                 ast::UnOp::Not => Ok(Some(LenTy::Bool)),
                 ast::UnOp::Neg => match self.infer_len_expr_ty(expr)? {
                     Some(t @ LenTy::Int { .. }) => Ok(Some(t)),
+                    Some(t @ LenTy::Float { .. }) => Ok(Some(t)),
                     Some(t @ LenTy::Other(_)) => Ok(Some(t)),
                     Some(_) => Err(LenExprErr::Type("`-` 的操作数必须是整数".to_string())),
                     None => Ok(None),
@@ -2347,13 +2356,20 @@ impl Resolver<'_> {
                         (None, None) => true,
                         (Some(LenTy::Int { .. }), None) | (None, Some(LenTy::Int { .. })) => true,
                         (Some(a), Some(b)) => {
-                            a == b && matches!(a, LenTy::Int { .. } | LenTy::Bool | LenTy::Char)
+                            a == b
+                                && matches!(
+                                    a,
+                                    LenTy::Int { .. }
+                                        | LenTy::Bool
+                                        | LenTy::Char
+                                        | LenTy::Float { .. }
+                                )
                         }
                         _ => false,
                     };
                     if !ok {
                         return Err(LenExprErr::Type(
-                            "比较两侧类型不一致或不是整数/bool/char（需要显式 `as` 转换）"
+                            "比较两侧类型不一致或不是整数/bool/char/浮点（需要显式 `as` 转换）"
                                 .to_string(),
                         ));
                     }
@@ -2381,6 +2397,20 @@ impl Resolver<'_> {
                 let l = self.infer_len_expr_ty(lhs)?;
                 let r = self.infer_len_expr_ty(rhs)?;
                 match (l, r) {
+                    // 2027-01-01 GL-11a：浮点算术（同宽度；无后缀字面量向浮点传播；与整数/bool/char 混用需显式 as）。
+                    (Some(LenTy::Float { bits }), Some(LenTy::Float { bits: b2 }))
+                        if bits == b2 =>
+                    {
+                        Ok(Some(LenTy::Float { bits }))
+                    }
+                    (Some(LenTy::Float { bits }), None) | (None, Some(LenTy::Float { bits })) => {
+                        Ok(Some(LenTy::Float { bits }))
+                    }
+                    (Some(LenTy::Float { .. }), Some(other))
+                    | (Some(other), Some(LenTy::Float { .. })) => Err(LenExprErr::Type(format!(
+                        "浮点与 {} 不能直接做算术/位运算（需要显式 `as` 转换）",
+                        len_ty_name(&other)
+                    ))),
                     (Some(LenTy::Other(t)), _) | (_, Some(LenTy::Other(t))) => {
                         Ok(Some(LenTy::Other(t)))
                     }
@@ -2413,7 +2443,7 @@ impl Resolver<'_> {
                         None => Ok(Some(LenTy::Other(ast_type_name(ty)))),
                     },
                     _ => Err(LenExprErr::Unsupported(
-                        "`as` 的目标类型只支持标量（整数/bool/char）".to_string(),
+                        "`as` 的目标类型只支持标量（整数/浮点/bool/char）".to_string(),
                     )),
                 }
             }
@@ -2424,7 +2454,7 @@ impl Resolver<'_> {
                 "暂不支持的常量表达式（函数调用不是常量；长度表达式只做常量）".to_string(),
             )),
             _ => Err(LenExprErr::Unsupported(
-                "暂不支持的常量表达式（R4 支持整数字面量、常量引用、一元 `-`/`!`、整数算术/位运算/移位、`as` 到整数；比较/逻辑/浮点/聚合/调用等暂不支持）"
+                "暂不支持的常量表达式（支持整数字面量/浮点、常量引用、一元 `-`/`!`、整数算术/位运算/移位与浮点算术、比较/逻辑、`as` 到整数/浮点、聚合字段/数组下标；函数调用/`const fn` 等暂不支持）"
                     .to_string(),
             )),
         }
@@ -2461,7 +2491,7 @@ impl Resolver<'_> {
                         format!("{what}表达式不合法：{msg}"),
                     )
                     .with_help(
-                        "R4 支持：整数字面量、常量引用、一元 `-`/`!`、整数算术/位运算/移位、`as` 到整数；比较/逻辑/浮点/调用/聚合暂不支持",
+                        "支持：整数/浮点字面量、常量引用、一元 `-`/`!`、整数算术/位运算/移位、浮点算术、比较/逻辑、`as` 到整数/浮点、`const` 聚合字段/数组下标；溢出/除零/移位越界/循环/浮点→整数 NaN·越界/函数调用会报错",
                     ),
                 );
                 return None;
@@ -2516,7 +2546,7 @@ impl Resolver<'_> {
                         format!("{what}表达式不合法：{msg}"),
                     )
                     .with_help(
-                        "R4 支持：整数字面量、常量引用、一元 `-`/`!`、整数算术/位运算/移位、`as` 到整数；溢出/除零/移位越界/循环/不可求值常量会报错",
+                        "支持：整数/浮点字面量、常量引用、一元 `-`/`!`、整数算术/位运算/移位、浮点算术、比较/逻辑、`as` 到整数/浮点、`const` 聚合字段/数组下标；溢出/除零/移位越界/循环/NaN/越界转换/不可求值常量会报错",
                     ),
                 );
                 None
@@ -2524,7 +2554,7 @@ impl Resolver<'_> {
         }
     }
 
-    /// 顶层 `const` 声明类型 → 可参与常量长度求值的类型（整数/bool/char；浮点等不支持）。
+    /// 顶层 `const` 声明类型 → 可参与常量长度求值的类型（整数/bool/char/浮点；结构体等其它类型不支持）。
     fn const_len_ty_of_decl(&self, ty: &ast::Type) -> Option<LenTy> {
         let ast::Type::Scalar(s) = ty else {
             return None;
@@ -2573,7 +2603,8 @@ impl Resolver<'_> {
             }),
             ScalarTy::Bool => Some(LenTy::Bool),
             ScalarTy::Char => Some(LenTy::Char),
-            ScalarTy::F32 | ScalarTy::F64 => None,
+            ScalarTy::F32 => Some(LenTy::Float { bits: 32 }),
+            ScalarTy::F64 => Some(LenTy::Float { bits: 64 }),
         }
     }
 
@@ -2591,7 +2622,7 @@ impl Resolver<'_> {
         };
         let Some(expected) = self.const_len_ty_of_decl(&ty) else {
             return Err(format!(
-                "常量 `{name}` 的类型是 {}，不是整数/bool/char",
+                "常量 `{name}` 的类型是 {}，不是整数/bool/char/浮点",
                 ast_type_name(&ty)
             ));
         };
@@ -2630,6 +2661,9 @@ impl Resolver<'_> {
                 LenTy::Int { bits, .. } => Ok(LenVal::Int(
                     *value & l_types::const_eval::int_mask(bits),
                 )),
+                LenTy::Float { .. } => {
+                    Err("整数与浮点不能直接混用（需要显式 `as` 转换）".to_string())
+                }
                 _ => Err("整数字面量与声明的常量类型不一致".to_string()),
             },
             E::Bool(b, _) => match expected {
@@ -2640,6 +2674,22 @@ impl Resolver<'_> {
                 LenTy::Char => Ok(LenVal::Char(*c)),
                 _ => Err("字符字面量与声明的常量类型不一致".to_string()),
             },
+            // 2027-01-01 GL-11a：浮点字面量（无后缀向期望浮点类型传播；带后缀须与期望一致）。
+            E::Float { value, suffix, .. } => {
+                let want = match (suffix.as_deref(), &expected) {
+                    (Some("f32"), _) => 32u16,
+                    (Some("f64"), _) => 64,
+                    (None, LenTy::Float { bits }) => *bits,
+                    (None, _) => 64,
+                    (Some(s), _) => return Err(format!("未知浮点后缀 `{s}`")),
+                };
+                match expected {
+                    LenTy::Float { bits } if bits == want => Ok(LenVal::Float(
+                        l_types::const_eval::float_round(*value, bits),
+                    )),
+                    _ => Err("浮点字面量与声明的常量类型不一致".to_string()),
+                }
+            }
             E::Unary {
                 op,
                 expr: inner,
@@ -2654,6 +2704,13 @@ impl Resolver<'_> {
                         0u64.wrapping_sub(x) & l_types::const_eval::int_mask(bits),
                     ))
                 }
+                (ast::UnOp::Neg, LenTy::Float { bits }) => {
+                    let LenVal::Float(x) = self.eval_len_value(inner, expected, visiting)?
+                    else {
+                        return Err("`-` 的操作数不是浮点常量".to_string());
+                    };
+                    Ok(LenVal::Float(-l_types::const_eval::float_round(x, bits)))
+                }
                 (ast::UnOp::Not, LenTy::Bool) => {
                     let LenVal::Bool(b) = self.eval_len_value(inner, expected, visiting)?
                     else {
@@ -2661,7 +2718,7 @@ impl Resolver<'_> {
                     };
                     Ok(LenVal::Bool(!b))
                 }
-                _ => Err("不支持该一元运算（长度表达式只做整数/bool/char 常量）".to_string()),
+                _ => Err("不支持该一元运算（长度表达式只做整数/浮点/bool/char 常量）".to_string()),
             },
             E::Binary {
                 op, lhs, rhs, ..
@@ -2739,9 +2796,27 @@ impl Resolver<'_> {
                             B::Ge => a >= b,
                             _ => unreachable!(),
                         },
+                        (
+                            LenTy::Float { bits },
+                            LenTy::Float { .. },
+                            LenVal::Float(a),
+                            LenVal::Float(b),
+                        ) => {
+                            use l_types::const_eval::CompareOp as C;
+                            let cop = match op {
+                                B::Eq => C::Eq,
+                                B::Ne => C::Ne,
+                                B::Lt => C::Lt,
+                                B::Le => C::Le,
+                                B::Gt => C::Gt,
+                                B::Ge => C::Ge,
+                                _ => unreachable!(),
+                            };
+                            l_types::const_eval::float_compare(cop, a, b, bits)
+                        }
                         _ => {
                             return Err(
-                                "比较操作数类型不一致或暂不支持（仅整数同类型、bool、char）"
+                                "比较操作数类型不一致或暂不支持（仅整数同类型、bool、char、浮点）"
                                     .to_string(),
                             )
                         }
@@ -2770,8 +2845,32 @@ impl Resolver<'_> {
                     };
                     return Ok(LenVal::Bool(rb));
                 }
+                if let LenTy::Float { bits } = expected.clone() {
+                    use l_types::const_eval::FloatOp as F;
+                    let fop = match op {
+                        B::Add => F::Add,
+                        B::Sub => F::Sub,
+                        B::Mul => F::Mul,
+                        B::Div => F::Div,
+                        B::Rem => F::Rem,
+                        _ => {
+                            return Err(
+                                "不支持该二元运算（浮点只做 `+ - * / %`；位运算/移位需整数）"
+                                    .to_string(),
+                            )
+                        }
+                    };
+                    let LenVal::Float(a) = self.eval_len_value(lhs, expected.clone(), visiting)?
+                    else {
+                        return Err("浮点运算的操作数不是浮点常量".to_string());
+                    };
+                    let LenVal::Float(b) = self.eval_len_value(rhs, expected, visiting)? else {
+                        return Err("浮点运算的操作数不是浮点常量".to_string());
+                    };
+                    return l_types::const_eval::float_binop(fop, a, b, bits).map(LenVal::Float);
+                }
                 let LenTy::Int { bits, signed } = expected else {
-                    return Err("不支持该二元运算（长度表达式只做整数算术/位运算/移位，比较/逻辑结果为 bool）".to_string());
+                    return Err("不支持该二元运算（长度表达式只做整数/浮点算术、整数位运算/移位，比较/逻辑结果为 bool）".to_string());
                 };
                 use l_types::const_eval::IntOp as I;
                 let iop = match op {
@@ -2804,7 +2903,7 @@ impl Resolver<'_> {
                 let (cname, field_ty, elem) = self.len_const_field(base, name)?;
                 let Some(target) = self.const_len_ty_of_decl(&field_ty) else {
                     return Err(format!(
-                        "常量 `{cname}` 的字段 `.{name}` 类型是 {}，不是整数/bool/char",
+                        "常量 `{cname}` 的字段 `.{name}` 类型是 {}，不是整数/bool/char/浮点",
                         ast_type_name(&field_ty)
                     ));
                 };
@@ -2826,7 +2925,7 @@ impl Resolver<'_> {
                 let (cname, elem_ty, elem) = self.len_const_aggregate(expr, 0)?;
                 let Some(target) = self.const_len_ty_of_decl(&elem_ty) else {
                     return Err(format!(
-                        "常量 `{cname}` 的数组元素类型是 {}，不是整数/bool/char",
+                        "常量 `{cname}` 的数组元素类型是 {}，不是整数/bool/char/浮点",
                         ast_type_name(&elem_ty)
                     ));
                 };
@@ -2849,7 +2948,7 @@ impl Resolver<'_> {
                 };
                 let Some(target) = self.const_len_ty_of_decl(&ty) else {
                     return Err(format!(
-                        "常量 `{name}` 的类型是 {}，不是整数/bool/char",
+                        "常量 `{name}` 的类型是 {}，不是整数/bool/char/浮点",
                         ast_type_name(&ty)
                     ));
                 };
@@ -2863,11 +2962,9 @@ impl Resolver<'_> {
             E::Cast {
                 expr: inner, ty, ..
             } => {
-                let Some(LenTy::Int {
-                    bits: to_bits, ..
-                }) = self.const_len_ty_of_decl(ty)
-                else {
-                    return Err("长度表达式只支持 `as` 到整数类型".to_string());
+                // 2027-01-01 GL-11a：`as` 支持 整数/浮点/bool/char→整数 与 整数/浮点→浮点（语义同 l-mir R2）。
+                let Some(target) = self.const_len_ty_of_decl(ty) else {
+                    return Err("长度表达式只支持 `as` 到整数或浮点类型".to_string());
                 };
                 let from = match self.infer_len_expr_ty(inner) {
                     Ok(Some(t)) => t,
@@ -2878,8 +2975,11 @@ impl Resolver<'_> {
                     Err(e) => return Err(e.msg()),
                 };
                 let val = self.eval_len_value(inner, from.clone(), visiting)?;
-                let out = match (from, val) {
+                match (target, from, val) {
                     (
+                        LenTy::Int {
+                            bits: to_bits, ..
+                        },
                         LenTy::Int {
                             bits: from_bits,
                             signed: from_signed,
@@ -2892,22 +2992,64 @@ impl Resolver<'_> {
                         } else {
                             raw & l_types::const_eval::int_mask(from_bits)
                         };
-                        ext & mask_to
+                        Ok(LenVal::Int(ext & mask_to))
                     }
-                    (LenTy::Bool, LenVal::Bool(b)) => {
-                        (if b { 1u64 } else { 0u64 }) & l_types::const_eval::int_mask(to_bits)
+                    (
+                        LenTy::Int { bits: to_bits, signed },
+                        LenTy::Float { bits: from_bits },
+                        LenVal::Float(x),
+                    ) => {
+                        let x = l_types::const_eval::float_round(x, from_bits);
+                        let out = l_types::const_eval::float_to_int(x, to_bits, signed)?;
+                        Ok(LenVal::Int(out))
                     }
-                    (LenTy::Char, LenVal::Char(c)) => {
-                        (c as u32 as u64) & l_types::const_eval::int_mask(to_bits)
+                    (
+                        LenTy::Int {
+                            bits: to_bits, ..
+                        },
+                        LenTy::Bool,
+                        LenVal::Bool(b),
+                    ) => Ok(LenVal::Int(
+                        (if b { 1u64 } else { 0u64 }) & l_types::const_eval::int_mask(to_bits),
+                    )),
+                    (
+                        LenTy::Int {
+                            bits: to_bits, ..
+                        },
+                        LenTy::Char,
+                        LenVal::Char(c),
+                    ) => Ok(LenVal::Int(
+                        (c as u32 as u64) & l_types::const_eval::int_mask(to_bits),
+                    )),
+                    (
+                        LenTy::Float { bits: to_bits },
+                        LenTy::Float { bits: from_bits },
+                        LenVal::Float(x),
+                    ) => {
+                        let x = l_types::const_eval::float_round(x, from_bits);
+                        Ok(LenVal::Float(l_types::const_eval::float_round(
+                            x, to_bits,
+                        )))
                     }
-                    _ => return Err("暂不支持该 `as` 转换（长度表达式）".to_string()),
-                };
-                Ok(LenVal::Int(out))
+                    (
+                        LenTy::Float { bits: to_bits },
+                        LenTy::Int {
+                            bits: from_bits,
+                            signed,
+                        },
+                        LenVal::Int(raw),
+                    ) => Ok(LenVal::Float(l_types::const_eval::int_to_float(
+                        raw, from_bits, signed, to_bits,
+                    ))),
+                    _ => Err(
+                        "暂不支持该 `as` 转换（长度表达式：整数/浮点/bool/char→整数，整数/浮点→浮点；bool/char→浮点需先转整数）"
+                            .to_string(),
+                    ),
+                }
             }
-            E::Float { .. } => Err("不支持浮点常量（长度表达式只做整数/bool/char 常量）".to_string()),
             E::Str(..) => Err("不支持字符串（长度表达式）".to_string()),
             _ => Err(
-                "暂不支持的常量表达式（R4 支持整数字面量、常量引用、一元 `-`/`!`、整数算术/位运算/移位、`as` 到整数；比较/逻辑/浮点/聚合/调用等暂不支持）"
+                "暂不支持的常量表达式（支持整数字面量/浮点、常量引用、一元 `-`/`!`、整数算术/位运算/移位与浮点算术、比较/逻辑、`as` 到整数/浮点、聚合字段/数组下标；函数调用/`const fn` 等暂不支持）"
                     .to_string(),
             ),
         }

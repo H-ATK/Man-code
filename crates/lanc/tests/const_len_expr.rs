@@ -6,7 +6,10 @@
 //!   `(B as usize) + 2`（bool 常量→整数）、`(C as usize) - 60`（char 常量→整数）、`(!false) as usize + 1`；
 //! - 局部/参数/返回/结构体字段/静态/嵌套数组；重复次数同样是表达式；
 //! - 负例：bool/char/浮点结果、比较结果、算术混 bool、整数类型不一致、负值、除零、移位越界、溢出、
-//!   未定义常量、函数调用、`as bool`、bool 比较再 `as`（暂不支持）、循环引用、重复次数 bool、数组长度不符。
+//!   未定义常量、函数调用、`as bool`、循环引用、重复次数 bool、数组长度不符；
+//! - 2027-01-01 浮点常量（`const_len_exprs` 新 2 项）：`const F: f64 = 1.5 + 2.5; [u8; F as usize]`、
+//!   `(3.7 as usize)`、f32/f64 宽度/舍入、浮点比较/NaN、整数↔浮点 `as`；整数与浮点混用/NaN/无穷/越界转换
+//!   → 明确诊断（语义与 l-mir R2 共用 `l_types::const_eval`）。
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -267,12 +270,6 @@ fn const_len_expr_diagnostics() {
             "数组长度表达式的结果必须是整数（实际是 bool）",
         ),
         (
-            "cmp_cast_unsupported.man",
-            "fn main() i64 {\n    let a: [u8; (1 < 2) as usize] = [0u8; 1]\n    return 0i64\n}\n",
-            "E-UNSUPPORTED",
-            "不支持比较/逻辑运算",
-        ),
-        (
             "cycle_expr.man",
             "const A: usize = B + 1\nconst B: usize = A\nfn main() i64 {\n    let a: [u8; A] = [0u8; 1]\n    return 0i64\n}\n",
             "E-UNSUPPORTED",
@@ -306,6 +303,180 @@ fn const_len_expr_diagnostics() {
     for (name, text, code, needle) in cases {
         let src = source(name, text);
         let home = target_home("neg");
+        let (exit, _out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(exit, Some(1), "{name} 应报错（exit 1）：{err}");
+        assert!(
+            err.contains(code) && err.contains(needle),
+            "{name} 应报 {code} +「{needle}」：{err}"
+        );
+    }
+}
+
+/// GL-11a（2027-01-01）：浮点常量求值进长度位置——`const F: f64 = 1.5 + 2.5; [u8; F as usize]`、
+/// `(3.7 as usize)`、f32/f64 宽度与舍入、`-0.5 as i64 as usize`、浮点比较/NaN IEEE 语义、
+/// 整数↔浮点 `as`、重复次数；语义与 l-mir R2 常量（l_types::const_eval）共用。
+#[test]
+fn float_const_len_exprs_run() {
+    const FLOAT_SRC: &str = r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+const F: f64 = 1.5 + 2.5
+const FOK: f32 = 1.5
+const F32V: f32 = 0.1f32 + 0.2f32
+const N1: usize = 3.7 as usize
+const N2: usize = F as usize
+const N3: usize = (2.5 * 4.0) as usize
+const N4: usize = (7.9 % 2.0) as usize
+const N5: usize = (10.5 / 2.0) as usize
+const N6: usize = (-0.5) as i64 as usize
+const N7: usize = (3.0 - 1.0) as usize
+const N8: usize = (2 as f64) as usize
+const N9: usize = (F32V * 10.0f32) as usize
+const N10: usize = (9.9 as f32) as usize
+const NF: usize = FOK as usize
+const N11: usize = (7.9 as i64) as usize
+const N12: usize = (2.0 as f32 as f64) as usize
+const B1: bool = 1.5 < 2.5
+const B2: bool = 2.5 <= 2.5
+const B3: bool = 2.5 == 2.5
+const B4: bool = 1.5 != 2.5
+const B5: bool = 3.5 > 2.5
+const B6: bool = 3.5 >= 2.5
+const B7: bool = 1.0 / 0.0 > 100.0
+const B8: bool = (0.0 / 0.0) != (0.0 / 0.0)
+const B9: bool = ((0.0 / 0.0) == 0.0 / 0.0) == false
+fn main() i64 {
+    let a: [u8; N1] = [0u8; N1]
+    let b: [u8; N2] = [0u8; N2]
+    let c: [u8; N3] = [0u8; N3]
+    let d: [u8; N4] = [0u8; N4]
+    let e: [u8; N5] = [0u8; N5]
+    let f: [u8; N6] = [0u8; N6]
+    let g: [u8; N7] = [0u8; N7]
+    let h: [u8; N8] = [0u8; N8]
+    let i: [u8; N9] = [0u8; N9]
+    let j: [u8; N10] = [0u8; N10]
+    let k: [u8; B1 as usize] = [0u8; B1 as usize]
+    let l: [u8; B2 as usize] = [0u8; B2 as usize]
+    let m: [u8; B3 as usize] = [0u8; B3 as usize]
+    let n: [u8; B4 as usize] = [0u8; B4 as usize]
+    let o: [u8; B5 as usize] = [0u8; B5 as usize]
+    let p: [u8; B6 as usize] = [0u8; B6 as usize]
+    let q: [u8; B7 as usize] = [0u8; B7 as usize]
+    let r: [u8; 4] = [7u8; (2.5 + 1.5) as usize]
+    let s: [u8; NF] = [0u8; NF]
+    let t: [u8; N11] = [0u8; N11]
+    let u: [u8; N12] = [0u8; N12]
+    if size_of::<[u8; N1]>() != 3usize { return 1i64 }
+    if size_of::<[u8; N2]>() != 4usize { return 2i64 }
+    if size_of::<[u8; N3]>() != 10usize { return 3i64 }
+    if size_of::<[u8; N4]>() != 1usize { return 4i64 }
+    if size_of::<[u8; N5]>() != 5usize { return 5i64 }
+    if size_of::<[u8; N6]>() != 0usize { return 6i64 }
+    if size_of::<[u8; N7]>() != 2usize { return 7i64 }
+    if size_of::<[u8; N8]>() != 2usize { return 8i64 }
+    if size_of::<[u8; N9]>() != 3usize { return 9i64 }
+    if size_of::<[u8; N10]>() != 9usize { return 10i64 }
+    if size_of::<[u8; B1 as usize]>() != 1usize { return 11i64 }
+    if size_of::<[u8; B2 as usize]>() != 1usize { return 12i64 }
+    if size_of::<[u8; B3 as usize]>() != 1usize { return 13i64 }
+    if size_of::<[u8; B4 as usize]>() != 1usize { return 14i64 }
+    if size_of::<[u8; B5 as usize]>() != 1usize { return 15i64 }
+    if size_of::<[u8; B6 as usize]>() != 1usize { return 16i64 }
+    if size_of::<[u8; B7 as usize]>() != 1usize { return 17i64 }
+    if size_of::<[u8; B9 as usize]>() != 1usize { return 18i64 }
+    if size_of::<[u8; (3.7 as usize)]>() != 3usize { return 19i64 }
+    if size_of::<[u8; (1.5 < 2.5) as usize]>() != 1usize { return 20i64 }
+    if size_of::<[u8; NF]>() != 1usize || size_of::<[u8; N11]>() != 7usize { return 21i64 }
+    if size_of::<[u8; N12]>() != 2usize { return 22i64 }
+    if a[2] != 0u8 || b[3] != 0u8 || c[9] != 0u8 || e[4] != 0u8 || h[1] != 0u8 { return 23i64 }
+    if i[2] != 0u8 || j[8] != 0u8 || r[3] != 7u8 || q[0] != 0u8 || s[0] != 0u8 { return 24i64 }
+    if t[6] != 0u8 || u[1] != 0u8 { return 25i64 }
+    return 0i64
+}
+"#;
+    let src = source("float_len.man", FLOAT_SRC);
+    let home = target_home("float_len");
+    let (exit, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        exit,
+        Some(0),
+        "浮点常量进长度位置应可运行：stdout={out} stderr={err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// GL-11a：浮点长度负例——浮点结果、整数与浮点混用、NaN/无穷/负值/越界转换、bool 结果、f32/f64 宽度不一致、
+/// f32 常量用 f64 字面量、浮点与 bool 混用。
+#[test]
+fn float_const_len_expr_diagnostics() {
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "float_result.man",
+            "fn main() i64 {\n    let a: [u8; 1.5 + 2.5] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "数组长度表达式的结果必须是整数（实际是 f64）",
+        ),
+        (
+            "mixed_int_float.man",
+            "fn main() i64 {\n    let a: [u8; (1 + 1.5) as usize] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "整数与浮点不能直接混用（需要显式 `as` 转换）",
+        ),
+        (
+            "nan_cast.man",
+            "fn main() i64 {\n    let a: [u8; (0.0 / 0.0) as usize] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "常量转换：NaN/无穷大不能转成整数",
+        ),
+        (
+            "inf_cast.man",
+            "fn main() i64 {\n    let a: [u8; (1.0 / 0.0) as usize] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "常量转换：NaN/无穷大不能转成整数",
+        ),
+        (
+            "neg_unsigned.man",
+            "fn main() i64 {\n    let a: [u8; (-1.0) as usize] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "常量转换越界（浮点→无符号整数为负）",
+        ),
+        (
+            "u8_oob.man",
+            "fn main() i64 {\n    let a: [u8; (300.0) as u8 as usize] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "常量转换越界（浮点→无符号整数）",
+        ),
+        (
+            "bool_result.man",
+            "fn main() i64 {\n    let a: [u8; (1.5 < 2.5)] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "数组长度表达式的结果必须是整数（实际是 bool）",
+        ),
+        (
+            "mixed_widths.man",
+            "fn main() i64 {\n    let a: [u8; (1.5 < 2.5f32) as usize] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "比较两侧类型不一致或不是整数/bool/char/浮点",
+        ),
+        (
+            "const_f32_wrong_lit.man",
+            "const F: f32 = 1.5f64\nfn main() i64 {\n    let a: [u8; F as usize] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "浮点字面量与声明的常量类型不一致",
+        ),
+        (
+            "float_and_bool.man",
+            "fn main() i64 {\n    let a: [u8; (1.5 + true) as usize] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "浮点与 bool 不能直接做算术/位运算（需要显式 `as` 转换）",
+        ),
+    ];
+    for (name, text, code, needle) in cases {
+        let src = source(name, text);
+        let home = target_home("float_neg");
         let (exit, _out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
         assert_eq!(exit, Some(1), "{name} 应报错（exit 1）：{err}");
         assert!(
