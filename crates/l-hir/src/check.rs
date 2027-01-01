@@ -716,6 +716,7 @@ impl Checker<'_> {
             HirStmt::LetElse {
                 pat,
                 scrutinee,
+                guard,
                 else_block,
             } => {
                 let scrutinee_ty = self.infer(scrutinee, None);
@@ -927,6 +928,15 @@ impl Checker<'_> {
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+                // GL-04f（2027-01-02）：守卫可读模式绑定；类型必须 bool，false 走 else。
+                if let Some(guard) = guard {
+                    let bool_ty = self.types.bool();
+                    if let Some(got) = self.infer(guard, Some(bool_ty)) {
+                        if got != bool_ty {
+                            self.mismatch(got, bool_ty, guard.span, "`let ... else` 守卫");
                         }
                     }
                 }

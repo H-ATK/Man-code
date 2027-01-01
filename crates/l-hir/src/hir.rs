@@ -292,6 +292,8 @@ pub enum HirStmt {
     LetElse {
         pat: HirArmPat,
         scrutinee: HirExpr,
+        /// GL-04f（2027-01-02）：可选守卫；可读模式绑定，false 时执行 `else_block`。
+        guard: Option<HirExpr>,
         else_block: HirBlock,
     },
     Loop {

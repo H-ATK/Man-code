@@ -4,7 +4,8 @@
 //! 模式命中后守卫为 false 继续按顺序尝试后续分支（同值字面量/同变体/后续 `_`/兜底）；守卫类型必须 bool；
 //! 守卫 `_` 与守卫变体不算穷尽覆盖（穷尽性仍需无守卫分支）。需要析构的被匹配值（如含 String 的 enum）
 //! 或非 Copy 载荷绑定显式 `E-UNSUPPORTED`；`if let P = e if cond` / `while let P = e if cond` 同样支持
-//! （守卫 false 走 else / 退出循环）；`let ... else` 守卫后续。
+//! （守卫 false 走 else / 退出循环）；`let ... else` 守卫支持（2027-01-02，守卫可读模式绑定，
+//! false 走 else，运行期/常量同语义）。
 //! 运行期与常量求值（`const`/`const fn`）同语义（`eval_const_match`）。
 use std::path::PathBuf;
 use std::process::Command;
@@ -267,6 +268,77 @@ const _: () = assert(ifl(false) == 20i64)
 }
 
 #[test]
+fn let_else_guards_run_and_const() {
+    const SRC: &str = r#"
+enum E { A, B(i64) }
+
+fn pick(e: E, flag: bool) i64 {
+    let E::B(x) = e if x > 0i64 && flag else { return 7i64 }
+    return x
+}
+
+fn scalar(n: i64, flag: bool) i64 {
+    let 1i64 = n if flag else { return 9i64 }
+    return n
+}
+
+fn bind_in_guard(n: i64) i64 {
+    let mut sum = 0i64
+    loop {
+        let E::B(x) = E::B(n) if x > 0i64 else {
+            sum += 100i64
+            break
+        }
+        sum += x
+        break
+    }
+    return sum
+}
+
+const fn cfast(e: E, flag: bool) i64 {
+    let E::B(x) = e if x > 0i64 && flag else { return 7i64 }
+    return x
+}
+
+const fn cscalar(n: i64, flag: bool) i64 {
+    let 1i64 = n if flag else { return 9i64 }
+    return n
+}
+
+const CA: i64 = cfast(E::B(3i64), true)
+const CB: i64 = cfast(E::B(3i64), false)
+const CC: i64 = cfast(E::A, true)
+const CD: i64 = cscalar(1i64, true)
+const CE: i64 = cscalar(1i64, false)
+const _: () = assert(CA == 3i64)
+const _: () = assert(CB == 7i64)
+const _: () = assert(CC == 7i64)
+const _: () = assert(CD == 1i64)
+const _: () = assert(CE == 9i64)
+
+fn main() i64 {
+    if pick(E::B(5i64), true) != 5i64 { return 1i64 }
+    if pick(E::B(5i64), false) != 7i64 { return 2i64 }
+    if pick(E::B(-2i64), true) != 7i64 { return 3i64 }
+    if pick(E::A, true) != 7i64 { return 4i64 }
+    if scalar(1i64, true) != 1i64 { return 5i64 }
+    if scalar(1i64, false) != 9i64 { return 6i64 }
+    if scalar(2i64, true) != 9i64 { return 7i64 }
+    if bind_in_guard(4i64) != 4i64 { return 8i64 }
+    if bind_in_guard(-4i64) != 100i64 { return 9i64 }
+    if CA != 3i64 || CB != 7i64 || CC != 7i64 || CD != 1i64 || CE != 9i64 { return 10i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("letelse", SRC, false);
+    assert_eq!(
+        c,
+        Some(0),
+        "let ... else 守卫（运行期与 const fn，含绑定/守卫 false/模式不匹配）应 exit 0：{out}{err}"
+    );
+}
+
+#[test]
 fn guard_diagnostics_and_boundaries() {
     let cases: Vec<(&str, String, &str, &str)> = vec![
         (
@@ -292,6 +364,12 @@ fn guard_diagnostics_and_boundaries() {
             "enum E { A(String) }\nfn main() i64 { let e: E = E::A(string_from(\"x\"))\n return match &e { E::A(x) if true => string_len(x) as i64, _ => 0i64 } }\n".to_string(),
             "E-UNSUPPORTED",
             "带守卫的枚举 `match` 暂不支持绑定 owned/非 Copy 载荷",
+        ),
+        (
+            "let_else_non_bool_guard",
+            "fn main() i64 { let 1i64 = 1i64 if 1i64 else { return 0i64 }\n return 0i64 }\n".to_string(),
+            "E-TYPE-MISMATCH",
+            "`let ... else` 守卫",
         ),
     ];
     for (tag, text, code, needle) in cases {

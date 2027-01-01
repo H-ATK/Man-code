@@ -2504,11 +2504,13 @@ impl<'a> Mono<'a> {
             Stmt::LetElse {
                 pat,
                 init,
+                guard,
                 else_block,
                 span,
             } => Stmt::LetElse {
                 pat: self.rewrite_match_pat(pat, map),
                 init: self.rewrite_expr(init, map),
+                guard: guard.as_ref().map(|g| self.rewrite_expr(g, map)),
                 else_block: self.rewrite_block(else_block, map),
                 span: *span,
             },

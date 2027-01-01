@@ -2647,6 +2647,13 @@ impl<'a> Parser<'a> {
                         );
                     }
                     let init = self.parse_expr();
+                    // GL-04f（2027-01-02）：`let P = e if cond else { ... }`——可选守卫；
+                    // 守卫可读模式绑定，false 走 else（与 if let/while let 守卫同语义）。
+                    let guard = if self.eat(&TokenKind::If) {
+                        Some(self.parse_expr())
+                    } else {
+                        None
+                    };
                     self.skip_newlines();
                     if self.eat(&TokenKind::Else) {
                         self.skip_newlines();
@@ -2666,6 +2673,7 @@ impl<'a> Parser<'a> {
                     return Stmt::LetElse {
                         pat,
                         init,
+                        guard,
                         else_block,
                         span,
                     };

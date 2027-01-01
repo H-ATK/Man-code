@@ -2030,6 +2030,7 @@ fn eval_const_block_impl(
             HirStmt::LetElse {
                 pat,
                 scrutinee,
+                guard,
                 else_block,
             } => {
                 let Some(sty) = scrutinee.ty else {
@@ -2041,8 +2042,43 @@ fn eval_const_block_impl(
                 let sv = eval_const_expr(scrutinee, sty, types, consts, fns, ctx)?;
                 match const_pat_match(pat, &sv, types) {
                     Some(binds) => {
+                        let pushed_frame = if ctx.frames.is_empty() {
+                            ctx.frames.push(Vec::new());
+                            true
+                        } else {
+                            false
+                        };
+                        let saved = ctx.frames.last().map(|f| f.len()).unwrap_or(0);
                         if let Some(frame) = ctx.frames.last_mut() {
                             frame.extend(binds);
+                        }
+                        // GL-04f（2027-01-02）：常量里的 `let ... else` 守卫——模式命中后守卫为
+                        // false 走 else 块；守卫可读本语句绑定，失败路径不回落到后续语句。
+                        if let Some(guard) = guard {
+                            let Some(gty) = guard.ty else {
+                                if let Some(frame) = ctx.frames.last_mut() {
+                                    frame.truncate(saved);
+                                }
+                                if pushed_frame {
+                                    ctx.frames.pop();
+                                }
+                                return Err((
+                                    guard.span,
+                                    "常量 let ... else 守卫缺少类型".to_string(),
+                                ));
+                            };
+                            let gv = eval_const_expr(guard, gty, types, consts, fns, ctx)?;
+                            if !matches!(gv, GlobalInit::Bool(true)) {
+                                if let Some(frame) = ctx.frames.last_mut() {
+                                    frame.truncate(saved);
+                                }
+                                if pushed_frame {
+                                    ctx.frames.pop();
+                                }
+                                return eval_const_block(
+                                    else_block, ret_ty, fallback, types, consts, fns, ctx,
+                                );
+                            }
                         }
                     }
                     None => {
@@ -3712,10 +3748,14 @@ fn scan_arg_borrows_stmt(
         HirStmt::Break | HirStmt::Continue => true,
         HirStmt::LetElse {
             scrutinee,
+            guard,
             else_block,
             ..
         } => {
             scan_arg_borrows_expr(scrutinee, roots, muts)
+                && guard
+                    .as_ref()
+                    .is_none_or(|g| scan_arg_borrows_expr(g, roots, muts))
                 && scan_arg_borrows_block(else_block, roots, muts)
         }
         HirStmt::Error => false,
@@ -3896,9 +3936,16 @@ fn ps_stmt(st: &HirStmt, in_loop: bool, s: &mut PersistScan) -> bool {
         HirStmt::Break | HirStmt::Continue => true,
         HirStmt::LetElse {
             scrutinee,
+            guard,
             else_block,
             ..
-        } => ps_expr(scrutinee, None, in_loop, false, s) && ps_block(else_block, None, in_loop, s),
+        } => {
+            ps_expr(scrutinee, None, in_loop, false, s)
+                && guard
+                    .as_ref()
+                    .is_none_or(|g| ps_expr(g, None, in_loop, false, s))
+                && ps_block(else_block, None, in_loop, s)
+        }
         HirStmt::Error => false,
     }
 }
@@ -7186,8 +7233,9 @@ impl<'a> FnBuilder<'a> {
             HirStmt::LetElse {
                 pat,
                 scrutinee,
+                guard,
                 else_block,
-            } => self.lower_let_else(pat, scrutinee, else_block),
+            } => self.lower_let_else(pat, scrutinee, guard.as_ref(), else_block),
 
             HirStmt::If {
                 cond,
@@ -11852,6 +11900,7 @@ impl<'a> FnBuilder<'a> {
         &mut self,
         pat: &HirArmPat,
         scrutinee: &HirExpr,
+        guard: Option<&HirExpr>,
         else_block: &l_hir::HirBlock,
     ) {
         // `_` 模式（正常不会由 let-else parser 路径产生；兜底：求值丢弃后继续）。
@@ -11986,7 +12035,20 @@ impl<'a> FnBuilder<'a> {
                 });
             }
         }
-        self.terminate(Terminator::Goto { target: join });
+        // GL-04f（2027-01-02）：模式命中且绑定已建立后求值守卫；false 走 else（发散）。
+        if let Some(guard) = guard {
+            if let Some(g) = self.lower_operand(guard) {
+                self.terminate(Terminator::SwitchInt {
+                    discriminant: g,
+                    targets: vec![(1, join)],
+                    otherwise: else_bb,
+                });
+            } else {
+                self.terminate(Terminator::Goto { target: join });
+            }
+        } else {
+            self.terminate(Terminator::Goto { target: join });
+        }
         self.branch_bases.pop();
         self.switch_to(join);
     }
@@ -14623,10 +14685,14 @@ fn dynamic_shapes(f: &HirFn, types: &TypeTable) -> HashMap<u32, Vec<DynShape>> {
             HirStmt::Loop { body } => walk_block(body, cand, types, out),
             HirStmt::LetElse {
                 scrutinee,
+                guard,
                 else_block,
                 ..
             } => {
                 walk_expr(scrutinee, cand, types, out);
+                if let Some(guard) = guard {
+                    walk_expr(guard, cand, types, out);
+                }
                 walk_block(else_block, cand, types, out);
             }
             HirStmt::Return(e) => {
@@ -14866,10 +14932,14 @@ impl<'a> FlagScan<'a> {
             HirStmt::Loop { body } => self.scan_block(body, true),
             HirStmt::LetElse {
                 scrutinee,
+                guard,
                 else_block,
                 ..
             } => {
                 self.scan_value(scrutinee, cf);
+                if let Some(guard) = guard {
+                    self.scan_value(guard, cf);
+                }
                 self.scan_block(else_block, true);
             }
             HirStmt::Return(e) => {

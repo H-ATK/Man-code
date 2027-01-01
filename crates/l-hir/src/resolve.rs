@@ -409,9 +409,15 @@ fn walk_stmt_muts(
             }
         }
         ast::Stmt::LetElse {
-            init, else_block, ..
+            init,
+            guard,
+            else_block,
+            ..
         } => {
             walk_expr_muts(init, out, hints, mut_only);
+            if let Some(guard) = guard {
+                walk_expr_muts(guard, out, hints, mut_only);
+            }
             walk_block_muts(else_block, out, hints, mut_only);
         }
         ast::Stmt::While { cond, body, .. } => {
@@ -5133,15 +5139,19 @@ impl Resolver<'_> {
             Stmt::LetElse {
                 pat,
                 init,
+                guard,
                 else_block,
                 ..
             } => {
                 let scrutinee = self.resolve_expr(init);
                 let else_block = self.resolve_block(else_block);
                 let pat = self.resolve_arm_pat(pat);
+                // 守卫在模式绑定已声明后解析（可读绑定）；else 已在绑定前解析（看不到绑定）。
+                let guard = guard.as_ref().map(|g| self.resolve_expr(g));
                 HirStmt::LetElse {
                     pat,
                     scrutinee,
+                    guard,
                     else_block,
                 }
             }

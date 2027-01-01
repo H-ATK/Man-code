@@ -451,6 +451,9 @@ pub enum Stmt {
     LetElse {
         pat: MatchPat,
         init: Expr,
+        /// GL-04f（2027-01-02）：可选守卫 `let P = e if cond else { ... }`；守卫可读模式绑定，
+        /// 为 false 时执行 `else_block`（与 `if let`/`while let`/`match` 守卫同语义）。
+        guard: Option<Expr>,
         else_block: Block,
         span: Span,
     },
