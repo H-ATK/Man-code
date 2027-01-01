@@ -705,3 +705,144 @@ fn const_generic_defaults_diagnostics() {
         );
     }
 }
+
+/// GL-11a（2027-01-01）：const 泛型实参里的数组下标——`Buf<A[1]>`/`Buf<A[I]>`/嵌套 `NEST[1][0]`/
+/// 字段后标 `H.arr[1]`/`PS[1].x[0]`/别名 `U[2]`/表达式/比较转 usize/默认值 `Dflt`/泛型函数 `A[I]`。
+#[test]
+fn const_generic_array_index_args_run() {
+    const IDX_SRC: &str = r#"
+#[panic_handler]
+fn on_panic() ! { loop { } }
+struct Buf<const N: usize> { data: [u8; N] }
+struct Holder { arr: [usize; 2], k: usize }
+struct Point { x: [usize; 2], y: usize }
+const A: [usize; 3] = [2usize, 4usize, 6usize]
+const I: usize = 2usize
+const NEST: [[usize; 2]; 2] = [[1usize, 3usize], [5usize, 7usize]]
+const REP: [usize; 4] = [3usize; 4]
+const H: Holder = Holder([3usize, 6usize], 1usize)
+const P: Point = Point([2usize, 4usize], 9usize)
+const PS: [Point; 2] = [Point([1usize, 2usize], 0usize), Point([3usize, 4usize], 0usize)]
+const U: [usize; 3] = A
+struct Dflt<const N: usize = A[1]> { data: [u8; N] }
+fn zeros<const N: usize>() [u8; N] {
+    return [0u8; N]
+}
+fn take<const I: usize>() i64 {
+    let a: Buf<A[I]> = Buf::<A[I]>([0u8; A[I]])
+    return size_of::<Buf<A[I]>>() as i64 + a.data[0] as i64
+}
+fn main() i64 {
+    let a: Buf<A[1]> = Buf::<A[1]>([0u8; 4usize])
+    let b: Buf<A[I]> = Buf::<A[I]>([0u8; 6usize])
+    let c: Buf<NEST[1][0]> = Buf::<NEST[1][0]>([0u8; 5usize])
+    let d: Buf<REP[3]> = Buf::<REP[3]>([0u8; 3usize])
+    let e: Buf<H.arr[1]> = Buf::<H.arr[1]>([0u8; 6usize])
+    let f: Buf<P.x[0]> = Buf::<P.x[0]>([0u8; 2usize])
+    let g: Buf<U[2]> = Buf::<U[2]>([0u8; 6usize])
+    let h: Buf<PS[1].x[0]> = Buf::<PS[1].x[0]>([0u8; 3usize])
+    let i: Buf<A[I - 1] + A[0]> = Buf::<A[I - 1] + A[0]>([0u8; 6usize])
+    let j: Buf<A[(1 < 2) as usize]> = Buf::<A[(1 < 2) as usize]>([0u8; 4usize])
+    let k: Dflt = Dflt([0u8; 4usize])
+    let z: [u8; A[1]] = zeros::<A[1]>()
+    if size_of::<Buf<A[1]>>() != 4usize { return 1i64 }
+    if size_of::<Buf<A[I]>>() != 6usize { return 2i64 }
+    if size_of::<Buf<NEST[1][0]>>() != 5usize { return 3i64 }
+    if size_of::<Buf<REP[3]>>() != 3usize { return 4i64 }
+    if size_of::<Buf<H.arr[1]>>() != 6usize { return 5i64 }
+    if size_of::<Buf<P.x[0]>>() != 2usize { return 6i64 }
+    if size_of::<Buf<U[2]>>() != 6usize { return 7i64 }
+    if size_of::<Buf<PS[1].x[0]>>() != 3usize { return 8i64 }
+    if size_of::<Buf<A[I - 1] + A[0]>>() != 6usize { return 9i64 }
+    if size_of::<Buf<A[(1 < 2) as usize]>>() != 4usize { return 10i64 }
+    if size_of::<Dflt>() != 4usize { return 11i64 }
+    if take::<1>() != 4i64 { return 12i64 }
+    if a.data[3] != 0u8 || b.data[5] != 0u8 || c.data[4] != 0u8 || d.data[2] != 0u8 { return 13i64 }
+    if e.data[5] != 0u8 || f.data[1] != 0u8 || g.data[5] != 0u8 || h.data[2] != 0u8 { return 14i64 }
+    if i.data[5] != 0u8 || j.data[3] != 0u8 || k.data[3] != 0u8 || z[3] != 0u8 { return 15i64 }
+    return 0i64
+}
+"#;
+    let home = target_home("arrindex");
+    let src = source("arrindex", "constgen_arrindex.man", IDX_SRC);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(c, Some(0), "const 数组下标实参程序应 exit 0：{out}{err}");
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    for inst in ["Buf$k4", "Buf$k6", "Buf$k5", "Buf$k3", "Buf$k2", "Dflt$k4"] {
+        assert!(
+            mir.contains(inst),
+            "MIR 应含 {inst}（数组下标实参求值/去重）：\n{mir}"
+        );
+    }
+}
+
+/// GL-11a：const 泛型实参里的数组下标负例——越界/常量越界/bool/负下标/非数组/别名环/元素环/`const fn` 初值/未知下标/参数越界。
+#[test]
+fn const_generic_array_index_args_diagnostics() {
+    prepare("idxneg");
+    let home = target_home("idxneg");
+    const HEAD: &str = "struct Buf<const N: usize> { data: [u8; N] }\nconst A: [usize; 3] = [1usize, 2usize, 3usize]\n";
+    let cases: &[(&str, String, &str)] = &[
+        (
+            "idx_oob",
+            format!("{HEAD}fn main() i64 {{\n    let a: Buf<A[3]> = Buf::<A[3]>([0u8; 1usize])\n    return 0i64\n}}\n"),
+            "const 数组下标 3 越界（数组长度 3）",
+        ),
+        (
+            "idx_const_oob",
+            format!("{HEAD}const J: usize = 5usize\nfn main() i64 {{\n    let a: Buf<A[J]> = Buf::<A[J]>([0u8; 1usize])\n    return 0i64\n}}\n"),
+            "const 数组下标 5 越界（数组长度 3）",
+        ),
+        (
+            "idx_bool",
+            format!("{HEAD}fn main() i64 {{\n    let a: Buf<A[true]> = Buf::<A[true]>([0u8; 1usize])\n    return 0i64\n}}\n"),
+            "const 数组下标必须是整数常量（得到 bool）",
+        ),
+        (
+            "idx_neg",
+            format!("{HEAD}fn main() i64 {{\n    let a: Buf<A[-1]> = Buf::<A[-1]>([0u8; 1usize])\n    return 0i64\n}}\n"),
+            "const 表达式得到负数 `-1`",
+        ),
+        (
+            "idx_non_array",
+            format!("{HEAD}const X: usize = 4usize\nfn main() i64 {{\n    let a: Buf<X[0]> = Buf::<X[0]>([0u8; 1usize])\n    return 0i64\n}}\n"),
+            "const 数组下标的基必须是顶层 `const` 数组",
+        ),
+        (
+            "idx_alias_cycle",
+            "struct Buf<const N: usize> { data: [u8; N] }\nconst A: [usize; 2] = [1usize, 2usize]\nconst B: [usize; 2] = C\nconst C: [usize; 2] = B\nfn main() i64 {\n    let a: Buf<B[0]> = Buf::<B[0]>([0u8; 1usize])\n    return 0i64\n}\n".to_string(),
+            "常量表达式嵌套过深/存在循环引用",
+        ),
+        (
+            "idx_elem_cycle",
+            "struct Buf<const N: usize> { data: [u8; N] }\nconst A: [usize; 2] = [A[0], 2usize]\nfn main() i64 {\n    let a: Buf<A[0]> = Buf::<A[0]>([0u8; 1usize])\n    return 0i64\n}\n".to_string(),
+            "常量表达式嵌套过深/存在循环引用",
+        ),
+        (
+            "idx_constfn_init",
+            "struct Buf<const N: usize> { data: [u8; N] }\nfn make() [usize; 2] {\n    return [1usize, 2usize]\n}\nconst A: [usize; 2] = make()\nfn main() i64 {\n    let a: Buf<A[0]> = Buf::<A[0]>([0u8; 1usize])\n    return 0i64\n}\n".to_string(),
+            "const 数组下标的基必须是顶层 `const` 数组",
+        ),
+        (
+            "idx_unknown",
+            format!("{HEAD}fn main() i64 {{\n    let a: Buf<A[NOPE]> = Buf::<A[NOPE]>([0u8; 1usize])\n    return 0i64\n}}\n"),
+            "`NOPE` 不是 const 参数或顶层 `const` 名",
+        ),
+        (
+            "idx_param_oob",
+            format!("{HEAD}fn f<const I: usize>() i64 {{\n    let a: Buf<A[I]> = Buf::<A[I]>([0u8; 1usize])\n    return 0i64\n}}\nfn main() i64 {{\n    return f::<3>()\n}}\n"),
+            "const 数组下标 3 越界（数组长度 3）",
+        ),
+    ];
+    for (tag, text, needle) in cases {
+        let src = source("idxneg", &format!("{tag}.man"), text);
+        let (c, _, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{tag}] 应失败：{err}");
+        assert!(
+            err.contains("E-TYPE-MISMATCH") && err.contains(needle),
+            "[{tag}] 应报 E-TYPE-MISMATCH +「{needle}」：{err}"
+        );
+    }
+}

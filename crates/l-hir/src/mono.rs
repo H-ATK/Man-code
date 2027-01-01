@@ -397,6 +397,12 @@ impl<'a> Mono<'a> {
                 let elem = self.const_field_expr(base, name, bound, depth)?;
                 self.eval_const_expr(&elem, bound, depth + 1)
             }
+            // GL-11a（2027-01-01）：const 泛型实参里的数组下标 `A[1]`/`A[I]`/嵌套 `NEST[1][0]`/字段后标。
+            // 取元素初值后继续按常量表达式求值（结果仍须 integer/bool；顶层须 usize）。
+            Expr::Index { base, index, .. } => {
+                let elem = self.const_index_expr(base, index, bound, depth)?;
+                self.eval_const_expr(&elem, bound, depth + 1)
+            }
             Expr::Path(n, _) => {
                 if let Some(v) = bound.get(n) {
                     return Ok(ConstArgValue::Int(*v));
@@ -630,7 +636,51 @@ impl<'a> Mono<'a> {
         }
     }
 
-    /// GL-11a：把 const 实参里的聚合表达式解析成聚合初值 AST（解开 const 名/别名/括号/字段）。
+    /// GL-11a（2027-01-01）：const 实参里的数组下标 `A[1]`/`A[I]`/嵌套 `NEST[1][0]`/字段后标 `S.arr[1]`/别名。
+    /// 基解析为数组初值（`[a, b]`/`[v; N]`/别名/字段），下标求值为非负整数并检查越界；返回元素初值 AST。
+    fn const_index_expr(
+        &self,
+        base: &Expr,
+        index: &Expr,
+        bound: &HashMap<String, u64>,
+        depth: u8,
+    ) -> Result<Expr, String> {
+        if depth > 32 {
+            return Err("常量表达式嵌套过深/存在循环引用".to_string());
+        }
+        let init = self.const_aggregate_init(base, bound, depth + 1)?;
+        let idx = match self.eval_const_expr(index, bound, depth + 1)? {
+            ConstArgValue::Int(v) => v,
+            ConstArgValue::Bool(_) => {
+                return Err("const 数组下标必须是整数常量（得到 bool）".to_string())
+            }
+        };
+        match init {
+            Expr::ArrayLit { elems, .. } => {
+                let len = elems.len() as u64;
+                if idx >= len {
+                    return Err(format!("const 数组下标 {idx} 越界（数组长度 {len}）"));
+                }
+                Ok(elems[idx as usize].clone())
+            }
+            Expr::Repeat { value, count, .. } => {
+                let alen = self
+                    .eval_const_expr(&count, bound, depth + 1)?
+                    .as_int()
+                    .ok_or_else(|| "const 数组重复次数不是整数常量".to_string())?;
+                if idx >= alen {
+                    return Err(format!("const 数组下标 {idx} 越界（数组长度 {alen}）"));
+                }
+                Ok((*value).clone())
+            }
+            _ => Err(
+                "const 数组下标的基必须是顶层 `const` 数组（直接数组字面量 `[a, b]`/`[v; N]`/别名/字段）"
+                    .to_string(),
+            ),
+        }
+    }
+
+    /// GL-11a：把 const 实参里的聚合表达式解析成聚合初值 AST（解开 const 名/别名/括号/字段/下标）。
     fn const_aggregate_init(
         &self,
         e: &Expr,
@@ -644,7 +694,7 @@ impl<'a> Mono<'a> {
             Expr::Paren(inner) => self.const_aggregate_init(inner, bound, depth + 1),
             Expr::Path(n, _) => {
                 if bound.contains_key(n) || self.cur_consts.contains_key(n) {
-                    return Err(format!("`{n}` 是 const 参数（整数），不能取字段"));
+                    return Err(format!("`{n}` 是 const 参数（整数），不能取字段或下标"));
                 }
                 let Some(def) = self.const_defs.get(n) else {
                     return Err(format!("`{n}` 不是 const 参数或顶层 `const` 名"));
@@ -652,6 +702,8 @@ impl<'a> Mono<'a> {
                 self.const_aggregate_init(def, bound, depth + 1)
             }
             Expr::Field { base, name, .. } => self.const_field_expr(base, name, bound, depth + 1),
+            // GL-11a（2027-01-01）：数组下标也可作为聚合字段/下标链的一环（`S.arr[0]`/`NEST[1][0]`/`A[0].x`）。
+            Expr::Index { base, index, .. } => self.const_index_expr(base, index, bound, depth + 1),
             _ => Ok(e.clone()),
         }
     }
@@ -665,7 +717,7 @@ impl<'a> Mono<'a> {
         bound: &HashMap<String, u64>,
         span: Span,
     ) -> Option<u64> {
-        let help = "const 实参写整数、顶层 const 名、`N`、聚合字段 `T.1`/`S.x`（顶层 const 元组/结构体；可嵌套/别名）、`+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑（如 `(N > 2) as usize`、`(a && b) as usize`）、`as` 无符号整数转换表达式；不得用运行时值/类型";
+        let help = "const 实参写整数、顶层 const 名、`N`、聚合字段 `T.1`/`S.x`、数组下标 `A[1]`（顶层 const 元组/结构体/数组；可嵌套/别名/字段后标）、`+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑（如 `(N > 2) as usize`、`(a && b) as usize`）、`as` 无符号整数转换表达式；不得用运行时值/类型";
         match a {
             Type::Const(e) => {
                 match self.eval_const_expr(e, bound, 0) {

@@ -1453,41 +1453,56 @@ impl Parser {
             }
             TokenKind::Ident(n) => {
                 self.bump();
-                // GL-11a（2027-01-01）：const 表达式里的聚合字段访问 `T.1`/`S.x`/嵌套 `T.0.1`
-                // （`.N` 元组下标、`.name` 结构体字段；解析后由 mono 的 const 实参求值器解析）。
+                // GL-11a（2027-01-01）：const 表达式里的聚合字段/数组下标访问
+                // `T.1`/`S.x`/嵌套 `T.0.1`/`A[1]`/`S.arr[0]`/`A[0].x`/`NEST[1][0]`
+                // （解析后由 mono 的 const 实参求值器解析；下标表达式按 const 表达式解析）。
                 let mut base = Expr::Path(n, start);
-                while self.at(&TokenKind::Dot) {
-                    let dot = self.span();
-                    self.bump();
-                    let (fname, fspan) = match self.peek().clone() {
-                        TokenKind::Int {
-                            value,
-                            suffix: None,
-                        } => {
-                            let s = self.span();
-                            self.bump();
-                            (value.to_string(), s)
-                        }
-                        TokenKind::Ident(name) => {
-                            let s = self.span();
-                            self.bump();
-                            (name, s)
-                        }
-                        _ => {
-                            self.diags.push(Diagnostic::error(
-                                codes::EXPECTED_EXPR,
-                                dot,
-                                "`const` 字段访问需要字段名或元组下标（如 `T.1`/`S.x`）",
-                            ));
-                            break;
-                        }
-                    };
-                    let span = start.merge(fspan);
-                    base = Expr::Field {
-                        base: Box::new(base),
-                        name: fname,
-                        span,
-                    };
+                loop {
+                    if self.at(&TokenKind::Dot) {
+                        let dot = self.span();
+                        self.bump();
+                        let (fname, fspan) = match self.peek().clone() {
+                            TokenKind::Int {
+                                value,
+                                suffix: None,
+                            } => {
+                                let s = self.span();
+                                self.bump();
+                                (value.to_string(), s)
+                            }
+                            TokenKind::Ident(name) => {
+                                let s = self.span();
+                                self.bump();
+                                (name, s)
+                            }
+                            _ => {
+                                self.diags.push(Diagnostic::error(
+                                    codes::EXPECTED_EXPR,
+                                    dot,
+                                    "`const` 字段访问需要字段名或元组下标（如 `T.1`/`S.x`）",
+                                ));
+                                break;
+                            }
+                        };
+                        let span = start.merge(fspan);
+                        base = Expr::Field {
+                            base: Box::new(base),
+                            name: fname,
+                            span,
+                        };
+                    } else if self.at(&TokenKind::LBracket) {
+                        self.bump();
+                        let idx = self.parse_const_arg_expr();
+                        self.expect(&TokenKind::RBracket, "`]`");
+                        let span = start.merge(self.prev_span());
+                        base = Expr::Index {
+                            base: Box::new(base),
+                            index: Box::new(idx),
+                            span,
+                        };
+                    } else {
+                        break;
+                    }
                 }
                 base
             }
@@ -1497,7 +1512,7 @@ impl Parser {
                     codes::EXPECTED_EXPR,
                     start,
                     format!(
-                        "const 泛型实参需要常量表达式（整数 / bool / const 名 / `N` / 聚合字段 `T.1`·`S.x` / 算术 / 位运算 / `!` / 括号内比较/逻辑 / `as`），却看到{got}"
+                        "const 泛型实参需要常量表达式（整数 / bool / const 名 / `N` / 聚合字段 `T.1`·`S.x` / 数组下标 `A[1]` / 算术 / 位运算 / `!` / 括号内比较/逻辑 / `as`），却看到{got}"
                     ),
                 ));
                 Expr::Error(start)
@@ -1829,6 +1844,7 @@ impl Parser {
                 | TokenKind::Caret
                 | TokenKind::Shl
                 | TokenKind::Dot
+                | TokenKind::LBracket
                 | TokenKind::As => Type::Const(Box::new(self.parse_const_arg_expr())),
                 _ => self.parse_type(),
             },
