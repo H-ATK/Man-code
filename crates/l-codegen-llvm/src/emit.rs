@@ -1080,6 +1080,19 @@ pub fn emit_module_opts_debug(
     // 函数名表：调用点用 `FnId` 索引它（`Callee::Fn` 只带 id）
     let names: Vec<String> = mir.fns.iter().map(fn_symbol).collect();
 
+    // GL-11e（ISS-20270101-06）：**全局/静态变量 DWARF**——把调试元数据容器提前到全局发射之前：
+    // `@G` 需要挂 `!dbg !<DIGlobalVariableExpression>`，类型 DIE 由 `debug_type_id` 生成（不可表示的
+    // 类型不挂 !dbg、不发 DIE，旧行为）。`!0`（CU）/`!1`（DIFile）稍后在调试块定义（metadata 可前向引用）。
+    // 编号空间不变：500_000 起变量/类型；DIGlobalVariableExpression+var 各占一个 id。
+    let mut dbg_meta: Vec<String> = Vec::new();
+    let mut var_next: u32 = 500_000;
+    let mut ty_ids: std::collections::BTreeMap<(String, u64, &'static str), u32> =
+        std::collections::BTreeMap::new();
+    let mut ptr_ids: std::collections::BTreeMap<String, u32> = std::collections::BTreeMap::new();
+    let mut struct_ids: std::collections::BTreeMap<String, u32> = std::collections::BTreeMap::new();
+    // 已产生 DIGlobalVariableExpression 的 id 列表（顺序同 `mir.globals`；写进 CU 的 `globals:`）。
+    let mut global_dbg_exprs: Vec<u32> = Vec::new();
+
     // 全局数据（`static mut`）：名字**不 mangle**，符号要能查
     for g in &mir.globals {
         let lt = llvm_ty(types, g.ty);
@@ -1102,8 +1115,42 @@ pub fn emit_module_opts_debug(
             Some(s) => format!(", section \"{s}\""),
             None => String::new(),
         };
+        // GL-11e（ISS-20270101-06）：`-g` 下为全局/静态变量发 DWARF `DW_TAG_variable`（+ 类型 DIE），
+        // 并挂到 `@G` 的 `!dbg`（DIGlobalVariableExpression）；类型不可用 DWARF 表示时不挂（旧行为）。
+        // 全局变量没有 MIR span/声明行（MirGlobal 无 span，DebugSource 无全局行表）→ 不发 `line`；
+        // 作用域=编译单元 `!0`、文件=主文件 `!1`（稍后定义）。修 ISS-06：此前 `-g` 下 `static mut G`
+        // 只有 COFF 符号、无 DW_TAG_variable，DAP 无法显示 Globals。
+        let mut dbg_attach = String::new();
+        if debug.is_some() {
+            if let Some(ty_id) = debug_type_id(
+                types,
+                g.ty,
+                &mut dbg_meta,
+                &mut var_next,
+                &mut ty_ids,
+                &mut ptr_ids,
+                &mut struct_ids,
+                0,
+            ) {
+                let expr_id = var_next;
+                var_next += 1;
+                let var_id = var_next;
+                var_next += 1;
+                global_dbg_exprs.push(expr_id);
+                dbg_meta.push(format!(
+                    "!{expr_id} = !DIGlobalVariableExpression(var: !{var_id}, expr: !DIExpression())"
+                ));
+                dbg_meta.push(format!(
+                    "!{var_id} = distinct !DIGlobalVariable(name: \"{}\", linkageName: \"{}\", \
+                     scope: !0, file: !1, type: !{ty_id}, isLocal: false, isDefinition: true)",
+                    escape_meta(&g.name),
+                    escape_meta(&g.name)
+                ));
+                dbg_attach = format!(", !dbg !{expr_id}");
+            }
+        }
         out.push_str(&format!(
-            "@{0} = internal {kw} {lt} {init}{section}{align}\n",
+            "@{0} = internal {kw} {lt} {init}{section}{align}{dbg_attach}\n",
             g.name
         ));
     }
@@ -1342,8 +1389,9 @@ pub fn emit_module_opts_debug(
     // ---- 调试信息（`-g`）：CU / DIFile / module flags / 每函数 SP+Location ----
     //
     // 编号空间：0..9 给模块级，10 起给每个函数（sp, loc 各一）。
-    // 循环提示用的是 900000+，不冲突。
-    let mut dbg_meta: Vec<String> = Vec::new();
+    // 循环提示用的是 900000+，不冲突。`dbg_meta`/`var_next`/类型 id 表已在全局发射前初始化
+    // （GL-11e：全局/静态变量 DWARF DIE 与 `@G` 的 `!dbg` 需要）；
+    // 全局变量的 DIGlobalVariableExpression id 在 `global_dbg_exprs`。
     // 每个函数存 (DISubprogram id, 入口 DILocation id, 入口行)
     let mut dbg_locs: Vec<Option<(u32, u32, u32)>> = vec![None; mir.fns.len()];
     // 第 162 轮：每个函数的可显示变量 `(MIR 局部下标, DILocalVariable id)`
@@ -1397,13 +1445,6 @@ pub fn emit_module_opts_debug(
         // 第 162 轮（DAP 局部变量/参数）：标量参数 + 用户 `let` 局部变量进 DWARF。
         // MIR 局部名字：参数用源码名；`let` 用源码名；临时量是 `tmp`/`<for>`/`binding`/
         // `cap`/`_ret` 等，全部过滤。变量位置交由 LLVM 生成（-O0 下是 `DW_OP_fbreg`）。
-        let mut var_next: u32 = 500_000;
-        let mut ty_ids: std::collections::BTreeMap<(String, u64, &'static str), u32> =
-            std::collections::BTreeMap::new();
-        let mut ptr_ids: std::collections::BTreeMap<String, u32> =
-            std::collections::BTreeMap::new();
-        let mut struct_ids: std::collections::BTreeMap<String, u32> =
-            std::collections::BTreeMap::new();
         for (fi, f) in mir.fns.iter().enumerate() {
             if f.is_decl {
                 continue;
@@ -1467,8 +1508,10 @@ pub fn emit_module_opts_debug(
         let retained_field = if retained.is_empty() {
             String::new()
         } else {
-            // var_next 在变量循环后不再使用；直接复用它的值作为 retainedTypes 列表编号（不冲突）。
+            // 用 var_next 作为 retainedTypes 列表编号（不冲突；GL-11e 起后面还要给 globals 列表用，
+            // 这里递增一次避免两个列表同 id）。
             let rt_list = var_next;
+            var_next += 1;
             let refs = retained
                 .iter()
                 .map(|id| format!("!{id}"))
@@ -1477,9 +1520,23 @@ pub fn emit_module_opts_debug(
             dbg_meta.push(format!("!{rt_list} = !{{{refs}}}"));
             format!(", retainedTypes: !{rt_list}")
         };
+        // GL-11e（ISS-20270101-06）：DICompileUnit.globals 列出全局/静态变量的 DIGlobalVariableExpression；
+        // 与 `@G` 上的 `!dbg` 指向同一 expr id（LLVM 要求两层都可见才在 DWARF 里保留 DW_TAG_variable）。
+        let globals_field = if global_dbg_exprs.is_empty() {
+            String::new()
+        } else {
+            let gl_list = var_next;
+            let refs = global_dbg_exprs
+                .iter()
+                .map(|id| format!("!{id}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            dbg_meta.push(format!("!{gl_list} = !{{{refs}}}"));
+            format!(", globals: !{gl_list}")
+        };
         dbg_meta.push(format!(
             "!0 = distinct !DICompileUnit(language: DW_LANG_C99, file: !1, \
-             producer: \"lanc\", isOptimized: false, runtimeVersion: 0, emissionKind: FullDebug{retained_field})"
+             producer: \"lanc\", isOptimized: false, runtimeVersion: 0, emissionKind: FullDebug{retained_field}{globals_field})"
         ));
     }
 

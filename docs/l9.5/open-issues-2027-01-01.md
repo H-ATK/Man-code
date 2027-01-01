@@ -55,7 +55,7 @@
   - 是否阻塞当前切片：**否**（GL-11e 未关闭；需 Lead 裁定口径与排期，不新开 IR/P0、不 waiver）。
   - fixer 修复 commit/验证：不适用（需求缺口，非既有 bug；fixer 若接 CFI/平台项需 Lead 先定写域/验收口径，勿与 b29 WIP 抢写）。
 
-- **ISS-20270101-06**｜2027-01-01 / 来源：dap-debug GL-11e DAP 切片 3「完整变量」盘点（非 DAP 代码 bug；DWARF 变量覆盖缺口，需 codegen/MIR 写域）｜严重度 P2（调试信息质量；GL-11e/GAP-24 完整变量剩余；非 P0）｜状态 OPEN（交 Lead 排期/core-2 或 fixer）
+- **ISS-20270101-06**｜2027-01-01 / 来源：dap-debug GL-11e DAP 切片 3「完整变量」盘点（非 DAP 代码 bug；DWARF 变量覆盖缺口，需 codegen/MIR 写域）｜严重度 P2（调试信息质量；GL-11e/GAP-24 完整变量剩余；非 P0）｜状态 **OPEN（子项 2 static/全局 DWARF DIE 已由 dap-debug emit-only 修复；子项 1 Box/HashMap、子项 3 print 行、DAP Globals 显示仍待）**
   - 现象（DAP 只能显示 DWARF 发出的 DIE；以下变量当前 `-g` 产物**没有** DIE，DAP Locals/evaluate 看不到，非 DAP 可独立修）：
     1. **`Box<T>` / `HashMap<K,V>` 局部变量无 DWARF 变量/类型 DIE**：实测源 `let b: Box<i64> = box_new(42i64); let bv = *b; let mut m: HashMap<i64,i64> = hashmap_new(); hashmap_insert(m,7i64,70i64); let mv = hashmap_get(m,7i64); ...` → `llvm-dwarfdump --debug-info` 只有 `bv/mv/o/ov/r/rv/z`，**没有 `b`/`m`**（`emit.rs` 的 DWARF 变量发射只覆盖其支持类型）；DAP `variables ref=2` 不列 `b`/`m`、`evaluate b/m` 报「未知变量」（实测 probe4/probe b2）。
     2. **全局/静态变量无 DWARF DIE**：实测 `const C: i64 = 7i64; static mut G: i64 = 5i64` → `--debug-info` 只有 main 内 `y`，无 `G`；`llvm-readobj --symbols`/`llvm-nm` 有符号 `G`（@0x140075000 .data）。DAP 无 Globals 作用域/不能 evaluate 全局（`Box`/`HashMap` 之外，`static` 的 `#[no_mangle]`/可变访问语义也未在 DWARF 表达）。
@@ -67,6 +67,8 @@
   - 疑似文件/行：`crates/l-codegen-llvm/src/emit.rs`（DWARF 变量/类型 DIE 发射、runtime 调用 dbg 位置）；`crates/l-mir`/`l-types`（内建泛型类型信息）；DAP 侧后续 `crates/lanc/src/dap.rs`（Globals scope/parse 未做）。**勿与 core-2 当前 OQ-U-05 位域 WIP 抢写**。
   - 是否阻塞当前切片：**否**（GL-11e 完整变量剩余；非 DAP 单线可独立；不新开 P0/IR）。
   - fixer 修复 commit/验证：待定（需 Lead 排期；core-2 或 fixer 写域；修后可让 DAP 加 Globals/Box/HashMap 回归测试）。
+  - **2027-01-01 更新（dap-debug emit-only 切片；Lead 指派）**：**子项 2（全局/静态变量 DWARF DIE）已修 emit 侧**——`crates/l-codegen-llvm/src/emit.rs`：`-g` 下为 `mir.globals` 发 `DIGlobalVariableExpression`+`DIGlobalVariable`+类型 DIE，`@G` 挂 `!dbg`，`DICompileUnit.globals` 列出 expr；类型不可用 DWARF 表示时不挂（旧行为）；非 `-g` IR 不变。实测 `-g` 产物 `llvm-dwarfdump --debug-info` 出现 `G`/`COUNT`/`P` 三个 `DW_TAG_variable`（`DW_AT_location (DW_OP_addr …)`；`P` 类型 `Point` 结构体 DIE）；新测试 `crates/l-codegen-llvm/tests/global_debug_info.rs` 3 passed（IR 元数据 + `llvm-as` + `llc`/`llvm-dwarfdump` 端到端）；`cargo test -p l-codegen-llvm` 43 passed；`cargo test -p lanc --test dap` 111 passed。报告：`docs/l9.5/gl-11e-global-dwarf-dies-2027-01-01.md`。
+    - **仍未做/待后续**：① DAP 侧 Globals scope、`variables` ref、`evaluate` 全局名（`crates/lanc/src/dap.rs`，本切片写域外；需另行 DAP-only 切片，依赖本次 DWARF DIE 已就绪）；② 全局变量无 `DW_AT_decl_line`（`MirGlobal` 无 span、`DebugSource` 无全局行表；需 MIR/main.rs 补 span，本切片未改）；③ 子项 1 `Box<T>`/`HashMap<K,V>` 局部仍无 DWARF DIE（需 MIR/类型信息/emit 扩展；未做）；④ 子项 3 `print(...)` 行表归因未做（需 MIR/lowering dbg 位置；未做）。子项 2 的 DAP 端到端显示验收仍待 DAP 后续切片；ISS-06 不关闭。
 
 > 新条目格式：
 > - **ISS-YYYYMMDD-NN**｜发现时间 / 来源（b29 切片）｜严重度（P0/P1/P2/阻塞/非阻塞）｜状态（OPEN / FIXING / FIXED-待复核 / WONTFIX-用户决定）
