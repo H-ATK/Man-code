@@ -1476,7 +1476,12 @@ impl<'a> Mono<'a> {
                 .map(|f| ast::FieldDecl {
                     name: f.name.clone(),
                     ty: self.ty(&f.ty, map),
-                    bit_width: f.bit_width.clone(),
+                    // OQ-U-05：位宽表达式里的 const 泛型参数（`struct S<const N: usize> { f: u8 : N }`）
+                    // 与数组长度同源替换（`self.cur_consts`；`N + 1`/`8 - N` 等表达式递归替换）。
+                    bit_width: f
+                        .bit_width
+                        .clone()
+                        .map(|w| subst_const_expr(&w, &self.cur_consts)),
                     span: f.span,
                 })
                 .collect(),
@@ -1646,7 +1651,11 @@ impl<'a> Mono<'a> {
                     .map(|f| ast::FieldDecl {
                         name: f.name.clone(),
                         ty: self.ty(&f.ty, &map),
-                        bit_width: f.bit_width.clone(),
+                        // OQ-U-05：泛型 struct 实例化时替换位宽里的 const 泛型参数（与上同源）。
+                        bit_width: f
+                            .bit_width
+                            .clone()
+                            .map(|w| subst_const_expr(&w, &self.cur_consts)),
                         span: f.span,
                     })
                     .collect();

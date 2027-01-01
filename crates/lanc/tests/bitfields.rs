@@ -1,4 +1,4 @@
-//! OQ-U-05 位域（GL-11a）：S2 布局 + S3/S4 读写/构造语义切片。
+//! OQ-U-05 位域（GL-11a）：S2 布局 + S3/S4 读写/构造 + S5 泛型/packed/align/边界 测试。
 //!
 //! 已落：
 //! - S2：`field: u8 : N` 存储单元布局（同基类型连续 LSB 打包/剩余位不足开新单元/普通字段分隔/
@@ -6,9 +6,12 @@
 //! - S3/S4：字段读（`(U >> off) & mask`）、写（RMW 保兄弟位域 + 截断）、构造打包、方法内
 //!   `self.f`（`&self`/`&mut self`）、嵌套/数组/引用/`Box`/模式、`&s.f`/`&mut s.f` 显式拒绝、
 //!   借用冲突可见（不把位域当可独立借用字段）、未初始化 RMW 拒绝。
+//! - S5：泛型 struct 位域（含 const 泛型参数作位宽 `N`/`8 - N` 与泛型 impl 方法）、`#[repr(packed)]`、
+//!   `#[repr(align(N))]`、u64 宽位域、`Volatile`/`Mmio`/`Cap<Mmio>` 含位域 T 显式拒绝。
 //!
-//! 仍未做（显式拒绝或见计划 S5/S6）：泛型/packed/MMIO 边界测试与规范回填；`const`/`static` 初始化
-//! 中位域结构体构造 **v1 显式 `E-UNSUPPORTED`**；`Volatile<T>`/`Mmio<T>` 含位域 T 显式拒绝。
+//! 仍未做（v1 显式拒绝；见计划 S5/S6）：`const`/`static`/`const fn` 中位域结构体构造与读取
+//! **显式 `E-UNSUPPORTED`**；`Volatile<T>`/`Mmio<T>`/`Cap<Mmio<T>>` 含位域 T 显式拒绝；
+//! volatile/MMIO 位域 RMW、C 位域布局交叉验证、真实 MMIO 驱动回归未做。GAP-28/GL-11a 仍开（不写收口）。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -721,6 +724,56 @@ fn bitfield_volatile_mmio_boundaries_are_explicit() {
         c,
         Some(0),
         "位域+普通 volatile/mmio 字段的整字读写应正常：{err}"
+    );
+}
+
+/// S5 正例：const 泛型参数作位宽（`struct Flags<const N: usize> { a: u8 : N, b: u8 : 8 - N }`）——
+/// mono 实例化时替换位宽表达式里的 const 参数（与数组长度同源）；不同实例按各自宽度布局。
+#[test]
+fn bitfield_const_generic_widths() {
+    prepare("cg");
+    let home = target_home("cg");
+    let text = prog(
+        &[r#"struct Flags<const N: usize> {
+    a: u8 : N,
+    b: u8 : 8 - N,
+    tail: u16 : N + 5,
+}"#],
+        r#"    // Flags<3>：a=3b + b=5b 同 u8 单元 @0；tail=8b u16 单元 @2 → size 4
+    if size_of::<Flags<3>>() != 4usize { return 1i64 }
+    let mut f: Flags<3> = Flags::<3>(5u8, 2u8, 200u16)
+    if f.a != 5u8 { return 2i64 }
+    if f.b != 2u8 { return 3i64 }
+    if f.tail != 200u16 { return 4i64 }
+    f.a = 1u8
+    if f.a != 1u8 { return 5i64 }
+    if f.b != 2u8 { return 6i64 }
+    if f.tail != 200u16 { return 7i64 }
+    // Flags<5>：a=5b + b=3b 同 u8 单元 @0；tail=10b u16 单元 @2
+    let g: Flags<5> = Flags::<5>(20u8, 3u8, 500u16)
+    if g.a != 20u8 { return 8i64 }
+    if g.b != 3u8 { return 9i64 }
+    if g.tail != 500u16 { return 10i64 }
+    return 0i64"#,
+    );
+    let src = source("cg", "bitfield_const_generic.man", &text);
+    let (c, _, err) = run_env(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "const 泛型位宽实例应全过：{err}");
+
+    // 负例：实例宽度越界（N=9 → u8 容器 8 位）在 resolve 报位宽范围错。
+    let bad = prog(
+        &[r#"struct Bad<const N: usize> {
+    f: u8 : N,
+}"#],
+        r#"    let b: Bad<9> = Bad::<9>(1u8)
+    return 0i64"#,
+    );
+    let src = source("cg", "bitfield_const_generic_bad.man", &bad);
+    let (c, _, err) = run_env(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "const 泛型实例位宽越界应被拒：{err}");
+    assert!(
+        err.contains("位域") && err.contains("宽度") && err.contains("1..=8"),
+        "诊断应说明位宽范围：{err}"
     );
 }
 
