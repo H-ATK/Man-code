@@ -75,7 +75,7 @@
 
 > 用户 2026-12-14 澄清（**D92 校准**）：四产品**全部开放源码（MITNC-1.0 / source-available；除 Anthropic 外 MIT 风格，不是 OSI 开源）**、不圈钱、不做封闭生态；护城河来自 Man 语言根基 + 垂直整合 + 源码可自持，不来自许可/账号/遥测锁定。
 
-- [ ] **COMMON-01-1 许可证（MITNC-1.0 / source-available）**：语言/编辑器/应用 UI/系统 UI/嵌入式 UI/Pure 等仓库都有 LICENSE（**D92：MITNC-1.0**；10 仓 LICENSE 已一致；发布前最终确认）；源码可构建、可分支。
+- [ ] **COMMON-01-1 许可证（MITNC-1.0 / source-available；D505 Pure 例外计划）**：语言/编辑器/应用 UI/系统 UI/嵌入式 UI/Pure 等仓库**当前 LICENSE 均为 MITNC-1.0**（D92；10/10 一致，哈希见 `docs/l9.5/common-01-evidence-2027-01-01.md`）；**Pure 恢复时按 D505 改为源码公开但禁商用（计划 PolyForm Noncommercial 1.0.0 + 反 Anthropic/Claude；恢复前定稿；当前不改）**；Man-App 暂搁置/MITNC；发布前最终确认；源码可构建、可分支。
 - [ ] **COMMON-01-2 不圈钱/不锁定**：无收费墙、无应用商店抽成、无强制账号、无遥测、无广告/捆绑；不靠用户数据变现。
 - [ ] **COMMON-01-3 可自持/可复现**：离线可用（除显式更新检查）、构建可复现、发布物有 SHA256/SBOM（按 D48 签名策略如实标注）。
 - [ ] **COMMON-01-4 实际使用**：至少有"市场用户按文档可复现/可用"的证据链（内部 dogfood 不是发射前置）；不以 Demo/跑分替代。

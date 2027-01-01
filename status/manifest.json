@@ -1,10 +1,10 @@
 {
-  "updated_at": "2027-01-01T14:18:19+08:00",
-  "stage": "D516/D517（2027-01-01）：b29 退役→core-2 接 OQ-U-05 位域 S2–S6；并行 manual-writer(GL-05 B5)/dap-debug(DAP 切片3)/std-host(停等接入)/fixer(完成/按需)；共享 git index 混提交事故已记录；清单优先/无中期全量门/性能/探针；Gate-L NOT_PASSED；1.0 未完成；不称 clean。",
+  "updated_at": "2027-01-01T14:28:34+08:00",
+  "stage": "D514–D517 清单优先 + 并行（2027-01-01）：core-2 位域 S2 已推/S3-S4 WIP；dap-debug 切片3 已推 + ISS-06 emit-only；manual-writer GL-05 B5 + COMMON-01 B6 完成；std-host 停等接入；fixer ISS-01/03 FIXED；COMMON-01/GL-05/GL-08/GL-11e 未关；Gate-L NOT_PASSED；不称 clean。",
   "tests": 2917,
-  "commit": "latest code 97c272771（dap 切片2）；b29 S1 516ed13f8；D516/D517 文档见 git log",
+  "commit": "latest code 93f67a816（dap 切片3）/ d26385267（位域 S2）；manual B6 51ae12fad；docs D516/D517 见 git log",
   "miscompile_probes": 991,
-  "state": "▶ D516/D517 清单优先并行（B39 停于 R10/40）；core-2 接 OQ-U-05 位域 S2–S6（S1 516ed13f8 4/4）；b29 已交 GL-04b v1/OQ-U-06 v1（不收口）退役；manual-writer B5、dap-debug 切片3、std-host 停等 ISS-02、fixer ISS-01/03 FIXED；不称 clean",
+  "state": "▶ 并行清单优先（B39 停于 R10/40）；core-2 位域 S2 `d26385267`（S3/S4 WIP）；b29 已交 GL-04b v1/OQ-U-06 v1/OQ-U-05 S1 退役；dap-debug 93f67a816；manual-writer GL-05 B5 + COMMON-01 B6；std-host 停等 ISS-02；COMMON-01-4 外部用户 ⬜；不称 clean",
   "evidence_counts": "B39-R10 aligned; totals 131/2921/6/2915/2917 (131 bins); snapshot docs/l9.5/evidence-counts.json",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
@@ -197,12 +197,12 @@
     "gate_status": "Gate-L NOT_PASSED; 1.0 incomplete; no clean/OSI claim; D91 full gate/complete conformance/independent review restored at final verification only"
   },
   "team": {
-    "core-2": "running: OQ-U-05 bitfields S2-S6 (new compiler core writer)",
-    "b29-takeover": "inactive: retired after GL-04b v1 + OQ-U-06 v1 + OQ-U-05 S1 (clean handoff)",
-    "manual-writer": "running: GL-05 B5 docs (bounded)",
-    "dap-debug": "running: GL-11e DAP slice3 DAP-only",
-    "std-host": "inactive: slices 1-4 complete (std/ 55/55); waiting ISS-20270101-02 core integration",
+    "core-2": "running: OQ-U-05 bitfields S3/S4 (S2 d26385267 pushed)",
+    "dap-debug": "running: ISS-06 emit-only DWARF slice (slice3 93f67a816 pushed); ISS-05/06 OPEN",
+    "manual-writer": "inactive: GL-05 B5 + COMMON-01 B6 done; awaits core-2 S3/S4 for doc sync",
+    "std-host": "inactive: std runtime slices 1-4 complete (55/55); waits ISS-02 integration",
     "fixer": "inactive: ISS-01/ISS-03 FIXED; on demand",
+    "b29-takeover": "inactive: retired after GL-04b v1 + OQ-U-06 v1 + OQ-U-05 S1",
     "lead": "running"
   },
   "core_writer": "core-2 (b29 retired at 2027-01-01 14:16; sole compiler core writer)",
@@ -220,10 +220,21 @@
     "affected": "core-2, dap-debug, manual-writer notified; all future lanes same"
   },
   "open_issues": {
-    "ISS-20270101-01": "FIXED (fixer add72c116; Lead verified 5/5)",
-    "ISS-20270101-02": "OPEN (std-host runtime 55/55; core integration pending after GL-04b/core-2 stable)",
-    "ISS-20270101-03": "FIXED (fixer 3376fbaae; Lead verified panic_debug_loc 1/1)",
+    "ISS-20270101-01": "FIXED (add72c116; Lead verified 5/5)",
+    "ISS-20270101-02": "OPEN (std runtime 55/55; core integration pending)",
+    "ISS-20270101-03": "FIXED (3376fbaae; Lead verified panic_debug_loc 1/1)",
     "ISS-20270101-04": "OPEN (Once/SpinLock source-only BI WARN P2; Lead/GL-07 classification)",
-    "ISS-20270101-05": "OPEN (GL-11e remaining CFI/cross-platform/bare-metal/panic payload; Lead scheduling)"
+    "ISS-20270101-05": "OPEN (GL-11e remaining CFI/cross-platform/bare-metal/panic payload)",
+    "ISS-20270101-06": "OPEN (GL-11e DWARF full variables: Box/HashMap/globals/print line; dap-debug emit-only slice in progress)"
+  },
+  "common01": {
+    "evidence": "docs/l9.5/common-01-evidence-2027-01-01.md (B6, commit 51ae12fad)",
+    "item1_license": "10/10 repos LICENSE identical MITNC-1.0 (5165 B, SHA256 9d9ca130...); Pure exception planned per D505 (current LICENSE unchanged); Gate COMMON-01-1 wording aligned by Lead",
+    "item2_no_monetization": "source scan crates/ and std/ no telemetry/account/paywall; runtime packet capture not done; not proven runtime",
+    "item3_repro": "historical ELF repro + SHA256 3/3 local match + SBOM/airgap partial; Ubuntu strict air-gap, Debian 12, Windows bundle, arm64, full rerun pending final verification; D398",
+    "item4_real_use": "NOT MET (no external users/market evidence; internal dogfood not counted); needs user arrangement",
+    "item5_honest_status": "entry docs honest; old pointer/community files missing; external audit pending",
+    "status": "NOT CLOSED; all 5 items unsigned; COMMON-01-4 unmet; no clean/release",
+    "pending_user": "external trial/feedback, external audit, runtime no-telemetry observation/final verification, D398"
   }
 }
