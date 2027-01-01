@@ -54,7 +54,9 @@ foreach ($r in ($rows | Sort-Object Code)) {
 $section = $sb.ToString()
 
 $start = "### 3.0 全量生成清单"
-$end = "### 3.1 词法（7）"
+$endCandidates = @("### 3.1 词法（7）", "## 4. 未注册 / 未发出的码（缺口登记）", "## 4. ")
+$end = $endCandidates | Where-Object { $doc.Contains($_) } | Select-Object -First 1
+if (-not $end) { Write-Error "cannot find section end"; exit 2 }
 $startIdx = $doc.IndexOf($start)
 if ($startIdx -ge 0) {
     $endIdx = $doc.IndexOf($end, $startIdx)

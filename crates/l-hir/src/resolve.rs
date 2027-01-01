@@ -400,6 +400,7 @@ fn walk_expr_muts(
         | ast::Expr::Str(..)
         | ast::Expr::Bool(..)
         | ast::Expr::Path(..)
+        | ast::Expr::GenericPath { .. }
         | ast::Expr::Layout { .. }
         | ast::Expr::FormatStr { .. }
         | ast::Expr::Variant { .. }
@@ -2792,7 +2793,11 @@ impl Resolver<'_> {
                     format!(
                         "用户自定义泛型 `{}<{}>` 还没实现",
                         s.name,
-                        s.type_params.join(", ")
+                        s.type_params
+                            .iter()
+                            .map(|p| p.name.clone())
+                            .collect::<Vec<_>>()
+                            .join(", ")
                     ),
                 )
                 .with_help("L8c 先只做内建 `Result<T,E>`/`Option<T>`；自定义泛型后续再加"),
@@ -2843,7 +2848,11 @@ impl Resolver<'_> {
                     format!(
                         "用户自定义泛型 `{}<{}>` 还没实现",
                         e.name,
-                        e.type_params.join(", ")
+                        e.type_params
+                            .iter()
+                            .map(|p| p.name.clone())
+                            .collect::<Vec<_>>()
+                            .join(", ")
                     ),
                 )
                 .with_help("L8c 先只做内建 `Result<T,E>`/`Option<T>`；自定义泛型后续再加"),
@@ -3427,6 +3436,21 @@ impl Resolver<'_> {
             ast::Expr::Bool(b, _) => HirExprKind::Bool(*b),
 
             ast::Expr::Path(name, name_span) => self.resolve_path(name, *name_span),
+
+            // GL-04b：显式泛型实参必须在 mono 前置 pass 被实例化改写；走到 resolve 说明缺失/未处理。
+            ast::Expr::GenericPath {
+                name, rest, span, ..
+            } => {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        *span,
+                        format!("泛型路径 `{name}::<...>` 未实例化（{}）", rest.join("::")),
+                    )
+                    .with_help("GL-04b：泛型调用/构造请用显式 turbofish（`f::<T>(...)`/`Enum::<T>::Variant`）；若仍报错请报 Lead/登记 open-issues"),
+                );
+                HirExprKind::Error
+            }
 
             // GL-11a 主线 R8（2026-12-19）：布局内建（BI-12/13/14）——目标类型在这里定型。
             ast::Expr::Layout {

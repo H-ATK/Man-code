@@ -244,6 +244,9 @@ pub mod codes {
     /// 引用/裸指针/`Box` 解引用不拥有该值；搬走/释放会让所有者与接收方重复析构（Rust E0507 语义；旧代码 `--run` 实测 exit 116）。
     pub const MOVE_OUT_OF_REF: &str = "E-MOVE-OUT-OF-REF";
 
+    /// GL-04b：单态化预算超限（每 crate 实例数/单泛型实例数/IR 体量；06 §3.4.3、D26）。
+    pub const MONO_BUDGET: &str = "E-MONO-BUDGET";
+
     /// 已实现的全部码（契约测试用）。
     pub const ALL: &[&str] = &[
         UNEXPECTED_CHAR,
@@ -300,6 +303,7 @@ pub mod codes {
         USE_AFTER_MOVE,
         DOUBLE_DROP,
         MOVE_OUT_OF_REF,
+        MONO_BUDGET,
         ATTR_UNKNOWN,
         ATTR_VALUE,
         UNSAFE_REQUIRED,

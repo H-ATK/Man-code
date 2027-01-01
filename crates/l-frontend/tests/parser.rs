@@ -304,7 +304,10 @@ fn struct_type_params_are_recorded_in_ast() {
     let Item::Struct(s) = &program_items(&p)[0] else {
         panic!("expected struct");
     };
-    assert_eq!(s.type_params, vec!["T".to_string()]);
+    // GL-04b：TypeParam { name, bounds, span }；无约束 `<T>` → bounds 空
+    assert_eq!(s.type_params.len(), 1);
+    assert_eq!(s.type_params[0].name, "T");
+    assert!(s.type_params[0].bounds.is_empty());
 }
 
 #[test]

@@ -11,6 +11,7 @@
 
 pub mod check;
 pub mod hir;
+pub mod mono;
 pub mod resolve;
 
 pub use check::{check, display_type};

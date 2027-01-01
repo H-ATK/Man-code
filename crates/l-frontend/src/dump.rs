@@ -356,6 +356,20 @@ pub fn expr(e: &Expr) -> String {
         Expr::Str(s, _) => format!("\"{s}\""),
         Expr::Bool(b, _) => b.to_string(),
         Expr::Path(name, _) => name.clone(),
+        Expr::GenericPath {
+            name,
+            type_args,
+            rest,
+            ..
+        } => {
+            let args: Vec<String> = type_args.iter().map(ty).collect();
+            let mut out = format!("{name}::<{}>", args.join(", "));
+            for seg in rest {
+                out.push_str("::");
+                out.push_str(seg);
+            }
+            out
+        }
         Expr::Layout {
             kind,
             ty: target,

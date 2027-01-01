@@ -1,0 +1,899 @@
+//! GL-04b（用户泛型）：**AST 级单态化前置 pass**。
+//!
+//! 位置：`parse → mono（本模块）→ resolve_with_libs → check → lower → emit`。
+//! 做法：在 resolve 之前把泛型函数/类型/impl 的模板按**显式实参**（turbofish
+//! `f::<T>(...)`/`Name::<T>(...)`/`Enum::<T>::Variant`）实例化成具体 AST 声明，
+//! 实参替换后走既有 resolve/check/MIR/codegen，不改 `TyData`/MIR 指令/codegen 主结构。
+//!
+//! v1 约束（S1 切片）：
+//! - 泛型函数（`fn f<T>(x: T) T`）+ 显式 turbofish 调用；去重、预算 `E-MONO-BUDGET`、mangling `l.<f>$<args>`。
+//! - 泛型 struct/enum/impl/trait 在 S2/S3/S4 切片实现；本切片遇到时给明确 `E-UNSUPPORTED`（struct/enum 留给 resolve 既有拒绝）。
+//! - 约束 `T: Copy/Send/Sync` 在 S5 切片实现；本切片遇到 `bounds` 非空给明确 `E-UNSUPPORTED`（不静默忽略）。
+
+use std::collections::{HashMap, HashSet, VecDeque};
+
+use l_frontend::ast::{
+    self, Block, Expr, FnDecl, ImplDecl, Item, MatchArm, MatchPat, Pat, Stmt, StructDecl,
+    TraitDecl, Type,
+};
+use l_frontend::{codes, Diagnostic, Span};
+
+/// 06 §3.4.3 / D26 建议默认：每 crate 单态化实例数上限。
+pub const DEFAULT_MAX_INSTANCES: u32 = 4096;
+/// 06 §3.4.3 / D26 建议默认：单个泛型声明的实例数上限。
+pub const DEFAULT_MAX_PER_GENERIC: u32 = 256;
+
+pub struct MonoResult {
+    pub program: ast::Program,
+    pub diags: Vec<Diagnostic>,
+}
+
+fn env_u32(key: &str, default: u32) -> u32 {
+    std::env::var(key)
+        .ok()
+        .and_then(|v| v.trim().parse::<u32>().ok())
+        .filter(|v| *v > 0)
+        .unwrap_or(default)
+}
+
+/// 泛型实例的 mangling 后缀（D31：实参后缀 + 转义；`$` 不是 Man 标识符字符）。
+fn escape_ident(name: &str) -> String {
+    let mut out = String::new();
+    for ch in name.chars() {
+        if ch.is_ascii_alphanumeric() || ch == '_' {
+            out.push(ch);
+        } else {
+            out.push_str(&format!("_u{:x}_", ch as u32));
+        }
+    }
+    out
+}
+
+fn expr_key(e: &Expr) -> String {
+    match e {
+        Expr::Int { value, suffix, .. } => match suffix {
+            Some(s) => format!("{value}{s}"),
+            None => value.to_string(),
+        },
+        Expr::Bool(b, _) => b.to_string(),
+        Expr::Char(c, _) => format!("c{}", *c as u32),
+        Expr::Path(n, _) => format!("p{}", escape_ident(n)),
+        other => {
+            // 非字面量常量表达式：稳定 FNV-1a over Debug 文本（只用于 mangling 区分）。
+            let text = format!("{other:?}");
+            let mut h: u64 = 0xcbf29ce484222325;
+            for b in text.as_bytes() {
+                h ^= *b as u64;
+                h = h.wrapping_mul(0x100000001b3);
+            }
+            format!("x{h:016x}")
+        }
+    }
+}
+
+/// AST 类型 → mangling 片段（与单态化键同源；结构相同 → 串相同）。
+pub fn mangle_type(t: &Type) -> String {
+    match t {
+        Type::Never => "never".to_string(),
+        Type::Scalar(s) => s.as_str().to_string(),
+        Type::Ref { mutable, inner } => {
+            format!(
+                "{}${}",
+                if *mutable { "R" } else { "r" },
+                mangle_type(inner)
+            )
+        }
+        Type::Ptr { mutable, inner } => {
+            format!(
+                "{}${}",
+                if *mutable { "P" } else { "p" },
+                mangle_type(inner)
+            )
+        }
+        Type::Named(n) => escape_ident(n),
+        Type::Cap(inner) => format!("cap${}", mangle_type(inner)),
+        Type::Array { elem, len } => format!("a${}${}", expr_key(len), mangle_type(elem)),
+        Type::Slice { elem } => format!("s${}", mangle_type(elem)),
+        Type::Atomic { bits } => format!("at{bits}"),
+        Type::Str => "str".to_string(),
+        Type::String => "String".to_string(),
+        Type::Fn { params, ret } => format!(
+            "fn${}${}",
+            params.iter().map(mangle_type).collect::<Vec<_>>().join("$"),
+            mangle_type(ret)
+        ),
+        Type::Generic { name, args } => format!(
+            "g${}${}",
+            escape_ident(name),
+            args.iter().map(mangle_type).collect::<Vec<_>>().join("$")
+        ),
+        Type::Dyn { trait_name } => format!("dyn${}", escape_ident(trait_name)),
+        Type::DynFn { params, ret } => format!(
+            "dfn${}${}",
+            params.iter().map(mangle_type).collect::<Vec<_>>().join("$"),
+            mangle_type(ret)
+        ),
+        Type::Tuple(items) => {
+            if items.is_empty() {
+                "t".to_string()
+            } else {
+                format!(
+                    "t${}",
+                    items.iter().map(mangle_type).collect::<Vec<_>>().join("$")
+                )
+            }
+        }
+        Type::Error => "err".to_string(),
+    }
+}
+
+fn subst_type(t: &Type, map: &HashMap<String, Type>) -> Type {
+    match t {
+        Type::Named(n) => map.get(n).cloned().unwrap_or_else(|| t.clone()),
+        Type::Ref { mutable, inner } => Type::Ref {
+            mutable: *mutable,
+            inner: Box::new(subst_type(inner, map)),
+        },
+        Type::Ptr { mutable, inner } => Type::Ptr {
+            mutable: *mutable,
+            inner: Box::new(subst_type(inner, map)),
+        },
+        Type::Cap(inner) => Type::Cap(Box::new(subst_type(inner, map))),
+        Type::Array { elem, len } => Type::Array {
+            elem: Box::new(subst_type(elem, map)),
+            len: len.clone(),
+        },
+        Type::Slice { elem } => Type::Slice {
+            elem: Box::new(subst_type(elem, map)),
+        },
+        Type::Fn { params, ret } => Type::Fn {
+            params: params.iter().map(|p| subst_type(p, map)).collect(),
+            ret: Box::new(subst_type(ret, map)),
+        },
+        Type::Generic { name, args } => Type::Generic {
+            name: name.clone(),
+            args: args.iter().map(|a| subst_type(a, map)).collect(),
+        },
+        Type::DynFn { params, ret } => Type::DynFn {
+            params: params.iter().map(|p| subst_type(p, map)).collect(),
+            ret: Box::new(subst_type(ret, map)),
+        },
+        Type::Tuple(items) => Type::Tuple(items.iter().map(|i| subst_type(i, map)).collect()),
+        // 其余（Never/Scalar/Atomic/Str/String/Dyn/Error）无类型参数
+        other => other.clone(),
+    }
+}
+
+struct Mono<'a> {
+    generics: HashMap<String, &'a FnDecl>,
+    generic_structs: HashSet<String>,
+    generic_enums: HashSet<String>,
+    diags: Vec<Diagnostic>,
+    /// (base fn, 实参 mangling 串) → 实例函数名
+    dedup: HashMap<(String, String), String>,
+    queue: VecDeque<(String, String, Vec<Type>, Span)>,
+    generated: Vec<Item>,
+    per_generic: HashMap<String, u32>,
+    total: u32,
+    max_total: u32,
+    max_per_generic: u32,
+    budget_reported: bool,
+}
+
+impl<'a> Mono<'a> {
+    fn new(program: &'a ast::Program, max_total: u32, max_per_generic: u32) -> Self {
+        let mut generics = HashMap::new();
+        let mut generic_structs = HashSet::new();
+        let mut generic_enums = HashSet::new();
+        for item in &program.items {
+            match item {
+                Item::Fn(f) if !f.type_params.is_empty() => {
+                    generics.insert(f.name.clone(), f);
+                }
+                Item::Struct(s) if !s.type_params.is_empty() => {
+                    generic_structs.insert(s.name.clone());
+                }
+                Item::Enum(e) if !e.type_params.is_empty() => {
+                    generic_enums.insert(e.name.clone());
+                }
+                _ => {}
+            }
+        }
+        Mono {
+            generics,
+            generic_structs,
+            generic_enums,
+            diags: Vec::new(),
+            dedup: HashMap::new(),
+            queue: VecDeque::new(),
+            generated: Vec::new(),
+            per_generic: HashMap::new(),
+            total: 0,
+            max_total,
+            max_per_generic,
+            budget_reported: false,
+        }
+    }
+
+    fn err(&mut self, code: &'static str, span: Span, msg: String, help: &str) {
+        self.diags
+            .push(Diagnostic::error(code, span, msg).with_help(help.to_string()));
+    }
+
+    /// 记一次实例化请求：去重 → 预算 → 入队；返回实例名（预算/arity 失败返回 None）。
+    fn request_instance(&mut self, base: &str, args: &[Type], span: Span) -> Option<String> {
+        let Some(tpl) = self.generics.get(base).copied() else {
+            return None;
+        };
+        let nparams = tpl.type_params.len();
+        if nparams != args.len() {
+            self.err(
+                codes::TYPE_MISMATCH,
+                span,
+                format!(
+                    "泛型函数 `{base}` 需要 {nparams} 个类型实参，这里给了 {}",
+                    args.len()
+                ),
+                &format!(
+                    "写法：`{base}::<{}>(...)`（每个类型参数一个实参）",
+                    "T, ..."
+                ),
+            );
+            return None;
+        }
+        if let Some(p) = tpl.type_params.iter().find(|p| !p.bounds.is_empty()) {
+            self.err(
+                codes::UNSUPPORTED,
+                span,
+                format!(
+                    "泛型约束 `{}: {}` 尚未实现（GL-04b S5 切片：Copy/Send/Sync 约束校验）",
+                    p.name,
+                    p.bounds.join(" + ")
+                ),
+                "先去掉约束（S5 前）；实现后不满足约束会报 E-TRAIT-BOUND",
+            );
+            return None;
+        }
+        let suffix = args.iter().map(mangle_type).collect::<Vec<_>>().join("$");
+        let key = (base.to_string(), suffix.clone());
+        if let Some(spec) = self.dedup.get(&key) {
+            return Some(spec.clone());
+        }
+        let base_count = *self.per_generic.get(base).unwrap_or(&0);
+        if self.total >= self.max_total || base_count >= self.max_per_generic {
+            if !self.budget_reported {
+                self.budget_reported = true;
+                self.err(
+                    codes::MONO_BUDGET,
+                    span,
+                    format!(
+                        "单态化预算超限：实例总数 {} / 上限 {}；泛型 `{base}` 实例数 {} / 上限 {}（06 §3.4.3 / D26）",
+                        self.total, self.max_total, base_count, self.max_per_generic
+                    ),
+                    &format!(
+                        "减少泛型组合/复用具体类型；可用环境变量 MAN_MONO_MAX_INSTANCES / MAN_MONO_MAX_PER_FN 调整（默认 {DEFAULT_MAX_INSTANCES}/{DEFAULT_MAX_PER_GENERIC}）"
+                    ),
+                );
+            }
+            return None;
+        }
+        let spec = if suffix.is_empty() {
+            base.to_string()
+        } else {
+            format!("{base}${suffix}")
+        };
+        self.dedup.insert(key, spec.clone());
+        self.per_generic.insert(base.to_string(), base_count + 1);
+        self.total += 1;
+        self.queue
+            .push_back((base.to_string(), spec.clone(), args.to_vec(), span));
+        Some(spec)
+    }
+
+    fn generic_path(
+        &mut self,
+        name: &str,
+        type_args: &[Type],
+        rest: &[String],
+        span: Span,
+        map: &HashMap<String, Type>,
+    ) -> Expr {
+        let args: Vec<Type> = type_args.iter().map(|a| subst_type(a, map)).collect();
+        if self.generics.contains_key(name) {
+            if !rest.is_empty() {
+                self.err(
+                    codes::UNSUPPORTED,
+                    span,
+                    format!(
+                        "`{name}::<...>::{}`：泛型函数没有变体/成员",
+                        rest.join("::")
+                    ),
+                    "泛型函数调用写法：`f::<T>(args)`",
+                );
+                return Expr::Error(span);
+            }
+            match self.request_instance(name, &args, span) {
+                Some(spec) => Expr::Path(spec, span),
+                None => Expr::Error(span),
+            }
+        } else if self.generic_enums.contains(name) || self.generic_structs.contains(name) {
+            self.err(
+                codes::UNSUPPORTED,
+                span,
+                format!(
+                    "`{name}::<...>` 的泛型 {} 构造/引用尚未实现（GL-04b S2/S4 切片）",
+                    if self.generic_enums.contains(name) {
+                        "枚举"
+                    } else {
+                        "结构体"
+                    }
+                ),
+                "S2/S4 切片落地后支持 `Name::<T>(...)` / `Name::<T>::Variant`",
+            );
+            Expr::Error(span)
+        } else {
+            self.err(
+                codes::UNSUPPORTED,
+                span,
+                format!(
+                    "`{name}::<...>`：`{name}` 不是泛型函数/泛型类型（显式泛型实参只用于用户泛型）"
+                ),
+                "去掉 `::<...>`；内建泛型类型由类型位置 `Name<T>` 表达",
+            );
+            Expr::Error(span)
+        }
+    }
+
+    // ------------------------------------------------------------ rewrite（类型替换 + GenericPath 改写）
+    fn rewrite_fn(&mut self, f: &FnDecl, map: &HashMap<String, Type>, rename: &str) -> FnDecl {
+        FnDecl {
+            attrs: f.attrs.clone(),
+            type_params: Vec::new(),
+            is_const: f.is_const,
+            is_unsafe: f.is_unsafe,
+            abi: f.abi.clone(),
+            name: rename.to_string(),
+            receiver: f.receiver,
+            params: f
+                .params
+                .iter()
+                .map(|p| ast::Param {
+                    name: p.name.clone(),
+                    ty: subst_type(&p.ty, map),
+                    span: p.span,
+                })
+                .collect(),
+            ret: f.ret.as_ref().map(|t| subst_type(t, map)),
+            body: self.rewrite_block(&f.body, map),
+            is_decl: f.is_decl,
+            span: f.span,
+        }
+    }
+
+    fn rewrite_block(&mut self, b: &Block, map: &HashMap<String, Type>) -> Block {
+        Block {
+            stmts: b.stmts.iter().map(|s| self.rewrite_stmt(s, map)).collect(),
+            tail: b.tail.as_ref().map(|e| self.rewrite_expr(e, map)),
+            span: b.span,
+        }
+    }
+
+    fn rewrite_stmt(&mut self, st: &Stmt, map: &HashMap<String, Type>) -> Stmt {
+        match st {
+            Stmt::Let {
+                pat,
+                ty,
+                init,
+                span,
+            } => Stmt::Let {
+                pat: self.rewrite_pat(pat, map),
+                ty: ty.as_ref().map(|t| subst_type(t, map)),
+                init: init.as_ref().map(|e| self.rewrite_expr(e, map)),
+                span: *span,
+            },
+            Stmt::Expr(e) => Stmt::Expr(self.rewrite_expr(e, map)),
+            Stmt::Semi(e) => Stmt::Semi(self.rewrite_expr(e, map)),
+            Stmt::Assign { place, value, span } => Stmt::Assign {
+                place: self.rewrite_expr(place, map),
+                value: self.rewrite_expr(value, map),
+                span: *span,
+            },
+            Stmt::AssignOp {
+                place,
+                op,
+                value,
+                span,
+            } => Stmt::AssignOp {
+                place: self.rewrite_expr(place, map),
+                op: *op,
+                value: self.rewrite_expr(value, map),
+                span: *span,
+            },
+            Stmt::While { cond, body, span } => Stmt::While {
+                cond: self.rewrite_expr(cond, map),
+                body: self.rewrite_block(body, map),
+                span: *span,
+            },
+            Stmt::For {
+                var,
+                start,
+                end,
+                body,
+                span,
+            } => Stmt::For {
+                var: var.clone(),
+                start: self.rewrite_expr(start, map),
+                end: self.rewrite_expr(end, map),
+                body: self.rewrite_block(body, map),
+                span: *span,
+            },
+            Stmt::ForEach {
+                var,
+                iter,
+                body,
+                span,
+            } => Stmt::ForEach {
+                var: var.clone(),
+                iter: self.rewrite_expr(iter, map),
+                body: self.rewrite_block(body, map),
+                span: *span,
+            },
+            Stmt::Unsafe { body, span } => Stmt::Unsafe {
+                body: self.rewrite_block(body, map),
+                span: *span,
+            },
+            Stmt::Unchecked { body, span } => Stmt::Unchecked {
+                body: self.rewrite_block(body, map),
+                span: *span,
+            },
+            Stmt::If {
+                cond,
+                then,
+                otherwise,
+                span,
+            } => Stmt::If {
+                cond: self.rewrite_expr(cond, map),
+                then: self.rewrite_block(then, map),
+                otherwise: otherwise
+                    .as_ref()
+                    .map(|s| Box::new(self.rewrite_stmt(s, map))),
+                span: *span,
+            },
+            Stmt::Loop { body, span } => Stmt::Loop {
+                body: self.rewrite_block(body, map),
+                span: *span,
+            },
+            Stmt::Break(s) => Stmt::Break(*s),
+            Stmt::Continue(s) => Stmt::Continue(*s),
+            Stmt::Return { value, span } => Stmt::Return {
+                value: value.as_ref().map(|e| self.rewrite_expr(e, map)),
+                span: *span,
+            },
+            Stmt::Error => Stmt::Error,
+        }
+    }
+
+    fn rewrite_pat(&mut self, p: &Pat, map: &HashMap<String, Type>) -> Pat {
+        match p {
+            Pat::Ident { name, mutable } => Pat::Ident {
+                name: name.clone(),
+                mutable: *mutable,
+            },
+            Pat::Wild => Pat::Wild,
+            Pat::Tuple { elems, span } => Pat::Tuple {
+                elems: elems.iter().map(|e| self.rewrite_pat(e, map)).collect(),
+                span: *span,
+            },
+            Pat::Error => Pat::Error,
+        }
+    }
+
+    fn rewrite_match_pat(&mut self, p: &MatchPat, _map: &HashMap<String, Type>) -> MatchPat {
+        p.clone()
+    }
+
+    fn rewrite_arm(&mut self, a: &MatchArm, map: &HashMap<String, Type>) -> MatchArm {
+        MatchArm {
+            pat: self.rewrite_match_pat(&a.pat, map),
+            body: self.rewrite_expr(&a.body, map),
+            span: a.span,
+        }
+    }
+
+    fn rewrite_expr(&mut self, e: &Expr, map: &HashMap<String, Type>) -> Expr {
+        match e {
+            Expr::Int {
+                value,
+                suffix,
+                span,
+            } => Expr::Int {
+                value: *value,
+                suffix: suffix.clone(),
+                span: *span,
+            },
+            Expr::Float {
+                value,
+                suffix,
+                span,
+            } => Expr::Float {
+                value: *value,
+                suffix: suffix.clone(),
+                span: *span,
+            },
+            Expr::Char(c, s) => Expr::Char(*c, *s),
+            Expr::Str(s, sp) => Expr::Str(s.clone(), *sp),
+            Expr::Bool(b, s) => Expr::Bool(*b, *s),
+            Expr::Path(n, s) => Expr::Path(n.clone(), *s),
+            Expr::GenericPath {
+                name,
+                type_args,
+                rest,
+                span,
+            } => self.generic_path(name, type_args, rest, *span, map),
+            Expr::Layout {
+                kind,
+                ty,
+                field,
+                span,
+            } => Expr::Layout {
+                kind: *kind,
+                ty: subst_type(ty, map),
+                field: field.clone(),
+                span: *span,
+            },
+            Expr::Unary { op, expr, span } => Expr::Unary {
+                op: *op,
+                expr: Box::new(self.rewrite_expr(expr, map)),
+                span: *span,
+            },
+            Expr::Binary { op, lhs, rhs, span } => Expr::Binary {
+                op: *op,
+                lhs: Box::new(self.rewrite_expr(lhs, map)),
+                rhs: Box::new(self.rewrite_expr(rhs, map)),
+                span: *span,
+            },
+            Expr::Cast { expr, ty, span } => Expr::Cast {
+                expr: Box::new(self.rewrite_expr(expr, map)),
+                ty: subst_type(ty, map),
+                span: *span,
+            },
+            Expr::Call { callee, args, span } => Expr::Call {
+                callee: Box::new(self.rewrite_expr(callee, map)),
+                args: args.iter().map(|a| self.rewrite_expr(a, map)).collect(),
+                span: *span,
+            },
+            Expr::Field { base, name, span } => Expr::Field {
+                base: Box::new(self.rewrite_expr(base, map)),
+                name: name.clone(),
+                span: *span,
+            },
+            Expr::MethodCall {
+                recv,
+                method,
+                args,
+                span,
+            } => Expr::MethodCall {
+                recv: Box::new(self.rewrite_expr(recv, map)),
+                method: method.clone(),
+                args: args.iter().map(|a| self.rewrite_expr(a, map)).collect(),
+                span: *span,
+            },
+            Expr::Index { base, index, span } => Expr::Index {
+                base: Box::new(self.rewrite_expr(base, map)),
+                index: Box::new(self.rewrite_expr(index, map)),
+                span: *span,
+            },
+            Expr::Slice {
+                base,
+                start,
+                end,
+                span,
+            } => Expr::Slice {
+                base: Box::new(self.rewrite_expr(base, map)),
+                start: Box::new(self.rewrite_expr(start, map)),
+                end: Box::new(self.rewrite_expr(end, map)),
+                span: *span,
+            },
+            Expr::Paren(inner) => Expr::Paren(Box::new(self.rewrite_expr(inner, map))),
+            Expr::FormatStr { parts, span } => Expr::FormatStr {
+                parts: parts
+                    .iter()
+                    .map(|p| match p {
+                        ast::FormatPart::Lit(s) => ast::FormatPart::Lit(s.clone()),
+                        ast::FormatPart::Named(n) => ast::FormatPart::Named(n.clone()),
+                        ast::FormatPart::Interp(x) => {
+                            ast::FormatPart::Interp(Box::new(self.rewrite_expr(x, map)))
+                        }
+                    })
+                    .collect(),
+                span: *span,
+            },
+            Expr::Repeat { value, count, span } => Expr::Repeat {
+                value: Box::new(self.rewrite_expr(value, map)),
+                count: Box::new(self.rewrite_expr(count, map)),
+                span: *span,
+            },
+            Expr::ArrayLit { elems, span } => Expr::ArrayLit {
+                elems: elems.iter().map(|x| self.rewrite_expr(x, map)).collect(),
+                span: *span,
+            },
+            Expr::Tuple { elems, span } => Expr::Tuple {
+                elems: elems.iter().map(|x| self.rewrite_expr(x, map)).collect(),
+                span: *span,
+            },
+            Expr::Variant { path, span } => Expr::Variant {
+                path: path.clone(),
+                span: *span,
+            },
+            Expr::Match {
+                scrutinee,
+                arms,
+                span,
+            } => Expr::Match {
+                scrutinee: Box::new(self.rewrite_expr(scrutinee, map)),
+                arms: arms.iter().map(|a| self.rewrite_arm(a, map)).collect(),
+                span: *span,
+            },
+            Expr::Try { expr, span } => Expr::Try {
+                expr: Box::new(self.rewrite_expr(expr, map)),
+                span: *span,
+            },
+            Expr::Closure {
+                params,
+                ret,
+                body,
+                span,
+            } => Expr::Closure {
+                params: params
+                    .iter()
+                    .map(|(n, t)| (n.clone(), subst_type(t, map)))
+                    .collect(),
+                ret: Box::new(subst_type(ret, map)),
+                body: Box::new(self.rewrite_block(body, map)),
+                span: *span,
+            },
+            Expr::Asm(asm) => {
+                let mut a2 = asm.clone();
+                for op in &mut a2.operands {
+                    match op {
+                        ast::AsmOperand::In { expr, .. } => {
+                            *expr = self.rewrite_expr(expr, map);
+                        }
+                        ast::AsmOperand::Out { place, .. } => {
+                            *place = self.rewrite_expr(place, map);
+                        }
+                        ast::AsmOperand::InOut { place, expr, .. } => {
+                            *place = self.rewrite_expr(place, map);
+                            *expr = self.rewrite_expr(expr, map);
+                        }
+                        ast::AsmOperand::LateOut { place, .. } => {
+                            *place = self.rewrite_expr(place, map);
+                        }
+                        ast::AsmOperand::Clobber(_) => {}
+                    }
+                }
+                Expr::Asm(a2)
+            }
+            Expr::Error(s) => Expr::Error(*s),
+        }
+    }
+
+    fn rewrite_impl(&mut self, imp: &ImplDecl, map: &HashMap<String, Type>) -> ImplDecl {
+        ImplDecl {
+            attrs: imp.attrs.clone(),
+            type_params: Vec::new(),
+            trait_name: imp.trait_name.clone(),
+            self_ty: subst_type(&imp.self_ty, map),
+            methods: imp
+                .methods
+                .iter()
+                .map(|m| self.rewrite_fn(m, map, &m.name))
+                .collect(),
+            span: imp.span,
+        }
+    }
+
+    fn rewrite_trait(&mut self, t: &TraitDecl, map: &HashMap<String, Type>) -> TraitDecl {
+        TraitDecl {
+            attrs: t.attrs.clone(),
+            name: t.name.clone(),
+            type_params: Vec::new(),
+            methods: t
+                .methods
+                .iter()
+                .map(|m| ast::MethodSig {
+                    name: m.name.clone(),
+                    receiver: m.receiver,
+                    params: m
+                        .params
+                        .iter()
+                        .map(|p| ast::Param {
+                            name: p.name.clone(),
+                            ty: subst_type(&p.ty, map),
+                            span: p.span,
+                        })
+                        .collect(),
+                    ret: m.ret.as_ref().map(|x| subst_type(x, map)),
+                    span: m.span,
+                })
+                .collect(),
+            span: t.span,
+        }
+    }
+
+    fn rewrite_struct(&mut self, st: &StructDecl, map: &HashMap<String, Type>) -> StructDecl {
+        StructDecl {
+            attrs: st.attrs.clone(),
+            name: st.name.clone(),
+            type_params: st.type_params.clone(),
+            fields: st
+                .fields
+                .iter()
+                .map(|f| ast::FieldDecl {
+                    name: f.name.clone(),
+                    ty: subst_type(&f.ty, map),
+                    span: f.span,
+                })
+                .collect(),
+            span: st.span,
+        }
+    }
+
+    fn rewrite_enum(&mut self, en: &ast::EnumDecl, map: &HashMap<String, Type>) -> ast::EnumDecl {
+        ast::EnumDecl {
+            attrs: en.attrs.clone(),
+            name: en.name.clone(),
+            type_params: en.type_params.clone(),
+            variants: en
+                .variants
+                .iter()
+                .map(|v| ast::VariantDecl {
+                    name: v.name.clone(),
+                    fields: v.fields.iter().map(|t| subst_type(t, map)).collect(),
+                    span: v.span,
+                })
+                .collect(),
+            span: en.span,
+        }
+    }
+
+    /// 处理一个非泛型项（重写体/类型；GenericPath 触发实例化）。泛型模板返回 None。
+    fn rewrite_item(&mut self, item: &Item, map: &HashMap<String, Type>) -> Option<Item> {
+        let empty = HashMap::new();
+        let m = if map.is_empty() { &empty } else { map };
+        match item {
+            Item::Use(u) => Some(Item::Use(u.clone())),
+            Item::Fn(f) => {
+                if !f.type_params.is_empty() {
+                    return None;
+                }
+                if f.type_params.iter().any(|p| !p.bounds.is_empty()) {
+                    return None;
+                }
+                Some(Item::Fn(self.rewrite_fn(f, m, &f.name)))
+            }
+            Item::Const(c) => Some(Item::Const(ast::ConstDecl {
+                attrs: c.attrs.clone(),
+                name: c.name.clone(),
+                ty: subst_type(&c.ty, m),
+                value: self.rewrite_expr(&c.value, m),
+                span: c.span,
+            })),
+            Item::Static {
+                name,
+                ty,
+                init,
+                mutable,
+                attrs,
+                span,
+            } => Some(Item::Static {
+                name: name.clone(),
+                ty: subst_type(ty, m),
+                init: self.rewrite_expr(init, m),
+                mutable: *mutable,
+                attrs: attrs.clone(),
+                span: *span,
+            }),
+            Item::Struct(s) => {
+                if !s.type_params.is_empty() {
+                    // S2 之前：留给 resolve 既有 E-UNSUPPORTED 拒绝（保持既有诊断/测试）
+                    return Some(item.clone());
+                }
+                Some(Item::Struct(self.rewrite_struct(s, m)))
+            }
+            Item::Enum(e) => {
+                if !e.type_params.is_empty() {
+                    return Some(item.clone());
+                }
+                Some(Item::Enum(self.rewrite_enum(e, m)))
+            }
+            Item::Trait(t) => {
+                if !t.type_params.is_empty() {
+                    self.err(
+                        codes::UNSUPPORTED,
+                        t.span,
+                        format!("泛型 trait `{}<...>` 尚未实现（GL-04b 后续切片）", t.name),
+                        "先使用非泛型 trait；用户 trait bound（`T: Trait`）后续切片",
+                    );
+                    return Some(Item::Error);
+                }
+                Some(Item::Trait(self.rewrite_trait(t, m)))
+            }
+            Item::Impl(imp) => {
+                if !imp.type_params.is_empty() {
+                    self.err(
+                        codes::UNSUPPORTED,
+                        imp.span,
+                        "泛型 impl（`impl<T> ...`）尚未实现（GL-04b S3 切片）".to_string(),
+                        "S3 切片落地后支持 `impl<T> Pair<T> { ... }` / `impl<T> Trait for Pair<T>`",
+                    );
+                    return Some(Item::Error);
+                }
+                if let Some(method) = imp.methods.iter().find(|x| !x.type_params.is_empty()) {
+                    self.err(
+                        codes::UNSUPPORTED,
+                        method.span,
+                        format!("泛型方法 `{}<...>` 尚未实现（GL-04b S3 切片）", method.name),
+                        "S3 切片落地后支持方法级类型参数",
+                    );
+                    return Some(Item::Error);
+                }
+                Some(Item::Impl(self.rewrite_impl(imp, m)))
+            }
+            Item::Error => Some(Item::Error),
+        }
+    }
+
+    fn instantiate_queue(&mut self) {
+        while let Some((base, spec, args, _span)) = self.queue.pop_front() {
+            let Some(tpl) = self.generics.get(base.as_str()).copied() else {
+                continue;
+            };
+            // 属性限制：入口/中断/no_mangle 的符号名不能带实例后缀
+            if let Some(a) = tpl
+                .attrs
+                .iter()
+                .find(|a| matches!(a.name.as_str(), "entry" | "interrupt" | "no_mangle"))
+            {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::ATTR_UNSUPPORTED,
+                        a.span,
+                        format!(
+                            "泛型函数不能带 `#[{}]`（实例符号名需带类型实参后缀）",
+                            a.name
+                        ),
+                    )
+                    .with_help("去掉该属性；入口/中断/no_mangle 只能是具体函数"),
+                );
+                continue;
+            }
+            let mut map = HashMap::new();
+            for (p, a) in tpl.type_params.iter().zip(args.iter()) {
+                map.insert(p.name.clone(), a.clone());
+            }
+            let nf = self.rewrite_fn(tpl, &map, &spec);
+            self.generated.push(Item::Fn(nf));
+        }
+    }
+}
+
+/// GL-04b：单态化入口。返回改写后的程序 + 诊断；预算默认值可用环境变量覆盖。
+pub fn monomorphize(program: &ast::Program) -> MonoResult {
+    let max_total = env_u32("MAN_MONO_MAX_INSTANCES", DEFAULT_MAX_INSTANCES);
+    let max_per = env_u32("MAN_MONO_MAX_PER_FN", DEFAULT_MAX_PER_GENERIC);
+    let mut m = Mono::new(program, max_total, max_per);
+    let mut items: Vec<Item> = Vec::new();
+    let empty: HashMap<String, Type> = HashMap::new();
+    for item in &program.items {
+        if let Some(new_item) = m.rewrite_item(item, &empty) {
+            items.push(new_item);
+        }
+    }
+    m.instantiate_queue();
+    items.extend(m.generated);
+    MonoResult {
+        program: ast::Program { items },
+        diags: m.diags,
+    }
+}

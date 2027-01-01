@@ -344,7 +344,7 @@ impl Parser {
 
     /// `struct Name { a: T, b: U }`——逗号或换行分隔，两种都收。
     /// L8c G1：声明里的类型参数列表 `<T, U>`（只收集名字；语义留给 resolver）
-    fn parse_type_params(&mut self) -> Vec<String> {
+    fn parse_type_params(&mut self) -> Vec<TypeParam> {
         let mut params = Vec::new();
         if !self.at(&TokenKind::Lt) {
             return params;
@@ -355,8 +355,54 @@ impl Parser {
             if self.at(&TokenKind::Gt) || self.at_end() {
                 break;
             }
+            // OQ-U-06：const 泛型参数（`const N: usize`）在 GL-04b 之后立即做；这里先明确拒绝。
+            if self.at(&TokenKind::Const) {
+                let span = self.span();
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        span,
+                        "const 泛型参数（`const N: usize`）尚未实现（OQ-U-06；GL-04b 之后立即做）",
+                    )
+                    .with_help(
+                        "先使用类型参数 `<T>`；const 泛型参数在 GL-04b 类型参数框架落地后支持",
+                    ),
+                );
+                while !self.at(&TokenKind::Comma)
+                    && !self.at(&TokenKind::Gt)
+                    && !self.at(&TokenKind::Newline)
+                    && !self.at_end()
+                {
+                    self.bump();
+                }
+                if self.eat(&TokenKind::Comma) {
+                    continue;
+                }
+                break;
+            }
+            let pspan = self.span();
             match self.ident("类型参数名") {
-                Some(n) => params.push(n),
+                Some(n) => {
+                    // GL-04b：`T: Copy + Send`（v1 约束名 Copy/Send/Sync；未知约束由 mono 报）
+                    let mut bounds = Vec::new();
+                    if self.eat(&TokenKind::Colon) {
+                        loop {
+                            self.skip_newlines();
+                            match self.ident("约束名") {
+                                Some(b) => bounds.push(b),
+                                None => break,
+                            }
+                            if !self.eat(&TokenKind::Plus) {
+                                break;
+                            }
+                        }
+                    }
+                    params.push(TypeParam {
+                        name: n,
+                        bounds,
+                        span: pspan,
+                    });
+                }
                 None => break,
             }
             if !self.eat(&TokenKind::Comma) {
@@ -752,6 +798,7 @@ impl Parser {
             let span = start.merge(self.prev_span());
             out.push(Item::Fn(FnDecl {
                 attrs,
+                type_params: Vec::new(),
                 is_const: false,
                 is_unsafe: false,
                 abi: Some("C".to_string()),
@@ -794,6 +841,7 @@ impl Parser {
 
         self.expect(&TokenKind::Fn, "`fn`");
         let name = self.ident("函数名").unwrap_or_default();
+        let type_params = self.parse_type_params();
 
         let (receiver, params) = self.parse_params();
 
@@ -830,6 +878,7 @@ impl Parser {
 
         FnDecl {
             attrs,
+            type_params,
             is_const,
             is_unsafe,
             abi,
@@ -936,6 +985,7 @@ impl Parser {
         let start = self.span();
         self.bump(); // trait
         let name = self.ident("trait 名字").unwrap_or_default();
+        let type_params = self.parse_type_params();
         let mut methods = Vec::new();
         if self.expect(&TokenKind::LBrace, "`{`") {
             loop {
@@ -968,6 +1018,7 @@ impl Parser {
         TraitDecl {
             attrs,
             name,
+            type_params,
             methods,
             span: start.merge(self.prev_span()),
         }
@@ -1000,10 +1051,37 @@ impl Parser {
     fn parse_impl(&mut self, attrs: Vec<Attr>) -> ImplDecl {
         let start = self.span();
         self.bump(); // impl
+        let type_params = self.parse_type_params();
+        self.skip_newlines();
         let first = self.ident("trait 名或类型名").unwrap_or_default();
         self.skip_newlines();
         let (trait_name, self_ty) = if self.eat(&TokenKind::For) {
             (Some(first), self.parse_type())
+        } else if self.at(&TokenKind::Lt) {
+            // GL-04b：固有泛型 impl `impl<T> Pair<T> { ... }`（`Pair<T>` → Type::Generic）
+            self.bump();
+            let mut args = Vec::new();
+            loop {
+                self.skip_newlines();
+                if self.at(&TokenKind::Gt) || self.at_end() {
+                    break;
+                }
+                args.push(self.parse_type());
+                if self.pending_gt > 0 {
+                    break;
+                }
+                if !self.eat(&TokenKind::Comma) {
+                    break;
+                }
+            }
+            if !self.eat_gt() {
+                self.diags.push(Diagnostic::error(
+                    codes::EXPECTED_TOKEN,
+                    self.span(),
+                    "这里需要 `>`",
+                ));
+            }
+            (None, Type::Generic { name: first, args })
         } else {
             (None, Type::Named(first))
         };
@@ -1041,6 +1119,7 @@ impl Parser {
         }
         ImplDecl {
             attrs,
+            type_params,
             trait_name,
             self_ty,
             methods,
@@ -2226,6 +2305,47 @@ impl Parser {
                         kind: LayoutKind::OffsetOf,
                         ty,
                         field: Some(field),
+                        span,
+                    }
+                } else if self.at(&TokenKind::ColonColon)
+                    && matches!(self.peek_at(1), TokenKind::Lt)
+                {
+                    // GL-04b：显式泛型实参（turbofish）——`f::<T>` / `Enum::<T>::Variant`
+                    self.bump(); // `::`
+                    self.bump(); // `<`
+                    let mut type_args = Vec::new();
+                    loop {
+                        self.skip_newlines();
+                        if self.at(&TokenKind::Gt) || self.at_end() {
+                            break;
+                        }
+                        type_args.push(self.parse_type());
+                        if self.pending_gt > 0 {
+                            break;
+                        }
+                        if !self.eat(&TokenKind::Comma) {
+                            break;
+                        }
+                    }
+                    if !self.eat_gt() {
+                        self.diags.push(Diagnostic::error(
+                            codes::EXPECTED_TOKEN,
+                            self.span(),
+                            "这里需要 `>`",
+                        ));
+                    }
+                    let mut rest = Vec::new();
+                    while self.eat(&TokenKind::ColonColon) {
+                        match self.ident("变体名") {
+                            Some(seg) => rest.push(seg),
+                            None => break,
+                        }
+                    }
+                    let span = start.merge(self.prev_span());
+                    Expr::GenericPath {
+                        name,
+                        type_args,
+                        rest,
                         span,
                     }
                 } else if self.at(&TokenKind::ColonColon) {

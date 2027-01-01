@@ -1278,6 +1278,14 @@ fn run_main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
+    // GL-04b：AST 级单态化前置 pass（泛型函数/类型/impl 的实例化、去重、预算、mangling 名）。
+    // 放在库项+用户项合并之后、resolve 之前；错误即停（E-MONO-BUDGET / E-UNSUPPORTED / E-TYPE-MISMATCH）。
+    let mono = l_hir::mono::monomorphize(&program);
+    if report_map(&sources, diag_json, &mono.diags) {
+        return ExitCode::FAILURE;
+    }
+    let program = mono.program;
+
     // P0-22：传**真**库索引（以前恒传 `NoLibraries`，`.mans` 的 `use` 必报 E-LIB-NOT-FOUND）。
     // `lib_item_count` 告诉解析器"前 N 项来自库"——它们不该触发"与库同名要给 #[override]"。
     // 来自库的项在 AST 里的位置：解析器据此跳过"遮蔽库函数"检查

@@ -63,9 +63,19 @@ pub struct UseDecl {
     pub span: Span,
 }
 
+/// GL-04b：类型参数（`<T>` / `<T: Copy + Send>`）。`bounds` 只存约束名（v1：Copy/Send/Sync）。
+#[derive(Clone, Debug, PartialEq)]
+pub struct TypeParam {
+    pub name: String,
+    pub bounds: Vec<String>,
+    pub span: Span,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct FnDecl {
     pub attrs: Vec<Attr>,
+    /// GL-04b：函数类型参数（空 = 普通函数）；`mono` 前置 pass 负责实例化。
+    pub type_params: Vec<TypeParam>,
     /// GL-11a 主线 R11（2026-12-19）：`const fn`（受限常量函数；05/08 §5.7）。
     pub is_const: bool,
     pub is_unsafe: bool,
@@ -101,6 +111,8 @@ pub enum Receiver {
 pub struct TraitDecl {
     pub attrs: Vec<Attr>,
     pub name: String,
+    /// GL-04b：trait 类型参数（v1 解析后由 mono 报 E-UNSUPPORTED；用户 trait bound 后续片）。
+    pub type_params: Vec<TypeParam>,
     pub methods: Vec<MethodSig>,
     pub span: Span,
 }
@@ -119,6 +131,8 @@ pub struct MethodSig {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImplDecl {
     pub attrs: Vec<Attr>,
+    /// GL-04b：`impl<T> ...` 的类型参数（空 = 普通 impl）。
+    pub type_params: Vec<TypeParam>,
     /// `impl Trait for T` → `Some("Trait")`；`impl T`（固有 impl）→ `None`
     pub trait_name: Option<String>,
     pub self_ty: Type,
@@ -130,8 +144,8 @@ pub struct ImplDecl {
 pub struct StructDecl {
     pub attrs: Vec<Attr>,
     pub name: String,
-    /// 类型参数（L8c G1：语法先认，resolver 目前显式报"未实现"）
-    pub type_params: Vec<String>,
+    /// GL-04b 类型参数（`<T, U>`；mono 前置 pass 实例化；旧 resolve 仍保留未实现拒绝）
+    pub type_params: Vec<TypeParam>,
     pub fields: Vec<FieldDecl>,
     pub span: Span,
 }
@@ -140,8 +154,8 @@ pub struct StructDecl {
 pub struct EnumDecl {
     pub attrs: Vec<Attr>,
     pub name: String,
-    /// 类型参数（L8c G1：语法先认，resolver 目前显式报"未实现"）
-    pub type_params: Vec<String>,
+    /// GL-04b 类型参数（`<T, U>`；mono 前置 pass 实例化；旧 resolve 仍保留未实现拒绝）
+    pub type_params: Vec<TypeParam>,
     pub variants: Vec<VariantDecl>,
     pub span: Span,
 }
@@ -497,6 +511,14 @@ pub enum Expr {
     Str(String, Span),
     Bool(bool, Span),
     Path(String, Span),
+    /// GL-04b：显式泛型路径/turbofish——`f::<T>`（rest 空）或 `Enum::<T>::Variant`（rest=[Variant]）。
+    /// mono 前置 pass 负责实例化并改写为普通 `Path`/`Variant`；resolve 不应直接看到它。
+    GenericPath {
+        name: String,
+        type_args: Vec<Type>,
+        rest: Vec<String>,
+        span: Span,
+    },
     /// GL-11a R8：布局内建（`size_of::<T>()` / `align_of::<T>()` / `offset_of(T, field)`）。
     Layout {
         kind: LayoutKind,
@@ -606,6 +628,7 @@ impl Expr {
             | Expr::Str(_, span)
             | Expr::Bool(_, span)
             | Expr::Path(_, span)
+            | Expr::GenericPath { span, .. }
             | Expr::Layout { span, .. }
             | Expr::Unary { span, .. }
             | Expr::Binary { span, .. }
