@@ -920,6 +920,145 @@ fn const_bind_loop_local(
     }
 }
 
+/// 读取当前帧里的局部常量值（最近绑定优先）。
+fn const_get_local(frames: &[Vec<(LocalId, GlobalInit)>], local: LocalId) -> Option<&GlobalInit> {
+    frames
+        .last()
+        .and_then(|f| f.iter().rev().find(|(l, _)| *l == local))
+        .map(|(_, v)| v)
+}
+
+/// GL-11a（2027-01-01）：`const fn` 字段赋值路径——`Local` 根 + 若干 `.字段`（嵌套字段链）。
+/// 返回 `(根局部, 根类型, 字段名链)`；下标/解引用等其余形态返回 `None`（仍显式不支持）。
+fn const_field_place(place: &HirExpr) -> Option<(LocalId, TyId, Vec<String>)> {
+    fn go<'a>(e: &'a HirExpr, path: &mut Vec<&'a str>) -> Option<(&'a HirExpr, TyId)> {
+        match &e.kind {
+            HirExprKind::Local(_) => Some((e, e.ty?)),
+            HirExprKind::Field { base, name } => {
+                let (root, ty) = go(base, path)?;
+                path.push(name.as_str());
+                Some((root, ty))
+            }
+            _ => None,
+        }
+    }
+    let mut path: Vec<&str> = Vec::new();
+    let (root, root_ty) = go(place, &mut path)?;
+    let HirExprKind::Local(local) = &root.kind else {
+        return None;
+    };
+    Some((
+        *local,
+        root_ty,
+        path.into_iter().map(|s| s.to_string()).collect(),
+    ))
+}
+
+/// OQ-U-05/GL-11a：位域结构体的逻辑字段下标 → 物理成员下标（普通字段/存储单元各算一个）；
+/// 非位域结构体恒等。
+fn const_phys_field_index(def: &l_types::StructDef, idx: usize) -> Option<usize> {
+    if !def.bit_fields.iter().any(|b| b.is_some()) {
+        return Some(idx);
+    }
+    let mut phys = 0usize;
+    let mut i = 0usize;
+    while i < def.fields.len() {
+        if let Some(pos) = def.bit_fields.get(i).copied().flatten() {
+            let mut j = i;
+            while j < def.fields.len() {
+                let Some(p) = def.bit_fields.get(j).copied().flatten() else {
+                    break;
+                };
+                if p.unit_offset != pos.unit_offset {
+                    break;
+                }
+                if j == idx {
+                    return Some(phys);
+                }
+                j += 1;
+            }
+            phys += 1;
+            i = j;
+        } else {
+            if i == idx {
+                return Some(phys);
+            }
+            phys += 1;
+            i += 1;
+        }
+    }
+    None
+}
+
+/// OQ-U-05/GL-11a（2027-01-01）：在 `GlobalInit` 常量值上按字段路径写入并返回更新后的值。
+/// 普通字段替换；位域按 `(unit & !(mask<<off)) | ((v&mask)<<off)` RMW 保兄弟位域并截断（同运行期语义）；
+/// 嵌套字段链递归进入子结构体（全零值按物理成员展开）。
+fn const_field_update(
+    types: &TypeTable,
+    root_ty: TyId,
+    cur: &GlobalInit,
+    path: &[String],
+    value: GlobalInit,
+) -> Option<GlobalInit> {
+    let (first, rest) = path.split_first()?;
+    let TyData::Struct(id) = *types.data(root_ty) else {
+        return None;
+    };
+    let def = types.struct_def(id)?;
+    let idx = def.fields.iter().position(|f| &f.name == first)?;
+    let field_ty = def.fields[idx].ty;
+    let members = types.struct_physical_members(root_ty);
+    let member_tys: Vec<TyId> = match &members {
+        Some(ms) => ms.iter().map(|(t, _)| *t).collect(),
+        None => def.fields.iter().map(|f| f.ty).collect(),
+    };
+    let mut items: Vec<GlobalInit> = match cur {
+        GlobalInit::Zero => member_tys
+            .iter()
+            .map(|t| const_zero_value(types, *t))
+            .collect(),
+        GlobalInit::Aggregate(items) => {
+            if items.len() != member_tys.len() {
+                return None;
+            }
+            items.clone()
+        }
+        _ => return None,
+    };
+    let phys = const_phys_field_index(&def, idx)?;
+    let bitfield = def.bit_fields.get(idx).copied().flatten();
+    if rest.is_empty() {
+        if let Some(pos) = bitfield {
+            let raw = const_int_value(&items[phys]).unwrap_or(0);
+            let vraw = const_int_value(&value).unwrap_or(0);
+            let fmask = if pos.width >= 64 {
+                u64::MAX
+            } else {
+                (1u64 << pos.width) - 1
+            };
+            let umask = if pos.unit_bits >= 64 {
+                u64::MAX
+            } else {
+                (1u64 << pos.unit_bits) - 1
+            };
+            let cleared = raw & !(fmask << pos.bit_offset);
+            let newu = (cleared | ((vraw & fmask) << pos.bit_offset)) & umask;
+            items[phys] = GlobalInit::Int(newu);
+        } else {
+            items[phys] = value;
+        }
+    } else {
+        // 嵌套字段：位域字段是整数，不可能再有后续字段；其余进入子结构体递归更新。
+        if bitfield.is_some() {
+            return None;
+        }
+        let child = items[phys].clone();
+        let new_child = const_field_update(types, field_ty, &child, rest, value)?;
+        items[phys] = new_child;
+    }
+    Some(GlobalInit::Aggregate(items))
+}
+
 /// GL-11a：常量求值里的模式匹配（`const fn` 的 `let ... else` 用；语义与运行期/`match` 同口径）：
 /// `_` 通配、字面量（整数/bool/char，按位宽）、枚举变体（`Aggregate` 首项 tag + 载荷；`Zero` 视为
 /// tag 0 + 零载荷）。匹配成功返回要绑定的载荷 `(LocalId, 值)`；失败返回 `None`。
@@ -1151,39 +1290,9 @@ fn eval_const_field(
     // 这里把逻辑字段下标映射到物理成员下标，位域字段从存储单元取 `(unit >> bit_offset) & mask`。
     let bitfield = types.bit_field(base_ty, idx);
     let phys = match types.data(base_ty) {
-        TyData::Struct(id) => types.struct_def(*id).and_then(|def| {
-            if !def.bit_fields.iter().any(|b| b.is_some()) {
-                return Some(idx);
-            }
-            let mut phys = 0usize;
-            let mut i = 0usize;
-            while i < def.fields.len() {
-                if let Some(pos) = def.bit_fields.get(i).copied().flatten() {
-                    let mut j = i;
-                    while j < def.fields.len() {
-                        let Some(p) = def.bit_fields.get(j).copied().flatten() else {
-                            break;
-                        };
-                        if p.unit_offset != pos.unit_offset {
-                            break;
-                        }
-                        if j == idx {
-                            return Some(phys);
-                        }
-                        j += 1;
-                    }
-                    phys += 1;
-                    i = j;
-                } else {
-                    if i == idx {
-                        return Some(phys);
-                    }
-                    phys += 1;
-                    i += 1;
-                }
-            }
-            None
-        }),
+        TyData::Struct(id) => types
+            .struct_def(*id)
+            .and_then(|def| const_phys_field_index(&def, idx)),
         _ => None,
     };
     let Some(phys) = phys else {
@@ -1465,33 +1574,78 @@ fn eval_const_block(
                 // `assert(cond)` 语句：求值并丢弃 Unit 结果；假条件会带「编译期断言失败」前缀返回。
                 eval_const_expr(e, t, types, consts, fns, ctx)?;
             }
-            // GL-11a R12：局部变量赋值（`let mut`）；字段/下标/解引用赋值在常量求值里显式拒绝。
+            // GL-11a R12：局部变量赋值（`let mut`）；2027-01-01 起字段赋值支持普通字段替换 / 位域 RMW /
+            // 嵌套字段链（仅 `Local` 根）；下标/解引用赋值在常量求值里仍显式拒绝。
             HirStmt::Assign { place, value } => {
-                let HirExprKind::Local(local) = &place.kind else {
+                if let HirExprKind::Local(local) = &place.kind {
+                    let expected = place.ty.or(value.ty).unwrap_or(ret_ty);
+                    let v = eval_const_expr(value, expected, types, consts, fns, ctx)?;
+                    if !const_set_local(&mut ctx.frames, *local, v) {
+                        return Err((place.span, "const fn 赋值目标不是当前局部变量".to_string()));
+                    }
+                } else if let Some((local, root_ty, path)) = const_field_place(place) {
+                    let expected = place.ty.or(value.ty).unwrap_or(ret_ty);
+                    let v = eval_const_expr(value, expected, types, consts, fns, ctx)?;
+                    let cur = const_get_local(&ctx.frames, local)
+                        .cloned()
+                        .ok_or_else(|| {
+                            (
+                                place.span,
+                                "const fn 字段赋值目标不是当前局部变量".to_string(),
+                            )
+                        })?;
+                    let newv =
+                        const_field_update(types, root_ty, &cur, &path, v).ok_or_else(|| {
+                            (
+                                place.span,
+                                "const fn 字段赋值失败（目标不可写）".to_string(),
+                            )
+                        })?;
+                    if !const_set_local(&mut ctx.frames, local, newv) {
+                        return Err((place.span, "const fn 赋值目标不是当前局部变量".to_string()));
+                    }
+                } else {
                     return Err((
                         place.span,
-                        "const fn 暂不支持给字段/下标/解引用赋值（R12 只支持局部变量赋值）"
-                            .to_string(),
+                        "const fn 暂不支持给下标/解引用赋值（支持局部变量与字段赋值）".to_string(),
                     ));
-                };
-                let expected = place.ty.or(value.ty).unwrap_or(ret_ty);
-                let v = eval_const_expr(value, expected, types, consts, fns, ctx)?;
-                if !const_set_local(&mut ctx.frames, *local, v) {
-                    return Err((place.span, "const fn 赋值目标不是当前局部变量".to_string()));
                 }
             }
             // GL-11a R12：复合赋值（`+=` 等）——复用常量二元运算（place 作 lhs/结果类型）。
+            // 2027-01-01：字段复合赋值支持（位域先读旧值 → 基类型运算 → 掩码写回）。
             HirStmt::AssignOp { place, op, value } => {
-                let HirExprKind::Local(local) = &place.kind else {
+                if let HirExprKind::Local(local) = &place.kind {
+                    let newv =
+                        eval_const_binary(*op, place, value, place, types, consts, fns, ctx)?;
+                    if !const_set_local(&mut ctx.frames, *local, newv) {
+                        return Err((place.span, "const fn 赋值目标不是当前局部变量".to_string()));
+                    }
+                } else if let Some((local, root_ty, path)) = const_field_place(place) {
+                    let newv =
+                        eval_const_binary(*op, place, value, place, types, consts, fns, ctx)?;
+                    let cur = const_get_local(&ctx.frames, local)
+                        .cloned()
+                        .ok_or_else(|| {
+                            (
+                                place.span,
+                                "const fn 字段赋值目标不是当前局部变量".to_string(),
+                            )
+                        })?;
+                    let upd =
+                        const_field_update(types, root_ty, &cur, &path, newv).ok_or_else(|| {
+                            (
+                                place.span,
+                                "const fn 字段赋值失败（目标不可写）".to_string(),
+                            )
+                        })?;
+                    if !const_set_local(&mut ctx.frames, local, upd) {
+                        return Err((place.span, "const fn 赋值目标不是当前局部变量".to_string()));
+                    }
+                } else {
                     return Err((
                         place.span,
-                        "const fn 暂不支持给字段/下标/解引用赋值（R12 只支持局部变量赋值）"
-                            .to_string(),
+                        "const fn 暂不支持给下标/解引用赋值（支持局部变量与字段赋值）".to_string(),
                     ));
-                };
-                let newv = eval_const_binary(*op, place, value, place, types, consts, fns, ctx)?;
-                if !const_set_local(&mut ctx.frames, *local, newv) {
-                    return Err((place.span, "const fn 赋值目标不是当前局部变量".to_string()));
                 }
             }
             // GL-11a R12：`while` 循环（每轮扣 loop_fuel；`break`/`continue`/`return` 按语句语义）。

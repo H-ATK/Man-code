@@ -497,7 +497,7 @@ fn bitfield_rmw_on_uninitialized_struct_is_rejected() {
 
 /// S6（GL-11a 2027-01-01）：`const`/`static`/`const fn` 位域结构体构造与读取——常量打包为物理存储单元；
 /// 涵盖多单元/普通字段混合、数组/枚举载荷、packed 宽位域、static mut 写回、截断语义；
-/// `const fn` 内字段赋值仍不支持（v1 边界，仍显式报错）。
+/// `const fn` 字段赋值（位域 RMW/普通字段/嵌套字段链/复合赋值/循环）；下标/解引用赋值仍不支持。
 #[test]
 fn bitfield_const_static_and_const_fn_construction_and_reads() {
     prepare("const6");
@@ -553,10 +553,63 @@ const fn arr_a() u8 {
     return ARR[1].a
 }
 
+const fn set_bits() Reg {
+    let mut r: Reg = Reg(0u8, 0u8)
+    r.a = 5u8
+    r.b = 2u8
+    return r
+}
+
+const fn bump() Reg {
+    let mut r: Reg = Reg(7u8, 1u8)
+    r.a += 1u8
+    return r
+}
+
+const fn accumulate(n: u8) Reg {
+    let mut r: Reg = Reg(0u8, 0u8)
+    let mut i: u8 = 0u8
+    while i < n {
+        r.a += 1u8
+        i += 1u8
+    }
+    return r
+}
+
+struct Outer {
+    r: Reg,
+    k: i64,
+}
+
+struct P {
+    x: i64,
+    y: i64,
+}
+
+const fn mk_outer() Outer {
+    let mut o: Outer = Outer(Reg(0u8, 0u8), 5i64)
+    o.r.a = 3u8
+    o.r.b = 4u8
+    o.k += 1i64
+    return o
+}
+
+const fn mk_p() P {
+    let mut p: P = P(1i64, 2i64)
+    p.x = 10i64
+    p.y += 5i64
+    return p
+}
+
 const FN: Reg = make(2u8, 3u8)
 const FA: u8 = get_a(FN)
 const FS: u8 = sum(FN)
-const AA: u8 = arr_a()"#],
+const AA: u8 = arr_a()
+const SB: Reg = set_bits()
+const BU: Reg = bump()
+const ACC: Reg = accumulate(5u8)
+const OUT: Outer = mk_outer()
+const PP: P = mk_p()"#],
         r#"    print("C=@{C.a},@{C.b}\n")
     print("T=@{T.a},@{T.b}\n")
     unsafe { print("S=@{(*S).a},@{(*S).b}\n") }
@@ -575,6 +628,11 @@ const AA: u8 = arr_a()"#],
         E::B(v) => v,
     }
     print("EV=@{r.a},@{r.b}\n")
+    print("SB=@{SB.a},@{SB.b}\n")
+    print("BU=@{BU.a},@{BU.b}\n")
+    print("ACC=@{ACC.a},@{ACC.b}\n")
+    print("OUT=@{OUT.r.a},@{OUT.r.b},@{OUT.k}\n")
+    print("PP=@{PP.x},@{PP.y}\n")
     if FA != 2u8 { return 1i64 }
     if FS != 5u8 { return 2i64 }
     if AA != 3u8 { return 3i64 }
@@ -584,6 +642,16 @@ const AA: u8 = arr_a()"#],
     let rc: Reg = C
     if rc.a != 1u8 { return 6i64 }
     if rc.b != 2u8 { return 7i64 }
+    if SB.a != 5u8 { return 8i64 }
+    if SB.b != 2u8 { return 9i64 }
+    if BU.a != 0u8 { return 10i64 }
+    if BU.b != 1u8 { return 11i64 }
+    if ACC.a != 5u8 { return 12i64 }
+    if OUT.r.a != 3u8 { return 13i64 }
+    if OUT.r.b != 4u8 { return 14i64 }
+    if OUT.k != 6i64 { return 15i64 }
+    if PP.x != 10i64 { return 16i64 }
+    if PP.y != 7i64 { return 17i64 }
     return 0i64"#,
     );
     let src = source("const6", "bitfield_const6.man", &text);
@@ -604,35 +672,15 @@ const AA: u8 = arr_a()"#],
         "ARR=1,2,3,4",
         "WIDE=4294967297,2147483647",
         "EV=1,2",
+        "SB=5,2",
+        "BU=0,1",
+        "ACC=5,0",
+        "OUT=3,4,6",
+        "PP=10,7",
     ] {
         assert!(norm.contains(want), "S6 输出应含 `{want}`：{norm}");
     }
-
-    // 边界：const fn 内字段赋值仍不支持（v1 边界，显式报错）。
-    let bad = prog(
-        &[r#"struct Reg {
-    a: u8 : 3,
-    b: u8 : 5,
 }
-
-const fn set_a() Reg {
-    let mut r: Reg = Reg(1u8, 2u8)
-    r.a = 1u8
-    return r
-}
-
-const R2: Reg = set_a()"#],
-        "    return 0i64",
-    );
-    let src = source("const6", "bitfield_const_fn_assign.man", &bad);
-    let (c, _, err) = run_env(&home, &["--check", src.to_str().expect("utf8")]);
-    assert_eq!(c, Some(1), "const fn 位域字段赋值应仍显式拒绝：{err}");
-    assert!(
-        err.contains("const fn 暂不支持给字段"),
-        "诊断应说明 const fn 字段赋值边界：{err}"
-    );
-}
-
 /// S5 正例：泛型 struct 位域（mono 保留宽度 + 泛型 impl 方法）、`#[repr(packed)]`（未对齐 word+位域）、
 /// `#[repr(align(8))]`、u64 宽位域、u8 剩余位不足开新单元。
 #[test]

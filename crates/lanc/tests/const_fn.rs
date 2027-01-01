@@ -2,7 +2,8 @@
 //!
 //! 语义（05/08 §5.7 的受限常量函数）：
 //! - 语法 `const fn name(params) Ret { ... }`（`const` 后紧跟 `fn`；`const NAME: T = ...` 不变）；
-//! - 常量求值器可**展开调用**：参数绑定 + `let`（含 `let mut`）+ 赋值/复合赋值（仅局部变量）+ `return` +
+//! - 常量求值器可**展开调用**：参数绑定 + `let`（含 `let mut`）+ 赋值/复合赋值（局部变量与字段；
+//!   字段赋值 2027-01-01 起：普通字段/位域 RMW/嵌套字段链/复合赋值，仅 `Local` 根）+ `return` +
 //!   `if`/`else` + `while`/`for 整数范围`/`loop` + `break`/`continue` + `assert(cond)` 语句 +
 //!   嵌套/多级 `const fn` 调用（含 `const` 读取）；结果可用于 `const`/`static` 初值、`const _: () = assert(...)`；
 //! - 运行期仍按普通函数调用（不改变代码生成/语义）；
@@ -14,7 +15,7 @@
 //!   全零结构体字段按类型还原零值；引用基字段读仍拒）；
 //!   **R22 起 `match` 表达式可作常量**（枚举/`Option`/`Result` 变体 + 载荷绑定、整数/bool/char
 //!   字面量、`_` 兜底；`const`/`static` 初值与 `const fn` 内皆可；arm 可读外层 `let`/参数）；
-//!   `for-each` 仅数组与 `&数组`/`&mut 数组`（2027-01-01，`const_fn_for_each_ref.rs` 2 tests；切片/Vec 仍拒）、给字段/下标/解引用赋值在常量求值里显式 `E-UNSUPPORTED`（运行期调用不受限）；`let ... else` 常量求值已支持（`const_fn_let_else.rs` 3 tests）；
+//!   `for-each` 仅数组与 `&数组`/`&mut 数组`（2027-01-01，`const_fn_for_each_ref.rs` 2 tests；切片/Vec 仍拒）、下标/解引用赋值在常量求值里显式 `E-UNSUPPORTED`（运行期调用不受限；字段赋值已支持）；`let ... else` 常量求值已支持（`const_fn_let_else.rs` 3 tests）；
 //!   **2027-01-01 起**：`unsafe { }` 按普通块求值、`unchecked { }` 内整数 `+ - *` 回绕（`const_fn_unsafe.rs` 3 tests；`unchecked` 不泄漏进被调 `const fn`）；
 //!   `const fn` 调用预算 fuel=1024 次、调用嵌套上限 32 层、**循环迭代预算 fuel=4096 次**；
 //!   `const fn` 结果**暂不能用于数组长度/重复次数**（resolve 层长度求值未接函数调用，后续轮）；
@@ -783,7 +784,7 @@ fn const_fn_boundaries_are_diagnostics() {
             "const fn bad() i64 {\n    let mut a = [1i64, 2i64]\n    a[0] = 3i64\n    return a[0]\n}\nconst X: i64 = bad()\nfn main() i64 { return 0i64 }\n"
                 .to_string(),
             "E-UNSUPPORTED",
-            "暂不支持给字段/下标/解引用赋值",
+            "暂不支持给下标/解引用赋值",
         ),
         (
             // R20：下标越界在编译期显式报错（不给错值/不拖到运行期）；`a[n]`（n=2，长度 2）。
