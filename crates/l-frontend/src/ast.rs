@@ -406,6 +406,15 @@ pub enum Stmt {
         otherwise: Option<Box<Stmt>>,
         span: Span,
     },
+    /// GL-04f（GAP-19 条件 3）：`if let <pat> = <scrutinee> { then } [else ...]`。
+    /// `pat` 复用 `match` 的单层模式（`_`/变体/字面量）；`else` 分支与 `If` 同形（`else if` 嵌套）。
+    IfLet {
+        pat: MatchPat,
+        scrutinee: Expr,
+        then: Block,
+        otherwise: Option<Box<Stmt>>,
+        span: Span,
+    },
     Loop {
         body: Block,
         span: Span,

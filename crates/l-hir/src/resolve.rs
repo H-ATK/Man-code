@@ -360,6 +360,18 @@ fn walk_stmt_muts(
                 walk_stmt_muts(o, out, hints, mut_only);
             }
         }
+        ast::Stmt::IfLet {
+            scrutinee,
+            then,
+            otherwise,
+            ..
+        } => {
+            walk_expr_muts(scrutinee, out, hints, mut_only);
+            walk_block_muts(then, out, hints, mut_only);
+            if let Some(o) = otherwise {
+                walk_stmt_muts(o, out, hints, mut_only);
+            }
+        }
         ast::Stmt::While { cond, body, .. } => {
             walk_expr_muts(cond, out, hints, mut_only);
             walk_block_muts(body, out, hints, mut_only);
@@ -3670,6 +3682,78 @@ impl Resolver<'_> {
                     then,
                     otherwise,
                 }
+            }
+            // GL-04f（GAP-19 条件 3）：`if let P = e { then } else { else }`
+            // 去糖为 `match e { P => { then }, _ => { else } }`（语句位；`HirExprKind::Block` 承载分支体）。
+            // `while let` 已由 parser 改写成 `loop { if let ... else { break } }`。
+            Stmt::IfLet {
+                pat,
+                scrutinee,
+                then,
+                otherwise,
+                span,
+            } => {
+                let scrutinee = self.resolve_expr(scrutinee);
+                self.push_scope();
+                let pat = self.resolve_arm_pat(pat);
+                let then_block = self.resolve_block(then);
+                self.pop_scope();
+                let block_expr = |b: HirBlock| HirExpr {
+                    kind: HirExprKind::Block(Box::new(b)),
+                    ty: None,
+                    span: *span,
+                };
+                // `_` 模式无条件匹配：不建 match（对任意类型 scrutinee 都合法；只求值一次并丢弃），
+                // 等价于「`let _ = e` 后执行 then」；else 不可达、不降级。
+                if matches!(pat, HirArmPat::Wild) {
+                    let mut stmts = vec![HirStmt::Let {
+                        local: LocalId(u32::MAX),
+                        name: "_".to_string(),
+                        mutable: false,
+                        ty: None,
+                        init: Some(scrutinee),
+                    }];
+                    stmts.extend(then_block.stmts);
+                    return HirStmt::Semi(block_expr(HirBlock {
+                        stmts,
+                        tail: then_block.tail,
+                    }));
+                }
+                // else：无 → 空块；普通 `else { ... }`（parser 包成 `If { cond: true, then: block }`）→ 该块；
+                // 其余（`else if` / `else if let`）→ 单语句块（嵌套语句在其内执行）。
+                let else_block = match otherwise.as_deref() {
+                    None => HirBlock::empty(),
+                    Some(Stmt::If {
+                        cond: ast::Expr::Bool(true, _),
+                        then: b,
+                        otherwise: None,
+                        ..
+                    }) => self.resolve_block(b),
+                    Some(other) => HirBlock {
+                        stmts: vec![self.resolve_stmt(other)],
+                        tail: None,
+                    },
+                };
+                let arms = vec![
+                    HirArm {
+                        pat,
+                        body: block_expr(then_block),
+                        span: *span,
+                    },
+                    HirArm {
+                        pat: HirArmPat::Wild,
+                        body: block_expr(else_block),
+                        span: *span,
+                    },
+                ];
+                HirStmt::Semi(HirExpr {
+                    kind: HirExprKind::Match {
+                        scrutinee: Box::new(scrutinee),
+                        arms,
+                    },
+                    ty: None,
+                    span: *span,
+                })
             }
             Stmt::While { cond, body, .. } => {
                 let cond = self.resolve_expr(cond);

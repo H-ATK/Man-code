@@ -589,6 +589,24 @@
       "rule": "ForEachStmt",
       "expect": "reject",
       "source": "fn f(xs: &[(i64,); 2]) i64 { for () in xs { } return 0i64 }"
+    },
+    {
+      "id": "G-S-96",
+      "rule": "IfLetStmt",
+      "expect": "accept",
+      "source": "fn f(o: Option<i64>) i64 {\n    if let Option::Some(v) = o {\n        return v\n    } else {\n        return 0i64\n    }\n}"
+    },
+    {
+      "id": "G-S-97",
+      "rule": "WhileLetStmt",
+      "expect": "accept",
+      "source": "fn f(o: Option<i64>) i64 {\n    let mut x: Option<i64> = o\n    while let Option::Some(v) = x {\n        x = Option::None\n    }\n    return 0i64\n}"
+    },
+    {
+      "id": "G-S-98",
+      "rule": "IfLetStmt",
+      "expect": "reject",
+      "source": "fn f(o: Option<i64>) i64 { if let = o { return 1i64 } return 0i64 }"
     }
   ]
 }

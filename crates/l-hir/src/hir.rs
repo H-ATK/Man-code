@@ -475,6 +475,9 @@ pub enum HirExprKind {
         scrutinee: Box<HirExpr>,
         arms: Vec<HirArm>,
     },
+    /// GL-04f：块表达式（`{ stmts; tail }`）。v1 只由 `if let` 去糖生成（match 的分支体；
+    /// 块尾值规则保证其值为 `()`/`!`，结果被丢弃）；不新增源语法。
+    Block(Box<HirBlock>),
     Error,
 }
 

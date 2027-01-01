@@ -1166,6 +1166,21 @@ impl<'a> Mono<'a> {
                     .map(|s| Box::new(self.rewrite_stmt(s, map))),
                 span: *span,
             },
+            Stmt::IfLet {
+                pat,
+                scrutinee,
+                then,
+                otherwise,
+                span,
+            } => Stmt::IfLet {
+                pat: self.rewrite_match_pat(pat, map),
+                scrutinee: self.rewrite_expr(scrutinee, map),
+                then: self.rewrite_block(then, map),
+                otherwise: otherwise
+                    .as_ref()
+                    .map(|s| Box::new(self.rewrite_stmt(s, map))),
+                span: *span,
+            },
             Stmt::Loop { body, span } => Stmt::Loop {
                 body: self.rewrite_block(body, map),
                 span: *span,

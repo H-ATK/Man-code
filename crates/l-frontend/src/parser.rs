@@ -758,6 +758,28 @@ impl Parser {
         }
     }
 
+    /// `if` / `if let` 共用的 `else` 解析：`else if ...` → 嵌套 `parse_stmt`（可为 `If`/`IfLet`）；
+    /// `else { ... }` → 包成 `If { cond: true, then: block }`（AST 无 Block 语句）。
+    fn parse_else_tail(&mut self) -> Option<Box<Stmt>> {
+        if !self.at(&TokenKind::Else) {
+            return None;
+        }
+        let estart = self.span();
+        self.bump();
+        self.skip_newlines();
+        if self.at(&TokenKind::If) {
+            return Some(Box::new(self.parse_stmt()));
+        }
+        let block = self.parse_block();
+        let span = estart.merge(self.prev_span());
+        Some(Box::new(Stmt::If {
+            cond: Expr::Bool(true, estart),
+            then: block,
+            otherwise: None,
+            span,
+        }))
+    }
+
     fn parse_use(&mut self) -> UseDecl {
         let start = self.span();
         self.bump(); // use
@@ -1779,42 +1801,70 @@ impl Parser {
             }
 
             TokenKind::If => {
-                let cond = self.parse_expr();
-                let then = self.parse_block();
-                self.skip_newlines();
-
-                let otherwise = if self.at(&TokenKind::Else) {
-                    let estart = self.span();
-                    self.bump();
-                    self.skip_newlines();
-                    if self.at(&TokenKind::If) {
-                        // `else if` → 嵌套 If
-                        let nested = self.parse_stmt();
-                        Some(Box::new(nested))
-                    } else {
-                        let block = self.parse_block();
-                        let span = estart.merge(self.prev_span());
-                        Some(Box::new(Stmt::If {
-                            cond: Expr::Bool(true, estart),
-                            then: block,
-                            otherwise: None,
-                            span,
-                        }))
-                    }
+                // GL-04f（GAP-19 条件 3）：`if let <pat> = <scrutinee> { ... } [else ...]`
+                // 与普通 `if` 共用 else/else-if 结构；只把条件换成「模式 = 表达式」。
+                let let_pat = if self.at(&TokenKind::Let) {
+                    self.bump(); // let
+                    let pat = self.parse_match_pat();
+                    self.expect(&TokenKind::Eq, "`=`");
+                    Some((pat, self.parse_expr()))
                 } else {
                     None
                 };
+                let cond = match &let_pat {
+                    Some(_) => None,
+                    None => Some(self.parse_expr()),
+                };
+                let then = self.parse_block();
+                self.skip_newlines();
 
+                let otherwise = self.parse_else_tail();
                 let span = start.merge(self.prev_span());
-                Stmt::If {
-                    cond,
-                    then,
-                    otherwise,
-                    span,
+                if let Some((pat, scrutinee)) = let_pat {
+                    Stmt::IfLet {
+                        pat,
+                        scrutinee,
+                        then,
+                        otherwise,
+                        span,
+                    }
+                } else {
+                    Stmt::If {
+                        cond: cond.expect("非 let 分支必有条件"),
+                        then,
+                        otherwise,
+                        span,
+                    }
                 }
             }
 
             TokenKind::While => {
+                // GL-04f（GAP-19 条件 3）：`while let <pat> = <scrutinee> { body }`
+                // 语义 = `loop { if let <pat> = <scrutinee> { body } else { break } }`（每轮重新求值 scrutinee）。
+                if self.at(&TokenKind::Let) {
+                    self.bump(); // let
+                    let pat = self.parse_match_pat();
+                    self.expect(&TokenKind::Eq, "`=`");
+                    let scrutinee = self.parse_expr();
+                    let body = self.parse_block();
+                    let span = start.merge(self.prev_span());
+                    let iflet = Stmt::IfLet {
+                        pat,
+                        scrutinee,
+                        then: body,
+                        otherwise: Some(Box::new(Stmt::Break(span))),
+                        span,
+                    };
+                    let loop_body = Block {
+                        stmts: vec![iflet],
+                        tail: None,
+                        span,
+                    };
+                    return Stmt::Loop {
+                        body: loop_body,
+                        span,
+                    };
+                }
                 let cond = self.parse_expr();
                 let body = self.parse_block();
                 let span = start.merge(self.prev_span());

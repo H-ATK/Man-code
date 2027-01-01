@@ -769,6 +769,7 @@ fn eval_const_expr(
         HirExprKind::Layout { kind, ty, field } => const_layout_value(*kind, *ty, field, types)
             .map(GlobalInit::Int)
             .map_err(|reason| (expr.span, reason)),
+        HirExprKind::Block(_) => Err((expr.span, "块表达式不是常量".to_string())),
         HirExprKind::Error => Err((expr.span, "表达式无效".to_string())),
         // B3-R12（GL-11a/GAP-28）：函数名作常量值——`const fn` 内函数指针局部/实参/返回值
         // （`const fn pick(f: fn(..) -> .., ..) fn(..) -> .. { return f }`、`pick(inc, dec, 1i64)`）；
@@ -6005,7 +6006,15 @@ impl<'a> FnBuilder<'a> {
             // `lower_expr` 只"算"不"发射"，所以这里必须经 `lower_operand`
             // 落到一个临时局部——否则这段计算会从 MIR 里消失（静默丢代码）
             HirStmt::Semi(expr) => {
-                self.lower_tail_or_stmt(expr);
+                // GL-04f：`if let`/`while let` 去糖为语句位 `Match`/`Block`——值本就丢弃，
+                // 直接 `lower_expr`（不物化结果临时）。否则分支全发散时结果临时只在不可达 join
+                // 里 StorageLive，函数末的 StorageDead 会触发 E-MIR-DEAD-NOT-LIVE。
+                match &expr.kind {
+                    HirExprKind::Match { .. } | HirExprKind::Block(_) => {
+                        let _ = self.lower_expr(expr);
+                    }
+                    _ => self.lower_tail_or_stmt(expr),
+                }
             }
 
             HirStmt::Return(value) => {
@@ -10398,6 +10407,23 @@ impl<'a> FnBuilder<'a> {
                 Some(Rvalue::Const(ConstValue::Int { value, ty: rty }))
             }
             HirExprKind::LibConst { .. } => None,
+            // GL-04f：块表达式（`if let` 去糖的分支体）——按语句块降级；其值不参与返回
+            // （块尾值规则保证 `()`/`!`，match 结果随后被丢弃）。块内语句与尾部照常降级。
+            HirExprKind::Block(block) => {
+                let mark = self.begin_scope();
+                for stmt in &block.stmts {
+                    self.lower_stmt(stmt);
+                }
+                if let Some(tail) = &block.tail {
+                    self.lower_tail_or_stmt(tail);
+                }
+                self.end_scope(mark);
+                if self.current.is_some() {
+                    Some(Rvalue::Const(ConstValue::Unit))
+                } else {
+                    None
+                }
+            }
             HirExprKind::Error => None,
         }
     }
@@ -10664,6 +10690,10 @@ impl<'a> FnBuilder<'a> {
         let mut wildcard_used = false;
         for (arm, block) in arms.iter().zip(arm_blocks.iter()) {
             self.switch_to(*block);
+            // GL-04f：分支体可能是 Block（`if let` 去糖），其中可含 `return`/`break`。与 `lower_if`
+            // 一致：把该分支新建的局部（绑定/临时）划到 branch_base 之后，`Return` 的 live 恢复
+            // 才不会把它们在全函数范围重新标活（否则落空路径会 StorageDead 未 StorageLive 的局部）。
+            self.branch_bases.push(self.locals.len());
             // GAP-03 新批 R9：arm 的 bindings / 隐藏 `unbound` / `unbound_enum` 归 **arm 作用域**——
             // arm 结束（含 join 前）就 Drop + StorageDead，不再拖到函数末（R1 的「pattern binding 留到
             // 函数末」边界）。否则：未执行 arm 的隐藏局部在函数末被当活跃而 Drop（未初始化 garbage/双 free），
@@ -10776,6 +10806,7 @@ impl<'a> FnBuilder<'a> {
             if self.current.is_some() {
                 self.terminate(Terminator::Goto { target: join });
             }
+            self.branch_bases.pop();
         }
 
         // 没有 `_` 分支时，otherwise 指向一个 unreachable 块
@@ -10863,6 +10894,8 @@ impl<'a> FnBuilder<'a> {
         let mut wildcard_used = false;
         for (arm, block) in arms.iter().zip(arm_blocks.iter()) {
             self.switch_to(*block);
+            // GL-04f：同上——分支体可为 Block（`if let` 去糖），含 `return` 时按分支恢复 live。
+            self.branch_bases.push(self.locals.len());
             if matches!(arm.pat, HirArmPat::Wild) {
                 wildcard_used = true;
             }
@@ -10878,6 +10911,7 @@ impl<'a> FnBuilder<'a> {
             if self.current.is_some() {
                 self.terminate(Terminator::Goto { target: join });
             }
+            self.branch_bases.pop();
         }
 
         if !wildcard_used {
@@ -13276,6 +13310,7 @@ impl<'a> FlagScan<'a> {
                     self.scan_value(&arm.body, true);
                 }
             }
+            HirExprKind::Block(block) => self.scan_block(block, cf),
             HirExprKind::Int { .. }
             | HirExprKind::Float { .. }
             | HirExprKind::Char(_)

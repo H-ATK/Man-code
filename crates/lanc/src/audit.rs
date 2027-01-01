@@ -250,6 +250,7 @@ fn walk_expr(e: &HirExpr, c: &mut Counts) {
                 walk_expr(&arm.body, c);
             }
         }
+        HirExprKind::Block(block) => walk_block(block, c),
         // 叶子 / 无子表达式
         HirExprKind::Int { .. }
         | HirExprKind::Float { .. }

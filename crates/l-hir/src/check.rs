@@ -7343,6 +7343,16 @@ impl Checker<'_> {
                 result_ty
             }
 
+            // GL-04f：块表达式（`if let` 去糖的分支体）——按语句块检查（块尾值规则照常生效）；
+            // 值 = 块尾类型（无尾表达式 = `()`）。
+            HirExprKind::Block(block) => {
+                self.check_block(block);
+                match &block.tail {
+                    Some(t) => t.ty,
+                    None => Some(self.types.unit()),
+                }
+            }
+
             HirExprKind::Error => None,
         };
 
@@ -8951,8 +8961,20 @@ fn block_returns(block: &HirBlock) -> bool {
         // 里面的 `return` 依然是本函数的返回（见测试 I-02）。
         HirStmt::Unsafe { body } => block_returns(body),
         HirStmt::Unchecked { body } => block_returns(body),
+        // GL-04f：`if let`/`while let` 去糖后的 `Semi(Block/Match)`（分支体是 Block）——
+        // 保守地看任一分支里有没有 `return`（与 While/Loop/For 的保守口径一致）。
+        HirStmt::Semi(e) => expr_returns(e),
         _ => false,
     })
+}
+
+/// GL-04f：表达式里（去糖生成的 Block/Match 分支体）是否有显式 `return`。
+fn expr_returns(e: &HirExpr) -> bool {
+    match &e.kind {
+        HirExprKind::Block(b) => block_returns(b),
+        HirExprKind::Match { arms, .. } => arms.iter().any(|a| expr_returns(&a.body)),
+        _ => false,
+    }
 }
 
 /// R17（2026-12-19）：元素复制语义的「可复制纯数据」判据。用于 for-each、`Vec` 下标读取/写入、
