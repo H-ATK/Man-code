@@ -46,6 +46,7 @@ print('turnBoundary', rows['turnBoundary']['val'])
 - **达到上限/已停**：`phase=blocked`（`round-limit`）或旧主线已停止且无活跃写入（blocked / 无 goal / 确认 idle）→ 确认旧主线无正在运行的 turn/进程后，按 §4 派新 AI。旧 goal 已 blocked 时不要 resume/再开 goal，避免双写。
 - **用户主动暂停**：若会话尾部有用户明确的“暂停/先停”等指令，或目标由用户 pause，**不要违背用户暂停**；只记录，待下次巡查/用户醒来处理。
 - **active 但卡住**：连续 2 次巡查无新提交、cache mtime 无更新、roundsStarted 不增，且确认无后台回归任务 → 先让旧主线停止（暂停 goal/turn 结束，不能双写）再派新 AI；若无法确认旧主线停止，不派，记录并继续观察/报告。
+- **等待审批 ≠ 停摆（05:30 遇到）**：新顶层会话默认权限是 `workspace-write`；它提交后 `git push` 因沙箱下 `ssh.exe` 无法创建信号管道失败，正停在 DSH 审批卡片（请求 `danger-full-access` 推送）。此时 cache 不动、rounds=0、pending approval 是**正常等待用户批准**：**禁止重复派新 AI、禁止代点审批/改权限**；记录并等待用户批准（或用户明确授权）。批准后继续按 §5 观察自动 rounds；若一直未批，保持巡查/写明阻塞即可。
 - **巡查记录**：每次向 §6 追加一行（时间 / goal phase+rounds / HEAD / 动作）；不要动主线 WIP、不要改代码。
 
 ## 4. 接班模板（用 subagent 派新 AI）
@@ -90,3 +91,4 @@ print('turnBoundary', rows['turnBoundary']['val'])
 - 2027-01-02 04:00：mainline goal active 39/40（cache mtime 03:59:44；lastTurn 744）；HEAD `57a97497e`（03:55:51，origin 同步），03:35–03:55 有新提交 → 仍在最后阶段，不打扰；未接班。下次巡查 04:30（预计 40/40 blocked，准备按 §4 接班）。
 - 2027-01-02 04:30：mainline goal active 39/40（cache mtime 04:29:59；lastTurn 744）；最新代码提交仍 `57a97497e`（03:55:51；origin 已同步，本半小时无新提交），但 lastStep 176569→176686、pendingCalls 有运行中调用、会话文件 04:29:57 仍在写 → 仍在长轮中推进，**未停摆**，不打扰、不接班。下次巡查 05:00。
 - 2027-01-02 05:00：旧主线 goal **blocked 40/40**（`round-limit`，04:42；cache 04:42:35；idle）。05:01 先尝试 `subagent` 派 `mainline-night-1`（f7e708fe…），其 `create_goal` 报错（需顶层/真人回合），已停手且未改文件；改用 DSH UI 新建顶层会话 **`session-5d7d1dab-0403-4822-b1d9-09a2aae69110`**（标题“Man主线 Gate-L 清单自动推进”，作用域 `Man语言开发`，权限 workspace-write）并发送 D526/D525 接班指令；它已自建 `goal-619a4a2e…`（active、max 40；05:01:37 rounds=0，初始轮进行中）。旧主线保持 blocked，不再写；新顶层会话为唯一写者。下次巡查 05:30（查新会话 rounds 递增 + 新提交，验证自动续轮）。
+- 2027-01-02 05:30：新 AI goal 仍 active、**roundsStarted=0**（turn 1/step 84 进行中）；05:07:18 已提交 `298b8219e`（12 个自有文件，gl-04f 结构体 let 解构），但 `git push origin main` 因沙箱下 `ssh.exe` 创建信号管道被拒（Win32 error 5），正在等待用户批准 `danger-full-access` 审批卡（`approval/asked` seq 657，05:07:26）；origin 仍 `fa9cce7f0`。**这是等待用户审批，不是停摆**，未重复派 AI、未代点审批；待用户批准后继续观察自动 rounds。下次巡查 06:00。
