@@ -223,7 +223,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R"
   },
-  "state": "▶ B38 20/40（R20 Σ (n^3 mod 9)（n≤N））；tests 2887；miscompile 961/961；探针 700/6300；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/20；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B38 20/40（R20 Σ (n^3 mod 9)（n≤N））；tests 2887；miscompile 961/961；探针 700/6300；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/20；R20 全量 checkpoint 961/961；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "active": false,
     "note": "schedule-af161231 deleted 2027-01-01 08:4x per user: no periodic checks; dispatch new AI only when current writer cannot auto-continue; schedule_list 0"
@@ -425,7 +425,7 @@
     "lead": "no checks; no schedule; if b29 cannot auto-continue/stops -> verify then dispatch fresh DSH subagent"
   },
   "b38": {
-    "state": "ACTIVE 20/40 by b29-takeover; R20 b944 sum of n^3 modulo 9; tests 2887; miscompile 961/961; probes 700 dirs/6300; matrix r1015",
+    "state": "ACTIVE 20/40 by b29-takeover; R20 b944 sum of n^3 modulo 9; tests 2887; miscompile 961/961; probes 700 dirs/6300; matrix r1015; R20 full checkpoint 961/961",
     "rounds_done": 20,
     "rounds_total": 40,
     "owner": "b29-takeover"
