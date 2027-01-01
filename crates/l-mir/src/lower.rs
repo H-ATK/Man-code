@@ -8440,26 +8440,22 @@ impl<'a> FnBuilder<'a> {
 
             HirExprKind::Unary { op, expr: inner } => match op {
                 UnOp::Deref => {
-                    // GL-11c R26：`*b` 在**值上下文**不能把 `Box<T>` 里的非 Copy 有析构值移出来
-                    // （`&*b`/`&mut *b` 走 `lower_place`，不受此限；`box_take(b)` 才是取回所有权）。
-                    if let Some(it) = inner.ty {
-                        if let l_types::TyData::Box(elem) = self.types.data(it) {
-                            if self.types.data(*elem).needs_drop(self.types) {
-                                let name = crate::print::ty_name(self.types, *elem);
-                                self.diags.push(
-                                    Diagnostic::error(
-                                        codes::UNSUPPORTED,
-                                        expr.span,
-                                        format!(
-                                            "不能把 `Box<{name}>` 里的非 Copy 值移出来（`*b` 只能读 Copy/纯数据元素）"
-                                        ),
-                                    )
-                                    .with_help(
-                                        "用 `&*b` 借用读（`&T`），或 `box_take(b)` 把值移出来并释放 Box",
-                                    ),
-                                );
-                                return None;
-                            }
+                    // GL-11c（2027-01-01）：`*b` 在**值上下文**把 `Box<T>` 里的非 Copy 有析构值移出来 =
+                    // 消费 `b`（load 堆上 T + free 外壳），复用 `box_take` 的 MIR 形状：move_check 标 b 已移走
+                    // （再用 → `E-USE-AFTER-MOVE`）；borrow 检查按写 b（与 `&b`/`&*b`/`&mut *b` 冲突 →
+                    // `E-BORROW-CONFLICT`）。`&*b`/`&mut *b` 走 `lower_place` 不受此限；Copy/纯数据元素仍按读。
+                    let box_elem = match inner.ty {
+                        Some(it) => match self.types.data(it) {
+                            l_types::TyData::Box(e) => Some(*e),
+                            _ => None,
+                        },
+                        None => None,
+                    };
+                    if let Some(elem) = box_elem {
+                        if self.types.data(elem).needs_drop(self.types) {
+                            let value = self.lower_operand(inner)?;
+                            self.mark_operand_moved(&value);
+                            return Some(Rvalue::BoxTake { value, elem, ty });
                         }
                     }
                     let mut place = self.lower_place(inner)?;

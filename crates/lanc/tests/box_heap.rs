@@ -2,14 +2,14 @@
 //!
 //! R26 增补：`Box<String>`/`Box<Vec<T>>`/`Box<Box<T>>`/含堆聚合（元素 drop glue + move 进堆）、
 //! `box_take(b)`（取回所有权并 free 外壳）、`b.field` 自动解引用（R26 仅 Copy/纯数据字段）、
-//! `Box::new(x)` 别名（= `box_new`）；`*b` 不能移出非 Copy 值；`*b = …` 非 Copy 写回 R7 起支持（先析构旧 `*b` 再存新值，复用盒分配；仍须 `let mut b`）。
+//! `Box::new(x)` 别名（= `box_new`）；`*b` 移出非 Copy 值 2027-01-01 起支持（消费 b、load 堆上 T、free 外壳，等价 `box_take(b)`；再用 b → `E-USE-AFTER-MOVE`、与 `&b`/`&*b`/`&mut *b` 活跃借用冲突 → `E-BORROW-CONFLICT`）；`*b = …` 非 Copy 写回 R7 起支持（先析构旧 `*b` 再存新值，复用盒分配；仍须 `let mut b`）。
 //!
 //! GAP-03 新批 R18（2026-12-20）：**非 Copy 字段访问与部分移动**——`b.s` 读/借用（`string_len(b.s)`/`&b.s`）、
 //! 移出（`let s = b.s`）、覆盖（`b.s = new` 先析构旧值）均已放开；部分移出后作用域末只析构剩余字段 +
 //! 释放外壳；`*b = H(..)` 部分移出后只析构剩余字段再整体覆盖；整体使用/二次移动/显式 `drop(b)`/`box_take(b)`、
 //! `&b.s` 借用期间移出/覆盖 `b.s`、`&*b` 借用期间移出字段 → move_check/borrow 拒绝（`E-USE-AFTER-MOVE`/
 //! `E-BORROW-CONFLICT`）。本轮把原 R26 的 `box_field_noncopy_read.man`/`box_field_noncopy_write.man` 两个
-//! 负例移出（现为合法），正/负例见 `box_field_move.rs`。整 `*b` 移出非 Copy 值仍 `E-UNSUPPORTED`（`box_deref_move_holder`）。
+//! 负例移出（现为合法），正/负例见 `box_field_move.rs`。整 `*b` 移出非 Copy 值自 2027-01-01 起支持（原 `box_deref_move_holder` 负例转正，见 `box_deref_move_owned_values`；移出后语义负例见 `box_owned_element_rules`）。
 //!
 //! 语义（第一刀，边界如实）：
 //! - `TyData::Box(TyId)`：布局 `{ ptr }`（一个机器字），**非 Copy**、`needs_drop=true`（move 追踪 + 作用域末释放）；
@@ -411,23 +411,99 @@ fn box_owned_elements_move_take_and_drop() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
-/// R26 负例：非 Copy 元素不能从 `*b` 移出 / 不能 `*b =` 写回；非 Copy 字段不自动解引用；
+/// GL-11c（2027-01-01）：`*b` 在值上下文把 `Box<T>` 里的**非 Copy 有析构值**移出来——lower 成 `Rvalue::BoxTake`
+/// （消费 b、load 堆上 T、free 外壳，等价 `box_take(b)`）；`let v: String = *b`/`let h: Holder = *b`/`consume(*b)`/
+/// `return *b`/`Box<Vec<String>>`/`Box<Box<String>>` 均通过；移出后 b 不可再用、与活跃借用冲突（负例见
+/// `box_owned_element_rules`）；`--run` exit 0（无双重 free/析构正确）。
+#[test]
+fn box_deref_move_owned_values() {
+    const DEREF_MOVE_SRC: &str = r#"#[panic_handler]
+fn on_panic() ! { loop { } }
+
+struct Holder { s: String, n: i64 }
+fn consume(s: String) i64 { return string_len(s) as i64 }
+fn take_box(b: Box<String>) String { return *b }
+fn main() i64 {
+    let b: Box<String> = box_new(string_from("ab"))
+    let v: String = *b
+    if string_len(v) != 2usize { return 1i64 }
+    let b2: Box<String> = box_new(string_from("xyz"))
+    let n = consume(*b2)
+    if n != 3i64 { return 2i64 }
+    let hb: Box<Holder> = box_new(Holder(string_from("q"), 7i64))
+    let h: Holder = *hb
+    if h.n != 7i64 || string_len(h.s) != 1usize { return 3i64 }
+    let b3: Box<String> = box_new(string_from("zz"))
+    let s3: String = *b3
+    if !string_eq_str(s3, "zz") { return 4i64 }
+    let mut bv: Box<Vec<String>> = box_new(vec_new())
+    vec_push(*bv, string_from("k"))
+    let vv: Vec<String> = *bv
+    if vec_len(vv) != 1usize { return 5i64 }
+    let bb: Box<Box<String>> = box_new(box_new(string_from("n")))
+    let inner: Box<String> = *bb
+    let s4: String = *inner
+    if string_len(s4) != 1usize { return 6i64 }
+    let s5: String = take_box(box_new(string_from("r")))
+    if !string_eq_str(s5, "r") { return 7i64 }
+    return 0i64
+}"#;
+    let src = source("box_deref_move_owned.man", DEREF_MOVE_SRC);
+    let home = target_home("deref-move");
+    let (exit, out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(exit, Some(0), "--check 应通过：stdout={out} stderr={err}");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "`*b` 非 Copy 移出正向用例应运行返回 0：stdout={out} stderr={err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// 负例：`*b` 移出后再用/再 drop/借用冲突（2027-01-01 起移出合法）；不能 `*b =` 写回（不可变）；非 Copy 字段不自动解引用；
 /// `box_take` 的类型/arity/借用/重复取；move 进 Box 后源不可再用；`#[no_alloc]` 计分配。
 #[test]
 fn box_owned_element_rules() {
     let header = "#[panic_handler]\nfn on_panic() ! { loop { } }\nstruct Pair {\n    a: i64,\n    b: i64\n}\nstruct Holder {\n    s: String,\n    n: i64\n}\n";
     let cases: Vec<(&str, &str, &str, &str)> = vec![
+        // 2027-01-01：`*b` 非 Copy 移出已支持（原 `box_deref_move_string/holder` 负例转正，见 `box_deref_move_owned_values`）；
+        // 下列为移出后的语义负例：再用 b / 再 drop / 与活跃借用冲突。
         (
-            "box_deref_move_string.man",
-            "fn f() {\n    let b: Box<String> = box_new(string_from(\"a\"))\n    let s = *b\n}\n",
-            "E-UNSUPPORTED",
-            "不能把 `Box<String>` 里的非 Copy 值移出来",
+            "box_deref_move_twice.man",
+            "fn f() {\n    let b: Box<String> = box_new(string_from(\"a\"))\n    let s = *b\n    let t = *b\n}\n",
+            "E-USE-AFTER-MOVE",
+            "已 move/drop",
         ),
         (
-            "box_deref_move_holder.man",
-            "fn f() {\n    let b: Box<Holder> = box_new(Holder(string_from(\"a\"), 1i64))\n    let h = *b\n}\n",
-            "E-UNSUPPORTED",
-            "不能把 `Box<Holder>` 里的非 Copy 值移出来",
+            "box_deref_move_use_after.man",
+            "fn f() {\n    let b: Box<String> = box_new(string_from(\"a\"))\n    let s = *b\n    let c = b\n}\n",
+            "E-USE-AFTER-MOVE",
+            "已 move/drop",
+        ),
+        (
+            "box_deref_move_drop_after.man",
+            "fn f() {\n    let b: Box<String> = box_new(string_from(\"a\"))\n    let s = *b\n    drop(b)\n}\n",
+            "E-DOUBLE-DROP",
+            "被重复 drop/free",
+        ),
+        (
+            "box_deref_move_borrowed_whole.man",
+            "fn f() {\n    let b: Box<String> = box_new(string_from(\"a\"))\n    let r = &b\n    let s = *b\n    if string_len(*r) != 1usize { }\n}\n",
+            "E-BORROW-CONFLICT",
+            "正被 `&b` 借用",
+        ),
+        (
+            "box_deref_move_borrowed_deref.man",
+            "fn f() {\n    let b: Box<String> = box_new(string_from(\"a\"))\n    let r = &*b\n    let s = *b\n    let n = string_len(r)\n}\n",
+            "E-BORROW-CONFLICT",
+            "正被 `&b.*` 借用",
+        ),
+        (
+            "box_deref_move_borrowed_mut.man",
+            "fn f() {\n    let mut b: Box<String> = box_new(string_from(\"a\"))\n    let r = &mut *b\n    let s = *b\n    string_push_char(r, 'x')\n}\n",
+            "E-BORROW-CONFLICT",
+            "正被 `&mut b.*` 借用",
         ),
         // GAP-03 新批 R7：`*b = …` 对非 Copy 有析构元素已放开（先析构旧 `*b` 再存新值）；仍须 `let mut b`。
         (

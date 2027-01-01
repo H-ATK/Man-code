@@ -13,7 +13,7 @@
 //! borrow check 对 Box 根 Deref 的移动/写入用 place 路径对照借用（读仍沿用旧跳过，避免破坏 `&mut *b` 后
 //! 读 `*b` 的既有 NLL 用例）；move_check 对编译器生成的 Box 外壳 `Free` 只查整根/整 `*` 已移走。
 //!
-//! 边界（如实）：整 `*b` 的**非 Copy 值移出**仍拒绝（用 `box_take(b)` 或字段级移出）；`Box` 字段级移动后
+//! 边界（如实）：整 `*b` 的**非 Copy 值移出**自 2027-01-01 起支持（消费 b、load 元素、free 外壳，等价 `box_take(b)`；再用 b → `E-USE-AFTER-MOVE`、与活跃借用冲突 → `E-BORROW-CONFLICT`）；`Box` 字段级移动后
 //! `for` 遍历/嵌套借用别名等更广场景未测；`#[no_alloc]` 里 Box 参数/部分移出仍按分配器使用拒绝（与 Box 析构一致）；
 //! `Box<dyn Trait>`/`Box<&T>` 等元素限制不变；诊断码仍 102（无新码）、内建名仍 32 行。
 use std::path::PathBuf;
@@ -252,18 +252,20 @@ fn main() i64 {
             "E-BORROW-CONFLICT",
             "无法写入 `b.*.s`：它正被 `&b.*.s` 借用",
         ),
+        // 2027-01-01：整 `*b` 非 Copy 移出已支持（等价 `box_take(b)`）；移出后再用 b → E-USE-AFTER-MOVE。
         (
-            "whole_move_still_rejected.man",
+            "whole_move_then_use_rejected.man",
             r#"struct H { s: String, t: String, k: i64 }
 
 fn main() i64 {
     let b: Box<H> = box_new(H(string_from("aa"), string_from("bb"), 7i64))
     let h: H = *b
+    let c = b
     return string_len(h.s) as i64
 }
 "#,
-            "E-UNSUPPORTED",
-            "不能把 `Box<H>` 里的非 Copy 值移出来",
+            "E-USE-AFTER-MOVE",
+            "已 move/drop",
         ),
     ];
     for (name, body, code, needle) in cases {
