@@ -7,14 +7,14 @@
 > **D518（“直接开”）**：D398 定案；B7 外部试用准备、auditor 独立预审（非外部人工审计）、verify-runtime 无遥测观察；COMMON-01-4 ⬜；D514 大验证不变。
 > **D519（用户）**：整个语言设计全部写完再搞试用；B7 材料仅草稿，不公开/不邀请；COMMON-01-4 仍 ⬜；auditor/verify-runtime 继续有界预审/观察。
 > **D522（用户）**：core-2 暂停（`552e4a6fa`；GL-04e S1–S2；无 WIP）；其他 AI inactive。
-> **D523（主线 AI 接手，2027-01-01 14:51）**：GL-04e S3–S4 已交（S3 `3cedef04f`；S4 回填 07/22）；下一步 GL-04f → GL-08 接入；D514 清单优先；不称 clean。
+> **D523（主线 AI 接手，2027-01-01 14:51）**：GL-04e S3–S4 已交；**GL-08 G8-5a 已交（`b5f632d18`）**；下一步 GL-08 余项 → GL-04f；D514 清单优先；不称 clean。
 
 ## 一句话
-**主线 AI 已接手（GL-04e S1–S4 已交；S3 `3cedef04f`）；下一步 GL-04f → GL-08 接入；Gate-L NOT_PASSED、1.0 未完成、不称 clean。**
+**主线 AI 已接手（GL-04e S1–S4、GL-08 G8-5a 已交）；下一步 GL-08 余项 → GL-04f；Gate-L NOT_PASSED、1.0 未完成、不称 clean。**
 
 ## 当前状态（截至 2027-01-01 14:51）
-- 最新：主线 AI 接手（D523），GL-04e S1–S4 已交（S1 `f11d5df8c`/S2 `552e4a6fa`/S3 `3cedef04f`/S4 本提交）；ISS-07 FIXED；其他 AI 停等。
-- **GL-04e S3/S4**：`package_visibility` 14/14；l-hir visibility 13/generics 8/const_generics 3/mans_lib 4 回归过；fmt 0；07 §3.1.2/§3.2.2/§3.4.4 + 22 GAP-05/GAP-07 回填（不关 GAP）；下一步 GL-04f → GL-08 接入（ISS-02）。
+- 最新：主线 AI 接手（D523）；GL-04e S1–S4（S3 `3cedef04f`/S4 `d967f474b`）+ GL-08 G8-5a（`b5f632d18`）；ISS-07 FIXED；其他 AI 停等。
+- **GL-04e S3/S4**：`package_visibility` 14/14；l-hir visibility 13 等回归过；fmt 0；07/22 回填（GAP 不关）。**GL-08 G8-5a**：`PlatformSpec` + `use std` 门（`E-PLATFORM-STD-UNAVAILABLE`；codes 105；platform 7+8）；下一步 GL-08 余项 → GL-04f 余项。
 - B39 停于 R10/40（`8657396f4`；checkpoint 回填 `47cbfcc77`；991/991，2010.83s）；R11–R40/B40 不跑。tests 2917（B39-R10 基线；D514+ 未重算，最终验证重算）；miscompile 991/991；探针 730 目录/6570；clean 0/10。
 - **b29 已交（不写 closed）**：GL-04b v1 S1–S6、OQ-U-06 const 泛型 v1（已知缺口保留）；GAP-05/GL-11a 仍 OPEN。
 - **OQ-U-05 位域**：S1–S6 已落（`516ed13f8`/`d26385267`/`7919f8d69`/`b06e31aaa`/`2725a829d`；bitfields 14/14）；**GAP-28/GL-11a 未关**；已知限制保留。
@@ -35,7 +35,7 @@
 ## 并行车道（D515/D516）
 | 车道 | 写域/任务 | 当前 |
 |---|---|---|
-| 主线 AI（接手 core-2） | compiler core；GL-04e | S1–S4 已交（S3 `3cedef04f`）；下一步 GL-04f → GL-08 |
+| 主线 AI（接手 core-2） | compiler core；GL-08 | G8-5a 已交（`b5f632d18`）；下一步 GL-08 余项 |
 | manual-writer | GL-05 文档、COMMON-01 证据/外部试用准备；`docs/manual/**`、`docs/l9.5/common-01-*`、`.github/ISSUE_TEMPLATE/` 等 | B5–B9 完成；暂歇（D519 试用草稿） |
 | dap-debug | GL-11e DAP + ISS-06/DAP Globals；`dap.rs`/测试/`emit.rs`+测试 | DAP-only 已尽；停等跨域排期 |
 | std-host | GL-08 独立运行时参考；`std/**` | 切片1–4 完成，停等接入 |
@@ -47,7 +47,7 @@
 **不并写**：core compiler 文件只 core-2 写；dap.rs 只 dap-debug；`std/**` 只 std-host（除非 core 接入另行指派）；写域越界→报告 Lead/写 open-issues。提交协议 D517 立即生效：`git add -- 自己文件` + `git commit --only -- 自己文件 -m ...`；提交后核对 stat；禁 `git add -A`/reset/clean；混入报告 Lead。
 
 ## 下一步
-0. **主线 AI 已接手（D523）**：下一步 **GL-04f → GL-08 核心接入**（std-host `std/` 55/55 参考 → 核心接 `std/`、PlatformSpec、`E-PLATFORM-*`、`try_*`/OOM；ISS-02）；D514 清单优先、轻量自检、提交即继续；既有/超范围问题入 open-issues。
+0. **主线 AI 已接手（D523）**：**GL-08 核心接入进行中**（G8-5a 已落 `b5f632d18`；余项：Man std 模块、其余 `E-PLATFORM-*`、`try_*`/OOM 注入、ISS-02）；之后 GL-04f 余项；D514 清单优先、轻量自检、提交即继续；问题入 open-issues。
 1. **manual-writer**：B8/B9 完成、暂歇；B7 试用材料仅草稿（D519 后置：不公开/不邀请；COMMON-01-4 ⬜）；GL-05/COMMON-01 不关闭。
 2. **dap-debug**：DAP-only 已尽，停等；ISS-06 子项1/3、ISS-05 跨域待排期（待 core-2 释放核心/Lead 指派）。
 3. **auditor / verify-runtime**：auditor 预审完成（`3defa8add`/`3aad59442`；R-01–R-12 列最终验证清单）；verify-runtime 观察 `3692da63c` 完成（有界、非抓包/断网）；**非外部人工审计/不等于完全证明无遥测**。

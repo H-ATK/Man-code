@@ -22,6 +22,7 @@
   - 疑似文件/行：`crates/l-codegen-llvm/src/emit.rs`（malloc/l.panic helper；未改）；compiler 诊断码表（未改）；根 `Cargo.toml`（未改）；`std/crates/**`（本线新文件）。
   - 是否阻塞当前切片：**否**（独立切片已完成并自测通过；GL-08 仍未关闭）。
   - fixer 修复 commit/验证：不适用（非 bug；待 Lead/core writer 接入）。本线独立运行时切片（55 tests）已告一段落，无更多不依赖 compiler 的独立运行时项，停等接入；G8-2 需 GL-04b/c、G8-4 需 compiler 支持。
+  - **回填（2027-01-01，主线 AI 接手后 G8-5a）**：编译器侧已接第一刀——`PlatformSpec`（`l-types`；由有效目标 triple + `--freestanding` 决定）+ `resolve_with_platform` + `use std` 能力门（`has_os=false` → `E-PLATFORM-STD-UNAVAILABLE`，已进 `codes::ALL` 104→105；host 仍 `E-LIB-NOT-FOUND`）；证据 `l-types/tests/platform.rs` 7、`lanc/tests/platform.rs` 8；报告 `docs/l9.5/gl-08-platform-spec-wiring-2027-01-01.md`。**仍 OPEN**：Man 可见 `std` 模块、其余 8 个 `E-PLATFORM-*`、`try_*`/`AllocError`/`#[global_allocator]` 注入、`lanc env --json` 的 `std`/doctor D3、`std/` 进根工作区/CI（仍待 Lead 决：可保持独立 job）、G8-2/G8-4；GL-08/GAP-17/GAP-20 未关。
 
 - **ISS-20270101-03**｜2027-01-01 / 来源：dap-debug GL-11e panic 故障帧（DAP 实测；非 DAP 代码 bug）｜严重度 P2（调试信息行号/局部可见性质量；非 P0）｜状态 **FIXED**（fixer `3376fbaae`；Lead 复核 `cargo test -p l-codegen-llvm --test panic_debug_loc` 1/1 通过；fixer 报 `dap_panic_` 3/3 + DAP 实测 boom:10/m 可见）
   - 现象：Man panic 的冷路径 `call @l.panic` 在 DWARF 行表（`llvm-dwarfdump --debug-line`）里归到**函数声明行**，不是溢出/越界表达式所在行。DAP panic 故障帧因此把 panic 调用者帧显示为声明行（实测 `l.boom` 第 8 行 `fn boom(x: i64) i64 {`，而不是第 10 行 `return m + x`）；按源码块可见性启发式，声明行之前的局部（`m`，声明行 9）在该帧 Locals/`evaluate` 不可见（只列参数 `x`）；`l.mid`/`main` 调用帧行号正常（14/19）。越界 panic 同样把 `call @l.panic` 归到函数声明行（实测 `l.boom` 第 8 行）。

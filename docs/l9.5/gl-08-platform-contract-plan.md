@@ -1,6 +1,6 @@
 # GL-08 平台契约 / host std 实施计划（Gate-L 项）
 
-> 状态：⬜ **未开始**；本文件只排实施顺序、交付物与验收，**不代表已实现**。
+> 状态：🟡 **部分已落**（2027-01-01 核对）：G8-0 首刀（第 130 轮 OOM→panic）；G8-3 启动契约（GAP-18 第 141 轮）；独立 `std/` 运行时参考 55/55（std-host 分片 1–4）；**编译器侧 G8-5a**：`PlatformSpec` 能力投影 + `use std` 能力门 `E-PLATFORM-STD-UNAVAILABLE`（2027-01-01，见 `gl-08-platform-spec-wiring-2027-01-01.md`）。**GL-08 未关闭**；本文件只排实施顺序、交付物与验收，**不代表已实现**。
 > 规范正文：`Man语言开发\设计文档/24-平台契约与host std.md`（下称 24 章）；GAP：22 章 **GAP-17（OOM/分配边界）**、**GAP-20（平台契约/host std）**、相邻 GAP-10（FFI/ABI）、GAP-18（启动/ISR 契约）。
 > Gate 清单：`C:\Users\20823\Desktop\Man语言开发\规划清单\Man三环Gate清单.md` **GL-08**；共同门 **COMMON-01**。
 > 纪律：GL-08 未过**不得开工编辑器/UI/Pure**（D72/D77）；不写工期，只写门/证据。
@@ -126,6 +126,11 @@ G8-0 分层与 allocator（GAP-17）→ G8-1 fs/process/env → G8-2 thread/time
 **出口**：真实 host C 互测；版本化规则进 12 章；不把未验证 ABI 当稳定。
 
 ### G8-5 PlatformSpec + 总验收
+
+> 进度（2027-01-01，G8-5a）：`PlatformSpec`（`l-types`；`from_triple`：host/裸机/wasm32/UEFI）+ `resolve_with_platform` + `use std` 能力门
+> （`has_os=false` → `E-PLATFORM-STD-UNAVAILABLE`，已进 `codes::ALL`；host 仍 `E-LIB-NOT-FOUND`）已落；7+8 定向测试。
+> **未做**：其余 8 个 `E-PLATFORM-*`、Man 可见 `std` 模块/`use std::*` 真实解析、target.json 收窄/冲突、`lanc env --json` 的 `std`、
+> `lanc doctor` D3、编辑器 host fixture、`std/` 进根工作区/CI。**GL-08 / GAP-20 仍 OPEN。**
 
 **交付**
 - `PlatformSpec`：`has_os/has_threads/has_fs/has_alloc/has_stdio/has_time`，由构建目标决定（源码不得覆盖）；`TargetSpec`（12 章）同步。

@@ -4,7 +4,7 @@
   "tests": 2917,
   "commit": "latest 552e4a6fa（GL-04e S2）；origin/main 同步；D522 docs 见 git log",
   "miscompile_probes": 991,
-  "state": "▶ 2027-01-01 14:51 主线 AI 接手（D522 交接）：GL-04e S3 `3cedef04f`（package_visibility 14 tests；泛型 internal 诊断点源码名）+ S4 07/22 回填已交；下一步 GL-04f → GL-08 核心接入；B39 R10 停（tests 2917；miscompile 991/991；探针 730/6570）；Gate-L NOT_PASSED；1.0 未完成；不称 clean",
+  "state": "▶ 2027-01-01 15:10 主线 AI（D523）：GL-04e S1–S4 已交（S3 3cedef04f/S4 d967f474b）；GL-08 G8-5a 已交（b5f632d18：PlatformSpec + use std 门 E-PLATFORM-STD-UNAVAILABLE；codes 105；platform 7+8 tests）；下一步 GL-08 余项（Man std 模块/其余 E-PLATFORM-*/try_*/OOM 注入/ISS-02）→ GL-04f 余项；B39 R10 停（tests 2917；miscompile 991/991；探针 730/6570）；Gate-L NOT_PASSED；1.0 未完成；不称 clean",
   "evidence_counts": "B39-R10 aligned; totals 131/2921/6/2915/2917 (131 bins); snapshot docs/l9.5/evidence-counts.json",
   "release_status": "无正式 Release；无远端 tag；本地保留 6 个 D121 前历史 tag（v0.1.0–v0.5.0、dev-latest），未推远端/不用于发布；Gate-L NOT_PASSED；1.0 未完成",
   "release_policy": {
@@ -290,6 +290,7 @@
     "other_agents": "all inactive: manual-writer B8/B9 done; dap-debug DAP-only exhausted; fixer ISS-01/03/07 FIXED; auditor preaudit done; verify-runtime bounded observation done; std-host waiting ISS-02; b29 retired",
     "handover": "waiting user's mainline AI; Lead will not start new tasks/lines until user instruction"
   },
-  "gl04e": "S1-S4 landed 2027-01-01 (S1 f11d5df8c; S2 552e4a6fa; S3 3cedef04f; S4 docs 07/22); package_visibility 14 tests; l-hir visibility 13; transitive/generic-internal/lanc-build/no-manifest/use-positive covered; NOT closed (GAP-07/GAP-05 still OPEN); next GL-04f -> GL-08 core wiring",
-  "head": "3cedef04f"
+  "gl04e": "S1-S4 landed 2027-01-01 (S1 f11d5df8c; S2 552e4a6fa; S3 3cedef04f; S4 d967f474b); package_visibility 14 tests; l-hir visibility 13; NOT closed (GAP-07/GAP-05 still OPEN); next GL-08 core wiring",
+  "head": "b5f632d18",
+  "gl08": "G8-5a landed 2027-01-01 (b5f632d18): PlatformSpec from_triple (host/bare-metal/wasm32/UEFI) + use std gate E-PLATFORM-STD-UNAVAILABLE (has_os=false; host still E-LIB-NOT-FOUND, std crate not implemented); codes 104->105; tests l-types/platform 7 + lanc/platform 8; NOT closed (Man std module, 8 remaining E-PLATFORM-*, try_*/allocator injection, lanc env std, std/ root workspace, G8-2/G8-4 pending)"
 }
