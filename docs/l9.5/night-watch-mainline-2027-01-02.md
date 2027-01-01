@@ -1,0 +1,79 @@
+# 主线夜巡与接班（2027-01-02 凌晨；D526；Lead 操作记录）
+
+> 用户（2027-01-01 21:30）：“主线我让他重开了40轮。因为上限最高40轮就会被限制。你晚上一点后每半个小时看一次。如果主线停了没动了你就派个新的ai开40轮并每轮结束后自动下一轮。继续接手主线ai的工作。等新的ai能稳定自动下一轮继续推的时候就不用每半小时检查了。”
+>
+> 本文件只用于 Lead 夜巡/接班，不是主线状态源。D525 教程后置仍有效；D524 自动续轮、D514/D517/D519 红线不变。
+
+## 0. 巡查任务
+
+- **日程**：`schedule-63b72d9e-ed57-49fd-a30f-c56fb048bf5d`（“主线夜巡（01:00 起每 30 分钟）”）；首次 **2027-01-02 01:00**（Asia/Shanghai），之后每 30 分钟；target=本 Lead session `session-db3a51ac-1a03-443a-8725-7608783c6fa6`。
+- **停巡条件**：新接班 AI 已稳定自动续轮（连续 2 次巡查：goal rounds 递增 + 新提交/推进）→ 删除该 schedule 并在本文件记录、简短报告用户；或主线在 40 轮内完成全部 Gate-L 清单、无需接班；或用户明确叫停。
+- 删除命令：`schedule_edit(id="schedule-63b72d9e-ed57-49fd-a30f-c56fb048bf5d", action="delete")`。
+
+## 1. 基线（2027-01-01 21:34）
+
+- 当前主线 DSH session：`session-ca8f84c1-b91e-4ce1-8049-2df3d5b181f9`（标题“Man主线”）。
+- 目标：`goal-2ae9c68d-331a-4061-a174-62eacb11dea2`，`maxGoalRounds=40`，`roundsStarted=1`，`phase=active`，创建于 21:27:04；21:25 用户“再开40轮继续推”后主线自建。
+- HEAD `74ab99607`（21:25:23）；21:34 主线仍有 WIP，正在推进中。
+- 口径：Gate-L NOT_PASSED；1.0 未完成；不称 clean；教程后置（D525）。
+
+## 2. 每次速查（低成本，先查缓存，不扫 200MB 会话日志）
+
+1. **Goal/回合状态**：读主线投影缓存（见下）。`phase=active`、`roundsStarted < 40`、`cache mtime` 最近更新 = 还在推进。
+2. **实际产出**：在仓库 `git log -1`、`git rev-parse --short origin/main`，对比上次 HEAD/时间；看是否有新提交及 origin 同步。
+3. **仅异常时**才读会话日志、查进程或切到“Man主线”看 UI；优先读缓存。
+4. **缓存路径**：`C:\Users\20823\.dsh\storages\session_projcache\sessions\session-ca8f84c1-b91e-4ce1-8049-2df3d5b181f9.json`
+5. 读缓存的 Python 片段（复制时把路径写全）：
+
+```python
+import json, datetime
+from pathlib import Path
+p = Path(r'C:\Users\20823\.dsh\storages\session_projcache\sessions\session-ca8f84c1-b91e-4ce1-8049-2df3d5b181f9.json')
+m = json.loads(p.read_text(encoding='utf-8'))
+rows = m['record']['rows']; g = rows['goal']['val']['current']; goal = g['goal']
+print('cache mtime', datetime.datetime.fromtimestamp(p.stat().st_mtime).strftime('%Y-%m-%d %H:%M:%S'))
+print('phase', goal['phase'], 'rounds', g['roundsStarted'], 'max', goal['maxGoalRounds'], 'rev', goal['revision'], 'id', goal['id'])
+print('turnBoundary', rows['turnBoundary']['val'])
+```
+
+> 若 cache 缺失/不更新，回退：读主会话投影或看 UI；不要仅凭旧缓存判定停摆。
+
+## 3. 判定与动作
+
+- **继续观察**：`phase=active` 且 `roundsStarted < 40`，且 30 分钟内有自动 round 推进或新提交/会话写入 → 只记一行，不打扰主线。
+- **达到上限/已停**：`phase=blocked`（`round-limit`）或旧主线已停止且无活跃写入（blocked / 无 goal / 确认 idle）→ 确认旧主线无正在运行的 turn/进程后，按 §4 派新 AI。旧 goal 已 blocked 时不要 resume/再开 goal，避免双写。
+- **用户主动暂停**：若会话尾部有用户明确的“暂停/先停”等指令，或目标由用户 pause，**不要违背用户暂停**；只记录，待下次巡查/用户醒来处理。
+- **active 但卡住**：连续 2 次巡查无新提交、cache mtime 无更新、roundsStarted 不增，且确认无后台回归任务 → 先让旧主线停止（暂停 goal/turn 结束，不能双写）再派新 AI；若无法确认旧主线停止，不派，记录并继续观察/报告。
+- **巡查记录**：每次向 §6 追加一行（时间 / goal phase+rounds / HEAD / 动作）；不要动主线 WIP、不要改代码。
+
+## 4. 接班模板（用 subagent 派新 AI）
+
+确认旧主线已停后，用 `subagent`（名称如 `mainline-night-1`，standard preset，注明“唯一 compiler core writer/接手主线”）发送以下提示（可按当时状态补 HEAD/WIP；不要 fork 旧会话的大上下文）：
+
+```text
+你是新的 Man 主线 AI（唯一 compiler core writer），接手已停止/达到 40 轮上限的原主线（DSH session-ca8f84c1-b91e-4ce1-8049-2df3d5b181f9）的工作。原主线已停，不要双写；不要 reset/clean 不明 WIP（先看 git status）；按 D517 路径限定提交。
+
+先只读：AGENTS.md、HANDOFF.md、status/manifest.json、设计文档/19（D514/D517/D524/D525/D526）、docs/l9.5/night-watch-mainline-2027-01-02.md、当前项计划；再 git log -5 / git status。D525：教程先不管，等整个 Gate-L 语言清单全部写完再一次性补完；参考手册/规范/诊断仅做最小必要同步。
+
+第一件事：调用 create_goal（max_goal_rounds: 40），objective 写明：
+“按 D514/D517/D524/D525 自动推进 Man 语言 Gate-L 语言设计清单全部项；每切片轻量自检→干净 commit+push→自动下一轮；每 GL 项完成一次性 ≤30 行总结并更新计划/HANDOFF/manifest；教程后置到整个清单全部写完后一次性补完；全部清单完成后自动进入最终验证/性能/优化（D91 全量门/conformance/QEMU/probes/CI/性能/真机/独立验证），直到完成或只剩外部依赖/用户决策；不关 Gate/GL/IR、P0 不 waiver、不称 clean、不发布。”
+用 get_goal 确认 active，然后立即开始第 1 轮；每轮结束自动下一轮直到完成或 40 轮上限。不要建第二个 goal、不要给别的 AI 派活；遇到上下文/工具极限先干净提交+push 并写清续点，真正阻塞才停。
+```
+
+**派发后确认**：
+
+- 从新建子会话目录/投影缓存确认新 session id（或从本会话 subagent 目录找最新子会话），记录到 §6；
+- 检查新会话缓存 `goal.phase=active`、`maxGoalRounds=40`、`roundsStarted` 开始递增；检查新提交与 origin；
+- 若它没建成 goal/未自动续轮：先发消息纠正（让它 create_goal、确认 active）；仍不行再考虑 UI 新会话兜底；不得与旧主线双写；
+- 旧主线 blocked 后不要 resume/再开 goal；只让新 AI 写。新 AI 若也到 40 轮/停止，继续按 §4 接班（若巡查仍开着）。
+
+## 5. 稳定判定与停巡
+
+- **稳定**：新 AI 连续 **2 次** 30 分钟巡查中：`goal.phase=active`、`roundsStarted` 递增（自动 goal round 正常进入）、有新 commit 且 origin/HEAD 推进。
+- 满足后：删除巡查日程 → 本文件追加结论 → 给用户简短报告（新 AI session、当前 round、HEAD、巡查已停）。
+- 只满足 1 次/仍在继续 → 继续巡查；若新 AI 卡住/未自动续轮，先纠正或再接班。
+- 若主线在 40 轮前完成全部 Gate-L 清单、无需接班 → 停巡并报告。
+
+## 6. 巡查记录
+
+- 2027-01-01 21:34 baseline：mainline `goal-2ae9c68d…` active，roundsStarted=1/40；HEAD `74ab99607`；21:34 仍在推进；巡查任务已建（首 2027-01-02 01:00）；未做接班。

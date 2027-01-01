@@ -1,5 +1,5 @@
 {
-  "updated_at": "2027-01-01T17:46:11+08:00",
+  "updated_at": "2027-01-01T21:35:16+08:00",
   "stage": "D522 PAUSED/HANDOFF（2027-01-01 14:50）：core-2 收尾 GL-04e S1–S2 后暂停；HEAD 552e4a6fa；无新任务/新派 AI；待用户主线 AI 接手；D514/D519 仍在；Gate-L NOT_PASSED；不称 clean。",
   "tests": 2917,
   "commit": "latest 552e4a6fa（GL-04e S2）；origin/main 同步；D522 docs 见 git log",
@@ -310,5 +310,25 @@
     "rule": "Tutorial work deferred: no per-slice tutorial sync (00 tutorial/HTML/fragments/examples/newbie regression); keep only code+tests+necessary spec/diag/minimal reference sync. Finish the tutorial in one pass after the entire Gate-L language checklist is written, then final verification. Tutorial remains required for GL-05/Gate-L/1.0; not removed or deferred out. Current tutorial WIP not to be committed.",
     "delivery": "Lead posted the instruction directly into the Man主线 session (~2027-01-01 17:43) via DSH UI; message queued while the current mainline turn was running.",
     "recorded": "设计文档/19 §5.348; docs/l9.5/mainline-auto-loop-2027-01-01.md §3; AGENTS.md takeover/rules"
+  },
+  "d526": {
+    "date": "2027-01-01",
+    "user": "主线我让他重开了40轮。因为上限最高40轮就会被限制。你晚上一点后每半个小时看一次。如果主线停了没动了你就派个新的ai开40轮并每轮结束后自动下一轮。继续接手主线ai的工作。等新的ai能稳定自动下一轮继续推的时候就不用每半小时检查了。",
+    "runbook": "docs/l9.5/night-watch-mainline-2027-01-02.md",
+    "schedule": {
+      "id": "schedule-63b72d9e-ed57-49fd-a30f-c56fb048bf5d",
+      "first": "2027-01-02T01:00:00+08:00",
+      "rrule": "FREQ=MINUTELY;INTERVAL=30",
+      "title": "主线夜巡（01:00 起每 30 分钟）"
+    },
+    "baseline": {
+      "mainline_session": "session-ca8f84c1-b91e-4ce1-8049-2df3d5b181f9",
+      "goal": "goal-2ae9c68d-331a-4061-a174-62eacb11dea2",
+      "maxGoalRounds": 40,
+      "roundsStarted": 1,
+      "phase": "active",
+      "head": "74ab99607"
+    },
+    "rule": "Patrol after 01:00 every 30m; if mainline goal is stopped/blocked at 40 rounds or stalled (confirm old mainline stopped first), spawn a new AI via subagent and have it create_goal with max_goal_rounds=40 so each round auto-continues; stop patrol after new AI has 2 consecutive 30m checks of increasing goal rounds + new commits. Do not double-write. Tutorial deferral D525 remains."
   }
 }
