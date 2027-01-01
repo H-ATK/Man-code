@@ -198,6 +198,11 @@ pub mod codes {
     /// **未**进本表（各自发射点落地时再加；不登记未发射的码）。
     pub const PLATFORM_STD_UNAVAILABLE: &str = "E-PLATFORM-STD-UNAVAILABLE";
 
+    /// GL-08 G8-0（24 章 §4.7 R-24.7-d）：目标没有分配器（`PlatformSpec.has_alloc=false`；freestanding/
+    /// wasm32/thumbv8m 无注入）时用 `alloc`/`free` 内建 → 编译错误（不等到链接期 undefined symbol）。
+    /// 其余 `E-PLATFORM-*` 计划码仍未注册（各自发射点落地时再加；不登记未发射的码）。
+    pub const PLATFORM_NO_ALLOC: &str = "E-PLATFORM-NO-ALLOC";
+
     /// GL-04f（GAP-19 条件 2）：块尾表达式的值被丢弃——v1 所有块都是语句位（函数/闭包显式
     /// `return`；`if` 只能作语句），块尾非 `()`/`!` 视为静默丢弃值 → 报错。
     pub const BLOCK_TAIL: &str = "E-BLOCK-TAIL";
@@ -366,6 +371,7 @@ pub mod codes {
         DOCTOR_PKG,
         DOCTOR_MANIFEST,
         PLATFORM_STD_UNAVAILABLE,
+        PLATFORM_NO_ALLOC,
         BLOCK_TAIL,
     ];
 }

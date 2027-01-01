@@ -231,3 +231,95 @@ fn freestanding_program_without_std_still_checks() {
     );
     assert_eq!(c, Some(0), "无 std 的裸机程序应通过 --check：{err}");
 }
+
+// ---------------------------------------------------------------------------- GL-08 G8-0：分配能力门
+
+/// `has_alloc=false` 目标（freestanding）用 `alloc`/`free` 内建 → `E-PLATFORM-NO-ALLOC`
+/// （编译期拒绝，不等到链接期 undefined symbol）。
+#[test]
+fn freestanding_alloc_and_free_are_rejected_with_no_alloc() {
+    let p = write_src(
+        "noalloc_fs",
+        "alloc.man",
+        "fn main() i64 {\n    let p: *mut u8 = alloc(8usize, 8usize)\n    unsafe { free(p) }\n    return 0i64\n}\n",
+    );
+    let home = target_home("noalloc_fs");
+    let (c, _, err) = run_env(
+        &home,
+        &["--check", "--freestanding", p.to_str().expect("utf8")],
+    );
+    assert_eq!(c, Some(1), "freestanding alloc/free 应编译失败：{err}");
+    assert!(
+        err.contains("E-PLATFORM-NO-ALLOC"),
+        "应报 E-PLATFORM-NO-ALLOC：{err}"
+    );
+    assert!(
+        err.contains("`alloc`") && err.contains("`free`"),
+        "alloc/free 都应点名：{err}"
+    );
+}
+
+/// wasm32（`has_alloc=false`）同样拒绝 `alloc`。
+#[test]
+fn wasm_target_alloc_is_rejected_with_no_alloc() {
+    let p = write_src(
+        "noalloc_wasm",
+        "alloc.man",
+        "fn main() i64 {\n    let p: *mut u8 = alloc(8usize, 8usize)\n    unsafe { free(p) }\n    return 0i64\n}\n",
+    );
+    let home = target_home("noalloc_wasm");
+    let (c, _, err) = run_env(
+        &home,
+        &[
+            "--check",
+            "--target",
+            "wasm32-unknown-unknown",
+            p.to_str().expect("utf8"),
+        ],
+    );
+    assert_eq!(c, Some(1), "wasm32 alloc/free 应编译失败：{err}");
+    assert!(
+        err.contains("E-PLATFORM-NO-ALLOC"),
+        "应报 E-PLATFORM-NO-ALLOC：{err}"
+    );
+}
+
+/// 对照：UEFI 按 24 章 §5.2 `has_alloc=true`（分配器目标能力）→ `alloc`/`free` 不被分配能力门拦；
+/// host（有分配器）同样放行（原有 alloc/free 测试覆盖运行期）。
+#[test]
+fn uefi_and_host_alloc_are_not_blocked_by_no_alloc() {
+    let p = write_src(
+        "alloc_ok",
+        "alloc.man",
+        "fn main() i64 {\n    let p: *mut u8 = alloc(8usize, 8usize)\n    unsafe { free(p) }\n    return 0i64\n}\n",
+    );
+    let home = target_home("alloc_ok");
+    let (c_uefi, _, err_uefi) = run_env(
+        &home,
+        &[
+            "--check",
+            "--target",
+            "x86_64-unknown-uefi",
+            p.to_str().expect("utf8"),
+        ],
+    );
+    assert_eq!(
+        c_uefi,
+        Some(0),
+        "UEFI 的 alloc/free 不应被 NO-ALLOC 拦：{err_uefi}"
+    );
+    assert!(
+        !err_uefi.contains("E-PLATFORM-NO-ALLOC"),
+        "UEFI 不应报 NO-ALLOC：{err_uefi}"
+    );
+    let (c_host, _, err_host) = run_env(&home, &["--check", p.to_str().expect("utf8")]);
+    assert_eq!(
+        c_host,
+        Some(0),
+        "host 的 alloc/free 应通过 --check：{err_host}"
+    );
+    assert!(
+        !err_host.contains("E-PLATFORM-NO-ALLOC"),
+        "host 不应报 NO-ALLOC：{err_host}"
+    );
+}

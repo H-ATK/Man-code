@@ -9,11 +9,11 @@
 > 本章是"单一源"的汇总索引：03 章定属性/关键字/内建名的**语义**，04/05 章定词法与文法，14 章定 CLI 细节；本章只做**全量清单 + 状态**，供实现者/评审/契约测试对表。
 > 数据来源（历史：2026-12-11 第 2 轮自动抽取；2026-12-14 按源码重新核对）：`crates/l-frontend/src/diag.rs` 的 `codes` 常量与 `codes::ALL`、各 crate 的 `codes::*` 使用点、`crates/lanc/src/*` 的 CLI 字面量、各章正文。
 >
-> **2027-01-01 复核**：源码 `codes::ALL` = **106 条**（`E-*` 103 + `W-*` 3；新批 R7 新增 `E-UNINIT-USE`；2027-01-01 GL-04b 新增 `E-MONO-BUDGET`/`E-TRAIT-BOUND`；2027-01-01 GL-08 G8-5a 新增 `E-PLATFORM-STD-UNAVAILABLE`；2027-01-01 GL-04f 新增 `E-BLOCK-TAIL`；此前新批 R4 新增 `E-MOVE-OUT-OF-REF`、`E-ASSERT-FAILED`）。§3.0 为全量清单（106 条）；§3.1–§3.8 的 **58 条旧表仅作历史详细说明**，不是当前总数；新增 42 条已由 §3.0 覆盖，逐条触发说明待补（见 §11）。
+> **2027-01-01 复核**：源码 `codes::ALL` = **107 条**（`E-*` 104 + `W-*` 3；新批 R7 新增 `E-UNINIT-USE`；2027-01-01 GL-04b 新增 `E-MONO-BUDGET`/`E-TRAIT-BOUND`；2027-01-01 GL-08 G8-5a 新增 `E-PLATFORM-STD-UNAVAILABLE`；2027-01-01 GL-08 G8-0 新增 `E-PLATFORM-NO-ALLOC`；2027-01-01 GL-04f 新增 `E-BLOCK-TAIL`；此前新批 R4 新增 `E-MOVE-OUT-OF-REF`、`E-ASSERT-FAILED`）。§3.0 为全量清单（107 条）；§3.1–§3.8 的 **58 条旧表仅作历史详细说明**，不是当前总数；新增 49 条已由 §3.0 覆盖，逐条触发说明待补（见 §11）。
 
 ## 1. 范围与目标
 
-- **管**：诊断码全表（源码 `codes::ALL` **106 条**）、属性索引（30 条：已登记 27 项 + 规划 `no_std` 1 项）、关键字索引（1.0=27；L9 目标 29）、内建名索引（32）、CLI 索引（15 个子命令 + 全局参数；现状见 §8）、契约测试与单一源机制、待补清单。
+- **管**：诊断码全表（源码 `codes::ALL` **107 条**）、属性索引（30 条：已登记 27 项 + 规划 `no_std` 1 项）、关键字索引（1.0=27；L9 目标 29）、内建名索引（32）、CLI 索引（15 个子命令 + 全局参数；现状见 §8）、契约测试与单一源机制、待补清单。
 - **不管**：每条码的详细触发语义与示例（03/04/05/07/08/09/12 章）、CLI 参数完整释义（14 章）。
 
 ## 2. 单一源与维护规则
@@ -37,15 +37,15 @@
 
 ### 2.2 `codes::ALL` 结构（契约测试口径）
 
-- `codes::ALL`：编译器诊断码总表（**106** 条：`E-*` 103 + `W-*` 3；旧表 58 条仅为历史详细说明，不再代表当前总数；2026-12-19 主线 R7 新增 `E-ASSERT-FAILED`；2027-01-01 GL-08 G8-5a 新增 `E-PLATFORM-STD-UNAVAILABLE`；2027-01-01 GL-04f 新增 `E-BLOCK-TAIL`）。
+- `codes::ALL`：编译器诊断码总表（**107** 条：`E-*` 104 + `W-*` 3；旧表 58 条仅为历史详细说明，不再代表当前总数；2026-12-19 主线 R7 新增 `E-ASSERT-FAILED`；2027-01-01 GL-08 G8-5a 新增 `E-PLATFORM-STD-UNAVAILABLE`；2027-01-01 GL-08 G8-0 新增 `E-PLATFORM-NO-ALLOC`；2027-01-01 GL-04f 新增 `E-BLOCK-TAIL`）。
 - 契约测试至少校验：格式（`E-<域>-<细节>`）、无重复、与文档清单一致、每个码至少 1 个正例/负例（🟡 当前未逐码强制）。
 - **诊断级别**：`E-*` = 错误（影响退出码）；`W-*` = 警告（单独通道，不影响退出码，见 08 章 `W-UNUSED-VARIABLE`）。
 
-## 3. 诊断码全表（源码 106 条；§3.0 全量清单；旧表 58 条仅作历史）
+## 3. 诊断码全表（源码 107 条；§3.0 全量清单；旧表 58 条仅作历史）
 
 > 列说明：**码**；**常量**（`codes::` 后的名字）；**发出文件数**（除 `diag.rs` 外使用 `codes::CONST` 或字符串字面量的文件数；0 = 已注册但从未发出，见 §4）；**触发**（一句话；以各章详细规则为准）；**主责章**。
 
-### 3.0 全量生成清单（106，源码 `codes::ALL`）
+### 3.0 全量生成清单（107，源码 `codes::ALL`）
 
 > 由 `scripts/gen-diag-list.ps1` 从 `crates/l-frontend/src/diag.rs` 生成；不要手改本表。
 > 旧表 58 条保留详细触发说明；本表只保证 **码/常量/数量** 与源码一致，新增 39 条（E-*，相对 58 条旧表）+ 3 个 `W-*` 的消息/触发待补。
@@ -137,27 +137,28 @@
 | 83 | `E-PARSE-SEMI` | `PARSE_SEMI` |
 | 84 | `E-PARSE-TOKEN` | `EXPECTED_TOKEN` |
 | 85 | `E-PARSE-TYPE` | `EXPECTED_TYPE` |
-| 86 | `E-PLATFORM-STD-UNAVAILABLE` | `PLATFORM_STD_UNAVAILABLE` |
-| 87 | `E-REF-ARITH` | `REF_ARITH` |
-| 88 | `E-RESOLVE-DUPLICATE` | `DUPLICATE_ITEM` |
-| 89 | `E-RESOLVE-NOT-CALLABLE` | `NOT_CALLABLE` |
-| 90 | `E-RESOLVE-UNDEFINED` | `UNDEFINED_NAME` |
-| 91 | `E-RESOLVE-USE` | `BAD_USE_PATH` |
-| 92 | `E-SHADOW-WITHOUT-OVERRIDE` | `SHADOW_WITHOUT_OVERRIDE` |
-| 93 | `E-STATIC-NOT-SYNC` | `STATIC_NOT_SYNC` |
-| 94 | `E-TRAIT-BOUND` | `TRAIT_BOUND` |
-| 95 | `E-TRAIT-METHOD-MISSING` | `TRAIT_METHOD_MISSING` |
-| 96 | `E-TYPE-MISMATCH` | `TYPE_MISMATCH` |
-| 97 | `E-TYPE-UNKNOWN` | `UNKNOWN_TYPE` |
-| 98 | `E-UNINIT-USE` | `UNINIT_USE` |
-| 99 | `E-UNSAFE-REQUIRED` | `UNSAFE_REQUIRED` |
-| 100 | `E-UNSUPPORTED` | `UNSUPPORTED` |
-| 101 | `E-UNUSED-RESULT` | `UNUSED_RESULT` |
-| 102 | `E-USE-AFTER-MOVE` | `USE_AFTER_MOVE` |
-| 103 | `E-VARIANT-UNKNOWN` | `VARIANT_UNKNOWN` |
-| 104 | `W-DEPRECATED` | `DEPRECATED` |
-| 105 | `W-MUST-USE` | `MUST_USE` |
-| 106 | `W-UNUSED-VARIABLE` | `UNUSED_VARIABLE` |
+| 86 | `E-PLATFORM-NO-ALLOC` | `PLATFORM_NO_ALLOC` |
+| 87 | `E-PLATFORM-STD-UNAVAILABLE` | `PLATFORM_STD_UNAVAILABLE` |
+| 88 | `E-REF-ARITH` | `REF_ARITH` |
+| 89 | `E-RESOLVE-DUPLICATE` | `DUPLICATE_ITEM` |
+| 90 | `E-RESOLVE-NOT-CALLABLE` | `NOT_CALLABLE` |
+| 91 | `E-RESOLVE-UNDEFINED` | `UNDEFINED_NAME` |
+| 92 | `E-RESOLVE-USE` | `BAD_USE_PATH` |
+| 93 | `E-SHADOW-WITHOUT-OVERRIDE` | `SHADOW_WITHOUT_OVERRIDE` |
+| 94 | `E-STATIC-NOT-SYNC` | `STATIC_NOT_SYNC` |
+| 95 | `E-TRAIT-BOUND` | `TRAIT_BOUND` |
+| 96 | `E-TRAIT-METHOD-MISSING` | `TRAIT_METHOD_MISSING` |
+| 97 | `E-TYPE-MISMATCH` | `TYPE_MISMATCH` |
+| 98 | `E-TYPE-UNKNOWN` | `UNKNOWN_TYPE` |
+| 99 | `E-UNINIT-USE` | `UNINIT_USE` |
+| 100 | `E-UNSAFE-REQUIRED` | `UNSAFE_REQUIRED` |
+| 101 | `E-UNSUPPORTED` | `UNSUPPORTED` |
+| 102 | `E-UNUSED-RESULT` | `UNUSED_RESULT` |
+| 103 | `E-USE-AFTER-MOVE` | `USE_AFTER_MOVE` |
+| 104 | `E-VARIANT-UNKNOWN` | `VARIANT_UNKNOWN` |
+| 105 | `W-DEPRECATED` | `DEPRECATED` |
+| 106 | `W-MUST-USE` | `MUST_USE` |
+| 107 | `W-UNUSED-VARIABLE` | `UNUSED_VARIABLE` |
 
 ## 4. 未注册 / 未发出的码（缺口登记）
 
@@ -169,6 +170,7 @@
 | ~~`E-ITEM-INTERNAL`~~ | 跨包访问 `#[internal]` | **GL-04e S2（`552e4a6fa`）已发射**：跨包引用/`use`/泛型实例；负例 `package_visibility` 14 tests + l-hir `visibility` 13 | ✅ 已发射（GAP-07/GAP-05 仍 OPEN） |
 | ~~`E-PLATFORM-STD-UNAVAILABLE`~~ | 无 OS 目标（`has_os=false`）`use std` | **GL-08 G8-5a（2027-01-01）已发射**：`l-hir/src/resolve.rs::resolve_use`；`lanc/tests/platform.rs` 8 tests + `l-types/tests/platform.rs` 7 tests | ✅ 已发射（其余 `E-PLATFORM-*` 仍计划码） |
 | ~~`E-BLOCK-TAIL`~~ | 块尾表达式值被丢弃（v1 块全是语句位） | **GL-04f（2027-01-01）已发射**：`l-hir/src/check.rs::check_block`；`lanc/tests/block_tail.rs` 6 tests；`checks` 406/406 回归 | ✅ 已发射（GAP-19 条件 2；GAP-19 仍 OPEN） |
+| ~~`E-PLATFORM-NO-ALLOC`~~ | 无分配器目标用 `alloc`/`free` | **GL-08 G8-0（2027-01-01）已发射**：`l-hir/src/resolve.rs` 内建 `alloc`/`free` 解析（`has_alloc=false`）；`lanc/tests/platform.rs` 补 tests | ✅ 已发射（其余 `E-PLATFORM-*` 仍计划码） |
 
 ### 4.2 已使用但未在 `codes::ALL` 注册（工具级/审计级，6+）
 
@@ -186,7 +188,7 @@
 | `E-DOCTOR-DISK` | 14 章 D14（目标形态） | 磁盘空间检查；D14 当前 skip | 同上 |
 | `E-DOCTOR-NET` | 14 章 D15（目标形态） | 网络检查（仅 component install 前）；D15 默认 skip | 同上 |
 
-> **口径**：`codes::ALL` 的 106 条是**编译器诊断码**（`E-*` 103 + `W-*` 3）；工具级码（`E-PKG-*`/`E-UNSAFE-REASON`/上述 `E-DOCTOR-*`）不在 106 内，单独登记于本节。不要用 98/100 等旧值；当前以 `codes::ALL` 与 `status/manifest.json` 为准。
+> **口径**：`codes::ALL` 的 107 条是**编译器诊断码**（`E-*` 104 + `W-*` 3）；工具级码（`E-PKG-*`/`E-UNSAFE-REASON`/上述 `E-DOCTOR-*`）不在 107 内，单独登记于本节。不要用 98/100 等旧值；当前以 `codes::ALL` 与 `status/manifest.json` 为准。
 
 ### 4.3 建议/规划码（历史：第 2 轮清单；状态按 2026-12-14 核对）
 

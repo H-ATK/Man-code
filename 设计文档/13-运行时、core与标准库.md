@@ -69,7 +69,7 @@
 | # | 判据 | 当前 |
 |---|---|---|
 | D1 | 内核产物不含 libc/CRT/动态段 | ✅ `freestanding_has_no_dynamic_linking` 等 |
-| D2 | `memcpy`/`memset` 在 freestanding 下不是未定义符号 | 🟡 靠"不用 memcpy"实现（整体 load/store），无运行时实现；`String`/`Vec`/`alloc` 用到时仍会引 `malloc`/`free`/`memcpy` → 链接期未定义符号（§13.3.3-a） |
+| D2 | `memcpy`/`memset` 在 freestanding 下不是未定义符号 | 🟡 靠"不用 memcpy"实现（整体 load/store），无运行时实现；host 下 `String`/`Vec`/`alloc` 用到时仍会引 `malloc`/`free`/`memcpy`；freestanding 下 `alloc`/`free` 内建 → 编译期 `E-PLATFORM-NO-ALLOC`（2027-01-01），`String`/`Vec` 由类型层拒绝（§13.3.3-a） |
 | D3 | `#[panic_handler]` 是链接契约，缺了编译期报错 | ✅ `E-NO-PANIC-HANDLER`；✅ handler 不可返回由 MIR 验证器检查（`E-PANIC-HANDLER-RET`，第 133 轮） |
 | D4 | `Format` 进类型系统、`@` 可解析、误用有码 | ✅ |
 | D5 | `print`/`format`/`kprint` 可用 | 🟡 编译器内建已实现（L5-format B/C/D：`format`/`print`/`format_into`/`kprint`，非 `core`/`std` crate；`fmt::write<W>` 阶段 E 未做） |
@@ -188,8 +188,8 @@
 ⚠️**实现边界（2026-12-14 校准，必须写进"能不能用"的口径）**：
 - `crates/l-codegen-llvm/src/emit.rs:135-138` **无条件**发射三条声明：`declare void @llvm.memcpy...`、`declare ptr @malloc(i64)`、`declare void @free(ptr)`（即使 freestanding 程序完全不用它们）。
 - L8b/L8c 的 `String`/`Vec`/`alloc` 内建会生成引用 `malloc`/`free`/`llvm.memcpy` 的 helper（`__man_string_from`、`__man_string_push_str`、`__man_vec_*`；`emit.rs:141-169`、`1096-1129`、`1306+`）。**因此 freestanding 下用 `String`/`Vec`/`alloc` → 链接期未定义符号**（`ld.lld: undefined symbol: malloc/free/memcpy`），是**显式链接失败**，不是静默错值；但 `--emit-ir`/`--kernel-only` 不链接，问题只在最终产镜像那一步暴露。
-- 没有编译期诊断码能提前拦"freestanding 用了分配器"这件事（`#[no_alloc]` 只能检查函数调用链上的 `alloc`/`free`，不是目标能力检查）。→ 边界登记：22 章 **GAP-17** 邻近项 + 12 章 §12.3.8-d。
-- 正确口径：**freestanding 目标目前没有可用的 `String`/`Vec`/`alloc`**（因为 `core` 不存在）；不要写"freestanding 支持 String"，也不要写"用 String 会静默错值"（实际是链接错误）。
+- **2027-01-01 GL-08 G8-0**：`alloc`/`free` **内建**在 `has_alloc=false` 目标（freestanding/裸机、wasm32、thumbv8m）→ 编译期 **`E-PLATFORM-NO-ALLOC`**（`l-hir::resolve` 内建解析；24 章 §4.7 R-24.7-d；`lanc/tests/platform.rs`；UEFI/host 放行）；`#[no_alloc]` 调用图检查仍独立有效。`String`/`Vec` 在 freestanding 由类型层拒绝（非本门）。→ GAP-17/GAP-20 仍 OPEN。
+- 正确口径：**freestanding 目标目前没有可用的 `String`/`Vec`/`alloc`**（因为 `core` 不存在）；不要写"freestanding 支持 String"，也不要写"用 String 会静默错值"。**2027-01-01 起**：`alloc`/`free` 内建 → 编译期 `E-PLATFORM-NO-ALLOC`（GL-08 G8-0）；`String`/`Vec` 在 freestanding 由类型层拒绝（`E-TYPE-UNKNOWN`）。
 
 **R-13.3.3-b（必须）没有隐式启动代码。** 不链 `crt1.o`/`crti.o`/`Scrt1.o`；入口是 `#[entry]` 的 naked 桩（12 章 §12.3.5）；
 栈由链接脚本给（`__stack_bottom`/`__stack_top`，默认 64 KiB），`.bss` 由桩 `rep stosb` 清。
@@ -640,7 +640,7 @@ fn kprint(fmt: Format);                                             // 内核门
 | `llvm.*.with.overflow.*` | LLVM 内建（后端展开） | 检查算术 | ✅ |
 | `llvm.fabs`/`llvm.fmuladd`… | LLVM 内建 | 浮点优化 | 🟡 由后端决定 |
 | `memcpy`/`memset`/`memcmp` | **`core`**（不得未定义） | 用户显式调用/未来 `core::ptr` | 🟡 **无 `core`**；语言级聚合搬运靠"不发"；但 `String`/`Vec` helper 会引用 `memcpy`（`emit.rs:135-169` 无条件 declare + helper 调用）→ freestanding 链接期未定义（§13.3.3-a） |
-| `malloc`/`free` | CRT（host）；freestanding **无** | `alloc`/`free` 内建、`String`/`Vec` 增长 | 🟡 host 可用（直接映射 CRT）；freestanding 用即未定义符号（显式链接失败）；OOM 缺陷见 §13.3.5-i |
+| `malloc`/`free` | CRT（host）；freestanding **无** | `alloc`/`free` 内建、`String`/`Vec` 增长 | 🟡 host 可用（直接映射 CRT）；**freestanding 用 `alloc`/`free` → 编译期 `E-PLATFORM-NO-ALLOC`（2027-01-01 GL-08 G8-0）**；OOM 缺陷见 §13.3.5-i |
 | `__stack_chk_fail` | — | 栈保护 | ⛔ freestanding 不启用 |
 | `_Unwind_*`/`.eh_frame` | — | 异常展开 | ⛔ 不用（`.eh_frame` 丢弃） |
 | `__libc_start_main`/`printf` | — | libc | ⛔ 禁止 |

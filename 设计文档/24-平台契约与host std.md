@@ -210,7 +210,7 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 
 - **R-24.7-b（必须）来源与防伪造。** `PlatformSpec` 由**构建目标**决定（编译器内置 triple 能力表；target 包 `target.json` 只能提供**更窄**声明，14 章 §3.9.6），**源码不得声明/覆盖**（C-24-6）；冲突 → `E-PLATFORM-SPEC-CONFLICT`。理由：否则"用 std 编到裸机"会变成运行期崩溃而不是编译错误。
 - **R-24.7-c（必须）与 12 章 `E-TARGET-*` 分工。** **目标不存在/无后端** = `E-TARGET-*`（12 章）；**目标存在但能力不足** = `E-PLATFORM-*`（本章）；两族不互借、不合并。
-- **R-24.7-d（🟡 1/9 已接）编译期拒绝计划码**（13 章曾建议 `E-STD-NOT-AVAILABLE`，最终只保留一族，不并存）：`E-PLATFORM-STD-UNAVAILABLE`（`has_os=false` 时 `use std`）——**2027-01-01 GL-08 G8-5a 已进 `codes::ALL` 并发射**（`l-hir::resolve_use`；`PlatformSpec::from_triple`；`lanc/tests/platform.rs` 8 tests、`l-types/tests/platform.rs` 7 tests；host 目标仍 `E-LIB-NOT-FOUND`，因为 std crate 尚未实现）；其余 8 码仍未进 `codes::ALL`、未发射（**不登记未发射的码**）：`E-PLATFORM-NO-{THREADS,FS,ALLOC,STDIO,TIME}`（对应能力为假）、`E-PLATFORM-ALLOC-NOT-INJECTED`（freestanding 有分配点未注入；当前 freestanding 已由类型层拒绝 `String`/`Vec`，无注入机制）、`E-PLATFORM-SPEC-CONFLICT`（声明与目标冲突；无 target.json 收窄/源码声明入口）、`E-PLATFORM-DEP-DIRECTION`（分层依赖倒置；无包依赖检查）。**平台能力矩阵见 §5.2。**
+- **R-24.7-d（🟡 2/9 已接）编译期拒绝计划码**（13 章曾建议 `E-STD-NOT-AVAILABLE`，最终只保留一族，不并存）：`E-PLATFORM-STD-UNAVAILABLE`（`has_os=false` 时 `use std`）——**2027-01-01 GL-08 G8-5a 已进 `codes::ALL` 并发射**（`l-hir::resolve_use`；`PlatformSpec::from_triple`）；`E-PLATFORM-NO-ALLOC`（`has_alloc=false` 时 `alloc`/`free` 内建）——**2027-01-01 GL-08 G8-0 已进 `codes::ALL` 并发射**（`l-hir` 内建解析对 `alloc`/`free` 报错；freestanding/wasm32/thumbv8m；UEFI/host 放行；`lanc/tests/platform.rs` 补 tests）；`lanc/tests/platform.rs` + `l-types/tests/platform.rs` 7 tests；host 目标 `use std` 仍 `E-LIB-NOT-FOUND`（std crate 尚未实现）。其余 7 码仍未进 `codes::ALL`、未发射（**不登记未发射的码**）：`E-PLATFORM-NO-{THREADS,FS,STDIO,TIME}`（对应能力为假）、`E-PLATFORM-ALLOC-NOT-INJECTED`（freestanding 有分配点未注入；v1 无注入机制，已由 `NO-ALLOC` 覆盖内置 alloc/free；String/Vec 类型在 freestanding 不可用）、`E-PLATFORM-SPEC-CONFLICT`（声明与目标冲突；无 target.json 收窄/源码声明入口）、`E-PLATFORM-DEP-DIRECTION`（分层依赖倒置；无包依赖检查）。**平台能力矩阵见 §5.2。**
 
 ### 4.8 安全边界
 
@@ -255,11 +255,11 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 | 目标族 | `has_os` | `has_threads` | `has_fs` | `has_alloc` | `has_stdio` | `has_time` | `std` 可用 | 现状 |
 |---|---|---|---|---|---|---|---|---|
 | host：Windows x64 / Linux x64 | 真 | 真 | 真 | 真（默认） | 真 | 真 | 可（目标） | ⬜ std 不存在；`lanc env --json` 已留 `std` 字段但路径不存在（14 章 §3.8.4）；G8-5a：`PlatformSpec` 投影已进编译器（host 全真），`use std` 仍 `E-LIB-NOT-FOUND` |
-| freestanding x86_64（Tier 1） | 假 | 假 | 假 | 仅注入后 | 假 | 假 | ⛔ | 🟡 QEMU 启动 `BLM`；无可注入分配器（13 章 §13.3.3-a）；G8-5a：`use std` → `E-PLATFORM-STD-UNAVAILABLE`（已强制） |
+| freestanding x86_64（Tier 1） | 假 | 假 | 假 | 仅注入后 | 假 | 假 | ⛔ | 🟡 QEMU 启动 `BLM`；无可注入分配器（13 章 §13.3.3-a）；G8-5a：`use std` → `E-PLATFORM-STD-UNAVAILABLE`；G8-0：`alloc`/`free` → `E-PLATFORM-NO-ALLOC`（已强制） |
 | freestanding aarch64/riscv64（Tier 1） | 假 | 假 | 假 | 仅注入后 | 假 | 假 | ⛔ | 🟡 交叉 QEMU 实跑；data layout 硬编码 x86_64（GAP-16） |
 | UEFI（Tier 2） | 假 | 假 | 真（目标） | 真（目标） | 真（目标） | 真（目标） | ⛔（v1） | 🟡 编译/链接 COFF+PE32+，不启动（12 章 §12.4.4）；G8-5a：`use std` → `E-PLATFORM-STD-UNAVAILABLE`（has_os=false） |
-| wasm32（Tier 2） | 假 | 假 | 假 | 仅注入后 | 假 | 假 | ⛔ | 🟡 编译级只产 WASM object（12 章 §12.4.4）；G8-5a：`use std` 已拒 |
-| thumbv8m（Tier 2） | 假 | 假 | 假 | 仅注入后 | 假 | 假 | ⛔ | 🟡 编译级 `EM_ARM`，无启动验收；G8-5a：`use std` 已拒 |
+| wasm32（Tier 2） | 假 | 假 | 假 | 仅注入后 | 假 | 假 | ⛔ | 🟡 编译级只产 WASM object（12 章 §12.4.4）；G8-5a：`use std` 已拒；G8-0：`alloc`/`free` → `E-PLATFORM-NO-ALLOC` |
+| thumbv8m（Tier 2） | 假 | 假 | 假 | 仅注入后 | 假 | 假 | ⛔ | 🟡 编译级 `EM_ARM`，无启动验收；G8-5a：`use std` 已拒；G8-0：`alloc`/`free` → `E-PLATFORM-NO-ALLOC` |
 
 > 本表是**目标能力设计**，现状列才是实现状态。"真"= 规范上该目标族拥有该能力；"仅注入"= 只有显式提供分配器才为真；"std 可用"= 目标形态允许 `use std`（当前无 std crate，全部 ⛔）。UEFI 归 freestanding 家族（固件环境，无进程/线程模型），能力按固件协议单列。
 

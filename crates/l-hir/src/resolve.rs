@@ -4716,8 +4716,36 @@ impl Resolver<'_> {
                     "string_pop" => return Callee::String(crate::hir::StringBuiltin::Pop),
                     "string_remove" => return Callee::String(crate::hir::StringBuiltin::Remove),
                     "string_insert" => return Callee::String(crate::hir::StringBuiltin::Insert),
-                    "alloc" => return Callee::Alloc(crate::hir::AllocBuiltin::Alloc),
-                    "free" => return Callee::Alloc(crate::hir::AllocBuiltin::Free),
+                    "alloc" => {
+                        // GL-08 G8-0：目标没有分配器（`has_alloc=false`：freestanding/wasm32/thumbv8m）
+                        // → 分配内建编译期报错（不等到链接期 undefined symbol；24 章 §4.7 R-24.7-d）。
+                        if !self.platform.has_alloc {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::PLATFORM_NO_ALLOC,
+                                    callee.span(),
+                                    "`alloc` 不可用：当前目标没有分配器（`has_alloc = false`；freestanding/裸机无注入分配器）",
+                                )
+                                .with_help(
+                                    "裸机不要分配堆内存（用 static/固定池）；或改在 host 目标编译；分配器注入与 `try_*` 属 GL-08 后续",
+                                ),
+                            );
+                        }
+                        return Callee::Alloc(crate::hir::AllocBuiltin::Alloc);
+                    }
+                    "free" => {
+                        if !self.platform.has_alloc {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::PLATFORM_NO_ALLOC,
+                                    callee.span(),
+                                    "`free` 不可用：当前目标没有分配器（`has_alloc = false`；freestanding/裸机无注入分配器）",
+                                )
+                                .with_help("裸机不要使用堆（用 static/固定池）；host 目标可用 alloc/free"),
+                            );
+                        }
+                        return Callee::Alloc(crate::hir::AllocBuiltin::Free);
+                    }
                     "fence" => return Callee::Fence,
                     // 23 章 SYN-2（第 150 轮）：进入关中断临界区，返回 RAII 令牌
                     "critical_section_enter" => return Callee::CriticalSectionEnter,
