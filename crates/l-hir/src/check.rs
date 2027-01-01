@@ -5150,13 +5150,15 @@ impl Checker<'_> {
                             l_types::TyData::Ref { inner, .. }
                                 if matches!(self.types.data(*inner), l_types::TyData::Str)
                         );
-                        if !scalar && !str_ref && !seq_ok {
+                        let const_aggregate_ok =
+                            self.static_ptr_coercion && self.const_eq_comparable(t, 0);
+                        if !scalar && !str_ref && !seq_ok && !const_aggregate_ok {
                             self.diags.push(
                                 Diagnostic::error(
                                     codes::UNSUPPORTED,
                                     expr.span,
                                     format!(
-                                        "`assert_eq` 支持同类型标量（整数/浮点/bool/char）、`&str`/`&mut str`/`&String`、`String` 值，或标量元素（整数/bool/char）的 `[T;N]`/`&[T]`/`Vec<T>`，却得到 `{}`",
+                                        "`assert_eq` 支持同类型标量（整数/浮点/bool/char）、`&str`/`&mut str`/`&String`、`String` 值，或标量元素（整数/bool/char）的 `[T;N]`/`&[T]`/`Vec<T>`，却得到 `{}`（常量上下文另支持元组/普通 struct（无位域）/固定数组聚合）",
                                         self.type_name(t)
                                     ),
                                 )
@@ -5245,13 +5247,15 @@ impl Checker<'_> {
                             l_types::TyData::Ref { inner, .. }
                                 if matches!(self.types.data(*inner), l_types::TyData::Str)
                         );
-                        if !scalar && !str_ref && !seq_ok {
+                        let const_aggregate_ok =
+                            self.static_ptr_coercion && self.const_eq_comparable(t, 0);
+                        if !scalar && !str_ref && !seq_ok && !const_aggregate_ok {
                             self.diags.push(
                                 Diagnostic::error(
                                     codes::UNSUPPORTED,
                                     expr.span,
                                     format!(
-                                        "`assert_ne` 支持同类型标量（整数/浮点/bool/char）、`&str`/`&mut str`/`&String`、`String` 值，或标量元素（整数/bool/char）的 `[T;N]`/`&[T]`/`Vec<T>`，却得到 `{}`",
+                                        "`assert_ne` 支持同类型标量（整数/浮点/bool/char）、`&str`/`&mut str`/`&String`、`String` 值，或标量元素（整数/bool/char）的 `[T;N]`/`&[T]`/`Vec<T>`，却得到 `{}`（常量上下文另支持元组/普通 struct（无位域）/固定数组聚合）",
                                         self.type_name(t)
                                     ),
                                 )
@@ -9150,6 +9154,42 @@ impl Checker<'_> {
                 _ => None,
             },
             _ => None,
+        }
+    }
+
+    /// 2027-01-02 GL-11a：常量 `assert_eq`/`assert_ne` 可比较的聚合类型——标量、`&str`、
+    /// 固定数组、元组与普通 struct（无位域）递归组合；String/切片/Vec/枚举/引用非 str 拒绝。
+    fn const_eq_comparable(&self, t: TyId, depth: u8) -> bool {
+        if depth > 32 {
+            return false;
+        }
+        match self.types.data(t) {
+            l_types::TyData::Int { .. }
+            | l_types::TyData::Float { .. }
+            | l_types::TyData::Bool
+            | l_types::TyData::Char
+            | l_types::TyData::Str => true,
+            l_types::TyData::Ref { inner, .. }
+                if matches!(self.types.data(*inner), l_types::TyData::Str) =>
+            {
+                true
+            }
+            l_types::TyData::Array { elem, .. } => self.const_eq_comparable(*elem, depth + 1),
+            l_types::TyData::Tuple(items) => items
+                .iter()
+                .all(|item| self.const_eq_comparable(*item, depth + 1)),
+            l_types::TyData::Struct(id) => {
+                let Some(def) = self.types.struct_def(*id) else {
+                    return false;
+                };
+                if def.bit_fields.iter().any(|b| b.is_some()) {
+                    return false;
+                }
+                def.fields
+                    .iter()
+                    .all(|f| self.const_eq_comparable(f.ty, depth + 1))
+            }
+            _ => false,
         }
     }
 

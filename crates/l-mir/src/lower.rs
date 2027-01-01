@@ -2383,7 +2383,7 @@ fn eval_const_assert(
     }
 }
 
-/// 2027-01-02 GL-11a：常量值相等比较——标量（整数/bool/char/浮点）、`&str`、标量元素固定数组；
+/// 2027-01-02 GL-11a：常量值相等比较——标量（整数/bool/char/浮点）、`&str`、固定数组、元组与普通 struct（无位域）；
 /// 零初始化按类型还原后比较；不支持的形状返回 `None`（调用方显式报不支持的常量类型）。
 fn const_assert_values_equal(
     types: &TypeTable,
@@ -2441,12 +2441,84 @@ fn const_assert_values_equal(
             }
             Some(equal)
         }
+        // 2027-01-02 GL-11a：元组/普通 struct（无位域）递归按字段比较；Zero 按字段展开。
+        (TyData::Tuple(items), _, _) => {
+            let n = items.len();
+            let expand = |v: &GlobalInit| -> Option<Vec<GlobalInit>> {
+                match v {
+                    GlobalInit::Aggregate(xs) if xs.len() == n => Some(xs.clone()),
+                    GlobalInit::Zero => Some(vec![GlobalInit::Zero; n]),
+                    _ => None,
+                }
+            };
+            let xs = expand(a)?;
+            let ys = expand(b)?;
+            for ((item, x), y) in items.iter().zip(xs.iter()).zip(ys.iter()) {
+                if !const_assert_values_equal(types, *item, x, y)? {
+                    return Some(false);
+                }
+            }
+            Some(true)
+        }
+        (TyData::Struct(id), _, _) => {
+            let def = types.struct_def(*id)?;
+            if def.bit_fields.iter().any(|b| b.is_some()) {
+                return None;
+            }
+            let fields: Vec<TyId> = def.fields.iter().map(|f| f.ty).collect();
+            let n = fields.len();
+            let expand = |v: &GlobalInit| -> Option<Vec<GlobalInit>> {
+                match v {
+                    GlobalInit::Aggregate(xs) if xs.len() == n => Some(xs.clone()),
+                    GlobalInit::Zero => Some(vec![GlobalInit::Zero; n]),
+                    _ => None,
+                }
+            };
+            let xs = expand(a)?;
+            let ys = expand(b)?;
+            for ((field, x), y) in fields.iter().zip(xs.iter()).zip(ys.iter()) {
+                if !const_assert_values_equal(types, *field, x, y)? {
+                    return Some(false);
+                }
+            }
+            Some(true)
+        }
         _ => None,
     }
 }
 
+/// 2027-01-02 GL-11a：常量 `assert_eq`/`assert_ne` 可比较类型——标量/`&str`/固定数组/
+/// 元组/普通 struct（无位域）递归；String/切片/Vec/枚举/引用非 str 拒绝。
+fn const_assert_type_comparable(types: &TypeTable, ty: TyId, depth: u8) -> bool {
+    if depth > 32 {
+        return false;
+    }
+    match types.data(ty) {
+        TyData::Int { .. } | TyData::Float { .. } | TyData::Bool | TyData::Char | TyData::Str => {
+            true
+        }
+        TyData::Ref { inner, .. } if matches!(types.data(*inner), TyData::Str) => true,
+        TyData::Array { elem, .. } => const_assert_type_comparable(types, *elem, depth + 1),
+        TyData::Tuple(items) => items
+            .iter()
+            .all(|item| const_assert_type_comparable(types, *item, depth + 1)),
+        TyData::Struct(id) => {
+            let Some(def) = types.struct_def(*id) else {
+                return false;
+            };
+            if def.bit_fields.iter().any(|b| b.is_some()) {
+                return false;
+            }
+            def.fields
+                .iter()
+                .all(|f| const_assert_type_comparable(types, f.ty, depth + 1))
+        }
+        _ => false,
+    }
+}
+
 /// 2027-01-02 GL-11a：编译期 `assert_eq`/`assert_ne`（`ne=false` 为 eq）——支持标量
-/// （整数/bool/char/浮点）、`&str` 与标量元素固定数组的常量比较；仅失败时求值可选消息
+/// （整数/bool/char/浮点）、`&str`、固定数组、元组与普通 struct（无位域）的常量比较；仅失败时求值可选消息
 /// （与运行期同语义）；切片/Vec/String 值的常量比较未做（显式报错，不静默）。
 fn eval_const_assert_cmp(
     args: &[HirExpr],
@@ -2474,24 +2546,12 @@ fn eval_const_assert_cmp(
     let Some(ty) = args[0].ty else {
         return Err((args[0].span, "编译期比较参数缺少类型".to_string()));
     };
-    let scalar_elem = |elem: TyId| {
-        types.is_integer(elem) || matches!(types.data(elem), TyData::Bool | TyData::Char)
-    };
-    let supported = matches!(
-        types.data(ty),
-        TyData::Int { .. } | TyData::Bool | TyData::Char | TyData::Float { .. } | TyData::Str
-    ) || matches!(
-        types.data(ty),
-        TyData::Ref { inner, .. } if matches!(types.data(*inner), TyData::Str)
-    ) || matches!(
-        types.data(ty),
-        TyData::Array { elem, .. } if scalar_elem(*elem)
-    );
+    let supported = const_assert_type_comparable(types, ty, 0);
     if !supported {
         return Err((
             args[0].span,
             format!(
-                "编译期 `{op}` 暂不支持该类型（仅标量整数/bool/char/浮点、`&str` 与标量元素固定数组）；切片/Vec/String 常量比较未做"
+                "编译期 `{op}` 暂不支持该类型（仅标量/`&str`/固定数组/元组/普通 struct（无位域）及其嵌套）；切片/Vec/String/枚举常量比较未做"
             ),
         ));
     }
@@ -2501,7 +2561,7 @@ fn eval_const_assert_cmp(
         return Err((
             args[0].span,
             format!(
-                "编译期 `{op}` 的参数不是可比较的常量（支持整数/bool/char/浮点/&str/标量元素固定数组）"
+                "编译期 `{op}` 的参数不是可比较的常量（支持标量/&str/固定数组/元组/普通 struct（无位域））"
             ),
         ));
     };

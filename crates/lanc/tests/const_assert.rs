@@ -5,7 +5,7 @@
 //! - 条件方言：整数/浮点/char/bool 常量运算与比较、`const` 引用、逻辑/位/移位、`as` 转换、`!`；
 //! - 失败诊断：`E-ASSERT-FAILED`（专用码，不是 `E-UNSUPPORTED`），消息带 `const` 名与原因；
 //! - 边界：条件非 bool → `E-TYPE-MISMATCH`；消息必须是常量 `&str`（false 时求值）；
-//!   `assert_eq`/`assert_ne` 支持标量/`&str`/标量元素固定数组（含零初始化）；切片/Vec/String 不做；
+//!   `assert_eq`/`assert_ne` 支持标量/`&str`/固定数组/元组/普通 struct（无位域，含嵌套/零初始化）；切片/Vec/String 不做；
 //!   函数调用/除零 → `E-UNSUPPORTED`（常量求值边界）；
 //!   命名常量重复仍 `E-RESOLVE-DUPLICATE`（匿名豁免不外溢）；`const _: () = 5` 类型错。
 
@@ -110,6 +110,31 @@ fn const_asserts_compile_and_run() {
 }
 
 #[test]
+fn const_asserts_struct_tuples_and_arrays() {
+    const SRC: &str = r#"
+struct P { x: i64, y: i64 }
+struct Q { p: P, t: (u8, i64), a: [i64; 2] }
+const _: () = assert_eq(P(1i64, 2i64), P(1i64, 2i64))
+const _: () = assert_ne(P(1i64, 2i64), P(1i64, 3i64))
+const _: () = assert_eq((1i64, 2i64), (1i64, 2i64))
+const _: () = assert_ne((1i64, 2i64), (2i64, 2i64))
+const _: () = assert_eq(Q(P(1i64, 2i64), (3u8, 4i64), [5i64, 6i64]), Q(P(1i64, 2i64), (3u8, 4i64), [5i64, 6i64]))
+const _: () = assert_eq([P(1i64, 2i64), P(3i64, 4i64)], [P(1i64, 2i64), P(3i64, 4i64)])
+const _: () = assert_ne([P(1i64, 2i64)], [P(1i64, 9i64)])
+fn main() i64 {
+    return 0i64
+}
+"#;
+    let src = source("const_assert_agg.man", SRC);
+    let home = target_home("agg");
+    let (exit, out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(exit, Some(0), "聚合常量断言应 --check 通过：{out}{err}");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "聚合常量断言 --run 应返回 0：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+#[test]
 fn const_assert_failures_use_dedicated_diagnostic() {
     let cases: &[(&str, &str, &str)] = &[
         (
@@ -151,6 +176,11 @@ fn const_assert_failures_use_dedicated_diagnostic() {
             "array_eq_failure.man",
             "const _: () = assert_eq([1i64, 2i64], [1i64, 3i64], \"数组不相等\")\nfn main() i64 {\n    return 0i64\n}\n",
             "数组不相等",
+        ),
+        (
+            "struct_eq_failure.man",
+            "struct P { x: i64, y: i64 }\nconst _: () = assert_eq(P(1i64, 2i64), P(1i64, 3i64), \"struct 不相等\")\nfn main() i64 {\n    return 0i64\n}\n",
+            "struct 不相等",
         ),
     ];
     for (name, text, needle) in cases {
@@ -211,6 +241,12 @@ fn const_assert_boundaries_are_checked() {
             "const _: () = 5i64\nfn main() i64 {\n    return 0i64\n}\n",
             "E-TYPE-MISMATCH",
             "常量初值",
+        ),
+        (
+            "bitfield_struct_eq.man",
+            "struct B { a: u8 : 3, b: u8 : 5 }\nconst _: () = assert_eq(B(1u8, 2u8), B(1u8, 2u8))\nfn main() i64 {\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "`assert_eq` 支持同类型标量",
         ),
         (
             "named_duplicate.man",
