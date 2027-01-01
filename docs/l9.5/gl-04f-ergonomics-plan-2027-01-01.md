@@ -77,3 +77,5 @@
 **更新（2027-01-01 再续）**：`let ... else` 已落（05 §3.8.2/§4.8；EBNF `LetElseStmt` + 样本 G-S-99/100；`crates/lanc/tests/let_else.rs` 11 tests；`HirStmt::LetElse`；else 必须发散；owned 载荷绑定 v1 显式拒绝；`mut` 可反驳模式不支持）。**续点余项**：guard（未设计）、`@` 格式说明符/`Display`、语法糖去糖对照、手册示例/行数对比/新手回归。
 
 **更新（2027-01-01 再续 2）**：`@` 规范表现状表已写（13 §13.3.7；05 §4.8 指向）；新增 `crates/lanc/tests/at_format.rs` 5 tests；修正 13 §13.3.7-f 两处陈旧「无测试」标注。**续点余项**：guard（未设计）、`@` 格式说明符/`Display`、语法糖去糖对照、手册示例/行数对比/新手回归。
+
+**更新（2027-01-01 再续 3）**：新增 `crates/lanc/tests/sugar_desugar.rs` 5 对去糖对照（运行结果一致）；05 §4.8 验收/22 现状更新。**续点余项**：guard（未设计）、`@` 格式说明符/`Display`、token/IR 级逐糖去糖对照、手册示例/行数对比/新手回归。
