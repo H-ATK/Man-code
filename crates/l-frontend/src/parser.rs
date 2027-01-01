@@ -3239,19 +3239,45 @@ impl Parser {
                     }
                 } else if name == "offset_of" && self.at(&TokenKind::LParen) {
                     // `offset_of(T, field(.field)*)`：第一个参数是**类型**（不是值）；
-                    // 第二个是字段路径（2027-01-01 起支持嵌套结构体字段 `outer.inner.x`，以 `.` 连接）。
+                    // 第二个是字段路径（2027-01-01 起支持嵌套结构体字段 `outer.inner.x`，以 `.` 连接；
+                    // 元组/元组结构体数字字段 `0`/`1` 也可作路径段，如 `offset_of(Pair, 0)`/`offset_of(W, pair.1)`）。
                     self.bump(); // `(`
                     let ty = self.parse_type();
                     self.expect(&TokenKind::Comma, "`,`");
-                    let mut field = self.ident("字段名").unwrap_or_default();
-                    while self.eat(&TokenKind::Dot) {
-                        match self.ident("字段名") {
-                            Some(seg) => {
-                                field.push('.');
-                                field.push_str(&seg);
-                            }
-                            None => break,
+                    let mut field = match self.peek().clone() {
+                        TokenKind::Ident(name) => {
+                            self.bump();
+                            name
                         }
+                        TokenKind::Int {
+                            value,
+                            suffix: None,
+                        } => {
+                            self.bump();
+                            value.to_string()
+                        }
+                        _ => self.ident("字段名").unwrap_or_default(),
+                    };
+                    while self.eat(&TokenKind::Dot) {
+                        let seg = match self.peek().clone() {
+                            TokenKind::Ident(name) => {
+                                self.bump();
+                                name
+                            }
+                            TokenKind::Int {
+                                value,
+                                suffix: None,
+                            } => {
+                                self.bump();
+                                value.to_string()
+                            }
+                            _ => match self.ident("字段名") {
+                                Some(seg) => seg,
+                                None => break,
+                            },
+                        };
+                        field.push('.');
+                        field.push_str(&seg);
                     }
                     self.expect(&TokenKind::RParen, "`)`");
                     let span = start.merge(self.prev_span());

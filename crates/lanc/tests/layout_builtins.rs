@@ -10,6 +10,8 @@
 //!   缺 `()`/`,` → parser 报错。
 //! - 注：数组长度/长度上下文里的布局内建自 **R9** 起可用（`tests/layout_in_len.rs`；本文件原本的 2 个
 //!   “长度上下文 E-UNSUPPORTED”负例已迁为正向测试）；自引用/循环依赖仍报错，见 `layout_in_len.rs`。
+//! - 2027-01-01：`offset_of` 支持嵌套结构体字段路径（`offset_of(Outer, mid.inner.b)`）与元组/元组结构体
+//!   数字字段（`offset_of(Pair, 0)`/`offset_of(Wrapper, pair.1)`；含泛型实例与 `#[repr(packed)]`）。
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -390,6 +392,121 @@ fn layout_builtins_nested_offset_diagnostics() {
     for (name, text, code, needle) in cases {
         let src = source(name, text);
         let home = target_home("nested_neg");
+        let (exit, _out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(exit, Some(1), "{name} 应报错（exit 1）：{err}");
+        assert!(err.contains(code), "{name} 应含 {code}：{err}");
+        assert!(err.contains(needle), "{name} 应含「{needle}」：{err}");
+    }
+}
+
+/// GL-11a（2027-01-01）：`offset_of` 元组/元组结构体数字字段与嵌套数字段——`offset_of(Pair, 0/1/2)`、
+/// `offset_of(Wrapper, pair.0/1/2)`、泛型元组结构体 `TP<i64>`/`W2<u8>`、packed 元组结构体；
+/// const/assert/static/数组长度/运行期同源。
+const TUPLE_OFFSET_SRC: &str = r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pair(i64, u16, u8)
+struct Wrapper { head: u8, pair: Pair, tail: u8 }
+struct TP<T>(T, T)
+struct W2<T> { p: TP<T>, x: u8 }
+#[repr(packed)]
+struct PP(u8, u64)
+const O0: usize = offset_of(Pair, 0)
+const O1: usize = offset_of(Pair, 1)
+const O2: usize = offset_of(Pair, 2)
+const OP0: usize = offset_of(Wrapper, pair.0)
+const OP1: usize = offset_of(Wrapper, pair.1)
+const OP2: usize = offset_of(Wrapper, pair.2)
+const OP: usize = offset_of(Wrapper, pair)
+const OT: usize = offset_of(Wrapper, tail)
+const OPP: usize = offset_of(PP, 1)
+const _: () = assert(offset_of(Pair, 1) == 8)
+const _: () = assert(offset_of(Wrapper, pair.2) == 18)
+const _: () = assert(offset_of(TP<i64>, 1) == 8)
+const _: () = assert(offset_of(W2<i64>, p.1) == 8)
+static S_OP1: usize = offset_of(Wrapper, pair.1)
+fn main() i64 {
+    if O0 != 0usize { return 1i64 }
+    if O1 != 8usize { return 2i64 }
+    if O2 != 10usize { return 3i64 }
+    if OP != 8usize { return 4i64 }
+    if OP0 != 8usize { return 5i64 }
+    if OP1 != 16usize { return 6i64 }
+    if OP2 != 18usize { return 7i64 }
+    if OT != 24usize { return 8i64 }
+    if OPP != 1usize { return 9i64 }
+    if offset_of(TP<u8>, 1) != 1usize { return 10i64 }
+    if offset_of(W2<u8>, p.1) != 1usize { return 11i64 }
+    if *S_OP1 != 16usize { return 12i64 }
+    let a: [u8; offset_of(Wrapper, pair.1)] = [0u8; offset_of(Wrapper, pair.1)]
+    if a[15] != 0u8 { return 13i64 }
+    if size_of::<Pair>() != 16usize { return 14i64 }
+    return 0i64
+}
+"#;
+
+#[test]
+fn layout_builtins_tuple_struct_offset_run() {
+    let src = source("layout_tuple_off.man", TUPLE_OFFSET_SRC);
+    let home = target_home("tuple_off");
+    let (exit, out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(exit, Some(0), "--check 应通过：stdout={out} stderr={err}");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "元组结构体数字字段 offset_of 应运行返回 0：stdout={out} stderr={err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// GL-11a：元组结构体数字字段 `offset_of` 负例——数字越界/名字错/嵌套数字越界/命名结构体写数字/
+/// 元组类型首参/非结构体中间段数字路径。
+#[test]
+fn layout_builtins_tuple_struct_offset_diagnostics() {
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "tuple_oob.man",
+            "struct Pair(i64, u16, u8)\nfn main() i64 {\n    let o: usize = offset_of(Pair, 3)\n    return 0i64\n}\n",
+            "E-FIELD-UNKNOWN",
+            "结构体没有字段 `3`（`offset_of`）",
+        ),
+        (
+            "tuple_named_bad.man",
+            "struct Pair(i64, u16, u8)\nfn main() i64 {\n    let o: usize = offset_of(Pair, x)\n    return 0i64\n}\n",
+            "E-FIELD-UNKNOWN",
+            "结构体没有字段 `x`（`offset_of`）",
+        ),
+        (
+            "nested_num_oob.man",
+            "struct Pair(i64, u16, u8)\nstruct Wrapper { pair: Pair, tail: u8 }\nfn main() i64 {\n    let o: usize = offset_of(Wrapper, pair.5)\n    return 0i64\n}\n",
+            "E-FIELD-UNKNOWN",
+            "结构体没有字段 `5`（`offset_of` 路径 `pair.5`）",
+        ),
+        (
+            "named_num.man",
+            "struct Named { x: i64 }\nfn main() i64 {\n    let o: usize = offset_of(Named, 0)\n    return 0i64\n}\n",
+            "E-FIELD-UNKNOWN",
+            "结构体没有字段 `0`（`offset_of`）",
+        ),
+        (
+            "tuple_type.man",
+            "fn main() i64 {\n    let o: usize = offset_of((i64, u8), 0)\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "`offset_of` 的第一个参数必须是结构体类型（实际不是结构体）",
+        ),
+        (
+            "nonstruct_num_path.man",
+            "struct W { n: i64 }\nfn main() i64 {\n    let o: usize = offset_of(W, n.0)\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "字段路径 `n.0` 的 `.0` 基类型不是结构体",
+        ),
+    ];
+    for (name, text, code, needle) in cases {
+        let src = source(name, text);
+        let home = target_home("tuple_off_neg");
         let (exit, _out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
         assert_eq!(exit, Some(1), "{name} 应报错（exit 1）：{err}");
         assert!(err.contains(code), "{name} 应含 {code}：{err}");

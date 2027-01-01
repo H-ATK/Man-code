@@ -1447,7 +1447,7 @@ impl Checker<'_> {
                                     expr.span,
                                     "`offset_of` 的第一个参数必须是结构体类型（实际不是结构体）",
                                 )
-                                .with_help("写成 `offset_of(结构体名, 字段名)`"),
+                                .with_help("写成 `offset_of(结构体名, 字段路径)`；元组结构体字段用数字下标（如 `offset_of(Pair, 0)`）"),
                             );
                         } else {
                             // 2027-01-01 GL-11a：字段路径可嵌套（`outer.inner.x`）；逐段校验结构体/非位域/存在。
@@ -1501,9 +1501,9 @@ impl Checker<'_> {
                                                 },
                                             )
                                             .with_help(if direct {
-                                                "字段名必须是该结构体的直接字段"
+                                                "字段名必须是该结构体的直接字段；元组结构体用数字下标 `0`/`1`（如 `offset_of(Pair, 0)`）"
                                             } else {
-                                                "字段路径每段都必须是结构体字段（如 `offset_of(Outer, inner.x)`）"
+                                                "字段路径每段都必须是结构体字段；元组结构体可用数字下标（如 `offset_of(Outer, inner.x)`/`offset_of(Wrapper, pair.1)`）"
                                             }),
                                         );
                                         break;
