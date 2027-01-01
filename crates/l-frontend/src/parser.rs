@@ -2188,8 +2188,83 @@ impl Parser {
         Block { stmts, tail, span }
     }
 
-    /// B2-R6：元组解构模式 `(a, b, ...)`——≥2 项；元素 = `[mut]` 变量 / `_` / 嵌套元组模式。
-    /// 顶层 `let mut (a, b)` 时 `outer_mut` 使所有绑定可变；`mut` 不能加在嵌套元组前。
+    /// 解析模式元素（调用方已消费可选的 `mut`）：`[mut] 变量` / `_` / 元组 / `Box(..)` /
+    /// 元组结构体 / 结构体模式（2027-01-02 GL-04f 支持嵌套结构体解构）。
+    fn parse_pat_elem(&mut self, outer_mut: bool, saw_mut: bool) -> Pat {
+        let elem_mut = outer_mut || saw_mut;
+        match self.peek().clone() {
+            TokenKind::Ident(n) if n == "_" => {
+                self.bump();
+                Pat::Wild
+            }
+            TokenKind::Ident(n) if n == "Box" && matches!(self.peek_at(1), TokenKind::LParen) => {
+                if saw_mut && !outer_mut {
+                    let span = self.span();
+                    self.diags.push(Diagnostic::error(
+                        codes::EXPECTED_TOKEN,
+                        span,
+                        "嵌套模式前不能写 `mut`（`mut` 只能加在变量名前）",
+                    ));
+                }
+                self.parse_box_pat(outer_mut)
+            }
+            TokenKind::Ident(_) if matches!(self.peek_at(1), TokenKind::LParen) => {
+                if saw_mut && !outer_mut {
+                    let span = self.span();
+                    self.diags.push(Diagnostic::error(
+                        codes::EXPECTED_TOKEN,
+                        span,
+                        "嵌套模式前不能写 `mut`（`mut` 只能加在变量名前）",
+                    ));
+                }
+                self.parse_tuple_struct_pat(outer_mut)
+            }
+            TokenKind::Ident(_) if matches!(self.peek_at(1), TokenKind::LBrace) => {
+                if saw_mut && !outer_mut {
+                    let span = self.span();
+                    self.diags.push(Diagnostic::error(
+                        codes::EXPECTED_TOKEN,
+                        span,
+                        "嵌套模式前不能写 `mut`（`mut` 只能加在变量名前）",
+                    ));
+                }
+                self.parse_struct_pat(outer_mut)
+            }
+            TokenKind::Ident(n) => {
+                self.bump();
+                Pat::Ident {
+                    name: n,
+                    mutable: elem_mut,
+                }
+            }
+            TokenKind::LParen => {
+                if saw_mut && !outer_mut {
+                    let span = self.span();
+                    self.diags.push(Diagnostic::error(
+                        codes::EXPECTED_TOKEN,
+                        span,
+                        "嵌套模式前不能写 `mut`（`mut` 只能加在变量名前）",
+                    ));
+                }
+                self.parse_tuple_pat(outer_mut)
+            }
+            other => {
+                let span = self.span();
+                self.diags.push(Diagnostic::error(
+                    codes::EXPECTED_TOKEN,
+                    span,
+                    format!(
+                        "模式元素需要变量名、`_`、元组、`Box(...)` 或结构体模式，却看到{}",
+                        other.describe()
+                    ),
+                ));
+                Pat::Error
+            }
+        }
+    }
+
+    /// B2-R6：元组解构模式 `(a, b, ...)`——≥2 项；元素 = `[mut]` 变量 / `_` / 嵌套模式。
+    /// 顶层 `let mut (a, b)` 时 `outer_mut` 使所有绑定可变；`mut` 不能加在嵌套模式前。
     fn parse_tuple_pat(&mut self, outer_mut: bool) -> Pat {
         let start = self.span();
         self.bump(); // `(`
@@ -2200,63 +2275,16 @@ impl Parser {
             if self.at(&TokenKind::RParen) || self.at_end() {
                 break;
             }
-            let elem_mut = outer_mut || self.eat(&TokenKind::Mut);
-            match self.peek().clone() {
-                TokenKind::Ident(n) if n == "_" => {
-                    self.bump();
-                    elems.push(Pat::Wild);
-                }
-                TokenKind::Ident(n)
-                    if n == "Box" && matches!(self.peek_at(1), TokenKind::LParen) =>
-                {
-                    // GL-11c：元组模式元素里的盒模式（`let (Box(a), b) = ...`）。
-                    if elem_mut && !outer_mut {
-                        let span = self.span();
-                        self.diags.push(Diagnostic::error(
-                            codes::EXPECTED_TOKEN,
-                            span,
-                            "嵌套模式前不能写 `mut`（`mut` 只能加在变量名前）",
-                        ));
-                        elems.push(self.parse_box_pat(outer_mut));
-                    } else {
-                        elems.push(self.parse_box_pat(elem_mut));
-                    }
-                }
-                TokenKind::Ident(n) => {
-                    self.bump();
-                    elems.push(Pat::Ident {
-                        name: n,
-                        mutable: elem_mut,
-                    });
-                }
-                TokenKind::LParen if !elem_mut => {
-                    elems.push(self.parse_tuple_pat(outer_mut));
-                }
-                TokenKind::LParen => {
-                    let span = self.span();
-                    self.diags.push(Diagnostic::error(
-                        codes::EXPECTED_TOKEN,
-                        span,
-                        "嵌套元组模式前不能写 `mut`（`mut` 只能加在变量名前）",
-                    ));
-                    elems.push(self.parse_tuple_pat(outer_mut));
-                }
-                other => {
-                    let span = self.span();
-                    self.diags.push(Diagnostic::error(
-                        codes::EXPECTED_TOKEN,
-                        span,
-                        format!(
-                            "元组模式元素需要变量名、`_` 或嵌套元组模式，却看到{}",
-                            other.describe()
-                        ),
-                    ));
-                    elems.push(Pat::Error);
-                    if !self.at(&TokenKind::Comma) && !self.at(&TokenKind::RParen) && !self.at_end()
-                    {
-                        self.bump();
-                    }
-                }
+            let saw_mut = self.eat(&TokenKind::Mut);
+            let pat = self.parse_pat_elem(outer_mut, saw_mut);
+            let is_err = matches!(pat, Pat::Error);
+            elems.push(pat);
+            if is_err
+                && !self.at(&TokenKind::Comma)
+                && !self.at(&TokenKind::RParen)
+                && !self.at_end()
+            {
+                self.bump();
             }
             if !self.eat(&TokenKind::Comma) {
                 break;
@@ -2292,51 +2320,19 @@ impl Parser {
         self.bump(); // `(`
         self.skip_newlines();
         let saw_mut = self.eat(&TokenKind::Mut);
-        let inner_mut = outer_mut || saw_mut;
-        let inner = if self.at(&TokenKind::LParen) {
-            if saw_mut && !outer_mut {
-                let span = self.span();
-                self.diags.push(Diagnostic::error(
-                    codes::EXPECTED_TOKEN,
-                    span,
-                    "嵌套模式前不能写 `mut`（`mut` 只能加在变量名前）",
-                ));
-            }
-            self.parse_tuple_pat(outer_mut)
-        } else if self.at_box_pat() {
-            if saw_mut && !outer_mut {
-                let span = self.span();
-                self.diags.push(Diagnostic::error(
-                    codes::EXPECTED_TOKEN,
-                    span,
-                    "嵌套模式前不能写 `mut`（`mut` 只能加在变量名前）",
-                ));
-            }
-            self.parse_box_pat(outer_mut)
-        } else if matches!(self.peek(), TokenKind::Ident(_)) {
-            if let TokenKind::Ident(n) = self.bump() {
-                if n == "_" {
-                    Pat::Wild
-                } else {
-                    Pat::Ident {
-                        name: n,
-                        mutable: inner_mut,
-                    }
-                }
-            } else {
-                Pat::Error
-            }
-        } else {
+        let inner = if self.at(&TokenKind::RParen) || self.at_end() {
             let span = self.span();
             let got = self.peek().describe();
             self.diags.push(Diagnostic::error(
                 codes::EXPECTED_TOKEN,
                 span,
                 format!(
-                    "`Box(...)` 模式里需要变量名、`_`、元组或嵌套 `Box(...)` 模式，却看到{got}"
+                    "`Box(...)` 模式里需要变量名、`_`、元组、`Box(...)` 或结构体模式，却看到{got}"
                 ),
             ));
             Pat::Error
+        } else {
+            self.parse_pat_elem(outer_mut, saw_mut)
         };
         self.skip_newlines();
         self.expect(&TokenKind::RParen, "`)`");
@@ -2347,7 +2343,8 @@ impl Parser {
         }
     }
 
-    /// 2027-01-01 GL-04f：`let P(a, b) = p` 元组结构体解构模式（元素 `[mut] ident` / `_`；不支持嵌套/`..`）。
+    /// 2027-01-01 GL-04f：`let P(a, b) = p` 元组结构体解构模式（元素 `[mut] ident` / `_` /
+    /// 嵌套元组、Box、结构体、元组结构体；不支持 `..`）。
     fn parse_tuple_struct_pat(&mut self, outer_mut: bool) -> Pat {
         let start = self.span();
         let name = match self.bump() {
@@ -2361,35 +2358,16 @@ impl Parser {
             if self.at(&TokenKind::RParen) || self.at_end() {
                 break;
             }
-            let elem_mut = outer_mut || self.eat(&TokenKind::Mut);
-            match self.peek().clone() {
-                TokenKind::Ident(n) if n == "_" => {
-                    self.bump();
-                    elems.push(Pat::Wild);
-                }
-                TokenKind::Ident(n) => {
-                    self.bump();
-                    elems.push(Pat::Ident {
-                        name: n,
-                        mutable: elem_mut,
-                    });
-                }
-                other => {
-                    let span = self.span();
-                    self.diags.push(Diagnostic::error(
-                        codes::EXPECTED_TOKEN,
-                        span,
-                        format!(
-                            "元组结构体模式 `{name}(...)` 的元素需要变量名或 `_`（v1 不支持嵌套/`..`），却看到{}",
-                            other.describe()
-                        ),
-                    ));
-                    elems.push(Pat::Error);
-                    if !self.at(&TokenKind::Comma) && !self.at(&TokenKind::RParen) && !self.at_end()
-                    {
-                        self.bump();
-                    }
-                }
+            let saw_mut = self.eat(&TokenKind::Mut);
+            let pat = self.parse_pat_elem(outer_mut, saw_mut);
+            let is_err = matches!(pat, Pat::Error);
+            elems.push(pat);
+            if is_err
+                && !self.at(&TokenKind::Comma)
+                && !self.at(&TokenKind::RParen)
+                && !self.at_end()
+            {
+                self.bump();
             }
             if !self.eat(&TokenKind::Comma) {
                 break;
@@ -2412,8 +2390,8 @@ impl Parser {
         }
     }
 
-    /// 2027-01-01 GL-04f：`let S { x, y } = s` 具名结构体解构模式（字段简写 `[mut] 字段名` 完整列出；
-    /// v1 不支持 `..`/字段重命名/嵌套/`_`）。
+    /// 2027-01-01 GL-04f：`let S { x, y } = s` 具名结构体解构模式（字段简写 `[mut] 字段名` 或
+    /// `字段: 模式` 重命名/嵌套；完整列出；v1 不支持 `..`）。
     fn parse_struct_pat(&mut self, outer_mut: bool) -> Pat {
         let start = self.span();
         let name = match self.bump() {
@@ -2427,31 +2405,43 @@ impl Parser {
             if self.at(&TokenKind::RBrace) || self.at_end() {
                 break;
             }
-            let elem_mut = outer_mut || self.eat(&TokenKind::Mut);
+            let saw_mut = self.eat(&TokenKind::Mut);
+            let elem_mut = outer_mut || saw_mut;
             match self.peek().clone() {
                 TokenKind::Ident(n) if n == "_" => {
                     self.bump();
                     elems.push(Pat::Wild);
                 }
                 TokenKind::Ident(n) => {
+                    let field_start = self.span();
                     self.bump();
                     if self.at(&TokenKind::Colon) {
-                        let sp = self.span();
-                        self.diags.push(Diagnostic::error(
-                            codes::UNSUPPORTED,
-                            sp,
-                            format!(
-                                "具名结构体模式 `{name} {{ ... }}` 的字段重命名/嵌套模式暂不支持（v1 只支持字段简写完整列出）"
-                            ),
-                        ));
+                        if saw_mut && !outer_mut {
+                            let sp = self.span();
+                            self.diags.push(Diagnostic::error(
+                                codes::EXPECTED_TOKEN,
+                                sp,
+                                "字段名前的 `mut` 不能用于 `字段: 模式`；把 `mut` 写到冒号后的绑定前",
+                            ));
+                        }
                         self.bump(); // `:`
-                        if !self.at(&TokenKind::Comma)
+                        self.skip_newlines();
+                        let inner_saw_mut = self.eat(&TokenKind::Mut);
+                        let pat = self.parse_pat_elem(outer_mut, inner_saw_mut);
+                        let is_err = matches!(pat, Pat::Error);
+                        let field_span = field_start.merge(self.prev_span());
+                        elems.push(Pat::Field {
+                            name: n,
+                            pat: Box::new(pat),
+                            span: field_span,
+                        });
+                        if is_err
+                            && !self.at(&TokenKind::Comma)
                             && !self.at(&TokenKind::RBrace)
                             && !self.at_end()
                         {
                             self.bump();
                         }
-                        elems.push(Pat::Error);
                     } else {
                         elems.push(Pat::Ident {
                             name: n,
@@ -2465,7 +2455,7 @@ impl Parser {
                         codes::EXPECTED_TOKEN,
                         span,
                         format!(
-                            "具名结构体模式 `{name} {{ ... }}` 需要字段名（简写 `[mut] 字段名`；v1 不支持 `..`/嵌套/`_`），却看到{}",
+                            "具名结构体模式 `{name} {{ ... }}` 需要字段名（简写 `[mut] 字段名` 或 `字段: 模式`；v1 不支持 `..`），却看到{}",
                             other.describe()
                         ),
                     ));

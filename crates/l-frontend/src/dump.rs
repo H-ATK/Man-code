@@ -325,6 +325,7 @@ fn pat_name(pat: &Pat) -> String {
                 format!("{name} {{ {} }}", parts.join(", "))
             }
         }
+        Pat::Field { name, pat, .. } => format!("{name}: {}", pat_name(pat)),
         Pat::Error => "<error>".to_string(),
     }
 }

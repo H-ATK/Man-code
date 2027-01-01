@@ -361,6 +361,13 @@ pub enum Pat {
         elems: Vec<Pat>,
         span: Span,
     },
+    /// 2027-01-02 GL-04f：具名结构体字段 `字段: 模式`（重命名/嵌套/`字段: _`）。
+    /// 仅出现在 `Pat::Struct { tuple: false, .. }` 的 `elems` 中。
+    Field {
+        name: String,
+        pat: Box<Pat>,
+        span: Span,
+    },
     Error,
 }
 

@@ -2,8 +2,8 @@
 //!
 //! 去糖：`let __man_str$N = e; let x = __man_str$N.x; let a = __man_str$N.0; ...`（复用元组解构的
 //! 「临时 + 逐字段 let」模式）。v1 边界：仅**非泛型具体 struct**（查 `struct_asts` 校验类型/字段/arity）；
-//! 具名字段仅 `[mut] 字段名` 简写**完整列出**（无 `..`/重命名/嵌套/`_`）；元组结构体按位置 `0..n-1`（`_` 允许，
-//! 不支持 `..`/嵌套）；`S(..)`/`P { .. }` 语法错配明确报 `E-TYPE-MISMATCH`；泛型结构体/枚举变体/结构体
+//! 具名字段 `[mut] 字段名` 或 `字段: 模式`（重命名/嵌套/`字段: _`）**完整列出**（无 `..`）；元组结构体按位置
+//! `0..n-1`（可嵌套）；`S(..)`/`P { .. }` 语法错配明确报 `E-TYPE-MISMATCH`；泛型结构体/枚举变体/结构体
 //! **match 模式**仍不支持（泛型可用 `let (a, b) = p` 位置解构）。临时以 `$` 命名（用户写不出、不报未使用），
 //! 绑定顺序 = 模式顺序，未绑定/剩余字段随临时作用域末析构。
 use std::path::PathBuf;
@@ -54,6 +54,8 @@ struct S { x: i64, y: String }
 struct P(i64, String)
 struct T3(i64, String, String)
 struct W { inner: P, k: i64 }
+struct TP { pair: (i64, i64), tag: String }
+struct BX { boxed: Box<P>, k: i64 }
 
 fn order() i64 {
     let S { y, x } = S(7i64, string_from("gh"))
@@ -94,6 +96,35 @@ fn main() i64 {
     let T3(t1, _, _) = T3(13i64, string_from("op"), string_from("qr"))
     if t1 != 13i64 { return 8i64 }
 
+    let S { x: xx, y: yy } = S(31i64, string_from("wx"))
+    if xx != 31i64 || string_len(yy) != 2usize { return 10i64 }
+
+    let S { x: only, y: _ } = S(41i64, string_from("yz"))
+    if only != 41i64 { return 11i64 }
+
+    let tp: TP = TP((21i64, 22i64), string_from("uv"))
+    let TP { pair: (p0, p1), tag: tg } = tp
+    if p0 != 21i64 || p1 != 22i64 || string_len(tg) != 2usize { return 12i64 }
+
+    let w2: W = W(P(9i64, string_from("ij")), 10i64)
+    let W { inner: P(c2, d2), k: k2 } = w2
+    if c2 != 9i64 || string_len(d2) != 2usize || k2 != 10i64 { return 13i64 }
+
+    let bx: BX = BX(box_new(P(71i64, string_from("kl"))), 8i64)
+    let BX { boxed: Box(P(c3, d3)), k: k3 } = bx
+    if c3 != 71i64 || string_len(d3) != 2usize || k3 != 8i64 { return 14i64 }
+
+    let (S { x: tx, y: _ }, tl) = (S(51i64, string_from("ab")), 6i64)
+    if tx != 51i64 || tl != 6i64 { return 15i64 }
+
+    let S { x: mut mx, y: _ } = S(81i64, string_from("cd"))
+    mx = mx + 1i64
+    if mx != 82i64 { return 16i64 }
+
+    let mut TP { pair: (qa, qb), tag: _ } = TP((1i64, 2i64), string_from("ef"))
+    qa = qa + 3i64
+    if qa != 4i64 || qb != 2i64 { return 17i64 }
+
     return 0i64
 }"#;
     let home = target_home("run");
@@ -105,13 +136,13 @@ fn main() i64 {
     assert_eq!(c, Some(0), "结构体 let 解构程序应 exit 0：{out}{err}");
 }
 
-/// 负例：未知/泛型 struct、未知/缺失/重复字段、具名 `_`、元组 arity、`S(..)`/`P { .. }` 语法错配、
-/// 缺初始值、字段重命名、非 struct 初值、解构后再用源（E-USE-AFTER-MOVE）。
+/// 负例：未知/泛型 struct、未知/缺失/重复字段、裸 `_`、元组 arity、`S(..)`/`P { .. }` 语法错配、
+/// 缺初始值、字段名前的 `mut`、嵌套未知 struct/字段/arity/重复绑定、非 struct 初值、解构后再用源。
 #[test]
 fn struct_let_destructure_diagnostics() {
     let home = target_home("neg");
     const HEAD: &str = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
-    let cases: [(&str, String, &str, &str); 14] = [
+    let cases: Vec<(&str, String, &str, &str)> = vec![
         (
             "unknown_struct",
             format!("{HEAD}struct S {{ x: i64, y: String }}\nfn main() i64 {{ let s = S(1i64, string_from(\"ab\"))\n let Q {{ x, y }} = s\n return 0i64 }}\n"),
@@ -140,7 +171,7 @@ fn struct_let_destructure_diagnostics() {
             "wild_named",
             format!("{HEAD}struct S {{ x: i64, y: String }}\nfn main() i64 {{ let s = S(1i64, string_from(\"ab\"))\n let S {{ x, _ }} = s\n return 0i64 }}\n"),
             "E-UNSUPPORTED",
-            "只支持 `[mut] 字段名` 简写完整列出",
+            "裸 `_` 不指明字段",
         ),
         (
             "tuple_arity",
@@ -173,10 +204,34 @@ fn struct_let_destructure_diagnostics() {
             "结构体解构需要初始值",
         ),
         (
-            "rename_field",
-            format!("{HEAD}struct S {{ x: i64, y: String }}\nfn main() i64 {{ let s = S(1i64, string_from(\"ab\"))\n let S {{ x: a, y }} = s\n return 0i64 }}\n"),
+            "nested_unknown_struct",
+            format!("{HEAD}struct Inner {{ a: i64, b: i64 }}\nstruct Outer {{ inner: Inner, k: i64 }}\nfn main() i64 {{ let o = Outer(Inner(1i64, 2i64), 3i64)\n let Outer {{ inner: Q {{ a, b }}, k }} = o\n return 0i64 }}\n"),
             "E-UNSUPPORTED",
-            "字段重命名/嵌套模式暂不支持",
+            "结构体模式 `Q`",
+        ),
+        (
+            "nested_unknown_field",
+            format!("{HEAD}struct Inner {{ a: i64, b: i64 }}\nstruct Outer {{ inner: Inner, k: i64 }}\nfn main() i64 {{ let o = Outer(Inner(1i64, 2i64), 3i64)\n let Outer {{ inner: Inner {{ a, c }}, k }} = o\n return 0i64 }}\n"),
+            "E-FIELD-UNKNOWN",
+            "结构体 `Inner` 没有字段 `c`",
+        ),
+        (
+            "nested_arity",
+            format!("{HEAD}struct T2(i64, i64)\nstruct W2(T2, i64)\nfn main() i64 {{ let w = W2(T2(1i64, 2i64), 3i64)\n let W2(T2(a), k) = w\n return 0i64 }}\n"),
+            "E-TYPE-MISMATCH",
+            "有 2 个字段，模式给了 1 个",
+        ),
+        (
+            "nested_dup_binding",
+            format!("{HEAD}struct Inner {{ x: i64 }}\nstruct Outer {{ a: Inner, b: Inner }}\nfn main() i64 {{ let o = Outer(Inner(1i64), Inner(2i64))\n let Outer {{ a: Inner {{ x }}, b: Inner {{ x }} }} = o\n return 0i64 }}\n"),
+            "E-RESOLVE-DUPLICATE",
+            "同一个作用域里重复定义 `x`",
+        ),
+        (
+            "field_mut_before_colon",
+            format!("{HEAD}struct S {{ x: i64, y: String }}\nfn main() i64 {{ let s = S(1i64, string_from(\"ab\"))\n let S {{ mut x: a, y }} = s\n return 0i64 }}\n"),
+            "E-PARSE-TOKEN",
+            "字段名前的 `mut` 不能用于",
         ),
         (
             "wrong_type",

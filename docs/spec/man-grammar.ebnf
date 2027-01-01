@@ -49,20 +49,22 @@ TailExpr = Expr ;
 Stmt = LetStmt | LetElseStmt | AssignStmt | ExprStmt | IfStmt | IfLetStmt | WhileStmt | WhileLetStmt | ForRangeStmt | ForEachStmt | LoopStmt | BreakStmt | ContinueStmt | ReturnStmt | UnsafeStmt | UncheckedStmt ;
 LetStmt = "let" [ "mut" ] LetPat [ ":" Type ] [ "=" Expr ] ;
 (* B2-R6/B2-R15：元组解构模式 `(a, b)` / 单元素 `(a,)`（≥1 项；单元素必须带尾逗号，`(a)` 仍是错误；
-   元素 = `[mut]` Ident / `_` / 嵌套 TuplePat）。
+   元素 = NestedPat（`[mut]` Ident / `_` / 嵌套 TuplePat / BoxPat / StructPat）。
    `let (a, b) = e` 在 resolve 展开为 临时 `__man_tup$<id>_<arity>` + 逐字段 `let`；模式元数由 checker 校验；`_` 字段随临时作用域末析构。 *)
 LetPat = Ident | TuplePat | BoxPat | StructPat ;
 TuplePat = "(" TupleElem "," [ TupleElem { "," TupleElem } [ "," ] ] ")" ;
-TupleElem = [ "mut" ] Ident | TuplePat | BoxPat ;
+TupleElem = NestedPat ;
 (* GL-11c（2027-01-01）：盒解构模式 `Box(pat)`——`let Box(x) = b` 移动盒内值并释放外壳；resolve 去糖为
-   `let tmp = b; let inner = box_take(tmp); <绑定>`；`pat` = `[mut] x` / `_` / 元组模式 / 嵌套 `Box(...)`。 *)
+   `let tmp = b; let inner = box_take(tmp); <绑定>`；`pat` = NestedPat（`[mut] x` / `_` / 元组 / 嵌套 `Box` / 结构体）。 *)
 BoxPat = "Box" "(" BoxElem ")" ;
-BoxElem = [ "mut" ] Ident | TuplePat | BoxPat ;
+BoxElem = NestedPat ;
 (* GL-04f（2027-01-01）：结构体解构模式 `let S { x, y } = s` / `let P(a, b) = p`；仅非泛型具体 struct；
-   具名字段 `[mut] 字段名` 简写完整列出（无 `..`/重命名/嵌套/`_`）；元组结构体按位置 `0..n-1`（`_` 允许）；
-   resolve 去糖 `let __man_str$<id> = e; let x = __man_str$<id>.x; ...`；match/if let/while let 中仍不支持。 *)
+   具名字段 `[mut] 字段名` 或 `字段: NestedPat` 完整列出（无 `..`；`字段: _` 跳过该字段；支持重命名/嵌套）；
+   元组结构体按位置 `0..n-1`（可嵌套）；resolve 去糖 `let __man_str$<id> = e; ...`，嵌套字段递归建子临时；
+   match/if let/while let/let else 的结构体模式仍不支持。 *)
 StructPat = Ident "{" [ StructElem { "," StructElem } [ "," ] ] "}" | Ident "(" StructElem { "," StructElem } [ "," ] ")" ;
-StructElem = [ "mut" ] Ident ;   (* `_` 通配按 TuplePat 元素同约定以 Ident 代表；`mut` 只能加在变量名前 *)
+StructElem = [ "mut" ] Ident | Ident ":" NestedPat ;   (* 字段简写 / `字段: 重命名·嵌套·_`；`mut` 写在绑定前 *)
+NestedPat = [ "mut" ] Ident | TuplePat | BoxPat | StructPat ;   (* Ident 含 `_`（通配） *)
 AssignStmt = Expr ( "=" | "+=" | "-=" | "*=" | "/=" | "%=" ) Expr ;
 ExprStmt = Expr ;
 IfStmt = "if" Expr Block [ "else" ( IfStmt | Block ) ] ;
