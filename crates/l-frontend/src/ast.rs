@@ -709,14 +709,18 @@ pub enum FormatAlign {
     Right,
     /// `:<W` 左对齐
     Left,
+    /// `:^W` 居中（左 pad = floor(pad/2)，其余在右）
+    Center,
 }
 
-/// 2027-01-01 GL-04f：`@{}` 格式说明符（v1 仅整数：`[<|>][宽度][x|X|b]`；宽度 1..=64，空格填充）。
+/// 2027-01-01 GL-04f：`@{}` 格式说明符（v1 仅整数：`[<|>|^][0][宽度][x|X|b]`；
+/// 宽度 1..=64；空格填充，`0` 零填充仅右对齐；自定义填充/精度/浮点与 `Display` 未做）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FormatSpec {
     pub radix: FormatRadix,
     pub width: Option<u32>,
     pub align: FormatAlign,
+    pub zero: bool,
 }
 
 impl FormatSpec {
@@ -726,11 +730,15 @@ impl FormatSpec {
             radix: FormatRadix::Dec,
             width: None,
             align: FormatAlign::Right,
+            zero: false,
         }
     }
     /// 是否完全无说明符（`@{}` 默认格式）。
     pub fn is_plain(&self) -> bool {
-        self.radix == FormatRadix::Dec && self.width.is_none() && self.align == FormatAlign::Right
+        self.radix == FormatRadix::Dec
+            && self.width.is_none()
+            && self.align == FormatAlign::Right
+            && !self.zero
     }
 }
 

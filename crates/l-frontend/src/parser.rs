@@ -93,7 +93,7 @@ fn parse_format_spec(src: &str) -> Result<crate::ast::FormatSpec, String> {
     use crate::ast::{FormatAlign, FormatRadix, FormatSpec};
     if src.is_empty() {
         return Err(
-            "空格式说明符（`@{...:}`）；v1 支持 `[<|>][宽度][x|X|b]`（仅整数）".to_string(),
+            "空格式说明符（`@{...:}`）；v1 支持 `[<|>|^][0][宽度][x|X|b]`（仅整数）".to_string(),
         );
     }
     let bytes = src.as_bytes();
@@ -108,11 +108,15 @@ fn parse_format_spec(src: &str) -> Result<crate::ast::FormatSpec, String> {
             i = 1;
         }
         b'^' => {
-            return Err(format!(
-                "未知格式说明符 `:{src}`（v1 仅 `[<|>][宽度][x|X|b]`；零填充/居中/自定义填充未做）"
-            ));
+            align = FormatAlign::Center;
+            i = 1;
         }
         _ => {}
+    }
+    let mut zero = false;
+    if i < bytes.len() && bytes[i] == b'0' {
+        zero = true;
+        i += 1;
     }
     let dstart = i;
     while i < bytes.len() && bytes[i].is_ascii_digit() {
@@ -121,7 +125,7 @@ fn parse_format_spec(src: &str) -> Result<crate::ast::FormatSpec, String> {
     let width = if i > dstart {
         let ds = &src[dstart..i];
         if ds.starts_with('0') {
-            return Err(format!("格式宽度不能以 0 开头（零填充未做）：`:{src}`"));
+            return Err(format!("格式宽度不能以 0 开头：`:{src}`"));
         }
         let w: u32 = ds
             .parse()
@@ -140,17 +144,24 @@ fn parse_format_spec(src: &str) -> Result<crate::ast::FormatSpec, String> {
         "b" => FormatRadix::Bin,
         _ => {
             return Err(format!(
-                "未知格式说明符 `:{src}`（v1 仅 `[<|>][宽度][x|X|b]`；零填充/居中/自定义填充未做）"
+                "未知格式说明符 `:{src}`（v1 仅 `[<|>|^][0][宽度][x|X|b]`；自定义填充/精度与 `Display` 未做）"
             ));
         }
     };
     if align != FormatAlign::Right && width.is_none() {
         return Err(format!("对齐说明符需要配合宽度：`:{src}`"));
     }
+    if zero && width.is_none() {
+        return Err(format!("零填充 `0` 需要配合宽度：`:{src}`"));
+    }
+    if zero && align != FormatAlign::Right {
+        return Err(format!("零填充 `0` 只支持右对齐：`:{src}`"));
+    }
     Ok(FormatSpec {
         radix,
         width,
         align,
+        zero,
     })
 }
 

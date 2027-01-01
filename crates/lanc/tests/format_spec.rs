@@ -152,20 +152,32 @@ fn format_spec_boundaries() {
             "空格式说明符",
         ),
         (
-            "zerofill",
-            "fn f() {\n    let x: i64 = 1i64\n    print(\"@{x:08x}\")\n}\n",
+            "zeroleft",
+            "fn f() {\n    let x: i64 = 1i64\n    print(\"@{x:<08}\")\n}\n",
+            "E-FORMAT-MISUSE",
+            "只支持右对齐",
+        ),
+        (
+            "zeronowidth",
+            "fn f() {\n    let x: i64 = 1i64\n    print(\"@{x:0}\")\n}\n",
+            "E-FORMAT-MISUSE",
+            "需要配合宽度",
+        ),
+        (
+            "zeroleading",
+            "fn f() {\n    let x: i64 = 1i64\n    print(\"@{x:008}\")\n}\n",
             "E-FORMAT-MISUSE",
             "不能以 0 开头",
         ),
         (
-            "center",
-            "fn f() {\n    let x: i64 = 1i64\n    print(\"@{x:^8}\")\n}\n",
-            "E-FORMAT-MISUSE",
-            "未知格式说明符",
-        ),
-        (
             "alignnowidth",
             "fn f() {\n    let x: i64 = 1i64\n    print(\"@{x:<}\")\n}\n",
+            "E-FORMAT-MISUSE",
+            "需要配合宽度",
+        ),
+        (
+            "centernowidth",
+            "fn f() {\n    let x: i64 = 1i64\n    print(\"@{x:^}\")\n}\n",
             "E-FORMAT-MISUSE",
             "需要配合宽度",
         ),
@@ -232,5 +244,42 @@ fn main() i64 {
     assert_eq!(
         norm, "[      42][42      ][      2a][2a      ][      2a]\n[   -7][-7   ][   FF][   0]\n",
         "宽度/对齐输出不符：{out:?} err={err:?}"
+    );
+}
+
+/// 零填充（`0` 前缀、仅右对齐；十进制负数符号在零前）+ 居中（`^`；左 pad = floor(pad/2)）。
+#[test]
+fn format_spec_zero_and_center() {
+    let body = r#"
+fn main() i64 {
+    let a: i64 = 42i64
+    let n: i64 = -7i64
+    let b: i8 = -1i8
+    print("[@{a:08}][@{n:05}][@{a:08x}][@{b:04X}]\n")
+    print("[@{a:^8}][@{a:^9}][@{n:^6}][@{a:>08}]\n")
+    let s: String = format("@{a:08}")
+    if string_len(s) != 8usize { return 1i64 }
+    let mut buf: [u8; 64] = [0u8; 64]
+    let r: Result<usize, usize> = format_into(&mut buf, "x=@{a:^6}")
+    let k = match r {
+        Result::Ok(v) => v,
+        Result::Err(v) => v,
+    }
+    if k != 8usize { return 2i64 }
+    if buf[2] != 32u8 { return 3i64 }
+    if buf[3] != 32u8 { return 4i64 }
+    if buf[4] != 52u8 { return 5i64 }
+    if buf[5] != 50u8 { return 6i64 }
+    if buf[6] != 32u8 { return 7i64 }
+    if buf[7] != 32u8 { return 8i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("zero", body);
+    assert_eq!(c, Some(0), "程序应成功：{out}{err}");
+    let norm = out.replace("\r\n", "\n");
+    assert_eq!(
+        norm, "[00000042][-0007][0000002a][00FF]\n[   42   ][   42    ][  -7  ][00000042]\n",
+        "零填充/居中输出不符：{out:?} err={err:?}"
     );
 }

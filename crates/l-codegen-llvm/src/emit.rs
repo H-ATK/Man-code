@@ -2598,8 +2598,9 @@ emit:
         out.push_str(
             r#"
 @.man.fmtspec.spaces.s = private unnamed_addr constant [64 x i8] c"                                                                "
+@.man.fmtspec.zeros.s = private unnamed_addr constant [64 x i8] c"0000000000000000000000000000000000000000000000000000000000000000"
 
-define void @__man_string_push_int_pad(ptr %s, i64 %v, i64 %bits, i64 %base, i64 %upper, i64 %width, i64 %left, i64 %decsigned) {
+define void @__man_string_push_int_pad(ptr %s, i64 %v, i64 %bits, i64 %base, i64 %upper, i64 %width, i64 %left, i64 %zeroflag, i64 %decsigned) {
 entry:
   %isdec = icmp eq i64 %base, 10
   %sgn = icmp ne i64 %decsigned, 0
@@ -2658,12 +2659,31 @@ padcalc:
   %less = icmp ult i64 %len, %width
   %pad0 = sub i64 %width, %len
   %pad = select i1 %less, i64 %pad0, i64 0
-  %isleft = icmp ne i64 %left, 0
-  %l0 = select i1 %isleft, i64 0, i64 %pad
-  %r0 = select i1 %isleft, i64 %pad, i64 0
-  %lpad = select i1 %less, i64 %l0, i64 0
-  %rpad = select i1 %less, i64 %r0, i64 0
+  %isleft = icmp eq i64 %left, 1
+  %iscenter = icmp eq i64 %left, 2
+  %half = udiv i64 %pad, 2
+  %rest = sub i64 %pad, %half
+  %l_right = select i1 %isleft, i64 0, i64 %pad
+  %l_c = select i1 %iscenter, i64 %half, i64 %l_right
+  %r_left = select i1 %isleft, i64 %pad, i64 0
+  %r_c = select i1 %iscenter, i64 %rest, i64 %r_left
+  %lpad = select i1 %less, i64 %l_c, i64 0
+  %rpad = select i1 %less, i64 %r_c, i64 0
+  %iszero = icmp ne i64 %zeroflag, 0
+  %negbytes = select i1 %negok, i64 1, i64 0
+  %dstart = add i64 %cstart, %negbytes
+  %dlen = sub i64 %len, %negbytes
   %spc = getelementptr [64 x i8], ptr @.man.fmtspec.spaces.s, i64 0, i64 0
+  %zpc = getelementptr [64 x i8], ptr @.man.fmtspec.zeros.s, i64 0, i64 0
+  br i1 %iszero, label %zeropath, label %spacepath
+zeropath:
+  %sgp = getelementptr [64 x i8], ptr %buf, i64 0, i64 %cstart
+  call void @__man_string_push_str(ptr %s, ptr %sgp, i64 %negbytes)
+  call void @__man_string_push_str(ptr %s, ptr %zpc, i64 %lpad)
+  %dgp = getelementptr [64 x i8], ptr %buf, i64 0, i64 %dstart
+  call void @__man_string_push_str(ptr %s, ptr %dgp, i64 %dlen)
+  ret void
+spacepath:
   call void @__man_string_push_str(ptr %s, ptr %spc, i64 %lpad)
   %cp = getelementptr [64 x i8], ptr %buf, i64 0, i64 %cstart
   call void @__man_string_push_str(ptr %s, ptr %cp, i64 %len)
@@ -3029,8 +3049,9 @@ emit:
         out.push_str(
             r#"
 @.man.fmtspec.spaces.b = private unnamed_addr constant [64 x i8] c"                                                                "
+@.man.fmtspec.zeros.b = private unnamed_addr constant [64 x i8] c"0000000000000000000000000000000000000000000000000000000000000000"
 
-define internal i64 @__man_fmt_int_pad(ptr %dst, i64 %cap, i64 %pos, i64 %v, i64 %bits, i64 %base, i64 %upper, i64 %width, i64 %left, i64 %decsigned) {
+define internal i64 @__man_fmt_int_pad(ptr %dst, i64 %cap, i64 %pos, i64 %v, i64 %bits, i64 %base, i64 %upper, i64 %width, i64 %left, i64 %zeroflag, i64 %decsigned) {
 entry:
   %isdec = icmp eq i64 %base, 10
   %sgn = icmp ne i64 %decsigned, 0
@@ -3089,12 +3110,31 @@ padcalc:
   %less = icmp ult i64 %len, %width
   %pad0 = sub i64 %width, %len
   %pad = select i1 %less, i64 %pad0, i64 0
-  %isleft = icmp ne i64 %left, 0
-  %l0 = select i1 %isleft, i64 0, i64 %pad
-  %r0 = select i1 %isleft, i64 %pad, i64 0
-  %lpad = select i1 %less, i64 %l0, i64 0
-  %rpad = select i1 %less, i64 %r0, i64 0
+  %isleft = icmp eq i64 %left, 1
+  %iscenter = icmp eq i64 %left, 2
+  %half = udiv i64 %pad, 2
+  %rest = sub i64 %pad, %half
+  %l_right = select i1 %isleft, i64 0, i64 %pad
+  %l_c = select i1 %iscenter, i64 %half, i64 %l_right
+  %r_left = select i1 %isleft, i64 %pad, i64 0
+  %r_c = select i1 %iscenter, i64 %rest, i64 %r_left
+  %lpad = select i1 %less, i64 %l_c, i64 0
+  %rpad = select i1 %less, i64 %r_c, i64 0
+  %iszero = icmp ne i64 %zeroflag, 0
+  %negbytes = select i1 %negok, i64 1, i64 0
+  %dstart = add i64 %cstart, %negbytes
+  %dlen = sub i64 %len, %negbytes
   %spc = getelementptr [64 x i8], ptr @.man.fmtspec.spaces.b, i64 0, i64 0
+  %zpc = getelementptr [64 x i8], ptr @.man.fmtspec.zeros.b, i64 0, i64 0
+  br i1 %iszero, label %zeropath, label %spacepath
+zeropath:
+  %sgp = getelementptr [64 x i8], ptr %buf, i64 0, i64 %cstart
+  %z1 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %pos, ptr %sgp, i64 %negbytes)
+  %z2 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %z1, ptr %zpc, i64 %lpad)
+  %dgp = getelementptr [64 x i8], ptr %buf, i64 0, i64 %dstart
+  %z3 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %z2, ptr %dgp, i64 %dlen)
+  ret i64 %z3
+spacepath:
   %e1 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %pos, ptr %spc, i64 %lpad)
   %cp = getelementptr [64 x i8], ptr %buf, i64 0, i64 %cstart
   %e2 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %e1, ptr %cp, i64 %len)
@@ -7986,14 +8026,15 @@ fn emit_format_buffer(ctx: &mut FnCtx, parts: &[l_mir::FormatPart]) -> String {
                     l_frontend::ast::FormatRadix::Bin => (2, 0),
                 };
                 if let Some(w) = spec.width {
-                    let left: u64 = if spec.align == l_frontend::ast::FormatAlign::Left {
-                        1
-                    } else {
-                        0
+                    let align_code: u64 = match spec.align {
+                        l_frontend::ast::FormatAlign::Right => 0,
+                        l_frontend::ast::FormatAlign::Left => 1,
+                        l_frontend::ast::FormatAlign::Center => 2,
                     };
+                    let zero: u64 = if spec.zero { 1 } else { 0 };
                     let dec_signed: u64 = if base == 10 && !unsigned { 1 } else { 0 };
                     ctx.out.push_str(&format!(
-                        "  call void @__man_string_push_int_pad(ptr {sp}, i64 {v64}, i64 {bits}, i64 {base}, i64 {upper}, i64 {w}, i64 {left}, i64 {dec_signed})\n"
+                        "  call void @__man_string_push_int_pad(ptr {sp}, i64 {v64}, i64 {bits}, i64 {base}, i64 {upper}, i64 {w}, i64 {align_code}, i64 {zero}, i64 {dec_signed})\n"
                     ));
                 } else if base == 10 {
                     let helper = if unsigned {
@@ -10015,14 +10056,15 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             l_frontend::ast::FormatRadix::Bin => (2, 0),
                         };
                         if let Some(w) = spec.width {
-                            let left: u64 = if spec.align == l_frontend::ast::FormatAlign::Left {
-                                1
-                            } else {
-                                0
+                            let align_code: u64 = match spec.align {
+                                l_frontend::ast::FormatAlign::Right => 0,
+                                l_frontend::ast::FormatAlign::Left => 1,
+                                l_frontend::ast::FormatAlign::Center => 2,
                             };
+                            let zero: u64 = if spec.zero { 1 } else { 0 };
                             let dec_signed: u64 = if base == 10 && !unsigned { 1 } else { 0 };
                             ctx.out.push_str(&format!(
-                                "  {end} = call i64 @__man_fmt_int_pad(ptr {buf}, i64 64, i64 0, i64 {v64}, i64 {bits}, i64 {base}, i64 {upper}, i64 {w}, i64 {left}, i64 {dec_signed})\n"
+                                "  {end} = call i64 @__man_fmt_int_pad(ptr {buf}, i64 64, i64 0, i64 {v64}, i64 {bits}, i64 {base}, i64 {upper}, i64 {w}, i64 {align_code}, i64 {zero}, i64 {dec_signed})\n"
                             ));
                         } else if base == 10 {
                             let helper = if unsigned {
@@ -10115,14 +10157,15 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             l_frontend::ast::FormatRadix::Bin => (2, 0),
                         };
                         if let Some(w) = spec.width {
-                            let left: u64 = if spec.align == l_frontend::ast::FormatAlign::Left {
-                                1
-                            } else {
-                                0
+                            let align_code: u64 = match spec.align {
+                                l_frontend::ast::FormatAlign::Right => 0,
+                                l_frontend::ast::FormatAlign::Left => 1,
+                                l_frontend::ast::FormatAlign::Center => 2,
                             };
+                            let zero: u64 = if spec.zero { 1 } else { 0 };
                             let dec_signed: u64 = if base == 10 && !unsigned { 1 } else { 0 };
                             ctx.out.push_str(&format!(
-                                "  {t} = call i64 @__man_fmt_int_pad(ptr {dp}, i64 {cap}, i64 {pos}, i64 {v64}, i64 {bits}, i64 {base}, i64 {upper}, i64 {w}, i64 {left}, i64 {dec_signed})\n"
+                                "  {t} = call i64 @__man_fmt_int_pad(ptr {dp}, i64 {cap}, i64 {pos}, i64 {v64}, i64 {bits}, i64 {base}, i64 {upper}, i64 {w}, i64 {align_code}, i64 {zero}, i64 {dec_signed})\n"
                             ));
                         } else if base == 10 {
                             let helper = if unsigned {

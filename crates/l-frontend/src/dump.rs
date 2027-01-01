@@ -472,8 +472,14 @@ pub fn expr(e: &Expr) -> String {
                         out.push_str(&self::expr(expr));
                         let mut s = String::new();
                         if let Some(w) = spec.width {
-                            if spec.align == crate::ast::FormatAlign::Left {
-                                s.push('<');
+                            match spec.align {
+                                crate::ast::FormatAlign::Left => s.push('<'),
+                                crate::ast::FormatAlign::Center => s.push('^'),
+                                crate::ast::FormatAlign::Right => {
+                                    if spec.zero {
+                                        s.push('0');
+                                    }
+                                }
                             }
                             s.push_str(&w.to_string());
                         }
