@@ -67,6 +67,23 @@ fn dap_var_ref(msg: &str, name: &str) -> u64 {
         .unwrap_or(0)
 }
 
+/// GL-11e（ISS-06 ②b）：从 `variables` 响应里取指定变量的 `declarationLocationReference`（无则 None）。
+fn dap_decl_ref(msg: &str, name: &str) -> Option<u64> {
+    let pat = format!("\"name\":\"{name}\"");
+    let i = msg.find(&pat)?;
+    let rest = &msg[i + pat.len()..];
+    let next_name = rest.find("\"name\":\"").unwrap_or(rest.len());
+    let seg = &rest[..next_name];
+    let p = "\"declarationLocationReference\":";
+    let j = seg.find(p)? + p.len();
+    seg[j..]
+        .chars()
+        .take_while(|c| c.is_ascii_digit())
+        .collect::<String>()
+        .parse()
+        .ok()
+}
+
 /// 第 299 轮：测试临时目录守卫——测试 panic / 提前返回时也在 Drop 里删除，避免失败运行把
 /// `%TEMP%\man-dap-*` 留下（此前失败/中断运行累积 5,000+ 个目录 / 6.86 GB 的根因）。
 struct TempDir(PathBuf);
@@ -9631,6 +9648,40 @@ fn main() i64 {
         "4",
         "全局聚合 P 展开 y 应为 4：{p_fields}"
     );
+    // GL-11e（ISS-06 ②b）：Globals 带 declarationLocationReference；`locations` → 源文件 + 声明行
+    // （G=6/COUNT=7/P=8）；未知 locationReference 明确失败（不返回假位置）。
+    let g_decl_ref =
+        dap_decl_ref(&globals, "G").expect("Globals G 应有 declarationLocationReference");
+    let count_decl_ref =
+        dap_decl_ref(&globals, "COUNT").expect("Globals COUNT 应有 declarationLocationReference");
+    let p_decl_ref =
+        dap_decl_ref(&globals, "P").expect("Globals P 应有 declarationLocationReference");
+    for (r, line, name) in [
+        (g_decl_ref, find("static mut G: i64 = 5i64"), "G"),
+        (count_decl_ref, find("static COUNT: u32 = 7u32"), "COUNT"),
+        (
+            p_decl_ref,
+            find("static mut P: Pair = Pair(3i64, 4i64)"),
+            "P",
+        ),
+    ] {
+        dap.send("locations", &format!("{{\"locationReference\":{r}}}"));
+        let loc = dap.response(dap.seq);
+        assert!(
+            loc.contains("\"success\":true") && loc.contains(&format!("\"line\":{line}")),
+            "locations {name} 应返回声明行 {line}：{loc}"
+        );
+        assert!(
+            loc.contains(&json_path(&src)),
+            "locations {name} 应返回源文件 {src:?}：{loc}"
+        );
+    }
+    dap.send("locations", "{\"locationReference\":9999}");
+    let bad_loc = dap.response(dap.seq);
+    assert!(
+        bad_loc.contains("\"success\":false") && bad_loc.contains("locationReference"),
+        "未知 locationReference 应失败：{bad_loc}"
+    );
     // evaluate 全局名（此时无同名可见局部）：G=6、G+1=7、COUNT=7、聚合路径 P.x=3。
     for (expr, expect) in [("G", "6"), ("G + 1", "7"), ("COUNT", "7"), ("P.x", "3")] {
         let ev = eval(&mut dap, expr);
@@ -9661,6 +9712,19 @@ fn main() i64 {
         ev_g.contains("\"success\":true") && ev_g.contains("\"result\":\"100\""),
         "同名局部 G 应遮蔽全局：evaluate G 应为 100：{ev_g}"
     );
+    // GL-11e（ISS-06 ②b）：`::G` 显式全局限定——同名局部 G=100 仍取全局 6；路径/表达式同样可用。
+    for (expr, expect) in [
+        ("::G", "6"),
+        ("::G + 1", "7"),
+        ("::COUNT", "7"),
+        ("::P.x", "3"),
+    ] {
+        let ev = eval(&mut dap, expr);
+        assert!(
+            ev.contains("\"success\":true") && ev.contains(&format!("\"result\":\"{expect}\"")),
+            "evaluate {expr} 应取全局 {expect}（不受同名局部遮蔽）：{ev}"
+        );
+    }
     let ev_sum = eval(&mut dap, "before + G");
     assert!(
         ev_sum.contains("\"success\":true") && ev_sum.contains("\"result\":\"101\""),

@@ -94,8 +94,10 @@
 //!   解析（DIE 地址 + `image_delta` 得运行时地址）；`scopes` 所有帧都含 `Globals` ref=3；`variables` ref=3
 //!   列出标量/指针/聚合/枚举/String/Vec/切片等（聚合/载荷枚举带子 ref 可展开）；`evaluate` 全局名可用
 //!   （本地/参数优先遮蔽全局；局部未声明/出块时全局可见）；`variables` 有效引用新增 3=Globals；
-//!   `DW_AT_decl_line`/`file` 已由 emit 发出（2027-01-01），但 DAP `GlobalVar` 尚未读取/暴露声明行 →
-//!   仍不能从 Globals 跳声明行；读失败/未支持类型跳过不显示假值。
+//!   `DW_AT_decl_line`/`file`（2027-01-01）由 `GlobalVar` 解析：Globals 变量带
+//!   `declarationLocationReference`，`locations` 请求返回 `{source:{path},line,column}`；
+//!   `evaluate` 支持 `::G`/`::G.x`/`::G + 1` 显式全局限定（同名局部仍遮蔽裸 `G`）；
+//!   读失败/未支持类型跳过不显示假值。
 //! - GL-11e（ISS-20270101-06 子项 1）：`Box<T>`/`HashMap<K,V>` 局部/参数发合成类型 DIE 与
 //!   `DILocalVariable`——`Box<T>` 显示 `Box<T> { ptr: 0x… }`（内容不解引用）、`HashMap<K,V>` 显示
 //!   `HashMap<K,V> { ptr, len, cap }` 元数据并可展开字段（不列键值条目）；`evaluate` 名称/摘要可用。
@@ -117,9 +119,9 @@
 //!   payload 字段类型不可用 DWARF 表示时该变体只显示变体名；
 //!   DWARF 未发的变量不显示；`Box<T>`/`HashMap<K,V>` 局部已发合成 DIE（2027-01-01，ISS-06 子项 1），
 //!   但 Box 只显示 `{ ptr }` 不解引用内容、HashMap 只显示 `{ ptr, len, cap }` 不列键值条目；`static`/全局已由 emit `6d2ac69a4`
-//!   发 DIE 并由本代码显示；2027-01-01 起全局 DIE 带 `DW_AT_decl_line`（MIR `MirGlobal.span`），但 DAP
-//!   尚未读取/暴露声明行（仍不能从 Globals 跳到声明行）；`print(...)` 等调用行在 `-g`
-//!   行表可能归到前一行（同上，子项 3）；
+//!   发 DIE 并由本代码显示；2027-01-01 起全局 DIE 带 `DW_AT_decl_line`（MIR `MirGlobal.span`），Globals 经
+//!   `declarationLocationReference`/`locations` 可跳声明行、`::G` 可显式限定全局；`print(...)` 行表已复核
+//!   有独立行（ISS-06 子项 3 验证满足）；
 //!   更复杂的复合表达式（函数调用/方法调用 `*p.f()`）、跨平台/裸机；char 字面量/变量与比较见第 262 轮；
 //!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum/Struct/String>` 下标与枚举 payload 子路径）、多层指针解引用 `*p`/`**pp`（连续 `*` 前缀，至多 8 层）、括号解引用后接成员/下标 `(*pp).x`、路径中指针自动解一层 `p.x`/`h.p.x`、以及解引用结果参与整数/bool 表达式（`*p + 1` 等；右侧可含局部变量）；不支持函数调用/浮点/char 表达式、寄存器求值；
 //!   指针参与表达式仅限上述形式（`(*pp).x + 1`、`*p + *q`、`*p.f()` 等不支持）；结果类型不复制 Man 精确类型规则；
@@ -1537,7 +1539,8 @@ pub struct VarScope {
 }
 
 /// GL-11e：DWARF 编译单元级全局/静态变量（`-g` 下 emit 的 `DW_TAG_variable` + `DW_OP_addr` + 类型名）。
-/// DAP 用 `DW_OP_addr` 链接期虚拟地址 + `Debugger::image_delta` 得运行时地址；无声明行（emit 未发）。
+/// DAP 用 `DW_OP_addr` 链接期虚拟地址 + `Debugger::image_delta` 得运行时地址；
+/// 2027-01-01 起带 `DW_AT_decl_line`/`DW_AT_decl_file`（`declarationLocationReference` → `locations`）。
 #[derive(Debug, Clone)]
 pub struct GlobalVar {
     pub name: String,
@@ -1545,6 +1548,12 @@ pub struct GlobalVar {
     pub addr: u64,
     /// `DW_AT_type` 引号里的类型名（`i64`/`u32`/`Point`/`String`/…）。
     pub ty: String,
+    /// `DW_AT_decl_line`（1 基；旧产物/无行 = None）。
+    pub decl_line: Option<u32>,
+    /// `DW_AT_decl_file`（dwarfdump 打印的源路径；无 = None）。
+    pub decl_file: Option<String>,
+    /// DAP `declarationLocationReference`（0 = 无；Adapter 载入后分配，供 `locations` 请求）。
+    pub decl_location_ref: u64,
 }
 
 fn paren_text(t: &str) -> Option<&str> {
@@ -2195,12 +2204,20 @@ pub fn parse_variables(text: &str) -> Vec<VarScope> {
 /// 或地址不可解析的变量跳过（不显示假值）；保持 DWARF 出现顺序（= emit 的 `mir.globals` 顺序）。
 pub fn parse_globals(text: &str) -> Vec<GlobalVar> {
     let mut out: Vec<GlobalVar> = Vec::new();
-    // (name, addr, ty)：当前 DW_TAG_variable 的已见属性；None=还没见到 DW_OP_addr。
-    let mut cur: Option<(String, Option<u64>, String)> = None;
-    fn flush(cur: &mut Option<(String, Option<u64>, String)>, out: &mut Vec<GlobalVar>) {
-        if let Some((name, Some(addr), ty)) = cur.take() {
+    // (name, addr, ty, decl_file, decl_line)：当前 DW_TAG_variable 的已见属性；None=还没见到 DW_OP_addr。
+    type Draft = (String, Option<u64>, String, Option<String>, Option<u32>);
+    let mut cur: Option<Draft> = None;
+    fn flush(cur: &mut Option<Draft>, out: &mut Vec<GlobalVar>) {
+        if let Some((name, Some(addr), ty, decl_file, decl_line)) = cur.take() {
             if !name.is_empty() {
-                out.push(GlobalVar { name, addr, ty });
+                out.push(GlobalVar {
+                    name,
+                    addr,
+                    ty,
+                    decl_line,
+                    decl_file,
+                    decl_location_ref: 0,
+                });
             }
         }
     }
@@ -2212,11 +2229,11 @@ pub fn parse_globals(text: &str) -> Vec<GlobalVar> {
         if let Some(pos) = t.find("DW_TAG_") {
             flush(&mut cur, &mut out);
             if t[pos..].starts_with("DW_TAG_variable") {
-                cur = Some((String::new(), None, String::new()));
+                cur = Some((String::new(), None, String::new(), None, None));
             }
             continue;
         }
-        let Some((name, addr, ty)) = cur.as_mut() else {
+        let Some((name, addr, ty, decl_file, decl_line)) = cur.as_mut() else {
             continue;
         };
         if t.starts_with("DW_AT_name") {
@@ -2232,6 +2249,14 @@ pub fn parse_globals(text: &str) -> Vec<GlobalVar> {
         } else if t.starts_with("DW_AT_type") && ty.is_empty() {
             if let Some(n) = quoted(t) {
                 *ty = n;
+            }
+        } else if t.starts_with("DW_AT_decl_file") && decl_file.is_none() {
+            if let Some(n) = quoted(t) {
+                *decl_file = Some(n);
+            }
+        } else if t.starts_with("DW_AT_decl_line") && decl_line.is_none() {
+            if let Some(n) = paren_text(t).and_then(|x| x.trim().parse::<u32>().ok()) {
+                *decl_line = Some(n);
             }
         }
     }
@@ -2637,6 +2662,10 @@ struct Adapter {
     variables: Vec<VarScope>,
     /// GL-11e：`-g` 的 CU 级全局/静态变量（`DW_OP_addr` + 类型；DAP Globals scope / evaluate 全局名）。
     globals: Vec<GlobalVar>,
+    /// GL-11e（ISS-06 ②b）：全局声明位置引用 → `(源文件, 1 基行)`；供 DAP `locations` 请求。
+    location_refs: BTreeMap<u64, (PathBuf, u32)>,
+    /// 下一个 `declarationLocationReference`（1 起；与会话同生命周期）。
+    next_location_ref: u64,
     /// 第 178 轮：结构体类型表（DAP 聚合摘要显示）。
     aggregates: BTreeMap<String, StructType>,
     /// 第 185 轮：单位变体枚举表（DAP 枚举局部变量显示）。
@@ -2672,6 +2701,8 @@ impl Adapter {
             functions: Vec::new(),
             variables: Vec::new(),
             globals: Vec::new(),
+            location_refs: BTreeMap::new(),
+            next_location_ref: 1,
             aggregates: BTreeMap::new(),
             enums: BTreeMap::new(),
             breakpoints: BTreeMap::new(),
@@ -2831,6 +2862,29 @@ impl Adapter {
                     args: extra_args,
                     stop_on_entry,
                 });
+                // GL-11e（ISS-06 ②b）：全局/静态变量声明位置 → DAP `declarationLocationReference`。
+                // 声明行来自 emit 的 `DW_AT_decl_line`/`DW_AT_decl_file`；源路径以编译单元主源为基准
+                // （同名主源直接用它，其它文件按同目录同名解析；解析不到退回 DWARF 原字符串）。
+                self.location_refs.clear();
+                self.next_location_ref = 1;
+                let base = self
+                    .compiled_source
+                    .clone()
+                    .or_else(|| self.launch.as_ref().map(|l| l.source.clone()));
+                for g in &mut self.globals {
+                    g.decl_location_ref = 0;
+                    let Some(line) = g.decl_line else {
+                        continue;
+                    };
+                    if line == 0 {
+                        continue;
+                    }
+                    let path = resolve_global_decl_source(base.as_deref(), g.decl_file.as_deref());
+                    let id = self.next_location_ref;
+                    self.next_location_ref += 1;
+                    g.decl_location_ref = id;
+                    self.location_refs.insert(id, (path, line));
+                }
                 self.respond(out, seq, command, true, None, None);
                 Ok(())
             }
@@ -3292,14 +3346,23 @@ impl Adapter {
             }
 
             "evaluate" => {
-                let expr = args
+                let raw_expr = args
                     .get("expression")
                     .and_then(as_str)
                     .unwrap_or("")
                     .trim()
                     .to_string();
-                if expr.is_empty() {
+                if raw_expr.is_empty() {
                     return Err("evaluate 需要非空 expression".to_string());
+                }
+                // GL-11e（ISS-06 ②b）：`::G` 显式全局限定——去掉 `::`，随后只用全局名表求值
+                // （同名局部仍遮蔽裸 `G`；`::G`/`::G.x`/`::G + 1` 取全局）。
+                let (globals_only, expr) = match raw_expr.strip_prefix("::") {
+                    Some(rest) => (true, rest.trim().to_string()),
+                    None => (false, raw_expr),
+                };
+                if globals_only && expr.is_empty() {
+                    return Err("`::` 后需要全局变量名".to_string());
                 }
                 // 第 174/176/178 轮：先字面量、再当前帧可见标量/指针/结构体摘要（保留原类型）；
                 // 否则按整数/bool 表达式求值；表达式不使用聚合/调用/浮点/char/寄存器。
@@ -3333,6 +3396,18 @@ impl Adapter {
                     {
                         locals.entry(name).or_insert(entry);
                     }
+                }
+                // GL-11e（ISS-06 ②b）：`::G` 只用全局表（同名局部/参数不参与；也不做遮蔽）。
+                if globals_only {
+                    let mut only = BTreeMap::new();
+                    if let Some(d) = self.debugger.as_ref() {
+                        for (name, entry) in
+                            d.global_entries(&self.globals, &self.aggregates, &self.enums)
+                        {
+                            only.insert(name, entry);
+                        }
+                    }
+                    locals = only;
                 }
                 let scalar_locals: BTreeMap<String, (String, String)> = locals
                     .iter()
@@ -3760,6 +3835,34 @@ impl Adapter {
                                 ("fullTypeName", js("Win32Exception")),
                             ]),
                         ),
+                    ])),
+                    None,
+                );
+                Ok(())
+            }
+            "locations" => {
+                // GL-11e（ISS-06 ②b）：DAP 1.68 `locations`——把 `declarationLocationReference`
+                // 解析成 `{source:{path},line,column}`（当前只登记全局/静态变量的声明位置）。
+                let Some(reference) = args.get("locationReference").and_then(as_usize) else {
+                    return Err("locations 缺少 locationReference（整数）".to_string());
+                };
+                let Some((path, line)) = self.location_refs.get(&(reference as u64)) else {
+                    return Err(format!(
+                        "locations 的 locationReference={reference} 无效或已过期（声明位置引用随 variablesReference 生命周期）"
+                    ));
+                };
+                self.respond(
+                    out,
+                    seq,
+                    command,
+                    true,
+                    Some(jobj(vec![
+                        (
+                            "source",
+                            jobj(vec![("path", js(&path.display().to_string()))]),
+                        ),
+                        ("line", jn(*line as u64)),
+                        ("column", jn(1)),
                     ])),
                     None,
                 );
@@ -4194,6 +4297,31 @@ fn load_variables(exe: &Path) -> Vec<VarScope> {
         return Vec::new();
     }
     parse_variables(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// GL-11e（ISS-06 ②b）：把 DWARF `DW_AT_decl_file` 解析成客户端可打开的源路径。
+/// 主源同名 → 主源路径；其它文件按主源同目录同名解析（库 `.mans` 与主源同目录的常见情形）；
+/// 解析不到退回 DWARF 原字符串（不伪造）。
+fn resolve_global_decl_source(base: Option<&Path>, decl_file: Option<&str>) -> PathBuf {
+    let Some(base) = base else {
+        return PathBuf::from(decl_file.unwrap_or("<unknown>"));
+    };
+    let Some(df) = decl_file else {
+        return base.to_path_buf();
+    };
+    let norm = df.replace('\\', "/");
+    let trimmed = norm.trim_start_matches("./");
+    let name = trimmed.rsplit('/').next().unwrap_or(trimmed);
+    if base.file_name().and_then(|s| s.to_str()) == Some(name) {
+        return base.to_path_buf();
+    }
+    if let Some(parent) = base.parent() {
+        let cand = parent.join(name);
+        if cand.is_file() {
+            return cand;
+        }
+    }
+    PathBuf::from(df)
 }
 
 /// GL-11e：读 `.debug_info` 的全局/静态变量表（`-g` emit 的 CU 级 `DW_TAG_variable` + `DW_OP_addr`）。
@@ -6351,12 +6479,18 @@ impl Debugger {
             } else {
                 0
             };
-            out.push(jobj(vec![
+            let mut fields = vec![
                 ("name", js(&g.name)),
                 ("value", js(&e.value)),
                 ("type", js(&e.ty)),
                 ("variablesReference", jn(reference)),
-            ]));
+            ];
+            // GL-11e（ISS-06 ②b）：带声明行的全局给 DAP 1.68 `declarationLocationReference`
+            // （客户端用它发 `locations` 请求跳到声明行；无声明行不发，不伪造）。
+            if g.decl_location_ref > 0 {
+                fields.push(("declarationLocationReference", jn(g.decl_location_ref)));
+            }
+            out.push(jobj(fields));
         }
         out
     }
@@ -8423,14 +8557,20 @@ fn main() {
               DW_AT_name\t(\"globals.man\")
 0x0000002a:   DW_TAG_variable
                 DW_AT_name\t(\"G\")
+                DW_AT_decl_file\t(\".\\globals.man\")
+                DW_AT_decl_line\t(6)
                 DW_AT_type\t(0x00000045 \"i64\")
                 DW_AT_location\t(DW_OP_addr 0x140075000)
 0x0000003f:   DW_TAG_variable
                 DW_AT_name\t(\"COUNT\")
+                DW_AT_decl_file\t(\".\\globals.man\")
+                DW_AT_decl_line\t(7)
                 DW_AT_type\t(0x000000b4 \"u32\")
                 DW_AT_location\t(DW_OP_addr 0x140062000)
 0x0000004a:   DW_TAG_variable
                 DW_AT_name\t(\"P\")
+                DW_AT_decl_file\t(\".\\globals.man\")
+                DW_AT_decl_line\t(8)
                 DW_AT_type\t(0x0000002a \"Pair\")
                 DW_AT_location\t(DW_OP_addr 0x140075008)
 0x00000054:   DW_TAG_subprogram
@@ -8477,5 +8617,20 @@ fn main() {
             "函数内 DW_OP_fbreg 局部 y 不应进 Globals"
         );
         assert!(globals.iter().all(|g| g.name != "i64"), "类型 DIE 不是变量");
+        // GL-11e（ISS-06 ②b）：DW_AT_decl_line/DW_AT_decl_file 进 GlobalVar（1 基行；file 原样）。
+        assert_eq!(
+            (
+                globals[0].decl_line,
+                globals[0].decl_file.as_deref(),
+                globals[1].decl_line,
+                globals[2].decl_line
+            ),
+            (Some(6), Some(".\\globals.man"), Some(7), Some(8)),
+            "G/COUNT/P 声明行/文件应解析：{globals:?}"
+        );
+        assert!(
+            globals.iter().all(|g| g.decl_location_ref == 0),
+            "parse_globals 不分配 declarationLocationReference（载入后由 Adapter 分配）"
+        );
     }
 }
