@@ -1260,16 +1260,44 @@ impl Checker<'_> {
                                     ),
                                 );
                             }
-                            // 2027-01-01 GL-04f：`@{}` 格式说明符（v1 仅整数 `:x`/`:X`/`:b`）。
-                            if !spec.is_plain() && !self.types.is_integer(t) {
+                            // 2027-01-01 GL-04f：`@{}` 格式说明符。整数 v1 支持进制/宽度/对齐/
+                            // 零填充/自定义填充；浮点 v1 仅 `.精度`；其余（`bool`/`str`/`&str`
+                            // 与浮点的宽度等）未做，显式报错不静默。
+                            if self.types.is_integer(t) {
+                                if spec.precision.is_some() {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::FORMAT_MISUSE,
+                                            e.span,
+                                            "精度说明符 `.N` 只能用于浮点（v1）",
+                                        )
+                                        .with_help(
+                                            "整数去掉 `.N`；要补零/宽度用 `:0宽度` / `:宽度`",
+                                        ),
+                                    );
+                                }
+                            } else if self.types.is_float(t) {
+                                if !spec.is_plain() && !spec.is_precision_only() {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::FORMAT_TYPE,
+                                            e.span,
+                                            "浮点格式说明符 v1 仅支持精度 `.N`",
+                                        )
+                                        .with_help(
+                                            "浮点的进制/宽度/对齐/零填充/自定义填充未做；去掉这些说明符或只用 `:.N`",
+                                        ),
+                                    );
+                                }
+                            } else if !spec.is_plain() {
                                 self.diags.push(
                                     Diagnostic::error(
                                         codes::FORMAT_TYPE,
                                         e.span,
-                                        "`@{...}` 的格式说明符（进制/宽度/对齐/零填充）只能用于整数（v1）",
+                                        "`@{...}` 的格式说明符只能用于整数或浮点精度（v1）",
                                     )
                                     .with_help(
-                                        "浮点/`bool`/`str`/`&str` 的进制/宽度/对齐/零填充说明符未做；去掉 `:...` 或先转成整数",
+                                        "`bool`/`str`/`&str` 的格式说明符未做；去掉 `:...`（整数用进制/宽度/对齐/零填充/自定义填充，浮点用 `:.N`）",
                                     ),
                                 );
                             }

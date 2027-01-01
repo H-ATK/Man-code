@@ -301,7 +301,13 @@ pub enum FormatPart {
     },
     /// 浮点（`f32` 先 `fpext` 成 `f64`）：十进制，最多 6 位小数、去尾零；
     /// `|x| >= 2^64` 用指数形式（`1e20`）；`NaN` / `inf` / `-inf` 有固定拼写。
-    Float { value: Operand, ty: TyId },
+    /// `spec.precision = Some(N)`（2027-01-01 GL-04f）：固定 N 位小数（half-up、保留尾随零），
+    /// `NaN`/`inf` 拼写不变；`|x| >= 2^64` 的指数形式尾数同样按 N 位小数。
+    Float {
+        value: Operand,
+        ty: TyId,
+        spec: l_frontend::ast::FormatSpec,
+    },
     /// 布尔 → `true` / `false`
     Bool(Operand),
     /// `&str`（胖指针）

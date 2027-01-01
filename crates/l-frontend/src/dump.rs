@@ -492,6 +492,10 @@ pub fn expr(e: &Expr) -> String {
                             }
                             s.push_str(&w.to_string());
                         }
+                        if let Some(p) = spec.precision {
+                            s.push('.');
+                            s.push_str(&p.to_string());
+                        }
                         match spec.radix {
                             crate::ast::FormatRadix::Dec => {}
                             crate::ast::FormatRadix::HexLower => s.push('x'),

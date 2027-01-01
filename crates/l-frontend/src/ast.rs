@@ -713,8 +713,9 @@ pub enum FormatAlign {
     Center,
 }
 
-/// 2027-01-01 GL-04f：`@{}` 格式说明符（v1 仅整数：`[填充][<|>|^][0][宽度][x|X|b]`；
-/// 宽度 1..=64；默认空格填充、可自定义单 ASCII 填充字符，`0` 零填充仅右对齐且仅默认填充；精度/浮点与 `Display` 未做）。
+/// 2027-01-01 GL-04f：`@{}` 格式说明符（`[填充][<|>|^][0][宽度][.精度][x|X|b]`；
+/// 整数 v1 支持进制/宽度/对齐/零填充/自定义填充；浮点 v1 仅支持精度 `.N`（0..=9）；
+/// 浮点宽度/对齐/进制与 `Display` 未做）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FormatSpec {
     pub radix: FormatRadix,
@@ -723,6 +724,8 @@ pub struct FormatSpec {
     pub zero: bool,
     /// 填充字符（单 ASCII 字节，默认空格 `0x20`；显式填充须配合对齐说明符）。
     pub fill: u8,
+    /// 精度（`.N`，0..=9；v1 仅浮点：固定 N 位小数并按 half-up 舍入，保留尾随零）。
+    pub precision: Option<u32>,
 }
 
 impl FormatSpec {
@@ -734,11 +737,22 @@ impl FormatSpec {
             align: FormatAlign::Right,
             zero: false,
             fill: b' ',
+            precision: None,
         }
     }
     /// 是否完全无说明符（`@{}` 默认格式）。
     pub fn is_plain(&self) -> bool {
         self.radix == FormatRadix::Dec
+            && self.width.is_none()
+            && self.align == FormatAlign::Right
+            && !self.zero
+            && self.fill == b' '
+            && self.precision.is_none()
+    }
+    /// 是否恰好只有精度（浮点 v1 唯一允许的说明符形态）。
+    pub fn is_precision_only(&self) -> bool {
+        self.precision.is_some()
+            && self.radix == FormatRadix::Dec
             && self.width.is_none()
             && self.align == FormatAlign::Right
             && !self.zero

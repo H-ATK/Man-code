@@ -117,7 +117,8 @@ fn main() i64 {
     assert_eq!(c, Some(0), "程序应成功：{out}{err}");
 }
 
-/// 边界：非整数说明符 → `E-FORMAT-TYPE`；未知/空说明符 → `E-FORMAT-MISUSE`；空表达式 → `E-PARSE-EXPR`。
+/// 边界：非整数/非浮点精度说明符 → `E-FORMAT-TYPE`；未知/空说明符与非法精度 → `E-FORMAT-MISUSE`；
+/// 空表达式 → `E-PARSE-EXPR`。
 #[test]
 fn format_spec_boundaries() {
     let cases: &[(&str, &str, &str, &str)] = &[
@@ -125,19 +126,19 @@ fn format_spec_boundaries() {
             "float",
             "fn f() {\n    let x: f64 = 1.5f64\n    print(\"@{x:x}\")\n}\n",
             "E-FORMAT-TYPE",
-            "只能用于整数",
+            "仅支持精度",
         ),
         (
             "bool",
             "fn f() {\n    let b: bool = true\n    print(\"@{b:x}\")\n}\n",
             "E-FORMAT-TYPE",
-            "只能用于整数",
+            "只能用于整数或浮点精度",
         ),
         (
             "str",
             "fn f() {\n    let s: &str = \"hi\"\n    print(\"@{s:x}\")\n}\n",
             "E-FORMAT-TYPE",
-            "只能用于整数",
+            "只能用于整数或浮点精度",
         ),
         (
             "unknown",
@@ -209,7 +210,49 @@ fn format_spec_boundaries() {
             "float_width",
             "fn f() {\n    let x: f64 = 1.5f64\n    print(\"@{x:8}\")\n}\n",
             "E-FORMAT-TYPE",
-            "只能用于整数",
+            "仅支持精度",
+        ),
+        (
+            "float_zero",
+            "fn f() {\n    let x: f64 = 1.5f64\n    print(\"@{x:08.2}\")\n}\n",
+            "E-FORMAT-TYPE",
+            "仅支持精度",
+        ),
+        (
+            "float_radix",
+            "fn f() {\n    let x: f64 = 1.5f64\n    print(\"@{x:.2x}\")\n}\n",
+            "E-FORMAT-TYPE",
+            "仅支持精度",
+        ),
+        (
+            "bool_prec",
+            "fn f() {\n    let b: bool = true\n    print(\"@{b:.2}\")\n}\n",
+            "E-FORMAT-TYPE",
+            "只能用于整数或浮点精度",
+        ),
+        (
+            "prec_empty",
+            "fn f() {\n    let x: f64 = 1.5f64\n    print(\"@{x:.}\")\n}\n",
+            "E-FORMAT-MISUSE",
+            "精度说明符需要数字",
+        ),
+        (
+            "prec_big",
+            "fn f() {\n    let x: f64 = 1.5f64\n    print(\"@{x:.10}\")\n}\n",
+            "E-FORMAT-MISUSE",
+            "精度必须在 0..=9",
+        ),
+        (
+            "prec_lead0",
+            "fn f() {\n    let x: f64 = 1.5f64\n    print(\"@{x:.05}\")\n}\n",
+            "E-FORMAT-MISUSE",
+            "精度不能以 0 开头",
+        ),
+        (
+            "prec_int",
+            "fn f() {\n    let x: i64 = 1i64\n    print(\"@{x:.2}\")\n}\n",
+            "E-FORMAT-MISUSE",
+            "只能用于浮点",
         ),
         (
             "noexpr",
@@ -330,5 +373,49 @@ fn main() i64 {
     assert_eq!(
         norm, "[42******][***42***][******42][____-7][00042][000-7][-0007]\n",
         "自定义填充输出不符：{out:?} err={err:?}"
+    );
+}
+
+/// 浮点精度（`:.N`，0..=9）：固定 N 位小数、half-up 舍入、保留尾随零、符号、进位、f32、大数指数形式；
+/// 四入口中 print/format/format_into 已测（kprint 见 freestanding 探针）。
+#[test]
+fn format_spec_float_precision() {
+    let body = r#"
+fn main() i64 {
+    let a: f64 = 3.14159f64
+    let b: f64 = 1.5f64
+    let c: f64 = -1.5f64
+    let d: f64 = 0.0f64
+    let e: f64 = 9.999f64
+    let g: f64 = 2.0f64
+    let z: f32 = 1.25f32
+    let big: f64 = 100000000000000000000.0f64
+    let nan: f64 = 0.0f64 / 0.0f64
+    let inf: f64 = 1.0f64 / 0.0f64
+    let ninf: f64 = -1.0f64 / 0.0f64
+    print("[@{a:.2}][@{b:.0}][@{c:.0}][@{d:.2}][@{e:.2}][@{g:.3}][@{a:.0}][@{z:.1}][@{big:.2}]\n")
+    print("[@{nan:.2}][@{inf:.2}][@{ninf:.2}][@{inf:.0}]\n")
+    let s: String = format("@{a:.2}")
+    if string_len(s) != 4usize { return 1i64 }
+    let mut buf: [u8; 64] = [0u8; 64]
+    let r: Result<usize, usize> = format_into(&mut buf, "x=@{a:.2}")
+    let k = match r {
+        Result::Ok(v) => v,
+        Result::Err(v) => v,
+    }
+    if k != 6usize { return 2i64 }
+    if buf[2] != 51u8 { return 3i64 }
+    if buf[3] != 46u8 { return 4i64 }
+    if buf[4] != 49u8 { return 5i64 }
+    if buf[5] != 52u8 { return 6i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("prec", body);
+    assert_eq!(c, Some(0), "程序应成功：{out}{err}");
+    let norm = out.replace("\r\n", "\n");
+    assert_eq!(
+        norm, "[3.14][2][-2][0.00][10.00][2.000][3][1.3][1.00e20]\n[NaN][inf][-inf][inf]\n",
+        "浮点精度输出不符：{out:?} err={err:?}"
     );
 }

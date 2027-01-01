@@ -93,7 +93,7 @@ fn parse_format_spec(src: &str) -> Result<crate::ast::FormatSpec, String> {
     use crate::ast::{FormatAlign, FormatRadix, FormatSpec};
     if src.is_empty() {
         return Err(
-            "空格式说明符（`@{...:}`）；v1 支持 `[填充][<|>|^][0][宽度][x|X|b]`（仅整数）"
+            "空格式说明符（`@{...:}`）；v1 支持 `[填充][<|>|^][0][宽度][.精度][x|X|b]`（整数/浮点）"
                 .to_string(),
         );
     }
@@ -153,6 +153,26 @@ fn parse_format_spec(src: &str) -> Result<crate::ast::FormatSpec, String> {
     } else {
         None
     };
+    let mut precision = None;
+    if i < bytes.len() && bytes[i] == b'.' {
+        i += 1;
+        let pstart = i;
+        while i < bytes.len() && bytes[i].is_ascii_digit() {
+            i += 1;
+        }
+        if i == pstart {
+            return Err(format!("精度说明符需要数字：`:{src}`"));
+        }
+        let ps = &src[pstart..i];
+        if ps.len() > 1 && ps.starts_with('0') {
+            return Err(format!("精度不能以 0 开头（`:.0` 除外）：`:{src}`"));
+        }
+        let pp: u32 = ps.parse().map_err(|_| format!("精度不合法：`:{src}`"))?;
+        if pp > 9 {
+            return Err(format!("精度必须在 0..=9：`:{src}`"));
+        }
+        precision = Some(pp);
+    }
     let radix = match &src[i..] {
         "" => FormatRadix::Dec,
         "x" => FormatRadix::HexLower,
@@ -160,7 +180,7 @@ fn parse_format_spec(src: &str) -> Result<crate::ast::FormatSpec, String> {
         "b" => FormatRadix::Bin,
         _ => {
             return Err(format!(
-                "未知格式说明符 `:{src}`（v1 仅 `[填充][<|>|^][0][宽度][x|X|b]`；精度与 `Display` 未做）"
+                "未知格式说明符 `:{src}`（v1 支持 `[填充][<|>|^][0][宽度][.精度][x|X|b]`；整数仅进制/宽度/对齐/零填充/自定义填充，浮点仅 `.精度`；`Display` 未做）"
             ));
         }
     };
@@ -182,6 +202,7 @@ fn parse_format_spec(src: &str) -> Result<crate::ast::FormatSpec, String> {
         align,
         zero,
         fill,
+        precision,
     })
 }
 

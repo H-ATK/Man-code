@@ -5606,7 +5606,11 @@ impl<'a> FnBuilder<'a> {
                 spec: l_frontend::ast::FormatSpec::plain(),
             })
         } else if self.types.is_float(ty) {
-            Some(crate::mir::FormatPart::Float { value, ty })
+            Some(crate::mir::FormatPart::Float {
+                value,
+                ty,
+                spec: l_frontend::ast::FormatSpec::plain(),
+            })
         } else if matches!(self.types.data(ty), TyData::Bool) {
             Some(crate::mir::FormatPart::Bool(value))
         } else {
@@ -7544,7 +7548,11 @@ impl<'a> FnBuilder<'a> {
                         });
                     } else if self.types.is_float(ety) {
                         // 浮点：`f32` 在 codegen 里先 fpext 成 f64（统一按 double 格式化）
-                        mir_parts.push(crate::mir::FormatPart::Float { value, ty: ety });
+                        mir_parts.push(crate::mir::FormatPart::Float {
+                            value,
+                            ty: ety,
+                            spec: *spec,
+                        });
                     } else if matches!(self.types.data(ety), l_types::TyData::Bool) {
                         mir_parts.push(crate::mir::FormatPart::Bool(value));
                     } else {

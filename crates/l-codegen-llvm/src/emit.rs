@@ -2916,6 +2916,153 @@ exp_l:
   ret i64 %r1
 }
 
+define internal i64 @__man_fmt_fixedn_buf(ptr %buf, double %a, i64 %prec) {
+entry:
+  %ti0 = fptoui double %a to i64
+  %tf = uitofp i64 %ti0 to double
+  %frac = fsub double %a, %tf
+  %p10p = alloca i64, align 8
+  store i64 1, ptr %p10p
+  %ip = alloca i64, align 8
+  store i64 0, ptr %ip
+  br label %ploop
+ploop:
+  %i0 = load i64, ptr %ip
+  %p0 = load i64, ptr %p10p
+  %pdone = icmp uge i64 %i0, %prec
+  br i1 %pdone, label %pfin, label %pbody
+pbody:
+  %pnext = mul i64 %p0, 10
+  store i64 %pnext, ptr %p10p
+  %i1 = add i64 %i0, 1
+  store i64 %i1, ptr %ip
+  br label %ploop
+pfin:
+  %pow10 = load i64, ptr %p10p
+  %powd = uitofp i64 %pow10 to double
+  %scaled = fmul double %frac, %powd
+  %rounded = fadd double %scaled, 5.000000e-01
+  %fN = fptoui double %rounded to i64
+  %carry = icmp eq i64 %fN, %pow10
+  %ti1 = add i64 %ti0, 1
+  %ti = select i1 %carry, i64 %ti1, i64 %ti0
+  %fp = select i1 %carry, i64 0, i64 %fN
+  %tb = alloca [20 x i8], align 1
+  %tlen = call i64 @__man_fmt_digits(ptr %tb, i64 %ti)
+  %ts = sub i64 20, %tlen
+  %tsp = getelementptr [20 x i8], ptr %tb, i64 0, i64 %ts
+  call void @__man_copy_raw(ptr %buf, ptr %tsp, i64 %tlen)
+  %noprec = icmp eq i64 %prec, 0
+  br i1 %noprec, label %done0, label %fracgo
+done0:
+  ret i64 %tlen
+fracgo:
+  %dotp = getelementptr i8, ptr %buf, i64 %tlen
+  store i8 46, ptr %dotp, align 1
+  %db = alloca [10 x i8], align 1
+  %jp = alloca i64, align 8
+  store i64 0, ptr %jp
+  %vp = alloca i64, align 8
+  store i64 %fp, ptr %vp
+  br label %dloop
+dloop:
+  %j0 = load i64, ptr %jp
+  %jd = icmp uge i64 %j0, %prec
+  br i1 %jd, label %dfin, label %dbody
+dbody:
+  %v0 = load i64, ptr %vp
+  %dig = urem i64 %v0, 10
+  %v1 = udiv i64 %v0, 10
+  store i64 %v1, ptr %vp
+  %d8 = trunc i64 %dig to i8
+  %ch = add i8 %d8, 48
+  %j1 = sub i64 %prec, 1
+  %idx = sub i64 %j1, %j0
+  %dp = getelementptr [10 x i8], ptr %db, i64 0, i64 %idx
+  store i8 %ch, ptr %dp, align 1
+  %j2 = add i64 %j0, 1
+  store i64 %j2, ptr %jp
+  br label %dloop
+dfin:
+  %dstp = getelementptr i8, ptr %buf, i64 %tlen
+  %dstp1 = getelementptr i8, ptr %dstp, i64 1
+  call void @__man_copy_raw(ptr %dstp1, ptr %db, i64 %prec)
+  %tot = add i64 %tlen, 1
+  %tot2 = add i64 %tot, %prec
+  ret i64 %tot2
+}
+
+define internal i64 @__man_fmt_f64_prec_buf(ptr %buf, double %v, i64 %prec) {
+entry:
+  %bits = bitcast double %v to i64
+  %neg = icmp slt i64 %bits, 0
+  %isnan = fcmp uno double %v, %v
+  br i1 %isnan, label %nan_l, label %abs_l
+nan_l:
+  store i8 78, ptr %buf, align 1
+  %na = getelementptr i8, ptr %buf, i64 1
+  store i8 97, ptr %na, align 1
+  %nb = getelementptr i8, ptr %buf, i64 2
+  store i8 78, ptr %nb, align 1
+  ret i64 3
+abs_l:
+  %absbits = and i64 %bits, 9223372036854775807
+  %abs = bitcast i64 %absbits to double
+  %isinf = fcmp oeq double %abs, 0x7FF0000000000000
+  br i1 %isinf, label %inf_l, label %finite
+inf_l:
+  br i1 %neg, label %ninf_l, label %pinf_l
+ninf_l:
+  store i8 45, ptr %buf, align 1
+  %n1 = getelementptr i8, ptr %buf, i64 1
+  store i8 105, ptr %n1, align 1
+  %n2 = getelementptr i8, ptr %buf, i64 2
+  store i8 110, ptr %n2, align 1
+  %n3 = getelementptr i8, ptr %buf, i64 3
+  store i8 102, ptr %n3, align 1
+  ret i64 4
+pinf_l:
+  store i8 105, ptr %buf, align 1
+  %p1 = getelementptr i8, ptr %buf, i64 1
+  store i8 110, ptr %p1, align 1
+  %p2 = getelementptr i8, ptr %buf, i64 2
+  store i8 102, ptr %p2, align 1
+  ret i64 3
+finite:
+  store i8 45, ptr %buf, align 1
+  %signlen = select i1 %neg, i64 1, i64 0
+  %dig = getelementptr i8, ptr %buf, i64 %signlen
+  %big = fcmp oge double %abs, 0x43F0000000000000
+  br i1 %big, label %norm_e, label %fixed
+fixed:
+  %l0 = call i64 @__man_fmt_fixedn_buf(ptr %dig, double %abs, i64 %prec)
+  %r0 = add i64 %signlen, %l0
+  ret i64 %r0
+norm_e:
+  br label %norm
+norm:
+  %m = phi double [ %abs, %norm_e ], [ %m2, %norm ]
+  %e = phi i64 [ 0, %norm_e ], [ %e2, %norm ]
+  %ge = fcmp oge double %m, 1.000000e+01
+  %m2 = fdiv double %m, 1.000000e+01
+  %e2 = add i64 %e, 1
+  br i1 %ge, label %norm, label %exp_l
+exp_l:
+  %l1 = call i64 @__man_fmt_fixedn_buf(ptr %dig, double %m, i64 %prec)
+  %p3 = add i64 %signlen, %l1
+  %ep = getelementptr i8, ptr %buf, i64 %p3
+  store i8 101, ptr %ep, align 1
+  %tb = alloca [20 x i8], align 1
+  %el = call i64 @__man_fmt_digits(ptr %tb, i64 %e)
+  %es = sub i64 20, %el
+  %esp = getelementptr [20 x i8], ptr %tb, i64 0, i64 %es
+  %ep1 = add i64 %p3, 1
+  %cp = getelementptr i8, ptr %buf, i64 %ep1
+  call void @__man_copy_raw(ptr %cp, ptr %esp, i64 %el)
+  %r1 = add i64 %ep1, %el
+  ret i64 %r1
+}
+
 "#,
         );
     }
@@ -2927,6 +3074,14 @@ define void @__man_string_push_f64(ptr %s, double %v) {
 entry:
   %b = alloca [40 x i8], align 1
   %len = call i64 @__man_fmt_f64_buf(ptr %b, double %v)
+  call void @__man_string_push_str(ptr %s, ptr %b, i64 %len)
+  ret void
+}
+
+define void @__man_string_push_f64_prec(ptr %s, double %v, i64 %prec) {
+entry:
+  %b = alloca [48 x i8], align 1
+  %len = call i64 @__man_fmt_f64_prec_buf(ptr %b, double %v, i64 %prec)
   call void @__man_string_push_str(ptr %s, ptr %b, i64 %len)
   ret void
 }
@@ -3000,6 +3155,14 @@ define internal i64 @__man_fmt_f64(ptr %dst, i64 %cap, i64 %pos, double %v) {
 entry:
   %b = alloca [40 x i8], align 1
   %len = call i64 @__man_fmt_f64_buf(ptr %b, double %v)
+  %end = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %pos, ptr %b, i64 %len)
+  ret i64 %end
+}
+
+define internal i64 @__man_fmt_f64_prec(ptr %dst, i64 %cap, i64 %pos, double %v, i64 %prec) {
+entry:
+  %b = alloca [48 x i8], align 1
+  %len = call i64 @__man_fmt_f64_prec_buf(ptr %b, double %v, i64 %prec)
   %end = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %pos, ptr %b, i64 %len)
   ret i64 %end
 }
@@ -8071,7 +8234,7 @@ fn emit_format_buffer(ctx: &mut FnCtx, parts: &[l_mir::FormatPart]) -> String {
                     ));
                 }
             }
-            l_mir::FormatPart::Float { value, .. } => {
+            l_mir::FormatPart::Float { value, spec, .. } => {
                 let (v, vt) = emit_operand(ctx, value);
                 // f32 统一提升到 f64（helper 只有一份 double 版本）
                 let d = if vt == "float" {
@@ -8082,9 +8245,15 @@ fn emit_format_buffer(ctx: &mut FnCtx, parts: &[l_mir::FormatPart]) -> String {
                 } else {
                     v
                 };
-                ctx.out.push_str(&format!(
-                    "  call void @__man_string_push_f64(ptr {sp}, double {d})\n"
-                ));
+                if let Some(prec) = spec.precision {
+                    ctx.out.push_str(&format!(
+                        "  call void @__man_string_push_f64_prec(ptr {sp}, double {d}, i64 {prec})\n"
+                    ));
+                } else {
+                    ctx.out.push_str(&format!(
+                        "  call void @__man_string_push_f64(ptr {sp}, double {d})\n"
+                    ));
+                }
             }
             l_mir::FormatPart::Bool(value) => {
                 let (v, vt) = emit_operand(ctx, value);
@@ -10106,7 +10275,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             "  call void @__man_kprint_bytes(ptr {buf}, i64 {end})\n"
                         ));
                     }
-                    l_mir::FormatPart::Float { value, .. } => {
+                    l_mir::FormatPart::Float { value, spec, .. } => {
                         let (v, vt) = emit_operand(ctx, value);
                         let d = if vt == "float" {
                             let w = ctx.tmp();
@@ -10117,9 +10286,15 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             v
                         };
                         let end = ctx.tmp();
-                        ctx.out.push_str(&format!(
-                            "  {end} = call i64 @__man_fmt_f64(ptr {buf}, i64 64, i64 0, double {d})\n"
-                        ));
+                        if let Some(prec) = spec.precision {
+                            ctx.out.push_str(&format!(
+                                "  {end} = call i64 @__man_fmt_f64_prec(ptr {buf}, i64 64, i64 0, double {d}, i64 {prec})\n"
+                            ));
+                        } else {
+                            ctx.out.push_str(&format!(
+                                "  {end} = call i64 @__man_fmt_f64(ptr {buf}, i64 64, i64 0, double {d})\n"
+                            ));
+                        }
                         ctx.out.push_str(&format!(
                             "  call void @__man_kprint_bytes(ptr {buf}, i64 {end})\n"
                         ));
@@ -10224,7 +10399,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             "  {t} = call i64 @__man_fmt_copy(ptr {dp}, i64 {cap}, i64 {pos}, ptr {d}, i64 {l})\n"
                         ));
                     }
-                    l_mir::FormatPart::Float { value, .. } => {
+                    l_mir::FormatPart::Float { value, spec, .. } => {
                         let (v, vt) = emit_operand(ctx, value);
                         let d = if vt == "float" {
                             let w = ctx.tmp();
@@ -10234,9 +10409,15 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                         } else {
                             v
                         };
-                        ctx.out.push_str(&format!(
-                            "  {t} = call i64 @__man_fmt_f64(ptr {dp}, i64 {cap}, i64 {pos}, double {d})\n"
-                        ));
+                        if let Some(prec) = spec.precision {
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i64 @__man_fmt_f64_prec(ptr {dp}, i64 {cap}, i64 {pos}, double {d}, i64 {prec})\n"
+                            ));
+                        } else {
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i64 @__man_fmt_f64(ptr {dp}, i64 {cap}, i64 {pos}, double {d})\n"
+                            ));
+                        }
                     }
                 }
                 pos = t;
