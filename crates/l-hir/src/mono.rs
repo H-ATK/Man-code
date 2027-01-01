@@ -692,13 +692,42 @@ impl<'a> Mono<'a> {
                     .ok_or_else(|| "const 泛型布局计算溢出".to_string())?;
                 Ok((Self::round_up_const(total, ea)?, ea))
             }
-            // 2027-01-02 GL-11a：非泛型普通 struct（字段对齐/尾部补齐与 l_types 默认布局同规；
-            // repr/位域/泛型 enum 等布局变体显式拒绝）。
+            // 2027-01-02 GL-11a：非泛型普通 struct/enum（默认布局与 l_types 同规；
+            // repr/位域/泛型 enum 等布局变体显式拒绝；enum 仅 size/align，offset_of 另拒）。
             Type::Named(name) => {
-                if self.all_enums.contains_key(name) {
-                    return Err(format!(
-                        "const 泛型实参布局暂不支持 enum `{name}`（仅普通 struct/内建标量/元组/固定数组）"
-                    ));
+                if let Some(en) = self.all_enums.get(name) {
+                    if !en.type_params.is_empty() {
+                        return Err(format!(
+                            "const 泛型实参布局暂不支持泛型 enum `{name}`（需具体实例）"
+                        ));
+                    }
+                    if en.attrs.iter().any(|a| a.name == "repr") {
+                        return Err(format!(
+                            "const 泛型实参布局暂不支持 `#[repr(...)]` enum `{name}`"
+                        ));
+                    }
+                    // 与 l_types::define_enum 默认布局同规：variant 载荷顺序对齐、取最大；
+                    // tag 固定 4B、payload 起始 round_up(4, payload_align)，整体对齐 max(4, payload_align)。
+                    let mut max_payload = 0u64;
+                    let mut payload_align = 1u64;
+                    for variant in &en.variants {
+                        let mut size = 0u64;
+                        for fty in &variant.fields {
+                            let (s, a) =
+                                self.const_arg_type_layout(fty, bound, depth + 1)?;
+                            size = Self::round_up_const(size, a)?
+                                .checked_add(s)
+                                .ok_or_else(|| "const 泛型布局计算溢出".to_string())?;
+                            payload_align = payload_align.max(a);
+                        }
+                        max_payload = max_payload.max(size);
+                    }
+                    let payload_offset = Self::round_up_const(4, payload_align)?;
+                    let align = 4u64.max(payload_align);
+                    let total = payload_offset
+                        .checked_add(max_payload)
+                        .ok_or_else(|| "const 泛型布局计算溢出".to_string())?;
+                    return Ok((Self::round_up_const(total, align)?, align));
                 }
                 let Some(decl) = self.all_structs.get(name) else {
                     return Err(format!(
@@ -747,7 +776,7 @@ impl<'a> Mono<'a> {
                 Ok((Self::round_up_const(size, align)?, align))
             }
             _ => Err(
-                "const 泛型实参布局暂只支持内建标量（不含 isize/usize）、元组、固定数组与非泛型普通 struct；enum/泛型类型/引用/指针/字符串后续"
+                "const 泛型实参布局暂只支持内建标量（不含 isize/usize）、元组、固定数组、非泛型普通 struct/enum 与用户泛型 struct 具体实例；泛型 enum/引用/指针/字符串等后续"
                     .to_string(),
             ),
         }

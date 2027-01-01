@@ -1,9 +1,9 @@
 //! 2027-01-02 GL-11a：布局内建作 const 泛型实参/默认值（`f::<size_of::<u64>()>`）。
 //!
-//! mono 阶段（`TypeTable` 之前）支持目标无关的内建标量（不含 isize/usize）、元组、固定数组与
-//! 非泛型普通 struct（无 repr/位域）与用户泛型 struct 的具体实例（类型参数/默认值、const 参数/默认值）；
+//! mono 阶段（`TypeTable` 之前）支持目标无关的内建标量（不含 isize/usize）、元组、固定数组、
+//! 非泛型普通 struct/enum（无 repr/位域）与用户泛型 struct 的具体实例（类型参数/默认值、const 参数/默认值）；
 //! `size_of`/`align_of`/`offset_of`（元组/数组/普通及泛型 struct 实例字段路径）与 `l_types::layout_of` 同规则。
-//! enum/`#[repr]`/位域/引用/指针/字符串/isize·usize 显式 `E-TYPE-MISMATCH`。
+//! 泛型 enum/`#[repr]`/位域/引用/指针/字符串/isize·usize 显式 `E-TYPE-MISMATCH`。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -56,6 +56,9 @@ struct Buf2<T, const N: usize> { x: T, data: [u8; N] }
 struct Wrap<T, const N: usize = 3> { x: T, data: [u8; N] }
 struct Flag<const B: bool> { x: u8 }
 struct Chr<const C: char> { x: u16 }
+enum En { A, B(u64), C(i64, i64) }
+enum Un { X, Y }
+enum NestE { P(En), Q(u8) }
 fn f<const N: usize>(x: [u8; N]) i64 {
     return N as i64
 }
@@ -101,6 +104,12 @@ fn main() i64 {
     if f::<offset_of(Wrap<u64>, data)>([0u8; 8]) != 8i64 { return 36i64 }
     if f::<size_of::<Flag<true>>()>([0u8; 1]) != 1i64 { return 37i64 }
     if f::<size_of::<Chr<'A'>>()>([0u8; 2]) != 2i64 { return 38i64 }
+    if f::<size_of::<En>()>([0u8; 24]) != 24i64 { return 39i64 }
+    if f::<align_of::<En>()>([0u8; 8]) != 8i64 { return 40i64 }
+    if f::<size_of::<Un>()>([0u8; 4]) != 4i64 { return 41i64 }
+    if f::<align_of::<Un>()>([0u8; 4]) != 4i64 { return 42i64 }
+    if f::<size_of::<NestE>()>([0u8; 32]) != 32i64 { return 43i64 }
+    if f::<align_of::<NestE>()>([0u8; 8]) != 8i64 { return 44i64 }
     return 0i64
 }
 "#;
@@ -114,12 +123,18 @@ fn main() i64 {
 
 #[test]
 fn const_generic_layout_boundaries_are_explicit() {
-    let cases: [(&str, &str, &str, &str); 9] = [
+    let cases: [(&str, &str, &str, &str); 10] = [
         (
-            "enum_unsupported",
-            "enum E { A, B }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<size_of::<E>()>() }\n",
+            "enum_repr_unsupported",
+            "#[repr(C)] enum E { A, B(u64) }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<size_of::<E>()>() }\n",
             "E-TYPE-MISMATCH",
-            "暂不支持 enum",
+            "`#[repr(...)]` enum",
+        ),
+        (
+            "generic_enum_unsupported",
+            "enum Maybe<T> { None, Some(T) }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<size_of::<Maybe<u64>>()>() }\n",
+            "E-TYPE-MISMATCH",
+            "暂不支持泛型类型",
         ),
         (
             "usize",
