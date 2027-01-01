@@ -2,8 +2,8 @@
 //!
 //! v1 范围：`Buffer<const N: usize> { data: [u8; N] }`、固定大小数组/缓冲区、const 参数出现在
 //! 泛型 struct/enum/fn/impl；const 实参 = 整数 / 顶层 `const` 名 / 当前 `N` / `+ - * / %` 表达式。
-//! 2027-01-01：const 表达式支持位运算 `& | ^`、移位 `<<`/`>>`（`>>` 须括号）、括号内比较 `== != < <= > >=`、`bool` 中间值（`(N > 2) as usize`）、`as` 无符号整数转换（截断；u8/u16/u32/u64/usize）与 `(N + 1)` 括号；
-//! 边界：只支持 `usize`；逻辑 `&&`/`||`、函数调用、顶层（无括号）比较/`>>` 仍不支持；非 const 实参明确报错。
+//! 2027-01-01：const 表达式支持位运算 `& | ^`、移位 `<<`/`>>`（`>>` 须括号）、括号内比较 `== != < <= > >=` 与逻辑 `&&`/`||`（短路）、`!`、`bool` 中间值（`(N > 2) as usize`）、`as` 无符号整数转换（截断；u8/u16/u32/u64/usize）与 `(N + 1)` 括号；
+//! 边界：只支持 `usize`；函数调用、顶层（无括号）比较/`>>`/逻辑 仍不支持；非 const 实参明确报错。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -455,4 +455,72 @@ fn const_generics_comparisons_right_shift_and_bool_values_run() {
         err.contains("同为整数或同为 bool"),
         "诊断应说明比较两侧类型混用：{err}"
     );
+}
+
+/// 2027-01-01 OQ-U-06：逻辑 `&&`/`||` 短路（`N == 0` 时 `(N == 0) || (10 / N > 1)` 不触发除零）、`!`
+/// 布尔取反、bool 字面量与比较组合、逻辑优先级；`!N`（整数）与 `N && true`（整数左操作数）明确报错。
+#[test]
+fn const_generics_logical_short_circuit_and_not_run() {
+    prepare("logic");
+    let home = target_home("logic");
+    let text = prog(
+        &[
+            BUFFER,
+            r#"fn check_logic<const N: usize>() i64 {
+    if size_of::<Buffer<((N == 0) || (10 / N > 1)) as usize>>() != 1usize { return 1i64 }
+    if size_of::<Buffer<((N != 0) && (10 / N > 1)) as usize>>() != 0usize { return 2i64 }
+    if size_of::<Buffer<(!(N > 2)) as usize>>() != 1usize { return 3i64 }
+    if size_of::<Buffer<(!(N == 0)) as usize>>() != 0usize { return 4i64 }
+    if size_of::<Buffer<((true && !false) || false) as usize>>() != 1usize { return 5i64 }
+    if size_of::<Buffer<((N > 2) && (N < 5)) as usize>>() != 0usize { return 6i64 }
+    if size_of::<Buffer<((N > 2) || (N <= 0)) as usize>>() != 1usize { return 7i64 }
+    return 0i64
+}"#,
+        ],
+        r#"    if check_logic::<0>() != 0i64 { return 1i64 }
+    if size_of::<Buffer<((1 != 0) && (10 / 1 > 1)) as usize>>() != 1usize { return 2i64 }
+    if size_of::<Buffer<((false || true) && !(2 > 3)) as usize>>() != 1usize { return 3i64 }
+    return 0i64"#,
+    );
+    let src = source("logic", "constgen_logic.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(c, Some(0), "const 泛型逻辑/短路/! 应返回 0：{out}{err}");
+
+    let cases: Vec<(&str, String, &str)> = vec![
+        (
+            "constgen_logic_not_int.man",
+            prog(
+                &[BUFFER],
+                r#"    return 0i64"#,
+            )
+            .replace(
+                "fn main() i64 {\n    return 0i64\n}",
+                "fn f<const N: usize>() i64 {\n    if size_of::<Buffer<(!N) as usize>>() != 1usize { return 1i64 }\n    return 0i64\n}\nfn main() i64 {\n    return f::<5>()\n}",
+            ),
+            "`!` 只能作用于布尔操作数",
+        ),
+        (
+            "constgen_logic_int_and.man",
+            prog(
+                &[BUFFER],
+                r#"    return 0i64"#,
+            )
+            .replace(
+                "fn main() i64 {\n    return 0i64\n}",
+                "fn f<const N: usize>() i64 {\n    if size_of::<Buffer<(N && true) as usize>>() != 1usize { return 1i64 }\n    return 0i64\n}\nfn main() i64 {\n    return f::<5>()\n}",
+            ),
+            "`&&`/`||` 只能作用于布尔常量",
+        ),
+    ];
+    for (name, text, needle) in &cases {
+        let src = source("logic", name, text);
+        let (c, _, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "{name} 应失败：{err}");
+        assert!(
+            err.contains("E-TYPE-MISMATCH"),
+            "{name} 应为 E-TYPE-MISMATCH：{err}"
+        );
+        assert!(err.contains(needle), "{name} 应含「{needle}」：{err}");
+    }
 }

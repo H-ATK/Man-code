@@ -1398,7 +1398,7 @@ impl Parser {
     // 类型
     // ------------------------------------------------------------------
 
-    /// OQ-U-06：泛型实参里的常量表达式（整数 / const 名 / `N` / `+ - * / % & | ^ << >>` / `as` / 括号）。
+    /// OQ-U-06：泛型实参里的常量表达式（整数/bool / const 名 / `N` / 算术/位运算/移位 / `!` / 比较/逻辑（括号内） / `as` / 括号）。
     fn parse_const_arg_atom(&mut self) -> Expr {
         let start = self.span();
         match self.peek().clone() {
@@ -1427,6 +1427,15 @@ impl Parser {
                 self.bump();
                 Expr::Bool(false, start)
             }
+            TokenKind::Bang => {
+                self.bump();
+                let e = self.parse_const_arg_atom();
+                Expr::Unary {
+                    op: UnOp::Not,
+                    expr: Box::new(e),
+                    span: start.merge(self.prev_span()),
+                }
+            }
             TokenKind::LParen => {
                 self.bump();
                 self.const_arg_parens += 1;
@@ -1445,7 +1454,7 @@ impl Parser {
                     codes::EXPECTED_EXPR,
                     start,
                     format!(
-                        "const 泛型实参需要常量表达式（整数 / const 名 / `N` / 算术 / 位运算 / `as` / 括号内比较），却看到{got}"
+                        "const 泛型实参需要常量表达式（整数 / bool / const 名 / `N` / 算术 / 位运算 / `!` / 括号内比较/逻辑 / `as`），却看到{got}"
                     ),
                 ));
                 Expr::Error(start)
@@ -1590,7 +1599,7 @@ impl Parser {
 
     /// 比较（`== != < <= > >=`）：2027-01-01 起支持，但**仅在括号内**启用——顶层 `>`/`>>`
     /// 与泛型闭合有歧义；比较结果是 bool，可经 `as usize` 转回 usize（如 `(N > 2) as usize`）。
-    fn parse_const_arg_expr(&mut self) -> Expr {
+    fn parse_const_arg_cmp(&mut self) -> Expr {
         let mut lhs = self.parse_const_arg_bitor();
         if self.const_arg_parens == 0 {
             return lhs;
@@ -1618,7 +1627,46 @@ impl Parser {
         lhs
     }
 
-    /// const 表达式里可出现在标识符后的运算符/`as`/比较 token（括号判定用）。
+    /// 逻辑与 `&&`（低于比较、高于 `||`）：仅括号内启用（操作数为括号内比较/bool）。
+    fn parse_const_arg_and(&mut self) -> Expr {
+        let mut lhs = self.parse_const_arg_cmp();
+        while self.const_arg_parens > 0 && self.at(&TokenKind::AmpAmp) {
+            let start = self.span();
+            self.bump();
+            let rhs = self.parse_const_arg_cmp();
+            lhs = Expr::Binary {
+                op: BinOp::And,
+                lhs: Box::new(lhs),
+                rhs: Box::new(rhs),
+                span: start.merge(self.prev_span()),
+            };
+        }
+        lhs
+    }
+
+    /// 逻辑或 `||`（最低优先级，短路语义由 mono 求值保证）：仅括号内启用。
+    fn parse_const_arg_or(&mut self) -> Expr {
+        let mut lhs = self.parse_const_arg_and();
+        while self.const_arg_parens > 0 && self.at(&TokenKind::PipePipe) {
+            let start = self.span();
+            self.bump();
+            let rhs = self.parse_const_arg_and();
+            lhs = Expr::Binary {
+                op: BinOp::Or,
+                lhs: Box::new(lhs),
+                rhs: Box::new(rhs),
+                span: start.merge(self.prev_span()),
+            };
+        }
+        lhs
+    }
+
+    /// const 泛型表达式入口（`||` → `&&` → 比较 → 位运算 → 移位 → 加减 → 乘除 → `as` → 原子）。
+    fn parse_const_arg_expr(&mut self) -> Expr {
+        self.parse_const_arg_or()
+    }
+
+    /// const 表达式里可出现在标识符后的运算符/`as`/比较/逻辑 token（括号判定用）。
     fn const_arg_is_op(k: &TokenKind) -> bool {
         matches!(
             k,
@@ -1639,6 +1687,8 @@ impl Parser {
                 | TokenKind::Le
                 | TokenKind::Gt
                 | TokenKind::Ge
+                | TokenKind::AmpAmp
+                | TokenKind::PipePipe
         )
     }
 
@@ -1662,9 +1712,11 @@ impl Parser {
             }
         }
         match self.peek_at(i) {
-            TokenKind::Int { .. } | TokenKind::Minus | TokenKind::True | TokenKind::False => {
-                return true
-            }
+            TokenKind::Int { .. }
+            | TokenKind::Minus
+            | TokenKind::True
+            | TokenKind::False
+            | TokenKind::Bang => return true,
             TokenKind::Ident(_) => {}
             _ => return false,
         }
@@ -1714,6 +1766,8 @@ impl Parser {
             TokenKind::True | TokenKind::False => {
                 Type::Const(Box::new(self.parse_const_arg_expr()))
             }
+            // `!` 不可能开始类型；按 const 表达式解析（结果为 bool；顶层再由 mono 报需要 usize）。
+            TokenKind::Bang => Type::Const(Box::new(self.parse_const_arg_expr())),
             TokenKind::LParen => {
                 if self.const_arg_paren_is_expr() {
                     Type::Const(Box::new(self.parse_const_arg_expr()))

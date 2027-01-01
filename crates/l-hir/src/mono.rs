@@ -375,8 +375,8 @@ impl<'a> Mono<'a> {
         (map, consts)
     }
 
-    /// OQ-U-06（2027-01-01）：常量表达式求值（`+ - * / % & | ^ << >>`、比较 `== != < <= > >=`、`as`
-    /// 无符号整数转换、括号、整数、const 名/当前 `N`）。返回整数或布尔中间值；顶层 const 实参须为整数。
+    /// OQ-U-06（2027-01-01）：常量表达式求值（`+ - * / % & | ^ << >>`、比较 `== != < <= > >=`、`&&`/`||` 短路、`!`、
+    /// `as` 无符号整数转换、括号、整数/bool、const 名/当前 `N`）。返回整数或布尔中间值；顶层 const 实参须为整数。
     fn eval_const_expr(
         &self,
         e: &Expr,
@@ -401,6 +401,19 @@ impl<'a> Mono<'a> {
                     return self.eval_const_expr(def, bound, depth + 1);
                 }
                 Err(format!("`{n}` 不是 const 参数或顶层 `const` 名"))
+            }
+            Expr::Unary {
+                op: ast::UnOp::Not,
+                expr,
+                ..
+            } => {
+                let v = self.eval_const_expr(expr, bound, depth)?;
+                match v {
+                    ConstArgValue::Bool(b) => Ok(ConstArgValue::Bool(!b)),
+                    ConstArgValue::Int(_) => Err(
+                        "const 表达式 `!` 只能作用于布尔操作数（得到整数）".to_string(),
+                    ),
+                }
             }
             Expr::Unary {
                 op: ast::UnOp::Neg,
@@ -429,6 +442,31 @@ impl<'a> Mono<'a> {
                 }))
             }
             Expr::Binary { op, lhs, rhs, .. } => {
+                // 2027-01-01 OQ-U-06：逻辑 `&&`/`||` 短路（右侧除法/溢出不应被求值，与运行期/普通常量一致）。
+                if matches!(op, ast::BinOp::And | ast::BinOp::Or) {
+                    let a = self.eval_const_expr(lhs, bound, depth)?;
+                    let lb = match a {
+                        ConstArgValue::Bool(b) => b,
+                        _ => {
+                            return Err(
+                                "const 泛型实参的 `&&`/`||` 只能作用于布尔常量".to_string()
+                            )
+                        }
+                    };
+                    if matches!(op, ast::BinOp::And) && !lb {
+                        return Ok(ConstArgValue::Bool(false));
+                    }
+                    if matches!(op, ast::BinOp::Or) && lb {
+                        return Ok(ConstArgValue::Bool(true));
+                    }
+                    let b = self.eval_const_expr(rhs, bound, depth)?;
+                    return match b {
+                        ConstArgValue::Bool(rb) => Ok(ConstArgValue::Bool(rb)),
+                        _ => Err(
+                            "const 泛型实参的 `&&`/`||` 只能作用于布尔常量".to_string(),
+                        ),
+                    };
+                }
                 let a = self.eval_const_expr(lhs, bound, depth)?;
                 let b = self.eval_const_expr(rhs, bound, depth)?;
                 // 2027-01-01 OQ-U-06：比较 → bool 中间值（整数按 usize 无符号比较；bool 支持 ==/!=）。
@@ -464,9 +502,6 @@ impl<'a> Mono<'a> {
                             _ => x >= y,
                         };
                         return Ok(ConstArgValue::Bool(r));
-                    }
-                    ast::BinOp::And | ast::BinOp::Or => {
-                        return Err("const 泛型实参暂不支持 `&&`/`||`".to_string());
                     }
                     _ => {}
                 }
@@ -528,7 +563,7 @@ impl<'a> Mono<'a> {
             }
             Expr::Char(_, _) => Err("字符不能作 const 泛型实参（需要 usize 常量）".to_string()),
             _ => Err(
-                "仅支持整数/const 名/`N`/`+ - * / % & | ^ <<`、括号内 `>>` 与比较、`as` 无符号整数转换的常量表达式"
+                "仅支持整数/bool/const 名/`N`/`+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑、`!`、`as` 无符号整数转换的常量表达式"
                     .to_string(),
             ),
         }
@@ -543,7 +578,7 @@ impl<'a> Mono<'a> {
         bound: &HashMap<String, u64>,
         span: Span,
     ) -> Option<u64> {
-        let help = "const 实参写整数、顶层 const 名、`N`、`+ - * / % & | ^ <<`、括号内 `>>`/比较（如 `(N > 2) as usize`）、`as` 无符号整数转换表达式；不得用运行时值/类型";
+        let help = "const 实参写整数、顶层 const 名、`N`、`+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑（如 `(N > 2) as usize`、`(a && b) as usize`）、`as` 无符号整数转换表达式；不得用运行时值/类型";
         match a {
             Type::Const(e) => {
                 match self.eval_const_expr(e, bound, 0) {
