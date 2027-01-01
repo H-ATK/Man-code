@@ -223,6 +223,52 @@ fn main() i64 {
 }
 "#;
 
+/// GL-11a（2027-01-01）：比较/逻辑（bool 结果）进长度位置——`(N > 2) as usize`、`const B: bool = N > 2`、
+/// `&&`/`||` 短路（除零右侧不求值）、bool `==`/`!=`、`!`、char/整数字面量比较。
+const BOOL_LEN_SRC: &str = r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+const N: usize = 4usize
+const Z: usize = 0usize
+const B: bool = N > 2
+const C: bool = N == 4 && N < 8
+const D: bool = N < 2 || N == 4
+const ANDZ: bool = (Z != 0) && (10usize / Z > 1)
+const ORZ: bool = (Z == 0) || (10usize / Z > 1)
+const E: bool = N != 4
+fn main() i64 {
+    let a: [u8; (N > 2) as usize + 2usize] = [0u8; (N > 2) as usize + 2usize]
+    let b: [u8; (N == 4) as usize * 5usize] = [0u8; (N == 4) as usize * 5usize]
+    let c: [u8; B as usize + 1usize] = [0u8; B as usize + 1usize]
+    let d: [u8; C as usize + 2usize] = [0u8; C as usize + 2usize]
+    let e: [u8; D as usize + 3usize] = [0u8; D as usize + 3usize]
+    let f: [u8; ANDZ as usize + 2usize] = [0u8; ANDZ as usize + 2usize]
+    let g: [u8; ORZ as usize + 3usize] = [0u8; ORZ as usize + 3usize]
+    let h: [u8; E as usize + 4usize] = [0u8; E as usize + 4usize]
+    let i: [u8; (!E) as usize + 5usize] = [0u8; (!E) as usize + 5usize]
+    let j: [u8; (1 < 2) as usize + 1usize] = [0u8; (1 < 2) as usize + 1usize]
+    let k: [u8; ('A' < 'B') as usize + 1usize] = [0u8; ('A' < 'B') as usize + 1usize]
+    if size_of::<[u8; (N > 2) as usize + 2usize]>() != 3usize { return 1i64 }
+    if size_of::<[u8; (N == 4) as usize * 5usize]>() != 5usize { return 2i64 }
+    if size_of::<[u8; B as usize + 1usize]>() != 2usize { return 3i64 }
+    if size_of::<[u8; C as usize + 2usize]>() != 3usize { return 4i64 }
+    if size_of::<[u8; D as usize + 3usize]>() != 4usize { return 5i64 }
+    if size_of::<[u8; ANDZ as usize + 2usize]>() != 2usize { return 6i64 }
+    if size_of::<[u8; ORZ as usize + 3usize]>() != 4usize { return 7i64 }
+    if size_of::<[u8; E as usize + 4usize]>() != 4usize { return 8i64 }
+    if size_of::<[u8; (!E) as usize + 5usize]>() != 6usize { return 9i64 }
+    if size_of::<[u8; (1 < 2) as usize + 1usize]>() != 2usize { return 10i64 }
+    if size_of::<[u8; ('A' < 'B') as usize + 1usize]>() != 2usize { return 11i64 }
+    if a[2] != 0u8 || b[4] != 0u8 { return 12i64 }
+    if c[1] != 0u8 || d[2] != 0u8 || e[3] != 0u8 { return 13i64 }
+    if f[1] != 0u8 || g[3] != 0u8 || h[3] != 0u8 || i[5] != 0u8 { return 14i64 }
+    if j[1] != 0u8 || k[1] != 0u8 { return 15i64 }
+    return 0i64
+}
+"#;
+
 #[test]
 fn const_array_lengths_and_repeats_run() {
     let src = source("const_array_len.man", LEN_SRC);
@@ -275,6 +321,73 @@ fn const_tuple_struct_alias_fields_in_array_lengths_run() {
         "const 聚合字段（别名/嵌套/结构体）作长度应可运行：stdout={out} stderr={err}"
     );
     let _ = std::fs::remove_dir_all(&home);
+}
+
+/// GL-11a：比较/逻辑（bool 结果）进长度位置（`as usize`/const bool/短路/char 比较）。
+#[test]
+fn const_bool_comparisons_in_array_lengths_run() {
+    let src = source("const_bool_len.man", BOOL_LEN_SRC);
+    let home = target_home("bool_len");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "长度位置比较/逻辑（bool→usize/短路/char）应可运行：stdout={out} stderr={err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// GL-11a：长度位置比较/逻辑负例——bool 直接当长度/无序 bool 比较/混合类型/逻辑非 bool 操作数。
+#[test]
+fn const_bool_len_diagnostics() {
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "bool_nocast.man",
+            "const N: usize = 4usize\nfn main() i64 {\n    let a: [u8; N > 2] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "结果必须是整数（实际是 bool）",
+        ),
+        (
+            "bool_order.man",
+            "const N: usize = 4usize\nconst B: bool = (N > 2) < (N == 4)\nfn main() i64 {\n    let a: [u8; B as usize] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "bool 只支持 `==`/`!=` 比较",
+        ),
+        (
+            "bool_mixed.man",
+            "const N: usize = 4usize\nconst B: bool = N > true\nfn main() i64 {\n    let a: [u8; B as usize] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "比较两侧类型不一致",
+        ),
+        (
+            "logic_int.man",
+            "const N: usize = 4usize\nfn main() i64 {\n    let a: [u8; (N && true) as usize] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "`&&`/`||` 的操作数必须是 bool",
+        ),
+        (
+            "logic_int_rhs.man",
+            "const N: usize = 4usize\nfn main() i64 {\n    let a: [u8; (N == 4 && N) as usize] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "`&&`/`||` 的操作数必须是 bool",
+        ),
+        (
+            "cmp_int_mismatch.man",
+            "const A: usize = 4usize\nconst B: i64 = 2i64\nfn main() i64 {\n    let a: [u8; (A > B) as usize] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "比较两侧类型不一致",
+        ),
+    ];
+    for (name, text, code, needle) in cases {
+        let src = source(name, text);
+        let home = target_home("bool_neg");
+        let (exit, _out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(exit, Some(1), "{name} 应报错（exit 1）：{err}");
+        assert!(
+            err.contains(code) && err.contains(needle),
+            "{name} 应报 {code} +「{needle}」：{err}"
+        );
+    }
 }
 
 /// GL-11a：`const` 元组字段在长度位置的负例——越界/非数字/非元组/嵌套/别名/循环。

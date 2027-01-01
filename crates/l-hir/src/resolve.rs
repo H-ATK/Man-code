@@ -2315,10 +2315,43 @@ impl Resolver<'_> {
             },
             E::Binary { op, lhs, rhs, .. } => {
                 use ast::BinOp as B;
-                if matches!(
-                    op,
-                    B::Eq | B::Ne | B::Lt | B::Le | B::Gt | B::Ge | B::And | B::Or
-                ) {
+                // 2027-01-01 GL-11a：比较/逻辑（bool 结果）进长度表达式；操作数检查先于求值。
+                if matches!(op, B::Eq | B::Ne | B::Lt | B::Le | B::Gt | B::Ge) {
+                    let l = self.infer_len_expr_ty(lhs)?;
+                    let r = self.infer_len_expr_ty(rhs)?;
+                    let ok = match (&l, &r) {
+                        (None, None) => true,
+                        (Some(LenTy::Int { .. }), None) | (None, Some(LenTy::Int { .. })) => true,
+                        (Some(a), Some(b)) => {
+                            a == b && matches!(a, LenTy::Int { .. } | LenTy::Bool | LenTy::Char)
+                        }
+                        _ => false,
+                    };
+                    if !ok {
+                        return Err(LenExprErr::Type(
+                            "比较两侧类型不一致或不是整数/bool/char（需要显式 `as` 转换）"
+                                .to_string(),
+                        ));
+                    }
+                    if matches!(op, B::Lt | B::Le | B::Gt | B::Ge)
+                        && (matches!(&l, Some(LenTy::Bool)) || matches!(&r, Some(LenTy::Bool)))
+                    {
+                        return Err(LenExprErr::Type(
+                            "bool 只支持 `==`/`!=` 比较".to_string(),
+                        ));
+                    }
+                    return Ok(Some(LenTy::Bool));
+                }
+                if matches!(op, B::And | B::Or) {
+                    let l = self.infer_len_expr_ty(lhs)?;
+                    let r = self.infer_len_expr_ty(rhs)?;
+                    if matches!(&l, Some(t) if *t != LenTy::Bool)
+                        || matches!(&r, Some(t) if *t != LenTy::Bool)
+                    {
+                        return Err(LenExprErr::Type(
+                            "`&&`/`||` 的操作数必须是 bool".to_string(),
+                        ));
+                    }
                     return Ok(Some(LenTy::Bool));
                 }
                 let l = self.infer_len_expr_ty(lhs)?;
@@ -2609,13 +2642,113 @@ impl Resolver<'_> {
             E::Binary {
                 op, lhs, rhs, ..
             } => {
-                let LenTy::Int { bits, signed } = expected else {
-                    return Err(
-                        "不支持比较/逻辑运算（长度表达式暂不计算 bool 比较；请用整数常量表达式）"
-                            .to_string(),
-                    );
-                };
                 use ast::BinOp as B;
+                // 2027-01-01 GL-11a：比较（整数同类型/bool/char）→ bool；`&&`/`||` 短路（bool）。
+                // 长度位置需要 `as usize` 转成整数（或先存 `const B: bool`）。
+                if matches!(op, B::Eq | B::Ne | B::Lt | B::Le | B::Gt | B::Ge) {
+                    if expected != LenTy::Bool {
+                        return Err(
+                            "比较运算的结果是 bool；长度位置请用 `(…) as usize`".to_string()
+                        );
+                    }
+                    let lty0 = self.infer_len_expr_ty(lhs).map_err(|e| e.msg())?;
+                    let rty0 = self.infer_len_expr_ty(rhs).map_err(|e| e.msg())?;
+                    let (lty, rty) = match (lty0, rty0) {
+                        (Some(a), Some(b)) if a != b => {
+                            return Err(
+                                "比较两侧类型不一致（需要显式 `as` 转换）".to_string()
+                            );
+                        }
+                        (Some(a), None) => (a.clone(), a),
+                        (None, Some(b)) => (b.clone(), b),
+                        (Some(a), Some(b)) => (a, b),
+                        (None, None) => (
+                            LenTy::Int {
+                                bits: 64,
+                                signed: true,
+                            },
+                            LenTy::Int {
+                                bits: 64,
+                                signed: true,
+                            },
+                        ),
+                    };
+                    let lv = self.eval_len_value(lhs, lty.clone(), visiting)?;
+                    let rv = self.eval_len_value(rhs, rty.clone(), visiting)?;
+                    let cmp = match (lty, rty, lv, rv) {
+                        (
+                            LenTy::Int { bits, signed },
+                            LenTy::Int { .. },
+                            LenVal::Int(a),
+                            LenVal::Int(b),
+                        ) => {
+                            let mask = l_types::const_eval::int_mask(bits);
+                            let (a, b) = if signed {
+                                (
+                                    l_types::const_eval::int_sext(a, bits),
+                                    l_types::const_eval::int_sext(b, bits),
+                                )
+                            } else {
+                                ((a & mask) as i64, (b & mask) as i64)
+                            };
+                            match op {
+                                B::Eq => a == b,
+                                B::Ne => a != b,
+                                B::Lt => a < b,
+                                B::Le => a <= b,
+                                B::Gt => a > b,
+                                B::Ge => a >= b,
+                                _ => unreachable!(),
+                            }
+                        }
+                        (LenTy::Bool, LenTy::Bool, LenVal::Bool(a), LenVal::Bool(b)) => match op {
+                            B::Eq => a == b,
+                            B::Ne => a != b,
+                            _ => return Err("bool 只支持 `==`/`!=` 比较".to_string()),
+                        },
+                        (LenTy::Char, LenTy::Char, LenVal::Char(a), LenVal::Char(b)) => match op {
+                            B::Eq => a == b,
+                            B::Ne => a != b,
+                            B::Lt => a < b,
+                            B::Le => a <= b,
+                            B::Gt => a > b,
+                            B::Ge => a >= b,
+                            _ => unreachable!(),
+                        },
+                        _ => {
+                            return Err(
+                                "比较操作数类型不一致或暂不支持（仅整数同类型、bool、char）"
+                                    .to_string(),
+                            )
+                        }
+                    };
+                    return Ok(LenVal::Bool(cmp));
+                }
+                if matches!(op, B::And | B::Or) {
+                    if expected != LenTy::Bool {
+                        return Err(
+                            "`&&`/`||` 的结果是 bool；长度位置请用 `(…) as usize`".to_string()
+                        );
+                    }
+                    let lv = self.eval_len_value(lhs, LenTy::Bool, visiting)?;
+                    let LenVal::Bool(lb) = lv else {
+                        return Err("`&&`/`||` 的操作数必须是 bool".to_string());
+                    };
+                    if matches!(op, B::And) && !lb {
+                        return Ok(LenVal::Bool(false));
+                    }
+                    if matches!(op, B::Or) && lb {
+                        return Ok(LenVal::Bool(true));
+                    }
+                    let rv = self.eval_len_value(rhs, LenTy::Bool, visiting)?;
+                    let LenVal::Bool(rb) = rv else {
+                        return Err("`&&`/`||` 的操作数必须是 bool".to_string());
+                    };
+                    return Ok(LenVal::Bool(rb));
+                }
+                let LenTy::Int { bits, signed } = expected else {
+                    return Err("不支持该二元运算（长度表达式只做整数算术/位运算/移位，比较/逻辑结果为 bool）".to_string());
+                };
                 use l_types::const_eval::IntOp as I;
                 let iop = match op {
                     B::Add => I::Add,
