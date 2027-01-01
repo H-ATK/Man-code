@@ -5,6 +5,8 @@
 >
 > **▶ 接管（B39 R10；D473）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B39 10/40；tests 2917；miscompile 991/991；探针 730/6570；不称 clean。**
 >
+> **▶ B39 检查点：R10 991/991（2010.83s） 全量 `miscompile_probes` 全过；B39 10/40；不称 clean。**
+>
 > **▶ B38 40/40 收口（2026-12-31）：R1–R40 完成（b29-takeover，D473）；tests 2907；miscompile 981/981；探针 720/6480；矩阵 r1035；B38 clean 0/40；checkpoint 951/961/971/981 全过；B39 待 Lead 通知（不自动开）。**
 >
 

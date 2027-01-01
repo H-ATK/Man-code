@@ -35,6 +35,7 @@
 ## P-1342（B39-R10，GAP-25/GL-11j 批 974：Σ τ(τ(n))（n≤N） 4 O 级 4 O 级；B39 10/40）
 - 报告 `b39-r10-tau-of-tau-sums-opt-levels-2026-12-31.md`；探针 `b39r10/`；新 `miscompile_probes::b39_r10_tau_of_tau_sums_opt_levels`；T1→22；T2→50；T3→141；T4→53；T5→145；T6→229；T7→115；T8→28；T9→187。
 - 可用：Σ τ(τ(n))（n≤N）：N=10→22、N=20→50、N=50→141、N=100→53、N=200→145、N=500→229、N=1000→115、N=2000→28、N=5000→187 可用。
+- **R10 全量 checkpoint**：`cargo test -p lanc --test miscompile_probes`（默认并行）→ **991 passed / 0 failed**（2010.83s）；R10/R20/R30/R40 检查点（按里程碑）。
 - **B39 进度**：**B39 10/40**；矩阵 r1045/批 974；`miscompile_probes` 990→**991/991**；tests 2916→**2917**；clean 0/10；不称 clean；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）。
 
 ## P-1341（B39-R9，GAP-25/GL-11j 批 973：Σ τ(φ(n))（n≤N） 4 O 级 4 O 级；B39 9/40）

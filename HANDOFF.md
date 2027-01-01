@@ -10,6 +10,7 @@
 ## 当前阶段
 - **停点/续点**：B39 10/40（R10 批 974 Σ τ(τ(n))（n≤N） 4 O 级）；HEAD 本 R10 提交。
 - 最新：R10 → `b39-r10-tau-of-tau-sums-opt-levels-2026-12-31.md`；`miscompile_probes` 991/991；tests 2917；探针 730 目录/6570 `.man`；矩阵 r1045/批 974；evidence 131/2921/6/2915/2917。
+- **checkpoint**：B39 R10 全量 `miscompile_probes` 991 passed / 0 failed（2010.83s）；B39 10/40。
 - **未做**：B39 R11–R40；B40 R1–R40（自动续）；全量门（锁旧）。
 - **上一批**：B38 40/40 已收口（终稿 `docs/l9.5/b38-final-2026-12-31.md`）。
 - **锁**：`ai-write.lock` 旧（D407 不回收）→ 全量门未跑；B39 clean 0/10。

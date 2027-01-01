@@ -4,7 +4,7 @@
   "tests": 2917,
   "commit": "B39-R10（GL-11j 批 974 Σ τ(τ(n))（n≤N） 4 O；miscompile 991/991；tests 2917；B39 10/40；见 git log）",
   "miscompile_probes": 991,
-  "state": "▶ B39 10/40（R10 Σ τ(τ(n))（n≤N））；tests 2917；miscompile 991/991；探针 730/6570；clean 0/10；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B39 10/40（R10 Σ τ(τ(n))（n≤N））；tests 2917；miscompile 991/991；探针 730/6570；clean 0/10；R10 全量 checkpoint 991/991；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "evidence_counts": "B39-R10 aligned; totals 131/2921/6/2915/2917 (131 bins); snapshot docs/l9.5/evidence-counts.json",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
@@ -121,7 +121,7 @@
   },
   "cost_approval_rule": "任何可能计费动作先报用户并获明确同意（D367）；当前无付费",
   "b39": {
-    "state": "ACTIVE 10/40 by b29-takeover; R10 b974 sum of tau(tau(n)); tests 2917; miscompile 991/991; probes 730 dirs/6570; matrix r1045",
+    "state": "ACTIVE 10/40 by b29-takeover; R10 b974 sum of tau(tau(n)); tests 2917; miscompile 991/991; probes 730 dirs/6570; matrix r1045; R10 full checkpoint 991/991",
     "rounds_done": 10,
     "rounds_total": 40,
     "owner": "b29-takeover"
