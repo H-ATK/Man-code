@@ -1,6 +1,6 @@
 # GL-04e 包可见性（`#[internal]` 跨包强制）设计 / 切片计划（2027-01-01）
 
-> 状态：**S1–S2 已落**（S1 最小包模型 `f11d5df8c`；S2 跨包 `E-ITEM-INTERNAL` 强制 + trait/impl/方法 `#[internal]` 显式拒绝）；**S3（transitive/泛型/build 测试固化）与 S4（07/22 文档回填）未做**（用户 2027-01-01 要求本轮结束后暂停）。
+> 状态：**S1–S4 已落**（S1 最小包模型 `f11d5df8c`；S2 跨包 `E-ITEM-INTERNAL` 强制 + trait/impl/方法 `#[internal]` 显式拒绝；S3 测试固化 + 泛型 internal 诊断点名源码名 `3cedef04f`；S4 07/22 文档回填（见 §6））。
 > **不关 GAP-07 / GAP-05 / GL-04e / Gate-L，不称 clean；不把未做项写成已实现。**
 
 ## 1. 背景与有界盘点（2027-01-01，源码/实测）
@@ -57,8 +57,8 @@
 |---|---|---|---|
 | S1 | 最小包模型：`pkg::resolve_package_dirs` + 包感知 `load_libraries`（依赖包 `.mans` 加载、file→pkg 标记、坏 manifest/环报错）+ `PackageCtx` + `resolve_with_packages` 入口透传（尚无 `E-ITEM-INTERNAL`） | 无 manifest 旧行为回归；有 manifest 无依赖；带依赖加载公开项 | ✅ 已落（2027-01-01；`package_visibility` 2 tests + 定向回归 pkg/manifest/build/mans/bom/mans_lib/cli new/visibility 全过） |
 | S2 | resolver：记录 internal（fn/const/static/struct/enum）；各引用点 + `use` + 长度/位宽常量跨包 `E-ITEM-INTERNAL`；trait/impl/method 上 `#[internal]` 显式 `E-ATTR-UNSUPPORTED` | 同包正例（入口包 `.mans`、依赖包自身）；跨包 fn/const/static/struct/enum/use 负例 | ✅ 已落（2027-01-01；`package_visibility` 6 tests + `l-hir visibility` 13 tests；定向回归 checks 406/method_receiver 23/generics 8/const_static 4/mans_lib 9 全过） |
-| S3 | 测试固化 + 回归：transitive 依赖、泛型 internal 负例、公开 API 运行期正例、`lanc build` 正负、无 manifest 回归 | 见下；证据在测试文件头注释 | ⬜（未做；暂停） |
-| S4 | 文档回填：07 §3.1.2/§3.2.1/§3.2.2/§3.4.4、22 GAP-07/GAP-05 现状、计划更新（**不关 GAP/Gate**） | 文档一致性 | ⬜（未做；暂停） |
+| S3 | 测试固化 + 回归：transitive 依赖、泛型 internal 负例、公开 API 运行期正例、`lanc build` 正负、无 manifest 回归 | 见下；证据在测试文件头注释 | ✅ 已落（2027-01-01；`3cedef04f`；`package_visibility` 6→**14 tests**；泛型 internal 诊断点源码名；定向回归 l-hir visibility 13/generics 8/const_generics 3/mans_lib 4 全过；fmt 0） |
+| S4 | 文档回填：07 §3.1.2/§3.2.1/§3.2.2/§3.4.4、22 GAP-07/GAP-05 现状、计划更新（**不关 GAP/Gate**） | 文档一致性 | ✅ 已落（2027-01-01；见 §6） |
 
 ### 4.1 计划测试清单（`crates/lanc/tests/package_visibility.rs`）
 
@@ -81,3 +81,17 @@
 - 包错误与既有 `E-PKG-*` 码复用（不新增诊断码）；`E-ITEM-INTERNAL` 已在 `codes` 注册（码表/诊断数不变）。
 - 不改 `emit.rs`/codegen/MIR/borrow；不改 `dap.rs`、`std/**`、`docs/manual/**`、`ty.rs`（fixer ISS-07 复核中）。
 - **不称 clean、不关 GL/Gate/IR、不关 GAP-07/GAP-05**；不跑全量门/探针/性能/CI 等待。
+
+## 6. S3/S4 落点（2027-01-01）
+
+- **S3（`3cedef04f`）**：`crates/lanc/tests/package_visibility.rs` 6→14 tests：
+  - `transitive_dependencies_load_and_run`（`app → liba → libb`；app 直接调 libb 公开 API + liba 公开函数调 libb 公开函数，运行期正确）；
+  - `transitive_internal_used_from_app_is_rejected`（app 用孙依赖 libb 的 `#[internal]` → `E-ITEM-INTERNAL`，属包 libb/引用包 app）；
+  - `transitive_internal_used_from_intermediate_package_is_rejected`（liba 用 libb internal → `E-ITEM-INTERNAL`，引用包 liba，span 在 `liba.mans`）；
+  - `generic_internal_items_are_usable_within_package` / `generic_internal_items_are_rejected_cross_package`（`#[internal] fn liba_gen<T>` / `#[internal] struct LibAGen<T>`：同包可用；跨包 `liba_gen::<i64>` / `LibAGen::<i64>` → `E-ITEM-INTERNAL`）；
+  - `lanc_build_enforces_package_visibility`（公开 API → `lanc build` 成功、`target/app*` 运行 exit 0；改用 internal → `lanc build` exit 1 + `E-ITEM-INTERNAL`）；
+  - `no_manifest_legacy_mans_internal_is_still_usable`（无 manifest 旧 `.mans` 拼接：`#[internal]` 同包可用、不误报）；
+  - `public_api_with_internal_helpers_is_usable_via_use`（`use liba::liba_pub` 正例 + 公开函数内部用本包 internal helper/const，运行期正确）。
+  - **代码修正**：`crates/l-hir/src/resolve.rs::check_internal` 对单态化实例名（`liba_gen$i64` / `LibAGen$i64`）按 `$` 前源码项名回查 `#[internal]` 记录，诊断点源码名（不再把 mangling 暴露给用户）。此前泛型跨包负例能报 `E-ITEM-INTERNAL`，但文案显示 `liba_gen$i64`——S3 发现并修。
+- **S4**：`设计文档/07` §3.1.2（包感知 `load_libraries` 表项）、§3.2.1（`#[internal]` 现状）、§3.2.2（v1 规则/强制范围/边界）、§3.4.4（跨包编译/跨包可见性现状）；`设计文档/22` GAP-05/GAP-07 现状补 GL-04e v1（**仍 OPEN，不关闭**）。
+- 不称 clean、不关 GL/Gate/IR/GAP；无新 IR/P0；未跑全量门/探针/性能。
