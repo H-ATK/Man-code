@@ -1418,6 +1418,23 @@ fn eval_const_call(
 ) -> Result<GlobalInit, (l_frontend::Span, String)> {
     let id = match callee {
         HirCallee::Fn(id) => *id,
+        // 2027-01-01 GL-11a：`const fn` 内**经函数指针调用**——callee 为 `fn(..) -> R` 表达式（参数/局部/常量/
+        // 调用返回的函数指针）；常量求值其值（`GlobalInit::FnPtr`）后复用直接调用路径（目标仍须是 `const fn`）。
+        HirCallee::Indirect { callee: ce } => {
+            let cty = ce
+                .ty
+                .ok_or_else(|| (expr.span, "函数调用不是常量（函数指针缺类型）".to_string()))?;
+            let cv = eval_const_expr(ce, cty, types, consts, fns, ctx)?;
+            match cv {
+                GlobalInit::FnPtr { fn_id } => l_hir::FnId(fn_id),
+                _ => {
+                    return Err((
+                        expr.span,
+                        "函数调用不是常量（函数指针值未知，无法解析目标）".to_string(),
+                    ))
+                }
+            }
+        }
         _ => return Err((expr.span, "函数调用不是常量".to_string())),
     };
     let Some(f) = fns.get(id.0 as usize) else {
@@ -3930,6 +3947,17 @@ impl<'a> FnBuilder<'a> {
             }
             // B2-R22：聚合里的 `&str` 字段/元素（`const T: [&str;2]`、`const M: M = M("hi",1)`）。
             TyData::Ref { inner, .. } if matches!(self.types.data(inner), TyData::Str) => {
+                let rv = self.const_value_rvalue(ty, init)?;
+                let tmp = self.new_live_temp(ty);
+                self.emit(Statement::Assign {
+                    place: Place::local(tmp),
+                    value: rv,
+                });
+                Some(Operand::Copy(Place::local(tmp)))
+            }
+            // 2027-01-01 GL-11a：常量聚合里的函数指针元素/字段（`const FNS: [fn(..);2] = [inc, dec]`、
+            // `const H: Holder = Holder(dec, 3i64)`）——`FnPtr` → `Rvalue::FnAddr` 临时，供运行期读取/间接调用。
+            TyData::Fn { .. } => {
                 let rv = self.const_value_rvalue(ty, init)?;
                 let tmp = self.new_live_temp(ty);
                 self.emit(Statement::Assign {

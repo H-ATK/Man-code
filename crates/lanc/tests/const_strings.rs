@@ -32,8 +32,11 @@
 //! `const fn pick(f: fn(..) -> .., g: fn(..) -> .., which) fn(..) -> .. { return f }` 与 `pick(inc, dec, 1)`、
 //! `const fn` 内 `let f: fn(..) = inc`；`const` 指针别名链任意深度（`const R: *const T = Q; Q = P; P = N`）作
 //! static/数组/读；`eval_static_init` 沿 `Const` 链（环/≥64 层报错）；`eval_const_expr` 加 `FnRef` 常量值。
-//! **边界**：环（`A = B; B = A`）→ `E-UNSUPPORTED`（「`const` 之间存在循环引用」）；`const fn` 内**经函数指针调用**
-//! （`f(1)`）仍 `E-UNSUPPORTED`（函数调用不是常量）；函数名作非函数指针类型常量值 → 错误；枚举载荷内指针/函数指针仍拒。
+//! **边界**：环（`A = B; B = A`）→ `E-UNSUPPORTED`（「`const` 之间存在循环引用」）；函数名作非函数指针类型常量值 → 错误；
+//! 枚举载荷内指针/函数指针仍拒。**2027-01-01**：`const fn` 经函数指针调用已支持（参数/局部/常量/调用返回/数组元素/
+//! 结构体字段的 `fn(..)` 值 → `eval_const_call` 的 `Indirect` 求值 `FnPtr` 后复用直接调用；目标仍须 `const fn`，
+//! 非 const 目标 → `E-UNSUPPORTED`「不是 `const fn`」）；含函数指针的常量聚合（`const FNS: [fn(..); 2]`、含 fn 字段结构体）
+//! 运行期可读（`const_field_operand` Fn 臂 → `FnAddr` 临时）；`const_fn_indirect_function_pointer_calls` 测试。
 //!
 //! B2-R27（2026-12-20/21，GL-11a/GAP-28）：**`const` 指针常量**——`const P: *const T = N`（整取 static 地址）/
 //! `= &(*B)[i]` / `= &(*X).a` / `= &(*M)[1][0]` / `= &(*N)`（静态内常量偏移，const 初值同样放行 `&T → *const T`）；
@@ -993,7 +996,8 @@ fn main() i64 {{
 
 /// B2-R28 续（边界/负例）：函数签名/初值类型不符 → `E-TYPE-MISMATCH`；**B3-R12 起 `H=G` 别名链支持**（见
 /// `const_fn_pointer_alias_chains_and_const_fn_values`），这里改为**环**（`A=B; B=A` → `E-UNSUPPORTED`）与
-/// `const fn` 内**经函数指针调用**（`f(1)` → `E-UNSUPPORTED`，函数调用不是常量）；
+/// `const fn` 内**经函数指针调用非 const 目标**（`cf(inc)`，`inc` 非 `const fn` → `E-UNSUPPORTED`「不是 `const fn`」；
+/// 2027-01-01 起指向 const fn 的间接调用已支持，见 `const_fn_indirect_function_pointer_calls`）；
 /// `*mut` 零指针常量读取 → `E-UNSUPPORTED`（仅 `*const`）；`const Z: *const T = 0i64` → `E-TYPE-MISMATCH`。
 #[test]
 fn const_fn_pointer_and_null_boundaries() {
@@ -1464,6 +1468,104 @@ fn main() i64 {{
     assert!(
         ir.contains("ptr @l.dec"),
         "`pick(0i64)`/`(*T)[1]` 应出现 `@l.dec`：\n{ir}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// 2027-01-01 GL-11a：`const fn` 经函数指针调用（参数/局部/别名/调用返回/数组元素/结构体字段）+ 常量聚合内函数指针
+/// 运行期读取（`const FNS: [fn(..); 2]`、`const H: Holder`）并间接调用。
+#[test]
+fn const_fn_indirect_function_pointer_calls() {
+    prepare("cind");
+    let home = target_home("cind");
+    // A) 参数 / 局部 / 别名 / 调用返回函数指针再间接调用。
+    let a = format!(
+        "{HDR}{}",
+        r#"const fn inc(x: i64) i64 { return x + 1i64 }
+const fn dec(x: i64) i64 { return x - 1i64 }
+const fn cf(f: fn(i64) -> i64, x: i64) i64 { return f(x) }
+const fn cf_local() i64 {
+    let f: fn(i64) -> i64 = inc
+    return f(7i64)
+}
+const fn cf_alias(f: fn(i64) -> i64) i64 {
+    let g = f
+    return g(5i64)
+}
+const fn pick(x: i64) fn(i64) -> i64 {
+    if x > 0i64 { return inc }
+    return dec
+}
+const fn call_pick() i64 {
+    let f = pick(1i64)
+    return f(5i64)
+}
+const G: fn(i64) -> i64 = inc
+const A: i64 = cf(inc, 41i64)
+const B: i64 = cf(dec, 10i64)
+const C: i64 = cf_local()
+const D: i64 = cf_alias(G)
+const E: i64 = call_pick()
+fn main() i64 {
+    if A != 42i64 { return 1i64 }
+    if B != 9i64 { return 2i64 }
+    if C != 8i64 { return 3i64 }
+    if D != 6i64 { return 4i64 }
+    if E != 6i64 { return 5i64 }
+    return 0i64
+}
+"#
+    );
+    let src = source("cind", "const_indirect_a.man", &a);
+    let (c, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        c,
+        Some(0),
+        "const fn 间接调用 A 应返回 0：stdout={out} stderr={err}"
+    );
+
+    // B) 常量函数指针数组元素 / 结构体字段间接调用 + 运行期读取常量聚合并间接调用。
+    let b = format!(
+        "{HDR}{}",
+        r#"const fn inc(x: i64) i64 { return x + 1i64 }
+const fn dec(x: i64) i64 { return x - 1i64 }
+const FNS: [fn(i64) -> i64; 2] = [inc, dec]
+const fn cf_arr(i: i64, x: i64) i64 {
+    let f: fn(i64) -> i64 = FNS[i]
+    return f(x)
+}
+struct Holder {
+    f: fn(i64) -> i64,
+    k: i64,
+}
+const H: Holder = Holder(dec, 3i64)
+const fn cf_field(x: i64) i64 {
+    let g = H.f
+    return g(x)
+}
+const FA: i64 = cf_arr(1i64, 10i64)
+const FH: i64 = cf_field(10i64)
+fn main() i64 {
+    if FA != 9i64 { return 1i64 }
+    if FH != 9i64 { return 2i64 }
+    let f: fn(i64) -> i64 = FNS[0]
+    if f(41i64) != 42i64 { return 3i64 }
+    let h: fn(i64) -> i64 = FNS[1]
+    if h(10i64) != 9i64 { return 4i64 }
+    let s: Holder = H
+    let k: fn(i64) -> i64 = s.f
+    if k(10i64) != 9i64 { return 5i64 }
+    if s.k != 3i64 { return 6i64 }
+    return 0i64
+}
+"#
+    );
+    let src = source("cind", "const_indirect_b.man", &b);
+    let (c, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        c,
+        Some(0),
+        "const fn 间接调用 B 应返回 0：stdout={out} stderr={err}"
     );
     let _ = std::fs::remove_dir_all(&home);
 }
