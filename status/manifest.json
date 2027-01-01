@@ -109,13 +109,15 @@
     "date": "2027-01-01",
     "backup": "C:\\Users\\20823\\Desktop\\Man大文件\\token-slim-2027-01-01\\",
     "archive": "docs/l9.5/archive/token-slim-2027-01-01/",
-    "main_7_files": "10,214,506 -> 399,418 B (-96.1%)",
+    "main_7_files": "10,214,506 -> 399,049 B (-96.1%; final after B38 close)",
     "main_active_docs": "12,743KB -> 2,614KB (-79.5%)",
     "editor": "1,599,142 -> 1,116,378 B (-30.2%)",
     "pure_private": "681,637 -> 493,716 B (-27.6%)",
     "ui_driver_7_repos": "311,787 -> 218,210 B (-30.0%)",
     "language_22_chapters": "1,684,103 -> 1,146,700 B (-31.9%)",
-    "note": "history preserved in archive/backup/19/git; no evidence deleted; no spec/Gate change; see docs/l9.5/token-slim-2027-01-01.md"
+    "note": "history preserved in archive/backup/19/git; no evidence deleted; no spec/Gate change; see docs/l9.5/token-slim-2027-01-01.md",
+    "entry_final": "AGENTS 12,448 B; HANDOFF 3,822 B; manifest 7,512 B",
+    "b38_close_head": "979b78e3b"
   },
   "cost_approval_rule": "任何可能计费动作先报用户并获明确同意（D367）；当前无付费"
 }
