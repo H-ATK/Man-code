@@ -2347,9 +2347,71 @@ fn eval_const_assert(
     }
 }
 
+/// 2027-01-02 GL-11a：常量值相等比较——标量（整数/bool/char/浮点）、`&str`、标量元素固定数组；
+/// 零初始化按类型还原后比较；不支持的形状返回 `None`（调用方显式报不支持的常量类型）。
+fn const_assert_values_equal(
+    types: &TypeTable,
+    ty: TyId,
+    a: &GlobalInit,
+    b: &GlobalInit,
+) -> Option<bool> {
+    let a_zero = matches!(a, GlobalInit::Zero);
+    let b_zero = matches!(b, GlobalInit::Zero);
+    let za = if a_zero {
+        Some(const_zero_value(types, ty))
+    } else {
+        None
+    };
+    let zb = if b_zero {
+        Some(const_zero_value(types, ty))
+    } else {
+        None
+    };
+    let a = za.as_ref().unwrap_or(a);
+    let b = zb.as_ref().unwrap_or(b);
+    match (types.data(ty), a, b) {
+        (TyData::Int { bits, .. }, GlobalInit::Int(x), GlobalInit::Int(y)) => {
+            let mask = const_int_mask(*bits);
+            Some((x & mask) == (y & mask))
+        }
+        (TyData::Bool, GlobalInit::Bool(x), GlobalInit::Bool(y)) => Some(x == y),
+        (TyData::Char, GlobalInit::Char(x), GlobalInit::Char(y)) => Some(x == y),
+        (TyData::Float { .. }, GlobalInit::Float(x), GlobalInit::Float(y)) => Some(x == y),
+        (TyData::Str, GlobalInit::Str(x), GlobalInit::Str(y)) => Some(x == y),
+        (TyData::Ref { inner, .. }, GlobalInit::Str(x), GlobalInit::Str(y))
+            if matches!(types.data(*inner), TyData::Str) =>
+        {
+            Some(x == y)
+        }
+        (TyData::Array { elem, len }, _, _) => {
+            let expand = |v: &GlobalInit| -> Option<Vec<GlobalInit>> {
+                match v {
+                    GlobalInit::Aggregate(xs) => Some(xs.clone()),
+                    GlobalInit::Zero => Some(vec![const_zero_value(types, *elem); *len as usize]),
+                    _ => None,
+                }
+            };
+            let xs = expand(a)?;
+            let ys = expand(b)?;
+            if xs.len() != *len as usize || ys.len() != xs.len() {
+                return None;
+            }
+            let mut equal = true;
+            for (x, y) in xs.iter().zip(ys.iter()) {
+                if !const_assert_values_equal(types, *elem, x, y)? {
+                    equal = false;
+                    break;
+                }
+            }
+            Some(equal)
+        }
+        _ => None,
+    }
+}
+
 /// 2027-01-02 GL-11a：编译期 `assert_eq`/`assert_ne`（`ne=false` 为 eq）——支持标量
-/// （整数/bool/char/浮点）与 `&str` 的常量比较；仅失败时求值可选消息（与运行期同语义）；
-/// 数组/切片/Vec/String 值的常量比较未做（显式报错，不静默）。
+/// （整数/bool/char/浮点）、`&str` 与标量元素固定数组的常量比较；仅失败时求值可选消息
+/// （与运行期同语义）；切片/Vec/String 值的常量比较未做（显式报错，不静默）。
 fn eval_const_assert_cmp(
     args: &[HirExpr],
     span: l_frontend::Span,
@@ -2376,43 +2438,36 @@ fn eval_const_assert_cmp(
     let Some(ty) = args[0].ty else {
         return Err((args[0].span, "编译期比较参数缺少类型".to_string()));
     };
+    let scalar_elem = |elem: TyId| {
+        types.is_integer(elem) || matches!(types.data(elem), TyData::Bool | TyData::Char)
+    };
     let supported = matches!(
         types.data(ty),
         TyData::Int { .. } | TyData::Bool | TyData::Char | TyData::Float { .. } | TyData::Str
     ) || matches!(
         types.data(ty),
         TyData::Ref { inner, .. } if matches!(types.data(*inner), TyData::Str)
+    ) || matches!(
+        types.data(ty),
+        TyData::Array { elem, .. } if scalar_elem(*elem)
     );
     if !supported {
         return Err((
             args[0].span,
             format!(
-                "编译期 `{op}` 暂不支持该类型（仅标量整数/bool/char/浮点与 `&str`）；数组/切片/Vec/String 常量比较未做"
+                "编译期 `{op}` 暂不支持该类型（仅标量整数/bool/char/浮点、`&str` 与标量元素固定数组）；切片/Vec/String 常量比较未做"
             ),
         ));
     }
     let a = eval_const_expr(&args[0], ty, types, consts, fns, ctx)?;
     let b = eval_const_expr(&args[1], ty, types, consts, fns, ctx)?;
-    let eq = match (types.data(ty), &a, &b) {
-        (TyData::Int { bits, .. }, GlobalInit::Int(x), GlobalInit::Int(y)) => {
-            let mask = const_int_mask(*bits);
-            (x & mask) == (y & mask)
-        }
-        (TyData::Bool, GlobalInit::Bool(x), GlobalInit::Bool(y)) => x == y,
-        (TyData::Char, GlobalInit::Char(x), GlobalInit::Char(y)) => x == y,
-        (TyData::Float { .. }, GlobalInit::Float(x), GlobalInit::Float(y)) => x == y,
-        (TyData::Str, GlobalInit::Str(x), GlobalInit::Str(y)) => x == y,
-        (TyData::Ref { inner, .. }, GlobalInit::Str(x), GlobalInit::Str(y))
-            if matches!(types.data(*inner), TyData::Str) =>
-        {
-            x == y
-        }
-        _ => {
-            return Err((
-                args[0].span,
-                format!("编译期 `{op}` 的参数不是可比较的常量（支持整数/bool/char/浮点/&str）"),
-            ));
-        }
+    let Some(eq) = const_assert_values_equal(types, ty, &a, &b) else {
+        return Err((
+            args[0].span,
+            format!(
+                "编译期 `{op}` 的参数不是可比较的常量（支持整数/bool/char/浮点/&str/标量元素固定数组）"
+            ),
+        ));
     };
     let pass = if ne { !eq } else { eq };
     if pass {
