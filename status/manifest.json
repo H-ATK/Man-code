@@ -1,10 +1,10 @@
 {
-  "updated_at": "2027-01-01T14:35:46+08:00",
+  "updated_at": "2027-01-01T14:38:55+08:00",
   "stage": "D518（用户“直接开”）：D398 按推荐边界定案；启动外部试用准备（manual-writer B7）、独立预审（auditor）、运行态无遥测观察（verify-runtime）；core-2 位域 S3/S4 WIP；dap-debug 全局 DWARF DIE 6d2ac69a4；清单优先/无中期全量门/性能/探针；Gate-L NOT_PASSED；不称 clean。",
   "tests": 2917,
-  "commit": "latest manual B7 1dd94f18f；core-2 S3/S4 7919f8d69；dap 6d2ac69a4；D518 文档见 git log",
+  "commit": "latest code 38b2b6c75（DAP Globals）/2725a829d（位域 S6）；docs D520 见 git log",
   "miscompile_probes": 991,
-  "state": "▶ D519 语言设计未完不搞试用（B39 停于 R10/40）；core-2 位域 S5 `b06e31aaa` 已推（S6 文档回填）；ISS-07 P1 交 fixer 独立复核；dap-debug DAP Globals；manual-writer B8；auditor/verify-runtime 有界进行；B7 试用材料仅草稿；不称 clean",
+  "state": "▶ 清单优先并行（B39 停于 R10/40）；core-2 OQ-U-05 S2–S6 完成（bitfields 14/14；下一项 GL-04e）；dap-debug DAP Globals 38b2b6c75（DAP-only 已尽停等）；ISS-07 P1 交 fixer 复核；manual-writer B8；auditor/verify-runtime 运行中；D519 试用后置；不称 clean",
   "evidence_counts": "B39-R10 aligned; totals 131/2921/6/2915/2917 (131 bins); snapshot docs/l9.5/evidence-counts.json",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
@@ -197,13 +197,13 @@
     "gate_status": "Gate-L NOT_PASSED; 1.0 incomplete; no clean/OSI claim; D91 full gate/complete conformance/independent review restored at final verification only"
   },
   "team": {
-    "core-2": "running: OQ-U-05 bitfields S3/S4 (S1 516ed13f8, S2 d26385267 pushed)",
-    "dap-debug": "running: DAP Globals display slice (after emit-only 6d2ac69a4); ISS-05/06 OPEN",
-    "manual-writer": "running: B8 GL-05 bitfields S2-S4 doc sync (B7 trial kit draft only per D519)",
-    "auditor": "running: independent pre-audit (not external human audit); docs/l9.5/independent-preaudit-2027-01-01.md",
-    "verify-runtime": "running: bounded runtime network/no-telemetry observation; docs/l9.5/common-01-runtime-network-observation-2027-01-01.md",
+    "core-2": "running: GL-04e package visibility (after OQ-U-05 S2-S6 complete; bitfields 14/14)",
+    "dap-debug": "inactive: DAP-only exhausted (DAP Globals 38b2b6c75); waiting cross-domain assignments",
+    "manual-writer": "running: B8 GL-05 bitfields S2-S4 doc sync",
+    "auditor": "running: independent pre-audit",
+    "verify-runtime": "running: bounded runtime network observation",
     "std-host": "inactive: std runtime slices 1-4 complete (55/55); waits ISS-02 integration",
-    "fixer": "inactive: ISS-01/ISS-03 FIXED; on demand",
+    "fixer": "running: independent verification of ISS-20270101-07 P1",
     "b29-takeover": "inactive: retired",
     "lead": "running"
   },
@@ -227,7 +227,8 @@
     "ISS-20270101-03": "FIXED (3376fbaae; Lead verified panic_debug_loc 1/1)",
     "ISS-20270101-04": "OPEN (Once/SpinLock source-only BI WARN P2; Lead/GL-07 classification)",
     "ISS-20270101-05": "OPEN (GL-11e remaining CFI/cross-platform/bare-metal/panic payload)",
-    "ISS-20270101-06": "OPEN (GL-11e DWARF full variables: Box/HashMap/globals/print line; dap-debug emit-only slice in progress)"
+    "ISS-20270101-06": "OPEN (GL-11e DWARF full variables: Box/HashMap/globals/print line; dap-debug emit-only slice in progress)",
+    "ISS-20270101-07": "FIXED-待复核 (core-2 b06e31aaa fix; fixer independent review in progress; not counted done until verified)"
   },
   "common01": {
     "evidence": "docs/l9.5/common-01-evidence-2027-01-01.md (B6, commit 51ae12fad)",
@@ -255,5 +256,13 @@
     "decision": "external trial deferred until entire language design checklist (Gate-L) is fully written and user confirms; B7 trial kit + trial-feedback.yml kept as draft only; no public posting/invites/external user evidence; COMMON-01-4 remains NOT MET; COMMON-01 not closed",
     "continuing": "manual-writer B8 GL-05 bitfields S2-S4 doc sync; auditor independent pre-audit and verify-runtime bounded runtime observation are NOT trial and continue; D518 D398 decision unchanged; D514 full-list-first validation unchanged"
   },
-  "trial_status": "DEFERRED_BY_D519 (until entire language design checklist complete + user confirmation); B7 material draft only; no public invitation"
+  "trial_status": "DEFERRED_BY_D519 (until entire language design checklist complete + user confirmation); B7 material draft only; no public invitation",
+  "d520": {
+    "date": "2027-01-01",
+    "oq_u_05": "S2-S6 complete d26385267/7919f8d69/b06e31aaa/2725a829d; Lead reran bitfields 14/14; volatile_field 2; GAP-28/GL-11a OPEN; known limits retained",
+    "dap_debug": "DAP Globals 38b2b6c75; DAP-only exhausted; parked; ISS-05/06 remaining cross-domain",
+    "iss_07": "P1 Volatile/Mmio struct field mislayout fixed by core-2 in ty.rs + volatile_field tests; fixer independent verification in progress",
+    "next_core": "GL-04e package visibility; then GL-04f/GL-08 etc.; OQ-U-08/09/GAP-03 remain later in 1.0 list",
+    "boundary": "no Gate/GL/IR closure; no clean; D514/D515 rules; no paid"
+  }
 }
