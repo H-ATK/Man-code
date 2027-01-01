@@ -14,6 +14,7 @@
 | B5-1 | `f2c86000f` | 教程 v0.3.5（§8.4.1 const 泛型 v1、§2.8/§6.1 位域 S1、§12B B10–B13 逐轮、GL-04b S6）+ 参考手册 03/09/12/13 + 15 §15.8 + `-v035` 证据 + 参考证据；`show --stat` 仅 11 个本线文件 |
 | B5-2 | 本次提交（`git log -- docs/manual/README.md`） | 19 重生成 104 码 + §7 特性快照；README §2/§47；盘点/请求更新；`git commit --only --` 仅本线文件 |
 | B6 | 本次提交（`git log --oneline -- docs/l9.5/common-01-evidence-2027-01-01.md`） | COMMON-01 证据刷新/盘点（docs-only 只读）：`docs/l9.5/common-01-evidence-2027-01-01.md`；旧 2026-12-22 证据加指针；10 仓 LICENSE/README；源码/脚本/依赖扫描；`dist/out` SHA256 3/3；SBOM/离线/clean VM 既有证据；COMMON-01-4 ⬜；5 项未签核；**不关 COMMON-01** |
+| B7 | 本次提交（`git log --oneline -- docs/l9.5/common-01-external-trial-kit-2027-01-01.md .github/ISSUE_TEMPLATE/trial-feedback.yml`） | 外部试用准备（docs/.github）：`common-01-external-trial-kit-2027-01-01.md`（现状/边界、步骤、限制、反馈清单、隐私/无遥测、D398 口径）；`.github/ISSUE_TEMPLATE/trial-feedback.yml`（issue form）；**未外发/未邀请/未发布；COMMON-01-4 仍 ⬜；不关 COMMON-01** |
 
 **核心证据**：`gl-05-manual-inventory-2027-01-01.md`；`gl-05-manual-index-2027-01-01.json`（19：**21,156 chars，`md_sha256=aef1a94a…`，104 码，23 概念**；`-CheckOnly` PASS）；`gl-05-*-2027-01-01-v035.json`（manual-verify 34/34、tutorial-check **14/14**、fragments-check 0 failed [fences 130；complete-main 14；blocks 65；fragments 39]、fragments-verify 28/28）；`gl-05-reference-check-2027-01-01.json`（13 章/**17 `man` 块/17 passed**）；旧 `-v034` 证据保留。
 
@@ -29,6 +30,7 @@
 8. **教程后续版本/HTML 范围**：本批在 00 教程增量维护 §2.8/§6.1/§8.4.1/§8.4/§12/§12B/附录 D 并重建桌面 HTML；**参考手册 01–13 不在桌面 HTML 内**（HTML 生成器只读 00）。若 Lead 要求把参考手册并入 HTML/新增章节，请指示（本线不自行扩大 HTML 范围/不重写全文）。
 9. **完整清单覆盖口径**：`19` 由 18/03/源码/教程附录提取（BI 32 概念索引；源码 131 函数/33 类型；`Once`/`SpinLock` WARN；83 source-only 函数名不逐条列）+ **§7 特性快照（手工摘要、非源码枚举）**；若 Lead 需要“全量内建函数清单”，需另定单一源。
 10. **COMMON-01 证据刷新（B6）**：`common-01-evidence-2027-01-01.md`（只读盘点；5 项：1🟡/2🟡/3🟡/4⬜/5🟡；均未签核；COMMON-01 未关）。请求 Lead：①更新 Gate COMMON-01-1 措辞纳入 D505 Pure 例外（当前 10 仓 MITNC；Pure 恢复时计划 PolyForm NC；当前 LICENSE 不改；本线不改 Gate）；②发布前最终确认 LICENSE/SBOM/依赖；③最终验证阶段复跑复现/SBOM/SHA/安装/卸载/回滚/离线（Ubuntu strict air-gap、Debian 12、Windows 当前 bundle、arm64、D398）；④外部用户/市场证据与外部审计需用户安排（COMMON-01-4 不可当前完成）；⑤社区文件（CONTRIBUTING/SECURITY/模板）当前缺，是否/何时准备需 Lead 定范围。
+11. **外部试用准备（B7；D518）**：kit `common-01-external-trial-kit-2027-01-01.md` + issue form `.github/ISSUE_TEMPLATE/trial-feedback.yml` 已准备；**未对外发帖/邀请/发布二进制/tag/Release**；**COMMON-01-4 仍 ⬜，等真实试用者反馈**；请 Lead/用户决定何时/如何公开邀请、反馈处理与隐私渠道（当前无正式 SECURITY.md/私密渠道；issue 默认公开）；不虚构外部用户结果；不自动关 COMMON-01。
 
 ## 3. 本线发现并已修（文档写域内；不涉及代码/18/03/CI）
 
@@ -40,11 +42,13 @@
 - **`open-issues` 共享文件**：本线只追加 ISS-20270101-04（`Once`/`SpinLock` source-only BI WARN；P2/OPEN）；工作树同时含 std-host（ISS-02）/dap-debug（ISS-05）未提交编辑，故本线未整文件 `git add` 抢占提交；待相应线提交后核对（若对方提交包含本条目，以实际 commit 为准；若仍缺，再由本线或 Lead 补）。
 - **B5 文档增量**：教程 v0.3.5（const 泛型 v1、位域 S1、B10–B13 §12B、GL-04b S6、附录 D、§12）；参考 03/09/12/13；15 §15.8；19 重生成 104 码 + §7 特性快照；README §2/§47；HTML 315,055/`8514dc62…`@14:21:56（v0.3.5 未归档/未独立复核）。**未改源码/03/18/CI；未删证据；B5-1/B5-2 用 `--only` 路径限定提交并 `show --stat` 核对。**
 - **B6 COMMON-01 证据**：新增 `docs/l9.5/common-01-evidence-2027-01-01.md`（10 仓 LICENSE 10/10 `9d9ca130…`/MITNC；D505 Pure 例外当前不改；9 公开/Pure 私有/Man-App 未建；crates/std 无网络/遥测/账号/付费/广告代码；scripts 发布/验证工具联网已区分；dist/out SHA256 3/3 MATCH；SBOM C+1/离线 task-168/170 既有；COMMON-01-4 ⬜；5 项未签核）；旧 evidence 加指针；不改源码/许可/状态/Gate/CI；不关 COMMON-01；`git commit --only --` 仅本线文件。
+- **B7 外部试用准备**：`docs/l9.5/common-01-external-trial-kit-2027-01-01.md`（现状：Gate-L NOT_PASSED/1.0 未完成/无 Release/二进制；MITNC-1.0 非 OSI；Pure 暂搁置；试用轨道 A–D；已知限制；OQ-U-05 S1–S4 已落/GL-05 文档 S1 快照待同步；D398 已定案口径；隐私/无遥测只写源码级；反馈问题清单；COMMON-01-4 仍 ⬜）；`.github/ISSUE_TEMPLATE/trial-feedback.yml`（环境/commit、步骤、期望、实际、日志/证据、公开意愿、联系方式可选、脱敏/非生产/公开性确认）；**未对外发帖/邀请/发布；未填真实外部用户结果；未改许可/源码/CI；不关 COMMON-01**。
 
 ## 4. 未做/阻塞/边界（如实）
 
 - **未做**：独立“只读文档能写代码”试用/验收；clean VM/真机/arm64 教程实跑；教程 v0.3.5 归档/独立复核；B10–B13 重跑/verify/独立复核；B14+ 进教程；OQ-U-05 S2–S6（core-2；后续落地再同步）；GL-05 关闭/Gate 勾选；P0 GAP-03/07/25 收口；GL-04a/04c、GL-08、GL-11 实现；性能/全量门/完整 conformance/审计/发布（D514 后置）。
 - **B6 未做/待用户**：COMMON-01 签核/关闭；外部用户/市场证据；外部审计；发布前最终许可/SBOM/依赖确认；复现/SBOM/SHA/安装/回滚/离线复跑（Ubuntu strict air-gap/Debian 12/Windows 当前 bundle/arm64/D398）；运行态抓包/无遥测观察；P0 损失故障注入执行；社区文件（CONTRIBUTING/SECURITY/模板）取舍；Gate COMMON-01-1 措辞（Lead）。
+- **B7 未做/待用户**：实际对外邀请/发帖/发布（不做；用户/Lead 决定）；真实外部试用者反馈/结果（尚无；COMMON-01-4 仍 ⬜）；反馈处理与隐私/安全渠道（当前仅公开 issue；无 SECURITY.md/私密渠道）；外部审计；运行态无遥测观察（verify-runtime 内部有界任务；本线未做）；OQ-U-05 S2–S4 同步 GL-05 文档（core-2 已落 S3/S4；待 Lead 安排；B7 不改 GL-05）；发布/二进制/签名（不做）；COMMON-01 签核/关闭。
 - **参考手册是草稿 v0.1**：`man` 块 **17/17** 经宿主 `lanc --run` 通过，仅证明这些宿主示例当前可运行；`text` 块（规划/负例/QEMU/`lanc test`/片段）由既有证据/边界覆盖，不逐块运行；不是性能/全量/独立复核证据。
 - **不宣称**：GL-05 关闭、Gate-L 通过、1.0 完成、clean、已发布、`只读文档能写代码` 已独立验证、真机/干净 VM/arm64 已跑、GL-04b 收口、OQ-U-05 语义已实现、B10–B13 已重跑/已 clean、`Once`/`SpinLock` 已作为用户可用特性。
 - **后续建议**：D514 最终验证阶段统一全量门/独立复核/verify；本线可继续做 docs-only：教程 v0.3.5 归档记录（若 Lead 授权）、参考手册逐章 review 修订、OQ-U-05 S2–S6 落地后的文档同步、B14+ 逐批同步（若 Lead 定范围）。

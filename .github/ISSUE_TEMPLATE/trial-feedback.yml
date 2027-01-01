@@ -1,0 +1,128 @@
+name: "外部试用反馈 / External trial feedback"
+description: "Man 语言外部试用准备（D518）：报告文档/构建/示例/平台/隐私问题或建议。开发期；无 Release/二进制；不承诺生产可用。"
+title: "[外部试用] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## 先读边界（重要）
+        - 这是 **开发期外部试用反馈**：**Gate-L NOT_PASSED、1.0 未完成、无正式 Release/二进制/安装包；不承诺生产可用**；请不要用生产数据试用。
+        - 许可：**MITNC-1.0（source-available，非 OSI/FSF；排除 Anthropic/Claude）**；Pure 暂搁置、不在本次试用范围。详见 `docs/l9.5/common-01-external-trial-kit-2027-01-01.md`（试用包）与 `docs/l9.5/common-01-evidence-2027-01-01.md`。
+        - **隐私/脱敏**：**不要在 issue 里贴密钥、令牌、密码、个人敏感信息、未公开第三方资料或可被滥用的安全利用细节**；日志/路径请先去掉用户名/主机名/私人目录。**GitHub issue 默认公开**；“是否愿意公开”仅供维护者分类，不改变公开性；不愿公开的细节不要写在这里（只提交可公开摘要/最小复现）。
+        - 安全敏感问题：不要在公开 issue 贴利用细节；先只描述影响面摘要并请求维护者安排渠道（当前无正式 SECURITY.md/私密渠道保证）。
+        - 本反馈不会自动关闭 COMMON-01-4 或任何 Gate；**COMMON-01-4 仍 ⬜**；由维护者/Lead 依据真实反馈与验收判定。**不发布/不设工期/不承诺修复时限**。
+
+  - type: dropdown
+    id: trial_track
+    attributes:
+      label: "试用轨道"
+      description: "你主要在做什么？（可多选；不确定可选“其他/混合”）"
+      multiple: true
+      options:
+        - "文档审阅/试读（无需构建）"
+        - "从源码构建（如环境具备）"
+        - "试跑示例/工具（已有本地 lanc 构建）"
+        - "平台/D398 检查"
+        - "许可/隐私/边界审阅"
+        - "其他/混合"
+    validations:
+      required: true
+
+  - type: input
+    id: env
+    attributes:
+      label: "环境（OS/版本/架构/相关工具）"
+      description: "例如：Ubuntu 24.04 x86_64 / Fedora 43 / Rocky 10.3 / Rocky 9.9 / Debian 12 / Windows 11 clean VM / 仅文档审阅；以及 Rust、LLVM 23.1.7、ld.lld、clang、QEMU、PowerShell（相关时）。不在 D398 通过列表请标 ENV/未测。"
+      placeholder: "例：Ubuntu 24.04 x86_64；Rust 1.75；LLVM 23.1.7；无 QEMU"
+    validations:
+      required: true
+
+  - type: input
+    id: commit_version
+    attributes:
+      label: "仓库 commit / lanc 版本"
+      description: "源码试用请填 `git rev-parse HEAD`；有 `lanc` 请贴 `lanc --version` 三行；仅文档审阅请写“文档审阅 + 日期/commit（如知道）”。"
+      placeholder: "例：HEAD 7919f8d69；lanc 0.1.0 (commit ...) / LLVM 23.1.7 / host ..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: "复现步骤 / 你做了什么"
+      description: "按顺序写命令/操作/章节；尽量可直接重放。文档问题请给文件/章节/行号与原句；示例问题请给文件名 + 命令。不要省略失败步骤。"
+      placeholder: "1. ...\n2. ...\n3. ...\n（如为文档审阅：文档路径 + 章节/行号 + 原句）"
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: "期望结果"
+      description: "你期望发生什么？引用教程/参考手册/示例头注释/examples.json 的预期，或说明按说明应可完成什么。"
+      placeholder: "例：按教程 §1.2 应输出 Hello, Man! No.1 且 exit 0"
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: "实际结果"
+      description: "实际输出/错误码/诊断/行为；与期望的差异；是否可重复（一次/稳定）；尝试过的绕过及结果。"
+      placeholder: "例：exit 1；error[E-...]：...；重复 3 次均相同"
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs_evidence
+    attributes:
+      label: "日志 / 证据（请先脱敏）"
+      description: "关键 stdout/stderr（首错/最后 30 行）、exit code、截图（可选）、`--diag-format json` 输出片段。请去掉用户名/主机名/私人目录/令牌/密钥/第三方隐私；不必贴大文件。"
+      placeholder: "```text\n...（脱敏后）...\n```\n"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: public_consent
+    attributes:
+      label: "是否愿意公开"
+      description: "GitHub issue 默认公开；此项仅用于维护者分类，不改变公开性。不愿公开的细节不要写进本 issue。"
+      options:
+        - "愿意公开（已脱敏）"
+        - "仅愿公开脱敏摘要（本 issue 已按此填写）"
+        - "暂不愿公开（仅提交最小可公开信息）"
+        - "不确定（请维护者先看脱敏摘要）"
+    validations:
+      required: true
+
+  - type: input
+    id: contact
+    attributes:
+      label: "联系方式（可选）"
+      description: "如愿意后续澄清可留邮箱/其他；可不填。请勿填无关个人数据/密钥。"
+      placeholder: "可选；不填也可以"
+    validations:
+      required: false
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: "其他 / 优先建议（可选）"
+      description: "你希望优先修/补什么；是否愿意参与后续试用轮次；对许可/隐私/文档/平台的补充。"
+      placeholder: "可选"
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: "确认（必勾）"
+      options:
+        - label: "我已阅读试用包与当前边界：Gate-L NOT_PASSED、1.0 未完成、无 Release/二进制、不承诺生产可用；这不是生产使用/发布声明。"
+          required: true
+        - label: "我确认本反馈不含密钥、令牌、密码、个人敏感信息、未公开第三方资料或可被滥用的安全利用细节（已脱敏）。"
+          required: true
+        - label: "我理解 GitHub issue 默认公开；“是否愿意公开”不改变公开性；敏感细节不会写在这里。"
+          required: true
+        - label: "我理解 COMMON-01-4/外部使用结论需要真实外部反馈并由维护者/Lead 判定；单条反馈不自动关闭它，也不构成付费/合同/SLA。"
+          required: true
