@@ -32,6 +32,11 @@
 
 ## 最近条目（保留最近 5 条与最新 P 锚点；更早见 archive）
 
+## P-1335（B39-R3，GAP-25/GL-11j 批 967：Σ floor(sqrt(n))²（n≤N） 4 O 级 4 O 级；B39 3/40）
+- 报告 `b39-r3-floor-square-root-squared-sums-opt-levels-2026-12-31.md`；探针 `b39r3/`；新 `miscompile_probes::b39_r3_floor_square_root_squared_sums_opt_levels`；T1→41；T2→166；T3→47；T4→83；T5→185；T6→245；T7→89；T8→66；T9→141。
+- 可用：Σ floor(sqrt(n))²（n≤N）：N=10→41、N=20→166、N=50→47、N=100→83、N=200→185、N=500→245、N=1000→89、N=2000→66、N=5000→141 可用。
+- **B39 进度**：**B39 3/40**；矩阵 r1038/批 967；`miscompile_probes` 983→**984/984**；tests 2909→**2910**；clean 0/3；不称 clean；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）。
+
 ## P-1334（B39-R2，GAP-25/GL-11j 批 966：Σ 首位×末位数字之和（≤N） 4 O 级 4 O 级；B39 2/40）
 - 报告 `b39-r2-leading-times-last-digit-sums-opt-levels-2026-12-31.md`；探针 `b39r2/`；新 `miscompile_probes::b39_r2_leading_times_last_digit_sums_opt_levels`；T1→29；T2→74；T3→223；T4→6；T5→200；T6→154；T7→32；T8→180；T9→232。
 - 可用：Σ 首位×末位数字之和（≤N）：N=10→29、N=20→74、N=50→223、N=100→6、N=200→200、N=500→154、N=1000→32、N=2000→180、N=5000→232 可用。
