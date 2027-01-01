@@ -32,6 +32,11 @@
 
 ## 最近条目（保留最近 5 条与最新 P 锚点；更早见 archive）
 
+## P-1339（B39-R7，GAP-25/GL-11j 批 971：Σ gcd(n, N)（n≤N） 4 O 级 4 O 级；B39 7/40）
+- 报告 `b39-r7-gcd-with-n-sums-opt-levels-2026-12-31.md`；探针 `b39r7/`；新 `miscompile_probes::b39_r7_gcd_with_n_sums_opt_levels`；T1→27；T2→72；T3→195；T4→8；T5→20；T6→72；T7→52；T8→176；T9→20。
+- 可用：Σ gcd(n, N)（n≤N）：N=10→27、N=20→72、N=50→195、N=100→8、N=200→20、N=500→72、N=1000→52、N=2000→176、N=5000→20 可用。
+- **B39 进度**：**B39 7/40**；矩阵 r1042/批 971；`miscompile_probes` 987→**988/988**；tests 2913→**2914**；clean 0/7；不称 clean；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）。
+
 ## P-1338（B39-R6，GAP-25/GL-11j 批 970：Σ 二进制位数·十进制位数（n≤N） 4 O 级 4 O 级；B39 6/40）
 - 报告 `b39-r6-binary-times-decimal-length-sums-opt-levels-2026-12-31.md`；探针 `b39r6/`；新 `miscompile_probes::b39_r6_binary_times_decimal_length_sums_opt_levels`；T1→33；T2→123；T3→205；T4→118；T5→133；T6→132；T7→5；T8→137；T9→113。
 - 可用：Σ 二进制位数·十进制位数（n≤N）：N=10→33、N=20→123、N=50→205、N=100→118、N=200→133、N=500→132、N=1000→5、N=2000→137、N=5000→113 可用。
@@ -96,17 +101,6 @@
 - **门**：锁旧未回收 → 全量门未跑；B38 clean 0/38（B28 clean 0/40）；不称 clean。
 - **B38 进度**：**B38 38/40**（b29-takeover 接管唯一 core writer，D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b38r38/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b38-r38-mod-100-power-3-sums-opt-levels-2026-12-31.md`、B38 台账 R38、P-1330、21 §1566。
-
-## P-1329（B38-R37，GAP-25/GL-11j 批 961：Σ (n^2 mod 100)（n≤N） 4 O 级；B38 37/40）
-- **报告** `docs/l9.5/b38-r37-mod-100-power-2-sums-opt-levels-2026-12-31.md`；探针 `docs/l9.5/p36-rust-diff-probes/b38r37/`（9 `.man` + README）；新 `miscompile_probes::b38_r37_mod_100_power_2_sums_opt_levels`。
-- **实测（9 形×4 O 级；逐次 stderr 空）**：T1→29；T2→2；T3→233；T4→210；T5→164；T6→26；T7→52；T8→104；T9→4。
-- **可用**：Σ (n^2 mod 100)（n≤N）：N=10→29、N=20→2、N=50→233、N=100→210、N=200→164、N=500→26、N=1000→52、N=2000→104、N=5000→4 可用。
-- **注意**：仅列值域内（i64 内）；未测更大输入；输入写死；exit code 低 8 位。
-- **矩阵**：JSON `summary.r1032` + MD `批 961`；行数 129 不变；`miscompile_probes` 977→**978/978**；tests 2903→**2904**；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
-- **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
-- **门**：锁旧未回收 → 全量门未跑；B38 clean 0/37（B28 clean 0/40）；不称 clean。
-- **B38 进度**：**B38 37/40**（b29-takeover 接管唯一 core writer，D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；P-462 FIXED 限定（D434）；不发布/P0 不 waiver/L2；不预判 v57。
-- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b38r37/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b38-r37-mod-100-power-2-sums-opt-levels-2026-12-31.md`、B38 台账 R37、P-1329、21 §1565。
 
 ## 使用方式
 
