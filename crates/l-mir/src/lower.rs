@@ -1053,6 +1053,27 @@ fn const_path_update(
     let (first, rest) = path.split_first()?;
     match first {
         ConstPathSeg::Field(name) => {
+            // 2027-01-01 GL-11a：`const fn` 元组字段赋值 `t.0 = v` / `t.0 += v` / 嵌套 `t.0.1 = v`。
+            if let TyData::Tuple(item_tys) = types.data(root_ty) {
+                let idx: usize = name.parse().ok()?;
+                let field_ty = *item_tys.get(idx)?;
+                let len = item_tys.len();
+                let mut items: Vec<GlobalInit> = match cur {
+                    GlobalInit::Zero => item_tys
+                        .iter()
+                        .map(|t| const_zero_value(types, *t))
+                        .collect(),
+                    GlobalInit::Aggregate(items) if items.len() == len => items.clone(),
+                    _ => return None,
+                };
+                if rest.is_empty() {
+                    items[idx] = value;
+                } else {
+                    let child = items[idx].clone();
+                    items[idx] = const_path_update(types, field_ty, &child, rest, value)?;
+                }
+                return Some(GlobalInit::Aggregate(items));
+            }
             let TyData::Struct(id) = *types.data(root_ty) else {
                 return None;
             };

@@ -189,6 +189,49 @@ fn main() i64 {
     );
 }
 
+/// `const fn` 内元组字段赋值：`t.0 = v`、复合赋值 `+=`/`-=`、嵌套字段 `t.0.1 = v`、从零元组写起。
+#[test]
+fn const_fn_tuple_field_assignment_and_compound() {
+    let body = r#"
+const fn bump(t: (i64, i64)) (i64, i64) {
+    let mut t2: (i64, i64) = t
+    t2.0 += 10i64
+    t2.1 -= 1i64
+    return t2
+}
+const fn nested(t: ((i64, i64), i64)) ((i64, i64), i64) {
+    let mut t2: ((i64, i64), i64) = t
+    t2.0.1 = 40i64
+    return t2
+}
+const fn make(n: i64) (i64, i64) {
+    let mut t: (i64, i64) = (0i64, 0i64)
+    t.0 = n
+    t.1 = n + 1i64
+    return t
+}
+const A: (i64, i64) = bump((5i64, 6i64))
+const B: ((i64, i64), i64) = nested(((1i64, 2i64), 3i64))
+const C: (i64, i64) = make(9i64)
+fn main() i64 {
+    print("a=@{A.0},@{A.1} b=@{B.0.0},@{B.0.1},@{B.1} c=@{C.0},@{C.1}\n")
+    return 0i64
+}
+"#;
+    let (c, out, err) = run_args("assign", body, &[]);
+    assert_eq!(c, Some(0), "const fn 元组字段赋值应成功：{out}{err}");
+    assert!(
+        out.contains("a=15,5 b=1,40,3 c=9,10"),
+        "const fn 元组字段赋值/复合/嵌套输出不对：{out:?}"
+    );
+    let (c2, out2, err2) = run_args("assign_o2", body, &["-O2"]);
+    assert_eq!(c2, Some(0), "-O2 const fn 元组字段赋值应成功：{out2}{err2}");
+    assert!(
+        out2.contains("a=15,5 b=1,40,3 c=9,10"),
+        "-O2 输出不对：{out2:?}"
+    );
+}
+
 /// 既有诊断保持：元组字段越界 → `E-FIELD-UNKNOWN`；元素类型/元数不匹配 → `E-TYPE-MISMATCH`。
 #[test]
 fn const_tuple_keeps_field_and_type_diagnostics() {
