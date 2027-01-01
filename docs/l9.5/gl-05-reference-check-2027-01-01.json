@@ -1,13 +1,13 @@
 {
     "kind":  "man-reference-check/1",
-    "generated_at":  "2027-01-01 14:21:36 +08:00",
-    "git_head":  "7096ba166",
+    "generated_at":  "2027-01-01 14:38:48 +08:00",
+    "git_head":  "2725a829d",
     "lanc":  "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
     "scope":  "docs/manual/01..13: every ```man fenced block is a complete host program and was run with lanc --run (exit 0 required). text fences (planned/negative/QEMU/fragments) are NOT run.",
     "totals":  {
                    "chapters":  13,
-                   "man_blocks":  17,
-                   "passed":  17,
+                   "man_blocks":  18,
+                   "passed":  18,
                    "failed":  0
                },
     "results":  [
@@ -31,8 +31,8 @@
                     },
                     {
                         "chapter":  "03-类型、布局与转换.md",
-                        "start_line":  35,
-                        "end_line":  53,
+                        "start_line":  36,
+                        "end_line":  54,
                         "first_line":  "#[panic_handler]",
                         "exit":  0,
                         "passed":  true,
@@ -40,12 +40,21 @@
                     },
                     {
                         "chapter":  "03-类型、布局与转换.md",
-                        "start_line":  67,
-                        "end_line":  86,
+                        "start_line":  68,
+                        "end_line":  87,
                         "first_line":  "#[panic_handler]",
                         "exit":  0,
                         "passed":  true,
                         "stdout":  "size=12 align=4 len_off=4 flag_off=8 |"
+                    },
+                    {
+                        "chapter":  "03-类型、布局与转换.md",
+                        "start_line":  93,
+                        "end_line":  122,
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "passed":  true,
+                        "stdout":  "a=2 b=31 c=12 d=2748 ga=7 gb=31 size=4 wz=1 |"
                     },
                     {
                         "chapter":  "04-所有权、借用与生命周期.md",

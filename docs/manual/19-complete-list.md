@@ -325,7 +325,7 @@
 | C ABI/FFI | `extern "C"`、`repr(C)`、回调；完整 ABI 未完成 | 9/12 |
 | 用户泛型 | 实施中（GL-04b）：泛型函数/struct/impl 方法/泛型 enum 与约束 Copy/Send/Sync 已可用（S1–S5）；S6 规范回填已提交（GAP-05 仍 OPEN；收口由 Lead 验收）；推演式/用户 trait bound/coherence/方法级泛型等未落；const 泛型见下 | 8/12 |
 | const 泛型 | OQ-U-06 v1 已落地：`const N: usize`（仅 usize；显式实参；`+ - * / %`）；N 参与类型身份（`Buffer<4>`≠`Buffer<8>`；N=0 合法）；限制见 §8.4.1 | 8/12 |
-| 位域 | OQ-U-05 S1：命名结构体 `field: u8 : N` 仅语法+基类型/位宽校验；布局/读写/取址/offset_of/MMIO 语义未实现 → `E-UNSUPPORTED`；S2+ 待做（GAP-28/GL-11a 仍开） | 6/12 |
+| 位域 | OQ-U-05 S1–S6 已落、未收口（S1 `516ed13f8`、S2 `d26385267`、S3/S4 `7919f8d69`、S5 `b06e31aaa`、S6 `2725a829d` 规范回填 + const 泛型位宽；`bitfields` 14 tests）：布局/常量宽度/读写 RMW/构造/复合赋值/方法/泛型/const 泛型位宽/packed/align 可用；`offset_of`/`&s.f`/`&mut s.f`/`const`·`static` 构造/`Volatile`·`Mmio`·`Cap<Mmio>` 含位域显式 `E-UNSUPPORTED`；`const fn` 位域读写、C 布局交叉验证、真实 MMIO 回归、最终验证/独立复核未做；GAP-28/GL-11a 仍开 | 6/12 |
 | B10–B13 | 非 B9：B10 28/40 停、B11 6/40 停、B12 1/40 停、B13 40/40 收口 clean 0/40；逐轮见 §12B/15 §15.8；未重跑/不称 clean；IR-83 OPEN | 12B |
 | 系统服务 std/async | Box/HashMap/线程/TLS/事件循环未全部完成 | 6/10/12 |
 | SMP/内存模型 | 锁/优先级/弱内存/litmus 未全部完成 | 9/12 |
@@ -333,15 +333,15 @@
 
 > 术语表（给完全零基础）见教程 00 附录 G；每章“概念→例子→预期/错误→常见坑”见教程 §1–§11，以及参考手册 `01`–`13`（`docs/manual/01-*.md` … `13-*.md`）。
 
-## 7. 近期特性状态快照（2027-01-01；手工摘要，非源码枚举；随 B5 同步）
+## 7. 近期特性状态快照（2027-01-01；手工摘要，非源码枚举；随 B8 同步）
 
-> 本节是**状态快照**（不是源码生成的枚举表；不替代 03/05/06/18/22 与实测）。非枚举部分仍是上文生成表；本节只同步截至 2027-01-01（快照 HEAD `97c272771`）的 GL-04b S6、OQ-U-06、OQ-U-05 S1、B10–B13 状态；**不写收口/不称 clean**。
+> 本节是**状态快照**（不是源码生成的枚举表；不替代 03/05/06/18/22 与实测）。非枚举部分仍是上文生成表；本节同步截至 2027-01-01（快照 HEAD `2725a829d`，14:36）的 GL-04b S6、OQ-U-06、OQ-U-05 S1–S6、B10–B13 状态；**不写收口/不称 clean**。GL-04b S1–S5 已落地、S6 规范回填 `1042ce592` 已提交（是否收口由 Lead/验收决定）；OQ-U-05 位域 **S1–S6 已落、未收口**（S6 `2725a829d` 规范回填 + const 泛型位宽；`bitfields` 14 tests）；**GAP-28/GL-11a 仍开、GL-05 未关闭、不要把位域写成全部完成**。
 
 | 特性 | 状态（截至 2027-01-01） | 边界/证据 |
 |---|---|---|
 | GL-04b 用户泛型 | S1–S5 已落地（`af11c4165`→`6bc60d69d`）；S6 规范回填 `1042ce592` 已提交；**是否收口由 Lead/验收决定（本页不写关闭）** | 06 §3.4.5；22 GAP-05 **仍 OPEN**；未落：隐式推断、方法级泛型、泛型 trait 声明、用户 trait bound/coherence、`Vec`/`Map` 级 dogfood、未实例化泛型体检查、LSP 泛型签名展示 |
 | OQ-U-06 const 泛型 v1 | **已落地**（`aaae9bd36`） | `const N: usize`（**仅 usize**）；显式实参（整数/顶层 const/当前 `N`/`+ - * / %` 与括号）；`Buffer<const N>`/`Arr<const N>`/`zeros`/`impl<const N>`；`N` 参与类型身份、`N=0` 合法；mangling `k<值>`；`E-MONO-BUDGET`；限制/诊断见教程 §8.4.1、参考手册 09 §9.5.1、GL-04b 计划 §8 |
-| OQ-U-05 位域 | **仅 S1 语法/校验已落地**（`516ed13f8`）；**语义未实现** | `field: u8 : N`（基类型仅 u8/u16/u32/u64；宽度 1..=bits 字面量；非法 → `E-UNSUPPORTED`）；`--check` 明确 `E-UNSUPPORTED`（不静默当普通字段）；布局/同基类型打包/LSB 掩码读写/RMW/禁取址借用/`offset_of`/MMIO 未做；S2–S6 待做；GAP-28/GL-11a 仍开；计划 `docs/l9.5/oq-u-05-bitfields-plan-2027-01-01.md` |
+| OQ-U-05 位域 | **S1–S6 已落、未收口**（S1 `516ed13f8`；S2 `d26385267`；S3/S4 `7919f8d69`；S5 `b06e31aaa`；S6 `2725a829d` 规范回填 + const 泛型位宽；`bitfields` 14 tests；S5 顺带修 `Volatile`/`Mmio` LLVM 类型 ISS-20270101-07，`volatile_field` 2 tests） | 已可用：`field: u8 : N`（基类型仅 u8/u16/u32/u64；宽度 1..=bits、顶层 `const`/算术常量表达式/const 泛型参数 `N`·`8 - N`·`N + 5` 随实例化替换）；同基类型连续 LSB 打包进同一存储单元（换基类型/普通字段/剩余位不足开新单元）、`size_of`/`align_of`、`#[repr(packed)]`/align、泛型 struct/impl（含泛型 impl）、const 泛型位宽实例；构造打包、读 `(U>>off)&mask`、写 RMW 保兄弟位域、截断、复合赋值、方法/嵌套/数组/`&mut` 引用/`&Reg`/`Box`/模式读取。显式拒绝：`offset_of`、`&s.f`/`&mut s.f`、未初始化直接写（`E-UNINIT-USE`）、`const`/`static`/`const fn` 构造、`Volatile`/`Mmio`/`Cap<Mmio>` 含位域（`E-UNSUPPORTED`）。未做/未收口：C 布局交叉验证、真实 MMIO 回归、`const fn` 位域读写、`const`/`static` 位域初始化（v1 显式拒绝）、最终验证/独立复核；**GAP-28/GL-11a 仍开；GL-05 未关闭；不要写成全部位域已完成/已收口**；计划 `docs/l9.5/oq-u-05-bitfields-plan-2027-01-01.md` |
 | B10–B13 | 非 B9；B10 **28/40 停**、B11 **6/40 停**、B12 **1/40 停**、B13 **40/40 收口自停**；clean：B10–B12 未 clean、B13 **0/40**；**不称 clean** | 逐轮语义/边界见教程 §12B 与 `15` §15.8；本页未重跑；IR-83 OPEN；GL-04a/04c 未完成；B14+ 不在本页 |
 | GL-05 | **未关闭**（GL-05/06/07=1/3，仅 GL-07 CLOSED F1） | 本页为 GL-05 生成对照页；Gate-L NOT_PASSED；1.0 未完成；P0 不 waiver；不称 clean |
 

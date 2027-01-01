@@ -22,7 +22,7 @@
 | `NULL`/返回 `-1` 表示失败 | `Option<T>`/`Result<T,E>` + `match`/`?`；不要用 0/空值冒充失败 |
 | `static int x;` 直接读写 | 读 `static` 得 `*const T`（`unsafe` 解引用）；`static mut` 需 `unsafe` + 并发/ISR 规则；共享用原子/`Shared`+CS |
 | UB“能跑就行” | 安全子集默认检查；越界/溢出/未初始化等编译错或有定义失败；只有 `unsafe`/`unchecked` 才 UB，且要审计 |
-| 变参函数/位域/`goto`/联合体 | 不支持/未实现（`12` 章）；用 `match`/显式结构；`union` 未实现；`#[repr(C)]` 结构体字段与 `size_of`/`offset_of` 断言；位域（OQ-U-05）仅 S1 语法/校验，语义未实现（`E-UNSUPPORTED`），**不要当可用** |
+| 变参函数/位域/`goto`/联合体 | 变参函数/`goto`/`union` 未实现（`12` 章）；用 `match`/显式结构；`#[repr(C)]` 结构体字段与 `size_of`/`offset_of` 断言；位域（OQ-U-05）**S1–S6 已落、未收口**（S6 `2725a829d` 规范回填 + const 泛型位宽；布局/读写 RMW/构造/复合赋值/方法/泛型/packed/align 可用）；`offset_of`/取址/`const`·`static` 构造/`Volatile`·`Mmio` 含位域显式 `E-UNSUPPORTED`；GAP-28/GL-11a 仍开，**不要当全部完成** |
 | 手动长度/`strlen` | `&str`/`&[T]` 胖指针（ptr+len）；切片 `s[0..5]`；越界/切在 UTF-8 中间 → panic（有定义失败） |
 | `printf`/格式串 | `print("...@x...")` 必须带 `@`；`format` 返回 `String`；无 `printf`；`@` 只在字符串里 |
 | C ABI/动态库 | 仅 `extern "C"`/`#[no_mangle]`/`#[repr(C)]` 基础子集；完整 FFI/回调/版本化结构体 GAP-10；无 `.so`/JNI |
