@@ -900,6 +900,19 @@ fn subst_len_locals(e: &ast::Expr, locals: &HashMap<String, ast::Expr>) -> ast::
                 .collect(),
             span: *span,
         },
+        E::ArrayLit { elems, span } => E::ArrayLit {
+            elems: elems.iter().map(|x| subst_len_locals(x, locals)).collect(),
+            span: *span,
+        },
+        E::Tuple { elems, span } => E::Tuple {
+            elems: elems.iter().map(|x| subst_len_locals(x, locals)).collect(),
+            span: *span,
+        },
+        E::Repeat { value, count, span } => E::Repeat {
+            value: Box::new(subst_len_locals(value, locals)),
+            count: Box::new(subst_len_locals(count, locals)),
+            span: *span,
+        },
         _ => e.clone(),
     }
 }
@@ -3820,6 +3833,87 @@ impl Resolver<'_> {
     }
 
     /// 从 `(根常量名, 基类型, 基初值)` 取一个字段（元组下标或结构体字段名）。
+    /// 2027-01-02 GL-11a：聚合返回的 const fn（简单线性体：`let`/`return`/尾表达式）——
+    /// 把实参代入返回表达式，返回 (返回类型, 返回表达式 AST)；分支/循环/赋值等暂拒。
+    fn const_fn_aggregate_return(
+        &self,
+        name: &str,
+        args: &[ast::Expr],
+    ) -> Result<(ast::Type, ast::Expr), String> {
+        let Some(f) = self.const_fn_asts.get(name).cloned() else {
+            return Err(format!("`{name}` 不是本文件可调用的非泛型 const fn"));
+        };
+        if args.len() != f.params.len() {
+            return Err(format!(
+                "const fn `{name}` 需要 {} 个实参，给了 {} 个",
+                f.params.len(),
+                args.len()
+            ));
+        }
+        let Some(ret) = f.ret.clone() else {
+            return Err(format!(
+                "const fn `{name}` 没有返回类型，不能用于聚合字段/下标"
+            ));
+        };
+        let mut locals: HashMap<String, ast::Expr> = HashMap::new();
+        for (p, a) in f.params.iter().zip(args.iter()) {
+            locals.insert(p.name.clone(), a.clone());
+        }
+        for stmt in &f.body.stmts {
+            match stmt {
+                ast::Stmt::Let {
+                    pat: ast::Pat::Ident { name, .. },
+                    init: Some(init),
+                    ..
+                } => {
+                    let e = subst_len_locals(init, &locals);
+                    locals.insert(name.clone(), e);
+                }
+                ast::Stmt::Return { value: Some(e), .. } => {
+                    let e = subst_len_locals(e, &locals);
+                    return Ok((ret, e));
+                }
+                _ => {
+                    return Err(format!(
+                        "const fn `{name}` 返回聚合时暂只支持线性体（简单 `let`、`return`/尾表达式）；分支/循环/赋值等后续"
+                    ))
+                }
+            }
+        }
+        match &f.body.tail {
+            Some(tail) => Ok((ret, subst_len_locals(tail, &locals))),
+            None => Err(format!("const fn `{name}` 没有返回值")),
+        }
+    }
+
+    /// 若聚合初值是返回聚合的 const fn 调用，展开为返回表达式（最多 16 层；直接结构体构造保持）。
+    fn expand_const_aggregate_call(
+        &self,
+        base_ty: &ast::Type,
+        init: &ast::Expr,
+    ) -> Result<(ast::Type, ast::Expr), String> {
+        use ast::Expr as E;
+        let mut ty = base_ty.clone();
+        let mut init = init.clone();
+        for _ in 0..16 {
+            let E::Call { callee, args, .. } = &init else {
+                break;
+            };
+            let E::Path(fname, _) = callee.as_ref() else {
+                break;
+            };
+            let direct_ctor = matches!(&ty, ast::Type::Named(n) if n == fname);
+            if direct_ctor || !self.const_fn_asts.contains_key(fname) {
+                break;
+            }
+            let (rty, rexpr) = self.const_fn_aggregate_return(fname, args)?;
+            ty = rty;
+            init = rexpr;
+        }
+        Ok((ty, init))
+    }
+
+    /// 从 `(根常量名, 基类型, 基初值)` 取一个字段（元组下标或结构体字段名）。
     fn len_const_field_of(
         &self,
         root: &str,
@@ -3828,6 +3922,9 @@ impl Resolver<'_> {
         field: &str,
     ) -> Result<(ast::Type, ast::Expr), String> {
         use ast::Expr as E;
+        let (expanded_ty, expanded_init) = self.expand_const_aggregate_call(base_ty, base_init)?;
+        let base_ty = &expanded_ty;
+        let base_init = &expanded_init;
         match base_ty {
             ast::Type::Tuple(items) => {
                 let idx: usize = field.parse().map_err(|_| {
@@ -3955,6 +4052,9 @@ impl Resolver<'_> {
         if depth > 32 {
             return Err("数组下标表达式过深或存在循环".to_string());
         }
+        let (expanded_ty, expanded_init) = self.expand_const_aggregate_call(base_ty, base_init)?;
+        let base_ty = &expanded_ty;
+        let base_init = &expanded_init;
         let ast::Type::Array { elem, .. } = base_ty else {
             return Err(format!(
                 "常量 `{root}` 的类型是 {}，不是数组；长度表达式只支持对 `const` 数组下标",

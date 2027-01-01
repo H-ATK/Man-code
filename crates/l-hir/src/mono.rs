@@ -425,6 +425,89 @@ fn subst_const_expr(e: &Expr, consts: &HashMap<String, ConstArgValue>) -> Expr {
             index: Box::new(subst_const_expr(index, consts)),
             span: *span,
         },
+        Expr::ArrayLit { elems, span } => Expr::ArrayLit {
+            elems: elems.iter().map(|x| subst_const_expr(x, consts)).collect(),
+            span: *span,
+        },
+        Expr::Tuple { elems, span } => Expr::Tuple {
+            elems: elems.iter().map(|x| subst_const_expr(x, consts)).collect(),
+            span: *span,
+        },
+        Expr::Repeat { value, count, span } => Expr::Repeat {
+            value: Box::new(subst_const_expr(value, consts)),
+            count: Box::new(subst_const_expr(count, consts)),
+            span: *span,
+        },
+        other => other.clone(),
+    }
+}
+
+/// 2027-01-02 GL-11a：把局部/参数名替换成表达式（聚合返回 const fn 的符号求值用）。
+fn subst_expr_map(e: &Expr, locals: &HashMap<String, Expr>) -> Expr {
+    match e {
+        Expr::Path(n, _) => locals.get(n).cloned().unwrap_or_else(|| e.clone()),
+        Expr::Paren(inner) => Expr::Paren(Box::new(subst_expr_map(inner, locals))),
+        Expr::Unary { op, expr, span } => Expr::Unary {
+            op: *op,
+            expr: Box::new(subst_expr_map(expr, locals)),
+            span: *span,
+        },
+        Expr::Binary { op, lhs, rhs, span } => Expr::Binary {
+            op: *op,
+            lhs: Box::new(subst_expr_map(lhs, locals)),
+            rhs: Box::new(subst_expr_map(rhs, locals)),
+            span: *span,
+        },
+        Expr::Cast { expr, ty, span } => Expr::Cast {
+            expr: Box::new(subst_expr_map(expr, locals)),
+            ty: ty.clone(),
+            span: *span,
+        },
+        Expr::Call { callee, args, span } => Expr::Call {
+            callee: callee.clone(),
+            args: args.iter().map(|a| subst_expr_map(a, locals)).collect(),
+            span: *span,
+        },
+        Expr::Field { base, name, span } => Expr::Field {
+            base: Box::new(subst_expr_map(base, locals)),
+            name: name.clone(),
+            span: *span,
+        },
+        Expr::Index { base, index, span } => Expr::Index {
+            base: Box::new(subst_expr_map(base, locals)),
+            index: Box::new(subst_expr_map(index, locals)),
+            span: *span,
+        },
+        Expr::Match {
+            scrutinee,
+            arms,
+            span,
+        } => Expr::Match {
+            scrutinee: Box::new(subst_expr_map(scrutinee, locals)),
+            arms: arms
+                .iter()
+                .map(|a| MatchArm {
+                    pat: a.pat.clone(),
+                    guard: a.guard.as_ref().map(|g| subst_expr_map(g, locals)),
+                    body: subst_expr_map(&a.body, locals),
+                    span: a.span,
+                })
+                .collect(),
+            span: *span,
+        },
+        Expr::ArrayLit { elems, span } => Expr::ArrayLit {
+            elems: elems.iter().map(|x| subst_expr_map(x, locals)).collect(),
+            span: *span,
+        },
+        Expr::Tuple { elems, span } => Expr::Tuple {
+            elems: elems.iter().map(|x| subst_expr_map(x, locals)).collect(),
+            span: *span,
+        },
+        Expr::Repeat { value, count, span } => Expr::Repeat {
+            value: Box::new(subst_expr_map(value, locals)),
+            count: Box::new(subst_expr_map(count, locals)),
+            span: *span,
+        },
         other => other.clone(),
     }
 }
@@ -1876,6 +1959,65 @@ impl<'a> Mono<'a> {
 
     /// GL-11a（2027-01-01）：const 实参里的聚合字段访问——把 base 解析成聚合初值 AST 后取字段。
     /// 支持顶层 `const` 元组/结构体、嵌套字段与别名链；const 参数（整数）取字段明确报错。
+    /// 2027-01-02：聚合返回的 const fn（简单线性体：`let`/`return`/尾表达式）——
+    /// 把实参代入返回表达式；分支/循环/赋值等暂拒。
+    fn const_fn_aggregate_return(&self, name: &str, args: &[Expr]) -> Result<Expr, String> {
+        let Some(f) = self.const_fns.get(name) else {
+            return Err(format!("`{name}` 不是本文件可调用的非泛型 const fn"));
+        };
+        if args.len() != f.params.len() {
+            return Err(format!(
+                "const fn `{name}` 需要 {} 个实参，给了 {} 个",
+                f.params.len(),
+                args.len()
+            ));
+        }
+        let mut locals: HashMap<String, Expr> = HashMap::new();
+        for (p, a) in f.params.iter().zip(args.iter()) {
+            locals.insert(p.name.clone(), a.clone());
+        }
+        for stmt in &f.body.stmts {
+            match stmt {
+                Stmt::Let {
+                    pat: Pat::Ident { name, .. },
+                    init: Some(init),
+                    ..
+                } => {
+                    let e = subst_expr_map(init, &locals);
+                    locals.insert(name.clone(), e);
+                }
+                Stmt::Return { value: Some(e), .. } => return Ok(subst_expr_map(e, &locals)),
+                _ => {
+                    return Err(format!(
+                        "const fn `{name}` 返回聚合时暂只支持线性体（简单 `let`、`return`/尾表达式）；分支/循环/赋值等后续"
+                    ))
+                }
+            }
+        }
+        match &f.body.tail {
+            Some(tail) => Ok(subst_expr_map(tail, &locals)),
+            None => Err(format!("const fn `{name}` 没有返回值")),
+        }
+    }
+
+    /// 若聚合初值是返回聚合的 const fn 调用，展开为返回表达式（最多 16 层；直接结构体构造保持）。
+    fn expand_const_aggregate_init(&self, init: Expr) -> Result<Expr, String> {
+        let mut init = init;
+        for _ in 0..16 {
+            let Expr::Call { callee, args, .. } = &init else {
+                break;
+            };
+            let Expr::Path(fname, _) = callee.as_ref() else {
+                break;
+            };
+            if self.all_structs.contains_key(fname) || !self.const_fns.contains_key(fname) {
+                break;
+            }
+            init = self.const_fn_aggregate_return(fname, args)?;
+        }
+        Ok(init)
+    }
+
     fn const_field_expr(
         &self,
         base: &Expr,
@@ -1887,6 +2029,7 @@ impl<'a> Mono<'a> {
             return Err("常量表达式嵌套过深/存在循环引用".to_string());
         }
         let agg = self.const_aggregate_init(base, bound, depth + 1)?;
+        let agg = self.expand_const_aggregate_init(agg)?;
         match agg {
             Expr::Tuple { elems, .. } => {
                 let idx: usize = field.parse().map_err(|_| {
@@ -1941,6 +2084,7 @@ impl<'a> Mono<'a> {
             return Err("常量表达式嵌套过深/存在循环引用".to_string());
         }
         let init = self.const_aggregate_init(base, bound, depth + 1)?;
+        let init = self.expand_const_aggregate_init(init)?;
         let idx = match self.eval_const_expr(index, bound, depth + 1)? {
             ConstArgValue::Int(v) => v,
             ConstArgValue::Bool(_) => {

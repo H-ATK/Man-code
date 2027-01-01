@@ -132,6 +132,27 @@ const fn letmatch(x: usize) usize {
 const fn bcls(b: bool) usize {
     return match b { true => 1usize, _ => 2usize }
 }
+struct Pair {
+    a: usize,
+    b: usize
+}
+const fn mkpair(a: usize) Pair {
+    let b = a + 1usize
+    return Pair(a, b)
+}
+const PA: Pair = mkpair(2usize)
+const fn mktup(a: usize) (usize, usize) {
+    return (a, a + 2usize)
+}
+const TU: (usize, usize) = mktup(4usize)
+const fn mktail(x: usize) Pair {
+    return Pair(x * 2usize, x * 3usize)
+}
+const PT: Pair = mktail(3usize)
+const fn mkarr(a: usize) [usize; 2] {
+    return [a, a + 1usize]
+}
+const AR: [usize; 2] = mkarr(7usize)
 fn f<const N: usize = twice(3usize)>(x: [u8; N]) i64 {
     return N as i64
 }
@@ -165,6 +186,12 @@ fn main() i64 {
     if f::<letmatch(2usize)>([0u8; 5]) != 5i64 { return 23i64 }
     if f::<bcls(true)>([0u8; 1]) != 1i64 { return 24i64 }
     if f::<bcls(false)>([0u8; 2]) != 2i64 { return 25i64 }
+    if f::<PA.a>([0u8; 2]) != 2i64 { return 26i64 }
+    if f::<PA.b>([0u8; 3]) != 3i64 { return 27i64 }
+    if f::<TU.1>([0u8; 6]) != 6i64 { return 28i64 }
+    if f::<PT.b>([0u8; 9]) != 9i64 { return 29i64 }
+    if f::<PA.a + TU.0>([0u8; 6]) != 6i64 { return 30i64 }
+    if f::<AR[1]>([0u8; 8]) != 8i64 { return 31i64 }
     return 0i64
 }
 "#;
@@ -196,6 +223,12 @@ fn const_generic_fn_boundaries_are_diagnosed() {
             "const fn spin() usize { loop { } }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<spin()>() }\n",
             "E-TYPE-MISMATCH",
             "超过预算",
+        ),
+        (
+            "nonlinear_aggregate",
+            "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkif(c: bool) Pair { if c { return Pair(1usize, 2usize) }\n return Pair(3usize, 4usize) }\nconst PI: Pair = mkif(true)\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<PI.a>() }\n",
+            "E-TYPE-MISMATCH",
+            "线性体",
         ),
         (
             "arity",

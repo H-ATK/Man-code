@@ -122,6 +122,27 @@ const fn ccls(c: char) usize {
 const fn negcls(x: i64) usize {
     return match x { -1i64 => 1usize, _ => 2usize }
 }
+struct Pair {
+    a: usize,
+    b: usize
+}
+const fn mkpair(a: usize) Pair {
+    let b = a + 1usize
+    return Pair(a, b)
+}
+const PA: Pair = mkpair(2usize)
+const fn mktup(a: usize) (usize, usize) {
+    return (a, a + 2usize)
+}
+const TU: (usize, usize) = mktup(4usize)
+const fn mktail(x: usize) Pair {
+    return Pair(x * 2usize, x * 3usize)
+}
+const PT: Pair = mktail(3usize)
+const fn mkarr(a: usize) [usize; 2] {
+    return [a, a + 1usize]
+}
+const AR: [usize; 2] = mkarr(7usize)
 struct Buf { data: [u8; add(2usize, 3usize)] }
 struct BufMax { data: [u8; maxv(3usize, 7usize)] }
 struct BufLoop { data: [u8; sum_to(4usize)] }
@@ -168,6 +189,16 @@ fn main() i64 {
     if mn[0] != 0u8 { return 20i64 }
     let mn2: [u8; negcls(3i64)] = [0u8; 2]
     if mn2[1] != 0u8 { return 21i64 }
+    let pa0: [u8; PA.a] = [0u8; 2]
+    if pa0[1] != 0u8 { return 22i64 }
+    let pa1: [u8; PA.b] = [0u8; 3]
+    if pa1[2] != 0u8 { return 23i64 }
+    let tu1: [u8; TU.1] = [0u8; 6]
+    if tu1[5] != 0u8 { return 24i64 }
+    let ptb: [u8; PT.b] = [0u8; 9]
+    if ptb[8] != 0u8 { return 25i64 }
+    let ar1: [u8; AR[1]] = [0u8; 8]
+    if ar1[7] != 0u8 { return 26i64 }
     return 0i64
 }
 "#;
@@ -199,6 +230,12 @@ fn const_fn_len_boundaries_are_diagnosed() {
             "const fn spin() usize { loop { } }\nfn main() i64 { let a: [u8; spin()] = [0u8; 1]\n return 0i64 }\n",
             "E-UNSUPPORTED",
             "超过预算",
+        ),
+        (
+            "nonlinear_aggregate",
+            "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkif(c: bool) Pair { if c { return Pair(1usize, 2usize) }\n return Pair(3usize, 4usize) }\nconst PI: Pair = mkif(true)\nfn main() i64 { let a: [u8; PI.a] = [0u8; 1]\n return 0i64 }\n",
+            "E-TYPE-MISMATCH",
+            "线性体",
         ),
         (
             "arity",
