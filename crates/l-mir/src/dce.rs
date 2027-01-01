@@ -427,6 +427,10 @@ fn mark_rvalue(value: &Rvalue, read: &mut [u8]) {
             mark_place_write(string, read);
             mark_operand(s, read);
         }
+        Rvalue::StringTryPushStr { string, s, .. } => {
+            mark_place_write(string, read);
+            mark_operand(s, read);
+        }
         Rvalue::StringReserve {
             string, additional, ..
         }
@@ -746,6 +750,7 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::StrFromString { string, .. } => operand_is_pure(string),
         Rvalue::StringFree { .. } => false,
         Rvalue::StringPushStr { .. }
+        | Rvalue::StringTryPushStr { .. }
         | Rvalue::StringReserve { .. }
         | Rvalue::StringTryReserve { .. }
         | Rvalue::StringClear { .. }

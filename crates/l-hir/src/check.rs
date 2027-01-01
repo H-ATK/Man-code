@@ -5680,6 +5680,54 @@ impl Checker<'_> {
                                 }
                                 Some(unit)
                             }
+                            // 2027-01-02 GL-11c/GL-08：`string_try_push_str(s, &str) -> bool`——可失败
+                            // 追加字节串；溢出/malloc 失败返回 false 且 String 不变（不 panic）。
+                            StringBuiltin::TryPushStr => {
+                                let bool_ty = self.types.bool();
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`string_try_push_str` 需要 2 个参数：`string_try_push_str(s, &str)`",
+                                    ));
+                                    return Some(bool_ty);
+                                }
+                                let a = self.infer(&mut args[0], None);
+                                let is_string = a
+                                    .map(|t| matches!(self.types.data(t), TyData::String))
+                                    .unwrap_or(false);
+                                if !is_string {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`string_try_push_str` 的第一参必须是 `String`",
+                                    ));
+                                    return Some(bool_ty);
+                                }
+                                if !matches!(self.place_mutability(&args[0]), PlaceMut::Yes) {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::TYPE_MISMATCH,
+                                            args[0].span,
+                                            "`string_try_push_str` 要修改字符串，第一参必须是可变地点（`let mut s`）",
+                                        )
+                                        .with_help("写 `let mut s: String = string_new()`"),
+                                    );
+                                }
+                                let b = self.infer(&mut args[1], Some(str_ref));
+                                if b.is_some() {
+                                    self.coerce_ref_string_to_str(&mut args[1], str_ref);
+                                    if let Some(t) = args[1].ty {
+                                        self.expect(
+                                            t,
+                                            str_ref,
+                                            args[1].span,
+                                            "string_try_push_str 的第二参",
+                                        );
+                                    }
+                                }
+                                Some(bool_ty)
+                            }
                             // 第 252 轮：`string_reserve(s, additional)`——保证 `cap >= len + additional`；
                             // 溢出/OOM panic；`s` 须可变 String 地点。`string_try_reserve` 返回 bool；
                             // `string_clear(s)` 置 len=0（保留容量、不分配）。

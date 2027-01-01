@@ -10448,6 +10448,11 @@ impl<'a> FnBuilder<'a> {
                             s: lowered.get(1)?.clone(),
                             ret: ty,
                         }),
+                        l_hir::StringBuiltin::TryPushStr => Some(Rvalue::StringTryPushStr {
+                            string: self.lower_place(&args[0])?,
+                            s: lowered.get(1)?.clone(),
+                            ret: ty,
+                        }),
                         l_hir::StringBuiltin::Reserve => Some(Rvalue::StringReserve {
                             string: self.lower_place(&args[0])?,
                             additional: lowered.get(1)?.clone(),

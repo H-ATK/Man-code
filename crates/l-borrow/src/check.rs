@@ -10928,6 +10928,15 @@ fn check_reads_in_rvalue(
             }
             return out;
         }
+        Rvalue::StringTryPushStr { string, s, .. } => {
+            if let Some(d) = check_write_place(f, string, facts, state, types) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, s, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
         // 第 252 轮：`string_reserve` / `string_try_reserve` 写 String 地点 + 读附加容量；
         // `string_clear` 只写 String 地点（置 len=0）。
         Rvalue::StringReserve {
@@ -11304,6 +11313,7 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
         | Rvalue::VecFree { value, .. } => out.push(value),
         Rvalue::StrFromString { string, .. } => out.push(string),
         Rvalue::StringPushStr { s, .. } => out.push(s),
+        Rvalue::StringTryPushStr { s, .. } => out.push(s),
         Rvalue::StringReserve { additional, .. } | Rvalue::StringTryReserve { additional, .. } => {
             out.push(additional)
         }
@@ -11712,6 +11722,7 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         | Rvalue::StringFree { value, .. } => collect_operand_refs(value, out, f),
         Rvalue::StrFromString { string, .. } => collect_operand_refs(string, out, f),
         Rvalue::StringPushStr { s, .. } => collect_operand_refs(s, out, f),
+        Rvalue::StringTryPushStr { s, .. } => collect_operand_refs(s, out, f),
         Rvalue::StringReserve { additional, .. } | Rvalue::StringTryReserve { additional, .. } => {
             collect_operand_refs(additional, out, f)
         }

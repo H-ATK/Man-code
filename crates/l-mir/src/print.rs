@@ -672,6 +672,11 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_place(string, f, types),
             print_operand(s, f, types)
         ),
+        Rvalue::StringTryPushStr { string, s, .. } => format!(
+            "string_try_push_str({}, {})",
+            print_place(string, f, types),
+            print_operand(s, f, types)
+        ),
         Rvalue::StringReserve {
             string, additional, ..
         } => format!(

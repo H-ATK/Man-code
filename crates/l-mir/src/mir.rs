@@ -680,6 +680,13 @@ pub enum Rvalue {
         s: Operand,
         ret: TyId,
     },
+    /// 2027-01-02 GL-11c/GL-08：`string_try_push_str(s, &str) -> bool`——可失败追加字节串；
+    /// 溢出/malloc 失败返回 false 且 String 不变（不 panic）。
+    StringTryPushStr {
+        string: Place,
+        s: Operand,
+        ret: TyId,
+    },
     /// 第 252 轮：`string_reserve(s, additional)`——保证 `cap >= len + additional`；溢出/失败 panic
     StringReserve {
         string: Place,

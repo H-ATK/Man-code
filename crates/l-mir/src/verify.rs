@@ -1101,6 +1101,9 @@ fn cs_transfer_impl(
                         Rvalue::StringPushStr { .. } => {
                             msgs.push("`string_push_str` 可能分配".to_string());
                         }
+                        Rvalue::StringTryPushStr { .. } => {
+                            msgs.push("`string_try_push_str` 可能分配".to_string());
+                        }
                         // 第 252 轮：`string_reserve` / `string_try_reserve` 可能 malloc（try 失败只是
                         // 返回 false，但 CS 内仍不允许分配）；`string_clear` 只置 len=0、不分配。
                         Rvalue::StringReserve { .. } => {
@@ -2330,6 +2333,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::AssertSeq { ret, .. } => Some(*ret),
         Rvalue::StringFree { ret, .. } => Some(*ret),
         Rvalue::StringPushStr { ret, .. } => Some(*ret),
+        Rvalue::StringTryPushStr { ret, .. } => Some(*ret),
         Rvalue::StringReserve { ret, .. }
         | Rvalue::StringTryReserve { ret, .. }
         | Rvalue::StringClear { ret, .. }
@@ -2600,6 +2604,10 @@ fn collect_used_locals(rv: &Rvalue, out: &mut Vec<l_hir::LocalId>) {
             }
         }
         Rvalue::StringPushStr { string, s, .. } => {
+            out.push(string.local);
+            collect_operand(s, out);
+        }
+        Rvalue::StringTryPushStr { string, s, .. } => {
             out.push(string.local);
             collect_operand(s, out);
         }
@@ -2953,6 +2961,7 @@ fn alloc_usage(mir: &Mir, types: &TypeTable) -> Vec<bool> {
                         | Rvalue::StrTryToOwned { .. }
                         | Rvalue::StringFromUtf8 { .. }
                         | Rvalue::StringPushStr { .. }
+                        | Rvalue::StringTryPushStr { .. }
                         | Rvalue::StringPushChar { .. }
                         | Rvalue::StringTryPushChar { .. }
                         | Rvalue::StringReserve { .. }

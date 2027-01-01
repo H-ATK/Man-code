@@ -317,6 +317,7 @@ const MUTATING_BUILTINS: &[&str] = &[
     "vec_sort",
     // String 改/写
     "string_push_str",
+    "string_try_push_str",
     "string_push_char",
     "string_try_push_char",
     "string_clear",
@@ -6596,6 +6597,7 @@ impl Resolver<'_> {
                 crate::hir::StringBuiltin::TryFrom => Some("string_try_from"),
                 crate::hir::StringBuiltin::FromUtf8 => Some("string_from_utf8"),
                 crate::hir::StringBuiltin::PushStr => Some("string_push_str"),
+                crate::hir::StringBuiltin::TryPushStr => Some("string_try_push_str"),
                 crate::hir::StringBuiltin::Reserve => Some("string_reserve"),
                 crate::hir::StringBuiltin::TryReserve => Some("string_try_reserve"),
                 crate::hir::StringBuiltin::PushChar => Some("string_push_char"),
@@ -6811,6 +6813,9 @@ impl Resolver<'_> {
                     "string_len" => return Callee::String(crate::hir::StringBuiltin::Len),
                     "string_free" => return Callee::String(crate::hir::StringBuiltin::Free),
                     "string_push_str" => return Callee::String(crate::hir::StringBuiltin::PushStr),
+                    "string_try_push_str" => {
+                        return Callee::String(crate::hir::StringBuiltin::TryPushStr)
+                    }
                     // 第 252 轮：String 容量/清空内建
                     "string_reserve" => return Callee::String(crate::hir::StringBuiltin::Reserve),
                     "string_try_reserve" => {

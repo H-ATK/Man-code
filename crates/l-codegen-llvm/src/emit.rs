@@ -2448,6 +2448,8 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
     let mut need_push_char = false;
     // 2027-01-02 GL-11c/GL-08：`string_try_push_char` 的 helper（依赖 try_reserve）。
     let mut need_try_push_char = false;
+    // 2027-01-02 GL-11c/GL-08：`string_try_push_str` 的 helper（依赖 try_reserve）。
+    let mut need_try_push_str = false;
     let mut need_truncate = false;
     let mut need_shrink = false;
     // 第 257 轮：`string_pop`/`string_remove`/`string_insert` helper。
@@ -2495,6 +2497,10 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
                         l_mir::Rvalue::StringPushChar { .. } => need_push_char = true,
                         l_mir::Rvalue::StringTryPushChar { .. } => {
                             need_try_push_char = true;
+                            need_str_try_reserve = true;
+                        }
+                        l_mir::Rvalue::StringTryPushStr { .. } => {
+                            need_try_push_str = true;
                             need_str_try_reserve = true;
                         }
                         l_mir::Rvalue::StringTruncate { .. } => need_truncate = true,
@@ -4839,6 +4845,41 @@ store:
   %dst = getelementptr i8, ptr %p0, i64 %len1
   call void @llvm.memcpy.p0.p0.i64(ptr %dst, ptr %buf, i64 %n, i1 false)
   %newlen = add i64 %len1, %n
+  store i64 %newlen, ptr %lenp
+  ret i1 true
+fail:
+  ret i1 false
+}
+
+"#,
+        );
+    }
+    // 2027-01-02 GL-11c/GL-08：`string_try_push_str(s, data, add) -> bool`——可失败追加字节串；
+    // 记录源是否位于旧缓冲（重叠时预留后按偏移重算源地址）；失败返回 false 且 String 不变。
+    if need_try_push_str {
+        out.push_str(
+            r#"define i1 @__man_string_try_push_str(ptr %s, ptr %data, i64 %add) {
+entry:
+  %oldp = load ptr, ptr %s
+  %lenp = getelementptr i8, ptr %s, i64 8
+  %oldlen = load i64, ptr %lenp
+  %end = getelementptr i8, ptr %oldp, i64 %oldlen
+  %ge = icmp uge ptr %data, %oldp
+  %lt = icmp ult ptr %data, %end
+  %inside = and i1 %ge, %lt
+  %oldi = ptrtoint ptr %oldp to i64
+  %datai = ptrtoint ptr %data to i64
+  %off = sub i64 %datai, %oldi
+  %ok = call i1 @__man_string_try_reserve(ptr %s, i64 %add)
+  br i1 %ok, label %store, label %fail
+store:
+  %newp = load ptr, ptr %s
+  %srcin = getelementptr i8, ptr %newp, i64 %off
+  %src = select i1 %inside, ptr %srcin, ptr %data
+  %len1 = load i64, ptr %lenp
+  %dst = getelementptr i8, ptr %newp, i64 %len1
+  call void @llvm.memcpy.p0.p0.i64(ptr %dst, ptr %src, i64 %add, i1 false)
+  %newlen = add i64 %len1, %add
   store i64 %newlen, ptr %lenp
   ret i1 true
 fail:
@@ -10763,6 +10804,23 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 "  call void @__man_string_push_str(ptr {sp}, ptr {data}, i64 {len})\n"
             ));
             (String::new(), "void".to_string())
+        }
+        // 2027-01-02 GL-11c/GL-08：`string_try_push_str(s, &str) -> bool`——可失败追加字节串；
+        // 溢出/malloc 失败返回 false 且 String 不变（不 panic）。
+        Rvalue::StringTryPushStr { string, s, .. } => {
+            let sp = ctx.place_addr(string);
+            let (sv, _) = emit_operand(ctx, s);
+            let data = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {data} = extractvalue {{ i8*, i64 }} {sv}, 0\n"));
+            let len = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {len} = extractvalue {{ i8*, i64 }} {sv}, 1\n"));
+            let ok = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {ok} = call i1 @__man_string_try_push_str(ptr {sp}, ptr {data}, i64 {len})\n"
+            ));
+            (ok, "i1".to_string())
         }
         // 第 252 轮：`string_reserve(s, additional)`——helper 保证容量；溢出/分配失败 panic。
         Rvalue::StringReserve {
