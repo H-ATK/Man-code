@@ -1,0 +1,845 @@
+{
+  "schema": 1,
+  "id": "common-01-runtime-network-observation-2027-01-01",
+  "date": "2027-01-01",
+  "role": "verify-runtime (Lead-dispatched; D514/D515 bounded observation)",
+  "scope": {
+    "item": "COMMON-01-2 运行态网络/监听观察（有界补充）",
+    "in_scope": [
+      "Windows 本机非管理员、在线、共享环境下，对 target/debug/lanc.exe 的 12 个代表性本地命令做 OS 套接字表轮询",
+      "观察 lanc 进程树（lanc 子进程、clang/lld-link/ld.lld/llvm-as 与运行产物）的 TCP 监听/外连与 UDP 绑定",
+      "正例校验观察器能检出 loopback TCP、外部 TCP、UDP 绑定",
+      "记录环境、二进制/HEAD、命令结果、观察窗口、噪声归因与限制"
+    ],
+    "out_of_scope": [
+      "全量 scripts/check.cmd、完整 conformance/QEMU、全量 probes、性能/优化、CI 等待",
+      "发布/tag；改源码/许可/CI/Gate/状态/HANDOFF/manifest",
+      "全包捕获、断网/egress-deny、clean VM、Windows 安装器/IDE/LSP 客户端/发布物/SBOM/依赖树审计、第三方/外部审计",
+      "long soak、定时器、全子命令、非 Windows 平台"
+    ],
+    "gate_status": {
+      "COMMON-01": "不关闭；5 项均未签核",
+      "COMMON-01-2": "🟡 未签核（本轮仅补 Windows 本机有界运行态套接字观察子证据）",
+      "COMMON-01-4": "⬜ 未达成（无外部用户/市场证据；本轮不涉及）",
+      "Gate-L": "NOT_PASSED",
+      "clean": false
+    }
+  },
+  "conclusion": {
+    "bounded_result": "限定窗口内未观察到目标 lanc 进程树的 TCP 监听/外连或 UDP 绑定；12/12 命令 exit 0；观察器正例全部命中（loopback TCP、外部 223.5.5.5:443、UDP 绑定）。",
+    "caveat": "这是有限窗口、有限方法下的未观察，不是『无遥测』或『绝对零外连』的证明；不签核 COMMON-01-2、不关闭 COMMON-01；COMMON-01-4 仍 ⬜。",
+    "target_socket_rows": 0,
+    "positive_controls_validated": 3
+  },
+  "environment": {
+    "hostname": "gumeng",
+    "user": "20823",
+    "os": "Microsoft Windows 11 专业版 10.0.26300 (64-bit)",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "timezone": "+08:00",
+    "admin": false,
+    "network": "online; Ethernet up; 192.168.1.2 local address observed in positive control; background traffic present",
+    "shared_host": true,
+    "python": "3.12.10",
+    "powershell": "5.1.26100.10248",
+    "csc": "Microsoft (R) Visual C# Compiler version 14.8.10001.0",
+    "observer": "NetObserver.exe (compiled from NetObserver.cs in harness dir; not committed)",
+    "observation_window_utc": [
+      "2027-01-01T06:37:47.898Z",
+      "2027-01-01T06:38:12.392Z"
+    ],
+    "observation_window_local": [
+      "2027-01-01 14:37:47.898 +08:00",
+      "2027-01-01 14:38:12.392 +08:00"
+    ],
+    "observation_duration_ms": 24494
+  },
+  "subject": {
+    "binary": {
+      "path": "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
+      "kind": "local target/debug/lanc.exe (debug build; not a release/installer/portable artifact)",
+      "size_bytes": 9580032,
+      "sha256": "31294cfe2654e1f62447d4fe86b5828cdab32fb1fd614cae30dc28a68b6f6ac0",
+      "mtime_local": "2027-01-01 14:36:04 +08:00",
+      "mtime_utc": "2027-01-01T06:36:04Z",
+      "version_output": "lanc 0.1.0 (commit unknown); LLVM 23.1.7; host x86_64-pc-windows-msvc",
+      "version_commit": "unknown",
+      "sha256_stable_during_observation": true,
+      "provenance_note": "binary mtime 14:36:04 +08:00 is 50s before HEAD commit 2725a829d (14:36:54 +08:00); built by the concurrent core-2 lane; exact source/build provenance not independently established; --version reports commit unknown; debug binary only, not release artifact."
+    },
+    "git": {
+      "head": "2725a829d302129759a78216861aa1aa618fb62bd813dfa59210c58c74f657d4",
+      "head_short": "2725a829d",
+      "head_commit_time": "2027-01-01 14:36:54 +08:00",
+      "head_subject": "feat(oq-u-05): S6 规范回填 + const 泛型位宽补丁",
+      "status_unchanged_during_observation": true,
+      "status_entries": 42,
+      "status_note": "42 working-tree entries were other lanes' docs/manual edits and untracked evidence files at observation time; no staged changes; status unchanged before/after; verify-runtime modified no repo files except its evidence report/JSON and open-issues append.",
+      "concurrency_note": "other lanes were active throughout: 63 other lanc PIDs and 248 other clang/lld/llvm toolchain PIDs observed and excluded from target attribution."
+    }
+  },
+  "method": {
+    "observer_exe": "C:\\Users\\20823\\Desktop\\Man大文件\\common-01-runtime-2027-01-01\\harness\\NetObserver.exe",
+    "observer_source": "C:\\Users\\20823\\Desktop\\Man大文件\\common-01-runtime-2027-01-01\\harness\\NetObserver.cs",
+    "observer_exe_sha256": "cf3e0ad77474bdf5c1152b7412f1d191a6e589b1596b2bbab514313f98c1bf07",
+    "observer_source_sha256": "6cb7cad11ad8f1c69aaaf8e15e8a312f60df74d74e18cd94e22d37684a27cc16",
+    "poll_apis": [
+      "CreateToolhelp32Snapshot / Process32First / Process32Next (Toolhelp32 process list)",
+      "GetExtendedTcpTable(TCP_TABLE_OWNER_PID_ALL, AF_INET/AF_INET6)",
+      "GetExtendedUdpTable(UDP_TABLE_OWNER_PID, AF_INET/AF_INET6)"
+    ],
+    "attribution": "PID-tree attribution: each command launched suspended (CREATE_SUSPENDED), root PID registered with observer before resume; observer follows root + descendants across polls; conhost.exe appears in tracked tree as console host.",
+    "pre_resume_ms": 160,
+    "settle_ms": 500,
+    "positive_control_note": "three separate Python test processes (loopback TCP, external TCP 223.5.5.5:443, UDP bound) run under same observer; not lanc traffic.",
+    "sampling": {
+      "target_interval_ms": 15,
+      "polls": 965,
+      "avg_loop_gap_ms": 25.34,
+      "max_loop_gap_ms": 140,
+      "duration_ms": 24494,
+      "api_errors": []
+    },
+    "not_packet_capture": true,
+    "tool_availability": {
+      "admin": false,
+      "pktmon": "present; `pktmon list` exit 5 (access denied, non-admin) → not used",
+      "tshark": "absent",
+      "tcpdump": "absent",
+      "dumpcap": "absent",
+      "Wireshark": "absent",
+      "procmon": "absent",
+      "sysmon": "absent",
+      "tcpview": "absent",
+      "firewall_log": "absent"
+    }
+  },
+  "observer": {
+    "polls": 965,
+    "avg_loop_gap_ms": 25.34,
+    "max_loop_gap_ms": 140,
+    "duration_ms": 24494,
+    "target_interval_ms": 15,
+    "started_utc": "2027-01-01T06:37:47.898Z",
+    "ended_utc": "2027-01-01T06:38:12.392Z",
+    "stopped_by_file": true,
+    "stopped_by_duration": false,
+    "api_errors": [],
+    "samples_by_label": {
+      "idle_boot": 19,
+      "idle": 194,
+      "01_version": 32,
+      "02_check": 30,
+      "03_run_hello": 46,
+      "04_test_16tests": 58,
+      "05_lsp_noop": 39,
+      "06_dap_noop": 38,
+      "07_doctor": 56,
+      "08_env_json": 38,
+      "09_new_project": 36,
+      "10_pkg_build": 57,
+      "11_pkg_run": 72,
+      "12_fmt_check": 33,
+      "pc_loopback_tcp": 104,
+      "pc_external_tcp": 62,
+      "pc_udp_bound": 46,
+      "idle_shutdown": 5
+    },
+    "command_label_samples": 535,
+    "command_label_window_ms_sum": 11198.0,
+    "note": "idle labels (boot/idle/idle_shutdown) had no tracked roots; samples_by_label includes them."
+  },
+  "commands": [
+    {
+      "label": "01_version",
+      "command": "lanc --version",
+      "argv": [
+        "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
+        "--version"
+      ],
+      "cwd": "C:\\Users\\20823\\Desktop\\Man语言开发",
+      "exit_code": 0,
+      "timed_out": false,
+      "process_lifetime_ms": 47.0,
+      "observe_window_utc": [
+        "2027-01-01T06:37:48.603Z",
+        "2027-01-01T06:37:49.293Z"
+      ],
+      "observe_window_local": [
+        "2027-01-01 14:37:48.603 +08:00",
+        "2027-01-01 14:37:49.293 +08:00"
+      ],
+      "observe_samples": 32,
+      "tracked_process_instances": 3,
+      "tracked_process_names": [
+        "lanc.exe",
+        "conhost.exe",
+        "llvm-as.exe"
+      ],
+      "tracked_socket_rows": [],
+      "tcp_listen_rows": 0,
+      "tcp_external_rows": 0,
+      "udp_rows": 0,
+      "result": "exit 0; stdout: lanc 0.1.0 (commit unknown) / LLVM 23.1.7 / host x86_64-pc-windows-msvc"
+    },
+    {
+      "label": "02_check",
+      "command": "lanc --check work/01-hello.man",
+      "argv": [
+        "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
+        "--check",
+        "C:\\Users\\20823\\Desktop\\Man大文件\\common-01-runtime-2027-01-01\\work\\01-hello.man"
+      ],
+      "cwd": "C:\\Users\\20823\\Desktop\\Man语言开发",
+      "exit_code": 0,
+      "timed_out": false,
+      "process_lifetime_ms": 96.0,
+      "observe_window_utc": [
+        "2027-01-01T06:37:49.626Z",
+        "2027-01-01T06:37:50.351Z"
+      ],
+      "observe_window_local": [
+        "2027-01-01 14:37:49.626 +08:00",
+        "2027-01-01 14:37:50.351 +08:00"
+      ],
+      "observe_samples": 30,
+      "tracked_process_instances": 2,
+      "tracked_process_names": [
+        "lanc.exe",
+        "conhost.exe"
+      ],
+      "tracked_socket_rows": [],
+      "tcp_listen_rows": 0,
+      "tcp_external_rows": 0,
+      "udp_rows": 0,
+      "result": "exit 0; no diagnostics; no stdout/stderr"
+    },
+    {
+      "label": "03_run_hello",
+      "command": "lanc --run work/01-hello.man",
+      "argv": [
+        "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
+        "--run",
+        "C:\\Users\\20823\\Desktop\\Man大文件\\common-01-runtime-2027-01-01\\work\\01-hello.man"
+      ],
+      "cwd": "C:\\Users\\20823\\Desktop\\Man语言开发",
+      "exit_code": 0,
+      "timed_out": false,
+      "process_lifetime_ms": 359.0,
+      "observe_window_utc": [
+        "2027-01-01T06:37:50.671Z",
+        "2027-01-01T06:37:51.664Z"
+      ],
+      "observe_window_local": [
+        "2027-01-01 14:37:50.671 +08:00",
+        "2027-01-01 14:37:51.664 +08:00"
+      ],
+      "observe_samples": 46,
+      "tracked_process_instances": 6,
+      "tracked_process_names": [
+        "lanc.exe",
+        "conhost.exe",
+        "clang.exe",
+        "lld-link.exe",
+        "a.out"
+      ],
+      "tracked_socket_rows": [],
+      "tcp_listen_rows": 0,
+      "tcp_external_rows": 0,
+      "udp_rows": 0,
+      "result": "exit 0; stdout: Hello, Man! No.1"
+    },
+    {
+      "label": "04_test_16tests",
+      "command": "lanc test work/16-tests.man",
+      "argv": [
+        "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
+        "test",
+        "C:\\Users\\20823\\Desktop\\Man大文件\\common-01-runtime-2027-01-01\\work\\16-tests.man"
+      ],
+      "cwd": "C:\\Users\\20823\\Desktop\\Man语言开发",
+      "exit_code": 0,
+      "timed_out": false,
+      "process_lifetime_ms": 553.0,
+      "observe_window_utc": [
+        "2027-01-01T06:37:51.990Z",
+        "2027-01-01T06:37:53.188Z"
+      ],
+      "observe_window_local": [
+        "2027-01-01 14:37:51.990 +08:00",
+        "2027-01-01 14:37:53.188 +08:00"
+      ],
+      "observe_samples": 58,
+      "tracked_process_instances": 11,
+      "tracked_process_names": [
+        "lanc.exe",
+        "conhost.exe",
+        "clang.exe",
+        "lld-link.exe",
+        "t0.exe"
+      ],
+      "tracked_socket_rows": [],
+      "tcp_listen_rows": 0,
+      "tcp_external_rows": 0,
+      "udp_rows": 0,
+      "result": "exit 0; 2 passed; 0 failed"
+    },
+    {
+      "label": "05_lsp_noop",
+      "command": "lanc lsp (initialize/initialized/shutdown/exit over stdio)",
+      "argv": [
+        "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
+        "lsp"
+      ],
+      "cwd": "C:\\Users\\20823\\Desktop\\Man语言开发",
+      "exit_code": 0,
+      "timed_out": false,
+      "process_lifetime_ms": 118.0,
+      "observe_window_utc": [
+        "2027-01-01T06:37:53.497Z",
+        "2027-01-01T06:37:54.265Z"
+      ],
+      "observe_window_local": [
+        "2027-01-01 14:37:53.497 +08:00",
+        "2027-01-01 14:37:54.265 +08:00"
+      ],
+      "observe_samples": 39,
+      "tracked_process_instances": 2,
+      "tracked_process_names": [
+        "lanc.exe",
+        "conhost.exe"
+      ],
+      "tracked_socket_rows": [],
+      "tcp_listen_rows": 0,
+      "tcp_external_rows": 0,
+      "udp_rows": 0,
+      "result": "exit 0; 2 JSON-RPC responses (id=1 initialize result; id=2 shutdown result); no TCP listen observed"
+    },
+    {
+      "label": "06_dap_noop",
+      "command": "lanc dap (initialize/disconnect over stdio)",
+      "argv": [
+        "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
+        "dap"
+      ],
+      "cwd": "C:\\Users\\20823\\Desktop\\Man语言开发",
+      "exit_code": 0,
+      "timed_out": false,
+      "process_lifetime_ms": 123.0,
+      "observe_window_utc": [
+        "2027-01-01T06:37:54.592Z",
+        "2027-01-01T06:37:55.349Z"
+      ],
+      "observe_window_local": [
+        "2027-01-01 14:37:54.592 +08:00",
+        "2027-01-01 14:37:55.349 +08:00"
+      ],
+      "observe_samples": 38,
+      "tracked_process_instances": 2,
+      "tracked_process_names": [
+        "lanc.exe",
+        "conhost.exe"
+      ],
+      "tracked_socket_rows": [],
+      "tcp_listen_rows": 0,
+      "tcp_external_rows": 0,
+      "udp_rows": 0,
+      "result": "exit 0; initialize response success; initialized event; disconnect response success; no TCP listen observed"
+    },
+    {
+      "label": "07_doctor",
+      "command": "lanc doctor --json",
+      "argv": [
+        "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
+        "doctor",
+        "--json"
+      ],
+      "cwd": "C:\\Users\\20823\\Desktop\\Man语言开发",
+      "exit_code": 0,
+      "timed_out": false,
+      "process_lifetime_ms": 482.0,
+      "observe_window_utc": [
+        "2027-01-01T06:37:55.677Z",
+        "2027-01-01T06:37:56.798Z"
+      ],
+      "observe_window_local": [
+        "2027-01-01 14:37:55.677 +08:00",
+        "2027-01-01 14:37:56.798 +08:00"
+      ],
+      "observe_samples": 56,
+      "tracked_process_instances": 8,
+      "tracked_process_names": [
+        "lanc.exe",
+        "conhost.exe",
+        "llvm-as.exe",
+        "ld.lld.exe",
+        "clang.exe"
+      ],
+      "tracked_socket_rows": [],
+      "tcp_listen_rows": 0,
+      "tcp_external_rows": 0,
+      "udp_rows": 0,
+      "result": "exit 0; 10 ok / 6 skip (D1-D16); no errors"
+    },
+    {
+      "label": "08_env_json",
+      "command": "lanc env --json",
+      "argv": [
+        "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
+        "env",
+        "--json"
+      ],
+      "cwd": "C:\\Users\\20823\\Desktop\\Man语言开发",
+      "exit_code": 0,
+      "timed_out": false,
+      "process_lifetime_ms": 92.0,
+      "observe_window_utc": [
+        "2027-01-01T06:37:57.109Z",
+        "2027-01-01T06:37:57.845Z"
+      ],
+      "observe_window_local": [
+        "2027-01-01 14:37:57.109 +08:00",
+        "2027-01-01 14:37:57.845 +08:00"
+      ],
+      "observe_samples": 38,
+      "tracked_process_instances": 3,
+      "tracked_process_names": [
+        "lanc.exe",
+        "conhost.exe",
+        "llvm-as.exe"
+      ],
+      "tracked_socket_rows": [],
+      "tcp_listen_rows": 0,
+      "tcp_external_rows": 0,
+      "udp_rows": 0,
+      "result": "exit 0; host/target x86_64-pc-windows-msvc; version 0.1.0; commit unknown"
+    },
+    {
+      "label": "09_new_project",
+      "command": "lanc new proj1",
+      "argv": [
+        "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
+        "new",
+        "proj1"
+      ],
+      "cwd": "C:\\Users\\20823\\Desktop\\Man大文件\\common-01-runtime-2027-01-01\\work",
+      "exit_code": 0,
+      "timed_out": false,
+      "process_lifetime_ms": 91.0,
+      "observe_window_utc": [
+        "2027-01-01T06:37:58.181Z",
+        "2027-01-01T06:37:58.910Z"
+      ],
+      "observe_window_local": [
+        "2027-01-01 14:37:58.181 +08:00",
+        "2027-01-01 14:37:58.910 +08:00"
+      ],
+      "observe_samples": 36,
+      "tracked_process_instances": 2,
+      "tracked_process_names": [
+        "lanc.exe",
+        "conhost.exe"
+      ],
+      "tracked_socket_rows": [],
+      "tcp_listen_rows": 0,
+      "tcp_external_rows": 0,
+      "udp_rows": 0,
+      "result": "exit 0; created mans.toml, mans.lock, src/main.man"
+    },
+    {
+      "label": "10_pkg_build",
+      "command": "lanc build (in proj1)",
+      "argv": [
+        "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
+        "build"
+      ],
+      "cwd": "C:\\Users\\20823\\Desktop\\Man大文件\\common-01-runtime-2027-01-01\\work\\proj1",
+      "exit_code": 0,
+      "timed_out": false,
+      "process_lifetime_ms": 607.0,
+      "observe_window_utc": [
+        "2027-01-01T06:37:59.221Z",
+        "2027-01-01T06:38:00.474Z"
+      ],
+      "observe_window_local": [
+        "2027-01-01 14:37:59.221 +08:00",
+        "2027-01-01 14:38:00.474 +08:00"
+      ],
+      "observe_samples": 57,
+      "tracked_process_instances": 6,
+      "tracked_process_names": [
+        "lanc.exe",
+        "conhost.exe",
+        "clang.exe",
+        "lld-link.exe"
+      ],
+      "tracked_socket_rows": [],
+      "tcp_listen_rows": 0,
+      "tcp_external_rows": 0,
+      "udp_rows": 0,
+      "result": "exit 0; built target/proj1.exe"
+    },
+    {
+      "label": "11_pkg_run",
+      "command": "lanc run (in proj1)",
+      "argv": [
+        "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
+        "run"
+      ],
+      "cwd": "C:\\Users\\20823\\Desktop\\Man大文件\\common-01-runtime-2027-01-01\\work\\proj1",
+      "exit_code": 0,
+      "timed_out": false,
+      "process_lifetime_ms": 827.0,
+      "observe_window_utc": [
+        "2027-01-01T06:38:00.790Z",
+        "2027-01-01T06:38:02.258Z"
+      ],
+      "observe_window_local": [
+        "2027-01-01 14:38:00.790 +08:00",
+        "2027-01-01 14:38:02.258 +08:00"
+      ],
+      "observe_samples": 72,
+      "tracked_process_instances": 7,
+      "tracked_process_names": [
+        "lanc.exe",
+        "conhost.exe",
+        "clang.exe",
+        "lld-link.exe",
+        "proj1.exe"
+      ],
+      "tracked_socket_rows": [],
+      "tcp_listen_rows": 0,
+      "tcp_external_rows": 0,
+      "udp_rows": 0,
+      "result": "exit 0; stdout empty (generated main returns 0)"
+    },
+    {
+      "label": "12_fmt_check",
+      "command": "lanc fmt --check work/01-hello.man",
+      "argv": [
+        "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
+        "fmt",
+        "--check",
+        "C:\\Users\\20823\\Desktop\\Man大文件\\common-01-runtime-2027-01-01\\work\\01-hello.man"
+      ],
+      "cwd": "C:\\Users\\20823\\Desktop\\Man语言开发",
+      "exit_code": 0,
+      "timed_out": false,
+      "process_lifetime_ms": 115.0,
+      "observe_window_utc": [
+        "2027-01-01T06:38:02.568Z",
+        "2027-01-01T06:38:03.328Z"
+      ],
+      "observe_window_local": [
+        "2027-01-01 14:38:02.568 +08:00",
+        "2027-01-01 14:38:03.328 +08:00"
+      ],
+      "observe_samples": 33,
+      "tracked_process_instances": 2,
+      "tracked_process_names": [
+        "lanc.exe",
+        "conhost.exe"
+      ],
+      "tracked_socket_rows": [],
+      "tcp_listen_rows": 0,
+      "tcp_external_rows": 0,
+      "udp_rows": 0,
+      "result": "exit 0; no output"
+    }
+  ],
+  "target_summary": {
+    "commands_total": 12,
+    "commands_exit_zero": 12,
+    "tracked_process_instances": 54,
+    "tracked_unique_pids": 54,
+    "tracked_process_name_counts": {
+      "lanc.exe": 19,
+      "conhost.exe": 12,
+      "llvm-as.exe": 3,
+      "clang.exe": 11,
+      "lld-link.exe": 5,
+      "a.out": 1,
+      "t0.exe": 1,
+      "ld.lld.exe": 1,
+      "proj1.exe": 1
+    },
+    "tracked_socket_rows": 0,
+    "tcp_listen_rows": 0,
+    "tcp_external_rows": 0,
+    "tcp_loopback_rows": 0,
+    "udp_rows": 0,
+    "other_interesting_tcp_rows": 0,
+    "command_lifetime_ms_sum": 3510.0,
+    "command_label_window_ms_sum": 11198.0,
+    "idle_tracked_sockets": 0,
+    "interpretation": "Under this bounded observer/window, no TCP LISTEN, no TCP external connection and no UDP bound socket were observed for the tracked lanc process tree. Not a proof of absence."
+  },
+  "positive_controls": [
+    {
+      "label": "pc_loopback_tcp",
+      "purpose": "loopback TCP positive control: server listen + client connect held ~1.4s",
+      "note": "separate Python test process; loopback only; NOT lanc traffic",
+      "test_process": "python.exe pid=29868",
+      "exit_code": 0,
+      "process_lifetime_ms": 1495.0,
+      "observed_socket_rows": [
+        {
+          "proto": "TCP4",
+          "local": "127.0.0.1:65373",
+          "remote": "0.0.0.0:0",
+          "state": "LISTEN",
+          "pid": 29868,
+          "proc": "python.exe",
+          "external": false,
+          "samples": 65,
+          "first_utc": "2027-01-01T06:38:03.902Z",
+          "last_utc": "2027-01-01T06:38:05.298Z"
+        },
+        {
+          "proto": "TCP4",
+          "local": "127.0.0.1:65373",
+          "remote": "127.0.0.1:65374",
+          "state": "ESTABLISHED",
+          "pid": 29868,
+          "proc": "python.exe",
+          "external": false,
+          "samples": 64,
+          "first_utc": "2027-01-01T06:38:03.926Z",
+          "last_utc": "2027-01-01T06:38:05.298Z"
+        },
+        {
+          "proto": "TCP4",
+          "local": "127.0.0.1:65374",
+          "remote": "127.0.0.1:65373",
+          "state": "ESTABLISHED",
+          "pid": 29868,
+          "proc": "python.exe",
+          "external": false,
+          "samples": 64,
+          "first_utc": "2027-01-01T06:38:03.926Z",
+          "last_utc": "2027-01-01T06:38:05.298Z"
+        }
+      ],
+      "validated": true
+    },
+    {
+      "label": "pc_external_tcp",
+      "purpose": "external TCP positive control: connect 223.5.5.5:443 held ~1.4s",
+      "note": "separate Python test process; validates host egress + observer external TCP detection; NOT lanc traffic",
+      "test_process": "python.exe pid=28640",
+      "exit_code": 0,
+      "process_lifetime_ms": 1609.0,
+      "observed_socket_rows": [
+        {
+          "proto": "TCP4",
+          "local": "192.168.1.2:65379",
+          "remote": "223.5.5.5:443",
+          "state": "ESTABLISHED",
+          "pid": 28640,
+          "proc": "python.exe",
+          "external": true,
+          "samples": 38,
+          "first_utc": "2027-01-01T06:38:06.774Z",
+          "last_utc": "2027-01-01T06:38:08.156Z"
+        }
+      ],
+      "validated": true
+    },
+    {
+      "label": "pc_udp_bound",
+      "purpose": "UDP positive control: two loopback UDP sockets bound, one datagram sent, held ~1.4s",
+      "note": "separate Python test process; validates UDP socket-table visibility only; UDP table has no remote peer; NOT lanc traffic",
+      "test_process": "python.exe pid=12672",
+      "exit_code": 0,
+      "process_lifetime_ms": 1736.0,
+      "observed_socket_rows": [
+        {
+          "proto": "UDP4",
+          "local": "127.0.0.1:52947",
+          "remote": "",
+          "state": "UDP_BOUND_LOCAL_ONLY",
+          "pid": 12672,
+          "proc": "python.exe",
+          "external": false,
+          "samples": 24,
+          "first_utc": "2027-01-01T06:38:09.856Z",
+          "last_utc": "2027-01-01T06:38:11.217Z"
+        },
+        {
+          "proto": "UDP4",
+          "local": "127.0.0.1:52948",
+          "remote": "",
+          "state": "UDP_BOUND_LOCAL_ONLY",
+          "pid": 12672,
+          "proc": "python.exe",
+          "external": false,
+          "samples": 24,
+          "first_utc": "2027-01-01T06:38:09.856Z",
+          "last_utc": "2027-01-01T06:38:11.217Z"
+        }
+      ],
+      "validated": true
+    }
+  ],
+  "host_background": {
+    "system_noise_unique_rows": 87,
+    "system_noise_note": "External TCP rows owned by processes other than tracked roots/descendants; host background noise, NOT attributed to lanc; sampled, not exhaustive.",
+    "top_owner_row_counts": [
+      {
+        "owner": "QQLive.exe (pid 14484)",
+        "rows": 17
+      },
+      {
+        "owner": "哔哩哔哩.exe (pid 29736)",
+        "rows": 7
+      },
+      {
+        "owner": "TTVoice.exe (pid 18932)",
+        "rows": 6
+      },
+      {
+        "owner": "EpicGamesLauncher.exe (pid 24140)",
+        "rows": 4
+      },
+      {
+        "owner": "QQ.exe (pid 26476)",
+        "rows": 3
+      },
+      {
+        "owner": "QQLive.exe (pid 15124)",
+        "rows": 3
+      },
+      {
+        "owner": "msedgewebview2.exe (pid 16948)",
+        "rows": 3
+      },
+      {
+        "owner": "QQLive.exe (pid 15804)",
+        "rows": 2
+      }
+    ],
+    "top_noise_samples": [
+      {
+        "proto": "TCP4",
+        "proc": "MsMpEng.exe",
+        "pid": 6468,
+        "remote": "57.155.141.116:443",
+        "state": "ESTABLISHED",
+        "samples": 9650
+      },
+      {
+        "proto": "TCP4",
+        "proc": "TTVoice.exe",
+        "pid": 18932,
+        "remote": "223.68.255.162:443",
+        "state": "ESTABLISHED",
+        "samples": 6512
+      },
+      {
+        "proto": "TCP6",
+        "proc": "DSH NEXT.exe",
+        "pid": 33136,
+        "remote": "[2409:8c28:203:1501::2a]:443",
+        "state": "ESTABLISHED",
+        "samples": 3391
+      },
+      {
+        "proto": "TCP6",
+        "proc": "QQLive.exe",
+        "pid": 14484,
+        "remote": "[2409:8c28:2880:1c:3f::1c]:443",
+        "state": "CLOSE_WAIT",
+        "samples": 2895
+      },
+      {
+        "proto": "TCP6",
+        "proc": "QQ.exe",
+        "pid": 26476,
+        "remote": "[2409:8c1e:75b0:1120::23]:443",
+        "state": "ESTABLISHED",
+        "samples": 1930
+      },
+      {
+        "proto": "TCP4",
+        "proc": "QQLive.exe",
+        "pid": 15804,
+        "remote": "36.155.163.78:443",
+        "state": "CLOSE_WAIT",
+        "samples": 1930
+      },
+      {
+        "proto": "TCP4",
+        "proc": "QQLive.exe",
+        "pid": 14484,
+        "remote": "36.155.163.78:443",
+        "state": "CLOSE_WAIT",
+        "samples": 1930
+      },
+      {
+        "proto": "TCP4",
+        "proc": "QQLive.exe",
+        "pid": 15124,
+        "remote": "36.155.163.78:443",
+        "state": "CLOSE_WAIT",
+        "samples": 1930
+      }
+    ],
+    "other_agent_lanc_pids": 63,
+    "other_agent_toolchain_pids": 248,
+    "other_agent_note": "other lanes' lanc/clang/lld/llvm processes were observed concurrently and excluded from target attribution (PID-tree); untracked external TCP rows for lanc/clang/lld/llvm names = 0; their loopback/UDP behavior was not tracked and is not claimed.",
+    "shared_host_concurrency_effect": "increased scheduling noise; max observer gap 140ms; target commands still all observed with 30-72 samples each."
+  },
+  "limitations": [
+    "非管理员；pktmon 存在但 `pktmon list` exit 5（拒绝访问）；无 tshark/tcpdump/dumpcap/Wireshark/Procmon/Sysmon/TCPView；无防火墙日志；未做抓包、ETW 或 WFP 审计；仅 OS 套接字表轮询。",
+    "轮询实际平均间隔 25.34ms、最大 140ms：短于采样间隔的短连接/SYN 尝试可能漏检；UDP 表只给本地端点，无远端/协议信息，短命 UDP/DNS 查询可能漏检；无载荷/TLS SNI/HTTP 主机名；无法区分『没有尝试』与『尝试被漏掉』。",
+    "本机在线（宽带）且非 clean VM/非断网、无 egress-deny；系统噪声 87 行（Defender/QQ/DSH 等后台外连）；其他 agent 并发 63 个 lanc + 248 个工具链进程（非目标）；共享宿主可能影响时序。",
+    "观察对象是本地 target/debug/lanc.exe（调试构建；9,580,032 B；SHA256 31294cfe…；mtime 14:36:04；--version commit unknown）；HEAD 2725a829d 提交于 14:36:54（晚 50s）；构建来源未被独立证明；非发布物/安装器/portable/SBOM；无发布与签名。",
+    "覆盖仅 12 个本地命令、观察器 24.5s、命令标签窗口合计约 8.9s、目标进程生命周期合计约 3.5s；未覆盖长时/定时器/空闲驻留；未跑 QEMU、交叉目标、freestanding、emit-ir/mir/asm、doc/edit/audit/target/pkg lock/verify 等；未覆盖安装器/IDE/LSP 客户端/自动更新。",
+    "仅 Windows x64；未覆盖 Linux/macOS/arm64；未做断网/故障注入/重启/升级/回滚。",
+    "观察器正例只验证了保持打开约 1.4s 的 loopback TCP、外部 TCP 与绑定 UDP；未验证亚采样间隔事件；外部正例 223.5.5.5:443 仅连通性对照，非产品端点。",
+    "附带发现（非网络结论）：examples/hello.man 等旧样例用 `#` 注释，当前词法报 E-LEX-CHAR；顶层 `print` 报 E-PARSE-ITEM；本次代表性观察使用 docs/manual/examples/01-hello.man 与 16-tests.man（两者通过）；未改样例/源码。",
+    "不写『运行态无遥测已证』『绝对零外连』『COMMON-01-2 已签核』『clean』；COMMON-01-4 仍 ⬜；COMMON-01 不关闭；Gate-L NOT_PASSED。"
+  ],
+  "source_scan_reference": {
+    "B6": "docs/l9.5/common-01-evidence-2027-01-01.md §2.1（产品源码 crates/ 与 std/ 静态扫描未见网络/遥测/账号/登录/付费/订阅/广告/抽成代码；唯一外部依赖 crates/man-lsp 的 serde_json；发布/验证脚本的 GitHub API/curl/wget 属于工具而非产品运行时）",
+    "reread_note": "verify-runtime 本轮只读 B6 并复核 crates/lanc/src 的同类关键词扫描（0 命中）；未重做 B6 全量扫描，未做依赖树/cargo tree；源码级静态证据本身不是运行态或供应链证明。"
+  },
+  "evidence": {
+    "report": "docs/l9.5/common-01-runtime-network-observation-2027-01-01.md",
+    "json": "docs/l9.5/common-01-runtime-network-observation-2027-01-01.json",
+    "raw_dir": "C:\\Users\\20823\\Desktop\\Man大文件\\common-01-runtime-2027-01-01",
+    "raw_observer_summary": "C:\\Users\\20823\\Desktop\\Man大文件\\common-01-runtime-2027-01-01\\logs\\observer-summary.json",
+    "raw_observer_summary_sha256": "3a97a1c88db0acff58486b19d5915ff805729800ce15aa3e84e6447be6da8a64",
+    "raw_observer_summary_size": 93604,
+    "raw_run_summary": "C:\\Users\\20823\\Desktop\\Man大文件\\common-01-runtime-2027-01-01\\logs\\run-summary.json",
+    "raw_run_summary_sha256": "6f7cae74debcd043ef183cae3cf5ffdf2760fd8be914bf72dc32fa615ae409df",
+    "harness": {
+      "run_observation.py": "582b3330bb2ef93dcef85d42aba032a5a913676609ad555d22a695795bf14200",
+      "NetObserver.cs": "6cb7cad11ad8f1c69aaaf8e15e8a312f60df74d74e18cd94e22d37684a27cc16",
+      "NetObserver.exe": "cf3e0ad77474bdf5c1152b7412f1d191a6e589b1596b2bbab514313f98c1bf07",
+      "build_evidence.py": "b66ab1bd5ff3f01136f7a1e68fe3f77bfdae4ef2a1230c2e119611950bf093d5"
+    },
+    "reproduce": "python \"C:\\Users\\20823\\Desktop\\Man大文件\\common-01-runtime-2027-01-01\\harness\\run_observation.py\"（运行于该目录；会重建 work/proj1 与 logs；不改仓库源码）",
+    "note": "raw 与 harness 位于 Man大文件（未入库）；入库仅本 JSON 与 md 报告及 open-issues 追加。"
+  },
+  "claims_and_non_claims": {
+    "claimed": [
+      "在上述窗口/方法下，目标 lanc 进程树未出现 TCP 监听/外连或 UDP 绑定记录",
+      "12 个代表性命令均 exit 0；观察前后 lanc SHA256 与 git status 未变",
+      "正例证明观察器可检出 loopback TCP、外部 TCP 223.5.5.5:443 与 UDP 绑定，且本机外网可用"
+    ],
+    "not_claimed": [
+      "不称运行态无遥测已证/绝对零外连/clean",
+      "不签核 COMMON-01-2、不关闭 COMMON-01、不勾 Gate、不改状态/HANDOFF/manifest",
+      "COMMON-01-4 仍 ⬜；不填外部用户/试用/市场证据",
+      "不称发布物/安装器/IDE/LSP 客户端/跨平台/第三方审计已审计",
+      "不把其他 agent 的 lanc/clang 进程或系统后台噪声归因给本次目标"
+    ]
+  },
+  "next_steps": [
+    "发布前：在 clean VM/断网或 egress-deny 环境补全包捕获（含安装器/IDE/LSP 客户端/发布物）与独立归因",
+    "发布前：发布物/安装器审计、依赖树/SBOM 审计、第三方/外部审计",
+    "把本有界观察作为 COMMON-01-2 的 Windows 本机子证据之一记录；COMMON-01-2 保持 🟡 未签核，待最终验证阶段统一判定",
+    "examples/ 旧样例漂移交 Lead/docs 线决定是否另开条目处理（本轮不改）"
+  ]
+}
