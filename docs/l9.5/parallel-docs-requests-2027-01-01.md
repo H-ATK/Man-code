@@ -10,7 +10,7 @@
 | B1 | `776b242ba` | 完整清单生成页 `docs/manual/19-complete-list.md` + 模板 + `scripts/manual-index.ps1` + 证据（首版 103 码）；B1b 随 S5 重生成 **104 码**（`E-TRAIT-BOUND`） |
 | B2 | `a71746f3e` | 教程 v0.3.4（§2.8 布局、§8.4/§12 用户泛型、附录 B/C/D 修正）+ HTML 重建 + 4 份 `-v034` 证据 |
 | B1b/B2b | `76ecb13c2` | GL-04b 状态同步（S1–S5 已落 + S6 规范回填；不写收口）+ 教程/HTML 最终版（123,826 B / 284,494 B / `053880d1…`@14:08:15）+ 19 重生成 104 码 + 证据刷新 |
-| B3 | 本次提交 | 参考手册 01–13 草稿（13 文件）+ `scripts/manual-reference-check.ps1`（16/16 PASS；证据 `gl-05-reference-check-2027-01-01.json`）+ README §2/§46 + 15 §15.7 + examples/09 注释修正 + open-issues ISS-20270101-04 + 本文件 |
+| B3 | `aecc0794e` | 参考手册 01–13 草稿（13 文件）+ `scripts/manual-reference-check.ps1`（16/16 PASS；证据 `gl-05-reference-check-2027-01-01.json`）+ README §2/§46 + 15 §15.7 + examples/09 注释修正 + 本文件；**open-issues ISS-20270101-04 已追加但未随此提交（共享文件有其他线未提交编辑，见 §3 事件）** |
 
 **核心证据**：`gl-05-manual-inventory-2027-01-01.md`；`gl-05-manual-index-2027-01-01.json`（19：19,196 chars，`md_sha256=569c2c15…`，104 码；`-CheckOnly` PASS）；`gl-05-*-2027-01-01-v034.json`（manual-verify 34/34、tutorial-check 13/13、fragments-check 0 failed [fences 128；complete-main 13；blocks 64；fragments 39]、fragments-verify 28/28）；`gl-05-reference-check-2027-01-01.json`（13 章/16 `man` 块/16 passed）。
 
@@ -31,6 +31,8 @@
 - `examples/09-string-format.man` 头注释 `formatted_len=20` → `34`（与 `examples.json` 期望/实测一致；`manual-verify` 仍 34/34）。
 - `scripts/manual-index.ps1`/模板：诊断码计数 103→104（随 S5 `E-TRAIT-BOUND`）；早先 14:05 观察到的 WIP 漂移已随 S5 提交 + 18 §3.0 同步消除（`-CheckOnly` 104/104 PASS）。
 - 未改 `crates/**`、`status/**`、`AGENTS.md`、`HANDOFF.md`、`规划清单/**`、`设计文档/**`、CI；未删证据；未 `git add -A`；只推 main；docs-only `[skip ci]`。
+- **共享 index 事件（如实）**：`aecc0794e` 因并发 git index 同时带入了 std-host 已 staged 的 G8-0 Pool 分片 4 文件（`docs/l9.5/gl-08-host-std-slice4-2027-01-01.md`、`std/README.md`、`std/crates/man-alloc/src/{lib.rs,pool.rs}`、`std/crates/man-alloc/tests/{pool_contract.rs,pool_no_alloc.rs}`、`std/crates/man-std/src/lib.rs`）。内容未改、未丢失；本线只 `git add` 自己的文件但无法控制共享 index 的并发暂存；未 reset/force（不重写历史）；已告知 std-host；请 Lead/记录以 `aecc0794e` 为实际 commit，std-host 无需重复提交这些文件、不删证据。
+- **`open-issues` 共享文件**：本线只追加 ISS-20270101-04（`Once`/`SpinLock` source-only BI WARN；P2/OPEN）；工作树同时含 std-host（ISS-02）/dap-debug（ISS-05）未提交编辑，故本线未整文件 `git add` 抢占提交；待相应线提交后核对（若对方提交包含本条目，以实际 commit 为准；若仍缺，再由本线或 Lead 补）。
 
 ## 4. 未做/阻塞/边界（如实）
 

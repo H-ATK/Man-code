@@ -33,6 +33,28 @@
   - fixer 修复 commit/验证：`3376fbaa`（fix，仅 `crates/l-codegen-llvm/src/emit.rs` + 新回归测试 `crates/l-codegen-llvm/tests/panic_debug_loc.rs`）。根因：`lower.rs` 把溢出/越界/除零等检查分支到**函数级共享 trap 块**（`[Panic] + unreachable`），其唯一 `call @l.panic` 的 span 落回函数声明行。修法（emit 写域内最小、非 `-g` IR 不变、语义不变）：`-g` 下为每个指向纯 panic 块的前驱分支发一个局部冷桩（`call void @l.panic()` + `unreachable`），指令沿用该前驱块末条语句的 `; @dbg`（即触发检查的表达式行）；原共享 trap 块已无入边则跳过，避免行表残留“声明行 → call @l.panic”。验证：`cargo test -p l-codegen-llvm` 40 passed（含新 1）；`cargo test -p l-codegen-llvm --test panic_debug_loc` 1 passed（boom 溢出→`return m + x` 行、mid 同行两检查→该行、pick 越界→`return a[i]` 行）；`cargo test -p lanc --test dap dap_panic_` 3/3；相关子集 `dap_hits_a_line_breakpoint_and_reports_the_frame`、`dap_exception_stop_and_exception_info` 通过；`cargo fmt -p l-codegen-llvm -- --check` exit 0。DAP 实测（`lanc dap` 真实协议 + repro 源）：`stopped` 文本 `l.boom:10`；stackTrace `l.panic:4 / l.boom:10 / l.mid:14 / main:19`；`l.boom` Locals `m=9223372036854775807, x=5`；`evaluate m` 成功；continue 后 `exited exitCode=9`。DWARF 行表复核：原 `0x...1070 line 8` 行消失，`callq l.panic` 地址落入 `...1038 line 10` 行区间。未改 `crates/lanc/src/dap.rs`、`crates/lanc/tests/dap.rs`、`crates/l-mir/src/**`；既有 `dap_panic_fault_frame_and_exception_info` 的宽松区间断言未收紧（dap-debug 写域），由新代码生成回归测试锁定行号。
 
 
+- **ISS-20270101-04**｜2027-01-01 / 来源：manual-writer GL-05 文档对照（`scripts/contract-bi.ps1 -CheckOnly`）｜严重度 P2（文档-源码不一致；非阻塞）｜状态 **OPEN**（待 Lead/GL-07 归类；本线未改 03/18/源码）
+  - 现象：`contract-bi.ps1 -CheckOnly` 报 `[WARN] source_only_types: source builtin types not in 03 BI table: Once, SpinLock`。源码内建类型 `Once`/`SpinLock` 已实现并由 resolver 识别（另有 `spin_new`/`spin_lock`/`once_new`/`once_get`/`call_once` 等 source-only 函数名），但 03 §5 BI 表（32 条）与 18 §7 BI-INDEX 未收录它们；用户只读 03/18 或 `19` §3 时不会看到这两个类型（`19` §3 只注明 source-only WARN，未列语义/签名）。
+  - 复现：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\contract-bi.ps1 -CheckOnly`（2027-01-01：`0 fail, 1 warn, 2 info`；03 32/85；18 §7 32/85；source funcs 131/types 33）。
+  - 期望：① Lead/GL-07 决定：把 `Once`/`SpinLock` 归为 planned/未承诺（不进 BI，但在 03/18/教程明确“不得当用户可用”），或补入 BI 概念索引（需改 03/18，属 Lead/GL-07 写域）；② 若它们已用户可用，教程/参考手册（`09`/`12` 章）应补最小可用说明；当前文档按“部分源码内建名存在、非本教程用户可用承诺”保守处理。
+  - 实际：`Once`/`SpinLock` 等存在；03 BI 表未列；`19` §3 只注明 WARN；本线不改 03/18/源码。GL-07 仍为 CLOSED（D385；F1 限定下 BI 仅生成化、source-only 列明）；不新开 IR、不阻塞 GL-05/GL-04b。
+  - 疑似文件/行：`设计文档/03-关键词、属性、内建名与语法总表.md` §5；`设计文档/18-附录：诊断码、属性、关键字、CLI总表.md` §7；`crates/l-hir/src/resolve.rs`（`Once`/`SpinLock`/`spin_*`/`once_*`）；`docs/manual/19-complete-list.md` §3。
+  - 是否阻塞当前切片：**否**。
+  - fixer 修复 commit/验证：不适用（非代码 bug；文档/BI 归类需 Lead/GL-07 决定；本线只记录）。
+
+- **ISS-20270101-05**｜2027-01-01 / 来源：dap-debug GL-11e DAP 切片 2 盘点（非 DAP 代码 bug；GL-11e/GAP-24 剩余需求缺口，需 codegen/平台/裸机写域）｜严重度 P2（非 P0；不阻塞当前 DAP 切片）｜状态 OPEN（交 Lead 排期/裁定）
+  - 现象/缺口（GL-11e 中 DAP-only 无法独立完成的部分；DAP 车道 1/2 切片已做 PE 展开多帧/调用者帧 Locals+`$reg`/Registers 非 volatile 恢复/panic 故障帧）：
+    1. **CFI**：`crates/lanc/src/dap.rs` 多帧只用 PE `.pdata`/`.xdata` 启发式（Windows x64）：`-g` 产物 `llvm-dwarfdump --debug-frame` 无 FDE（仅头）；`.pdata` 有 RUNTIME_FUNCTION、`.xdata` 为 unwind codes；无 DWARF `.debug_frame`/`.eh_frame` 解析；CHAININFO 链式 unwind 停止，内联/尾调不显示。Gate 清单 GL-11e 写「CFI」：若验收按 DWARF CFI 字面口径，需 codegen 发 CFI + DAP 解析（或 Lead/验收确认 Windows PE `.pdata`/`.xdata` 是否可作平台等价证据）。
+    2. **跨平台/Linux DAP**：`dap.rs` 为 `#[cfg(windows)]` 后端；非 Windows `serve()` 不支持；Linux 需另写调试后端（ptrace/`waitpid`/寄存器/断点/展开）+ 端口 DAP 协议层（当前协议/求值/变量格式化大量依赖 Windows 结构；不是小改）。
+    3. **裸机/QEMU/串口 panic 故障帧**：无串口/半主机故障帧协议、无 QEMU gdbstub 接入；当前 panic 故障帧仅 Windows x64 本地进程。
+    4. **panic 消息/位置**：`#[panic_handler] fn on_panic() !` 无参；DAP 只能报 `panic 故障帧` + 调用者帧/行号/可见局部（ISS-03 修复后行号=panic 表达式行）；要显示 panic 文本/表达式值需 codegen/MIR 传载荷或规范扩展（DAP 写域外）。
+  - 复现/核对：`grep -n "fn serve\\|cfg(windows)\\|unwind_step" crates/lanc/src/dap.rs`；`llvm-readobj --sections <exe>` 仅 `.pdata`/`.debug_info`/`.debug_line`（无 `.debug_frame`/`.eh_frame`）；`llvm-dwarfdump --debug-frame <exe>` 无 FDE；`cargo test -p lanc --test dap` 110 passed（本机 Windows x64；不代表 CFI/跨平台）。
+  - 期望：Lead 裁定/排期：① GL-11e「CFI」验收口径（DWARF CFI 真做 vs PE unwind 等价证据）；② Linux DAP 后端（平台/codegen 写域，可与 DAP-only 切片并行立项）；③ 裸机串口 panic 帧协议；④ panic 载荷传参（MIR/codegen/规范）；DAP 车道继续做不依赖它们的 DAP-only 项。
+  - 实际：DAP 切片 1（panic 故障帧）+ 切片 2（调用者帧非 volatile `$reg`/Registers，含 `apply_unwind_codes` 单测）已完成并验证；本项不阻塞；DAP 车道未改 `emit.rs`/前端/核心。
+  - 疑似文件/行：`crates/lanc/src/dap.rs`（`serve()`、`#[cfg(windows)]`、`unwind_step`/`apply_unwind_codes`）；`crates/l-codegen-llvm/src/emit.rs`（CFI/panic 载荷；未改）；`规划清单/Man三环Gate清单.md:179/207`。
+  - 是否阻塞当前切片：**否**（GL-11e 未关闭；需 Lead 裁定口径与排期，不新开 IR/P0、不 waiver）。
+  - fixer 修复 commit/验证：不适用（需求缺口，非既有 bug；fixer 若接 CFI/平台项需 Lead 先定写域/验收口径，勿与 b29 WIP 抢写）。
+
 > 新条目格式：
 > - **ISS-YYYYMMDD-NN**｜发现时间 / 来源（b29 切片）｜严重度（P0/P1/P2/阻塞/非阻塞）｜状态（OPEN / FIXING / FIXED-待复核 / WONTFIX-用户决定）
 >   - 现象：
