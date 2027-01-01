@@ -28,6 +28,7 @@ fn layer_dependency_direction_is_downward() {
     let root = workspace_root();
     let core = fs::read_to_string(root.join("crates/man-core/Cargo.toml")).unwrap();
     let alloc = fs::read_to_string(root.join("crates/man-alloc/Cargo.toml")).unwrap();
+    let platform = fs::read_to_string(root.join("crates/man-platform/Cargo.toml")).unwrap();
     let std_ = fs::read_to_string(root.join("crates/man-std/Cargo.toml")).unwrap();
 
     // core：零依赖（不得依赖 alloc/std）。
@@ -41,24 +42,34 @@ fn layer_dependency_direction_is_downward() {
     assert_eq!(alloc_deps.len(), 1, "man-alloc deps: {alloc_deps:?}");
     assert!(alloc_deps[0].starts_with("man-core"));
 
-    // std：只允许向下依赖 core + alloc，且二者都必须存在。
+    // platform：叶子（目标能力层；无依赖）。
+    assert!(
+        dependency_lines(&platform).is_empty(),
+        "man-platform must not depend on anything"
+    );
+
+    // std：只允许向下依赖 core + alloc + platform，且三者都必须存在。
     let std_deps = dependency_lines(&std_);
-    assert_eq!(std_deps.len(), 2, "man-std deps: {std_deps:?}");
+    assert_eq!(std_deps.len(), 3, "man-std deps: {std_deps:?}");
     assert!(std_deps.iter().any(|d| d.starts_with("man-core")));
     assert!(std_deps.iter().any(|d| d.starts_with("man-alloc")));
-    assert!(std_deps
-        .iter()
-        .all(|d| d.starts_with("man-core") || d.starts_with("man-alloc")));
+    assert!(std_deps.iter().any(|d| d.starts_with("man-platform")));
+    assert!(std_deps.iter().all(|d| d.starts_with("man-core")
+        || d.starts_with("man-alloc")
+        || d.starts_with("man-platform")));
 
-    // 三个 crate 无外部依赖（可离线构建、无隐藏传递依赖）。
+    // 四个 crate 无外部依赖（可离线构建、无隐藏传递依赖）。
     for (name, text) in [
         ("man-core", &core),
         ("man-alloc", &alloc),
+        ("man-platform", &platform),
         ("man-std", &std_),
     ] {
         for dep in dependency_lines(text) {
             assert!(
-                dep.starts_with("man-core") || dep.starts_with("man-alloc"),
+                dep.starts_with("man-core")
+                    || dep.starts_with("man-alloc")
+                    || dep.starts_with("man-platform"),
                 "{name} has unexpected external dependency: {dep}"
             );
         }
@@ -82,6 +93,14 @@ fn core_and_alloc_are_os_free_no_std() {
     assert!(!alloc_src.contains("extern crate std"));
     assert!(alloc_src.contains("extern crate alloc;"));
 
+    // man-platform：纯数据/能力门，no_std + forbid(unsafe_code)、无任何 extern crate。
+    let platform_src = fs::read_to_string(root.join("crates/man-platform/src/lib.rs")).unwrap();
+    assert!(platform_src.contains("#![cfg_attr(not(test), no_std)]"));
+    assert!(platform_src.contains("#![forbid(unsafe_code)]"));
+    assert!(
+        !platform_src.contains("extern crate std") && !platform_src.contains("extern crate alloc")
+    );
+
     // 宿主适配集中在 man-std::sys；man-std 只做重导出与宿主 OS 适配。
     let std_src = fs::read_to_string(root.join("crates/man-std/src/lib.rs")).unwrap();
     assert!(std_src.contains("pub mod sys"));
@@ -104,6 +123,16 @@ fn layer_reexports_expose_core_alloc_and_text() {
     let _ = man_std::env::Error::NotPresent;
     let _ = man_std::path::Path::new("ok").unwrap();
     let _ = man_std::process::args();
+    // G8-5 运行时参考：PlatformSpec 能力矩阵/E-PLATFORM 计划码（未接编译器）。
+    assert_eq!(
+        man_std::platform::PlatformSpec::HOST.allows(man_std::platform::Capability::Std),
+        Ok(())
+    );
+    assert_eq!(
+        man_std::platform::PlatformSpec::FREESTANDING.allows(man_std::platform::Capability::Fs),
+        Err(man_std::platform::PlatformError::NoFs)
+    );
+    let _ = man_std::platform::Profile::HostX64;
 }
 
 #[test]
@@ -119,4 +148,18 @@ fn g81_modules_exist() {
     ] {
         assert!(root.join(rel).exists(), "missing G8-1 module: {rel}");
     }
+}
+
+#[test]
+fn g85_platform_reference_is_reexported() {
+    let root = workspace_root();
+    assert!(root.join("crates/man-platform/src/lib.rs").exists());
+    assert_eq!(
+        man_std::platform::Profile::Freestanding.platform_spec(),
+        man_std::platform::PlatformSpec::FREESTANDING
+    );
+    assert_eq!(
+        man_std::platform::PlatformError::StdUnavailable.code(),
+        "E-PLATFORM-STD-UNAVAILABLE"
+    );
 }

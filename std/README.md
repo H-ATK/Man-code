@@ -1,12 +1,12 @@
 # `std/` — Man host std 独立运行时基础（GL-08 并行车道）
 
-> 状态：**G8-0 分片 1 + G8-1 分片 2 运行时参考已落**（新文件、独立 Cargo 工作区；42 tests）；
+> 状态：**G8-0 分片 1 + G8-1 分片 2 + G8-5 前置分片 3 运行时参考已落**（新文件、独立 Cargo 工作区；50 tests）；
 > **不是**已实现 host std，**未接入 `lanc`**，Man 源码当前**不能** `use std`；
 > GL-08 / GAP-17 / GAP-20 **不因此关闭**。
-> 验证口径：本机 Windows 实跑 42/42；Linux 仅 `cargo check --target x86_64-unknown-linux-musl --all-targets`
+> 验证口径：本机 Windows 实跑 50/50；Linux 仅 `cargo check --target x86_64-unknown-linux-musl --all-targets`
 > 编译检查通过，**未在 Linux 主机/CI 实跑**（不称双宿主验收）。
 > 规范：`设计文档/24-平台契约与host std.md` §4.1/§4.2/§4.3/§4.6/§5.3；计划：`docs/l9.5/gl-08-platform-contract-plan.md`。
-> 实施记录：`docs/l9.5/gl-08-host-std-slice1-2027-01-01.md`、`docs/l9.5/gl-08-host-std-slice2-2027-01-01.md`。
+> 实施记录：`docs/l9.5/gl-08-host-std-slice{1,2,3}-2027-01-01.md`；Design §4.7/§5.2 对应 `man-platform`。
 
 ## 1. 这是什么 / 不是什么
 
@@ -17,27 +17,32 @@
 - G8-1：`Path`/`OsStr`（显式 UTF-8 转换、非 Unicode 不替换/不截断）、无堆 `io::Error{kind,code}`、
   `fs::read/write/open/remove/metadata/read_dir`、`File::read/write/write_all`（RAII）、
   `process::args/exit`、`env::var/vars/set_var`、`core` 文本原语与 `String::from_utf8`/`push_char`。
+- G8-5 前置（`man-platform`）：`PlatformSpec` 能力投影、§5.2 能力矩阵、`E-PLATFORM-*` 9 个计划码字符串、
+  能力门（`allows`/`require_allocation`）、来源规则（源码不得声明/覆盖；target 只能更窄）。
 
 **不是**：
 - 不是 Man 编译器可见的 `core`/`alloc`/`std` 模块；`use std`、`std::fs`、`lanc env --json` 的
-  `std` 路径、`PlatformSpec`/`E-PLATFORM-*`、`#[global_allocator]`、freestanding 分配器注入均未实现；
+  `std` 路径、`PlatformSpec` 进 TargetSpec/`E-PLATFORM-*` 进 `codes::ALL` 与编译期拒绝、
+  `#[global_allocator]`、freestanding 分配器注入均未实现（PlatformSpec 仅有独立运行时参考）；
 - 不是 `String`/`Vec`/`Box` 的编译器内建实现（`text::String` 是 alloc 层独立的 owned UTF-8 参照；
   `Vec<u8>` 仍是 Rust host Vec 占位；内建 `String`/`Vec`/`alloc` 仍直连 `malloc`+`l.panic`）；
 - 不是 GL-08/Gate-L 的关闭证据；本工作区未改根 `Cargo.toml`/`Cargo.lock`，也未被根工作区/CI 纳入；
-- 未做 G8-2（`thread`/`Instant`/`sleep`/`io::stdout`/`stderr`）、G8-5 `PlatformSpec`、G8-4 FFI/ABI。
+- 未做 G8-2（`thread`/`Instant`/`sleep`/`io::stdout`/`stderr`）、G8-5 编译器侧（`TargetSpec`/`codes::ALL`/诊断发射）、
+  G8-4 FFI/ABI。
 
 ## 2. 分层与依赖方向（C-24-1）
 
 ```text
-man-std（host：Rust std 仅用于 OS 适配；模块 env/fs/io/path/process/sys/text）
+man-std（host：Rust std 仅用于 OS 适配；模块 env/fs/io/path/process/platform/sys/text）
    └─ man-alloc（no_std：Layout / Allocator / Region / AllocError / OOM / 注入 / String）
         └─ man-core（no_std + forbid(unsafe_code)：Unicode 文本原语；无 OS/无 I/O/无分配）
+   └─ man-platform（no_std + forbid(unsafe_code)、零依赖：PlatformSpec/E-PLATFORM 计划码/能力门；目标能力层）
 ```
 
-- 三个 crate 无 crates.io 外部依赖（离线可构建）；`man-core`/`man-alloc` 带
+- 四个 crate 无 crates.io 外部依赖（离线可构建）；`man-core`/`man-alloc`/`man-platform` 带
   `#![cfg_attr(not(test), no_std)]`；`man-alloc` 额外使用 Rust 内建 `alloc` crate 实现 `String`
   （不依赖 OS/Rust `std`，但最终二进制需要全局分配器：host 由 Rust `std` 提供；freestanding 注入待实现）。
-- `man-std` 依赖方向只向下；`tests/layering.rs` 自检依赖方向、`no_std`、模块存在与重导出。
+- `man-std` 依赖方向只向下（core/alloc/platform）；`tests/layering.rs` 自检依赖方向、`no_std`、模块存在与重导出。
 
 ## 3. OOM 策略（写死；24 章 §4.2-c/§5.3）
 
@@ -73,7 +78,11 @@ man-std（host：Rust std 仅用于 OS 适配；模块 env/fs/io/path/process/sy
 | `#[global_allocator]` / freestanding 分配器注入 | ⬜ 未做 | 编译器/链接契约；本工作区只提供原语/Region |
 | `Pool<T,N>` | ⬜ 未做 | 依赖泛型/GL-04b；留给后续切片 |
 | `thread`/`time`/`io::stdout`/`stderr`（G8-2） | ⬜ 未做 | 本切片不包含 |
-| `PlatformSpec`/`E-PLATFORM-*`（G8-5） | ⬜ 未做 | 属 compiler/target 层；后续切片/排期 |
+| `platform_spec_from_target`（G8-5 前置） | 🟡 运行时参考（profile→能力投影；非真实 triple 解析） | `man-platform/tests/platform_contract.rs` |
+| `platform_spec_cannot_be_overridden`（G8-5 前置） | 🟡 运行时参考（源码声明恒 `SpecConflict`；target 只能更窄） | 同上 |
+| `none_target_use_std_rejected` / `none_target_fs_rejected`（G8-5 前置） | 🟡 运行时参考（能力门/计划码；**非编译期拒绝**） | 同上 |
+| 能力矩阵 / 注入后 alloc / 9 个计划码 | 🟡 运行时参考 | `platform_capability_matrix_matches_24_5_2`、`freestanding_alloc_requires_injection`、`platform_error_codes_are_planned` |
+| `PlatformSpec` 进 TargetSpec / `E-PLATFORM-*` 进 `codes::ALL` / 编译期拒绝 | ⬜ 未做 | 属 compiler/target 层（G8-5 后续） |
 | Man 源码端到端 / `use std` | ⬜ 未做 | 需 compiler core 接入（`open-issues` ISS-20270101-02） |
 
 ## 5. G8-1 API 摘要与已知偏差（诚实口径）
@@ -97,12 +106,18 @@ man-std（host：Rust std 仅用于 OS 适配；模块 env/fs/io/path/process/sy
   调用（本 shim 不做线程同步保证；测试只在独立测试进程/单测试二进制内修改 env）。
 - `text`：`String::from_utf8(Vec<u8>) -> Result<String, Utf8Error>`（校验后复用缓冲区）；
   `push_char(c) -> Result<(), AllocError>`（`try_reserve` 先于写入；失败内容不变、不 panic）。
+- `platform`（`man-platform` 重导出）：`PlatformSpec::{HOST, FREESTANDING, UEFI, WASM32, THUMB_V8M}`、
+  `Profile::{HostX64, Freestanding, Uefi, Wasm32, ThumbV8m}`、`Capability`、`PlatformError`（9 个计划码
+  `code()`；**未进编译器 `codes::ALL`**）、`with_alloc_injected`、`allows`、`require_allocation`、
+  `apply_target_narrowing`、`reject_source_override`。`Profile` 是 §5.2 能力族的运行时参考，不是 `--target`
+  语法；真实目标解析/诊断发射/包依赖检查均未实现；UEFI 的 fs/stdio 等按 §5.2 目标列取真，不代表已实现。
 
 ## 6. `unsafe` 账本（R-24.8-e）
 
 | 位置 | unsafe 操作 | 前置/后置条件与测试 |
 |---|---|---|
 | `man-core` | 无 | `#![forbid(unsafe_code)]` |
+| `man-platform` | 无 | `#![forbid(unsafe_code)]`；纯数据/能力门；`platform_contract.rs` |
 | `man-alloc`（库） | `alloc_zeroed` 清零、`realloc` 拷贝/释放、`try_*`/`dealloc` 转发、`Region::from_raw_parts`/`try_alloc`、`FailureInjector::dealloc` | 同分片 1：`SAFETY:` 说明 + `deny(unsafe_op_in_unsafe_fn)`；`alloc_contract.rs`/`region_contract.rs` |
 | `man-alloc::string`（库） | 无（Rust `alloc::String::try_reserve`/`push_str` 安全 API） | `from_utf8_invalid_is_err`、`string_push_char_*` |
 | `man-std`（库） | `sys::SystemAllocator::alloc`/`dealloc` 调用 Rust `std::alloc::System` | 构造自校验 Layout、同分配器/同布局/未释放；`oom_policy.rs` |
@@ -113,7 +128,7 @@ man-std（host：Rust std 仅用于 OS 适配；模块 env/fs/io/path/process/sy
 
 ```powershell
 cargo fmt --manifest-path std/Cargo.toml --all -- --check
-cargo test --manifest-path std/Cargo.toml            # 42 tests（G8-0 26 + G8-1 16；child 进程重跑不计入）
+cargo test --manifest-path std/Cargo.toml            # 50 tests（G8-0 26 + G8-1 16 + G8-5 前置 8；child 进程重跑不计入）
 cargo clippy --manifest-path std/Cargo.toml --all-targets -- -D warnings
 cargo check --manifest-path std/Cargo.toml --target x86_64-unknown-linux-musl --all-targets   # Linux 仅编译检查
 ```
@@ -121,6 +136,6 @@ cargo check --manifest-path std/Cargo.toml --target x86_64-unknown-linux-musl --
 ## 8. 接入待办（需 compiler core / 根 Cargo；已报 Lead）
 
 见 `docs/l9.5/open-issues-2027-01-01.md` ISS-20270101-02：`std/` 尚未进根工作区/CI；Man 可见
-`std` 模块、`PlatformSpec`/`E-PLATFORM-*`、`try_*`/`AllocError` 接入内建 helper、
+`std` 模块、`PlatformSpec` 进 TargetSpec/`E-PLATFORM-*` 进 `codes::ALL` 与编译期拒绝、`try_*`/`AllocError` 接入内建 helper、
 `#[global_allocator]`/freestanding 注入都需 compiler core（b29 写域）或 Lead 排期。本工作区不改
 `crates/**`、根 `Cargo.toml`/`Cargo.lock`。

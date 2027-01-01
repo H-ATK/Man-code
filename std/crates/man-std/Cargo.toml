@@ -9,3 +9,4 @@ description = "GL-08 / G8-0: independent host std runtime groundwork (allocator 
 [dependencies]
 man-alloc = { path = "../man-alloc" }
 man-core = { path = "../man-core" }
+man-platform = { path = "../man-platform" }

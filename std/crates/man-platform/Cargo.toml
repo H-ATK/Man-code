@@ -1,0 +1,9 @@
+[package]
+name = "man-platform"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+description = "GL-08 / G8-5 groundwork: independent PlatformSpec capability matrix + planned E-PLATFORM-* codes (runtime reference; not wired into compiler)"
+
+[dependencies]

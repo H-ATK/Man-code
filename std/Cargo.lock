@@ -14,9 +14,14 @@ name = "man-core"
 version = "0.1.0"
 
 [[package]]
+name = "man-platform"
+version = "0.1.0"
+
+[[package]]
 name = "man-std"
 version = "0.1.0"
 dependencies = [
  "man-alloc",
  "man-core",
+ "man-platform",
 ]

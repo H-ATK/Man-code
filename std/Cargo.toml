@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/man-core",
     "crates/man-alloc",
+    "crates/man-platform",
     "crates/man-std",
 ]
 
