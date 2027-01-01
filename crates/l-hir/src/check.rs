@@ -7698,6 +7698,34 @@ impl Checker<'_> {
 
                 let mut covered = vec![false; variants.len()];
                 let mut has_wild = false;
+                // 2027-01-02 GL-04f：局部含堆枚举的守卫放宽——仅当所有分支都不绑定 owned 载荷；
+                // 任何 owned 绑定仍让被匹配值可能被消费，暂不允许守卫（显式拒绝）。
+                let any_owned_binding = arms.iter().any(|arm| {
+                    let (fields, bindings) = match &arm.pat {
+                        HirArmPat::Variant {
+                            index, bindings, ..
+                        } => (variants.get(*index as usize).map(|(_, f)| f), bindings),
+                        HirArmPat::PreludeVariant {
+                            variant, bindings, ..
+                        } => (
+                            variants
+                                .iter()
+                                .find(|(name, _)| name == variant)
+                                .map(|(_, f)| f),
+                            bindings,
+                        ),
+                        _ => return false,
+                    };
+                    let Some(fields) = fields else {
+                        return false;
+                    };
+                    bindings.iter().enumerate().any(|(i, b)| {
+                        b.is_some()
+                            && fields
+                                .get(i)
+                                .is_some_and(|t| self.types.data(*t).needs_drop(self.types))
+                    })
+                });
                 // 外层期望的类型就是结果的期望类型：让首个分支的字面量能落位
                 let mut result_ty: Option<TyId> = expected;
 
@@ -7952,12 +7980,17 @@ impl Checker<'_> {
                             );
                         }
                         if is_enum_pat {
-                            if !ref_match && self.types.data(scrutinee_ty).needs_drop(self.types) {
+                            let scrutinee_is_local =
+                                matches!(scrutinee.kind, HirExprKind::Local(_));
+                            if !ref_match
+                                && self.types.data(scrutinee_ty).needs_drop(self.types)
+                                && !(scrutinee_is_local && !any_owned_binding)
+                            {
                                 self.diags.push(
                                     Diagnostic::error(
                                         codes::UNSUPPORTED,
                                         arm.span,
-                                        "带守卫的枚举 `match` 暂不支持需要析构的被匹配值（String/Vec/Box/含堆枚举）；先 `match &e` 或只用无堆值",
+                                        "带守卫的枚举 `match` 暂不支持需要析构的临时被匹配值或含 owned 载荷绑定（String/Vec/Box/含堆枚举）；局部变量且只用 `_`/Copy 载荷时可用，或先 `match &e`",
                                     )
                                     .with_help(
                                         "改用 `match &e`（只读）并把载荷按 Copy 绑定；或在分支体内用 `if` 语句处理条件",

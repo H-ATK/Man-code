@@ -2,8 +2,9 @@
 //!
 //! v1 范围：标量字面量（整数/bool/char）与 `_` 分支，以及 Copy/no-drop 枚举变体（含 Copy 载荷绑定）守卫；
 //! 模式命中后守卫为 false 继续按顺序尝试后续分支（同值字面量/同变体/后续 `_`/兜底）；守卫类型必须 bool；
-//! 守卫 `_` 与守卫变体不算穷尽覆盖（穷尽性仍需无守卫分支）。需要析构的被匹配值（如含 String 的 enum）
-//! 或非 Copy 载荷绑定显式 `E-UNSUPPORTED`；`if let P = e if cond` / `while let P = e if cond` 同样支持
+//! 守卫 `_` 与守卫变体不算穷尽覆盖（穷尽性仍需无守卫分支）。需要析构的临时被匹配值（如含 String 的 enum）
+//! 或任一分支绑定需析构载荷显式 `E-UNSUPPORTED`；局部变量且只用 `_`/Copy 载荷时可用（不消费）。
+//! `if let P = e if cond` / `while let P = e if cond` 同样支持
 //! （守卫 false 走 else / 退出循环）；`let ... else` 守卫支持（2027-01-02，守卫可读模式绑定，
 //! false 走 else，运行期/常量同语义）。
 //! 运行期与常量求值（`const`/`const fn`）同语义（`eval_const_match`）。
@@ -339,6 +340,70 @@ fn main() i64 {
 }
 
 #[test]
+fn drop_enum_local_guards_preserve_value_run() {
+    const SRC: &str = r#"
+enum E { A, B(String) }
+
+fn score(e: E, flag: bool) i64 {
+    let v: i64 = match e {
+        E::A if flag => 10i64,
+        E::A => 20i64,
+        E::B(_) if flag => 30i64,
+        E::B(_) => 40i64,
+    }
+    let n: i64 = match e {
+        E::A => 0i64,
+        E::B(s) => string_len(s) as i64,
+    }
+    return v + n
+}
+
+fn ifcheck(e: E, flag: bool) i64 {
+    let mut r = 0i64
+    if let E::A = e if flag { r = 100i64 } else { r = 1i64 }
+    let n: i64 = match e {
+        E::A => 0i64,
+        E::B(s) => string_len(s) as i64,
+    }
+    return r + n
+}
+
+fn check_tmp(e: E, flag: bool) i64 {
+    let tmp = e
+    let v: i64 = match tmp {
+        E::A if flag => 5i64,
+        E::A => 6i64,
+        E::B(_) if flag => 7i64,
+        E::B(_) => 8i64,
+    }
+    let n: i64 = match tmp {
+        E::A => 0i64,
+        E::B(s) => string_len(s) as i64,
+    }
+    return v + n
+}
+
+fn main() i64 {
+    if score(E::A, true) != 10i64 { return 1i64 }
+    if score(E::A, false) != 20i64 { return 2i64 }
+    if score(E::B(string_from("abcd")), true) != 34i64 { return 3i64 }
+    if score(E::B(string_from("abcd")), false) != 44i64 { return 4i64 }
+    if ifcheck(E::A, true) != 100i64 { return 5i64 }
+    if ifcheck(E::B(string_from("xyz")), false) != 4i64 { return 6i64 }
+    if ifcheck(E::B(string_from("xyz")), true) != 4i64 { return 7i64 }
+    if check_tmp(E::B(string_from("mn")), true) != 9i64 { return 8i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("drop_local", SRC, false);
+    assert_eq!(
+        c,
+        Some(0),
+        "局部含堆枚举守卫（match/if let，含同名 tmp 局部）应保留值并 exit 0：{out}{err}"
+    );
+}
+
+#[test]
 fn guard_diagnostics_and_boundaries() {
     let cases: Vec<(&str, String, &str, &str)> = vec![
         (
@@ -355,9 +420,15 @@ fn guard_diagnostics_and_boundaries() {
         ),
         (
             "enum_guard_needs_drop_unsupported",
-            "enum E { A, B(String) }\nfn main() i64 { let e: E = E::A\n return match e { E::A if true => 1i64, _ => 0i64 } }\n".to_string(),
+            "enum E { A, B(String) }\nfn main() i64 { return match E::A { E::A if true => 1i64, _ => 0i64 } }\n".to_string(),
             "E-UNSUPPORTED",
-            "带守卫的枚举 `match` 暂不支持需要析构的被匹配值",
+            "带守卫的枚举 `match` 暂不支持需要析构的临时被匹配值",
+        ),
+        (
+            "enum_guard_drop_with_other_owned_binding",
+            "enum E { A, B(String) }\nfn main() i64 { let e: E = E::A\n return match e { E::A if true => 1i64, E::B(s) => string_len(s) as i64, _ => 0i64 } }\n".to_string(),
+            "E-UNSUPPORTED",
+            "带守卫的枚举 `match` 暂不支持需要析构的临时被匹配值",
         ),
         (
             "enum_guard_owned_binding_unsupported",

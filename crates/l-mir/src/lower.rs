@@ -12229,7 +12229,12 @@ impl<'a> FnBuilder<'a> {
             .map(|l| l.name == "tmp")
             .unwrap_or(false);
         // 引用 scrutinee：只读（不搬载荷/不析构原 enum）；绑定已由 checker 拒 → 一律不消费。
-        let consuming = !ref_scrutinee && enum_needs_drop && (arms_bind_owned || scrutinee_is_temp);
+        // 2027-01-02 GL-04f：含守卫且无 owned 绑定时，局部 scrutinee 由 checker 确保不消费；
+        // 不再按 `tmp` 名称把同名用户局部误判成临时值。
+        let any_guard = arms.iter().any(|a| a.guard.is_some());
+        let consuming = !ref_scrutinee
+            && enum_needs_drop
+            && (arms_bind_owned || (scrutinee_is_temp && !any_guard));
         if consuming {
             self.mark_place_moved(&scrutinee_place);
         }
