@@ -135,6 +135,7 @@
     "trim": "python scripts/trim_docs.py",
     "windows": "17/Gate 20 bullets; 21 10 sections; KP 10 P blocks",
     "caps": "AGENTS 14336; HANDOFF 8192; manifest 30720; KP 40000; 21 20000; 17/Gate 250000",
-    "status": "b29 hook pending confirmation; first check failures=0 warnings=3"
+    "status": "ACTIVE: b29 hooked round_docs/commit/close/patch; tested at B39-R2 3ad68afc0 (trim+budget exit=0; windows 17/Gate 3, 21 7, KP 7; rollover expected R6/R19)",
+    "last_verified": "2027-01-01 12:57"
   }
 }
