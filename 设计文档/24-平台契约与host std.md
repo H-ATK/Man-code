@@ -261,7 +261,7 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 
 > 本表是**目标能力设计**，现状列才是实现状态。"真"= 规范上该目标族拥有该能力；"仅注入"= 只有显式提供分配器才为真；"std 可用"= 目标形态允许 `use std`（当前无 std crate，全部 ⛔）。UEFI 归 freestanding 家族（固件环境，无进程/线程模型），能力按固件协议单列。
 
-> **D94 兼容目标不改变本表**：32/64 位冷门/DIY 架构的 AOT 兼容（MIR→C/LLVM/胖包）是 1.0 兼容批次（19 §4.17），需目标 profile/BSP/证据；未实现/未验证不计入支持。8/16 位仍非目标。
+> **D94 兼容目标不改变本表**：32/64 位冷门/DIY 架构的 AOT 兼容（MIR→C/LLVM/胖包）是 1.0 兼容批次（19 §4.17），需目标 profile/BSP/证据；未实现/未验证不计入支持。8/16 位仍非目标。**A6/D500：D94 不阻塞 Gate-L/Gate-E；排在 Gate-E 后，与四驱动库/Pure 并行，BOMB-01 前完成**。
 
 ### 5.3 allocator 失败策略表
 
@@ -275,7 +275,7 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 
 ### 5.4 多架构目标 profile 与目标解析（D94；规划，未实现）
 
-> 决策见 19 §4.17 D94；12 §12.4.4-C、14 §3.8.6。**规划；不改变当前平台矩阵/现状**。范围仅 32/64 位；8/16 位不做。
+> 决策见 19 §4.17 D94、D500（A6）；12 §12.4.4-C、14 §3.8.6。**规划；不改变当前平台矩阵/现状**。范围仅 32/64 位；8/16 位不做；**D94 不阻塞 Gate-L/Gate-E，Gate-E 后与四驱动库/Pure 并行，BOMB-01 前完成**。
 
 **目标 profile 字段（语义）**：
 
@@ -320,13 +320,13 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 
 - **公共核心**：一套 Man System（Gate-L）+ C ABI/FFI + Cap/域/UserPtr + 并发/异步/线程/TLS + host std/allocator + 诊断/工具链 + 目标 profile/AOT；不在 core 写平台特判。
 - **四要求**：无 GC/隐藏分配/运行时；安全默认/不静默错值；语言核心/27 关键字不膨胀；平台 API 放独立 SDK/驱动/BSP/`compat/`；不承诺“一份代码/一个二进制通吃所有平台”。
-- **顺序**：Gate-L → Gate-E → Gate-S；嵌入式 post-Gate-E；D94/D95 按 D93 1.0 兼容批次；不改 D72/D90/ED-53/ED-55；不新开 Gate。**服务器线路已删除（D108）**。
+- **顺序**：Gate-L → Gate-E → Gate-S；嵌入式 post-Gate-E；**D94 不阻塞 Gate-L/Gate-E，排在 Gate-E 后，与四驱动库/Pure 并行，BOMB-01 前完成（A6/D500）**；**D95 可选 post-Gate-E，不计入 Gate-E 首期/DM-EMB 核心验收**；不改 D72/D90/ED-53/ED-55；不新开 Gate。**服务器线路已删除（D108）**。
 - **不做**：8/16、XT/AT/8086、Windows 内核驱动/反作弊、平台 API 塞 core、语言方言/领域关键字、所有 DIY/板卡承诺；**服务器产品线/完整栈/服务器 profile（D108 删除）**。
 - 详见 19 D96/D108、17 §3.2.19/§5.4、22 GAP-27（已删除）、GAP-16/D94/D95、Pure 设计文档与 D95 编辑器文档。
 
 ### 5.6 五模式/目标能力/库使用矩阵与负例测试（D97；规划）
 
-> 决策见 19 §4.20 D97；模式/库矩阵见编辑器 26.10；**规划，不改当前平台矩阵/§5.2**，不新增模式/语法。**“五模式”是设计/模式矩阵本体，不等于首期交付五个编辑器页面**（D326：首期 EMB/DRV/LIB+项目中心，ISO/APP 暂缓；D497：页面独立/函数定位条见 17 §3.4.3）。
+> 决策见 19 §4.20 D97、D500；模式/库矩阵见编辑器 26.10；**规划，不改当前平台矩阵/§5.2**，不新增模式/语法。**“五模式”是设计/模式矩阵本体，不等于首期交付五个编辑器页面**（D326/D497/D500：首期 EMB/DRV/LIB+项目中心；ISO/APP 设计保留、首期不展示入口；页面独立/函数定位条/两级验收见 17 §3.4.3）。
 
 **目标 profile 增补（D97 规划字段，与 24 §5.4/D94 对齐）**：
 
@@ -358,7 +358,7 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 8. 服务器 API 已删除（D108）；network/tls 仅作 host/Pure 最小系统能力，嵌入/驱动/无能力目标 → 拒绝；不得新增第六模式；
 9. C/asm/unsafe 绕过被禁子系统 → 包/链接/审计拒绝（允许模式内的显式出口除外）。
 
-**阶段/归属**：GL-08/PlatformSpec + GAP-20；GAP-16/D94 profile；GAP-22/GL-04e 包元数据；编辑器 26.10/26.7.3；D95 post-Gate-E；D97 设计/验收，**不是 Gate-L must、不新开 Gate**；未实现，不宣称当前已保证。**首期编辑器范围按 D326/D497（EMB/DRV/LIB+项目中心；ISO/APP 暂缓；非统一页面）**。
+**阶段/归属**：GL-08/PlatformSpec + GAP-20；GAP-16/D94 profile；GAP-22/GL-04e 包元数据；编辑器 26.10/26.7.3；**D94 不阻塞 Gate-L/Gate-E，Gate-E 后与四驱动库/Pure 并行，BOMB-01 前完成（A6/D500）**；**D95 可选 post-Gate-E（不计入 Gate-E 首期/DM-EMB 核心验收）**；D97 设计/验收，**不是 Gate-L must、不新开 Gate**；未实现，不宣称当前已保证。**首期编辑器范围按 D326/D497/D500（EMB/DRV/LIB+项目中心；ISO/APP 设计保留、首期不展示入口；非统一页面；Gate-E 两级验收）**；**A5/D500：GAP-21/22 为 Gate-E 入口硬条件（语言阶段关闭、无通用 waiver）；GAP-11 仅 E0–E1 限时 waiver、E2 前必须关闭**。
 
 ### 5.7 库包 `.manpkg` 的验证/目标/模式契约（D98/D99；规划）
 
@@ -497,7 +497,7 @@ cargo test -p lanc --test checks -- no_alloc            # #[no_alloc] 调用图
 |---|---|---|---|---|
 | **GAP-06** 内存代管/析构 | 要求 std 句柄 RAII（`File`/`Thread`）、dogfood 手动 free=0 | `drop(v)`/隐式 Drop 部分落地；`Drop` trait/泛型 move/`panic=abort` 规则未做；无 std 句柄 | Drop trait + move 状态机 + 析构顺序 + `vec_free`/`string_free` 降级 | 02/09/11/13 |
 | **GAP-10** FFI/ABI | 要求 C ABI 子集 + 回调 + 版本化结构体 + 双向互测 | `extern "C"` 最小可用；无版本化/回调/互测；mangling 只有 `l.<name>` | C ABI 子集规范 + 版本化结构体规则 + Man↔C 互测 + mangling 落地 | 07/12 |
-| **GAP-11** 增量/缓存/LSP | 受影响（编辑器前置），不属本章实现 | 无增量编译/缓存；LSP 每次 didOpen 全量 spawn | 增量或查询级缓存 + LSP 复用 + 10k 行 <200ms/次 | 07/14 |
+| **GAP-11** 增量/缓存/LSP | 受影响（**Gate-E 入口：仅 E0–E1 限时 waiver，E2 前必须关闭；A5/D500**），不属本章实现 | 无增量编译/缓存；LSP 每次 didOpen 全量 spawn | 增量或查询级缓存 + LSP 复用 + 10k 行 <200ms/次 | 07/14 |
 | **GAP-17** OOM/分配边界 | 要求失败可见（abort/`Result`）、`try_alloc`、freestanding 分配器注入、null 负例 | CRT 直映射；`String::from` 静默空串；`push_str` 不查 null；无 `try_*` | OOM 语义三选一写死 + codegen 检查 + freestanding 禁止/注入 + 注入测试 | 11/12/13 |
 | **GAP-20** 平台契约/host std | **本章即其规范正文**（17 章 **GL-08**；GL-09 的“生命周期/分配”地基项）：host std 最小 API + allocator/freestanding + `PlatformSpec` + 分层/`#[no_alloc]` 闭环 + 五项验收 | 全部 ⬜（无 std/allocator/`PlatformSpec`；OOM 另见 GAP-17） | 22 章 GAP-20 的 6 条关闭条件 | 13/14/24 |
 | **GAP-23** 地址空间/syscall/`UserPtr` | 本章 §4.8-c 定义 `Cap`/`UserPtr` 安全边界（`UserPtr` 不可直接解引用、必须“校验+拷贝”）；GL-09“能力/地址空间”地基项；独立页表/CR3/syscall ABI 形状归 10/12 章 | 仅契约，`UserPtr` 类型与 syscall ABI 均未实现 | 22 章 GAP-23 关闭条件（三章联动） | 10/12/24 |
@@ -515,6 +515,8 @@ cargo test -p lanc --test checks -- no_alloc            # #[no_alloc] 调用图
 | 大文件不卡；用户装到 std；不手写 free | 增量/LSP（GAP-11）；full 包 + doctor D3（GAP-12）；RAII/`Drop`（GAP-06） | ⬜/🟡 |
 
 **结论**：本章定义的 host std 最小集**一条都未实现**；`String`/`Vec` 只是编译器内建子集且 OOM 不满足"安全默认"。按 **D72**，编辑器代码本身也要等 Gate-L；**"现在写不了编辑器"是能力事实，不是排期问题**。现在真实可用的只有：`print`/`format`/`format_into`/`kprint`（✅ 编译期内建）、`String`/`Vec` 子集与 `malloc/free` 直映射（🟡，GAP-17）、`extern "C"` 最小 ABI（🟡，GAP-10）、`--freestanding` 启动（✅ x86_64）、`#[no_alloc]` 调用图（✅ 限内建）、工具链 `lanc fmt/lsp/dap/doc/pkg`（✅，工具侧）。
+
+> **Gate-E 入口 GAP（A5/D500）**：**GAP-21、GAP-22 是 Gate-E 入口硬条件**，在语言阶段（Gate-E 前）关闭，**不再允许通用 waiver**；**GAP-11 仅 E0–E1 允许限时 waiver**（仅当全量同步达到性能门；E0–E1 期间可记录），**E2 前必须关闭**，不接受长期 blanket waiver；**GAP-21/22 不是 Gate-L 新增必选，不改变 Gate-L 清单/定义**。
 
 ### 9.3 系统基础原语（D108；非服务器产品）
 
