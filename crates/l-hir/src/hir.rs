@@ -281,6 +281,13 @@ pub enum HirStmt {
         then: HirBlock,
         otherwise: Option<Box<HirStmt>>,
     },
+    /// GL-04f：`let <pat> = <scrutinee> else { <发散块> }`（GAP-19 条件 3）。
+    /// 成功：绑定进入**当前**作用域；失败：执行 `else_block`（checker 保证发散）。
+    LetElse {
+        pat: HirArmPat,
+        scrutinee: HirExpr,
+        else_block: HirBlock,
+    },
     Loop {
         body: HirBlock,
     },

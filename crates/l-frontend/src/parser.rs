@@ -1716,6 +1716,20 @@ impl Parser {
         Pat::Tuple { elems, span }
     }
 
+    /// GL-04f：`let` 后可反驳模式（`E::V(..)`/字面量/`-` 负整数字面量）的起始判定；普通
+    /// `let x`/`let mut x`/`let _`/`let (a, b)` 仍走既有不可反驳 `let` 路径。
+    fn at_refutable_let_pat(&self) -> bool {
+        match self.peek() {
+            TokenKind::Int { .. } | TokenKind::Char(_) => true,
+            TokenKind::True | TokenKind::False => true,
+            TokenKind::Minus => matches!(self.peek_at(1), TokenKind::Int { .. }),
+            TokenKind::Ident(n) => {
+                (n == "true" || n == "false") || matches!(self.peek_at(1), TokenKind::ColonColon)
+            }
+            _ => false,
+        }
+    }
+
     fn parse_stmt(&mut self) -> Stmt {
         let start = self.span();
         // B5-R17：先判「消费型语句起始 token」再 `bump()` 移动匹配（旧 `match self.peek().clone()` 对每个
@@ -1740,6 +1754,45 @@ impl Parser {
         match stmt_tok {
             TokenKind::Let => {
                 let mutable = self.eat(&TokenKind::Mut);
+                // GL-04f（GAP-19 条件 3）：`let <可反驳模式> = <expr> else { <发散块> }`。
+                // 模式 = `match` 单层模式（`E::V(...)` / 字面量）；`mut` 只属普通 `let` 单绑定，不支持。
+                if !mutable && self.at_refutable_let_pat() {
+                    let pat = self.parse_match_pat();
+                    if !self.eat(&TokenKind::Eq) {
+                        let sp = self.span();
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::EXPECTED_TOKEN,
+                                sp,
+                                "`let <模式>` 需要 `= 初值 else { ... }`（可反驳模式必须处理失败分支）",
+                            )
+                            .with_help("写成 `let Option::Some(x) = o else { return ... }`"),
+                        );
+                    }
+                    let init = self.parse_expr();
+                    self.skip_newlines();
+                    if self.eat(&TokenKind::Else) {
+                        self.skip_newlines();
+                    } else {
+                        let sp = self.span();
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::EXPECTED_TOKEN,
+                                sp,
+                                "`let <可反驳模式> = …` 需要 `else { ... }` 处理不匹配的分支",
+                            )
+                            .with_help("写成 `let Option::Some(x) = o else { return 0i64 }`"),
+                        );
+                    }
+                    let else_block = self.parse_block();
+                    let span = start.merge(self.prev_span());
+                    return Stmt::LetElse {
+                        pat,
+                        init,
+                        else_block,
+                        span,
+                    };
+                }
                 // B2-R6：元组解构 `let (a, b) = ...`（可嵌套、元素可 `mut`）；顶层/元素 `mut` 都生效。
                 let pat = if self.at(&TokenKind::LParen) {
                     self.parse_tuple_pat(mutable)

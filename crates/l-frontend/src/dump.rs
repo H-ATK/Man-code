@@ -252,6 +252,15 @@ fn dump_stmt(out: &mut String, stmt: &Stmt, level: usize) {
                 dump_stmt(out, other, level + 1);
             }
         }
+        Stmt::LetElse {
+            pat,
+            init,
+            else_block,
+            ..
+        } => {
+            let _ = writeln!(out, "let {} = {} else", pat_text(pat), expr(init));
+            dump_block(out, else_block, level + 1);
+        }
         Stmt::For {
             var,
             start,

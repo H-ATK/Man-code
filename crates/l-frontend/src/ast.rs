@@ -415,6 +415,15 @@ pub enum Stmt {
         otherwise: Option<Box<Stmt>>,
         span: Span,
     },
+    /// GL-04f（GAP-19 条件 3）：`let <pat> = <init> else { <发散块> }`。
+    /// `pat` 为 `match` 单层可反驳模式（`E::V(...)` / 字面量 / `_`）；成功时绑定进入**当前**作用域，
+    /// 失败时执行 `else_block`（必须发散）。
+    LetElse {
+        pat: MatchPat,
+        init: Expr,
+        else_block: Block,
+        span: Span,
+    },
     Loop {
         body: Block,
         span: Span,

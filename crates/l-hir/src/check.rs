@@ -351,6 +351,38 @@ impl Checker<'_> {
         self.cs_depth = saved_cs;
     }
 
+    /// GL-04f（GAP-19 条件 3）：`let ... else` 的 else 块是否必发散（保守判定）：
+    /// 尾表达式类型 `!`，或最后一条语句必发散（`return`/`break`/`continue`、其内的嵌套块、
+    /// 两侧都发散的 `if`、`unsafe`/`unchecked` 块、类型 `!` 的语句表达式/去糖块）。
+    fn block_diverges(&self, block: &HirBlock) -> bool {
+        if let Some(t) = &block.tail {
+            return matches!(t.ty, Some(ty) if matches!(self.types.data(ty), TyData::Never));
+        }
+        block.stmts.last().is_some_and(|s| self.stmt_diverges(s))
+    }
+
+    fn stmt_diverges(&self, s: &HirStmt) -> bool {
+        match s {
+            HirStmt::Return(_) | HirStmt::Break | HirStmt::Continue => true,
+            HirStmt::Unsafe { body } | HirStmt::Unchecked { body } => self.block_diverges(body),
+            HirStmt::If {
+                then,
+                otherwise: Some(o),
+                ..
+            } => self.block_diverges(then) && self.stmt_diverges(o),
+            HirStmt::If {
+                cond,
+                then,
+                otherwise: None,
+            } if matches!(cond.kind, HirExprKind::Bool(true)) => self.block_diverges(then),
+            HirStmt::Semi(e) => {
+                matches!(e.ty, Some(ty) if matches!(self.types.data(ty), TyData::Never))
+                    || matches!(&e.kind, HirExprKind::Block(b) if self.block_diverges(b))
+            }
+            _ => false,
+        }
+    }
+
     fn check_stmt(&mut self, stmt: &mut HirStmt) {
         match stmt {
             HirStmt::Let {
@@ -675,6 +707,242 @@ impl Checker<'_> {
                 self.check_block(then);
                 if let Some(other) = otherwise {
                     self.check_stmt(other);
+                }
+            }
+
+            // GL-04f（GAP-19 条件 3）：`let P = e else { ... }`——成功时绑定进入当前作用域，
+            // 失败时 else 块必须发散（否则拒绝）。模式检查与 `match` 同口径（单层：`_`/变体/字面量）；
+            // v1 边界：else 的 owned 载荷绑定显式拒绝（不静默；用 `match`）。
+            HirStmt::LetElse {
+                pat,
+                scrutinee,
+                else_block,
+            } => {
+                let scrutinee_ty = self.infer(scrutinee, None);
+                let pat_span = scrutinee.span;
+                if let Some(scrutinee_ty) = scrutinee_ty {
+                    let enum_eid = match self.types.data(scrutinee_ty).clone() {
+                        TyData::Enum(eid) => Some(eid),
+                        _ => None,
+                    };
+                    let variants: Vec<(String, Vec<TyId>)> = enum_eid
+                        .and_then(|eid| self.types.enum_def(eid))
+                        .map(|def| {
+                            def.variants
+                                .iter()
+                                .map(|v| (v.name.clone(), v.fields.clone()))
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    // prelude 模式（`Option::Some(v)`/`Result::Ok(v)`，或 `Some(v)` 形式）→ 变体模式。
+                    let resolved = if let HirArmPat::PreludeVariant {
+                        enum_name,
+                        variant,
+                        bindings,
+                        ..
+                    } = &*pat
+                    {
+                        Some((enum_name.clone(), variant.clone(), bindings.clone()))
+                    } else {
+                        None
+                    };
+                    if let Some((enum_name, variant, bindings)) = resolved {
+                        if !self.prelude_instance_of(scrutinee_ty, &enum_name) {
+                            self.diags.push(Diagnostic::error(
+                                codes::TYPE_MISMATCH,
+                                pat_span,
+                                format!("模式 `{enum_name}::…` 与实际类型不符"),
+                            ));
+                        } else if let Some(idx) = self.types.variant_index(scrutinee_ty, &variant) {
+                            *pat = HirArmPat::Variant {
+                                enum_ty: scrutinee_ty,
+                                index: idx as u32,
+                                bindings,
+                            };
+                        } else {
+                            self.diags.push(Diagnostic::error(
+                                codes::VARIANT_UNKNOWN,
+                                pat_span,
+                                format!("`{enum_name}` 没有变体 `{variant}`"),
+                            ));
+                        }
+                    }
+                    match &mut *pat {
+                        HirArmPat::Wild => {}
+                        HirArmPat::PreludeVariant { .. } => {}
+                        HirArmPat::Variant {
+                            enum_ty,
+                            index,
+                            bindings,
+                        } => {
+                            if enum_eid.is_none() {
+                                self.diags.push(Diagnostic::error(
+                                    codes::TYPE_MISMATCH,
+                                    pat_span,
+                                    "枚举变体模式只能用于枚举类型的 `let ... else`",
+                                ));
+                            } else {
+                                let (ety, idx) = (*enum_ty, *index);
+                                if ety != scrutinee_ty {
+                                    self.mismatch(ety, scrutinee_ty, pat_span, "模式里的枚举");
+                                }
+                                let fields = variants
+                                    .get(idx as usize)
+                                    .map(|(_, f)| f.clone())
+                                    .unwrap_or_default();
+                                if bindings.len() != fields.len() {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::WRONG_ARITY,
+                                            pat_span,
+                                            format!(
+                                                "这个变体有 {} 个字段，模式里绑定了 {} 个",
+                                                fields.len(),
+                                                bindings.len()
+                                            ),
+                                        )
+                                        .with_help("单元变体不用写括号"),
+                                    );
+                                }
+                                for (local, ty) in bindings.iter().zip(fields.iter()) {
+                                    if let Some(local) = local {
+                                        if self.types.data(*ty).needs_drop(self.types) {
+                                            self.diags.push(
+                                                Diagnostic::error(
+                                                    codes::UNSUPPORTED,
+                                                    pat_span,
+                                                    "`let ... else` 暂不支持绑定 owned 载荷（String/Vec/Box 等）；用 `match` 或按值 `if let`",
+                                                )
+                                                .with_help(
+                                                    "改写成 `match e { E::V(s) => { ... }, _ => { return ... } }`",
+                                                ),
+                                            );
+                                        }
+                                        self.locals.insert(*local, *ty);
+                                        self.muts.insert(*local, false);
+                                    }
+                                }
+                            }
+                        }
+                        HirArmPat::Lit {
+                            kind,
+                            ty: pat_ty,
+                            value,
+                        } => {
+                            if enum_eid.is_some() {
+                                self.diags.push(Diagnostic::error(
+                                    codes::TYPE_MISMATCH,
+                                    pat_span,
+                                    "枚举 `let ... else` 里不能用字面量模式（用变体名）",
+                                ));
+                            } else {
+                                match kind {
+                                    crate::hir::HirArmLit::Int {
+                                        value: raw,
+                                        suffix,
+                                        negative,
+                                    } => {
+                                        let target = match suffix.as_deref() {
+                                            Some(sfx) => self.scalar_from_suffix(sfx),
+                                            None => scrutinee_ty,
+                                        };
+                                        if target != scrutinee_ty {
+                                            self.mismatch(
+                                                target,
+                                                scrutinee_ty,
+                                                pat_span,
+                                                "模式里的整数字面量",
+                                            );
+                                        } else if let TyData::Int { signed, bits } =
+                                            *self.types.data(scrutinee_ty)
+                                        {
+                                            let tname = self.type_name(scrutinee_ty);
+                                            if *negative && !signed {
+                                                self.diags.push(Diagnostic::error(
+                                                    codes::LITERAL_RANGE,
+                                                    pat_span,
+                                                    format!(
+                                                        "负数字面量 `-{raw}` 不能匹配无符号类型 `{tname}`"
+                                                    ),
+                                                ));
+                                            } else if *negative {
+                                                let limit = 1u64 << (bits - 1);
+                                                if *raw > limit {
+                                                    self.diags.push(Diagnostic::error(
+                                                        codes::LITERAL_RANGE,
+                                                        pat_span,
+                                                        format!(
+                                                            "字面量 `-{raw}` 超出 `{tname}` 的范围"
+                                                        ),
+                                                    ));
+                                                }
+                                            } else {
+                                                self.check_literal_range(
+                                                    *raw,
+                                                    scrutinee_ty,
+                                                    pat_span,
+                                                    false,
+                                                );
+                                            }
+                                            let mask = if bits >= 64 {
+                                                u64::MAX
+                                            } else {
+                                                (1u64 << bits) - 1
+                                            };
+                                            *pat_ty = scrutinee_ty;
+                                            *value = if *negative {
+                                                (0u64.wrapping_sub(*raw)) & mask
+                                            } else {
+                                                *raw & mask
+                                            };
+                                        }
+                                    }
+                                    crate::hir::HirArmLit::Bool(b) => {
+                                        let want = self.types.bool();
+                                        if scrutinee_ty != want {
+                                            self.mismatch(
+                                                want,
+                                                scrutinee_ty,
+                                                pat_span,
+                                                "模式里的 `bool` 字面量",
+                                            );
+                                        } else {
+                                            *pat_ty = want;
+                                            *value = u64::from(*b);
+                                        }
+                                    }
+                                    crate::hir::HirArmLit::Char(c) => {
+                                        let want = self.types.char();
+                                        if scrutinee_ty != want {
+                                            self.mismatch(
+                                                want,
+                                                scrutinee_ty,
+                                                pat_span,
+                                                "模式里的 `char` 字面量",
+                                            );
+                                        } else {
+                                            *pat_ty = want;
+                                            *value = *c as u32 as u64;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                // else 块：必须发散（失败路径不得落到后续语句）。
+                self.check_block(else_block);
+                if !self.block_diverges(else_block) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::TYPE_MISMATCH,
+                            pat_span,
+                            "`let ... else` 的 else 块必须发散（以 `return`/`break`/`continue` 结尾，或尾表达式类型为 `!`）",
+                        )
+                        .with_help(
+                            "在 else 块末尾写 `return ...` / `break` / `continue`；不要让它落回后续语句",
+                        ),
+                    );
                 }
             }
 

@@ -73,3 +73,5 @@
 **测试注意**：`#[panic_handler]` 头必需；`print "..."` 是语句不是表达式；`()` 字面量不支持（unit 尾用 `fn u() { return }` 调用的尾）；`E-BLOCK-TAIL` 为 `codes::ALL` 第 106 码（18 章已重生成）。
 
 **更新（2027-01-01 后继轮）**：`if let` / `while let` 已落（05 §3.8.2/§4.8；EBNF `IfLetStmt`/`WhileLetStmt` + 样本 G-S-96..98；`crates/lanc/tests/pattern_sugar.rs` 14 tests；`HirExprKind::Block` 分支体；`lower_match(_literals)` 分支压 `branch_bases`、`Semi(Match/Block)` 不物化结果临时）。**续点余项**：`let ... else`/guard（未设计）、`@` 格式说明符/`Display`、语法糖去糖对照、手册示例/行数对比/新手回归。
+
+**更新（2027-01-01 再续）**：`let ... else` 已落（05 §3.8.2/§4.8；EBNF `LetElseStmt` + 样本 G-S-99/100；`crates/lanc/tests/let_else.rs` 11 tests；`HirStmt::LetElse`；else 必须发散；owned 载荷绑定 v1 显式拒绝；`mut` 可反驳模式不支持）。**续点余项**：guard（未设计）、`@` 格式说明符/`Display`、语法糖去糖对照、手册示例/行数对比/新手回归。

@@ -372,6 +372,12 @@ fn walk_stmt_muts(
                 walk_stmt_muts(o, out, hints, mut_only);
             }
         }
+        ast::Stmt::LetElse {
+            init, else_block, ..
+        } => {
+            walk_expr_muts(init, out, hints, mut_only);
+            walk_block_muts(else_block, out, hints, mut_only);
+        }
         ast::Stmt::While { cond, body, .. } => {
             walk_expr_muts(cond, out, hints, mut_only);
             walk_block_muts(body, out, hints, mut_only);
@@ -3754,6 +3760,23 @@ impl Resolver<'_> {
                     ty: None,
                     span: *span,
                 })
+            }
+            // GL-04f（GAP-19 条件 3）：`let P = e else { ... }`。绑定进入**当前**作用域（后续语句可见）；
+            // else 块先解析（此时绑定尚未 declare → else 里看不到绑定，符合作用域规则）。
+            Stmt::LetElse {
+                pat,
+                init,
+                else_block,
+                ..
+            } => {
+                let scrutinee = self.resolve_expr(init);
+                let else_block = self.resolve_block(else_block);
+                let pat = self.resolve_arm_pat(pat);
+                HirStmt::LetElse {
+                    pat,
+                    scrutinee,
+                    else_block,
+                }
             }
             Stmt::While { cond, body, .. } => {
                 let cond = self.resolve_expr(cond);

@@ -607,6 +607,18 @@
       "rule": "IfLetStmt",
       "expect": "reject",
       "source": "fn f(o: Option<i64>) i64 { if let = o { return 1i64 } return 0i64 }"
+    },
+    {
+      "id": "G-S-99",
+      "rule": "LetElseStmt",
+      "expect": "accept",
+      "source": "fn f(o: Option<i64>) i64 {\n    let Option::Some(x) = o else { return 0i64 }\n    return x\n}"
+    },
+    {
+      "id": "G-S-100",
+      "rule": "LetElseStmt",
+      "expect": "reject",
+      "source": "fn f(o: Option<i64>) i64 {\n    let Option::Some(x) = o\n    return x\n}"
     }
   ]
 }

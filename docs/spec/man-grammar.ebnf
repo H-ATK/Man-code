@@ -46,7 +46,7 @@ DynType = "dyn" Ident [ "(" [ Type { "," Type } ] ")" [ "->" Type ] ] ;
 (* ==================== Blocks and statements ==================== *)
 Block = "{" { NL } { Stmt } [ TailExpr ] "}" ;
 TailExpr = Expr ;
-Stmt = LetStmt | AssignStmt | ExprStmt | IfStmt | IfLetStmt | WhileStmt | WhileLetStmt | ForRangeStmt | ForEachStmt | LoopStmt | BreakStmt | ContinueStmt | ReturnStmt | UnsafeStmt | UncheckedStmt ;
+Stmt = LetStmt | LetElseStmt | AssignStmt | ExprStmt | IfStmt | IfLetStmt | WhileStmt | WhileLetStmt | ForRangeStmt | ForEachStmt | LoopStmt | BreakStmt | ContinueStmt | ReturnStmt | UnsafeStmt | UncheckedStmt ;
 LetStmt = "let" [ "mut" ] LetPat [ ":" Type ] [ "=" Expr ] ;
 (* B2-R6/B2-R15：元组解构模式 `(a, b)` / 单元素 `(a,)`（≥1 项；单元素必须带尾逗号，`(a)` 仍是错误；
    元素 = `[mut]` Ident / `_` / 嵌套 TuplePat）。
@@ -60,6 +60,9 @@ IfStmt = "if" Expr Block [ "else" ( IfStmt | Block ) ] ;
 (* GL-04f（GAP-19 条件 3，2027-01-01）：if let / while let —— 模式复用 MatchPat（单层：_ / 变体 / 字面量）。
    if let 去糖为 `match e { P => { then }, _ => { else } }`；while let 去糖为 `loop { if let P = e { body } else { break } }`。 *)
 IfLetStmt = "if" "let" MatchPat "=" Expr Block [ "else" ( IfStmt | IfLetStmt | Block ) ] ;
+(* GL-04f（GAP-19 条件 3）：let ... else —— 可反驳模式（MatchPat 单层）必须处理失败分支；else 块必须发散。
+   成功时绑定进入当前作用域；失败时执行 else 块。v1 边界：owned 载荷绑定显式 E-UNSUPPORTED。 *)
+LetElseStmt = "let" MatchPat "=" Expr "else" Block ;
 WhileStmt = "while" Expr Block ;
 WhileLetStmt = "while" "let" MatchPat "=" Expr Block ;
 ForRangeStmt = "for" Ident "in" Expr ".." Expr Block ;

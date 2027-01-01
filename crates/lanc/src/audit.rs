@@ -146,6 +146,14 @@ fn walk_stmt(s: &HirStmt, c: &mut Counts) {
                 walk_stmt(o, c);
             }
         }
+        HirStmt::LetElse {
+            scrutinee,
+            else_block,
+            ..
+        } => {
+            walk_expr(scrutinee, c);
+            walk_block(else_block, c);
+        }
         HirStmt::Return(e) => {
             if let Some(e) = e {
                 walk_expr(e, c);

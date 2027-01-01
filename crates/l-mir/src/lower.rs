@@ -1507,6 +1507,9 @@ fn eval_const_block(
                     "const fn 暂不支持 unsafe/unchecked 块".to_string(),
                 ));
             }
+            HirStmt::LetElse { .. } => {
+                return Err((fallback, "const fn 暂不支持 let ... else".to_string()));
+            }
             HirStmt::Error => {
                 return Err((fallback, "常量求值遇到无效语句".to_string()));
             }
@@ -2706,6 +2709,14 @@ fn scan_arg_borrows_stmt(
             .as_ref()
             .is_none_or(|e| scan_arg_borrows_expr(e, roots, muts)),
         HirStmt::Break | HirStmt::Continue => true,
+        HirStmt::LetElse {
+            scrutinee,
+            else_block,
+            ..
+        } => {
+            scan_arg_borrows_expr(scrutinee, roots, muts)
+                && scan_arg_borrows_block(else_block, roots, muts)
+        }
         HirStmt::Error => false,
     }
 }
@@ -2880,6 +2891,11 @@ fn ps_stmt(st: &HirStmt, in_loop: bool, s: &mut PersistScan) -> bool {
             .as_ref()
             .is_none_or(|e| ps_expr(e, None, in_loop, false, s)),
         HirStmt::Break | HirStmt::Continue => true,
+        HirStmt::LetElse {
+            scrutinee,
+            else_block,
+            ..
+        } => ps_expr(scrutinee, None, in_loop, false, s) && ps_block(else_block, None, in_loop, s),
         HirStmt::Error => false,
     }
 }
@@ -6087,6 +6103,12 @@ impl<'a> FnBuilder<'a> {
                 self.unchecked_depth -= 1;
                 self.end_scope(mark);
             }
+
+            HirStmt::LetElse {
+                pat,
+                scrutinee,
+                else_block,
+            } => self.lower_let_else(pat, scrutinee, else_block),
 
             HirStmt::If {
                 cond,
@@ -10542,6 +10564,155 @@ impl<'a> FnBuilder<'a> {
         Some(Rvalue::Use(Place::local(out)))
     }
 
+    /// GL-04f（GAP-19 条件 3）：`let P = e else { ... }` 降级。
+    ///
+    /// 成功路径：绑定局部建在**当前（外层）作用域**（不 begin_scope），枚举读 tag / 标量比值，
+    /// 命中后复制读载荷（checker 拒绝 owned 载荷绑定，故不搬走 scrutinee）；失败路径执行 `else`
+    /// 块（checker 保证发散，不回落到 join）。**先降级 else 再建绑定**：else 内 `return` 的
+    /// live 释放/恢复不会误伤未在该路径 StorageLive 的绑定局部。
+    fn lower_let_else(
+        &mut self,
+        pat: &HirArmPat,
+        scrutinee: &HirExpr,
+        else_block: &l_hir::HirBlock,
+    ) {
+        // `_` 模式（正常不会由 let-else parser 路径产生；兜底：求值丢弃后继续）。
+        if matches!(pat, HirArmPat::Wild) {
+            self.lower_tail_or_stmt(scrutinee);
+            return;
+        }
+        let Some(raw_ty) = scrutinee.ty else {
+            return;
+        };
+        if matches!(self.types.data(raw_ty), TyData::Never) {
+            let _ = self.lower_operand(scrutinee);
+            self.terminate(Terminator::Unreachable);
+            return;
+        }
+        let match_bb = self.new_block();
+        let else_bb = self.new_block();
+        let join = self.new_block();
+        // 绑定创建前的基：else 块的发散/返回路径据此清 live。
+        self.branch_bases.push(self.locals.len());
+        let enum_eid = match self.types.data(raw_ty).clone() {
+            TyData::Enum(eid) => Some(eid),
+            _ => None,
+        };
+        let mut scrutinee_place: Option<Place> = None;
+        if let Some(eid) = enum_eid {
+            let _ = eid;
+            let Some(place) = self.lower_place(scrutinee) else {
+                self.branch_bases.pop();
+                return;
+            };
+            if !self.uninit_read_ok(&place, scrutinee.span) {
+                self.branch_bases.pop();
+                return;
+            }
+            let tag_ty = self.u32_ty();
+            let tag = self.new_live_temp(tag_ty);
+            self.emit(Statement::Assign {
+                place: Place::local(tag),
+                value: Rvalue::EnumTag {
+                    place: place.clone(),
+                    enum_ty: raw_ty,
+                },
+            });
+            let index = match pat {
+                HirArmPat::Variant { index, .. } => *index,
+                HirArmPat::PreludeVariant { index, .. } => *index,
+                _ => u32::MAX,
+            };
+            let mut targets = Vec::new();
+            if index != u32::MAX {
+                targets.push((index as u64, match_bb));
+            }
+            self.terminate(Terminator::SwitchInt {
+                discriminant: Operand::Copy(Place::local(tag)),
+                targets,
+                otherwise: else_bb,
+            });
+            scrutinee_place = Some(place);
+        } else {
+            // 标量（整数/bool/char）字面量模式：一次求值 + 比较二选一。
+            let Some(op) = self.lower_operand(scrutinee) else {
+                self.branch_bases.pop();
+                return;
+            };
+            let discr = self.new_live_temp(raw_ty);
+            self.emit(Statement::Assign {
+                place: Place::local(discr),
+                value: rvalue_of_operand(op),
+            });
+            let value = match pat {
+                HirArmPat::Lit { value, .. } => *value,
+                _ => 0,
+            };
+            self.terminate(Terminator::SwitchInt {
+                discriminant: Operand::Copy(Place::local(discr)),
+                targets: vec![(value, match_bb)],
+                otherwise: else_bb,
+            });
+        }
+        // 失败路径先降级：绑定尚未创建 → 其 live 状态不被 else 内 return 波及。
+        self.switch_to(else_bb);
+        let mark = self.begin_scope();
+        for stmt in &else_block.stmts {
+            self.lower_stmt(stmt);
+        }
+        if let Some(tail) = &else_block.tail {
+            self.lower_tail_or_stmt(tail);
+        }
+        self.end_scope(mark);
+        if self.current.is_some() {
+            // checker 拒绝非发散 else；保守兜底：不得落回后续语句。
+            self.terminate(Terminator::Unreachable);
+        }
+        // 命中路径：外层作用域建立绑定并复制读载荷（Copy/纯数据；不搬走 scrutinee）。
+        self.switch_to(match_bb);
+        if let (
+            Some(place),
+            Some(eid),
+            HirArmPat::Variant {
+                index, bindings, ..
+            },
+        ) = (scrutinee_place, enum_eid, pat)
+        {
+            let payload = self
+                .types
+                .enum_def(eid)
+                .and_then(|d| d.variants.get(*index as usize).map(|v| v.fields.clone()))
+                .unwrap_or_default();
+            for (i, local) in bindings.iter().enumerate() {
+                let Some(hir_local) = local else { continue };
+                let Some(ty) = payload.get(i).copied() else {
+                    continue;
+                };
+                let mir_local = self.new_local(ty, "binding", false);
+                self.mark_live(mir_local);
+                self.map_local(*hir_local, mir_local);
+                let offset = self
+                    .types
+                    .enum_payload_field_offset(raw_ty, *index as usize, i)
+                    .unwrap_or(4);
+                self.emit(Statement::Assign {
+                    place: Place::local(mir_local),
+                    value: Rvalue::EnumPayload {
+                        place: place.clone(),
+                        enum_ty: raw_ty,
+                        variant: *index,
+                        index: i as u32,
+                        ty,
+                        offset,
+                    },
+                });
+            }
+        }
+        self.terminate(Terminator::Goto { target: join });
+        self.branch_bases.pop();
+        self.switch_to(join);
+    }
+
     fn lower_match(
         &mut self,
         scrutinee: &HirExpr,
@@ -12280,6 +12451,7 @@ fn hir_stmt_span(stmt: &HirStmt) -> Option<l_frontend::Span> {
         HirStmt::Loop { body } | HirStmt::Unsafe { body } | HirStmt::Unchecked { body } => {
             block_first_span(body)
         }
+        HirStmt::LetElse { scrutinee, .. } => Some(scrutinee.span),
         HirStmt::Return(Some(e)) => Some(e.span),
         HirStmt::Return(None) | HirStmt::Break | HirStmt::Continue | HirStmt::Error => None,
     }
@@ -12922,6 +13094,14 @@ fn dynamic_shapes(f: &HirFn, types: &TypeTable) -> HashMap<u32, Vec<DynShape>> {
                 }
             }
             HirStmt::Loop { body } => walk_block(body, cand, types, out),
+            HirStmt::LetElse {
+                scrutinee,
+                else_block,
+                ..
+            } => {
+                walk_expr(scrutinee, cand, types, out);
+                walk_block(else_block, cand, types, out);
+            }
             HirStmt::Return(e) => {
                 if let Some(e) = e {
                     walk_expr(e, cand, types, out);
@@ -13157,6 +13337,14 @@ impl<'a> FlagScan<'a> {
                 }
             }
             HirStmt::Loop { body } => self.scan_block(body, true),
+            HirStmt::LetElse {
+                scrutinee,
+                else_block,
+                ..
+            } => {
+                self.scan_value(scrutinee, cf);
+                self.scan_block(else_block, true);
+            }
             HirStmt::Return(e) => {
                 if let Some(e) = e {
                     self.scan_value(e, cf);
