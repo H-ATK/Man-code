@@ -23,7 +23,7 @@
   - 是否阻塞当前切片：**否**（独立切片已完成并自测通过；GL-08 仍未关闭）。
   - fixer 修复 commit/验证：不适用（非 bug；待 Lead/core writer 接入；本线可继续独立切片：G8-2 前置/PlatformSpec 运行时层等）。
 
-- **ISS-20270101-03**｜2027-01-01 / 来源：dap-debug GL-11e panic 故障帧（DAP 实测；非 DAP 代码 bug）｜严重度 P2（调试信息行号/局部可见性质量；非 P0）｜状态 **FIXED-待复核**（fixer；待 Lead 验收）
+- **ISS-20270101-03**｜2027-01-01 / 来源：dap-debug GL-11e panic 故障帧（DAP 实测；非 DAP 代码 bug）｜严重度 P2（调试信息行号/局部可见性质量；非 P0）｜状态 **FIXED**（fixer `3376fbaae`；Lead 复核 `cargo test -p l-codegen-llvm --test panic_debug_loc` 1/1 通过；fixer 报 `dap_panic_` 3/3 + DAP 实测 boom:10/m 可见）
   - 现象：Man panic 的冷路径 `call @l.panic` 在 DWARF 行表（`llvm-dwarfdump --debug-line`）里归到**函数声明行**，不是溢出/越界表达式所在行。DAP panic 故障帧因此把 panic 调用者帧显示为声明行（实测 `l.boom` 第 8 行 `fn boom(x: i64) i64 {`，而不是第 10 行 `return m + x`）；按源码块可见性启发式，声明行之前的局部（`m`，声明行 9）在该帧 Locals/`evaluate` 不可见（只列参数 `x`）；`l.mid`/`main` 调用帧行号正常（14/19）。越界 panic 同样把 `call @l.panic` 归到函数声明行（实测 `l.boom` 第 8 行）。
   - 复现：源 `fn boom(x: i64) i64 { let m = 9223372036854775807i64; return m + x }` + exit(9) panic handler；`target/debug/lanc -g -o t.exe t.man`；`llvm-dwarfdump --debug-line t.exe` 见 `0x...1038 line 10` 后 `0x...1070 line 8`、`0x...1075 line 10`；`llvm-objdump -d t.exe` 见 `callq l.panic` 在 `0x...1070`（映射 line 8）。现成测试：`cargo test -p lanc --test dap dap_panic_` 的 `dap_panic_fault_frame_and_exception_info`（帧行号断言允许 [声明行, panic 表达式行] 区间）；`dap_panic_hidden_breakpoint_is_restored_on_detach` 不依赖行号。
   - 期望：`call @l.panic` 冷块/陷阱块带 panic 表达式所在源码行的 debug location（`--debug-line` 该地址映射 `return m + x` 行；越界场景映射 `a[i]` 行），使 DAP 调用者帧行号指向 panic 发生行、此前声明的局部可见。
