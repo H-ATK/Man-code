@@ -417,6 +417,17 @@ fn debug_type_name(types: &TypeTable, ty: TyId, depth: u32) -> Option<String> {
             let n = debug_type_name(types, *elem, depth + 1)?;
             Some(format!("Vec<{n}>"))
         }
+        // 2027-01-01 GL-11e（ISS-20270101-06 子项 1）：`Box<T>`/`HashMap<K, V>` 内建泛型也能命名
+        // （供局部/参数/字段/`Vec<Box<T>>` 等合成类型名与 `debug_synthetic_id` 使用）。
+        TyData::Box(elem) => {
+            let n = debug_type_name(types, *elem, depth + 1)?;
+            Some(format!("Box<{n}>"))
+        }
+        TyData::HashMap { key, value } => {
+            let k = debug_type_name(types, *key, depth + 1)?;
+            let v = debug_type_name(types, *value, depth + 1)?;
+            Some(format!("HashMap<{k}, {v}>"))
+        }
         TyData::Array { elem, len } => {
             let n = debug_type_name(types, *elem, depth + 1)?;
             Some(format!("[{n}; {len}]"))
@@ -524,6 +535,50 @@ fn debug_synthetic_id(
             &[("data", ptr_id, ptr_bytes), ("vtable", ptr_id, ptr_bytes)];
         return Some(debug_synthetic_aggregate(
             &name, size, fields, dbg_meta, next, struct_ids,
+        ));
+    }
+    // 2027-01-01 GL-11e（ISS-20270101-06 子项 1）：`Box<T>`/`HashMap<K,V>` 合成类型 DIE。
+    // - `Box<T>` 布局 = 一个机器字（堆上单值指针）：字段 `ptr: void *`（DAP 显示 `Box<T> { ptr: 0x… }`，
+    //   与指针同口径不解引用；不递归发 `T` DIE）。
+    // - `HashMap<K,V>` 布局 = `{ptr, len, cap}`（24B，同 `Vec`）：字段同 `Vec` 元数据。
+    // 此前两者 `debug_type_id` 返回 `None` → 局部/参数没有 `DILocalVariable`/类型 DIE（DAP 看不到）。
+    if let TyData::Box(elem) = types.data(ty) {
+        let elem_name = debug_type_name(types, *elem, 0).unwrap_or_else(|| "T".to_string());
+        let ptr_id = debug_void_ptr_id(dbg_meta, next, ty_ids, ptr_ids);
+        let size = types.layout_of(ty).size;
+        return Some(debug_synthetic_aggregate(
+            &format!("Box<{elem_name}>"),
+            size,
+            &[("ptr", ptr_id, ptr_bytes)],
+            dbg_meta,
+            next,
+            struct_ids,
+        ));
+    }
+    if let TyData::HashMap { key, value } = types.data(ty) {
+        let key_name = debug_type_name(types, *key, 0).unwrap_or_else(|| "K".to_string());
+        let value_name = debug_type_name(types, *value, 0).unwrap_or_else(|| "V".to_string());
+        let ptr_id = debug_void_ptr_id(dbg_meta, next, ty_ids, ptr_ids);
+        let u64_id = debug_basic_id(
+            dbg_meta,
+            next,
+            ty_ids,
+            "u64".to_string(),
+            64,
+            "DW_ATE_unsigned",
+        );
+        let fields: &[(&str, u32, u64)] = &[
+            ("ptr", ptr_id, ptr_bytes),
+            ("len", u64_id, 8),
+            ("cap", u64_id, 8),
+        ];
+        return Some(debug_synthetic_aggregate(
+            &format!("HashMap<{key_name}, {value_name}>"),
+            24,
+            fields,
+            dbg_meta,
+            next,
+            struct_ids,
         ));
     }
     let (name, size, is_str_view) = match types.data(ty) {

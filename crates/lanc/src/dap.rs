@@ -95,8 +95,10 @@
 //!   列出标量/指针/聚合/枚举/String/Vec/切片等（聚合/载荷枚举带子 ref 可展开）；`evaluate` 全局名可用
 //!   （本地/参数优先遮蔽全局；局部未声明/出块时全局可见）；`variables` 有效引用新增 3=Globals；
 //!   `DW_AT_decl_line`/`file` 已由 emit 发出（2027-01-01），但 DAP `GlobalVar` 尚未读取/暴露声明行 →
-//!   仍不能从 Globals 跳声明行；读失败/未支持类型跳过不显示假值；`Box<T>`/`HashMap<K,V>` 局部
-//!   仍无 DIE（ISS-20270101-06 子项 1）。
+//!   仍不能从 Globals 跳声明行；读失败/未支持类型跳过不显示假值。
+//! - GL-11e（ISS-20270101-06 子项 1）：`Box<T>`/`HashMap<K,V>` 局部/参数发合成类型 DIE 与
+//!   `DILocalVariable`——`Box<T>` 显示 `Box<T> { ptr: 0x… }`（内容不解引用）、`HashMap<K,V>` 显示
+//!   `HashMap<K,V> { ptr, len, cap }` 元数据并可展开字段（不列键值条目）；`evaluate` 名称/摘要可用。
 //! - 第 293 轮：**`stepOut` 用 PE 展开求返回地址**（旧实现对 `RBP!=0` 读 `[RBP+8]`，在 RSP 帧函数上
 //!   取错地址 → 临时断点永不命中、程序直接跑完）；顶层 `main`（返回 CRT）的 `stepOut` 直接跑到退出
 //!   （不再停在 CRT/未知地址）；`stepOut` 运行中 `pause` 停在被调函数；补回归 inner→outer（RBP 帧）→main。
@@ -113,8 +115,8 @@
 //! - 元素数超过 128 的固定数组完整字段（展开到前 128；其余下标用 `evaluate a[idx]` 求值）；结构体字段里的其它复杂类型（未完整验证，可能显示 `?`）；
 //!   `Vec` 展开超过 32 个元素子项（前 32 + `... (N total)` 占位；嵌套 `Vec<Vec<T>>` 各层同规则；摘要 `elems:` 仍前 8 + total；完整访问用 `evaluate v[i]`）；
 //!   payload 字段类型不可用 DWARF 表示时该变体只显示变体名；
-//!   DWARF 未发的变量不显示：`Box<T>`/`HashMap<K,V>` 局部当前 `-g` 产物仍无 `DW_TAG_variable` DIE
-//!   （open-issues `ISS-20270101-06` 子项 1，codegen/MIR 写域）；`static`/全局已由 emit `6d2ac69a4`
+//!   DWARF 未发的变量不显示；`Box<T>`/`HashMap<K,V>` 局部已发合成 DIE（2027-01-01，ISS-06 子项 1），
+//!   但 Box 只显示 `{ ptr }` 不解引用内容、HashMap 只显示 `{ ptr, len, cap }` 不列键值条目；`static`/全局已由 emit `6d2ac69a4`
 //!   发 DIE 并由本代码显示；2027-01-01 起全局 DIE 带 `DW_AT_decl_line`（MIR `MirGlobal.span`），但 DAP
 //!   尚未读取/暴露声明行（仍不能从 Globals 跳到声明行）；`print(...)` 等调用行在 `-g`
 //!   行表可能归到前一行（同上，子项 3）；

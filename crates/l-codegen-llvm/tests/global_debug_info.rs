@@ -362,6 +362,43 @@ fn global_static_variables_emit_dwarf_dies() {
     }
 }
 
+/// GL-11e（ISS-20270101-06 子项 1）：`Box<T>`/`HashMap<K,V>` 局部/参数也发合成类型 DIE 与
+/// `DILocalVariable`（此前 `debug_type_id` 返回 `None` → DAP 看不到）。`Box` = `{ ptr: void * }`；
+/// `HashMap` = `{ ptr, len, cap }`。DAP 端到端显示/展开见 `lanc/tests/dap.rs::dap_shows_box_and_hashmap_locals`。
+#[test]
+fn box_and_hashmap_locals_emit_debug_dies() {
+    let src = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let b: Box<i64> = box_new(42i64)
+    let bv = *b
+    let mut m: HashMap<i64, i64> = hashmap_new()
+    hashmap_insert(m, 7i64, 70i64)
+    let mv = hashmap_get(m, 7i64)
+    return bv + mv
+}
+";
+    let ir = emit_ir(src, true);
+    for ty_name in ["Box<i64>", "HashMap<i64, i64>"] {
+        assert!(
+            ir.contains(&format!(
+                "!DICompositeType(tag: DW_TAG_structure_type, name: \"{ty_name}\""
+            )),
+            "应发 {ty_name} 合成类型 DIE：\n{ir}"
+        );
+    }
+    for var in ["b", "m"] {
+        assert!(
+            ir.contains(&format!("!DILocalVariable(name: \"{var}\"")),
+            "应发局部 {var} 的 DILocalVariable：\n{ir}"
+        );
+    }
+    assert_llvm_as_accepts(&ir, "box-hashmap-locals");
+}
+
 #[test]
 fn non_debug_ir_has_no_global_debug_metadata() {
     let ir = emit_ir(GLOBAL_SRC, false);

@@ -549,7 +549,7 @@ ASSERT(!DEFINED(_start) || _start == 0x200000, "入口必须等于镜像基址�
 **R-12.3.9-a（🟡 行表 + 局部/全局变量 DIE 已实现；完整 DWARF/CFI 未做）DWARF。** 2026-12-14 校准；2027-01-01 GL-11e 更新：
 - `-g` / `--debug-info` **已存在**（`main.rs:752`）；IR 里手写 `DICompileUnit`/`DIFile`/`DISubprogram`/`DILocation`/`DILocalVariable`/`DIGlobalVariable`（`emit.rs` 调试信息段，`!dbg` 挂在指令/全局上），再传给 clang `-g` 落成 `.debug_line`/`.debug_info`；`lanc dap` v1 用这份**语句级行表**做断点/单步，并用变量/类型 DIE 做 Locals/参数/`Globals`/`evaluate`。
 - **旧说法"文本 IR 做不了 DWARF / IR 无 `!dbg`"已删除**——已用文本 IR 实现。
-- 变量/类型 DIE（2027-01-01）：局部/参数（标量/指针/结构体递归/数组/切片/`String`/`Vec`/枚举等；`Box<T>`/`HashMap<K,V>` 局部仍缺 = ISS-06 子项 1）与**全局/静态变量**（`DW_OP_addr`；`DW_AT_decl_line` + `file`：`HirStatic.span` → `MirGlobal.span` → `DebugSource.global_files/global_lines`，多文件用 `1000+file_id`；`crates/l-codegen-llvm/tests/global_debug_info.rs` 4 tests）；`print(...)` 等运行时调用行归因未做（ISS-06 子项 3）。
+- 变量/类型 DIE（2027-01-01）：局部/参数（标量/指针/结构体递归/数组/切片/`String`/`Vec`/`Box<T>`/`HashMap<K,V>`/枚举等；`Box` 合成 `{ ptr: void * }`、`HashMap` 合成 `{ ptr, len, cap }`，DAP 可见/可展开/evaluate；Box 内容解引用与 HashMap 条目显示未做）与**全局/静态变量**（`DW_OP_addr`；`DW_AT_decl_line` + `file`：`HirStatic.span` → `MirGlobal.span` → `DebugSource.global_files/global_lines`，多文件用 `1000+file_id`；`crates/l-codegen-llvm/tests/global_debug_info.rs` 5 tests）；`print(...)` 等运行时调用行归因未做（ISS-06 子项 3）。
 - 缺口：无 CFI/完整 DWARF 变量位置表（局部位置由 LLVM `-O0` 生成 `DW_OP_fbreg`）；行表是**语句级**不是表达式级；`.eh_frame` 在 freestanding 下被 `/DISCARD/`（异常展开本来就不用）。验收可用 `llvm-dwarfdump` 看行表/变量 DIE。
 
 **R-12.3.9-b（必须）`-O0/-O1/-O2/-O3/-Os` 原样转给 clang；整数溢出检查与优化级别无关（D70）。**
@@ -1105,7 +1105,7 @@ cargo test -p l-codegen-llvm
 | 5 | 把 `print` 写死到 `stdout`/`printf` | 内核不能用；见 13 章 |
 | 6 | 硬编码 `main` 作为入口 | 违反不变量 8 |
 | 7 | 把"语义层接受、codegen 拒绝"当已知问题留着 | 规划明令 P0 |
-| 8 | 把 `-g` 说成完整 DWARF（CFI/`Box`/`HashMap` 局部/`print` 行归因未做） | 假承诺；行表+局部/全局变量 DIE 已实现（§12.3.9-a），完整 DWARF 没有 |
+| 8 | 把 `-g` 说成完整 DWARF（CFI/`print` 行归因/Box 内容解引用未做） | 假承诺；行表+局部/全局变量 DIE 已实现（§12.3.9-a），完整 DWARF 没有 |
 | 9 | 在没实现 `clobber` 时静默接受它 | 假内存屏障，比报错危险得多（现状：显式 `E-UNSUPPORTED`，P0-12） |
 
 ---

@@ -48,6 +48,25 @@ fn dap_var_value(msg: &str, name: &str) -> String {
     msg[i..].split('"').next().unwrap_or("").to_string()
 }
 
+/// GL-11e（ISS-06 子项 1）：从 `variables` 响应里取指定变量的 `variablesReference`（0 = 不可展开）。
+fn dap_var_ref(msg: &str, name: &str) -> u64 {
+    let pat = format!("\"name\":\"{name}\",\"value\":\"");
+    let i = msg
+        .find(&pat)
+        .unwrap_or_else(|| panic!("DAP 响应里应有变量 {name}：{msg}"))
+        + pat.len();
+    let rest = &msg[i..];
+    let end = rest
+        .find("\"variablesReference\":")
+        .unwrap_or_else(|| panic!("变量 {name} 缺 variablesReference：{msg}"));
+    rest[end + "\"variablesReference\":".len()..]
+        .chars()
+        .take_while(|c| c.is_ascii_digit())
+        .collect::<String>()
+        .parse()
+        .unwrap_or(0)
+}
+
 /// 第 299 轮：测试临时目录守卫——测试 panic / 提前返回时也在 Drop 里删除，避免失败运行把
 /// `%TEMP%\man-dap-*` 留下（此前失败/中断运行累积 5,000+ 个目录 / 6.86 GB 的根因）。
 struct TempDir(PathBuf);
@@ -1123,6 +1142,153 @@ fn main() i64 {
     assert!(
         exited.contains("\"exitCode\":4"),
         "main 应返回 1+3=4：{exited}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// GL-11e（ISS-20270101-06 子项 1）：`Box<T>`/`HashMap<K,V>` 局部现在有 DWARF 类型/变量 DIE
+/// （合成 `Box<T> { ptr }` / `HashMap<K, V> { ptr, len, cap }`）；DAP Locals 可见、`evaluate` 可用、可展开字段。
+#[test]
+fn dap_shows_box_and_hashmap_locals() {
+    const BOXHM_SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let b: Box<i64> = box_new(42i64)
+    let bv = *b
+    let mut m: HashMap<i64, i64> = hashmap_new()
+    hashmap_insert(m, 7i64, 70i64)
+    let mv = hashmap_get(m, 7i64)
+    return bv + mv
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-boxhm");
+    let src = dir.join("boxhm.man");
+    let exe = dir.join("boxhm.exe");
+    std::fs::write(&src, BOXHM_SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":12}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 12 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stopped.contains("\"line\":12"),
+        "应停在第 12 行（return）：{stopped}"
+    );
+
+    // evaluate b：Box<i64> 合成聚合摘要（ptr 为堆地址，不解引用）。
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"b\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let eb = dap.response(5);
+    assert!(
+        eb.contains("\"success\":true")
+            && eb.contains("\"type\":\"Box<i64>\"")
+            && eb.contains("Box<i64> { ptr: 0x"),
+        "evaluate b 应显示 Box<i64> 摘要：{eb}"
+    );
+
+    // evaluate m：HashMap<i64, i64> 元数据（insert 后 len=1）。
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"m\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let em = dap.response(6);
+    assert!(
+        em.contains("\"success\":true")
+            && em.contains("\"type\":\"HashMap<i64, i64>\"")
+            && em.contains("HashMap<i64, i64> { ptr: 0x")
+            && em.contains("len: 1"),
+        "evaluate m 应显示 HashMap 摘要（len=1）：{em}"
+    );
+
+    // Locals 列出 b/m，且两者都可展开（variablesReference >= 1000）。
+    dap.send("variables", "{\"variablesReference\":2}");
+    let locals = dap.response(7);
+    assert!(
+        locals.contains("\"name\":\"b\"") && locals.contains("\"type\":\"Box<i64>\""),
+        "Locals 应列出 b/Box<i64>：{locals}"
+    );
+    assert!(
+        locals.contains("\"name\":\"m\"") && locals.contains("\"type\":\"HashMap<i64, i64>\""),
+        "Locals 应列出 m/HashMap<i64, i64>：{locals}"
+    );
+    let bref = dap_var_ref(&locals, "b");
+    let mref = dap_var_ref(&locals, "m");
+    assert!(
+        bref >= 1000 && mref >= 1000,
+        "b/m 应可展开：b={bref} m={mref} locals={locals}"
+    );
+
+    dap.send("variables", &format!("{{\"variablesReference\":{bref}}}"));
+    let bfields = dap.response(8);
+    assert!(
+        bfields.contains("\"name\":\"ptr\"") && bfields.contains("\"value\":\"0x"),
+        "展开 b 应列出 ptr 地址：{bfields}"
+    );
+
+    dap.send("variables", &format!("{{\"variablesReference\":{mref}}}"));
+    let mfields = dap.response(9);
+    assert!(
+        mfields.contains("\"name\":\"ptr\"")
+            && mfields.contains("\"name\":\"len\"")
+            && mfields.contains("\"name\":\"cap\"")
+            && mfields.contains("\"value\":\"1\""),
+        "展开 m 应列出 ptr/len=1/cap：{mfields}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(10);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":112"),
+        "main 应返回 42+70=112：{exited}"
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
