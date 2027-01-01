@@ -625,6 +625,9 @@ pub enum Rvalue {
         base: SliceBase,
         start: Operand,
         end: Operand,
+        /// 2027-01-01 GL-04f（GAP-33 F8）：`end` 省略（`v[a..]`/`v[..]`）——codegen 从基的 len 取终点，
+        /// 此时 `end` 只是占位（不再使用）。
+        end_open: bool,
         elem: TyId,
         /// 第 251 轮：`&mut base[a..b]` 产生的可变切片（`ret` 为 `&mut [T]`，独占借用）
         mutable: bool,

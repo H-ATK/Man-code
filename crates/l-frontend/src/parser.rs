@@ -2856,26 +2856,47 @@ impl Parser {
                 }
 
                 TokenKind::LBracket => {
-                    let index = self.parse_expr();
-                    // 第 237 轮：`v[a..b]` —— Vec 切片（`..` 后解析结束表达式）。
+                    // 2027-01-01 GL-04f（GAP-33 F8）：开区间切片——`s[i..]`/`s[..j]`/`s[..]`。
                     if self.eat(&TokenKind::DotDot) {
-                        let end = self.parse_expr();
+                        let end = if self.at(&TokenKind::RBracket) {
+                            None
+                        } else {
+                            Some(Box::new(self.parse_expr()))
+                        };
                         self.expect(&TokenKind::RBracket, "`]`");
                         let span = expr.span().merge(self.prev_span());
                         expr = Expr::Slice {
                             base: Box::new(expr),
-                            start: Box::new(index),
-                            end: Box::new(end),
+                            start: None,
+                            end,
                             span,
                         };
                     } else {
-                        self.expect(&TokenKind::RBracket, "`]`");
-                        let span = expr.span().merge(self.prev_span());
-                        expr = Expr::Index {
-                            base: Box::new(expr),
-                            index: Box::new(index),
-                            span,
-                        };
+                        let index = self.parse_expr();
+                        // 第 237 轮：`v[a..b]` —— Vec 切片（`..` 后解析结束表达式）。
+                        if self.eat(&TokenKind::DotDot) {
+                            let end = if self.at(&TokenKind::RBracket) {
+                                None
+                            } else {
+                                Some(Box::new(self.parse_expr()))
+                            };
+                            self.expect(&TokenKind::RBracket, "`]`");
+                            let span = expr.span().merge(self.prev_span());
+                            expr = Expr::Slice {
+                                base: Box::new(expr),
+                                start: Some(Box::new(index)),
+                                end,
+                                span,
+                            };
+                        } else {
+                            self.expect(&TokenKind::RBracket, "`]`");
+                            let span = expr.span().merge(self.prev_span());
+                            expr = Expr::Index {
+                                base: Box::new(expr),
+                                index: Box::new(index),
+                                span,
+                            };
+                        }
                     }
                 }
 

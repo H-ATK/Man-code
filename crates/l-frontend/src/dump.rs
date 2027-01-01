@@ -450,12 +450,11 @@ pub fn expr(e: &Expr) -> String {
         }
         Expr::Slice {
             base, start, end, ..
-        } => format!(
-            "{}[{}..{}]",
-            self::expr(base),
-            self::expr(start),
-            self::expr(end)
-        ),
+        } => {
+            let s = start.as_ref().map(|e| self::expr(e)).unwrap_or_default();
+            let e = end.as_ref().map(|e| self::expr(e)).unwrap_or_default();
+            format!("{}[{}..{}]", self::expr(base), s, e)
+        }
         Expr::Repeat { value, count, .. } => {
             format!("[{}; {}]", self::expr(value), self::expr(count))
         }

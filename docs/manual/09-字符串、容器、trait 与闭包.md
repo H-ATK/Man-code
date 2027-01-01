@@ -8,7 +8,7 @@
 - 三种东西：`"hello"` 字符串字面量；`String` 拥有堆内存、可增长；`str`/`&str` 只读借用（不拥有）。**`string` 小写不是类型名**；`String` 与 `str` 不同。
 - `String` 常用内建：`string_new()`、`string_from("...")`、`string_push_str(s, "...")`、`string_len(s)`（u64）、`string_eq`/`string_eq_str`、`string_pop`/`insert`/`remove`/`push_char`/`truncate`/`clear`/`capacity`/`reserve`/`try_reserve`/`shrink_to_fit`、`string_replace`/`string_reverse`（后两者见源码/BI）；完整接口以 03 §5/源码为准。
 - `&str` 只读接口：`str_trim`、`str_contains`、`str_starts_with`、`str_ends_with`、`str_find`、`str_rfind`、`str_eq`；按字节，不分配；`&str` 可直接 `==`/`!=` 比较内容、`<` 等按字节字典序；`&str` 与 `&mut str` 混用 → `E-TYPE-MISMATCH`。
-- 切片：`s[0..5]` 按字节偏移（半开）；越界/逆序/切在 UTF-8 字符中间 → panic（有定义失败）；切片是只读借用，借用活着时改原串会冲突（`E-BORROW-CONFLICT`）。
+- 切片：`s[0..5]` 按字节偏移（半开）；越界/逆序/切在 UTF-8 字符中间 → panic（有定义失败）；切片是只读借用，借用活着时改原串会冲突（`E-BORROW-CONFLICT`）。2027-01-01 起支持开区间 `s[i..]`/`s[..j]`/`s[..]`（缺省端取 0/字符串字节长度；`String`/`&String` 同；数组/Vec/`&[T]` 也支持，缺省 end 取元素个数/`Vec` 长度）；`&mut a[1..]`/`&mut a[..]` 可变切片同样可用。
 - 互操作：`string_free(s)` 是**过渡接口**（需 `unsafe`，消费 `s`；不手动释放则作用域末自动清理；不要重复释放/双 free）；`String`/`char` 值可直接 `@` 插值（2027-01-01 起；`String` 不消费，`char` 按 UTF-8 输出；宽度/对齐/填充按 UTF-8 字节）；`&String` 仍 `E-FORMAT-TYPE`；完整 `Display` 未完成。
 - 规划：`String` 的完整 `str`/`Hash`/字符迭代/`split`、`str` 完整 API、`c"..."`/`CStr` 等未完成（`12` 章）。
 

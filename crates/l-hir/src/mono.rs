@@ -1541,8 +1541,8 @@ impl<'a> Mono<'a> {
                 span,
             } => Expr::Slice {
                 base: Box::new(self.rewrite_expr(base, map)),
-                start: Box::new(self.rewrite_expr(start, map)),
-                end: Box::new(self.rewrite_expr(end, map)),
+                start: start.as_ref().map(|s| Box::new(self.rewrite_expr(s, map))),
+                end: end.as_ref().map(|e| Box::new(self.rewrite_expr(e, map))),
                 span: *span,
             },
             Expr::Paren(inner) => Expr::Paren(Box::new(self.rewrite_expr(inner, map))),

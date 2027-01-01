@@ -7054,18 +7054,22 @@ impl Checker<'_> {
             HirExprKind::Slice { base, start, end } => {
                 let base_ty = self.infer(base, None);
                 let usize_ty = self.types.usize();
-                let s_ty = self.infer(start, Some(usize_ty));
-                let e_ty = self.infer(end, Some(usize_ty));
-                for (t, sp) in [(s_ty, start.span), (e_ty, end.span)] {
+                let mut bounds = vec![(self.infer(start, Some(usize_ty)), start.span)];
+                if let Some(end) = end {
+                    bounds.push((self.infer(end, Some(usize_ty)), end.span));
+                }
+                for (t, sp) in bounds {
                     if let Some(t) = t {
                         if t != usize_ty {
                             self.diags.push(
                                 Diagnostic::error(
                                     codes::UNSUPPORTED,
                                     sp,
-                                    "Vec 切片下标必须是 `usize`（v1 先不做整数提升）",
+                                    "切片下标必须是 `usize`（v1 先不做整数提升）",
                                 )
-                                .with_help("写 `v[a..b]` 时把 a/b 定义成 usize，或先 `as usize`"),
+                                .with_help(
+                                    "写 `v[a..b]`/`v[a..]`/`v[..b]` 时把下标定义成 usize，或先 `as usize`",
+                                ),
                             );
                         }
                     }

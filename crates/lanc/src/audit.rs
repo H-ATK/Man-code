@@ -206,7 +206,9 @@ fn walk_expr(e: &HirExpr, c: &mut Counts) {
         HirExprKind::Slice { base, start, end } => {
             walk_expr(base, c);
             walk_expr(start, c);
-            walk_expr(end, c);
+            if let Some(end) = end {
+                walk_expr(end, c);
+            }
         }
         HirExprKind::MethodCall { recv, args, .. } => {
             walk_expr(recv, c);

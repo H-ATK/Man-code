@@ -389,10 +389,12 @@ pub enum HirExprKind {
         index: Box<HirExpr>,
     },
     /// 第 237 轮：`v[a..b]` —— `Vec<T>` 切片（`&[T]` 视图；`a <= b <= len`，越界 trap）。
+    /// 2027-01-01 GL-04f（GAP-33 F8）：开区间 `v[a..]`/`v[..b]`/`v[..]`——缺省 start 已在
+    /// resolve 去糖为 `0`；缺省 end 为 None，lower 从基的 len 取（不隐藏调用/分配）。
     Slice {
         base: Box<HirExpr>,
         start: Box<HirExpr>,
-        end: Box<HirExpr>,
+        end: Option<Box<HirExpr>>,
     },
     Asm {
         template: String,

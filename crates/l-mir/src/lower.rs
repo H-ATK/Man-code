@@ -3328,7 +3328,9 @@ fn scan_arg_borrows_expr(
         HirExprKind::Slice { base, start, end } => {
             scan_arg_borrows_expr(base, roots, muts)
                 && scan_arg_borrows_expr(start, roots, muts)
-                && scan_arg_borrows_expr(end, roots, muts)
+                && end
+                    .as_ref()
+                    .map_or(true, |e| scan_arg_borrows_expr(e, roots, muts))
         }
         HirExprKind::Unary { op, expr } => {
             if matches!(op, UnOp::Ref | UnOp::RefMut) {
@@ -3492,7 +3494,9 @@ fn ps_expr(
         HirExprKind::Slice { base, start, end } => {
             ps_expr(base, holder, in_loop, true, s)
                 && ps_expr(start, holder, in_loop, false, s)
-                && ps_expr(end, holder, in_loop, false, s)
+                && end
+                    .as_ref()
+                    .map_or(true, |e| ps_expr(e, holder, in_loop, false, s))
         }
         HirExprKind::Unary { op, expr } => {
             if matches!(op, UnOp::Ref | UnOp::RefMut) {
@@ -8400,9 +8404,13 @@ impl<'a> FnBuilder<'a> {
                     // 第 251 轮：`&a[a..b]` 与 `a[a..b]` 同义（已是 `&[T]`/`&str`，不套 `&&`）；
                     // `&mut a[a..b]` → 可变切片（`&mut [T]`）——都不走 `ref tmp`。
                     if let HirExprKind::Slice { base, start, end } = &inner.kind {
-                        if let Some(rv) =
-                            self.lower_slice_rvalue(base, start, end, ty, *op == UnOp::RefMut)
-                        {
+                        if let Some(rv) = self.lower_slice_rvalue(
+                            base,
+                            start,
+                            end.as_deref(),
+                            ty,
+                            *op == UnOp::RefMut,
+                        ) {
                             return Some(rv);
                         }
                     }
@@ -11115,7 +11123,7 @@ impl<'a> FnBuilder<'a> {
 
             // 第 237 轮：`v[a..b]` —— `Vec<T>` 切片（`&[T]` 胖指针视图；越界/逆序 trap）。
             HirExprKind::Slice { base, start, end } => {
-                self.lower_slice_rvalue(base, start, end, ty, false)
+                self.lower_slice_rvalue(base, start, end.as_deref(), ty, false)
             }
 
             // L8c G3：prelude 无载荷变体值（checker 已把 enum_ty/index 填好）
@@ -11292,6 +11300,7 @@ impl<'a> FnBuilder<'a> {
                     base: SliceBase::Vec,
                     start,
                     end,
+                    end_open: false,
                     elem,
                     mutable: want_mut,
                     ret: *ty,
@@ -13310,7 +13319,7 @@ impl<'a> FnBuilder<'a> {
         &mut self,
         base: &HirExpr,
         start: &HirExpr,
-        end: &HirExpr,
+        end: Option<&HirExpr>,
         ty: l_types::TyId,
         mutable: bool,
     ) -> Option<Rvalue> {
@@ -13343,12 +13352,23 @@ impl<'a> FnBuilder<'a> {
             base_place.projections.push(Projection::Deref { ty: *t });
         }
         let s = self.lower_operand(start)?;
-        let e = self.lower_operand(end)?;
+        // 2027-01-01 GL-04f（GAP-33 F8）：end 省略 → 占位 0 + end_open；codegen 从基的 len 取终点。
+        let (e, end_open) = match end {
+            Some(end) => (self.lower_operand(end)?, false),
+            None => (
+                Operand::Constant(ConstValue::Int {
+                    value: 0,
+                    ty: self.usize_ty,
+                }),
+                true,
+            ),
+        };
         Some(Rvalue::VecSlice {
             vec: base_place,
             base: base_kind,
             start: s,
             end: e,
+            end_open,
             elem,
             mutable,
             ret: ty,
@@ -13961,7 +13981,9 @@ fn dynamic_shapes(f: &HirFn, types: &TypeTable) -> HashMap<u32, Vec<DynShape>> {
             HirExprKind::Slice { base, start, end } => {
                 walk_expr(base, cand, types, out);
                 walk_expr(start, cand, types, out);
-                walk_expr(end, cand, types, out);
+                if let Some(end) = end {
+                    walk_expr(end, cand, types, out);
+                }
             }
             HirExprKind::Unary { expr, .. } => walk_expr(expr, cand, types, out),
             HirExprKind::Cast { expr, .. } => walk_expr(expr, cand, types, out),
@@ -14382,7 +14404,9 @@ impl<'a> FlagScan<'a> {
                 self.mark_proj(base);
                 self.scan_place_p(base, cf, direct_target, true);
                 self.scan_value(start, cf);
-                self.scan_value(end, cf);
+                if let Some(end) = end {
+                    self.scan_value(end, cf);
+                }
             }
             HirExprKind::Unary {
                 op: UnOp::Deref,
@@ -14413,7 +14437,9 @@ impl<'a> FlagScan<'a> {
                 self.mark_proj(base);
                 self.scan_place_p(base, cf, false, true);
                 self.scan_value(start, cf);
-                self.scan_value(end, cf);
+                if let Some(end) = end {
+                    self.scan_value(end, cf);
+                }
             }
             HirExprKind::Unary { op, expr } => match op {
                 UnOp::Deref => {

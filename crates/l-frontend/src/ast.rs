@@ -604,10 +604,11 @@ pub enum Expr {
         span: Span,
     },
     /// 第 237 轮：`v[a..b]` —— `Vec<T>` 切片（`&[T]` 视图；`a <= b <= len`，越界 trap）。
+    /// 2027-01-01 GL-04f（GAP-33 F8）：开区间 `v[a..]`/`v[..b]`/`v[..]`——缺省 start/end 为 None。
     Slice {
         base: Box<Expr>,
-        start: Box<Expr>,
-        end: Box<Expr>,
+        start: Option<Box<Expr>>,
+        end: Option<Box<Expr>>,
         span: Span,
     },
     Paren(Box<Expr>),

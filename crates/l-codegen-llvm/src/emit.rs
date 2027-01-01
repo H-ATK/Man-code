@@ -9989,12 +9989,29 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             base,
             start,
             end,
+            end_open,
             elem,
             ..
         } => {
             let v = ctx.place_addr(vec);
             let (s, _) = emit_operand(ctx, start);
-            let (e, _) = emit_operand(ctx, end);
+            // 2027-01-01 GL-04f（GAP-33 F8）：`v[a..]`/`v[..]`——end 省略时从基取 len：
+            // 数组用常量 N；Vec/String/`&[T]`/`&str` 的 len 都在 `{_, len}` 的偏移 8（与切片 helper 同口径）。
+            let e = if *end_open {
+                match base {
+                    l_mir::SliceBase::Array(n) => format!("{n}"),
+                    _ => {
+                        let lp = ctx.tmp();
+                        ctx.out
+                            .push_str(&format!("  {lp} = getelementptr i8, ptr {v}, i64 8\n"));
+                        let lv = ctx.tmp();
+                        ctx.out.push_str(&format!("  {lv} = load i64, ptr {lp}\n"));
+                        lv
+                    }
+                }
+            } else {
+                emit_operand(ctx, end).0
+            };
             let t = ctx.tmp();
             match base {
                 l_mir::SliceBase::Vec => {

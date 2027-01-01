@@ -473,8 +473,12 @@ fn walk_expr_muts(
             base, start, end, ..
         } => {
             walk_expr_muts(base, out, hints, mut_only);
-            walk_expr_muts(start, out, hints, mut_only);
-            walk_expr_muts(end, out, hints, mut_only);
+            if let Some(start) = start {
+                walk_expr_muts(start, out, hints, mut_only);
+            }
+            if let Some(end) = end {
+                walk_expr_muts(end, out, hints, mut_only);
+            }
         }
         ast::Expr::Repeat { value, count, .. } => {
             walk_expr_muts(value, out, hints, mut_only);
@@ -4085,13 +4089,28 @@ impl Resolver<'_> {
             },
 
             // 第 237 轮：`v[a..b]` —— Vec 切片（`&[T]` 视图）。
+            // 2027-01-01 GL-04f（GAP-33 F8）：缺省 start 去糖为 usize 字面量 `0`；缺省 end 保留
+            // None，由 lower 从基的 len 取（不引入隐藏调用/分配）。
             ast::Expr::Slice {
                 base, start, end, ..
-            } => HirExprKind::Slice {
-                base: Box::new(self.resolve_expr(base)),
-                start: Box::new(self.resolve_expr(start)),
-                end: Box::new(self.resolve_expr(end)),
-            },
+            } => {
+                let start_hir = match start {
+                    Some(start) => self.resolve_expr(start),
+                    None => HirExpr {
+                        kind: HirExprKind::Int {
+                            value: 0,
+                            suffix: None,
+                        },
+                        ty: None,
+                        span,
+                    },
+                };
+                HirExprKind::Slice {
+                    base: Box::new(self.resolve_expr(base)),
+                    start: Box::new(start_hir),
+                    end: end.as_ref().map(|e| Box::new(self.resolve_expr(e))),
+                }
+            }
 
             // D67 S3：闭包 —— 允许捕获外层局部（按值复制进 env）。
             ast::Expr::Closure {
