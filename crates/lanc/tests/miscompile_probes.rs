@@ -6025,7 +6025,8 @@ fn b17_r33_string_algorithms_opt_levels() {
 /// C1 `'a' as i64 - 90`→**7**；C2 `'z'-'a'`→**25**；C3 `'7'-'0'`→**7**；C4 char 比较→**2**；
 /// C5 `'A' as i64`→**65**；C6 `'0' as i64 - 40`→**8**；C7 pop 求和→**95**；C8 数小写→**5**；C9 数数字→**3**。
 /// 记录：`char as i64`、char 比较（>=/<=/==）、`string_pop` 循环内字符分类、数字字符转值可用；
-/// 限制：`i64 as char` → E-CAST-INVALID（as 允许整数→整数/整数→浮点/浮点→浮点/指针→整数/指针→指针/bool,char→整数；无整数→char）。
+/// 说明：本探针只覆盖 char→i64 与字符比较；2027-01-01 GL-04f 起 `整数 as char` 已支持
+/// （非法 Unicode 标量值运行期 panic；见 `char_cast.rs`）。
 ///
 /// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
 #[test]

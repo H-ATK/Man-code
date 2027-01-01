@@ -2918,6 +2918,32 @@ fn eval_const_cast(
             };
             Ok(GlobalInit::Int((c as u32 as u64) & const_int_mask(*to_bits)))
         }
+        // 2027-01-01 GL-04f：`整数 as char` 常量转换——与运行期一致，非法标量值编译期报错。
+        (TyData::Int { bits, signed }, TyData::Char) => {
+            let Some(raw) = const_int_value(&v) else {
+                return Err((
+                    expr.span,
+                    "整数→char 常量转换的操作数不是整数常量".to_string(),
+                ));
+            };
+            let ext: i128 = if *signed {
+                const_int_sext(raw, *bits) as i128
+            } else {
+                (raw & const_int_mask(*bits)) as i128
+            };
+            let ch = u32::try_from(ext)
+                .ok()
+                .and_then(char::from_u32)
+                .ok_or_else(|| {
+                    (
+                        expr.span,
+                        format!(
+                            "整数→char 常量转换：{ext} 不是合法 Unicode 标量值（需在 0..=0x10FFFF 且不含代理区 0xD800..=0xDFFF）"
+                        ),
+                    )
+                })?;
+            Ok(GlobalInit::Char(ch))
+        }
         (TyData::Int { .. }, TyData::Ptr { .. }) => {
             let Some(raw) = const_int_value(&v) else {
                 return Err((
@@ -2941,7 +2967,7 @@ fn eval_const_cast(
         )),
         _ => Err((
             expr.span,
-            "暂不支持的常量类型转换（R2 支持 int↔int/int→float/float↔float/float→int/bool|char→int/0→指针）"
+            "暂不支持的常量类型转换（R2 支持 int↔int/int→float/float↔float/float→int/int→char/bool|char→int/0→指针）"
                 .to_string(),
         )),
     }
@@ -8488,6 +8514,13 @@ impl<'a> FnBuilder<'a> {
                 if self.types.is_float(from) && self.types.is_integer(*target) {
                     self.check_float_to_int(&operand, *target);
                 }
+                // 2027-01-01 GL-04f（GAP-33 F4 / OQ-13-07）：`整数 as char`——char 必须是
+                // 合法 Unicode 标量值；裸 `trunc` 会造出代理区/越界值，这里显式校验，非法即 panic。
+                if self.types.is_integer(from)
+                    && matches!(self.types.data(*target), l_types::TyData::Char)
+                {
+                    self.check_int_to_char(&operand, from);
+                }
                 Some(Rvalue::Cast {
                     operand,
                     ty: *target,
@@ -12266,6 +12299,75 @@ impl<'a> FnBuilder<'a> {
             },
         });
         self.branch_on(Operand::Copy(Place::local(lt_hi)), trap);
+    }
+
+    /// 2027-01-01 GL-04f（GAP-33 F4 / OQ-13-07）：`整数 as char` 的合法标量值守卫。
+    ///
+    /// `char` 必须是 Unicode 标量值：`0..=0x10FFFF` 且不在代理区 `0xD800..=0xDFFF`。
+    /// 负值/越界/代理区在运行期 **panic**（与 `f as iN` 的失败语义一致）；常量路径由
+    /// `eval_const_cast` 编译期拒绝。窄类型按取值范围省去不可能触发的检查：
+    /// `u8`/`u16` 恒合法，`i8`/`i16` 只需非负（上界均小于 `0xD800`）。
+    fn check_int_to_char(&mut self, value: &Operand, from: TyId) {
+        let (signed, bits) = match self.types.data(from) {
+            l_types::TyData::Int { signed, bits } => (*signed, *bits),
+            _ => return,
+        };
+        let trap = self.trap_block();
+        if signed {
+            self.guard_int_char_cmp(value, from, BinOp::Ge, 0, trap);
+        }
+        if bits >= 32 {
+            self.guard_int_char_cmp(value, from, BinOp::Le, 0x10FFFF, trap);
+            // `value < 0xD800 || value > 0xDFFF`（前面已保证在 0..=0x10FFFF 内）。
+            let lt_d800 = self.int_char_cmp(value, from, BinOp::Lt, 0xD800);
+            let gt_dfff = self.int_char_cmp(value, from, BinOp::Gt, 0xDFFF);
+            let ok = self.new_live_temp(self.bool_ty);
+            self.emit(Statement::Assign {
+                place: Place::local(ok),
+                value: Rvalue::Binary {
+                    op: BinOp::BitOr,
+                    lhs: Operand::Copy(Place::local(lt_d800)),
+                    rhs: Operand::Copy(Place::local(gt_dfff)),
+                    ty: self.bool_ty,
+                },
+            });
+            self.branch_on(Operand::Copy(Place::local(ok)), trap);
+        }
+    }
+
+    /// `value <op> rhs`（`from` 位宽的整数常量）→ bool 临时；供 `check_int_to_char` 使用。
+    fn int_char_cmp(&mut self, value: &Operand, from: TyId, op: BinOp, rhs: u64) -> LocalId {
+        let c = self.new_live_temp(from);
+        self.emit(Statement::Assign {
+            place: Place::local(c),
+            value: Rvalue::Const(ConstValue::Int {
+                value: rhs,
+                ty: from,
+            }),
+        });
+        let r = self.new_live_temp(self.bool_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(r),
+            value: Rvalue::Binary {
+                op,
+                lhs: value.clone(),
+                rhs: Operand::Copy(Place::local(c)),
+                ty: self.bool_ty,
+            },
+        });
+        r
+    }
+
+    fn guard_int_char_cmp(
+        &mut self,
+        value: &Operand,
+        from: TyId,
+        op: BinOp,
+        rhs: u64,
+        trap: BlockId,
+    ) {
+        let ok = self.int_char_cmp(value, from, op, rhs);
+        self.branch_on(Operand::Copy(Place::local(ok)), trap);
     }
 
     fn lower_checked_arith(

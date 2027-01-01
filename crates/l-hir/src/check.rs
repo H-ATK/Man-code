@@ -6332,7 +6332,7 @@ impl Checker<'_> {
                             ),
                         )
                         .with_help(
-                            "`as` 只允许：整数↔整数、整数↔浮点、浮点↔浮点、指针↔整数、指针↔指针、bool/char→整数",
+                            "`as` 只允许：整数↔整数、整数↔浮点、浮点↔浮点、整数→char、指针↔整数、指针↔指针、bool/char→整数",
                         ),
                     );
                     return None;
@@ -8959,8 +8959,8 @@ impl Checker<'_> {
 
     /// 规划 06 章 §3.6.1（D29）：`as` 的白名单。
     ///
-    /// 允许的格：整数↔整数、整数↔浮点、浮点↔浮点、指针↔整数、指针↔指针、
-    /// `bool`/`char` → 整数。**其余一律禁止**（struct/enum/array/`Cap`/`()`/`!`），
+    /// 允许的格：整数↔整数、整数↔浮点、浮点↔浮点、整数→`char`（运行期校验合法标量值）、
+    /// 指针↔整数、指针↔指针、`bool`/`char` → 整数。**其余一律禁止**（struct/enum/array/`Cap`/`()`/`!`），
     /// 否则会走到 codegen 才被 `llvm-as` 拒绝（P0-20）。
     fn cast_allowed(&self, from: TyId, to: TyId) -> bool {
         use l_types::TyData;
@@ -9006,11 +9006,13 @@ impl Checker<'_> {
         );
         let to_ptr = matches!(self.types.data(to), TyData::Ptr { .. } | TyData::Ref { .. });
         let from_bytes = matches!(self.types.data(from), TyData::Bool | TyData::Char);
+        let to_char = matches!(self.types.data(to), TyData::Char);
 
         (from_int && to_int)
             || (from_int && to_float)
             || (from_float && to_float)
             || (from_float && to_int)
+            || (from_int && to_char)
             || (from_ptr && to_int)
             || (from_int && to_ptr)
             || (from_ptr && to_ptr)

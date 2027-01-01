@@ -4946,8 +4946,8 @@ fn main() i64 {
 }
 
 /// 第 267 轮：DAP `evaluate` 的 `as` 转换端到端——整数截断/符号扩展/无符号宽值、char/bool→整数、
-/// 浮点↔整数、f32/f64 目标类型、优先级（`-x as i64`/`2 * 3 as i64`）与错误路径（`as char`/`as bool`/
-/// `char→float`/缺目标/未知目标/指针目标）。
+/// 整数→char（合法标量值）、浮点↔整数、f32/f64 目标类型、优先级（`-x as i64`/`2 * 3 as i64`）
+/// 与错误路径（非法标量 `as char`/`as bool`/`char→float`/缺目标/未知目标/指针目标）。
 #[test]
 fn dap_evaluates_as_casts() {
     const SRC: &str = "\
@@ -5040,6 +5040,10 @@ fn main() i64 {
         ("c as i64", "i64", "65"),
         ("e as u32", "u32", "233"),
         ("'😀' as i32", "i32", "128512"),
+        ("65 as char", "char", "'A'"),
+        ("x as char", "char", "'Ĭ'"),
+        ("128512 as char", "char", "'😀'"),
+        ("c as u32 as char", "char", "'A'"),
         ("flag as i64", "i64", "1"),
         ("off as i64", "i64", "0"),
         ("f as i64", "i64", "3"),
@@ -5067,7 +5071,12 @@ fn main() i64 {
     }
     // 错误路径：目标不在白名单/char|bool→浮点/缺目标/未知目标/指针目标。
     for (expr, needle) in [
-        ("c as char", "目标类型 `char` 不支持"),
+        ("c as char", "`bool`/`char` 不能 `as` 成 `char`"),
+        ("flag as char", "`bool`/`char` 不能 `as` 成 `char`"),
+        ("f as char", "浮点不能 `as` 成 `char`"),
+        ("neg as char", "不是合法 Unicode 标量值"),
+        ("55296 as char", "不是合法 Unicode 标量值"),
+        ("1114112 as char", "不是合法 Unicode 标量值"),
         ("flag as bool", "目标类型 `bool` 不支持"),
         ("c as f64", "不能 `as` 成浮点"),
         ("flag as f32", "不能 `as` 成浮点"),
@@ -5323,7 +5332,7 @@ fn main() i64 {
         ("$foo", "未知寄存器：$foo"),
         ("$rax2", "未知寄存器：$rax2"),
         ("$", "`$` 后需要寄存器名"),
-        ("$rax as char", "目标类型 `char` 不支持"),
+        ("$rsp as char", "不是合法 Unicode 标量值"),
         ("$rax +", "语法错误"),
     ] {
         let r = eval(&mut dap, expr);

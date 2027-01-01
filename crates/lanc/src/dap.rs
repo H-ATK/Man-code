@@ -312,8 +312,8 @@ enum EvalExpr {
     Char(char),
     Unary(char, Box<EvalExpr>),
     Binary(&'static str, Box<EvalExpr>, Box<EvalExpr>),
-    /// 第 267 轮：`expr as T`（T 为整数/浮点类型名；与 Man `as` 白名单一致：整数↔整数、
-    /// 整数↔浮点、浮点↔浮点、bool/char→整数；`as char`/`as bool`/指针不在白名单）。
+    /// 第 267 轮：`expr as T`（T 为整数/浮点/char 类型名；与 Man `as` 白名单一致：整数↔整数、
+    /// 整数↔浮点、浮点↔浮点、整数→char（校验合法标量值）、bool/char→整数；`as bool`/指针不在白名单）。
     /// 优先级与 Man parser 一致：`-x as i64` = `(-x) as i64`（`as` 紧于 `* / %`、松于一元）。
     Cast(Box<EvalExpr>, String),
     /// 第 268 轮：寄存器（`$rax`/`$rip`/`$rsp`/`$r8` …；17 个通用寄存器，名字大小写不敏感，
@@ -722,11 +722,12 @@ impl EvalParser {
                     | "u32"
                     | "u64"
                     | "usize"
+                    | "char"
                     | "f32"
                     | "f64"
             ) {
                 return Err(format!(
-                    "DAP evaluate 的 `as` 目标类型 `{ty}` 不支持（仅整数/浮点：i8..i64/isize/u8..u64/usize/f32/f64；Man 的 `as` 不允许 `as char`/`as bool`）"
+                    "DAP evaluate 的 `as` 目标类型 `{ty}` 不支持（仅整数/浮点/char：i8..i64/isize/u8..u64/usize/char/f32/f64；Man 的 `as` 不允许 `as bool`）"
                 ));
             }
             expr = EvalExpr::Cast(Box::new(expr), ty);
@@ -1004,7 +1005,8 @@ fn float_to_int_target(f: f64, bits: u32, signed: bool) -> i128 {
 }
 
 /// 第 267 轮：`as` 转换求值（观察用；白名单与 Man 的 `as` 一致：整数↔整数、整数↔浮点、
-/// 浮点↔浮点、bool/char→整数；bool/char→浮点、`as char`/`as bool` 拒绝）。
+/// 浮点↔浮点、整数→char（非法标量值报错，DAP 不触发 panic）、bool/char→整数；
+/// bool/char→浮点、`as bool` 拒绝）。
 fn eval_cast(v: EvalValue, target: &str) -> Result<EvalValue, String> {
     if let Some((bits, signed)) = int_target_meta(target) {
         let n = match v {
@@ -1034,6 +1036,22 @@ fn eval_cast(v: EvalValue, target: &str) -> Result<EvalValue, String> {
                 "`bool`/`char` 不能 `as` 成浮点（Man 的 `as` 白名单只允许 bool/char→整数）"
                     .to_string(),
             ),
+        },
+        // 2027-01-01 GL-04f：整数→char（与语言语义一致，非法标量值报错；DAP 不求值 panic）。
+        "char" => match v {
+            EvalValue::Int(n) => u32::try_from(n)
+                .ok()
+                .and_then(char::from_u32)
+                .map(EvalValue::Char)
+                .ok_or_else(|| {
+                    format!(
+                        "无法 `as` 成 `char`：{n} 不是合法 Unicode 标量值（需在 0..=0x10FFFF 且不含代理区 0xD800..=0xDFFF）"
+                    )
+                }),
+            EvalValue::Float(_) => Err("浮点不能 `as` 成 `char`（仅整数→char）".to_string()),
+            EvalValue::Bool(_) | EvalValue::Char(_) => {
+                Err("`bool`/`char` 不能 `as` 成 `char`（仅整数→char）".to_string())
+            }
         },
         _ => Err(format!("DAP evaluate 的 `as` 目标类型 `{target}` 不支持")),
     }

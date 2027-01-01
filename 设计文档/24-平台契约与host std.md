@@ -191,7 +191,7 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 
 ### 4.6 文本 / Unicode 契约
 
-- **R-24.6-a（必须）`str` 是合法 UTF-8。** 跨 OS 边界读入的字节是 `Vec<u8>`/`&[u8]`，转文本必须经 `String::from_utf8`（`Result`）；`from_utf8_lossy` 必须显式调用，不得隐式替换。**R-24.6-b（必须）`char` 是 Unicode 标量值**：4 字节；与 `u8`/`u32` 无隐式转换；`as char` 对非法标量值（代理区/越界）语义必须写死（报错或 panic，13 章 OQ-13-07）——当前未定义，标 ⬜。
+- **R-24.6-a（必须）`str` 是合法 UTF-8。** 跨 OS 边界读入的字节是 `Vec<u8>`/`&[u8]`，转文本必须经 `String::from_utf8`（`Result`）；`from_utf8_lossy` 必须显式调用，不得隐式替换。**R-24.6-b（必须）`char` 是 Unicode 标量值**：4 字节；与 `u8`/`u32` 无隐式转换；`as char` 对非法标量值（代理区/越界）语义已写死（2027-01-01 GL-04f）：整数→char 显式转换，运行期 panic、常量上下文编译期报错（13 章 OQ-13-07 已闭）；`char`/`bool`/浮点→char 仍 `E-CAST-INVALID`。
 - **R-24.6-c（必须）迭代/切片基础。** 文本按 `char` 或字节迭代；切片只允许字节范围且必须 `is_char_boundary`；`str::get` 返回 `Option` 而非 panic；**`str` 不支持 `s[i]` 下标**（13 章 §13.4.5）；`for x in str` 的目标形态 = `for c in s.chars()`（当前 D63 明确不做 `str` 直接遍历）。**R-24.6-d（必须）无 locale、无隐式分配**：不提供 locale 相关大小写折叠/排序/数字格式化；排序是字节序（长度优先 + 逐字节），不依赖 `strcmp`/locale（13 章 R-13.3.8-a）；`chars`/`bytes`/`char_indices` 借用不分配，`to_string`/`from_utf8` 显式分配，`format_into` 无堆，`print` 不建中间 `String`（13 章 §13.3.7-c）。
 - **R-24.6-e（必须）Unicode 版本与 OS 字符串边界（目标）。** 大小写/字符属性依赖的 Unicode 版本必须**固定并写清**（随工具链 vs 固定表 = OQ-24-08；标识符版本未冻结 = GAP-08）；不隐式 NFC/NFD；Windows 路径是 UTF-16、Linux 是字节串，因此必须有 `Path`/`OsStr` 不透明类型，`Path::to_str() -> Result<&str, Utf8Error>`（失败可处理），安全 API 不得把非 UTF-8 路径截断/替换。⬜ 当前无 `Path` 类型。
 

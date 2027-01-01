@@ -558,7 +558,7 @@ fn kprint(fmt: Format);                                             // 内核门
 | `let c: char = 'A'` | ✅ |
 | `let b: u8 = 'A'` | ❌ `E-TYPE-MISMATCH`（无隐式转换） |
 | `let n: u32 = 'A' as u32` | ✅（显式 `as`） |
-| `let c: char = 65 as char` | ⚠️ 需范围检查（`char` 必须是合法标量值）；当前 `as char` 未定义 |
+| `let c: char = 65 as char` | ✅（2027-01-01 GL-04f：整数→char；须为合法标量值 0..=0x10FFFF 且非代理区，非法运行期 panic、常量上下文编译期报错；`tests/char_cast.rs` 4 tests） |
 | 遍历字符串得 `char` 还是 `u8`？ | ⬜ L8 定（`chars()` 得 `char`、`bytes()` 得 `u8`） |
 
 **R-13.3.8-d（必须）字节串与文本串分开：** 二进制/协议用 `[u8]`/`&[u8]`；文本用 `str`。
@@ -784,7 +784,7 @@ fn kprint(fmt: Format);                                             // 内核门
 | 17 | `let s = "x=@x"` | 【报错】`E-FORMAT-NEEDS-FORMAT` | ✅ | ✅ |
 | 18 | `Format` 当参数/返回/字段 | 【报错】`E-FORMAT-MISUSE` | ✅ | ✅ |
 | 19 | `char` 当 `u8` 用 | 【报错】类型不匹配 | ✅（无隐式转换） | ✅ |
-| 20 | `65 as char`（非法标量值） | 【报错】或【有定义】 | `as char` 未定义 | ⬜ OQ-13-07 |
+| 20 | `65 as char`（非法标量值） | 【报错】（常量）/【有定义】（运行期 panic） | ✅ 2027-01-01：`整数 as char` 合法；非法标量值运行期 panic、常量上下文编译期报错（`tests/char_cast.rs` 4 tests） | ✅ OQ-13-07 已闭 |
 | 21 | `c"..."` 里有 `\0` | 【报错】 | 不支持 `c"..."` | ⬜ |
 | 22 | `print` 写失败 | 【有定义】abort/panic 或 `Err` | `print` 已实现（host）；失败行为未规范化 | 🟡 |
 | 23 | `format_into` 缓冲不足 | 【有定义】`Err` | ✅ 已实现（`Result<usize, Error>`）；错误值形状待定 | 🟡 |
