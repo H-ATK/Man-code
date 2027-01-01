@@ -1439,42 +1439,76 @@ impl Checker<'_> {
                 match kind {
                     l_frontend::ast::LayoutKind::OffsetOf => {
                         let fname = field.as_deref().unwrap_or("");
-                        match self.types.data(target) {
-                            TyData::Struct(_) => {
+                        let direct = !fname.contains('.');
+                        if !matches!(self.types.data(target), TyData::Struct(_)) {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::TYPE_MISMATCH,
+                                    expr.span,
+                                    "`offset_of` 的第一个参数必须是结构体类型（实际不是结构体）",
+                                )
+                                .with_help("写成 `offset_of(结构体名, 字段名)`"),
+                            );
+                        } else {
+                            // 2027-01-01 GL-11a：字段路径可嵌套（`outer.inner.x`）；逐段校验结构体/非位域/存在。
+                            let mut cur = target;
+                            for seg in fname.split('.') {
+                                if !matches!(self.types.data(cur), TyData::Struct(_)) {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::TYPE_MISMATCH,
+                                            expr.span,
+                                            format!(
+                                                "`offset_of` 字段路径 `{fname}` 的 `.{}` 基类型不是结构体，无法求偏移",
+                                                seg
+                                            ),
+                                        )
+                                        .with_help(
+                                            "字段路径每段都必须是结构体字段（如 `offset_of(Outer, inner.x)`）",
+                                        ),
+                                    );
+                                    break;
+                                }
                                 // OQ-U-05：位域没有独立字节偏移 → 显式拒绝（`size_of`/`align_of` 仍用布局）。
-                                if self.types.bit_field_named(target, fname).is_some() {
+                                if self.types.bit_field_named(cur, seg).is_some() {
                                     self.diags.push(
                                         Diagnostic::error(
                                             codes::UNSUPPORTED,
                                             expr.span,
                                             format!(
-                                                "位域 `{fname}` 没有独立字节偏移，不能用于 `offset_of`"
+                                                "位域 `{seg}` 没有独立字节偏移，不能用于 `offset_of`"
                                             ),
                                         )
                                         .with_help(
                                             "位域没有独立地址/偏移；`size_of`/`align_of` 可正常反映整体布局",
                                         ),
                                     );
-                                } else if self.types.field_by_name(target, fname).is_none() {
-                                    self.diags.push(
-                                        Diagnostic::error(
-                                            codes::FIELD_UNKNOWN,
-                                            expr.span,
-                                            format!("结构体没有字段 `{fname}`（`offset_of`）"),
-                                        )
-                                        .with_help("字段名必须是该结构体的直接字段"),
-                                    );
+                                    break;
                                 }
-                            }
-                            _ => {
-                                self.diags.push(
-                                    Diagnostic::error(
-                                        codes::TYPE_MISMATCH,
-                                        expr.span,
-                                        "`offset_of` 的第一个参数必须是结构体类型（实际不是结构体）",
-                                    )
-                                    .with_help("写成 `offset_of(结构体名, 字段名)`"),
-                                );
+                                match self.types.field_by_name(cur, seg) {
+                                    Some((_, _, next)) => cur = next,
+                                    None => {
+                                        self.diags.push(
+                                            Diagnostic::error(
+                                                codes::FIELD_UNKNOWN,
+                                                expr.span,
+                                                if direct {
+                                                    format!("结构体没有字段 `{seg}`（`offset_of`）")
+                                                } else {
+                                                    format!(
+                                                        "结构体没有字段 `{seg}`（`offset_of` 路径 `{fname}`）"
+                                                    )
+                                                },
+                                            )
+                                            .with_help(if direct {
+                                                "字段名必须是该结构体的直接字段"
+                                            } else {
+                                                "字段路径每段都必须是结构体字段（如 `offset_of(Outer, inner.x)`）"
+                                            }),
+                                        );
+                                        break;
+                                    }
+                                }
                             }
                         }
                     }

@@ -2262,7 +2262,7 @@ fn eval_const_assert(
 /// GL-11a 主线 R8（2026-12-19）：布局内建的值（BI-12/13/14；06 §3.3.6）。
 ///
 /// 唯一来源：`l_types::TypeTable::layout_of`（size/align）与 `field_by_name`（offset）。
-/// `Format` 没有布局（`layout_of` 会 panic）→ 这里显式拒绝；`offset_of` 仅结构体直接字段。
+/// `Format` 没有布局（`layout_of` 会 panic）→ 这里显式拒绝；`offset_of` 支持结构体字段路径（`outer.inner.x`）。
 fn const_layout_value(
     kind: l_frontend::ast::LayoutKind,
     target: TyId,
@@ -2286,21 +2286,41 @@ fn const_layout_value(
             let Some(fname) = field.as_deref() else {
                 return Err("`offset_of` 缺少字段名".to_string());
             };
-            match types.data(target) {
-                TyData::Struct(_) => {
-                    // OQ-U-05：位域没有独立字节偏移 → 显式拒绝（`size_of`/`align_of` 仍可反映布局）。
-                    if types.bit_field_named(target, fname).is_some() {
-                        return Err(format!(
-                            "位域 `{fname}` 没有独立字节偏移，不能用于 `offset_of`"
-                        ));
-                    }
-                    types
-                        .field_by_name(target, fname)
-                        .map(|(_, off, _)| off)
-                        .ok_or_else(|| format!("结构体没有字段 `{fname}`（`offset_of`）"))
-                }
-                _ => Err("`offset_of` 的第一个参数必须是结构体类型".to_string()),
+            if !matches!(types.data(target), TyData::Struct(_)) {
+                return Err("`offset_of` 的第一个参数必须是结构体类型".to_string());
             }
+            // 2027-01-01 GL-11a：嵌套结构体字段路径 `outer.inner.x`——逐段累加 field_by_name 偏移。
+            let direct = !fname.contains('.');
+            let mut cur = target;
+            let mut total = 0u64;
+            for seg in fname.split('.') {
+                if !matches!(types.data(cur), TyData::Struct(_)) {
+                    return Err(format!(
+                        "`offset_of` 字段路径 `{fname}` 的 `.{}` 基类型不是结构体（结构体字段链才可求偏移）",
+                        seg
+                    ));
+                }
+                // OQ-U-05：位域没有独立字节偏移 → 显式拒绝（`size_of`/`align_of` 仍可反映布局）。
+                if types.bit_field_named(cur, seg).is_some() {
+                    return Err(format!(
+                        "位域 `{seg}` 没有独立字节偏移，不能用于 `offset_of`"
+                    ));
+                }
+                match types.field_by_name(cur, seg) {
+                    Some((_, off, next)) => {
+                        total += off;
+                        cur = next;
+                    }
+                    None => {
+                        return Err(if direct {
+                            format!("结构体没有字段 `{seg}`（`offset_of`）")
+                        } else {
+                            format!("结构体没有字段 `{seg}`（`offset_of` 路径 `{fname}`）")
+                        });
+                    }
+                }
+            }
+            Ok(total)
         }
     }
 }

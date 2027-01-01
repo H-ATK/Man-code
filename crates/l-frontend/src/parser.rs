@@ -3238,11 +3238,21 @@ impl Parser {
                         span,
                     }
                 } else if name == "offset_of" && self.at(&TokenKind::LParen) {
-                    // `offset_of(T, field)`：第一个参数是**类型**（不是值），第二个是字段名。
+                    // `offset_of(T, field(.field)*)`：第一个参数是**类型**（不是值）；
+                    // 第二个是字段路径（2027-01-01 起支持嵌套结构体字段 `outer.inner.x`，以 `.` 连接）。
                     self.bump(); // `(`
                     let ty = self.parse_type();
                     self.expect(&TokenKind::Comma, "`,`");
-                    let field = self.ident("字段名").unwrap_or_default();
+                    let mut field = self.ident("字段名").unwrap_or_default();
+                    while self.eat(&TokenKind::Dot) {
+                        match self.ident("字段名") {
+                            Some(seg) => {
+                                field.push('.');
+                                field.push_str(&seg);
+                            }
+                            None => break,
+                        }
+                    }
                     self.expect(&TokenKind::RParen, "`)`");
                     let span = start.merge(self.prev_span());
                     Expr::Layout {

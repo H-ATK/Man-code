@@ -281,3 +281,118 @@ fn layout_builtin_boundaries_are_diagnostics() {
         assert!(err.contains(needle), "{name} 应含「{needle}」：{err}");
     }
 }
+
+/// GL-11a（2027-01-01）：`offset_of` 嵌套结构体字段路径——`offset_of(Outer, mid.inner.b)` 逐段累加
+/// `field_by_name` 偏移；普通/`#[repr(packed)]` 结构体均可用；const/assert/static/数组长度/运行期同源。
+const NESTED_OFFSET_SRC: &str = r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Inner { a: u16, b: u64, c: u8 }
+struct Mid { pad: u8, inner: Inner, k: u32 }
+struct Outer { head: u64, mid: Mid, tail: u8 }
+#[repr(packed)]
+struct PInner { a: u8, b: u64 }
+struct POuter { head: u32, p: PInner, tail: u8 }
+const O_MID: usize = offset_of(Outer, mid)
+const O_INNER: usize = offset_of(Outer, mid.inner)
+const O_B: usize = offset_of(Outer, mid.inner.b)
+const O_C: usize = offset_of(Outer, mid.inner.c)
+const O_K: usize = offset_of(Outer, mid.k)
+const O_TAIL: usize = offset_of(Outer, tail)
+const O_PB: usize = offset_of(POuter, p.b)
+const _: () = assert(offset_of(Outer, mid.inner.b) == 24)
+const _: () = assert(offset_of(POuter, p.b) == 5)
+static S_OFF: usize = offset_of(Outer, mid.inner.c)
+fn main() i64 {
+    if O_MID != 8usize { return 1i64 }
+    if O_INNER != 16usize { return 2i64 }
+    if O_B != 24usize { return 3i64 }
+    if O_C != 32usize { return 4i64 }
+    if O_K != 40usize { return 5i64 }
+    if O_TAIL != 48usize { return 6i64 }
+    if O_PB != 5usize { return 7i64 }
+    if offset_of(Mid, inner.c) != 24usize { return 8i64 }
+    if offset_of(POuter, p.a) != 4usize { return 9i64 }
+    let a: [u8; offset_of(Outer, mid.k)] = [0u8; offset_of(Outer, mid.k)]
+    let b: [u8; offset_of(Mid, inner.b) - 8usize] = [7u8; offset_of(Mid, inner.b) - 8usize]
+    if a[39] != 0u8 || b[7] != 7u8 { return 10i64 }
+    if *S_OFF != 32usize { return 11i64 }
+    if size_of::<Outer>() != 56usize { return 12i64 }
+    if size_of::<Mid>() != 40usize { return 13i64 }
+    return 0i64
+}
+"#;
+
+#[test]
+fn layout_builtins_nested_offset_run() {
+    let src = source("layout_nested_off.man", NESTED_OFFSET_SRC);
+    let home = target_home("nested_off");
+    let (exit, out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(exit, Some(0), "--check 应通过：stdout={out} stderr={err}");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "嵌套 offset_of（普通/packed）应运行返回 0：stdout={out} stderr={err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// GL-11a：嵌套 `offset_of` 负例——叶子/中间段缺字段、中间段非结构体、嵌套位域（运行期/const/长度）。
+#[test]
+fn layout_builtins_nested_offset_diagnostics() {
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "nested_missing_leaf.man",
+            "struct Inner { a: u16, b: u64 }\nstruct Outer { mid: Inner, tail: u8 }\nfn main() i64 {\n    let o: usize = offset_of(Outer, mid.zz)\n    return 0i64\n}\n",
+            "E-FIELD-UNKNOWN",
+            "结构体没有字段 `zz`（`offset_of` 路径 `mid.zz`）",
+        ),
+        (
+            "nested_missing_mid.man",
+            "struct Inner { a: u16, b: u64 }\nstruct Outer { mid: Inner, tail: u8 }\nfn main() i64 {\n    let o: usize = offset_of(Outer, nope.x)\n    return 0i64\n}\n",
+            "E-FIELD-UNKNOWN",
+            "结构体没有字段 `nope`（`offset_of` 路径 `nope.x`）",
+        ),
+        (
+            "nested_nonstruct_mid.man",
+            "struct H { x: i64 }\nfn main() i64 {\n    let o: usize = offset_of(H, x.foo)\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "字段路径 `x.foo` 的 `.foo` 基类型不是结构体",
+        ),
+        (
+            "nested_bitfield_run.man",
+            "struct BF { a: u8 : 3, b: u8 : 5 }\nstruct Wrap { bf: BF, x: u8 }\nfn main() i64 {\n    let o: usize = offset_of(Wrap, bf.a)\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "位域 `a` 没有独立字节偏移，不能用于 `offset_of`",
+        ),
+        (
+            "nested_bitfield_const.man",
+            "struct BF { a: u8 : 3, b: u8 : 5 }\nstruct Wrap { bf: BF, x: u8 }\nconst O: usize = offset_of(Wrap, bf.a)\nfn main() i64 {\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "位域 `a` 没有独立字节偏移，不能用于 `offset_of`",
+        ),
+        (
+            "nested_bitfield_len.man",
+            "struct BF { a: u8 : 3, b: u8 : 5 }\nstruct Wrap { bf: BF, x: u8 }\nfn main() i64 {\n    let a: [u8; offset_of(Wrap, bf.a)] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "位域 `a` 没有独立字节偏移，不能用于 `offset_of`",
+        ),
+        (
+            "nested_missing_const.man",
+            "struct Inner { a: u16, b: u64 }\nstruct Outer { mid: Inner, tail: u8 }\nconst O: usize = offset_of(Outer, mid.zz)\nfn main() i64 {\n    return 0i64\n}\n",
+            "E-FIELD-UNKNOWN",
+            "结构体没有字段 `zz`（`offset_of` 路径 `mid.zz`）",
+        ),
+    ];
+    for (name, text, code, needle) in cases {
+        let src = source(name, text);
+        let home = target_home("nested_neg");
+        let (exit, _out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(exit, Some(1), "{name} 应报错（exit 1）：{err}");
+        assert!(err.contains(code), "{name} 应含 {code}：{err}");
+        assert!(err.contains(needle), "{name} 应含「{needle}」：{err}");
+    }
+}
