@@ -1,6 +1,6 @@
 # OQ-U-05 位域（GL-11a）设计 / 切片计划（2027-01-01）
 
-> 状态：**S1（语法 + 基类型/位宽校验）、S2（存储单元布局 + 常量宽度求值 + `offset_of` 拒绝）、S3/S4（读写掩码/RMW/构造/禁取址借用/借用冲突可见）已落地**；**S5 的泛型/packed/align 测试固化与 S6 规范回填待做**（`Volatile`/`Mmio`/`Cap<Mmio>` 含位域 T 已显式 `E-UNSUPPORTED`；`const`/`static` 初始化构造仍显式 `E-UNSUPPORTED`）。
+> 状态：**S1（语法 + 基类型/位宽校验）、S2（存储单元布局 + 常量宽度求值 + `offset_of` 拒绝）、S3/S4（读写掩码/RMW/构造/禁取址借用/借用冲突可见）已落地**；**S5（泛型 struct 位域/`#[repr(packed)]`/`align`/`Volatile`/`Mmio` 显式边界/方法/模式/const 负例/边界测试）已落**；**S6 规范回填（05/06/22/19）待做**。
 > GAP-28 / GL-11a **不写收口**；本计划只记录设计目标与切片，不把未做项写成已实现。
 
 ## 1. 背景与定位
@@ -69,18 +69,19 @@ struct Flags {
 | S2 | l-types `FieldDef`/`StructDef` 位域元数据 + 存储单元布局；resolve 填充；常量表达式宽度求值（顶层 const / 算术）；`offset_of` 拒绝；codegen `%struct` 按物理单元生成 | ✅ 已落（2027-01-01） |
 | S3 | checker：字段读写类型规则、构造打包、取址/借用拒绝（`&s.f`/`&mut s.f`）、`offset_of` 拒绝、借用冲突可见 | ✅ 已落（2027-01-01，与 S4 同提交） |
 | S4 | lower.rs：读 `(U >> off) & mask`、写 RMW 展开、构造打包、复合赋值（复用既有 MIR 位运算/字节投影；不改 emit.rs）；`const`/`static` 构造显式拒绝 | ✅ 已落（2027-01-01） |
-| S5 | 泛型 struct 位域、`#[repr(packed)]`/`align`、`Volatile`/`Mmio`/`Cap<Mmio>` 显式边界、方法/模式/常量求值交互、负例/边界测试 | 🟡 部分：边界拒绝已落（resolve/check）；泛型/packed/align 运行期手动验证已过，测试固化待提交 |
+| S5 | 泛型 struct 位域（含泛型 impl）、`#[repr(packed)]`/`align`、`Volatile`/`Mmio`/`Cap<Mmio>` 显式边界、方法/模式/常量求值交互、负例/边界测试；顺带修复既有 `Volatile/Mmio` LLVM 类型缺陷（ISS-20270101-07） | ✅ 已落（2027-01-01） |
 | S6 | 05/06/22/19 规范回填 + GAP-28 现状（仍 OPEN，不写收口）；代码审阅与最终验证后交 Lead | ⬜ 待做 |
 
-## 5. 已知限制 / 未做（截至 S4）
+## 5. 已知限制 / 未做（截至 S5）
 
 - **`const`/`static`/`const fn` 中的位域结构体构造 v1 显式 `E-UNSUPPORTED`**（运行期构造/读写已支持；不静默按逻辑字段产出错布局常量）。
 - **`Volatile<T>`/`Mmio<T>`/`Cap<Mmio<T>>` 的 T 含位域 → 显式 `E-UNSUPPORTED`**（v1 不做 volatile 位域 RMW；MMIO 仍用整字读写）。
 - 未初始化局部（`let mut u: Reg`）直接写位域 → 显式 `E-UNINIT-USE`（RMW 需先读存储单元；请先整体构造/赋值）。
 - 复合赋值语法仅 `+= -= *= /= %=`（parser 既有）；lower 另支持位运算/移位但无对应语法入口。
 - 未做：与 C 位域布局的交叉验证；真实 MMIO 驱动场景回归；`const fn` 中位域读写。
-- 已做/已验证：同基类型连续 LSB 打包、换基类型/普通字段开新单元、剩余位不足开新单元、packed/align 布局、`size_of`/`align_of`、`offset_of` 拒绝、顶层 `const`/算术位宽；构造打包、读、写 RMW 保兄弟、截断、复合赋值、方法（`&self`/`&mut self`）、嵌套/数组/`&mut` 引用/`Box`/模式、`&s.f` 拒绝、借用冲突可见。
-- 证据：`crates/lanc/tests/bitfields.rs`（11 tests）。
+- 已做/已验证：同基类型连续 LSB 打包、换基类型/普通字段开新单元、剩余位不足开新单元、packed/align 布局、`size_of`/`align_of`、`offset_of` 拒绝（含 const/数组长度语境）、顶层 `const`/算术位宽；构造打包、读、写 RMW 保兄弟、截断、复合赋值、方法（`&self`/`&mut self`/泛型 impl）、泛型 struct 位域、嵌套/数组/`&mut` 引用/`&Reg` 读/`Box`/模式、`&s.f`/`&mut s.f` 拒绝、借用冲突可见、未初始化 RMW 拒绝、`const`/`static` 构造拒绝、`Volatile`/`Mmio`/`Cap<Mmio>` 含位域 T 拒绝、位域结构体 + 普通 volatile/mmio 字段整字读写。
+- 顺带修复（既有缺陷，ISS-20270101-07）：`Volatile<T>`/`Mmio<T>` 的 LLVM 类型从 `{ i64, T }` 改回 `T`（结构体字段布局/读写错值）；回归 `crates/lanc/tests/volatile_field.rs`（2 tests）。
+- 证据：`crates/lanc/tests/bitfields.rs`（13 tests）+ `crates/lanc/tests/volatile_field.rs`（2 tests）。
 
 ## 6. 落点与依赖（供 S2+ 接手）
 

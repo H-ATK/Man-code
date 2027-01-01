@@ -248,6 +248,39 @@ fn bitfield_offset_of_is_rejected() {
     let src = source("off", "bitfield_offset_of_plain.man", &ok);
     let (c, _, err) = run_env(&home, &["--run", src.to_str().expect("utf8")]);
     assert_eq!(c, Some(0), "普通字段 offset_of 应正常（单元后对齐）：{err}");
+
+    // const 初值 / 数组长度语境里的 offset_of 位域同样显式拒绝（resolve/lower 双路径）。
+    let ctext = prog(
+        &[r#"struct Reg {
+    flags: u8 : 3,
+    mode: u8 : 5,
+}
+const O: usize = offset_of(Reg, flags)"#],
+        "    return 0i64",
+    );
+    let src = source("off", "bitfield_offset_of_const.man", &ctext);
+    let (c, _, err) = run_env(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "const 里的 offset_of 位域应被拒：{err}");
+    assert!(
+        err.contains("位域") && err.contains("offset_of"),
+        "诊断应说明 offset_of 不能用于位域：{err}"
+    );
+
+    let ltext = prog(
+        &[r#"struct Reg {
+    flags: u8 : 3,
+    mode: u8 : 5,
+}"#],
+        r#"    let a: [u8; offset_of(Reg, flags)] = [0u8; offset_of(Reg, flags)]
+    return 0i64"#,
+    );
+    let src = source("off", "bitfield_offset_of_len.man", &ltext);
+    let (c, _, err) = run_env(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "数组长度里的 offset_of 位域应被拒：{err}");
+    assert!(
+        err.contains("位域") && err.contains("offset_of") && err.contains("没有独立"),
+        "诊断应说明位域没有独立偏移：{err}"
+    );
 }
 
 /// S3/S4 正例：构造打包 / 字段读（LSB 掩码移位）/ 写 RMW 保兄弟位域 / 截断 / 复合赋值。
@@ -492,6 +525,202 @@ static R: Reg = Reg(1u8, 2u8)"#],
     assert!(
         err.contains("E-UNSUPPORTED") && err.contains("位域") && err.contains("尚未支持"),
         "诊断应说明 v1 边界：{err}"
+    );
+}
+
+/// S5 正例：泛型 struct 位域（mono 保留宽度 + 泛型 impl 方法）、`#[repr(packed)]`（未对齐 word+位域）、
+/// `#[repr(align(8))]`、u64 宽位域、u8 剩余位不足开新单元。
+#[test]
+fn bitfield_generic_packed_aligned_and_wide_units() {
+    prepare("s5");
+    let home = target_home("s5");
+    let text = prog(
+        &[r#"struct Bits<T> {
+    lo: u8 : 4,
+    hi: u8 : 4,
+    value: T,
+}
+
+impl<T> Bits<T> {
+    fn lo_val(&self) u8 { return self.lo }
+    fn set_hi(&mut self, v: u8) { self.hi = v }
+}
+
+#[repr(packed)]
+struct PackedBits {
+    tag: u8 : 3,
+    next: u8 : 5,
+    word: u32,
+    tail: u32 : 9,
+}
+
+#[repr(align(8))]
+struct AlignedBits {
+    a: u8 : 3,
+    b: u16 : 9,
+}
+
+struct SplitUnit {
+    x: u8 : 5,
+    y: u8 : 5,
+}
+
+struct Wide64 {
+    lo: u64 : 40,
+    hi: u64 : 24,
+}"#],
+        r#"    // 泛型 struct 位域（mono 实例化保留 bit_width）+ 泛型 impl 方法内 self.f
+    let mut b: Bits<u16> = Bits::<u16>(3u8, 9u8, 500u16)
+    if b.lo_val() != 3u8 { return 1i64 }
+    if b.hi != 9u8 { return 2i64 }
+    if b.value != 500u16 { return 3i64 }
+    b.set_hi(12u8)
+    if b.hi != 12u8 { return 4i64 }
+    if b.lo != 3u8 { return 5i64 }
+    if b.value != 500u16 { return 6i64 }
+
+    // #[repr(packed)]：无填充（u8 单元 1B + u32@1 + u32 单元@5 → 9B/align 1）；
+    // 未对齐 word/tail 的运行期读写 + 位域 RMW 仍正确
+    if size_of::<PackedBits>() != 9usize { return 7i64 }
+    if align_of::<PackedBits>() != 1usize { return 8i64 }
+    let mut p: PackedBits = PackedBits(5u8, 20u8, 305419896u32, 300u32)
+    if p.tag != 5u8 { return 9i64 }
+    if p.next != 20u8 { return 10i64 }
+    if p.word != 305419896u32 { return 11i64 }
+    if p.tail != 300u32 { return 12i64 }
+    p.word = 287454020u32
+    p.tail += 5u32
+    if p.word != 287454020u32 { return 13i64 }
+    if p.tail != 305u32 { return 14i64 }
+    if p.tag != 5u8 { return 15i64 }
+
+    // #[repr(align(8))]：自然对齐 2 被抬到 8，尾部补齐到 8
+    if size_of::<AlignedBits>() != 8usize { return 16i64 }
+    if align_of::<AlignedBits>() != 8usize { return 17i64 }
+    let a: AlignedBits = AlignedBits(5u8, 300u16)
+    if a.a != 5u8 { return 18i64 }
+    if a.b != 300u16 { return 19i64 }
+
+    // u8 剩余位不足 → 开新单元（5+5 占 2 字节）
+    if size_of::<SplitUnit>() != 2usize { return 20i64 }
+    let mut s: SplitUnit = SplitUnit(31u8, 17u8)
+    if s.x != 31u8 { return 21i64 }
+    if s.y != 17u8 { return 22i64 }
+    s.x = 1u8
+    if s.y != 17u8 { return 23i64 }
+    if s.x != 1u8 { return 24i64 }
+
+    // u64 宽位域（40+24 同单元；构造/读/写）
+    if size_of::<Wide64>() != 8usize { return 25i64 }
+    if align_of::<Wide64>() != 8usize { return 26i64 }
+    let mut w: Wide64 = Wide64(1099511627775u64, 16777215u64)
+    if w.lo != 1099511627775u64 { return 27i64 }
+    if w.hi != 16777215u64 { return 28i64 }
+    w.lo = 42u64
+    if w.lo != 42u64 { return 29i64 }
+    if w.hi != 16777215u64 { return 30i64 }
+    return 0i64"#,
+    );
+    let src = source("s5", "bitfield_s5.man", &text);
+    let (c, _, err) = run_env(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "泛型/packed/align/u64 宽位域应全过：{err}");
+}
+
+/// S5 边界：`Volatile<T>`/`Mmio<T>`/`Cap<Mmio<T>>` 的 T 含位域 → 显式 `E-UNSUPPORTED`
+/// （v1 不做 volatile 位域 RMW）；但位域结构体里**普通** `Volatile<T>`/`Mmio<T>` 字段仍按整字读写可用。
+#[test]
+fn bitfield_volatile_mmio_boundaries_are_explicit() {
+    prepare("vol");
+    let home = target_home("vol");
+
+    // 1) 类型注解 `Volatile<Reg>` → 拒绝
+    let annotated = prog(
+        &[r#"struct Reg {
+    a: u8 : 3,
+    b: u8 : 5,
+}"#],
+        r#"    let v: Volatile<Reg> = volatile_new(Reg(1u8, 2u8))
+    return 0i64"#,
+    );
+    let src = source("vol", "bitfield_volatile_ann.man", &annotated);
+    let (c, _, err) = run_env(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "Volatile<含位域 T> 应被拒：{err}");
+    assert!(
+        err.contains("E-UNSUPPORTED")
+            && err.contains("位域")
+            && (err.contains("volatile/MMIO") || err.contains("Volatile<T>")),
+        "诊断应说明 volatile/MMIO 位域边界：{err}"
+    );
+
+    // 2) 无注解 `volatile_new(Reg(...))` 由推断得到包装类型 → 也拒绝
+    let inferred = prog(
+        &[r#"struct Reg {
+    a: u8 : 3,
+    b: u8 : 5,
+}"#],
+        r#"    let v = mmio_new(Reg(1u8, 2u8))
+    return 0i64"#,
+    );
+    let src = source("vol", "bitfield_mmio_new.man", &inferred);
+    let (c, _, err) = run_env(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "mmio_new(含位域结构体) 应被拒：{err}");
+    assert!(
+        err.contains("E-UNSUPPORTED") && err.contains("Mmio<T>") && err.contains("位域"),
+        "诊断应说明 MMIO 位域边界：{err}"
+    );
+
+    // 3) `Cap<Mmio<Reg>>` → 拒绝
+    let cap = prog(
+        &[r#"struct Reg {
+    a: u8 : 3,
+    b: u8 : 5,
+}"#],
+        r#"    let c: Cap<Mmio<Reg>>
+    unsafe { c = cap_from_mmio(4096usize) }
+    return 0i64"#,
+    );
+    let src = source("vol", "bitfield_cap_mmio.man", &cap);
+    let (c, _, err) = run_env(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "Cap<Mmio<含位域 T>> 应被拒：{err}");
+    assert!(
+        err.contains("E-UNSUPPORTED") && err.contains("Cap<Mmio<T>>") && err.contains("位域"),
+        "诊断应说明 Cap<Mmio> 位域边界：{err}"
+    );
+
+    // 4) 正例：位域结构体里普通 Volatile/Mmio 字段（整字读写）照常可用；位域只走普通内存。
+    let mixed = prog(
+        &[r#"struct Mixed {
+    flags: u8 : 3,
+    ctrl: Volatile<u32>,
+    io: Mmio<u16>,
+}"#],
+        r#"    let mut m: Mixed = Mixed(5u8, volatile_new(7u32), mmio_new(300u16))
+    if m.flags != 5u8 { return 1i64 }
+    m.flags = 2u8
+    if m.flags != 2u8 { return 2i64 }
+    let mut c: u32 = 0u32
+    unsafe { c = volatile_read(m.ctrl) }
+    if c != 7u32 { return 3i64 }
+    unsafe { volatile_write(m.ctrl, 9u32) }
+    let mut c2: u32 = 0u32
+    unsafe { c2 = volatile_read(m.ctrl) }
+    if c2 != 9u32 { return 4i64 }
+    let mut w: u16 = 0u16
+    unsafe { w = mmio_read(m.io) }
+    if w != 300u16 { return 5i64 }
+    unsafe { mmio_write(m.io, 400u16) }
+    let mut w2: u16 = 0u16
+    unsafe { w2 = mmio_read(m.io) }
+    if w2 != 400u16 { return 6i64 }
+    if m.flags != 2u8 { return 7i64 }
+    return 0i64"#,
+    );
+    let src = source("vol", "bitfield_mixed_volatile.man", &mixed);
+    let (c, _, err) = run_env(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        c,
+        Some(0),
+        "位域+普通 volatile/mmio 字段的整字读写应正常：{err}"
     );
 }
 

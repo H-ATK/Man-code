@@ -70,6 +70,15 @@
   - **2027-01-01 更新（dap-debug emit-only 切片；Lead 指派）**：**子项 2（全局/静态变量 DWARF DIE）已修 emit 侧**——`crates/l-codegen-llvm/src/emit.rs`：`-g` 下为 `mir.globals` 发 `DIGlobalVariableExpression`+`DIGlobalVariable`+类型 DIE，`@G` 挂 `!dbg`，`DICompileUnit.globals` 列出 expr；类型不可用 DWARF 表示时不挂（旧行为）；非 `-g` IR 不变。实测 `-g` 产物 `llvm-dwarfdump --debug-info` 出现 `G`/`COUNT`/`P` 三个 `DW_TAG_variable`（`DW_AT_location (DW_OP_addr …)`；`P` 类型 `Point` 结构体 DIE）；新测试 `crates/l-codegen-llvm/tests/global_debug_info.rs` 3 passed（IR 元数据 + `llvm-as` + `llc`/`llvm-dwarfdump` 端到端）；`cargo test -p l-codegen-llvm` 43 passed；`cargo test -p lanc --test dap` 111 passed。报告：`docs/l9.5/gl-11e-global-dwarf-dies-2027-01-01.md`。
     - **仍未做/待后续**：① DAP 侧 Globals scope、`variables` ref、`evaluate` 全局名（`crates/lanc/src/dap.rs`，本切片写域外；需另行 DAP-only 切片，依赖本次 DWARF DIE 已就绪）；② 全局变量无 `DW_AT_decl_line`（`MirGlobal` 无 span、`DebugSource` 无全局行表；需 MIR/main.rs 补 span，本切片未改）；③ 子项 1 `Box<T>`/`HashMap<K,V>` 局部仍无 DWARF DIE（需 MIR/类型信息/emit 扩展；未做）；④ 子项 3 `print(...)` 行表归因未做（需 MIR/lowering dbg 位置；未做）。子项 2 的 DAP 端到端显示验收仍待 DAP 后续切片；ISS-06 不关闭。
 
+- **ISS-20270101-07**｜2027-01-01 / 来源：core-2 OQ-U-05 S5 顺带发现（**非位域引入**；代码生成既有缺陷，自 `6744b442e` GL-04c M1 起）｜严重度 **P1**（静默错值：含 volatile/mmio 字段的结构体）｜状态 **FIXED-待复核**（core-2 已最小修复 + 回归；交 Lead/独立复核）
+  - 现象：`crates/l-codegen-llvm/src/ty.rs` 的 `llvm_ty` 把 `TyData::Volatile(inner) | TyData::Mmio(inner)` 与 `SpinLock/Once` 并进同一分支 `format!("{{ i64, {} }}", ...)`；而 `layout_of(Volatile<T>/Mmio<T>) = layout_of(T)`。结构体字段偏移按 layout 走字节 GEP，`%struct.N` 却按 `{ i64, T }` 算大小/对齐 → 含 `Volatile<T>`/`Mmio<T>` 字段的**结构体**（含嵌套/数组元素）字段错位，`volatile_read`/`mmio_read` 读不到构造值。裸局部 `let v: Volatile<u32>` 因 alloca 与 load/store 恰好同用错误类型而侥幸通过（既有测试只覆盖局部）。
+  - 复现：`struct Mix { a: u8, ctrl: Volatile<u32> }` + `let mut m: Mix = Mix(5u8, volatile_new(7u32)); unsafe { c = volatile_read(m.ctrl) }` → 旧实现 `%struct.0 = type { i8, { i64, i32 } }`（layout 应为 8B），读值不是 7。新测试 `crates/lanc/tests/volatile_field.rs`（2 tests：结构体/嵌套/数组 + 邻居字段不被踩）。
+  - 期望/修复：`TyData::Volatile(inner) | TyData::Mmio(inner) => llvm_ty(types, *inner)`；`SpinLock<T>`/`Once<T>` 保持 `{ i64, T }` 隐藏布局不变。
+  - 实际：core-2 在 S5 内最小修复（同 `ty.rs`，属 OQ-U-05 代码生成写域；未碰他人 WIP/未改 emit.rs 逻辑）+ 回归。验证：`bitfields` 13/13、`volatile_field` 2/2、`atomics` 6、`shared` 1、`gl04c_m1_asm` 1、`cap_lifecycle` 3、`target32_layout` 3、`l-codegen-llvm` 43、`checks volatile` 2、`checks mmio` 3 全过。
+  - 疑似文件/行：`crates/l-codegen-llvm/src/ty.rs:89-93`；回归 `crates/lanc/tests/volatile_field.rs`；相关既有测试 `crates/lanc/tests/atomics.rs`/`checks.rs`（volatile/mmio）。
+  - 是否阻塞当前切片：**否**（已修；不新开 IR/P0、不关 GL/Gate）。
+  - fixer 修复 commit/验证：core-2 随 S5 提交（commit 见 git log / 下方 S5 报告）；**待独立复核**。其他含 volatile/mmio 字段的结构体场景（真实 MMIO 寄存器结构）建议复核时加测。
+
 > 新条目格式：
 > - **ISS-YYYYMMDD-NN**｜发现时间 / 来源（b29 切片）｜严重度（P0/P1/P2/阻塞/非阻塞）｜状态（OPEN / FIXING / FIXED-待复核 / WONTFIX-用户决定）
 >   - 现象：

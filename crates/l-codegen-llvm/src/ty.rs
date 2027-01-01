@@ -86,14 +86,17 @@ pub fn llvm_ty(types: &TypeTable, ty: TyId) -> String {
         }
         // D67 S3c：`dyn Fn` 可调用 trait object = { data, vtable }
         TyData::DynFnObject { .. } => "{ ptr, ptr }".to_string(),
-        // D57：Volatile<T>/Mmio<T> 在 LLVM 里就是 T（volatile 体现在 load/store 指令上）
-        TyData::Volatile(inner) | TyData::Mmio(inner) |         // GL-04c M1：隐藏布局 = { i64 头, payload }（16B/8 对齐；payload T ≤ 8B）
-        TyData::SpinLock(inner) | TyData::Once(inner) => format!("{{ i64, {} }}", llvm_ty(types, *inner)),
+        // D57：Volatile<T>/Mmio<T> 在 LLVM 里就是 T（volatile 体现在 load/store 指令上；布局与 T 完全一致）。
+        // 注意：不能与 SpinLock/Once 合并成 `{ i64, T }`——那会让结构体字段偏移（按 layout_of 算）与
+        // LLVM 类型大小/对齐不符（既有缺陷：`struct { v: Volatile<u32> }` 读出错值；2027-01-01 修复）。
+        TyData::Volatile(inner) | TyData::Mmio(inner) => llvm_ty(types, *inner),
+        // GL-04c M1：SpinLock<T>/Once<T> 隐藏布局 = { i64 头, payload }（16B/8 对齐；payload T ≤ 8B）
+        TyData::SpinLock(inner) | TyData::Once(inner) => {
+            format!("{{ i64, {} }}", llvm_ty(types, *inner))
+        }
         // GL-04c M1：SpinGuard<T> 隐藏表示 = 锁地址（ptr）
         TyData::SpinGuard(_) => "ptr".to_string(),
-TyData::Shared(inner) => {
-            llvm_ty(types, *inner)
-        }
+        TyData::Shared(inner) => llvm_ty(types, *inner),
 
         TyData::Tuple(items) => {
             if items.is_empty() {
