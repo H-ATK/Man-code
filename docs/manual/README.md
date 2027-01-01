@@ -19,7 +19,7 @@
 
 | 章 | 内容 | 状态 |
 |---|---|---|
-| 00 | **零基础教程**：预备课（电脑/CPU/内存/终端/编译/错误/硬件/串口/QEMU）；安装、第一行、完整类型表（含 `String`/`str`/`&str`）、变量/类型/控制流/函数/结构体/枚举/数组/切片/字符串/Vec/Option/Result/所有权/借用/trait/闭包/unsafe/Cap/MMIO/中断/UART；FAQ；附录：27 关键字、属性、BI-01..32、概念索引、诊断速查、术语表 | 🟡 v0.2.x 草稿（旧 `print "..."` 已迁完；§6.6 Vec 排序/查找、§7.2 GAP-03 边界、IR-42 归因/关闭已同步；**2026-12-24 17:1x：C+4 内部候选/D171/D174 维护注**；HTML **318,127 B/`11eaa764…`**） |
+| 00 | **零基础教程**：预备课（电脑/CPU/内存/终端/编译/错误/硬件/串口/QEMU）；安装、第一行、完整类型表（含 `String`/`str`/`&str`）、变量/类型/布局（§2.8）/控制流/函数/结构体/枚举/数组/切片/字符串/Vec/Option/Result/所有权/借用/trait/闭包/用户泛型（GL-04b 当前/规划）/unsafe/Cap/MMIO/中断/UART；FAQ；附录：27 关键字、属性、BI-01..32、概念索引、诊断速查、术语表 | 🟡 **v0.3.4 草稿（2027-01-01；§2.8 布局、§8.4/§12 用户泛型 S1/S2 当前状态、附录 B/C/D 修正；完整块 13；HTML 281,474 B/`e40ce0eb…`@14:05:03；完整清单 19 生成页；12A/B9 保留；见 §45）** |
 | 01 | 安装、`lanc --version`/`doctor`、第一个 `hello` | ⬜ |
 | 02 | 词法/语法/语句/表达式/注释/格式化 | ⬜ |
 | 03 | 类型、布局、`repr(C)`、整数/浮点、转换 | ⬜ |
@@ -1109,3 +1109,14 @@
 - **校验（2026-12-27 19:25；安静窗口/锁内；现有 lanc；`-v033` 证据）**：`manual-verify` **34 passed/0 failed**；`manual-tutorial-check` **PASS**（11/11 完整块）；`manual-fragments-verify` **28/28**（self 19+template 1+non-code 8；failed 0）；`manual-fragments-check` **0 failed invariants**（fences 126；complete-main=11；blocks=63；fragments=39）；证据 `docs/l9.5/gl-05-*-2026-12-27-v033.json`（4 份）；`contract-all` 复核 fail=0 warn=1 info=5（**WARN 已非 R-03**：`binary_stale`——lanc 19:12:55 旧于最新源码 19:25:24；B10 WIP；需最新构建复跑；R-03 由 B10-R13 修，非 B9）。
 - **B6 矩阵/plan/requests**：`gl-05-06-07-closure-readiness-matrix-2026-12-27.md` 已更新（GL-05 B5 完成；GL-07 R-03 已由 B10-R13 修、WARN=binary_stale；仍 0/3 可签核、GL-05/06/07 未关闭）；plan §80、requests §79 记录。
 - **仍未做/不宣称**：GL-05 未关闭（clean VM/真机/“只读文档能写代码”未证/P0 GAP-03/07/25/GL-04/08/11 依赖）；GL-06 D1–D4 等 GL-08；GL-07 contract-bi CI/单一源/生成化；教程 v0.3.3 不发布/不 tag；Gate-L NOT_PASSED；1.0 未完成；P0 不 waiver；L2；不代签/不预判 v57。历史 §28.3/§29.3/§30.4 的 v0.3.2/254,082 为当时记录，当前以 L3/§44.10 为准。
+
+## 45. 2027-01-01 D514/D515 manual-writer：教程 v0.3.4（§2.8 布局 + GL-04b 当前状态 + 附录修正）/ HTML 重建 / 完整清单生成页（GL-05 未关闭）
+
+> 触发：D514/D515 清单优先与并行车道（manual-writer=GL-05 文档；只写 docs/`scripts/manual-*`；不改 core/CI/18；不关 GL-05/Gate/IR；不称 clean/Gate/1.0/已发布；无付费）。逐项盘点与计划见 `docs/l9.5/gl-05-manual-inventory-2027-01-01.md`。
+
+- **教程 v0.3.4（2027-01-01；121,405 B）**：在 v0.3.3 上**小增量**：①新增 §2.8“布局：大小、对齐、偏移与 `repr(C)`”（`size_of`/`align_of`/`offset_of`/`repr(C)`/`repr(packed)`/`repr(align(N))`；完整 const-assert 示例；`lanc --check`/`--run` 实测 exit 0）；②§8.4 用户泛型改为“实施中：GL-04b S1 泛型函数 + S2 泛型 struct 已可用（HEAD `910e46061`）；S3–S5 规划中”（附可运行示例 `a=41 sz=16`；缺 turbofish/arity/预算/属性等失败语义）；§12 同口径；③附录 B：`#[test]` ✅ 函数级、拆 `#![no_std]` ⬜；附录 C：`mem_replace`/`mem_swap`、`c"..."`/`fmt::write`/`log` 标 ⬜、指向 19 生成清单；附录 D：用户泛型状态；12A 与其余正文不改。
+- **HTML 重建（2027-01-01 14:05:03）**：`python docs/manual/build_html.py` → 桌面 `C:\Users\20823\Desktop\Man语言-零基础教程.html` **281,474 B / SHA256 `e40ce0eb87ea0fdd8130026144941ff49411c974f6a236bebf4767f1d5a6d7f0`**；对应 md 121,405 B。旧 v0.3.3 263,565/`ae773781…` 与历史 28 份归档保留（不删）；**v0.3.4 尚未归档/未独立复核**（本轮只重建桌面 HTML；不宣称归档 28/28 含 v0.3.4）。
+- **校验（2027-01-01；现有 lanc 13:55 构建；`-v034` 证据）**：`manual-verify` **34/34**；`manual-tutorial-check` **PASS（13/13 完整块；原 11）**；`manual-fragments-check` **0 failed**（fences 128；complete-main=13；blocks 64；fragments 39；planned-fragment 3）；`manual-fragments-verify` **28/28**（self 19+template 1+non-code 8）；证据 `docs/l9.5/gl-05-*-2027-01-01-v034.json`（4 份）。
+- **完整清单生成页（B1；`776b242ba`）**：`docs/manual/19-complete-list.md`（生成；勿手改）+ `19-complete-list.template.md` + `scripts/manual-index.ps1`（`-Sync`/`-CheckOnly`/`-JsonOut`）；抽取 18 §3.0/§5/§6/§7/§8 + 教程附录 A/D；计数 **27 关键字 / 30 属性行（27+11）/ 32 BI / 19 CLI 行 / 103 诊断码 / 21 概念**；校验含 `codes::ALL`↔18 §3.0 双向对照；证据 `docs/l9.5/gl-05-manual-index-2027-01-01.json`。
+- **时点注意（不掩盖）**：B1 生成时点 HEAD `910e46061` 为 103 码。之后 b29 S5 WIP 在**未提交**工作树给 `diag.rs` 加了 `E-TRAIT-BOUND`（`codes::ALL` 104）而 18 §3.0 仍 103（14:05 观察）；`manual-index -CheckOnly` 因此会报 `104 != 103 / E-TRAIT-BOUND not in 18`。本线不改源码/18；待 b29 S5 提交并同步 18 后重生成；未重生成前 19 的 103 码为 B1 时点值，不写成当前全量。
+- **仍未做/不宣称**：GL-05 未关闭（GL-05/06/07=1/3，仅 GL-07 CLOSED F1）；参考手册 01–13 草稿见后续 §46；不宣称 clean/Gate-L 通过/1.0/已发布/只读能写代码已独立验证/真机/干净 VM/arm64；P0 不 waiver；L2；不代签/不预判。
