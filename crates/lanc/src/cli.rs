@@ -157,6 +157,18 @@ pub(crate) fn env_json() -> i32 {
         "  \"pkgCache\": \"{}\",",
         json_escape(&cache.display().to_string())
     );
+    // 2027-01-01 GL-08 G8-5a：PlatformSpec 能力投影（默认 target = host；源码不可覆盖）。
+    // `stdAvailable` 只表示目标能力（has_os），不代表 std crate 已存在（当前 std 仍未实现）。
+    let platform = l_types::PlatformSpec::from_triple(crate::host_triple(), false);
+    println!("  \"platform\": {{");
+    println!("    \"hasOs\": {},", platform.has_os);
+    println!("    \"hasThreads\": {},", platform.has_threads);
+    println!("    \"hasFs\": {},", platform.has_fs);
+    println!("    \"hasAlloc\": {},", platform.has_alloc);
+    println!("    \"hasStdio\": {},", platform.has_stdio);
+    println!("    \"hasTime\": {},", platform.has_time);
+    println!("    \"stdAvailable\": {}", platform.std_available());
+    println!("  }},");
     println!("  \"targets\": [{}]", targets.join(", "));
     println!("}}");
     0

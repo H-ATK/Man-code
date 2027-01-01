@@ -254,7 +254,7 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 
 | 目标族 | `has_os` | `has_threads` | `has_fs` | `has_alloc` | `has_stdio` | `has_time` | `std` 可用 | 现状 |
 |---|---|---|---|---|---|---|---|---|
-| host：Windows x64 / Linux x64 | 真 | 真 | 真 | 真（默认） | 真 | 真 | 可（目标） | ⬜ std 不存在；`lanc env --json` 已留 `std` 字段但路径不存在（14 章 §3.8.4）；G8-5a：`PlatformSpec` 投影已进编译器（host 全真），`use std` 仍 `E-LIB-NOT-FOUND` |
+| host：Windows x64 / Linux x64 | 真 | 真 | 真 | 真（默认） | 真 | 真 | 可（目标） | ⬜ std 不存在；`lanc env --json` 已留 `std` 字段但路径不存在（14 章 §3.8.4）；G8-5a：`PlatformSpec` 投影已进编译器（host 全真），`use std` 仍 `E-LIB-NOT-FOUND`；2027-01-01 `lanc env --json` 增 `platform` 子对象（六能力 + `stdAvailable`；仅目标能力，std crate 仍无） |
 | freestanding x86_64（Tier 1） | 假 | 假 | 假 | 仅注入后 | 假 | 假 | ⛔ | 🟡 QEMU 启动 `BLM`；无可注入分配器（13 章 §13.3.3-a）；G8-5a：`use std` → `E-PLATFORM-STD-UNAVAILABLE`；G8-0：`alloc`/`free` → `E-PLATFORM-NO-ALLOC`（已强制） |
 | freestanding aarch64/riscv64（Tier 1） | 假 | 假 | 假 | 仅注入后 | 假 | 假 | ⛔ | 🟡 交叉 QEMU 实跑；data layout 硬编码 x86_64（GAP-16） |
 | UEFI（Tier 2） | 假 | 假 | 真（目标） | 真（目标） | 真（目标） | 真（目标） | ⛔（v1） | 🟡 编译/链接 COFF+PE32+，不启动（12 章 §12.4.4）；G8-5a：`use std` → `E-PLATFORM-STD-UNAVAILABLE`（has_os=false） |
