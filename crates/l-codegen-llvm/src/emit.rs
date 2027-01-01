@@ -12154,6 +12154,21 @@ fn global_init_text(
                     format!("{{ {} }}", parts.join(", "))
                 }
             }
+            // 2027-01-01 GL-11a：元组静态/全局初值 `{ T0 v0, T1 v1, ... }`（含嵌套/`&str`/函数指针）。
+            TyData::Tuple(item_tys) => {
+                let parts: Vec<String> = item_tys
+                    .iter()
+                    .zip(items.iter())
+                    .map(|(ft, item)| {
+                        format!(
+                            "{} {}",
+                            llvm_ty(types, *ft),
+                            global_init_text(types, *ft, item, strings, fns)
+                        )
+                    })
+                    .collect();
+                format!("{{ {} }}", parts.join(", "))
+            }
             // GL-04c M1（task-147）：SpinLock<T>/Once<T> 隐藏布局 `{ i64 0, payload }`
             TyData::SpinLock(inner) | TyData::Once(inner) => {
                 let inner_lt = llvm_ty(types, *inner);
@@ -12278,6 +12293,13 @@ fn init_const_bytes(
                         if let Some(fo) = types.field_offset(ty, i) {
                             init_const_bytes(types, f.ty, item, off + fo as usize, buf);
                         }
+                    }
+                }
+            }
+            TyData::Tuple(item_tys) => {
+                for (i, (item, ft)) in items.iter().zip(item_tys.iter()).enumerate() {
+                    if let Some(fo) = types.field_offset(ty, i) {
+                        init_const_bytes(types, *ft, item, off + fo as usize, buf);
                     }
                 }
             }

@@ -695,6 +695,22 @@ fn eval_const_expr(
                 Ok(GlobalInit::Aggregate(vec![v; *count as usize]))
             }
         }
+        // 2027-01-01 GL-11a：元组值作 `const`/`static` 初值（及 `const fn` 返回值）——
+        // 按元组类型逐元素求值，统一为 `Aggregate`（与数组/结构体/枚举读取同路径）。
+        HirExprKind::Tuple { elems } => {
+            let item_tys = match types.data(expected) {
+                TyData::Tuple(items) => items.clone(),
+                _ => return Err((expr.span, "元组初值需要元组类型".to_string())),
+            };
+            if item_tys.len() != elems.len() {
+                return Err((expr.span, "元组初值的元素个数与元组类型不一致".to_string()));
+            }
+            let mut values = Vec::with_capacity(elems.len());
+            for (e, ty) in elems.iter().zip(item_tys.iter()) {
+                values.push(eval_const_expr(e, *ty, types, consts, fns, ctx)?);
+            }
+            Ok(GlobalInit::Aggregate(values))
+        }
         HirExprKind::ArrayLit { elems, .. } => {
             let elem = match types.data(expected) {
                 TyData::Array { elem, len } => {
@@ -1332,6 +1348,25 @@ fn eval_const_field(
             };
             (def.fields[idx].ty, idx)
         }
+        // 2027-01-01 GL-11a：常量元组字段读 `T.0`/`T.1`（嵌套/const fn 返回元组同样可读）。
+        TyData::Tuple(items) => {
+            let Ok(idx) = name.parse::<usize>() else {
+                return Err((
+                    base.span,
+                    format!("const fn 元组字段必须是数字下标（`{name}`）"),
+                ));
+            };
+            let Some(ty) = items.get(idx).copied() else {
+                return Err((
+                    base.span,
+                    format!(
+                        "const fn 元组字段 `{name}` 越界（元组元数 {}）",
+                        items.len()
+                    ),
+                ));
+            };
+            (ty, idx)
+        }
         TyData::Ref { .. } => {
             return Err((
                 base.span,
@@ -1341,7 +1376,7 @@ fn eval_const_field(
         _ => {
             return Err((
                 base.span,
-                format!("const fn 的字段读取只支持结构体（字段 `{name}`）"),
+                format!("const fn 的字段读取只支持结构体/元组（字段 `{name}`）"),
             ));
         }
     };
@@ -1352,6 +1387,8 @@ fn eval_const_field(
         TyData::Struct(id) => types
             .struct_def(*id)
             .and_then(|def| const_phys_field_index(&def, idx)),
+        // 元组无位域物理打包：逻辑下标即成员下标。
+        TyData::Tuple(_) => Some(idx),
         _ => None,
     };
     let Some(phys) = phys else {
@@ -4076,6 +4113,25 @@ impl<'a> FnBuilder<'a> {
                 }
                 Some(self.aggregate(ty, fields))
             }
+            // 2027-01-01 GL-11a：常量元组读取 → `Aggregate`（逐元素物化；`Zero` 按元素类型还原零值）。
+            TyData::Tuple(item_tys) => {
+                let mut fields = Vec::new();
+                if matches!(init, GlobalInit::Zero) {
+                    for f in &item_tys {
+                        fields.push(self.const_field_operand(*f, &GlobalInit::Zero)?);
+                    }
+                } else if let GlobalInit::Aggregate(items) = init {
+                    if items.len() != item_tys.len() {
+                        return None;
+                    }
+                    for (item, f) in items.iter().zip(item_tys.iter()) {
+                        fields.push(self.const_field_operand(*f, item)?);
+                    }
+                } else {
+                    return None;
+                }
+                Some(self.aggregate(ty, fields))
+            }
             TyData::Enum(id) => {
                 // 枚举初值：`Aggregate([Int(tag), payload…])`；`Zero` 表示 tag=0 且 payload 全零。
                 let (tag, payload, zero) = match init {
@@ -4159,7 +4215,7 @@ impl<'a> FnBuilder<'a> {
             TyData::Int { .. } | TyData::Bool | TyData::Char | TyData::Float { .. } => {
                 Some(Operand::Constant(self.const_scalar(ty, init)?))
             }
-            TyData::Array { .. } | TyData::Struct(_) | TyData::Enum(_) => {
+            TyData::Array { .. } | TyData::Struct(_) | TyData::Tuple(_) | TyData::Enum(_) => {
                 let rv = self.const_value_rvalue(ty, init)?;
                 let tmp = self.new_live_temp(ty);
                 self.emit(Statement::Assign {
