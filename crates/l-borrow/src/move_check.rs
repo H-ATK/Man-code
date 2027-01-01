@@ -1382,7 +1382,8 @@ fn check_part(
         FormatPart::Int { value, .. }
         | FormatPart::Float { value, .. }
         | FormatPart::Bool { value, .. }
-        | FormatPart::Str { value, .. } => check_operand(value, dropped, f, span, report, types),
+        | FormatPart::Str { value, .. }
+        | FormatPart::String { value, .. } => check_operand(value, dropped, f, span, report, types),
     }
 }
 

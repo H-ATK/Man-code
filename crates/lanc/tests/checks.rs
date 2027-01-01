@@ -10433,7 +10433,7 @@ fn str_ordering_compares_lexicographically() {
 
 /// 第 247 轮：`@{}` 插值接受 `&str`/`&mut str`（变量、切片结果、`format`/`format_into`/`print` 共用）：
 /// `let s="hello"; @{s}`、`let t=s[1..4]; @{t}`、`@{s[2..5]}`、`&mut str` 变量；`format`
-/// 与 `format_into` 均写入正确字节；`String` 值/`&String`/`&[T]`/`&&str` 仍 `E-FORMAT-TYPE`。
+/// 与 `format_into` 均写入正确字节；`&String`/`&[T]`/`&&str`/`char` 仍 `E-FORMAT-TYPE`（`String` 值自 2027-01-01 起可直接插值）。
 #[test]
 fn at_brace_accepts_str_values() {
     let home = target_home("at-str");
@@ -10449,12 +10449,8 @@ fn at_brace_accepts_str_values() {
         "@{{}} 插值 &str/&mut str 结果不符：{out}{err}"
     );
 
-    // 仍拒绝：String 值 / &String / &[T] / &&str / char。
+    // 仍拒绝：&String / &[T] / &&str / char（String 值已支持）。
     let cases: &[(&str, &str)] = &[
-        (
-            "at_string.man",
-            "fn f() {\n    let s = string_from(\"hi\")\n    let t = format(\"@{s}\")\n}\n",
-        ),
         (
             "at_amp_string.man",
             "fn f() {\n    let s = string_from(\"hi\")\n    let r: &String = &s\n    let t = format(\"@{r}\")\n}\n",
@@ -10481,7 +10477,7 @@ fn at_brace_accepts_str_values() {
         assert!(!ok, "{name} 应报 E-FORMAT-TYPE");
         assert!(
             stderr.contains("E-FORMAT-TYPE")
-                && stderr.contains("整数 / 浮点 / `str` / `&str` / `bool`"),
+                && stderr.contains("整数 / 浮点 / `str` / `&str` / `String` / `bool`"),
             "{name} 诊断不对：{stderr}"
         );
     }

@@ -8053,6 +8053,9 @@ impl<'a> FnBuilder<'a> {
                         });
                     } else if matches!(self.types.data(ety), l_types::TyData::Bool) {
                         mir_parts.push(crate::mir::FormatPart::Bool { value, spec: *spec });
+                    } else if matches!(self.types.data(ety), l_types::TyData::String) {
+                        // 2027-01-01 GL-04f：`String` 值直接插值（不消费；codegen 读 ptr/len，同 &str 填充）。
+                        mir_parts.push(crate::mir::FormatPart::String { value, spec: *spec });
                     } else {
                         mir_parts.push(crate::mir::FormatPart::Str { value, spec: *spec });
                     }

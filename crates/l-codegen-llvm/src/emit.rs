@@ -8523,6 +8523,32 @@ fn emit_format_buffer(ctx: &mut FnCtx, parts: &[l_mir::FormatPart]) -> String {
                     ));
                 }
             }
+            l_mir::FormatPart::String { value, spec } => {
+                let (v, _) = emit_operand(ctx, value);
+                let d = ctx.tmp();
+                ctx.out.push_str(&format!(
+                    "  {d} = extractvalue {{ i8*, i64, i64 }} {v}, 0\n"
+                ));
+                let l = ctx.tmp();
+                ctx.out.push_str(&format!(
+                    "  {l} = extractvalue {{ i8*, i64, i64 }} {v}, 1\n"
+                ));
+                if let Some(w) = spec.width {
+                    let align_code: u64 = match spec.align {
+                        l_frontend::ast::FormatAlign::Right => 0,
+                        l_frontend::ast::FormatAlign::Left => 1,
+                        l_frontend::ast::FormatAlign::Center => 2,
+                    };
+                    let fill: u64 = spec.fill as u64;
+                    ctx.out.push_str(&format!(
+                        "  call void @__man_string_push_str_pad(ptr {sp}, ptr {d}, i64 {l}, i64 {w}, i64 {align_code}, i64 0, i64 {fill})\n"
+                    ));
+                } else {
+                    ctx.out.push_str(&format!(
+                        "  call void @__man_string_push_str(ptr {sp}, ptr {d}, i64 {l})\n"
+                    ));
+                }
+            }
         }
     }
     sp
@@ -10469,6 +10495,36 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             ));
                         }
                     }
+                    l_mir::FormatPart::String { value, spec } => {
+                        let (v, _) = emit_operand(ctx, value);
+                        let d = ctx.tmp();
+                        ctx.out.push_str(&format!(
+                            "  {d} = extractvalue {{ i8*, i64, i64 }} {v}, 0\n"
+                        ));
+                        let l = ctx.tmp();
+                        ctx.out.push_str(&format!(
+                            "  {l} = extractvalue {{ i8*, i64, i64 }} {v}, 1\n"
+                        ));
+                        if let Some(w) = spec.width {
+                            let align_code: u64 = match spec.align {
+                                l_frontend::ast::FormatAlign::Right => 0,
+                                l_frontend::ast::FormatAlign::Left => 1,
+                                l_frontend::ast::FormatAlign::Center => 2,
+                            };
+                            let fill: u64 = spec.fill as u64;
+                            let end = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {end} = call i64 @__man_fmt_str_pad(ptr {buf}, i64 64, i64 0, ptr {d}, i64 {l}, i64 {w}, i64 {align_code}, i64 0, i64 {fill})\n"
+                            ));
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_kprint_bytes(ptr {buf}, i64 {end})\n"
+                            ));
+                        } else {
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_kprint_bytes(ptr {d}, i64 {l})\n"
+                            ));
+                        }
+                    }
                     l_mir::FormatPart::Bool { value, spec } => {
                         let (v, _) = emit_operand(ctx, value);
                         let p = ctx.tmp();
@@ -10704,6 +10760,32 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                         let l = ctx.tmp();
                         ctx.out
                             .push_str(&format!("  {l} = extractvalue {{ i8*, i64 }} {v}, 1\n"));
+                        if let Some(w) = spec.width {
+                            let align_code: u64 = match spec.align {
+                                l_frontend::ast::FormatAlign::Right => 0,
+                                l_frontend::ast::FormatAlign::Left => 1,
+                                l_frontend::ast::FormatAlign::Center => 2,
+                            };
+                            let fill: u64 = spec.fill as u64;
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i64 @__man_fmt_str_pad(ptr {dp}, i64 {cap}, i64 {pos}, ptr {d}, i64 {l}, i64 {w}, i64 {align_code}, i64 0, i64 {fill})\n"
+                            ));
+                        } else {
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i64 @__man_fmt_copy(ptr {dp}, i64 {cap}, i64 {pos}, ptr {d}, i64 {l})\n"
+                            ));
+                        }
+                    }
+                    l_mir::FormatPart::String { value, spec } => {
+                        let (v, _) = emit_operand(ctx, value);
+                        let d = ctx.tmp();
+                        ctx.out.push_str(&format!(
+                            "  {d} = extractvalue {{ i8*, i64, i64 }} {v}, 0\n"
+                        ));
+                        let l = ctx.tmp();
+                        ctx.out.push_str(&format!(
+                            "  {l} = extractvalue {{ i8*, i64, i64 }} {v}, 1\n"
+                        ));
                         if let Some(w) = spec.width {
                             let align_code: u64 = match spec.align {
                                 l_frontend::ast::FormatAlign::Right => 0,

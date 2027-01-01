@@ -5,7 +5,7 @@
 //! - `@@` 转义与插值混用（`@@` → 字面 `@`，不只是 `@@` 单独出现）；
 //! - `@name` 只接受裸标识符、`@{expr}` 接受任意表达式（含字段/算术）；
 //! - `@{}` 空 / 尾部裸 `@` → `E-PARSE-EXPR`；
-//! - 不支持类型（`char` / `String` / `&String`）→ `E-FORMAT-TYPE`（`Display`/格式说明符未实现，见 13 §13.3.7 规范表）。
+//! - 不支持类型（`char` / `&String`）→ `E-FORMAT-TYPE`（`Display` 未实现）；`String` 值自 2027-01-01 起可直接插值（见 `format_spec.rs`）。
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -116,17 +116,13 @@ fn empty_brace_and_trailing_at_are_parse_errors() {
     }
 }
 
-/// 不支持的插值类型：`char` / `String` / `&String` → `E-FORMAT-TYPE`（`Display` 未实现）。
+/// 不支持的插值类型：`char` / `&String` → `E-FORMAT-TYPE`（`Display` 未实现；`String` 值已支持）。
 #[test]
-fn at_brace_rejects_char_string_and_ref_string() {
+fn at_brace_rejects_char_and_ref_string() {
     let cases = [
         (
             "char",
             "fn main() i64 {\n    let c: char = 'a'\n    print(\"v=@{c}\\n\")\n    return 0i64\n}\n",
-        ),
-        (
-            "string",
-            "fn main() i64 {\n    let s: String = string_from(\"hi\")\n    print(\"v=@{s}\\n\")\n    return 0i64\n}\n",
         ),
         (
             "refstring",

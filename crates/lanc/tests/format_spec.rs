@@ -507,3 +507,98 @@ fn main() i64 {
         "bool/str 宽度输出不符：{out:?} err={err:?}"
     );
 }
+
+/// 2027-01-01 GL-04f：`@` 直接插值 `String` 值（不消费，读 ptr/len；宽度/对齐/自定义填充同 `&str`）——
+/// 覆盖 print / format / format_into；插值后 `String` 仍可读；临时 `string_from` `@{}` 可用；零填充仍显式拒绝。
+#[test]
+fn format_spec_string_value_interpolation_and_width() {
+    let body = r#"
+fn main() i64 {
+    let s: String = string_from("hi")
+    print("a=@{s} b=@{s:>5} c=@{s:*^6} d=@{s:<4} e=@{s:>8}\n")
+    if string_len(s) != 2usize { return 1i64 }
+    let f: String = format("f=[@{s:>6}]")
+    if string_len(f) != 10usize { return 2i64 }
+    let mut buf: [u8; 64] = [0u8; 64]
+    let r: Result<usize, usize> = format_into(&mut buf, "g=[@{s:>5}]")
+    let n = match r {
+        Result::Ok(k) => k,
+        Result::Err(k) => k,
+    }
+    if n != 9usize { return 3i64 }
+    if buf[0] != 103u8 { return 4i64 }
+    if buf[6] != 104u8 { return 5i64 }
+    if buf[8] != 93u8 { return 6i64 }
+    let name: String = string_from("name")
+    let tmp: String = string_from("xy")
+    print("n=@name t=@{tmp} tmp2=@{string_from(\"yx\")}\n")
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("stringfmt", body);
+    assert_eq!(c, Some(0), "String 插值程序应成功：{out}{err}");
+    assert!(
+        out.contains("a=hi b=   hi c=**hi** d=hi   e=      hi"),
+        "print 的 String 宽度/对齐/填充输出不对：{out:?}"
+    );
+    assert!(
+        out.contains("n=name t=xy tmp2=yx"),
+        "`@name`/临时 String 输出不对：{out:?}"
+    );
+
+    // 零填充 `:0` 对 String 仍显式拒绝（非数值类型，提示改用自定义填充）。
+    let (c, _, err) = check(
+        "stringzero",
+        "fn main() i64 {\n    let s: String = string_from(\"hi\")\n    print(\"@{s:08}\\n\")\n    return 0i64\n}\n",
+    );
+    assert_eq!(c, Some(1), "String 零填充应报错：{err}");
+    assert!(
+        err.contains("E-FORMAT-MISUSE") || err.contains("E-FORMAT-TYPE"),
+        "应报格式说明符错误：{err}"
+    );
+
+    // kprint sink（freestanding）：`--emit-ir` 核对 String 走三字段 extract + `__man_fmt_str_pad` + kprint 字节。
+    let dir = prepare("stringkprint");
+    let ksrc = r#"#[entry]
+fn _start() {
+    let s: String = string_from("hi")
+    kprint("k=@{s:>4}\n")
+    loop { }
+}
+"#;
+    let src = dir.join("k.man");
+    let ll = dir.join("k.ll");
+    std::fs::write(&src, format!("{HDR}{ksrc}")).expect("写 kprint 源码");
+    let home = std::env::temp_dir().join(format!(
+        "lanc-fmtspec-home-stringkprint-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&home);
+    let out = Command::new(lanc())
+        .args([
+            "--freestanding",
+            "--emit-ir",
+            src.to_str().expect("utf8"),
+            "-o",
+            ll.to_str().expect("utf8"),
+        ])
+        .env("MAN_HOME", &home)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("跑 lanc --freestanding --emit-ir");
+    assert!(
+        out.status.success(),
+        "freestanding kprint String 编译应成功：{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = std::fs::read_to_string(&ll).expect("读 kprint IR");
+    assert!(
+        ir.contains("extractvalue { i8*, i64, i64 }"),
+        "kprint String 应读取三字段 String（ptr/len）:\n{ir}"
+    );
+    assert!(
+        ir.contains("__man_fmt_str_pad") && ir.contains("__man_kprint_bytes"),
+        "kprint String 应调用宽度填充 helper 并写 UART 字节:\n{ir}"
+    );
+}

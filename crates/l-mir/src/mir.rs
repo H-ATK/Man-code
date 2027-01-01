@@ -319,6 +319,12 @@ pub enum FormatPart {
         value: Operand,
         spec: l_frontend::ast::FormatSpec,
     },
+    /// 2027-01-01 GL-04f：`String` 值（`{ptr,len,cap}`）直接插值——不消费，读取 ptr/len；
+    /// `spec` 同 `&str`（宽度按 UTF-8 字节、对齐/填充；无零填充/进制/精度）。
+    String {
+        value: Operand,
+        spec: l_frontend::ast::FormatSpec,
+    },
 }
 
 #[derive(Clone, Debug)]
