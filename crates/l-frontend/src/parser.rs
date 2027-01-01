@@ -22,6 +22,7 @@ pub struct ParseResult {
 pub fn parse_expr_only(src: &str) -> Option<Expr> {
     let lexed = crate::lexer::lex(src);
     let mut p = Parser {
+        src,
         tokens: lexed.tokens,
         pos: 0,
         docs: Vec::new(),
@@ -222,6 +223,7 @@ pub fn parse_with_file(src: &str, file: u32) -> ParseResult {
         t.span.file = file;
     }
     let mut parser = Parser {
+        src,
         tokens,
         pos: 0,
         docs: Vec::new(),
@@ -239,7 +241,8 @@ pub fn parse_with_file(src: &str, file: u32) -> ParseResult {
     }
 }
 
-struct Parser {
+struct Parser<'a> {
+    src: &'a str,
     tokens: Vec<Token>,
     pos: usize,
     /// 顶层的文档注释，跟着下一个 item 走
@@ -254,7 +257,7 @@ struct Parser {
     const_arg_parens: usize,
 }
 
-impl Parser {
+impl<'a> Parser<'a> {
     // ------------------------------------------------------------------
     // 基础
     // ------------------------------------------------------------------
@@ -400,6 +403,43 @@ impl Parser {
                 format!("这里需要{what}，却看到{got}"),
             ));
             None
+        }
+    }
+
+    /// GL-11a（2027-01-02）：`offset_of` 字段路径段。`0.1` 在表达式词法里是一个 Float token；
+    /// 在路径位置按源码原文拆成数字段（保留 `1.0` 的尾 `.0`，不能用 f64 反推）。仅接受
+    /// 纯整数 `.` 数字（可多段）且无后缀；其他 Float 交给调用方报字段名错误。
+    fn offset_path_segment(&mut self) -> Option<String> {
+        match self.peek().clone() {
+            TokenKind::Ident(name) => {
+                self.bump();
+                Some(name)
+            }
+            TokenKind::Int {
+                value,
+                suffix: None,
+            } => {
+                self.bump();
+                Some(value.to_string())
+            }
+            TokenKind::Float { suffix: None, .. } => {
+                let span = self.span();
+                let raw = self.src[span.start..span.end].to_string();
+                let parts: Vec<&str> = raw.split('.').collect();
+                let valid = parts.len() >= 2
+                    && parts.iter().all(|p| {
+                        !p.is_empty()
+                            && p.bytes().all(|b| b.is_ascii_digit())
+                            && p.parse::<u64>().is_ok()
+                    });
+                if valid {
+                    self.bump();
+                    Some(parts.join("."))
+                } else {
+                    None
+                }
+            }
+            _ => None,
         }
     }
 
@@ -3396,34 +3436,14 @@ impl Parser {
                     self.bump(); // `(`
                     let ty = self.parse_type();
                     self.expect(&TokenKind::Comma, "`,`");
-                    let mut field = match self.peek().clone() {
-                        TokenKind::Ident(name) => {
-                            self.bump();
-                            name
-                        }
-                        TokenKind::Int {
-                            value,
-                            suffix: None,
-                        } => {
-                            self.bump();
-                            value.to_string()
-                        }
-                        _ => self.ident("字段名").unwrap_or_default(),
+                    let mut field = match self.offset_path_segment() {
+                        Some(seg) => seg,
+                        None => self.ident("字段名").unwrap_or_default(),
                     };
                     while self.eat(&TokenKind::Dot) {
-                        let seg = match self.peek().clone() {
-                            TokenKind::Ident(name) => {
-                                self.bump();
-                                name
-                            }
-                            TokenKind::Int {
-                                value,
-                                suffix: None,
-                            } => {
-                                self.bump();
-                                value.to_string()
-                            }
-                            _ => match self.ident("字段名") {
+                        let seg = match self.offset_path_segment() {
+                            Some(seg) => seg,
+                            None => match self.ident("字段名") {
                                 Some(seg) => seg,
                                 None => break,
                             },

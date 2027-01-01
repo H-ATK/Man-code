@@ -580,3 +580,63 @@ fn offset_of_tuple_type_run_and_boundaries() {
         assert!(err.contains(needle), "{name} 应含「{needle}」：{err}");
     }
 }
+
+/// 2027-01-02 GL-11a：`offset_of` 元组类型首参支持**嵌套元组类型路径**——`offset_of(((u8, i64), u16), 0.1)`=8、
+/// `offset_of((u8, (i64, u8)), 1.0)`=8、`offset_of((u8, (i64, u8)), 1.1)`=16；`1.0` 的尾 `.0` 按源码还原
+/// （不因浮点词法丢段）；`const`/`const assert`/数组长度/运行期同源。负例：嵌套越界 `0.2` → `E-FIELD-UNKNOWN`；
+/// 非元组中间段 `1.0`（外层第 1 段是 `u16`）→ `E-TYPE-MISMATCH`；带后缀 Float 路径段仍报 `E-PARSE-TOKEN`。
+#[test]
+fn offset_of_nested_tuple_type_run_and_boundaries() {
+    let hdr = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
+    let pos = format!(
+        "{hdr}const NEST: usize = offset_of(((u8, i64), u16), 0.1)\nconst _: () = assert(offset_of((u8, (i64, u8)), 1.1) == 16usize)\nconst ARR: [u8; offset_of((u8, (i64, u8)), 1.1)] = [0u8; 16usize]\nfn main() i64 {{\n    if offset_of(((u8, i64), u16), 0.1) != 8usize {{ return 1i64 }}\n    if offset_of((u8, (i64, u8)), 1.0) != 8usize {{ return 2i64 }}\n    if offset_of((u8, (i64, u8)), 1.1) != 16usize {{ return 3i64 }}\n    if NEST != 8usize || ARR[15] != 0u8 {{ return 4i64 }}\n    return 0i64\n}}\n"
+    );
+    let home = target_home("nested_tuple_type_pos");
+    let src = source("nested_tuple_type_pos.man", &pos);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_in(&home, &["--check", sp]);
+    assert_eq!(
+        c,
+        Some(0),
+        "嵌套元组 offset_of 正向用例应通过 --check：{out}{err}"
+    );
+    let (c, out, err) = run_in(&home, &["--run", sp]);
+    assert_eq!(
+        c,
+        Some(0),
+        "嵌套元组 offset_of 正向用例应 exit 0：{out}{err}"
+    );
+    let cases: [(&str, String, &str, &str); 4] = [
+        (
+            "nested_oob_rt.man",
+            format!("{hdr}fn main() i64 {{\n    let o: usize = offset_of(((u8, i64), u16), 0.2)\n    return 0i64\n}}\n"),
+            "E-FIELD-UNKNOWN",
+            "元组没有字段 `2`（`offset_of` 路径 `0.2`；数字下标须小于 2）",
+        ),
+        (
+            "nested_oob_const.man",
+            format!("{hdr}const O: usize = offset_of((u8, (i64, u8)), 1.9)\nfn main() i64 {{ return 0i64 }}\n"),
+            "E-FIELD-UNKNOWN",
+            "元组没有字段 `9`（`offset_of` 路径 `1.9`；数字下标须小于 2）",
+        ),
+        (
+            "nested_non_tuple_mid.man",
+            format!("{hdr}fn main() i64 {{\n    let o: usize = offset_of(((u8, i64), u16), 1.0)\n    return 0i64\n}}\n"),
+            "E-TYPE-MISMATCH",
+            "`offset_of` 字段路径 `1.0` 的 `.0` 基类型不是结构体/元组",
+        ),
+        (
+            "nested_float_suffix.man",
+            format!("{hdr}fn main() i64 {{\n    let o: usize = offset_of(((u8, i64), u16), 0.1f64)\n    return 0i64\n}}\n"),
+            "E-PARSE-TOKEN",
+            "这里需要字段名，却看到浮点字面量",
+        ),
+    ];
+    for (name, text, code, needle) in cases {
+        let src = source(name, &text);
+        let (c, _out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "{name} 应报错（exit 1）：{err}");
+        assert!(err.contains(code), "{name} 应含 {code}：{err}");
+        assert!(err.contains(needle), "{name} 应含「{needle}」：{err}");
+    }
+}
