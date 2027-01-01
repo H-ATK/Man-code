@@ -1,3 +1,5 @@
+> **▶ 用户 09:50（D494）：“继续。npm已批”**——`b29-takeover` 已恢复，唯一 core writer；从 **B38-R11（批 935）** 续，B38 40/40 → B39 R1–R40 → 每 40 轮自动续不停；**schedule 仍 0 项**（不检查；仅无法自动续才派新 AI 接力）；dsh-usage **1.15.10 npm 已上线**（gitHead 5637dad）；无付费；不称 clean。
+>
 > **⏸ D493（01-01 09:45）：B38-R10 收尾（checkpoint 951/0；1830s）；`06a9a5aec`；B38 10/40 暂停；tests 2877；miscompile 951/951；探针 690/6210；矩阵 r1005；全部 AI inactive（running=0）；schedule 0；不 R11/B39；不自动恢复；无付费/不称 clean。**
 >
 > **⏸ 用户 09:44（D492）：“那就让所有ai本轮结束后先暂停。”** `b29-takeover` **只完成当前 B38-R10（含 R10 checkpoint）即停**；不开始 R11/B39；不新开 CI/门/任务；不自行恢复；schedule 0 项；全部 AI 暂停；等用户明确“继续/恢复”；无付费；不称 clean。
