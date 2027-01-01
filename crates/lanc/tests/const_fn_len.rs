@@ -1,7 +1,8 @@
 //! 2027-01-02 GL-11a：普通数组长度/重复次数中的 `const fn` 调用（简单控制流 v1）。
 //!
 //! 覆盖：结构体字段长度、顶层 const 长度、数组/重复次数、组合表达式、简单 `if`/`else`、
-//! `while`/`loop`/`for 整数范围`、局部赋值/复合赋值、`break`/`continue`；
+//! `while`/`loop`/`for 整数范围`、局部赋值/复合赋值、`break`/`continue`、标量 `match`
+//! （字面量/`_` + 守卫，含 bool/char/i64 负字面量模式）；
 //! 非 const/元组解构/循环预算/arity/未使用参数错误/递归边界显式诊断。
 use std::path::PathBuf;
 use std::process::Command;
@@ -105,6 +106,22 @@ const fn find_ge(n: usize) usize {
     }
     return 0usize
 }
+const fn cls(x: usize) usize {
+    return match x { 0usize => 10usize, 1usize => 20usize, _ => 30usize }
+}
+const fn cls_guard(x: usize, on: bool) usize {
+    return match x { 1usize if on => 100usize, _ => 7usize }
+}
+const fn letmatch(x: usize) usize {
+    let r = match x { 2usize => 4usize, _ => 5usize }
+    return r + 1usize
+}
+const fn ccls(c: char) usize {
+    return match c { 'a' => 1usize, _ => 2usize }
+}
+const fn negcls(x: i64) usize {
+    return match x { -1i64 => 1usize, _ => 2usize }
+}
 struct Buf { data: [u8; add(2usize, 3usize)] }
 struct BufMax { data: [u8; maxv(3usize, 7usize)] }
 struct BufLoop { data: [u8; sum_to(4usize)] }
@@ -137,6 +154,20 @@ fn main() i64 {
     if bc[8] != 0u8 { return 13i64 }
     let fg: [i64; find_ge(10usize)] = [8i64; 4]
     if fg[3] != 8i64 { return 14i64 }
+    let mc: [u8; cls(1usize)] = [0u8; 20]
+    if mc[19] != 0u8 { return 15i64 }
+    let mg: [u8; cls_guard(1usize, true)] = [0u8; 100]
+    if mg[99] != 0u8 { return 16i64 }
+    let mg2: [u8; cls_guard(1usize, false)] = [0u8; 7]
+    if mg2[6] != 0u8 { return 17i64 }
+    let ml: [i64; letmatch(2usize)] = [6i64; 5]
+    if ml[4] != 6i64 { return 18i64 }
+    let mch: [u8; ccls('a')] = [0u8; 1]
+    if mch[0] != 0u8 { return 19i64 }
+    let mn: [u8; negcls(-1i64)] = [0u8; 1]
+    if mn[0] != 0u8 { return 20i64 }
+    let mn2: [u8; negcls(3i64)] = [0u8; 2]
+    if mn2[1] != 0u8 { return 21i64 }
     return 0i64
 }
 "#;

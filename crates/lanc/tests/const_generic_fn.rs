@@ -1,9 +1,9 @@
 //! 2027-01-02 GL-11a：const 泛型实参/默认值中的 `const fn` 调用（简单控制流 v1）。
 //!
 //! 支持本文件非泛型 const fn：参数绑定、简单 `let x = ...`、简单 `if`/`else`、`while`/`loop`/
-//! `for 整数范围`、局部赋值/复合赋值、`break`/`continue`、`return ...`/尾表达式；函数作用域隔离
-//! 且分支局部不外泄；递归有界、循环迭代预算 4096；实参/默认值/布局数组长度内均可用。
-//! 元组解构/`match`/普通函数/泛型函数/方法仍显式拒绝。
+//! `for 整数范围`、局部赋值/复合赋值、`break`/`continue`、标量 `match`（字面量/`_` + 守卫）、
+//! `return ...`/尾表达式；函数作用域隔离且分支局部不外泄；递归有界、循环迭代预算 4096；
+//! 实参/默认值/布局数组长度内均可用。元组解构/枚举 match/普通函数/泛型函数/方法仍显式拒绝。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -119,6 +119,19 @@ const fn find_ge(n: usize) usize {
     }
     return 0usize
 }
+const fn cls(x: usize) usize {
+    return match x { 0usize => 10usize, 1usize => 20usize, _ => 30usize }
+}
+const fn cls_guard(x: usize, on: bool) usize {
+    return match x { 1usize if on => 100usize, _ => 7usize }
+}
+const fn letmatch(x: usize) usize {
+    let r = match x { 2usize => 4usize, _ => 5usize }
+    return r + 1usize
+}
+const fn bcls(b: bool) usize {
+    return match b { true => 1usize, _ => 2usize }
+}
 fn f<const N: usize = twice(3usize)>(x: [u8; N]) i64 {
     return N as i64
 }
@@ -144,6 +157,14 @@ fn main() i64 {
     if f::<branch_assign(1usize)>([0u8; 7]) != 7i64 { return 15i64 }
     if f::<branch_assign(0usize)>([0u8; 9]) != 9i64 { return 16i64 }
     if f::<find_ge(10usize)>([0u8; 4]) != 4i64 { return 17i64 }
+    if f::<cls(0usize)>([0u8; 10]) != 10i64 { return 18i64 }
+    if f::<cls(1usize)>([0u8; 20]) != 20i64 { return 19i64 }
+    if f::<cls(7usize)>([0u8; 30]) != 30i64 { return 20i64 }
+    if f::<cls_guard(1usize, true)>([0u8; 100]) != 100i64 { return 21i64 }
+    if f::<cls_guard(1usize, false)>([0u8; 7]) != 7i64 { return 22i64 }
+    if f::<letmatch(2usize)>([0u8; 5]) != 5i64 { return 23i64 }
+    if f::<bcls(true)>([0u8; 1]) != 1i64 { return 24i64 }
+    if f::<bcls(false)>([0u8; 2]) != 2i64 { return 25i64 }
     return 0i64
 }
 "#;

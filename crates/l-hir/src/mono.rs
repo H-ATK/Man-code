@@ -1432,6 +1432,58 @@ impl<'a> Mono<'a> {
                 self.eval_const_fn_call(callee, args, bound, depth + 1)
             }
             Expr::Paren(inner) => self.eval_const_expr_hint(inner, bound, depth, hint),
+            // 2027-01-02 GL-11a：const 泛型实参/默认值里的 `match` 表达式——标量字面量/`_` 模式与
+            // 可选守卫；枚举变体/载荷绑定（值模型暂不含枚举）显式报错。
+            Expr::Match {
+                scrutinee, arms, ..
+            } => {
+                let sv = self.eval_const_expr_hint(scrutinee, bound, depth + 1, None)?;
+                for arm in arms {
+                    let matched = match (&arm.pat, sv) {
+                        (MatchPat::Wild, _) => true,
+                        (MatchPat::Bool { value, .. }, ConstArgValue::Bool(b)) => *value == b,
+                        (MatchPat::Char { value, .. }, ConstArgValue::Char(c)) => *value == c,
+                        (MatchPat::Int {
+                            value, negative, ..
+                        }, ConstArgValue::Int(v)) => {
+                            let p = if *negative {
+                                value.wrapping_neg()
+                            } else {
+                                *value
+                            };
+                            p == v
+                        }
+                        (MatchPat::Int { .. }, _)
+                        | (MatchPat::Bool { .. }, _)
+                        | (MatchPat::Char { .. }, _) => false,
+                        (MatchPat::Variant { .. } | MatchPat::GenericVariant { .. }, _) => {
+                            return Err(
+                                "const 泛型实参里的 match 仅支持标量字面量与 `_` 模式（枚举变体/载荷绑定暂不支持）"
+                                    .to_string(),
+                            )
+                        }
+                        (MatchPat::Error, _) => {
+                            return Err("match 模式有语法错误，无法求值".to_string())
+                        }
+                    };
+                    if !matched {
+                        continue;
+                    }
+                    if let Some(guard) = &arm.guard {
+                        let g = self.eval_const_expr_hint(guard, bound, depth + 1, None)?;
+                        let ConstArgValue::Bool(gb) = g else {
+                            return Err("const fn 的 match 守卫条件必须是 bool 常量".to_string());
+                        };
+                        if !gb {
+                            continue;
+                        }
+                    }
+                    return self.eval_const_expr_hint(&arm.body, bound, depth + 1, hint);
+                }
+                Err(
+                    "const 泛型实参里的 match 没有匹配的分支（需要 `_` 兜底）".to_string(),
+                )
+            }
             // GL-11a（2027-01-01）：const 泛型实参里的聚合字段 `T.1`/`S.x`/嵌套 `T.0.1`/别名链。
             // 取字段初值后继续按常量表达式求值（结果仍须 integer/bool；顶层须 usize）。
             Expr::Field { base, name, .. } => {

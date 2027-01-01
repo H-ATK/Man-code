@@ -881,6 +881,23 @@ fn subst_len_locals(e: &ast::Expr, locals: &HashMap<String, ast::Expr>) -> ast::
             index: Box::new(subst_len_locals(index, locals)),
             span: *span,
         },
+        E::Match {
+            scrutinee,
+            arms,
+            span,
+        } => E::Match {
+            scrutinee: Box::new(subst_len_locals(scrutinee, locals)),
+            arms: arms
+                .iter()
+                .map(|a| ast::MatchArm {
+                    pat: a.pat.clone(),
+                    guard: a.guard.as_ref().map(|g| subst_len_locals(g, locals)),
+                    body: subst_len_locals(&a.body, locals),
+                    span: a.span,
+                })
+                .collect(),
+            span: *span,
+        },
         _ => e.clone(),
     }
 }
@@ -2231,6 +2248,18 @@ impl Resolver<'_> {
                         walk(a, const_asts, missing, found);
                     }
                 }
+                // 2027-01-02 GL-11a：`match` 表达式里的常量名同样检查（scrutinee/guard/arm body）。
+                E::Match {
+                    scrutinee, arms, ..
+                } => {
+                    walk(scrutinee, const_asts, missing, found);
+                    for arm in arms {
+                        if let Some(g) = &arm.guard {
+                            walk(g, const_asts, missing, found);
+                        }
+                        walk(&arm.body, const_asts, missing, found);
+                    }
+                }
                 _ => {}
             }
         }
@@ -2669,6 +2698,25 @@ impl Resolver<'_> {
                         "`as` 的目标类型只支持标量（整数/浮点/bool/char）".to_string(),
                     )),
                 }
+            }
+            // 2027-01-02 GL-11a：`match` 表达式进长度位置——结果类型按各分支体推断（须一致）。
+            E::Match { arms, .. } => {
+                let mut ty: Option<LenTy> = None;
+                for arm in arms {
+                    if let Some(t) = self.infer_len_expr_ty(&arm.body)? {
+                        match &ty {
+                            None => ty = Some(t),
+                            Some(prev) if *prev != t => {
+                                return Err(LenExprErr::Type(
+                                    "match 各分支的结果类型不一致（需要显式 `as` 转换）"
+                                        .to_string(),
+                                ))
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                Ok(ty)
             }
             E::Str(..) => Err(LenExprErr::Unsupported(
                 "不支持字符串（长度表达式）".to_string(),
@@ -3614,6 +3662,74 @@ impl Resolver<'_> {
                             .to_string(),
                     ),
                 }
+            }
+            // 2027-01-02 GL-11a：const fn 里的 `match` 表达式——标量字面量/`_` 模式与可选守卫；
+            // 枚举变体/载荷绑定显式报错。
+            E::Match {
+                scrutinee, arms, ..
+            } => {
+                let sty = self
+                    .infer_len_expr_ty(scrutinee)
+                    .map_err(|e| e.msg())?
+                    .unwrap_or(LenTy::Int {
+                        bits: self.types.target().pointer_bits,
+                        signed: false,
+                    });
+                let sv = self.eval_len_value(scrutinee, sty.clone(), visiting)?;
+                let mask_bits = match &sty {
+                    LenTy::Int { bits, .. } => Some(*bits),
+                    _ => None,
+                };
+                for arm in arms {
+                    let matched = match (&arm.pat, sv) {
+                        (ast::MatchPat::Wild, _) => true,
+                        (ast::MatchPat::Bool { value, .. }, LenVal::Bool(b)) => *value == b,
+                        (ast::MatchPat::Char { value, .. }, LenVal::Char(c)) => *value == c,
+                        (ast::MatchPat::Int {
+                            value, negative, ..
+                        }, LenVal::Int(v)) => {
+                            let p = if *negative {
+                                value.wrapping_neg()
+                            } else {
+                                *value
+                            };
+                            let p = match mask_bits {
+                                Some(bits) => p & l_types::const_eval::int_mask(bits),
+                                None => p,
+                            };
+                            p == v
+                        }
+                        (ast::MatchPat::Int { .. }, _)
+                        | (ast::MatchPat::Bool { .. }, _)
+                        | (ast::MatchPat::Char { .. }, _) => false,
+                        (
+                            ast::MatchPat::Variant { .. } | ast::MatchPat::GenericVariant { .. },
+                            _,
+                        ) => {
+                            return Err(
+                                "const fn 的 match 仅支持标量字面量与 `_` 模式（枚举变体/载荷绑定暂不支持）"
+                                    .to_string(),
+                            )
+                        }
+                        (ast::MatchPat::Error, _) => {
+                            return Err("match 模式有语法错误，无法求值".to_string())
+                        }
+                    };
+                    if !matched {
+                        continue;
+                    }
+                    if let Some(guard) = &arm.guard {
+                        let gv = self.eval_len_value(guard, LenTy::Bool, visiting)?;
+                        let LenVal::Bool(gb) = gv else {
+                            return Err("const fn 的 match 守卫条件必须是 bool 常量".to_string());
+                        };
+                        if !gb {
+                            continue;
+                        }
+                    }
+                    return self.eval_len_value(&arm.body, expected, visiting);
+                }
+                Err("const fn 的 match 没有匹配的分支（需要 `_` 兜底）".to_string())
             }
             E::Str(..) => Err("不支持字符串（长度表达式）".to_string()),
             _ => Err(
