@@ -1166,6 +1166,11 @@ pub enum Rvalue {
         size: Operand,
         ret: TyId,
     },
+    /// 2027-01-02 GL-08/GL-11c：`alloc_zeroed(size, align)`——零初始化分配；返回 `*mut u8`，OOM panic。
+    AllocZeroed {
+        size: Operand,
+        ret: TyId,
+    },
     /// L8b-4 释放：host 侧映射到 CRT `free`；结果是 `()`。
     Free {
         ptr: Operand,

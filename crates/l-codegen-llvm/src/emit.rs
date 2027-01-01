@@ -1155,6 +1155,19 @@ pub fn emit_module_opts_debug(
              }\n\n",
         );
     }
+    // 2027-01-02 GL-08/GL-11c：`alloc_zeroed(size, align)` 的零初始化 helper（malloc 失败同 alloc panic）。
+    // 只在用到 `alloc_zeroed` 时发；`llvm.memset` 仅在此声明，避免未使用声明。
+    if uses_alloc_zeroed_builtin(mir) {
+        late_helpers.push_str(
+            "declare void @llvm.memset.p0.i64(ptr, i8, i64, i1)\n\n\
+             define ptr @__man_alloc_zeroed_checked(i64 %n) {\n\
+             entry:\n\
+             \x20 %p = call ptr @__man_alloc_checked(i64 %n)\n\
+             \x20 call void @llvm.memset.p0.i64(ptr %p, i8 0, i64 %n, i1 false)\n\
+             \x20 ret ptr %p\n\
+             }\n\n",
+        );
+    }
     // 失败语义：所有检查失败都跳到同一个 panic 入口。
     // 用户提供了 `#[panic_handler]` 就是它的**定义**；
     // 否则只能留声明——链接期会暴露缺失（lanc 会先报 E-NO-PANIC-HANDLER）。
@@ -1761,12 +1774,27 @@ fn uses_alloc_builtin(mir: &Mir) -> bool {
     use l_mir::Rvalue;
     fn scan_rv(rv: &Rvalue) -> bool {
         // `Rvalue` 目前只有顶层 `Alloc` 要检查；嵌套结构里不出现在本层。
-        matches!(rv, Rvalue::Alloc { .. })
+        matches!(rv, Rvalue::Alloc { .. } | Rvalue::AllocZeroed { .. })
     }
     mir.fns.iter().any(|f| {
         f.blocks.iter().any(|b| {
             b.stmts.iter().any(|st| match st {
                 l_mir::Statement::Assign { value, .. } => scan_rv(value),
+                _ => false,
+            })
+        })
+    })
+}
+
+/// 有没有 `alloc_zeroed(size, align)` 内建调用（决定是否发 `@__man_alloc_zeroed_checked`）。
+fn uses_alloc_zeroed_builtin(mir: &Mir) -> bool {
+    use l_mir::Rvalue;
+    mir.fns.iter().any(|f| {
+        f.blocks.iter().any(|b| {
+            b.stmts.iter().any(|st| match st {
+                l_mir::Statement::Assign { value, .. } => {
+                    matches!(value, Rvalue::AllocZeroed { .. })
+                }
                 _ => false,
             })
         })
@@ -12000,6 +12028,24 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             };
             ctx.out.push_str(&format!(
                 "  {u} = call ptr @__man_alloc_checked(i64 {n64})\n"
+            ));
+            (u, lt)
+        }
+
+        Rvalue::AllocZeroed { size, ret } => {
+            // 2027-01-02 GL-08/GL-11c：`alloc_zeroed(size, align)` → checked helper（OOM panic + 清零）。
+            let (sz, szty) = emit_operand(ctx, size);
+            let u = ctx.tmp();
+            let lt = llvm_ty(types, *ret);
+            let n64 = if szty == "i32" {
+                let z = ctx.tmp();
+                ctx.out.push_str(&format!("  {z} = zext i32 {sz} to i64\n"));
+                z
+            } else {
+                sz.to_string()
+            };
+            ctx.out.push_str(&format!(
+                "  {u} = call ptr @__man_alloc_zeroed_checked(i64 {n64})\n"
             ));
             (u, lt)
         }

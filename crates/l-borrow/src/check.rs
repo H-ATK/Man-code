@@ -11425,6 +11425,7 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
             out.push(end);
         }
         Rvalue::Alloc { size, .. } => out.push(size),
+        Rvalue::AllocZeroed { size, .. } => out.push(size),
         Rvalue::Free { ptr, .. } => out.push(ptr),
     }
 }
@@ -11859,6 +11860,7 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         }
         Rvalue::VecClear { .. } | Rvalue::VecReverse { .. } | Rvalue::VecSort { .. } => {}
         Rvalue::Alloc { size, .. } => collect_operand_refs(size, out, f),
+        Rvalue::AllocZeroed { size, .. } => collect_operand_refs(size, out, f),
         Rvalue::Free { ptr, .. } => collect_operand_refs(ptr, out, f),
         Rvalue::Use(_)
         | Rvalue::Const(_)

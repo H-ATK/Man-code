@@ -10618,6 +10618,10 @@ impl<'a> FnBuilder<'a> {
                             size: lowered.first()?.clone(),
                             ret: ty,
                         }),
+                        l_hir::AllocBuiltin::AllocZeroed => Some(Rvalue::AllocZeroed {
+                            size: lowered.first()?.clone(),
+                            ret: ty,
+                        }),
                         l_hir::AllocBuiltin::Free => Some(Rvalue::Free {
                             ptr: lowered.first()?.clone(),
                             ret: ty,
@@ -13331,6 +13335,7 @@ impl<'a> FnBuilder<'a> {
             Rvalue::AtomicRmw { ty, .. } => Some(*ty),
             Rvalue::AtomicCmpxchg { ty, .. } => Some(*ty),
             Rvalue::Alloc { ret, .. } => Some(*ret),
+            Rvalue::AllocZeroed { ret, .. } => Some(*ret),
             Rvalue::Free { ret, .. } => Some(*ret),
             Rvalue::Call { ret, .. } => Some(*ret),
             Rvalue::EnumPayload { ty, .. } => Some(*ty),

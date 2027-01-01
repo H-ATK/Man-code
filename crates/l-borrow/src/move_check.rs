@@ -879,7 +879,8 @@ fn check_rvalue(
         | Rvalue::CapFromRaw { addr: operand, .. }
         | Rvalue::StrToOwned { s: operand, .. }
         | Rvalue::StrTryToOwned { s: operand, .. }
-        | Rvalue::Alloc { size: operand, .. } => {
+        | Rvalue::Alloc { size: operand, .. }
+        | Rvalue::AllocZeroed { size: operand, .. } => {
             check_operand(operand, dropped, f, span, report, types)
         }
         // GAP-03 新批 R18：`free` 操作数按读检查；但**编译器为 Box 部分移出后释放外壳**生成的

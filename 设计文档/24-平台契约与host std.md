@@ -275,7 +275,7 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 | `format` | abort/panic | `try_format` → `Err` | 编译错误 | 🟡 内建；`try_format` 不存在（13 章 §13.3.5-i） |
 | `Region::try_alloc` / `Pool::alloc` | —（没有不可恢复版） | `Err(OutOfMemory)` / `None` | 允许（预分配） | ⬜ 无 `Region`/`Pool` |
 
-> **2027-01-01 现状补记（GL-11c）**：`vec_try_with_capacity(n) -> Option<Vec<T>>` 与 `hashmap_try_with_capacity(n) -> Option<HashMap<i64,i64>>` 已作为 v1 内建可失败入口落地（`Some` 成功、`None` = 容量/表容量溢出或 malloc 失败，不 panic；13 章 §13.4、09 手册）；`try_format`/`Region`/`Pool` 仍未做；2027-01-02 起 `string_try_from`/`String::try_from` 已落地（返回 `Option<String>`，`None`=溢出或 malloc 失败，不 panic），`box_try_new`/`Box::try_new` 已落地（返回 `Option<Box<T>>`，`None`=malloc 失败并析构已移入值，不 panic）；上表「当前实现」列的其他历史口径未在本轮全面回填；GAP-17/GAP-30 仍 OPEN。
+> **2027-01-01 现状补记（GL-11c）**：`vec_try_with_capacity(n) -> Option<Vec<T>>` 与 `hashmap_try_with_capacity(n) -> Option<HashMap<i64,i64>>` 已作为 v1 内建可失败入口落地（`Some` 成功、`None` = 容量/表容量溢出或 malloc 失败，不 panic；13 章 §13.4、09 手册）；`try_format`/`Region`/`Pool` 仍未做；2027-01-02 起 `string_try_from`/`String::try_from` 已落地（返回 `Option<String>`，`None`=溢出或 malloc 失败，不 panic），`box_try_new`/`Box::try_new` 已落地（返回 `Option<Box<T>>`，`None`=malloc 失败并析构已移入值，不 panic）；2027-01-02 起 `alloc_zeroed(size, align) -> *mut u8` 已作为 host 内建落地（零初始化；对齐规则/失败语义同 `alloc`：对齐须编译期字面量、2 的幂、<=16，OOM panic；目标 `Result<*mut u8, AllocError>` 尚未达到）；上表「当前实现」列的其他历史口径未在本轮全面回填；GAP-17/GAP-30 仍 OPEN。
 
 ### 5.4 多架构目标 profile 与目标解析（D94；规划，未实现）
 

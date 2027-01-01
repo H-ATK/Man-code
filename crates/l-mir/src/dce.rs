@@ -642,6 +642,7 @@ fn mark_rvalue(value: &Rvalue, read: &mut [u8]) {
             mark_operand(end, read);
         }
         Rvalue::Alloc { size, .. } => mark_operand(size, read),
+        Rvalue::AllocZeroed { size, .. } => mark_operand(size, read),
         Rvalue::Free { ptr, .. } => mark_operand(ptr, read),
         Rvalue::Asm { args, outputs, .. } => {
             for (_, a) in args {
@@ -723,6 +724,7 @@ fn is_pure(value: &Rvalue) -> bool {
         | Rvalue::AtomicRmw { .. }
         | Rvalue::AtomicCmpxchg { .. }
         | Rvalue::Alloc { .. }
+        | Rvalue::AllocZeroed { .. }
         | Rvalue::Free { .. } => false,
         Rvalue::StrLit { .. } | Rvalue::StringNew { .. } | Rvalue::VecNew { .. } => true,
         Rvalue::HashMapNew { .. } => true,

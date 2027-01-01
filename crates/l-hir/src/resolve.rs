@@ -6883,6 +6883,21 @@ impl Resolver<'_> {
                         }
                         return Callee::Alloc(crate::hir::AllocBuiltin::Alloc);
                     }
+                    "alloc_zeroed" => {
+                        if !self.platform.has_alloc && !self.user_allocator {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::PLATFORM_NO_ALLOC,
+                                    callee.span(),
+                                    "`alloc_zeroed` 不可用：当前目标没有分配器（`has_alloc = false`；freestanding/裸机无注入分配器）",
+                                )
+                                .with_help(
+                                    "裸机不要分配堆内存（用 static/固定池）；或注入 `#[no_mangle] extern \"C\" fn malloc/free`；或改在 host 目标编译",
+                                ),
+                            );
+                        }
+                        return Callee::Alloc(crate::hir::AllocBuiltin::AllocZeroed);
+                    }
                     "free" => {
                         if !self.platform.has_alloc && !self.user_allocator {
                             self.diags.push(

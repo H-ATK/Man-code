@@ -813,6 +813,11 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_operand(size, f, types),
             ty_name(types, *ret)
         ),
+        Rvalue::AllocZeroed { size, ret } => format!(
+            "alloc_zeroed({}) -> {}",
+            print_operand(size, f, types),
+            ty_name(types, *ret)
+        ),
         Rvalue::Free { ptr, ret } => format!(
             "free({}) -> {}",
             print_operand(ptr, f, types),

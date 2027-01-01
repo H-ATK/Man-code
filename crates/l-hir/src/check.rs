@@ -6286,6 +6286,59 @@ impl Checker<'_> {
                                 }
                                 Some(ptr_u8)
                             }
+                            // 2027-01-02 GL-08/GL-11c：`alloc_zeroed(size, align) -> *mut u8`——
+                            // 零初始化分配；对齐规则/返回类型与 `alloc` 相同，OOM 同 alloc panic。
+                            AllocBuiltin::AllocZeroed => {
+                                if args.len() != 2 {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::WRONG_ARITY,
+                                            expr.span,
+                                            "`alloc_zeroed` 需要 2 个参数：`alloc_zeroed(size: usize, align: usize)`",
+                                        )
+                                        .with_help("例如 `alloc_zeroed(64usize, 8usize)`"),
+                                    );
+                                    return Some(ptr_u8);
+                                }
+                                let a = self.infer(&mut args[0], Some(usize_ty));
+                                if let Some(t) = a {
+                                    self.expect(t, usize_ty, args[0].span, "alloc_zeroed 的大小");
+                                }
+                                let al = self.infer(&mut args[1], Some(usize_ty));
+                                if let Some(t) = al {
+                                    self.expect(t, usize_ty, args[1].span, "alloc_zeroed 的对齐");
+                                }
+                                let align_val = match &args[1].kind {
+                                    HirExprKind::Int { value, .. } => Some(*value),
+                                    _ => None,
+                                };
+                                match align_val {
+                                    None => self.diags.push(
+                                        Diagnostic::error(
+                                            codes::UNSUPPORTED,
+                                            args[1].span,
+                                            "`alloc_zeroed` 的对齐必须是编译期整数字面量",
+                                        )
+                                        .with_help("例如 `alloc_zeroed(64usize, 8usize)`"),
+                                    ),
+                                    Some(v) => {
+                                        if v == 0 || !v.is_power_of_two() {
+                                            self.diags.push(Diagnostic::error(
+                                                codes::UNSUPPORTED,
+                                                args[1].span,
+                                                format!("对齐 {v} 不是 2 的幂"),
+                                            ));
+                                        } else if v > 16 {
+                                            self.diags.push(Diagnostic::error(
+                                                codes::UNSUPPORTED,
+                                                args[1].span,
+                                                format!("v1 的 `alloc_zeroed` 只支持 <=16 对齐（CRT malloc 保证 16），这里是 {v}"),
+                                            ));
+                                        }
+                                    }
+                                }
+                                Some(ptr_u8)
+                            }
                             AllocBuiltin::Free => {
                                 if args.len() != 1 {
                                     self.diags.push(Diagnostic::error(

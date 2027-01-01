@@ -1081,7 +1081,7 @@ fn cs_transfer_impl(
                         }
                     }
                     Statement::Assign { value, .. } => match value {
-                        Rvalue::Alloc { .. } | Rvalue::Free { .. } => {
+                        Rvalue::Alloc { .. } | Rvalue::AllocZeroed { .. } | Rvalue::Free { .. } => {
                             msgs.push("分配/释放内存".to_string());
                         }
                         Rvalue::StringFree { .. } | Rvalue::VecFree { .. } => {
@@ -2249,6 +2249,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::AtomicRmw { ty, .. } => Some(*ty),
         Rvalue::AtomicCmpxchg { ty, .. } => Some(*ty),
         Rvalue::Alloc { ret, .. } => Some(*ret),
+        Rvalue::AllocZeroed { ret, .. } => Some(*ret),
         Rvalue::StrLit { ty, .. } => Some(*ty),
         Rvalue::Format { ret, .. } | Rvalue::Print { ret, .. } | Rvalue::Kprint { ret, .. } => {
             Some(*ret)
@@ -2817,6 +2818,7 @@ fn collect_used_locals(rv: &Rvalue, out: &mut Vec<l_hir::LocalId>) {
             collect_operand(end, out);
         }
         Rvalue::Alloc { size, .. } => collect_operand(size, out),
+        Rvalue::AllocZeroed { size, .. } => collect_operand(size, out),
         Rvalue::Free { ptr, .. } => collect_operand(ptr, out),
     }
 }
@@ -2931,7 +2933,9 @@ fn alloc_usage(mir: &Mir, types: &TypeTable) -> Vec<bool> {
                 }
                 if let Statement::Assign { value, .. } = stmt {
                     match value {
-                        Rvalue::Alloc { .. } | Rvalue::Free { .. } => uses[i] = true,
+                        Rvalue::Alloc { .. } | Rvalue::AllocZeroed { .. } | Rvalue::Free { .. } => {
+                            uses[i] = true
+                        }
                         // GL-11c R25：`box_new` = malloc + store → `#[no_alloc]`/ISR 视为分配。
                         Rvalue::BoxNew { .. } | Rvalue::BoxTryNew { .. } => uses[i] = true,
                         // GL-11c R26：`box_take` = load + free（堆资源析构）→ 同样视为分配效果。

@@ -884,6 +884,9 @@ pub enum StringBuiltin {
 pub enum AllocBuiltin {
     /// `alloc(size: usize, align: usize) -> *mut u8`
     Alloc,
+    /// 2027-01-02 GL-08/GL-11c：`alloc_zeroed(size: usize, align: usize) -> *mut u8`——
+    /// 零初始化分配（成功全零；OOM 同 alloc panic）。
+    AllocZeroed,
     /// `free(ptr: *mut u8) -> ()`
     Free,
 }
