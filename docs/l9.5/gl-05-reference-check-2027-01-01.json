@@ -1,13 +1,13 @@
 {
     "kind":  "man-reference-check/1",
-    "generated_at":  "2027-01-01 14:14:11 +08:00",
-    "git_head":  "aa815dcf6",
+    "generated_at":  "2027-01-01 14:21:36 +08:00",
+    "git_head":  "7096ba166",
     "lanc":  "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
     "scope":  "docs/manual/01..13: every ```man fenced block is a complete host program and was run with lanc --run (exit 0 required). text fences (planned/negative/QEMU/fragments) are NOT run.",
     "totals":  {
                    "chapters":  13,
-                   "man_blocks":  16,
-                   "passed":  16,
+                   "man_blocks":  17,
+                   "passed":  17,
                    "failed":  0
                },
     "results":  [
@@ -31,8 +31,8 @@
                     },
                     {
                         "chapter":  "03-类型、布局与转换.md",
-                        "start_line":  34,
-                        "end_line":  52,
+                        "start_line":  35,
+                        "end_line":  53,
                         "first_line":  "#[panic_handler]",
                         "exit":  0,
                         "passed":  true,
@@ -40,8 +40,8 @@
                     },
                     {
                         "chapter":  "03-类型、布局与转换.md",
-                        "start_line":  65,
-                        "end_line":  84,
+                        "start_line":  67,
+                        "end_line":  86,
                         "first_line":  "#[panic_handler]",
                         "exit":  0,
                         "passed":  true,
@@ -127,6 +127,15 @@
                         "exit":  0,
                         "passed":  true,
                         "stdout":  "first=40 a=42 b=80 maybe=38 |"
+                    },
+                    {
+                        "chapter":  "09-字符串、容器、trait 与闭包.md",
+                        "start_line":  205,
+                        "end_line":  238,
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "passed":  true,
+                        "stdout":  "len=4 sz=4 z0=0 |"
                     },
                     {
                         "chapter":  "10-工具链.md",

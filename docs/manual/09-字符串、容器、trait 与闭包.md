@@ -126,16 +126,16 @@ fn main() i64 {
 
 **预期输出**：`static=25 dyn=25 closure=15`（与 `examples/11-trait-dyn-closure.man` 一致）。
 
-## 9.5 用户泛型（GL-04b 实施中；S1–S5 已落地）
+## 9.5 用户泛型（GL-04b 实施中；S1–S5 已落地）+ const 泛型 v1（OQ-U-06）
 
-> **时点（2027-01-01；HEAD `add72c116` 时点）**：S1 泛型函数 `af11c4165`、S2 泛型 struct `910e46061`、S3 泛型 impl/方法 `b746f7f52`、S4 泛型 enum `db5f56283`、S5 约束/预算 `6bc60d69d`；S6 规范回填 `1042ce592` 已提交。**GL-04b 是否收口由 Lead/验收决定，本文不写关闭**；后续以 b29 提交/计划为准。
+> **时点（2027-01-01；快照 HEAD `97c272771`）**：S1 泛型函数 `af11c4165`、S2 泛型 struct `910e46061`、S3 泛型 impl/方法 `b746f7f52`、S4 泛型 enum `db5f56283`、S5 约束/预算 `6bc60d69d`；S6 规范回填 `1042ce592` 已提交（06 §3.4.5、22 GAP-05 仍 OPEN、05 注、计划状态；不含新用户功能）。**GL-04b 是否收口由 Lead/验收决定，本文不写关闭**；后续以 core-2（b29 已退役）提交/计划为准。
 >
 > - **S1 泛型函数**：`fn id<T>(x: T) T`；调用必须显式 turbofish：`id::<i64>(40i64)`；泛型函数内 `id::<T>(x)`；去重（同 `(泛型,实参)` 一份实例）；MIR 名 `id$i64`、IR 符号 `@l.id$i64`。
 > - **S2 泛型 struct**：`struct Pair<T, U> { a: T, b: U }`、`struct Wrap<T>(T)`；`Pair::<i64, u8>(40i64, 2u8)`；字段/嵌套/`size_of::<Pair<i64,u8>>()`。
 > - **S3 泛型 impl/方法**：`impl<T> Pair<T, T> { fn first(&self) T; fn new(a: T, b: T) Pair<T, T> }`；模式 `impl<T> Pair<T, i64> { fn bval(&self) i64 }`；`impl<T> Bump for Wrap<T>`（trait 静态分派）；方法级泛型 `fn id<U>` 仍 `E-UNSUPPORTED`。
 > - **S4 泛型 enum**：`enum Maybe<T> { Some(T), None }`、`Either<A,B>`；`Maybe::<i64>::Some(38i64)`；`match` 模式须写显式实参；泛型 enum impl（`impl<T> Maybe<T> { fn tag(&self) i64 }`）。
 > - **S5 约束**：`T: Copy`/`Send`/`Sync`（可组合）；满足则可用、不满足 `E-TRAIT-BOUND`、未知约束 `E-UNSUPPORTED`；8MiB 体量预算启用；`E-MONO-BUDGET`。
-> - **未落/后续（⬜）**：推演式调用（`id(x)` 不写 turbofish）、用户 trait bound（`T: Ord`）/coherence、方法级泛型、未实例化泛型体轻量检查、const 泛型（OQ-U-06）等；不要当可用。
+> - **未落/后续（⬜）**：推演式调用（`id(x)` 不写 turbofish）、用户 trait bound（`T: Ord`）/coherence、泛型 trait 声明、方法级泛型、未实例化泛型体轻量检查、`Vec`/`Map` 级泛型容器 dogfood、LSP 泛型签名展示等；不要当可用。**OQ-U-06 const 泛型 v1 已落地（见 §9.5.1，不是 ⬜）**。
 
 ```man
 #[panic_handler]
@@ -193,11 +193,58 @@ fn main() i64 {
 
 **预期输出**：`first=40 a=42 b=80 maybe=38`（S1–S5 综合；当前 `lanc` 实测）。`dup::<String>(...)` → `E-TRAIT-BOUND`（`String` 非 Copy）；缺/多类型实参 → `E-TYPE-MISMATCH`；缺 turbofish 调用泛型函数 → 报错（不静默）。
 
+### 9.5.1 const 泛型 v1（OQ-U-06，2027-01-01 已落地）
+
+> 来源：`docs/l9.5/gl-04b-user-generics-plan-2027-01-01.md` §8、06 §3.4.5、`crates/lanc/tests/const_generics.rs`（3 tests）；本节例子经当前 `lanc --run` 实测（`len=4 sz=4 z0=0`）。**OQ-U-06 是 GL-04b 后立即做的 GL-11a 后继项；不表示 GL-04b/GAP-05 已关闭。**
+
+- **范围**：`const N: usize`（**仅 `usize`**）；`struct Buffer<const N: usize> { data: [u8; N] }`、`enum Arr<const N: usize> { Data([u8; N]), Empty }`、`fn zeros<const N: usize>() [u8; N]`、`impl<const N: usize> Buffer<N>`；`N` 参与类型身份（`Buffer<4>` ≠ `Buffer<8>`；**`N=0` 合法**，`size_of::<Buffer<0>>() == 0`）；`Buffer<4>` 等走已有 layout 唯一来源。
+- **实参**：整数 / 顶层 `const` 名 / 当前 `N` / `+ - * / %`（含括号）表达式；**必须显式**（`Buffer::<4>(...)`、`Buffer<2 + 2>`、`zeros::<3>()`、`zeros::<LEN>()`、`sum_buf::<4>(&b)`、`Arr::<2>::Data(...)`、`size_of::<Buffer<4>>()`）；去重/预算沿用 GL-04b（4096/256/8MiB；`E-MONO-BUDGET`）；mangling `Buffer$k4`、`zeros$k3`、`inherent_Buffer$k4_len`。
+- **失败语义**：非 const 实参（`Buffer<i64>`、运行时值 `Buffer<n>`、`4 / 0`）、类型位置写 const（`id::<4>`）、arity 错、`Buffer<4>` vs `Buffer<8>` 类型身份不匹配 → `E-TYPE-MISMATCH`（带具体消息）；非 `usize` const 参数（`<const N: i64>`）→ `E-UNSUPPORTED`（“只支持 `usize`”）；不静默接受。
+- **未做/限制（⬜）**：const 参数仅 `usize`；const 表达式仅 `+ - * / %` 与括号（不支持比较/位运算/类型转换/函数调用）；无 const 泛型默认值；无隐式 const 推断（必须显式实参）；const 泛型与用户 trait bound/coherence 交互未做；const 泛型上的方法级泛型/泛型 trait 声明仍未落。
+
+```man
+#[panic_handler]
+fn on_panic() ! { loop { } }
+
+struct Buffer<const N: usize> {
+    data: [u8; N],
+}
+
+enum Arr<const N: usize> {
+    Data([u8; N]),
+    Empty,
+}
+
+fn zeros<const N: usize>() [u8; N] {
+    return [0u8; N]
+}
+
+impl<const N: usize> Buffer<N> {
+    fn len(&self) i64 {
+        return N as i64
+    }
+}
+
+fn main() i64 {
+    let b: Buffer<4> = Buffer::<4>([1u8, 2u8, 3u8, 4u8])
+    let z: [u8; 3] = zeros::<3>()
+    let z0: u8 = z[0]
+    let _a: Arr<2> = Arr::<2>::Data([5u8, 6u8])
+    let n = b.len()
+    let sz = size_of::<Buffer<4>>() as i64
+    print("len=@n sz=@sz z0=@z0\n")
+    return 0
+}
+```
+
+**预期输出**：`len=4 sz=4 z0=0`。`size_of::<Buffer<0>>() == 0` 合法；`Buffer<4>` 与 `Buffer<8>` 是不同类型；实参不能是运行时变量。
+
 ## 9.6 边界速查（必须读 12A/14/15）
 
 - 拒绝（示例）：`&mut` 嵌套聚合按值复制出；裸局部聚合移出后源再用；字段/元组部分移动后源再用；`vec_get` 值聚合整值复制出；`vec_extend` 聚合切片；`vec_extend(v1, v2)` 值传递保守拒；FnOnce 重复调用/复制；嵌套/别名链消费；闭包体元素来源/按值移出字段等（B9 R21–R40；`14` §14.9、`15` §15.6）。
 - 允许（示例）：裸局部移出后源不用；`sa.w = t.0`；字段/元组/数组元素部分移动（仅用移出值，源不再用被移部分）；`vec_get(...).inner.r.a` 只读共享标量链；闭包按字段路径捕获/不相交捕获；FnOnce 每路径至多一次（R37；B10-R1 收窄 A40 族）；嵌套可消费闭包（R38/R39）。
 - 不是 bug/不是保证：保守 FP（A47 等；B10-R1/R2 修，非 B9）；Rust 保守差异（C23/C23b/A32、H7/H8，非 Man FN）；GAP（返回引用、`vec_get` 可变/写、HashMap 字段来源未独立验证等）；IR-83 OPEN（不新开/不自行关/不 waiver）。
+- B10–B13（非 B9）逐轮语义/边界（Never 强制转换、`&&`/`||` Never、drop 收窄、A40/A47/A55/A57、运行值探针等）见教程 §12B 与 `15` §15.8；本批未重跑，不称 clean；B10 28/40 停、B11 6/40 停、B12 1/40 停、B13 40/40 收口 clean 0/40。
 - 失败语义：以上大多为**编译错误**（`E-BORROW-CONFLICT`/`E-USE-AFTER-MOVE`/`E-MOVE-OUT-OF-REF`/`E-UNSUPPORTED` 等）；复杂/未覆盖形态按保守拒绝或未验证处理；不要据此外推“任何 Rust 代码都能过”。
 
 ## 9.7 常见坑
@@ -212,6 +259,7 @@ fn main() i64 {
 | `match` 漏分支/模式不支持 | 穷尽/模式子集 | 补 `_`；不用区间/守卫/嵌套/择一；拆 helper |
 | 闭包不能用/字段调用 `h.cb(2)` 报错 | 当前调用语法/边界 | 先 `let cb = h.cb; cb(2)`；或静态分派 |
 | 泛型调用缺 turbofish / 约束报错 | S1–S5 要求显式实参；约束不满足 | 写 `id::<i64>(x)`；`T: Copy` 换满足类型；未落形态别用 |
+| const 泛型实参/身份报 `E-TYPE-MISMATCH`；非 usize 参数报 `E-UNSUPPORTED` | 实参不是常量（运行时值/`Buffer<i64>`）、类型位置写常量、arity 错、`Buffer<4>`≠`Buffer<8>`、`<const N: i64>` | 用整数/顶层 const/当前 `N`/`+ - * / %` 显式实参；仅 `usize`；见 §9.5.1 |
 | 想用 `Rc`/`Arc`/`Cell`/`RefCell`/`CStr`/`log`/`fmt::write` | 规划中（BI source-missing 9 名） | 用已实现子集/借用/原子；见 `19` §3、`12` 章 |
 
 ## 9.8 延伸

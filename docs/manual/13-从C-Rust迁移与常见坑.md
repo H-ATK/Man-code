@@ -22,7 +22,7 @@
 | `NULL`/返回 `-1` 表示失败 | `Option<T>`/`Result<T,E>` + `match`/`?`；不要用 0/空值冒充失败 |
 | `static int x;` 直接读写 | 读 `static` 得 `*const T`（`unsafe` 解引用）；`static mut` 需 `unsafe` + 并发/ISR 规则；共享用原子/`Shared`+CS |
 | UB“能跑就行” | 安全子集默认检查；越界/溢出/未初始化等编译错或有定义失败；只有 `unsafe`/`unchecked` 才 UB，且要审计 |
-| 变参函数/位域/`goto`/联合体 | 不支持/未实现（`12` 章）；用 `match`/显式结构；`union` 未实现；`#[repr(C)]` 结构体字段与 `size_of`/`offset_of` 断言 |
+| 变参函数/位域/`goto`/联合体 | 不支持/未实现（`12` 章）；用 `match`/显式结构；`union` 未实现；`#[repr(C)]` 结构体字段与 `size_of`/`offset_of` 断言；位域（OQ-U-05）仅 S1 语法/校验，语义未实现（`E-UNSUPPORTED`），**不要当可用** |
 | 手动长度/`strlen` | `&str`/`&[T]` 胖指针（ptr+len）；切片 `s[0..5]`；越界/切在 UTF-8 中间 → panic（有定义失败） |
 | `printf`/格式串 | `print("...@x...")` 必须带 `@`；`format` 返回 `String`；无 `printf`；`@` 只在字符串里 |
 | C ABI/动态库 | 仅 `extern "C"`/`#[no_mangle]`/`#[repr(C)]` 基础子集；完整 FFI/回调/版本化结构体 GAP-10；无 `.so`/JNI |
@@ -42,7 +42,7 @@
 | `format!`/`println!`/`Display`/`Debug` | 无宏/无 trait 格式化；`print`/`format`/`format_into` + `@` 插值（类型子集：整数/浮点/bool/char/`&str` 等；`String` 值不可直接插值） |
 | `#[derive(Clone, Copy, Debug, ...)]` | **未实现**（`E-ATTR-UNSUPPORTED`）；手动实现或内建类型 |
 | `#[cfg]`/`macro_rules!` | 未实现；无宏系统（`asm!` 内建）；v1 无 `async`/`await` |
-| 泛型/trait bound/`where` | 用户泛型实施中：GL-04b S1–S5 已落地（函数/struct/impl/enum/约束 `Copy`·`Send`·`Sync`；显式 turbofish `f::<T>`）；无 `where`/用户 trait bound/默认方法/关联类型/coherence/生命周期泛型/const 泛型（`09` 章、`12` 章） |
+| 泛型/trait bound/`where` | 用户泛型实施中：GL-04b S1–S5 已落地（函数/struct/impl/enum/约束 `Copy`·`Send`·`Sync`；显式 turbofish `f::<T>`）；**const 泛型 v1 已落地（OQ-U-06；`const N: usize`，仅 usize/显式实参/`+ - * / %`）**；无 `where`/用户 trait bound/默认方法/关联类型/coherence/生命周期泛型/const 泛型默认值（`09` §9.5.1、`12` 章） |
 | `Self`/`self` | `self`/`Self` 不是关键字（L9 目标；方法 `self` 按接收者处理）；无 `Self` 类型别名 |
 | `if let`/`while let`/`|` 或模式/区间模式/守卫 | 未支持；`let (a,b)` 元组解构/`for (a,b)` 可用；`match` 用字面量/枚举绑定/`_`；枚举 `match` 须写显式泛型实参（S4） |
 | `..=`/`for` 迭代器/`Iterator` | 仅 `a..b` 范围/数组/切片/`Vec`（元素 Copy/纯数据）；无 `Iterator` trait/适配器；owned 元素用索引+`vec_pop` |
