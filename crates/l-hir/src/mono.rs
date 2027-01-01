@@ -175,8 +175,10 @@ struct Mono<'a> {
     ty_dedup: HashMap<(String, String), String>,
     queue: VecDeque<(String, String, Vec<Type>, Span)>,
     ty_queue: VecDeque<(String, String, Vec<Type>, Span)>,
+    generic_impls: Vec<&'a ImplDecl>,
     generated: Vec<Item>,
     generated_types: Vec<Item>,
+    generated_impls: Vec<Item>,
     per_generic: HashMap<String, u32>,
     total: u32,
     max_total: u32,
@@ -190,6 +192,7 @@ impl<'a> Mono<'a> {
         let mut generics = HashMap::new();
         let mut generic_structs = HashMap::new();
         let mut generic_enums = HashMap::new();
+        let mut generic_impls = Vec::new();
         for item in &program.items {
             match item {
                 Item::Fn(f) if !f.type_params.is_empty() => {
@@ -201,6 +204,9 @@ impl<'a> Mono<'a> {
                 Item::Enum(e) if !e.type_params.is_empty() => {
                     generic_enums.insert(e.name.clone(), e);
                 }
+                Item::Impl(imp) if !imp.type_params.is_empty() => {
+                    generic_impls.push(imp);
+                }
                 _ => {}
             }
         }
@@ -208,6 +214,7 @@ impl<'a> Mono<'a> {
             generics,
             generic_structs,
             generic_enums,
+            generic_impls,
             diags: Vec::new(),
             dedup: HashMap::new(),
             ty_dedup: HashMap::new(),
@@ -215,6 +222,7 @@ impl<'a> Mono<'a> {
             ty_queue: VecDeque::new(),
             generated: Vec::new(),
             generated_types: Vec::new(),
+            generated_impls: Vec::new(),
             per_generic: HashMap::new(),
             total: 0,
             max_total,
@@ -447,20 +455,17 @@ impl<'a> Mono<'a> {
                 None => Expr::Error(span),
             }
         } else if self.generic_structs.contains_key(name) {
-            if !rest.is_empty() {
-                self.err(
-                    codes::UNSUPPORTED,
-                    span,
-                    format!(
-                        "`{name}::<...>::{}`：泛型结构体的关联函数/方法尚未实现（GL-04b S3 切片）",
-                        rest.join("::")
-                    ),
-                    "S3 切片落地后支持泛型 impl/关联函数；当前用 `Name::<T>(...)` 构造",
-                );
-                return Expr::Error(span);
-            }
             match self.request_type_instance(name, &args, span) {
-                Some(spec) => Expr::Path(spec, span),
+                Some(spec) => {
+                    if rest.is_empty() {
+                        Expr::Path(spec, span)
+                    } else {
+                        // GL-04b S3：关联函数/关联项路径 `Pair$<args>::method`（checker 查 assoc_fns 表）
+                        let mut path = vec![spec];
+                        path.extend(rest.iter().cloned());
+                        Expr::Variant { path, span }
+                    }
+                }
                 None => Expr::Error(span),
             }
         } else if self.generic_enums.contains_key(name) {
@@ -975,23 +980,43 @@ impl<'a> Mono<'a> {
                 Some(Item::Trait(self.rewrite_trait(t, m)))
             }
             Item::Impl(imp) => {
-                if !imp.type_params.is_empty() {
-                    self.err(
-                        codes::UNSUPPORTED,
-                        imp.span,
-                        "泛型 impl（`impl<T> ...`）尚未实现（GL-04b S3 切片）".to_string(),
-                        "S3 切片落地后支持 `impl<T> Pair<T> { ... }` / `impl<T> Trait for Pair<T>`",
-                    );
-                    return Some(Item::Error);
-                }
                 if let Some(method) = imp.methods.iter().find(|x| !x.type_params.is_empty()) {
                     self.err(
                         codes::UNSUPPORTED,
                         method.span,
-                        format!("泛型方法 `{}<...>` 尚未实现（GL-04b S3 切片）", method.name),
-                        "S3 切片落地后支持方法级类型参数",
+                        format!(
+                            "泛型方法 `{}<...>` 尚未实现（GL-04b S3 后续切片）",
+                            method.name
+                        ),
+                        "当前只支持 impl 级类型参数（`impl<T> Pair<T> { ... }`）",
                     );
                     return Some(Item::Error);
+                }
+                if !imp.type_params.is_empty() {
+                    // GL-04b S3：泛型 impl 模板（按泛型类型实例化，见 instantiate_impls_for）
+                    if let Some(p) = imp.type_params.iter().find(|p| !p.bounds.is_empty()) {
+                        self.err(
+                            codes::UNSUPPORTED,
+                            imp.span,
+                            format!(
+                                "泛型约束 `{}: {}` 尚未实现（GL-04b S5 切片：Copy/Send/Sync）",
+                                p.name,
+                                p.bounds.join(" + ")
+                            ),
+                            "S5 前先去掉约束；实现后不满足约束会报 E-TRAIT-BOUND",
+                        );
+                        return Some(Item::Error);
+                    }
+                    if !matches!(imp.self_ty, Type::Generic { .. }) {
+                        self.err(
+                            codes::UNSUPPORTED,
+                            imp.span,
+                            "泛型 impl 的类型参数必须出现在 self 类型上（`impl<T> Pair<T> { ... }` / `impl<T> Trait for Pair<T>`）".to_string(),
+                            "写成 `impl<T> Pair<T>`；无泛型参数的类型用普通 impl",
+                        );
+                        return Some(Item::Error);
+                    }
+                    return None;
                 }
                 Some(Item::Impl(self.rewrite_impl(imp, m)))
             }
@@ -1000,60 +1025,134 @@ impl<'a> Mono<'a> {
     }
 
     fn instantiate_queue(&mut self) {
-        while let Some((base, spec, args, _span)) = self.queue.pop_front() {
-            let Some(tpl) = self.generics.get(base.as_str()).copied() else {
-                continue;
-            };
-            // 属性限制：入口/中断/no_mangle 的符号名不能带实例后缀
-            if let Some(a) = tpl
-                .attrs
-                .iter()
-                .find(|a| matches!(a.name.as_str(), "entry" | "interrupt" | "no_mangle"))
-            {
-                self.diags.push(
-                    Diagnostic::error(
-                        codes::ATTR_UNSUPPORTED,
-                        a.span,
-                        format!(
-                            "泛型函数不能带 `#[{}]`（实例符号名需带类型实参后缀）",
-                            a.name
-                        ),
-                    )
-                    .with_help("去掉该属性；入口/中断/no_mangle 只能是具体函数"),
-                );
-                continue;
+        loop {
+            let mut progressed = false;
+            while let Some((base, spec, args, _span)) = self.queue.pop_front() {
+                let Some(tpl) = self.generics.get(base.as_str()).copied() else {
+                    continue;
+                };
+                // 属性限制：入口/中断/no_mangle 的符号名不能带实例后缀
+                if let Some(a) = tpl
+                    .attrs
+                    .iter()
+                    .find(|a| matches!(a.name.as_str(), "entry" | "interrupt" | "no_mangle"))
+                {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::ATTR_UNSUPPORTED,
+                            a.span,
+                            format!(
+                                "泛型函数不能带 `#[{}]`（实例符号名需带类型实参后缀）",
+                                a.name
+                            ),
+                        )
+                        .with_help("去掉该属性；入口/中断/no_mangle 只能是具体函数"),
+                    );
+                    continue;
+                }
+                let mut map = HashMap::new();
+                for (p, a) in tpl.type_params.iter().zip(args.iter()) {
+                    map.insert(p.name.clone(), a.clone());
+                }
+                let nf = self.rewrite_fn(tpl, &map, &spec);
+                self.generated.push(Item::Fn(nf));
+                progressed = true;
             }
-            let mut map = HashMap::new();
-            for (p, a) in tpl.type_params.iter().zip(args.iter()) {
-                map.insert(p.name.clone(), a.clone());
+            // S2/S3：泛型 struct 实例（按需；字段里的嵌套泛型 struct 会继续入队）
+            while let Some((base, spec, args, _span)) = self.ty_queue.pop_front() {
+                let Some(tpl) = self.generic_structs.get(base.as_str()).copied() else {
+                    continue;
+                };
+                let mut map = HashMap::new();
+                for (p, a) in tpl.type_params.iter().zip(args.iter()) {
+                    map.insert(p.name.clone(), a.clone());
+                }
+                self.ctx_span = tpl.span;
+                let fields: Vec<ast::FieldDecl> = tpl
+                    .fields
+                    .iter()
+                    .map(|f| ast::FieldDecl {
+                        name: f.name.clone(),
+                        ty: self.ty(&f.ty, &map),
+                        span: f.span,
+                    })
+                    .collect();
+                self.generated_types.push(Item::Struct(StructDecl {
+                    attrs: tpl.attrs.clone(),
+                    name: spec.clone(),
+                    type_params: Vec::new(),
+                    fields,
+                    span: tpl.span,
+                }));
+                // S3：为这个具体类型实例生成匹配的泛型 impl（固有/trait）
+                self.instantiate_impls_for(&base, &spec, &args);
+                progressed = true;
             }
-            let nf = self.rewrite_fn(tpl, &map, &spec);
-            self.generated.push(Item::Fn(nf));
+            if !progressed {
+                break;
+            }
         }
-        // S2：泛型 struct 实例（按需；字段里的嵌套泛型 struct 会继续入队）
-        while let Some((base, spec, args, _span)) = self.ty_queue.pop_front() {
-            let Some(tpl) = self.generic_structs.get(base.as_str()).copied() else {
+    }
+
+    /// self 类型模式匹配：`impl<T> Pair<T, T>` / `impl<T> Pair<T, i64>` 对一个具体实参实例求绑定。
+    fn match_impl_pattern(tpl: &ImplDecl, args: &[Type]) -> Option<HashMap<String, Type>> {
+        let Type::Generic { args: pats, .. } = &tpl.self_ty else {
+            return None;
+        };
+        if pats.len() != args.len() {
+            return None;
+        }
+        let mut map: HashMap<String, Type> = HashMap::new();
+        for (pat, actual) in pats.iter().zip(args.iter()) {
+            match pat {
+                Type::Named(n) if tpl.type_params.iter().any(|p| &p.name == n) => {
+                    if let Some(prev) = map.get(n) {
+                        if mangle_type(prev) != mangle_type(actual) {
+                            return None;
+                        }
+                    } else {
+                        map.insert(n.clone(), actual.clone());
+                    }
+                }
+                other => {
+                    if mangle_type(other) != mangle_type(actual) {
+                        return None;
+                    }
+                }
+            }
+        }
+        for p in &tpl.type_params {
+            if !map.contains_key(&p.name) {
+                return None;
+            }
+        }
+        Some(map)
+    }
+
+    /// GL-04b S3：为具体类型实例 `ty_base$args` 生成匹配的泛型 impl 具体版本。
+    fn instantiate_impls_for(&mut self, ty_base: &str, ty_spec: &str, ty_args: &[Type]) {
+        let templates: Vec<&'a ImplDecl> = self.generic_impls.clone();
+        for tpl in templates {
+            let Type::Generic { name, .. } = &tpl.self_ty else {
                 continue;
             };
-            let mut map = HashMap::new();
-            for (p, a) in tpl.type_params.iter().zip(args.iter()) {
-                map.insert(p.name.clone(), a.clone());
+            if name != ty_base {
+                continue;
             }
-            self.ctx_span = tpl.span;
-            let fields: Vec<ast::FieldDecl> = tpl
-                .fields
-                .iter()
-                .map(|f| ast::FieldDecl {
-                    name: f.name.clone(),
-                    ty: self.ty(&f.ty, &map),
-                    span: f.span,
-                })
-                .collect();
-            self.generated_types.push(Item::Struct(StructDecl {
+            let Some(map) = Self::match_impl_pattern(tpl, ty_args) else {
+                continue;
+            };
+            let mut methods = Vec::new();
+            for m in &tpl.methods {
+                let nf = self.rewrite_fn(m, &map, &m.name);
+                methods.push(nf);
+            }
+            self.generated_impls.push(Item::Impl(ImplDecl {
                 attrs: tpl.attrs.clone(),
-                name: spec,
                 type_params: Vec::new(),
-                fields,
+                trait_name: tpl.trait_name.clone(),
+                self_ty: Type::Named(ty_spec.to_string()),
+                methods,
                 span: tpl.span,
             }));
         }
@@ -1074,6 +1173,7 @@ pub fn monomorphize(program: &ast::Program) -> MonoResult {
     }
     m.instantiate_queue();
     items.extend(m.generated_types);
+    items.extend(m.generated_impls);
     items.extend(m.generated);
     MonoResult {
         program: ast::Program { items },

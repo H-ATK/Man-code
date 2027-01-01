@@ -348,3 +348,116 @@ fn generic_struct_negative_and_budget() {
     assert!(err.contains("E-UNSUPPORTED"), "应为 E-UNSUPPORTED：{err}");
     assert!(err.contains("泛型约束"), "诊断应说明约束：{err}");
 }
+
+/// S3：泛型 impl（固有 `impl<T> Pair<T,T>` / 模式 `impl<T> Pair<T,i64>` / trait `impl<T> Bump for Wrap<T>`）、
+/// 方法/关联函数（`Pair::<i64,i64>::new`）/ trait 静态分派；模式不匹配的实例不生成该 impl。
+#[test]
+fn generic_impls_methods_assoc_and_trait_dispatch() {
+    prepare("impl");
+    let home = target_home("impl");
+    let text = prog(
+        &[r#"struct Pair<T, U> {
+    a: T,
+    b: U,
+}
+struct Wrap<T>(T)
+trait Bump {
+    fn bump(&self, d: i64) i64
+}
+impl<T> Pair<T, T> {
+    fn first(&self) T {
+        return self.a
+    }
+    fn new(a: T, b: T) Pair<T, T> {
+        return Pair::<T, T>(a, b)
+    }
+}
+impl<T> Pair<T, i64> {
+    fn bval(&self) i64 {
+        return self.b
+    }
+}
+impl<T> Bump for Wrap<T> {
+    fn bump(&self, d: i64) i64 {
+        return d + 1i64
+    }
+}"#],
+        r#"    let p: Pair<i64, i64> = Pair::<i64, i64>::new(40i64, 2i64)
+    let q: Pair<i64, u8> = Pair::<i64, u8>(5i64, 6u8)
+    let w: Wrap<i64> = Wrap::<i64>(0i64)
+    let t: i64 = w.bump(41i64)
+    if p.first() != 40i64 { return 11i64 }
+    if p.bval() != 2i64 { return 12i64 }
+    if t != 42i64 { return 13i64 }
+    if q.a != 5i64 { return 14i64 }
+    return 0i64"#,
+    );
+    let src = source("impl", "generic_impl_pos.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(c, Some(0), "--run 应 exit 0：{out}{err}");
+
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    assert!(
+        mir.contains("inherent_Pair$i64$i64_first"),
+        "应生成实例方法 inherent_Pair$i64$i64_first：\n{mir}"
+    );
+    assert!(
+        mir.contains("assoc_Pair$i64$i64_new"),
+        "应生成实例关联函数 assoc_Pair$i64$i64_new：\n{mir}"
+    );
+    assert!(
+        mir.contains("inherent_Pair$i64$i64_bval"),
+        "模式 impl<T> Pair<T,i64> 应匹配 Pair<i64,i64>：\n{mir}"
+    );
+    assert!(
+        mir.contains("impl_Bump_Wrap$i64_bump"),
+        "应生成 trait 实例方法 impl_Bump_Wrap$i64_bump：\n{mir}"
+    );
+    // 模式不匹配：impl<T> Pair<T, i64> 不应给 Pair<i64, u8> 生成 bval
+    assert!(
+        !mir.contains("inherent_Pair$i64$u8_bval"),
+        "Pair<i64,u8> 不满足 Pair<T,i64> 模式，不应生成 bval：\n{mir}"
+    );
+
+    // 负例：对 Pair<i64,u8> 调 bval() → E-METHOD-NOT-FOUND
+    let neg = prog(
+        &[r#"struct Pair<T, U> {
+    a: T,
+    b: U,
+}
+impl<T> Pair<T, i64> {
+    fn bval(&self) i64 {
+        return self.b
+    }
+}"#],
+        r#"    let q: Pair<i64, u8> = Pair::<i64, u8>(5i64, 6u8)
+    return q.bval()"#,
+    );
+    let nsrc = source("impl", "generic_impl_pattern_neg.man", &neg);
+    let (c, _, err) = run_env(&home, &[], &["--check", nsrc.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "模式不匹配的方法调用应失败：{err}");
+    assert!(
+        err.contains("E-METHOD-NOT-FOUND"),
+        "应为 E-METHOD-NOT-FOUND：{err}"
+    );
+
+    // 负例：方法级类型参数（S3 后续切片）→ 明确 E-UNSUPPORTED（不静默）
+    let mgen = prog(
+        &[r#"struct S {
+    x: i64,
+}
+impl S {
+    fn id<U>(&self, y: U) U {
+        return y
+    }
+}"#],
+        r#"    return 0i64"#,
+    );
+    let msrc = source("impl", "generic_method_neg.man", &mgen);
+    let (c, _, err) = run_env(&home, &[], &["--check", msrc.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "方法级泛型参数应明确拒绝：{err}");
+    assert!(err.contains("E-UNSUPPORTED"), "应为 E-UNSUPPORTED：{err}");
+    assert!(err.contains("泛型方法"), "诊断应说明泛型方法：{err}");
+}
