@@ -1,10 +1,10 @@
 {
-  "updated_at": "2027-01-01T13:48:01+08:00",
-  "stage": "D513 current（2027-01-01）：B39 停于 R10/40（R11–R40 不跑、B40 不开，用户批准受限切换）；主线=Gate-L 清单收口（首项 GL-04b 用户泛型）；Gate-L NOT_PASSED；1.0 未完成；不发布/无付费/不称 clean。",
+  "updated_at": "2027-01-01T13:50:49+08:00",
+  "stage": "D514 清单优先（2027-01-01）：停止无限探针/中期大检查；b29 逐项写 Gate-L 清单（首项 GL-04b 用户泛型）→轻量自检→有问题入 open-issues 交 fixer AI→继续；全清单写完后统一全量检查/性能/优化/审计/Gate 收口；Gate-L NOT_PASSED；1.0 未完成；不称 clean。",
   "tests": 2917,
-  "commit": "b29 最后 HEAD 47cbfcc77（B39-R10 checkpoint 回填）；D513 切换文档见 git log",
+  "commit": "D514 切换文档提交（见 git log）；b29 最后 B39-R10 checkpoint 回填 47cbfcc77；Lead D513 cf639947c",
   "miscompile_probes": 991,
-  "state": "▶ D513 Gate-L 收口（B39 停于 R10/40；R11–R40 不跑）；首项 GL-04b 用户泛型；tests 2917；miscompile 991/991；探针 730/6570；R10 checkpoint 991/991（2010.83s）；clean 0/10；IR-83 OPEN；不称 clean",
+  "state": "▶ D514 清单优先（B39 停于 R10/40；探针/中期大检查停止）；b29 写 GL-04b 用户泛型；tests 2917；miscompile 991/991；探针 730/6570；全量检查/性能/优化后置最终验证阶段；不称 clean",
   "evidence_counts": "B39-R10 aligned; totals 131/2921/6/2915/2917 (131 bins); snapshot docs/l9.5/evidence-counts.json",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
@@ -58,7 +58,7 @@
   },
   "ledger_b38": "docs/l9.5/mainline-40-rounds-2026-12-31-b38.md",
   "takeover": {
-    "progress": "B39 10/40 stopped by D513 (2027-01-01); mainline = Gate-L closure; first item GL-04b user generics"
+    "progress": "B39 10/40 stopped by D513; D514 list-first implementation phase; first item GL-04b user generics; b29 writing"
   },
   "schedule": {
     "active": false,
@@ -66,7 +66,7 @@
   },
   "takeover_b29": {
     "owner": "b29-takeover",
-    "scope": "D513 Gate-L closure slices; sole core writer; no paid; no clean; no WIP reset"
+    "scope": "D514 list-first: write Gate-L checklist item by item; light self-check; issues to fixer AI; full checks/perf/optimization deferred to final verification; sole core writer; no paid; no clean"
   },
   "pending_user": "D398 glibc 边界；外部人工审计；COMMON-01 外部用户；Pure 非商用许可正式文本（Pure 恢复前）；二进制/alpha 发布需用户明确批准；D501 生态细化；并行 docs/verify/independent 线 token 成本（Lead 报备后启动）",
   "repo_visibility": {
@@ -153,6 +153,23 @@
     "quality_guardrails": "D91 仍生效：P0/安全/ABI/借用/codegen 切片全量 scripts\\check.cmd + 完整 conformance；非 P0 功能本地全量门每 2 轮或里程碑；CI 每 push 全量；全量门已含 miscompile_probes，不再额外每 10 轮 checkpoint；保留 tests 2917/miscompile 991/探针 730 目录/6570 man；P0 不 waiver；独立复核/verify/L2 不可省；未跑全量门不称 clean",
     "lock": "stale ai-write.lock (mtime 2026-12-28 12:19, 1B) reclaimed by Lead after confirming no cargo/lanc/qemu/rustc/check processes; D407 precedent",
     "b29_status": "stopped after B39-R10 checkpoint; waiting for GL-04b task",
-    "checks": "R10 checkpoint 991 passed / 0 failed / 2010.83s; B39 clean 0/10; Gate-L NOT_PASSED; IR-83 OPEN"
+    "checks": "R10 checkpoint 991 passed / 0 failed / 2010.83s; B39 clean 0/10; Gate-L NOT_PASSED; IR-83 OPEN",
+    "superseded_cadence": "D514 取代 D513 中每切片按 D91 全量门的中期节拍与 S0 后等 Lead；D513 切换/停 B39/停探针/保留资产仍有效"
+  },
+  "d514": {
+    "date": "2027-01-01",
+    "user_decision": "先推整个语言设计清单；逐项写→自己查一遍→无问题直接继续；有问题交另一个 AI 修；全清单写完后统一检查/性能测试/优化（用户 ~13:50）",
+    "mode": "list-first implementation; probes stopped; no mid-phase full gates/CI wait/performance/optimization/independent audit",
+    "per_item": "write code + necessary docs → compile + fmt + item targeted tests/relevant regression + diff self-review → commit/push → continue; only stop for design decision/new P0/real blocker",
+    "issue_queue": "docs/l9.5/open-issues-2027-01-01.md",
+    "fixer": "Lead dispatches another AI (fixer) for queued existing/out-of-scope issues; b29 continues next item; avoid same-file conflicts",
+    "implementation_order": "GL-04b → GL-04e → GL-04f → GL-08 → GL-11 remaining → other Gate-L items by dependency; GL-05/GL-06 etc. deliverables; full verification after whole checklist",
+    "deferred_to_final": "full scripts\\check.cmd; complete conformance/QEMU; full miscompile_probes; CI wait/backfill; performance tests; optimization; real hardware/install/clean VM; independent review/verify/L2; GL-09/10/11d/11e; COMMON-01/external audit; Gate-L closure assessment",
+    "final_phase": "D91 full gate/complete conformance/independent review restored; D514 is timing deferral, not cancellation/waiver; no clean/Gate pass/1.0 claim before final verification",
+    "preserved": "tests 2917; miscompile 991/991; probes 730 dirs/6570 .man; reports/evidence; no deletion/no P0 waiver/no closing IR/Gate",
+    "probe_explanation": "B38/B39 probes = GAP-25/GL-11j miscompile-detection small Man programs (9 shapes × 4 opt levels), not feature implementation; unbounded growth was due to continuous 40-round auto-next process with no stop condition; not required by Gate-L; 991/730/6570 already large; existing retained for final full run, no more bulk generation",
+    "cost_note": "user reported ~1500 RMB spent on language dev, mostly wasted; D514 stops probe batches/repeated checkpoints/mid-phase big checks; no paid actions",
+    "plan": "docs/l9.5/gate-l-closure-mainline-plan-2027-01-01.md",
+    "decision": "19 D514"
   }
 }
