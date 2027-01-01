@@ -1179,6 +1179,10 @@ fn cs_transfer_impl(
                         Rvalue::VecWithCapacity { .. } => {
                             msgs.push("`vec_with_capacity` 可能分配".to_string());
                         }
+                        // 2027-01-01 GL-11c：`vec_try_with_capacity` 也可能 malloc（失败返回 None，但 CS 内仍不允许分配）。
+                        Rvalue::VecTryWithCapacity { .. } => {
+                            msgs.push("`vec_try_with_capacity` 可能分配".to_string());
+                        }
                         // 第 258 轮：`vec_reverse` 只交换元素（不分配、不析构，CS 内允许）；
                         // `vec_truncate`/`vec_drain` 不分配，但 owned 元素的析构可能释放堆内存
                         // ——按元素 drop glue 判定（与 `Statement::Drop` 同口径）。
@@ -2294,6 +2298,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::VecTryReserve { ret, .. } => Some(*ret),
         Rvalue::VecShrinkToFit { ret, .. } => Some(*ret),
         Rvalue::VecWithCapacity { ty, .. } => Some(*ty),
+        Rvalue::VecTryWithCapacity { ty, .. } => Some(*ty),
         Rvalue::VecSlice { ret, .. } => Some(*ret),
         Rvalue::StrToOwned { ty, .. } => Some(*ty),
         Rvalue::StringLen { ret, .. } | Rvalue::StringCapacity { ret, .. } => Some(*ret),
@@ -2739,6 +2744,7 @@ fn collect_used_locals(rv: &Rvalue, out: &mut Vec<l_hir::LocalId>) {
         }
         Rvalue::VecShrinkToFit { vec, .. } => out.push(vec.local),
         Rvalue::VecWithCapacity { n, .. } => collect_operand(n, out),
+        Rvalue::VecTryWithCapacity { n, .. } => collect_operand(n, out),
         Rvalue::VecSlice {
             vec, start, end, ..
         } => {
@@ -2868,6 +2874,8 @@ fn alloc_usage(mir: &Mir, types: &TypeTable) -> Vec<bool> {
                         Rvalue::BoxTake { .. } => uses[i] = true,
                         // 第 245 轮：`vec_try_reserve` 可能 malloc——`#[no_alloc]`/ISR 同样视为分配。
                         Rvalue::VecTryReserve { .. } => uses[i] = true,
+                        // 2027-01-01 GL-11c：`vec_try_with_capacity` 可能 malloc → 同样视为分配。
+                        Rvalue::VecTryWithCapacity { .. } => uses[i] = true,
                         // GL-11c R36：`hashmap_insert` 可能增长（malloc）→ 视为分配。
                         Rvalue::HashMapInsert { .. } => uses[i] = true,
                         // GL-11c R38：预分配/预留/keys/values 快照可能 malloc → 视为分配。

@@ -10971,6 +10971,13 @@ fn check_reads_in_rvalue(
             }
             return out;
         }
+        // 2027-01-01 GL-11c：`vec_try_with_capacity(n)` 只读 `n`（新 Vec 由返回值产生，无既有地点可借）。
+        Rvalue::VecTryWithCapacity { n, .. } => {
+            if let Some(d) = check_read_operand(f, n, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
         // `vec_free(v)` 释放整个缓冲：等于移走 Vec（对活跃共享借用也要拒绝）。
         Rvalue::VecFree { value, .. } => {
             if let Operand::Copy(p) | Operand::Move(p) = value {
@@ -11309,6 +11316,7 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
         // 第 261 轮：`vec_sort` 原地写 Vec，没有额外只读操作数。
         Rvalue::VecSort { .. } => {}
         Rvalue::VecWithCapacity { n, .. } => out.push(n),
+        Rvalue::VecTryWithCapacity { n, .. } => out.push(n),
         Rvalue::VecSlice { start, end, .. } => {
             out.push(start);
             out.push(end);
@@ -11694,6 +11702,7 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         }
         Rvalue::VecShrinkToFit { .. } => {}
         Rvalue::VecWithCapacity { n, .. } => collect_operand_refs(n, out, f),
+        Rvalue::VecTryWithCapacity { n, .. } => collect_operand_refs(n, out, f),
         // 第 237 轮：`v[a..b]` 登记一个**共享借用事实**（holder = 目标局部；活到被借用者/持有者
         // StorageDead）；这样 `let s = v[1..3]; vec_push(v, 9)` / `s[0] = 1` 会按借用冲突拒绝。
         Rvalue::VecSlice {

@@ -603,6 +603,7 @@ fn mark_rvalue(value: &Rvalue, read: &mut [u8]) {
         }
         Rvalue::VecShrinkToFit { vec, .. } => mark_place_write(vec, read),
         Rvalue::VecWithCapacity { n, .. } => mark_operand(n, read),
+        Rvalue::VecTryWithCapacity { n, .. } => mark_operand(n, read),
         // 第 243 轮：切片是**读**基（`Vec`/数组/切片）；此前误标成写→裸局部数组字面量
         // 会被 DCE 当成死赋值删掉（`a[1..3]` 读到未初始化栈）。
         Rvalue::VecSlice {
@@ -772,6 +773,7 @@ fn is_pure(value: &Rvalue) -> bool {
         | Rvalue::VecTryReserve { .. }
         | Rvalue::VecShrinkToFit { .. } => false,
         Rvalue::VecWithCapacity { .. } => false,
+        Rvalue::VecTryWithCapacity { .. } => false,
         Rvalue::VecSlice { .. } => false,
         Rvalue::AssertSeq { .. } => false,
     }

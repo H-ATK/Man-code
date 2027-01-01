@@ -744,6 +744,10 @@ pub enum VecBuiltin {
     ShrinkToFit,
     /// `vec_with_capacity(n) -> Vec<T>`（第 236 轮；预分配容量 n；T 由期望类型决定；n==0 不分配）
     WithCapacity,
+    /// 2027-01-01 GL-11c：`vec_try_with_capacity(n) -> Option<Vec<T>>`——可失败预分配；
+    /// `Option::Some(v)` 成功（n==0 时 `{null,0,0}`，不分配）；`usize::MAX/size` 溢出或 malloc
+    /// 失败返回 `Option::None`（**不 panic**，不 abort）。T 由 `Option<Vec<T>>` 上下文决定。
+    TryWithCapacity,
     /// 第 258 轮：`vec_reverse(v)`——原地反转元素顺序（任意 T；不分配）
     Reverse,
     /// 第 258 轮：`vec_drain(v, start, end)`——移除 `[start, end)`，owned 元素逐个析构，尾部左移；

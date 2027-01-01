@@ -2382,6 +2382,64 @@ impl Checker<'_> {
                                     }
                                 }
                             }
+                            // 2027-01-01 GL-11c：`vec_try_with_capacity(n) -> Option<Vec<T>>`——可失败
+                            // 预分配：`Some(Vec)` 成功、`None` = 溢出/malloc 失败（不 panic）；n 须 `usize`；
+                            // T 由 `Option<Vec<T>>` 上下文决定（`vec_new`/`vec_with_capacity` 同口径）。
+                            VecBuiltin::TryWithCapacity => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`vec_try_with_capacity` 需要 1 个参数：`vec_try_with_capacity(n)`",
+                                    ));
+                                    return None;
+                                }
+                                let n = self.infer(&mut args[0], Some(usize_ty));
+                                if let Some(t) = n {
+                                    self.expect(
+                                        t,
+                                        usize_ty,
+                                        args[0].span,
+                                        "vec_try_with_capacity 的容量",
+                                    );
+                                }
+                                match expected {
+                                    Some(t)
+                                        if self
+                                            .option_payload(t)
+                                            .and_then(|inner| self.vec_elem(inner))
+                                            .is_some() =>
+                                    {
+                                        Some(t)
+                                    }
+                                    Some(_) => {
+                                        self.diags.push(
+                                            Diagnostic::error(
+                                                codes::TYPE_MISMATCH,
+                                                expr.span,
+                                                "`vec_try_with_capacity` 返回 `Option<Vec<T>>`：期望类型不是 `Option<Vec<...>>`",
+                                            )
+                                            .with_help(
+                                                "写 `let o: Option<Vec<i64>> = vec_try_with_capacity(8usize)`",
+                                            ),
+                                        );
+                                        None
+                                    }
+                                    None => {
+                                        self.diags.push(
+                                            Diagnostic::error(
+                                                codes::INFER_AMBIGUOUS,
+                                                expr.span,
+                                                "无法推断 `Vec<T>` 的元素类型：需要 `Option<Vec<T>>` 类型上下文",
+                                            )
+                                            .with_help(
+                                                "写 `let o: Option<Vec<i64>> = vec_try_with_capacity(8usize)`",
+                                            ),
+                                        );
+                                        None
+                                    }
+                                }
+                            }
                             VecBuiltin::Len | VecBuiltin::Free => {
                                 let want = if matches!(*kind, VecBuiltin::Len) {
                                     usize_ty
@@ -7891,6 +7949,26 @@ impl Checker<'_> {
         match self.types.data(ty) {
             TyData::Vec(e) => Some(*e),
             _ => None,
+        }
+    }
+
+    /// prelude `Option<T>` 实例的载荷类型（按 `option_ty_for` 同源命名判定；不是 canonical Option 就 None）。
+    fn option_payload(&self, ty: TyId) -> Option<TyId> {
+        let TyData::Enum(id) = self.types.data(ty) else {
+            return None;
+        };
+        let def = self.types.enum_def(*id)?;
+        let some = self.types.variant_index(ty, "Some")?;
+        let none = self.types.variant_index(ty, "None")?;
+        let fields = &def.variants.get(some)?.fields;
+        if fields.len() != 1 || !def.variants.get(none)?.fields.is_empty() {
+            return None;
+        }
+        let inner = fields[0];
+        if def.name == format!("Option<{}>", display_type(&self.types, inner)) {
+            Some(inner)
+        } else {
+            None
         }
     }
 

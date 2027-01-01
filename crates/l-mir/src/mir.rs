@@ -571,6 +571,14 @@ pub enum Rvalue {
         elem: TyId,
         ty: TyId,
     },
+    /// 2027-01-01 GL-11c：`vec_try_with_capacity(n) -> Option<Vec<T>>`——可失败预分配；
+    /// `Some` = `{ptr, 0, n}`（n==0 不分配）；`usize::MAX/size` 溢出/malloc 失败 = `None`（不 panic）。
+    /// `ty` 是结果类型 `Option<Vec<T>>`（codegen 按枚举布局写 tag/payload）。
+    VecTryWithCapacity {
+        n: Operand,
+        elem: TyId,
+        ty: TyId,
+    },
     /// 第 237 轮：`v[a..b]` 切片 → `&[T]`（`{i8*, i64}` 视图；`a <= b <= len`，越界 trap）。
     /// 第 243 轮：基也可以是数组 `[T; N]`、`&[T; N]`、`&[T]`/`&mut [T]`（含引用链）；
     /// `base` 说明基地点指向的是 `Vec` 结构体、数组首地址、还是 `{ptr, len}` 胖指针本身。

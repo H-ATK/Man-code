@@ -270,10 +270,12 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 | 构造 | 默认（不可恢复） | 显式可恢复（`try_*`） | `#[no_alloc]` 内 | 当前实现 |
 |---|---|---|---|---|
 | `Box::new` | abort/panic | `Box::try_new` → `Err` | 编译错误 | ⬜ 无 `Box` |
-| `Vec::with_capacity`/`push` | abort/panic | `try_with_capacity`/`try_reserve` → `Err` | 编译错误 | 🟡 内建；OOM 未检查（UB）= GAP-17 |
+| `Vec::with_capacity`/`push` | abort/panic | `try_with_capacity`/`try_reserve` → `Err` | 编译错误 | 🟡 内建 + G8-0 首刀 OOM→panic；`vec_try_with_capacity`（2027-01-01）v1 返回 `Option<Vec<T>>`（`None`=溢出/分配失败，不 panic）；GAP-17 未关闭 |
 | `String::from`/`push_str` | abort/panic | `String::try_from`/`try_reserve` → `Err` | 编译错误 | 🟡 失败返回空串/不查 null = GAP-17 |
 | `format` | abort/panic | `try_format` → `Err` | 编译错误 | 🟡 内建；`try_format` 不存在（13 章 §13.3.5-i） |
 | `Region::try_alloc` / `Pool::alloc` | —（没有不可恢复版） | `Err(OutOfMemory)` / `None` | 允许（预分配） | ⬜ 无 `Region`/`Pool` |
+
+> **2027-01-01 现状补记（GL-11c）**：`vec_try_with_capacity(n) -> Option<Vec<T>>` 已作为 v1 内建可失败入口落地（`Some` 成功、`None` = `usize::MAX/size` 溢出或 malloc 失败，不 panic；13 章 §13.4、09 手册）；`Box::try_new`/`String::try_from`/`try_format`/`Region`/`Pool` 仍未做；上表「当前实现」列的其他历史口径未在本轮全面回填；GAP-17/GAP-30 仍 OPEN。
 
 ### 5.4 多架构目标 profile 与目标解析（D94；规划，未实现）
 

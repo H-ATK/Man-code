@@ -609,6 +609,9 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
         Rvalue::VecWithCapacity { n, .. } => {
             format!("vec_with_capacity({})", print_operand(n, f, types))
         }
+        Rvalue::VecTryWithCapacity { n, .. } => {
+            format!("vec_try_with_capacity({})", print_operand(n, f, types))
+        }
         Rvalue::VecSlice {
             vec, start, end, ..
         } => format!(

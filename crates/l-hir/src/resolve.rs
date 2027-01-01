@@ -4611,6 +4611,9 @@ impl Resolver<'_> {
                     "vec_with_capacity" => {
                         return Callee::Vec(crate::hir::VecBuiltin::WithCapacity)
                     }
+                    "vec_try_with_capacity" => {
+                        return Callee::Vec(crate::hir::VecBuiltin::TryWithCapacity)
+                    }
                     "vec_get" => return Callee::Vec(crate::hir::VecBuiltin::Get),
                     "vec_new" => return Callee::Vec(crate::hir::VecBuiltin::New),
                     // GL-11c R25/R26：`box_new(x) -> Box<T>` / `box_take(b) -> T`

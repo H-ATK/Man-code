@@ -5353,6 +5353,8 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     let mut try_reserves: BTreeSet<u32> = BTreeSet::new();
     // 第 236 轮：`vec_with_capacity` 的按元素类型 helper（预分配）。
     let mut with_caps: BTreeSet<u32> = BTreeSet::new();
+    // 2027-01-01 GL-11c：`vec_try_with_capacity` 的按元素类型 helper（可失败预分配）。
+    let mut try_with_caps: BTreeSet<u32> = BTreeSet::new();
     // B5-R16：`vec_extend` 的按元素类型 helper（循环调用 push helper）。
     let mut extends: BTreeSet<u32> = BTreeSet::new();
     // B5-R18：`vec_binary_search` 的按元素类型 helper（升序二分；整数按符号性/char 码位/&str 字节序）。
@@ -5444,6 +5446,9 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
                         }
                         l_mir::Rvalue::VecWithCapacity { elem, .. } => {
                             with_caps.insert(elem.0);
+                        }
+                        l_mir::Rvalue::VecTryWithCapacity { elem, .. } => {
+                            try_with_caps.insert(elem.0);
                         }
                         l_mir::Rvalue::VecSlice { base, elem, .. } => match base {
                             l_mir::SliceBase::Vec => {
@@ -6523,6 +6528,38 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              }}\n\n"
         ));
     }
+    // 2027-01-01 GL-11c：`vec_try_with_capacity` helper——可失败预分配，返回 `{ i1 ok, ptr, i64 len, i64 cap }`；
+    // n==0 → ok=true、零 Vec（不分配）；n 超 usize::MAX/size 或 malloc 失败 → ok=false（**不 panic**）。
+    for id in try_with_caps {
+        let elem = l_types::TyId(id);
+        let size = types.layout_of(elem).size.max(1);
+        let max_elems = u64::MAX / size;
+        out.push_str(&format!(
+            "define {{ i1, ptr, i64, i64 }} @__man_vec_try_with_capacity_{id}(i64 %n) {{\n\
+             entry:\n\
+             \x20 %zero = icmp eq i64 %n, 0\n\
+             \x20 br i1 %zero, label %empty, label %check\n\
+             check:\n\
+             \x20 %ovf = icmp ugt i64 %n, {max_elems}\n\
+             \x20 br i1 %ovf, label %fail, label %alloc\n\
+             alloc:\n\
+             \x20 %bytes = mul i64 %n, {size}\n\
+             \x20 %buf = call ptr @malloc(i64 %bytes)\n\
+             \x20 %isnull = icmp eq ptr %buf, null\n\
+             \x20 br i1 %isnull, label %fail, label %ok\n\
+             empty:\n\
+             \x20 %e0 = insertvalue {{ i1, ptr, i64, i64 }} zeroinitializer, i1 true, 0\n\
+             \x20 ret {{ i1, ptr, i64, i64 }} %e0\n\
+             ok:\n\
+             \x20 %v0 = insertvalue {{ i1, ptr, i64, i64 }} zeroinitializer, i1 true, 0\n\
+             \x20 %v1 = insertvalue {{ i1, ptr, i64, i64 }} %v0, ptr %buf, 1\n\
+             \x20 %v2 = insertvalue {{ i1, ptr, i64, i64 }} %v1, i64 %n, 3\n\
+             \x20 ret {{ i1, ptr, i64, i64 }} %v2\n\
+             fail:\n\
+             \x20 ret {{ i1, ptr, i64, i64 }} zeroinitializer\n\
+             }}\n\n"
+        ));
+    }
     // 第 237 轮：`v[a..b]` 切片 helper——`a <= b && b <= len` 否则 trap；返回 `{i8*, i64}` 视图
     // （ptr = data + a*size, len = b - a）；空切片允许（a == b）。
     for id in slices {
@@ -7464,7 +7501,10 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
             // memcpy 在 freestanding（无 libc）下会变成未定义符号 `memcpy`，
             // 裸机链接直接失败。整体 load/store 由后端展开，不引外部符号。
             match value {
-                Rvalue::Aggregate { .. } | Rvalue::Repeat { .. } | Rvalue::OnceGet { .. } => {
+                Rvalue::Aggregate { .. }
+                | Rvalue::Repeat { .. }
+                | Rvalue::OnceGet { .. }
+                | Rvalue::VecTryWithCapacity { .. } => {
                     let (src, _) = emit_rvalue(ctx, value);
                     let ty = ctx.place_ty(place);
                     let llty = llvm_ty(ctx.types, ty);
@@ -8801,6 +8841,55 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 elem.0
             ));
             (t, "{ ptr, i64, i64 }".to_string())
+        }
+
+        // 2027-01-01 GL-11c：`vec_try_with_capacity(n) -> Option<Vec<T>>`——helper 返回 {ok, ptr, len, cap}；
+        // Some → 写 tag + `{ptr, 0, cap}` payload；None → 只写 tag（不 panic）。结果按聚合槽整体搬运。
+        Rvalue::VecTryWithCapacity { n, elem, ty } => {
+            let opt = *ty;
+            let extent = types.layout_of(opt);
+            let slot = ctx.entry_alloca(
+                format!(
+                    "alloca i8, i64 {}, align {}",
+                    extent.size.max(1),
+                    extent.align.max(1)
+                ),
+                extent.size,
+            );
+            let some_idx = types.variant_index(opt, "Some").unwrap_or(0);
+            let none_idx = types.variant_index(opt, "None").unwrap_or(1);
+            let payload_off = types
+                .enum_payload_field_offset(opt, some_idx, 0)
+                .unwrap_or(8);
+            let (nv, _) = emit_operand(ctx, n);
+            let r = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {r} = call {{ i1, ptr, i64, i64 }} @__man_vec_try_with_capacity_{}(i64 {nv})\n",
+                elem.0
+            ));
+            let ok = ctx.tmp();
+            let buf = ctx.tmp();
+            let cap = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {ok} = extractvalue {{ i1, ptr, i64, i64 }} {r}, 0\n  {buf} = extractvalue {{ i1, ptr, i64, i64 }} {r}, 1\n  {cap} = extractvalue {{ i1, ptr, i64, i64 }} {r}, 3\n"
+            ));
+            let some = ctx.tmp();
+            let none = ctx.tmp();
+            let done = ctx.tmp();
+            let sn = some.trim_start_matches('%').to_string();
+            let nn = none.trim_start_matches('%').to_string();
+            let dn = done.trim_start_matches('%').to_string();
+            let fp = ctx.tmp();
+            let fl = ctx.tmp();
+            let fc = ctx.tmp();
+            let ts = ctx.tmp();
+            let tn = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  br i1 {ok}, label %{sn}, label %{nn}\n{sn}:\n  {fp} = getelementptr i8, ptr {slot}, i64 {payload_off}\n  store ptr {buf}, ptr {fp}, align 8\n  {fl} = getelementptr i8, ptr {slot}, i64 {}\n  store i64 0, ptr {fl}, align 8\n  {fc} = getelementptr i8, ptr {slot}, i64 {}\n  store i64 {cap}, ptr {fc}, align 8\n  {ts} = getelementptr i8, ptr {slot}, i64 0\n  store i32 {some_idx}, ptr {ts}, align 4\n  br label %{dn}\n{nn}:\n  {tn} = getelementptr i8, ptr {slot}, i64 0\n  store i32 {none_idx}, ptr {tn}, align 4\n  br label %{dn}\n{dn}:\n",
+                payload_off + 8,
+                payload_off + 16
+            ));
+            (slot, "ptr".to_string())
         }
 
         // 第 237/243 轮：`v[a..b]` / `a[b..c]` / `xs[b..c]`——helper 做边界检查并返回 `{i8*, i64}` 视图。

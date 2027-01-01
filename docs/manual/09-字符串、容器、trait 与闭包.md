@@ -38,7 +38,8 @@ fn main() i64 {
 
 ## 9.2 `Vec<T>`
 
-- 常用内建：`vec_new()`、`vec_with_capacity(n)`、`vec_push(v, x)`、`vec_pop(v)`、`vec_get(v, i)`、`vec_set(v, i, x)`、`vec_len(v)`、`vec_clear(v)`、`vec_insert`/`vec_remove`/`vec_swap_remove`/`vec_retain`/`vec_drain`/`vec_truncate`、`vec_sort`/`vec_contains`/`vec_position`/`vec_binary_search`/`vec_reverse`/`vec_extend`、`vec_capacity`/`vec_reserve`/`vec_try_reserve`/`vec_shrink_to_fit`、`vec_free`；以 03 §5/源码为准。
+- 常用内建：`vec_new()`、`vec_with_capacity(n)`、`vec_try_with_capacity(n)`、`vec_push(v, x)`、`vec_pop(v)`、`vec_get(v, i)`、`vec_set(v, i, x)`、`vec_len(v)`、`vec_clear(v)`、`vec_insert`/`vec_remove`/`vec_swap_remove`/`vec_retain`/`vec_drain`/`vec_truncate`、`vec_sort`/`vec_contains`/`vec_position`/`vec_binary_search`/`vec_reverse`/`vec_extend`、`vec_capacity`/`vec_reserve`/`vec_try_reserve`/`vec_shrink_to_fit`、`vec_free`；以 03 §5/源码为准。
+- `vec_try_with_capacity(n) -> Option<Vec<T>>`（2027-01-01）：可失败预分配；`Option::Some(v)` 成功（`n==0` 时空 Vec）、`Option::None` = 容量溢出或 `malloc` 失败（**不 panic**）；需 `Option<Vec<T>>` 类型上下文（如 `let o: Option<Vec<i64>> = vec_try_with_capacity(8usize)`；直接 `match` 不标注会 `E-INFER-AMBIGUOUS`）；`n` 须 `usize`；可能分配（CS 内 `E-CS-EFFECT`、`#[no_alloc]`/ISR 视为分配）；目标 `Result<Vec<T>, AllocError>` 待 GL-08 G8-0 的 `AllocError`/`try_alloc`。
 - `v[i]` 下标：`Copy`/纯数据元素；越界运行期 panic；含所有权元素（如 `Vec<String>`）用 `vec_pop`/`vec_set` 等搬移；`vec_get` 只适用于 Copy 元素（GL-11c 子集）；`vec_get` 值聚合元素整值复制出/可变/写/整体使用被拒（B9 R27–R30；见 `14` §14.9）。
 - 排序/查找：`vec_sort` 子集；浮点 NaN 按“最大/排最后”（与 Rust `total_cmp` 不同）；`vec_contains`/`vec_position` 用 IEEE 相等（NaN 不等于任何值）；`vec_binary_search` **假设已升序，不校验**；`vec_extend(v1, v2)` 值传递保守拒（Rust 允；非 FN）；`vec_retain`/`vec_swap_remove` 等元素类型子集限制见 14 章。
 - `for x in &v` / `&mut v` / `&arr` / `&mut arr` 借用遍历已支持（R17）；`for x in v` 需元素 Copy/纯数据；owned 元素用索引+`vec_pop`/`vec_remove` 显式移出（`02` 章）。

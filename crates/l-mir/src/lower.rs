@@ -8822,6 +8822,28 @@ impl<'a> FnBuilder<'a> {
                                 ty,
                             })
                         }
+                        // 2027-01-01 GL-11c：`vec_try_with_capacity(n) -> Option<Vec<T>>`（返回类型 ty
+                        // = Option<Vec<T>>；取 canonical Option 的 Some 载荷 Vec 元素类型）。
+                        l_hir::VecBuiltin::TryWithCapacity => {
+                            let opt = ty;
+                            let elem = match self.types.data(opt) {
+                                l_types::TyData::Enum(id) => {
+                                    let vi = self.types.variant_index(opt, "Some")?;
+                                    let def = self.types.enum_def(*id)?;
+                                    let inner = def.variants.get(vi)?.fields.first().copied()?;
+                                    match self.types.data(inner) {
+                                        l_types::TyData::Vec(e) => *e,
+                                        _ => return None,
+                                    }
+                                }
+                                _ => return None,
+                            };
+                            Some(Rvalue::VecTryWithCapacity {
+                                n: lowered.first()?.clone(),
+                                elem,
+                                ty: opt,
+                            })
+                        }
                     },
                     // GAP-03 新批 R10：`mem_replace(&mut place, value) -> T`——旧值移出到结果、新值搬入，不析构。
                     HirCallee::MemReplace => {
