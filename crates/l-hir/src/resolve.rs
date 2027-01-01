@@ -318,6 +318,7 @@ const MUTATING_BUILTINS: &[&str] = &[
     // String 改/写
     "string_push_str",
     "string_push_char",
+    "string_try_push_char",
     "string_clear",
     "string_reserve",
     "string_try_reserve",
@@ -6598,6 +6599,7 @@ impl Resolver<'_> {
                 crate::hir::StringBuiltin::Reserve => Some("string_reserve"),
                 crate::hir::StringBuiltin::TryReserve => Some("string_try_reserve"),
                 crate::hir::StringBuiltin::PushChar => Some("string_push_char"),
+                crate::hir::StringBuiltin::TryPushChar => Some("string_try_push_char"),
                 crate::hir::StringBuiltin::ShrinkToFit => Some("string_shrink_to_fit"),
                 crate::hir::StringBuiltin::Insert => Some("string_insert"),
                 crate::hir::StringBuiltin::Replace => Some("string_replace"),
@@ -6820,6 +6822,9 @@ impl Resolver<'_> {
                     }
                     "string_push_char" => {
                         return Callee::String(crate::hir::StringBuiltin::PushChar)
+                    }
+                    "string_try_push_char" => {
+                        return Callee::String(crate::hir::StringBuiltin::TryPushChar)
                     }
                     "string_truncate" => {
                         return Callee::String(crate::hir::StringBuiltin::Truncate)

@@ -1197,6 +1197,10 @@ fn check_rvalue(
             check_place(string, dropped, f, span, report, types);
             check_operand(ch, dropped, f, span, report, types);
         }
+        Rvalue::StringTryPushChar { string, ch, .. } => {
+            check_place(string, dropped, f, span, report, types);
+            check_operand(ch, dropped, f, span, report, types);
+        }
         Rvalue::StringTruncate {
             string, new_len, ..
         } => {

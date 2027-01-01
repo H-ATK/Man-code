@@ -708,6 +708,13 @@ pub enum Rvalue {
         ch: Operand,
         ret: TyId,
     },
+    /// 2027-01-02 GL-11c/GL-08：`string_try_push_char(s, ch) -> bool`——可失败追加一个字符；
+    /// 溢出/malloc 失败返回 false 且 String 不变（不 panic）。
+    StringTryPushChar {
+        string: Place,
+        ch: Operand,
+        ret: TyId,
+    },
     /// 第 253 轮：`string_truncate(s, new_len)`——截断（须 <=len 且 UTF-8 字符边界，否则 panic）
     StringTruncate {
         string: Place,

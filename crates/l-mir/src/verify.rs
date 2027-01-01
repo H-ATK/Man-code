@@ -1114,6 +1114,9 @@ fn cs_transfer_impl(
                         Rvalue::StringPushChar { .. } => {
                             msgs.push("`string_push_char` 可能分配".to_string());
                         }
+                        Rvalue::StringTryPushChar { .. } => {
+                            msgs.push("`string_try_push_char` 可能分配".to_string());
+                        }
                         Rvalue::StringShrinkToFit { .. } => {
                             msgs.push("`string_shrink_to_fit` 可能分配/释放".to_string());
                         }
@@ -2331,6 +2334,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         | Rvalue::StringTryReserve { ret, .. }
         | Rvalue::StringClear { ret, .. }
         | Rvalue::StringPushChar { ret, .. }
+        | Rvalue::StringTryPushChar { ret, .. }
         | Rvalue::StringTruncate { ret, .. }
         | Rvalue::StringShrinkToFit { ret, .. }
         | Rvalue::StringPop { ret, .. }
@@ -2612,6 +2616,10 @@ fn collect_used_locals(rv: &Rvalue, out: &mut Vec<l_hir::LocalId>) {
             out.push(string.local)
         }
         Rvalue::StringPushChar { string, ch, .. } => {
+            out.push(string.local);
+            collect_operand(ch, out);
+        }
+        Rvalue::StringTryPushChar { string, ch, .. } => {
             out.push(string.local);
             collect_operand(ch, out);
         }
@@ -2946,6 +2954,7 @@ fn alloc_usage(mir: &Mir, types: &TypeTable) -> Vec<bool> {
                         | Rvalue::StringFromUtf8 { .. }
                         | Rvalue::StringPushStr { .. }
                         | Rvalue::StringPushChar { .. }
+                        | Rvalue::StringTryPushChar { .. }
                         | Rvalue::StringReserve { .. }
                         | Rvalue::StringTryReserve { .. }
                         | Rvalue::StringInsert { .. }

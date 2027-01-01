@@ -10961,6 +10961,15 @@ fn check_reads_in_rvalue(
             }
             return out;
         }
+        Rvalue::StringTryPushChar { string, ch, .. } => {
+            if let Some(d) = check_write_place(f, string, facts, state, types) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, ch, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
         Rvalue::StringTruncate {
             string, new_len, ..
         } => {
@@ -11299,6 +11308,7 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
             out.push(additional)
         }
         Rvalue::StringPushChar { ch, .. } => out.push(ch),
+        Rvalue::StringTryPushChar { ch, .. } => out.push(ch),
         Rvalue::StringTruncate { new_len, .. } => out.push(new_len),
         Rvalue::StringRemove { index, .. } => out.push(index),
         Rvalue::StringInsert { index, ch, .. } => {
@@ -11706,6 +11716,7 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
             collect_operand_refs(additional, out, f)
         }
         Rvalue::StringPushChar { ch, .. } => collect_operand_refs(ch, out, f),
+        Rvalue::StringTryPushChar { ch, .. } => collect_operand_refs(ch, out, f),
         Rvalue::StringTruncate { new_len, .. } => collect_operand_refs(new_len, out, f),
         Rvalue::StringRemove { index, .. } => collect_operand_refs(index, out, f),
         Rvalue::StringInsert { index, ch, .. } => {

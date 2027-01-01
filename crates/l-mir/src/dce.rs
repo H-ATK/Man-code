@@ -443,6 +443,10 @@ fn mark_rvalue(value: &Rvalue, read: &mut [u8]) {
             mark_place_write(string, read);
             mark_operand(ch, read);
         }
+        Rvalue::StringTryPushChar { string, ch, .. } => {
+            mark_place_write(string, read);
+            mark_operand(ch, read);
+        }
         Rvalue::StringTruncate {
             string, new_len, ..
         } => {
@@ -747,6 +751,7 @@ fn is_pure(value: &Rvalue) -> bool {
         | Rvalue::StringClear { .. }
         | Rvalue::StringShrinkToFit { .. }
         | Rvalue::StringPushChar { .. }
+        | Rvalue::StringTryPushChar { .. }
         | Rvalue::StringTruncate { .. }
         | Rvalue::StringPop { .. }
         | Rvalue::StringRemove { .. }
