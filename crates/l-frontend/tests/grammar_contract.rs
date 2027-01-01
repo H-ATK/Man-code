@@ -384,33 +384,59 @@ fn grammar_rules_are_all_covered_by_samples() {
 }
 
 /// 05 §4.1.1 的完整 EBNF 必须与机器可读文件逐字一致（防阅读版回填后漂移）。
+///
+/// D508（2027-01-01）：§4.1.1 正文块已归档到 D508 归档副本，05 正文只保留归档指针。
+/// 契约含义不变：阅读版 EBNF 块（正文若回填则读正文，否则沿 05 的归档指针读归档副本）
+/// 仍须与 `docs/spec/man-grammar.ebnf` 逐字一致；且 05 正文必须保留该归档指针。
 #[test]
 fn grammar_doc_copy_is_in_sync_with_machine_readable_copy() {
     let grammar = std::fs::read_to_string(spec_path("man-grammar.ebnf"))
         .expect("读不到 docs/spec/man-grammar.ebnf");
     // 2026-12-19：设计文档已迁入项目仓 `设计文档/`（旧 workspace 镜像已删除）；
     // 这里直接读仓内 05 正文（R15 迁移兼容修复）。
-    let doc_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+    let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("..")
-        .join("..")
-        .join("设计文档")
-        .join("05-语法完整文法.md");
+        .join("..");
+    let doc_path = repo_root.join("设计文档").join("05-语法完整文法.md");
     let doc = std::fs::read_to_string(&doc_path)
         .unwrap_or_else(|e| panic!("读不到 05 文档 {}：{e}", doc_path.display()));
     let begin = "(* === BEGIN man-grammar.ebnf === *)";
     let end = "(* === END man-grammar.ebnf === *)";
-    let start = doc
+    // D508：05 正文的 §4.1.1 归档指针必须存在（归档是阅读版 EBNF 的唯一当前载体）。
+    let archive_rel = "docs/l9.5/archive/token-slim-2027-01-01/05-语法完整文法.md";
+    let in_doc = doc.contains(begin);
+    let archive = if in_doc {
+        None
+    } else {
+        assert!(
+            doc.contains(archive_rel),
+            "05 文档既缺少 §4.1.1 BEGIN 标记，也缺少 D508 归档指针：{archive_rel}"
+        );
+        let archive_path = repo_root.join(archive_rel);
+        Some(
+            std::fs::read_to_string(&archive_path)
+                .unwrap_or_else(|e| panic!("读不到 D508 归档 {}：{e}", archive_path.display())),
+        )
+    };
+    let (source, source_label) = match archive.as_deref() {
+        Some(text) => (text, "D508 归档"),
+        None => (doc.as_str(), "05 正文"),
+    };
+    let start = source
         .find(begin)
-        .unwrap_or_else(|| panic!("05 文档缺少 BEGIN 标记：{begin}"));
-    let rest = &doc[start + begin.len()..];
+        .unwrap_or_else(|| panic!("{source_label}缺少 BEGIN 标记：{begin}"));
+    let rest = &source[start + begin.len()..];
     let stop = rest
         .find(end)
-        .unwrap_or_else(|| panic!("05 文档缺少 END 标记：{end}"));
+        .unwrap_or_else(|| panic!("{source_label}缺少 END 标记：{end}"));
     let embedded = rest[..stop].trim();
     assert_eq!(
         embedded,
         grammar.trim(),
-        "05 §4.1.1 与 docs/spec/man-grammar.ebnf 不一致；请重新回填 05 正文"
+        "{source_label}的 §4.1.1 与 docs/spec/man-grammar.ebnf 不一致；请重新回填阅读版 EBNF 块"
     );
-    println!("GRAMMAR_DOC_SYNC bytes={} markers=2", embedded.len());
+    println!(
+        "GRAMMAR_DOC_SYNC bytes={} markers=2 source={source_label}",
+        embedded.len()
+    );
 }
