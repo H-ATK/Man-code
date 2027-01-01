@@ -1,9 +1,9 @@
-//! OQ-U-06（GL-11a）：const 泛型 `const N: usize`——单态化/去重/预算/mangling/类型身份。
+//! OQ-U-06（GL-11a）：const 泛型 `const N: usize`/`const B: bool`——单态化/去重/预算/mangling/类型身份。
 //!
 //! v1 范围：`Buffer<const N: usize> { data: [u8; N] }`、固定大小数组/缓冲区、const 参数出现在
 //! 泛型 struct/enum/fn/impl；const 实参 = 整数 / 顶层 `const` 名 / 当前 `N` / `+ - * / %` 表达式。
 //! 2027-01-01：const 表达式支持位运算 `& | ^`、移位 `<<`/`>>`（`>>` 须括号）、括号内比较 `== != < <= > >=` 与逻辑 `&&`/`||`（短路）、`!`、`bool` 中间值（`(N > 2) as usize`）、`as` 无符号整数转换（截断；u8/u16/u32/u64/usize）与 `(N + 1)` 括号；
-//! 边界：只支持 `usize`；函数调用、顶层（无括号）比较/`>>`/逻辑 仍不支持；非 const 实参明确报错。
+//! 边界：const 参数支持 `usize` 与 `bool`（2027-01-01 起；其它类型仍 `E-UNSUPPORTED`）；函数调用、顶层（无括号）比较/`>>`/逻辑 仍不支持；非 const 实参明确报错。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -1118,6 +1118,294 @@ fn const_generic_float_args_diagnostics() {
         assert!(
             err.contains("E-TYPE-MISMATCH") && err.contains(needle),
             "[{tag}] 应报 E-TYPE-MISMATCH +「{needle}」：{err}"
+        );
+    }
+}
+
+/// GL-11a（2027-01-01）：`bool` const 参数（`const B: bool`；OQ-U-06 v1 由 `usize` 扩到 `usize`/`bool`）——
+/// `Flag<true>`/`Flag<false>` 类型身份（MIR `Flag$ktrue`/`Flag$kfalse`）、`impl<const B: bool>` 方法里
+/// `return B`/`if B`、泛型函数 `pick::<true>()`/`pick::<ON>()`/`pick::<(N > 2)>()` 与 `&&`/`||`、
+/// `Has<const B: bool>` 的数组长度 `[u8; B as usize]`（`size_of` 1/0，`size_has` 泛型实例）、
+/// 默认值 `= true` 与引用前面 `N` 的 `= (N > 0)`、泛型 enum `Mode::<true>::On`/`Mode::<false>::Off` + match 模式。
+#[test]
+fn const_generic_bool_param_run() {
+    const BOOL_SRC: &str = r#"#[panic_handler]
+fn on_panic() ! { loop { } }
+
+const ON: bool = true
+const N: usize = 3
+struct Flag<const B: bool> { v: i64 }
+impl<const B: bool> Flag<B> {
+    fn value(&self) i64 { return self.v }
+    fn enabled(&self) bool { return B }
+}
+fn pick<const B: bool>() i64 {
+    if B { return 10i64 }
+    return 20i64
+}
+fn both<const A: bool, const B: bool>() i64 {
+    if A && B { return 1i64 }
+    if A || B { return 2i64 }
+    return 3i64
+}
+struct Has<const B: bool> { data: [u8; B as usize] }
+struct Def<const B: bool = true> { x: i64 }
+struct Mix<const N: usize, const B: bool = (N > 0)> { data: [u8; N] }
+enum Mode<const B: bool> { On([u8; 4]), Off([u8; 2]) }
+fn size_has<const B: bool>() i64 { return size_of::<Has<B>>() as i64 }
+fn main() i64 {
+    let f: Flag<true> = Flag::<true>(1i64)
+    let g: Flag<false> = Flag::<false>(2i64)
+    if f.value() != 1i64 { return 11i64 }
+    if g.value() != 2i64 { return 12i64 }
+    if !f.enabled() { return 13i64 }
+    if g.enabled() { return 14i64 }
+    if pick::<true>() != 10i64 { return 15i64 }
+    if pick::<false>() != 20i64 { return 16i64 }
+    if pick::<ON>() != 10i64 { return 17i64 }
+    if pick::<(N > 2)>() != 10i64 { return 18i64 }
+    if both::<true, false>() != 2i64 { return 19i64 }
+    if both::<false, false>() != 3i64 { return 20i64 }
+    let h1: Has<true> = Has::<true>([0u8; 1usize])
+    let h0: Has<false> = Has::<false>([0u8; 0usize])
+    if size_of::<Has<true>>() != 1usize { return 21i64 }
+    if size_of::<Has<false>>() != 0usize { return 22i64 }
+    if size_has::<true>() != 1i64 { return 23i64 }
+    if size_has::<false>() != 0i64 { return 24i64 }
+    let d: Def = Def(5i64)
+    let d2: Def<false> = Def::<false>(6i64)
+    if d.x != 5i64 || d2.x != 6i64 { return 25i64 }
+    let m: Mix<2> = Mix::<2>([0u8; 2usize])
+    let m2: Mix<0, true> = Mix::<0, true>([0u8; 0usize])
+    if size_of::<Mix<2>>() != 2usize || size_of::<Mix<0>>() != 0usize { return 26i64 }
+    let e: Mode<true> = Mode::<true>::On([1u8, 2u8, 3u8, 4u8])
+    let o: Mode<false> = Mode::<false>::Off([7u8, 8u8])
+    let ev: i64 = match e {
+        Mode::<true>::On(a) => a[0] as i64,
+        Mode::<true>::Off(_) => -1i64,
+    }
+    let ov: i64 = match o {
+        Mode::<false>::Off(a) => a[1] as i64,
+        Mode::<false>::On(_) => -1i64,
+    }
+    if ev != 1i64 { return 27i64 }
+    if ov != 8i64 { return 28i64 }
+    let _ = h1
+    let _ = h0
+    let _ = d
+    let _ = d2
+    let _ = m
+    let _ = m2
+    return 0i64
+}"#;
+    let home = target_home("boolparam");
+    let src = source("boolparam", "constgen_bool.man", BOOL_SRC);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(c, Some(0), "bool const 参数程序应 exit 0：{out}{err}");
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    for inst in [
+        "Flag$ktrue",
+        "Flag$kfalse",
+        "inherent_Flag$ktrue_value",
+        "inherent_Flag$kfalse_enabled",
+        "pick$ktrue",
+        "pick$kfalse",
+        "both$ktrue$kfalse",
+        "Has$ktrue",
+        "Has$kfalse",
+        "size_has$ktrue",
+        "size_has$kfalse",
+        "Def$ktrue",
+        "Def$kfalse",
+        "Mix$k2$ktrue",
+        "Mix$k0$ktrue",
+        "Mode$ktrue",
+        "Mode$kfalse",
+    ] {
+        assert!(
+            mir.contains(inst),
+            "MIR 应含 bool const 实例 {inst}：
+{mir}"
+        );
+    }
+}
+
+/// GL-11a：`bool` const 参数负例——`usize` 参数收 bool、`bool` 参数收整数/字符/浮点（表达式与单名）、
+/// bool 默认值类型不符/未知常量、arity 缺 bool 实参、默认值 `(N > 0)` 的类型身份（`Mix<0>`=false）、
+/// 其它 const 参数类型仍 `E-UNSUPPORTED`。
+#[test]
+fn const_generic_bool_param_diagnostics() {
+    let home = target_home("boolneg");
+    const HEAD: &str = "#[panic_handler]
+fn on_panic() ! { loop { } }
+";
+    let cases: [(&str, String, &str); 14] = [
+        (
+            "usize_got_bool",
+            format!(
+                "{HEAD}struct Buf<const N: usize> {{ data: [u8; N] }}
+fn main() i64 {{ let a: Buf<true> = Buf::<true>([0u8; 0usize])
+ return 0i64 }}
+"
+            ),
+            "需要 usize 常量，却得到布尔值",
+        ),
+        (
+            "usize_got_bool_name",
+            format!(
+                "{HEAD}const B: bool = true
+struct Buf<const N: usize> {{ data: [u8; N] }}
+fn main() i64 {{ let a: Buf<B> = Buf::<B>([0u8; 0usize])
+ return 0i64 }}
+"
+            ),
+            "实参 `B` 是布尔值",
+        ),
+        (
+            "bool_got_int",
+            format!(
+                "{HEAD}struct Flag<const B: bool> {{ v: i64 }}
+fn main() i64 {{ let f: Flag<1> = Flag::<1>(1i64)
+ return 0i64 }}
+"
+            ),
+            "需要 bool 常量，却得到整数",
+        ),
+        (
+            "bool_got_int_name",
+            format!(
+                "{HEAD}const N: usize = 2
+struct Flag<const B: bool> {{ v: i64 }}
+fn main() i64 {{ let f: Flag<N> = Flag::<N>(1i64)
+ return 0i64 }}
+"
+            ),
+            "实参 `N` 是整数",
+        ),
+        (
+            "bool_got_char",
+            format!(
+                "{HEAD}struct Flag<const B: bool> {{ v: i64 }}
+fn main() i64 {{ let f: Flag<'A'> = Flag::<'A'>(1i64)
+ return 0i64 }}
+"
+            ),
+            "需要 bool 常量，却得到字符",
+        ),
+        (
+            "bool_got_float",
+            format!(
+                "{HEAD}struct Flag<const B: bool> {{ v: i64 }}
+fn main() i64 {{ let f: Flag<1.5> = Flag::<1.5>(1i64)
+ return 0i64 }}
+"
+            ),
+            "需要 bool 常量，却得到浮点数",
+        ),
+        (
+            "bool_default_int",
+            format!(
+                "{HEAD}struct Def<const B: bool = 1> {{ x: i64 }}
+fn main() i64 {{ let d: Def = Def(1i64)
+ return 0i64 }}
+"
+            ),
+            "的默认值需要 bool 常量，却得到整数",
+        ),
+        (
+            "bool_default_char",
+            format!(
+                "{HEAD}struct Def<const B: bool = 'A'> {{ x: i64 }}
+fn main() i64 {{ let d: Def = Def(1i64)
+ return 0i64 }}
+"
+            ),
+            "的默认值需要 bool 常量，却得到字符",
+        ),
+        (
+            "bool_default_float",
+            format!(
+                "{HEAD}struct Def<const B: bool = 1.5> {{ x: i64 }}
+fn main() i64 {{ let d: Def = Def(1i64)
+ return 0i64 }}
+"
+            ),
+            "的默认值需要 bool 常量，却得到浮点数",
+        ),
+        (
+            "bool_default_unknown",
+            format!(
+                "{HEAD}struct Def<const B: bool = NOPE> {{ x: i64 }}
+fn main() i64 {{ let d: Def = Def(1i64)
+ return 0i64 }}
+"
+            ),
+            "的默认值不是编译期常量（bool）：`NOPE` 不是 const 参数或顶层 `const` 名",
+        ),
+        (
+            "bool_fn_got_int",
+            format!(
+                "{HEAD}fn pick<const B: bool>() i64 {{ return 0i64 }}
+fn main() i64 {{ return pick::<1>() }}
+"
+            ),
+            "需要 bool 常量，却得到整数",
+        ),
+        (
+            "bool_arity_missing",
+            format!(
+                "{HEAD}struct Mix<const N: usize, const B: bool> {{ data: [u8; N] }}
+fn main() i64 {{ let m: Mix<2> = Mix::<2>([0u8; 2usize])
+ return 0i64 }}
+"
+            ),
+            "需要 2 个泛型实参（0 类型 + 2 const）",
+        ),
+        (
+            "default_bool_false_identity",
+            format!(
+                "{HEAD}struct Mix<const N: usize, const B: bool = (N > 0)> {{ data: [u8; N] }}
+fn main() i64 {{ let z: Mix<0, true> = Mix::<0>([0u8; 0usize])
+ return 0i64 }}
+"
+            ),
+            "Mix$k0$ktrue",
+        ),
+        (
+            "bool_param_array_len_ok_but_default_true_mismatch",
+            format!(
+                "{HEAD}struct Mix<const N: usize, const B: bool = (N > 0)> {{ data: [u8; N] }}
+fn main() i64 {{ let z: Mix<2, false> = Mix::<2>([0u8; 2usize])
+ return 0i64 }}
+"
+            ),
+            "Mix$k2$kfalse",
+        ),
+    ];
+    for (tag, text, needle) in cases {
+        let src = source("boolneg", &format!("{tag}.man"), &text);
+        let (c, _, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{tag}] 应失败：{err}");
+        assert!(
+            err.contains("E-TYPE-MISMATCH") && err.contains(needle),
+            "[{tag}] 应报 E-TYPE-MISMATCH +「{needle}」：{err}"
+        );
+    }
+    // 其它 const 参数类型仍 E-UNSUPPORTED（`i64`/`char`），提示支持 `usize`/`bool`。
+    for (tag, ty) in [("i64", "i64"), ("char", "char")] {
+        let text = format!(
+            "{HEAD}struct S<const C: {ty}> {{ x: i64 }}
+fn main() i64 {{ return 0i64 }}
+"
+        );
+        let src = source("boolneg", &format!("other_{tag}.man"), &text);
+        let (c, _, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{tag}] 应失败：{err}");
+        assert!(
+            err.contains("E-UNSUPPORTED") && err.contains("只支持 `usize`/`bool`"),
+            "[{tag}] 应报 E-UNSUPPORTED +「只支持 `usize`/`bool`」：{err}"
         );
     }
 }

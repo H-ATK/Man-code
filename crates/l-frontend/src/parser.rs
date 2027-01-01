@@ -538,14 +538,20 @@ impl Parser {
                 }
                 let ty_span = self.span();
                 let ty = self.parse_type();
-                if !matches!(ty, Type::Scalar(ScalarTy::Usize)) {
+                // 2027-01-01 GL-11a：const 参数类型扩到 `usize`/`bool`（bool 值参与类型身份与单态化）。
+                if !matches!(
+                    ty,
+                    Type::Scalar(ScalarTy::Usize) | Type::Scalar(ScalarTy::Bool)
+                ) {
                     self.diags.push(
                         Diagnostic::error(
                             codes::UNSUPPORTED,
                             ty_span,
-                            "const 泛型参数目前只支持 `usize`（OQ-U-06 v1）",
+                            "const 泛型参数目前只支持 `usize`/`bool`（OQ-U-06 v1）",
                         )
-                        .with_help("写成 `const N: usize`；其他 const 参数类型后续切片"),
+                        .with_help(
+                            "写成 `const N: usize` 或 `const B: bool`；其他 const 参数类型后续切片",
+                        ),
                     );
                 }
                 // GL-11a（2027-01-01）：const 泛型默认值 `const N: usize = 4`（缺实参时由 mono 求值填入）。
@@ -557,6 +563,7 @@ impl Parser {
                     name: pname,
                     bounds: Vec::new(),
                     is_const: true,
+                    const_ty: Some(ty),
                     default_ty: None,
                     default,
                     span: pspan,
@@ -594,6 +601,7 @@ impl Parser {
                         name: n,
                         bounds,
                         is_const: false,
+                        const_ty: None,
                         default_ty,
                         default: None,
                         span: pspan,
