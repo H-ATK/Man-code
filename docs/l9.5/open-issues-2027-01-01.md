@@ -5,7 +5,7 @@
 
 ## 队列
 
-- **ISS-20270101-01**｜2027-01-01 / 来源：b29 GL-04b S1 相关回归（`cargo test -p l-frontend`）｜严重度 P1（既有契约测试与 D508 瘦身后文档漂移）｜状态 **FIXED-待复核**（fixer；待 Lead 验收）
+- **ISS-20270101-01**｜2027-01-01 / 来源：b29 GL-04b S1 相关回归（`cargo test -p l-frontend`）｜严重度 P1（既有契约测试与 D508 瘦身后文档漂移）｜状态 **FIXED**（fixer `add72c116`；Lead 复核通过：`cargo test -p l-frontend --test grammar_contract` 5/5；归档逐字断言保留）
   - 现象：`cargo test -p l-frontend --test grammar_contract` 的 `grammar_doc_copy_is_in_sync_with_machine_readable_copy` 失败：`05 文档缺少 BEGIN 标记：(* === BEGIN man-grammar.ebnf === *)`（其余 4 项通过）。
   - 复现：`cargo test -p l-frontend --test grammar_contract grammar_doc_copy_is_in_sync_with_machine_readable_copy`。
   - 期望：05 正文仍含 BEGIN/END 机器可读 EBNF 块且与 `docs/spec/man-grammar.ebnf` 逐字一致；或契约测试改为读取 D508 归档副本/新位置（契约与瘦身口径二选一并同步）。
