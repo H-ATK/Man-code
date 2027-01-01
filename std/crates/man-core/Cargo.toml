@@ -1,0 +1,9 @@
+[package]
+name = "man-core"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+description = "GL-08 / G8-0: independent reference for the Man `core` layer (no OS, no alloc, no I/O)"
+
+[dependencies]

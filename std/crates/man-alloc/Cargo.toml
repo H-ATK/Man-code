@@ -1,0 +1,10 @@
+[package]
+name = "man-alloc"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+description = "GL-08 / G8-0: independent reference for the Man `alloc` layer (Layout/Allocator/Region/AllocError/OOM)"
+
+[dependencies]
+man-core = { path = "../man-core" }

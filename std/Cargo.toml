@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/man-core",
+    "crates/man-alloc",
+    "crates/man-std",
+]
+
+[workspace.package]
+edition = "2021"
+rust-version = "1.75"
+
+[profile.release]
+opt-level = 3

@@ -14,6 +14,15 @@
   - 是否阻塞当前切片：**否**（与 GL-04b 泛型实现无关；S1 定向 `generics` 3/3 通过）。
   - fixer 修复 commit/验证：待定。
 
+- **ISS-20270101-02**｜2027-01-01 / 来源：std-host GL-08 新文件基础（G8-0 分片 1，非 bug）｜严重度 P2（非阻塞；需 compiler core / 根 Cargo 接入协调）｜状态 OPEN（待 Lead 排期/交 core writer）
+  - 现象：独立运行时基础 `std/`（`man-core`/`man-alloc`/`man-std`，26 tests）可独立构建测试，但尚未被 `lanc` 与根工作区消费：无 Man 可见 `std` 模块（`use std`、`::` 限定路径、`std` 包声明/解析未实现）；`PlatformSpec`/`E-PLATFORM-*` 未进 compiler `codes::ALL`；`String`/`Vec`/`alloc` 内建仍直连 `malloc`+`l.panic`，未接 `try_*`/`AllocError`/分配器抽象；`#[global_allocator]` 与 freestanding 分配器注入未实现；根 `Cargo.toml`/`Cargo.lock` 未包含 `std/`（本线未改，避免与 b29 WIP 抢写）。
+  - 复现：`cargo test --manifest-path std/Cargo.toml`（独立 26/26 pass）；`lanc` 侧仍无 `std` 可用路径（24 章 §5.1 全 ⬜）。
+  - 期望：① Lead 决定何时把 `std/` 接入根工作区/CI（或保持独立 job）；② core writer 后续在 `lanc` 暴露 Man 层 `std`、`PlatformSpec`/`E-PLATFORM-*`、内建 helper 的 `try_*`/OOM 注入接线；③ 当前独立切片不阻塞 GL-04b/GL-08 后续规划。
+  - 实际：运行时不变量（Layout/Allocator/Region/AllocError/try_*/OOM 策略/失败注入/core 文本边界）已独立落地并自测；Man 端到端未做。证据：`std/README.md`、`docs/l9.5/gl-08-host-std-slice1-2027-01-01.md`、`std/crates/*/tests/*.rs`。
+  - 疑似文件/行：`crates/l-codegen-llvm/src/emit.rs`（malloc/l.panic helper；未改）；compiler 诊断码表（未改）；根 `Cargo.toml`（未改）。
+  - 是否阻塞当前切片：**否**（独立切片已完成并自测通过；GL-08 仍未关闭）。
+  - fixer 修复 commit/验证：不适用（非 bug；待 Lead/core writer 接入；本线可继续独立 G8-1 切片）。
+
 
 > 新条目格式：
 > - **ISS-YYYYMMDD-NN**｜发现时间 / 来源（b29 切片）｜严重度（P0/P1/P2/阻塞/非阻塞）｜状态（OPEN / FIXING / FIXED-待复核 / WONTFIX-用户决定）
