@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2027-01-01T09:52:00+08:00",
+  "updated_at": "2027-01-01T09:47:00+08:00",
   "tests": 2877,
   "commit": "B38-R10（GL-11j 批 934 n² 为回文数 的计数（≤N） 4 O；miscompile 951/951；tests 2877；B38 10/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -267,21 +267,11 @@
   "ledger_risk": "B20 ledger reconstructed from git at R40 (conditional/unverified); correction appended to B20 ledger/final; counts unaffected",
   "pause": {
     "state": "PAUSED_AFTER_B38_R10",
-    "at": "2027-01-01T09:44:00+08:00",
-    "since": "2027-01-01T09:44:00+08:00",
-    "user": "让所有ai本轮结束后先暂停",
-    "owner": "b29-takeover paused after B38-R10; all AIs paused; wait user",
-    "cycle": "B38",
-    "round": 10,
-    "head": "dc57555d68eb0887bce0e6ccdcea87575518adeebd34785fd29b9f9c861a3503",
-    "tests": 2877,
-    "miscompile": 951,
-    "probe_dirs": 690,
-    "probe_mans": 6210,
-    "matrix_r": 1005,
-    "checkpoint": "R10 951 passed / 0 failed（1830s）",
-    "schedule": "0 active; no checks",
-    "rules": "no R11/B39; no new CI/gate/build/task; no auto resume; wait user; D490 relay rule overridden by D492"
+    "since": "2027-01-01T09:45:00+08:00",
+    "user": "D492: 让所有ai本轮结束后先暂停",
+    "owner": "all AI inactive; b29-takeover stopped after B38-R10; b25-takeover paused",
+    "schedule": "0 active; no checks; no auto dispatch",
+    "rules": "no R11/B39; no new CI/gate/build/task; no auto resume; wait user 继续/恢复"
   },
   "lean_mode": {
     "enabled": false,
@@ -438,13 +428,11 @@
     "lead": "no checks; no new AI until user says 继续/恢复"
   },
   "b38": {
-    "state": "PAUSED 10/40 by b29-takeover (user D492 09:44; wait for user resume); R10 b934 count of n whose square is palindrome; tests 2877; miscompile 951/951; probes 690/6210; matrix r1005; R10 full checkpoint 951/951 (1830s)",
+    "state": "PAUSED 10/40 by b29-takeover (D492 09:44; wait user resume); R10 b934 count of n whose square is palindrome; tests 2877; miscompile 951/951; probes 690/6210; matrix r1005; R10 full checkpoint 951/0 1830s; no CI query; B38 clean 0/10",
     "rounds_done": 10,
     "rounds_total": 40,
-    "owner": "b29-takeover",
-    "paused": true,
-    "paused_at": "2027-01-01T09:44:00+08:00"
+    "owner": "b29-takeover"
   },
   "ledger_b38": "docs/l9.5/mainline-40-rounds-2026-12-31-b38.md",
-  "d492": "User 09:44: pause all AI after current round; b29-takeover to finish B38-R10 checkpoint then stop; no R11/B39; no auto resume; no schedule/checks; D490 relay-on-cannot-continue overridden; no paid; no clean"
+  "d493": "Pause confirmed: B38-R10 finished checkpoint 951/0 1830s; commit 06a9a5aec; B38 10/40; tests 2877; miscompile 951/951; probes 690/6210; matrix r1005; all AI inactive; running=0; schedule 0; no R11/B39; no auto resume; no paid; no clean"
 }
