@@ -2274,7 +2274,8 @@ fn eval_const_stmt(
 
 /// GL-11a 主线 R7（2026-12-19）：编译期断言 `assert(cond)`（在 `const`/`static` 初值里求值）。
 ///
-/// 约定：`assert` 在常量上下文只接受 1 个 `bool` 条件；条件为真返回占位 `GlobalInit::Zero`
+/// 约定：`assert` 在常量上下文接受 1 个 `bool` 条件，或 2 个参数 `assert(cond, "msg")`（消息须为常量
+/// `&str`；仅条件为 false 时求值消息，与运行期懒惰求值一致）；条件为真返回占位 `GlobalInit::Zero`
 /// （该常量类型是 `()`，不会被读取/发射）；为假返回以「编译期断言失败」开头的错误，
 /// 由 `const`/`static` 校验点转成 `E-ASSERT-FAILED`（`const_err_is_assert_failure`）。
 fn eval_const_assert(
@@ -2293,10 +2294,10 @@ fn eval_const_assert(
                 .to_string(),
         ));
     }
-    if args.len() != 1 {
+    if args.len() != 1 && args.len() != 2 {
         return Err((
             span,
-            "编译期 `assert` 只支持 `assert(cond)`（不支持消息参数）".to_string(),
+            "编译期 `assert` 只支持 `assert(cond)` 或 `assert(cond, msg)`".to_string(),
         ));
     }
     let bool_ty = args[0].ty.or_else(|| {
@@ -2310,10 +2311,29 @@ fn eval_const_assert(
     let cond = eval_const_expr(&args[0], bool_ty, types, consts, fns, ctx)?;
     match cond {
         GlobalInit::Bool(true) => Ok(GlobalInit::Zero),
-        GlobalInit::Bool(false) => Err((
-            args[0].span,
-            "编译期断言失败：`assert(条件)` 的条件求值为 false".to_string(),
-        )),
+        GlobalInit::Bool(false) => {
+            let detail = if args.len() == 2 {
+                let Some(msg_ty) = args[1].ty else {
+                    return Err((
+                        args[1].span,
+                        "编译期断言失败：`assert(条件)` 的条件求值为 false，但消息缺少类型"
+                            .to_string(),
+                    ));
+                };
+                match eval_const_expr(&args[1], msg_ty, types, consts, fns, ctx) {
+                    Ok(GlobalInit::Str(msg)) => {
+                        format!("`assert(条件)` 的条件求值为 false；消息：{msg}")
+                    }
+                    Ok(_) => "`assert(条件)` 的条件求值为 false，但消息不是常量 `&str`".to_string(),
+                    Err((_, why)) => {
+                        format!("`assert(条件)` 的条件求值为 false，但消息不是常量 `&str`（{why}）")
+                    }
+                }
+            } else {
+                "`assert(条件)` 的条件求值为 false".to_string()
+            };
+            Err((args[0].span, format!("编译期断言失败：{detail}")))
+        }
         _ => Err((args[0].span, "编译期断言的条件必须是 `bool`".to_string())),
     }
 }

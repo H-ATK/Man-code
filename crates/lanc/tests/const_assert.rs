@@ -4,7 +4,8 @@
 //! - `const _` 匿名常量（可重复、不进入名字表、不生成运行期代码）+ `assert(cond)` 在常量求值里判定；
 //! - 条件方言：整数/浮点/char/bool 常量运算与比较、`const` 引用、逻辑/位/移位、`as` 转换、`!`；
 //! - 失败诊断：`E-ASSERT-FAILED`（专用码，不是 `E-UNSUPPORTED`），消息带 `const` 名与原因；
-//! - 边界：条件非 bool → `E-TYPE-MISMATCH`；消息参数/函数调用/除零 → `E-UNSUPPORTED`（常量求值边界）；
+//! - 边界：条件非 bool → `E-TYPE-MISMATCH`；消息必须是常量 `&str`（false 时求值）；
+//!   函数调用/除零 → `E-UNSUPPORTED`（常量求值边界）；
 //!   命名常量重复仍 `E-RESOLVE-DUPLICATE`（匿名豁免不外溢）；`const _: () = 5` 类型错。
 
 use std::path::PathBuf;
@@ -65,6 +66,9 @@ const _: () = assert(FLAG)
 const _: () = assert(2.0f64 == 1.5f64 + 0.5f64)
 const _: () = assert(false || true)
 const CHECK: () = assert(2i64 + 2i64 == 4i64)
+const _: () = assert(2i64 + 2i64 == 4i64, "算术")
+const MSG: &str = "常量消息"
+const _: () = assert(true, MSG)
 
 fn main() i64 {
     return 0i64
@@ -109,6 +113,11 @@ fn const_assert_failures_use_dedicated_diagnostic() {
             "const _: () = assert(true)\nconst _: () = assert(2i64 * 3i64 == 5i64)\nfn main() i64 {\n    return 0i64\n}\n",
             "`const _` 的编译期断言失败",
         ),
+        (
+            "message_false.man",
+            "const _: () = assert(1i64 == 2i64, \"自定义失败消息\")\nfn main() i64 {\n    return 0i64\n}\n",
+            "自定义失败消息",
+        ),
     ];
     for (name, text, needle) in cases {
         let src = source(name, text);
@@ -146,10 +155,10 @@ fn const_assert_boundaries_are_checked() {
             "`assert` 的条件",
         ),
         (
-            "message_arg.man",
-            "const _: () = assert(1i64 == 2i64, \"msg\")\nfn main() i64 {\n    return 0i64\n}\n",
-            "E-UNSUPPORTED",
-            "只支持 `assert(cond)`",
+            "nonconstant_message.man",
+            "fn msg() String {\n    return string_from(\"x\")\n}\nconst _: () = assert(1i64 == 2i64, &msg())\nfn main() i64 {\n    return 0i64\n}\n",
+            "E-ASSERT-FAILED",
+            "消息不是常量",
         ),
         (
             "call_in_cond.man",
