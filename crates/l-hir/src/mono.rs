@@ -1369,9 +1369,10 @@ impl<'a> Mono<'a> {
                     .map(|p| match p {
                         ast::FormatPart::Lit(s) => ast::FormatPart::Lit(s.clone()),
                         ast::FormatPart::Named(n) => ast::FormatPart::Named(n.clone()),
-                        ast::FormatPart::Interp(x) => {
-                            ast::FormatPart::Interp(Box::new(self.rewrite_expr(x, map)))
-                        }
+                        ast::FormatPart::Interp { expr, spec } => ast::FormatPart::Interp {
+                            expr: Box::new(self.rewrite_expr(expr, map)),
+                            spec: *spec,
+                        },
                     })
                     .collect(),
                 span: *span,

@@ -689,14 +689,27 @@ impl Expr {
 // ---------------------------------------------------------------- 内联汇编
 
 /// `"x=@x"` 被切成若干段
+/// 2027-01-01 GL-04f（GAP-19 条件 1）：`@{}` 格式说明符（v1 仅整数进制；宽度/对齐/精度与 `Display` 未做）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FormatSpec {
+    /// 无说明符：十进制（整数）/ 默认格式（其他）
+    Dec,
+    /// `:x` 小写十六进制（按整数类型位宽输出无符号位模式，负数为其补码）
+    HexLower,
+    /// `:X` 大写十六进制
+    HexUpper,
+    /// `:b` 二进制
+    Bin,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum FormatPart {
     /// 原样输出的文本
     Lit(String),
     /// `@name`
     Named(String),
-    /// `@{expr}`
-    Interp(Box<Expr>),
+    /// `@{expr}` / `@{expr:spec}`
+    Interp { expr: Box<Expr>, spec: FormatSpec },
 }
 
 #[derive(Clone, Debug, PartialEq)]

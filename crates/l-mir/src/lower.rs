@@ -5600,7 +5600,11 @@ impl<'a> FnBuilder<'a> {
     /// 第 219 轮：把一个标量操作数变成格式片段（整数/浮点/bool/char；char 按码位十进制显示）。
     fn assert_eq_value_part(&self, value: Operand, ty: TyId) -> Option<crate::mir::FormatPart> {
         if self.types.is_integer(ty) || matches!(self.types.data(ty), TyData::Char) {
-            Some(crate::mir::FormatPart::Int { value, ty })
+            Some(crate::mir::FormatPart::Int {
+                value,
+                ty,
+                spec: l_frontend::ast::FormatSpec::Dec,
+            })
         } else if self.types.is_float(ty) {
             Some(crate::mir::FormatPart::Float { value, ty })
         } else if matches!(self.types.data(ty), TyData::Bool) {
@@ -7529,11 +7533,15 @@ impl<'a> FnBuilder<'a> {
                     mir_parts.push(crate::mir::FormatPart::Lit { index });
                 }
                 l_hir::HirFormatPart::Named(_) => return None,
-                l_hir::HirFormatPart::Interp(e) => {
+                l_hir::HirFormatPart::Interp { expr: e, spec } => {
                     let ety = e.ty?;
                     let value = self.lower_operand(e)?;
                     if self.types.is_integer(ety) {
-                        mir_parts.push(crate::mir::FormatPart::Int { value, ty: ety });
+                        mir_parts.push(crate::mir::FormatPart::Int {
+                            value,
+                            ty: ety,
+                            spec: *spec,
+                        });
                     } else if self.types.is_float(ety) {
                         // 浮点：`f32` 在 codegen 里先 fpext 成 f64（统一按 double 格式化）
                         mir_parts.push(crate::mir::FormatPart::Float { value, ty: ety });
@@ -13376,7 +13384,7 @@ fn dynamic_shapes(f: &HirFn, types: &TypeTable) -> HashMap<u32, Vec<DynShape>> {
             HirExprKind::Try { expr } => walk_expr(expr, cand, types, out),
             HirExprKind::Format { parts } => {
                 for p in parts {
-                    if let l_hir::HirFormatPart::Interp(x) = p {
+                    if let l_hir::HirFormatPart::Interp { expr: x, .. } = p {
                         walk_expr(x, cand, types, out);
                     }
                 }
@@ -13849,7 +13857,7 @@ impl<'a> FlagScan<'a> {
             HirExprKind::Format { parts } => {
                 for p in parts {
                     match p {
-                        l_hir::HirFormatPart::Interp(x) => self.scan_value(x, cf),
+                        l_hir::HirFormatPart::Interp { expr: x, .. } => self.scan_value(x, cf),
                         l_hir::HirFormatPart::Named(id) => self.note_use(*id, cf),
                         l_hir::HirFormatPart::Lit(_) => {}
                     }

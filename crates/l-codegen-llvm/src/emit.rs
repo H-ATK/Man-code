@@ -2541,6 +2541,58 @@ emit:
 ",
         );
     }
+    if need_fmt || need_print {
+        // 2027-01-01 GL-04f：`@{}` 整数进制说明符（`:x`/`:X`/`:b`）的 String sink helper。
+        // 按类型位宽取无符号位模式（负数为其补码），不输出负号；v=0 输出 `0`。
+        out.push_str(
+            r#"
+define void @__man_string_push_radix(ptr %s, i64 %v, i64 %bits, i64 %base, i64 %upper) {
+entry:
+  %bm = sub i64 %bits, 1
+  %sh = shl i64 1, %bm
+  %sh2 = shl i64 %sh, 1
+  %mask = sub i64 %sh2, 1
+  %val0 = and i64 %v, %mask
+  %valp = alloca i64, align 8
+  store i64 %val0, ptr %valp
+  %upzero = icmp eq i64 %upper, 0
+  %isupper = xor i1 %upzero, true
+  %buf = alloca [64 x i8], align 1
+  %posp = alloca i64, align 8
+  store i64 64, ptr %posp
+  br label %loop
+loop:
+  %p0 = load i64, ptr %posp
+  %p = sub i64 %p0, 1
+  store i64 %p, ptr %posp
+  %val = load i64, ptr %valp
+  %digit = urem i64 %val, %base
+  %q = udiv i64 %val, %base
+  %isbig = icmp uge i64 %digit, 10
+  %d10 = add i64 %digit, 48
+  %dA = add i64 %digit, 55
+  %da = add i64 %digit, 87
+  %upperd = select i1 %isupper, i64 %dA, i64 %da
+  %ch64 = select i1 %isbig, i64 %upperd, i64 %d10
+  %ch = trunc i64 %ch64 to i8
+  %bp = getelementptr [64 x i8], ptr %buf, i64 0, i64 %p
+  store i8 %ch, ptr %bp
+  %done = icmp eq i64 %q, 0
+  br i1 %done, label %emit, label %cont
+cont:
+  store i64 %q, ptr %valp
+  br label %loop
+emit:
+  %p3 = load i64, ptr %posp
+  %len = sub i64 64, %p3
+  %dp = getelementptr [64 x i8], ptr %buf, i64 0, i64 %p3
+  call void @__man_string_push_str(ptr %s, ptr %dp, i64 %len)
+  ret void
+}
+
+"#,
+        );
+    }
     if need_into || need_float {
         // 共享核心（String 浮点与 format_into 都用）：
         // 字节拷贝 + 无符号十进制数字 + 浮点缓冲区（不依赖 CRT，freestanding 同路径）。
@@ -2838,6 +2890,55 @@ entry:
   %b = alloca [40 x i8], align 1
   %len = call i64 @__man_fmt_f64_buf(ptr %b, double %v)
   %end = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %pos, ptr %b, i64 %len)
+  ret i64 %end
+}
+
+"#,
+        );
+        // 2027-01-01 GL-04f：`@{}` 整数进制说明符的缓冲 sink helper（format_into / kprint 共用 `__man_fmt_copy`）。
+        out.push_str(
+            r#"
+define internal i64 @__man_fmt_radix(ptr %dst, i64 %cap, i64 %pos, i64 %v, i64 %bits, i64 %base, i64 %upper) {
+entry:
+  %bm = sub i64 %bits, 1
+  %sh = shl i64 1, %bm
+  %sh2 = shl i64 %sh, 1
+  %mask = sub i64 %sh2, 1
+  %val0 = and i64 %v, %mask
+  %valp = alloca i64, align 8
+  store i64 %val0, ptr %valp
+  %upzero = icmp eq i64 %upper, 0
+  %isupper = xor i1 %upzero, true
+  %buf = alloca [64 x i8], align 1
+  %posp = alloca i64, align 8
+  store i64 64, ptr %posp
+  br label %loop
+loop:
+  %p0 = load i64, ptr %posp
+  %p = sub i64 %p0, 1
+  store i64 %p, ptr %posp
+  %val = load i64, ptr %valp
+  %digit = urem i64 %val, %base
+  %q = udiv i64 %val, %base
+  %isbig = icmp uge i64 %digit, 10
+  %d10 = add i64 %digit, 48
+  %dA = add i64 %digit, 55
+  %da = add i64 %digit, 87
+  %upperd = select i1 %isupper, i64 %dA, i64 %da
+  %ch64 = select i1 %isbig, i64 %upperd, i64 %d10
+  %ch = trunc i64 %ch64 to i8
+  %bp = getelementptr [64 x i8], ptr %buf, i64 0, i64 %p
+  store i8 %ch, ptr %bp
+  %done = icmp eq i64 %q, 0
+  br i1 %done, label %emit, label %cont
+cont:
+  store i64 %q, ptr %valp
+  br label %loop
+emit:
+  %p3 = load i64, ptr %posp
+  %len = sub i64 64, %p3
+  %sp = getelementptr [64 x i8], ptr %buf, i64 0, i64 %p3
+  %end = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %pos, ptr %sp, i64 %len)
   ret i64 %end
 }
 
@@ -7702,7 +7803,7 @@ fn emit_format_buffer(ctx: &mut FnCtx, parts: &[l_mir::FormatPart]) -> String {
                     "  call void @__man_string_push_str(ptr {sp}, ptr {gp}, i64 {len})\n"
                 ));
             }
-            l_mir::FormatPart::Int { value, ty } => {
+            l_mir::FormatPart::Int { value, ty, spec } => {
                 let (v, vt) = emit_operand(ctx, value);
                 let unsigned = matches!(ctx.types.data(*ty), TyData::Int { signed: false, .. });
                 let v64 = if vt == "i64" {
@@ -7714,13 +7815,29 @@ fn emit_format_buffer(ctx: &mut FnCtx, parts: &[l_mir::FormatPart]) -> String {
                         .push_str(&format!("  {t} = {ext} {vt} {v} to i64\n"));
                     t
                 };
-                let helper = if unsigned {
-                    "__man_string_push_u64"
+                if *spec == l_frontend::ast::FormatSpec::Dec {
+                    let helper = if unsigned {
+                        "__man_string_push_u64"
+                    } else {
+                        "__man_string_push_i64"
+                    };
+                    ctx.out
+                        .push_str(&format!("  call void @{helper}(ptr {sp}, i64 {v64})\n"));
                 } else {
-                    "__man_string_push_i64"
-                };
-                ctx.out
-                    .push_str(&format!("  call void @{helper}(ptr {sp}, i64 {v64})\n"));
+                    let bits = match ctx.types.data(*ty) {
+                        TyData::Int { bits, .. } => *bits as u64,
+                        _ => 64,
+                    };
+                    let (base, upper): (u64, u64) = match spec {
+                        l_frontend::ast::FormatSpec::HexLower => (16, 0),
+                        l_frontend::ast::FormatSpec::HexUpper => (16, 1),
+                        l_frontend::ast::FormatSpec::Bin => (2, 0),
+                        l_frontend::ast::FormatSpec::Dec => unreachable!(),
+                    };
+                    ctx.out.push_str(&format!(
+                        "  call void @__man_string_push_radix(ptr {sp}, i64 {v64}, i64 {bits}, i64 {base}, i64 {upper})\n"
+                    ));
+                }
             }
             l_mir::FormatPart::Float { value, .. } => {
                 let (v, vt) = emit_operand(ctx, value);
@@ -9703,7 +9820,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             "  call void @__man_kprint_bytes(ptr {p}, i64 {l})\n"
                         ));
                     }
-                    l_mir::FormatPart::Int { value, ty } => {
+                    l_mir::FormatPart::Int { value, ty, spec } => {
                         let (v, vt) = emit_operand(ctx, value);
                         let unsigned =
                             matches!(ctx.types.data(*ty), TyData::Int { signed: false, .. });
@@ -9716,15 +9833,31 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 .push_str(&format!("  {w} = {ext} {vt} {v} to i64\n"));
                             w
                         };
-                        let helper = if unsigned {
-                            "__man_fmt_u64"
-                        } else {
-                            "__man_fmt_i64"
-                        };
                         let end = ctx.tmp();
-                        ctx.out.push_str(&format!(
-                            "  {end} = call i64 @{helper}(ptr {buf}, i64 64, i64 0, i64 {v64})\n"
-                        ));
+                        if *spec == l_frontend::ast::FormatSpec::Dec {
+                            let helper = if unsigned {
+                                "__man_fmt_u64"
+                            } else {
+                                "__man_fmt_i64"
+                            };
+                            ctx.out.push_str(&format!(
+                                "  {end} = call i64 @{helper}(ptr {buf}, i64 64, i64 0, i64 {v64})\n"
+                            ));
+                        } else {
+                            let bits = match ctx.types.data(*ty) {
+                                TyData::Int { bits, .. } => *bits as u64,
+                                _ => 64,
+                            };
+                            let (base, upper): (u64, u64) = match spec {
+                                l_frontend::ast::FormatSpec::HexLower => (16, 0),
+                                l_frontend::ast::FormatSpec::HexUpper => (16, 1),
+                                l_frontend::ast::FormatSpec::Bin => (2, 0),
+                                l_frontend::ast::FormatSpec::Dec => unreachable!(),
+                            };
+                            ctx.out.push_str(&format!(
+                                "  {end} = call i64 @__man_fmt_radix(ptr {buf}, i64 64, i64 0, i64 {v64}, i64 {bits}, i64 {base}, i64 {upper})\n"
+                            ));
+                        }
                         ctx.out.push_str(&format!(
                             "  call void @__man_kprint_bytes(ptr {buf}, i64 {end})\n"
                         ));
@@ -9778,7 +9911,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             "  {t} = call i64 @__man_fmt_copy(ptr {dp}, i64 {cap}, i64 {pos}, ptr {gp}, i64 {len})\n"
                         ));
                     }
-                    l_mir::FormatPart::Int { value, ty } => {
+                    l_mir::FormatPart::Int { value, ty, spec } => {
                         let (v, vt) = emit_operand(ctx, value);
                         let unsigned =
                             matches!(ctx.types.data(*ty), TyData::Int { signed: false, .. });
@@ -9791,14 +9924,30 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 .push_str(&format!("  {w} = {ext} {vt} {v} to i64\n"));
                             w
                         };
-                        let helper = if unsigned {
-                            "__man_fmt_u64"
+                        if *spec == l_frontend::ast::FormatSpec::Dec {
+                            let helper = if unsigned {
+                                "__man_fmt_u64"
+                            } else {
+                                "__man_fmt_i64"
+                            };
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i64 @{helper}(ptr {dp}, i64 {cap}, i64 {pos}, i64 {v64})\n"
+                            ));
                         } else {
-                            "__man_fmt_i64"
-                        };
-                        ctx.out.push_str(&format!(
-                            "  {t} = call i64 @{helper}(ptr {dp}, i64 {cap}, i64 {pos}, i64 {v64})\n"
-                        ));
+                            let bits = match ctx.types.data(*ty) {
+                                TyData::Int { bits, .. } => *bits as u64,
+                                _ => 64,
+                            };
+                            let (base, upper): (u64, u64) = match spec {
+                                l_frontend::ast::FormatSpec::HexLower => (16, 0),
+                                l_frontend::ast::FormatSpec::HexUpper => (16, 1),
+                                l_frontend::ast::FormatSpec::Bin => (2, 0),
+                                l_frontend::ast::FormatSpec::Dec => unreachable!(),
+                            };
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i64 @__man_fmt_radix(ptr {dp}, i64 {cap}, i64 {pos}, i64 {v64}, i64 {bits}, i64 {base}, i64 {upper})\n"
+                            ));
+                        }
                     }
                     l_mir::FormatPart::Bool(value) => {
                         let (v, vt) = emit_operand(ctx, value);

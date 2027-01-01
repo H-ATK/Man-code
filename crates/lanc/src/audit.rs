@@ -231,7 +231,7 @@ fn walk_expr(e: &HirExpr, c: &mut Counts) {
         }
         HirExprKind::Format { parts } => {
             for p in parts {
-                if let HirFormatPart::Interp(e) = p {
+                if let HirFormatPart::Interp { expr: e, .. } = p {
                     walk_expr(e, c);
                 }
             }

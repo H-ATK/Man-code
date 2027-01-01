@@ -42,6 +42,51 @@ pub fn parse_expr_only(src: &str) -> Option<Expr> {
     }
 }
 
+/// 2027-01-01 GL-04f：拆分 `@{expr:spec}` 的表达式与格式说明符。
+/// 只认**顶层**（不在 `()`/`[]`/`{}` 内、不在字符串/字符字面量内、不是 `::` 路径）的最后一个 `:`；
+/// 返回 `(expr_src, Option<spec_src>)`（无顶层 `:` → 整个是表达式，无说明符）。
+fn split_interp_spec(inner: &str) -> (String, Option<String>) {
+    let chars: Vec<(usize, char)> = inner.char_indices().collect();
+    let mut depth = 0i32;
+    let mut quote: Option<char> = None;
+    let mut esc = false;
+    let mut last_colon: Option<usize> = None;
+    let mut i = 0usize;
+    while i < chars.len() {
+        let (byte_idx, c) = chars[i];
+        if let Some(q) = quote {
+            if esc {
+                esc = false;
+            } else if c == '\\' {
+                esc = true;
+            } else if c == q {
+                quote = None;
+            }
+            i += 1;
+            continue;
+        }
+        match c {
+            '"' | '\'' => quote = Some(c),
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            ':' if depth == 0 => {
+                if i + 1 < chars.len() && chars[i + 1].1 == ':' {
+                    i += 2;
+                    continue;
+                }
+                last_colon = Some(byte_idx);
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    if let Some(pos) = last_colon {
+        (inner[..pos].to_string(), Some(inner[pos + 1..].to_string()))
+    } else {
+        (inner.to_string(), None)
+    }
+}
+
 pub fn parse(src: &str) -> ParseResult {
     parse_with_file(src, 0)
 }
@@ -2408,12 +2453,35 @@ impl Parser {
                     inner.push(bytes[j]);
                     j += 1;
                 }
-                match parse_expr_only(&inner) {
-                    Some(e) => parts.push(FormatPart::Interp(Box::new(e))),
+                // 2027-01-01 GL-04f：`@{expr:spec}`——顶层（非 `::`、非字符串内）最后一个 `:` 后为说明符。
+                let (expr_src, spec_src) = split_interp_spec(&inner);
+                let mut spec = crate::ast::FormatSpec::Dec;
+                if let Some(sp) = spec_src.as_deref() {
+                    spec = match sp {
+                        "x" => crate::ast::FormatSpec::HexLower,
+                        "X" => crate::ast::FormatSpec::HexUpper,
+                        "b" => crate::ast::FormatSpec::Bin,
+                        other => {
+                            self.diags.push(Diagnostic::error(
+                                codes::FORMAT_MISUSE,
+                                span,
+                                format!(
+                                    "未知格式说明符 `:{other}`（v1 支持 `:x`/`:X`/`:b`，仅整数）"
+                                ),
+                            ));
+                            crate::ast::FormatSpec::Dec
+                        }
+                    };
+                }
+                match parse_expr_only(&expr_src) {
+                    Some(e) => parts.push(FormatPart::Interp {
+                        expr: Box::new(e),
+                        spec,
+                    }),
                     None => self.diags.push(Diagnostic::error(
                         codes::EXPECTED_EXPR,
                         span,
-                        format!("`@{{...}}` 里的表达式无法解析：`{inner}`"),
+                        format!("`@{{...}}` 里的表达式无法解析：`{expr_src}`"),
                     )),
                 }
                 i = j + 1;

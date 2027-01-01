@@ -3855,11 +3855,14 @@ impl Resolver<'_> {
                             Some(id) => {
                                 // `@x` 也算读取 x（否则会误报 W-UNUSED-VARIABLE）
                                 self.read_locals.insert(id);
-                                out.push(HirFormatPart::Interp(HirExpr {
-                                    kind: HirExprKind::Local(id),
-                                    ty: None,
-                                    span: *span,
-                                }));
+                                out.push(HirFormatPart::Interp {
+                                    expr: HirExpr {
+                                        kind: HirExprKind::Local(id),
+                                        ty: None,
+                                        span: *span,
+                                    },
+                                    spec: ast::FormatSpec::Dec,
+                                });
                             }
                             None => self.diags.push(
                                 Diagnostic::error(
@@ -3870,8 +3873,11 @@ impl Resolver<'_> {
                                 .with_help("`@name` 只接受局部变量/参数；字段用 `@{...}`"),
                             ),
                         },
-                        ast::FormatPart::Interp(inner) => {
-                            out.push(HirFormatPart::Interp(self.resolve_expr(inner)));
+                        ast::FormatPart::Interp { expr, spec } => {
+                            out.push(HirFormatPart::Interp {
+                                expr: self.resolve_expr(expr),
+                                spec: *spec,
+                            });
                         }
                     }
                 }

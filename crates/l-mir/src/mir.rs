@@ -292,8 +292,13 @@ pub enum StrPredOp {
 pub enum FormatPart {
     /// 字面量：索引进 `Mir::strings`
     Lit { index: u32 },
-    /// 整数（按符号扩展/零扩展成 i64 后转十进制）
-    Int { value: Operand, ty: TyId },
+    /// 整数（按符号扩展/零扩展成 i64 后格式化；`spec` 为 GL-04f 格式说明符：
+    /// `Dec` 十进制（带负号）、`HexLower`/`HexUpper`/`Bin` 按类型位宽输出无符号位模式（负数补码））
+    Int {
+        value: Operand,
+        ty: TyId,
+        spec: l_frontend::ast::FormatSpec,
+    },
     /// 浮点（`f32` 先 `fpext` 成 `f64`）：十进制，最多 6 位小数、去尾零；
     /// `|x| >= 2^64` 用指数形式（`1e20`）；`NaN` / `inf` / `-inf` 有固定拼写。
     Float { value: Operand, ty: TyId },

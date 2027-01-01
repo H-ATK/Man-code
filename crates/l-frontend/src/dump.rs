@@ -467,9 +467,15 @@ pub fn expr(e: &Expr) -> String {
                         out.push('@');
                         out.push_str(n);
                     }
-                    FormatPart::Interp(e) => {
+                    FormatPart::Interp { expr, spec } => {
                         out.push_str("@{");
-                        out.push_str(&self::expr(e));
+                        out.push_str(&self::expr(expr));
+                        match spec {
+                            crate::ast::FormatSpec::Dec => {}
+                            crate::ast::FormatSpec::HexLower => out.push_str(":x"),
+                            crate::ast::FormatSpec::HexUpper => out.push_str(":X"),
+                            crate::ast::FormatSpec::Bin => out.push_str(":b"),
+                        }
                         out.push('}');
                     }
                 }

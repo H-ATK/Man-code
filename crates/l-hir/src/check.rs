@@ -1233,7 +1233,7 @@ impl Checker<'_> {
             // `Format`：编译期格式描述，没有布局
             HirExprKind::Format { parts } => {
                 for p in parts.iter_mut() {
-                    if let HirFormatPart::Interp(e) = p {
+                    if let HirFormatPart::Interp { expr: e, spec } = p {
                         if let Some(t) = self.infer(e, None) {
                             // 第 247 轮：`&str`/`&mut str`（运行时胖指针）也可插值——lower 走
                             // `FormatPart::Str`（`__man_string_push_str`/kprint 读 ptr+len）。
@@ -1257,6 +1257,21 @@ impl Checker<'_> {
                                     )
                                     .with_help(
                                         "其他类型先转成字符串，或改用别的方式（`String` 先转 `&str`）",
+                                    ),
+                                );
+                            }
+                            // 2027-01-01 GL-04f：`@{}` 格式说明符（v1 仅整数 `:x`/`:X`/`:b`）。
+                            if *spec != l_frontend::ast::FormatSpec::Dec
+                                && !self.types.is_integer(t)
+                            {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::FORMAT_TYPE,
+                                        e.span,
+                                        "`@{...}` 的格式说明符 `:x`/`:X`/`:b` 只能用于整数",
+                                    )
+                                    .with_help(
+                                        "浮点/`bool`/`str`/`&str` 不支持进制说明符；去掉 `:...` 或先转成整数",
                                     ),
                                 );
                             }

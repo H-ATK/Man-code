@@ -144,7 +144,11 @@ pub enum HirFormatPart {
     Lit(String),
     /// `@name`：解析成局部
     Named(LocalId),
-    Interp(HirExpr),
+    /// `@{expr}` / `@{expr:spec}`（2027-01-01 GL-04f：`spec` 为 `Dec`/`HexLower`/`HexUpper`/`Bin`）
+    Interp {
+        expr: HirExpr,
+        spec: l_frontend::ast::FormatSpec,
+    },
 }
 
 /// D67 S3：闭包捕获项——body 里的捕获局部 ← 闭包值的 env 字段 `index`。
