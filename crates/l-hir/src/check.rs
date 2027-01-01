@@ -1237,7 +1237,7 @@ impl Checker<'_> {
                         if let Some(t) = self.infer(e, None) {
                             // 第 247 轮：`&str`/`&mut str`（运行时胖指针）也可插值——lower 走
                             // `FormatPart::Str`（`__man_string_push_str`/kprint 读 ptr+len）。
-                            // 2027-01-01 GL-04f：`String` 值也可直接插值（不消费，读 ptr/len）；`char` 插值 UTF-8 编码输出；`&String`/`&[T]`/结构体等仍拒绝。
+                            // 2027-01-01 GL-04f：`String` 值也可直接插值（不消费，读 ptr/len）；`char` 插值 UTF-8 编码输出；裸指针输出 `0x` 十六进制；`&String`/`&[T]`/结构体等仍拒绝。
                             let str_ref = matches!(
                                 self.types.data(t),
                                 TyData::Ref { inner, .. }
@@ -1249,6 +1249,7 @@ impl Checker<'_> {
                                     self.types.data(t),
                                     TyData::Bool | TyData::Str | TyData::String | TyData::Char
                                 )
+                                || matches!(self.types.data(t), TyData::Ptr { .. })
                                 || str_ref;
                             if !ok {
                                 let span = e.span;
@@ -1256,7 +1257,7 @@ impl Checker<'_> {
                                     Diagnostic::error(
                                         codes::FORMAT_TYPE,
                                         span,
-                                        "`@{...}` 里只能是整数 / 浮点 / `str` / `&str` / `String` / `bool` / `char`",
+                                        "`@{...}` 里只能是整数 / 浮点 / `str` / `&str` / `String` / `bool` / `char` / 裸指针",
                                     )
                                     .with_help(
                                         "其他类型先转成字符串，或改用别的方式（`&String` 先转 `&str`）",
@@ -1267,7 +1268,21 @@ impl Checker<'_> {
                             // 零填充/自定义填充；浮点 v1 支持宽度/对齐/零填充/居中/自定义填充
                             // 与精度 `.N`（不支持进制）；`bool`/`str`/`&str`/`String`/`char` v1 支持宽度/对齐/
                             // 居中/自定义填充（`str` 宽度按字节计），进制/精度/零填充显式报错不静默。
-                            if self.types.is_integer(t) {
+                            // 裸指针：只支持纯 `@p`/`@{p}`（`0x` + 小写十六进制），任何说明符显式拒绝。
+                            if matches!(self.types.data(t), TyData::Ptr { .. }) {
+                                if !spec.is_plain() {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::FORMAT_MISUSE,
+                                            e.span,
+                                            "裸指针插值只支持纯 `@p`/`@{p}`（输出 `0x` 小写十六进制）；不支持格式说明符",
+                                        )
+                                        .with_help(
+                                            "去掉 `:...`；需要宽度/进制/对齐时先把指针 `as u64` 再用整数说明符",
+                                        ),
+                                    );
+                                }
+                            } else if self.types.is_integer(t) {
                                 if spec.precision.is_some() {
                                     self.diags.push(
                                         Diagnostic::error(

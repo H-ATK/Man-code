@@ -8089,6 +8089,35 @@ impl<'a> FnBuilder<'a> {
                     } else if matches!(self.types.data(ety), l_types::TyData::Char) {
                         // 2027-01-01 GL-04f：`char` UTF-8 编码输出（宽度按 UTF-8 字节；同 &str 填充）。
                         mir_parts.push(crate::mir::FormatPart::Char { value, spec: *spec });
+                    } else if matches!(self.types.data(ety), l_types::TyData::Ptr { .. }) {
+                        // 2027-01-01 GL-04f（GAP-19 条件 1）：裸指针 → `0x` + 小写十六进制。
+                        // 复用整数格式化：先 ptrtoint 成 u64，再 `Lit("0x")` + `Int{radix: Hex}`；
+                        // HIR 已拒绝任何格式说明符，这里用 plain + Hex（宽度/对齐/零填充均无）。
+                        let u64_ty = self.u64_ty();
+                        let ptr_tmp = self.new_live_temp(u64_ty);
+                        self.emit(Statement::Assign {
+                            place: Place::local(ptr_tmp),
+                            value: Rvalue::Cast {
+                                operand: value,
+                                ty: u64_ty,
+                                from: ety,
+                            },
+                        });
+                        let index = match self.strings.iter().position(|s| s == "0x") {
+                            Some(i) => i as u32,
+                            None => {
+                                self.strings.push("0x".to_string());
+                                (self.strings.len() - 1) as u32
+                            }
+                        };
+                        mir_parts.push(crate::mir::FormatPart::Lit { index });
+                        let mut hex = l_frontend::ast::FormatSpec::plain();
+                        hex.radix = l_frontend::ast::FormatRadix::HexLower;
+                        mir_parts.push(crate::mir::FormatPart::Int {
+                            value: Operand::Copy(Place::local(ptr_tmp)),
+                            ty: u64_ty,
+                            spec: hex,
+                        });
                     } else {
                         mir_parts.push(crate::mir::FormatPart::Str { value, spec: *spec });
                     }

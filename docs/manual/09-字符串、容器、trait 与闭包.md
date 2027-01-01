@@ -34,7 +34,7 @@ fn main() i64 {
 **预期输出**：`t=hello n=11 eq=true contains=true formatted_len=34`（与 `examples/09-string-format.man` 的 `examples.json` 期望一致；`format` 返回 `String`，插值 `&str`/整数/`bool` 可用；该示例文件头注释旧写 `20` 已改）。
 
 - `format("...@x...")` 返回 `String`（显式分配）；`format_into(buf, "...@x...")` 写入缓冲（无堆，适合 `#[no_alloc]`/ISR 周边；`buf` 类型/签名以 03 §5/源码为准）；`print`/`kprint` 接受 `Format`；**格式串必须含 `@`**（否则 `E-FORMAT-MISUSE`）；`@` 只能在字符串里；`@{}` 里不能放赋值/语句/尾随 token（教程 §3.2.1）。
-- 插值类型：整数/浮点/`bool`/`str`/`&str`/`&mut str`/`String`/`char`（变量/切片/表达式；`String` 值直接插值、不消费；`char` UTF-8 输出）；`&String`、`&[T]`、`&&str` 拒绝（`E-FORMAT-TYPE`）。
+- 插值类型：整数/浮点/`bool`/`str`/`&str`/`&mut str`/`String`/`char`/裸指针（变量/切片/表达式；`String` 值直接插值、不消费；`char` UTF-8 输出；裸指针 `0x` 小写十六进制、纯 `@p`）；`&String`、`&[T]`、`&&str`、其他安全引用 `&T`/`&mut T` 拒绝（`E-FORMAT-TYPE`）。
 - **整数格式说明符（2027-01-01）**：进制 `@{expr:x}`/`:X`/`:b`（按类型位宽位模式，负数补码）；宽度/对齐/零填充/居中/自定义填充 `@{expr:8}` 右对齐空格填充、`@{expr:<8}` 左对齐、`@{expr:^8}` 居中、`@{expr:08}` 零填充（仅右对齐，十进制负数符号在零前）、`@{expr:*<8}`/`@{expr:_>6}`/`@{expr:0>5}` 自定义单 ASCII 填充字符（`*^8` 居中；填充 `'0'` 非符号感知，区别于 `:05`；自定义填充不能与零填充同时使用），可与进制组合 `@{expr:8x}`/`@{expr:<8x}`/`@{expr:08x}`/`@{expr:*<8x}`（宽度 1..=64）；`v=0` → `0`；`print`/`kprint`/`format_into`/`format` 四入口一致；浮点格式说明符 `@{expr:8.2}` 右对齐空格填充、`@{expr:<8.2}` 左对齐、`@{expr:^8.2}` 居中、`@{expr:*<8.2}` 自定义填充、`@{expr:08.2}` 零填充（符号感知，`-3.14159` → `-0003.14`；`inf`/`NaN` 回退空格并整串前置空格）、`@{expr:.N}` 精度（N 0..=9；固定 N 位小数、half-up 舍入、保留尾随零；`NaN`/`inf`/`-inf` 拼写不变；`|x| >= 2^64` 指数形式尾数同精度）；浮点不支持进制（→ `E-FORMAT-TYPE`）；整数用 `.N` → `E-FORMAT-MISUSE`；`bool`/`str`/`&str` 宽度/对齐/居中/自定义填充（`str` 宽度按 UTF-8 字节计；零填充/精度/进制不支持）；`Display` 未做。
 
 **格式说明符 / `String` / `char` 插值示例（2027-01-01）**
