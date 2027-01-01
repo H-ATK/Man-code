@@ -5,14 +5,14 @@
 
 ## 队列
 
-- **ISS-20270101-01**｜2027-01-01 / 来源：b29 GL-04b S1 相关回归（`cargo test -p l-frontend`）｜严重度 P1（既有契约测试与 D508 瘦身后文档漂移）｜状态 OPEN（交 fixer）
+- **ISS-20270101-01**｜2027-01-01 / 来源：b29 GL-04b S1 相关回归（`cargo test -p l-frontend`）｜严重度 P1（既有契约测试与 D508 瘦身后文档漂移）｜状态 **FIXED-待复核**（fixer；待 Lead 验收）
   - 现象：`cargo test -p l-frontend --test grammar_contract` 的 `grammar_doc_copy_is_in_sync_with_machine_readable_copy` 失败：`05 文档缺少 BEGIN 标记：(* === BEGIN man-grammar.ebnf === *)`（其余 4 项通过）。
   - 复现：`cargo test -p l-frontend --test grammar_contract grammar_doc_copy_is_in_sync_with_machine_readable_copy`。
   - 期望：05 正文仍含 BEGIN/END 机器可读 EBNF 块且与 `docs/spec/man-grammar.ebnf` 逐字一致；或契约测试改为读取 D508 归档副本/新位置（契约与瘦身口径二选一并同步）。
   - 实际：D508 瘦身（`5aaf57830`，12:26）把 05 §4.1.1 移入 `docs/l9.5/archive/token-slim-2027-01-01/`（`设计文档/05-语法完整文法.md:870` 注明“权威 EBNF 见 §4.1 与 docs/spec/man-grammar.ebnf”），契约测试仍强制 05 正文含 BEGIN/END 标记。
   - 疑似文件/行：`crates/l-frontend/tests/grammar_contract.rs:386-414`；`设计文档/05-语法完整文法.md:870`；`docs/spec/man-grammar.ebnf`。
   - 是否阻塞当前切片：**否**（与 GL-04b 泛型实现无关；S1 定向 `generics` 3/3 通过）。
-  - fixer 修复 commit/验证：待定。
+  - fixer 修复 commit/验证：`add72c11`。修法（最小、不弱化契约）：不恢复 05 正文块（避免与 D508 瘦身口径冲突/重新膨胀）；契约测试改为「05 正文若含 BEGIN/END 则直接校验正文；否则强制 05 正文保留 D508 归档指针（`docs/l9.5/archive/token-slim-2027-01-01/05-语法完整文法.md`），读取归档副本的 §4.1.1 块并与 `docs/spec/man-grammar.ebnf` 逐字比对（`trim` 首尾空白，与原契约同）」。归档块实测与机器可读文件逐字一致（5937 字节）。验证：`cargo test -p l-frontend --test grammar_contract` → 5 passed / 0 failed；`cargo fmt -p l-frontend -- --check` → exit 0。未改 `crates/l-frontend/src/**`、05 正文、归档与 `docs/spec/man-grammar.ebnf`。剩余风险：无；归档指针脱链或回填块漂移均会被该测试捕获。
 
 - **ISS-20270101-02**｜2027-01-01 / 来源：std-host GL-08 新文件基础（G8-0 分片 1，非 bug）｜严重度 P2（非阻塞；需 compiler core / 根 Cargo 接入协调）｜状态 OPEN（待 Lead 排期/交 core writer）
   - 现象：独立运行时基础 `std/`（`man-core`/`man-alloc`/`man-std`，26 tests）可独立构建测试，但尚未被 `lanc` 与根工作区消费：无 Man 可见 `std` 模块（`use std`、`::` 限定路径、`std` 包声明/解析未实现）；`PlatformSpec`/`E-PLATFORM-*` 未进 compiler `codes::ALL`；`String`/`Vec`/`alloc` 内建仍直连 `malloc`+`l.panic`，未接 `try_*`/`AllocError`/分配器抽象；`#[global_allocator]` 与 freestanding 分配器注入未实现；根 `Cargo.toml`/`Cargo.lock` 未包含 `std/`（本线未改，避免与 b29 WIP 抢写）。
