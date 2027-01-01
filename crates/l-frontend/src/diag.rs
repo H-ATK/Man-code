@@ -246,6 +246,8 @@ pub mod codes {
 
     /// GL-04b：单态化预算超限（每 crate 实例数/单泛型实例数/IR 体量；06 §3.4.3、D26）。
     pub const MONO_BUDGET: &str = "E-MONO-BUDGET";
+    /// GL-04b：类型实参不满足泛型约束（v1 内建 Copy/Send/Sync；06 §3.4.3/23 章）。
+    pub const TRAIT_BOUND: &str = "E-TRAIT-BOUND";
 
     /// 已实现的全部码（契约测试用）。
     pub const ALL: &[&str] = &[
@@ -304,6 +306,7 @@ pub mod codes {
         DOUBLE_DROP,
         MOVE_OUT_OF_REF,
         MONO_BUDGET,
+        TRAIT_BOUND,
         ATTR_UNKNOWN,
         ATTR_VALUE,
         UNSAFE_REQUIRED,

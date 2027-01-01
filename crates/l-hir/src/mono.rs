@@ -8,7 +8,8 @@
 //! v1 约束（S1 切片）：
 //! - 泛型函数（`fn f<T>(x: T) T`）+ 显式 turbofish 调用；去重、预算 `E-MONO-BUDGET`、mangling `l.<f>$<args>`。
 //! - 泛型 struct/enum/impl/trait 在 S2/S3/S4 切片实现；本切片遇到时给明确 `E-UNSUPPORTED`（struct/enum 留给 resolve 既有拒绝）。
-//! - 约束 `T: Copy/Send/Sync` 在 S5 切片实现；本切片遇到 `bounds` 非空给明确 `E-UNSUPPORTED`（不静默忽略）。
+//! - 约束 `T: Copy/Send/Sync`（S5）：内建谓词校验，不满足报 `E-TRAIT-BOUND`；未知约束 `E-UNSUPPORTED`。
+//! - 预算（S5）：实例数 4096 / 单泛型 256 / 估算 IR 体量 8MiB（`E-MONO-BUDGET`；环境变量可覆盖）。
 
 use std::collections::{HashMap, VecDeque};
 
@@ -164,6 +165,12 @@ fn subst_type(t: &Type, map: &HashMap<String, Type>) -> Type {
     }
 }
 
+#[derive(Clone)]
+struct InstType {
+    is_enum: bool,
+    fields: Vec<Type>,
+}
+
 struct Mono<'a> {
     generics: HashMap<String, &'a FnDecl>,
     generic_structs: HashMap<String, &'a StructDecl>,
@@ -177,6 +184,9 @@ struct Mono<'a> {
     ty_queue: VecDeque<(String, String, Vec<Type>, Span)>,
     enum_queue: VecDeque<(String, String, Vec<Type>, Span)>,
     generic_impls: Vec<&'a ImplDecl>,
+    inst_types: HashMap<String, InstType>,
+    all_structs: HashMap<String, &'a StructDecl>,
+    all_enums: HashMap<String, &'a ast::EnumDecl>,
     generated: Vec<Item>,
     generated_types: Vec<Item>,
     generated_impls: Vec<Item>,
@@ -186,24 +196,39 @@ struct Mono<'a> {
     max_per_generic: u32,
     budget_reported: bool,
     ctx_span: Span,
+    max_bytes: usize,
+    total_bytes: usize,
 }
 
 impl<'a> Mono<'a> {
-    fn new(program: &'a ast::Program, max_total: u32, max_per_generic: u32) -> Self {
+    fn new(
+        program: &'a ast::Program,
+        max_total: u32,
+        max_per_generic: u32,
+        max_bytes: usize,
+    ) -> Self {
         let mut generics = HashMap::new();
         let mut generic_structs = HashMap::new();
         let mut generic_enums = HashMap::new();
         let mut generic_impls = Vec::new();
+        let mut all_structs = HashMap::new();
+        let mut all_enums = HashMap::new();
         for item in &program.items {
             match item {
                 Item::Fn(f) if !f.type_params.is_empty() => {
                     generics.insert(f.name.clone(), f);
                 }
-                Item::Struct(s) if !s.type_params.is_empty() => {
-                    generic_structs.insert(s.name.clone(), s);
+                Item::Struct(s) => {
+                    if !s.type_params.is_empty() {
+                        generic_structs.insert(s.name.clone(), s);
+                    }
+                    all_structs.insert(s.name.clone(), s);
                 }
-                Item::Enum(e) if !e.type_params.is_empty() => {
-                    generic_enums.insert(e.name.clone(), e);
+                Item::Enum(e) => {
+                    if !e.type_params.is_empty() {
+                        generic_enums.insert(e.name.clone(), e);
+                    }
+                    all_enums.insert(e.name.clone(), e);
                 }
                 Item::Impl(imp) if !imp.type_params.is_empty() => {
                     generic_impls.push(imp);
@@ -216,6 +241,9 @@ impl<'a> Mono<'a> {
             generic_structs,
             generic_enums,
             generic_impls,
+            inst_types: HashMap::new(),
+            all_structs,
+            all_enums,
             diags: Vec::new(),
             dedup: HashMap::new(),
             ty_dedup: HashMap::new(),
@@ -231,6 +259,8 @@ impl<'a> Mono<'a> {
             max_per_generic,
             budget_reported: false,
             ctx_span: Span::empty(0),
+            max_bytes,
+            total_bytes: 0,
         }
     }
 
@@ -260,18 +290,14 @@ impl<'a> Mono<'a> {
             );
             return None;
         }
-        if let Some(p) = tpl.type_params.iter().find(|p| !p.bounds.is_empty()) {
-            self.err(
-                codes::UNSUPPORTED,
-                span,
-                format!(
-                    "泛型约束 `{}: {}` 尚未实现（GL-04b S5 切片：Copy/Send/Sync 约束校验）",
-                    p.name,
-                    p.bounds.join(" + ")
-                ),
-                "先去掉约束（S5 前）；实现后不满足约束会报 E-TRAIT-BOUND",
-            );
-            return None;
+        if tpl.type_params.iter().any(|p| !p.bounds.is_empty()) {
+            let mut bmap: HashMap<String, Type> = HashMap::new();
+            for (p, a) in tpl.type_params.iter().zip(args.iter()) {
+                bmap.insert(p.name.clone(), a.clone());
+            }
+            if !self.check_bounds_map(base, &tpl.type_params, &bmap, span) {
+                return None;
+            }
         }
         let suffix = args.iter().map(mangle_type).collect::<Vec<_>>().join("$");
         let key = (base.to_string(), suffix.clone());
@@ -332,18 +358,14 @@ impl<'a> Mono<'a> {
             );
             return None;
         }
-        if let Some(p) = tparams.iter().find(|p| !p.bounds.is_empty()) {
-            self.err(
-                codes::UNSUPPORTED,
-                span,
-                format!(
-                    "泛型约束 `{}: {}` 尚未实现（GL-04b S5 切片：Copy/Send/Sync）",
-                    p.name,
-                    p.bounds.join(" + ")
-                ),
-                "S5 前先去掉约束；实现后不满足约束会报 E-TRAIT-BOUND",
-            );
-            return None;
+        if tparams.iter().any(|p| !p.bounds.is_empty()) {
+            let mut bmap: HashMap<String, Type> = HashMap::new();
+            for (p, a) in tparams.iter().zip(args.iter()) {
+                bmap.insert(p.name.clone(), a.clone());
+            }
+            if !self.check_bounds_map(base, &tparams, &bmap, span) {
+                return None;
+            }
         }
         let suffix = args.iter().map(mangle_type).collect::<Vec<_>>().join("$");
         let key = (base.to_string(), suffix.clone());
@@ -377,10 +399,44 @@ impl<'a> Mono<'a> {
         self.ty_dedup.insert(key, spec.clone());
         self.per_generic.insert(gkey, base_count + 1);
         self.total += 1;
+        // S5：立即记录实例的字段/载荷（供约束谓词 Copy/Send/Sync 判定，早于队列生成）
         if is_enum {
+            if let Some(e) = self.generic_enums.get(base).copied() {
+                let mut map: HashMap<String, Type> = HashMap::new();
+                for (p, a) in e.type_params.iter().zip(args.iter()) {
+                    map.insert(p.name.clone(), a.clone());
+                }
+                let mut fields = Vec::new();
+                for v in &e.variants {
+                    for f in &v.fields {
+                        fields.push(self.ty(f, &map));
+                    }
+                }
+                self.inst_types.insert(
+                    spec.clone(),
+                    InstType {
+                        is_enum: true,
+                        fields,
+                    },
+                );
+            }
             self.enum_queue
                 .push_back((base.to_string(), spec.clone(), args.to_vec(), span));
         } else {
+            if let Some(st) = self.generic_structs.get(base).copied() {
+                let mut map: HashMap<String, Type> = HashMap::new();
+                for (p, a) in st.type_params.iter().zip(args.iter()) {
+                    map.insert(p.name.clone(), a.clone());
+                }
+                let fields: Vec<Type> = st.fields.iter().map(|f| self.ty(&f.ty, &map)).collect();
+                self.inst_types.insert(
+                    spec.clone(),
+                    InstType {
+                        is_enum: false,
+                        fields,
+                    },
+                );
+            }
             self.ty_queue
                 .push_back((base.to_string(), spec.clone(), args.to_vec(), span));
         }
@@ -511,6 +567,240 @@ impl<'a> Mono<'a> {
             );
             Expr::Error(span)
         }
+    }
+
+    // ------------------------------------------------------------ S5 约束谓词（Copy/Send/Sync）
+    /// 预算 help：占用最多的泛型实例（最多 3 个）。
+    fn top_usage(&self) -> String {
+        let mut v: Vec<(&String, &u32)> = self.per_generic.iter().collect();
+        v.sort_by(|a, b| b.1.cmp(a.1));
+        v.iter()
+            .take(3)
+            .map(|(k, c)| format!("{k}×{c}"))
+            .collect::<Vec<_>>()
+            .join("、")
+    }
+
+    fn charge_bytes(&mut self, est: usize, span: Span) -> bool {
+        if self.total_bytes + est > self.max_bytes {
+            if !self.budget_reported {
+                self.budget_reported = true;
+                self.err(
+                    codes::MONO_BUDGET,
+                    span,
+                    format!(
+                        "单态化预算超限：估算 IR 体量 {} + {} > 上限 {} 字节（06 §3.4.3 / D26；当前占用最多：{}）",
+                        self.total_bytes,
+                        est,
+                        self.max_bytes,
+                        self.top_usage()
+                    ),
+                    &format!(
+                        "减少泛型组合/复用具体类型；可用环境变量 MAN_MONO_MAX_BYTES 调整（默认 8388608）"
+                    ),
+                );
+            }
+            return false;
+        }
+        self.total_bytes += est;
+        true
+    }
+
+    fn show_type(&self, t: &Type) -> String {
+        match t {
+            Type::Never => "!".to_string(),
+            Type::Scalar(s) => s.as_str().to_string(),
+            Type::Ref { mutable, inner } => {
+                format!(
+                    "&{}{}",
+                    if *mutable { "mut " } else { "" },
+                    self.show_type(inner)
+                )
+            }
+            Type::Ptr { mutable, inner } => {
+                format!(
+                    "*{}{}",
+                    if *mutable { "mut " } else { "const " },
+                    self.show_type(inner)
+                )
+            }
+            Type::Named(n) => n.clone(),
+            Type::Cap(inner) => format!("Cap<{}>", self.show_type(inner)),
+            Type::Array { elem, .. } => format!("[{}; _]", self.show_type(elem)),
+            Type::Slice { elem } => format!("[{}]", self.show_type(elem)),
+            Type::Atomic { bits } => format!("AtomicU{bits}"),
+            Type::Str => "str".to_string(),
+            Type::String => "String".to_string(),
+            Type::Fn { params, ret } => format!(
+                "fn({}) -> {}",
+                params
+                    .iter()
+                    .map(|p| self.show_type(p))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                self.show_type(ret)
+            ),
+            Type::Generic { name, args } => format!(
+                "{name}<{}>",
+                args.iter()
+                    .map(|a| self.show_type(a))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+            Type::Dyn { trait_name } => format!("dyn {trait_name}"),
+            Type::DynFn { .. } => "dyn Fn".to_string(),
+            Type::Tuple(items) => format!(
+                "({})",
+                items
+                    .iter()
+                    .map(|i| self.show_type(i))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+            Type::Error => "<error>".to_string(),
+        }
+    }
+
+    /// 与 l-types `is_copy` 对齐的 AST 级判定（用户 struct/enum 递归；未知/未支持 → fail-closed false）。
+    fn type_is_copy(&self, t: &Type) -> bool {
+        match t {
+            Type::Never | Type::Scalar(_) | Type::Str => true,
+            Type::Ref { .. } | Type::Ptr { .. } | Type::Slice { .. } | Type::Fn { .. } => true,
+            Type::DynFn { .. } | Type::Dyn { .. } => true,
+            Type::Tuple(items) => items.iter().all(|i| self.type_is_copy(i)),
+            Type::Array { elem, .. } => self.type_is_copy(elem),
+            Type::Cap(_) | Type::Atomic { .. } | Type::String => false,
+            Type::Generic { name, args } => match name.as_str() {
+                "Volatile" | "Mmio" => args.first().map(|a| self.type_is_copy(a)).unwrap_or(false),
+                "Result" | "Option" => false,
+                "Vec" | "Box" | "HashMap" | "Shared" | "SpinLock" | "Once" | "Cap" => false,
+                _ => false,
+            },
+            Type::Named(n) => {
+                if let Some(it) = self.inst_types.get(n) {
+                    return !it.is_enum && it.fields.iter().all(|f| self.type_is_copy(f));
+                }
+                if let Some(en) = self.all_enums.get(n) {
+                    let _ = en;
+                    return false; // 枚举整体非 Copy（l-types TyData::Enum => false）
+                }
+                if let Some(st) = self.all_structs.get(n) {
+                    return n != "CriticalSection"
+                        && st.fields.iter().all(|f| self.type_is_copy(&f.ty));
+                }
+                false
+            }
+            Type::Error => false,
+        }
+    }
+
+    /// 与 l-types `is_send`/`is_sync` 对齐的 AST 级判定（递归；未知/闭包/dyn → fail-closed false）。
+    fn type_is_send_sync(&self, t: &Type, want_send: bool) -> bool {
+        match t {
+            Type::Never | Type::Scalar(_) | Type::Str | Type::String | Type::Fn { .. } => true,
+            Type::Ptr { .. } | Type::Cap(_) => false,
+            Type::Dyn { .. } | Type::DynFn { .. } => false,
+            Type::Atomic { .. } => true,
+            Type::Ref { mutable, inner } => self.type_is_send_sync(inner, *mutable && want_send),
+            Type::Array { elem, .. } | Type::Slice { elem } => {
+                self.type_is_send_sync(elem, want_send)
+            }
+            Type::Tuple(items) => items.iter().all(|i| self.type_is_send_sync(i, want_send)),
+            Type::Generic { name, args } => match name.as_str() {
+                "Vec" | "Box" => args
+                    .first()
+                    .map(|a| self.type_is_send_sync(a, want_send))
+                    .unwrap_or(false),
+                "HashMap" => args.iter().all(|a| self.type_is_send_sync(a, want_send)),
+                "Shared" | "SpinLock" | "Once" => args
+                    .first()
+                    .map(|a| self.type_is_send_sync(a, true))
+                    .unwrap_or(false),
+                "Result" | "Option" => args.iter().all(|a| self.type_is_send_sync(a, want_send)),
+                "Mmio" => want_send,
+                "Volatile" => {
+                    want_send
+                        && args
+                            .first()
+                            .map(|a| self.type_is_send_sync(a, true))
+                            .unwrap_or(false)
+                }
+                _ => false,
+            },
+            Type::Named(n) => {
+                if let Some(it) = self.inst_types.get(n) {
+                    return it
+                        .fields
+                        .iter()
+                        .all(|f| self.type_is_send_sync(f, want_send));
+                }
+                if let Some(st) = self.all_structs.get(n) {
+                    return n != "CriticalSection"
+                        && st
+                            .fields
+                            .iter()
+                            .all(|f| self.type_is_send_sync(&f.ty, want_send));
+                }
+                if let Some(en) = self.all_enums.get(n) {
+                    return en.variants.iter().all(|v| {
+                        v.fields
+                            .iter()
+                            .all(|f| self.type_is_send_sync(f, want_send))
+                    });
+                }
+                false
+            }
+            Type::Error => false,
+        }
+    }
+
+    /// 校验类型参数约束（v1 仅内建 `Copy`/`Send`/`Sync`）；不满足 → `E-TRAIT-BOUND`；未知约束 → `E-UNSUPPORTED`。
+    fn check_bounds_map(
+        &mut self,
+        base: &str,
+        tparams: &[ast::TypeParam],
+        map: &HashMap<String, Type>,
+        span: Span,
+    ) -> bool {
+        for p in tparams {
+            let Some(arg) = map.get(&p.name).cloned() else {
+                continue;
+            };
+            for bound in &p.bounds {
+                let ok = match bound.as_str() {
+                    "Copy" => self.type_is_copy(&arg),
+                    "Send" => self.type_is_send_sync(&arg, true),
+                    "Sync" => self.type_is_send_sync(&arg, false),
+                    other => {
+                        self.err(
+                            codes::UNSUPPORTED,
+                            span,
+                            format!(
+                                "泛型约束 `{}: {}` 尚未支持（GL-04b S5 仅内建 Copy/Send/Sync；用户 trait bound 后续切片）",
+                                p.name, other
+                            ),
+                            "v1 可用约束：Copy、Send、Sync（可组合 `T: Copy + Send`）",
+                        );
+                        return false;
+                    }
+                };
+                if !ok {
+                    self.err(
+                        codes::TRAIT_BOUND,
+                        span,
+                        format!(
+                            "类型实参 `{}` 不满足约束 `{}: {}`（{base}）",
+                            self.show_type(&arg),
+                            p.name,
+                            bound
+                        ),
+                        "换一个满足约束的类型实参；Copy/Send/Sync 由类型自动判定（内建谓词）",
+                    );
+                    return false;
+                }
+            }
+        }
+        true
     }
 
     // ------------------------------------------------------------ rewrite（类型替换 + GenericPath 改写）
@@ -967,9 +1257,6 @@ impl<'a> Mono<'a> {
                 if !f.type_params.is_empty() {
                     return None;
                 }
-                if f.type_params.iter().any(|p| !p.bounds.is_empty()) {
-                    return None;
-                }
                 Some(Item::Fn(self.rewrite_fn(f, m, &f.name)))
             }
             Item::Const(c) => Some(Item::Const(ast::ConstDecl {
@@ -996,38 +1283,14 @@ impl<'a> Mono<'a> {
             }),
             Item::Struct(s) => {
                 if !s.type_params.is_empty() {
-                    // GL-04b S2：泛型 struct 模板不进入输出（按需实例化）；未实例化声明合法。
-                    if let Some(p) = s.type_params.iter().find(|p| !p.bounds.is_empty()) {
-                        self.err(
-                            codes::UNSUPPORTED,
-                            s.span,
-                            format!(
-                                "泛型约束 `{}: {}` 尚未实现（GL-04b S5 切片：Copy/Send/Sync）",
-                                p.name,
-                                p.bounds.join(" + ")
-                            ),
-                            "S5 前先去掉约束；实现后不满足约束会报 E-TRAIT-BOUND",
-                        );
-                    }
+                    // GL-04b S2/S5：泛型 struct 模板不进入输出（按需实例化）；约束在实例化时校验。
                     return None;
                 }
                 Some(Item::Struct(self.rewrite_struct(s, m)))
             }
             Item::Enum(e) => {
                 if !e.type_params.is_empty() {
-                    // GL-04b S4：泛型 enum 模板不进入输出（按需实例化）；未实例化声明合法。
-                    if let Some(p) = e.type_params.iter().find(|p| !p.bounds.is_empty()) {
-                        self.err(
-                            codes::UNSUPPORTED,
-                            e.span,
-                            format!(
-                                "泛型约束 `{}: {}` 尚未实现（GL-04b S5 切片：Copy/Send/Sync）",
-                                p.name,
-                                p.bounds.join(" + ")
-                            ),
-                            "S5 前先去掉约束；实现后不满足约束会报 E-TRAIT-BOUND",
-                        );
-                    }
+                    // GL-04b S4/S5：泛型 enum 模板不进入输出（按需实例化）；约束在实例化时校验。
                     return None;
                 }
                 Some(Item::Enum(self.rewrite_enum(e, m)))
@@ -1058,20 +1321,7 @@ impl<'a> Mono<'a> {
                     return Some(Item::Error);
                 }
                 if !imp.type_params.is_empty() {
-                    // GL-04b S3：泛型 impl 模板（按泛型类型实例化，见 instantiate_impls_for）
-                    if let Some(p) = imp.type_params.iter().find(|p| !p.bounds.is_empty()) {
-                        self.err(
-                            codes::UNSUPPORTED,
-                            imp.span,
-                            format!(
-                                "泛型约束 `{}: {}` 尚未实现（GL-04b S5 切片：Copy/Send/Sync）",
-                                p.name,
-                                p.bounds.join(" + ")
-                            ),
-                            "S5 前先去掉约束；实现后不满足约束会报 E-TRAIT-BOUND",
-                        );
-                        return Some(Item::Error);
-                    }
+                    // GL-04b S3/S5：泛型 impl 模板（按泛型类型实例化；约束在实例化时校验）
                     if !matches!(imp.self_ty, Type::Generic { .. }) {
                         self.err(
                             codes::UNSUPPORTED,
@@ -1120,6 +1370,12 @@ impl<'a> Mono<'a> {
                     map.insert(p.name.clone(), a.clone());
                 }
                 let nf = self.rewrite_fn(tpl, &map, &spec);
+                // S5：IR 体量预算（估算：Debug 文本长度 ×2 + 64；可用 MAN_MONO_MAX_BYTES 覆盖，默认 8MiB）
+                let est = format!("{nf:?}").len() * 2 + 64;
+                if !self.charge_bytes(est, _span) {
+                    progressed = true;
+                    continue;
+                }
                 self.generated.push(Item::Fn(nf));
                 progressed = true;
             }
@@ -1142,6 +1398,13 @@ impl<'a> Mono<'a> {
                         span: f.span,
                     })
                     .collect();
+                self.inst_types.insert(
+                    spec.clone(),
+                    InstType {
+                        is_enum: false,
+                        fields: fields.iter().map(|f| f.ty.clone()).collect(),
+                    },
+                );
                 self.generated_types.push(Item::Struct(StructDecl {
                     attrs: tpl.attrs.clone(),
                     name: spec.clone(),
@@ -1172,6 +1435,16 @@ impl<'a> Mono<'a> {
                         span: v.span,
                     })
                     .collect();
+                self.inst_types.insert(
+                    spec.clone(),
+                    InstType {
+                        is_enum: true,
+                        fields: variants
+                            .iter()
+                            .flat_map(|v| v.fields.iter().cloned())
+                            .collect(),
+                    },
+                );
                 self.generated_types.push(Item::Enum(ast::EnumDecl {
                     attrs: tpl.attrs.clone(),
                     name: spec.clone(),
@@ -1236,6 +1509,9 @@ impl<'a> Mono<'a> {
             let Some(map) = Self::match_impl_pattern(tpl, ty_args) else {
                 continue;
             };
+            if !self.check_bounds_map(ty_base, &tpl.type_params, &map, tpl.span) {
+                continue;
+            }
             let mut methods = Vec::new();
             for m in &tpl.methods {
                 let nf = self.rewrite_fn(m, &map, &m.name);
@@ -1257,7 +1533,8 @@ impl<'a> Mono<'a> {
 pub fn monomorphize(program: &ast::Program) -> MonoResult {
     let max_total = env_u32("MAN_MONO_MAX_INSTANCES", DEFAULT_MAX_INSTANCES);
     let max_per = env_u32("MAN_MONO_MAX_PER_FN", DEFAULT_MAX_PER_GENERIC);
-    let mut m = Mono::new(program, max_total, max_per);
+    let max_bytes = env_u32("MAN_MONO_MAX_BYTES", 8 * 1024 * 1024) as usize;
+    let mut m = Mono::new(program, max_total, max_per, max_bytes);
     let mut items: Vec<Item> = Vec::new();
     let empty: HashMap<String, Type> = HashMap::new();
     for item in &program.items {

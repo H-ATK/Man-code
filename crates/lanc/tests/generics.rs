@@ -207,18 +207,20 @@ fn generic_function_negative_diagnostics() {
     let (c, _, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
     assert_eq!(c, Some(1), "缺 turbofish 不应通过：{err}");
 
-    // 3) 约束：S5 前明确拒绝（不静默忽略）
+    // 3) 约束：S5 已实现 `T: Copy/Send/Sync` 内建谓词；不满足 → E-TRAIT-BOUND
     let text = prog(
         &[r#"fn dup<T: Copy>(x: T) T {
     return x
 }"#],
-        r#"    return dup::<i64>(1i64)"#,
+        r#"    let v: Vec<u8> = vec_new()
+    let w: Vec<u8> = dup::<Vec<u8>>(v)
+    return 0i64"#,
     );
     let src = source("neg", "generics_bound.man", &text);
     let (c, _, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
-    assert_eq!(c, Some(1), "S5 前约束应明确拒绝：{err}");
-    assert!(err.contains("E-UNSUPPORTED"), "应为 E-UNSUPPORTED：{err}");
-    assert!(err.contains("泛型约束"), "诊断应说明约束：{err}");
+    assert_eq!(c, Some(1), "Copy 约束不满足应拒绝：{err}");
+    assert!(err.contains("E-TRAIT-BOUND"), "应为 E-TRAIT-BOUND：{err}");
+    assert!(err.contains("不满足约束"), "诊断应说明约束：{err}");
 
     // 4) 泛型函数不能带 #[no_mangle]
     let text = prog(
@@ -335,18 +337,20 @@ fn generic_struct_negative_and_budget() {
     assert_eq!(c, Some(1), "超预算应失败：{err}");
     assert!(err.contains("E-MONO-BUDGET"), "应报 E-MONO-BUDGET：{err}");
 
-    // 约束：S5 前明确拒绝（不静默忽略）
+    // 约束：泛型 struct 带约束在实例化时校验；不满足 → E-TRAIT-BOUND
     let text3 = prog(
         &[r#"struct S<T: Copy> {
     x: T,
 }"#],
-        r#"    return 0i64"#,
+        r#"    let v: Vec<u8> = vec_new()
+    let s: S<Vec<u8>> = S::<Vec<u8>>(v)
+    return 0i64"#,
     );
     let src3 = source("structneg", "struct_bound.man", &text3);
     let (c, _, err) = run_env(&home, &[], &["--check", src3.to_str().expect("utf8")]);
-    assert_eq!(c, Some(1), "S5 前泛型 struct 约束应明确拒绝：{err}");
-    assert!(err.contains("E-UNSUPPORTED"), "应为 E-UNSUPPORTED：{err}");
-    assert!(err.contains("泛型约束"), "诊断应说明约束：{err}");
+    assert_eq!(c, Some(1), "struct 约束不满足应拒绝：{err}");
+    assert!(err.contains("E-TRAIT-BOUND"), "应为 E-TRAIT-BOUND：{err}");
+    assert!(err.contains("不满足约束"), "诊断应说明约束：{err}");
 }
 
 /// S3：泛型 impl（固有 `impl<T> Pair<T,T>` / 模式 `impl<T> Pair<T,i64>` / trait `impl<T> Bump for Wrap<T>`）、
@@ -545,4 +549,85 @@ impl<T> Maybe<T> {
     let nsrc2 = source("enum", "generic_enum_noturbo.man", &neg2);
     let (c, _, err) = run_env(&home, &[], &["--check", nsrc2.to_str().expect("utf8")]);
     assert_eq!(c, Some(1), "泛型 enum 变体缺 turbofish 不应通过：{err}");
+}
+
+/// S5：`T: Copy/Send/Sync` 内建约束（正例/负例）、未知约束 E-UNSUPPORTED、泛型 impl 约束、
+/// 8MiB 估算体量预算（MAN_MONO_MAX_BYTES）。
+#[test]
+fn generic_bounds_copy_send_sync_and_bytes_budget() {
+    prepare("bounds");
+    let home = target_home("bounds");
+
+    // 正例：Copy（i64 / 泛型 struct 实例）+ Send + Sync + 带约束的泛型 impl
+    let text = prog(
+        &[r#"struct Pair<T, U> {
+    a: T,
+    b: U,
+}
+fn dup<T: Copy>(x: T) T {
+    return x
+}
+fn need_send<T: Send>(x: T) i64 {
+    let _ = x
+    return 1i64
+}
+fn need_sync<T: Sync>(x: T) i64 {
+    let _ = x
+    return 2i64
+}
+impl<T: Copy> Pair<T, T> {
+    fn first(&self) T {
+        return self.a
+    }
+}"#],
+        r#"    let a: i64 = dup::<i64>(40i64)
+    let p: Pair<i64, i64> = Pair::<i64, i64>(1i64, 2i64)
+    if p.first() != 1i64 { return 11i64 }
+    let q: Pair<i64, i64> = dup::<Pair<i64, i64>>(p)
+    let s1: i64 = need_send::<i64>(1i64)
+    let s2: i64 = need_send::<Pair<i64, i64>>(q)
+    let y1: i64 = need_sync::<i64>(1i64)
+    if a + s1 + s2 + y1 != 44i64 { return 12i64 }
+    return 0i64"#,
+    );
+    let src = source("bounds", "bounds_pos.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(c, Some(0), "bounds 正例 --run 应 exit 0：{out}{err}");
+
+    // 负例：Send 不满足（裸指针 *mut i64 非 Send）→ E-TRAIT-BOUND
+    let neg = prog(
+        &[r#"fn need_send<T: Send>(x: T) i64 {
+    let _ = x
+    return 0i64
+}"#],
+        r#"    let mut z: i64 = 0i64
+    let p: *mut i64 = &mut z as *mut i64
+    return need_send::<*mut i64>(p)"#,
+    );
+    let nsrc = source("bounds", "bounds_send_neg.man", &neg);
+    let (c, _, err) = run_env(&home, &[], &["--check", nsrc.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "非 Send 类型应被拒：{err}");
+    assert!(err.contains("E-TRAIT-BOUND"), "应为 E-TRAIT-BOUND：{err}");
+    assert!(err.contains("T: Send"), "诊断应指出约束：{err}");
+
+    // 负例：未知约束（用户 trait bound 尚未支持）→ E-UNSUPPORTED（不静默）
+    let neg2 = prog(
+        &[r#"fn f<T: Display>(x: T) i64 {
+    let _ = x
+    return 0i64
+}"#],
+        r#"    return f::<i64>(1i64)"#,
+    );
+    let nsrc2 = source("bounds", "bounds_unknown.man", &neg2);
+    let (c, _, err) = run_env(&home, &[], &["--check", nsrc2.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "未知约束应明确拒绝：{err}");
+    assert!(err.contains("E-UNSUPPORTED"), "应为 E-UNSUPPORTED：{err}");
+    assert!(err.contains("尚未支持"), "诊断应说明约束暂不支持：{err}");
+
+    // 8MiB 估算体量预算：MAN_MONO_MAX_BYTES=1 → E-MONO-BUDGET
+    let (c, _, err) = run_env(&home, &[("MAN_MONO_MAX_BYTES", "1")], &["--check", sp]);
+    assert_eq!(c, Some(1), "IR 体量预算超限应失败：{err}");
+    assert!(err.contains("E-MONO-BUDGET"), "应报 E-MONO-BUDGET：{err}");
+    assert!(err.contains("IR 体量"), "诊断应说明体量预算：{err}");
 }

@@ -9,7 +9,7 @@
 > 本章是"单一源"的汇总索引：03 章定属性/关键字/内建名的**语义**，04/05 章定词法与文法，14 章定 CLI 细节；本章只做**全量清单 + 状态**，供实现者/评审/契约测试对表。
 > 数据来源（历史：2026-12-11 第 2 轮自动抽取；2026-12-14 按源码重新核对）：`crates/l-frontend/src/diag.rs` 的 `codes` 常量与 `codes::ALL`、各 crate 的 `codes::*` 使用点、`crates/lanc/src/*` 的 CLI 字面量、各章正文。
 >
-> **2026-12-22 复核**：源码 `codes::ALL` = **102 条**（`E-*` 99 + `W-*` 3；新批 R7 新增 `E-UNINIT-USE`；2027-01-01 GL-04b 新增 `E-MONO-BUDGET`（103 条）；此前新批 R4 新增 `E-MOVE-OUT-OF-REF`、`E-ASSERT-FAILED`）。§3.0 为全量清单（102 条）；§3.1–§3.8 的 **58 条旧表仅作历史详细说明**，不是当前总数；新增 39 条已由 §3.0 覆盖，逐条触发说明待补（见 §11）。
+> **2026-12-22 复核**：源码 `codes::ALL` = **102 条**（`E-*` 99 + `W-*` 3；新批 R7 新增 `E-UNINIT-USE`；2027-01-01 GL-04b 新增 `E-MONO-BUDGET`/`E-TRAIT-BOUND`（104 条）；此前新批 R4 新增 `E-MOVE-OUT-OF-REF`、`E-ASSERT-FAILED`）。§3.0 为全量清单（102 条）；§3.1–§3.8 的 **58 条旧表仅作历史详细说明**，不是当前总数；新增 39 条已由 §3.0 覆盖，逐条触发说明待补（见 §11）。
 
 ## 1. 范围与目标
 
@@ -37,15 +37,15 @@
 
 ### 2.2 `codes::ALL` 结构（契约测试口径）
 
-- `codes::ALL`：编译器诊断码总表（**103** 条：`E-*` 100 + `W-*` 3；旧表 58 条仅为历史详细说明，不再代表当前总数；2026-12-19 主线 R7 新增 `E-ASSERT-FAILED`）。
+- `codes::ALL`：编译器诊断码总表（**104** 条：`E-*` 101 + `W-*` 3；旧表 58 条仅为历史详细说明，不再代表当前总数；2026-12-19 主线 R7 新增 `E-ASSERT-FAILED`）。
 - 契约测试至少校验：格式（`E-<域>-<细节>`）、无重复、与文档清单一致、每个码至少 1 个正例/负例（🟡 当前未逐码强制）。
 - **诊断级别**：`E-*` = 错误（影响退出码）；`W-*` = 警告（单独通道，不影响退出码，见 08 章 `W-UNUSED-VARIABLE`）。
 
-## 3. 诊断码全表（源码 103 条；§3.0 全量清单；旧表 58 条仅作历史）
+## 3. 诊断码全表（源码 104 条；§3.0 全量清单；旧表 58 条仅作历史）
 
 > 列说明：**码**；**常量**（`codes::` 后的名字）；**发出文件数**（除 `diag.rs` 外使用 `codes::CONST` 或字符串字面量的文件数；0 = 已注册但从未发出，见 §4）；**触发**（一句话；以各章详细规则为准）；**主责章**。
 
-### 3.0 全量生成清单（103，源码 `codes::ALL`）
+### 3.0 全量生成清单（104，源码 `codes::ALL`）
 
 > 由 `scripts/gen-diag-list.ps1` 从 `crates/l-frontend/src/diag.rs` 生成；不要手改本表。
 > 旧表 58 条保留详细触发说明；本表只保证 **码/常量/数量** 与源码一致，新增 39 条（E-*，相对 58 条旧表）+ 3 个 `W-*` 的消息/触发待补。
@@ -143,18 +143,19 @@
 | 89 | `E-RESOLVE-USE` | `BAD_USE_PATH` |
 | 90 | `E-SHADOW-WITHOUT-OVERRIDE` | `SHADOW_WITHOUT_OVERRIDE` |
 | 91 | `E-STATIC-NOT-SYNC` | `STATIC_NOT_SYNC` |
-| 92 | `E-TRAIT-METHOD-MISSING` | `TRAIT_METHOD_MISSING` |
-| 93 | `E-TYPE-MISMATCH` | `TYPE_MISMATCH` |
-| 94 | `E-TYPE-UNKNOWN` | `UNKNOWN_TYPE` |
-| 95 | `E-UNINIT-USE` | `UNINIT_USE` |
-| 96 | `E-UNSAFE-REQUIRED` | `UNSAFE_REQUIRED` |
-| 97 | `E-UNSUPPORTED` | `UNSUPPORTED` |
-| 98 | `E-UNUSED-RESULT` | `UNUSED_RESULT` |
-| 99 | `E-USE-AFTER-MOVE` | `USE_AFTER_MOVE` |
-| 100 | `E-VARIANT-UNKNOWN` | `VARIANT_UNKNOWN` |
-| 101 | `W-DEPRECATED` | `DEPRECATED` |
-| 102 | `W-MUST-USE` | `MUST_USE` |
-| 103 | `W-UNUSED-VARIABLE` | `UNUSED_VARIABLE` |
+| 92 | `E-TRAIT-BOUND` | `TRAIT_BOUND` |
+| 93 | `E-TRAIT-METHOD-MISSING` | `TRAIT_METHOD_MISSING` |
+| 94 | `E-TYPE-MISMATCH` | `TYPE_MISMATCH` |
+| 95 | `E-TYPE-UNKNOWN` | `UNKNOWN_TYPE` |
+| 96 | `E-UNINIT-USE` | `UNINIT_USE` |
+| 97 | `E-UNSAFE-REQUIRED` | `UNSAFE_REQUIRED` |
+| 98 | `E-UNSUPPORTED` | `UNSUPPORTED` |
+| 99 | `E-UNUSED-RESULT` | `UNUSED_RESULT` |
+| 100 | `E-USE-AFTER-MOVE` | `USE_AFTER_MOVE` |
+| 101 | `E-VARIANT-UNKNOWN` | `VARIANT_UNKNOWN` |
+| 102 | `W-DEPRECATED` | `DEPRECATED` |
+| 103 | `W-MUST-USE` | `MUST_USE` |
+| 104 | `W-UNUSED-VARIABLE` | `UNUSED_VARIABLE` |
 
 ## 4. 未注册 / 未发出的码（缺口登记）
 
