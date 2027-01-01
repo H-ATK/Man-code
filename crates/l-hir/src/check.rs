@@ -1251,19 +1251,6 @@ impl Checker<'_> {
 
                     Callee::Struct(ty) => {
                         let ty = *ty;
-                        // OQ-U-05 S2 占位（S3/S4 删除）：位域结构体构造语义未实现 → 显式拒绝。
-                        if self.types.struct_has_bitfields(ty) {
-                            self.diags.push(
-                                Diagnostic::error(
-                                    codes::UNSUPPORTED,
-                                    expr.span,
-                                    "位域结构体的构造语义尚未实现（OQ-U-05 S3/S4 切片）",
-                                )
-                                .with_help(
-                                    "当前仅布局（`size_of`/`align_of`）可用；不静默按普通字段构造",
-                                ),
-                            );
-                        }
                         let fields: Option<Vec<(String, TyId)>> = match self.types.data(ty) {
                             TyData::Struct(id) => self.types.struct_def(*id).map(|def| {
                                 def.fields.iter().map(|f| (f.name.clone(), f.ty)).collect()
@@ -3697,6 +3684,21 @@ impl Checker<'_> {
                                     return None;
                                 }
                                 let inner = self.infer(&mut args[0], None)?;
+                                // OQ-U-05 v1 边界：`Volatile<T>`/`Mmio<T>` 的 T 含位域 → 显式拒绝
+                                // （在类型注解之外，`volatile_new(Reg(...))` 会在这里推断出包装类型）。
+                                if self.types.type_contains_bitfields(inner) {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::UNSUPPORTED,
+                                            expr.span,
+                                            format!(
+                                                "`{}<T>` 的 T 不能是含位域的类型：OQ-U-05 v1 不支持 volatile/MMIO 位域（RMW 会引入额外 volatile 读/写）",
+                                                if *mmio { "Mmio" } else { "Volatile" }
+                                            ),
+                                        )
+                                        .with_help("MMIO 寄存器请用整字读写（普通字段）；位域只用于普通结构体字段"),
+                                    );
+                                }
                                 Some(wrap(self.types, inner))
                             }
                             VolatileOp::Read => {
@@ -3720,7 +3722,20 @@ impl Checker<'_> {
                                 }
                                 let actual = self.infer(&mut args[0], None)?;
                                 match unwrap(self.types, actual) {
-                                    Some(inner) => Some(inner),
+                                    Some(inner) => {
+                                        // OQ-U-05 v1 边界：含位域的 T 不能经 volatile/MMIO 访问（含前向引用绕过注解检查）。
+                                        if self.types.type_contains_bitfields(inner) {
+                                            self.diags.push(
+                                                Diagnostic::error(
+                                                    codes::UNSUPPORTED,
+                                                    expr.span,
+                                                    "`Volatile<T>`/`Mmio<T>` 的 T 不能是含位域的类型：OQ-U-05 v1 不支持 volatile/MMIO 位域",
+                                                )
+                                                .with_help("MMIO 寄存器请用整字读写（普通字段）；位域只用于普通结构体字段"),
+                                            );
+                                        }
+                                        Some(inner)
+                                    }
                                     None => {
                                         self.diags.push(Diagnostic::error(
                                             codes::TYPE_MISMATCH,
@@ -3760,6 +3775,17 @@ impl Checker<'_> {
                                     ));
                                     return Some(unit_ty);
                                 };
+                                // OQ-U-05 v1 边界：含位域的 T 不能经 volatile/MMIO 整写（RMW 会引入额外 volatile 读写）。
+                                if self.types.type_contains_bitfields(inner) {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::UNSUPPORTED,
+                                            expr.span,
+                                            "`Volatile<T>`/`Mmio<T>` 的 T 不能是含位域的类型：OQ-U-05 v1 不支持 volatile/MMIO 位域",
+                                        )
+                                        .with_help("MMIO 寄存器请用整字读写（普通字段）；位域只用于普通结构体字段"),
+                                    );
+                                }
                                 if !matches!(self.place_mutability(&args[0]), PlaceMut::Yes) {
                                     self.diags.push(
                                         Diagnostic::error(
@@ -5564,6 +5590,28 @@ impl Checker<'_> {
                     }
                     // B5-R5（GAP-03）：`&v[i]`/`&mut v[i]` 等取引用操作数按地点上下文（非 Copy Vec 元素可借）。
                     let t = self.infer_place(inner)?;
+                    // OQ-U-05：位域没有独立地址 → `&s.f` / `&mut s.f`（含自动解引用链/嵌套/索引）显式拒绝。
+                    // 借用检查不会看到“位域可独立借用”的假象（这里直接报错，不产生引用）。
+                    if let HirExprKind::Field { base, name } = &inner.kind {
+                        if let Some(bt) = base.ty {
+                            if let Some((_, _, pos)) = self.bitfield_field_of(bt, name) {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::UNSUPPORTED,
+                                        expr.span,
+                                        format!(
+                                            "不能对位域 `{name}` 取地址/借用（位域没有独立地址；位宽 {} 位）",
+                                            pos.width
+                                        ),
+                                    )
+                                    .with_help(
+                                        "先读出到局部变量（`let v = s.f`），要写回就 `s.f = v`；或改用普通字段/手工掩码",
+                                    ),
+                                );
+                                return None;
+                            }
+                        }
+                    }
                     // B2-R30（GAP-03）：`&mut` 的基必须是可写地点——`let mut` 局部/`&mut T`/`*mut T`
                     // 解引用及其字段/下标；不可变局部/参数（`let x = …`）、`&T`/`*const T` 解引用、
                     // 不可变聚合字段 → `E-ASSIGN-IMMUTABLE`（此前 `let x: i64 = 5; let p: &mut i64 =
@@ -6107,22 +6155,6 @@ impl Checker<'_> {
                 // B5-R5（GAP-03）：字段基按地点上下文（`v[i].field`/`&v[i].t` 允许非 Copy 元素；值位置搬 owned 由
                 // move_check 报 `E-MOVE-OUT-OF-REF`）。
                 let base_ty = self.infer_place(base)?;
-                // OQ-U-05 S2 占位（S3/S4 删除）：位域读写语义未实现 → 显式拒绝，绝不静默当普通字段。
-                if let Some((cur, idx, _pos)) = self.bitfield_field_of(base_ty, name) {
-                    self.diags.push(
-                        Diagnostic::error(
-                            codes::UNSUPPORTED,
-                            expr.span,
-                            format!("位域字段 `{name}` 的读写语义尚未实现（OQ-U-05 S3/S4 切片）"),
-                        )
-                        .with_help("当前仅布局（`size_of`/`align_of`）可用；不静默当普通字段"),
-                    );
-                    let ty = match self.types.data(cur) {
-                        TyData::Struct(id) => self.types.struct_def(*id).map(|d| d.fields[idx].ty),
-                        _ => None,
-                    };
-                    return ty;
-                }
                 // L8 C3b3：切片的 `len` 是**内建字段读**（不引入 trait）。
                 // 切片与 `str` 都是内建胖指针：`.len` 读第 2 字段
                 let is_slice = match self.types.data(base_ty) {

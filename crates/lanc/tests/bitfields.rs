@@ -1,10 +1,14 @@
-//! OQ-U-05 位域（GL-11a）：S2 切片——存储单元布局 + 常量宽度求值 + 显式未实现边界。
+//! OQ-U-05 位域（GL-11a）：S2 布局 + S3/S4 读写/构造语义切片。
 //!
-//! S2 已落：`field: u8 : N` 的宽度常量求值（顶层 const/算术）与范围校验；l-types 布局
-//! （同基类型连续 LSB 打包/剩余位不足开新单元/普通字段分隔/对齐/packed）；`size_of`/`align_of`
-//! 反映布局；`offset_of` 对位域显式拒绝。
+//! 已落：
+//! - S2：`field: u8 : N` 存储单元布局（同基类型连续 LSB 打包/剩余位不足开新单元/普通字段分隔/
+//!   对齐/packed/align）、常量宽度求值（顶层 const/算术）、`size_of`/`align_of`、`offset_of` 拒绝。
+//! - S3/S4：字段读（`(U >> off) & mask`）、写（RMW 保兄弟位域 + 截断）、构造打包、方法内
+//!   `self.f`（`&self`/`&mut self`）、嵌套/数组/引用/`Box`/模式、`&s.f`/`&mut s.f` 显式拒绝、
+//!   借用冲突可见（不把位域当可独立借用字段）、未初始化 RMW 拒绝。
 //!
-//! **读写/构造/方法语义在 S3/S4**：S2 暂以显式 `E-UNSUPPORTED` 拒绝（绝不静默当普通字段）。
+//! 仍未做（显式拒绝或见计划 S5/S6）：泛型/packed/MMIO 边界测试与规范回填；`const`/`static` 初始化
+//! 中位域结构体构造 **v1 显式 `E-UNSUPPORTED`**；`Volatile<T>`/`Mmio<T>` 含位域 T 显式拒绝。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -103,7 +107,7 @@ struct Wide {
     );
     let src = source("layout", "bitfield_layout.man", &text);
     let (c, _, err) = run_env(&home, &["--check", src.to_str().expect("utf8")]);
-    assert_eq!(c, Some(0), "S2 布局程序应通过 --check：{err}");
+    assert_eq!(c, Some(0), "布局程序应通过 --check：{err}");
     let (c, _, err) = run_env(&home, &["--run", src.to_str().expect("utf8")]);
     assert_eq!(c, Some(0), "布局 size_of/align_of 断言应全过：{err}");
 }
@@ -160,7 +164,7 @@ fn bitfield_width_range_is_checked() {
         );
     }
 
-    // 边界合法宽度（u8:8 / u16:16 / u64:64 / u16:1）→ S2 起布局可用、编译通过
+    // 边界合法宽度（u8:8 / u16:16 / u64:64 / u16:1）→ 编译通过
     for (tag, field) in [
         ("u8_8", "    f: u8 : 8,"),
         ("u16_16", "    f: u16 : 16,"),
@@ -170,7 +174,7 @@ fn bitfield_width_range_is_checked() {
         let text = prog(&[&format!("struct W {{\n{}\n}}", field)], "    return 0i64");
         let src = source("width", &format!("bitfield_width_ok_{tag}.man"), &text);
         let (c, _, err) = run_env(&home, &["--check", src.to_str().expect("utf8")]);
-        assert_eq!(c, Some(0), "[{tag}] 合法边界宽度应通过 S2 检查：{err}");
+        assert_eq!(c, Some(0), "[{tag}] 合法边界宽度应通过检查：{err}");
     }
 }
 
@@ -246,30 +250,248 @@ fn bitfield_offset_of_is_rejected() {
     assert_eq!(c, Some(0), "普通字段 offset_of 应正常（单元后对齐）：{err}");
 }
 
-/// S2 边界：读写/构造语义在 S3/S4 才落；当前显式 `E-UNSUPPORTED`（绝不静默当普通字段）。
+/// S3/S4 正例：构造打包 / 字段读（LSB 掩码移位）/ 写 RMW 保兄弟位域 / 截断 / 复合赋值。
 #[test]
-fn bitfield_semantic_use_explicitly_unsupported_in_s2() {
-    prepare("sem");
-    let home = target_home("sem");
-    let read = prog(
+fn bitfield_construct_read_write_and_rmw() {
+    prepare("rw");
+    let home = target_home("rw");
+    let text = prog(
         &[r#"struct Flags {
     a: u8 : 3,
     b: u8 : 5,
+    c: u16 : 4,
+    d: u16 : 12,
 }"#],
-        r#"    let f: Flags = Flags(1u8, 2u8)
-    let x: u8 = f.a
+        r#"    let mut f: Flags = Flags(5u8, 17u8, 9u16, 2748u16)
+    if f.a != 5u8 { return 1i64 }
+    if f.b != 17u8 { return 2i64 }
+    if f.c != 9u16 { return 3i64 }
+    if f.d != 2748u16 { return 4i64 }
+    // 写 a：只改 a 的 3 位，同单元 b 保留
+    f.a = 2u8
+    if f.a != 2u8 { return 5i64 }
+    if f.b != 17u8 { return 6i64 }
+    f.b = 31u8
+    if f.b != 31u8 { return 7i64 }
+    if f.a != 2u8 { return 8i64 }
+    // 复合赋值：读位域值 → 基类型运算 → 写回
+    f.c += 3u16
+    if f.c != 12u16 { return 9i64 }
+    if f.d != 2748u16 { return 10i64 }
+    f.d *= 1u16
+    if f.d != 2748u16 { return 11i64 }
+    // 构造截断：按位宽取低 w 位
+    let g: Flags = Flags(255u8, 255u8, 0u16, 0u16)
+    if g.a != 7u8 { return 12i64 }
+    if g.b != 31u8 { return 13i64 }
+    // 赋值截断：只保留低 w 位（不污染同单元兄弟）
+    f.a = 254u8
+    if f.a != 6u8 { return 14i64 }
+    if f.b != 31u8 { return 15i64 }
     return 0i64"#,
     );
-    let src = source("sem", "bitfield_read.man", &read);
+    let src = source("rw", "bitfield_rw.man", &text);
+    let (c, _, err) = run_env(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "位域读/写/RMW/截断应全过：{err}");
+}
+
+/// S3/S4/S5 正例：方法内 `self.f`（`&self`/`&mut self`）、嵌套结构体、数组元素、`&mut` 引用、
+/// 值传递、`&Reg` 读、`Box<Reg>` 自动解引用、模式匹配读取值。
+#[test]
+fn bitfield_methods_nested_array_refs_box_and_patterns() {
+    prepare("adv");
+    let home = target_home("adv");
+    let text = prog(
+        &[r#"struct Reg {
+    a: u8 : 3,
+    b: u8 : 5,
+}
+
+impl Reg {
+    fn set_a(&mut self, v: u8) {
+        self.a = v
+    }
+    fn get_a(&self) u8 {
+        return self.a
+    }
+    fn bump(&mut self) {
+        self.b += 1u8
+    }
+}
+
+struct Dev {
+    reg: Reg,
+    tag: u8,
+}
+
+fn take(r: Reg) u8 { return r.b }"#],
+        r#"    let mut f: Reg = Reg(1u8, 2u8)
+    f.set_a(5u8)
+    if f.get_a() != 5u8 { return 1i64 }
+    if f.a != 5u8 { return 2i64 }
+    f.bump()
+    if f.b != 3u8 { return 3i64 }
+    let mut d: Dev = Dev(Reg(3u8, 4u8), 7u8)
+    d.reg.a = 6u8
+    if d.reg.a != 6u8 { return 4i64 }
+    if d.reg.b != 4u8 { return 5i64 }
+    if d.tag != 7u8 { return 6i64 }
+    let mut arr: [Reg; 2] = [Reg(1u8, 2u8), Reg(3u8, 4u8)]
+    arr[1].b = 9u8
+    if arr[1].b != 9u8 { return 7i64 }
+    if arr[1].a != 3u8 { return 8i64 }
+    if arr[0].b != 2u8 { return 9i64 }
+    let r: &mut Reg = &mut f
+    r.a = 7u8
+    if r.a != 7u8 { return 10i64 }
+    if f.a != 7u8 { return 11i64 }
+    let rr: &Reg = &f
+    if rr.b != 3u8 { return 12i64 }
+    if take(f) != 3u8 { return 13i64 }
+    let m: i64 = match f.a {
+        7u8 => 10i64,
+        _ => 0i64,
+    }
+    if m != 10i64 { return 14i64 }
+    let mut bx = box_new(Reg(1u8, 2u8))
+    if bx.a != 1u8 { return 15i64 }
+    bx.a = 6u8
+    if bx.a != 6u8 { return 16i64 }
+    if bx.b != 2u8 { return 17i64 }
+    return 0i64"#,
+    );
+    let src = source("adv", "bitfield_adv.man", &text);
+    let (c, _, err) = run_env(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "方法/嵌套/数组/引用/Box/模式应全过：{err}");
+}
+
+/// S3 负例：`&s.f` / `&mut s.f` 显式拒绝（位域没有独立地址）；借用检查能看到位域读写冲突。
+#[test]
+fn bitfield_address_of_and_borrow_conflicts_are_rejected() {
+    prepare("borrow");
+    let home = target_home("borrow");
+
+    let addr = prog(
+        &[r#"struct Reg {
+    a: u8 : 3,
+    b: u8 : 5,
+}"#],
+        r#"    let mut f: Reg = Reg(1u8, 2u8)
+    let p: &u8 = &f.a
+    let q: &mut u8 = &mut f.b
+    return 0i64"#,
+    );
+    let src = source("borrow", "bitfield_addr.man", &addr);
     let (c, _, err) = run_env(&home, &["--check", src.to_str().expect("utf8")]);
-    assert_eq!(c, Some(1), "S2 读写仍应显式失败：{err}");
+    assert_eq!(c, Some(1), "&s.f/&mut s.f 应被拒：{err}");
     assert!(
-        err.contains("E-UNSUPPORTED") && err.contains("位域") && err.contains("S3/S4"),
-        "应报 S3/S4 语义切片未实现：{err}"
+        err.contains("E-UNSUPPORTED") && err.contains("不能对位域") && err.contains("没有独立地址"),
+        "诊断应说明位域不能取址/借用：{err}"
     );
     assert!(
-        err.contains("构造语义尚未实现") || err.contains("读写语义尚未实现"),
-        "诊断应点名未实现点：{err}"
+        err.contains("`a`") && err.contains("`b`"),
+        "两个非法借用都应被点名：{err}"
+    );
+
+    // 共享借用期间写位域 → 借用冲突（借用检查把位域写当作对 f.a 的写）
+    let write_conflict = prog(
+        &[r#"struct Reg {
+    a: u8 : 3,
+    b: u8 : 5,
+}"#],
+        r#"    let mut f: Reg = Reg(1u8, 2u8)
+    let r: &Reg = &f
+    f.a = 2u8
+    let x: u8 = r.a
+    return 0i64"#,
+    );
+    let src = source("borrow", "bitfield_borrow_write.man", &write_conflict);
+    let (c, _, err) = run_env(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "借用期间写位域应冲突：{err}");
+    assert!(
+        err.contains("E-BORROW-CONFLICT") && err.contains("`f.a`"),
+        "应报告位域写的借用冲突：{err}"
+    );
+
+    // 可变借用期间读位域 → 借用冲突
+    let read_conflict = prog(
+        &[r#"struct Reg {
+    a: u8 : 3,
+    b: u8 : 5,
+}"#],
+        r#"    let mut f: Reg = Reg(1u8, 2u8)
+    let r: &mut Reg = &mut f
+    let x: u8 = f.a
+    r.a = 3u8
+    return 0i64"#,
+    );
+    let src = source("borrow", "bitfield_borrow_read.man", &read_conflict);
+    let (c, _, err) = run_env(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "可变借用期间读位域应冲突：{err}");
+    assert!(
+        err.contains("E-BORROW-CONFLICT") && err.contains("`f.a`"),
+        "应报告位域读的借用冲突：{err}"
+    );
+}
+
+/// S4 负例：未初始化的 `let mut u: Reg` 直接写位域 → RMW 需要先读存储单元 → 显式 `E-UNINIT-USE`。
+#[test]
+fn bitfield_rmw_on_uninitialized_struct_is_rejected() {
+    prepare("uninit");
+    let home = target_home("uninit");
+    let text = prog(
+        &[r#"struct Reg {
+    a: u8 : 3,
+    b: u8 : 5,
+}"#],
+        r#"    let mut u: Reg
+    u.a = 1u8
+    return 0i64"#,
+    );
+    let src = source("uninit", "bitfield_uninit.man", &text);
+    let (c, _, err) = run_env(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "未初始化结构体的位域 RMW 应被拒：{err}");
+    assert!(
+        err.contains("E-UNINIT-USE") && err.contains("未初始化") && err.contains("`a`"),
+        "诊断应说明 RMW 读取未初始化字段：{err}"
+    );
+}
+
+/// S4 边界：`const`/`static` 初始化里的位域结构体构造 v1 显式 `E-UNSUPPORTED`（不静默错布局）。
+#[test]
+fn bitfield_const_and_static_init_are_explicitly_unsupported() {
+    prepare("const");
+    let home = target_home("const");
+    let ctext = prog(
+        &[r#"struct Reg {
+    a: u8 : 3,
+    b: u8 : 5,
+}
+const C: Reg = Reg(1u8, 2u8)"#],
+        "    return 0i64",
+    );
+    let src = source("const", "bitfield_const.man", &ctext);
+    let (c, _, err) = run_env(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "const 位域构造应显式拒绝：{err}");
+    assert!(
+        err.contains("E-UNSUPPORTED") && err.contains("位域") && err.contains("尚未支持"),
+        "诊断应说明 v1 边界：{err}"
+    );
+
+    let stext = prog(
+        &[r#"struct Reg {
+    a: u8 : 3,
+    b: u8 : 5,
+}
+static R: Reg = Reg(1u8, 2u8)"#],
+        "    return 0i64",
+    );
+    let src = source("const", "bitfield_static.man", &stext);
+    let (c, _, err) = run_env(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "static 位域构造应显式拒绝：{err}");
+    assert!(
+        err.contains("E-UNSUPPORTED") && err.contains("位域") && err.contains("尚未支持"),
+        "诊断应说明 v1 边界：{err}"
     );
 }
 

@@ -1500,11 +1500,25 @@ impl Resolver<'_> {
             return self.types.user_slice_ty(lowered[0]);
         }
         // D57：Volatile<T> / Mmio<T>（布局透明包装）
-        if name == "Volatile" {
-            return self.types.volatile_ty(lowered[0]);
-        }
-        if name == "Mmio" {
-            return self.types.mmio_ty(lowered[0]);
+        // OQ-U-05 v1 边界：T 含位域 → 显式 E-UNSUPPORTED（volatile 位域 RMW 会引入额外 volatile 读/写，语义未定义）。
+        if name == "Volatile" || name == "Mmio" {
+            if self.types.type_contains_bitfields(lowered[0]) {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        span,
+                        format!(
+                            "`{name}<T>` 的 T 不能是含位域的类型：OQ-U-05 v1 不支持 volatile/MMIO 位域（RMW 会引入额外 volatile 读/写）"
+                        ),
+                    )
+                    .with_help("MMIO 寄存器请用整字 `Volatile<T>`/`Mmio<T>` 读写（普通字段）；位域只用于普通结构体字段"),
+                );
+            }
+            return if name == "Volatile" {
+                self.types.volatile_ty(lowered[0])
+            } else {
+                self.types.mmio_ty(lowered[0])
+            };
         }
         // 23 章 SYN-3（第 152 轮）：`Shared<T>`（布局透明；只能凭 CS 令牌访问）
         if name == "Shared" {
@@ -1618,6 +1632,17 @@ impl Resolver<'_> {
             }
             ast::Type::Cap(inner) => {
                 let inner = self.lower_type(inner, span);
+                // OQ-U-05 v1 边界：`Cap<Mmio<T>>` 的 T 含位域 → 显式拒绝（同 Volatile/Mmio 边界）。
+                if self.types.type_contains_bitfields(inner) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            span,
+                            "`Cap<Mmio<T>>` 的 T 不能是含位域的类型：OQ-U-05 v1 不支持 volatile/MMIO 位域（RMW 会引入额外 volatile 读/写）",
+                        )
+                        .with_help("MMIO 寄存器请用整字能力读写（普通字段）；位域只用于普通结构体字段"),
+                    );
+                }
                 self.types.cap(inner)
             }
             ast::Type::Tuple(items) => {

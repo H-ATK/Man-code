@@ -538,6 +538,13 @@ fn eval_static_init(
                 args,
             },
         ) if *ty == expected => {
+            // OQ-U-05（v1 边界）：static 初始化里的位域结构体构造尚未支持 → 显式拒绝。
+            if types.struct_has_bitfields(*ty) {
+                return Err((
+                    expr.span,
+                    "static 初始化中的位域结构体构造尚未支持（OQ-U-05 v1 边界：运行期构造/读写已支持）".to_string(),
+                ));
+            }
             let fields: Vec<TyId> = match types.data(*ty) {
                 T::Struct(id) => types
                     .struct_def(*id)
@@ -710,6 +717,14 @@ fn eval_const_expr(
             callee: HirCallee::Struct(ty),
             args,
         } => {
+            // OQ-U-05（v1 边界）：const/static/const fn 里的位域结构体构造尚未支持 → 显式拒绝，
+            // 不静默按逻辑字段产出与布局不符的常量（运行期构造/读写已支持）。
+            if types.struct_has_bitfields(*ty) {
+                return Err((
+                    expr.span,
+                    "const/static/const fn 中的位域结构体构造尚未支持（OQ-U-05 v1 边界：运行期构造/读写已支持；常量初始化请改用普通字段或运行期局部）".to_string(),
+                ));
+            }
             let fields: Vec<TyId> = match types.data(*ty) {
                 TyData::Struct(id) => types
                     .struct_def(*id)
@@ -1640,10 +1655,18 @@ fn const_layout_value(
                 return Err("`offset_of` 缺少字段名".to_string());
             };
             match types.data(target) {
-                TyData::Struct(_) => types
-                    .field_by_name(target, fname)
-                    .map(|(_, off, _)| off)
-                    .ok_or_else(|| format!("结构体没有字段 `{fname}`（`offset_of`）")),
+                TyData::Struct(_) => {
+                    // OQ-U-05：位域没有独立字节偏移 → 显式拒绝（`size_of`/`align_of` 仍可反映布局）。
+                    if types.bit_field_named(target, fname).is_some() {
+                        return Err(format!(
+                            "位域 `{fname}` 没有独立字节偏移，不能用于 `offset_of`"
+                        ));
+                    }
+                    types
+                        .field_by_name(target, fname)
+                        .map(|(_, off, _)| off)
+                        .ok_or_else(|| format!("结构体没有字段 `{fname}`（`offset_of`）"))
+                }
                 _ => Err("`offset_of` 的第一个参数必须是结构体类型".to_string()),
             }
         }
@@ -5802,6 +5825,11 @@ impl<'a> FnBuilder<'a> {
             }
 
             HirStmt::Assign { place, value } => {
+                // OQ-U-05：位域字段写 → RMW 展开（不走普通地点赋值：那会覆写整个存储单元）。
+                if bitfield_target(self.types, place).is_some() {
+                    self.lower_bitfield_assign(place, value);
+                    return;
+                }
                 // 赋值目标必须真的是一个地点。
                 // **不能**走 `lower_place` 的"算成临时变量"兜底——那会让写入
                 // 落到一个栈临时上，静默丢失（`*((p as usize) as *mut T) = v` 踩过）。
@@ -5907,6 +5935,11 @@ impl<'a> FnBuilder<'a> {
             }
 
             HirStmt::AssignOp { place, op, value } => {
+                // OQ-U-05：位域复合赋值 → 读位域旧值、基类型运算、RMW 写回。
+                if bitfield_target(self.types, place).is_some() {
+                    self.lower_bitfield_assignop(place, *op, value);
+                    return;
+                }
                 // place 只求值一次：下标表达式在这里落成 Place 的临时索引，
                 // 后面读旧值/写新值都用同一个 Place。
                 let Some(target) = self.try_place(place) else {
@@ -9121,7 +9154,14 @@ impl<'a> FnBuilder<'a> {
                             ret: ty,
                         }),
                     },
-                    HirCallee::Struct(_) => Some(self.aggregate(ty, lowered)),
+                    HirCallee::Struct(st_ty) => {
+                        // OQ-U-05：含位域的结构体 → 按存储单元打包构造（不能按逻辑字段逐字节写，那样偏移/大小都错）。
+                        if self.types.struct_has_bitfields(*st_ty) {
+                            self.lower_bitfield_ctor(*st_ty, lowered)
+                        } else {
+                            Some(self.aggregate(ty, lowered))
+                        }
+                    }
                     // 变体构造统一约定：**field 0 = tag**，其后是 payload 字段。
                     // 这样 codegen 只需看字段下标就能定位 tag / payload（见测试 I-13）。
                     // L8c G3：prelude 变体构造（checker 已把 enum_ty/index 填好）
@@ -9945,6 +9985,22 @@ impl<'a> FnBuilder<'a> {
                 let mut place = self.lower_place(base)?;
                 for dt in &deref_tys {
                     place.projections.push(Projection::Deref { ty: *dt });
+                }
+                // OQ-U-05：位域读——读存储单元（字节投影）→ `>> bit_offset` → `& mask`（LSB 位序；无符号扩展）。
+                if let Some(pos) = self.types.bit_field_named(cur_ty, name) {
+                    let Some((_, _, field_ty)) = self.types.field_by_name(cur_ty, name) else {
+                        return None;
+                    };
+                    place.projections.push(Projection::Field {
+                        name: name.clone(),
+                        ty: field_ty,
+                        offset: pos.unit_offset,
+                    });
+                    if !self.uninit_read_ok(&place, expr.span) {
+                        return None;
+                    }
+                    let local = self.bitfield_read_local(place, field_ty, pos);
+                    return Some(Rvalue::Use(Place::local(local)));
                 }
                 // R9：字段读的初始化检查放到**加完字段投影之后**（`h.s` 在 h.s 已初始化而根 h 未整体初始化时
                 // 合法；`h.k` 未初始化 → 带字段名拒绝）。`p.x`/`b.x`（Deref 投影）自动退回根检查。
@@ -11413,6 +11469,397 @@ impl<'a> FnBuilder<'a> {
         }
     }
 
+    // ---------------- OQ-U-05：位域（读写掩码/RMW/构造打包；复用既有 MIR 字节投影 + 位运算） ----------------
+
+    /// 位域访问的**存储单元地点**：基表达式只求值一次（`try_place` 完成下标/边界检查），
+    /// 自动解引用 `&`/`&mut`/`Box` 链，最后加存储单元字节投影（offset = `pos.unit_offset`，ty = 基类型）。
+    fn bitfield_unit_place(
+        &mut self,
+        base: &HirExpr,
+        struct_ty: TyId,
+        name: &str,
+        unit_ty: TyId,
+        pos: l_types::BitFieldPos,
+    ) -> Option<Place> {
+        let base_ty = base.ty?;
+        let mut place = self.try_place(base)?;
+        let mut t = base_ty;
+        let mut depth = 0;
+        while let l_types::TyData::Ref { inner, .. } | l_types::TyData::Box(inner) =
+            *self.types.data(t)
+        {
+            place.projections.push(Projection::Deref { ty: inner });
+            t = inner;
+            depth += 1;
+            if depth > 8 {
+                return None;
+            }
+        }
+        if t != struct_ty {
+            return None;
+        }
+        place.projections.push(Projection::Field {
+            name: name.to_string(),
+            ty: unit_ty,
+            offset: pos.unit_offset,
+        });
+        Some(place)
+    }
+
+    /// 读位域（LSB 位序）：`(U >> off) & mask`（无符号扩展；基类型宽度内运算）。返回结果局部。
+    fn bitfield_read_local(
+        &mut self,
+        unit_place: Place,
+        unit_ty: TyId,
+        pos: l_types::BitFieldPos,
+    ) -> LocalId {
+        let raw = self.new_live_temp(unit_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(raw),
+            value: Rvalue::Use(unit_place),
+        });
+        let mut cur = raw;
+        // 先右移（把字段移到 LSB），再掩码——顺序反了会把低位兄弟字段混进来。
+        if pos.bit_offset > 0 {
+            let shifted = self.new_live_temp(unit_ty);
+            self.emit(Statement::Assign {
+                place: Place::local(shifted),
+                value: Rvalue::Binary {
+                    op: BinOp::Shr,
+                    lhs: Operand::Copy(Place::local(cur)),
+                    rhs: Operand::Constant(ConstValue::Int {
+                        value: u64::from(pos.bit_offset),
+                        ty: unit_ty,
+                    }),
+                    ty: unit_ty,
+                },
+            });
+            cur = shifted;
+        }
+        if pos.width < pos.unit_bits {
+            let masked = self.new_live_temp(unit_ty);
+            self.emit(Statement::Assign {
+                place: Place::local(masked),
+                value: Rvalue::Binary {
+                    op: BinOp::BitAnd,
+                    lhs: Operand::Copy(Place::local(cur)),
+                    rhs: Operand::Constant(ConstValue::Int {
+                        value: bitfield_mask(pos.width),
+                        ty: unit_ty,
+                    }),
+                    ty: unit_ty,
+                },
+            });
+            cur = masked;
+        }
+        cur
+    }
+
+    /// 写位域（RMW）：`U = (U & !(mask << off)) | ((v & mask) << off)`；保留同单元其他位域。
+    /// `value` 为已求好的基类型操作数；`unit_place` 的基/下标只求值一次。
+    fn bitfield_store(
+        &mut self,
+        unit_place: Place,
+        unit_ty: TyId,
+        pos: l_types::BitFieldPos,
+        value: Operand,
+    ) {
+        let unit_mask = bitfield_mask(pos.unit_bits);
+        let field_mask = bitfield_mask(pos.width);
+        let shifted_mask = (field_mask << pos.bit_offset) & unit_mask;
+        let clear_mask = unit_mask & !shifted_mask;
+        let old = self.new_live_temp(unit_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(old),
+            value: Rvalue::Use(unit_place.clone()),
+        });
+        let cleared = self.new_live_temp(unit_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(cleared),
+            value: Rvalue::Binary {
+                op: BinOp::BitAnd,
+                lhs: Operand::Copy(Place::local(old)),
+                rhs: Operand::Constant(ConstValue::Int {
+                    value: clear_mask,
+                    ty: unit_ty,
+                }),
+                ty: unit_ty,
+            },
+        });
+        let mut val = value;
+        if pos.width < pos.unit_bits {
+            let masked = self.new_live_temp(unit_ty);
+            self.emit(Statement::Assign {
+                place: Place::local(masked),
+                value: Rvalue::Binary {
+                    op: BinOp::BitAnd,
+                    lhs: val,
+                    rhs: Operand::Constant(ConstValue::Int {
+                        value: field_mask,
+                        ty: unit_ty,
+                    }),
+                    ty: unit_ty,
+                },
+            });
+            val = Operand::Copy(Place::local(masked));
+        }
+        if pos.bit_offset > 0 {
+            let shifted = self.new_live_temp(unit_ty);
+            self.emit(Statement::Assign {
+                place: Place::local(shifted),
+                value: Rvalue::Binary {
+                    op: BinOp::Shl,
+                    lhs: val,
+                    rhs: Operand::Constant(ConstValue::Int {
+                        value: u64::from(pos.bit_offset),
+                        ty: unit_ty,
+                    }),
+                    ty: unit_ty,
+                },
+            });
+            val = Operand::Copy(Place::local(shifted));
+        }
+        let new = self.new_live_temp(unit_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(new),
+            value: Rvalue::Binary {
+                op: BinOp::BitOr,
+                lhs: Operand::Copy(Place::local(cleared)),
+                rhs: val,
+                ty: unit_ty,
+            },
+        });
+        self.emit(Statement::Assign {
+            place: unit_place.clone(),
+            value: Rvalue::Use(Place::local(new)),
+        });
+        self.mark_place_initialized(&unit_place);
+    }
+
+    /// `s.f = v`（位域写）：RMW 展开；基只求值一次；RHS 在目标地点之后求值（与普通赋值同序）。
+    fn lower_bitfield_assign(&mut self, place: &HirExpr, value: &HirExpr) {
+        let Some((base, name, struct_ty, unit_ty, pos)) = bitfield_target(self.types, place) else {
+            return;
+        };
+        let Some(unit_place) = self.bitfield_unit_place(base, struct_ty, name, unit_ty, pos) else {
+            self.diags.push(Diagnostic::error(
+                codes::NOT_A_PLACE,
+                place.span,
+                format!("位域 `{name}` 写目标的基表达式不是可写地点"),
+            ));
+            return;
+        };
+        // RMW 必须先读存储单元：未初始化的根/单元不能读垃圾（与普通复合赋值同一底线）。
+        if !self.is_initialized(&unit_place) {
+            let _ = self.uninit_read_ok(&unit_place, place.span);
+            return;
+        }
+        let Some(rhs) = self.lower_operand(value) else {
+            return;
+        };
+        self.bitfield_store(unit_place, unit_ty, pos, rhs);
+    }
+
+    /// `s.f += v` 等（位域复合赋值）：先求 RHS → 读位域旧值 → 基类型运算（溢出/除零规则同基类型）→ 掩码写回。
+    fn lower_bitfield_assignop(
+        &mut self,
+        place: &HirExpr,
+        op: l_frontend::ast::BinOp,
+        value: &HirExpr,
+    ) {
+        let Some((base, name, struct_ty, unit_ty, pos)) = bitfield_target(self.types, place) else {
+            return;
+        };
+        let Some(unit_place) = self.bitfield_unit_place(base, struct_ty, name, unit_ty, pos) else {
+            self.diags.push(Diagnostic::error(
+                codes::NOT_A_PLACE,
+                place.span,
+                format!("位域 `{name}` 复合赋值目标的基表达式不是可写地点"),
+            ));
+            return;
+        };
+        // 复合赋值先求 RHS（B8-R20；带投影的地点物化成临时，读发生在旧值读之前）。
+        let Some(rhs_raw) = self.lower_operand(value) else {
+            return;
+        };
+        let rhs = match rhs_raw {
+            Operand::Copy(p) | Operand::Move(p) if !p.projections.is_empty() => {
+                let ty2 = self.place_ty(&p).unwrap_or(unit_ty);
+                let tmp = self.new_live_temp(ty2);
+                self.emit(Statement::Assign {
+                    place: Place::local(tmp),
+                    value: Rvalue::Use(p),
+                });
+                Operand::Copy(Place::local(tmp))
+            }
+            other => other,
+        };
+        if !self.is_initialized(&unit_place) {
+            let _ = self.uninit_read_ok(&unit_place, place.span);
+            return;
+        }
+        // 读位域旧值：`(U >> off) & mask`。
+        let old_local = self.bitfield_read_local(unit_place.clone(), unit_ty, pos);
+        let old = Operand::Copy(Place::local(old_local));
+        use l_frontend::ast::BinOp as B;
+        let rv = match op {
+            B::Add | B::Sub | B::Mul => self.lower_checked_arith(op, old, rhs, unit_ty),
+            B::Div | B::Rem => {
+                self.check_nonzero(&rhs, unit_ty);
+                self.check_min_div(&old, &rhs, unit_ty);
+                Some(Rvalue::Binary {
+                    op: lower_binop(op),
+                    lhs: old,
+                    rhs,
+                    ty: unit_ty,
+                })
+            }
+            B::BitAnd | B::BitOr | B::BitXor | B::Shl | B::Shr => Some(Rvalue::Binary {
+                op: lower_binop(op),
+                lhs: old,
+                rhs,
+                ty: unit_ty,
+            }),
+            _ => None,
+        };
+        let Some(rv) = rv else {
+            self.diags.push(Diagnostic::error(
+                codes::UNSUPPORTED,
+                place.span,
+                "位域复合赋值只支持算术/位运算/移位（比较/逻辑请写成 `s.f = s.f op v` 或条件）",
+            ));
+            return;
+        };
+        let res = self.new_live_temp(unit_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(res),
+            value: rv,
+        });
+        self.bitfield_store(unit_place, unit_ty, pos, Operand::Copy(Place::local(res)));
+    }
+
+    /// 位域构造贡献值：`(v & mask) << off`（整位宽/零偏移时省略多余运算）。
+    fn bitfield_contribution(
+        &mut self,
+        value: Operand,
+        unit_ty: TyId,
+        pos: l_types::BitFieldPos,
+    ) -> Operand {
+        let mut cur = value;
+        if pos.width < pos.unit_bits {
+            let t = self.new_live_temp(unit_ty);
+            self.emit(Statement::Assign {
+                place: Place::local(t),
+                value: Rvalue::Binary {
+                    op: BinOp::BitAnd,
+                    lhs: cur,
+                    rhs: Operand::Constant(ConstValue::Int {
+                        value: bitfield_mask(pos.width),
+                        ty: unit_ty,
+                    }),
+                    ty: unit_ty,
+                },
+            });
+            cur = Operand::Copy(Place::local(t));
+        }
+        if pos.bit_offset > 0 {
+            let t = self.new_live_temp(unit_ty);
+            self.emit(Statement::Assign {
+                place: Place::local(t),
+                value: Rvalue::Binary {
+                    op: BinOp::Shl,
+                    lhs: cur,
+                    rhs: Operand::Constant(ConstValue::Int {
+                        value: u64::from(pos.bit_offset),
+                        ty: unit_ty,
+                    }),
+                    ty: unit_ty,
+                },
+            });
+            cur = Operand::Copy(Place::local(t));
+        }
+        cur
+    }
+
+    /// OQ-U-05：位域结构体构造打包。按物理顺序：普通字段按字段偏移写；每个存储单元把组内位域值
+    /// `(v & mask) << off` 按位或成整单元后一次写入（未声明的位 = 0）。返回临时局部值。
+    fn lower_bitfield_ctor(&mut self, ty: TyId, lowered: Vec<Operand>) -> Option<Rvalue> {
+        let l_types::TyData::Struct(sid) = *self.types.data(ty) else {
+            return None;
+        };
+        let def = self.types.struct_def(sid)?.clone();
+        if def.fields.len() != lowered.len() {
+            return None;
+        }
+        let tmp = self.new_live_temp(ty);
+        let mut i = 0usize;
+        while i < def.fields.len() {
+            if let Some(pos) = def.bit_fields.get(i).copied().flatten() {
+                let unit_ty = def.fields[i].ty;
+                let mut acc: Option<Operand> = None;
+                let mut j = i;
+                while j < def.fields.len() {
+                    let Some(p) = def.bit_fields.get(j).copied().flatten() else {
+                        break;
+                    };
+                    if p.unit_offset != pos.unit_offset {
+                        break;
+                    }
+                    let op = lowered[j].clone();
+                    self.mark_operand_moved(&op);
+                    let contrib = self.bitfield_contribution(op, unit_ty, p);
+                    acc = Some(match acc {
+                        None => contrib,
+                        Some(prev) => {
+                            let t = self.new_live_temp(unit_ty);
+                            self.emit(Statement::Assign {
+                                place: Place::local(t),
+                                value: Rvalue::Binary {
+                                    op: BinOp::BitOr,
+                                    lhs: prev,
+                                    rhs: contrib,
+                                    ty: unit_ty,
+                                },
+                            });
+                            Operand::Copy(Place::local(t))
+                        }
+                    });
+                    j += 1;
+                }
+                let acc = acc?;
+                self.emit(Statement::Assign {
+                    place: Place {
+                        local: tmp,
+                        projections: vec![Projection::Field {
+                            name: format!("{}#unit", def.fields[i].name),
+                            ty: unit_ty,
+                            offset: pos.unit_offset,
+                        }],
+                    },
+                    value: rvalue_of_operand(acc),
+                });
+                i = j;
+            } else {
+                let off = self.types.field_offset(ty, i)?;
+                let op = lowered[i].clone();
+                self.mark_operand_moved(&op);
+                self.emit(Statement::Assign {
+                    place: Place {
+                        local: tmp,
+                        projections: vec![Projection::Field {
+                            name: def.fields[i].name.clone(),
+                            ty: def.fields[i].ty,
+                            offset: off,
+                        }],
+                    },
+                    value: rvalue_of_operand(op),
+                });
+                i += 1;
+            }
+        }
+        Some(Rvalue::Use(Place::local(tmp)))
+    }
+
     fn try_place(&mut self, expr: &HirExpr) -> Option<Place> {
         match &expr.kind {
             // `str` / `Format` 没有布局，绝不能到降级这一步。
@@ -11462,6 +11909,10 @@ impl<'a> FnBuilder<'a> {
                 let mut place = self.try_place(base)?;
                 for dt in &deref_tys {
                     place.projections.push(Projection::Deref { ty: *dt });
+                }
+                // OQ-U-05：位域不是可独立寻址的地点（读写由专门的掩码/RMW 路径处理；`&s.f` 已在 check 拒绝）。
+                if self.types.bit_field_named(cur_ty, name).is_some() {
+                    return None;
                 }
                 let (_, offset, field_ty) = self.types.field_by_name(cur_ty, name)?;
                 place.projections.push(Projection::Field {
@@ -11814,6 +12265,47 @@ fn asm_reg(reg: &str) -> AsmReg {
     } else {
         AsmReg::Fixed(reg.to_string())
     }
+}
+
+/// OQ-U-05：位宽掩码（低 `bits` 位全 1；`bits >= 64` 为全 1）。
+fn bitfield_mask(bits: u32) -> u64 {
+    if bits >= 64 {
+        u64::MAX
+    } else {
+        (1u64 << bits) - 1
+    }
+}
+
+/// OQ-U-05：识别 `base.field` 是否位域访问（自动剥 `&`/`&mut`/`Box` 链）。
+///
+/// 返回 `(基表达式, 字段名, 结构体 TyId, 基类型/存储单元 TyId, 位域落位)`；
+/// 普通字段/非结构体/未知字段返回 `None`。`base.ty` 由 checker 填好。
+fn bitfield_target<'e>(
+    types: &TypeTable,
+    expr: &'e HirExpr,
+) -> Option<(&'e HirExpr, &'e str, TyId, TyId, l_types::BitFieldPos)> {
+    let HirExprKind::Field { base, name } = &expr.kind else {
+        return None;
+    };
+    let mut cur = base.ty?;
+    let mut depth = 0;
+    while let l_types::TyData::Ref { inner, .. } | l_types::TyData::Box(inner) = *types.data(cur) {
+        cur = inner;
+        depth += 1;
+        if depth > 8 {
+            return None;
+        }
+    }
+    let l_types::TyData::Struct(sid) = *types.data(cur) else {
+        return None;
+    };
+    let def = types.struct_def(sid)?;
+    let index = def
+        .fields
+        .iter()
+        .position(|f| f.name.as_str() == name.as_str())?;
+    let pos = def.bit_fields.get(index).copied().flatten()?;
+    Some((base, name.as_str(), cur, def.fields[index].ty, pos))
 }
 
 /// 把操作数变回右值（写进临时变量用）：place → `Use`，常量 → `Const`。
