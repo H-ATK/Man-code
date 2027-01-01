@@ -1073,34 +1073,90 @@ impl<'a> Mono<'a> {
             local.insert(p.name.clone(), v);
         }
         let ret_hint = f.ret.as_ref().and_then(const_float_decl_bits);
-        for stmt in &f.body.stmts {
-            match stmt {
-                ast::Stmt::Let {
-                    pat: ast::Pat::Ident { name: lname, .. },
-                    ty,
-                    init: Some(init),
-                    ..
-                } => {
-                    let h = ty.as_ref().and_then(const_float_decl_bits);
-                    let v = self.eval_const_expr_hint(init, &local, depth + 1, h)?;
-                    local.insert(lname.clone(), v);
-                }
-                ast::Stmt::Return { value: Some(e), .. } => {
-                    return self.eval_const_expr_hint(e, &local, depth + 1, ret_hint);
-                }
-                _ => {
-                    return Err(format!(
-                        "const 泛型实参里的 const fn `{name}` 暂只支持线性函数体（简单 `let x = ...`、`return ...`）；分支/循环/赋值/嵌套调用等后续"
-                    ));
-                }
-            }
-        }
-        if let Some(tail) = &f.body.tail {
-            return self.eval_const_expr_hint(tail, &local, depth + 1, ret_hint);
+        if let Some(v) = self.eval_const_fn_block(&f.body, &mut local, depth + 1, ret_hint)? {
+            return Ok(v);
         }
         Err(format!(
             "const 泛型实参里的 const fn `{name}` 没有返回值（仅支持 `return ...` 或尾表达式）"
         ))
+    }
+
+    /// 2027-01-02 GL-11a：const fn 函数体（线性 + 简单 `if`/`else`；分支局部拷贝不外泄）。
+    fn eval_const_fn_block(
+        &self,
+        block: &Block,
+        local: &mut HashMap<String, ConstArgValue>,
+        depth: u8,
+        ret_hint: Option<u16>,
+    ) -> Result<Option<ConstArgValue>, String> {
+        if depth > 32 {
+            return Err("const fn 常量表达式嵌套过深/存在循环".to_string());
+        }
+        for stmt in &block.stmts {
+            if let Some(v) = self.eval_const_fn_stmt(stmt, local, depth, ret_hint)? {
+                return Ok(Some(v));
+            }
+        }
+        match &block.tail {
+            Some(tail) => self
+                .eval_const_expr_hint(tail, local, depth + 1, ret_hint)
+                .map(Some),
+            None => Ok(None),
+        }
+    }
+
+    fn eval_const_fn_stmt(
+        &self,
+        stmt: &Stmt,
+        local: &mut HashMap<String, ConstArgValue>,
+        depth: u8,
+        ret_hint: Option<u16>,
+    ) -> Result<Option<ConstArgValue>, String> {
+        if depth > 32 {
+            return Err("const fn 常量表达式嵌套过深/存在循环".to_string());
+        }
+        match stmt {
+            Stmt::Let {
+                pat: Pat::Ident { name, .. },
+                ty,
+                init: Some(init),
+                ..
+            } => {
+                let h = ty.as_ref().and_then(const_float_decl_bits);
+                let v = self.eval_const_expr_hint(init, local, depth + 1, h)?;
+                local.insert(name.clone(), v);
+                Ok(None)
+            }
+            Stmt::Return {
+                value: Some(e), ..
+            } => self
+                .eval_const_expr_hint(e, local, depth + 1, ret_hint)
+                .map(Some),
+            Stmt::If {
+                cond,
+                then,
+                otherwise,
+                ..
+            } => {
+                let c = self.eval_const_expr_hint(cond, local, depth + 1, None)?;
+                let ConstArgValue::Bool(b) = c else {
+                    return Err("const fn 的 `if` 条件必须是 bool 常量".to_string());
+                };
+                if b {
+                    let mut branch = local.clone();
+                    self.eval_const_fn_block(then, &mut branch, depth + 1, ret_hint)
+                } else if let Some(other) = otherwise {
+                    let mut branch = local.clone();
+                    self.eval_const_fn_stmt(other, &mut branch, depth + 1, ret_hint)
+                } else {
+                    Ok(None)
+                }
+            }
+            _ => Err(
+                "const 泛型实参里的 const fn 暂只支持 `let x = ...`、`return`、`if`/`else` 与简单尾表达式；循环/赋值等后续"
+                    .to_string(),
+            ),
+        }
     }
 
     fn const_arg_layout(

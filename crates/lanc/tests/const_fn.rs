@@ -826,10 +826,10 @@ fn const_fn_boundaries_are_diagnostics() {
         ),
         (
             "const_fn_in_array_len.man".to_string(),
-            "const fn len() usize { return 8i64 as usize }\nstruct S {\n    a: [u8; len()],\n}\nfn main() i64 { return 0i64 }\n"
+            "const fn len() usize { loop { return 8i64 as usize } }\nstruct S {\n    a: [u8; len()],\n}\nfn main() i64 { return 0i64 }\n"
                 .to_string(),
             "E-UNSUPPORTED",
-            "函数调用不是常量",
+            "暂只支持",
         ),
     ];
 

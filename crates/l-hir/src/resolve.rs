@@ -2849,43 +2849,110 @@ impl Resolver<'_> {
             locals.insert(p.name.clone(), a.clone());
         }
         visiting.push(format!("\0fn:{name}"));
-        let mut value: Option<Result<LenVal, String>> = None;
-        for stmt in &f.body.stmts {
-            match stmt {
-                ast::Stmt::Let {
-                    pat: ast::Pat::Ident { name: lname, .. },
-                    init: Some(init),
-                    ..
-                } => {
-                    let e = subst_len_locals(init, &locals);
-                    locals.insert(lname.clone(), e);
-                }
-                ast::Stmt::Return { value: Some(e), .. } => {
-                    let e = subst_len_locals(e, &locals);
-                    value = Some(self.eval_len_value(&e, expected.clone(), visiting));
-                    break;
-                }
-                _ => {
-                    value = Some(Err(format!(
-                        "const fn `{name}` 在数组长度位置暂只支持线性函数体（简单 `let x = ...`、`return ...`）；分支/循环/赋值/嵌套调用等后续"
-                    )));
-                    break;
-                }
+        let value = self.eval_len_const_fn_block(&f.body, &mut locals, expected, visiting, 0);
+        visiting.pop();
+        match value {
+            Ok(Some(v)) => Ok(v),
+            Ok(None) => Err(format!(
+                "const fn `{name}` 没有返回值（仅支持 `return ...` 或尾表达式）"
+            )),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// 2027-01-02 GL-11a：const fn 在长度位置的函数体（线性 + 简单 `if`/`else`；分支局部不外泄）。
+    fn eval_len_const_fn_block(
+        &mut self,
+        block: &ast::Block,
+        locals: &mut HashMap<String, ast::Expr>,
+        expected: LenTy,
+        visiting: &mut Vec<String>,
+        depth: u8,
+    ) -> Result<Option<LenVal>, String> {
+        if depth > 32 {
+            return Err("const fn 分支嵌套过深".to_string());
+        }
+        for stmt in &block.stmts {
+            if let Some(v) =
+                self.eval_len_const_fn_stmt(stmt, locals, expected.clone(), visiting, depth)?
+            {
+                return Ok(Some(v));
             }
         }
-        if value.is_none() {
-            value = Some(match &f.body.tail {
-                Some(tail) => {
-                    let e = subst_len_locals(tail, &locals);
-                    self.eval_len_value(&e, expected.clone(), visiting)
-                }
-                None => Err(format!(
-                    "const fn `{name}` 没有返回值（仅支持 `return ...` 或尾表达式）"
-                )),
-            });
+        match &block.tail {
+            Some(tail) => {
+                let e = subst_len_locals(tail, locals);
+                self.eval_len_value(&e, expected, visiting).map(Some)
+            }
+            None => Ok(None),
         }
-        visiting.pop();
-        value.expect("上面必已填")
+    }
+
+    fn eval_len_const_fn_stmt(
+        &mut self,
+        stmt: &ast::Stmt,
+        locals: &mut HashMap<String, ast::Expr>,
+        expected: LenTy,
+        visiting: &mut Vec<String>,
+        depth: u8,
+    ) -> Result<Option<LenVal>, String> {
+        if depth > 32 {
+            return Err("const fn 分支嵌套过深".to_string());
+        }
+        match stmt {
+            ast::Stmt::Let {
+                pat: ast::Pat::Ident { name, .. },
+                init: Some(init),
+                ..
+            } => {
+                let e = subst_len_locals(init, locals);
+                locals.insert(name.clone(), e);
+                Ok(None)
+            }
+            ast::Stmt::Return {
+                value: Some(e), ..
+            } => {
+                let e = subst_len_locals(e, locals);
+                self.eval_len_value(&e, expected, visiting).map(Some)
+            }
+            ast::Stmt::If {
+                cond,
+                then,
+                otherwise,
+                ..
+            } => {
+                let ce = subst_len_locals(cond, locals);
+                let cv = self.eval_len_value(&ce, LenTy::Bool, visiting)?;
+                let LenVal::Bool(b) = cv else {
+                    return Err("const fn 的 `if` 条件必须是 bool 常量".to_string());
+                };
+                if b {
+                    let mut branch = locals.clone();
+                    self.eval_len_const_fn_block(
+                        then,
+                        &mut branch,
+                        expected,
+                        visiting,
+                        depth + 1,
+                    )
+                } else if let Some(other) = otherwise {
+                    let mut branch = locals.clone();
+                    self.eval_len_const_fn_stmt(
+                        other,
+                        &mut branch,
+                        expected,
+                        visiting,
+                        depth + 1,
+                    )
+                } else {
+                    Ok(None)
+                }
+            }
+            _ => Err(
+                "const fn 在数组长度位置暂只支持 `let x = ...`、`return`、`if`/`else` 与简单尾表达式；循环/赋值等后续"
+                    .to_string(),
+            ),
+        }
     }
 
     fn eval_len_value(

@@ -1,7 +1,8 @@
-//! 2027-01-02 GL-11a：const 泛型实参/默认值中的 `const fn` 调用（线性函数体 v1）。
+//! 2027-01-02 GL-11a：const 泛型实参/默认值中的 `const fn` 调用（简单控制流 v1）。
 //!
-//! 支持本文件非泛型 const fn：参数绑定、简单 `let x = ...`、`return ...`/尾表达式；
-//! 递归有界；实参/默认值/布局数组长度内均可用。分支/循环/赋值/普通函数/泛型函数/方法仍显式拒绝。
+//! 支持本文件非泛型 const fn：参数绑定、简单 `let x = ...`、简单 `if`/`else`（分支局部不外泄）、
+//! `return ...`/尾表达式；递归有界；实参/默认值/布局数组长度内均可用。
+//! 循环/赋值/普通函数/泛型函数/方法仍显式拒绝。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -52,6 +53,20 @@ const fn twice(x: usize) usize {
 const fn yes(flag: bool) bool {
     return flag
 }
+const fn maxv(a: usize, b: usize) usize {
+    if a > b { return a }
+    return b
+}
+const fn pick(x: usize) usize {
+    if x == 0usize {
+        return 10usize
+    } else if x == 1usize {
+        return 20usize
+    } else {
+        return 30usize
+    }
+    return 99usize
+}
 fn f<const N: usize = twice(3usize)>(x: [u8; N]) i64 {
     return N as i64
 }
@@ -66,6 +81,10 @@ fn main() i64 {
     if pick::<yes(true)>() != 1i64 { return 4i64 }
     if pick::<yes(false)>() != 0i64 { return 5i64 }
     if f::<size_of::<[u8; twice(2usize)]>()>([0u8; 4]) != 4i64 { return 6i64 }
+    if f::<maxv(3usize, 7usize)>([0u8; 7]) != 7i64 { return 7i64 }
+    if f::<pick(0usize)>([0u8; 10]) != 10i64 { return 8i64 }
+    if f::<pick(1usize)>([0u8; 20]) != 20i64 { return 9i64 }
+    if f::<pick(2usize)>([0u8; 30]) != 30i64 { return 10i64 }
     return 0i64
 }
 "#;
@@ -87,10 +106,10 @@ fn const_generic_fn_boundaries_are_diagnosed() {
             "不是本文件可调用的非泛型 const fn",
         ),
         (
-            "branch_body",
-            "const fn pick(flag: bool) usize { if flag { return 1usize } return 2usize }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<pick(true)>() }\n",
+            "loop_body",
+            "const fn loop_body(x: usize) usize { loop { return x } }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<loop_body(2usize)>() }\n",
             "E-TYPE-MISMATCH",
-            "暂只支持线性函数体",
+            "暂只支持",
         ),
         (
             "arity",
