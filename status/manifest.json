@@ -1,8 +1,8 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2027-01-01T11:58:43+08:00",
-  "tests": 2901,
-  "commit": "B38-R34（GL-11j 批 958 Σ (n^1 mod 64)（n≤N） 4 O；miscompile 975/975；tests 2901；B38 34/40；见 git log）",
+  "updated_at": "2027-01-01T12:01:03+08:00",
+  "tests": 2902,
+  "commit": "B38-R35（GL-11j 批 959 Σ (n^2 mod 64)（n≤N） 4 O；miscompile 976/976；tests 2902；B38 35/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -196,7 +196,7 @@
   "gl04c_design_review": "D392: M1 conditional; v2 task-152; spikes 3; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6; once_is_done/spin_try_lock M2; R7 docs; no closure",
   "gl04c_spec_v2": "D393 task-152 eefb0cbb accepted; M1 spec v2; 3 spikes prerequisite; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6 mandatory; once_is_done/spin_try_lock M2; R7 docs complete; task-147 ready but after B13 current sequence; GL-04c not closed",
   "efi_feasibility": "app-level UEFI boot already exists (tier2_uefi_boots_in_ovmf/tier2_uefi_pe_link); missing kernel loader stub; thin EFI loader S0-S3 candidate; risks 0x200000/identity map/ExitBootServices; not implemented; task-122 pending; physical UEFI ENV/user; no Gate/UEFI completion claim",
-  "evidence_counts": "B38-R34 aligned; totals 131/2905/6/2899/2901 (131 bins); snapshot docs/l9.5/evidence-counts.json",
+  "evidence_counts": "B38-R35 aligned; totals 131/2906/6/2900/2902 (131 bins); snapshot docs/l9.5/evidence-counts.json",
   "gl01_glibc": "D412: Rocky 10.3 current bundle clean VM strict air-gap 62/0/3 PASS (task-168 092760f3; full toolchain pass; doctor 0/0; LLVM found; tar/rpm/D180/rollback; --run ENV crt/gcc; deb untested). Ubuntu 24.04 pass, Fedora 43 pass, Rocky 10.3 pass; Rocky 9.9 overall fail 52/10/3 (glibc 2.34 lacks GLIBC_2.38; lanc/install/rpm/rollback run). lanc=musl static-pie no glibc; full toolchain min glibc >=2.38. Old F-04 33/0/1 kept; current Rocky10 evidence=task-168. D398 minimum-glibc boundary still pending user; not close GL-01/GL-10/Gate-L; no clean; no release",
   "goal": "goal-af1efcc3-b290-45b9-9a58-764f8f148ad8 paused/disarmed rev2 (user: do not watch every round; wait until B17 ends then dispatch new AI); handoff brief ready",
   "b14": {
@@ -207,7 +207,7 @@
   },
   "resumed": "2026-12-28T11:54 user: mainline runs mainline; Lead parallel tasks 170/171/172; no paid",
   "m1_readiness": "S1-S3 conditional pass -> task-147 M1 implementation may start (not proof/acceptance/safety); S1 HIR FnRef; S2 builtin generic/const init/Sync/zero-init+state gate; S3 acq_rel cmpxchg/acquire load/release store/lock cmpxchg retained; payload must atomic acquire/volatile in impl; x86_64 single-core only; SpinLock/Once not implemented; M1 non-contention only; M1 exit unmet; GL-04c not closed",
-  "miscompile_probes": 975,
+  "miscompile_probes": 976,
   "b15": {
     "rounds_done": 40,
     "rounds_committed": 40,
@@ -224,7 +224,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R"
   },
-  "state": "▶ B38 34/40（R34 Σ (n^1 mod 64)（n≤N））；tests 2901；miscompile 975/975；探针 714/6426；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/34；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B38 35/40（R35 Σ (n^2 mod 64)（n≤N））；tests 2902；miscompile 976/976；探针 715/6435；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/35；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "active": false,
     "note": "schedule-af161231 deleted 2027-01-01 08:4x per user: no periodic checks; dispatch new AI only when current writer cannot auto-continue; schedule_list 0"
@@ -314,7 +314,7 @@
   },
   "ledger_b26": "docs/l9.5/mainline-40-rounds-2026-12-30-b26.md",
   "takeover": {
-    "progress": "B38 34/40 at 2026-12-31"
+    "progress": "B38 35/40 at 2026-12-31"
   },
   "b27": {
     "state": "CLOSED 40/40; R1-R10 b25-takeover (D462); R11-R40 external mainline (D",
@@ -426,8 +426,8 @@
     "lead": "no checks; no schedule; if b29 cannot auto-continue/stops -> verify then dispatch fresh DSH subagent"
   },
   "b38": {
-    "state": "ACTIVE 34/40 by b29-takeover; R34 b958 sum of n^1 modulo 64; tests 2901; miscompile 975/975; probes 714 dirs/6426; matrix r1029",
-    "rounds_done": 34,
+    "state": "ACTIVE 35/40 by b29-takeover; R35 b959 sum of n^2 modulo 64; tests 2902; miscompile 976/976; probes 715 dirs/6435; matrix r1030",
+    "rounds_done": 35,
     "rounds_total": 40,
     "owner": "b29-takeover"
   },
@@ -443,7 +443,7 @@
     "hold_repos": "Man应用ui库/pure系统ui库/embedded系统ui库/驱动核心库/通用驱动库/iso驱动库/embedded驱动库 untouched (HOLD)",
     "exception": "not authorized; requires explicit user override recorded as new D"
   },
-  "design_docs_audit": "D500/D501 docs applied; D503 license/route supersedes: Pure last+shelved/non-commercial when revived; Man-App shelved; non-Pure MITNC commercial allowed; residuals in 19 D502/D503",
+  "design_docs_audit": "D503 route/license synced all repos (19 D504); Pure LICENSE unchanged (plan only); residuals in 19 D504",
   "embedded_kernel": {
     "decision": "D501 (user 11:32)",
     "status": "D501/D503 approved direction; not started; no code; language checklist unchanged",
@@ -454,5 +454,5 @@
     "order": "language -> editor -> four driver libs -> embedded general kernel -> Pure (last, shelved); Man-App shelved; BOMB after Pure",
     "scope": "approved defaults: QEMU + one Cortex-M + one RISC-V; small RTOS-like kernel; reuse driver libs/PlatformSpec/C ABI/optional embedded UI; no POSIX/Linux/network/FS/desktop/full MMU microkernel"
   },
-  "d503": "User 11:53: all except Pure = commercial use + open source (MITNC-1.0; anti-Anthropic/Claude; source-available not OSI); Pure = last stage, shelved, when revived open source but NO commercial use (separate license, planned); Man-App shelved. Route: language->editor->driver libs->embedded general kernel->Pure (last); BOMB after Pure; embedded kernel MITNC, 1.0/BOMB embedded product; no new Gate; no implementation."
+  "d503": "User 11:53: non-Pure = commercial + open source (MITNC-1.0; anti-Anthropic/Claude; source-available, not OSI); Pure = last stage, shelved; when revived source open but NO commercial use (separate license TBD; LICENSE unchanged); Man-App shelved. Route: language->editor->4 driver libs->embedded kernel->Pure (last); BOMB after Pure; kernel MITNC 1.0/BOMB product; no new Gate; no implementation. D504: D503 docs synced+pushed all 10 repos (19 D504)."
 }
