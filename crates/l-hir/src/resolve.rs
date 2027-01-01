@@ -3972,8 +3972,8 @@ impl Resolver<'_> {
                 for p in parts {
                     match p {
                         ast::FormatPart::Lit(s) => out.push(HirFormatPart::Lit(s.clone())),
-                        ast::FormatPart::Named(name) => match self.lookup(name) {
-                            Some(id) => {
+                        ast::FormatPart::Named(name) => {
+                            if let Some(id) = self.lookup(name) {
                                 // `@x` 也算读取 x（否则会误报 W-UNUSED-VARIABLE）
                                 self.read_locals.insert(id);
                                 out.push(HirFormatPart::Interp {
@@ -3984,16 +3984,44 @@ impl Resolver<'_> {
                                     },
                                     spec: ast::FormatSpec::plain(),
                                 });
+                            } else if let Some(id) = self.consts.get(name).copied() {
+                                // 2027-01-01 GL-04f：`@name` 也取顶层 `const`（13 章规范表：取局部/常量）；
+                                // 与 `@{name}` 走同一 Const 节点（前置登记，前向引用可用）。
+                                self.check_internal(name, *span, InternalKind::Const);
+                                out.push(HirFormatPart::Interp {
+                                    expr: HirExpr {
+                                        kind: HirExprKind::Const(id),
+                                        ty: None,
+                                        span: *span,
+                                    },
+                                    spec: ast::FormatSpec::plain(),
+                                });
+                            } else if let Some((lib, original)) = self.imported.get(name) {
+                                // `use 库::常量` 绑定后的裸名也可 `@name`（与 `@{name}` 一致）。
+                                out.push(HirFormatPart::Interp {
+                                    expr: HirExpr {
+                                        kind: HirExprKind::LibConst {
+                                            lib: lib.clone(),
+                                            name: original.clone(),
+                                        },
+                                        ty: None,
+                                        span: *span,
+                                    },
+                                    spec: ast::FormatSpec::plain(),
+                                });
+                            } else {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::UNDEFINED_NAME,
+                                        *span,
+                                        format!("`@{name}` 里的 `{name}` 没有定义"),
+                                    )
+                                    .with_help(
+                                        "`@name` 只接受局部变量/参数/顶层 `const`；字段/表达式用 `@{...}`",
+                                    ),
+                                );
                             }
-                            None => self.diags.push(
-                                Diagnostic::error(
-                                    codes::UNDEFINED_NAME,
-                                    *span,
-                                    format!("`@{name}` 里的 `{name}` 没有定义"),
-                                )
-                                .with_help("`@name` 只接受局部变量/参数；字段用 `@{...}`"),
-                            ),
-                        },
+                        }
                         ast::FormatPart::Interp { expr, spec } => {
                             out.push(HirFormatPart::Interp {
                                 expr: self.resolve_expr(expr),
