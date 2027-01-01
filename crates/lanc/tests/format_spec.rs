@@ -132,13 +132,13 @@ fn format_spec_boundaries() {
             "bool",
             "fn f() {\n    let b: bool = true\n    print(\"@{b:x}\")\n}\n",
             "E-FORMAT-TYPE",
-            "只能用于整数或浮点",
+            "只用于整数",
         ),
         (
             "str",
             "fn f() {\n    let s: &str = \"hi\"\n    print(\"@{s:x}\")\n}\n",
             "E-FORMAT-TYPE",
-            "只能用于整数或浮点",
+            "只用于整数",
         ),
         (
             "unknown",
@@ -215,8 +215,26 @@ fn format_spec_boundaries() {
         (
             "bool_prec",
             "fn f() {\n    let b: bool = true\n    print(\"@{b:.2}\")\n}\n",
-            "E-FORMAT-TYPE",
-            "只能用于整数或浮点",
+            "E-FORMAT-MISUSE",
+            "只能用于浮点",
+        ),
+        (
+            "bool_zero",
+            "fn f() {\n    let b: bool = true\n    print(\"@{b:08}\")\n}\n",
+            "E-FORMAT-MISUSE",
+            "零填充",
+        ),
+        (
+            "str_zero",
+            "fn f() {\n    let s: &str = \"hi\"\n    print(\"@{s:08}\")\n}\n",
+            "E-FORMAT-MISUSE",
+            "零填充",
+        ),
+        (
+            "str_prec",
+            "fn f() {\n    let s: &str = \"hi\"\n    print(\"@{s:8.2}\")\n}\n",
+            "E-FORMAT-MISUSE",
+            "只能用于浮点",
         ),
         (
             "prec_empty",
@@ -447,5 +465,45 @@ fn main() i64 {
         norm,
         "[    3.14][3.14    ][  3.14  ][3.14****][-0003.14][-00001.5][ 3.14159][3.14]\n[     inf][     NaN][    -inf][000-3.14][-3.14000][0-3.1400]\n",
         "浮点宽度/对齐输出不符：{out:?} err={err:?}"
+    );
+}
+
+/// `bool`/`&str` 宽度/对齐/居中/自定义填充：`str` 宽度按 UTF-8 字节计、空串、宽度不足不截断；
+/// `:0>8` 自定义填充合法（区别于零填充标志）；format/format_into 长度与字节。
+#[test]
+fn format_spec_bool_str_width() {
+    let body = r#"
+fn main() i64 {
+    let t: bool = true
+    let f: bool = false
+    let s: &str = "hi"
+    let e: &str = ""
+    let u: &str = "é"
+    print("[@{t:8}][@{t:<8}][@{t:^8}][@{f:*>8}][@{t:5}][@{f:2}][@{t:0>6}]\n")
+    print("[@{s:6}][@{s:<6}][@{s:^6}][@{s:_>6}][@{s:2}][@{e:3}][@{u:4}][@{s:0>8}]\n")
+    let fs: String = format("@{t:8}")
+    if string_len(fs) != 8usize { return 1i64 }
+    let mut buf: [u8; 64] = [0u8; 64]
+    let r: Result<usize, usize> = format_into(&mut buf, "x=@{s:*<5}")
+    let k = match r {
+        Result::Ok(v) => v,
+        Result::Err(v) => v,
+    }
+    if k != 7usize { return 2i64 }
+    if buf[0] != 120u8 { return 3i64 }
+    if buf[2] != 104u8 { return 4i64 }
+    if buf[3] != 105u8 { return 5i64 }
+    if buf[4] != 42u8 { return 6i64 }
+    if buf[6] != 42u8 { return 7i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("bs", body);
+    assert_eq!(c, Some(0), "程序应成功：{out}{err}");
+    let norm = out.replace("\r\n", "\n");
+    assert_eq!(
+        norm,
+        "[    true][true    ][  true  ][***false][ true][false][00true]\n[    hi][hi    ][  hi  ][____hi][hi][   ][  é][000000hi]\n",
+        "bool/str 宽度输出不符：{out:?} err={err:?}"
     );
 }

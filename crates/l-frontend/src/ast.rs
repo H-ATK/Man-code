@@ -715,7 +715,8 @@ pub enum FormatAlign {
 
 /// 2027-01-01 GL-04f：`@{}` 格式说明符（`[填充][<|>|^][0][宽度][.精度][x|X|b]`；
 /// 整数 v1 支持进制/宽度/对齐/零填充/自定义填充；浮点 v1 支持宽度/对齐/零填充/居中/自定义填充
-/// 与精度 `.N`（0..=9），不支持进制；`bool`/`str` 与 `Display` 未做）。
+/// 与精度 `.N`（0..=9），不支持进制；`bool`/`str` v1 支持宽度/对齐/居中/自定义填充（`str` 宽度
+/// 按 UTF-8 字节计）；`Display`/用户类型未做）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FormatSpec {
     pub radix: FormatRadix,

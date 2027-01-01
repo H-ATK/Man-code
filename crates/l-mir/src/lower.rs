@@ -5612,7 +5612,10 @@ impl<'a> FnBuilder<'a> {
                 spec: l_frontend::ast::FormatSpec::plain(),
             })
         } else if matches!(self.types.data(ty), TyData::Bool) {
-            Some(crate::mir::FormatPart::Bool(value))
+            Some(crate::mir::FormatPart::Bool {
+                value,
+                spec: l_frontend::ast::FormatSpec::plain(),
+            })
         } else {
             None
         }
@@ -5645,14 +5648,20 @@ impl<'a> FnBuilder<'a> {
         let mut parts = Vec::new();
         if let Some(m) = msg {
             self.push_assert_lit(&mut parts, &format!("{label} 失败: "));
-            parts.push(crate::mir::FormatPart::Str(m));
+            parts.push(crate::mir::FormatPart::Str {
+                value: m,
+                spec: l_frontend::ast::FormatSpec::plain(),
+            });
             self.push_assert_lit(&mut parts, "; left = ");
         } else {
             self.push_assert_lit(&mut parts, &format!("{label} 失败: left = "));
         }
         if is_str {
             self.push_assert_lit(&mut parts, "\"");
-            parts.push(crate::mir::FormatPart::Str(a.clone()));
+            parts.push(crate::mir::FormatPart::Str {
+                value: a.clone(),
+                spec: l_frontend::ast::FormatSpec::plain(),
+            });
             self.push_assert_lit(&mut parts, "\"");
         } else if let Some(pa) = pa {
             parts.push(pa);
@@ -5660,7 +5669,10 @@ impl<'a> FnBuilder<'a> {
         self.push_assert_lit(&mut parts, ", right = ");
         if is_str {
             self.push_assert_lit(&mut parts, "\"");
-            parts.push(crate::mir::FormatPart::Str(b.clone()));
+            parts.push(crate::mir::FormatPart::Str {
+                value: b.clone(),
+                spec: l_frontend::ast::FormatSpec::plain(),
+            });
             self.push_assert_lit(&mut parts, "\"");
         } else if let Some(pb) = pb {
             parts.push(pb);
@@ -5673,7 +5685,10 @@ impl<'a> FnBuilder<'a> {
     fn assert_failure_parts(&mut self, msg: Operand) -> Vec<crate::mir::FormatPart> {
         let mut parts = Vec::new();
         self.push_assert_lit(&mut parts, "assert 失败: ");
-        parts.push(crate::mir::FormatPart::Str(msg));
+        parts.push(crate::mir::FormatPart::Str {
+            value: msg,
+            spec: l_frontend::ast::FormatSpec::plain(),
+        });
         self.push_assert_lit(&mut parts, "\n");
         parts
     }
@@ -7554,9 +7569,9 @@ impl<'a> FnBuilder<'a> {
                             spec: *spec,
                         });
                     } else if matches!(self.types.data(ety), l_types::TyData::Bool) {
-                        mir_parts.push(crate::mir::FormatPart::Bool(value));
+                        mir_parts.push(crate::mir::FormatPart::Bool { value, spec: *spec });
                     } else {
-                        mir_parts.push(crate::mir::FormatPart::Str(value));
+                        mir_parts.push(crate::mir::FormatPart::Str { value, spec: *spec });
                     }
                 }
             }

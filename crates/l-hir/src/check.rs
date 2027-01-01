@@ -1262,7 +1262,8 @@ impl Checker<'_> {
                             }
                             // 2027-01-01 GL-04f：`@{}` 格式说明符。整数 v1 支持进制/宽度/对齐/
                             // 零填充/自定义填充；浮点 v1 支持宽度/对齐/零填充/居中/自定义填充
-                            // 与精度 `.N`（不支持进制）；`bool`/`str`/`&str` 未做，显式报错不静默。
+                            // 与精度 `.N`（不支持进制）；`bool`/`str`/`&str` v1 支持宽度/对齐/
+                            // 居中/自定义填充（`str` 宽度按字节计），进制/精度/零填充显式报错不静默。
                             if self.types.is_integer(t) {
                                 if spec.precision.is_some() {
                                     self.diags.push(
@@ -1290,16 +1291,42 @@ impl Checker<'_> {
                                     );
                                 }
                             } else if !spec.is_plain() {
-                                self.diags.push(
-                                    Diagnostic::error(
-                                        codes::FORMAT_TYPE,
-                                        e.span,
-                                        "`@{...}` 的格式说明符只能用于整数或浮点（v1）",
-                                    )
-                                    .with_help(
-                                        "`bool`/`str`/`&str` 的格式说明符未做；去掉 `:...`（整数用进制/宽度/对齐/零填充/自定义填充，浮点用宽度/对齐/零填充/居中/自定义填充与 `:.N`）",
-                                    ),
-                                );
+                                // `bool`/`str`/`&str`：v1 宽度/对齐/居中/自定义填充（`str` 宽度按字节）；
+                                // 进制/精度/零填充对非数值类型未做，显式报错。
+                                if spec.radix != l_frontend::ast::FormatRadix::Dec {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::FORMAT_TYPE,
+                                            e.span,
+                                            "进制说明符 `:x`/`:X`/`:b` 只用于整数（v1）",
+                                        )
+                                        .with_help(
+                                            "`bool`/`str`/`&str` 去掉进制；可用宽度/对齐/居中/自定义填充（`str` 宽度按字节计）",
+                                        ),
+                                    );
+                                } else if spec.precision.is_some() {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::FORMAT_MISUSE,
+                                            e.span,
+                                            "精度说明符 `.N` 只能用于浮点（v1）",
+                                        )
+                                        .with_help(
+                                            "`bool`/`str`/`&str` 去掉 `.N`；可用宽度/对齐/居中/自定义填充",
+                                        ),
+                                    );
+                                } else if spec.zero {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::FORMAT_MISUSE,
+                                            e.span,
+                                            "零填充 `0` 只支持整数/浮点（v1）",
+                                        )
+                                        .with_help(
+                                            "`bool`/`str`/`&str` 用自定义填充（如 `:0>8`）或在宽度前不加 `0`；宽度/对齐仍可用",
+                                        ),
+                                    );
+                                }
                             }
                         }
                     }

@@ -309,10 +309,16 @@ pub enum FormatPart {
         ty: TyId,
         spec: l_frontend::ast::FormatSpec,
     },
-    /// 布尔 → `true` / `false`
-    Bool(Operand),
-    /// `&str`（胖指针）
-    Str(Operand),
+    /// 布尔 → `true` / `false`；`spec`（GL-04f）：宽度/对齐/填充（`str_pad` 按文本长度补；v1 无零填充/进制/精度）。
+    Bool {
+        value: Operand,
+        spec: l_frontend::ast::FormatSpec,
+    },
+    /// `&str`（胖指针）；`spec`：宽度按 UTF-8 字节计（对齐/填充，v1 无零填充/进制/精度）。
+    Str {
+        value: Operand,
+        spec: l_frontend::ast::FormatSpec,
+    },
 }
 
 #[derive(Clone, Debug)]

@@ -333,8 +333,8 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
                     crate::mir::FormatPart::Lit { index } => format!("lit[{index}]"),
                     crate::mir::FormatPart::Int { value, .. }
                     | crate::mir::FormatPart::Float { value, .. }
-                    | crate::mir::FormatPart::Bool(value)
-                    | crate::mir::FormatPart::Str(value) => {
+                    | crate::mir::FormatPart::Bool { value, .. }
+                    | crate::mir::FormatPart::Str { value, .. } => {
                         format!("@{{{}}}", print_operand(value, f, types))
                     }
                 })
@@ -348,8 +348,8 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
                     crate::mir::FormatPart::Lit { index } => format!("lit[{index}]"),
                     crate::mir::FormatPart::Int { value, .. }
                     | crate::mir::FormatPart::Float { value, .. }
-                    | crate::mir::FormatPart::Bool(value)
-                    | crate::mir::FormatPart::Str(value) => {
+                    | crate::mir::FormatPart::Bool { value, .. }
+                    | crate::mir::FormatPart::Str { value, .. } => {
                         format!("@{{{}}}", print_operand(value, f, types))
                     }
                 })
@@ -363,8 +363,8 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
                     crate::mir::FormatPart::Lit { index } => format!("lit[{index}]"),
                     crate::mir::FormatPart::Int { value, .. }
                     | crate::mir::FormatPart::Float { value, .. }
-                    | crate::mir::FormatPart::Bool(value)
-                    | crate::mir::FormatPart::Str(value) => {
+                    | crate::mir::FormatPart::Bool { value, .. }
+                    | crate::mir::FormatPart::Str { value, .. } => {
                         format!("@{{{}}}", print_operand(value, f, types))
                     }
                 })

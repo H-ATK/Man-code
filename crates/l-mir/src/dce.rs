@@ -357,8 +357,8 @@ fn mark_rvalue(value: &Rvalue, read: &mut [u8]) {
                     crate::mir::FormatPart::Lit { .. } => {}
                     crate::mir::FormatPart::Int { value, .. }
                     | crate::mir::FormatPart::Float { value, .. }
-                    | crate::mir::FormatPart::Bool(value)
-                    | crate::mir::FormatPart::Str(value) => mark_operand(value, read),
+                    | crate::mir::FormatPart::Bool { value, .. }
+                    | crate::mir::FormatPart::Str { value, .. } => mark_operand(value, read),
                 }
             }
         }
@@ -369,8 +369,8 @@ fn mark_rvalue(value: &Rvalue, read: &mut [u8]) {
                     crate::mir::FormatPart::Lit { .. } => {}
                     crate::mir::FormatPart::Int { value, .. }
                     | crate::mir::FormatPart::Float { value, .. }
-                    | crate::mir::FormatPart::Bool(value)
-                    | crate::mir::FormatPart::Str(value) => mark_operand(value, read),
+                    | crate::mir::FormatPart::Bool { value, .. }
+                    | crate::mir::FormatPart::Str { value, .. } => mark_operand(value, read),
                 }
             }
         }
