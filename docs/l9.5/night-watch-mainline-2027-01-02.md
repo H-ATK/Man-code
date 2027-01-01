@@ -84,3 +84,4 @@ print('turnBoundary', rows['turnBoundary']['val'])
 - 2027-01-02 03:00：mainline goal active 33/40（cache mtime 02:59:55；lastTurn 738）；HEAD `9172cf05a`（03:00:00，刚提交，origin 尚在 `ec8147949`），02:35–03:00 有新提交 → 仍在自动推进，不打扰；未接班。下次巡查 03:30。
 - 2027-01-02 03:30：mainline goal active 36/40（cache mtime 03:29:26；lastTurn 741）；HEAD `eed12b70f`（03:20:34，origin 同步），03:10–03:20 有新提交 → 仍在自动推进，不打扰；未接班。下次巡查 04:00。
 - 2027-01-02 04:00：mainline goal active 39/40（cache mtime 03:59:44；lastTurn 744）；HEAD `57a97497e`（03:55:51，origin 同步），03:35–03:55 有新提交 → 仍在最后阶段，不打扰；未接班。下次巡查 04:30（预计 40/40 blocked，准备按 §4 接班）。
+- 2027-01-02 04:30：mainline goal active 39/40（cache mtime 04:29:59；lastTurn 744）；最新代码提交仍 `57a97497e`（03:55:51；origin 已同步，本半小时无新提交），但 lastStep 176569→176686、pendingCalls 有运行中调用、会话文件 04:29:57 仍在写 → 仍在长轮中推进，**未停摆**，不打扰、不接班。下次巡查 05:00。
