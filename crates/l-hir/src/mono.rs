@@ -2176,6 +2176,37 @@ impl<'a> Mono<'a> {
         }
     }
 
+    /// 2027-01-01 GL-11a：裸泛型函数调用 `f(...)`——所有泛型参数都有默认值时按默认值实例化（等价
+    /// `f::<T, ...>(...)`）；有参数缺默认值时明确报缺泛型实参（不再落到「找不到函数」）。
+    fn bare_generic_fn_call(&mut self, name: &str, span: Span) -> Option<String> {
+        let tpl = self.generics.get(name).copied()?;
+        let tparams = tpl.type_params.clone();
+        let missing: Vec<&str> = tparams
+            .iter()
+            .filter(|p| {
+                if p.is_const {
+                    p.default.is_none()
+                } else {
+                    p.default_ty.is_none()
+                }
+            })
+            .map(|p| p.name.as_str())
+            .collect();
+        if !missing.is_empty() {
+            self.err(
+                codes::TYPE_MISMATCH,
+                span,
+                format!(
+                    "泛型函数 `{name}` 的裸调用缺少泛型实参（`{}` 没有默认值）",
+                    missing.join("`/`")
+                ),
+                "写显式泛型实参（`f::<T>(...)`），或给尾部连续参数补默认值后裸调用 `f(...)`",
+            );
+            return None;
+        }
+        self.request_instance(name, &[], span)
+    }
+
     /// GL-11a（2027-01-01）：裸 `Enum::Variant`/`Type::assoc` 路径——根名是用户泛型类型且**全部**参数
     /// 都有默认值时按默认值实例化（`Opt::Some(..)`/`Arr::Data(..)`/`Pair::new(..)`）；含无默认值参数时
     /// 报缺泛型实参（提示 turbofish）；非泛型类型/已实例化路径原样返回。
@@ -2302,7 +2333,13 @@ impl<'a> Mono<'a> {
                 // GL-11a：裸泛型 struct 构造器用 const 默认值（`Buf(...)` → `Buf$k4(...)`）；
                 // 有缺省且无默认值的参数时由 bind_args 报 arity 错。
                 let callee = if let Expr::Path(n, sp) = callee.as_ref() {
-                    if !self.generics.contains_key(n) && self.generic_structs.contains_key(n) {
+                    if self.generics.contains_key(n) {
+                        // 2027-01-01 GL-11a：裸泛型函数调用按默认值实例化（`f(...)`/`zeros()`）；缺默认值报缺实参。
+                        match self.bare_generic_fn_call(n, *sp) {
+                            Some(spec) => Expr::Path(spec, *sp),
+                            None => Expr::Error(*sp),
+                        }
+                    } else if self.generic_structs.contains_key(n) {
                         match self.request_type_instance(n, &[], *sp) {
                             Some(spec) => Expr::Path(spec, *sp),
                             None => Expr::Error(*sp),
@@ -2532,19 +2569,8 @@ impl<'a> Mono<'a> {
             Item::Use(u) => Some(Item::Use(u.clone())),
             Item::Fn(f) => {
                 if !f.type_params.is_empty() {
-                    // GL-11a：函数类型参数默认值没有意义（v1 泛型函数调用须显式 turbofish，缺省不会推断）；
-                    // 明确拒绝而不是静默忽略。struct/enum 的类型默认值在类型位置/裸构造生效。
-                    if let Some(p) = f.type_params.iter().find(|p| p.default_ty.is_some()) {
-                        self.err(
-                            codes::UNSUPPORTED,
-                            p.span,
-                            format!(
-                                "函数 `{}` 的类型参数 `{}` 带默认值：函数类型参数默认值暂不支持（v1 泛型函数调用须显式 turbofish：`{}::<T>(...)`）",
-                                f.name, p.name, f.name
-                            ),
-                            "去掉函数类型参数默认值；默认值用于泛型 struct/enum 类型位置（`W`/`W(..)`）",
-                        );
-                    }
+                    // GL-11a（2027-01-01）：函数类型参数默认值已支持——显式 turbofish 覆盖；裸调用 `f(...)`
+                    // 在全部泛型参数都有默认值时按默认值实例化（见 `bare_generic_fn_call`）；缺省且无默认值报缺实参。
                     return None;
                 }
                 Some(Item::Fn(self.rewrite_fn(f, m, &f.name)))

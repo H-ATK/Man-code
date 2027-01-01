@@ -704,7 +704,7 @@ fn main() i64 {
     }
 }
 
-/// GL-11a：类型参数默认值负例——arity/非尾部/前向引用/函数默认值/impl 默认值/未知默认类型/const 参数无默认。
+/// GL-11a：类型参数默认值负例——arity/非尾部/前向引用/函数裸调用缺默认实参/函数默认值前向引用/impl 默认值/未知默认类型/const 参数无默认。
 #[test]
 fn type_param_defaults_diagnostics() {
     prepare("tdefneg");
@@ -728,11 +728,19 @@ fn type_param_defaults_diagnostics() {
             "E-TYPE-MISMATCH",
             "类型参数 `T` 的默认值引用了后面的类型参数 `U`",
         ),
+        // 2027-01-01：函数类型参数默认值已支持（`f(..)` 裸调用按默认值实例化；见
+        // `fn_type_param_defaults_and_bare_calls_run`）；缺省且无默认值的裸调用改报缺泛型实参。
         (
-            "td_fn",
-            "fn f<T = i64>(x: T) T {\n    return x\n}\nfn main() i64 {\n    return f::<i64>(1i64)\n}\n",
-            "E-UNSUPPORTED",
-            "函数 `f` 的类型参数 `T` 带默认值",
+            "td_fn_bare_missing",
+            "fn f<T = i64, U>(x: T, y: U) T {\n    return x\n}\nfn main() i64 {\n    return f(1i64, 2i64)\n}\n",
+            "E-TYPE-MISMATCH",
+            "泛型函数 `f` 的裸调用缺少泛型实参",
+        ),
+        (
+            "td_fn_fwd",
+            "fn f<T = U, U = i64>(x: T, y: U) T {\n    return x\n}\nfn main() i64 {\n    return f(1i64, 2i64)\n}\n",
+            "E-TYPE-MISMATCH",
+            "类型参数 `T` 的默认值引用了后面的类型参数 `U`",
         ),
         (
             "td_impl",
@@ -883,6 +891,82 @@ fn bare_generic_default_paths_diagnostics() {
         assert!(
             err.contains(code) && err.contains(needle),
             "{name} 应报 {code} +「{needle}」：{err}"
+        );
+    }
+}
+
+/// GL-11a（2027-01-01）：**函数类型参数默认值 + 裸泛型函数调用**——`f<T = i64>` 可裸调用 `f(5i64)` 按默认值实例化
+/// （`f$i64`）或显式 `f::<u8>(7u8)` 覆盖（`f$u8`）；`first<T = i64, U = T>` 尾部默认引用前参（`first$i64$i64`/
+/// `first$i64$u8`）；`zeros<const N: usize = 3>`/`zb<const N: usize = BASE>` 裸调用按 const 默认（`zeros$k3`/
+/// `zeros$k5`/`zb$k4`）；`pick<T = i64, const N: usize = 2>` 类型+const 组合默认（`pick$i64$k2`/`pick$u8$k3`）；
+/// 函数体内泛型 struct 默认仍可用（`wmk`→`W$i64`/`W$u8`）；`--run` exit 0 + MIR 实例断言。
+#[test]
+fn fn_type_param_defaults_and_bare_calls_run() {
+    const FN_DEFAULT_SRC: &str = r#"#[panic_handler]
+fn on_panic() ! { loop { } }
+
+const BASE: usize = 4
+struct W<T = i64> { v: T }
+fn f<T = i64>(x: T) T { return x }
+fn first<T = i64, U = T>(a: T, b: U) T {
+    let _ = b
+    return a
+}
+fn zeros<const N: usize = 3>() [u8; N] { return [0u8; N] }
+fn zb<const N: usize = BASE>() [u8; N] { return [0u8; N] }
+fn pick<T = i64, const N: usize = 2>(x: T) T { return x }
+fn wmk<T = i64>(x: T) W<T> { return W::<T>(x) }
+fn main() i64 {
+    if f(5i64) != 5i64 { return 1i64 }
+    if f::<u8>(7u8) != 7u8 { return 2i64 }
+    if f::<i64>(9i64) != 9i64 { return 3i64 }
+    if first(1i64, 2i64) != 1i64 { return 4i64 }
+    if first::<i64, u8>(11i64, 12u8) != 11i64 { return 5i64 }
+    let z: [u8; 3] = zeros()
+    if z[2] != 0u8 { return 6i64 }
+    let z2: [u8; 5] = zeros::<5>()
+    if z2[4] != 0u8 { return 7i64 }
+    let zbv: [u8; 4] = zb()
+    if zbv[3] != 0u8 { return 8i64 }
+    if pick(6i64) != 6i64 { return 9i64 }
+    if pick::<u8, 3>(7u8) != 7u8 { return 10i64 }
+    let w: W = wmk(3i64)
+    if w.v != 3i64 { return 11i64 }
+    let w2: W<u8> = wmk::<u8>(4u8)
+    if w2.v != 4u8 { return 12i64 }
+    return 0i64
+}"#;
+    prepare("fndefault");
+    let home = target_home("fndefault");
+    let src = source("fndefault", "fn_type_defaults.man", FN_DEFAULT_SRC);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(
+        c,
+        Some(0),
+        "函数类型参数默认值/裸调用程序应 exit 0：{out}{err}"
+    );
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    for inst in [
+        "f$i64",
+        "f$u8",
+        "first$i64$i64",
+        "first$i64$u8",
+        "zeros$k3",
+        "zeros$k5",
+        "zb$k4",
+        "pick$i64$k2",
+        "pick$u8$k3",
+        "wmk$i64",
+        "wmk$u8",
+        "W$i64",
+        "W$u8",
+    ] {
+        assert!(
+            mir.contains(inst),
+            "MIR 应含函数默认值实例 {inst}：
+{mir}"
         );
     }
 }
