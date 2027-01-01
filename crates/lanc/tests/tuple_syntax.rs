@@ -571,7 +571,7 @@ fn for_tuple_destructuring_diagnostics() {
             "n6_noniter.man",
             "fn main() i64 {\n    for (a, b) in 40i64 {\n        let _x: i64 = a + b\n    }\n    return 0i64\n}\n",
             "E-UNSUPPORTED",
-            "只能遍历切片、数组或",
+            "只能遍历切片、数组、`Vec<T>`",
         ),
         (
             "n7_owned_vec.man",

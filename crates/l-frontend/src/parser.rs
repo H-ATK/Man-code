@@ -1591,6 +1591,8 @@ impl Parser {
                         return saw_op;
                     }
                 }
+                // 元组类型 `(i64, &i64)` 不是 const 表达式（const 泛型仅 usize，不支持元组表达式）。
+                TokenKind::Comma => return false,
                 TokenKind::Plus
                 | TokenKind::Minus
                 | TokenKind::Star

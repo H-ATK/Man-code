@@ -15,7 +15,7 @@
 //!   全零结构体字段按类型还原零值；引用基字段读仍拒）；
 //!   **R22 起 `match` 表达式可作常量**（枚举/`Option`/`Result` 变体 + 载荷绑定、整数/bool/char
 //!   字面量、`_` 兜底；`const`/`static` 初值与 `const fn` 内皆可；arm 可读外层 `let`/参数）；
-//!   `for-each` 仅数组与 `&数组`/`&mut 数组`（2027-01-01，`const_fn_for_each_ref.rs` 2 tests；切片/Vec 仍拒）、字段与数组下标赋值（`a[i]`/复合/嵌套/结构体数组/位域元素；2027-01-01 起）在常量求值里已支持，解引用赋值仍显式 `E-UNSUPPORTED`（运行期调用不受限）；`let ... else` 常量求值已支持（`const_fn_let_else.rs` 3 tests）；
+//!   `for-each` 仅数组与 `&数组`/`&mut 数组`（2027-01-01，`const_fn_for_each_ref.rs` 2 tests；切片/Vec 仍拒）、字段与数组下标赋值（`a[i]`/复合/嵌套/结构体数组/位域元素；2027-01-01 起）在常量求值里已支持，解引用赋值仍显式 `E-UNSUPPORTED`（运行期调用不受限）；`let ... else` 常量求值已支持（`const_fn_let_else.rs` 3 tests）；2027-01-01 起 `if let`/`while let` 常量求值也支持（`const_fn_if_let.rs` 2 tests）；
 //!   **2027-01-01 起**：`unsafe { }` 按普通块求值、`unchecked { }` 内整数 `+ - *` 回绕（`const_fn_unsafe.rs` 3 tests；`unchecked` 不泄漏进被调 `const fn`）；
 //!   `const fn` 调用预算 fuel=1024 次、调用嵌套上限 32 层、**循环迭代预算 fuel=4096 次**；
 //!   `const fn` 结果**暂不能用于数组长度/重复次数**（resolve 层长度求值未接函数调用，后续轮）；

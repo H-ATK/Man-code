@@ -1610,7 +1610,7 @@ fn eval_const_fn_body(
     }
 }
 
-fn eval_const_block(
+fn eval_const_block_impl(
     block: &HirBlock,
     ret_ty: TyId,
     fallback: l_frontend::Span,
@@ -1618,6 +1618,7 @@ fn eval_const_block(
     consts: &[HirConst],
     fns: &[HirFn],
     ctx: &mut ConstEvalCtx,
+    discard_tail: bool,
 ) -> Result<ConstFlow, (l_frontend::Span, String)> {
     for stmt in &block.stmts {
         match stmt {
@@ -1670,11 +1671,12 @@ fn eval_const_block(
                 }
             }
             HirStmt::Semi(e) => {
-                let Some(t) = e.ty else {
-                    return Err((e.span, "常量语句缺少类型".to_string()));
-                };
                 // `assert(cond)` 语句：求值并丢弃 Unit 结果；假条件会带「编译期断言失败」前缀返回。
-                eval_const_expr(e, t, types, consts, fns, ctx)?;
+                // 2027-01-01：`if let`/`while let` 去糖产物（Match/Block 语句）按控制流求值。
+                match eval_const_semi_expr(e, ret_ty, fallback, types, consts, fns, ctx)? {
+                    ConstFlow::Normal => {}
+                    flow => return Ok(flow),
+                }
             }
             // GL-11a R12：局部变量赋值（`let mut`）；2027-01-01 起字段赋值支持普通字段替换 / 位域 RMW /
             // 嵌套字段链，且支持数组下标赋值（`a[i] = v`、`p.xs[i].f = v`、`m[i][j] = v`）；解引用赋值仍显式拒绝。
@@ -1952,9 +1954,128 @@ fn eval_const_block(
     if let Some(tail) = &block.tail {
         let expected = tail.ty.unwrap_or(ret_ty);
         let v = eval_const_expr(tail, expected, types, consts, fns, ctx)?;
+        // 2027-01-01 GL-11a：`if let`/`while let` 分支块是语句块（值为 `()`/`!`，丢弃），
+        // 其尾表达式不能当作函数 `return` 传播。
+        if discard_tail {
+            return Ok(ConstFlow::Normal);
+        }
         return Ok(ConstFlow::Return(v));
     }
     Ok(ConstFlow::Normal)
+}
+
+/// GL-11a（2027-01-01）：`if let`/`while let` 去糖后的分支块——按语句块求值（尾值丢弃，控制流照常传播）。
+fn eval_const_stmt_block(
+    block: &HirBlock,
+    ret_ty: TyId,
+    fallback: l_frontend::Span,
+    types: &TypeTable,
+    consts: &[HirConst],
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
+) -> Result<ConstFlow, (l_frontend::Span, String)> {
+    eval_const_block_impl(block, ret_ty, fallback, types, consts, fns, ctx, true)
+}
+
+/// `if let` 去糖：`match scrutinee { pat => { then }, _ => { else } }`（两臂均为语句块）。
+fn const_arms_are_iflet(arms: &[HirArm]) -> bool {
+    arms.len() == 2
+        && matches!(arms[1].pat, HirArmPat::Wild)
+        && arms
+            .iter()
+            .all(|a| matches!(a.body.kind, HirExprKind::Block(_)))
+}
+
+/// GL-11a（2027-01-01）：常量求值里的 `if let` 语句（`HirStmt::Semi(Match)` / `if let _` 的 Block）——
+/// 命中臂绑定进当前帧并求值其块，未命中走 `_` else 块；`return`/`break`/`continue` 流正常传给外层。
+#[allow(clippy::too_many_arguments)]
+fn eval_const_iflet_stmt(
+    scrutinee: &HirExpr,
+    arms: &[HirArm],
+    ret_ty: TyId,
+    fallback: l_frontend::Span,
+    types: &TypeTable,
+    consts: &[HirConst],
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
+) -> Result<ConstFlow, (l_frontend::Span, String)> {
+    let Some(sty) = scrutinee.ty else {
+        return Err((scrutinee.span, "常量 if let 的被匹配值缺少类型".to_string()));
+    };
+    let sv = eval_const_expr(scrutinee, sty, types, consts, fns, ctx)?;
+    for arm in arms {
+        let Some(binds) = const_pat_match(&arm.pat, &sv, types) else {
+            continue;
+        };
+        let HirExprKind::Block(block) = &arm.body.kind else {
+            return Err((arm.body.span, "常量 if let 分支体必须是块".to_string()));
+        };
+        // 绑定/块内局部进当前帧（外层局部仍可见），块结束截断恢复。
+        let pushed_frame = if ctx.frames.is_empty() {
+            ctx.frames.push(Vec::new());
+            true
+        } else {
+            false
+        };
+        let saved = ctx.frames.last().map(|f| f.len()).unwrap_or(0);
+        if let Some(frame) = ctx.frames.last_mut() {
+            frame.extend(binds);
+        }
+        let result = eval_const_stmt_block(block, ret_ty, fallback, types, consts, fns, ctx);
+        if let Some(frame) = ctx.frames.last_mut() {
+            frame.truncate(saved);
+        }
+        if pushed_frame {
+            ctx.frames.pop();
+        }
+        return result;
+    }
+    Err((
+        scrutinee.span,
+        "常量 if let 没有匹配的模式（checker 应已保证）".to_string(),
+    ))
+}
+
+/// GL-11a（2027-01-01）：常量语句表达式——`if let` 去糖产物（`Match` 两臂 Block）与 `if let _`（`Block`）
+/// 以流敏感方式求值；其余表达式仍按普通常量表达式求值并丢弃结果。
+#[allow(clippy::too_many_arguments)]
+fn eval_const_semi_expr(
+    e: &HirExpr,
+    ret_ty: TyId,
+    fallback: l_frontend::Span,
+    types: &TypeTable,
+    consts: &[HirConst],
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
+) -> Result<ConstFlow, (l_frontend::Span, String)> {
+    if let HirExprKind::Block(block) = &e.kind {
+        return eval_const_stmt_block(block, ret_ty, fallback, types, consts, fns, ctx);
+    }
+    if let HirExprKind::Match { scrutinee, arms } = &e.kind {
+        if const_arms_are_iflet(arms) {
+            return eval_const_iflet_stmt(
+                scrutinee, arms, ret_ty, fallback, types, consts, fns, ctx,
+            );
+        }
+    }
+    let Some(t) = e.ty else {
+        return Err((e.span, "常量语句缺少类型".to_string()));
+    };
+    eval_const_expr(e, t, types, consts, fns, ctx)?;
+    Ok(ConstFlow::Normal)
+}
+
+/// 普通块求值（尾表达式作为函数返回值，`return` 语义）。
+fn eval_const_block(
+    block: &HirBlock,
+    ret_ty: TyId,
+    fallback: l_frontend::Span,
+    types: &TypeTable,
+    consts: &[HirConst],
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
+) -> Result<ConstFlow, (l_frontend::Span, String)> {
+    eval_const_block_impl(block, ret_ty, fallback, types, consts, fns, ctx, false)
 }
 
 fn eval_const_stmt(
@@ -2008,11 +2129,7 @@ fn eval_const_stmt(
             Ok(ConstFlow::Return(v))
         }
         HirStmt::Semi(e) => {
-            let Some(t) = e.ty else {
-                return Err((e.span, "常量语句缺少类型".to_string()));
-            };
-            eval_const_expr(e, t, types, consts, fns, ctx)?;
-            Ok(ConstFlow::Normal)
+            eval_const_semi_expr(e, ret_ty, fallback, types, consts, fns, ctx)
         }
         HirStmt::Break => Ok(ConstFlow::Break),
         HirStmt::Continue => Ok(ConstFlow::Continue),

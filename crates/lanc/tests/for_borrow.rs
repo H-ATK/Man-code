@@ -501,7 +501,7 @@ fn box_chain_for_each_boundaries() {
     cases.push((
         "n4_box_string.man",
         "fn main() i64 {\n    let b: Box<String> = box_new(string_from(\"ab\"))\n    for x in b { let n: i64 = string_len(*x) as i64 }\n    return 0i64\n}\n".to_string(),
-        "只能遍历切片、数组或 `Vec<T>`",
+        "只能遍历切片、数组、`Vec<T>`",
     ));
     cases.push((
         "n5_move_while_shared_borrow.man",

@@ -176,7 +176,7 @@ fn user_ptr_deref_index_and_type_rules() {
             "user_for_slice.man",
             "fn f(a: usize) {\n    let s: UserSlice<u8> = user_slice_from(a, 4usize)\n    for x in s {\n    }\n}\n",
             "E-UNSUPPORTED",
-            "只能遍历切片、数组或 `Vec<T>`",
+            "只能遍历切片、数组、`Vec<T>`",
         ),
         (
             "user_mut_len.man",
