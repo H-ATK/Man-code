@@ -537,3 +537,141 @@ fn const_array_len_diagnostics() {
         );
     }
 }
+
+/// GL-11a（2027-01-01）：`const` 数组下标进长度位置——`A[1]`/`A[I]`/`A[IDX]`、嵌套 `NEST[1][0]`、
+/// 重复数组 `REP[3]`、结构体数组字段 `H.arr[1]`、元组内数组 `T.0[1]`、别名 `U[2]`、表达式 `A[I - 1] + A[0]`、
+/// 重复次数 `[7u8; A[0]]`（只支持直接数组初值/`[v; N]`/别名；`const fn` 调用/局部变量仍拒）。
+const ARRAY_INDEX_LEN_SRC: &str = r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Holder {
+    arr: [usize; 2],
+    k: usize,
+}
+const A: [usize; 3] = [2usize, 4usize, 6usize]
+const I: usize = 2usize
+const IDX: usize = 1usize
+const NEST: [[usize; 2]; 2] = [[1usize, 3usize], [5usize, 7usize]]
+const REP: [usize; 4] = [3usize; 4]
+const H: Holder = Holder([3usize, 6usize], 1usize)
+const T: ([usize; 2], usize) = ([2usize, 4usize], 9usize)
+const U: [usize; 3] = A
+fn main() i64 {
+    let a: [u8; A[1]] = [0u8; A[1]]
+    let b: [u8; A[I]] = [0u8; A[I]]
+    let c: [u8; A[IDX]] = [0u8; A[IDX]]
+    let d: [u8; NEST[1][0]] = [0u8; NEST[1][0]]
+    let e: [u8; REP[3]] = [0u8; REP[3]]
+    let f: [u8; H.arr[1]] = [0u8; H.arr[1]]
+    let g: [u8; U[2]] = [0u8; U[2]]
+    let h: [u8; T.0[1]] = [0u8; T.0[1]]
+    let i: [u8; A[I - 1] + A[0]] = [0u8; A[I - 1] + A[0]]
+    let j: [u8; 2] = [7u8; A[0]]
+    if size_of::<[u8; A[1]]>() != 4usize { return 1i64 }
+    if size_of::<[u8; A[I]]>() != 6usize { return 2i64 }
+    if size_of::<[u8; A[IDX]]>() != 4usize { return 3i64 }
+    if size_of::<[u8; NEST[1][0]]>() != 5usize { return 4i64 }
+    if size_of::<[u8; REP[3]]>() != 3usize { return 5i64 }
+    if size_of::<[u8; H.arr[1]]>() != 6usize { return 6i64 }
+    if size_of::<[u8; U[2]]>() != 6usize { return 7i64 }
+    if size_of::<[u8; T.0[1]]>() != 4usize { return 8i64 }
+    if size_of::<[u8; A[I - 1] + A[0]]>() != 6usize { return 9i64 }
+    if a[3] != 0u8 || b[5] != 0u8 || c[3] != 0u8 || d[4] != 0u8 { return 10i64 }
+    if e[2] != 0u8 || f[5] != 0u8 || g[5] != 0u8 || h[3] != 0u8 { return 11i64 }
+    if i[5] != 0u8 || j[1] != 7u8 { return 12i64 }
+    return 0i64
+}
+"#;
+
+/// GL-11a：`const` 数组下标进长度位置的负例——越界/负下标/常量越界/bool/浮点/非数组/别名环/运行时下标/`const fn` 初值/元素自引用。
+#[test]
+fn const_array_index_len_diagnostics() {
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "arr_oob.man",
+            "const A: [usize; 3] = [1usize, 2usize, 3usize]\nfn main() i64 {\n    let a: [u8; A[3]] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "常量 `A[3]` 下标越界（数组长度 3",
+        ),
+        (
+            "arr_neg_idx.man",
+            "const A: [usize; 3] = [1usize, 2usize, 3usize]\nfn main() i64 {\n    let a: [u8; A[-1]] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "数组下标不能为负：-1",
+        ),
+        (
+            "arr_const_oob.man",
+            "const A: [usize; 3] = [1usize, 2usize, 3usize]\nconst J: usize = 5usize\nfn main() i64 {\n    let a: [u8; A[J]] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "常量 `A[5]` 下标越界（数组长度 3",
+        ),
+        (
+            "arr_bool_idx.man",
+            "const A: [usize; 3] = [1usize, 2usize, 3usize]\nfn main() i64 {\n    let a: [u8; A[true]] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "数组下标必须是整数常量（实际是 bool）",
+        ),
+        (
+            "arr_float_idx.man",
+            "const A: [usize; 3] = [1usize, 2usize, 3usize]\nfn main() i64 {\n    let a: [u8; A[1.0]] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "数组下标必须是整数常量（实际是 f64）",
+        ),
+        (
+            "arr_non_array.man",
+            "const X: usize = 4usize\nfn main() i64 {\n    let a: [u8; X[0]] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "不是数组；长度表达式只支持对 `const` 数组下标",
+        ),
+        (
+            "arr_alias_cycle.man",
+            "const A: [usize; 2] = [1usize, 2usize]\nconst B: [usize; 2] = C\nconst C: [usize; 2] = B\nfn main() i64 {\n    let a: [u8; B[0]] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "常量别名/字段链过深或存在循环",
+        ),
+        (
+            "arr_runtime_idx.man",
+            "const A: [usize; 2] = [1usize, 2usize]\nfn main() i64 {\n    let n: usize = 1usize\n    let a: [u8; A[n]] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-RESOLVE-UNDEFINED",
+            "找不到名字 `n`",
+        ),
+        (
+            "arr_constfn_init.man",
+            "fn make() [usize; 2] {\n    return [1usize, 2usize]\n}\nconst A: [usize; 2] = make()\nfn main() i64 {\n    let a: [u8; A[0]] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "初值不是直接数组字面量",
+        ),
+        (
+            "arr_elem_cycle.man",
+            "const A: [usize; 2] = [A[0], 2usize]\nfn main() i64 {\n    let a: [u8; A[0]] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "循环引用（再次遇到常量 `A`）",
+        ),
+    ];
+    for (name, text, code, needle) in cases {
+        let src = source(name, text);
+        let home = target_home("arr_idx_neg");
+        let (exit, _out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(exit, Some(1), "{name} 应报错（exit 1）：{err}");
+        assert!(
+            err.contains(code) && err.contains(needle),
+            "{name} 应报 {code} +「{needle}」：{err}"
+        );
+    }
+}
+
+/// GL-11a：`const` 数组下标进长度位置（`A[1]`/`A[I]`/嵌套/字段后标/别名/表达式/重复次数）。
+#[test]
+fn const_array_index_in_array_lengths_run() {
+    let src = source("const_arr_idx_len.man", ARRAY_INDEX_LEN_SRC);
+    let home = target_home("arr_idx_len");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "const 数组下标作数组长度/重复次数应可运行：stdout={out} stderr={err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}

@@ -2085,6 +2085,12 @@ impl Resolver<'_> {
                 // GL-11a：长度表达式里的 `const` 元组字段 `T.N`——base 里的 `T` 仍按常量引用检查；
                 // 字段存在性/类型由 `infer_len_expr_ty`/`eval_len_value` 报错。
                 E::Field { base, .. } => walk(base, const_asts, missing, found),
+                // GL-11a：`const` 数组下标 `A[1]`——base 的常量与下标表达式里的常量都要检查；
+                // 下标类型/越界/负值由 `infer_len_expr_ty`/`eval_len_value` 报错。
+                E::Index { base, index, .. } => {
+                    walk(base, const_asts, missing, found);
+                    walk(index, const_asts, missing, found);
+                }
                 _ => {}
             }
         }
@@ -2301,6 +2307,24 @@ impl Resolver<'_> {
                 match self.const_len_ty_of_decl(&field_ty) {
                     Some(t) => Ok(Some(t)),
                     None => Ok(Some(LenTy::Other(ast_type_name(&field_ty)))),
+                }
+            }
+            // GL-11a：`const` 数组下标进长度位置（`A[1]`/`A[I]`/嵌套 `A[0][1]`/字段后标 `S.arr[1]`）。
+            // 这里只推断元素类型并检查下标类型；取值/越界/负下标留给求值阶段（E-UNSUPPORTED）。
+            E::Index { index, .. } => {
+                let ity = self.infer_len_expr_ty(index)?;
+                if let Some(t) = &ity {
+                    if !matches!(t, LenTy::Int { .. }) {
+                        return Err(LenExprErr::Type(format!(
+                            "数组下标必须是整数常量（实际是 {}）",
+                            len_ty_name(t)
+                        )));
+                    }
+                }
+                let elem_ty = self.len_expr_const_type(expr).map_err(LenExprErr::Type)?;
+                match self.const_len_ty_of_decl(&elem_ty) {
+                    Some(t) => Ok(Some(t)),
+                    None => Ok(Some(LenTy::Other(ast_type_name(&elem_ty)))),
                 }
             }
             E::Unary { op, expr, .. } => match op {
@@ -2797,6 +2821,28 @@ impl Resolver<'_> {
                 visiting.pop();
                 r
             }
+            // GL-11a：`const` 数组下标 `A[1]`（元素按自身类型求值；只支持直接数组初值/别名）。
+            E::Index { .. } => {
+                let (cname, elem_ty, elem) = self.len_const_aggregate(expr, 0)?;
+                let Some(target) = self.const_len_ty_of_decl(&elem_ty) else {
+                    return Err(format!(
+                        "常量 `{cname}` 的数组元素类型是 {}，不是整数/bool/char",
+                        ast_type_name(&elem_ty)
+                    ));
+                };
+                if target != expected {
+                    return Err(format!(
+                        "常量 `{cname}[…]` 的类型与上下文不一致（需要显式 `as` 转换）"
+                    ));
+                }
+                if visiting.iter().any(|n| n == &cname) {
+                    return Err(format!("存在循环引用（再次遇到常量 `{cname}`）"));
+                }
+                visiting.push(cname);
+                let r = self.eval_len_value(&elem, expected, visiting);
+                visiting.pop();
+                r
+            }
             E::Path(name, _) => {
                 let Some((ty, _)) = self.const_asts.get(name).cloned() else {
                     return Err(format!("找不到常量 `{name}`"));
@@ -2904,8 +2950,13 @@ impl Resolver<'_> {
                 let (fty, elem) = self.len_const_field_of(&root, &bty, &binit, name)?;
                 Ok((root, fty, elem))
             }
+            E::Index { base, index, .. } => {
+                let (root, bty, binit) = self.len_const_aggregate(base, depth + 1)?;
+                let (ety, elem) = self.len_const_index_of(&root, &bty, &binit, index, depth + 1)?;
+                Ok((root, ety, elem))
+            }
             _ => Err(
-                "长度表达式的字段访问只支持 `const` 元组/结构体字段（`T.1`/`S.x`/嵌套 `T.0.1`/别名）"
+                "长度表达式的聚合访问只支持 `const` 元组/结构体字段与数组下标（`T.1`/`S.x`/`A[1]`/嵌套/别名）"
                     .to_string(),
             ),
         }
@@ -3005,6 +3056,330 @@ impl Resolver<'_> {
                 "常量 `{root}` 的类型是 {}，不是元组/结构体；长度表达式只支持 `const` 聚合字段",
                 ast_type_name(other)
             )),
+        }
+    }
+
+    /// GL-11a：仅取常量聚合/下标表达式的类型（`&self`；不取值、不判越界——供 `infer_len_expr_ty`
+    /// 在类型阶段确定 `A[i]` 的元素类型；取值/越界由求值阶段报）。
+    fn len_expr_const_type(&self, expr: &ast::Expr) -> Result<ast::Type, String> {
+        use ast::Expr as E;
+        match expr {
+            E::Paren(inner) => self.len_expr_const_type(inner),
+            E::Path(name, _) => self.len_const_value(name, 0).map(|(ty, _)| ty),
+            E::Field { base, name, .. } => {
+                let bty = self.len_expr_const_type(base)?;
+                match &bty {
+                    ast::Type::Tuple(items) => {
+                        let idx: usize = name.parse().map_err(|_| {
+                            format!("`{name}`：元组字段必须是 0 基下标（如 `T.0`）")
+                        })?;
+                        items
+                            .get(idx)
+                            .cloned()
+                            .ok_or_else(|| format!("元组没有字段 `.{idx}`（长度 {}）", items.len()))
+                    }
+                    ast::Type::Named(struct_name) => {
+                        let Some(decl) = self.struct_asts.get(struct_name) else {
+                            return Err(format!(
+                                "常量 `{struct_name}` 的类型不是结构体；长度表达式只支持 `const` 元组/结构体字段与数组下标"
+                            ));
+                        };
+                        decl.fields
+                            .iter()
+                            .find(|f| f.name == *name)
+                            .map(|f| f.ty.clone())
+                            .ok_or_else(|| format!("结构体 `{struct_name}` 没有字段 `{name}`"))
+                    }
+                    other => Err(format!(
+                        "类型 {} 不是元组/结构体；长度表达式只支持 `const` 聚合字段",
+                        ast_type_name(other)
+                    )),
+                }
+            }
+            E::Index { base, .. } => {
+                let bty = self.len_expr_const_type(base)?;
+                match bty {
+                    ast::Type::Array { elem, .. } => Ok(*elem),
+                    other => Err(format!(
+                        "类型 {} 不是数组；长度表达式只支持对 `const` 数组下标",
+                        ast_type_name(&other)
+                    )),
+                }
+            }
+            _ => Err(
+                "长度表达式的字段/下标访问只支持 `const` 元组/结构体字段与数组下标（`T.1`/`S.x`/`A[1]`/嵌套/别名）"
+                    .to_string(),
+            ),
+        }
+    }
+
+    /// GL-11a：从 `(根常量名, 基类型, 基初值)` 取一个数组下标（`A[1]`/`A[I]`/嵌套数组/别名）。
+    /// 下标必须是整数常量且 `0 <= 下标 < 长度`；只支持直接数组初值 `[a, b]` / `[v; N]`。
+    fn len_const_index_of(
+        &self,
+        root: &str,
+        base_ty: &ast::Type,
+        base_init: &ast::Expr,
+        index: &ast::Expr,
+        depth: usize,
+    ) -> Result<(ast::Type, ast::Expr), String> {
+        use ast::Expr as E;
+        if depth > 32 {
+            return Err("数组下标表达式过深或存在循环".to_string());
+        }
+        let ast::Type::Array { elem, .. } = base_ty else {
+            return Err(format!(
+                "常量 `{root}` 的类型是 {}，不是数组；长度表达式只支持对 `const` 数组下标",
+                ast_type_name(base_ty)
+            ));
+        };
+        // 下标必须是整数常量（bool/char/浮点等给出明确类型错误）。
+        if let Some(t) = self.infer_len_expr_ty(index).map_err(|e| e.msg())? {
+            if !matches!(t, LenTy::Int { .. }) {
+                return Err(format!(
+                    "数组下标必须是整数常量（实际是 {}）",
+                    len_ty_name(&t)
+                ));
+            }
+        }
+        let mut visiting = Vec::new();
+        let idx = self.eval_len_index_int(index, &mut visiting, depth)?;
+        let (alen, elem_ast): (u64, Option<ast::Expr>) = match base_init {
+            E::ArrayLit { elems, .. } => (elems.len() as u64, elems.get(idx as usize).cloned()),
+            E::Repeat { value, count, .. } => {
+                let alen = self.eval_len_index_int(count, &mut Vec::new(), depth)?;
+                let elem = if idx < alen {
+                    Some((**value).clone())
+                } else {
+                    None
+                };
+                (alen, elem)
+            }
+            _ => {
+                return Err(format!(
+                    "常量 `{root}` 的初值不是直接数组字面量（长度上下文只支持 `[a, b]` / `[v; N]` 或别名）"
+                ))
+            }
+        };
+        if idx >= alen {
+            return Err(format!(
+                "常量 `{root}[{idx}]` 下标越界（数组长度 {alen}；长度表达式下标必须 < 长度）"
+            ));
+        }
+        let Some(elem_init) = elem_ast else {
+            return Err(format!(
+                "常量 `{root}` 的初值数组缺少下标 {idx}（元素数 {alen}）"
+            ));
+        };
+        Ok(((**elem).clone(), elem_init))
+    }
+
+    /// GL-11a：长度位置数组下标的整数常量求值（纯 `&self`；供 `len_const_aggregate` 在推断/求值共用）。
+    /// 支持整数字面量、顶层 `const` 名、括号、一元 `-`、`+ - * / % & | ^ << >>`、整数 `as` 整数、
+    /// 聚合字段/下标；bool/char/浮点/比较/逻辑/调用明确报错。返回非负 `u64`。
+    fn eval_len_index_int(
+        &self,
+        expr: &ast::Expr,
+        visiting: &mut Vec<String>,
+        depth: usize,
+    ) -> Result<u64, String> {
+        if depth > 32 {
+            return Err("数组下标表达式过深或存在循环".to_string());
+        }
+        let ty = match self.infer_len_expr_ty(expr) {
+            Ok(Some(t)) => t,
+            Ok(None) => LenTy::Int {
+                bits: 64,
+                signed: true,
+            },
+            Err(e) => return Err(e.msg()),
+        };
+        if !matches!(ty, LenTy::Int { .. }) {
+            return Err(format!(
+                "数组下标必须是整数常量（实际是 {}）",
+                len_ty_name(&ty)
+            ));
+        }
+        let val = self.eval_len_index_val(expr, ty.clone(), visiting, depth)?;
+        let LenVal::Int(raw) = val else {
+            return Err("数组下标必须是整数常量".to_string());
+        };
+        let LenTy::Int { bits, signed } = ty else {
+            unreachable!()
+        };
+        if signed {
+            let sv = l_types::const_eval::int_sext(raw, bits);
+            if sv < 0 {
+                return Err(format!("数组下标不能为负：{sv}"));
+            }
+            Ok(sv as u64)
+        } else {
+            Ok(raw & l_types::const_eval::int_mask(bits))
+        }
+    }
+
+    /// `eval_len_index_int` 的纯求值核心（只接受整数表达式；`expected` 由整条表达式类型推断）。
+    fn eval_len_index_val(
+        &self,
+        expr: &ast::Expr,
+        expected: LenTy,
+        visiting: &mut Vec<String>,
+        depth: usize,
+    ) -> Result<LenVal, String> {
+        use ast::Expr as E;
+        if depth > 32 {
+            return Err("数组下标表达式过深或存在循环".to_string());
+        }
+        match expr {
+            E::Paren(inner) => self.eval_len_index_val(inner, expected, visiting, depth + 1),
+            E::Int { value, .. } => match expected {
+                LenTy::Int { bits, .. } => Ok(LenVal::Int(
+                    *value & l_types::const_eval::int_mask(bits),
+                )),
+                _ => Err("整数字面量与数组下标类型不一致".to_string()),
+            },
+            E::Path(name, _) => {
+                let Some((ty, init)) = self.const_asts.get(name).cloned() else {
+                    return Err(format!("找不到常量 `{name}`"));
+                };
+                let Some(target) = self.const_len_ty_of_decl(&ty) else {
+                    return Err(format!(
+                        "常量 `{name}` 的类型是 {}，不是整数",
+                        ast_type_name(&ty)
+                    ));
+                };
+                if target != expected {
+                    return Err(format!(
+                        "常量 `{name}` 的类型与数组下标上下文不一致（需要显式 `as` 转换）"
+                    ));
+                }
+                if visiting.iter().any(|n| n == name) {
+                    return Err(format!("存在循环引用（再次遇到常量 `{name}`）"));
+                }
+                visiting.push(name.clone());
+                let r = self.eval_len_index_val(&init, target, visiting, depth + 1);
+                visiting.pop();
+                r
+            }
+            E::Unary {
+                op,
+                expr: inner,
+                ..
+            } => match (op, expected.clone()) {
+                (ast::UnOp::Neg, LenTy::Int { bits, .. }) => {
+                    let LenVal::Int(x) =
+                        self.eval_len_index_val(inner, expected, visiting, depth + 1)?
+                    else {
+                        return Err("`-` 的操作数不是整数常量".to_string());
+                    };
+                    Ok(LenVal::Int(
+                        0u64.wrapping_sub(x) & l_types::const_eval::int_mask(bits),
+                    ))
+                }
+                _ => Err("数组下标只支持整数常量（一元 `-`）".to_string()),
+            },
+            E::Binary {
+                op, lhs, rhs, ..
+            } => {
+                use ast::BinOp as B;
+                let LenTy::Int { bits, signed } = expected else {
+                    return Err("数组下标必须是整数常量".to_string());
+                };
+                use l_types::const_eval::IntOp as I;
+                let iop = match op {
+                    B::Add => I::Add,
+                    B::Sub => I::Sub,
+                    B::Mul => I::Mul,
+                    B::Div => I::Div,
+                    B::Rem => I::Rem,
+                    B::BitAnd => I::BitAnd,
+                    B::BitOr => I::BitOr,
+                    B::BitXor => I::BitXor,
+                    B::Shl => I::Shl,
+                    B::Shr => I::Shr,
+                    _ => {
+                        return Err(
+                            "数组下标只支持整数算术/位运算/移位（比较/逻辑结果为 bool）".to_string()
+                        )
+                    }
+                };
+                let LenVal::Int(a) =
+                    self.eval_len_index_val(lhs, expected.clone(), visiting, depth + 1)?
+                else {
+                    return Err("整数运算的操作数不是整数常量".to_string());
+                };
+                let LenVal::Int(b) =
+                    self.eval_len_index_val(rhs, expected, visiting, depth + 1)?
+                else {
+                    return Err("整数运算的操作数不是整数常量".to_string());
+                };
+                l_types::const_eval::int_binop(iop, a, b, bits, signed).map(LenVal::Int)
+            }
+            E::Cast {
+                expr: inner, ty, ..
+            } => {
+                let Some(LenTy::Int {
+                    bits: to_bits, ..
+                }) = self.const_len_ty_of_decl(ty)
+                else {
+                    return Err("数组下标的 `as` 只支持转换到整数类型".to_string());
+                };
+                let from = match self.infer_len_expr_ty(inner) {
+                    Ok(Some(t)) => t,
+                    Ok(None) => LenTy::Int {
+                        bits: 64,
+                        signed: true,
+                    },
+                    Err(e) => return Err(e.msg()),
+                };
+                let (from_bits, from_signed) = match &from {
+                    LenTy::Int { bits, signed } => (*bits, *signed),
+                    _ => {
+                        return Err(
+                            "数组下标的 `as` 目前只支持整数到整数（bool/char 请先存成 `usize` 常量）"
+                                .to_string(),
+                        )
+                    }
+                };
+                let LenVal::Int(raw) =
+                    self.eval_len_index_val(inner, from, visiting, depth + 1)?
+                else {
+                    return Err("数组下标的 `as` 操作数不是整数常量".to_string());
+                };
+                let mask_to = l_types::const_eval::int_mask(to_bits);
+                let ext: u64 = if from_signed {
+                    l_types::const_eval::int_sext(raw, from_bits) as u64
+                } else {
+                    raw & l_types::const_eval::int_mask(from_bits)
+                };
+                Ok(LenVal::Int(ext & mask_to))
+            }
+            E::Field { .. } | E::Index { .. } => {
+                // 聚合字段/下标作下标值（`A[P.i]`、`A[B[0]]`）；复用既有聚合解析（纯 `&self`）。
+                let (root, ty, elem) = self.len_const_aggregate(expr, depth + 1)?;
+                let Some(target) = self.const_len_ty_of_decl(&ty) else {
+                    return Err(format!(
+                        "常量 `{root}` 的字段/元素类型是 {}，不是整数",
+                        ast_type_name(&ty)
+                    ));
+                };
+                if target != expected {
+                    return Err(format!(
+                        "常量 `{root}` 的字段/元素类型与数组下标上下文不一致（需要显式 `as` 转换）"
+                    ));
+                }
+                if visiting.iter().any(|n| n == &root) {
+                    return Err(format!("存在循环引用（再次遇到常量 `{root}`）"));
+                }
+                visiting.push(root);
+                let r = self.eval_len_index_val(&elem, expected, visiting, depth + 1);
+                visiting.pop();
+                r
+            }
+            _ => Err(
+                "数组下标必须是整数常量（支持整数字面量/顶层 const/算术/位运算/移位/`as`/聚合字段）"
+                    .to_string(),
+            ),
         }
     }
 
