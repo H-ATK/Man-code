@@ -1,12 +1,12 @@
 {
-  "updated_at": "2027-01-01T14:38:55+08:00",
+  "updated_at": "2027-01-01T14:41:55+08:00",
   "stage": "D518（用户“直接开”）：D398 按推荐边界定案；启动外部试用准备（manual-writer B7）、独立预审（auditor）、运行态无遥测观察（verify-runtime）；core-2 位域 S3/S4 WIP；dap-debug 全局 DWARF DIE 6d2ac69a4；清单优先/无中期全量门/性能/探针；Gate-L NOT_PASSED；不称 clean。",
   "tests": 2917,
-  "commit": "latest code 38b2b6c75（DAP Globals）/2725a829d（位域 S6）；docs D520 见 git log",
+  "commit": "latest 528b02f0e（B9）/3692da63c（runtime 观察）/3defa8add（auditor）；docs D521 见 git log",
   "miscompile_probes": 991,
-  "state": "▶ 清单优先并行（B39 停于 R10/40）；core-2 OQ-U-05 S2–S6 完成（bitfields 14/14；下一项 GL-04e）；dap-debug DAP Globals 38b2b6c75（DAP-only 已尽停等）；ISS-07 P1 交 fixer 复核；manual-writer B8；auditor/verify-runtime 运行中；D519 试用后置；不称 clean",
+  "state": "▶ 清单优先并行（B39 停于 R10/40）；core-2 GL-04e 进行中（OQ-U-05 S2–S6 已落）；ISS-07 P1 独立复核 FIXED；auditor 预审已完成（无严重过度声明/新 P0）；verify-runtime 有界观察完成（COMMON-01-2 仍部分/ISS-08 OPEN）；B8/B9 完成；dap-debug 停等；D519 试用后置；不称 clean",
   "evidence_counts": "B39-R10 aligned; totals 131/2921/6/2915/2917 (131 bins); snapshot docs/l9.5/evidence-counts.json",
-  "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
+  "release_status": "无正式 Release；无远端 tag；本地保留 6 个 D121 前历史 tag（v0.1.0–v0.5.0、dev-latest），未推远端/不用于发布；Gate-L NOT_PASSED；1.0 未完成",
   "release_policy": {
     "decision": "D121–D125",
     "no_github_release": true,
@@ -197,13 +197,13 @@
     "gate_status": "Gate-L NOT_PASSED; 1.0 incomplete; no clean/OSI claim; D91 full gate/complete conformance/independent review restored at final verification only"
   },
   "team": {
-    "core-2": "running: GL-04e package visibility (after OQ-U-05 S2-S6 complete; bitfields 14/14)",
-    "dap-debug": "inactive: DAP-only exhausted (DAP Globals 38b2b6c75); waiting cross-domain assignments",
-    "manual-writer": "running: B8 GL-05 bitfields S2-S4 doc sync",
-    "auditor": "running: independent pre-audit",
-    "verify-runtime": "running: bounded runtime network observation",
-    "std-host": "inactive: std runtime slices 1-4 complete (55/55); waits ISS-02 integration",
-    "fixer": "running: independent verification of ISS-20270101-07 P1",
+    "core-2": "running: GL-04e package visibility (OQ-U-05 S2-S6 completed)",
+    "manual-writer": "inactive: B8/B9 done (GL-05 v0.3.6 + stale trial/evidence pointer sync); awaiting",
+    "dap-debug": "inactive: DAP-only exhausted (DAP Globals 38b2b6c75); cross-domain pending",
+    "auditor": "inactive: independent pre-audit report 3defa8add delivered; R-01..R-12 to final verification; not external human audit",
+    "verify-runtime": "inactive: bounded runtime network observation 3692da63c delivered; COMMON-01-2 partial, ISS-08 OPEN",
+    "std-host": "inactive: std runtime slices 1-4 (55/55); waits ISS-02 integration",
+    "fixer": "inactive: ISS-01/03/07 FIXED (ISS-07 independent verification 39efed859)",
     "b29-takeover": "inactive: retired",
     "lead": "running"
   },
@@ -223,22 +223,23 @@
   },
   "open_issues": {
     "ISS-20270101-01": "FIXED (add72c116; Lead verified 5/5)",
-    "ISS-20270101-02": "OPEN (std runtime 55/55; core integration pending)",
+    "ISS-20270101-02": "OPEN (std integration pending core; std/ 55/55 standalone)",
     "ISS-20270101-03": "FIXED (3376fbaae; Lead verified panic_debug_loc 1/1)",
-    "ISS-20270101-04": "OPEN (Once/SpinLock source-only BI WARN P2; Lead/GL-07 classification)",
+    "ISS-20270101-04": "OPEN (Once/SpinLock source-only BI WARN; Lead/GL-07 classification)",
     "ISS-20270101-05": "OPEN (GL-11e remaining CFI/cross-platform/bare-metal/panic payload)",
-    "ISS-20270101-06": "OPEN (GL-11e DWARF full variables: Box/HashMap/globals/print line; dap-debug emit-only slice in progress)",
-    "ISS-20270101-07": "FIXED-待复核 (core-2 b06e31aaa fix; fixer independent review in progress; not counted done until verified)"
+    "ISS-20270101-06": "OPEN (DWARF full variables: Box/HashMap/print line/decl_line remain; DAP Globals subitem2 done)",
+    "ISS-20270101-07": "FIXED (b06e31aaa + fixer independent verification 39efed859; 3 new volatile_layout_review tests)",
+    "ISS-20270101-08": "OPEN (runtime observation partial: Windows bounded polling only; no capture/airgap/release/deps/audit; old examples # comments/top-level print fail)"
   },
   "common01": {
     "evidence": "docs/l9.5/common-01-evidence-2027-01-01.md (B6, commit 51ae12fad)",
     "item1_license": "10/10 repos LICENSE identical MITNC-1.0 (5165 B, SHA256 9d9ca130...); Pure exception planned per D505 (current LICENSE unchanged); Gate COMMON-01-1 wording aligned by Lead",
-    "item2_no_monetization": "source scan crates/ and std/ no telemetry/account/paywall; runtime packet capture not done; not proven runtime",
+    "item2_no_monetization": "source scan no telemetry/account/paywall; bounded runtime observation 3692da63c on Windows (0 target socket activity, limitations); still partial/unsigned; ISS-08 OPEN",
     "item3_repro": "historical ELF repro + SHA256 3/3 local match + SBOM/airgap partial; Ubuntu strict air-gap, Debian 12, Windows bundle, arm64, full rerun pending final verification; D398",
     "item4_real_use": "NOT MET (no external users/market evidence; internal dogfood not counted); needs user arrangement",
     "item5_honest_status": "entry docs honest; old pointer/community files missing; external audit pending",
     "status": "NOT CLOSED; all 5 items unsigned; COMMON-01-4 unmet; no clean/release",
-    "pending_user": "external trial deferred (D519; after language design list complete + user confirmation); external human audit; final verification rerun; runtime observation (verify-runtime running); D398 decided per D518"
+    "pending_user": "external trial DEFERRED by D519 until language design list complete + user confirmation; external human audit; final verification full runtime/air-gap capture/reruns; D398 decided"
   },
   "d518": {
     "date": "2027-01-01",
@@ -264,5 +265,18 @@
     "iss_07": "P1 Volatile/Mmio struct field mislayout fixed by core-2 in ty.rs + volatile_field tests; fixer independent verification in progress",
     "next_core": "GL-04e package visibility; then GL-04f/GL-08 etc.; OQ-U-08/09/GAP-03 remain later in 1.0 list",
     "boundary": "no Gate/GL/IR closure; no clean; D514/D515 rules; no paid"
+  },
+  "tests_baseline": "tests 2917 = B39-R10 baseline (pre-D514); D514+ new root tests not recounted; final verification must regenerate evidence-counts and snapshot",
+  "d521": {
+    "date": "2027-01-01",
+    "iss07": "fixer independent verification passed 39efed859; FIXED; residual risks recorded",
+    "auditor": "independent AI pre-audit 3defa8add; no severe overclaim/new P0; R-01..R-12 to final verification checklist; NOT external human audit",
+    "actions": "tests 2917 baseline clarified; release/tag wording precise (no formal release, no remote tags, 6 local historical tags); S6 commit message counts swapped (generics 8/const_generics 3) noted; CI/full-gate/evidence recount deferred to final verification; emit/open-issues serialization continues; D398 Lead interpretation; trial deferred"
+  },
+  "runtime_observation": {
+    "commit": "3692da63c",
+    "scope": "Windows 11 non-admin online host; 12 lanc commands exit 0; socket polling 965 samples over ~24.5s; 54 process instances; 0 target TCP listen/outbound/UDP bind; positive controls detected; not packet capture/air-gap/clean VM",
+    "result": "COMMON-01-2 remains partial/unsigned; ISS-08 OPEN; no clean/no proof of zero telemetry",
+    "peripheral": "old examples/hello.man '#' comments/top-level print fail E-LEX-CHAR/E-PARSE-ITEM; recorded in ISS-08"
   }
 }

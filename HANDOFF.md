@@ -8,23 +8,24 @@
 > **D519（用户）**：整个语言设计全部写完再搞试用；B7 材料仅草稿，不公开/不邀请；COMMON-01-4 仍 ⬜；auditor/verify-runtime 继续有界预审/观察。
 
 ## 一句话
-**core-2 刚完成 OQ-U-05 S2–S6，下一项 GL-04e；dap-debug DAP-only 已尽；manual-writer B8；auditor/verify-runtime 进行中；Gate-L NOT_PASSED、1.0 未完成、不称 clean。**
+**core-2 做 GL-04e；dap-debug 停等；manual-writer B8/B9 完成暂歇；auditor 预审、verify-runtime 观察已完成；ISS-07 FIXED；Gate-L NOT_PASSED、1.0 未完成、不称 clean。**
 
-## 当前状态（截至 2027-01-01 14:17）
-- 最新：core-2 OQ-U-05 S2–S6 全部落地（`2725a829d`；bitfields 14/14）；dap-debug DAP Globals `38b2b6c75`；ISS-07 交 fixer 复核；manual-writer B8；auditor/verify-runtime 运行中；D519 试用后置。
-- B39 停于 R10/40（`8657396f4`；checkpoint 回填 `47cbfcc77`；991/991，2010.83s）；R11–R40/B40 不跑。tests 2917；miscompile 991/991；探针 730 目录/6570；clean 0/10。
-- **b29 已交（不写 closed）**：GL-04b 用户泛型 v1 S1–S6（`af11c4165`/`910e46061`/`b746f7f52`/`db5f56283`/`6bc60d69d`/`1042ce592`；已知缺口：隐式推断、方法级泛型、泛型 trait 声明、用户 trait bound/coherence、Vec/Map 级 dogfood、未实例化泛型体检查、LSP）；OQ-U-06 const 泛型 v1（`aaae9bd36`；仅 usize/有限 const 表达式/无默认/无推断）。GAP-05/GL-11a 仍 OPEN。
+## 当前状态（截至 2027-01-01 14:42）
+- 最新：core-2 OQ-U-05 S2–S6 落地（`2725a829d`；bitfields 14/14）→GL-04e；dap-debug DAP Globals `38b2b6c75` 停等；ISS-07 FIXED；auditor 预审 `3defa8add`/`3aad59442`；verify-runtime 观察 `3692da63c`；manual-writer B8 `5224c77f0`/B9 `528b02f0e`；D519 试用后置。
+- B39 停于 R10/40（`8657396f4`；checkpoint 回填 `47cbfcc77`；991/991，2010.83s）；R11–R40/B40 不跑。tests 2917（B39-R10 基线；D514+ 未重算，最终验证重算）；miscompile 991/991；探针 730 目录/6570；clean 0/10。
+- **b29 已交（不写 closed）**：GL-04b v1 S1–S6、OQ-U-06 const 泛型 v1（已知缺口保留）；GAP-05/GL-11a 仍 OPEN。
 - **OQ-U-05 位域**：S1–S6 已落（`516ed13f8`/`d26385267`/`7919f8d69`/`b06e31aaa`/`2725a829d`；bitfields 14/14；volatile_field 2）；**GAP-28/GL-11a 未关**；已知限制保留；下一项 **GL-04e**。
 - **dap-debug**：panic 帧 `4110fd85e`；调用者帧 `97c272771`；词法块 `93f67a816`；全局 DWARF `6d2ac69a4`；**DAP Globals `38b2b6c75`（DAP 112 + bin 75）**；DAP-only 已尽，停等；ISS-06 子项1/3、ISS-05 跨域待排期；GL-11e/GAP-24 未关。
-- **manual-writer**：GL-05 B0–B5、COMMON-01 B6（`51ae12fad`；10/10 LICENSE 一致 MITNC，SHA `9d9ca130…`；COMMON-01-4 ⬜，5 项未签核）、B7 外部试用材料（`1dd94f18f`；**D519 后置，仅草稿，未外发**）完成；**B8 同步 GL-05 位域 S2–S4**；GL-05/COMMON-01 未关。
-- **COMMON-01**（B6 证据 `docs/l9.5/common-01-evidence-2027-01-01.md`）：1/2/3/5 证据部分（运行态抓包、完整复跑、外部审计/用户、Ubuntu strict air-gap 等待）；**COMMON-01-4 未达成**（需用户安排外部试用/反馈，dogfood 不算）；Gate COMMON-01-1 已按 D505 补 Pure 例外措辞（当前 LICENSE 不改）。
+- **manual-writer**：GL-05 B0–B5、COMMON-01 B6（`51ae12fad`；10/10 LICENSE 一致 MITNC，SHA `9d9ca130…`；COMMON-01-4 ⬜，5 项未签核）、B7 外部试用材料（`1dd94f18f`；**D519 后置，仅草稿，未外发**）完成；**B8 `5224c77f0`（GL-05 位域 S1–S6/v0.3.6）与 B9 `528b02f0e` 完成，暂歇**；GL-05/COMMON-01 未关。
+- **COMMON-01**（B6 证据；B9 同步）：1/2/3/5 证据部分（**运行态观察 `3692da63c`：Windows 有界轮询 0 目标 socket；非抓包/断网，ISS-08 OPEN**；完整复跑/外部审计/用户、Ubuntu strict air-gap 等待）；**COMMON-01-4 未达成**（D519 后置，dogfood 不算）；Gate COMMON-01-1 已按 D505 补 Pure 例外（当前 LICENSE 不改）。
 - **std-host**：G8-0/G8-1/G8-5前置/Pool 独立运行时参考切片1–4完成（`std/` 55/55；Windows 实跑；Linux musl 仅编译）；**非 Man 端到端、GL-08/GAP-17/20 未关**；停等 ISS-20270101-02 接入（GL-04b 后由 core writer）；切片4落在 `aecc0794e`（D517）。
-- **fixer**：ISS-20270101-01（grammar_contract，`add72c116`，Lead 复核 5/5）、ISS-20270101-03（panic 调试行号，`3376fbaae`，Lead 复核 panic_debug_loc 1/1）**FIXED**；fixer 退役待命。
-- **open-issues**：ISS-02 std 接入、ISS-04 Once/SpinLock BI、ISS-05 GL-11e CFI/跨平台/裸机、ISS-06 DWARF 完整变量、ISS-07 P1 Volatile/Mmio 结构体字段错位（fixer 复核中）OPEN；ISS-01/03 FIXED。
+- **fixer**：ISS-01（grammar_contract）、ISS-03（panic 调试行号）、**ISS-07（P1 Volatile/Mmio 字段错位，`b06e31aaa` + 复核 `39efed859`）FIXED**；fixer 退役待命。
+- **open-issues**：ISS-02 std 接入、ISS-04 Once/SpinLock BI、ISS-05 GL-11e CFI/跨平台/裸机、ISS-06 DWARF 完整变量、ISS-08 运行态观测缺口 OPEN；ISS-01/03/07 FIXED（ISS-07 已 fixer 独立复核）。
+- **独立预审（auditor `3defa8add`）**：无严重过度声明/新 P0；R-02 CI 后置、R-03 计数基线、R-04 提交信息计数等列最终验证清单；详见 19 D521。
 - **锁**：过期 `ai-write.lock` 已回收（13:47，D407 先例）。
 
 ## 门况（不变）
-- Gate-L NOT_PASSED；Gate-E BLOCKED_BY_GATE_L；Gate-S（Pure 最后阶段、当前搁置）未开始；1.0 未完成；无 Release/tag。
+- Gate-L NOT_PASSED；Gate-E BLOCKED_BY_GATE_L；Gate-S（Pure 最后阶段、当前搁置）未开始；1.0 未完成；无正式 Release；无远端 tag（本地 6 个历史 tag 保留）。
 - GL-05/06/07 = 1/3（仅 GL-07 CLOSED F1）；GL-04a/GL-04c 未完成；GAP-03/07/25、FP 2、FP-STRUCT 1、FN-DIFF 3 仍开；IR-83 [P0] OPEN；P0 不 waiver；L2。
 - GL-01 glibc 边界（D398 已按用户“直接开”定案，19 D518；GL-01/GL-10 未过）：lanc=musl static-pie；完整工具链最低 glibc ≥2.38；Rocky 9.9 整体不通过；Rocky 10.3 当前 bundle PASS；Ubuntu 24.04/Fedora 43 通过；Debian 12 占位；旧 glibc 独立工具链不做；GL-01 未关；GL-10 未过。
 
@@ -32,24 +33,24 @@
 | 车道 | 写域/任务 | 当前 |
 |---|---|---|
 | core-2 | compiler core；OQ-U-05 位域 S2–S6；下一项 GL-04e | S2–S6 已落；GL-04e 待开始 |
-| manual-writer | GL-05 文档、COMMON-01 证据/外部试用准备；`docs/manual/**`、`docs/l9.5/common-01-*`、`.github/ISSUE_TEMPLATE/` 等 | B5–B7 完成；B8 同步位域 S2–S4 |
+| manual-writer | GL-05 文档、COMMON-01 证据/外部试用准备；`docs/manual/**`、`docs/l9.5/common-01-*`、`.github/ISSUE_TEMPLATE/` 等 | B5–B9 完成；暂歇（D519 试用草稿） |
 | dap-debug | GL-11e DAP + ISS-06/DAP Globals；`dap.rs`/测试/`emit.rs`+测试 | DAP-only 已尽；停等跨域排期 |
 | std-host | GL-08 独立运行时参考；`std/**` | 切片1–4 完成，停等接入 |
-| auditor | 独立预审（非外部人工审计）；`docs/l9.5/independent-preaudit-*` | 已启动（有界） |
-| verify-runtime | 运行态无遥测/无网络观察；`docs/l9.5/common-01-runtime-network-observation-*` | 已启动（有界） |
-| fixer | open-issues 修复 | ISS-01/03 完成；按需 |
+| auditor | 独立预审（非外部人工审计）；`docs/l9.5/independent-preaudit-*` | 已完成 `3defa8add`；无严重过度声明/新 P0 |
+| verify-runtime | 运行态无遥测/无网络观察；`docs/l9.5/common-01-runtime-network-observation-*` | 已完成 `3692da63c`；有界观察；ISS-08 OPEN |
+| fixer | open-issues 修复 | ISS-01/03/07 完成；按需 |
 | Lead | 状态/决策/队列/验收/协调；不写 Man 代码 | 运行中 |
 
 **不并写**：core compiler 文件只 core-2 写；dap.rs 只 dap-debug；`std/**` 只 std-host（除非 core 接入另行指派）；写域越界→报告 Lead/写 open-issues。提交协议 D517 立即生效：`git add -- 自己文件` + `git commit --only -- 自己文件 -m ...`；提交后核对 stat；禁 `git add -A`/reset/clean；混入报告 Lead。
 
 ## 下一步
 0. **core-2**：OQ-U-05 S2–S6 完成；下一项 **GL-04e 包可见性**（随后 GL-04f/GL-08 等由 Lead 排程；D90 的 OQ-U-08/09/GAP-03 仍在清单后序）；每片轻量自检后 commit+push，不等 Lead；阻塞停报。
-1. **manual-writer**：B7 外部试用材料仅草稿（D519 后置：不公开/不邀请；COMMON-01-4 ⬜）；B8 同步 GL-05 位域 S2–S4（S5/S6 后续）；GL-05/COMMON-01 不关闭。
+1. **manual-writer**：B8/B9 完成、暂歇；B7 试用材料仅草稿（D519 后置：不公开/不邀请；COMMON-01-4 ⬜）；GL-05/COMMON-01 不关闭。
 2. **dap-debug**：DAP-only 已尽，停等；ISS-06 子项1/3、ISS-05 跨域待排期（待 core-2 释放核心/Lead 指派）。
-3. **auditor / verify-runtime**：独立预审与有界运行态无遥测观察；只写各自报告/open-issues，不改源码/状态/Gate；结果由 Lead 汇总。**不是外部人工审计、不等于完全证明无遥测**。
+3. **auditor / verify-runtime**：auditor 预审完成（`3defa8add`/`3aad59442`；R-01–R-12 列最终验证清单）；verify-runtime 观察 `3692da63c` 完成（有界、非抓包/断网）；**非外部人工审计/不等于完全证明无遥测**。
 4. **Lead**：维护状态/决策/队列；ISS-02 排 core 接入；ISS-04/05/06 待裁定/排期；D398 已定案（D518）；试用后置至语言设计写完（D519）；外部人工审计仍需实际安排；后续视 core-2 进度评估第二核心写者/接力。
-4. **最终验证阶段（全部清单写完后）**：恢复 D91 全量门/完整 conformance/QEMU/全量 probes/CI/性能/优化/真机/安装/独立审计/Gate-L 收口；D514 是时点后移，不是取消。
-5. **成本**：无付费；D514 停止探针/重复 checkpoint/中期大检查；后续按清单项报进度。
+5. **最终验证阶段（全部清单写完后）**：恢复 D91 全量门/完整 conformance/QEMU/全量 probes/CI/性能/优化/真机/安装/独立审计/Gate-L 收口；D514 是时点后移，不是取消。
+6. **成本**：无付费；D514 停止探针/重复 checkpoint/中期大检查；后续按清单项报进度。
 
 ## 历史/决策
 - `设计文档/19`（D513–D517）、`docs/l9.5/gate-l-closure-mainline-plan-2027-01-01.md`、`docs/l9.5/open-issues-2027-01-01.md`、`docs/l9.5/oq-u-05-bitfields-plan-2027-01-01.md`、`docs/manual/`、`std/`、`docs/l9.5/gl-05-*`、`gl-08-*`、`gl-11e-*`、git。
