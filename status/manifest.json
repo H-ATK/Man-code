@@ -1,10 +1,10 @@
 {
-  "updated_at": "2027-01-01T14:41:55+08:00",
-  "stage": "D518（用户“直接开”）：D398 按推荐边界定案；启动外部试用准备（manual-writer B7）、独立预审（auditor）、运行态无遥测观察（verify-runtime）；core-2 位域 S3/S4 WIP；dap-debug 全局 DWARF DIE 6d2ac69a4；清单优先/无中期全量门/性能/探针；Gate-L NOT_PASSED；不称 clean。",
+  "updated_at": "2027-01-01T14:48:40+08:00",
+  "stage": "D522（用户）：当前 AI 本轮结束后暂停，主线由用户安排；core-2 收尾 GL-04e 当前切片后停手；其余并行 AI 已 inaccessible/inactive；D514/D519 仍在；Gate-L NOT_PASSED；不称 clean。",
   "tests": 2917,
   "commit": "latest 528b02f0e（B9）/3692da63c（runtime 观察）/3defa8add（auditor）；docs D521 见 git log",
   "miscompile_probes": 991,
-  "state": "▶ 清单优先并行（B39 停于 R10/40）；core-2 GL-04e 进行中（OQ-U-05 S2–S6 已落）；ISS-07 P1 独立复核 FIXED；auditor 预审已完成（无严重过度声明/新 P0）；verify-runtime 有界观察完成（COMMON-01-2 仍部分/ISS-08 OPEN）；B8/B9 完成；dap-debug 停等；D519 试用后置；不称 clean",
+  "state": "▶ D522 暂停交接：core-2 本轮收尾 GL-04e S2 后暂停（S1 f11d5df8c 已推；WIP resolve/visibility/package_visibility）；其他 AI 均 inactive/完成或停等；主线由用户安排；Gate-L NOT_PASSED；1.0 未完成；不称 clean",
   "evidence_counts": "B39-R10 aligned; totals 131/2921/6/2915/2917 (131 bins); snapshot docs/l9.5/evidence-counts.json",
   "release_status": "无正式 Release；无远端 tag；本地保留 6 个 D121 前历史 tag（v0.1.0–v0.5.0、dev-latest），未推远端/不用于发布；Gate-L NOT_PASSED；1.0 未完成",
   "release_policy": {
@@ -68,7 +68,7 @@
     "owner": "b29-takeover",
     "scope": "D514/D515: compiler core writer for GL-04b (S1 committed af11c4165, continue S2-S6); sole core writer; other lanes docs/DAP/new files; no paid; no clean; D91 final gate restored only at final verification"
   },
-  "pending_user": "外部人工审计；外部试用后置到语言设计清单全部写完（D519；需用户确认）；白帽启动/Pure 范围/任何 waiver；发布/alpha 需用户明确批准；Pure 非商用许可正式文本（Pure 恢复前）；D398 已定案（D518）",
+  "pending_user": "主线 AI 接手（用户 D522）；外部人工审计；外部试用后置到语言设计清单写完（D519；需用户确认）；白帽启动/Pure 范围/任何 waiver；发布/alpha 需用户明确批准；Pure 非商用文本（恢复前定稿）；D398 已定案（D518）",
   "repo_visibility": {
     "public": [
       "Man-code",
@@ -197,7 +197,7 @@
     "gate_status": "Gate-L NOT_PASSED; 1.0 incomplete; no clean/OSI claim; D91 full gate/complete conformance/independent review restored at final verification only"
   },
   "team": {
-    "core-2": "running: GL-04e package visibility (OQ-U-05 S2-S6 completed)",
+    "core-2": "running: finishing current GL-04e slice then pausing per D522; report HEAD/remaining/WIP",
     "manual-writer": "inactive: B8/B9 done (GL-05 v0.3.6 + stale trial/evidence pointer sync); awaiting",
     "dap-debug": "inactive: DAP-only exhausted (DAP Globals 38b2b6c75); cross-domain pending",
     "auditor": "inactive: independent pre-audit report 3defa8add delivered; R-01..R-12 to final verification; not external human audit",
@@ -205,9 +205,9 @@
     "std-host": "inactive: std runtime slices 1-4 (55/55); waits ISS-02 integration",
     "fixer": "inactive: ISS-01/03/07 FIXED (ISS-07 independent verification 39efed859)",
     "b29-takeover": "inactive: retired",
-    "lead": "running"
+    "lead": "handover mode: no new tasks/lines until user mainline AI takes over"
   },
-  "core_writer": "core-2 (b29 retired at 2027-01-01 14:16; sole compiler core writer)",
+  "core_writer": "core-2: pausing after current GL-04e slice per D522; next mainline by user",
   "d516": {
     "date": "2027-01-01",
     "handoff": "b29 retired (context/time budget near limit); core-2 is sole compiler core writer",
@@ -278,5 +278,11 @@
     "scope": "Windows 11 non-admin online host; 12 lanc commands exit 0; socket polling 965 samples over ~24.5s; 54 process instances; 0 target TCP listen/outbound/UDP bind; positive controls detected; not packet capture/air-gap/clean VM",
     "result": "COMMON-01-2 remains partial/unsigned; ISS-08 OPEN; no clean/no proof of zero telemetry",
     "peripheral": "old examples/hello.man '#' comments/top-level print fail E-LEX-CHAR/E-PARSE-ITEM; recorded in ISS-08"
+  },
+  "d522": {
+    "date": "2027-01-01",
+    "user": "你让ai本轮结束后暂停。我让主线ai去跑。",
+    "instruction": "core-2 to finish current round/slice (clean commit+push; no dirty WIP) then pause; no next slice/GL-04e S3/S4; report HEAD/remaining/WIP; others already inactive; Lead no new assignments until user mainline AI takes over",
+    "state_at": "GL-04e S1 f11d5df8c; S2 WIP resolve.rs/visibility.rs/package_visibility.rs; fixer/auditor/verify-runtime/manual-writer/dap-debug/std-host/b29 inactive; D519 trial deferred; no clean"
   }
 }
