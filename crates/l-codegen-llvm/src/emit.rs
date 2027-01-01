@@ -5,7 +5,9 @@
 //! 2. 地址一律**字节 GEP**，绝不 `inbounds`
 //! 3. 比较/除法/右移按 `signedness` 选指令
 
-use l_mir::{BinOp, Mir, MirFn, Operand, Place, Projection, Rvalue, Statement, Terminator, UnOp};
+use l_mir::{
+    BinOp, BlockId, Mir, MirFn, Operand, Place, Projection, Rvalue, Statement, Terminator, UnOp,
+};
 use l_types::{TyData, TyId, TypeTable};
 
 use crate::ty::{llvm_ty, returns_void};
@@ -7068,6 +7070,15 @@ fn emit_fn(
     // 各块
     let mut body = String::new();
     for (bi, block) in f.blocks.iter().enumerate() {
+        // ISS-20270101-03：`-g` 下纯 panic 块的每条入边都已由各前驱的局部冷桩接管；
+        // 原共享 trap 块不可达，跳过它，避免行表/反汇编里残留一条“声明行 → call @l.panic”。
+        if dbg.is_some()
+            && bi != 0
+            && is_pure_panic_block(f, BlockId(bi as u32))
+            && has_incoming_edge(f, BlockId(bi as u32))
+        {
+            continue;
+        }
         ctx.out.clear();
         body.push_str(&format!("bb{bi}:\n"));
         for (si, stmt) in block.stmts.iter().enumerate() {
@@ -7097,7 +7108,44 @@ fn emit_fn(
             let loc = loc_by_line.get(&line).copied().unwrap_or(d.entry_loc);
             ctx.out.push_str(&format!("  ; @dbg {loc}\n"));
         }
-        emit_term(&mut ctx, bi, &block.terminator);
+        // ISS-20270101-03：`lower.rs` 把溢出/越界/除零等检查都分支到**同一个**函数级
+        // trap 块（`[Panic] + unreachable`），其唯一 `call @l.panic` 的 span 落回函数声明行
+        // → DWARF 行表把冷路径归到声明行，DAP 的 panic 调用者帧行号/局部可见性受限。
+        // `-g` 时给每个指向纯 panic 块的前驱分支发一个局部冷桩（同样的 call + unreachable），
+        // 指令沿用该前驱块末条语句的 `; @dbg`（即触发检查的表达式行），call 地址的行号
+        // 就指向 panic 发生行。非 `-g` 构建 IR 不变；语义不变（仍是 call @l.panic → 不可达）。
+        let mut panic_stubs: Vec<(BlockId, String)> = Vec::new();
+        if dbg.is_some() {
+            let mut targets: Vec<BlockId> = Vec::new();
+            match &block.terminator {
+                Terminator::Goto { target } => targets.push(*target),
+                Terminator::SwitchInt {
+                    targets: arms,
+                    otherwise,
+                    ..
+                } => {
+                    targets.push(*otherwise);
+                    targets.extend(arms.iter().map(|(_, b)| *b));
+                }
+                Terminator::Return { .. } | Terminator::Unreachable => {}
+            }
+            for t in targets {
+                if panic_stubs.iter().any(|(b, _)| *b == t) {
+                    continue;
+                }
+                if is_pure_panic_block(f, t) {
+                    let label = format!("bb{bi}p{}", panic_stubs.len());
+                    panic_stubs.push((t, label));
+                }
+            }
+        }
+        emit_term(&mut ctx, bi, &block.terminator, &panic_stubs);
+        // 冷桩紧跟在分支块之后；`; @dbg` 仍是该块末条语句的行号，故桩内指令行号即 panic 表达式行。
+        for (_, label) in &panic_stubs {
+            ctx.out.push_str(&format!(
+                "{label}:\n  call void @l.panic()\n  unreachable\n"
+            ));
+        }
         body.push_str(&ctx.out);
         body.push('\n');
     }
@@ -7156,6 +7204,27 @@ fn emit_fn(
         head.push_str("  br label %bb0\n\n");
     }
     (format!("{head}{body}}}\n"), ctx.meta_defs, ctx.next_meta)
+}
+
+/// ISS-20270101-03：纯 panic 块 = `[Panic] + unreachable`（lowering 的函数级共享 trap 块）。
+fn is_pure_panic_block(f: &MirFn, id: BlockId) -> bool {
+    matches!(
+        f.blocks.get(id.0 as usize),
+        Some(bb)
+            if matches!(bb.stmts.as_slice(), [Statement::Panic])
+                && matches!(&bb.terminator, Terminator::Unreachable)
+    )
+}
+
+/// 是否有任何终结符指向 `target`（`Goto` / `SwitchInt` 的 otherwise 与分支臂）。
+fn has_incoming_edge(f: &MirFn, target: BlockId) -> bool {
+    f.blocks.iter().any(|bb| match &bb.terminator {
+        Terminator::Goto { target: t } => *t == target,
+        Terminator::SwitchInt {
+            targets, otherwise, ..
+        } => *otherwise == target || targets.iter().any(|(_, b)| *b == target),
+        Terminator::Return { .. } | Terminator::Unreachable => false,
+    })
 }
 
 /// 这些向量 CPU 会额外压一个错误码（Intel SDM Vol.3）：
@@ -10314,7 +10383,15 @@ fn emit_operand(ctx: &mut FnCtx, op: &Operand) -> (String, String) {
         },
     }
 }
-fn emit_term(ctx: &mut FnCtx, bi: usize, term: &Terminator) {
+fn emit_term(ctx: &mut FnCtx, bi: usize, term: &Terminator, panic_stubs: &[(BlockId, String)]) {
+    // ISS-20270101-03：`-g` 下指向纯 panic 块的边改走本块专属冷桩（标签见 emit_fn）。
+    let label = |b: BlockId| -> String {
+        panic_stubs
+            .iter()
+            .find(|(t, _)| *t == b)
+            .map(|(_, l)| l.clone())
+            .unwrap_or_else(|| format!("bb{}", b.0))
+    };
     match term {
         Terminator::Goto { target } => {
             // 回边 = 跳到**已经出现过**的块。给「简单循环」挂
@@ -10350,10 +10427,13 @@ fn emit_term(ctx: &mut FnCtx, bi: usize, term: &Terminator) {
                     id + 1,
                     width
                 ));
-                ctx.out
-                    .push_str(&format!("  br label %bb{}, !llvm.loop !{id}\n", target.0));
+                ctx.out.push_str(&format!(
+                    "  br label %{}, !llvm.loop !{id}\n",
+                    label(*target)
+                ));
             } else {
-                ctx.out.push_str(&format!("  br label %bb{}\n", target.0));
+                ctx.out
+                    .push_str(&format!("  br label %{}\n", label(*target)));
             }
         }
         Terminator::SwitchInt {
@@ -10383,8 +10463,9 @@ fn emit_term(ctx: &mut FnCtx, bi: usize, term: &Terminator) {
                 ctx.out
                     .push_str(&format!("  {cond} = icmp ne {vt} {v}, 0\n"));
                 ctx.out.push_str(&format!(
-                    "  br i1 {cond}, label %bb{}, label %bb{}\n",
-                    otherwise.0, targets[0].1 .0
+                    "  br i1 {cond}, label %{}, label %{}\n",
+                    label(*otherwise),
+                    label(targets[0].1)
                 ));
                 return;
             }
@@ -10392,11 +10473,11 @@ fn emit_term(ctx: &mut FnCtx, bi: usize, term: &Terminator) {
             // 判别式的类型跟着操作数走（tag 是 i32，别的 switch 也许不是）
             let arms: Vec<String> = targets
                 .iter()
-                .map(|(val, b)| format!("{vt} {val}, label %bb{}", b.0))
+                .map(|(val, b)| format!("{vt} {val}, label %{}", label(*b)))
                 .collect();
             ctx.out.push_str(&format!(
-                "  switch {vt} {v}, label %bb{} [ {} ]\n",
-                otherwise.0,
+                "  switch {vt} {v}, label %{} [ {} ]\n",
+                label(*otherwise),
                 arms.join(" ")
             ));
         }
