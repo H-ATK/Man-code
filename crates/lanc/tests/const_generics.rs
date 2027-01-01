@@ -2,7 +2,8 @@
 //!
 //! v1 范围：`Buffer<const N: usize> { data: [u8; N] }`、固定大小数组/缓冲区、const 参数出现在
 //! 泛型 struct/enum/fn/impl；const 实参 = 整数 / 顶层 `const` 名 / 当前 `N` / `+ - * / %` 表达式。
-//! 边界：只支持 `usize`；不支持 const 表达式中的类型转换/比较/位运算；非 const 实参明确报错。
+//! 2027-01-01：const 表达式支持位运算 `& | ^`、左移 `<<`、`as` 无符号整数转换（截断；u8/u16/u32/u64/usize）与 `(N + 1)` 括号；
+//! 边界：只支持 `usize`；比较/逻辑/`>>`（与嵌套泛型闭合歧义）/函数调用仍不支持；非 const 实参明确报错。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -213,6 +214,30 @@ fn const_generics_negative_diagnostics() {
             "E-TYPE-MISMATCH",
             "需要 1 个泛型实参",
         ),
+        (
+            "constgen_shift_oob",
+            prog(
+                &[r#"struct Buffer<const N: usize> {
+    data: [u8; N],
+}"#],
+                r#"    let b: Buffer<1 << 64> = Buffer::<1 << 64>([0u8])
+    return 0i64"#,
+            ),
+            "E-TYPE-MISMATCH",
+            "移位位数越界",
+        ),
+        (
+            "constgen_bad_cast",
+            prog(
+                &[r#"struct Buffer<const N: usize> {
+    data: [u8; N],
+}"#],
+                r#"    let b: Buffer<1 as i64> = Buffer::<1 as i64>([0u8])
+    return 0i64"#,
+            ),
+            "E-TYPE-MISMATCH",
+            "只支持无符号整数类型",
+        ),
     ];
     for (tag, text, code, needle) in cases {
         let src = source("neg", &format!("{tag}.man"), text);
@@ -298,4 +323,56 @@ fn const_generics_dedup_and_budget() {
     let (c, _, err) = run_env(&home, &[("MAN_MONO_MAX_INSTANCES", "1")], &["--check", sp2]);
     assert_eq!(c, Some(1), "不同 const 值不同实例，预算 1 应失败：{err}");
     assert!(err.contains("E-MONO-BUDGET"), "应报 E-MONO-BUDGET：{err}");
+}
+
+/// 2027-01-01 OQ-U-06：const 泛型实参表达式扩展——位运算 `& | ^`、左移 `<<`、`as` 无符号整数转换（截断）
+/// 与 `(N + 1)` 括号；类型实参、泛型函数内 `N`、位域宽度表达式 `N & 3` 同源求值。
+#[test]
+fn const_generics_bitwise_shift_cast_and_paren_expr_run() {
+    prepare("ops");
+    let home = target_home("ops");
+    let text = prog(
+        &[
+            BUFFER,
+            r#"struct Reg<const N: usize> {
+    a: u8 : N & 3,
+    b: u8 : 5,
+}
+fn check_ops<const N: usize>() i64 {
+    if size_of::<Buffer<N & 3>>() != 1usize { return 1i64 }
+    if size_of::<Buffer<(N + 1) as usize>>() != 10usize { return 2i64 }
+    if size_of::<Buffer<N | 6>>() != 15usize { return 3i64 }
+    if size_of::<Buffer<N ^ 3>>() != 10usize { return 4i64 }
+    if size_of::<Buffer<N as u8>>() != 9usize { return 5i64 }
+    if size_of::<Buffer<N << 1>>() != 18usize { return 6i64 }
+    return 0i64
+}"#,
+        ],
+        r#"    let _b1: Buffer<6 & 3> = Buffer::<6 & 3>([1u8, 2u8])
+    let _b2: Buffer<2 | 4> = Buffer::<2 | 4>([1u8, 2u8, 3u8, 4u8, 5u8, 6u8])
+    let _b3: Buffer<6 ^ 2> = Buffer::<6 ^ 2>([1u8, 2u8, 3u8, 4u8])
+    let _b4: Buffer<1 | 2 & 3> = Buffer::<1 | 2 & 3>([1u8, 2u8, 3u8])
+    let _b5: Buffer<1 + 2 << 2> = Buffer::<1 + 2 << 2>([1u8, 2u8, 3u8, 4u8, 5u8, 6u8, 7u8, 8u8, 9u8, 10u8, 11u8, 12u8])
+    let _b6: Buffer<258 as u8> = Buffer::<258 as u8>([1u8, 2u8])
+    let _b7: Buffer<(2 + 2)> = Buffer::<(2 + 2)>([1u8, 2u8, 3u8, 4u8])
+    if size_of::<Buffer<6 & 3>>() != 2usize { return 11i64 }
+    if size_of::<Buffer<2 | 4>>() != 6usize { return 12i64 }
+    if size_of::<Buffer<6 ^ 2>>() != 4usize { return 13i64 }
+    if size_of::<Buffer<1 | 2 & 3>>() != 3usize { return 14i64 }
+    if size_of::<Buffer<1 + 2 << 2>>() != 12usize { return 15i64 }
+    if size_of::<Buffer<258 as u8>>() != 2usize { return 16i64 }
+    if size_of::<Buffer<(2 + 2)>>() != 4usize { return 17i64 }
+    if check_ops::<9>() != 0i64 { return 18i64 }
+    let r: Reg<3> = Reg::<3>(5u8, 1u8)
+    if r.a != 5u8 || r.b != 1u8 { return 19i64 }
+    return 0i64"#,
+    );
+    let src = source("ops", "constgen_ops.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(
+        c,
+        Some(0),
+        "const 泛型位运算/移位/转换/括号应返回 0：{out}{err}"
+    );
 }

@@ -1393,7 +1393,7 @@ impl Parser {
     // 类型
     // ------------------------------------------------------------------
 
-    /// OQ-U-06：泛型实参里的常量表达式（整数 / const 名 / `N` / `+ - * / %` / 括号）。
+    /// OQ-U-06：泛型实参里的常量表达式（整数 / const 名 / `N` / `+ - * / % & | ^ << >>` / `as` / 括号）。
     fn parse_const_arg_atom(&mut self) -> Expr {
         let start = self.span();
         match self.peek().clone() {
@@ -1430,7 +1430,7 @@ impl Parser {
                     codes::EXPECTED_EXPR,
                     start,
                     format!(
-                        "const 泛型实参需要常量表达式（整数 / const 名 / `N` / 算术），却看到{got}"
+                        "const 泛型实参需要常量表达式（整数 / const 名 / `N` / 算术 / 位运算 / `as`），却看到{got}"
                     ),
                 ));
                 Expr::Error(start)
@@ -1439,7 +1439,7 @@ impl Parser {
     }
 
     fn parse_const_arg_mul(&mut self) -> Expr {
-        let mut lhs = self.parse_const_arg_atom();
+        let mut lhs = self.parse_const_arg_cast();
         loop {
             let op = match self.peek() {
                 TokenKind::Star => BinOp::Mul,
@@ -1449,7 +1449,7 @@ impl Parser {
             };
             let start = self.span();
             self.bump();
-            let rhs = self.parse_const_arg_atom();
+            let rhs = self.parse_const_arg_cast();
             lhs = Expr::Binary {
                 op,
                 lhs: Box::new(lhs),
@@ -1460,7 +1460,24 @@ impl Parser {
         lhs
     }
 
-    fn parse_const_arg_expr(&mut self) -> Expr {
+    /// 2027-01-01 OQ-U-06：常量表达式里的 `as` 转换（仅无符号整数类型；语义由 mono 求值检查）。
+    fn parse_const_arg_cast(&mut self) -> Expr {
+        let mut e = self.parse_const_arg_atom();
+        while self.at(&TokenKind::As) {
+            let start = self.span();
+            self.bump();
+            let ty = self.parse_type();
+            e = Expr::Cast {
+                expr: Box::new(e),
+                ty,
+                span: start.merge(self.prev_span()),
+            };
+        }
+        e
+    }
+
+    /// 加/减（`+ -`）：优先级低于 `* / %`、高于移位（与 Rust 一致）。
+    fn parse_const_arg_add(&mut self) -> Expr {
         let mut lhs = self.parse_const_arg_mul();
         loop {
             let op = match self.peek() {
@@ -1481,14 +1498,128 @@ impl Parser {
         lhs
     }
 
+    /// 左移 `<<`：优先级高于 `& | ^`、低于 `+ -`（与 Rust 一致）。
+    /// 右移 `>>` 在 const 泛型实参里与嵌套泛型闭合 `>>` 有歧义（`Buffer<8 >> 1>>`），本轮仍未支持。
+    fn parse_const_arg_shift(&mut self) -> Expr {
+        let mut lhs = self.parse_const_arg_add();
+        loop {
+            let op = match self.peek() {
+                TokenKind::Shl => BinOp::Shl,
+                _ => break,
+            };
+            let start = self.span();
+            self.bump();
+            let rhs = self.parse_const_arg_add();
+            lhs = Expr::Binary {
+                op,
+                lhs: Box::new(lhs),
+                rhs: Box::new(rhs),
+                span: start.merge(self.prev_span()),
+            };
+        }
+        lhs
+    }
+
+    /// 位与 `&`（高于 `^`/`|`，低于移位）。
+    fn parse_const_arg_bitand(&mut self) -> Expr {
+        let mut lhs = self.parse_const_arg_shift();
+        while self.at(&TokenKind::Amp) {
+            let start = self.span();
+            self.bump();
+            let rhs = self.parse_const_arg_shift();
+            lhs = Expr::Binary {
+                op: BinOp::BitAnd,
+                lhs: Box::new(lhs),
+                rhs: Box::new(rhs),
+                span: start.merge(self.prev_span()),
+            };
+        }
+        lhs
+    }
+
+    /// 位异或 `^`（高于 `|`，低于 `&`）。
+    fn parse_const_arg_bitxor(&mut self) -> Expr {
+        let mut lhs = self.parse_const_arg_bitand();
+        while self.at(&TokenKind::Caret) {
+            let start = self.span();
+            self.bump();
+            let rhs = self.parse_const_arg_bitand();
+            lhs = Expr::Binary {
+                op: BinOp::BitXor,
+                lhs: Box::new(lhs),
+                rhs: Box::new(rhs),
+                span: start.merge(self.prev_span()),
+            };
+        }
+        lhs
+    }
+
+    fn parse_const_arg_expr(&mut self) -> Expr {
+        let mut lhs = self.parse_const_arg_bitxor();
+        while self.at(&TokenKind::Pipe) {
+            let start = self.span();
+            self.bump();
+            let rhs = self.parse_const_arg_bitxor();
+            lhs = Expr::Binary {
+                op: BinOp::BitOr,
+                lhs: Box::new(lhs),
+                rhs: Box::new(rhs),
+                span: start.merge(self.prev_span()),
+            };
+        }
+        lhs
+    }
+
+    /// 判断泛型实参里的 `(` 是 const 表达式括号还是类型括号/元组：以整数/`-` 开头按表达式；
+    /// 以标识符/`(` 开头时，括号内出现 const 运算符/`as` 才按表达式（`(N)` 仍按类型括号）。
+    fn const_arg_paren_is_expr(&self) -> bool {
+        let first = self.peek_at(1);
+        if matches!(first, TokenKind::Int { .. } | TokenKind::Minus) {
+            return true;
+        }
+        if !matches!(first, TokenKind::Ident(_) | TokenKind::LParen) {
+            return false;
+        }
+        let mut depth = 0usize;
+        let mut saw_op = false;
+        for i in 0..256usize {
+            match self.peek_at(i) {
+                TokenKind::LParen => depth += 1,
+                TokenKind::RParen => {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 {
+                        return saw_op;
+                    }
+                }
+                TokenKind::Plus
+                | TokenKind::Minus
+                | TokenKind::Star
+                | TokenKind::Slash
+                | TokenKind::Percent
+                | TokenKind::Amp
+                | TokenKind::Pipe
+                | TokenKind::Caret
+                | TokenKind::Shl
+                | TokenKind::As => {
+                    if depth >= 1 {
+                        saw_op = true;
+                    }
+                }
+                TokenKind::Eof => return false,
+                _ => {}
+            }
+        }
+        false
+    }
+
     /// OQ-U-06：泛型实参（类型或 const 表达式）。单名先记为 `Type::Named`（由 mono 按参数种类解析）；
-    /// 字面量/`-`/算术表达式 → `Type::Const`；其余走类型解析。
+    /// 字面量/`-`/算术/位运算/左移/`as` 表达式 → `Type::Const`；其余走类型解析。
     fn parse_generic_arg(&mut self) -> Type {
         match self.peek().clone() {
             TokenKind::Int { .. } => Type::Const(Box::new(self.parse_const_arg_expr())),
             TokenKind::Minus => Type::Const(Box::new(self.parse_const_arg_expr())),
             TokenKind::LParen => {
-                if matches!(self.peek_at(1), TokenKind::Int { .. } | TokenKind::Minus) {
+                if self.const_arg_paren_is_expr() {
                     Type::Const(Box::new(self.parse_const_arg_expr()))
                 } else {
                     self.parse_type()
@@ -1499,7 +1630,12 @@ impl Parser {
                 | TokenKind::Minus
                 | TokenKind::Star
                 | TokenKind::Slash
-                | TokenKind::Percent => Type::Const(Box::new(self.parse_const_arg_expr())),
+                | TokenKind::Percent
+                | TokenKind::Amp
+                | TokenKind::Pipe
+                | TokenKind::Caret
+                | TokenKind::Shl
+                | TokenKind::As => Type::Const(Box::new(self.parse_const_arg_expr())),
                 _ => self.parse_type(),
             },
             _ => self.parse_type(),

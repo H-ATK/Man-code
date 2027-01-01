@@ -166,6 +166,29 @@ fn subst_type(t: &Type, map: &HashMap<String, Type>) -> Type {
     }
 }
 
+/// 2027-01-01 OQ-U-06：const 泛型表达式 `as` 的目标无符号整数掩码（usize/u64 → 全 1）。
+fn const_arg_cast_mask(ty: &Type) -> Option<u64> {
+    let bits = match ty {
+        Type::Scalar(ast::ScalarTy::U8) => 8u32,
+        Type::Scalar(ast::ScalarTy::U16) => 16,
+        Type::Scalar(ast::ScalarTy::U32) => 32,
+        Type::Scalar(ast::ScalarTy::U64) | Type::Scalar(ast::ScalarTy::Usize) => 64,
+        Type::Named(n) => match n.as_str() {
+            "u8" => 8,
+            "u16" => 16,
+            "u32" => 32,
+            "u64" | "usize" => 64,
+            _ => return None,
+        },
+        _ => return None,
+    };
+    Some(if bits >= 64 {
+        u64::MAX
+    } else {
+        (1u64 << bits) - 1
+    })
+}
+
 fn const_int_literal(e: &Expr) -> Option<u64> {
     match e {
         Expr::Int { value, .. } => Some(*value),
@@ -336,7 +359,7 @@ impl<'a> Mono<'a> {
         (map, consts)
     }
 
-    /// OQ-U-06：整数常量表达式求值（仅 `+ - * / %`、括号、整数、const 名/当前 `N`）。
+    /// OQ-U-06：整数常量表达式求值（`+ - * / % & | ^ <<`、`as` 无符号整数转换、括号、整数、const 名/当前 `N`）。
     fn eval_const_expr(
         &self,
         e: &Expr,
@@ -373,6 +396,14 @@ impl<'a> Mono<'a> {
                     Err(format!("const 表达式得到负数 `-{v}`（需要 usize 常量）"))
                 }
             }
+            // 2027-01-01 OQ-U-06：`as` 无符号整数转换（截断；usize/u64 恒等）。
+            Expr::Cast { expr, ty, .. } => {
+                let v = self.eval_const_expr(expr, bound, depth)?;
+                const_arg_cast_mask(ty).map(|mask| v & mask).ok_or_else(|| {
+                    "const 泛型表达式的 `as` 只支持无符号整数类型（u8/u16/u32/u64/usize）"
+                        .to_string()
+                })
+            }
             Expr::Binary { op, lhs, rhs, .. } => {
                 let a = self.eval_const_expr(lhs, bound, depth)?;
                 let b = self.eval_const_expr(rhs, bound, depth)?;
@@ -406,12 +437,35 @@ impl<'a> Mono<'a> {
                             Ok(a % b)
                         }
                     }
-                    _ => Err("const 泛型实参只支持 `+ - * / %` 整数算术".to_string()),
+                    ast::BinOp::BitAnd => Ok(a & b),
+                    ast::BinOp::BitOr => Ok(a | b),
+                    ast::BinOp::BitXor => Ok(a ^ b),
+                    ast::BinOp::Shl => {
+                        if b >= 64 {
+                            Err(format!("const 表达式移位位数越界：{b}（应为 0..63）"))
+                        } else {
+                            Ok(a << b)
+                        }
+                    }
+                    ast::BinOp::Shr => {
+                        if b >= 64 {
+                            Err(format!("const 表达式移位位数越界：{b}（应为 0..63）"))
+                        } else {
+                            Ok(a >> b)
+                        }
+                    }
+                    _ => Err(
+                        "const 泛型实参只支持 `+ - * / % & | ^ <<` 整数算术与 `as` 无符号整数转换"
+                            .to_string(),
+                    ),
                 }
             }
             Expr::Bool(_, _) => Err("布尔值不能作 const 泛型实参（需要 usize 常量）".to_string()),
             Expr::Char(_, _) => Err("字符不能作 const 泛型实参（需要 usize 常量）".to_string()),
-            _ => Err("仅支持整数/const 名/`N`/`+ - * / %`/括号的常量表达式".to_string()),
+            _ => Err(
+                "仅支持整数/const 名/`N`/`+ - * / % & | ^ <<`/`as` 无符号整数转换/括号的常量表达式"
+                    .to_string(),
+            ),
         }
     }
 
@@ -432,7 +486,7 @@ impl<'a> Mono<'a> {
                         codes::TYPE_MISMATCH,
                         span,
                         format!("泛型 `{base}` 的 const 参数 `{pname}` 需要编译期常量（usize）：{msg}"),
-                        "const 实参写整数、顶层 const 名、`N` 或 `+ - * / %` 算术表达式；不得用运行时值/类型",
+                        "const 实参写整数、顶层 const 名、`N` 或 `+ - * / % & | ^ <<`/`as` 无符号整数转换表达式；不得用运行时值/类型",
                     );
                     None
                 }
@@ -446,7 +500,7 @@ impl<'a> Mono<'a> {
                         format!(
                             "泛型 `{base}` 的 const 参数 `{pname}` 需要编译期常量：实参 `{n}` 不是常量（{msg}）"
                         ),
-                        "const 实参写整数、顶层 const 名、`N` 或 `+ - * / %` 算术表达式；不得用运行时值/类型",
+                        "const 实参写整数、顶层 const 名、`N` 或 `+ - * / % & | ^ <<`/`as` 无符号整数转换表达式；不得用运行时值/类型",
                     );
                     None
                 }
