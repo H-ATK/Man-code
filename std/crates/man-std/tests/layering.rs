@@ -68,20 +68,19 @@ fn layer_dependency_direction_is_downward() {
 #[test]
 fn core_and_alloc_are_os_free_no_std() {
     let root = workspace_root();
-    for (name, rel) in [
-        ("man-core", "crates/man-core/src/lib.rs"),
-        ("man-alloc", "crates/man-alloc/src/lib.rs"),
-    ] {
-        let src = fs::read_to_string(root.join(rel)).unwrap();
-        assert!(
-            src.contains("#![cfg_attr(not(test), no_std)]"),
-            "{name} must stay no_std (no OS / no Rust std dependency)"
-        );
-        assert!(
-            !src.contains("extern crate std") && !src.contains("extern crate alloc"),
-            "{name} must not pull in Rust std/alloc"
-        );
-    }
+    let core_src = fs::read_to_string(root.join("crates/man-core/src/lib.rs")).unwrap();
+    assert!(core_src.contains("#![cfg_attr(not(test), no_std)]"));
+    assert!(
+        !core_src.contains("extern crate std") && !core_src.contains("extern crate alloc"),
+        "man-core must not pull in Rust std/alloc"
+    );
+
+    // man-alloc 仍是 no_std、不依赖 OS/Rust std；`String` 用 Rust 内建 alloc crate，
+    // 最终二进制需全局分配器（host 由 Rust std 提供；freestanding 注入待实现）。
+    let alloc_src = fs::read_to_string(root.join("crates/man-alloc/src/lib.rs")).unwrap();
+    assert!(alloc_src.contains("#![cfg_attr(not(test), no_std)]"));
+    assert!(!alloc_src.contains("extern crate std"));
+    assert!(alloc_src.contains("extern crate alloc;"));
 
     // 宿主适配集中在 man-std::sys；man-std 只做重导出与宿主 OS 适配。
     let std_src = fs::read_to_string(root.join("crates/man-std/src/lib.rs")).unwrap();
@@ -98,4 +97,26 @@ fn layer_reexports_expose_core_alloc_and_text() {
     assert_eq!(l.size(), 0);
     assert_eq!(man_std::DEFAULT_OOM_POLICY, man_std::OomPolicy::Panic);
     let _ = man_std::sys::SystemAllocator::new();
+    let s = man_std::text::String::new();
+    assert!(s.is_empty());
+    let _ = man_std::fs::OpenMode::Read;
+    let _ = man_std::io::ErrorKind::InvalidInput;
+    let _ = man_std::env::Error::NotPresent;
+    let _ = man_std::path::Path::new("ok").unwrap();
+    let _ = man_std::process::args();
+}
+
+#[test]
+fn g81_modules_exist() {
+    let root = workspace_root();
+    for rel in [
+        "crates/man-std/src/fs.rs",
+        "crates/man-std/src/path.rs",
+        "crates/man-std/src/io.rs",
+        "crates/man-std/src/env.rs",
+        "crates/man-std/src/process.rs",
+        "crates/man-std/src/text.rs",
+    ] {
+        assert!(root.join(rel).exists(), "missing G8-1 module: {rel}");
+    }
 }

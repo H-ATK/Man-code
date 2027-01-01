@@ -17,12 +17,73 @@ pub mod text {
     //! 不分配；无 locale、无归一化、无隐式替换。实现复用 Rust `core` 的 UTF-8 校验与
     //! 字符边界扫描，不引入额外状态或堆。
 
-    pub use core::str::Utf8Error;
+    use core::fmt;
+
+    /// UTF-8 / OS 字符串转换失败（无堆、可比较）。
+    ///
+    /// 字节级校验失败时 `valid_up_to()` 给出合法前缀字节数，`error_len()` 给出非法序列长度
+    /// （输入在字符中间截断时为 `None`）。`Path::to_str` 遇到非 Unicode OS 字符串（Windows
+    /// 未配对 UTF-16 代理）时没有字节偏移，用 `os_string_not_unicode()` 哨兵表示。
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub struct Utf8Error {
+        valid_up_to: usize,
+        error_len: Option<usize>,
+    }
+
+    impl Utf8Error {
+        /// 第一个非法字节之前的合法 UTF-8 前缀字节数。
+        #[inline]
+        pub fn valid_up_to(&self) -> usize {
+            self.valid_up_to
+        }
+
+        /// 非法 UTF-8 序列的长度；输入在字符中间结束时为 `None`。
+        #[inline]
+        pub fn error_len(&self) -> Option<usize> {
+            self.error_len
+        }
+
+        /// OS 原生字符串不能按 UTF-8 借用时的哨兵错误：没有字节级偏移（`valid_up_to == 0`、
+        /// `error_len == None`）。
+        #[must_use]
+        pub const fn os_string_not_unicode() -> Utf8Error {
+            Utf8Error {
+                valid_up_to: 0,
+                error_len: None,
+            }
+        }
+    }
+
+    impl From<core::str::Utf8Error> for Utf8Error {
+        fn from(err: core::str::Utf8Error) -> Utf8Error {
+            Utf8Error {
+                valid_up_to: err.valid_up_to(),
+                error_len: err.error_len(),
+            }
+        }
+    }
+
+    impl fmt::Display for Utf8Error {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            match self.error_len {
+                Some(len) => write!(
+                    f,
+                    "invalid UTF-8 sequence of {len} byte(s) starting at byte {}",
+                    self.valid_up_to
+                ),
+                None => write!(
+                    f,
+                    "incomplete UTF-8 sequence starting at byte {}",
+                    self.valid_up_to
+                ),
+            }
+        }
+    }
 
     /// 显式校验 `&[u8]` 为 UTF-8 并借用为 `&str`；非法字节返回 `Utf8Error`（不替换、不截断）。
     #[inline]
     pub fn from_utf8(bytes: &[u8]) -> Result<&str, Utf8Error> {
-        core::str::from_utf8(bytes)
+        core::str::from_utf8(bytes).map_err(Utf8Error::from)
     }
 
     /// 字节下标 `index` 是否落在 UTF-8 字符边界上（`0` 与 `len` 恒为边界）。
