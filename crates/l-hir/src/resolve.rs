@@ -3859,30 +3859,130 @@ impl Resolver<'_> {
         for (p, a) in f.params.iter().zip(args.iter()) {
             locals.insert(p.name.clone(), a.clone());
         }
-        for stmt in &f.body.stmts {
-            match stmt {
-                ast::Stmt::Let {
-                    pat: ast::Pat::Ident { name, .. },
-                    init: Some(init),
-                    ..
-                } => {
-                    let e = subst_len_locals(init, &locals);
-                    locals.insert(name.clone(), e);
-                }
-                ast::Stmt::Return { value: Some(e), .. } => {
-                    let e = subst_len_locals(e, &locals);
-                    return Ok((ret, e));
-                }
-                _ => {
-                    return Err(format!(
-                        "const fn `{name}` 返回聚合时暂只支持线性体（简单 `let`、`return`/尾表达式）；分支/循环/赋值等后续"
-                    ))
-                }
+        match self.aggregate_block(name, &f.body, &mut locals, 0)? {
+            Some(expr) => Ok((ret, expr)),
+            None => Err(format!("const fn `{name}` 没有返回值")),
+        }
+    }
+
+    /// 2027-01-02 GL-11a：聚合返回 const fn 的符号块执行（`let`/`if`/`else`/`return`/尾表达式）。
+    /// 返回 Some(聚合表达式) 表示某条路径返回；None 表示块正常结束。
+    fn aggregate_block(
+        &self,
+        name: &str,
+        block: &ast::Block,
+        locals: &mut HashMap<String, ast::Expr>,
+        depth: u8,
+    ) -> Result<Option<ast::Expr>, String> {
+        if depth > 16 {
+            return Err(format!("const fn `{name}` 返回聚合的分支嵌套过深"));
+        }
+        for stmt in &block.stmts {
+            if let Some(v) = self.aggregate_stmt(name, stmt, locals, depth)? {
+                return Ok(Some(v));
             }
         }
-        match &f.body.tail {
-            Some(tail) => Ok((ret, subst_len_locals(tail, &locals))),
-            None => Err(format!("const fn `{name}` 没有返回值")),
+        match &block.tail {
+            Some(tail) => Ok(Some(subst_len_locals(tail, locals))),
+            None => Ok(None),
+        }
+    }
+
+    fn aggregate_stmt(
+        &self,
+        name: &str,
+        stmt: &ast::Stmt,
+        locals: &mut HashMap<String, ast::Expr>,
+        depth: u8,
+    ) -> Result<Option<ast::Expr>, String> {
+        match stmt {
+            ast::Stmt::Let {
+                pat: ast::Pat::Ident { name: local, .. },
+                init: Some(init),
+                ..
+            } => {
+                let e = subst_len_locals(init, locals);
+                locals.insert(local.clone(), e);
+                Ok(None)
+            }
+            ast::Stmt::Return { value: Some(e), .. } => {
+                Ok(Some(subst_len_locals(e, locals)))
+            }
+            ast::Stmt::If {
+                cond,
+                then,
+                otherwise,
+                ..
+            } => {
+                let ce = subst_len_locals(cond, locals);
+                let b = self.eval_agg_cond(&ce)?;
+                if b {
+                    let mut branch = locals.clone();
+                    self.aggregate_block(name, then, &mut branch, depth + 1)
+                } else if let Some(other) = otherwise {
+                    let mut branch = locals.clone();
+                    self.aggregate_stmt(name, other, &mut branch, depth + 1)
+                } else {
+                    Ok(None)
+                }
+            }
+            _ => Err(format!(
+                "const fn `{name}` 返回聚合时暂只支持 `let`、`if`/`else`、`return`/尾表达式；循环/赋值等后续"
+            )),
+        }
+    }
+
+    /// 2027-01-02 GL-11a：聚合返回 const fn 的 `if` 条件（`&self`）——bool 字面量/常量、
+    /// `!`、`&&`/`||` 与整数比较（两侧用既有整数常量求值）；其它条件形式明确报错。
+    fn eval_agg_cond(&self, expr: &ast::Expr) -> Result<bool, String> {
+        use ast::Expr as E;
+        match expr {
+            E::Bool(b, _) => Ok(*b),
+            E::Paren(inner) => self.eval_agg_cond(inner),
+            E::Path(n, _) => match self.const_asts.get(n) {
+                Some((ty, init))
+                    if matches!(ty, ast::Type::Scalar(ast::ScalarTy::Bool)) =>
+                {
+                    self.eval_agg_cond(init)
+                }
+                _ => Err(format!(
+                    "const fn 聚合返回的 `if` 条件里 `{n}` 不是 bool 常量（暂只支持 bool 字面量/参数、`!`、`&&`/`||` 与整数比较）"
+                )),
+            },
+            E::Unary {
+                op: ast::UnOp::Not,
+                expr,
+                ..
+            } => Ok(!self.eval_agg_cond(expr)?),
+            E::Binary { op, lhs, rhs, .. } => match op {
+                ast::BinOp::And => Ok(self.eval_agg_cond(lhs)? && self.eval_agg_cond(rhs)?),
+                ast::BinOp::Or => Ok(self.eval_agg_cond(lhs)? || self.eval_agg_cond(rhs)?),
+                ast::BinOp::Eq
+                | ast::BinOp::Ne
+                | ast::BinOp::Lt
+                | ast::BinOp::Le
+                | ast::BinOp::Gt
+                | ast::BinOp::Ge => {
+                    let l = self.eval_len_index_int(lhs, &mut Vec::new(), 0)?;
+                    let r = self.eval_len_index_int(rhs, &mut Vec::new(), 0)?;
+                    Ok(match op {
+                        ast::BinOp::Eq => l == r,
+                        ast::BinOp::Ne => l != r,
+                        ast::BinOp::Lt => l < r,
+                        ast::BinOp::Le => l <= r,
+                        ast::BinOp::Gt => l > r,
+                        _ => l >= r,
+                    })
+                }
+                _ => Err(
+                    "const fn 聚合返回的 `if` 条件暂只支持 bool 字面量/参数、`!`、`&&`/`||` 与整数比较"
+                        .to_string(),
+                ),
+            },
+            _ => Err(
+                "const fn 聚合返回的 `if` 条件暂只支持 bool 字面量/参数、`!`、`&&`/`||` 与整数比较"
+                    .to_string(),
+            ),
         }
     }
 

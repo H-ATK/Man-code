@@ -143,6 +143,16 @@ const fn mkarr(a: usize) [usize; 2] {
     return [a, a + 1usize]
 }
 const AR: [usize; 2] = mkarr(7usize)
+const fn mkif(c: bool) Pair {
+    if c {
+        return Pair(1usize, 2usize)
+    } else {
+        return Pair(3usize, 4usize)
+    }
+    return Pair(5usize, 6usize)
+}
+const PI: Pair = mkif(true)
+const PJ: Pair = mkif(false)
 struct Buf { data: [u8; add(2usize, 3usize)] }
 struct BufMax { data: [u8; maxv(3usize, 7usize)] }
 struct BufLoop { data: [u8; sum_to(4usize)] }
@@ -199,6 +209,10 @@ fn main() i64 {
     if ptb[8] != 0u8 { return 25i64 }
     let ar1: [u8; AR[1]] = [0u8; 8]
     if ar1[7] != 0u8 { return 26i64 }
+    let pia: [u8; PI.a] = [0u8; 1]
+    if pia[0] != 0u8 { return 27i64 }
+    let pjb: [u8; PJ.b] = [0u8; 4]
+    if pjb[3] != 0u8 { return 28i64 }
     return 0i64
 }
 "#;
@@ -233,9 +247,9 @@ fn const_fn_len_boundaries_are_diagnosed() {
         ),
         (
             "nonlinear_aggregate",
-            "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkif(c: bool) Pair { if c { return Pair(1usize, 2usize) }\n return Pair(3usize, 4usize) }\nconst PI: Pair = mkif(true)\nfn main() i64 { let a: [u8; PI.a] = [0u8; 1]\n return 0i64 }\n",
+            "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkloop(n: usize) Pair { let mut i = 0usize\n while i < n { i += 1usize }\n return Pair(i, i + 1usize) }\nconst PL: Pair = mkloop(1usize)\nfn main() i64 { let a: [u8; PL.a] = [0u8; 1]\n return 0i64 }\n",
             "E-TYPE-MISMATCH",
-            "线性体",
+            "循环/赋值",
         ),
         (
             "arity",

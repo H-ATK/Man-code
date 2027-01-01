@@ -1959,9 +1959,14 @@ impl<'a> Mono<'a> {
 
     /// GL-11a（2027-01-01）：const 实参里的聚合字段访问——把 base 解析成聚合初值 AST 后取字段。
     /// 支持顶层 `const` 元组/结构体、嵌套字段与别名链；const 参数（整数）取字段明确报错。
-    /// 2027-01-02：聚合返回的 const fn（简单线性体：`let`/`return`/尾表达式）——
-    /// 把实参代入返回表达式；分支/循环/赋值等暂拒。
-    fn const_fn_aggregate_return(&self, name: &str, args: &[Expr]) -> Result<Expr, String> {
+    /// 2027-01-02 GL-11a：聚合返回的 const fn（`let`/`if`/`else`/`return`/尾表达式）——
+    /// 把实参代入返回表达式；循环/赋值等暂拒。
+    fn const_fn_aggregate_return(
+        &self,
+        name: &str,
+        args: &[Expr],
+        bound: &HashMap<String, ConstArgValue>,
+    ) -> Result<Expr, String> {
         let Some(f) = self.const_fns.get(name) else {
             return Err(format!("`{name}` 不是本文件可调用的非泛型 const fn"));
         };
@@ -1976,32 +1981,85 @@ impl<'a> Mono<'a> {
         for (p, a) in f.params.iter().zip(args.iter()) {
             locals.insert(p.name.clone(), a.clone());
         }
-        for stmt in &f.body.stmts {
-            match stmt {
-                Stmt::Let {
-                    pat: Pat::Ident { name, .. },
-                    init: Some(init),
-                    ..
-                } => {
-                    let e = subst_expr_map(init, &locals);
-                    locals.insert(name.clone(), e);
-                }
-                Stmt::Return { value: Some(e), .. } => return Ok(subst_expr_map(e, &locals)),
-                _ => {
-                    return Err(format!(
-                        "const fn `{name}` 返回聚合时暂只支持线性体（简单 `let`、`return`/尾表达式）；分支/循环/赋值等后续"
-                    ))
-                }
+        self.aggregate_block(name, &f.body, &mut locals, bound, 0)?
+            .ok_or_else(|| format!("const fn `{name}` 没有返回值"))
+    }
+
+    /// 2027-01-02 GL-11a：聚合返回 const fn 的符号块执行（`let`/`if`/`else`/`return`/尾表达式）。
+    fn aggregate_block(
+        &self,
+        name: &str,
+        block: &Block,
+        locals: &mut HashMap<String, Expr>,
+        bound: &HashMap<String, ConstArgValue>,
+        depth: u8,
+    ) -> Result<Option<Expr>, String> {
+        if depth > 16 {
+            return Err(format!("const fn `{name}` 返回聚合的分支嵌套过深"));
+        }
+        for stmt in &block.stmts {
+            if let Some(v) = self.aggregate_stmt(name, stmt, locals, bound, depth)? {
+                return Ok(Some(v));
             }
         }
-        match &f.body.tail {
-            Some(tail) => Ok(subst_expr_map(tail, &locals)),
-            None => Err(format!("const fn `{name}` 没有返回值")),
+        match &block.tail {
+            Some(tail) => Ok(Some(subst_expr_map(tail, locals))),
+            None => Ok(None),
+        }
+    }
+
+    fn aggregate_stmt(
+        &self,
+        name: &str,
+        stmt: &Stmt,
+        locals: &mut HashMap<String, Expr>,
+        bound: &HashMap<String, ConstArgValue>,
+        depth: u8,
+    ) -> Result<Option<Expr>, String> {
+        match stmt {
+            Stmt::Let {
+                pat: Pat::Ident { name: local, .. },
+                init: Some(init),
+                ..
+            } => {
+                let e = subst_expr_map(init, locals);
+                locals.insert(local.clone(), e);
+                Ok(None)
+            }
+            Stmt::Return { value: Some(e), .. } => Ok(Some(subst_expr_map(e, locals))),
+            Stmt::If {
+                cond,
+                then,
+                otherwise,
+                ..
+            } => {
+                let ce = subst_expr_map(cond, locals);
+                let cv = self.eval_const_expr_hint(&ce, bound, depth.saturating_add(1), None)?;
+                let ConstArgValue::Bool(b) = cv else {
+                    return Err(format!("const fn `{name}` 的 `if` 条件必须是 bool 常量"));
+                };
+                if b {
+                    let mut branch = locals.clone();
+                    self.aggregate_block(name, then, &mut branch, bound, depth + 1)
+                } else if let Some(other) = otherwise {
+                    let mut branch = locals.clone();
+                    self.aggregate_stmt(name, other, &mut branch, bound, depth + 1)
+                } else {
+                    Ok(None)
+                }
+            }
+            _ => Err(format!(
+                "const fn `{name}` 返回聚合时暂只支持 `let`、`if`/`else`、`return`/尾表达式；循环/赋值等后续"
+            )),
         }
     }
 
     /// 若聚合初值是返回聚合的 const fn 调用，展开为返回表达式（最多 16 层；直接结构体构造保持）。
-    fn expand_const_aggregate_init(&self, init: Expr) -> Result<Expr, String> {
+    fn expand_const_aggregate_init(
+        &self,
+        init: Expr,
+        bound: &HashMap<String, ConstArgValue>,
+    ) -> Result<Expr, String> {
         let mut init = init;
         for _ in 0..16 {
             let Expr::Call { callee, args, .. } = &init else {
@@ -2013,7 +2071,7 @@ impl<'a> Mono<'a> {
             if self.all_structs.contains_key(fname) || !self.const_fns.contains_key(fname) {
                 break;
             }
-            init = self.const_fn_aggregate_return(fname, args)?;
+            init = self.const_fn_aggregate_return(fname, args, bound)?;
         }
         Ok(init)
     }
@@ -2029,7 +2087,7 @@ impl<'a> Mono<'a> {
             return Err("常量表达式嵌套过深/存在循环引用".to_string());
         }
         let agg = self.const_aggregate_init(base, bound, depth + 1)?;
-        let agg = self.expand_const_aggregate_init(agg)?;
+        let agg = self.expand_const_aggregate_init(agg, bound)?;
         match agg {
             Expr::Tuple { elems, .. } => {
                 let idx: usize = field.parse().map_err(|_| {
@@ -2084,7 +2142,7 @@ impl<'a> Mono<'a> {
             return Err("常量表达式嵌套过深/存在循环引用".to_string());
         }
         let init = self.const_aggregate_init(base, bound, depth + 1)?;
-        let init = self.expand_const_aggregate_init(init)?;
+        let init = self.expand_const_aggregate_init(init, bound)?;
         let idx = match self.eval_const_expr(index, bound, depth + 1)? {
             ConstArgValue::Int(v) => v,
             ConstArgValue::Bool(_) => {
