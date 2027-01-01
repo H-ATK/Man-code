@@ -443,14 +443,13 @@
     "hold_repos": "Man应用ui库/pure系统ui库/embedded系统ui库/驱动核心库/通用驱动库/iso驱动库/embedded驱动库 untouched (HOLD)",
     "exception": "not authorized; requires explicit user override recorded as new D"
   },
-  "design_docs_audit": "D505 finalized license/kernel/Man-App decisions; syncing all repos docs (D505/D506)",
+  "design_docs_audit": "D505 license/kernel/Man-App decisions synced all 10 repos (19 D506); Pure LICENSE unchanged",
   "embedded_kernel": {
-    "status": "D505 direction finalized; not started; no repo/code now; language checklist unchanged",
-    "name_repo": "Man Embedded Kernel; repo Man-embedded-kernel (K0); local Man嵌入式内核",
-    "milestones": "K0 design (after 4 driver libs) -> K1 QEMU riscv32 virt + STM32F407G-DISC1 -> K2 ESP32-C6-DevKitC-1 + I2C/SPI -> K3 community; milestones not Gates",
-    "timing": "source public after K1 (MITNC-1.0); binary/alpha/release not published (until 1.0 full gates + explicit user approval)",
-    "license": "MITNC-1.0 (commercial + source; anti-Anthropic/Claude; not OSI)",
-    "pure_boundary": "independent; non-Pure clone; reuse common/embedded drivers, PlatformSpec, C ABI, optional embedded UI; Pure decides reuse on revival; current no implementation"
+    "status": "D505 finalized; not started; no repo/code now",
+    "name": "Man Embedded Kernel; repo Man-embedded-kernel (K0)",
+    "milestones": "K0 design -> K1 QEMU riscv32 virt + STM32F407G-DISC1 -> K2 ESP32-C6-DevKitC-1 + I2C/SPI -> K3 community; not Gates",
+    "source": "public after K1 (MITNC-1.0); no binary/release",
+    "license": "MITNC-1.0; not OSI"
   },
   "d503": "User 11:53: non-Pure commercial+source; Pure last stage, shelved, when revived source-open but non-commercial; Man-App shelved. Route: language->editor->4 driver libs->embedded kernel->Pure; BOMB after Pure; no new Gate; no implementation.",
   "d505": {
