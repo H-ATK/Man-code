@@ -35258,3 +35258,40 @@ fn b37_r37_mobius_minus_one_counts_opt_levels() {
         cases.len()
     );
 }
+
+/// B37-R38（B37 三十八轮；GAP-25/GL-11j 错编译检测体系化（批 922；μ(n)=0 的计数（n≤N） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b37r38；exit code=返回值低 8 位）：
+/// T1→**3**；T2→**7**；T3→**19**；T4→**39**；T5→**78**；T6→**194**；T7→**136**；T8→**17**；T9→**166**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B37 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b37_r38_mobius_zero_counts_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b37r38/T1_n_10.man", 3),
+        ("b37r38/T2_n_20.man", 7),
+        ("b37r38/T3_n_50.man", 19),
+        ("b37r38/T4_n_100.man", 39),
+        ("b37r38/T5_n_200.man", 78),
+        ("b37r38/T6_n_500.man", 194),
+        ("b37r38/T7_n_1000.man", 136),
+        ("b37r38/T8_n_2000.man", 17),
+        ("b37r38/T9_n_5000.man", 166),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：μ(n)=0 的计数（n≤N）运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B37_BATCH922_MOBIUS_ZERO_COUNTS cases={} opt_levels=4",
+        cases.len()
+    );
+}
