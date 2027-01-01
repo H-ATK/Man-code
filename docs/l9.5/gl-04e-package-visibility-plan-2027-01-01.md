@@ -1,6 +1,6 @@
 # GL-04e 包可见性（`#[internal]` 跨包强制）设计 / 切片计划（2027-01-01）
 
-> 状态：进行中（切片 S1–S4 见 §4；本文件随切片更新）。
+> 状态：**S1–S2 已落**（S1 最小包模型 `f11d5df8c`；S2 跨包 `E-ITEM-INTERNAL` 强制 + trait/impl/方法 `#[internal]` 显式拒绝）；**S3（transitive/泛型/build 测试固化）与 S4（07/22 文档回填）未做**（用户 2027-01-01 要求本轮结束后暂停）。
 > **不关 GAP-07 / GAP-05 / GL-04e / Gate-L，不称 clean；不把未做项写成已实现。**
 
 ## 1. 背景与有界盘点（2027-01-01，源码/实测）
@@ -56,9 +56,9 @@
 | 切片 | 内容 | 正/负例 | 状态 |
 |---|---|---|---|
 | S1 | 最小包模型：`pkg::resolve_package_dirs` + 包感知 `load_libraries`（依赖包 `.mans` 加载、file→pkg 标记、坏 manifest/环报错）+ `PackageCtx` + `resolve_with_packages` 入口透传（尚无 `E-ITEM-INTERNAL`） | 无 manifest 旧行为回归；有 manifest 无依赖；带依赖加载公开项 | ✅ 已落（2027-01-01；`package_visibility` 2 tests + 定向回归 pkg/manifest/build/mans/bom/mans_lib/cli new/visibility 全过） |
-| S2 | resolver：记录 internal（fn/const/static/struct/enum）；各引用点 + `use` + 长度/位宽常量跨包 `E-ITEM-INTERNAL`；trait/impl/method 上 `#[internal]` 显式 `E-ATTR-UNSUPPORTED` | 同包正例（入口包 `.mans`、依赖包自身）；跨包 fn/const/static/struct/enum/use 负例 | ⬜ |
-| S3 | 测试固化 + 回归：transitive 依赖、泛型 internal 负例、公开 API 运行期正例、`lanc build` 正负、无 manifest 回归 | 见下；证据在测试文件头注释 | ⬜ |
-| S4 | 文档回填：07 §3.1.2/§3.2.1/§3.2.2/§3.4.4、22 GAP-07/GAP-05 现状、计划更新（**不关 GAP/Gate**） | 文档一致性 | ⬜ |
+| S2 | resolver：记录 internal（fn/const/static/struct/enum）；各引用点 + `use` + 长度/位宽常量跨包 `E-ITEM-INTERNAL`；trait/impl/method 上 `#[internal]` 显式 `E-ATTR-UNSUPPORTED` | 同包正例（入口包 `.mans`、依赖包自身）；跨包 fn/const/static/struct/enum/use 负例 | ✅ 已落（2027-01-01；`package_visibility` 6 tests + `l-hir visibility` 13 tests；定向回归 checks 406/method_receiver 23/generics 8/const_static 4/mans_lib 9 全过） |
+| S3 | 测试固化 + 回归：transitive 依赖、泛型 internal 负例、公开 API 运行期正例、`lanc build` 正负、无 manifest 回归 | 见下；证据在测试文件头注释 | ⬜（未做；暂停） |
+| S4 | 文档回填：07 §3.1.2/§3.2.1/§3.2.2/§3.4.4、22 GAP-07/GAP-05 现状、计划更新（**不关 GAP/Gate**） | 文档一致性 | ⬜（未做；暂停） |
 
 ### 4.1 计划测试清单（`crates/lanc/tests/package_visibility.rs`）
 

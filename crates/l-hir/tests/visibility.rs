@@ -1,7 +1,7 @@
 //! 属性与可见性（`#[internal]` / `#[override]`）。
 
-use l_frontend::parse;
-use l_hir::{resolve, FakeLibraries, LibraryIndex, NoLibraries};
+use l_frontend::{parse, parse_with_file};
+use l_hir::{resolve, resolve_with_packages, FakeLibraries, LibraryIndex, NoLibraries, PackageCtx};
 use l_types::Target;
 
 fn codes(src: &str) -> Vec<&'static str> {
@@ -95,6 +95,96 @@ fn internal_does_not_affect_same_package_use() {
     let src =
         "#[internal]\nfn helper() i64 {\n    return 1\n}\nfn f() i64 {\n    return helper()\n}\n";
     assert!(codes(src).is_empty());
+}
+
+// ---------------------------------------------------------------- GL-04e 跨包 internal
+
+/// GL-04e：`PackageCtx` 启用时，跨包引用依赖包的 `#[internal]` 顶层函数 → `E-ITEM-INTERNAL`；
+/// 空上下文（无 `mans.toml` 旧模式）不报（同包语义）。
+#[test]
+fn package_ctx_reports_cross_package_internal() {
+    // 文件 0 = 入口包 app；文件 1 = 依赖包 lib（lib 项在前、app 项在后，与 lanc 加载顺序一致）。
+    let lib = parse_with_file(
+        "#[internal]\nfn hidden() i64 {\n    return 7\n}\n#[internal]\nconst SECRET: i64 = 5\n",
+        1,
+    );
+    let app = parse_with_file("fn f() i64 {\n    return hidden()\n}\n", 0);
+    assert!(lib.diags.is_empty() && app.diags.is_empty());
+    let program = l_frontend::ast::Program {
+        items: lib
+            .program
+            .items
+            .into_iter()
+            .chain(app.program.items)
+            .collect(),
+    };
+    // 空上下文 = 旧行为（不启用包检查）：同包可用，不报错。
+    let plain = resolve_with_packages(
+        &program,
+        Target::X86_64,
+        &NoLibraries,
+        &Default::default(),
+        &PackageCtx::default(),
+    );
+    assert!(
+        plain.diags.is_empty(),
+        "无包上下文不应报跨包错：{:#?}",
+        plain.diags
+    );
+    // 启用包上下文：app=0、lib=1 → app 调 lib internal → E-ITEM-INTERNAL，点名项/属包/引用包。
+    let mut ctx = PackageCtx::default();
+    ctx.pkg_names = vec!["app".to_string(), "lib".to_string()];
+    ctx.file_pkg.insert(0, 0);
+    ctx.file_pkg.insert(1, 1);
+    let out = resolve_with_packages(
+        &program,
+        Target::X86_64,
+        &NoLibraries,
+        &Default::default(),
+        &ctx,
+    );
+    let found: Vec<&str> = out.diags.iter().map(|d| d.code).collect();
+    assert_eq!(found, vec!["E-ITEM-INTERNAL"], "{:#?}", out.diags);
+    let msg = &out.diags[0].message;
+    assert!(
+        msg.contains("hidden") && msg.contains("lib") && msg.contains("app"),
+        "诊断应点名片/属包/引用包：{msg}"
+    );
+}
+
+/// GL-04e：同包（lib 内部调用自己的 internal）与跨包公开 API 在启用 `PackageCtx` 时均放行。
+#[test]
+fn package_ctx_allows_same_package_and_public_cross_package() {
+    let lib = parse_with_file(
+        "#[internal]\nfn hidden() i64 {\n    return 7\n}\nfn open() i64 {\n    return hidden()\n}\n",
+        1,
+    );
+    let app = parse_with_file("fn f() i64 {\n    return open()\n}\n", 0);
+    assert!(lib.diags.is_empty() && app.diags.is_empty());
+    let program = l_frontend::ast::Program {
+        items: lib
+            .program
+            .items
+            .into_iter()
+            .chain(app.program.items)
+            .collect(),
+    };
+    let mut ctx = PackageCtx::default();
+    ctx.pkg_names = vec!["app".to_string(), "lib".to_string()];
+    ctx.file_pkg.insert(0, 0);
+    ctx.file_pkg.insert(1, 1);
+    let out = resolve_with_packages(
+        &program,
+        Target::X86_64,
+        &NoLibraries,
+        &Default::default(),
+        &ctx,
+    );
+    assert!(
+        out.diags.is_empty(),
+        "同包 internal + 跨包公开项应放行：{:#?}",
+        out.diags
+    );
 }
 
 // ---------------------------------------------------------------- override

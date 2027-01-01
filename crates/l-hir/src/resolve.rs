@@ -63,6 +63,26 @@ impl PackageCtx {
     }
 }
 
+/// GL-04e：`#[internal]` 顶层项的命名空间（诊断用）。
+#[derive(Clone, Copy)]
+enum InternalKind {
+    Fn,
+    Const,
+    Static,
+    Type,
+}
+
+impl InternalKind {
+    fn label(self) -> &'static str {
+        match self {
+            InternalKind::Fn => "函数",
+            InternalKind::Const => "常量",
+            InternalKind::Static => "静态量",
+            InternalKind::Type => "类型",
+        }
+    }
+}
+
 /// GL-04e：带包可见性上下文的解析入口（`lanc` 编译入口用；`resolve_with_libs` 传空上下文）。
 pub fn resolve_with_packages(
     program: &ast::Program,
@@ -76,6 +96,10 @@ pub fn resolve_with_packages(
         libs,
         lib_spans: lib_spans.clone(),
         packages: packages.clone(),
+        internal_fns: HashMap::new(),
+        internal_consts: HashMap::new(),
+        internal_statics: HashMap::new(),
+        internal_types: HashMap::new(),
         scopes: Vec::new(),
         diags: Vec::new(),
         fns: HashMap::new(),
@@ -542,6 +566,11 @@ struct Resolver<'a> {
     lib_spans: HashSet<Span>,
     /// GL-04e：包/可见性上下文（空 = 不启用跨包 `#[internal]` 检查）。
     packages: PackageCtx,
+    /// GL-04e：`#[internal]` 顶层项的属包（名字 → 包下标；包检查未启用时只记录不判定）。
+    internal_fns: HashMap<String, u32>,
+    internal_consts: HashMap<String, u32>,
+    internal_statics: HashMap<String, u32>,
+    internal_types: HashMap<String, u32>,
     scopes: Vec<HashMap<String, LocalId>>,
     diags: Vec<Diagnostic>,
     /// 函数名 → FnId（本文件内）
@@ -653,6 +682,84 @@ impl Resolver<'_> {
     /// GL-04e：span 所属包下标（未登记的文件按 0 = 入口包；仅在包检查启用时用于跨包判定）。
     fn pkg_of(&self, span: Span) -> u32 {
         self.packages.file_pkg.get(&span.file).copied().unwrap_or(0)
+    }
+
+    /// GL-04e：包下标 → 诊断用包名（缺省 `#下标`）。
+    fn pkg_name(&self, pkg: u32) -> String {
+        self.packages
+            .pkg_names
+            .get(pkg as usize)
+            .cloned()
+            .unwrap_or_else(|| format!("#{pkg}"))
+    }
+
+    /// GL-04e：跨包 `#[internal]` 强制。`name` 是 `#[internal]` 顶层项且属包 ≠ 引用点所在包 →
+    /// 在**引用点 span** 报 `E-ITEM-INTERNAL`。包检查未启用（空 `PackageCtx`）或同包 → 不报。
+    fn check_internal(&mut self, name: &str, span: Span, kind: InternalKind) {
+        if !self.packages.is_enabled() {
+            return;
+        }
+        let owner = match kind {
+            InternalKind::Fn => self.internal_fns.get(name),
+            InternalKind::Const => self.internal_consts.get(name),
+            InternalKind::Static => self.internal_statics.get(name),
+            InternalKind::Type => self.internal_types.get(name),
+        }
+        .copied();
+        let Some(owner) = owner else {
+            return;
+        };
+        let from = self.pkg_of(span);
+        if owner == from {
+            return;
+        }
+        let owner_name = self.pkg_name(owner);
+        let from_name = self.pkg_name(from);
+        self.diags.push(
+            Diagnostic::error(
+                codes::ITEM_INTERNAL,
+                span,
+                format!(
+                    "`{name}` 是包 `{owner_name}` 的 `#[internal]` {}，不能从包 `{from_name}` 访问",
+                    kind.label()
+                ),
+            )
+            .with_help(
+                "去掉 `#[internal]` 把它公开，或把使用者放进同一个包；`#[internal]` 只保证包内可见",
+            ),
+        );
+    }
+
+    /// GL-04e：`#[internal]` 不支持写在 impl 块 / impl 方法上 → 显式 `E-ATTR-UNSUPPORTED`
+    /// （v1 只强制顶层项；不能让用户以为方法级 internal 生效）。
+    fn reject_impl_internal(&mut self, imp: &ast::ImplDecl) {
+        if let Some(a) = imp.attrs.iter().find(|a| a.name == "internal") {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::ATTR_UNSUPPORTED,
+                    a.span,
+                    "`#[internal]` 只对顶层 `fn`/`const`/`static`/`struct`/`enum` 生效（v1）；impl 块级可见性未实现",
+                )
+                .with_help("去掉 `#[internal]`；impl 块/方法的跨包可见性不在 GL-04e v1 范围，不能静默当成生效"),
+            );
+        }
+        for m in &imp.methods {
+            if let Some(a) = m.attrs.iter().find(|a| a.name == "internal") {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::ATTR_UNSUPPORTED,
+                        a.span,
+                        format!(
+                            "`#[internal]` 只对顶层项生效（v1）；方法 `{}` 的可见性未实现",
+                            m.name
+                        ),
+                    )
+                    .with_help(
+                        "去掉 `#[internal]`；方法级/关联函数级可见性不在 GL-04e v1 范围，不能静默当成生效",
+                    ),
+                );
+            }
+        }
     }
 
     /// 校验属性名；返回是否存在 `#[internal]`。
@@ -881,6 +988,11 @@ impl Resolver<'_> {
                         );
                     } else {
                         self.fns.insert(f.name.clone(), id);
+                        // GL-04e：记录 `#[internal]` 顶层函数的属包（跨包引用时在引用点报 E-ITEM-INTERNAL）。
+                        if f.attrs.iter().any(|a| a.name == "internal") {
+                            self.internal_fns
+                                .insert(f.name.clone(), self.pkg_of(f.span));
+                        }
                         if let Some(attr) = f.attrs.iter().find(|a| a.name == "deprecated") {
                             let reason = attr.args.first().map(|a| a.name.clone());
                             self.deprecated_fns.insert(id, reason);
@@ -904,6 +1016,11 @@ impl Resolver<'_> {
                         ));
                     } else {
                         self.consts.insert(c.name.clone(), id);
+                        // GL-04e：记录 `#[internal]` 顶层常量的属包。
+                        if c.attrs.iter().any(|a| a.name == "internal") {
+                            self.internal_consts
+                                .insert(c.name.clone(), self.pkg_of(c.span));
+                        }
                     }
                 }
                 _ => {}
@@ -944,7 +1061,7 @@ impl Resolver<'_> {
                 let align = self.repr_align(attrs, "static");
                 let rest: Vec<ast::Attr> =
                     attrs.iter().filter(|a| a.name != "repr").cloned().collect();
-                let _internal = self.check_attrs(&rest, false, false);
+                let internal = self.check_attrs(&rest, false, false);
                 for attr in &rest {
                     if matches!(
                         attr.name.as_str(),
@@ -1068,6 +1185,11 @@ impl Resolver<'_> {
                 }
                 let index = self.statics.len() as u32;
                 self.statics.insert(name.clone(), (index, t, *mutable));
+                // GL-04e：记录 `#[internal]` 顶层静态量的属包。
+                if internal {
+                    self.internal_statics
+                        .insert(name.clone(), self.pkg_of(*span));
+                }
                 pending_statics.push(PendingStatic {
                     name: name.clone(),
                     ty: t,
@@ -1140,6 +1262,17 @@ impl Resolver<'_> {
     fn resolve_traits(&mut self, items: &[Item]) {
         for item in items {
             let Item::Trait(t) = item else { continue };
+            // GL-04e：`#[internal]` 不支持写在 trait 上 → 显式拒绝（不静默当成生效）。
+            if let Some(a) = t.attrs.iter().find(|a| a.name == "internal") {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::ATTR_UNSUPPORTED,
+                        a.span,
+                        "`#[internal]` 只对顶层 `fn`/`const`/`static`/`struct`/`enum` 生效（v1）；trait 的跨包可见性未实现",
+                    )
+                    .with_help("去掉 `#[internal]`（默认公开）；trait 级可见性不在 GL-04e v1 范围，不能静默当成生效"),
+                );
+            }
             if self.hir.traits.iter().any(|x| x.name == t.name) {
                 self.diags.push(Diagnostic::error(
                     codes::DUPLICATE_ITEM,
@@ -1228,6 +1361,8 @@ impl Resolver<'_> {
     fn resolve_impls(&mut self, items: &[Item]) {
         for item in items {
             let Item::Impl(imp) = item else { continue };
+            // GL-04e：`#[internal]` 写在 impl 块/方法上 → 显式拒绝（v1 只强制顶层项）。
+            self.reject_impl_internal(imp);
             let Some(trait_name) = &imp.trait_name else {
                 self.resolve_inherent_impl(imp);
                 continue;
@@ -1469,6 +1604,10 @@ impl Resolver<'_> {
             );
             return;
         }
+
+        // GL-04e：`use dep::hidden` 导入的是跨包 `#[internal]` 项 → 导入点即报 E-ITEM-INTERNAL。
+        self.check_internal(name, u.span, InternalKind::Fn);
+        self.check_internal(name, u.span, InternalKind::Const);
 
         self.imported
             .insert(name.clone(), (lib.clone(), name.clone()));
@@ -1746,8 +1885,13 @@ impl Resolver<'_> {
                 self.types.dyn_fn_object(param_tys, ret_ty)
             }
             ast::Type::Named(name) => {
-                if let Some(id) = self.type_names.get(name) {
-                    *id
+                let known = self.type_names.get(name).copied();
+                if known.is_some() {
+                    // GL-04e：跨包显式引用 `#[internal]` 类型 → E-ITEM-INTERNAL。
+                    self.check_internal(name, span, InternalKind::Type);
+                }
+                if let Some(id) = known {
+                    id
                 } else if name == "CriticalSection" {
                     // 23 章 SYN-2/SYN-3（第 153 轮）：令牌类型可命名（`&CriticalSection` 参数/返回、
                     // 结构体字段），但**只能由 `critical_section_enter()` 产生**；
@@ -1829,27 +1973,35 @@ impl Resolver<'_> {
             e: &ast::Expr,
             const_asts: &HashMap<String, (ast::Type, ast::Expr)>,
             missing: &mut Vec<String>,
+            found: &mut Vec<(String, Span)>,
         ) {
             use ast::Expr as E;
             match e {
                 E::Paren(inner) | E::Unary { expr: inner, .. } | E::Cast { expr: inner, .. } => {
-                    walk(inner, const_asts, missing)
+                    walk(inner, const_asts, missing, found)
                 }
                 E::Binary { lhs, rhs, .. } => {
-                    walk(lhs, const_asts, missing);
-                    walk(rhs, const_asts, missing);
+                    walk(lhs, const_asts, missing, found);
+                    walk(rhs, const_asts, missing, found);
                 }
-                E::Path(name, _)
-                    if !const_asts.contains_key(name) && !missing.iter().any(|m| m == name) =>
-                {
-                    missing.push(name.clone());
+                E::Path(name, s) => {
+                    if const_asts.contains_key(name) {
+                        // GL-04e：记录常量引用（含跨包 `#[internal]` 判定）。
+                        found.push((name.clone(), *s));
+                    } else if !missing.iter().any(|m| m == name) {
+                        missing.push(name.clone());
+                    }
                 }
-                E::Path(..) => {}
                 _ => {}
             }
         }
         let mut missing = Vec::new();
-        walk(expr, &self.const_asts, &mut missing);
+        let mut found = Vec::new();
+        walk(expr, &self.const_asts, &mut missing, &mut found);
+        for (name, s) in &found {
+            // GL-04e：数组长度/重复次数/位域宽度等常量表达式里跨包引用 `#[internal]` 常量 → E-ITEM-INTERNAL。
+            self.check_internal(name, *s, InternalKind::Const);
+        }
         let mut ok = true;
         for name in missing {
             ok = false;
@@ -2989,7 +3141,12 @@ impl Resolver<'_> {
         }
         // GL-11a R9：标记“正在填”，长度里的布局内建遇到自引用/环时宁可报错也不给错值。
         self.filling_types.insert(s.name.clone());
-        let _ = self.check_attrs(&s.attrs, true, true);
+        let internal = self.check_attrs(&s.attrs, true, true);
+        if internal {
+            // GL-04e：记录 `#[internal]` 顶层类型的属包（跨包显式写出类型名 → E-ITEM-INTERNAL）。
+            self.internal_types
+                .insert(s.name.clone(), self.pkg_of(s.span));
+        }
         let mut fields = Vec::new();
         let mut seen: HashSet<&str> = HashSet::new();
         for field in &s.fields {
@@ -3061,7 +3218,12 @@ impl Resolver<'_> {
             return;
         }
         self.filling_types.insert(e.name.clone());
-        let _ = self.check_attrs(&e.attrs, true, true);
+        let internal = self.check_attrs(&e.attrs, true, true);
+        if internal {
+            // GL-04e：记录 `#[internal]` 顶层枚举的属包。
+            self.internal_types
+                .insert(e.name.clone(), self.pkg_of(e.span));
+        }
         let mut variants = Vec::new();
         for variant in &e.variants {
             let mut fields = Vec::new();
@@ -3952,6 +4114,10 @@ impl Resolver<'_> {
             };
         }
 
+        // GL-04e：跨包显式引用 `#[internal]` 枚举（构造/模式）→ E-ITEM-INTERNAL。
+        if self.type_names.contains_key(enum_name) {
+            self.check_internal(enum_name, span, InternalKind::Type);
+        }
         let Some(&enum_ty) = self.type_names.get(enum_name) else {
             self.diags.push(
                 Diagnostic::error(
@@ -4148,6 +4314,8 @@ impl Resolver<'_> {
         }
         // 全局：名字出现在表达式里 = 取它的地址（类型 `*mut T`）
         if let Some((index, ty, mutable)) = self.statics.get(name).copied() {
+            // GL-04e：跨包引用 `#[internal]` 静态量 → E-ITEM-INTERNAL。
+            self.check_internal(name, span, InternalKind::Static);
             // 规划 §5.5「`static mut` 只在 `unsafe`」：可变全局的地址也不许在安全代码里取。
             // 之前这条没执行，`IDT as usize` 在 unsafe 外面照样通过——静默放行安全语义。
             if mutable && self.unsafe_depth == 0 && !self.in_static_init {
@@ -4163,8 +4331,10 @@ impl Resolver<'_> {
             let p = self.types.ptr(mutable, ty);
             return HirExprKind::GlobalAddr { index, ty: p };
         }
-        if let Some(id) = self.consts.get(name) {
-            return HirExprKind::Const(*id);
+        if let Some(id) = self.consts.get(name).copied() {
+            // GL-04e：跨包引用 `#[internal]` 常量 → E-ITEM-INTERNAL。
+            self.check_internal(name, span, InternalKind::Const);
+            return HirExprKind::Const(id);
         }
         if let Some((lib, original)) = self.imported.get(name) {
             return HirExprKind::LibConst {
@@ -4175,6 +4345,8 @@ impl Resolver<'_> {
 
         // L9a：函数名出现在表达式位置 = 取函数指针
         if let Some(id) = self.fns.get(name).copied() {
+            // GL-04e：跨包取 `#[internal]` 函数地址/函数指针 → E-ITEM-INTERNAL。
+            self.check_internal(name, span, InternalKind::Fn);
             return HirExprKind::FnRef(id);
         }
 
@@ -4196,6 +4368,8 @@ impl Resolver<'_> {
         match callee {
             ast::Expr::Path(name, span) => {
                 if let Some(id) = self.fns.get(name).copied() {
+                    // GL-04e：跨包调用 `#[internal]` 函数 → E-ITEM-INTERNAL。
+                    self.check_internal(name, *span, InternalKind::Fn);
                     if let Some(reason) = self.deprecated_fns.get(&id).cloned() {
                         let msg = match reason {
                             Some(r) => format!("函数 `{name}` 已弃用：{r}"),
@@ -4208,8 +4382,10 @@ impl Resolver<'_> {
                 }
 
                 // 结构体名后面跟括号 = 构造
-                if let Some(ty) = self.type_names.get(name) {
-                    return Callee::Struct(*ty);
+                if let Some(ty) = self.type_names.get(name).copied() {
+                    // GL-04e：跨包构造 `#[internal]` 结构体 → E-ITEM-INTERNAL。
+                    self.check_internal(name, *span, InternalKind::Type);
+                    return Callee::Struct(ty);
                 }
 
                 // `Cap(...)`：用户不能伪造能力
@@ -4540,6 +4716,8 @@ impl Resolver<'_> {
                 if path.len() == 2 {
                     if let Some(ty) = self.type_names.get(&path[0]).copied() {
                         if matches!(self.types.data(ty), TyData::Struct(_)) {
+                            // GL-04e：跨包调用 `#[internal]` 结构体的关联函数 → E-ITEM-INTERNAL。
+                            self.check_internal(&path[0], *span, InternalKind::Type);
                             return Callee::AssocName {
                                 ty_name: path[0].clone(),
                                 method: path[1].clone(),
