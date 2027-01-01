@@ -524,3 +524,92 @@ fn const_generics_logical_short_circuit_and_not_run() {
         assert!(err.contains(needle), "{name} 应含「{needle}」：{err}");
     }
 }
+
+/// GL-11a（2027-01-01）：const 泛型实参里的聚合字段——`Buf<T.1>`/`Buf<T.0 + 1>`/`Buf<P.y>`/
+/// 别名 `Buf<U.1>`/嵌套 `Buf<U2.0.1>`/`Buf<T.0>`；实例去重/类型身份/运行期长度一致。
+#[test]
+fn const_generic_aggregate_field_args_run() {
+    const AGG_FIELD_SRC: &str = r#"
+#[panic_handler]
+fn on_panic() ! { loop { } }
+struct Buf<const N: usize> { data: [u8; N] }
+const T: (usize, usize) = (2usize, 4usize)
+const U: (usize, usize) = T
+const U2: ((usize, usize), usize) = ((2usize, 4usize), 8usize)
+struct Pair { x: usize, y: usize }
+const P: Pair = Pair(3usize, 5usize)
+fn main() i64 {
+    let a: Buf<T.1> = Buf::<T.1>([0u8; 4usize])
+    let b: Buf<T.0 + 1usize> = Buf::<T.0 + 1usize>([1u8; 3usize])
+    let c: Buf<P.y> = Buf::<P.y>([0u8; 5usize])
+    let d: Buf<U.1> = Buf::<U.1>([0u8; 4usize])
+    let e: Buf<U2.0.1> = Buf::<U2.0.1>([0u8; 4usize])
+    let f: Buf<T.0> = Buf::<T.0>([0u8; 2usize])
+    if size_of::<Buf<T.1>>() != 4usize { return 1i64 }
+    if size_of::<Buf<T.0 + 1usize>>() != 3usize { return 2i64 }
+    if size_of::<Buf<P.y>>() != 5usize { return 3i64 }
+    if size_of::<Buf<U.1>>() != 4usize { return 4i64 }
+    if size_of::<Buf<U2.0.1>>() != 4usize { return 5i64 }
+    if size_of::<Buf<T.0>>() != 2usize { return 6i64 }
+    if a.data[3] != 0u8 { return 7i64 }
+    if b.data[2] != 1u8 { return 8i64 }
+    if c.data[4] != 0u8 { return 9i64 }
+    if d.data[3] != 0u8 { return 10i64 }
+    if e.data[3] != 0u8 { return 11i64 }
+    if f.data[1] != 0u8 { return 12i64 }
+    return 0i64
+}
+"#;
+    let home = target_home("aggfield");
+    let src = source("aggfield", "constgen_aggfield.man", AGG_FIELD_SRC);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(c, Some(0), "const 聚合字段实参程序应 exit 0：{out}{err}");
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    for inst in ["Buf$k4", "Buf$k3", "Buf$k5", "Buf$k2"] {
+        assert!(
+            mir.contains(inst),
+            "MIR 应含 {inst}（聚合字段实参求值/去重）：\n{mir}"
+        );
+    }
+}
+
+/// GL-11a：const 泛型实参里的聚合字段负例——元组越界/结构体缺字段/非聚合基/const 参数取字段。
+#[test]
+fn const_generic_aggregate_field_diagnostics() {
+    prepare("aggneg");
+    let home = target_home("aggneg");
+    const HEAD: &str = "struct Buf<const N: usize> { data: [u8; N] }\nconst T: (usize, usize) = (2usize, 4usize)\nstruct Pair { x: usize, y: usize }\nconst P: Pair = Pair(3usize, 5usize)\n";
+    let cases: &[(&str, String, &str)] = &[
+        (
+            "agg_oob",
+            format!("{HEAD}fn main() i64 {{\n    let a: Buf<T.2> = Buf::<T.2>([0u8; 1usize])\n    return 0i64\n}}\n"),
+            "const 元组没有字段 `.2`（长度 2）",
+        ),
+        (
+            "agg_missing",
+            format!("{HEAD}fn main() i64 {{\n    let a: Buf<P.z> = Buf::<P.z>([0u8; 1usize])\n    return 0i64\n}}\n"),
+            "结构体 `Pair` 没有字段 `z`",
+        ),
+        (
+            "agg_nontuple",
+            format!("const N: usize = 4usize\n{HEAD}fn main() i64 {{\n    let a: Buf<N.0> = Buf::<N.0>([0u8; 1usize])\n    return 0i64\n}}\n"),
+            "基必须是元组/结构体聚合常量",
+        ),
+        (
+            "agg_param_field",
+            format!("{HEAD}fn f<const N: usize>() i64 {{\n    let a: Buf<N.0> = Buf::<N.0>([0u8; 1usize])\n    return 0i64\n}}\nfn main() i64 {{\n    return f::<4>()\n}}\n"),
+            "是 const 参数（整数），不能取字段",
+        ),
+    ];
+    for (tag, text, needle) in cases {
+        let src = source("aggneg", &format!("{tag}.man"), text);
+        let (c, _, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{tag}] 应失败：{err}");
+        assert!(
+            err.contains("E-TYPE-MISMATCH") && err.contains(needle),
+            "[{tag}] 应报 E-TYPE-MISMATCH +「{needle}」：{err}"
+        );
+    }
+}

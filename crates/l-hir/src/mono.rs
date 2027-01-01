@@ -376,7 +376,8 @@ impl<'a> Mono<'a> {
     }
 
     /// OQ-U-06（2027-01-01）：常量表达式求值（`+ - * / % & | ^ << >>`、比较 `== != < <= > >=`、`&&`/`||` 短路、`!`、
-    /// `as` 无符号整数转换、括号、整数/bool、const 名/当前 `N`）。返回整数或布尔中间值；顶层 const 实参须为整数。
+    /// `as` 无符号整数转换、括号、整数/bool、const 名/当前 `N`、顶层 `const` 元组/结构体聚合字段 `T.1`/`S.x`/嵌套/别名）。
+    /// 返回整数或布尔中间值；顶层 const 实参须为整数。
     fn eval_const_expr(
         &self,
         e: &Expr,
@@ -390,6 +391,12 @@ impl<'a> Mono<'a> {
             Expr::Int { value, .. } => Ok(ConstArgValue::Int(*value)),
             Expr::Bool(b, _) => Ok(ConstArgValue::Bool(*b)),
             Expr::Paren(inner) => self.eval_const_expr(inner, bound, depth),
+            // GL-11a（2027-01-01）：const 泛型实参里的聚合字段 `T.1`/`S.x`/嵌套 `T.0.1`/别名链。
+            // 取字段初值后继续按常量表达式求值（结果仍须 integer/bool；顶层须 usize）。
+            Expr::Field { base, name, .. } => {
+                let elem = self.const_field_expr(base, name, bound, depth)?;
+                self.eval_const_expr(&elem, bound, depth + 1)
+            }
             Expr::Path(n, _) => {
                 if let Some(v) = bound.get(n) {
                     return Ok(ConstArgValue::Int(*v));
@@ -569,6 +576,86 @@ impl<'a> Mono<'a> {
         }
     }
 
+    /// GL-11a（2027-01-01）：const 实参里的聚合字段访问——把 base 解析成聚合初值 AST 后取字段。
+    /// 支持顶层 `const` 元组/结构体、嵌套字段与别名链；const 参数（整数）取字段明确报错。
+    fn const_field_expr(
+        &self,
+        base: &Expr,
+        field: &str,
+        bound: &HashMap<String, u64>,
+        depth: u8,
+    ) -> Result<Expr, String> {
+        if depth > 32 {
+            return Err("常量表达式嵌套过深/存在循环引用".to_string());
+        }
+        let agg = self.const_aggregate_init(base, bound, depth + 1)?;
+        match agg {
+            Expr::Tuple { elems, .. } => {
+                let idx: usize = field.parse().map_err(|_| {
+                    format!("const 字段 `{field}`：元组字段必须是 0 基下标（如 `.0`）")
+                })?;
+                let Some(elem) = elems.get(idx) else {
+                    return Err(format!(
+                        "const 元组没有字段 `.{idx}`（长度 {}）",
+                        elems.len()
+                    ));
+                };
+                Ok(elem.clone())
+            }
+            Expr::Call { callee, args, .. } => {
+                let Expr::Path(struct_name, _) = callee.as_ref() else {
+                    return Err(format!(
+                        "const 字段 `{field}` 的基不是结构体构造（`S(..)` 形式才可解析字段）"
+                    ));
+                };
+                let Some(decl) = self.all_structs.get(struct_name) else {
+                    return Err(format!(
+                        "`{struct_name}` 不是结构体，不能取字段 `{field}`"
+                    ));
+                };
+                let Some(idx) = decl.fields.iter().position(|f| f.name == field) else {
+                    return Err(format!("结构体 `{struct_name}` 没有字段 `{field}`"));
+                };
+                let Some(arg) = args.get(idx) else {
+                    return Err(format!(
+                        "结构体 `{struct_name}` 构造缺少字段 `{field}` 的实参（实参 {} 个）",
+                        args.len()
+                    ));
+                };
+                Ok(arg.clone())
+            }
+            _ => Err(format!(
+                "const 字段 `{field}` 的基必须是元组/结构体聚合常量（顶层 `const` 元组或结构体构造）"
+            )),
+        }
+    }
+
+    /// GL-11a：把 const 实参里的聚合表达式解析成聚合初值 AST（解开 const 名/别名/括号/字段）。
+    fn const_aggregate_init(
+        &self,
+        e: &Expr,
+        bound: &HashMap<String, u64>,
+        depth: u8,
+    ) -> Result<Expr, String> {
+        if depth > 32 {
+            return Err("常量表达式嵌套过深/存在循环引用".to_string());
+        }
+        match e {
+            Expr::Paren(inner) => self.const_aggregate_init(inner, bound, depth + 1),
+            Expr::Path(n, _) => {
+                if bound.contains_key(n) || self.cur_consts.contains_key(n) {
+                    return Err(format!("`{n}` 是 const 参数（整数），不能取字段"));
+                }
+                let Some(def) = self.const_defs.get(n) else {
+                    return Err(format!("`{n}` 不是 const 参数或顶层 `const` 名"));
+                };
+                self.const_aggregate_init(def, bound, depth + 1)
+            }
+            Expr::Field { base, name, .. } => self.const_field_expr(base, name, bound, depth + 1),
+            _ => Ok(e.clone()),
+        }
+    }
+
     /// 求值一个 const 实参（`Type::Const(expr)` 或单名 `Type::Named`）；失败报 E-TYPE-MISMATCH。
     fn const_arg_value(
         &mut self,
@@ -578,7 +665,7 @@ impl<'a> Mono<'a> {
         bound: &HashMap<String, u64>,
         span: Span,
     ) -> Option<u64> {
-        let help = "const 实参写整数、顶层 const 名、`N`、`+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑（如 `(N > 2) as usize`、`(a && b) as usize`）、`as` 无符号整数转换表达式；不得用运行时值/类型";
+        let help = "const 实参写整数、顶层 const 名、`N`、聚合字段 `T.1`/`S.x`（顶层 const 元组/结构体；可嵌套/别名）、`+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑（如 `(N > 2) as usize`、`(a && b) as usize`）、`as` 无符号整数转换表达式；不得用运行时值/类型";
         match a {
             Type::Const(e) => {
                 match self.eval_const_expr(e, bound, 0) {
