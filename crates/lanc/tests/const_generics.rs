@@ -1,9 +1,9 @@
-//! OQ-U-06（GL-11a）：const 泛型 `const N: usize`/`const B: bool`——单态化/去重/预算/mangling/类型身份。
+//! OQ-U-06（GL-11a）：const 泛型 `const N: usize`/`const B: bool`/`const C: char`——单态化/去重/预算/mangling/类型身份。
 //!
 //! v1 范围：`Buffer<const N: usize> { data: [u8; N] }`、固定大小数组/缓冲区、const 参数出现在
 //! 泛型 struct/enum/fn/impl；const 实参 = 整数 / 顶层 `const` 名 / 当前 `N` / `+ - * / %` 表达式。
 //! 2027-01-01：const 表达式支持位运算 `& | ^`、移位 `<<`/`>>`（`>>` 须括号）、括号内比较 `== != < <= > >=` 与逻辑 `&&`/`||`（短路）、`!`、`bool` 中间值（`(N > 2) as usize`）、`as` 无符号整数转换（截断；u8/u16/u32/u64/usize）与 `(N + 1)` 括号；
-//! 边界：const 参数支持 `usize` 与 `bool`（2027-01-01 起；其它类型仍 `E-UNSUPPORTED`）；函数调用、顶层（无括号）比较/`>>`/逻辑 仍不支持；非 const 实参明确报错。
+//! 边界：const 参数支持 `usize`/`bool`/`char`（2027-01-01 起；其它类型仍 `E-UNSUPPORTED`）；函数调用、顶层（无括号）比较/`>>`/逻辑 仍不支持；非 const 实参明确报错。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -1393,8 +1393,8 @@ fn main() i64 {{ let z: Mix<2, false> = Mix::<2>([0u8; 2usize])
             "[{tag}] 应报 E-TYPE-MISMATCH +「{needle}」：{err}"
         );
     }
-    // 其它 const 参数类型仍 E-UNSUPPORTED（`i64`/`char`），提示支持 `usize`/`bool`。
-    for (tag, ty) in [("i64", "i64"), ("char", "char")] {
+    // 其它 const 参数类型仍 E-UNSUPPORTED（`i64`/`u8`），提示支持 `usize`/`bool`/`char`。
+    for (tag, ty) in [("i64", "i64"), ("u8", "u8")] {
         let text = format!(
             "{HEAD}struct S<const C: {ty}> {{ x: i64 }}
 fn main() i64 {{ return 0i64 }}
@@ -1408,4 +1408,257 @@ fn main() i64 {{ return 0i64 }}
             "[{tag}] 应报 E-UNSUPPORTED +「只支持 `usize`/`bool`」：{err}"
         );
     }
+}
+
+/// GL-11a（2027-01-01）：`char` const 参数（`const C: char`；OQ-U-06 v1 再扩到 `usize`/`bool`/`char`）——
+/// `Tag<'A'>`/`Tag<'B'>` 类型身份（MIR `Tag$kc65`/`Tag$kc66`）、`impl<const C: char>` 里 `C as i64`/`C == 'A'`、
+/// 泛型函数 `letter::<'A'>()`/`letter::<A>()`/`letter::<'C'>()`、char 默认值 `= 'Z'` 与引用前面 char 参数的
+/// `nextc<C, D = C>`、bool 默认值引用 char 参数 `MixB<C, B = (C == 'A')>`、`Has<const C: char>` 的
+/// `[u8; C as usize]` 长度（`'A'`=65、`'C'`=67）、泛型 enum `Sym::<'A'>::Lit` + match 模式。
+#[test]
+fn const_generic_char_param_run() {
+    const CHAR_SRC: &str = r#"#[panic_handler]
+fn on_panic() ! { loop { } }
+
+const A: char = 'A'
+struct Tag<const C: char> { v: i64 }
+impl<const C: char> Tag<C> {
+    fn code(&self) i64 { return C as i64 }
+    fn is_a(&self) bool { return C == 'A' }
+}
+fn letter<const C: char>() i64 { return C as i64 }
+fn nextc<const C: char, const D: char = C>() char { return D }
+struct Has<const C: char> { bytes: [u8; C as usize] }
+struct Def<const C: char = 'Z'> { x: i64 }
+struct MixB<const C: char, const B: bool = (C == 'A')> { v: i64 }
+enum Sym<const C: char> { Lit([u8; 1]), None }
+fn main() i64 {
+    let g: Tag<'A'> = Tag::<'A'>(1i64)
+    let h: Tag<'B'> = Tag::<'B'>(2i64)
+    if g.code() != 65i64 { return 11i64 }
+    if h.code() != 66i64 { return 12i64 }
+    if !g.is_a() { return 13i64 }
+    if h.is_a() { return 14i64 }
+    if letter::<'A'>() != 65i64 { return 15i64 }
+    if letter::<A>() != 65i64 { return 16i64 }
+    if letter::<'C'>() != 67i64 { return 17i64 }
+    let d: Def = Def(5i64)
+    let d2: Def<'Y'> = Def::<'Y'>(6i64)
+    if d.x != 5i64 || d2.x != 6i64 { return 18i64 }
+    let mb: MixB<'A'> = MixB::<'A'>(7i64)
+    if mb.v != 7i64 { return 19i64 }
+    let nb: MixB<'Z', false> = MixB::<'Z', false>(8i64)
+    let has: Has<'C'> = Has::<'C'>([0u8; 67usize])
+    if size_of::<Has<'C'>>() != 67usize { return 20i64 }
+    if size_of::<Has<'A'>>() != 65usize { return 21i64 }
+    let nc: char = nextc::<'B'>()
+    if nc != 'B' { return 22i64 }
+    let nc2: char = nextc::<'A', 'Z'>()
+    if nc2 != 'Z' { return 23i64 }
+    let e: Sym<'A'> = Sym::<'A'>::Lit([9u8])
+    let val: i64 = match e {
+        Sym::<'A'>::Lit(a) => a[0] as i64,
+        Sym::<'A'>::None => -1i64,
+    }
+    if val != 9i64 { return 24i64 }
+    let _ = mb
+    let _ = nb
+    let _ = has
+    return 0i64
+}"#;
+    let home = target_home("charparam");
+    let src = source("charparam", "constgen_char_param.man", CHAR_SRC);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(c, Some(0), "char const 参数程序应 exit 0：{out}{err}");
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    for inst in [
+        "Tag$kc65",
+        "Tag$kc66",
+        "letter$kc65",
+        "letter$kc67",
+        "Has$kc67",
+        "Def$kc89",
+        "Def$kc90",
+        "MixB$kc65$ktrue",
+        "MixB$kc90$kfalse",
+        "nextc$kc65$kc90",
+        "nextc$kc66$kc66",
+        "Sym$kc65",
+    ] {
+        assert!(
+            mir.contains(inst),
+            "MIR 应含 char const 实例 {inst}：
+{mir}"
+        );
+    }
+}
+
+/// GL-11a：`char` const 参数负例——char 参数收整数/布尔/浮点（表达式与单名）、char 默认值类型不符/未知常量、
+/// bool 参数收字符、usize 参数收字符（旧文案）、缺 char 实参 arity、默认值 `'A'` 与显式 `'B'` 类型身份不符、
+/// 其它 const 参数类型（`u8`）仍 `E-UNSUPPORTED`。
+#[test]
+fn const_generic_char_param_diagnostics() {
+    let home = target_home("charparam_neg");
+    const HEAD: &str = "#[panic_handler]
+fn on_panic() ! { loop { } }
+";
+    let cases: [(&str, String, &str); 12] = [
+        (
+            "char_got_int",
+            format!(
+                "{HEAD}struct Tag<const C: char> {{ v: i64 }}
+fn main() i64 {{ let t: Tag<1> = Tag::<1>(1i64)
+ let _ = t
+ return 0i64 }}
+"
+            ),
+            "需要 char 常量，却得到整数",
+        ),
+        (
+            "char_got_int_name",
+            format!(
+                "{HEAD}const N: usize = 2
+struct Tag<const C: char> {{ v: i64 }}
+fn main() i64 {{ let t: Tag<N> = Tag::<N>(1i64)
+ let _ = t
+ return 0i64 }}
+"
+            ),
+            "实参 `N` 是整数",
+        ),
+        (
+            "char_got_bool",
+            format!(
+                "{HEAD}struct Tag<const C: char> {{ v: i64 }}
+fn main() i64 {{ let t: Tag<true> = Tag::<true>(1i64)
+ let _ = t
+ return 0i64 }}
+"
+            ),
+            "需要 char 常量，却得到布尔值",
+        ),
+        (
+            "char_got_float",
+            format!(
+                "{HEAD}struct Tag<const C: char> {{ v: i64 }}
+fn main() i64 {{ let t: Tag<1.5> = Tag::<1.5>(1i64)
+ let _ = t
+ return 0i64 }}
+"
+            ),
+            "需要 char 常量，却得到浮点数",
+        ),
+        (
+            "char_default_int",
+            format!(
+                "{HEAD}struct Def<const C: char = 1> {{ x: i64 }}
+fn main() i64 {{ let d: Def = Def(1i64)
+ let _ = d
+ return 0i64 }}
+"
+            ),
+            "的默认值需要 char 常量，却得到整数",
+        ),
+        (
+            "char_default_bool",
+            format!(
+                "{HEAD}struct Def<const C: char = true> {{ x: i64 }}
+fn main() i64 {{ let d: Def = Def(1i64)
+ let _ = d
+ return 0i64 }}
+"
+            ),
+            "的默认值需要 char 常量，却得到布尔值",
+        ),
+        (
+            "char_default_float",
+            format!(
+                "{HEAD}struct Def<const C: char = 1.5> {{ x: i64 }}
+fn main() i64 {{ let d: Def = Def(1i64)
+ let _ = d
+ return 0i64 }}
+"
+            ),
+            "的默认值需要 char 常量，却得到浮点数",
+        ),
+        (
+            "char_default_unknown",
+            format!(
+                "{HEAD}struct Def<const C: char = NOPE> {{ x: i64 }}
+fn main() i64 {{ let d: Def = Def(1i64)
+ let _ = d
+ return 0i64 }}
+"
+            ),
+            "的默认值不是编译期常量（char）：`NOPE` 不是 const 参数或顶层 `const` 名",
+        ),
+        (
+            "bool_param_got_char",
+            format!(
+                "{HEAD}struct F<const B: bool> {{ v: i64 }}
+fn main() i64 {{ let f: F<'A'> = F::<'A'>(1i64)
+ let _ = f
+ return 0i64 }}
+"
+            ),
+            "需要 bool 常量，却得到字符",
+        ),
+        (
+            "usize_param_got_char",
+            format!(
+                "{HEAD}struct Buf<const N: usize> {{ data: [u8; N] }}
+fn main() i64 {{ let b: Buf<'A'> = Buf::<'A'>([0u8; 65usize])
+ let _ = b
+ return 0i64 }}
+"
+            ),
+            "需要 usize 常量，却得到字符（可 `'A' as usize` 转换）",
+        ),
+        (
+            "char_arity_missing",
+            format!(
+                "{HEAD}struct MixC<const C: char, const B: bool> {{ v: i64 }}
+fn main() i64 {{ let m: MixC<'A'> = MixC::<'A'>(1i64)
+ let _ = m
+ return 0i64 }}
+"
+            ),
+            "需要 2 个泛型实参（0 类型 + 2 const）",
+        ),
+        (
+            "char_identity_default",
+            format!(
+                "{HEAD}struct Def<const C: char = 'A'> {{ x: i64 }}
+fn main() i64 {{ let d: Def<'B'> = Def(1i64)
+ let _ = d
+ return 0i64 }}
+"
+            ),
+            "Def$kc66",
+        ),
+    ];
+    for (tag, text, needle) in cases {
+        let src = source("charparam_neg", &format!("{tag}.man"), &text);
+        let (c, _, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{tag}] 应失败：{err}");
+        assert!(
+            err.contains("E-TYPE-MISMATCH") && err.contains(needle),
+            "[{tag}] 应报 E-TYPE-MISMATCH +「{needle}」：{err}"
+        );
+    }
+    // 其它 const 参数类型仍 E-UNSUPPORTED（`u8`），提示支持 `usize`/`bool`/`char`。
+    let text = format!(
+        "{HEAD}struct S<const U: u8> {{ x: i64 }}
+fn main() i64 {{ return 0i64 }}
+"
+    );
+    let src = source("charparam_neg", "other_u8.man", &text);
+    let (c, _, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "u8 const 参数应被拒：{err}");
+    assert!(
+        err.contains("E-UNSUPPORTED") && err.contains("只支持 `usize`/`bool`/`char`"),
+        "应报 E-UNSUPPORTED +「只支持 `usize`/`bool`/`char`」：{err}"
+    );
 }

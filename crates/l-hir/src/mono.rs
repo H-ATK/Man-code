@@ -208,9 +208,28 @@ impl ConstArgValue {
     }
 }
 
-/// 2027-01-01 GL-11a：该 const 参数声明类型是否为 `bool`（否则为 `usize`）。
-fn const_param_is_bool(p: &ast::TypeParam) -> bool {
-    matches!(p.const_ty, Some(Type::Scalar(ast::ScalarTy::Bool)))
+/// 2027-01-01 GL-11a：const 参数声明的类型（`usize`/`bool`/`char`；parser 拒其它）。
+#[derive(Clone, Copy, PartialEq)]
+enum ConstParamKind {
+    Usize,
+    Bool,
+    Char,
+}
+
+fn const_param_kind(p: &ast::TypeParam) -> ConstParamKind {
+    match p.const_ty {
+        Some(Type::Scalar(ast::ScalarTy::Bool)) => ConstParamKind::Bool,
+        Some(Type::Scalar(ast::ScalarTy::Char)) => ConstParamKind::Char,
+        _ => ConstParamKind::Usize,
+    }
+}
+
+fn const_kind_name(k: ConstParamKind) -> &'static str {
+    match k {
+        ConstParamKind::Usize => "usize",
+        ConstParamKind::Bool => "bool",
+        ConstParamKind::Char => "char",
+    }
 }
 
 /// const 绑定值的类型名（诊断用）。
@@ -296,6 +315,15 @@ fn const_bool_literal(e: &Expr) -> Option<bool> {
     }
 }
 
+/// 2027-01-01 GL-11a：`char` const 实参的字面量（`'A'`/括起来）。
+fn const_char_literal(e: &Expr) -> Option<char> {
+    match e {
+        Expr::Char(c, _) => Some(*c),
+        Expr::Paren(inner) => const_char_literal(inner),
+        _ => None,
+    }
+}
+
 fn subst_const_expr(e: &Expr, consts: &HashMap<String, ConstArgValue>) -> Expr {
     match e {
         Expr::Path(n, s) => match consts.get(n) {
@@ -305,6 +333,7 @@ fn subst_const_expr(e: &Expr, consts: &HashMap<String, ConstArgValue>) -> Expr {
                 span: *s,
             },
             Some(ConstArgValue::Bool(b)) => Expr::Bool(*b, *s),
+            Some(ConstArgValue::Char(c)) => Expr::Char(*c, *s),
             _ => Expr::Path(n.clone(), *s),
         },
         Expr::Unary { op, expr, span } => Expr::Unary {
@@ -469,12 +498,22 @@ impl<'a> Mono<'a> {
         for (p, a) in tparams.iter().zip(args.iter()) {
             if p.is_const {
                 if let Type::Const(e) = a {
-                    if const_param_is_bool(p) {
-                        if let Some(b) = const_bool_literal(e) {
-                            consts.insert(p.name.clone(), ConstArgValue::Bool(b));
+                    match const_param_kind(p) {
+                        ConstParamKind::Bool => {
+                            if let Some(b) = const_bool_literal(e) {
+                                consts.insert(p.name.clone(), ConstArgValue::Bool(b));
+                            }
                         }
-                    } else if let Some(v) = const_int_literal(e) {
-                        consts.insert(p.name.clone(), ConstArgValue::Int(v));
+                        ConstParamKind::Char => {
+                            if let Some(c) = const_char_literal(e) {
+                                consts.insert(p.name.clone(), ConstArgValue::Char(c));
+                            }
+                        }
+                        ConstParamKind::Usize => {
+                            if let Some(v) = const_int_literal(e) {
+                                consts.insert(p.name.clone(), ConstArgValue::Int(v));
+                            }
+                        }
                     }
                 }
             } else {
@@ -1037,6 +1076,7 @@ impl<'a> Mono<'a> {
                     // 2027-01-01 GL-11a：按绑定值类型报「整数」/「布尔」（旧 usize 文案不变）。
                     let kind = match bound.get(n).or_else(|| self.cur_consts.get(n)) {
                         Some(ConstArgValue::Bool(_)) => "布尔",
+                        Some(ConstArgValue::Char(_)) => "字符",
                         _ => "整数",
                     };
                     return Err(format!("`{n}` 是 const 参数（{kind}），不能取字段或下标"));
@@ -1054,7 +1094,7 @@ impl<'a> Mono<'a> {
     }
 
     /// 求值一个 const 实参（`Type::Const(expr)` 或单名 `Type::Named`）；失败报 E-TYPE-MISMATCH。
-    /// 2027-01-01 GL-11a：按参数声明的类型（`usize`/`bool`）校验并返回绑定值（`Int`/`Bool`）。
+    /// 2027-01-01 GL-11a：按参数声明的类型（`usize`/`bool`/`char`）校验并返回绑定值。
     fn const_arg_value(
         &mut self,
         base: &str,
@@ -1062,14 +1102,14 @@ impl<'a> Mono<'a> {
         a: &Type,
         bound: &HashMap<String, ConstArgValue>,
         span: Span,
-        want_bool: bool,
+        kind: ConstParamKind,
     ) -> Option<ConstArgValue> {
-        let help = if want_bool {
-            "bool const 实参写 `true`/`false`、比较/逻辑（如 `N > 2`、`B && true`）或顶层 bool const 名；整数参数用 `const N: usize`（没有 `as bool`）"
-        } else {
-            "const 实参写整数、字符转换（`'A' as usize`）、浮点转换（如 `(3.7 as usize)`/`F as usize`）、顶层 const 名、`N`、聚合字段 `T.1`/`S.x`、数组下标 `A[1]`（顶层 const 元组/结构体/数组；可嵌套/别名/字段后标）、`+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑（如 `(N > 2) as usize`、`(a && b) as usize`）、`as` 无符号整数转换表达式；不得用运行时值/类型"
+        let help = match kind {
+            ConstParamKind::Bool => "bool const 实参写 `true`/`false`、比较/逻辑（如 `N > 2`、`B && true`）或顶层 bool const 名；整数参数用 `const N: usize`（没有 `as bool`）",
+            ConstParamKind::Char => "char const 实参写 `'A'`、字符常量名或字符比较（如 `C < 'Z'`）；整数参数用 `const N: usize`（字符转整数用 `'A' as usize`）",
+            ConstParamKind::Usize => "const 实参写整数、字符转换（`'A' as usize`）、浮点转换（如 `(3.7 as usize)`/`F as usize`）、顶层 const 名、`N`、聚合字段 `T.1`/`S.x`、数组下标 `A[1]`（顶层 const 元组/结构体/数组；可嵌套/别名/字段后标）、`+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑（如 `(N > 2) as usize`、`(a && b) as usize`）、`as` 无符号整数转换表达式；不得用运行时值/类型",
         };
-        let want = if want_bool { "bool" } else { "usize" };
+        let want = const_kind_name(kind);
         let (v, via_name) = match a {
             Type::Const(e) => {
                 match self.eval_const_expr(e, bound, 0) {
@@ -1107,37 +1147,29 @@ impl<'a> Mono<'a> {
                         "泛型 `{base}` 的 const 参数 `{pname}` 需要编译期常量（{want}），得到非 const 实参 `{}`",
                         self.show_type(other)
                     ),
-                    "const 实参写 `4`/`N`/`N + 1`/`LEN`/`true` 等常量表达式；类型实参位置才写类型",
+                    "const 实参写 `4`/`N`/`N + 1`/`LEN`/`true`/`'A'` 等常量表达式；类型实参位置才写类型",
                 );
                 return None;
             }
         };
-        match (want_bool, v) {
-            (true, ConstArgValue::Bool(_)) | (false, ConstArgValue::Int(_)) => Some(v),
-            (true, other) => {
-                let msg = if let Some(n) = via_name {
-                    format!(
-                        "泛型 `{base}` 的 const 参数 `{pname}` 需要 bool 常量：实参 `{n}` 是{}（`const B: bool` 只接受布尔常量）",
-                        const_value_cn(other)
-                    )
-                } else {
-                    format!(
-                        "泛型 `{base}` 的 const 参数 `{pname}` 需要 bool 常量，却得到{}（`const B: bool` 只接受布尔常量；整数参数用 `const N: usize`）",
-                        const_value_cn(other)
-                    )
-                };
-                self.err(codes::TYPE_MISMATCH, span, msg, help);
-                None
-            }
-            (false, other) => {
-                if via_name.is_some() {
-                    let n = via_name.unwrap_or_default();
+        let ok = matches!(
+            (kind, v),
+            (ConstParamKind::Usize, ConstArgValue::Int(_))
+                | (ConstParamKind::Bool, ConstArgValue::Bool(_))
+                | (ConstParamKind::Char, ConstArgValue::Char(_))
+        );
+        if ok {
+            return Some(v);
+        }
+        match kind {
+            ConstParamKind::Usize => {
+                if let Some(n) = via_name {
                     self.err(
                         codes::TYPE_MISMATCH,
                         span,
                         format!(
                             "泛型 `{base}` 的 const 参数 `{pname}` 需要 usize 常量：实参 `{n}` 是{}",
-                            usize_const_reject(other, true)
+                            usize_const_reject(v, true)
                         ),
                         help,
                     );
@@ -1147,14 +1179,34 @@ impl<'a> Mono<'a> {
                         span,
                         format!(
                             "泛型 `{base}` 的 const 参数 `{pname}` 需要 usize 常量，却得到{}",
-                            usize_const_reject(other, false)
+                            usize_const_reject(v, false)
                         ),
                         help,
                     );
                 }
-                None
+            }
+            ConstParamKind::Bool | ConstParamKind::Char => {
+                let is_bool = kind == ConstParamKind::Bool;
+                let (what, sym, cn) = if is_bool {
+                    ("bool", "B", "布尔")
+                } else {
+                    ("char", "C", "字符")
+                };
+                let msg = if let Some(n) = via_name {
+                    format!(
+                        "泛型 `{base}` 的 const 参数 `{pname}` 需要 {what} 常量：实参 `{n}` 是{}（`const {sym}: {what}` 只接受{cn}常量）",
+                        const_value_cn(v)
+                    )
+                } else {
+                    format!(
+                        "泛型 `{base}` 的 const 参数 `{pname}` 需要 {what} 常量，却得到{}（`const {sym}: {what}` 只接受{cn}常量；整数参数用 `const N: usize`）",
+                        const_value_cn(v)
+                    )
+                };
+                self.err(codes::TYPE_MISMATCH, span, msg, help);
             }
         }
+        None
     }
 
     /// 按模板参数种类规范化实参：const 参数求值为 `Type::Const(Int)`；类型参数保留类型。
@@ -1203,20 +1255,25 @@ impl<'a> Mono<'a> {
         let mut tmap: HashMap<String, Type> = HashMap::new();
         for (idx, p) in tparams.iter().enumerate() {
             if p.is_const {
-                let want_bool = const_param_is_bool(p);
+                let kind = const_param_kind(p);
                 let a: Type = if let Some(a) = raw.get(idx) {
                     a.clone()
                 } else if let Some(def) = &p.default {
-                    match (want_bool, self.eval_const_expr(def, &bound, 0)) {
-                        (true, Ok(ConstArgValue::Bool(b))) => {
+                    match (kind, self.eval_const_expr(def, &bound, 0)) {
+                        (ConstParamKind::Bool, Ok(ConstArgValue::Bool(b))) => {
                             Type::Const(Box::new(Expr::Bool(b, span)))
                         }
-                        (false, Ok(ConstArgValue::Int(v))) => Type::Const(Box::new(Expr::Int {
-                            value: v,
-                            suffix: None,
-                            span,
-                        })),
-                        (false, Ok(ConstArgValue::Bool(_))) => {
+                        (ConstParamKind::Char, Ok(ConstArgValue::Char(c))) => {
+                            Type::Const(Box::new(Expr::Char(c, span)))
+                        }
+                        (ConstParamKind::Usize, Ok(ConstArgValue::Int(v))) => {
+                            Type::Const(Box::new(Expr::Int {
+                                value: v,
+                                suffix: None,
+                                span,
+                            }))
+                        }
+                        (ConstParamKind::Usize, Ok(ConstArgValue::Bool(_))) => {
                             self.err(
                                 codes::TYPE_MISMATCH,
                                 span,
@@ -1228,7 +1285,7 @@ impl<'a> Mono<'a> {
                             );
                             return None;
                         }
-                        (false, Ok(ConstArgValue::Char(_))) => {
+                        (ConstParamKind::Usize, Ok(ConstArgValue::Char(_))) => {
                             self.err(
                                 codes::TYPE_MISMATCH,
                                 span,
@@ -1240,7 +1297,7 @@ impl<'a> Mono<'a> {
                             );
                             return None;
                         }
-                        (false, Ok(ConstArgValue::Float { .. })) => {
+                        (ConstParamKind::Usize, Ok(ConstArgValue::Float { .. })) => {
                             self.err(
                                 codes::TYPE_MISMATCH,
                                 span,
@@ -1252,21 +1309,32 @@ impl<'a> Mono<'a> {
                             );
                             return None;
                         }
-                        (true, Ok(v)) => {
+                        (k @ (ConstParamKind::Bool | ConstParamKind::Char), Ok(v)) => {
+                            let is_bool = k == ConstParamKind::Bool;
+                            let (what, sym, cn, help) = if is_bool {
+                                (
+                                    "bool",
+                                    "B",
+                                    "布尔",
+                                    "默认值写 `true`/`false` 或布尔常量表达式",
+                                )
+                            } else {
+                                ("char", "C", "字符", "默认值写 `'A'` 或字符常量表达式")
+                            };
                             self.err(
                                 codes::TYPE_MISMATCH,
                                 span,
                                 format!(
-                                    "泛型 `{base}` 的 const 参数 `{}` 的默认值需要 bool 常量，却得到{}（`const B: bool` 只接受布尔常量；整数参数用 `const N: usize`）",
+                                    "泛型 `{base}` 的 const 参数 `{}` 的默认值需要 {what} 常量，却得到{}（`const {sym}: {what}` 只接受{cn}常量；整数参数用 `const N: usize`）",
                                     p.name,
                                     const_value_cn(v)
                                 ),
-                                "默认值写 `true`/`false` 或布尔常量表达式",
+                                help,
                             );
                             return None;
                         }
                         (_, Err(msg)) => {
-                            let want = if want_bool { "bool" } else { "usize" };
+                            let want = const_kind_name(kind);
                             self.err(
                                 codes::TYPE_MISMATCH,
                                 span,
@@ -1283,16 +1351,17 @@ impl<'a> Mono<'a> {
                     // 预检查已保证不会走到（缺省但无默认值）。
                     return None;
                 };
-                let v = self.const_arg_value(base, &p.name, &a, &bound, span, want_bool)?;
+                let v = self.const_arg_value(base, &p.name, &a, &bound, span, kind)?;
                 bound.insert(p.name.clone(), v);
                 out.push(match v {
                     ConstArgValue::Bool(b) => Type::Const(Box::new(Expr::Bool(b, span))),
+                    ConstArgValue::Char(c) => Type::Const(Box::new(Expr::Char(c, span))),
                     ConstArgValue::Int(n) => Type::Const(Box::new(Expr::Int {
                         value: n,
                         suffix: None,
                         span,
                     })),
-                    _ => unreachable!("const_arg_value 只返回 Int/Bool"),
+                    _ => unreachable!("const_arg_value 只返回 Int/Bool/Char"),
                 });
             } else {
                 // GL-11a（2027-01-01）：类型参数默认值——缺省实参时用默认类型（可引用前面已绑定的类型参数
@@ -2193,6 +2262,7 @@ impl<'a> Mono<'a> {
                     span: *s,
                 },
                 Some(ConstArgValue::Bool(b)) => Expr::Bool(*b, *s),
+                Some(ConstArgValue::Char(c)) => Expr::Char(*c, *s),
                 _ => Expr::Path(n.clone(), *s),
             },
             Expr::GenericPath {
@@ -2708,15 +2778,13 @@ impl<'a> Mono<'a> {
         let mut consts: HashMap<String, ConstArgValue> = HashMap::new();
         for ((pat, actual), btp) in pats.iter().zip(args.iter()).zip(base_tparams.iter()) {
             if btp.is_const {
-                let is_bool = const_param_is_bool(btp);
+                let kind = const_param_kind(btp);
                 let actual_v = match actual {
-                    Type::Const(e) => {
-                        if is_bool {
-                            ConstArgValue::Bool(const_bool_literal(e)?)
-                        } else {
-                            ConstArgValue::Int(const_int_literal(e)?)
-                        }
-                    }
+                    Type::Const(e) => match kind {
+                        ConstParamKind::Bool => ConstArgValue::Bool(const_bool_literal(e)?),
+                        ConstParamKind::Char => ConstArgValue::Char(const_char_literal(e)?),
+                        ConstParamKind::Usize => ConstArgValue::Int(const_int_literal(e)?),
+                    },
                     _ => return None,
                 };
                 match pat {

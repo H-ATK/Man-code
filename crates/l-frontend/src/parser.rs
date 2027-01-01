@@ -538,19 +538,21 @@ impl Parser {
                 }
                 let ty_span = self.span();
                 let ty = self.parse_type();
-                // 2027-01-01 GL-11a：const 参数类型扩到 `usize`/`bool`（bool 值参与类型身份与单态化）。
+                // 2027-01-01 GL-11a：const 参数类型扩到 `usize`/`bool`/`char`（值参与类型身份与单态化）。
                 if !matches!(
                     ty,
-                    Type::Scalar(ScalarTy::Usize) | Type::Scalar(ScalarTy::Bool)
+                    Type::Scalar(ScalarTy::Usize)
+                        | Type::Scalar(ScalarTy::Bool)
+                        | Type::Scalar(ScalarTy::Char)
                 ) {
                     self.diags.push(
                         Diagnostic::error(
                             codes::UNSUPPORTED,
                             ty_span,
-                            "const 泛型参数目前只支持 `usize`/`bool`（OQ-U-06 v1）",
+                            "const 泛型参数目前只支持 `usize`/`bool`/`char`（OQ-U-06 v1）",
                         )
                         .with_help(
-                            "写成 `const N: usize` 或 `const B: bool`；其他 const 参数类型后续切片",
+                            "写成 `const N: usize`、`const B: bool` 或 `const C: char`；其他 const 参数类型后续切片",
                         ),
                     );
                 }
