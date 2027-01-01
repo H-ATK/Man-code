@@ -1590,6 +1590,32 @@ impl<'a> Parser<'a> {
                 // （解析后由 mono 的 const 实参求值器解析；下标表达式按 const 表达式解析）。
                 let mut base = Expr::Path(n, start);
                 loop {
+                    // 2027-01-02 GL-11a：const 泛型实参里的 const fn 调用（`double(2)`）。
+                    if matches!(base, Expr::Path(..)) && self.at(&TokenKind::LParen) {
+                        let Expr::Path(name, pspan) = base.clone() else {
+                            unreachable!("上面刚判断是 Path")
+                        };
+                        self.bump(); // `(`
+                        let mut args = Vec::new();
+                        loop {
+                            self.skip_newlines();
+                            if self.at(&TokenKind::RParen) || self.at_end() {
+                                break;
+                            }
+                            args.push(self.parse_const_arg_expr());
+                            if !self.eat(&TokenKind::Comma) {
+                                break;
+                            }
+                        }
+                        self.expect(&TokenKind::RParen, "`)`");
+                        let span = start.merge(self.prev_span());
+                        base = Expr::Call {
+                            callee: Box::new(Expr::Path(name, pspan)),
+                            args,
+                            span,
+                        };
+                        continue;
+                    }
                     if self.at(&TokenKind::Dot) {
                         let dot = self.span();
                         self.bump();
@@ -1994,6 +2020,7 @@ impl<'a> Parser<'a> {
                 | TokenKind::Shl
                 | TokenKind::Dot
                 | TokenKind::LBracket
+                | TokenKind::LParen
                 | TokenKind::As => Type::Const(Box::new(self.parse_const_arg_expr())),
                 _ => self.parse_type(),
             },

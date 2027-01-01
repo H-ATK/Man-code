@@ -376,6 +376,8 @@ struct InstType {
 
 struct Mono<'a> {
     generics: HashMap<String, &'a FnDecl>,
+    /// 2027-01-02 GL-11a：非泛型 `const fn`（const 泛型实参里的简单调用求值用）。
+    const_fns: HashMap<String, &'a FnDecl>,
     generic_structs: HashMap<String, &'a StructDecl>,
     generic_enums: HashMap<String, &'a ast::EnumDecl>,
     diags: Vec<Diagnostic>,
@@ -417,6 +419,7 @@ impl<'a> Mono<'a> {
         max_bytes: usize,
     ) -> Self {
         let mut generics = HashMap::new();
+        let mut const_fns = HashMap::new();
         let mut generic_structs = HashMap::new();
         let mut generic_enums = HashMap::new();
         let mut generic_impls = Vec::new();
@@ -432,6 +435,14 @@ impl<'a> Mono<'a> {
                 }
                 Item::Fn(f) if !f.type_params.is_empty() => {
                     generics.insert(f.name.clone(), f);
+                }
+                Item::Fn(f)
+                    if f.is_const
+                        && !f.is_decl
+                        && f.type_params.is_empty()
+                        && f.receiver.is_none() =>
+                {
+                    const_fns.insert(f.name.clone(), f);
                 }
                 Item::Struct(s) => {
                     if !s.type_params.is_empty() {
@@ -453,6 +464,7 @@ impl<'a> Mono<'a> {
         }
         Mono {
             generics,
+            const_fns,
             generic_structs,
             generic_enums,
             generic_impls,
@@ -1027,6 +1039,70 @@ impl<'a> Mono<'a> {
         Ok(total)
     }
 
+    /// 2027-01-02 GL-11a：const 泛型实参/默认值里调用非泛型 `const fn`（线性体子集：
+    /// 参数绑定 + 简单 `let x = ...` + `return ...`/尾表达式；递归有界；不执行分支/循环/赋值）。
+    fn eval_const_fn_call(
+        &self,
+        callee: &Expr,
+        args: &[Expr],
+        bound: &HashMap<String, ConstArgValue>,
+        depth: u8,
+    ) -> Result<ConstArgValue, String> {
+        if depth > 32 {
+            return Err("const 泛型 const fn 调用嵌套过深/存在循环".to_string());
+        }
+        let Expr::Path(name, _) = callee else {
+            return Err("const 泛型实参里的函数调用只支持直接写 const fn 名".to_string());
+        };
+        let Some(f) = self.const_fns.get(name) else {
+            return Err(format!(
+                "const 泛型实参里的 `{name}` 不是本文件可调用的非泛型 const fn（struct 构造/普通函数/泛型函数/方法调用暂不支持）"
+            ));
+        };
+        if args.len() != f.params.len() {
+            return Err(format!(
+                "const fn `{name}` 需要 {} 个实参，给了 {} 个",
+                f.params.len(),
+                args.len()
+            ));
+        }
+        let mut local = bound.clone();
+        for (p, a) in f.params.iter().zip(args.iter()) {
+            let v =
+                self.eval_const_expr_hint(a, &local, depth + 1, const_float_decl_bits(&p.ty))?;
+            local.insert(p.name.clone(), v);
+        }
+        let ret_hint = f.ret.as_ref().and_then(const_float_decl_bits);
+        for stmt in &f.body.stmts {
+            match stmt {
+                ast::Stmt::Let {
+                    pat: ast::Pat::Ident { name: lname, .. },
+                    ty,
+                    init: Some(init),
+                    ..
+                } => {
+                    let h = ty.as_ref().and_then(const_float_decl_bits);
+                    let v = self.eval_const_expr_hint(init, &local, depth + 1, h)?;
+                    local.insert(lname.clone(), v);
+                }
+                ast::Stmt::Return { value: Some(e), .. } => {
+                    return self.eval_const_expr_hint(e, &local, depth + 1, ret_hint);
+                }
+                _ => {
+                    return Err(format!(
+                        "const 泛型实参里的 const fn `{name}` 暂只支持线性函数体（简单 `let x = ...`、`return ...`）；分支/循环/赋值/嵌套调用等后续"
+                    ));
+                }
+            }
+        }
+        if let Some(tail) = &f.body.tail {
+            return self.eval_const_expr_hint(tail, &local, depth + 1, ret_hint);
+        }
+        Err(format!(
+            "const 泛型实参里的 const fn `{name}` 没有返回值（仅支持 `return ...` 或尾表达式）"
+        ))
+    }
+
     fn const_arg_layout(
         &self,
         kind: ast::LayoutKind,
@@ -1102,6 +1178,10 @@ impl<'a> Mono<'a> {
             } => self
                 .const_arg_layout(*kind, ty, field.as_deref(), bound, depth + 1)
                 .map(ConstArgValue::Int),
+            // 2027-01-02 GL-11a：const 泛型实参/默认值里的 const fn 调用（线性函数体子集）。
+            Expr::Call { callee, args, .. } => {
+                self.eval_const_fn_call(callee, args, bound, depth + 1)
+            }
             Expr::Paren(inner) => self.eval_const_expr_hint(inner, bound, depth, hint),
             // GL-11a（2027-01-01）：const 泛型实参里的聚合字段 `T.1`/`S.x`/嵌套 `T.0.1`/别名链。
             // 取字段初值后继续按常量表达式求值（结果仍须 integer/bool；顶层须 usize）。
