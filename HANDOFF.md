@@ -6,13 +6,13 @@
 > **D517** 共享 git index 混提交事故：`aecc0794e` 带入 std-host Pool 分片（内容未丢/不重写）；**提交必须 `git add -- own` + `git commit --only -- own` 并核对 stat**。
 > **D518（“直接开”）**：D398 定案；B7 外部试用准备、auditor 独立预审（非外部人工审计）、verify-runtime 无遥测观察；COMMON-01-4 ⬜；D514 大验证不变。
 > **D519（用户）**：整个语言设计全部写完再搞试用；B7 材料仅草稿，不公开/不邀请；COMMON-01-4 仍 ⬜；auditor/verify-runtime 继续有界预审/观察。
-> **D522（用户）**：当前 AI 本轮结束后暂停；主线由用户安排（core-2 收尾当前 GL-04e 切片后停手；其他 AI 均 inactive/完成或停等）。
+> **D522（用户）**：当前 AI 本轮结束后暂停；**已暂停**：core-2 `552e4a6fa`（GL-04e S1–S2；S3/S4 未做；无 WIP）；其他 AI inactive；待用户主线 AI 接手。
 
 ## 一句话
-**core-2 本轮收尾 GL-04e 后暂停（D522）；其他 AI inactive；主线由用户安排；Gate-L NOT_PASSED、1.0 未完成、不称 clean。**
+**core-2 已暂停（GL-04e S1–S2 已交 `552e4a6fa`；S3/S4 未做；无 WIP）；其他 AI inactive；主线由用户安排；Gate-L NOT_PASSED、1.0 未完成、不称 clean。**
 
 ## 当前状态（截至 2027-01-01 14:42）
-- 最新：core-2 GL-04e S1 `f11d5df8c` 已推；S2 WIP 按 D522 本轮收尾后暂停；ISS-07 FIXED；auditor/verify-runtime/fixer/manual-writer/dap-debug 均已完成或停等；D519 试用后置。
+- 最新：core-2 已暂停，HEAD `552e4a6fa`（GL-04e S2；S1 `f11d5df8c`；S3/S4 未做、无 WIP）；ISS-07 FIXED；auditor/verify-runtime/fixer/manual-writer/dap-debug 均已完成或停等；等待用户主线 AI 接手。
 - B39 停于 R10/40（`8657396f4`；checkpoint 回填 `47cbfcc77`；991/991，2010.83s）；R11–R40/B40 不跑。tests 2917（B39-R10 基线；D514+ 未重算，最终验证重算）；miscompile 991/991；探针 730 目录/6570；clean 0/10。
 - **b29 已交（不写 closed）**：GL-04b v1 S1–S6、OQ-U-06 const 泛型 v1（已知缺口保留）；GAP-05/GL-11a 仍 OPEN。
 - **OQ-U-05 位域**：S1–S6 已落（`516ed13f8`/`d26385267`/`7919f8d69`/`b06e31aaa`/`2725a829d`；bitfields 14/14；volatile_field 2）；**GAP-28/GL-11a 未关**；已知限制保留；下一项 **GL-04e**。
@@ -33,7 +33,7 @@
 ## 并行车道（D515/D516）
 | 车道 | 写域/任务 | 当前 |
 |---|---|---|
-| core-2 | compiler core；GL-04e 包可见性 | S1 已推；S2 本轮收尾后暂停（D522） |
+| core-2 | compiler core；GL-04e 包可见性 | 已暂停；S1–S2 已交（`552e4a6fa`）；S3/S4 未做 |
 | manual-writer | GL-05 文档、COMMON-01 证据/外部试用准备；`docs/manual/**`、`docs/l9.5/common-01-*`、`.github/ISSUE_TEMPLATE/` 等 | B5–B9 完成；暂歇（D519 试用草稿） |
 | dap-debug | GL-11e DAP + ISS-06/DAP Globals；`dap.rs`/测试/`emit.rs`+测试 | DAP-only 已尽；停等跨域排期 |
 | std-host | GL-08 独立运行时参考；`std/**` | 切片1–4 完成，停等接入 |
@@ -45,7 +45,7 @@
 **不并写**：core compiler 文件只 core-2 写；dap.rs 只 dap-debug；`std/**` 只 std-host（除非 core 接入另行指派）；写域越界→报告 Lead/写 open-issues。提交协议 D517 立即生效：`git add -- 自己文件` + `git commit --only -- 自己文件 -m ...`；提交后核对 stat；禁 `git add -A`/reset/clean；混入报告 Lead。
 
 ## 下一步
-0. **core-2**：本轮收尾当前 GL-04e 切片后暂停（D522）；不开下一片；报告 HEAD/剩余/WIP；等待用户主线 AI 接手。
+0. **core-2 已暂停**（`552e4a6fa`；S3/S4 未做；无 WIP）；不再开新任务；等待用户主线 AI 接手。
 1. **manual-writer**：B8/B9 完成、暂歇；B7 试用材料仅草稿（D519 后置：不公开/不邀请；COMMON-01-4 ⬜）；GL-05/COMMON-01 不关闭。
 2. **dap-debug**：DAP-only 已尽，停等；ISS-06 子项1/3、ISS-05 跨域待排期（待 core-2 释放核心/Lead 指派）。
 3. **auditor / verify-runtime**：auditor 预审完成（`3defa8add`/`3aad59442`；R-01–R-12 列最终验证清单）；verify-runtime 观察 `3692da63c` 完成（有界、非抓包/断网）；**非外部人工审计/不等于完全证明无遥测**。
