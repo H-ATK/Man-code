@@ -1542,17 +1542,36 @@ fn eval_const_block(
                 let Some(it_ty) = iter.ty else {
                     return Err((iter.span, "const fn 的 for-each 迭代源缺少类型".to_string()));
                 };
-                let (elem, len) = match types.data(it_ty) {
+                // GL-11a：迭代源 = 数组值，或 `&数组`/`&mut 数组`（取 `&` 内的数组表达式；Copy 元素
+                // 按值迭代，与运行期 `for x in &arr` 对 Copy 元素的语义一致）。切片/Vec 仍显式拒绝。
+                let (src_expr, src_ty) = match &iter.kind {
+                    HirExprKind::Unary {
+                        op: UnOp::Ref | UnOp::RefMut,
+                        expr: inner_e,
+                    } => match inner_e.ty {
+                        Some(t) if matches!(types.data(t), TyData::Array { .. }) => (&**inner_e, t),
+                        _ => {
+                            return Err((
+                                iter.span,
+                                "const fn 的 for-each 只支持数组或 `&数组`（切片/Vec 迭代暂不支持）"
+                                    .to_string(),
+                            ));
+                        }
+                    },
+                    _ => (iter, it_ty),
+                };
+                let (elem, len) = match types.data(src_ty) {
                     TyData::Array { elem, len } => (*elem, *len),
                     _ => {
                         return Err((
                             iter.span,
-                            "const fn 的 for-each 只支持数组（切片/Vec 迭代暂不支持）".to_string(),
+                            "const fn 的 for-each 只支持数组或 `&数组`（切片/Vec 迭代暂不支持）"
+                                .to_string(),
                         ));
                     }
                 };
                 let items: Vec<GlobalInit> =
-                    match eval_const_expr(iter, it_ty, types, consts, fns, ctx)? {
+                    match eval_const_expr(src_expr, src_ty, types, consts, fns, ctx)? {
                         GlobalInit::Zero => vec![const_zero_value(types, elem); len as usize],
                         GlobalInit::Aggregate(v) if v.len() == len as usize => v,
                         _ => {
