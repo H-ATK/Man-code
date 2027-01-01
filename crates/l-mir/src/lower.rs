@@ -2288,19 +2288,26 @@ fn const_layout_value(
             let Some(fname) = field.as_deref() else {
                 return Err("`offset_of` 缺少字段名".to_string());
             };
-            if !matches!(types.data(target), TyData::Struct(_) | TyData::Tuple(_)) {
-                return Err("`offset_of` 的第一个参数必须是结构体或元组类型".to_string());
+            if !matches!(
+                types.data(target),
+                TyData::Struct(_) | TyData::Tuple(_) | TyData::Array { .. }
+            ) {
+                return Err("`offset_of` 的第一个参数必须是结构体、元组或固定数组类型".to_string());
             }
             // 2027-01-01 GL-11a：嵌套字段路径 `outer.inner.x` 逐段累加；首参扩到元组（直接元组用数字下标；
-            // 结构体内元组字段 `W.t.1` 同源）。
+            // 结构体内元组字段 `W.t.1` 同源）；2027-01-02 再扩到固定数组。
             let direct = !fname.contains('.');
             let mut cur = target;
             let mut total = 0u64;
             for seg in fname.split('.') {
                 let cur_is_tuple = matches!(types.data(cur), TyData::Tuple(_));
-                if !matches!(types.data(cur), TyData::Struct(_) | TyData::Tuple(_)) {
+                let cur_is_array = matches!(types.data(cur), TyData::Array { .. });
+                if !matches!(
+                    types.data(cur),
+                    TyData::Struct(_) | TyData::Tuple(_) | TyData::Array { .. }
+                ) {
                     return Err(format!(
-                        "`offset_of` 字段路径 `{fname}` 的 `.{}` 基类型不是结构体/元组（字段链才可求偏移）",
+                        "`offset_of` 字段路径 `{fname}` 的 `.{}` 基类型不是结构体/元组/固定数组（字段链才可求偏移）",
                         seg
                     ));
                 }
@@ -2323,6 +2330,15 @@ fn const_layout_value(
                             };
                             return Err(format!(
                                 "元组没有字段 `{seg}`（`offset_of`；数字下标须小于 {n}）"
+                            ));
+                        }
+                        if cur_is_array {
+                            let n = match types.data(cur) {
+                                TyData::Array { len, .. } => *len,
+                                _ => 0,
+                            };
+                            return Err(format!(
+                                "数组没有下标 `{seg}`（`offset_of`；下标须小于 {n}）"
                             ));
                         }
                         return Err(if direct {

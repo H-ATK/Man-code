@@ -1465,39 +1465,42 @@ impl Checker<'_> {
                     l_frontend::ast::LayoutKind::OffsetOf => {
                         let fname = field.as_deref().unwrap_or("");
                         let direct = !fname.contains('.');
-                        // 2027-01-01 GL-11a：首参扩到**结构体或元组类型**（元组按数字下标 `0..n-1`）。
+                        // 2027-01-01 GL-11a：首参扩到**结构体或元组类型**（元组按数字下标 `0..n-1`）；
+                        // 2027-01-02 再扩到**固定数组类型**（下标 `0..n-1`，偏移 = 下标 × 元素大小）。
                         if !matches!(
                             self.types.data(target),
-                            TyData::Struct(_) | TyData::Tuple(_)
+                            TyData::Struct(_) | TyData::Tuple(_) | TyData::Array { .. }
                         ) {
                             self.diags.push(
                                 Diagnostic::error(
                                     codes::TYPE_MISMATCH,
                                     expr.span,
-                                    "`offset_of` 的第一个参数必须是结构体或元组类型（实际不是）",
+                                    "`offset_of` 的第一个参数必须是结构体、元组或固定数组类型（实际不是）",
                                 )
-                                .with_help("写成 `offset_of(结构体名, 字段路径)` 或 `offset_of((T1, T2), 下标)`；元组结构体字段用数字下标（如 `offset_of(Pair, 0)`）"),
+                                .with_help("写成 `offset_of(结构体名, 字段路径)`、`offset_of((T1, T2), 下标)` 或 `offset_of([T; N], 下标)`；元组结构体字段用数字下标（如 `offset_of(Pair, 0)`）"),
                             );
                         } else {
-                            // 2027-01-01 GL-11a：字段路径可嵌套（`outer.inner.x`）；逐段校验结构体/元组/非位域/存在。
+                            // 2027-01-01 GL-11a：字段路径可嵌套（`outer.inner.x`）；逐段校验结构体/元组/固定数组/非位域/存在。
                             let mut cur = target;
                             for seg in fname.split('.') {
                                 let cur_is_tuple = matches!(self.types.data(cur), TyData::Tuple(_));
+                                let cur_is_array =
+                                    matches!(self.types.data(cur), TyData::Array { .. });
                                 if !matches!(
                                     self.types.data(cur),
-                                    TyData::Struct(_) | TyData::Tuple(_)
+                                    TyData::Struct(_) | TyData::Tuple(_) | TyData::Array { .. }
                                 ) {
                                     self.diags.push(
                                         Diagnostic::error(
                                             codes::TYPE_MISMATCH,
                                             expr.span,
                                             format!(
-                                                "`offset_of` 字段路径 `{fname}` 的 `.{}` 基类型不是结构体/元组，无法求偏移",
+                                                "`offset_of` 字段路径 `{fname}` 的 `.{}` 基类型不是结构体/元组/固定数组，无法求偏移",
                                                 seg
                                             ),
                                         )
                                         .with_help(
-                                            "字段路径每段都必须是结构体字段或元组数字下标（如 `offset_of(Outer, inner.x)`/`offset_of(Wrapper, pair.1)`）",
+                                            "字段路径每段都必须是结构体字段、元组数字下标或固定数组下标（如 `offset_of(Outer, inner.x)`/`offset_of(Wrapper, pair.1)`/`offset_of([[u8; 2]; 2], 1.0)`）",
                                         ),
                                     );
                                     break;
@@ -1533,6 +1536,19 @@ impl Checker<'_> {
                                                     format!("元组没有字段 `{seg}`（`offset_of` 路径 `{fname}`；数字下标须小于 {n}）")
                                                 },
                                                 "元组类型用数字下标 `0..n-1`（如 `offset_of((i64, u8), 1)`）；结构体字段用字段名",
+                                            )
+                                        } else if cur_is_array {
+                                            let n = match self.types.data(cur) {
+                                                TyData::Array { len, .. } => *len,
+                                                _ => 0,
+                                            };
+                                            (
+                                                if direct {
+                                                    format!("数组没有下标 `{seg}`（`offset_of`；下标须小于 {n}）")
+                                                } else {
+                                                    format!("数组没有下标 `{seg}`（`offset_of` 路径 `{fname}`；下标须小于 {n}）")
+                                                },
+                                                "固定数组用数字下标 `0..n-1`（如 `offset_of([u8; 4], 1)`）；嵌套数组用 `1.0` 路径",
                                             )
                                         } else {
                                             (
