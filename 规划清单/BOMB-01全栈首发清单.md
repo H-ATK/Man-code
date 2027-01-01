@@ -10,7 +10,7 @@
 > 关联：**ED-54**（战略转向：全栈自持+开源开放 → BOMB-01 → 野蛮生长）、**ED-55**（BOMB-01 发射前置澄清：不带病/不早投）、**ED-56**（Man 双版本：Man System 系统版 + Man-App 应用版，专用于 Pure 系统应用）、`全栈炸弹首发与野蛮生长.md`、`Man三环Gate清单.md` §0.4/§3.2、Pure `18/19`（办公组件）、根 `AGENTS.md`。
 > 状态：**计划/验收清单，未实现**；Gate-L 仍未过。本文只写“全栈开发完、初具雏形且稳定”的 BOMB-01 发射范围/稳定性硬条件/检查项；**不是开工许可**。
 >
-> **2027-01-01 D500/D501/D503 当前口径（优先于上方旧路线）**：**Pure 为最后阶段、当前搁置**；**Man-App 暂搁置**；路线：语言→编辑器→四驱动库→**嵌入式通用内核**→**Pure**→**BOMB-01**；**BOMB-01 仍为全栈发射门，但在 Pure 完成后**，不早投/不公开 beta/不带病；嵌入式通用内核作为 1.0/BOMB 嵌入式主产品线之一（D501）。**许可（D503）**：非 Pure 全部可商用+公开源码（MITNC-1.0，反 Anthropic/Claude；source-available，非 OSI）；**Pure 恢复时源码公开但禁止商用**（单独许可待定；当前不改 LICENSE）；Man-App 暂搁置、许可待定。D171 的“BOMB-01=1.0 全清单”范围保留；D185/D186 白帽等既有例外保留；具体时点以 19 D503/本文件后续修订为准。
+> **2027-01-01 D500/D501/D503/D505 当前口径（优先于上方旧路线）**：**Pure 为最后阶段、当前搁置**；**Man-App 暂搁置**；路线：语言→编辑器→四驱动库→**嵌入式通用内核（K0–K3；里程碑非 Gate）**→**Pure**→**BOMB-01**；**BOMB-01 仍为全栈发射门，但在 Pure 完成后**，不早投/不公开 beta/不带病。**嵌入式通用内核（D505 定稿）**：Man 嵌入式通用内核（Man Embedded Kernel；计划仓库 `Man-embedded-kernel`，K0 才建仓）；K1 = QEMU riscv32 virt + STM32F407G-DISC1，K2 = ESP32-C6-DevKitC-1 + I2C/SPI；K1 后公开源码/示例/移植指南，二进制/Release 不发布；作为 1.0/BOMB 嵌入式主产品线。**许可（D505 终稿）**：**除 Pure 外全部 MITNC-1.0**（含 Man-App；可商用+公开源码；反 Anthropic/Claude；source-available，非 OSI）；**Pure 恢复时源码公开但禁止商用**，计划 PolyForm Noncommercial 1.0.0 + 反 Anthropic/Claude 附加条款（恢复前定稿；当前 LICENSE 仍 MITNC 不改）。D171 的“BOMB-01=1.0 全清单”范围保留；D185/D186 白帽等既有例外保留。
 
 > **许可证更新（2026-12-21 用户决定；D92）**：全部 Man 仓库许可证改为 **MIT + NO CLAUDE License（MITNC-1.0，source-available；除 Anthropic 外 MIT 风格）**；本文中“开源/MIT”按此理解，以各仓根 `LICENSE` 为准；不再宣称 OSI 开源。
 

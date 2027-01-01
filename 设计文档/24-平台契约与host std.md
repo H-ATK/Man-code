@@ -314,13 +314,13 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 
 | 平台层 | 组成 | 阶段/边界 |
 |---|---|---|
-| **PC/桌面** | Pure 内核/驱动宿主/FS/合成器/系统 UI/AppReg/进程/用户/桌面；Man-App/应用 UI；Windows 旧应用 W0/W1 桥接（非 TCB/可选）；GPU/W2 按 D103 纳入 1.0（阶段后置） | Gate-S/P1–P5；不新增语言特性；不替代 Windows 内核/反作弊；**D503：Pure 最后阶段、当前搁置（非当前主环）；Man-App 当前搁置（范围保留、不删除；许可待定）** |
-| **嵌入式** | Man System/no_std + BSP/板卡 profile/驱动/嵌入式 UI/probe/烧录/真机；**嵌入式通用内核 K0–K3（D501/D503；独立小内核、复用 `Man-driver-common/embedded`/PlatformSpec/C ABI/可选嵌入式 UI；MITNC-1.0 可商用+公开源码；不写实现）**；D94 目标/AOT + D95 烧录 | post-Gate-E 非阻塞；**四驱动库后 → 内核 K0–K3 → Pure 前**；仅 32/64；8/16 非目标；不承诺所有板卡/无线 |
+| **PC/桌面** | Pure 内核/驱动宿主/FS/合成器/系统 UI/AppReg/进程/用户/桌面；Man-App/应用 UI；Windows 旧应用 W0/W1 桥接（非 TCB/可选）；GPU/W2 按 D103 纳入 1.0（阶段后置） | Gate-S/P1–P5；不新增语言特性；不替代 Windows 内核/反作弊；**D503/D505：Pure 最后阶段、当前搁置（非当前主环；恢复时源码公开但禁商用，计划 PolyForm Noncommercial 1.0.0 + 反 Anthropic/Claude 附加条款，具体文本恢复前定稿，当前不改 LICENSE）；Man-App 当前搁置（范围保留、不删除；许可 MITNC-1.0）** |
+| **嵌入式** | Man System/no_std + BSP/板卡 profile/驱动/嵌入式 UI/probe/烧录/真机；**Man 嵌入式通用内核（Man Embedded Kernel；名称暂定；D501/D503/D505）；K0–K3 正式里程碑（非 Gate）；计划仓库 `Man-embedded-kernel`、本地 `Man嵌入式内核`（K0 时才建仓，不早于四驱动库完成）；K1=QEMU riscv32 virt + STM32F407G-DISC1（Cortex-M4F，thumbv7em，板载 ST-LINK）；K2=ESP32-C6-DevKitC-1（RISC-V RV32IMAC）+ I2C/SPI；独立小内核、复用 `Man-driver-common/embedded`/PlatformSpec/C ABI/可选嵌入式 UI；MITNC-1.0 可商用+公开源码；K1 后公开源码/示例/移植指南，二进制/Release 不发布；不写实现**；D94 目标/AOT + D95 烧录 | post-Gate-E 非阻塞；**四驱动库后 → 内核 K0–K3 → Pure 前**；仅 32/64；8/16 非目标；不承诺所有板卡/无线 |
 
 
 - **公共核心**：一套 Man System（Gate-L）+ C ABI/FFI + Cap/域/UserPtr + 并发/异步/线程/TLS + host std/allocator + 诊断/工具链 + 目标 profile/AOT；不在 core 写平台特判。
 - **四要求**：无 GC/隐藏分配/运行时；安全默认/不静默错值；语言核心/27 关键字不膨胀；平台 API 放独立 SDK/驱动/BSP/`compat/`；不承诺“一份代码/一个二进制通吃所有平台”。
-- **顺序（D503）**：**语言（Gate-L）→ 编辑器（Gate-E）→ 四驱动库 → 嵌入式通用内核（K0–K3）→ Pure（最后阶段、Gate-S、当前搁置、非当前主环）**；**Man-App 当前搁置（范围保留、不删除；许可随恢复再定）**；**BOMB-01 在 Pure 后**；不新增 Gate；**D94 不阻塞 Gate-L/Gate-E，排在 Gate-E 后，与四驱动库/嵌入式通用内核并行（Pure 最后且搁置，D503），BOMB-01 前完成（A6/D500）**；**D95 可选 post-Gate-E，不计入 Gate-E 首期/DM-EMB 核心验收**；不改 D72/D90/ED-53/ED-55。**服务器线路已删除（D108）**。
+- **顺序（D503/D505）**：**语言（Gate-L）→ 编辑器（Gate-E）→ 四驱动库 → Man 嵌入式通用内核（Man Embedded Kernel；K0–K3；D501/D503/D505；正式里程碑非 Gate；K1=QEMU riscv32 virt + STM32F407G-DISC1，K2=ESP32-C6-DevKitC-1 + I2C/SPI）→ Pure（最后阶段、Gate-S、当前搁置、非当前主环）**；**Man-App 当前搁置（范围保留、不删除；许可 MITNC-1.0）**；**BOMB-01 在 Pure 后**；不新增 Gate；**D94 不阻塞 Gate-L/Gate-E，排在 Gate-E 后，与四驱动库/嵌入式通用内核并行（Pure 最后且搁置，D503），BOMB-01 前完成（A6/D500）**；**D95 可选 post-Gate-E，不计入 Gate-E 首期/DM-EMB 核心验收**；不改 D72/D90/ED-53/ED-55。**服务器线路已删除（D108）**。
 - **不做**：8/16、XT/AT/8086、Windows 内核驱动/反作弊、平台 API 塞 core、语言方言/领域关键字、所有 DIY/板卡承诺；**服务器产品线/完整栈/服务器 profile（D108 删除）**。
 - 详见 19 D96/D108、17 §3.2.19/§5.4、22 GAP-27（已删除）、GAP-16/D94/D95、Pure 设计文档与 D95 编辑器文档。
 

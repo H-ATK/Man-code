@@ -7,7 +7,7 @@
 > 关联：**ED-56**、ED-54/ED-55、`BOMB-01全栈首发清单.md`、`全栈炸弹首发与野蛮生长.md`、`docs/strategy/man-language-family-platform-plan.md`（MLF）、Pure 09/10/11、编辑器 26 章 DM-APP。
 > 状态：**定位/路线稿，未实现**；Gate-L 仍未过；不写实现。正式名 **Man-App / Man 应用版**（2026-12-19 用户确认；不要与 `Man-ui-application` 应用 UI 库混淆）。
 >
-> **2027-01-01 D503 当前口径（优先）**：**Man-App 暂搁置**（范围保留、不删除、不写实现）；**Pure 为最后阶段、当前搁置**；路线：语言→编辑器→四驱动库→嵌入式通用内核→Pure→Man-App（待恢复时再明确 Man-App 与 Pure 的具体先后/集成）；不新增 Gate；Man-App 许可随恢复时再定（非 Pure 默认 MITNC-1.0，可商用+公开源码、反 Anthropic/Claude；Pure 恢复时源码公开但禁止商用）。
+> **2027-01-01 D503/D505 当前口径（优先）**：**Man-App 暂搁置**（范围保留、不删除、不写实现）；**Pure 为最后阶段、当前搁置**；路线：语言→编辑器→四驱动库→嵌入式通用内核（K0–K3）→Pure→BOMB-01；**Man-App 待 Pure 恢复时/后按其定位恢复**（与 Pure 的具体集成/先后届时明确）；不新增 Gate。**许可（D505）**：**Man-App = MITNC-1.0**（非 Pure；可商用+公开源码；反 Anthropic/Claude；source-available，非 OSI）；与 Pure 结合使用的分发/使用须遵守 Pure 非商用条款（Pure 恢复时源码公开但禁止商用，计划 PolyForm Noncommercial 1.0.0 + 反 Anthropic/Claude 附加条款；当前 LICENSE 不改）。
 
 ## 0. 一句话
 
