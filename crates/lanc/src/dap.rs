@@ -1,4 +1,4 @@
-//! `lanc dap` —— Debug Adapter Protocol（stdio）。
+﻿//! `lanc dap` —— Debug Adapter Protocol（stdio）。
 //!
 //! 范围（v1，Windows x64）：
 //! - 行断点：用 `llvm-dwarfdump --debug-line` 读产物行表，行号 ⇄ 地址；
@@ -84,6 +84,14 @@
 //! - 第 293 轮：**`stepOut` 用 PE 展开求返回地址**（旧实现对 `RBP!=0` 读 `[RBP+8]`，在 RSP 帧函数上
 //!   取错地址 → 临时断点永不命中、程序直接跑完）；顶层 `main`（返回 CRT）的 `stepOut` 直接跑到退出
 //!   （不再停在 CRT/未知地址）；`stepOut` 运行中 `pause` 停在被调函数；补回归 inner→outer（RBP 帧）→main。
+//! - GL-11e：**panic 故障帧**——在 `l.panic`（用户 `#[panic_handler]` 的 DWARF 符号）入口装隐藏断点；
+//!   命中报 `reason=exception`、`text` 说明 panic 故障帧、`exceptionInfo` 返回 `exceptionId="panic"`；
+//!   `stackTrace` 顶层为 `l.panic`、调用者帧为 panic 调用所在函数（帧名/可见局部/`evaluate` 可用；
+//!   当前 panic 冷路径行表把 `call @l.panic` 归到函数声明行 → 行号显示声明行、声明行之前的局部按块
+//!   可见性不列，见 open-issues `ISS-20270101-03`；DAP 只如实报 DWARF 行表，不伪造行号）；
+//!   `continue` 先单步越过入口再继续执行 handler（`loop {}` 或 `exit` 型都行）；`disconnect keepDebuggee`
+//!   的 `detach` 会还原入口原字节（不把 0xCC 留给目标）。用户断点/临时断点/pause 清理/`pending_reinsert`
+//!   与断点同路径；找不到 `l.panic`（无 handler/被 DCE/无 DWARF）则不装，行为与旧版一致。
 //!
 //! 明确**没做**（不假装支持）：
 //! - 元素数超过 128 的固定数组完整字段（展开到前 128；其余下标用 `evaluate a[idx]` 求值）；结构体字段里的其它复杂类型（未完整验证，可能显示 `?`）；
@@ -105,6 +113,13 @@
 //!   （Man 尚无线程原语，多线程目标暂不可测）；
 //!   `jmp`/尾调：295 实测 `-g` 与 `-g -O2` 均不发跨函数 `jmp`（`return g()` 为 `call+ret` 或被内联），
 //!   当前不可达，保留为未来 codegen 优化开启时的边界。
+//! - panic 捕获是 **`l.panic` 入口隐藏断点**（不是硬件异常）：覆盖经 `call @l.panic` 的 Man panic
+//!   （溢出/越界/除零/断言/分配失败等）；直接硬件异常仍走 `reason=exception` + Win32 码 `exceptionInfo`。
+//!   当前 `-g`/`-g -O2` 实测 panic 调用均为 `call @l.panic`；若未来 codegen 改为尾跳，调用者帧会缺失
+//!   （边界）。panic handler 无参数，message 不含 panic 文本/位置；若用户行断点落在 `l.panic` 入口同一
+//!   地址，命中按 panic 故障帧处理（不再报 breakpoint）；`l.panic` 入口已有外部 0xCC 时不覆盖（不装）。
+//!   panic 调用帧的行号归因（`call @l.panic` 冷块行表 = 函数声明行）是 codegen 调试信息问题，记在
+//!   open-issues `ISS-20270101-03`（不阻塞本项；修好后 DAP 自动显示真实行号）。
 //! - 第 426 轮：**`stepOut` 返回地址已有用户断点的显式守护**——两处 StepOut 分支补 `!breakpoints.contains_key(&ret)`
 //!   （与 `next`/`entry` 一致）：返回地址若已有用户断点就不装临时断点（用户断点自己会停），避免
 //!   `make_temp` 报「临时断点与已有断点重叠」→ resume Err → 调试器错误 + terminated；并补真正 callee 场景端到端
@@ -3352,6 +3367,32 @@ impl Adapter {
                 let Some(dbg) = &self.debugger else {
                     return Err("exceptionInfo：尚未开始调试（无调试会话）".to_string());
                 };
+                // GL-11e：panic 故障帧（`l.panic` 入口隐藏断点命中）——不是 Win32 异常码，单独回
+                // `exceptionId="panic"`；与硬件异常的 `last_exception` 互斥（resume 时两者都清空）。
+                if dbg.last_panic {
+                    let msg = "panic 故障帧：程序进入 panic handler（l.panic）；调用者帧为 panic 发生处；continue 继续执行 handler（loop 或 exit 型均可）";
+                    self.respond(
+                        out,
+                        seq,
+                        command,
+                        true,
+                        Some(jobj(vec![
+                            ("exceptionId", js("panic")),
+                            ("description", js("Man panic（panic 故障帧）")),
+                            ("breakMode", js("always")),
+                            (
+                                "details",
+                                jobj(vec![
+                                    ("message", js(msg)),
+                                    ("typeName", js("ManPanic")),
+                                    ("fullTypeName", js("ManPanic")),
+                                ]),
+                            ),
+                        ])),
+                        None,
+                    );
+                    return Ok(());
+                }
                 let Some(code) = dbg.last_exception else {
                     return Err(
                         "exceptionInfo：当前未停在异常上（只有 reason=exception 停住时可用）"
@@ -4340,6 +4381,10 @@ struct Debugger {
     pdata: Vec<(u32, u32, u32)>,
     /// 第 292 轮：当前停点的栈帧（top→callers；仅 Man 函数；在 `stop_info` 里展开）。
     frames: Vec<FrameInfo>,
+    /// GL-11e：`l.panic` 入口的隐藏断点（panic 故障帧；与用户断点分开保存，`setBreakpoints` 不撤销它）。
+    panic_bp: Option<Breakpoint>,
+    /// GL-11e：本次停点是 panic 故障帧（`exceptionInfo` 用；`resume` 时清空，与 `last_exception` 同生命周期）。
+    last_panic: bool,
     /// 第 423 轮：调试目标 stdout/stderr 捕获文件（`%TEMP%\lanc-dap-<adapter-pid>.{stdout,stderr}.log`）
     /// 与已转发偏移；`take_new_output` 按行增量读成 `output` 事件。
     out_log: PathBuf,
@@ -4458,6 +4503,8 @@ impl Debugger {
             image_base: 0,
             pdata: Vec::new(),
             frames: Vec::new(),
+            panic_bp: None,
+            last_panic: false,
             out_log,
             err_log,
             out_off: 0,
@@ -4526,6 +4573,7 @@ impl Debugger {
         // 第 292 轮：多帧栈回溯——读被调试映像的 `.pdata`（RUNTIME_FUNCTION 表）。
         dbg.image_base = actual_base;
         dbg.pdata = dbg.load_pdata();
+        dbg.arm_panic_breakpoint();
         Ok(dbg)
     }
 
@@ -4912,6 +4960,11 @@ impl Debugger {
     fn detach(&mut self) {
         if self.exited {
             return;
+        }
+        // GL-11e：脱离前还原 panic 隐藏断点的原字节——否则目标继续跑到 `l.panic` 入口会撞上裸 0xCC
+        //（无调试器接管的断点异常）。停在 panic 故障帧时入口原字节已在命中时恢复，这里幂等重写。
+        if let Some(pb) = self.panic_bp.take() {
+            let _ = self.write_u8(pb.addr, pb.original);
         }
         // 1) pause 冻结的线程先放行（否则目标保持挂起）。
         self.release_paused();
@@ -6152,6 +6205,8 @@ impl Debugger {
         // 第 334 轮：离开停点后旧异常信息作废（`exceptionInfo` 只在 reason=exception 停住时有效）。
         self.last_exception = None;
         self.exception_passed = false;
+        // GL-11e：panic 故障帧信息同样只在本次停点有效（`exceptionInfo` 在 resume 后失效）。
+        self.last_panic = false;
         let tid = self.stop_tid.unwrap_or(self.main_tid);
         let ctx = self.context(tid)?;
         let rip = ctx.rip;
@@ -6284,6 +6339,41 @@ impl Debugger {
                 self.wait_loop(pending, deferred, pause_reqs)
             }
         }
+    }
+
+    /// GL-11e：在 panic handler（`l.panic`）入口装隐藏断点（best-effort；不改变用户/临时断点表）。
+    /// 只在 `Debugger::new` 拿到初始加载器断点后调用一次——此时线程挂起、内存可写；失败/找不到 handler
+    /// 就保持不装（旧行为）。`set_breakpoints` 只维护用户断点表，不会撤销这里写入的 0xCC。
+    fn arm_panic_breakpoint(&mut self) {
+        if self.panic_bp.is_some() {
+            return;
+        }
+        let Some(f) = self
+            .functions
+            .iter()
+            .find(|f| f.name == "l.panic" || f.name.ends_with(".panic"))
+        else {
+            return;
+        };
+        let addr = f.low;
+        let Ok(original) = self.read_u8(addr) else {
+            return;
+        };
+        if original == 0xCC {
+            return; // 入口已有外部 0xCC：不覆盖、不接管
+        }
+        if self.write_u8(addr, 0xCC).is_err() {
+            return;
+        }
+        self.panic_bp = Some(Breakpoint { addr, original });
+    }
+
+    /// GL-11e：单步越过断点后按「该地址是否仍有断点占位」补回 0xCC（用户断点或 panic 隐藏断点）。
+    fn reinsert_breakpoint(&mut self, addr: u64) -> Result<(), String> {
+        if self.breakpoints.contains_key(&addr) || self.panic_bp.is_some_and(|b| b.addr == addr) {
+            self.write_u8(addr, 0xCC)?;
+        }
+        Ok(())
     }
 
     fn set_entry_breakpoint(&mut self) -> Result<(), String> {
@@ -6509,6 +6599,46 @@ impl Debugger {
 
     /// 命中 0xCC。返回 `None` 表示"这是加载器断点，已继续"。
     fn on_breakpoint(&mut self, addr: u64, tid: u32) -> Result<Option<StopOutcome>, String> {
+        // GL-11e：panic 故障帧——隐藏断点命中 `l.panic` 入口。先于临时/用户断点处理（若同址恰有临时
+        // 断点则让 temp 分支先走，保持 `stopOnEntry` 等既有语义）；恢复原字节 + RIP 回退到入口，
+        // 与普通断点一样经 `stop_addr` → `pending_reinsert` 单步越过后补回 0xCC。
+        if self.temp_break.map(|t| t.addr) != Some(addr) {
+            if let Some(pb) = self.panic_bp {
+                if pb.addr == addr {
+                    self.write_u8(addr, pb.original)?;
+                    let mut ctx = self.context(tid)?;
+                    ctx.rip = addr;
+                    self.set_context(tid, &ctx)?;
+                    // 打断中的步进（`next`/`stepOut` 的返回地址临时断点、TF/StepState）一并清理。
+                    if let Some(temp) = self.temp_break.take() {
+                        if temp.addr != addr {
+                            self.write_u8(temp.addr, temp.original)?;
+                        }
+                    }
+                    self.step = None;
+                    self.set_tf(tid, false)?;
+                    self.stop_tid = Some(tid);
+                    self.stop_addr = Some(addr);
+                    // 不是 pause 停点：迟到的 DebugBreak 记为过时（与单步/用户断点一致）。
+                    self.mark_stale_pause();
+                    // 这是软件断点、不是硬件异常：continue 必须以 DBG_CONTINUE 处理（不能再交回程序
+                    // 触发第二次机会异常）。
+                    self.pending_exception = false;
+                    self.last_exception = None;
+                    self.last_panic = true;
+                    let mut info = self.stop_info("exception");
+                    info.message = match self.frames.get(1) {
+                        Some(site) => format!(
+                            "panic 故障帧：程序进入 panic handler（l.panic）；调用者帧 {}:{} 为 panic 发生处；continue 继续执行 handler",
+                            site.name, site.line
+                        ),
+                        None => "panic 故障帧：程序进入 panic handler（l.panic）；continue 继续执行 handler"
+                            .to_string(),
+                    };
+                    return Ok(Some(StopOutcome::Stopped(info)));
+                }
+            }
+        }
         if let Some(temp) = self.temp_break.take() {
             if temp.addr == addr {
                 self.write_u8(addr, temp.original)?;
@@ -6609,9 +6739,7 @@ impl Debugger {
         }
         self.step = None;
         if let Some(addr) = self.pending_reinsert.take() {
-            if self.breakpoints.contains_key(&addr) {
-                self.write_u8(addr, 0xCC)?;
-            }
+            self.reinsert_breakpoint(addr)?;
         }
         for t in self.paused_threads.clone() {
             self.set_tf(t, false)?;
@@ -6625,9 +6753,7 @@ impl Debugger {
     /// 单步事件。返回 `None` 表示"同一条源码行，继续单步"。
     fn on_single_step(&mut self, tid: u32) -> Result<Option<StopOutcome>, String> {
         if let Some(addr) = self.pending_reinsert.take() {
-            if self.breakpoints.contains_key(&addr) {
-                self.write_u8(addr, 0xCC)?;
-            }
+            self.reinsert_breakpoint(addr)?;
         }
         if self.step.is_some() {
             let ctx = self.context(tid)?;

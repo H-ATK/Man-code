@@ -1,4 +1,4 @@
-//! `lanc dap` 的端到端回归（Windows x64）。
+﻿//! `lanc dap` 的端到端回归（Windows x64）。
 //!
 //! 用真正的 stdio DAP 帧驱动：编译一个 Man 程序，设行断点，跑过去，
 //! 查栈帧行号，再继续到退出。比单测 `LineTable` 更能抓住
@@ -12873,6 +12873,445 @@ fn main() i64 {
         exited.contains("\"exitCode\":232"),
         "continue 应直接跑完退出（exitCode = 1000 & 255 = 232；旧代码在返回地址假停 reason=step 并多一次 stopped）：{exited}"
     );
+    let _ = dap.wait_exit(3000);
+    drop(dap);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// GL-11e：**panic 故障帧**——程序进入 `#[panic_handler]`（`l.panic`）时 DAP 不能只是跑进 handler
+/// （`loop {}` 型永不产生调试事件；`exit` 型直接退出，调试器看不到 panic 发生处）。现在 `l.panic` 入口
+/// 有隐藏断点：命中报 `reason=exception` + `panic 故障帧` 文本（含调用者帧名/行号）；`stackTrace` 顶层
+/// `l.panic`、调用者帧为 panic 发生处；调用者帧 Locals/`evaluate` 可用；`exceptionInfo` 回
+/// `exceptionId=panic`；`continue` 单步越过隐藏断点后继续执行 handler → `exit(9)` 型正常 exitCode=9
+/// （不重复 stopped、不误报第二次机会异常）。
+#[test]
+fn dap_panic_fault_frame_and_exception_info() {
+    let src_text = "\
+extern \"C\" fn exit(code: i32)
+
+#[panic_handler]
+fn on_panic() ! {
+    exit(9)
+    loop { }
+}
+fn boom(x: i64) i64 {
+    let m = 9223372036854775807i64
+    return m + x
+}
+fn mid(x: i64) i64 {
+    let y = x * 2i64 + 1i64
+    let r = boom(y)
+    return r
+}
+fn main() i64 {
+    let v = 2i64
+    let out = mid(v)
+    return out & 255i64
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let boom_decl_line = find("fn boom(x: i64) i64 {");
+    let boom_line = find("return m + x");
+    let mid_line = find("let r = boom(y)");
+    let main_line = find("let out = mid(v)");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-panic");
+    let src = dir.join("panic.man");
+    let exe = dir.join("panic.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(3);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+
+    // 无用户断点：main → mid → boom 溢出 → call l.panic（`loop {}` 型 handler 会永远进不去事件，
+    // 所以这里用 exit(9) 型 handler 验证 continue 之后的正常退出）。
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains("\"reason\":\"exception\""),
+        "panic 故障帧应 reason=exception：{st}"
+    );
+    assert!(
+        st.contains("panic 故障帧") && st.contains("l.boom:"),
+        "stopped text 应说明 panic 故障帧并给出 caller 帧 l.boom：{st}"
+    );
+    assert!(
+        !st.contains("第二次机会"),
+        "软件断点 panic 停点不应标第二次机会异常：{st}"
+    );
+
+    // exceptionInfo：panic 而非 Win32 异常码。
+    dap.send("exceptionInfo", "{\"threadId\":1}");
+    let ei = dap.response(dap.seq);
+    assert!(
+        ei.contains("\"success\":true")
+            && ei.contains("\"exceptionId\":\"panic\"")
+            && ei.contains("Man panic")
+            && ei.contains("\"breakMode\":\"always\"")
+            && ei.contains("panic 故障帧")
+            && ei.contains("\"typeName\":\"ManPanic\""),
+        "exceptionInfo 应回 panic 故障帧：{ei}"
+    );
+
+    // 多帧：l.panic 顶层 + l.boom（panic 发生处）/l.mid/main 调用者帧。
+    dap.send("stackTrace", "{\"threadId\":1}");
+    let stack = dap.response(dap.seq);
+    assert!(
+        stack.contains("\"totalFrames\":4"),
+        "应有 4 帧（l.panic←l.boom←l.mid←main）：{stack}"
+    );
+    assert!(
+        stack.contains("\"name\":\"l.panic\"")
+            && stack.contains("\"name\":\"l.boom\"")
+            && stack.contains("\"name\":\"l.mid\"")
+            && stack.contains("\"name\":\"main\""),
+        "帧名应为 l.panic/l.boom/l.mid/main：{stack}"
+    );
+    // 调用者帧 mid/main 的行号是调用行；panic 调用所在帧 `l.boom` 当前行表把 `call @l.panic` 冷路径
+    // 归到函数声明行（见 open-issues `ISS-...-DAP-PANIC-LINE`；DAP 只如实报 DWARF 行表）。断言允许
+    // [声明行, panic 表达式行] 区间：若后续 codegen 修正 debug location 到表达式行，测试仍通过。
+    let bi = stack
+        .find("\"name\":\"l.boom\"")
+        .unwrap_or_else(|| panic!("栈里应有 l.boom：{stack}"));
+    let lp = "\"line\":";
+    let li = stack[bi..]
+        .find(lp)
+        .map(|i| bi + i + lp.len())
+        .unwrap_or_else(|| panic!("l.boom 帧应有 line：{stack}"));
+    let boom_stack_line: u32 = stack[li..]
+        .chars()
+        .take_while(|c| c.is_ascii_digit())
+        .collect::<String>()
+        .parse()
+        .unwrap_or_else(|_| panic!("解析 l.boom 帧行号失败：{stack}"));
+    assert!(
+        (boom_decl_line..=boom_line).contains(&boom_stack_line),
+        "l.boom 帧行号应在声明行 {boom_decl_line} 与 panic 表达式行 {boom_line} 之间（实际 {boom_stack_line}）：{stack}"
+    );
+    assert!(
+        stack.contains(&format!("\"line\":{mid_line}"))
+            && stack.contains(&format!("\"line\":{main_line}")),
+        "调用者帧行号应为 mid={mid_line}/main={main_line}：{stack}"
+    );
+
+    // 调用者帧 Locals：boom 的 x、mid 的 y、main 的 v。注意：boom 帧行号当前是函数声明行 8，
+    // 按源码块可见性（声明行 9 的 `m` 尚未到达）只列参数 x——行表归因问题见 open-issues
+    // `ISS-20270101-03`（codegen debug location；DAP 不伪造行号）。
+    dap.send("scopes", "{\"frameId\":2}");
+    let sc = dap.response(dap.seq);
+    assert!(
+        sc.contains("\"variablesReference\":102"),
+        "帧 2 scopes 应给 Locals ref=102：{sc}"
+    );
+    dap.send("variables", "{\"variablesReference\":102}");
+    let vs = dap.response(dap.seq);
+    assert!(
+        vs.contains("\"name\":\"x\"") && vs.contains("\"value\":\"5\""),
+        "panic 故障帧的 boom Locals 应含 x=5：{vs}"
+    );
+    for (frame, expr, expect) in [(2, "x", "5"), (3, "y", "5"), (3, "x", "2"), (4, "v", "2")] {
+        dap.send(
+            "evaluate",
+            &format!("{{\"expression\":\"{expr}\",\"frameId\":{frame},\"context\":\"watch\"}}"),
+        );
+        let ev = dap.response(dap.seq);
+        assert!(
+            ev.contains("\"success\":true") && ev.contains(&format!("\"result\":\"{expect}\"")),
+            "panic 故障帧 frameId={frame} evaluate {expr} 应为 {expect}：{ev}"
+        );
+    }
+
+    // continue：越过隐藏断点后执行 handler → exit(9)；不得再 stopped / 不得报第二次机会异常。
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let mut saw_stopped = false;
+    let mut exited = String::new();
+    for _ in 0..10 {
+        let msg = dap.recv();
+        if msg.contains("\"event\":\"exited\"") {
+            exited = msg;
+            break;
+        }
+        if msg.contains("\"event\":\"stopped\"") {
+            saw_stopped = true;
+        }
+    }
+    assert!(
+        !saw_stopped,
+        "panic 故障帧 continue 后不应再次 stopped（入口 0xCC 未单步越过/补回？）"
+    );
+    assert!(
+        exited.contains("\"exitCode\":9"),
+        "exit(9) 型 panic handler 应退出 exitCode=9：{exited}"
+    );
+    let _ = dap.wait_exit(3000);
+    drop(dap);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// GL-11e：**panic 隐藏断点对 detach 的影响**——停在用户行断点后 `disconnect {"terminateDebuggee":false}`，
+/// detach 必须还原 `l.panic` 入口原字节。否则目标继续跑到 panic 时会在入口撞上裸 0xCC → 未处理断点异常
+/// （Win32 退出码 0x80000003）而不是执行 handler 的 `exit(9)`。这里先 OpenProcess 拿目标句柄，再
+/// disconnect(false)，等目标真实退出后读 Win32 退出码断言 =9。
+#[test]
+fn dap_panic_hidden_breakpoint_is_restored_on_detach() {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut core::ffi::c_void;
+        fn WaitForSingleObject(handle: *mut core::ffi::c_void, ms: u32) -> u32;
+        fn GetExitCodeProcess(handle: *mut core::ffi::c_void, code: *mut u32) -> i32;
+        fn CloseHandle(handle: *mut core::ffi::c_void) -> i32;
+    }
+    let src_text = "\
+extern \"C\" fn exit(code: i32)
+
+#[panic_handler]
+fn on_panic() ! {
+    exit(9)
+    loop { }
+}
+fn boom(x: i64) i64 {
+    let m = 9223372036854775807i64
+    return m + x
+}
+fn main() i64 {
+    let v = 2i64
+    let out = boom(v)
+    return out & 255i64
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let bp_line = find("let out = boom(v)");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-panic-detach");
+    let src = dir.join("pd.man");
+    let exe = dir.join("pd.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{bp_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(dap.seq);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(dap.seq);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let proc_ev = dap.wait_for("\"event\":\"process\"");
+    let pat = "\"systemProcessId\":";
+    let pi = proc_ev
+        .find(pat)
+        .map(|i| i + pat.len())
+        .unwrap_or_else(|| panic!("process 事件缺 pid：{proc_ev}"));
+    let pid: u32 = proc_ev[pi..]
+        .chars()
+        .take_while(|c| c.is_ascii_digit())
+        .collect::<String>()
+        .parse()
+        .unwrap_or_else(|_| panic!("解析 systemProcessId 失败：{proc_ev}"));
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stopped.contains(&format!("\"line\":{bp_line}"))
+            && stopped.contains("\"reason\":\"breakpoint\""),
+        "应先停在用户行断点 {bp_line}：{stopped}"
+    );
+    // 目标仍停在用户断点（panic 隐藏断点还在内存里）。拿句柄后再 detach(false)。
+    let handle = unsafe { OpenProcess(0x0010_0000 | 0x1000, 0, pid) };
+    assert!(
+        !handle.is_null(),
+        "OpenProcess(pid={pid}) 应成功（SYNCHRONIZE|PROCESS_QUERY_LIMITED_INFORMATION）"
+    );
+    dap.send("disconnect", "{\"terminateDebuggee\":false}");
+    let disc = dap.response(dap.seq);
+    assert!(
+        disc.contains("\"success\":true"),
+        "disconnect(false): {disc}"
+    );
+    assert!(dap.wait_exit(5000), "disconnect(false) 后 DAP 应退出");
+    drop(dap);
+    let waited = unsafe { WaitForSingleObject(handle, 15_000) };
+    let mut code: u32 = 0;
+    let got = unsafe { GetExitCodeProcess(handle, &mut code) };
+    unsafe {
+        CloseHandle(handle);
+    }
+    assert_eq!(
+        waited, 0,
+        "detach 后目标应自行跑完退出（WaitForSingleObject=0）"
+    );
+    assert_ne!(got, 0, "GetExitCodeProcess 应成功");
+    assert_eq!(
+        code, 9,
+        "detach 后目标应执行 panic handler 的 exit(9)；若入口 0xCC 未还原会以未处理断点异常退出（0x80000003）"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// GL-11e：**`loop {}` 型 panic handler**（DAP 测试源里最常见的 handler）——旧行为下 panic 后目标永远
+/// 在 handler 里循环、调试器没有任何 stopped 事件（只能手动 pause，且不知道这是 panic）。现在入口隐藏
+/// 断点先报 panic 故障帧；`continue` 越过隐藏断点继续执行 handler；随后 `pause` 仍能停在 handler 循环里
+/// （reason=pause，栈仍可展开 `l.panic`←`l.boom`←`main`）；`terminate` 正常结束。
+#[test]
+fn dap_panic_loop_handler_continue_pause_and_terminate() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn boom(x: i64) i64 {
+    let m = 9223372036854775807i64
+    return m + x
+}
+fn main() i64 {
+    let out = boom(2i64)
+    return out & 255i64
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-panic-loop");
+    let src = dir.join("pl.man");
+    let exe = dir.join("pl.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(3);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains("\"reason\":\"exception\"") && st.contains("panic 故障帧"),
+        "loop 型 handler 也应先停 panic 故障帧：{st}"
+    );
+    dap.send("stackTrace", "{\"threadId\":1}");
+    let stack = dap.response(dap.seq);
+    assert!(
+        stack.contains("\"totalFrames\":3")
+            && stack.contains("\"name\":\"l.panic\"")
+            && stack.contains("\"name\":\"l.boom\"")
+            && stack.contains("\"name\":\"main\""),
+        "panic 故障帧应为 l.panic←l.boom←main：{stack}"
+    );
+
+    // continue：越过隐藏断点 → 进 handler 的 loop{}；随后 pause 仍应停在 handler 里。
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    std::thread::sleep(Duration::from_millis(250));
+    dap.send("pause", "{\"threadId\":1}");
+    let presp = dap.response(dap.seq);
+    assert!(presp.contains("\"success\":true"), "pause: {presp}");
+    let pstop = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        pstop.contains("\"reason\":\"pause\""),
+        "进 handler loop 后 pause 应 reason=pause：{pstop}"
+    );
+    dap.send("stackTrace", "{\"threadId\":1}");
+    let pstack = dap.response(dap.seq);
+    assert!(
+        pstack.contains("\"name\":\"l.panic\"") && pstack.contains("\"name\":\"l.boom\""),
+        "handler loop 里 pause 的栈仍应含 l.panic/l.boom：{pstack}"
+    );
+
+    dap.send("terminate", "{}");
+    let term = dap.response(dap.seq);
+    assert!(term.contains("\"success\":true"), "terminate: {term}");
     let _ = dap.wait_exit(3000);
     drop(dap);
     let _ = std::fs::remove_dir_all(&dir);

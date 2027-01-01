@@ -23,6 +23,15 @@
   - 是否阻塞当前切片：**否**（独立切片已完成并自测通过；GL-08 仍未关闭）。
   - fixer 修复 commit/验证：不适用（非 bug；待 Lead/core writer 接入；本线可继续独立 G8-1 切片）。
 
+- **ISS-20270101-03**｜2027-01-01 / 来源：dap-debug GL-11e panic 故障帧（DAP 实测；非 DAP 代码 bug）｜严重度 P2（调试信息行号/局部可见性质量；非 P0）｜状态 OPEN（交 fixer；需 codegen 写域，dap-debug 未改 emit.rs）
+  - 现象：Man panic 的冷路径 `call @l.panic` 在 DWARF 行表（`llvm-dwarfdump --debug-line`）里归到**函数声明行**，不是溢出/越界表达式所在行。DAP panic 故障帧因此把 panic 调用者帧显示为声明行（实测 `l.boom` 第 8 行 `fn boom(x: i64) i64 {`，而不是第 10 行 `return m + x`）；按源码块可见性启发式，声明行之前的局部（`m`，声明行 9）在该帧 Locals/`evaluate` 不可见（只列参数 `x`）；`l.mid`/`main` 调用帧行号正常（14/19）。越界 panic 同样把 `call @l.panic` 归到函数声明行（实测 `l.boom` 第 8 行）。
+  - 复现：源 `fn boom(x: i64) i64 { let m = 9223372036854775807i64; return m + x }` + exit(9) panic handler；`target/debug/lanc -g -o t.exe t.man`；`llvm-dwarfdump --debug-line t.exe` 见 `0x...1038 line 10` 后 `0x...1070 line 8`、`0x...1075 line 10`；`llvm-objdump -d t.exe` 见 `callq l.panic` 在 `0x...1070`（映射 line 8）。现成测试：`cargo test -p lanc --test dap dap_panic_` 的 `dap_panic_fault_frame_and_exception_info`（帧行号断言允许 [声明行, panic 表达式行] 区间）；`dap_panic_hidden_breakpoint_is_restored_on_detach` 不依赖行号。
+  - 期望：`call @l.panic` 冷块/陷阱块带 panic 表达式所在源码行的 debug location（`--debug-line` 该地址映射 `return m + x` 行；越界场景映射 `a[i]` 行），使 DAP 调用者帧行号指向 panic 发生行、此前声明的局部可见。
+  - 实际：行表/冷块归到函数声明行；DAP 如实报 DWARF 行表（不伪造）。帧名/多帧栈/Locals（参数与之前可见局部）/`evaluate`/`exceptionInfo`/`continue`/`detach` 均工作（`cargo test -p lanc --test dap`：109 passed）。
+  - 疑似文件/行：`crates/l-codegen-llvm/src/emit.rs`（`Rvalue::OverflowFlag` 约 7637+ 的 trap/panic 冷块；`call void @l.panic()` 处；越界/除零/分配失败同类）；或 MIR→LLVM 的 debug location 传递。DAP 侧未改。
+  - 是否阻塞当前切片：**否**（panic 故障帧主功能已实现并定向测试；仅行号精度与声明行前局部可见性受限；本项 open-issue 跟踪，不关闭）。
+  - fixer 修复 commit/验证：待定（fixer 需在 codegen 写域，避免与 b29 当前 WIP 冲突；修后跑 `cargo test -p lanc --test dap dap_panic_`，可把 `dap_panic_fault_frame_and_exception_info` 的 boom 帧行号收紧为 panic 表达式行并恢复 `m` 的 Locals/`evaluate` 断言）。
+
 
 > 新条目格式：
 > - **ISS-YYYYMMDD-NN**｜发现时间 / 来源（b29 切片）｜严重度（P0/P1/P2/阻塞/非阻塞）｜状态（OPEN / FIXING / FIXED-待复核 / WONTFIX-用户决定）
