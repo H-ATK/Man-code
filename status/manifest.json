@@ -124,8 +124,9 @@
   },
   "p36_plan": "P36 波次（D320）：P36a=R31–R32；P36b=R33–R36；P36c=R37–R40（历史）",
   "editor_scope": "D326: initial modes embedded/driver/library + project center; ISO/application deferred (design retained); no editor code now; Gate-L unchanged",
+  "editor_mode_pages": "D497: per-mode editor pages are independent and rewritten, NOT a unified UI; only genuinely reusable components shared; forbidden features must be ABSENT (not hidden/disabled); Function Locator Bar mandatory in every editor; first phase EMB/DRV/LIB + project center, ISO/APP deferred (D326)",
   "function_locator_bar": {
-    "status": "D331+D334+D336+D338 final; current fn demo confirmed; not implemented/frozen; details in 设计文档/19 + git (manifest trimmed for <=30KB limit)"
+    "status": "D326/D328/D331/D334/D336/D338 final; D497: MANDATORY in EVERY editor page/mode (not optional); not implemented/frozen; details in 设计文档/19 + git (manifest trimmed for <=30KB limit)"
   },
   "p36b_review": "历史：P36b 复核记录见 docs/l9.5/independent-review-p36b-*",
   "editor_file_associations": "D341+D343: .man/.mans associations, unified icon, toml optional; details in 19/git (manifest trimmed for <=30KB)",
@@ -444,5 +445,7 @@
     "exception": "not authorized; requires explicit user override recorded as new D"
   },
   "d495": "User 10:42 asked whether UI/driver libraries can start (new workspace) and directed: only develop editor-needed UI library first. Answer: NOT YET under D72/Gate: Gate-L NOT_PASSED; Gate-L phase forbids editor/UI/driver/Pure implementation (docs/contracts/plans only). Scope narrowing for Gate-E: only editor-needed Man-ui-application subset (U0-U2 + P0 MU-REQ); pure app UI/U5, system UI, embedded UI and all four driver libraries deferred; all drivers post-Gate-E; B0 is Pure S0/M1. No exception authorized; HOLD repos untouched; b29-takeover unaffected; no paid; no clean.",
-  "d496": "User 10:48 clarification: the temporary editor-UI-only (and driver) scope belongs to the UI/driver-side plans, NOT the language plan. Language design checklist must be completed in full; no narrowing/removal/deferral of any language item; 1.0 remains Gate-L + all language checklist items (D103/D171). UI/driver side: editor-needed Man应用ui库 subset first (U0-U2 + P0 MU-REQ); driver libraries remain post-Gate-E per 10:42 wording pending explicit confirmation; HOLD repos untouched; no implementation; no paid; no clean."
+  "d496": "User 10:48 clarification: the temporary editor-UI-only (and driver) scope belongs to the UI/driver-side plans, NOT the language plan. Language design checklist must be completed in full; no narrowing/removal/deferral of any language item; 1.0 remains Gate-L + all language checklist items (D103/D171). UI/driver side: editor-needed Man应用ui库 subset first (U0-U2 + P0 MU-REQ); driver libraries remain post-Gate-E per 10:42 wording pending explicit confirmation; HOLD repos untouched; no implementation; no paid; no clean.",
+  "design_docs_audit": "in progress: 4 read-only reviewers for language/editor/ui-driver/pure; reports under docs/l9.5/design-docs-audit-2027-01-01/",
+  "d497": "User 10:58: follow original language design checklist in full; order language -> editor -> driver libraries (Pure/Gate-S unchanged; drivers post-Gate-E). Editor: per-mode pages independent/rewritten, not unified; only genuinely reusable components shared; forbidden functions must be absent (e.g., embedded has no ISO packaging); Function Locator Bar mandatory in every editor. Audit of all design docs launched (4 read-only reviewers). Gate-L NOT_PASSED; no implementation; no paid; no clean."
 }
