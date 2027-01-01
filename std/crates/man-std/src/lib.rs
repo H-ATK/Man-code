@@ -18,7 +18,7 @@
 pub use man_alloc as alloc;
 pub use man_alloc::{
     alloc_or_oom, alloc_zeroed_or_oom, oom, realloc_or_oom, AllocError, AllocResult, Allocator,
-    Layout, LayoutError, OomPolicy, Region, DEFAULT_OOM_POLICY,
+    Layout, LayoutError, OomPolicy, Pool, Region, Slot, DEFAULT_OOM_POLICY,
 };
 pub use man_core as core;
 pub use man_core::Utf8Error;

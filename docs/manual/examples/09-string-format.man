@@ -2,7 +2,7 @@
 // 状态：✅ 当前可用
 // 要点：`@` 插值接受 &str/整数/bool 等；String 值不直接插值（用长度/切片/谓词或先转 &str）。
 // 运行：lanc --run docs/manual/examples/09-string-format.man
-// 预期 stdout：t=hello n=11 eq=true contains=true formatted_len=20
+// 预期 stdout：t=hello n=11 eq=true contains=true formatted_len=34
 
 #[panic_handler]
 fn on_panic() ! {

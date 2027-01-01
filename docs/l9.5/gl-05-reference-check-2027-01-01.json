@@ -1,0 +1,160 @@
+{
+    "kind":  "man-reference-check/1",
+    "generated_at":  "2027-01-01 14:14:11 +08:00",
+    "git_head":  "aa815dcf6",
+    "lanc":  "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
+    "scope":  "docs/manual/01..13: every ```man fenced block is a complete host program and was run with lanc --run (exit 0 required). text fences (planned/negative/QEMU/fragments) are NOT run.",
+    "totals":  {
+                   "chapters":  13,
+                   "man_blocks":  16,
+                   "passed":  16,
+                   "failed":  0
+               },
+    "results":  [
+                    {
+                        "chapter":  "01-安装与第一个程序.md",
+                        "start_line":  21,
+                        "end_line":  33,
+                        "first_line":  "// 01-hello.man -- 第一个可运行程序（教程 §1.2）",
+                        "exit":  0,
+                        "passed":  true,
+                        "stdout":  "Hello, Man! No.1 |"
+                    },
+                    {
+                        "chapter":  "02-词法与语法.md",
+                        "start_line":  37,
+                        "end_line":  65,
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "passed":  true,
+                        "stdout":  "sum=8 n=3 label=300 |"
+                    },
+                    {
+                        "chapter":  "03-类型、布局与转换.md",
+                        "start_line":  34,
+                        "end_line":  52,
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "passed":  true,
+                        "stdout":  "x=10 y=17 big=255 ok=true ch_ok=true |"
+                    },
+                    {
+                        "chapter":  "03-类型、布局与转换.md",
+                        "start_line":  65,
+                        "end_line":  84,
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "passed":  true,
+                        "stdout":  "size=12 align=4 len_off=4 flag_off=8 |"
+                    },
+                    {
+                        "chapter":  "04-所有权、借用与生命周期.md",
+                        "start_line":  16,
+                        "end_line":  27,
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "passed":  true,
+                        "stdout":  "n=3 |"
+                    },
+                    {
+                        "chapter":  "05-失败语义与错误处理.md",
+                        "start_line":  65,
+                        "end_line":  100,
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "passed":  true,
+                        "stdout":  "div=6 chain=16 |"
+                    },
+                    {
+                        "chapter":  "06-unsafe、裸指针、汇编与中断.md",
+                        "start_line":  23,
+                        "end_line":  38,
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "passed":  true,
+                        "stdout":  "x=7 |"
+                    },
+                    {
+                        "chapter":  "07-能力、MMIO、原子与共享状态.md",
+                        "start_line":  37,
+                        "end_line":  50,
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "passed":  true,
+                        "stdout":  "a=4096 n=4 ok=true |"
+                    },
+                    {
+                        "chapter":  "08-模块、包与可见性.md",
+                        "start_line":  30,
+                        "end_line":  45,
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "passed":  true,
+                        "stdout":  "v=4 |"
+                    },
+                    {
+                        "chapter":  "09-字符串、容器、trait 与闭包.md",
+                        "start_line":  15,
+                        "end_line":  32,
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "passed":  true,
+                        "stdout":  "t=hello n=11 eq=true contains=true formatted_len=34 |"
+                    },
+                    {
+                        "chapter":  "09-字符串、容器、trait 与闭包.md",
+                        "start_line":  47,
+                        "end_line":  72,
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "passed":  true,
+                        "stdout":  "slice_sum=10 vec_len=3 first=10 last=30 |"
+                    },
+                    {
+                        "chapter":  "09-字符串、容器、trait 与闭包.md",
+                        "start_line":  91,
+                        "end_line":  125,
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "passed":  true,
+                        "stdout":  "static=25 dyn=25 closure=15 |"
+                    },
+                    {
+                        "chapter":  "09-字符串、容器、trait 与闭包.md",
+                        "start_line":  140,
+                        "end_line":  192,
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "passed":  true,
+                        "stdout":  "first=40 a=42 b=80 maybe=38 |"
+                    },
+                    {
+                        "chapter":  "10-工具链.md",
+                        "start_line":  85,
+                        "end_line":  96,
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "passed":  true,
+                        "stdout":  "assert-ok 2 |"
+                    },
+                    {
+                        "chapter":  "12-系统子集与内核约束.md",
+                        "start_line":  18,
+                        "end_line":  32,
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "passed":  true,
+                        "stdout":  "v=42 |"
+                    },
+                    {
+                        "chapter":  "13-从C-Rust迁移与常见坑.md",
+                        "start_line":  69,
+                        "end_line":  87,
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "passed":  true,
+                        "stdout":  "sum=10 |"
+                    }
+                ],
+    "result":  "PASS"
+}

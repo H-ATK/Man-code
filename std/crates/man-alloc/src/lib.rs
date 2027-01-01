@@ -2,7 +2,7 @@
 //!
 //! 范围（本切片）：`Layout`、`Allocator` 原语、`Region` bump 分配器、`AllocError`、
 //! 显式可恢复 `try_*` 入口、默认不可恢复 OOM 策略、确定性失败注入器、owned UTF-8 `String`
-//! 的 `from_utf8`/`push_char` 最小面（G8-1 文本）。
+//! 的 `from_utf8`/`push_char` 最小面（G8-1 文本）、`Pool<T, N>`/`Slot<T>` 固定池（GAP-17 运行时参考）。
 //!
 //! 边界：
 //! - 本 crate 是 `no_std`（不依赖 OS/`std`），只依赖 `man-core` + Rust 内建 `alloc`（`String` 用；
@@ -21,6 +21,7 @@ extern crate alloc;
 mod allocator;
 mod layout;
 mod oom;
+mod pool;
 mod region;
 mod string;
 
@@ -33,5 +34,6 @@ pub use layout::{Layout, LayoutError};
 pub use oom::{
     alloc_or_oom, alloc_zeroed_or_oom, oom, realloc_or_oom, OomPolicy, DEFAULT_OOM_POLICY,
 };
+pub use pool::{Pool, Slot};
 pub use region::Region;
 pub use string::String;

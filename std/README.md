@@ -1,12 +1,12 @@
 # `std/` — Man host std 独立运行时基础（GL-08 并行车道）
 
-> 状态：**G8-0 分片 1 + G8-1 分片 2 + G8-5 前置分片 3 运行时参考已落**（新文件、独立 Cargo 工作区；50 tests）；
+> 状态：**G8-0 分片 1 + G8-1 分片 2 + G8-5 前置分片 3 + G8-0 Pool 分片 4 运行时参考已落**（新文件、独立 Cargo 工作区；55 tests）；
 > **不是**已实现 host std，**未接入 `lanc`**，Man 源码当前**不能** `use std`；
 > GL-08 / GAP-17 / GAP-20 **不因此关闭**。
-> 验证口径：本机 Windows 实跑 50/50；Linux 仅 `cargo check --target x86_64-unknown-linux-musl --all-targets`
+> 验证口径：本机 Windows 实跑 55/55；Linux 仅 `cargo check --target x86_64-unknown-linux-musl --all-targets`
 > 编译检查通过，**未在 Linux 主机/CI 实跑**（不称双宿主验收）。
 > 规范：`设计文档/24-平台契约与host std.md` §4.1/§4.2/§4.3/§4.6/§5.3；计划：`docs/l9.5/gl-08-platform-contract-plan.md`。
-> 实施记录：`docs/l9.5/gl-08-host-std-slice{1,2,3}-2027-01-01.md`；Design §4.7/§5.2 对应 `man-platform`。
+> 实施记录：`docs/l9.5/gl-08-host-std-slice{1,2,3,4}-2027-01-01.md`；Design §4.7/§5.2 对应 `man-platform`。
 
 ## 1. 这是什么 / 不是什么
 
@@ -19,6 +19,8 @@
   `process::args/exit`、`env::var/vars/set_var`、`core` 文本原语与 `String::from_utf8`/`push_char`。
 - G8-5 前置（`man-platform`）：`PlatformSpec` 能力投影、§5.2 能力矩阵、`E-PLATFORM-*` 9 个计划码字符串、
   能力门（`allows`/`require_allocation`）、来源规则（源码不得声明/覆盖；target 只能更窄）。
+- G8-0 余项（`Pool<T,N>`/`Slot<T>`）：N 槽 + 空闲表、全满/零容量 → `None`（不 panic）、`Slot` Drop 归还、
+  操作零堆分配、不实现通用 `Allocator`/`GlobalAlloc`；零 `unsafe`。
 
 **不是**：
 - 不是 Man 编译器可见的 `core`/`alloc`/`std` 模块；`use std`、`std::fs`、`lanc env --json` 的
@@ -76,7 +78,8 @@ man-std（host：Rust std 仅用于 OS 适配；模块 env/fs/io/path/process/pl
 | `process::exit` 退出码透传 | ✅ 运行时层（子进程实测 42） | `man-std/tests/process_env.rs` |
 | `String`/`Vec`/`Box` 的 `try_*`/`AllocError` 接入编译器内建 | ⬜ 未做 | 属 compiler core（b29 写域） |
 | `#[global_allocator]` / freestanding 分配器注入 | ⬜ 未做 | 编译器/链接契约；本工作区只提供原语/Region |
-| `Pool<T,N>` | ⬜ 未做 | 依赖泛型/GL-04b；留给后续切片 |
+| `Pool<T,N>`/`Slot<T>` 固定池（GAP-17） | ✅ 运行时参考（零 unsafe；容量/空闲表/`None`/Drop 归还/零堆分配） | `man-alloc/tests/pool_contract.rs`、`pool_no_alloc.rs` |
+| Man 可见 `Pool<T,N>`/`Slot<T>`/`Cap<Region>`/ISR 语义 | ⬜ 未做 | 依赖 GL-04b/RAII、GAP-07、23 章；属 compiler 层 |
 | `thread`/`time`/`io::stdout`/`stderr`（G8-2） | ⬜ 未做 | 本切片不包含 |
 | `platform_spec_from_target`（G8-5 前置） | 🟡 运行时参考（profile→能力投影；非真实 triple 解析） | `man-platform/tests/platform_contract.rs` |
 | `platform_spec_cannot_be_overridden`（G8-5 前置） | 🟡 运行时参考（源码声明恒 `SpecConflict`；target 只能更窄） | 同上 |
@@ -111,6 +114,10 @@ man-std（host：Rust std 仅用于 OS 适配；模块 env/fs/io/path/process/pl
   `code()`；**未进编译器 `codes::ALL`**）、`with_alloc_injected`、`allows`、`require_allocation`、
   `apply_target_narrowing`、`reject_source_override`。`Profile` 是 §5.2 能力族的运行时参考，不是 `--target`
   语法；真实目标解析/诊断发射/包依赖检查均未实现；UEFI 的 fs/stdio 等按 §5.2 目标列取真，不代表已实现。
+- `Pool<T, N>`/`Slot<'a, T>`（`man-alloc`，`man-std` 重导出）：固定容量 N + 空闲表；`alloc(&self, value) -> Option<Slot<'_, T>>`
+  池满/零容量返回 `None`，**失败时传入值随调用丢弃**（按值所有权语义）；`Slot` RAII Drop 归还槽位；
+  `Deref`/`DerefMut`；无堆分配；`Pool` 为 `!Sync`（`Cell` 空闲表，单线程/ISR 预分配）。偏差：`Slot` 直接拥有值
+  （不做池内 `MaybeUninit` 内联存储/未初始化槽 API）；`Cap<Region>`/ISR 约束/Man 可见 Pool 未做（GL-04b/GAP-07）。
 
 ## 6. `unsafe` 账本（R-24.8-e）
 
@@ -119,16 +126,18 @@ man-std（host：Rust std 仅用于 OS 适配；模块 env/fs/io/path/process/pl
 | `man-core` | 无 | `#![forbid(unsafe_code)]` |
 | `man-platform` | 无 | `#![forbid(unsafe_code)]`；纯数据/能力门；`platform_contract.rs` |
 | `man-alloc`（库） | `alloc_zeroed` 清零、`realloc` 拷贝/释放、`try_*`/`dealloc` 转发、`Region::from_raw_parts`/`try_alloc`、`FailureInjector::dealloc` | 同分片 1：`SAFETY:` 说明 + `deny(unsafe_op_in_unsafe_fn)`；`alloc_contract.rs`/`region_contract.rs` |
+| `man-alloc::pool`（库） | 无（`Pool`/`Slot` 纯安全 Rust：`Cell` 空闲表 + `Drop` 归还；`#![deny(unsafe_op_in_unsafe_fn)]` 下无新增 unsafe） | `pool_contract.rs`、`pool_no_alloc.rs` |
 | `man-alloc::string`（库） | 无（Rust `alloc::String::try_reserve`/`push_str` 安全 API） | `from_utf8_invalid_is_err`、`string_push_char_*` |
 | `man-std`（库） | `sys::SystemAllocator::alloc`/`dealloc` 调用 Rust `std::alloc::System` | 构造自校验 Layout、同分配器/同布局/未释放；`oom_policy.rs` |
 | `man-std` G8-1 库（`env/fs/io/path/process/text`） | 无裸 `unsafe`；仅安全 std/平台扩展（`OsStrExt::as_bytes`/`encode_wide`） | 入口校验空路径/NUL、短写循环、非 Unicode 显式错误；`fs_contract.rs`、`path_contract.rs`、`process_env.rs` |
 | `man-std/tests/string_alloc.rs` | **仅测试二进制**的可切换失败全局分配器（`unsafe impl GlobalAlloc` 转发 `System`） | 注入窗口仅覆盖 `String::push_char` 的 `try_reserve` 失败路径；单测试、独立进程 |
+| `man-alloc/tests/pool_no_alloc.rs` | **仅测试二进制**的计数全局分配器（`unsafe impl GlobalAlloc` 转发 `System`） | 测量窗口内 Pool alloc/Drop/None 路径堆分配数 = 0；单测试、独立进程 |
 
 ## 7. 本地命令（轻量；不跑根全量门/CI）
 
 ```powershell
 cargo fmt --manifest-path std/Cargo.toml --all -- --check
-cargo test --manifest-path std/Cargo.toml            # 50 tests（G8-0 26 + G8-1 16 + G8-5 前置 8；child 进程重跑不计入）
+cargo test --manifest-path std/Cargo.toml            # 55 tests（G8-0 31 + G8-1 16 + G8-5 前置 8；child 进程重跑不计入）
 cargo clippy --manifest-path std/Cargo.toml --all-targets -- -D warnings
 cargo check --manifest-path std/Cargo.toml --target x86_64-unknown-linux-musl --all-targets   # Linux 仅编译检查
 ```
@@ -139,3 +148,6 @@ cargo check --manifest-path std/Cargo.toml --target x86_64-unknown-linux-musl --
 `std` 模块、`PlatformSpec` 进 TargetSpec/`E-PLATFORM-*` 进 `codes::ALL` 与编译期拒绝、`try_*`/`AllocError` 接入内建 helper、
 `#[global_allocator]`/freestanding 注入都需 compiler core（b29 写域）或 Lead 排期。本工作区不改
 `crates/**`、根 `Cargo.toml`/`Cargo.lock`。
+
+本线独立运行时切片（G8-0/G8-1/G8-5 前置，55 tests）已告一段落：无更多不依赖 compiler 的独立运行时项，
+等 ISS-20270101-02 接入（b29 GL-04b 稳定后 core writer）；G8-2 thread/time/stdio、G8-4 FFI/ABI 待依赖/compiler 支持。

@@ -1,0 +1,220 @@
+# 09. 字符串、容器、`Option`/`Result`、trait、闭包与用户泛型
+
+> 状态：🟡 **参考手册草稿 v0.1（2027-01-01；GL-05 未关闭）**。✅/🟡/⬜ 同 `01` 章。教程：§2.3、§3、§6.3–§6.6、§8；示例：`examples/07`–`14`；§12A/`14` §14.9/`15` §15.6 给借用/移动边界。
+> 这一章全是**当前子集**：`String`/`Vec`/`Box`/`HashMap` 是编译器内建子集（不是完整 std）；trait/闭包/泛型有明确边界（见 §9.6–§9.7）。
+
+## 9.1 字符串：`String` / `str` / `&str`
+
+- 三种东西：`"hello"` 字符串字面量；`String` 拥有堆内存、可增长；`str`/`&str` 只读借用（不拥有）。**`string` 小写不是类型名**；`String` 与 `str` 不同。
+- `String` 常用内建：`string_new()`、`string_from("...")`、`string_push_str(s, "...")`、`string_len(s)`（u64）、`string_eq`/`string_eq_str`、`string_pop`/`insert`/`remove`/`push_char`/`truncate`/`clear`/`capacity`/`reserve`/`try_reserve`/`shrink_to_fit`、`string_replace`/`string_reverse`（后两者见源码/BI）；完整接口以 03 §5/源码为准。
+- `&str` 只读接口：`str_trim`、`str_contains`、`str_starts_with`、`str_ends_with`、`str_find`、`str_rfind`、`str_eq`；按字节，不分配；`&str` 可直接 `==`/`!=` 比较内容、`<` 等按字节字典序；`&str` 与 `&mut str` 混用 → `E-TYPE-MISMATCH`。
+- 切片：`s[0..5]` 按字节偏移（半开）；越界/逆序/切在 UTF-8 字符中间 → panic（有定义失败）；切片是只读借用，借用活着时改原串会冲突（`E-BORROW-CONFLICT`）。
+- 互操作：`string_free(s)` 是**过渡接口**（需 `unsafe`，消费 `s`；不手动释放则作用域末自动清理；不要重复释放/双 free）；`String` 值不直接 `@` 插值（`E-FORMAT-TYPE`）——用 `&str` 切片/谓词/转 `&str`，或 `format` 得 `String`；`String` 显示/完整格式化未完成。
+- 规划：`String` 的完整 `str`/`Hash`/字符迭代/`split`、`str` 完整 API、`c"..."`/`CStr` 等未完成（`12` 章）。
+
+```man
+#[panic_handler]
+fn on_panic() ! { loop { } }
+
+fn main() i64 {
+    let mut s: String = string_new()
+    string_push_str(s, "hello")
+    string_push_str(s, " world")
+    let n = string_len(s)
+    let t = s[0..5]
+    let eq: bool = str_eq(t, "hello")
+    let contains: bool = str_contains(&s, "world")
+    let f: String = format("t=@{t} n=@{n} eq=@{eq} contains=@{contains}")
+    let fn_len = string_len(f)
+    print("t=@{t} n=@n eq=@eq contains=@contains formatted_len=@fn_len\n")
+    return 0
+}
+```
+
+**预期输出**：`t=hello n=11 eq=true contains=true formatted_len=34`（与 `examples/09-string-format.man` 的 `examples.json` 期望一致；`format` 返回 `String`，插值 `&str`/整数/`bool` 可用；该示例文件头注释旧写 `20` 已改）。
+
+- `format("...@x...")` 返回 `String`（显式分配）；`format_into(buf, "...@x...")` 写入缓冲（无堆，适合 `#[no_alloc]`/ISR 周边；`buf` 类型/签名以 03 §5/源码为准）；`print`/`kprint` 接受 `Format`；**格式串必须含 `@`**（否则 `E-FORMAT-MISUSE`）；`@` 只能在字符串里；`@{}` 里不能放赋值/语句/尾随 token（教程 §3.2.1）。
+- 插值类型：整数/浮点/`bool`/`char`/`str`/`&str`/`&mut str`（变量/切片/表达式）；`String` 值、`&String`、`&[T]`、`&&str` 拒绝（`E-FORMAT-TYPE`）；`String` 用切片/`format` 组合。
+
+## 9.2 `Vec<T>`
+
+- 常用内建：`vec_new()`、`vec_with_capacity(n)`、`vec_push(v, x)`、`vec_pop(v)`、`vec_get(v, i)`、`vec_set(v, i, x)`、`vec_len(v)`、`vec_clear(v)`、`vec_insert`/`vec_remove`/`vec_swap_remove`/`vec_retain`/`vec_drain`/`vec_truncate`、`vec_sort`/`vec_contains`/`vec_position`/`vec_binary_search`/`vec_reverse`/`vec_extend`、`vec_capacity`/`vec_reserve`/`vec_try_reserve`/`vec_shrink_to_fit`、`vec_free`；以 03 §5/源码为准。
+- `v[i]` 下标：`Copy`/纯数据元素；越界运行期 panic；含所有权元素（如 `Vec<String>`）用 `vec_pop`/`vec_set` 等搬移；`vec_get` 只适用于 Copy 元素（GL-11c 子集）；`vec_get` 值聚合元素整值复制出/可变/写/整体使用被拒（B9 R27–R30；见 `14` §14.9）。
+- 排序/查找：`vec_sort` 子集；浮点 NaN 按“最大/排最后”（与 Rust `total_cmp` 不同）；`vec_contains`/`vec_position` 用 IEEE 相等（NaN 不等于任何值）；`vec_binary_search` **假设已升序，不校验**；`vec_extend(v1, v2)` 值传递保守拒（Rust 允；非 FN）；`vec_retain`/`vec_swap_remove` 等元素类型子集限制见 14 章。
+- `for x in &v` / `&mut v` / `&arr` / `&mut arr` 借用遍历已支持（R17）；`for x in v` 需元素 Copy/纯数据；owned 元素用索引+`vec_pop`/`vec_remove` 显式移出（`02` 章）。
+- 过渡：`vec_free(v)` 是显式释放（过渡/unsafe 语义以当前实现为准）；owned 的 `Vec` 作用域末自动清理；不要和自动析构重复。
+
+```man
+#[panic_handler]
+fn on_panic() ! { loop { } }
+
+fn sum_slice(xs: &[i64]) i64 {
+    let mut s: i64 = 0
+    for x in xs {
+        s += x
+    }
+    return s
+}
+
+fn main() i64 {
+    let a: [i64; 4] = [1, 2, 3, 4]
+    let s = sum_slice(&a)
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 10)
+    vec_push(v, 20)
+    vec_push(v, 30)
+    let n = vec_len(v)
+    let first = v[0]
+    let last = v[2]
+    print("slice_sum=@s vec_len=@n first=@first last=@last\n")
+    return 0
+}
+```
+
+**预期输出**：`slice_sum=10 vec_len=3 first=10 last=30`（与 `examples/08-array-slice-vec.man` 一致）。
+
+## 9.3 `Box<T>`、`HashMap<i64, i64>`、`Option`/`Result`
+
+- `Box<T>`：`box_new(x)` / `Box::new(x)` 等价；`*b` 读（Copy 元素）/写（`let mut b`）；`&*b`/`&mut *b`；`box_take(b) -> T` 移出元素并释放外壳；非 Copy 整值移出/`*b =` 写回有限制（`E-UNSUPPORTED`/`E-ASSIGN-IMMUTABLE`）；元素析构先于外壳 free；`#[no_alloc]`/ISR 计分配；不支持 `Box<dyn Trait>`/模式解构。示例 `examples/13-box.man`（`b=7 mb=42 n=5`）。
+- `HashMap<i64, i64>`：**仅 i64 键/值**（其他 → `E-UNSUPPORTED`）；`hashmap_new`/`with_capacity`/`insert`/`get`/`contains`/`remove`/`len`/`clear`/`capacity`/`reserve`/`try_reserve`/`shrink_to_fit`/`get_or_insert`/`keys`/`values`/`entries`；`insert`/`remove`/`clear` 需 `let mut m`；**缺键 `get` 会 panic（有定义失败）**；`keys`/`values`/`entries` 返回 owned `Vec<i64>` 快照（顺序未定义）；无 Entry/`for` 迭代/String 键/owned 值；`&m` 活跃期写冲突。示例 `examples/12-hashmap.man`（`len=3 v1=11 has2=true got3=30 cap_nonzero=true`）。
+- `Option<T>`/`Result<T,E>`：`Some/None`、`Ok/Err`；`match` 穷尽；`?` 只传播 `Result`/`Option`（`05` 章）；无 `unwrap`/`expect` 等完整方法承诺（以当前实现为准；示例用 `match`）。
+- `[T]`/`&[T]`/元组/元组结构体见 `03` 章；`mem_replace`/`mem_swap` 不析构替换/交换原语（BI-31/32；`*place` 始终已初始化；`T` 不含引用；owned 自别名拒；见 03 §5/`15`）。
+
+## 9.4 trait、`&dyn Trait`、闭包
+
+- `trait Area { fn area(&self) i64 }`；`impl Area for Square { fn area(&self) i64 { ... } }`；静态分派按静态类型解析；方法签名不匹配/缺方法 → `E-TRAIT-METHOD-MISSING`/`E-METHOD-NOT-FOUND`；对象安全不满足 → `E-DYN-NOT-OBJECT-SAFE`。
+- `&dyn Trait` 是胖指针（数据+vtable）；可放结构体字段/枚举 payload/`Vec<&dyn Trait>`；`show(&s as &dyn Area)`；`&dyn Fn` 调用若在字段/Vec 元素里，先取出 `let cb = h.cb; cb(2)`（直接 `h.cb(2)` 暂不支持）；`&fn_ptr as &dyn Fn` 按设计拒绝（用闭包）。动态分派有运行时成本；ISR 中禁止间接调用（`E-ISR-INDIRECT`）。
+- 闭包：`|x: i64| -> i64 { return x + base }`（闭包返回类型写法带 `->`；普通 `fn` 不带 `->`）；捕获外层局部按值快照；嵌套捕获；闭包调用 `add_n(5)`；作为 `dyn Fn` 传参用 `&closure as &dyn Fn(i64) -> i64`（按 03/09 章）。
+- 借用/移动：闭包按捕获路径精确捕获字段（B9 R31/R32）；闭包捕获 owned 值 move 进 env + 体只读（R5）；`&dyn Fn` 胖指针借用跟踪（R5）；FnOnce 消费/线性化与 `if/else` 各一次等边界（R37–R40，B10-R1 收窄 A40 族、B10-R2 修 A47）；**IR-83 [P0] OPEN**——不要写成已关；更细见 `14` §14.9、`15` §15.6、`12A`。
+- trait bound：当前泛型约束仅内建 `Copy`/`Send`/`Sync`（`T: Copy` 等，GL-04b S5）；用户 trait bound（`T: Ord`）/coherence/关联类型/默认方法/泛型关联类型未完成（⬜）。
+
+```man
+#[panic_handler]
+fn on_panic() ! { loop { } }
+
+trait Area {
+    fn area(&self) i64
+}
+
+struct Square {
+    side: i64,
+}
+
+impl Area for Square {
+    fn area(&self) i64 {
+        return self.side * self.side
+    }
+}
+
+fn show(a: &dyn Area) i64 {
+    return a.area()
+}
+
+fn main() i64 {
+    let s = Square(5)
+    let n = s.area()
+    let d = show(&s as &dyn Area)
+    let base: i64 = 10
+    let add_base = |x: i64| -> i64 {
+        return x + base
+    }
+    let c = add_base(5)
+    print("static=@n dyn=@d closure=@c\n")
+    return 0
+}
+```
+
+**预期输出**：`static=25 dyn=25 closure=15`（与 `examples/11-trait-dyn-closure.man` 一致）。
+
+## 9.5 用户泛型（GL-04b 实施中；S1–S5 已落地）
+
+> **时点（2027-01-01；HEAD `add72c116` 时点）**：S1 泛型函数 `af11c4165`、S2 泛型 struct `910e46061`、S3 泛型 impl/方法 `b746f7f52`、S4 泛型 enum `db5f56283`、S5 约束/预算 `6bc60d69d`；S6 规范回填 `1042ce592` 已提交。**GL-04b 是否收口由 Lead/验收决定，本文不写关闭**；后续以 b29 提交/计划为准。
+>
+> - **S1 泛型函数**：`fn id<T>(x: T) T`；调用必须显式 turbofish：`id::<i64>(40i64)`；泛型函数内 `id::<T>(x)`；去重（同 `(泛型,实参)` 一份实例）；MIR 名 `id$i64`、IR 符号 `@l.id$i64`。
+> - **S2 泛型 struct**：`struct Pair<T, U> { a: T, b: U }`、`struct Wrap<T>(T)`；`Pair::<i64, u8>(40i64, 2u8)`；字段/嵌套/`size_of::<Pair<i64,u8>>()`。
+> - **S3 泛型 impl/方法**：`impl<T> Pair<T, T> { fn first(&self) T; fn new(a: T, b: T) Pair<T, T> }`；模式 `impl<T> Pair<T, i64> { fn bval(&self) i64 }`；`impl<T> Bump for Wrap<T>`（trait 静态分派）；方法级泛型 `fn id<U>` 仍 `E-UNSUPPORTED`。
+> - **S4 泛型 enum**：`enum Maybe<T> { Some(T), None }`、`Either<A,B>`；`Maybe::<i64>::Some(38i64)`；`match` 模式须写显式实参；泛型 enum impl（`impl<T> Maybe<T> { fn tag(&self) i64 }`）。
+> - **S5 约束**：`T: Copy`/`Send`/`Sync`（可组合）；满足则可用、不满足 `E-TRAIT-BOUND`、未知约束 `E-UNSUPPORTED`；8MiB 体量预算启用；`E-MONO-BUDGET`。
+> - **未落/后续（⬜）**：推演式调用（`id(x)` 不写 turbofish）、用户 trait bound（`T: Ord`）/coherence、方法级泛型、未实例化泛型体轻量检查、const 泛型（OQ-U-06）等；不要当可用。
+
+```man
+#[panic_handler]
+fn on_panic() ! { loop { } }
+
+struct Pair<T, U> {
+    a: T,
+    b: U,
+}
+
+struct Wrap<T>(T)
+
+trait Bump {
+    fn bump(&self, d: i64) i64
+}
+
+impl<T> Pair<T, T> {
+    fn first(&self) T {
+        return self.a
+    }
+    fn new(a: T, b: T) Pair<T, T> {
+        return Pair::<T, T>(a, b)
+    }
+}
+
+impl<T> Bump for Wrap<T> {
+    fn bump(&self, d: i64) i64 {
+        return d + 1i64
+    }
+}
+
+enum Maybe<T> {
+    Some(T),
+    None,
+}
+
+fn dup<T: Copy>(x: T) T {
+    return x
+}
+
+fn main() i64 {
+    let p: Pair<i64, i64> = Pair::<i64, i64>::new(40i64, 2i64)
+    let w: Wrap<i64> = Wrap::<i64>(0i64)
+    let m: Maybe<i64> = Maybe::<i64>::Some(38i64)
+    let v: i64 = match m {
+        Maybe::<i64>::Some(x) => x,
+        Maybe::<i64>::None => 0i64,
+    }
+    let a: i64 = dup::<i64>(p.first() + w.bump(1i64))
+    let b: i64 = dup::<i64>(a + v)
+    print("first=@{p.first()} a=@a b=@b maybe=@v\n")
+    return 0
+}
+```
+
+**预期输出**：`first=40 a=42 b=80 maybe=38`（S1–S5 综合；当前 `lanc` 实测）。`dup::<String>(...)` → `E-TRAIT-BOUND`（`String` 非 Copy）；缺/多类型实参 → `E-TYPE-MISMATCH`；缺 turbofish 调用泛型函数 → 报错（不静默）。
+
+## 9.6 边界速查（必须读 12A/14/15）
+
+- 拒绝（示例）：`&mut` 嵌套聚合按值复制出；裸局部聚合移出后源再用；字段/元组部分移动后源再用；`vec_get` 值聚合整值复制出；`vec_extend` 聚合切片；`vec_extend(v1, v2)` 值传递保守拒；FnOnce 重复调用/复制；嵌套/别名链消费；闭包体元素来源/按值移出字段等（B9 R21–R40；`14` §14.9、`15` §15.6）。
+- 允许（示例）：裸局部移出后源不用；`sa.w = t.0`；字段/元组/数组元素部分移动（仅用移出值，源不再用被移部分）；`vec_get(...).inner.r.a` 只读共享标量链；闭包按字段路径捕获/不相交捕获；FnOnce 每路径至多一次（R37；B10-R1 收窄 A40 族）；嵌套可消费闭包（R38/R39）。
+- 不是 bug/不是保证：保守 FP（A47 等；B10-R1/R2 修，非 B9）；Rust 保守差异（C23/C23b/A32、H7/H8，非 Man FN）；GAP（返回引用、`vec_get` 可变/写、HashMap 字段来源未独立验证等）；IR-83 OPEN（不新开/不自行关/不 waiver）。
+- 失败语义：以上大多为**编译错误**（`E-BORROW-CONFLICT`/`E-USE-AFTER-MOVE`/`E-MOVE-OUT-OF-REF`/`E-UNSUPPORTED` 等）；复杂/未覆盖形态按保守拒绝或未验证处理；不要据此外推“任何 Rust 代码都能过”。
+
+## 9.7 常见坑
+
+| 现象 | 原因 | 改法 |
+|---|---|---|
+| `@` 打印 `String` 报 `E-FORMAT-TYPE` | `String` 值不可直接插值 | 传 `&str`（切片/`format` 的结果转 `&str`）或用 `string_len` 等 |
+| `print` 报 `E-FORMAT-MISUSE` | 格式串无 `@` | 加 `@`（如 `print("x=@x\n")`） |
+| `"a" + "b"` 报错 | 字符串不能用 `+` | `format`/`string_push_str`/`format_into` |
+| `vec_get`/`v[i]` 对 `Vec<String>` 报错 | 只支持 Copy/纯数据子集 | `vec_pop`/`vec_set` 搬移；或 `Vec<&T>` 只读 |
+| `HashMap` 非 i64 键/值报 `E-UNSUPPORTED` | 第一刀子集 | 用 `HashMap<i64,i64>`；其他规划中 |
+| `match` 漏分支/模式不支持 | 穷尽/模式子集 | 补 `_`；不用区间/守卫/嵌套/择一；拆 helper |
+| 闭包不能用/字段调用 `h.cb(2)` 报错 | 当前调用语法/边界 | 先 `let cb = h.cb; cb(2)`；或静态分派 |
+| 泛型调用缺 turbofish / 约束报错 | S1–S5 要求显式实参；约束不满足 | 写 `id::<i64>(x)`；`T: Copy` 换满足类型；未落形态别用 |
+| 想用 `Rc`/`Arc`/`Cell`/`RefCell`/`CStr`/`log`/`fmt::write` | 规划中（BI source-missing 9 名） | 用已实现子集/借用/原子；见 `19` §3、`12` 章 |
+
+## 9.8 延伸
+
+- 教程 §2.3、§3.2–§3.3、§6.3–§6.6、§8；示例 `07-option-result`、`08-array-slice-vec`、`09-string-format`、`11-trait-dyn-closure`、`12-hashmap`、`13-box`、`14-tuples`、`18-vec-sort-search`、`19-gap03-move-rehome`。
+- 规范/边界：`12A`、`14` §14.9、`15` §15.6、03 §5（BI）、`19` §3；GL-04b 计划 `docs/l9.5/gl-04b-user-generics-plan-2027-01-01.md`；IR-83 OPEN。
