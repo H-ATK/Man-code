@@ -224,7 +224,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R"
   },
-  "state": "▶ B38 30/40（R30 Σ (n^2 mod 16)（n≤N））；tests 2897；miscompile 971/971；探针 710/6390；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/30；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B38 30/40（R30 Σ (n^2 mod 16)（n≤N））；tests 2897；miscompile 971/971；探针 710/6390；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/30；R30 全量 checkpoint 971/971；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "active": false,
     "note": "schedule-af161231 deleted 2027-01-01 08:4x per user: no periodic checks; dispatch new AI only when current writer cannot auto-continue; schedule_list 0"
@@ -356,21 +356,21 @@
     "rules": "sole core writer; old mainline must not write; b25-takeover stays paused; no WIP reset/clean; no paid; no clean; 29 old WIP untouched"
   },
   "b29": {
-    "state": "CLOSED 40/40 at 709af5e3; R40 dd34a056; final b29-final-2026-12-31.md; tests 2547; miscompile 621/621; probes 360/3240; matrix r675; R10-R40 591/601/611/621 all 0 fail; CI 32 success/7 in_progress/1 failure R31 retained; clean 0/40; accepted D474",
+    "state": "CLOSED 40/40; R40 dd34a056; final b29-final-2026-12-31.md; tests 2547; miscompile 621/621; probes 360/3240; matrix r675; ck 591/601/611/621; CI 32 success/7 in_progress/1 failure R31 retained; clean 0/40; D474",
     "rounds_done": 40,
     "rounds_total": 40,
     "owner": "b29-takeover"
   },
   "ledger_b29": "docs/l9.5/mainline-40-rounds-2026-12-31-b29.md",
   "b30": {
-    "state": "CLOSED 40/40 at 5b4cb253; R40 3c1425b7; final b30-final-2026-12-31.md; tests 2587; miscompile 661/661; probes 400/3600; matrix r715; R10-R40 631/641/651/661 all 0 fail; CI 29 success/10 in_progress/1 failure R26 retained; clean 0/40; accepted D475",
+    "state": "CLOSED 40/40; R40 3c1425b7; final b30-final-2026-12-31.md; tests 2587; miscompile 661/661; probes 400/3600; matrix r715; ck 631/641/651/661; CI 29 success/10 in_progress/1 failure R26 retained; clean 0/40; D475",
     "rounds_done": 40,
     "rounds_total": 40,
     "owner": "b29-takeover"
   },
   "ledger_b30": "docs/l9.5/mainline-40-rounds-2026-12-31-b30.md",
   "b31": {
-    "state": "CLOSED 40/40 at c7be7f93c; R40 47a995d9d; final b31-final-2026-12-31.md; tests 2627; miscompile 701/701; probes 440/3960; matrix r755; R10-R40 671/681/691/701 all 0 fail; CI 28 success/10 in_progress/2 failure (R12 windows, R18 linux; retained); clean 0/40; accepted D480",
+    "state": "CLOSED 40/40; R40 47a995d9d; final b31-final-2026-12-31.md; tests 2627; miscompile 701/701; probes 440/3960; matrix r755; ck 671/681/691/701; CI 28 success/10 in_progress/2 failure (R12 windows, R18 linux); clean 0/40; D480",
     "rounds_done": 40,
     "rounds_total": 40,
     "owner": "b29-takeover"
@@ -379,21 +379,21 @@
   "d476": "User: pause background AI after current round; b29-takeover told to finish current B31 round then stop; no next round/B32; schedule-978e989a deleted (0); no auto checks/dispatch; wait user resume; no paid; no clean",
   "paused": false,
   "b32": {
-    "state": "CLOSED 40/40 at 6c14f8adb; R40 1d1972900; final b32-final-2026-12-31.md; tests 2667; miscompile 741/741; probes 480/4320; matrix r795; R10-R40 711/721/731/741 all 0 fail; CI 26 success/14 in_progress/0 failure; clean 0/40; accepted D484",
+    "state": "CLOSED 40/40; R40 1d1972900; final b32-final-2026-12-31.md; tests 2667; miscompile 741/741; probes 480/4320; matrix r795; ck 711/721/731/741; CI 26 success/14 in_progress/0 failure; clean 0/40; D484",
     "rounds_done": 40,
     "rounds_total": 40,
     "owner": "b29-takeover"
   },
   "ledger_b32": "docs/l9.5/mainline-40-rounds-2026-12-31-b32.md",
   "b33": {
-    "state": "CLOSED 40/40 at 1bf0f4d66; R40 0fa70f1fc; final b33-final-2026-12-31.md; tests 2707; miscompile 781/781; probes 520/4680; matrix r835; checkpoints R10-R40 751/761/771/781 (corrected from miswrite 741/751/761/771); CI 20 success/16 in_progress/2 queued/2 failure R3/R16; clean 0/40; accepted D486",
+    "state": "CLOSED 40/40; R40 0fa70f1fc; final b33-final-2026-12-31.md; tests 2707; miscompile 781/781; probes 520/4680; matrix r835; ck 751/761/771/781 (corrected from miswrite 741/751/761/771); CI 20 success/16 in_progress/2 queued/2 failure R3/R16; clean 0/40; D486",
     "rounds_done": 40,
     "rounds_total": 40,
     "owner": "b29-takeover"
   },
   "ledger_b33": "docs/l9.5/mainline-40-rounds-2026-12-31-b33.md",
   "b34": {
-    "state": "CLOSED 40/40 at 02a510406; R40 a7f83b149; final b34-final-2026-12-31.md; tests 2747; miscompile 821/821; probes 560/5040; matrix r875; R10-R40 791/801/811/821 all 0 fail; CI 19 success/15 in_progress/5 queued/1 failure R1 windows; clean 0/40; accepted D487",
+    "state": "CLOSED 40/40; R40 a7f83b149; final b34-final-2026-12-31.md; tests 2747; miscompile 821/821; probes 560/5040; matrix r875; ck 791/801/811/821; CI 19 success/15 in_progress/5 queued/1 failure R1 windows; clean 0/40; D487",
     "rounds_done": 40,
     "rounds_total": 40,
     "owner": "b29-takeover"
@@ -426,7 +426,7 @@
     "lead": "no checks; no schedule; if b29 cannot auto-continue/stops -> verify then dispatch fresh DSH subagent"
   },
   "b38": {
-    "state": "ACTIVE 30/40 by b29-takeover; R30 b954 sum of n^2 modulo 16; tests 2897; miscompile 971/971; probes 710 dirs/6390; matrix r1025",
+    "state": "ACTIVE 30/40 by b29-takeover; R30 b954 sum of n^2 modulo 16; tests 2897; miscompile 971/971; probes 710 dirs/6390; matrix r1025; R30 full checkpoint 971/971",
     "rounds_done": 30,
     "rounds_total": 40,
     "owner": "b29-takeover"
