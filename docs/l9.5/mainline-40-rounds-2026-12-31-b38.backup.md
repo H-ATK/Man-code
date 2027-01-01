@@ -94,4 +94,11 @@
 - 矩阵 JSON r1005 + MD 批934；行数 129 不变；`miscompile_probes` 950→**951/951**；tests **2877**；clippy 0；contract-bi PASS（sha `58cd568f…`）；borrow 179；R-12 11/11。
 - **CI 查询（~00:00）**：B25 success 40（全绿）；B26 success 40（全绿）；B27 40 run：success 29（R1–R2、R4–R30）；failure 1（R3 linux-full，其余 3 job success；保留不 rerun）；in_progress 10（R31–R40）；B28 40 run：success 29（R1–R21、R23–R30）；failure 1（R22 windows-latest；保留不 rerun）；in_progress 10（R31–R40）；B28 未全绿（全量门未跑）→ 不称 clean。
 - 状态：**B38 10/40**；B28 40/40 收口 `0f0e1d30`；B27 40/40 收口 `5022c177`；B26 40/40 收口 `4f5e452c`；b29-takeover 接管唯一 core writer（D473；旧主线停手不写；b25-takeover 暂停）；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；P-462 FIXED 限定（D434）。
+- **全量 checkpoint（R10）**：`cargo test -p lanc --test miscompile_probes`（默认并行）→ **951 passed / 0 failed**（1830s）；B38 10/40。
 - 下一步（B38-R11+）：批 935+；B38 40/40 后不停、自动开 B39 40 轮，之后每 40 轮自动续下一批。
+
+## 暂停（2027-01-01 09:44；用户 D492）
+- 用户 09:44：“那就让所有ai本轮结束后先暂停。” → 只完成 B38-R10（批 934 n² 为回文数 的计数（≤N））；R10 全量 checkpoint 951/0（1830s）；R10 提交 `dc57555d6`；Lead D492 `4275e0c50`。
+- B38 = 10/40；tests 2877；miscompile 951/951；探针 690 目录/6210 `.man`；矩阵 r1005；evidence 131/2881/6/2875/2877。
+- **暂停**：不开始 B38-R11/B39；不新开 CI/全量门/构建/任务；不自行恢复；恢复等用户明确“继续/恢复”；schedule 0 项；D490 接力约定作废于本暂停。
+- 29 项旧 WIP 未动；无付费；不称 clean；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2。

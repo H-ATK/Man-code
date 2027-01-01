@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2027-01-01T09:46:00+08:00",
+  "updated_at": "2027-01-01T09:52:00+08:00",
   "tests": 2877,
   "commit": "B38-R10（GL-11j 批 934 n² 为回文数 的计数（≤N） 4 O；miscompile 951/951；tests 2877；B38 10/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -223,7 +223,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R"
   },
-  "state": "▶ B38 10/40（R10 n² 为回文数 的计数（≤N））；tests 2877；miscompile 951/951；探针 690/6210；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/10；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "⏸ B38 10/40 暂停（用户 D492；恢复等用户）（R10 n² 为回文数 的计数（≤N））；tests 2877；miscompile 951/951；探针 690/6210；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/10；R10 全量 checkpoint 951/951；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "active": false,
     "note": "schedule-af161231 deleted 2027-01-01 08:4x per user: no periodic checks; dispatch new AI only when current writer cannot auto-continue; schedule_list 0"
@@ -266,12 +266,22 @@
   },
   "ledger_risk": "B20 ledger reconstructed from git at R40 (conditional/unverified); correction appended to B20 ledger/final; counts unaffected",
   "pause": {
-    "state": "PAUSE_REQUESTED_AFTER_CURRENT_ROUND",
+    "state": "PAUSED_AFTER_B38_R10",
+    "at": "2027-01-01T09:44:00+08:00",
     "since": "2027-01-01T09:44:00+08:00",
     "user": "让所有ai本轮结束后先暂停",
-    "owner": "b29-takeover finishing B38-R10 then stop; all others inactive/paused",
+    "owner": "b29-takeover paused after B38-R10; all AIs paused; wait user",
+    "cycle": "B38",
+    "round": 10,
+    "head": "dc57555d68eb0887bce0e6ccdcea87575518adeebd34785fd29b9f9c861a3503",
+    "tests": 2877,
+    "miscompile": 951,
+    "probe_dirs": 690,
+    "probe_mans": 6210,
+    "matrix_r": 1005,
+    "checkpoint": "R10 951 passed / 0 failed（1830s）",
     "schedule": "0 active; no checks",
-    "rules": "no R11/B39; no new CI/gate/build/task; no auto resume; wait user; D490 relay-on-cannot-continue overridden by this pause"
+    "rules": "no R11/B39; no new CI/gate/build/task; no auto resume; wait user; D490 relay rule overridden by D492"
   },
   "lean_mode": {
     "enabled": false,
@@ -379,7 +389,7 @@
   },
   "ledger_b31": "docs/l9.5/mainline-40-rounds-2026-12-31-b31.md",
   "d476": "User: pause background AI after current round; b29-takeover told to finish current B31 round then stop; no next round/B32; schedule-978e989a deleted (0); no auto checks/dispatch; wait user resume; no paid; no clean",
-  "paused": false,
+  "paused": true,
   "b32": {
     "state": "CLOSED 40/40 at 6c14f8adb; R40 1d1972900; final b32-final-2026-12-31.md; tests 2667; miscompile 741/741; probes 480/4320; matrix r795; R10-R40 711/721/731/741 all 0 fail; CI 26 success/14 in_progress/0 failure; clean 0/40; accepted D484",
     "rounds_done": 40,
@@ -428,10 +438,12 @@
     "lead": "no checks; no new AI until user says 继续/恢复"
   },
   "b38": {
-    "state": "ACTIVE 10/40 (R10 checkpoint running); pause requested after R10; R10 b934 count of n whose square is palindrome; tests 2877; miscompile 951/951; probes 690/6210; matrix r1005; B38 clean 0/10",
+    "state": "PAUSED 10/40 by b29-takeover (user D492 09:44; wait for user resume); R10 b934 count of n whose square is palindrome; tests 2877; miscompile 951/951; probes 690/6210; matrix r1005; R10 full checkpoint 951/951 (1830s)",
     "rounds_done": 10,
     "rounds_total": 40,
-    "owner": "b29-takeover"
+    "owner": "b29-takeover",
+    "paused": true,
+    "paused_at": "2027-01-01T09:44:00+08:00"
   },
   "ledger_b38": "docs/l9.5/mainline-40-rounds-2026-12-31-b38.md",
   "d492": "User 09:44: pause all AI after current round; b29-takeover to finish B38-R10 checkpoint then stop; no R11/B39; no auto resume; no schedule/checks; D490 relay-on-cannot-continue overridden; no paid; no clean"
