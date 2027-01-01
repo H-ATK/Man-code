@@ -863,6 +863,8 @@ struct ConstEvalCtx {
     fuel: u32,
     /// 常量求值里的循环迭代预算（R12：while/for/loop 每轮扣 1；上限 4096）
     loop_fuel: u32,
+    /// GL-11a：`unchecked { }` 块嵌套深度（>0 时整数 `+ - *` 按回绕常量求值；进入被调 `const fn` 时清零）。
+    unchecked: u32,
 }
 
 const CONST_FN_BUDGET: u32 = 1024;
@@ -1223,7 +1225,11 @@ fn eval_const_call(
     }
     ctx.fn_stack.push(id.0);
     ctx.frames.push(frame);
+    // `unchecked` 是词法作用域：被调 `const fn` 内按自己的块重新计（调用方 unchecked 不泄漏进被调函数）。
+    let saved_unchecked = ctx.unchecked;
+    ctx.unchecked = 0;
     let result = eval_const_fn_body(f, types, consts, fns, ctx);
+    ctx.unchecked = saved_unchecked;
     ctx.frames.pop();
     ctx.fn_stack.pop();
     let _ = expected;
@@ -1501,11 +1507,16 @@ fn eval_const_block(
                     }
                 }
             }
-            HirStmt::Unsafe { .. } | HirStmt::Unchecked { .. } => {
-                return Err((
-                    fallback,
-                    "const fn 暂不支持 unsafe/unchecked 块".to_string(),
-                ));
+            // GL-11a：`unsafe { }`（域/unsafe 检查由前端完成；常量求值按普通块求值）与
+            // `unchecked { }`（块内整数 `+ - *` 按回绕；进入被调 `const fn` 时清零）。
+            HirStmt::Unsafe { body } => {
+                return eval_const_block(body, ret_ty, fallback, types, consts, fns, ctx);
+            }
+            HirStmt::Unchecked { body } => {
+                ctx.unchecked += 1;
+                let r = eval_const_block(body, ret_ty, fallback, types, consts, fns, ctx);
+                ctx.unchecked -= 1;
+                return r;
             }
             HirStmt::LetElse { .. } => {
                 return Err((fallback, "const fn 暂不支持 let ... else".to_string()));
@@ -1553,11 +1564,16 @@ fn eval_const_stmt(
                 Ok(ConstFlow::Normal)
             }
         }
-        // `else { ... }` 在 AST 里是 `if true { ... }`；这里统一按块求值。
-        HirStmt::Unsafe { .. } | HirStmt::Unchecked { .. } => Err((
-            fallback,
-            "const fn 暂不支持 unsafe/unchecked 块".to_string(),
-        )),
+        // GL-11a：`unsafe { }`（域/unsafe 检查由前端完成；常量求值按普通块求值）与
+        // `unchecked { }`（块内整数 `+ - *` 按回绕，与运行期 unchecked 语义一致；进入被调
+        // `const fn` 时清零 → 被调函数照常检查）。`else { ... }` 在 AST 里是 `if true { ... }`。
+        HirStmt::Unsafe { body } => eval_const_block(body, ret_ty, fallback, types, consts, fns, ctx),
+        HirStmt::Unchecked { body } => {
+            ctx.unchecked += 1;
+            let r = eval_const_block(body, ret_ty, fallback, types, consts, fns, ctx);
+            ctx.unchecked -= 1;
+            r
+        }
         HirStmt::Return(expr) => {
             let v = match expr {
                 Some(e) => {
@@ -1951,7 +1967,19 @@ fn eval_const_binary(
             let (Some(a), Some(b)) = (const_int_value(&l), const_int_value(&r)) else {
                 return Err((expr.span, "常量算术/位运算的操作数不是整数常量".to_string()));
             };
-            let v = const_int_binop(op, a, b, *bits, *signed).map_err(|e| (expr.span, e))?;
+            // GL-11a：`unchecked { }` 内整数 `+ - *` 按回绕（与运行期 `unchecked` 同语义；
+            // 其余运算/块外仍走检查语义，溢出是编译错误）。
+            let v = if ctx.unchecked > 0 && matches!(op, B::Add | B::Sub | B::Mul) {
+                let mask = const_int_mask(*bits);
+                let r = match op {
+                    B::Add => a.wrapping_add(b),
+                    B::Sub => a.wrapping_sub(b),
+                    _ => a.wrapping_mul(b),
+                };
+                r & mask
+            } else {
+                const_int_binop(op, a, b, *bits, *signed).map_err(|e| (expr.span, e))?
+            };
             Ok(GlobalInit::Int(v))
         }
         TyData::Float { bits } => {
