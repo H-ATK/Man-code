@@ -476,6 +476,10 @@ fn mark_rvalue(value: &Rvalue, read: &mut [u8]) {
             mark_operand(b, read);
         }
         Rvalue::StrTrim { s, .. } => mark_operand(s, read),
+        Rvalue::StrIsCharBoundary { s, index, .. } => {
+            mark_operand(s, read);
+            mark_operand(index, read);
+        }
         Rvalue::StrReplace { s, from, to, .. } => {
             mark_operand(s, read);
             mark_operand(from, read);
@@ -744,6 +748,7 @@ fn is_pure(value: &Rvalue) -> bool {
         | Rvalue::StrFind { a, b, .. }
         | Rvalue::StrRfind { a, b, .. } => operand_is_pure(a) && operand_is_pure(b),
         Rvalue::StrTrim { s, .. } => operand_is_pure(s),
+        Rvalue::StrIsCharBoundary { s, index, .. } => operand_is_pure(s) && operand_is_pure(index),
         Rvalue::StrReplace { s, from, to, .. } => {
             operand_is_pure(s) && operand_is_pure(from) && operand_is_pure(to)
         }

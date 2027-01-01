@@ -162,7 +162,7 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 ```
 `print`/`kprint` 是**平台门面**（13 章 §13.3.7-d、D60），不是 `std::io` 的替代：`print` 不建中间 `String`、失败 abort/panic；`stdout`/`stderr` 是显式句柄，写失败返回 `Err`；内部缓冲/锁必须文档化（C-24-3）；内核无 `stdout`（只有 `kprint`/UART sink）。
 
-**R-24.3-f（必须）基本 Unicode 文本（`core` 层，无能力要求）。** `str::chars/bytes/char_indices`（迭代 `char`/`u8`/`(byte_index,char)`）、`str::is_char_boundary`、`str::get(r) -> Option<&str>`、`String::push_char(c) -> Result<(), AllocError>`、`String::from_utf8(bytes) -> Result<String, Utf8Error>`；迭代器**借用不分配**；`str` 下标只按字节范围且必须走边界检查；非法 UTF-8 只能经 `from_utf8` 显式校验；`char` 是 Unicode 标量（4 字节），与 `u8`/`u32` 不混用（13 章 C-9）。
+**R-24.3-f（必须）基本 Unicode 文本（`core` 层，无能力要求）。** `str::chars/bytes/char_indices`（迭代 `char`/`u8`/`(byte_index,char)`）、`str::is_char_boundary`、`str::get(r) -> Option<&str>`、`String::push_char(c) -> Result<(), AllocError>`、`String::from_utf8(bytes) -> Result<String, Utf8Error>`；迭代器**借用不分配**；`str` 下标只按字节范围且必须走边界检查；非法 UTF-8 只能经 `from_utf8` 显式校验；`char` 是 Unicode 标量（4 字节），与 `u8`/`u32` 不混用（13 章 C-9）。**2027-01-02 现状**：`str_is_char_boundary(s, i) -> bool` 已落地（v1 内建名；不分配；越界 false；支持 `&String` 隐式转与 `&mut str` 只读重借）；`str::chars/bytes/char_indices`、`str::get`、`String::from_utf8` 等仍未做。
 
 ### 4.4 freestanding 契约
 

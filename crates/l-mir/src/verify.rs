@@ -535,6 +535,7 @@ fn call_once_forbidden_usage(mir: &Mir) -> Vec<Option<String>> {
                         | Rvalue::StrFind { .. }
                         | Rvalue::StrRfind { .. }
                         | Rvalue::StrTrim { .. }
+                        | Rvalue::StrIsCharBoundary { .. }
                         | Rvalue::StrReverse { .. }
                         | Rvalue::StringEq { .. }
                         | Rvalue::StringEqStr { .. }
@@ -2332,6 +2333,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         | Rvalue::StrFind { ret, .. }
         | Rvalue::StrRfind { ret, .. }
         | Rvalue::StrTrim { ret, .. }
+        | Rvalue::StrIsCharBoundary { ret, .. }
         | Rvalue::StrReplace { ret, .. }
         | Rvalue::StrReverse { ret, .. } => Some(*ret),
         Rvalue::StringEq { ret, .. } => Some(*ret),
@@ -2626,6 +2628,10 @@ fn collect_used_locals(rv: &Rvalue, out: &mut Vec<l_hir::LocalId>) {
             collect_operand(b, out);
         }
         Rvalue::StrTrim { s, .. } => collect_operand(s, out),
+        Rvalue::StrIsCharBoundary { s, index, .. } => {
+            collect_operand(s, out);
+            collect_operand(index, out);
+        }
         Rvalue::StrReplace { s, from, to, .. } => {
             collect_operand(s, out);
             collect_operand(from, out);

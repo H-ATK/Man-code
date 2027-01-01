@@ -759,6 +759,11 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_operand(b, f, types)
         ),
         Rvalue::StrTrim { s, .. } => format!("str_trim({})", print_operand(s, f, types)),
+        Rvalue::StrIsCharBoundary { s, index, .. } => format!(
+            "str_is_char_boundary({}, {})",
+            print_operand(s, f, types),
+            print_operand(index, f, types)
+        ),
         Rvalue::StrReverse { s, .. } => {
             format!("string_reverse({})", print_operand(s, f, types))
         }

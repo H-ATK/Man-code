@@ -758,6 +758,12 @@ pub enum Rvalue {
         op: StrPredOp,
         ret: TyId,
     },
+    /// 2027-01-02 GL-11c/GL-08：`str_is_char_boundary(s, i) -> bool`（UTF-8 字节边界；越界 false）。
+    StrIsCharBoundary {
+        s: Operand,
+        index: Operand,
+        ret: TyId,
+    },
     /// 第 255 轮：`str_find(a, b) -> i64`（首个匹配的字节下标；未找到 -1；空 b 为 0）。
     StrFind {
         a: Operand,

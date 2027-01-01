@@ -10625,6 +10625,57 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             ));
             (t, "{ i8*, i64 }".to_string())
         }
+        // 2027-01-02 GL-11c/GL-08：`str_is_char_boundary(s, i) -> bool`——i==len 或第 i 字节
+        // 非 UTF-8 续字节（0b10xxxxxx）；i>len 为 false；不分配。
+        Rvalue::StrIsCharBoundary { s, index, .. } => {
+            let (sv, _) = emit_operand(ctx, s);
+            let d = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {d} = extractvalue {{ i8*, i64 }} {sv}, 0\n"));
+            let l = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {l} = extractvalue {{ i8*, i64 }} {sv}, 1\n"));
+            let (iv, _) = emit_operand(ctx, index);
+            let idx64 = if types.target().pointer_bits == 32 {
+                let z = ctx.tmp();
+                ctx.out.push_str(&format!("  {z} = zext i32 {iv} to i64\n"));
+                z
+            } else {
+                iv
+            };
+            let oob = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {oob} = icmp ugt i64 {idx64}, {l}\n"));
+            let atlen = ctx.tmp();
+            let check = ctx.tmp();
+            let t_lbl = ctx.tmp();
+            let f_lbl = ctx.tmp();
+            let done = ctx.tmp();
+            let an = atlen.trim_start_matches('%').to_string();
+            let cn = check.trim_start_matches('%').to_string();
+            let tn = t_lbl.trim_start_matches('%').to_string();
+            let fnb = f_lbl.trim_start_matches('%').to_string();
+            let dn = done.trim_start_matches('%').to_string();
+            ctx.out.push_str(&format!(
+                "  br i1 {oob}, label %{fnb}, label %{an}\n{an}:\n"
+            ));
+            let atend = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {atend} = icmp eq i64 {idx64}, {l}\n  br i1 {atend}, label %{tn}, label %{cn}\n{cn}:\n"
+            ));
+            let p = ctx.tmp();
+            let b = ctx.tmp();
+            let m = ctx.tmp();
+            let cont = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {p} = getelementptr i8, ptr {d}, i64 {idx64}\n  {b} = load i8, ptr {p}\n  {m} = and i8 {b}, -64\n  {cont} = icmp eq i8 {m}, -128\n  br i1 {cont}, label %{fnb}, label %{tn}\n{tn}:\n  br label %{dn}\n{fnb}:\n  br label %{dn}\n{dn}:\n"
+            ));
+            let res = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {res} = phi i1 [ true, %{tn} ], [ false, %{fnb} ]\n"
+            ));
+            (res, "i1".to_string())
+        }
         // B5-R22：`string_reverse(s) -> String`（按 UTF-8 码位反转；不修改 s；分配新 String）。
         Rvalue::StrReverse { s, .. } => {
             let (sv, _) = emit_operand(ctx, s);

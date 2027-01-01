@@ -10542,6 +10542,13 @@ impl<'a> FnBuilder<'a> {
                             s: lowered.first()?.clone(),
                             ret: ty,
                         }),
+                        l_hir::StringBuiltin::StrIsCharBoundary => {
+                            Some(Rvalue::StrIsCharBoundary {
+                                s: lowered.first()?.clone(),
+                                index: lowered.get(1)?.clone(),
+                                ret: ty,
+                            })
+                        }
                         l_hir::StringBuiltin::Replace => Some(Rvalue::StrReplace {
                             s: lowered.first()?.clone(),
                             from: lowered.get(1)?.clone(),

@@ -5899,6 +5899,42 @@ impl Checker<'_> {
                                 }
                                 Some(str_ref)
                             }
+                            // 2027-01-02 GL-11c/GL-08：`str_is_char_boundary(s, i) -> bool`——
+                            // i 为字节下标：i==len 或第 i 字节不是 UTF-8 续字节；i>len 为 false。
+                            StringBuiltin::StrIsCharBoundary => {
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`str_is_char_boundary` 需要 2 个参数：`str_is_char_boundary(s, i)`",
+                                    ));
+                                    return Some(bool_ty);
+                                }
+                                let span0 = args[0].span;
+                                let a = self.infer(&mut args[0], Some(str_ref));
+                                if a.is_some() {
+                                    self.coerce_ref_string_to_str(&mut args[0], str_ref);
+                                    if let Some(t) = args[0].ty {
+                                        if !self.is_str_ref_like(t) {
+                                            self.mismatch(
+                                                t,
+                                                str_ref,
+                                                span0,
+                                                "str_is_char_boundary 的字符串参数",
+                                            );
+                                        }
+                                    }
+                                }
+                                if let Some(t) = self.infer(&mut args[1], Some(usize_ty)) {
+                                    self.expect(
+                                        t,
+                                        usize_ty,
+                                        args[1].span,
+                                        "str_is_char_boundary 的字节下标",
+                                    );
+                                }
+                                Some(bool_ty)
+                            }
                             // B5-R19（GL-11c）：`string_replace(s, from, to) -> String`——按字节全量替换（空 from → 拷贝）。
                             StringBuiltin::Replace => {
                                 if args.len() != 3 {
