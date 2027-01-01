@@ -1,10 +1,10 @@
 {
-  "updated_at": "2027-01-01T13:11:10+08:00",
-  "stage": "D508 current（2027-01-01）：B38 40/40（cb40af99d）；b29-takeover 继续 B39 R1–R40；Gate-L NOT_PASSED；1.0 未完成；不发布/无付费/不称 clean；文档已 token 瘦身。",
+  "updated_at": "2027-01-01T13:48:01+08:00",
+  "stage": "D513 current（2027-01-01）：B39 停于 R10/40（R11–R40 不跑、B40 不开，用户批准受限切换）；主线=Gate-L 清单收口（首项 GL-04b 用户泛型）；Gate-L NOT_PASSED；1.0 未完成；不发布/无付费/不称 clean。",
   "tests": 2917,
-  "commit": "B39-R10（GL-11j 批 974 Σ τ(τ(n))（n≤N） 4 O；miscompile 991/991；tests 2917；B39 10/40；见 git log）",
+  "commit": "b29 最后 HEAD 47cbfcc77（B39-R10 checkpoint 回填）；D513 切换文档见 git log",
   "miscompile_probes": 991,
-  "state": "▶ B39 10/40（R10 Σ τ(τ(n))（n≤N））；tests 2917；miscompile 991/991；探针 730/6570；clean 0/10；R10 全量 checkpoint 991/991；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ D513 Gate-L 收口（B39 停于 R10/40；R11–R40 不跑）；首项 GL-04b 用户泛型；tests 2917；miscompile 991/991；探针 730/6570；R10 checkpoint 991/991（2010.83s）；clean 0/10；IR-83 OPEN；不称 clean",
   "evidence_counts": "B39-R10 aligned; totals 131/2921/6/2915/2917 (131 bins); snapshot docs/l9.5/evidence-counts.json",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
@@ -22,7 +22,7 @@
   "open_ir": "IR-83 [P0] OPEN（v56；不关闭/不新开 IR/P0 族；P0 4：IR-01/02/03/83）；详见 19/IR 报告",
   "gate_l": {
     "status": "NOT_PASSED",
-    "next": "P0 GAP-03/07/25 + GL-04c/04d + GL-11；GL-09/10/11d、GL-05/06/07、GL-01/CI/Linux、COMMON-01；详见 Gate 清单/19"
+    "next": "D513 Gate-L 收口：GL-04b → GL-04e → GL-04f → GL-08 → GL-11f/h/k → GL-09/10 → GL-05/06 → COMMON-01；其余未收口项按依赖穿插；详见 docs/l9.5/gate-l-closure-mainline-plan-2027-01-01.md 与 19 D513"
   },
   "gl05_06_07": {
     "status": "1/3 CLOSED (GL-07 only); GL-05/06 open 0/2",
@@ -58,7 +58,7 @@
   },
   "ledger_b38": "docs/l9.5/mainline-40-rounds-2026-12-31-b38.md",
   "takeover": {
-    "progress": "B39 10/40 at 2026-12-31"
+    "progress": "B39 10/40 stopped by D513 (2027-01-01); mainline = Gate-L closure; first item GL-04b user generics"
   },
   "schedule": {
     "active": false,
@@ -66,9 +66,9 @@
   },
   "takeover_b29": {
     "owner": "b29-takeover",
-    "scope": "B29→B40 auto-next; sole core writer; no paid; no clean; no WIP reset"
+    "scope": "D513 Gate-L closure slices; sole core writer; no paid; no clean; no WIP reset"
   },
-  "pending_user": "D398 glibc 边界；外部人工审计；COMMON-01 外部用户；Pure 非商用许可正式文本（Pure 恢复前）；二进制/alpha 发布需用户明确批准；D501 生态细化",
+  "pending_user": "D398 glibc 边界；外部人工审计；COMMON-01 外部用户；Pure 非商用许可正式文本（Pure 恢复前）；二进制/alpha 发布需用户明确批准；D501 生态细化；并行 docs/verify/independent 线 token 成本（Lead 报备后启动）",
   "repo_visibility": {
     "public": [
       "Man-code",
@@ -121,10 +121,14 @@
   },
   "cost_approval_rule": "任何可能计费动作先报用户并获明确同意（D367）；当前无付费",
   "b39": {
-    "state": "ACTIVE 10/40 by b29-takeover; R10 b974 sum of tau(tau(n)); tests 2917; miscompile 991/991; probes 730 dirs/6570; matrix r1045; R10 full checkpoint 991/991",
+    "state": "STOPPED_BY_D513 10/40 by b29-takeover; R1-R10; R10 b974 sum of tau(tau(n)); tests 2917; miscompile 991/991; probes 730 dirs/6570; matrix r1045; R10 full checkpoint 991/991 (2010.83s); R11-R40 not run; B40 not opened",
     "rounds_done": 10,
     "rounds_total": 40,
-    "owner": "b29-takeover"
+    "owner": "b29-takeover",
+    "stopped": "2027-01-01T13:46:43+08:00 (b29 confirmed stop; last commit 47cbfcc77)",
+    "stop_reason": "D513 用户批准受限切换（不是失败；B39 不按 40/40 收口）",
+    "last_commit": "47cbfcc77",
+    "checkpoint": "991 passed / 0 failed / 2010.83s"
   },
   "ledger_b39": "docs/l9.5/mainline-40-rounds-2026-12-31-b39.md",
   "d509": "User follow-up: prevent future bloat automatically (not periodic cleanup). Policy docs/l9.5/doc-growth-policy.md; scripts/trim_docs.py (rolling windows 17/Gate 20 bullets, 21 10 sections, KP 10 P blocks -> docs/l9.5/archive/round-logs/); scripts/doc_budget.py hard caps/invariants before commit; b29 tools hook; no new schedule/paid; archive preserves evidence.",
@@ -137,5 +141,18 @@
     "caps": "AGENTS 14336; HANDOFF 8192; manifest 30720; KP 40000; 21 20000; 17/Gate 250000",
     "status": "ACTIVE: b29 hooked round_docs/commit/close/patch; tested at B39-R2 3ad68afc0 (trim+budget exit=0; windows 17/Gate 3, 21 7, KP 7; rollover expected R6/R19)",
     "last_verified": "2027-01-01 12:57"
+  },
+  "d513": {
+    "date": "2027-01-01",
+    "user_approval": "user selected 'R10 后立即切换（推荐）' around 13:35",
+    "mainline": "Gate-L 清单收口（不再自动刷 40 轮 Σ 探针批次）",
+    "first_task": "GL-04b 用户泛型（S0 规范/切片计划 → S1 第一刀）",
+    "order": "GL-04b → GL-04e → GL-04f → GL-08 → GL-11f/h/k → GL-09/10 → GL-05/06 → COMMON-01；其余未收口项按依赖穿插",
+    "plan": "docs/l9.5/gate-l-closure-mainline-plan-2027-01-01.md",
+    "decision": "19 D513",
+    "quality_guardrails": "D91 仍生效：P0/安全/ABI/借用/codegen 切片全量 scripts\\check.cmd + 完整 conformance；非 P0 功能本地全量门每 2 轮或里程碑；CI 每 push 全量；全量门已含 miscompile_probes，不再额外每 10 轮 checkpoint；保留 tests 2917/miscompile 991/探针 730 目录/6570 man；P0 不 waiver；独立复核/verify/L2 不可省；未跑全量门不称 clean",
+    "lock": "stale ai-write.lock (mtime 2026-12-28 12:19, 1B) reclaimed by Lead after confirming no cargo/lanc/qemu/rustc/check processes; D407 precedent",
+    "b29_status": "stopped after B39-R10 checkpoint; waiting for GL-04b task",
+    "checks": "R10 checkpoint 991 passed / 0 failed / 2010.83s; B39 clean 0/10; Gate-L NOT_PASSED; IR-83 OPEN"
   }
 }

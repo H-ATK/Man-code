@@ -3,14 +3,16 @@
 >
 > **🧭 用户 10:42–10:58（D495–D498）**：①语言清单全量（1.0=Gate-L+全部语言清单项）；顺序 **语言→编辑器→驱动库**（四驱动库 post-Gate-E；D503：Pure 最后且暂搁置）；Gate-L NOT_PASSED 仍不可开实现。②编辑器**各路径页面独立重写**（非统一界面，仅真可复用组件复用）；模式外功能不存在；**函数定位条每页必备**；首期 EMB/DRV/LIB+项目中心（ISO/APP 设计保留、首期不展示入口）。③全设计文档审阅完成（D498）；④UI/驱动仓只做文档级修订（HOLD 对实现仍有效）；无付费/不称 clean。
 >
-> **▶ 接管（B39 R10；D473）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B39 10/40；tests 2917；miscompile 991/991；探针 730/6570；不称 clean。**
+> **▶ 接管（B39 R10；D473/D513）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B39 已停于 R10/40 待新任务（R11–R40 不跑）；当前主线 Gate-L 收口（首项 GL-04b）；tests 2917；miscompile 991/991；探针 730/6570；不称 clean。**
 >
-> **▶ B39 检查点：R10 991/991（2010.83s） 全量 `miscompile_probes` 全过；B39 10/40；不称 clean。**
+> **▶ B39 检查点：R10 991/991（2010.83s）全量 `miscompile_probes` 全过；HEAD 47cbfcc77；B39 clean 0/10；不称 clean。**
 >
 > **▶ B38 40/40 收口（2026-12-31）：R1–R40 完成（b29-takeover，D473）；tests 2907；miscompile 981/981；探针 720/6480；矩阵 r1035；B38 clean 0/40；checkpoint 951/961/971/981 全过；B39 待 Lead 通知（不自动开）。**
 >
 
-# AGENTS.md — 开工须知（AI 规则唯一入口；2027-01-01 D508 精简版）
+# AGENTS.md — 开工须知（AI 规则唯一入口；2027-01-01 D513 精简版）
+
+> **▶ D513（2027-01-01 13:46 用户批准受限切换）：B39 停于 R10/40（R11–R40 不跑、B40 不开）；主线改为 Gate-L 清单收口（首项 GL-04b 用户泛型）；保留 tests 2917/miscompile 991/探针 730 目录/6570 man；D91 质量红线/全量门/独立复核不降；计划 `docs/l9.5/gate-l-closure-mainline-plan-2027-01-01.md`；详见 19 D513。**
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。D505：除 Pure 外全部 MITNC；Pure 非商用计划见 §1。
 >
@@ -35,18 +37,18 @@
 
 ## 2. 角色与写入规则
 - **Lead**：计划/评审/验收/文档/状态；**不写 Man 代码**；只写 Lead 文件（19/AGENTS/HANDOFF/manifest/Gate/BOMB/README/规划清单/archive）；不代签、不发布。
-- **主线 AI**：唯一 core writer（l-borrow 热区）；新 P0 候选先报 Lead（IR-83 同族残留/FP 例外：可写 IR-83/台账并带入下一轮，不自行关闭 IR）；连续制：不因 40 轮/批次结束停。
+- **主线 AI**：唯一 core writer（l-borrow 热区）；新 P0 候选先报 Lead（IR-83 同族残留/FP 例外：可写 IR-83/台账并带入下一轮，不自行关闭 IR）；**D513：按 GL 项/切片推进（不再自动续 40 轮探针批次），每切片报 Lead**；连续制：不因 40 轮/批次结束停。
 - **docs-delivery / verify-release / independent-review / repair**：只写各自范围；不代签、不关 IR/Gate；独立复核/verify 不可省。
 - **锁**：共享文件/提交/全量门前抢 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock`；门中只读、不跑 cargo/check.cmd、不抢全量门；只清自己进程，禁止全局按名杀。
 - **提交**：只 add 自己文件；禁止 `git add -A`/`git add .`；不 force/reset/clean；只推 main；不改 remote；失败停报；docs-only 可 `[skip ci]`，code/fix 绝不 skip；每轮单次推送。
 - Agent 报告 **≤12 行**（commit/门/CI/计数/风险/更正/待办/路径），长内容只放文件。
 
 ## 3. 门/流程 + 加速规则
-- **每轮保留**：全量门 `scripts\check.cmd`、CI、回填、回归/R-12/borrow、独立复核/verify、L2；**P0 不 waiver**。
+- **门/质量红线（D91/D513）**：**P0/安全/ABI/借用/codegen 改动必须全量 `scripts\check.cmd` + 完整 conformance**；非 P0 功能本地全量门每 2 轮或里程碑；CI 每次 push 全量；全量门已含 `miscompile_probes`，不再额外每 10 轮跑独立 checkpoint；P0 不 waiver；独立复核/verify/L2 不可省；未跑全量门不称 clean。
 - **加速（D293）**：门前定向预检；门/CI 并行；复核/verify 批次化；IR-83 同族授权；门/CI 期间 docs/verify/independent 只读/探针。
 - **节奏**：D 每 2–3 轮/批次（≤10 行）；AGENTS/HANDOFF 每 5 轮/里程碑或重大事件；manifest 只当前字段；docs 每 5–10 轮；大段历史进 archive/19，不堆入口。
 - **成本（D363/D365/D367）**：公开仓标准 runner 免费；当前 $0/无付费；任何可能计费动作先报用户并获明确同意；code/fix 不 skip；不把估计当发票。
-- **连续制/自停**：每轮单提交+push；不称 clean；不关 GL/Gate/IR-83；不新开 IR/P0；不预判。
+- **连续制/自停**：每切片/轮单提交+push；不称 clean；不关 GL/Gate/IR-83；不新开 IR/P0；不预判。
 
 ## 4. 四条要求
 1. **性能=可预测**：无 GC/异常/RTTI/隐藏分配；与 C/Rust 同量级；真实负载证据。
