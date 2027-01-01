@@ -191,38 +191,54 @@ enum ConstArgValue {
     Bool(bool),
     /// 2027-01-01 GL-11a：字符常量（`'A'`；顶层 const 实参仍须 `as usize`，比较/`as` 可用）。
     Char(char),
+    /// 2027-01-01 GL-11a：浮点常量（`v` 已按 `bits` 规整；比较/算术/`as` 可用；顶层仍须 `as usize`）。
+    Float {
+        v: f64,
+        bits: u16,
+    },
 }
 
 impl ConstArgValue {
     fn as_int(self) -> Option<u64> {
         match self {
             Self::Int(v) => Some(v),
-            Self::Bool(_) | Self::Char(_) => None,
+            Self::Bool(_) | Self::Char(_) | Self::Float { .. } => None,
         }
     }
 }
 
-/// 2027-01-01 OQ-U-06：const 泛型表达式 `as` 的目标无符号整数掩码（usize/u64 → 全 1）。
-fn const_arg_cast_mask(ty: &Type) -> Option<u64> {
-    let bits = match ty {
-        Type::Scalar(ast::ScalarTy::U8) => 8u32,
-        Type::Scalar(ast::ScalarTy::U16) => 16,
-        Type::Scalar(ast::ScalarTy::U32) => 32,
-        Type::Scalar(ast::ScalarTy::U64) | Type::Scalar(ast::ScalarTy::Usize) => 64,
+/// 2027-01-01 OQ-U-06：const 泛型表达式 `as` 的目标无符号整数位宽（u8/u16/u32/u64/usize）。
+fn const_arg_uint_bits(ty: &Type) -> Option<u16> {
+    match ty {
+        Type::Scalar(ast::ScalarTy::U8) => Some(8),
+        Type::Scalar(ast::ScalarTy::U16) => Some(16),
+        Type::Scalar(ast::ScalarTy::U32) => Some(32),
+        Type::Scalar(ast::ScalarTy::U64) | Type::Scalar(ast::ScalarTy::Usize) => Some(64),
         Type::Named(n) => match n.as_str() {
-            "u8" => 8,
-            "u16" => 16,
-            "u32" => 32,
-            "u64" | "usize" => 64,
-            _ => return None,
+            "u8" => Some(8),
+            "u16" => Some(16),
+            "u32" => Some(32),
+            "u64" | "usize" => Some(64),
+            _ => None,
         },
-        _ => return None,
-    };
-    Some(if bits >= 64 {
-        u64::MAX
-    } else {
-        (1u64 << bits) - 1
-    })
+        _ => None,
+    }
+}
+
+/// 2027-01-01 GL-11a：const 泛型表达式 `as` 的浮点目标位宽（f32→32、f64→64）。
+fn const_arg_float_target(ty: &Type) -> Option<u16> {
+    match ty {
+        Type::Scalar(ast::ScalarTy::F32) => Some(32),
+        Type::Scalar(ast::ScalarTy::F64) => Some(64),
+        Type::Named(n) if n == "f32" => Some(32),
+        Type::Named(n) if n == "f64" => Some(64),
+        _ => None,
+    }
+}
+
+/// GL-11a：顶层 const 声明类型 → 浮点位宽提示（声明为 `f32` 的 const 的无后缀浮点字面量按 f32 求值）。
+fn const_float_decl_bits(ty: &Type) -> Option<u16> {
+    const_arg_float_target(ty)
 }
 
 fn const_int_literal(e: &Expr) -> Option<u64> {
@@ -296,6 +312,8 @@ struct Mono<'a> {
     cur_consts: HashMap<String, u64>,
     /// 顶层 `const NAME: usize = ...` 的值表达式（const 实参求值用）。
     const_defs: HashMap<String, &'a Expr>,
+    /// 顶层 `const` 的声明类型（2027-01-01 GL-11a：浮点 const 求值按声明宽度提示，如 `const F: f32 = 0.1`）。
+    const_types: HashMap<String, &'a ast::Type>,
 }
 
 impl<'a> Mono<'a> {
@@ -312,10 +330,12 @@ impl<'a> Mono<'a> {
         let mut all_structs = HashMap::new();
         let mut all_enums = HashMap::new();
         let mut const_defs: HashMap<String, &'a Expr> = HashMap::new();
+        let mut const_types: HashMap<String, &'a ast::Type> = HashMap::new();
         for item in &program.items {
             match item {
                 Item::Const(c) if c.name != "_" => {
                     const_defs.insert(c.name.clone(), &c.value);
+                    const_types.insert(c.name.clone(), &c.ty);
                 }
                 Item::Fn(f) if !f.type_params.is_empty() => {
                     generics.insert(f.name.clone(), f);
@@ -365,6 +385,7 @@ impl<'a> Mono<'a> {
             total_bytes: 0,
             cur_consts: HashMap::new(),
             const_defs,
+            const_types,
         }
     }
 
@@ -396,13 +417,24 @@ impl<'a> Mono<'a> {
     }
 
     /// OQ-U-06（2027-01-01）：常量表达式求值（`+ - * / % & | ^ << >>`、比较 `== != < <= > >=`、`&&`/`||` 短路、`!`、
-    /// `as` 无符号整数转换、括号、整数/bool、const 名/当前 `N`、顶层 `const` 元组/结构体聚合字段 `T.1`/`S.x`/嵌套/别名）。
-    /// 返回整数或布尔中间值；顶层 const 实参须为整数。
+    /// `as` 无符号整数/浮点转换、括号、整数/bool/字符/浮点、const 名/当前 `N`、顶层 `const` 元组/结构体聚合字段 `T.1`/`S.x`/嵌套/别名）。
+    /// 返回整数/布尔/字符/浮点中间值；顶层 const 实参须为整数（浮点/字符等须 `as usize`）。
     fn eval_const_expr(
         &self,
         e: &Expr,
         bound: &HashMap<String, u64>,
         depth: u8,
+    ) -> Result<ConstArgValue, String> {
+        self.eval_const_expr_hint(e, bound, depth, None)
+    }
+
+    /// 带浮点位宽提示的求值实现（2027-01-01 GL-11a：声明为 f32 的 const/默认值里的无后缀浮点字面量按 f32 求值）。
+    fn eval_const_expr_hint(
+        &self,
+        e: &Expr,
+        bound: &HashMap<String, u64>,
+        depth: u8,
+        hint: Option<u16>,
     ) -> Result<ConstArgValue, String> {
         if depth > 32 {
             return Err("常量表达式嵌套过深/存在循环引用".to_string());
@@ -412,18 +444,31 @@ impl<'a> Mono<'a> {
             Expr::Bool(b, _) => Ok(ConstArgValue::Bool(*b)),
             // 2027-01-01 GL-11a：字符常量（比较/`as usize` 可用；顶层交给 const_arg_value 报需要 usize）。
             Expr::Char(c, _) => Ok(ConstArgValue::Char(*c)),
-            Expr::Paren(inner) => self.eval_const_expr(inner, bound, depth),
+            // 2027-01-01 GL-11a：浮点字面量（后缀优先；无后缀取外层位宽提示，否则 f64）。
+            Expr::Float { value, suffix, .. } => {
+                let bits = match suffix.as_deref() {
+                    Some("f32") => 32u16,
+                    Some("f64") => 64,
+                    None => hint.unwrap_or(64),
+                    Some(s) => return Err(format!("未知浮点后缀 `{s}`")),
+                };
+                Ok(ConstArgValue::Float {
+                    v: l_types::const_eval::float_round(*value, bits),
+                    bits,
+                })
+            }
+            Expr::Paren(inner) => self.eval_const_expr_hint(inner, bound, depth, hint),
             // GL-11a（2027-01-01）：const 泛型实参里的聚合字段 `T.1`/`S.x`/嵌套 `T.0.1`/别名链。
             // 取字段初值后继续按常量表达式求值（结果仍须 integer/bool；顶层须 usize）。
             Expr::Field { base, name, .. } => {
                 let elem = self.const_field_expr(base, name, bound, depth)?;
-                self.eval_const_expr(&elem, bound, depth + 1)
+                self.eval_const_expr_hint(&elem, bound, depth + 1, hint)
             }
             // GL-11a（2027-01-01）：const 泛型实参里的数组下标 `A[1]`/`A[I]`/嵌套 `NEST[1][0]`/字段后标。
             // 取元素初值后继续按常量表达式求值（结果仍须 integer/bool；顶层须 usize）。
             Expr::Index { base, index, .. } => {
                 let elem = self.const_index_expr(base, index, bound, depth)?;
-                self.eval_const_expr(&elem, bound, depth + 1)
+                self.eval_const_expr_hint(&elem, bound, depth + 1, hint)
             }
             Expr::Path(n, _) => {
                 if let Some(v) = bound.get(n) {
@@ -433,7 +478,12 @@ impl<'a> Mono<'a> {
                     return Ok(ConstArgValue::Int(*v));
                 }
                 if let Some(def) = self.const_defs.get(n) {
-                    return self.eval_const_expr(def, bound, depth + 1);
+                    // 2027-01-01 GL-11a：按顶层 const 声明类型提示浮点位宽（`const F: f32 = 0.1` → f32）。
+                    let h = self
+                        .const_types
+                        .get(n)
+                        .and_then(|ty| const_float_decl_bits(ty));
+                    return self.eval_const_expr_hint(def, bound, depth + 1, h);
                 }
                 Err(format!("`{n}` 不是 const 参数或顶层 `const` 名"))
             }
@@ -442,7 +492,7 @@ impl<'a> Mono<'a> {
                 expr,
                 ..
             } => {
-                let v = self.eval_const_expr(expr, bound, depth)?;
+                let v = self.eval_const_expr_hint(expr, bound, depth, None)?;
                 match v {
                     ConstArgValue::Bool(b) => Ok(ConstArgValue::Bool(!b)),
                     ConstArgValue::Int(_) => Err(
@@ -451,6 +501,9 @@ impl<'a> Mono<'a> {
                     ConstArgValue::Char(_) => Err(
                         "const 表达式 `!` 只能作用于布尔操作数（得到字符）".to_string(),
                     ),
+                    ConstArgValue::Float { .. } => Err(
+                        "const 表达式 `!` 只能作用于布尔操作数（得到浮点数）".to_string(),
+                    ),
                 }
             }
             Expr::Unary {
@@ -458,7 +511,7 @@ impl<'a> Mono<'a> {
                 expr,
                 ..
             } => {
-                let v0 = self.eval_const_expr(expr, bound, depth)?;
+                let v0 = self.eval_const_expr_hint(expr, bound, depth, hint)?;
                 let v = match v0 {
                     ConstArgValue::Int(v) => v,
                     ConstArgValue::Bool(_) => {
@@ -467,6 +520,12 @@ impl<'a> Mono<'a> {
                     ConstArgValue::Char(_) => {
                         return Err("const 表达式 `-` 需要整数操作数（得到字符）".to_string())
                     }
+                    ConstArgValue::Float { v, bits } => {
+                        return Ok(ConstArgValue::Float {
+                            v: -l_types::const_eval::float_round(v, bits),
+                            bits,
+                        })
+                    }
                 };
                 if v == 0 {
                     Ok(ConstArgValue::Int(0))
@@ -474,22 +533,57 @@ impl<'a> Mono<'a> {
                     Err(format!("const 表达式得到负数 `-{v}`（需要 usize 常量）"))
                 }
             }
-            // 2027-01-01 OQ-U-06：`as` 无符号整数转换（截断；usize/u64 恒等；bool → 0/1）。
+            // 2027-01-01 GL-11a：`as` 支持无符号整数（截断；usize/u64 恒等；bool/char/浮点→整数）
+            // 与浮点目标（整数→浮点 f32 一次舍入、浮点↔浮点按宽度规整）；NaN/无穷/越界报错（同 l-mir R2）。
             Expr::Cast { expr, ty, .. } => {
                 let v = self.eval_const_expr(expr, bound, depth)?;
-                let mask = const_arg_cast_mask(ty).ok_or_else(|| {
-                    "const 泛型表达式的 `as` 只支持无符号整数类型（u8/u16/u32/u64/usize）".to_string()
-                })?;
+                if let Some(to_bits) = const_arg_float_target(ty) {
+                    return match v {
+                        ConstArgValue::Int(x) => Ok(ConstArgValue::Float {
+                            v: l_types::const_eval::int_to_float(x, 64, false, to_bits),
+                            bits: to_bits,
+                        }),
+                        ConstArgValue::Float { v: x, bits: from } => {
+                            let x = l_types::const_eval::float_round(x, from);
+                            Ok(ConstArgValue::Float {
+                                v: l_types::const_eval::float_round(x, to_bits),
+                                bits: to_bits,
+                            })
+                        }
+                        ConstArgValue::Bool(_) => Err(
+                            "const 泛型表达式的 `as` 不支持 bool→浮点（先转整数再转浮点）".to_string(),
+                        ),
+                        ConstArgValue::Char(_) => Err(
+                            "const 泛型表达式的 `as` 不支持 字符→浮点（先转整数再转浮点）".to_string(),
+                        ),
+                    };
+                }
+                let Some(to_bits) = const_arg_uint_bits(ty) else {
+                    return Err(
+                        "const 泛型表达式的 `as` 只支持无符号整数类型（u8/u16/u32/u64/usize）或浮点类型（f32/f64）"
+                            .to_string(),
+                    );
+                };
+                let mask = if to_bits >= 64 {
+                    u64::MAX
+                } else {
+                    (1u64 << to_bits) - 1
+                };
                 Ok(ConstArgValue::Int(match v {
                     ConstArgValue::Int(x) => x & mask,
                     ConstArgValue::Bool(b) => (b as u64) & mask,
                     ConstArgValue::Char(c) => (c as u32 as u64) & mask,
+                    ConstArgValue::Float { v: x, bits } => l_types::const_eval::float_to_int(
+                        l_types::const_eval::float_round(x, bits),
+                        to_bits,
+                        false,
+                    )?,
                 }))
             }
             Expr::Binary { op, lhs, rhs, .. } => {
                 // 2027-01-01 OQ-U-06：逻辑 `&&`/`||` 短路（右侧除法/溢出不应被求值，与运行期/普通常量一致）。
                 if matches!(op, ast::BinOp::And | ast::BinOp::Or) {
-                    let a = self.eval_const_expr(lhs, bound, depth)?;
+                    let a = self.eval_const_expr_hint(lhs, bound, depth, None)?;
                     let lb = match a {
                         ConstArgValue::Bool(b) => b,
                         _ => {
@@ -504,7 +598,7 @@ impl<'a> Mono<'a> {
                     if matches!(op, ast::BinOp::Or) && lb {
                         return Ok(ConstArgValue::Bool(true));
                     }
-                    let b = self.eval_const_expr(rhs, bound, depth)?;
+                    let b = self.eval_const_expr_hint(rhs, bound, depth, None)?;
                     return match b {
                         ConstArgValue::Bool(rb) => Ok(ConstArgValue::Bool(rb)),
                         _ => Err(
@@ -512,8 +606,8 @@ impl<'a> Mono<'a> {
                         ),
                     };
                 }
-                let a = self.eval_const_expr(lhs, bound, depth)?;
-                let b = self.eval_const_expr(rhs, bound, depth)?;
+                let a = self.eval_const_expr_hint(lhs, bound, depth, hint)?;
+                let b = self.eval_const_expr_hint(rhs, bound, depth, hint)?;
                 // 2027-01-01 OQ-U-06：比较 → bool 中间值（整数按 usize 无符号比较；bool 支持 ==/!=）。
                 match op {
                     ast::BinOp::Eq | ast::BinOp::Ne => {
@@ -521,13 +615,30 @@ impl<'a> Mono<'a> {
                             x == y
                         } else if let (ConstArgValue::Char(x), ConstArgValue::Char(y)) = (a, b) {
                             x == y
+                        } else if let (
+                            ConstArgValue::Float { v: x, bits: bx },
+                            ConstArgValue::Float { v: y, bits: by },
+                        ) = (a, b)
+                        {
+                            if bx != by {
+                                return Err(
+                                    "const 表达式比较两侧浮点宽度不一致（需要显式 `as` 转换）"
+                                        .to_string(),
+                                );
+                            }
+                            l_types::const_eval::float_compare(
+                                l_types::const_eval::CompareOp::Eq,
+                                x,
+                                y,
+                                bx,
+                            )
                         } else {
                             let x = a.as_int().ok_or_else(|| {
-                                "const 表达式比较需要同为整数或同为 bool（或同为字符；得到混用）"
+                                "const 表达式比较需要同为整数或同为 bool（或同为字符/浮点；得到混用）"
                                     .to_string()
                             })?;
                             let y = b.as_int().ok_or_else(|| {
-                                "const 表达式比较需要同为整数或同为 bool（或同为字符；得到混用）"
+                                "const 表达式比较需要同为整数或同为 bool（或同为字符/浮点；得到混用）"
                                     .to_string()
                             })?;
                             x == y
@@ -536,7 +647,26 @@ impl<'a> Mono<'a> {
                         return Ok(ConstArgValue::Bool(r));
                     }
                     ast::BinOp::Lt | ast::BinOp::Le | ast::BinOp::Gt | ast::BinOp::Ge => {
-                        let r = if let (ConstArgValue::Char(x), ConstArgValue::Char(y)) = (a, b) {
+                        let r = if let (
+                            ConstArgValue::Float { v: x, bits: bx },
+                            ConstArgValue::Float { v: y, bits: by },
+                        ) = (a, b)
+                        {
+                            if bx != by {
+                                return Err(
+                                    "const 表达式比较两侧浮点宽度不一致（需要显式 `as` 转换）"
+                                        .to_string(),
+                                );
+                            }
+                            use l_types::const_eval::CompareOp as C;
+                            let cop = match op {
+                                ast::BinOp::Lt => C::Lt,
+                                ast::BinOp::Le => C::Le,
+                                ast::BinOp::Gt => C::Gt,
+                                _ => C::Ge,
+                            };
+                            l_types::const_eval::float_compare(cop, x, y, bx)
+                        } else if let (ConstArgValue::Char(x), ConstArgValue::Char(y)) = (a, b) {
                             match op {
                                 ast::BinOp::Lt => x < y,
                                 ast::BinOp::Le => x <= y,
@@ -558,6 +688,12 @@ impl<'a> Mono<'a> {
                                             .to_string(),
                                     )
                                 }
+                                ConstArgValue::Float { .. } => {
+                                    return Err(
+                                        "const 表达式大小比较需要同为整数、同为字符或同为浮点（得到混用）"
+                                            .to_string(),
+                                    )
+                                }
                             };
                             let y = match b {
                                 ConstArgValue::Int(v) => v,
@@ -573,6 +709,12 @@ impl<'a> Mono<'a> {
                                             .to_string(),
                                     )
                                 }
+                                ConstArgValue::Float { .. } => {
+                                    return Err(
+                                        "const 表达式大小比较需要同为整数、同为字符或同为浮点（得到混用）"
+                                            .to_string(),
+                                    )
+                                }
                             };
                             match op {
                                 ast::BinOp::Lt => x < y,
@@ -584,6 +726,38 @@ impl<'a> Mono<'a> {
                         return Ok(ConstArgValue::Bool(r));
                     }
                     _ => {}
+                }
+                // 2027-01-01 GL-11a：浮点二元运算（宽度须一致；与整数/字符/bool 混用需显式 `as`）。
+                if let (
+                    ConstArgValue::Float { v: x, bits: bx },
+                    ConstArgValue::Float { v: y, bits: by },
+                ) = (a, b)
+                {
+                    if bx != by {
+                        return Err(
+                            "const 表达式浮点运算两侧宽度不一致（需要显式 `as` 转换）".to_string(),
+                        );
+                    }
+                    use l_types::const_eval::FloatOp as F;
+                    let fop = match op {
+                        ast::BinOp::Add => F::Add,
+                        ast::BinOp::Sub => F::Sub,
+                        ast::BinOp::Mul => F::Mul,
+                        ast::BinOp::Div => F::Div,
+                        ast::BinOp::Rem => F::Rem,
+                        _ => {
+                            return Err(
+                                "const 表达式浮点只支持 `+ - * / %`（位运算/移位需整数）".to_string(),
+                            )
+                        }
+                    };
+                    return l_types::const_eval::float_binop(fop, x, y, bx)
+                        .map(|v| ConstArgValue::Float { v, bits: bx });
+                }
+                if matches!(a, ConstArgValue::Float { .. })
+                    || matches!(b, ConstArgValue::Float { .. })
+                {
+                    return Err("整数与浮点不能直接混用（需要显式 `as` 转换）".to_string());
                 }
                 let a = match a {
                     ConstArgValue::Int(v) => v,
@@ -597,6 +771,9 @@ impl<'a> Mono<'a> {
                             "const 表达式算术/位运算需要整数操作数（得到字符）".to_string()
                         )
                     }
+                    ConstArgValue::Float { .. } => {
+                        return Err("整数与浮点不能直接混用（需要显式 `as` 转换）".to_string())
+                    }
                 };
                 let b = match b {
                     ConstArgValue::Int(v) => v,
@@ -609,6 +786,9 @@ impl<'a> Mono<'a> {
                         return Err(
                             "const 表达式算术/位运算需要整数操作数（得到字符）".to_string()
                         )
+                    }
+                    ConstArgValue::Float { .. } => {
+                        return Err("整数与浮点不能直接混用（需要显式 `as` 转换）".to_string())
                     }
                 };
                 let v = match op {
@@ -654,7 +834,7 @@ impl<'a> Mono<'a> {
                     }
                     _ => {
                         return Err(
-                            "const 泛型实参只支持 `+ - * / % & | ^ << >>`、比较、`as` 无符号整数转换"
+                            "const 泛型实参只支持 `+ - * / % & | ^ << >>`、比较、`as` 无符号整数/浮点转换"
                                 .to_string(),
                         )
                     }
@@ -662,7 +842,7 @@ impl<'a> Mono<'a> {
                 Ok(ConstArgValue::Int(v))
             }
             _ => Err(
-                "仅支持整数/bool/字符/const 名/`N`/`+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑、`!`、`as` 无符号整数转换的常量表达式"
+                "仅支持整数/bool/字符/浮点/const 名/`N`/`+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑、`!`、`as` 无符号整数/浮点转换的常量表达式"
                     .to_string(),
             ),
         }
@@ -743,6 +923,9 @@ impl<'a> Mono<'a> {
             ConstArgValue::Char(_) => {
                 return Err("const 数组下标必须是整数常量（得到字符）".to_string())
             }
+            ConstArgValue::Float { .. } => {
+                return Err("const 数组下标必须是整数常量（得到浮点数）".to_string())
+            }
         };
         match init {
             Expr::ArrayLit { elems, .. } => {
@@ -806,7 +989,7 @@ impl<'a> Mono<'a> {
         bound: &HashMap<String, u64>,
         span: Span,
     ) -> Option<u64> {
-        let help = "const 实参写整数、字符转换（`'A' as usize`）、顶层 const 名、`N`、聚合字段 `T.1`/`S.x`、数组下标 `A[1]`（顶层 const 元组/结构体/数组；可嵌套/别名/字段后标）、`+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑（如 `(N > 2) as usize`、`(a && b) as usize`）、`as` 无符号整数转换表达式；不得用运行时值/类型";
+        let help = "const 实参写整数、字符转换（`'A' as usize`）、浮点转换（如 `(3.7 as usize)`/`F as usize`）、顶层 const 名、`N`、聚合字段 `T.1`/`S.x`、数组下标 `A[1]`（顶层 const 元组/结构体/数组；可嵌套/别名/字段后标）、`+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑（如 `(N > 2) as usize`、`(a && b) as usize`）、`as` 无符号整数转换表达式；不得用运行时值/类型";
         match a {
             Type::Const(e) => {
                 match self.eval_const_expr(e, bound, 0) {
@@ -828,6 +1011,17 @@ impl<'a> Mono<'a> {
                             span,
                             format!(
                                 "泛型 `{base}` 的 const 参数 `{pname}` 需要 usize 常量，却得到字符（可 `'A' as usize` 转换）"
+                            ),
+                            help,
+                        );
+                        None
+                    }
+                    Ok(ConstArgValue::Float { .. }) => {
+                        self.err(
+                            codes::TYPE_MISMATCH,
+                            span,
+                            format!(
+                                "泛型 `{base}` 的 const 参数 `{pname}` 需要 usize 常量，却得到浮点数（可 `as usize` 转换）"
                             ),
                             help,
                         );
@@ -863,6 +1057,17 @@ impl<'a> Mono<'a> {
                         span,
                         format!(
                             "泛型 `{base}` 的 const 参数 `{pname}` 需要 usize 常量：实参 `{n}` 是字符（可 `as usize` 转换）"
+                        ),
+                        help,
+                    );
+                    None
+                }
+                Ok(ConstArgValue::Float { .. }) => {
+                    self.err(
+                        codes::TYPE_MISMATCH,
+                        span,
+                        format!(
+                            "泛型 `{base}` 的 const 参数 `{pname}` 需要 usize 常量：实参 `{n}` 是浮点数（可 `as usize` 转换）"
                         ),
                         help,
                     );
@@ -971,6 +1176,18 @@ impl<'a> Mono<'a> {
                                     p.name
                                 ),
                                 "默认值写 `'A' as usize` 或整数常量；比较结果须显式转换",
+                            );
+                            return None;
+                        }
+                        Ok(ConstArgValue::Float { .. }) => {
+                            self.err(
+                                codes::TYPE_MISMATCH,
+                                span,
+                                format!(
+                                    "泛型 `{base}` 的 const 参数 `{}` 的默认值需要 usize 常量，却得到浮点数（可 `as usize` 转换）",
+                                    p.name
+                                ),
+                                "默认值写 `(3.7 as usize)` 或 `F as usize`；浮点结果须显式转换",
                             );
                             return None;
                         }

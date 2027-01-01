@@ -959,3 +959,165 @@ fn const_generic_char_args_diagnostics() {
         );
     }
 }
+
+/// GL-11a（2027-01-01）：const 泛型实参里的浮点常量——`3.7 as usize`/`const F: f64 = 1.5 + 2.5`/算术/`%`/
+/// 整数↔浮点 `as`/f32 声明宽度提示（`const F32X: f32 = 2.9`/`F32ROUND: f32 = 0.1`）/浮点比较与 NaN·inf 语义/
+/// 默认值含浮点转换；`F32V` 用显式 f32 后缀算术。
+#[test]
+fn const_generic_float_args_run() {
+    const FLOAT_SRC: &str = r#"
+#[panic_handler]
+fn on_panic() ! { loop { } }
+struct Buf<const N: usize> { data: [u8; N] }
+const F: f64 = 1.5 + 2.5
+const F32V: f32 = 0.1f32 + 0.2f32
+const FOK: f32 = 1.5
+const F32X: f32 = 2.9
+const F32ROUND: f32 = 0.1
+const N7: usize = (F32V * 10.0f32) as usize
+const N8: usize = (9.9 as f32) as usize
+const N9: usize = (F32ROUND * 10.0f32) as usize
+const B1: bool = 1.5 < 2.5
+const B2: bool = (0.0 / 0.0) != (0.0 / 0.0)
+const B3: bool = 1.0 / 0.0 > 100.0
+const B4: bool = 2.5 <= 2.5
+struct Dflt<const N: usize = (3.7 as usize) - 1> { data: [u8; N] }
+struct DfltF<const N: usize = F as usize> { data: [u8; N] }
+fn main() i64 {
+    let a: Buf<3.7 as usize> = Buf::<3.7 as usize>([0u8; 3usize])
+    let b: Buf<F as usize> = Buf::<F as usize>([0u8; 4usize])
+    let c: Buf<(2.5 * 4.0) as usize> = Buf::<(2.5 * 4.0) as usize>([0u8; 10usize])
+    let d: Buf<F32X as usize> = Buf::<F32X as usize>([0u8; 2usize])
+    let e: Buf<FOK as usize> = Buf::<FOK as usize>([0u8; 1usize])
+    let f: Buf<(F32V * 10.0f32) as usize> = Buf::<(F32V * 10.0f32) as usize>([0u8; 3usize])
+    let g: Buf<N9> = Buf::<N9>([0u8; 1usize])
+    let h: Buf<N7> = Buf::<N7>([0u8; 3usize])
+    let i: Buf<N8> = Buf::<N8>([0u8; 9usize])
+    let j: Buf<(10.5 / 2.0) as usize> = Buf::<(10.5 / 2.0) as usize>([0u8; 5usize])
+    let k: Buf<(2 as f64) as usize> = Buf::<(2 as f64) as usize>([0u8; 2usize])
+    let l: Buf<((3.7 as usize) - 1)> = Buf::<((3.7 as usize) - 1)>([0u8; 2usize])
+    let m: Buf<B1 as usize> = Buf::<B1 as usize>([0u8; 1usize])
+    let n: Buf<B2 as usize> = Buf::<B2 as usize>([0u8; 1usize])
+    let o: Buf<B3 as usize> = Buf::<B3 as usize>([0u8; 1usize])
+    let p: Buf<B4 as usize> = Buf::<B4 as usize>([0u8; 1usize])
+    let q: Dflt = Dflt([0u8; 2usize])
+    let r: DfltF = DfltF([0u8; 4usize])
+    if size_of::<Buf<3.7 as usize>>() != 3usize { return 1i64 }
+    if size_of::<Buf<F as usize>>() != 4usize { return 2i64 }
+    if size_of::<Buf<(2.5 * 4.0) as usize>>() != 10usize { return 3i64 }
+    if size_of::<Buf<F32X as usize>>() != 2usize { return 4i64 }
+    if size_of::<Buf<FOK as usize>>() != 1usize { return 5i64 }
+    if size_of::<Buf<(F32V * 10.0f32) as usize>>() != 3usize { return 6i64 }
+    if size_of::<Buf<N9>>() != 1usize || size_of::<Buf<N7>>() != 3usize { return 7i64 }
+    if size_of::<Buf<N8>>() != 9usize || size_of::<Buf<(10.5 / 2.0) as usize>>() != 5usize { return 8i64 }
+    if size_of::<Buf<(2 as f64) as usize>>() != 2usize { return 9i64 }
+    if size_of::<Buf<((3.7 as usize) - 1)>>() != 2usize { return 10i64 }
+    if size_of::<Buf<B1 as usize>>() != 1usize || size_of::<Buf<B2 as usize>>() != 1usize { return 11i64 }
+    if size_of::<Buf<B3 as usize>>() != 1usize || size_of::<Buf<B4 as usize>>() != 1usize { return 12i64 }
+    if size_of::<Dflt>() != 2usize || size_of::<DfltF>() != 4usize { return 13i64 }
+    if a.data[2] != 0u8 || b.data[3] != 0u8 || c.data[9] != 0u8 || j.data[4] != 0u8 { return 14i64 }
+    if q.data[1] != 0u8 || r.data[3] != 0u8 { return 15i64 }
+    return 0i64
+}
+"#;
+    let home = target_home("floatargs");
+    let src = source("floatargs", "constgen_floatargs.man", FLOAT_SRC);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(
+        c,
+        Some(0),
+        "浮点常量 const 泛型实参程序应 exit 0：{out}{err}"
+    );
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    for inst in [
+        "Buf$k3", "Buf$k4", "Buf$k10", "Buf$k2", "Buf$k1", "Buf$k9", "Buf$k5", "Dflt$k2",
+        "DfltF$k4",
+    ] {
+        assert!(
+            mir.contains(inst),
+            "MIR 应含浮点常量实参实例 {inst}：\n{mir}"
+        );
+    }
+}
+
+/// GL-11a：const 泛型浮点实参负例——裸浮点/浮点常量名/默认值裸浮点/NaN·无穷/负值/越界转换/
+/// 整数与浮点混用/宽度不一致（运算与比较）/bool→浮点/浮点位运算。
+#[test]
+fn const_generic_float_args_diagnostics() {
+    prepare("floatneg");
+    let home = target_home("floatneg");
+    const HEAD: &str = "struct Buf<const N: usize> { data: [u8; N] }\nconst F: f64 = 1.5\n";
+    let cases: &[(&str, String, &str)] = &[
+        (
+            "float_bare",
+            format!("{HEAD}fn main() i64 {{\n    let a: Buf<3.7> = Buf::<3.7>([0u8; 1usize])\n    return 0i64\n}}\n"),
+            "需要 usize 常量，却得到浮点数（可 `as usize` 转换）",
+        ),
+        (
+            "float_name",
+            format!("{HEAD}fn main() i64 {{\n    let a: Buf<F> = Buf::<F>([0u8; 1usize])\n    return 0i64\n}}\n"),
+            "实参 `F` 是浮点数（可 `as usize` 转换）",
+        ),
+        (
+            "float_default",
+            "struct B<const N: usize = 3.7> { data: [u8; N] }\nfn main() i64 {\n    let b: B = B([0u8; 1usize])\n    return 0i64\n}\n".to_string(),
+            "默认值需要 usize 常量，却得到浮点数（可 `as usize` 转换）",
+        ),
+        (
+            "float_nan",
+            format!("{HEAD}fn main() i64 {{\n    let a: Buf<(0.0 / 0.0) as usize> = Buf::<(0.0 / 0.0) as usize>([0u8; 1usize])\n    return 0i64\n}}\n"),
+            "常量转换：NaN/无穷大不能转成整数",
+        ),
+        (
+            "float_inf",
+            format!("{HEAD}fn main() i64 {{\n    let a: Buf<(1.0 / 0.0) as usize> = Buf::<(1.0 / 0.0) as usize>([0u8; 1usize])\n    return 0i64\n}}\n"),
+            "常量转换：NaN/无穷大不能转成整数",
+        ),
+        (
+            "float_neg",
+            format!("{HEAD}fn main() i64 {{\n    let a: Buf<(-1.0) as usize> = Buf::<(-1.0) as usize>([0u8; 1usize])\n    return 0i64\n}}\n"),
+            "常量转换越界（浮点→无符号整数为负）",
+        ),
+        (
+            "float_u8_oob",
+            format!("{HEAD}fn main() i64 {{\n    let a: Buf<(300.0) as u8 as usize> = Buf::<(300.0) as u8 as usize>([0u8; 1usize])\n    return 0i64\n}}\n"),
+            "常量转换越界（浮点→无符号整数）",
+        ),
+        (
+            "float_mixed_int",
+            format!("{HEAD}fn main() i64 {{\n    let a: Buf<(1 + 1.5) as usize> = Buf::<(1 + 1.5) as usize>([0u8; 1usize])\n    return 0i64\n}}\n"),
+            "整数与浮点不能直接混用（需要显式 `as` 转换）",
+        ),
+        (
+            "float_mixed_widths",
+            format!("{HEAD}fn main() i64 {{\n    let a: Buf<(1.5f64 + 2.5f32) as usize> = Buf::<(1.5f64 + 2.5f32) as usize>([0u8; 1usize])\n    return 0i64\n}}\n"),
+            "const 表达式浮点运算两侧宽度不一致（需要显式 `as` 转换）",
+        ),
+        (
+            "float_cmp_widths",
+            format!("{HEAD}fn main() i64 {{\n    let a: Buf<(1.5f64 < 2.5f32) as usize> = Buf::<(1.5f64 < 2.5f32) as usize>([0u8; 1usize])\n    return 0i64\n}}\n"),
+            "const 表达式比较两侧浮点宽度不一致（需要显式 `as` 转换）",
+        ),
+        (
+            "float_bool_cast",
+            format!("{HEAD}fn main() i64 {{\n    let a: Buf<((true as f64) as usize)> = Buf::<((true as f64) as usize)>([0u8; 1usize])\n    return 0i64\n}}\n"),
+            "const 泛型表达式的 `as` 不支持 bool→浮点",
+        ),
+        (
+            "float_bitand",
+            format!("{HEAD}fn main() i64 {{\n    let a: Buf<((1.5f64) & 1.0f64) as usize> = Buf::<((1.5f64) & 1.0f64) as usize>([0u8; 1usize])\n    return 0i64\n}}\n"),
+            "const 表达式浮点只支持 `+ - * / %`",
+        ),
+    ];
+    for (tag, text, needle) in cases {
+        let src = source("floatneg", &format!("{tag}.man"), text);
+        let (c, _, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{tag}] 应失败：{err}");
+        assert!(
+            err.contains("E-TYPE-MISMATCH") && err.contains(needle),
+            "[{tag}] 应报 E-TYPE-MISMATCH +「{needle}」：{err}"
+        );
+    }
+}

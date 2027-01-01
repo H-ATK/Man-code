@@ -1426,6 +1426,15 @@ impl Parser {
                     span: start,
                 }
             }
+            // 2027-01-01 GL-11a：浮点字面量作 const 泛型实参（`(3.7 as usize)`/`F as usize`；顶层仍须 as usize）。
+            TokenKind::Float { value, suffix } => {
+                self.bump();
+                Expr::Float {
+                    value,
+                    suffix,
+                    span: start,
+                }
+            }
             TokenKind::Minus => {
                 self.bump();
                 let e = self.parse_const_arg_atom();
@@ -1526,7 +1535,7 @@ impl Parser {
                     codes::EXPECTED_EXPR,
                     start,
                     format!(
-                        "const 泛型实参需要常量表达式（整数 / bool / 字符 / const 名 / `N` / 聚合字段 `T.1`·`S.x` / 数组下标 `A[1]` / 算术 / 位运算 / `!` / 括号内比较/逻辑 / `as`），却看到{got}"
+                        "const 泛型实参需要常量表达式（整数 / bool / 字符 / 浮点 / const 名 / `N` / 聚合字段 `T.1`·`S.x` / 数组下标 `A[1]` / 算术 / 位运算 / `!` / 括号内比较/逻辑 / `as`），却看到{got}"
                     ),
                 ));
                 Expr::Error(start)
@@ -1785,6 +1794,7 @@ impl Parser {
         }
         match self.peek_at(i) {
             TokenKind::Int { .. }
+            | TokenKind::Float { .. }
             | TokenKind::Minus
             | TokenKind::True
             | TokenKind::False
@@ -1834,6 +1844,8 @@ impl Parser {
     fn parse_generic_arg(&mut self) -> Type {
         match self.peek().clone() {
             TokenKind::Int { .. } => Type::Const(Box::new(self.parse_const_arg_expr())),
+            // 2027-01-01 GL-11a：浮点字面量按 const 表达式交给 mono（顶层仍需 usize → 明确 E-TYPE-MISMATCH）。
+            TokenKind::Float { .. } => Type::Const(Box::new(self.parse_const_arg_expr())),
             TokenKind::Minus => Type::Const(Box::new(self.parse_const_arg_expr())),
             // 2027-01-01：裸 bool 字面量按 const 表达式交给 mono（顶层仍需 usize → 明确 E-TYPE-MISMATCH）。
             TokenKind::True | TokenKind::False => {
