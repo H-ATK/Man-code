@@ -36,7 +36,6 @@ pub type FmtResult = Result<String, Vec<String>>;
 /// 一行里的一个 token（字节范围相对 `body`）。
 struct Tok {
     kind: TokenKind,
-    start: usize,
     end: usize,
 }
 
@@ -81,7 +80,6 @@ pub fn format(src: &str) -> FmtResult {
         if li < per_line.len() {
             per_line[li].push(Tok {
                 kind: tok.kind.clone(),
-                start: tok.span.start,
                 end: tok.span.end,
             });
         }
