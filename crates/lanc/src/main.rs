@@ -15,7 +15,7 @@ use std::process::ExitCode;
 
 use l_codegen_llvm::{emit_module_opts_debug, CodegenOptions};
 use l_frontend::parse;
-use l_hir::{check, resolve, resolve_with_libs, NoLibraries};
+use l_hir::{check, resolve, resolve_with_packages, NoLibraries, PackageCtx};
 use l_mir::{print_program, verify};
 use l_types::Target;
 
@@ -1263,15 +1263,23 @@ fn run_main() -> ExitCode {
     let mut lib_diags: Vec<l_frontend::Diagnostic> = Vec::new();
     let mut lib_index = MansLibraries::default();
     let mut lib_item_count = 0usize;
+    // GL-04e：包可见性上下文（无 `mans.toml` 时为空 = 不启用跨包 `#[internal]` 检查，旧行为不变）。
+    let mut pkg_ctx = PackageCtx::default();
     let mut program = match load_libraries(&path, &mut lib_diags, &mut sources) {
-        Some((items, index)) => {
-            lib_index = index;
-            lib_item_count = items.len();
-            let mut items = items;
+        Ok(Some(loaded)) => {
+            lib_index = loaded.index;
+            lib_item_count = loaded.items.len();
+            pkg_ctx = loaded.packages;
+            let mut items = loaded.items;
             items.extend(parsed.program.items.clone());
             l_frontend::ast::Program { items }
         }
-        None => parsed.program.clone(),
+        Ok(None) => parsed.program.clone(),
+        // GL-04e：入口在包内但 manifest/依赖树无效（E-PKG-*）→ 显式失败，不静默忽略包边界。
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
     };
     program.items.shrink_to_fit();
     if report_map(&sources, diag_json, &lib_diags) {
@@ -1300,7 +1308,7 @@ fn run_main() -> ExitCode {
             _ => None,
         })
         .collect();
-    let mut hir = resolve_with_libs(
+    let mut hir = resolve_with_packages(
         &program,
         Target {
             freestanding: freestanding || boot_image,
@@ -1308,6 +1316,7 @@ fn run_main() -> ExitCode {
         },
         &lib_index,
         &lib_spans,
+        &pkg_ctx,
     );
     phase_mark!("resolve");
     if report_map(&sources, diag_json, &hir.diags) {
@@ -1918,35 +1927,99 @@ impl l_hir::LibraryIndex for MansLibraries {
     }
 }
 
+/// GL-04e：一次库加载的结果（入口包 + 依赖包的 `.mans` 项、库索引、包上下文）。
+struct LoadedLibraries {
+    items: Vec<l_frontend::ast::Item>,
+    index: MansLibraries,
+    packages: PackageCtx,
+}
+
+/// 读入口文件同目录 + 依赖包库目录的 `*.mans`。
+///
+/// GL-04e（包可见性）：入口 `.man` 在某个 `mans.toml` 包内时（从入口目录向上找，规则同 `lanc build`），
+/// 递归加载 `[dependencies]` path 依赖包的 `.mans` 库，并按 `Span.file` 记录每个文件属哪个包：
+/// - 入口包（pkg 0）：入口 `.man` + 入口文件同目录的 `*.mans`（既有规则；`lanc build` 布局即 `src/`）；
+/// - 依赖包（1..）：`<dep>/src/*.mans`（若 `src` 目录存在）否则 `<dep>/*.mans`（07 §3.4.1 包根布局），
+///   按依赖名（`pkg::resolve_package_dirs` 已排序）/文件名排序；非递归。
+///
+/// 无 `mans.toml` → 只扫入口同目录 `.mans`（旧行为；`PackageCtx` 为空 = 不启用跨包检查）。
+/// manifest / 依赖树无效（`E-PKG-*`）→ `Err`，编译入口打印错误并失败（不静默忽略包边界）。
+/// 解析失败就报错（`diags`）——不能静默忽略；返回的库项在 `lib_item_count` 之前（`lib_spans` 覆盖）。
 fn load_libraries(
     main_path: &str,
     diags: &mut Vec<l_frontend::Diagnostic>,
     sources: &mut SourceMap,
-) -> Option<(Vec<l_frontend::ast::Item>, MansLibraries)> {
+) -> Result<Option<LoadedLibraries>, String> {
     let dir = std::path::Path::new(main_path)
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or_else(|| std::path::Path::new("."));
 
-    let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
-        .ok()?
-        .filter_map(|e| e.ok())
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "mans"))
-        .collect();
-    if files.is_empty() {
-        return None;
+    // GL-04e：入口所在包（向上找 mans.toml）。用规范化绝对路径做祖先搜索；扫描/报错路径仍用原 `dir`。
+    let entry_abs =
+        std::fs::canonicalize(main_path).unwrap_or_else(|_| std::path::PathBuf::from(main_path));
+    let entry_parent = entry_abs
+        .parent()
+        .unwrap_or_else(|| std::path::Path::new("."));
+    let root_pkg = crate::build::find_package_root(entry_parent);
+    let mut packages = PackageCtx::default();
+    // (库目录, 包下标)：入口包目录在前，依赖包按名排序在后。
+    let mut lib_dirs: Vec<(std::path::PathBuf, u32)> = Vec::new();
+    if let Some(root) = &root_pkg {
+        let manifest = crate::pkg::load_manifest(root).map_err(|e| e.to_string())?;
+        packages.pkg_names.push(manifest.name); // 0 = 入口包
+        lib_dirs.push((dir.to_path_buf(), 0));
+        let deps = crate::pkg::resolve_package_dirs(root).map_err(|e| e.to_string())?;
+        for (name, dep_dir) in deps {
+            let id = packages.pkg_names.len() as u32;
+            packages.pkg_names.push(name);
+            // 依赖包库目录：有 `src/` 用 `src/`（`lanc build` 布局），否则包根（07 §3.4.1 布局）。
+            let dep_lib_dir = if dep_dir.join("src").is_dir() {
+                dep_dir.join("src")
+            } else {
+                dep_dir
+            };
+            lib_dirs.push((dep_lib_dir, id));
+        }
+    } else {
+        lib_dirs.push((dir.to_path_buf(), 0));
     }
-    files.sort();
+
+    let mut files: Vec<(std::path::PathBuf, u32)> = Vec::new();
+    for (lib_dir, pkg) in &lib_dirs {
+        let mut here: Vec<std::path::PathBuf> = match std::fs::read_dir(lib_dir) {
+            Ok(rd) => rd
+                .filter_map(|e| e.ok())
+                .map(|e| e.path())
+                .filter(|p| p.extension().is_some_and(|x| x == "mans"))
+                .collect(),
+            Err(_) => Vec::new(),
+        };
+        here.sort();
+        for f in here {
+            files.push((f, *pkg));
+        }
+    }
+    if files.is_empty() {
+        return Ok(None);
+    }
+    // 有 `mans.toml` 才启用包检查；入口文件 id=0 属入口包。
+    if root_pkg.is_some() {
+        packages.file_pkg.insert(0, 0);
+    }
 
     let mut items = Vec::new();
     let mut index = MansLibraries::default();
-    for file in files {
+    for (file, pkg) in files {
         let Ok(text) = std::fs::read_to_string(&file) else {
             continue;
         };
         let id = sources.files.len() as u32;
         sources.add(&file, text.clone());
+        if root_pkg.is_some() {
+            let prev = packages.file_pkg.insert(id, pkg);
+            debug_assert!(prev.is_none(), "源文件 id 必须唯一");
+        }
         let parsed = l_frontend::parse_with_file(&text, id);
         diags.extend(parsed.diags);
         // 库名取文件主名：`uart.mans` → 库 `uart`
@@ -1955,7 +2028,11 @@ fn load_libraries(
         }
         items.extend(parsed.program.items);
     }
-    Some((items, index))
+    Ok(Some(LoadedLibraries {
+        items,
+        index,
+        packages,
+    }))
 }
 
 fn needs_panic_handler(mir: &l_mir::Mir) -> bool {

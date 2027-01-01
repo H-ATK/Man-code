@@ -22,4 +22,6 @@ pub use hir::{
     HirReceiver, HirStmt, HirTrait, HirTraitMethod, LibraryIndex, LocalId, MethodTarget,
     NoLibraries, StringBuiltin, UnOp, VecBuiltin, VolatileOp,
 };
-pub use resolve::{has_errors, resolve, resolve_with_libs, ResolveResult};
+pub use resolve::{
+    has_errors, resolve, resolve_with_libs, resolve_with_packages, PackageCtx, ResolveResult,
+};

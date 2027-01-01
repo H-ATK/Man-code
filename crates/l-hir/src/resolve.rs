@@ -39,10 +39,43 @@ pub fn resolve_with_libs(
     libs: &dyn LibraryIndex,
     lib_spans: &std::collections::HashSet<Span>,
 ) -> ResolveResult {
+    resolve_with_packages(program, target, libs, lib_spans, &PackageCtx::default())
+}
+
+/// GL-04e：编译期包可见性上下文（`#[internal]` 跨包强制）。
+///
+/// - **空上下文**（`pkg_names` 为空）= 未启用包检查：单文件 / 没有 `mans.toml` 的既有模式，
+///   `#[internal]` 只记录不报错（同文件/同目录 `.mans` 视为同包）。
+/// - 非空时：`pkg_names[0]` = 入口包（`mans.toml` 所在包），其余 = 依赖包（按依赖名排序）；
+///   `file_pkg` 把 `Span.file` 映射到包下标（缺省按 0）。引用 `#[internal]` 顶层项的 span
+///   与该项属包不同 → `E-ITEM-INTERNAL`。
+#[derive(Clone, Debug, Default)]
+pub struct PackageCtx {
+    /// 源文件 id（`Span.file`）→ 包下标
+    pub file_pkg: HashMap<u32, u32>,
+    /// 包下标 → 包名（0 = 入口包；仅诊断用）
+    pub pkg_names: Vec<String>,
+}
+
+impl PackageCtx {
+    pub fn is_enabled(&self) -> bool {
+        !self.pkg_names.is_empty()
+    }
+}
+
+/// GL-04e：带包可见性上下文的解析入口（`lanc` 编译入口用；`resolve_with_libs` 传空上下文）。
+pub fn resolve_with_packages(
+    program: &ast::Program,
+    target: Target,
+    libs: &dyn LibraryIndex,
+    lib_spans: &std::collections::HashSet<Span>,
+    packages: &PackageCtx,
+) -> ResolveResult {
     let mut resolver = Resolver {
         types: TypeTable::new(target),
         libs,
         lib_spans: lib_spans.clone(),
+        packages: packages.clone(),
         scopes: Vec::new(),
         diags: Vec::new(),
         fns: HashMap::new(),
@@ -507,6 +540,8 @@ struct Resolver<'a> {
     libs: &'a dyn LibraryIndex,
     /// 来自 `.mans` 库的项在 AST 里的位置（P0-22）：这些项**不算**"用户遮蔽库函数"。
     lib_spans: HashSet<Span>,
+    /// GL-04e：包/可见性上下文（空 = 不启用跨包 `#[internal]` 检查）。
+    packages: PackageCtx,
     scopes: Vec<HashMap<String, LocalId>>,
     diags: Vec<Diagnostic>,
     /// 函数名 → FnId（本文件内）
@@ -615,6 +650,11 @@ const UNSUPPORTED_ATTRS: &[&str] = &[
 ];
 
 impl Resolver<'_> {
+    /// GL-04e：span 所属包下标（未登记的文件按 0 = 入口包；仅在包检查启用时用于跨包判定）。
+    fn pkg_of(&self, span: Span) -> u32 {
+        self.packages.file_pkg.get(&span.file).copied().unwrap_or(0)
+    }
+
     /// 校验属性名；返回是否存在 `#[internal]`。
     /// 属性校验。`allow_repr_c` 决定 `#[repr(C)]` 是否合法
     /// （规划 D24：struct/enum 上显式写 `repr(C)` 等于默认布局，应当允许）。

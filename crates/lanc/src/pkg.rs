@@ -339,6 +339,62 @@ pub fn resolve(root: &Path) -> Result<Vec<LockEntry>, PkgError> {
     Ok(out.into_values().collect())
 }
 
+/// GL-04e：与 [`resolve`] **同一套依赖遍历**（同样的环/名称/manifest 校验），但返回每个依赖包的
+/// **名字 + 目录**（按依赖名排序；同一规范化路径去重），供编译器加载依赖包 `.mans` 库并做
+/// 跨包 `#[internal]` 检查。`lanc pkg` 的 lock 格式/行为完全复用 `resolve`，不改变。
+pub fn resolve_package_dirs(root: &Path) -> Result<Vec<(String, PathBuf)>, PkgError> {
+    let mut out: BTreeMap<String, PathBuf> = BTreeMap::new();
+    let mut stack: Vec<PathBuf> = Vec::new();
+    walk_dirs(root, &mut out, &mut stack)?;
+    Ok(out.into_iter().collect())
+}
+
+fn walk_dirs(
+    dir: &Path,
+    out: &mut BTreeMap<String, PathBuf>,
+    stack: &mut Vec<PathBuf>,
+) -> Result<(), PkgError> {
+    let canon = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    if stack.contains(&canon) {
+        let names: Vec<String> = stack
+            .iter()
+            .map(|p| {
+                p.file_name()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or_default()
+            })
+            .collect();
+        let last = canon
+            .file_name()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        return Err(PkgError::new(
+            "E-PKG-CYCLE",
+            format!("依赖成环：{} → {last}", names.join(" → ")),
+        ));
+    }
+    stack.push(canon.clone());
+    let m = load_manifest(dir)?;
+    for (dep_name, rel) in &m.deps {
+        let dep_dir = dir.join(rel);
+        let dep_manifest = load_manifest(&dep_dir)?;
+        if &dep_manifest.name != dep_name {
+            return Err(PkgError::new(
+                "E-PKG-NAME",
+                format!(
+                    "依赖名 `{dep_name}` 与 {} 里的 `{}` 不一致",
+                    dep_dir.display(),
+                    dep_manifest.name
+                ),
+            ));
+        }
+        walk_dirs(&dep_dir, out, stack)?;
+        out.insert(dep_name.clone(), dep_dir);
+    }
+    stack.pop();
+    Ok(())
+}
+
 fn walk(
     dir: &Path,
     out: &mut BTreeMap<String, LockEntry>,
