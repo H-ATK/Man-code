@@ -2292,11 +2292,11 @@ impl Resolver<'_> {
                     None => Ok(Some(LenTy::Other(ast_type_name(ty)))),
                 },
             },
-            // GL-11a：`const` 元组字段 `T.N` 进长度位置（`[u8; T.1]`/`[0u8; T.0 + 1]`）。
-            // 仅直接 `T.N`（元组字段类型来自顶层 `const` 声明的元组类型）；嵌套/结构体字段/别名暂不支持。
+            // GL-11a：`const` 聚合字段进长度位置（`T.N`/`S.x`/嵌套 `T.0.1`/别名链 `U.1`）。
+            // 只支持直接字面量/构造初值与别名（见 `len_const_field`）；`const fn` 调用等仍拒。
             E::Field { base, name, .. } => {
                 let (_, field_ty, _) = self
-                    .len_tuple_const_field(base, name)
+                    .len_const_field(base, name)
                     .map_err(LenExprErr::Type)?;
                 match self.const_len_ty_of_decl(&field_ty) {
                     Some(t) => Ok(Some(t)),
@@ -2644,7 +2644,7 @@ impl Resolver<'_> {
             }
             // GL-11a：`const` 元组字段 `T.N` 的常量值（初值必须是直接元组字面量；元素按自身类型求值）。
             E::Field { base, name, .. } => {
-                let (cname, field_ty, elem) = self.len_tuple_const_field(base, name)?;
+                let (cname, field_ty, elem) = self.len_const_field(base, name)?;
                 let Some(target) = self.const_len_ty_of_decl(&field_ty) else {
                     return Err(format!(
                         "常量 `{cname}` 的字段 `.{name}` 类型是 {}，不是整数/bool/char",
@@ -2734,52 +2734,145 @@ impl Resolver<'_> {
         }
     }
 
-    /// GL-11a：长度上下文里的 `const` 元组字段 `T.N`（`N` 为 0 基下标）。
+    /// GL-11a：长度上下文里的 `const` 聚合字段（`T.N` / `S.x` / 嵌套 `T.0.1` / 别名）。
     ///
-    /// 返回 `(常量名, 字段类型, 字段初值 AST)`；只支持**直接** `T.N`（`T` 是顶层 `const` 元组、
-    /// 初值为直接元组字面量）。嵌套元组/结构体字段/别名/`const fn` 调用仍报错（不静默猜值）。
-    fn len_tuple_const_field(
+    /// 返回 `(根常量名, 字段类型, 字段初值 AST)`；`根常量名` 用于求值时的循环检测。
+    /// 只支持顶层 `const` 聚合（元组/结构体）的直接字面量/构造初值与别名链；
+    /// `const fn` 调用/局部变量/其它表达式字段仍报错（不静默猜值）。
+    fn len_const_field(
         &self,
         base: &ast::Expr,
         field: &str,
     ) -> Result<(String, ast::Type, ast::Expr), String> {
+        let (root, base_ty, base_init) = self.len_const_aggregate(base, 0)?;
+        let (field_ty, elem) = self.len_const_field_of(&root, &base_ty, &base_init, field)?;
+        Ok((root, field_ty, elem))
+    }
+
+    /// 把一个长度表达式里的常量聚合表达式解析成 `(根常量名, 类型, 初值 AST)`。
+    /// 支持 `T`、`T.0`、`S.x`、`T.0.1`、括号与别名链（别名由 [`Self::len_deref_alias`] 解开）。
+    fn len_const_aggregate(
+        &self,
+        expr: &ast::Expr,
+        depth: usize,
+    ) -> Result<(String, ast::Type, ast::Expr), String> {
         use ast::Expr as E;
-        let E::Path(name, _) = base else {
-            return Err(
-                "长度表达式的字段访问只支持 `const` 元组字段 `T.N`（不支持嵌套/结构体字段/调用）"
+        if depth > 16 {
+            return Err("常量别名/字段链过深或存在循环".to_string());
+        }
+        match expr {
+            E::Paren(inner) => self.len_const_aggregate(inner, depth + 1),
+            E::Path(name, _) => {
+                let (ty, init) = self.len_const_value(name, depth)?;
+                Ok((name.clone(), ty, init))
+            }
+            E::Field { base, name, .. } => {
+                let (root, bty, binit) = self.len_const_aggregate(base, depth + 1)?;
+                let (fty, elem) = self.len_const_field_of(&root, &bty, &binit, name)?;
+                Ok((root, fty, elem))
+            }
+            _ => Err(
+                "长度表达式的字段访问只支持 `const` 元组/结构体字段（`T.1`/`S.x`/嵌套 `T.0.1`/别名）"
                     .to_string(),
-            );
-        };
+            ),
+        }
+    }
+
+    /// 顶层 `const` 声明 → `(类型, 初值 AST)`；别名 `const U = T` 由 [`Self::len_deref_alias`] 继续解开。
+    fn len_const_value(&self, name: &str, depth: usize) -> Result<(ast::Type, ast::Expr), String> {
+        if depth > 16 {
+            return Err("常量别名/字段链过深或存在循环".to_string());
+        }
         let Some((ty, init)) = self.const_asts.get(name).cloned() else {
             return Err(format!("找不到常量 `{name}`"));
         };
-        let ast::Type::Tuple(items) = ty else {
-            return Err(format!(
-                "常量 `{name}` 的类型是 {}，不是元组；长度表达式只支持 `const` 元组字段 `T.N`",
-                ast_type_name(&ty)
-            ));
-        };
-        let idx: usize = field
-            .parse()
-            .map_err(|_| format!("`{name}.{field}`：元组字段必须是 0 基下标（如 `{name}.0`）"))?;
-        let Some(item_ty) = items.get(idx).cloned() else {
-            return Err(format!(
-                "常量 `{name}` 的元组没有字段 `.{idx}`（长度 {}）",
-                items.len()
-            ));
-        };
-        let E::Tuple { elems, .. } = init else {
-            return Err(format!(
-                "常量 `{name}` 的初值不是直接元组字面量（长度上下文只支持直接元组 `(a, b, …)`）"
-            ));
-        };
-        let Some(elem) = elems.get(idx).cloned() else {
-            return Err(format!(
-                "常量 `{name}` 的初值元组缺少字段 `.{idx}`（初值元数 {}）",
-                elems.len()
-            ));
-        };
-        Ok((name.clone(), item_ty, elem))
+        self.len_deref_alias(ty, init, depth)
+    }
+
+    /// 解开别名链（`const U: (usize, usize) = T`、括号）：返回被别名常量的类型/初值。
+    fn len_deref_alias(
+        &self,
+        ty: ast::Type,
+        init: ast::Expr,
+        depth: usize,
+    ) -> Result<(ast::Type, ast::Expr), String> {
+        use ast::Expr as E;
+        if depth > 16 {
+            return Err("常量别名/字段链过深或存在循环".to_string());
+        }
+        match &init {
+            E::Paren(inner) => self.len_deref_alias(ty, (**inner).clone(), depth + 1),
+            E::Path(name, _) => self.len_const_value(name, depth + 1),
+            _ => Ok((ty, init)),
+        }
+    }
+
+    /// 从 `(根常量名, 基类型, 基初值)` 取一个字段（元组下标或结构体字段名）。
+    fn len_const_field_of(
+        &self,
+        root: &str,
+        base_ty: &ast::Type,
+        base_init: &ast::Expr,
+        field: &str,
+    ) -> Result<(ast::Type, ast::Expr), String> {
+        use ast::Expr as E;
+        match base_ty {
+            ast::Type::Tuple(items) => {
+                let idx: usize = field.parse().map_err(|_| {
+                    format!("`{root}.{field}`：元组字段必须是 0 基下标（如 `{root}.0`）")
+                })?;
+                let Some(item_ty) = items.get(idx).cloned() else {
+                    return Err(format!(
+                        "常量 `{root}` 的元组没有字段 `.{idx}`（长度 {}）",
+                        items.len()
+                    ));
+                };
+                let E::Tuple { elems, .. } = base_init else {
+                    return Err(format!(
+                        "常量 `{root}` 的初值不是直接元组字面量（长度上下文只支持直接元组 `(a, b, …)`）"
+                    ));
+                };
+                let Some(elem) = elems.get(idx).cloned() else {
+                    return Err(format!(
+                        "常量 `{root}` 的初值元组缺少字段 `.{idx}`（初值元数 {}）",
+                        elems.len()
+                    ));
+                };
+                Ok((item_ty, elem))
+            }
+            ast::Type::Named(struct_name) => {
+                let Some(decl) = self.struct_asts.get(struct_name).cloned() else {
+                    return Err(format!(
+                        "常量 `{root}` 的类型 `{struct_name}` 不是结构体；长度表达式只支持 `const` 元组/结构体字段"
+                    ));
+                };
+                let Some(idx) = decl.fields.iter().position(|f| f.name == field) else {
+                    return Err(format!("结构体 `{struct_name}` 没有字段 `{field}`"));
+                };
+                let field_ty = decl.fields[idx].ty.clone();
+                let E::Call { callee, args, .. } = base_init else {
+                    return Err(format!(
+                        "常量 `{root}` 的初值不是结构体构造 `{struct_name}(..)`（长度上下文只支持直接构造）"
+                    ));
+                };
+                if !matches!(callee.as_ref(), E::Path(cn, _) if cn == struct_name) {
+                    return Err(format!(
+                        "常量 `{root}` 的初值不是结构体构造 `{struct_name}(..)`（长度上下文只支持直接构造）"
+                    ));
+                }
+                let Some(arg) = args.get(idx).cloned() else {
+                    return Err(format!(
+                        "常量 `{root}` 的结构体构造缺少字段 `{field}` 的实参（实参 {} 个）",
+                        args.len()
+                    ));
+                };
+                Ok((field_ty, arg))
+            }
+            other => Err(format!(
+                "常量 `{root}` 的类型是 {}，不是元组/结构体；长度表达式只支持 `const` 聚合字段",
+                ast_type_name(other)
+            )),
+        }
     }
 
     fn lower_scalar(&mut self, s: ScalarTy) -> TyId {

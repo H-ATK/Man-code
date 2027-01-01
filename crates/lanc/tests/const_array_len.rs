@@ -148,7 +148,7 @@ fn main() i64 {
 "#;
 
 /// GL-11a（2027-01-01）：`const` 元组字段进长度位置——`[u8; T.1]` / `[0u8; T.1]` / `[u8; T.0 + 1]`、
-/// 结构体字段/前向引用/`size_of::<[u8; T.1]>()`；只支持直接 `T.N`（嵌套/别名/结构体字段报清晰错误）。
+/// 结构体字段/前向引用/`size_of::<[u8; T.1]>()`；嵌套元组/结构体字段/别名见 `NESTED_FIELD_LEN_SRC`。
 const TUPLE_LEN_SRC: &str = r#"
 #[panic_handler]
 fn on_panic() ! {
@@ -178,6 +178,47 @@ fn main() i64 {
     if c.data[3] != 4u8 || c.tag != 9i64 { return 6i64 }
     if d[1] != 5u8 { return 7i64 }
     if e[2] != 0u8 { return 8i64 }
+    return 0i64
+}
+"#;
+
+/// GL-11a（2027-01-01）：`const` 聚合字段进长度位置——别名链 `U.1`、嵌套元组 `U2.0.1`、
+/// 结构体字段 `S2.y`、嵌套结构体 `O.i.n`（只支持直接字面量/构造与别名；`const fn`/局部仍拒）。
+const NESTED_FIELD_LEN_SRC: &str = r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pair {
+    x: usize,
+    y: usize,
+}
+struct Inner {
+    n: usize,
+}
+struct Outer {
+    i: Inner,
+    k: usize,
+}
+const T: (usize, usize) = (2usize, 4usize)
+const U: (usize, usize) = T
+const U2: ((usize, usize), usize) = ((2usize, 4usize), 8usize)
+const S: Pair = Pair(3usize, 4usize)
+const S2: Pair = S
+const O: Outer = Outer(Inner(3usize), 5usize)
+fn main() i64 {
+    let a: [u8; U.1] = [0u8; U.1]
+    let b: [u8; U2.0.1] = [2u8; U2.0.1]
+    let c: [u8; S2.y] = [5u8; S2.y]
+    let d: [u8; O.i.n] = [1u8; O.i.n]
+    if size_of::<[u8; U.1]>() != 4usize { return 1i64 }
+    if size_of::<[u8; U2.0.1]>() != 4usize { return 2i64 }
+    if size_of::<[u8; S2.y]>() != 4usize { return 3i64 }
+    if size_of::<[u8; O.i.n]>() != 3usize { return 4i64 }
+    if a[3] != 0u8 { return 5i64 }
+    if b[3] != 2u8 { return 6i64 }
+    if c[3] != 5u8 { return 7i64 }
+    if d[2] != 1u8 { return 8i64 }
     return 0i64
 }
 "#;
@@ -222,6 +263,20 @@ fn const_tuple_fields_in_array_lengths_run() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// GL-11a：`const` 聚合字段进长度位置（别名/嵌套元组/结构体/嵌套结构体）。
+#[test]
+fn const_tuple_struct_alias_fields_in_array_lengths_run() {
+    let src = source("const_tuple_len_nested.man", NESTED_FIELD_LEN_SRC);
+    let home = target_home("tuple_len_nested");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "const 聚合字段（别名/嵌套/结构体）作长度应可运行：stdout={out} stderr={err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// GL-11a：`const` 元组字段在长度位置的负例——越界/非数字/非元组/嵌套/别名/循环。
 #[test]
 fn const_tuple_field_len_diagnostics() {
@@ -245,16 +300,16 @@ fn const_tuple_field_len_diagnostics() {
             "不是元组",
         ),
         (
-            "tuple_nested.man",
-            "const U: ((usize, usize), usize) = ((2usize, 4usize), 8usize)\nfn main() i64 {\n    let a: [u8; U.0.1] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "struct_missing_field.man",
+            "struct Pair { x: usize, y: usize }\nconst S: Pair = Pair(3usize, 4usize)\nfn main() i64 {\n    let a: [u8; S.z] = [0u8; 1usize]\n    return 0i64\n}\n",
             "E-TYPE-MISMATCH",
-            "只支持 `const` 元组字段",
+            "结构体 `Pair` 没有字段 `z`",
         ),
         (
-            "tuple_alias.man",
-            "const T: (usize, usize) = (2usize, 4usize)\nconst U: (usize, usize) = T\nfn main() i64 {\n    let a: [u8; U.1] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "alias_cycle.man",
+            "const A: (usize, usize) = B\nconst B: (usize, usize) = A\nfn main() i64 {\n    let a: [u8; A.0] = [0u8; 1usize]\n    return 0i64\n}\n",
             "E-TYPE-MISMATCH",
-            "初值不是直接元组字面量",
+            "常量别名/字段链过深或存在循环",
         ),
         (
             "tuple_cycle.man",
