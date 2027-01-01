@@ -106,10 +106,16 @@
 //! - 元素数超过 128 的固定数组完整字段（展开到前 128；其余下标用 `evaluate a[idx]` 求值）；结构体字段里的其它复杂类型（未完整验证，可能显示 `?`）；
 //!   `Vec` 展开超过 32 个元素子项（前 32 + `... (N total)` 占位；嵌套 `Vec<Vec<T>>` 各层同规则；摘要 `elems:` 仍前 8 + total；完整访问用 `evaluate v[i]`）；
 //!   payload 字段类型不可用 DWARF 表示时该变体只显示变体名；
+//!   DWARF 未发的变量不显示：`Box<T>`/`HashMap<K,V>` 局部与 `static`/全局变量当前 `-g` 产物无
+//!   `DW_TAG_variable` DIE（实测；见 open-issues `ISS-20270101-06`，codegen 写域）；`print(...)` 等
+//!   调用行在 `-g` 行表可能归到前一行（同上）；
 //!   更复杂的复合表达式（函数调用/方法调用 `*p.f()`）、跨平台/裸机；char 字面量/变量与比较见第 262 轮；
 //!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum/Struct/String>` 下标与枚举 payload 子路径）、多层指针解引用 `*p`/`**pp`（连续 `*` 前缀，至多 8 层）、括号解引用后接成员/下标 `(*pp).x`、路径中指针自动解一层 `p.x`/`h.p.x`、以及解引用结果参与整数/bool 表达式（`*p + 1` 等；右侧可含局部变量）；不支持函数调用/浮点/char 表达式、寄存器求值；
 //!   指针参与表达式仅限上述形式（`(*pp).x + 1`、`*p + *q`、`*p.f()` 等不支持）；结果类型不复制 Man 精确类型规则；
-//! - 词法块隐藏是**源码花括号启发式**（无 DWARF 作用域表）：同行开/闭块、声明行同时开块等边界可能按外层块；
+//! - 词法块隐藏是**源码花括号位置启发式**（无 DWARF 作用域表/列号）：局部变量按声明名在源码行的字节
+//!   位置取最内层块（GL-11e：修 `if c { let inner = ...` 等「声明行同时开块」出块后仍显示/可 evaluate
+//!   的旧边界；同行开/闭块同样按最内层块隐藏）；参数与找不到声明位置时回退按声明行启发式——`match`
+//!   绑定/闭包参数等模式绑定、跨行模式仍为启发式边界；
 //!   调试目标输出非实时流式（仅停点/退出时经 `output` 事件送达；长跑无停点期间不推送；跨流顺序在停点合并）；
 //! - 运行中收到的其它请求（`next`/`step`/`evaluate`/`terminate`/`disconnect` 等）排队到停下后由
 //!   主循环处理；程序永不停止时 `terminate`/`disconnect` 只能等其停止（`pause` 已支持，见上；已知边界）；
@@ -1553,8 +1559,9 @@ fn parse_decl_line(t: &str) -> u32 {
 ///
 /// 只做轻量扫描：跳过字符串/字符字面量与 `//`、`/* */`(可嵌套) 注释，按括号配对得到
 /// `(open_line, close_line)`；对声明行 L 取“覆盖 L 且结束行 > L 的最内层块”，没有则取
-/// “恰在 L 行结束的最内层块”。同行内开/闭块（如 `if c { let x = 1 }`）会落到外层块，
-/// 属已知启发式边界（DAP 的 DWARF 变量只有声明行，没有列号/词法作用域表）。
+/// “恰在 L 行结束的最内层块”。同行内开/闭块（如 `if c { let x = 1 }`）会落到外层块（DAP 的 DWARF
+/// 变量只有声明行，没有列号/词法作用域表）。GL-11e 起 `visible_locals` 对局部变量优先用
+/// `block_spans`+`decl_pos_on_line` 按声明位置取最内层块；本函数作为参数/找不到声明位置时的回退。
 fn block_ends(src: &str) -> Vec<u32> {
     // 1) 去掉字面量/注释，保留换行，得到仅含代码字符的副本。
     let mut code = String::with_capacity(src.len());
@@ -1675,6 +1682,168 @@ fn block_ends(src: &str) -> Vec<u32> {
             .unwrap_or(0);
     }
     ends
+}
+
+/// GL-11e：源码花括号块的**字节位置 + 行号**（跳过字符串/字符字面量、`//` 与可嵌套 `/* */` 注释）。
+/// 与 `block_ends` 同源启发式，但保留位置，供按变量声明名在源码行的位置取**最内层**块。
+#[derive(Debug, Clone, Copy)]
+struct BlockSpan {
+    open_line: u32,
+    open_pos: usize,
+    close_line: u32,
+    close_pos: usize,
+}
+
+fn block_spans(src: &str) -> Vec<BlockSpan> {
+    let mut stack: Vec<(u32, usize)> = Vec::new();
+    let mut out: Vec<BlockSpan> = Vec::new();
+    let mut line = 1u32;
+    let mut block_comment = 0usize;
+    let mut it = src.char_indices().peekable();
+    while let Some((idx, c)) = it.next() {
+        if block_comment > 0 {
+            match c {
+                '/' if it.peek().map(|&(_, x)| x) == Some('*') => {
+                    it.next();
+                    block_comment += 1;
+                }
+                '*' if it.peek().map(|&(_, x)| x) == Some('/') => {
+                    it.next();
+                    block_comment -= 1;
+                }
+                '\n' => line += 1,
+                _ => {}
+            }
+            continue;
+        }
+        match c {
+            '\n' => line += 1,
+            '"' => {
+                while let Some((_, d)) = it.next() {
+                    if d == '\\' {
+                        if let Some((_, e)) = it.next() {
+                            if e == '\n' {
+                                line += 1;
+                            }
+                        }
+                        continue;
+                    }
+                    if d == '"' {
+                        break;
+                    }
+                    if d == '\n' {
+                        line += 1;
+                    }
+                }
+            }
+            '\'' => {
+                while let Some((_, d)) = it.next() {
+                    if d == '\\' {
+                        if let Some((_, e)) = it.next() {
+                            if e == '\n' {
+                                line += 1;
+                            }
+                        }
+                        continue;
+                    }
+                    if d == '\'' {
+                        break;
+                    }
+                    if d == '\n' {
+                        line += 1;
+                    }
+                }
+            }
+            '/' if it.peek().map(|&(_, x)| x) == Some('/') => {
+                while let Some(&(_, d)) = it.peek() {
+                    if d == '\n' {
+                        break;
+                    }
+                    it.next();
+                }
+            }
+            '/' if it.peek().map(|&(_, x)| x) == Some('*') => {
+                it.next();
+                block_comment = 1;
+            }
+            '{' => stack.push((line, idx)),
+            '}' => {
+                if let Some((open_line, open_pos)) = stack.pop() {
+                    out.push(BlockSpan {
+                        open_line,
+                        open_pos,
+                        close_line: line,
+                        close_pos: idx,
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+fn is_ident_char(c: char) -> bool {
+    c.is_alphanumeric() || c == '_'
+}
+
+/// GL-11e：在 `decl_line` 行内定位变量 `name` 的声明名字节位置（1 基行号；找不到返回 None）。
+/// 轻量启发式：优先 `let`/`mut` 后的出现（`let x = x + 1`、`if x == 1 { let x = 2 }` 取后者），
+/// 其次参数表/模式里 `(`/`,`/`[` 后的出现（`fn f(x: i64)`、`let (a, b) = ...`），否则第一个整词出现。
+/// 不跳过行内字符串/注释里的同名文本（无 DWARF 列号/作用域表；找不到/定位错时回退 `block_ends` 按行启发式）。
+fn decl_pos_on_line(src: &str, decl_line: u32, name: &str) -> Option<usize> {
+    if name.is_empty() || decl_line == 0 {
+        return None;
+    }
+    let mut off = 0usize;
+    let mut found: Option<(usize, &str)> = None;
+    for (i, l) in src.split_inclusive('\n').enumerate() {
+        if i as u32 + 1 == decl_line {
+            found = Some((off, l.trim_end_matches(['\n', '\r'])));
+            break;
+        }
+        off += l.len();
+    }
+    let (off, line) = found?;
+    let mut best: Option<(u8, usize)> = None;
+    for (pos, _) in line.match_indices(name) {
+        let before_ok = line[..pos]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !is_ident_char(c));
+        let after_ok = line[pos + name.len()..]
+            .chars()
+            .next()
+            .is_none_or(|c| !is_ident_char(c));
+        if !before_ok || !after_ok {
+            continue;
+        }
+        let before = line[..pos].trim_end();
+        let prev_word = before
+            .rsplit(|c: char| !is_ident_char(c))
+            .next()
+            .unwrap_or("");
+        let evidence = if prev_word == "let" || prev_word == "mut" {
+            3
+        } else if before.ends_with('(') || before.ends_with(',') || before.ends_with('[') {
+            2
+        } else {
+            1
+        };
+        if best.is_none_or(|(e, _)| evidence > e) {
+            best = Some((evidence, off + pos));
+        }
+    }
+    best.map(|(_, p)| p)
+}
+
+/// GL-11e：包含字节位置 `pos` 的**最内层**花括号块的结束行（无则 None）。
+fn innermost_block_end(spans: &[BlockSpan], pos: usize) -> Option<u32> {
+    spans
+        .iter()
+        .filter(|b| b.open_pos < pos && pos < b.close_pos)
+        .min_by_key(|b| b.close_pos - b.open_pos)
+        .map(|b| b.close_line)
 }
 
 /// 第 178 轮（DAP 聚合变量）：DWARF `DW_TAG_structure_type` 的字段布局。
@@ -5844,10 +6013,11 @@ impl Debugger {
         };
         let fn_line = scope.decl_line.max(1);
         // 第 288 轮：词法块结束隐藏——声明所在块已结束（当前行 > 块结束行）时不再显示该变量。
-        let block_ends = self
-            .source_text()
-            .map(|s| block_ends(&s))
-            .unwrap_or_default();
+        // GL-11e：局部变量按声明名在源码行的字节位置取**最内层**块（修「声明行同时开块」如
+        // `if c { let inner = ...` 误取外层块、出块后仍显示）；参数与找不到声明位置时回退按行启发式。
+        let src = self.source_text();
+        let block_ends = src.as_deref().map(block_ends).unwrap_or_default();
+        let block_spans = src.as_deref().map(block_spans).unwrap_or_default();
         let mut chosen: BTreeMap<&str, &VarInfo> = BTreeMap::new();
         for v in &scope.vars {
             if !matches!(v.loc, VarLoc::Fbreg(_)) {
@@ -5861,10 +6031,23 @@ impl Debugger {
             if !visible {
                 continue;
             }
-            let block_end = block_ends
-                .get((v.decl_line.max(1) - 1) as usize)
-                .copied()
-                .unwrap_or(0);
+            let block_end = if v.decl_line > fn_line {
+                src.as_deref()
+                    .and_then(|s| decl_pos_on_line(s, v.decl_line, &v.name))
+                    .and_then(|pos| innermost_block_end(&block_spans, pos))
+                    .unwrap_or_else(|| {
+                        block_ends
+                            .get((v.decl_line.max(1) - 1) as usize)
+                            .copied()
+                            .unwrap_or(0)
+                    })
+            } else {
+                // 参数（声明行 = 函数声明行）：沿用按行启发式（函数体内可见性由 line >= fn_line 管）。
+                block_ends
+                    .get((v.decl_line.max(1) - 1) as usize)
+                    .copied()
+                    .unwrap_or(0)
+            };
             if block_end > 0 && line > block_end {
                 continue;
             }
@@ -7901,6 +8084,88 @@ Address            Line   Column File   ISA Discriminator OpIndex Flags
         assert!(
             apply_unwind_codes(&codes_rbp, 1, 1, 0, 0x1000, 0x2000, &mut regs3, &mut no_mem)
                 .is_none()
+        );
+    }
+
+    /// GL-11e：源码花括号位置启发式——同一行开块（`if c { let inner = ...`）/同行开闭块取最内层块。
+    #[test]
+    fn block_spans_find_innermost_block_for_same_line_opens() {
+        let src = "\
+fn main() {
+    let outer = 1i64
+    if outer == 1i64 { let inner = 99i64
+        let used = inner + 1i64
+    }
+    let after = 2i64
+    if after == 2i64 { let only = 5i64 }
+    let tail = 3i64
+}
+";
+        let spans = block_spans(src);
+        assert!(
+            spans.iter().any(|b| b.open_line == 3 && b.close_line == 5),
+            "应有 if-inner 块 (3,5)：{spans:?}"
+        );
+        assert!(
+            spans.iter().any(|b| b.open_line == 7 && b.close_line == 7),
+            "应有单行 if-only 块 (7,7)：{spans:?}"
+        );
+        // inner 声明在 `if ... { let inner`（同行开块）：最内层块结束行=5（旧按行启发式取外层 main=9）。
+        let p_inner = decl_pos_on_line(src, 3, "inner").expect("应找到 inner 声明");
+        assert_eq!(innermost_block_end(&spans, p_inner), Some(5));
+        let p_after = decl_pos_on_line(src, 6, "after").expect("应找到 after 声明");
+        assert_eq!(innermost_block_end(&spans, p_after), Some(9));
+        // tail 在单行 if 之后（同行、块外）：不应落入单行块 (7,7)。
+        let p_tail = decl_pos_on_line(src, 8, "tail").expect("应找到 tail 声明");
+        assert_eq!(innermost_block_end(&spans, p_tail), Some(9));
+        // only 在单行块内：最内层块结束行=7（块内可见性仍由 line > decl_line 规则管）。
+        let p_only = decl_pos_on_line(src, 7, "only").expect("应找到 only 声明");
+        assert_eq!(innermost_block_end(&spans, p_only), Some(7));
+    }
+
+    /// GL-11e：`decl_pos_on_line` 的声明优先（遮蔽 `let x` / 模式绑定 / 闭包块不吞外层变量）与
+    /// 字符串/字符字面量/注释里的花括号不产生块。
+    #[test]
+    fn decl_pos_on_line_prefers_bindings_and_block_spans_skip_literals() {
+        let src = "\
+fn main() {
+    if x == 1i64 { let x = 2i64 }
+    let (a, b) = pair
+    let g = |v| { let w = v }
+    let s = \"{ not a block }\" // { comment }
+    /* { } */
+    let t = '{'
+}
+";
+        let spans = block_spans(src);
+        let p = decl_pos_on_line(src, 2, "x").expect("应找到 x");
+        let let_pos = src.find("let x = 2i64").expect("源码应有 let x = 2i64");
+        assert!(
+            p > let_pos,
+            "应取 let 后的 x 声明位置（实际 {p}，let x 在 {let_pos}）"
+        );
+        assert_eq!(
+            innermost_block_end(&spans, p),
+            Some(2),
+            "同行开闭块 → 结束行 2"
+        );
+        let pa = decl_pos_on_line(src, 3, "a").expect("应找到 a");
+        let pb = decl_pos_on_line(src, 3, "b").expect("应找到 b");
+        assert_eq!(innermost_block_end(&spans, pa), Some(8));
+        assert_eq!(innermost_block_end(&spans, pb), Some(8));
+        // g 在闭包块之前 → main；w 在闭包块内 → 闭包块结束行 4；不把 g 吞进闭包块。
+        let pg = decl_pos_on_line(src, 4, "g").expect("应找到 g");
+        let pw = decl_pos_on_line(src, 4, "w").expect("应找到 w");
+        assert_eq!(innermost_block_end(&spans, pg), Some(8));
+        assert_eq!(innermost_block_end(&spans, pw), Some(4));
+        assert_eq!(
+            spans.len(),
+            3,
+            "花括号块数应为 3（main/单行 if/闭包），实际：{spans:?}"
+        );
+        assert!(
+            decl_pos_on_line(src, 1, "x").is_none(),
+            "fn main() 行没有 x → None（回退按行启发式）"
         );
     }
 }

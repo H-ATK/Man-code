@@ -9044,6 +9044,166 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// GL-11e：**声明行同时开块的词法块隐藏**——`if c { let inner = ...` 把局部声明写在块开启行，旧按行
+/// 启发式会把 `inner` 记到外层块结束行，出块后仍显示/可 evaluate（实测 out-of-scope 的 99 泄漏）。
+/// 现在按声明名在源码行的位置取最内层块：块内 `inner` 可见；出块后 `inner/used` 隐藏、`evaluate inner` 失败；
+/// 外层 `outer`/`after` 正常可见。
+#[test]
+fn dap_hides_same_line_open_block_local_after_block() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let outer = 1i64
+    if outer == 1i64 { let inner = 99i64
+        let used = inner + 1i64
+        print(\"in=@{used}\")
+    }
+    let after = 2i64
+    let sum = outer + after
+    return sum
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    // 注意：`print(...)` 行（9）在当前 `-g` 行表里没有独立行（内联/运行时调用归到 line 8），
+    // 因此断点设在块内 `let used = inner + 1i64` 行（8）：此时 inner=99 可见、used 尚未声明。
+    let bp_in = find("let used = inner + 1i64");
+    let bp_after = find("let sum = outer + after");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-sameline-block");
+    let src = dir.join("slb.man");
+    let exe = dir.join("slb.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{bp_in}}},{{\"line\":{bp_after}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 {bp_in}/{bp_after} 行应该都能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stopped.contains(&format!("\"line\":{bp_in}")),
+        "应先停在块内第 {bp_in} 行：{stopped}"
+    );
+    // 块内：inner=99 可见（声明行同时开块不影响块内可见性）；after 尚未声明。
+    dap.send("variables", "{\"variablesReference\":2}");
+    let in_block = dap.response(dap.seq);
+    assert!(
+        in_block.contains("\"name\":\"outer\"")
+            && in_block.contains("\"name\":\"inner\"")
+            && in_block.contains("\"value\":\"99\"")
+            && !in_block.contains("\"name\":\"after\""),
+        "块内 Locals 应含 outer/inner=99（after 尚未声明）：{in_block}"
+    );
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"inner\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ein = dap.response(dap.seq);
+    assert!(
+        ein.contains("\"success\":true") && ein.contains("\"result\":\"99\""),
+        "块内 evaluate inner 应为 99：{ein}"
+    );
+
+    // 继续到出块后：inner/used 必须隐藏、evaluate inner 必须失败（旧代码泄漏 inner=99）；outer/after 可见。
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let stopped2 = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stopped2.contains(&format!("\"line\":{bp_after}")),
+        "应停在出块后第 {bp_after} 行：{stopped2}"
+    );
+    dap.send("variables", "{\"variablesReference\":2}");
+    let after_block = dap.response(dap.seq);
+    assert!(
+        after_block.contains("\"name\":\"outer\"")
+            && after_block.contains("\"name\":\"after\"")
+            && after_block.contains("\"value\":\"2\""),
+        "出块后 Locals 应含 outer/after=2：{after_block}"
+    );
+    assert!(
+        !after_block.contains("\"name\":\"inner\"") && !after_block.contains("\"name\":\"used\""),
+        "出块后声明行同时开块的 inner/used 应隐藏（旧启发式会泄漏 inner=99）：{after_block}"
+    );
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"inner\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ein_after = dap.response(dap.seq);
+    assert!(
+        !ein_after.contains("\"success\":true"),
+        "出块后 evaluate inner 应失败（不可见；旧代码返回 99）：{ein_after}"
+    );
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"outer + after\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let esum = dap.response(dap.seq);
+    assert!(
+        esum.contains("\"success\":true") && esum.contains("\"result\":\"3\""),
+        "出块后 evaluate outer + after 应为 3：{esum}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cont2 = dap.response(dap.seq);
+    assert!(cont2.contains("\"success\":true"), "continue2: {cont2}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":3"),
+        "main 应返回 1+2=3：{exited}"
+    );
+    let _ = dap.wait_exit(3000);
+    drop(dap);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// 第 289 轮：运行中 `pause`——读请求线程 + 等待调试事件 20ms 轮询；`pause` →
 /// `DebugBreakProcess` → `stopped` reason=`pause`；应答先于事件；停住后重复 `pause` 只应答。
 #[test]

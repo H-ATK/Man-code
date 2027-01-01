@@ -55,6 +55,19 @@
   - 是否阻塞当前切片：**否**（GL-11e 未关闭；需 Lead 裁定口径与排期，不新开 IR/P0、不 waiver）。
   - fixer 修复 commit/验证：不适用（需求缺口，非既有 bug；fixer 若接 CFI/平台项需 Lead 先定写域/验收口径，勿与 b29 WIP 抢写）。
 
+- **ISS-20270101-06**｜2027-01-01 / 来源：dap-debug GL-11e DAP 切片 3「完整变量」盘点（非 DAP 代码 bug；DWARF 变量覆盖缺口，需 codegen/MIR 写域）｜严重度 P2（调试信息质量；GL-11e/GAP-24 完整变量剩余；非 P0）｜状态 OPEN（交 Lead 排期/core-2 或 fixer）
+  - 现象（DAP 只能显示 DWARF 发出的 DIE；以下变量当前 `-g` 产物**没有** DIE，DAP Locals/evaluate 看不到，非 DAP 可独立修）：
+    1. **`Box<T>` / `HashMap<K,V>` 局部变量无 DWARF 变量/类型 DIE**：实测源 `let b: Box<i64> = box_new(42i64); let bv = *b; let mut m: HashMap<i64,i64> = hashmap_new(); hashmap_insert(m,7i64,70i64); let mv = hashmap_get(m,7i64); ...` → `llvm-dwarfdump --debug-info` 只有 `bv/mv/o/ov/r/rv/z`，**没有 `b`/`m`**（`emit.rs` 的 DWARF 变量发射只覆盖其支持类型）；DAP `variables ref=2` 不列 `b`/`m`、`evaluate b/m` 报「未知变量」（实测 probe4/probe b2）。
+    2. **全局/静态变量无 DWARF DIE**：实测 `const C: i64 = 7i64; static mut G: i64 = 5i64` → `--debug-info` 只有 main 内 `y`，无 `G`；`llvm-readobj --symbols`/`llvm-nm` 有符号 `G`（@0x140075000 .data）。DAP 无 Globals 作用域/不能 evaluate 全局（`Box`/`HashMap` 之外，`static` 的 `#[no_mangle]`/可变访问语义也未在 DWARF 表达）。
+    3. **`print(...)` 等运行时调用行在 `-g` 行表无独立行**：实测 `print("in=@{used}")`（第 9 行）无行表行，调用归到前一行 8 → 断点设在该行不解析（本轮测试改在 `let used = ...` 第 8 行；与 DAP 无关）。
+    - 反面（已正常，无需改）：结构体字段里的数组 `[[i64;2];2]`/`[Inner;2]`/`[i64;5]`、`Vec<i64>`/`Vec<Inner>`、`String`、带载荷枚举、嵌套结构体、`&[i64]`/`&[Point]`/`&[String]`/`&[&str]` 切片、`Option/Result` 局部（使用后）均能显示/展开/evaluate（探针 `dap-probe` 实测；无代码改动）。
+  - 复现：`crates/lanc/src/dap.rs` 头「明确没做」；临时源见本报告 §盘点（`Box`/`HashMap` 与 `static mut G`）；`target/debug/lanc -g -o <exe> <src>`；`llvm-dwarfdump --debug-info <exe>` 核对 DW_TAG_variable 列表；DAP `variables`（ref=2）/`evaluate` 实测缺变量。
+  - 期望：codegen/MIR 为 `Box<T>`/`HashMap<K,V>` 等内建泛型及 `static`/全局变量发 DWARF `DW_TAG_variable`（+ 类型 DIE / `DW_OP_addr` 位置）→ DAP 再按 DWARF 显示 Globals/变量（DAP 侧可后续加 Globals scope/`evaluate` 全局名；无需 source/symbol 启发式）。`print` 调用行保留源码行以支持行断点。
+  - 实际：DAP 侧如实不显示无 DIE 变量；本轮未改 `emit.rs`/MIR；DAP-only 切片 3 改为修词法块位置隐藏（见 `docs/l9.5/gl-11e-dap-scope-fix-and-variable-inventory-2027-01-01.md`）。
+  - 疑似文件/行：`crates/l-codegen-llvm/src/emit.rs`（DWARF 变量/类型 DIE 发射、runtime 调用 dbg 位置）；`crates/l-mir`/`l-types`（内建泛型类型信息）；DAP 侧后续 `crates/lanc/src/dap.rs`（Globals scope/parse 未做）。**勿与 core-2 当前 OQ-U-05 位域 WIP 抢写**。
+  - 是否阻塞当前切片：**否**（GL-11e 完整变量剩余；非 DAP 单线可独立；不新开 P0/IR）。
+  - fixer 修复 commit/验证：待定（需 Lead 排期；core-2 或 fixer 写域；修后可让 DAP 加 Globals/Box/HashMap 回归测试）。
+
 > 新条目格式：
 > - **ISS-YYYYMMDD-NN**｜发现时间 / 来源（b29 切片）｜严重度（P0/P1/P2/阻塞/非阻塞）｜状态（OPEN / FIXING / FIXED-待复核 / WONTFIX-用户决定）
 >   - 现象：
