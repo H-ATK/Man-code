@@ -14,7 +14,7 @@
 
 ## 0. 先读什么（省 token）
 1. 本文件 + `HANDOFF.md` + `status/manifest.json` + 当前任务直接相关文件。
-2. 查决策：`设计文档/19`（只 grep/按节，不整读）；查历史/测试：`21`、`KNOWN_PITFALLS`、`17`、`Gate` 只读摘要或 grep；归档默认不读。
+2. 查决策：先读 `设计文档/19-当前有效决策速查.md`（约 5.5KB）；完整条文再 grep `设计文档/19`（不整读）；文档地图见 `设计文档/AI-INDEX.md`；查历史/测试：`21`、`KNOWN_PITFALLS`、`17`、`Gate` 只读摘要或 grep；归档默认不读。
 3. 当前值只认 `manifest.json` + `HANDOFF.md`；历史数字、21、归档不作当前状态。
 4. 体量：AGENTS≤14KB（目标≤10KB）、HANDOFF≤8KB、manifest≤30KB；长内容写 19/docs/l9.5/archive，不堆入口文件。
 
