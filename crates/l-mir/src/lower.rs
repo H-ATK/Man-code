@@ -67,6 +67,8 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
     // 免得降级时"按特征找一个 i32"（找不到就会返回错类型 → 静默错值）
     let tag_ty = types.u32();
     let bool_ty = types.bool();
+    // 2027-01-01 GL-11c：HashMap for-each 快照 `(i64, i64)` 类型查找需要 i64 TyId（降级期 TypeTable 只读）。
+    let i64_ty = types.i64();
     // `usize` 的 TyId 也先登记；遍历循环（D63）要拿它当索引类型。
     let usize_ty = types.usize();
     let u8_ty = types.u8();
@@ -149,6 +151,7 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
         b.tag_ty = tag_ty;
         b.overflow_checks = opts.overflow_checks;
         b.bool_ty = bool_ty;
+        b.i64_ty = i64_ty;
         b.usize_ty = usize_ty;
         b.unit_ty = unit_ty;
         b.u8_ty = u8_ty;
@@ -2548,6 +2551,9 @@ struct FnBuilder<'a> {
 
     locals: Vec<Local>,
     local_map: Vec<Option<LocalId>>,
+    /// 2027-01-01 GL-11c：lower 内部合成的 HIR 局部（`for ... in hashmap` 的快照 temp；id=`u32::MAX-1`）。
+    /// `lookup` 优先查本表，避免与真实 HIR 局部（连续编号）冲突或为保留 id 扩容 `local_map`。
+    synthetic_locals: std::collections::HashMap<u32, LocalId>,
     params: Vec<LocalId>,
 
     blocks: Vec<BlockDraft>,
@@ -2654,6 +2660,9 @@ struct FnBuilder<'a> {
 
     /// `bool` 的 `TyId`
     bool_ty: TyId,
+
+    /// `i64` 的 `TyId`（2027-01-01 GL-11c：HashMap for-each 快照 `(i64, i64)` 查找）
+    i64_ty: TyId,
 
     /// `usize` 的 `TyId`（D63：切片遍历的索引/长度类型）
     usize_ty: TyId,
@@ -3167,6 +3176,7 @@ impl<'a> FnBuilder<'a> {
             dyn_thunks,
             locals: Vec::new(),
             local_map: Vec::new(),
+            synthetic_locals: std::collections::HashMap::new(),
             params: Vec::new(),
             blocks: Vec::new(),
             current: None,
@@ -3182,6 +3192,7 @@ impl<'a> FnBuilder<'a> {
             tag_ty: TyId(0),
             trap: None,
             bool_ty: TyId(0),
+            i64_ty: TyId(0),
             usize_ty: TyId(0),
             unit_ty: TyId(0),
             u8_ty: TyId(0),
@@ -5713,6 +5724,9 @@ impl<'a> FnBuilder<'a> {
     }
 
     fn lookup(&self, hir: LocalId) -> Option<LocalId> {
+        if let Some(m) = self.synthetic_locals.get(&hir.0) {
+            return Some(*m);
+        }
         self.local_map.get(hir.0 as usize).copied().flatten()
     }
 
@@ -6914,6 +6928,10 @@ impl<'a> FnBuilder<'a> {
         if needs_indexed {
             return self.lower_for_each_indexed(local, iter, iter_ty, body);
         }
+        // 2027-01-01 GL-11c：`HashMap<i64, i64>` 直接 for-each（值/`&m`/`&mut m`/Box 链）——快照式。
+        if matches!(self.types.data(base_ty), l_types::TyData::HashMap { .. }) {
+            return self.lower_for_each_hashmap(local, iter, iter_ty, body);
+        }
         let elem_ty = match self.types.data(iter_ty) {
             l_types::TyData::Slice(e) => *e,
             l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
@@ -7100,6 +7118,86 @@ impl<'a> FnBuilder<'a> {
     ///
     /// 形状同切片遍历：`i = 0; head: i < len; x = <元素>; body; i += 1`。
     /// `continue` 跳到自增块；被遍历值只求值一次；数组长度来自类型常量，Vec 长度来自 `vec_len`。
+    /// 2027-01-01 GL-11c：HashMap 直接 for-each——快照式键值对迭代。
+    ///
+    /// `for (k, v) in m` / `&m` / `&mut m` / Box 链：先 `hashmap_entries(m)` 生成 `Vec<(i64, i64)>` 快照
+    /// （owned；循环体内可改/移 `m`，与 `hashmap_entries(m)` 后再遍历同语义），再复用索引式 Vec 遍历
+    /// （元素 `(i64, i64)` 按值复制；`for (k, v)` 的元组解构由 parser 去糖为隐藏局部 + `let (k, v) = …`）。
+    fn lower_for_each_hashmap(
+        &mut self,
+        local: &LocalId,
+        iter: &HirExpr,
+        iter_ty: TyId,
+        body: &l_hir::HirBlock,
+    ) {
+        let mut map_ty = iter_ty;
+        loop {
+            match self.types.data(map_ty).clone() {
+                l_types::TyData::Box(inner) => map_ty = inner,
+                l_types::TyData::Ref { inner, .. } => map_ty = inner,
+                _ => break,
+            }
+        }
+        if !matches!(self.types.data(map_ty), l_types::TyData::HashMap { .. }) {
+            return;
+        }
+        let mut map_place = match self.try_place(iter) {
+            Some(p) => p,
+            None => {
+                let Some(rv) = self.lower_expr(iter) else {
+                    return;
+                };
+                let id = self.new_live_temp(iter_ty);
+                self.emit(Statement::Assign {
+                    place: Place::local(id),
+                    value: rv,
+                });
+                Place::local(id)
+            }
+        };
+        // 值 Box 链/引用 → Deref 到 HashMap 本身（`&m` 表达式经上面的临时引用同样落到 Deref）。
+        let mut cur = iter_ty;
+        loop {
+            match self.types.data(cur).clone() {
+                l_types::TyData::Box(inner) => {
+                    map_place.projections.push(Projection::Deref { ty: inner });
+                    cur = inner;
+                }
+                l_types::TyData::Ref { inner, .. } => {
+                    map_place.projections.push(Projection::Deref { ty: inner });
+                    cur = inner;
+                }
+                _ => break,
+            }
+        }
+        let i64_ty = self.i64_ty;
+        let Some(pair_ty) = self.types.existing_tuple(&[i64_ty, i64_ty]) else {
+            return;
+        };
+        let Some(vec_ty) = self.types.existing_vec(pair_ty) else {
+            return;
+        };
+        // 用普通具名局部（非 `tmp`/`<...>`）→ 参与作用域末自动 Drop（`tmp` 名会被 should_auto_drop 排除）。
+        let snap = self.new_local(vec_ty, "for_hashmap_entries", false);
+        self.mark_live(snap);
+        self.emit(Statement::Assign {
+            place: Place::local(snap),
+            value: Rvalue::HashMapEntries {
+                map: map_place,
+                ret: vec_ty,
+            },
+        });
+        // 合成 HIR 局部：通过 `synthetic_locals` 覆盖表指向快照 MIR 局部（不占真实 HIR 局部槽位）。
+        let synthetic_id = l_hir::LocalId(u32::MAX - 1);
+        self.synthetic_locals.insert(synthetic_id.0, snap);
+        let synthetic = l_hir::HirExpr {
+            kind: l_hir::HirExprKind::Local(synthetic_id),
+            ty: Some(vec_ty),
+            span: iter.span,
+        };
+        self.lower_for_each_indexed(local, &synthetic, vec_ty, body);
+    }
+
     fn lower_for_each_indexed(
         &mut self,
         local: &LocalId,

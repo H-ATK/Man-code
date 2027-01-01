@@ -966,6 +966,15 @@ impl TypeTable {
     pub fn existing_reference(&self, mutable: bool, inner: TyId) -> Option<TyId> {
         self.interner.get(&TyData::Ref { mutable, inner }).copied()
     }
+    /// 2027-01-01 GL-11c：查**已登记**的 `Vec<T>`（不新建；降级期 TypeTable 只读）。
+    /// 用于 `for (k, v) in m` 快照：checker 已登记 `Vec<(i64, i64)>`，lower 直接取用。
+    pub fn existing_vec(&self, elem: TyId) -> Option<TyId> {
+        self.interner.get(&TyData::Vec(elem)).copied()
+    }
+    /// 2027-01-01 GL-11c：查**已登记**的元组类型（不新建；降级期 TypeTable 只读）。
+    pub fn existing_tuple(&self, items: &[TyId]) -> Option<TyId> {
+        self.interner.get(&TyData::Tuple(items.to_vec())).copied()
+    }
     pub fn array(&mut self, elem: TyId, len: u64) -> TyId {
         self.intern(TyData::Array { elem, len })
     }

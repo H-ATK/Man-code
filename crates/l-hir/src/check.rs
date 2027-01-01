@@ -1040,6 +1040,18 @@ impl Checker<'_> {
                                 }
                             }
                         }
+                        TyData::HashMap { .. } => {
+                            // 2027-01-01 GL-11c：HashMap 直接 for-each——快照式键值对迭代（`for (k, v) in m`/
+                            // `&m`/`&mut m`/Box 链）：元素固定 `(i64, i64)`、按值复制、不消费/不借用 m；
+                            // 先经 `hashmap_entries(m)` 生成 owned Vec 快照再遍历（循环体内改 m 安全）。
+                            let _ = self.check_hashmap_first_cut(base, iter.span);
+                            let i64_ty = self.types.i64();
+                            let pair_ty = self.types.tuple(vec![i64_ty, i64_ty]);
+                            // 预先登记快照 `Vec<(i64, i64)>`：lower 期 TypeTable 只读，按 existing_vec 取用。
+                            let _ = self.types.vec_ty(pair_ty);
+                            elem = Some(pair_ty);
+                            // mode 保持 0：快照复制，(k, v) 均为 i64。
+                        }
                         _ => {}
                     }
                 }
@@ -1078,11 +1090,12 @@ impl Checker<'_> {
                             Diagnostic::error(
                                 codes::UNSUPPORTED,
                                 iter.span,
-                                "`for x in xs` 只能遍历切片、数组或 `Vec<T>`（以及它们的引用 `&v`/`&mut v`/`&arr`/`&mut arr`/`&[T]`；B2-R24 起含 Box 链：`for x in b`/`&b`/`&mut b`，b: Box<Vec<T>>/Box<[T;N]>/Box<Box<...>>）",
+                                "`for x in xs` 只能遍历切片、数组、`Vec<T>` 或 `HashMap<i64, i64>`（以及它们的引用 `&v`/`&mut v`/`&arr`/`&mut arr`/`&[T]`；B2-R24 起含 Box 链：`for x in b`/`&b`/`&mut b`，b: Box<Vec<T>>/Box<[T;N]>/Box<HashMap<i64, i64>>/Box<Box<...>>；HashMap 为快照式键值对迭代）",
                             )
                             .with_help(
                                 "切片/数组：`xs: &[T]`、`&[T; N]` 或数组值；Vec：`for x in &v`/`&mut v`；\
                                  Box 链：`for x in &b`/`&mut b`（b: Box<Vec<T>>/Box<[T;N]>）或 `for x in b`（Copy 元素）；\
+                                 HashMap：`for (k, v) in m`/`&m`/`&mut m`（快照式，键值对 `(i64, i64)` 按值复制；循环内可改 m）；\
                                  整数范围遍历写 `for i in 0..n`",
                             ),
                         );
