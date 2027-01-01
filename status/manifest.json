@@ -126,5 +126,15 @@
     "rounds_total": 40,
     "owner": "b29-takeover"
   },
-  "ledger_b39": "docs/l9.5/mainline-40-rounds-2026-12-31-b39.md"
+  "ledger_b39": "docs/l9.5/mainline-40-rounds-2026-12-31-b39.md",
+  "d509": "User follow-up: prevent future bloat automatically (not periodic cleanup). Policy docs/l9.5/doc-growth-policy.md; scripts/trim_docs.py (rolling windows 17/Gate 20 bullets, 21 10 sections, KP 10 P blocks -> docs/l9.5/archive/round-logs/); scripts/doc_budget.py hard caps/invariants before commit; b29 tools hook; no new schedule/paid; archive preserves evidence.",
+  "doc_budget": {
+    "date": "2027-01-01",
+    "policy": "docs/l9.5/doc-growth-policy.md",
+    "guard": "python scripts/doc_budget.py [--all]",
+    "trim": "python scripts/trim_docs.py",
+    "windows": "17/Gate 20 bullets; 21 10 sections; KP 10 P blocks",
+    "caps": "AGENTS 14336; HANDOFF 8192; manifest 30720; KP 40000; 21 20000; 17/Gate 250000",
+    "status": "b29 hook pending confirmation; first check failures=0 warnings=3"
+  }
 }

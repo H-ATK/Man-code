@@ -62,3 +62,7 @@
 - 归档中的内部节号/链接以备份与 archive 索引为准；个别历史引用可能指向归档。
 - 编辑器归档正文在备份并附 INDEX 指针；Pure/语言归档在仓库与备份双份；UI/驱动归档在备份。
 - 后续维护：新增长文优先进归档/报告，避免入口文件再次膨胀；每 5–10 轮/里程碑可做一次滚动归档。
+
+## 6. 防再膨胀（D509）
+- 不再依赖人工周期清理：入口只留当前状态+指针，细节进轮报告/台账/19；17/Gate 最近 20 条 bullet、21 最近 10 节、KP 最近 10 条 P 自动滚动归档到 `docs/l9.5/archive/round-logs/`（`python scripts/trim_docs.py`）；提交前 `python scripts/doc_budget.py` 硬检查（`--all` 查全仓），超限禁止提交。
+- 完整政策见 `docs/l9.5/doc-growth-policy.md`；预算表见 `scripts/doc_budget.py`。
