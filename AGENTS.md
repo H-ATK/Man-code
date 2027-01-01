@@ -3,7 +3,7 @@
 >
 > **🧭 用户 10:42–10:58（D495–D498）**：①语言清单全量（1.0=Gate-L+全部语言清单项）；顺序 **语言→编辑器→驱动库**（四驱动库 post-Gate-E；D503：Pure 最后且暂搁置）；Gate-L NOT_PASSED 仍不可开实现。②编辑器**各路径页面独立重写**（非统一界面，仅真可复用组件复用）；模式外功能不存在；**函数定位条每页必备**；首期 EMB/DRV/LIB+项目中心（ISO/APP 设计保留、首期不展示入口）。③全设计文档审阅完成（D498）；④UI/驱动仓只做文档级修订（HOLD 对实现仍有效）；无付费/不称 clean。
 >
-> **▶ 接管（B39 R8；D473）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B39 8/40；tests 2915；miscompile 989/989；探针 728/6552；不称 clean。**
+> **▶ 接管（B39 R9；D473）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B39 9/40；tests 2916；miscompile 990/990；探针 729/6561；不称 clean。**
 >
 > **▶ B38 40/40 收口（2026-12-31）：R1–R40 完成（b29-takeover，D473）；tests 2907；miscompile 981/981；探针 720/6480；矩阵 r1035；B38 clean 0/40；checkpoint 951/961/971/981 全过；B39 待 Lead 通知（不自动开）。**
 >
