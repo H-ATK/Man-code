@@ -1,10 +1,10 @@
 {
-  "updated_at": "2027-01-01T12:10:49+08:00",
+  "updated_at": "2027-01-01T12:55:00+08:00",
   "stage": "D508 current（2027-01-01）：B38 40/40（cb40af99d）；b29-takeover 继续 B39 R1–R40；Gate-L NOT_PASSED；1.0 未完成；不发布/无付费/不称 clean；文档已 token 瘦身。",
   "tests": 2907,
   "commit": "B38-R40（GL-11j 批 964 Σ (n^5 mod 100)（n≤N） 4 O；miscompile 981/981；tests 2907；B38 40/40；见 git log）",
   "miscompile_probes": 981,
-  "state": "▶ B38 40/40（R40 Σ (n^5 mod 100)（n≤N））；tests 2907；miscompile 981/981；探针 720/6480；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/40；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B38 40/40（R40 Σ (n⁵ mod 100)）；tests 2907；miscompile 981/981；探针 720/6480；clean 0/40；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "evidence_counts": "B38-R40 aligned; totals 131/2911/6/2905/2907 (131 bins); snapshot docs/l9.5/evidence-counts.json",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
@@ -50,10 +50,11 @@
     "status": "frozen"
   },
   "b38": {
-    "state": "ACTIVE 40/40 by b29-takeover; R40 b964 sum of n^5 modulo 100; tests 2907; miscompile 981/981; probes 720 dirs/6480; matrix r1035",
+    "state": "CLOSED 40/40 by b29-takeover; R1-R40; tests 2907; miscompile 981/981; probes 720 dirs/6480; matrix r1035; final b38-final-2026-12-31.md",
     "rounds_done": 40,
     "rounds_total": 40,
-    "owner": "b29-takeover"
+    "owner": "b29-takeover",
+    "final": "docs/l9.5/b38-final-2026-12-31.md"
   },
   "ledger_b38": "docs/l9.5/mainline-40-rounds-2026-12-31-b38.md",
   "takeover": {
