@@ -4,7 +4,7 @@
   "tests": 2917,
   "commit": "latest 552e4a6fa（GL-04e S2）；origin/main 同步；D522 docs 见 git log",
   "miscompile_probes": 991,
-  "state": "▶ D524 清单优先：主线 AI（D523 接手）自动续轮 + 文档压缩——每轮只代码+测试+必要规范（不写独立报告/状态）；每 GL 项完成汇总一次；立即自动下一轮/下一项直到整个 Gate-L 清单推完并完成最终验证/性能/优化；当前 GL-08 余项→GL-04f；Gate-L NOT_PASSED；不称 clean",
+  "state": "▶ 2027-01-01 16:00 主线 AI 按用户要求暂停（GL-04f 进行中，未完成、不称 clean）：已落 fmt canonical 折行 `124ca8a95`、块尾值规则 `E-BLOCK-TAIL` `1265bada9`、03 §9 命名/风格/文案规范 `b670cb10e`、`if let`/`while let` `6553e3dad`、`let ... else` `79a7cc5a7`、`@` 规范表现状+5 tests `3a6c35220`；GL-08 G8-5a `b5f632d18`。续点：GL-04f 余项（`@` 格式说明符/Display、guard、语法糖去糖对照、手册示例/回归）→ GL-08 余项（Man std 模块/其余 E-PLATFORM-*/try_*/OOM 注入/ISS-02）→ 清单余项。Gate-L NOT_PASSED；1.0 未完成；IR-83 OPEN；GAP-07/17/19/20 OPEN；B39 R10 停（tests 2917；miscompile 991/991；探针 730/6570）。",
   "evidence_counts": "B39-R10 aligned; totals 131/2921/6/2915/2917 (131 bins); snapshot docs/l9.5/evidence-counts.json",
   "release_status": "无正式 Release；无远端 tag；本地保留 6 个 D121 前历史 tag（v0.1.0–v0.5.0、dev-latest），未推远端/不用于发布；Gate-L NOT_PASSED；1.0 未完成",
   "release_policy": {
@@ -302,5 +302,6 @@
     "unchanged": "D514 list-first + final verification deferred; D517 path-limited commits; D519 trial deferred; P0 no waiver; no Gate/GL/IR closure; no clean; no release/tag/binary; no paid; no schedule/no new AI",
     "rule_file": "docs/l9.5/mainline-auto-loop-2027-01-01.md"
   },
-  "auto_loop": true
+  "auto_loop": true,
+  "gl04f": "IN PROGRESS (paused 2027-01-01 by user): landed fmt wrap 124ca8a95; block-tail E-BLOCK-TAIL 1265bada9; naming/style/diag spec 03 §9 b670cb10e; if let/while let 6553e3dad; let ... else 79a7cc5a7; @ spec table + at_format 5 tests 3a6c35220. Remaining: @ format specifiers/Display, guard, sugar desugar tests, manual/regression (GL-05/08 deps). GL-04f/GAP-19 NOT closed."
 }
