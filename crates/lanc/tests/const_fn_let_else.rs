@@ -2,7 +2,7 @@
 //!
 //! 覆盖：`Option::Some(x)` 载荷绑定 + `None` 走发散 else；字面量模式 + `else { continue }` 循环；
 //! 自定义枚举双载荷绑定 + 无载荷变体走 else。模式口径与 `match` 一致（单层：`_`/变体/字面量）。
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 
 fn lanc() -> &'static str {

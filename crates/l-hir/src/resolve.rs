@@ -4394,16 +4394,7 @@ impl Resolver<'_> {
                 else {
                     unreachable!()
                 };
-                let ast::Pat::Struct {
-                    name,
-                    tuple,
-                    elems,
-                    span: pspan,
-                } = pat
-                else {
-                    unreachable!()
-                };
-                self.resolve_struct_let(name, *tuple, elems, *pspan, ty, init, *span, &mut stmts);
+                self.resolve_struct_let(pat, ty, init, *span, &mut stmts);
                 continue;
             }
             stmts.push(self.resolve_stmt(stmt));
@@ -4525,15 +4516,22 @@ impl Resolver<'_> {
     /// 元组结构体按位置 `0..n-1`（`_` 允许）；绑定顺序 = 模式顺序，未绑定/剩余字段随临时作用域末析构。
     fn resolve_struct_let(
         &mut self,
-        name: &str,
-        tuple: bool,
-        elems: &[ast::Pat],
-        pat_span: Span,
+        pat: &ast::Pat,
         ty: &Option<ast::Type>,
         init: &Option<ast::Expr>,
         span: Span,
         out: &mut Vec<HirStmt>,
     ) {
+        let ast::Pat::Struct {
+            name,
+            tuple,
+            elems,
+            span: pat_span,
+        } = pat
+        else {
+            return;
+        };
+        let (name, tuple, elems, pat_span) = (name.as_str(), *tuple, elems.as_slice(), *pat_span);
         if init.is_none() {
             self.diags.push(Diagnostic::error(
                 codes::EXPECTED_TOKEN,

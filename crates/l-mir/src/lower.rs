@@ -968,6 +968,7 @@ enum ConstPathSeg {
 /// `const fn` 赋值目标：`Local` 根 + 字段/数组下标路径（`a[i] = v`、`p.xs[i].f = v` 等）。
 /// 返回 `(根局部, 根类型, 路径段)`；解引用等其余形态返回 `Ok(None)`（仍显式不支持）。
 /// 下标表达式在这里按常量求值并做数组边界检查（与读路径同口径）。
+#[allow(clippy::type_complexity)]
 fn const_assign_place(
     place: &HirExpr,
     types: &TypeTable,
@@ -1112,7 +1113,7 @@ fn const_path_update(
                 }
                 _ => return None,
             };
-            let phys = const_phys_field_index(&def, idx)?;
+            let phys = const_phys_field_index(def, idx)?;
             let bitfield = def.bit_fields.get(idx).copied().flatten();
             if rest.is_empty() {
                 if let Some(pos) = bitfield {
@@ -1421,7 +1422,7 @@ fn eval_const_field(
     let phys = match types.data(base_ty) {
         TyData::Struct(id) => types
             .struct_def(*id)
-            .and_then(|def| const_phys_field_index(&def, idx)),
+            .and_then(|def| const_phys_field_index(def, idx)),
         // 元组无位域物理打包：逻辑下标即成员下标。
         TyData::Tuple(_) => Some(idx),
         _ => None,
@@ -1682,6 +1683,7 @@ fn eval_const_fn_body(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn eval_const_block_impl(
     block: &HirBlock,
     ret_ty: TyId,
@@ -3363,7 +3365,7 @@ fn scan_arg_borrows_expr(
                 && scan_arg_borrows_expr(start, roots, muts)
                 && end
                     .as_ref()
-                    .map_or(true, |e| scan_arg_borrows_expr(e, roots, muts))
+                    .is_none_or(|e| scan_arg_borrows_expr(e, roots, muts))
         }
         HirExprKind::Unary { op, expr } => {
             if matches!(op, UnOp::Ref | UnOp::RefMut) {
@@ -3529,7 +3531,7 @@ fn ps_expr(
                 && ps_expr(start, holder, in_loop, false, s)
                 && end
                     .as_ref()
-                    .map_or(true, |e| ps_expr(e, holder, in_loop, false, s))
+                    .is_none_or(|e| ps_expr(e, holder, in_loop, false, s))
         }
         HirExprKind::Unary { op, expr } => {
             if matches!(op, UnOp::Ref | UnOp::RefMut) {
@@ -11047,9 +11049,7 @@ impl<'a> FnBuilder<'a> {
                 }
                 // OQ-U-05：位域读——读存储单元（字节投影）→ `>> bit_offset` → `& mask`（LSB 位序；无符号扩展）。
                 if let Some(pos) = self.types.bit_field_named(cur_ty, name) {
-                    let Some((_, _, field_ty)) = self.types.field_by_name(cur_ty, name) else {
-                        return None;
-                    };
+                    let (_, _, field_ty) = self.types.field_by_name(cur_ty, name)?;
                     place.projections.push(Projection::Field {
                         name: name.clone(),
                         ty: field_ty,

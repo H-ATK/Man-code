@@ -1432,12 +1432,8 @@ impl<'a> Mono<'a> {
 
     /// 记一次实例化请求：去重 → 预算 → 入队；返回实例名（预算/arity 失败返回 None）。
     fn request_instance(&mut self, base: &str, args: &[Type], span: Span) -> Option<String> {
-        let Some(tpl) = self.generics.get(base).copied() else {
-            return None;
-        };
-        let Some(args) = self.bind_args(base, &tpl.type_params, args, span) else {
-            return None;
-        };
+        let tpl = self.generics.get(base).copied()?;
+        let args = self.bind_args(base, &tpl.type_params, args, span)?;
         if tpl.type_params.iter().any(|p| !p.bounds.is_empty()) {
             let mut bmap: HashMap<String, Type> = HashMap::new();
             for (p, a) in tpl.type_params.iter().zip(args.iter()) {
@@ -1489,14 +1485,11 @@ impl<'a> Mono<'a> {
     fn request_type_instance(&mut self, base: &str, args: &[Type], span: Span) -> Option<String> {
         let (tparams, is_enum) = if let Some(t) = self.generic_structs.get(base).copied() {
             (t.type_params.clone(), false)
-        } else if let Some(e) = self.generic_enums.get(base).copied() {
-            (e.type_params.clone(), true)
         } else {
-            return None;
+            let e = self.generic_enums.get(base).copied()?;
+            (e.type_params.clone(), true)
         };
-        let Some(args) = self.bind_args(base, &tparams, args, span) else {
-            return None;
-        };
+        let args = self.bind_args(base, &tparams, args, span)?;
         if tparams.iter().any(|p| !p.bounds.is_empty()) {
             let mut bmap: HashMap<String, Type> = HashMap::new();
             for (p, a) in tparams.iter().zip(args.iter()) {
@@ -1589,10 +1582,10 @@ impl<'a> Mono<'a> {
         self.fix_type(&s, map)
     }
 
-    fn fix_type(&mut self, t: &Type, map: &HashMap<String, Type>) -> Type {
+    fn fix_type(&mut self, t: &Type, _map: &HashMap<String, Type>) -> Type {
         match t {
             Type::Generic { name, args } => {
-                let args2: Vec<Type> = args.iter().map(|a| self.fix_type(a, map)).collect();
+                let args2: Vec<Type> = args.iter().map(|a| self.fix_type(a, _map)).collect();
                 if self.generic_structs.contains_key(name) || self.generic_enums.contains_key(name)
                 {
                     match self.request_type_instance(name, &args2, self.ctx_span) {
@@ -1608,30 +1601,30 @@ impl<'a> Mono<'a> {
             }
             Type::Ref { mutable, inner } => Type::Ref {
                 mutable: *mutable,
-                inner: Box::new(self.fix_type(inner, map)),
+                inner: Box::new(self.fix_type(inner, _map)),
             },
             Type::Ptr { mutable, inner } => Type::Ptr {
                 mutable: *mutable,
-                inner: Box::new(self.fix_type(inner, map)),
+                inner: Box::new(self.fix_type(inner, _map)),
             },
-            Type::Cap(inner) => Type::Cap(Box::new(self.fix_type(inner, map))),
+            Type::Cap(inner) => Type::Cap(Box::new(self.fix_type(inner, _map))),
             Type::Array { elem, len } => Type::Array {
-                elem: Box::new(self.fix_type(elem, map)),
+                elem: Box::new(self.fix_type(elem, _map)),
                 len: Box::new(subst_const_expr(len, &self.cur_consts)),
             },
             Type::Slice { elem } => Type::Slice {
-                elem: Box::new(self.fix_type(elem, map)),
+                elem: Box::new(self.fix_type(elem, _map)),
             },
             Type::Fn { params, ret } => Type::Fn {
-                params: params.iter().map(|p| self.fix_type(p, map)).collect(),
-                ret: Box::new(self.fix_type(ret, map)),
+                params: params.iter().map(|p| self.fix_type(p, _map)).collect(),
+                ret: Box::new(self.fix_type(ret, _map)),
             },
             Type::DynFn { params, ret } => Type::DynFn {
-                params: params.iter().map(|p| self.fix_type(p, map)).collect(),
-                ret: Box::new(self.fix_type(ret, map)),
+                params: params.iter().map(|p| self.fix_type(p, _map)).collect(),
+                ret: Box::new(self.fix_type(ret, _map)),
             },
             Type::Tuple(items) => {
-                Type::Tuple(items.iter().map(|i| self.fix_type(i, map)).collect())
+                Type::Tuple(items.iter().map(|i| self.fix_type(i, _map)).collect())
             }
             // GL-11a（2027-01-01）：裸泛型类型用 const 默认值实例化（`Buf` → `Buf$k4`）；
             // 无默认值的缺省仍由 bind_args 报 arity 错（不静默猜）。
@@ -1747,9 +1740,7 @@ impl<'a> Mono<'a> {
                         self.max_bytes,
                         self.top_usage()
                     ),
-                    &format!(
-                        "减少泛型组合/复用具体类型；可用环境变量 MAN_MONO_MAX_BYTES 调整（默认 8388608）"
-                    ),
+                    "减少泛型组合/复用具体类型；可用环境变量 MAN_MONO_MAX_BYTES 调整（默认 8388608）",
                 );
             }
             return false;
@@ -1809,7 +1800,7 @@ impl<'a> Mono<'a> {
                     .collect::<Vec<_>>()
                     .join(", ")
             ),
-            Type::Const(e) => format!("{}", expr_key(e)),
+            Type::Const(e) => expr_key(e),
             Type::Error => "<error>".to_string(),
         }
     }
@@ -2114,7 +2105,7 @@ impl<'a> Mono<'a> {
         }
     }
 
-    fn rewrite_pat(&mut self, p: &Pat, map: &HashMap<String, Type>) -> Pat {
+    fn rewrite_pat(&mut self, p: &Pat, _map: &HashMap<String, Type>) -> Pat {
         match p {
             Pat::Ident { name, mutable } => Pat::Ident {
                 name: name.clone(),
@@ -2122,11 +2113,11 @@ impl<'a> Mono<'a> {
             },
             Pat::Wild => Pat::Wild,
             Pat::Tuple { elems, span } => Pat::Tuple {
-                elems: elems.iter().map(|e| self.rewrite_pat(e, map)).collect(),
+                elems: elems.iter().map(|e| self.rewrite_pat(e, _map)).collect(),
                 span: *span,
             },
             Pat::Box { inner, span } => Pat::Box {
-                inner: Box::new(self.rewrite_pat(inner, map)),
+                inner: Box::new(self.rewrite_pat(inner, _map)),
                 span: *span,
             },
             Pat::Struct {
@@ -2137,7 +2128,7 @@ impl<'a> Mono<'a> {
             } => Pat::Struct {
                 name: name.clone(),
                 tuple: *tuple,
-                elems: elems.iter().map(|e| self.rewrite_pat(e, map)).collect(),
+                elems: elems.iter().map(|e| self.rewrite_pat(e, _map)).collect(),
                 span: *span,
             },
             Pat::Error => Pat::Error,
@@ -2907,10 +2898,10 @@ impl<'a> Mono<'a> {
             let Some((map, consts)) = self.match_impl_pattern(tpl, &base_tparams, ty_args) else {
                 continue;
             };
-            if tpl.type_params.iter().any(|p| !p.bounds.is_empty()) {
-                if !self.check_bounds_map(ty_base, &tpl.type_params, &map, tpl.span) {
-                    continue;
-                }
+            if tpl.type_params.iter().any(|p| !p.bounds.is_empty())
+                && !self.check_bounds_map(ty_base, &tpl.type_params, &map, tpl.span)
+            {
+                continue;
             }
             let savemap = std::mem::take(&mut self.cur_consts);
             self.cur_consts = consts;

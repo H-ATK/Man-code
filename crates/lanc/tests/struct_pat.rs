@@ -13,15 +13,6 @@ fn lanc() -> &'static str {
     env!("CARGO_BIN_EXE_lanc")
 }
 
-fn prepare(tag: &str) -> PathBuf {
-    let d = std::env::temp_dir()
-        .join(format!("lanc-struct-pat-{}", std::process::id()))
-        .join(tag);
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).expect("建临时目录");
-    d
-}
-
 fn source(tag: &str, name: &str, text: &str) -> PathBuf {
     let d = std::env::temp_dir()
         .join(format!("lanc-struct-pat-{}", std::process::id()))

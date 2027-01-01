@@ -6,7 +6,7 @@
 //! - `let ... else` ↔ `match` 表达式；
 //! - `for i in a..b` ↔ `while` + 下标自增；
 //! - `for (a, b) in arr` 元组解构遍历 ↔ `while` + 下标 + 元组字段 `.0/.1`。
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 
 fn lanc() -> &'static str {
@@ -122,6 +122,7 @@ fn for_tuple_destructuring_matches_index_loop() {
 /// - `--emit-mir` 的 `main` 运行时操作计数（算术/位运算/溢出标志/tag/payload/panic）**糖版 == 显式版**；
 /// - 比较/分支计数（`switch`/`eq`/`ne`/`lt`/`le`/`gt`/`ge`）**糖版 ≤ 显式版**（去糖不会引入更多比较/分支）；
 /// - 糖版 MIR 直接是去糖后的原语（`tag`/`payload`/`switch`/`lt` 等），无糖节点残留。
+///
 /// 注：不比较 `storage_live/storage_dead/goto/ret/return/unreachable`（局部临时与返回块形状随写法不同）。
 #[test]
 fn desugar_ir_profile_has_no_hidden_calls_or_allocs() {

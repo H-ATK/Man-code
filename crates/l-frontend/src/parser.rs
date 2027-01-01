@@ -107,7 +107,7 @@ fn parse_format_spec(src: &str) -> Result<crate::ast::FormatSpec, String> {
         && !matches!(bytes[0], b'<' | b'>' | b'^')
     {
         let c = bytes[0];
-        if c < 0x20 || c > 0x7e || c == b'{' || c == b'}' {
+        if !(0x20..=0x7e).contains(&c) || c == b'{' || c == b'}' {
             return Err(format!(
                 "填充字符必须是可打印 ASCII 且不能是花括号：`:{src}`"
             ));
@@ -1790,14 +1790,9 @@ impl Parser {
     fn const_arg_paren_is_expr(&self) -> bool {
         let mut i = 0usize;
         let mut depth = 0usize;
-        loop {
-            match self.peek_at(i) {
-                TokenKind::LParen => {
-                    depth += 1;
-                    i += 1;
-                }
-                _ => break,
-            }
+        while let TokenKind::LParen = self.peek_at(i) {
+            depth += 1;
+            i += 1;
             if i > 256 {
                 return false;
             }

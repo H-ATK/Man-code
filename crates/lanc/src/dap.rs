@@ -3859,7 +3859,7 @@ impl Adapter {
                     Some(jobj(vec![
                         (
                             "source",
-                            jobj(vec![("path", js(&path.display().to_string()))]),
+                            jobj(vec![("path", js(path.display().to_string()))]),
                         ),
                         ("line", jn(*line as u64)),
                         ("column", jn(1)),
@@ -4733,6 +4733,7 @@ fn read_u64(data: &[u8], off: usize) -> u64 {
 ///   注意：返回的第一项是展开后的 sp（尚未 +8 跳过返回地址），调用方负责 `read_u64_at(sp)` 取返回地址、
 ///   `sp + 8` 为调用者 RSP 并写回 `regs[4]`/`regs[5]`。
 #[cfg(windows)]
+#[allow(clippy::too_many_arguments)]
 fn apply_unwind_codes(
     codes: &[u8],
     count: usize,

@@ -106,6 +106,7 @@ fn fmt_stable_tokens(tag: &str, src: &str) -> Vec<String> {
 
 /// 逐糖对照：糖 token 形态存在、显式去糖写法不含该形态；两版 fmt 前后 token 流稳定。
 #[test]
+#[allow(clippy::type_complexity)]
 fn sugar_token_signatures_and_fmt_stability() {
     let iflet_s = r#"fn main() i64 {
     let o: Option<i64> = Option::Some(40i64)

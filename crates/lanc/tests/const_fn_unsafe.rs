@@ -3,7 +3,7 @@
 //! - `unsafe { }`：域/unsafe 检查由前端完成；常量求值按普通块求值（块内无额外权限）；
 //! - `unchecked { }`：块内整数 `+ - *` 按回绕（与运行期 `unchecked` 同语义），其余溢出仍编译错误；
 //! - `unchecked` 是词法作用域：不泄漏进被调 `const fn`（被调函数照常检查）。
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 
 fn lanc() -> &'static str {

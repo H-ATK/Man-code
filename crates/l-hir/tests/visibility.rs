@@ -132,8 +132,10 @@ fn package_ctx_reports_cross_package_internal() {
         plain.diags
     );
     // 启用包上下文：app=0、lib=1 → app 调 lib internal → E-ITEM-INTERNAL，点名项/属包/引用包。
-    let mut ctx = PackageCtx::default();
-    ctx.pkg_names = vec!["app".to_string(), "lib".to_string()];
+    let mut ctx = PackageCtx {
+        pkg_names: vec!["app".to_string(), "lib".to_string()],
+        ..PackageCtx::default()
+    };
     ctx.file_pkg.insert(0, 0);
     ctx.file_pkg.insert(1, 1);
     let out = resolve_with_packages(
@@ -169,8 +171,10 @@ fn package_ctx_allows_same_package_and_public_cross_package() {
             .chain(app.program.items)
             .collect(),
     };
-    let mut ctx = PackageCtx::default();
-    ctx.pkg_names = vec!["app".to_string(), "lib".to_string()];
+    let mut ctx = PackageCtx {
+        pkg_names: vec!["app".to_string(), "lib".to_string()],
+        ..PackageCtx::default()
+    };
     ctx.file_pkg.insert(0, 0);
     ctx.file_pkg.insert(1, 1);
     let out = resolve_with_packages(

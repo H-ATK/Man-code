@@ -8212,7 +8212,7 @@ impl Checker<'_> {
             return None;
         }
         let inner = fields[0];
-        if def.name == format!("Option<{}>", display_type(&self.types, inner)) {
+        if def.name == format!("Option<{}>", display_type(self.types, inner)) {
             Some(inner)
         } else {
             None
