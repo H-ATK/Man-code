@@ -12,6 +12,8 @@
 //!   “长度上下文 E-UNSUPPORTED”负例已迁为正向测试）；自引用/循环依赖仍报错，见 `layout_in_len.rs`。
 //! - 2027-01-01：`offset_of` 支持嵌套结构体字段路径（`offset_of(Outer, mid.inner.b)`）与元组/元组结构体
 //!   数字字段（`offset_of(Pair, 0)`/`offset_of(Wrapper, pair.1)`；含泛型实例与 `#[repr(packed)]`）。
+//! - 2027-01-01：`offset_of` 首参扩到**元组类型**（`offset_of((i64, u8), 0)`/`offset_of((u8, i64), 1)`=8；
+//!   结构体内元组字段 `offset_of(W, t.1)`；const/`const assert`/数组长度/运行期同源；越界/非数字 → `E-FIELD-UNKNOWN`）。
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -492,10 +494,12 @@ fn layout_builtins_tuple_struct_offset_diagnostics() {
             "结构体没有字段 `0`（`offset_of`）",
         ),
         (
-            "tuple_type.man",
-            "fn main() i64 {\n    let o: usize = offset_of((i64, u8), 0)\n    return 0i64\n}\n",
+            // 2027-01-01：元组类型作首参已支持（见 `offset_of_tuple_type_run_and_boundaries`）；
+            // 非结构体/元组（数组/标量等）仍拒。
+            "array_first_arg.man",
+            "fn main() i64 {\n    let o: usize = offset_of([u8; 4], 1)\n    return 0i64\n}\n",
             "E-TYPE-MISMATCH",
-            "`offset_of` 的第一个参数必须是结构体类型（实际不是结构体）",
+            "`offset_of` 的第一个参数必须是结构体或元组类型（实际不是）",
         ),
         (
             "nonstruct_num_path.man",
@@ -509,6 +513,69 @@ fn layout_builtins_tuple_struct_offset_diagnostics() {
         let home = target_home("tuple_off_neg");
         let (exit, _out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
         assert_eq!(exit, Some(1), "{name} 应报错（exit 1）：{err}");
+        assert!(err.contains(code), "{name} 应含 {code}：{err}");
+        assert!(err.contains(needle), "{name} 应含「{needle}」：{err}");
+    }
+}
+
+/// 2027-01-01 GL-11a：`offset_of` 首参扩到**元组类型**——直接元组数字下标 `offset_of((i64, u8), 0)`/
+/// `offset_of((u8, i64), 1)`=8/`offset_of((u8, i64, u16), 2)`=16/`…,1`=8；结构体内元组字段 `offset_of(W, t.1)`=8、
+/// `t.0`=0、`k`=16、`size_of::<W>()`=24；`const`/`const assert`/数组长度 `[u8; offset_of((u8, i64), 1)]`/运行期同源。
+/// 负例：元组越界/非数字下标 → `E-FIELD-UNKNOWN`「元组没有字段 …（数字下标须小于 N）」；const 越界同码；
+/// 数组长度上下文元组越界 → `E-UNSUPPORTED`（长度表达式包装）；数组/标量作首参 → `E-TYPE-MISMATCH`。
+#[test]
+fn offset_of_tuple_type_run_and_boundaries() {
+    let hdr = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
+    let pos = format!(
+        "{hdr}struct W {{ t: (u8, i64), k: u8 }}\nconst OFF: usize = offset_of((u8, i64), 1)\nconst _: () = assert(offset_of((u8, i64), 1) == 8usize)\nconst ARR: [u8; offset_of((u8, i64), 1)] = [0u8; 8usize]\nfn main() i64 {{\n    if offset_of((i64, u8), 0) != 0usize {{ return 1i64 }}\n    if offset_of((u8, i64), 1) != 8usize {{ return 2i64 }}\n    if offset_of((u8, i64, u16), 2) != 16usize {{ return 3i64 }}\n    if offset_of((u8, i64, u16), 1) != 8usize {{ return 4i64 }}\n    if offset_of(W, t.1) != 8usize {{ return 5i64 }}\n    if offset_of(W, t.0) != 0usize {{ return 6i64 }}\n    if offset_of(W, k) != 16usize {{ return 7i64 }}\n    if size_of::<W>() != 24usize {{ return 8i64 }}\n    if size_of::<[u8; offset_of((u8, i64), 1)]>() != 8usize {{ return 9i64 }}\n    if OFF != 8usize || ARR[7] != 0u8 {{ return 10i64 }}\n    let x = offset_of((u8, i64), 1)\n    if x != 8usize {{ return 11i64 }}\n    return 0i64\n}}\n"
+    );
+    let home = target_home("tuple_type_pos");
+    let src = source("tuple_type_pos.man", &pos);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_in(&home, &["--check", sp]);
+    assert_eq!(
+        c,
+        Some(0),
+        "元组 offset_of 正向用例应通过 --check：{out}{err}"
+    );
+    let (c, out, err) = run_in(&home, &["--run", sp]);
+    assert_eq!(c, Some(0), "元组 offset_of 正向用例应 exit 0：{out}{err}");
+    let cases: [(&str, String, &str, &str); 5] = [
+        (
+            "tuple_oob_rt.man",
+            format!("{hdr}fn main() i64 {{\n    let o: usize = offset_of((u8, i64), 2)\n    return 0i64\n}}\n"),
+            "E-FIELD-UNKNOWN",
+            "元组没有字段 `2`（`offset_of`；数字下标须小于 2）",
+        ),
+        (
+            "tuple_named_rt.man",
+            format!("{hdr}fn main() i64 {{\n    let o: usize = offset_of((u8, i64), x)\n    return 0i64\n}}\n"),
+            "E-FIELD-UNKNOWN",
+            "元组没有字段 `x`（`offset_of`；数字下标须小于 2）",
+        ),
+        (
+            "tuple_oob_const.man",
+            format!("{hdr}const O: usize = offset_of((u8, i64), 2)\nfn main() i64 {{ return 0i64 }}\n"),
+            "E-FIELD-UNKNOWN",
+            "元组没有字段 `2`（`offset_of`；数字下标须小于 2）",
+        ),
+        (
+            "tuple_oob_len.man",
+            format!("{hdr}fn main() i64 {{\n    let a: [u8; offset_of((u8, i64), 2)] = [0u8; 8usize]\n    let _ = a\n    return 0i64\n}}\n"),
+            "E-UNSUPPORTED",
+            "元组没有字段 `2`（`offset_of`；数字下标须小于 2）",
+        ),
+        (
+            "array_first.man",
+            format!("{hdr}fn main() i64 {{\n    let o: usize = offset_of([u8; 4], 1)\n    return 0i64\n}}\n"),
+            "E-TYPE-MISMATCH",
+            "`offset_of` 的第一个参数必须是结构体或元组类型（实际不是）",
+        ),
+    ];
+    for (name, text, code, needle) in cases {
+        let src = source(name, &text);
+        let (c, _out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "{name} 应报错（exit 1）：{err}");
         assert!(err.contains(code), "{name} 应含 {code}：{err}");
         assert!(err.contains(needle), "{name} 应含「{needle}」：{err}");
     }

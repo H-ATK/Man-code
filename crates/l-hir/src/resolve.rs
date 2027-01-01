@@ -2254,17 +2254,22 @@ impl Resolver<'_> {
                 let Some(fname) = field.as_deref() else {
                     return Err("`offset_of` 缺少字段名".to_string());
                 };
-                if !matches!(self.types.data(target), TyData::Struct(_)) {
-                    return Err("`offset_of` 的第一个参数必须是结构体类型".to_string());
+                if !matches!(
+                    self.types.data(target),
+                    TyData::Struct(_) | TyData::Tuple(_)
+                ) {
+                    return Err("`offset_of` 的第一个参数必须是结构体或元组类型".to_string());
                 }
-                // 2027-01-01 GL-11a：嵌套结构体字段路径 `outer.inner.x`——逐段累加 field_by_name 偏移。
+                // 2027-01-01 GL-11a：嵌套结构体字段路径 `outer.inner.x`——逐段累加字段偏移；2027-01-01 首参扩到元组
+                // （直接元组用数字下标 `offset_of((i64, u8), 1)`；结构体内元组字段 `offset_of(W, t.1)` 同源）。
                 let direct = !fname.contains('.');
                 let mut cur = target;
                 let mut total = 0u64;
                 for seg in fname.split('.') {
-                    if !matches!(self.types.data(cur), TyData::Struct(_)) {
+                    let cur_is_tuple = matches!(self.types.data(cur), TyData::Tuple(_));
+                    if !matches!(self.types.data(cur), TyData::Struct(_) | TyData::Tuple(_)) {
                         return Err(format!(
-                            "`offset_of` 字段路径 `{fname}` 的 `.{}` 基类型不是结构体（结构体字段链才可求偏移）",
+                            "`offset_of` 字段路径 `{fname}` 的 `.{}` 基类型不是结构体/元组（字段链才可求偏移）",
                             seg
                         ));
                     }
@@ -2274,12 +2279,21 @@ impl Resolver<'_> {
                             "位域 `{seg}` 没有独立字节偏移，不能用于 `offset_of`（`size_of`/`align_of` 可正常反映布局）"
                         ));
                     }
-                    match self.types.field_by_name(cur, seg) {
+                    match self.types.offset_field_by_name(cur, seg) {
                         Some((_, off, next)) => {
                             total += off;
                             cur = next;
                         }
                         None => {
+                            if cur_is_tuple {
+                                let n = match self.types.data(cur) {
+                                    TyData::Tuple(items) => items.len(),
+                                    _ => 0,
+                                };
+                                return Err(format!(
+                                    "元组没有字段 `{seg}`（`offset_of`；数字下标须小于 {n}）"
+                                ));
+                            }
                             return Err(if direct {
                                 format!("结构体没有字段 `{seg}`（`offset_of`）")
                             } else {

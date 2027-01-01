@@ -1635,6 +1635,19 @@ impl TypeTable {
         Some((index, offset, def.fields[index].ty))
     }
 
+    /// 2027-01-01 GL-11a：`offset_of` 的字段/下标查表——**结构体按字段名、元组按数字下标**；
+    /// 返回 `(序号, 字节偏移, 字段类型)`，偏移统一走 `field_offset`（单一布局源）。结构体路径委托
+    /// [`Self::field_by_name`]（含位域单元起始偏移语义，由语义层另行拒绝位域 `offset_of`）。
+    pub fn offset_field_by_name(&self, ty: TyId, name: &str) -> Option<(usize, u64, TyId)> {
+        if let TyData::Tuple(items) = self.data(ty) {
+            let index: usize = name.parse().ok()?;
+            let elem = *items.get(index)?;
+            let offset = self.field_offset(ty, index)?;
+            return Some((index, offset, elem));
+        }
+        self.field_by_name(ty, name)
+    }
+
     /// OQ-U-05：结构体第 `index` 个字段的位域落位；非位域/越界返回 `None`。
     pub fn bit_field(&self, ty: TyId, index: usize) -> Option<BitFieldPos> {
         let TyData::Struct(id) = self.data(ty) else {

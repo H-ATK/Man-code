@@ -1465,31 +1465,39 @@ impl Checker<'_> {
                     l_frontend::ast::LayoutKind::OffsetOf => {
                         let fname = field.as_deref().unwrap_or("");
                         let direct = !fname.contains('.');
-                        if !matches!(self.types.data(target), TyData::Struct(_)) {
+                        // 2027-01-01 GL-11a：首参扩到**结构体或元组类型**（元组按数字下标 `0..n-1`）。
+                        if !matches!(
+                            self.types.data(target),
+                            TyData::Struct(_) | TyData::Tuple(_)
+                        ) {
                             self.diags.push(
                                 Diagnostic::error(
                                     codes::TYPE_MISMATCH,
                                     expr.span,
-                                    "`offset_of` 的第一个参数必须是结构体类型（实际不是结构体）",
+                                    "`offset_of` 的第一个参数必须是结构体或元组类型（实际不是）",
                                 )
-                                .with_help("写成 `offset_of(结构体名, 字段路径)`；元组结构体字段用数字下标（如 `offset_of(Pair, 0)`）"),
+                                .with_help("写成 `offset_of(结构体名, 字段路径)` 或 `offset_of((T1, T2), 下标)`；元组结构体字段用数字下标（如 `offset_of(Pair, 0)`）"),
                             );
                         } else {
-                            // 2027-01-01 GL-11a：字段路径可嵌套（`outer.inner.x`）；逐段校验结构体/非位域/存在。
+                            // 2027-01-01 GL-11a：字段路径可嵌套（`outer.inner.x`）；逐段校验结构体/元组/非位域/存在。
                             let mut cur = target;
                             for seg in fname.split('.') {
-                                if !matches!(self.types.data(cur), TyData::Struct(_)) {
+                                let cur_is_tuple = matches!(self.types.data(cur), TyData::Tuple(_));
+                                if !matches!(
+                                    self.types.data(cur),
+                                    TyData::Struct(_) | TyData::Tuple(_)
+                                ) {
                                     self.diags.push(
                                         Diagnostic::error(
                                             codes::TYPE_MISMATCH,
                                             expr.span,
                                             format!(
-                                                "`offset_of` 字段路径 `{fname}` 的 `.{}` 基类型不是结构体，无法求偏移",
+                                                "`offset_of` 字段路径 `{fname}` 的 `.{}` 基类型不是结构体/元组，无法求偏移",
                                                 seg
                                             ),
                                         )
                                         .with_help(
-                                            "字段路径每段都必须是结构体字段（如 `offset_of(Outer, inner.x)`）",
+                                            "字段路径每段都必须是结构体字段或元组数字下标（如 `offset_of(Outer, inner.x)`/`offset_of(Wrapper, pair.1)`）",
                                         ),
                                     );
                                     break;
@@ -1510,13 +1518,24 @@ impl Checker<'_> {
                                     );
                                     break;
                                 }
-                                match self.types.field_by_name(cur, seg) {
+                                match self.types.offset_field_by_name(cur, seg) {
                                     Some((_, _, next)) => cur = next,
                                     None => {
-                                        self.diags.push(
-                                            Diagnostic::error(
-                                                codes::FIELD_UNKNOWN,
-                                                expr.span,
+                                        let (msg, help) = if cur_is_tuple {
+                                            let n = match self.types.data(cur) {
+                                                TyData::Tuple(items) => items.len(),
+                                                _ => 0,
+                                            };
+                                            (
+                                                if direct {
+                                                    format!("元组没有字段 `{seg}`（`offset_of`；数字下标须小于 {n}）")
+                                                } else {
+                                                    format!("元组没有字段 `{seg}`（`offset_of` 路径 `{fname}`；数字下标须小于 {n}）")
+                                                },
+                                                "元组类型用数字下标 `0..n-1`（如 `offset_of((i64, u8), 1)`）；结构体字段用字段名",
+                                            )
+                                        } else {
+                                            (
                                                 if direct {
                                                     format!("结构体没有字段 `{seg}`（`offset_of`）")
                                                 } else {
@@ -1524,12 +1543,16 @@ impl Checker<'_> {
                                                         "结构体没有字段 `{seg}`（`offset_of` 路径 `{fname}`）"
                                                     )
                                                 },
+                                                if direct {
+                                                    "字段名必须是该结构体的直接字段；元组结构体用数字下标 `0`/`1`（如 `offset_of(Pair, 0)`）"
+                                                } else {
+                                                    "字段路径每段都必须是结构体字段；元组结构体可用数字下标（如 `offset_of(Outer, inner.x)`/`offset_of(Wrapper, pair.1)`）"
+                                                },
                                             )
-                                            .with_help(if direct {
-                                                "字段名必须是该结构体的直接字段；元组结构体用数字下标 `0`/`1`（如 `offset_of(Pair, 0)`）"
-                                            } else {
-                                                "字段路径每段都必须是结构体字段；元组结构体可用数字下标（如 `offset_of(Outer, inner.x)`/`offset_of(Wrapper, pair.1)`）"
-                                            }),
+                                        };
+                                        self.diags.push(
+                                            Diagnostic::error(codes::FIELD_UNKNOWN, expr.span, msg)
+                                                .with_help(help),
                                         );
                                         break;
                                     }
