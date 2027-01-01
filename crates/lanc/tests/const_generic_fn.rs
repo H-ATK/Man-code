@@ -1,8 +1,9 @@
 //! 2027-01-02 GL-11a：const 泛型实参/默认值中的 `const fn` 调用（简单控制流 v1）。
 //!
-//! 支持本文件非泛型 const fn：参数绑定、简单 `let x = ...`、简单 `if`/`else`（分支局部不外泄）、
-//! `return ...`/尾表达式；递归有界；实参/默认值/布局数组长度内均可用。
-//! 循环/赋值/普通函数/泛型函数/方法仍显式拒绝。
+//! 支持本文件非泛型 const fn：参数绑定、简单 `let x = ...`、简单 `if`/`else`、`while`/`loop`/
+//! `for 整数范围`、局部赋值/复合赋值、`break`/`continue`、`return ...`/尾表达式；函数作用域隔离
+//! 且分支局部不外泄；递归有界、循环迭代预算 4096；实参/默认值/布局数组长度内均可用。
+//! 元组解构/`match`/普通函数/泛型函数/方法仍显式拒绝。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -67,6 +68,57 @@ const fn pick(x: usize) usize {
     }
     return 99usize
 }
+const fn sum_to(n: usize) usize {
+    let mut i = 0usize
+    let mut s = 0usize
+    while i < n {
+        s += i
+        i += 1usize
+    }
+    return s
+}
+const fn sum_for(n: usize) usize {
+    let mut t = 0usize
+    for i in 0usize..n {
+        t += i
+    }
+    return t
+}
+const fn sum_odd(n: usize) usize {
+    let mut i = 0usize
+    let mut s = 0usize
+    while i < n {
+        i += 1usize
+        if i % 2usize == 0usize { continue }
+        s += i
+    }
+    return s
+}
+const fn loop_break(n: usize) usize {
+    let mut x = n
+    loop {
+        if x == 1usize { break }
+        x -= 1usize
+    }
+    return x
+}
+const fn branch_assign(x: usize) usize {
+    let mut r = 5usize
+    if x > 0usize {
+        r = 7usize
+    } else {
+        r = 9usize
+    }
+    return r
+}
+const fn find_ge(n: usize) usize {
+    let mut i = 0usize
+    while i < 100usize {
+        if i * i >= n { return i }
+        i += 1usize
+    }
+    return 0usize
+}
 fn f<const N: usize = twice(3usize)>(x: [u8; N]) i64 {
     return N as i64
 }
@@ -85,6 +137,13 @@ fn main() i64 {
     if f::<pick(0usize)>([0u8; 10]) != 10i64 { return 8i64 }
     if f::<pick(1usize)>([0u8; 20]) != 20i64 { return 9i64 }
     if f::<pick(2usize)>([0u8; 30]) != 30i64 { return 10i64 }
+    if f::<sum_to(4usize)>([0u8; 6]) != 6i64 { return 11i64 }
+    if f::<sum_for(5usize)>([0u8; 10]) != 10i64 { return 12i64 }
+    if f::<sum_odd(5usize)>([0u8; 9]) != 9i64 { return 13i64 }
+    if f::<loop_break(3usize)>([0u8; 1]) != 1i64 { return 14i64 }
+    if f::<branch_assign(1usize)>([0u8; 7]) != 7i64 { return 15i64 }
+    if f::<branch_assign(0usize)>([0u8; 9]) != 9i64 { return 16i64 }
+    if f::<find_ge(10usize)>([0u8; 4]) != 4i64 { return 17i64 }
     return 0i64
 }
 "#;
@@ -106,10 +165,16 @@ fn const_generic_fn_boundaries_are_diagnosed() {
             "不是本文件可调用的非泛型 const fn",
         ),
         (
-            "loop_body",
-            "const fn loop_body(x: usize) usize { loop { return x } }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<loop_body(2usize)>() }\n",
+            "tuple_let",
+            "const fn tuple_let(x: usize) usize { let (a, b) = (1usize, 2usize)\n return x }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<tuple_let(2usize)>() }\n",
             "E-TYPE-MISMATCH",
             "暂只支持",
+        ),
+        (
+            "loop_budget",
+            "const fn spin() usize { loop { } }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<spin()>() }\n",
+            "E-TYPE-MISMATCH",
+            "超过预算",
         ),
         (
             "arity",

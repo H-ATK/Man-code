@@ -1,7 +1,8 @@
 //! 2027-01-02 GL-11a：普通数组长度/重复次数中的 `const fn` 调用（简单控制流 v1）。
 //!
-//! 覆盖：结构体字段长度、顶层 const 长度、数组/重复次数、组合表达式、简单 `if`/`else`；
-//! 非 const/循环体/arity/未使用参数错误/递归边界显式诊断。
+//! 覆盖：结构体字段长度、顶层 const 长度、数组/重复次数、组合表达式、简单 `if`/`else`、
+//! `while`/`loop`/`for 整数范围`、局部赋值/复合赋值、`break`/`continue`；
+//! 非 const/元组解构/循环预算/arity/未使用参数错误/递归边界显式诊断。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -63,8 +64,50 @@ const fn pick(x: usize) usize {
     }
     return 99usize
 }
+const fn sum_to(n: usize) usize {
+    let mut i = 0usize
+    let mut s = 0usize
+    while i < n {
+        s += i
+        i += 1usize
+    }
+    return s
+}
+const fn sum_for(n: usize) usize {
+    let mut t = 0usize
+    for i in 0usize..n {
+        t += i
+    }
+    return t
+}
+const fn loop_break(n: usize) usize {
+    let mut x = n
+    loop {
+        if x == 1usize { break }
+        x -= 1usize
+    }
+    return x
+}
+const fn branch_assign(x: usize) usize {
+    let mut r = 5usize
+    if x > 0usize {
+        r = 7usize
+    } else {
+        r = 9usize
+    }
+    return r
+}
+const fn find_ge(n: usize) usize {
+    let mut i = 0usize
+    while i < 100usize {
+        if i * i >= n { return i }
+        i += 1usize
+    }
+    return 0usize
+}
 struct Buf { data: [u8; add(2usize, 3usize)] }
 struct BufMax { data: [u8; maxv(3usize, 7usize)] }
+struct BufLoop { data: [u8; sum_to(4usize)] }
 const N: usize = twice(4usize)
 const ARR: [i64; N] = [0i64; N]
 fn main() i64 {
@@ -82,6 +125,18 @@ fn main() i64 {
     if p[19] != 0u8 { return 7i64 }
     let q: [i64; pick(2usize)] = [9i64; 30]
     if q[29] != 9i64 { return 8i64 }
+    let bl: BufLoop = BufLoop([0u8; 6])
+    if bl.data[5] != 0u8 { return 9i64 }
+    let lp: [i64; sum_for(5usize)] = [4i64; 10]
+    if lp[9] != 4i64 { return 10i64 }
+    let lo: [u8; loop_break(3usize)] = [0u8; 1]
+    if lo[0] != 0u8 { return 11i64 }
+    let ba: [u8; branch_assign(1usize)] = [0u8; 7]
+    if ba[6] != 0u8 { return 12i64 }
+    let bc: [u8; branch_assign(0usize)] = [0u8; 9]
+    if bc[8] != 0u8 { return 13i64 }
+    let fg: [i64; find_ge(10usize)] = [8i64; 4]
+    if fg[3] != 8i64 { return 14i64 }
     return 0i64
 }
 "#;
@@ -103,10 +158,16 @@ fn const_fn_len_boundaries_are_diagnosed() {
             "不是本文件可调用的非泛型 const fn",
         ),
         (
-            "loop_body",
-            "const fn loop_body(x: usize) usize { loop { return x } }\nfn main() i64 { let a: [u8; loop_body(2usize)] = [0u8; 2]\n return 0i64 }\n",
+            "tuple_let",
+            "const fn tuple_let(x: usize) usize { let (a, b) = (1usize, 2usize)\n return x }\nfn main() i64 { let a: [u8; tuple_let(2usize)] = [0u8; 2]\n return 0i64 }\n",
             "E-UNSUPPORTED",
             "暂只支持",
+        ),
+        (
+            "loop_budget",
+            "const fn spin() usize { loop { } }\nfn main() i64 { let a: [u8; spin()] = [0u8; 1]\n return 0i64 }\n",
+            "E-UNSUPPORTED",
+            "超过预算",
         ),
         (
             "arity",

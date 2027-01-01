@@ -597,6 +597,67 @@ enum LenVal {
     Float(f64),
 }
 
+/// 2027-01-02 GL-11a：长度位置 const fn 求值的控制流结果（`return`/尾表达式 = Value）。
+enum LenFnFlow {
+    Normal,
+    Value(LenVal),
+    Break,
+    Continue,
+}
+
+/// 2027-01-02 GL-11a：长度位置 const fn 求值的词法作用域替换环境。
+///
+/// 局部以已闭合的表达式存储（参数/`let`/赋值都替换掉更内层局部）；`undo` 记录块内 `let`
+/// 遮蔽的旧值并在块退出时恢复，因此分支内新声明/遮蔽不外泄，而对外层局部的赋值会持久。
+struct LenLocals {
+    values: HashMap<String, ast::Expr>,
+    undo: Vec<Vec<(String, Option<ast::Expr>)>>,
+}
+
+impl LenLocals {
+    fn new() -> Self {
+        Self {
+            values: HashMap::new(),
+            undo: Vec::new(),
+        }
+    }
+
+    fn push_scope(&mut self) {
+        self.undo.push(Vec::new());
+    }
+
+    fn pop_scope(&mut self) {
+        if let Some(record) = self.undo.pop() {
+            for (name, old) in record.into_iter().rev() {
+                match old {
+                    Some(v) => {
+                        self.values.insert(name, v);
+                    }
+                    None => {
+                        self.values.remove(&name);
+                    }
+                }
+            }
+        }
+    }
+
+    fn declare(&mut self, name: String, v: ast::Expr) {
+        let old = self.values.insert(name.clone(), v);
+        if let Some(top) = self.undo.last_mut() {
+            top.push((name, old));
+        }
+    }
+
+    fn assign(&mut self, name: &str, v: ast::Expr) -> bool {
+        if self.values.contains_key(name) {
+            self.values.insert(name.to_string(), v);
+            true
+        } else {
+            false
+        }
+    }
+}
+
 /// GL-11a R4：长度表达式静态推断/求值错误（区分类型错误与暂不支持，便于映射诊断码）。
 #[derive(Clone, Debug)]
 enum LenExprErr {
@@ -688,7 +749,7 @@ struct Resolver<'a> {
     /// 数组长度/重复次数的 `const` 名解析用；在 `run()` 最开头收集（早于 struct 字段布局/函数签名），
     /// 所以支持前向引用；值由 `eval_const_len_name` 按与 l-mir 相同的整数语义现算。
     const_asts: HashMap<String, (ast::Type, ast::Expr)>,
-    /// 2027-01-02 GL-11a：非泛型 `const fn` AST（数组长度/重复次数里的线性体调用求值用）。
+    /// 2027-01-02 GL-11a：非泛型 `const fn` AST（数组长度/重复次数里的 const fn 调用求值用）。
     const_fn_asts: HashMap<String, ast::FnDecl>,
     next_local: u32,
     hir: Hir,
@@ -1101,7 +1162,7 @@ impl Resolver<'_> {
                 }
             }
         }
-        // 2027-01-02 GL-11a：收集非泛型 const fn（数组长度/重复次数里的线性体调用）。
+        // 2027-01-02 GL-11a：收集非泛型 const fn（数组长度/重复次数里的 const fn 调用）。
         for item in &program.items {
             if let Item::Fn(f) = item {
                 if f.is_const && !f.is_decl && f.type_params.is_empty() && f.receiver.is_none() {
@@ -2457,7 +2518,7 @@ impl Resolver<'_> {
                     None => Ok(Some(LenTy::Other(ast_type_name(&elem_ty)))),
                 }
             }
-            // 2027-01-02 GL-11a：数组长度/重复次数里的非泛型 const fn 调用（线性体 v1）。
+            // 2027-01-02 GL-11a：数组长度/重复次数里的非泛型 const fn 调用（简单控制流 v1）。
             E::Call { callee, args, .. } => {
                 let E::Path(name, _) = &**callee else {
                     return Err(LenExprErr::Unsupported(
@@ -2613,7 +2674,7 @@ impl Resolver<'_> {
                 "不支持字符串（长度表达式）".to_string(),
             )),
             E::MethodCall { .. } => Err(LenExprErr::Unsupported(
-                "暂不支持的常量表达式（方法调用不是长度位置可用的常量；仅支持本文件非泛型 const fn 线性体）"
+                "暂不支持的常量表达式（方法调用不是长度位置可用的常量；仅支持本文件非泛型 const fn 的 let/if/else/循环/局部赋值/返回）"
                     .to_string(),
             )),
             _ => Err(LenExprErr::Unsupported(
@@ -2796,8 +2857,9 @@ impl Resolver<'_> {
     }
 
     /// 求值 `const` 初值 / 长度表达式 AST（R3/R4 的整数/bool/char 子集）。
-    /// 2027-01-02 GL-11a：数组长度/重复次数里的非泛型 const fn 调用（线性体 v1：参数先求值、
-    /// 参数/简单 `let` 线性替换、`return`/尾表达式求值；分支/循环/赋值/递归有界）。
+    /// 2027-01-02 GL-11a：数组长度/重复次数里的非泛型 const fn 调用（参数先求值、参数/简单 `let`
+    /// 替换、`if`/`else`、`while`/`loop`/`for 整数范围`、局部赋值/复合赋值、`break`/`continue`、
+    /// `return`/尾表达式求值；递归有界、循环迭代预算 4096）。
     fn eval_len_const_fn_call(
         &mut self,
         callee: &ast::Expr,
@@ -2844,58 +2906,79 @@ impl Resolver<'_> {
                 "const fn `{name}` 的返回类型与上下文不一致（需要显式 `as` 转换）"
             ));
         }
-        let mut locals: HashMap<String, ast::Expr> = HashMap::new();
+        let mut env = LenLocals::new();
+        env.push_scope();
         for (p, a) in f.params.iter().zip(args.iter()) {
-            locals.insert(p.name.clone(), a.clone());
+            env.declare(p.name.clone(), a.clone());
         }
         visiting.push(format!("\0fn:{name}"));
-        let value = self.eval_len_const_fn_block(&f.body, &mut locals, expected, visiting, 0);
+        let mut fuel = 4096u32;
+        let value =
+            self.eval_len_const_fn_block(&f.body, &mut env, expected, visiting, 0, &mut fuel);
         visiting.pop();
         match value {
-            Ok(Some(v)) => Ok(v),
-            Ok(None) => Err(format!(
+            Ok(LenFnFlow::Value(v)) => Ok(v),
+            Ok(LenFnFlow::Normal) => Err(format!(
                 "const fn `{name}` 没有返回值（仅支持 `return ...` 或尾表达式）"
             )),
+            Ok(LenFnFlow::Break) | Ok(LenFnFlow::Continue) => {
+                Err("const fn 的 `break`/`continue` 只能出现在循环里".to_string())
+            }
             Err(e) => Err(e),
         }
     }
 
-    /// 2027-01-02 GL-11a：const fn 在长度位置的函数体（线性 + 简单 `if`/`else`；分支局部不外泄）。
+    /// 2027-01-02 GL-11a：const fn 在长度位置的函数体（`if`/`else`、`while`/`loop`/`for`；
+    /// 分支局部不外泄）。
     fn eval_len_const_fn_block(
         &mut self,
         block: &ast::Block,
-        locals: &mut HashMap<String, ast::Expr>,
+        env: &mut LenLocals,
         expected: LenTy,
         visiting: &mut Vec<String>,
         depth: u8,
-    ) -> Result<Option<LenVal>, String> {
+        fuel: &mut u32,
+    ) -> Result<LenFnFlow, String> {
         if depth > 32 {
             return Err("const fn 分支嵌套过深".to_string());
         }
-        for stmt in &block.stmts {
-            if let Some(v) =
-                self.eval_len_const_fn_stmt(stmt, locals, expected.clone(), visiting, depth)?
-            {
-                return Ok(Some(v));
+        env.push_scope();
+        let result = (|| {
+            for stmt in &block.stmts {
+                let flow = self.eval_len_const_fn_stmt(
+                    stmt,
+                    env,
+                    expected.clone(),
+                    visiting,
+                    depth,
+                    fuel,
+                )?;
+                if !matches!(flow, LenFnFlow::Normal) {
+                    return Ok(flow);
+                }
             }
-        }
-        match &block.tail {
-            Some(tail) => {
-                let e = subst_len_locals(tail, locals);
-                self.eval_len_value(&e, expected, visiting).map(Some)
+            match &block.tail {
+                Some(tail) => {
+                    let e = subst_len_locals(tail, &env.values);
+                    self.eval_len_value(&e, expected.clone(), visiting)
+                        .map(LenFnFlow::Value)
+                }
+                None => Ok(LenFnFlow::Normal),
             }
-            None => Ok(None),
-        }
+        })();
+        env.pop_scope();
+        result
     }
 
     fn eval_len_const_fn_stmt(
         &mut self,
         stmt: &ast::Stmt,
-        locals: &mut HashMap<String, ast::Expr>,
+        env: &mut LenLocals,
         expected: LenTy,
         visiting: &mut Vec<String>,
         depth: u8,
-    ) -> Result<Option<LenVal>, String> {
+        fuel: &mut u32,
+    ) -> Result<LenFnFlow, String> {
         if depth > 32 {
             return Err("const fn 分支嵌套过深".to_string());
         }
@@ -2905,15 +2988,16 @@ impl Resolver<'_> {
                 init: Some(init),
                 ..
             } => {
-                let e = subst_len_locals(init, locals);
-                locals.insert(name.clone(), e);
-                Ok(None)
+                let e = subst_len_locals(init, &env.values);
+                env.declare(name.clone(), e);
+                Ok(LenFnFlow::Normal)
             }
             ast::Stmt::Return {
                 value: Some(e), ..
             } => {
-                let e = subst_len_locals(e, locals);
-                self.eval_len_value(&e, expected, visiting).map(Some)
+                let e = subst_len_locals(e, &env.values);
+                self.eval_len_value(&e, expected, visiting)
+                    .map(LenFnFlow::Value)
             }
             ast::Stmt::If {
                 cond,
@@ -2921,35 +3005,193 @@ impl Resolver<'_> {
                 otherwise,
                 ..
             } => {
-                let ce = subst_len_locals(cond, locals);
+                let ce = subst_len_locals(cond, &env.values);
                 let cv = self.eval_len_value(&ce, LenTy::Bool, visiting)?;
                 let LenVal::Bool(b) = cv else {
                     return Err("const fn 的 `if` 条件必须是 bool 常量".to_string());
                 };
                 if b {
-                    let mut branch = locals.clone();
                     self.eval_len_const_fn_block(
                         then,
-                        &mut branch,
+                        env,
                         expected,
                         visiting,
                         depth + 1,
+                        fuel,
                     )
                 } else if let Some(other) = otherwise {
-                    let mut branch = locals.clone();
                     self.eval_len_const_fn_stmt(
                         other,
-                        &mut branch,
+                        env,
                         expected,
                         visiting,
                         depth + 1,
+                        fuel,
                     )
                 } else {
-                    Ok(None)
+                    Ok(LenFnFlow::Normal)
                 }
             }
+            ast::Stmt::While { cond, body, .. } => {
+                loop {
+                    if *fuel == 0 {
+                        return Err("const fn 循环迭代次数超过预算（4096）".to_string());
+                    }
+                    *fuel -= 1;
+                    let ce = subst_len_locals(cond, &env.values);
+                    let cv = self.eval_len_value(&ce, LenTy::Bool, visiting)?;
+                    let LenVal::Bool(b) = cv else {
+                        return Err("const fn 的 `while` 条件必须是 bool 常量".to_string());
+                    };
+                    if !b {
+                        break;
+                    }
+                    match self.eval_len_const_fn_block(
+                        body,
+                        env,
+                        expected.clone(),
+                        visiting,
+                        depth + 1,
+                        fuel,
+                    )? {
+                        LenFnFlow::Normal => {}
+                        LenFnFlow::Continue => continue,
+                        LenFnFlow::Break => break,
+                        LenFnFlow::Value(v) => return Ok(LenFnFlow::Value(v)),
+                    }
+                }
+                Ok(LenFnFlow::Normal)
+            }
+            ast::Stmt::Loop { body, .. } => {
+                loop {
+                    if *fuel == 0 {
+                        return Err("const fn 循环迭代次数超过预算（4096）".to_string());
+                    }
+                    *fuel -= 1;
+                    match self.eval_len_const_fn_block(
+                        body,
+                        env,
+                        expected.clone(),
+                        visiting,
+                        depth + 1,
+                        fuel,
+                    )? {
+                        LenFnFlow::Normal => {}
+                        LenFnFlow::Continue => continue,
+                        LenFnFlow::Break => break,
+                        LenFnFlow::Value(v) => return Ok(LenFnFlow::Value(v)),
+                    }
+                }
+                Ok(LenFnFlow::Normal)
+            }
+            ast::Stmt::For {
+                var, start, end, body, ..
+            } => {
+                let se = subst_len_locals(start, &env.values);
+                let ee = subst_len_locals(end, &env.values);
+                let st = self.infer_len_expr_ty(&se).map_err(|e| e.msg())?;
+                let et = self.infer_len_expr_ty(&ee).map_err(|e| e.msg())?;
+                let ty = match (st, et) {
+                    (Some(a), Some(b)) if a != b => {
+                        return Err(
+                            "const fn 的 `for` 范围两端类型不一致（需要显式 `as` 转换）".to_string()
+                        )
+                    }
+                    (Some(a), _) => a,
+                    (None, Some(b)) => b,
+                    (None, None) => LenTy::Int {
+                        bits: self.types.target().pointer_bits,
+                        signed: false,
+                    },
+                };
+                let s = self.eval_len_value(&se, ty.clone(), visiting)?;
+                let e = self.eval_len_value(&ee, ty, visiting)?;
+                let (LenVal::Int(s), LenVal::Int(e)) = (s, e) else {
+                    return Err("const fn 的 `for` 范围两端必须是整数常量".to_string());
+                };
+                let span = start.span();
+                let mut i = s;
+                while i < e {
+                    if *fuel == 0 {
+                        return Err("const fn 循环迭代次数超过预算（4096）".to_string());
+                    }
+                    *fuel -= 1;
+                    env.push_scope();
+                    env.declare(
+                        var.clone(),
+                        ast::Expr::Int {
+                            value: i,
+                            suffix: None,
+                            span,
+                        },
+                    );
+                    let flow = self.eval_len_const_fn_block(
+                        body,
+                        env,
+                        expected.clone(),
+                        visiting,
+                        depth + 1,
+                        fuel,
+                    );
+                    env.pop_scope();
+                    match flow? {
+                        LenFnFlow::Normal | LenFnFlow::Continue => {}
+                        LenFnFlow::Break => break,
+                        LenFnFlow::Value(v) => return Ok(LenFnFlow::Value(v)),
+                    }
+                    i = match i.checked_add(1) {
+                        Some(n) => n,
+                        None => break,
+                    };
+                }
+                Ok(LenFnFlow::Normal)
+            }
+            ast::Stmt::Break(_) => Ok(LenFnFlow::Break),
+            ast::Stmt::Continue(_) => Ok(LenFnFlow::Continue),
+            ast::Stmt::Assign { place, value, .. } => {
+                let ast::Expr::Path(name, _) = place else {
+                    return Err(
+                        "const fn 里暂只支持给局部变量赋值（不支持字段/下标/解引用赋值）"
+                            .to_string(),
+                    );
+                };
+                let e = subst_len_locals(value, &env.values);
+                if !env.assign(name, e) {
+                    return Err(format!(
+                        "const fn 里不能给 `{name}` 赋值（只支持局部变量/参数）"
+                    ));
+                }
+                Ok(LenFnFlow::Normal)
+            }
+            ast::Stmt::AssignOp {
+                place,
+                op,
+                value,
+                span,
+            } => {
+                let ast::Expr::Path(name, _) = place else {
+                    return Err(
+                        "const fn 里暂只支持给局部变量复合赋值（不支持字段/下标/解引用）"
+                            .to_string(),
+                    );
+                };
+                if !env.values.contains_key(name) {
+                    return Err(format!(
+                        "const fn 里不能给 `{name}` 赋值（只支持局部变量/参数）"
+                    ));
+                }
+                let bin = ast::Expr::Binary {
+                    op: *op,
+                    lhs: Box::new(ast::Expr::Path(name.clone(), *span)),
+                    rhs: Box::new(value.clone()),
+                    span: *span,
+                };
+                let e = subst_len_locals(&bin, &env.values);
+                env.assign(name, e);
+                Ok(LenFnFlow::Normal)
+            }
             _ => Err(
-                "const fn 在数组长度位置暂只支持 `let x = ...`、`return`、`if`/`else` 与简单尾表达式；循环/赋值等后续"
+                "const fn 在数组长度位置暂只支持 `let`、局部赋值、`if`/`else`、`while`/`loop`/`for 整数范围`、`break`/`continue`、`return` 与尾表达式；其它构造后续"
                     .to_string(),
             ),
         }
@@ -2964,7 +3206,7 @@ impl Resolver<'_> {
         use ast::Expr as E;
         match expr {
             E::Paren(inner) => self.eval_len_value(inner, expected, visiting),
-            // 2027-01-02 GL-11a：数组长度/重复次数里的 const fn 调用（线性体 v1）。
+            // 2027-01-02 GL-11a：数组长度/重复次数里的 const fn 调用（简单控制流 v1）。
             E::Call { callee, args, .. } => {
                 self.eval_len_const_fn_call(callee, args, expected, visiting)
             }

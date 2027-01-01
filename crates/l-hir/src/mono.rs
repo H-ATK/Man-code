@@ -208,6 +208,67 @@ impl ConstArgValue {
     }
 }
 
+/// 2027-01-02 GL-11a：前置 const fn 求值的控制流结果（`return`/尾表达式 = Value）。
+enum ConstFnFlow {
+    Normal,
+    Value(ConstArgValue),
+    Break,
+    Continue,
+}
+
+/// 2027-01-02 GL-11a：前置 const fn 求值的词法作用域环境。
+///
+/// `undo` 记录每个块里 `let` 声明遮蔽的旧值，块退出时恢复；对已存在绑定（参数/外层局部）的
+/// 赋值直接改 `values`，因此跨分支/循环持久，而分支内新声明与遮蔽不会外泄。
+struct ConstFnEnv {
+    values: HashMap<String, ConstArgValue>,
+    undo: Vec<Vec<(String, Option<ConstArgValue>)>>,
+}
+
+impl ConstFnEnv {
+    fn new() -> Self {
+        Self {
+            values: HashMap::new(),
+            undo: Vec::new(),
+        }
+    }
+
+    fn push_scope(&mut self) {
+        self.undo.push(Vec::new());
+    }
+
+    fn pop_scope(&mut self) {
+        if let Some(record) = self.undo.pop() {
+            for (name, old) in record.into_iter().rev() {
+                match old {
+                    Some(v) => {
+                        self.values.insert(name, v);
+                    }
+                    None => {
+                        self.values.remove(&name);
+                    }
+                }
+            }
+        }
+    }
+
+    fn declare(&mut self, name: String, v: ConstArgValue) {
+        let old = self.values.insert(name.clone(), v);
+        if let Some(top) = self.undo.last_mut() {
+            top.push((name, old));
+        }
+    }
+
+    fn assign(&mut self, name: &str, v: ConstArgValue) -> bool {
+        if self.values.contains_key(name) {
+            self.values.insert(name.to_string(), v);
+            true
+        } else {
+            false
+        }
+    }
+}
+
 /// 2027-01-01 GL-11a：const 参数声明的类型（`usize`/`bool`/`char`；parser 拒其它）。
 #[derive(Clone, Copy, PartialEq)]
 enum ConstParamKind {
@@ -1039,8 +1100,9 @@ impl<'a> Mono<'a> {
         Ok(total)
     }
 
-    /// 2027-01-02 GL-11a：const 泛型实参/默认值里调用非泛型 `const fn`（线性体子集：
-    /// 参数绑定 + 简单 `let x = ...` + `return ...`/尾表达式；递归有界；不执行分支/循环/赋值）。
+    /// 2027-01-02 GL-11a：const 泛型实参/默认值里调用非泛型 `const fn`（参数绑定、简单 `let`、
+    /// 简单 `if`/`else`、`while`/`loop`/`for 整数范围`、局部赋值/复合赋值、`break`/`continue`、
+    /// `return`/尾表达式；递归有界、循环迭代预算 4096；函数作用域隔离，分支局部不外泄）。
     fn eval_const_fn_call(
         &self,
         callee: &Expr,
@@ -1066,52 +1128,66 @@ impl<'a> Mono<'a> {
                 args.len()
             ));
         }
-        let mut local = bound.clone();
+        let mut env = ConstFnEnv::new();
+        env.push_scope();
         for (p, a) in f.params.iter().zip(args.iter()) {
-            let v =
-                self.eval_const_expr_hint(a, &local, depth + 1, const_float_decl_bits(&p.ty))?;
-            local.insert(p.name.clone(), v);
+            let v = self.eval_const_expr_hint(a, bound, depth + 1, const_float_decl_bits(&p.ty))?;
+            env.declare(p.name.clone(), v);
         }
         let ret_hint = f.ret.as_ref().and_then(const_float_decl_bits);
-        if let Some(v) = self.eval_const_fn_block(&f.body, &mut local, depth + 1, ret_hint)? {
-            return Ok(v);
+        let mut fuel = 4096u32;
+        let flow = self.eval_const_fn_block(&f.body, &mut env, depth + 1, ret_hint, &mut fuel)?;
+        env.pop_scope();
+        match flow {
+            ConstFnFlow::Value(v) => Ok(v),
+            ConstFnFlow::Normal => Err(format!(
+                "const 泛型实参里的 const fn `{name}` 没有返回值（仅支持 `return ...` 或尾表达式）"
+            )),
+            ConstFnFlow::Break | ConstFnFlow::Continue => {
+                Err("const fn 的 `break`/`continue` 只能出现在循环里".to_string())
+            }
         }
-        Err(format!(
-            "const 泛型实参里的 const fn `{name}` 没有返回值（仅支持 `return ...` 或尾表达式）"
-        ))
     }
 
-    /// 2027-01-02 GL-11a：const fn 函数体（线性 + 简单 `if`/`else`；分支局部拷贝不外泄）。
+    /// 2027-01-02 GL-11a：const fn 函数体（`if`/`else`、`while`/`loop`/`for`；分支局部不外泄）。
     fn eval_const_fn_block(
         &self,
         block: &Block,
-        local: &mut HashMap<String, ConstArgValue>,
+        env: &mut ConstFnEnv,
         depth: u8,
         ret_hint: Option<u16>,
-    ) -> Result<Option<ConstArgValue>, String> {
+        fuel: &mut u32,
+    ) -> Result<ConstFnFlow, String> {
         if depth > 32 {
             return Err("const fn 常量表达式嵌套过深/存在循环".to_string());
         }
-        for stmt in &block.stmts {
-            if let Some(v) = self.eval_const_fn_stmt(stmt, local, depth, ret_hint)? {
-                return Ok(Some(v));
+        env.push_scope();
+        let result = (|| {
+            for stmt in &block.stmts {
+                let flow = self.eval_const_fn_stmt(stmt, env, depth, ret_hint, fuel)?;
+                if !matches!(flow, ConstFnFlow::Normal) {
+                    return Ok(flow);
+                }
             }
-        }
-        match &block.tail {
-            Some(tail) => self
-                .eval_const_expr_hint(tail, local, depth + 1, ret_hint)
-                .map(Some),
-            None => Ok(None),
-        }
+            match &block.tail {
+                Some(tail) => self
+                    .eval_const_expr_hint(tail, &env.values, depth + 1, ret_hint)
+                    .map(ConstFnFlow::Value),
+                None => Ok(ConstFnFlow::Normal),
+            }
+        })();
+        env.pop_scope();
+        result
     }
 
     fn eval_const_fn_stmt(
         &self,
         stmt: &Stmt,
-        local: &mut HashMap<String, ConstArgValue>,
+        env: &mut ConstFnEnv,
         depth: u8,
         ret_hint: Option<u16>,
-    ) -> Result<Option<ConstArgValue>, String> {
+        fuel: &mut u32,
+    ) -> Result<ConstFnFlow, String> {
         if depth > 32 {
             return Err("const fn 常量表达式嵌套过深/存在循环".to_string());
         }
@@ -1123,37 +1199,154 @@ impl<'a> Mono<'a> {
                 ..
             } => {
                 let h = ty.as_ref().and_then(const_float_decl_bits);
-                let v = self.eval_const_expr_hint(init, local, depth + 1, h)?;
-                local.insert(name.clone(), v);
-                Ok(None)
+                let v = self.eval_const_expr_hint(init, &env.values, depth + 1, h)?;
+                env.declare(name.clone(), v);
+                Ok(ConstFnFlow::Normal)
             }
             Stmt::Return {
                 value: Some(e), ..
             } => self
-                .eval_const_expr_hint(e, local, depth + 1, ret_hint)
-                .map(Some),
+                .eval_const_expr_hint(e, &env.values, depth + 1, ret_hint)
+                .map(ConstFnFlow::Value),
             Stmt::If {
                 cond,
                 then,
                 otherwise,
                 ..
             } => {
-                let c = self.eval_const_expr_hint(cond, local, depth + 1, None)?;
+                let c = self.eval_const_expr_hint(cond, &env.values, depth + 1, None)?;
                 let ConstArgValue::Bool(b) = c else {
                     return Err("const fn 的 `if` 条件必须是 bool 常量".to_string());
                 };
                 if b {
-                    let mut branch = local.clone();
-                    self.eval_const_fn_block(then, &mut branch, depth + 1, ret_hint)
+                    self.eval_const_fn_block(then, env, depth + 1, ret_hint, fuel)
                 } else if let Some(other) = otherwise {
-                    let mut branch = local.clone();
-                    self.eval_const_fn_stmt(other, &mut branch, depth + 1, ret_hint)
+                    self.eval_const_fn_stmt(other, env, depth + 1, ret_hint, fuel)
                 } else {
-                    Ok(None)
+                    Ok(ConstFnFlow::Normal)
                 }
             }
+            Stmt::While { cond, body, .. } => {
+                loop {
+                    if *fuel == 0 {
+                        return Err("const fn 循环迭代次数超过预算（4096）".to_string());
+                    }
+                    *fuel -= 1;
+                    let c = self.eval_const_expr_hint(cond, &env.values, depth + 1, None)?;
+                    let ConstArgValue::Bool(b) = c else {
+                        return Err("const fn 的 `while` 条件必须是 bool 常量".to_string());
+                    };
+                    if !b {
+                        break;
+                    }
+                    match self.eval_const_fn_block(body, env, depth + 1, ret_hint, fuel)? {
+                        ConstFnFlow::Normal => {}
+                        ConstFnFlow::Continue => continue,
+                        ConstFnFlow::Break => break,
+                        ConstFnFlow::Value(v) => return Ok(ConstFnFlow::Value(v)),
+                    }
+                }
+                Ok(ConstFnFlow::Normal)
+            }
+            Stmt::Loop { body, .. } => {
+                loop {
+                    if *fuel == 0 {
+                        return Err("const fn 循环迭代次数超过预算（4096）".to_string());
+                    }
+                    *fuel -= 1;
+                    match self.eval_const_fn_block(body, env, depth + 1, ret_hint, fuel)? {
+                        ConstFnFlow::Normal => {}
+                        ConstFnFlow::Continue => continue,
+                        ConstFnFlow::Break => break,
+                        ConstFnFlow::Value(v) => return Ok(ConstFnFlow::Value(v)),
+                    }
+                }
+                Ok(ConstFnFlow::Normal)
+            }
+            Stmt::For {
+                var, start, end, body, ..
+            } => {
+                let s = self.eval_const_expr_hint(start, &env.values, depth + 1, None)?;
+                let e = self.eval_const_expr_hint(end, &env.values, depth + 1, None)?;
+                let (ConstArgValue::Int(s), ConstArgValue::Int(e)) = (s, e) else {
+                    return Err("const fn 的 `for` 范围两端必须是整数常量".to_string());
+                };
+                let mut i = s;
+                while i < e {
+                    if *fuel == 0 {
+                        return Err("const fn 循环迭代次数超过预算（4096）".to_string());
+                    }
+                    *fuel -= 1;
+                    env.push_scope();
+                    env.declare(var.clone(), ConstArgValue::Int(i));
+                    let flow = self.eval_const_fn_block(body, env, depth + 1, ret_hint, fuel);
+                    env.pop_scope();
+                    match flow? {
+                        ConstFnFlow::Normal | ConstFnFlow::Continue => {}
+                        ConstFnFlow::Break => break,
+                        ConstFnFlow::Value(v) => return Ok(ConstFnFlow::Value(v)),
+                    }
+                    i = match i.checked_add(1) {
+                        Some(n) => n,
+                        None => break,
+                    };
+                }
+                Ok(ConstFnFlow::Normal)
+            }
+            Stmt::Break(_) => Ok(ConstFnFlow::Break),
+            Stmt::Continue(_) => Ok(ConstFnFlow::Continue),
+            Stmt::Assign { place, value, .. } => {
+                let Expr::Path(name, _) = place else {
+                    return Err(
+                        "const fn 里暂只支持给局部变量赋值（不支持字段/下标/解引用赋值）"
+                            .to_string(),
+                    );
+                };
+                let hint = match env.values.get(name) {
+                    Some(ConstArgValue::Float { bits, .. }) => Some(*bits),
+                    _ => None,
+                };
+                let v = self.eval_const_expr_hint(value, &env.values, depth + 1, hint)?;
+                if !env.assign(name, v) {
+                    return Err(format!(
+                        "const fn 里不能给 `{name}` 赋值（只支持局部变量/参数）"
+                    ));
+                }
+                Ok(ConstFnFlow::Normal)
+            }
+            Stmt::AssignOp {
+                place,
+                op,
+                value,
+                span,
+            } => {
+                let Expr::Path(name, _) = place else {
+                    return Err(
+                        "const fn 里暂只支持给局部变量复合赋值（不支持字段/下标/解引用）"
+                            .to_string(),
+                    );
+                };
+                if !env.values.contains_key(name) {
+                    return Err(format!(
+                        "const fn 里不能给 `{name}` 赋值（只支持局部变量/参数）"
+                    ));
+                }
+                let hint = match env.values.get(name) {
+                    Some(ConstArgValue::Float { bits, .. }) => Some(*bits),
+                    _ => None,
+                };
+                let bin = Expr::Binary {
+                    op: *op,
+                    lhs: Box::new(Expr::Path(name.clone(), *span)),
+                    rhs: Box::new(value.clone()),
+                    span: *span,
+                };
+                let v = self.eval_const_expr_hint(&bin, &env.values, depth + 1, hint)?;
+                env.assign(name, v);
+                Ok(ConstFnFlow::Normal)
+            }
             _ => Err(
-                "const 泛型实参里的 const fn 暂只支持 `let x = ...`、`return`、`if`/`else` 与简单尾表达式；循环/赋值等后续"
+                "const 泛型实参里的 const fn 暂只支持 `let`、局部赋值、`if`/`else`、`while`/`loop`/`for 整数范围`、`break`/`continue`、`return` 与尾表达式；其它构造后续"
                     .to_string(),
             ),
         }
@@ -1234,7 +1427,7 @@ impl<'a> Mono<'a> {
             } => self
                 .const_arg_layout(*kind, ty, field.as_deref(), bound, depth + 1)
                 .map(ConstArgValue::Int),
-            // 2027-01-02 GL-11a：const 泛型实参/默认值里的 const fn 调用（线性函数体子集）。
+            // 2027-01-02 GL-11a：const 泛型实参/默认值里的 const fn 调用（let/if/else/循环/局部赋值/返回）。
             Expr::Call { callee, args, .. } => {
                 self.eval_const_fn_call(callee, args, bound, depth + 1)
             }
