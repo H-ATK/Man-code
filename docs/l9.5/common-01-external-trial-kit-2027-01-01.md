@@ -2,7 +2,8 @@
 
 > **这是什么**：为外部试用者准备的现状说明、试用步骤、已知限制、反馈问题清单与隐私说明；配套 GitHub issue 表单 `.github/ISSUE_TEMPLATE/trial-feedback.yml`。
 > **这不是什么**：**不是发布公告/邀请函/市场宣传**；本文件不主动发帖、不邀请、不发布二进制/tag/Release；**COMMON-01-4（实际使用）仍 ⬜ 未达成**，需要真实外部用户按文档复现/使用后的反馈；**本文件本身不构成外部用户/市场证据**。
-> **依据/时点**：用户 2027-01-01“直接开”（D518）；`规划清单/Man三环Gate清单.md` §0.1 COMMON-01-1..5；`docs/l9.5/common-01-evidence-2027-01-01.md`（B6）；快照 HEAD `7919f8d69`（2027-01-01 14:31；core-2 OQ-U-05 S3/S4 已落）；以仓库最新提交/文档为准。**不关 COMMON-01、不代签、不称 clean/1.0/已发布。**
+> **D519 后置（用户 2027-01-01）**：整个语言设计清单全部写完再搞试用——本文件仅草稿保留、不激活/不公开/不邀请/不填外部用户证据；COMMON-01-4 仍 ⬜。
+> **依据/时点**：用户 2027-01-01“直接开”（D518）；`规划清单/Man三环Gate清单.md` §0.1 COMMON-01-1..5；`docs/l9.5/common-01-evidence-2027-01-01.md`（B6/B9）；快照 **HEAD `5224c77f0`（B8 后；OQ-U-05 位域 S1–S6 已落、未收口；GL-05 文档已同步到 S1–S6/教程 v0.3.6）**；以仓库最新提交/文档为准。**不关 COMMON-01、不代签、不称 clean/1.0/已发布。**
 
 ## 0. 一句话给试用者
 
@@ -16,7 +17,7 @@
 | 1.0 / 发布 | **1.0 未完成；无正式发布版本（NO_RELEASED_VERSION）；无 Release/公开二进制/安装包；不 tag/不上传**；C+4 冻结/DEFERRED；发布仅用户决定 |
 | 许可 | **MITNC-1.0（MIT + NO CLAUDE；SPDX `LicenseRef-MITNC-1.0`）**：source-available，**不是 OSI 开源/FSF 自由软件**；除 Anthropic/Claude 等排除方外可商用+公开源码；**Pure 恢复时计划 PolyForm Noncommercial 1.0.0 + 反 Anthropic/Claude（当前 LICENSE 不改、当前未生效）**；Man-App 暂搁置、私有、未建仓；Pure 系统私有、暂搁置（不在本次试用范围） |
 | 公开范围 | 9 仓公开（Man-code、编辑器、三 UI、四驱动；D507）；Pure 系统私有；**编辑器/UI/驱动当前以文档/契约为主（Gate-E 前 HOLD / post-Gate-E / Pure 搁置）**，当前可试用的主要是**语言 + 文档 + 示例 + 工具链**；不要期望完整 IDE/OS/驱动/应用 |
-| 语言实现进度（用户可感知） | 教程 v0.3.5（含 §2.8 布局、§8.4/8.4.1 用户泛型 + OQ-U-06 const 泛型 v1、§12B B10–B13 逐轮摘要）；参考手册 01–13 草稿；**OQ-U-05 位域：S1–S4 已落（语法/布局/常量宽度/读写/构造；S5/S6 待做；GL-05 教程/参考/19 仍为 S1 快照，尚未同步 S2–S4）——位域按开发中特性对待，不要当稳定/完整功能**；B10–B13 仅台账同步、未重跑/未独立复核；`mod` 未实现；无完整 std/线程/SMP/async；`Rc/Arc/Cell/RefCell/MaybeUninit/CStr/log/fmt::write` ⬜；LSP/DAP 为子集（GL-11e 进行中）；完整列表见教程 §12、参考手册 01–13、`19-complete-list.md` |
+| 语言实现进度（用户可感知） | 教程 **v0.3.6**（B8 `5224c77f0` 已同步 OQ-U-05 位域 **S1–S6**；含 §2.8 布局、§6.1 位域 S1–S6 与完整示例、§8.4/8.4.1 用户泛型 + OQ-U-06 const 泛型 v1、§12B B10–B13 逐轮摘要）；参考手册 01–13 草稿；**OQ-U-05 位域：S1–S6 已落、未收口（S6 `2725a829d` 规范回填 + const 泛型位宽；`bitfields` 14 tests；GAP-28/GL-11a 仍 OPEN、GL-05 未关）——位域按开发中特性对待，不要当稳定/完整功能**；B10–B13 仅台账同步、未重跑/未独立复核；`mod` 未实现；无完整 std/线程/SMP/async；`Rc/Arc/Cell/RefCell/MaybeUninit/CStr/log/fmt::write` ⬜；LSP/DAP 为子集（GL-11e 进行中）；完整列表见教程 §12、参考手册 01–13、`19-complete-list.md` |
 | 平台（D398，D518 定案） | 见 §5；**GL-01/GL-10 仍未过（最终验证仍需跑）**；不称 clean；不构成发布支持声明 |
 | 外部使用/审计 | **无外部用户/市场证据（COMMON-01-4 ⬜）；外部人工审计/第三方审计待；运行态无遥测抓包观察（verify-runtime 内部有界任务）**；本 kit 是准备稿，尚无真实外部试用结果 |
 
@@ -60,10 +61,10 @@ lanc audit unsafe docs/manual/examples/17-unsafe-pointer.man
 ## 4. 已知限制（试用前必读；详细见教程 §12、参考手册 01–13、`19`、`15`）
 
 - **状态**：Gate-L NOT_PASSED；1.0 未完成；无 Release/二进制；不承诺生产可用/安全认证；外部审计待；`COMMON-01-4` ⬜。
-- **语言**：无 `mod`/`pub`；`use` 子集；无完整 std（文件/进程/线程/时间/网络/Unicode）；无 `Rc/Arc/Cell/RefCell/MaybeUninit/CStr/log/fmt::write/c"..."`；`Vec/String/Box/HashMap` 为子集（`HashMap` 仅 `<i64,i64>`；`Vec` 下标限 Copy/纯数据等）；无 async/线程/SMP 完整模型；无用户 `Drop` trait/panic=abort 完整清理；无生命周期参数/返回引用多被保守拒；无 `#[derive]`/`#[cfg]`/用户宏；用户泛型 S1–S6 未收口（隐式推断/方法级泛型/泛型 trait 声明/用户 trait bound/coherence/`Vec`·`Map` dogfood/LSP 等未做）；const 泛型仅 v1（仅 `usize`/显式实参/`+ - * / %`、无默认值/推断）；**位域 OQ-U-05：S1–S4 已落、S5/S6 待做（`const`/`static` 初始化中位域构造、`Volatile/Mmio/Cap` 含位域等边界显式拒绝/未做；取址/借用/`offset_of` 拒绝）；GL-05 文档仍 S1 快照，勿把位域当稳定功能**；B10–B13 只按台账同步、未重跑，边界见教程 §12B/15 §15.8（IR-83 OPEN）。
+- **语言**：无 `mod`/`pub`；`use` 子集；无完整 std（文件/进程/线程/时间/网络/Unicode）；无 `Rc/Arc/Cell/RefCell/MaybeUninit/CStr/log/fmt::write/c"..."`；`Vec/String/Box/HashMap` 为子集（`HashMap` 仅 `<i64,i64>`；`Vec` 下标限 Copy/纯数据等）；无 async/线程/SMP 完整模型；无用户 `Drop` trait/panic=abort 完整清理；无生命周期参数/返回引用多被保守拒；无 `#[derive]`/`#[cfg]`/用户宏；用户泛型 S1–S6 未收口（隐式推断/方法级泛型/泛型 trait 声明/用户 trait bound/coherence/`Vec`·`Map` dogfood/LSP 等未做）；const 泛型仅 v1（仅 `usize`/显式实参/`+ - * / %`、无默认值/推断）；**位域 OQ-U-05：S1–S6 已落、未收口（S6 `2725a829d` 规范回填 + const 泛型位宽；布局/读写 RMW/构造/复合赋值/泛型/packed/align 可用；`const`/`static` 初始化中位域构造、`Volatile/Mmio/Cap` 含位域等边界显式拒绝；取址/借用/`offset_of` 拒绝；GAP-28/GL-11a 仍 OPEN、GL-05 未关；B8 已同步 GL-05 文档到 S1–S6/教程 v0.3.6；勿把位域当稳定/完整功能）**；B10–B13 只按台账同步、未重跑，边界见教程 §12B/15 §15.8（IR-83 OPEN）。
 - **工具链/调试**：`lanc test`/`fmt`/`doc`/`audit`/`edit`/`doctor`/`env`/`target`/`pkg` 为已实现子集；`pkg` 仅 lock/verify（无 `.manpkg`/registry/包管理器）；`lsp`/`dap` 是子集（DAP Windows x64 局部；GL-11e 进行中；多帧/完整 DWARF/跨平台/裸机等未全）；无 `lanc install`/`component`/`migrate`/`toolchain`/`lancup`；`target` 仅登记/离线装包，不是完整交叉工具链。
 - **平台（D398）**：见 §5；QEMU 仅 x86_64 目标机；真机/arm64/物理/air-gap 多数 ENV_BLOCKED；`--run` 在部分 clean VM 因 host crt/gcc 前置受限（历史 task-168 NOTE；`--check` PASS）；Ubuntu strict air-gap 未完成；Debian 12 占位。
-- **文档**：教程 v0.3.5 是 2027-01-01 快照；参考手册 01–13 为草稿 v0.1；完整清单 19 的 §7 特性快照是手工摘要（非源码枚举；104 诊断码等生成表除外）；OQ-U-05 S2–S4 未同步到 B5 文档；B10–B13 台账未经本线重跑；旧证据/旧版文档为历史，不代表当前。
+- **文档**：教程 v0.3.6 是 2027-01-01 快照（B8 `5224c77f0` 已同步 OQ-U-05 S1–S6；GAP-28/GL-11a 仍 OPEN、GL-05 未关）；参考手册 01–13 为草稿 v0.1；完整清单 19 的 §7 特性快照是手工摘要（非源码枚举；104 诊断码等生成表除外）；OQ-U-05 S1–S6 已同步（S6 `2725a829d` 规范回填 + const 泛型位宽）；B10–B13 台账未经本线重跑；旧证据/旧版文档为历史，不代表当前。
 - **外部使用/审计**：无外部用户/市场采用证据；无第三方审计；无运行态抓包/无遥测的完整观察（内部 verify-runtime 有界任务另做；本 kit 不宣称已做）；无签名发布物；无付费/账号/店铺/广告。
 - **其他**：编辑器/三 UI/四驱动/Pure 当前无完整产品实现（文档/契约阶段；HOLD/post-Gate-E/Pure 搁置）；不要按 UI/IDE/OS 预期试用。
 
@@ -126,6 +127,6 @@ lanc audit unsafe docs/manual/examples/17-unsafe-pointer.man
 ## 10. 配套文件/证据
 
 - GitHub issue 表单：`.github/ISSUE_TEMPLATE/trial-feedback.yml`（环境/commit、步骤、期望、实际、日志/证据、是否愿意公开、联系方式可选；隐私/脱敏提示）。
-- 现状/证据：`docs/l9.5/common-01-evidence-2027-01-01.md`（B6；COMMON-01-1..5 逐项）；`docs/l9.5/common-01-evidence-2026-12-22.md`（历史，保留）；`docs/l9.5/gl-05-06-common-01-night-prep-2026-12-27.md` §5（可准备清单）；`docs/manual/README.md` §45–§47（教程/参考/清单状态/证据/未做）；教程 `00-零基础教程.md` v0.3.5；参考手册 `01`–`13`；`14-可运行示例集.md`；`15-不变量清单.md`；`19-complete-list.md`。
+- 现状/证据：`docs/l9.5/common-01-evidence-2027-01-01.md`（B6/B9；COMMON-01-1..5 逐项；B9 已更新位域状态为 B8 同步 S1–S6）；`docs/l9.5/common-01-evidence-2026-12-22.md`（历史，保留）；`docs/l9.5/gl-05-06-common-01-night-prep-2026-12-27.md` §5（可准备清单）；`docs/manual/README.md` §45–§48（教程/参考/清单状态/证据/未做）；教程 `00-零基础教程.md` v0.3.6；参考手册 `01`–`13`；`14-可运行示例集.md`；`15-不变量清单.md`；`19-complete-list.md`。
 - 决策：`设计文档/19-当前有效决策速查.md` D505/D507/D518/D398；`AGENTS.md`/`HANDOFF.md`/`status/manifest.json` 当前状态；`docs/l9.5/parallel-docs-requests-2027-01-01.md`（本线请求/未做）。
 - 本文件为 **B7 准备稿（2027-01-01）**：未对外发帖/邀请/发布；尚无真实外部试用结果；COMMON-01-4 ⬜；不关闭 COMMON-01；不代签；不称 clean/1.0/已发布。

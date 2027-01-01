@@ -2,8 +2,9 @@
 
 > 口径：`规划清单/Man三环Gate清单.md` §0.1 **COMMON-01-1..5**（L74–L82）；**COMMON-01 与三环 Gate 一起验收，本文件不关闭 COMMON-01、不勾 Gate、不代签**；5 项**均未签核**。
 > 角色/边界：manual-writer（B6，docs-only，仅写本文件与既有证据指针；不改源码/许可/状态/Gate/CI；不跑全量门/性能/CI/发布/构建；无付费；不删证据）。
-> 时点：2027-01-01（D516/D517 阶段；Asia/Shanghai；采样 HEAD `93f67a816`，14:25；**编写期间 core-2 落 OQ-U-05 S2 `d26385267`**（位域布局/常量宽度/`offset_of` 拒绝；读写/构造 S3/S4 仍显式未实现）；**本文件只作 2027-01-01 证据快照，不预判后续**，最新 HEAD 以 `git log` 为准）。
-> **14:31 更新（B7）**：core-2 落 **OQ-U-05 S3/S4 `7919f8d69`**（位域读写/构造/方法/嵌套/数组/引用/Box/模式读取；S5/S6 待做）；本快照“S3–S6 待做/读写构造未实现”以本条与最新提交为准；外部试用准备稿见 `docs/l9.5/common-01-external-trial-kit-2027-01-01.md`（B7；未外发/未发布；COMMON-01-4 仍 ⬜；尚无真实外部反馈）。
+> 时点：2027-01-01（D516/D517 阶段；Asia/Shanghai；采样 HEAD `93f67a816`，14:25；**编写期间 core-2 落 OQ-U-05 S2 `d26385267`**（位域布局/常量宽度/`offset_of` 拒绝；读写/构造 S3/S4 仍显式未实现）；**本文件只作 2027-01-01 证据快照，不预判后续**，最新 HEAD 以 `git log` 为准；**当前状态见文首 B9 更新**）。
+> **14:31 更新（B7）**：core-2 落 **OQ-U-05 S3/S4 `7919f8d69`**（位域读写/构造/方法/嵌套/数组/引用/Box/模式读取；S5/S6 待做）；本快照“S3–S6 待做/读写构造未实现”以本条与最新提交为准；外部试用准备稿见 `docs/l9.5/common-01-external-trial-kit-2027-01-01.md`（B7；未外发/未发布；COMMON-01-4 仍 ⬜；尚无真实外部反馈）。（历史时点；当前状态见下条 B9 更新。）
+> **B9 更新（2027-01-01；本次）**：**B8 `5224c77f0` 已把 GL-05 文档同步到 OQ-U-05 位域 S1–S6**（教程 **v0.3.6**；参考 03/12/13、15 §15.9、19 §7；S5 `b06e31aaa`、S6 `2725a829d` 已落；`bitfields` 14 tests + `volatile_field` 2 tests；**GAP-28/GL-11a 仍 OPEN、GL-05 未关、位域未收口**）；本文件下方“S1 快照/读写构造未实现/S3–S6 待做/待同步”等旧表述以本条与 B8 文档为准；**COMMON-01 仍未关、5 项未签核、COMMON-01-4 仍 ⬜**；B7 试用材料按 **D519** 仅草稿保留（不激活/不公开/不邀请/不填外部用户证据）。
 > 方法：只读文件哈希、`Cargo.toml`/源码/脚本静态 grep、既有证据文件核对；**本轮未复跑**构建/可复现/SBOM/安装/clean VM/抓包/外部测试/外部审计；标“历史/既有”均未复跑；未联网核对远端仓库可见性（D507 记录 + 各仓 README 为依据）。
 > 关联：旧版 `docs/l9.5/common-01-evidence-2026-12-22.md`（历史；已加指针）；`docs/l9.5/gl-05-06-common-01-night-prep-2026-12-27.md` §5（可准备清单）；`docs/l9.5/gate-l-closure-mainline-plan-2027-01-01.md`；`docs/l9.5/parallel-docs-requests-2027-01-01.md`。
 
@@ -15,7 +16,7 @@
 | COMMON-01-2 不圈钱/不锁定 | 🟡 | 产品源码 `crates/`、`std/` 静态扫描**未见网络/遥测/账号/登录/付费/订阅/广告/抽成代码**；Cargo 直接依赖仅 `crates/man-lsp` 的 `serde_json`（原型）；**release/verify 脚本**有 GitHub API/curl/wget（开发/发布工具，非产品运行）；**无运行态抓包/断网观察、无发布物审计、无第三方审计**；FI-C02/C03 未执行 | 发布前运行态/发布物审计；无发布物可审 |
 | COMMON-01-3 可自持/可复现 | 🟡 | 历史 ELF 复现 2 次同 SHA（`linux-elf-repro.json`，2026-12-22；仅 musl/Windows 宿主交叉，未复跑）；SBOM/许可 C+1 审计（SPDX-2.3 MITNC/哈希一致；`is_signed=false`/`is_release=false`；C 限制保留）；`dist/out/SHA256SUMS` 3 行与 3 个 Windows 内部产物**本轮 3/3 MATCH**；既有离线/干净 VM：Fedora 43/Rocky 10.3 strict air-gap 62/0/3、Rocky 9.9 52/10/3、Ubuntu 24.04 非 air-gap 32/0/2；**Ubuntu strict air-gap 未完成；Debian 12/Windows 当前 bundle/arm64 ENV**；无正式发布、无签名（D48 PE 签名 1.0 不做）；D398/GL-01/GL-10 未关 | 最终验证阶段复跑（构建/SBOM/SHA/安装/离线/回滚）；发布前；D398；Ubuntu strict air-gap/Debian/Windows/arm64；不称 clean |
 | COMMON-01-4 实际使用 | ⬜ **未达成** | 无已发布版本、无外部用户/市场用户“按文档可复现/可用”证据链；内部 dogfood 仅 D0（18 模块/5,355 行/91 tests/41.94s，纯内存；2026-12-27）且明确不算市场证据；D1–D4 等 GL-08；无发布/无 registry；不能用 Demo/跑分/内部 dogfood 替代 | 需用户安排外部用户/试用/反馈；发布后；当前不可完成 |
-| COMMON-01-5 诚实状态 | 🟡 | 入口文档（AGENTS/HANDOFF/manifest）与手册当前均明确 Gate-L NOT_PASSED/1.0 未完成/无发布/未 clean；GAP/IR/OPEN 项、计划能力（OQ-U-05 S2 已落但读写/构造仍显式未实现、OQ-U-06 v1 限制、GL-04b 未收口、B10–B13 未重跑）均有标注；仍存陈旧指针、contract WARN、Pure 例外口径、外部审计/外部用户缺失等；见 §5 | Lead 最终核对；外部审计待；旧文档/入口口径统一 |
+| COMMON-01-5 诚实状态 | 🟡 | 入口文档（AGENTS/HANDOFF/manifest）与手册当前均明确 Gate-L NOT_PASSED/1.0 未完成/无发布/未 clean；GAP/IR/OPEN 项、边界（OQ-U-05 位域 S1–S6 已落、未收口（GAP-28/GL-11a 仍开）；B8 已同步 GL-05 文档；OQ-U-06 v1 限制、GL-04b 未收口、B10–B13 未重跑）均有标注；仍存陈旧指针、contract WARN、Pure 例外口径、外部审计/外部用户缺失等；见 §5 | Lead 最终核对；外部审计待；旧文档/入口口径统一 |
 
 **结论**：COMMON-01-1 🟡、-2 🟡、-3 🟡、-4 ⬜、-5 🟡；**5 项均未签核**；**COMMON-01 不关闭**；Gate-L NOT_PASSED、1.0 未完成、无发布；P0 不 waiver。
 
@@ -117,7 +118,7 @@
 - **无正式发布版本**：`status/manifest.json` `release_status = NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定`；发布/上传冻结；无 `.manpkg`/验证器/registry；无公开安装包/Release 下载。
 - **无外部用户/市场证据**：未发现“外部用户按文档复现/使用”的证据链（无外部试用记录、无第三方采用/反馈、无公开 issue/PR/讨论/社区采用证据、无下载量/安装量/使用统计——产品无遥测，不能从遥测得出；本轮未联网也未做用户调研）。公开 9 仓仅为源码；Pure 私有；Man-App 未建。
 - **内部 dogfood 不是市场证据**：GL-06 目前仅 D0（`docs/l9.5/gl-06-dogfood-d0-2026-12-27.json`：18 模块 / **5,355 行**（含测试 2,667；空行 329；代码+注释≈2,359）/ **91 tests PASS / 41.94s**；2026-12-27 18:43；B10-R9 树 `7d14524a`；纯内存切片；不覆盖 GL-08 文件/进程 I/O、不覆盖端到端/LSP stdio/DAP/fmt/pkg）；D1–D4 依赖 GL-08（未完成；ISS-20270101-02 OPEN）；GL-06 未关闭；**内部 dogfood 不替代外部用户/市场证据**（三环/旧证据口径一致）。
-- **GL-05/教程**：教程 v0.3.5、参考手册 01–13、示例 34/34 与 QEMU 8/8 等为**内部/自有证据**；clean VM 教程实跑/独立“只读文档能写代码”试用/外部用户实际使用均未做；“用户按文档可复现”的外部证据链不存在。
+- **GL-05/教程**：教程 v0.3.6（B8 `5224c77f0` 已同步位域 S1–S6）、参考手册 01–13、示例 34/34 与 QEMU 8/8 等为**内部/自有证据**；clean VM 教程实跑/独立“只读文档能写代码”试用/外部用户实际使用均未做；“用户按文档可复现”的外部证据链不存在。
 - **不可用 Demo/跑分替代**：本轮不把 B10–B13 运行值探针、B39 miscompile 991/991、QEMU 8/8、教程示例通过等写成“实际使用”；它们不是市场用户证据。
 
 **结论**：COMMON-01-4 **⬜ 未达成**；在当前阶段（无发布、Gate-L 未过、无外部用户）**不可能完成**；需用户安排外部用户/试用/反馈/采用证据（发布后/用户批准）。**不得伪造、不得以内部 dogfood/自测替代**。
@@ -131,9 +132,9 @@
 ### 5.1 做得好/本轮可核对
 
 - **入口状态一致**：`AGENTS.md`（D516/D517：Gate-L NOT_PASSED、1.0 未完成、不称 clean、P0 不 waiver）；`HANDOFF.md`（b29 退役/core-2 接 OQ-U-05 S2–S6；GL-04b/OQ-U-06 不写 closed；B39 停 R10/40；tests 2917/miscompile 991/991/探针 730/6570/clean 0/10）；`status/manifest.json`（`updated_at 2027-01-01T14:18:19+08:00`；`release_status=NO_RELEASED_VERSION`；`gate_l.status=NOT_PASSED`；`gates` 列 GL-05/06/07、GL-01、COMMON-01 未完成）——三者一致，不把 GAP 写已实现、无发布/不称 clean。
-- **手册/清单当前状态**：教程 v0.3.5（md 141,746 B；§12B B10–B13 非 B9/未重跑/不称 clean；§8.4.1 OQ-U-06 v1 限制；§2.8/§6.1 OQ-U-05 S1 快照；**S2 `d26385267` 在本文件编写期间落库（布局/常量宽度；读写/构造 S3/S4 仍显式未实现），GL-05 文档待再同步**；GL-04b S6 状态）；参考手册 01–13 草稿；[19-complete-list.md](19-complete-list.md) 104 码 + §7 特性快照（手工摘要、非源码枚举）；README §45–47 记录 B0–B5/证据/未做；`manual-index -CheckOnly` PASS；B5-1/B5-2 提交按路径限定协议、`show --stat` 仅本线文件。
+- **手册/清单当前状态**：**教程 v0.3.6**（B8 `5224c77f0`；md 148,034 B；§12B B10–B13 非 B9/未重跑/不称 clean；§8.4.1 OQ-U-06 v1 限制；§2.8/§6.1 OQ-U-05 **S1–S6 已落、未收口**（S6 `2725a829d` 规范回填 + const 泛型位宽；GAP-28/GL-11a 仍 OPEN、GL-05 未关）；GL-04b S6 状态）；参考手册 01–13 草稿；[19-complete-list.md](19-complete-list.md) 104 码 + §7 特性快照（手工摘要、非源码枚举）；README §45–§48 记录 B0–B8/证据/未做；`manual-index -CheckOnly` PASS；B8 提交按路径限定协议、`show --stat` 仅本线 16 文件。
 - **契约/差异如实**：`contract-all -CheckOnly` 2027-01-01 只读：`fail=0 warn=1 info=5 -> PASS`（diagnostics 104 codes/27 extras/0 missing；attrs/keywords/cli PASS）；`contract-bi -CheckOnly`：`0 fail/1 warn/2 info -> PASS`（03 32/85；18 §7 32/85；source funcs 131/types 33；**source_only_types: Once/SpinLock（WARN）**；9 planned/source-missing；83 source-only 函数名）；**ISS-20270101-04 OPEN**（Once/SpinLock BI 归类待 Lead/GL-07；本线不改 03/18）；`code` 未改。
-- **未收口/未完成显式**：GL-04b S1–S6（S1–S5 已落、S6 规范回填 `1042ce592`；GAP-05 仍 OPEN；未完成：隐式推断/方法级泛型/泛型 trait 声明/用户 trait bound/coherence/Vec·Map 级 dogfood/未实例化泛型体检查/LSP 展示）；OQ-U-06 v1 限制（仅 usize/显式实参/`+ - * / %`）；OQ-U-05 S1 `516ed13f8` + **S2 `d26385267`**（编写期间落库；布局/常量宽度/`offset_of` 拒绝；读写/构造 S3/S4 仍显式未实现；S3–S6 待做；GAP-28/GL-11a 仍开；B5 GL-05 文档按 S1 快照，S2 落地后需再同步）；B10–B13 只按台账同步、未重跑/未 verify/未独立复核（B10 28/40 停、B11 6/40 停、B12 1/40 停、B13 40/40 收口 clean 0/40）；B14+ 未进本批；P0 GAP-03/07/25、IR-83、GL-04a/04c、GL-08、GL-11 未完成；GL-05/06 未关、GL-07 CLOSED F1（1/3）；外部人工审计待；D398/GAP-35 OPEN。
+- **未收口/未完成显式**：GL-04b S1–S6（S1–S5 已落、S6 规范回填 `1042ce592`；GAP-05 仍 OPEN；未完成：隐式推断/方法级泛型/泛型 trait 声明/用户 trait bound/coherence/Vec·Map 级 dogfood/未实例化泛型体检查/LSP 展示）；OQ-U-06 v1 限制（仅 usize/显式实参/`+ - * / %`）；OQ-U-05 S1–S6 已落、未收口（S1 `516ed13f8`、S2 `d26385267`、S3/S4 `7919f8d69`、S5 `b06e31aaa`、S6 `2725a829d` 规范回填 + const 泛型参数作位宽；`bitfields` 14 tests + `volatile_field` 2 tests；**GAP-28/GL-11a 仍 OPEN、GL-05 未关**；B8 `5224c77f0` 已同步 GL-05 文档至 S1–S6/教程 v0.3.6；未做：C 布局交叉验证、真实 MMIO 回归、`const fn` 位域读写、`const`/`static` 位域初始化 v1 拒绝、最终验证/独立复核）；B10–B13 只按台账同步、未重跑/未 verify/未独立复核（B10 28/40 停、B11 6/40 停、B12 1/40 停、B13 40/40 收口 clean 0/40）；B14+ 未进本批；P0 GAP-03/07/25、IR-83、GL-04a/04c、GL-08、GL-11 未完成；GL-05/06 未关、GL-07 CLOSED F1（1/3）；外部人工审计待；D398/GAP-35 OPEN。
 - **open-issues**：ISS-01/03 FIXED（fixer/Lead 复核）；ISS-02/04/05/06 OPEN（std 接入排期/Once·SpinLock BI/DAP 剩余/完整变量）；不删失败/不 waiver；无新 P0/IR。
 - **旧证据指针已标**：旧 `common-01-evidence-2026-12-22.md` 已加“历史 + 2027-01-01 刷新指针”；`gl-05-06-common-01-night-prep-2026-12-27.md` §5 为可准备清单（外部用户仍需用户）；本文件为当前刷新。
 
@@ -144,7 +145,7 @@
 3. **合约 WARN/未实现**：`contract-all` warn=1（具体以该脚本输出为准；本线未改）；`contract-bi` source_only_types `Once`/`SpinLock` WARN（ISS-04 OPEN）；9 planned/83 source-only 概念索引差如实保留；不能写“全量内建已单源/已支持”。
 4. **社区/贡献文件缺失**：主仓 `.github/` 仅 `workflows/`；根目录未见 `CONTRIBUTING.md`/`SECURITY.md`/`CODE_OF_CONDUCT.md`/Issue·PR 模板（night-prep §5 曾列“可准备”；未做）；与 COMMON-01 签核非硬阻塞但影响开源/可信呈现；需 Lead 决定范围/写域。
 5. **运行态/外部证据缺失**：COMMON-01-2 无抓包/运行态；COMMON-01-3 未复跑、无发布/签名、Ubuntu strict air-gap/Debian/Windows/arm64 未完成、P0 损失故障注入未执行；COMMON-01-4 无外部用户/市场证据；外部人工审计/第三方审计待（Gate-L 级）；这些不能靠文档补齐，**不写已满足**。
-6. **数值/快照漂移**：core-2 **S2 `d26385267` 已落库**（位域布局/常量宽度；S3–S6 待做；读写/构造仍显式未实现）；若 S3–S6 后续落地，位域语义/文档/测试数/证据会变；本文件为 2027-01-01 快照（采样 HEAD `93f67a816`；另注明 S2 落库；tests 2917/miscompile 991/991/探针 730/6570 来自 manifest/AGENTS 当前值），不预判；**B5 GL-05 文档（教程 v0.3.5/19/15）仍按 S1 快照，S2 落地后需再同步**（Lead 已定 S2–S6 落库后再同步；本 B6 不改 GL-05 文档）。
+6. **数值/快照漂移**：core-2 **OQ-U-05 S1–S6 已落**（S6 `2725a829d` 规范回填 + const 泛型位宽；`bitfields` 14 tests；GAP-28/GL-11a 仍 OPEN、GL-05 未关）；**B8 `5224c77f0` 已把 GL-05 文档（教程 v0.3.6/03/12/13/15 §15.9/19 §7）同步到 S1–S6**；本文件为 2027-01-01 快照（采样 HEAD `93f67a816`；后续 B7/B8 更新见文首；tests 2917/miscompile 991/991/探针 730/6570 来自 manifest/AGENTS 当时值），不预判；后续以 core-2 最新提交/计划与最终验证为准。
 7. **发布线**：C+4 冻结/DEFERRED；C+5=A；发布/上传冻结；无 release-ready；PE 签名 D48 1.0 不做；`is_signed=false`；不要写已签名/已发布/`release_gate_ready=true`。
 
 ### 5.3 诚实性结论
