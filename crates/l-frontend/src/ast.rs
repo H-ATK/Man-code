@@ -714,8 +714,8 @@ pub enum FormatAlign {
 }
 
 /// 2027-01-01 GL-04f：`@{}` 格式说明符（`[填充][<|>|^][0][宽度][.精度][x|X|b]`；
-/// 整数 v1 支持进制/宽度/对齐/零填充/自定义填充；浮点 v1 仅支持精度 `.N`（0..=9）；
-/// 浮点宽度/对齐/进制与 `Display` 未做）。
+/// 整数 v1 支持进制/宽度/对齐/零填充/自定义填充；浮点 v1 支持宽度/对齐/零填充/居中/自定义填充
+/// 与精度 `.N`（0..=9），不支持进制；`bool`/`str` 与 `Display` 未做）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FormatSpec {
     pub radix: FormatRadix,
@@ -748,15 +748,6 @@ impl FormatSpec {
             && !self.zero
             && self.fill == b' '
             && self.precision.is_none()
-    }
-    /// 是否恰好只有精度（浮点 v1 唯一允许的说明符形态）。
-    pub fn is_precision_only(&self) -> bool {
-        self.precision.is_some()
-            && self.radix == FormatRadix::Dec
-            && self.width.is_none()
-            && self.align == FormatAlign::Right
-            && !self.zero
-            && self.fill == b' '
     }
 }
 

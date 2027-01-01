@@ -1261,8 +1261,8 @@ impl Checker<'_> {
                                 );
                             }
                             // 2027-01-01 GL-04f：`@{}` 格式说明符。整数 v1 支持进制/宽度/对齐/
-                            // 零填充/自定义填充；浮点 v1 仅 `.精度`；其余（`bool`/`str`/`&str`
-                            // 与浮点的宽度等）未做，显式报错不静默。
+                            // 零填充/自定义填充；浮点 v1 支持宽度/对齐/零填充/居中/自定义填充
+                            // 与精度 `.N`（不支持进制）；`bool`/`str`/`&str` 未做，显式报错不静默。
                             if self.types.is_integer(t) {
                                 if spec.precision.is_some() {
                                     self.diags.push(
@@ -1277,15 +1277,15 @@ impl Checker<'_> {
                                     );
                                 }
                             } else if self.types.is_float(t) {
-                                if !spec.is_plain() && !spec.is_precision_only() {
+                                if spec.radix != l_frontend::ast::FormatRadix::Dec {
                                     self.diags.push(
                                         Diagnostic::error(
                                             codes::FORMAT_TYPE,
                                             e.span,
-                                            "浮点格式说明符 v1 仅支持精度 `.N`",
+                                            "浮点格式说明符不支持进制 `:x`/`:X`/`:b`（v1）",
                                         )
                                         .with_help(
-                                            "浮点的进制/宽度/对齐/零填充/自定义填充未做；去掉这些说明符或只用 `:.N`",
+                                            "浮点可用宽度/对齐/零填充/居中/自定义填充与精度 `.N`；进制说明符只用于整数",
                                         ),
                                     );
                                 }
@@ -1294,10 +1294,10 @@ impl Checker<'_> {
                                     Diagnostic::error(
                                         codes::FORMAT_TYPE,
                                         e.span,
-                                        "`@{...}` 的格式说明符只能用于整数或浮点精度（v1）",
+                                        "`@{...}` 的格式说明符只能用于整数或浮点（v1）",
                                     )
                                     .with_help(
-                                        "`bool`/`str`/`&str` 的格式说明符未做；去掉 `:...`（整数用进制/宽度/对齐/零填充/自定义填充，浮点用 `:.N`）",
+                                        "`bool`/`str`/`&str` 的格式说明符未做；去掉 `:...`（整数用进制/宽度/对齐/零填充/自定义填充，浮点用宽度/对齐/零填充/居中/自定义填充与 `:.N`）",
                                     ),
                                 );
                             }

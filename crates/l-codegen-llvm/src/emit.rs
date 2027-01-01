@@ -2593,12 +2593,107 @@ emit:
 "#,
         );
     }
+    if need_fmt || need_print || need_into {
+        // 2027-01-01 GL-04f：填充字符缓冲（String/缓冲 sink 的宽度/对齐 helper 共用）。
+        out.push_str(
+            r#"
+define internal void @__man_fill64(ptr %buf, i8 %ch) {
+entry:
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %entry ], [ %i2, %body ]
+  %done = icmp uge i64 %i, 64
+  br i1 %done, label %fin, label %body
+body:
+  %p = getelementptr i8, ptr %buf, i64 %i
+  store i8 %ch, ptr %p, align 1
+  %i2 = add i64 %i, 1
+  br label %loop
+fin:
+  ret void
+}
+
+"#,
+        );
+    }
     if need_fmt || need_print {
         // 2027-01-01 GL-04f：整数宽度/对齐（`[<|>][宽度]`，空格填充）String sink helper。
         out.push_str(
             r#"
 @.man.fmtspec.spaces.s = private unnamed_addr constant [64 x i8] c"                                                                "
 @.man.fmtspec.zeros.s = private unnamed_addr constant [64 x i8] c"0000000000000000000000000000000000000000000000000000000000000000"
+
+define void @__man_string_push_str_pad(ptr %s, ptr %data, i64 %len, i64 %width, i64 %align, i64 %zeroflag, i64 %fill) {
+entry:
+  %fillb = trunc i64 %fill to i8
+  %fp = alloca [64 x i8], align 1
+  call void @__man_fill64(ptr %fp, i8 %fillb)
+  %sp = alloca [64 x i8], align 1
+  call void @__man_fill64(ptr %sp, i8 32)
+  %fsp = getelementptr [64 x i8], ptr %fp, i64 0, i64 0
+  %ssp = getelementptr [64 x i8], ptr %sp, i64 0, i64 0
+  %gt = icmp ugt i64 %width, %len
+  %diff = sub i64 %width, %len
+  %pad = select i1 %gt, i64 %diff, i64 0
+  %isleft = icmp eq i64 %align, 1
+  %iscenter = icmp eq i64 %align, 2
+  %zr = icmp ne i64 %zeroflag, 0
+  br i1 %isleft, label %left, label %chkcenter
+left:
+  call void @__man_string_push_str(ptr %s, ptr %data, i64 %len)
+  call void @__man_string_push_str(ptr %s, ptr %fsp, i64 %pad)
+  ret void
+chkcenter:
+  br i1 %iscenter, label %center, label %right
+center:
+  %half = udiv i64 %pad, 2
+  %rhalf = sub i64 %pad, %half
+  call void @__man_string_push_str(ptr %s, ptr %fsp, i64 %half)
+  call void @__man_string_push_str(ptr %s, ptr %data, i64 %len)
+  call void @__man_string_push_str(ptr %s, ptr %fsp, i64 %rhalf)
+  ret void
+right:
+  br i1 %zr, label %zeroright, label %plainright
+plainright:
+  call void @__man_string_push_str(ptr %s, ptr %fsp, i64 %pad)
+  call void @__man_string_push_str(ptr %s, ptr %data, i64 %len)
+  ret void
+zeroright:
+  %lenz = icmp eq i64 %len, 0
+  br i1 %lenz, label %plainright, label %zchk
+zchk:
+  %b0p = getelementptr i8, ptr %data, i64 0
+  %b0 = load i8, ptr %b0p, align 1
+  %isneg = icmp eq i8 %b0, 45
+  br i1 %isneg, label %zneg, label %zpos
+zneg:
+  %b1p = getelementptr i8, ptr %data, i64 1
+  %b1 = load i8, ptr %b1p, align 1
+  %n1 = icmp eq i8 %b1, 105
+  %n2 = icmp eq i8 %b1, 78
+  %nf1 = or i1 %n1, %n2
+  br i1 %nf1, label %nfinf, label %znegpad
+znegpad:
+  call void @__man_string_push_str(ptr %s, ptr %data, i64 1)
+  call void @__man_string_push_str(ptr %s, ptr %fsp, i64 %pad)
+  %restp = getelementptr i8, ptr %data, i64 1
+  %restlen = sub i64 %len, 1
+  call void @__man_string_push_str(ptr %s, ptr %restp, i64 %restlen)
+  ret void
+zpos:
+  %n3 = icmp eq i8 %b0, 105
+  %n4 = icmp eq i8 %b0, 78
+  %nf2 = or i1 %n3, %n4
+  br i1 %nf2, label %nfinf, label %zpospad
+zpospad:
+  call void @__man_string_push_str(ptr %s, ptr %fsp, i64 %pad)
+  call void @__man_string_push_str(ptr %s, ptr %data, i64 %len)
+  ret void
+nfinf:
+  call void @__man_string_push_str(ptr %s, ptr %ssp, i64 %pad)
+  call void @__man_string_push_str(ptr %s, ptr %data, i64 %len)
+  ret void
+}
 
 define void @__man_string_push_int_pad(ptr %s, i64 %v, i64 %bits, i64 %base, i64 %upper, i64 %width, i64 %left, i64 %zeroflag, i64 %decsigned, i64 %fill) {
 entry:
@@ -3086,6 +3181,23 @@ entry:
   ret void
 }
 
+define void @__man_string_push_f64_pad(ptr %s, double %v, i64 %hasprec, i64 %prec, i64 %width, i64 %align, i64 %zeroflag, i64 %fill) {
+entry:
+  %b = alloca [48 x i8], align 1
+  %hp = icmp ne i64 %hasprec, 0
+  br i1 %hp, label %do_prec, label %do_plain
+do_prec:
+  %lp = call i64 @__man_fmt_f64_prec_buf(ptr %b, double %v, i64 %prec)
+  br label %pad
+do_plain:
+  %ld = call i64 @__man_fmt_f64_buf(ptr %b, double %v)
+  br label %pad
+pad:
+  %len = phi i64 [ %lp, %do_prec ], [ %ld, %do_plain ]
+  call void @__man_string_push_str_pad(ptr %s, ptr %b, i64 %len, i64 %width, i64 %align, i64 %zeroflag, i64 %fill)
+  ret void
+}
+
 "#,
         );
     }
@@ -3323,6 +3435,95 @@ spacepath:
   %e2 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %e1, ptr %cp, i64 %len)
   %e3 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %e2, ptr %spc, i64 %rpad)
   ret i64 %e3
+}
+
+define internal i64 @__man_fmt_str_pad(ptr %dst, i64 %cap, i64 %pos, ptr %data, i64 %len, i64 %width, i64 %align, i64 %zeroflag, i64 %fill) {
+entry:
+  %fillb = trunc i64 %fill to i8
+  %fp = alloca [64 x i8], align 1
+  call void @__man_fill64(ptr %fp, i8 %fillb)
+  %sp = alloca [64 x i8], align 1
+  call void @__man_fill64(ptr %sp, i8 32)
+  %fsp = getelementptr [64 x i8], ptr %fp, i64 0, i64 0
+  %ssp = getelementptr [64 x i8], ptr %sp, i64 0, i64 0
+  %gt = icmp ugt i64 %width, %len
+  %diff = sub i64 %width, %len
+  %pad = select i1 %gt, i64 %diff, i64 0
+  %isleft = icmp eq i64 %align, 1
+  %iscenter = icmp eq i64 %align, 2
+  %zr = icmp ne i64 %zeroflag, 0
+  br i1 %isleft, label %left, label %chkcenter
+left:
+  %le1 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %pos, ptr %data, i64 %len)
+  %le2 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %le1, ptr %fsp, i64 %pad)
+  ret i64 %le2
+chkcenter:
+  br i1 %iscenter, label %center, label %right
+center:
+  %half = udiv i64 %pad, 2
+  %rhalf = sub i64 %pad, %half
+  %ce1 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %pos, ptr %fsp, i64 %half)
+  %ce2 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %ce1, ptr %data, i64 %len)
+  %ce3 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %ce2, ptr %fsp, i64 %rhalf)
+  ret i64 %ce3
+right:
+  br i1 %zr, label %zeroright, label %plainright
+plainright:
+  %pe1 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %pos, ptr %fsp, i64 %pad)
+  %pe2 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %pe1, ptr %data, i64 %len)
+  ret i64 %pe2
+zeroright:
+  %lenz = icmp eq i64 %len, 0
+  br i1 %lenz, label %plainright, label %zchk
+zchk:
+  %b0p = getelementptr i8, ptr %data, i64 0
+  %b0 = load i8, ptr %b0p, align 1
+  %isneg = icmp eq i8 %b0, 45
+  br i1 %isneg, label %zneg, label %zpos
+zneg:
+  %b1p = getelementptr i8, ptr %data, i64 1
+  %b1 = load i8, ptr %b1p, align 1
+  %n1 = icmp eq i8 %b1, 105
+  %n2 = icmp eq i8 %b1, 78
+  %nf1 = or i1 %n1, %n2
+  br i1 %nf1, label %nfinf, label %znegpad
+znegpad:
+  %ne1 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %pos, ptr %data, i64 1)
+  %ne2 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %ne1, ptr %fsp, i64 %pad)
+  %restp = getelementptr i8, ptr %data, i64 1
+  %restlen = sub i64 %len, 1
+  %ne3 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %ne2, ptr %restp, i64 %restlen)
+  ret i64 %ne3
+zpos:
+  %n3 = icmp eq i8 %b0, 105
+  %n4 = icmp eq i8 %b0, 78
+  %nf2 = or i1 %n3, %n4
+  br i1 %nf2, label %nfinf, label %zpospad
+zpospad:
+  %ze1 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %pos, ptr %fsp, i64 %pad)
+  %ze2 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %ze1, ptr %data, i64 %len)
+  ret i64 %ze2
+nfinf:
+  %fe1 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %pos, ptr %ssp, i64 %pad)
+  %fe2 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %fe1, ptr %data, i64 %len)
+  ret i64 %fe2
+}
+
+define internal i64 @__man_fmt_f64_pad(ptr %dst, i64 %cap, i64 %pos, double %v, i64 %hasprec, i64 %prec, i64 %width, i64 %align, i64 %zeroflag, i64 %fill) {
+entry:
+  %b = alloca [48 x i8], align 1
+  %hp = icmp ne i64 %hasprec, 0
+  br i1 %hp, label %do_prec, label %do_plain
+do_prec:
+  %lp = call i64 @__man_fmt_f64_prec_buf(ptr %b, double %v, i64 %prec)
+  br label %pad
+do_plain:
+  %ld = call i64 @__man_fmt_f64_buf(ptr %b, double %v)
+  br label %pad
+pad:
+  %len = phi i64 [ %lp, %do_prec ], [ %ld, %do_plain ]
+  %end = call i64 @__man_fmt_str_pad(ptr %dst, i64 %cap, i64 %pos, ptr %b, i64 %len, i64 %width, i64 %align, i64 %zeroflag, i64 %fill)
+  ret i64 %end
 }
 
 "#,
@@ -8245,7 +8446,20 @@ fn emit_format_buffer(ctx: &mut FnCtx, parts: &[l_mir::FormatPart]) -> String {
                 } else {
                     v
                 };
-                if let Some(prec) = spec.precision {
+                if let Some(w) = spec.width {
+                    let align_code: u64 = match spec.align {
+                        l_frontend::ast::FormatAlign::Right => 0,
+                        l_frontend::ast::FormatAlign::Left => 1,
+                        l_frontend::ast::FormatAlign::Center => 2,
+                    };
+                    let zero: u64 = if spec.zero { 1 } else { 0 };
+                    let fill: u64 = if spec.zero { 48 } else { spec.fill as u64 };
+                    let hasprec: u64 = if spec.precision.is_some() { 1 } else { 0 };
+                    let prec: u64 = spec.precision.unwrap_or(0) as u64;
+                    ctx.out.push_str(&format!(
+                        "  call void @__man_string_push_f64_pad(ptr {sp}, double {d}, i64 {hasprec}, i64 {prec}, i64 {w}, i64 {align_code}, i64 {zero}, i64 {fill})\n"
+                    ));
+                } else if let Some(prec) = spec.precision {
                     ctx.out.push_str(&format!(
                         "  call void @__man_string_push_f64_prec(ptr {sp}, double {d}, i64 {prec})\n"
                     ));
@@ -10286,7 +10500,20 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             v
                         };
                         let end = ctx.tmp();
-                        if let Some(prec) = spec.precision {
+                        if let Some(w) = spec.width {
+                            let align_code: u64 = match spec.align {
+                                l_frontend::ast::FormatAlign::Right => 0,
+                                l_frontend::ast::FormatAlign::Left => 1,
+                                l_frontend::ast::FormatAlign::Center => 2,
+                            };
+                            let zero: u64 = if spec.zero { 1 } else { 0 };
+                            let fill: u64 = if spec.zero { 48 } else { spec.fill as u64 };
+                            let hasprec: u64 = if spec.precision.is_some() { 1 } else { 0 };
+                            let prec: u64 = spec.precision.unwrap_or(0) as u64;
+                            ctx.out.push_str(&format!(
+                                "  {end} = call i64 @__man_fmt_f64_pad(ptr {buf}, i64 64, i64 0, double {d}, i64 {hasprec}, i64 {prec}, i64 {w}, i64 {align_code}, i64 {zero}, i64 {fill})\n"
+                            ));
+                        } else if let Some(prec) = spec.precision {
                             ctx.out.push_str(&format!(
                                 "  {end} = call i64 @__man_fmt_f64_prec(ptr {buf}, i64 64, i64 0, double {d}, i64 {prec})\n"
                             ));
@@ -10409,7 +10636,20 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                         } else {
                             v
                         };
-                        if let Some(prec) = spec.precision {
+                        if let Some(w) = spec.width {
+                            let align_code: u64 = match spec.align {
+                                l_frontend::ast::FormatAlign::Right => 0,
+                                l_frontend::ast::FormatAlign::Left => 1,
+                                l_frontend::ast::FormatAlign::Center => 2,
+                            };
+                            let zero: u64 = if spec.zero { 1 } else { 0 };
+                            let fill: u64 = if spec.zero { 48 } else { spec.fill as u64 };
+                            let hasprec: u64 = if spec.precision.is_some() { 1 } else { 0 };
+                            let prec: u64 = spec.precision.unwrap_or(0) as u64;
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i64 @__man_fmt_f64_pad(ptr {dp}, i64 {cap}, i64 {pos}, double {d}, i64 {hasprec}, i64 {prec}, i64 {w}, i64 {align_code}, i64 {zero}, i64 {fill})\n"
+                            ));
+                        } else if let Some(prec) = spec.precision {
                             ctx.out.push_str(&format!(
                                 "  {t} = call i64 @__man_fmt_f64_prec(ptr {dp}, i64 {cap}, i64 {pos}, double {d}, i64 {prec})\n"
                             ));

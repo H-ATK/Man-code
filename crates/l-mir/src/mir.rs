@@ -301,8 +301,9 @@ pub enum FormatPart {
     },
     /// 浮点（`f32` 先 `fpext` 成 `f64`）：十进制，最多 6 位小数、去尾零；
     /// `|x| >= 2^64` 用指数形式（`1e20`）；`NaN` / `inf` / `-inf` 有固定拼写。
-    /// `spec.precision = Some(N)`（2027-01-01 GL-04f）：固定 N 位小数（half-up、保留尾随零），
-    /// `NaN`/`inf` 拼写不变；`|x| >= 2^64` 的指数形式尾数同样按 N 位小数。
+    /// `spec`（2027-01-01 GL-04f）：`precision = Some(N)` 固定 N 位小数（half-up、保留尾随零），
+    /// `NaN`/`inf` 拼写不变；`|x| >= 2^64` 的指数形式尾数同样按 N 位小数；`width`/`align`/`zero`/`fill`
+    /// 由 sink 侧 pad helper 处理（零填充 `-` 后补零；非有限值回退空格并整串前置空格）。
     Float {
         value: Operand,
         ty: TyId,

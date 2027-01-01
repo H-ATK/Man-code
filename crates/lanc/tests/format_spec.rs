@@ -126,19 +126,19 @@ fn format_spec_boundaries() {
             "float",
             "fn f() {\n    let x: f64 = 1.5f64\n    print(\"@{x:x}\")\n}\n",
             "E-FORMAT-TYPE",
-            "仅支持精度",
+            "不支持进制",
         ),
         (
             "bool",
             "fn f() {\n    let b: bool = true\n    print(\"@{b:x}\")\n}\n",
             "E-FORMAT-TYPE",
-            "只能用于整数或浮点精度",
+            "只能用于整数或浮点",
         ),
         (
             "str",
             "fn f() {\n    let s: &str = \"hi\"\n    print(\"@{s:x}\")\n}\n",
             "E-FORMAT-TYPE",
-            "只能用于整数或浮点精度",
+            "只能用于整数或浮点",
         ),
         (
             "unknown",
@@ -207,28 +207,16 @@ fn format_spec_boundaries() {
             "必须在 1..=64",
         ),
         (
-            "float_width",
-            "fn f() {\n    let x: f64 = 1.5f64\n    print(\"@{x:8}\")\n}\n",
-            "E-FORMAT-TYPE",
-            "仅支持精度",
-        ),
-        (
-            "float_zero",
-            "fn f() {\n    let x: f64 = 1.5f64\n    print(\"@{x:08.2}\")\n}\n",
-            "E-FORMAT-TYPE",
-            "仅支持精度",
-        ),
-        (
             "float_radix",
             "fn f() {\n    let x: f64 = 1.5f64\n    print(\"@{x:.2x}\")\n}\n",
             "E-FORMAT-TYPE",
-            "仅支持精度",
+            "不支持进制",
         ),
         (
             "bool_prec",
             "fn f() {\n    let b: bool = true\n    print(\"@{b:.2}\")\n}\n",
             "E-FORMAT-TYPE",
-            "只能用于整数或浮点精度",
+            "只能用于整数或浮点",
         ),
         (
             "prec_empty",
@@ -417,5 +405,47 @@ fn main() i64 {
     assert_eq!(
         norm, "[3.14][2][-2][0.00][10.00][2.000][3][1.3][1.00e20]\n[NaN][inf][-inf][inf]\n",
         "浮点精度输出不符：{out:?} err={err:?}"
+    );
+}
+
+/// 浮点宽度/对齐/居中/自定义填充/零填充（`[填充][<|>|^][0][宽度][.N]`）：符号感知零填充、非有限值回退空格、
+/// 自定义填充 `'0'` 非符号感知；format/format_into 长度与字节。
+#[test]
+fn format_spec_float_width_alignment() {
+    let body = r#"
+fn main() i64 {
+    let a: f64 = 3.14159f64
+    let n: f64 = -3.14159f64
+    let b: f64 = -1.5f64
+    let inf: f64 = 1.0f64 / 0.0f64
+    let ninf: f64 = -1.0f64 / 0.0f64
+    let nan: f64 = 0.0f64 / 0.0f64
+    print("[@{a:8.2}][@{a:<8.2}][@{a:^8.2}][@{a:*<8.2}][@{n:08.2}][@{b:08.1}][@{a:8}][@{a:.2}]\n")
+    print("[@{inf:08}][@{nan:08.2}][@{ninf:08}][@{n:0>8.2}][@{n:0<8.2}][@{n:0^8.2}]\n")
+    let s: String = format("@{a:8.2}")
+    if string_len(s) != 8usize { return 1i64 }
+    let mut buf: [u8; 64] = [0u8; 64]
+    let r: Result<usize, usize> = format_into(&mut buf, "x=@{n:08.2}")
+    let k = match r {
+        Result::Ok(v) => v,
+        Result::Err(v) => v,
+    }
+    if k != 10usize { return 2i64 }
+    if buf[2] != 45u8 { return 3i64 }
+    if buf[3] != 48u8 { return 4i64 }
+    if buf[6] != 51u8 { return 5i64 }
+    if buf[7] != 46u8 { return 6i64 }
+    if buf[8] != 49u8 { return 7i64 }
+    if buf[9] != 52u8 { return 8i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("fpad", body);
+    assert_eq!(c, Some(0), "程序应成功：{out}{err}");
+    let norm = out.replace("\r\n", "\n");
+    assert_eq!(
+        norm,
+        "[    3.14][3.14    ][  3.14  ][3.14****][-0003.14][-00001.5][ 3.14159][3.14]\n[     inf][     NaN][    -inf][000-3.14][-3.14000][0-3.1400]\n",
+        "浮点宽度/对齐输出不符：{out:?} err={err:?}"
     );
 }
