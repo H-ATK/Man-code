@@ -9,7 +9,7 @@
 > 本章是"单一源"的汇总索引：03 章定属性/关键字/内建名的**语义**，04/05 章定词法与文法，14 章定 CLI 细节；本章只做**全量清单 + 状态**，供实现者/评审/契约测试对表。
 > 数据来源（历史：2026-12-11 第 2 轮自动抽取；2026-12-14 按源码重新核对）：`crates/l-frontend/src/diag.rs` 的 `codes` 常量与 `codes::ALL`、各 crate 的 `codes::*` 使用点、`crates/lanc/src/*` 的 CLI 字面量、各章正文。
 >
-> **2027-01-01 复核**：源码 `codes::ALL` = **107 条**（`E-*` 104 + `W-*` 3；新批 R7 新增 `E-UNINIT-USE`；2027-01-01 GL-04b 新增 `E-MONO-BUDGET`/`E-TRAIT-BOUND`；2027-01-01 GL-08 G8-5a 新增 `E-PLATFORM-STD-UNAVAILABLE`；2027-01-01 GL-08 G8-0 新增 `E-PLATFORM-NO-ALLOC`；2027-01-01 GL-04f 新增 `E-BLOCK-TAIL`；此前新批 R4 新增 `E-MOVE-OUT-OF-REF`、`E-ASSERT-FAILED`）。§3.0 为全量清单（107 条）；§3.1–§3.8 的 **58 条旧表仅作历史详细说明**，不是当前总数；新增 49 条已由 §3.0 覆盖，逐条触发说明待补（见 §11）。
+> **2027-01-01 复核**：源码 `codes::ALL` = **108 条**（`E-*` 105 + `W-*` 3；新批 R7 新增 `E-UNINIT-USE`；2027-01-01 GL-04b 新增 `E-MONO-BUDGET`/`E-TRAIT-BOUND`；2027-01-01 GL-08 G8-5a 新增 `E-PLATFORM-STD-UNAVAILABLE`；2027-01-01 GL-08 G8-0 新增 `E-PLATFORM-NO-ALLOC`；2027-01-01 GL-08 新增 `E-PLATFORM-NO-STDIO`；2027-01-01 GL-04f 新增 `E-BLOCK-TAIL`；此前新批 R4 新增 `E-MOVE-OUT-OF-REF`、`E-ASSERT-FAILED`）。§3.0 为全量清单（108 条）；§3.1–§3.8 的 **58 条旧表仅作历史详细说明**，不是当前总数；新增 50 条已由 §3.0 覆盖，逐条触发说明待补（见 §11）。
 
 ## 1. 范围与目标
 
@@ -37,7 +37,7 @@
 
 ### 2.2 `codes::ALL` 结构（契约测试口径）
 
-- `codes::ALL`：编译器诊断码总表（**107** 条：`E-*` 104 + `W-*` 3；旧表 58 条仅为历史详细说明，不再代表当前总数；2026-12-19 主线 R7 新增 `E-ASSERT-FAILED`；2027-01-01 GL-08 G8-5a 新增 `E-PLATFORM-STD-UNAVAILABLE`；2027-01-01 GL-08 G8-0 新增 `E-PLATFORM-NO-ALLOC`；2027-01-01 GL-04f 新增 `E-BLOCK-TAIL`）。
+- `codes::ALL`：编译器诊断码总表（**108** 条：`E-*` 105 + `W-*` 3；旧表 58 条仅为历史详细说明，不再代表当前总数；2026-12-19 主线 R7 新增 `E-ASSERT-FAILED`；2027-01-01 GL-08 G8-5a 新增 `E-PLATFORM-STD-UNAVAILABLE`；2027-01-01 GL-08 G8-0 新增 `E-PLATFORM-NO-ALLOC`；2027-01-01 GL-08 新增 `E-PLATFORM-NO-STDIO`；2027-01-01 GL-04f 新增 `E-BLOCK-TAIL`）。
 - 契约测试至少校验：格式（`E-<域>-<细节>`）、无重复、与文档清单一致、每个码至少 1 个正例/负例（🟡 当前未逐码强制）。
 - **诊断级别**：`E-*` = 错误（影响退出码）；`W-*` = 警告（单独通道，不影响退出码，见 08 章 `W-UNUSED-VARIABLE`）。
 
@@ -138,27 +138,28 @@
 | 84 | `E-PARSE-TOKEN` | `EXPECTED_TOKEN` |
 | 85 | `E-PARSE-TYPE` | `EXPECTED_TYPE` |
 | 86 | `E-PLATFORM-NO-ALLOC` | `PLATFORM_NO_ALLOC` |
-| 87 | `E-PLATFORM-STD-UNAVAILABLE` | `PLATFORM_STD_UNAVAILABLE` |
-| 88 | `E-REF-ARITH` | `REF_ARITH` |
-| 89 | `E-RESOLVE-DUPLICATE` | `DUPLICATE_ITEM` |
-| 90 | `E-RESOLVE-NOT-CALLABLE` | `NOT_CALLABLE` |
-| 91 | `E-RESOLVE-UNDEFINED` | `UNDEFINED_NAME` |
-| 92 | `E-RESOLVE-USE` | `BAD_USE_PATH` |
-| 93 | `E-SHADOW-WITHOUT-OVERRIDE` | `SHADOW_WITHOUT_OVERRIDE` |
-| 94 | `E-STATIC-NOT-SYNC` | `STATIC_NOT_SYNC` |
-| 95 | `E-TRAIT-BOUND` | `TRAIT_BOUND` |
-| 96 | `E-TRAIT-METHOD-MISSING` | `TRAIT_METHOD_MISSING` |
-| 97 | `E-TYPE-MISMATCH` | `TYPE_MISMATCH` |
-| 98 | `E-TYPE-UNKNOWN` | `UNKNOWN_TYPE` |
-| 99 | `E-UNINIT-USE` | `UNINIT_USE` |
-| 100 | `E-UNSAFE-REQUIRED` | `UNSAFE_REQUIRED` |
-| 101 | `E-UNSUPPORTED` | `UNSUPPORTED` |
-| 102 | `E-UNUSED-RESULT` | `UNUSED_RESULT` |
-| 103 | `E-USE-AFTER-MOVE` | `USE_AFTER_MOVE` |
-| 104 | `E-VARIANT-UNKNOWN` | `VARIANT_UNKNOWN` |
-| 105 | `W-DEPRECATED` | `DEPRECATED` |
-| 106 | `W-MUST-USE` | `MUST_USE` |
-| 107 | `W-UNUSED-VARIABLE` | `UNUSED_VARIABLE` |
+| 87 | `E-PLATFORM-NO-STDIO` | `PLATFORM_NO_STDIO` |
+| 88 | `E-PLATFORM-STD-UNAVAILABLE` | `PLATFORM_STD_UNAVAILABLE` |
+| 89 | `E-REF-ARITH` | `REF_ARITH` |
+| 90 | `E-RESOLVE-DUPLICATE` | `DUPLICATE_ITEM` |
+| 91 | `E-RESOLVE-NOT-CALLABLE` | `NOT_CALLABLE` |
+| 92 | `E-RESOLVE-UNDEFINED` | `UNDEFINED_NAME` |
+| 93 | `E-RESOLVE-USE` | `BAD_USE_PATH` |
+| 94 | `E-SHADOW-WITHOUT-OVERRIDE` | `SHADOW_WITHOUT_OVERRIDE` |
+| 95 | `E-STATIC-NOT-SYNC` | `STATIC_NOT_SYNC` |
+| 96 | `E-TRAIT-BOUND` | `TRAIT_BOUND` |
+| 97 | `E-TRAIT-METHOD-MISSING` | `TRAIT_METHOD_MISSING` |
+| 98 | `E-TYPE-MISMATCH` | `TYPE_MISMATCH` |
+| 99 | `E-TYPE-UNKNOWN` | `UNKNOWN_TYPE` |
+| 100 | `E-UNINIT-USE` | `UNINIT_USE` |
+| 101 | `E-UNSAFE-REQUIRED` | `UNSAFE_REQUIRED` |
+| 102 | `E-UNSUPPORTED` | `UNSUPPORTED` |
+| 103 | `E-UNUSED-RESULT` | `UNUSED_RESULT` |
+| 104 | `E-USE-AFTER-MOVE` | `USE_AFTER_MOVE` |
+| 105 | `E-VARIANT-UNKNOWN` | `VARIANT_UNKNOWN` |
+| 106 | `W-DEPRECATED` | `DEPRECATED` |
+| 107 | `W-MUST-USE` | `MUST_USE` |
+| 108 | `W-UNUSED-VARIABLE` | `UNUSED_VARIABLE` |
 
 ## 4. 未注册 / 未发出的码（缺口登记）
 
@@ -168,9 +169,10 @@
 |---|---|---|---|
 | ~~`E-CAP-COPY`~~ | `Cap<T>` 不可 Copy，复制即错 | **P0-21 已修**：`forbid_cap_copy` 发射 + 负例 | ✅ 已完成 |
 | ~~`E-ITEM-INTERNAL`~~ | 跨包访问 `#[internal]` | **GL-04e S2（`552e4a6fa`）已发射**：跨包引用/`use`/泛型实例；负例 `package_visibility` 14 tests + l-hir `visibility` 13 | ✅ 已发射（GAP-07/GAP-05 仍 OPEN） |
-| ~~`E-PLATFORM-STD-UNAVAILABLE`~~ | 无 OS 目标（`has_os=false`）`use std` | **GL-08 G8-5a（2027-01-01）已发射**：`l-hir/src/resolve.rs::resolve_use`；`lanc/tests/platform.rs` 17 tests + `l-types/tests/platform.rs` 7 tests | ✅ 已发射（其余 `E-PLATFORM-*` 仍计划码） |
+| ~~`E-PLATFORM-STD-UNAVAILABLE`~~ | 无 OS 目标（`has_os=false`）`use std` | **GL-08 G8-5a（2027-01-01）已发射**：`l-hir/src/resolve.rs::resolve_use`；`lanc/tests/platform.rs` 19 tests + `l-types/tests/platform.rs` 7 tests | ✅ 已发射（其余 `E-PLATFORM-*` 仍计划码） |
 | ~~`E-BLOCK-TAIL`~~ | 块尾表达式值被丢弃（v1 块全是语句位） | **GL-04f（2027-01-01）已发射**：`l-hir/src/check.rs::check_block`；`lanc/tests/block_tail.rs` 6 tests；`checks` 406/406 回归 | ✅ 已发射（GAP-19 条件 2；GAP-19 仍 OPEN） |
-| ~~`E-PLATFORM-NO-ALLOC`~~ | 无分配器目标用分配 API（`alloc`/`free` 内建 + `format`/`String`/`Vec`/`HashMap` 分配方法/`Box::new`） | **GL-08 G8-0/G8-5b（2027-01-01）已发射**：`l-hir/src/resolve.rs` 内建与分配 API 解析（`has_alloc=false` 且未注入；v1 注入 `#[no_mangle] extern "C" fn malloc/free` 放行）；`lanc/tests/platform.rs` 17 tests | ✅ 已发射（其余 `E-PLATFORM-*` 仍计划码） |
+| ~~`E-PLATFORM-NO-ALLOC`~~ | 无分配器目标用分配 API（`alloc`/`free` 内建 + `format`/`String`/`Vec`/`HashMap` 分配方法/`Box::new`） | **GL-08 G8-0/G8-5b（2027-01-01）已发射**：`l-hir/src/resolve.rs` 内建与分配 API 解析（`has_alloc=false` 且未注入；v1 注入 `#[no_mangle] extern "C" fn malloc/free` 放行）；`lanc/tests/platform.rs` 19 tests | ✅
+| ~~`E-PLATFORM-NO-STDIO`~~ | 无 stdio 目标用 `print` | **GL-08（2027-01-01）已发射**：`l-hir/src/resolve.rs::resolve_callee` 的 `print` 分支（`has_stdio=false`：freestanding/wasm32/thumbv8m → 编译期 `E-PLATFORM-NO-STDIO`，不再到链接期 undefined `stdout`/`fwrite`；host/UEFI 放行；`kprint`/`format_into` 不依赖 stdio）；`lanc/tests/platform.rs` 17→19 tests | ✅ 已发射（其余 6 个 `E-PLATFORM-*` 仍计划码；GL-08/GAP-20 仍 OPEN） | 已发射（其余 `E-PLATFORM-*` 仍计划码） |
 
 ### 4.2 已使用但未在 `codes::ALL` 注册（工具级/审计级，6+）
 

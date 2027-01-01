@@ -3,7 +3,10 @@
 //! 规则（有界 v1）：`PlatformSpec` 由「有效目标 triple + `--freestanding`」决定（源码不得覆盖）。
 //! `has_os=false` 的目标（freestanding/裸机、wasm32、thumbv8m、UEFI）`use std[::...]`
 //! → `E-PLATFORM-STD-UNAVAILABLE`。host 目标**不**报这个码：`std` 尚未实现，仍走既有
-//! `E-LIB-NOT-FOUND`（不假称 `std` 已可用）。其余 `E-PLATFORM-NO-*`/`ALLOC-NOT-INJECTED`/
+//! `E-LIB-NOT-FOUND`（不假称 `std` 已可用）。
+//! 2027-01-01 GL-08：`print` 在 `has_stdio=false` 目标（freestanding/wasm32/thumbv8m）→
+//! `E-PLATFORM-NO-STDIO`（编译期；不等到链接期 undefined `stdout`/`fwrite`）；host/UEFI 放行。
+//! 其余 `E-PLATFORM-NO-*`（THREADS/FS/TIME 等，依赖 std 模块）/`ALLOC-NOT-INJECTED`/
 //! `SPEC-CONFLICT`/`DEP-DIRECTION` 仍为计划码（未注册、未发射；GL-08 未关闭）。
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -380,8 +383,9 @@ fn freestanding_allocating_apis_rejected_without_allocator() {
     );
 }
 
-/// 不分配的内建放行：`string_new`/`vec_new`/`hashmap_new`/`format_into`/`print`/len/capacity；
-/// 只有真正会分配的操作才需要分配器。
+/// 不分配的内建放行：`string_new`/`vec_new`/`hashmap_new`/`format_into`/len/capacity；
+/// 只有真正会分配的操作才需要分配器。`print` 不分配但消费 stdio，另受 stdio 门约束
+/// （freestanding → `E-PLATFORM-NO-STDIO`；见 `no_stdio_target_print_rejected`）。
 #[test]
 fn freestanding_non_allocating_apis_are_allowed() {
     let p = write_src(
@@ -397,7 +401,10 @@ fn freestanding_non_allocating_apis_are_allowed() {
     let k = vec_len(v)
     let l = hashmap_len(m)
     let e = string_capacity(s)
-    print("ok=@{n}@{k}@{l}@{e}\n")
+    let _ = n
+    let _ = k
+    let _ = l
+    let _ = e
     return 0i64
 }
 "#,
@@ -567,5 +574,121 @@ fn uefi_and_host_allocating_apis_are_not_blocked_by_no_alloc() {
     assert!(
         !err_host.contains("E-PLATFORM-NO-ALLOC"),
         "host 不应报 NO-ALLOC：{err_host}"
+    );
+}
+
+/// GL-08（2027-01-01）：`print` 需要 stdio——`has_stdio=false` 目标（freestanding/wasm32/thumbv8m）
+/// 编译期 `E-PLATFORM-NO-STDIO`（不等到链接期 undefined `stdout`/`fwrite`）；host/UEFI 不拦。
+#[test]
+fn no_stdio_target_print_rejected() {
+    let p = write_src(
+        "no_stdio",
+        "print_no_stdio.man",
+        r#"fn main() i64 {
+    let x: i64 = 1i64
+    print("x=@x\n")
+    return 0i64
+}
+"#,
+    );
+    let home = target_home("no_stdio");
+    let sp = p.to_str().expect("utf8");
+    for (target, extra) in [
+        ("freestanding", vec!["--freestanding"]),
+        ("wasm32", vec!["--target", "wasm32-unknown-unknown"]),
+        ("thumbv8m", vec!["--target", "thumbv8m.main-none-eabi"]),
+    ] {
+        let mut args = vec!["--check"];
+        args.extend(extra);
+        args.push(sp);
+        let (c, _, err) = run_env(&home, &args);
+        assert_eq!(c, Some(1), "{target} print 应编译失败：{err}");
+        assert!(
+            err.contains("E-PLATFORM-NO-STDIO") && err.contains("`print`"),
+            "{target} 应报 E-PLATFORM-NO-STDIO：{err}"
+        );
+        assert!(
+            !err.contains("undefined symbol") && !err.contains("ld.lld"),
+            "{target} 应在编译期拦截而非链接期：{err}"
+        );
+    }
+    let (c, _, err) = run_env(&home, &["--check", sp]);
+    assert_eq!(c, Some(0), "host print 应通过：{err}");
+    assert!(
+        !err.contains("E-PLATFORM-NO-STDIO"),
+        "host 不应报 NO-STDIO：{err}"
+    );
+    let (c, _, err) = run_env(&home, &["--check", "--target", "x86_64-unknown-uefi", sp]);
+    assert_eq!(c, Some(0), "UEFI（has_stdio=true）print 不应被拦：{err}");
+    assert!(
+        !err.contains("E-PLATFORM-NO-STDIO"),
+        "UEFI 不应报 NO-STDIO：{err}"
+    );
+}
+
+/// GL-08：freestanding 内核构建里 `print` 也在编译期被 `E-PLATFORM-NO-STDIO` 拦截（不再走到
+/// `ld.lld` 的 undefined `stdout`/`fwrite`）；`format_into` 不依赖 stdio，freestanding `--check` 仍通过。
+#[test]
+fn no_stdio_print_rejected_before_link_and_format_into_allowed() {
+    let p = write_src(
+        "no_stdio_link",
+        "kernel_print.man",
+        r#"#[entry]
+fn _start() {
+    let x: i64 = 1i64
+    print("x=@x\n")
+    loop { }
+}
+"#,
+    );
+    let home = target_home("no_stdio_link");
+    let out = prepare("no_stdio_link_out").join("kernel.elf");
+    let (c, _, err) = run_env(
+        &home,
+        &[
+            "--freestanding",
+            "--kernel-only",
+            "-o",
+            out.to_str().expect("utf8"),
+            p.to_str().expect("utf8"),
+        ],
+    );
+    assert_eq!(c, Some(1), "freestanding 内核 print 应编译失败：{err}");
+    assert!(
+        err.contains("E-PLATFORM-NO-STDIO"),
+        "应报 E-PLATFORM-NO-STDIO：{err}"
+    );
+    assert!(
+        !err.contains("ld.lld") && !err.contains("undefined symbol"),
+        "不应走到链接期（stdout/fwrite undefined）：{err}"
+    );
+
+    let fmt = write_src(
+        "no_stdio_fmt",
+        "format_into_freestanding.man",
+        r#"fn use_fmt() i64 {
+    let mut buf: [u8; 16] = [0u8; 16]
+    let x: i64 = 1i64
+    let r: Result<usize, usize> = format_into(&mut buf, "x=@{x}")
+    let _ = r
+    return 0i64
+}
+fn main() i64 {
+    return use_fmt()
+}
+"#,
+    );
+    let (c, _, err) = run_env(
+        &home,
+        &["--check", "--freestanding", fmt.to_str().expect("utf8")],
+    );
+    assert_eq!(
+        c,
+        Some(0),
+        "format_into 不依赖 stdio，freestanding 应放行（不应被 NO-STDIO 误拦）：{err}"
+    );
+    assert!(
+        !err.contains("E-PLATFORM-NO-STDIO"),
+        "format_into 不应报 NO-STDIO：{err}"
     );
 }

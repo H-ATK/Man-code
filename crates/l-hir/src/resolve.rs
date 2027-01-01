@@ -5891,7 +5891,23 @@ impl Resolver<'_> {
                     "shared_read" => return Callee::SharedRead,
                     "shared_write" => return Callee::SharedWrite,
                     "format" => return Callee::Format,
-                    "print" => return Callee::Print,
+                    "print" => {
+                        // GL-08（2027-01-01）：`print` 需要 stdio；无 stdio 目标编译期拒绝（不等到链接期
+                        // undefined `stdout`/`fwrite`）。host/UEFI（has_stdio=true）放行。
+                        if !self.platform.has_stdio {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::PLATFORM_NO_STDIO,
+                                    *span,
+                                    "`print` 需要标准输出，当前目标没有 stdio（PlatformSpec.has_stdio=false：freestanding/裸机、wasm32、thumbv8m）",
+                                )
+                                .with_help(
+                                    "改用 `kprint`（x86 freestanding UART）或自备输出；`format_into` 不依赖 stdio（`format` 需分配器）",
+                                ),
+                            );
+                        }
+                        return Callee::Print;
+                    }
                     "format_into" => {
                         let result_ty = self.prelude_result_usize_ty();
                         return Callee::FormatInto { result_ty };

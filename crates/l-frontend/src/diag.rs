@@ -203,6 +203,11 @@ pub mod codes {
     /// 其余 `E-PLATFORM-*` 计划码仍未注册（各自发射点落地时再加；不登记未发射的码）。
     pub const PLATFORM_NO_ALLOC: &str = "E-PLATFORM-NO-ALLOC";
 
+    /// GL-08（2027-01-01）：目标没有标准输出（`PlatformSpec.has_stdio=false`；freestanding/wasm32/
+    /// thumbv8m）时用 `print` → 编译错误（不等到链接期 undefined `stdout`/`fwrite`）；`kprint`/
+    /// `format_into` 不依赖 stdio；`format` 另受 has_alloc 门约束。其余 `E-PLATFORM-*` 仍为计划码。
+    pub const PLATFORM_NO_STDIO: &str = "E-PLATFORM-NO-STDIO";
+
     /// GL-04f（GAP-19 条件 2）：块尾表达式的值被丢弃——v1 所有块都是语句位（函数/闭包显式
     /// `return`；`if` 只能作语句），块尾非 `()`/`!` 视为静默丢弃值 → 报错。
     pub const BLOCK_TAIL: &str = "E-BLOCK-TAIL";
@@ -372,6 +377,7 @@ pub mod codes {
         DOCTOR_MANIFEST,
         PLATFORM_STD_UNAVAILABLE,
         PLATFORM_NO_ALLOC,
+        PLATFORM_NO_STDIO,
         BLOCK_TAIL,
     ];
 }
