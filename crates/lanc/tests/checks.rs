@@ -7825,16 +7825,16 @@ fn generic_types_are_rejected_explicitly_until_implemented() {
     assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
     assert!(stderr.contains("泛型"), "要明确说是泛型未实现：{stderr}");
 
+    // GL-04b S2（2026-01-01）：泛型 struct 已实现 → 未实例化的泛型 struct 声明合法（模板不生成代码）。
+    // `Rc<u32>` 仍按上面断言报 E-UNSUPPORTED；泛型 enum/impl/trait/约束在后续切片。
     let user_generic = source(
         "generic_user.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct Foo<T> {\n    x: i64,\n}\nfn f() i64 {\n    return 0i64\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct Foo<T> {\n    x: T,\n}\nfn f() i64 {\n    return 0i64\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &user_generic);
-    assert!(!ok, "用户自定义泛型必须显式报未实现");
-    assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
     assert!(
-        stderr.contains("自定义泛型"),
-        "要说明是用户自定义泛型：{stderr}"
+        ok,
+        "GL-04b S2：用户泛型 struct 声明应被接受（未实例化合法）：{stderr}"
     );
 }
 

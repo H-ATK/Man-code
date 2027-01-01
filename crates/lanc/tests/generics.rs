@@ -122,6 +122,22 @@ fn wrap<T>(x: T) Option<T> {
     );
     // mangling：实例名带实参后缀（`l.` 前缀在 codegen 符号层；MIR 名是 `id$i64`）
     assert!(mir.contains("id$i64"), "应出现 mangling 实例名");
+
+    // codegen 符号层：`l.<f>$<args>`（D31：当前单包前缀 `l.` + 实参后缀）
+    let (c, ir, err) = run_env(&home, &[], &["--emit-ir", sp]);
+    assert_eq!(c, Some(0), "--emit-ir 应成功：{err}");
+    assert!(
+        ir.contains("@l.id$i64("),
+        "IR 应含 mangled 符号 @l.id$i64：\n{ir}"
+    );
+    assert!(
+        ir.contains("@l.id$u8("),
+        "IR 应含 mangled 符号 @l.id$u8：\n{ir}"
+    );
+    assert!(
+        ir.contains("@l.twice$i64("),
+        "IR 应含 mangled 符号 @l.twice$i64：\n{ir}"
+    );
 }
 
 /// 预算：`MAN_MONO_MAX_INSTANCES` 与 `MAN_MONO_MAX_PER_FN` 超限 → `E-MONO-BUDGET`（exit 1）。
@@ -219,4 +235,116 @@ fn id<T>(x: T) T {
         err.contains("E-ATTR-UNSUPPORTED"),
         "应为 E-ATTR-UNSUPPORTED：{err}"
     );
+}
+
+/// S2：泛型 struct（命名/元组/嵌套）+ `Name::<T>(...)` 构造 + 泛型 fn 返回泛型 struct +
+/// `size_of::<Pair<...>>()` 布局；含去重（同实例只 1 份、预算 1 仍通过）。
+#[test]
+fn generic_structs_fields_nested_constructors_and_dedup() {
+    prepare("struct");
+    let home = target_home("struct");
+    let text = prog(
+        &[r#"struct Pair<T, U> {
+    a: T,
+    b: U,
+}
+struct Wrap<T>(T)
+fn mk<T, U>(a: T, b: U) Pair<T, U> {
+    let p: Pair<T, U> = Pair::<T, U>(a, b)
+    return p
+}"#],
+        r#"    let p: Pair<i64, u8> = Pair::<i64, u8>(40i64, 2u8)
+    let q: Pair<i64, u8> = mk::<i64, u8>(2i64, 0u8)
+    let w: Wrap<Pair<i64, u8>> = Wrap::<Pair<i64, u8>>(p)
+    if w.0.a != 40i64 { return 11i64 }
+    if w.0.b != 2u8 { return 12i64 }
+    if q.a + q.b as i64 != 2i64 { return 13i64 }
+    if size_of::<Pair<i64, u8>>() != 16usize { return 14i64 }
+    return 0i64"#,
+    );
+    let src = source("struct", "generic_struct_pos.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(c, Some(0), "--run 应 exit 0：{out}{err}");
+
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    assert!(
+        mir.contains("Pair$i64$u8"),
+        "MIR 应含实例类型 Pair$i64$u8：\\n{mir}"
+    );
+    assert!(mir.contains("Wrap$"), "MIR 应含嵌套实例 Wrap$...：\\n{mir}");
+    assert!(mir.contains("mk$i64$u8"), "MIR 应含泛型 fn 实例 mk$i64$u8");
+
+    let (c, ir, err) = run_env(&home, &[], &["--emit-ir", sp]);
+    assert_eq!(c, Some(0), "--emit-ir 应成功：{err}");
+    assert!(
+        ir.contains("@l.mk$i64$u8("),
+        "IR 符号应为 @l.mk$i64$u8：\\n{ir}"
+    );
+
+    // 去重：本程序不同实例恰为 3 个（Pair$i64$u8、Wrap$Pair...、mk$i64$u8；Pair 多处使用只算 1 个）。
+    // 预算 3 应通过（若去重失效，会 >3 而报 E-MONO-BUDGET）；预算 2 应失败。
+    let (c, _, err) = run_env(&home, &[("MAN_MONO_MAX_INSTANCES", "3")], &["--check", sp]);
+    assert_eq!(c, Some(0), "去重后实例数=3，预算 3 应通过：{err}");
+    let (c, _, err) = run_env(&home, &[("MAN_MONO_MAX_INSTANCES", "2")], &["--check", sp]);
+    assert_eq!(c, Some(1), "实例数=3 > 预算 2 应失败：{err}");
+    assert!(err.contains("E-MONO-BUDGET"), "应报 E-MONO-BUDGET：{err}");
+}
+
+/// S2 负例/预算：泛型 struct arity 错 → E-TYPE-MISMATCH；第二个不同类型实例超预算 → E-MONO-BUDGET；
+/// 泛型 struct 带约束 → S5 前明确 E-UNSUPPORTED。
+#[test]
+fn generic_struct_negative_and_budget() {
+    prepare("structneg");
+    let home = target_home("structneg");
+
+    // arity：Pair 需要 2 个实参，只给 1 个
+    let text = prog(
+        &[r#"struct Pair<T, U> {
+    a: T,
+    b: U,
+}"#],
+        r#"    let p: Pair<i64> = Pair::<i64>(1i64, 2i64)
+    return 0i64"#,
+    );
+    let src = source("structneg", "struct_arity.man", &text);
+    let (c, _, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "泛型 struct arity 错应失败：{err}");
+    assert!(
+        err.contains("E-TYPE-MISMATCH"),
+        "应为 E-TYPE-MISMATCH：{err}"
+    );
+    assert!(err.contains("需要 2 个类型实参"), "应说明 arity：{err}");
+
+    // 预算：两个不同类型实参的 Pair + 每 crate 实例上限 1 → 第 2 个触发 E-MONO-BUDGET
+    let text2 = prog(
+        &[r#"struct Pair<T> {
+    a: T,
+    b: T,
+}"#],
+        r#"    let p: Pair<i64> = Pair::<i64>(1i64, 2i64)
+    let q: Pair<u8> = Pair::<u8>(1u8, 2u8)
+    return 0i64"#,
+    );
+    let src2 = source("structneg", "struct_budget.man", &text2);
+    let sp2 = src2.to_str().expect("utf8");
+    let (c, _, err) = run_env(&home, &[], &["--check", sp2]);
+    assert_eq!(c, Some(0), "默认预算应通过：{err}");
+    let (c, _, err) = run_env(&home, &[("MAN_MONO_MAX_INSTANCES", "1")], &["--check", sp2]);
+    assert_eq!(c, Some(1), "超预算应失败：{err}");
+    assert!(err.contains("E-MONO-BUDGET"), "应报 E-MONO-BUDGET：{err}");
+
+    // 约束：S5 前明确拒绝（不静默忽略）
+    let text3 = prog(
+        &[r#"struct S<T: Copy> {
+    x: T,
+}"#],
+        r#"    return 0i64"#,
+    );
+    let src3 = source("structneg", "struct_bound.man", &text3);
+    let (c, _, err) = run_env(&home, &[], &["--check", src3.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "S5 前泛型 struct 约束应明确拒绝：{err}");
+    assert!(err.contains("E-UNSUPPORTED"), "应为 E-UNSUPPORTED：{err}");
+    assert!(err.contains("泛型约束"), "诊断应说明约束：{err}");
 }

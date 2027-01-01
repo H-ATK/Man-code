@@ -10,7 +10,7 @@
 //! - 泛型 struct/enum/impl/trait 在 S2/S3/S4 切片实现；本切片遇到时给明确 `E-UNSUPPORTED`（struct/enum 留给 resolve 既有拒绝）。
 //! - 约束 `T: Copy/Send/Sync` 在 S5 切片实现；本切片遇到 `bounds` 非空给明确 `E-UNSUPPORTED`（不静默忽略）。
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 
 use l_frontend::ast::{
     self, Block, Expr, FnDecl, ImplDecl, Item, MatchArm, MatchPat, Pat, Stmt, StructDecl,
@@ -166,35 +166,40 @@ fn subst_type(t: &Type, map: &HashMap<String, Type>) -> Type {
 
 struct Mono<'a> {
     generics: HashMap<String, &'a FnDecl>,
-    generic_structs: HashSet<String>,
-    generic_enums: HashSet<String>,
+    generic_structs: HashMap<String, &'a StructDecl>,
+    generic_enums: HashMap<String, &'a ast::EnumDecl>,
     diags: Vec<Diagnostic>,
     /// (base fn, 实参 mangling 串) → 实例函数名
     dedup: HashMap<(String, String), String>,
+    /// (base 类型, 实参 mangling 串) → 实例类型名
+    ty_dedup: HashMap<(String, String), String>,
     queue: VecDeque<(String, String, Vec<Type>, Span)>,
+    ty_queue: VecDeque<(String, String, Vec<Type>, Span)>,
     generated: Vec<Item>,
+    generated_types: Vec<Item>,
     per_generic: HashMap<String, u32>,
     total: u32,
     max_total: u32,
     max_per_generic: u32,
     budget_reported: bool,
+    ctx_span: Span,
 }
 
 impl<'a> Mono<'a> {
     fn new(program: &'a ast::Program, max_total: u32, max_per_generic: u32) -> Self {
         let mut generics = HashMap::new();
-        let mut generic_structs = HashSet::new();
-        let mut generic_enums = HashSet::new();
+        let mut generic_structs = HashMap::new();
+        let mut generic_enums = HashMap::new();
         for item in &program.items {
             match item {
                 Item::Fn(f) if !f.type_params.is_empty() => {
                     generics.insert(f.name.clone(), f);
                 }
                 Item::Struct(s) if !s.type_params.is_empty() => {
-                    generic_structs.insert(s.name.clone());
+                    generic_structs.insert(s.name.clone(), s);
                 }
                 Item::Enum(e) if !e.type_params.is_empty() => {
-                    generic_enums.insert(e.name.clone());
+                    generic_enums.insert(e.name.clone(), e);
                 }
                 _ => {}
             }
@@ -205,13 +210,17 @@ impl<'a> Mono<'a> {
             generic_enums,
             diags: Vec::new(),
             dedup: HashMap::new(),
+            ty_dedup: HashMap::new(),
             queue: VecDeque::new(),
+            ty_queue: VecDeque::new(),
             generated: Vec::new(),
+            generated_types: Vec::new(),
             per_generic: HashMap::new(),
             total: 0,
             max_total,
             max_per_generic,
             budget_reported: false,
+            ctx_span: Span::empty(0),
         }
     }
 
@@ -290,6 +299,127 @@ impl<'a> Mono<'a> {
         Some(spec)
     }
 
+    /// GL-04b S2：用户泛型 struct 的类型位置实例化（`Pair<T,U>` → `Pair$i64$u8`）。
+    fn request_type_instance(&mut self, base: &str, args: &[Type], span: Span) -> Option<String> {
+        let Some(tpl) = self.generic_structs.get(base).copied() else {
+            return None;
+        };
+        let nparams = tpl.type_params.len();
+        if nparams != args.len() {
+            self.err(
+                codes::TYPE_MISMATCH,
+                span,
+                format!(
+                    "泛型结构体 `{base}` 需要 {nparams} 个类型实参，这里给了 {}",
+                    args.len()
+                ),
+                &format!("写法：类型位置 `{base}<T, ...>`；构造 `{base}::<T, ...>(...)`"),
+            );
+            return None;
+        }
+        if let Some(p) = tpl.type_params.iter().find(|p| !p.bounds.is_empty()) {
+            self.err(
+                codes::UNSUPPORTED,
+                span,
+                format!(
+                    "泛型约束 `{}: {}` 尚未实现（GL-04b S5 切片：Copy/Send/Sync）",
+                    p.name,
+                    p.bounds.join(" + ")
+                ),
+                "S5 前先去掉约束；实现后不满足约束会报 E-TRAIT-BOUND",
+            );
+            return None;
+        }
+        let suffix = args.iter().map(mangle_type).collect::<Vec<_>>().join("$");
+        let key = (base.to_string(), suffix.clone());
+        if let Some(spec) = self.ty_dedup.get(&key) {
+            return Some(spec.clone());
+        }
+        let gkey = format!("ty:{base}");
+        let base_count = *self.per_generic.get(&gkey).unwrap_or(&0);
+        if self.total >= self.max_total || base_count >= self.max_per_generic {
+            if !self.budget_reported {
+                self.budget_reported = true;
+                self.err(
+                    codes::MONO_BUDGET,
+                    span,
+                    format!(
+                        "单态化预算超限：实例总数 {} / 上限 {}；泛型 `{base}` 实例数 {} / 上限 {}（06 §3.4.3 / D26）",
+                        self.total, self.max_total, base_count, self.max_per_generic
+                    ),
+                    &format!(
+                        "减少泛型组合/复用具体类型；可用环境变量 MAN_MONO_MAX_INSTANCES / MAN_MONO_MAX_PER_FN 调整（默认 {DEFAULT_MAX_INSTANCES}/{DEFAULT_MAX_PER_GENERIC}）"
+                    ),
+                );
+            }
+            return None;
+        }
+        let spec = if suffix.is_empty() {
+            base.to_string()
+        } else {
+            format!("{base}${suffix}")
+        };
+        self.ty_dedup.insert(key, spec.clone());
+        self.per_generic.insert(gkey, base_count + 1);
+        self.total += 1;
+        self.ty_queue
+            .push_back((base.to_string(), spec.clone(), args.to_vec(), span));
+        Some(spec)
+    }
+
+    /// 类型替换 + 用户泛型 struct 应用实例化（在 `subst_type` 替换类型参数之后调用）。
+    fn ty(&mut self, t: &Type, map: &HashMap<String, Type>) -> Type {
+        let s = subst_type(t, map);
+        self.fix_type(&s, map)
+    }
+
+    fn fix_type(&mut self, t: &Type, map: &HashMap<String, Type>) -> Type {
+        match t {
+            Type::Generic { name, args } => {
+                let args2: Vec<Type> = args.iter().map(|a| self.fix_type(a, map)).collect();
+                if self.generic_structs.contains_key(name) {
+                    match self.request_type_instance(name, &args2, self.ctx_span) {
+                        Some(spec) => Type::Named(spec),
+                        None => Type::Error,
+                    }
+                } else {
+                    Type::Generic {
+                        name: name.clone(),
+                        args: args2,
+                    }
+                }
+            }
+            Type::Ref { mutable, inner } => Type::Ref {
+                mutable: *mutable,
+                inner: Box::new(self.fix_type(inner, map)),
+            },
+            Type::Ptr { mutable, inner } => Type::Ptr {
+                mutable: *mutable,
+                inner: Box::new(self.fix_type(inner, map)),
+            },
+            Type::Cap(inner) => Type::Cap(Box::new(self.fix_type(inner, map))),
+            Type::Array { elem, len } => Type::Array {
+                elem: Box::new(self.fix_type(elem, map)),
+                len: len.clone(),
+            },
+            Type::Slice { elem } => Type::Slice {
+                elem: Box::new(self.fix_type(elem, map)),
+            },
+            Type::Fn { params, ret } => Type::Fn {
+                params: params.iter().map(|p| self.fix_type(p, map)).collect(),
+                ret: Box::new(self.fix_type(ret, map)),
+            },
+            Type::DynFn { params, ret } => Type::DynFn {
+                params: params.iter().map(|p| self.fix_type(p, map)).collect(),
+                ret: Box::new(self.fix_type(ret, map)),
+            },
+            Type::Tuple(items) => {
+                Type::Tuple(items.iter().map(|i| self.fix_type(i, map)).collect())
+            }
+            other => other.clone(),
+        }
+    }
+
     fn generic_path(
         &mut self,
         name: &str,
@@ -298,7 +428,7 @@ impl<'a> Mono<'a> {
         span: Span,
         map: &HashMap<String, Type>,
     ) -> Expr {
-        let args: Vec<Type> = type_args.iter().map(|a| subst_type(a, map)).collect();
+        let args: Vec<Type> = type_args.iter().map(|a| self.ty(a, map)).collect();
         if self.generics.contains_key(name) {
             if !rest.is_empty() {
                 self.err(
@@ -316,19 +446,29 @@ impl<'a> Mono<'a> {
                 Some(spec) => Expr::Path(spec, span),
                 None => Expr::Error(span),
             }
-        } else if self.generic_enums.contains(name) || self.generic_structs.contains(name) {
+        } else if self.generic_structs.contains_key(name) {
+            if !rest.is_empty() {
+                self.err(
+                    codes::UNSUPPORTED,
+                    span,
+                    format!(
+                        "`{name}::<...>::{}`：泛型结构体的关联函数/方法尚未实现（GL-04b S3 切片）",
+                        rest.join("::")
+                    ),
+                    "S3 切片落地后支持泛型 impl/关联函数；当前用 `Name::<T>(...)` 构造",
+                );
+                return Expr::Error(span);
+            }
+            match self.request_type_instance(name, &args, span) {
+                Some(spec) => Expr::Path(spec, span),
+                None => Expr::Error(span),
+            }
+        } else if self.generic_enums.contains_key(name) {
             self.err(
                 codes::UNSUPPORTED,
                 span,
-                format!(
-                    "`{name}::<...>` 的泛型 {} 构造/引用尚未实现（GL-04b S2/S4 切片）",
-                    if self.generic_enums.contains(name) {
-                        "枚举"
-                    } else {
-                        "结构体"
-                    }
-                ),
-                "S2/S4 切片落地后支持 `Name::<T>(...)` / `Name::<T>::Variant`",
+                format!("泛型枚举 `{name}::<...>` 的构造/引用尚未实现（GL-04b S4 切片）"),
+                "S4 切片落地后支持 `Name::<T>::Variant`",
             );
             Expr::Error(span)
         } else {
@@ -346,6 +486,7 @@ impl<'a> Mono<'a> {
 
     // ------------------------------------------------------------ rewrite（类型替换 + GenericPath 改写）
     fn rewrite_fn(&mut self, f: &FnDecl, map: &HashMap<String, Type>, rename: &str) -> FnDecl {
+        self.ctx_span = f.span;
         FnDecl {
             attrs: f.attrs.clone(),
             type_params: Vec::new(),
@@ -359,11 +500,11 @@ impl<'a> Mono<'a> {
                 .iter()
                 .map(|p| ast::Param {
                     name: p.name.clone(),
-                    ty: subst_type(&p.ty, map),
+                    ty: self.ty(&p.ty, map),
                     span: p.span,
                 })
                 .collect(),
-            ret: f.ret.as_ref().map(|t| subst_type(t, map)),
+            ret: f.ret.as_ref().map(|t| self.ty(t, map)),
             body: self.rewrite_block(&f.body, map),
             is_decl: f.is_decl,
             span: f.span,
@@ -387,7 +528,7 @@ impl<'a> Mono<'a> {
                 span,
             } => Stmt::Let {
                 pat: self.rewrite_pat(pat, map),
-                ty: ty.as_ref().map(|t| subst_type(t, map)),
+                ty: ty.as_ref().map(|t| self.ty(t, map)),
                 init: init.as_ref().map(|e| self.rewrite_expr(e, map)),
                 span: *span,
             },
@@ -537,7 +678,7 @@ impl<'a> Mono<'a> {
                 span,
             } => Expr::Layout {
                 kind: *kind,
-                ty: subst_type(ty, map),
+                ty: self.ty(ty, map),
                 field: field.clone(),
                 span: *span,
             },
@@ -554,7 +695,7 @@ impl<'a> Mono<'a> {
             },
             Expr::Cast { expr, ty, span } => Expr::Cast {
                 expr: Box::new(self.rewrite_expr(expr, map)),
-                ty: subst_type(ty, map),
+                ty: self.ty(ty, map),
                 span: *span,
             },
             Expr::Call { callee, args, span } => Expr::Call {
@@ -646,9 +787,9 @@ impl<'a> Mono<'a> {
             } => Expr::Closure {
                 params: params
                     .iter()
-                    .map(|(n, t)| (n.clone(), subst_type(t, map)))
+                    .map(|(n, t)| (n.clone(), self.ty(t, map)))
                     .collect(),
-                ret: Box::new(subst_type(ret, map)),
+                ret: Box::new(self.ty(ret, map)),
                 body: Box::new(self.rewrite_block(body, map)),
                 span: *span,
             },
@@ -679,11 +820,12 @@ impl<'a> Mono<'a> {
     }
 
     fn rewrite_impl(&mut self, imp: &ImplDecl, map: &HashMap<String, Type>) -> ImplDecl {
+        self.ctx_span = imp.span;
         ImplDecl {
             attrs: imp.attrs.clone(),
             type_params: Vec::new(),
             trait_name: imp.trait_name.clone(),
-            self_ty: subst_type(&imp.self_ty, map),
+            self_ty: self.ty(&imp.self_ty, map),
             methods: imp
                 .methods
                 .iter()
@@ -709,11 +851,11 @@ impl<'a> Mono<'a> {
                         .iter()
                         .map(|p| ast::Param {
                             name: p.name.clone(),
-                            ty: subst_type(&p.ty, map),
+                            ty: self.ty(&p.ty, map),
                             span: p.span,
                         })
                         .collect(),
-                    ret: m.ret.as_ref().map(|x| subst_type(x, map)),
+                    ret: m.ret.as_ref().map(|x| self.ty(x, map)),
                     span: m.span,
                 })
                 .collect(),
@@ -722,6 +864,7 @@ impl<'a> Mono<'a> {
     }
 
     fn rewrite_struct(&mut self, st: &StructDecl, map: &HashMap<String, Type>) -> StructDecl {
+        self.ctx_span = st.span;
         StructDecl {
             attrs: st.attrs.clone(),
             name: st.name.clone(),
@@ -731,7 +874,7 @@ impl<'a> Mono<'a> {
                 .iter()
                 .map(|f| ast::FieldDecl {
                     name: f.name.clone(),
-                    ty: subst_type(&f.ty, map),
+                    ty: self.ty(&f.ty, map),
                     span: f.span,
                 })
                 .collect(),
@@ -749,7 +892,7 @@ impl<'a> Mono<'a> {
                 .iter()
                 .map(|v| ast::VariantDecl {
                     name: v.name.clone(),
-                    fields: v.fields.iter().map(|t| subst_type(t, map)).collect(),
+                    fields: v.fields.iter().map(|t| self.ty(t, map)).collect(),
                     span: v.span,
                 })
                 .collect(),
@@ -775,7 +918,7 @@ impl<'a> Mono<'a> {
             Item::Const(c) => Some(Item::Const(ast::ConstDecl {
                 attrs: c.attrs.clone(),
                 name: c.name.clone(),
-                ty: subst_type(&c.ty, m),
+                ty: self.ty(&c.ty, m),
                 value: self.rewrite_expr(&c.value, m),
                 span: c.span,
             })),
@@ -788,7 +931,7 @@ impl<'a> Mono<'a> {
                 span,
             } => Some(Item::Static {
                 name: name.clone(),
-                ty: subst_type(ty, m),
+                ty: self.ty(ty, m),
                 init: self.rewrite_expr(init, m),
                 mutable: *mutable,
                 attrs: attrs.clone(),
@@ -796,8 +939,20 @@ impl<'a> Mono<'a> {
             }),
             Item::Struct(s) => {
                 if !s.type_params.is_empty() {
-                    // S2 之前：留给 resolve 既有 E-UNSUPPORTED 拒绝（保持既有诊断/测试）
-                    return Some(item.clone());
+                    // GL-04b S2：泛型 struct 模板不进入输出（按需实例化）；未实例化声明合法。
+                    if let Some(p) = s.type_params.iter().find(|p| !p.bounds.is_empty()) {
+                        self.err(
+                            codes::UNSUPPORTED,
+                            s.span,
+                            format!(
+                                "泛型约束 `{}: {}` 尚未实现（GL-04b S5 切片：Copy/Send/Sync）",
+                                p.name,
+                                p.bounds.join(" + ")
+                            ),
+                            "S5 前先去掉约束；实现后不满足约束会报 E-TRAIT-BOUND",
+                        );
+                    }
+                    return None;
                 }
                 Some(Item::Struct(self.rewrite_struct(s, m)))
             }
@@ -875,6 +1030,33 @@ impl<'a> Mono<'a> {
             let nf = self.rewrite_fn(tpl, &map, &spec);
             self.generated.push(Item::Fn(nf));
         }
+        // S2：泛型 struct 实例（按需；字段里的嵌套泛型 struct 会继续入队）
+        while let Some((base, spec, args, _span)) = self.ty_queue.pop_front() {
+            let Some(tpl) = self.generic_structs.get(base.as_str()).copied() else {
+                continue;
+            };
+            let mut map = HashMap::new();
+            for (p, a) in tpl.type_params.iter().zip(args.iter()) {
+                map.insert(p.name.clone(), a.clone());
+            }
+            self.ctx_span = tpl.span;
+            let fields: Vec<ast::FieldDecl> = tpl
+                .fields
+                .iter()
+                .map(|f| ast::FieldDecl {
+                    name: f.name.clone(),
+                    ty: self.ty(&f.ty, &map),
+                    span: f.span,
+                })
+                .collect();
+            self.generated_types.push(Item::Struct(StructDecl {
+                attrs: tpl.attrs.clone(),
+                name: spec,
+                type_params: Vec::new(),
+                fields,
+                span: tpl.span,
+            }));
+        }
     }
 }
 
@@ -891,6 +1073,7 @@ pub fn monomorphize(program: &ast::Program) -> MonoResult {
         }
     }
     m.instantiate_queue();
+    items.extend(m.generated_types);
     items.extend(m.generated);
     MonoResult {
         program: ast::Program { items },
