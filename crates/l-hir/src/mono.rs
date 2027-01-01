@@ -625,6 +625,67 @@ impl<'a> Mono<'a> {
                 }
                 Ok((Self::round_up_const(size, align)?, align))
             }
+            // 2027-01-02 GL-11a：用户泛型 struct 的具体实例（仅类型参数；按实参/默认值替换字段类型）。
+            Type::Generic { name, args } => {
+                let Some(tpl) = self.generic_structs.get(name) else {
+                    return Err(format!(
+                        "const 泛型实参布局暂不支持泛型类型 `{name}`（仅用户泛型 struct 的具体实例）"
+                    ));
+                };
+                if tpl.attrs.iter().any(|a| a.name == "repr") {
+                    return Err(format!(
+                        "const 泛型实参布局暂不支持 `#[repr(...)]` struct `{name}`"
+                    ));
+                }
+                if tpl.fields.iter().any(|f| f.bit_width.is_some()) {
+                    return Err(format!(
+                        "const 泛型实参布局暂不支持位域 struct `{name}`"
+                    ));
+                }
+                if tpl.type_params.iter().any(|p| p.is_const) {
+                    return Err(format!(
+                        "const 泛型实参布局暂不支持带 const 参数的泛型 struct `{name}`"
+                    ));
+                }
+                if args.len() > tpl.type_params.len() {
+                    return Err(format!(
+                        "泛型 struct `{name}` 实参过多：需要 {} 个，给了 {} 个",
+                        tpl.type_params.len(),
+                        args.len()
+                    ));
+                }
+                let mut map: HashMap<String, Type> = HashMap::new();
+                for (i, tp) in tpl.type_params.iter().enumerate() {
+                    let arg = if let Some(a) = args.get(i) {
+                        a.clone()
+                    } else if let Some(dt) = &tp.default_ty {
+                        subst_type(dt, &map)
+                    } else {
+                        return Err(format!(
+                            "泛型 struct `{name}` 缺少类型实参 `{}`",
+                            tp.name
+                        ));
+                    };
+                    if matches!(arg, Type::Const(_)) {
+                        return Err(format!(
+                            "泛型 struct `{name}` 的布局实参 `{}` 不是类型",
+                            tp.name
+                        ));
+                    }
+                    map.insert(tp.name.clone(), arg);
+                }
+                let mut size = 0u64;
+                let mut align = 1u64;
+                for f in &tpl.fields {
+                    let fty = subst_type(&f.ty, &map);
+                    let (s, a) = self.const_arg_type_layout(&fty, bound, depth + 1)?;
+                    size = Self::round_up_const(size, a)?
+                        .checked_add(s)
+                        .ok_or_else(|| "const 泛型布局计算溢出".to_string())?;
+                    align = align.max(a);
+                }
+                Ok((Self::round_up_const(size, align)?, align))
+            }
             _ => Err(
                 "const 泛型实参布局暂只支持内建标量（不含 isize/usize）、元组、固定数组与非泛型普通 struct；enum/泛型类型/引用/指针/字符串后续"
                     .to_string(),
@@ -742,6 +803,11 @@ impl<'a> Mono<'a> {
                             "结构体 `{name}` 没有字段 `{seg}`（const 泛型 `offset_of`）"
                         ));
                     }
+                }
+                Type::Generic { name, .. } => {
+                    return Err(format!(
+                        "const 泛型 `offset_of` 暂不支持泛型 struct `{name}`（size_of/align_of 可先计算其具体实例）"
+                    ));
                 }
                 _ => {
                     return Err(format!(

@@ -1,8 +1,9 @@
 //! 2027-01-02 GL-11a：布局内建作 const 泛型实参/默认值（`f::<size_of::<u64>()>`）。
 //!
 //! mono 阶段（`TypeTable` 之前）支持目标无关的内建标量（不含 isize/usize）、元组、固定数组与
-//! 非泛型普通 struct（无 repr/位域）；`size_of`/`align_of`/`offset_of`（元组/数组/struct 字段路径）
-//! 与 `l_types::layout_of` 同规则。enum/`#[repr]`/泛型/引用/指针/字符串/isize·usize 显式 `E-TYPE-MISMATCH`。
+//! 非泛型普通 struct（无 repr/位域）与用户泛型 struct 的具体实例（仅类型参数/类型默认值）；
+//! `size_of`/`align_of`/`offset_of`（元组/数组/普通 struct 字段路径）与 `l_types::layout_of` 同规则。
+//! enum/`#[repr]`/带 const 参数的泛型/位域/引用/指针/字符串/isize·usize 显式 `E-TYPE-MISMATCH`。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -47,6 +48,8 @@ fn const_generic_layout_builtins_run() {
     const SRC: &str = r#"
 struct S { a: u8, b: u64 }
 struct P(i64, u8)
+struct G<T> { a: u8, b: T }
+struct H<T, U = u64> { x: T, y: U, z: u8 }
 fn f<const N: usize>(x: [u8; N]) i64 {
     return N as i64
 }
@@ -70,6 +73,11 @@ fn main() i64 {
     if f::<offset_of(S, a)>([0u8; 0]) != 0i64 { return 14i64 }
     if f::<size_of::<P>()>([0u8; 16]) != 16i64 { return 15i64 }
     if f::<offset_of(P, 1)>([0u8; 8]) != 8i64 { return 16i64 }
+    if f::<size_of::<G<u64>>()>([0u8; 16]) != 16i64 { return 17i64 }
+    if f::<align_of::<G<u64>>()>([0u8; 8]) != 8i64 { return 18i64 }
+    if f::<size_of::<G<u8>>()>([0u8; 2]) != 2i64 { return 19i64 }
+    if f::<size_of::<H<u32>>()>([0u8; 24]) != 24i64 { return 20i64 }
+    if f::<align_of::<H<u32>>()>([0u8; 8]) != 8i64 { return 21i64 }
     return 0i64
 }
 "#;
@@ -83,7 +91,7 @@ fn main() i64 {
 
 #[test]
 fn const_generic_layout_boundaries_are_explicit() {
-    let cases: [(&str, &str, &str, &str); 5] = [
+    let cases: [(&str, &str, &str, &str); 6] = [
         (
             "enum_unsupported",
             "enum E { A, B }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<size_of::<E>()>() }\n",
@@ -113,6 +121,12 @@ fn const_generic_layout_boundaries_are_explicit() {
             "#[repr(C)] struct R { a: u8, b: u64 }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<size_of::<R>()>() }\n",
             "E-TYPE-MISMATCH",
             "`#[repr(...)]` struct",
+        ),
+        (
+            "generic_const_param_unsupported",
+            "struct Buf<const N: usize> { a: [u8; N] }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<size_of::<Buf<4>>()>() }\n",
+            "E-TYPE-MISMATCH",
+            "带 const 参数",
         ),
     ];
     for (tag, body, code, needle) in cases {
