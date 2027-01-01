@@ -1,9 +1,9 @@
 //! 2027-01-02 GL-11a：布局内建作 const 泛型实参/默认值（`f::<size_of::<u64>()>`）。
 //!
 //! mono 阶段（`TypeTable` 之前）支持目标无关的内建标量（不含 isize/usize）、元组、固定数组与
-//! 非泛型普通 struct（无 repr/位域）与用户泛型 struct 的具体实例（仅类型参数/类型默认值）；
+//! 非泛型普通 struct（无 repr/位域）与用户泛型 struct 的具体实例（类型参数/默认值、const 参数/默认值）；
 //! `size_of`/`align_of`/`offset_of`（元组/数组/普通及泛型 struct 实例字段路径）与 `l_types::layout_of` 同规则。
-//! enum/`#[repr]`/带 const 参数的泛型/位域/引用/指针/字符串/isize·usize 显式 `E-TYPE-MISMATCH`。
+//! enum/`#[repr]`/位域/引用/指针/字符串/isize·usize 显式 `E-TYPE-MISMATCH`。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -51,6 +51,11 @@ struct P(i64, u8)
 struct G<T> { a: u8, b: T }
 struct H<T, U = u64> { x: T, y: U, z: u8 }
 struct K { g: G<u64>, k: u8 }
+struct Buf<const N: usize> { data: [u8; N] }
+struct Buf2<T, const N: usize> { x: T, data: [u8; N] }
+struct Wrap<T, const N: usize = 3> { x: T, data: [u8; N] }
+struct Flag<const B: bool> { x: u8 }
+struct Chr<const C: char> { x: u16 }
 fn f<const N: usize>(x: [u8; N]) i64 {
     return N as i64
 }
@@ -85,6 +90,17 @@ fn main() i64 {
     if f::<offset_of(H<u32>, z)>([0u8; 16]) != 16i64 { return 25i64 }
     if f::<size_of::<K>()>([0u8; 24]) != 24i64 { return 26i64 }
     if f::<offset_of(K, g.b)>([0u8; 8]) != 8i64 { return 27i64 }
+    if f::<size_of::<Buf<4>>()>([0u8; 4]) != 4i64 { return 28i64 }
+    if f::<align_of::<Buf<4>>()>([0u8; 1]) != 1i64 { return 29i64 }
+    if f::<offset_of(Buf<4>, data)>([0u8; 0]) != 0i64 { return 30i64 }
+    if f::<size_of::<Buf<5>>()>([0u8; 5]) != 5i64 { return 31i64 }
+    if f::<size_of::<Buf2<u64, 3>>()>([0u8; 16]) != 16i64 { return 32i64 }
+    if f::<offset_of(Buf2<u64, 3>, data)>([0u8; 8]) != 8i64 { return 33i64 }
+    if f::<size_of::<Buf2<u8, 3>>()>([0u8; 4]) != 4i64 { return 34i64 }
+    if f::<size_of::<Wrap<u64>>()>([0u8; 16]) != 16i64 { return 35i64 }
+    if f::<offset_of(Wrap<u64>, data)>([0u8; 8]) != 8i64 { return 36i64 }
+    if f::<size_of::<Flag<true>>()>([0u8; 1]) != 1i64 { return 37i64 }
+    if f::<size_of::<Chr<'A'>>()>([0u8; 2]) != 2i64 { return 38i64 }
     return 0i64
 }
 "#;
@@ -98,7 +114,7 @@ fn main() i64 {
 
 #[test]
 fn const_generic_layout_boundaries_are_explicit() {
-    let cases: [(&str, &str, &str, &str); 7] = [
+    let cases: [(&str, &str, &str, &str); 9] = [
         (
             "enum_unsupported",
             "enum E { A, B }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<size_of::<E>()>() }\n",
@@ -130,10 +146,22 @@ fn const_generic_layout_boundaries_are_explicit() {
             "`#[repr(...)]` struct",
         ),
         (
-            "generic_const_param_unsupported",
-            "struct Buf<const N: usize> { a: [u8; N] }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<size_of::<Buf<4>>()>() }\n",
+            "generic_const_arg_type",
+            "struct Buf<const N: usize> { a: [u8; N] }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<size_of::<Buf<u8>>()>() }\n",
             "E-TYPE-MISMATCH",
-            "带 const 参数",
+            "需要编译期常量",
+        ),
+        (
+            "generic_const_arg_kind",
+            "struct Buf<const N: usize> { a: [u8; N] }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<size_of::<Buf<true>>()>() }\n",
+            "E-TYPE-MISMATCH",
+            "类型不匹配",
+        ),
+        (
+            "generic_bare_needs_instance",
+            "struct Buf<const N: usize> { a: [u8; N] }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<size_of::<Buf>()>() }\n",
+            "E-TYPE-MISMATCH",
+            "需具体实例",
         ),
         (
             "generic_field_unknown",
