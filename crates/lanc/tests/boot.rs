@@ -524,3 +524,70 @@ fn kprint_writes_formatted_text_to_uart() {
         "串口内容不对：{text:?}"
     );
 }
+
+/// **OQ-U-05 S7 真实 MMIO 驱动回归（GL-11a 2027-01-01）**：freestanding 内核在 QEMU 里通过
+/// `Cap<Mmio<Cell>>` 访问真实内存映射设备——VGA 文本缓冲 `0xB8000`（loader 恒等映射前 1GiB）：
+/// `struct Cell { ch: u8, fg: u8 : 4, bg: u8 : 4 }` 物理 `{i8,i8}`；整字 volatile 写/读回位域、
+/// 原始字节 `Cap<Mmio<u8>>` 回读属性字节（`7 | 1<<4 = 0x17`）、字节写→位域拆读（`0x2A` → fg=10/bg=2）、
+/// 索引 1（步长=sizeof(Cell)=2）写第二个单元并读回。成功串口输出 `VGA-BF-OK`；失败/panic 有独立标记。
+#[test]
+fn mmio_bitfield_register_driver_runs_in_qemu() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu-system-x86_64");
+        return;
+    };
+    let src = r#"#[panic_handler]
+fn on_panic() ! {
+    kprint("VGA-BF-PANIC @{9i64}\n")
+    loop { }
+}
+
+struct Cell {
+    ch: u8,
+    fg: u8 : 4,
+    bg: u8 : 4,
+}
+
+#[entry]
+fn _start() {
+    let mut ok: bool = true
+    unsafe {
+        let cell_cap: Cap<Mmio<Cell>> = cap_from_mmio(0xB8000usize)
+        let attr_cap: Cap<Mmio<u8>> = cap_from_mmio(0xB8001usize)
+        cap_mmio_write(cell_cap, 0usize, Cell(65u8, 7u8, 1u8))
+        let c: Cell = cap_mmio_read(cell_cap, 0usize)
+        if c.ch != 65u8 { ok = false }
+        if c.fg != 7u8 { ok = false }
+        if c.bg != 1u8 { ok = false }
+        let a: u8 = cap_mmio_read(attr_cap, 0usize)
+        if a != 23u8 { ok = false }
+        cap_mmio_write(attr_cap, 0usize, 42u8)
+        let c2: Cell = cap_mmio_read(cell_cap, 0usize)
+        if c2.fg != 10u8 { ok = false }
+        if c2.bg != 2u8 { ok = false }
+        cap_mmio_write(cell_cap, 1usize, Cell(66u8, 4u8, 0u8))
+        let c3: Cell = cap_mmio_read(cell_cap, 1usize)
+        if c3.ch != 66u8 { ok = false }
+        if c3.fg != 4u8 { ok = false }
+        if c3.bg != 0u8 { ok = false }
+    }
+    if ok {
+        kprint("VGA-BF-OK @{1i64}\n")
+    } else {
+        kprint("VGA-BF-BAD @{0i64}\n")
+    }
+    loop { }
+}
+"#;
+    let elf = build_source("mmio_bf", &["--freestanding"], src).expect("编译 MMIO 位域驱动内核");
+    let serial = boot(&qemu, &elf, 4);
+    let text = String::from_utf8_lossy(&serial);
+    assert!(
+        text.contains("VGA-BF-OK"),
+        "真实 MMIO 位域整字读写应成功（串口应含 VGA-BF-OK）：{text:?}"
+    );
+    assert!(
+        !text.contains("VGA-BF-BAD") && !text.contains("VGA-BF-PANIC"),
+        "MMIO 位域驱动失败/panic：{text:?}"
+    );
+}
