@@ -182,6 +182,24 @@ fn format_spec_boundaries() {
             "需要配合宽度",
         ),
         (
+            "fillnoalign",
+            "fn f() {\n    let x: i64 = 1i64\n    print(\"@{x:*8}\")\n}\n",
+            "E-FORMAT-MISUSE",
+            "未知格式说明符",
+        ),
+        (
+            "fillzero",
+            "fn f() {\n    let x: i64 = 1i64\n    print(\"@{x:*>08}\")\n}\n",
+            "E-FORMAT-MISUSE",
+            "自定义填充不能与零填充同时使用",
+        ),
+        (
+            "fillnowidth",
+            "fn f() {\n    let x: i64 = 1i64\n    print(\"@{x:*<}\")\n}\n",
+            "E-FORMAT-MISUSE",
+            "需要配合宽度",
+        ),
+        (
             "toolarge",
             "fn f() {\n    let x: i64 = 1i64\n    print(\"@{x:65}\")\n}\n",
             "E-FORMAT-MISUSE",
@@ -281,5 +299,36 @@ fn main() i64 {
     assert_eq!(
         norm, "[00000042][-0007][0000002a][00FF]\n[   42   ][   42    ][  -7  ][00000042]\n",
         "零填充/居中输出不符：{out:?} err={err:?}"
+    );
+}
+
+/// 自定义填充字符（`[填充][<|>|^]`，如 `:*<8`/`:_>6`/`:0>5`；填充 '0' 非符号感知，区别于 `:05`）。
+#[test]
+fn format_spec_custom_fill() {
+    let body = r#"
+fn main() i64 {
+    let a: i64 = 42i64
+    let n: i64 = -7i64
+    print("[@{a:*<8}][@{a:*^8}][@{a:*>8}][@{n:_>6}][@{a:0>5}][@{n:0>5}][@{n:05}]\n")
+    let mut buf: [u8; 64] = [0u8; 64]
+    let r: Result<usize, usize> = format_into(&mut buf, "x=@{a:*<5}")
+    let k = match r {
+        Result::Ok(v) => v,
+        Result::Err(v) => v,
+    }
+    if k != 7usize { return 1i64 }
+    if buf[2] != 52u8 { return 2i64 }
+    if buf[3] != 50u8 { return 3i64 }
+    if buf[4] != 42u8 { return 4i64 }
+    if buf[6] != 42u8 { return 5i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("fill", body);
+    assert_eq!(c, Some(0), "程序应成功：{out}{err}");
+    let norm = out.replace("\r\n", "\n");
+    assert_eq!(
+        norm, "[42******][***42***][******42][____-7][00042][000-7][-0007]\n",
+        "自定义填充输出不符：{out:?} err={err:?}"
     );
 }

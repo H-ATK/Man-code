@@ -472,12 +472,21 @@ pub fn expr(e: &Expr) -> String {
                         out.push_str(&self::expr(expr));
                         let mut s = String::new();
                         if let Some(w) = spec.width {
-                            match spec.align {
-                                crate::ast::FormatAlign::Left => s.push('<'),
-                                crate::ast::FormatAlign::Center => s.push('^'),
-                                crate::ast::FormatAlign::Right => {
-                                    if spec.zero {
-                                        s.push('0');
+                            if spec.fill != b' ' {
+                                s.push(spec.fill as char);
+                                match spec.align {
+                                    crate::ast::FormatAlign::Left => s.push('<'),
+                                    crate::ast::FormatAlign::Center => s.push('^'),
+                                    crate::ast::FormatAlign::Right => s.push('>'),
+                                }
+                            } else {
+                                match spec.align {
+                                    crate::ast::FormatAlign::Left => s.push('<'),
+                                    crate::ast::FormatAlign::Center => s.push('^'),
+                                    crate::ast::FormatAlign::Right => {
+                                        if spec.zero {
+                                            s.push('0');
+                                        }
                                     }
                                 }
                             }

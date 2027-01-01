@@ -713,14 +713,16 @@ pub enum FormatAlign {
     Center,
 }
 
-/// 2027-01-01 GL-04f：`@{}` 格式说明符（v1 仅整数：`[<|>|^][0][宽度][x|X|b]`；
-/// 宽度 1..=64；空格填充，`0` 零填充仅右对齐；自定义填充/精度/浮点与 `Display` 未做）。
+/// 2027-01-01 GL-04f：`@{}` 格式说明符（v1 仅整数：`[填充][<|>|^][0][宽度][x|X|b]`；
+/// 宽度 1..=64；默认空格填充、可自定义单 ASCII 填充字符，`0` 零填充仅右对齐且仅默认填充；精度/浮点与 `Display` 未做）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FormatSpec {
     pub radix: FormatRadix,
     pub width: Option<u32>,
     pub align: FormatAlign,
     pub zero: bool,
+    /// 填充字符（单 ASCII 字节，默认空格 `0x20`；显式填充须配合对齐说明符）。
+    pub fill: u8,
 }
 
 impl FormatSpec {
@@ -731,6 +733,7 @@ impl FormatSpec {
             width: None,
             align: FormatAlign::Right,
             zero: false,
+            fill: b' ',
         }
     }
     /// 是否完全无说明符（`@{}` 默认格式）。
@@ -739,6 +742,7 @@ impl FormatSpec {
             && self.width.is_none()
             && self.align == FormatAlign::Right
             && !self.zero
+            && self.fill == b' '
     }
 }
 

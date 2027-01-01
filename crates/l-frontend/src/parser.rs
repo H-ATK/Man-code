@@ -93,23 +93,39 @@ fn parse_format_spec(src: &str) -> Result<crate::ast::FormatSpec, String> {
     use crate::ast::{FormatAlign, FormatRadix, FormatSpec};
     if src.is_empty() {
         return Err(
-            "空格式说明符（`@{...:}`）；v1 支持 `[<|>|^][0][宽度][x|X|b]`（仅整数）".to_string(),
+            "空格式说明符（`@{...:}`）；v1 支持 `[填充][<|>|^][0][宽度][x|X|b]`（仅整数）"
+                .to_string(),
         );
     }
     let bytes = src.as_bytes();
     let mut i = 0usize;
+    let mut fill = b' ';
+    // 自定义填充：单字符 + 紧跟对齐说明符（Rust 风格 `:*^8` / `:0>5`）。
+    if bytes.len() >= 2
+        && matches!(bytes[1], b'<' | b'>' | b'^')
+        && !matches!(bytes[0], b'<' | b'>' | b'^')
+    {
+        let c = bytes[0];
+        if c < 0x20 || c > 0x7e || c == b'{' || c == b'}' {
+            return Err(format!(
+                "填充字符必须是可打印 ASCII 且不能是花括号：`:{src}`"
+            ));
+        }
+        fill = c;
+        i = 1;
+    }
     let mut align = FormatAlign::Right;
-    match bytes[0] {
-        b'<' => {
+    match bytes.get(i) {
+        Some(b'<') => {
             align = FormatAlign::Left;
-            i = 1;
+            i += 1;
         }
-        b'>' => {
-            i = 1;
+        Some(b'>') => {
+            i += 1;
         }
-        b'^' => {
+        Some(b'^') => {
             align = FormatAlign::Center;
-            i = 1;
+            i += 1;
         }
         _ => {}
     }
@@ -144,7 +160,7 @@ fn parse_format_spec(src: &str) -> Result<crate::ast::FormatSpec, String> {
         "b" => FormatRadix::Bin,
         _ => {
             return Err(format!(
-                "未知格式说明符 `:{src}`（v1 仅 `[<|>|^][0][宽度][x|X|b]`；自定义填充/精度与 `Display` 未做）"
+                "未知格式说明符 `:{src}`（v1 仅 `[填充][<|>|^][0][宽度][x|X|b]`；精度与 `Display` 未做）"
             ));
         }
     };
@@ -157,11 +173,15 @@ fn parse_format_spec(src: &str) -> Result<crate::ast::FormatSpec, String> {
     if zero && align != FormatAlign::Right {
         return Err(format!("零填充 `0` 只支持右对齐：`:{src}`"));
     }
+    if zero && fill != b' ' {
+        return Err(format!("自定义填充不能与零填充同时使用：`:{src}`"));
+    }
     Ok(FormatSpec {
         radix,
         width,
         align,
         zero,
+        fill,
     })
 }
 

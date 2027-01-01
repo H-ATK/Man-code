@@ -2600,7 +2600,7 @@ emit:
 @.man.fmtspec.spaces.s = private unnamed_addr constant [64 x i8] c"                                                                "
 @.man.fmtspec.zeros.s = private unnamed_addr constant [64 x i8] c"0000000000000000000000000000000000000000000000000000000000000000"
 
-define void @__man_string_push_int_pad(ptr %s, i64 %v, i64 %bits, i64 %base, i64 %upper, i64 %width, i64 %left, i64 %zeroflag, i64 %decsigned) {
+define void @__man_string_push_int_pad(ptr %s, i64 %v, i64 %bits, i64 %base, i64 %upper, i64 %width, i64 %left, i64 %zeroflag, i64 %decsigned, i64 %fill) {
 entry:
   %isdec = icmp eq i64 %base, 10
   %sgn = icmp ne i64 %decsigned, 0
@@ -2622,7 +2622,18 @@ entry:
   store i64 %mag, ptr %valp
   %posp = alloca i64, align 8
   store i64 64, ptr %posp
-  br label %loop
+  %fillp = alloca [64 x i8], align 1
+  %fillb = trunc i64 %fill to i8
+  br label %fillloop
+fillloop:
+  %fi = phi i64 [ 0, %entry ], [ %fi1, %fillbody ]
+  %fc = icmp ult i64 %fi, 64
+  br i1 %fc, label %fillbody, label %loop
+fillbody:
+  %fp = getelementptr [64 x i8], ptr %fillp, i64 0, i64 %fi
+  store i8 %fillb, ptr %fp
+  %fi1 = add i64 %fi, 1
+  br label %fillloop
 loop:
   %p0 = load i64, ptr %posp
   %p = sub i64 %p0, 1
@@ -2673,13 +2684,12 @@ padcalc:
   %negbytes = select i1 %negok, i64 1, i64 0
   %dstart = add i64 %cstart, %negbytes
   %dlen = sub i64 %len, %negbytes
-  %spc = getelementptr [64 x i8], ptr @.man.fmtspec.spaces.s, i64 0, i64 0
-  %zpc = getelementptr [64 x i8], ptr @.man.fmtspec.zeros.s, i64 0, i64 0
+  %spc = getelementptr [64 x i8], ptr %fillp, i64 0, i64 0
   br i1 %iszero, label %zeropath, label %spacepath
 zeropath:
   %sgp = getelementptr [64 x i8], ptr %buf, i64 0, i64 %cstart
   call void @__man_string_push_str(ptr %s, ptr %sgp, i64 %negbytes)
-  call void @__man_string_push_str(ptr %s, ptr %zpc, i64 %lpad)
+  call void @__man_string_push_str(ptr %s, ptr %spc, i64 %lpad)
   %dgp = getelementptr [64 x i8], ptr %buf, i64 0, i64 %dstart
   call void @__man_string_push_str(ptr %s, ptr %dgp, i64 %dlen)
   ret void
@@ -3051,7 +3061,7 @@ emit:
 @.man.fmtspec.spaces.b = private unnamed_addr constant [64 x i8] c"                                                                "
 @.man.fmtspec.zeros.b = private unnamed_addr constant [64 x i8] c"0000000000000000000000000000000000000000000000000000000000000000"
 
-define internal i64 @__man_fmt_int_pad(ptr %dst, i64 %cap, i64 %pos, i64 %v, i64 %bits, i64 %base, i64 %upper, i64 %width, i64 %left, i64 %zeroflag, i64 %decsigned) {
+define internal i64 @__man_fmt_int_pad(ptr %dst, i64 %cap, i64 %pos, i64 %v, i64 %bits, i64 %base, i64 %upper, i64 %width, i64 %left, i64 %zeroflag, i64 %decsigned, i64 %fill) {
 entry:
   %isdec = icmp eq i64 %base, 10
   %sgn = icmp ne i64 %decsigned, 0
@@ -3073,7 +3083,18 @@ entry:
   store i64 %mag, ptr %valp
   %posp = alloca i64, align 8
   store i64 64, ptr %posp
-  br label %loop
+  %fillp = alloca [64 x i8], align 1
+  %fillb = trunc i64 %fill to i8
+  br label %fillloop
+fillloop:
+  %fi = phi i64 [ 0, %entry ], [ %fi1, %fillbody ]
+  %fc = icmp ult i64 %fi, 64
+  br i1 %fc, label %fillbody, label %loop
+fillbody:
+  %fp = getelementptr [64 x i8], ptr %fillp, i64 0, i64 %fi
+  store i8 %fillb, ptr %fp
+  %fi1 = add i64 %fi, 1
+  br label %fillloop
 loop:
   %p0 = load i64, ptr %posp
   %p = sub i64 %p0, 1
@@ -3124,13 +3145,12 @@ padcalc:
   %negbytes = select i1 %negok, i64 1, i64 0
   %dstart = add i64 %cstart, %negbytes
   %dlen = sub i64 %len, %negbytes
-  %spc = getelementptr [64 x i8], ptr @.man.fmtspec.spaces.b, i64 0, i64 0
-  %zpc = getelementptr [64 x i8], ptr @.man.fmtspec.zeros.b, i64 0, i64 0
+  %spc = getelementptr [64 x i8], ptr %fillp, i64 0, i64 0
   br i1 %iszero, label %zeropath, label %spacepath
 zeropath:
   %sgp = getelementptr [64 x i8], ptr %buf, i64 0, i64 %cstart
   %z1 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %pos, ptr %sgp, i64 %negbytes)
-  %z2 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %z1, ptr %zpc, i64 %lpad)
+  %z2 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %z1, ptr %spc, i64 %lpad)
   %dgp = getelementptr [64 x i8], ptr %buf, i64 0, i64 %dstart
   %z3 = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %z2, ptr %dgp, i64 %dlen)
   ret i64 %z3
@@ -8032,9 +8052,10 @@ fn emit_format_buffer(ctx: &mut FnCtx, parts: &[l_mir::FormatPart]) -> String {
                         l_frontend::ast::FormatAlign::Center => 2,
                     };
                     let zero: u64 = if spec.zero { 1 } else { 0 };
+                    let fill: u64 = if spec.zero { 48 } else { spec.fill as u64 };
                     let dec_signed: u64 = if base == 10 && !unsigned { 1 } else { 0 };
                     ctx.out.push_str(&format!(
-                        "  call void @__man_string_push_int_pad(ptr {sp}, i64 {v64}, i64 {bits}, i64 {base}, i64 {upper}, i64 {w}, i64 {align_code}, i64 {zero}, i64 {dec_signed})\n"
+                        "  call void @__man_string_push_int_pad(ptr {sp}, i64 {v64}, i64 {bits}, i64 {base}, i64 {upper}, i64 {w}, i64 {align_code}, i64 {zero}, i64 {dec_signed}, i64 {fill})\n"
                     ));
                 } else if base == 10 {
                     let helper = if unsigned {
@@ -10062,9 +10083,10 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 l_frontend::ast::FormatAlign::Center => 2,
                             };
                             let zero: u64 = if spec.zero { 1 } else { 0 };
+                            let fill: u64 = if spec.zero { 48 } else { spec.fill as u64 };
                             let dec_signed: u64 = if base == 10 && !unsigned { 1 } else { 0 };
                             ctx.out.push_str(&format!(
-                                "  {end} = call i64 @__man_fmt_int_pad(ptr {buf}, i64 64, i64 0, i64 {v64}, i64 {bits}, i64 {base}, i64 {upper}, i64 {w}, i64 {align_code}, i64 {zero}, i64 {dec_signed})\n"
+                                "  {end} = call i64 @__man_fmt_int_pad(ptr {buf}, i64 64, i64 0, i64 {v64}, i64 {bits}, i64 {base}, i64 {upper}, i64 {w}, i64 {align_code}, i64 {zero}, i64 {dec_signed}, i64 {fill})\n"
                             ));
                         } else if base == 10 {
                             let helper = if unsigned {
@@ -10163,9 +10185,10 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 l_frontend::ast::FormatAlign::Center => 2,
                             };
                             let zero: u64 = if spec.zero { 1 } else { 0 };
+                            let fill: u64 = if spec.zero { 48 } else { spec.fill as u64 };
                             let dec_signed: u64 = if base == 10 && !unsigned { 1 } else { 0 };
                             ctx.out.push_str(&format!(
-                                "  {t} = call i64 @__man_fmt_int_pad(ptr {dp}, i64 {cap}, i64 {pos}, i64 {v64}, i64 {bits}, i64 {base}, i64 {upper}, i64 {w}, i64 {align_code}, i64 {zero}, i64 {dec_signed})\n"
+                                "  {t} = call i64 @__man_fmt_int_pad(ptr {dp}, i64 {cap}, i64 {pos}, i64 {v64}, i64 {bits}, i64 {base}, i64 {upper}, i64 {w}, i64 {align_code}, i64 {zero}, i64 {dec_signed}, i64 {fill})\n"
                             ));
                         } else if base == 10 {
                             let helper = if unsigned {
