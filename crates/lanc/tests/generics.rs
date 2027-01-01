@@ -763,3 +763,126 @@ fn type_param_defaults_diagnostics() {
         );
     }
 }
+
+/// GL-11a（2027-01-01）：默认泛型类型的裸路径/裸模式——`Opt::Some(..)`/`Opt::None`、`Maybe::A/B`、
+/// `Arr::Data(..)`（const 默认）、`Arr2::Data(..)`（const+类型默认）、`W::make(..)`（关联函数）；
+/// `if let`/`match`/`let ... else` 裸模式按默认值实例化；显式非默认仍用 turbofish。
+#[test]
+fn bare_generic_default_paths_run() {
+    const BARE_SRC: &str = r#"
+#[panic_handler]
+fn on_panic() ! { loop { } }
+struct W<T = i64> { v: T }
+impl<T> W<T> {
+    fn make(v: T) W<T> {
+        return W::<T>(v)
+    }
+    fn get(self) T {
+        return self.v
+    }
+}
+enum Opt<T = i64> { Some(T), None }
+enum Maybe<T = i64, U = u8> { A(T), B(U), None }
+enum Arr<const N: usize = 2> { Data([u8; N]), Empty }
+enum Arr2<const N: usize = 2, T = u8> { Data([T; N]), Empty }
+fn main() i64 {
+    let a: Opt = Opt::Some(5i64)
+    let b: Opt = Opt::None
+    let ma: Maybe = Maybe::A(1i64)
+    let mb: Maybe = Maybe::B(2u8)
+    let ad: Arr = Arr::Data([1u8, 2u8])
+    let a2: Arr2 = Arr2::Data([3u8, 4u8])
+    let w: W = W::make(7i64)
+    let mut got: i64 = 0i64
+    if let Opt::Some(n) = a {
+        got = n
+    }
+    let v: i64 = match b {
+        Opt::Some(n) => n,
+        Opt::None => -1i64,
+    }
+    let d: i64 = match ad {
+        Arr::Data(xs) => xs[1] as i64,
+        Arr::Empty => -1i64,
+    }
+    let x: i64 = match ma {
+        Maybe::A(n) => n,
+        Maybe::B(_) => 0i64,
+        Maybe::None => -1i64,
+    }
+    let y: i64 = match mb {
+        Maybe::A(n) => n,
+        Maybe::B(u) => u as i64,
+        Maybe::None => -1i64,
+    }
+    let z: i64 = match a2 {
+        Arr2::Data(xs) => xs[0] as i64,
+        Arr2::Empty => -1i64,
+    }
+    if got != 5i64 { return 1i64 }
+    if v != -1i64 { return 2i64 }
+    if d != 2i64 { return 3i64 }
+    if x != 1i64 || y != 2i64 || z != 3i64 { return 4i64 }
+    if w.get() != 7i64 { return 5i64 }
+    return 0i64
+}
+"#;
+    let home = target_home("barepaths");
+    let src = source("barepaths", "bare_generic_paths.man", BARE_SRC);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(c, Some(0), "裸泛型默认路径/模式程序应 exit 0：{out}{err}");
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    for inst in ["Opt$i64", "Maybe$i64$u8", "Arr$k2", "Arr2$k2$u8", "W$i64"] {
+        assert!(mir.contains(inst), "MIR 应含裸路径默认实例 {inst}：\n{mir}");
+    }
+}
+
+/// GL-11a：默认泛型裸路径/裸模式负例——无默认值枚举/部分默认/无默认值关联函数/`Opt<u8>` 用裸路径。
+#[test]
+fn bare_generic_default_paths_diagnostics() {
+    prepare("bareneg");
+    let home = target_home("bareneg");
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "bare_enum_nodefault",
+            "enum Plain<T> { A(T), B }\nfn main() i64 {\n    let p: Plain<i64> = Plain::A(1i64)\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "泛型 `Plain` 的裸路径 `Plain::A` 缺少泛型实参（`T` 没有默认值）",
+        ),
+        (
+            "bare_pat_nodefault",
+            "enum Plain<T> { A(T), B }\nfn main() i64 {\n    let p: Plain<i64> = Plain::<i64>::A(1i64)\n    let x: i64 = match p {\n        Plain::A(n) => n,\n        Plain::B => -1i64,\n    }\n    return x\n}\n",
+            "E-TYPE-MISMATCH",
+            "泛型 `Plain` 的裸路径 `Plain::A` 缺少泛型实参（`T` 没有默认值）",
+        ),
+        (
+            "bare_partial_default",
+            "enum P<T, U = i64> { A(T), B(U) }\nfn main() i64 {\n    let p: P<i64> = P::A(1i64)\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "泛型 `P` 的裸路径 `P::A` 缺少泛型实参（`T` 没有默认值）",
+        ),
+        (
+            "bare_assoc_nodefault",
+            "struct Pair<T, U = T> { a: T, b: U }\nimpl<T, U> Pair<T, U> {\n    fn new(a: T, b: U) Pair<T, U> {\n        return Pair::<T, U>(a, b)\n    }\n}\nfn main() i64 {\n    let p: Pair<i64> = Pair::new(1i64, 2i64)\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "泛型 `Pair` 的裸路径 `Pair::new` 缺少泛型实参（`T` 没有默认值）",
+        ),
+        (
+            "bare_uses_default",
+            "enum Opt<T = i64> { Some(T), None }\nfn main() i64 {\n    let x: Opt<u8> = Opt::Some(5u8)\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "变体字段需要 `i64`，却得到 `u8`",
+        ),
+    ];
+    for (name, text, code, needle) in cases {
+        let src = source("bareneg", name, text);
+        let (c, _, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "{name} 应失败：{err}");
+        assert!(
+            err.contains(code) && err.contains(needle),
+            "{name} 应报 {code} +「{needle}」：{err}"
+        );
+    }
+}

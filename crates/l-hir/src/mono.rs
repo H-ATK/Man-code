@@ -1691,7 +1691,66 @@ impl<'a> Mono<'a> {
                     None => MatchPat::Error,
                 }
             }
+            // GL-11a（2027-01-01）：裸泛型枚举/结构体路径用默认值实例化（`Opt::Some(x)` → `Opt$i64::Some(x)`；
+            // `Arr::Data(d)` → `Arr$k2::Data(d)`）；无默认值时给明确缺实参诊断（不落到未知类型）。
+            MatchPat::Variant {
+                path,
+                bindings,
+                span,
+            } => MatchPat::Variant {
+                path: self.rewrite_bare_generic_path(path, *span),
+                bindings: bindings.clone(),
+                span: *span,
+            },
             other => other.clone(),
+        }
+    }
+
+    /// GL-11a（2027-01-01）：裸 `Enum::Variant`/`Type::assoc` 路径——根名是用户泛型类型且**全部**参数
+    /// 都有默认值时按默认值实例化（`Opt::Some(..)`/`Arr::Data(..)`/`Pair::new(..)`）；含无默认值参数时
+    /// 报缺泛型实参（提示 turbofish）；非泛型类型/已实例化路径原样返回。
+    fn rewrite_bare_generic_path(&mut self, path: &[String], span: Span) -> Vec<String> {
+        let Some(root) = path.first() else {
+            return path.to_vec();
+        };
+        let tparams = if let Some(st) = self.generic_structs.get(root).copied() {
+            st.type_params.clone()
+        } else if let Some(en) = self.generic_enums.get(root).copied() {
+            en.type_params.clone()
+        } else {
+            return path.to_vec();
+        };
+        let missing: Vec<&str> = tparams
+            .iter()
+            .filter(|p| {
+                if p.is_const {
+                    p.default.is_none()
+                } else {
+                    p.default_ty.is_none()
+                }
+            })
+            .map(|p| p.name.as_str())
+            .collect();
+        if !missing.is_empty() {
+            self.err(
+                codes::TYPE_MISMATCH,
+                span,
+                format!(
+                    "泛型 `{root}` 的裸路径 `{}` 缺少泛型实参（`{}` 没有默认值）",
+                    path.join("::"),
+                    missing.join("`/`")
+                ),
+                "写显式泛型实参（`Enum::<T>::Variant`/`Type::<T>::assoc(...)`），或给尾部连续参数补默认值",
+            );
+            return path.to_vec();
+        }
+        match self.request_type_instance(root, &[], span) {
+            Some(spec) => {
+                let mut p = vec![spec];
+                p.extend(path[1..].iter().cloned());
+                p
+            }
+            None => path.to_vec(),
         }
     }
 
@@ -1848,8 +1907,9 @@ impl<'a> Mono<'a> {
                 elems: elems.iter().map(|x| self.rewrite_expr(x, map)).collect(),
                 span: *span,
             },
+            // GL-11a（2027-01-01）：裸 `Enum::Variant`/`Type::assoc` 路径按类型默认值实例化。
             Expr::Variant { path, span } => Expr::Variant {
-                path: path.clone(),
+                path: self.rewrite_bare_generic_path(path, *span),
                 span: *span,
             },
             Expr::Match {
