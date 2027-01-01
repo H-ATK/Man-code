@@ -7820,18 +7820,35 @@ impl Checker<'_> {
                 );
                 if comparable {
                     Some(self.types.bool())
+                } else if matches!(self.types.data(l), l_types::TyData::Enum(_)) {
+                    if self.enum_eq_allowed(l) {
+                        Some(self.types.bool())
+                    } else {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::UNSUPPORTED,
+                                span,
+                                format!(
+                                    "`==`/`!=` 比较枚举 `{}` 只支持无载荷或标量载荷（整数/`bool`/`char`）；含 `String`/`Vec`/结构体/引用/嵌套枚举等载荷的枚举暂不支持聚合相等",
+                                    self.type_name(l)
+                                ),
+                            )
+                            .with_help("用 `match` 逐变体/字段比较，或让载荷保持标量"),
+                        );
+                        None
+                    }
                 } else {
                     self.diags.push(
                         Diagnostic::error(
                             codes::TYPE_MISMATCH,
                             span,
                             format!(
-                                "`==`/`!=` 不支持类型 `{}`（只支持标量、裸指针、引用、函数指针）",
+                                "`==`/`!=` 不支持类型 `{}`（只支持标量、裸指针、引用、函数指针、无载荷/标量载荷枚举）",
                                 self.type_name(l)
                             ),
                         )
                         .with_help(
-                            "`&str` 可用 `==`（按内容）；`String` 用 string_eq/string_eq_str；结构体/枚举/数组请逐字段比较；聚合相等尚未实现",
+                            "`&str` 可用 `==`（按内容）；`String` 用 string_eq/string_eq_str；标量载荷枚举可用 `==`/`!=`；结构体/数组/含 owned 载荷的枚举请逐字段比较；聚合相等尚未实现",
                         ),
                     );
                     None
@@ -8011,6 +8028,25 @@ impl Checker<'_> {
             TyData::Vec(e) => Some(*e),
             _ => None,
         }
+    }
+
+    /// 2027-01-01 GL-11a：枚举 `==`/`!=` v1 可比较判据——无载荷或载荷全为标量（整数/`bool`/`char`）。
+    /// 含 `String`/`Vec`/结构体/引用/嵌套枚举等载荷的枚举仍不支持聚合相等（`E-UNSUPPORTED`）。
+    fn enum_eq_allowed(&self, ty: TyId) -> bool {
+        let TyData::Enum(id) = self.types.data(ty) else {
+            return false;
+        };
+        let Some(def) = self.types.enum_def(*id) else {
+            return false;
+        };
+        def.variants.iter().all(|v| {
+            v.fields.iter().all(|f| {
+                matches!(
+                    self.types.data(*f),
+                    TyData::Int { .. } | TyData::Bool | TyData::Char
+                )
+            })
+        })
     }
 
     /// prelude `Option<T>` 实例的载荷类型（按 `option_ty_for` 同源命名判定；不是 canonical Option 就 None）。

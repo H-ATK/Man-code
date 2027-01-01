@@ -500,6 +500,7 @@ fn call_once_forbidden_usage(mir: &Mir) -> Vec<Option<String>> {
                         | Rvalue::Const(_)
                         | Rvalue::Binary { .. }
                         | Rvalue::BinaryUnchecked { .. }
+                        | Rvalue::EnumEq { .. }
                         | Rvalue::Unary { .. }
                         | Rvalue::Cast { .. }
                         | Rvalue::PtrOffset { .. }
@@ -2323,6 +2324,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         | Rvalue::StringInsert { ret, .. } => Some(*ret),
         Rvalue::StrEq { ret, .. } => Some(*ret),
         Rvalue::StrCmp { ret, .. } => Some(*ret),
+        Rvalue::EnumEq { ret, .. } => Some(*ret),
         Rvalue::StrPred { ret, .. }
         | Rvalue::StrFind { ret, .. }
         | Rvalue::StrRfind { ret, .. }
@@ -2451,6 +2453,10 @@ fn collect_used_locals(rv: &Rvalue, out: &mut Vec<l_hir::LocalId>) {
         Rvalue::Binary { lhs, rhs, .. } | Rvalue::BinaryUnchecked { lhs, rhs, .. } => {
             collect_operand(lhs, out);
             collect_operand(rhs, out);
+        }
+        Rvalue::EnumEq { a, b, .. } => {
+            collect_operand(a, out);
+            collect_operand(b, out);
         }
         Rvalue::Unary { operand, .. } | Rvalue::Cast { operand, .. } => {
             collect_operand(operand, out);

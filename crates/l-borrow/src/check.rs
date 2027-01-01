@@ -7451,6 +7451,10 @@ fn stmt_paths_for_root(f: &MirFn, stmt: &Statement, root: u32) -> Vec<Vec<String
                     add_op(lhs, &mut out);
                     add_op(rhs, &mut out);
                 }
+                Rvalue::EnumEq { a, b, .. } => {
+                    add_op(a, &mut out);
+                    add_op(b, &mut out);
+                }
                 Rvalue::Unary { operand, .. } | Rvalue::Cast { operand, .. } => {
                     add_op(operand, &mut out);
                 }
@@ -7543,7 +7547,8 @@ fn closure_body_is_pure_read(body: &MirFn, fns: &[MirFn], types: &TypeTable, dep
                         | Rvalue::Binary { .. }
                         | Rvalue::BinaryUnchecked { .. }
                         | Rvalue::OverflowFlag { .. }
-                        | Rvalue::Cast { .. } => true,
+                        | Rvalue::Cast { .. }
+                        | Rvalue::EnumEq { .. } => true,
                         Rvalue::Const(_) => true,
                         Rvalue::Ref {
                             place: rp,
@@ -7728,6 +7733,10 @@ fn closure_capture_paths(body: &MirFn) -> Vec<(usize, Vec<String>)> {
                         Rvalue::Binary { lhs, rhs, .. } => {
                             add_op(lhs, &mut out);
                             add_op(rhs, &mut out);
+                        }
+                        Rvalue::EnumEq { a, b, .. } => {
+                            add_op(a, &mut out);
+                            add_op(b, &mut out);
                         }
                         Rvalue::Unary { operand, .. } | Rvalue::Cast { operand, .. } => {
                             add_op(operand, &mut out);
@@ -7998,6 +8007,10 @@ fn closure_capture_paths_deep(
                             add_op(lhs, &mut out);
                             add_op(rhs, &mut out);
                         }
+                        Rvalue::EnumEq { a, b, .. } => {
+                            add_op(a, &mut out);
+                            add_op(b, &mut out);
+                        }
                         Rvalue::Unary { operand, .. } | Rvalue::Cast { operand, .. } => {
                             add_op(operand, &mut out);
                         }
@@ -8088,6 +8101,10 @@ fn agg_collect_place_paths(rv: &Rvalue, out: &mut Vec<(u32, Vec<String>)>) {
         Rvalue::Binary { lhs, rhs, .. } => {
             agg_push_op(lhs, out);
             agg_push_op(rhs, out);
+        }
+        Rvalue::EnumEq { a, b, .. } => {
+            agg_push_op(a, out);
+            agg_push_op(b, out);
         }
         Rvalue::Unary { operand, .. } | Rvalue::Cast { operand, .. } => {
             agg_push_op(operand, out);
@@ -8874,6 +8891,11 @@ fn check_aggregate_move_uses(
                             }
                             Rvalue::Binary { lhs, rhs, .. } => {
                                 if op_hits(lhs) || op_hits(rhs) {
+                                    bad = true;
+                                }
+                            }
+                            Rvalue::EnumEq { a, b, .. } => {
+                                if op_hits(a) || op_hits(b) {
                                     bad = true;
                                 }
                             }
@@ -11058,6 +11080,10 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
             out.push(lhs);
             out.push(rhs);
         }
+        Rvalue::EnumEq { a, b, .. } => {
+            out.push(a);
+            out.push(b);
+        }
         Rvalue::Unary { operand, .. } | Rvalue::Cast { operand, .. } => out.push(operand),
         // GL-11c R25/R26：`box_new(x)` 读 `x`（元素不含引用；不产生借用事实）；`box_take(b)` 读 `b`
         Rvalue::BoxNew { value, .. } | Rvalue::BoxTake { value, .. } => out.push(value),
@@ -11514,6 +11540,10 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         Rvalue::Binary { lhs, rhs, .. } | Rvalue::BinaryUnchecked { lhs, rhs, .. } => {
             collect_operand_refs(lhs, out, f);
             collect_operand_refs(rhs, out, f);
+        }
+        Rvalue::EnumEq { a, b, .. } => {
+            collect_operand_refs(a, out, f);
+            collect_operand_refs(b, out, f);
         }
         Rvalue::Unary { operand, .. } | Rvalue::Cast { operand, .. } => {
             collect_operand_refs(operand, out, f);

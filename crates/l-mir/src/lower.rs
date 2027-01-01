@@ -2168,11 +2168,78 @@ fn eval_const_compare(
             };
             Ok(GlobalInit::Bool(const_float_compare(op, a, b, *bits)))
         }
+        // 2027-01-01 GL-11a：枚举常量 `==`/`!=`（无载荷/标量载荷；tag + 该变体字段逐项比较）。
+        (TyData::Enum(_), TyData::Enum(_)) if lty == rty => {
+            if !matches!(op, B::Eq | B::Ne) {
+                return Err((span, "枚举只支持 `==`/`!=` 常量比较".to_string()));
+            }
+            let eq = const_enum_eq(types, lty, l, r);
+            Ok(GlobalInit::Bool(if matches!(op, B::Eq) { eq } else { !eq }))
+        }
         _ => Err((
             span,
             "暂不支持的常量比较（R1/R2 仅整数/bool/char/浮点）".to_string(),
         )),
     }
+}
+
+/// 2027-01-01 GL-11a：枚举常量相等（无载荷/标量载荷；tag + 该变体字段逐项比较）。
+/// `GlobalInit::Zero` 视为 tag 0 + 零载荷；缺省字段按字段类型零值补齐。
+fn const_enum_eq(types: &TypeTable, ty: TyId, l: &GlobalInit, r: &GlobalInit) -> bool {
+    let TyData::Enum(id) = types.data(ty) else {
+        return false;
+    };
+    let Some(def) = types.enum_def(*id) else {
+        return false;
+    };
+    let parts = |v: &GlobalInit| -> (usize, Vec<GlobalInit>) {
+        match v {
+            GlobalInit::Aggregate(items) if !items.is_empty() => {
+                let tag = const_int_value(&items[0]).unwrap_or(0) as usize;
+                (tag, items[1..].to_vec())
+            }
+            _ => (0, Vec::new()),
+        }
+    };
+    let (lt, lf) = parts(l);
+    let (rt, rf) = parts(r);
+    if lt != rt {
+        return false;
+    }
+    let Some(variant) = def.variants.get(lt) else {
+        return false;
+    };
+    for (fi, fty) in variant.fields.iter().enumerate() {
+        let lv = lf.get(fi).cloned().unwrap_or(GlobalInit::Zero);
+        let rv = rf.get(fi).cloned().unwrap_or(GlobalInit::Zero);
+        let lv = if matches!(lv, GlobalInit::Zero) {
+            const_zero_value(types, *fty)
+        } else {
+            lv
+        };
+        let rv = if matches!(rv, GlobalInit::Zero) {
+            const_zero_value(types, *fty)
+        } else {
+            rv
+        };
+        let eq = match types.data(*fty) {
+            TyData::Int { bits, .. } => {
+                let mask = const_int_mask(*bits);
+                const_int_value(&lv).map(|x| x & mask) == const_int_value(&rv).map(|x| x & mask)
+            }
+            TyData::Bool => {
+                matches!((&lv, &rv), (GlobalInit::Bool(a), GlobalInit::Bool(b)) if a == b)
+            }
+            TyData::Char => {
+                matches!((&lv, &rv), (GlobalInit::Char(a), GlobalInit::Char(b)) if a == b)
+            }
+            _ => false,
+        };
+        if !eq {
+            return false;
+        }
+    }
+    true
 }
 
 /// GL-11a 主线 R2：取浮点常量值（`Zero` 视作 0.0，兼容 `0` 落位到浮点期望类型的路径）。
@@ -7481,6 +7548,43 @@ impl<'a> FnBuilder<'a> {
                     self.emit(Statement::Assign {
                         place: Place::local(eq),
                         value: Rvalue::StrEq { a, b, ret: bool_ty },
+                    });
+                    if matches!(op, B::Ne) {
+                        let ne = self.new_live_temp(bool_ty);
+                        self.emit(Statement::Assign {
+                            place: Place::local(ne),
+                            value: Rvalue::Binary {
+                                op: BinOp::Ne,
+                                lhs: Operand::Copy(Place::local(eq)),
+                                rhs: Operand::Constant(ConstValue::Bool(true)),
+                                ty: bool_ty,
+                            },
+                        });
+                        return Some(Rvalue::Use(Place::local(ne)));
+                    }
+                    return Some(Rvalue::Use(Place::local(eq)));
+                }
+                // 2027-01-01 GL-11a：枚举 `==`/`!=`（仅无载荷/标量载荷枚举；checker 已保证）。
+                // 走 `Rvalue::EnumEq` + 按枚举类型生成的 `@__man_enum_eq_<ty>` helper（tag + 字段比较）。
+                let is_enum =
+                    |ty: TyId| -> bool { matches!(self.types.data(ty), l_types::TyData::Enum(_)) };
+                if matches!(op, B::Eq | B::Ne)
+                    && lhs_ty.map(is_enum).unwrap_or(false)
+                    && rhs.ty.map(is_enum).unwrap_or(false)
+                {
+                    let enum_ty = lhs_ty?;
+                    let a = lhs_op?;
+                    let b = self.lower_operand(rhs)?;
+                    let bool_ty = self.bool_ty;
+                    let eq = self.new_live_temp(bool_ty);
+                    self.emit(Statement::Assign {
+                        place: Place::local(eq),
+                        value: Rvalue::EnumEq {
+                            a,
+                            b,
+                            enum_ty,
+                            ret: bool_ty,
+                        },
                     });
                     if matches!(op, B::Ne) {
                         let ne = self.new_live_temp(bool_ty);

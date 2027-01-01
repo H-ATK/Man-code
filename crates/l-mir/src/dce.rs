@@ -306,6 +306,10 @@ fn mark_rvalue(value: &Rvalue, read: &mut [u8]) {
             mark_operand(lhs, read);
             mark_operand(rhs, read);
         }
+        Rvalue::EnumEq { a, b, .. } => {
+            mark_operand(a, read);
+            mark_operand(b, read);
+        }
         Rvalue::Unary { operand, .. } | Rvalue::Cast { operand, .. } => mark_operand(operand, read),
         Rvalue::PtrOffset { base, index, .. } => {
             mark_operand(base, read);
@@ -686,6 +690,7 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::Binary { lhs, rhs, .. }
         | Rvalue::BinaryUnchecked { lhs, rhs, .. }
         | Rvalue::OverflowFlag { lhs, rhs, .. } => operand_is_pure(lhs) && operand_is_pure(rhs),
+        Rvalue::EnumEq { a, b, .. } => operand_is_pure(a) && operand_is_pure(b),
         Rvalue::Unary { operand, .. } | Rvalue::Cast { operand, .. } => operand_is_pure(operand),
         Rvalue::PtrOffset { base, index, .. } => operand_is_pure(base) && operand_is_pure(index),
         Rvalue::Aggregate { fields, .. } => fields.iter().all(operand_is_pure),

@@ -344,6 +344,14 @@ pub enum Rvalue {
         rhs: Operand,
         ty: TyId,
     },
+    /// 2027-01-01 GL-11a：枚举 `==`（`!=` 由 lower 取反）——仅无载荷/标量载荷枚举（整数/`bool`/`char`）；
+    /// `ret` 为 bool 结果类型；codegen 调按枚举类型生成的 `@__man_enum_eq_<ty>`（tag + 字段比较）。
+    EnumEq {
+        a: Operand,
+        b: Operand,
+        enum_ty: TyId,
+        ret: TyId,
+    },
     Unary {
         op: UnOp,
         operand: Operand,

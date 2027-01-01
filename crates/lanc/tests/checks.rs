@@ -7393,8 +7393,9 @@ fn vec_element_args_coerce_string_refs() {
     );
 }
 
-/// 第 208 轮：`==`/`!=` 只允许标量/裸指针/引用/函数指针；聚合/字符串/枚举/切片必须在语义层
-/// 报 `E-TYPE-MISMATCH`（此前 `Point == Point` 通过 `--check` 后 clang 报 `icmp requires integer operands`）。
+/// 第 208 轮：`==`/`!=` 只允许标量/裸指针/引用/函数指针（2027-01-01 GL-11a 起另允许无载荷/标量载荷枚举）；
+/// 结构体/字符串/数组等聚合仍在语义层报 `E-TYPE-MISMATCH`（此前 `Point == Point` 通过 `--check` 后 clang 报
+/// `icmp requires integer operands`）；枚举相等正/负例见 `tests/enum_eq.rs`。
 #[test]
 fn equality_rejects_aggregates_and_strings_before_codegen() {
     let cases = [
@@ -7405,10 +7406,6 @@ fn equality_rejects_aggregates_and_strings_before_codegen() {
         (
             "string",
             "fn main() i64 {\n    let s = string_from(\"a\")\n    let t = string_from(\"a\")\n    let r = s == t\n    return 0\n}\n",
-        ),
-        (
-            "enum",
-            "enum Msg {\n    Move(i64),\n    Quit,\n}\nfn main() i64 {\n    let a = Msg::Quit\n    let b = Msg::Quit\n    let r = a == b\n    return 0\n}\n",
         ),
         (
             "array",

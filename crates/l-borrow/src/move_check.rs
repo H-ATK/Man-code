@@ -856,6 +856,10 @@ fn check_rvalue(
             check_operand(lhs, dropped, f, span, report, types);
             check_operand(rhs, dropped, f, span, report, types);
         }
+        Rvalue::EnumEq { a, b, .. } => {
+            check_operand(a, dropped, f, span, report, types);
+            check_operand(b, dropped, f, span, report, types);
+        }
         Rvalue::Unary { operand, .. }
         | Rvalue::Cast { operand, .. }
         | Rvalue::Transparent { value: operand, .. }

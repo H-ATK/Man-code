@@ -1211,6 +1211,8 @@ pub fn emit_module_opts_debug(
     // （`ld.lld` 报「入口必须等于镜像基址」）。字符串/格式化 helper 同理。
     let mut helper_tail = String::new();
     emit_vec_helpers(mir, types, &mut helper_tail);
+    // 2027-01-01 GL-11a：枚举 ==/!= 的 tag+字段比较 helper（按枚举类型；用到时发）
+    emit_enum_eq_helpers(mir, types, &mut helper_tail);
     // GL-11c R36：HashMap<i64, i64> 第一刀运行时（用到时发）
     if uses_hashmap(mir) {
         emit_hashmap_helpers(&mut helper_tail);
@@ -5384,6 +5386,84 @@ fail:
 }
 "#,
     );
+}
+
+/// 2027-01-01 GL-11a：枚举 `==`/`!=` helper——按枚举类型生成 `@__man_enum_eq_<ty>(a, b) -> i1`：
+/// 先比 tag（i32 @0）；相同再按该变体字段偏移逐个比较（整数/`bool`/`char` 的 `icmp eq`）。
+fn emit_enum_eq_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
+    use std::collections::BTreeSet;
+    let mut ids: BTreeSet<u32> = BTreeSet::new();
+    for f in &mir.fns {
+        for b in &f.blocks {
+            for st in &b.stmts {
+                if let Statement::Assign {
+                    value: Rvalue::EnumEq { enum_ty, .. },
+                    ..
+                } = st
+                {
+                    ids.insert(enum_ty.0);
+                }
+            }
+        }
+    }
+    for id in ids {
+        let ty = l_types::TyId(id);
+        let l_types::TyData::Enum(eid) = types.data(ty) else {
+            continue;
+        };
+        let Some(def) = types.enum_def(*eid) else {
+            continue;
+        };
+        let llty = llvm_ty(types, ty);
+        let mut f = String::new();
+        f.push_str(&format!(
+            "define internal i1 @__man_enum_eq_{id}({llty} %a, {llty} %b) {{\nentry:\n  %ap = alloca {llty}\n  %bp = alloca {llty}\n  store {llty} %a, ptr %ap\n  store {llty} %b, ptr %bp\n  %ta = load i32, ptr %ap, align 4\n  %tb = load i32, ptr %bp, align 4\n  %same = icmp eq i32 %ta, %tb\n  br i1 %same, label %tagok, label %neq\nneq:\n  ret i1 false\ntagok:\n"
+        ));
+        if def.variants.is_empty() {
+            f.push_str("  ret i1 false\n");
+        } else {
+            f.push_str("  switch i32 %ta, label %neq [\n");
+            for vi in 0..def.variants.len() {
+                f.push_str(&format!("    i32 {vi}, label %v{vi}\n"));
+            }
+            f.push_str("  ]\n");
+            for (vi, variant) in def.variants.iter().enumerate() {
+                f.push_str(&format!("v{vi}:\n"));
+                let mut cmps: Vec<String> = Vec::new();
+                for (fi, fty) in variant.fields.iter().enumerate() {
+                    let off = types.enum_payload_field_offset(ty, vi, fi).unwrap_or(8);
+                    let flt = llvm_ty(types, *fty);
+                    let pa = format!("%p{vi}_{fi}a");
+                    let pb = format!("%p{vi}_{fi}b");
+                    f.push_str(&format!(
+                        "  {pa} = getelementptr i8, ptr %ap, i64 {off}\n  {pb} = getelementptr i8, ptr %bp, i64 {off}\n"
+                    ));
+                    let va = format!("%f{vi}_{fi}a");
+                    let vb = format!("%f{vi}_{fi}b");
+                    f.push_str(&format!(
+                        "  {va} = load {flt}, ptr {pa}\n  {vb} = load {flt}, ptr {pb}\n"
+                    ));
+                    let c = format!("%c{vi}_{fi}");
+                    // checker 仅放行 Int/Bool/Char 载荷；这里统一按整数/标量 `icmp eq`。
+                    f.push_str(&format!("  {c} = icmp eq {flt} {va}, {vb}\n"));
+                    cmps.push(c);
+                }
+                if cmps.is_empty() {
+                    f.push_str("  ret i1 true\n");
+                } else {
+                    let mut acc = cmps[0].clone();
+                    for c in &cmps[1..] {
+                        let n = format!("%and{}", c.trim_start_matches("%c"));
+                        f.push_str(&format!("  {n} = and i1 {acc}, {c}\n"));
+                        acc = n;
+                    }
+                    f.push_str(&format!("  ret i1 {acc}\n"));
+                }
+            }
+        }
+        f.push_str("}\n\n");
+        out.push_str(&f);
+    }
 }
 
 fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
@@ -10495,6 +10575,21 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 "  {st} = load atomic i32, ptr {p} acquire, align 4\n  {done} = icmp eq i32 {st}, 2\n  br i1 {done}, label %{sn}, label %{nn}\n{sn}:\n{payload_block}  {pa} = getelementptr i8, ptr {slot}, i64 {payload_off}\n  store {lt} {lv}, ptr {pa}, align {align}\n  {ta} = getelementptr i8, ptr {slot}, i64 0\n  store i32 {some_idx}, ptr {ta}, align 4\n  br label %{dnn}\n{nn}:\n  {tb} = getelementptr i8, ptr {slot}, i64 0\n  store i32 {none_idx}, ptr {tb}, align 4\n  br label %{dnn}\n{dnn}:\n"
             ));
             (slot, "ptr".to_string())
+        }
+
+        // 2027-01-01 GL-11a：枚举 `==`/`!=`——helper 返回 i1；bool 结果在 Man 里是 i8（zext）。
+        Rvalue::EnumEq { a, b, enum_ty, .. } => {
+            let (av, _) = emit_operand(ctx, a);
+            let (bv, _) = emit_operand(ctx, b);
+            let lt = llvm_ty(types, *enum_ty);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call i1 @__man_enum_eq_{}({lt} {av}, {lt} {bv})\n",
+                enum_ty.0
+            ));
+            let z = ctx.tmp();
+            ctx.out.push_str(&format!("  {z} = zext i1 {t} to i8\n"));
+            (z, "i8".to_string())
         }
 
         Rvalue::EnumTag { place, .. } => {

@@ -815,6 +815,12 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_operand(rhs, f, types),
             ty_name(types, *ty)
         ),
+        Rvalue::EnumEq { a, b, enum_ty, .. } => format!(
+            "enum_eq({}, {}) -> {}",
+            print_operand(a, f, types),
+            print_operand(b, f, types),
+            ty_name(types, *enum_ty)
+        ),
         Rvalue::Unary { op, operand, ty } => format!(
             "{}({}) -> {}",
             match op {
