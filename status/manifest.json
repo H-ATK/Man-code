@@ -1,10 +1,10 @@
 {
-  "updated_at": "2027-01-01T13:50:49+08:00",
-  "stage": "D514 清单优先（2027-01-01）：停止无限探针/中期大检查；b29 逐项写 Gate-L 清单（首项 GL-04b 用户泛型）→轻量自检→有问题入 open-issues 交 fixer AI→继续；全清单写完后统一全量检查/性能/优化/审计/Gate 收口；Gate-L NOT_PASSED；1.0 未完成；不称 clean。",
+  "updated_at": "2027-01-01T13:57:44+08:00",
+  "stage": "D515 清单优先 + 并行车道（2027-01-01 13:57）：b29=GL-04b 核心；manual-writer=GL-05 文档；dap-debug=GL-11e DAP；std-host=GL-08 新文件基础；fixer 按需；共享核心文件不并写；无中期全量门/探针/性能；Gate-L NOT_PASSED；1.0 未完成；不称 clean。",
   "tests": 2917,
-  "commit": "D514 切换文档提交（见 git log）；b29 最后 B39-R10 checkpoint 回填 47cbfcc77；Lead D513 cf639947c",
+  "commit": "b29 GL-04b S1 af11c4165（13:57）；D515 并行文档见 git log",
   "miscompile_probes": 991,
-  "state": "▶ D514 清单优先（B39 停于 R10/40；探针/中期大检查停止）；b29 写 GL-04b 用户泛型；tests 2917；miscompile 991/991；探针 730/6570；全量检查/性能/优化后置最终验证阶段；不称 clean",
+  "state": "▶ D515 并行清单优先（B39 停于 R10/40）；b29 GL-04b S1 已提交 af11c4165，继续 S2–S6；manual-writer/dap-debug/std-host 已启动；tests 2917；miscompile 991/991；探针 730/6570；最终验证后置；不称 clean",
   "evidence_counts": "B39-R10 aligned; totals 131/2921/6/2915/2917 (131 bins); snapshot docs/l9.5/evidence-counts.json",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
@@ -66,7 +66,7 @@
   },
   "takeover_b29": {
     "owner": "b29-takeover",
-    "scope": "D514 list-first: write Gate-L checklist item by item; light self-check; issues to fixer AI; full checks/perf/optimization deferred to final verification; sole core writer; no paid; no clean"
+    "scope": "D514/D515: compiler core writer for GL-04b (S1 committed af11c4165, continue S2-S6); sole core writer; other lanes docs/DAP/new files; no paid; no clean; D91 final gate restored only at final verification"
   },
   "pending_user": "D398 glibc 边界；外部人工审计；COMMON-01 外部用户；Pure 非商用许可正式文本（Pure 恢复前）；二进制/alpha 发布需用户明确批准；D501 生态细化；并行 docs/verify/independent 线 token 成本（Lead 报备后启动）",
   "repo_visibility": {
@@ -171,5 +171,37 @@
     "cost_note": "user reported ~1500 RMB spent on language dev, mostly wasted; D514 stops probe batches/repeated checkpoints/mid-phase big checks; no paid actions",
     "plan": "docs/l9.5/gate-l-closure-mainline-plan-2027-01-01.md",
     "decision": "19 D514"
+  },
+  "d515": {
+    "date": "2027-01-01",
+    "user_decision": "能并行的全部并行；用省token的方法最大化开发进度（~13:57）",
+    "lanes": {
+      "b29-takeover": "GL-04b user generics compiler core; sole compiler core writer; S1 af11c4165 committed; continue S2-S6",
+      "manual-writer": "GL-05 manual/tutorial/completeness docs; docs/manual/**, docs/l9.5/gl-05*/parallel-docs-*",
+      "dap-debug": "GL-11e DAP/debug tools; crates/lanc/src/dap.rs/lsp.rs/test_runner.rs (if needed), new tests/docs; avoid b29 core",
+      "std-host": "GL-08 G8-0/G8-1 groundwork; new files/dirs only; avoid b29 core/root Cargo without coordination",
+      "fixer": "on demand via docs/l9.5/open-issues-2027-01-01.md; currently none queued",
+      "lead": "plan/status/decisions/issue queue/acceptance/coordination; no Man code"
+    },
+    "serial_core": "GL-04e/f, GL-04a/c/d, GL-11a/b/c/f/g/h/i/k, GL-08 core integration, GL-11e changes needing emit/frontend: share b29 core files; serial now; evaluate second core writer after b29 stable slice/finishes GL-04b; GL-09/10/11d/11e verification/perf/audit deferred by D514; GL-06 D1-D4 waits GL-08",
+    "token_saving": "curated briefs + minimal read set + grep not full reads (no 19 full, 318KB dap.rs, huge manual) + no full gates/complete conformance/full probes/QEMU/perf/optimization/CI wait + small commits + <=10-line reports + stop if blocked + fixer on demand/no idle lanes/no paid/no schedule",
+    "write_scopes": {
+      "b29": "compiler core (l-frontend/l-hir/l-types/l-mir/l-codegen-llvm/lanc main + new mono etc.)",
+      "manual-writer": "docs/manual/**; docs/l9.5/gl-05*, parallel-docs-*; scripts/manual-* if needed",
+      "dap-debug": "crates/lanc/src/dap.rs, lsp.rs, test_runner.rs (if needed); new DAP tests/docs",
+      "std-host": "new dirs/files (std/runtime/new crates); no b29 files/root Cargo uncoordinated",
+      "fixer": "Lead-assigned issue/files only",
+      "lead": "state/decision docs/queue"
+    },
+    "probes": "stopped (D513/D514); no new probe batches; existing 991/730/6570 retained for final verification",
+    "gate_status": "Gate-L NOT_PASSED; 1.0 incomplete; no clean/OSI claim; D91 full gate/complete conformance/independent review restored at final verification only"
+  },
+  "team": {
+    "b29-takeover": "running: GL-04b core S2+",
+    "manual-writer": "running: GL-05 docs",
+    "dap-debug": "running: GL-11e DAP",
+    "std-host": "running: GL-08 groundwork",
+    "fixer": "not started; on demand",
+    "lead": "running"
   }
 }
