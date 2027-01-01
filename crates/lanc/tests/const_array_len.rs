@@ -147,6 +147,41 @@ fn main() i64 {
 }
 "#;
 
+/// GL-11a（2027-01-01）：`const` 元组字段进长度位置——`[u8; T.1]` / `[0u8; T.1]` / `[u8; T.0 + 1]`、
+/// 结构体字段/前向引用/`size_of::<[u8; T.1]>()`；只支持直接 `T.N`（嵌套/别名/结构体字段报清晰错误）。
+const TUPLE_LEN_SRC: &str = r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+// 结构体字段先用后声明的 `const T` 元组字段：const 在 run() 开头收集（前向引用可用）。
+struct Buf {
+    data: [u8; T.1],
+    tag: i64,
+}
+
+const T: (usize, usize) = (2usize, 4usize)
+const PLUS: usize = T.0 + 1usize
+
+fn main() i64 {
+    let a: [u8; T.1] = [0u8; T.1]
+    let b: [u8; PLUS] = [7u8; PLUS]
+    let c: Buf = Buf([1u8, 2u8, 3u8, 4u8], 9i64)
+    let d: [u8; T.0] = [5u8; T.0]
+    let e: [u8; T.0 + 1usize] = [0u8; T.0 + 1usize]
+    if size_of::<[u8; T.1]>() != 4usize { return 1i64 }
+    if size_of::<[u8; T.0 + 1usize]>() != 3usize { return 2i64 }
+    if size_of::<Buf>() != 16usize { return 3i64 }
+    if a[3] != 0u8 { return 4i64 }
+    if b[2] != 7u8 { return 5i64 }
+    if c.data[3] != 4u8 || c.tag != 9i64 { return 6i64 }
+    if d[1] != 5u8 { return 7i64 }
+    if e[2] != 0u8 { return 8i64 }
+    return 0i64
+}
+"#;
+
 #[test]
 fn const_array_lengths_and_repeats_run() {
     let src = source("const_array_len.man", LEN_SRC);
@@ -171,6 +206,73 @@ fn const_array_lengths_in_nested_and_fn_types_run() {
         "嵌套数组/参数/返回/结构体字段用 const 长度应可运行：stdout={out} stderr={err}"
     );
     let _ = std::fs::remove_dir_all(&home);
+}
+
+/// GL-11a：`const` 元组字段 `T.N` 进数组长度/重复次数（局部/结构体字段/前向引用/`T.0 + 1`）。
+#[test]
+fn const_tuple_fields_in_array_lengths_run() {
+    let src = source("const_tuple_len.man", TUPLE_LEN_SRC);
+    let home = target_home("tuple_len");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "const 元组字段作数组长度/重复次数应可运行：stdout={out} stderr={err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// GL-11a：`const` 元组字段在长度位置的负例——越界/非数字/非元组/嵌套/别名/循环。
+#[test]
+fn const_tuple_field_len_diagnostics() {
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "tuple_oob.man",
+            "const T: (usize, usize) = (2usize, 4usize)\nfn main() i64 {\n    let a: [u8; T.2] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "元组没有字段 `.2`（长度 2）",
+        ),
+        (
+            "tuple_nonnum.man",
+            "const T: (usize, usize) = (2usize, 4usize)\nfn main() i64 {\n    let a: [u8; T.x] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "元组字段必须是 0 基下标",
+        ),
+        (
+            "tuple_nontuple.man",
+            "const N: usize = 4usize\nfn main() i64 {\n    let a: [u8; N.0] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "不是元组",
+        ),
+        (
+            "tuple_nested.man",
+            "const U: ((usize, usize), usize) = ((2usize, 4usize), 8usize)\nfn main() i64 {\n    let a: [u8; U.0.1] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "只支持 `const` 元组字段",
+        ),
+        (
+            "tuple_alias.man",
+            "const T: (usize, usize) = (2usize, 4usize)\nconst U: (usize, usize) = T\nfn main() i64 {\n    let a: [u8; U.1] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "初值不是直接元组字面量",
+        ),
+        (
+            "tuple_cycle.man",
+            "const X: (usize, usize) = (X.0, 2usize)\nfn main() i64 {\n    let a: [u8; X.0] = [0u8; 1usize]\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "循环引用",
+        ),
+    ];
+    for (name, text, code, needle) in cases {
+        let src = source(name, text);
+        let home = target_home("tuple_neg");
+        let (exit, _out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(exit, Some(1), "{name} 应报错（exit 1）：{err}");
+        assert!(
+            err.contains(code) && err.contains(needle),
+            "{name} 应报 {code} +「{needle}」：{err}"
+        );
+    }
 }
 
 #[test]
