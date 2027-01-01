@@ -10713,6 +10713,13 @@ fn check_reads_in_rvalue(
             }
             return out;
         }
+        // 2027-01-01 GL-11c：`hashmap_try_with_capacity(n)` 只读 `n`（新表由返回值产生）。
+        Rvalue::HashMapTryWithCapacity { n, .. } => {
+            if let Some(d) = check_read_operand(f, n, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
         Rvalue::HashMapReserve {
             map, additional, ..
         } => {
@@ -11277,6 +11284,7 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
         | Rvalue::HashMapRemove { key, .. } => out.push(key),
         Rvalue::HashMapNew { .. } | Rvalue::HashMapLen { .. } | Rvalue::HashMapClear { .. } => {}
         Rvalue::HashMapWithCapacity { n, .. } => out.push(n),
+        Rvalue::HashMapTryWithCapacity { n, .. } => out.push(n),
         Rvalue::HashMapReserve { additional, .. } => out.push(additional),
         Rvalue::HashMapCapacity { .. }
         | Rvalue::HashMapKeys { .. }
@@ -11657,6 +11665,7 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         // GL-11c R36：HashMap（key/value 是标量操作数；接收者地点不产生借用事实）
         Rvalue::HashMapNew { .. } | Rvalue::HashMapLen { .. } | Rvalue::HashMapClear { .. } => {}
         Rvalue::HashMapWithCapacity { n, .. } => collect_operand_refs(n, out, f),
+        Rvalue::HashMapTryWithCapacity { n, .. } => collect_operand_refs(n, out, f),
         Rvalue::HashMapReserve { additional, .. } => collect_operand_refs(additional, out, f),
         Rvalue::HashMapCapacity { .. }
         | Rvalue::HashMapKeys { .. }

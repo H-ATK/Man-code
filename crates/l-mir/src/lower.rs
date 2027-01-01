@@ -8466,6 +8466,13 @@ impl<'a> FnBuilder<'a> {
                             n: lowered.first()?.clone(),
                             ty,
                         }),
+                        // 2027-01-01 GL-11c：`hashmap_try_with_capacity(n) -> Option<HashMap<i64,i64>>`。
+                        l_hir::HashMapBuiltin::TryWithCapacity => {
+                            Some(Rvalue::HashMapTryWithCapacity {
+                                n: lowered.first()?.clone(),
+                                ty,
+                            })
+                        }
                         l_hir::HashMapBuiltin::Capacity => Some(Rvalue::HashMapCapacity {
                             map: self.lower_place(&args[0])?,
                             ret: ty,

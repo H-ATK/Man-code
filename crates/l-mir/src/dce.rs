@@ -520,6 +520,7 @@ fn mark_rvalue(value: &Rvalue, read: &mut [u8]) {
             mark_place_write(map, read)
         }
         Rvalue::HashMapWithCapacity { n, .. } => mark_operand(n, read),
+        Rvalue::HashMapTryWithCapacity { n, .. } => mark_operand(n, read),
         Rvalue::HashMapCapacity { map, .. }
         | Rvalue::HashMapKeys { map, .. }
         | Rvalue::HashMapValues { map, .. }
@@ -759,7 +760,8 @@ fn is_pure(value: &Rvalue) -> bool {
         | Rvalue::HashMapEntries { .. }
         | Rvalue::HashMapGetOrInsert { .. }
         | Rvalue::HashMapShrinkToFit { .. }
-        | Rvalue::HashMapTryReserve { .. } => false,
+        | Rvalue::HashMapTryReserve { .. }
+        | Rvalue::HashMapTryWithCapacity { .. } => false,
         Rvalue::VecPop { .. } | Rvalue::VecSet { .. } | Rvalue::VecClear { .. } => false,
         Rvalue::VecInsert { .. } | Rvalue::VecRemove { .. } => false,
         Rvalue::VecReverse { .. } | Rvalue::VecDrain { .. } | Rvalue::VecTruncate { .. } => false,

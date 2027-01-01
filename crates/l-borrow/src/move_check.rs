@@ -1015,6 +1015,9 @@ fn check_rvalue(
         }
         // GL-11c R38：容量 API + keys/values 快照（i64 标量，无 move）
         Rvalue::HashMapWithCapacity { n, .. } => check_operand(n, dropped, f, span, report, types),
+        Rvalue::HashMapTryWithCapacity { n, .. } => {
+            check_operand(n, dropped, f, span, report, types)
+        }
         Rvalue::HashMapCapacity { map, .. }
         | Rvalue::HashMapKeys { map, .. }
         | Rvalue::HashMapValues { map, .. }

@@ -4604,6 +4604,7 @@ fn uses_hashmap(mir: &Mir) -> bool {
                             | l_mir::Rvalue::HashMapLen { .. }
                             | l_mir::Rvalue::HashMapClear { .. }
                             | l_mir::Rvalue::HashMapWithCapacity { .. }
+                            | l_mir::Rvalue::HashMapTryWithCapacity { .. }
                             | l_mir::Rvalue::HashMapCapacity { .. }
                             | l_mir::Rvalue::HashMapReserve { .. }
                             | l_mir::Rvalue::HashMapKeys { .. }
@@ -5022,6 +5023,56 @@ done:
 fail:
   call void @l.panic() noreturn
   unreachable
+}
+
+; try_with_capacity(n) -> {ok, ptr, len, cap}（可失败预分配，不 panic；n=0 不分配）
+define internal { i1, ptr, i64, i64 } @__man_hashmap_try_with_capacity(i64 %n) {
+entry:
+  %big = icmp ugt i64 %n, 1152921504606846976
+  br i1 %big, label %fail, label %start
+start:
+  %zero = icmp eq i64 %n, 0
+  br i1 %zero, label %empty, label %calc
+empty:
+  %e0 = insertvalue { i1, ptr, i64, i64 } zeroinitializer, i1 true, 0
+  ret { i1, ptr, i64, i64 } %e0
+calc:
+  %n4 = shl i64 %n, 2
+  br label %loop
+loop:
+  %cap = phi i64 [ 8, %calc ], [ %cap2, %next ]
+  %c3 = mul i64 %cap, 3
+  %ok = icmp sge i64 %c3, %n4
+  br i1 %ok, label %alloc, label %next
+next:
+  %cap2 = mul i64 %cap, 2
+  %capok = icmp ule i64 %cap2, 1152921504606846976
+  br i1 %capok, label %loop, label %fail
+alloc:
+  %bytes = mul i64 %cap, 24
+  %p = call ptr @malloc(i64 %bytes)
+  %isnull = icmp eq ptr %p, null
+  br i1 %isnull, label %fail, label %zero2
+zero2:
+  br label %zloop
+zloop:
+  %zi = phi i64 [ 0, %zero2 ], [ %zi1, %zbody ]
+  %zc = icmp ult i64 %zi, %cap
+  br i1 %zc, label %zbody, label %done
+zbody:
+  %zoff = mul i64 %zi, 24
+  %zp = getelementptr i8, ptr %p, i64 %zoff
+  %zst = getelementptr i8, ptr %zp, i64 16
+  store i64 0, ptr %zst
+  %zi1 = add i64 %zi, 1
+  br label %zloop
+done:
+  %r0 = insertvalue { i1, ptr, i64, i64 } zeroinitializer, i1 true, 0
+  %r1 = insertvalue { i1, ptr, i64, i64 } %r0, ptr %p, 1
+  %r2 = insertvalue { i1, ptr, i64, i64 } %r1, i64 %cap, 3
+  ret { i1, ptr, i64, i64 } %r2
+fail:
+  ret { i1, ptr, i64, i64 } zeroinitializer
 }
 
 ; reserve(map, additional)：确保 cap*3 >= (len+additional)*4；不足反复 grow；溢出/过大 panic
@@ -7504,7 +7555,8 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
                 Rvalue::Aggregate { .. }
                 | Rvalue::Repeat { .. }
                 | Rvalue::OnceGet { .. }
-                | Rvalue::VecTryWithCapacity { .. } => {
+                | Rvalue::VecTryWithCapacity { .. }
+                | Rvalue::HashMapTryWithCapacity { .. } => {
                     let (src, _) = emit_rvalue(ctx, value);
                     let ty = ctx.place_ty(place);
                     let llty = llvm_ty(ctx.types, ty);
@@ -8051,6 +8103,53 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 "  {t} = call {{ ptr, i64, i64 }} @__man_hashmap_with_capacity(i64 {n})\n"
             ));
             (t, "{ ptr, i64, i64 }".to_string())
+        }
+        // 2027-01-01 GL-11c：`hashmap_try_with_capacity(n) -> Option<HashMap<i64,i64>>`——helper 返回
+        // {ok, ptr, len, cap}；Some → 写 tag + `{ptr, 0, cap}` payload；None → 只写 tag（不 panic）。
+        Rvalue::HashMapTryWithCapacity { n, ty } => {
+            let opt = *ty;
+            let extent = types.layout_of(opt);
+            let slot = ctx.entry_alloca(
+                format!(
+                    "alloca i8, i64 {}, align {}",
+                    extent.size.max(1),
+                    extent.align.max(1)
+                ),
+                extent.size,
+            );
+            let some_idx = types.variant_index(opt, "Some").unwrap_or(0);
+            let none_idx = types.variant_index(opt, "None").unwrap_or(1);
+            let payload_off = types
+                .enum_payload_field_offset(opt, some_idx, 0)
+                .unwrap_or(8);
+            let (nv, _) = emit_operand(ctx, n);
+            let r = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {r} = call {{ i1, ptr, i64, i64 }} @__man_hashmap_try_with_capacity(i64 {nv})\n"
+            ));
+            let ok = ctx.tmp();
+            let buf = ctx.tmp();
+            let cap = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {ok} = extractvalue {{ i1, ptr, i64, i64 }} {r}, 0\n  {buf} = extractvalue {{ i1, ptr, i64, i64 }} {r}, 1\n  {cap} = extractvalue {{ i1, ptr, i64, i64 }} {r}, 3\n"
+            ));
+            let some = ctx.tmp();
+            let none = ctx.tmp();
+            let done = ctx.tmp();
+            let sn = some.trim_start_matches('%').to_string();
+            let nn = none.trim_start_matches('%').to_string();
+            let dn = done.trim_start_matches('%').to_string();
+            let fp = ctx.tmp();
+            let fl = ctx.tmp();
+            let fc = ctx.tmp();
+            let ts = ctx.tmp();
+            let tn = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  br i1 {ok}, label %{sn}, label %{nn}\n{sn}:\n  {fp} = getelementptr i8, ptr {slot}, i64 {payload_off}\n  store ptr {buf}, ptr {fp}, align 8\n  {fl} = getelementptr i8, ptr {slot}, i64 {}\n  store i64 0, ptr {fl}, align 8\n  {fc} = getelementptr i8, ptr {slot}, i64 {}\n  store i64 {cap}, ptr {fc}, align 8\n  {ts} = getelementptr i8, ptr {slot}, i64 0\n  store i32 {some_idx}, ptr {ts}, align 4\n  br label %{dn}\n{nn}:\n  {tn} = getelementptr i8, ptr {slot}, i64 0\n  store i32 {none_idx}, ptr {tn}, align 4\n  br label %{dn}\n{dn}:\n",
+                payload_off + 8,
+                payload_off + 16
+            ));
+            (slot, "ptr".to_string())
         }
         Rvalue::HashMapCapacity { map, .. } => {
             let m = ctx.place_addr(map);

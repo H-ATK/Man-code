@@ -408,6 +408,9 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
         Rvalue::HashMapWithCapacity { n, .. } => {
             format!("hashmap_with_capacity({})", print_operand(n, f, types))
         }
+        Rvalue::HashMapTryWithCapacity { n, .. } => {
+            format!("hashmap_try_with_capacity({})", print_operand(n, f, types))
+        }
         Rvalue::HashMapCapacity { map, .. } => {
             format!("hashmap_capacity({})", print_place(map, f, types))
         }

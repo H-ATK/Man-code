@@ -3484,6 +3484,67 @@ impl Checker<'_> {
                                     }
                                 }
                             }
+                            // 2027-01-01 GL-11c：`hashmap_try_with_capacity(n) -> Option<HashMap<i64,i64>>`
+                            // ——可失败预分配：`Some` 成功、`None` = 过大/表容量溢出/malloc 失败（不 panic）；
+                            // n 须 `usize`；结果须 `Option<HashMap<i64, i64>>` 上下文。
+                            HashMapBuiltin::TryWithCapacity => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`hashmap_try_with_capacity` 需要 1 个参数：`hashmap_try_with_capacity(n)`",
+                                    ));
+                                    return None;
+                                }
+                                if let Some(t) = self.infer(&mut args[0], Some(usize_ty)) {
+                                    self.expect(
+                                        t,
+                                        usize_ty,
+                                        args[0].span,
+                                        "hashmap_try_with_capacity 的容量",
+                                    );
+                                }
+                                let opt_map = expected.and_then(|t| {
+                                    let inner = self.option_payload(t)?;
+                                    self.hashmap_kv(inner)?;
+                                    Some((t, inner))
+                                });
+                                match opt_map {
+                                    Some((t, inner)) => {
+                                        self.check_hashmap_first_cut(inner, expr.span);
+                                        Some(t)
+                                    }
+                                    None => {
+                                        if let Some(t) = expected {
+                                            self.diags.push(
+                                                Diagnostic::error(
+                                                    codes::TYPE_MISMATCH,
+                                                    expr.span,
+                                                    format!(
+                                                        "`hashmap_try_with_capacity` 的结果必须是 `Option<HashMap<i64, i64>>`，这里是 `{}`",
+                                                        self.type_name(t)
+                                                    ),
+                                                )
+                                                .with_help(
+                                                    "写 `let o: Option<HashMap<i64, i64>> = hashmap_try_with_capacity(16usize)`",
+                                                ),
+                                            );
+                                        } else {
+                                            self.diags.push(
+                                                Diagnostic::error(
+                                                    codes::INFER_AMBIGUOUS,
+                                                    expr.span,
+                                                    "无法推断 `HashMap` 的键/值类型：需要 `Option<HashMap<i64, i64>>` 类型上下文",
+                                                )
+                                                .with_help(
+                                                    "写 `let o: Option<HashMap<i64, i64>> = hashmap_try_with_capacity(16usize)`",
+                                                ),
+                                            );
+                                        }
+                                        None
+                                    }
+                                }
+                            }
                             HashMapBuiltin::Capacity => {
                                 if args.len() != 1 {
                                     self.diags.push(Diagnostic::error(

@@ -1136,6 +1136,10 @@ fn cs_transfer_impl(
                         Rvalue::HashMapWithCapacity { .. } => {
                             msgs.push("`hashmap_with_capacity` 可能分配".to_string());
                         }
+                        // 2027-01-01 GL-11c：`hashmap_try_with_capacity` 也可能 malloc（失败返回 None，但 CS 内仍不允许分配）。
+                        Rvalue::HashMapTryWithCapacity { .. } => {
+                            msgs.push("`hashmap_try_with_capacity` 可能分配".to_string());
+                        }
                         Rvalue::HashMapReserve { .. } => {
                             msgs.push("`hashmap_reserve` 可能分配".to_string());
                         }
@@ -2233,7 +2237,9 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::FormatInto { ret, .. } => Some(*ret),
         Rvalue::StringNew { ty, .. } => Some(*ty),
         Rvalue::VecNew { ty, .. } => Some(*ty),
-        Rvalue::HashMapNew { ty, .. } | Rvalue::HashMapWithCapacity { ty, .. } => Some(*ty),
+        Rvalue::HashMapNew { ty, .. }
+        | Rvalue::HashMapWithCapacity { ty, .. }
+        | Rvalue::HashMapTryWithCapacity { ty, .. } => Some(*ty),
         Rvalue::HashMapInsert { ret, .. }
         | Rvalue::HashMapGet { ret, .. }
         | Rvalue::HashMapContains { ret, .. }
@@ -2659,6 +2665,7 @@ fn collect_used_locals(rv: &Rvalue, out: &mut Vec<l_hir::LocalId>) {
         }
         // GL-11c R38：容量 API + keys/values 快照操作数
         Rvalue::HashMapWithCapacity { n, .. } => collect_operand(n, out),
+        Rvalue::HashMapTryWithCapacity { n, .. } => collect_operand(n, out),
         Rvalue::HashMapCapacity { map, .. }
         | Rvalue::HashMapKeys { map, .. }
         | Rvalue::HashMapValues { map, .. }
@@ -2880,6 +2887,7 @@ fn alloc_usage(mir: &Mir, types: &TypeTable) -> Vec<bool> {
                         Rvalue::HashMapInsert { .. } => uses[i] = true,
                         // GL-11c R38：预分配/预留/keys/values 快照可能 malloc → 视为分配。
                         Rvalue::HashMapWithCapacity { .. }
+                        | Rvalue::HashMapTryWithCapacity { .. }
                         | Rvalue::HashMapReserve { .. }
                         | Rvalue::HashMapKeys { .. }
                         | Rvalue::HashMapValues { .. }

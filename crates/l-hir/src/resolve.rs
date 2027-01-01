@@ -4633,6 +4633,9 @@ impl Resolver<'_> {
                     "hashmap_with_capacity" => {
                         return Callee::HashMap(crate::hir::HashMapBuiltin::WithCapacity)
                     }
+                    "hashmap_try_with_capacity" => {
+                        return Callee::HashMap(crate::hir::HashMapBuiltin::TryWithCapacity)
+                    }
                     "hashmap_capacity" => {
                         return Callee::HashMap(crate::hir::HashMapBuiltin::Capacity)
                     }

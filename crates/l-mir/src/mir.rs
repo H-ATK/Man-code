@@ -874,6 +874,13 @@ pub enum Rvalue {
         n: Operand,
         ty: TyId,
     },
+    /// 2027-01-01 GL-11c：`hashmap_try_with_capacity(n) -> Option<HashMap<i64,i64>>`——可失败预分配；
+    /// `Some` = `{ptr, 0, cap}`；过大/表容量溢出/malloc 失败 = `None`（不 panic）。
+    /// `ty` 是结果类型 `Option<HashMap<i64,i64>>`（codegen 按枚举布局写 tag/payload）。
+    HashMapTryWithCapacity {
+        n: Operand,
+        ty: TyId,
+    },
     /// GL-11c R38：`hashmap_capacity(m) -> usize`（只读）。
     HashMapCapacity {
         map: Place,

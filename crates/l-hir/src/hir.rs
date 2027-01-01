@@ -688,6 +688,9 @@ pub enum HashMapBuiltin {
     Clear,
     /// R38：`hashmap_with_capacity(n) -> HashMap<i64,i64>`（预分配；n=0 不分配）
     WithCapacity,
+    /// 2027-01-01 GL-11c：`hashmap_try_with_capacity(n) -> Option<HashMap<i64,i64>>`——可失败预分配；
+    /// `Some(m)` 成功（n==0 不分配）；过大/表容量溢出或 malloc 失败 → `None`（**不 panic**）。
+    TryWithCapacity,
     /// R38：`hashmap_capacity(m) -> usize`（当前表槽数；只读）
     Capacity,
     /// R38：`hashmap_reserve(m, additional)`（确保容量够 len+additional；可能增长/分配；`let mut`）
