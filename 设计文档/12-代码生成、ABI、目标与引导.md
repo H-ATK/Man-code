@@ -148,7 +148,7 @@
 ### 12.3.1 后端形态：v0 文本 IR，v0.5 迁 LLVM-C
 
 **R-12.3.1-a（必须）后端在本阶段输出文本 LLVM IR。**
-理由（原文档 §8.2）：文本 IR 依赖为零、`--emit-ir` 白送、IR 可读可测；代价是属性/元数据手写难维护、每 TU 起进程。**DWARF 行表已用文本 IR 手写 DI\* 实现**（§12.3.9-a），"文本 IR 做不了 DWARF"的旧说法已删除；变量/参数位置表仍未做。
+理由（原文档 §8.2）：文本 IR 依赖为零、`--emit-ir` 白送、IR 可读可测；代价是属性/元数据手写难维护、每 TU 起进程。**DWARF 行表已用文本 IR 手写 DI\* 实现**（§12.3.9-a），"文本 IR 做不了 DWARF"的旧说法已删除；局部/全局变量/参数 DIE 已随 GL-11e 落地（2027-01-01；§12.3.9-a）。
 当前实现：`crates/l-codegen-llvm/src/emit.rs::emit_module_opts` 返回 `String`。
 
 **R-12.3.1-b（必须）生成过程必须是"结构化的"，不许把语义信息拼进字符串再拼回来。**
@@ -546,10 +546,11 @@ ASSERT(!DEFINED(_start) || _start == 0x200000, "入口必须等于镜像基址�
 
 ### 12.3.9 调试、优化与产物开关
 
-**R-12.3.9-a（🟡 行表已实现，变量表未做）DWARF。** 2026-12-14 校准的事实：
-- `-g` / `--debug-info` **已存在**（`main.rs:752`）；IR 里手写 `DICompileUnit`/`DIFile`/`DISubprogram`/`DILocation`（`emit.rs` 的调试信息段，`!dbg` 挂在指令上），再传给 clang `-g` 落成 `.debug_line`/`.debug_info`；`lanc dap` v1 已用这份**语句级行表**做断点/单步。
+**R-12.3.9-a（🟡 行表 + 局部/全局变量 DIE 已实现；完整 DWARF/CFI 未做）DWARF。** 2026-12-14 校准；2027-01-01 GL-11e 更新：
+- `-g` / `--debug-info` **已存在**（`main.rs:752`）；IR 里手写 `DICompileUnit`/`DIFile`/`DISubprogram`/`DILocation`/`DILocalVariable`/`DIGlobalVariable`（`emit.rs` 调试信息段，`!dbg` 挂在指令/全局上），再传给 clang `-g` 落成 `.debug_line`/`.debug_info`；`lanc dap` v1 用这份**语句级行表**做断点/单步，并用变量/类型 DIE 做 Locals/参数/`Globals`/`evaluate`。
 - **旧说法"文本 IR 做不了 DWARF / IR 无 `!dbg`"已删除**——已用文本 IR 实现。
-- 缺口：没有**变量/参数位置表**（`lanc dap` 明确不支持局部变量）、行表是**语句级**不是表达式级、`.eh_frame` 在 freestanding 下被 `/DISCARD/`（异常展开本来就不用）。验收可用 `llvm-dwarfdump` 看行表；变量表要等 L8/L9 或迁 LLVM-C 后补。
+- 变量/类型 DIE（2027-01-01）：局部/参数（标量/指针/结构体递归/数组/切片/`String`/`Vec`/枚举等；`Box<T>`/`HashMap<K,V>` 局部仍缺 = ISS-06 子项 1）与**全局/静态变量**（`DW_OP_addr`；`DW_AT_decl_line` + `file`：`HirStatic.span` → `MirGlobal.span` → `DebugSource.global_files/global_lines`，多文件用 `1000+file_id`；`crates/l-codegen-llvm/tests/global_debug_info.rs` 4 tests）；`print(...)` 等运行时调用行归因未做（ISS-06 子项 3）。
+- 缺口：无 CFI/完整 DWARF 变量位置表（局部位置由 LLVM `-O0` 生成 `DW_OP_fbreg`）；行表是**语句级**不是表达式级；`.eh_frame` 在 freestanding 下被 `/DISCARD/`（异常展开本来就不用）。验收可用 `llvm-dwarfdump` 看行表/变量 DIE。
 
 **R-12.3.9-b（必须）`-O0/-O1/-O2/-O3/-Os` 原样转给 clang；整数溢出检查与优化级别无关（D70）。**
 实现：`main.rs:995` 仍保留 `debug_assertions`（`-O0/-O1`），但溢出检查由 `overflow_checks` 单独控制、默认 `true`（`lower.rs:1801-1812`）：
@@ -1104,7 +1105,7 @@ cargo test -p l-codegen-llvm
 | 5 | 把 `print` 写死到 `stdout`/`printf` | 内核不能用；见 13 章 |
 | 6 | 硬编码 `main` 作为入口 | 违反不变量 8 |
 | 7 | 把"语义层接受、codegen 拒绝"当已知问题留着 | 规划明令 P0 |
-| 8 | 把只有行表的 `-g` 说成完整 DWARF（变量/参数位置表未做） | 假承诺；行表已实现（§12.3.9-a），变量表没有 |
+| 8 | 把 `-g` 说成完整 DWARF（CFI/`Box`/`HashMap` 局部/`print` 行归因未做） | 假承诺；行表+局部/全局变量 DIE 已实现（§12.3.9-a），完整 DWARF 没有 |
 | 9 | 在没实现 `clobber` 时静默接受它 | 假内存屏障，比报错危险得多（现状：显式 `E-UNSUPPORTED`，P0-12） |
 
 ---

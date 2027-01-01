@@ -91,6 +91,8 @@ pub struct MirGlobal {
     pub align: Option<u64>,
     /// `#[link_section("...")]`：LLVM 全局的 section 名
     pub section: Option<String>,
+    /// 声明位置：`-g` 下 `DW_AT_decl_line`/`file` 用（GL-11e/ISS-06；与 `MirFn.span` 同源）。
+    pub span: Span,
 }
 
 /// 内联汇编的寄存器类

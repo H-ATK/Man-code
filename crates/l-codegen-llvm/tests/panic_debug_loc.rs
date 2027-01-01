@@ -61,6 +61,12 @@ fn emit_debug_ir(src: &str) -> String {
                 .collect()
         })
         .collect();
+    let global_files: Vec<u32> = mir.globals.iter().map(|g| g.span.file).collect();
+    let global_lines: Vec<u32> = mir
+        .globals
+        .iter()
+        .map(|g| line_of(src, g.span.start))
+        .collect();
     emit_module_opts_debug(
         mir,
         &hir.types,
@@ -72,6 +78,8 @@ fn emit_debug_ir(src: &str) -> String {
             fn_files: &fn_files,
             fn_lines: &fn_lines,
             stmt_lines: &stmt_lines,
+            global_files: &global_files,
+            global_lines: &global_lines,
         }),
     )
 }

@@ -93,8 +93,9 @@
 //! - GL-11e：**Globals（全局/静态变量）**——`-g` CU 级 `DW_TAG_variable` + `DW_OP_addr` 由 `parse_globals`
 //!   解析（DIE 地址 + `image_delta` 得运行时地址）；`scopes` 所有帧都含 `Globals` ref=3；`variables` ref=3
 //!   列出标量/指针/聚合/枚举/String/Vec/切片等（聚合/载荷枚举带子 ref 可展开）；`evaluate` 全局名可用
-//!   （本地/参数优先遮蔽全局；局部未声明/出块时全局可见）；`variables` 有效引用新增 3=Globals；无
-//!   `decl_line`（emit 未发全局声明行）；读失败/未支持类型跳过不显示假值；`Box<T>`/`HashMap<K,V>` 局部
+//!   （本地/参数优先遮蔽全局；局部未声明/出块时全局可见）；`variables` 有效引用新增 3=Globals；
+//!   `DW_AT_decl_line`/`file` 已由 emit 发出（2027-01-01），但 DAP `GlobalVar` 尚未读取/暴露声明行 →
+//!   仍不能从 Globals 跳声明行；读失败/未支持类型跳过不显示假值；`Box<T>`/`HashMap<K,V>` 局部
 //!   仍无 DIE（ISS-20270101-06 子项 1）。
 //! - 第 293 轮：**`stepOut` 用 PE 展开求返回地址**（旧实现对 `RBP!=0` 读 `[RBP+8]`，在 RSP 帧函数上
 //!   取错地址 → 临时断点永不命中、程序直接跑完）；顶层 `main`（返回 CRT）的 `stepOut` 直接跑到退出
@@ -114,7 +115,8 @@
 //!   payload 字段类型不可用 DWARF 表示时该变体只显示变体名；
 //!   DWARF 未发的变量不显示：`Box<T>`/`HashMap<K,V>` 局部当前 `-g` 产物仍无 `DW_TAG_variable` DIE
 //!   （open-issues `ISS-20270101-06` 子项 1，codegen/MIR 写域）；`static`/全局已由 emit `6d2ac69a4`
-//!   发 DIE 并由本代码显示（无 `decl_line`，不能从 Globals 跳到声明行）；`print(...)` 等调用行在 `-g`
+//!   发 DIE 并由本代码显示；2027-01-01 起全局 DIE 带 `DW_AT_decl_line`（MIR `MirGlobal.span`），但 DAP
+//!   尚未读取/暴露声明行（仍不能从 Globals 跳到声明行）；`print(...)` 等调用行在 `-g`
 //!   行表可能归到前一行（同上，子项 3）；
 //!   更复杂的复合表达式（函数调用/方法调用 `*p.f()`）、跨平台/裸机；char 字面量/变量与比较见第 262 轮；
 //!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum/Struct/String>` 下标与枚举 payload 子路径）、多层指针解引用 `*p`/`**pp`（连续 `*` 前缀，至多 8 层）、括号解引用后接成员/下标 `(*pp).x`、路径中指针自动解一层 `p.x`/`h.p.x`、以及解引用结果参与整数/bool 表达式（`*p + 1` 等；右侧可含局部变量）；不支持函数调用/浮点/char 表达式、寄存器求值；

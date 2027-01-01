@@ -28,22 +28,39 @@ fn line_of(src: &str, offset: usize) -> u32 {
 
 /// 源码 → LLVM IR；`debug=true` 走 `-g`（与驱动 lanc 传入的 `DebugSource` 同构），否则非调试。
 fn emit_ir(src: &str, debug: bool) -> String {
+    emit_ir_with_global_file(src, debug, None)
+}
+
+/// 同上；`global_file=Some(id)` 把全局的 `span.file` 改到 `id`（模拟库文件里的 `static`），
+/// 用于验证全局 DIE 的 `file` 跟随全局源码文件（多文件用 `1000+id`）。
+fn emit_ir_with_global_file(src: &str, debug: bool, global_file: Option<u32>) -> String {
     let parsed = parse(src);
     assert!(parsed.diags.is_empty(), "语法层: {:#?}", parsed.diags);
     let mut hir = resolve(&parsed.program, Target::X86_64, &NoLibraries);
     assert!(hir.diags.is_empty(), "解析层: {:#?}", hir.diags);
     let tdiags = type_check(&mut hir.hir, &mut hir.types);
     assert!(tdiags.is_empty(), "类型层: {tdiags:#?}");
-    let out = lower(&hir.hir, &mut hir.types);
+    let mut out = lower(&hir.hir, &mut hir.types);
     assert!(out.diags.is_empty(), "降级层: {:#?}", out.diags);
+    if let Some(file) = global_file {
+        for g in &mut out.mir.globals {
+            g.span.file = file;
+        }
+    }
     let mir = &out.mir;
     if !debug {
         return emit_module_opts(mir, &hir.types, TRIPLE, DL, CodegenOptions::default());
     }
-    let dbg_files = vec![DebugFile {
+    let mut dbg_files = vec![DebugFile {
         filename: "global_debug.man".to_string(),
         directory: ".".to_string(),
     }];
+    if global_file == Some(1) {
+        dbg_files.push(DebugFile {
+            filename: "lib.man".to_string(),
+            directory: "lib".to_string(),
+        });
+    }
     let fn_files: Vec<u32> = mir.fns.iter().map(|f| f.span.file).collect();
     let fn_lines: Vec<u32> = mir.fns.iter().map(|f| line_of(src, f.span.start)).collect();
     let stmt_lines: Vec<Vec<Vec<u32>>> = mir
@@ -65,6 +82,12 @@ fn emit_ir(src: &str, debug: bool) -> String {
                 .collect()
         })
         .collect();
+    let global_files: Vec<u32> = mir.globals.iter().map(|g| g.span.file).collect();
+    let global_lines: Vec<u32> = mir
+        .globals
+        .iter()
+        .map(|g| line_of(src, g.span.start))
+        .collect();
     emit_module_opts_debug(
         mir,
         &hir.types,
@@ -76,6 +99,8 @@ fn emit_ir(src: &str, debug: bool) -> String {
             fn_files: &fn_files,
             fn_lines: &fn_lines,
             stmt_lines: &stmt_lines,
+            global_files: &global_files,
+            global_lines: &global_lines,
         }),
     )
 }
@@ -183,6 +208,16 @@ fn main() i64 {
 #[test]
 fn global_static_variables_emit_dwarf_dies() {
     let ir = emit_ir(GLOBAL_SRC, true);
+    let src_line = |needle: &str| -> u32 {
+        GLOBAL_SRC
+            .lines()
+            .position(|l| l.contains(needle))
+            .unwrap_or_else(|| panic!("GLOBAL_SRC 缺少 {needle}")) as u32
+            + 1
+    };
+    let g_decl = src_line("static mut G:");
+    let count_decl = src_line("static COUNT:");
+    let p_decl = src_line("static mut P:");
 
     // 1) IR 全局定义：语义不变（G/P 可写 global，COUNT 只读 constant），各挂 !dbg。
     let g = global_line(&ir, "G");
@@ -221,6 +256,11 @@ fn global_static_variables_emit_dwarf_dies() {
                 && var_line.contains("isDefinition: true"),
             "{name} 的 DIGlobalVariable 字段不对：{var_line}"
         );
+        let want_line = if name == "G" { g_decl } else { count_decl };
+        assert!(
+            var_line.contains(&format!("file: !1, line: {want_line}")),
+            "{name} 的 DIGlobalVariable 应带声明行 file: !1, line: {want_line}：{var_line}"
+        );
         let ty = id_after(var_line, "type: !");
         let ty_line = meta_line(&ir, ty, "DIBasicType");
         assert!(
@@ -250,6 +290,10 @@ fn global_static_variables_emit_dwarf_dies() {
     );
     let p_var_line = meta_line(&ir, p_var, "DIGlobalVariable");
     assert!(p_var_line.contains("name: \"P\""), "P var 行：{p_var_line}");
+    assert!(
+        p_var_line.contains(&format!("file: !1, line: {p_decl}")),
+        "P 的 DIGlobalVariable 应带声明行 {p_decl}：{p_var_line}"
+    );
     let p_ty = id_after(p_var_line, "type: !");
     let p_ty_line = meta_line(&ir, p_ty, "DICompositeType");
     assert!(
@@ -291,6 +335,14 @@ fn global_static_variables_emit_dwarf_dies() {
                 info.lines()
                     .any(|l| l.contains("DW_AT_name") && l.contains(&format!("\"{name}\""))),
                 "DWARF 应有 DW_AT_name ({name})：\n{info}"
+            );
+        }
+        for want in [g_decl, count_decl, p_decl] {
+            let want_s = format!("({want})");
+            assert!(
+                info.lines()
+                    .any(|l| l.contains("DW_AT_decl_line") && l.trim_end().ends_with(&want_s)),
+                "DWARF 应有 DW_AT_decl_line {want}（G/COUNT/P）：\n{info}"
             );
         }
         assert_eq!(
@@ -356,4 +408,35 @@ fn main() i64 {
         "局部变量仍应正常发 DIE"
     );
     assert_llvm_as_accepts(&ir, "no-globals-debug");
+}
+
+/// 全局的 `file`/`line` 跟随其自身 `Span`（库文件里的 `static`）：多文件用 `1000+file_id`；
+/// 这里把全局 `span.file` 指到 1（`lib.man`），断言 DIE 为 `file: !1001, line: <行>`。
+#[test]
+fn global_decl_line_follows_global_source_file() {
+    let src = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+static mut G: i64 = 5i64
+fn main() i64 {
+    unsafe { return *G }
+}
+";
+    let ir = emit_ir_with_global_file(src, true, Some(1));
+    assert!(
+        ir.contains("!1001 = !DIFile(filename: \"lib.man\", directory: \"lib\")"),
+        "库文件应发 !1001 DIFile：\n{ir}"
+    );
+    let line = global_line(&ir, "G");
+    let expr = id_after(line, "!dbg !");
+    let var = id_after(meta_line(&ir, expr, "DIGlobalVariableExpression"), "var: !");
+    let var_line = meta_line(&ir, var, "DIGlobalVariable");
+    let decl = line_of(src, src.find("static mut G").expect("G 声明"));
+    assert!(
+        var_line.contains(&format!("file: !1001, line: {decl}")),
+        "库文件全局的 DIGlobalVariable 应为 file: !1001, line: {decl}：{var_line}"
+    );
+    assert_llvm_as_accepts(&ir, "global-file");
 }

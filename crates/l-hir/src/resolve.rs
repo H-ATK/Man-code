@@ -1305,7 +1305,6 @@ impl Resolver<'_> {
             self.in_static_init = true;
             let e = self.resolve_expr(p.init);
             self.in_static_init = false;
-            let _ = p.span;
             self.hir.statics.push(HirStatic {
                 name: p.name,
                 ty: p.ty,
@@ -1314,6 +1313,7 @@ impl Resolver<'_> {
                 used: p.used,
                 align: p.align,
                 section: p.section,
+                span: p.span,
             });
         }
 

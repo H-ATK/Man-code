@@ -1559,6 +1559,15 @@ fn run_main() -> ExitCode {
         .iter()
         .map(|f| sources.line_of(f.span))
         .collect();
+    // GL-11e（ISS-20270101-06）：全局/静态变量声明位置（与 `mir.globals` 同序）→ 全局 DIE 的
+    // `DW_AT_decl_line`/`file`（`MirGlobal.span` 由 `HirStatic.span` 降级而来）。
+    let global_files: Vec<u32> = lowered.mir.globals.iter().map(|g| g.span.file).collect();
+    let global_lines: Vec<u32> = lowered
+        .mir
+        .globals
+        .iter()
+        .map(|g| sources.line_of(g.span))
+        .collect();
     // 语句级行号：`stmt_lines[fn][block][stmt]`，与 MIR 一一对应。
     // 转行号必须有源码，所以在这里算好再交给 codegen（它不碰源码）。
     // 语句级行表只在 `-g` 时需要；非调试构建别为它做 O(语句数) 的行号换算。
@@ -1602,6 +1611,8 @@ fn run_main() -> ExitCode {
                 fn_files: &fn_files,
                 fn_lines: &fn_lines,
                 stmt_lines: &stmt_lines,
+                global_files: &global_files,
+                global_lines: &global_lines,
             })
         } else {
             None

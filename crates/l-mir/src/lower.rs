@@ -379,6 +379,7 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
             used: s.used,
             align: s.align,
             section: s.section.clone(),
+            span: s.span,
         });
     }
 

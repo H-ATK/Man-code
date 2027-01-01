@@ -136,6 +136,8 @@ pub struct HirStatic {
     pub align: Option<u64>,
     /// `#[link_section("...")]`：LLVM 全局的 section 名
     pub section: Option<String>,
+    /// 声明位置（`Span`）：`-g` 下全局/静态变量的 `DW_AT_decl_line` 用（GL-11e/ISS-06）。
+    pub span: Span,
 }
 
 /// `Format` 的一段

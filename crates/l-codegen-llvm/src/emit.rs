@@ -108,6 +108,11 @@ pub struct DebugSource<'a> {
     pub fn_lines: &'a [u32],
     /// 每个函数、每个基本块、每条语句的 **1 基**行号；0 或缺失 = 没有位置。
     pub stmt_lines: &'a [Vec<Vec<u32>>],
+    /// 每个 MIR 全局/静态变量属于哪个文件（索引进 `files`；与 `mir.globals` 同序）。
+    pub global_files: &'a [u32],
+    /// 每个全局/静态变量声明行的 **1 基**行号（与 `mir.globals` 同序）；0 或缺失 = 不发 `line`。
+    /// GL-11e（ISS-20270101-06）：全局 DIE 的 `DW_AT_decl_line`。
+    pub global_lines: &'a [u32],
 }
 
 /// 一个函数的调试句柄：`DISubprogram` id、入口 `DILocation` id、语句行号表。
@@ -1094,7 +1099,7 @@ pub fn emit_module_opts_debug(
     let mut global_dbg_exprs: Vec<u32> = Vec::new();
 
     // 全局数据（`static mut`）：名字**不 mangle**，符号要能查
-    for g in &mir.globals {
+    for (gi, g) in mir.globals.iter().enumerate() {
         let lt = llvm_ty(types, g.ty);
         let init = global_init_text(types, g.ty, &g.init, &mir.strings, &mir.fns);
         // `static mut` 一律用 `global`（可写）；只读的以后再说
@@ -1117,11 +1122,17 @@ pub fn emit_module_opts_debug(
         };
         // GL-11e（ISS-20270101-06）：`-g` 下为全局/静态变量发 DWARF `DW_TAG_variable`（+ 类型 DIE），
         // 并挂到 `@G` 的 `!dbg`（DIGlobalVariableExpression）；类型不可用 DWARF 表示时不挂（旧行为）。
-        // 全局变量没有 MIR span/声明行（MirGlobal 无 span，DebugSource 无全局行表）→ 不发 `line`；
-        // 作用域=编译单元 `!0`、文件=主文件 `!1`（稍后定义）。修 ISS-06：此前 `-g` 下 `static mut G`
-        // 只有 COFF 符号、无 DW_TAG_variable，DAP 无法显示 Globals。
+        // 作用域=编译单元 `!0`；`file`/`line` 来自 `MirGlobal.span`（经 `DebugSource.global_files/global_lines`，
+        // 多文件用 1000+file_id）；行号 0/缺失时不发 `line`。修 ISS-06：此前只有 COFF 符号、无 DW_TAG_variable，
+        // 且无 `DW_AT_decl_line`（2027-01-01 补齐 ISS-06 子项②）。
+        let global_decl = debug.as_ref().map(|src| {
+            let file_id = src.global_files.get(gi).copied().unwrap_or(0);
+            let file_meta = if file_id == 0 { 1 } else { 1000 + file_id };
+            let line = src.global_lines.get(gi).copied().unwrap_or(0);
+            (file_meta, line)
+        });
         let mut dbg_attach = String::new();
-        if debug.is_some() {
+        if let Some((file_meta, line)) = global_decl {
             if let Some(ty_id) = debug_type_id(
                 types,
                 g.ty,
@@ -1140,9 +1151,14 @@ pub fn emit_module_opts_debug(
                 dbg_meta.push(format!(
                     "!{expr_id} = !DIGlobalVariableExpression(var: !{var_id}, expr: !DIExpression())"
                 ));
+                let line_field = if line > 0 {
+                    format!("line: {line}, ")
+                } else {
+                    String::new()
+                };
                 dbg_meta.push(format!(
                     "!{var_id} = distinct !DIGlobalVariable(name: \"{}\", linkageName: \"{}\", \
-                     scope: !0, file: !1, type: !{ty_id}, isLocal: false, isDefinition: true)",
+                     scope: !0, file: !{file_meta}, {line_field}type: !{ty_id}, isLocal: false, isDefinition: true)",
                     escape_meta(&g.name),
                     escape_meta(&g.name)
                 ));
