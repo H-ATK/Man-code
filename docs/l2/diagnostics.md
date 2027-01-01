@@ -18,6 +18,7 @@
 | E-MISSING-RETURN | error | 声明了返回类型却没有 `return` |
 | E-MISSING-TYPE | error | 既无类型标注也无初始值 |
 | E-UNUSED-RESULT | error | 调用有返回值却被丢弃 |
+| E-BLOCK-TAIL | error | 块尾表达式的值被丢弃：v1 所有块都是语句位（函数/闭包显式 `return`、`if` 只能作语句），块尾必须是 `()` 或 `!`（GL-04f，GAP-19 条件 2；块尾值规则） |
 | E-UNSUPPORTED | error | 语法接受但类型系统暂不支持 |
 | E-ASSERT-FAILED | error | 编译期断言失败：`const _: () = assert(cond)` 的条件求值为 false（GL-11a 主线 R7，第 2026-12-19 轮） |
 | E-TRAIT-METHOD-MISSING | error | impl 少了 trait 要求的方法（列出缺哪几个） |

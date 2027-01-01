@@ -197,6 +197,10 @@ pub mod codes {
     /// 其余 `E-PLATFORM-NO-*` / `ALLOC-NOT-INJECTED` / `SPEC-CONFLICT` / `DEP-DIRECTION` 仍为计划码，
     /// **未**进本表（各自发射点落地时再加；不登记未发射的码）。
     pub const PLATFORM_STD_UNAVAILABLE: &str = "E-PLATFORM-STD-UNAVAILABLE";
+
+    /// GL-04f（GAP-19 条件 2）：块尾表达式的值被丢弃——v1 所有块都是语句位（函数/闭包显式
+    /// `return`；`if` 只能作语句），块尾非 `()`/`!` 视为静默丢弃值 → 报错。
+    pub const BLOCK_TAIL: &str = "E-BLOCK-TAIL";
     pub const FORMAT_NEEDS_FORMAT: &str = "E-FORMAT-NEEDS-FORMAT";
     pub const FORMAT_MISUSE: &str = "E-FORMAT-MISUSE";
     /// `lanc doctor` 的检查码（L7p，14 章 §3.9.9）
@@ -362,5 +366,6 @@ pub mod codes {
         DOCTOR_PKG,
         DOCTOR_MANIFEST,
         PLATFORM_STD_UNAVAILABLE,
+        BLOCK_TAIL,
     ];
 }

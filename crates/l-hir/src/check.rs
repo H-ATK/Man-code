@@ -327,7 +327,24 @@ impl Checker<'_> {
             self.check_stmt(stmt);
         }
         if let Some(tail) = &mut block.tail {
-            let _ = self.infer(tail, None);
+            // GL-04f（GAP-19 条件 2）：块尾值规则——v1 所有块都是语句位（函数/闭包用显式 `return`；
+            // `if` 只能作语句、不是表达式），块尾表达式的值不会成为函数/分支返回值 → 必须为
+            // `()` 或 `!`；否则是静默丢弃值，报 `E-BLOCK-TAIL`（err on discard，不猜）。
+            let tail_ty = self.infer(tail, None);
+            if let Some(t) = tail_ty {
+                if !matches!(self.types.data(t), TyData::Unit | TyData::Never) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::BLOCK_TAIL,
+                            tail.span,
+                            "块尾表达式的值会被丢弃：块尾必须是 `()` 或 `!`（不写隐式返回值）",
+                        )
+                        .with_help(
+                            "函数/闭包请显式 `return ...`；只想丢弃值就写成语句（如 `let _ = expr`），或让块尾返回 `()`",
+                        ),
+                    );
+                }
+            }
         }
         self.guard_depth = saved_guard;
         self.locked_locals.truncate(saved_locked);
