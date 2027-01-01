@@ -1,63 +1,54 @@
 >
-> **▶ 用户 11:14–12:05（D499–D505）**：b29 已从 B38-R31 恢复（现 B38 38+/40）；D500 已落（两级 Gate-E/无模式文档页/GE-04 库 dogfood/定位条/GAP-21·22 前置+GAP-11 限时 waiver/D94 后置）。**D501/D503/D505**：路线 **语言→编辑器→四驱动库→嵌入式通用内核（K0–K3，非 Gate）→Pure（最后阶段、当前搁置）**；Man-App 暂搁置；BOMB 在 Pure 后。**许可终稿（D505，用户 12:05“你看着来”）**：**除 Pure 外全部 MITNC-1.0**（含三 UI/四驱动/内核/Man-App；可商用+公开源码；反 Anthropic/Claude；source-available 非 OSI）；**Pure 恢复时源码公开但禁止商用**（计划 PolyForm Noncommercial 1.0.0 + 反 Anthropic/Claude 附加条款；恢复前定稿；当前 LICENSE 不改；非 OSI）。**内核定稿**：Man 嵌入式通用内核（Man Embedded Kernel；计划仓库 `Man-embedded-kernel`，K0 才建仓）；K1 = QEMU riscv32 virt + STM32F407G-DISC1，K2 = ESP32-C6-DevKitC-1 + I2C/SPI；K1 后公开源码/示例/移植指南，二进制/Release 仍不发布；不写实现。无付费/不称 clean。
+> **▶ 用户 2027-01-01（D499–D508）**：b29 已从 B38-R31 续至 **B38 40/40**（现 B39）。**D500** 已落（Gate-E 两级验收、无模式文档页、GE-04 库 dogfood、定位条默认、GAP-21/22 前置、GAP-11 限时 waiver、D94 后置）。**D501/D503/D505**：语言→编辑器→四驱动库→嵌入式通用内核（K0–K3，非 Gate）→Pure（最后阶段、当前搁置）；Man-App 暂搁置；BOMB 在 Pure 后。**许可终稿（D505）**：**除 Pure 外全部 MITNC-1.0**（含三 UI/四驱动/内核/Man-App；可商用+公开源码；反 Anthropic/Claude；source-available 非 OSI）；**Pure 恢复时源码公开但禁止商用**（计划 PolyForm Noncommercial 1.0.0 + 反 Anthropic/Claude；恢复前定稿；当前 LICENSE 不改；非 OSI）。**内核定稿**：Man 嵌入式通用内核（Man Embedded Kernel；计划仓库 `Man-embedded-kernel`，K0 才建仓）；K1 = QEMU riscv32 virt + STM32F407G-DISC1，K2 = ESP32-C6-DevKitC-1 + I2C/SPI；K1 后公开源码/示例/移植指南，二进制/Release 仍不发布；不写实现。**D507**：编辑器、三 UI、四驱动 8 仓已公开；**Pure 系统、Man-App 保持私有**；Man-code 原本公开。**D508**：文档 token 瘦身，历史归档 `docs/l9.5/archive/token-slim-2027-01-01/`、备份 `Man大文件\token-slim-2027-01-01\`；不删证据。无付费/不称 clean。
 >
-> **🧭 用户 10:42–10:58（D495–D498）**：①语言清单全量（1.0=Gate-L+全部语言清单项）；顺序 **语言→编辑器→驱动库**；四驱动库 post-Gate-E；D503：Pure 最后阶段且暂搁置、Man-App 暂搁置；Gate-L NOT_PASSED 仍不可开实现。②编辑器**各路径页面独立重写**（非统一界面，仅真可复用组件复用）；模式外功能不存在（非隐藏/禁用）；**函数定位条每页必备**；首期 EMB/DRV/LIB+项目中心（ISO/APP 设计保留、首期不展示入口）。③全设计文档审阅完成：语言/UI 文档已修；编辑器 27 章+MU-REQ-23/24；残余与待裁决 U-1..U-8/A5/A6 见 19 D498。④UI/驱动仓只做文档级修订（HOLD 对实现仍有效）；无付费/不称 clean。
->
+> **🧭 用户 10:42–10:58（D495–D498）**：①语言清单全量（1.0=Gate-L+全部语言清单项）；顺序 **语言→编辑器→驱动库**（四驱动库 post-Gate-E；D503：Pure 最后且暂搁置）；Gate-L NOT_PASSED 仍不可开实现。②编辑器**各路径页面独立重写**（非统一界面，仅真可复用组件复用）；模式外功能不存在；**函数定位条每页必备**；首期 EMB/DRV/LIB+项目中心（ISO/APP 设计保留、首期不展示入口）。③全设计文档审阅完成（D498）；④UI/驱动仓只做文档级修订（HOLD 对实现仍有效）；无付费/不称 clean。
 >
 > **▶ 接管（B38 R40；D473）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B38 40/40；tests 2907；miscompile 981/981；探针 720/6480；不称 clean。**
 >
 
-# AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-28 精简版）
+# AGENTS.md — 开工须知（AI 规则唯一入口；2027-01-01 D508 精简版）
 
-> **当前：B13 40/40 自停（`5697b1ba`；非 B9）；B13 clean 0/40（全量门未跑；不称 clean）；B10 28/40、B11 6/40、B12 1/40 保留停；B9 40/40、clean 36/40 不变。** Lead D407：task-163 final `a42244a1` 验收（84/84）；**GL-07 CLOSED（F1；1/3）；GL-05/06 0/2；GL-04a/GL-04c 未完成；GL-04c M1 task-147 已批准（v2 `eefb0cbb`）；Gate-L NOT_PASSED；1.0 未完成；IR-83 OPEN；D398 待用户；不发布/P0 不 waiver/L2；无付费。** 详情：19、`docs/l9.5/b13-final-2026-12-27.md`。
+> 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。D505：除 Pure 外全部 MITNC；Pure 非商用计划见 §1。
 >
-> 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
->
-> **B13 终稿**：R1–R40；tests 1932→1963；miscompile 25→56；矩阵 129；borrow 179；R-12 11/11；CI R1–R33 success + R34/R36 + R35 att2 success（att1 failure 保留）；终稿全量门 PASS（`770cf09d`；GATE_EXIT=0/901s；contract-all 0 fail/1 warn；contract-bi 0/0/2；manual-qemu 8/8）仅终稿门证据；**B13 clean 仍 0/40**；B13 自停。
->
-> 历史/决策全文：`设计文档/19`、B9 台账、`docs/l9.5`、git。本文件只留规则/当前阶段。
+> 历史/决策全文：`设计文档/19`、`docs/l9.5/archive/token-slim-2027-01-01/`、`docs/l9.5`、git。本文件只留规则/当前阶段。
 
-## 0. 先读什么
-1. `HANDOFF.md`（当前状态/下一步/待用户决定）
-2. `status/manifest.json`（当前值；≤30KB）
-3. 本文件
-4. `规划清单/Man三环Gate清单.md`、`规划清单/Man语言-待修清单.md`
-5. `设计文档/19`（按 § 查，不整篇读）
-- 当前值只认 `manifest.json` + `HANDOFF.md`；21/`docs/l6`/`docs/l7`/`docs/l9.5` 是历史/证据，不从历史数字猜。
+## 0. 先读什么（省 token）
+1. 本文件 + `HANDOFF.md` + `status/manifest.json` + 当前任务直接相关文件。
+2. 查决策：`设计文档/19`（只 grep/按节，不整读）；查历史/测试：`21`、`KNOWN_PITFALLS`、`17`、`Gate` 只读摘要或 grep；归档默认不读。
+3. 当前值只认 `manifest.json` + `HANDOFF.md`；历史数字、21、归档不作当前状态。
+4. 体量：AGENTS≤14KB（目标≤10KB）、HANDOFF≤8KB、manifest≤30KB；长内容写 19/docs/l9.5/archive，不堆入口文件。
 
 ## 1. 当前口径
-- **1.0 = Gate-L + 其余全部设计清单项**（D103/D171）；缺一项不算 1.0；**不发布**；发布仅用户决定（D121–D125；无 Release/dev-latest；`release.yml` disabled）。
-- **顺序（D503/D505）**：Gate-L → Gate-E → 四驱动库 → **嵌入式通用内核（K0–K3；里程碑非 Gate）** → **Pure（最后阶段，当前搁置）**；**Man-App 暂搁置**；BOMB 在 Pure 后；Gate-L 未过不写实现；不新增 Gate/语法/第六模式/方言；BOMB Must 不删/不静默加。
-- **D495–D497 范围/顺序**：语言设计清单全量不缩减；顺序 **语言→编辑器→驱动库**（四驱动库 post-Gate-E；D503：Pure 最后阶段且暂搁置，Man-App 暂搁置）；UI 侧 Gate-E 先交付编辑器所需 `Man应用ui库` 子集（U0–U2 + P0 MU-REQ），纯应用 UI/U5、系统/嵌入式 UI 后置；**编辑器各路径页面独立重写（非统一界面，仅真可复用组件复用；不该出现功能必须不存在）；函数定位条每个编辑器必备**；Gate-L 未过不写实现。
+- **1.0 = Gate-L + 其余全部设计清单项**（D103/D171）；缺一项不算 1.0；**不发布**；发布仅用户决定（D121–D125）。
+- **顺序（D503/D505）**：Gate-L → Gate-E → 四驱动库 → **嵌入式通用内核（K0–K3 里程碑，非 Gate）** → **Pure（最后阶段，当前搁置）**；Man-App 暂搁置；BOMB 在 Pure 后；Gate-L 未过不写实现；不新增 Gate/语法/第六模式/方言；BOMB Must 不删/不静默加。
+- **D495–D497/D500**：语言设计清单全量不缩减；编辑器各路径页面独立重写、模式外功能不存在、函数定位条每页必备；Gate-E 两级验收（EMB/DRV/LIB 页面级；DM-EMB/DM-DRV 完整验收后置；GE-04 库 dogfood）；无模式文档页；GAP-21/22 入口硬条件、GAP-11 仅 E0–E1 限时 waiver、E2 前关闭；D94 后置；首期 EMB/DRV/LIB+项目中心（ISO/APP 不展示入口、设计保留）。
+- **D505 许可/内核**：**除 Pure 外全部 MITNC-1.0**（语言/编辑器/三 UI/四驱动/内核/Man-App/工具文档示例；可商用+公开源码；排除 Anthropic/Claude；source-available 非 OSI）。**Pure** 恢复时源码公开但禁止商用（计划 **PolyForm Noncommercial 1.0.0 + 反 Anthropic/Claude 附加条款**；恢复前定稿；当前 LICENSE 不改；非 OSI）；Man-App 暂搁置、MITNC。内核：Man 嵌入式通用内核（Man Embedded Kernel，工作名）；计划仓库 `Man-embedded-kernel`、本地 `Man嵌入式内核`（K0 才建仓，不早于四驱动库）；K1 = QEMU riscv32 virt + STM32F407G-DISC1；K2 = ESP32-C6-DevKitC-1 + I2C/SPI；K1 后公开源码/示例/移植指南；二进制/alpha/Release 仍不发布（1.0 全清单+全门+用户明确批准才可破例）；独立产品线、非 Pure 克隆。
+- **D507 仓库公开**：公开——Man-code、Man-code-editor、Man-ui-application、Man-ui-pure-system、Man-ui-embedded、Man-driver-core、Man-driver-common、Man-driver-iso、Man-driver-embedded；私有——**Man-pure-system**、**Man-App（未建仓）**；LICENSE 均未改。
+- **D508 token 瘦身**：历史归档到 `docs/l9.5/archive/token-slim-2027-01-01/`；备份 `C:\Users\20823\Desktop\Man大文件\token-slim-2027-01-01\`；不删证据、不降质量、不 P0 waiver。
 - **边界**：C+4 冻结/D178；C+5=A；C+3/C+2 不动；GAP-35 OPEN（D180 先卸载旧版再装新版）；D196/D108/D109/D112/D113/D185/D186/D193 照旧（详见 19）。
-- **红线**：P0 不 waiver；L2；独立复核/verify 不可省；不把 GAP 写成已实现；不宣称 Gate-L/1.0/clean 未证；安全>性能>简洁>易用；不删证据。
-- **当前门况**：Gate-L **NOT_PASSED**；Gate-E BLOCKED_BY_GATE_L；Gate-S（Pure，最后阶段、当前搁置）未开始；1.0 未完成；**GL-05/06/07=1/3（仅 GL-07 CLOSED F1）**；GAP-03 2/GAP-07/GAP-25/FP 2/FP-STRUCT 1/FN-DIFF 3 仍开；IR-83 **OPEN**；D398 待用户确认；外部人工审计待。
+- **红线**：P0 不 waiver；L2；独立复核/verify 不可省；不把 GAP 写成已实现；不宣称未证；安全>性能>简洁>易用；不删证据。
+- **当前门况**：Gate-L **NOT_PASSED**；Gate-E BLOCKED_BY_GATE_L；Gate-S（Pure 最后阶段、当前搁置）未开始；1.0 未完成；**GL-05/06/07=1/3（仅 GL-07 CLOSED F1）**；GL-04a/04c 未完成；GAP-03/07/25/FP 2/FP-STRUCT 1/FN-DIFF 3 仍开；IR-83 **OPEN**；D398 待用户；外部人工审计待。
 
 ## 2. 角色与写入规则
-- **Lead**：计划/评审/验收/文档/状态；**不写 Man 代码**；只写 Lead 文件（19/AGENTS/HANDOFF/manifest/Gate/BOMB/README/docs 索引）；不代签、不发布。
-- **主线 AI**：唯一 core writer（l-borrow 热区）；B9 R1–R40、B13 R1–R40 已收口；新 P0 候选先报 Lead（**IR-83 同族残留/FP 例外**：可直接写入 IR-83/台账并带入下一轮，不自行关闭 IR；新 IR/新 P0 族仍报 Lead）。**B13 自停；B14 已宣告、待主线 R1（用户 08:54 纠正后；需用户发“重开40轮/继续”启动外部主线；不再因 40/40 或批次结束停）。**
-- **docs-delivery**：GL-05/06/07 + 手册/交付；只写自己范围；每 5–10 轮/里程碑一批；教程 v0.3.2/HTML 254,082 冻结（未指令不改）。
-- **verify-release**：GL-09/10/11d + 安装/CI/Linux/真机；独立复现；只写自己 docs/scripts；不代签/不关闭。
-- **independent-review**：Gate-L/1.0 就绪度/证据 L2/L3 独立审计；只读；只写 `docs/l9.5/independent-review-*`；不实现/不代签/不关闭。
-- **repair**：只修；task-62/GAP-35 待窗口；不碰核心/WIP/候选树。
-- **锁**：共享文件/提交/全量门前抢 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock`；门中只读、不跑 cargo/check.cmd、不抢全量门；只清自己启动的进程，禁止全局按名杀。D407：过期锁（mtime 23:11、1B、无进程）Lead 核后已回收供 task-166。
-- **提交**：只 add 自己文件；禁止 `git add -A`/`git add .`；不 force/reset/clean；push 只推 main；不改 remote；失败停报。Gitee 镜像为用户授权例外（D291），GitHub origin 不变。
+- **Lead**：计划/评审/验收/文档/状态；**不写 Man 代码**；只写 Lead 文件（19/AGENTS/HANDOFF/manifest/Gate/BOMB/README/规划清单/archive）；不代签、不发布。
+- **主线 AI**：唯一 core writer（l-borrow 热区）；新 P0 候选先报 Lead（IR-83 同族残留/FP 例外：可写 IR-83/台账并带入下一轮，不自行关闭 IR）；连续制：不因 40 轮/批次结束停。
+- **docs-delivery / verify-release / independent-review / repair**：只写各自范围；不代签、不关 IR/Gate；独立复核/verify 不可省。
+- **锁**：共享文件/提交/全量门前抢 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock`；门中只读、不跑 cargo/check.cmd、不抢全量门；只清自己进程，禁止全局按名杀。
+- **提交**：只 add 自己文件；禁止 `git add -A`/`git add .`；不 force/reset/clean；只推 main；不改 remote；失败停报；docs-only 可 `[skip ci]`，code/fix 绝不 skip；每轮单次推送。
 - Agent 报告 **≤12 行**（commit/门/CI/计数/风险/更正/待办/路径），长内容只放文件。
 
-## 3. 门/流程 + 加速规则（D293）
+## 3. 门/流程 + 加速规则
 - **每轮保留**：全量门 `scripts\check.cmd`、CI、回填、回归/R-12/borrow、独立复核/verify、L2；**P0 不 waiver**。
-- **加速**：①门前定向预检（`real_bench` 含 `sort_heap --check`、`borrow_soundness`、l-borrow/l-mir/l-hir、clippy）；②门/CI 并行，均成功才算 clean；③复核/verify 批次化；④IR-83 同族授权；⑤并行（门/CI 期间 docs/verify/independent 只读/探针；不重复重建）。
-- **节奏**：D 每 2–3 轮/批次（≤10 行）；AGENTS/HANDOFF 每 5 轮/里程碑或重大事件；manifest 只当前字段（≤30KB）；docs 每 5–10 轮。
-- **D325–D355**：B9 40/40 收口；clean 36/40（R1–R32、R37–R40；P36a/P36c clean；P36b/P36 不 clean；FN-OPEN 0；IR-83 OPEN）；详见 19/台账。
-- **D363/D365 成本**：Man-code 长期公开（标准 runner 免费）；docs/state-only `[skip ci]`/合并；**code/fix 绝不 skip**；每轮单次推送；不恢复私有 CI 不限额；不把估计当发票；不代付。
-- **D367 预审批**：任何可能计费动作先报用户并获明确同意；默认公开仓+本地+无支付方式+$0 预算；**当前无欠款**；无同意不做。**当前无付费。**
-- **B13 加速/自停**：每轮单次推送；B13 R37–R40 收尾 docs-only；**B13 clean 0/40**（锁 busy、全量门未跑；不追溯）；终稿门仅作终稿证据。**D413/D414：B14 已宣告但待主线 R1（外部未自动接；需用户启动）；连续制：不再因 40 轮/批次结束停，Lead goal 不自行 complete。**
+- **加速（D293）**：门前定向预检；门/CI 并行；复核/verify 批次化；IR-83 同族授权；门/CI 期间 docs/verify/independent 只读/探针。
+- **节奏**：D 每 2–3 轮/批次（≤10 行）；AGENTS/HANDOFF 每 5 轮/里程碑或重大事件；manifest 只当前字段；docs 每 5–10 轮；大段历史进 archive/19，不堆入口。
+- **成本（D363/D365/D367）**：公开仓标准 runner 免费；当前 $0/无付费；任何可能计费动作先报用户并获明确同意；code/fix 不 skip；不把估计当发票。
+- **连续制/自停**：每轮单提交+push；不称 clean；不关 GL/Gate/IR-83；不新开 IR/P0；不预判。
 
-## 4. 四条要求（D73–D75/D90）
+## 4. 四条要求
 1. **性能=可预测**：无 GC/异常/RTTI/隐藏分配；与 C/Rust 同量级；真实负载证据。
 2. **安全=默认安全**：越界/溢出/未初始化/悬垂/数据竞争=编译错或有定义失败；性能出口显式 `unchecked`/`unsafe`+理由+审计。
 3. **简洁**：27 关键字；无分号/`->`/`pub`/宏(v1)/隐式转换；缺能力登记 GAP；L10 宏 1.0 交付但不塞核心。
-4. **易用**：`@`、表达式导向、模式糖、强诊断；RAII；糖编译期去糖、零成本、无隐藏分配；每 edition 新糖 ≤5。
+4. **易用**：`@`、表达式导向、模式糖、强诊断；RAII；糖零成本、无隐藏分配；每 edition 新糖 ≤5。
 
 ## 5. 工程/构建/发布
 - 规范 01–25；权威=真实行为+实测 > 规范 > 20/21；当前值只认 manifest+HANDOFF。
@@ -65,23 +56,23 @@
 - 开发期：不 tag/不发 Release/不 bump；产物仅本地/内部；不提交 target/dist/out/日志/临时/密钥；CI/源码/提交正常。
 - 测试：`scripts\check.cmd` 绿；H0 smoke；QEMU/孤儿清理；证据计数与 manifest.tests 对齐；H0–H3 按门。
 - 发布红线 D121–D125；`release.yml` 停用；正式发布仅全清单+全门+全测试/验收+用户同意。
-- **Gitee**：`CopperCoin/man-lang`（私有；仅 main；SHA-1；HEAD 33ee2db7 历史）；origin GitHub 不变；后续同步需转换；PAT 已撤销；用户授权例外（D291）。
-- **GL-01 glibc 边界（D398/D402/D403，待用户）**：**lanc 本体=musl static-pie，无 glibc 动态依赖**；**完整工具链最低 glibc ≥2.38**（libstdc++.so.6 2.38/2.36、libgcc_s 2.35）；**Rocky 9.9：lanc/安装/rpm/回滚可运行；完整工具链不支持；整体不通过**；**Rocky 10.3 当前 bundle 复测 PASS（task-168；strict air-gap 62/0/3；doctor 0/0；tar/rpm/D180 通过；--run ENV；deb 未测）**；Ubuntu 24.04/Fedora 43 通过；旧 F-04 33/0/1 保留；Debian 12 镜像占位；Ubuntu strict air-gap 未做；旧 lanc≥2.39 历史化；**D398 仍待用户；GL-01 未关；GL-10 未过**。
+- GL-01 glibc 边界（D398 待用户；GL-01/GL-10 未过）：lanc=musl static-pie；完整工具链最低 glibc≥2.38；Rocky 9.9 整体不通过；Rocky 10.3 当前 bundle 复测 PASS；Ubuntu 24.04/Fedora 43 通过；Debian 12 占位；详见 19/21 归档。
+- Gitee 镜像私有（CopperCoin/man-lang；PAT 已撤销、SSH only、仅 main）；origin GitHub 不变；详见 19。
 
-## 6. 仓库/平台边界（摘要）
+## 6. 仓库/平台边界
 - UI 三仓：应用+编辑器=`Man应用ui库`（Gate-E）；系统=`pure系统ui库`（Gate-S 后）；嵌入式=`embedded系统ui库`（post-Gate-E）；不混用/不复制。
 - 四驱动库：core/common/iso/embedded（post-Gate-E；BSP 不进库；不按驱动改语言）。
 - 编辑器：Gate-E；首期只做嵌入式/驱动/库三界面 + 项目中心（D326）；ISO/应用暂缓（设计保留、不删除、不标可选）；现在不写编辑器；E0 起全 Man；无 Android/JNI/NDK/`.so`/`cdylib`。
-- Pure：**最后阶段（Gate-S；当前搁置；D503/D505）**；恢复时**源码公开但禁止商用**（计划 PolyForm Noncommercial 1.0.0 + 反 Anthropic/Claude 附加条款；恢复前定稿；当前 LICENSE 不改；非 OSI）；PC/桌面；`.pck`/`.gm` 非库；安全/可追踪硬 NFR，不夸大绝对安全；白帽可选组件。
+- 嵌入式通用内核：K0–K3（非 Gate）；K0 才建仓；K1/K2 见 §1；当前不写实现、不新增 Gate。
+- Pure：最后阶段（Gate-S；当前搁置）；恢复时源码公开但禁止商用（计划 PolyForm NC+反 Claude；当前 LICENSE 不改；非 OSI）；PC/桌面；`.pck`/`.gm` 非库；安全/可追踪硬 NFR，不夸大绝对安全；白帽可选组件。
+- Man-App：暂搁置；许可 MITNC-1.0；待 Pure 恢复时/后按其定位恢复；与 Pure 结合遵守非商用。
 - 库/驱动/UI 发布：D98 `.manpkg`/D99 整包验证；当前无 `.manpkg`/验证器/registry。
-- **许可（D505 终稿）**：**除 Pure 外全部 MITNC-1.0**（语言/编辑器/三 UI/四驱动/嵌入式内核/工具文档示例/**Man-App**）：可商用+公开源码，排除 Anthropic/Claude；**source-available，非 OSI**。Pure 恢复时源码公开禁商用（计划 PolyForm NC 1.0.0 + 反 Anthropic/Claude；恢复前定稿；当前 LICENSE 不改；非 OSI）；Man-App 暂搁置、许可 MITNC-1.0。
-- **嵌入式内核（D505）**：Man 嵌入式通用内核（Man Embedded Kernel；计划仓库 `Man-embedded-kernel`、本地 `Man嵌入式内核`；K0 才建仓，不早于四驱动库）；K0–K3 里程碑；K1 = QEMU riscv32 virt + STM32F407G-DISC1，K2 = ESP32-C6-DevKitC-1 + I2C/SPI；K1 后公开源码（MITNC-1.0），二进制/Release 不发布；复用 common/embedded 驱动、PlatformSpec、C ABI、可选嵌入式 UI；非 Pure 克隆。
-- 兼容：D93 隔离/可选/非 TCB/可卸载；D94 AOT/胖包；不新增语法/设备特判。
-- **命名（D310）**：`ManTerm`/`manterm`、`ManShell`/`mansh`；`CLI` 仅通用术语；未实现/未冻结（Pure/Gate-S 后；Gate-L/Gate-E 未过，不写实现）。
+- 许可：非 Pure 全部 MITNC-1.0（可商用+公开源码、反 Anthropic/Claude、非 OSI）；Pure 恢复时源码公开禁商用（计划 PolyForm NC 1.0.0+反 Claude；非 OSI）；对外不称 OSI 开源。
+- 兼容：D93 隔离/可选/非 TCB/可卸载；D94 AOT/胖包；不新增语法/设备特判。命名（D310）：`ManTerm`/`manterm`、`ManShell`/`mansh`；CLI 仅通用术语；未实现/未冻结。
 
 ## 7. 文档/状态维护
-- 状态：`HANDOFF.md`、`status/manifest.json`、`19`、`规划清单/Man三环Gate清单.md`；B9 台账 `docs/l9.5/mainline-40-rounds-2026-12-26-b9.md`；B13 台账 `docs/l9.5/mainline-40-rounds-2026-12-27-b13.md`。
-- 历史：19/台账/`docs/l9.5`/git；瘦身副本 `Man大文件\token-slim-2026-12-27\`；**不得为省 token 删证据/降质量/P0 waiver**。
-- 体量：AGENTS ≤14KB、HANDOFF ≤8KB、manifest ≤30KB；长内容只写报告/19。
-- **当前归档**：B9 40/40 收口、clean 36/40；B13 40/40 自停、clean 0/40；B10 28/B11 6/B12 1 停；P36a clean/P36b 不 clean/P36c clean/P36 不 clean；IR-83 OPEN；**GL-04c M1 设计 v2 `eefb0cbb` 已批准（task-147 未开始；3 spikes 前置；M1 仅非竞争验收；不关闭/不新开 IR/P0/不称安全）**；D398 待用户；外部审计待。
-- 待用户决定：D398 glibc 边界（最低 glibc/是否做旧 glibc LLVM）；是否/何时开 B14（B13 已自停）；发布/编辑器提前/白帽启动/Pure 范围/任何 waiver/范围变更；无明确同意不发布/不 waiver/不改 1.0/BOMB。
+- 状态：`HANDOFF.md`、`status/manifest.json`、`19`、`规划清单/Man三环Gate清单.md`；B9/B13 等历史台账保留在 docs/l9.5。
+- 历史/证据：19、docs/l9.5、archive、git；**不删证据/不降质量/P0 waiver**。
+- 体量：AGENTS≤14KB、HANDOFF≤8KB、manifest≤30KB；长内容只写报告/19/archive；入口文件保持精简。
+- **省 token**：默认最小读集；17/19/21/KNOWN_PITFALLS/Gate/archive 不整读；历史归档 `docs/l9.5/archive/token-slim-2027-01-01/`；备份 `Man大文件\token-slim-2027-01-01\`。
+- 待用户决定：D398 glibc 边界；外部人工审计；白帽启动/Pure 范围/任何 waiver/范围变更；发布与二进制 alpha 需明确批准；Pure 非商用许可文本（恢复前定稿）。

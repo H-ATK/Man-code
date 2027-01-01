@@ -1,26 +1,36 @@
 {
-  "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
   "updated_at": "2027-01-01T12:10:49+08:00",
+  "stage": "D508 current（2027-01-01）：B38 40/40（cb40af99d）；b29-takeover 继续 B39 R1–R40；Gate-L NOT_PASSED；1.0 未完成；不发布/无付费/不称 clean；文档已 token 瘦身。",
   "tests": 2907,
   "commit": "B38-R40（GL-11j 批 964 Σ (n^5 mod 100)（n≤N） 4 O；miscompile 981/981；tests 2907；B38 40/40；见 git log）",
+  "miscompile_probes": 981,
+  "state": "▶ B38 40/40（R40 Σ (n^5 mod 100)（n≤N））；tests 2907；miscompile 981/981；探针 720/6480；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/40；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "evidence_counts": "B38-R40 aligned; totals 131/2911/6/2905/2907 (131 bins); snapshot docs/l9.5/evidence-counts.json",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
     "no_github_release": true,
     "release_yml": "disabled",
-    "internal_test_packages": "local only",
     "formal_release": "full design list + all gates/tests/acceptance + explicit user approval",
-    "other_github": "source/commits/CI normal",
-    "c4": "frozen/DEFERRED (7539ff37)",
-    "c5": "A (no C+5)",
-    "updated": "2026-12-27"
+    "internal_test_packages": "local only"
   },
   "gates": {
     "gate_l": "NOT_PASSED：GL-11 未完成（a–k）；GL-04a 部分、GL-04b–f 未做；GL-08 仅 G8-0/G8-3；GL-09 未过；GL-10 未过；GL-05/06/07、GL-01、COMMON-01 未完成；spec_gaps 31/3；详见 Gate 清单/19",
     "gate_e": "BLOCKED_BY_GATE_L；GE-01 入口需 GL-08",
-    "gate_s": "BLOCKED_BY_GATE_E；GS-M1..M4 未开始"
+    "gate_s": "Pure 最后阶段、当前搁置（D503/D505）；未开始；不阻塞当前主线"
   },
   "open_ir": "IR-83 [P0] OPEN（v56；不关闭/不新开 IR/P0 族；P0 4：IR-01/02/03/83）；详见 19/IR 报告",
+  "gate_l": {
+    "status": "NOT_PASSED",
+    "next": "P0 GAP-03/07/25 + GL-04c/04d + GL-11；GL-09/10/11d、GL-05/06/07、GL-01/CI/Linux、COMMON-01；详见 Gate 清单/19"
+  },
+  "gl05_06_07": {
+    "status": "1/3 CLOSED (GL-07 only); GL-05/06 open 0/2",
+    "gl05": "not closed: clean VM/real hardware/P0 GAP-03/07/25/GL-04/08/11",
+    "gl06": "not closed: D1-D4 wait GL-08; LSP/dual-end/perf not done",
+    "gl07": "CLOSED F1-limited D385"
+  },
+  "gl04c": "NOT closed; Lead D390 approved M1 design Q1-Q9; D392: M1 conditionally approved; v2 spec task-152 required; 3 spikes; M1 non-contention scope only (cannot verify mutual exclusion/HB); T must Shared R16 whitelist; guard no calls/alloc/nesting; SL-6 static mandatory; once_is_done/spin_try_lock -> M2; R7 docs; no closure/new IR/P0/safety claim; implementation task-147 blocked_by task-152; after B13 current sequence",
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
     "pinned_head": "7539ff37ec5d92394510af6412a2b72883ec8d0b038bd9e731165bb5af0e5866",
@@ -39,392 +49,6 @@
     "archive_count": 27,
     "status": "frozen"
   },
-  "b7": {
-    "rounds_done": 29,
-    "rounds_total": 40,
-    "state": "ARCHIVED 29/40（R30–R40 未跑）；P30/R24–R29 收口"
-  },
-  "b8": {
-    "rounds_done": 29,
-    "rounds_total": 40,
-    "state": "ARCHIVED 29/40（R30–R40 未跑）；P32 R22–R29 归档；D234"
-  },
-  "b9": {
-    "state": "B9 40/40 closed; clean 36/40 (R1-R32,R37-R40; P36a/P36c clean; P36b/P36 not clean)",
-    "final": "b9-r40-p36-final-2026-12-27.md"
-  },
-  "repo_mirror": {
-    "provider": "Gitee",
-    "repo": "CopperCoin/man-lang",
-    "display_name": "Man语言",
-    "private": true,
-    "url": "https://gitee.com/CopperCoin/man-lang",
-    "path_note": "中文 path 被 Gitee 422 拒绝；path=man-lang；显示名 Man语言",
-    "sync_commit": "33ee2db7f15bf21e3f127bd6e3d8ff0423e62bc1",
-    "local_snapshot": "7e682e8f8fc26164c171411f58efde7d824b0c5c81e7385ea08f1790b5041652",
-    "commits": 2765,
-    "branch": "main",
-    "mirror_dir": "C:\\Users\\20823\\Desktop\\Man大文件\\gitee-sha1-mirror",
-    "hash_note": "SHA-256→SHA-1 转换；commit hash 变；内容保留",
-    "tags_pushed": false,
-    "candidates_pushed": false,
-    "wip_pushed": false,
-    "origin_changed": false,
-    "ssh_key": "C:\\Users\\20823\\.ssh\\man_gitee_ed25519（标题 dsh）",
-    "pat": "revoked/deleted by user 2026-12-27; SSH only; token never stored",
-    "future_sync": "re-run SHA-256→SHA-1 conversion",
-    "auth": "SSH key man_gitee_ed25519 (title dsh)"
-  },
-  "token_slim": {
-    "date": "2026-12-27",
-    "targets": {
-      "AGENTS": "≤14KB",
-      "HANDOFF": "≤8KB",
-      "manifest": "≤30KB"
-    },
-    "backup": "C:\\Users\\20823\\Desktop\\Man大文件\\token-slim-2026-12-27\\",
-    "note": "history preserved in 19/ledger/git; no evidence deleted"
-  },
-  "archive": {
-    "path": "C:\\Users\\20823\\Desktop\\Man大文件\\token-slim-2026-12-27\\",
-    "files": [
-      "AGENTS.pre-slim.md",
-      "HANDOFF.pre-slim.md",
-      "manifest.pre-slim.json"
-    ],
-    "git": "pre-slim versions in git history"
-  },
-  "github_visibility": "历史（D302/D303）：H-ATK 11 非 fork 仓私有；dsh-usage+awesome-dsh-plugin 公开；Man-code 长期公开（D353）；GitHub/Gitee 见 19",
-  "naming": {
-    "decision": "D310",
-    "terminal": {
-      "product": "ManTerm",
-      "display": "Man 终端",
-      "command": "manterm",
-      "short_alias": "mterm",
-      "avoid": "cli"
-    },
-    "shell": {
-      "product": "ManShell",
-      "command": "mansh",
-      "avoid": [
-        "msh"
-      ]
-    },
-    "cli": "generic term Command-Line Interface / 命令行界面 only; not product/executable by default; user alias optional",
-    "consistent_with": {
-      "language": "Man",
-      "compiler": "lanc (old manc)",
-      "editor": "ManStudio",
-      "lsp": "man-lsp",
-      "pkg": "man-pm"
-    },
-    "status": "decided; NOT implemented/frozen/accepted; gates blocked (Gate-L/Gate-E/Gate-S); no new implementation line; no 1.0/BOMB change",
-    "verification": "ManTerm/manterm/ManShell/mansh/mterm had 0 prior hits at D310"
-  },
-  "p36_plan": "P36 波次（D320）：P36a=R31–R32；P36b=R33–R36；P36c=R37–R40（历史）",
-  "editor_scope": "D326: initial modes embedded/driver/library + project center; ISO/application deferred (design retained); no editor code now; Gate-L unchanged",
-  "editor_mode_pages": "D497: per-mode editor pages are independent and rewritten, NOT a unified UI; only genuinely reusable components shared; forbidden features must be ABSENT (not hidden/disabled); Function Locator Bar mandatory in every editor; first phase EMB/DRV/LIB + project center, ISO/APP deferred (D326)",
-  "function_locator_bar": {
-    "status": "D326/D328/D331/D334/D336/D338 final; D497: MANDATORY in EVERY editor page/mode (not optional); not implemented/frozen; details in 设计文档/19 + git (manifest trimmed for <=30KB limit)"
-  },
-  "p36b_review": "历史：P36b 复核记录见 docs/l9.5/independent-review-p36b-*",
-  "editor_file_associations": "D341+D343: .man/.mans associations, unified icon, toml optional; details in 19/git (manifest trimmed for <=30KB)",
-  "verify_r37": "R34/R35/R37 FN fixed (A26/A29/FN-2); FN-OPEN 0; details in 19",
-  "p36_final": "历史：P36 终稿 9b03b5a3 + verify d2f5814e（见 19/台账）",
-  "repo_visibility": {
-    "Man-code": "PUBLIC (permanent, D353; user decided not to revert to private); other repos unchanged (only dsh-usage + fork awesome-dsh-plugin public); Gitee unchanged",
-    "authorization": "user 2026-12-27 17:26: keep Man-code public; no revert",
-    "implication": "public standard runners free; code/CI logs visible; LICENSE MITNC-1.0/source-available; no release/tags"
-  },
-  "b10": {
-    "rounds_done": 28,
-    "rounds_total": 40,
-    "state": "B10 停 28/40（保留）"
-  },
-  "ci_status": "D321 账单阻塞（R32–R40 未 clean）→ D352 用户选 B 临时公开 → D353 保持 public；D354：R32/R36/R40 均 4/4 success；D355 clean 36/40（P36a/P36c clean、P36b/P36 不 clean）；B10-R1 run 52088269927 4/4 success；B10-R2 runs 52090083299/52090107261 排队/进行中",
-  "p36": "P36 已收口（见 B9 台账/19）",
-  "gate_l": {
-    "status": "NOT_PASSED",
-    "next": "D355 plan docs/l9.5/gate-l-other-key-blocks-fast-order-2026-12-27.md; user C; B10 R2+ priority P0 GAP-03/07/25 + GL-04c/04d + GL-11; parallel GL-09/10/11d evidence, GL-05/06/07, GL-01/CI/Linux, COMMON-01; tasks 113-116"
-  },
-  "gate_l_other": {
-    "plan": "docs/l9.5/gate-l-other-key-blocks-fast-order-2026-12-27.md",
-    "p0": "GAP-03/07/25 OPEN",
-    "gl04": "GL-04c partial; GL-04a/b/d/e/f/GL-08 incomplete",
-    "gl11": "GL-11a-k incomplete",
-    "next": "details in 19/git"
-  },
-  "pending_user": "human external auditor arrangement; clean-VM Windows UAC/window; physical UEFI hardware (optional); GL-10 release/rollback policy separate; COMMON-01 external users; clean VM Linux may need UAC/window",
-  "gl07": "CLOSED (Lead D385; task-142 02e10a7c record landed) F1-limited: BI generation (03 §5->18 §7 BI-INDEX+JSON) + attrs/CLI/diagnostics/keywords read-only + CI; evidence R-03/R-04/A57 verified; fresh 0/0/5; BI 0/0/2; VerifyDrift 0; post-R-04 CI 52104731344 4/4; residual external audit pending/9 planned/83 source-only/BI only/VerifyDrift not CI/A57 bounded/IR-83 OPEN; GL-05/06 remain 0/2 (1/3); Gate-L NOT_PASSED; 1.0 not complete",
-  "billing_incident": "2026-12-27 用户报 $300+；Man-code 12 月 2,500 runs（抽样 800：678 success/均 13.6m；4 jobs）；他仓 0；token 无 billing；疑私仓期高频 docs/state 触发全量 CI 超额；Lead 责任；详见 docs/l9.5/github-actions-usage-incident-2026-12-27.md；金额以用户 Billing 为准",
-  "ci_governance": "pending user: cancel queued docs/state-only CI; paths-ignore for status/AGENTS/HANDOFF/19/docs/l9.5; batch commits; monitor minutes/queue; no private CI without limit; public free",
-  "cost_governance": "D365: docs/state-only commits use [skip ci] or batch; code/fix commits always full CI; B10 single push per round; public repo standard runners free; cancel queued docs CI/paths-ignore still pending user; historical billing user/Support",
-  "cost_approval_rule": "D367: any potentially billable action requires advance notice + explicit approval (private/paid runners, cloud, paid services, purchases, payment methods); default free path: Man-code public standard runners + local + no payment method + $0 budgets; docs/state-only [skip ci]; code/fix never skip; current: no paid/no debt",
-  "gl05_06_07": {
-    "status": "1/3 CLOSED (GL-07 only); GL-05/06 open 0/2",
-    "gl05": "not closed: clean VM/real hardware/P0 GAP-03/07/25/GL-04/08/11",
-    "gl06": "not closed: D1-D4 wait GL-08; LSP/dual-end/perf not done",
-    "gl07": "CLOSED F1-limited D385"
-  },
-  "b11": {
-    "rounds_done": 6,
-    "rounds_total": 40,
-    "state": "B11 停 6/40（保留）"
-  },
-  "b12": {
-    "rounds_done": 1,
-    "rounds_total": 40,
-    "state": "B12 停 1/40（保留）"
-  },
-  "b13": {
-    "state": "B13 40/40 自停（5697b1ba；clean 0/40；终稿门仅终稿证据）",
-    "final": "b13-final-2026-12-27.md",
-    "counts": {
-      "tests": 1963,
-      "miscompile": 56,
-      "matrix": 129
-    }
-  },
-  "overnight": {
-    "user": "2027-01-01 08:4x: 取消定时检查；无法自动下一轮才派新 AI",
-    "schedule_id": "deleted",
-    "state": "CANCELLED_BY_USER",
-    "note": "no more checks; b29 continues auto-continue"
-  },
-  "gl04c": "NOT closed; Lead D390 approved M1 design Q1-Q9; D392: M1 conditionally approved; v2 spec task-152 required; 3 spikes; M1 non-contention scope only (cannot verify mutual exclusion/HB); T must Shared R16 whitelist; guard no calls/alloc/nesting; SL-6 static mandatory; once_is_done/spin_try_lock -> M2; R7 docs; no closure/new IR/P0/safety claim; implementation task-147 blocked_by task-152; after B13 current sequence",
-  "gl04c_design_review": "D392: M1 conditional; v2 task-152; spikes 3; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6; once_is_done/spin_try_lock M2; R7 docs; no closure",
-  "gl04c_spec_v2": "D393 task-152 eefb0cbb accepted; M1 spec v2; 3 spikes prerequisite; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6 mandatory; once_is_done/spin_try_lock M2; R7 docs complete; task-147 ready but after B13 current sequence; GL-04c not closed",
-  "efi_feasibility": "app-level UEFI boot already exists (tier2_uefi_boots_in_ovmf/tier2_uefi_pe_link); missing kernel loader stub; thin EFI loader S0-S3 candidate; risks 0x200000/identity map/ExitBootServices; not implemented; task-122 pending; physical UEFI ENV/user; no Gate/UEFI completion claim",
-  "evidence_counts": "B38-R40 aligned; totals 131/2911/6/2905/2907 (131 bins); snapshot docs/l9.5/evidence-counts.json",
-  "gl01_glibc": "D412: Rocky 10.3 current bundle clean VM strict air-gap 62/0/3 PASS (task-168 092760f3; full toolchain pass; doctor 0/0; LLVM found; tar/rpm/D180/rollback; --run ENV crt/gcc; deb untested). Ubuntu 24.04 pass, Fedora 43 pass, Rocky 10.3 pass; Rocky 9.9 overall fail 52/10/3 (glibc 2.34 lacks GLIBC_2.38; lanc/install/rpm/rollback run). lanc=musl static-pie no glibc; full toolchain min glibc >=2.38. Old F-04 33/0/1 kept; current Rocky10 evidence=task-168. D398 minimum-glibc boundary still pending user; not close GL-01/GL-10/Gate-L; no clean; no release",
-  "goal": "goal-af1efcc3-b290-45b9-9a58-764f8f148ad8 paused/disarmed rev2 (user: do not watch every round; wait until B17 ends then dispatch new AI); handoff brief ready",
-  "b14": {
-    "rounds_done": 40,
-    "rounds_total": 40,
-    "state": "B14 40/40 收口",
-    "report": "docs/l9.5/b14-final-2026-12-29.md"
-  },
-  "resumed": "2026-12-28T11:54 user: mainline runs mainline; Lead parallel tasks 170/171/172; no paid",
-  "m1_readiness": "S1-S3 conditional pass -> task-147 M1 implementation may start (not proof/acceptance/safety); S1 HIR FnRef; S2 builtin generic/const init/Sync/zero-init+state gate; S3 acq_rel cmpxchg/acquire load/release store/lock cmpxchg retained; payload must atomic acquire/volatile in impl; x86_64 single-core only; SpinLock/Once not implemented; M1 non-contention only; M1 exit unmet; GL-04c not closed",
-  "miscompile_probes": 981,
-  "b15": {
-    "rounds_done": 40,
-    "rounds_committed": 40,
-    "current_round": 40,
-    "report": "docs/l9.5/b15-final-2026-12-29.md"
-  },
-  "b16": {
-    "rounds_done": 6,
-    "rounds_committed": 6,
-    "current_round": 6,
-    "state": "B16 6/40 暂停保留"
-  },
-  "b17": {
-    "rounds_done": 40,
-    "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R"
-  },
-  "state": "▶ B38 40/40（R40 Σ (n^5 mod 100)（n≤N））；tests 2907；miscompile 981/981；探针 720/6480；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/40；IR-83 OPEN；GL-04c 未关闭；不称 clean",
-  "schedule": {
-    "active": false,
-    "note": "schedule-af161231 deleted 2027-01-01 08:4x per user: no periodic checks; dispatch new AI only when current writer cannot auto-continue; schedule_list 0"
-  },
-  "p462": "P-462 FIXED (limited; verify task-175 2bebf2a0 + independent task-176 8093565b agree; pre-fix R34 7/7 clang invalid IR; post-fix V1-V7 4-O 28/28; l-mir 54 passed; miscompile 144; no full workspace/gate/CI 4/4; no IR-83/P-462 closure; no waiver)",
-  "b18": {
-    "state": "CLOSED 40/40 at 4e70c0ec; accepted D440; tests 2109; miscompile 183/18",
-    "rounds_done": 40,
-    "rounds_total": 40,
-    "owner": "b18-mainline"
-  },
-  "b19": {
-    "state": "CLOSED 40/40 at 910f778f; CI FINAL 39 success (R1-R39; R7/R37 att2; R4",
-    "rounds_done": 40,
-    "rounds_total": 40,
-    "owner": "b19-mainline"
-  },
-  "d440": "B18 40/40 final 4e70c0ec accepted (tests 2109; miscompile 183/183; probes 39 dirs/351; matrix r237; CI 26 success/9 in_progress; clean 0/40; no new P0/IR; P-462 FIXED limited); B18 stopped; Lead decides dispatch B19 fresh AI (batch 167+); no paid; no release",
-  "d441": "B19 dispatched to fresh DSH subagent b19-mainline at 03:20 (GL-11j/GAP-25 batch 167+; B19 0/40; 40/40 then stop/report Lead); B18 stopped; no dual writer; task-178 verify + task-179 independent dispatched; no paid; no release; D398 pending",
-  "d442": "task-179 db05aeb2 accepted (B18 final independent; 0 overclaim; 45/45 repro; CI 28 success/7 in_progress/4 failure; R27 att2 success; R33-R39 in_progress; clean 0/40; 4 retained Format failures prevent CI 4/4; B19 0/40 start; no dual; no paid; no release)",
-  "d443": "task-178 2b6a262d accepted (B18 probes 351/351; CI 30 success/5 in_progress at 03:23; R27 att2 success; R32-R34 success; R35-R39 in_progress; counts OK; clean 0/40 untraced); B19 0/40 running; no dual; no paid; no release",
-  "b20": {
-    "state": "CLOSED 40/40 at c933bed3; D452 accepted; independent task-185 conditio",
-    "rounds_done": 40,
-    "rounds_total": 40,
-    "owner": "b20-mainline"
-  },
-  "d446": "B19 40/40 final 910f778f accepted (tests 2148; miscompile 222/222; probes 39 dirs/351; matrix r276; CI 29 success/8 in_progress/2 queued; clean 0/40; no new P0/IR); B19 stopped; Lead decides dispatch B20 fresh AI (batch 206+); no paid; no release",
-  "d447": "B20 dispatched to fresh DSH subagent b20-mainline at 05:32 (GL-11j/GAP-25 batch 206+; B20 0/40; 40/40 then stop/report Lead); B19 stopped; no dual writer; task-181 verify + task-182 independent dispatched; no paid; no release; D398 pending",
-  "d448": "task-182 1670955f accepted (B19 final independent; 0 overclaim; 54/54 repro; CI 33 success/6 in_progress/0 failure; R30-R33 success; R34-R39 in_progress; R7 att1 retained/att2 success; clean 0/40); B20 0/40 start (lanc running); task-181 verify pending; no paid; no release",
-  "d449": "task-181 a99bcc14+d4535dbc accepted (B19 probes 351/351; CI 34 success/5 in_progress; R30-R34 success; R35-R39 in_progress; R7 att1 retained/att2 success; clean 0/40 untraced); B20 1/40 (tests 2149; miscompile 223/223; probes 79 dirs/711); no paid; no release",
-  "b21": {
-    "state": "CLOSED 40/40 (R1-R40, batches 245-284); final docs/l9.5/b21-final-2026",
-    "rounds_done": 40,
-    "rounds_total": 40,
-    "owner": "mainline(external;D459/D460)"
-  },
-  "tasks": {
-    "b20_verify": "task-184 COMPLETED/accepted: b31eda17 (8-round evidence recompute; B20 ledger conditional/reconstructed; R37 att2 in_progress; B20 CI 35 success/4 pending; no clean; no closure)"
-  },
-  "ledger_risk": "B20 ledger reconstructed from git at R40 (conditional/unverified); correction appended to B20 ledger/final; counts unaffected",
-  "pause": {
-    "state": "RESUMED_BY_USER_0950",
-    "since": "2027-01-01T09:50:00+08:00",
-    "note": "用户 09:50“继续。npm已批”→恢复推主线：B38-R11 起"
-  },
-  "lean_mode": {
-    "enabled": false,
-    "since": "2026-12-29T12:00:00+08:00",
-    "rules": "5 rounds/batch; batch commit/push; ledger 5 rows; P/21/17/三环 at R20/R30/R40; no per-round CI poll; no full gate (lock old); batch report <=4 lines"
-  },
-  "handback": "D459/D460: b21 finished R15 then stopped; external mainline resumed sole core writer; details in 19",
-  "b21_final": "docs/l9.5/b21-final-2026-12-29.md",
-  "b22": {
-    "state": "DONE 40/40; final b22-final-2026-12-29.md; tests 2267; miscompile 341/",
-    "rounds_done": 40,
-    "rounds_total": 40,
-    "owner": "mainline(external;D459/D460)"
-  },
-  "ledger_b22": "docs/l9.5/mainline-40-rounds-2026-12-29-b22.md",
-  "b23": {
-    "state": "CLOSED 40/40; final b23-final-2026-12-29.md; clean 0/40",
-    "rounds_done": 40,
-    "rounds_total": 40,
-    "owner": "mainline(external;D459/D460)"
-  },
-  "ledger_b23": "docs/l9.5/mainline-40-rounds-2026-12-29-b23.md",
-  "b24": {
-    "state": "CLOSED 40/40; final b24-final-2026-12-30.md; clean 0/40",
-    "rounds_done": 40,
-    "rounds_total": 40,
-    "owner": "mainline(external;D459/D460)"
-  },
-  "ledger_b24": "docs/l9.5/mainline-40-rounds-2026-12-29-b24.md",
-  "b25": {
-    "state": "CLOSED 40/40 at b7673852 (05:45); final b25-final-2026-12-30.md; tests",
-    "rounds_done": 40,
-    "rounds_total": 40,
-    "owner": "b25-takeover"
-  },
-  "env_cleanup": "D463/D472: old orphan a.out cleaned by exact PID; 0 old a.out/lanc remains; see orphan_check",
-  "b26": {
-    "state": "CLOSED 40/40 at 4f5e452c; final b26-final-2026-12-30.md; R40 195733b1;",
-    "rounds_done": 40,
-    "rounds_total": 40,
-    "owner": "b25-takeover"
-  },
-  "ledger_b26": "docs/l9.5/mainline-40-rounds-2026-12-30-b26.md",
-  "takeover": {
-    "progress": "B38 40/40 at 2026-12-31"
-  },
-  "b27": {
-    "state": "CLOSED 40/40; R1-R10 b25-takeover (D462); R11-R40 external mainline (D",
-    "rounds_done": 40,
-    "rounds_total": 40,
-    "owner": "b25-takeover (R1-R10) + external mainline (R11-R40)",
-    "final": "docs/l9.5/b27-final-2026-12-30.md"
-  },
-  "d465": "B26 40/40 final 4f5e452c accepted (tests 2427; miscompile 501/501; probes 240/2160; matrix r555; R10-R40 4/4; clean 0/40); B27 R1 started; auto-continue; no paid; no release",
-  "d466": "08:21: b25-takeover inactive, B27 0/40 (R1 claimed only); Lead resumed; no paid; no clean",
-  "d467": "User 08:22: schedule checks off (schedule deleted; 0); B27 continues; no auto checks; no paid; no clean",
-  "ledger_b27": "docs/l9.5/mainline-40-rounds-2026-12-30-b27.md",
-  "d468": "User 09:12: pause all AIs after current round; b25-takeover stops after B27-R10; no auto resume; see 19 D468",
-  "d469": "Pause confirmed: B27 10/40; HEAD 0dd74e4a; R10 checkpoint 511/0 1696.55s; B27 CI 2 success/7 in_progress/1 failure R3 retained; clean 0/10; see 19 D469",
-  "d470": "User 12:12: mainline takes back push (sole core writer); b25-takeover paused, not to push; resume B27 R11 (batch 495) -> B27 40/40 -> B28 40 auto-next; Lead no background AI/schedule; no paid; no clean",
-  "b28": {
-    "state": "CLOSED 40/40; external mainline (D470); tests 2507; miscompile 581/581",
-    "rounds_done": 40,
-    "rounds_total": 40,
-    "owner": "external mainline (D470)",
-    "final": "docs/l9.5/b28-final-2026-12-30.md"
-  },
-  "ledger_b28": "docs/l9.5/mainline-40-rounds-2026-12-30-b28.md",
-  "d471": "User 22:10 sleep: 00:00-15:30 every 30min check mainline; when done dispatch fresh AI 40 rounds auto-next; schedule-978e989a created (32 checks); current mainline B28 40/40 auto B29 active; b25-takeover stays paused; no checks before 00:00; no paid; no clean",
-  "orphan_check": {
-    "at": "2026-12-30T22:19:00+08:00",
-    "historical": "D463: 9 orphan a.out killed + 12,179 stale lanc-* dirs cleaned at 05:25",
-    "new": "PID 19684 a.out from B27-R30 r30_dbg.py started 13:49; parent 6764 dead; killed by exact PID/path; dir lanc-6764 removed",
-    "remaining_old_procs": 0,
-    "old_temp_dirs": 16,
-    "note": "current a.out/lanc are active B28-R40 checkpoint children; mainline should kill process tree on debug timeout"
-  },
-  "d472": "User 22:18 asked about old orphan test programs: 05:25 cleanup (9 a.out/12179 dirs) done; new scan found 1 new orphan PID 19684 a.out from R30 debug (13:49; parent dead), killed exactly; 0 old a.out/lanc remains; 16 old temp dirs left; current a.out/lanc are active checkpoint children; no paid; no clean",
-  "takeover_b29": {
-    "at": "2026-12-31T00:00:00+08:00",
-    "reason": "external mainline silent after B28 final 0f0e1d30 22:32; ~1.5h no commit/procs/B29; running=0; B28 40/40 done",
-    "owner": "b29-takeover",
-    "scope": "B29 R1-40 (batch 565) -> B30 R1-40 -> auto-next",
-    "rules": "sole core writer; old mainline must not write; b25-takeover stays paused; no WIP reset/clean; no paid; no clean; 29 old WIP untouched"
-  },
-  "b29": {
-    "state": "CLOSED 40/40; R40 dd34a056; final b29-final-2026-12-31.md; tests 2547; miscompile 621/621; probes 360/3240; matrix r675; ck 591/601/611/621; CI 32 success/7 in_progress/1 failure R31 retained; clean 0/40; D474",
-    "rounds_done": 40,
-    "rounds_total": 40,
-    "owner": "b29-takeover"
-  },
-  "ledger_b29": "docs/l9.5/mainline-40-rounds-2026-12-31-b29.md",
-  "b30": {
-    "state": "CLOSED 40/40; R40 3c1425b7; final b30-final-2026-12-31.md; tests 2587; miscompile 661/661; probes 400/3600; matrix r715; ck 631/641/651/661; CI 29 success/10 in_progress/1 failure R26 retained; clean 0/40; D475",
-    "rounds_done": 40,
-    "rounds_total": 40,
-    "owner": "b29-takeover"
-  },
-  "ledger_b30": "docs/l9.5/mainline-40-rounds-2026-12-31-b30.md",
-  "b31": {
-    "state": "CLOSED 40/40; R40 47a995d9d; final b31-final-2026-12-31.md; tests 2627; miscompile 701/701; probes 440/3960; matrix r755; ck 671/681/691/701; CI 28 success/10 in_progress/2 failure (R12 windows, R18 linux); clean 0/40; D480",
-    "rounds_done": 40,
-    "rounds_total": 40,
-    "owner": "b29-takeover"
-  },
-  "ledger_b31": "docs/l9.5/mainline-40-rounds-2026-12-31-b31.md",
-  "d476": "User: pause background AI after current round; b29-takeover told to finish current B31 round then stop; no next round/B32; schedule-978e989a deleted (0); no auto checks/dispatch; wait user resume; no paid; no clean",
-  "paused": false,
-  "b32": {
-    "state": "CLOSED 40/40; R40 1d1972900; final b32-final-2026-12-31.md; tests 2667; miscompile 741/741; probes 480/4320; matrix r795; ck 711/721/731/741; CI 26 success/14 in_progress/0 failure; clean 0/40; D484",
-    "rounds_done": 40,
-    "rounds_total": 40,
-    "owner": "b29-takeover"
-  },
-  "ledger_b32": "docs/l9.5/mainline-40-rounds-2026-12-31-b32.md",
-  "b33": {
-    "state": "CLOSED 40/40; R40 0fa70f1fc; final b33-final-2026-12-31.md; tests 2707; miscompile 781/781; probes 520/4680; matrix r835; ck 751/761/771/781 (corrected from miswrite 741/751/761/771); CI 20 success/16 in_progress/2 queued/2 failure R3/R16; clean 0/40; D486",
-    "rounds_done": 40,
-    "rounds_total": 40,
-    "owner": "b29-takeover"
-  },
-  "ledger_b33": "docs/l9.5/mainline-40-rounds-2026-12-31-b33.md",
-  "b34": {
-    "state": "CLOSED 40/40; R40 a7f83b149; final b34-final-2026-12-31.md; tests 2747; miscompile 821/821; probes 560/5040; matrix r875; ck 791/801/811/821; CI 19 success/15 in_progress/5 queued/1 failure R1 windows; clean 0/40; D487",
-    "rounds_done": 40,
-    "rounds_total": 40,
-    "owner": "b29-takeover"
-  },
-  "ledger_b34": "docs/l9.5/mainline-40-rounds-2026-12-31-b34.md",
-  "b35": {
-    "state": "CLOSED 40/40 at b70976735; R40 33d2e2575; final b35-final-2026-12-31.md; tests 2787; miscompile 861/861; probes 600/5400; matrix r915; R10-R40 831/841/851/861 all 0 fail; CI 11 success/16 in_progress/13 queued/0 failure; clean 0/40; accepted D488",
-    "rounds_done": 40,
-    "rounds_total": 40,
-    "owner": "b29-takeover"
-  },
-  "ledger_b35": "docs/l9.5/mainline-40-rounds-2026-12-31-b35.md",
-  "b36": {
-    "state": "CLOSED 40/40 at 179693c32; R40 f2e64de6d; final b36-final-2026-12-31.md; tests 2827; miscompile 901/901; probes 640/5760; matrix r955; R10-R40 871/881/891/901 all 0 fail; CI 5 success/15 in_progress/20 queued/0 failure; clean 0/40; accepted D489",
-    "rounds_done": 40,
-    "rounds_total": 40,
-    "owner": "b29-takeover"
-  },
-  "ledger_b36": "docs/l9.5/mainline-40-rounds-2026-12-31-b36.md",
-  "b37": {
-    "state": "CLOSED 40/40 at bb919373a; R40 9e636b5fd; final b37-final-2026-12-31.md; tests 2867; miscompile 941/941; probes 680/6120; matrix r995; R10-R40 911/921/931/941 all 0 fail; CI 0 success/13 in_progress/27 queued/0 run-failure but R8 linux-full job failure; clean 0/40; accepted D491",
-    "rounds_done": 40,
-    "rounds_total": 40,
-    "owner": "b29-takeover"
-  },
-  "ledger_b37": "docs/l9.5/mainline-40-rounds-2026-12-31-b37.md",
-  "relay_policy": {
-    "state": "ONLY_WHEN_CANNOT_AUTO_CONTINUE",
-    "user": "D490: 不用检查；无法自动下一轮再派新AI接力",
-    "lead": "no checks; no schedule; if b29 cannot auto-continue/stops -> verify then dispatch fresh DSH subagent"
-  },
   "b38": {
     "state": "ACTIVE 40/40 by b29-takeover; R40 b964 sum of n^5 modulo 100; tests 2907; miscompile 981/981; probes 720 dirs/6480; matrix r1035",
     "rounds_done": 40,
@@ -432,18 +56,46 @@
     "owner": "b29-takeover"
   },
   "ledger_b38": "docs/l9.5/mainline-40-rounds-2026-12-31-b38.md",
-  "ui_driver_scope": {
-    "decision": "D495 (user 10:42); amended by D496 (user 10:48): scope narrowing applies ONLY to UI/driver plans; language plan unaffected",
-    "language": "Unchanged and must be completed in full: 1.0 = Gate-L + all language design checklist items (D103/D171); D495/D496 does NOT narrow/remove/defer any language item; Gate-L/GL/GAP/COMMON-01 unchanged",
-    "gate": "Gate-L NOT_PASSED; Gate-E BLOCKED_BY_GATE_L; no UI/driver implementation now",
-    "gate_e_first": "only editor-needed Man-ui-application subset: U0-U2 + P0 MU-REQ (editor-ui-requirements.md); U3/U4 system UI deferred to post-Gate-S; U5 deferred",
-    "drivers": "all four driver libraries (core/common/iso/embedded) deferred post-Gate-E; core/common may run parallel with B0; B0 is Pure S0/M1; embedded after target/BSP",
-    "driver_first_batch": "per 10:42 wording and D496 drivers remain post-Gate-E; if user wants drivers in first batch, confirm explicitly",
-    "allowed_now": "docs/contracts/plans only; no implementation workspace/code/packages",
-    "hold_repos": "Man应用ui库/pure系统ui库/embedded系统ui库/驱动核心库/通用驱动库/iso驱动库/embedded驱动库 untouched (HOLD)",
-    "exception": "not authorized; requires explicit user override recorded as new D"
+  "takeover": {
+    "progress": "B38 40/40 at 2026-12-31"
   },
-  "design_docs_audit": "D505 license/kernel/Man-App decisions synced all 10 repos (19 D506); Pure LICENSE unchanged",
+  "schedule": {
+    "active": false,
+    "note": "schedule 0; dispatch new AI only if writer cannot auto-continue (D490)"
+  },
+  "takeover_b29": {
+    "owner": "b29-takeover",
+    "scope": "B29→B40 auto-next; sole core writer; no paid; no clean; no WIP reset"
+  },
+  "pending_user": "D398 glibc 边界；外部人工审计；COMMON-01 外部用户；Pure 非商用许可正式文本（Pure 恢复前）；二进制/alpha 发布需用户明确批准；D501 生态细化",
+  "repo_visibility": {
+    "public": [
+      "Man-code",
+      "Man-code-editor",
+      "Man-ui-application",
+      "Man-ui-pure-system",
+      "Man-ui-embedded",
+      "Man-driver-core",
+      "Man-driver-common",
+      "Man-driver-iso",
+      "Man-driver-embedded"
+    ],
+    "private": [
+      "Man-pure-system",
+      "Man-App（未建仓）"
+    ],
+    "note": "D507 用户 2027-01-01：编辑器/三 UI/四驱动公开；Pure 系统与 Man-App 保持私有；Man-code 原本公开；LICENSE 均未改（MITNC-1.0）",
+    "authorization": "user 2027-01-01 D507"
+  },
+  "d505": {
+    "decision": "User 12:05 \"你看着来; all except Pure MITNC\"",
+    "license": "All except Pure = MITNC-1.0 (commercial + source; anti-Anthropic/Claude; source-available, not OSI), incl Man-App, kernel, 3 UI, 4 driver libs. Pure when revived: source-open but non-commercial; plan PolyForm Noncommercial 1.0.0 + anti-Anthropic/Claude; text finalized before revival; current LICENSE unchanged; not OSI.",
+    "man_app": "shelved; license MITNC-1.0; resumes with/after Pure; combined use subject to Pure non-commercial terms",
+    "kernel": "Man Embedded Kernel; repo Man-embedded-kernel (created at K0, not before 4 driver libs); K0-K3 milestones (not Gates); K1 = QEMU riscv32 virt + STM32F407G-DISC1 (Cortex-M4F); K2 = ESP32-C6-DevKitC-1 (RV32IMAC) + I2C/SPI; Xtensa Tier3 deferred; K1 then source public (MITNC-1.0); binary/Release still not released; independent embedded product line, 1.0/BOMB embedded, reuses common/embedded driver libs, PlatformSpec, C ABI, optional embedded UI; not a Pure clone; no implementation now",
+    "order": "language -> editor -> 4 driver libs -> embedded kernel (K0-K3) -> Pure (last, shelved); Man-App shelved; BOMB after Pure; no new Gate"
+  },
+  "d507": "User 2027-01-01: make editor + 3 UI + 4 driver repos public (8); Pure system + Man-App remain private; Man-code already public; via GitHub API; verified.",
+  "d508": "User 2027-01-01: token slimming across docs; archives under docs/l9.5/archive/token-slim-2027-01-01/ + external backup; evidence preserved; see 19 D508/token report.",
   "embedded_kernel": {
     "status": "D505 finalized; not started; no repo/code now",
     "name": "Man Embedded Kernel; repo Man-embedded-kernel (K0)",
@@ -451,12 +103,13 @@
     "source": "public after K1 (MITNC-1.0); no binary/release",
     "license": "MITNC-1.0; not OSI"
   },
-  "d503": "User 11:53: non-Pure commercial+source; Pure last stage, shelved, when revived source-open but non-commercial; Man-App shelved. Route: language->editor->4 driver libs->embedded kernel->Pure; BOMB after Pure; no new Gate; no implementation.",
-  "d505": {
-    "decision": "User 12:05 \"你看着来; all except Pure MITNC\"",
-    "license": "All except Pure = MITNC-1.0 (commercial + source; anti-Anthropic/Claude; source-available, not OSI), incl Man-App, kernel, 3 UI, 4 driver libs. Pure when revived: source-open but non-commercial; plan PolyForm Noncommercial 1.0.0 + anti-Anthropic/Claude; text finalized before revival; current LICENSE unchanged; not OSI.",
-    "man_app": "shelved; license MITNC-1.0; resumes with/after Pure; combined use subject to Pure non-commercial terms",
-    "kernel": "Man Embedded Kernel; repo Man-embedded-kernel (created at K0, not before 4 driver libs); K0-K3 milestones (not Gates); K1 = QEMU riscv32 virt + STM32F407G-DISC1 (Cortex-M4F); K2 = ESP32-C6-DevKitC-1 (RV32IMAC) + I2C/SPI; Xtensa Tier3 deferred; K1 then source public (MITNC-1.0); binary/Release still not released; independent embedded product line, 1.0/BOMB embedded, reuses common/embedded driver libs, PlatformSpec, C ABI, optional embedded UI; not a Pure clone; no implementation now",
-    "order": "language -> editor -> 4 driver libs -> embedded kernel (K0-K3) -> Pure (last, shelved); Man-App shelved; BOMB after Pure; no new Gate"
-  }
+  "design_docs_audit": "D505 finalized; D507 public repos; D508 token-slim (archive+backup; evidence preserved)",
+  "token_slim": {
+    "date": "2027-01-01",
+    "targets": "AGENTS≤14KB; HANDOFF≤8KB; manifest≤30KB（目标更小）；17/21/KNOWN_PITFALLS/Gate 历史归档；默认只读最小入口",
+    "backup": "C:\\Users\\20823\\Desktop\\Man大文件\\token-slim-2027-01-01\\",
+    "archive": "docs/l9.5/archive/token-slim-2027-01-01/",
+    "note": "D508: history preserved in archive/19/git; no evidence deleted; no spec downgraded"
+  },
+  "cost_approval_rule": "任何可能计费动作先报用户并获明确同意（D367）；当前无付费"
 }

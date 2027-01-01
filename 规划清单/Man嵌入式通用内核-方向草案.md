@@ -6,16 +6,17 @@
 >
 > **关联**：语言 19 §5.329（D505）/§5.327（D503）/§5.325（D501）、D497（语言→编辑器→驱动库）、D500（Gate-E 两级验收/GE-04 改库 dogfood）、D58（x86 QEMU → Cortex-M → SBC）、D94（兼容批次）、D108/D109（嵌入式/独立生态）、驱动库规划 `驱动核心库/docs/驱动库-开发规划清单.md`、嵌入式 UI `embedded系统ui库`。
 
-## 0. 已定口径（D501/D503/D505）
+## 0. 已定口径（D501/D503/D505/D507）
 
 1. **顺序**：语言（Gate-L）→ 编辑器（Gate-E）→ 四驱动库 → **嵌入式通用内核（K0–K3）** → **Pure（最后阶段，当前搁置）**；**Man-App 暂搁置**；BOMB-01 在 Pure 完成后；**不新增 Gate**。
 2. **名称/仓库**：**Man 嵌入式通用内核（Man Embedded Kernel）**；计划仓库 `Man-embedded-kernel`、本地目录 `Man嵌入式内核`；**K0 时才建仓**（不早于四驱动库完成）；当前不建仓、不写实现。
-3. **里程碑**：**K0–K3 为嵌入式通用内核里程碑（不是 Gate）**，正式登记在语言 17 路线图/Gate 清单；K0 只做设计，K1 才做最小实现。
-4. **首期目标**：**K1 = QEMU riscv32 virt + STM32F407G-DISC1（Cortex-M4F，thumbv7em，板载 ST-LINK）**；**K2 = ESP32-C6-DevKitC-1（RISC-V RV32IMAC）+ I2C/SPI 等外设扩展**；Xtensa（ESP32/S2/S3）仍 Tier 3 后置。不做 POSIX/Linux、网络栈、完整文件系统、桌面、完整 MMU 微内核。
-5. **许可（D505）**：**除 Pure 外全部 MITNC-1.0**——内核/示例/工具沿用 **MITNC-1.0（MIT + NO CLAUDE；可商用、公开源码；排除 Anthropic/Claude 及其关联方与 AI；source-available，非 OSI）**。**Man-App 也 MITNC-1.0**。**Pure 恢复时源码公开但禁止商用**，计划 **PolyForm Noncommercial 1.0.0 + 反 Anthropic/Claude 附加条款**的单独许可（具体文本恢复前定稿；当前不改 Pure LICENSE）；对外不要称 OSI 开源。
-6. **开源/发布时点**：**K1 后公开源码、示例、移植指南（MITNC-1.0）**；**二进制/alpha/正式 Release 仍不发布**，直到 1.0 全清单 + 全部门/全测试验收通过 + 用户明确批准（当前“不发布”红线不变）。
-7. **1.0/BOMB 归属**：作为 **1.0/BOMB 嵌入式主产品线之一**，不新增 Gate；BOMB-01 仍在 Pure 完成后。
-8. **与 Pure/Man-App 边界**：独立嵌入式产品线、非 Pure 克隆；复用 `Man-driver-common`/`Man-driver-embedded`、PlatformSpec、C ABI、可选嵌入式 UI；不做 Pure 内核/syscall/MMU/FS；Pure 恢复时再由用户决定是否复用内核便携组件；当前不写实现、不改 Pure/Man-App 设计范围。
+3. **仓库可见性（D507）**：内核属非 Pure，**建仓时即公开**（MITNC-1.0，可商用+公开源码；反 Anthropic/Claude；非 OSI）；当前未建仓。
+4. **里程碑**：**K0–K3 为嵌入式通用内核里程碑（不是 Gate）**，正式登记在语言 17 路线图/Gate 清单；K0 只做设计，K1 才做最小实现。
+5. **首期目标**：**K1 = QEMU riscv32 virt + STM32F407G-DISC1（Cortex-M4F，thumbv7em，板载 ST-LINK）**；**K2 = ESP32-C6-DevKitC-1（RISC-V RV32IMAC）+ I2C/SPI 等外设扩展**；Xtensa（ESP32/S2/S3）仍 Tier 3 后置。不做 POSIX/Linux、网络栈、完整文件系统、桌面、完整 MMU 微内核。
+6. **许可（D505）**：**除 Pure 外全部 MITNC-1.0**——内核/示例/工具沿用 **MITNC-1.0（MIT + NO CLAUDE；可商用、公开源码；排除 Anthropic/Claude 及其关联方与 AI；source-available，非 OSI）**。**Man-App 也 MITNC-1.0**。**Pure 恢复时源码公开但禁止商用**，计划 **PolyForm Noncommercial 1.0.0 + 反 Anthropic/Claude 附加条款**的单独许可（具体文本恢复前定稿；当前不改 Pure LICENSE）；对外不要称 OSI 开源。
+7. **开源/发布时点**：**K1 后公开源码、示例、移植指南（MITNC-1.0）**；**二进制/alpha/正式 Release 仍不发布**，直到 1.0 全清单 + 全部门/全测试验收通过 + 用户明确批准（当前“不发布”红线不变）。
+8. **1.0/BOMB 归属**：作为 **1.0/BOMB 嵌入式主产品线之一**，不新增 Gate；BOMB-01 仍在 Pure 完成后。
+9. **与 Pure/Man-App 边界**：独立嵌入式产品线、非 Pure 克隆；复用 `Man-driver-common`/`Man-driver-embedded`、PlatformSpec、C ABI、可选嵌入式 UI；不做 Pure 内核/syscall/MMU/FS；Pure 恢复时再由用户决定是否复用内核便携组件；当前不写实现、不改 Pure/Man-App 设计范围。
 
 ## 1. 一句话
 

@@ -2,6 +2,8 @@
 
 > **2026-12-25 12:4x 当前（D197 恢复工作）**：当前主攻=语言设计清单+编辑器开发清单；Pure 保留 1.0/BOMB、慢速（不永久移除）；D193 双启动双模式；D194/D196 Ethernet/WiFi/蓝牙有限 HCL 入 1.0 Must（BOMB-DRV5）；D195/D196 2D Canvas/软件基线必做、GPU U4 可选（BOMB-UI8）、设计 26/27 v0.1；D185/D186 白帽可选组件不列入 1.0/BOMB；D192/20 反作弊；D180 更新=先卸载再安装/GAP-35；B7 19/40=47.5%、R19 收口/IR-63 OPEN/v39、R20 WIP/恢复；C+4 冻结/C+5=A；不发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。
 
+> **2027-01-01 D507/D508（当前）**：编辑器、三 UI、四驱动 8 仓已公开；**Pure 系统、Man-App 保持私有**；Man-code 原本公开。除 Pure 外全部 **MITNC-1.0**（可商用+公开源码、反 Anthropic/Claude、非 OSI）；Pure 恢复时源码公开但禁止商用（计划 PolyForm NC 1.0.0+反 Claude；当前 LICENSE 不改）。文档 token 瘦身：历史归档 `docs/l9.5/archive/token-slim-2027-01-01/`，当前入口 AGENTS/HANDOFF/manifest + 19 速查；旧轮次默认不读。
+
 <p align="center">
   <img src="assets/brand/man-icon/man-icon-256.png" alt="Man 语言图标（彼岸花种子）" width="120">
 </p>
