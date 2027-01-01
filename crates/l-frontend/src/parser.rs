@@ -1526,6 +1526,65 @@ impl<'a> Parser<'a> {
             }
             TokenKind::Ident(n) => {
                 self.bump();
+                // 2027-01-02 GL-11a：布局内建作 const 泛型实参/默认值（`size_of::<u64>()` 等）。
+                if matches!(n.as_str(), "size_of" | "align_of")
+                    && self.at(&TokenKind::ColonColon)
+                    && matches!(self.peek_at(1), TokenKind::Lt)
+                {
+                    self.bump(); // `::`
+                    self.bump(); // `<`
+                    let ty = self.parse_type();
+                    if !self.eat_gt() {
+                        let span = self.span();
+                        self.diags.push(Diagnostic::error(
+                            codes::EXPECTED_TOKEN,
+                            span,
+                            "`size_of::<T>()`/`align_of::<T>()` 需要一个类型实参并以 `>` 结束",
+                        ));
+                    }
+                    self.expect(&TokenKind::LParen, "`(`");
+                    self.expect(&TokenKind::RParen, "`)`");
+                    let span = start.merge(self.prev_span());
+                    let kind = if n == "size_of" {
+                        LayoutKind::SizeOf
+                    } else {
+                        LayoutKind::AlignOf
+                    };
+                    return Expr::Layout {
+                        kind,
+                        ty,
+                        field: None,
+                        span,
+                    };
+                }
+                if n == "offset_of" && self.at(&TokenKind::LParen) {
+                    self.bump(); // `(`
+                    let ty = self.parse_type();
+                    self.expect(&TokenKind::Comma, "`,`");
+                    let mut field = match self.offset_path_segment() {
+                        Some(seg) => seg,
+                        None => self.ident("字段名").unwrap_or_default(),
+                    };
+                    while self.eat(&TokenKind::Dot) {
+                        let seg = match self.offset_path_segment() {
+                            Some(seg) => seg,
+                            None => match self.ident("字段名") {
+                                Some(seg) => seg,
+                                None => break,
+                            },
+                        };
+                        field.push('.');
+                        field.push_str(&seg);
+                    }
+                    self.expect(&TokenKind::RParen, "`)`");
+                    let span = start.merge(self.prev_span());
+                    return Expr::Layout {
+                        kind: LayoutKind::OffsetOf,
+                        ty,
+                        field: Some(field),
+                        span,
+                    };
+                }
                 // GL-11a（2027-01-01）：const 表达式里的聚合字段/数组下标访问
                 // `T.1`/`S.x`/嵌套 `T.0.1`/`A[1]`/`S.arr[0]`/`A[0].x`/`NEST[1][0]`
                 // （解析后由 mono 的 const 实参求值器解析；下标表达式按 const 表达式解析）。
@@ -1845,7 +1904,15 @@ impl<'a> Parser<'a> {
             | TokenKind::False
             | TokenKind::Char(_)
             | TokenKind::Bang => return true,
-            TokenKind::Ident(_) => {}
+            TokenKind::Ident(n) => {
+                let is_layout = (matches!(n.as_str(), "size_of" | "align_of")
+                    && matches!(self.peek_at(i + 1), TokenKind::ColonColon)
+                    && matches!(self.peek_at(i + 2), TokenKind::Lt))
+                    || (n == "offset_of" && matches!(self.peek_at(i + 1), TokenKind::LParen));
+                if is_layout {
+                    return true;
+                }
+            }
             _ => return false,
         }
         let next = self.peek_at(i + 1);
@@ -1906,6 +1973,14 @@ impl<'a> Parser<'a> {
                 } else {
                     self.parse_type()
                 }
+            }
+            TokenKind::Ident(n)
+                if (matches!(n.as_str(), "size_of" | "align_of")
+                    && matches!(self.peek_at(1), TokenKind::ColonColon)
+                    && matches!(self.peek_at(2), TokenKind::Lt))
+                    || (n == "offset_of" && matches!(self.peek_at(1), TokenKind::LParen)) =>
+            {
+                Type::Const(Box::new(self.parse_const_arg_expr()))
             }
             TokenKind::Ident(_) => match self.peek_at(1) {
                 TokenKind::Plus

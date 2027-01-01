@@ -526,6 +526,173 @@ impl<'a> Mono<'a> {
     /// OQ-U-06（2027-01-01）：常量表达式求值（`+ - * / % & | ^ << >>`、比较 `== != < <= > >=`、`&&`/`||` 短路、`!`、
     /// `as` 无符号整数/浮点转换、括号、整数/bool/字符/浮点、const 名/当前 `N`、顶层 `const` 元组/结构体聚合字段 `T.1`/`S.x`/嵌套/别名）。
     /// 返回整数/布尔/字符/浮点中间值；顶层 const 实参须为整数（浮点/字符等须 `as usize`）。
+    /// 2027-01-02 GL-11a：const 泛型实参/默认值里的布局内建（mono 阶段在 `TypeTable` 之前）。
+    /// 仅支持目标无关的内建标量（不含 isize/usize）、元组与固定数组；规则与 `l_types::layout_of`
+    /// 同（元组按字段对齐/尾部补齐；数组元素连续）。用户类型/引用/指针/字符串/泛型类型显式报错。
+    fn round_up_const(v: u64, align: u64) -> Result<u64, String> {
+        if align <= 1 {
+            return Ok(v);
+        }
+        v.checked_add(align - 1)
+            .map(|x| x & !(align - 1))
+            .ok_or_else(|| "const 泛型布局计算溢出".to_string())
+    }
+
+    fn const_arg_type_layout(
+        &self,
+        ty: &Type,
+        bound: &HashMap<String, ConstArgValue>,
+        depth: u8,
+    ) -> Result<(u64, u64), String> {
+        if depth > 32 {
+            return Err("const 泛型布局表达式嵌套过深/存在循环".to_string());
+        }
+        match ty {
+            Type::Scalar(s) => {
+                use ast::ScalarTy::*;
+                Ok(match s {
+                    I8 | U8 | Bool => (1, 1),
+                    I16 | U16 => (2, 2),
+                    I32 | U32 | F32 | Char => (4, 4),
+                    I64 | U64 | F64 => (8, 8),
+                    Isize | Usize => {
+                        return Err(
+                            "const 泛型实参布局暂不支持 `isize`/`usize`（依赖目标位宽）"
+                                .to_string(),
+                        );
+                    }
+                })
+            }
+            Type::Tuple(items) => {
+                let mut size = 0u64;
+                let mut align = 1u64;
+                for item in items {
+                    let (s, a) = self.const_arg_type_layout(item, bound, depth + 1)?;
+                    size = Self::round_up_const(size, a)?
+                        .checked_add(s)
+                        .ok_or_else(|| "const 泛型布局计算溢出".to_string())?;
+                    align = align.max(a);
+                }
+                Ok((Self::round_up_const(size, align)?, align))
+            }
+            Type::Array { elem, len } => {
+                let (es, ea) = self.const_arg_type_layout(elem, bound, depth + 1)?;
+                let lv = self.eval_const_expr_hint(len, bound, depth + 1, None)?;
+                let ConstArgValue::Int(n) = lv else {
+                    return Err("const 泛型布局里的数组长度必须是整数常量".to_string());
+                };
+                let total = es
+                    .checked_mul(n)
+                    .ok_or_else(|| "const 泛型布局计算溢出".to_string())?;
+                Ok((Self::round_up_const(total, ea)?, ea))
+            }
+            _ => Err(
+                "const 泛型实参布局暂只支持内建标量（不含 isize/usize）、元组与固定数组；用户 struct/enum/引用/指针/字符串/泛型类型后续"
+                    .to_string(),
+            ),
+        }
+    }
+
+    fn const_arg_offset(
+        &self,
+        ty: &Type,
+        fname: &str,
+        bound: &HashMap<String, ConstArgValue>,
+        depth: u8,
+    ) -> Result<u64, String> {
+        let mut cur = ty;
+        let mut total = 0u64;
+        for seg in fname.split('.') {
+            match cur {
+                Type::Tuple(items) => {
+                    let idx: usize = seg.parse().map_err(|_| {
+                        format!("const 泛型 `offset_of` 的元组字段需要数字下标，却得到 `{seg}`")
+                    })?;
+                    if idx >= items.len() {
+                        return Err(format!(
+                            "元组没有字段 `{seg}`（const 泛型 `offset_of`；下标须小于 {}）",
+                            items.len()
+                        ));
+                    }
+                    let mut off = 0u64;
+                    let mut found = false;
+                    for (i, item) in items.iter().enumerate() {
+                        let (s, a) = self.const_arg_type_layout(item, bound, depth + 1)?;
+                        off = Self::round_up_const(off, a)?;
+                        if i == idx {
+                            total = total
+                                .checked_add(off)
+                                .ok_or_else(|| "const 泛型布局计算溢出".to_string())?;
+                            cur = item;
+                            found = true;
+                            break;
+                        }
+                        off = off
+                            .checked_add(s)
+                            .ok_or_else(|| "const 泛型布局计算溢出".to_string())?;
+                    }
+                    if !found {
+                        return Err(format!("元组没有字段 `{seg}`（const 泛型 `offset_of`）"));
+                    }
+                }
+                Type::Array { elem, len } => {
+                    let idx: usize = seg.parse().map_err(|_| {
+                        format!("const 泛型 `offset_of` 的数组字段需要数字下标，却得到 `{seg}`")
+                    })?;
+                    let lv = self.eval_const_expr_hint(len, bound, depth + 1, None)?;
+                    let ConstArgValue::Int(n) = lv else {
+                        return Err("const 泛型布局里的数组长度必须是整数常量".to_string());
+                    };
+                    if (idx as u64) >= n {
+                        return Err(format!(
+                            "数组没有下标 `{seg}`（const 泛型 `offset_of`；下标须小于 {n}）"
+                        ));
+                    }
+                    let (es, _) = self.const_arg_type_layout(elem, bound, depth + 1)?;
+                    let add = (idx as u64)
+                        .checked_mul(es)
+                        .ok_or_else(|| "const 泛型布局计算溢出".to_string())?;
+                    total = total
+                        .checked_add(add)
+                        .ok_or_else(|| "const 泛型布局计算溢出".to_string())?;
+                    cur = elem;
+                }
+                _ => {
+                    return Err(format!(
+                        "const 泛型 `offset_of` 字段路径 `{fname}` 的 `.{seg}` 基类型不是元组/固定数组（暂不支持用户类型/引用）"
+                    ));
+                }
+            }
+        }
+        Ok(total)
+    }
+
+    fn const_arg_layout(
+        &self,
+        kind: ast::LayoutKind,
+        ty: &Type,
+        field: Option<&str>,
+        bound: &HashMap<String, ConstArgValue>,
+        depth: u8,
+    ) -> Result<u64, String> {
+        match kind {
+            ast::LayoutKind::SizeOf | ast::LayoutKind::AlignOf => {
+                let (size, align) = self.const_arg_type_layout(ty, bound, depth)?;
+                Ok(if matches!(kind, ast::LayoutKind::SizeOf) {
+                    size
+                } else {
+                    align
+                })
+            }
+            ast::LayoutKind::OffsetOf => {
+                let Some(fname) = field else {
+                    return Err("`offset_of` 缺少字段名".to_string());
+                };
+                self.const_arg_offset(ty, fname, bound, depth)
+            }
+        }
+    }
+
     fn eval_const_expr(
         &self,
         e: &Expr,
@@ -564,6 +731,17 @@ impl<'a> Mono<'a> {
                     bits,
                 })
             }
+            // 2027-01-02 GL-11a：布局内建作 const 泛型实参/默认值——仅内建标量（不含
+            // isize/usize 等目标相关宽度）、元组与固定数组；用户 struct/enum/引用/指针/切片
+            // 显式报错（mono 阶段尚未有 TypeTable）。
+            Expr::Layout {
+                kind,
+                ty,
+                field,
+                span: _,
+            } => self
+                .const_arg_layout(*kind, ty, field.as_deref(), bound, depth + 1)
+                .map(ConstArgValue::Int),
             Expr::Paren(inner) => self.eval_const_expr_hint(inner, bound, depth, hint),
             // GL-11a（2027-01-01）：const 泛型实参里的聚合字段 `T.1`/`S.x`/嵌套 `T.0.1`/别名链。
             // 取字段初值后继续按常量表达式求值（结果仍须 integer/bool；顶层须 usize）。
