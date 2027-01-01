@@ -2,7 +2,7 @@
 //!
 //! mono 阶段（`TypeTable` 之前）支持目标无关的内建标量（不含 isize/usize）、元组、固定数组与
 //! 非泛型普通 struct（无 repr/位域）与用户泛型 struct 的具体实例（仅类型参数/类型默认值）；
-//! `size_of`/`align_of`/`offset_of`（元组/数组/普通 struct 字段路径）与 `l_types::layout_of` 同规则。
+//! `size_of`/`align_of`/`offset_of`（元组/数组/普通及泛型 struct 实例字段路径）与 `l_types::layout_of` 同规则。
 //! enum/`#[repr]`/带 const 参数的泛型/位域/引用/指针/字符串/isize·usize 显式 `E-TYPE-MISMATCH`。
 use std::path::PathBuf;
 use std::process::Command;
@@ -50,6 +50,7 @@ struct S { a: u8, b: u64 }
 struct P(i64, u8)
 struct G<T> { a: u8, b: T }
 struct H<T, U = u64> { x: T, y: U, z: u8 }
+struct K { g: G<u64>, k: u8 }
 fn f<const N: usize>(x: [u8; N]) i64 {
     return N as i64
 }
@@ -78,6 +79,12 @@ fn main() i64 {
     if f::<size_of::<G<u8>>()>([0u8; 2]) != 2i64 { return 19i64 }
     if f::<size_of::<H<u32>>()>([0u8; 24]) != 24i64 { return 20i64 }
     if f::<align_of::<H<u32>>()>([0u8; 8]) != 8i64 { return 21i64 }
+    if f::<offset_of(G<u64>, b)>([0u8; 8]) != 8i64 { return 22i64 }
+    if f::<offset_of(G<u8>, b)>([0u8; 1]) != 1i64 { return 23i64 }
+    if f::<offset_of(H<u32>, y)>([0u8; 8]) != 8i64 { return 24i64 }
+    if f::<offset_of(H<u32>, z)>([0u8; 16]) != 16i64 { return 25i64 }
+    if f::<size_of::<K>()>([0u8; 24]) != 24i64 { return 26i64 }
+    if f::<offset_of(K, g.b)>([0u8; 8]) != 8i64 { return 27i64 }
     return 0i64
 }
 "#;
@@ -91,7 +98,7 @@ fn main() i64 {
 
 #[test]
 fn const_generic_layout_boundaries_are_explicit() {
-    let cases: [(&str, &str, &str, &str); 6] = [
+    let cases: [(&str, &str, &str, &str); 7] = [
         (
             "enum_unsupported",
             "enum E { A, B }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<size_of::<E>()>() }\n",
@@ -127,6 +134,12 @@ fn const_generic_layout_boundaries_are_explicit() {
             "struct Buf<const N: usize> { a: [u8; N] }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<size_of::<Buf<4>>()>() }\n",
             "E-TYPE-MISMATCH",
             "带 const 参数",
+        ),
+        (
+            "generic_field_unknown",
+            "struct G<T> { a: T }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<offset_of(G<u64>, b)>() }\n",
+            "E-TYPE-MISMATCH",
+            "泛型 struct `G` 没有字段 `b`",
         ),
     ];
     for (tag, body, code, needle) in cases {
