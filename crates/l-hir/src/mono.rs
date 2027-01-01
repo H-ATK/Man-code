@@ -2129,6 +2129,17 @@ impl<'a> Mono<'a> {
                 inner: Box::new(self.rewrite_pat(inner, map)),
                 span: *span,
             },
+            Pat::Struct {
+                name,
+                tuple,
+                elems,
+                span,
+            } => Pat::Struct {
+                name: name.clone(),
+                tuple: *tuple,
+                elems: elems.iter().map(|e| self.rewrite_pat(e, map)).collect(),
+                span: *span,
+            },
             Pat::Error => Pat::Error,
         }
     }

@@ -2352,6 +2352,149 @@ impl Parser {
         }
     }
 
+    /// 2027-01-01 GL-04f：`let P(a, b) = p` 元组结构体解构模式（元素 `[mut] ident` / `_`；不支持嵌套/`..`）。
+    fn parse_tuple_struct_pat(&mut self, outer_mut: bool) -> Pat {
+        let start = self.span();
+        let name = match self.bump() {
+            TokenKind::Ident(n) => n,
+            _ => String::new(),
+        };
+        self.bump(); // `(`
+        let mut elems: Vec<Pat> = Vec::new();
+        loop {
+            self.skip_newlines();
+            if self.at(&TokenKind::RParen) || self.at_end() {
+                break;
+            }
+            let elem_mut = outer_mut || self.eat(&TokenKind::Mut);
+            match self.peek().clone() {
+                TokenKind::Ident(n) if n == "_" => {
+                    self.bump();
+                    elems.push(Pat::Wild);
+                }
+                TokenKind::Ident(n) => {
+                    self.bump();
+                    elems.push(Pat::Ident {
+                        name: n,
+                        mutable: elem_mut,
+                    });
+                }
+                other => {
+                    let span = self.span();
+                    self.diags.push(Diagnostic::error(
+                        codes::EXPECTED_TOKEN,
+                        span,
+                        format!(
+                            "元组结构体模式 `{name}(...)` 的元素需要变量名或 `_`（v1 不支持嵌套/`..`），却看到{}",
+                            other.describe()
+                        ),
+                    ));
+                    elems.push(Pat::Error);
+                    if !self.at(&TokenKind::Comma) && !self.at(&TokenKind::RParen) && !self.at_end()
+                    {
+                        self.bump();
+                    }
+                }
+            }
+            if !self.eat(&TokenKind::Comma) {
+                break;
+            }
+        }
+        self.expect(&TokenKind::RParen, "`)`");
+        let span = start.merge(self.prev_span());
+        if elems.is_empty() {
+            self.diags.push(Diagnostic::error(
+                codes::EXPECTED_TOKEN,
+                span,
+                format!("元组结构体模式 `{name}(...)` 至少需要 1 个元素（v1 不支持 `..`/空模式）"),
+            ));
+        }
+        Pat::Struct {
+            name,
+            tuple: true,
+            elems,
+            span,
+        }
+    }
+
+    /// 2027-01-01 GL-04f：`let S { x, y } = s` 具名结构体解构模式（字段简写 `[mut] 字段名` 完整列出；
+    /// v1 不支持 `..`/字段重命名/嵌套/`_`）。
+    fn parse_struct_pat(&mut self, outer_mut: bool) -> Pat {
+        let start = self.span();
+        let name = match self.bump() {
+            TokenKind::Ident(n) => n,
+            _ => String::new(),
+        };
+        self.bump(); // `{`
+        let mut elems: Vec<Pat> = Vec::new();
+        loop {
+            self.skip_newlines();
+            if self.at(&TokenKind::RBrace) || self.at_end() {
+                break;
+            }
+            let elem_mut = outer_mut || self.eat(&TokenKind::Mut);
+            match self.peek().clone() {
+                TokenKind::Ident(n) if n == "_" => {
+                    self.bump();
+                    elems.push(Pat::Wild);
+                }
+                TokenKind::Ident(n) => {
+                    self.bump();
+                    if self.at(&TokenKind::Colon) {
+                        let sp = self.span();
+                        self.diags.push(Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            sp,
+                            format!(
+                                "具名结构体模式 `{name} {{ ... }}` 的字段重命名/嵌套模式暂不支持（v1 只支持字段简写完整列出）"
+                            ),
+                        ));
+                        self.bump(); // `:`
+                        if !self.at(&TokenKind::Comma)
+                            && !self.at(&TokenKind::RBrace)
+                            && !self.at_end()
+                        {
+                            self.bump();
+                        }
+                        elems.push(Pat::Error);
+                    } else {
+                        elems.push(Pat::Ident {
+                            name: n,
+                            mutable: elem_mut,
+                        });
+                    }
+                }
+                other => {
+                    let span = self.span();
+                    self.diags.push(Diagnostic::error(
+                        codes::EXPECTED_TOKEN,
+                        span,
+                        format!(
+                            "具名结构体模式 `{name} {{ ... }}` 需要字段名（简写 `[mut] 字段名`；v1 不支持 `..`/嵌套/`_`），却看到{}",
+                            other.describe()
+                        ),
+                    ));
+                    elems.push(Pat::Error);
+                    if !self.at(&TokenKind::Comma) && !self.at(&TokenKind::RBrace) && !self.at_end()
+                    {
+                        self.bump();
+                    }
+                }
+            }
+            if !self.eat(&TokenKind::Comma) {
+                break;
+            }
+        }
+        self.expect(&TokenKind::RBrace, "`}`");
+        let span = start.merge(self.prev_span());
+        Pat::Struct {
+            name,
+            tuple: false,
+            elems,
+            span,
+        }
+    }
+
     fn at_refutable_let_pat(&self) -> bool {
         match self.peek() {
             TokenKind::Int { .. } | TokenKind::Char(_) => true,
@@ -2433,27 +2576,29 @@ impl Parser {
                     self.parse_tuple_pat(mutable)
                 } else if self.at_box_pat() {
                     self.parse_box_pat(mutable)
-                } else {
-                    if matches!(self.peek(), TokenKind::Ident(_)) {
-                        if let TokenKind::Ident(n) = self.bump() {
-                            if n == "_" {
-                                Pat::Wild
-                            } else {
-                                Pat::Ident { name: n, mutable }
-                            }
-                        } else {
-                            Pat::Error
-                        }
+                } else if let TokenKind::Ident(n) = self.peek().clone() {
+                    // 2027-01-01 GL-04f：`let P(a, b) = p` 元组结构体解构 / `let S { x, y } = s` 具名结构体解构。
+                    if matches!(self.peek_at(1), TokenKind::LParen) {
+                        self.parse_tuple_struct_pat(mutable)
+                    } else if matches!(self.peek_at(1), TokenKind::LBrace) {
+                        self.parse_struct_pat(mutable)
                     } else {
-                        let got = self.peek().describe();
-                        let span = self.span();
-                        self.diags.push(Diagnostic::error(
-                            codes::EXPECTED_TOKEN,
-                            span,
-                            format!("`let` 后面需要变量名，却看到{got}"),
-                        ));
-                        Pat::Error
+                        self.bump();
+                        if n == "_" {
+                            Pat::Wild
+                        } else {
+                            Pat::Ident { name: n, mutable }
+                        }
                     }
+                } else {
+                    let got = self.peek().describe();
+                    let span = self.span();
+                    self.diags.push(Diagnostic::error(
+                        codes::EXPECTED_TOKEN,
+                        span,
+                        format!("`let` 后面需要变量名，却看到{got}"),
+                    ));
+                    Pat::Error
                 };
 
                 let ty = if self.eat(&TokenKind::Colon) {

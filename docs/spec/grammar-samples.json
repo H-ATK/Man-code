@@ -631,6 +631,30 @@
       "rule": "BoxElem",
       "expect": "accept",
       "source": "fn f() i64 { let Box(mut x) = box_new(1i64)\n    x = x + 1i64\n    return x }"
+    },
+    {
+      "id": "G-S-103",
+      "rule": "StructPat",
+      "expect": "accept",
+      "source": "struct S { x: i64, y: i64 }\nfn f(s: S) i64 {\n    let S { x, y } = s\n    return x + y\n}"
+    },
+    {
+      "id": "G-S-104",
+      "rule": "StructPat",
+      "expect": "accept",
+      "source": "struct P(i64, i64)\nfn f(p: P) i64 {\n    let P(a, b) = p\n    return a + b\n}"
+    },
+    {
+      "id": "G-S-105",
+      "rule": "StructElem",
+      "expect": "accept",
+      "source": "struct P(i64, i64)\nfn f(p: P) i64 {\n    let P(mut a, _) = p\n    a = a + 1\n    return a\n}"
+    },
+    {
+      "id": "G-S-106",
+      "rule": "StructPat",
+      "expect": "reject",
+      "source": "struct S { x: i64, y: i64 }\nfn f(s: S) i64 {\n    let S { x: a, y } = s\n    return x\n}"
     }
   ]
 }

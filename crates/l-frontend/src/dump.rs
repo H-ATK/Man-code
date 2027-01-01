@@ -315,6 +315,16 @@ fn pat_name(pat: &Pat) -> String {
             }
         }
         Pat::Box { inner, .. } => format!("Box({})", pat_name(inner)),
+        Pat::Struct {
+            name, tuple, elems, ..
+        } => {
+            let parts: Vec<String> = elems.iter().map(pat_name).collect();
+            if *tuple {
+                format!("{name}({})", parts.join(", "))
+            } else {
+                format!("{name} {{ {} }}", parts.join(", "))
+            }
+        }
         Pat::Error => "<error>".to_string(),
     }
 }

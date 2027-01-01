@@ -4365,6 +4365,33 @@ impl Resolver<'_> {
                 self.resolve_tuple_let(elems, *pspan, ty, init, *span, &mut stmts);
                 continue;
             }
+            // 2027-01-01 GL-04f：`let S { x, y } = s` / `let P(a, b) = p` 结构体解构 → 临时 + 逐字段 let。
+            if let Stmt::Let {
+                pat: ast::Pat::Struct { .. },
+                ..
+            } = stmt
+            {
+                let Stmt::Let {
+                    pat,
+                    ty,
+                    init,
+                    span,
+                } = stmt
+                else {
+                    unreachable!()
+                };
+                let ast::Pat::Struct {
+                    name,
+                    tuple,
+                    elems,
+                    span: pspan,
+                } = pat
+                else {
+                    unreachable!()
+                };
+                self.resolve_struct_let(name, *tuple, elems, *pspan, ty, init, *span, &mut stmts);
+                continue;
+            }
             stmts.push(self.resolve_stmt(stmt));
         }
 
@@ -4465,7 +4492,186 @@ impl Resolver<'_> {
                     });
                     self.expand_box_bindings(sub_local, inner, *span, out);
                 }
+                ast::Pat::Struct { span, .. } => {
+                    // 2027-01-01 GL-04f：结构体模式嵌在元组模式里（`let (S { x, y }, z) = ...`）暂不支持。
+                    self.diags.push(Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        *span,
+                        "元组模式里的结构体/元组结构体解构暂不支持（先 `let S { .. } = ...` 单独解构）",
+                    ));
+                }
                 ast::Pat::Error => {}
+            }
+        }
+    }
+
+    /// 2027-01-01 GL-04f：`let S { x, y } = s` / `let P(a, b) = p` 结构体解构展开——
+    /// `let __man_str$N = e; let x = __man_str$N.x; let a = __man_str$N.0; ...`。
+    /// v1：仅**非泛型具体 struct**（查 `struct_asts` 校验类型/字段/arity）；具名字段简写完整列出（无 `..`/重命名/嵌套），
+    /// 元组结构体按位置 `0..n-1`（`_` 允许）；绑定顺序 = 模式顺序，未绑定/剩余字段随临时作用域末析构。
+    fn resolve_struct_let(
+        &mut self,
+        name: &str,
+        tuple: bool,
+        elems: &[ast::Pat],
+        pat_span: Span,
+        ty: &Option<ast::Type>,
+        init: &Option<ast::Expr>,
+        span: Span,
+        out: &mut Vec<HirStmt>,
+    ) {
+        if init.is_none() {
+            self.diags.push(Diagnostic::error(
+                codes::EXPECTED_TOKEN,
+                span,
+                "结构体解构需要初始值 `= 表达式`（如 `let S { x, y } = s`）",
+            ));
+        }
+        let fs: Option<Vec<String>> = self
+            .struct_asts
+            .get(name)
+            .map(|s| s.fields.iter().map(|f| f.name.clone()).collect());
+        match fs {
+            None => {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        pat_span,
+                        format!(
+                            "结构体模式 `{name}` 需要非泛型具体 struct 定义（未找到 `{name}`；泛型结构体/枚举变体/元组结构体 match 模式暂不支持）"
+                        ),
+                    )
+                    .with_help(
+                        "非泛型 `struct S { ... }` 可 `let S { x, y } = s`；元组结构体 `struct P(T, U)` 可 `let P(a, b) = p`；泛型可用 `let (a, b) = p` 位置解构",
+                    ),
+                );
+            }
+            Some(fs) => {
+                let is_tup =
+                    !fs.is_empty() && fs.iter().enumerate().all(|(i, f)| f == &i.to_string());
+                if tuple {
+                    if !is_tup {
+                        self.diags.push(Diagnostic::error(
+                            codes::TYPE_MISMATCH,
+                            pat_span,
+                            format!(
+                                "`{name}` 不是元组结构体（不能写 `{name}(...)` 位置模式；具名结构体写 `{name} {{ 字段... }}`）"
+                            ),
+                        ));
+                    } else if fs.len() != elems.len() {
+                        self.diags.push(Diagnostic::error(
+                            codes::TYPE_MISMATCH,
+                            pat_span,
+                            format!(
+                                "元组结构体 `{name}` 有 {} 个字段，模式给了 {} 个（v1 不支持 `..` 省略）",
+                                fs.len(),
+                                elems.len()
+                            ),
+                        ));
+                    }
+                } else if is_tup {
+                    self.diags.push(Diagnostic::error(
+                        codes::TYPE_MISMATCH,
+                        pat_span,
+                        format!(
+                            "`{name}` 是元组结构体（写 `{name}(a, b)` 位置模式；具名结构体写 `{name} {{ 字段... }}`）"
+                        ),
+                    ));
+                } else {
+                    let mut ok = true;
+                    let mut seen: Vec<String> = Vec::new();
+                    for el in elems {
+                        match el {
+                            ast::Pat::Ident { name: f, .. } => {
+                                if !fs.iter().any(|x| x == f) {
+                                    ok = false;
+                                    self.diags.push(Diagnostic::error(
+                                        codes::FIELD_UNKNOWN,
+                                        pat_span,
+                                        format!("结构体 `{name}` 没有字段 `{f}`"),
+                                    ));
+                                } else if seen.iter().any(|x| x == f) {
+                                    ok = false;
+                                    self.diags.push(Diagnostic::error(
+                                        codes::DUPLICATE_ITEM,
+                                        pat_span,
+                                        format!("结构体模式 `{name}` 重复绑定字段 `{f}`"),
+                                    ));
+                                } else {
+                                    seen.push(f.clone());
+                                }
+                            }
+                            _ => {
+                                ok = false;
+                                self.diags.push(Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    pat_span,
+                                    format!(
+                                        "具名结构体模式 `{name} {{ ... }}` v1 只支持 `[mut] 字段名` 简写完整列出（不支持 `_`/`..`/重命名/嵌套）"
+                                    ),
+                                ));
+                            }
+                        }
+                    }
+                    if ok && seen.len() != fs.len() {
+                        self.diags.push(Diagnostic::error(
+                            codes::TYPE_MISMATCH,
+                            pat_span,
+                            format!(
+                                "结构体 `{name}` 有 {} 个字段，模式完整列出需 {} 个（v1 不支持 `..` 省略）",
+                                fs.len(),
+                                fs.len()
+                            ),
+                        ));
+                    }
+                }
+            }
+        }
+        let tmp_name = format!("__man_str${}", self.next_local);
+        let tmp = self.declare(&tmp_name, span);
+        let declared = ty.as_ref().map(|t| self.lower_type(t, span));
+        let init_h = init.as_ref().map(|e| self.resolve_expr(e));
+        out.push(HirStmt::Let {
+            local: tmp,
+            name: tmp_name,
+            mutable: false,
+            ty: declared,
+            init: init_h,
+        });
+        // 绑定展开：元组结构体字段名 = 位置 `0..n-1`；具名结构体字段名 = 绑定名（简写）。
+        for (i, el) in elems.iter().enumerate() {
+            let fname = if tuple {
+                i.to_string()
+            } else {
+                match el {
+                    ast::Pat::Ident { name, .. } => name.clone(),
+                    _ => continue,
+                }
+            };
+            let field_expr = HirExpr {
+                kind: HirExprKind::Field {
+                    base: Box::new(HirExpr {
+                        kind: HirExprKind::Local(tmp),
+                        ty: None,
+                        span: pat_span,
+                    }),
+                    name: fname,
+                },
+                ty: None,
+                span: pat_span,
+            };
+            if let ast::Pat::Ident { name, mutable } = el {
+                let local = self.declare(name, pat_span);
+                if !name.starts_with('_') {
+                    self.declared.push((local, name.clone(), pat_span, false));
+                }
+                out.push(HirStmt::Let {
+                    local,
+                    name: name.clone(),
+                    mutable: *mutable,
+                    ty: None,
+                    init: Some(field_expr),
+                });
             }
         }
     }
@@ -4569,6 +4775,13 @@ impl Resolver<'_> {
             ast::Pat::Box { inner, span } => {
                 self.expand_box_bindings(in_local, inner, *span, out);
             }
+            ast::Pat::Struct { span, .. } => {
+                self.diags.push(Diagnostic::error(
+                    codes::UNSUPPORTED,
+                    *span,
+                    "`Box(...)` 模式里的结构体/元组结构体解构暂不支持（先取出内层再 `let S { .. } = ...`）",
+                ));
+            }
             ast::Pat::Error => {}
         }
     }
@@ -4613,6 +4826,7 @@ impl Resolver<'_> {
                     // 元组/盒模式由 `resolve_block` 展开（一般不会走到这里）；保持穷尽。
                     ast::Pat::Tuple { .. } => (LocalId(u32::MAX), "<tuple>".to_string(), false),
                     ast::Pat::Box { .. } => (LocalId(u32::MAX), "<box>".to_string(), false),
+                    ast::Pat::Struct { .. } => (LocalId(u32::MAX), "<struct>".to_string(), false),
                     ast::Pat::Error => (LocalId(u32::MAX), "<error>".to_string(), false),
                 };
                 // B4-R2（GAP-25 P0）：`local_hints` 只被闭包 `&mut self` 自动判写消费，且判定是

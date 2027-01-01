@@ -353,6 +353,14 @@ pub enum Pat {
         inner: Box<Pat>,
         span: Span,
     },
+    /// 2027-01-01 GL-04f：`let S { x, y } = s`（具名结构体字段简写）/ `let P(a, b) = p`（元组结构体位置字段）
+    /// 的 `let` 解构模式。`tuple` 区分两种语法；`elems` 元素仅 `[mut] ident` / `_`（`_` 仅元组结构体）。
+    Struct {
+        name: String,
+        tuple: bool,
+        elems: Vec<Pat>,
+        span: Span,
+    },
     Error,
 }
 
