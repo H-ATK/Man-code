@@ -776,6 +776,15 @@ fn eval_const_expr(
             callee: HirCallee::Assert,
             args,
         } => eval_const_assert(args, expr.span, expected, types, consts, fns, ctx),
+        // 2027-01-02 GL-11a：`assert_eq`/`assert_ne` 的编译期求值（标量/`&str`；可选消息）。
+        HirExprKind::Call {
+            callee: HirCallee::AssertEq,
+            args,
+        } => eval_const_assert_cmp(args, expr.span, expected, types, consts, fns, ctx, false),
+        HirExprKind::Call {
+            callee: HirCallee::AssertNe,
+            args,
+        } => eval_const_assert_cmp(args, expr.span, expected, types, consts, fns, ctx, true),
         // GL-11a 主线 R6（2026-12-19）：枚举值作 `const`/`static` 初值。
         // 统一表示：`GlobalInit::Aggregate([Int(tag), payload 字段…])`（tag 在前，与读/代码生成约定一致）。
         HirExprKind::Call {
@@ -2336,6 +2345,98 @@ fn eval_const_assert(
         }
         _ => Err((args[0].span, "编译期断言的条件必须是 `bool`".to_string())),
     }
+}
+
+/// 2027-01-02 GL-11a：编译期 `assert_eq`/`assert_ne`（`ne=false` 为 eq）——支持标量
+/// （整数/bool/char/浮点）与 `&str` 的常量比较；仅失败时求值可选消息（与运行期同语义）；
+/// 数组/切片/Vec/String 值的常量比较未做（显式报错，不静默）。
+fn eval_const_assert_cmp(
+    args: &[HirExpr],
+    span: l_frontend::Span,
+    expected: TyId,
+    types: &TypeTable,
+    consts: &[HirConst],
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
+    ne: bool,
+) -> Result<GlobalInit, (l_frontend::Span, String)> {
+    let op = if ne { "assert_ne" } else { "assert_eq" };
+    if !matches!(types.data(expected), TyData::Unit) {
+        return Err((
+            span,
+            format!("编译期 `{op}` 只能用作 `const _: () = {op}(a, b)`（期望类型必须是 `()`）"),
+        ));
+    }
+    if args.len() != 2 && args.len() != 3 {
+        return Err((
+            span,
+            format!("编译期 `{op}` 只支持 `{op}(a, b)` 或 `{op}(a, b, msg)`"),
+        ));
+    }
+    let Some(ty) = args[0].ty else {
+        return Err((args[0].span, "编译期比较参数缺少类型".to_string()));
+    };
+    let supported = matches!(
+        types.data(ty),
+        TyData::Int { .. } | TyData::Bool | TyData::Char | TyData::Float { .. } | TyData::Str
+    ) || matches!(
+        types.data(ty),
+        TyData::Ref { inner, .. } if matches!(types.data(*inner), TyData::Str)
+    );
+    if !supported {
+        return Err((
+            args[0].span,
+            format!(
+                "编译期 `{op}` 暂不支持该类型（仅标量整数/bool/char/浮点与 `&str`）；数组/切片/Vec/String 常量比较未做"
+            ),
+        ));
+    }
+    let a = eval_const_expr(&args[0], ty, types, consts, fns, ctx)?;
+    let b = eval_const_expr(&args[1], ty, types, consts, fns, ctx)?;
+    let eq = match (types.data(ty), &a, &b) {
+        (TyData::Int { bits, .. }, GlobalInit::Int(x), GlobalInit::Int(y)) => {
+            let mask = const_int_mask(*bits);
+            (x & mask) == (y & mask)
+        }
+        (TyData::Bool, GlobalInit::Bool(x), GlobalInit::Bool(y)) => x == y,
+        (TyData::Char, GlobalInit::Char(x), GlobalInit::Char(y)) => x == y,
+        (TyData::Float { .. }, GlobalInit::Float(x), GlobalInit::Float(y)) => x == y,
+        (TyData::Str, GlobalInit::Str(x), GlobalInit::Str(y)) => x == y,
+        (TyData::Ref { inner, .. }, GlobalInit::Str(x), GlobalInit::Str(y))
+            if matches!(types.data(*inner), TyData::Str) =>
+        {
+            x == y
+        }
+        _ => {
+            return Err((
+                args[0].span,
+                format!("编译期 `{op}` 的参数不是可比较的常量（支持整数/bool/char/浮点/&str）"),
+            ));
+        }
+    };
+    let pass = if ne { !eq } else { eq };
+    if pass {
+        return Ok(GlobalInit::Zero);
+    }
+    let mut suffix = String::new();
+    if args.len() == 3 {
+        match args[2].ty {
+            Some(msg_ty) => match eval_const_expr(&args[2], msg_ty, types, consts, fns, ctx) {
+                Ok(GlobalInit::Str(msg)) => suffix = format!("；消息：{msg}"),
+                Ok(_) => suffix = "；消息不是常量 `&str`".to_string(),
+                Err((_, why)) => {
+                    suffix = format!("；消息不是常量 `&str`（{why}）");
+                }
+            },
+            None => suffix = "；消息缺少类型".to_string(),
+        }
+    }
+    let detail = if ne {
+        "`assert_ne` 失败：两值相等"
+    } else {
+        "`assert_eq` 失败：两值不相等"
+    };
+    Err((span, format!("编译期断言失败：{detail}{suffix}")))
 }
 
 /// GL-11a 主线 R8（2026-12-19）：布局内建的值（BI-12/13/14；06 §3.3.6）。

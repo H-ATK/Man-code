@@ -69,6 +69,19 @@ const CHECK: () = assert(2i64 + 2i64 == 4i64)
 const _: () = assert(2i64 + 2i64 == 4i64, "算术")
 const MSG: &str = "常量消息"
 const _: () = assert(true, MSG)
+const _: () = assert_eq(1i64 + 1i64, 2i64)
+const _: () = assert_eq('a', 'a')
+const _: () = assert_eq(1.5f64, 1.5f64)
+const _: () = assert_eq("ab", "ab", "str")
+const _: () = assert_ne(1i64, 2i64, "neq")
+const EQ_MSG: &str = "eq 常量消息"
+const _: () = assert_eq("x", "x", EQ_MSG)
+const fn cfast(x: i64) i64 {
+    assert_eq(x, x, "self")
+    assert_ne(x, x + 1i64, "diff")
+    return x
+}
+const _: () = assert_eq(cfast(3i64), 3i64)
 
 fn main() i64 {
     return 0i64
@@ -118,6 +131,16 @@ fn const_assert_failures_use_dedicated_diagnostic() {
             "const _: () = assert(1i64 == 2i64, \"自定义失败消息\")\nfn main() i64 {\n    return 0i64\n}\n",
             "自定义失败消息",
         ),
+        (
+            "eq_failure.man",
+            "const _: () = assert_eq(1i64, 2i64, \"eq 自定义消息\")\nfn main() i64 {\n    return 0i64\n}\n",
+            "eq 自定义消息",
+        ),
+        (
+            "ne_failure.man",
+            "const _: () = assert_ne(3i64, 3i64)\nfn main() i64 {\n    return 0i64\n}\n",
+            "两值相等",
+        ),
     ];
     for (name, text, needle) in cases {
         let src = source(name, text);
@@ -159,6 +182,12 @@ fn const_assert_boundaries_are_checked() {
             "fn msg() String {\n    return string_from(\"x\")\n}\nconst _: () = assert(1i64 == 2i64, &msg())\nfn main() i64 {\n    return 0i64\n}\n",
             "E-ASSERT-FAILED",
             "消息不是常量",
+        ),
+        (
+            "array_eq_const_unsupported.man",
+            "const _: () = assert_eq([1i64, 2i64], [1i64, 2i64])\nfn main() i64 {\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "暂不支持该类型",
         ),
         (
             "call_in_cond.man",
