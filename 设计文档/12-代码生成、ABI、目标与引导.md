@@ -568,7 +568,7 @@ ASSERT(!DEFINED(_start) || _start == 0x200000, "入口必须等于镜像基址�
 只对"回边跨度内无分支"的循环挂 `!llvm.loop.vectorize.width`；`auto` 按 target 原生位宽÷元素宽度推（x86_64/aarch64=128 位，其余不猜）。
 实测（历史）：`call_heavy` 0.58→0.81、`matvec` 0.85→1.00，但 `nested_if` 1.28→0.39——所以默认只取保守宽度 **4**，不是全开（`docs/l7/release-design.md` §2.13l/m；facts §CLI）。
 
-**R-12.3.9-f（⬜）LTO/PGO 未做。** 规划：LTO 与 DWARF 同属"迁 LLVM-C"之后；PGO 需要 profile 采集与二次编译，排在 1.0 之后。
+**R-12.3.9-f（⬜）LTO/PGO 未做。** 规划：LTO 与 DWARF 同属"迁 LLVM-C"之后；PGO 需要 profile 采集与二次编译，**属 1.0 内（D103；阶段后置；见 §12.8.3 第 14 项），不再表述为“1.0 之后”**。
 
 ### 12.3.10 产物与命令（规范）
 
@@ -1018,7 +1018,7 @@ cargo test -p l-codegen-llvm
 | `E-ABI-*` | 没有 | `E-ABI-NO-ENTRY`（要镜像但无 `#[entry]`）、`E-ABI-PANIC-NO-RETURN`（handler 不是 `!`）、`E-ABI-EXTERN-NO-DECL` |
 | `E-TARGET-*` | 没有 | `E-TARGET-UNKNOWN`（triple 不在白名单）、`E-TARGET-NO-DATALAYOUT`、`E-TARGET-NO-BACKEND` |
 | `E-LINK-*` | 没有 | `E-LINK-UNDEFINED`（链接器报 `undefined symbol`）、`E-LINK-SCRIPT-ASSERT`（链接期 ASSERT 失败） |
-| `E-ASM-CLOBBER` | 没有（`clobber` 曾静默丢弃，P0-12 后改为显式 `E-UNSUPPORTED`） | `~{memory}` 已实现（第 146 轮默认带）；其它 clobber 仍显式 `E-UNSUPPORTED`（专用码可选，1.0 内（D103）） |
+| `E-ASM-CLOBBER` | 没有（`clobber` 曾静默丢弃，P0-12 后改为显式 `E-UNSUPPORTED`） | `~{memory}` 已实现（第 146 轮默认带）；其它 clobber 仍显式 `E-UNSUPPORTED`（专用码可选，属当前 1.0；D103） |
 
 **契约要求**：新增任何后端码必须 ① 加进 `codes::ALL`；② 本章加行；③ 15 章的"诊断码 ↔ 文档双向一致"测试会检查。**同一个码只能在一个地方定义**。
 
@@ -1347,7 +1347,7 @@ scripts\check.cmd                       # 质量门（fmt/clippy/test）
 | 11 | `--check` 与全量编译退出码对照 | L7 | 一组"只剩 codegen 会失败"的用例集 |
 | 12 | DWARF 行表 + `-g` | L7/L8 | ✅ 行表已通（DI\*，`llvm-dwarfdump` 可看）；⬜ 变量/参数位置表（属调试完备性，GAP-24） |
 | 13 | LLVM-C 迁移 | v0.5 | text 后端保留为 `--emit-ir`，object 由 LLVM-C 出 |
-| 14 | LTO / PGO | 1.0 内（D103）| 有 profile 与跨模块内联的度量 |
+| 14 | LTO / PGO | 当前 1.0（D103；阶段后置）| 有 profile 与跨模块内联的度量 |
 
 ### 12.8.4 P0/P1 台账（可直接开工）
 
@@ -1446,4 +1446,3 @@ scripts\check.cmd                       # 质量门（fmt/clippy/test）
 - 实测注记（历史）：21 章 §3 记录浮点取负 IR `sub double` 被 `llvm-as` 拒绝（P0-13，**已修**）——说明文本 IR 也必须过工具链门（`llvm-as` 是硬门，不是建议）。
 
 ---
-

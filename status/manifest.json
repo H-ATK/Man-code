@@ -432,7 +432,6 @@
     "owner": "b29-takeover"
   },
   "ledger_b38": "docs/l9.5/mainline-40-rounds-2026-12-31-b38.md",
-  "d494": "User 09:50: continue + npm approved. npm latest dsh-usage-balance-card = 1.15.10 gitHead 5637dad verified. Resumed b29-takeover from B38-R11 (batch 935) -> B38 40/40 -> B39 -> auto-next; schedule 0; relay only when cannot auto-continue; no paid; no clean",
   "ui_driver_scope": {
     "decision": "D495 (user 10:42); amended by D496 (user 10:48): scope narrowing applies ONLY to UI/driver plans; language plan unaffected",
     "language": "Unchanged and must be completed in full: 1.0 = Gate-L + all language design checklist items (D103/D171); D495/D496 does NOT narrow/remove/defer any language item; Gate-L/GL/GAP/COMMON-01 unchanged",
@@ -444,8 +443,15 @@
     "hold_repos": "Man应用ui库/pure系统ui库/embedded系统ui库/驱动核心库/通用驱动库/iso驱动库/embedded驱动库 untouched (HOLD)",
     "exception": "not authorized; requires explicit user override recorded as new D"
   },
-  "d495": "User 10:42 asked whether UI/driver libraries can start (new workspace) and directed: only develop editor-needed UI library first. Answer: NOT YET under D72/Gate: Gate-L NOT_PASSED; Gate-L phase forbids editor/UI/driver/Pure implementation (docs/contracts/plans only). Scope narrowing for Gate-E: only editor-needed Man-ui-application subset (U0-U2 + P0 MU-REQ); pure app UI/U5, system UI, embedded UI and all four driver libraries deferred; all drivers post-Gate-E; B0 is Pure S0/M1. No exception authorized; HOLD repos untouched; b29-takeover unaffected; no paid; no clean.",
-  "d496": "User 10:48 clarification: the temporary editor-UI-only (and driver) scope belongs to the UI/driver-side plans, NOT the language plan. Language design checklist must be completed in full; no narrowing/removal/deferral of any language item; 1.0 remains Gate-L + all language checklist items (D103/D171). UI/driver side: editor-needed Man应用ui库 subset first (U0-U2 + P0 MU-REQ); driver libraries remain post-Gate-E per 10:42 wording pending explicit confirmation; HOLD repos untouched; no implementation; no paid; no clean.",
-  "design_docs_audit": "in progress: 4 read-only reviewers for language/editor/ui-driver/pure; reports under docs/l9.5/design-docs-audit-2027-01-01/",
-  "d497": "User 10:58: follow original language design checklist in full; order language -> editor -> driver libraries (Pure/Gate-S unchanged; drivers post-Gate-E). Editor: per-mode pages independent/rewritten, not unified; only genuinely reusable components shared; forbidden functions must be absent (e.g., embedded has no ISO packaging); Function Locator Bar mandatory in every editor. Audit of all design docs launched (4 read-only reviewers). Gate-L NOT_PASSED; no implementation; no paid; no clean."
+  "design_docs_audit": "COMPLETE: 4 reports + language-fixes under docs/l9.5/design-docs-audit-2027-01-01/; language & UI docs fixed; editor 27 chapters + fixes; residuals/pending in 19 D498",
+  "d497": "User 10:58: language checklist full; order language -> editor -> driver libraries; per-mode editor pages independent/rewritten (not unified), forbidden functions absent; Function Locator Bar mandatory every editor; audit of all design docs.",
+  "d498": "Design docs audit done: language docs fixed (L10/app/UI = 1.0 deliverables; order + driver stage; Gate-L full list; README); editor 27 locator-bar chapter + page-isolation/forbidden/per-mode command fixes; UI MU-REQ-23/24 + editor-only subset; driver/embedded UI & Pure findings remain. Nested fn = independent lexical scan, no language grammar change. Pending U-1..U-8/A5/A6. Docs-only; no code/paid; no clean.",
+  "pending_design_decisions": [
+    "U-1/X-01: first-phase EMB/DRV/LIB pages vs DM-EMB/DM-DRV post-Gate-E and Gate-E/E0-E5 timing",
+    "U-3: single-file/no-project editor page vs mode-locked project",
+    "U-4: GE-04 R3 kernel/QEMU/panic vs ISO deferred",
+    "U-5: locator bar side/min-max/orange tokens/minimap coexistence/Wayland fallback",
+    "U-6: D95 flash assistant in first phase?; U-7: forbidden-feature boundary; U-8: ISO/APP hidden in first-phase center?",
+    "A5: GAP-21/22/11 before Gate-E?; A6: D94 timing; Pure U-01/U-02 (anti-cheat boundary, MR fallback)"
+  ]
 }

@@ -29,7 +29,7 @@
 
 ### 2.2 本章不管什么
 
-本章**不管**：UI 控件/布局/渲染与驱动/MMIO 设备代码、BSP（UI 控件/布局/渲染属应用 UI `Man-ui-application` 或系统 UI `Man-ui-pure-system`；驱动/BSP 属 `Pure系统开发/drivers`，01 C-06、02 §7.1、D57/D58）；并发语义（数据竞争/happens-before/原子序/ISR 借用/`Send`/`Sync`，归 23 章，本章只给 `has_threads` 与线程 API 形状）；`core`/`alloc`/`std` 符号表、panic 运行时、格式化 sink、ABI 映射/入口桩/ISR 保存集、安装/doctor/`MAN_STD`、`mans.toml`/包可见性（归 13/12/14/07 章）；失败三分类总表与 1.0 门/Gate-L（归 11/17 章，本章只给平台相关分类与缺口）。
+本章**不管**：UI 控件/布局/渲染与驱动/MMIO 设备代码、BSP（UI 控件/布局/渲染属应用 UI `Man-ui-application`、系统 UI `Man-ui-pure-system` 或嵌入式 UI `Man-ui-embedded`；**BSP/启动必需驱动留 ISO/板级（`Pure系统开发`/`Man-driver-iso`），可移植驱动库属四驱动库 core/common/iso/embedded（post-Gate-E；D495/D497）；BSP 不进驱动库**；D57 的“Pure drivers 后再拆第五产品”为历史口径；01 C-06、02 §7.1、25 章）；并发语义（数据竞争/happens-before/原子序/ISR 借用/`Send`/`Sync`，归 23 章，本章只给 `has_threads` 与线程 API 形状）；`core`/`alloc`/`std` 符号表、panic 运行时、格式化 sink、ABI 映射/入口桩/ISR 保存集、安装/doctor/`MAN_STD`、`mans.toml`/包可见性（归 13/12/14/07 章）；失败三分类总表与 1.0 门/Gate-L（归 11/17 章，本章只给平台相关分类与缺口）。
 
 ### 2.3 成功判据（本章 Done）
 
@@ -326,7 +326,7 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 
 ### 5.6 五模式/目标能力/库使用矩阵与负例测试（D97；规划）
 
-> 决策见 19 §4.20 D97；模式/库矩阵见编辑器 26.10；**规划，不改当前平台矩阵/§5.2**，不新增模式/语法。
+> 决策见 19 §4.20 D97；模式/库矩阵见编辑器 26.10；**规划，不改当前平台矩阵/§5.2**，不新增模式/语法。**“五模式”是设计/模式矩阵本体，不等于首期交付五个编辑器页面**（D326：首期 EMB/DRV/LIB+项目中心，ISO/APP 暂缓；D497：页面独立/函数定位条见 17 §3.4.3）。
 
 **目标 profile 增补（D97 规划字段，与 24 §5.4/D94 对齐）**：
 
@@ -358,7 +358,7 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 8. 服务器 API 已删除（D108）；network/tls 仅作 host/Pure 最小系统能力，嵌入/驱动/无能力目标 → 拒绝；不得新增第六模式；
 9. C/asm/unsafe 绕过被禁子系统 → 包/链接/审计拒绝（允许模式内的显式出口除外）。
 
-**阶段/归属**：GL-08/PlatformSpec + GAP-20；GAP-16/D94 profile；GAP-22/GL-04e 包元数据；编辑器 26.10/26.7.3；D95 post-Gate-E；D97 设计/验收，**不是 Gate-L must、不新开 Gate**；未实现，不宣称当前已保证。
+**阶段/归属**：GL-08/PlatformSpec + GAP-20；GAP-16/D94 profile；GAP-22/GL-04e 包元数据；编辑器 26.10/26.7.3；D95 post-Gate-E；D97 设计/验收，**不是 Gate-L must、不新开 Gate**；未实现，不宣称当前已保证。**首期编辑器范围按 D326/D497（EMB/DRV/LIB+项目中心；ISO/APP 暂缓；非统一页面）**。
 
 ### 5.7 库包 `.manpkg` 的验证/目标/模式契约（D98/D99；规划）
 
