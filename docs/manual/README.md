@@ -19,26 +19,26 @@
 
 | 章 | 内容 | 状态 |
 |---|---|---|
-| 00 | **零基础教程**：预备课（电脑/CPU/内存/终端/编译/错误/硬件/串口/QEMU）；安装、第一行、完整类型表（含 `String`/`str`/`&str`）、变量/类型/布局（§2.8）/控制流/函数/结构体/枚举/数组/切片/字符串/Vec/Option/Result/所有权/借用/trait/闭包/用户泛型（GL-04b 当前/规划）/unsafe/Cap/MMIO/中断/UART；FAQ；附录：27 关键字、属性、BI-01..32、概念索引、诊断速查、术语表 | 🟡 **v0.3.4 草稿（2027-01-01；§2.8 布局、§8.4/§12 用户泛型 S1–S5 当前状态、附录 B/C/D 修正；完整块 13；HTML 284,494 B/`053880d1…`@14:08:15；完整清单 19 生成页（104 诊断码）；12A/B9 保留；见 §45）** |
+| 00 | **零基础教程**：预备课（电脑/CPU/内存/终端/编译/错误/硬件/串口/QEMU）；安装、第一行、完整类型表（含 `String`/`str`/`&str`）、变量/类型/布局（§2.8）/控制流/函数/结构体/枚举/数组/切片/字符串/Vec/Option/Result/所有权/借用/trait/闭包/用户泛型（GL-04b 当前/规划）、const 泛型 v1、位域 S1、B10–B13 摘要/unsafe/Cap/MMIO/中断/UART；FAQ；附录：27 关键字、属性、BI-01..32、概念索引、诊断速查、术语表 | 🟡 **v0.3.5 草稿（2027-01-01；§12B B10–B13 逐轮、§8.4.1 const 泛型 v1、§2.8/§6.1 位域 S1、GL-04b S6、附录 D 同步；完整块 14；HTML 315,055 B/`8514dc62…`@14:21:56；完整清单 19 生成页（104 诊断码+特性快照）；12A/B9 保留；见 §47）** |
 | 01 | 安装、`lanc --version`/`doctor`、第一个 `hello` | 🟡 [01-安装与第一个程序.md](01-安装与第一个程序.md) 草稿 v0.1（示例 01 实测） |
 | 02 | 词法/语法/语句/表达式/注释/控制流 | 🟡 [02-词法与语法.md](02-词法与语法.md) 草稿 v0.1（控制流示例实测） |
-| 03 | 类型、布局、`repr(C)`、整数/浮点、转换 | 🟡 [03-类型、布局与转换.md](03-类型、布局与转换.md) 草稿 v0.1（类型/布局示例实测） |
+| 03 | 类型、布局、`repr(C)`、整数/浮点、转换、const 泛型、位域 S1 | 🟡 [03-类型、布局与转换.md](03-类型、布局与转换.md) 草稿 v0.1（类型/布局示例实测；含 OQ-U-06/05 注） |
 | 04 | 所有权、借用、move、生命周期（按已实现子集） | 🟡 [04-所有权、借用与生命周期.md](04-所有权、借用与生命周期.md) 草稿 v0.1（drop 示例实测） |
 | 05 | 失败语义：panic/checked arithmetic/`unchecked`/`Result`/`?` | 🟡 [05-失败语义与错误处理.md](05-失败语义与错误处理.md) 草稿 v0.1（Result/`?` 示例实测） |
 | 06 | `unsafe`、裸指针、`asm!`、`#[naked]`、中断 | 🟡 [06-unsafe、裸指针、汇编与中断.md](06-unsafe、裸指针、汇编与中断.md) 草稿 v0.1（示例 17 同型实测；QEMU 引用） |
 | 07 | `Cap`/`domain`/`Volatile`/`Mmio`/`fence`/原子/`Shared`/`UserPtr` | 🟡 [07-能力、MMIO、原子与共享状态.md](07-能力、MMIO、原子与共享状态.md) 草稿 v0.1（UserPtr 示例实测；Cap QEMU 引用） |
 | 08 | 模块、包、`#[internal]`、`mans.toml`、`lanc pkg` | 🟡 [08-模块、包与可见性.md](08-模块、包与可见性.md) 草稿 v0.1（`mod` 未实现如实标注） |
-| 09 | `String`/`Vec`/切片/`Option`/`Result`/闭包/`dyn`/用户泛型 | 🟡 [09-字符串、容器、trait 与闭包.md](09-字符串、容器、trait 与闭包.md) 草稿 v0.1（String/Vec/trait/泛型 S1–S5 示例实测） |
+| 09 | `String`/`Vec`/切片/`Option`/`Result`/闭包/`dyn`/用户泛型/const 泛型 v1 | 🟡 [09-字符串、容器、trait 与闭包.md](09-字符串、容器、trait 与闭包.md) 草稿 v0.1（String/Vec/trait/泛型 S1–S5 + const 泛型 v1 示例实测；17 个 man 块） |
 | 10 | 工具链：`build`/`run`/`fmt`/`doc`/`lsp`/`dap`/`test`/`audit` | 🟡 [10-工具链.md](10-工具链.md) 草稿 v0.1（命令以 `--help` 为准；test 示例 text） |
 | 11 | **第一个 UART 驱动教程**（x86 freestanding/QEMU） | 🟡 [11-第一个UART驱动教程.md](11-第一个UART驱动教程.md) 草稿 v0.1（教程 §11 + `examples/qemu/uart.man` → `BLM`；**QEMU x86_64 目标机实测；真机/干净 VM 未做；本批未重跑 QEMU**） |
-| 12 | 系统子集：no_std/no_alloc、内核/驱动约束 | 🟡 [12-系统子集与内核约束.md](12-系统子集与内核约束.md) 草稿 v0.1（no_alloc 示例实测） |
+| 12 | 系统子集：no_std/no_alloc、内核/驱动约束、OQ-U-05/06、B10–B13 指针 | 🟡 [12-系统子集与内核约束.md](12-系统子集与内核约束.md) 草稿 v0.1（no_alloc 示例实测；含位域 S1/const 泛型 v1） |
 | 13 | 从 C/Rust 迁移与常见坑 | 🟡 [13-从C-Rust迁移与常见坑.md](13-从C-Rust迁移与常见坑.md) 草稿 v0.1（迁移示例实测） |
 | 14 | **可运行示例集**（**19 个 ✅ 宿主正例 + 15 个负例** + **QEMU 7 例 + `lanc new` 流程**；`examples/` + `examples.json` + `scripts/manual-verify.ps1`；`examples/qemu/` + `scripts/manual-qemu-verify.ps1`；逐例实测；2026-12-24 增 `18-vec-sort-search.man` + 2 个 GAP-03 负例、`19-gap03-move-rehome.man` + 4 个 GAP-03 负例） | 🟡 宿主 **34/34** + QEMU 8/8 已实测（QEMU 仅目标机；**已进 CI blocking**；干净 VM/F-04 见 §6）；2027-01-01 修正 `09-string-format.man` 头注释 `formatted_len 20→34`（`examples.json` 期望 34；实测 34/34 保持） |
-| 15 | **不变量清单**（INV-01..10 用户视角 + 四条红线 + 已知边界 + 验证入口） | 🟡 首期整理 + §15.6 B9 + **§15.7 2027-01-01 状态注**（不新增/不扩大不变量；GL-05 未关闭） |
+| 15 | **不变量清单**（INV-01..10 用户视角 + 四条红线 + 已知边界 + 验证入口） | 🟡 首期整理 + §15.6 B9 + §15.7 状态注 + **§15.8 B10–B13 逐轮/边界**（非 B9；未重跑；不称 clean；不新增/不扩大不变量；GL-05 未关闭） |
 | 16 | **Pure 默认应用与桌面外壳（D112/D113；1.0 设计稿；D183：保留 1.0/BOMB、慢速开发、不永久移除；D185/D186：白帽/安全工具为 Pure 可选组件、默认不装、不列入 1.0/BOMB、不阻塞、未实施）**：Firefox 隔离 Linux VM/PCK 非原生、图片查看/编辑、视频、目录/构建白名单（非网络安全组）；垃圾桶/任务栏/菜单/Alt+Tab/紫色彼岸花/Lottie 开机动画 | 🟡 **设计稿，未实现**（非可运行；不属 GL-05；BOMB-APP6..8/UI6/7 新 Must） |
 | 17 | **C+3 候选获取与安装校验（E4；仅内部冻结候选，未发布）**（**C+3 冻结/不重打；C+4 内部候选见第 18 章**）：10 项交付（6 包 + `install.sh` 第 10 项 + `SHA256SUMS`/`SHA256SUMS-linux` + provenance）；local-build 声明；hash 校验（tar/installer）；C+2 保留缺陷候选；P12/P13/D119–D126/Windows FI | 🟡 **仅内部冻结候选（D119/D120；用户接受）；D121–D126 发布/上传冻结；非 release-ready/未发布**；C+3 旧 B04 PARTIAL 保留（不回溯）；C+3 不重打；C+4 见第 18 章（未完成验收/非 release-ready） |
 | 18 | **C+4 内部候选与已知限制（pinned `7539ff37`；D182：IR-43/IR-45/IR-46 CLOSED_BY_REVIEW 但 **C+4 仍含旧 IR-43/IR-45/IR-46/IR-47 → 冻结留档/不可验收/不重打/不发布/final DEFERRED；D178 用户选 A 暂不做 C+5**；R23–R28 不进 C+4；R27 clean（B6 27/40）；R28/IR-47 已收口（D188/v36；IR-47 CLOSED_BY_REVIEW；R28 clean；P26 更正））**：归档 `candidate-c4-7539ff37`（10 items；installer `9fd24720…`；Linux tar/deb/rpm/`install.sh`）；范围 B6 R1–R22 + D153 图标 + B04 修；变更 vs C+3；已知限制（`lanc.exe` PE 图标未嵌入、E03 PARTIAL、GAP-03/GL-11c OPEN、R-03/R-11 延后、R20 HOLD、R23 不含）；验证状态（Windows clean VM P20b+图标 4/4、audit 24/24、29FI 28/1、readiness 4/24；**Linux clean VM/final pending**）；D171/D174 文档口径 | 🔴 **内部候选；含旧 IR-43 → 冻结/不可验收/非 release-ready/不可关闭/final DEFERRED**（D167/D168/D176/D177；IR-43 已由 R23 修复并 CLOSED_BY_REVIEW，但 R23 不进 C+4；C+5 待用户决定；Linux clean VM 43/0/1；R24 门过/CI 待、不进 C+4；C+3/C+2 未动；R20 HOLD；不代签） |
-| 19 | **完整清单（源码对照，生成页）**：27 关键字、30 属性行、32 BI、19 CLI 行、104 诊断码、21 概念；[19-complete-list.md](19-complete-list.md) + [19-complete-list.template.md](19-complete-list.template.md) + `scripts/manual-index.ps1`（`-Sync`/`-CheckOnly`） | 🟡 生成页（2027-01-01；`manual-index -CheckOnly` PASS；证据 `docs/l9.5/gl-05-manual-index-2027-01-01.json`；不改 03/18/源码；GL-07 契约仍以 18 为准） |
+| 19 | **完整清单（源码对照，生成页）**：27 关键字、30 属性行、32 BI、19 CLI 行、104 诊断码、23 概念 + §7 特性快照（GL-04b S6/OQ-U-06/OQ-U-05 S1/B10–B13）；[19-complete-list.md](19-complete-list.md) + [19-complete-list.template.md](19-complete-list.template.md) + `scripts/manual-index.ps1`（`-Sync`/`-CheckOnly`） | 🟡 生成页（2027-01-01；`manual-index -CheckOnly` PASS；证据 `docs/l9.5/gl-05-manual-index-2027-01-01.json`；不改 03/18/源码；GL-07 契约仍以 18 为准） |
 
 ## 3. 写作规则
 
@@ -1131,3 +1131,16 @@
 - **同时修正**：`examples/09-string-format.man` 头注释 `formatted_len=20`→`34`（与 `examples.json` 期望/实测一致；`manual-verify` 仍 34/34）；`15` §15.7 状态注；README §2 表 01–13/15/19 状态与本节。
 - **证据/边界**：16/16 只证明“宿主可运行块按当前 lanc 通过”；`text` 块（规划/负例/QEMU/片段）由既有证据/边界覆盖；不是“只读能写代码”独立验证，不是性能/全量门/clean；GL-05 未关闭（GL-05/06/07=1/3）；P0 GAP-03/07/25 OPEN；IR-83 OPEN。
 - **请求/余项**：见 `docs/l9.5/parallel-docs-requests-2027-01-01.md`；未做：教程 v0.3.4 归档/独立复核、clean VM/真机、B10–B13 进教程、GL-04b 收口（Lead）、`Once`/`SpinLock` BI 归类（GL-07/Lead）。
+
+## 47. 2027-01-01 manual-writer B5：OQ-U-06 const 泛型 v1 / OQ-U-05 位域 S1 / GL-04b S6 / B10–B13 同步（教程 v0.3.5、19、15；GL-05 未关闭）
+
+> 触发：Lead B5 指令（D517 提交路径限定；只写 GL-05 文档；不关 GL-05/Gate；不称 clean）。快照 HEAD `97c272771`（Lead D516/D517 文档 `7096ba166` 不改变语义）；**OQ-U-05 S2+ 由 core-2 推进中**——本节按 **S1 已落、语义未实现** 写；若后续 S2+ 落地，以 core-2 最新提交/计划为准，不把未落语义写成可用。提交拆 B5-1/B5-2（`git commit --only -- <自己文件>`，提交后 `show --stat` 核对只含本线文件；见 §47 末）。
+
+- **教程 v0.3.5（2027-01-01；md 141,746 B）**：新增 §8.4.1 **const 泛型 v1（OQ-U-06）**（`const N: usize`；Buffer/Arr/zeros/impl；`N` 参与类型身份、`N=0` 合法；显式实参/`+ - * / %`；示例 `len=4 sz=4 z0=0` 实测）；§2.8/§6.1 **位域 S1（OQ-U-05）**（语法 `field: u8 : N` + 基类型/位宽校验；语义未实现 → `E-UNSUPPORTED`；S2–S6 待做）；§8.4/§12 **GL-04b S6** 状态（`1042ce592`；GAP-05 仍 OPEN；收口由 Lead；未完成项列明）；新增 **§12B B10–B13 逐轮摘要**（非 B9；未重跑；不称 clean）；附录 D 增加 const 泛型/位域/B10–B13 行；完整块 13→14；12A 正文仅更新指针。
+- **参考手册**：`03`（布局/位域 S1/const 泛型/失败语义）、`09` §9.5.1（const 泛型 v1 + 可运行示例）、`12`（系统子集/位域/const 泛型/B10–B13 指针）、`13`（迁移表）；`manual-reference-check` **17/17 PASS**（13 章；+const 泛型示例；宿主 `lanc --run`）；`gl-05-reference-check-2027-01-01.json` 更新。
+- **15 §15.8（B10–B13 逐轮/边界）**：非 B9；B10 28/40 停、B11 6/40 停、B12 1/40 停、B13 40/40 收口 **clean 0/40**；B10–B12 未 clean；不新增/不扩大不变量；A57 拒/IR-83 OPEN、`vec_extend(v1,v2)` 保守拒、A59 codegen 修复、B13-R3/R11 评估不关 GL-04a/04c；§15.7 指针更新。
+- **19 完整清单（本次重生成）**：**104 诊断码**（含 `E-MONO-BUDGET`/`E-TRAIT-BOUND`）+ 27 关键字/30 属性行/32 BI/19 CLI 行/23 概念（附录 D）+ **§7 特性状态快照**（GL-04b S6 / OQ-U-06 / OQ-U-05 S1 / B10–B13；手工摘要、非源码枚举；不写收口/不称 clean）；`manual-index -CheckOnly` PASS；证据 `gl-05-manual-index-2027-01-01.json` 更新；脚本/模板 104 计数保持。
+- **校验（2027-01-01 14:22；`-v035` 证据）**：`manual-verify` **34/34**；`manual-tutorial-check` **14/14**（原 13）；`manual-fragments-check` **0 failed**（fences 130；complete-main 14；blocks 65；fragments 39；planned-fragment 3）；`manual-fragments-verify` **28/28**；`manual-reference-check` **17/17**；`manual-index -CheckOnly` **PASS**；`doc_budget` PASS；证据 `docs/l9.5/gl-05-*-2027-01-01-v035.json`（4 份）+ 参考/清单证据。
+- **HTML 重建（2027-01-01 14:21:56）**：桌面 `Man语言-零基础教程.html` **315,055 B / SHA256 `8514dc627730de24a6a96794f6588044a7957a6ce312fbb32b38ca57e569780f`**；对应 md 141,746 B。v0.3.4 284,494/`053880d1…` 保留为历史（不删）；**v0.3.5 尚未归档/未独立复核**（归档后置）。
+- **边界/不宣称**：B10–B13 仅按台账同步、**未重跑/未 verify/未独立复核**；OQ-U-05 仅 S1、语义未实现（S2–S6 待 core-2；GAP-28/GL-11a 仍开）；OQ-U-06 为 v1（限制见 §8.4.1）；GL-04b 是否收口由 Lead/验收；B14+ 未进本批；`Once`/`SpinLock` BI WARN 仍 OPEN（ISS-20270101-04；不改 03/18）；GL-05 未关闭（GL-05/06/07=1/3，仅 GL-07 CLOSED F1）；Gate-L NOT_PASSED；1.0 未完成；不称 clean/已发布/已证明；P0 不 waiver。
+- **B5 提交（D517 协议）**：B5-1 `f2c86000f`（教程/参考手册/15/HTML/证据；`show --stat` 仅 11 个本线文件）；B5-2 为 19/README/盘点/请求（见 `git log --oneline -- docs/manual/README.md`）；未带入他人 staged 文件；若后续发现混入按 Lead 指示报告、不 reset/force。

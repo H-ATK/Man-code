@@ -1,11 +1,11 @@
 {
     "kind":  "man-complete-list-evidence/1",
-    "generated_at":  "2027-01-01 14:08:11 +08:00",
+    "generated_at":  "2027-01-01 14:21:29 +08:00",
     "generator":  "scripts/manual-index.ps1 -Sync",
-    "source_commit":  "840744887",
+    "source_commit":  "7096ba166",
     "output":  "docs\\manual\\19-complete-list.md",
-    "md_len":  19196,
-    "md_sha256":  "569c2c15d5e791e45413aad479723f8910f23907ea4ad9beba52f212438e6981",
+    "md_len":  21156,
+    "md_sha256":  "aef1a94a83aabc23d9ed6467070d07e47d77c0926ecd5e45a5e52849e4e31cab",
     "counts":  {
                    "keywords":  27,
                    "attr_rows":  30,
@@ -14,7 +14,7 @@
                    "bi_rows":  32,
                    "diagnostics":  104,
                    "cli_rows":  19,
-                   "concepts":  21
+                   "concepts":  23
                },
     "diag_groups":  {
                         "E-DOCTOR-*":  11,

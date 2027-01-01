@@ -11,19 +11,22 @@
 | B2 | `a71746f3e` | 教程 v0.3.4（§2.8 布局、§8.4/§12 用户泛型、附录 B/C/D 修正）+ HTML 重建 + 4 份 `-v034` 证据 |
 | B1b/B2b | `76ecb13c2` | GL-04b 状态同步（S1–S5 已落 + S6 规范回填；不写收口）+ 教程/HTML 最终版（123,826 B / 284,494 B / `053880d1…`@14:08:15）+ 19 重生成 104 码 + 证据刷新 |
 | B3 | `aecc0794e` | 参考手册 01–13 草稿（13 文件）+ `scripts/manual-reference-check.ps1`（16/16 PASS；证据 `gl-05-reference-check-2027-01-01.json`）+ README §2/§46 + 15 §15.7 + examples/09 注释修正 + 本文件；**open-issues ISS-20270101-04 已追加但未随此提交（共享文件有其他线未提交编辑，见 §3 事件）** |
+| B5-1 | `f2c86000f` | 教程 v0.3.5（§8.4.1 const 泛型 v1、§2.8/§6.1 位域 S1、§12B B10–B13 逐轮、GL-04b S6）+ 参考手册 03/09/12/13 + 15 §15.8 + `-v035` 证据 + 参考证据；`show --stat` 仅 11 个本线文件 |
+| B5-2 | 本次提交（`git log -- docs/manual/README.md`） | 19 重生成 104 码 + §7 特性快照；README §2/§47；盘点/请求更新；`git commit --only --` 仅本线文件 |
 
-**核心证据**：`gl-05-manual-inventory-2027-01-01.md`；`gl-05-manual-index-2027-01-01.json`（19：19,196 chars，`md_sha256=569c2c15…`，104 码；`-CheckOnly` PASS）；`gl-05-*-2027-01-01-v034.json`（manual-verify 34/34、tutorial-check 13/13、fragments-check 0 failed [fences 128；complete-main 13；blocks 64；fragments 39]、fragments-verify 28/28）；`gl-05-reference-check-2027-01-01.json`（13 章/16 `man` 块/16 passed）。
+**核心证据**：`gl-05-manual-inventory-2027-01-01.md`；`gl-05-manual-index-2027-01-01.json`（19：**21,156 chars，`md_sha256=aef1a94a…`，104 码，23 概念**；`-CheckOnly` PASS）；`gl-05-*-2027-01-01-v035.json`（manual-verify 34/34、tutorial-check **14/14**、fragments-check 0 failed [fences 130；complete-main 14；blocks 65；fragments 39]、fragments-verify 28/28）；`gl-05-reference-check-2027-01-01.json`（13 章/**17 `man` 块/17 passed**）；旧 `-v034` 证据保留。
 
 ## 2. 请求 Lead / 其他线（不阻塞本线后续 docs）
 
 1. **GL-05 验收/勾选**：本线不勾 Gate 清单；请 Lead 按 `规划清单/Man三环Gate清单.md` L133–L142 评审本批（参考手册草稿/完整清单/教程 v0.3.4/证据）；**GL-05 仍未关闭（GL-05/06/07=1/3，仅 GL-07 CLOSED F1）**；P0 GAP-03/07/25、GL-04/08/11 依赖未清。
-2. **教程 v0.3.4 归档/独立复核**：桌面 HTML 已重建 **284,494 B / SHA256 `053880d1e0b76a7ad576e38448d942de1067327e859da3d4787494a027eb557c` @2027-01-01 14:08:15**；旧 v0.3.3 263,565/`ae773781…` 与历史 28 份归档保留（不删）；**v0.3.4 尚未归档/未独立复评**（若要归档 29/29，请 Lead 安排；本线不自行改归档/不宣称）。
-3. **GL-04b 收口**：S1–S5 已落地（`af11c4165`→`6bc60d69d`）、S6 规范回填 `1042ce592` 已提交；**是否收口由 Lead/验收**；本线按“实施中、收口未定”写，不写关闭；后续新提交/收口若改变用户可用面，可再同步教程/09/12 章（单次 docs 增量）。
-4. **B10–B13 语义进教程/15**：未做（B9 仅在 12A/14 §14.9/15 §15.6；B10-R1/R2 仅短注）；是否/何时逐条进教程需 Lead 定范围（需重跑/补证据；本轮不追未收口批次）。
-5. **`Once`/`SpinLock` source-only types（contract-bi WARN）**：见 `open-issues-2027-01-01.md` **ISS-20270101-04**（P2/OPEN）；请 Lead/GL-07 决定归类/是否补 BI；本线未改 03/18；`19` §3 只注明 WARN、不写成用户可用。
-6. **clean VM/真机/arm64 教程实跑、“只读文档能写代码”独立验证**：非文档可解；本线不宣称；请环境/用户/独立窗口；QEMU 证据保留 `gl-05-qemu-verify-2026-12-22.json`（8/8；x86_64 TCG）。
-7. **教程后续版本/HTML 范围**：本批只把 §2.8/§8.4/§12/附录 B/C/D 增量维护在 00 教程并重建桌面 HTML；**参考手册 01–13 不在桌面 HTML 内**（HTML 生成器只读 00）。若 Lead 要求把参考手册并入 HTML/新增章节，请指示（本线不自行扩大 HTML 范围/不重写全文）。
-8. **完整清单覆盖口径**：`19` 由 18/03/源码/教程附录提取；BI 是 32 项概念索引（源码 131 函数/33 类型；`Once`/`SpinLock` WARN；83 source-only 函数名不逐条列）；若 Lead 需要“全量内建函数清单”，需另定单一源（当前不在 GL-05 判据/B1 范围）。
+2. **教程 v0.3.5 归档/独立复核**：桌面 HTML 已重建 **315,055 B / SHA256 `8514dc627730de24a6a96794f6588044a7957a6ce312fbb32b38ca57e569780f` @2027-01-01 14:21:56**（md 141,746 B）；v0.3.4 284,494/`053880d1…`、v0.3.3 263,565/`ae773781…` 与历史 28 份归档保留（不删）；**v0.3.5 尚未归档/未独立复评**（归档/独立验证后置）。
+3. **GL-04b 收口 / OQ-U-06**：S1–S5 已落地（`af11c4165`→`6bc60d69d`）、S6 规范回填 `1042ce592` 已提交；**是否收口由 Lead/验收**（本线不写关闭）；**OQ-U-06 const 泛型 v1 `aaae9bd36` 已落地**（仅 usize/显式实参/`+ - * / %`；限制见教程 §8.4.1/09 §9.5.1）；GAP-05 仍 OPEN。
+4. **B10–B13 已进教程/15（B5；未重跑）**：教程 **§12B** + **15 §15.8** 按台账逐轮摘要（B10 28/40 停、B11 6/40 停、B12 1/40 停、B13 40/40 收口 clean 0/40；非 B9；不称 clean；IR-83 OPEN）；**未重跑/verify/独立复核**；是否补验证/进 B14+ 待 Lead 后置窗口。B10-R1/R2 修 A40/A47 不追溯改 B9。
+5. **OQ-U-05 位域 S1 已同步**：`516ed13f8`（仅语法+基类型/位宽校验；语义未实现 → `E-UNSUPPORTED`）；S2–S6 由 core-2 推进中；**文档按 S1 现状写，后续 S2+ 落地后需再同步**（教程 §2.8/§6.1、参考 03/12、19 §7 快照、15 §15.8 注）。
+6. **`Once`/`SpinLock` source-only types（contract-bi WARN）**：见 `open-issues-2027-01-01.md` **ISS-20270101-04**（P2/OPEN）；请 Lead/GL-07 决定归类/是否补 BI；本线未改 03/18；`19` §3 只注明 WARN、不写成用户可用。
+7. **clean VM/真机/arm64 教程实跑、“只读文档能写代码”独立验证**：非文档可解；本线不宣称；请环境/用户/独立窗口；QEMU 证据保留 `gl-05-qemu-verify-2026-12-22.json`（8/8；x86_64 TCG）。
+8. **教程后续版本/HTML 范围**：本批在 00 教程增量维护 §2.8/§6.1/§8.4.1/§8.4/§12/§12B/附录 D 并重建桌面 HTML；**参考手册 01–13 不在桌面 HTML 内**（HTML 生成器只读 00）。若 Lead 要求把参考手册并入 HTML/新增章节，请指示（本线不自行扩大 HTML 范围/不重写全文）。
+9. **完整清单覆盖口径**：`19` 由 18/03/源码/教程附录提取（BI 32 概念索引；源码 131 函数/33 类型；`Once`/`SpinLock` WARN；83 source-only 函数名不逐条列）+ **§7 特性快照（手工摘要、非源码枚举）**；若 Lead 需要“全量内建函数清单”，需另定单一源。
 
 ## 3. 本线发现并已修（文档写域内；不涉及代码/18/03/CI）
 
@@ -33,10 +36,11 @@
 - 未改 `crates/**`、`status/**`、`AGENTS.md`、`HANDOFF.md`、`规划清单/**`、`设计文档/**`、CI；未删证据；未 `git add -A`；只推 main；docs-only `[skip ci]`。
 - **共享 index 事件（如实）**：`aecc0794e` 因并发 git index 同时带入了 std-host 已 staged 的 G8-0 Pool 分片 4 文件（`docs/l9.5/gl-08-host-std-slice4-2027-01-01.md`、`std/README.md`、`std/crates/man-alloc/src/{lib.rs,pool.rs}`、`std/crates/man-alloc/tests/{pool_contract.rs,pool_no_alloc.rs}`、`std/crates/man-std/src/lib.rs`）。内容未改、未丢失；本线只 `git add` 自己的文件但无法控制共享 index 的并发暂存；未 reset/force（不重写历史）；已告知 std-host；请 Lead/记录以 `aecc0794e` 为实际 commit，std-host 无需重复提交这些文件、不删证据。
 - **`open-issues` 共享文件**：本线只追加 ISS-20270101-04（`Once`/`SpinLock` source-only BI WARN；P2/OPEN）；工作树同时含 std-host（ISS-02）/dap-debug（ISS-05）未提交编辑，故本线未整文件 `git add` 抢占提交；待相应线提交后核对（若对方提交包含本条目，以实际 commit 为准；若仍缺，再由本线或 Lead 补）。
+- **B5 文档增量**：教程 v0.3.5（const 泛型 v1、位域 S1、B10–B13 §12B、GL-04b S6、附录 D、§12）；参考 03/09/12/13；15 §15.8；19 重生成 104 码 + §7 特性快照；README §2/§47；HTML 315,055/`8514dc62…`@14:21:56（v0.3.5 未归档/未独立复核）。**未改源码/03/18/CI；未删证据；B5-1/B5-2 用 `--only` 路径限定提交并 `show --stat` 核对。**
 
 ## 4. 未做/阻塞/边界（如实）
 
-- **未做**：独立“只读文档能写代码”试用/验收；clean VM/真机/arm64 教程实跑；教程 v0.3.4 归档/独立复核；B10–B13 逐条进教程/15；GL-05 关闭/Gate 勾选；P0 GAP-03/07/25 收口；GL-04a/04c、GL-08、GL-11 实现；性能/全量门/完整 conformance/审计/发布（D514 后置）。
-- **参考手册是草稿 v0.1**：`man` 块 16/16 经宿主 `lanc --run` 通过，仅证明这些宿主示例当前可运行；`text` 块（规划/负例/QEMU/`lanc test`/片段）由既有证据/边界覆盖，不逐块运行；不是性能/全量/独立复核证据。
-- **不宣称**：GL-05 关闭、Gate-L 通过、1.0 完成、clean、已发布、`只读文档能写代码` 已独立验证、真机/干净 VM/arm64 已跑、GL-04b 收口、B10–B13 已进教程、`Once`/`SpinLock` 已作为用户可用特性。
-- **后续建议**：D514 最终验证阶段统一全量门/独立复核/verify；本线可继续做 docs-only：教程 v0.3.4 归档记录（若 Lead 授权）、参考手册逐章 review 修订、B10–B13 教程增量（若 Lead 定范围）、`parallel-docs-requests` 归档。
+- **未做**：独立“只读文档能写代码”试用/验收；clean VM/真机/arm64 教程实跑；教程 v0.3.5 归档/独立复核；B10–B13 重跑/verify/独立复核；B14+ 进教程；OQ-U-05 S2–S6（core-2；后续落地再同步）；GL-05 关闭/Gate 勾选；P0 GAP-03/07/25 收口；GL-04a/04c、GL-08、GL-11 实现；性能/全量门/完整 conformance/审计/发布（D514 后置）。
+- **参考手册是草稿 v0.1**：`man` 块 **17/17** 经宿主 `lanc --run` 通过，仅证明这些宿主示例当前可运行；`text` 块（规划/负例/QEMU/`lanc test`/片段）由既有证据/边界覆盖，不逐块运行；不是性能/全量/独立复核证据。
+- **不宣称**：GL-05 关闭、Gate-L 通过、1.0 完成、clean、已发布、`只读文档能写代码` 已独立验证、真机/干净 VM/arm64 已跑、GL-04b 收口、OQ-U-05 语义已实现、B10–B13 已重跑/已 clean、`Once`/`SpinLock` 已作为用户可用特性。
+- **后续建议**：D514 最终验证阶段统一全量门/独立复核/verify；本线可继续做 docs-only：教程 v0.3.5 归档记录（若 Lead 授权）、参考手册逐章 review 修订、OQ-U-05 S2–S6 落地后的文档同步、B14+ 逐批同步（若 Lead 定范围）。

@@ -71,7 +71,21 @@
 
 > 术语表（给完全零基础）见教程 00 附录 G；每章“概念→例子→预期/错误→常见坑”见教程 §1–§11，以及参考手册 `01`–`13`（`docs/manual/01-*.md` … `13-*.md`）。
 
-## 7. 复现与证据
+## 7. 近期特性状态快照（2027-01-01；手工摘要，非源码枚举；随 B5 同步）
+
+> 本节是**状态快照**（不是源码生成的枚举表；不替代 03/05/06/18/22 与实测）。非枚举部分仍是上文生成表；本节只同步截至 2027-01-01（快照 HEAD `97c272771`）的 GL-04b S6、OQ-U-06、OQ-U-05 S1、B10–B13 状态；**不写收口/不称 clean**。
+
+| 特性 | 状态（截至 2027-01-01） | 边界/证据 |
+|---|---|---|
+| GL-04b 用户泛型 | S1–S5 已落地（`af11c4165`→`6bc60d69d`）；S6 规范回填 `1042ce592` 已提交；**是否收口由 Lead/验收决定（本页不写关闭）** | 06 §3.4.5；22 GAP-05 **仍 OPEN**；未落：隐式推断、方法级泛型、泛型 trait 声明、用户 trait bound/coherence、`Vec`/`Map` 级 dogfood、未实例化泛型体检查、LSP 泛型签名展示 |
+| OQ-U-06 const 泛型 v1 | **已落地**（`aaae9bd36`） | `const N: usize`（**仅 usize**）；显式实参（整数/顶层 const/当前 `N`/`+ - * / %` 与括号）；`Buffer<const N>`/`Arr<const N>`/`zeros`/`impl<const N>`；`N` 参与类型身份、`N=0` 合法；mangling `k<值>`；`E-MONO-BUDGET`；限制/诊断见教程 §8.4.1、参考手册 09 §9.5.1、GL-04b 计划 §8 |
+| OQ-U-05 位域 | **仅 S1 语法/校验已落地**（`516ed13f8`）；**语义未实现** | `field: u8 : N`（基类型仅 u8/u16/u32/u64；宽度 1..=bits 字面量；非法 → `E-UNSUPPORTED`）；`--check` 明确 `E-UNSUPPORTED`（不静默当普通字段）；布局/同基类型打包/LSB 掩码读写/RMW/禁取址借用/`offset_of`/MMIO 未做；S2–S6 待做；GAP-28/GL-11a 仍开；计划 `docs/l9.5/oq-u-05-bitfields-plan-2027-01-01.md` |
+| B10–B13 | 非 B9；B10 **28/40 停**、B11 **6/40 停**、B12 **1/40 停**、B13 **40/40 收口自停**；clean：B10–B12 未 clean、B13 **0/40**；**不称 clean** | 逐轮语义/边界见教程 §12B 与 `15` §15.8；本页未重跑；IR-83 OPEN；GL-04a/04c 未完成；B14+ 不在本页 |
+| GL-05 | **未关闭**（GL-05/06/07=1/3，仅 GL-07 CLOSED F1） | 本页为 GL-05 生成对照页；Gate-L NOT_PASSED；1.0 未完成；P0 不 waiver；不称 clean |
+
+> 注：`E-MONO-BUDGET`、`E-TRAIT-BOUND` 均已在 §5 的 104 条 `codes::ALL` 全量表中；GL-04b S5 使码表 103→104。`Once`/`SpinLock` source-only types 仍为 `contract-bi` WARN（见 open-issues ISS-20270101-04；本页不改 03/18）。
+
+## 8. 复现与证据
 
 - 生成（只写本页与证据 JSON）：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\manual-index.ps1 -Sync`
 - 校验（只读；文件漂移或计数不符 exit 1）：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\manual-index.ps1 -CheckOnly`
