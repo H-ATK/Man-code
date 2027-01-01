@@ -2,7 +2,7 @@
 
 > **性质声明（必须前置）**：本报告是 **Lead 派出的独立 AI（auditor）预审**，**不是外部人工审计、不是第三方审计、不是签核**；**不代签、不关闭 Gate/IR/GL、不改源码/status/Gate 清单/HANDOFF/AGENTS、不预判 clean/Gate 通过/Gate-L 通过/1.0 完成**。只读为主，仅有界定向验证（见 §4）；不跑全量门、完整 conformance、全量 QEMU、全量 probes、性能、CI 等待；不做外部发帖/邀请/发布。
 >
-> **快照**：2027-01-01 约 14:30–14:50 +08；定向测试运行于 **HEAD `2725a829d`**（S6）的干净源码树；报告写定/提交时 **HEAD = `65c48f803`**（Lead D520 状态同步，docs-only，未改源码）。预审期间 HEAD 从 `d3aaeefa5` 依次推进到 `6d2ac69a4` → `8abf5aed4` → `7919f8d69` → `a3318be78` → `b06e31aaa` → `8e1c9c6ee` → `38b2b6c75` → `2725a829d` → `65c48f803`；**本报告是移动目标上的时点快照**，后续提交以 git 为准。写定时工作区另有：manual-writer B8 的 `docs/manual/**` + GL-05 v036 证据 WIP（部分已 staged）、一份既有脏的 `gl-05-qemu-verify-2026-12-22.json` 等；本报告不评价未提交内容。
+> **快照（含写定后修订）**：2027-01-01 约 14:30–14:43 +08；定向测试运行于 **HEAD `2725a829d`**（S6）的干净源码树；报告初稿提交 `3defa8add` 的父提交已含 `65c48f803`（D520 同步）、`5224c77f0`（B8 位域文档同步）、`39efed859`（fixer 独立复核 ISS-07→FIXED）；本次修订计入上述写定后进展（见 §7）。预审期间 HEAD 从 `d3aaeefa5` 依次推进到 `6d2ac69a4` → `8abf5aed4` → `7919f8d69` → `a3318be78` → `b06e31aaa` → `8e1c9c6ee` → `38b2b6c75` → `2725a829d` → `65c48f803` → `5224c77f0` → `39efed859` → `3defa8add`；**本报告是移动目标上的时点快照**，后续提交以 git 为准。写定时工作区另有：`docs/l9.5/gl-05-qemu-verify-2026-12-22.json` 脏修改、`open-issues` 的修复回填 WIP、verify-runtime 观察文档/JSON 未跟踪、若干历史未跟踪证据/缓存；本报告不评价未提交内容。
 >
 > **写作用域**：仅本文件（`docs/l9.5/independent-preaudit-2027-01-01.md`）。**未追加 open-issues**：本次未发现未被队列覆盖的既有/超范围 bug（ISS-07 已由 core-2 登记）；本报告发现均为声明/证据/状态/流程/协调类，直接报 Lead。**未改源码/status/AGENTS/HANDOFF/Gate/Gate 清单/他人 WIP**。
 >
@@ -14,7 +14,7 @@
 - **已独立复跑的核心声明成立**（HEAD `2725a829d`，源码树干净时）：`lanc` bin 单测 75/75、DAP 112/112、bitfields 14/14、generics 8/8、const_generics 3/3、volatile_field 2/2、`std/` 55 tests 通过（连续 5 次；首次异常见 R-09）。提交范围与“各自写域、路径限定”在观察窗口内一致，未再发现 `aecc0794e` 式混提交。
 - **需要 Lead 在最终验证前重点处理的 3 件事**：
   1. **CI 无 D514+ 绿**：截至 14:45 +08，所有 D514+ 代码/修复提交的 `ci` 运行仍是 `queued`（29 个 in_progress；最新完成 run #3294 为 failure：Windows Tests，提交是 D514 前的 B38-R28 `72f3eeffd`）；**D517 混提交 `aecc0794e` 因 `[skip ci]` 未触发 CI，其中 Pool 代码从未经 CI**（R-02）。
-  2. **ISS-07（P1，既有 Volatile/Mmio 结构体字段静默错值）由 core-2 在 S5 自修，状态 FIXED-待复核**；定向 `volatile_field` 2/2 通过，但**仍需 fixer/Lead 独立复核**；manifest 在 14:38:55 更新后已列入 ISS-07、HANDOFF 已补（预审早期 14:35:46 尚未列；仍为 FIXED-待复核，R-01）。
+  2. **ISS-07（P1，既有 Volatile/Mmio 结构体字段静默错值）已由 fixer 独立复核通过→FIXED（`39efed859`，新增 `volatile_layout_review` 3 tests；本次实跑 3/3）**；core-2 修复 `b06e31aaa` 的定向 `volatile_field` 2/2 也通过；残余风险（fixer 报告 §4：debug/static/packed 等）与 **manifest/HANDOFF 尚未同步 FIXED**（14:41 仍写“FIXED-待复核/复核中”）见 R-01。
   3. **“tests 2917”仍是 B39-R10 基线**：D514 后根 `crates/` 测试函数 3032→3075（+43），另加独立 `std/` 55 tests；`manifest.tests`/证据计数未重基线；这在 D514 下是时点后移、不是造假，但应在入口明确标“R10 基线，未含 D514+ 新增”，最终验证统一重算（R-03）。
 
 **总评**：当前阶段“声明 > 证据”的严重过度声明**未发现**；主要风险是 **CI/全量门/独立复核/性能等被 D514 后置后尚未收回**，加上快速并行导致的**状态与证据口径漂移**。本预审不构成 clean/Gate 通过/收口意见。
@@ -23,7 +23,7 @@
 
 ### 2.1 Gate 与状态口径（确认）
 
-- `status/manifest.json`（写定 `updated_at=2027-01-01T14:38:55+08:00`，D520 同步后）：`tests=2917`、`gates.gate_l=NOT_PASSED`、`gate_e=BLOCKED_BY_GATE_L`、`gate_s` 未开始、`open_ir=IR-83 [P0] OPEN`、`release_status=NO_RELEASED_VERSION`、`common01.status=NOT CLOSED; all 5 items unsigned; COMMON-01-4 unmet`；`open_issues` 已列 ISS-01..07；`state` 已写 D519“语言设计未完不搞试用”、core-2 下一项 GL-04e、ISS-07 交 fixer 复核、不称 clean。
+- `status/manifest.json`（写定 `updated_at=2027-01-01T14:38:55+08:00`，D520 同步后）：`tests=2917`、`gates.gate_l=NOT_PASSED`、`gate_e=BLOCKED_BY_GATE_L`、`gate_s` 未开始、`open_ir=IR-83 [P0] OPEN`、`release_status=NO_RELEASED_VERSION`、`common01.status=NOT CLOSED; all 5 items unsigned; COMMON-01-4 unmet`；`open_issues` 已列 ISS-01..07（其中 **ISS-07 在 manifest 仍 `FIXED-待复核`，而 `39efed859` 已将 open-issues 标 FIXED——待 Lead 同步**）；`state` 已写 D519“语言设计未完不搞试用”、core-2 下一项 GL-04e、ISS-07 交 fixer 复核（写定后已复核通过、待同步）、不称 clean。
 - `规划清单/Man三环Gate清单.md` 当前结论（Gate-L = NOT PASSED；GL-04b/e/f、GL-05/06/07/08/09/10、GL-11 未完成；GL-01 部分红；P0 GAP-03/07/25 未关闭）**方向正确**；但该文件 GL-04b/GL-05/GL-08 的明细仍停留在旧时点（见 R-05），**明细不能当当前进度台账**，顶层结论与 manifest 一致。
 - B39 停于 R10/40（`8657396f4`、回填 `47cbfcc77`；991/991、2010.83s；R11–R40/B40 不跑）；`B39 clean 0/10`、`GL-05/06/07=1/3` 在 AGENTS/HANDOFF/manifest 一致；无“clean/1.0/Gate 通过”声明。
 - **D514 后置边界**：预审期间未发现 D514 后的全量门/完整 conformance/QEMU/probes/性能回填证据；各代码提交信息/计划明确写“未跑全量门按 D514 后置”“不写收口”；符合 D514/D91 最终验证恢复的约定（不是 waiver）。
@@ -37,7 +37,7 @@
 | OQ-U-05 位域 S1–S6 | S1 `516ed13f8`、S2 `d26385267`、S3/S4 `7919f8d69`、S5 `b06e31aaa`、S6 `2725a829d` | `bitfields.rs` 静态 `#[test]`：4→7→11→13→14；S3/S4 提交 5 文件（check/resolve/lower/bitfields/plan），S5 5 文件（ty.rs/bitfields/volatile_field/open-issues/plan），S6 7 文件（mono.rs/bitfields/plan/05/06/19/22）；HEAD 实跑 bitfields 14/14、volatile_field 2/2。S6 规范回填 + const 泛型位宽补丁（`mono.rs` 13 行）**仍是“已落不写收口”**：`GAP-28/GL-11a` 仍开；v1 限制（const/static/const fn 构造位域拒绝、Volatile/Mmio/Cap<Mmio> 含位域拒绝、未初始化 RMW 拒绝、无 C 位域交叉验证等）在计划 §5 保留。 |
 | GL-11e DAP 切片 1–3 + 全局 DWARF + Globals | `4110fd85e`、`97c272771`、`93f67a816`、`6d2ac69a4`、`38b2b6c75` | 每提交 `dap.rs`/DAP 测试/报告/必要时 open-issues；`crates/lanc/tests/dap.rs` 的 `#[test]` 110→110→111→112（HEAD 实跑 112/112）；`cargo test -p lanc --bin lanc` 实跑 75/75（与报告“bin 75”一致；`--list` 75）。`6d2ac69a4` 仅 `emit.rs`+`global_debug_info.rs`(3 tests)+报告+open-issues，**未混 core-2 WIP**；codegen 测试静态 40→43。**边界**：DAP 后端仍是 Windows x64 PE `.pdata`/`.xdata` 启发式非 DWARF CFI、Linux/裸机/panic 载荷未做（ISS-05）；DAP Globals 在 `38b2b6c75` 完成子项 2 的 DAP 端，但 `Box/HashMap`、`print` 行、decl_line 等子项 1/3 仍待（ISS-06 OPEN）；**GL-11e/GAP-24 未关**。 |
 | GL-08 独立运行时参考（std-host） | 分片 1 `18a0f7f80`、分片 2 `6fa6a8aff`、分片 3 `df50971c2`、分片 4 落入 `aecc0794e`（D517） | `std/` 独立 Cargo 工程，静态 `#[test]` 55；本次实跑 `cargo test --manifest-path std/Cargo.toml` 5 次通过（55 tests；含子进程打印 56 行；首次异常见 R-09）。报告明确：**非 Man 端到端、未接 `lanc`/根工作区**、Linux musl 仅 `cargo check` 未实跑、PlatformSpec 能力矩阵未进编译器诊断；`GL-08/GAP-17/GAP-20` 未关（ISS-02 OPEN）。**不能当作“Man 标准库已可用”**。 |
-| GL-05 手册/教程/完整清单 + COMMON-01 | B0 `98c59e792`、B1 `776b242ba`、B2 `a71746f3e`、B3 `aecc0794e`、B4 `dfb5852b8`、B5-1 `f2c86000f`、B5-2 `a2a991ef0`、B6 `51ae12fad`/`d3aaeefa5`、B7 `1dd94f18f`、同步 `a3318be78`；B8 写定时为工作区 WIP | GL-05 证据 JSON（本机）：完整清单 27 关键字/30 属性行/32 BI/19 CLI/104 诊断码/23 概念，checks PASS、`manual-index` PASS；参考手册 13 章 17/17 个 man 块 `lanc --run`；示例 34/34；教程完整块 14/14；片段 28/28（8 个 N/A，需最终验证）。**边界**：`GL-05` 未关；B6 证据文件是 2027-01-01 快照，写定时已落后于 S3–S6/D518/D519（R-05/R-13）；教程 v0.3.5 的位域仍是 S1 快照（明确标“语义未实现 ⬜”，不是过度声明）。 |
+| GL-05 手册/教程/完整清单 + COMMON-01 | B0 `98c59e792`、B1 `776b242ba`、B2 `a71746f3e`、B3 `aecc0794e`、B4 `dfb5852b8`、B5-1 `f2c86000f`、B5-2 `a2a991ef0`、B6 `51ae12fad`/`d3aaeefa5`、B7 `1dd94f18f`、同步 `a3318be78`；**B8 `5224c77f0`**（教程 v0.3.6/03/12/13/15 §15.9/19 §7 同步位域 S1–S6；15/15·34/34·18/18；S1–S6 已落未收口；GAP-28/GL-11a 仍开、GL-05 未关） | GL-05 证据 JSON（本机）：完整清单 27 关键字/30 属性行/32 BI/19 CLI/104 诊断码/23 概念，checks PASS、`manual-index` PASS；参考手册 13 章 17/17 个 man 块 `lanc --run`；示例 34/34；教程完整块 14/14；片段 28/28（8 个 N/A，需最终验证）。**边界**：`GL-05` 未关；B6 证据文件是 2027-01-01 快照，写定时已落后于 S3–S6/D518/D519（R-05/R-13）；B8 前教程 v0.3.5 的位域是 S1 快照（明确标“语义未实现 ⬜”，不是过度声明），B8 已同步至 S1–S6 但仍标未收口。 |
 | fixer ISS-01/ISS-03 | `add72c116`（grammar_contract）、`3376fbaae`（panic 行号）+ Lead 复核回填 `2ed62d219`/`ccc64e725` | 范围与 open-issues 记录一致：`add72c116` 仅改契约测试（保留 EBNF 逐字断言）；`3376fbaae` 仅 `emit.rs` + `panic_debug_loc.rs`(1 test)；`panic_debug_loc` 静态=1；Lead 复核记录在案。**ISS-01/ISS-03 FIXED 成立**。 |
 | D517 混提交事故 | `aecc0794e`（manual-writer B3，14:15:42） | `git show --stat` 确认 27 文件：docs/manual 01–13、README/15/examples、手册校验脚本/证据、**以及 `std/crates/man-alloc/src/pool.rs`、`pool_contract.rs`、`pool_no_alloc.rs`、slice4 报告、`std/README.md`/lib 等**；commit message 为 docs 且带 `[skip ci]`；`pool.rs` 历史只有这一提交——**切片 4 没有独立代码提交/CI**。内容存在且本次 `std` 测试通过；不重写历史/不 reset 的处理符合 D517。**D517 后观察窗口内的提交**（`d26385267`、`93f67a816`、`6d2ac69a4`、`7919f8d69`、`b06e31aaa`、`38b2b6c75`、`2725a829d` 等）均为单车道范围，未再见混入；`open-issues` 被多车道追加但 ISS-01..07 均保留（未见丢失）。 |
 | COMMON-01（B6）与 B7 试用稿 | `51ae12fad`、`d3aaeefa5`、`1dd94f18f`、`a3318be78`、D519 `8e1c9c6ee` | 独立复核：桌面 10 个产品仓 `LICENSE` 均 5,165 B、SHA256 `9d9ca1304a6dc11c92d4df7ad0c38c2575bfc911d98ba864a9e81f170292f2bc`（10/10 一致）；`dist/out/SHA256SUMS` 3 项与本机资产 3/3 匹配（内部产物，非发布）。证据文档明确 5 项**均未签核**、COMMON-01-4 **⬜ 未达成**、无运行态抓包/无外部审计/无外部用户；源码级无遥测/账号/收费仅为静态结论。B7 trial kit + `.github/ISSUE_TEMPLATE/trial-feedback.yml` 为**准备稿**；**D519 用户“整个语言设计全部写完再搞试用”后已后置，仅草稿、不公开/不邀请/不计证据**；未见外发/发布/招募。Gate COMMON-01-1 已补 D505 Pure 例外措辞，复选框仍 `[ ]`。**未发现把 COMMON-01 写成已签核/已满足/已关闭**。 |
@@ -51,12 +51,13 @@
 
 > 级别是预审建议，不是 Gate/IR 结论；不新开 IR/P0。P0 候选：**无**。
 
-### R-01（中；待独立复核）ISS-07：P1 既有 Volatile/Mmio 结构体错值，自修后“FIXED-待复核”
+### R-01（已独立复核通过→FIXED；残余风险/状态同步待最终验证）ISS-07：P1 既有 Volatile/Mmio 结构体错值
 
 - **事实**：`b06e31aaa`（S5）顺带修 `crates/l-codegen-llvm/src/ty.rs`：`Volatile<T>`/`Mmio<T>` 的 LLVM 类型原先与 `SpinLock/Once` 合并为 `{ i64, T }`，与 `layout_of`（=T 布局）不一致，导致含 `Volatile/Mmio` 字段的结构体（含嵌套/数组）字段错位、`volatile_read`/`mmio_read` 读不到构造值；修复为 `llvm_ty(inner)`，新增 `crates/lanc/tests/volatile_field.rs`（2 tests），顺带 `bitfields.rs` 13 tests。
-- **核对**：修复 diff 仅 15 行（ty.rs 分支拆分），方向与现象一致；定向 `cargo test -p lanc --test volatile_field` 实跑 **2/2 passed**，`bitfields` 14/14（含 S6 新增）；open-issues ISS-07 状态 `FIXED-待复核`，来源标注既有缺陷自 `6744b442e`（GL-04c M1）起，**非位域引入**。
-- **风险/缺口**：① 发现者=修复者=同一车道，**独立复核尚未完成**（与 D514“问题交 fixer AI”的原始流程有偏离；Lead 已在 manifest state/HANDOFF 写“交 fixer 独立复核”）；② 预审早期（manifest 14:35:46 版）`open_issues` 尚未列 ISS-07；14:38:55 更新后已列入、HANDOFF 已补（仍 FIXED-待复核）；③ 真实 MMIO 寄存器结构、`volatile_write`/`mmio_write` 的 RMW/邻居字段/嵌套结构应复核；同类 `{ i64, T }` 布局是否还影响其它类型/操作需 codegen 复核。
-- **建议**：由 fixer 或独立复核者按 ISS-07 补测并回填；复核通过前保持 FIXED-待复核、不关 IR/Gate；同步 manifest/HANDOFF；把“真实 MMIO 结构体”纳入最终验证/回归。
+- **核对**：修复 diff 仅 15 行（ty.rs 分支拆分），方向与现象一致；定向 `cargo test -p lanc --test volatile_field` 实跑 **2/2 passed**，`bitfields` 14/14（含 S6 新增）；S5 当时 open-issues 状态为 `FIXED-待复核`（写定后 `39efed859` 已改 FIXED，见下），来源标注既有缺陷自 `6744b442e`（GL-04c M1）起，**非位域引入**。
+- **独立复核进展（写定后）**：`39efed859`（14:40:33，fixer）**独立复核通过→FIXED**：根因 `6744b442e`；修复 `b06e31aaa` 与 `layout_of`/`is_aggregate`/volatile 读写一致；新增 `crates/lanc/tests/volatile_layout_review.rs` 3 tests（真实 MMIO 寄存器块/数组/按值 ABI/聚合/元组/枚举）；报告 `docs/l9.5/iss-20270101-07-verification-2027-01-01.md` §4 记录调试/static/packed 等残余风险；open-issues 状态已 `FIXED（Lead/fixer 复核）`。本次 `cargo test -p lanc --test volatile_layout_review` 实跑 **3/3 passed**。
+- **风险/缺口**：① **状态同步滞后**：写定时 manifest（14:38:55）仍写 `ISS-07: FIXED-待复核 (fixer independent review in progress)`、HANDOFF 仍写“交 fixer 复核/复核中”，而 open-issues/提交已 FIXED——需 Lead 同步 manifest/HANDOFF；② fixer 报告 §4 的残余风险（调试/static/packed 组合等）需最终验证覆盖；③ 该 P1 自 `6744b442e` 起存在，发现/修复同车道后在 S5 自修，独立复核已补上流程；④ D514 后全量门/CI 仍未跑（R-02）。
+- **建议**：Lead 把 manifest/HANDOFF 的 ISS-07 同步为 FIXED（保留残余风险注）；最终验证覆盖真实 MMIO/volatile 写/debug/static/packed 组合；复核通过不等于 Gate/IR 可关，不关 Gate/IR。
 
 ### R-02（中；CI/最终验证证据缺口）D514+ 无 CI 绿；D517 混提交代码绕过 CI；最新完成 run 为 failure
 
@@ -79,10 +80,10 @@
 ### R-05（低-中；文档/状态漂移）入口与证据文档在快速并行下多处滞后（顶层结论不变）
 
 - **写定时观察**（多为 Lead/manual-writer 正在同步，报 Lead 供收尾；D520 同步 `65c48f803` 已提交后仍有下列遗留）：
-  1. `HANDOFF.md`（`65c48f803` 后）：内容已更新为 S2–S6 完成、DAP Globals、ISS-07 交 fixer 复核、D519 试用后置，但标题/“当前状态（截至 2027-01-01 14:17）”时间戳仍未更新，“下一步”仍有**两个 `4.`**；`manifest`（14:38:55）已同步 D520/ISS-07，但 `tests 2917` 仍未标 R10 基线。
+  1. `HANDOFF.md`（`65c48f803` 后）：内容已更新为 S2–S6 完成、DAP Globals、ISS-07 交 fixer 复核、D519 试用后置，但标题/“当前状态（截至 2027-01-01 14:17）”时间戳仍未更新，“下一步”仍有**两个 `4.`**；`manifest`（14:38:55）已同步 D520/ISS-07，但 `tests 2917` 仍未标 R10 基线；**写定后 `39efed859` 已复核 ISS-07→FIXED、`5224c77f0` 已提交 B8**，而 manifest/HANDOFF 仍写“FIXED-待复核/复核中”和“B8 进行中”。
   2. `规划清单/Man三环Gate清单.md`：GL-04b 仅标题无进度；GL-05 状态仍“v0.2.1 草稿已起”；GL-08 仍“仅 G8-0 与 G8-3 落地”，未反映 B5–B8 手册、G8-1/G8-5 前置、std 55 tests；**顶层 Gate-L NOT PASSED 结论仍准确**，但明细行已不能作为进度来源。
-  3. `common-01-evidence-2027-01-01.md`：写“D398 待用户”“Gate 措辞待补 Pure 例外”“S2 已落、S3–S6 待做”“B5 文档按 S1 快照”；写定时 D398 已由 D518 定案、Gate 措辞已在 `d3aaeefa5` 补、S3–S6 已落、B8 正在同步；文件自标“2027-01-01 只读复核”快照，故非造假，但作为当前审计证据需刷新/标注版本。
-  4. `docs/l9.5/gl-05-manual-inventory-2027-01-01.md`、教程 v0.3.5/19 仍按 S1 位域快照；B8 正在改（工作区 WIP）；`trial-kit` 快照 HEAD `7919f8d69`，已落后于 S6/D520/D519 后置语境（D519 已在文件/状态补“仅草稿”）。
+3. `common-01-evidence-2027-01-01.md`：写“D398 待用户”“Gate 措辞待补 Pure 例外”“S2 已落、S3–S6 待做”“B5 文档按 S1 快照”；写定时 D398 已由 D518 定案、Gate 措辞已在 `d3aaeefa5` 补、S3–S6 已落、B8 已提交（`5224c77f0`）；文件自标“2027-01-01 只读复核”快照，故非造假，但作为当前审计证据需刷新/标注版本。
+  4. `docs/l9.5/gl-05-manual-inventory-2027-01-01.md`、教程/19 的旧版按 S1 快照；B8 `5224c77f0` 已同步位域 S1–S6（教程 v0.3.6；GL-05 未关）；`trial-kit` 快照 HEAD `7919f8d69`，已落后于 S6/D520/D519 后置语境（D519 已在文件/状态补“仅草稿”）。
 - **建议**：最终验证/任何对外材料前做一次**权威源同步**（manifest ↔ HANDOFF ↔ Gate 清单 ↔ 19 速查/19 ↔ 证据文档快照标签），修掉重复编号/旧时点；明细旧状态保留可用“截至某时点/历史”标注而不是当作当前进度；本报告不修改这些文件。
 
 ### R-06（低；措辞精度）“无 Release/tag”与本地历史 tag 事实不符
@@ -98,7 +99,7 @@
 
 ### R-08（低；仓库/证据卫生）工作区有脏的已跟踪证据与大量未跟踪证据/缓存
 
-- **事实**（写定时）：已跟踪的 `docs/l9.5/gl-05-qemu-verify-2026-12-22.json` 被修改（HEAD 版本 generated_at 2026-12-24T12:13、git_head 70f38784；工作区版本 generated_at 2026-12-28T00:24、git_head 58d1fc4b；内容为旧 QEMU 证据重生成，未提交）；`docs/manual/**`、`gl-05-*.json` 有 manual-writer B8 WIP（部分 GL-05 v036 证据/文档已 staged，如 `gl-05-manual-verify-2027-01-01-v036.json`）；未跟踪项包括 `docs/l9.5/gl-05-fragments-*d201/d202/d209/d215*.json`、`gl-05-manual-verify-*`、`gl-05-tutorial-blocks-*`、`verify-*clean-vm-2026-12-27/28.json`、`zrg-gap34-*`、`scripts/zrg-gap34-*.py`、`dist/linux/__pycache__/`、`scripts/__pycache__/` 等。本预审提交使用 D517 `--only` 只提交本报告，不触碰这些 staged/未跟踪项。
+- **事实**（写定时）：已跟踪的 `docs/l9.5/gl-05-qemu-verify-2026-12-22.json` 被修改（HEAD 版本 generated_at 2026-12-24T12:13、git_head 70f38784；工作区版本 generated_at 2026-12-28T00:24、git_head 58d1fc4b；内容为旧 QEMU 证据重生成，未提交）；`open-issues` 有修复回填/状态 WIP（`39efed859` 后另有未提交修改）；`docs/manual/**`/GL-05 证据的 B8 已于 `5224c77f0` 提交（不再是 WIP）；未跟踪项包括 verify-runtime 的 `common-01-runtime-network-observation-2027-01-01.{json,md}`、`docs/l9.5/gl-05-fragments-*d201/d202/d209/d215*.json`、`gl-05-manual-verify-*`、`gl-05-tutorial-blocks-*`、`verify-*clean-vm-2026-12-27/28.json`、`zrg-gap34-*`、`scripts/zrg-gap34-*.py`、`dist/linux/__pycache__/`、`scripts/__pycache__/` 等。本预审提交使用 D517 `--only` 只提交本报告，不触碰这些 staged/未跟踪项。
 - **风险**：证据文件与 HEAD/当前提交不对应；`git add -A` 误入风险（D517 禁止）；缓存/未跟踪证据影响最终审计的可复现性；B8 文档与证据未提交时，基于它们的结论只能算 WIP。
 - **建议**：最终验证/审计前清理或归档未跟踪项、恢复/有意提交脏证据 JSON（由对应写域决定，不在本预审范围）；`manual-writer`/Lead 在 B8 完成后确认证据与 HEAD 对齐；本预审未动这些文件。
 
@@ -125,14 +126,15 @@
 
 ## 4. 定向验证记录（独立实跑/只读核对；均为 HEAD `2725a829d` 源码树干净时）
 
-| 验证（代码树 = `2725a829d`；提交时 HEAD `65c48f803` 为 docs-only，不改源码） | 结果 | 备注 |
+| 验证（代码树 = `2725a829d`；`65c48f803`/`5224c77f0` 为 docs-only；`39efed859` 仅新增测试/报告/open-issues，不改产品源码） | 结果 | 备注 |
 |---|---|---|
 | `cargo test -p lanc --bin lanc` | **75 passed; 0 failed**（0.09s） | 与 DAP 报告“bin 75”一致；`-- --list` 列出 75（含 dap 26、edit 11、lsp 4 等）。静态 `crates/lanc/src` `#[test]` 为 90，其中 15 个不在 `--bin lanc` 列表（cli/main/test_runner 等口径），**报告计数正确**。 |
 | `cargo test -p lanc --test dap` | **112 passed; 0 failed**（23.10s） | 与 `38b2b6c75` 提交信息“DAP 112”一致；包含 slice1–3、全局 DWARF/Globals 端到端。 |
 | `cargo test -p lanc --test bitfields` | **14 passed; 0 failed**（1.23s） | 与 S6 提交信息 bitfields 14 一致（S1 4→S2 7→S3/S4 11→S5 13→S6 14）。 |
 | `cargo test -p lanc --test generics` | **8 passed; 0 failed**（0.87s） | 与 GL-04b S5 `generics 8` 一致。 |
 | `cargo test -p lanc --test const_generics` | **3 passed; 0 failed**（1.79s） | 与 OQ-U-06 v1 `3 tests` 一致。 |
-| `cargo test -p lanc --test volatile_field` | **2 passed; 0 failed**（0.42s） | ISS-07 回归；独立复核仍待（R-01）。 |
+| `cargo test -p lanc --test volatile_field` | **2 passed; 0 failed**（0.42s） | ISS-07 回归；fixer 独立复核见下一行（R-01）。 |
+| `cargo test -p lanc --test volatile_layout_review` | **3 passed; 0 failed**（1.00s） | fixer ISS-07 独立复核测试（真实 MMIO 寄存器块/数组/按值 ABI/聚合/元组/枚举）；与 `volatile_field` 2/2 共同支持 FIXED。 |
 | `cargo test --manifest-path std/Cargo.toml` | **55 tests passed** ×5（首次 exit 1 未复现，见 R-09） | 独立 Cargo 工程，不是 Man 端到端；Windows 实跑；Linux musl 仅编译。 |
 | `git show` 静态计数 | `generics` 3/5/6/7/8；`const_generics` 3；`bitfields` 4/7/11/13/14；`dap.rs` 110/110/111/112；`l-codegen-llvm` 40→43；`panic_debug_loc` 1；`global_debug_info` 3 | 与各提交信息逐项对齐；S6 信息 generics/const_generics 写反见 R-04。 |
 | 10 仓 LICENSE | 10/10 存在、5,165 B、SHA256 `9d9ca130…` 全同 | 与 B6 证据一致。 |
@@ -145,8 +147,8 @@
 
 ## 5. 给 Lead 的建议处置清单（不代签/不关 Gate/IR）
 
-1. **先收口状态**：D520/HANDOFF/19 已提交、`ISS-07` 已入 `manifest.open_issues`（14:38:55）；剩余：把 `tests 2917` 标为 R10 基线并注明新增数量；统一“无 Release/tag”措辞；修 HANDOFF 过时时间戳（14:17）/标题与重复 `4.`（R-03/R-05/R-06）。
-2. **ISS-07 独立复核**：交 fixer/独立复核者按 open-issues 复测（含结构体/嵌套/数组/真实 MMIO 字段/写路径），回填后再更新状态；复核前不关任何 Gate/IR；把该 P1 的最终验证用例列入清单（R-01）。
+1. **先收口状态**：D520/HANDOFF/19 已提交、`ISS-07` 已入 manifest、open-issues 已 FIXED；剩余：把 manifest/HANDOFF 的 ISS-07 从 `FIXED-待复核/复核中` 同步为 FIXED（并保留 fixer 残余风险注）；把 `tests 2917` 标为 R10 基线并注明新增数量；统一“无 Release/tag”措辞；修 HANDOFF 过时时间戳（14:17）/标题与重复 `4.`（R-03/R-05/R-06）。
+2. **ISS-07 独立复核已由 fixer 完成（`39efed859`；3 tests 本次复跑通过）**：Lead 同步状态；最终验证覆盖 fixer 报告 §4 的残余风险（真实 MMIO/volatile 写/debug/static/packed 组合）；复核通过不等于可关 Gate/IR（R-01）。
 3. **最终验证前检查 CI 队列与 Windows Tests 失败**：确认 `72f3eeffd`（#3294）等 failure 的原因与处置；对 D514+ 全部代码（含 `aecc0794e` 的 Pool 切片 4）统一跑全量门/完整 conformance/CI 并回填；不把 queued/`[skip ci]` 当绿（R-02）。
 4. **写域协调**：后续若 core-2/DAP 再碰 `emit.rs`/`ty.rs`，Lead 明确串行或只由 core-2 代交；`open-issues` 多写者保持追加/对账；继续 D517 路径限定（R-07）。
 5. **证据卫生**：B8/证据 JSON 完成并提交；处理脏 `gl-05-qemu-verify-2026-12-22.json` 与未跟踪证据/缓存；最终审计前保存 `std` 完整测试日志（含首次异常说明，若复现再开 issue）；刷新 B6 证据/Gate 清单明细/试用稿快照（R-05/R-08/R-09）。
@@ -155,3 +157,11 @@
 ## 6. 本预审不宣称与边界
 
 不宣称：本报告是外部人工审计/第三方审计/签核；COMMON-01 已签核/关闭；任何 Gate/GL/IR 通过或关闭；Gate-L 通过；1.0 完成；clean/clean VM；已发布/已签名；D398 最终用户确认；D514+ 已全量门/CI 验证；运行态无遥测已证；外部用户/市场证据存在；DAP CFI/跨平台/裸机完成；GL-08 Man 端到端；GL-04b/OQ-U-06/OQ-U-05 已收口。本预审只对上述快照范围内的声明/证据/风险作独立 AI 预审，供 Lead 与用户参考；最终验收、独立复核、verify、外部审计与 Gate 收口仍按 D514/D91 在最终验证阶段执行。
+
+## 7. 写定后进展与本报告修订记录
+
+- `65c48f803`（Lead，D520）：OQ-U-05 S2–S6 完成（不写收口；下一项 GL-04e）；DAP Globals `38b2b6c75`；DAP-only 已尽停等；ISS-07 交 fixer 复核；manifest/HANDOFF 同步 D520。
+- `5224c77f0`（manual-writer，B8）：教程 v0.3.6/03/12/13/15 §15.9/19 §7 同步位域 S1–S6（15/15·34/34·18/18；S1–S6 已落未收口；GAP-28/GL-11a 仍开、GL-05 未关）。
+- `39efed859`（fixer，14:40:33）：ISS-07 独立复核通过→FIXED；新增 `volatile_layout_review` 3 tests；报告 `iss-20270101-07-verification-2027-01-01.md` 记录残余风险；open-issues 状态更新。
+- 本报告初稿提交 `3defa8add`（仅本文件，`[skip ci]`；`git show --stat` 核对只含本报告；远端 main 已含该提交）；本次修订并入上述写定后进展，并更正 R-01/R-05 中“待独立复核/B8 进行中”等已过时表述。预审性质不变：**独立 AI 预审，不是外部人工审计；不代签；不关 Gate/IR/GL；不预判 clean/Gate 通过/Gate-L 通过**。
+- 写定后仍待 Lead 同步：manifest/HANDOFF 的 ISS-07 仍为 `FIXED-待复核/复核中`（14:41 观察；open-issues 与提交已 FIXED）；manifest `tests 2917` 仍为 R10 基线；其余见 R-03/R-05/R-06。
