@@ -493,14 +493,29 @@ fn kprint(fmt: Format);                                             // 内核门
 | `"x=@y"`（y 未定义） | `E-RESOLVE-UNDEFINED` | ✅ `at_name_must_be_defined` |
 | `@{struct 值}` | `E-FORMAT-TYPE` | ✅ `at_brace_with_unsupported_type_is_rejected` |
 | `@{&str 变量 / 切片 / 表达式}` | 输出内容 | ✅ 第 247 轮 `at_brace_accepts_str_values`（`&str`/`&mut str`；`print`/`format`/`format_into` 共用） |
-| `@@name` | 字面量 `@name`，不是插值 | ⚠️ **无测试**（现有测试体是复制粘贴） |
-| `@` 在字符串外 | 语法错误 | ⚠️ 无测试 |
+| `@@name` | 字面量 `@name`，不是插值 | ✅ `double_at_is_a_plain_string_not_a_format`（`@@` 全字面量 → 普通 `str`）；混用 `@@`+插值：`at_format.rs::double_at_escape_mixed_with_interpolation_prints_literal_at` |
+| `@` 在字符串外 | 语法错误（`E-PARSE-EXPR`） | ✅ `at_format.rs::at_sign_outside_string_is_parse_error` |
 | `format("x=@x")` | 返回 `String` | ✅ `format_builds_string_from_interpolation`（`String` 为编译器内建，OOM 缺陷见 §13.3.5-i） |
 | `print "x=@x"` | 输出，不建中间 `String` | ✅ `print_writes_formatted_output` |
 | `kprint "x=@x"` | QEMU UART 输出 | ✅ x86 freestanding（`kprint_rejected_outside_x86_freestanding` 是负例；正例在 QEMU 测试） |
 | 内核产物无 `printf`/`stdout` 符号 | `llvm-nm -u` 空 | 🟡 靠不实现来保证；无自动化符号审计 |
 
 **第 247 轮（`@{}` 接受 `&str`/`&mut str`）**：`@{}` 现在接受 `&str`/`&mut str`（变量、切片结果如 `@{s[2..5]}`、任意表达式；`&mut str` 变量也可）；lower 走既有 `FormatPart::Str`（读 `{ptr,len}` → `__man_string_push_str` / kprint 字节），`print`/`format`/`format_into`/`kprint` 自动生效。`String` 值、`&String`/`&mut String`、`&[T]`、`&&str`、`char` 等仍 `E-FORMAT-TYPE`（文案更新为“整数 / 浮点 / `str` / `&str` / `bool`”，help 提示 `String` 先转 `&str`）；类型检查与各 sink 共用，无额外限制。证据 `docs/l6/at-str-interpolation-2026-12-18.md`。
+
+**`@` 插值规范表（2027-01-01 校准；GAP-19 条件 1 现状）**
+
+| 项 | 现状（已实现/边界） |
+|---|---|
+| 语法 | 仅字符串**字面量**内：`@name`（裸标识符，取局部/常量）；`@{expr}`（任意完整表达式；`()[]{}` 括号配对，不能含语句/尾随 token）；`@@` → 字面 `@`（全字面量仍是 `str`，不是 `Format`）；字符串外 `@` → `E-PARSE-EXPR` |
+| 支持类型 | 整数（全部 `i*`/`u*` 宽度 + `isize`/`usize`）；`f32`/`f64`（提升 f64；最多 6 位小数、去尾零、大数指数形式、NaN/inf 固定拼写）；`bool`（`true`/`false`）；`str`/`&str`/`&mut str`（含切片表达式） |
+| 不支持类型 | `char`、`String`、`&String`、`&&str`、聚合/切片、用户类型（`Display` 未实现）→ `E-FORMAT-TYPE` |
+| 格式说明符（宽度/进制/对齐/精度） | **未设计、未实现**（`@{x:...}` 会按表达式解析失败 `E-PARSE-EXPR`，不静默） |
+| `Display` / 用户类型 | **未实现**（阶段 E：依赖 `fmt::write<W: Write>` trait/泛型；当前一律 `E-FORMAT-TYPE`） |
+| 入口与分配 | `print(fmt)`、`format(fmt) -> String`（**唯一分配**）、`format_into(&mut [u8], fmt) -> Result<usize, Error>`、`kprint(fmt)`（仅 x86 freestanding 门面）；**非 Format 入口不隐式转换/不隐式分配**（`let s = "x=@x"` → `E-FORMAT-NEEDS-FORMAT`；`format`/`print` 收普通 `str` → `E-FORMAT-*`） |
+| 编译期展开 | 字面量在 parser 拆成 `FormatPart`（`Lit`/`Named`/`Interp`）；check 定型（`Format` 无布局、不可存/返回）；lower 展开为具体 sink 写片段（不解析运行期格式串、不调 `printf`/`snprintf`；浮点格式化纯指令展开） |
+| 诊断 | `E-FORMAT-TYPE`（类型不支持）；`E-FORMAT-NEEDS-FORMAT`（`@` 字面量存进非 Format 位置）；`E-FORMAT-MISUSE`（入口收到普通字符串等）；`E-PARSE-EXPR`（`@` 后无名字 / `@{}` 不完整或含语句 / `@` 在字符串外）；`E-RESOLVE-UNDEFINED`（`@name` 未定义） |
+| 测试（2027-01-01） | `checks.rs`：`format_builds_string_from_interpolation`、`print_writes_formatted_output`、`format_into_writes_bytes_and_reports_size`、`format_interpolates_floats`、`print_float_special_and_large_values`、`format_and_print_interpolate_bool_variables`、`at_brace_accepts_str_values`、`format_literal_cannot_be_stored`、`interpolation_rejects_assignment_statements_and_trailing_tokens` 等；`crates/lanc/tests/at_format.rs` 5 tests（字符串外 `@`、`@@`+插值混用、`@name`/`@{expr}`、空 `@{}`/尾部 `@`、`char`/`String`/`&String` 拒绝） |
+| 仍缺（GAP-19 条件 1 未闭） | 格式说明符（宽度/进制/对齐/精度）；`Display`/用户类型；内核产物 `llvm-nm -u` 符号审计自动化（🟡 靠不实现保证）；与手册示例一致（GL-05） |
 
 #### 13.3.7-a `@` 插值与格式化人体工程学（2026-12-14 用户要求，GAP-19）
 
