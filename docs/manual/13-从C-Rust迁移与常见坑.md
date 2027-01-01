@@ -42,7 +42,7 @@
 | `format!`/`println!`/`Display`/`Debug` | 无宏/无 trait 格式化；`print`/`format`/`format_into` + `@` 插值（类型子集：整数/浮点/`bool`/`str`/`&str`/`&mut str`/`String`/`char`/裸指针（`0x` 十六进制、纯 `@p`）；2027-01-01 起 `String`/`char`/裸指针值可直接插值，`&String`/其他安全引用/聚合仍拒绝；`Display` 未实现） |
 | `#[derive(Clone, Copy, Debug, ...)]` | **未实现**（`E-ATTR-UNSUPPORTED`）；手动实现或内建类型 |
 | `#[cfg]`/`macro_rules!` | 未实现；无宏系统（`asm!` 内建）；v1 无 `async`/`await` |
-| 泛型/trait bound/`where` | 用户泛型实施中：GL-04b S1–S5 已落地（函数/struct/impl/enum/约束 `Copy`·`Send`·`Sync`；显式 turbofish `f::<T>`）；**const 泛型 v1 已落地（OQ-U-06；`const N: usize`，仅 usize/显式实参/`+ - * / %`）**；无 `where`/用户 trait bound/默认方法/关联类型/coherence/生命周期泛型/类型参数默认值（const 泛型默认值已支持；`09` §9.5.1、`12` 章） |
+| 泛型/trait bound/`where` | 用户泛型实施中：GL-04b S1–S5 已落地（函数/struct/impl/enum/约束 `Copy`·`Send`·`Sync`；显式 turbofish `f::<T>`）；**const 泛型 v1 已落地（OQ-U-06；`const N: usize`，仅 usize/显式实参/`+ - * / %`）**；无 `where`/用户 trait bound/默认方法/关联类型/coherence/生命周期泛型（const 泛型默认值与类型参数默认值 `T = i64`/`U = T` 已支持；函数/impl 类型参数默认值不支持；`09` §9.5/§9.5.1、`12` 章） |
 | `Self`/`self` | `self`/`Self` 不是关键字（L9 目标；方法 `self` 按接收者处理）；无 `Self` 类型别名 |
 | `if let`/`while let`/`let ... else` | **2027-01-01 起可用**（模式子集同 `match`：字面量/枚举变体绑定/`_`；`let ... else` 的 else 必须发散）；择一或模式/区间模式/守卫/嵌套模式仍不支持；`let (a,b)` 元组解构/`for (a,b)` 可用；枚举 `match` 须写显式泛型实参（S4） |
 | `..=`/`for` 迭代器/`Iterator` | 仅 `a..b` 范围/数组/切片/`Vec`（元素 Copy/纯数据）；无 `Iterator` trait/适配器；owned 元素用索引+`vec_pop` |

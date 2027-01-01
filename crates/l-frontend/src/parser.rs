@@ -557,6 +557,7 @@ impl Parser {
                     name: pname,
                     bounds: Vec::new(),
                     is_const: true,
+                    default_ty: None,
                     default,
                     span: pspan,
                 });
@@ -582,10 +583,18 @@ impl Parser {
                             }
                         }
                     }
+                    // GL-11a（2027-01-01）：类型参数默认值 `T = i64`/`U = T`/`V = Buf<T>`（缺实参时由 mono 绑定；
+                    // 可引用前面已绑定的类型参数/const 参数）。函数/impl 的类型参数默认值由 mono 明确拒绝。
+                    let default_ty = if self.eat(&TokenKind::Eq) {
+                        Some(self.parse_type())
+                    } else {
+                        None
+                    };
                     params.push(TypeParam {
                         name: n,
                         bounds,
                         is_const: false,
+                        default_ty,
                         default: None,
                         span: pspan,
                     });

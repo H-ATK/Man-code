@@ -70,7 +70,10 @@ pub struct TypeParam {
     pub bounds: Vec<String>,
     /// GL-11a/OQ-U-06：`const N: usize` 值参数（与类型参数同列声明；bounds 仅类型参数用）。
     pub is_const: bool,
-    /// GL-11a：const 参数默认值（`const N: usize = 4`）；类型参数默认值未实现（恒 None）。
+    /// GL-11a：类型参数默认值（`T = i64`、`U = T`；缺省实参时由 mono 以默认类型绑定；
+    /// 可引用前面已绑定的类型参数/const 参数）。const 参数恒 None。
+    pub default_ty: Option<Type>,
+    /// GL-11a：const 参数默认值（`const N: usize = 4`）；类型参数默认值见 `default_ty`（const 参数恒 None）。
     pub default: Option<Expr>,
     pub span: Span,
 }

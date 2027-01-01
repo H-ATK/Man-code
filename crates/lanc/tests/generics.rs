@@ -631,3 +631,135 @@ impl<T: Copy> Pair<T, T> {
     assert!(err.contains("E-MONO-BUDGET"), "应报 E-MONO-BUDGET：{err}");
     assert!(err.contains("IR 体量"), "诊断应说明体量预算：{err}");
 }
+
+/// GL-11a（2027-01-01）：类型参数默认值——`struct W<T = i64>` 裸类型/裸构造；`Pair<T, U = T>`/
+/// `Chain<T, U = T, V = U>` 引用前面类型参数；`Boxed<T, C = Cell<T>>`；`ArrBuf<const N = 2, T = [u8; N]>`
+/// 引用前面 const 参数；`Mixed<T = i64, const N = 3>`；显式实参覆盖；`--run` 结果与 MIR 实例名。
+#[test]
+fn type_param_defaults_run() {
+    const TD_SRC: &str = r#"
+#[panic_handler]
+fn on_panic() ! { loop { } }
+struct W<T = i64> { v: T }
+struct Pair<T, U = T> { a: T, b: U }
+struct Chain<T, U = T, V = U> { a: T, b: U, c: V }
+struct Triple<T = i64, U = i64, V = u8> { x: T, y: U, z: V }
+struct Cell<T> { v: T }
+struct Boxed<T, C = Cell<T>> { x: T, c: C }
+struct ArrBuf<const N: usize = 2, T = [u8; N]> { data: T }
+struct Mixed<T = i64, const N: usize = 3> { v: [T; N] }
+struct After<T, U = i64> { a: T, b: U }
+fn take(w: W) i64 {
+    return w.v
+}
+fn main() i64 {
+    let a: W = W(3i64)
+    let b: W<i64> = W::<i64>(4i64)
+    let c: W<u8> = W::<u8>(5u8)
+    let p: Pair<i64> = Pair::<i64>(1i64, 2i64)
+    let ch: Chain<i64> = Chain::<i64>(1i64, 2i64, 3i64)
+    let t: Triple = Triple(1i64, 2i64, 3u8)
+    let bx: Boxed<i64> = Boxed::<i64>(7i64, Cell::<i64>(8i64))
+    let ab: ArrBuf = ArrBuf([1u8, 2u8])
+    let m: Mixed = Mixed([1i64, 2i64, 3i64])
+    let a2: After<u8> = After::<u8>(9u8, 10i64)
+    if size_of::<W>() != 8usize { return 1i64 }
+    if size_of::<W<u8>>() != 1usize { return 2i64 }
+    if size_of::<Pair<i64>>() != 16usize { return 3i64 }
+    if size_of::<Chain<i64>>() != 24usize { return 4i64 }
+    if size_of::<Triple>() != 24usize { return 5i64 }
+    if size_of::<Boxed<i64>>() != 16usize { return 6i64 }
+    if size_of::<ArrBuf>() != 2usize { return 7i64 }
+    if size_of::<Mixed>() != 24usize { return 8i64 }
+    if take(a) != 3i64 { return 9i64 }
+    if b.v != 4i64 || c.v != 5u8 { return 10i64 }
+    if p.b != 2i64 || ch.c != 3i64 || t.z != 3u8 || bx.c.v != 8i64 { return 11i64 }
+    if ab.data[1] != 2u8 || m.v[2] != 3i64 || a2.b != 10i64 { return 12i64 }
+    return 0i64
+}
+"#;
+    let home = target_home("tdefault");
+    let src = source("tdefault", "type_param_defaults.man", TD_SRC);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(c, Some(0), "类型参数默认值程序应 exit 0：{out}{err}");
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    for inst in [
+        "W$i64",
+        "W$u8",
+        "Pair$i64$i64",
+        "Chain$i64$i64$i64",
+        "Triple$i64$i64$u8",
+        "Cell$i64",
+        "Boxed$i64$Cell_u24_i64",
+        "ArrBuf$k2",
+        "Mixed$i64$k3",
+        "After$u8$i64",
+    ] {
+        assert!(
+            mir.contains(inst),
+            "MIR 应含默认类型实例 {inst}（类型默认值绑定/去重）：\n{mir}"
+        );
+    }
+}
+
+/// GL-11a：类型参数默认值负例——arity/非尾部/前向引用/函数默认值/impl 默认值/未知默认类型/const 参数无默认。
+#[test]
+fn type_param_defaults_diagnostics() {
+    prepare("tdefneg");
+    let home = target_home("tdefneg");
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "td_arity",
+            "struct P<T, U> { a: T, b: U }\nfn main() i64 {\n    let p: P<i64> = P::<i64>(1i64, 2i64)\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "需要 2 个泛型实参（2 类型 + 0 const），这里给了 1",
+        ),
+        (
+            "td_nontrailing",
+            "struct S<T = i64, U> { a: T, b: U }\nfn main() i64 {\n    let s: S = S(1i64, 2i64)\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "需要 2 个泛型实参（2 类型 + 0 const），这里给了 0",
+        ),
+        (
+            "td_fwd",
+            "struct P<T = U, U = i64> { a: T, b: U }\nfn main() i64 {\n    let p: P = P(1i64, 2i64)\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "类型参数 `T` 的默认值引用了后面的类型参数 `U`",
+        ),
+        (
+            "td_fn",
+            "fn f<T = i64>(x: T) T {\n    return x\n}\nfn main() i64 {\n    return f::<i64>(1i64)\n}\n",
+            "E-UNSUPPORTED",
+            "函数 `f` 的类型参数 `T` 带默认值",
+        ),
+        (
+            "td_impl",
+            "struct W<T = i64> { v: T }\nimpl<T = i64> W<T> {\n    fn get(self) T { return self.v }\n}\nfn main() i64 {\n    let w: W = W(3i64)\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "impl 的类型参数 `T` 带默认值",
+        ),
+        (
+            "td_unknown",
+            "struct W<T = Nope> { v: T }\nfn main() i64 {\n    let w: W = W(1i64)\n    return 0i64\n}\n",
+            "E-TYPE-UNKNOWN",
+            "还没有类型 `Nope`",
+        ),
+        (
+            "td_const_no_default",
+            "struct S<T = i64, const N: usize> { v: [T; N] }\nfn main() i64 {\n    let s: S = S([1i64, 2i64])\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "需要 2 个泛型实参（1 类型 + 1 const），这里给了 0",
+        ),
+    ];
+    for (name, text, code, needle) in cases {
+        let src = source("tdefneg", name, text);
+        let (c, _, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "{name} 应失败：{err}");
+        assert!(
+            err.contains(code) && err.contains(needle),
+            "{name} 应报 {code} +「{needle}」：{err}"
+        );
+    }
+}

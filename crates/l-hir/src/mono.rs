@@ -166,6 +166,24 @@ fn subst_type(t: &Type, map: &HashMap<String, Type>) -> Type {
     }
 }
 
+/// GL-11a（2027-01-01）：类型参数默认值的前向引用检查——默认类型里是否出现 `name`（类型参数名）。
+/// 只查类型位置（`Named`/`Generic` 实参/引用/指针/数组元素/元组/函数指针）；数组长度表达式不查。
+fn type_expr_mentions(t: &Type, name: &str) -> bool {
+    match t {
+        Type::Named(n) => n == name,
+        Type::Ref { inner, .. } | Type::Ptr { inner, .. } | Type::Cap(inner) => {
+            type_expr_mentions(inner, name)
+        }
+        Type::Array { elem, .. } | Type::Slice { elem } => type_expr_mentions(elem, name),
+        Type::Fn { params, ret } | Type::DynFn { params, ret } => {
+            params.iter().any(|p| type_expr_mentions(p, name)) || type_expr_mentions(ret, name)
+        }
+        Type::Generic { args, .. } => args.iter().any(|a| type_expr_mentions(a, name)),
+        Type::Tuple(items) => items.iter().any(|i| type_expr_mentions(i, name)),
+        _ => false,
+    }
+}
+
 /// OQ-U-06（2027-01-01）：const 泛型表达式中间值——整数（usize 语义）或比较结果 bool。
 #[derive(Clone, Copy)]
 enum ConstArgValue {
@@ -794,12 +812,17 @@ impl<'a> Mono<'a> {
     ) -> Option<Vec<Type>> {
         let n_type = tparams.iter().filter(|p| !p.is_const).count();
         let n_const = tparams.iter().filter(|p| p.is_const).count();
-        // GL-11a（2027-01-01）：const 参数默认值——尾部有默认值的 const 参数可缺省；
-        // 前面参数可被默认值表达式引用（bound 逐项累积）；类型参数默认值未实现（恒 required）。
+        // GL-11a（2027-01-01）：默认值——尾部连续带默认值的参数可缺省（const 默认 `const N: usize = 4`；
+        // 类型默认 `T = i64`）；前面参数可被默认值引用（const 默认看 bound，类型默认看 tmap）。
         let mut required = tparams.len();
         while required > 0 {
             let p = &tparams[required - 1];
-            if p.is_const && p.default.is_some() {
+            let defaulted = if p.is_const {
+                p.default.is_some()
+            } else {
+                p.default_ty.is_some()
+            };
+            if defaulted {
                 required -= 1;
             } else {
                 break;
@@ -822,6 +845,7 @@ impl<'a> Mono<'a> {
         }
         let mut out = Vec::with_capacity(tparams.len());
         let mut bound: HashMap<String, u64> = HashMap::new();
+        let mut tmap: HashMap<String, Type> = HashMap::new();
         for (idx, p) in tparams.iter().enumerate() {
             if p.is_const {
                 let a: Type = if let Some(a) = raw.get(idx) {
@@ -870,10 +894,40 @@ impl<'a> Mono<'a> {
                     span,
                 })));
             } else {
-                let Some(a) = raw.get(idx) else {
+                // GL-11a（2027-01-01）：类型参数默认值——缺省实参时用默认类型（可引用前面已绑定的类型参数
+                // `U = T`；数组长度里的前面 const 参数经临时 cur_consts 替换）。函数/impl 的类型参数默认值
+                // 已由 `rewrite_item` 明确拒绝（v1 调用须显式 turbofish）。
+                let a: Type = if let Some(a) = raw.get(idx) {
+                    a.clone()
+                } else if let Some(def_ty) = &p.default_ty {
+                    // 默认值只能引用前面的参数；引用后面的类型参数给明确诊断（不静默留未知类型）。
+                    for q in tparams.iter().skip(idx + 1) {
+                        if !q.is_const && type_expr_mentions(def_ty, &q.name) {
+                            self.err(
+                                codes::TYPE_MISMATCH,
+                                span,
+                                format!(
+                                    "泛型 `{base}` 的类型参数 `{}` 的默认值引用了后面的类型参数 `{}`（默认值只能引用前面已绑定的参数）",
+                                    p.name, q.name
+                                ),
+                                "默认值只能引用前面的类型参数/const 参数（如 `struct Pair<T, U = T>`）",
+                            );
+                            return None;
+                        }
+                    }
+                    let s = subst_type(def_ty, &tmap);
+                    let prev_consts = self.cur_consts.clone();
+                    for (k, v) in &bound {
+                        self.cur_consts.insert(k.clone(), *v);
+                    }
+                    let r = self.fix_type(&s, &tmap);
+                    self.cur_consts = prev_consts;
+                    r
+                } else {
+                    // 预检查已保证不会走到（缺省但无默认值）。
                     return None;
                 };
-                if matches!(a, Type::Const(_)) {
+                if matches!(&a, Type::Const(_)) {
                     self.err(
                         codes::TYPE_MISMATCH,
                         span,
@@ -885,7 +939,7 @@ impl<'a> Mono<'a> {
                     );
                     return None;
                 }
-                if let Type::Named(n) = a {
+                if let Type::Named(n) = &a {
                     if tparams.iter().any(|q| q.is_const && &q.name == n) {
                         self.err(
                             codes::TYPE_MISMATCH,
@@ -899,7 +953,8 @@ impl<'a> Mono<'a> {
                         return None;
                     }
                 }
-                out.push(a.clone());
+                tmap.insert(p.name.clone(), a.clone());
+                out.push(a);
             }
         }
         Some(out)
@@ -1945,6 +2000,19 @@ impl<'a> Mono<'a> {
             Item::Use(u) => Some(Item::Use(u.clone())),
             Item::Fn(f) => {
                 if !f.type_params.is_empty() {
+                    // GL-11a：函数类型参数默认值没有意义（v1 泛型函数调用须显式 turbofish，缺省不会推断）；
+                    // 明确拒绝而不是静默忽略。struct/enum 的类型默认值在类型位置/裸构造生效。
+                    if let Some(p) = f.type_params.iter().find(|p| p.default_ty.is_some()) {
+                        self.err(
+                            codes::UNSUPPORTED,
+                            p.span,
+                            format!(
+                                "函数 `{}` 的类型参数 `{}` 带默认值：函数类型参数默认值暂不支持（v1 泛型函数调用须显式 turbofish：`{}::<T>(...)`）",
+                                f.name, p.name, f.name
+                            ),
+                            "去掉函数类型参数默认值；默认值用于泛型 struct/enum 类型位置（`W`/`W(..)`）",
+                        );
+                    }
                     return None;
                 }
                 Some(Item::Fn(self.rewrite_fn(f, m, &f.name)))
@@ -2011,6 +2079,16 @@ impl<'a> Mono<'a> {
                     return Some(Item::Error);
                 }
                 if !imp.type_params.is_empty() {
+                    // GL-11a：impl 类型参数默认值没有可绑定的缺省位置（由 self 类型反推），明确拒绝。
+                    if let Some(p) = imp.type_params.iter().find(|p| p.default_ty.is_some()) {
+                        self.err(
+                            codes::UNSUPPORTED,
+                            p.span,
+                            format!("impl 的类型参数 `{}` 带默认值：impl 类型参数默认值暂不支持", p.name),
+                            "去掉 impl 类型参数默认值；默认值用于泛型 struct/enum 类型位置（`W`/`W(..)`）",
+                        );
+                        return Some(Item::Error);
+                    }
                     // GL-04b S3/S5：泛型 impl 模板（按泛型类型实例化；约束在实例化时校验）
                     if !matches!(imp.self_ty, Type::Generic { .. }) {
                         self.err(
