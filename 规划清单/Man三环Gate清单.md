@@ -97,6 +97,7 @@
 - B39-R3（2026-12-31，B39 三轮；批 967：Σ floor(sqrt(n))²（n≤N） 4 O 级 4 O 级；B39 3/40）：探针 `b39r3/`；`miscompile_probes` 984/984；tests 2910；报告 `b39-r3-floor-square-root-squared-sums-opt-levels-2026-12-31.md`（详情见报告/台账）。
 - B39-R4（2026-12-31，B39 四轮；批 968：Σ floor(cbrt(n))²（n≤N） 4 O 级 4 O 级；B39 4/40）：探针 `b39r4/`；`miscompile_probes` 985/985；tests 2911；报告 `b39-r4-floor-cube-root-squared-sums-opt-levels-2026-12-31.md`（详情见报告/台账）。
 - B39-R5（2026-12-31，B39 五轮；批 969：Σ (二进制位数 − 十进制位数)（n≤N） 4 O 级 4 O 级；B39 5/40）：探针 `b39r5/`；`miscompile_probes` 986/986；tests 2912；报告 `b39-r5-binary-minus-decimal-length-sums-opt-levels-2026-12-31.md`（详情见报告/台账）。
+- B39-R6（2026-12-31，B39 六轮；批 970：Σ 二进制位数·十进制位数（n≤N） 4 O 级 4 O 级；B39 6/40）：探针 `b39r6/`；`miscompile_probes` 987/987；tests 2913；报告 `b39-r6-binary-times-decimal-length-sums-opt-levels-2026-12-31.md`（详情见报告/台账）。
 - **暂停（用户 2026-12-24 21:4x「本轮结束后先暂停」「先暂停」）**：B6-R28 clean 收口后暂停（`110b9d2b`；门 834.9s/1802/0/6/146+QEMU 8/8；CI 51592276033 success；回填 `2876e8a7`）；**R29–R40 未启动（B6 28/40；余 12 轮）**；IR-47 P0 OPEN 待 P26/verify 复核；C+4 冻结/C+5=A；R20 HOLD；恢复需用户明确指令；不发布/P0 不 waiver/L2。
 - 主线审计（2026-12-24 17:1x；D175 恢复后先审计，不推 R23）：只读核对 R1–R22（提交/门/CI/回填、测试/计数、证据、文档）；通过项见 `docs/l9.5/mainline-audit-2026-12-24.md`；**新发现：条件分支多候选 `vec_push` + 重借用 → FN（C1–C3）；循环单候选 → 保守拒（L1）**（未修，建议 R23 多基保守映射）；主线过期「IR-42 仍 OPEN」已改 CLOSED_BY_REVIEW（P21b 0693c4c3）；R20 HOLD；GAP-03/GL-11c/GAP-07/25 仍 OPEN。
 - 状态：以 `status/manifest.json` + 语言 17 章为准；**未过**。

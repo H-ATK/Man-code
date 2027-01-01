@@ -1,18 +1,18 @@
 > **▶ 用户 2027-01-01（D499–D508）**：路线 **语言→编辑器→四驱动库→嵌入式通用内核（K0–K3，非 Gate）→Pure（最后阶段、搁置）**；Man-App 暂搁置；BOMB 在 Pure 后。**许可终稿（D505）**：除 Pure 外全部 **MITNC-1.0**（含 Man-App；可商用+公开源码；反 Anthropic/Claude；非 OSI）；**Pure 恢复时源码公开但禁止商用**（计划 PolyForm NC 1.0.0+反 Claude；恢复前定稿；当前 LICENSE 不改）。**内核定稿**：Man Embedded Kernel（`Man-embedded-kernel`，K0 才建仓）；K1 = QEMU riscv32 virt + STM32F407G-DISC1，K2 = ESP32-C6-DevKitC-1 + I2C/SPI；K1 后公开源码，二进制/Release 不发布。**D507**：编辑器/三 UI/四驱动 8 仓已公开；Pure、Man-App 私有。**D508**：文档 token 瘦身（历史归档 `docs/l9.5/archive/token-slim-2027-01-01/`；备份 `Man大文件\token-slim-2027-01-01\`）。D500/D495–D498 见 19/AGENTS。无付费/不称 clean。
 >
-> **▶ 接管（B39 R5；D473）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B39 5/40；tests 2912；miscompile 986/986；探针 725/6525；不称 clean。**
+> **▶ 接管（B39 R6；D473）：b29-takeover 唯一 core writer（旧主线停手不写；b25-takeover 暂停）；B39 6/40；tests 2913；miscompile 987/987；探针 726/6534；不称 clean。**
 >
-# HANDOFF — 当前状态（B39 5/40 **b29-takeover 接管**；D473；2026-12-31）
+# HANDOFF — 当前状态（B39 6/40 **b29-takeover 接管**；D473；2026-12-31）
 
 ## 一句话
-**b29-takeover 自 B29-R1（批 565）接管唯一 core writer（D473）；当前 B39 5/40；B39 40/40 后每 40 轮自动续下一批；不称 clean；无付费。**
+**b29-takeover 自 B29-R1（批 565）接管唯一 core writer（D473）；当前 B39 6/40；B39 40/40 后每 40 轮自动续下一批；不称 clean；无付费。**
 
 ## 当前阶段
-- **停点/续点**：B39 5/40（R5 批 969 Σ (二进制位数 − 十进制位数)（n≤N） 4 O 级）；HEAD 本 R5 提交。
-- 最新：R5 → `b39-r5-binary-minus-decimal-length-sums-opt-levels-2026-12-31.md`；`miscompile_probes` 986/986；tests 2912；探针 725 目录/6525 `.man`；矩阵 r1040/批 969；evidence 131/2916/6/2910/2912。
-- **未做**：B39 R6–R40；B40 R1–R40（自动续）；全量门（锁旧）。
+- **停点/续点**：B39 6/40（R6 批 970 Σ 二进制位数·十进制位数（n≤N） 4 O 级）；HEAD 本 R6 提交。
+- 最新：R6 → `b39-r6-binary-times-decimal-length-sums-opt-levels-2026-12-31.md`；`miscompile_probes` 987/987；tests 2913；探针 726 目录/6534 `.man`；矩阵 r1041/批 970；evidence 131/2917/6/2911/2913。
+- **未做**：B39 R7–R40；B40 R1–R40（自动续）；全量门（锁旧）。
 - **上一批**：B38 40/40 已收口（终稿 `docs/l9.5/b38-final-2026-12-31.md`）。
-- **锁**：`ai-write.lock` 旧（D407 不回收）→ 全量门未跑；B39 clean 0/5。
+- **锁**：`ai-write.lock` 旧（D407 不回收）→ 全量门未跑；B39 clean 0/6。
 - **P-462** FIXED 限定（D434）；不关 IR-83/GL-04c；IR-83 OPEN；GL-04c 未关闭。
 
 ## 门况（不变）
@@ -21,7 +21,7 @@
 - GL-01 glibc 边界（D398 待用户）不变：lanc=musl static-pie；完整工具链最低 glibc ≥2.38；Rocky 9.9 整体不通过；Rocky 10.3 当前 bundle PASS；GL-01 未关；GL-10 未过。
 
 ## 下一步
-0. **自动续轮**：B39-R6（批 970）起；每轮单提交 + push（含测试；不 skip）；`cargo fmt --check` + 定向测试；台账每轮双写/备份；R10/R20/R30/R40 全量 `miscompile_probes` checkpoint；CI 回填；每 40/40 报 Lead ≤12 行后继续。
+0. **自动续轮**：B39-R7（批 971）起；每轮单提交 + push（含测试；不 skip）；`cargo fmt --check` + 定向测试；台账每轮双写/备份；R10/R20/R30/R40 全量 `miscompile_probes` checkpoint；CI 回填；每 40/40 报 Lead ≤12 行后继续。
 1. 新 P0 候选/真阻塞 → 停报 Lead；不写编辑器/UI/驱动/Pure；不发布/tag；无付费；不 reset/clean 29 项旧 WIP；只 add 自己文件。
 2. 不称 clean；不关 GL/Gate/IR-83；不新开 IR/P0；不预判 v57。
 
