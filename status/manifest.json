@@ -1,5 +1,5 @@
 {
-  "updated_at": "2027-01-01T15:10:49+08:00",
+  "updated_at": "2027-01-01T17:46:11+08:00",
   "stage": "D522 PAUSED/HANDOFF（2027-01-01 14:50）：core-2 收尾 GL-04e S1–S2 后暂停；HEAD 552e4a6fa；无新任务/新派 AI；待用户主线 AI 接手；D514/D519 仍在；Gate-L NOT_PASSED；不称 clean。",
   "tests": 2917,
   "commit": "latest 552e4a6fa（GL-04e S2）；origin/main 同步；D522 docs 见 git log",
@@ -303,5 +303,12 @@
     "rule_file": "docs/l9.5/mainline-auto-loop-2027-01-01.md"
   },
   "auto_loop": true,
-  "gl04f": "IN PROGRESS (paused 2027-01-01 by user): landed fmt wrap 124ca8a95; block-tail E-BLOCK-TAIL 1265bada9; naming/style/diag spec 03 §9 b670cb10e; if let/while let 6553e3dad; let ... else 79a7cc5a7; @ spec table + at_format 5 tests 3a6c35220. Remaining: @ format specifiers/Display, guard, sugar desugar tests, manual/regression (GL-05/08 deps). GL-04f/GAP-19 NOT closed."
+  "gl04f": "IN PROGRESS (paused 2027-01-01 by user): landed fmt wrap 124ca8a95; block-tail E-BLOCK-TAIL 1265bada9; naming/style/diag spec 03 §9 b670cb10e; if let/while let 6553e3dad; let ... else 79a7cc5a7; @ spec table + at_format 5 tests 3a6c35220. Remaining: @ format specifiers/Display, guard, sugar desugar tests, manual/regression (GL-05/08 deps). GL-04f/GAP-19 NOT closed.",
+  "d525": {
+    "date": "2027-01-01",
+    "user": "跟主线说一下。教程先不管。等语言清单全部写完再一次性把教程弄完。",
+    "rule": "Tutorial work deferred: no per-slice tutorial sync (00 tutorial/HTML/fragments/examples/newbie regression); keep only code+tests+necessary spec/diag/minimal reference sync. Finish the tutorial in one pass after the entire Gate-L language checklist is written, then final verification. Tutorial remains required for GL-05/Gate-L/1.0; not removed or deferred out. Current tutorial WIP not to be committed.",
+    "delivery": "Lead posted the instruction directly into the Man主线 session (~2027-01-01 17:43) via DSH UI; message queued while the current mainline turn was running.",
+    "recorded": "设计文档/19 §5.348; docs/l9.5/mainline-auto-loop-2027-01-01.md §3; AGENTS.md takeover/rules"
+  }
 }
