@@ -36886,3 +36886,40 @@ fn b39_r1_leading_digit_sums_opt_levels() {
         cases.len()
     );
 }
+
+/// B39-R2（B39 二轮；GAP-25/GL-11j 错编译检测体系化（批 966；Σ 首位×末位数字之和（≤N） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b39r2；exit code=返回值低 8 位）：
+/// T1→**29**；T2→**74**；T3→**223**；T4→**6**；T5→**200**；T6→**154**；T7→**32**；T8→**180**；T9→**232**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B39 非 B28/B27/B26/B25/B24/B23/B22/B21/B20/B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b39_r2_leading_times_last_digit_sums_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b39r2/T1_n_10.man", 29),
+        ("b39r2/T2_n_20.man", 74),
+        ("b39r2/T3_n_50.man", 223),
+        ("b39r2/T4_n_100.man", 6),
+        ("b39r2/T5_n_200.man", 200),
+        ("b39r2/T6_n_500.man", 154),
+        ("b39r2/T7_n_1000.man", 32),
+        ("b39r2/T8_n_2000.man", 180),
+        ("b39r2/T9_n_5000.man", 232),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Σ 首位×末位数字之和（≤N）运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B39_BATCH966_LEADING_TIMES_LAST_DIGIT_SUMS cases={} opt_levels=4",
+        cases.len()
+    );
+}

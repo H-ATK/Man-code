@@ -1,11 +1,11 @@
 {
-  "updated_at": "2027-01-01T12:52:54+08:00",
+  "updated_at": "2027-01-01T12:56:21+08:00",
   "stage": "D508 current（2027-01-01）：B38 40/40（cb40af99d）；b29-takeover 继续 B39 R1–R40；Gate-L NOT_PASSED；1.0 未完成；不发布/无付费/不称 clean；文档已 token 瘦身。",
-  "tests": 2908,
-  "commit": "B39-R1（GL-11j 批 965 Σ 首位数字之和（≤N） 4 O；miscompile 982/982；tests 2908；B39 1/40；见 git log）",
-  "miscompile_probes": 982,
-  "state": "▶ B39 1/40（R1 Σ 首位数字之和（≤N））；tests 2908；miscompile 982/982；探针 721/6489；clean 0/1；IR-83 OPEN；GL-04c 未关闭；不称 clean",
-  "evidence_counts": "B39-R1 aligned; totals 131/2912/6/2906/2908 (131 bins); snapshot docs/l9.5/evidence-counts.json",
+  "tests": 2909,
+  "commit": "B39-R2（GL-11j 批 966 Σ 首位×末位数字之和（≤N） 4 O；miscompile 983/983；tests 2909；B39 2/40；见 git log）",
+  "miscompile_probes": 983,
+  "state": "▶ B39 2/40（R2 Σ 首位×末位数字之和（≤N））；tests 2909；miscompile 983/983；探针 722/6498；clean 0/2；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "evidence_counts": "B39-R2 aligned; totals 131/2913/6/2907/2909 (131 bins); snapshot docs/l9.5/evidence-counts.json",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -58,7 +58,7 @@
   },
   "ledger_b38": "docs/l9.5/mainline-40-rounds-2026-12-31-b38.md",
   "takeover": {
-    "progress": "B39 1/40 at 2026-12-31"
+    "progress": "B39 2/40 at 2026-12-31"
   },
   "schedule": {
     "active": false,
@@ -121,8 +121,8 @@
   },
   "cost_approval_rule": "任何可能计费动作先报用户并获明确同意（D367）；当前无付费",
   "b39": {
-    "state": "ACTIVE 1/40 by b29-takeover; R1 b965 sum of leading digit; tests 2908; miscompile 982/982; probes 721 dirs/6489; matrix r1036",
-    "rounds_done": 1,
+    "state": "ACTIVE 2/40 by b29-takeover; R2 b966 sum of leading digit times last digit; tests 2909; miscompile 983/983; probes 722 dirs/6498; matrix r1037",
+    "rounds_done": 2,
     "rounds_total": 40,
     "owner": "b29-takeover"
   },
