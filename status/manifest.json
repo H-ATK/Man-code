@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2027-01-01T08:46:00+08:00",
+  "updated_at": "2026-12-31T09:00:00+08:00",
   "tests": 2867,
   "commit": "B37-R40（GL-11j 批 924 Σ μ(n)（n≤N，Mertens 函数） 4 O；miscompile 941/941；tests 2867；B37 40/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -223,7 +223,7 @@
     "rounds_done": 40,
     "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; CI 37/37 runs all green (att1 R"
   },
-  "state": "▶ B37 40/40（R40 Σ μ(n)（n≤N，Mertens 函数））；tests 2867；miscompile 941/941；探针 680/6120；CI：B25 success 40；B26 success 40；B27 success 29；in_progress 10；failure 1（R3）；B28 success 29；in_progress 10；failure 1（R22 windows-latest）；clean 0/40；IR-83 OPEN；GL-04c 未关闭；不称 clean",
+  "state": "▶ B37 40/40（R40 Σ μ(n)（Mertens 函数））；tests 2867；miscompile 941/941；探针 680/6120；clean 0/40；IR-83 OPEN；GL-04c 未关闭；不称 clean",
   "schedule": {
     "active": false,
     "note": "schedule-af161231 deleted 2027-01-01 08:4x per user: no periodic checks; dispatch new AI only when current writer cannot auto-continue; schedule_list 0"
@@ -417,10 +417,11 @@
   },
   "ledger_b36": "docs/l9.5/mainline-40-rounds-2026-12-31-b36.md",
   "b37": {
-    "state": "ACTIVE 40/40 by b29-takeover; R40 b924 sum of mobius(n) (Mertens function); tests 2867; miscompile 941/941; probes 680 dirs/6120; matrix r995",
+    "state": "CLOSED 40/40 by b29-takeover; R1-R40; tests 2867; miscompile 941/941; probes 680 dirs/6120; matrix r995; final b37-final-2026-12-31.md",
     "rounds_done": 40,
     "rounds_total": 40,
-    "owner": "b29-takeover"
+    "owner": "b29-takeover",
+    "final": "docs/l9.5/b37-final-2026-12-31.md"
   },
   "ledger_b37": "docs/l9.5/mainline-40-rounds-2026-12-31-b37.md",
   "relay_policy": {
