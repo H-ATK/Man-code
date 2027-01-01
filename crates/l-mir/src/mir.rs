@@ -687,6 +687,12 @@ pub enum Rvalue {
         s: Operand,
         ret: TyId,
     },
+    /// 2027-01-02 GL-11c/GL-08：`string_try_with_capacity(n) -> Option<String>`——可失败预分配；
+    /// `Some` = 空串 `{ptr, 0, n}`（n==0 不分配）；malloc 失败 = `None`（不 panic）。
+    StringTryWithCapacity {
+        n: Operand,
+        ty: TyId,
+    },
     /// 第 252 轮：`string_reserve(s, additional)`——保证 `cap >= len + additional`；溢出/失败 panic
     StringReserve {
         string: Place,

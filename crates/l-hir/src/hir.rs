@@ -815,6 +815,9 @@ pub enum StringBuiltin {
     /// 2027-01-02 GL-11c/GL-08：`string_try_push_str(s, &str) -> bool`——可失败追加字节串；
     /// 溢出/malloc 失败返回 false 且 String 不变（不 panic）。
     TryPushStr,
+    /// 2027-01-02 GL-11c/GL-08：`string_try_with_capacity(n) -> Option<String>`——可失败预分配；
+    /// `Some` 为空串且容量 n（n==0 不分配）；malloc 失败返回 `None`（不 panic）。
+    TryWithCapacity,
     /// 第 252 轮：`string_reserve(s, additional)`——保证 `cap >= len + additional`；溢出/OOM panic
     Reserve,
     /// 第 252 轮：`string_try_reserve(s, additional) -> bool`——不 panic；溢出/分配失败 false

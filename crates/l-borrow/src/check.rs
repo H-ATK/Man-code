@@ -11314,6 +11314,7 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
         Rvalue::StrFromString { string, .. } => out.push(string),
         Rvalue::StringPushStr { s, .. } => out.push(s),
         Rvalue::StringTryPushStr { s, .. } => out.push(s),
+        Rvalue::StringTryWithCapacity { n, .. } => out.push(n),
         Rvalue::StringReserve { additional, .. } | Rvalue::StringTryReserve { additional, .. } => {
             out.push(additional)
         }
@@ -11724,6 +11725,7 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         Rvalue::StrFromString { string, .. } => collect_operand_refs(string, out, f),
         Rvalue::StringPushStr { s, .. } => collect_operand_refs(s, out, f),
         Rvalue::StringTryPushStr { s, .. } => collect_operand_refs(s, out, f),
+        Rvalue::StringTryWithCapacity { n, .. } => collect_operand_refs(n, out, f),
         Rvalue::StringReserve { additional, .. } | Rvalue::StringTryReserve { additional, .. } => {
             collect_operand_refs(additional, out, f)
         }

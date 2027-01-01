@@ -2478,6 +2478,8 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
     let mut need_try_push_char = false;
     // 2027-01-02 GL-11c/GL-08：`string_try_push_str` 的 helper（依赖 try_reserve）。
     let mut need_try_push_str = false;
+    // 2027-01-02 GL-11c/GL-08：`string_try_with_capacity` 的 helper。
+    let mut need_try_with_capacity = false;
     let mut need_truncate = false;
     let mut need_shrink = false;
     // 第 257 轮：`string_pop`/`string_remove`/`string_insert` helper。
@@ -2530,6 +2532,9 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
                         l_mir::Rvalue::StringTryPushStr { .. } => {
                             need_try_push_str = true;
                             need_str_try_reserve = true;
+                        }
+                        l_mir::Rvalue::StringTryWithCapacity { .. } => {
+                            need_try_with_capacity = true;
                         }
                         l_mir::Rvalue::StringTruncate { .. } => need_truncate = true,
                         l_mir::Rvalue::StringShrinkToFit { .. } => need_shrink = true,
@@ -4912,6 +4917,41 @@ store:
   ret i1 true
 fail:
   ret i1 false
+}
+
+"#,
+        );
+    }
+    // 2027-01-02 GL-11c/GL-08：`string_try_with_capacity(n) -> Option<String>` 的 helper——
+    // 返回 `{ i1 ok, ptr, i64 len, i64 cap }`；n==0 返回空串（不分配）；malloc 失败 ok=false。
+    if need_try_with_capacity {
+        out.push_str(
+            r#"define { i1, ptr, i64, i64 } @__man_string_try_with_capacity(i64 %n) {
+entry:
+  %iszero = icmp eq i64 %n, 0
+  br i1 %iszero, label %empty, label %alloc
+empty:
+  %e0 = insertvalue { i1, ptr, i64, i64 } undef, i1 true, 0
+  %e1 = insertvalue { i1, ptr, i64, i64 } %e0, ptr null, 1
+  %e2 = insertvalue { i1, ptr, i64, i64 } %e1, i64 0, 2
+  %e3 = insertvalue { i1, ptr, i64, i64 } %e2, i64 0, 3
+  ret { i1, ptr, i64, i64 } %e3
+alloc:
+  %p = call ptr @malloc(i64 %n)
+  %isnull = icmp eq ptr %p, null
+  br i1 %isnull, label %fail, label %ok
+ok:
+  %s0 = insertvalue { i1, ptr, i64, i64 } undef, i1 true, 0
+  %s1 = insertvalue { i1, ptr, i64, i64 } %s0, ptr %p, 1
+  %s2 = insertvalue { i1, ptr, i64, i64 } %s1, i64 0, 2
+  %s3 = insertvalue { i1, ptr, i64, i64 } %s2, i64 %n, 3
+  ret { i1, ptr, i64, i64 } %s3
+fail:
+  %f0 = insertvalue { i1, ptr, i64, i64 } undef, i1 false, 0
+  %f1 = insertvalue { i1, ptr, i64, i64 } %f0, ptr null, 1
+  %f2 = insertvalue { i1, ptr, i64, i64 } %f1, i64 0, 2
+  %f3 = insertvalue { i1, ptr, i64, i64 } %f2, i64 0, 3
+  ret { i1, ptr, i64, i64 } %f3
 }
 
 "#,
@@ -9001,6 +9041,7 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
                 | Rvalue::VecTryWithCapacity { .. }
                 | Rvalue::StrTryToOwned { .. }
                 | Rvalue::StringFromUtf8 { .. }
+                | Rvalue::StringTryWithCapacity { .. }
                 | Rvalue::StrGet { .. }
                 | Rvalue::BoxTryNew { .. }
                 | Rvalue::HashMapTryWithCapacity { .. } => {
@@ -10849,6 +10890,53 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 "  {ok} = call i1 @__man_string_try_push_str(ptr {sp}, ptr {data}, i64 {len})\n"
             ));
             (ok, "i1".to_string())
+        }
+        // 2027-01-02 GL-11c/GL-08：`string_try_with_capacity(n) -> Option<String>`——helper 返回
+        // {ok, ptr, len, cap}；Some → tag + 空串 {ptr, 0, cap}；None → 只写 tag（不 panic）。
+        Rvalue::StringTryWithCapacity { n, ty } => {
+            let opt = *ty;
+            let extent = types.layout_of(opt);
+            let slot = ctx.entry_alloca(
+                format!(
+                    "alloca i8, i64 {}, align {}",
+                    extent.size.max(1),
+                    extent.align.max(1)
+                ),
+                extent.size,
+            );
+            let some_idx = types.variant_index(opt, "Some").unwrap_or(0);
+            let none_idx = types.variant_index(opt, "None").unwrap_or(1);
+            let payload_off = types
+                .enum_payload_field_offset(opt, some_idx, 0)
+                .unwrap_or(8);
+            let (nv, _) = emit_operand(ctx, n);
+            let r = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {r} = call {{ i1, ptr, i64, i64 }} @__man_string_try_with_capacity(i64 {nv})\n"
+            ));
+            let ok = ctx.tmp();
+            let buf = ctx.tmp();
+            let cap = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {ok} = extractvalue {{ i1, ptr, i64, i64 }} {r}, 0\n  {buf} = extractvalue {{ i1, ptr, i64, i64 }} {r}, 1\n  {cap} = extractvalue {{ i1, ptr, i64, i64 }} {r}, 3\n"
+            ));
+            let some = ctx.tmp();
+            let none = ctx.tmp();
+            let done = ctx.tmp();
+            let sn = some.trim_start_matches('%').to_string();
+            let nnb = none.trim_start_matches('%').to_string();
+            let dn = done.trim_start_matches('%').to_string();
+            let fp = ctx.tmp();
+            let fl = ctx.tmp();
+            let fc = ctx.tmp();
+            let ts = ctx.tmp();
+            let tn = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  br i1 {ok}, label %{sn}, label %{nnb}\n{sn}:\n  {fp} = getelementptr i8, ptr {slot}, i64 {payload_off}\n  store ptr {buf}, ptr {fp}, align 8\n  {fl} = getelementptr i8, ptr {slot}, i64 {}\n  store i64 0, ptr {fl}, align 8\n  {fc} = getelementptr i8, ptr {slot}, i64 {}\n  store i64 {cap}, ptr {fc}, align 8\n  {ts} = getelementptr i8, ptr {slot}, i64 0\n  store i32 {some_idx}, ptr {ts}, align 4\n  br label %{dn}\n{nnb}:\n  {tn} = getelementptr i8, ptr {slot}, i64 0\n  store i32 {none_idx}, ptr {tn}, align 4\n  br label %{dn}\n{dn}:\n",
+                payload_off + 8,
+                payload_off + 16
+            ));
+            (slot, "ptr".to_string())
         }
         // 第 252 轮：`string_reserve(s, additional)`——helper 保证容量；溢出/分配失败 panic。
         Rvalue::StringReserve {

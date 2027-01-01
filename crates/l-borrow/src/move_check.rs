@@ -1186,6 +1186,9 @@ fn check_rvalue(
             check_place(string, dropped, f, span, report, types);
             check_operand(s, dropped, f, span, report, types);
         }
+        Rvalue::StringTryWithCapacity { n, .. } => {
+            check_operand(n, dropped, f, span, report, types)
+        }
         Rvalue::StringReserve {
             string, additional, ..
         }

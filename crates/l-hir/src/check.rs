@@ -5728,6 +5728,28 @@ impl Checker<'_> {
                                 }
                                 Some(bool_ty)
                             }
+                            // 2027-01-02 GL-11c/GL-08：`string_try_with_capacity(n) -> Option<String>`——
+                            // 可失败预分配；`Some` 为空串且容量 n（n==0 不分配）；失败 `None` 不 panic。
+                            StringBuiltin::TryWithCapacity => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`string_try_with_capacity` 需要 1 个参数：`string_try_with_capacity(n)`",
+                                    ));
+                                    return Some(option_ty_for(self.types, string_ty));
+                                }
+                                let n = self.infer(&mut args[0], Some(usize_ty));
+                                if let Some(t) = n {
+                                    self.expect(
+                                        t,
+                                        usize_ty,
+                                        args[0].span,
+                                        "string_try_with_capacity 的容量",
+                                    );
+                                }
+                                Some(option_ty_for(self.types, string_ty))
+                            }
                             // 第 252 轮：`string_reserve(s, additional)`——保证 `cap >= len + additional`；
                             // 溢出/OOM panic；`s` 须可变 String 地点。`string_try_reserve` 返回 bool；
                             // `string_clear(s)` 置 len=0（保留容量、不分配）。

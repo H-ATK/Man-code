@@ -10453,6 +10453,12 @@ impl<'a> FnBuilder<'a> {
                             s: lowered.get(1)?.clone(),
                             ret: ty,
                         }),
+                        l_hir::StringBuiltin::TryWithCapacity => {
+                            Some(Rvalue::StringTryWithCapacity {
+                                n: lowered.first()?.clone(),
+                                ty,
+                            })
+                        }
                         l_hir::StringBuiltin::Reserve => Some(Rvalue::StringReserve {
                             string: self.lower_place(&args[0])?,
                             additional: lowered.get(1)?.clone(),
