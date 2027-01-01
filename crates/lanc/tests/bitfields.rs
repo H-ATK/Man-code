@@ -7,13 +7,14 @@
 //!   `self.f`（`&self`/`&mut self`）、嵌套/数组/引用/`Box`/模式、`&s.f`/`&mut s.f` 显式拒绝、
 //!   借用冲突可见（不把位域当可独立借用字段）、未初始化 RMW 拒绝。
 //! - S5：泛型 struct 位域（含 const 泛型参数作位宽 `N`/`8 - N` 与泛型 impl 方法）、`#[repr(packed)]`、
-//!   `#[repr(align(N))]`、u64 宽位域、`Volatile`/`Mmio`/`Cap<Mmio>` 含位域 T 显式拒绝。
+//!   `#[repr(align(N))]`、u64 宽位域。
 //!
 //! - S6（2027-01-01）：`const`/`static`/`const fn` 位域结构体构造与读取（常量求值按物理存储单元
-//!   打包：逻辑字段 → 存储单元整型；全局初值/常量聚合按物理成员落位；`const fn` 内字段赋值仍不支持）。
+//!   打包：逻辑字段 → 存储单元整型；全局初值/常量聚合按物理成员落位；`const fn` 内字段赋值已支持）。
+//! - S7（2027-01-01）：`Volatile<T>`/`Mmio<T>`/`Cap<Mmio<T>>` 含位域 T 的**整字** volatile 读写
+//!   （`volatile_read`→值拷贝改字段→`volatile_write`；不提供位域级 volatile RMW）。
 //!
-//! 仍未做（v1 显式拒绝）：`Volatile<T>`/`Mmio<T>`/`Cap<Mmio<T>>` 含位域 T 显式拒绝；
-//! volatile/MMIO 位域 RMW、C 位域布局交叉验证、真实 MMIO 驱动回归未做。GAP-28/GL-11a 仍开（不写收口）。
+//! 仍未做（v1 边界）：C 位域布局交叉验证、真实 MMIO 驱动回归未做。GAP-28/GL-11a 仍开（不写收口）。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -779,68 +780,98 @@ struct Wide64 {
     assert_eq!(c, Some(0), "泛型/packed/align/u64 宽位域应全过：{err}");
 }
 
-/// S5 边界：`Volatile<T>`/`Mmio<T>`/`Cap<Mmio<T>>` 的 T 含位域 → 显式 `E-UNSUPPORTED`
-/// （v1 不做 volatile 位域 RMW）；但位域结构体里**普通** `Volatile<T>`/`Mmio<T>` 字段仍按整字读写可用。
+/// S7（GL-11a 2027-01-01）：`Volatile<T>`/`Mmio<T>`/`Cap<Mmio<T>>` 的 T 含位域——**整字** volatile 读/写
+/// （`volatile_read`→值拷贝改字段→`volatile_write`；无隐藏位域 RMW）；IR 断言聚合 volatile load/store；
+/// 同时保留位域结构体里普通 `Volatile<u32>`/`Mmio<u16>` 字段的整字读写正例。
 #[test]
-fn bitfield_volatile_mmio_boundaries_are_explicit() {
-    prepare("vol");
-    let home = target_home("vol");
+fn bitfield_volatile_mmio_whole_word_access() {
+    prepare("vol7");
+    let home = target_home("vol7");
 
-    // 1) 类型注解 `Volatile<Reg>` → 拒绝
-    let annotated = prog(
+    // 1) `Volatile<Reg>`：整字读 → 值拷贝改位域 → 整字写 → 读回。
+    let vol = prog(
         &[r#"struct Reg {
     a: u8 : 3,
     b: u8 : 5,
 }"#],
-        r#"    let v: Volatile<Reg> = volatile_new(Reg(1u8, 2u8))
+        r#"    let mut v: Volatile<Reg> = volatile_new(Reg(1u8, 2u8))
+    let mut r0: Reg = Reg(0u8, 0u8)
+    unsafe { r0 = volatile_read(v) }
+    if r0.a != 1u8 { return 1i64 }
+    if r0.b != 2u8 { return 2i64 }
+    unsafe {
+        let mut r: Reg = volatile_read(v)
+        r.a = 5u8
+        r.b = 3u8
+        volatile_write(v, r)
+    }
+    let mut r1: Reg = Reg(0u8, 0u8)
+    unsafe { r1 = volatile_read(v) }
+    if r1.a != 5u8 { return 3i64 }
+    if r1.b != 3u8 { return 4i64 }
     return 0i64"#,
     );
-    let src = source("vol", "bitfield_volatile_ann.man", &annotated);
-    let (c, _, err) = run_env(&home, &["--check", src.to_str().expect("utf8")]);
-    assert_eq!(c, Some(1), "Volatile<含位域 T> 应被拒：{err}");
-    assert!(
-        err.contains("E-UNSUPPORTED")
-            && err.contains("位域")
-            && (err.contains("volatile/MMIO") || err.contains("Volatile<T>")),
-        "诊断应说明 volatile/MMIO 位域边界：{err}"
-    );
+    let src = source("vol7", "bitfield_volatile.man", &vol);
+    let (c, _, err) = run_env(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "Volatile<Reg> 整字读写应返回 0：{err}");
 
-    // 2) 无注解 `volatile_new(Reg(...))` 由推断得到包装类型 → 也拒绝
-    let inferred = prog(
+    // 2) `Mmio<Reg>`：同上（mmio_new/mmio_read/mmio_write）。
+    let mmio = prog(
         &[r#"struct Reg {
     a: u8 : 3,
     b: u8 : 5,
 }"#],
-        r#"    let v = mmio_new(Reg(1u8, 2u8))
+        r#"    let mut m: Mmio<Reg> = mmio_new(Reg(6u8, 7u8))
+    let mut m0: Reg = Reg(0u8, 0u8)
+    unsafe { m0 = mmio_read(m) }
+    if m0.a != 6u8 { return 1i64 }
+    if m0.b != 7u8 { return 2i64 }
+    unsafe {
+        let mut r: Reg = mmio_read(m)
+        r.a = 1u8
+        r.b = 9u8
+        mmio_write(m, r)
+    }
+    let mut m1: Reg = Reg(0u8, 0u8)
+    unsafe { m1 = mmio_read(m) }
+    if m1.a != 1u8 { return 3i64 }
+    if m1.b != 9u8 { return 4i64 }
     return 0i64"#,
     );
-    let src = source("vol", "bitfield_mmio_new.man", &inferred);
-    let (c, _, err) = run_env(&home, &["--check", src.to_str().expect("utf8")]);
-    assert_eq!(c, Some(1), "mmio_new(含位域结构体) 应被拒：{err}");
-    assert!(
-        err.contains("E-UNSUPPORTED") && err.contains("Mmio<T>") && err.contains("位域"),
-        "诊断应说明 MMIO 位域边界：{err}"
-    );
+    let src = source("vol7", "bitfield_mmio.man", &mmio);
+    let (c, _, err) = run_env(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "Mmio<Reg> 整字读写应返回 0：{err}");
 
-    // 3) `Cap<Mmio<Reg>>` → 拒绝
+    // 3) `Cap<Mmio<Reg>>`：在真实局部地址上整字读/写；IR 必须有聚合 volatile load/store（`%struct.N`）。
     let cap = prog(
         &[r#"struct Reg {
     a: u8 : 3,
     b: u8 : 5,
 }"#],
-        r#"    let c: Cap<Mmio<Reg>>
-    unsafe { c = cap_from_mmio(4096usize) }
+        r#"    let mut x: Reg = Reg(2u8, 3u8)
+    let addr: usize = (&mut x as *mut Reg) as usize
+    unsafe {
+        let c: Cap<Mmio<Reg>> = cap_from_mmio(addr)
+        let r: Reg = cap_mmio_read(c, 0usize)
+        if r.a != 2u8 { return 1i64 }
+        if r.b != 3u8 { return 2i64 }
+        cap_mmio_write(c, 0usize, Reg(5u8, 6u8))
+    }
+    if x.a != 5u8 { return 3i64 }
+    if x.b != 6u8 { return 4i64 }
     return 0i64"#,
     );
-    let src = source("vol", "bitfield_cap_mmio.man", &cap);
-    let (c, _, err) = run_env(&home, &["--check", src.to_str().expect("utf8")]);
-    assert_eq!(c, Some(1), "Cap<Mmio<含位域 T>> 应被拒：{err}");
+    let src = source("vol7", "bitfield_cap_mmio.man", &cap);
+    let (c, _, err) = run_env(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "Cap<Mmio<Reg>> 整字读写应返回 0：{err}");
+    let (ic, ir, ierr) = run_env(&home, &["--emit-ir", src.to_str().expect("utf8")]);
+    assert_eq!(ic, Some(0), "Cap<Mmio<Reg>> --emit-ir 应成功：{ierr}");
     assert!(
-        err.contains("E-UNSUPPORTED") && err.contains("Cap<Mmio<T>>") && err.contains("位域"),
-        "诊断应说明 Cap<Mmio> 位域边界：{err}"
+        ir.contains("load volatile %struct") && ir.contains("store volatile %struct"),
+        "Cap<Mmio<Reg>> 应发聚合整字 volatile load/store：\n{ir}"
     );
 
-    // 4) 正例：位域结构体里普通 Volatile/Mmio 字段（整字读写）照常可用；位域只走普通内存。
+    // 4) 位域结构体里普通 Volatile/Mmio 字段（整字读写）照常可用；位域只走普通内存。
     let mixed = prog(
         &[r#"struct Mixed {
     flags: u8 : 3,
@@ -868,7 +899,7 @@ fn bitfield_volatile_mmio_boundaries_are_explicit() {
     if m.flags != 2u8 { return 7i64 }
     return 0i64"#,
     );
-    let src = source("vol", "bitfield_mixed_volatile.man", &mixed);
+    let src = source("vol7", "bitfield_mixed_volatile.man", &mixed);
     let (c, _, err) = run_env(&home, &["--run", src.to_str().expect("utf8")]);
     assert_eq!(
         c,

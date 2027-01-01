@@ -4169,21 +4169,7 @@ impl Checker<'_> {
                                     return None;
                                 }
                                 let inner = self.infer(&mut args[0], None)?;
-                                // OQ-U-05 v1 边界：`Volatile<T>`/`Mmio<T>` 的 T 含位域 → 显式拒绝
-                                // （在类型注解之外，`volatile_new(Reg(...))` 会在这里推断出包装类型）。
-                                if self.types.type_contains_bitfields(inner) {
-                                    self.diags.push(
-                                        Diagnostic::error(
-                                            codes::UNSUPPORTED,
-                                            expr.span,
-                                            format!(
-                                                "`{}<T>` 的 T 不能是含位域的类型：OQ-U-05 v1 不支持 volatile/MMIO 位域（RMW 会引入额外 volatile 读/写）",
-                                                if *mmio { "Mmio" } else { "Volatile" }
-                                            ),
-                                        )
-                                        .with_help("MMIO 寄存器请用整字读写（普通字段）；位域只用于普通结构体字段"),
-                                    );
-                                }
+                                // OQ-U-05：T 可含位域——整字 volatile 读/写；不提供 volatile 位域级 RMW。
                                 Some(wrap(self.types, inner))
                             }
                             VolatileOp::Read => {
@@ -4207,20 +4193,7 @@ impl Checker<'_> {
                                 }
                                 let actual = self.infer(&mut args[0], None)?;
                                 match unwrap(self.types, actual) {
-                                    Some(inner) => {
-                                        // OQ-U-05 v1 边界：含位域的 T 不能经 volatile/MMIO 访问（含前向引用绕过注解检查）。
-                                        if self.types.type_contains_bitfields(inner) {
-                                            self.diags.push(
-                                                Diagnostic::error(
-                                                    codes::UNSUPPORTED,
-                                                    expr.span,
-                                                    "`Volatile<T>`/`Mmio<T>` 的 T 不能是含位域的类型：OQ-U-05 v1 不支持 volatile/MMIO 位域",
-                                                )
-                                                .with_help("MMIO 寄存器请用整字读写（普通字段）；位域只用于普通结构体字段"),
-                                            );
-                                        }
-                                        Some(inner)
-                                    }
+                                    Some(inner) => Some(inner),
                                     None => {
                                         self.diags.push(Diagnostic::error(
                                             codes::TYPE_MISMATCH,
@@ -4260,17 +4233,7 @@ impl Checker<'_> {
                                     ));
                                     return Some(unit_ty);
                                 };
-                                // OQ-U-05 v1 边界：含位域的 T 不能经 volatile/MMIO 整写（RMW 会引入额外 volatile 读写）。
-                                if self.types.type_contains_bitfields(inner) {
-                                    self.diags.push(
-                                        Diagnostic::error(
-                                            codes::UNSUPPORTED,
-                                            expr.span,
-                                            "`Volatile<T>`/`Mmio<T>` 的 T 不能是含位域的类型：OQ-U-05 v1 不支持 volatile/MMIO 位域",
-                                        )
-                                        .with_help("MMIO 寄存器请用整字读写（普通字段）；位域只用于普通结构体字段"),
-                                    );
-                                }
+                                // OQ-U-05：T 可含位域——整字 volatile 写；不提供 volatile 位域级 RMW。
                                 if !matches!(self.place_mutability(&args[0]), PlaceMut::Yes) {
                                     self.diags.push(
                                         Diagnostic::error(
