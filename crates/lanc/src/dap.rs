@@ -7730,7 +7730,7 @@ mod tests {
         ok("c as i64 > 'B' as i64", ("false", "bool"));
         // 非法目标/非法转换/语法错误。
         for (bad, needle) in [
-            ("c as char", "`as` 目标类型 `char` 不支持"),
+            ("c as char", "`bool`/`char` 不能 `as` 成 `char`"),
             ("flag as bool", "`as` 目标类型 `bool` 不支持"),
             ("x as nope", "`as` 目标类型 `nope` 不支持"),
             ("c as f64", "不能 `as` 成浮点"),
@@ -7807,6 +7807,8 @@ mod tests {
         ok("$r8 as u64", (u64::MAX.to_string(), "u64".to_string()));
         ok("$r8 as i64", ("-1".to_string(), "i64".to_string()));
         ok("$r8 as u8", ("255".to_string(), "u8".to_string()));
+        // 2027-01-01 GL-04f：整数→char（42 = `'*'`）；非法/超范围标量报错误（DAP 不求值 panic）。
+        ok("$rax as char", ("'*'".to_string(), "char".to_string()));
         // 旧 `eval_expression`（无寄存器上下文）里的 `$reg` 报“未知寄存器”。
         let err = eval_expression("$rax", &locals).unwrap_err();
         assert!(err.contains("未知寄存器：$rax"), "{err}");
@@ -7822,7 +7824,7 @@ mod tests {
             ("$$rax", "`$` 后需要寄存器名"),
             ("$rax +", "语法错误"),
             ("$rax as", "`as` 后需要目标类型名"),
-            ("$rax as char", "目标类型 `char` 不支持"),
+            ("$rsp as char", "不是合法 Unicode 标量值"),
             ("$rax as bool", "目标类型 `bool` 不支持"),
             ("$rax.x", "不支持的字符"),
         ] {
