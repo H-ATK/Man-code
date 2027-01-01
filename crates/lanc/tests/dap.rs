@@ -9204,6 +9204,231 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// GL-11e：**Globals scope（ref=3）+ evaluate 全局名（本地遮蔽）**——`-g` CU 级 `DW_TAG_variable`
+/// （emit `6d2ac69a4`：`DW_OP_addr` + 类型 DIE）。旧 DAP 只解析函数内变量、无 Globals scope，全局变量
+/// 在 DAP 完全不可见。源：`static mut G: i64 = 5`（bump 后 =6）、`static COUNT: u32 = 7`、
+/// `static mut P: Pair = Pair(3, 4)`；main 先 `bump()` 再 `let before` → `let G = 100`（同名局部遮蔽全局）
+/// → `let after = before + G`。停 `let before` 行：Globals 显示 G=6/COUNT=7/P=Pair{3,4}（P 可展开）；
+/// evaluate G=6、G+1=7、P.x=3。停 `let after` 行：evaluate G=100（局部遮蔽全局）、before+G=101；
+/// Globals 仍 G=6。exitCode=101。
+#[test]
+fn dap_globals_scope_variables_and_evaluate() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pair { x: i64, y: i64 }
+static mut G: i64 = 5i64
+static COUNT: u32 = 7u32
+static mut P: Pair = Pair(3i64, 4i64)
+fn bump() {
+    unsafe {
+        *G = *G + 1i64
+    }
+}
+fn main() i64 {
+    bump()
+    let before = 1i64
+    let G = 100i64
+    let after = before + G
+    return after & 255i64
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let bp_before = find("let before = 1i64");
+    let bp_after = find("let after = before + G");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-globals");
+    let src = dir.join("globals.man");
+    let exe = dir.join("globals.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{bp_before}}},{{\"line\":{bp_after}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 {bp_before}/{bp_after} 行应该都能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    // 取 variables 列表中某变量的 variablesReference（`"name":"P"` 后第一个 `variablesReference`）。
+    let var_ref = |msg: &str, name: &str| -> u64 {
+        let pat = format!("\"name\":\"{name}\"");
+        let i = msg
+            .find(&pat)
+            .unwrap_or_else(|| panic!("响应缺变量 {name}：{msg}"));
+        let rest = &msg[i..];
+        let vp = "\"variablesReference\":";
+        let j = rest
+            .find(vp)
+            .unwrap_or_else(|| panic!("{name} 缺 variablesReference：{msg}"))
+            + vp.len();
+        rest[j..]
+            .chars()
+            .take_while(|c| c.is_ascii_digit())
+            .collect::<String>()
+            .parse()
+            .unwrap_or_else(|_| panic!("解析 {name} 的 variablesReference 失败：{msg}"))
+    };
+    let eval = |dap: &mut Dap, expr: &str| -> String {
+        dap.send(
+            "evaluate",
+            &format!("{{\"expression\":\"{expr}\",\"frameId\":1,\"context\":\"watch\"}}"),
+        );
+        dap.response(dap.seq)
+    };
+
+    // ---- 停 `let before` 行：本地 G 尚未声明/未可见；全局 G 可见。 ----
+    let st1 = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st1.contains(&format!("\"line\":{bp_before}")),
+        "应先停在 {bp_before} 行：{st1}"
+    );
+    dap.send("scopes", "{\"frameId\":1}");
+    let sc = dap.response(dap.seq);
+    assert!(
+        sc.contains("\"name\":\"Globals\"") && sc.contains("\"variablesReference\":3"),
+        "scopes 应含 Globals ref=3：{sc}"
+    );
+    dap.send("variables", "{\"variablesReference\":3}");
+    let globals = dap.response(dap.seq);
+    assert!(
+        globals.contains("\"success\":true"),
+        "variables ref=3（Globals）应 success：{globals}"
+    );
+    assert_eq!(
+        dap_var_value(&globals, "G"),
+        "6",
+        "Globals G 应为 bump 后的 6：{globals}"
+    );
+    assert_eq!(
+        dap_var_value(&globals, "COUNT"),
+        "7",
+        "Globals COUNT 应为 7：{globals}"
+    );
+    assert!(
+        globals.contains("\"name\":\"COUNT\"") && globals.contains("\"type\":\"u32\""),
+        "Globals COUNT 类型应为 u32：{globals}"
+    );
+    assert_eq!(
+        dap_var_value(&globals, "P"),
+        "Pair { x: 3, y: 4 }",
+        "Globals P 应显示 Pair 摘要：{globals}"
+    );
+    let p_ref = var_ref(&globals, "P");
+    assert!(p_ref >= 1000, "全局聚合 P 应带子 ref（≥1000）：{globals}");
+    dap.send("variables", &format!("{{\"variablesReference\":{p_ref}}}"));
+    let p_fields = dap.response(dap.seq);
+    assert_eq!(
+        dap_var_value(&p_fields, "x"),
+        "3",
+        "全局聚合 P 展开 x 应为 3：{p_fields}"
+    );
+    assert_eq!(
+        dap_var_value(&p_fields, "y"),
+        "4",
+        "全局聚合 P 展开 y 应为 4：{p_fields}"
+    );
+    // evaluate 全局名（此时无同名可见局部）：G=6、G+1=7、COUNT=7、聚合路径 P.x=3。
+    for (expr, expect) in [("G", "6"), ("G + 1", "7"), ("COUNT", "7"), ("P.x", "3")] {
+        let ev = eval(&mut dap, expr);
+        assert!(
+            ev.contains("\"success\":true") && ev.contains(&format!("\"result\":\"{expect}\"")),
+            "局部未遮蔽时 evaluate {expr} 应为 {expect}：{ev}"
+        );
+    }
+
+    // ---- 停 `let after` 行：同名局部 G=100 已可见 → 遮蔽全局 G；Globals 仍为 6。 ----
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let st2 = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st2.contains(&format!("\"line\":{bp_after}")),
+        "应停在 {bp_after} 行：{st2}"
+    );
+    dap.send("variables", "{\"variablesReference\":3}");
+    let globals2 = dap.response(dap.seq);
+    assert_eq!(
+        dap_var_value(&globals2, "G"),
+        "6",
+        "局部遮蔽时 Globals 的 G 仍应为全局值 6：{globals2}"
+    );
+    let ev_g = eval(&mut dap, "G");
+    assert!(
+        ev_g.contains("\"success\":true") && ev_g.contains("\"result\":\"100\""),
+        "同名局部 G 应遮蔽全局：evaluate G 应为 100：{ev_g}"
+    );
+    let ev_sum = eval(&mut dap, "before + G");
+    assert!(
+        ev_sum.contains("\"success\":true") && ev_sum.contains("\"result\":\"101\""),
+        "evaluate before + G 应为 101（before=1 + 局部 G=100）：{ev_sum}"
+    );
+    let ev_count = eval(&mut dap, "COUNT");
+    assert!(
+        ev_count.contains("\"success\":true") && ev_count.contains("\"result\":\"7\""),
+        "未被遮蔽的全局 COUNT 仍可求值：{ev_count}"
+    );
+    let ev_px = eval(&mut dap, "P.x");
+    assert!(
+        ev_px.contains("\"success\":true") && ev_px.contains("\"result\":\"3\""),
+        "全局聚合路径 P.x 仍可求值：{ev_px}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cont2 = dap.response(dap.seq);
+    assert!(cont2.contains("\"success\":true"), "continue2: {cont2}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":101"),
+        "after=before+G=101 → exitCode=101：{exited}"
+    );
+    let _ = dap.wait_exit(3000);
+    drop(dap);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// 第 289 轮：运行中 `pause`——读请求线程 + 等待调试事件 20ms 轮询；`pause` →
 /// `DebugBreakProcess` → `stopped` reason=`pause`；应答先于事件；停住后重复 `pause` 只应答。
 #[test]
@@ -16013,7 +16238,7 @@ fn main() i64 {
     );
     let _ = dap.wait_for("\"event\":\"stopped\"");
 
-    // 有效引用：1=Registers、2=当前帧 Locals → 均 success。
+    // 有效引用：1=Registers、2=当前帧 Locals、3=Globals → 均 success（本测试源无 static → Globals 空列表）。
     dap.send("variables", "{\"variablesReference\":1}");
     let regs = dap.response(dap.seq);
     assert!(
@@ -16026,9 +16251,15 @@ fn main() i64 {
         loc.contains("\"success\":true") && loc.contains("i"),
         "ref=2 应 success 且回 Locals（含 i）：{loc}"
     );
+    dap.send("variables", "{\"variablesReference\":3}");
+    let glob = dap.response(dap.seq);
+    assert!(
+        glob.contains("\"success\":true") && glob.contains("\"variables\":["),
+        "ref=3 应 success 且回 Globals 列表（无 static 时为空）：{glob}"
+    );
 
-    // 无效引用 0 与 3..99：应明确 failure（不得静默回寄存器）。
-    for bad in [0u32, 3, 50, 99] {
+    // 无效引用 0 与 4..99：应明确 failure（不得静默回寄存器；3=Globals 已有效）。
+    for bad in [0u32, 4, 50, 99] {
         dap.send("variables", &format!("{{\"variablesReference\":{bad}}}"));
         let r = dap.response(dap.seq);
         assert!(

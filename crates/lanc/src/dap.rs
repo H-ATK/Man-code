@@ -90,6 +90,12 @@
 //!   不返回当前帧寄存器值。RIP 为调用指令地址（`call_pc`，与该帧显示行一致）。当前 `-g`/`-g -O2`
 //!   实测 Man 函数均为 RSP 帧（`DW_OP_reg7 RSP`）；RBP 帧恢复路径沿用既有 unwind，未在 Man RBP 帧样本
 //!   上端到端验证（RBP 在 RSP 帧调用链里按非 volatile 值传播）。
+//! - GL-11e：**Globals（全局/静态变量）**——`-g` CU 级 `DW_TAG_variable` + `DW_OP_addr` 由 `parse_globals`
+//!   解析（DIE 地址 + `image_delta` 得运行时地址）；`scopes` 所有帧都含 `Globals` ref=3；`variables` ref=3
+//!   列出标量/指针/聚合/枚举/String/Vec/切片等（聚合/载荷枚举带子 ref 可展开）；`evaluate` 全局名可用
+//!   （本地/参数优先遮蔽全局；局部未声明/出块时全局可见）；`variables` 有效引用新增 3=Globals；无
+//!   `decl_line`（emit 未发全局声明行）；读失败/未支持类型跳过不显示假值；`Box<T>`/`HashMap<K,V>` 局部
+//!   仍无 DIE（ISS-20270101-06 子项 1）。
 //! - 第 293 轮：**`stepOut` 用 PE 展开求返回地址**（旧实现对 `RBP!=0` 读 `[RBP+8]`，在 RSP 帧函数上
 //!   取错地址 → 临时断点永不命中、程序直接跑完）；顶层 `main`（返回 CRT）的 `stepOut` 直接跑到退出
 //!   （不再停在 CRT/未知地址）；`stepOut` 运行中 `pause` 停在被调函数；补回归 inner→outer（RBP 帧）→main。
@@ -106,9 +112,10 @@
 //! - 元素数超过 128 的固定数组完整字段（展开到前 128；其余下标用 `evaluate a[idx]` 求值）；结构体字段里的其它复杂类型（未完整验证，可能显示 `?`）；
 //!   `Vec` 展开超过 32 个元素子项（前 32 + `... (N total)` 占位；嵌套 `Vec<Vec<T>>` 各层同规则；摘要 `elems:` 仍前 8 + total；完整访问用 `evaluate v[i]`）；
 //!   payload 字段类型不可用 DWARF 表示时该变体只显示变体名；
-//!   DWARF 未发的变量不显示：`Box<T>`/`HashMap<K,V>` 局部与 `static`/全局变量当前 `-g` 产物无
-//!   `DW_TAG_variable` DIE（实测；见 open-issues `ISS-20270101-06`，codegen 写域）；`print(...)` 等
-//!   调用行在 `-g` 行表可能归到前一行（同上）；
+//!   DWARF 未发的变量不显示：`Box<T>`/`HashMap<K,V>` 局部当前 `-g` 产物仍无 `DW_TAG_variable` DIE
+//!   （open-issues `ISS-20270101-06` 子项 1，codegen/MIR 写域）；`static`/全局已由 emit `6d2ac69a4`
+//!   发 DIE 并由本代码显示（无 `decl_line`，不能从 Globals 跳到声明行）；`print(...)` 等调用行在 `-g`
+//!   行表可能归到前一行（同上，子项 3）；
 //!   更复杂的复合表达式（函数调用/方法调用 `*p.f()`）、跨平台/裸机；char 字面量/变量与比较见第 262 轮；
 //!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum/Struct/String>` 下标与枚举 payload 子路径）、多层指针解引用 `*p`/`**pp`（连续 `*` 前缀，至多 8 层）、括号解引用后接成员/下标 `(*pp).x`、路径中指针自动解一层 `p.x`/`h.p.x`、以及解引用结果参与整数/bool 表达式（`*p + 1` 等；右侧可含局部变量）；不支持函数调用/浮点/char 表达式、寄存器求值；
 //!   指针参与表达式仅限上述形式（`(*pp).x + 1`、`*p + *q`、`*p.f()` 等不支持）；结果类型不复制 Man 精确类型规则；
@@ -125,7 +132,8 @@
 //!   明确报错；第 301 轮起 `scopes`（frameId 越界）与 `variables`（调用者帧 Locals ref=100+N 越界、
 //!   无效 ref=100）也**明确报错**（不再静默空 Locals；未停止仍空、聚合子变量 ref≥1000 越界仍空为既有
 //!   边界）；GL-11e 切片 2 起调用者帧 Registers ref=200+N（N≥2，越界同样报错），**volatile 寄存器不随
-//!   调用栈恢复**（unwind 信息无法给出；Registers 显示不可用、`evaluate $rax` 等明确报错）；仅单线程目标验证
+//!   调用栈恢复**（unwind 信息无法给出；Registers 显示不可用、`evaluate $rax` 等明确报错）；GL-11e
+//!   Globals ref=3（所有帧可用；无全局时返回空列表；其余无效引用仍报错）；仅单线程目标验证
 //!   （Man 尚无线程原语，多线程目标暂不可测）；
 //!   `jmp`/尾调：295 实测 `-g` 与 `-g -O2` 均不发跨函数 `jmp`（`return g()` 为 `call+ret` 或被内联），
 //!   当前不可达，保留为未来 codegen 优化开启时的边界。
@@ -1506,6 +1514,17 @@ pub struct VarScope {
     pub vars: Vec<VarInfo>,
 }
 
+/// GL-11e：DWARF 编译单元级全局/静态变量（`-g` 下 emit 的 `DW_TAG_variable` + `DW_OP_addr` + 类型名）。
+/// DAP 用 `DW_OP_addr` 链接期虚拟地址 + `Debugger::image_delta` 得运行时地址；无声明行（emit 未发）。
+#[derive(Debug, Clone)]
+pub struct GlobalVar {
+    pub name: String,
+    /// `DW_AT_location (DW_OP_addr 0x...)` 的链接期虚拟地址。
+    pub addr: u64,
+    /// `DW_AT_type` 引号里的类型名（`i64`/`u32`/`Point`/`String`/…）。
+    pub ty: String,
+}
+
 fn paren_text(t: &str) -> Option<&str> {
     let open = t.find('(')?;
     let rest = &t[open + 1..];
@@ -1842,7 +1861,8 @@ fn innermost_block_end(spans: &[BlockSpan], pos: usize) -> Option<u32> {
     spans
         .iter()
         .filter(|b| b.open_pos < pos && pos < b.close_pos)
-        .min_by_key(|b| b.close_pos - b.open_pos)
+        // 最小跨度=最内层；同跨度（理论不出现）按 open_line 稳定决胜（也避免 open_line 仅测试读）。
+        .min_by_key(|b| (b.close_pos - b.open_pos, b.open_line))
         .map(|b| b.close_line)
 }
 
@@ -2145,6 +2165,70 @@ pub fn parse_variables(text: &str) -> Vec<VarScope> {
     }
     flush_scope(&mut out, &mut cur, &mut cur_var);
     out
+}
+
+/// GL-11e：解析 `llvm-dwarfdump --debug-info` 里 `DW_OP_addr` 位置的变量（编译单元级全局/静态变量）。
+/// 只看带 `DW_OP_addr` 的 `DW_TAG_variable`（函数局部用 `DW_OP_fbreg`/`breg`，自动排除）；属性
+/// `DW_AT_name`/`DW_AT_type`/`DW_AT_location` 同 `parse_variables` 的文本形状。无 `DW_AT_location`
+/// 或地址不可解析的变量跳过（不显示假值）；保持 DWARF 出现顺序（= emit 的 `mir.globals` 顺序）。
+pub fn parse_globals(text: &str) -> Vec<GlobalVar> {
+    let mut out: Vec<GlobalVar> = Vec::new();
+    // (name, addr, ty)：当前 DW_TAG_variable 的已见属性；None=还没见到 DW_OP_addr。
+    let mut cur: Option<(String, Option<u64>, String)> = None;
+    fn flush(cur: &mut Option<(String, Option<u64>, String)>, out: &mut Vec<GlobalVar>) {
+        if let Some((name, Some(addr), ty)) = cur.take() {
+            if !name.is_empty() {
+                out.push(GlobalVar { name, addr, ty });
+            }
+        }
+    }
+    for line in text.lines() {
+        let t = line.trim();
+        if t.is_empty() {
+            continue;
+        }
+        if let Some(pos) = t.find("DW_TAG_") {
+            flush(&mut cur, &mut out);
+            if t[pos..].starts_with("DW_TAG_variable") {
+                cur = Some((String::new(), None, String::new()));
+            }
+            continue;
+        }
+        let Some((name, addr, ty)) = cur.as_mut() else {
+            continue;
+        };
+        if t.starts_with("DW_AT_name") {
+            if name.is_empty() {
+                if let Some(n) = quoted(t) {
+                    *name = n;
+                }
+            }
+        } else if t.starts_with("DW_AT_location") {
+            if let Some(a) = parse_dw_op_addr(t) {
+                *addr = Some(a);
+            }
+        } else if t.starts_with("DW_AT_type") && ty.is_empty() {
+            if let Some(n) = quoted(t) {
+                *ty = n;
+            }
+        }
+    }
+    flush(&mut cur, &mut out);
+    out
+}
+
+/// 取 `DW_AT_location (DW_OP_addr 0x...)` 的地址（仅 DWARF 地址位置；`fbreg`/`breg` 等返回 None）。
+fn parse_dw_op_addr(t: &str) -> Option<u64> {
+    let pos = t.find("DW_OP_addr")?;
+    let rest = t[pos + "DW_OP_addr".len()..].trim_start();
+    let hex = rest
+        .strip_prefix("0x")
+        .or_else(|| rest.strip_prefix("0X"))?;
+    let digits: String = hex.chars().take_while(|c| c.is_ascii_hexdigit()).collect();
+    if digits.is_empty() {
+        return None;
+    }
+    u64::from_str_radix(&digits, 16).ok()
 }
 
 // ---------------------------------------------------------------- DAP 协议
@@ -2529,6 +2613,8 @@ struct Adapter {
     functions: Vec<FunctionRange>,
     /// 第 162 轮：每个子程序的标量变量表（DAP Locals）。
     variables: Vec<VarScope>,
+    /// GL-11e：`-g` 的 CU 级全局/静态变量（`DW_OP_addr` + 类型；DAP Globals scope / evaluate 全局名）。
+    globals: Vec<GlobalVar>,
     /// 第 178 轮：结构体类型表（DAP 聚合摘要显示）。
     aggregates: BTreeMap<String, StructType>,
     /// 第 185 轮：单位变体枚举表（DAP 枚举局部变量显示）。
@@ -2563,6 +2649,7 @@ impl Adapter {
             table: LineTable::default(),
             functions: Vec::new(),
             variables: Vec::new(),
+            globals: Vec::new(),
             aggregates: BTreeMap::new(),
             enums: BTreeMap::new(),
             breakpoints: BTreeMap::new(),
@@ -2712,6 +2799,7 @@ impl Adapter {
                 self.table = load_line_table(&exe);
                 self.functions = load_functions(&exe);
                 self.variables = load_variables(&exe);
+                self.globals = load_globals(&exe);
                 self.aggregates = load_struct_types(&exe);
                 self.enums = load_enum_types(&exe);
                 self.launch = Some(LaunchConfig {
@@ -2980,6 +3068,7 @@ impl Adapter {
                 // 第 292 轮：多帧——frameId=1 → Locals ref=2 + Registers ref=1；
                 // frameId=N≥2（调用者帧）→ Locals ref=100+N + Registers ref=200+N（GL-11e：调用者帧
                 // 恢复非 volatile 寄存器；volatile 在 Registers 里标「不可用」，不返回当前帧值）。
+                // GL-11e：所有帧再给 Globals ref=3（`-g` CU 级 DW_TAG_variable + DW_OP_addr；与帧无关）。
                 let frame_id = args.get("frameId").and_then(as_i64).unwrap_or(1).max(1) as usize;
                 // 第 301 轮：frameId 越界**明确报错**（与 295 `evaluate` 一致）；此前静默返回空 scopes。
                 // 未停止（无 debugger）仍返回空（既有行为）；`frameId=0` 按 1 处理（`.max(1)`）。
@@ -3018,6 +3107,12 @@ impl Adapter {
                         ("variablesReference", jn(regs_ref)),
                         ("expensive", Json::Bool(false)),
                     ]));
+                    // GL-11e：Globals（ref=3）——全局/静态变量（`-g` DIE；与帧无关，所有帧都可看）。
+                    arr.push(jobj(vec![
+                        ("name", js("Globals")),
+                        ("variablesReference", jn(3)),
+                        ("expensive", Json::Bool(false)),
+                    ]));
                     Json::Arr(arr)
                 } else {
                     Json::Arr(Vec::new())
@@ -3040,6 +3135,7 @@ impl Adapter {
                     .unwrap_or(0);
                 // 第 292 轮：ref=2 → 当前帧 Locals；ref=100+N → 调用者帧 N 的 Locals；
                 // GL-11e 切片 2：ref=200+N → 调用者帧 N 的 Registers（非 volatile 恢复值）；
+                // GL-11e：ref=3 → Globals（`-g` 全局/静态变量；聚合/载荷枚举带子 ref）；
                 // ref=1 → 当前帧寄存器；ref≥1000 → 聚合子变量；其余 → 无效。
                 // 第 301 轮：调用者帧 Locals ref=100+N 越界明确报错（与 evaluate/scopes 一致）；
                 // ref=100（frame 0）视为无效引用；ref≥1000 聚合子变量越界仍返回空（既有边界）；
@@ -3064,9 +3160,10 @@ impl Adapter {
                                 "variables 的 variablesReference={reference}（调用者帧 Registers frameId={frame}）越界或无效（有效 200+N：N≥2 且 ≤ 当前帧数 {frame_count}）"
                             ));
                         }
-                    } else if reference != 1 && reference != 2 && reference < 1000 {
+                    } else if reference != 1 && reference != 2 && reference != 3 && reference < 1000
+                    {
                         return Err(format!(
-                            "variables 的 variablesReference={reference} 无效（有效：1=当前帧 Registers、2=当前帧 Locals、100+N=调用者帧 N 的 Locals、200+N=调用者帧 N 的 Registers、≥1000=聚合子变量）"
+                            "variables 的 variablesReference={reference} 无效（有效：1=当前帧 Registers、2=当前帧 Locals、3=Globals、100+N=调用者帧 N 的 Locals、200+N=调用者帧 N 的 Registers、≥1000=聚合子变量）"
                         ));
                     }
                 }
@@ -3084,6 +3181,9 @@ impl Adapter {
                             )
                         } else if (200..300).contains(&reference) {
                             d.register_variables_for_frame(reference - 200)
+                        } else if reference == 3 {
+                            // GL-11e：Globals（全局/静态变量；`-g` CU 级 DW_TAG_variable + DW_OP_addr）。
+                            d.global_variables(&self.globals, &self.aggregates, &self.enums)
                         } else if reference >= 1000 {
                             d.aggregate_variables(reference as u64, &self.aggregates, &self.enums)
                         } else {
@@ -3196,13 +3296,22 @@ impl Adapter {
                         "evaluate 的 frameId={frame} 越界（当前停点只有 {frame_count} 帧）"
                     ));
                 }
-                let locals = self
+                let mut locals = self
                     .debugger
                     .as_ref()
                     .map(|d| {
                         d.visible_locals(&self.variables, &self.aggregates, &self.enums, frame)
                     })
                     .unwrap_or_default();
+                // GL-11e：全局/静态变量（`-g` CU 级 DW_TAG_variable + DW_OP_addr）并入求值可见名；
+                // 本地/参数优先（同名局部遮蔽全局；局部未声明/出块时全局可见）。
+                if let Some(d) = self.debugger.as_ref() {
+                    for (name, entry) in
+                        d.global_entries(&self.globals, &self.aggregates, &self.enums)
+                    {
+                        locals.entry(name).or_insert(entry);
+                    }
+                }
                 let scalar_locals: BTreeMap<String, (String, String)> = locals
                     .iter()
                     .map(|(k, e)| (k.clone(), (e.value.clone(), e.ty.clone())))
@@ -4063,6 +4172,22 @@ fn load_variables(exe: &Path) -> Vec<VarScope> {
         return Vec::new();
     }
     parse_variables(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// GL-11e：读 `.debug_info` 的全局/静态变量表（`-g` emit 的 CU 级 `DW_TAG_variable` + `DW_OP_addr`）。
+fn load_globals(exe: &Path) -> Vec<GlobalVar> {
+    let tool = crate::find_tool("llvm-dwarfdump");
+    let Ok(out) = std::process::Command::new(tool)
+        .arg("--debug-info")
+        .arg(exe)
+        .output()
+    else {
+        return Vec::new();
+    };
+    if !out.status.success() {
+        return Vec::new();
+    }
+    parse_globals(&String::from_utf8_lossy(&out.stdout))
 }
 
 /// 第 178 轮：读 `.debug_info` 的结构体类型表（聚合变量摘要显示）。
@@ -6118,6 +6243,102 @@ impl Debugger {
         out
     }
 
+    /// GL-11e：格式化一个全局/静态变量的值（`addr` 已是运行时地址；类型名来自 `-g` DIE）。
+    /// 与 Locals 同规则：标量/指针（`var_size`+`format_scalar`）、聚合（`format_aggregate`，带子 ref）、
+    /// 枚举（`format_enum_at`，带载荷子 ref）；读取失败/未知类型返回 None（调用方跳过，不显示假值）。
+    fn format_global_entry(
+        &self,
+        addr: u64,
+        ty: &str,
+        aggregates: &BTreeMap<String, StructType>,
+        enums: &BTreeMap<String, EnumType>,
+    ) -> Option<LocalEntry> {
+        if let Some(size) = var_size(ty) {
+            let bytes = self.read_bytes(addr, size).ok()?;
+            let value = format_scalar(ty, &bytes)?;
+            return Some(LocalEntry {
+                value,
+                ty: ty.to_string(),
+                aggregate: None,
+            });
+        }
+        if let Some(st) = aggregates.get(ty) {
+            let value = self.format_aggregate(addr, st, aggregates, enums, 0)?;
+            return Some(LocalEntry {
+                value,
+                ty: ty.to_string(),
+                aggregate: Some((addr, ty.to_string())),
+            });
+        }
+        if let Some(et) = enums.get(ty) {
+            let bytes = self.read_bytes(addr, 4).ok()?;
+            let mut b = [0u8; 4];
+            b.copy_from_slice(&bytes);
+            let tag = u32::from_le_bytes(b) as i64;
+            let payload_ty = et
+                .variants
+                .iter()
+                .find(|(_, tv)| *tv == tag)
+                .map(|(name, _)| format!("{}::{name}", et.name))
+                .filter(|name| aggregates.contains_key(name));
+            let value = self.format_enum_at(addr, et, aggregates, enums)?;
+            return Some(LocalEntry {
+                value,
+                ty: ty.to_string(),
+                aggregate: payload_ty.map(|t| (addr, t)),
+            });
+        }
+        None
+    }
+
+    /// GL-11e：全局/静态变量名 → 值/类型（供 `evaluate` 合并；本地/参数在调用方优先遮蔽）。
+    fn global_entries(
+        &self,
+        globals: &[GlobalVar],
+        aggregates: &BTreeMap<String, StructType>,
+        enums: &BTreeMap<String, EnumType>,
+    ) -> BTreeMap<String, LocalEntry> {
+        let mut out = BTreeMap::new();
+        for g in globals {
+            let addr = g.addr.wrapping_add(self.image_delta);
+            if let Some(e) = self.format_global_entry(addr, &g.ty, aggregates, enums) {
+                out.insert(g.name.clone(), e);
+            }
+        }
+        out
+    }
+
+    /// GL-11e：`Globals` scope（ref=3）的变量列表；聚合/载荷枚举分配子 ref（与 Locals 同一 ref 空间）。
+    fn global_variables(
+        &mut self,
+        globals: &[GlobalVar],
+        aggregates: &BTreeMap<String, StructType>,
+        enums: &BTreeMap<String, EnumType>,
+    ) -> Vec<Json> {
+        let mut out = Vec::new();
+        for g in globals {
+            let addr = g.addr.wrapping_add(self.image_delta);
+            let Some(e) = self.format_global_entry(addr, &g.ty, aggregates, enums) else {
+                continue;
+            };
+            let reference = if let Some((a, t)) = e.aggregate {
+                let r = self.next_agg_ref;
+                self.next_agg_ref += 1;
+                self.aggregate_refs.insert(r, (a, t));
+                r
+            } else {
+                0
+            };
+            out.push(jobj(vec![
+                ("name", js(&g.name)),
+                ("value", js(&e.value)),
+                ("type", js(&e.ty)),
+                ("variablesReference", jn(reference)),
+            ]));
+        }
+        out
+    }
+
     /// 第 181 轮：读 `String`/`str`/`&str` 聚合的 `ptr`+`len` 并显示内容（最多 4096 字节）。
     /// 指针为空/读取失败/超长返回 `None`，调用方退回元数据摘要（不显示假值）。
     fn format_string_value(&self, addr: u64, st: &StructType) -> Option<String> {
@@ -8167,5 +8388,70 @@ fn main() {
             decl_pos_on_line(src, 1, "x").is_none(),
             "fn main() 行没有 x → None（回退按行启发式）"
         );
+    }
+
+    /// GL-11e：`parse_globals` —— 只收带 `DW_OP_addr` 的 `DW_TAG_variable`（CU 级全局/静态）；函数内
+    /// `DW_OP_fbreg` 局部、类型 DIE、无地址变量均不进 Globals；保持出现顺序/名字/地址/类型。
+    #[test]
+    fn parses_global_variables_from_debug_info() {
+        let dump = "\
+0x0000000b: DW_TAG_compile_unit
+              DW_AT_name\t(\"globals.man\")
+0x0000002a:   DW_TAG_variable
+                DW_AT_name\t(\"G\")
+                DW_AT_type\t(0x00000045 \"i64\")
+                DW_AT_location\t(DW_OP_addr 0x140075000)
+0x0000003f:   DW_TAG_variable
+                DW_AT_name\t(\"COUNT\")
+                DW_AT_type\t(0x000000b4 \"u32\")
+                DW_AT_location\t(DW_OP_addr 0x140062000)
+0x0000004a:   DW_TAG_variable
+                DW_AT_name\t(\"P\")
+                DW_AT_type\t(0x0000002a \"Pair\")
+                DW_AT_location\t(DW_OP_addr 0x140075008)
+0x00000054:   DW_TAG_subprogram
+                DW_AT_name\t(\"main\")
+0x00000063:     DW_TAG_variable
+                  DW_AT_location\t(DW_OP_fbreg +40)
+                  DW_AT_name\t(\"y\")
+                  DW_AT_type\t(0x00000045 \"i64\")
+0x00000070:   DW_TAG_base_type
+                DW_AT_name\t(\"i64\")
+";
+        let globals = parse_globals(dump);
+        assert_eq!(
+            globals.len(),
+            3,
+            "应只解析 3 个 DW_OP_addr 全局：{globals:?}"
+        );
+        assert_eq!(
+            (
+                globals[0].name.as_str(),
+                globals[0].addr,
+                globals[0].ty.as_str()
+            ),
+            ("G", 0x140075000, "i64")
+        );
+        assert_eq!(
+            (
+                globals[1].name.as_str(),
+                globals[1].addr,
+                globals[1].ty.as_str()
+            ),
+            ("COUNT", 0x140062000, "u32")
+        );
+        assert_eq!(
+            (
+                globals[2].name.as_str(),
+                globals[2].addr,
+                globals[2].ty.as_str()
+            ),
+            ("P", 0x140075008, "Pair")
+        );
+        assert!(
+            globals.iter().all(|g| g.name != "y"),
+            "函数内 DW_OP_fbreg 局部 y 不应进 Globals"
+        );
+        assert!(globals.iter().all(|g| g.name != "i64"), "类型 DIE 不是变量");
     }
 }
