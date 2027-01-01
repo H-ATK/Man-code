@@ -38,6 +38,15 @@ fn token_stream(src: &str) -> Vec<String> {
         .collect()
 }
 
+/// 折行会改变换行位置：语义保护比较**忽略 Newline token** 的 token 序列
+/// （newline 在 `()`/`[]` 内是空白；真正的语义保护另有格式化后 `--check` 验证）。
+fn token_stream_no_newlines(src: &str) -> Vec<String> {
+    token_stream(src)
+        .into_iter()
+        .filter(|t| t != "Newline")
+        .collect()
+}
+
 #[test]
 fn fmt_indents_by_nesting_and_strips_trailing_space() {
     let messy = "#[panic_handler]\nfn on_panic() ! {\n      loop { }\n}\n\nfn f() i64 {\n\tlet a = 1   \n if a > 0 {\n    return a\n }\n return a\n}\n";
@@ -215,4 +224,90 @@ fn fmt_normalizes_crlf_and_check_reports_it() {
         bytes,
         "二次 fmt 应幂等（字节不变）"
     );
+}
+
+/// GL-04f L6e-2：canonical 折行——只在 `()`/`[]` 内的 `,` 后断行；续行缩进 2 级（8 空格）；
+/// token 序列不变、幂等、`--check` 干净、语义检查仍过。
+#[test]
+fn fmt_wraps_long_line_at_commas_and_is_idempotent() {
+    let a = "a".repeat(40);
+    let b = "b".repeat(40);
+    let hdr = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn add(x: i64, y: i64) i64 {\n    return x + y\n}\n\n";
+    let src = format!(
+        "{hdr}fn main() i64 {{\n    let {a}: i64 = 1i64\n    let {b}: i64 = 2i64\n    let total: i64 = add({a}, {b})\n    return total\n}}\n"
+    );
+    let p = write("wrap.man", &src);
+    let out = Command::new(lanc()).arg("fmt").arg(&p).output().unwrap();
+    assert!(
+        out.status.success(),
+        "fmt 应成功：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let got = std::fs::read_to_string(&p).unwrap();
+    let want_line1 = format!("    let total: i64 = add({a},\n");
+    let want_line2 = format!("        {b})\n");
+    assert!(
+        got.contains(&want_line1),
+        "长调用行应在 `()` 内逗号后折行：{got}"
+    );
+    assert!(
+        got.contains(&want_line2),
+        "续行应缩进 2 级（8 空格）并保留其余内容：{got}"
+    );
+    assert!(
+        !got.contains(&format!("add({a}, {b})")),
+        "原长行应已折开：{got}"
+    );
+    // 语义不变（忽略换行 token 的 token 序列不变；`--check` 另证）
+    assert_eq!(
+        token_stream_no_newlines(&src),
+        token_stream_no_newlines(&got),
+        "折行不得改 token 序列"
+    );
+    // 幂等 + --check 干净 + 语义检查仍过
+    let out2 = Command::new(lanc()).arg("fmt").arg(&p).output().unwrap();
+    assert!(out2.status.success());
+    assert_eq!(
+        got,
+        std::fs::read_to_string(&p).unwrap(),
+        "折行后第二次 fmt 应幂等"
+    );
+    let chk = Command::new(lanc())
+        .args(["fmt", "--check"])
+        .arg(&p)
+        .output()
+        .unwrap();
+    assert_eq!(
+        chk.status.code(),
+        Some(0),
+        "折行后 --check 应干净：{}",
+        String::from_utf8_lossy(&chk.stderr)
+    );
+    let sem = Command::new(lanc())
+        .arg("--check")
+        .arg(&p)
+        .output()
+        .unwrap();
+    assert!(
+        sem.status.success(),
+        "折行后应仍能过语义检查：{}",
+        String::from_utf8_lossy(&sem.stderr)
+    );
+}
+
+/// 没有安全断点（`()`/`[]` 内没有逗号）的长行不硬切：保持原样、token 序列不变。
+#[test]
+fn fmt_leaves_long_line_without_safe_breakpoint_unchanged() {
+    let a = "a".repeat(40);
+    let b = "b".repeat(40);
+    let hdr = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\n";
+    let src = format!(
+        "{hdr}fn main() i64 {{\n    let {a}: i64 = 1i64\n    let {b}: i64 = 2i64\n    let total: i64 = {a} + {b}\n    return total\n}}\n"
+    );
+    let p = write("nowrap.man", &src);
+    let out = Command::new(lanc()).arg("fmt").arg(&p).output().unwrap();
+    assert!(out.status.success());
+    let got = std::fs::read_to_string(&p).unwrap();
+    assert_eq!(got, src, "无安全断点的长行应原样保留（不硬切）");
+    assert_eq!(token_stream(&src), token_stream(&got));
 }
