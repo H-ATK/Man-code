@@ -189,13 +189,15 @@ fn type_expr_mentions(t: &Type, name: &str) -> bool {
 enum ConstArgValue {
     Int(u64),
     Bool(bool),
+    /// 2027-01-01 GL-11a：字符常量（`'A'`；顶层 const 实参仍须 `as usize`，比较/`as` 可用）。
+    Char(char),
 }
 
 impl ConstArgValue {
     fn as_int(self) -> Option<u64> {
         match self {
             Self::Int(v) => Some(v),
-            Self::Bool(_) => None,
+            Self::Bool(_) | Self::Char(_) => None,
         }
     }
 }
@@ -408,6 +410,8 @@ impl<'a> Mono<'a> {
         match e {
             Expr::Int { value, .. } => Ok(ConstArgValue::Int(*value)),
             Expr::Bool(b, _) => Ok(ConstArgValue::Bool(*b)),
+            // 2027-01-01 GL-11a：字符常量（比较/`as usize` 可用；顶层交给 const_arg_value 报需要 usize）。
+            Expr::Char(c, _) => Ok(ConstArgValue::Char(*c)),
             Expr::Paren(inner) => self.eval_const_expr(inner, bound, depth),
             // GL-11a（2027-01-01）：const 泛型实参里的聚合字段 `T.1`/`S.x`/嵌套 `T.0.1`/别名链。
             // 取字段初值后继续按常量表达式求值（结果仍须 integer/bool；顶层须 usize）。
@@ -444,6 +448,9 @@ impl<'a> Mono<'a> {
                     ConstArgValue::Int(_) => Err(
                         "const 表达式 `!` 只能作用于布尔操作数（得到整数）".to_string(),
                     ),
+                    ConstArgValue::Char(_) => Err(
+                        "const 表达式 `!` 只能作用于布尔操作数（得到字符）".to_string(),
+                    ),
                 }
             }
             Expr::Unary {
@@ -451,10 +458,16 @@ impl<'a> Mono<'a> {
                 expr,
                 ..
             } => {
-                let v = self
-                    .eval_const_expr(expr, bound, depth)?
-                    .as_int()
-                    .ok_or_else(|| "const 表达式 `-` 需要整数操作数（得到 bool）".to_string())?;
+                let v0 = self.eval_const_expr(expr, bound, depth)?;
+                let v = match v0 {
+                    ConstArgValue::Int(v) => v,
+                    ConstArgValue::Bool(_) => {
+                        return Err("const 表达式 `-` 需要整数操作数（得到 bool）".to_string())
+                    }
+                    ConstArgValue::Char(_) => {
+                        return Err("const 表达式 `-` 需要整数操作数（得到字符）".to_string())
+                    }
+                };
                 if v == 0 {
                     Ok(ConstArgValue::Int(0))
                 } else {
@@ -470,6 +483,7 @@ impl<'a> Mono<'a> {
                 Ok(ConstArgValue::Int(match v {
                     ConstArgValue::Int(x) => x & mask,
                     ConstArgValue::Bool(b) => (b as u64) & mask,
+                    ConstArgValue::Char(c) => (c as u32 as u64) & mask,
                 }))
             }
             Expr::Binary { op, lhs, rhs, .. } => {
@@ -505,13 +519,15 @@ impl<'a> Mono<'a> {
                     ast::BinOp::Eq | ast::BinOp::Ne => {
                         let eq = if let (ConstArgValue::Bool(x), ConstArgValue::Bool(y)) = (a, b) {
                             x == y
+                        } else if let (ConstArgValue::Char(x), ConstArgValue::Char(y)) = (a, b) {
+                            x == y
                         } else {
                             let x = a.as_int().ok_or_else(|| {
-                                "const 表达式比较需要同为整数或同为 bool（得到 bool 与整数混用）"
+                                "const 表达式比较需要同为整数或同为 bool（或同为字符；得到混用）"
                                     .to_string()
                             })?;
                             let y = b.as_int().ok_or_else(|| {
-                                "const 表达式比较需要同为整数或同为 bool（得到整数与 bool 混用）"
+                                "const 表达式比较需要同为整数或同为 bool（或同为字符；得到混用）"
                                     .to_string()
                             })?;
                             x == y
@@ -520,28 +536,81 @@ impl<'a> Mono<'a> {
                         return Ok(ConstArgValue::Bool(r));
                     }
                     ast::BinOp::Lt | ast::BinOp::Le | ast::BinOp::Gt | ast::BinOp::Ge => {
-                        let x = a.as_int().ok_or_else(|| {
-                            "const 表达式大小比较需要整数操作数（得到 bool）".to_string()
-                        })?;
-                        let y = b.as_int().ok_or_else(|| {
-                            "const 表达式大小比较需要整数操作数（得到 bool）".to_string()
-                        })?;
-                        let r = match op {
-                            ast::BinOp::Lt => x < y,
-                            ast::BinOp::Le => x <= y,
-                            ast::BinOp::Gt => x > y,
-                            _ => x >= y,
+                        let r = if let (ConstArgValue::Char(x), ConstArgValue::Char(y)) = (a, b) {
+                            match op {
+                                ast::BinOp::Lt => x < y,
+                                ast::BinOp::Le => x <= y,
+                                ast::BinOp::Gt => x > y,
+                                _ => x >= y,
+                            }
+                        } else {
+                            let x = match a {
+                                ConstArgValue::Int(v) => v,
+                                ConstArgValue::Bool(_) => {
+                                    return Err(
+                                        "const 表达式大小比较需要整数操作数（得到 bool）"
+                                            .to_string(),
+                                    )
+                                }
+                                ConstArgValue::Char(_) => {
+                                    return Err(
+                                        "const 表达式大小比较需要同为整数或同为字符（得到混用）"
+                                            .to_string(),
+                                    )
+                                }
+                            };
+                            let y = match b {
+                                ConstArgValue::Int(v) => v,
+                                ConstArgValue::Bool(_) => {
+                                    return Err(
+                                        "const 表达式大小比较需要整数操作数（得到 bool）"
+                                            .to_string(),
+                                    )
+                                }
+                                ConstArgValue::Char(_) => {
+                                    return Err(
+                                        "const 表达式大小比较需要同为整数或同为字符（得到混用）"
+                                            .to_string(),
+                                    )
+                                }
+                            };
+                            match op {
+                                ast::BinOp::Lt => x < y,
+                                ast::BinOp::Le => x <= y,
+                                ast::BinOp::Gt => x > y,
+                                _ => x >= y,
+                            }
                         };
                         return Ok(ConstArgValue::Bool(r));
                     }
                     _ => {}
                 }
-                let a = a.as_int().ok_or_else(|| {
-                    "const 表达式算术/位运算需要整数操作数（得到 bool）".to_string()
-                })?;
-                let b = b.as_int().ok_or_else(|| {
-                    "const 表达式算术/位运算需要整数操作数（得到 bool）".to_string()
-                })?;
+                let a = match a {
+                    ConstArgValue::Int(v) => v,
+                    ConstArgValue::Bool(_) => {
+                        return Err(
+                            "const 表达式算术/位运算需要整数操作数（得到 bool）".to_string()
+                        )
+                    }
+                    ConstArgValue::Char(_) => {
+                        return Err(
+                            "const 表达式算术/位运算需要整数操作数（得到字符）".to_string()
+                        )
+                    }
+                };
+                let b = match b {
+                    ConstArgValue::Int(v) => v,
+                    ConstArgValue::Bool(_) => {
+                        return Err(
+                            "const 表达式算术/位运算需要整数操作数（得到 bool）".to_string()
+                        )
+                    }
+                    ConstArgValue::Char(_) => {
+                        return Err(
+                            "const 表达式算术/位运算需要整数操作数（得到字符）".to_string()
+                        )
+                    }
+                };
                 let v = match op {
                     ast::BinOp::Add => a
                         .checked_add(b)
@@ -592,9 +661,8 @@ impl<'a> Mono<'a> {
                 };
                 Ok(ConstArgValue::Int(v))
             }
-            Expr::Char(_, _) => Err("字符不能作 const 泛型实参（需要 usize 常量）".to_string()),
             _ => Err(
-                "仅支持整数/bool/const 名/`N`/`+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑、`!`、`as` 无符号整数转换的常量表达式"
+                "仅支持整数/bool/字符/const 名/`N`/`+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑、`!`、`as` 无符号整数转换的常量表达式"
                     .to_string(),
             ),
         }
@@ -672,6 +740,9 @@ impl<'a> Mono<'a> {
             ConstArgValue::Bool(_) => {
                 return Err("const 数组下标必须是整数常量（得到 bool）".to_string())
             }
+            ConstArgValue::Char(_) => {
+                return Err("const 数组下标必须是整数常量（得到字符）".to_string())
+            }
         };
         match init {
             Expr::ArrayLit { elems, .. } => {
@@ -735,7 +806,7 @@ impl<'a> Mono<'a> {
         bound: &HashMap<String, u64>,
         span: Span,
     ) -> Option<u64> {
-        let help = "const 实参写整数、顶层 const 名、`N`、聚合字段 `T.1`/`S.x`、数组下标 `A[1]`（顶层 const 元组/结构体/数组；可嵌套/别名/字段后标）、`+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑（如 `(N > 2) as usize`、`(a && b) as usize`）、`as` 无符号整数转换表达式；不得用运行时值/类型";
+        let help = "const 实参写整数、字符转换（`'A' as usize`）、顶层 const 名、`N`、聚合字段 `T.1`/`S.x`、数组下标 `A[1]`（顶层 const 元组/结构体/数组；可嵌套/别名/字段后标）、`+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑（如 `(N > 2) as usize`、`(a && b) as usize`）、`as` 无符号整数转换表达式；不得用运行时值/类型";
         match a {
             Type::Const(e) => {
                 match self.eval_const_expr(e, bound, 0) {
@@ -749,6 +820,17 @@ impl<'a> Mono<'a> {
                         ),
                         help,
                     );
+                        None
+                    }
+                    Ok(ConstArgValue::Char(_)) => {
+                        self.err(
+                            codes::TYPE_MISMATCH,
+                            span,
+                            format!(
+                                "泛型 `{base}` 的 const 参数 `{pname}` 需要 usize 常量，却得到字符（可 `'A' as usize` 转换）"
+                            ),
+                            help,
+                        );
                         None
                     }
                     Err(msg) => {
@@ -770,6 +852,17 @@ impl<'a> Mono<'a> {
                         span,
                         format!(
                             "泛型 `{base}` 的 const 参数 `{pname}` 需要 usize 常量：实参 `{n}` 是布尔值（可 `as usize` 转换）"
+                        ),
+                        help,
+                    );
+                    None
+                }
+                Ok(ConstArgValue::Char(_)) => {
+                    self.err(
+                        codes::TYPE_MISMATCH,
+                        span,
+                        format!(
+                            "泛型 `{base}` 的 const 参数 `{pname}` 需要 usize 常量：实参 `{n}` 是字符（可 `as usize` 转换）"
                         ),
                         help,
                     );
@@ -866,6 +959,18 @@ impl<'a> Mono<'a> {
                                     p.name
                                 ),
                                 "默认值写整数或 `(…) as usize`；比较结果须显式转换",
+                            );
+                            return None;
+                        }
+                        Ok(ConstArgValue::Char(_)) => {
+                            self.err(
+                                codes::TYPE_MISMATCH,
+                                span,
+                                format!(
+                                    "泛型 `{base}` 的 const 参数 `{}` 的默认值需要 usize 常量，却得到字符（可 `'A' as usize` 转换）",
+                                    p.name
+                                ),
+                                "默认值写 `'A' as usize` 或整数常量；比较结果须显式转换",
                             );
                             return None;
                         }

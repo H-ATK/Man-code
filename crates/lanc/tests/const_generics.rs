@@ -846,3 +846,116 @@ fn const_generic_array_index_args_diagnostics() {
         );
     }
 }
+
+/// GL-11a（2027-01-01）：`char` 常量进 const 泛型实参——`'A' as usize`/`const C: char` 转换、
+/// 字符比较（`<`/`<=`/`>`/`>=`/`==`/`!=`）转 usize、`'Z' as usize` 常量、默认值含字符转换。
+#[test]
+fn const_generic_char_args_run() {
+    const CHAR_SRC: &str = r#"
+#[panic_handler]
+fn on_panic() ! { loop { } }
+struct Buf<const N: usize> { data: [u8; N] }
+const C: char = 'A'
+const Z: char = 'Z'
+const B: bool = 'A' < 'B'
+const E: bool = 'A' == 'A'
+const NE: bool = 'A' != 'B'
+const GE: bool = 'B' >= 'A'
+const LE: bool = 'A' <= 'A'
+const N: usize = 'Z' as usize
+struct Dflt<const N: usize = 'B' as usize - 64> { data: [u8; N] }
+struct DfltChar<const N: usize = ('A' as usize) - 64> { data: [u8; N] }
+fn main() i64 {
+    let a: Buf<'A' as usize - 60> = Buf::<'A' as usize - 60>([0u8; 5usize])
+    let b: Buf<C as usize - 60> = Buf::<C as usize - 60>([0u8; 5usize])
+    let c: Buf<B as usize> = Buf::<B as usize>([0u8; 1usize])
+    let d: Buf<E as usize> = Buf::<E as usize>([0u8; 1usize])
+    let e: Buf<NE as usize> = Buf::<NE as usize>([0u8; 1usize])
+    let f: Buf<GE as usize> = Buf::<GE as usize>([0u8; 1usize])
+    let g: Buf<LE as usize> = Buf::<LE as usize>([0u8; 1usize])
+    let h: Buf<N - 85usize> = Buf::<N - 85usize>([0u8; 5usize])
+    let i: Dflt = Dflt([0u8; 2usize])
+    let j: DfltChar = DfltChar([0u8; 1usize])
+    if size_of::<Buf<'A' as usize - 60>>() != 5usize { return 1i64 }
+    if size_of::<Buf<C as usize - 60>>() != 5usize { return 2i64 }
+    if size_of::<Buf<B as usize>>() != 1usize { return 3i64 }
+    if size_of::<Buf<E as usize>>() != 1usize { return 4i64 }
+    if size_of::<Buf<NE as usize>>() != 1usize { return 5i64 }
+    if size_of::<Buf<GE as usize>>() != 1usize { return 6i64 }
+    if size_of::<Buf<LE as usize>>() != 1usize { return 7i64 }
+    if size_of::<Buf<N - 85usize>>() != 5usize { return 8i64 }
+    if size_of::<Dflt>() != 2usize { return 9i64 }
+    if size_of::<DfltChar>() != 1usize { return 10i64 }
+    if a.data[4] != 0u8 || b.data[4] != 0u8 || h.data[4] != 0u8 { return 11i64 }
+    if c.data[0] != 0u8 || d.data[0] != 0u8 || e.data[0] != 0u8 { return 12i64 }
+    if f.data[0] != 0u8 || g.data[0] != 0u8 || i.data[1] != 0u8 || j.data[0] != 0u8 { return 13i64 }
+    return 0i64
+}
+"#;
+    let home = target_home("charargs");
+    let src = source("charargs", "constgen_charargs.man", CHAR_SRC);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(
+        c,
+        Some(0),
+        "字符常量 const 泛型实参程序应 exit 0：{out}{err}"
+    );
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    for inst in ["Buf$k5", "Buf$k1", "Dflt$k2", "DfltChar$k1"] {
+        assert!(
+            mir.contains(inst),
+            "MIR 应含字符常量实参实例 {inst}：\n{mir}"
+        );
+    }
+}
+
+/// GL-11a：`char` 常量 const 泛型实参负例——裸字符/字符常量名/默认值裸字符/字符算术/字符与整数比较/字符下标。
+#[test]
+fn const_generic_char_args_diagnostics() {
+    prepare("charneg");
+    let home = target_home("charneg");
+    const HEAD: &str = "struct Buf<const N: usize> { data: [u8; N] }\nconst C: char = 'A'\n";
+    let cases: &[(&str, String, &str)] = &[
+        (
+            "char_bare",
+            format!("{HEAD}fn main() i64 {{\n    let a: Buf<'A'> = Buf::<'A'>([0u8; 1usize])\n    return 0i64\n}}\n"),
+            "需要 usize 常量，却得到字符（可 `'A' as usize` 转换）",
+        ),
+        (
+            "char_name",
+            format!("{HEAD}fn main() i64 {{\n    let a: Buf<C> = Buf::<C>([0u8; 1usize])\n    return 0i64\n}}\n"),
+            "实参 `C` 是字符（可 `as usize` 转换）",
+        ),
+        (
+            "char_default",
+            "struct B<const N: usize = 'A'> { data: [u8; N] }\nfn main() i64 {\n    let b: B = B([0u8; 1usize])\n    return 0i64\n}\n".to_string(),
+            "默认值需要 usize 常量，却得到字符（可 `'A' as usize` 转换）",
+        ),
+        (
+            "char_arith",
+            format!("{HEAD}fn main() i64 {{\n    let a: Buf<('A' + 1) as usize> = Buf::<('A' + 1) as usize>([0u8; 1usize])\n    return 0i64\n}}\n"),
+            "const 表达式算术/位运算需要整数操作数（得到字符）",
+        ),
+        (
+            "char_int_cmp",
+            format!("{HEAD}fn main() i64 {{\n    let a: Buf<('A' < 1) as usize> = Buf::<('A' < 1) as usize>([0u8; 1usize])\n    return 0i64\n}}\n"),
+            "const 表达式大小比较需要同为整数或同为字符（得到混用）",
+        ),
+        (
+            "char_index",
+            "struct Buf<const N: usize> { data: [u8; N] }\nconst A: [usize; 2] = [1usize, 2usize]\nfn main() i64 {\n    let a: Buf<A['A']> = Buf::<A['A']>([0u8; 1usize])\n    return 0i64\n}\n".to_string(),
+            "const 数组下标必须是整数常量（得到字符）",
+        ),
+    ];
+    for (tag, text, needle) in cases {
+        let src = source("charneg", &format!("{tag}.man"), text);
+        let (c, _, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{tag}] 应失败：{err}");
+        assert!(
+            err.contains("E-TYPE-MISMATCH") && err.contains(needle),
+            "[{tag}] 应报 E-TYPE-MISMATCH +「{needle}」：{err}"
+        );
+    }
+}

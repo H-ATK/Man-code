@@ -1414,7 +1414,7 @@ impl Parser {
     // 类型
     // ------------------------------------------------------------------
 
-    /// OQ-U-06：泛型实参里的常量表达式（整数/bool / const 名 / `N` / 算术/位运算/移位 / `!` / 比较/逻辑（括号内） / `as` / 括号）。
+    /// OQ-U-06：泛型实参里的常量表达式（整数/bool/字符 / const 名 / `N` / 算术/位运算/移位 / `!` / 比较/逻辑（括号内） / `as` / 括号）。
     fn parse_const_arg_atom(&mut self) -> Expr {
         let start = self.span();
         match self.peek().clone() {
@@ -1442,6 +1442,11 @@ impl Parser {
             TokenKind::False => {
                 self.bump();
                 Expr::Bool(false, start)
+            }
+            // 2027-01-01 GL-11a：字符常量作 const 泛型实参（`'A' as usize`/比较；顶层字符仍须 `as usize`）。
+            TokenKind::Char(c) => {
+                self.bump();
+                Expr::Char(c, start)
             }
             TokenKind::Bang => {
                 self.bump();
@@ -1521,7 +1526,7 @@ impl Parser {
                     codes::EXPECTED_EXPR,
                     start,
                     format!(
-                        "const 泛型实参需要常量表达式（整数 / bool / const 名 / `N` / 聚合字段 `T.1`·`S.x` / 数组下标 `A[1]` / 算术 / 位运算 / `!` / 括号内比较/逻辑 / `as`），却看到{got}"
+                        "const 泛型实参需要常量表达式（整数 / bool / 字符 / const 名 / `N` / 聚合字段 `T.1`·`S.x` / 数组下标 `A[1]` / 算术 / 位运算 / `!` / 括号内比较/逻辑 / `as`），却看到{got}"
                     ),
                 ));
                 Expr::Error(start)
@@ -1783,6 +1788,7 @@ impl Parser {
             | TokenKind::Minus
             | TokenKind::True
             | TokenKind::False
+            | TokenKind::Char(_)
             | TokenKind::Bang => return true,
             TokenKind::Ident(_) => {}
             _ => return false,
@@ -1833,6 +1839,8 @@ impl Parser {
             TokenKind::True | TokenKind::False => {
                 Type::Const(Box::new(self.parse_const_arg_expr()))
             }
+            // 2027-01-01：字符字面量按 const 表达式交给 mono（顶层仍需 usize → 明确 E-TYPE-MISMATCH）。
+            TokenKind::Char(_) => Type::Const(Box::new(self.parse_const_arg_expr())),
             // `!` 不可能开始类型；按 const 表达式解析（结果为 bool；顶层再由 mono 报需要 usize）。
             TokenKind::Bang => Type::Const(Box::new(self.parse_const_arg_expr())),
             TokenKind::LParen => {
