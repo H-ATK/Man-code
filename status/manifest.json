@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 自停（`5697b1ba`；非 B9）**：R1–R40；tests 1963；miscompile 56/56；B9 clean 36/40；B10 28/B11 6/B12 1 停；详 19。",
-  "updated_at": "2026-12-31T09:00:00+08:00",
+  "updated_at": "2027-01-01T09:02:00+08:00",
   "tests": 2867,
   "commit": "B37-R40（GL-11j 批 924 Σ μ(n)（n≤N，Mertens 函数） 4 O；miscompile 941/941；tests 2867；B37 40/40；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -417,11 +417,10 @@
   },
   "ledger_b36": "docs/l9.5/mainline-40-rounds-2026-12-31-b36.md",
   "b37": {
-    "state": "CLOSED 40/40 by b29-takeover; R1-R40; tests 2867; miscompile 941/941; probes 680 dirs/6120; matrix r995; final b37-final-2026-12-31.md",
+    "state": "CLOSED 40/40 at bb919373a; R40 9e636b5fd; final b37-final-2026-12-31.md; tests 2867; miscompile 941/941; probes 680/6120; matrix r995; R10-R40 911/921/931/941 all 0 fail; CI 0 success/13 in_progress/27 queued/0 run-failure but R8 linux-full job failure; clean 0/40; accepted D491",
     "rounds_done": 40,
     "rounds_total": 40,
-    "owner": "b29-takeover",
-    "final": "docs/l9.5/b37-final-2026-12-31.md"
+    "owner": "b29-takeover"
   },
   "ledger_b37": "docs/l9.5/mainline-40-rounds-2026-12-31-b37.md",
   "relay_policy": {
@@ -430,5 +429,11 @@
     "owner": "b29-takeover continues auto rounds/batches; only sends stop-point if cannot auto-continue",
     "lead": "no periodic checks; on stop-point verify then dispatch fresh DSH subagent; no paid; no clean"
   },
-  "d490": "User 08:4x: no more checks; dispatch new AI only if/when current writer cannot auto-continue. Deleted schedule-af161231 (0 active); told b29-takeover to keep auto-continuing and send stop-point only if it cannot continue; Lead verifies then dispatches fresh DSH subagent; no paid; no clean"
+  "b38": {
+    "state": "ACTIVE R1 (batch 925; tests 2868; miscompile 942/942; probes 681/6129; matrix r996; P-1293; 21 §1529); b29-takeover; auto-continue R1-R40 -> B39; 40/40 report Lead; no paid; no clean",
+    "rounds_done": 1,
+    "rounds_total": 40,
+    "owner": "b29-takeover"
+  },
+  "d491": "B37 40/40 final bb919373a accepted (tests 2867; miscompile 941/941; probes 680/6120; matrix r995; checkpoints 911/921/931/941; CI 0 success/13 in_progress/27 queued; job failure R8 linux-full; clean 0/40; not clean); B38 R1 started (tests 2868; miscompile 942/942; r996); auto-continue; relay policy only-when-cannot-continue; schedule 0; no paid; no release"
 }
