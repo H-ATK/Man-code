@@ -2,8 +2,9 @@
 //!
 //! 覆盖：结构体字段长度、顶层 const 长度、数组/重复次数、组合表达式、简单 `if`/`else`、
 //! `while`/`loop`/`for 整数范围`、局部赋值/复合赋值、`break`/`continue`、标量 `match`
-//! （字面量/`_` + 守卫，含 bool/char/i64 负字面量模式）；
-//! 非 const/元组解构/循环预算/arity/未使用参数错误/递归边界显式诊断。
+//! （字面量/`_` + 守卫，含 bool/char/i64 负字面量模式）；聚合返回 const fn 另支持元组解构与
+//! `for` 数组遍历（数组字面量/重复/顶层 const 数组）；非 const/断言语句/循环预算/arity/
+//! 未使用参数错误/递归边界显式诊断。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -192,6 +193,76 @@ const fn mkarr2(x: usize) (usize, usize) {
     return (a[0], a[1] + 1usize)
 }
 const PTA: (usize, usize) = mkarr2(5usize)
+const fn mkdestr(a: usize, b: usize) Pair {
+    let (x, y) = (a + 1usize, b + 2usize)
+    return Pair(x, y)
+}
+const PD: Pair = mkdestr(1usize, 2usize)
+const fn mkdestr_call(a: usize) Pair {
+    let (x, y) = mktup(a)
+    return Pair(x, y)
+}
+const PC: Pair = mkdestr_call(3usize)
+const fn mknest(a: usize) Pair {
+    let (x, (y, _)) = (a, (a + 1usize, a + 2usize))
+    return Pair(x, y)
+}
+const PNEST: Pair = mknest(5usize)
+const fn mkforeach(x: usize) Pair {
+    let arr = [1usize, 2usize, 3usize]
+    let mut s = 0usize
+    for v in arr {
+        s += v
+    }
+    return Pair(s, s + x)
+}
+const PE: Pair = mkforeach(10usize)
+const fn mkrepeat(x: usize) Pair {
+    let arr = [3usize; 2usize]
+    let mut s = 0usize
+    for v in arr {
+        s += v
+    }
+    return Pair(s, s + x)
+}
+const PR: Pair = mkrepeat(4usize)
+const CSA: [usize; 3] = [4usize, 5usize, 6usize]
+const fn mkforeach_const(x: usize) Pair {
+    let mut s = 0usize
+    for v in CSA {
+        s += v
+    }
+    return Pair(s, x)
+}
+const PFC: Pair = mkforeach_const(2usize)
+const fn mkforeach_fn(x: usize) Pair {
+    let mut s = 0usize
+    for v in mkarr(x) {
+        s += v
+    }
+    return Pair(s, s + 1usize)
+}
+const PFA: Pair = mkforeach_fn(4usize)
+const fn mkforeach_ctrl() Pair {
+    let arr = [1usize, 2usize, 3usize, 4usize]
+    let mut s = 0usize
+    for v in arr {
+        if v == 2usize { continue }
+        if v == 4usize { break }
+        s += v
+    }
+    return Pair(s, s + 1usize)
+}
+const PFCtrl: Pair = mkforeach_ctrl()
+const fn mkforeach_scope() Pair {
+    let v = 50usize
+    let mut s = 0usize
+    for v in [1usize, 2usize] {
+        s += v
+    }
+    return Pair(s, v)
+}
+const PFS: Pair = mkforeach_scope()
 struct Buf { data: [u8; add(2usize, 3usize)] }
 struct BufMax { data: [u8; maxv(3usize, 7usize)] }
 struct BufLoop { data: [u8; sum_to(4usize)] }
@@ -268,6 +339,42 @@ fn main() i64 {
     if pta0[0] != 0u8 { return 35i64 }
     let pta1: [u8; PTA.1] = [0u8; 6]
     if pta1[5] != 0u8 { return 36i64 }
+    let pd0: [u8; PD.a] = [0u8; 2]
+    if pd0[1] != 0u8 { return 37i64 }
+    let pd1: [u8; PD.b] = [0u8; 4]
+    if pd1[3] != 0u8 { return 38i64 }
+    let pc0: [u8; PC.a] = [0u8; 3]
+    if pc0[2] != 0u8 { return 39i64 }
+    let pc1: [u8; PC.b] = [0u8; 5]
+    if pc1[4] != 0u8 { return 40i64 }
+    let pn0: [u8; PNEST.a] = [0u8; 5]
+    if pn0[4] != 0u8 { return 41i64 }
+    let pn1: [u8; PNEST.b] = [0u8; 6]
+    if pn1[5] != 0u8 { return 42i64 }
+    let pe0: [u8; PE.a] = [0u8; 6]
+    if pe0[5] != 0u8 { return 43i64 }
+    let pe1: [u8; PE.b] = [0u8; 16]
+    if pe1[15] != 0u8 { return 44i64 }
+    let pr0: [u8; PR.a] = [0u8; 6]
+    if pr0[5] != 0u8 { return 45i64 }
+    let pr1: [u8; PR.b] = [0u8; 10]
+    if pr1[9] != 0u8 { return 46i64 }
+    let pfc0: [u8; PFC.a] = [0u8; 15]
+    if pfc0[14] != 0u8 { return 47i64 }
+    let pfc1: [u8; PFC.b] = [0u8; 2]
+    if pfc1[1] != 0u8 { return 48i64 }
+    let pfa0: [u8; PFA.a] = [0u8; 9]
+    if pfa0[8] != 0u8 { return 49i64 }
+    let pfa1: [u8; PFA.b] = [0u8; 10]
+    if pfa1[9] != 0u8 { return 50i64 }
+    let pct0: [u8; PFCtrl.a] = [0u8; 4]
+    if pct0[3] != 0u8 { return 51i64 }
+    let pct1: [u8; PFCtrl.b] = [0u8; 5]
+    if pct1[4] != 0u8 { return 52i64 }
+    let pfs0: [u8; PFS.a] = [0u8; 3]
+    if pfs0[2] != 0u8 { return 53i64 }
+    let pfs1: [u8; PFS.b] = [0u8; 50]
+    if pfs1[49] != 0u8 { return 54i64 }
     return 0i64
 }
 "#;
@@ -302,7 +409,7 @@ fn const_fn_len_boundaries_are_diagnosed() {
         ),
         (
             "nonlinear_aggregate",
-            "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkdestr(x: usize) Pair { let (a, b) = (1usize, 2usize)\n return Pair(a, b) }\nconst PD: Pair = mkdestr(7usize)\nfn main() i64 { let a: [u8; PD.a] = [0u8; 1]\n return 0i64 }\n",
+            "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkassert() Pair { assert(true)\n return Pair(1usize, 2usize) }\nconst PAX: Pair = mkassert()\nfn main() i64 { let a: [u8; PAX.a] = [0u8; 1]\n return 0i64 }\n",
             "E-TYPE-MISMATCH",
             "暂只支持",
         ),

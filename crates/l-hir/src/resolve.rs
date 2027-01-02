@@ -4185,6 +4185,105 @@ impl Resolver<'_> {
         }
     }
 
+    /// 2027-01-02 GL-11a：聚合返回 const fn 的 `let` 初值（代入局部、归约字段/下标，
+    /// 并展开返回聚合的 const fn）。
+    fn agg_value_expr(&self, init: &ast::Expr, env: &LenLocals) -> Result<ast::Expr, String> {
+        use ast::Expr as E;
+        let e = subst_len_locals(init, &env.values);
+        let mut e = self.agg_reduce_expr(&e, 0)?;
+        for _ in 0..16 {
+            if let E::Call { callee, args, .. } = &e {
+                let E::Path(fname, _) = callee.as_ref() else {
+                    break;
+                };
+                if self.struct_asts.contains_key(fname) || !self.const_fn_asts.contains_key(fname) {
+                    break;
+                }
+                let (_, rexpr) = self.const_fn_aggregate_return(fname, args)?;
+                e = rexpr;
+                continue;
+            }
+            break;
+        }
+        self.agg_reduce_expr(&e, 0)
+    }
+
+    /// 2027-01-02 GL-11a：把模式绑定到聚合表达式（标识符/`_`/嵌套元组）。
+    fn agg_bind_pat(
+        &self,
+        pat: &ast::Pat,
+        value: ast::Expr,
+        env: &mut LenLocals,
+    ) -> Result<(), String> {
+        match pat {
+            ast::Pat::Ident { name, .. } => {
+                env.declare(name.clone(), value);
+                Ok(())
+            }
+            ast::Pat::Wild => Ok(()),
+            ast::Pat::Tuple { elems, .. } => {
+                let ast::Expr::Tuple { elems: vals, .. } = value else {
+                    return Err(
+                        "const fn 聚合返回时元组解构的初值不是元组（暂只支持元组字面量/返回元组的 const fn）"
+                            .to_string(),
+                    );
+                };
+                if elems.len() != vals.len() {
+                    return Err(format!(
+                        "元组模式有 {} 项，却匹配 {} 项",
+                        elems.len(),
+                        vals.len()
+                    ));
+                }
+                for (p, v) in elems.iter().zip(vals.into_iter()) {
+                    self.agg_bind_pat(p, v, env)?;
+                }
+                Ok(())
+            }
+            _ => Err("const fn 聚合返回时的解构模式暂只支持标识符/`_`/嵌套元组".to_string()),
+        }
+    }
+
+    /// 2027-01-02 GL-11a：`for v in <数组>` 的迭代数组元素（数组字面量/重复数组/顶层 const 数组）。
+    fn agg_array_elems(&self, e: &ast::Expr) -> Result<Vec<ast::Expr>, String> {
+        use ast::Expr as E;
+        let mut e = e.clone();
+        for _ in 0..16 {
+            if let E::Path(n, _) = &e {
+                if let Some((_, init)) = self.const_asts.get(n) {
+                    e = init.clone();
+                    continue;
+                }
+            }
+            break;
+        }
+        for _ in 0..16 {
+            if let E::Call { callee, args, .. } = &e {
+                let E::Path(fname, _) = callee.as_ref() else {
+                    break;
+                };
+                if self.struct_asts.contains_key(fname) || !self.const_fn_asts.contains_key(fname) {
+                    break;
+                }
+                let (_, rexpr) = self.const_fn_aggregate_return(fname, args)?;
+                e = rexpr;
+                continue;
+            }
+            break;
+        }
+        match &e {
+            E::ArrayLit { elems, .. } => Ok(elems.clone()),
+            E::Repeat { value, count, .. } => {
+                let n = self.eval_len_index_int(count, &mut Vec::new(), 0)?;
+                if n > 4096 {
+                    return Err("const fn 循环迭代次数超过预算（4096）".to_string());
+                }
+                Ok(vec![(**value).clone(); n as usize])
+            }
+            _ => Err("const fn 的 for-each 暂只支持数组字面量/重复/顶层 const 数组".to_string()),
+        }
+    }
+
     /// 2027-01-02 GL-11a：聚合返回 const fn 的符号块执行（`let`/赋值/`if`/循环/`break`/
     /// `continue`/`return`/尾表达式）。
     fn aggregate_block(
@@ -4235,13 +4334,21 @@ impl Resolver<'_> {
     ) -> Result<AggFlow, String> {
         match stmt {
             ast::Stmt::Let {
-                pat: ast::Pat::Ident { name: local, .. },
+                pat,
                 init: Some(init),
                 ..
             } => {
-                let e = subst_len_locals(init, &env.values);
-                let e = self.agg_reduce_expr(&e, 0)?;
-                env.declare(local.clone(), e);
+                match pat {
+                    ast::Pat::Ident { name: local, .. } => {
+                        let e = subst_len_locals(init, &env.values);
+                        let e = self.agg_reduce_expr(&e, 0)?;
+                        env.declare(local.clone(), e);
+                    }
+                    _ => {
+                        let v = self.agg_value_expr(init, env)?;
+                        self.agg_bind_pat(pat, v, env)?;
+                    }
+                }
                 Ok(AggFlow::Normal)
             }
             ast::Stmt::Return { value: Some(e), .. } => {
@@ -4335,6 +4442,29 @@ impl Resolver<'_> {
                         Some(n) => n,
                         None => break,
                     };
+                }
+                Ok(AggFlow::Normal)
+            }
+            ast::Stmt::ForEach {
+                var, iter, body, ..
+            } => {
+                let e = subst_len_locals(iter, &env.values);
+                let e = self.agg_reduce_expr(&e, 0)?;
+                let elems = self.agg_array_elems(&e)?;
+                for elem in elems {
+                    if *fuel == 0 {
+                        return Err("const fn 循环迭代次数超过预算（4096）".to_string());
+                    }
+                    *fuel -= 1;
+                    env.push_scope();
+                    env.declare(var.clone(), elem);
+                    let flow = self.aggregate_block(name, body, env, depth + 1, fuel);
+                    env.pop_scope();
+                    match flow? {
+                        AggFlow::Normal | AggFlow::Continue => {}
+                        AggFlow::Break => break,
+                        AggFlow::Value(v) => return Ok(AggFlow::Value(v)),
+                    }
                 }
                 Ok(AggFlow::Normal)
             }

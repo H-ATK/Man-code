@@ -3,7 +3,9 @@
 //! 支持本文件非泛型 const fn：参数绑定、简单 `let x = ...`、简单 `if`/`else`、`while`/`loop`/
 //! `for 整数范围`、局部赋值/复合赋值、`break`/`continue`、标量 `match`（字面量/`_` + 守卫）、
 //! `return ...`/尾表达式；函数作用域隔离且分支局部不外泄；递归有界、循环迭代预算 4096；
-//! 实参/默认值/布局数组长度内均可用。元组解构/枚举 match/普通函数/泛型函数/方法仍显式拒绝。
+//! 实参/默认值/布局数组长度内均可用。聚合返回 const fn 另支持元组解构（标识符/`_`/嵌套）与
+//! `for` 数组遍历（数组字面量/重复/顶层 const 数组，含 const fn 返回数组）；断言语句/枚举
+//! match/普通函数/泛型函数/方法仍显式拒绝。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -202,6 +204,76 @@ const fn mkarr2(x: usize) (usize, usize) {
     return (a[0], a[1] + 1usize)
 }
 const PTA: (usize, usize) = mkarr2(5usize)
+const fn mkdestr(a: usize, b: usize) Pair {
+    let (x, y) = (a + 1usize, b + 2usize)
+    return Pair(x, y)
+}
+const PD: Pair = mkdestr(1usize, 2usize)
+const fn mkdestr_call(a: usize) Pair {
+    let (x, y) = mktup(a)
+    return Pair(x, y)
+}
+const PC: Pair = mkdestr_call(3usize)
+const fn mknest(a: usize) Pair {
+    let (x, (y, _)) = (a, (a + 1usize, a + 2usize))
+    return Pair(x, y)
+}
+const PNEST: Pair = mknest(5usize)
+const fn mkforeach(x: usize) Pair {
+    let arr = [1usize, 2usize, 3usize]
+    let mut s = 0usize
+    for v in arr {
+        s += v
+    }
+    return Pair(s, s + x)
+}
+const PE: Pair = mkforeach(10usize)
+const fn mkrepeat(x: usize) Pair {
+    let arr = [3usize; 2usize]
+    let mut s = 0usize
+    for v in arr {
+        s += v
+    }
+    return Pair(s, s + x)
+}
+const PR: Pair = mkrepeat(4usize)
+const CSA: [usize; 3] = [4usize, 5usize, 6usize]
+const fn mkforeach_const(x: usize) Pair {
+    let mut s = 0usize
+    for v in CSA {
+        s += v
+    }
+    return Pair(s, x)
+}
+const PFC: Pair = mkforeach_const(2usize)
+const fn mkforeach_fn(x: usize) Pair {
+    let mut s = 0usize
+    for v in mkarr(x) {
+        s += v
+    }
+    return Pair(s, s + 1usize)
+}
+const PFA: Pair = mkforeach_fn(4usize)
+const fn mkforeach_ctrl() Pair {
+    let arr = [1usize, 2usize, 3usize, 4usize]
+    let mut s = 0usize
+    for v in arr {
+        if v == 2usize { continue }
+        if v == 4usize { break }
+        s += v
+    }
+    return Pair(s, s + 1usize)
+}
+const PFCtrl: Pair = mkforeach_ctrl()
+const fn mkforeach_scope() Pair {
+    let v = 50usize
+    let mut s = 0usize
+    for v in [1usize, 2usize] {
+        s += v
+    }
+    return Pair(s, v)
+}
+const PFS: Pair = mkforeach_scope()
 fn f<const N: usize = twice(3usize)>(x: [u8; N]) i64 {
     return N as i64
 }
@@ -251,6 +323,24 @@ fn main() i64 {
     if f::<PX.b>([0u8; 8]) != 8i64 { return 39i64 }
     if f::<PTA.0>([0u8; 1]) != 1i64 { return 40i64 }
     if f::<PTA.1>([0u8; 6]) != 6i64 { return 41i64 }
+    if f::<PD.a>([0u8; 2]) != 2i64 { return 42i64 }
+    if f::<PD.b>([0u8; 4]) != 4i64 { return 43i64 }
+    if f::<PC.a>([0u8; 3]) != 3i64 { return 44i64 }
+    if f::<PC.b>([0u8; 5]) != 5i64 { return 45i64 }
+    if f::<PNEST.a>([0u8; 5]) != 5i64 { return 46i64 }
+    if f::<PNEST.b>([0u8; 6]) != 6i64 { return 47i64 }
+    if f::<PE.a>([0u8; 6]) != 6i64 { return 48i64 }
+    if f::<PE.b>([0u8; 16]) != 16i64 { return 49i64 }
+    if f::<PR.a>([0u8; 6]) != 6i64 { return 50i64 }
+    if f::<PR.b>([0u8; 10]) != 10i64 { return 51i64 }
+    if f::<PFC.a>([0u8; 15]) != 15i64 { return 52i64 }
+    if f::<PFC.b>([0u8; 2]) != 2i64 { return 53i64 }
+    if f::<PFA.a>([0u8; 9]) != 9i64 { return 54i64 }
+    if f::<PFA.b>([0u8; 10]) != 10i64 { return 55i64 }
+    if f::<PFCtrl.a>([0u8; 4]) != 4i64 { return 56i64 }
+    if f::<PFCtrl.b>([0u8; 5]) != 5i64 { return 57i64 }
+    if f::<PFS.a>([0u8; 3]) != 3i64 { return 58i64 }
+    if f::<PFS.b>([0u8; 50]) != 50i64 { return 59i64 }
     return 0i64
 }
 "#;
@@ -285,7 +375,7 @@ fn const_generic_fn_boundaries_are_diagnosed() {
         ),
         (
             "nonlinear_aggregate",
-            "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkdestr(x: usize) Pair { let (a, b) = (1usize, 2usize)\n return Pair(a, b) }\nconst PD: Pair = mkdestr(7usize)\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<PD.a>() }\n",
+            "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkassert() Pair { assert(true)\n return Pair(1usize, 2usize) }\nconst PAX: Pair = mkassert()\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<PAX.a>() }\n",
             "E-TYPE-MISMATCH",
             "暂只支持",
         ),

@@ -2260,6 +2260,72 @@ impl<'a> Mono<'a> {
         }
     }
 
+    /// 2027-01-02 GL-11a：聚合返回 const fn 的 `let` 初值（代入局部并展开返回聚合的 const fn）。
+    fn agg_value_expr(
+        &self,
+        init: &Expr,
+        env: &AggEnv,
+        bound: &HashMap<String, ConstArgValue>,
+    ) -> Result<Expr, String> {
+        let e = subst_expr_map(init, &env.values);
+        self.expand_const_aggregate_init(e, bound)
+    }
+
+    /// 2027-01-02 GL-11a：把模式绑定到聚合表达式（标识符/`_`/嵌套元组）。
+    fn agg_bind_pat(&self, pat: &Pat, value: Expr, env: &mut AggEnv) -> Result<(), String> {
+        match pat {
+            Pat::Ident { name, .. } => {
+                env.declare(name.clone(), value);
+                Ok(())
+            }
+            Pat::Wild => Ok(()),
+            Pat::Tuple { elems, .. } => {
+                let Expr::Tuple { elems: vals, .. } = value else {
+                    return Err(
+                        "const fn 聚合返回时元组解构的初值不是元组（暂只支持元组字面量/返回元组的 const fn）"
+                            .to_string(),
+                    );
+                };
+                if elems.len() != vals.len() {
+                    return Err(format!(
+                        "元组模式有 {} 项，却匹配 {} 项",
+                        elems.len(),
+                        vals.len()
+                    ));
+                }
+                for (p, v) in elems.iter().zip(vals.into_iter()) {
+                    self.agg_bind_pat(p, v, env)?;
+                }
+                Ok(())
+            }
+            _ => Err("const fn 聚合返回时的解构模式暂只支持标识符/`_`/嵌套元组".to_string()),
+        }
+    }
+
+    /// 2027-01-02 GL-11a：`for v in <数组>` 的迭代数组元素（数组字面量/重复数组/顶层 const 数组）。
+    fn agg_array_elems(
+        &self,
+        e: &Expr,
+        bound: &HashMap<String, ConstArgValue>,
+    ) -> Result<Vec<Expr>, String> {
+        let e = self.const_aggregate_init(e, bound, 0)?;
+        let e = self.expand_const_aggregate_init(e, bound)?;
+        match &e {
+            Expr::ArrayLit { elems, .. } => Ok(elems.clone()),
+            Expr::Repeat { value, count, .. } => {
+                let n = match self.eval_const_expr_hint(count, bound, 0, None)? {
+                    ConstArgValue::Int(v) => v,
+                    _ => return Err("const fn 的 for-each 重复次数不是整数常量".to_string()),
+                };
+                if n > 4096 {
+                    return Err("const fn 循环迭代次数超过预算（4096）".to_string());
+                }
+                Ok(vec![(**value).clone(); n as usize])
+            }
+            _ => Err("const fn 的 for-each 暂只支持数组字面量/重复/顶层 const 数组".to_string()),
+        }
+    }
+
     /// 2027-01-02 GL-11a：聚合返回 const fn 的符号块执行（`let`/赋值/`if`/循环/`break`/
     /// `continue`/`return`/尾表达式）。
     fn aggregate_block(
@@ -2310,12 +2376,20 @@ impl<'a> Mono<'a> {
     ) -> Result<AggFlow, String> {
         match stmt {
             Stmt::Let {
-                pat: Pat::Ident { name: local, .. },
+                pat,
                 init: Some(init),
                 ..
             } => {
-                let e = subst_expr_map(init, &env.values);
-                env.declare(local.clone(), e);
+                match pat {
+                    Pat::Ident { name: local, .. } => {
+                        let e = subst_expr_map(init, &env.values);
+                        env.declare(local.clone(), e);
+                    }
+                    _ => {
+                        let v = self.agg_value_expr(init, env, bound)?;
+                        self.agg_bind_pat(pat, v, env)?;
+                    }
+                }
                 Ok(AggFlow::Normal)
             }
             Stmt::Return { value: Some(e), .. } => {
@@ -2420,6 +2494,28 @@ impl<'a> Mono<'a> {
                         Some(n) => n,
                         None => break,
                     };
+                }
+                Ok(AggFlow::Normal)
+            }
+            Stmt::ForEach {
+                var, iter, body, ..
+            } => {
+                let e = subst_expr_map(iter, &env.values);
+                let elems = self.agg_array_elems(&e, bound)?;
+                for elem in elems {
+                    if *fuel == 0 {
+                        return Err("const fn 循环迭代次数超过预算（4096）".to_string());
+                    }
+                    *fuel -= 1;
+                    env.push_scope();
+                    env.declare(var.clone(), elem);
+                    let flow = self.aggregate_block(name, body, env, bound, depth + 1, fuel);
+                    env.pop_scope();
+                    match flow? {
+                        AggFlow::Normal | AggFlow::Continue => {}
+                        AggFlow::Break => break,
+                        AggFlow::Value(v) => return Ok(AggFlow::Value(v)),
+                    }
                 }
                 Ok(AggFlow::Normal)
             }
