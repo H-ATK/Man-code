@@ -4834,3 +4834,60 @@ fn main() i64 {{
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "Write 内存后端程序应 exit 0：{out}{err}");
 }
+
+/// 2027-01-02 GL-11c R12：`Stdout`/`Stderr`（v1 均为 i64 句柄别名）通过泛型 `W: Write`
+/// 写入并 flush；验证真实 stdout/stderr 输出与 write 返回的字节数。
+#[test]
+fn host_std_io_write_trait_stdout_and_stderr() {
+    let home = prepare("home_io_write_stdio");
+    let dir = prepare("io_write_stdio");
+    let src = format!(
+        r#"{HDR}use std::io::Write
+use std::io::Error
+use std::io::Stdout
+use std::io::Stderr
+use std::io::stdout
+use std::io::stderr
+fn write_generic<W: Write>(w: &mut W, data: &[u8]) Result<usize, Error> {{
+    return w.write(data)
+}}
+fn flush_generic<W: Write>(w: &mut W) Result<(), Error> {{
+    return w.flush()
+}}
+fn main() i64 {{
+    let mut o: Stdout = stdout()
+    let mut e: Stderr = stderr()
+    let od: [u8; 7] = [119u8, 114u8, 45u8, 111u8, 117u8, 116u8, 10u8]
+    let ed: [u8; 7] = [119u8, 114u8, 45u8, 101u8, 114u8, 114u8, 10u8]
+    let ro = write_generic::<i64>(&mut o, &od)
+    match ro {{
+        Result::Ok(n) => {{ if n != 7usize {{ return 1i64 }} }}
+        Result::Err(_x) => {{ return 2i64 }}
+    }}
+    let fo = flush_generic::<i64>(&mut o)
+    match fo {{
+        Result::Ok(_x) => {{}}
+        Result::Err(_x) => {{ return 3i64 }}
+    }}
+    let re = write_generic::<i64>(&mut e, &ed)
+    match re {{
+        Result::Ok(n) => {{ if n != 7usize {{ return 4i64 }} }}
+        Result::Err(_x) => {{ return 5i64 }}
+    }}
+    let fe = flush_generic::<i64>(&mut e)
+    match fe {{
+        Result::Ok(_x) => {{}}
+        Result::Err(_x) => {{ return 6i64 }}
+    }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "Write stdio 程序应 exit 0：{out}{err}");
+    assert!(out.contains("wr-out"), "stdout 应含 wr-out：{out}");
+    assert!(err.contains("wr-err"), "stderr 应含 wr-err：{err}");
+}

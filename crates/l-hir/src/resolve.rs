@@ -10687,6 +10687,13 @@ fn impl_ty_label(ty: &ast::Type) -> String {
     match ty {
         ast::Type::Named(n) => n.clone(),
         ast::Type::Generic { name, args } => format!("{}_{}", name, args.len()),
+        // 2027-01-02 GL-11c R12：内建类型不再共用 `anon`，否则多个内建类型的同名 trait
+        // 方法（如 `impl Write for String` 与 `impl Write for i64`）会生成重复符号。
+        ast::Type::Scalar(s) => s.as_str().to_string(),
+        ast::Type::String => "String".to_string(),
+        ast::Type::Str => "str".to_string(),
+        ast::Type::Never => "never".to_string(),
+        ast::Type::Atomic { bits } => format!("AtomicU{bits}"),
         _ => "anon".to_string(),
     }
 }

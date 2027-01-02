@@ -1411,6 +1411,18 @@ impl Write for String {
         return std::io::ok_result()
     }
 }
+impl Write for i64 {
+    fn write(&mut self, data: &[u8]) Result<usize, Error> {
+        let r = std::fs::write_some_result(*self, data)
+        match r {
+            Result::Ok(n) => { return Result::Ok(n as usize) }
+            Result::Err(e) => { return Result::Err(e) }
+        }
+    }
+    fn flush(&mut self) Result<(), Error> {
+        return std::fs::flush_file_result(*self)
+    }
+}
 "#;
         let fid = sources.add(
             std::path::Path::new("<io_write_trait>"),
