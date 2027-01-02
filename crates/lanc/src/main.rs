@@ -1310,7 +1310,18 @@ fn run_main() -> ExitCode {
         .collect();
     // GL-08 G8-5a：平台能力投影由「有效目标 triple + freestanding/boot」决定（源码不可覆盖；
     // 24 章 §4.7 R-24.7-b）。当前用于 `use std` 能力门（`has_os=false` → E-PLATFORM-STD-UNAVAILABLE）。
-    let platform = l_types::PlatformSpec::from_triple(&chosen, freestanding || boot_image);
+    // 2027-01-02 GL-08：已装 target 包的 `target.toml` 可声明 `has_*` 能力——只能更窄；
+    // 声明比 triple 基底更宽 → `E-PLATFORM-SPEC-CONFLICT`（不把冲突静默当成可用）。
+    let base_platform = l_types::PlatformSpec::from_triple(&chosen, freestanding || boot_image);
+    let platform = match base_platform.narrow_with(crate::targets::platform_claim(&chosen)) {
+        Ok(p) => p,
+        Err(field) => {
+            eprintln!(
+                "错误：E-PLATFORM-SPEC-CONFLICT：target 包 `{chosen}` 的 target.toml 声明 `{field} = true`，但目标 triple 基底没有该能力（target 包只能提供更窄声明；24 章 R-24.7-b）"
+            );
+            return ExitCode::FAILURE;
+        }
+    };
     let mut hir = resolve_with_platform(
         &program,
         Target {

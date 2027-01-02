@@ -2,7 +2,7 @@
 //!
 //! 来源规则：由「目标 triple + `--freestanding`」决定（源码不可覆盖）。
 //! 本文件只锁纯函数投影与能力矩阵；编译器端 `use std` 能力门见 `crates/lanc/tests/platform.rs`。
-use l_types::PlatformSpec;
+use l_types::{PlatformClaim, PlatformSpec};
 
 /// host 目标（有 OS 的 triple）：六项全真，`std` 能力可用。
 #[test]
@@ -113,4 +113,74 @@ fn projection_is_deterministic_and_source_cannot_override() {
             assert_eq!(a, b, "{t} freestanding={free} 投影应确定");
         }
     }
+}
+
+/// GL-08（2027-01-02）：target 包能力声明只能更窄——None 沿用、Some(false) 收窄、
+/// Some(true) 而 triple 基底为假 → Err(字段名)（调用点报 E-PLATFORM-SPEC-CONFLICT）。
+#[test]
+fn target_claim_can_only_narrow_capabilities() {
+    let host = PlatformSpec::HOST;
+    assert_eq!(host.narrow_with(PlatformClaim::default()), Ok(host));
+    let narrowed = host
+        .narrow_with(PlatformClaim {
+            has_fs: Some(false),
+            has_threads: Some(false),
+            ..PlatformClaim::default()
+        })
+        .expect("host 收窄应允许");
+    assert!(!narrowed.has_fs && !narrowed.has_threads);
+    assert!(narrowed.has_os && narrowed.has_alloc && narrowed.has_stdio && narrowed.has_time);
+
+    let none = PlatformSpec::FREESTANDING;
+    assert_eq!(
+        none.narrow_with(PlatformClaim {
+            has_fs: Some(true),
+            ..Default::default()
+        }),
+        Err("has_fs")
+    );
+    assert_eq!(
+        none.narrow_with(PlatformClaim {
+            has_os: Some(true),
+            ..Default::default()
+        }),
+        Err("has_os")
+    );
+    assert_eq!(
+        none.narrow_with(PlatformClaim {
+            has_time: Some(true),
+            ..Default::default()
+        }),
+        Err("has_time")
+    );
+    assert_eq!(
+        none.narrow_with(PlatformClaim {
+            has_fs: Some(false),
+            ..Default::default()
+        }),
+        Ok(none)
+    );
+
+    let uefi = PlatformSpec::UEFI;
+    assert_eq!(
+        uefi.narrow_with(PlatformClaim {
+            has_threads: Some(true),
+            ..Default::default()
+        }),
+        Err("has_threads")
+    );
+    assert_eq!(
+        uefi.narrow_with(PlatformClaim {
+            has_fs: Some(true),
+            ..Default::default()
+        }),
+        Ok(uefi)
+    );
+    let narrowed_uefi = uefi
+        .narrow_with(PlatformClaim {
+            has_fs: Some(false),
+            ..Default::default()
+        })
+        .expect("UEFI 可收窄 fs");
+    assert!(!narrowed_uefi.has_fs);
 }

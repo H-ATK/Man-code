@@ -52,6 +52,7 @@ ecv.m(...) 找不到方法（该类型没有这个 trait impl 方法；列出可
 | E-PLATFORM-NO-THREADS | error | 目标没有线程（`PlatformSpec.has_threads=false`；freestanding/裸机、wasm32、thumbv8m、UEFI）时全限定调用 `std::thread::*`（GL-08，2027-01-02；24 章 §4.7 R-24.7-d；编译期拒绝，先于「std 模块未接入」诊断） |
 | E-PLATFORM-NO-FS | error | 目标没有文件系统（`PlatformSpec.has_fs=false`；freestanding/裸机、wasm32、thumbv8m）时全限定调用 `std::fs::*`（GL-08，2027-01-02；24 章 §4.7 R-24.7-d；编译期拒绝） |
 | E-PLATFORM-NO-TIME | error | 目标没有时间能力（`PlatformSpec.has_time=false`；freestanding/裸机、wasm32、thumbv8m）时全限定调用 `std::time::*`（GL-08，2027-01-02；24 章 §4.7 R-24.7-d；编译期拒绝） |
+| E-PLATFORM-SPEC-CONFLICT | error | target 包 `target.toml` 的 `has_*` 能力声明比目标 triple 基底更宽（GL-08，2027-01-02；24 章 R-24.7-b：目标包只能提供更窄声明；`lanc` 读 `MAN_HOME/targets/<triple>/target.toml`；冲突即编译错误，不静默当成可用） |
 | E-BORROW-CONFLICT | error | 借用冲突（含"v1 不做 NLL"导致的保守拒绝） |
 | E-BORROW-ESCAPE | error | 函数返回引用：v1 无生命周期，保守拒绝所有返回引用（含结构体/枚举/容器/闭包里的引用；GAP-01/R6，1.x 放开参数派生） |
 | E-UNINIT-USE | error | 使用未初始化的局部：`let mut x: T` 后未赋值就 `&x`/`&mut x` 借用或 `*p` 解引用（GAP-03 新批 R7；先 `x = ...` 再借用/解引用） |

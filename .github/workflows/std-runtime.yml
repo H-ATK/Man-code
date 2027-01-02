@@ -1,0 +1,20 @@
+# Man std runtime reference (`std/`) — independent Cargo workspace (nested `[workspace]`).
+# GL-08 / ISS-20270101-02: keep `std/` out of the root workspace; run its runtime tests
+# in a dedicated job on the Windows oracle runner. 2027-01-02 实测
+# `cargo test --manifest-path std/Cargo.toml` 56 passed / 0 failed。
+name: std-runtime
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  std:
+    name: std runtime (windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@1.100.1
+      - name: std runtime tests
+        run: cargo test --manifest-path std/Cargo.toml

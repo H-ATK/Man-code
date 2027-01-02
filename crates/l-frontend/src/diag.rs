@@ -220,6 +220,10 @@ pub mod codes {
     /// thumbv8m）时用 `std::time::*`（全限定调用形式）→ 编译错误（24 章 §4.7 R-24.7-d）。
     pub const PLATFORM_NO_TIME: &str = "E-PLATFORM-NO-TIME";
 
+    /// GL-08（2027-01-02）：target 包能力声明比 triple 基底更宽（24 章 R-24.7-b；target.toml 只能
+    /// 提供更窄声明）→ 编译错误（`lanc` 读取 `MAN_HOME/targets/<triple>/target.toml` 的 `has_*` 键）。
+    pub const PLATFORM_SPEC_CONFLICT: &str = "E-PLATFORM-SPEC-CONFLICT";
+
     /// GL-04f（GAP-19 条件 2）：块尾表达式的值被丢弃——v1 所有块都是语句位（函数/闭包显式
     /// `return`；`if` 只能作语句），块尾非 `()`/`!` 视为静默丢弃值 → 报错。
     pub const BLOCK_TAIL: &str = "E-BLOCK-TAIL";
@@ -393,6 +397,7 @@ pub mod codes {
         PLATFORM_NO_THREADS,
         PLATFORM_NO_FS,
         PLATFORM_NO_TIME,
+        PLATFORM_SPEC_CONFLICT,
         BLOCK_TAIL,
     ];
 }

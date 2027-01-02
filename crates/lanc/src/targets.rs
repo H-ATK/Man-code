@@ -33,6 +33,8 @@ pub(crate) struct TargetManifest {
     pub host: bool,
     /// 目标包来源（`builtin` / `--file` 的路径）
     pub source: String,
+    /// GL-08（2027-01-02）：目标包能力收窄声明（`has_os`…`has_time`，只能更窄；None = 沿用 triple）。
+    pub claim: l_types::PlatformClaim,
 }
 
 fn targets_dir() -> PathBuf {
@@ -45,10 +47,24 @@ fn manifest_path(triple: &str) -> PathBuf {
 
 /// 序列化（**自己写**，不引入 toml 依赖；字段顺序固定，便于 diff）。
 fn render(m: &TargetManifest) -> String {
-    format!(
+    let mut s = format!(
         "[target]\ntriple = \"{}\"\npointer_bits = {}\nhost = {}\nsource = \"{}\"\n",
         m.triple, m.pointer_bits, m.host, m.source
-    )
+    );
+    let caps = [
+        ("has_os", m.claim.has_os),
+        ("has_threads", m.claim.has_threads),
+        ("has_fs", m.claim.has_fs),
+        ("has_alloc", m.claim.has_alloc),
+        ("has_stdio", m.claim.has_stdio),
+        ("has_time", m.claim.has_time),
+    ];
+    for (k, v) in caps {
+        if let Some(b) = v {
+            s.push_str(&format!("{k} = {b}\n"));
+        }
+    }
+    s
 }
 
 /// 解析（只认我们自己写出来的形状；未知键报错，不静默忽略）。
@@ -60,6 +76,17 @@ fn parse(text: &str) -> Result<TargetManifest, String> {
     let mut pointer_bits = None;
     let mut host = None;
     let mut source = None;
+    let mut claim = l_types::PlatformClaim::default();
+    let parse_bool = |key: &str, v: &str, no: usize| -> Result<bool, String> {
+        match v {
+            "true" => Ok(true),
+            "false" => Ok(false),
+            other => Err(format!(
+                "target.toml 第 {} 行：{key} 只能是 true/false，见到 `{other}`",
+                no + 1
+            )),
+        }
+    };
     for (no, raw) in text.lines().enumerate() {
         let line = raw.trim();
         if line.is_empty() || line.starts_with('#') {
@@ -101,6 +128,12 @@ fn parse(text: &str) -> Result<TargetManifest, String> {
                 })
             }
             "source" => source = Some(v.to_string()),
+            "has_os" => claim.has_os = Some(parse_bool("has_os", v, no)?),
+            "has_threads" => claim.has_threads = Some(parse_bool("has_threads", v, no)?),
+            "has_fs" => claim.has_fs = Some(parse_bool("has_fs", v, no)?),
+            "has_alloc" => claim.has_alloc = Some(parse_bool("has_alloc", v, no)?),
+            "has_stdio" => claim.has_stdio = Some(parse_bool("has_stdio", v, no)?),
+            "has_time" => claim.has_time = Some(parse_bool("has_time", v, no)?),
             other => {
                 return Err(format!(
                     "target.toml 第 {} 行：未知键 `{other}`（拼错会被静默忽略，所以这里报错）",
@@ -114,6 +147,7 @@ fn parse(text: &str) -> Result<TargetManifest, String> {
         pointer_bits: pointer_bits.ok_or("target.toml 缺 `pointer_bits`")?,
         host: host.unwrap_or(false),
         source: source.unwrap_or_else(|| "unknown".to_string()),
+        claim,
     })
 }
 
@@ -121,6 +155,13 @@ fn parse(text: &str) -> Result<TargetManifest, String> {
 fn load(triple: &str) -> Option<TargetManifest> {
     let text = std::fs::read_to_string(manifest_path(triple)).ok()?;
     parse(&text).ok()
+}
+
+/// GL-08（2027-01-02）：读已装 target 包的能力收窄声明（`MAN_HOME/targets/<triple>/target.toml`
+/// 的 `has_*` 键）。无 target.toml / 解析失败/损坏 → 全 None（沿用 triple 基底；损坏项由
+/// `lanc target list` 告警，不在这里静默改宽能力）。
+pub(crate) fn platform_claim(triple: &str) -> l_types::PlatformClaim {
+    load(triple).map(|m| m.claim).unwrap_or_default()
 }
 
 /// 编译器"能出码"的 triple → 指针宽度。与 `main::target_of` 同一口径。
@@ -423,6 +464,7 @@ pub(crate) fn add(args: &[String]) -> i32 {
         pointer_bits: bits,
         host: is_host(&triple),
         source: "builtin（编译器本身能出码）".to_string(),
+        claim: l_types::PlatformClaim::default(),
     };
     if let Err(e) = std::fs::write(dir.join("target.toml"), render(&m)) {
         // 第 412 轮：**失败回滚**——旧代码先 create_dir_all 再写 target.toml，写失败时留下空目录

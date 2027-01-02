@@ -149,6 +149,40 @@ impl PlatformSpec {
     pub fn std_available(&self) -> bool {
         self.has_os
     }
+
+    /// GL-08（2027-01-02）：目标包能力声明只能**更窄**（24 章 R-24.7-b；target 包 `target.toml`
+    /// 的 `has_*` 键）：`Some(false)` 收窄、`None` 沿用 triple 基底；`Some(true)` 而基底为假
+    /// → `Err(能力字段名)`（调用点报 `E-PLATFORM-SPEC-CONFLICT`，不把冲突静默当成可用）。
+    pub fn narrow_with(self, claim: PlatformClaim) -> Result<PlatformSpec, &'static str> {
+        fn one(base: bool, claim: Option<bool>, name: &'static str) -> Result<bool, &'static str> {
+            match claim {
+                None => Ok(base),
+                Some(true) if !base => Err(name),
+                Some(v) => Ok(v && base),
+            }
+        }
+        Ok(PlatformSpec {
+            has_os: one(self.has_os, claim.has_os, "has_os")?,
+            has_threads: one(self.has_threads, claim.has_threads, "has_threads")?,
+            has_fs: one(self.has_fs, claim.has_fs, "has_fs")?,
+            has_alloc: one(self.has_alloc, claim.has_alloc, "has_alloc")?,
+            has_stdio: one(self.has_stdio, claim.has_stdio, "has_stdio")?,
+            has_time: one(self.has_time, claim.has_time, "has_time")?,
+        })
+    }
+}
+
+/// GL-08（2027-01-02）：目标包（`target.toml`）对六项能力的**收窄声明**。
+/// `None` = 沿用 triple 基底；`Some(false)` = 目标包不提供该能力（收窄）；
+/// `Some(true)` = 目标包要求该能力（基底没有则冲突 → `E-PLATFORM-SPEC-CONFLICT`）。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PlatformClaim {
+    pub has_os: Option<bool>,
+    pub has_threads: Option<bool>,
+    pub has_fs: Option<bool>,
+    pub has_alloc: Option<bool>,
+    pub has_stdio: Option<bool>,
+    pub has_time: Option<bool>,
 }
 
 // ----------------------------------------------------------------------
