@@ -923,6 +923,19 @@ fn subst_len_locals(e: &ast::Expr, locals: &HashMap<String, ast::Expr>) -> ast::
             count: Box::new(subst_len_locals(count, locals)),
             span: *span,
         },
+        E::Slice {
+            base,
+            start,
+            end,
+            span,
+        } => E::Slice {
+            base: Box::new(subst_len_locals(base, locals)),
+            start: start
+                .as_ref()
+                .map(|x| Box::new(subst_len_locals(x, locals))),
+            end: end.as_ref().map(|x| Box::new(subst_len_locals(x, locals))),
+            span: *span,
+        },
         _ => e.clone(),
     }
 }
@@ -4718,6 +4731,28 @@ impl Resolver<'_> {
                 _ => break,
             }
         }
+        // 2027-01-02 GL-11a：数组切片 `arr[a..b]`/`arr[..]`/`&arr[a..]`——先取基数组元素再按范围截取。
+        if let E::Slice {
+            base, start, end, ..
+        } = &e
+        {
+            let elems = self.agg_array_elems(base)?;
+            let len = elems.len() as u64;
+            let s = match start {
+                Some(x) => self.eval_len_index_int(x, &mut Vec::new(), 0)?,
+                None => 0,
+            };
+            let t = match end {
+                Some(x) => self.eval_len_index_int(x, &mut Vec::new(), 0)?,
+                None => len,
+            };
+            if s > t || t > len {
+                return Err(format!(
+                    "const fn 的 for-each 切片范围 {s}..{t} 越界（数组长度 {len}）"
+                ));
+            }
+            return Ok(elems[s as usize..t as usize].to_vec());
+        }
         for _ in 0..16 {
             if let E::Path(n, _) = &e {
                 if let Some((_, init)) = self.const_asts.get(n) {
@@ -4751,7 +4786,7 @@ impl Resolver<'_> {
                 Ok(vec![(**value).clone(); n as usize])
             }
             _ => Err(
-                "const fn 的 for-each 暂只支持数组字面量/重复/顶层 const 数组（含 `&`/`&mut` 引用；切片/Vec 仍不支持）"
+                "const fn 的 for-each 暂只支持数组字面量/重复/顶层 const 数组（含 `&`/`&mut` 引用与数组切片；Vec 仍不支持）"
                     .to_string(),
             ),
         }

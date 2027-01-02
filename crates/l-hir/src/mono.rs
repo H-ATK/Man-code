@@ -610,6 +610,17 @@ fn subst_expr_map(e: &Expr, locals: &HashMap<String, Expr>) -> Expr {
             count: Box::new(subst_expr_map(count, locals)),
             span: *span,
         },
+        Expr::Slice {
+            base,
+            start,
+            end,
+            span,
+        } => Expr::Slice {
+            base: Box::new(subst_expr_map(base, locals)),
+            start: start.as_ref().map(|x| Box::new(subst_expr_map(x, locals))),
+            end: end.as_ref().map(|x| Box::new(subst_expr_map(x, locals))),
+            span: *span,
+        },
         other => other.clone(),
     }
 }
@@ -2854,6 +2865,34 @@ impl<'a> Mono<'a> {
                 _ => break,
             }
         }
+        // 2027-01-02 GL-11a：数组切片 `arr[a..b]`/`arr[..]`/`&arr[a..]`——先取基数组元素再按范围截取。
+        if let Expr::Slice {
+            base, start, end, ..
+        } = &e
+        {
+            let elems = self.agg_array_elems(base, bound)?;
+            let len = elems.len() as u64;
+            let s = match start {
+                Some(x) => match self.eval_const_expr_hint(x, bound, 0, None)? {
+                    ConstArgValue::Int(v) => v,
+                    _ => return Err("const fn 的 for-each 切片起点不是整数常量".to_string()),
+                },
+                None => 0,
+            };
+            let t = match end {
+                Some(x) => match self.eval_const_expr_hint(x, bound, 0, None)? {
+                    ConstArgValue::Int(v) => v,
+                    _ => return Err("const fn 的 for-each 切片终点不是整数常量".to_string()),
+                },
+                None => len,
+            };
+            if s > t || t > len {
+                return Err(format!(
+                    "const fn 的 for-each 切片范围 {s}..{t} 越界（数组长度 {len}）"
+                ));
+            }
+            return Ok(elems[s as usize..t as usize].to_vec());
+        }
         let e = self.const_aggregate_init(&e, bound, 0)?;
         let e = self.expand_const_aggregate_init(e, bound)?;
         match &e {
@@ -2869,7 +2908,7 @@ impl<'a> Mono<'a> {
                 Ok(vec![(**value).clone(); n as usize])
             }
             _ => Err(
-                "const fn 的 for-each 暂只支持数组字面量/重复/顶层 const 数组（含 `&`/`&mut` 引用；切片/Vec 仍不支持）"
+                "const fn 的 for-each 暂只支持数组字面量/重复/顶层 const 数组（含 `&`/`&mut` 引用与数组切片；Vec 仍不支持）"
                     .to_string(),
             ),
         }

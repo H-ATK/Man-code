@@ -454,6 +454,22 @@ const fn len_tuple_struct(x: usize) usize {
     let (a, _) = t
     return a
 }
+const fn mkforeach_slice(x: usize) Pair {
+    let arr = [1usize, 2usize, 3usize, 4usize]
+    let mut s = 0usize
+    for v in arr[1..3] {
+        s += v
+    }
+    return Pair(s + x, s)
+}
+const fn sum_slice(n: usize) usize {
+    let arr = [1usize, 2usize, 3usize, 4usize]
+    let mut s = 0usize
+    for v in arr[1..3] {
+        s += v
+    }
+    return s + n
+}
 struct Buf { data: [u8; add(2usize, 3usize)] }
 struct BufMax { data: [u8; maxv(3usize, 7usize)] }
 struct BufLoop { data: [u8; sum_to(4usize)] }
@@ -656,6 +672,8 @@ fn main() i64 {
     if ls1[7] != 0u8 { return 98i64 }
     let ls2: [u8; len_tuple_struct(5usize)] = [0u8; 5]
     if ls2[4] != 0u8 { return 99i64 }
+    let ss0: [u8; sum_slice(10usize)] = [0u8; 15]
+    if ss0[14] != 0u8 { return 102i64 }
     return 0i64
 }
 "#;

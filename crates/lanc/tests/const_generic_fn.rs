@@ -468,6 +468,14 @@ const fn sum_destr_nested(x: usize) usize {
     let Nested { p: Pair { a, b }, n } = Nested(Pair(x, x + 1usize), x + 2usize)
     return a + b + n
 }
+const fn mkforeach_slice(x: usize) Pair {
+    let arr = [1usize, 2usize, 3usize, 4usize]
+    let mut s = 0usize
+    for v in arr[1..3] {
+        s += v
+    }
+    return Pair(s + x, s)
+}
 fn f<const N: usize = twice(3usize)>(x: [u8; N]) i64 {
     return N as i64
 }
@@ -581,6 +589,8 @@ fn main() i64 {
     if f::<sum_destr_fn(3usize)>([0u8; 8]) != 8i64 { return 103i64 }
     if f::<sum_destr_struct(3usize)>([0u8; 7]) != 7i64 { return 104i64 }
     if f::<sum_destr_nested(2usize)>([0u8; 9]) != 9i64 { return 105i64 }
+    if f::<mkforeach_slice(10usize).a>([0u8; 15]) != 15i64 { return 106i64 }
+    if f::<mkforeach_slice(10usize).b>([0u8; 5]) != 5i64 { return 107i64 }
     return 0i64
 }
 "#;
