@@ -4151,7 +4151,23 @@ impl Checker<'_> {
                     Callee::Indirect { callee } => {
                         let c_actual = self.infer(callee, None);
                         let (params, ret) = match c_actual.map(|t| self.types.data(t).clone()) {
-                            Some(TyData::Fn { params, ret }) => (params, ret),
+                            Some(TyData::Fn {
+                                params,
+                                ret,
+                                is_unsafe,
+                            }) => {
+                                if is_unsafe && self.unsafe_depth == 0 {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::UNSAFE_REQUIRED,
+                                            expr.span,
+                                            "安全上下文不能通过函数指针调用 `unsafe fn`；请包进 `unsafe { ... }`",
+                                        )
+                                        .with_help("把该间接调用放入 `unsafe { ... }`"),
+                                    );
+                                }
+                                (params, ret)
+                            }
                             // D67 S3：捕获闭包值也可以直接调用
                             Some(TyData::Closure { params, ret, .. }) => (params, ret),
                             // D67 S3c：`&dyn Fn(A) -> R` 可调用 trait object
@@ -5229,6 +5245,7 @@ impl Checker<'_> {
                                 let fn_ty = self.types.intern(TyData::Fn {
                                     params: vec![elem],
                                     ret: bool_ty,
+                                    is_unsafe: false,
                                 });
                                 let pty = self.infer(&mut args[1], Some(fn_ty));
                                 if let Some(t) = pty {
@@ -10243,7 +10260,12 @@ impl Checker<'_> {
             // L9a：函数名当值 → 函数指针类型（签名来自 fn_sigs）
             HirExprKind::FnRef(id) => {
                 let (params, ret) = self.fn_sigs.get(id.0 as usize).cloned()?;
-                Some(self.types.fn_ty(params, ret))
+                let is_unsafe = self.fn_unsafe.get(id.0 as usize).copied().unwrap_or(false);
+                Some(if is_unsafe {
+                    self.types.unsafe_fn_ty(params, ret)
+                } else {
+                    self.types.fn_ty(params, ret)
+                })
             }
             // D67 S3：捕获闭包值 `{ code, env }`——env 是捕获项组成的 tuple。
             // GAP-03 新批 R5：Copy 捕获 = 创建时快照复制（旧语义）；**owned 捕获** = move 进 env
@@ -13154,8 +13176,13 @@ pub fn display_type(types: &TypeTable, id: TyId) -> String {
         TyData::Slice(elem) => format!("[{}]", display_type(types, *elem)),
         TyData::Atomic { bits } => format!("Atomic{bits}"),
         TyData::String => "String".to_string(),
-        TyData::Fn { params, ret } => format!(
-            "fn({}) -> {}",
+        TyData::Fn {
+            params,
+            ret,
+            is_unsafe,
+        } => format!(
+            "{}fn({}) -> {}",
+            if *is_unsafe { "unsafe " } else { "" },
             params
                 .iter()
                 .map(|t| display_type(types, *t))

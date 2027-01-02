@@ -316,6 +316,8 @@ pub enum Type {
     Fn {
         params: Vec<Type>,
         ret: Box<Type>,
+        /// 2027-01-03 GL-11c R12：函数指针是否指向 `unsafe fn`（调用需 unsafe 上下文）。
+        is_unsafe: bool,
     },
     /// 泛型类型应用：`Result<i64, i64>`、`Option<u8>`（L8c；实参留给 HIR 实例化）
     Generic {

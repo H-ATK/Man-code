@@ -217,8 +217,13 @@ pub(crate) fn type_str(ty: &Type) -> String {
         Type::Atomic { bits } => format!("AtomicU{bits}"),
         Type::Str => "str".to_string(),
         Type::String => "String".to_string(),
-        Type::Fn { params, ret } => format!(
-            "fn({}) -> {}",
+        Type::Fn {
+            params,
+            ret,
+            is_unsafe,
+        } => format!(
+            "{}fn({}) -> {}",
+            if *is_unsafe { "unsafe " } else { "" },
             params.iter().map(type_str).collect::<Vec<_>>().join(", "),
             type_str(ret)
         ),

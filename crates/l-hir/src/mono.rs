@@ -146,8 +146,13 @@ pub fn mangle_type(t: &Type) -> String {
         Type::Atomic { bits } => format!("at{bits}"),
         Type::Str => "str".to_string(),
         Type::String => "String".to_string(),
-        Type::Fn { params, ret } => format!(
-            "fn${}${}",
+        Type::Fn {
+            params,
+            ret,
+            is_unsafe,
+        } => format!(
+            "{}${}${}",
+            if *is_unsafe { "ufn" } else { "fn" },
             params.iter().map(mangle_type).collect::<Vec<_>>().join("$"),
             mangle_type(ret)
         ),
@@ -196,9 +201,14 @@ fn subst_type(t: &Type, map: &HashMap<String, Type>) -> Type {
         Type::Slice { elem } => Type::Slice {
             elem: Box::new(subst_type(elem, map)),
         },
-        Type::Fn { params, ret } => Type::Fn {
+        Type::Fn {
+            params,
+            ret,
+            is_unsafe,
+        } => Type::Fn {
             params: params.iter().map(|p| subst_type(p, map)).collect(),
             ret: Box::new(subst_type(ret, map)),
+            is_unsafe: *is_unsafe,
         },
         Type::Generic { name, args } => Type::Generic {
             name: name.clone(),
@@ -223,7 +233,7 @@ fn type_expr_mentions(t: &Type, name: &str) -> bool {
             type_expr_mentions(inner, name)
         }
         Type::Array { elem, .. } | Type::Slice { elem } => type_expr_mentions(elem, name),
-        Type::Fn { params, ret } | Type::DynFn { params, ret } => {
+        Type::Fn { params, ret, .. } | Type::DynFn { params, ret } => {
             params.iter().any(|p| type_expr_mentions(p, name)) || type_expr_mentions(ret, name)
         }
         Type::Generic { args, .. } => args.iter().any(|a| type_expr_mentions(a, name)),
@@ -7537,9 +7547,14 @@ impl<'a> Mono<'a> {
             Type::Slice { elem } => Type::Slice {
                 elem: Box::new(self.fix_type(elem, _map)),
             },
-            Type::Fn { params, ret } => Type::Fn {
+            Type::Fn {
+                params,
+                ret,
+                is_unsafe,
+            } => Type::Fn {
                 params: params.iter().map(|p| self.fix_type(p, _map)).collect(),
                 ret: Box::new(self.fix_type(ret, _map)),
+                is_unsafe: *is_unsafe,
             },
             Type::DynFn { params, ret } => Type::DynFn {
                 params: params.iter().map(|p| self.fix_type(p, _map)).collect(),
@@ -7739,8 +7754,13 @@ impl<'a> Mono<'a> {
             Type::Atomic { bits } => format!("AtomicU{bits}"),
             Type::Str => "str".to_string(),
             Type::String => "String".to_string(),
-            Type::Fn { params, ret } => format!(
-                "fn({}) -> {}",
+            Type::Fn {
+                params,
+                ret,
+                is_unsafe,
+            } => format!(
+                "{}fn({}) -> {}",
+                if *is_unsafe { "unsafe " } else { "" },
                 params
                     .iter()
                     .map(|p| self.show_type(p))
@@ -8166,12 +8186,17 @@ impl<'a> Mono<'a> {
             Type::Slice { elem } => Type::Slice {
                 elem: Box::new(self.normalize_instance_type(elem, depth + 1)),
             },
-            Type::Fn { params, ret } => Type::Fn {
+            Type::Fn {
+                params,
+                ret,
+                is_unsafe,
+            } => Type::Fn {
                 params: params
                     .iter()
                     .map(|p| self.normalize_instance_type(p, depth + 1))
                     .collect(),
                 ret: Box::new(self.normalize_instance_type(ret, depth + 1)),
+                is_unsafe: *is_unsafe,
             },
             Type::DynFn { params, ret } => Type::DynFn {
                 params: params
@@ -8688,12 +8713,17 @@ impl<'a> Mono<'a> {
             Type::Slice { elem } => Type::Slice {
                 elem: Box::new(self.subst_type_consts(elem, consts)),
             },
-            Type::Fn { params, ret } => Type::Fn {
+            Type::Fn {
+                params,
+                ret,
+                is_unsafe,
+            } => Type::Fn {
                 params: params
                     .iter()
                     .map(|p| self.subst_type_consts(p, consts))
                     .collect(),
                 ret: Box::new(self.subst_type_consts(ret, consts)),
+                is_unsafe: *is_unsafe,
             },
             Type::DynFn { params, ret } => Type::DynFn {
                 params: params
@@ -9593,13 +9623,18 @@ impl<'a> Mono<'a> {
                     }
                 }
             }
-            Type::Fn { params, ret } => {
+            Type::Fn {
+                params,
+                ret,
+                is_unsafe,
+            } => {
                 if let Type::Fn {
                     params: actual_params,
                     ret: actual_ret,
+                    is_unsafe: actual_unsafe,
                 } = &actual
                 {
-                    if params.len() == actual_params.len() {
+                    if is_unsafe == actual_unsafe && params.len() == actual_params.len() {
                         for (p, a) in params.iter().zip(actual_params.iter()) {
                             self.infer_type_params_from_type(p, a, tparams, inferred);
                         }
@@ -11810,7 +11845,7 @@ enum CoTerm {
     Atomic(u16),
     Str,
     String,
-    Fn(Vec<CoTerm>, Box<CoTerm>),
+    Fn(Vec<CoTerm>, Box<CoTerm>, bool),
     Generic(String, Vec<CoTerm>),
     Dyn(String),
     DynFn(Vec<CoTerm>, Box<CoTerm>),
@@ -11969,7 +12004,7 @@ impl<'a> Mono<'a> {
             | Type::Ptr { inner, .. }
             | Type::Cap(inner)
             | Type::Slice { elem: inner } => Self::type_compare_safe(inner),
-            Type::Fn { params, ret } | Type::DynFn { params, ret } => {
+            Type::Fn { params, ret, .. } | Type::DynFn { params, ret } => {
                 params.iter().all(Self::type_compare_safe) && Self::type_compare_safe(ret)
             }
             Type::Generic { args, .. } => args.iter().all(Self::type_compare_safe),
@@ -13047,9 +13082,14 @@ impl<'a> Mono<'a> {
             Type::Atomic { bits } => CoTerm::Atomic(*bits),
             Type::Str => CoTerm::Str,
             Type::String => CoTerm::String,
-            Type::Fn { params: ps, ret } => CoTerm::Fn(
+            Type::Fn {
+                params: ps,
+                ret,
+                is_unsafe,
+            } => CoTerm::Fn(
                 ps.iter().map(|p| self.co_term(p, side, params)).collect(),
                 Box::new(self.co_term(ret, side, params)),
+                *is_unsafe,
             ),
             Type::Generic { name, args } => {
                 let kinds: Option<Vec<bool>> = self
@@ -13131,7 +13171,7 @@ impl<'a> Mono<'a> {
             CoTerm::Array(e, l) => {
                 self.co_occurs(side, name, e, subst) || self.co_occurs(side, name, l, subst)
             }
-            CoTerm::Fn(ps, r) | CoTerm::DynFn(ps, r) => {
+            CoTerm::Fn(ps, r, _) | CoTerm::DynFn(ps, r) => {
                 ps.iter().any(|p| self.co_occurs(side, name, p, subst))
                     || self.co_occurs(side, name, r, subst)
             }
@@ -13203,12 +13243,13 @@ impl<'a> Mono<'a> {
             CoTerm::Atomic(bits) => Type::Atomic { bits: *bits },
             CoTerm::Str => Type::Str,
             CoTerm::String => Type::String,
-            CoTerm::Fn(ps, r) => Type::Fn {
+            CoTerm::Fn(ps, r, is_unsafe) => Type::Fn {
                 params: ps
                     .iter()
                     .map(|p| self.co_term_to_type(p))
                     .collect::<Option<Vec<_>>>()?,
                 ret: Box::new(self.co_term_to_type(r)?),
+                is_unsafe: *is_unsafe,
             },
             CoTerm::Generic(n, args) => Type::Generic {
                 name: n.clone(),
@@ -13337,8 +13378,16 @@ impl<'a> Mono<'a> {
             (CoTerm::Slice(e1), CoTerm::Slice(e2)) => self.co_unify(e1, e2, pa, pb, subst),
             (CoTerm::Atomic(x), CoTerm::Atomic(y)) => x == y,
             (CoTerm::Str, CoTerm::Str) | (CoTerm::String, CoTerm::String) => true,
-            (CoTerm::Fn(p1, r1), CoTerm::Fn(p2, r2))
-            | (CoTerm::DynFn(p1, r1), CoTerm::DynFn(p2, r2)) => {
+            (CoTerm::Fn(p1, r1, u1), CoTerm::Fn(p2, r2, u2)) => {
+                u1 == u2
+                    && p1.len() == p2.len()
+                    && p1
+                        .iter()
+                        .zip(p2.iter())
+                        .all(|(x, y)| self.co_unify(x, y, pa, pb, subst))
+                    && self.co_unify(r1, r2, pa, pb, subst)
+            }
+            (CoTerm::DynFn(p1, r1), CoTerm::DynFn(p2, r2)) => {
                 p1.len() == p2.len()
                     && p1
                         .iter()
@@ -14756,7 +14805,7 @@ fn first_unknown_type_name(
         Type::Const(e) => {
             first_unknown_expr_type_name(e, type_scope, known_named, known_generic, known_traits)
         }
-        Type::Fn { params, ret } | Type::DynFn { params, ret } => {
+        Type::Fn { params, ret, .. } | Type::DynFn { params, ret } => {
             for p in params {
                 if let Some(u) =
                     first_unknown_type_name(p, type_scope, known_named, known_generic, known_traits)

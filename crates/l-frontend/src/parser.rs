@@ -2332,6 +2332,35 @@ impl<'a> Parser<'a> {
 
     fn parse_type(&mut self) -> Type {
         match self.peek().clone() {
+            // 2027-01-03 GL-11c R12：`unsafe fn(A, B) -> R` 函数指针类型。
+            TokenKind::Unsafe if matches!(self.peek_at(1), TokenKind::Fn) => {
+                self.bump(); // unsafe
+                self.bump(); // fn
+                self.expect(&TokenKind::LParen, "`(`");
+                let mut params = Vec::new();
+                loop {
+                    self.skip_newlines();
+                    if self.at(&TokenKind::RParen) || self.at_end() {
+                        break;
+                    }
+                    params.push(self.parse_type());
+                    if !self.eat(&TokenKind::Comma) {
+                        break;
+                    }
+                }
+                self.expect(&TokenKind::RParen, "`)`");
+                let ret = if self.eat(&TokenKind::Arrow) {
+                    Box::new(self.parse_type())
+                } else {
+                    Box::new(Type::Tuple(Vec::new()))
+                };
+                Type::Fn {
+                    params,
+                    ret,
+                    is_unsafe: true,
+                }
+            }
+
             // L9a：函数指针类型 `fn(A, B) -> R`（`-> ()` 可省略）
             TokenKind::Fn => {
                 self.bump();
@@ -2353,7 +2382,11 @@ impl<'a> Parser<'a> {
                 } else {
                     Box::new(Type::Tuple(Vec::new()))
                 };
-                Type::Fn { params, ret }
+                Type::Fn {
+                    params,
+                    ret,
+                    is_unsafe: false,
+                }
             }
 
             TokenKind::Bang => {

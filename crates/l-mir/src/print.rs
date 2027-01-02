@@ -1083,8 +1083,13 @@ pub fn ty_name(types: &TypeTable, id: TyId) -> String {
         TyData::Volatile(inner) => format!("Volatile<{}>", ty_name(types, *inner)),
         TyData::Mmio(inner) => format!("Mmio<{}>", ty_name(types, *inner)),
         TyData::Shared(inner) => format!("Shared<{}>", ty_name(types, *inner)),
-        TyData::Fn { params, ret } => format!(
-            "fn({}) -> {}",
+        TyData::Fn {
+            params,
+            ret,
+            is_unsafe,
+        } => format!(
+            "{}fn({}) -> {}",
+            if *is_unsafe { "unsafe " } else { "" },
             params
                 .iter()
                 .map(|t| ty_name(types, *t))

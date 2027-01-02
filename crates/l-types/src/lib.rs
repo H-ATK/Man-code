@@ -337,6 +337,7 @@ pub enum TyData {
     Fn {
         params: Vec<TyId>,
         ret: TyId,
+        is_unsafe: bool,
     },
     /// D67：`dyn Trait` trait object —— 胖指针 `{ data, vtable }`。
     /// `trait_id` 是 HIR 的 trait 索引（对类型表不透明，只用于类型同一性）。
@@ -1129,7 +1130,20 @@ impl TypeTable {
 
     /// 函数指针（L9a）。
     pub fn fn_ty(&mut self, params: Vec<TyId>, ret: TyId) -> TyId {
-        self.intern(TyData::Fn { params, ret })
+        self.intern(TyData::Fn {
+            params,
+            ret,
+            is_unsafe: false,
+        })
+    }
+
+    /// 2027-01-03 GL-11c R12：`unsafe fn(...) -> R` 函数指针类型。
+    pub fn unsafe_fn_ty(&mut self, params: Vec<TyId>, ret: TyId) -> TyId {
+        self.intern(TyData::Fn {
+            params,
+            ret,
+            is_unsafe: true,
+        })
     }
 
     /// D67：`dyn Trait`（trait object）类型；`trait_id` 是类型同一性标记 + 名字登记。

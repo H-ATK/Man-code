@@ -5741,3 +5741,80 @@ fn main() i64 {
         "trait 方法调用应报 E-UNSAFE-REQUIRED：{out2}{err2}"
     );
 }
+
+/// 2027-01-03 GL-11c R12：函数指针类型携带 unsafe 标记——`unsafe fn` 只能赋给
+/// `unsafe fn()` 指针；安全上下文经该指针调用报 `E-UNSAFE-REQUIRED`，unsafe 块内可调用。
+#[test]
+fn function_pointer_unsafe_marker_enforced() {
+    let home = prepare("home_fnptr_unsafe");
+    let dir = prepare("fnptr_unsafe");
+    let ok_body = r#"unsafe fn danger() i64 {
+    return 7i64
+}
+fn main() i64 {
+    let f: unsafe fn() -> i64 = danger
+    let mut v: i64 = 0i64
+    unsafe {
+        v = f()
+    }
+    if v != 7i64 { return 1i64 }
+    return 0i64
+}
+"#;
+    let p_ok = dir.join("ok.man");
+    std::fs::write(&p_ok, format!("{HDR}{ok_body}")).expect("写源码");
+    let sp_ok = p_ok.to_str().expect("utf8").to_string();
+    let (c_ok, out_ok, err_ok) = run_env(&home, &["--run", &sp_ok], &[]);
+    assert_eq!(
+        c_ok,
+        Some(0),
+        "unsafe fn 指针正例应 exit 0：{out_ok}{err_ok}"
+    );
+
+    let bad_body = r#"unsafe fn danger() i64 {
+    return 7i64
+}
+fn main() i64 {
+    let f: unsafe fn() -> i64 = danger
+    let v = f()
+    let _ = v
+    return 0i64
+}
+"#;
+    let p_bad = dir.join("bad.man");
+    std::fs::write(&p_bad, format!("{HDR}{bad_body}")).expect("写源码");
+    let sp_bad = p_bad.to_str().expect("utf8").to_string();
+    let (c_bad, out_bad, err_bad) = run_env(&home, &["--check", &sp_bad], &[]);
+    assert_eq!(
+        c_bad,
+        Some(1),
+        "安全上下文调用 unsafe fn 指针应被拒：{out_bad}{err_bad}"
+    );
+    assert!(
+        err_bad.contains("E-UNSAFE-REQUIRED"),
+        "应报 E-UNSAFE-REQUIRED：{out_bad}{err_bad}"
+    );
+
+    let mismatch_body = r#"unsafe fn danger() i64 {
+    return 7i64
+}
+fn main() i64 {
+    let f: fn() -> i64 = danger
+    let _ = f
+    return 0i64
+}
+"#;
+    let p_mis = dir.join("mismatch.man");
+    std::fs::write(&p_mis, format!("{HDR}{mismatch_body}")).expect("写源码");
+    let sp_mis = p_mis.to_str().expect("utf8").to_string();
+    let (c_mis, out_mis, err_mis) = run_env(&home, &["--check", &sp_mis], &[]);
+    assert_eq!(
+        c_mis,
+        Some(1),
+        "unsafe fn 赋给安全 fn 指针应被拒：{out_mis}{err_mis}"
+    );
+    assert!(
+        err_mis.contains("E-TYPE-MISMATCH"),
+        "应报 E-TYPE-MISMATCH：{out_mis}{err_mis}"
+    );
+}

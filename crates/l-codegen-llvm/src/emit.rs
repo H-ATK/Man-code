@@ -434,7 +434,7 @@ fn debug_type_name(types: &TypeTable, ty: TyId, depth: u32) -> Option<String> {
         }
         // 第 274 轮：函数指针类型命名（`fn(i64) -> i64` / `fn()`；返回 `()` 省略 `-> ()`）。
         // 与 `debug_type_id` 发出的同名合成结构体一致；DAP 按 8 字节指针显示。
-        TyData::Fn { params, ret } => debug_fn_type_name(types, params, *ret, depth + 1),
+        TyData::Fn { params, ret, .. } => debug_fn_type_name(types, params, *ret, depth + 1),
         // 第 275 轮：闭包值（`closure fn(...) -> ...`）与内部元组（闭包 env，`(i64)`）。
         TyData::Closure { params, ret, .. } => {
             debug_closure_type_name(types, params, *ret, depth + 1)

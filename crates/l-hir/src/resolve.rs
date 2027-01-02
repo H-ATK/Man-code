@@ -1779,7 +1779,7 @@ impl Resolver<'_> {
             | ast::Type::Cap(inner)
             | ast::Type::Slice { elem: inner }
             | ast::Type::Array { elem: inner, .. } => self.trait_ty_has_self(inner),
-            ast::Type::Fn { params, ret } => {
+            ast::Type::Fn { params, ret, .. } => {
                 params.iter().any(|p| self.trait_ty_has_self(p)) || self.trait_ty_has_self(ret)
             }
             ast::Type::Generic { args, .. } | ast::Type::Tuple(args) => {
@@ -2621,10 +2621,18 @@ impl Resolver<'_> {
             ast::Type::Atomic { bits } => self.types.atomic(*bits),
             ast::Type::Str => self.types.str_ty(),
             ast::Type::String => self.types.string_ty(),
-            ast::Type::Fn { params, ret } => {
+            ast::Type::Fn {
+                params,
+                ret,
+                is_unsafe,
+            } => {
                 let params: Vec<TyId> = params.iter().map(|t| self.lower_type(t, span)).collect();
                 let ret = self.lower_type(ret, span);
-                self.types.fn_ty(params, ret)
+                if *is_unsafe {
+                    self.types.unsafe_fn_ty(params, ret)
+                } else {
+                    self.types.fn_ty(params, ret)
+                }
             }
             // L8c G2：prelude 泛型实例化（Result/Option）；其它泛型仍显式拒绝
             ast::Type::Generic { name, args } => self.lower_generic_type(name, args, span),
