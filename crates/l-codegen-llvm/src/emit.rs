@@ -1328,7 +1328,12 @@ pub fn emit_module_opts_debug(
     let std_setcurdir = std_runtime_used(mir, "env.set_current_dir") || std_setcurdir_result;
     let std_vars = std_runtime_used(mir, "env.vars");
     let std_args = std_runtime_used(mir, "process.args");
-    let std_thread = std_runtime_used(mir, "thread.spawn") || std_runtime_used(mir, "thread.join");
+    let std_thread = std_runtime_used(mir, "thread.spawn")
+        || std_runtime_used(mir, "thread.join")
+        || std_runtime_used(mir, "thread.tls_alloc")
+        || std_runtime_used(mir, "thread.tls_set")
+        || std_runtime_used(mir, "thread.tls_get")
+        || std_runtime_used(mir, "thread.tls_free");
     let std_locale_needed = std_env
         || std_read
         || std_readbytes
@@ -1553,10 +1558,18 @@ pub fn emit_module_opts_debug(
             decls.push_str(if std_win {
                 "declare ptr @CreateThread(ptr, i64, ptr, ptr, i32, ptr)\n\
                  declare i32 @WaitForSingleObject(ptr, i32)\n\
-                 declare i32 @CloseHandle(ptr)\n"
+                 declare i32 @CloseHandle(ptr)\n\
+                 declare i32 @TlsAlloc()\n\
+                 declare i32 @TlsSetValue(i32, ptr)\n\
+                 declare ptr @TlsGetValue(i32)\n\
+                 declare i32 @TlsFree(i32)\n"
             } else {
                 "declare i32 @pthread_create(ptr, ptr, ptr, ptr)\n\
-                 declare i32 @pthread_join(i64, ptr)\n"
+                 declare i32 @pthread_join(i64, ptr)\n\
+                 declare i32 @pthread_key_create(ptr, ptr)\n\
+                 declare i32 @pthread_setspecific(i32, ptr)\n\
+                 declare ptr @pthread_getspecific(i32)\n\
+                 declare i32 @pthread_key_delete(i32)\n"
             });
         }
         if std_time {
@@ -1673,6 +1686,131 @@ none:
 define i1 @__man_std_thread_join(i64 %tid) {
 entry:
   %r = call i32 @pthread_join(i64 %tid, ptr null)
+  %ok = icmp eq i32 %r, 0
+  ret i1 %ok
+}
+
+"#,
+                    ));
+                }
+            }
+        }
+        if std_thread {
+            if let Some((pay, some_tag, none_tag)) = option_i64_layout(types) {
+                let fill = |h: &str| {
+                    h.replace("__PAY__", &pay.to_string())
+                        .replace("__SOME__", &some_tag.to_string())
+                        .replace("__NONE__", &none_tag.to_string())
+                };
+                if std_win {
+                    late_helpers.push_str(&fill(
+                        r#"define void @__man_std_tls_alloc(ptr %out) {
+entry:
+  %k = call i32 @TlsAlloc()
+  %bad = icmp eq i32 %k, -1
+  br i1 %bad, label %none, label %some
+some:
+  %ki = zext i32 %k to i64
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %ki, ptr %pay
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define i1 @__man_std_tls_set(i64 %key, i64 %val) {
+entry:
+  %k32 = trunc i64 %key to i32
+  %v1 = add i64 %val, 1
+  %p = inttoptr i64 %v1 to ptr
+  %r = call i32 @TlsSetValue(i32 %k32, ptr %p)
+  %ok = icmp ne i32 %r, 0
+  ret i1 %ok
+}
+
+define void @__man_std_tls_get(ptr %out, i64 %key) {
+entry:
+  %k32 = trunc i64 %key to i32
+  %p = call ptr @TlsGetValue(i32 %k32)
+  %z = icmp eq ptr %p, null
+  br i1 %z, label %none, label %some
+some:
+  %pi = ptrtoint ptr %p to i64
+  %v = sub i64 %pi, 1
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %v, ptr %pay
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define i1 @__man_std_tls_free(i64 %key) {
+entry:
+  %k32 = trunc i64 %key to i32
+  %r = call i32 @TlsFree(i32 %k32)
+  %ok = icmp ne i32 %r, 0
+  ret i1 %ok
+}
+
+"#,
+                    ));
+                } else {
+                    late_helpers.push_str(&fill(
+                        r#"define void @__man_std_tls_alloc(ptr %out) {
+entry:
+  %kp = alloca i32
+  store i32 0, ptr %kp
+  %r = call i32 @pthread_key_create(ptr %kp, ptr null)
+  %bad = icmp ne i32 %r, 0
+  br i1 %bad, label %none, label %some
+some:
+  %k32 = load i32, ptr %kp
+  %ki = zext i32 %k32 to i64
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %ki, ptr %pay
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define i1 @__man_std_tls_set(i64 %key, i64 %val) {
+entry:
+  %k32 = trunc i64 %key to i32
+  %v1 = add i64 %val, 1
+  %p = inttoptr i64 %v1 to ptr
+  %r = call i32 @pthread_setspecific(i32 %k32, ptr %p)
+  %ok = icmp eq i32 %r, 0
+  ret i1 %ok
+}
+
+define void @__man_std_tls_get(ptr %out, i64 %key) {
+entry:
+  %k32 = trunc i64 %key to i32
+  %p = call ptr @pthread_getspecific(i32 %k32)
+  %z = icmp eq ptr %p, null
+  br i1 %z, label %none, label %some
+some:
+  %pi = ptrtoint ptr %p to i64
+  %v = sub i64 %pi, 1
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %v, ptr %pay
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define i1 @__man_std_tls_free(i64 %key) {
+entry:
+  %k32 = trunc i64 %key to i32
+  %r = call i32 @pthread_key_delete(i32 %k32)
   %ok = icmp eq i32 %r, 0
   ret i1 %ok
 }
@@ -18907,6 +19045,50 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 "  {t} = call {llret} @__man_std_time_unix_millis()\n"
                             ));
                             return (t, llret);
+                        }
+                        "thread.tls_alloc" => {
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_tls_alloc(ptr {arr})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
+                        "thread.tls_set" => {
+                            let (kv, _kt) = emit_operand(ctx, &args[0]);
+                            let (vv, _vt) = emit_operand(ctx, &args[1]);
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i1 @__man_std_tls_set(i64 {kv}, i64 {vv})\n"
+                            ));
+                            return (t, "i1".to_string());
+                        }
+                        "thread.tls_get" => {
+                            let (kv, _kt) = emit_operand(ctx, &args[0]);
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_tls_get(ptr {arr}, i64 {kv})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
+                        "thread.tls_free" => {
+                            let (kv, _kt) = emit_operand(ctx, &args[0]);
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i1 @__man_std_tls_free(i64 {kv})\n"
+                            ));
+                            return (t, "i1".to_string());
                         }
                         "thread.spawn" => {
                             let (fv, _ft) = emit_operand(ctx, &args[0]);

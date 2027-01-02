@@ -2582,6 +2582,57 @@ impl Checker<'_> {
                 }
                 Some(self.types.unit())
             }
+            "thread.tls_alloc" => {
+                if !args.is_empty() {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::thread::tls_alloc` 不需要参数：`std::thread::tls_alloc() -> Option<i64>`",
+                    ));
+                }
+                Some(option_ty_for(self.types, i64_ty))
+            }
+            "thread.tls_set" => {
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::thread::tls_set` 需要 2 个参数：`std::thread::tls_set(key: i64, value: i64) -> bool`",
+                    ));
+                } else {
+                    if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
+                        self.expect(t, i64_ty, args[0].span, "std::thread::tls_set 的 key");
+                    }
+                    if let Some(t) = self.infer(&mut args[1], Some(i64_ty)) {
+                        self.expect(t, i64_ty, args[1].span, "std::thread::tls_set 的值");
+                    }
+                }
+                Some(bool_ty)
+            }
+            "thread.tls_get" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::thread::tls_get` 需要 1 个参数：`std::thread::tls_get(key: i64) -> Option<i64>`",
+                    ));
+                } else if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
+                    self.expect(t, i64_ty, args[0].span, "std::thread::tls_get 的 key");
+                }
+                Some(option_ty_for(self.types, i64_ty))
+            }
+            "thread.tls_free" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::thread::tls_free` 需要 1 个参数：`std::thread::tls_free(key: i64) -> bool`",
+                    ));
+                } else if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
+                    self.expect(t, i64_ty, args[0].span, "std::thread::tls_free 的 key");
+                }
+                Some(bool_ty)
+            }
             "thread.spawn" => {
                 let unit_ty = self.types.unit();
                 let fn_ty = self.types.fn_ty(vec![], unit_ty);

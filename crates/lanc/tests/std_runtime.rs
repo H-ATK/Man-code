@@ -1048,6 +1048,30 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-PLATFORM-NO-THREADS",
         ),
         (
+            "thread_tls_alloc_wrong_arity",
+            "let _o = std::thread::tls_alloc(1i64)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "thread_tls_set_wrong_arity",
+            "let _b = std::thread::tls_set(1i64)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "thread_tls_get_wrong_type",
+            "let _o = std::thread::tls_get(true)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "freestanding_tls_alloc",
+            "let _o = std::thread::tls_alloc()",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-THREADS",
+        ),
+        (
             "file_raii_requires_mut_ref",
             "let r = std::fs::create(\"x\")\n    let f: File = match r { Option::Some(x) => x, Option::None => { return 0i64 } }\n    let d: [u8; 1] = [1u8]\n    let _w = std::fs::write_some(f, &d)",
             vec!["--check"],
@@ -3571,4 +3595,65 @@ fn main() i64 {
     let sp = p.to_str().expect("utf8").to_string();
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "thread spawn/join 程序应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-11c R9：TLS v1——工作线程分配 key、写入 7 并读回；join 后主线程读同一 key
+/// 应为 None（线程隔离）；主线程再写 0 可读回 Some(0)（值 0 不当作未设置），最后释放 key。
+#[test]
+fn host_std_thread_tls_isolated_per_thread() {
+    let home = prepare("home_tls");
+    let dir = prepare("tls");
+    let src = r#"{HDR}use std::thread::Thread
+static mut KEY: i64 = 0i64
+static mut WORKER_OK: i64 = 0i64
+fn worker() {
+    unsafe {
+        let ko = std::thread::tls_alloc()
+        let k: i64 = match ko {
+            Option::Some(x) => x,
+            Option::None => { return },
+        }
+        *KEY = k
+        if !std::thread::tls_set(k, 7i64) { return }
+        let g = std::thread::tls_get(k)
+        match g {
+            Option::Some(v) => { if v == 7i64 { *WORKER_OK = 1i64 } }
+            Option::None => {}
+        }
+    }
+}
+fn main() i64 {
+    let f: fn() = worker
+    let o = std::thread::spawn(f)
+    let t: Thread = match o {
+        Option::Some(x) => x,
+        Option::None => { return 1i64 },
+    }
+    if !std::thread::join(t) { return 2i64 }
+    unsafe {
+        if *WORKER_OK != 1i64 { return 3i64 }
+        let k: i64 = *KEY
+        let g = std::thread::tls_get(k)
+        let none_here: bool = match g {
+            Option::Some(_v) => false,
+            Option::None => true,
+        }
+        if !none_here { return 4i64 }
+        if !std::thread::tls_set(k, 0i64) { return 5i64 }
+        let g2 = std::thread::tls_get(k)
+        match g2 {
+            Option::Some(v) => { if v != 0i64 { return 6i64 } }
+            Option::None => { return 7i64 }
+        }
+        if !std::thread::tls_free(k) { return 8i64 }
+    }
+    return 0i64
+}
+"#
+    .replace("{HDR}", HDR);
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "TLS 隔离程序应 exit 0：{out}{err}");
 }
