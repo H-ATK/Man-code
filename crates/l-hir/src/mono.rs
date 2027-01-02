@@ -186,7 +186,7 @@ fn type_expr_mentions(t: &Type, name: &str) -> bool {
 
 /// OQ-U-06（2027-01-01）：const 泛型表达式中间值——整数（usize 语义）或比较结果 bool。
 /// 2027-01-01 GL-11a：`bool` const 参数绑定也存这里（`Int`/`Bool`）。
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 enum ConstArgValue {
     Int(u64),
     Bool(bool),
@@ -1506,14 +1506,50 @@ impl<'a> Mono<'a> {
         depth: u8,
     ) -> Result<(), String> {
         let Expr::Call { callee, args, .. } = e else {
-            return Err("const fn 里暂只支持 `assert(cond)` 表达式语句".to_string());
+            return Err(
+                "const fn 里暂只支持 `assert(cond)`、`assert_eq(a, b)`、`assert_ne(a, b)` 表达式语句"
+                    .to_string(),
+            );
         };
         let Expr::Path(name, _) = callee.as_ref() else {
-            return Err("const fn 里暂只支持 `assert(cond)` 表达式语句".to_string());
+            return Err(
+                "const fn 里暂只支持 `assert(cond)`、`assert_eq(a, b)`、`assert_ne(a, b)` 表达式语句"
+                    .to_string(),
+            );
         };
+        if name == "assert_eq" || name == "assert_ne" {
+            if args.len() < 2 || args.len() > 3 {
+                return Err(format!(
+                    "const fn 里的 `{name}` 需要 2 或 3 个参数：`{name}(a, b)` 或 `{name}(a, b, msg)`"
+                ));
+            }
+            let l = self.eval_const_expr_hint(&args[0], bound, depth + 1, None)?;
+            let r = self.eval_const_expr_hint(&args[1], bound, depth + 1, None)?;
+            let eq = l == r;
+            let ok = if name == "assert_eq" { eq } else { !eq };
+            if ok {
+                return Ok(());
+            }
+            let detail = if args.len() == 3 {
+                match &args[2] {
+                    Expr::Str(s, _) => format!("；消息：{s}"),
+                    _ => "；消息不是字符串字面量（v1 仅支持字面量消息）".to_string(),
+                }
+            } else {
+                String::new()
+            };
+            let rel = if name == "assert_eq" {
+                "两侧不相等"
+            } else {
+                "两侧相等"
+            };
+            return Err(format!(
+                "编译期断言失败：`{name}` {rel}（left = {l:?}, right = {r:?}）{detail}"
+            ));
+        }
         if name != "assert" {
             return Err(format!(
-                "const fn 里暂只支持 `assert(cond)` 表达式语句（不支持 `{name}(...)`）"
+                "const fn 里暂只支持 `assert(cond)`、`assert_eq(a, b)`、`assert_ne(a, b)` 表达式语句（不支持 `{name}(...)`）"
             ));
         }
         if args.is_empty() || args.len() > 2 {

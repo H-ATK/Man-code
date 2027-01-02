@@ -593,7 +593,7 @@ enum LenTy {
 }
 
 /// GL-11a R3/R4：数组长度/重复次数常量初值求值结果。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum LenVal {
     Int(u64),
     Bool(bool),
@@ -3283,14 +3283,76 @@ impl Resolver<'_> {
     ) -> Result<(), String> {
         use ast::Expr as E;
         let E::Call { callee, args, .. } = e else {
-            return Err("const fn 里暂只支持 `assert(cond)` 表达式语句".to_string());
+            return Err(
+                "const fn 里暂只支持 `assert(cond)`、`assert_eq(a, b)`、`assert_ne(a, b)` 表达式语句"
+                    .to_string(),
+            );
         };
         let E::Path(name, _) = callee.as_ref() else {
-            return Err("const fn 里暂只支持 `assert(cond)` 表达式语句".to_string());
+            return Err(
+                "const fn 里暂只支持 `assert(cond)`、`assert_eq(a, b)`、`assert_ne(a, b)` 表达式语句"
+                    .to_string(),
+            );
         };
+        if name == "assert_eq" || name == "assert_ne" {
+            if args.len() < 2 || args.len() > 3 {
+                return Err(format!(
+                    "const fn 里的 `{name}` 需要 2 或 3 个参数：`{name}(a, b)` 或 `{name}(a, b, msg)`"
+                ));
+            }
+            let lt = match self.infer_len_expr_ty(&args[0]) {
+                Ok(Some(t)) => t,
+                Ok(None) => LenTy::Int {
+                    bits: 64,
+                    signed: false,
+                },
+                Err(e) => {
+                    return Err(format!(
+                        "const fn 的 `{name}` 左侧参数类型无法推断：{}",
+                        e.msg()
+                    ))
+                }
+            };
+            let rt = match self.infer_len_expr_ty(&args[1]) {
+                Ok(Some(t)) => t,
+                Ok(None) => LenTy::Int {
+                    bits: 64,
+                    signed: false,
+                },
+                Err(e) => {
+                    return Err(format!(
+                        "const fn 的 `{name}` 右侧参数类型无法推断：{}",
+                        e.msg()
+                    ))
+                }
+            };
+            let l = self.eval_len_value(&args[0], lt, visiting)?;
+            let r = self.eval_len_value(&args[1], rt, visiting)?;
+            let eq = l == r;
+            let ok = if name == "assert_eq" { eq } else { !eq };
+            if ok {
+                return Ok(());
+            }
+            let detail = if args.len() == 3 {
+                match &args[2] {
+                    E::Str(s, _) => format!("；消息：{s}"),
+                    _ => "；消息不是字符串字面量（v1 仅支持字面量消息）".to_string(),
+                }
+            } else {
+                String::new()
+            };
+            let rel = if name == "assert_eq" {
+                "两侧不相等"
+            } else {
+                "两侧相等"
+            };
+            return Err(format!(
+                "编译期断言失败：`{name}` {rel}（left = {l:?}, right = {r:?}）{detail}"
+            ));
+        }
         if name != "assert" {
             return Err(format!(
-                "const fn 里暂只支持 `assert(cond)` 表达式语句（不支持 `{name}(...)`）"
+                "const fn 里暂只支持 `assert(cond)`、`assert_eq(a, b)`、`assert_ne(a, b)` 表达式语句（不支持 `{name}(...)`）"
             ));
         }
         if args.is_empty() || args.len() > 2 {
@@ -4686,14 +4748,50 @@ impl Resolver<'_> {
         let e = subst_len_locals(e, &env.values);
         let e = self.agg_reduce_expr(&e, 0)?;
         let E::Call { callee, args, .. } = &e else {
-            return Err("const fn 里暂只支持 `assert(cond)` 表达式语句".to_string());
+            return Err(
+                "const fn 里暂只支持 `assert(cond)`、`assert_eq(a, b)`、`assert_ne(a, b)` 表达式语句"
+                    .to_string(),
+            );
         };
         let E::Path(name, _) = callee.as_ref() else {
-            return Err("const fn 里暂只支持 `assert(cond)` 表达式语句".to_string());
+            return Err(
+                "const fn 里暂只支持 `assert(cond)`、`assert_eq(a, b)`、`assert_ne(a, b)` 表达式语句"
+                    .to_string(),
+            );
         };
+        if name == "assert_eq" || name == "assert_ne" {
+            if args.len() < 2 || args.len() > 3 {
+                return Err(format!(
+                    "const fn 里的 `{name}` 需要 2 或 3 个参数：`{name}(a, b)` 或 `{name}(a, b, msg)`"
+                ));
+            }
+            let l = self.eval_agg_scalar(&args[0], 0)?;
+            let r = self.eval_agg_scalar(&args[1], 0)?;
+            let eq = l == r;
+            let ok = if name == "assert_eq" { eq } else { !eq };
+            if ok {
+                return Ok(());
+            }
+            let detail = if args.len() == 3 {
+                match &args[2] {
+                    E::Str(s, _) => format!("；消息：{s}"),
+                    _ => "；消息不是字符串字面量（v1 仅支持字面量消息）".to_string(),
+                }
+            } else {
+                String::new()
+            };
+            let rel = if name == "assert_eq" {
+                "两侧不相等"
+            } else {
+                "两侧相等"
+            };
+            return Err(format!(
+                "编译期断言失败：`{name}` {rel}（left = {l:?}, right = {r:?}）{detail}"
+            ));
+        }
         if name != "assert" {
             return Err(format!(
-                "const fn 里暂只支持 `assert(cond)` 表达式语句（不支持 `{name}(...)`）"
+                "const fn 里暂只支持 `assert(cond)`、`assert_eq(a, b)`、`assert_ne(a, b)` 表达式语句（不支持 `{name}(...)`）"
             ));
         }
         if args.is_empty() || args.len() > 2 {

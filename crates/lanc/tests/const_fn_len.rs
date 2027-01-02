@@ -3,9 +3,9 @@
 //! 覆盖：结构体字段长度、顶层 const 长度、数组/重复次数、组合表达式、简单 `if`/`else`、
 //! `while`/`loop`/`for 整数范围`、局部赋值/复合赋值、`break`/`continue`、标量 `match`
 //! （字面量/`_` + 守卫，含 bool/char/i64 负字面量模式）；聚合返回 const fn 另支持元组解构与
-//! `for` 数组遍历（数组字面量/重复/顶层 const 数组）；`assert(cond[, msg])` 语句（条件须为
-//! bool 常量）与枚举 `match`（变体/载荷绑定/守卫）亦支持；非 const/`assert_eq`/`assert_ne`/
-//! 泛型枚举模式/循环预算/arity/未使用参数错误/递归边界显式诊断。
+//! `for` 数组遍历（数组字面量/重复/顶层 const 数组）；`assert(cond[, msg])`、`assert_eq(a, b[, msg])`/
+//! `assert_ne(a, b[, msg])` 语句与枚举 `match`（变体/载荷绑定/守卫）亦支持；非 const/泛型枚举模式/
+//! 循环预算/arity/未使用参数错误/递归边界显式诊断。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -335,6 +335,17 @@ const fn mk_enum_guard(x: usize) Pair {
 }
 const PEG1: Pair = mk_enum_guard(5usize)
 const PEG2: Pair = mk_enum_guard(2usize)
+const fn check_eq(x: usize) usize {
+    assert_eq(x, 5usize)
+    assert_ne(x, 0usize)
+    return x + 1usize
+}
+const fn mk_assert_eq(x: usize) Pair {
+    assert_eq(x, 5usize, "需要 5")
+    assert_ne(x, 1usize)
+    return Pair(x, x + 1usize)
+}
+const PAE: Pair = mk_assert_eq(5usize)
 struct Buf { data: [u8; add(2usize, 3usize)] }
 struct BufMax { data: [u8; maxv(3usize, 7usize)] }
 struct BufLoop { data: [u8; sum_to(4usize)] }
@@ -489,6 +500,12 @@ fn main() i64 {
     if peg2[0] != 0u8 { return 74i64 }
     let peg3: [u8; PEG2.b] = [0u8; 2]
     if peg3[1] != 0u8 { return 75i64 }
+    let ceq: [u8; check_eq(5usize)] = [0u8; 6]
+    if ceq[5] != 0u8 { return 76i64 }
+    let pae0: [u8; PAE.a] = [0u8; 5]
+    if pae0[4] != 0u8 { return 77i64 }
+    let pae1: [u8; PAE.b] = [0u8; 6]
+    if pae1[5] != 0u8 { return 78i64 }
     return 0i64
 }
 "#;
@@ -523,7 +540,7 @@ fn const_fn_len_boundaries_are_diagnosed() {
         ),
         (
             "nonlinear_aggregate",
-            "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkassert() Pair { assert_eq(1usize, 1usize)\n return Pair(1usize, 2usize) }\nconst PAX: Pair = mkassert()\nfn main() i64 { let a: [u8; PAX.a] = [0u8; 1]\n return 0i64 }\n",
+            "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mknl(x: usize) Pair { x + 1usize\n return Pair(x, x) }\nconst PNL: Pair = mknl(1usize)\nfn main() i64 { let a: [u8; PNL.a] = [0u8; 1]\n return 0i64 }\n",
             "E-TYPE-MISMATCH",
             "暂只支持",
         ),
@@ -562,6 +579,24 @@ fn const_fn_len_boundaries_are_diagnosed() {
             "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkbad() Pair { let mut a = [1usize; 2usize]\n a[2] = 3usize\n return Pair(a[0], a[1]) }\nconst PBAD: Pair = mkbad()\nfn main() i64 { let a: [u8; PBAD.a] = [0u8; 1]\n return 0i64 }\n",
             "E-TYPE-MISMATCH",
             "越界",
+        ),
+        (
+            "assert_eq_false_scalar",
+            "const fn bad(x: usize) usize { assert_eq(x, 5usize)\n return x }\nfn main() i64 { let a: [u8; bad(4usize)] = [0u8; 1]\n return 0i64 }\n",
+            "E-UNSUPPORTED",
+            "断言失败",
+        ),
+        (
+            "assert_ne_false_scalar",
+            "const fn bad(x: usize) usize { assert_ne(x, 5usize)\n return x }\nfn main() i64 { let a: [u8; bad(5usize)] = [0u8; 1]\n return 0i64 }\n",
+            "E-UNSUPPORTED",
+            "断言失败",
+        ),
+        (
+            "assert_eq_false_aggregate",
+            "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkbad() Pair { assert_eq(1usize, 2usize)\n return Pair(1usize, 2usize) }\nconst PB: Pair = mkbad()\nfn main() i64 { let a: [u8; PB.a] = [0u8; 1]\n return 0i64 }\n",
+            "E-TYPE-MISMATCH",
+            "断言失败",
         ),
     ];
     for (tag, body, code, needle) in cases {
