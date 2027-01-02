@@ -135,6 +135,12 @@ fn builtin_types_ok<T>(x: T, v: Vec<String>, o: Option<T>, b: Box<T>) T {
     let _a: [u8; 3] = [0u8; 3]
     let _s: &str = "x"
     let _f: fn(T) i64 = id_i64
+    let _n: usize = size_of::<T>()
+    let g = |a: T| -> i64 {
+        let _ = a
+        return 1i64
+    }
+    let _ = g
     return x
 }
 trait UnusedBuiltinTr<U> {
@@ -346,6 +352,51 @@ impl<T> P<T> {
     fn m(&self) Nope
 }"#,
             "E-TYPE-UNKNOWN",
+        ),
+        (
+            "unknown_body_let.man",
+            r#"fn f<T>(x: T) T {
+    let y: Nope = 0i64
+    let _ = y
+    return x
+}"#,
+            "E-TYPE-UNKNOWN",
+        ),
+        (
+            "unknown_body_cast.man",
+            r#"fn f<T>(x: T) T {
+    let y = x as Nope
+    let _ = y
+    return x
+}"#,
+            "E-TYPE-UNKNOWN",
+        ),
+        (
+            "unknown_body_closure.man",
+            r#"fn f<T>(x: T) T {
+    let g = |a: Nope| -> i64 {
+        let _ = a
+        return 1i64
+    }
+    let _ = g
+    return x
+}"#,
+            "E-TYPE-UNKNOWN",
+        ),
+        (
+            "unknown_body_layout.man",
+            r#"fn f<T>(x: T) T {
+    let _n: usize = size_of::<Nope>()
+    return x
+}"#,
+            "E-TYPE-UNKNOWN",
+        ),
+        (
+            "dup_trait_method_params.man",
+            r#"trait Tr {
+    fn m<T>(&self, x: T, x: T) T
+}"#,
+            "E-RESOLVE-DUPLICATE",
         ),
     ];
     for (name, decl, code) in cases {

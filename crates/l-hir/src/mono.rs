@@ -11861,6 +11861,15 @@ impl<'a> Mono<'a> {
                                 &mut diags,
                             );
                         }
+                        collect_unknown_body_types(
+                            &f.body,
+                            &f.name,
+                            &scope,
+                            &known_named,
+                            &known_generic,
+                            &known_traits,
+                            &mut diags,
+                        );
                     }
                 }
                 Item::Struct(s) => {
@@ -11972,6 +11981,17 @@ impl<'a> Mono<'a> {
                                     &mut diags,
                                 );
                             }
+                            if !m.is_decl {
+                                collect_unknown_body_types(
+                                    &m.body,
+                                    &m.name,
+                                    &scope,
+                                    &known_named,
+                                    &known_generic,
+                                    &known_traits,
+                                    &mut diags,
+                                );
+                            }
                         }
                     }
                     if !impl_uninstantiated {
@@ -12030,6 +12050,17 @@ impl<'a> Mono<'a> {
                                     &mut diags,
                                 );
                             }
+                            if !m.is_decl {
+                                collect_unknown_body_types(
+                                    &m.body,
+                                    &m.name,
+                                    &scope,
+                                    &known_named,
+                                    &known_generic,
+                                    &known_traits,
+                                    &mut diags,
+                                );
+                            }
                         }
                     }
                 }
@@ -12051,6 +12082,7 @@ impl<'a> Mono<'a> {
                             if method_inst {
                                 continue;
                             }
+                            collect_dup_params(&m.name, &m.params, &mut diags);
                             let mut scope = type_param_scope(&t.type_params);
                             scope.extend(type_param_scope(&m.type_params));
                             for p in &m.params {
@@ -12727,6 +12759,754 @@ fn collect_uninstantiated_body(
             format!("`{kw}` 不在循环里（泛型 `{owner}` 的未实例化模板）"),
             "把 `break`/`continue` 放进 `while`/`for`/`loop` 循环体；未实例化泛型体只做与具体实参无关的轻量检查",
         ));
+    }
+}
+
+/// 2027-01-02 GL-04b：未实例化泛型体内部类型位置的未知类型名轻量检查
+/// （`let` 注解、`as`、闭包签名、布局内建、显式泛型实参等）。
+fn collect_unknown_body_types(
+    block: &Block,
+    owner: &str,
+    type_scope: &HashSet<String>,
+    known_named: &HashSet<String>,
+    known_generic: &HashSet<String>,
+    known_traits: &HashSet<String>,
+    diags: &mut Vec<(Span, &'static str, String, &'static str)>,
+) {
+    for stmt in &block.stmts {
+        match stmt {
+            Stmt::Let { ty, init, span, .. } => {
+                if let Some(t) = ty {
+                    push_unknown_type_diag(
+                        t,
+                        *span,
+                        owner,
+                        type_scope,
+                        known_named,
+                        known_generic,
+                        known_traits,
+                        diags,
+                    );
+                }
+                if let Some(e) = init {
+                    collect_unknown_expr_types(
+                        e,
+                        owner,
+                        type_scope,
+                        known_named,
+                        known_generic,
+                        known_traits,
+                        diags,
+                    );
+                }
+            }
+            Stmt::Expr(e) | Stmt::Semi(e) => collect_unknown_expr_types(
+                e,
+                owner,
+                type_scope,
+                known_named,
+                known_generic,
+                known_traits,
+                diags,
+            ),
+            Stmt::Assign { place, value, .. } | Stmt::AssignOp { place, value, .. } => {
+                collect_unknown_expr_types(
+                    place,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+                collect_unknown_expr_types(
+                    value,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+            }
+            Stmt::While { cond, body, .. } => {
+                collect_unknown_expr_types(
+                    cond,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+                collect_unknown_body_types(
+                    body,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+            }
+            Stmt::For {
+                start, end, body, ..
+            } => {
+                for e in [start, end] {
+                    collect_unknown_expr_types(
+                        e,
+                        owner,
+                        type_scope,
+                        known_named,
+                        known_generic,
+                        known_traits,
+                        diags,
+                    );
+                }
+                collect_unknown_body_types(
+                    body,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+            }
+            Stmt::ForEach { iter, body, .. } => {
+                collect_unknown_expr_types(
+                    iter,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+                collect_unknown_body_types(
+                    body,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+            }
+            Stmt::Unsafe { body, .. } | Stmt::Unchecked { body, .. } => {
+                collect_unknown_body_types(
+                    body,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+            }
+            Stmt::If {
+                cond,
+                then,
+                otherwise,
+                ..
+            } => {
+                collect_unknown_expr_types(
+                    cond,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+                collect_unknown_body_types(
+                    then,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+                if let Some(o) = otherwise {
+                    collect_unknown_else_stmt(
+                        o,
+                        owner,
+                        type_scope,
+                        known_named,
+                        known_generic,
+                        known_traits,
+                        diags,
+                    );
+                }
+            }
+            Stmt::IfLet {
+                scrutinee,
+                guard,
+                then,
+                otherwise,
+                ..
+            } => {
+                collect_unknown_expr_types(
+                    scrutinee,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+                if let Some(g) = guard {
+                    collect_unknown_expr_types(
+                        g,
+                        owner,
+                        type_scope,
+                        known_named,
+                        known_generic,
+                        known_traits,
+                        diags,
+                    );
+                }
+                collect_unknown_body_types(
+                    then,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+                if let Some(o) = otherwise {
+                    collect_unknown_else_stmt(
+                        o,
+                        owner,
+                        type_scope,
+                        known_named,
+                        known_generic,
+                        known_traits,
+                        diags,
+                    );
+                }
+            }
+            Stmt::LetElse {
+                init,
+                guard,
+                else_block,
+                ..
+            } => {
+                collect_unknown_expr_types(
+                    init,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+                if let Some(g) = guard {
+                    collect_unknown_expr_types(
+                        g,
+                        owner,
+                        type_scope,
+                        known_named,
+                        known_generic,
+                        known_traits,
+                        diags,
+                    );
+                }
+                collect_unknown_body_types(
+                    else_block,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+            }
+            Stmt::Loop { body, .. } => collect_unknown_body_types(
+                body,
+                owner,
+                type_scope,
+                known_named,
+                known_generic,
+                known_traits,
+                diags,
+            ),
+            Stmt::Return { value, .. } => {
+                if let Some(e) = value {
+                    collect_unknown_expr_types(
+                        e,
+                        owner,
+                        type_scope,
+                        known_named,
+                        known_generic,
+                        known_traits,
+                        diags,
+                    );
+                }
+            }
+            Stmt::Break(_) | Stmt::Continue(_) | Stmt::Error => {}
+        }
+    }
+    if let Some(tail) = &block.tail {
+        collect_unknown_expr_types(
+            tail,
+            owner,
+            type_scope,
+            known_named,
+            known_generic,
+            known_traits,
+            diags,
+        );
+    }
+}
+
+fn collect_unknown_else_stmt(
+    stmt: &Stmt,
+    owner: &str,
+    type_scope: &HashSet<String>,
+    known_named: &HashSet<String>,
+    known_generic: &HashSet<String>,
+    known_traits: &HashSet<String>,
+    diags: &mut Vec<(Span, &'static str, String, &'static str)>,
+) {
+    match stmt {
+        Stmt::If {
+            cond,
+            then,
+            otherwise,
+            ..
+        } => {
+            collect_unknown_expr_types(
+                cond,
+                owner,
+                type_scope,
+                known_named,
+                known_generic,
+                known_traits,
+                diags,
+            );
+            collect_unknown_body_types(
+                then,
+                owner,
+                type_scope,
+                known_named,
+                known_generic,
+                known_traits,
+                diags,
+            );
+            if let Some(o) = otherwise {
+                collect_unknown_else_stmt(
+                    o,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+            }
+        }
+        Stmt::IfLet {
+            scrutinee,
+            guard,
+            then,
+            otherwise,
+            ..
+        } => {
+            collect_unknown_expr_types(
+                scrutinee,
+                owner,
+                type_scope,
+                known_named,
+                known_generic,
+                known_traits,
+                diags,
+            );
+            if let Some(g) = guard {
+                collect_unknown_expr_types(
+                    g,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+            }
+            collect_unknown_body_types(
+                then,
+                owner,
+                type_scope,
+                known_named,
+                known_generic,
+                known_traits,
+                diags,
+            );
+            if let Some(o) = otherwise {
+                collect_unknown_else_stmt(
+                    o,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+            }
+        }
+        Stmt::LetElse {
+            init,
+            guard,
+            else_block,
+            ..
+        } => {
+            collect_unknown_expr_types(
+                init,
+                owner,
+                type_scope,
+                known_named,
+                known_generic,
+                known_traits,
+                diags,
+            );
+            if let Some(g) = guard {
+                collect_unknown_expr_types(
+                    g,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+            }
+            collect_unknown_body_types(
+                else_block,
+                owner,
+                type_scope,
+                known_named,
+                known_generic,
+                known_traits,
+                diags,
+            );
+        }
+        _ => {}
+    }
+}
+
+fn collect_unknown_expr_types(
+    e: &Expr,
+    owner: &str,
+    type_scope: &HashSet<String>,
+    known_named: &HashSet<String>,
+    known_generic: &HashSet<String>,
+    known_traits: &HashSet<String>,
+    diags: &mut Vec<(Span, &'static str, String, &'static str)>,
+) {
+    let span = e.span();
+    match e {
+        Expr::Int { .. }
+        | Expr::Float { .. }
+        | Expr::Char(..)
+        | Expr::Str(..)
+        | Expr::Bool(..)
+        | Expr::Path(..)
+        | Expr::Variant { .. }
+        | Expr::Error(..) => {}
+        Expr::GenericPath {
+            type_args,
+            method_type_args,
+            ..
+        } => {
+            for t in type_args.iter().chain(method_type_args.iter()) {
+                push_unknown_type_diag(
+                    t,
+                    span,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+            }
+        }
+        Expr::Layout { ty, .. } => push_unknown_type_diag(
+            ty,
+            span,
+            owner,
+            type_scope,
+            known_named,
+            known_generic,
+            known_traits,
+            diags,
+        ),
+        Expr::Unary { expr, .. } | Expr::Field { base: expr, .. } | Expr::Try { expr, .. } => {
+            collect_unknown_expr_types(
+                expr,
+                owner,
+                type_scope,
+                known_named,
+                known_generic,
+                known_traits,
+                diags,
+            )
+        }
+        Expr::Binary { lhs, rhs, .. } => {
+            for x in [lhs, rhs] {
+                collect_unknown_expr_types(
+                    x,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+            }
+        }
+        Expr::Cast { expr, ty, .. } => {
+            collect_unknown_expr_types(
+                expr,
+                owner,
+                type_scope,
+                known_named,
+                known_generic,
+                known_traits,
+                diags,
+            );
+            push_unknown_type_diag(
+                ty,
+                span,
+                owner,
+                type_scope,
+                known_named,
+                known_generic,
+                known_traits,
+                diags,
+            );
+        }
+        Expr::Call { callee, args, .. } => {
+            collect_unknown_expr_types(
+                callee,
+                owner,
+                type_scope,
+                known_named,
+                known_generic,
+                known_traits,
+                diags,
+            );
+            for a in args {
+                collect_unknown_expr_types(
+                    a,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+            }
+        }
+        Expr::MethodCall {
+            recv,
+            type_args,
+            args,
+            ..
+        } => {
+            collect_unknown_expr_types(
+                recv,
+                owner,
+                type_scope,
+                known_named,
+                known_generic,
+                known_traits,
+                diags,
+            );
+            for t in type_args {
+                push_unknown_type_diag(
+                    t,
+                    span,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+            }
+            for a in args {
+                collect_unknown_expr_types(
+                    a,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+            }
+        }
+        Expr::Index { base, index, .. } => {
+            for x in [base, index] {
+                collect_unknown_expr_types(
+                    x,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+            }
+        }
+        Expr::Slice {
+            base, start, end, ..
+        } => {
+            collect_unknown_expr_types(
+                base,
+                owner,
+                type_scope,
+                known_named,
+                known_generic,
+                known_traits,
+                diags,
+            );
+            for x in [start, end].into_iter().flatten() {
+                collect_unknown_expr_types(
+                    x,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+            }
+        }
+        Expr::Paren(inner) => collect_unknown_expr_types(
+            inner,
+            owner,
+            type_scope,
+            known_named,
+            known_generic,
+            known_traits,
+            diags,
+        ),
+        Expr::FormatStr { parts, .. } => {
+            for part in parts {
+                if let ast::FormatPart::Interp { expr, .. } = part {
+                    collect_unknown_expr_types(
+                        expr,
+                        owner,
+                        type_scope,
+                        known_named,
+                        known_generic,
+                        known_traits,
+                        diags,
+                    );
+                }
+            }
+        }
+        Expr::Repeat { value, count, .. } => {
+            for x in [value, count] {
+                collect_unknown_expr_types(
+                    x,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+            }
+        }
+        Expr::ArrayLit { elems, .. } | Expr::Tuple { elems, .. } => {
+            for x in elems {
+                collect_unknown_expr_types(
+                    x,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+            }
+        }
+        Expr::Match {
+            scrutinee, arms, ..
+        } => {
+            collect_unknown_expr_types(
+                scrutinee,
+                owner,
+                type_scope,
+                known_named,
+                known_generic,
+                known_traits,
+                diags,
+            );
+            for arm in arms {
+                if let Some(g) = &arm.guard {
+                    collect_unknown_expr_types(
+                        g,
+                        owner,
+                        type_scope,
+                        known_named,
+                        known_generic,
+                        known_traits,
+                        diags,
+                    );
+                }
+                collect_unknown_expr_types(
+                    &arm.body,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+            }
+        }
+        Expr::Closure {
+            params, ret, body, ..
+        } => {
+            for (_, t) in params {
+                push_unknown_type_diag(
+                    t,
+                    span,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+            }
+            push_unknown_type_diag(
+                ret,
+                span,
+                owner,
+                type_scope,
+                known_named,
+                known_generic,
+                known_traits,
+                diags,
+            );
+            collect_unknown_body_types(
+                body,
+                owner,
+                type_scope,
+                known_named,
+                known_generic,
+                known_traits,
+                diags,
+            );
+        }
+        Expr::Asm(_) => {}
     }
 }
 
