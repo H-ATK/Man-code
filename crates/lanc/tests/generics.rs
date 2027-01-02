@@ -173,8 +173,8 @@ fn generic_function_budget_reports_e_mono_budget() {
     assert!(err.contains("E-MONO-BUDGET"), "应报 E-MONO-BUDGET：{err}");
 }
 
-/// 负例：类型实参个数不符 → `E-TYPE-MISMATCH`；缺 turbofish 调用泛型函数 → 失败（不静默）；
-/// 约束（`T: Copy`）→ S5 前明确 `E-UNSUPPORTED`（不静默忽略）；泛型函数带 `#[no_mangle]` → 拒绝。
+/// 负例：类型实参个数不符 → `E-TYPE-MISMATCH`；无法从实参推断且无默认的泛型函数调用 → 失败并提示 turbofish；
+/// 约束（`T: Copy`）不满足 → `E-TRAIT-BOUND`；泛型函数带 `#[no_mangle]` → 拒绝。
 #[test]
 fn generic_function_negative_diagnostics() {
     prepare("neg");
@@ -196,16 +196,21 @@ fn generic_function_negative_diagnostics() {
     );
     assert!(err.contains("需要 1 个泛型实参"), "诊断应说明 arity：{err}");
 
-    // 2) 缺 turbofish：不得静默通过
+    // 2) 无法推断（无实参、无默认）：不得猜类型，提示显式 turbofish
     let text = prog(
-        &[r#"fn id<T>(x: T) T {
-    return x
+        &[r#"fn make<T>() T {
+    loop { }
 }"#],
-        r#"    return id(1i64)"#,
+        r#"    let a: i64 = make()
+    return a"#,
     );
-    let src = source("neg", "generics_noturbo.man", &text);
+    let src = source("neg", "generics_notinfer.man", &text);
     let (c, _, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
-    assert_eq!(c, Some(1), "缺 turbofish 不应通过：{err}");
+    assert_eq!(c, Some(1), "无法推断的调用不应通过：{err}");
+    assert!(
+        err.contains("无法推断") && err.contains("显式"),
+        "应说明无法推断并提示显式 turbofish：{err}"
+    );
 
     // 3) 约束：S5 已实现 `T: Copy/Send/Sync` 内建谓词；不满足 → E-TRAIT-BOUND
     let text = prog(
@@ -728,13 +733,12 @@ fn type_param_defaults_diagnostics() {
             "E-TYPE-MISMATCH",
             "类型参数 `T` 的默认值引用了后面的类型参数 `U`",
         ),
-        // 2027-01-01：函数类型参数默认值已支持（`f(..)` 裸调用按默认值实例化；见
-        // `fn_type_param_defaults_and_bare_calls_run`）；缺省且无默认值的裸调用改报缺泛型实参。
+        // 2027-01-02：裸调用先从实参推断类型；无后缀整数字面量不猜测，缺省且无默认值仍报无法推断。
         (
             "td_fn_bare_missing",
-            "fn f<T = i64, U>(x: T, y: U) T {\n    return x\n}\nfn main() i64 {\n    return f(1i64, 2i64)\n}\n",
+            "fn f<T = i64, U>(x: T, y: U) T {\n    return x\n}\nfn main() i64 {\n    return f(1, 2)\n}\n",
             "E-TYPE-MISMATCH",
-            "泛型函数 `f` 的裸调用缺少泛型实参",
+            "无法推断泛型函数 `f` 的泛型实参",
         ),
         (
             "td_fn_fwd",
@@ -1331,4 +1335,119 @@ struct Holder<T: Show> {
             );
         }
     }
+}
+
+/// GL-04b：裸泛型函数调用可从实参轻量类型推断类型实参（后缀字面量、已注解局部、
+/// 显式泛型 struct 构造、非泛型函数返回、引用/转换/元组）；const 参数仍走默认值。
+#[test]
+fn implicit_generic_fn_type_inference_runs() {
+    prepare("infer_pos");
+    let home = target_home("infer_pos");
+    let text = prog(
+        &[r#"struct Leaf {
+    v: i64,
+}
+struct Pair<T, U> {
+    a: T,
+    b: U,
+}
+fn id<T>(x: T) T {
+    return x
+}
+fn first<T, U>(a: T, b: U) T {
+    return a
+}
+fn wrap<T>(x: T) Option<T> {
+    return Option::Some(x)
+}
+fn dup<T: Copy>(x: T) T {
+    return x
+}
+fn make_i64() i64 {
+    return 5i64
+}"#],
+        r#"    let a: i64 = id(7i64)
+    if a != 7i64 { return 1i64 }
+    let b: u8 = id(2u8)
+    if b != 2u8 { return 2i64 }
+    let leaf: Leaf = id(Leaf(3i64))
+    if leaf.v != 3i64 { return 3i64 }
+    let c: i64 = first(4i64, 5u8)
+    if c != 4i64 { return 4i64 }
+    let o: Option<i64> = wrap(a)
+    let _ = o
+    let d: i64 = dup(6i64)
+    if d != 6i64 { return 5i64 }
+    let e: i64 = id(make_i64())
+    if e != 5i64 { return 6i64 }
+    let x: i64 = 8i64
+    let f: i64 = id(x)
+    if f != 8i64 { return 7i64 }
+    let pair: Pair<i64, u8> = id(Pair::<i64, u8>(9i64, 10u8))
+    if pair.a != 9i64 { return 8i64 }
+    if pair.b != 10u8 { return 9i64 }
+    let g = make_i64()
+    let h: i64 = id(g)
+    if h != 5i64 { return 10i64 }
+    return 0i64"#,
+    );
+    let src = source("infer_pos", "implicit_generic_call.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(c, Some(0), "隐式泛型实参推断正例应 exit 0：{out}{err}");
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    for inst in [
+        "id$i64",
+        "id$u8",
+        "id$Leaf",
+        "first$i64$u8",
+        "wrap$i64",
+        "dup$i64",
+    ] {
+        assert!(mir.contains(inst), "MIR 应含推断实例 {inst}：\n{mir}");
+    }
+}
+
+/// GL-04b：推断出类型实参后仍必须通过既有类型检查；同一类型形参的两个实参不一致要拒绝。
+#[test]
+fn implicit_generic_fn_inference_rejects_mismatch() {
+    prepare("infer_neg");
+    let home = target_home("infer_neg");
+    let text = prog(
+        &[r#"fn same<T>(a: T, b: T) T {
+    return a
+}"#],
+        r#"    return same(1i64, 2u8)"#,
+    );
+    let src = source("infer_neg", "implicit_mismatch.man", &text);
+    let (c, _, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "推断后类型不一致应被拒：{err}");
+    assert!(
+        err.contains("E-TYPE-MISMATCH"),
+        "应为 E-TYPE-MISMATCH：{err}"
+    );
+}
+
+/// GL-04b：同名遮蔽后的新绑定若类型不可轻量推断，不能沿用被遮蔽变量的旧类型去猜类型实参。
+#[test]
+fn implicit_generic_inference_shadowed_unknown_local_fails_closed() {
+    prepare("infer_shadow");
+    let home = target_home("infer_shadow");
+    let text = prog(
+        &[r#"fn id<T>(x: T) T {
+    return x
+}"#],
+        r#"    let x: u8 = 1u8
+    let x = 1i64 + 2i64
+    let y: i64 = id(x)
+    return y"#,
+    );
+    let src = source("infer_shadow", "implicit_shadow.man", &text);
+    let (c, _, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "未知类型的遮蔽新绑定不应被猜测推断：{err}");
+    assert!(
+        err.contains("E-TYPE-MISMATCH") && err.contains("无法推断"),
+        "应 fail-closed 报无法推断：{err}"
+    );
 }

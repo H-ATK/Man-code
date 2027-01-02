@@ -1189,6 +1189,8 @@ struct InstType {
 
 struct Mono<'a> {
     generics: HashMap<String, &'a FnDecl>,
+    /// 非泛型顶层函数（隐式泛型实参推断其返回类型用）。
+    plain_fns: HashMap<String, &'a FnDecl>,
     /// 2027-01-02 GL-11a：非泛型 `const fn`（const 泛型实参里的简单调用求值用）。
     const_fns: HashMap<String, &'a FnDecl>,
     /// 2027-01-02 GL-11a：非泛型 inherent impl 的 `const fn` 方法（`const` 方法调用求值用）。
@@ -1230,6 +1232,8 @@ struct Mono<'a> {
     max_per_generic: u32,
     budget_reported: bool,
     ctx_span: Span,
+    /// 重写函数体期间的轻量局部类型环境（隐式泛型实参推断用；仅含参数与可确定类型的局部）。
+    infer_locals: HashMap<String, Type>,
     max_bytes: usize,
     total_bytes: usize,
     /// 当前实例化上下文的 const 参数值（`N` → 4、`B` → true；2027-01-01 起含 bool）。
@@ -1384,8 +1388,17 @@ impl<'a> Mono<'a> {
                 _ => {}
             }
         }
+        let mut plain_fns = HashMap::new();
+        for item in &program.items {
+            if let Item::Fn(f) = item {
+                if f.type_params.is_empty() {
+                    plain_fns.insert(f.name.clone(), f);
+                }
+            }
+        }
         Mono {
             generics,
+            plain_fns,
             const_fns,
             const_methods,
             const_method_impls,
@@ -1415,6 +1428,7 @@ impl<'a> Mono<'a> {
             max_per_generic,
             budget_reported: false,
             ctx_span: Span::empty(0),
+            infer_locals: HashMap::new(),
             max_bytes,
             total_bytes: 0,
             cur_consts: HashMap::new(),
@@ -7677,6 +7691,22 @@ impl<'a> Mono<'a> {
     // ------------------------------------------------------------ rewrite（类型替换 + GenericPath 改写）
     fn rewrite_fn(&mut self, f: &FnDecl, map: &HashMap<String, Type>, rename: &str) -> FnDecl {
         self.ctx_span = f.span;
+        let params: Vec<ast::Param> = f
+            .params
+            .iter()
+            .map(|p| ast::Param {
+                name: p.name.clone(),
+                ty: self.ty(&p.ty, map),
+                span: p.span,
+            })
+            .collect();
+        let ret = f.ret.as_ref().map(|t| self.ty(t, map));
+        let saved_locals = std::mem::take(&mut self.infer_locals);
+        for p in &params {
+            self.infer_locals.insert(p.name.clone(), p.ty.clone());
+        }
+        let body = self.rewrite_block(&f.body, map);
+        self.infer_locals = saved_locals;
         FnDecl {
             attrs: f.attrs.clone(),
             type_params: Vec::new(),
@@ -7685,27 +7715,51 @@ impl<'a> Mono<'a> {
             abi: f.abi.clone(),
             name: rename.to_string(),
             receiver: f.receiver,
-            params: f
-                .params
-                .iter()
-                .map(|p| ast::Param {
-                    name: p.name.clone(),
-                    ty: self.ty(&p.ty, map),
-                    span: p.span,
-                })
-                .collect(),
-            ret: f.ret.as_ref().map(|t| self.ty(t, map)),
-            body: self.rewrite_block(&f.body, map),
+            params,
+            ret,
+            body,
             is_decl: f.is_decl,
             span: f.span,
         }
     }
 
     fn rewrite_block(&mut self, b: &Block, map: &HashMap<String, Type>) -> Block {
+        let saved_locals = self.infer_locals.clone();
+        let mut stmts = Vec::with_capacity(b.stmts.len());
+        for s in &b.stmts {
+            let ns = self.rewrite_stmt(s, map);
+            self.record_local_type(&ns);
+            stmts.push(ns);
+        }
+        let tail = b.tail.as_ref().map(|e| self.rewrite_expr(e, map));
+        self.infer_locals = saved_locals;
         Block {
-            stmts: b.stmts.iter().map(|s| self.rewrite_stmt(s, map)).collect(),
-            tail: b.tail.as_ref().map(|e| self.rewrite_expr(e, map)),
+            stmts,
+            tail,
             span: b.span,
+        }
+    }
+
+    /// 记录局部 `let` 的类型：显式注解优先；否则用轻量表达式推断（无法确定则不记录，fail-closed）。
+    fn record_local_type(&mut self, st: &Stmt) {
+        let Stmt::Let {
+            pat: Pat::Ident { name, .. },
+            ty,
+            init,
+            ..
+        } = st
+        else {
+            return;
+        };
+        let inferred = ty.clone().or_else(|| {
+            init.as_ref()
+                .and_then(|e| self.infer_expr_type(e, &HashMap::new()))
+        });
+        if let Some(t) = inferred {
+            self.infer_locals.insert(name.clone(), t);
+        } else {
+            // 同名遮蔽但新绑定类型未知：清掉旧类型，避免用被遮蔽绑定的类型做推断。
+            self.infer_locals.remove(name);
         }
     }
 
@@ -7912,35 +7966,188 @@ impl<'a> Mono<'a> {
         }
     }
 
-    /// 2027-01-01 GL-11a：裸泛型函数调用 `f(...)`——所有泛型参数都有默认值时按默认值实例化（等价
-    /// `f::<T, ...>(...)`）；有参数缺默认值时明确报缺泛型实参（不再落到「找不到函数」）。
-    fn bare_generic_fn_call(&mut self, name: &str, span: Span) -> Option<String> {
+    /// 轻量表达式类型推断（仅用于隐式泛型实参推断）：字面量后缀、已注解/已推断局部、
+    /// 强制转换、引用/解引用、非泛型 struct/enum 构造、元组与布局内建。
+    /// 无法确定就返回 None（fail-closed，不退化为猜测）。
+    fn infer_expr_type(&self, e: &Expr, map: &HashMap<String, Type>) -> Option<Type> {
+        match e {
+            Expr::Paren(inner) => self.infer_expr_type(inner, map),
+            Expr::Int { suffix, .. } => {
+                let s = suffix.as_deref()?;
+                Some(Type::Scalar(ast::ScalarTy::from_keyword(s)?))
+            }
+            Expr::Float { suffix, .. } => {
+                let s = suffix.as_deref().unwrap_or("f64");
+                Some(Type::Scalar(ast::ScalarTy::from_keyword(s)?))
+            }
+            Expr::Bool(..) => Some(Type::Scalar(ast::ScalarTy::Bool)),
+            Expr::Char(..) => Some(Type::Scalar(ast::ScalarTy::Char)),
+            Expr::Path(n, _) => self
+                .infer_locals
+                .get(n)
+                .cloned()
+                .or_else(|| self.const_types.get(n).map(|t| subst_type(t, map))),
+            Expr::Cast { ty, .. } => Some(subst_type(ty, map)),
+            Expr::Unary {
+                op: ast::UnOp::Ref,
+                expr,
+                ..
+            } => Some(Type::Ref {
+                mutable: false,
+                inner: Box::new(self.infer_expr_type(expr, map)?),
+            }),
+            Expr::Unary {
+                op: ast::UnOp::RefMut,
+                expr,
+                ..
+            } => Some(Type::Ref {
+                mutable: true,
+                inner: Box::new(self.infer_expr_type(expr, map)?),
+            }),
+            Expr::Unary {
+                op: ast::UnOp::Deref,
+                expr,
+                ..
+            } => match self.infer_expr_type(expr, map)? {
+                Type::Ref { inner, .. } | Type::Ptr { inner, .. } => Some(*inner),
+                _ => None,
+            },
+            Expr::Call { callee, .. } => match callee.as_ref() {
+                Expr::Path(n, _) => {
+                    if let Some(st) = self.all_structs.get(n) {
+                        if st.type_params.is_empty() {
+                            return Some(Type::Named(n.clone()));
+                        }
+                    }
+                    if let Some(f) = self.plain_fns.get(n) {
+                        if f.type_params.is_empty() {
+                            return Some(match &f.ret {
+                                Some(t) => subst_type(t, map),
+                                None => Type::Tuple(Vec::new()),
+                            });
+                        }
+                    }
+                    None
+                }
+                Expr::Variant { path, .. } if path.len() >= 2 => {
+                    let en = self.all_enums.get(&path[0])?;
+                    if en.type_params.is_empty() {
+                        Some(Type::Named(path[0].clone()))
+                    } else {
+                        None
+                    }
+                }
+                Expr::GenericPath {
+                    name,
+                    type_args,
+                    rest,
+                    ..
+                } if (rest.is_empty() && self.generic_structs.contains_key(name))
+                    || (rest.len() == 1 && self.generic_enums.contains_key(name)) =>
+                {
+                    Some(Type::Generic {
+                        name: name.clone(),
+                        args: type_args.iter().map(|a| subst_type(a, map)).collect(),
+                    })
+                }
+                _ => None,
+            },
+            Expr::Variant { path, .. } if path.len() >= 2 => {
+                let en = self.all_enums.get(&path[0])?;
+                if en.type_params.is_empty() {
+                    Some(Type::Named(path[0].clone()))
+                } else {
+                    None
+                }
+            }
+            Expr::Tuple { elems, .. } => {
+                let mut tys = Vec::with_capacity(elems.len());
+                for e in elems {
+                    tys.push(self.infer_expr_type(e, map)?);
+                }
+                Some(Type::Tuple(tys))
+            }
+            Expr::Layout { .. } => Some(Type::Scalar(ast::ScalarTy::Usize)),
+            _ => None,
+        }
+    }
+
+    /// GL-04b：裸泛型函数调用 `f(...)` 的类型实参推断（v1 顶层类型形参位置）。
+    ///
+    /// 从参数表达式的轻量类型（字面量后缀、已注解局部、构造/转换等）解出对应类型形参；
+    /// const 参数仍需默认值或显式 turbofish。无法确定/非连续缺省时明确报错，不猜测。
+    fn implicit_generic_fn_call(
+        &mut self,
+        name: &str,
+        span: Span,
+        args: &[Expr],
+        map: &HashMap<String, Type>,
+    ) -> Option<String> {
         let tpl = self.generics.get(name).copied()?;
         let tparams = tpl.type_params.clone();
-        let missing: Vec<&str> = tparams
-            .iter()
-            .filter(|p| {
-                if p.is_const {
-                    p.default.is_none()
-                } else {
-                    p.default_ty.is_none()
+        let mut inferred: Vec<Option<Type>> = vec![None; tparams.len()];
+        for (i, param) in tpl.params.iter().enumerate() {
+            if i >= args.len() {
+                break;
+            }
+            let Type::Named(pname) = &param.ty else {
+                continue;
+            };
+            let Some(idx) = tparams.iter().position(|p| !p.is_const && p.name == *pname) else {
+                continue;
+            };
+            if inferred[idx].is_some() {
+                continue;
+            }
+            if let Some(ty) = self.infer_expr_type(&args[i], map) {
+                inferred[idx] = Some(subst_type(&ty, map));
+            }
+        }
+        let mut explicit: Vec<Type> = Vec::new();
+        let mut missing: Vec<String> = Vec::new();
+        let mut unresolved: Option<String> = None;
+        for (idx, p) in tparams.iter().enumerate() {
+            if let Some(t) = &inferred[idx] {
+                if let Some(prev) = unresolved.take() {
+                    self.err(
+                        codes::TYPE_MISMATCH,
+                        span,
+                        format!(
+                            "泛型函数 `{name}` 的隐式实参推断不完整：`{prev}` 无法从实参类型确定，但后续参数 `{}` 已推断",
+                            p.name
+                        ),
+                        "给对应实参标注明确类型，或写显式泛型实参（turbofish）",
+                    );
+                    return None;
                 }
-            })
-            .map(|p| p.name.as_str())
-            .collect();
+                explicit.push(t.clone());
+            } else {
+                let has_default = if p.is_const {
+                    p.default.is_some()
+                } else {
+                    p.default_ty.is_some()
+                };
+                if !has_default {
+                    missing.push(p.name.clone());
+                }
+                if unresolved.is_none() {
+                    unresolved = Some(p.name.clone());
+                }
+            }
+        }
         if !missing.is_empty() {
             self.err(
                 codes::TYPE_MISMATCH,
                 span,
                 format!(
-                    "泛型函数 `{name}` 的裸调用缺少泛型实参（`{}` 没有默认值）",
+                    "无法推断泛型函数 `{name}` 的泛型实参（`{}` 无法由实参类型确定）；请写显式 `{name}::<...>(...)`",
                     missing.join("`/`")
                 ),
-                "写显式泛型实参（`f::<T>(...)`），或给尾部连续参数补默认值后裸调用 `f(...)`",
+                "给实参标注明确类型，或写显式泛型实参（turbofish）",
             );
             return None;
         }
-        self.request_instance(name, &[], span)
+        self.request_instance(name, &explicit, span)
     }
 
     /// GL-11a（2027-01-01）：裸 `Enum::Variant`/`Type::assoc` 路径——根名是用户泛型类型且**全部**参数
@@ -8074,8 +8281,9 @@ impl<'a> Mono<'a> {
                 // 有缺省且无默认值的参数时由 bind_args 报 arity 错。
                 let callee = if let Expr::Path(n, sp) = callee.as_ref() {
                     if self.generics.contains_key(n) {
-                        // 2027-01-01 GL-11a：裸泛型函数调用按默认值实例化（`f(...)`/`zeros()`）；缺默认值报缺实参。
-                        match self.bare_generic_fn_call(n, *sp) {
+                        // GL-04b：裸泛型函数调用先从实参轻量推断类型实参，再套用尾部默认值；
+                        // 无法推断且无默认值时报明确诊断（不猜测）。
+                        match self.implicit_generic_fn_call(n, *sp, args, map) {
                             Some(spec) => Expr::Path(spec, *sp),
                             None => Expr::Error(*sp),
                         }
@@ -8307,7 +8515,7 @@ impl<'a> Mono<'a> {
             Item::Fn(f) => {
                 if !f.type_params.is_empty() {
                     // GL-11a（2027-01-01）：函数类型参数默认值已支持——显式 turbofish 覆盖；裸调用 `f(...)`
-                    // 在全部泛型参数都有默认值时按默认值实例化（见 `bare_generic_fn_call`）；缺省且无默认值报缺实参。
+                    // 裸调用先按实参轻量推断类型实参、再套用尾部默认值（见 `implicit_generic_fn_call`）。
                     return None;
                 }
                 Some(Item::Fn(self.rewrite_fn(f, m, &f.name)))
@@ -8807,6 +9015,35 @@ impl<'a> Mono<'a> {
         }
     }
 
+    /// 函数类型参数默认值只能引用前面已绑定的类型参数。声明期检查，避免隐式实参推断
+    /// 覆盖掉默认值后让非法前向引用漏检（如 `fn f<T = U, U = i64>` 被裸调用推断出 T/U）。
+    fn check_fn_type_default_order(&mut self, items: &[Item]) {
+        let mut bad: Vec<(Span, String, String, String)> = Vec::new();
+        for item in items {
+            let Item::Fn(f) = item else { continue };
+            for (i, p) in f.type_params.iter().enumerate() {
+                let Some(def) = &p.default_ty else {
+                    continue;
+                };
+                for q in f.type_params.iter().skip(i + 1) {
+                    if !q.is_const && type_expr_mentions(def, &q.name) {
+                        bad.push((p.span, f.name.clone(), p.name.clone(), q.name.clone()));
+                    }
+                }
+            }
+        }
+        for (span, owner, p, q) in bad {
+            self.err(
+                codes::TYPE_MISMATCH,
+                span,
+                format!(
+                    "泛型函数 `{owner}` 的类型参数 `{p}` 的默认值引用了后面的类型参数 `{q}`（默认值只能引用前面已绑定的参数）"
+                ),
+                "默认值只能引用前面的类型参数/const 参数（如 `fn f<T, U = T>`），或删掉该默认值",
+            );
+        }
+    }
+
     /// 2027-01-02 GL-11a：声明期 trait impl coherence——两两比较同 trait 的 impl Self 模式。
     fn check_impl_coherence(&mut self, items: &[Item]) {
         struct Pat {
@@ -9276,6 +9513,7 @@ pub fn monomorphize(program: &ast::Program, pointer_bits: u16) -> MonoResult {
     let mut m = Mono::new(program, max_total, max_per, max_bytes, pointer_bits);
     // 2027-01-02 GL-11a：声明期约束校验与 trait impl coherence（先于实例化/改写）。
     m.check_decl_bounds(&program.items);
+    m.check_fn_type_default_order(&program.items);
     m.check_impl_coherence(&program.items);
     let mut items: Vec<Item> = Vec::new();
     let empty: HashMap<String, Type> = HashMap::new();
