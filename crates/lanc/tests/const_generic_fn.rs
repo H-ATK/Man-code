@@ -804,6 +804,8 @@ struct P {
 const fn tw<const N: usize>(x: usize) usize { return x + N }
 struct Buf<const N: usize> { data: [u8; N] }
 struct Def<const N: usize = tw::<2usize>(2usize)> { data: [u8; N] }
+enum K { A, B(usize) }
+const fn pick(k: K) usize { return match k { K::A => 1usize, K::B(v) => v } }
 const fn total(x: usize) usize { return tw::<3usize>(x) }
 const fn addd<const N: usize = 2>(x: usize) usize { return x + N }
 const fn usedef(x: usize) usize { return addd(x) }
@@ -844,6 +846,10 @@ fn main() i64 {
     if size_of::<Buf<mkpair::<4usize>().a>>() != 4usize { return 16i64 }
     let d: Def = Def([0u8; 4])
     if d.data[3] != 0u8 { return 17i64 }
+    if buf::<pick(K::A)>([0u8; 1]) != 1i64 { return 18i64 }
+    if buf::<pick(K::B(5usize))>([0u8; 5]) != 5i64 { return 19i64 }
+    if buf::<pick(K::B(2usize + 3usize))>([0u8; 5]) != 5i64 { return 20i64 }
+    if buf::<(pick(K::B(6usize)) + 1usize)>([0u8; 7]) != 7i64 { return 21i64 }
     return 0i64
 }
 "#;
@@ -887,6 +893,12 @@ fn const_generic_fn_generic_const_fn_boundaries() {
             "fn helper<T>(x: T) T { return x }\nconst fn bad() usize { return helper::<usize>(1usize) }\nfn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }\nfn main() i64 { return buf::<bad()>([0u8; 1]) }\n",
             "E-TYPE-MISMATCH",
             "不是 const fn",
+        ),
+        (
+            "enum_arg_div_zero",
+            "enum K { A, B(usize) }\nconst fn pick(k: K) usize { return match k { K::A => 1usize, K::B(v) => v } }\nfn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }\nfn main() i64 { return buf::<pick(K::B(1usize / 0usize))>([0u8; 1]) }\n",
+            "E-TYPE-MISMATCH",
+            "函数调用",
         ),
     ];
     for (tag, body, code, needle) in cases {

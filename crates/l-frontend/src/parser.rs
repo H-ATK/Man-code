@@ -1642,13 +1642,27 @@ impl<'a> Parser<'a> {
                         rest,
                         span,
                     }
+                } else if self.at(&TokenKind::ColonColon) {
+                    // 2027-01-02 GL-11a：无 turbofish 的枚举变体路径作 const 表达式
+                    // （`pick(K::A)`/`pick(K::B(3))`）；按普通表达式同形解析为 `Variant`。
+                    let mut path = vec![n];
+                    while self.eat(&TokenKind::ColonColon) {
+                        match self.ident("变体名") {
+                            Some(seg) => path.push(seg),
+                            None => break,
+                        }
+                    }
+                    let span = start.merge(self.prev_span());
+                    Expr::Variant { path, span }
                 } else {
                     Expr::Path(n, start)
                 };
                 loop {
                     // 2027-01-02 GL-11a：const 泛型实参里的 const fn 调用（`double(2)`）。
-                    if matches!(base, Expr::Path(..) | Expr::GenericPath { .. })
-                        && self.at(&TokenKind::LParen)
+                    if matches!(
+                        base,
+                        Expr::Path(..) | Expr::GenericPath { .. } | Expr::Variant { .. }
+                    ) && self.at(&TokenKind::LParen)
                     {
                         let callee = base.clone();
                         self.bump(); // `(`
@@ -2028,13 +2042,20 @@ impl<'a> Parser<'a> {
             }
             return false;
         }
+        if matches!(next, TokenKind::LParen) {
+            // `(pick(K::A))`/`(double(2) + 1)`：标识符后接实参只能是表达式，不可能是类型。
+            return true;
+        }
+        if matches!(next, TokenKind::ColonColon) && matches!(self.peek_at(i + 2), TokenKind::Lt) {
+            return self.const_turbofish_is_expr_at(i);
+        }
         Self::const_arg_is_op(next)
     }
 
     /// 2027-01-02 GL-11a：`Ident::<...>` turbofish 后紧跟调用/字段/下标（`(`/`.`/`[`）时，
     /// 它只能是 const 表达式（`tw::<2>(x)` / `mk::<3>().a`），而不是泛型类型路径。
-    fn const_turbofish_is_expr(&self) -> bool {
-        let mut i = 2usize;
+    fn const_turbofish_is_expr_at(&self, ident: usize) -> bool {
+        let mut i = ident + 2;
         let mut depth = 0usize;
         loop {
             match self.peek_at(i) {
@@ -2107,7 +2128,7 @@ impl<'a> Parser<'a> {
             TokenKind::Ident(_) => {
                 if matches!(self.peek_at(1), TokenKind::ColonColon)
                     && matches!(self.peek_at(2), TokenKind::Lt)
-                    && self.const_turbofish_is_expr()
+                    && self.const_turbofish_is_expr_at(0)
                 {
                     Type::Const(Box::new(self.parse_const_arg_expr()))
                 } else {

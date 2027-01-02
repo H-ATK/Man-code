@@ -1823,6 +1823,61 @@ impl<'a> Mono<'a> {
         Ok(total)
     }
 
+    /// 判断 const fn 调用实参是否是聚合构造（枚举变体/结构体/元组/数组字面量），且其内部标量
+    /// 表达式都能通过标量求值（避免嵌套在实参里的除零/越界等错误被聚合回退绕过）。
+    fn const_agg_arg_ok(
+        &self,
+        e: &Expr,
+        bound: &HashMap<String, ConstArgValue>,
+        depth: u8,
+    ) -> bool {
+        if depth > 32 {
+            return false;
+        }
+        let eval_ok = |x: &Expr| -> bool {
+            match self.eval_const_expr_hint(x, bound, depth + 1, None) {
+                Ok(_) => true,
+                Err(err) => {
+                    err.contains("仅支持整数/bool/字符/浮点")
+                        || self.const_agg_arg_ok(x, bound, depth + 1)
+                }
+            }
+        };
+        let enum_name_known = |path: &[String]| -> bool {
+            path.first().is_some_and(|n| {
+                self.all_enums.contains_key(n) || self.generic_enums.contains_key(n)
+            })
+        };
+        match e {
+            Expr::Paren(inner) => self.const_agg_arg_ok(inner, bound, depth),
+            Expr::Variant { path, .. } => enum_name_known(path),
+            Expr::Tuple { elems, .. } | Expr::ArrayLit { elems, .. } => elems.iter().all(eval_ok),
+            Expr::Repeat { value, count, .. } => {
+                matches!(
+                    self.eval_const_expr_hint(count, bound, depth + 1, None),
+                    Ok(_)
+                ) && eval_ok(value)
+            }
+            Expr::Call { callee, args, .. } => {
+                let is_ctor = match callee.as_ref() {
+                    Expr::Path(n, _) => self.all_structs.contains_key(n),
+                    Expr::Variant { path, .. } => enum_name_known(path),
+                    Expr::GenericPath { name, rest, .. } => {
+                        if rest.is_empty() {
+                            self.generic_structs.contains_key(name)
+                        } else {
+                            self.generic_enums.contains_key(name)
+                                || self.generic_structs.contains_key(name)
+                        }
+                    }
+                    _ => false,
+                };
+                is_ctor && args.iter().all(eval_ok)
+            }
+            _ => false,
+        }
+    }
+
     /// 2027-01-02 GL-11a：绑定泛型 const fn 模板的 const 泛型参数（供 const 求值用；目前要求
     /// 模板的全部泛型参数都是 const；缺省尾部按默认值求值）。返回 (参数名, 规范值) 列表。
     fn bind_const_fn_generic_args(
@@ -2696,7 +2751,10 @@ impl<'a> Mono<'a> {
                             let args_ok = args.iter().all(|a| {
                                 match self.eval_const_expr_hint(a, bound, depth + 1, None) {
                                     Ok(_) => true,
-                                    Err(e) => e.contains("仅支持整数/bool/字符/浮点"),
+                                    Err(e) => {
+                                        e.contains("仅支持整数/bool/字符/浮点")
+                                            || self.const_agg_arg_ok(a, bound, depth + 1)
+                                    }
                                 }
                             });
                             if !args_ok {
