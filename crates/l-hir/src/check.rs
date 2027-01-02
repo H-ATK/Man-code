@@ -1592,6 +1592,91 @@ impl Checker<'_> {
                 }
                 Some(bool_ty)
             }
+            "fs.open" | "fs.create" => {
+                let what = if name == "fs.open" {
+                    "std::fs::open"
+                } else {
+                    "std::fs::create"
+                };
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        format!("`{what}` 需要 1 个参数：`{what}(path: &Path) -> Option<File>`"),
+                    ));
+                } else {
+                    self.check_std_str_arg(&mut args[0], str_ref, &format!("{what} 的路径参数"));
+                }
+                Some(option_ty_for(self.types, i64_ty))
+            }
+            "fs.read_some" => {
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::read_some` 需要 2 个参数：`std::fs::read_some(file: File, buf: &mut [u8]) -> Option<i64>`",
+                    ));
+                } else {
+                    if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
+                        self.expect(t, i64_ty, args[0].span, "std::fs::read_some 的 File 参数");
+                    }
+                    let u8_ty = self.types.u8();
+                    let slice_ty = self.types.slice(u8_ty);
+                    let want = self.types.reference(true, slice_ty);
+                    if self.infer(&mut args[1], Some(want)).is_some() {
+                        self.coerce_ref_to_slice(&mut args[1], want);
+                        if let Some(t) = args[1].ty {
+                            self.expect(t, want, args[1].span, "std::fs::read_some 的缓冲区参数");
+                        }
+                    }
+                }
+                Some(option_ty_for(self.types, i64_ty))
+            }
+            "fs.write_some" => {
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::write_some` 需要 2 个参数：`std::fs::write_some(file: File, data: &[u8]) -> Option<i64>`",
+                    ));
+                } else {
+                    if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
+                        self.expect(t, i64_ty, args[0].span, "std::fs::write_some 的 File 参数");
+                    }
+                    let u8_ty = self.types.u8();
+                    let slice_ty = self.types.slice(u8_ty);
+                    let want = self.types.reference(false, slice_ty);
+                    if self.infer(&mut args[1], Some(want)).is_some() {
+                        self.coerce_ref_to_slice(&mut args[1], want);
+                        if let Some(t) = args[1].ty {
+                            self.expect(
+                                t,
+                                want,
+                                args[1].span,
+                                "std::fs::write_some 的字节数据参数",
+                            );
+                        }
+                    }
+                }
+                Some(option_ty_for(self.types, i64_ty))
+            }
+            "fs.flush_file" | "fs.close_file" => {
+                let what = if name == "fs.flush_file" {
+                    "std::fs::flush_file"
+                } else {
+                    "std::fs::close_file"
+                };
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        format!("`{what}` 需要 1 个参数：`{what}(file: File) -> bool`"),
+                    ));
+                } else if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
+                    self.expect(t, i64_ty, args[0].span, &format!("{what} 的 File 参数"));
+                }
+                Some(bool_ty)
+            }
             "process.args" => {
                 if !args.is_empty() {
                     self.diags.push(Diagnostic::error(

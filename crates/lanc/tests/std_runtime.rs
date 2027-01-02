@@ -374,6 +374,30 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             vec!["--check"],
             "E-CALL-ARITY",
         ),
+        (
+            "freestanding_fs_open",
+            "let _o: Option<File> = std::fs::open(\"x\")",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-FS",
+        ),
+        (
+            "fs_open_wrong_arity",
+            "let _o: Option<File> = std::fs::open()",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "fs_open_wrong_type",
+            "let _o: Option<File> = std::fs::open(1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "fs_read_some_wrong_buf",
+            "let _o: Option<i64> = std::fs::read_some(1i64, 2i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
     ];
     for (tag, body, args, code) in cases {
         let p = dir.join(format!("{tag}.man"));
@@ -818,4 +842,104 @@ fn host_std_env_vars() {
         &[("MAN_STD_VARS_A", "va-1"), ("MAN_STD_VARS_B", "中文值")],
     );
     assert_eq!(c, Some(0), "env::vars 程序应 exit 0：{out}{err}");
+}
+
+/// 正例：v1 `File` 句柄过渡面——`File`（i64 句柄别名）/`Path`（str 别名）与
+/// `std::fs::{open,create,read_some,write_some,flush_file,close_file}`：
+/// create 写含 NUL/0xFF 的原始字节 → flush/close → open 后短缓冲分两次读回、再读返回 Some(0)（EOF）、
+/// 缺失路径 open → None、写不存在目录 create → None；`use std::fs::File`/`use std::path::Path` 可导入。
+#[test]
+fn host_std_fs_file_handle() {
+    let home = prepare("home_fileh");
+    let dir = prepare("fileh");
+    let path = dir.join("h.bin");
+    let missing = dir.join("missing.bin");
+    let bad = dir.join("no_such_dir").join("h.bin");
+    let man = |p: &Path| p.display().to_string().replace('\\', "/");
+    let src = format!(
+        r#"{HDR}use std::fs::File
+use std::path::Path
+use std::fs::open
+use std::fs::create
+use std::fs::read_some
+use std::fs::write_some
+use std::fs::flush_file
+use std::fs::close_file
+fn main() i64 {{
+    let p: &Path = "{path}"
+    let o: Option<File> = create(p)
+    let f: File = match o {{
+        Option::Some(x) => x,
+        Option::None => 0i64,
+    }}
+    if f == 0i64 {{ return 1i64 }}
+    let data: [u8; 5] = [104u8, 105u8, 0u8, 255u8, 10u8]
+    let w: Option<i64> = write_some(f, &data)
+    let wn: i64 = match w {{
+        Option::Some(n) => n,
+        Option::None => -1i64,
+    }}
+    if wn < 0i64 {{ return 2i64 }}
+    if wn != 5i64 {{ return 3i64 }}
+    if !flush_file(f) {{ return 4i64 }}
+    if !close_file(f) {{ return 5i64 }}
+    let o2: Option<File> = open(p)
+    let g: File = match o2 {{
+        Option::Some(x) => x,
+        Option::None => 0i64,
+    }}
+    if g == 0i64 {{ return 6i64 }}
+    let mut buf: [u8; 3] = [0u8, 0u8, 0u8]
+    let r: Option<i64> = read_some(g, &mut buf)
+    let rn: i64 = match r {{
+        Option::Some(n) => n,
+        Option::None => -1i64,
+    }}
+    if rn < 0i64 {{ return 7i64 }}
+    if rn != 3i64 {{ return 8i64 }}
+    if buf[0] != 104u8 {{ return 9i64 }}
+    if buf[1] != 105u8 {{ return 10i64 }}
+    if buf[2] != 0u8 {{ return 11i64 }}
+    let mut buf2: [u8; 4] = [0u8, 0u8, 0u8, 0u8]
+    let r2: Option<i64> = read_some(g, &mut buf2)
+    let rn2: i64 = match r2 {{
+        Option::Some(n) => n,
+        Option::None => -1i64,
+    }}
+    if rn2 < 0i64 {{ return 12i64 }}
+    if rn2 != 2i64 {{ return 13i64 }}
+    if buf2[0] != 255u8 {{ return 14i64 }}
+    if buf2[1] != 10u8 {{ return 15i64 }}
+    let r3: Option<i64> = read_some(g, &mut buf2)
+    let rn3: i64 = match r3 {{
+        Option::Some(n) => n,
+        Option::None => -1i64,
+    }}
+    if rn3 < 0i64 {{ return 16i64 }}
+    if rn3 != 0i64 {{ return 17i64 }}
+    if !close_file(g) {{ return 18i64 }}
+    let missing: Option<File> = open("{missing}")
+    let is_none: bool = match missing {{
+        Option::Some(_x) => false,
+        Option::None => true,
+    }}
+    if !is_none {{ return 19i64 }}
+    let o3: Option<File> = create("{bad}")
+    let bad_none: bool = match o3 {{
+        Option::Some(_y) => false,
+        Option::None => true,
+    }}
+    if !bad_none {{ return 20i64 }}
+    return 0i64
+}}
+"#,
+        path = man(&path),
+        missing = man(&missing),
+        bad = man(&bad),
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "File 句柄程序应 exit 0：{out}{err}");
 }

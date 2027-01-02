@@ -1947,6 +1947,15 @@ impl Resolver<'_> {
                     .insert(member, (module, u.path.last().cloned().unwrap_or_default()));
                 return;
             }
+            // GL-08（2027-01-02）v1 过渡：`File`/`Path` 是内建类型名（File = i64 句柄、
+            // Path = str 别名）；允许 `use std::fs::File` / `use std::path::Path` 导入
+            // （类型名本身在类型位置按内建解析，不受平台能力门约束）。
+            if (module == "fs" && member == "File")
+                || (module == "path" && member == "Path")
+                || (module == "fs" && member == "Path")
+            {
+                return;
+            }
             if let Some((code, reason)) = self.std_module_cap_gate(&module) {
                 self.diags.push(
                     Diagnostic::error(
@@ -2279,6 +2288,14 @@ impl Resolver<'_> {
                     // 结构体字段），但**只能由 `critical_section_enter()` 产生**；
                     // 未初始化的 `let cs: CriticalSection` 由 checker 拒绝（防伪造令牌）。
                     self.types.critical_section()
+                } else if name == "File" {
+                    // GL-08（2027-01-02）v1 过渡：`File` 是宿主文件句柄的不透明令牌，
+                    // 内部按 i64 存 C `FILE*`（0 = 失败/空）；RAII 与 `io::Error` 仍待续。
+                    self.types.i64()
+                } else if name == "Path" {
+                    // GL-08（2027-01-02）v1 过渡：`Path` 暂等于 `str`（`&Path` = `&str`），
+                    // 平台原生 Path/OsStr 表示仍待续。
+                    self.types.str_ty()
                 } else {
                     self.diags.push(
                         Diagnostic::error(
@@ -9550,6 +9567,12 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("fs", "remove_dir") => Some("fs.remove_dir"),
         ("fs", "remove") => Some("fs.remove"),
         ("fs", "rename") => Some("fs.rename"),
+        ("fs", "open") => Some("fs.open"),
+        ("fs", "create") => Some("fs.create"),
+        ("fs", "read_some") => Some("fs.read_some"),
+        ("fs", "write_some") => Some("fs.write_some"),
+        ("fs", "flush_file") => Some("fs.flush_file"),
+        ("fs", "close_file") => Some("fs.close_file"),
         ("time", "unix_seconds") => Some("time.unix_seconds"),
         ("time", "unix_millis") => Some("time.unix_millis"),
         ("time", "sleep_ms") => Some("time.sleep_ms"),

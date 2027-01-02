@@ -1176,6 +1176,13 @@ pub fn emit_module_opts_debug(
     let std_read = std_runtime_used(mir, "fs.read_to_string");
     let std_write = std_runtime_used(mir, "fs.write_string") || std_runtime_used(mir, "fs.write");
     let std_readbytes = std_runtime_used(mir, "fs.read");
+    let std_file_open = std_runtime_used(mir, "fs.open") || std_runtime_used(mir, "fs.create");
+    let std_file_read = std_runtime_used(mir, "fs.read_some");
+    let std_file_write = std_runtime_used(mir, "fs.write_some");
+    let std_file_flush = std_runtime_used(mir, "fs.flush_file");
+    let std_file_close = std_runtime_used(mir, "fs.close_file");
+    let std_file =
+        std_file_open || std_file_read || std_file_write || std_file_flush || std_file_close;
     let std_time = std_runtime_used(mir, "time.unix_seconds");
     let std_exit = std_runtime_used(mir, "process.exit");
     let std_setvar = std_runtime_used(mir, "env.set_var");
@@ -1209,7 +1216,8 @@ pub fn emit_module_opts_debug(
         || std_createdir
         || std_removedir
         || std_currentdir
-        || std_setcurdir;
+        || std_setcurdir
+        || std_file_open;
     // Windows（UCRT）：narrow 路径按当前 locale 解释——先 `setlocale(LC_ALL=0, ".UTF-8")`
     // 让 `fopen`/`getenv` 接受 UTF-8 字节（Windows 10+ UCRT 支持）；Linux 的 fopen 本就按字节=UTF-8。
     let std_win = triple.contains("windows");
@@ -1220,6 +1228,7 @@ pub fn emit_module_opts_debug(
         || std_sleep
         || std_unixmillis
         || std_vars
+        || std_file
         || std_args
     {
         let mut decls = String::new();
@@ -1234,19 +1243,24 @@ pub fn emit_module_opts_debug(
             || std_write
             || std_append
             || std_exists
+            || std_file_open
+            || std_file_close
             || (std_args && !std_win)
         {
             decls.push_str("declare ptr @fopen(ptr, ptr)\ndeclare i32 @fclose(ptr)\n");
         }
-        if std_read || std_readbytes || (std_args && !std_win) {
+        if std_read || std_readbytes || std_file_read || (std_args && !std_win) {
             decls.push_str("declare i64 @fread(ptr, i64, i64, ptr)\n");
         }
         let w_auto = mir_declares_fwrite(mir, types);
-        if (std_write || std_io) && !w_auto {
+        if (std_write || std_io || std_file_write) && !w_auto {
             decls.push_str("declare i64 @fwrite(ptr, i64, i64, ptr)\n");
         }
-        if std_io && !w_auto {
+        if (std_io || std_file_flush) && !w_auto {
             decls.push_str("declare i32 @fflush(ptr)\n");
+        }
+        if std_file_read || std_file_write {
+            decls.push_str("declare i32 @ferror(ptr)\n");
         }
         if (std_setvar || std_removevar) && std_win {
             decls.push_str("declare i32 @_putenv_s(ptr, ptr)\n");
@@ -1369,6 +1383,7 @@ pub fn emit_module_opts_debug(
             || std_write
             || std_append
             || std_exists
+            || std_file_open
             || (std_args && !std_win)
         {
             late_helpers.push_str(
@@ -2731,6 +2746,127 @@ fail_f:
             };
             late_helpers.push_str(args_text);
         }
+        if std_file_open {
+            if let Some((pay, some_tag, none_tag)) = option_i64_layout(types) {
+                let fill = |h: &str| {
+                    h.replace("__PAY__", &pay.to_string())
+                        .replace("__SOME__", &some_tag.to_string())
+                        .replace("__NONE__", &none_tag.to_string())
+                        .replace("__LOCALE__", locale_line)
+                };
+                late_helpers.push_str(&fill(
+                    r#"define void @__man_std_fs_open(ptr %out, ptr %path, i64 %plen, i32 %mode) {
+entry:
+__LOCALE__
+  %p1 = add i64 %plen, 1
+  %pbuf = alloca i8, i64 %p1
+  call void @llvm.memcpy.p0.p0.i64(ptr %pbuf, ptr %path, i64 %plen, i1 false)
+  %pend = getelementptr i8, ptr %pbuf, i64 %plen
+  store i8 0, ptr %pend
+  %iscreate = icmp ne i32 %mode, 0
+  %mp = select i1 %iscreate, ptr @.std.mode.wb, ptr @.std.mode.rb
+  %f = call ptr @fopen(ptr %pbuf, ptr %mp)
+  %fnul = icmp eq ptr %f, null
+  br i1 %fnul, label %none, label %some
+some:
+  %h = ptrtoint ptr %f to i64
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %h, ptr %pay
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+"#,
+                ));
+            }
+        }
+        if std_file_read {
+            if let Some((pay, some_tag, none_tag)) = option_i64_layout(types) {
+                let fill = |h: &str| {
+                    h.replace("__PAY__", &pay.to_string())
+                        .replace("__SOME__", &some_tag.to_string())
+                        .replace("__NONE__", &none_tag.to_string())
+                };
+                late_helpers.push_str(&fill(
+                    r#"define void @__man_std_fs_read_some(ptr %out, i64 %h, ptr %buf, i64 %len) {
+entry:
+  %f = inttoptr i64 %h to ptr
+  %n = call i64 @fread(ptr %buf, i64 1, i64 %len, ptr %f)
+  %e = call i32 @ferror(ptr %f)
+  %bad = icmp ne i32 %e, 0
+  br i1 %bad, label %none, label %some
+some:
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %n, ptr %pay
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+"#,
+                ));
+            }
+        }
+        if std_file_write {
+            if let Some((pay, some_tag, none_tag)) = option_i64_layout(types) {
+                let fill = |h: &str| {
+                    h.replace("__PAY__", &pay.to_string())
+                        .replace("__SOME__", &some_tag.to_string())
+                        .replace("__NONE__", &none_tag.to_string())
+                };
+                late_helpers.push_str(&fill(
+                    r#"define void @__man_std_fs_write_some(ptr %out, i64 %h, ptr %data, i64 %len) {
+entry:
+  %f = inttoptr i64 %h to ptr
+  %n = call i64 @fwrite(ptr %data, i64 1, i64 %len, ptr %f)
+  %e = call i32 @ferror(ptr %f)
+  %bad = icmp ne i32 %e, 0
+  br i1 %bad, label %none, label %some
+some:
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %n, ptr %pay
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+"#,
+                ));
+            }
+        }
+        if std_file_flush {
+            late_helpers.push_str(
+                r#"define i1 @__man_std_fs_flush_file(i64 %h) {
+entry:
+  %f = inttoptr i64 %h to ptr
+  %r = call i32 @fflush(ptr %f)
+  %ok = icmp eq i32 %r, 0
+  ret i1 %ok
+}
+
+"#,
+            );
+        }
+        if std_file_close {
+            late_helpers.push_str(
+                r#"define i1 @__man_std_fs_close_file(i64 %h) {
+entry:
+  %f = inttoptr i64 %h to ptr
+  %r = call i32 @fclose(ptr %f)
+  %ok = icmp eq i32 %r, 0
+  ret i1 %ok
+}
+
+"#,
+            );
+        }
     }
     // 失败语义：所有检查失败都跳到同一个 panic 入口。
     // 用户提供了 `#[panic_handler]` 就是它的**定义**；
@@ -3503,6 +3639,38 @@ fn option_vec_u8_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
                             types.data(*e),
                             l_types::TyData::Int { signed: false, bits: 8 }
                         )
+                )
+        });
+        let none = def
+            .variants
+            .iter()
+            .position(|v| v.name == "None" && v.fields.is_empty());
+        if let (Some(s), Some(n)) = (some, none) {
+            return Some((def.payload_offset, s as u32, n as u32));
+        }
+    }
+    None
+}
+/// GL-08（2027-01-02）：`Option<i64>` 的布局（`fs::open/create/read_some/write_some`
+/// 写 out 内存用；`File` 是 i64 句柄的 v1 过渡别名，所以 `Option<File>` 同布局）。
+fn option_i64_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
+    for i in 0..types.len() {
+        let ty = l_types::TyId(i as u32);
+        let l_types::TyData::Enum(eid) = types.data(ty) else {
+            continue;
+        };
+        let Some(def) = types.enum_def(*eid) else {
+            continue;
+        };
+        let some = def.variants.iter().position(|v| {
+            v.name == "Some"
+                && v.fields.len() == 1
+                && matches!(
+                    types.data(v.fields[0]),
+                    l_types::TyData::Int {
+                        signed: true,
+                        bits: 64
+                    }
                 )
         });
         let none = def
@@ -14930,6 +15098,69 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             ));
                             // bool 槽在 Man 里是 i8，但布尔判定/字符串谓词沿用 i1 返回；赋值处
                             // `store i1` 写入 1 字节（与 StrEq/StrPred 同口径）。
+                            return (t, "i1".to_string());
+                        }
+                        "fs.open" | "fs.create" => {
+                            let (sv, _st) = emit_operand(ctx, &args[0]);
+                            let sp = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sp} = extractvalue {{ i8*, i64 }} {sv}, 0\n"
+                            ));
+                            let sl = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sl} = extractvalue {{ i8*, i64 }} {sv}, 1\n"
+                            ));
+                            let mode = if name == "fs.create" { "1" } else { "0" };
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_fs_open(ptr {arr}, ptr {sp}, i64 {sl}, i32 {mode})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
+                        "fs.read_some" | "fs.write_some" => {
+                            let (hv, _ht) = emit_operand(ctx, &args[0]);
+                            let (sv, _st) = emit_operand(ctx, &args[1]);
+                            let sp = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sp} = extractvalue {{ i8*, i64 }} {sv}, 0\n"
+                            ));
+                            let sl = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sl} = extractvalue {{ i8*, i64 }} {sv}, 1\n"
+                            ));
+                            let helper = if name == "fs.read_some" {
+                                "__man_std_fs_read_some"
+                            } else {
+                                "__man_std_fs_write_some"
+                            };
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @{helper}(ptr {arr}, i64 {hv}, ptr {sp}, i64 {sl})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
+                        "fs.flush_file" | "fs.close_file" => {
+                            let (hv, _ht) = emit_operand(ctx, &args[0]);
+                            let helper = if name == "fs.flush_file" {
+                                "__man_std_fs_flush_file"
+                            } else {
+                                "__man_std_fs_close_file"
+                            };
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = call i1 @{helper}(i64 {hv})\n"));
                             return (t, "i1".to_string());
                         }
                         "time.unix_seconds" => {
