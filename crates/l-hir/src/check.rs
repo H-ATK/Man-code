@@ -1422,6 +1422,67 @@ impl Checker<'_> {
                 }
                 Some(bool_ty)
             }
+            "env.remove_var" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::env::remove_var` 需要 1 个参数：`std::env::remove_var(name: &str) -> bool`",
+                    ));
+                } else {
+                    self.check_std_str_arg(
+                        &mut args[0],
+                        str_ref,
+                        "std::env::remove_var 的名字参数",
+                    );
+                }
+                Some(bool_ty)
+            }
+            "fs.append_string" => {
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::append_string` 需要 2 个参数：`std::fs::append_string(path: &str, text: &str) -> bool`",
+                    ));
+                } else {
+                    self.check_std_str_arg(
+                        &mut args[0],
+                        str_ref,
+                        "std::fs::append_string 的路径参数",
+                    );
+                    self.check_std_str_arg(
+                        &mut args[1],
+                        str_ref,
+                        "std::fs::append_string 的文本参数",
+                    );
+                }
+                Some(bool_ty)
+            }
+            "fs.exists" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::exists` 需要 1 个参数：`std::fs::exists(path: &str) -> bool`",
+                    ));
+                } else {
+                    self.check_std_str_arg(&mut args[0], str_ref, "std::fs::exists 的路径参数");
+                }
+                Some(bool_ty)
+            }
+            "time.sleep_ms" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::time::sleep_ms` 需要 1 个参数：`std::time::sleep_ms(ms: i64) -> bool`",
+                    ));
+                } else if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
+                    self.expect(t, i64_ty, args[0].span, "std::time::sleep_ms 的毫秒数");
+                }
+                Some(bool_ty)
+            }
             _ => {
                 for arg in args.iter_mut() {
                     let _ = self.infer(arg, None);

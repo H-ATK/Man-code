@@ -153,6 +153,9 @@ pub(crate) fn env_json() -> i32 {
         "  \"std\": \"{}\",",
         json_escape(&std_dir.display().to_string())
     );
+    // 2027-01-02 GL-08：内建 std（core/alloc 面 + host 运行时首切片）标记；`std` 路径仍是
+    // MAN_HOME 下的安装目录（可为空/不存在）。新增字段不改冻结字段含义（14 章：增可以，改不行）。
+    println!("  \"stdBuiltin\": true,");
     println!(
         "  \"pkgCache\": \"{}\",",
         json_escape(&cache.display().to_string())

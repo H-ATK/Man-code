@@ -254,6 +254,30 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             vec!["--check"],
             "E-TYPE-MISMATCH",
         ),
+        (
+            "freestanding_sleep_ms",
+            "let _ok: bool = std::time::sleep_ms(1i64)",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-TIME",
+        ),
+        (
+            "freestanding_remove_var",
+            "let _ok: bool = std::env::remove_var(\"X\")",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-STD-UNAVAILABLE",
+        ),
+        (
+            "sleep_wrong_type",
+            "let _ok: bool = std::time::sleep_ms(true)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "exists_wrong_arity",
+            "let _ok: bool = std::fs::exists()",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
     ];
     for (tag, body, args, code) in cases {
         let p = dir.join(format!("{tag}.man"));
@@ -356,4 +380,80 @@ fn main() i64 {{
     assert_eq!(c, Some(0), "io print/eprint 程序应 exit 0：{out}{err}");
     assert!(out.contains("std-io-out"), "stdout 应含 std-io-out：{out}");
     assert!(err.contains("std-io-err"), "stderr 应含 std-io-err：{err}");
+}
+
+/// 正例：`std::env::remove_var`、`std::fs::append_string`、`std::fs::exists`（use 导入 + 全限定）。
+/// remove_var 后 var 返回 None；append_string 追加（含空串）；exists 对存在的文件 true、缺失 false。
+#[test]
+fn host_std_append_exists_and_remove_var() {
+    let home = prepare("home_append");
+    let dir = prepare("append");
+    let path = dir.join("log.txt");
+    let missing = dir.join("missing.txt");
+    let man = |p: &Path| p.display().to_string().replace('\\', "/");
+    let src = format!(
+        r#"{HDR}use std::env::remove_var
+fn main() i64 {{
+    if !std::env::set_var("MAN_RMV_TEST", "1") {{ return 1i64 }}
+    if !remove_var("MAN_RMV_TEST") {{ return 2i64 }}
+    let o: Option<String> = std::env::var("MAN_RMV_TEST")
+    let gone: bool = match o {{
+        Option::Some(_s) => false,
+        Option::None => true,
+    }}
+    if !gone {{ return 3i64 }}
+    if !std::fs::write_string("{path}", "a") {{ return 4i64 }}
+    if !std::fs::append_string("{path}", "bc") {{ return 5i64 }}
+    if !std::fs::append_string("{path}", "") {{ return 6i64 }}
+    let r: Option<String> = std::fs::read_to_string("{path}")
+    let ok: bool = match r {{
+        Option::Some(s) => string_eq_str(s, "abc"),
+        Option::None => false,
+    }}
+    if !ok {{ return 7i64 }}
+    if !std::fs::exists("{path}") {{ return 8i64 }}
+    if std::fs::exists("{missing}") {{ return 9i64 }}
+    if !std::fs::remove("{path}") {{ return 10i64 }}
+    if std::fs::exists("{path}") {{ return 11i64 }}
+    return 0i64
+}}
+"#,
+        path = man(&path),
+        missing = man(&missing),
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(
+        c,
+        Some(0),
+        "append/exists/remove_var 程序应 exit 0：{out}{err}"
+    );
+    assert!(!path.exists(), "remove 后文件不应存在");
+    assert!(std::fs::read_to_string(&path).is_err());
+}
+
+/// 正例：`std::time::sleep_ms`——0ms 成功、负数 false、1100ms 至少跨过 1 个 unix 秒（真实等待）。
+#[test]
+fn host_std_time_sleep_ms() {
+    let home = prepare("home_sleep");
+    let dir = prepare("sleep");
+    let src = format!(
+        r#"{HDR}fn main() i64 {{
+    if !std::time::sleep_ms(0i64) {{ return 1i64 }}
+    if std::time::sleep_ms(-1i64) {{ return 2i64 }}
+    let t1: i64 = std::time::unix_seconds()
+    if !std::time::sleep_ms(1100i64) {{ return 3i64 }}
+    let t2: i64 = std::time::unix_seconds()
+    if t2 <= t1 {{ return 4i64 }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "sleep_ms 程序应 exit 0：{out}{err}");
 }

@@ -95,6 +95,11 @@ fn env_platform_is_capability_not_std_installation() {
         Some(true),
         "host 目标能力 stdAvailable 应为 true：{v}"
     );
+    assert_eq!(
+        v["stdBuiltin"].as_bool(),
+        Some(true),
+        "2027-01-02 起内建 std 标记 stdBuiltin 应为 true：{v}"
+    );
 
     let p = home.join("use_std.man");
     std::fs::write(
