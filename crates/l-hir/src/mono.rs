@@ -5069,6 +5069,7 @@ impl<'a> Mono<'a> {
             method,
             args,
             span,
+            ..
         } = call
         else {
             return Ok(None);
@@ -5358,6 +5359,7 @@ impl<'a> Mono<'a> {
             Expr::MethodCall {
                 recv,
                 method,
+                type_args,
                 args,
                 span,
             } => {
@@ -5369,6 +5371,7 @@ impl<'a> Mono<'a> {
                 Ok(Expr::MethodCall {
                     recv: Box::new(r),
                     method: method.clone(),
+                    type_args: type_args.clone(),
                     args: new_args,
                     span: *span,
                 })
@@ -8762,20 +8765,53 @@ impl<'a> Mono<'a> {
         &mut self,
         recv: &Expr,
         method: &str,
+        explicit: &[Type],
         args: &[Expr],
         map: &HashMap<String, Type>,
         span: Span,
     ) -> Result<Option<String>, ()> {
         if self.method_templates.is_empty() {
+            if !explicit.is_empty() {
+                self.err(
+                    codes::METHOD_NOT_FOUND,
+                    span,
+                    format!(
+                        "找不到可实例化的泛型方法 `{method}`（显式方法泛型实参只用于 inherent 方法级泛型）"
+                    ),
+                    "去掉方法后的 `::<...>`，或为 inherent impl 的方法声明方法级类型参数",
+                );
+                return Err(());
+            }
             return Ok(None);
         }
         let Some(raw_ty) = self.infer_expr_type(recv, map) else {
+            if !explicit.is_empty() {
+                self.err(
+                    codes::TYPE_MISMATCH,
+                    span,
+                    format!("无法从接收者表达式确定类型以实例化泛型方法 `{method}`"),
+                    "给接收者使用带类型注解的局部/参数，或改用具体类型",
+                );
+                return Err(());
+            }
             return Ok(None);
         };
         let norm_ty = self.normalize_instance_type(&raw_ty, 0);
         let mut eff_ty = norm_ty.clone();
         while let Type::Ref { inner, .. } = eff_ty {
             eff_ty = *inner;
+        }
+        if !matches!(&eff_ty, Type::Named(_) | Type::Generic { .. }) {
+            if !explicit.is_empty() {
+                self.err(
+                    codes::TYPE_MISMATCH,
+                    span,
+                    format!("无法从接收者表达式确定类型以实例化泛型方法 `{method}`"),
+                    "给接收者使用带类型注解的局部/参数，或改用具体类型",
+                );
+                return Err(());
+            }
+            return Ok(None);
         }
         let (root, recv_args, named_spec) = match &eff_ty {
             Type::Named(n) => (n.clone(), None, Some(n.clone())),
@@ -8830,6 +8866,15 @@ impl<'a> Mono<'a> {
             break;
         }
         let Some((imp, m, impl_map, impl_consts)) = chosen else {
+            if !explicit.is_empty() {
+                self.err(
+                    codes::METHOD_NOT_FOUND,
+                    span,
+                    format!("找不到接收者类型 `{root}` 上的泛型方法 `{method}`"),
+                    "检查方法名与接收者类型；显式方法泛型实参只用于 inherent 方法级泛型方法",
+                );
+                return Err(());
+            }
             return Ok(None);
         };
         let self_ty_spec = if let Some(spec) = named_spec {
@@ -8844,21 +8889,39 @@ impl<'a> Mono<'a> {
             }
         };
         let mtparams = m.type_params.clone();
-        let param_tys: Vec<Type> = m
-            .params
-            .iter()
-            .map(|p| subst_type(&p.ty, &impl_map))
-            .collect();
-        let mut inferred = self.infer_type_args_from_field_values(&mtparams, &param_tys, args, map);
-        self.fill_inferred_type_defaults(&mtparams, &mut inferred);
-        let method_args =
-            match self.infer_type_args_prefix("方法", &m.name, span, &mtparams, &inferred) {
+        let method_args = if explicit.is_empty() {
+            let param_tys: Vec<Type> = m
+                .params
+                .iter()
+                .map(|p| subst_type(&p.ty, &impl_map))
+                .collect();
+            let mut inferred =
+                self.infer_type_args_from_field_values(&mtparams, &param_tys, args, map);
+            self.fill_inferred_type_defaults(&mtparams, &mut inferred);
+            let method_args =
+                match self.infer_type_args_prefix("方法", &m.name, span, &mtparams, &inferred) {
+                    Some(v) => v,
+                    None => return Err(()),
+                };
+            match self.bind_args(&m.name, &mtparams, &method_args, span) {
                 Some(v) => v,
                 None => return Err(()),
-            };
-        let method_args = match self.bind_args(&m.name, &mtparams, &method_args, span) {
-            Some(v) => v,
-            None => return Err(()),
+            }
+        } else {
+            if mtparams.is_empty() {
+                self.err(
+                    codes::UNSUPPORTED,
+                    span,
+                    format!("方法 `{}` 没有方法级泛型参数，不能写显式泛型实参", m.name),
+                    "去掉方法后的 `::<...>`",
+                );
+                return Err(());
+            }
+            let sub_args: Vec<Type> = explicit.iter().map(|a| subst_type(a, map)).collect();
+            match self.bind_args(&m.name, &mtparams, &sub_args, span) {
+                Some(v) => v,
+                None => return Err(()),
+            }
         };
         let mut full_map = impl_map.clone();
         for (p, a) in mtparams.iter().zip(method_args.iter()) {
@@ -9116,18 +9179,20 @@ impl<'a> Mono<'a> {
             Expr::MethodCall {
                 recv,
                 method,
+                type_args,
                 args,
                 span,
             } => {
-                let method_name = match self.try_generic_method_call(recv, method, args, map, *span)
-                {
-                    Ok(Some(name)) => name,
-                    Ok(None) => method.clone(),
-                    Err(()) => return Expr::Error(*span),
-                };
+                let method_name =
+                    match self.try_generic_method_call(recv, method, type_args, args, map, *span) {
+                        Ok(Some(name)) => name,
+                        Ok(None) => method.clone(),
+                        Err(()) => return Expr::Error(*span),
+                    };
                 Expr::MethodCall {
                     recv: Box::new(self.rewrite_expr(recv, map)),
                     method: method_name,
+                    type_args: Vec::new(),
                     args: args.iter().map(|a| self.rewrite_expr(a, map)).collect(),
                     span: *span,
                 }

@@ -1880,3 +1880,105 @@ fn read_default(x: &dyn Show) i64 {
     let (c, out, err) = run_env(&home, &[], &["--run", sp]);
     assert_eq!(c, Some(0), "泛型 trait 对象正例应 exit 0：{out}{err}");
 }
+
+/// GL-04b：显式方法 turbofish `recv.m::<T>(args)`——方法级泛型参数可用显式实参实例化，
+/// 覆盖推断；非泛型 impl 与泛型 impl 的方法均支持。
+#[test]
+fn explicit_method_turbofish_runs() {
+    prepare("method_turbofish");
+    let home = target_home("method_turbofish");
+    let text = prog(
+        &[r#"struct Leaf {
+    v: i64,
+}
+impl Leaf {
+    fn id<U>(&self, y: U) U {
+        return y
+    }
+}
+struct Boxed<T> {
+    inner: T,
+}
+impl<T> Boxed<T> {
+    fn put<U>(&self, y: U) U {
+        return y
+    }
+}"#],
+        r#"    let leaf: Leaf = Leaf(1i64)
+    let a: u8 = leaf.id::<u8>(2u8)
+    if a != 2u8 { return 1i64 }
+    let boxed: Boxed<i64> = Boxed::<i64>(5i64)
+    let b: i64 = boxed.put::<i64>(9i64)
+    if b != 9i64 { return 2i64 }
+    return 0i64"#,
+    );
+    let src = source("method_turbofish", "explicit_method_turbofish.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(c, Some(0), "显式方法 turbofish 正例应 exit 0：{out}{err}");
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    assert!(
+        mir.contains("inherent_Leaf_id$u8") && mir.contains("inherent_Boxed$i64_put$i64"),
+        "MIR 应含显式方法实例：\n{mir}"
+    );
+}
+
+/// GL-04b 显式方法 turbofish 负例：非泛型方法写 `::<...>` → E-UNSUPPORTED；
+/// 未知方法 → E-METHOD-NOT-FOUND；实参类型与方法实例不匹配 → E-TYPE-MISMATCH。
+#[test]
+fn explicit_method_turbofish_negative() {
+    prepare("method_turbofish_neg");
+    let home = target_home("method_turbofish_neg");
+    let cases: &[(&str, &str, &str)] = &[
+        (
+            "non_generic.man",
+            r#"struct Leaf {
+    v: i64,
+}
+impl Leaf {
+    fn plain(&self) i64 {
+        return self.v
+    }
+}
+fn main() i64 {
+    let leaf: Leaf = Leaf(1i64)
+    return leaf.plain::<i64>()
+}"#,
+            "E-METHOD-NOT-FOUND",
+        ),
+        (
+            "unknown.man",
+            r#"struct Leaf {
+    v: i64,
+}
+fn main() i64 {
+    let leaf: Leaf = Leaf(1i64)
+    return leaf.nope::<i64>()
+}"#,
+            "E-METHOD-NOT-FOUND",
+        ),
+        (
+            "mismatch.man",
+            r#"struct Leaf {
+    v: i64,
+}
+impl Leaf {
+    fn id<U>(&self, y: U) U {
+        return y
+    }
+}
+fn main() i64 {
+    let leaf: Leaf = Leaf(1i64)
+    return leaf.id::<i64>(2u8) as i64
+}"#,
+            "E-TYPE-MISMATCH",
+        ),
+    ];
+    for (name, text, code) in cases {
+        let src = source("method_turbofish_neg", name, text);
+        let (c, out, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应被拒绝：{out}{err}");
+        assert!(err.contains(code), "[{name}] 应报 {code}：{err}");
+    }
+}

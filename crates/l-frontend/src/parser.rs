@@ -3480,25 +3480,64 @@ impl<'a> Parser<'a> {
                         };
                         n
                     };
-                    // `recv.method(args)`：后面紧跟 `(` 就是方法调用（D65）；数字字段不能当方法
-                    if !is_numeric && self.at(&TokenKind::LParen) {
-                        self.bump();
-                        let mut args = Vec::new();
+                    // `recv.method(args)` / `recv.method::<T>(args)`：后面紧跟 `(` 就是方法调用（D65）
+                    let mut type_args = Vec::new();
+                    if !is_numeric
+                        && self.at(&TokenKind::ColonColon)
+                        && matches!(self.peek_at(1), TokenKind::Lt)
+                    {
+                        self.bump(); // `::`
+                        self.bump(); // `<`
                         loop {
                             self.skip_newlines();
-                            if self.at(&TokenKind::RParen) || self.at_end() {
+                            if self.at(&TokenKind::Gt) || self.at_end() {
                                 break;
                             }
-                            args.push(self.parse_expr());
+                            type_args.push(self.parse_generic_arg());
+                            if self.pending_gt > 0 {
+                                break;
+                            }
                             if !self.eat(&TokenKind::Comma) {
                                 break;
                             }
                         }
-                        self.expect(&TokenKind::RParen, "`)`");
+                        if !self.eat_gt() {
+                            self.diags.push(Diagnostic::error(
+                                codes::EXPECTED_TOKEN,
+                                self.span(),
+                                "这里需要 `>`",
+                            ));
+                        }
+                    }
+                    if !is_numeric && (self.at(&TokenKind::LParen) || !type_args.is_empty()) {
+                        let has_lparen = self.at(&TokenKind::LParen);
+                        if !has_lparen {
+                            self.diags.push(Diagnostic::error(
+                                codes::EXPECTED_TOKEN,
+                                self.span(),
+                                "方法级泛型实参后需要 `(`",
+                            ));
+                        }
+                        let mut args = Vec::new();
+                        if has_lparen {
+                            self.bump();
+                            loop {
+                                self.skip_newlines();
+                                if self.at(&TokenKind::RParen) || self.at_end() {
+                                    break;
+                                }
+                                args.push(self.parse_expr());
+                                if !self.eat(&TokenKind::Comma) {
+                                    break;
+                                }
+                            }
+                            self.expect(&TokenKind::RParen, "`)`");
+                        }
                         let span = expr.span().merge(self.prev_span());
                         expr = Expr::MethodCall {
                             recv: Box::new(expr),
                             method: name,
+                            type_args,
                             args,
                             span,
                         };

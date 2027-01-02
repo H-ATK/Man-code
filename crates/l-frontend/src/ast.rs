@@ -642,6 +642,8 @@ pub enum Expr {
     MethodCall {
         recv: Box<Expr>,
         method: String,
+        /// 方法级泛型实参（`recv.method::<T>(...)`）；空表示省略（由 mono 推断）。
+        type_args: Vec<Type>,
         args: Vec<Expr>,
         span: Span,
     },
