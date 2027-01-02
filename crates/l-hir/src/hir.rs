@@ -48,6 +48,9 @@ pub struct HirAssocFn {
     pub ty_name: String,
     pub method: String,
     pub fn_id: FnId,
+    /// 2027-01-03 GL-11c R12/R13：关联函数是否要求 `unsafe fn`（无接收者的 unsafe 关联函数
+    /// 调用点也必须处于 unsafe 上下文）。
+    pub is_unsafe: bool,
     pub params: Vec<TyId>,
     pub ret: TyId,
 }

@@ -4368,6 +4368,45 @@ fn plain_static_is_not_gated_by_unsafe() {
     assert!(ok, "不可变 `static` 不该要求 unsafe：\n{stderr}");
 }
 
+/// 2027-01-03 GL-11c R12/R13：无接收者 `unsafe fn` 关联函数调用点必须处于 unsafe 上下文——
+/// 普通 `B::make()` 与泛型实例化 `Box2::<i64>::make()` 在安全上下文报 `E-UNSAFE-REQUIRED`；
+/// 包进 `unsafe { ... }` 后正常执行。
+#[test]
+fn unsafe_assoc_fn_requires_unsafe_context() {
+    let home = target_home("unsafe-assoc-fn");
+    let ok = source(
+        "unsafe_assoc_ok.man",
+        "struct B { v: i64 }\nimpl B {\n    unsafe fn make(x: i64) B {\n        return B(x)\n    }\n}\nstruct Box2<T> { v: T }\nimpl<T> Box2<T> {\n    unsafe fn make(x: T) Box2<T> {\n        return Box2(x)\n    }\n}\nfn main() i64 {\n    let mut b: B = B(0i64)\n    unsafe {\n        b = B::make(5i64)\n    }\n    let mut g: Box2<i64> = Box2(0i64)\n    unsafe {\n        g = Box2::<i64>::make(7i64)\n    }\n    if b.v != 5i64 { return 1i64 }\n    if g.v != 7i64 { return 2i64 }\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "unsafe 关联函数包进 unsafe 后应正常：{out}{err}"
+    );
+
+    let negs = [
+        (
+            "unsafe_assoc_plain_neg.man",
+            "struct B { v: i64 }\nimpl B {\n    unsafe fn make(x: i64) B {\n        return B(x)\n    }\n}\nfn main() i64 {\n    let b: B = B::make(5i64)\n    return 0i64\n}\n",
+        ),
+        (
+            "unsafe_assoc_generic_neg.man",
+            "struct Box2<T> { v: T }\nimpl<T> Box2<T> {\n    unsafe fn make(x: T) Box2<T> {\n        return Box2(x)\n    }\n}\nfn main() i64 {\n    let g: Box2<i64> = Box2::<i64>::make(7i64)\n    return 0i64\n}\n",
+        ),
+    ];
+    for (name, body) in negs {
+        let src = source(name, body);
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 安全上下文调用 unsafe 关联函数必须报错");
+        assert!(
+            stderr.contains("E-UNSAFE-REQUIRED") && stderr.contains("unsafe fn make"),
+            "{name} 诊断不对：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// `#[repr(align(N))]` 必须真的让链接器对齐。
 ///
 /// 反例就是这条测试的另一半：`[u8; 4096]` 的自然对齐只有 1，

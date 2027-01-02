@@ -2163,11 +2163,13 @@ impl Resolver<'_> {
                 hf.name = format!("assoc_{ty_label}_{}", m.name);
                 let params: Vec<TyId> = hf.params.iter().map(|p| p.ty).collect();
                 let ret_ty = hf.ret;
+                let is_unsafe = hf.is_unsafe;
                 self.impl_fn_buf.push(hf);
                 self.hir.assoc_fns.push(HirAssocFn {
                     ty_name: ty_label.clone(),
                     method: m.name.clone(),
                     fn_id: FnId(idx as u32),
+                    is_unsafe,
                     params,
                     ret: ret_ty,
                 });

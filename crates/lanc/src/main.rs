@@ -2020,6 +2020,16 @@ impl<T> Rc<T> {
         }
         return Option::Some(Rc(p))
     }
+    fn into_raw(self) *mut RcBox<T> {
+        let rp: *mut RcBox<T> = self.ptr
+        unsafe {
+            let _ = atomic_fetch_add_usize((&mut (*rp).strong) as *mut usize as *mut AtomicUsize, 1usize, 4u32)
+        }
+        return rp
+    }
+    unsafe fn from_raw(ptr: *mut RcBox<T>) Rc<T> {
+        return Rc(ptr)
+    }
 }
 impl<T> RcWeak<T> {
     fn upgrade(&self) Option<Rc<T>> {
@@ -2172,6 +2182,16 @@ impl<T> Arc<T> {
             let _leak: MaybeUninit<T> = MaybeUninit::new(old)
         }
         return Option::Some(Arc(p))
+    }
+    fn into_raw(self) *mut ArcBox<T> {
+        let rp: *mut ArcBox<T> = self.ptr
+        unsafe {
+            let _ = atomic_fetch_add_usize((&mut (*rp).strong) as *mut usize as *mut AtomicUsize, 1usize, 4u32)
+        }
+        return rp
+    }
+    unsafe fn from_raw(ptr: *mut ArcBox<T>) Arc<T> {
+        return Arc(ptr)
     }
 }
 impl<T> ArcWeak<T> {

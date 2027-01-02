@@ -7378,6 +7378,78 @@ fn main() i64 {{ return 0i64 }}
     );
 }
 
+/// 2027-01-03 GL-11c R12：Rc/Arc `into_raw`/`from_raw` v1（Man 往返令牌 `*mut RcBox<T>`/`*mut ArcBox<T>`）——
+/// `into_raw` 以一次强计数 +1 保持净计数不变（随后 self 正常析构）；`from_raw` unsafe 重建句柄；
+/// 重建后 strong_count=1、值可读、再 clone 计数正确。
+#[test]
+fn std_rc_arc_into_raw_from_raw_v1() {
+    let home = prepare("home_rc_raw_v1");
+    let dir = prepare("rc_raw_v1");
+    let src = format!(
+        r#"{HDR}use std::rc::Rc
+use std::sync::Arc
+fn get_i64(x: &i64) i64 {{
+    return *x
+}}
+fn main() i64 {{
+    let r: Rc<i64> = Rc::new(7i64)
+    let p: *mut RcBox<i64> = r.into_raw()
+    let mut r2: Rc<i64> = Rc::new(0i64)
+    unsafe {{
+        r2 = Rc::<i64>::from_raw(p)
+    }}
+    if r2.strong_count() != 1usize {{ return 1i64 }}
+    let v: i64 = r2.with(get_i64)
+    if v != 7i64 {{ return 2i64 }}
+    let r3: Rc<i64> = r2.clone()
+    if r3.strong_count() != 2usize {{ return 3i64 }}
+    let a: Arc<i64> = Arc::new(9i64)
+    let ap: *mut ArcBox<i64> = a.into_raw()
+    let mut a2: Arc<i64> = Arc::new(0i64)
+    unsafe {{
+        a2 = Arc::<i64>::from_raw(ap)
+    }}
+    if a2.strong_count() != 1usize {{ return 4i64 }}
+    let av: i64 = a2.with(get_i64)
+    if av != 9i64 {{ return 5i64 }}
+    let a3: Arc<i64> = a2.clone()
+    if a3.strong_count() != 2usize {{ return 6i64 }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(
+        c,
+        Some(0),
+        "Rc/Arc into_raw/from_raw 程序应 exit 0：{out}{err}"
+    );
+
+    // 负例：安全上下文调用 unsafe fn from_raw → E-UNSAFE-REQUIRED（无接收者 unsafe 关联函数）。
+    let bad = format!(
+        r#"{HDR}use std::rc::Rc
+fn main() i64 {{
+    let r: Rc<i64> = Rc::new(7i64)
+    let p: *mut RcBox<i64> = r.into_raw()
+    let r2: Rc<i64> = Rc::<i64>::from_raw(p)
+    return 0i64
+}}
+"#
+    );
+    let pb = dir.join("bad.man");
+    std::fs::write(&pb, bad).expect("写源码");
+    let spb = pb.to_str().expect("utf8").to_string();
+    let (cb, outb, errb) = run_env(&home, &["--check", &spb], &[]);
+    assert_eq!(cb, Some(1), "安全上下文 Rc::from_raw 应被拒：{outb}{errb}");
+    assert!(
+        errb.contains("E-UNSAFE-REQUIRED") && errb.contains("unsafe fn from_raw"),
+        "Rc::from_raw 负例诊断不对：{outb}{errb}"
+    );
+}
+
 /// 2027-01-03 GL-11c R13：类型化固定池 `Pool<T,N>`/`Slot<T>` 手工归还 v1（Slot 仅保存
 /// value+index，不保存 Pool 指针，因此移动 Pool 安全；RAII 自动归还需生命周期，仍待续）。
 #[test]

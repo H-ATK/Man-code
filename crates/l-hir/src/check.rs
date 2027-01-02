@@ -3858,6 +3858,19 @@ impl Checker<'_> {
                             );
                             return Some(self.types.never());
                         };
+                        // 2027-01-03 GL-11c R12/R13：无接收者 `unsafe fn` 关联函数调用点必须处于 unsafe 上下文。
+                        if a.is_unsafe && self.unsafe_depth == 0 {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSAFE_REQUIRED,
+                                    expr.span,
+                                    format!(
+                                        "安全上下文不能调用 `unsafe fn {method}`；请包进 `unsafe {{ ... }}`"
+                                    ),
+                                )
+                                .with_help("把该关联函数调用放入 `unsafe { ... }`"),
+                            );
+                        }
                         if args.len() != a.params.len() {
                             self.diags.push(Diagnostic::error(
                                 codes::WRONG_ARITY,
