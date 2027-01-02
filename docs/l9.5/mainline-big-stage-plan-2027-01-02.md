@@ -60,4 +60,4 @@
 39. **R39 CI/独立复核/verify/L2/文档验收**：修复复验；P0 不 waiver。
 40. **R40 外部审计/试用/用户决策 + 真实交接**：外部依赖如未到则如实列出；不假完成；40 轮边界按 D530 交班。
 
-- **状态（2027-01-02）**：R2 未完成（继续 GL-04b 收口；第 7 轮续）——inherent 方法级泛型参数落地（方法调用点从接收者轻量类型/实参推断，生成 `m$args` 实例；非泛型/泛型 impl 均支持；trait impl 方法级泛型仍 `E-UNSUPPORTED`）；generics 25/25、const 47/47、package_visibility 15/15、checks trait 13/13、l-hir visibility/resolve 与前端 parser/contract 通过；同步 05/06/08/22；剩余完整推断、泛型 trait 默认/省略实参与对象、未实例化泛型体检查、HashMap<K,V> 全泛型 dogfood、LSP 展示；下一轮继续 GL-04b，不进入 R3。
+- **状态（2027-01-02）**：R2 未完成（继续 GL-04b 收口；第 8 轮续）——泛型 trait 纯类型默认/省略实参与泛型 trait 对象落地（`trait Show<T=i64>` 的 `impl Show for Leaf`/`U: Show` 补 `Show$i64`；`dyn Show<i64>`/`dyn Show` 走既有 vtable；含 const 形参省略仍 `E-UNSUPPORTED`）；generics 27/27、const 47/47、package_visibility 15/15、checks trait 13/13、l-hir resolve/visibility、前端 parser/contract/dump 与 check/fmt/doc_budget 通过；同步 05/06/08/22；剩余完整推断、trait impl 方法级泛型、泛型 trait const 省略实参、未实例化泛型体检查、HashMap<K,V> 全泛型 dogfood、LSP 展示；下一轮继续 GL-04b，不进入 R3。

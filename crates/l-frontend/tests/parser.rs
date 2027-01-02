@@ -433,7 +433,8 @@ fn dyn_trait_type_parses_to_dyn_node() {
     assert_eq!(
         **inner,
         Type::Dyn {
-            trait_name: "Shape".to_string()
+            trait_name: "Shape".to_string(),
+            trait_args: Vec::new(),
         }
     );
 }

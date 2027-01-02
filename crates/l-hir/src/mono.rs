@@ -156,7 +156,7 @@ pub fn mangle_type(t: &Type) -> String {
             escape_ident(name),
             args.iter().map(mangle_type).collect::<Vec<_>>().join("$")
         ),
-        Type::Dyn { trait_name } => format!("dyn${}", escape_ident(trait_name)),
+        Type::Dyn { trait_name, .. } => format!("dyn${}", escape_ident(trait_name)),
         Type::DynFn { params, ret } => format!(
             "dfn${}${}",
             params.iter().map(mangle_type).collect::<Vec<_>>().join("$"),
@@ -7272,16 +7272,24 @@ impl<'a> Mono<'a> {
         span: Span,
     ) -> Option<String> {
         if self.generic_traits.contains_key(base) {
-            if args.is_empty() {
-                self.err(
-                    codes::UNSUPPORTED,
-                    span,
-                    format!("泛型 trait `{base}` 必须写泛型实参（v1 不支持省略/默认实参）"),
-                    "写成 `impl Trait<i64> for Type`；泛型 trait 默认实参暂不支持",
-                );
-                return None;
-            }
-            let sub_args: Vec<Type> = args.iter().map(|a| subst_type(a, map)).collect();
+            let sub_args: Vec<Type> = if args.is_empty() {
+                match self.trait_default_args(base, map) {
+                    Some(args) => args,
+                    None => {
+                        self.err(
+                            codes::UNSUPPORTED,
+                            span,
+                            format!(
+                                "泛型 trait `{base}` 省略实参但无可用类型默认值（或含 const 形参）"
+                            ),
+                            "写成 `impl Trait<i64> for Type`，或为 trait 的类型形参补默认值",
+                        );
+                        return None;
+                    }
+                }
+            } else {
+                args.iter().map(|a| subst_type(a, map)).collect()
+            };
             return self.request_trait_instance(base, &sub_args, span);
         }
         if args.is_empty() {
@@ -7345,6 +7353,61 @@ impl<'a> Mono<'a> {
                 params: params.iter().map(|p| self.fix_type(p, _map)).collect(),
                 ret: Box::new(self.fix_type(ret, _map)),
             },
+            Type::Dyn {
+                trait_name,
+                trait_args,
+            } => {
+                let args2: Vec<Type> = trait_args.iter().map(|a| self.fix_type(a, _map)).collect();
+                if self.generic_traits.contains_key(trait_name) {
+                    let use_args = if args2.is_empty() {
+                        match self.trait_default_args(trait_name, _map) {
+                            Some(args) => args,
+                            None => {
+                                self.err(
+                                    codes::UNSUPPORTED,
+                                    self.ctx_span,
+                                    format!(
+                                        "泛型 trait `{trait_name}` 作为 trait 对象省略实参但无可用类型默认值（或含 const 形参）"
+                                    ),
+                                    "写成 `dyn Trait<i64>`，或为 trait 的类型形参补默认值",
+                                );
+                                return Type::Error;
+                            }
+                        }
+                    } else {
+                        args2
+                    };
+                    match self.request_trait_instance(trait_name, &use_args, self.ctx_span) {
+                        Some(spec) => Type::Dyn {
+                            trait_name: spec,
+                            trait_args: Vec::new(),
+                        },
+                        None => Type::Error,
+                    }
+                } else if self.trait_names.contains(trait_name) {
+                    if !args2.is_empty() {
+                        self.err(
+                            codes::UNSUPPORTED,
+                            self.ctx_span,
+                            format!(
+                                "trait `{trait_name}` 不是泛型 trait，`dyn` 对象不能带泛型实参"
+                            ),
+                            "非泛型 trait 写成 `dyn Trait`",
+                        );
+                        Type::Error
+                    } else {
+                        Type::Dyn {
+                            trait_name: trait_name.clone(),
+                            trait_args: Vec::new(),
+                        }
+                    }
+                } else {
+                    Type::Dyn {
+                        trait_name: trait_name.clone(),
+                        trait_args: args2,
+                    }
+                }
+            }
             Type::Tuple(items) => {
                 Type::Tuple(items.iter().map(|i| self.fix_type(i, _map)).collect())
             }
@@ -7512,7 +7575,24 @@ impl<'a> Mono<'a> {
                     .collect::<Vec<_>>()
                     .join(", ")
             ),
-            Type::Dyn { trait_name } => format!("dyn {trait_name}"),
+            Type::Dyn {
+                trait_name,
+                trait_args,
+            } => {
+                if trait_args.is_empty() {
+                    format!("dyn {trait_name}")
+                } else {
+                    format!(
+                        "dyn {}<{}>",
+                        trait_name,
+                        trait_args
+                            .iter()
+                            .map(|a| self.show_type(a))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    )
+                }
+            }
             Type::DynFn { .. } => "dyn Fn".to_string(),
             Type::Tuple(items) => format!(
                 "({})",
@@ -7652,6 +7732,31 @@ impl<'a> Mono<'a> {
         format!("{base}${suffix}")
     }
 
+    /// 泛型 trait 省略实参时按声明默认值补全（仅类型形参；含 const 形参的默认/省略 fail-closed）。
+    fn trait_default_args(&self, base: &str, map: &HashMap<String, Type>) -> Option<Vec<Type>> {
+        let tpl = self.generic_traits.get(base)?;
+        let mut args = Vec::new();
+        let mut tmap = map.clone();
+        for p in &tpl.type_params {
+            if p.is_const {
+                return None;
+            }
+            let Some(def) = &p.default_ty else {
+                return None;
+            };
+            let t = subst_type(def, &tmap);
+            args.push(t.clone());
+            tmap.insert(p.name.clone(), t);
+        }
+        Some(args)
+    }
+
+    /// 泛型 trait 省略实参时的具体实例名（默认实参全为类型形参且可补全时 `Some`）。
+    fn trait_default_spec(&self, base: &str, map: &HashMap<String, Type>) -> Option<String> {
+        let args = self.trait_default_args(base, map)?;
+        Some(self.trait_instance_spec(base, &args, map))
+    }
+
     /// 诊断中的 bound 文本（泛型 trait 显示源码实参，不暴露 mangling）。
     fn bound_display(&self, b: &ast::TraitBound, map: &HashMap<String, Type>) -> String {
         if b.args.is_empty() {
@@ -7692,20 +7797,25 @@ impl<'a> Mono<'a> {
                         self.type_implements_trait(&arg, bname, 0)
                     }
                     _ if self.generic_traits.contains_key(bname) => {
-                        if bound.args.is_empty() {
-                            self.err(
-                                codes::UNSUPPORTED,
-                                span,
-                                format!(
-                                    "泛型 trait 约束 `{}: {}` 必须写实参（v1 不支持省略/默认实参）",
-                                    p.name, bname
-                                ),
-                                "写成 `T: Trait<i64>`；泛型 trait 默认实参暂不支持",
-                            );
-                            return false;
-                        }
-                        let sub_args: Vec<Type> =
-                            bound.args.iter().map(|a| subst_type(a, map)).collect();
+                        let sub_args: Vec<Type> = if bound.args.is_empty() {
+                            match self.trait_default_args(bname, map) {
+                                Some(args) => args,
+                                None => {
+                                    self.err(
+                                        codes::UNSUPPORTED,
+                                        span,
+                                        format!(
+                                            "泛型 trait 约束 `{}: {}` 省略实参但无可用类型默认值（或含 const 形参）",
+                                            p.name, bname
+                                        ),
+                                        "写成 `T: Trait<i64>`，或为 trait 的类型形参补默认值",
+                                    );
+                                    return false;
+                                }
+                            }
+                        } else {
+                            bound.args.iter().map(|a| subst_type(a, map)).collect()
+                        };
                         match self.request_trait_instance(bname, &sub_args, span) {
                             Some(spec) => self.type_implements_trait(&arg, &spec, 0),
                             None => false,
@@ -7759,8 +7869,15 @@ impl<'a> Mono<'a> {
                     "Send" if bound.args.is_empty() => self.type_is_send_sync(arg, true),
                     "Sync" if bound.args.is_empty() => self.type_is_send_sync(arg, false),
                     _ => {
-                        let spec = self.trait_instance_spec(bname, &bound.args, map);
-                        self.trait_name_known(&spec) && self.type_implements_trait(arg, &spec, 0)
+                        let spec =
+                            if self.generic_traits.contains_key(bname) && bound.args.is_empty() {
+                                self.trait_default_spec(bname, map).unwrap_or_default()
+                            } else {
+                                self.trait_instance_spec(bname, &bound.args, map)
+                            };
+                        !spec.is_empty()
+                            && self.trait_name_known(&spec)
+                            && self.type_implements_trait(arg, &spec, 0)
                     }
                 };
                 if !ok {
@@ -7868,7 +7985,15 @@ impl<'a> Mono<'a> {
                     }
                 }
             }
-            let imp_trait = self.trait_instance_spec(base_name, &imp.trait_args, &tmap);
+            let imp_trait =
+                if self.generic_traits.contains_key(base_name) && imp.trait_args.is_empty() {
+                    match self.trait_default_spec(base_name, &tmap) {
+                        Some(spec) => spec,
+                        None => continue,
+                    }
+                } else {
+                    self.trait_instance_spec(base_name, &imp.trait_args, &tmap)
+                };
             if imp_trait != trait_name {
                 continue;
             }
@@ -7914,8 +8039,13 @@ impl<'a> Mono<'a> {
                     "Send" if b.args.is_empty() => self.type_is_send_sync(&ty, true),
                     "Sync" if b.args.is_empty() => self.type_is_send_sync(&ty, false),
                     _ => {
-                        let spec = self.trait_instance_spec(bname, &b.args, &tmap);
-                        self.trait_name_known(&spec)
+                        let spec = if self.generic_traits.contains_key(bname) && b.args.is_empty() {
+                            self.trait_default_spec(bname, &tmap).unwrap_or_default()
+                        } else {
+                            self.trait_instance_spec(bname, &b.args, &tmap)
+                        };
+                        !spec.is_empty()
+                            && self.trait_name_known(&spec)
                             && self.type_implements_trait(&ty, &spec, depth)
                     }
                 };
@@ -9678,6 +9808,11 @@ impl<'a> Mono<'a> {
     fn check_decl_bounds(&mut self, items: &[Item]) {
         let trait_names = self.trait_names.clone();
         let generic_trait_names = self.generic_trait_names.clone();
+        let generic_trait_defaults: HashSet<String> = generic_trait_names
+            .iter()
+            .filter(|name| self.trait_default_args(name, &HashMap::new()).is_some())
+            .cloned()
+            .collect();
         let mut bad: Vec<(Span, String, ast::TraitBound, &'static str)> = Vec::new();
         let mut scan = |tps: &[ast::TypeParam]| {
             for p in tps {
@@ -9701,12 +9836,15 @@ impl<'a> Mono<'a> {
                                 "非泛型 trait 不接受泛型实参",
                             ));
                         }
-                    } else if generic_trait_names.contains(bname) && b.args.is_empty() {
+                    } else if generic_trait_names.contains(bname)
+                        && b.args.is_empty()
+                        && !generic_trait_defaults.contains(bname)
+                    {
                         bad.push((
                             p.span,
                             p.name.clone(),
                             b.clone(),
-                            "泛型 trait bound 必须写实参（v1 不支持省略/默认实参）",
+                            "泛型 trait bound 缺少实参且无可用类型默认值（或含 const 形参）",
                         ));
                     } else if !generic_trait_names.contains(bname) {
                         bad.push((p.span, p.name.clone(), b.clone(), "trait 未声明"));
@@ -9930,7 +10068,7 @@ impl<'a> Mono<'a> {
                     .collect();
                 CoTerm::Generic(name.clone(), terms)
             }
-            Type::Dyn { trait_name } => CoTerm::Dyn(trait_name.clone()),
+            Type::Dyn { trait_name, .. } => CoTerm::Dyn(trait_name.clone()),
             Type::DynFn { params: ps, ret } => CoTerm::DynFn(
                 ps.iter().map(|p| self.co_term(p, side, params)).collect(),
                 Box::new(self.co_term(ret, side, params)),
@@ -10071,6 +10209,7 @@ impl<'a> Mono<'a> {
             },
             CoTerm::Dyn(n) => Type::Dyn {
                 trait_name: n.clone(),
+                trait_args: Vec::new(),
             },
             CoTerm::DynFn(ps, r) => Type::DynFn {
                 params: ps

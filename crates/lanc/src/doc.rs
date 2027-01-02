@@ -235,7 +235,24 @@ pub(crate) fn type_str(ty: &Type) -> String {
                 format!("({})", parts.join(", "))
             }
         }
-        Type::Dyn { trait_name } => format!("dyn {trait_name}"),
+        Type::Dyn {
+            trait_name,
+            trait_args,
+        } => {
+            if trait_args.is_empty() {
+                format!("dyn {trait_name}")
+            } else {
+                format!(
+                    "dyn {}<{}>",
+                    trait_name,
+                    trait_args
+                        .iter()
+                        .map(type_str)
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
+            }
+        }
         Type::DynFn { params, ret } => format!(
             "dyn Fn({}) -> {}",
             params.iter().map(type_str).collect::<Vec<_>>().join(", "),

@@ -1787,3 +1787,96 @@ fn main() i64 {
         assert!(err.contains(code), "[{name}] 应报 {code}：{err}");
     }
 }
+
+/// GL-04b：泛型 trait 类型形参默认值/省略实参——`trait Show<T = i64>` 的
+/// `impl Show for Leaf` 与 `U: Show` 都补成 `Show$i64`；默认值可引用前面类型形参（`B = A`）。
+#[test]
+fn generic_trait_default_args_run() {
+    prepare("generic_trait_defaults");
+    let home = target_home("generic_trait_defaults");
+    let text = prog(
+        &[r#"trait Show<T = i64> {
+    fn show(&self) T
+}
+trait PairTrait<A = i64, B = A> {
+    fn first(&self) A
+    fn second(&self) B
+}
+struct Leaf {
+    v: i64,
+}
+impl Show for Leaf {
+    fn show(&self) i64 { return self.v }
+}
+struct Boxed<T> {
+    inner: T,
+}
+impl<T> Show<T> for Boxed<T> {
+    fn show(&self) T { return self.inner }
+}
+struct PairVals {
+    a: i64,
+    b: i64,
+}
+impl PairTrait for PairVals {
+    fn first(&self) i64 { return self.a }
+    fn second(&self) i64 { return self.b }
+}
+fn show_it<U: Show>(x: U) i64 {
+    return x.show()
+}
+fn sum_it<P: PairTrait>(p: P) i64 {
+    return p.first() + p.second()
+}"#],
+        r#"    let leaf: Leaf = Leaf(7i64)
+    if show_it::<Leaf>(leaf) != 7i64 { return 1i64 }
+    let b: Boxed<i64> = Boxed::<i64>(9i64)
+    if show_it::<Boxed<i64>>(b) != 9i64 { return 2i64 }
+    let p: PairVals = PairVals(2i64, 3i64)
+    if sum_it::<PairVals>(p) != 5i64 { return 3i64 }
+    return 0i64"#,
+    );
+    let src = source(
+        "generic_trait_defaults",
+        "generic_trait_defaults.man",
+        &text,
+    );
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(c, Some(0), "泛型 trait 默认实参正例应 exit 0：{out}{err}");
+}
+
+/// GL-04b：泛型 trait 对象——`&dyn Show<i64>` 与省略实参的 `&dyn Show`（默认 `i64`）
+/// 都实例化到 `Show$i64` 并走既有 vtable 动态分派。
+#[test]
+fn generic_trait_objects_run() {
+    prepare("generic_trait_object");
+    let home = target_home("generic_trait_object");
+    let text = prog(
+        &[r#"trait Show<T = i64> {
+    fn show(&self) T
+}
+struct Leaf {
+    v: i64,
+}
+impl Show for Leaf {
+    fn show(&self) i64 { return self.v }
+}
+fn read_it(x: &dyn Show<i64>) i64 {
+    return x.show()
+}
+fn read_default(x: &dyn Show) i64 {
+    return x.show()
+}"#],
+        r#"    let leaf: Leaf = Leaf(7i64)
+    if read_it(&leaf as &dyn Show<i64>) != 7i64 { return 1i64 }
+    if read_default(&leaf as &dyn Show) != 7i64 { return 2i64 }
+    let r: &dyn Show = &leaf as &dyn Show
+    if r.show() != 7i64 { return 3i64 }
+    return 0i64"#,
+    );
+    let src = source("generic_trait_object", "generic_trait_object.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(c, Some(0), "泛型 trait 对象正例应 exit 0：{out}{err}");
+}

@@ -2252,7 +2252,7 @@ impl Resolver<'_> {
                 }
             }
             // D67：`dyn Trait` —— 先查 trait + 对象安全，再显式拒绝语义（S2b 接通）。
-            ast::Type::Dyn { trait_name } => {
+            ast::Type::Dyn { trait_name, .. } => {
                 if trait_name == "Drop" {
                     self.diags.push(
                         Diagnostic::error(

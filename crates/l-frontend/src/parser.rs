@@ -2447,7 +2447,11 @@ impl<'a> Parser<'a> {
                         };
                         return Type::DynFn { params, ret };
                     }
-                    return Type::Dyn { trait_name };
+                    let trait_args = self.parse_generic_type_args();
+                    return Type::Dyn {
+                        trait_name,
+                        trait_args,
+                    };
                 }
 
                 match ScalarTy::from_keyword(&name) {

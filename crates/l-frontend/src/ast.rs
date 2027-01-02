@@ -321,6 +321,7 @@ pub enum Type {
     /// `dyn Trait`（D67：trait object 类型；语法先落地，语义 S2 待做）
     Dyn {
         trait_name: String,
+        trait_args: Vec<Type>,
     },
     /// `dyn Fn(A) -> R`（D67 S3：可调用的 trait object；语法先落地，语义待做）
     DynFn {
