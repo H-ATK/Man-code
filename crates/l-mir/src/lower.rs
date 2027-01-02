@@ -6031,6 +6031,39 @@ impl<'a> FnBuilder<'a> {
         if !cands.iter().any(|c| c.starts_with(rel)) {
             return;
         }
+        // 2027-01-02 GL-11i：叶子候选本身是用户 `Drop` 结构体（字段全不需要析构）时，
+        // flag=true 必须整体 Drop 节点（旧路径只递归子字段，不会运行用户析构）。
+        if cands.iter().any(|c| c.as_slice() == rel)
+            && !cands
+                .iter()
+                .any(|c| c.len() > rel.len() && c.starts_with(rel))
+            && self.types.has_user_drop(ty)
+        {
+            let Some(&flag) = self.field_flags.get(&(root, rel.to_vec())) else {
+                return;
+            };
+            let then_b = self.new_block();
+            let else_b = self.new_block();
+            let after = self.new_block();
+            self.terminate(Terminator::SwitchInt {
+                discriminant: Operand::Copy(Place::local(flag)),
+                targets: vec![(0, else_b)],
+                otherwise: then_b,
+            });
+            self.switch_to(then_b);
+            if self.types.data(ty).needs_drop(self.types) {
+                self.emit(Statement::Drop { place });
+            }
+            if self.current.is_some() {
+                self.terminate(Terminator::Goto { target: after });
+            }
+            self.switch_to(else_b);
+            if self.current.is_some() {
+                self.terminate(Terminator::Goto { target: after });
+            }
+            self.switch_to(after);
+            return;
+        }
         match *self.types.data(ty) {
             l_types::TyData::Struct(sid) => {
                 let Some(fields) = self.types.struct_def(sid).map(|d| d.fields.clone()) else {
@@ -6155,7 +6188,22 @@ impl<'a> FnBuilder<'a> {
                 .filter(|m| !rel.starts_with(m.as_slice()))
                 .cloned()
                 .collect();
-            self.emit_guarded_children(place, ty, root, rel, &sub_moved, cands);
+            // 2027-01-02 GL-11i：候选节点本身带用户 `Drop`、且无更深候选/已移走子路径时，
+            // guard=true 表示该节点整体仍然存在 → 必须 Drop 节点本身（运行用户析构与字段 glue）。
+            // 旧路径只递归子字段，像 `impl Drop for Inner { .. }` 且字段全标量的 `p.a` 不会析构（泄漏）。
+            let deeper_cand = cands
+                .iter()
+                .any(|c| c.len() > rel.len() && c.starts_with(rel));
+            let moved_below = sub_moved
+                .iter()
+                .any(|m| m.len() > rel.len() && m.starts_with(rel));
+            if self.types.has_user_drop(ty) && !deeper_cand && !moved_below {
+                if self.types.data(ty).needs_drop(self.types) {
+                    self.emit(Statement::Drop { place });
+                }
+            } else {
+                self.emit_guarded_children(place, ty, root, rel, &sub_moved, cands);
+            }
             if self.current.is_some() {
                 self.terminate(Terminator::Goto { target: after });
             }
@@ -15241,6 +15289,12 @@ fn owned_leaf_paths(types: &TypeTable, ty: TyId) -> Option<Vec<Vec<String>>> {
                     p.extend(sub);
                     out.push(p);
                 }
+            }
+            // 2027-01-02 GL-11i：本身带用户 `Drop`、但字段都不需要析构的结构体也必须作为叶子参与
+            // 全叶/动态叶子标志（否则未初始化根的条件字段初始化漏掉用户析构，如 `let mut p: P; if c { p.a = Inner(..) }`）。
+            // 有 owned 字段的结构体仍按字段拆叶（部分 move 语义保持）；Drop 类型部分 move 的余项留 backlog。
+            if out.is_empty() && types.has_user_drop(ty) {
+                return Some(vec![Vec::new()]);
             }
             Some(out)
         }

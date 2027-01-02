@@ -766,3 +766,89 @@ fn main() i64 {
     );
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// 2027-01-02 GL-11i：字段级条件 `drop`/重赋值混合路径的运行时 drop 标志——
+/// `if c { drop(p.a) } else { p.a = new }`：c=true 由显式 drop 析构旧值且作用域末不重复；
+/// c=false 重赋值前析构旧值、作用域末析构新值；字段自身的用户 `Drop` 与 owned 字段 glue 都运行。
+#[test]
+fn drop_field_conditional_drop_and_assign_runs_user_drop() {
+    let body = r#"
+#[panic_handler]
+fn on_panic() ! { loop { } }
+struct Inner { id: i64, s: String }
+impl Drop for Inner {
+    fn drop(&mut self) {
+        print("I@{self.id}\n")
+    }
+}
+struct P { a: Inner, b: Inner }
+struct Small { id: i64 }
+impl Drop for Small {
+    fn drop(&mut self) {
+        print("S@{self.id}\n")
+    }
+}
+struct Q { a: Small, b: Small }
+fn f(c: bool) {
+    let mut p: P = P(Inner(1i64, string_from("aa")), Inner(2i64, string_from("bb")))
+    if c {
+        drop(p.a)
+    } else {
+        p.a = Inner(3i64, string_from("cc"))
+    }
+    let _ = p.b
+}
+fn g(c: bool) {
+    let p: P = P(Inner(4i64, string_from("dd")), Inner(5i64, string_from("ee")))
+    if c {
+        let x: Inner = p.a
+        let _ = x
+    }
+    let _ = p.b
+}
+fn h(c: bool) {
+    let mut p: Q
+    if c {
+        p.a = Small(6i64)
+    }
+    if c {
+        p.b = Small(7i64)
+    } else {
+        p.b = Small(8i64)
+    }
+}
+fn main() i64 {
+    f(true)
+    f(false)
+    g(true)
+    g(false)
+    h(true)
+    h(false)
+    return 0i64
+}
+"#;
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    let p = source(&format!("drop-field-cond-{n}.man"), body);
+    let home = std::env::temp_dir().join(format!(
+        "lanc-drop-field-cond-home-{}-{n}",
+        std::process::id()
+    ));
+    let out = Command::new(lanc())
+        .args(["--run", p.to_str().expect("utf8")])
+        .env("MAN_HOME", &home)
+        .output()
+        .expect("跑 lanc");
+    let so = String::from_utf8_lossy(&out.stdout).to_string();
+    let se = String::from_utf8_lossy(&out.stderr).to_string();
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "字段级条件 drop/重赋值应运行成功：stdout={so} stderr={se}"
+    );
+    assert_eq!(
+        so.replace("\r\n", "\n"),
+        "I1\nI2\nI1\nI2\nI3\nI4\nI5\nI5\nI4\nS7\nS6\nS8\n",
+        "条件 drop/重赋值/条件 move/未初始化根条件字段初始化的字段级混合路径都应正确析构：{so}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
