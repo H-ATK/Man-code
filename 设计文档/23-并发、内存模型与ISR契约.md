@@ -7,11 +7,11 @@
 > 本次新增：2026-12-14（用户要求：安全+性能为主，补齐编辑器/Pure 共同前置的并发语义）
 
 > **本章位置**：L9.5 **GL-04c（并发）** 的规范正文。它把 02 章 §4.5、10 章 §3.9、13 章 §13.4.3 的"目标一句话"展开成可判定规则，并给 22 章 GAP-03/GAP-18 提供关闭依据。
-> **本章不是现状**：内存模型检查、happens-before 进借用、线程、其余同步原语（`Shared`/`SpinLock`/`Mutex`/`Once`）、SMP 启动契约**仍未实现**；已落地的部分（原子/`fence` 内建、ISR-1/2/3/5/6/7/9、`Send`/`Sync` 类型级、`CriticalSection` 令牌、PIT 异步中断/嵌套 ISR 证据、R-09 对齐等，第 142–150 轮）逐条标 ✅/🟡/⬜（口径见 §1）。
+> **本章不是现状**：数据竞争/happens-before 静态检查、happens-before 进借用、线程 API、`Mutex`、SMP 启动契约**仍未实现**；已落地（✅/🟡 逐条标）：原子/`fence` 内建、`Send`/`Sync` 类型级、`CriticalSection` 令牌+效果检查、`Shared<T>`、`SpinLock<T>`/`SpinGuard<T>`/`Once<T>`/`once_get`（GL-04c M1）、ISR-1..9 静态检查、ISR 禁 `spin_lock`/`call_once`、CS↔SpinLock 不嵌套、PIT 异步中断/嵌套 ISR 证据、`isr_async`/`shared`/`shared_enum`/`const_static`/`atomics`/`gl04c_m1_asm` 测试；**不关闭 GL-04c**（余项见 §2/§3）。
 
 | 项 | 值 |
 |---|---|
-| 章节状态 | 🟡 规范正文已写；实现只有原子类型/原子指令/`fence`（✅，仅 x86_64 运行级）；内存模型/happens-before/`Send`/`Sync`/线程/原语/ISR 检查 ⬜（GL-04c ⬜，22 章 GAP-03） |
+| 章节状态 | 🟡 规范正文已写；语言层静态契约（原子/`fence`、`Send`/`Sync`、`CriticalSection`/`Shared`/`SpinLock`/`Once`/`Guard`、ISR-1..9、CS/Guard/Once 效果检查）✅ 已落（2027-01-02，GL-04c M1）；线程 API/`Mutex`/TLS（GL-11c/OQ-U-08）、SMP/litmus/ARM QEMU（最终验证）、happens-before 进借用（OQ-U-08）、`Cell`/`RefCell` 未落（GL-04c 仍不关闭，22 章 GAP-03） |
 | 事实基线 | `crates/l-mir/src/mir.rs:295/301/309/354/493`（原子与 `fence` 的 MIR 指令）、`crates/l-hir/src/check.rs:891-995`（内存序校验）、`crates/l-codegen-llvm/src/emit.rs:2390-2399/2904-2982/3506-3519`（LLVM 原子/fence 降级）；测试清单见 §8。测试数/阶段以 `status/manifest.json` 为准 |
 | 上游 | 01 §4.2/§4.3/§6、02 §4.3/§4.5、10 §3.9、13 §13.4.3、22 章 GAP-03/07/18 |
 | 下游 | 12（`#[interrupt]`/启动桩）、13（`core` 原语落地）、17 §3.2.16（GL-04c）、24 章（平台契约） |
@@ -82,10 +82,10 @@
 |---|---|---|---|---|
 | **CONC-1** | 安全子集**无数据竞争**（目标）：跨上下文共享的可变状态必须原子或锁/CS 保护 | UB（数据竞争） | §4.2/§4.4/§4.5 检查（目标）；当前无检查 | ⬜ GAP-03 |
 | **CONC-2** | **无隐藏锁、无隐藏线程**：语言不插入锁/不隐式创建线程/不隐式原子化（INV-04） | 不可预测成本 | 语法层无此类构造；原语必须显式调用 | ✅（原语都未实现，因此也未被隐藏） |
-| **CONC-3** | **共享即显式**：跨上下文共享只能是 `AtomicU*`、`Cap`/`Shared<T>`、或 `unsafe`+理由；不默认共享 | 错值/UB | §4.2 RACE-2、§4.4 | 🟡 第 152 轮：`Shared<T>` 令牌门控已落（第 155 轮起支持 Copy 纯数据 T；`E-TYPE-MISMATCH` 无令牌）；线程/锁/跨上下文 API ⬜ |
-| **CONC-4** | **中断安全**：ISR 只碰 `'static`、不借用主栈、不分配、不阻塞 | 错值/UB/死锁 | §4.5 ISR-1..ISR-9 | 🟡 第 142–158 轮：ISR-1/2/3/4/5/6/7/8/9 静态检查已落（ISR-4 阻塞=`#[blocking]` 调用图，ISR-8 嵌套 CS=`E-ISR-CS`；**第 158 轮**：ISR/`#[no_alloc]` 调库函数或无函数体 extern 声明 → `E-ISR-EXTERN`/`E-UNSUPPORTED`）；可睡 `Mutex`/优先级/锁序 ⬜ |
+| **CONC-3** | **共享即显式**：跨上下文共享只能是 `AtomicU*`、`Cap`/`Shared<T>`、或 `unsafe`+理由；不默认共享 | 错值/UB | §4.2 RACE-2、§4.4 | 🟡 第 152 轮：`Shared<T>` 令牌门控已落（第 155 轮起支持 Copy 纯数据 T；`E-TYPE-MISMATCH` 无令牌）；线程/跨上下文 API ⬜；**✅ 2027-01-02：`Shared<T>`、`CriticalSection`、`SpinLock<T>`、`Once<T>`、`SpinGuard<T>` 已落（GL-04c M1）** |
+| **CONC-4** | **中断安全**：ISR 只碰 `'static`、不借用主栈、不分配、不阻塞 | 错值/UB/死锁 | §4.5 ISR-1..ISR-9 | 🟡 第 142–158 轮：ISR-1/2/3/4/5/6/7/8/9 静态检查已落（ISR-4 阻塞=`#[blocking]` 调用图，ISR-8 嵌套 CS=`E-ISR-CS`；**第 158 轮**：ISR/`#[no_alloc]` 调库函数或无函数体 extern 声明 → `E-ISR-EXTERN`/`E-UNSUPPORTED`）；**✅ 2027-01-02：ISR 禁 `spin_lock`/`call_once`（SL-5/OC-4）、CS 内禁 `spin_lock`/`call_once`（SL-6/OC-4）、guard 内禁调用（SL-3）已落**；可睡 `Mutex`/优先级/锁序 ⬜ |
 | **CONC-5** | **单核/SMP 同一套模型**：单核是"核数=1"的实例；不得把"单核所以不用同步"写进语义 | 换核即错值 | §4.2 定义、§4.7 启动 | ⬜ |
-| **CONC-6** | **`no_std` 前提**：原子/`fence` 是编译器内建、不依赖 libc；锁/线程不得进入内核必需路径 | 裸机不可链接 | 13 §13.3.3 边界、§4.6 分层 | 🟡 原子/fence 内建 ✅；锁/线程 ⬜ |
+| **CONC-6** | **`no_std` 前提**：原子/`fence` 是编译器内建、不依赖 libc；锁/线程不得进入内核必需路径 | 裸机不可链接 | 13 §13.3.3 边界、§4.6 分层 | 🟡 原子/fence 内建 ✅；`SpinLock`/`Once`（无隐藏分配）✅；线程 API/`Mutex`/TLS ⬜（OQ-U-08/GL-11c） |
 | **CONC-7** | **原子序显式**：所有原子操作必须给 `Ordering`（无默认值），`SeqCst` 不是默认（13 R-13.3.4-d） | 性能/同步二选一错 | §4.3 ATO-3；checker 已强制 | ✅（内存序规则测试） |
 | **CONC-8** | **`volatile` ≠ 同步**：volatile 不提供原子性、不提供 happens-before（13 R-13.3.4-g） | UB（伪同步） | §4.8 BAR-1 | 🟡 volatile 已内建；规则未进检查 |
 | **CONC-9** | **缺口未关不得宣称**：GAP-03 关闭前，对外不得写"内存模型已定/并发安全/多核可用" | 误导 | 22 章 §1 承诺表 | ✅（文档侧已约束） |
@@ -198,16 +198,16 @@
 | **ISR-8** | 嵌套中断允许，但（a）共享状态操作必须单原子或持令牌；（b）**MUST NOT** 获取"低优先级已持有且未被本优先级屏蔽"的锁（死锁）；目标 `CriticalSection` 携带屏蔽优先级 | 有定义（死锁）/报错 | 🟡 第 148 轮：**嵌套软件中断**（`int 0x81` 在 `int 0x80` 的 ISR 内）QEMU 验证外层 GP 局部与 `f64`/XMM 现场原样可用（`isr_async.rs`，串口 `BLIOD`）；(a) 的共享状态仍靠 ISR-7/ISR-9；**第 151 轮 ISR-8 静态检查**：ISR 调用图（直接/经 helper）内创建 `CriticalSection` 令牌（`critical_section_enter()` 或等价 `pushfq; pop; cli`）→ `E-ISR-CS`；**第 154 轮**：ISR 调用图内间接调用 → `E-ISR-INDIRECT`（无法证明不建令牌/不加锁）；优先级屏蔽/锁序/死锁检查仍 ⬜ |
 | **ISR-9** | `#[interrupt(N)]` 目前**只是 codegen 桩**（ABI 见 12 §12.3.5-c，保存集见 12 §12.3.5.1），**无语义检查**；函数体仍受域/`unsafe` 规则。每个 ISR 修改的静态状态必须在 `#[unsafe(reason)]` 写明"谁保证不并发访问"（单核关中断/优先级/原子） | 报错（目标/工具级） | ✅ 第 148 轮：ISR 调用图（含经 helper）碰**任何可变静态状态**（`static mut` + `AtomicU32/U64`）而 handler 没有 `#[unsafe(reason = "...")]` → `E-ISR-REASON`；只读 `static`、不碰静态状态的 ISR 不要求；理由可被 `lanc audit unsafe` 列出。ISR-1/2/3/6/7 已由 `l-mir` verify 检查（第 142–143 轮） |
 
-### 4.6 同步原语目标形态（L9.5/1.0 内（D103）；SYN-2/SYN-3 已落（第 156 轮补临界区效果检查），其余 ⬜）
+### 4.6 同步原语目标形态（L9.5/1.0 内（D103）；SYN-2/3/4/6 已落（`CriticalSection`/`Shared<T>`/`SpinLock<T>`+`SpinGuard<T>`/`Once<T>`+`call_once`+`once_get`，GL-04c M1），SYN-5 `Mutex`/SYN-7 线程 API 未落（OQ-U-08/GL-11c））
 
 | 编号 | 原语（暂定名） | 语义（目标） | 禁止 |
 |---|---|---|---|
 | **SYN-1** | 通用 | 所有锁/令牌**显式**；获取/释放成本可预测；不得隐藏锁（CONC-2） | 在 ISR 用可睡原语 |
 | **SYN-2** | `CriticalSection`（✅ 第 150 轮：`critical_section_enter()` 返回 RAII 令牌；第 152 轮 `Shared<T>` 令牌门控第一刀；第 153 轮令牌类型可命名 `&CriticalSection` 参数/返回/字段，但仍只能由 `critical_section_enter()` 产生；**第 156 轮：临界区内效果检查**——令牌持有期间禁止分配/释放、`print`/`kprint`、`#[blocking]` 调用（含经调用链）、未知外部/间接调用 → `E-CS-EFFECT`） | 单核关中断令牌：`enter()` 关本核中断并返回令牌；令牌**非 `Copy` 非 `Send` 非 `Sync`**；退出恢复**先前 IF**（不是无条件 `sti`）；可嵌套（每层令牌各自存 flags）；临界区内禁止分配/阻塞/未知外部调用 | 跨上下文传递令牌；在临界区内调用可能重入的代码；伪造令牌（未初始化 `let`、`const`、`static`、返回 `&CriticalSection` → 拒绝）；临界区内分配/阻塞/未知外部调用（`E-CS-EFFECT`，第 156 轮） |
 | **SYN-3** | `Shared<T>`（✅ 第 152 轮第一刀：`shared_new(v)`；`shared_read(shared, &token)` / `shared_write(shared, &token, v)`；**第 155 轮起 T = 纯数据**（标量/裸指针/结构体/数组/元组）；**R16（2026-12-19）起纯数据枚举也可**（`Color`/`Msg(i64)`/`Option<i64>`/`Result`/嵌套枚举；整值 volatile load/store `%enum.N`）；含引用/String/Vec/Atomic/令牌载荷（结构体或枚举）仍拒绝；第 153 轮 helper 可接 `&CriticalSection`） | 只能凭 `&CriticalSection` 令牌访问；无令牌无法取得 `&T`/`&mut T`（安全访问的编译期证明）。v1 形态：读是 `T` 的**拷贝**、写是**整值替换**（不返回引用 → 不会把 `&mut T` 带出令牌生命周期；聚合是整值 volatile load/store）；`Shared<T>` 非 Copy（move 后源不可用）；`Send`/`Sync` 都要求 `T: Send`；可命名类型（`&Shared<T>` 参数/返回）；令牌类型可命名（第 153 轮），但只能由 `critical_section_enter()` 产生 | 无令牌访问（`E-TYPE-MISMATCH`）；把 `&mut T` 带出令牌生命周期（v1 结构上不可能：不返回引用）；`Shared<含引用/String/Vec/Atomic/令牌的 T>`（`E-UNSUPPORTED`；纯数据枚举 R16 起允许）；`drop(shared)`（`E-DROP-CAP`）；`static` 初始化（`E-UNSUPPORTED`）；复制令牌（`[cs, cs]`/`H(cs)` 后再用源 → `E-USE-AFTER-MOVE`，第 153 轮补齐） |
-| **SYN-4** | `SpinLock<T>` | SMP 自旋锁：CAS(acquire) 获取、release 释放；guard **非 `Send`**；自旋期间不关中断 → 与 ISR 共享的锁必须 `lock_irqsave(&cs)`；单核优先用 `CriticalSection` | 在 ISR 用裸 `SpinLock` |
+| **SYN-4** | `SpinLock<T>` | SMP 自旋锁：CAS(acquire) 获取、release 释放；guard **非 `Send`**；自旋期间不关中断 → 与 ISR 共享的锁必须 `lock_irqsave(&cs)`（组合 API 未落；当前规则禁 CS↔SpinLock 嵌套）；单核优先用 `CriticalSection`；**✅ 2027-01-02 GL-04c M1 已落：`spin_new`/`spin_lock(&lock)->SpinGuard<T>`（CAS acq_rel acquire 自旋、guard drop release store、guard 非 Send、SL-2/3/6 与 ISR-SL-5 静态规则、x86_64 asm 4 O 级证据）** | 在 ISR 用裸 `SpinLock` |
 | **SYN-5** | `Mutex<T>` | 可睡锁：**仅线程/宿主层可用**，内核 v1 不承诺（无调度器）；被中断上下文可抢占时持有 = 死锁风险 | ISR、持有 `SpinLock`/CS 时使用 |
-| **SYN-6** | `Once<T>` | 状态机 `Uninit→InProgress→Done`；`call_once` 可多上下文并发；初始化函数必须不分配/不阻塞（含 ISR 调用）；**不可重入** | 递归 `call_once` |
+| **SYN-6** | `Once<T>` | 状态机 `Uninit→InProgress→Done`；`call_once` 可多上下文并发；初始化函数必须不分配/不阻塞（含 ISR 调用）；**不可重入**；**✅ 2027-01-02 GL-04c M1 已落：`once_new`/`call_once(&once, init)`/`once_get(&once) -> Option<T>`（标量+聚合；OC-2..4 效果/调用图检查；ISR 仅 `once_get` 放行）** | 递归 `call_once` |
 | **SYN-7** | 线程 API（**当前 1.0 GL-11c；D88**；暂定 `thread::spawn`/`join`；`has_threads`/API 形状见 24 章）**与 async 边界** | `spawn` 要求 `F: Send + 'static`；`join` 建立 HB；**不承诺 async 语法/调度器**——不做 async/await 语法、无隐藏线程/隐藏锁；async/事件循环为库（GL-11c），驱动可用线程/事件循环（02 §4.5） | `spawn` 缺 `Send`/`'static`；把 async 语法当 1.0 能力 |
 
 > **R18 OQ（2026-12-19，主线）**：SYN-4..7 的 API 形状/前置/验收 → **OQ-U-08**（线程/`SpinLock`/`Mutex`/`Once`/SMP/litmus/HB 借用/优先级/锁序；依赖用户泛型 GL-04b 与调度器/线程层，GL-04b 前不写半成品 API）；`Shared<&T>`/引用 T → **OQ-U-07**（需生命周期/NLL；`Shared<*mut T>` 为 v1 逃生口）；`Vec` owned 元素 move/消费式 for-each/条件分支流敏感 move → **OQ-U-09**（tombstone/drop flags + 路径敏感 move_check；D63 修订）。详见 19 §4.11、`docs/l9.5/gap-03-remaining-oq-2026-12-19.md`、P-34。**OQ 不是实现**：GAP-03 仍 🟡。
