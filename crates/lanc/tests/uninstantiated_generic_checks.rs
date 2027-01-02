@@ -154,6 +154,13 @@ struct BuiltinFields<T> {
     e: [u8; 3],
     f: &str,
     g: *mut T,
+}
+struct Defaulted<T = Vec<i64>, U = Option<T>> {
+    a: T,
+    b: U,
+}
+fn bounded<T: UnusedBuiltinTr<i64>>(x: T) T {
+    return x
 }"#],
         r#"    let x: i64 = 0i64
     let mut i: i64 = 0i64
@@ -397,6 +404,51 @@ impl<T> P<T> {
     fn m<T>(&self, x: T, x: T) T
 }"#,
             "E-RESOLVE-DUPLICATE",
+        ),
+        (
+            "unknown_typeparam_default.man",
+            r#"struct P<T = Nope> {
+    a: T,
+}"#,
+            "E-TYPE-UNKNOWN",
+        ),
+        (
+            "unknown_bound_arg.man",
+            r#"trait Tr<T> {
+    fn m(&self) T
+}
+struct P<T: Tr<Nope>> {
+    a: T,
+}"#,
+            "E-TYPE-UNKNOWN",
+        ),
+        (
+            "unknown_impl_trait_arg.man",
+            r#"trait Tr<T> {
+    fn m(&self) i64
+}
+struct Wrap<T> {
+    v: T,
+}
+impl<T> Tr<Nope> for Wrap<T> {
+    fn m(&self) i64 {
+        return 0i64
+    }
+}"#,
+            "E-TYPE-UNKNOWN",
+        ),
+        (
+            "unknown_impl_self_arg.man",
+            r#"struct Pair<A, B> {
+    a: A,
+    b: B,
+}
+impl<T> Pair<Nope, T> {
+    fn g(&self) i64 {
+        return 0i64
+    }
+}"#,
+            "E-TYPE-UNKNOWN",
         ),
     ];
     for (name, decl, code) in cases {

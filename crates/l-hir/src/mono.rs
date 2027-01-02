@@ -11837,6 +11837,15 @@ impl<'a> Mono<'a> {
                         collect_dup_params(&f.name, &f.params, &mut diags);
                         collect_uninstantiated_body(&f.name, &f.body, &mut diags);
                         let scope = type_param_scope(&f.type_params);
+                        check_type_param_decl_types(
+                            &f.type_params,
+                            &f.name,
+                            &scope,
+                            &known_named,
+                            &known_generic,
+                            &known_traits,
+                            &mut diags,
+                        );
                         for p in &f.params {
                             push_unknown_type_diag(
                                 &p.ty,
@@ -11875,6 +11884,15 @@ impl<'a> Mono<'a> {
                 Item::Struct(s) => {
                     if !s.type_params.is_empty() && !instantiated_types.contains(&s.name) {
                         let scope = type_param_scope(&s.type_params);
+                        check_type_param_decl_types(
+                            &s.type_params,
+                            &s.name,
+                            &scope,
+                            &known_named,
+                            &known_generic,
+                            &known_traits,
+                            &mut diags,
+                        );
                         for fld in &s.fields {
                             push_unknown_type_diag(
                                 &fld.ty,
@@ -11905,6 +11923,15 @@ impl<'a> Mono<'a> {
                 Item::Enum(e) => {
                     if !e.type_params.is_empty() && !instantiated_types.contains(&e.name) {
                         let scope = type_param_scope(&e.type_params);
+                        check_type_param_decl_types(
+                            &e.type_params,
+                            &e.name,
+                            &scope,
+                            &known_named,
+                            &known_generic,
+                            &known_traits,
+                            &mut diags,
+                        );
                         for v in &e.variants {
                             for t in &v.fields {
                                 push_unknown_type_diag(
@@ -11942,6 +11969,38 @@ impl<'a> Mono<'a> {
                         !self.instantiated_generic_impls.contains(&impl_ptr)
                     };
                     if impl_uninstantiated {
+                        let impl_scope = type_param_scope(&imp.type_params);
+                        check_type_param_decl_types(
+                            &imp.type_params,
+                            "impl",
+                            &impl_scope,
+                            &known_named,
+                            &known_generic,
+                            &known_traits,
+                            &mut diags,
+                        );
+                        push_unknown_type_diag(
+                            &imp.self_ty,
+                            imp.span,
+                            "impl",
+                            &impl_scope,
+                            &known_named,
+                            &known_generic,
+                            &known_traits,
+                            &mut diags,
+                        );
+                        for a in &imp.trait_args {
+                            push_unknown_type_diag(
+                                a,
+                                imp.span,
+                                "impl",
+                                &impl_scope,
+                                &known_named,
+                                &known_generic,
+                                &known_traits,
+                                &mut diags,
+                            );
+                        }
                         for (i, m) in imp.methods.iter().enumerate() {
                             if imp.methods[..i].iter().any(|q| q.name == m.name) {
                                 diags.push((
@@ -11957,6 +12016,15 @@ impl<'a> Mono<'a> {
                             }
                             let mut scope = type_param_scope(&imp.type_params);
                             scope.extend(type_param_scope(&m.type_params));
+                            check_type_param_decl_types(
+                                &m.type_params,
+                                &m.name,
+                                &scope,
+                                &known_named,
+                                &known_generic,
+                                &known_traits,
+                                &mut diags,
+                            );
                             for p in &m.params {
                                 push_unknown_type_diag(
                                     &p.ty,
@@ -12026,6 +12094,15 @@ impl<'a> Mono<'a> {
                             }
                             let mut scope = type_param_scope(&imp.type_params);
                             scope.extend(type_param_scope(&m.type_params));
+                            check_type_param_decl_types(
+                                &m.type_params,
+                                &m.name,
+                                &scope,
+                                &known_named,
+                                &known_generic,
+                                &known_traits,
+                                &mut diags,
+                            );
                             for p in &m.params {
                                 push_unknown_type_diag(
                                     &p.ty,
@@ -12068,6 +12145,16 @@ impl<'a> Mono<'a> {
                     if !t.type_params.is_empty()
                         || t.methods.iter().any(|m| !m.type_params.is_empty())
                     {
+                        let trait_scope = type_param_scope(&t.type_params);
+                        check_type_param_decl_types(
+                            &t.type_params,
+                            &t.name,
+                            &trait_scope,
+                            &known_named,
+                            &known_generic,
+                            &known_traits,
+                            &mut diags,
+                        );
                         let trait_inst = !t.type_params.is_empty()
                             && self.trait_dedup.keys().any(|(base, _)| base == &t.name);
                         for m in &t.methods {
@@ -12085,6 +12172,15 @@ impl<'a> Mono<'a> {
                             collect_dup_params(&m.name, &m.params, &mut diags);
                             let mut scope = type_param_scope(&t.type_params);
                             scope.extend(type_param_scope(&m.type_params));
+                            check_type_param_decl_types(
+                                &m.type_params,
+                                &m.name,
+                                &scope,
+                                &known_named,
+                                &known_generic,
+                                &known_traits,
+                                &mut diags,
+                            );
                             for p in &m.params {
                                 push_unknown_type_diag(
                                     &p.ty,
@@ -13786,6 +13882,46 @@ fn push_unknown_type_diag(
             format!("未知类型 `{u}`（泛型 `{owner}` 的未实例化模板）"),
             "先定义 struct/enum，或检查类型名拼写；实例化后会做完整类型检查",
         ));
+    }
+}
+
+/// 2027-01-02 GL-04b：类型形参默认值与约束实参中的未知类型名检查（未实例化泛型声明）。
+fn check_type_param_decl_types(
+    tps: &[ast::TypeParam],
+    owner: &str,
+    type_scope: &HashSet<String>,
+    known_named: &HashSet<String>,
+    known_generic: &HashSet<String>,
+    known_traits: &HashSet<String>,
+    diags: &mut Vec<(Span, &'static str, String, &'static str)>,
+) {
+    for p in tps {
+        if let Some(def) = &p.default_ty {
+            push_unknown_type_diag(
+                def,
+                p.span,
+                owner,
+                type_scope,
+                known_named,
+                known_generic,
+                known_traits,
+                diags,
+            );
+        }
+        for b in &p.bounds {
+            for a in &b.args {
+                push_unknown_type_diag(
+                    a,
+                    p.span,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+            }
+        }
     }
 }
 
