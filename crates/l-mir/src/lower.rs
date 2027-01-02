@@ -1716,6 +1716,28 @@ fn eval_const_fn_body(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// 2027-01-02 GL-11a：const fn 求值的 for-each 数组迭代项（数组常量或零值 → 长度项）。
+fn eval_const_array_items(
+    src: &HirExpr,
+    src_ty: TyId,
+    elem: TyId,
+    len: u64,
+    span: l_frontend::Span,
+    types: &TypeTable,
+    consts: &[HirConst],
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
+) -> Result<Vec<GlobalInit>, (l_frontend::Span, String)> {
+    match eval_const_expr(src, src_ty, types, consts, fns, ctx)? {
+        GlobalInit::Zero => Ok(vec![const_zero_value(types, elem); len as usize]),
+        GlobalInit::Aggregate(v) if v.len() == len as usize => Ok(v),
+        _ => Err((
+            span,
+            format!("const fn 的 for-each 迭代源不是数组常量（期望长度 {len}）"),
+        )),
+    }
+}
+
 fn eval_const_block_impl(
     block: &HirBlock,
     ret_ty: TyId,
@@ -1950,52 +1972,139 @@ fn eval_const_block_impl(
             HirStmt::Break => return Ok(ConstFlow::Break),
             HirStmt::Continue => return Ok(ConstFlow::Continue),
             // GL-11a 主线 R20（2026-12-19）：`for x in xs`（数组常量）——支持局部数组、`const` 数组与数组字面量；
-            // 每轮扣 loop_fuel（4096）；`break`/`continue`/`return` 语义同整数范围 for。切片/Vec 仍显式拒绝。
+            // 2027-01-02：另支持数组切片 `arr[a..b]`/`arr[..]`（基为数组或 `&数组`，切片基须是数组常量）。
+            // 每轮扣 loop_fuel（4096）；`break`/`continue`/`return` 语义同整数范围 for。Vec/切片引用仍显式拒绝。
             HirStmt::ForEach { local, iter, body } => {
                 let Some(it_ty) = iter.ty else {
                     return Err((iter.span, "const fn 的 for-each 迭代源缺少类型".to_string()));
                 };
-                // GL-11a：迭代源 = 数组值，或 `&数组`/`&mut 数组`（取 `&` 内的数组表达式；Copy 元素
-                // 按值迭代，与运行期 `for x in &arr` 对 Copy 元素的语义一致）。切片/Vec 仍显式拒绝。
-                let (src_expr, src_ty) = match &iter.kind {
+                let items: Vec<GlobalInit> = match &iter.kind {
                     HirExprKind::Unary {
                         op: UnOp::Ref | UnOp::RefMut,
                         expr: inner_e,
                     } => match inner_e.ty {
-                        Some(t) if matches!(types.data(t), TyData::Array { .. }) => (&**inner_e, t),
-                        _ => {
+                        Some(t) => match types.data(t).clone() {
+                            TyData::Array { elem, len } => {
+                                let items = eval_const_array_items(
+                                    inner_e, t, elem, len, iter.span, types, consts, fns, ctx,
+                                )?;
+                                items
+                            }
+                            _ => {
+                                return Err((
+                                    iter.span,
+                                    "const fn 的 for-each 只支持数组/`&数组`/数组切片（切片引用/Vec 迭代暂不支持）"
+                                        .to_string(),
+                                ))
+                            }
+                        },
+                        None => {
                             return Err((
                                 iter.span,
-                                "const fn 的 for-each 只支持数组或 `&数组`（切片/Vec 迭代暂不支持）"
+                                "const fn 的 for-each 只支持数组/`&数组`/数组切片（切片引用/Vec 迭代暂不支持）"
                                     .to_string(),
-                            ));
+                            ))
                         }
                     },
-                    _ => (iter, it_ty),
-                };
-                let (elem, len) = match types.data(src_ty) {
-                    TyData::Array { elem, len } => (*elem, *len),
-                    _ => {
-                        return Err((
-                            iter.span,
-                            "const fn 的 for-each 只支持数组或 `&数组`（切片/Vec 迭代暂不支持）"
-                                .to_string(),
-                        ));
-                    }
-                };
-                let items: Vec<GlobalInit> =
-                    match eval_const_expr(src_expr, src_ty, types, consts, fns, ctx)? {
-                        GlobalInit::Zero => vec![const_zero_value(types, elem); len as usize],
-                        GlobalInit::Aggregate(v) if v.len() == len as usize => v,
-                        _ => {
+                    HirExprKind::Slice { base, start, end } => {
+                        // 基可为数组值，或 `&数组` 表达式（解引用到数组）。
+                        let (base_expr, base_ty) = match &base.kind {
+                            HirExprKind::Unary {
+                                op: UnOp::Ref | UnOp::RefMut,
+                                expr: inner,
+                            } => {
+                                let Some(t) = inner.ty else {
+                                    return Err((
+                                        iter.span,
+                                        "const fn 的 for-each 切片基缺少类型".to_string(),
+                                    ));
+                                };
+                                (&**inner, t)
+                            }
+                            _ => match base.ty {
+                                Some(t) => (&**base, t),
+                                None => {
+                                    return Err((
+                                        iter.span,
+                                        "const fn 的 for-each 切片基缺少类型".to_string(),
+                                    ))
+                                }
+                            },
+                        };
+                        let mut core = base_ty;
+                        while let TyData::Ref { inner, .. } = types.data(core) {
+                            core = *inner;
+                        }
+                        let (elem, len) = match types.data(core).clone() {
+                            TyData::Array { elem, len } => (elem, len),
+                            _ => {
+                                return Err((
+                                    iter.span,
+                                    "const fn 的 for-each 切片基只支持数组（Vec/切片基暂不支持）"
+                                        .to_string(),
+                                ))
+                            }
+                        };
+                        let all = eval_const_array_items(
+                            base_expr, base_ty, elem, len, iter.span, types, consts, fns, ctx,
+                        )?;
+                        let Some(usize_ty) = start.ty.or_else(|| end.as_ref().and_then(|e| e.ty))
+                        else {
+                            return Err((
+                                iter.span,
+                                "const fn 的 for-each 切片边界缺少类型".to_string(),
+                            ));
+                        };
+                        let s = match eval_const_expr(start, usize_ty, types, consts, fns, ctx)? {
+                            GlobalInit::Int(v) => v,
+                            _ => {
+                                return Err((
+                                    start.span,
+                                    "const fn 的 for-each 切片起点必须是整数常量".to_string(),
+                                ))
+                            }
+                        };
+                        let t = match end {
+                            Some(e) => {
+                                match eval_const_expr(e, usize_ty, types, consts, fns, ctx)? {
+                                    GlobalInit::Int(v) => v,
+                                    _ => {
+                                        return Err((
+                                            e.span,
+                                            "const fn 的 for-each 切片终点必须是整数常量"
+                                                .to_string(),
+                                        ))
+                                    }
+                                }
+                            }
+                            None => len,
+                        };
+                        if s > t || t > len {
                             return Err((
                                 iter.span,
                                 format!(
-                                    "const fn 的 for-each 迭代源不是数组常量（期望长度 {len}）"
+                                    "const fn 的 for-each 切片范围 {s}..{t} 越界（数组长度 {len}）"
                                 ),
                             ));
                         }
-                    };
+                        all[s as usize..t as usize].to_vec()
+                    }
+                    _ => match types.data(it_ty).clone() {
+                        TyData::Array { elem, len } => {
+                            let items = eval_const_array_items(
+                                iter, it_ty, elem, len, iter.span, types, consts, fns, ctx,
+                            )?;
+                            items
+                        }
+                        _ => {
+                            return Err((
+                                iter.span,
+                                "const fn 的 for-each 只支持数组/`&数组`/数组切片（切片引用/Vec 迭代暂不支持）"
+                                    .to_string(),
+                            ))
+                        }
+                    },
+                };
                 for item in items {
                     if ctx.loop_fuel == 0 {
                         return Err((

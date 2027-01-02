@@ -462,6 +462,7 @@ const fn mkforeach_slice(x: usize) Pair {
     }
     return Pair(s + x, s)
 }
+const PFSL: Pair = mkforeach_slice(10usize)
 const fn sum_slice(n: usize) usize {
     let arr = [1usize, 2usize, 3usize, 4usize]
     let mut s = 0usize
@@ -674,6 +675,10 @@ fn main() i64 {
     if ls2[4] != 0u8 { return 99i64 }
     let ss0: [u8; sum_slice(10usize)] = [0u8; 15]
     if ss0[14] != 0u8 { return 102i64 }
+    let pfsl0: [u8; PFSL.a] = [0u8; 15]
+    if pfsl0[14] != 0u8 { return 103i64 }
+    let pfsl1: [u8; PFSL.b] = [0u8; 5]
+    if pfsl1[4] != 0u8 { return 104i64 }
     return 0i64
 }
 "#;
