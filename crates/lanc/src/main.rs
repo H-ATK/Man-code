@@ -1497,6 +1497,18 @@ impl Allocator for Region {
                     && u.path[2] == "Rc"
         )
     });
+    // 2027-01-03 GL-11c R13：`std::sync::Arc` 跨线程引用计数（原子计数）——导入时注入定义
+    // （同时按需注入 MaybeUninit）。
+    let uses_arc = program.items.iter().any(|it| {
+        matches!(
+            it,
+            l_frontend::ast::Item::Use(u)
+                if u.path.len() == 3
+                    && u.path[0] == "std"
+                    && u.path[1] == "sync"
+                    && u.path[2] == "Arc"
+        )
+    });
     // 2027-01-03 GL-11c R13：`std::sync::Ordering`（原子内存序枚举）——导入时注入枚举。
     let uses_ordering = program.items.iter().any(|it| {
         matches!(
@@ -1862,7 +1874,7 @@ unsafe fn forget<T>(value: T) {
         program.items.extend(md_ast.program.items);
     }
 
-    if uses_maybe_uninit || uses_rc {
+    if uses_maybe_uninit || uses_rc || uses_arc {
         // v1：`MaybeUninit<T>` 按类型包装内部值；`uninit()` 以 all-zero 位模式表示未初始化存储
         // （zeroed() 对任意 T 开放；零位非法类型须先 write/覆盖），`assume_init` 为 unsafe（调用者保证已初始化）。
         // 内部值不运行 Drop（l-types `is_maybe_uninit` 同 ManuallyDrop）。
@@ -1976,6 +1988,73 @@ impl<T> Drop for Rc<T> {
             return ExitCode::FAILURE;
         }
         program.items.extend(rc_ast.program.items);
+    }
+
+    if uses_arc {
+        // v1：`Arc<T>` 跨线程引用计数。结构与 `Rc<T>` 对称，共享堆块 `ArcBox<T>` 同样以
+        // MaybeUninit<T> 槽位 + AtomicUsize 计数管理；区别在 l-types：`Arc<T>` 的 Send/Sync
+        // 随 T: Send + Sync（arc_inner 从 ptr→ArcBox→MaybeUninit 取出 T），Rc 为 !Send/!Sync。
+        // 同样因 mono 对 owned 泛型参数传给方法参数的 E-DOUBLE-DROP 误报，new 用 mem_replace 内联写槽位。
+        let arc_src = r#"struct ArcBox<T> {
+    strong: usize,
+    value: MaybeUninit<T>,
+}
+struct Arc<T> {
+    ptr: *mut ArcBox<T>,
+}
+impl<T> Arc<T> {
+    fn new(value: T) Arc<T> {
+        let mut raw: *mut u8 = 0usize as *mut u8
+        unsafe {
+            raw = alloc(size_of::<ArcBox<T>>(), align_of::<ArcBox<T>>())
+        }
+        let p: *mut ArcBox<T> = raw as *mut ArcBox<T>
+        unsafe {
+            *p = ArcBox(1usize, MaybeUninit::uninit())
+            let old: T = mem_replace(&mut (*p).value.value, value)
+            let _leak: MaybeUninit<T> = MaybeUninit::new(old)
+        }
+        return Arc(p)
+    }
+    fn clone(&self) Arc<T> {
+        let rp: *mut ArcBox<T> = self.ptr
+        unsafe {
+            let _ = atomic_fetch_add_usize((&mut (*rp).strong) as *mut usize as *mut AtomicUsize, 1usize, 4u32)
+        }
+        return Arc(rp)
+    }
+    fn strong_count(&self) usize {
+        let rp: *mut ArcBox<T> = self.ptr
+        unsafe {
+            return atomic_load_usize((&mut (*rp).strong) as *mut usize as *mut AtomicUsize, 0u32)
+        }
+    }
+    fn with<U>(&self, f: fn(&T) -> U) U {
+        let rp: *mut ArcBox<T> = self.ptr
+        unsafe {
+            return f(&(*rp).value.value)
+        }
+    }
+}
+impl<T> Drop for Arc<T> {
+    fn drop(&mut self) {
+        unsafe {
+            let p: *mut ArcBox<T> = self.ptr
+            let old: usize = atomic_fetch_add_usize((&mut (*p).strong) as *mut usize as *mut AtomicUsize, 18446744073709551615usize, 4u32)
+            if old == 1usize {
+                (*p).value.assume_init_drop()
+                free(p as *mut u8)
+            }
+        }
+    }
+}
+"#;
+        let fid = sources.add(std::path::Path::new("<sync_arc>"), arc_src.to_string());
+        let arc_ast = parse_with_file(arc_src, fid);
+        if report_map(&sources, diag_json, &arc_ast.diags) {
+            return ExitCode::FAILURE;
+        }
+        program.items.extend(arc_ast.program.items);
     }
 
     if uses_ordering {

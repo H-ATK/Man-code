@@ -2127,6 +2127,11 @@ impl Resolver<'_> {
             && u.path.get(1).map(|s| s == "rc").unwrap_or(false)
             && u.path.last().map(|s| s == "Rc").unwrap_or(false)
             && self.types.target().pointer_bits == 64;
+        // 2027-01-03 GL-11c R13：`std::sync::Arc` 跨线程引用计数（v1 仅 64 位目标）。
+        let arc_import = u.path.first().map(|s| s == "std").unwrap_or(false)
+            && u.path.get(1).map(|s| s == "sync").unwrap_or(false)
+            && u.path.last().map(|s| s == "Arc").unwrap_or(false)
+            && self.types.target().pointer_bits == 64;
         if u.path.first().map(|s| s == "std").unwrap_or(false)
             && !self.platform.std_available()
             && !region_import
@@ -2138,6 +2143,7 @@ impl Resolver<'_> {
             && !mem_import
             && !ordering_import
             && !rc_import
+            && !arc_import
         {
             self.diags.push(
                 Diagnostic::error(
@@ -2199,6 +2205,7 @@ impl Resolver<'_> {
                         "ManuallyDrop" | "forget" | "MaybeUninit" | "zeroed"
                     ))
                 || (module == "rc" && member == "Rc" && self.types.target().pointer_bits == 64)
+                || (module == "sync" && member == "Arc" && self.types.target().pointer_bits == 64)
             {
                 return;
             }

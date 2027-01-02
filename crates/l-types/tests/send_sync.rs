@@ -364,3 +364,75 @@ fn rc_with_raw_pointer_is_not_send_sync() {
         "Rc 持有裸指针应非 Send/非 Sync"
     );
 }
+
+/// 2027-01-03 GL-11c R13：`Arc<T>` 的 Send/Sync ⇔ T: Send + Sync（arc_inner 从
+/// ptr→ArcBox→MaybeUninit 取出 T）；Rc 与 Arc 的跨线程差异由此体现。
+#[test]
+fn arc_send_sync_follows_inner() {
+    let mut t = table();
+    let i64_ty = t.i64();
+    let usize_ty = t.usize();
+    let string = t.string_ty();
+    let raw = t.ptr(true, i64_ty);
+
+    let mu_i = t.define_struct("MaybeUninit$i64", vec![("value".to_string(), i64_ty)]);
+    let box_i = t.define_struct(
+        "ArcBox$i64",
+        vec![
+            ("strong".to_string(), usize_ty),
+            ("value".to_string(), mu_i),
+        ],
+    );
+    let ptr_i = t.ptr(true, box_i);
+    let arc_i = t.define_struct("Arc$i64", vec![("ptr".to_string(), ptr_i)]);
+    assert_eq!(send_sync(&t, arc_i), (true, true), "Arc<i64> 应 Send+Sync");
+
+    let mu_s = t.define_struct("MaybeUninit$String", vec![("value".to_string(), string)]);
+    let box_s = t.define_struct(
+        "ArcBox$String",
+        vec![
+            ("strong".to_string(), usize_ty),
+            ("value".to_string(), mu_s),
+        ],
+    );
+    let ptr_s = t.ptr(true, box_s);
+    let arc_s = t.define_struct("Arc$String", vec![("ptr".to_string(), ptr_s)]);
+    assert_eq!(
+        send_sync(&t, arc_s),
+        (true, true),
+        "Arc<String> 应 Send+Sync"
+    );
+
+    let mu_r = t.define_struct("MaybeUninit$raw", vec![("value".to_string(), raw)]);
+    let box_r = t.define_struct(
+        "ArcBox$raw",
+        vec![
+            ("strong".to_string(), usize_ty),
+            ("value".to_string(), mu_r),
+        ],
+    );
+    let ptr_r = t.ptr(true, box_r);
+    let arc_r = t.define_struct("Arc$raw", vec![("ptr".to_string(), ptr_r)]);
+    assert_eq!(
+        send_sync(&t, arc_r),
+        (false, false),
+        "Arc<raw> 非 Send/非 Sync"
+    );
+
+    let cell = t.define_struct("Cell$i64", vec![("value".to_string(), i64_ty)]);
+    let mu_c = t.define_struct("MaybeUninit$Cell", vec![("value".to_string(), cell)]);
+    let box_c = t.define_struct(
+        "ArcBox$Cell",
+        vec![
+            ("strong".to_string(), usize_ty),
+            ("value".to_string(), mu_c),
+        ],
+    );
+    let ptr_c = t.ptr(true, box_c);
+    let arc_c = t.define_struct("Arc$Cell", vec![("ptr".to_string(), ptr_c)]);
+    assert_eq!(
+        send_sync(&t, arc_c),
+        (false, false),
+        "Arc<Cell<i64>> 非 Send/非 Sync（要求 T: Send+Sync）"
+    );
+}

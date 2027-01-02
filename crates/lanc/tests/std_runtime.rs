@@ -6880,6 +6880,129 @@ fn main() i64 {{
     );
 }
 
+/// 2027-01-03 GL-11c R13：`std::sync::Arc<T>` 跨线程引用计数 v1——与 Rc 同构（RcBox 换
+/// ArcBox、原子计数、最后一个引用析构 T 并 free）；Send/Sync 随 T: Send+Sync（l-types 特判）。
+#[test]
+fn std_arc_reference_counting_v1() {
+    let home = prepare("home_arc_v1");
+    let dir = prepare("arc_v1");
+    let src = format!(
+        r#"{HDR}use std::sync::Arc
+static mut DROPS: AtomicU64 = 0
+struct T {{
+    v: i64,
+}}
+impl Drop for T {{
+    fn drop(&mut self) {{
+        unsafe {{ let _ = atomic_fetch_add_u64(DROPS, 1u64, 4u32) }}
+    }}
+}}
+fn read_v(t: &T) i64 {{ return t.v }}
+fn read_i(v: &i64) i64 {{ return *v }}
+fn slen(s: &String) usize {{ return string_len(s) }}
+fn exercise() i64 {{
+    let a: Arc<T> = Arc::new(T(5i64))
+    if a.strong_count() != 1usize {{ return 1i64 }}
+    let b: Arc<T> = a.clone()
+    if a.strong_count() != 2usize {{ return 2i64 }}
+    let v: i64 = a.with(read_v)
+    if v != 5i64 {{ return 3i64 }}
+    let v2: i64 = b.with(read_v)
+    if v2 != 5i64 {{ return 4i64 }}
+    drop(b)
+    if a.strong_count() != 1usize {{ return 5i64 }}
+    let mut d1: u64 = 0u64
+    unsafe {{ d1 = atomic_load_u64(DROPS, 4u32) }}
+    if d1 != 0u64 {{ return 6i64 }}
+    return 0i64
+}}
+fn exercise_i64() i64 {{
+    let a: Arc<i64> = Arc::new(7i64)
+    let b: Arc<i64> = a.clone()
+    if a.strong_count() != 2usize {{ return 1i64 }}
+    let v: i64 = a.with(read_i)
+    if v != 7i64 {{ return 2i64 }}
+    drop(b)
+    if a.strong_count() != 1usize {{ return 3i64 }}
+    return 0i64
+}}
+fn exercise_string() i64 {{
+    let a: Arc<String> = Arc::new(string_from("hello"))
+    let b: Arc<String> = a.clone()
+    if a.strong_count() != 2usize {{ return 1i64 }}
+    let n: usize = a.with(slen)
+    if n != 5usize {{ return 2i64 }}
+    drop(b)
+    if a.strong_count() != 1usize {{ return 3i64 }}
+    return 0i64
+}}
+fn main() i64 {{
+    let r: i64 = exercise()
+    if r != 0i64 {{ return 20i64 + r }}
+    let mut d2: u64 = 0u64
+    unsafe {{ d2 = atomic_load_u64(DROPS, 4u32) }}
+    if d2 != 1u64 {{ return 30i64 }}
+    let r2: i64 = exercise_i64()
+    if r2 != 0i64 {{ return 40i64 + r2 }}
+    let r3: i64 = exercise_string()
+    if r3 != 0i64 {{ return 50i64 + r3 }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "Arc 程序应 exit 0：{out}{err}");
+
+    // 负例 1：Arc<&i64> 借用逃逸。
+    let bad = format!(
+        r#"{HDR}use std::sync::Arc
+fn make() Arc<&i64> {{
+    let x: i64 = 7i64
+    return Arc::new(&x)
+}}
+fn main() i64 {{
+    let r: Arc<&i64> = make()
+    return 0i64
+}}
+"#
+    );
+    let pb = dir.join("bad_ref.man");
+    std::fs::write(&pb, bad).expect("写源码");
+    let spb = pb.to_str().expect("utf8").to_string();
+    let (cb, outb, errb) = run_env(&home, &["--check", &spb], &[]);
+    assert_eq!(cb, Some(1), "Arc<&i64> 借用逃逸应被拒：{outb}{errb}");
+    assert!(
+        errb.contains("E-BORROW-ESCAPE"),
+        "Arc<&T> 应报 E-BORROW-ESCAPE：{outb}{errb}"
+    );
+
+    // 负例 2：freestanding 无分配器时 Arc::new 报 E-PLATFORM-NO-ALLOC。
+    let bad_free = format!(
+        r#"{HDR}use std::sync::Arc
+fn main() i64 {{
+    let r: Arc<i64> = Arc::new(1i64)
+    return 0i64
+}}
+"#
+    );
+    let pf = dir.join("bad_free.man");
+    std::fs::write(&pf, bad_free).expect("写源码");
+    let spf = pf.to_str().expect("utf8").to_string();
+    let (cf, outf, errf) = run_env(&home, &["--check", "--freestanding", &spf], &[]);
+    assert_eq!(
+        cf,
+        Some(1),
+        "freestanding 下 Arc::new 应报无分配器：{outf}{errf}"
+    );
+    assert!(
+        errf.contains("E-PLATFORM-NO-ALLOC"),
+        "freestanding Arc::new 应报 E-PLATFORM-NO-ALLOC：{outf}{errf}"
+    );
+}
+
 /// 2027-01-03 GL-11c R13：类型化固定池 `Pool<T,N>`/`Slot<T>` 手工归还 v1（Slot 仅保存
 /// value+index，不保存 Pool 指针，因此移动 Pool 安全；RAII 自动归还需生命周期，仍待续）。
 #[test]

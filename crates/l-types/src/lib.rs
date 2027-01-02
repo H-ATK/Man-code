@@ -42,6 +42,38 @@ fn is_maybe_uninit(name: &str) -> bool {
     name == "MaybeUninit" || name.starts_with("MaybeUninit$")
 }
 
+/// 2027-01-03 GL-11c R13：`Arc<T>` 的 Send/Sync 特判——从注入结构
+/// `Arc<T> { ptr: *mut ArcBox<T> }` → `ArcBox<T> { strong: usize, value: MaybeUninit<T> }`
+/// → `MaybeUninit<T> { value: T }` 取出内部 `T`。`Rc<T>` 不特判（裸指针聚合 → !Send/!Sync）。
+fn arc_inner(types: &TypeTable, id: StructId) -> Option<TyId> {
+    let def = types.struct_def(id)?;
+    if def.name != "Arc" && !def.name.starts_with("Arc$") {
+        return None;
+    }
+    let ptr_ty = def.fields.iter().find(|f| f.name == "ptr")?.ty;
+    let box_ty = match types.data(ptr_ty) {
+        TyData::Ptr { inner, .. } => *inner,
+        _ => return None,
+    };
+    let box_def = match types.data(box_ty) {
+        TyData::Struct(bid) => types.struct_def(*bid)?,
+        _ => return None,
+    };
+    if box_def.name != "ArcBox" && !box_def.name.starts_with("ArcBox$") {
+        return None;
+    }
+    let val_ty = box_def.fields.iter().find(|f| f.name == "value")?.ty;
+    let mu_def = match types.data(val_ty) {
+        TyData::Struct(mid) => types.struct_def(*mid)?,
+        _ => return None,
+    };
+    if mu_def.name != "MaybeUninit" && !mu_def.name.starts_with("MaybeUninit$") {
+        return None;
+    }
+    let inner_ty = mu_def.fields.iter().find(|f| f.name == "value")?.ty;
+    Some(inner_ty)
+}
+
 // ----------------------------------------------------------------------
 // 目标信息
 // ----------------------------------------------------------------------
@@ -731,6 +763,11 @@ impl TyData {
                 let ok = table
                     .struct_def(*id)
                     .map(|def| {
+                        // 2027-01-03 GL-11c R13：`Arc<T>` 的 Send/Sync ⇔ T: Send + Sync（原子计数共享堆块）。
+                        if let Some(inner) = arc_inner(table, *id) {
+                            return table.data(inner).send_sync(table, true, stack)
+                                && table.data(inner).send_sync(table, false, stack);
+                        }
                         // 23 章 SYN-2：临界区令牌非 Send 非 Sync（绑定核/上下文；不能跨上下文传）
                         def.name != CRITICAL_SECTION_TYPE
                             && def.name != "std::sync::MutexGuard"
