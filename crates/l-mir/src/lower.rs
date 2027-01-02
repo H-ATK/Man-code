@@ -2126,13 +2126,19 @@ fn eval_const_block_impl(
             // GL-11a：`unsafe { }`（域/unsafe 检查由前端完成；常量求值按普通块求值）与
             // `unchecked { }`（块内整数 `+ - *` 按回绕；进入被调 `const fn` 时清零）。
             HirStmt::Unsafe { body } => {
-                return eval_const_block(body, ret_ty, fallback, types, consts, fns, ctx);
+                match eval_const_block(body, ret_ty, fallback, types, consts, fns, ctx)? {
+                    ConstFlow::Normal => {}
+                    flow => return Ok(flow),
+                }
             }
             HirStmt::Unchecked { body } => {
                 ctx.unchecked += 1;
                 let r = eval_const_block(body, ret_ty, fallback, types, consts, fns, ctx);
                 ctx.unchecked -= 1;
-                return r;
+                match r? {
+                    ConstFlow::Normal => {}
+                    flow => return Ok(flow),
+                }
             }
             // GL-11a：`let P = e else { ... }`——scrutinee 求值后按常量模式匹配（同 match 口径）；
             // 命中：载荷绑定进当前局部帧；未命中：执行 else 块（checker 保证发散 → 返回其控制流）。

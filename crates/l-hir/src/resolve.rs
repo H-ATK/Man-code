@@ -3396,6 +3396,16 @@ impl Resolver<'_> {
                     }
                 }
             }
+            ast::Stmt::Unsafe { body, .. } | ast::Stmt::Unchecked { body, .. } => {
+                self.eval_len_const_fn_block(
+                    body,
+                    env,
+                    expected.clone(),
+                    visiting,
+                    depth + 1,
+                    fuel,
+                )
+            }
             ast::Stmt::Break(_) => Ok(LenFnFlow::Break),
             ast::Stmt::Continue(_) => Ok(LenFnFlow::Continue),
             ast::Stmt::Assign { place, value, .. } => {
@@ -4975,6 +4985,9 @@ impl Resolver<'_> {
                     }
                 }
                 Ok(AggFlow::Normal)
+            }
+            ast::Stmt::Unsafe { body, .. } | ast::Stmt::Unchecked { body, .. } => {
+                self.aggregate_block(name, body, env, depth + 1, fuel)
             }
             ast::Stmt::Break(_) => Ok(AggFlow::Break),
             ast::Stmt::Continue(_) => Ok(AggFlow::Continue),

@@ -463,6 +463,32 @@ const fn mkforeach_slice(x: usize) Pair {
     return Pair(s + x, s)
 }
 const PFSL: Pair = mkforeach_slice(10usize)
+const fn mkunsafe(x: usize) Pair {
+    let mut s = 0usize
+    unsafe {
+        s = x + 1usize
+    }
+    return Pair(s, s + 1usize)
+}
+const PUS: Pair = mkunsafe(3usize)
+const fn sum_unsafe(x: usize) usize {
+    let mut s = x
+    unchecked {
+        s += 2usize
+    }
+    return s
+}
+const fn sum_unsafe2(x: usize) usize {
+    let mut s = 0usize
+    unsafe {
+        let mut t = x
+        unchecked {
+            t += 3usize
+        }
+        s = t
+    }
+    return s
+}
 const fn sum_slice(n: usize) usize {
     let arr = [1usize, 2usize, 3usize, 4usize]
     let mut s = 0usize
@@ -679,6 +705,14 @@ fn main() i64 {
     if pfsl0[14] != 0u8 { return 103i64 }
     let pfsl1: [u8; PFSL.b] = [0u8; 5]
     if pfsl1[4] != 0u8 { return 104i64 }
+    let pus0: [u8; PUS.a] = [0u8; 4]
+    if pus0[3] != 0u8 { return 105i64 }
+    let pus1: [u8; PUS.b] = [0u8; 5]
+    if pus1[4] != 0u8 { return 106i64 }
+    let su0: [u8; sum_unsafe(3usize)] = [0u8; 5]
+    if su0[4] != 0u8 { return 107i64 }
+    let su1: [u8; sum_unsafe2(4usize)] = [0u8; 7]
+    if su1[6] != 0u8 { return 108i64 }
     return 0i64
 }
 "#;

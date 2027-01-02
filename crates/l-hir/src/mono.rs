@@ -1652,6 +1652,9 @@ impl<'a> Mono<'a> {
                     }
                 }
             }
+            Stmt::Unsafe { body, .. } | Stmt::Unchecked { body, .. } => {
+                self.eval_const_fn_block(body, env, depth + 1, ret_hint, fuel)
+            }
             Stmt::Expr(e) | Stmt::Semi(e) => {
                 self.eval_const_fn_assert(e, &env.values, depth + 1)?;
                 Ok(ConstFnFlow::Normal)
@@ -3175,6 +3178,9 @@ impl<'a> Mono<'a> {
                     self.agg_set_place(place, lit, env, bound)?;
                 }
                 Ok(AggFlow::Normal)
+            }
+            Stmt::Unsafe { body, .. } | Stmt::Unchecked { body, .. } => {
+                self.aggregate_block(name, body, env, bound, depth + 1, fuel)
             }
             Stmt::Expr(e) | Stmt::Semi(e) => {
                 let e = subst_expr_map(e, &env.values);

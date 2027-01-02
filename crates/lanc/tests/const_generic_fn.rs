@@ -476,6 +476,32 @@ const fn mkforeach_slice(x: usize) Pair {
     }
     return Pair(s + x, s)
 }
+const fn mkunsafe(x: usize) Pair {
+    let mut s = 0usize
+    unsafe {
+        s = x + 1usize
+    }
+    return Pair(s, s + 1usize)
+}
+const PUS: Pair = mkunsafe(3usize)
+const fn sum_unsafe(x: usize) usize {
+    let mut s = x
+    unchecked {
+        s += 2usize
+    }
+    return s
+}
+const fn sum_unsafe2(x: usize) usize {
+    let mut s = 0usize
+    unsafe {
+        let mut t = x
+        unchecked {
+            t += 3usize
+        }
+        s = t
+    }
+    return s
+}
 fn f<const N: usize = twice(3usize)>(x: [u8; N]) i64 {
     return N as i64
 }
@@ -591,6 +617,10 @@ fn main() i64 {
     if f::<sum_destr_nested(2usize)>([0u8; 9]) != 9i64 { return 105i64 }
     if f::<mkforeach_slice(10usize).a>([0u8; 15]) != 15i64 { return 106i64 }
     if f::<mkforeach_slice(10usize).b>([0u8; 5]) != 5i64 { return 107i64 }
+    if f::<PUS.a>([0u8; 4]) != 4i64 { return 108i64 }
+    if f::<PUS.b>([0u8; 5]) != 5i64 { return 109i64 }
+    if f::<sum_unsafe(3usize)>([0u8; 5]) != 5i64 { return 110i64 }
+    if f::<sum_unsafe2(4usize)>([0u8; 7]) != 7i64 { return 111i64 }
     return 0i64
 }
 "#;
