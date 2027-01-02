@@ -1084,6 +1084,24 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-PLATFORM-NO-THREADS",
         ),
         (
+            "thread_tls_alloc_dtor_wrong_arity",
+            "let _o = std::thread::tls_alloc_dtor()",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "thread_tls_alloc_dtor_wrong_type",
+            "let _o = std::thread::tls_alloc_dtor(1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "freestanding_tls_alloc_dtor",
+            "let _o = std::thread::tls_alloc_dtor(0i64)",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-THREADS",
+        ),
+        (
             "sync_mutex_new_wrong_arity",
             "let _o = std::sync::mutex_new(1i64)",
             vec!["--check"],
@@ -4504,4 +4522,76 @@ fn main() i64 {
         Some(0),
         "global_allocator 应满足 freestanding 分配门：{out}{err}"
     );
+}
+
+/// 2027-01-02 GL-11c R12：host TLS 析构器——`tls_alloc_dtor(dtor: fn(i64))` 在拥有值的线程退出时
+/// 调用 dtor(值)，join 返回前必须完成；析构器启用后普通 TLS 键仍支持值 0（存在性由单元判定）。
+#[test]
+fn host_std_thread_tls_destructor_runs_on_thread_exit() {
+    let home = prepare("home_tls_dtor");
+    let dir = prepare("tls_dtor");
+    let src = format!(
+        r#"{HDR}static mut DTOR_COUNT: AtomicU64 = 0
+static mut DTOR_VALUE: AtomicU64 = 0
+static mut WORKER_OK: AtomicU64 = 0
+static mut KEY: i64 = 0i64
+extern "C" fn on_tls(v: i64) {{
+    unsafe {{
+        let _ = atomic_fetch_add_u64(DTOR_COUNT, 1u64, 4u32)
+        atomic_store_u64(DTOR_VALUE, v as u64, 4u32)
+    }}
+}}
+fn worker() {{
+    let mut k: i64 = 0i64
+    unsafe {{ k = *KEY }}
+    if std::thread::tls_set(k, 42i64) {{
+        unsafe {{ atomic_store_u64(WORKER_OK, 1u64, 4u32) }}
+    }}
+}}
+fn main() i64 {{
+    let f: fn(i64) = on_tls
+    let ko = std::thread::tls_alloc_dtor(f)
+    let k: i64 = match ko {{
+        Option::Some(x) => x,
+        Option::None => {{ return 1i64 }}
+    }}
+    let po = std::thread::tls_alloc()
+    let pk: i64 = match po {{
+        Option::Some(x) => x,
+        Option::None => {{ return 2i64 }}
+    }}
+    if !std::thread::tls_set(pk, 0i64) {{ return 3i64 }}
+    let pg = std::thread::tls_get(pk)
+    match pg {{
+        Option::Some(v) => {{ if v != 0i64 {{ return 4i64 }} }}
+        Option::None => {{ return 5i64 }}
+    }}
+    if !std::thread::tls_free(pk) {{ return 6i64 }}
+    unsafe {{ *KEY = k }}
+    let w: fn() = worker
+    let to = std::thread::spawn(w)
+    let th = match to {{
+        Option::Some(x) => x,
+        Option::None => {{ return 7i64 }}
+    }}
+    if !std::thread::join(th) {{ return 8i64 }}
+    let mut ok: u64 = 0u64
+    unsafe {{ ok = atomic_load_u64(WORKER_OK, 4u32) }}
+    if ok != 1u64 {{ return 9i64 }}
+    let mut c: u64 = 0u64
+    unsafe {{ c = atomic_load_u64(DTOR_COUNT, 4u32) }}
+    if c != 1u64 {{ return 10i64 }}
+    let mut v: u64 = 0u64
+    unsafe {{ v = atomic_load_u64(DTOR_VALUE, 4u32) }}
+    if v != 42u64 {{ return 11i64 }}
+    if !std::thread::tls_free(k) {{ return 12i64 }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "TLS 析构器程序应 exit 0：{out}{err}");
 }

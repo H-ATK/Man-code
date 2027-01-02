@@ -10470,6 +10470,7 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("thread", "join_value") => Some("thread.join_value"),
         ("thread", "detach") => Some("thread.detach"),
         ("thread", "tls_alloc") => Some("thread.tls_alloc"),
+        ("thread", "tls_alloc_dtor") => Some("thread.tls_alloc_dtor"),
         ("thread", "tls_set") => Some("thread.tls_set"),
         ("thread", "tls_get") => Some("thread.tls_get"),
         ("thread", "tls_free") => Some("thread.tls_free"),

@@ -1331,6 +1331,7 @@ pub fn emit_module_opts_debug(
     let std_setcurdir = std_runtime_used(mir, "env.set_current_dir") || std_setcurdir_result;
     let std_vars = std_runtime_used(mir, "env.vars");
     let std_args = std_runtime_used(mir, "process.args");
+    let std_tls_dtor = std_runtime_used(mir, "thread.tls_alloc_dtor");
     let std_thread = std_runtime_used(mir, "thread.spawn")
         || std_runtime_used(mir, "thread.join")
         || std_runtime_used(mir, "thread.spawn_value")
@@ -1339,7 +1340,8 @@ pub fn emit_module_opts_debug(
         || std_runtime_used(mir, "thread.tls_alloc")
         || std_runtime_used(mir, "thread.tls_set")
         || std_runtime_used(mir, "thread.tls_get")
-        || std_runtime_used(mir, "thread.tls_free");
+        || std_runtime_used(mir, "thread.tls_free")
+        || std_tls_dtor;
     let std_mutex_guard = std_runtime_used(mir, "sync.mutex_lock_guard");
     let std_sync = std_runtime_used(mir, "sync.mutex_new")
         || std_runtime_used(mir, "sync.mutex_lock")
@@ -1593,7 +1595,11 @@ pub fn emit_module_opts_debug(
                  declare i32 @TlsAlloc()\n\
                  declare i32 @TlsSetValue(i32, ptr)\n\
                  declare ptr @TlsGetValue(i32)\n\
-                 declare i32 @TlsFree(i32)\n"
+                 declare i32 @TlsFree(i32)\n\
+                 declare i32 @FlsAlloc(ptr)\n\
+                 declare i32 @FlsSetValue(i32, ptr)\n\
+                 declare ptr @FlsGetValue(i32)\n\
+                 declare i32 @FlsFree(i32)\n"
             } else {
                 "declare i32 @pthread_create(ptr, ptr, ptr, ptr)\n\
                  declare i32 @pthread_join(i64, ptr)\n\
@@ -1603,6 +1609,7 @@ pub fn emit_module_opts_debug(
                  declare ptr @pthread_getspecific(i32)\n\
                  declare i32 @pthread_key_delete(i32)\n"
             });
+            decls.push_str("@__man_tls_dtors = internal global [1024 x ptr] zeroinitializer\n");
         }
         if std_sync || std_event {
             decls.push_str(if std_win {
@@ -1749,7 +1756,7 @@ entry:
                 }
             }
         }
-        if std_thread {
+        if std_thread && !std_tls_dtor {
             if let Some((pay, some_tag, none_tag)) = option_i64_layout(types) {
                 let fill = |h: &str| {
                     h.replace("__PAY__", &pay.to_string())
@@ -1867,6 +1874,273 @@ entry:
   %r = call i32 @pthread_key_delete(i32 %k32)
   %ok = icmp eq i32 %r, 0
   ret i1 %ok
+}
+
+"#,
+                    ));
+                }
+            }
+        }
+        if std_thread && std_tls_dtor {
+            if let Some((pay, some_tag, none_tag)) = option_i64_layout(types) {
+                let fill = |h: &str| {
+                    h.replace("__PAY__", &pay.to_string())
+                        .replace("__SOME__", &some_tag.to_string())
+                        .replace("__NONE__", &none_tag.to_string())
+                };
+                if std_win {
+                    late_helpers.push_str(&fill(
+                        r#"define void @__man_std_tls_dtor_cb(ptr %cell) {
+entry:
+  %isn = icmp eq ptr %cell, null
+  br i1 %isn, label %done, label %do
+do:
+  %dtp = getelementptr i8, ptr %cell, i64 8
+  %dtor = load ptr, ptr %dtp
+  %nod = icmp eq ptr %dtor, null
+  br i1 %nod, label %release, label %call
+call:
+  %v = load i64, ptr %cell
+  call void %dtor(i64 %v)
+  br label %release
+release:
+  call void @free(ptr %cell)
+  ret void
+done:
+  ret void
+}
+
+define void @__man_std_tls_alloc_dtor(ptr %out, ptr %dtor) {
+entry:
+  %k = call i32 @FlsAlloc(ptr @__man_std_tls_dtor_cb)
+  %bad0 = icmp eq i32 %k, -1
+  %toolarge = icmp uge i32 %k, 1024
+  %bad = or i1 %bad0, %toolarge
+  br i1 %bad, label %none, label %some
+some:
+  %ki64 = zext i32 %k to i64
+  %tp = getelementptr [1024 x ptr], ptr @__man_tls_dtors, i64 0, i64 %ki64
+  store ptr %dtor, ptr %tp
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %ki64, ptr %pay
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define void @__man_std_tls_alloc2(ptr %out) {
+entry:
+  call void @__man_std_tls_alloc_dtor(ptr %out, ptr null)
+  ret void
+}
+
+define i1 @__man_std_tls_set2(i64 %key, i64 %val) {
+entry:
+  %ki = icmp uge i64 %key, 1024
+  br i1 %ki, label %bad, label %go
+go:
+  %k32 = trunc i64 %key to i32
+  %cell = call ptr @FlsGetValue(i32 %k32)
+  %isnull = icmp eq ptr %cell, null
+  br i1 %isnull, label %alloc, label %store
+alloc:
+  %newc = call ptr @malloc(i64 16)
+  %an = icmp eq ptr %newc, null
+  br i1 %an, label %bad, label %init
+init:
+  %tp = getelementptr [1024 x ptr], ptr @__man_tls_dtors, i64 0, i64 %key
+  %dtor = load ptr, ptr %tp
+  %dtp = getelementptr i8, ptr %newc, i64 8
+  store ptr %dtor, ptr %dtp
+  %set = call i32 @FlsSetValue(i32 %k32, ptr %newc)
+  %setok = icmp ne i32 %set, 0
+  br i1 %setok, label %storen, label %fail
+fail:
+  call void @free(ptr %newc)
+  ret i1 false
+storen:
+  store i64 %val, ptr %newc
+  ret i1 true
+store:
+  store i64 %val, ptr %cell
+  ret i1 true
+bad:
+  ret i1 false
+}
+
+define void @__man_std_tls_get2(ptr %out, i64 %key) {
+entry:
+  %ki = icmp uge i64 %key, 1024
+  br i1 %ki, label %none, label %go
+go:
+  %k32 = trunc i64 %key to i32
+  %cell = call ptr @FlsGetValue(i32 %k32)
+  %z = icmp eq ptr %cell, null
+  br i1 %z, label %none, label %some
+some:
+  %v = load i64, ptr %cell
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %v, ptr %pay
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define i1 @__man_std_tls_free2(i64 %key) {
+entry:
+  %ki = icmp uge i64 %key, 1024
+  br i1 %ki, label %bad, label %go
+go:
+  %k32 = trunc i64 %key to i32
+  %cell = call ptr @FlsGetValue(i32 %k32)
+  %n = icmp eq ptr %cell, null
+  br i1 %n, label %del, label %fr
+fr:
+  %clr = call i32 @FlsSetValue(i32 %k32, ptr null)
+  call void @free(ptr %cell)
+  br label %del
+del:
+  %r = call i32 @FlsFree(i32 %k32)
+  %ok = icmp ne i32 %r, 0
+  %tp = getelementptr [1024 x ptr], ptr @__man_tls_dtors, i64 0, i64 %key
+  store ptr null, ptr %tp
+  ret i1 %ok
+bad:
+  ret i1 false
+}
+
+"#,
+                    ));
+                } else {
+                    late_helpers.push_str(&fill(
+                        r#"define void @__man_std_tls_dtor_cb(ptr %cell) {
+entry:
+  %isn = icmp eq ptr %cell, null
+  br i1 %isn, label %done, label %do
+do:
+  %dtp = getelementptr i8, ptr %cell, i64 8
+  %dtor = load ptr, ptr %dtp
+  %nod = icmp eq ptr %dtor, null
+  br i1 %nod, label %release, label %call
+call:
+  %v = load i64, ptr %cell
+  call void %dtor(i64 %v)
+  br label %release
+release:
+  call void @free(ptr %cell)
+  ret void
+done:
+  ret void
+}
+
+define void @__man_std_tls_alloc_dtor(ptr %out, ptr %dtor) {
+entry:
+  %kp = alloca i32
+  store i32 0, ptr %kp
+  %r = call i32 @pthread_key_create(ptr %kp, ptr @__man_std_tls_dtor_cb)
+  %bad0 = icmp ne i32 %r, 0
+  %k32 = load i32, ptr %kp
+  %toolarge = icmp uge i32 %k32, 1024
+  %bad = or i1 %bad0, %toolarge
+  br i1 %bad, label %none, label %some
+some:
+  %ki64 = zext i32 %k32 to i64
+  %tp = getelementptr [1024 x ptr], ptr @__man_tls_dtors, i64 0, i64 %ki64
+  store ptr %dtor, ptr %tp
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %ki64, ptr %pay
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define void @__man_std_tls_alloc2(ptr %out) {
+entry:
+  call void @__man_std_tls_alloc_dtor(ptr %out, ptr null)
+  ret void
+}
+
+define i1 @__man_std_tls_set2(i64 %key, i64 %val) {
+entry:
+  %ki = icmp uge i64 %key, 1024
+  br i1 %ki, label %bad, label %go
+go:
+  %k32 = trunc i64 %key to i32
+  %cell = call ptr @pthread_getspecific(i32 %k32)
+  %isnull = icmp eq ptr %cell, null
+  br i1 %isnull, label %alloc, label %store
+alloc:
+  %newc = call ptr @malloc(i64 16)
+  %an = icmp eq ptr %newc, null
+  br i1 %an, label %bad, label %init
+init:
+  %tp = getelementptr [1024 x ptr], ptr @__man_tls_dtors, i64 0, i64 %key
+  %dtor = load ptr, ptr %tp
+  %dtp = getelementptr i8, ptr %newc, i64 8
+  store ptr %dtor, ptr %dtp
+  %set = call i32 @pthread_setspecific(i32 %k32, ptr %newc)
+  %setok = icmp eq i32 %set, 0
+  br i1 %setok, label %storen, label %fail
+fail:
+  call void @free(ptr %newc)
+  ret i1 false
+storen:
+  store i64 %val, ptr %newc
+  ret i1 true
+store:
+  store i64 %val, ptr %cell
+  ret i1 true
+bad:
+  ret i1 false
+}
+
+define void @__man_std_tls_get2(ptr %out, i64 %key) {
+entry:
+  %ki = icmp uge i64 %key, 1024
+  br i1 %ki, label %none, label %go
+go:
+  %k32 = trunc i64 %key to i32
+  %cell = call ptr @pthread_getspecific(i32 %k32)
+  %z = icmp eq ptr %cell, null
+  br i1 %z, label %none, label %some
+some:
+  %v = load i64, ptr %cell
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %v, ptr %pay
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define i1 @__man_std_tls_free2(i64 %key) {
+entry:
+  %ki = icmp uge i64 %key, 1024
+  br i1 %ki, label %bad, label %go
+go:
+  %k32 = trunc i64 %key to i32
+  %cell = call ptr @pthread_getspecific(i32 %k32)
+  %n = icmp eq ptr %cell, null
+  br i1 %n, label %del, label %fr
+fr:
+  %clr = call i32 @pthread_setspecific(i32 %k32, ptr null)
+  call void @free(ptr %cell)
+  br label %del
+del:
+  %r = call i32 @pthread_key_delete(i32 %k32)
+  %ok = icmp eq i32 %r, 0
+  %tp = getelementptr [1024 x ptr], ptr @__man_tls_dtors, i64 0, i64 %key
+  store ptr null, ptr %tp
+  ret i1 %ok
+bad:
+  ret i1 false
 }
 
 "#,
@@ -7178,6 +7452,7 @@ fail:
             opts.loop_vec_width_auto,
             opts.param_attrs,
             triple,
+            std_tls_dtor,
             next_meta,
             dbg,
         );
@@ -15263,6 +15538,8 @@ struct FnCtx<'a> {
     native_vec_bits: u32,
     /// 本函数生成的 `!llvm.loop` 元数据定义
     meta_defs: Vec<String>,
+    /// GL-11c R12：模块使用 `tls_alloc_dtor`（所有 TLS 键用 v2 cell 表示）。
+    tls_dtor_used: bool,
     /// 下一个可用的元数据编号
     next_meta: u32,
     /// R20：**入口块一次性 alloca**（每函数调用只执行一次）——`format`/`print`/`kprint` 缓冲、数组/聚合/切片
@@ -15435,6 +15712,7 @@ fn emit_fn(
     loop_vec_width_auto: bool,
     param_attrs: bool,
     triple: &str,
+    tls_dtor_used: bool,
     meta_base: u32,
     dbg: Option<DebugFn<'_>>,
 ) -> (String, Vec<String>, u32) {
@@ -15462,6 +15740,7 @@ fn emit_fn(
         loop_vec_width_auto,
         native_vec_bits: native_vec_bits(triple),
         meta_defs: Vec::new(),
+        tls_dtor_used,
         next_meta: meta_base,
         entry_allocas: Vec::new(),
     };
@@ -20540,48 +20819,79 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             return (t, "i1".to_string());
                         }
                         "thread.tls_alloc" => {
+                            let helper = if ctx.tls_dtor_used {
+                                "__man_std_tls_alloc2"
+                            } else {
+                                "__man_std_tls_alloc"
+                            };
                             let arr = ctx.entry_alloca(
                                 format!("alloca {llret}, align 8"),
                                 types.layout_of(ret_ty).size,
                             );
-                            ctx.out.push_str(&format!(
-                                "  call void @__man_std_tls_alloc(ptr {arr})\n"
-                            ));
+                            ctx.out
+                                .push_str(&format!("  call void @{helper}(ptr {arr})\n"));
                             let t = ctx.tmp();
                             ctx.out
                                 .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
                             return (t, llret);
                         }
                         "thread.tls_set" => {
+                            let helper = if ctx.tls_dtor_used {
+                                "__man_std_tls_set2"
+                            } else {
+                                "__man_std_tls_set"
+                            };
                             let (kv, _kt) = emit_operand(ctx, &args[0]);
                             let (vv, _vt) = emit_operand(ctx, &args[1]);
                             let t = ctx.tmp();
                             ctx.out.push_str(&format!(
-                                "  {t} = call i1 @__man_std_tls_set(i64 {kv}, i64 {vv})\n"
+                                "  {t} = call i1 @{helper}(i64 {kv}, i64 {vv})\n"
                             ));
                             return (t, "i1".to_string());
                         }
                         "thread.tls_get" => {
+                            let helper = if ctx.tls_dtor_used {
+                                "__man_std_tls_get2"
+                            } else {
+                                "__man_std_tls_get"
+                            };
                             let (kv, _kt) = emit_operand(ctx, &args[0]);
                             let arr = ctx.entry_alloca(
                                 format!("alloca {llret}, align 8"),
                                 types.layout_of(ret_ty).size,
                             );
-                            ctx.out.push_str(&format!(
-                                "  call void @__man_std_tls_get(ptr {arr}, i64 {kv})\n"
-                            ));
+                            ctx.out
+                                .push_str(&format!("  call void @{helper}(ptr {arr}, i64 {kv})\n"));
                             let t = ctx.tmp();
                             ctx.out
                                 .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
                             return (t, llret);
                         }
                         "thread.tls_free" => {
+                            let helper = if ctx.tls_dtor_used {
+                                "__man_std_tls_free2"
+                            } else {
+                                "__man_std_tls_free"
+                            };
                             let (kv, _kt) = emit_operand(ctx, &args[0]);
                             let t = ctx.tmp();
-                            ctx.out.push_str(&format!(
-                                "  {t} = call i1 @__man_std_tls_free(i64 {kv})\n"
-                            ));
+                            ctx.out
+                                .push_str(&format!("  {t} = call i1 @{helper}(i64 {kv})\n"));
                             return (t, "i1".to_string());
+                        }
+                        "thread.tls_alloc_dtor" => {
+                            let (fv, _ft) = emit_operand(ctx, &args[0]);
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_tls_alloc_dtor(ptr {arr}, ptr {fv})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
                         }
                         "thread.spawn_value" => {
                             let (fv, _ft) = emit_operand(ctx, &args[0]);

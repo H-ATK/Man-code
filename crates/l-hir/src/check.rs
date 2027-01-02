@@ -2864,6 +2864,25 @@ impl Checker<'_> {
                 }
                 Some(option_ty_for(self.types, i64_ty))
             }
+            "thread.tls_alloc_dtor" => {
+                let unit_ty = self.types.unit();
+                let dtor_ty = self.types.fn_ty(vec![i64_ty], unit_ty);
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::thread::tls_alloc_dtor` 需要 1 个参数：`std::thread::tls_alloc_dtor(dtor: fn(i64)) -> Option<i64>`",
+                    ));
+                } else if let Some(t) = self.infer(&mut args[0], Some(dtor_ty)) {
+                    self.expect(
+                        t,
+                        dtor_ty,
+                        args[0].span,
+                        "std::thread::tls_alloc_dtor 的析构函数",
+                    );
+                }
+                Some(option_ty_for(self.types, i64_ty))
+            }
             "thread.tls_set" => {
                 if args.len() != 2 {
                     self.diags.push(Diagnostic::error(
