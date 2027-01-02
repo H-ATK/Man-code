@@ -8103,6 +8103,21 @@ impl<'a> Mono<'a> {
                 inferred[idx] = Some(subst_type(&ty, map));
             }
         }
+        self.fill_inferred_type_defaults(&tparams, &mut inferred);
+        let explicit = self.infer_type_args_prefix("函数", name, span, &tparams, &inferred)?;
+        self.request_instance(name, &explicit, span)
+    }
+
+    /// 把已推断出的类型形参集合整理成可交给 `bind_args` 的显式前缀：
+    /// 只允许连续前缀已推断/剩余参数全有默认值；const 参数不参与表达式推断。
+    fn infer_type_args_prefix(
+        &mut self,
+        kind: &str,
+        name: &str,
+        span: Span,
+        tparams: &[ast::TypeParam],
+        inferred: &[Option<Type>],
+    ) -> Option<Vec<Type>> {
         let mut explicit: Vec<Type> = Vec::new();
         let mut missing: Vec<String> = Vec::new();
         let mut unresolved: Option<String> = None;
@@ -8113,7 +8128,7 @@ impl<'a> Mono<'a> {
                         codes::TYPE_MISMATCH,
                         span,
                         format!(
-                            "泛型函数 `{name}` 的隐式实参推断不完整：`{prev}` 无法从实参类型确定，但后续参数 `{}` 已推断",
+                            "泛型{kind} `{name}` 的隐式实参推断不完整：`{prev}` 无法从实参类型确定，但后续参数 `{}` 已推断",
                             p.name
                         ),
                         "给对应实参标注明确类型，或写显式泛型实参（turbofish）",
@@ -8140,14 +8155,120 @@ impl<'a> Mono<'a> {
                 codes::TYPE_MISMATCH,
                 span,
                 format!(
-                    "无法推断泛型函数 `{name}` 的泛型实参（`{}` 无法由实参类型确定）；请写显式 `{name}::<...>(...)`",
+                    "无法推断泛型{kind} `{name}` 的泛型实参（`{}` 无法由实参类型确定）；请写显式泛型实参（turbofish）或给实参标注类型",
                     missing.join("`/`")
                 ),
                 "给实参标注明确类型，或写显式泛型实参（turbofish）",
             );
             return None;
         }
-        self.request_instance(name, &explicit, span)
+        Some(explicit)
+    }
+
+    /// 从构造器/变体载荷实参的轻量类型推断顶层类型形参（只看字段类型恰为 `T` 的位置）。
+    fn infer_type_args_from_field_values(
+        &self,
+        tparams: &[ast::TypeParam],
+        fields: &[Type],
+        args: &[Expr],
+        map: &HashMap<String, Type>,
+    ) -> Vec<Option<Type>> {
+        let mut inferred: Vec<Option<Type>> = vec![None; tparams.len()];
+        for (i, fty) in fields.iter().enumerate() {
+            if i >= args.len() {
+                break;
+            }
+            let Type::Named(pname) = fty else {
+                continue;
+            };
+            let Some(idx) = tparams.iter().position(|p| !p.is_const && p.name == *pname) else {
+                continue;
+            };
+            if inferred[idx].is_some() {
+                continue;
+            }
+            if let Some(ty) = self.infer_expr_type(&args[i], map) {
+                inferred[idx] = Some(subst_type(&ty, map));
+            }
+        }
+        inferred
+    }
+
+    /// 推断未命中的类型形参可用其默认类型补齐（默认值只能引用前面已绑定类型；前面的
+    /// 类型形参若仍未知则保守不补，交给后续无法推断诊断；const 默认值仍由 `bind_args` 处理）。
+    fn fill_inferred_type_defaults(
+        &self,
+        tparams: &[ast::TypeParam],
+        inferred: &mut [Option<Type>],
+    ) {
+        let mut tmap: HashMap<String, Type> = HashMap::new();
+        let mut blocked = false;
+        for (idx, p) in tparams.iter().enumerate() {
+            if p.is_const {
+                // const 实参不参与表达式推断；在它之后的类型默认值若被填出，会形成
+                // “前面 const 未知、后面类型已有值”的位置缺口。留给 bind_args 统一按默认值补齐。
+                blocked = true;
+                continue;
+            }
+            if let Some(t) = inferred[idx].clone() {
+                tmap.insert(p.name.clone(), t);
+                continue;
+            }
+            if blocked {
+                continue;
+            }
+            // 前面的类型形参无默认且未知时，后面的默认值不能绕过位置缺口单独补齐。
+            let Some(def) = &p.default_ty else {
+                blocked = true;
+                continue;
+            };
+            let ready = tparams.iter().take(idx).all(|q| {
+                q.is_const || tmap.contains_key(&q.name) || !type_expr_mentions(def, &q.name)
+            });
+            if ready {
+                let t = subst_type(def, &tmap);
+                inferred[idx] = Some(t.clone());
+                tmap.insert(p.name.clone(), t);
+            } else {
+                blocked = true;
+            }
+        }
+    }
+
+    /// 裸泛型 struct 构造器 `Pair(1i64, 2u8)`：从字段值轻量类型推断缺失类型实参。
+    fn implicit_generic_struct_call(
+        &mut self,
+        name: &str,
+        span: Span,
+        args: &[Expr],
+        map: &HashMap<String, Type>,
+    ) -> Option<String> {
+        let st = self.generic_structs.get(name).copied()?;
+        let tparams = st.type_params.clone();
+        let fields: Vec<Type> = st.fields.iter().map(|f| f.ty.clone()).collect();
+        let mut inferred = self.infer_type_args_from_field_values(&tparams, &fields, args, map);
+        self.fill_inferred_type_defaults(&tparams, &mut inferred);
+        let explicit = self.infer_type_args_prefix("类型", name, span, &tparams, &inferred)?;
+        self.request_type_instance(name, &explicit, span)
+    }
+
+    /// 裸泛型 enum 变体构造 `Maybe::Some(5i64)`：从载荷值轻量类型推断缺失类型实参。
+    fn implicit_generic_enum_variant_call(
+        &mut self,
+        enum_name: &str,
+        variant: &str,
+        span: Span,
+        args: &[Expr],
+        map: &HashMap<String, Type>,
+    ) -> Option<String> {
+        let en = self.generic_enums.get(enum_name).copied()?;
+        let variant_decl = en.variants.iter().find(|v| v.name == variant)?;
+        let tparams = en.type_params.clone();
+        let mut inferred =
+            self.infer_type_args_from_field_values(&tparams, &variant_decl.fields, args, map);
+        self.fill_inferred_type_defaults(&tparams, &mut inferred);
+        let explicit = self.infer_type_args_prefix("枚举", enum_name, span, &tparams, &inferred)?;
+        self.request_type_instance(enum_name, &explicit, span)
     }
 
     /// GL-11a（2027-01-01）：裸 `Enum::Variant`/`Type::assoc` 路径——根名是用户泛型类型且**全部**参数
@@ -8277,8 +8398,7 @@ impl<'a> Mono<'a> {
                 span: *span,
             },
             Expr::Call { callee, args, span } => {
-                // GL-11a：裸泛型 struct 构造器用 const 默认值（`Buf(...)` → `Buf$k4(...)`）；
-                // 有缺省且无默认值的参数时由 bind_args 报 arity 错。
+                // GL-04b：裸泛型 struct 构造器先从字段值轻量推断类型实参，再套用尾部默认值。
                 let callee = if let Expr::Path(n, sp) = callee.as_ref() {
                     if self.generics.contains_key(n) {
                         // GL-04b：裸泛型函数调用先从实参轻量推断类型实参，再套用尾部默认值；
@@ -8288,9 +8408,23 @@ impl<'a> Mono<'a> {
                             None => Expr::Error(*sp),
                         }
                     } else if self.generic_structs.contains_key(n) {
-                        match self.request_type_instance(n, &[], *sp) {
+                        match self.implicit_generic_struct_call(n, *sp, args, map) {
                             Some(spec) => Expr::Path(spec, *sp),
                             None => Expr::Error(*sp),
+                        }
+                    } else {
+                        self.rewrite_expr(callee, map)
+                    }
+                } else if let Expr::Variant { path, span: vspan } = callee.as_ref() {
+                    if path.len() == 2 && self.generic_enums.contains_key(&path[0]) {
+                        match self.implicit_generic_enum_variant_call(
+                            &path[0], &path[1], *vspan, args, map,
+                        ) {
+                            Some(spec) => Expr::Variant {
+                                path: vec![spec, path[1].clone()],
+                                span: *vspan,
+                            },
+                            None => Expr::Error(*vspan),
                         }
                     } else {
                         self.rewrite_expr(callee, map)
@@ -9015,21 +9149,30 @@ impl<'a> Mono<'a> {
         }
     }
 
-    /// 函数类型参数默认值只能引用前面已绑定的类型参数。声明期检查，避免隐式实参推断
-    /// 覆盖掉默认值后让非法前向引用漏检（如 `fn f<T = U, U = i64>` 被裸调用推断出 T/U）。
-    fn check_fn_type_default_order(&mut self, items: &[Item]) {
+    /// 泛型声明（函数/struct/enum/impl）的类型参数默认值只能引用前面已绑定的类型参数。
+    /// 声明期检查，避免隐式实参推断覆盖掉默认值后让非法前向引用漏检
+    /// （如 `fn f<T = U, U = i64>` 或 `struct P<T = U, U = i64>` 被构造/裸调用推断出 T/U）。
+    fn check_decl_type_default_order(&mut self, items: &[Item]) {
         let mut bad: Vec<(Span, String, String, String)> = Vec::new();
-        for item in items {
-            let Item::Fn(f) = item else { continue };
-            for (i, p) in f.type_params.iter().enumerate() {
+        let mut scan = |owner: &str, tps: &[ast::TypeParam]| {
+            for (i, p) in tps.iter().enumerate() {
                 let Some(def) = &p.default_ty else {
                     continue;
                 };
-                for q in f.type_params.iter().skip(i + 1) {
+                for q in tps.iter().skip(i + 1) {
                     if !q.is_const && type_expr_mentions(def, &q.name) {
-                        bad.push((p.span, f.name.clone(), p.name.clone(), q.name.clone()));
+                        bad.push((p.span, owner.to_string(), p.name.clone(), q.name.clone()));
                     }
                 }
+            }
+        };
+        for item in items {
+            match item {
+                Item::Fn(f) => scan(&f.name, &f.type_params),
+                Item::Struct(s) => scan(&s.name, &s.type_params),
+                Item::Enum(e) => scan(&e.name, &e.type_params),
+                Item::Impl(imp) => scan("impl", &imp.type_params),
+                _ => {}
             }
         }
         for (span, owner, p, q) in bad {
@@ -9037,9 +9180,9 @@ impl<'a> Mono<'a> {
                 codes::TYPE_MISMATCH,
                 span,
                 format!(
-                    "泛型函数 `{owner}` 的类型参数 `{p}` 的默认值引用了后面的类型参数 `{q}`（默认值只能引用前面已绑定的参数）"
+                    "泛型 `{owner}` 的类型参数 `{p}` 的默认值引用了后面的类型参数 `{q}`（默认值只能引用前面已绑定的参数）"
                 ),
-                "默认值只能引用前面的类型参数/const 参数（如 `fn f<T, U = T>`），或删掉该默认值",
+                "默认值只能引用前面的类型参数/const 参数（如 `fn f<T, U = T>`/`struct P<T, U = T>`），或删掉该默认值",
             );
         }
     }
@@ -9513,7 +9656,7 @@ pub fn monomorphize(program: &ast::Program, pointer_bits: u16) -> MonoResult {
     let mut m = Mono::new(program, max_total, max_per, max_bytes, pointer_bits);
     // 2027-01-02 GL-11a：声明期约束校验与 trait impl coherence（先于实例化/改写）。
     m.check_decl_bounds(&program.items);
-    m.check_fn_type_default_order(&program.items);
+    m.check_decl_type_default_order(&program.items);
     m.check_impl_coherence(&program.items);
     let mut items: Vec<Item> = Vec::new();
     let empty: HashMap<String, Type> = HashMap::new();

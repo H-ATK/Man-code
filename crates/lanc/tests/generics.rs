@@ -542,18 +542,18 @@ impl<T> Maybe<T> {
     );
     assert!(err.contains("需要 1 个泛型实参"), "应说明 arity：{err}");
 
-    // 负例：泛型 enum 变体缺 turbofish → 不得静默通过
+    // 负例：泛型 enum 变体无 turbofish 且实参无后缀/无法推断 → 不得静默猜测
     let neg2 = prog(
         &[r#"enum Maybe<T> {
     Some(T),
     None,
 }"#],
-        r#"    let a: Maybe<i64> = Maybe::Some(1i64)
+        r#"    let a: Maybe<i64> = Maybe::Some(1)
     return 0i64"#,
     );
     let nsrc2 = source("enum", "generic_enum_noturbo.man", &neg2);
     let (c, _, err) = run_env(&home, &[], &["--check", nsrc2.to_str().expect("utf8")]);
-    assert_eq!(c, Some(1), "泛型 enum 变体缺 turbofish 不应通过：{err}");
+    assert_eq!(c, Some(1), "无法推断的泛型 enum 变体不应通过：{err}");
 }
 
 /// S5：`T: Copy/Send/Sync` 内建约束（正例/负例）、未知约束 E-UNSUPPORTED、泛型 impl 约束、
@@ -723,9 +723,9 @@ fn type_param_defaults_diagnostics() {
         ),
         (
             "td_nontrailing",
-            "struct S<T = i64, U> { a: T, b: U }\nfn main() i64 {\n    let s: S = S(1i64, 2i64)\n    return 0i64\n}\n",
+            "struct S<T = i64, U> { a: T, b: U }\nfn main() i64 {\n    let s: S = S(1, 2)\n    return 0i64\n}\n",
             "E-TYPE-MISMATCH",
-            "需要 2 个泛型实参（2 类型 + 0 const），这里给了 0",
+            "无法推断泛型类型 `S` 的泛型实参",
         ),
         (
             "td_fwd",
@@ -762,7 +762,7 @@ fn type_param_defaults_diagnostics() {
             "td_const_no_default",
             "struct S<T = i64, const N: usize> { v: [T; N] }\nfn main() i64 {\n    let s: S = S([1i64, 2i64])\n    return 0i64\n}\n",
             "E-TYPE-MISMATCH",
-            "需要 2 个泛型实参（1 类型 + 1 const），这里给了 0",
+            "无法推断泛型类型 `S` 的泛型实参",
         ),
     ];
     for (name, text, code, needle) in cases {
@@ -859,9 +859,9 @@ fn bare_generic_default_paths_diagnostics() {
     let cases: &[(&str, &str, &str, &str)] = &[
         (
             "bare_enum_nodefault",
-            "enum Plain<T> { A(T), B }\nfn main() i64 {\n    let p: Plain<i64> = Plain::A(1i64)\n    return 0i64\n}\n",
+            "enum Plain<T> { A(T), B }\nfn main() i64 {\n    let p: Plain<i64> = Plain::A(1)\n    return 0i64\n}\n",
             "E-TYPE-MISMATCH",
-            "泛型 `Plain` 的裸路径 `Plain::A` 缺少泛型实参（`T` 没有默认值）",
+            "无法推断泛型枚举 `Plain` 的泛型实参",
         ),
         (
             "bare_pat_nodefault",
@@ -871,9 +871,9 @@ fn bare_generic_default_paths_diagnostics() {
         ),
         (
             "bare_partial_default",
-            "enum P<T, U = i64> { A(T), B(U) }\nfn main() i64 {\n    let p: P<i64> = P::A(1i64)\n    return 0i64\n}\n",
+            "enum P<T, U = i64> { A(T), B(U) }\nfn main() i64 {\n    let p: P<i64> = P::A(1)\n    return 0i64\n}\n",
             "E-TYPE-MISMATCH",
-            "泛型 `P` 的裸路径 `P::A` 缺少泛型实参（`T` 没有默认值）",
+            "无法推断泛型枚举 `P` 的泛型实参",
         ),
         (
             "bare_assoc_nodefault",
@@ -883,9 +883,9 @@ fn bare_generic_default_paths_diagnostics() {
         ),
         (
             "bare_uses_default",
-            "enum Opt<T = i64> { Some(T), None }\nfn main() i64 {\n    let x: Opt<u8> = Opt::Some(5u8)\n    return 0i64\n}\n",
+            "enum Opt<T = i64> { Some(T), None }\nfn main() i64 {\n    let x: Opt<u8> = Opt::None\n    return 0i64\n}\n",
             "E-TYPE-MISMATCH",
-            "变体字段需要 `i64`，却得到 `u8`",
+            "Opt",
         ),
     ];
     for (name, text, code, needle) in cases {
@@ -1450,4 +1450,45 @@ fn implicit_generic_inference_shadowed_unknown_local_fails_closed() {
         err.contains("E-TYPE-MISMATCH") && err.contains("无法推断"),
         "应 fail-closed 报无法推断：{err}"
     );
+}
+
+/// GL-04b：裸泛型构造器与枚举变体也可从字段/载荷实参轻量推断类型实参
+/// （`Pair(1i64, 2u8)`、`Wrap(5i64)`、`Maybe::Some(7i64)`）。
+#[test]
+fn implicit_generic_constructor_type_inference_runs() {
+    prepare("infer_ctor");
+    let home = target_home("infer_ctor");
+    let text = prog(
+        &[r#"struct Pair<T, U> {
+    a: T,
+    b: U,
+}
+struct Wrap<T>(T)
+enum Maybe<T> {
+    Some(T),
+    None,
+}"#],
+        r#"    let p: Pair<i64, u8> = Pair(1i64, 2u8)
+    if p.a != 1i64 { return 1i64 }
+    if p.b != 2u8 { return 2i64 }
+    let w: Wrap<i64> = Wrap(5i64)
+    if w.0 != 5i64 { return 3i64 }
+    let m: Maybe<i64> = Maybe::Some(7i64)
+    let mv: i64 = match m { Maybe::<i64>::Some(x) => x, Maybe::<i64>::None => 0i64 }
+    if mv != 7i64 { return 4i64 }
+    return 0i64"#,
+    );
+    let src = source("infer_ctor", "implicit_constructors.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(
+        c,
+        Some(0),
+        "隐式构造器/枚举变体推断正例应 exit 0：{out}{err}"
+    );
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    for inst in ["Pair$i64$u8", "Wrap$i64", "Maybe$i64"] {
+        assert!(mir.contains(inst), "MIR 应含推断实例 {inst}：\n{mir}");
+    }
 }

@@ -60,4 +60,4 @@
 39. **R39 CI/独立复核/verify/L2/文档验收**：修复复验；P0 不 waiver。
 40. **R40 外部审计/试用/用户决策 + 真实交接**：外部依赖如未到则如实列出；不假完成；40 轮边界按 D530 交班。
 
-- **状态（2027-01-02）**：R2 未完成（继续 GL-04b 收口）——本轮实现已声明非泛型 trait 的用户 bound 求解（函数/泛型 struct/泛型 impl；含递归与实例名还原）和裸泛型函数调用顶层类型形参的轻量隐式实参推断（后缀字面量/已注解或可推断局部/构造/非泛型返回/转换·引用·元组；fail-closed 并补遮蔽负例），generics 19/19、const 47/47、package_visibility 15/15、checks trait 13/13、l-hir visibility 13/13 与 check/fmt 通过；同步 05/06/08/22；剩余完整推断、方法级泛型、泛型 trait 声明/约束、未实例化泛型体检查、Vec/Map dogfood、LSP 展示；下一轮继续 GL-04b，不进入 R3。
+- **状态（2027-01-02）**：R2 未完成（继续 GL-04b 收口；第 3 轮续）——裸泛型 struct 构造器与 enum 变体也可从字段/载荷值轻量推断顶层类型形参（类型默认值仅在连续可填时补齐、不越过前置 const/未知形参；全声明类型参数默认值前向引用声明期校验），generics 20/20、const 47/47、package_visibility 15/15、checks trait 13/13、l-hir visibility 13/13 与 check/fmt/doc_budget 通过；同步 05/06/22；剩余完整推断、方法级泛型、泛型 trait 声明/约束、未实例化泛型体检查、Vec/Map dogfood、LSP 展示；下一轮继续 GL-04b，不进入 R3；本地待推送 `fbbc9348a` + 本轮提交。
