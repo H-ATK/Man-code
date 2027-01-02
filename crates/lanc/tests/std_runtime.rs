@@ -5111,3 +5111,138 @@ fn main() i64 {{
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "BufWriter 程序应 exit 0：{out}{err}");
 }
+
+/// 2027-01-02 GL-11c R12：`BufWriter::buffered()`——显式 flush 前待写 5 字节，
+/// flush 后为 0；再写 6 字节后 buffered 为 6，Drop 后读回 "hello world"。
+#[test]
+fn host_std_io_bufwriter_buffered_count() {
+    let home = prepare("home_io_bufwriter_buffered");
+    let dir = prepare("io_bufwriter_buffered");
+    let path = dir.join("buffered.txt");
+    let man_path = path.display().to_string().replace('\\', "/");
+    let src = format!(
+        r#"{HDR}use std::io::Write
+use std::io::Error
+use std::io::BufWriter
+use std::fs::File
+fn write_all_generic<W: Write>(w: &mut W, data: &[u8]) Result<(), Error> {{
+    return w.write_all(data)
+}}
+fn flush_generic<W: Write>(w: &mut W) Result<(), Error> {{
+    return w.flush()
+}}
+fn main() i64 {{
+    let c = std::fs::create("{man_path}")
+    let f: File = match c {{
+        Option::Some(x) => x,
+        Option::None => {{ return 1i64 }}
+    }}
+    {{
+        let mut bw: BufWriter<File> = BufWriter::new(f)
+        let d1: [u8; 5] = [104u8, 101u8, 108u8, 108u8, 111u8]
+        let r1 = write_all_generic(&mut bw, &d1)
+        match r1 {{
+            Result::Ok(_x) => {{}}
+            Result::Err(_e) => {{ return 2i64 }}
+        }}
+        if bw.buffered() != 5usize {{ return 3i64 }}
+        let fl = flush_generic(&mut bw)
+        match fl {{
+            Result::Ok(_x) => {{}}
+            Result::Err(_e) => {{ return 4i64 }}
+        }}
+        if bw.buffered() != 0usize {{ return 5i64 }}
+        let d2: [u8; 6] = [32u8, 119u8, 111u8, 114u8, 108u8, 100u8]
+        let r2 = write_all_generic(&mut bw, &d2)
+        match r2 {{
+            Result::Ok(_x) => {{}}
+            Result::Err(_e) => {{ return 6i64 }}
+        }}
+        if bw.buffered() != 6usize {{ return 7i64 }}
+    }}
+    let rr = std::fs::read_to_string("{man_path}")
+    match rr {{
+        Option::Some(t) => {{
+            if !string_eq_str(t, "hello world") {{ return 8i64 }}
+        }}
+        Option::None => {{ return 9i64 }}
+    }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "BufWriter buffered 程序应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-11c R12：用户自定义 writer 实现 `std::io::Write` 四方法，并可经泛型
+/// `W: Write` 调用 `write_vectored`；验证 `std::io::ok_result()` 可用于 flush 成功值。
+#[test]
+fn host_std_io_write_trait_custom_writer() {
+    let home = prepare("home_io_custom_writer");
+    let dir = prepare("io_custom_writer");
+    let src = format!(
+        r#"{HDR}use std::io::Write
+use std::io::Error
+struct Acc {{ total: i64 }}
+impl Write for Acc {{
+    fn write(&mut self, data: &[u8]) Result<usize, Error> {{
+        self.total = self.total + data.len as i64
+        return Result::Ok(data.len)
+    }}
+    fn write_all(&mut self, data: &[u8]) Result<(), Error> {{
+        let r = self.write(data)
+        match r {{
+            Result::Ok(_n) => {{ return std::io::ok_result() }}
+            Result::Err(e) => {{ return Result::Err(e) }}
+        }}
+    }}
+    fn write_vectored(&mut self, bufs: &[&[u8]]) Result<usize, Error> {{
+        let mut total: usize = 0usize
+        let mut i: usize = 0usize
+        while i < bufs.len {{
+            let r = self.write_all(bufs[i])
+            match r {{
+                Result::Ok(_x) => {{ total = total + bufs[i].len }}
+                Result::Err(e) => {{ return Result::Err(e) }}
+            }}
+            i = i + 1usize
+        }}
+        return Result::Ok(total)
+    }}
+    fn flush(&mut self) Result<(), Error> {{
+        return std::io::ok_result()
+    }}
+}}
+fn writev_generic<W: Write>(w: &mut W, bufs: &[&[u8]]) Result<usize, Error> {{
+    return w.write_vectored(bufs)
+}}
+fn main() i64 {{
+    let a: [u8; 2] = [104u8, 105u8]
+    let b: [u8; 1] = [33u8]
+    let bufs: [&[u8]; 2] = [&a, &b]
+    let mut acc = Acc(0i64)
+    let r = writev_generic(&mut acc, &bufs)
+    match r {{
+        Result::Ok(n) => {{ if n != 3usize {{ return 1i64 }} }}
+        Result::Err(_e) => {{ return 2i64 }}
+    }}
+    if acc.total != 3i64 {{ return 3i64 }}
+    let fl = acc.flush()
+    match fl {{
+        Result::Ok(_x) => {{}}
+        Result::Err(_e) => {{ return 4i64 }}
+    }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "自定义 writer 程序应 exit 0：{out}{err}");
+}

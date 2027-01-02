@@ -1531,6 +1531,9 @@ impl<W: Write> BufWriter<W> {
         let b: Vec<u8> = vec_new()
         return BufWriter(inner, b)
     }
+    fn buffered(&self) usize {
+        return vec_len(self.buf)
+    }
 }
 impl<W: Write> Write for BufWriter<W> {
     fn write(&mut self, data: &[u8]) Result<usize, Error> {
