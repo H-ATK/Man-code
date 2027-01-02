@@ -8555,7 +8555,13 @@ impl<'a> Mono<'a> {
                     None
                 }
             }
-            Expr::MethodCall { recv, method, .. } => {
+            Expr::MethodCall {
+                recv,
+                method,
+                type_args,
+                args,
+                ..
+            } => {
                 let recv_ty = self.infer_expr_type(recv, map)?;
                 let mut eff = self.normalize_instance_type(&recv_ty, 0);
                 while let Type::Ref { inner, .. } = eff {
@@ -8601,12 +8607,57 @@ impl<'a> Mono<'a> {
                     let Some(m) = imp
                         .methods
                         .iter()
-                        .find(|m| m.name == *method && m.type_params.is_empty())
+                        .find(|m| m.name == *method && m.receiver.is_some())
                     else {
                         continue;
                     };
+                    if m.type_params.is_empty() {
+                        return Some(match &m.ret {
+                            Some(t) => subst_type(&subst_type(t, &impl_map), map),
+                            None => Type::Tuple(Vec::new()),
+                        });
+                    }
+                    // 方法级泛型：显式 type_args 或按实参轻量推断方法类型实参；const 方法参数暂不推断。
+                    if m.type_params.iter().any(|p| p.is_const) {
+                        return None;
+                    }
+                    let mtparams = &m.type_params;
+                    let mut full_map = impl_map.clone();
+                    if !type_args.is_empty() {
+                        if type_args.len() != mtparams.len() {
+                            return None;
+                        }
+                        for (p, a) in mtparams.iter().zip(type_args.iter()) {
+                            full_map.insert(p.name.clone(), subst_type(a, map));
+                        }
+                    } else {
+                        let mut inferred: Vec<Option<Type>> = vec![None; mtparams.len()];
+                        for (i, p) in m.params.iter().enumerate() {
+                            if i >= args.len() {
+                                break;
+                            }
+                            if let Some(aty) = self.infer_expr_type(&args[i], map) {
+                                let aty = subst_type(&aty, map);
+                                let pty = subst_type(&p.ty, &impl_map);
+                                self.infer_type_params_from_type(
+                                    &pty,
+                                    &aty,
+                                    mtparams,
+                                    &mut inferred,
+                                );
+                            }
+                        }
+                        if inferred.iter().any(|x| x.is_none()) {
+                            continue;
+                        }
+                        for (p, a) in mtparams.iter().zip(inferred.into_iter()) {
+                            if let Some(a) = a {
+                                full_map.insert(p.name.clone(), a);
+                            }
+                        }
+                    }
                     return Some(match &m.ret {
-                        Some(t) => subst_type(&subst_type(t, &impl_map), map),
+                        Some(t) => subst_type(&subst_type(t, &full_map), map),
                         None => Type::Tuple(Vec::new()),
                     });
                 }

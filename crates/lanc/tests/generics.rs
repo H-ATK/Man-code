@@ -2543,3 +2543,64 @@ fn expected_type_propagation_generic_and_trait_methods_negative() {
         );
     }
 }
+
+/// GL-04b：方法级泛型调用结果类型轻量推断——按实参（或显式方法 turbofish）解出方法类型实参后
+/// 代入返回类型，使结果继续作为链式接收者/字段访问基（`b.wrap(5i64).same(6i64)`、
+/// `b.wrap(Boxed::<i64>(7i64)).value.value`、`leaf.wrap(Boxed::<i64>(12i64)).get().value`）。
+#[test]
+fn method_generic_call_result_inference_chains_run() {
+    prepare("method_result_chain");
+    let home = target_home("method_result_chain");
+    let text = prog(
+        &[r#"struct Boxed<T> {
+    value: T,
+}
+struct Leaf {
+    v: i64,
+}
+impl<T> Boxed<T> {
+    fn wrap<U>(&self, y: U) Boxed<U> {
+        return Boxed::<U>(y)
+    }
+    fn same<U>(&self, y: U) U {
+        return y
+    }
+    fn get(&self) T {
+        return self.value
+    }
+}
+impl Leaf {
+    fn wrap<U>(&self, y: U) Boxed<U> {
+        return Boxed::<U>(y)
+    }
+}"#],
+        r#"    let b: Boxed<i64> = Boxed(0i64)
+    let x: i64 = b.wrap(5i64).same(6i64)
+    if x != 6i64 { return 1i64 }
+    let y: i64 = b.wrap(Boxed::<i64>(7i64)).value.value
+    if y != 7i64 { return 2i64 }
+    let leaf: Leaf = Leaf(1i64)
+    let z: i64 = leaf.wrap(8i64).same(9i64)
+    if z != 9i64 { return 3i64 }
+    let q: i64 = leaf.wrap::<i64>(10i64).same(11i64)
+    if q != 11i64 { return 4i64 }
+    let r: i64 = leaf.wrap(Boxed::<i64>(12i64)).get().value
+    if r != 12i64 { return 5i64 }
+    let s: i64 = b.wrap::<Boxed<i64>>(Boxed::<i64>(13i64)).same(14i64)
+    if s != 14i64 { return 6i64 }
+    return 0i64"#,
+    );
+    let src = source("method_result_chain", "method_result_chain.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(
+        c,
+        Some(0),
+        "方法级泛型结果链式推断正例应 exit 0：{out}{err}"
+    );
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    for inst in ["wrap$i64", "same$i64", "get"] {
+        assert!(mir.contains(inst), "MIR 应含实例/方法 {inst}：\n{mir}");
+    }
+}
