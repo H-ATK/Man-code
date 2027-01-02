@@ -209,3 +209,38 @@ fn oom_injection_try_alloc_returns_none() {
         "OOM 时 try_alloc/try_alloc_zeroed 应返回 None 并恢复：{o}{e}"
     );
 }
+
+/// GL-11c R8：`std::alloc::alloc` / `alloc_zeroed` 在注入的 malloc 失败时返回
+/// `Err(AllocError)`（不 panic），失败计数清零后恢复 `Ok`；dealloc 可正常归还。
+#[test]
+fn oom_injection_alloc_result_returns_err() {
+    let main = r#"    set_oom_after(1usize)
+    let r = std::alloc::alloc(16usize, 8usize)
+    match r {
+        Result::Ok(_p) => { return 1i64 }
+        Result::Err(_e) => {}
+    }
+    set_oom_after(1usize)
+    let z = std::alloc::alloc_zeroed(16usize, 8usize)
+    match z {
+        Result::Ok(_p) => { return 2i64 }
+        Result::Err(_e) => {}
+    }
+    set_oom_after(0usize)
+    let r2 = std::alloc::alloc(16usize, 8usize)
+    match r2 {
+        Result::Ok(p) => { std::alloc::dealloc(p, 16usize, 8usize) }
+        Result::Err(_e) => { return 3i64 }
+    }
+    let z2 = std::alloc::alloc_zeroed(16usize, 8usize)
+    match z2 {
+        Result::Ok(p) => { std::alloc::dealloc(p, 16usize, 8usize) }
+        Result::Err(_e) => { return 4i64 }
+    }
+    return 0i64"#;
+    let (out, o, e) = run_prog("allocres", main);
+    assert!(
+        out.status.success(),
+        "OOM 时 alloc/alloc_zeroed 应返回 Err 并恢复：{o}{e}"
+    );
+}

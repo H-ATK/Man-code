@@ -1216,7 +1216,9 @@ pub fn emit_module_opts_debug(
     let std_stat = std_file_size || std_is_dir || std_is_file || std_is_symlink;
     let std_alloc_try = std_runtime_used(mir, "alloc.try_alloc");
     let std_alloc_try_zeroed = std_runtime_used(mir, "alloc.try_alloc_zeroed");
-    let std_alloc = std_alloc_try || std_alloc_try_zeroed;
+    let std_alloc_result =
+        std_runtime_used(mir, "alloc.alloc") || std_runtime_used(mir, "alloc.alloc_zeroed");
+    let std_alloc = std_alloc_try || std_alloc_try_zeroed || std_alloc_result;
     let std_region_alloc = std_runtime_used(mir, "alloc.region_alloc");
     let std_time = std_runtime_used(mir, "time.unix_seconds");
     let std_exit = std_runtime_used(mir, "process.exit");
@@ -4545,6 +4547,59 @@ none:
                 ));
             }
         }
+        if std_alloc_result {
+            if let Some((rpay, rok, rerr)) = result_ptr_alloc_error_layout(types) {
+                let fill = |h: &str| {
+                    h.replace("__RPAY__", &rpay.to_string())
+                        .replace("__ROK__", &rok.to_string())
+                        .replace("__RERR__", &rerr.to_string())
+                };
+                late_helpers.push_str(&fill(
+                    r#"define void @__man_std_alloc_result(ptr %out, i64 %n) {
+entry:
+  %p = call ptr @malloc(i64 %n)
+  %isnull = icmp eq ptr %p, null
+  br i1 %isnull, label %err, label %ok
+ok:
+  store i32 __ROK__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __RPAY__
+  store ptr %p, ptr %pay
+  ret void
+err:
+  store i32 __RERR__, ptr %out
+  ret void
+}
+
+define void @__man_std_alloc_zeroed_result(ptr %out, i64 %n) {
+entry:
+  %p = call ptr @malloc(i64 %n)
+  %isnull = icmp eq ptr %p, null
+  br i1 %isnull, label %err, label %zinit
+zinit:
+  br label %zloop
+zloop:
+  %i = phi i64 [ 0, %zinit ], [ %i1, %zbody ]
+  %done = icmp uge i64 %i, %n
+  br i1 %done, label %ok, label %zbody
+zbody:
+  %zp = getelementptr i8, ptr %p, i64 %i
+  store i8 0, ptr %zp
+  %i1 = add i64 %i, 1
+  br label %zloop
+ok:
+  store i32 __ROK__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __RPAY__
+  store ptr %p, ptr %pay
+  ret void
+err:
+  store i32 __RERR__, ptr %out
+  ret void
+}
+
+"#,
+                ));
+            }
+        }
         if std_region_alloc {
             if let Some((pay, some_tag, none_tag)) = option_ptr_layout(types) {
                 let ptr32 = types.target().pointer_bits == 32;
@@ -5971,6 +6026,40 @@ fn result_file_error_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
                         if types
                             .struct_def(*sid)
                             .map(|d| d.name == "std::io::Error")
+                            .unwrap_or(false)
+                )
+        });
+        if let (Some(o), Some(e)) = (ok, err) {
+            return Some((def.payload_offset, o as u32, e as u32));
+        }
+    }
+    None
+}
+
+/// GL-11c R8（2027-01-02）：`Result<*mut u8, AllocError>` 布局（`alloc/alloc_zeroed` 写 out 用）。
+fn result_ptr_alloc_error_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
+    for i in 0..types.len() {
+        let ty = l_types::TyId(i as u32);
+        let l_types::TyData::Enum(eid) = types.data(ty) else {
+            continue;
+        };
+        let Some(def) = types.enum_def(*eid) else {
+            continue;
+        };
+        let ok = def.variants.iter().position(|v| {
+            v.name == "Ok"
+                && v.fields.len() == 1
+                && matches!(types.data(v.fields[0]), l_types::TyData::Ptr { .. })
+        });
+        let err = def.variants.iter().position(|v| {
+            v.name == "Err"
+                && v.fields.len() == 1
+                && matches!(
+                    types.data(v.fields[0]),
+                    l_types::TyData::Struct(sid)
+                        if types
+                            .struct_def(*sid)
+                            .map(|d| d.name == "std::alloc::AllocError")
                             .unwrap_or(false)
                 )
         });
@@ -18593,7 +18682,10 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             ));
                             return (e1, llret);
                         }
-                        "alloc.try_alloc" | "alloc.try_alloc_zeroed" => {
+                        "alloc.try_alloc"
+                        | "alloc.try_alloc_zeroed"
+                        | "alloc.alloc"
+                        | "alloc.alloc_zeroed" => {
                             let (sz, szty) = emit_operand(ctx, &args[0]);
                             let n64 = if szty == "i32" {
                                 let z = ctx.tmp();
@@ -18602,10 +18694,11 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             } else {
                                 sz.to_string()
                             };
-                            let helper = if name == "alloc.try_alloc" {
-                                "__man_std_alloc_try"
-                            } else {
-                                "__man_std_alloc_try_zeroed"
+                            let helper = match name.as_str() {
+                                "alloc.try_alloc" => "__man_std_alloc_try",
+                                "alloc.try_alloc_zeroed" => "__man_std_alloc_try_zeroed",
+                                "alloc.alloc" => "__man_std_alloc_result",
+                                _ => "__man_std_alloc_zeroed_result",
                             };
                             let arr = ctx.entry_alloca(
                                 format!("alloca {llret}, align 8"),
@@ -18618,6 +18711,13 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             ctx.out
                                 .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
                             return (t, llret);
+                        }
+                        "alloc.dealloc" => {
+                            let (pv, _pt) = emit_operand(ctx, &args[0]);
+                            let (_sv, _st) = emit_operand(ctx, &args[1]);
+                            let (_av, _at) = emit_operand(ctx, &args[2]);
+                            ctx.out.push_str(&format!("  call void @free(ptr {pv})\n"));
+                            return ("0".to_string(), "void".to_string());
                         }
                         "alloc.region_new" => {
                             let (bv, _) = emit_operand(ctx, &args[0]);

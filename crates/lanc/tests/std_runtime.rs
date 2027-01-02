@@ -951,6 +951,36 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             vec!["--check"],
             "E-CALL-ARITY",
         ),
+        (
+            "alloc_result_wrong_arity",
+            "let _r = std::alloc::alloc(8usize)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "alloc_result_bad_align",
+            "let _r = std::alloc::alloc(8usize, 3usize)",
+            vec!["--check"],
+            "E-UNSUPPORTED",
+        ),
+        (
+            "alloc_result_wrong_size_type",
+            "let _r = std::alloc::alloc(1i64, 8usize)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "alloc_dealloc_wrong_type",
+            "std::alloc::dealloc(1i64, 8usize, 8usize)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "freestanding_alloc_result",
+            "let _r = std::alloc::alloc(8usize, 8usize)",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-STD-UNAVAILABLE",
+        ),
     ];
     for (tag, body, args, code) in cases {
         let p = dir.join(format!("{tag}.man"));
@@ -3221,4 +3251,48 @@ fn main() i64 {
     let sp = p.to_str().expect("utf8").to_string();
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "Unicode 快照程序应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-11c R8：`std::alloc::{alloc,alloc_zeroed,dealloc}` 的 Result<_,AllocError> 面；
+/// 成功返回可写指针（zeroed 全零），dealloc 归还；AllocError 可从 std::alloc 导入。
+#[test]
+fn host_std_alloc_result_api() {
+    let home = prepare("home_alloc_result");
+    let dir = prepare("alloc_result");
+    let src = r#"{HDR}use std::alloc::AllocError
+fn main() i64 {
+    let r: Result<*mut u8, AllocError> = std::alloc::alloc(32usize, 8usize)
+    let p: *mut u8 = match r {
+        Result::Ok(x) => x,
+        Result::Err(_e) => 0i64 as *mut u8,
+    }
+    if p as usize == 0usize { return 1i64 }
+    unsafe { *p = 7u8 }
+    let mut v: u8 = 0u8
+    unsafe { v = *p }
+    if v != 7u8 { return 2i64 }
+    let rz: Result<*mut u8, AllocError> = std::alloc::alloc_zeroed(16usize, 8usize)
+    let pz: *mut u8 = match rz {
+        Result::Ok(x) => x,
+        Result::Err(_e) => 0i64 as *mut u8,
+    }
+    if pz as usize == 0usize { return 3i64 }
+    let mut z0: u8 = 1u8
+    unsafe { z0 = *pz }
+    if z0 != 0u8 { return 4i64 }
+    unsafe { *pz = 9u8 }
+    let mut z1: u8 = 0u8
+    unsafe { z1 = *pz }
+    if z1 != 9u8 { return 5i64 }
+    std::alloc::dealloc(p, 32usize, 8usize)
+    std::alloc::dealloc(pz, 16usize, 8usize)
+    return 0i64
+}
+"#
+    .replace("{HDR}", HDR);
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "alloc Result 程序应 exit 0：{out}{err}");
 }

@@ -2030,6 +2030,7 @@ impl Resolver<'_> {
                 || (module == "fs" && member == "Path")
                 || (module == "fs" && member == "OpenMode")
                 || (module == "alloc" && member == "Region")
+                || (module == "alloc" && member == "AllocError")
                 || (module == "io" && (member == "Error" || member == "ErrorKind"))
                 || (module == "io" && (member == "Stdout" || member == "Stderr"))
                 || (module == "io" && (member == "Stdin" || member == "IoError"))
@@ -2394,6 +2395,9 @@ impl Resolver<'_> {
                 } else if name == "Region" {
                     // GL-08/GL-11c（2027-01-02）：`std::alloc::Region`（固定预算 bump 分配器）。
                     region_ty_for(&mut self.types)
+                } else if name == "AllocError" {
+                    // GL-11c R8（2027-01-02）：`std::alloc::AllocError`（零尺寸错误类型）。
+                    alloc_error_ty_for(&mut self.types)
                 } else if name == "ErrorKind" {
                     // GL-08（2027-01-02）：`std::io::ErrorKind`（稳定无堆错误类别）。
                     error_kind_ty_for(&mut self.types)
@@ -9054,7 +9058,9 @@ impl Resolver<'_> {
                 | "str.char_indices"
                 | "str.bytes"
                 | "alloc.try_alloc"
-                | "alloc.try_alloc_zeroed" => {
+                | "alloc.try_alloc_zeroed"
+                | "alloc.alloc"
+                | "alloc.alloc_zeroed" => {
                     Some("std::env::var/std::fs::read_to_string/std::fs::read")
                 }
                 _ => None,
@@ -9806,6 +9812,15 @@ fn region_ty_for(types: &mut TypeTable) -> TyId {
     )
 }
 
+/// GL-11c R8（2027-01-02）：`std::alloc::AllocError`（零尺寸错误类型；用于 `alloc/alloc_zeroed` 的 Result）。
+fn alloc_error_ty_for(types: &mut TypeTable) -> TyId {
+    let name = "std::alloc::AllocError";
+    if let Some(t) = types.struct_named(name) {
+        return t;
+    }
+    types.define_struct(name, vec![])
+}
+
 /// GL-08/GL-11c（2027-01-02）：不依赖 OS/分配器的 Region 家族成员（类型 + 三个纯计算入口）。
 fn is_region_member(member: &str) -> bool {
     matches!(
@@ -9956,6 +9971,9 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("io", "flush_file_result") => Some("fs.flush_file_result"),
         ("alloc", "try_alloc") => Some("alloc.try_alloc"),
         ("alloc", "try_alloc_zeroed") => Some("alloc.try_alloc_zeroed"),
+        ("alloc", "alloc") => Some("alloc.alloc"),
+        ("alloc", "alloc_zeroed") => Some("alloc.alloc_zeroed"),
+        ("alloc", "dealloc") => Some("alloc.dealloc"),
         ("alloc", "region_new") => Some("alloc.region_new"),
         ("alloc", "region_alloc") => Some("alloc.region_alloc"),
         ("alloc", "region_reset") => Some("alloc.region_reset"),

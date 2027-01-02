@@ -2193,6 +2193,85 @@ impl Checker<'_> {
                 }
                 Some(bool_ty)
             }
+            "alloc.alloc" | "alloc.alloc_zeroed" => {
+                let what = if name == "alloc.alloc" {
+                    "std::alloc::alloc"
+                } else {
+                    "std::alloc::alloc_zeroed"
+                };
+                let u8_ty = self.types.u8();
+                let ptr_u8 = self.types.ptr(true, u8_ty);
+                let usize_ty = self.types.usize();
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        format!(
+                            "`{what}` 需要 2 个参数：`{what}(size: usize, align: usize) -> Result<*mut u8, AllocError>`"
+                        ),
+                    ));
+                } else {
+                    if let Some(t) = self.infer(&mut args[0], Some(usize_ty)) {
+                        self.expect(t, usize_ty, args[0].span, &format!("{what} 的大小"));
+                    }
+                    if let Some(t) = self.infer(&mut args[1], Some(usize_ty)) {
+                        self.expect(t, usize_ty, args[1].span, &format!("{what} 的对齐"));
+                    }
+                    let align_val = match &args[1].kind {
+                        HirExprKind::Int { value, .. } => Some(*value),
+                        _ => None,
+                    };
+                    match align_val {
+                        None => self.diags.push(Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            args[1].span,
+                            format!("`{what}` 的对齐必须是编译期整数字面量"),
+                        )),
+                        Some(v) => {
+                            if v == 0 || !v.is_power_of_two() {
+                                self.diags.push(Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    args[1].span,
+                                    format!("对齐 {v} 不是 2 的幂"),
+                                ));
+                            } else if v > 16 {
+                                self.diags.push(Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    args[1].span,
+                                    format!(
+                                        "v1 的 `{what}` 只支持 <=16 对齐（CRT malloc 保证 16），这里是 {v}"
+                                    ),
+                                ));
+                            }
+                        }
+                    }
+                }
+                let err_ty = alloc_error_ty_for(self.types);
+                Some(result_ty_for(self.types, ptr_u8, err_ty))
+            }
+            "alloc.dealloc" => {
+                let u8_ty = self.types.u8();
+                let ptr_u8 = self.types.ptr(true, u8_ty);
+                let usize_ty = self.types.usize();
+                if args.len() != 3 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::alloc::dealloc` 需要 3 个参数：`std::alloc::dealloc(ptr: *mut u8, size: usize, align: usize)`",
+                    ));
+                } else {
+                    if let Some(t) = self.infer(&mut args[0], Some(ptr_u8)) {
+                        self.expect(t, ptr_u8, args[0].span, "std::alloc::dealloc 的指针参数");
+                    }
+                    if let Some(t) = self.infer(&mut args[1], Some(usize_ty)) {
+                        self.expect(t, usize_ty, args[1].span, "std::alloc::dealloc 的大小参数");
+                    }
+                    if let Some(t) = self.infer(&mut args[2], Some(usize_ty)) {
+                        self.expect(t, usize_ty, args[2].span, "std::alloc::dealloc 的对齐参数");
+                    }
+                }
+                Some(self.types.unit())
+            }
             "alloc.try_alloc" | "alloc.try_alloc_zeroed" => {
                 let what = if name == "alloc.try_alloc" {
                     "std::alloc::try_alloc"
@@ -12189,6 +12268,15 @@ fn region_ty_for(types: &mut TypeTable) -> TyId {
             ("cursor".to_string(), usize_ty),
         ],
     )
+}
+
+/// GL-11c R8（2027-01-02）：`std::alloc::AllocError`（零尺寸错误类型）。
+fn alloc_error_ty_for(types: &mut TypeTable) -> TyId {
+    let name = "std::alloc::AllocError";
+    if let Some(t) = types.struct_named(name) {
+        return t;
+    }
+    types.define_struct(name, vec![])
 }
 
 /// 2027-01-02 GL-08：内建 `std::io::ErrorKind`（无载荷、稳定错误类别子集）。
