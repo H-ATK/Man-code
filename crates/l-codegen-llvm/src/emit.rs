@@ -5928,6 +5928,9 @@ fn collect_drop_types(mir: &l_mir::Mir, types: &TypeTable) -> std::collections::
 fn emit_drop_helpers(mir: &l_mir::Mir, types: &TypeTable, out: &mut String) {
     let need = collect_drop_types(mir, types);
     let psz = types.target().pointer_bytes();
+    // 2027-01-02 GL-04a（D68-R8）：用户 `impl Drop` 的方法符号（先调用户析构、再析构字段）。
+    let fn_names: std::collections::HashSet<&str> =
+        mir.fns.iter().map(|f| f.name.as_str()).collect();
     for id in need {
         let ty = TyId(id);
         let sym = drop_symbol(ty);
@@ -6006,6 +6009,10 @@ fn emit_drop_helpers(mir: &l_mir::Mir, types: &TypeTable, out: &mut String) {
             }
             TyData::Struct(sid) => {
                 if let Some(def) = types.struct_def(*sid) {
+                    let user_drop = format!("impl_Drop_{}_drop", def.name);
+                    if fn_names.contains(user_drop.as_str()) {
+                        out.push_str(&format!("  call void @l.{user_drop}(ptr %p)\n"));
+                    }
                     // 23 章 SYN-2（第 150 轮）：`CriticalSection` 令牌析构 = 恢复先前 IF
                     // （`push flags; popfq`，不是无条件 `sti`；嵌套安全）。
                     if def.name == l_types::CRITICAL_SECTION_TYPE {
@@ -6032,6 +6039,10 @@ fn emit_drop_helpers(mir: &l_mir::Mir, types: &TypeTable, out: &mut String) {
             TyData::Enum(eid) => {
                 let mut wrote_switch = false;
                 if let Some(def) = types.enum_def(*eid) {
+                    let user_drop = format!("impl_Drop_{}_drop", def.name);
+                    if fn_names.contains(user_drop.as_str()) {
+                        out.push_str(&format!("  call void @l.{user_drop}(ptr %p)\n"));
+                    }
                     let mut targets = Vec::new();
                     for (vi, v) in def.variants.iter().enumerate() {
                         if v.fields.iter().any(|t| types.data(*t).needs_drop(types)) {

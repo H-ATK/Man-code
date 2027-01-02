@@ -300,6 +300,30 @@ impl Checker<'_> {
             return;
         }
         self.check_block(&mut f.body);
+        // 2027-01-02 GL-04a（D68-R9）：`#[no_alloc]` 函数不得拥有/析构自定义 Drop 类型
+        // （自定义析构可能分配；编译器内建 String/Vec 的“只释放不分配”析构不受此限）。
+        if f.no_alloc {
+            if let Some(ty) = self
+                .locals
+                .values()
+                .copied()
+                .find(|ty| type_has_user_drop(self.types, *ty, 0))
+            {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        f.span,
+                        format!(
+                            "`#[no_alloc]` 函数不能拥有/析构自定义 Drop 类型 `{}`（自定义析构可能调用分配器；D68-R9）",
+                            self.type_name(ty)
+                        ),
+                    )
+                    .with_help(
+                        "移除该局部/参数，或去掉 `#[no_alloc]`；不要把自定义 Drop 类型带进 no_alloc 函数",
+                    ),
+                );
+            }
+        }
 
         // 返回类型非 `()` 且没有显式 return：报错（不猜）
         let ret = f.ret;
@@ -7150,6 +7174,22 @@ impl Checker<'_> {
                         }
                     }
                 }
+                if method == "drop"
+                    && self
+                        .impls
+                        .iter()
+                        .any(|imp| imp.trait_name == "Drop" && imp.self_ty == dispatch_ty)
+                {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            expr.span,
+                            "不能直接调用 `Drop::drop`：用户析构只由 `drop(v)` 或作用域末自动执行（D68-R8）",
+                        )
+                        .with_help("删除直接调用；让值在作用域末自动析构，或用 `drop(v)` 显式消费"),
+                    );
+                    return None;
+                }
                 let Some(m) = found else {
                     for a in args.iter_mut() {
                         let _ = self.infer(a, None);
@@ -10497,6 +10537,10 @@ fn element_copyable(types: &TypeTable, ty: TyId, depth: u32) -> bool {
     if depth > 16 {
         return false;
     }
+    // 2027-01-02 GL-04a：有用户 `Drop` 的类型非 Copy（即使字段全可复制；D68-R8）。
+    if types.has_user_drop(ty) {
+        return false;
+    }
     if types.data(ty).is_copy(types) {
         return true;
     }
@@ -10523,6 +10567,42 @@ fn element_copyable(types: &TypeTable, ty: TyId, depth: u32) -> bool {
                 })
             })
             .unwrap_or(false),
+        _ => false,
+    }
+}
+
+/// 2027-01-02 GL-04a：类型（递归）是否含用户 `Drop` 类型（no_alloc 规则用）。
+fn type_has_user_drop(types: &TypeTable, ty: TyId, depth: u32) -> bool {
+    if depth > 16 {
+        return false;
+    }
+    if types.has_user_drop(ty) {
+        return true;
+    }
+    match types.data(ty) {
+        TyData::Array { elem, .. } => type_has_user_drop(types, *elem, depth + 1),
+        TyData::Tuple(items) => items
+            .iter()
+            .any(|t| type_has_user_drop(types, *t, depth + 1)),
+        TyData::Struct(id) => types
+            .struct_def(*id)
+            .map(|def| {
+                def.fields
+                    .iter()
+                    .any(|f| type_has_user_drop(types, f.ty, depth + 1))
+            })
+            .unwrap_or(false),
+        TyData::Enum(id) => types
+            .enum_def(*id)
+            .map(|def| {
+                def.variants.iter().any(|v| {
+                    v.fields
+                        .iter()
+                        .any(|t| type_has_user_drop(types, *t, depth + 1))
+                })
+            })
+            .unwrap_or(false),
+        TyData::Closure { env, .. } => type_has_user_drop(types, *env, depth + 1),
         _ => false,
     }
 }

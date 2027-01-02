@@ -486,6 +486,7 @@ impl TyData {
                 .map(|def| {
                     // 23 章 SYN-2：`CriticalSection` 令牌析构必须恢复先前的 IF（见 codegen drop glue）
                     def.name == CRITICAL_SECTION_TYPE
+                        || table.drop_structs.contains(&id.0)
                         || def
                             .fields
                             .iter()
@@ -497,9 +498,11 @@ impl TyData {
             TyData::Enum(id) => table
                 .enum_def(*id)
                 .map(|def| {
-                    def.variants
-                        .iter()
-                        .any(|v| v.fields.iter().any(|t| table.data(*t).needs_drop(table)))
+                    table.drop_enums.contains(&id.0)
+                        || def
+                            .variants
+                            .iter()
+                            .any(|v| v.fields.iter().any(|t| table.data(*t).needs_drop(table)))
                 })
                 .unwrap_or(false),
             // 其它（标量/指针/引用/trait 对象/能力/设备）目前按值销毁不需要动作；
@@ -560,6 +563,7 @@ impl TyData {
                 .map(|def| {
                     // 23 章 SYN-2：临界区令牌**非 Copy**（复制令牌 = 多次恢复 IF / 跨作用域逃逸）
                     def.name != CRITICAL_SECTION_TYPE
+                        && !table.drop_structs.contains(&id.0)
                         && def.fields.iter().all(|f| table.data(f.ty).is_copy(table))
                 })
                 .unwrap_or(false),
@@ -744,6 +748,10 @@ pub struct TypeTable {
     enums: Vec<EnumDef>,
     /// D67：trait 索引 → 名字（只用于 `dyn Trait` 的显示/诊断）
     trait_names: HashMap<u32, String>,
+    /// 2027-01-02 GL-04a（D68-R8）：有用户 `impl Drop` 的 struct/enum 索引——
+    /// 这类类型非 Copy、needs_drop=true（作用域末/显式 drop 调用户 `drop(&mut self)`）。
+    drop_structs: std::collections::HashSet<u32>,
+    drop_enums: std::collections::HashSet<u32>,
 }
 
 impl TypeTable {
@@ -755,6 +763,33 @@ impl TypeTable {
             structs: Vec::new(),
             enums: Vec::new(),
             trait_names: HashMap::new(),
+            drop_structs: std::collections::HashSet::new(),
+            drop_enums: std::collections::HashSet::new(),
+        }
+    }
+
+    /// 2027-01-02 GL-04a（D68-R8）：标记类型有用户 `Drop` 实现。
+    pub fn mark_user_drop(&mut self, ty: TyId) {
+        let kind = match self.data(ty) {
+            TyData::Struct(id) => Some((true, id.0)),
+            TyData::Enum(id) => Some((false, id.0)),
+            _ => None,
+        };
+        if let Some((is_struct, id)) = kind {
+            if is_struct {
+                self.drop_structs.insert(id);
+            } else {
+                self.drop_enums.insert(id);
+            }
+        }
+    }
+
+    /// 2027-01-02 GL-04a：该类型（本身）是否有用户 `Drop` 实现。
+    pub fn has_user_drop(&self, ty: TyId) -> bool {
+        match self.data(ty) {
+            TyData::Struct(id) => self.drop_structs.contains(&id.0),
+            TyData::Enum(id) => self.drop_enums.contains(&id.0),
+            _ => false,
         }
     }
 

@@ -557,3 +557,212 @@ fn drop_array_elements_b13r14() {
         "E-DROP-COPY",
     );
 }
+
+/// 2027-01-02 GL-04a：用户 `Drop` trait（D68-R8）——`impl Drop for S/E/W<T>` 在作用域末/显式 drop/
+/// Vec 元素析构时调用 `drop(&mut self)`（先用户析构再字段析构）；泛型 move（`id<T>` 传 Drop 值）、
+/// 元组解构 pattern binding 的 Drop 绑定、Vec 元素析构均运行；负例：直接调用 `Drop::drop`、
+/// `&dyn Drop`、非结构体/枚举的 Drop、错误接收者/额外方法、`#[no_alloc]` 持有自定义 Drop 类型、
+/// Drop 类型复制（非 Copy → E-USE-AFTER-MOVE）、`T: Copy` 约束拒绝 Drop 类型。
+#[test]
+fn drop_trait_raii_runs_and_rules() {
+    let body = r#"
+#[panic_handler]
+fn on_panic() ! { loop { } }
+struct S { x: i64, s: String }
+impl Drop for S {
+    fn drop(&mut self) {
+        print("S@{self.x}\n")
+    }
+}
+struct W<T> { v: T, k: i64 }
+impl<T> Drop for W<T> {
+    fn drop(&mut self) {
+        print("W@{self.k}\n")
+    }
+}
+enum E { A(i64), B(String) }
+impl Drop for E {
+    fn drop(&mut self) {
+        print("E@{7i64}\n")
+    }
+}
+fn id<T>(x: T) T {
+    return x
+}
+fn scope() {
+    let a = S(1i64, string_from("aa"))
+}
+fn pattern() {
+    let pair: (S, String) = (S(2i64, string_from("bb")), string_from("cc"))
+    let (p, q) = pair
+}
+fn main() i64 {
+    scope()
+    let m: S = id::<S>(S(3i64, string_from("dd")))
+    print("M@{0i64}\n")
+    pattern()
+    let w: W<String> = W::<String>(string_from("zz"), 8i64)
+    let e: E = E::B(string_from("ee"))
+    let explicit = S(4i64, string_from("ff"))
+    drop(explicit)
+    let mut v: Vec<S> = vec_new()
+    vec_push(v, S(5i64, string_from("gg")))
+    vec_push(v, S(6i64, string_from("hh")))
+    print("END@{9i64}\n")
+    return 0i64
+}
+"#;
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    let p = source(&format!("drop-trait-{n}.man"), body);
+    let home =
+        std::env::temp_dir().join(format!("lanc-drop-trait-home-{}-{n}", std::process::id()));
+    let out = Command::new(lanc())
+        .args(["--run", p.to_str().expect("utf8")])
+        .env("MAN_HOME", &home)
+        .output()
+        .expect("跑 lanc");
+    let so = String::from_utf8_lossy(&out.stdout).to_string();
+    let se = String::from_utf8_lossy(&out.stderr).to_string();
+    assert!(
+        out.status.success(),
+        "Drop trait 正例应 exit 0：stdout={so} stderr={se}"
+    );
+    for tok in ["S1", "S2", "S3", "S4", "S5", "S6", "W8", "E7", "M0", "END9"] {
+        assert!(
+            so.contains(tok),
+            "stdout 应含 `{tok}`（用户 drop 运行证据）：{so}"
+        );
+    }
+    let pos = |t: &str| so.find(t).unwrap_or(!0);
+    assert!(pos("S1") < pos("M0"), "scope 末 drop 应在 M0 前：{so}");
+    assert!(
+        pos("M0") < pos("S2"),
+        "元组解构 pattern binding 的 Drop 绑定应在 pattern() 返回时析构：{so}"
+    );
+    assert!(
+        pos("S4") < pos("END9"),
+        "显式 drop(explicit) 应立即调用用户 drop：{so}"
+    );
+    assert!(
+        pos("END9") < pos("S3"),
+        "main 作用域末逆初始化序：m 的 drop 在 END9 后：{so}"
+    );
+    assert!(
+        pos("END9") < pos("S5") && pos("S5") < pos("S6"),
+        "Vec<S> 析构按元素序调用用户 Drop：{so}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+
+    let neg = |name: &str, text: &str, code: &str, needle: &str| {
+        let (ok, err) = check(text);
+        assert!(!ok, "[{name}] 应被拒绝：{err}");
+        assert!(err.contains(code), "[{name}] 应为 {code}：{err}");
+        assert!(err.contains(needle), "[{name}] 应含「{needle}」：{err}");
+    };
+    let st = "#[panic_handler]\nfn on_panic() ! { loop { } }\nstruct S { x: i64 }\n";
+    let imp = "impl Drop for S { fn drop(&mut self) { } }\n";
+    neg(
+        "direct",
+        &format!(
+            "{st}{imp}fn main() i64 {{\n    let s = S(1i64)\n    s.drop()\n    return 0i64\n}}\n"
+        ),
+        "E-UNSUPPORTED",
+        "不能直接调用",
+    );
+    neg(
+        "dyn_drop",
+        &format!(
+            "{st}{imp}fn f(r: &dyn Drop) i64 {{ return 0i64 }}\nfn main() i64 {{ return 0i64 }}\n"
+        ),
+        "E-UNSUPPORTED",
+        "dyn Drop",
+    );
+    neg(
+        "not_aggregate",
+        "#[panic_handler]\nfn on_panic() ! { loop { } }\nimpl Drop for i64 { fn drop(&mut self) { } }\nfn main() i64 { return 0i64 }\n",
+        "E-UNSUPPORTED",
+        "只能为用户定义",
+    );
+    neg(
+        "wrong_receiver",
+        &format!(
+            "{st}impl Drop for S {{ fn drop(&self) {{ }} }}\nfn main() i64 {{ return 0i64 }}\n"
+        ),
+        "E-TYPE-MISMATCH",
+        "接收者与 trait 不一致",
+    );
+    neg(
+        "extra_trait_method",
+        "#[panic_handler]\nfn on_panic() ! { loop { } }\ntrait Drop {\n    fn drop(&mut self)\n    fn other(&self)\n}\nstruct S { x: i64 }\nimpl Drop for S {\n    fn drop(&mut self) { }\n}\nfn main() i64 {\n    return 0i64\n}\n",
+        "E-UNSUPPORTED",
+        "只支持 `fn drop(&mut self)`",
+    );
+    neg(
+        "no_alloc",
+        &format!("{st}{imp}#[no_alloc]\nfn f() {{\n    let s = S(1i64)\n}}\nfn main() i64 {{ return 0i64 }}\n"),
+        "E-UNSUPPORTED",
+        "no_alloc",
+    );
+    neg(
+        "copy_after_drop_impl",
+        &format!("{st}{imp}fn main() i64 {{\n    let a = S(1i64)\n    let b = a\n    let c = a\n    return 0i64\n}}\n"),
+        "E-USE-AFTER-MOVE",
+        "已 move/drop",
+    );
+    neg(
+        "copy_bound",
+        &format!("{st}{imp}fn need<T: Copy>(x: T) i64 {{ return 0i64 }}\nfn main() i64 {{\n    let s = S(1i64)\n    return need::<S>(s)\n}}\n"),
+        "E-TRAIT-BOUND",
+        "不满足约束",
+    );
+}
+
+/// 2027-01-02 GL-04a（D68-R10/panic=abort）：abort/trap 路径不执行作用域末 Drop（无 unwind 清理）——
+/// 运行期越界触发 panic 后 panic handler 直接 exit(9)，值 S 的用户 Drop 不运行（stdout 只有 B2）。
+#[test]
+fn panic_abort_skips_scope_drop_cleanup() {
+    let body = r#"
+#[panic_handler]
+fn on_panic() ! {
+    exit(9i32)
+    loop { }
+}
+extern "C" fn exit(code: i32)
+struct S { x: i64 }
+impl Drop for S {
+    fn drop(&mut self) {
+        print("D@{self.x}\n")
+    }
+}
+fn main() i64 {
+    let a = S(1i64)
+    print("B@{2i64}\n")
+    let mut v: Vec<String> = vec_new()
+    vec_push(v, string_from("aa"))
+    let x: String = v[5usize]
+    return 0i64
+}
+"#;
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    let p = source(&format!("drop-abort-{n}.man"), body);
+    let home =
+        std::env::temp_dir().join(format!("lanc-drop-abort-home-{}-{n}", std::process::id()));
+    let out = Command::new(lanc())
+        .args(["--run", p.to_str().expect("utf8")])
+        .env("MAN_HOME", &home)
+        .output()
+        .expect("跑 lanc");
+    let so = String::from_utf8_lossy(&out.stdout).to_string();
+    let se = String::from_utf8_lossy(&out.stderr).to_string();
+    assert_eq!(
+        out.status.code(),
+        Some(9),
+        "panic handler 应 exit(9)：stdout={so} stderr={se}"
+    );
+    assert!(so.contains("B2"), "panic 前输出 B2：{so}");
+    assert!(
+        !so.contains("D1"),
+        "abort 路径不应执行作用域末 Drop（无 unwind 清理）：{so}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}

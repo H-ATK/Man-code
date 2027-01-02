@@ -675,12 +675,12 @@ emit_return(value):
 |---|---|---|
 | `Statement::Drop` | ✅ **已落地**（`mir.rs:634-641`）：codegen drop glue（`String`→`free`、`Vec` 逐元素、聚合逆声明序）；隐式 Drop 覆盖函数返回前 + `unsafe`/`unchecked`/`if`/循环体词法块 + `match` arm 临时值（逆序） | Drop trait、pattern binding、泛型 move（GAP-06） |
 | `Drop` 的配对规则 | ✅ `E-MIR-DROP`（`verify.rs:149-188`）：目标必须 `needs_drop`，基址/下标局部 Drop 前必须 live | "`Drop` 在 `StorageDead` 之前、同一 block 或支配块内"的顺序由降级器保证，验证器暂不单独检查 |
-| `panic = abort` 不保证 Drop | ⬜ 尚无 panic 策略参数；`#[panic_handler]` 也不要求发散（见 11 章 §3.5.1） | 文档写明（11 章 §3.5.4）；abort 路径不生成 unwind 清理 |
+| `panic = abort` 不保证 Drop | ✅ 规则已落地（2027-01-02 GL-04a）：trap/panic 块不执行作用域末 Drop、无 unwind 清理；正常路径照常（11 章 §3.5.4）；panic 策略 abort-only（无独立策略参数） | 11 章 §3.5.4 已写明；abort 路径不生成 unwind 清理 |
 | `Drop` 与 DCE | ✅ DCE **不删** `Drop`（`dce.rs:153,660-662`）；`#[no_alloc]` 里堆类型 Drop 视为 alloc 效果 | — |
 
 **MUST**：在 Drop **完全**落地（Drop trait / 泛型 move / `panic=abort` 规则）之前，**任何**"用户自定义析构会跑"的假设都不得写进优化或借用检查；当前只有编译器内建的 drop glue 是可依赖的。
 
-**D68（GL-04a；已落地，1.0）`drop(v)`**：形态是内建函数，**不是关键字**；语义是移动 + 跑析构 + drop 后变量不可用；有借用时拒绝、`Copy` 标量拒绝；只对拥有堆/资源的值有实际释放。**已落地**：`drop(v)` + `E-DROP-*` + `E-USE-AFTER-MOVE`/`E-DOUBLE-DROP` + 函数返回 / 词法块 / `match` arm 临时值隐式 Drop（`String`/`Vec`）。**未落地**：Drop trait、pattern binding、泛型 move、`panic=abort`（GAP-06）。另有作用域、`clear`、`shrink_to_fit`、`Option::take`、`unsafe free` 可用。
+**D68（GL-04a；已落地，1.0）`drop(v)`**：形态是内建函数，**不是关键字**；语义是移动 + 跑析构 + drop 后变量不可用；有借用时拒绝、`Copy` 标量拒绝；只对拥有堆/资源的值有实际释放。**已落地**：`drop(v)` + `E-DROP-*` + `E-USE-AFTER-MOVE`/`E-DOUBLE-DROP` + 函数返回 / 词法块 / `match` arm 临时值隐式 Drop（`String`/`Vec`）。**2027-01-02 已落地**：用户 `Drop` trait（`impl Drop for S/E { fn drop(&mut self) }`：用户析构 → 字段析构；Drop 类型非 Copy、needs_drop；`dyn Drop`/直接调用拒绝；`#[no_alloc]` 保守拒绝自定义 Drop 类型）、泛型 move（单态化后 move/borrow 检查）、pattern binding（`let (a,b)` 等解构测试覆盖 move/Drop 跟踪）；`panic=abort`：trap/panic 不执行作用域末 Drop。另有作用域、`clear`、`shrink_to_fit`、`Option::take`、`unsafe free` 可用。
 
 **D68 编译器强制规则（部分可执行；整体见 GAP-06）：**
 
@@ -699,7 +699,7 @@ emit_return(value):
 
 **非规范（用户指南，不写进编译器）**：`drop` 只用于大对象/峰值内存；热路径优先复用/`clear`/arena；drop 不保证内存立刻还给 OS；自定义 `Drop` 应短、不 panic、不做重活。这些放用户手册/示例/lint，不做硬错误。
 
-> 上述 R1–R10 是 **D68 完整语义契约**；GL-04a 已覆盖 R1（`E-DROP-REF`）、R2（`E-USE-AFTER-MOVE`）、R4（`E-DROP-COPY`）、R5（`E-DROP-CAP`）、R7（`Statement::Drop` + DCE 不删）的可执行子集；R3（借用拒绝）、R6（未初始化/部分移动）、R8（Drop trait）、R9（`E-NO-ALLOC` 码**不存在**，`#[no_alloc]` 违规走 `E-UNSUPPORTED`）、R10（`panic=abort`）**尚不可执行**。**部分可执行、整体 GAP-06**。
+> 上述 R1–R10 是 **D68 完整语义契约**；2027-01-02 GL-04a 已覆盖 R1–R10：R3/R6 借用与部分移动由 borrow/move 检查执行；R8 用户 `Drop` trait（先用户析构、再字段/载荷析构；Drop 类型非 Copy；`dyn Drop`/直接调用拒绝）；R9 `#[no_alloc]` 函数持有/析构自定义 Drop 类型走 `E-UNSUPPORTED`（内建 String/Vec 只释放不分配除外）；R10 trap/panic 路径不执行作用域末 Drop、无 unwind 清理。GAP-06 仍开放至全部验收/证据收口。
 
 ### 5.5 各指令的边界细节（易错点）
 

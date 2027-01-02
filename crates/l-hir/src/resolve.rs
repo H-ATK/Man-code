@@ -1654,6 +1654,19 @@ impl Resolver<'_> {
                 self.resolve_inherent_impl(imp);
                 continue;
             };
+            // 2027-01-02 GL-04a（D68-R8）：`Drop` 是内建特殊 trait（不要求用户声明）。
+            if trait_name == "Drop" && !self.hir.traits.iter().any(|t| t.name == "Drop") {
+                let unit = self.types.unit();
+                self.hir.traits.push(HirTrait {
+                    name: "Drop".to_string(),
+                    methods: vec![HirTraitMethod {
+                        name: "drop".to_string(),
+                        receiver: Some(HirReceiver::RefMut),
+                        params: Vec::new(),
+                        ret: unit,
+                    }],
+                });
+            }
             let Some(trait_idx) = self.hir.traits.iter().position(|t| &t.name == trait_name) else {
                 self.diags.push(Diagnostic::error(
                     codes::UNDEFINED_NAME,
@@ -1662,7 +1675,46 @@ impl Resolver<'_> {
                 ));
                 continue;
             };
+            if trait_name == "Drop" {
+                let unit = self.types.unit();
+                let ok = self.hir.traits[trait_idx].methods.len() == 1
+                    && self.hir.traits[trait_idx].methods[0].name == "drop"
+                    && self.hir.traits[trait_idx].methods[0].receiver == Some(HirReceiver::RefMut)
+                    && self.hir.traits[trait_idx].methods[0].params.is_empty()
+                    && self.hir.traits[trait_idx].methods[0].ret == unit;
+                if !ok {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            imp.span,
+                            "`Drop` 是特殊 trait：只支持 `fn drop(&mut self)`（无参数、无返回值），不支持其它方法或其它接收者（D68-R8）",
+                        )
+                        .with_help(
+                            "写 `impl Drop for 类型 { fn drop(&mut self) { ... } }`；不要声明其它 Drop 方法/泛型方法",
+                        ),
+                    );
+                    continue;
+                }
+            }
             let self_ty = self.lower_type(&imp.self_ty, imp.span);
+            if trait_name == "Drop" {
+                let is_aggregate = matches!(
+                    self.types.data(self_ty),
+                    l_types::TyData::Struct(_) | l_types::TyData::Enum(_)
+                );
+                if !is_aggregate {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            imp.span,
+                            "`Drop` 只能为用户定义的结构体/枚举实现（D68-R8）；内建类型/标量/引用不支持自定义析构",
+                        )
+                        .with_help("为 `struct`/`enum` 写 `impl Drop for 类型 { ... }`"),
+                    );
+                    continue;
+                }
+                self.types.mark_user_drop(self_ty);
+            }
             if self
                 .hir
                 .impls
@@ -2114,6 +2166,17 @@ impl Resolver<'_> {
             }
             // D67：`dyn Trait` —— 先查 trait + 对象安全，再显式拒绝语义（S2b 接通）。
             ast::Type::Dyn { trait_name } => {
+                if trait_name == "Drop" {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            span,
+                            "`dyn Drop` 不支持：Drop 类型不能做 trait object（D68-R8）",
+                        )
+                        .with_help("Drop 只由 `drop(v)`/作用域末自动调用，不做动态分派"),
+                    );
+                    return self.types.never();
+                }
                 let Some(&idx) = self.trait_ids.get(trait_name) else {
                     self.diags.push(
                         Diagnostic::error(

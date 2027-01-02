@@ -1206,6 +1206,9 @@ struct Mono<'a> {
     ty_queue: VecDeque<(String, String, Vec<Type>, Span)>,
     enum_queue: VecDeque<(String, String, Vec<Type>, Span)>,
     generic_impls: Vec<&'a ImplDecl>,
+    /// 2027-01-02 GL-04a（D68-R8）：有 `impl Drop` 的用户类型名（AST 级 Copy 判定用：
+    /// Drop 类型一律非 Copy，即使字段全可复制）。
+    drop_types: std::collections::HashSet<String>,
     inst_types: HashMap<String, InstType>,
     all_structs: HashMap<String, &'a StructDecl>,
     all_enums: HashMap<String, &'a ast::EnumDecl>,
@@ -1340,6 +1343,22 @@ impl<'a> Mono<'a> {
                 _ => {}
             }
         }
+        let mut drop_types: std::collections::HashSet<String> = std::collections::HashSet::new();
+        for item in &program.items {
+            if let Item::Impl(imp) = item {
+                if imp.trait_name.as_deref() == Some("Drop") {
+                    match &imp.self_ty {
+                        Type::Named(n) => {
+                            drop_types.insert(n.clone());
+                        }
+                        Type::Generic { name, .. } => {
+                            drop_types.insert(name.clone());
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
         Mono {
             generics,
             const_fns,
@@ -1348,6 +1367,7 @@ impl<'a> Mono<'a> {
             generic_structs,
             generic_enums,
             generic_impls,
+            drop_types,
             inst_types: HashMap::new(),
             all_structs,
             all_enums,
@@ -7294,12 +7314,16 @@ impl<'a> Mono<'a> {
             Type::Array { elem, .. } => self.type_is_copy(elem),
             Type::Cap(_) | Type::Atomic { .. } | Type::String => false,
             Type::Generic { name, args } => match name.as_str() {
+                _ if self.drop_types.contains(name) => false,
                 "Volatile" | "Mmio" => args.first().map(|a| self.type_is_copy(a)).unwrap_or(false),
                 "Result" | "Option" => false,
                 "Vec" | "Box" | "HashMap" | "Shared" | "SpinLock" | "Once" | "Cap" => false,
                 _ => false,
             },
             Type::Named(n) => {
+                if self.drop_types.contains(n) {
+                    return false;
+                }
                 if let Some(it) = self.inst_types.get(n) {
                     return !it.is_enum && it.fields.iter().all(|f| self.type_is_copy(f));
                 }

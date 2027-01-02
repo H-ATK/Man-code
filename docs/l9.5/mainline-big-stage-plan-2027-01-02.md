@@ -12,7 +12,7 @@
 2. GL-11a：`Vec` owned 消费式 for-each（`for x in v` / Box<Vec<T>> 值遍历逐元素移出、break/转存/自动 Drop；`vec_len` 清空）——**已收口（3d2bbc445）**
 3. GL-11a：泛型 impl coherence 与 const 泛型 trait impl / 约束——声明期同 trait impl 模式重叠检测（泛型类型参数、const 泛型参数/const 表达式变元、嵌套泛型、重复变元一致性、内建 Copy/Send/Sync 约束排除）、有界泛型 impl 与不重叠具体 impl 共存、未知用户 trait bound 声明期 `E-UNSUPPORTED`、const 泛型 trait 方法运行验证——**本轮（第 4 轮）收口**
 4. OQ-U-09 余项：`v[i]` owned 元素 move-out 与 tombstone（Vec 运行时有效性位图/已移出槽位 drop glue 跳过、len 语义、push 复用、迭代/操作语义）；条件分支流敏感 move 收尾（root/field/array/Box 运行时 drop flags 已有，补 v[i] 元素级与边界用例）——**本轮（第 5 轮）收口**
-5. GL-04a：Drop trait、pattern binding、泛型 move、panic=abort 规则
+5. GL-04a：Drop trait、pattern binding、泛型 move、panic=abort 规则——**本轮（第 6 轮）收口**（用户 `Drop` trait `impl Drop for S/E { fn drop(&mut self) }`：l-types 用户 Drop 类型集（非 Copy/needs_drop）、resolve 内建特殊 trait/`dyn Drop` 拒绝/非法实现拒绝、checker 直接调用 `Drop::drop` 拒绝/`element_copyable`/`#[no_alloc]` 拒绝/`T: Copy` 约束、mono Drop 类型非 Copy、codegen drop glue 先调用户析构再字段/载荷析构；pattern binding/泛型 move 经既有解构+单态化验证；panic=abort：trap/panic 不执行作用域末 Drop、无 unwind 清理（11 §3.5.4））
 6. GL-04c：剩余项
 7. GL-04d：剩余项
 8. GL-04f：余项（元组/结构体模式 match 等）
@@ -47,6 +47,7 @@
 ## 当前进度
 
 - 第 4 轮：阶段 3（GL-11a 泛型 impl coherence / const 泛型 trait impl / 约束声明期校验）已收口（fb66b4e2b）。
-- 第 5 轮（当前）：阶段 4（OQ-U-09：`v[i]` owned move-out/tombstone：codegen 有效性位图助手、Vec 运行时全助手位图化、Vec 自动析构 glue 跳过死槽、HashMap 快照 Vec 位图、`VecTake`/`VecAlive`/`VecCompact` MIR、checker/borrow/move/DCE/verify/print 接入、测试与 05/06）实现+提交；条件分支流敏感 move 既有测试（init_flow 等）与探针验证通过。
-- 下一轮（第 6 轮）：阶段 5（GL-04a：Drop trait、pattern binding、泛型 move、panic=abort 规则）。
+- 第 5 轮：阶段 4（OQ-U-09 `v[i]` owned move-out/tombstone：codegen 有效性位图助手、Vec 运行时全助手位图化、Vec 自动析构 glue 跳过死槽、HashMap 快照 Vec 位图、`VecTake`/`VecAlive`/`VecCompact` MIR、checker/borrow/move/DCE/verify/print 接入）已收口（52a567d68）；条件分支流敏感 move 既有测试与探针验证通过。
+- 第 6 轮（当前）：阶段 5（GL-04a：用户 `Drop` trait/RAII、泛型 move、pattern binding、`#[no_alloc]` 自定义 Drop 拒绝、panic=abort 规则与文档/测试）实现+提交；阶段 5 已收口。
+- 下一轮（第 7 轮）：阶段 6（GL-04c：剩余项）。
 - 约束不变：D514 轻量自检；D517 只提交自有文件；D524 教程后置；不关 Gate/GL/IR；P0 不 waiver；不称 clean；不发布。
