@@ -30,7 +30,7 @@
 20. GAP-03：ISR/并发内存模型与优先级/锁序收口——**主线收口（第 41 轮／goal 第 27 轮；GAP-03 未闭/P0，余项移交阶段 29/最终验证阶段 32–34）**
 21. GAP-07：Cap/UserPtr/撤销收口——**主线收口（第 42 轮／goal 第 28 轮；GAP-07 未闭，OS/硬件/Lead 设计项移交最终验证阶段 32–34）**
 22. GL-01：glibc/工具链边界收口——**主线收口（第 43 轮／goal 第 29 轮；GL-01 未闭，VM/安装/工具链证据移交最终验证阶段 30–34/外部 VM）**
-23. GL-05：参考手册补全与收口
+23. GL-05：参考手册补全与收口——**主线收口（第 44 轮／goal 第 30 轮；GL-05 未关闭，全量手册一致性/教程（D525 后置）/CI 复核移交最终验证阶段 30–34）**
 24. GL-06：契约生成/文档收口
 25. GL-07：手册示例/dogfood 收口
 26. GL-09：计划清单项收口
@@ -86,5 +86,6 @@
 - 第 41 轮（新会话第 28 轮；goal 第 27 轮）：阶段 20（GAP-03）**主线收口（未闭 GAP-03/P0）**——轻量回归 `checks` `isr_` 10/10、`critical_section` 5/5（沿用阶段 14 的 `atomics` 6/6）；现状：GL-04c M1 静态契约（原子/fence、Send/Sync、CriticalSection、Shared、SpinLock/Once/ISR-1..9）已落；22 章 GAP-03 与 23 章补阶段 20 收口说明；未做移交：数据竞争/HB 静态检查与 HB 进借用（CONC-1/CONC-5）、线程/Mutex/TLS（OQ-U-08→阶段 29）、SMP/litmus/QEMU 双核证据、优先级/锁序/真机验证 → 阶段 29/最终验证阶段 32–34；doc_budget failures=0；提交 026a137b2。**续点**：阶段 20 已收口，下一轮进入阶段 21（GAP-07：Cap/UserPtr/撤销收口）。
 - 第 42 轮（新会话第 29 轮；goal 第 28 轮）：阶段 21（GAP-07）**主线收口（未闭 GAP-07）**——沿用阶段 15（第 36 轮）语言层回归证据（audit_cap 2/cap_lifecycle 3/user_ptr 2/user_copy 3/user_range 2/user_rw_checked 3/user_bytes_checked 2/user_overlap_addr 2 全过；user_addr_limit_32 2/3，1 项 QEMU riscv32 环境失败不声称通过），本轮未改代码、无新 API；22 章 GAP-07 补阶段 21 收口说明；未做移交：页表/CR3/映射权限、validate/EFAULT、TOCTOU、在途 DMA/IOMMU、MMIO 解映射/设备复位/任务重启、跨包域/链接分节、syscall 边界、cap_revoke_all(domain) → 需 OS/硬件/Lead 设计，移交最终验证阶段 32–34；doc_budget failures=0；提交 e5158e7ad。**续点**：阶段 21 已收口，下一轮进入阶段 22（GL-01：glibc/工具链边界收口）。
 - 第 43 轮（新会话第 30 轮；goal 第 29 轮）：阶段 22（GL-01：glibc/工具链边界）**主线收口（未闭 GL-01）**——本轮无新 API/未改代码；按 D518 口径整理现状：lanc = musl static-pie，完整工具链最低 glibc ≥ 2.38；历史证据：Rocky 9.9 不通过、Rocky 10.3 通过、Ubuntu 24.04/Fedora 43 通过、Debian 12 占位；14 章补阶段 22 收口说明；未做/移交：干净 Windows/Linux VM full 安装验收、其余发行版/固定工具链/可复现、VM/CI 证据重生成 → 最终验证阶段 30–34 与外部 VM；doc_budget failures=0；提交 838f1d3eb。**续点**：阶段 22 已收口，下一轮进入阶段 23（GL-05：参考手册补全与收口）。
-- 下一轮：阶段 23（GL-05：参考手册补全与收口）——先核对教程后置约束（D525）与参考手册现状，再推进补全或收口说明。
+- 第 44 轮（新会话第 31 轮；goal 第 30 轮）：阶段 23（GL-05：参考手册补全与收口）**主线收口（未闭 GL-05）**——本轮无新 API/未改手册正文；按 D514 跑 `scripts/manual-verify.ps1` 定向示例语料：34 passed / 0 failed（含正例运行与负例 --check/audit：类型/属性/OOB/match 穷尽/const assert/unsafe 理由/borrow 等）；现状：`docs/manual/` 参考手册 00–19 + 示例集在库；教程（00）依 D525 后置不计入；17 章补阶段 23 收口说明；未做/移交：全量手册-代码一致性复核、manual-fragments/manual-reference/manual-tutorial 校验、manual-qemu-verify、文档构建/CI 复核 → 最终验证阶段 30–34；doc_budget failures=0；提交 eeab99187。**续点**：阶段 23 已收口，下一轮进入阶段 24（GL-06：契约生成/文档收口）。
+- 下一轮：阶段 24（GL-06：契约生成/文档收口）——先核对该项现状与缺口（contract 生成/checkOnly/manual 契约一致性），再整理可做切片并补测试/规范。
 - 约束不变：D514 轻量自检；D517 只提交自有文件；D524 教程后置；不关 Gate/GL/IR；P0 不 waiver；不称 clean；不发布。
