@@ -933,6 +933,24 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             vec!["--check", "--freestanding"],
             "E-PLATFORM-STD-UNAVAILABLE",
         ),
+        (
+            "str_chars_wrong_arity",
+            "let _v = std::str::chars()",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "str_char_indices_wrong_type",
+            "let _v = std::str::char_indices(1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "str_bytes_wrong_arity",
+            "let _v = std::str::bytes(\"a\", \"b\")",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
     ];
     for (tag, body, args, code) in cases {
         let p = dir.join(format!("{tag}.man"));
@@ -3148,4 +3166,59 @@ fn main() i64 {
     assert_eq!(c, Some(0), "剩余 Result 面程序应 exit 0：{out}{err}");
     assert_eq!(out, "P", "print_result 应写 stdout");
     assert_eq!(err, "E", "eprint_result 应写 stderr");
+}
+
+/// 2027-01-02 GL-11c R8：Unicode 文本快照 `std::str::chars` / `char_indices` / `bytes`。
+/// `chars` 返回 Vec<char>（按 Unicode 标量解码，含多字节与四字节字符），`char_indices`
+/// 返回 Vec<(usize,char)>（字节偏移 + 字符），`bytes` 返回原始 UTF-8 字节快照；空串返回空 Vec。
+#[test]
+fn host_std_str_unicode_snapshots() {
+    let home = prepare("home_unicode");
+    let dir = prepare("unicode");
+    let src = r#"{HDR}use std::str::chars
+use std::str::char_indices
+use std::str::bytes
+fn main() i64 {
+    let s = "aé中🙂"
+    let cs = chars(s)
+    if vec_len(cs) != 4usize { return 1i64 }
+    if cs[0] != 'a' { return 2i64 }
+    if cs[1] != 'é' { return 3i64 }
+    if cs[2] != '中' { return 4i64 }
+    if cs[3] != '🙂' { return 5i64 }
+    let cis = char_indices(s)
+    if vec_len(cis) != 4usize { return 6i64 }
+    if cis[0].0 != 0usize { return 7i64 }
+    if cis[1].0 != 1usize { return 8i64 }
+    if cis[2].0 != 3usize { return 9i64 }
+    if cis[3].0 != 6usize { return 10i64 }
+    if cis[3].1 != '🙂' { return 11i64 }
+    let bs = bytes(s)
+    if vec_len(bs) != 10usize { return 12i64 }
+    if bs[0] != 97u8 { return 13i64 }
+    if bs[1] != 195u8 { return 14i64 }
+    if bs[2] != 169u8 { return 15i64 }
+    if bs[3] != 228u8 { return 16i64 }
+    if bs[6] != 240u8 { return 17i64 }
+    if bs[9] != 130u8 { return 18i64 }
+    let ce = chars("")
+    if vec_len(ce) != 0usize { return 19i64 }
+    let cie = char_indices("")
+    if vec_len(cie) != 0usize { return 20i64 }
+    let be = bytes("")
+    if vec_len(be) != 0usize { return 21i64 }
+    let mut count = 0i64
+    for _c in chars(s) {
+        count = count + 1i64
+    }
+    if count != 4i64 { return 22i64 }
+    return 0i64
+}
+"#
+    .replace("{HDR}", HDR);
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "Unicode 快照程序应 exit 0：{out}{err}");
 }

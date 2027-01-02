@@ -1984,9 +1984,16 @@ impl Resolver<'_> {
         let region_import = u.path.first().map(|s| s == "std").unwrap_or(false)
             && u.path.get(1).map(|s| s == "alloc").unwrap_or(false)
             && u.path.last().map(|s| is_region_member(s)).unwrap_or(false);
+        let unicode_import = u.path.first().map(|s| s == "std").unwrap_or(false)
+            && u.path.get(1).map(|s| s == "str").unwrap_or(false)
+            && u.path
+                .last()
+                .map(|s| is_unicode_runtime_member(s))
+                .unwrap_or(false);
         if u.path.first().map(|s| s == "std").unwrap_or(false)
             && !self.platform.std_available()
             && !region_import
+            && !unicode_import
         {
             self.diags.push(
                 Diagnostic::error(
@@ -9043,6 +9050,9 @@ impl Resolver<'_> {
                 | "fs.read"
                 | "env.current_dir"
                 | "env.current_dir_result"
+                | "str.chars"
+                | "str.char_indices"
+                | "str.bytes"
                 | "alloc.try_alloc"
                 | "alloc.try_alloc_zeroed" => {
                     Some("std::env::var/std::fs::read_to_string/std::fs::read")
@@ -9171,10 +9181,11 @@ impl Resolver<'_> {
     /// [`std_runtime_export`] 决定。返回内部名（`env.var` 等）→ `Callee::Lib{lib:"std", name}`。
     /// 例外：`Region` 家族不依赖 OS/分配器，32/64 位目标均放行（32 位用 i32 usize 字段）。
     fn std_runtime_export_ok(&self, module: &str, member: &str) -> Option<&'static str> {
-        if self.types.target().pointer_bits != 64 && !is_region_member(member) {
+        let portable = is_region_member(member) || is_unicode_runtime_member(member);
+        if self.types.target().pointer_bits != 64 && !portable {
             return None;
         }
-        if !self.platform.has_os && !is_region_member(member) {
+        if !self.platform.has_os && !portable {
             return None;
         }
         std_runtime_export(module, member)
@@ -9803,6 +9814,13 @@ fn is_region_member(member: &str) -> bool {
     )
 }
 
+/// GL-11c R8（2027-01-02）：Unicode 文本快照（`str::chars`/`char_indices`/`bytes`）。
+/// 它们不依赖 OS，但返回 Vec 快照需要分配器；由 `gate_platform_alloc` 在无分配器
+/// 且未注入时拒绝（32/64 位均可；codegen 按目标位宽构造元素/位图）。
+fn is_unicode_runtime_member(member: &str) -> bool {
+    matches!(member, "chars" | "char_indices" | "bytes")
+}
+
 /// GL-08（2027-01-02）：内建 `std::io::ErrorKind`（与 std/ 参考一致的稳定子集）。
 fn error_kind_ty_for(types: &mut TypeTable) -> TyId {
     let name = "std::io::ErrorKind";
@@ -9909,6 +9927,9 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("process", "exit") => Some("process.exit"),
         ("process", "args") => Some("process.args"),
         ("env", "args") => Some("process.args"),
+        ("str", "chars") => Some("str.chars"),
+        ("str", "char_indices") => Some("str.char_indices"),
+        ("str", "bytes") => Some("str.bytes"),
         ("io", "print") => Some("io.print"),
         ("io", "eprint") => Some("io.eprint"),
         ("io", "flush") => Some("io.flush"),

@@ -1177,6 +1177,10 @@ pub fn emit_module_opts_debug(
     let std_read = std_runtime_used(mir, "fs.read_to_string") || std_read_string_result;
     let std_readdir_result = std_runtime_used(mir, "fs.read_dir_result");
     let std_readdir = std_runtime_used(mir, "fs.read_dir") || std_readdir_result;
+    let std_str_chars = std_runtime_used(mir, "str.chars");
+    let std_str_char_indices = std_runtime_used(mir, "str.char_indices");
+    let std_str_bytes = std_runtime_used(mir, "str.bytes");
+    let std_str_unicode = std_str_chars || std_str_char_indices || std_str_bytes;
     let std_append_result = std_runtime_used(mir, "fs.append_string_result");
     let std_append = std_runtime_used(mir, "fs.append_string") || std_append_result;
     let std_write_string_result = std_runtime_used(mir, "fs.write_string_result");
@@ -1349,6 +1353,7 @@ pub fn emit_module_opts_debug(
         || std_io_error
         || std_args
         || std_readdir
+        || std_str_unicode
     {
         let mut decls = String::new();
         if std_env {
@@ -1552,6 +1557,290 @@ pub fn emit_module_opts_debug(
         if std_win && std_removevar {
             late_helpers
                 .push_str("@.std.empty = private unnamed_addr constant [1 x i8] c\"\\00\"\n\n");
+        }
+        if std_str_unicode {
+            late_helpers.push_str(
+                r#"define { i32, i64 } @__man_std_str_decode(ptr %s, i64 %len, i64 %pos) {
+entry:
+  %p = getelementptr i8, ptr %s, i64 %pos
+  %b0 = load i8, ptr %p
+  %b0i = zext i8 %b0 to i32
+  %is1 = icmp ult i32 %b0i, 128
+  br i1 %is1, label %ascii, label %chk2
+ascii:
+  %a0 = insertvalue { i32, i64 } undef, i32 %b0i, 0
+  %a1 = insertvalue { i32, i64 } %a0, i64 1, 1
+  ret { i32, i64 } %a1
+chk2:
+  %is2 = icmp ult i32 %b0i, 224
+  br i1 %is2, label %two, label %chk3
+two:
+  %p1 = getelementptr i8, ptr %p, i64 1
+  %b1 = load i8, ptr %p1
+  %b1i = zext i8 %b1 to i32
+  %c1 = and i32 %b1i, 63
+  %m0 = and i32 %b0i, 31
+  %h0 = shl i32 %m0, 6
+  %cp2 = or i32 %h0, %c1
+  %r20 = insertvalue { i32, i64 } undef, i32 %cp2, 0
+  %r21 = insertvalue { i32, i64 } %r20, i64 2, 1
+  ret { i32, i64 } %r21
+chk3:
+  %is3 = icmp ult i32 %b0i, 240
+  br i1 %is3, label %three, label %four
+three:
+  %p1b = getelementptr i8, ptr %p, i64 1
+  %b1b = load i8, ptr %p1b
+  %b1bi = zext i8 %b1b to i32
+  %p2 = getelementptr i8, ptr %p, i64 2
+  %b2 = load i8, ptr %p2
+  %b2i = zext i8 %b2 to i32
+  %m2a = and i32 %b1bi, 63
+  %m2b = and i32 %b2i, 63
+  %sh1 = shl i32 %m2a, 6
+  %low3 = or i32 %sh1, %m2b
+  %m0b = and i32 %b0i, 15
+  %hi3 = shl i32 %m0b, 12
+  %cp3 = or i32 %hi3, %low3
+  %r30 = insertvalue { i32, i64 } undef, i32 %cp3, 0
+  %r31 = insertvalue { i32, i64 } %r30, i64 3, 1
+  ret { i32, i64 } %r31
+four:
+  %p1c = getelementptr i8, ptr %p, i64 1
+  %b1c = load i8, ptr %p1c
+  %b1ci = zext i8 %b1c to i32
+  %p2c = getelementptr i8, ptr %p, i64 2
+  %b2c = load i8, ptr %p2c
+  %b2ci = zext i8 %b2c to i32
+  %p3 = getelementptr i8, ptr %p, i64 3
+  %b3 = load i8, ptr %p3
+  %b3i = zext i8 %b3 to i32
+  %m3a = and i32 %b1ci, 63
+  %m3b = and i32 %b2ci, 63
+  %m3c = and i32 %b3i, 63
+  %s3a = shl i32 %m3a, 12
+  %s3b = shl i32 %m3b, 6
+  %low4a = or i32 %s3a, %s3b
+  %low4 = or i32 %low4a, %m3c
+  %m0c = and i32 %b0i, 7
+  %hi4 = shl i32 %m0c, 18
+  %cp4 = or i32 %hi4, %low4
+  %r40 = insertvalue { i32, i64 } undef, i32 %cp4, 0
+  %r41 = insertvalue { i32, i64 } %r40, i64 4, 1
+  ret { i32, i64 } %r41
+}
+
+define i64 @__man_std_str_char_count(ptr %s, i64 %len) {
+entry:
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %entry ], [ %i2, %body ]
+  %cnt = phi i64 [ 0, %entry ], [ %cnt2, %body ]
+  %done = icmp uge i64 %i, %len
+  br i1 %done, label %finish, label %body
+body:
+  %d = call { i32, i64 } @__man_std_str_decode(ptr %s, i64 %len, i64 %i)
+  %w = extractvalue { i32, i64 } %d, 1
+  %i2 = add i64 %i, %w
+  %cnt2 = add i64 %cnt, 1
+  br label %loop
+finish:
+  ret i64 %cnt
+}
+
+"#,
+            );
+            if std_str_chars {
+                late_helpers.push_str(
+                    r#"define { ptr, i64, i64 } @__man_std_str_chars(ptr %s, i64 %len) {
+entry:
+  %n = call i64 @__man_std_str_char_count(ptr %s, i64 %len)
+  %z = icmp eq i64 %n, 0
+  br i1 %z, label %empty, label %alloc
+empty:
+  ret { ptr, i64, i64 } { ptr null, i64 0, i64 0 }
+alloc:
+  %bytes = mul i64 %n, 4
+  %bt = add i64 %n, 7
+  %bits = lshr i64 %bt, 3
+  %total = add i64 %bytes, %bits
+  %arr = call ptr @__man_alloc_checked(i64 %total)
+  %bptr = getelementptr i8, ptr %arr, i64 %bytes
+  br label %zloop
+zloop:
+  %zi = phi i64 [ 0, %alloc ], [ %zi1, %zbody ]
+  %zdone = icmp uge i64 %zi, %bits
+  br i1 %zdone, label %fillinit, label %zbody
+zbody:
+  %zp = getelementptr i8, ptr %bptr, i64 %zi
+  store i8 0, ptr %zp
+  %zi1 = add i64 %zi, 1
+  br label %zloop
+fillinit:
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %fillinit ], [ %i2, %body ]
+  %pos = phi i64 [ 0, %fillinit ], [ %pos2, %body ]
+  %done = icmp uge i64 %i, %n
+  br i1 %done, label %finish, label %body
+body:
+  %d = call { i32, i64 } @__man_std_str_decode(ptr %s, i64 %len, i64 %pos)
+  %cp = extractvalue { i32, i64 } %d, 0
+  %w = extractvalue { i32, i64 } %d, 1
+  %off = mul i64 %i, 4
+  %ep = getelementptr i8, ptr %arr, i64 %off
+  store i32 %cp, ptr %ep
+  %bi = lshr i64 %i, 3
+  %bp = getelementptr i8, ptr %bptr, i64 %bi
+  %cur = load i8, ptr %bp
+  %bit = and i64 %i, 7
+  %bit8 = trunc i64 %bit to i8
+  %mask = shl i8 1, %bit8
+  %nbit = or i8 %cur, %mask
+  store i8 %nbit, ptr %bp
+  %i2 = add i64 %i, 1
+  %pos2 = add i64 %pos, %w
+  br label %loop
+finish:
+  %v0 = insertvalue { ptr, i64, i64 } undef, ptr %arr, 0
+  %v1 = insertvalue { ptr, i64, i64 } %v0, i64 %n, 1
+  %v2 = insertvalue { ptr, i64, i64 } %v1, i64 %n, 2
+  ret { ptr, i64, i64 } %v2
+}
+
+"#,
+                );
+            }
+            if std_str_char_indices {
+                if let Some((stride, umoff, coff)) = vec_tuple_usize_char_layout(types) {
+                    let ptr32 = types.target().pointer_bits == 32;
+                    let upos = if ptr32 {
+                        "  %pos32 = trunc i64 %pos to i32\n  store i32 %pos32, ptr %up\n"
+                    } else {
+                        "  store i64 %pos, ptr %up\n"
+                    };
+                    let helper =
+                        r#"define { ptr, i64, i64 } @__man_std_str_char_indices(ptr %s, i64 %len) {
+entry:
+  %n = call i64 @__man_std_str_char_count(ptr %s, i64 %len)
+  %z = icmp eq i64 %n, 0
+  br i1 %z, label %empty, label %alloc
+empty:
+  ret { ptr, i64, i64 } { ptr null, i64 0, i64 0 }
+alloc:
+  %bytes = mul i64 %n, __STRIDE__
+  %bt = add i64 %n, 7
+  %bits = lshr i64 %bt, 3
+  %total = add i64 %bytes, %bits
+  %arr = call ptr @__man_alloc_checked(i64 %total)
+  %bptr = getelementptr i8, ptr %arr, i64 %bytes
+  br label %zloop
+zloop:
+  %zi = phi i64 [ 0, %alloc ], [ %zi1, %zbody ]
+  %zdone = icmp uge i64 %zi, %bits
+  br i1 %zdone, label %fillinit, label %zbody
+zbody:
+  %zp = getelementptr i8, ptr %bptr, i64 %zi
+  store i8 0, ptr %zp
+  %zi1 = add i64 %zi, 1
+  br label %zloop
+fillinit:
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %fillinit ], [ %i2, %body ]
+  %pos = phi i64 [ 0, %fillinit ], [ %pos2, %body ]
+  %done = icmp uge i64 %i, %n
+  br i1 %done, label %finish, label %body
+body:
+  %d = call { i32, i64 } @__man_std_str_decode(ptr %s, i64 %len, i64 %pos)
+  %cp = extractvalue { i32, i64 } %d, 0
+  %w = extractvalue { i32, i64 } %d, 1
+  %off = mul i64 %i, __STRIDE__
+  %ep = getelementptr i8, ptr %arr, i64 %off
+  %up = getelementptr i8, ptr %ep, i64 __UOFF__
+__UPOS__  %cp_p = getelementptr i8, ptr %ep, i64 __COFF__
+  store i32 %cp, ptr %cp_p
+  %bi = lshr i64 %i, 3
+  %bp = getelementptr i8, ptr %bptr, i64 %bi
+  %cur = load i8, ptr %bp
+  %bit = and i64 %i, 7
+  %bit8 = trunc i64 %bit to i8
+  %mask = shl i8 1, %bit8
+  %nbit = or i8 %cur, %mask
+  store i8 %nbit, ptr %bp
+  %i2 = add i64 %i, 1
+  %pos2 = add i64 %pos, %w
+  br label %loop
+finish:
+  %v0 = insertvalue { ptr, i64, i64 } undef, ptr %arr, 0
+  %v1 = insertvalue { ptr, i64, i64 } %v0, i64 %n, 1
+  %v2 = insertvalue { ptr, i64, i64 } %v1, i64 %n, 2
+  ret { ptr, i64, i64 } %v2
+}
+
+"#
+                        .replace("__STRIDE__", &stride.to_string())
+                        .replace("__UOFF__", &umoff.to_string())
+                        .replace("__COFF__", &coff.to_string())
+                        .replace("__UPOS__", upos);
+                    late_helpers.push_str(&helper);
+                }
+            }
+            if std_str_bytes {
+                late_helpers.push_str(
+                    r#"define { ptr, i64, i64 } @__man_std_str_bytes(ptr %s, i64 %len) {
+entry:
+  %z = icmp eq i64 %len, 0
+  br i1 %z, label %empty, label %alloc
+empty:
+  ret { ptr, i64, i64 } { ptr null, i64 0, i64 0 }
+alloc:
+  %bt = add i64 %len, 7
+  %bits = lshr i64 %bt, 3
+  %total = add i64 %len, %bits
+  %arr = call ptr @__man_alloc_checked(i64 %total)
+  %bptr = getelementptr i8, ptr %arr, i64 %len
+  br label %zloop
+zloop:
+  %zi = phi i64 [ 0, %alloc ], [ %zi1, %zbody ]
+  %zdone = icmp uge i64 %zi, %bits
+  br i1 %zdone, label %fillinit, label %zbody
+zbody:
+  %zp = getelementptr i8, ptr %bptr, i64 %zi
+  store i8 0, ptr %zp
+  %zi1 = add i64 %zi, 1
+  br label %zloop
+fillinit:
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %fillinit ], [ %i2, %body ]
+  %done = icmp uge i64 %i, %len
+  br i1 %done, label %finish, label %body
+body:
+  %sp = getelementptr i8, ptr %s, i64 %i
+  %ch = load i8, ptr %sp
+  %dp = getelementptr i8, ptr %arr, i64 %i
+  store i8 %ch, ptr %dp
+  %bi = lshr i64 %i, 3
+  %bp = getelementptr i8, ptr %bptr, i64 %bi
+  %cur = load i8, ptr %bp
+  %bit = and i64 %i, 7
+  %bit8 = trunc i64 %bit to i8
+  %mask = shl i8 1, %bit8
+  %nbit = or i8 %cur, %mask
+  store i8 %nbit, ptr %bp
+  %i2 = add i64 %i, 1
+  br label %loop
+finish:
+  %v0 = insertvalue { ptr, i64, i64 } undef, ptr %arr, 0
+  %v1 = insertvalue { ptr, i64, i64 } %v0, i64 %len, 1
+  %v2 = insertvalue { ptr, i64, i64 } %v1, i64 %len, 2
+  ret { ptr, i64, i64 } %v2
+}
+
+"#,
+                );
+            }
         }
         if std_read
             || std_readbytes
@@ -5285,14 +5574,18 @@ fn uses_alloc_builtin(mir: &Mir) -> bool {
         // `Rvalue` 目前只有顶层 `Alloc` 要检查；嵌套结构里不出现在本层。
         matches!(rv, Rvalue::Alloc { .. } | Rvalue::AllocZeroed { .. })
     }
-    mir.fns.iter().any(|f| {
-        f.blocks.iter().any(|b| {
-            b.stmts.iter().any(|st| match st {
-                l_mir::Statement::Assign { value, .. } => scan_rv(value),
-                _ => false,
+    let unicode_alloc = std_runtime_used(mir, "str.chars")
+        || std_runtime_used(mir, "str.char_indices")
+        || std_runtime_used(mir, "str.bytes");
+    unicode_alloc
+        || mir.fns.iter().any(|f| {
+            f.blocks.iter().any(|b| {
+                b.stmts.iter().any(|st| match st {
+                    l_mir::Statement::Assign { value, .. } => scan_rv(value),
+                    _ => false,
+                })
             })
         })
-    })
 }
 
 /// 有没有 `alloc_zeroed(size, align)` 内建调用（决定是否发 `@__man_alloc_zeroed_checked`）。
@@ -5548,6 +5841,36 @@ fn option_i64_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
             .position(|v| v.name == "None" && v.fields.is_empty());
         if let (Some(s), Some(n)) = (some, none) {
             return Some((def.payload_offset, s as u32, n as u32));
+        }
+    }
+    None
+}
+
+/// GL-11c R8（2027-01-02）：`Vec<(usize, char)>` 元素布局 →（stride、usize 偏移、char 偏移）。
+/// 32 位目标 usize 是 i32，codegen 时按偏移/位宽写字段；64 位是 i64。
+fn vec_tuple_usize_char_layout(types: &TypeTable) -> Option<(u64, u64, u64)> {
+    let ptr_bits = types.target().pointer_bits;
+    for i in 0..types.len() {
+        let ty = TyId(i as u32);
+        let l_types::TyData::Vec(elem) = types.data(ty) else {
+            continue;
+        };
+        let l_types::TyData::Tuple(fields) = types.data(*elem) else {
+            continue;
+        };
+        if fields.len() != 2 {
+            continue;
+        }
+        let usize_field = matches!(
+            types.data(fields[0]),
+            l_types::TyData::Int { signed: false, bits } if *bits == ptr_bits
+        );
+        let char_field = matches!(types.data(fields[1]), l_types::TyData::Char);
+        if usize_field && char_field {
+            let stride = types.layout_of(*elem).size;
+            let uoff = types.field_offset(*elem, 0).unwrap_or(0);
+            let coff = types.field_offset(*elem, 1).unwrap_or(0);
+            return Some((stride, uoff, coff));
         }
     }
     None
@@ -17259,6 +17582,27 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             if let l_mir::Callee::Lib { lib, name } = callee {
                 if lib.as_str() == "std" {
                     match name.as_str() {
+                        "str.chars" | "str.char_indices" | "str.bytes" => {
+                            let (sv, _st) = emit_operand(ctx, &args[0]);
+                            let sp = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sp} = extractvalue {{ i8*, i64 }} {sv}, 0\n"
+                            ));
+                            let sl = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sl} = extractvalue {{ i8*, i64 }} {sv}, 1\n"
+                            ));
+                            let helper = match name.as_str() {
+                                "str.chars" => "__man_std_str_chars",
+                                "str.char_indices" => "__man_std_str_char_indices",
+                                _ => "__man_std_str_bytes",
+                            };
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {t} = call {llret} @{helper}(ptr {sp}, i64 {sl})\n"
+                            ));
+                            return (t, llret);
+                        }
                         "env.var" | "fs.read_to_string" | "fs.read" => {
                             let (sv, _st) = emit_operand(ctx, &args[0]);
                             let sp = ctx.tmp();

@@ -2332,6 +2332,34 @@ impl Checker<'_> {
                 }
                 Some(self.types.unit())
             }
+            "str.chars" | "str.char_indices" | "str.bytes" => {
+                let what = match name {
+                    "str.chars" => "std::str::chars",
+                    "str.char_indices" => "std::str::char_indices",
+                    _ => "std::str::bytes",
+                };
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        format!(
+                            "`{what}` 需要 1 个参数：`{what}(s: &str) -> Vec<...>`（v1 返回快照）"
+                        ),
+                    ));
+                } else {
+                    self.check_std_str_arg(&mut args[0], str_ref, &format!("{what} 的字符串参数"));
+                }
+                let elem_ty = if name == "str.bytes" {
+                    self.types.u8()
+                } else if name == "str.chars" {
+                    self.types.char()
+                } else {
+                    let usize_ty = self.types.usize();
+                    let char_ty = self.types.char();
+                    self.types.tuple(vec![usize_ty, char_ty])
+                };
+                Some(self.types.vec_ty(elem_ty))
+            }
             "env.set_var_result" => {
                 if args.len() != 2 {
                     self.diags.push(Diagnostic::error(
