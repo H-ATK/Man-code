@@ -424,6 +424,30 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-CALL-ARITY",
         ),
         (
+            "fs_open_result_wrong_arity",
+            "let _r: Result<File, Error> = std::fs::open_result(\"x\")",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "fs_open_result_wrong_path",
+            "let _r: Result<File, Error> = std::fs::open_result(1i64, OpenMode::Read)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "fs_open_result_wrong_mode",
+            "let _r: Result<File, Error> = std::fs::open_result(\"x\", 1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "freestanding_fs_open_result",
+            "let _r: Result<File, Error> = std::fs::open_result(\"x\", OpenMode::Read)",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-FS",
+        ),
+        (
             "fs_read_some_wrong_buf",
             "let _o: Option<i64> = std::fs::read_some(1i64, 2i64)",
             vec!["--check"],
@@ -1990,4 +2014,70 @@ fn main() i64 {{
         std::fs::read_to_string(&new_file).expect("读回新建文件"),
         "NO"
     );
+}
+
+/// 2027-01-02 GL-08/GL-11c：`std::fs::open_result(path, mode) -> Result<File, Error>`。
+/// Ok 返回可用 File（复用 OpenMode 语义），Err 保留 errno 并经 ErrorKind 分类；缺失文件为 NotFound。
+#[test]
+fn host_std_fs_open_result_ok_and_err() {
+    let home = prepare("home_openresult");
+    let dir = prepare("openresult");
+    let path = dir.join("result.txt");
+    let missing = dir.join("missing_result.txt");
+    let man = |p: &Path| p.display().to_string().replace('\\', "/");
+    let src = format!(
+        r#"{HDR}use std::fs::OpenMode
+use std::io::ErrorKind
+fn test_write(path: &str) i64 {{
+    let r = std::fs::open_result(path, OpenMode::Write)
+    let mut rc: i64 = 0i64
+    match r {{
+        Result::Ok(f) => {{
+            let d: [u8; 2] = [90u8, 89u8]
+            let wn = std::fs::write_some(f, &d)
+            let n: i64 = match wn {{ Option::Some(v) => v, Option::None => -1i64 }}
+            if n != 2i64 {{ rc = 1i64 }}
+            if !std::fs::close_file(f) {{ rc = 2i64 }}
+        }}
+        Result::Err(_e) => {{ rc = 3i64 }}
+    }}
+    return rc
+}}
+fn test_missing(path: &str) i64 {{
+    let r = std::fs::open_result(path, OpenMode::Read)
+    let mut rc: i64 = 0i64
+    match r {{
+        Result::Ok(_f) => {{ rc = 4i64 }}
+        Result::Err(e) => {{
+            if e.code == 0u32 {{ rc = 5i64 }}
+            rc = match e.kind {{
+                ErrorKind::NotFound => 0i64,
+                _ => 6i64,
+            }}
+        }}
+    }}
+    return rc
+}}
+fn main() i64 {{
+    let _ = std::fs::write_string("{}", "abc")
+    let a = test_write("{}")
+    if a != 0i64 {{ return a }}
+    let o = std::fs::read_to_string("{}")
+    let ok: bool = match o {{ Option::Some(s) => string_eq_str(s, "ZY"), Option::None => false }}
+    if !ok {{ return 7i64 }}
+    let b = test_missing("{}")
+    if b != 0i64 {{ return 8i64 }}
+    return 0i64
+}}
+"#,
+        man(&path),
+        man(&path),
+        man(&path),
+        man(&missing)
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "open_result 程序应 exit 0：{out}{err}");
 }

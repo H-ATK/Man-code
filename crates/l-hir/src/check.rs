@@ -1762,6 +1762,32 @@ impl Checker<'_> {
                 }
                 Some(option_ty_for(self.types, i64_ty))
             }
+            "fs.open_result" => {
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::open_result` 需要 2 个参数：`std::fs::open_result(path: &Path, mode: OpenMode) -> Result<File, Error>`",
+                    ));
+                } else {
+                    self.check_std_str_arg(
+                        &mut args[0],
+                        str_ref,
+                        "std::fs::open_result 的路径参数",
+                    );
+                    let mode_ty = open_mode_ty_for(self.types);
+                    if let Some(t) = self.infer(&mut args[1], Some(mode_ty)) {
+                        self.expect(
+                            t,
+                            mode_ty,
+                            args[1].span,
+                            "std::fs::open_result 的打开模式参数",
+                        );
+                    }
+                }
+                let error_ty = io_error_ty_for(self.types);
+                Some(result_ty_for(self.types, i64_ty, error_ty))
+            }
             "fs.read_some" => {
                 if args.len() != 2 {
                     self.diags.push(Diagnostic::error(
@@ -11657,6 +11683,22 @@ fn io_error_ty_for(types: &mut TypeTable) -> TyId {
     types.define_struct(
         name,
         vec![("kind".to_string(), kind_ty), ("code".to_string(), code_ty)],
+    )
+}
+
+/// 2027-01-02 GL-08：按既有 Result<T,E> 泛型实例的显示名复用同一 TyId（HIR 内建返回类型用）。
+fn result_ty_for(types: &mut TypeTable, ok: TyId, err: TyId) -> TyId {
+    let name = format!(
+        "Result<{}, {}>",
+        display_type(types, ok),
+        display_type(types, err)
+    );
+    if let Some(t) = types.enum_named(&name) {
+        return t;
+    }
+    types.define_enum(
+        name,
+        vec![("Ok".to_string(), vec![ok]), ("Err".to_string(), vec![err])],
     )
 }
 

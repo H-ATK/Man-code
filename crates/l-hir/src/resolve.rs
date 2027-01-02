@@ -9868,6 +9868,7 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("fs", "rename") => Some("fs.rename"),
         ("fs", "copy") => Some("fs.copy"),
         ("fs", "open") => Some("fs.open"),
+        ("fs", "open_result") => Some("fs.open_result"),
         ("fs", "create") => Some("fs.create"),
         ("fs", "read_some") => Some("fs.read_some"),
         ("fs", "write_some") => Some("fs.write_some"),
