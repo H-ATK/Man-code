@@ -33,3 +33,5 @@
 - 必读：`AGENTS.md`、`HANDOFF.md`、本文件、`docs/l9.5/mainline-big-stage-plan-2027-01-02.md`；再 `git log -5`、`git status --short`。
 - 不整读：旧 66KB 计划（已归档）、`mainline-handoff-2027-01-02.md` 全文、`mainline-keyword-val-var-plan-*`（已取消）、旧 handoff/夜巡、`19`/`21`/`17`/`22`、`status/manifest.json`（旧基线）。按需 grep/按行查。
 - 计划文件 10KB，保持精简；`HANDOFF.md` 已同步本轮状态。
+
+**本次接班执行（2027-01-02 20:43）**：Lead 已通过 DSH UI 新建第三轮顶层会话 **`session-203435fb-9650-4ab7-a16d-acc1cf1c1379`**（“Man 主线第三轮 R8 至后续清单实现”），发送 D530 交接；它自建 **`goal-5186f70f-59fd-45a5-a593-a2878d178933`**（active、max 40、rounds 0），从 R8 未完成项继续。新会话初始 `workspace-write`，需用户切“完全权限”或首次 push 批准（Lead 不代改）；旧会话保持 blocked，不双写；D533 已取消，不带关键字改名；自动巡查未恢复。

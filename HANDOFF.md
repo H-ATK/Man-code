@@ -13,6 +13,7 @@
 - 当前计划余项（`mainline-big-stage-plan` 末尾）：File RAII、`io::Write` trait、操作全量 Result 化、threads、平台原生 Path、GlobalAlloc/Allocator/Pool/`Result<_,AllocError>`、32 位 Region、Unicode 迭代器；GL-08/GAP-17/GAP-20 未关。下一步：R8 余项 → R9（GL-11c threads/TLS）→ R10……
 - 工作区有既有**非主线** WIP/未跟踪（gl-05 QEMU JSON、教程、fragments/dist 等）：不 reset/clean、不提交。
 - **D533 取消**：不改 `let`/`mut`，不引入 `val`/`var`，不改 `std::env::var`，不迁移关键字；D533 迁移文件只留讨论记录。
+- 本次第三轮新会话（20:43）：`session-203435fb-9650-4ab7-a16d-acc1cf1c1379`（“Man 主线第三轮 R8 至后续清单实现”），goal `goal-5186f70f-59fd-45a5-a593-a2878d178933` active、max 40、rounds 0；已读交接并从 R8 续跑。初始 `workspace-write`，需用户切“完全权限”或首次 push 批准；旧会话 blocked 不双写。
 
 ## 第三轮规则（不变）
 
