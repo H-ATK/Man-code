@@ -1812,6 +1812,9 @@ impl<T: Copy> Cell<T> {
     fn new(value: T) Cell<T> {
         return Cell(value)
     }
+    fn into_inner(self) T {
+        return self.value
+    }
     fn get(&self) T {
         unsafe { return *(&self.value as *const T) }
     }
@@ -1837,6 +1840,9 @@ struct RefCell<T> {
 impl<T> RefCell<T> {
     fn new(value: T) RefCell<T> {
         return RefCell(value, 0i64)
+    }
+    fn into_inner(self) T {
+        return self.value
     }
     fn borrow<U>(&self, f: fn(&T, &RefCell<T>) -> U) Option<U> {
         if self.borrow < 0i64 {
@@ -2049,6 +2055,9 @@ impl<T> Rc<T> {
     }
 }
 impl<T> RcWeak<T> {
+    fn ptr_eq(&self, other: &RcWeak<T>) bool {
+        return (self.ptr as usize) == (other.ptr as usize)
+    }
     fn upgrade(&self) Option<Rc<T>> {
         let rp: *mut RcBox<T> = self.ptr
         unsafe {
@@ -2212,6 +2221,9 @@ impl<T> Arc<T> {
     }
 }
 impl<T> ArcWeak<T> {
+    fn ptr_eq(&self, other: &ArcWeak<T>) bool {
+        return (self.ptr as usize) == (other.ptr as usize)
+    }
     fn upgrade(&self) Option<Arc<T>> {
         let rp: *mut ArcBox<T> = self.ptr
         unsafe {

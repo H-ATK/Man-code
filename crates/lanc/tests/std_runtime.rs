@@ -7439,6 +7439,55 @@ fn main() i64 {{
     );
 }
 
+/// 2027-01-03 GL-11c R12/R13：`Cell::into_inner`/`RefCell::into_inner` 取回内部值；
+/// `RcWeak::ptr_eq`/`ArcWeak::ptr_eq` 同堆块比较。
+#[test]
+fn std_cell_refcell_into_inner_and_weak_ptr_eq_v1() {
+    let home = prepare("home_cell_into_v1");
+    let dir = prepare("cell_into_v1");
+    let src = format!(
+        r#"{HDR}use std::cell::Cell
+use std::cell::RefCell
+use std::rc::Rc
+use std::rc::RcWeak
+use std::sync::Arc
+use std::sync::ArcWeak
+fn main() i64 {{
+    let c: Cell<i64> = Cell::new(5i64)
+    let cv: i64 = c.into_inner()
+    if cv != 5i64 {{ return 1i64 }}
+    let rc: RefCell<String> = RefCell::new(string_from("hi"))
+    let s: String = rc.into_inner()
+    if string_len(s) != 2usize {{ return 2i64 }}
+    let r: Rc<i64> = Rc::new(7i64)
+    let r2: Rc<i64> = Rc::new(8i64)
+    let w1: RcWeak<i64> = r.downgrade()
+    let w2: RcWeak<i64> = r.downgrade()
+    let w3: RcWeak<i64> = r2.downgrade()
+    if !w1.ptr_eq(&w2) {{ return 3i64 }}
+    if w1.ptr_eq(&w3) {{ return 4i64 }}
+    let a: Arc<i64> = Arc::new(9i64)
+    let a2: Arc<i64> = Arc::new(10i64)
+    let aw1: ArcWeak<i64> = a.downgrade()
+    let aw2: ArcWeak<i64> = a.downgrade()
+    let aw3: ArcWeak<i64> = a2.downgrade()
+    if !aw1.ptr_eq(&aw2) {{ return 5i64 }}
+    if aw1.ptr_eq(&aw3) {{ return 6i64 }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(
+        c,
+        Some(0),
+        "Cell/RefCell into_inner + Weak ptr_eq 程序应 exit 0：{out}{err}"
+    );
+}
+
 /// 2027-01-03 GL-11c R12：内置 `#[derive(Clone)]` v1（struct/枚举/泛型 struct 与泛型枚举；无需 `use std::clone::Clone`）——
 /// 字段标量/数组/引用直接复制、String/泛型 T 走 `.clone()`；负例：其他 derive 参数仍 E-ATTR-UNSUPPORTED，
 /// 字段类型无 Clone impl 时报 E-METHOD-NOT-FOUND。
