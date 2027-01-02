@@ -179,6 +179,19 @@ const fn mkfor(n: usize) Pair {
     return Pair(t, n)
 }
 const PF: Pair = mkfor(3usize)
+const fn mkfield(x: usize) Pair {
+    let mut p = Pair(1usize, 2usize)
+    p.a = x
+    p.b = p.a + 1usize
+    return p
+}
+const PX: Pair = mkfield(7usize)
+const fn mkarr2(x: usize) (usize, usize) {
+    let mut a = [1usize, 2usize]
+    a[1] = x
+    return (a[0], a[1] + 1usize)
+}
+const PTA: (usize, usize) = mkarr2(5usize)
 struct Buf { data: [u8; add(2usize, 3usize)] }
 struct BufMax { data: [u8; maxv(3usize, 7usize)] }
 struct BufLoop { data: [u8; sum_to(4usize)] }
@@ -247,6 +260,14 @@ fn main() i64 {
     if pla[5] != 0u8 { return 31i64 }
     let pfb: [u8; PF.b] = [0u8; 3]
     if pfb[2] != 0u8 { return 32i64 }
+    let pxa: [u8; PX.a] = [0u8; 7]
+    if pxa[6] != 0u8 { return 33i64 }
+    let pxb: [u8; PX.b] = [0u8; 8]
+    if pxb[7] != 0u8 { return 34i64 }
+    let pta0: [u8; PTA.0] = [0u8; 1]
+    if pta0[0] != 0u8 { return 35i64 }
+    let pta1: [u8; PTA.1] = [0u8; 6]
+    if pta1[5] != 0u8 { return 36i64 }
     return 0i64
 }
 "#;
@@ -281,9 +302,9 @@ fn const_fn_len_boundaries_are_diagnosed() {
         ),
         (
             "nonlinear_aggregate",
-            "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkfield(x: usize) Pair { let mut p = Pair(1usize, 2usize)\n p.a = x\n return p }\nconst PX: Pair = mkfield(7usize)\nfn main() i64 { let a: [u8; PX.a] = [0u8; 1]\n return 0i64 }\n",
+            "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkdestr(x: usize) Pair { let (a, b) = (1usize, 2usize)\n return Pair(a, b) }\nconst PD: Pair = mkdestr(7usize)\nfn main() i64 { let a: [u8; PD.a] = [0u8; 1]\n return 0i64 }\n",
             "E-TYPE-MISMATCH",
-            "字段/下标",
+            "暂只支持",
         ),
         (
             "arity",

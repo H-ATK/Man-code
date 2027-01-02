@@ -3880,7 +3880,312 @@ impl Resolver<'_> {
         }
     }
 
-    /// 2027-01-02 GL-11a：聚合返回 const fn 的符号块执行（`let`/局部赋值/`if`/循环/`break`/
+    /// 2027-01-02 GL-11a：归约聚合表达式里的字段/下标读取（基为结构体/元组/数组字面量）；
+    /// 顶层 const 的字段/下标保持原样交给后续常量求值。
+    fn agg_reduce_expr(&self, e: &ast::Expr, depth: u8) -> Result<ast::Expr, String> {
+        use ast::Expr as E;
+        if depth > 16 {
+            return Err("const fn 聚合返回时的表达式嵌套过深".to_string());
+        }
+        match e {
+            E::Paren(inner) => Ok(E::Paren(Box::new(self.agg_reduce_expr(inner, depth + 1)?))),
+            E::Unary { op, expr, span } => Ok(E::Unary {
+                op: *op,
+                expr: Box::new(self.agg_reduce_expr(expr, depth + 1)?),
+                span: *span,
+            }),
+            E::Binary { op, lhs, rhs, span } => Ok(E::Binary {
+                op: *op,
+                lhs: Box::new(self.agg_reduce_expr(lhs, depth + 1)?),
+                rhs: Box::new(self.agg_reduce_expr(rhs, depth + 1)?),
+                span: *span,
+            }),
+            E::Cast { expr, ty, span } => Ok(E::Cast {
+                expr: Box::new(self.agg_reduce_expr(expr, depth + 1)?),
+                ty: ty.clone(),
+                span: *span,
+            }),
+            E::Call { callee, args, span } => Ok(E::Call {
+                callee: callee.clone(),
+                args: args
+                    .iter()
+                    .map(|a| self.agg_reduce_expr(a, depth + 1))
+                    .collect::<Result<Vec<_>, _>>()?,
+                span: *span,
+            }),
+            E::Field { base, name, span } => {
+                let b = self.agg_reduce_expr(base, depth + 1)?;
+                match self.agg_get_field(&b, name) {
+                    Ok(v) => Ok(v),
+                    Err(err) => {
+                        if matches!(&b, E::Path(..) | E::Field { .. } | E::Index { .. }) {
+                            Ok(E::Field {
+                                base: Box::new(b),
+                                name: name.clone(),
+                                span: *span,
+                            })
+                        } else {
+                            Err(err)
+                        }
+                    }
+                }
+            }
+            E::Index { base, index, span } => {
+                let b = self.agg_reduce_expr(base, depth + 1)?;
+                let ix = self.agg_reduce_expr(index, depth + 1)?;
+                if matches!(&b, E::ArrayLit { .. } | E::Repeat { .. }) {
+                    let idx = self.eval_len_index_int(&ix, &mut Vec::new(), 0)?;
+                    self.agg_get_index(&b, idx)
+                } else {
+                    Ok(E::Index {
+                        base: Box::new(b),
+                        index: Box::new(ix),
+                        span: *span,
+                    })
+                }
+            }
+            E::Tuple { elems, span } => {
+                let mut out = Vec::with_capacity(elems.len());
+                for x in elems {
+                    out.push(self.agg_reduce_expr(x, depth + 1)?);
+                }
+                Ok(E::Tuple {
+                    elems: out,
+                    span: *span,
+                })
+            }
+            E::ArrayLit { elems, span } => {
+                let mut out = Vec::with_capacity(elems.len());
+                for x in elems {
+                    out.push(self.agg_reduce_expr(x, depth + 1)?);
+                }
+                Ok(E::ArrayLit {
+                    elems: out,
+                    span: *span,
+                })
+            }
+            E::Repeat { value, count, span } => Ok(E::Repeat {
+                value: Box::new(self.agg_reduce_expr(value, depth + 1)?),
+                count: Box::new(self.agg_reduce_expr(count, depth + 1)?),
+                span: *span,
+            }),
+            E::Match {
+                scrutinee,
+                arms,
+                span,
+            } => {
+                let mut out_arms = Vec::with_capacity(arms.len());
+                for a in arms {
+                    out_arms.push(ast::MatchArm {
+                        pat: a.pat.clone(),
+                        guard: match &a.guard {
+                            Some(g) => Some(self.agg_reduce_expr(g, depth + 1)?),
+                            None => None,
+                        },
+                        body: self.agg_reduce_expr(&a.body, depth + 1)?,
+                        span: a.span,
+                    });
+                }
+                Ok(E::Match {
+                    scrutinee: Box::new(self.agg_reduce_expr(scrutinee, depth + 1)?),
+                    arms: out_arms,
+                    span: *span,
+                })
+            }
+            _ => Ok(e.clone()),
+        }
+    }
+
+    fn agg_get_field(&self, agg: &ast::Expr, field: &str) -> Result<ast::Expr, String> {
+        use ast::Expr as E;
+        match agg {
+            E::Call { callee, args, .. } => {
+                let E::Path(sname, _) = callee.as_ref() else {
+                    return Err("const fn 聚合返回时的字段基不是结构体构造".to_string());
+                };
+                let Some(decl) = self.struct_asts.get(sname).cloned() else {
+                    return Err(format!("`{sname}` 不是结构体，不能取字段 `{field}`"));
+                };
+                let Some(idx) = decl.fields.iter().position(|f| f.name == field) else {
+                    return Err(format!("结构体 `{sname}` 没有字段 `{field}`"));
+                };
+                args.get(idx)
+                    .cloned()
+                    .ok_or_else(|| format!("结构体 `{sname}` 构造缺少字段 `{field}` 的实参"))
+            }
+            E::Tuple { elems, .. } => {
+                let idx: usize = field
+                    .parse()
+                    .map_err(|_| format!("元组字段必须是 0 基下标（如 `.0`），这里是 `{field}`"))?;
+                elems
+                    .get(idx)
+                    .cloned()
+                    .ok_or_else(|| format!("元组没有字段 `.{idx}`（元数 {}）", elems.len()))
+            }
+            _ => Err(format!(
+                "const fn 聚合返回时字段 `{field}` 的基不是结构体/元组构造（暂不支持）"
+            )),
+        }
+    }
+
+    fn agg_get_index(&self, agg: &ast::Expr, idx: u64) -> Result<ast::Expr, String> {
+        use ast::Expr as E;
+        match agg {
+            E::ArrayLit { elems, .. } => elems
+                .get(idx as usize)
+                .cloned()
+                .ok_or_else(|| format!("数组下标 {idx} 越界（长度 {}）", elems.len())),
+            E::Repeat { value, count, .. } => {
+                let len = self.eval_len_index_int(count, &mut Vec::new(), 0)?;
+                if idx >= len {
+                    return Err(format!("数组下标 {idx} 越界（长度 {len}）"));
+                }
+                Ok((**value).clone())
+            }
+            _ => Err("const fn 聚合返回时下标基不是数组字面量/重复（暂不支持）".to_string()),
+        }
+    }
+
+    fn agg_set_field(
+        &self,
+        agg: &ast::Expr,
+        field: &str,
+        new_expr: ast::Expr,
+    ) -> Result<ast::Expr, String> {
+        use ast::Expr as E;
+        match agg {
+            E::Call { callee, args, span } => {
+                let E::Path(sname, _) = callee.as_ref() else {
+                    return Err("const fn 聚合返回时字段赋值的基不是结构体构造".to_string());
+                };
+                let Some(decl) = self.struct_asts.get(sname).cloned() else {
+                    return Err(format!("`{sname}` 不是结构体，不能给字段 `{field}` 赋值"));
+                };
+                let Some(idx) = decl.fields.iter().position(|f| f.name == field) else {
+                    return Err(format!("结构体 `{sname}` 没有字段 `{field}`"));
+                };
+                let mut args2 = args.clone();
+                if idx >= args2.len() {
+                    return Err(format!("结构体 `{sname}` 构造缺少字段 `{field}` 的实参"));
+                }
+                args2[idx] = new_expr;
+                Ok(E::Call {
+                    callee: callee.clone(),
+                    args: args2,
+                    span: *span,
+                })
+            }
+            E::Tuple { elems, span } => {
+                let idx: usize = field
+                    .parse()
+                    .map_err(|_| format!("元组字段必须是 0 基下标（如 `.0`），这里是 `{field}`"))?;
+                if idx >= elems.len() {
+                    return Err(format!("元组没有字段 `.{idx}`（元数 {}）", elems.len()));
+                }
+                let mut elems2 = elems.clone();
+                elems2[idx] = new_expr;
+                Ok(E::Tuple {
+                    elems: elems2,
+                    span: *span,
+                })
+            }
+            _ => Err(format!(
+                "const fn 聚合返回时字段 `{field}` 赋值的基不是结构体/元组构造（暂不支持）"
+            )),
+        }
+    }
+
+    fn agg_set_index(
+        &self,
+        agg: &ast::Expr,
+        idx: u64,
+        new_expr: ast::Expr,
+    ) -> Result<ast::Expr, String> {
+        use ast::Expr as E;
+        match agg {
+            E::ArrayLit { elems, span } => {
+                if idx >= elems.len() as u64 {
+                    return Err(format!("数组下标 {idx} 越界（长度 {}）", elems.len()));
+                }
+                let mut elems2 = elems.clone();
+                elems2[idx as usize] = new_expr;
+                Ok(E::ArrayLit {
+                    elems: elems2,
+                    span: *span,
+                })
+            }
+            _ => Err(
+                "const fn 聚合返回时下标基不是数组字面量（重复数组的元素赋值暂不支持）".to_string(),
+            ),
+        }
+    }
+
+    fn agg_get_place(&self, place: &ast::Expr, env: &LenLocals) -> Result<ast::Expr, String> {
+        use ast::Expr as E;
+        match place {
+            E::Paren(inner) => self.agg_get_place(inner, env),
+            E::Path(local, _) => env
+                .values
+                .get(local)
+                .cloned()
+                .ok_or_else(|| format!("const fn 聚合返回时找不到局部 `{local}`")),
+            E::Field { base, name, .. } => {
+                let b = self.agg_get_place(base, env)?;
+                self.agg_get_field(&b, name)
+            }
+            E::Index { base, index, .. } => {
+                let b = self.agg_get_place(base, env)?;
+                let ix = subst_len_locals(index, &env.values);
+                let ix = self.agg_reduce_expr(&ix, 0)?;
+                let idx = self.eval_len_index_int(&ix, &mut Vec::new(), 0)?;
+                self.agg_get_index(&b, idx)
+            }
+            _ => Err(
+                "const fn 聚合返回时暂只支持局部变量/字段/常量下标的读取（解引用等暂不支持）"
+                    .to_string(),
+            ),
+        }
+    }
+
+    fn agg_set_place(
+        &self,
+        place: &ast::Expr,
+        new_expr: ast::Expr,
+        env: &mut LenLocals,
+    ) -> Result<(), String> {
+        use ast::Expr as E;
+        match place {
+            E::Paren(inner) => self.agg_set_place(inner, new_expr, env),
+            E::Path(local, _) => {
+                if env.assign(local, new_expr) {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "const fn 聚合返回时不能给 `{local}` 赋值（只支持局部变量/参数）"
+                    ))
+                }
+            }
+            E::Field { base, name, .. } => {
+                let b = self.agg_get_place(base, env)?;
+                let updated = self.agg_set_field(&b, name, new_expr)?;
+                self.agg_set_place(base, updated, env)
+            }
+            E::Index { base, index, .. } => {
+                let b = self.agg_get_place(base, env)?;
+                let ix = subst_len_locals(index, &env.values);
+                let ix = self.agg_reduce_expr(&ix, 0)?;
+                let idx = self.eval_len_index_int(&ix, &mut Vec::new(), 0)?;
+                let updated = self.agg_set_index(&b, idx, new_expr)?;
+                self.agg_set_place(base, updated, env)
+            }
+            _ => Err(
+                "const fn 聚合返回时暂只支持局部变量/字段/常量下标赋值（解引用等暂不支持）"
+                    .to_string(),
+            ),
+        }
+    }
+
+    /// 2027-01-02 GL-11a：聚合返回 const fn 的符号块执行（`let`/赋值/`if`/循环/`break`/
     /// `continue`/`return`/尾表达式）。
     fn aggregate_block(
         &self,
@@ -3911,7 +4216,9 @@ impl Resolver<'_> {
         }
         if matches!(flow, AggFlow::Normal) {
             if let Some(tail) = &block.tail {
-                flow = AggFlow::Value(subst_len_locals(tail, &env.values));
+                let e = subst_len_locals(tail, &env.values);
+                let e = self.agg_reduce_expr(&e, 0)?;
+                flow = AggFlow::Value(e);
             }
         }
         env.pop_scope();
@@ -3933,11 +4240,13 @@ impl Resolver<'_> {
                 ..
             } => {
                 let e = subst_len_locals(init, &env.values);
+                let e = self.agg_reduce_expr(&e, 0)?;
                 env.declare(local.clone(), e);
                 Ok(AggFlow::Normal)
             }
             ast::Stmt::Return { value: Some(e), .. } => {
-                Ok(AggFlow::Value(subst_len_locals(e, &env.values)))
+                let e = subst_len_locals(e, &env.values);
+                Ok(AggFlow::Value(self.agg_reduce_expr(&e, 0)?))
             }
             ast::Stmt::If {
                 cond,
@@ -3946,6 +4255,7 @@ impl Resolver<'_> {
                 ..
             } => {
                 let ce = subst_len_locals(cond, &env.values);
+                let ce = self.agg_reduce_expr(&ce, 0)?;
                 let b = self.eval_agg_cond(&ce)?;
                 if b {
                     self.aggregate_block(name, then, env, depth + 1, fuel)
@@ -3962,6 +4272,7 @@ impl Resolver<'_> {
                     }
                     *fuel -= 1;
                     let ce = subst_len_locals(cond, &env.values);
+                    let ce = self.agg_reduce_expr(&ce, 0)?;
                     if !self.eval_agg_cond(&ce)? {
                         break;
                     }
@@ -3994,6 +4305,8 @@ impl Resolver<'_> {
             } => {
                 let se = subst_len_locals(start, &env.values);
                 let ee = subst_len_locals(end, &env.values);
+                let se = self.agg_reduce_expr(&se, 0)?;
+                let ee = self.agg_reduce_expr(&ee, 0)?;
                 let mut i = self.eval_len_index_int(&se, &mut Vec::new(), 0)?;
                 let e = self.eval_len_index_int(&ee, &mut Vec::new(), 0)?;
                 let span = start.span();
@@ -4028,17 +4341,16 @@ impl Resolver<'_> {
             ast::Stmt::Break(_) => Ok(AggFlow::Break),
             ast::Stmt::Continue(_) => Ok(AggFlow::Continue),
             ast::Stmt::Assign { place, value, .. } => {
-                let ast::Expr::Path(local, _) = place else {
-                    return Err(
-                        "const fn 聚合返回时暂只支持给局部变量赋值（不支持字段/下标/解引用赋值）"
-                            .to_string(),
-                    );
-                };
                 let e = subst_len_locals(value, &env.values);
-                if !env.assign(local, e) {
-                    return Err(format!(
-                        "const fn 聚合返回时不能给 `{local}` 赋值（只支持局部变量/参数）"
-                    ));
+                let e = self.agg_reduce_expr(&e, 0)?;
+                if let ast::Expr::Path(local, _) = place {
+                    if !env.assign(local, e) {
+                        return Err(format!(
+                            "const fn 聚合返回时不能给 `{local}` 赋值（只支持局部变量/参数）"
+                        ));
+                    }
+                } else {
+                    self.agg_set_place(place, e, env)?;
                 }
                 Ok(AggFlow::Normal)
             }
@@ -4048,29 +4360,44 @@ impl Resolver<'_> {
                 value,
                 span,
             } => {
-                let ast::Expr::Path(local, _) = place else {
-                    return Err(
-                        "const fn 聚合返回时暂只支持给局部变量复合赋值（不支持字段/下标/解引用）"
-                            .to_string(),
-                    );
-                };
-                if !env.values.contains_key(local) {
-                    return Err(format!(
-                        "const fn 聚合返回时不能给 `{local}` 赋值（只支持局部变量/参数）"
-                    ));
+                if let ast::Expr::Path(local, _) = place {
+                    if !env.values.contains_key(local) {
+                        return Err(format!(
+                            "const fn 聚合返回时不能给 `{local}` 赋值（只支持局部变量/参数）"
+                        ));
+                    }
+                    let bin = ast::Expr::Binary {
+                        op: *op,
+                        lhs: Box::new(ast::Expr::Path(local.clone(), *span)),
+                        rhs: Box::new(value.clone()),
+                        span: *span,
+                    };
+                    let e = subst_len_locals(&bin, &env.values);
+                    let e = self.agg_reduce_expr(&e, 0)?;
+                    env.assign(local, e);
+                } else {
+                    let old = self.agg_get_place(place, env)?;
+                    let val = subst_len_locals(value, &env.values);
+                    let val = self.agg_reduce_expr(&val, 0)?;
+                    let bin = ast::Expr::Binary {
+                        op: *op,
+                        lhs: Box::new(old),
+                        rhs: Box::new(val),
+                        span: *span,
+                    };
+                    let bin = self.agg_reduce_expr(&bin, 0)?;
+                    let v = self.eval_len_index_int(&bin, &mut Vec::new(), 0)?;
+                    let lit = ast::Expr::Int {
+                        value: v,
+                        suffix: None,
+                        span: *span,
+                    };
+                    self.agg_set_place(place, lit, env)?;
                 }
-                let bin = ast::Expr::Binary {
-                    op: *op,
-                    lhs: Box::new(ast::Expr::Path(local.clone(), *span)),
-                    rhs: Box::new(value.clone()),
-                    span: *span,
-                };
-                let e = subst_len_locals(&bin, &env.values);
-                env.assign(local, e);
                 Ok(AggFlow::Normal)
             }
             _ => Err(format!(
-                "const fn `{name}` 返回聚合时暂只支持 `let`、局部赋值、`if`/`else`、`while`/`loop`/`for`、`break`/`continue`、`return`/尾表达式；字段/下标赋值等后续"
+                "const fn `{name}` 返回聚合时暂只支持 `let`、局部变量/字段/常量下标赋值、`if`/`else`、`while`/`loop`/`for`、`break`/`continue`、`return`/尾表达式；其它语句暂不支持"
             )),
         }
     }

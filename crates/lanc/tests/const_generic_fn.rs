@@ -189,6 +189,19 @@ const fn mkfor(n: usize) Pair {
     return Pair(t, n)
 }
 const PF: Pair = mkfor(3usize)
+const fn mkfield(x: usize) Pair {
+    let mut p = Pair(1usize, 2usize)
+    p.a = x
+    p.b = p.a + 1usize
+    return p
+}
+const PX: Pair = mkfield(7usize)
+const fn mkarr2(x: usize) (usize, usize) {
+    let mut a = [1usize, 2usize]
+    a[1] = x
+    return (a[0], a[1] + 1usize)
+}
+const PTA: (usize, usize) = mkarr2(5usize)
 fn f<const N: usize = twice(3usize)>(x: [u8; N]) i64 {
     return N as i64
 }
@@ -234,6 +247,10 @@ fn main() i64 {
     if f::<PN.b>([0u8; 4]) != 4i64 { return 35i64 }
     if f::<PL.a>([0u8; 6]) != 6i64 { return 36i64 }
     if f::<PF.b>([0u8; 3]) != 3i64 { return 37i64 }
+    if f::<PX.a>([0u8; 7]) != 7i64 { return 38i64 }
+    if f::<PX.b>([0u8; 8]) != 8i64 { return 39i64 }
+    if f::<PTA.0>([0u8; 1]) != 1i64 { return 40i64 }
+    if f::<PTA.1>([0u8; 6]) != 6i64 { return 41i64 }
     return 0i64
 }
 "#;
@@ -268,9 +285,9 @@ fn const_generic_fn_boundaries_are_diagnosed() {
         ),
         (
             "nonlinear_aggregate",
-            "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkfield(x: usize) Pair { let mut p = Pair(1usize, 2usize)\n p.a = x\n return p }\nconst PX: Pair = mkfield(7usize)\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<PX.a>() }\n",
+            "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkdestr(x: usize) Pair { let (a, b) = (1usize, 2usize)\n return Pair(a, b) }\nconst PD: Pair = mkdestr(7usize)\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<PD.a>() }\n",
             "E-TYPE-MISMATCH",
-            "字段/下标",
+            "暂只支持",
         ),
         (
             "arity",

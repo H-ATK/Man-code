@@ -2051,6 +2051,215 @@ impl<'a> Mono<'a> {
         }
     }
 
+    /// 2027-01-02 GL-11a：聚合返回 const fn 的聚合地点读取（局部/字段链/常量下标）。
+    fn agg_get_place(
+        &self,
+        place: &Expr,
+        env: &AggEnv,
+        bound: &HashMap<String, ConstArgValue>,
+    ) -> Result<Expr, String> {
+        match place {
+            Expr::Paren(inner) => self.agg_get_place(inner, env, bound),
+            Expr::Path(local, _) => env
+                .values
+                .get(local)
+                .cloned()
+                .ok_or_else(|| format!("const fn 聚合返回时找不到局部 `{local}`")),
+            Expr::Field { base, name, .. } => {
+                let b = self.agg_get_place(base, env, bound)?;
+                self.agg_get_field(&b, name)
+            }
+            Expr::Index { base, index, .. } => {
+                let b = self.agg_get_place(base, env, bound)?;
+                let ix = subst_expr_map(index, &env.values);
+                let idx = match self.eval_const_expr_hint(&ix, bound, 0, None)? {
+                    ConstArgValue::Int(v) => v,
+                    _ => return Err("const fn 聚合返回时的数组下标必须是整数常量".to_string()),
+                };
+                self.agg_get_index(&b, idx)
+            }
+            _ => Err(
+                "const fn 聚合返回时暂只支持局部变量/字段/常量下标的读取（解引用等暂不支持）"
+                    .to_string(),
+            ),
+        }
+    }
+
+    fn agg_get_field(&self, agg: &Expr, field: &str) -> Result<Expr, String> {
+        match agg {
+            Expr::Call { callee, args, .. } => {
+                let Expr::Path(sname, _) = callee.as_ref() else {
+                    return Err("const fn 聚合返回时的字段基不是结构体构造".to_string());
+                };
+                let Some(decl) = self.all_structs.get(sname) else {
+                    return Err(format!("`{sname}` 不是结构体，不能取字段 `{field}`"));
+                };
+                let Some(idx) = decl.fields.iter().position(|f| f.name == field) else {
+                    return Err(format!("结构体 `{sname}` 没有字段 `{field}`"));
+                };
+                args.get(idx)
+                    .cloned()
+                    .ok_or_else(|| format!("结构体 `{sname}` 构造缺少字段 `{field}` 的实参"))
+            }
+            Expr::Tuple { elems, .. } => {
+                let idx: usize = field
+                    .parse()
+                    .map_err(|_| format!("元组字段必须是 0 基下标（如 `.0`），这里是 `{field}`"))?;
+                elems
+                    .get(idx)
+                    .cloned()
+                    .ok_or_else(|| format!("元组没有字段 `.{idx}`（元数 {}）", elems.len()))
+            }
+            _ => Err(format!(
+                "const fn 聚合返回时字段 `{field}` 的基不是结构体/元组构造（暂不支持）"
+            )),
+        }
+    }
+
+    fn agg_get_index(&self, agg: &Expr, idx: u64) -> Result<Expr, String> {
+        match agg {
+            Expr::ArrayLit { elems, .. } => elems
+                .get(idx as usize)
+                .cloned()
+                .ok_or_else(|| format!("数组下标 {idx} 越界（长度 {}）", elems.len())),
+            Expr::Repeat { value, count, .. } => {
+                let len = match &**count {
+                    Expr::Int { value, .. } => *value,
+                    _ => return Err("const fn 聚合返回时的数组重复次数不是整数常量".to_string()),
+                };
+                if idx >= len {
+                    return Err(format!("数组下标 {idx} 越界（长度 {len}）"));
+                }
+                Ok((**value).clone())
+            }
+            _ => Err("const fn 聚合返回时下标基不是数组字面量/重复（暂不支持）".to_string()),
+        }
+    }
+
+    fn agg_set_field(&self, agg: &Expr, field: &str, new_expr: Expr) -> Result<Expr, String> {
+        match agg {
+            Expr::Call { callee, args, span } => {
+                let Expr::Path(sname, _) = callee.as_ref() else {
+                    return Err("const fn 聚合返回时字段赋值的基不是结构体构造".to_string());
+                };
+                let Some(decl) = self.all_structs.get(sname) else {
+                    return Err(format!("`{sname}` 不是结构体，不能给字段 `{field}` 赋值"));
+                };
+                let Some(idx) = decl.fields.iter().position(|f| f.name == field) else {
+                    return Err(format!("结构体 `{sname}` 没有字段 `{field}`"));
+                };
+                let mut args2 = args.clone();
+                if idx >= args2.len() {
+                    return Err(format!("结构体 `{sname}` 构造缺少字段 `{field}` 的实参"));
+                }
+                args2[idx] = new_expr;
+                Ok(Expr::Call {
+                    callee: callee.clone(),
+                    args: args2,
+                    span: *span,
+                })
+            }
+            Expr::Tuple { elems, span } => {
+                let idx: usize = field
+                    .parse()
+                    .map_err(|_| format!("元组字段必须是 0 基下标（如 `.0`），这里是 `{field}`"))?;
+                if idx >= elems.len() {
+                    return Err(format!("元组没有字段 `.{idx}`（元数 {}）", elems.len()));
+                }
+                let mut elems2 = elems.clone();
+                elems2[idx] = new_expr;
+                Ok(Expr::Tuple {
+                    elems: elems2,
+                    span: *span,
+                })
+            }
+            _ => Err(format!(
+                "const fn 聚合返回时字段 `{field}` 赋值的基不是结构体/元组构造（暂不支持）"
+            )),
+        }
+    }
+
+    fn agg_set_index(&self, agg: &Expr, idx: u64, new_expr: Expr) -> Result<Expr, String> {
+        match agg {
+            Expr::ArrayLit { elems, span } => {
+                if idx >= elems.len() as u64 {
+                    return Err(format!("数组下标 {idx} 越界（长度 {}）", elems.len()));
+                }
+                let mut elems2 = elems.clone();
+                elems2[idx as usize] = new_expr;
+                Ok(Expr::ArrayLit {
+                    elems: elems2,
+                    span: *span,
+                })
+            }
+            _ => Err(
+                "const fn 聚合返回时下标基不是数组字面量（重复数组的元素赋值暂不支持）".to_string(),
+            ),
+        }
+    }
+
+    fn agg_set_place(
+        &self,
+        place: &Expr,
+        new_expr: Expr,
+        env: &mut AggEnv,
+        bound: &HashMap<String, ConstArgValue>,
+    ) -> Result<(), String> {
+        match place {
+            Expr::Paren(inner) => self.agg_set_place(inner, new_expr, env, bound),
+            Expr::Path(local, _) => {
+                if env.assign(local, new_expr) {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "const fn 聚合返回时不能给 `{local}` 赋值（只支持局部变量/参数）"
+                    ))
+                }
+            }
+            Expr::Field { base, name, .. } => {
+                let b = self.agg_get_place(base, env, bound)?;
+                let updated = self.agg_set_field(&b, name, new_expr)?;
+                self.agg_set_place(base, updated, env, bound)
+            }
+            Expr::Index { base, index, .. } => {
+                let b = self.agg_get_place(base, env, bound)?;
+                let ix = subst_expr_map(index, &env.values);
+                let idx = match self.eval_const_expr_hint(&ix, bound, 0, None)? {
+                    ConstArgValue::Int(v) => v,
+                    _ => return Err("const fn 聚合返回时的数组下标必须是整数常量".to_string()),
+                };
+                let updated = self.agg_set_index(&b, idx, new_expr)?;
+                self.agg_set_place(base, updated, env, bound)
+            }
+            _ => Err(
+                "const fn 聚合返回时暂只支持局部变量/字段/常量下标赋值（解引用等暂不支持）"
+                    .to_string(),
+            ),
+        }
+    }
+
+    fn agg_normalize(&self, e: &Expr, bound: &HashMap<String, ConstArgValue>, span: Span) -> Expr {
+        match self.eval_const_expr_hint(e, bound, 0, None) {
+            Ok(ConstArgValue::Int(x)) => Expr::Int {
+                value: x,
+                suffix: None,
+                span,
+            },
+            Ok(ConstArgValue::Bool(b)) => Expr::Bool(b, span),
+            Ok(ConstArgValue::Char(c)) => Expr::Char(c, span),
+            Ok(ConstArgValue::Float { v, bits }) => Expr::Float {
+                value: v,
+                suffix: Some(if bits == 32 {
+                    "f32".to_string()
+                } else {
+                    "f64".to_string()
+                }),
+                span,
+            },
+            Err(_) => e.clone(),
+        }
+    }
+
     /// 2027-01-02 GL-11a：聚合返回 const fn 的符号块执行（`let`/赋值/`if`/循环/`break`/
     /// `continue`/`return`/尾表达式）。
     fn aggregate_block(
@@ -2217,17 +2426,17 @@ impl<'a> Mono<'a> {
             Stmt::Break(_) => Ok(AggFlow::Break),
             Stmt::Continue(_) => Ok(AggFlow::Continue),
             Stmt::Assign { place, value, .. } => {
-                let Expr::Path(local, _) = place else {
-                    return Err(
-                        "const fn 聚合返回时暂只支持给局部变量赋值（不支持字段/下标/解引用赋值）"
-                            .to_string(),
-                    );
-                };
                 let e = subst_expr_map(value, &env.values);
-                if !env.assign(local, e) {
-                    return Err(format!(
-                        "const fn 聚合返回时不能给 `{local}` 赋值（只支持局部变量/参数）"
-                    ));
+                if let Expr::Path(local, _) = place {
+                    if !env.assign(local, e) {
+                        return Err(format!(
+                            "const fn 聚合返回时不能给 `{local}` 赋值（只支持局部变量/参数）"
+                        ));
+                    }
+                } else {
+                    let span = value.span();
+                    let v = self.agg_normalize(&e, bound, span);
+                    self.agg_set_place(place, v, env, bound)?;
                 }
                 Ok(AggFlow::Normal)
             }
@@ -2237,29 +2446,54 @@ impl<'a> Mono<'a> {
                 value,
                 span,
             } => {
-                let Expr::Path(local, _) = place else {
-                    return Err(
-                        "const fn 聚合返回时暂只支持给局部变量复合赋值（不支持字段/下标/解引用）"
-                            .to_string(),
-                    );
-                };
-                if !env.values.contains_key(local) {
-                    return Err(format!(
-                        "const fn 聚合返回时不能给 `{local}` 赋值（只支持局部变量/参数）"
-                    ));
+                if let Expr::Path(local, _) = place {
+                    if !env.values.contains_key(local) {
+                        return Err(format!(
+                            "const fn 聚合返回时不能给 `{local}` 赋值（只支持局部变量/参数）"
+                        ));
+                    }
+                    let bin = Expr::Binary {
+                        op: *op,
+                        lhs: Box::new(Expr::Path(local.clone(), *span)),
+                        rhs: Box::new(value.clone()),
+                        span: *span,
+                    };
+                    let e = subst_expr_map(&bin, &env.values);
+                    env.assign(local, e);
+                } else {
+                    let old = self.agg_get_place(place, env, bound)?;
+                    let val = subst_expr_map(value, &env.values);
+                    let bin = Expr::Binary {
+                        op: *op,
+                        lhs: Box::new(old),
+                        rhs: Box::new(val),
+                        span: *span,
+                    };
+                    let v = self.eval_const_expr_hint(&bin, bound, 0, None)?;
+                    let lit = match v {
+                        ConstArgValue::Int(x) => Expr::Int {
+                            value: x,
+                            suffix: None,
+                            span: *span,
+                        },
+                        ConstArgValue::Bool(b) => Expr::Bool(b, *span),
+                        ConstArgValue::Char(c) => Expr::Char(c, *span),
+                        ConstArgValue::Float { v, bits } => Expr::Float {
+                            value: v,
+                            suffix: Some(if bits == 32 {
+                                "f32".to_string()
+                            } else {
+                                "f64".to_string()
+                            }),
+                            span: *span,
+                        },
+                    };
+                    self.agg_set_place(place, lit, env, bound)?;
                 }
-                let bin = Expr::Binary {
-                    op: *op,
-                    lhs: Box::new(Expr::Path(local.clone(), *span)),
-                    rhs: Box::new(value.clone()),
-                    span: *span,
-                };
-                let e = subst_expr_map(&bin, &env.values);
-                env.assign(local, e);
                 Ok(AggFlow::Normal)
             }
             _ => Err(format!(
-                "const fn `{name}` 返回聚合时暂只支持 `let`、局部赋值、`if`/`else`、`while`/`loop`/`for`、`break`/`continue`、`return`/尾表达式；字段/下标赋值等后续"
+                "const fn `{name}` 返回聚合时暂只支持 `let`、局部变量/字段/常量下标赋值、`if`/`else`、`while`/`loop`/`for`、`break`/`continue`、`return`/尾表达式；其它语句暂不支持"
             )),
         }
     }
