@@ -830,6 +830,9 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_operand(start, f, types),
             print_operand(end, f, types)
         ),
+        Rvalue::StrFromUtf8 { bytes, .. } => {
+            format!("str_from_utf8({})", print_operand(bytes, f, types))
+        }
         Rvalue::StrReverse { s, .. } => {
             format!("string_reverse({})", print_operand(s, f, types))
         }

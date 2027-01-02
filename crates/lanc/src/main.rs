@@ -1439,18 +1439,10 @@ impl Write for Vec<u8> {
 }
 impl Write for String {
     fn write(&mut self, data: &[u8]) Result<usize, Error> {
-        let mut v: Vec<u8> = vec_new()
-        let mut i: usize = 0usize
-        while i < data.len {
-            if !vec_try_push(v, data[i]) {
-                return Result::Err(std::io::error_from_code(12i64))
-            }
-            i = i + 1usize
-        }
-        let o = string_from_utf8(v)
+        let o = str_from_utf8(data)
         match o {
             Option::Some(t) => {
-                if !string_try_push_str(self, &t) {
+                if !string_try_push_str(self, t) {
                     return Result::Err(std::io::error_from_code(12i64))
                 }
                 return Result::Ok(data.len)

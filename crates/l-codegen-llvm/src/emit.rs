@@ -9195,6 +9195,7 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
     // 2027-01-02 GL-11c/GL-08：UTF-8 校验 + `String::from_utf8` 的 helper。
     let mut need_utf8_valid = false;
     let mut need_string_from_utf8 = false;
+    let mut need_str_from_utf8 = false;
     let mut need_fmt = false;
     let mut need_print = false;
     let mut need_float = false;
@@ -9322,6 +9323,10 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
                         l_mir::Rvalue::StringFromUtf8 { .. } => {
                             need_utf8_valid = true;
                             need_string_from_utf8 = true;
+                        }
+                        l_mir::Rvalue::StrFromUtf8 { .. } => {
+                            need_utf8_valid = true;
+                            need_str_from_utf8 = true;
                         }
                         l_mir::Rvalue::StrReplace { .. } => need_str_replace = true,
                         l_mir::Rvalue::StrReverse { .. } => need_str_reverse = true,
@@ -11030,6 +11035,28 @@ ok:
   ret i1 true
 false:
   ret i1 false
+}
+
+"#,
+        );
+    }
+    // 2027-01-02 GL-11c R12：`str_from_utf8` helper——严格校验后返回输入字节的借用视图。
+    if need_str_from_utf8 {
+        out.push_str(
+            r#"define { i1, i8*, i64 } @__man_str_from_utf8(ptr %d, i64 %n) {
+entry:
+  %valid = call i1 @__man_utf8_valid(ptr %d, i64 %n)
+  br i1 %valid, label %ok, label %bad
+ok:
+  %r0 = insertvalue { i1, i8*, i64 } undef, i1 true, 0
+  %r1 = insertvalue { i1, i8*, i64 } %r0, ptr %d, 1
+  %r2 = insertvalue { i1, i8*, i64 } %r1, i64 %n, 2
+  ret { i1, i8*, i64 } %r2
+bad:
+  %b0 = insertvalue { i1, i8*, i64 } undef, i1 false, 0
+  %b1 = insertvalue { i1, i8*, i64 } %b0, ptr null, 1
+  %b2 = insertvalue { i1, i8*, i64 } %b1, i64 0, 2
+  ret { i1, i8*, i64 } %b2
 }
 
 "#,
@@ -16325,6 +16352,7 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
                 | Rvalue::StringFromUtf8 { .. }
                 | Rvalue::StringTryWithCapacity { .. }
                 | Rvalue::StrGet { .. }
+                | Rvalue::StrFromUtf8 { .. }
                 | Rvalue::BoxTryNew { .. }
                 | Rvalue::HashMapTryWithCapacity { .. } => {
                     let (src, _) = emit_rvalue(ctx, value);
@@ -18685,6 +18713,56 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 "  {res} = call i1 @__man_str_is_char_boundary(ptr {d}, i64 {l}, i64 {idx64})\n"
             ));
             (res, "i1".to_string())
+        }
+        // 2027-01-02 GL-11c R12：`str_from_utf8(bytes) -> Option<&str>`（不分配，借视图）。
+        Rvalue::StrFromUtf8 { bytes, ty } => {
+            let opt = *ty;
+            let extent = types.layout_of(opt);
+            let slot = ctx.entry_alloca(
+                format!(
+                    "alloca i8, i64 {}, align {}",
+                    extent.size.max(1),
+                    extent.align.max(1)
+                ),
+                extent.size,
+            );
+            let some_idx = types.variant_index(opt, "Some").unwrap_or(0);
+            let none_idx = types.variant_index(opt, "None").unwrap_or(1);
+            let payload_off = types
+                .enum_payload_field_offset(opt, some_idx, 0)
+                .unwrap_or(8);
+            let (sv, _) = emit_operand(ctx, bytes);
+            let d = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {d} = extractvalue {{ i8*, i64 }} {sv}, 0\n"));
+            let l = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {l} = extractvalue {{ i8*, i64 }} {sv}, 1\n"));
+            let r = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {r} = call {{ i1, i8*, i64 }} @__man_str_from_utf8(ptr {d}, i64 {l})\n"
+            ));
+            let ok = ctx.tmp();
+            let p = ctx.tmp();
+            let n = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {ok} = extractvalue {{ i1, i8*, i64 }} {r}, 0\n  {p} = extractvalue {{ i1, i8*, i64 }} {r}, 1\n  {n} = extractvalue {{ i1, i8*, i64 }} {r}, 2\n"
+            ));
+            let some = ctx.tmp();
+            let none = ctx.tmp();
+            let done = ctx.tmp();
+            let sn = some.trim_start_matches('%').to_string();
+            let nn = none.trim_start_matches('%').to_string();
+            let dn = done.trim_start_matches('%').to_string();
+            let fp = ctx.tmp();
+            let fl = ctx.tmp();
+            let ts = ctx.tmp();
+            let tn = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  br i1 {ok}, label %{sn}, label %{nn}\n{sn}:\n  {fp} = getelementptr i8, ptr {slot}, i64 {payload_off}\n  store ptr {p}, ptr {fp}, align 8\n  {fl} = getelementptr i8, ptr {slot}, i64 {}\n  store i64 {n}, ptr {fl}, align 8\n  {ts} = getelementptr i8, ptr {slot}, i64 0\n  store i32 {some_idx}, ptr {ts}, align 4\n  br label %{dn}\n{nn}:\n  {tn} = getelementptr i8, ptr {slot}, i64 0\n  store i32 {none_idx}, ptr {tn}, align 4\n  br label %{dn}\n{dn}:\n",
+                payload_off + 8
+            ));
+            (slot, "ptr".to_string())
         }
         // 2027-01-02 GL-11c/GL-08：`str_get(s, start, end) -> Option<&str>`——helper 返回
         // {ok, ptr, len}；Some 写 tag + slice 视图，None 只写 tag（不分配、不 panic）。

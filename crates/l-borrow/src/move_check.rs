@@ -936,6 +936,7 @@ fn check_rvalue(
             check_operand(start, dropped, f, span, report, types);
             check_operand(end, dropped, f, span, report, types);
         }
+        Rvalue::StrFromUtf8 { bytes, .. } => check_operand(bytes, dropped, f, span, report, types),
         Rvalue::StrReplace { s, from, to, .. } => {
             check_operand(s, dropped, f, span, report, types);
             check_operand(from, dropped, f, span, report, types);

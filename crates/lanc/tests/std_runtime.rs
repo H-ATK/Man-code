@@ -850,6 +850,18 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-PLATFORM-NO-STDIO",
         ),
         (
+            "str_from_utf8_wrong_arity",
+            "let _o = str_from_utf8()",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "str_from_utf8_wrong_type",
+            "let _o = str_from_utf8(1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
             "io_error_kind_bad_variant",
             "let _k: ErrorKind = ErrorKind::Bogus",
             vec!["--check"],
@@ -5593,4 +5605,55 @@ fn main() i64 {{
     let sp = p.to_str().expect("utf8").to_string();
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "BufWriter flush 失败测试应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-11c R12：`str_from_utf8(bytes: &[u8]) -> Option<&str>`——不分配、
+/// 严格 UTF-8 校验；合法返回借用视图（ASCII/emoji/空串），非法返回 None。
+#[test]
+fn str_from_utf8_run_and_freestanding_check() {
+    let home = prepare("home_str_from_utf8");
+    let dir = prepare("str_from_utf8");
+    let src = format!(
+        r#"{HDR}fn main() i64 {{
+    let a: [u8; 2] = [104u8, 105u8]
+    match str_from_utf8(&a) {{
+        Option::Some(s) => {{
+            if !str_eq(s, "hi") {{ return 1i64 }}
+        }}
+        Option::None => {{ return 2i64 }}
+    }}
+    let bad: [u8; 2] = [195u8, 40u8]
+    match str_from_utf8(&bad) {{
+        Option::Some(_s) => {{ return 3i64 }}
+        Option::None => {{}}
+    }}
+    let empty: [u8; 0] = []
+    match str_from_utf8(&empty) {{
+        Option::Some(s) => {{
+            if !str_eq(s, "") {{ return 4i64 }}
+        }}
+        Option::None => {{ return 5i64 }}
+    }}
+    let u: [u8; 4] = [240u8, 159u8, 152u8, 128u8]
+    match str_from_utf8(&u) {{
+        Option::Some(s) => {{
+            if !str_eq(s, "😀") {{ return 6i64 }}
+        }}
+        Option::None => {{ return 7i64 }}
+    }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "str_from_utf8 程序应 exit 0：{out}{err}");
+    let (c2, out2, err2) = run_env(&home, &["--check", "--freestanding", &sp], &[]);
+    assert_eq!(
+        c2,
+        Some(0),
+        "str_from_utf8 应可在 freestanding 检查：{out2}{err2}"
+    );
 }

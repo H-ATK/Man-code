@@ -503,6 +503,7 @@ fn mark_rvalue(value: &Rvalue, read: &mut [u8]) {
             mark_operand(start, read);
             mark_operand(end, read);
         }
+        Rvalue::StrFromUtf8 { bytes, .. } => mark_operand(bytes, read),
         Rvalue::StrReplace { s, from, to, .. } => {
             mark_operand(s, read);
             mark_operand(from, read);
@@ -805,6 +806,7 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::StrGet { s, start, end, .. } => {
             operand_is_pure(s) && operand_is_pure(start) && operand_is_pure(end)
         }
+        Rvalue::StrFromUtf8 { bytes, .. } => operand_is_pure(bytes),
         Rvalue::StrReplace { s, from, to, .. } => {
             operand_is_pure(s) && operand_is_pure(from) && operand_is_pure(to)
         }

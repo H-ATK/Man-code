@@ -11418,6 +11418,7 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
             out.push(start);
             out.push(end);
         }
+        Rvalue::StrFromUtf8 { bytes, .. } => out.push(bytes),
         Rvalue::StrReverse { s, .. } => out.push(s),
         Rvalue::StrReplace { s, from, to, .. } => {
             out.push(s);
@@ -11839,6 +11840,7 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
             collect_operand_refs(start, out, f);
             collect_operand_refs(end, out, f);
         }
+        Rvalue::StrFromUtf8 { bytes, .. } => collect_operand_refs(bytes, out, f),
         Rvalue::StrReverse { s, .. } => collect_operand_refs(s, out, f),
         Rvalue::StrReplace { s, from, to, .. } => {
             collect_operand_refs(s, out, f);

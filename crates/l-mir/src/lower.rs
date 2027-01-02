@@ -11651,6 +11651,10 @@ impl<'a> FnBuilder<'a> {
                             end: lowered.get(2)?.clone(),
                             ty,
                         }),
+                        l_hir::StringBuiltin::StrFromUtf8 => Some(Rvalue::StrFromUtf8 {
+                            bytes: lowered.first()?.clone(),
+                            ty,
+                        }),
                         l_hir::StringBuiltin::Replace => Some(Rvalue::StrReplace {
                             s: lowered.first()?.clone(),
                             from: lowered.get(1)?.clone(),

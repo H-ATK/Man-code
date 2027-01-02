@@ -9863,6 +9863,9 @@ impl Resolver<'_> {
                     "string_try_push_str" => {
                         return Callee::String(crate::hir::StringBuiltin::TryPushStr)
                     }
+                    "str_from_utf8" => {
+                        return Callee::String(crate::hir::StringBuiltin::StrFromUtf8)
+                    }
                     "string_try_with_capacity" => {
                         return Callee::String(crate::hir::StringBuiltin::TryWithCapacity)
                     }
@@ -10661,6 +10664,7 @@ fn builtin_path_alias(path: &[String]) -> Option<Callee> {
         "str" => {
             let kind = match tail {
                 "is_char_boundary" => crate::hir::StringBuiltin::StrIsCharBoundary,
+                "from_utf8" => crate::hir::StringBuiltin::StrFromUtf8,
                 "get" => crate::hir::StringBuiltin::StrGet,
                 "trim" => crate::hir::StringBuiltin::StrTrim,
                 "trim_start" => crate::hir::StringBuiltin::StrTrimStart,

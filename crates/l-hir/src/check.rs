@@ -8401,6 +8401,28 @@ impl Checker<'_> {
                             }
                             // 2027-01-02 GL-11c/GL-08：`str_get(s, start, end) -> Option<&str>`；
                             // 字节范围 + 两端字符边界检查，失败 None（不 panic、不分配）。
+                            StringBuiltin::StrFromUtf8 => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`str_from_utf8` 需要 1 个参数：`str_from_utf8(bytes: &[u8]) -> Option<&str>`",
+                                    ));
+                                    return Some(option_ty_for(self.types, str_ref));
+                                }
+                                let u8_ty = self.types.u8();
+                                let slice_ty = self.types.slice(u8_ty);
+                                let want = self.types.reference(false, slice_ty);
+                                let span0 = args[0].span;
+                                let a = self.infer(&mut args[0], Some(want));
+                                if a.is_some() {
+                                    self.coerce_ref_to_slice(&mut args[0], want);
+                                    if let Some(t) = args[0].ty {
+                                        self.expect(t, want, span0, "str_from_utf8 的字节参数");
+                                    }
+                                }
+                                Some(option_ty_for(self.types, str_ref))
+                            }
                             StringBuiltin::StrGet => {
                                 if args.len() != 3 {
                                     self.diags.push(Diagnostic::error(
