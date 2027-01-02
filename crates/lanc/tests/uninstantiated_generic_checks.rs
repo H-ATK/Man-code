@@ -217,6 +217,57 @@ impl<T> SelfTaker<SelfTakerWrap<T>> for SelfTakerWrap<T> {
         return 0i64
     }
 }
+struct InhW<T> {
+    v: T,
+}
+impl<T> InhW<T> {
+    fn f(&self) i64 {
+        let _ = self
+        return 1i64
+    }
+}
+impl<T> InhW<T> {
+    fn g(&self) i64 {
+        let _ = self
+        return 2i64
+    }
+}
+struct InhV<T> {
+    v: T,
+}
+impl<T> InhV<Vec<T>> {
+    fn f(&self) i64 {
+        let _ = self
+        return 1i64
+    }
+}
+impl InhV<i64> {
+    fn f(&self) i64 {
+        let _ = self
+        return 2i64
+    }
+}
+trait Defaulted<U = i64> {
+    fn d(&self) U
+}
+struct DefaultedWrap<T> {
+    v: T,
+}
+impl<T> Defaulted for DefaultedWrap<T> {
+    fn d(&self) i64 {
+        let _ = self
+        return 1i64
+    }
+}
+enum MaybeOk<T> {
+    Some(T),
+    None,
+}
+fn maybe_expr_ok<T>(x: T) T {
+    let m: MaybeOk<T> = MaybeOk::<T>::None
+    let _ = m
+    return x
+}
 fn known_shapes_ok<T>(p: KnownPt, q: KnownTup, c: KnownColor, x: T) T {
     let KnownPt { x: a, y: b } = p
     let _ = a
@@ -894,6 +945,91 @@ impl<T> Conv<T> for Wrap<T> {
     }
 }"#,
             "E-TYPE-MISMATCH",
+        ),
+        (
+            "generic_inherent_dup_overlap.man",
+            r#"struct W<T> {
+    v: T,
+}
+impl<T> W<T> {
+    fn f(&self) i64 {
+        let _ = self
+        return 1i64
+    }
+}
+impl<U> W<U> {
+    fn f(&self) i64 {
+        let _ = self
+        return 2i64
+    }
+}"#,
+            "E-RESOLVE-DUPLICATE",
+        ),
+        (
+            "generic_inherent_vs_specific.man",
+            r#"struct W<T> {
+    v: T,
+}
+impl<T> W<T> {
+    fn f(&self) i64 {
+        let _ = self
+        return 1i64
+    }
+}
+impl W<i64> {
+    fn f(&self) i64 {
+        let _ = self
+        return 2i64
+    }
+}"#,
+            "E-RESOLVE-DUPLICATE",
+        ),
+        (
+            "trait_args_missing.man",
+            r#"trait Conv<U> {
+    fn conv(&self, x: U) U
+}
+struct W<T> {
+    v: T,
+}
+impl<T> Conv for W<T> {
+    fn conv(&self, x: i64) i64 {
+        let _ = self
+        let _ = x
+        return x
+    }
+}"#,
+            "E-UNSUPPORTED",
+        ),
+        (
+            "trait_args_too_many.man",
+            r#"trait Conv<U> {
+    fn conv(&self, x: U) U
+}
+struct W<T> {
+    v: T,
+}
+impl<T> Conv<i64, u8> for W<T> {
+    fn conv(&self, x: i64) i64 {
+        let _ = self
+        let _ = x
+        return x
+    }
+}"#,
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "generic_variant_expr_unknown.man",
+            r#"enum Maybe<T> {
+    Some(T),
+    None,
+}
+fn f<T>(x: T) T {
+    let m: Maybe<i64> = Maybe::<i64>::Bogus
+    let _ = m
+    return x
+}"#,
+            "E-VARIANT-UNKNOWN",
         ),
     ];
     for (name, decl, code) in cases {

@@ -12110,6 +12110,40 @@ impl<'a> Mono<'a> {
                                     "先声明 trait，或检查 trait 名拼写",
                                 ));
                             } else if let Some(decl) = self.all_traits.get(tr) {
+                                // 2027-01-02 GL-04b：trait 实参个数轻量检查（缺省无默认值/超出声明）。
+                                let want_args = decl.type_params.len();
+                                let got_args = imp.trait_args.len();
+                                if got_args > want_args {
+                                    let n_ty =
+                                        decl.type_params.iter().filter(|p| !p.is_const).count();
+                                    let n_const =
+                                        decl.type_params.iter().filter(|p| p.is_const).count();
+                                    diags.push((
+                                        imp.span,
+                                        codes::TYPE_MISMATCH,
+                                        format!(
+                                            "泛型 `{tr}` 需要 {want_args} 个泛型实参（{n_ty} 类型 + {n_const} const），这里给了 {got_args}"
+                                        ),
+                                        "按声明顺序写实参：类型写类型（如 `i64`），const 参数写编译期常量（如 `4`/`N`）",
+                                    ));
+                                } else if got_args < want_args
+                                    && decl.type_params[got_args..].iter().any(|p| {
+                                        if p.is_const {
+                                            p.default.is_none()
+                                        } else {
+                                            p.default_ty.is_none()
+                                        }
+                                    })
+                                {
+                                    diags.push((
+                                        imp.span,
+                                        codes::UNSUPPORTED,
+                                        format!(
+                                            "泛型 trait `{tr}` 省略实参但无可用默认值（缺省或常量求值失败）"
+                                        ),
+                                        "写成 `impl Trait<i64> for Type`，或为 trait 形参补有效默认值",
+                                    ));
+                                }
                                 for m in &imp.methods {
                                     if !decl.methods.iter().any(|tm| tm.name == m.name) {
                                         diags.push((
@@ -12618,6 +12652,72 @@ impl<'a> Mono<'a> {
                     "同 trait 的两个 impl，其 Self 模式（含泛型/const 实参）不得能覆盖同一个具体类型；让两个 impl 的类型互不相交，或合并为一个 impl",
                 );
             }
+        }
+    }
+
+    /// 2027-01-02 GL-04b：泛型固有 impl 跨块同名方法/关联函数的声明期重叠检查。
+    /// 与 coherence 同路：用 Self 类型模式统一（含泛型/const 实参）判断可能覆盖同一具体类型；
+    /// 非泛型 impl 之间的重复仍由既有 resolve（实例化后）报告，避免重复诊断。
+    fn check_inherent_impl_overlap(&mut self, items: &[Item]) {
+        struct Pat {
+            self_ty: Type,
+            params: Vec<ast::TypeParam>,
+            methods: Vec<(String, Span)>,
+            generic: bool,
+        }
+        let mut pats: Vec<Pat> = Vec::new();
+        for item in items {
+            if let Item::Impl(imp) = item {
+                if imp.trait_name.is_some() {
+                    continue;
+                }
+                let generic = !imp.type_params.is_empty();
+                // 泛型 impl 的类型形参必须出现在 Self 类型上（否则由 rewrite 报 E-UNSUPPORTED）。
+                if generic && !matches!(imp.self_ty, Type::Generic { .. }) {
+                    continue;
+                }
+                pats.push(Pat {
+                    self_ty: imp.self_ty.clone(),
+                    params: imp.type_params.clone(),
+                    methods: imp
+                        .methods
+                        .iter()
+                        .map(|m| (m.name.clone(), m.span))
+                        .collect(),
+                    generic,
+                });
+            }
+        }
+        let mut reports: Vec<(Span, String, String)> = Vec::new();
+        for j in 0..pats.len() {
+            for i in 0..j {
+                if !pats[i].generic && !pats[j].generic {
+                    continue;
+                }
+                let ta = self.co_term(&pats[i].self_ty, 0, &pats[i].params);
+                let tb = self.co_term(&pats[j].self_ty, 1, &pats[j].params);
+                let mut subst: HashMap<(u8, String), CoTerm> = HashMap::new();
+                if !self.co_unify(&ta, &tb, &pats[i].params, &pats[j].params, &mut subst) {
+                    continue;
+                }
+                for (name, mspan) in &pats[j].methods {
+                    if pats[i].methods.iter().any(|(n, _)| n == name) {
+                        reports.push((
+                            *mspan,
+                            format!(
+                                "固有 impl 里 `{name}` 重复定义（泛型 impl 重叠：`{}` 与 `{}` 可能覆盖同一具体类型）",
+                                self.show_type(&pats[i].self_ty),
+                                self.show_type(&pats[j].self_ty)
+                            ),
+                            "同一 Self 类型的两个固有 impl 不能定义同名方法/关联函数；让 Self 类型互不相交，或合并 impl"
+                                .to_string(),
+                        ));
+                    }
+                }
+            }
+        }
+        for (span, msg, help) in reports {
+            self.err(codes::DUPLICATE_ITEM, span, msg, &help);
         }
     }
 
@@ -13716,10 +13816,25 @@ fn collect_unknown_expr_types(
             }
         }
         Expr::GenericPath {
+            name,
             type_args,
+            rest,
             method_type_args,
-            ..
+            span: gspan,
         } => {
+            // 2027-01-02 GL-04b：显式泛型路径的变体部分（`Maybe::<i64>::Bogus`）也做变体存在性检查。
+            if let Some(v) = rest.first() {
+                if let Some(vs) = enum_variants.get(name) {
+                    if !vs.iter().any(|x| x == v) {
+                        diags.push((
+                            *gspan,
+                            codes::VARIANT_UNKNOWN,
+                            format!("枚举 `{name}` 没有变体 `{v}`"),
+                            "检查枚举变体名拼写，或查看枚举声明",
+                        ));
+                    }
+                }
+            }
             for t in type_args.iter().chain(method_type_args.iter()) {
                 push_unknown_type_diag(
                     t,
@@ -15205,6 +15320,7 @@ pub fn monomorphize(program: &ast::Program, pointer_bits: u16) -> MonoResult {
     m.check_decl_bounds(&program.items);
     m.check_decl_type_default_order(&program.items);
     m.check_impl_coherence(&program.items);
+    m.check_inherent_impl_overlap(&program.items);
     let mut items: Vec<Item> = Vec::new();
     let empty: HashMap<String, Type> = HashMap::new();
     for item in &program.items {
