@@ -2098,6 +2098,12 @@ impl Resolver<'_> {
                 .last()
                 .map(|s| matches!(s.as_str(), "Cell" | "RefCell"))
                 .unwrap_or(false);
+        let mem_import = u.path.first().map(|s| s == "std").unwrap_or(false)
+            && u.path.get(1).map(|s| s == "mem").unwrap_or(false)
+            && u.path
+                .last()
+                .map(|s| matches!(s.as_str(), "ManuallyDrop" | "forget"))
+                .unwrap_or(false);
         let pool_import = u.path.first().map(|s| s == "std").unwrap_or(false)
             && u.path.get(1).map(|s| s == "alloc").unwrap_or(false)
             && u.path.last().map(|s| is_pool_member(s)).unwrap_or(false)
@@ -2116,6 +2122,7 @@ impl Resolver<'_> {
             && !pool_import
             && !ffi_import
             && !cell_import
+            && !mem_import
         {
             self.diags.push(
                 Diagnostic::error(
@@ -2169,6 +2176,7 @@ impl Resolver<'_> {
                 || (module == "io" && member == "Write")
                 || (module == "io" && member == "BufWriter")
                 || (module == "cell" && matches!(member.as_str(), "Cell" | "RefCell"))
+                || (module == "mem" && matches!(member.as_str(), "ManuallyDrop" | "forget"))
             {
                 return;
             }

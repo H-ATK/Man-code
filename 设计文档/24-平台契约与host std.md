@@ -214,6 +214,8 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 
 > **2027-01-03 GL-11c R13 `RefCell` 安全修正（Round 10/40）**：Round 9 的 `Ref`/`RefMut` guard 保存指向 `RefCell` 的裸指针，无生命周期下移动/析构会悬垂；Round 10 移除 guard，`RefCell::borrow<U>(f: fn(&T, &RefCell<T>) -> U) Option<U>` / `borrow_mut<U>(f: fn(&mut T, &RefCell<T>) -> U) Option<U>` 以作用域回调做借用检查（冲突 None；不逃逸 guard/引用），`Cell` API 与静态契约不变。证据：`std_cell_and_refcell_interior_mutability` 1/1（嵌套共享/共享拒独占/独占拒共享/计数归零/值更新/static 负例/freestanding 通过）、`l-types` send_sync 12/12、负例套件 1/1、cargo check/fmt/doc_budget failures=0。**边界**：借用不能带出回调；Cell 仅 T: Copy；RACE/HB/SMP 等其他 R13 项未做；GAP-17 不关闭。
 
+> **2027-01-03 GL-11c R13 `ManuallyDrop<T>`/`mem::forget` v1（Round 11/40）**：导入 `std::mem::{ManuallyDrop, forget}` 注入泛型 `ManuallyDrop<T>` 与 `unsafe fn forget<T>`；`ManuallyDrop$...` 类型层 `needs_drop=false` 抑制内部析构，`into_inner` 恢复所有权后正常析构，`forget` 在 unsafe 下显式泄漏；Send/Sync/Copy 跟随 T。证据：`std_mem_manually_drop_and_forget` 1/1（Drop 计数基线/包装/into_inner/forget 行为、freestanding `--check`、安全上下文 forget 报 E-UNSAFE-REQUIRED）；`l-types` send_sync 13/13、负例套件 1/1、cargo check/fmt/doc_budget failures=0。**边界**：取回仅 `ManuallyDrop::into_inner(m)`；forget 需 unsafe；RACE/HB/SMP 等其他 R13 项未做；GAP-17 不关闭。
+
 ### 4.4 freestanding 契约
 
 - **R-24.4-a（必须）启动/入口。** 无 CRT、无 `__libc_start_main`；入口是链接脚本 `ENTRY(_start)` + `#[entry]`；`_start` 桩：建栈 → 清 `.bss` → 跳真入口（12 章 §12.3.5-a）。启动状态契约（**本章定契约、12 章落实现、23 章引用**）：① 进入 `_start` 时 DF 未定义 → 桩**必须先 `cld`**（GAP-18 第 131 轮实现）；② 栈来自链接脚本（当前 64 KiB），无 guard 页；③ freestanding 必须 `-mno-sse/-mno-sse2/-mno-mmx`（12 章 R-12.3.9-c），x86_64 必须 `-mno-red-zone`（GAP-18 第 131 轮实现）；④ 浮点/SSE 初始状态不保证，使用前必须 BSP 初始化（x86 `_start` 已开 CR4.OSFXSR/OSXMMEXCPT）；⑤ ISR 保存集含 x87/XMM（x86_64；GAP-18 第 141 轮往返测试）。

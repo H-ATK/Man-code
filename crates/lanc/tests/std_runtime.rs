@@ -6425,3 +6425,91 @@ fn main() i64 {{
         "static Cell 应报 E-STATIC-NOT-SYNC：{out3}{err3}"
     );
 }
+
+/// 2027-01-03 GL-11c R13：`std::mem::{ManuallyDrop, forget}` 显式泄漏——ManuallyDrop
+/// 包装不运行内部值的 Drop；`into_inner` 恢复所有权后正常析构；unsafe `forget` 永久泄漏。
+#[test]
+fn std_mem_manually_drop_and_forget() {
+    let home = prepare("home_manually_drop");
+    let dir = prepare("manually_drop");
+    let src = format!(
+        r#"{HDR}use std::mem::ManuallyDrop
+use std::mem::forget
+static mut DROPS: AtomicU64 = 0
+struct T {{
+    v: i64,
+}}
+impl Drop for T {{
+    fn drop(&mut self) {{
+        unsafe {{ let _ = atomic_fetch_add_u64(DROPS, 1u64, 4u32) }}
+    }}
+}}
+fn baseline() {{
+    let t: T = T(1i64)
+    let _ = t.v
+}}
+fn leak_wrapper() {{
+    let m: ManuallyDrop<T> = ManuallyDrop::new(T(2i64))
+    let _ = m
+}}
+fn recover() {{
+    let m: ManuallyDrop<T> = ManuallyDrop::new(T(3i64))
+    let t: T = ManuallyDrop::into_inner(m)
+    let _ = t.v
+}}
+fn leak_forget() {{
+    unsafe {{ forget(T(4i64)) }}
+}}
+fn main() i64 {{
+    let mut a: u64 = 0u64
+    unsafe {{ a = atomic_load_u64(DROPS, 4u32) }}
+    if a != 0u64 {{ return 1i64 }}
+    baseline()
+    let mut b: u64 = 0u64
+    unsafe {{ b = atomic_load_u64(DROPS, 4u32) }}
+    if b != 1u64 {{ return 2i64 }}
+    leak_wrapper()
+    let mut c: u64 = 0u64
+    unsafe {{ c = atomic_load_u64(DROPS, 4u32) }}
+    if c != 1u64 {{ return 3i64 }}
+    recover()
+    let mut d: u64 = 0u64
+    unsafe {{ d = atomic_load_u64(DROPS, 4u32) }}
+    if d != 2u64 {{ return 4i64 }}
+    leak_forget()
+    let mut e: u64 = 0u64
+    unsafe {{ e = atomic_load_u64(DROPS, 4u32) }}
+    if e != 2u64 {{ return 5i64 }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "ManuallyDrop 程序应 exit 0：{out}{err}");
+    let (c2, out2, err2) = run_env(&home, &["--check", "--freestanding", &sp], &[]);
+    assert_eq!(
+        c2,
+        Some(0),
+        "ManuallyDrop/forget 应可在 freestanding 检查：{out2}{err2}"
+    );
+    let bad = format!(
+        r#"{HDR}use std::mem::forget
+fn main() i64 {{
+    forget(1i64)
+    return 0i64
+}}
+"#
+    );
+    let p_bad = dir.join("bad_forget.man");
+    std::fs::write(&p_bad, bad).expect("写源码");
+    let sp_bad = p_bad.to_str().expect("utf8").to_string();
+    let (c3, out3, err3) = run_env(&home, &["--check", &sp_bad], &[]);
+    assert_eq!(c3, Some(1), "安全上下文调用 forget 应被拒：{out3}{err3}");
+    assert!(
+        err3.contains("E-UNSAFE-REQUIRED"),
+        "forget 在安全上下文应报 E-UNSAFE-REQUIRED：{out3}{err3}"
+    );
+}

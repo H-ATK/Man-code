@@ -1463,6 +1463,17 @@ impl Allocator for Region {
                     && matches!(u.path[2].as_str(), "Cell" | "RefCell")
         )
     });
+    // 2027-01-03 GL-11c R13：`std::mem::{ManuallyDrop, forget}` 显式泄漏——导入时注入泛型定义。
+    let uses_manually_drop = program.items.iter().any(|it| {
+        matches!(
+            it,
+            l_frontend::ast::Item::Use(u)
+                if u.path.len() == 3
+                    && u.path[0] == "std"
+                    && u.path[1] == "mem"
+                    && (u.path[2] == "ManuallyDrop" || u.path[2] == "forget")
+        )
+    });
     if uses_io_write_trait {
         let write_src = r#"use std::io::Error
 use std::fs::File
@@ -1777,6 +1788,33 @@ impl<T> RefCell<T> {
             return ExitCode::FAILURE;
         }
         program.items.extend(cell_ast.program.items);
+    }
+
+    if uses_manually_drop {
+        let md_src = r#"struct ManuallyDrop<T> {
+    value: T,
+}
+impl<T> ManuallyDrop<T> {
+    fn new(value: T) ManuallyDrop<T> {
+        return ManuallyDrop(value)
+    }
+    fn into_inner(m: ManuallyDrop<T>) T {
+        return m.value
+    }
+}
+unsafe fn forget<T>(value: T) {
+    let _m: ManuallyDrop<T> = ManuallyDrop::new(value)
+}
+"#;
+        let fid = sources.add(
+            std::path::Path::new("<mem_manually_drop>"),
+            md_src.to_string(),
+        );
+        let md_ast = parse_with_file(md_src, fid);
+        if report_map(&sources, diag_json, &md_ast.diags) {
+            return ExitCode::FAILURE;
+        }
+        program.items.extend(md_ast.program.items);
     }
 
     // 2027-01-03 GL-11c R12：trait 默认方法——在 mono 前把非泛型 trait 的默认方法

@@ -293,3 +293,24 @@ fn cell_refcell_are_send_iff_inner_send_and_never_sync() {
     let raw_cell = t.define_struct("Cell$raw", vec![("value".to_string(), raw)]);
     assert_eq!(send_sync(&t, raw_cell), (false, false), "Cell<raw> 非 Send");
 }
+
+/// 2027-01-03 GL-11c R13：`ManuallyDrop<T>` 按定义不运行内部值的析构（mono 名
+/// `ManuallyDrop$...`）；Copy 仍跟随内部 T。
+#[test]
+fn manually_drop_suppresses_inner_drop() {
+    let mut t = table();
+    let string = t.string_ty();
+    let md_string = t.define_struct("ManuallyDrop$String", vec![("value".to_string(), string)]);
+    assert!(
+        !t.data(md_string).needs_drop(&t),
+        "ManuallyDrop<String> 不应析构内部 String"
+    );
+    assert!(
+        !t.data(md_string).is_copy(&t),
+        "ManuallyDrop<String> 仍非 Copy"
+    );
+    let i64_ty = t.i64();
+    let md_i64 = t.define_struct("ManuallyDrop$i64", vec![("value".to_string(), i64_ty)]);
+    assert!(!t.data(md_i64).needs_drop(&t), "ManuallyDrop<i64> 无析构");
+    assert!(t.data(md_i64).is_copy(&t), "ManuallyDrop<i64> 仍 Copy");
+}

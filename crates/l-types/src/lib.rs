@@ -30,6 +30,12 @@ fn is_interior_mut_cell(name: &str) -> bool {
     name == "Cell" || name == "RefCell" || name.starts_with("Cell$") || name.starts_with("RefCell$")
 }
 
+/// 2027-01-03 GL-11c R13：`ManuallyDrop<T>` 显式泄漏包装（mono 后带 `$` 类型实参后缀）。
+/// 它按定义**不运行**内部值的析构，由调用者经 `into_inner` 恢复所有权或永久泄漏。
+fn is_manually_drop(name: &str) -> bool {
+    name == "ManuallyDrop" || name.starts_with("ManuallyDrop$")
+}
+
 // ----------------------------------------------------------------------
 // 目标信息
 // ----------------------------------------------------------------------
@@ -531,6 +537,9 @@ impl TyData {
             TyData::Struct(id) => table
                 .struct_def(*id)
                 .map(|def| {
+                    if is_manually_drop(&def.name) {
+                        return false;
+                    }
                     // 23 章 SYN-2：`CriticalSection` 令牌析构必须恢复先前的 IF（见 codegen drop glue）
                     def.name == CRITICAL_SECTION_TYPE
                         || def.name == "std::alloc::Region"
