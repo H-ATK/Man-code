@@ -12156,6 +12156,8 @@ impl<'a> Mono<'a> {
             "AtomicPtr",
             "Rc",
             "Arc",
+            "RcWeak",
+            "ArcWeak",
         ] {
             known_generic.insert(n.to_string());
         }

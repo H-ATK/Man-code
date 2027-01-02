@@ -436,3 +436,63 @@ fn arc_send_sync_follows_inner() {
         "Arc<Cell<i64>> 非 Send/非 Sync（要求 T: Send+Sync）"
     );
 }
+
+/// 2027-01-03 GL-11c R13：`ArcWeak<T>` 的 Send/Sync ⇔ T: Send + Sync（同 Arc）；
+/// `RcWeak<T>` 走裸指针聚合默认 → 非 Send/非 Sync。
+#[test]
+fn arc_weak_send_sync_follows_inner() {
+    let mut t = table();
+    let i64_ty = t.i64();
+    let usize_ty = t.usize();
+    let raw = t.ptr(true, i64_ty);
+
+    let mu_i = t.define_struct("MaybeUninit$i64", vec![("value".to_string(), i64_ty)]);
+    let box_i = t.define_struct(
+        "ArcBox$i64",
+        vec![
+            ("strong".to_string(), usize_ty),
+            ("value".to_string(), mu_i),
+        ],
+    );
+    let ptr_i = t.ptr(true, box_i);
+    let arc_i = t.define_struct("Arc$i64", vec![("ptr".to_string(), ptr_i)]);
+    let aw_i = t.define_struct("ArcWeak$i64", vec![("ptr".to_string(), ptr_i)]);
+    assert_eq!(
+        send_sync(&t, aw_i),
+        (true, true),
+        "ArcWeak<i64> 应 Send+Sync"
+    );
+    assert_eq!(send_sync(&t, arc_i), (true, true), "Arc<i64> 仍 Send+Sync");
+
+    let mu_r = t.define_struct("MaybeUninit$raw", vec![("value".to_string(), raw)]);
+    let box_r = t.define_struct(
+        "ArcBox$raw",
+        vec![
+            ("strong".to_string(), usize_ty),
+            ("value".to_string(), mu_r),
+        ],
+    );
+    let ptr_r = t.ptr(true, box_r);
+    let aw_r = t.define_struct("ArcWeak$raw", vec![("ptr".to_string(), ptr_r)]);
+    assert_eq!(
+        send_sync(&t, aw_r),
+        (false, false),
+        "ArcWeak<raw> 非 Send/非 Sync"
+    );
+
+    let mu_rc = t.define_struct("MaybeUninit$i64r", vec![("value".to_string(), i64_ty)]);
+    let rc_box = t.define_struct(
+        "RcBox$i64",
+        vec![
+            ("strong".to_string(), usize_ty),
+            ("value".to_string(), mu_rc),
+        ],
+    );
+    let rc_ptr = t.ptr(true, rc_box);
+    let rw_i = t.define_struct("RcWeak$i64", vec![("ptr".to_string(), rc_ptr)]);
+    assert_eq!(
+        send_sync(&t, rw_i),
+        (false, false),
+        "RcWeak<i64> 非 Send/非 Sync"
+    );
+}

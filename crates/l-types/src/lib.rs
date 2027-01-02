@@ -42,12 +42,16 @@ fn is_maybe_uninit(name: &str) -> bool {
     name == "MaybeUninit" || name.starts_with("MaybeUninit$")
 }
 
-/// 2027-01-03 GL-11c R13：`Arc<T>` 的 Send/Sync 特判——从注入结构
+/// 2027-01-03 GL-11c R13：`Arc<T>`/`ArcWeak<T>` 的 Send/Sync 特判——从注入结构
 /// `Arc<T> { ptr: *mut ArcBox<T> }` → `ArcBox<T> { strong: usize, value: MaybeUninit<T> }`
 /// → `MaybeUninit<T> { value: T }` 取出内部 `T`。`Rc<T>` 不特判（裸指针聚合 → !Send/!Sync）。
 fn arc_inner(types: &TypeTable, id: StructId) -> Option<TyId> {
     let def = types.struct_def(id)?;
-    if def.name != "Arc" && !def.name.starts_with("Arc$") {
+    let is_arc = def.name == "Arc"
+        || def.name.starts_with("Arc$")
+        || def.name == "ArcWeak"
+        || def.name.starts_with("ArcWeak$");
+    if !is_arc {
         return None;
     }
     let ptr_ty = def.fields.iter().find(|f| f.name == "ptr")?.ty;

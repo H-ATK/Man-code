@@ -7003,6 +7003,112 @@ fn main() i64 {{
     );
 }
 
+/// 2027-01-03 GL-11c R13：`RcWeak<T>`/`ArcWeak<T>` 弱引用 v1——`downgrade`/`upgrade`
+/// （强计数 CAS 0→+1）、`strong_count`/`weak_count`；最后一个强引用析构 T、最后一个弱引用
+/// 释放堆块（隐式弱计数模型）。
+#[test]
+fn std_weak_upgrade_and_counts_v1() {
+    let home = prepare("home_weak_v1");
+    let dir = prepare("weak_v1");
+    let src = format!(
+        r#"{HDR}use std::rc::Rc
+use std::rc::RcWeak
+use std::sync::Arc
+use std::sync::ArcWeak
+static mut DROPS: AtomicU64 = 0
+struct T {{
+    v: i64,
+}}
+impl Drop for T {{
+    fn drop(&mut self) {{
+        unsafe {{ let _ = atomic_fetch_add_u64(DROPS, 1u64, 4u32) }}
+    }}
+}}
+fn rc_scope() i64 {{
+    let a: Rc<T> = Rc::new(T(5i64))
+    if a.weak_count() != 0usize {{ return 1i64 }}
+    let w: RcWeak<T> = a.downgrade()
+    if a.weak_count() != 1usize {{ return 2i64 }}
+    let b: Rc<T> = a.clone()
+    if a.strong_count() != 2usize {{ return 3i64 }}
+    let up: Option<Rc<T>> = w.upgrade()
+    match up {{
+        Option::Some(c) => {{
+            if c.strong_count() != 3usize {{ return 4i64 }}
+            drop(c)
+        }}
+        Option::None => {{ return 5i64 }}
+    }}
+    drop(b)
+    if a.strong_count() != 1usize {{ return 6i64 }}
+    drop(a)
+    let mut d: u64 = 0u64
+    unsafe {{ d = atomic_load_u64(DROPS, 4u32) }}
+    if d != 1u64 {{ return 7i64 }}
+    if w.strong_count() != 0usize {{ return 8i64 }}
+    if w.weak_count() != 1usize {{ return 9i64 }}
+    let up2: Option<Rc<T>> = w.upgrade()
+    match up2 {{
+        Option::Some(_x) => {{ return 10i64 }}
+        Option::None => {{}}
+    }}
+    return 0i64
+}}
+fn arc_scope() i64 {{
+    let a: Arc<T> = Arc::new(T(7i64))
+    if a.weak_count() != 0usize {{ return 1i64 }}
+    let w: ArcWeak<T> = a.downgrade()
+    if a.weak_count() != 1usize {{ return 2i64 }}
+    let w2: ArcWeak<T> = a.downgrade()
+    if a.weak_count() != 2usize {{ return 3i64 }}
+    let b: Arc<T> = a.clone()
+    if a.strong_count() != 2usize {{ return 4i64 }}
+    let up: Option<Arc<T>> = w.upgrade()
+    match up {{
+        Option::Some(c) => {{
+            if c.strong_count() != 3usize {{ return 5i64 }}
+            drop(c)
+        }}
+        Option::None => {{ return 6i64 }}
+    }}
+    drop(b)
+    drop(w2)
+    if a.weak_count() != 1usize {{ return 7i64 }}
+    drop(a)
+    let mut d: u64 = 0u64
+    unsafe {{ d = atomic_load_u64(DROPS, 4u32) }}
+    if d != 2u64 {{ return 8i64 }}
+    if w.strong_count() != 0usize {{ return 9i64 }}
+    if w.weak_count() != 1usize {{ return 10i64 }}
+    let up2: Option<Arc<T>> = w.upgrade()
+    match up2 {{
+        Option::Some(_x) => {{ return 11i64 }}
+        Option::None => {{}}
+    }}
+    return 0i64
+}}
+fn main() i64 {{
+    let r: i64 = rc_scope()
+    if r != 0i64 {{ return 20i64 + r }}
+    let mut d1: u64 = 0u64
+    unsafe {{ d1 = atomic_load_u64(DROPS, 4u32) }}
+    if d1 != 1u64 {{ return 30i64 }}
+    let r2: i64 = arc_scope()
+    if r2 != 0i64 {{ return 40i64 + r2 }}
+    let mut d2: u64 = 0u64
+    unsafe {{ d2 = atomic_load_u64(DROPS, 4u32) }}
+    if d2 != 2u64 {{ return 50i64 }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "Weak 程序应 exit 0：{out}{err}");
+}
+
 /// 2027-01-03 GL-11c R13：类型化固定池 `Pool<T,N>`/`Slot<T>` 手工归还 v1（Slot 仅保存
 /// value+index，不保存 Pool 指针，因此移动 Pool 安全；RAII 自动归还需生命周期，仍待续）。
 #[test]

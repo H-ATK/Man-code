@@ -1494,7 +1494,7 @@ impl Allocator for Region {
                 if u.path.len() == 3
                     && u.path[0] == "std"
                     && u.path[1] == "rc"
-                    && u.path[2] == "Rc"
+                    && (u.path[2] == "Rc" || u.path[2] == "RcWeak")
         )
     });
     // 2027-01-03 GL-11c R13：`std::sync::Arc` 跨线程引用计数（原子计数）——导入时注入定义
@@ -1506,7 +1506,7 @@ impl Allocator for Region {
                 if u.path.len() == 3
                     && u.path[0] == "std"
                     && u.path[1] == "sync"
-                    && u.path[2] == "Arc"
+                    && (u.path[2] == "Arc" || u.path[2] == "ArcWeak")
         )
     });
     // 2027-01-03 GL-11c R13：`std::sync::Ordering`（原子内存序枚举）——导入时注入枚举。
@@ -1930,9 +1930,13 @@ impl<T> MaybeUninit<T> {
         // 检查缺陷），因此 new 用 mem_replace 内联写槽位，不调用 MaybeUninit::write(value 参数)。
         let rc_src = r#"struct RcBox<T> {
     strong: usize,
+    weak: usize,
     value: MaybeUninit<T>,
 }
 struct Rc<T> {
+    ptr: *mut RcBox<T>,
+}
+struct RcWeak<T> {
     ptr: *mut RcBox<T>,
 }
 impl<T> Rc<T> {
@@ -1943,7 +1947,7 @@ impl<T> Rc<T> {
         }
         let p: *mut RcBox<T> = raw as *mut RcBox<T>
         unsafe {
-            *p = RcBox(1usize, MaybeUninit::uninit())
+            *p = RcBox(1usize, 1usize, MaybeUninit::uninit())
             let old: T = mem_replace(&mut (*p).value.value, value)
             let _leak: MaybeUninit<T> = MaybeUninit::new(old)
         }
@@ -1962,10 +1966,59 @@ impl<T> Rc<T> {
             return atomic_load_usize((&mut (*rp).strong) as *mut usize as *mut AtomicUsize, 0u32)
         }
     }
+    fn weak_count(&self) usize {
+        let rp: *mut RcBox<T> = self.ptr
+        unsafe {
+            let s: usize = atomic_load_usize((&mut (*rp).strong) as *mut usize as *mut AtomicUsize, 0u32)
+            let w: usize = atomic_load_usize((&mut (*rp).weak) as *mut usize as *mut AtomicUsize, 0u32)
+            if s == 0usize { return w }
+            if w == 0usize { return 0usize }
+            return w - 1usize
+        }
+    }
+    fn downgrade(&self) RcWeak<T> {
+        let rp: *mut RcBox<T> = self.ptr
+        unsafe {
+            let _ = atomic_fetch_add_usize((&mut (*rp).weak) as *mut usize as *mut AtomicUsize, 1usize, 4u32)
+        }
+        return RcWeak(rp)
+    }
     fn with<U>(&self, f: fn(&T) -> U) U {
         let rp: *mut RcBox<T> = self.ptr
         unsafe {
             return f(&(*rp).value.value)
+        }
+    }
+}
+impl<T> RcWeak<T> {
+    fn upgrade(&self) Option<Rc<T>> {
+        let rp: *mut RcBox<T> = self.ptr
+        unsafe {
+            let mut cur: usize = atomic_load_usize((&mut (*rp).strong) as *mut usize as *mut AtomicUsize, 0u32)
+            while cur > 0usize {
+                let old: usize = atomic_cmpxchg_usize((&mut (*rp).strong) as *mut usize as *mut AtomicUsize, cur, cur + 1usize, 4u32)
+                if old == cur {
+                    return Option::Some(Rc(rp))
+                }
+                cur = old
+            }
+            return Option::None
+        }
+    }
+    fn strong_count(&self) usize {
+        let rp: *mut RcBox<T> = self.ptr
+        unsafe {
+            return atomic_load_usize((&mut (*rp).strong) as *mut usize as *mut AtomicUsize, 0u32)
+        }
+    }
+    fn weak_count(&self) usize {
+        let rp: *mut RcBox<T> = self.ptr
+        unsafe {
+            let s: usize = atomic_load_usize((&mut (*rp).strong) as *mut usize as *mut AtomicUsize, 0u32)
+            let w: usize = atomic_load_usize((&mut (*rp).weak) as *mut usize as *mut AtomicUsize, 0u32)
+            if s == 0usize { return w }
+            if w == 0usize { return 0usize }
+            return w - 1usize
         }
     }
 }
@@ -1976,6 +2029,20 @@ impl<T> Drop for Rc<T> {
             let old: usize = atomic_fetch_add_usize((&mut (*p).strong) as *mut usize as *mut AtomicUsize, 18446744073709551615usize, 4u32)
             if old == 1usize {
                 (*p).value.assume_init_drop()
+                let oldw: usize = atomic_fetch_add_usize((&mut (*p).weak) as *mut usize as *mut AtomicUsize, 18446744073709551615usize, 4u32)
+                if oldw == 1usize {
+                    free(p as *mut u8)
+                }
+            }
+        }
+    }
+}
+impl<T> Drop for RcWeak<T> {
+    fn drop(&mut self) {
+        unsafe {
+            let p: *mut RcBox<T> = self.ptr
+            let oldw: usize = atomic_fetch_add_usize((&mut (*p).weak) as *mut usize as *mut AtomicUsize, 18446744073709551615usize, 4u32)
+            if oldw == 1usize {
                 free(p as *mut u8)
             }
         }
@@ -1997,9 +2064,13 @@ impl<T> Drop for Rc<T> {
         // 同样因 mono 对 owned 泛型参数传给方法参数的 E-DOUBLE-DROP 误报，new 用 mem_replace 内联写槽位。
         let arc_src = r#"struct ArcBox<T> {
     strong: usize,
+    weak: usize,
     value: MaybeUninit<T>,
 }
 struct Arc<T> {
+    ptr: *mut ArcBox<T>,
+}
+struct ArcWeak<T> {
     ptr: *mut ArcBox<T>,
 }
 impl<T> Arc<T> {
@@ -2010,7 +2081,7 @@ impl<T> Arc<T> {
         }
         let p: *mut ArcBox<T> = raw as *mut ArcBox<T>
         unsafe {
-            *p = ArcBox(1usize, MaybeUninit::uninit())
+            *p = ArcBox(1usize, 1usize, MaybeUninit::uninit())
             let old: T = mem_replace(&mut (*p).value.value, value)
             let _leak: MaybeUninit<T> = MaybeUninit::new(old)
         }
@@ -2029,10 +2100,59 @@ impl<T> Arc<T> {
             return atomic_load_usize((&mut (*rp).strong) as *mut usize as *mut AtomicUsize, 0u32)
         }
     }
+    fn weak_count(&self) usize {
+        let rp: *mut ArcBox<T> = self.ptr
+        unsafe {
+            let s: usize = atomic_load_usize((&mut (*rp).strong) as *mut usize as *mut AtomicUsize, 0u32)
+            let w: usize = atomic_load_usize((&mut (*rp).weak) as *mut usize as *mut AtomicUsize, 0u32)
+            if s == 0usize { return w }
+            if w == 0usize { return 0usize }
+            return w - 1usize
+        }
+    }
+    fn downgrade(&self) ArcWeak<T> {
+        let rp: *mut ArcBox<T> = self.ptr
+        unsafe {
+            let _ = atomic_fetch_add_usize((&mut (*rp).weak) as *mut usize as *mut AtomicUsize, 1usize, 4u32)
+        }
+        return ArcWeak(rp)
+    }
     fn with<U>(&self, f: fn(&T) -> U) U {
         let rp: *mut ArcBox<T> = self.ptr
         unsafe {
             return f(&(*rp).value.value)
+        }
+    }
+}
+impl<T> ArcWeak<T> {
+    fn upgrade(&self) Option<Arc<T>> {
+        let rp: *mut ArcBox<T> = self.ptr
+        unsafe {
+            let mut cur: usize = atomic_load_usize((&mut (*rp).strong) as *mut usize as *mut AtomicUsize, 0u32)
+            while cur > 0usize {
+                let old: usize = atomic_cmpxchg_usize((&mut (*rp).strong) as *mut usize as *mut AtomicUsize, cur, cur + 1usize, 4u32)
+                if old == cur {
+                    return Option::Some(Arc(rp))
+                }
+                cur = old
+            }
+            return Option::None
+        }
+    }
+    fn strong_count(&self) usize {
+        let rp: *mut ArcBox<T> = self.ptr
+        unsafe {
+            return atomic_load_usize((&mut (*rp).strong) as *mut usize as *mut AtomicUsize, 0u32)
+        }
+    }
+    fn weak_count(&self) usize {
+        let rp: *mut ArcBox<T> = self.ptr
+        unsafe {
+            let s: usize = atomic_load_usize((&mut (*rp).strong) as *mut usize as *mut AtomicUsize, 0u32)
+            let w: usize = atomic_load_usize((&mut (*rp).weak) as *mut usize as *mut AtomicUsize, 0u32)
+            if s == 0usize { return w }
+            if w == 0usize { return 0usize }
+            return w - 1usize
         }
     }
 }
@@ -2043,6 +2163,20 @@ impl<T> Drop for Arc<T> {
             let old: usize = atomic_fetch_add_usize((&mut (*p).strong) as *mut usize as *mut AtomicUsize, 18446744073709551615usize, 4u32)
             if old == 1usize {
                 (*p).value.assume_init_drop()
+                let oldw: usize = atomic_fetch_add_usize((&mut (*p).weak) as *mut usize as *mut AtomicUsize, 18446744073709551615usize, 4u32)
+                if oldw == 1usize {
+                    free(p as *mut u8)
+                }
+            }
+        }
+    }
+}
+impl<T> Drop for ArcWeak<T> {
+    fn drop(&mut self) {
+        unsafe {
+            let p: *mut ArcBox<T> = self.ptr
+            let oldw: usize = atomic_fetch_add_usize((&mut (*p).weak) as *mut usize as *mut AtomicUsize, 18446744073709551615usize, 4u32)
+            if oldw == 1usize {
                 free(p as *mut u8)
             }
         }
