@@ -2737,13 +2737,13 @@ fn trait_method_type_params_negative() {
             "E-TYPE-MISMATCH",
         ),
         (
-            "generic_trait",
-            "trait Show<T> { fn show<U>(&self, x: U) U }\nstruct Leaf { v: i64 }\nfn main() i64 { return 0i64 }\n",
+            "const_generic_trait",
+            "trait Fixed<const N: usize = 2> { fn show<U>(&self, x: U) U }\nstruct Leaf { v: i64 }\nfn main() i64 { return 0i64 }\n",
             "E-UNSUPPORTED",
         ),
         (
-            "generic_impl",
-            "trait Show { fn show<U>(&self, x: U) U }\nstruct Boxed<T> { value: T }\nimpl<T> Show for Boxed<T> {\n    fn show<U>(&self, x: U) U { return x }\n}\nfn main() i64 { return 0i64 }\n",
+            "const_generic_impl",
+            "trait Show { fn show<U>(&self, x: U) U }\nstruct Buf<const N: usize> { v: [u8; N] }\nimpl<const N: usize> Show for Buf<N> {\n    fn show<U>(&self, x: U) U { return x }\n}\nfn main() i64 { return 0i64 }\n",
             "E-UNSUPPORTED",
         ),
     ];
@@ -2752,6 +2752,80 @@ fn trait_method_type_params_negative() {
         let (c, out, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
         assert_eq!(c, Some(1), "[{name}] 应被拒绝：{out}{err}");
         assert!(err.contains(code), "[{name}] 应报 {code}：{err}");
+    }
+}
+
+/// GL-04b：泛型 trait / 泛型 impl 的方法级泛型——trait 级类型实参与方法级类型实参共同代入
+/// trait 声明侧签名（`Show$i64`/`Conv$i64`/`Plain`），impl 侧生成具体方法；trait 与 impl 方法
+/// 类型形参名可不同。
+#[test]
+fn trait_method_type_params_generic_trait_and_impl_run() {
+    prepare("trait_method_generic2");
+    let home = target_home("trait_method_generic2");
+    let text = prog(
+        &[r#"trait Show<T> {
+    fn show<U>(&self, x: T, y: U) U
+}
+trait Conv<T> {
+    fn conv<U>(&self, x: T, y: U) U
+}
+trait Plain {
+    fn id<U>(&self, x: U) U
+}
+struct Leaf {
+    v: i64,
+}
+impl Show<i64> for Leaf {
+    fn show<U>(&self, x: i64, y: U) U {
+        let _ = x
+        return y
+    }
+}
+struct Boxed<T> {
+    value: T,
+}
+impl<T> Plain for Boxed<T> {
+    fn id<U>(&self, x: U) U {
+        let _ = self.value
+        return x
+    }
+}
+impl<T> Conv<T> for Boxed<T> {
+    fn conv<U>(&self, x: T, y: U) U {
+        let _ = x
+        let _ = self.value
+        return y
+    }
+}"#],
+        r#"    let leaf: Leaf = Leaf(1i64)
+    let a: i64 = leaf.show(2i64, 5i64)
+    if a != 5i64 { return 1i64 }
+    let b: Boxed<i64> = Boxed(3i64)
+    let c: i64 = b.id(6i64)
+    if c != 6i64 { return 2i64 }
+    let d: i64 = b.conv(4i64, 7)
+    if d != 7i64 { return 3i64 }
+    let e: i64 = b.conv(4i64, 8i64)
+    if e != 8i64 { return 4i64 }
+    return 0i64"#,
+    );
+    let src = source("trait_method_generic2", "trait_method_generic2.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(
+        c,
+        Some(0),
+        "泛型 trait/泛型 impl 方法级泛型正例应 exit 0：{out}{err}"
+    );
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    for inst in [
+        "Show$i64", "Conv$i64", "Plain", "show$i64", "conv$i64", "id$i64",
+    ] {
+        assert!(
+            mir.contains(inst),
+            "MIR 应含 trait/方法实例 {inst}：\n{mir}"
+        );
     }
 }
 
