@@ -1953,6 +1953,7 @@ impl Resolver<'_> {
             if (module == "fs" && member == "File")
                 || (module == "path" && member == "Path")
                 || (module == "fs" && member == "Path")
+                || (module == "io" && (member == "Stdout" || member == "Stderr"))
             {
                 return;
             }
@@ -2296,6 +2297,10 @@ impl Resolver<'_> {
                     // GL-08（2027-01-02）v1 过渡：`Path` 暂等于 `str`（`&Path` = `&str`），
                     // 平台原生 Path/OsStr 表示仍待续。
                     self.types.str_ty()
+                } else if name == "Stdout" || name == "Stderr" {
+                    // GL-08（2027-01-02）v1 过渡：stdout/stderr 句柄与 `File` 同为 i64
+                    // （底层 C `FILE*`）；trait `io::Write` 与独立句柄类型仍待续。
+                    self.types.i64()
                 } else {
                     self.diags.push(
                         Diagnostic::error(
@@ -9582,6 +9587,12 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("io", "print") => Some("io.print"),
         ("io", "eprint") => Some("io.eprint"),
         ("io", "flush") => Some("io.flush"),
+        ("io", "stdout") => Some("io.stdout"),
+        ("io", "stderr") => Some("io.stderr"),
+        ("io", "write_all") => Some("io.write_all"),
+        // GL-08（2027-01-02）：`io::flush_file` 与 `fs::flush_file` 共用同一 helper（把
+        // FILE* 句柄交给 fflush；对 stdout/stderr 句柄同样适用）。
+        ("io", "flush_file") => Some("fs.flush_file"),
         _ => None,
     }
 }

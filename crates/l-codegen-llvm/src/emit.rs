@@ -1191,7 +1191,10 @@ pub fn emit_module_opts_debug(
     let std_ioprint = std_runtime_used(mir, "io.print");
     let std_ioeprint = std_runtime_used(mir, "io.eprint");
     let std_ioflush = std_runtime_used(mir, "io.flush");
-    let std_io = std_ioprint || std_ioeprint || std_ioflush;
+    let std_iostdout = std_runtime_used(mir, "io.stdout");
+    let std_iostderr = std_runtime_used(mir, "io.stderr");
+    let std_iowriteall = std_runtime_used(mir, "io.write_all");
+    let std_io = std_ioprint || std_ioeprint || std_ioflush || std_iostdout || std_iostderr;
     let std_removevar = std_runtime_used(mir, "env.remove_var");
     let std_append = std_runtime_used(mir, "fs.append_string");
     let std_exists = std_runtime_used(mir, "fs.exists");
@@ -1229,6 +1232,7 @@ pub fn emit_module_opts_debug(
         || std_unixmillis
         || std_vars
         || std_file
+        || std_iowriteall
         || std_args
     {
         let mut decls = String::new();
@@ -1253,13 +1257,13 @@ pub fn emit_module_opts_debug(
             decls.push_str("declare i64 @fread(ptr, i64, i64, ptr)\n");
         }
         let w_auto = mir_declares_fwrite(mir, types);
-        if (std_write || std_io || std_file_write) && !w_auto {
+        if (std_write || std_io || std_file_write || std_iowriteall) && !w_auto {
             decls.push_str("declare i64 @fwrite(ptr, i64, i64, ptr)\n");
         }
         if (std_io || std_file_flush) && !w_auto {
             decls.push_str("declare i32 @fflush(ptr)\n");
         }
-        if std_file_read || std_file_write {
+        if std_file_read || std_file_write || std_iowriteall {
             decls.push_str("declare i32 @ferror(ptr)\n");
         }
         if (std_setvar || std_removevar) && std_win {
@@ -2480,6 +2484,61 @@ empty:
 "#
             };
             late_helpers.push_str(vars_text);
+        }
+        if std_iostdout {
+            let stdout_fp = if std_win {
+                "  %fp = call ptr @__acrt_iob_func(i32 1)\n"
+            } else {
+                "  %fp = load ptr, ptr @stdout\n"
+            };
+            late_helpers.push_str(&format!(
+                "define i64 @__man_std_io_stdout() {{\nentry:\n{stdout_fp}  %h = ptrtoint ptr %fp to i64\n  ret i64 %h\n}}\n\n"
+            ));
+        }
+        if std_iostderr {
+            let stderr_fp = if std_win {
+                "  %fp = call ptr @__acrt_iob_func(i32 2)\n"
+            } else {
+                "  %fp = load ptr, ptr @stderr\n"
+            };
+            late_helpers.push_str(&format!(
+                "define i64 @__man_std_io_stderr() {{\nentry:\n{stderr_fp}  %h = ptrtoint ptr %fp to i64\n  ret i64 %h\n}}\n\n"
+            ));
+        }
+        if std_iowriteall {
+            late_helpers.push_str(
+                r#"define i1 @__man_std_io_write_all(i64 %h, ptr %data, i64 %len) {
+entry:
+  %f = inttoptr i64 %h to ptr
+  %offv = alloca i64
+  store i64 0, ptr %offv
+  br label %loop
+loop:
+  %off = load i64, ptr %offv
+  %done = icmp uge i64 %off, %len
+  br i1 %done, label %ok, label %body
+body:
+  %rem = sub i64 %len, %off
+  %p = getelementptr i8, ptr %data, i64 %off
+  %n = call i64 @fwrite(ptr %p, i64 1, i64 %rem, ptr %f)
+  %err = call i32 @ferror(ptr %f)
+  %bad = icmp ne i32 %err, 0
+  br i1 %bad, label %fail, label %adv
+adv:
+  %z = icmp eq i64 %n, 0
+  br i1 %z, label %fail, label %next
+next:
+  %off2 = add i64 %off, %n
+  store i64 %off2, ptr %offv
+  br label %loop
+ok:
+  ret i1 true
+fail:
+  ret i1 false
+}
+
+"#,
+            );
         }
         if std_args {
             let args_text = if std_win {
@@ -15399,6 +15458,33 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             let t = ctx.tmp();
                             ctx.out
                                 .push_str(&format!("  {t} = call i1 @__man_std_io_flush()\n"));
+                            return (t, "i1".to_string());
+                        }
+                        "io.stdout" | "io.stderr" => {
+                            let helper = if name == "io.stdout" {
+                                "__man_std_io_stdout"
+                            } else {
+                                "__man_std_io_stderr"
+                            };
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!("  {t} = call i64 @{helper}()\n"));
+                            return (t, "i64".to_string());
+                        }
+                        "io.write_all" => {
+                            let (hv, _ht) = emit_operand(ctx, &args[0]);
+                            let (sv, _st) = emit_operand(ctx, &args[1]);
+                            let sp = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sp} = extractvalue {{ i8*, i64 }} {sv}, 0\n"
+                            ));
+                            let sl = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sl} = extractvalue {{ i8*, i64 }} {sv}, 1\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i1 @__man_std_io_write_all(i64 {hv}, ptr {sp}, i64 {sl})\n"
+                            ));
                             return (t, "i1".to_string());
                         }
                         _ => {}

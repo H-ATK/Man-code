@@ -398,6 +398,24 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             vec!["--check"],
             "E-TYPE-MISMATCH",
         ),
+        (
+            "freestanding_io_write_all",
+            "let a: [u8; 1] = [65u8]\n    let _ok: bool = std::io::write_all(1i64, &a)",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-STDIO",
+        ),
+        (
+            "io_stdout_wrong_arity",
+            "let _o: Stdout = std::io::stdout(1i64)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "io_write_all_wrong_data",
+            "let _ok: bool = std::io::write_all(1i64, 2i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
     ];
     for (tag, body, args, code) in cases {
         let p = dir.join(format!("{tag}.man"));
@@ -942,4 +960,87 @@ fn main() i64 {{
     let sp = p.to_str().expect("utf8").to_string();
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "File 句柄程序应 exit 0：{out}{err}");
+}
+
+/// 正例：`std::io::{stdout,stderr}` 句柄（v1 与 `File` 同为 i64 `FILE*` 句柄）与
+/// `std::io::write_all(handle, &[u8]) -> bool`：向 stdout/stderr 写原始字节并由测试捕获比对；
+/// 同一 `write_all` 也接受 `fs::create` 得到的文件句柄，写后 close 再用 `fs::read` 读回校验。
+#[test]
+fn host_std_io_stdout_stderr_handles() {
+    let home = prepare("home_iostd");
+    let dir = prepare("iostd");
+    let path = dir.join("std.bin");
+    let man = |p: &Path| p.display().to_string().replace('\\', "/");
+    let src = format!(
+        r#"{HDR}use std::io::Stdout
+use std::io::Stderr
+use std::io::stdout
+use std::io::stderr
+use std::io::write_all
+use std::io::flush_file
+use std::fs::File
+use std::fs::create
+use std::fs::read
+use std::fs::close_file
+fn is_zy(v: Vec<u8>) bool {{
+    let n: usize = vec_len(v)
+    if n != 3usize {{ return false }}
+    if v[0] != 122u8 {{ return false }}
+    if v[1] != 121u8 {{ return false }}
+    if v[2] != 10u8 {{ return false }}
+    return true
+}}
+fn main() i64 {{
+    let o: Stdout = stdout()
+    let e: Stderr = stderr()
+    if o == 0i64 {{ return 1i64 }}
+    if e == 0i64 {{ return 2i64 }}
+    let a: [u8; 6] = [111u8, 117u8, 116u8, 45u8, 104u8, 105u8]
+    let b: [u8; 6] = [101u8, 114u8, 114u8, 45u8, 104u8, 105u8]
+    if !write_all(o, &a) {{ return 3i64 }}
+    if !write_all(e, &b) {{ return 4i64 }}
+    if !flush_file(o) {{ return 5i64 }}
+    if !flush_file(e) {{ return 6i64 }}
+    let fo: Option<File> = create("{path}")
+    let f: File = match fo {{
+        Option::Some(x) => x,
+        Option::None => 0i64,
+    }}
+    if f == 0i64 {{ return 7i64 }}
+    let c: [u8; 3] = [122u8, 121u8, 10u8]
+    if !write_all(f, &c) {{ return 8i64 }}
+    if !close_file(f) {{ return 9i64 }}
+    let r: Option<Vec<u8>> = read("{path}")
+    let ok: bool = match r {{
+        Option::Some(v) => is_zy(v),
+        Option::None => false,
+    }}
+    if !ok {{ return 10i64 }}
+    return 0i64
+}}
+"#,
+        path = man(&path),
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let exe = dir.join(if cfg!(windows) { "prog.exe" } else { "prog" });
+    let (c, out, err) = run_env(
+        &home,
+        &["-o", exe.to_str().expect("utf8"), p.to_str().expect("utf8")],
+        &[],
+    );
+    assert_eq!(c, Some(0), "io 句柄程序应编译成功：{out}{err}");
+    let run = Command::new(&exe)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("跑编译产物");
+    assert_eq!(
+        run.status.code(),
+        Some(0),
+        "io 句柄程序应 exit 0：stdout={:?} stderr={:?}",
+        String::from_utf8_lossy(&run.stdout),
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert_eq!(run.stdout, b"out-hi", "stdout 句柄应写出 out-hi");
+    assert_eq!(run.stderr, b"err-hi", "stderr 句柄应写出 err-hi");
 }

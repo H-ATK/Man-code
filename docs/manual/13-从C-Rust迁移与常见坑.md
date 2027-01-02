@@ -26,7 +26,7 @@
 | 手动长度/`strlen` | `&str`/`&[T]` 胖指针（ptr+len）；切片 `s[0..5]`；越界/切在 UTF-8 中间 → panic（有定义失败） |
 | `printf`/格式串 | `print("...@x...")` 必须带 `@`；`format` 返回 `String`；无 `printf`；`@` 只在字符串里 |
 | C ABI/动态库 | 仅 `extern "C"`/`#[no_mangle]`/`#[repr(C)]` 基础子集；完整 FFI/回调/版本化结构体 GAP-10；无 `.so`/JNI |
-| `fopen`/线程/进程/时钟 | host std 运行时未完成（GL-08）；当前不能写 `std::fs`/线程；内建 std core/alloc 面（`std::str/String/Vec/HashMap/Box/mem`）2027-01-02 起可用；host std 运行时首切片（64 位有 OS）：`std::env::var`/`set_var`/`remove_var`/`current_dir`/`set_current_dir`/`vars`、`std::fs::read_to_string`/`read`/`write_string`/`write`/`append_string`/`exists`/`create_dir`/`remove_dir`/`remove`/`rename`/`open`/`create`/`read_some`/`write_some`/`flush_file`/`close_file`、`std::time::unix_seconds`/`unix_millis`/`sleep_ms`、`std::process::exit`/`args`、`std::env::args`（别名）、`std::io::print`/`eprint`/`flush`；见 `12` 章 |
+| `fopen`/线程/进程/时钟 | host std 运行时未完成（GL-08）；当前不能写 `std::fs`/线程；内建 std core/alloc 面（`std::str/String/Vec/HashMap/Box/mem`）2027-01-02 起可用；host std 运行时首切片（64 位有 OS）：`std::env::var`/`set_var`/`remove_var`/`current_dir`/`set_current_dir`/`vars`、`std::fs::read_to_string`/`read`/`write_string`/`write`/`append_string`/`exists`/`create_dir`/`remove_dir`/`remove`/`rename`/`open`/`create`/`read_some`/`write_some`/`flush_file`/`close_file`、`std::time::unix_seconds`/`unix_millis`/`sleep_ms`、`std::process::exit`/`args`、`std::env::args`（别名）、`std::io::print`/`eprint`/`flush`/`stdout`/`stderr`/`write_all`/`flush_file`；见 `12` 章 |
 
 ## 13.2 从 Rust 迁过来：与 Rust 不同 / 未实现的地方
 

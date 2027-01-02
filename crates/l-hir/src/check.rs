@@ -1557,6 +1557,46 @@ impl Checker<'_> {
                 }
                 Some(bool_ty)
             }
+            "io.stdout" | "io.stderr" => {
+                let what = if name == "io.stdout" {
+                    "std::io::stdout"
+                } else {
+                    "std::io::stderr"
+                };
+                if !args.is_empty() {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        format!(
+                            "`{what}` 不需要参数：`{what}() -> Stdout/Stderr`（v1 与 `File` 同为 i64 句柄）"
+                        ),
+                    ));
+                }
+                Some(i64_ty)
+            }
+            "io.write_all" => {
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::io::write_all` 需要 2 个参数：`std::io::write_all(file: File, data: &[u8]) -> bool`",
+                    ));
+                } else {
+                    if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
+                        self.expect(t, i64_ty, args[0].span, "std::io::write_all 的句柄参数");
+                    }
+                    let u8_ty = self.types.u8();
+                    let slice_ty = self.types.slice(u8_ty);
+                    let want = self.types.reference(false, slice_ty);
+                    if self.infer(&mut args[1], Some(want)).is_some() {
+                        self.coerce_ref_to_slice(&mut args[1], want);
+                        if let Some(t) = args[1].ty {
+                            self.expect(t, want, args[1].span, "std::io::write_all 的字节数据参数");
+                        }
+                    }
+                }
+                Some(bool_ty)
+            }
             "fs.read" => {
                 if args.len() != 1 {
                     self.diags.push(Diagnostic::error(
