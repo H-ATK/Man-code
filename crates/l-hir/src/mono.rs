@@ -8507,7 +8507,7 @@ impl<'a> Mono<'a> {
                 Type::Ref { inner, .. } | Type::Ptr { inner, .. } => Some(*inner),
                 _ => None,
             },
-            Expr::Call { callee, .. } => match callee.as_ref() {
+            Expr::Call { callee, args, .. } => match callee.as_ref() {
                 Expr::Path(n, _) => {
                     if let Some(st) = self.all_structs.get(n) {
                         if st.type_params.is_empty() {
@@ -8522,28 +8522,141 @@ impl<'a> Mono<'a> {
                             });
                         }
                     }
+                    if let Some(tpl) = self.generics.get(n).copied() {
+                        let fields: Vec<Type> = tpl.params.iter().map(|p| p.ty.clone()).collect();
+                        let mut inferred = self.infer_type_args_from_field_values(
+                            &tpl.type_params,
+                            &fields,
+                            args,
+                            map,
+                        );
+                        self.fill_inferred_type_defaults(&tpl.type_params, &mut inferred);
+                        let tmap = self.inferred_type_args_map(&tpl.type_params, &inferred)?;
+                        return Some(match &tpl.ret {
+                            Some(t) => subst_type(&subst_type(t, &tmap), map),
+                            None => Type::Tuple(Vec::new()),
+                        });
+                    }
+                    if let Some(st) = self.generic_structs.get(n).copied() {
+                        let fields: Vec<Type> = st.fields.iter().map(|f| f.ty.clone()).collect();
+                        let mut inferred = self.infer_type_args_from_field_values(
+                            &st.type_params,
+                            &fields,
+                            args,
+                            map,
+                        );
+                        self.fill_inferred_type_defaults(&st.type_params, &mut inferred);
+                        let tmap = self.inferred_type_args_map(&st.type_params, &inferred)?;
+                        let tys: Vec<Type> = st
+                            .type_params
+                            .iter()
+                            .map(|p| tmap.get(&p.name).cloned())
+                            .collect::<Option<Vec<_>>>()?;
+                        return Some(Type::Generic {
+                            name: n.clone(),
+                            args: tys,
+                        });
+                    }
                     None
                 }
-                Expr::Variant { path, .. } if path.len() >= 2 => {
-                    let en = self.all_enums.get(&path[0])?;
-                    if en.type_params.is_empty() {
-                        Some(Type::Named(path[0].clone()))
-                    } else {
-                        None
+                Expr::Variant { path, .. } if path.len() == 2 => {
+                    if let Some(en) = self.all_enums.get(&path[0]) {
+                        if en.type_params.is_empty() {
+                            return Some(Type::Named(path[0].clone()));
+                        }
+                        if let Some(gen) = self.generic_enums.get(&path[0]).copied() {
+                            if let Some(v) = gen.variants.iter().find(|v| v.name == path[1]) {
+                                let mut inferred = self.infer_type_args_from_field_values(
+                                    &gen.type_params,
+                                    &v.fields,
+                                    args,
+                                    map,
+                                );
+                                self.fill_inferred_type_defaults(&gen.type_params, &mut inferred);
+                                let tmap =
+                                    self.inferred_type_args_map(&gen.type_params, &inferred)?;
+                                let tys: Vec<Type> = gen
+                                    .type_params
+                                    .iter()
+                                    .map(|p| tmap.get(&p.name).cloned())
+                                    .collect::<Option<Vec<_>>>()?;
+                                return Some(Type::Generic {
+                                    name: path[0].clone(),
+                                    args: tys,
+                                });
+                            }
+                        }
+                        return None;
                     }
+                    if let Some((tparams, params, ret)) =
+                        self.generic_assoc_signature(&path[0], &path[1])
+                    {
+                        let mut inferred =
+                            self.infer_type_args_from_field_values(&tparams, &params, args, map);
+                        self.fill_inferred_type_defaults(&tparams, &mut inferred);
+                        let tmap = self.inferred_type_args_map(&tparams, &inferred)?;
+                        return Some(match ret {
+                            Some(t) => subst_type(&subst_type(&t, &tmap), map),
+                            None => Type::Tuple(Vec::new()),
+                        });
+                    }
+                    None
                 }
                 Expr::GenericPath {
                     name,
                     type_args,
                     rest,
                     ..
-                } if (rest.is_empty() && self.generic_structs.contains_key(name))
-                    || (rest.len() == 1 && self.generic_enums.contains_key(name)) =>
-                {
-                    Some(Type::Generic {
-                        name: name.clone(),
-                        args: type_args.iter().map(|a| subst_type(a, map)).collect(),
-                    })
+                } => {
+                    if rest.is_empty() && self.generic_structs.contains_key(name) {
+                        return Some(Type::Generic {
+                            name: name.clone(),
+                            args: type_args.iter().map(|a| subst_type(a, map)).collect(),
+                        });
+                    }
+                    if rest.len() == 1 && self.generic_enums.contains_key(name) {
+                        return Some(Type::Generic {
+                            name: name.clone(),
+                            args: type_args.iter().map(|a| subst_type(a, map)).collect(),
+                        });
+                    }
+                    if rest.is_empty() {
+                        if let Some(tpl) = self.generics.get(name).copied() {
+                            if tpl.type_params.iter().any(|p| p.is_const)
+                                || tpl.type_params.len() != type_args.len()
+                            {
+                                return None;
+                            }
+                            let mut tmap: HashMap<String, Type> = HashMap::new();
+                            for (p, a) in tpl.type_params.iter().zip(type_args.iter()) {
+                                tmap.insert(p.name.clone(), subst_type(a, map));
+                            }
+                            return Some(match &tpl.ret {
+                                Some(t) => subst_type(&subst_type(t, &tmap), map),
+                                None => Type::Tuple(Vec::new()),
+                            });
+                        }
+                    }
+                    if rest.len() == 1 {
+                        if let Some((tparams, _params, ret)) =
+                            self.generic_assoc_signature(name, &rest[0])
+                        {
+                            if tparams.iter().any(|p| p.is_const)
+                                || tparams.len() != type_args.len()
+                            {
+                                return None;
+                            }
+                            let mut tmap: HashMap<String, Type> = HashMap::new();
+                            for (p, a) in tparams.iter().zip(type_args.iter()) {
+                                tmap.insert(p.name.clone(), subst_type(a, map));
+                            }
+                            return Some(match ret {
+                                Some(t) => subst_type(&subst_type(&t, &tmap), map),
+                                None => Type::Tuple(Vec::new()),
+                            });
+                        }
+                    }
+                    None
                 }
                 _ => None,
             },
@@ -8856,6 +8969,23 @@ impl<'a> Mono<'a> {
                 inferred[i] = Some(args[i].clone());
             }
         }
+    }
+
+    /// 轻量推断结果 → 类型实参表；任一形参（含 const）未解出时 fail-closed 返回 None。
+    fn inferred_type_args_map(
+        &self,
+        tparams: &[ast::TypeParam],
+        inferred: &[Option<Type>],
+    ) -> Option<HashMap<String, Type>> {
+        let mut map: HashMap<String, Type> = HashMap::new();
+        for (p, a) in tparams.iter().zip(inferred.iter()) {
+            let a = a.clone()?;
+            if p.is_const {
+                return None;
+            }
+            map.insert(p.name.clone(), a);
+        }
+        Some(map)
     }
 
     /// 把声明类型模式（`&mut Vec<T>`、`(T, U)`、`[T; N]`、`Pair<T, u8>` 等）与实际

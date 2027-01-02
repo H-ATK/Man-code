@@ -2604,3 +2604,69 @@ impl Leaf {
         assert!(mir.contains(inst), "MIR 应含实例/方法 {inst}：\n{mir}");
     }
 }
+
+/// GL-04b：泛型函数/构造器/枚举变体/关联函数调用结果推断——`infer_expr_type` 对裸或显式
+/// turbofish 的泛型调用按实参（或显式类型实参）代入返回类型，结果可继续作为泛型方法接收者。
+#[test]
+fn generic_call_result_inference_chains_run() {
+    prepare("call_result_chain");
+    let home = target_home("call_result_chain");
+    let text = prog(
+        &[r#"struct Boxed<T> {
+    value: T,
+}
+struct Pair<T, U> {
+    a: T,
+    b: U,
+}
+enum Maybe<T> {
+    Some(T),
+    None,
+}
+fn wrap<T>(x: T) Boxed<T> {
+    return Boxed::<T>(x)
+}
+impl<T> Boxed<T> {
+    fn same<U>(&self, y: U) U {
+        return y
+    }
+}
+impl<T, U> Pair<T, U> {
+    fn new(a: T, b: U) Pair<T, U> {
+        return Pair::<T, U>(a, b)
+    }
+    fn second<U2>(&self, y: U2) U2 {
+        return y
+    }
+}
+impl<T> Maybe<T> {
+    fn mark<U2>(&self, y: U2) U2 {
+        return y
+    }
+}"#],
+        r#"    let a: i64 = Boxed(5i64).same(6i64)
+    if a != 6i64 { return 1i64 }
+    let b: i64 = Pair::new(1i64, 2u8).second(7i64)
+    if b != 7i64 { return 2i64 }
+    let c: i64 = Maybe::Some(5i64).mark(8i64)
+    if c != 8i64 { return 3i64 }
+    let d: i64 = wrap(9i64).same(10i64)
+    if d != 10i64 { return 4i64 }
+    let e: i64 = wrap::<i64>(11i64).same(12i64)
+    if e != 12i64 { return 5i64 }
+    let f: i64 = Pair::<i64, u8>::new(1i64, 2u8).second(13i64)
+    if f != 13i64 { return 6i64 }
+    let g: i64 = Boxed(Boxed(14i64)).value.value
+    if g != 14i64 { return 7i64 }
+    return 0i64"#,
+    );
+    let src = source("call_result_chain", "call_result_chain.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(c, Some(0), "泛型调用结果链式推断正例应 exit 0：{out}{err}");
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    for inst in ["same$i64", "second$i64", "mark$i64", "wrap$i64"] {
+        assert!(mir.contains(inst), "MIR 应含实例/方法 {inst}：\n{mir}");
+    }
+}
