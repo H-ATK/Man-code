@@ -1156,6 +1156,30 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-PLATFORM-NO-THREADS",
         ),
         (
+            "ffi_cstr_len_wrong_arity",
+            "let _n = std::ffi::cstr_len()",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "ffi_cstr_len_wrong_type",
+            "let _n = std::ffi::cstr_len(true)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "ffi_cstr_to_string_wrong_type",
+            "let _s = std::ffi::cstr_to_string(1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "freestanding_cstr_to_string",
+            "let _s = std::ffi::cstr_to_string(0i64 as *const u8)",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-ALLOC",
+        ),
+        (
             "file_raii_requires_mut_ref",
             "let r = std::fs::create(\"x\")\n    let f: File = match r { Option::Some(x) => x, Option::None => { return 0i64 } }\n    let d: [u8; 1] = [1u8]\n    let _w = std::fs::write_some(f, &d)",
             vec!["--check"],
@@ -3993,4 +4017,55 @@ fn main() i64 {
     let sp = p.to_str().expect("utf8").to_string();
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "Event loop 程序应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-11h R11：`std::ffi` v1——C 类型别名（c_int/size_t）与 C 字符串辅助；
+/// `cstr_len` 对 null 返回 0，`cstr_to_string` 复制合法 UTF-8，null/非法 UTF-8 返回 None。
+#[test]
+fn host_std_ffi_cstr_helpers() {
+    let home = prepare("home_ffi");
+    let dir = prepare("ffi");
+    let src = r#"{HDR}use std::ffi::c_int
+use std::ffi::size_t
+use std::ffi::cstr_len
+use std::ffi::cstr_to_string
+static mut B: [u8; 5] = [104u8, 105u8, 0u8, 0u8, 0u8]
+static mut BAD: [u8; 3] = [255u8, 254u8, 0u8]
+fn addc(a: c_int, b: c_int) c_int {
+    return a + b
+}
+fn main() i64 {
+    if addc(2i32, 3i32) != 5i32 { return 1i64 }
+    let mut p: *const u8 = 0i64 as *const u8
+    unsafe { p = B as *const u8 }
+    let n: size_t = cstr_len(p)
+    if n != 2usize { return 2i64 }
+    let s = cstr_to_string(p)
+    match s {
+        Option::Some(v) => { if !string_eq_str(v, "hi") { return 3i64 } }
+        Option::None => { return 4i64 }
+    }
+    let np: *const u8 = 0i64 as *const u8
+    if cstr_len(np) != 0usize { return 5i64 }
+    let sn = cstr_to_string(np)
+    match sn {
+        Option::Some(_v) => { return 6i64 }
+        Option::None => {}
+    }
+    let mut pbad: *const u8 = 0i64 as *const u8
+    unsafe { pbad = BAD as *const u8 }
+    let sb = cstr_to_string(pbad)
+    match sb {
+        Option::Some(_v) => { return 7i64 }
+        Option::None => {}
+    }
+    return 0i64
+}
+"#
+    .replace("{HDR}", HDR);
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "FFI C 字符串程序应 exit 0：{out}{err}");
 }

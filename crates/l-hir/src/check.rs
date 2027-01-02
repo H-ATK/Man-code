@@ -2582,6 +2582,35 @@ impl Checker<'_> {
                 }
                 Some(self.types.unit())
             }
+            "ffi.cstr_len" => {
+                let u8_ty = self.types.u8();
+                let ptr_ty = self.types.ptr(false, u8_ty);
+                let usize_ty = self.types.usize();
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::ffi::cstr_len` 需要 1 个参数：`std::ffi::cstr_len(p: *const u8) -> usize`",
+                    ));
+                } else if let Some(t) = self.infer(&mut args[0], Some(ptr_ty)) {
+                    self.expect(t, ptr_ty, args[0].span, "std::ffi::cstr_len 的指针");
+                }
+                Some(usize_ty)
+            }
+            "ffi.cstr_to_string" => {
+                let u8_ty = self.types.u8();
+                let ptr_ty = self.types.ptr(false, u8_ty);
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::ffi::cstr_to_string` 需要 1 个参数：`std::ffi::cstr_to_string(p: *const u8) -> Option<String>`",
+                    ));
+                } else if let Some(t) = self.infer(&mut args[0], Some(ptr_ty)) {
+                    self.expect(t, ptr_ty, args[0].span, "std::ffi::cstr_to_string 的指针");
+                }
+                Some(option_ty_for(self.types, string_ty))
+            }
             "event.loop_new" => {
                 if !args.is_empty() {
                     self.diags.push(Diagnostic::error(

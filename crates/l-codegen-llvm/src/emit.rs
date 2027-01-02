@@ -1352,6 +1352,9 @@ pub fn emit_module_opts_debug(
         || std_runtime_used(mir, "event.loop_try_poll")
         || std_runtime_used(mir, "event.loop_close")
         || std_runtime_used(mir, "event.loop_free");
+    let std_ffi_cstr_len = std_runtime_used(mir, "ffi.cstr_len");
+    let std_ffi_cstr_string = std_runtime_used(mir, "ffi.cstr_to_string");
+    let std_ffi = std_ffi_cstr_len || std_ffi_cstr_string;
     let std_locale_needed = std_env
         || std_read
         || std_readbytes
@@ -1393,6 +1396,7 @@ pub fn emit_module_opts_debug(
         || std_thread
         || std_sync
         || std_event
+        || std_ffi
     {
         let mut decls = String::new();
         if std_env {
@@ -5993,6 +5997,81 @@ bad:
                 }
             }
         }
+        if std_ffi_cstr_len || std_ffi_cstr_string {
+            late_helpers.push_str(
+                r#"define i64 @__man_std_ffi_cstr_len(ptr %p) {
+entry:
+  %nul = icmp eq ptr %p, null
+  br i1 %nul, label %zero, label %loop
+loop:
+  %i = phi i64 [ 0, %entry ], [ %i2, %body ]
+  %q = getelementptr i8, ptr %p, i64 %i
+  %c = load i8, ptr %q
+  %done = icmp eq i8 %c, 0
+  br i1 %done, label %finish, label %body
+body:
+  %i2 = add i64 %i, 1
+  br label %loop
+finish:
+  ret i64 %i
+zero:
+  ret i64 0
+}
+
+"#,
+            );
+        }
+        if std_ffi_cstr_string {
+            if let Some((pay, some_tag, none_tag)) = option_string_layout(types) {
+                let fill = |h: &str| {
+                    h.replace("__PAY__", &pay.to_string())
+                        .replace("__SOME__", &some_tag.to_string())
+                        .replace("__NONE__", &none_tag.to_string())
+                };
+                late_helpers.push_str(&fill(
+                    r#"define void @__man_std_ffi_cstr_to_string(ptr %out, ptr %p) {
+entry:
+  %nul = icmp eq ptr %p, null
+  br i1 %nul, label %none, label %scan0
+scan0:
+  br label %scan
+scan:
+  %i = phi i64 [ 0, %scan0 ], [ %i2, %body ]
+  %q = getelementptr i8, ptr %p, i64 %i
+  %c = load i8, ptr %q
+  %done = icmp eq i8 %c, 0
+  br i1 %done, label %have, label %body
+body:
+  %i2 = add i64 %i, 1
+  br label %scan
+have:
+  %valid = call i1 @__man_utf8_valid(ptr %p, i64 %i)
+  br i1 %valid, label %mk, label %none
+mk:
+  %s = call { i1, ptr, i64, i64 } @__man_string_try_from(ptr %p, i64 %i)
+  %ok = extractvalue { i1, ptr, i64, i64 } %s, 0
+  br i1 %ok, label %some, label %none
+some:
+  store i32 __SOME__, ptr %out
+  %s1 = extractvalue { i1, ptr, i64, i64 } %s, 1
+  %s2 = extractvalue { i1, ptr, i64, i64 } %s, 2
+  %s3 = extractvalue { i1, ptr, i64, i64 } %s, 3
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store ptr %s1, ptr %pay
+  %p1 = getelementptr i8, ptr %pay, i64 8
+  store i64 %s2, ptr %p1
+  %p2 = getelementptr i8, ptr %pay, i64 16
+  store i64 %s3, ptr %p2
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+"#,
+                ));
+            }
+        }
         if std_region_alloc {
             if let Some((pay, some_tag, none_tag)) = option_ptr_layout(types) {
                 let ptr32 = types.target().pointer_bits == 32;
@@ -7079,7 +7158,8 @@ fn uses_str_try_to_owned(mir: &Mir) -> bool {
         || std_runtime_used(mir, "env.vars")
         || std_runtime_used(mir, "io.error_message")
         || std_runtime_used(mir, "io.read_line")
-        || std_runtime_used(mir, "process.args");
+        || std_runtime_used(mir, "process.args")
+        || std_runtime_used(mir, "ffi.cstr_to_string");
     mir.fns.iter().any(|f| {
         f.blocks.iter().any(|b| {
             b.stmts.iter().any(|st| {
@@ -8559,6 +8639,7 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
                                 || name.as_str() == "io.error_message"
                                 || name.as_str() == "io.read_line"
                                 || name.as_str() == "process.args"
+                                || name.as_str() == "ffi.cstr_to_string"
                             {
                                 need_utf8_valid = true;
                             }
@@ -19984,6 +20065,28 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             ctx.out.push_str(&format!(
                                 "  {t} = call {llret} @__man_std_time_unix_millis()\n"
                             ));
+                            return (t, llret);
+                        }
+                        "ffi.cstr_len" => {
+                            let (pv, _pt) = emit_operand(ctx, &args[0]);
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i64 @__man_std_ffi_cstr_len(ptr {pv})\n"
+                            ));
+                            return (t, "i64".to_string());
+                        }
+                        "ffi.cstr_to_string" => {
+                            let (pv, _pt) = emit_operand(ctx, &args[0]);
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_ffi_cstr_to_string(ptr {arr}, ptr {pv})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
                             return (t, llret);
                         }
                         "event.loop_new" => {

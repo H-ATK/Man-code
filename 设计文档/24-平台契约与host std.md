@@ -178,6 +178,8 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 
 > **2027-01-02 GL-11c R10 event loop v1**：`std::event::{loop_new,loop_post,loop_poll,loop_try_poll,loop_close,loop_free}` 已接（64 位 host；`EventLoop` 为 i64 不透明句柄）。内部为 16 槽 i64 事件环形队列 + Mutex/Condvar：`loop_post` 满/已关闭返回 false，`loop_try_poll` 非阻塞，`loop_poll` 队列空时阻塞并在关闭时返回 None，`loop_close` 置关闭态并广播唤醒，`loop_free` 在无使用者后销毁并释放。**边界**：这不是 async/await 或 I/O readiness 多路复用；无 Future/Executor、无文件/网络事件源、定时事件与 poll 超时；无析构器/RAII。接入线程与同步原语的实跑证据为 `host_std_event_loop_post_poll_close`。
 
+> **2027-01-02 GL-11h R11 FFI v1**：新增 C/FFI 基础类型别名 `c_char = i8`、`c_int = i32`、`c_void = ()`、`size_t = usize`、`ssize_t = isize`（`std::ffi::*` 可导入，类型位置内建解析；未提供平台相关的 `c_long`）。`std::ffi::{cstr_len,cstr_to_string}` 已接：`cstr_len(p: *const u8) -> usize` 纯循环数 NUL（null → 0）；`cstr_to_string(p: *const u8) -> Option<String>` 扫描 NUL、严格校验 UTF-8 后复制为 String（null/非法 UTF-8/分配失败 → None），受 `has_alloc`/注入门约束，64 位与 freestanding 路径均按便携 helper 生成。既有 `extern "C"` 声明/定义、C 回调、`#[repr(C)]` 结构体返回测试保留。**仍未完成（GAP-10 不关闭）**：ABI 版本化结构体、通用回调 ABI、可变参数 C 函数、`#[link]`/显式 C 库链接、`c_long` 平台差异、Man↔C 完整双向互测与独立复核。
+
 ### 4.4 freestanding 契约
 
 - **R-24.4-a（必须）启动/入口。** 无 CRT、无 `__libc_start_main`；入口是链接脚本 `ENTRY(_start)` + `#[entry]`；`_start` 桩：建栈 → 清 `.bss` → 跳真入口（12 章 §12.3.5-a）。启动状态契约（**本章定契约、12 章落实现、23 章引用**）：① 进入 `_start` 时 DF 未定义 → 桩**必须先 `cld`**（GAP-18 第 131 轮实现）；② 栈来自链接脚本（当前 64 KiB），无 guard 页；③ freestanding 必须 `-mno-sse/-mno-sse2/-mno-mmx`（12 章 R-12.3.9-c），x86_64 必须 `-mno-red-zone`（GAP-18 第 131 轮实现）；④ 浮点/SSE 初始状态不保证，使用前必须 BSP 初始化（x86 `_start` 已开 CR4.OSFXSR/OSXMMEXCPT）；⑤ ISR 保存集含 x87/XMM（x86_64；GAP-18 第 141 轮往返测试）。

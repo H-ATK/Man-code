@@ -1994,11 +1994,24 @@ impl Resolver<'_> {
             && u.path.get(1).map(|s| s == "alloc").unwrap_or(false)
             && u.path.last().map(|s| is_pool_member(s)).unwrap_or(false)
             && self.types.target().pointer_bits == 64;
+        let ffi_import = u.path.first().map(|s| s == "std").unwrap_or(false)
+            && u.path.get(1).map(|s| s == "ffi").unwrap_or(false)
+            && u.path
+                .last()
+                .map(|s| {
+                    is_ffi_runtime_member(s)
+                        || matches!(
+                            s.as_str(),
+                            "c_char" | "c_int" | "c_void" | "size_t" | "ssize_t"
+                        )
+                })
+                .unwrap_or(false);
         if u.path.first().map(|s| s == "std").unwrap_or(false)
             && !self.platform.std_available()
             && !region_import
             && !unicode_import
             && !pool_import
+            && !ffi_import
         {
             self.diags.push(
                 Diagnostic::error(
@@ -2041,6 +2054,11 @@ impl Resolver<'_> {
                 || (module == "sync" && member == "Mutex")
                 || (module == "sync" && member == "Condvar")
                 || (module == "event" && member == "EventLoop")
+                || (module == "ffi"
+                    && matches!(
+                        member.as_str(),
+                        "c_char" | "c_int" | "c_void" | "size_t" | "ssize_t"
+                    ))
                 || (module == "io" && (member == "Error" || member == "ErrorKind"))
                 || (module == "io" && (member == "Stdout" || member == "Stderr"))
                 || (module == "io" && (member == "Stdin" || member == "IoError"))
@@ -2379,6 +2397,17 @@ impl Resolver<'_> {
                     // 结构体字段），但**只能由 `critical_section_enter()` 产生**；
                     // 未初始化的 `let cs: CriticalSection` 由 checker 拒绝（防伪造令牌）。
                     self.types.critical_section()
+                } else if name == "c_char" {
+                    // GL-11h R11（2027-01-02）：C ABI 基础类型别名。
+                    self.types.i8()
+                } else if name == "c_int" {
+                    self.types.i32()
+                } else if name == "c_void" {
+                    self.types.unit()
+                } else if name == "size_t" {
+                    self.types.usize()
+                } else if name == "ssize_t" {
+                    self.types.isize()
                 } else if name == "File" {
                     // GL-08/GL-11i（2027-01-02）：`File` 是带 RAII 的文件句柄（内部 `{ handle: i64 }`，
                     // 0 = 已关闭；非 Copy，作用域退出自动关闭）。文件 API 以 `&mut File` 使用。
@@ -9086,7 +9115,10 @@ impl Resolver<'_> {
                 | "alloc.try_alloc_zeroed"
                 | "alloc.alloc"
                 | "alloc.alloc_zeroed"
-                | "alloc.realloc" => Some("std::env::var/std::fs::read_to_string/std::fs::read"),
+                | "alloc.realloc"
+                | "ffi.cstr_to_string" => {
+                    Some("std::env::var/std::fs::read_to_string/std::fs::read")
+                }
                 _ => None,
             },
             _ => None,
@@ -9214,7 +9246,9 @@ impl Resolver<'_> {
     /// [`std_runtime_export`] 决定。返回内部名（`env.var` 等）→ `Callee::Lib{lib:"std", name}`。
     /// 例外：`Region` 家族不依赖 OS/分配器，32/64 位目标均放行（32 位用 i32 usize 字段）。
     fn std_runtime_export_ok(&self, module: &str, member: &str) -> Option<&'static str> {
-        let portable = is_region_member(member) || is_unicode_runtime_member(member);
+        let portable = is_region_member(member)
+            || is_unicode_runtime_member(member)
+            || is_ffi_runtime_member(member);
         let pool = is_pool_member(member) && self.types.target().pointer_bits == 64;
         if self.types.target().pointer_bits != 64 && !portable {
             return None;
@@ -9900,6 +9934,12 @@ fn is_unicode_runtime_member(member: &str) -> bool {
     matches!(member, "chars" | "char_indices" | "bytes")
 }
 
+/// GL-11h R11（2027-01-02）：FFI C 字符串辅助（`cstr_len` 不依赖 OS/分配器；
+/// `cstr_to_string` 需要分配器，受 has_alloc/注入门约束）。
+fn is_ffi_runtime_member(member: &str) -> bool {
+    matches!(member, "cstr_len" | "cstr_to_string")
+}
+
 /// GL-08（2027-01-02）：内建 `std::io::ErrorKind`（与 std/ 参考一致的稳定子集）。
 fn error_kind_ty_for(types: &mut TypeTable) -> TyId {
     let name = "std::io::ErrorKind";
@@ -10030,6 +10070,8 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("event", "loop_try_poll") => Some("event.loop_try_poll"),
         ("event", "loop_close") => Some("event.loop_close"),
         ("event", "loop_free") => Some("event.loop_free"),
+        ("ffi", "cstr_len") => Some("ffi.cstr_len"),
+        ("ffi", "cstr_to_string") => Some("ffi.cstr_to_string"),
         ("str", "chars") => Some("str.chars"),
         ("str", "char_indices") => Some("str.char_indices"),
         ("str", "bytes") => Some("str.bytes"),
