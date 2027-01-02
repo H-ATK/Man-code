@@ -7251,6 +7251,15 @@ fn main() i64 {{
             if string_len(e) != 1usize {{ return 23i64 }}
         }}
     }}
+    let mut hm: HashMap<i64, i64> = hashmap_new()
+    hashmap_insert(hm, 1i64, 10i64)
+    hashmap_insert(hm, 2i64, 20i64)
+    let mut hc: HashMap<i64, i64> = hm.clone()
+    hashmap_insert(hc, 3i64, 30i64)
+    if hashmap_len(hc) != 3usize {{ return 24i64 }}
+    if hashmap_len(hm) != 2usize {{ return 25i64 }}
+    if hashmap_get(hc, 1i64) != 10i64 {{ return 26i64 }}
+    if hashmap_get(hc, 3i64) != 30i64 {{ return 27i64 }}
     return 0i64
 }}
 "#

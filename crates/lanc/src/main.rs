@@ -2278,6 +2278,15 @@ impl<T: Clone, E: Clone> Clone for Result<T, E> {
         }
     }
 }
+impl Clone for HashMap<i64, i64> {
+    fn clone(&self) HashMap<i64, i64> {
+        let mut out: HashMap<i64, i64> = hashmap_new()
+        for (k, v) in self {
+            hashmap_insert(out, k, v)
+        }
+        return out
+    }
+}
 "#;
         let fid = sources.add(std::path::Path::new("<clone_trait>"), clone_src.to_string());
         let clone_ast = parse_with_file(clone_src, fid);
