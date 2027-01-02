@@ -1532,3 +1532,54 @@ fn host_std_fs_is_symlink_basic() {
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "is_symlink 程序应 exit 0：{out}{err}");
 }
+
+/// 2027-01-02 GL-08：`std::fs::metadata(path: &Path) -> Option<Metadata>`；
+/// Metadata 字段 `len/is_dir/is_symlink` 可用；缺失路径 → None。
+#[test]
+fn host_std_fs_metadata_option_and_fields() {
+    let home = prepare("home_fsmeta2");
+    let dir = prepare("fsmeta2");
+    let file = dir.join("plain.txt");
+    let sub = dir.join("subdir");
+    let missing = dir.join("missing.txt");
+    std::fs::write(&file, "abcdef").expect("写普通文件");
+    std::fs::create_dir_all(&sub).expect("建目录");
+    let man = |p: &Path| p.display().to_string().replace('\\', "/");
+    let man_src = format!(
+        r#"fn main() i64 {{
+    let f = std::fs::metadata("{}")
+    match f {{
+        Option::Some(m) => {{
+            if m.len != 6i64 {{ return 1i64 }}
+            if m.is_dir {{ return 2i64 }}
+            if m.is_symlink {{ return 3i64 }}
+        }}
+        Option::None => {{ return 4i64 }}
+    }}
+    let d = std::fs::metadata("{}")
+    match d {{
+        Option::Some(m) => {{
+            if !m.is_dir {{ return 5i64 }}
+            if m.is_symlink {{ return 6i64 }}
+        }}
+        Option::None => {{ return 7i64 }}
+    }}
+    let x = std::fs::metadata("{}")
+    match x {{
+        Option::Some(_m) => {{ return 8i64 }}
+        Option::None => {{}}
+    }}
+    return 0i64
+}}
+"#,
+        man(&file),
+        man(&sub),
+        man(&missing)
+    );
+    let src = format!("{HDR}{man_src}");
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "metadata 程序应 exit 0：{out}{err}");
+}

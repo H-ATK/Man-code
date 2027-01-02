@@ -1424,6 +1424,12 @@ impl TypeTable {
         Some(self.intern(TyData::Enum(EnumId(idx as u32))))
     }
 
+    /// 2027-01-02 GL-08：按名字查已存在 struct 的 TyId（内建 `std::fs::Metadata` 同一性）。
+    pub fn struct_named(&mut self, name: &str) -> Option<TyId> {
+        let idx = self.structs.iter().position(|s| s.name == name)?;
+        Some(self.intern(TyData::Struct(StructId(idx as u32))))
+    }
+
     pub fn enum_def(&self, id: EnumId) -> Option<&EnumDef> {
         self.enums.get(id.0 as usize)
     }

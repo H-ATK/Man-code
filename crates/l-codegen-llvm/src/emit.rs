@@ -1184,10 +1184,11 @@ pub fn emit_module_opts_debug(
     let std_file_close = std_runtime_used(mir, "fs.close_file");
     let std_file =
         std_file_open || std_file_read || std_file_write || std_file_flush || std_file_close;
-    let std_file_size = std_runtime_used(mir, "fs.file_size");
-    let std_is_dir = std_runtime_used(mir, "fs.is_dir");
+    let std_metadata = std_runtime_used(mir, "fs.metadata");
+    let std_file_size = std_runtime_used(mir, "fs.file_size") || std_metadata;
+    let std_is_dir = std_runtime_used(mir, "fs.is_dir") || std_metadata;
     let std_is_file = std_runtime_used(mir, "fs.is_file");
-    let std_is_symlink = std_runtime_used(mir, "fs.is_symlink");
+    let std_is_symlink = std_runtime_used(mir, "fs.is_symlink") || std_metadata;
     let std_stat = std_file_size || std_is_dir || std_is_file || std_is_symlink;
     let std_alloc_try = std_runtime_used(mir, "alloc.try_alloc");
     let std_alloc_try_zeroed = std_runtime_used(mir, "alloc.try_alloc_zeroed");
@@ -3721,6 +3722,56 @@ no:
                     late_helpers.push_str(&helper);
                 }
             }
+            if std_metadata {
+                if let (
+                    Some((size_pay, size_some, _)),
+                    Some((_opt_ty, meta_pay, meta_some, meta_none, meta_ty)),
+                ) = (option_i64_layout(types), option_metadata_layout(types))
+                {
+                    let len_off = types.field_offset(meta_ty, 0).unwrap_or(0);
+                    let isdir_off = types.field_offset(meta_ty, 1).unwrap_or(8);
+                    let issym_off = types.field_offset(meta_ty, 2).unwrap_or(9);
+                    let helper =
+                        r#"define void @__man_std_fs_metadata(ptr %out, ptr %path, i64 %plen) {
+entry:
+  %sz = alloca [32 x i8], align 8
+  call void @__man_std_fs_file_size(ptr %sz, ptr %path, i64 %plen)
+  %tag = load i32, ptr %sz
+  %ok = icmp eq i32 %tag, __SIZE_SOME__
+  br i1 %ok, label %some, label %none
+some:
+  store i32 __META_SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __META_PAY__
+  %szp = getelementptr i8, ptr %sz, i64 __SIZE_PAY__
+  %len = load i64, ptr %szp
+  %lenp = getelementptr i8, ptr %pay, i64 __LEN_OFF__
+  store i64 %len, ptr %lenp
+  %isdir = call i1 @__man_std_fs_is_dir(ptr %path, i64 %plen)
+  %isdir8 = zext i1 %isdir to i8
+  %isdirp = getelementptr i8, ptr %pay, i64 __ISDIR_OFF__
+  store i8 %isdir8, ptr %isdirp
+  %issym = call i1 @__man_std_fs_is_symlink(ptr %path, i64 %plen)
+  %issym8 = zext i1 %issym to i8
+  %issymp = getelementptr i8, ptr %pay, i64 __ISSYM_OFF__
+  store i8 %issym8, ptr %issymp
+  ret void
+none:
+  store i32 __META_NONE__, ptr %out
+  ret void
+}
+
+"#
+                        .replace("__SIZE_SOME__", &size_some.to_string())
+                        .replace("__META_SOME__", &meta_some.to_string())
+                        .replace("__META_NONE__", &meta_none.to_string())
+                        .replace("__META_PAY__", &meta_pay.to_string())
+                        .replace("__SIZE_PAY__", &size_pay.to_string())
+                        .replace("__LEN_OFF__", &len_off.to_string())
+                        .replace("__ISDIR_OFF__", &isdir_off.to_string())
+                        .replace("__ISSYM_OFF__", &issym_off.to_string());
+                    late_helpers.push_str(&helper);
+                }
+            }
         }
     }
     // 失败语义：所有检查失败都跳到同一个 panic 入口。
@@ -4566,6 +4617,45 @@ fn option_i64_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
             .position(|v| v.name == "None" && v.fields.is_empty());
         if let (Some(s), Some(n)) = (some, none) {
             return Some((def.payload_offset, s as u32, n as u32));
+        }
+    }
+    None
+}
+
+/// 2027-01-02 GL-08：`Option<std::fs::Metadata>` 布局 →（Option 类型、payload 偏移、
+/// Some/None tag、Metadata 类型）。
+fn option_metadata_layout(types: &TypeTable) -> Option<(TyId, u64, u32, u32, TyId)> {
+    for i in 0..types.len() {
+        let ty = TyId(i as u32);
+        let l_types::TyData::Enum(eid) = types.data(ty) else {
+            continue;
+        };
+        let Some(def) = types.enum_def(*eid) else {
+            continue;
+        };
+        let Some(some) = def
+            .variants
+            .iter()
+            .position(|v| v.name == "Some" && v.fields.len() == 1)
+        else {
+            continue;
+        };
+        let Some(none) = def
+            .variants
+            .iter()
+            .position(|v| v.name == "None" && v.fields.is_empty())
+        else {
+            continue;
+        };
+        let inner = def.variants[some].fields[0];
+        let l_types::TyData::Struct(sid) = types.data(inner) else {
+            continue;
+        };
+        let Some(sd) = types.struct_def(*sid) else {
+            continue;
+        };
+        if sd.name == "std::fs::Metadata" {
+            return Some((ty, def.payload_offset, some as u32, none as u32, inner));
         }
     }
     None
@@ -16116,6 +16206,28 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             );
                             ctx.out.push_str(&format!(
                                 "  call void @__man_std_fs_file_size(ptr {arr}, ptr {sp}, i64 {sl})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
+                        "fs.metadata" => {
+                            let (sv, _st) = emit_operand(ctx, &args[0]);
+                            let sp = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sp} = extractvalue {{ i8*, i64 }} {sv}, 0\n"
+                            ));
+                            let sl = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sl} = extractvalue {{ i8*, i64 }} {sv}, 1\n"
+                            ));
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_fs_metadata(ptr {arr}, ptr {sp}, i64 {sl})\n"
                             ));
                             let t = ctx.tmp();
                             ctx.out

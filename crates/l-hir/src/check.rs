@@ -1798,6 +1798,22 @@ impl Checker<'_> {
                 }
                 Some(option_ty_for(self.types, i64_ty))
             }
+            "fs.metadata" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::metadata` 需要 1 个参数：`std::fs::metadata(path: &Path) -> Option<Metadata>`",
+                    ));
+                } else {
+                    self.check_std_str_arg(&mut args[0], str_ref, "std::fs::metadata 的路径参数");
+                }
+                let meta = metadata_ty_for(self.types);
+                // codegen 的 metadata helper 复用 `__man_std_fs_file_size`（写 Option<i64> out）；
+                // 即使本函数签名只用 Option<Metadata>，也确保 Option<i64> 布局类型已登记。
+                let _ = option_ty_for(self.types, i64_ty);
+                Some(option_ty_for(self.types, meta))
+            }
             "fs.is_dir" | "fs.is_file" | "fs.is_symlink" => {
                 let what = if name == "fs.is_dir" {
                     "std::fs::is_dir"
@@ -11415,6 +11431,24 @@ fn option_ty_for(types: &mut TypeTable, inner: TyId) -> TyId {
         vec![
             ("Some".to_string(), vec![inner]),
             ("None".to_string(), vec![]),
+        ],
+    )
+}
+
+/// 2027-01-02 GL-08：内建 `std::fs::Metadata` 结构体（复用同一 TyId）。
+fn metadata_ty_for(types: &mut TypeTable) -> TyId {
+    let name = "std::fs::Metadata";
+    if let Some(t) = types.struct_named(name) {
+        return t;
+    }
+    let i64_ty = types.i64();
+    let bool_ty = types.bool();
+    types.define_struct(
+        name,
+        vec![
+            ("len".to_string(), i64_ty),
+            ("is_dir".to_string(), bool_ty),
+            ("is_symlink".to_string(), bool_ty),
         ],
     )
 }

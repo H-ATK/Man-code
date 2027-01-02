@@ -104,7 +104,7 @@ fn env_platform_is_capability_not_std_installation() {
     let p = home.join("use_std.man");
     std::fs::write(
         &p,
-        "#[panic_handler]\nfn on_panic() ! { loop { } }\nuse std::fs::metadata\nfn main() i64 {\n    return 0i64\n}\n",
+        "#[panic_handler]\nfn on_panic() ! { loop { } }\nuse std::fs::copy\nfn main() i64 {\n    return 0i64\n}\n",
     )
     .expect("写源码");
     let out = Command::new(lanc())
