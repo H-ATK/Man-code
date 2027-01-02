@@ -2198,6 +2198,20 @@ impl<'a> Parser<'a> {
                     inner: Box::new(inner),
                 }
             }
+            // 2027-01-02 GL-04f：类型位置 `&&T` / `&&mut T`（词法把 `&&` 合成逻辑与 token，
+            // 类型位置解释为两层不可变引用；`&&mut T` = `& (&mut T)`，与 `& &T` 完全等价）。
+            TokenKind::AmpAmp => {
+                self.bump();
+                let inner_mutable = self.eat(&TokenKind::Mut);
+                let inner = self.parse_type();
+                Type::Ref {
+                    mutable: false,
+                    inner: Box::new(Type::Ref {
+                        mutable: inner_mutable,
+                        inner: Box::new(inner),
+                    }),
+                }
+            }
 
             TokenKind::Star => {
                 self.bump();

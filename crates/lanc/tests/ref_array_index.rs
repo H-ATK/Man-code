@@ -42,7 +42,7 @@ fn run(tag: &str, body: &str, mode: &str) -> (Option<i32>, String, String) {
 fn ref_array_index_run() {
     let body = r#"
 fn sum(q: &[i64; 3]) i64 { return q[0] + q[2] }
-fn ssum(q: & &[i64]) i64 { return q[0] + q[1] }
+fn ssum(q: &&[i64]) i64 { return q[0] + q[1] }
 fn fill(q: &mut [i64; 3]) {
     q[0] = 2i64
     q[1] = 9i64
@@ -69,7 +69,7 @@ fn main() i64 {
     let rs = &sl
     if rs[0] != 4i64 { return 6i64 }
     if ssum(&sl) != 9i64 { return 7i64 }
-    let rrs = &rs
+    let rrs: &&&[i64] = &rs
     if rrs[2] != 6i64 { return 8i64 }
     let mut c: [i64; 3] = [1i64, 2i64, 3i64]
     bump(&mut c)
