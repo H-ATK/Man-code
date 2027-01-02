@@ -8386,29 +8386,37 @@ impl<'a> Mono<'a> {
                 then,
                 otherwise,
                 span,
-            } => Stmt::IfLet {
-                pat: self.rewrite_match_pat(pat, map),
-                scrutinee: self.rewrite_expr(scrutinee, map),
-                guard: guard.as_ref().map(|g| self.rewrite_expr(g, map)),
-                then: self.rewrite_block(then, map),
-                otherwise: otherwise
-                    .as_ref()
-                    .map(|s| Box::new(self.rewrite_stmt(s, map))),
-                span: *span,
-            },
+            } => {
+                let scrut_ty = self.infer_expr_type(scrutinee, map);
+                let pat = self.rewrite_match_pat(pat, map, scrut_ty.as_ref());
+                Stmt::IfLet {
+                    pat,
+                    scrutinee: self.rewrite_expr(scrutinee, map),
+                    guard: guard.as_ref().map(|g| self.rewrite_expr(g, map)),
+                    then: self.rewrite_block(then, map),
+                    otherwise: otherwise
+                        .as_ref()
+                        .map(|s| Box::new(self.rewrite_stmt(s, map))),
+                    span: *span,
+                }
+            }
             Stmt::LetElse {
                 pat,
                 init,
                 guard,
                 else_block,
                 span,
-            } => Stmt::LetElse {
-                pat: self.rewrite_match_pat(pat, map),
-                init: self.rewrite_expr(init, map),
-                guard: guard.as_ref().map(|g| self.rewrite_expr(g, map)),
-                else_block: self.rewrite_block(else_block, map),
-                span: *span,
-            },
+            } => {
+                let init_ty = self.infer_expr_type(init, map);
+                let pat = self.rewrite_match_pat(pat, map, init_ty.as_ref());
+                Stmt::LetElse {
+                    pat,
+                    init: self.rewrite_expr(init, map),
+                    guard: guard.as_ref().map(|g| self.rewrite_expr(g, map)),
+                    else_block: self.rewrite_block(else_block, map),
+                    span: *span,
+                }
+            }
             Stmt::Loop { body, span } => Stmt::Loop {
                 body: self.rewrite_block(body, map),
                 span: *span,
@@ -8464,7 +8472,12 @@ impl<'a> Mono<'a> {
         }
     }
 
-    fn rewrite_match_pat(&mut self, p: &MatchPat, map: &HashMap<String, Type>) -> MatchPat {
+    fn rewrite_match_pat(
+        &mut self,
+        p: &MatchPat,
+        map: &HashMap<String, Type>,
+        scrut_ty: Option<&Type>,
+    ) -> MatchPat {
         match p {
             MatchPat::GenericVariant {
                 name,
@@ -8498,11 +8511,41 @@ impl<'a> Mono<'a> {
                 path,
                 bindings,
                 span,
-            } => MatchPat::Variant {
-                path: self.rewrite_bare_generic_path(path, *span),
-                bindings: bindings.clone(),
-                span: *span,
-            },
+            } => {
+                // 2027-01-02 GL-04b：裸泛型枚举变体模式可由 scrutinee 的具体实例类型反推泛型实参
+                // （`match a { Arr::Data(d) => .. }`，`a: Arr<3>`）；无法反推才走默认值/缺实参诊断。
+                if path.len() == 2 && self.generic_enums.contains_key(&path[0]) {
+                    if let Some(ty) = scrut_ty {
+                        let mut eff = self.normalize_instance_type(ty, 0);
+                        while let Type::Ref { inner, .. } = eff {
+                            eff = *inner;
+                        }
+                        let derived = match &eff {
+                            Type::Named(n) => self.inst_type_sources.get(n).cloned(),
+                            Type::Generic { name, args } => Some((name.clone(), args.clone())),
+                            _ => None,
+                        };
+                        if let Some((base, args)) = derived {
+                            if base == path[0] {
+                                if let Some(spec) =
+                                    self.request_type_instance(&path[0], &args, *span)
+                                {
+                                    return MatchPat::Variant {
+                                        path: vec![spec, path[1].clone()],
+                                        bindings: bindings.clone(),
+                                        span: *span,
+                                    };
+                                }
+                            }
+                        }
+                    }
+                }
+                MatchPat::Variant {
+                    path: self.rewrite_bare_generic_path(path, *span),
+                    bindings: bindings.clone(),
+                    span: *span,
+                }
+            }
             other => other.clone(),
         }
     }
@@ -10242,9 +10285,14 @@ impl<'a> Mono<'a> {
         }
     }
 
-    fn rewrite_arm(&mut self, a: &MatchArm, map: &HashMap<String, Type>) -> MatchArm {
+    fn rewrite_arm(
+        &mut self,
+        a: &MatchArm,
+        map: &HashMap<String, Type>,
+        scrut_ty: Option<&Type>,
+    ) -> MatchArm {
         MatchArm {
-            pat: self.rewrite_match_pat(&a.pat, map),
+            pat: self.rewrite_match_pat(&a.pat, map, scrut_ty),
             guard: a.guard.as_ref().map(|g| self.rewrite_expr(g, map)),
             body: self.rewrite_expr(&a.body, map),
             span: a.span,
@@ -10941,11 +10989,19 @@ impl<'a> Mono<'a> {
                 scrutinee,
                 arms,
                 span,
-            } => Expr::Match {
-                scrutinee: Box::new(self.rewrite_expr(scrutinee, map)),
-                arms: arms.iter().map(|a| self.rewrite_arm(a, map)).collect(),
-                span: *span,
-            },
+            } => {
+                let scrut_ty = self.infer_expr_type(scrutinee, map);
+                let scrutinee = self.rewrite_expr(scrutinee, map);
+                let arms = arms
+                    .iter()
+                    .map(|a| self.rewrite_arm(a, map, scrut_ty.as_ref()))
+                    .collect();
+                Expr::Match {
+                    scrutinee: Box::new(scrutinee),
+                    arms,
+                    span: *span,
+                }
+            }
             Expr::Try { expr, span } => Expr::Try {
                 expr: Box::new(self.rewrite_expr(expr, map)),
                 span: *span,

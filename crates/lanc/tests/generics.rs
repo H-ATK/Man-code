@@ -853,6 +853,7 @@ fn main() i64 {
 
 /// GL-11a：默认泛型裸路径/裸模式负例——无默认值枚举/部分默认/无默认值关联函数/
 /// 实参推断与 `Opt<u8>` 注解冲突（`let` 注解不再算“无法推断”，实参优先）。
+/// （裸泛型枚举模式已可由 scrutinee 类型推断，见 `generic_enum_pattern_infer` 正例。）
 #[test]
 fn bare_generic_default_paths_diagnostics() {
     prepare("bareneg");
@@ -863,12 +864,6 @@ fn bare_generic_default_paths_diagnostics() {
             "enum Plain<T> { A(T), B }\nfn main() i64 {\n    let p = Plain::A(1)\n    return 0i64\n}\n",
             "E-TYPE-MISMATCH",
             "无法推断泛型枚举 `Plain` 的泛型实参",
-        ),
-        (
-            "bare_pat_nodefault",
-            "enum Plain<T> { A(T), B }\nfn main() i64 {\n    let p: Plain<i64> = Plain::<i64>::A(1i64)\n    let x: i64 = match p {\n        Plain::A(n) => n,\n        Plain::B => -1i64,\n    }\n    return x\n}\n",
-            "E-TYPE-MISMATCH",
-            "泛型 `Plain` 的裸路径 `Plain::A` 缺少泛型实参（`T` 没有默认值）",
         ),
         (
             "bare_partial_default",
