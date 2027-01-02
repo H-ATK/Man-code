@@ -8921,6 +8921,11 @@ impl<'a> Mono<'a> {
                             args: tys,
                         });
                     }
+                    // 2027-01-02 GL-11c R12：内置 Region 构造器的返回类型（mono 不含
+                    // 标准库 builtin 签名表；泛型 `A: Allocator` 需要从 `&mut Region` 推断 A）。
+                    if n == "region_new" {
+                        return Some(Type::Named("Region".to_string()));
+                    }
                     None
                 }
                 Expr::Variant { path, .. } if path.len() == 2 => {
@@ -9103,6 +9108,14 @@ impl<'a> Mono<'a> {
                         }
                     }
                     None
+                }
+                Expr::Variant { path, .. }
+                    if path.len() == 3
+                        && path[0] == "std"
+                        && path[1] == "alloc"
+                        && path[2] == "region_new" =>
+                {
+                    Some(Type::Named("Region".to_string()))
                 }
                 _ => None,
             },

@@ -4749,7 +4749,7 @@ fn alloc_with<A: Allocator>(a: &mut A, size: usize, align: usize) Result<*mut u8
 fn main() i64 {{
     let mut base: *mut u8 = 0i64 as *mut u8
     unsafe {{ base = B as *mut u8 }}
-    let mut r: Region = std::alloc::region_new(base, 64usize)
+    let mut r = std::alloc::region_new(base, 64usize)
     let p = alloc_with(&mut r, 8usize, 8usize)
     let q: *mut u8 = match p {{
         Result::Ok(x) => x,
