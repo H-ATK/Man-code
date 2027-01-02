@@ -1177,7 +1177,9 @@ pub fn emit_module_opts_debug(
     let std_readdir = std_runtime_used(mir, "fs.read_dir");
     let std_write = std_runtime_used(mir, "fs.write_string") || std_runtime_used(mir, "fs.write");
     let std_readbytes = std_runtime_used(mir, "fs.read");
-    let std_file_open = std_runtime_used(mir, "fs.open") || std_runtime_used(mir, "fs.create");
+    let std_file_open = std_runtime_used(mir, "fs.open")
+        || std_runtime_used(mir, "fs.open_mode")
+        || std_runtime_used(mir, "fs.create");
     let std_file_read = std_runtime_used(mir, "fs.read_some");
     let std_file_write = std_runtime_used(mir, "fs.write_some");
     let std_file_flush = std_runtime_used(mir, "fs.flush_file");
@@ -1471,7 +1473,9 @@ pub fn emit_module_opts_debug(
             late_helpers.push_str(
                 "@.std.mode.rb = private unnamed_addr constant [3 x i8] c\"rb\\00\"\n\
                  @.std.mode.wb = private unnamed_addr constant [3 x i8] c\"wb\\00\"\n\
-                 @.std.mode.ab = private unnamed_addr constant [3 x i8] c\"ab\\00\"\n\n",
+                 @.std.mode.ab = private unnamed_addr constant [3 x i8] c\"ab\\00\"\n\
+                 @.std.mode.rw = private unnamed_addr constant [4 x i8] c\"r+b\\00\"\n\
+                 @.std.mode.wpb = private unnamed_addr constant [4 x i8] c\"w+b\\00\"\n\n",
             );
         }
         if std_args && !std_win {
@@ -3482,9 +3486,29 @@ __LOCALE__
   call void @llvm.memcpy.p0.p0.i64(ptr %pbuf, ptr %path, i64 %plen, i1 false)
   %pend = getelementptr i8, ptr %pbuf, i64 %plen
   store i8 0, ptr %pend
-  %iscreate = icmp ne i32 %mode, 0
-  %mp = select i1 %iscreate, ptr @.std.mode.wb, ptr @.std.mode.rb
-  %f = call ptr @fopen(ptr %pbuf, ptr %mp)
+  %isread = icmp eq i32 %mode, 0
+  %iswrite = icmp eq i32 %mode, 1
+  %isappend = icmp eq i32 %mode, 2
+  %mp1 = select i1 %iswrite, ptr @.std.mode.wb, ptr @.std.mode.rw
+  %mp2 = select i1 %isappend, ptr @.std.mode.ab, ptr %mp1
+  %mp = select i1 %isread, ptr @.std.mode.rb, ptr %mp2
+  %f0 = call ptr @fopen(ptr %pbuf, ptr %mp)
+  %f0nul = icmp eq ptr %f0, null
+  %isrw = icmp eq i32 %mode, 3
+  %retry = and i1 %f0nul, %isrw
+  br i1 %retry, label %retry_rw, label %after
+retry_rw:
+  %probe = call ptr @fopen(ptr %pbuf, ptr @.std.mode.rb)
+  %probe_ok = icmp ne ptr %probe, null
+  br i1 %probe_ok, label %fail_rw, label %create_rw
+create_rw:
+  %f1 = call ptr @fopen(ptr %pbuf, ptr @.std.mode.wpb)
+  br label %after
+fail_rw:
+  %closed = call i32 @fclose(ptr %probe)
+  br label %after
+after:
+  %f = phi ptr [%f0, %entry], [%f1, %create_rw], [null, %fail_rw]
   %fnul = icmp eq ptr %f, null
   br i1 %fnul, label %none, label %some
 some:
@@ -16189,7 +16213,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             // `store i1` 写入 1 字节（与 StrEq/StrPred 同口径）。
                             return (t, "i1".to_string());
                         }
-                        "fs.open" | "fs.create" => {
+                        "fs.open" | "fs.create" | "fs.open_mode" => {
                             let (sv, _st) = emit_operand(ctx, &args[0]);
                             let sp = ctx.tmp();
                             ctx.out.push_str(&format!(
@@ -16199,7 +16223,18 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             ctx.out.push_str(&format!(
                                 "  {sl} = extractvalue {{ i8*, i64 }} {sv}, 1\n"
                             ));
-                            let mode = if name == "fs.create" { "1" } else { "0" };
+                            let mode = if name == "fs.open_mode" {
+                                // OpenMode 是仅含 tag 的枚举聚合；值操作数即 `%enum.N`。
+                                let (mv, mt) = emit_operand(ctx, &args[1]);
+                                let tag = ctx.tmp();
+                                ctx.out
+                                    .push_str(&format!("  {tag} = extractvalue {mt} {mv}, 0\n"));
+                                tag
+                            } else if name == "fs.create" {
+                                "1".to_string()
+                            } else {
+                                "0".to_string()
+                            };
                             let arr = ctx.entry_alloca(
                                 format!("alloca {llret}, align 8"),
                                 types.layout_of(ret_ty).size,

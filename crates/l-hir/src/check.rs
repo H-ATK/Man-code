@@ -1304,7 +1304,7 @@ impl Checker<'_> {
     }
 
     /// GL-08（2027-01-02）：host std 运行时内建调用（`Callee::Lib{lib:"std", name:"模块.函数"}`）
-    /// 的类型检查。表内 5 个 API 按固定签名定型；表外（未知名字）按普通库函数处理（类型未知 None）。
+    /// 的类型检查。表内 API 按固定签名定型；表外（未知名字）按普通库函数处理（类型未知 None）。
     fn check_std_runtime_call(
         &mut self,
         name: &str,
@@ -1720,14 +1720,33 @@ impl Checker<'_> {
                 } else {
                     "std::fs::create"
                 };
-                if args.len() != 1 {
+                let open_with_mode = name == "fs.open" && args.len() == 2;
+                let arity_ok = if name == "fs.open" {
+                    args.len() == 1 || args.len() == 2
+                } else {
+                    args.len() == 1
+                };
+                if !arity_ok && name == "fs.open" {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::open` 需要 1 或 2 个参数：`std::fs::open(path: &Path) -> Option<File>` / `std::fs::open(path: &Path, mode: OpenMode) -> Option<File>`",
+                    ));
+                } else if !arity_ok {
                     self.diags.push(Diagnostic::error(
                         codes::WRONG_ARITY,
                         span,
                         format!("`{what}` 需要 1 个参数：`{what}(path: &Path) -> Option<File>`"),
                     ));
-                } else {
+                }
+                if arity_ok {
                     self.check_std_str_arg(&mut args[0], str_ref, &format!("{what} 的路径参数"));
+                }
+                if open_with_mode {
+                    let mode_ty = open_mode_ty_for(self.types);
+                    if let Some(t) = self.infer(&mut args[1], Some(mode_ty)) {
+                        self.expect(t, mode_ty, args[1].span, "std::fs::open 的打开模式参数");
+                    }
                 }
                 Some(option_ty_for(self.types, i64_ty))
             }
@@ -11462,6 +11481,23 @@ fn metadata_ty_for(types: &mut TypeTable) -> TyId {
             ("len".to_string(), i64_ty),
             ("is_dir".to_string(), bool_ty),
             ("is_symlink".to_string(), bool_ty),
+        ],
+    )
+}
+
+/// 2027-01-02 GL-08：内建 `std::fs::OpenMode`（复用同一 TyId；Read/Write/Append/ReadWrite）。
+fn open_mode_ty_for(types: &mut TypeTable) -> TyId {
+    let name = "std::fs::OpenMode";
+    if let Some(t) = types.enum_named(name) {
+        return t;
+    }
+    types.define_enum(
+        name,
+        vec![
+            ("Read".to_string(), vec![]),
+            ("Write".to_string(), vec![]),
+            ("Append".to_string(), vec![]),
+            ("ReadWrite".to_string(), vec![]),
         ],
     )
 }

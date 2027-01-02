@@ -1997,9 +1997,9 @@ impl Resolver<'_> {
         if u.path.len() == 1 && u.path[0] == "std" {
             return;
         }
-        // GL-08（2027-01-02）：`use std::<module>::<name>` —— 导入核心/分配内建 std 导出
-        // （与 2 段路径别名同一映射表）。其它 std 模块（fs/process/env/thread/time/io）运行时未接入：
-        // 能力位为假 → 具体 E-PLATFORM-*；能力满足 → 落到既有库查找（E-LIB-NOT-FOUND，不假称可用）。
+        // GL-08（2027-01-02）：`use std::<module>::<name>` —— 先匹配 core/alloc 内建 std 导出
+        // （与 2 段路径别名同一映射表）；host std 成员再查 std_runtime_export（fs/process/env/
+        // time/io 的部分 v1 API 已接入，thread 等仍按能力门/未接入诊断处理）。
         if u.path.first().map(|s| s == "std").unwrap_or(false) && u.path.len() >= 3 {
             let module = u.path[1].clone();
             let member = u.path.last().cloned().unwrap_or_default();
@@ -2015,6 +2015,7 @@ impl Resolver<'_> {
             if (module == "fs" && member == "File")
                 || (module == "path" && member == "Path")
                 || (module == "fs" && member == "Path")
+                || (module == "fs" && member == "OpenMode")
                 || (module == "io" && (member == "Stdout" || member == "Stderr"))
                 || (module == "io" && (member == "Stdin" || member == "IoError"))
             {
@@ -2371,6 +2372,10 @@ impl Resolver<'_> {
                     // GL-11c（2027-01-02）v1 过渡：`IoError` 是 OS errno 码（i64）；完整
                     // `io::Error` 结构/`Result` 错误面仍待续。
                     self.types.i64()
+                } else if name == "OpenMode" {
+                    // GL-08（2027-01-02）：`std::fs::OpenMode` 最小集（Read/Write/Append/ReadWrite）；
+                    // v1 供双参数 `std::fs::open(path, mode)` 使用。
+                    open_mode_ty_for(&mut self.types)
                 } else {
                     self.diags.push(
                         Diagnostic::error(
@@ -8637,6 +8642,28 @@ impl Resolver<'_> {
             };
         }
 
+        // GL-08（2027-01-02）：`std::fs::OpenMode` 的无载荷变体（Read/Write/Append/ReadWrite）。
+        if enum_name == "OpenMode" {
+            let allowed: &[&str] = &["Read", "Write", "Append", "ReadWrite"];
+            let enum_ty = open_mode_ty_for(&mut self.types);
+            if !allowed.contains(&variant_name.as_str()) {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::VARIANT_UNKNOWN,
+                        span,
+                        format!("`OpenMode` 没有变体 `{variant_name}`"),
+                    )
+                    .with_help(format!("可用变体：{}", allowed.join("、"))),
+                );
+                return HirExprKind::Error;
+            }
+            let index = self
+                .types
+                .variant_index(enum_ty, variant_name)
+                .unwrap_or_default() as u32;
+            return HirExprKind::Variant { enum_ty, index };
+        }
+
         // GL-04e：跨包显式引用 `#[internal]` 枚举（构造/模式）→ E-ITEM-INTERNAL。
         if self.type_names.contains_key(enum_name) {
             self.check_internal(enum_name, span, InternalKind::Type);
@@ -9134,7 +9161,7 @@ impl Resolver<'_> {
                 span,
                 format!("`{what}`：std 模块 `{module}` 的 host 运行时尚未接入编译器（GL-08 余项）"),
             )
-            .with_help("当前内建 std 仅覆盖 core/alloc 面（std::str/String/Vec/HashMap/Box/mem，映射既有内建）；fs/process/env/thread/time/io 的运行时参考在 std/（独立 Rust 验证，未接入 lanc）"),
+            .with_help("内建 std 已接入部分 host API（env/fs/time/process/io 的 Option/bool v1 面，含 OpenMode 与显式 File 句柄）；threads、io::Error/Result、File RAII、平台原生 Path、io::Write trait、allocator/Region 等仍待续"),
         );
         Callee::Fn(FnId(u32::MAX))
     }
@@ -9665,6 +9692,23 @@ impl Resolver<'_> {
     }
 }
 
+/// GL-08（2027-01-02）：内建 `std::fs::OpenMode`（复用同一 TyId；无载荷变体）。
+fn open_mode_ty_for(types: &mut TypeTable) -> TyId {
+    let name = "std::fs::OpenMode";
+    if let Some(t) = types.enum_named(name) {
+        return t;
+    }
+    types.define_enum(
+        name,
+        vec![
+            ("Read".to_string(), vec![]),
+            ("Write".to_string(), vec![]),
+            ("Append".to_string(), vec![]),
+            ("ReadWrite".to_string(), vec![]),
+        ],
+    )
+}
+
 /// GL-08（2027-01-02）：host std 运行时首切片导出表（仅 64 位有 OS 目标；见 [`Resolver::std_runtime_export_ok`]）。
 /// 这些名字反映射为 `Callee::Lib{lib:"std", name}`；codegen 发 libc helper（env::var →
 /// getenv+UTF-8 校验；fs::read_to_string → fopen/fread 循环 + UTF-8 校验；fs::write_string →
@@ -9731,7 +9775,7 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
 /// GL-11c/GL-08（2027-01-02）：内建类型/模块路径别名（`String::from`/`Vec::new`/`str::get`/
 /// `HashMap::with_capacity`/`Box::new`…）。2 段（`String::from`）与 `std::` 前缀 3 段
 /// （`std::String::from`/`std::str::get`/`std::mem::drop`）共用同一映射；`mem::drop/replace/swap`
-/// 只在 `std::` 下暴露。`std::fs/thread/time/io/process/env` 未接入运行时，不在此表。
+/// 只在 `std::` 下暴露。此表只含 core/alloc 路径别名；host std 成员由 `std_runtime_export` 另表解析。
 fn builtin_path_alias(path: &[String]) -> Option<Callee> {
     let is_std = path.first().map(|s| s == "std").unwrap_or(false);
     let p = if is_std { &path[1..] } else { path };

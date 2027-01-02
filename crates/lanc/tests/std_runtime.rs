@@ -412,6 +412,18 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-TYPE-MISMATCH",
         ),
         (
+            "fs_open_mode_wrong_type",
+            "let _o: Option<File> = std::fs::open(\"x\", 1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "fs_open_mode_wrong_arity",
+            "let _o: Option<File> = std::fs::open(\"x\", OpenMode::Read, 1i64)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
             "fs_read_some_wrong_buf",
             "let _o: Option<i64> = std::fs::read_some(1i64, 2i64)",
             vec!["--check"],
@@ -1620,4 +1632,97 @@ fn host_std_fs_copy_roundtrip() {
     let sp = p.to_str().expect("utf8").to_string();
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "copy 程序应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-08：`std::fs::OpenMode`（Read/Write/Append/ReadWrite）与双参数
+/// `std::fs::open(path, mode)`：Write 创建/截断、Append 追加、Read 只读、ReadWrite 不截断且
+/// 缺失时创建；`use std::fs::OpenMode` / `use std::fs::open` 均可用。
+#[test]
+fn host_std_fs_open_modes() {
+    let home = prepare("home_openmode");
+    let dir = prepare("openmode");
+    let path = dir.join("mode.txt");
+    let new_file = dir.join("newmode.txt");
+    let missing = dir.join("missingmode.txt");
+    let man = |p: &Path| p.display().to_string().replace('\\', "/");
+    let src = format!(
+        r#"{HDR}use std::fs::OpenMode
+use std::fs::open
+fn main() i64 {{
+    if !std::fs::write_string("{}", "abc") {{ return 1i64 }}
+    let w = open("{}", OpenMode::Write)
+    let f: File = match w {{ Option::Some(x) => x, Option::None => 0i64 }}
+    if f == 0i64 {{ return 2i64 }}
+    let d: [u8; 3] = [88u8, 89u8, 90u8]
+    let wn = std::fs::write_some(f, &d)
+    match wn {{ Option::Some(n) => {{ if n != 3i64 {{ return 3i64 }} }}, Option::None => {{ return 4i64 }} }}
+    if !std::fs::close_file(f) {{ return 5i64 }}
+    let o = std::fs::read_to_string("{}")
+    match o {{ Option::Some(s) => {{ if !string_eq_str(s, "XYZ") {{ return 6i64 }} }}, Option::None => {{ return 7i64 }} }}
+    let a = open("{}", OpenMode::Append)
+    let g: File = match a {{ Option::Some(x) => x, Option::None => 0i64 }}
+    if g == 0i64 {{ return 8i64 }}
+    let d2: [u8; 3] = [49u8, 50u8, 51u8]
+    let _ = std::fs::write_some(g, &d2)
+    if !std::fs::close_file(g) {{ return 9i64 }}
+    let o2 = std::fs::read_to_string("{}")
+    match o2 {{ Option::Some(s) => {{ if !string_eq_str(s, "XYZ123") {{ return 10i64 }} }}, Option::None => {{ return 11i64 }} }}
+    let r = open("{}", OpenMode::Read)
+    let h: File = match r {{ Option::Some(x) => x, Option::None => 0i64 }}
+    if h == 0i64 {{ return 12i64 }}
+    let mut buf: [u8; 2] = [0u8, 0u8]
+    let rn = std::fs::read_some(h, &mut buf)
+    match rn {{ Option::Some(n) => {{ if n != 2i64 {{ return 13i64 }} }}, Option::None => {{ return 14i64 }} }}
+    if buf[0] != 88u8 {{ return 15i64 }}
+    if buf[1] != 89u8 {{ return 16i64 }}
+    if !std::fs::close_file(h) {{ return 17i64 }}
+    let rw = open("{}", OpenMode::ReadWrite)
+    let k: File = match rw {{ Option::Some(x) => x, Option::None => 0i64 }}
+    if k == 0i64 {{ return 18i64 }}
+    let d3: [u8; 1] = [81u8]
+    let wn2 = std::fs::write_some(k, &d3)
+    match wn2 {{ Option::Some(n) => {{ if n != 1i64 {{ return 19i64 }} }}, Option::None => {{ return 20i64 }} }}
+    if !std::fs::close_file(k) {{ return 21i64 }}
+    let o3 = std::fs::read_to_string("{}")
+    match o3 {{ Option::Some(s) => {{ if !string_eq_str(s, "QYZ123") {{ return 22i64 }} }}, Option::None => {{ return 23i64 }} }}
+    let m = open("{}", OpenMode::Read)
+    match m {{ Option::Some(_x) => {{ return 24i64 }}, Option::None => {{}} }}
+    let n = open("{}", OpenMode::ReadWrite)
+    let q: File = match n {{ Option::Some(x) => x, Option::None => 0i64 }}
+    if q == 0i64 {{ return 25i64 }}
+    let d4: [u8; 2] = [78u8, 79u8]
+    let _ = std::fs::write_some(q, &d4)
+    if !std::fs::close_file(q) {{ return 26i64 }}
+    let o4 = std::fs::read_to_string("{}")
+    match o4 {{ Option::Some(s) => {{ if !string_eq_str(s, "NO") {{ return 27i64 }} }}, Option::None => {{ return 28i64 }} }}
+    return 0i64
+}}
+"#,
+        man(&path),
+        man(&path),
+        man(&path),
+        man(&path),
+        man(&path),
+        man(&path),
+        man(&path),
+        man(&path),
+        man(&missing),
+        man(&new_file),
+        man(&new_file)
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--check", &sp], &[]);
+    assert_eq!(c, Some(0), "OpenMode 程序应通过 --check：{out}{err}");
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "OpenMode 程序应 exit 0：{out}{err}");
+    assert_eq!(
+        std::fs::read_to_string(&path).expect("读回 mode 文件"),
+        "QYZ123"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&new_file).expect("读回新建文件"),
+        "NO"
+    );
 }

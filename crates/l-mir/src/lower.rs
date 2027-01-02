@@ -10442,14 +10442,23 @@ impl<'a> FnBuilder<'a> {
                             ret: ty,
                         })
                     }
-                    HirCallee::Lib { lib, name } => Some(Rvalue::Call {
-                        callee: Callee::Lib {
-                            lib: lib.clone(),
-                            name: name.clone(),
-                        },
-                        args: lowered,
-                        ret: ty,
-                    }),
+                    HirCallee::Lib { lib, name } => {
+                        // GL-08（2027-01-02）：双参数 `std::fs::open(path, OpenMode)` 使用独立
+                        // codegen helper 名；单参数 `open(path)` 保持只读旧行为。
+                        let runtime_name = if lib == "std" && name == "fs.open" && args.len() == 2 {
+                            "fs.open_mode".to_string()
+                        } else {
+                            name.clone()
+                        };
+                        Some(Rvalue::Call {
+                            callee: Callee::Lib {
+                                lib: lib.clone(),
+                                name: runtime_name,
+                            },
+                            args: lowered,
+                            ret: ty,
+                        })
+                    }
                     // L8b-3：原子内建 → 原子指令（内存序是编译期常量，checker 已校验）
                     HirCallee::Atomic(kind) => {
                         let order_of = |idx: usize| match &args.get(idx)?.kind {
