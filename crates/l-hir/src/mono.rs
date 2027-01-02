@@ -11942,6 +11942,7 @@ impl<'a> Mono<'a> {
     fn check_impl_coherence(&mut self, items: &[Item]) {
         struct Pat {
             trait_name: String,
+            trait_args: Vec<Type>,
             self_ty: Type,
             params: Vec<ast::TypeParam>,
             span: Span,
@@ -11954,8 +11955,41 @@ impl<'a> Mono<'a> {
                 if !imp.type_params.is_empty() && !matches!(imp.self_ty, Type::Generic { .. }) {
                     continue;
                 }
+                // 2027-01-02 GL-04b：coherence 同时比较 trait 泛型实参（含声明默认实参/const 实参）：
+                // 同 trait 不同实参的 impl（如 `Show<i64>` 与 `Show<u8>`）互不重叠。
+                let mut trait_args = imp.trait_args.clone();
+                if let Some(tpl) = self.generic_traits.get(tn).copied() {
+                    if trait_args.is_empty() {
+                        if let Some(full) = self.trait_default_args(tn, &HashMap::new()) {
+                            trait_args = full;
+                        }
+                    } else if trait_args.len() < tpl.type_params.len() {
+                        // 只补尾部连续的类型默认值（const 默认需要求值，保守留作部分实参）。
+                        let mut tmap: HashMap<String, Type> = HashMap::new();
+                        for (p, a) in tpl.type_params.iter().zip(trait_args.iter()) {
+                            if !p.is_const {
+                                tmap.insert(p.name.clone(), a.clone());
+                            }
+                        }
+                        let mut idx = trait_args.len();
+                        while idx < tpl.type_params.len() {
+                            let p = &tpl.type_params[idx];
+                            if p.is_const {
+                                break;
+                            }
+                            let Some(def) = &p.default_ty else {
+                                break;
+                            };
+                            let t = subst_type(def, &tmap);
+                            tmap.insert(p.name.clone(), t.clone());
+                            trait_args.push(t);
+                            idx += 1;
+                        }
+                    }
+                }
                 pats.push(Pat {
                     trait_name: tn.clone(),
+                    trait_args,
                     self_ty: imp.self_ty.clone(),
                     params: imp.type_params.clone(),
                     span: imp.span,
@@ -11968,6 +12002,15 @@ impl<'a> Mono<'a> {
                 if pats[i].trait_name != pats[j].trait_name {
                     continue;
                 }
+                if !self.co_trait_args_overlap(
+                    &pats[i].trait_name,
+                    &pats[i].trait_args,
+                    &pats[i].params,
+                    &pats[j].trait_args,
+                    &pats[j].params,
+                ) {
+                    continue;
+                }
                 let ta = self.co_term(&pats[i].self_ty, 0, &pats[i].params);
                 let tb = self.co_term(&pats[j].self_ty, 1, &pats[j].params);
                 let mut subst: HashMap<(u8, String), CoTerm> = HashMap::new();
@@ -11977,9 +12020,22 @@ impl<'a> Mono<'a> {
                 }
             }
             if let Some(i) = conflict {
+                let trait_disp = if pats[j].trait_args.is_empty() {
+                    pats[j].trait_name.clone()
+                } else {
+                    format!(
+                        "{}<{}>",
+                        pats[j].trait_name,
+                        pats[j]
+                            .trait_args
+                            .iter()
+                            .map(|a| self.show_type(a))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    )
+                };
                 let msg = format!(
-                    "trait `{}` 对重叠类型重复 impl：`{}` 与 `{}` 可能覆盖同一具体类型（coherence）",
-                    pats[j].trait_name,
+                    "trait `{trait_disp}` 对重叠类型重复 impl：`{}` 与 `{}` 可能覆盖同一具体类型（coherence）",
                     self.show_type(&pats[i].self_ty),
                     self.show_type(&pats[j].self_ty)
                 );
@@ -11992,6 +12048,45 @@ impl<'a> Mono<'a> {
                 );
             }
         }
+    }
+
+    /// 两个同 trait 的 impl 的 trait 泛型实参是否可能统一（可能重叠）；非泛型 trait/无法展开时保守视为可能重叠。
+    fn co_trait_args_overlap(
+        &self,
+        trait_name: &str,
+        a_args: &[Type],
+        a_params: &[ast::TypeParam],
+        b_args: &[Type],
+        b_params: &[ast::TypeParam],
+    ) -> bool {
+        let Some(tpl) = self.generic_traits.get(trait_name).copied() else {
+            return true;
+        };
+        if a_args.is_empty() || b_args.is_empty() || a_args.len() != b_args.len() {
+            return true;
+        }
+        let mut subst: HashMap<(u8, String), CoTerm> = HashMap::new();
+        for (idx, (ta, tb)) in a_args.iter().zip(b_args.iter()).enumerate() {
+            let is_const = tpl
+                .type_params
+                .get(idx)
+                .map(|p| p.is_const)
+                .unwrap_or(false);
+            let ca = if is_const {
+                self.co_arg_term(ta, 0, a_params)
+            } else {
+                self.co_term(ta, 0, a_params)
+            };
+            let cb = if is_const {
+                self.co_arg_term(tb, 1, b_params)
+            } else {
+                self.co_term(tb, 1, b_params)
+            };
+            if !self.co_unify(&ca, &cb, a_params, b_params, &mut subst) {
+                return false;
+            }
+        }
+        true
     }
 
     fn co_arg_looks_const(&self, a: &Type, params: &[ast::TypeParam]) -> bool {
