@@ -1324,6 +1324,19 @@ impl Checker<'_> {
                 }
                 Some(option_ty_for(self.types, string_ty))
             }
+            "fs.read_dir" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::read_dir` 需要 1 个参数：`std::fs::read_dir(path: &str) -> Option<Vec<String>>`",
+                    ));
+                } else {
+                    self.check_std_str_arg(&mut args[0], str_ref, "std::fs::read_dir 的路径参数");
+                }
+                let vec_ty = self.types.vec_ty(string_ty);
+                Some(option_ty_for(self.types, vec_ty))
+            }
             "fs.write_string" => {
                 if args.len() != 2 {
                     self.diags.push(Diagnostic::error(

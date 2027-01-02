@@ -1174,6 +1174,7 @@ pub fn emit_module_opts_debug(
     // 失败返回 Option::None（不把非法 UTF-8 放进 String）；不可恢复的 OOM 走既有 panic 路径。
     let std_env = std_runtime_used(mir, "env.var");
     let std_read = std_runtime_used(mir, "fs.read_to_string");
+    let std_readdir = std_runtime_used(mir, "fs.read_dir");
     let std_write = std_runtime_used(mir, "fs.write_string") || std_runtime_used(mir, "fs.write");
     let std_readbytes = std_runtime_used(mir, "fs.read");
     let std_file_open = std_runtime_used(mir, "fs.open") || std_runtime_used(mir, "fs.create");
@@ -1256,12 +1257,18 @@ pub fn emit_module_opts_debug(
         || std_iolasterror
         || std_ioerrmsg
         || std_args
+        || std_readdir
     {
         let mut decls = String::new();
         if std_env {
             decls.push_str("declare ptr @getenv(ptr)\n");
         }
-        if std_env || std_currentdir || (std_vars && !std_win) || std_ioerrmsg {
+        if std_env
+            || std_currentdir
+            || (std_vars && !std_win)
+            || std_ioerrmsg
+            || (std_readdir && !std_win)
+        {
             decls.push_str("declare i64 @strlen(ptr)\n");
         }
         if std_read
@@ -1345,7 +1352,7 @@ pub fn emit_module_opts_debug(
                 "declare i32 @timespec_get(ptr, i32)\n"
             });
         }
-        if (std_args || std_vars) && std_win {
+        if (std_args || std_vars || std_readdir) && std_win {
             decls.push_str(
                 "declare i32 @WideCharToMultiByte(i32, i32, ptr, i32, ptr, i32, ptr, ptr)\n",
             );
@@ -1362,7 +1369,7 @@ pub fn emit_module_opts_debug(
                  declare ptr @LocalFree(ptr)\n",
             );
         }
-        if std_vars && std_win {
+        if (std_vars || std_readdir) && std_win {
             // 环境块是 UTF-16（GetEnvironmentStringsW），逐项转 UTF-8 后再按 '=' 切分。
             decls.push_str(
                 "declare ptr @GetEnvironmentStringsW()\n\
@@ -1392,6 +1399,21 @@ pub fn emit_module_opts_debug(
         }
         if std_ioerrmsg {
             decls.push_str("declare ptr @strerror(i32)\n");
+        }
+        if std_readdir && std_win {
+            decls.push_str(
+                "declare ptr @FindFirstFileW(ptr, ptr)\n\
+                 declare i32 @FindNextFileW(ptr, ptr)\n\
+                 declare i32 @FindClose(ptr)\n\
+                 declare i32 @MultiByteToWideChar(i32, i32, ptr, i32, ptr, i32)\n",
+            );
+        }
+        if std_readdir && !std_win {
+            decls.push_str(
+                "declare ptr @opendir(ptr)\n\
+                 declare ptr @readdir(ptr)\n\
+                 declare i32 @closedir(ptr)\n",
+            );
         }
         if std_stat {
             decls.push_str(if std_win {
@@ -3022,6 +3044,357 @@ fail_f:
             };
             late_helpers.push_str(args_text);
         }
+        if std_readdir {
+            if let Some((pay, some_tag, none_tag)) = option_vec_string_layout(types) {
+                let fill = |h: &str| {
+                    h.replace("__PAY__", &pay.to_string())
+                        .replace("__SOME__", &some_tag.to_string())
+                        .replace("__NONE__", &none_tag.to_string())
+                };
+                let readdir_text = if std_win {
+                    r#"define void @__man_std_fs_read_dir(ptr %out, ptr %path, i64 %plen) {
+entry:
+  %buf = alloca i8, i64 592, align 8
+  %cntv = alloca i64
+  %cnt2v = alloca i64
+  %pl32 = trunc i64 %plen to i32
+  %wn = call i32 @MultiByteToWideChar(i32 65001, i32 0, ptr %path, i32 %pl32, ptr null, i32 0)
+  %wnbad = icmp sle i32 %wn, 0
+  br i1 %wnbad, label %none, label %walloc
+walloc:
+  %wn64 = zext i32 %wn to i64
+  %wchars = add i64 %wn64, 3
+  %wbytes = mul i64 %wchars, 2
+  %wpath = call ptr @malloc(i64 %wbytes)
+  %wpathnul = icmp eq ptr %wpath, null
+  br i1 %wpathnul, label %none, label %wconv
+wconv:
+  %wrotep = call i32 @MultiByteToWideChar(i32 65001, i32 0, ptr %path, i32 %pl32, ptr %wpath, i32 %wn)
+  %wrotepbad = icmp sle i32 %wrotep, 0
+  br i1 %wrotepbad, label %free_none, label %append
+append:
+  %wslashp = getelementptr i16, ptr %wpath, i64 %wn64
+  store i16 92, ptr %wslashp
+  %wstarp = getelementptr i16, ptr %wpath, i64 %wn64
+  %wstar1 = getelementptr i16, ptr %wstarp, i64 1
+  store i16 42, ptr %wstar1
+  %wnullp = getelementptr i16, ptr %wpath, i64 %wn64
+  %wnull1 = getelementptr i16, ptr %wnullp, i64 2
+  store i16 0, ptr %wnull1
+  store i64 0, ptr %cntv
+  %h = call ptr @FindFirstFileW(ptr %wpath, ptr %buf)
+  %hi = ptrtoint ptr %h to i64
+  %hbad = icmp eq i64 %hi, -1
+  br i1 %hbad, label %free_none, label %p1body
+p1body:
+  %namep = getelementptr i8, ptr %buf, i64 44
+  %nlen = call i64 @wcslen(ptr %namep)
+  %c0 = load i16, ptr %namep
+  %c1p = getelementptr i16, ptr %namep, i64 1
+  %c1 = load i16, ptr %c1p
+  %dot0 = icmp eq i16 %c0, 46
+  %dot1 = icmp eq i16 %c1, 46
+  %is1 = icmp eq i64 %nlen, 1
+  %is2 = icmp eq i64 %nlen, 2
+  %skip1 = and i1 %is1, %dot0
+  %dotboth = and i1 %dot0, %dot1
+  %skip2 = and i1 %is2, %dotboth
+  %skip = or i1 %skip1, %skip2
+  br i1 %skip, label %p1next, label %p1inc
+p1inc:
+  %c = load i64, ptr %cntv
+  %c1v = add i64 %c, 1
+  store i64 %c1v, ptr %cntv
+  br label %p1next
+p1next:
+  %rc = call i32 @FindNextFileW(ptr %h, ptr %buf)
+  %more = icmp ne i32 %rc, 0
+  br i1 %more, label %p1body, label %p1done
+p1done:
+  %cl = call i32 @FindClose(ptr %h)
+  %n = load i64, ptr %cntv
+  %iszero = icmp eq i64 %n, 0
+  br i1 %iszero, label %some_empty, label %alloc
+alloc:
+  %nbytes = mul i64 %n, 24
+  %bt = add i64 %n, 7
+  %bits = lshr i64 %bt, 3
+  %total = add i64 %nbytes, %bits
+  %arr = call ptr @malloc(i64 %total)
+  %arrnull = icmp eq ptr %arr, null
+  br i1 %arrnull, label %free_none, label %zinit
+zinit:
+  %zi = phi i64 [ 0, %alloc ], [ %zi1, %zbody ]
+  %zdone = icmp uge i64 %zi, %bits
+  br i1 %zdone, label %open2, label %zbody
+zbody:
+  %zbase = getelementptr i8, ptr %arr, i64 %nbytes
+  %zp = getelementptr i8, ptr %zbase, i64 %zi
+  store i8 0, ptr %zp
+  %zi1 = add i64 %zi, 1
+  br label %zinit
+open2:
+  %h2 = call ptr @FindFirstFileW(ptr %wpath, ptr %buf)
+  %h2i = ptrtoint ptr %h2 to i64
+  %h2bad = icmp eq i64 %h2i, -1
+  br i1 %h2bad, label %free_arr_none, label %finit
+finit:
+  store i64 0, ptr %cnt2v
+  br label %p2body
+p2body:
+  %namep2 = getelementptr i8, ptr %buf, i64 44
+  %dnlen = call i64 @wcslen(ptr %namep2)
+  %d0 = load i16, ptr %namep2
+  %d1p = getelementptr i16, ptr %namep2, i64 1
+  %d1 = load i16, ptr %d1p
+  %ddot0 = icmp eq i16 %d0, 46
+  %ddot1 = icmp eq i16 %d1, 46
+  %dis1 = icmp eq i64 %dnlen, 1
+  %dis2 = icmp eq i64 %dnlen, 2
+  %dskip1 = and i1 %dis1, %ddot0
+  %ddotboth = and i1 %ddot0, %ddot1
+  %dskip2 = and i1 %dis2, %ddotboth
+  %dskip = or i1 %dskip1, %dskip2
+  br i1 %dskip, label %p2next, label %p2conv
+p2conv:
+  %need32 = call i32 @WideCharToMultiByte(i32 65001, i32 0, ptr %namep2, i32 -1, ptr null, i32 0, ptr null, ptr null)
+  %needbad = icmp sle i32 %need32, 0
+  br i1 %needbad, label %p2next, label %p2alloc
+p2alloc:
+  %need64 = sext i32 %need32 to i64
+  %tmp = call ptr @malloc(i64 %need64)
+  %tmpnull = icmp eq ptr %tmp, null
+  br i1 %tmpnull, label %p2next, label %p2conv2
+p2conv2:
+  %wrote = call i32 @WideCharToMultiByte(i32 65001, i32 0, ptr %namep2, i32 -1, ptr %tmp, i32 %need32, ptr null, ptr null)
+  %wbad = icmp sle i32 %wrote, 0
+  br i1 %wbad, label %p2free, label %p2str
+p2str:
+  %slen = sub i64 %need64, 1
+  %s = call { i1, ptr, i64, i64 } @__man_string_try_from(ptr %tmp, i64 %slen)
+  %sok = extractvalue { i1, ptr, i64, i64 } %s, 0
+  br i1 %sok, label %p2store, label %p2free
+p2store:
+  %c2 = load i64, ptr %cnt2v
+  %off = mul i64 %c2, 24
+  %slot = getelementptr i8, ptr %arr, i64 %off
+  %s1 = extractvalue { i1, ptr, i64, i64 } %s, 1
+  %s2 = extractvalue { i1, ptr, i64, i64 } %s, 2
+  %s3 = extractvalue { i1, ptr, i64, i64 } %s, 3
+  store ptr %s1, ptr %slot
+  %sp2 = getelementptr i8, ptr %slot, i64 8
+  store i64 %s2, ptr %sp2
+  %sp3 = getelementptr i8, ptr %slot, i64 16
+  store i64 %s3, ptr %sp3
+  %bbase = getelementptr i8, ptr %arr, i64 %nbytes
+  %boff = lshr i64 %c2, 3
+  %bp = getelementptr i8, ptr %bbase, i64 %boff
+  %cur = load i8, ptr %bp
+  %bit = and i64 %c2, 7
+  %bit8 = trunc i64 %bit to i8
+  %mask = shl i8 1, %bit8
+  %nbit = or i8 %cur, %mask
+  store i8 %nbit, ptr %bp
+  %c2v = add i64 %c2, 1
+  store i64 %c2v, ptr %cnt2v
+  br label %p2free
+p2free:
+  call void @free(ptr %tmp)
+  br label %p2next
+p2next:
+  %rc2 = call i32 @FindNextFileW(ptr %h2, ptr %buf)
+  %more2 = icmp ne i32 %rc2, 0
+  br i1 %more2, label %p2body, label %p2done
+p2done:
+  %cl2 = call i32 @FindClose(ptr %h2)
+  %len = load i64, ptr %cnt2v
+  store i32 __SOME__, ptr %out
+  %payp = getelementptr i8, ptr %out, i64 __PAY__
+  store ptr %arr, ptr %payp
+  %payp1 = getelementptr i8, ptr %payp, i64 8
+  store i64 %len, ptr %payp1
+  %payp2 = getelementptr i8, ptr %payp, i64 16
+  store i64 %n, ptr %payp2
+  call void @free(ptr %wpath)
+  ret void
+some_empty:
+  store i32 __SOME__, ptr %out
+  %pay0 = getelementptr i8, ptr %out, i64 __PAY__
+  store ptr null, ptr %pay0
+  %pay0a = getelementptr i8, ptr %pay0, i64 8
+  store i64 0, ptr %pay0a
+  %pay0b = getelementptr i8, ptr %pay0, i64 16
+  store i64 0, ptr %pay0b
+  call void @free(ptr %wpath)
+  ret void
+free_arr_none:
+  call void @free(ptr %arr)
+  br label %free_none
+free_none:
+  call void @free(ptr %wpath)
+  br label %none
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+"#
+                } else {
+                    r#"define void @__man_std_fs_read_dir(ptr %out, ptr %path, i64 %plen) {
+entry:
+  %cntv = alloca i64
+  %cnt2v = alloca i64
+  %p1 = add i64 %plen, 1
+  %pb = alloca i8, i64 %p1
+  call void @llvm.memcpy.p0.p0.i64(ptr %pb, ptr %path, i64 %plen, i1 false)
+  %pend = getelementptr i8, ptr %pb, i64 %plen
+  store i8 0, ptr %pend
+  %d = call ptr @opendir(ptr %pb)
+  %dnul = icmp eq ptr %d, null
+  br i1 %dnul, label %none, label %p1init
+p1init:
+  store i64 0, ptr %cntv
+  br label %p1loop
+p1loop:
+  %e = call ptr @readdir(ptr %d)
+  %enul = icmp eq ptr %e, null
+  br i1 %enul, label %p1done, label %p1body
+p1body:
+  %namep = getelementptr i8, ptr %e, i64 19
+  %c0 = load i8, ptr %namep
+  %c1p = getelementptr i8, ptr %namep, i64 1
+  %c1 = load i8, ptr %c1p
+  %c2p = getelementptr i8, ptr %namep, i64 2
+  %c2 = load i8, ptr %c2p
+  %dot0 = icmp eq i8 %c0, 46
+  %dot1 = icmp eq i8 %c1, 46
+  %zero1 = icmp eq i8 %c1, 0
+  %zero2 = icmp eq i8 %c2, 0
+  %one = and i1 %dot0, %zero1
+  %dotboth = and i1 %dot0, %dot1
+  %two = and i1 %dotboth, %zero2
+  %skip = or i1 %one, %two
+  br i1 %skip, label %p1loop, label %p1inc
+p1inc:
+  %c = load i64, ptr %cntv
+  %c1v = add i64 %c, 1
+  store i64 %c1v, ptr %cntv
+  br label %p1loop
+p1done:
+  %cl = call i32 @closedir(ptr %d)
+  %n = load i64, ptr %cntv
+  %iszero = icmp eq i64 %n, 0
+  br i1 %iszero, label %some_empty, label %alloc
+alloc:
+  %nbytes = mul i64 %n, 24
+  %bt = add i64 %n, 7
+  %bits = lshr i64 %bt, 3
+  %total = add i64 %nbytes, %bits
+  %arr = call ptr @malloc(i64 %total)
+  %arrnull = icmp eq ptr %arr, null
+  br i1 %arrnull, label %none, label %zinit
+zinit:
+  %zi = phi i64 [ 0, %alloc ], [ %zi1, %zbody ]
+  %zdone = icmp uge i64 %zi, %bits
+  br i1 %zdone, label %open2, label %zbody
+zbody:
+  %zbase = getelementptr i8, ptr %arr, i64 %nbytes
+  %zp = getelementptr i8, ptr %zbase, i64 %zi
+  store i8 0, ptr %zp
+  %zi1 = add i64 %zi, 1
+  br label %zinit
+open2:
+  %d2 = call ptr @opendir(ptr %pb)
+  %d2nul = icmp eq ptr %d2, null
+  br i1 %d2nul, label %free_arr_none, label %finit
+finit:
+  store i64 0, ptr %cnt2v
+  br label %p2loop
+p2loop:
+  %e2 = call ptr @readdir(ptr %d2)
+  %e2nul = icmp eq ptr %e2, null
+  br i1 %e2nul, label %p2done, label %p2body
+p2body:
+  %namep2 = getelementptr i8, ptr %e2, i64 19
+  %d0 = load i8, ptr %namep2
+  %d1p = getelementptr i8, ptr %namep2, i64 1
+  %d1 = load i8, ptr %d1p
+  %d2p = getelementptr i8, ptr %namep2, i64 2
+  %d2b = load i8, ptr %d2p
+  %ddot0 = icmp eq i8 %d0, 46
+  %ddot1 = icmp eq i8 %d1, 46
+  %dzero1 = icmp eq i8 %d1, 0
+  %dzero2 = icmp eq i8 %d2b, 0
+  %dskip1 = and i1 %ddot0, %dzero1
+  %ddotboth = and i1 %ddot0, %ddot1
+  %dskip2 = and i1 %ddotboth, %dzero2
+  %dskip = or i1 %dskip1, %dskip2
+  br i1 %dskip, label %p2loop, label %p2len
+p2len:
+  %len = call i64 @strlen(ptr %namep2)
+  %valid = call i1 @__man_utf8_valid(ptr %namep2, i64 %len)
+  br i1 %valid, label %p2str, label %p2loop
+p2str:
+  %s = call { i1, ptr, i64, i64 } @__man_string_try_from(ptr %namep2, i64 %len)
+  %sok = extractvalue { i1, ptr, i64, i64 } %s, 0
+  br i1 %sok, label %p2store, label %p2loop
+p2store:
+  %c2v0 = load i64, ptr %cnt2v
+  %off = mul i64 %c2v0, 24
+  %slot = getelementptr i8, ptr %arr, i64 %off
+  %s1 = extractvalue { i1, ptr, i64, i64 } %s, 1
+  %s2 = extractvalue { i1, ptr, i64, i64 } %s, 2
+  %s3 = extractvalue { i1, ptr, i64, i64 } %s, 3
+  store ptr %s1, ptr %slot
+  %sp2 = getelementptr i8, ptr %slot, i64 8
+  store i64 %s2, ptr %sp2
+  %sp3 = getelementptr i8, ptr %slot, i64 16
+  store i64 %s3, ptr %sp3
+  %bbase = getelementptr i8, ptr %arr, i64 %nbytes
+  %boff = lshr i64 %c2v0, 3
+  %bp = getelementptr i8, ptr %bbase, i64 %boff
+  %cur = load i8, ptr %bp
+  %bit = and i64 %c2v0, 7
+  %bit8 = trunc i64 %bit to i8
+  %mask = shl i8 1, %bit8
+  %nbit = or i8 %cur, %mask
+  store i8 %nbit, ptr %bp
+  %c2v1 = add i64 %c2v0, 1
+  store i64 %c2v1, ptr %cnt2v
+  br label %p2loop
+p2done:
+  %cl2 = call i32 @closedir(ptr %d2)
+  %len2 = load i64, ptr %cnt2v
+  store i32 __SOME__, ptr %out
+  %payp = getelementptr i8, ptr %out, i64 __PAY__
+  store ptr %arr, ptr %payp
+  %payp1 = getelementptr i8, ptr %payp, i64 8
+  store i64 %len2, ptr %payp1
+  %payp2 = getelementptr i8, ptr %payp, i64 16
+  store i64 %n, ptr %payp2
+  ret void
+some_empty:
+  store i32 __SOME__, ptr %out
+  %pay0 = getelementptr i8, ptr %out, i64 __PAY__
+  store ptr null, ptr %pay0
+  %pay0a = getelementptr i8, ptr %pay0, i64 8
+  store i64 0, ptr %pay0a
+  %pay0b = getelementptr i8, ptr %pay0, i64 16
+  store i64 0, ptr %pay0b
+  ret void
+free_arr_none:
+  call void @free(ptr %arr)
+  br label %none
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+"#
+                };
+                late_helpers.push_str(&fill(readdir_text));
+            }
+        }
         if std_file_open {
             if let Some((pay, some_tag, none_tag)) = option_i64_layout(types) {
                 let fill = |h: &str| {
@@ -3936,6 +4309,7 @@ fn uses_str_try_to_owned(mir: &Mir) -> bool {
     // GL-08（2027-01-02）：host std 运行时 env::var / fs::read_to_string 也复用 `@__man_string_try_from`。
     let std_str_try = std_runtime_used(mir, "env.var")
         || std_runtime_used(mir, "fs.read_to_string")
+        || std_runtime_used(mir, "fs.read_dir")
         || std_runtime_used(mir, "env.current_dir")
         || std_runtime_used(mir, "env.vars")
         || std_runtime_used(mir, "io.error_message")
@@ -4044,6 +4418,35 @@ fn option_vec_u8_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
                             types.data(*e),
                             l_types::TyData::Int { signed: false, bits: 8 }
                         )
+                )
+        });
+        let none = def
+            .variants
+            .iter()
+            .position(|v| v.name == "None" && v.fields.is_empty());
+        if let (Some(s), Some(n)) = (some, none) {
+            return Some((def.payload_offset, s as u32, n as u32));
+        }
+    }
+    None
+}
+/// GL-08（2027-01-02）：`Option<Vec<String>>` 布局（`fs::read_dir` 写 out 内存用）。
+/// 与 `option_vec_u8_layout` 同法，但 Some 的载荷是 `Vec<String>`。
+fn option_vec_string_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
+    for i in 0..types.len() {
+        let ty = l_types::TyId(i as u32);
+        let l_types::TyData::Enum(eid) = types.data(ty) else {
+            continue;
+        };
+        let Some(def) = types.enum_def(*eid) else {
+            continue;
+        };
+        let some = def.variants.iter().position(|v| {
+            v.name == "Some"
+                && v.fields.len() == 1
+                && matches!(
+                    types.data(v.fields[0]),
+                    l_types::TyData::Vec(e) if matches!(types.data(*e), l_types::TyData::String)
                 )
         });
         let none = def
@@ -4928,6 +5331,7 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
                         } if lib == "std" => {
                             if name.as_str() == "env.var"
                                 || name.as_str() == "fs.read_to_string"
+                                || name.as_str() == "fs.read_dir"
                                 || name.as_str() == "env.current_dir"
                                 || name.as_str() == "env.vars"
                                 || name.as_str() == "io.error_message"
@@ -15499,6 +15903,28 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             );
                             ctx.out.push_str(&format!(
                                 "  call void @{helper}(ptr {arr}, ptr {sp}, i64 {sl})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
+                        "fs.read_dir" => {
+                            let (sv, _st) = emit_operand(ctx, &args[0]);
+                            let sp = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sp} = extractvalue {{ i8*, i64 }} {sv}, 0\n"
+                            ));
+                            let sl = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sl} = extractvalue {{ i8*, i64 }} {sv}, 1\n"
+                            ));
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_fs_read_dir(ptr {arr}, ptr {sp}, i64 {sl})\n"
                             ));
                             let t = ctx.tmp();
                             ctx.out

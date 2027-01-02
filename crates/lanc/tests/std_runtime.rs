@@ -352,6 +352,24 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-CALL-ARITY",
         ),
         (
+            "freestanding_fs_read_dir",
+            "let _d: Option<Vec<String>> = std::fs::read_dir(\"x\")",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-FS",
+        ),
+        (
+            "fs_read_dir_wrong_arity",
+            "let _d: Option<Vec<String>> = std::fs::read_dir()",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "fs_read_dir_wrong_type",
+            "let _d: Option<Vec<String>> = std::fs::read_dir(1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
             "fs_write_wrong_type",
             "let _ok: bool = std::fs::write(\"x\", 1i64)",
             vec!["--check"],
@@ -1388,4 +1406,66 @@ fn host_std_io_read_line() {
         "read_line 程序应 exit 0：stderr={}",
         String::from_utf8_lossy(&run.stderr)
     );
+}
+
+/// 正例：`std::fs::read_dir` 列出目录项（含子目录，排除 `.`/`..`），空目录返回
+/// `Some(Vec)` 且 len=0，不存在目录返回 `None`；返回的是拥有所有权的 `Vec<String>`。
+#[test]
+fn host_std_fs_read_dir_lists_entries_and_handles_empty_and_missing() {
+    let home = prepare("home_readdir");
+    let dir = prepare("readdir");
+    let empty = prepare("readdir_empty");
+    std::fs::create_dir_all(&empty).expect("建空目录");
+    std::fs::write(dir.join("a.txt"), "a").expect("写 a.txt");
+    std::fs::write(dir.join("b.txt"), "b").expect("写 b.txt");
+    std::fs::create_dir_all(dir.join("sub")).expect("建子目录 sub");
+    let man_dir = dir.display().to_string().replace('\\', "/");
+    let man_empty = empty.display().to_string().replace('\\', "/");
+    let man_missing = dir.join("missing").display().to_string().replace('\\', "/");
+    let src = format!(
+        r#"{HDR}fn check_names(v: Vec<String>) i64 {{
+    if vec_len(v) != 4usize {{ return 1i64 }}
+    let mut seen_a: bool = false
+    let mut seen_b: bool = false
+    let mut seen_sub: bool = false
+    let mut seen_main: bool = false
+    for s in v {{
+        if string_eq_str(s, "a.txt") {{ seen_a = true }}
+        if string_eq_str(s, "b.txt") {{ seen_b = true }}
+        if string_eq_str(s, "sub") {{ seen_sub = true }}
+        if string_eq_str(s, "main.man") {{ seen_main = true }}
+    }}
+    if !seen_a || !seen_b || !seen_sub || !seen_main {{ return 2i64 }}
+    return 0i64
+}}
+fn main() i64 {{
+    let o: Option<Vec<String>> = std::fs::read_dir("{man_dir}")
+    let r: i64 = match o {{
+        Option::Some(v) => check_names(v),
+        Option::None => 9i64,
+    }}
+    if r != 0i64 {{ return 10i64 + r }}
+    let e: Option<Vec<String>> = std::fs::read_dir("{man_empty}")
+    let en: usize = match e {{
+        Option::Some(v) => vec_len(v),
+        Option::None => 999usize,
+    }}
+    if en != 0usize {{ return 20i64 }}
+    let m: Option<Vec<String>> = std::fs::read_dir("{man_missing}")
+    let miss: bool = match m {{
+        Option::Some(_v) => false,
+        Option::None => true,
+    }}
+    if !miss {{ return 30i64 }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--check", &sp], &[]);
+    assert_eq!(c, Some(0), "read_dir 应通过 --check：{out}{err}");
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "read_dir 程序应 exit 0：{out}{err}");
 }

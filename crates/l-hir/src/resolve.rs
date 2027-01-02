@@ -9595,6 +9595,7 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("env", "set_current_dir") => Some("env.set_current_dir"),
         ("env", "vars") => Some("env.vars"),
         ("fs", "read_to_string") => Some("fs.read_to_string"),
+        ("fs", "read_dir") => Some("fs.read_dir"),
         ("fs", "read") => Some("fs.read"),
         ("fs", "write_string") => Some("fs.write_string"),
         ("fs", "write") => Some("fs.write"),
