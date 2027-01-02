@@ -4960,3 +4960,91 @@ fn main() i64 {{
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "Write write_all 程序应 exit 0：{out}{err}");
 }
+
+/// 2027-01-02 GL-11c R12：`Write::write_vectored`——对 `&[&[u8]]` 顺序完整写入并返回总字节数；
+/// 覆盖 Vec<u8>、String、File 与 Stdout，非法 UTF-8 时 String 返回 Err。
+#[test]
+fn host_std_io_write_trait_write_vectored() {
+    let home = prepare("home_io_writev");
+    let dir = prepare("io_writev");
+    let path = dir.join("vectored.txt");
+    let man_path = path.display().to_string().replace('\\', "/");
+    let src = format!(
+        r#"{HDR}use std::io::Write
+use std::io::Error
+use std::io::Stdout
+use std::io::stdout
+use std::fs::File
+fn writev_generic<W: Write>(w: &mut W, bufs: &[&[u8]]) Result<usize, Error> {{
+    return w.write_vectored(bufs)
+}}
+fn flush_generic<W: Write>(w: &mut W) Result<(), Error> {{
+    return w.flush()
+}}
+fn main() i64 {{
+    let a: [u8; 2] = [104u8, 105u8]
+    let b: [u8; 1] = [33u8]
+    let bufs: [&[u8]; 2] = [&a, &b]
+    let mut v: Vec<u8> = vec_new()
+    let rv = writev_generic(&mut v, &bufs)
+    match rv {{
+        Result::Ok(n) => {{ if n != 3usize {{ return 1i64 }} }}
+        Result::Err(_e) => {{ return 2i64 }}
+    }}
+    if vec_len(v) != 3usize {{ return 3i64 }}
+    if v[0] != 104u8 {{ return 4i64 }}
+    if v[2] != 33u8 {{ return 5i64 }}
+    let mut s: String = String::from("")
+    let rs = writev_generic(&mut s, &bufs)
+    match rs {{
+        Result::Ok(n) => {{ if n != 3usize {{ return 6i64 }} }}
+        Result::Err(_e) => {{ return 7i64 }}
+    }}
+    if !string_eq_str(s, "hi!") {{ return 8i64 }}
+    let bad: [u8; 1] = [255u8]
+    let badbufs: [&[u8]; 2] = [&a, &bad]
+    let rb = writev_generic(&mut s, &badbufs)
+    match rb {{
+        Result::Ok(_n) => {{ return 9i64 }}
+        Result::Err(_e) => {{}}
+    }}
+    let c = std::fs::create("{man_path}")
+    let mut f: File = match c {{
+        Option::Some(x) => x,
+        Option::None => {{ return 10i64 }}
+    }}
+    let rf = writev_generic(&mut f, &bufs)
+    match rf {{
+        Result::Ok(n) => {{ if n != 3usize {{ return 11i64 }} }}
+        Result::Err(_e) => {{ return 12i64 }}
+    }}
+    if !std::fs::close_file(&mut f) {{ return 13i64 }}
+    let rr = std::fs::read_to_string("{man_path}")
+    match rr {{
+        Option::Some(t) => {{
+            if !string_eq_str(t, "hi!") {{ return 14i64 }}
+        }}
+        Option::None => {{ return 15i64 }}
+    }}
+    let mut o: Stdout = stdout()
+    let ro = writev_generic(&mut o, &bufs)
+    match ro {{
+        Result::Ok(n) => {{ if n != 3usize {{ return 16i64 }} }}
+        Result::Err(_e) => {{ return 17i64 }}
+    }}
+    let fo = flush_generic(&mut o)
+    match fo {{
+        Result::Ok(_x) => {{}}
+        Result::Err(_e) => {{ return 18i64 }}
+    }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "Write write_vectored 程序应 exit 0：{out}{err}");
+    assert!(out.contains("hi!"), "stdout 应含 hi!：{out}");
+}
