@@ -957,9 +957,22 @@ impl ConstEvalCtx {
 #[derive(Debug)]
 enum ConstFlow {
     Normal,
+    /// 值位置块/`match` 的块尾值；与 `Return` 区分（`return` 才是函数返回）。
+    Value(GlobalInit),
     Return(GlobalInit),
     Break,
     Continue,
+}
+
+/// 2027-01-02 GL-11a：块尾表达式的求值模式。
+#[derive(Clone, Copy)]
+enum ConstTailMode {
+    /// 语句/`if let` 块：尾值丢弃，只传播 return/break/continue。
+    Discard,
+    /// 函数体/普通块尾：尾值作为函数返回值。
+    Return,
+    /// 值位置块/`match` 分支块：尾值作为该表达式的值。
+    Value,
 }
 
 /// R12：给当前局部帧里的局部变量赋值（取最近声明；`let mut` 合并语义与运行期一致）。
@@ -1432,7 +1445,7 @@ fn eval_const_match_flow(
     arms: &[HirArm],
     ret_ty: TyId,
     fallback: l_frontend::Span,
-    tail: bool,
+    mode: ConstTailMode,
     types: &TypeTable,
     consts: &[HirConst],
     fns: &[HirFn],
@@ -1498,17 +1511,33 @@ fn eval_const_match_flow(
                 continue;
             }
         }
-        let result = match &arm.body.kind {
-            HirExprKind::Block(block) => {
+        let result = match (&arm.body.kind, mode) {
+            (HirExprKind::Block(block), ConstTailMode::Discard) => {
                 eval_const_stmt_block(block, ret_ty, fallback, types, consts, fns, ctx)
             }
-            _ => {
+            (HirExprKind::Block(block), ConstTailMode::Return) => {
+                eval_const_block(block, ret_ty, fallback, types, consts, fns, ctx)
+            }
+            (HirExprKind::Block(block), ConstTailMode::Value) => {
+                eval_const_value_block(block, ret_ty, fallback, types, consts, fns, ctx)
+            }
+            (_, ConstTailMode::Discard) => {
+                eval_const_semi_expr(&arm.body, ret_ty, fallback, types, consts, fns, ctx)
+            }
+            (_, ConstTailMode::Return) => {
                 let expected = arm.body.ty.unwrap_or(ret_ty);
-                match eval_const_expr(&arm.body, expected, types, consts, fns, ctx) {
-                    Ok(v) if tail => Ok(ConstFlow::Return(v)),
-                    Ok(_) => Ok(ConstFlow::Normal),
-                    Err(e) => Err(e),
+                match eval_const_value_expr_flow(
+                    &arm.body, expected, ret_ty, fallback, types, consts, fns, ctx,
+                )? {
+                    ConstFlow::Value(v) => Ok(ConstFlow::Return(v)),
+                    flow => Ok(flow),
                 }
+            }
+            (_, ConstTailMode::Value) => {
+                let expected = arm.body.ty.unwrap_or(ret_ty);
+                eval_const_value_expr_flow(
+                    &arm.body, expected, ret_ty, fallback, types, consts, fns, ctx,
+                )
             }
         };
         if let Some(frame) = ctx.frames.last_mut() {
@@ -1999,6 +2028,7 @@ fn eval_const_fn_body(
 ) -> Result<GlobalInit, (l_frontend::Span, String)> {
     match eval_const_block(&f.body, f.ret, f.span, types, consts, fns, ctx)? {
         ConstFlow::Return(v) => Ok(v),
+        ConstFlow::Value(v) => Ok(v),
         ConstFlow::Normal => {
             if matches!(types.data(f.ret), TyData::Unit) {
                 Ok(GlobalInit::Zero)
@@ -2050,7 +2080,7 @@ fn eval_const_block_impl(
     consts: &[HirConst],
     fns: &[HirFn],
     ctx: &mut ConstEvalCtx,
-    discard_tail: bool,
+    mode: ConstTailMode,
 ) -> Result<ConstFlow, (l_frontend::Span, String)> {
     for stmt in &block.stmts {
         match stmt {
@@ -2062,7 +2092,14 @@ fn eval_const_block_impl(
                 let v = match init {
                     Some(init) => {
                         let expected = (*ty).or(init.ty).unwrap_or(ret_ty);
-                        eval_const_expr(init, expected, types, consts, fns, ctx)?
+                        // 2027-01-02 GL-11a：初始化表达式可为值位置块/块体 match；
+                        // 显式 return/break/continue 从 `let` 语句传播（不绑定局部）。
+                        match eval_const_value_expr_flow(
+                            init, expected, ret_ty, fallback, types, consts, fns, ctx,
+                        )? {
+                            ConstFlow::Value(v) => v,
+                            flow => return Ok(flow),
+                        }
                     }
                     None => GlobalInit::Zero,
                 };
@@ -2076,7 +2113,14 @@ fn eval_const_block_impl(
                 let v = match expr {
                     Some(e) => {
                         let expected = e.ty.unwrap_or(ret_ty);
-                        eval_const_expr(e, expected, types, consts, fns, ctx)?
+                        match eval_const_value_expr_flow(
+                            e, expected, ret_ty, fallback, types, consts, fns, ctx,
+                        )? {
+                            ConstFlow::Value(v) | ConstFlow::Return(v) => v,
+                            ConstFlow::Break => return Ok(ConstFlow::Break),
+                            ConstFlow::Continue => return Ok(ConstFlow::Continue),
+                            ConstFlow::Normal => GlobalInit::Zero,
+                        }
                     }
                     None => GlobalInit::Zero,
                 };
@@ -2118,7 +2162,12 @@ fn eval_const_block_impl(
             // 嵌套字段链，且支持数组下标赋值（`a[i] = v`、`p.xs[i].f = v`、`m[i][j] = v`）；解引用赋值仍显式拒绝。
             HirStmt::Assign { place, value } => {
                 let expected = place.ty.or(value.ty).unwrap_or(ret_ty);
-                let v = eval_const_expr(value, expected, types, consts, fns, ctx)?;
+                let v = match eval_const_value_expr_flow(
+                    value, expected, ret_ty, fallback, types, consts, fns, ctx,
+                )? {
+                    ConstFlow::Value(v) => v,
+                    flow => return Ok(flow),
+                };
                 if let HirExprKind::Local(local) = &place.kind {
                     if !const_set_local(&mut ctx.frames, *local, v) {
                         return Err((place.span, "const fn 赋值目标不是当前局部变量".to_string()));
@@ -2204,6 +2253,7 @@ fn eval_const_block_impl(
                     ConstFlow::Normal | ConstFlow::Continue => {}
                     ConstFlow::Break => break,
                     ConstFlow::Return(v) => return Ok(ConstFlow::Return(v)),
+                    ConstFlow::Value(v) => return Ok(ConstFlow::Value(v)),
                 }
             },
             // GL-11a R12：`for i in a..b`（整数范围；每轮扣 loop_fuel；越界/非整数显式报错）。
@@ -2256,6 +2306,7 @@ fn eval_const_block_impl(
                         ConstFlow::Normal | ConstFlow::Continue => {}
                         ConstFlow::Break => break,
                         ConstFlow::Return(v) => return Ok(ConstFlow::Return(v)),
+                        ConstFlow::Value(v) => return Ok(ConstFlow::Value(v)),
                     }
                     cur = cur.wrapping_add(1) & const_int_mask(bits);
                 }
@@ -2275,6 +2326,7 @@ fn eval_const_block_impl(
                     ConstFlow::Normal | ConstFlow::Continue => {}
                     ConstFlow::Break => break,
                     ConstFlow::Return(v) => return Ok(ConstFlow::Return(v)),
+                    ConstFlow::Value(v) => return Ok(ConstFlow::Value(v)),
                 }
             },
             HirStmt::Break => return Ok(ConstFlow::Break),
@@ -2478,6 +2530,7 @@ fn eval_const_block_impl(
                         ConstFlow::Normal | ConstFlow::Continue => {}
                         ConstFlow::Break => break,
                         ConstFlow::Return(v) => return Ok(ConstFlow::Return(v)),
+                        ConstFlow::Value(v) => return Ok(ConstFlow::Value(v)),
                     }
                 }
             }
@@ -2574,29 +2627,33 @@ fn eval_const_block_impl(
                 .any(|a| matches!(a.body.kind, HirExprKind::Block(_)))
             {
                 return eval_const_match_flow(
-                    scrutinee,
-                    arms,
-                    ret_ty,
-                    fallback,
-                    !discard_tail,
-                    types,
-                    consts,
-                    fns,
-                    ctx,
+                    scrutinee, arms, ret_ty, fallback, mode, types, consts, fns, ctx,
                 );
             }
         }
         if let HirExprKind::Block(b) = &tail.kind {
-            return eval_const_stmt_block(b, ret_ty, fallback, types, consts, fns, ctx);
+            return match mode {
+                ConstTailMode::Discard => {
+                    eval_const_stmt_block(b, ret_ty, fallback, types, consts, fns, ctx)
+                }
+                ConstTailMode::Return => {
+                    eval_const_block(b, ret_ty, fallback, types, consts, fns, ctx)
+                }
+                ConstTailMode::Value => {
+                    eval_const_value_block(b, ret_ty, fallback, types, consts, fns, ctx)
+                }
+            };
         }
         let expected = tail.ty.unwrap_or(ret_ty);
         let v = eval_const_expr(tail, expected, types, consts, fns, ctx)?;
         // 2027-01-01 GL-11a：`if let`/`while let` 分支块是语句块（值为 `()`/`!`，丢弃），
-        // 其尾表达式不能当作函数 `return` 传播。
-        if discard_tail {
-            return Ok(ConstFlow::Normal);
-        }
-        return Ok(ConstFlow::Return(v));
+        // 其尾表达式不能当作函数 `return` 传播。2027-01-02 GL-11a：值位置块返回 `Value`，
+        // 与显式 `return` 的函数返回传播区分。
+        return Ok(match mode {
+            ConstTailMode::Discard => ConstFlow::Normal,
+            ConstTailMode::Return => ConstFlow::Return(v),
+            ConstTailMode::Value => ConstFlow::Value(v),
+        });
     }
     Ok(ConstFlow::Normal)
 }
@@ -2611,7 +2668,85 @@ fn eval_const_stmt_block(
     fns: &[HirFn],
     ctx: &mut ConstEvalCtx,
 ) -> Result<ConstFlow, (l_frontend::Span, String)> {
-    eval_const_block_impl(block, ret_ty, fallback, types, consts, fns, ctx, true)
+    eval_const_block_impl(
+        block,
+        ret_ty,
+        fallback,
+        types,
+        consts,
+        fns,
+        ctx,
+        ConstTailMode::Discard,
+    )
+}
+
+/// 2027-01-02 GL-11a：值位置块表达式——块尾值作为该表达式的值（`Value`），
+/// 显式 `return`/`break`/`continue` 仍向外传播。
+fn eval_const_value_block(
+    block: &HirBlock,
+    ret_ty: TyId,
+    fallback: l_frontend::Span,
+    types: &TypeTable,
+    consts: &[HirConst],
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
+) -> Result<ConstFlow, (l_frontend::Span, String)> {
+    let flow = eval_const_block_impl(
+        block,
+        ret_ty,
+        fallback,
+        types,
+        consts,
+        fns,
+        ctx,
+        ConstTailMode::Value,
+    )?;
+    // 无尾表达式的块值即 `()`；作为值位置时用零值表示（与普通块尾求值口径一致）。
+    if matches!(flow, ConstFlow::Normal) {
+        Ok(ConstFlow::Value(GlobalInit::Zero))
+    } else {
+        Ok(flow)
+    }
+}
+
+/// 2027-01-02 GL-11a：值位置表达式——直接块/带块体分支的 `match` 走值流求值
+/// （块尾值 → `Value`，显式 `return`/`break`/`continue` 传播）；其余表达式复用普通常量求值。
+#[allow(clippy::too_many_arguments)]
+fn eval_const_value_expr_flow(
+    e: &HirExpr,
+    expected: TyId,
+    ret_ty: TyId,
+    fallback: l_frontend::Span,
+    types: &TypeTable,
+    consts: &[HirConst],
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
+) -> Result<ConstFlow, (l_frontend::Span, String)> {
+    match &e.kind {
+        HirExprKind::Block(block) => {
+            eval_const_value_block(block, ret_ty, fallback, types, consts, fns, ctx)
+        }
+        HirExprKind::Match { scrutinee, arms }
+            if arms
+                .iter()
+                .any(|a| matches!(a.body.kind, HirExprKind::Block(_))) =>
+        {
+            eval_const_match_flow(
+                scrutinee,
+                arms,
+                ret_ty,
+                fallback,
+                ConstTailMode::Value,
+                types,
+                consts,
+                fns,
+                ctx,
+            )
+        }
+        _ => Ok(ConstFlow::Value(eval_const_expr(
+            e, expected, types, consts, fns, ctx,
+        )?)),
+    }
 }
 
 /// GL-04f（2027-01-02）：常量求值一个解构 `match` 的内部值块——绑定语句（`let`）求值进当前
@@ -2786,7 +2921,15 @@ fn eval_const_semi_expr(
             .any(|a| matches!(a.body.kind, HirExprKind::Block(_)))
         {
             return eval_const_match_flow(
-                scrutinee, arms, ret_ty, fallback, false, types, consts, fns, ctx,
+                scrutinee,
+                arms,
+                ret_ty,
+                fallback,
+                ConstTailMode::Discard,
+                types,
+                consts,
+                fns,
+                ctx,
             );
         }
     }
@@ -2807,7 +2950,16 @@ fn eval_const_block(
     fns: &[HirFn],
     ctx: &mut ConstEvalCtx,
 ) -> Result<ConstFlow, (l_frontend::Span, String)> {
-    eval_const_block_impl(block, ret_ty, fallback, types, consts, fns, ctx, false)
+    eval_const_block_impl(
+        block,
+        ret_ty,
+        fallback,
+        types,
+        consts,
+        fns,
+        ctx,
+        ConstTailMode::Return,
+    )
 }
 
 fn eval_const_stmt(
