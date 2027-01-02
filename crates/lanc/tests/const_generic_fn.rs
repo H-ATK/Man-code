@@ -1439,6 +1439,7 @@ struct W<T> {
 impl<T> W<T> {
     const fn get(&self) T { return self.v }
     const fn set(&mut self, x: T) { self.v = x }
+    const fn new(x: T) W<T> { return W::<T>(x) }
 }
 const fn use_gen(x: usize) usize {
     let w: W<usize> = W::<usize>(x)
@@ -1462,15 +1463,26 @@ const fn newset(x: usize) usize {
     w.set(r)
     return w.get()
 }
+const fn usenew(x: usize) usize {
+    let w: W<usize> = W::<usize>::new(x)
+    return w.get()
+}
+const fn chainnew(x: usize) usize {
+    return W::<usize>::new(x + 1usize).get()
+}
 fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
 fn main() i64 {
     let w: W<usize> = W::<usize>(3usize)
     if w.get() != 3usize { return 99i64 }
+    let wn: W<usize> = W::<usize>::new(3usize)
+    if wn.get() != 3usize { return 98i64 }
     if buf::<use_gen(4usize)>([0u8; 4]) != 4i64 { return 1i64 }
     if buf::<use_gen2(1usize)>([0u8; 3]) != 3i64 { return 2i64 }
     if buf::<chain(6usize)>([0u8; 6]) != 6i64 { return 3i64 }
     if buf::<field(7usize)>([0u8; 7]) != 7i64 { return 4i64 }
     if buf::<newset(3usize)>([0u8; 4]) != 4i64 { return 5i64 }
+    if buf::<usenew(4usize)>([0u8; 4]) != 4i64 { return 6i64 }
+    if buf::<chainnew(5usize)>([0u8; 6]) != 6i64 { return 7i64 }
     return 0i64
 }
 "#;

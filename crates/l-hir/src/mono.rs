@@ -4235,6 +4235,10 @@ impl<'a> Mono<'a> {
         }
         if arg_places.iter().all(|p| p.is_none())
             && !matches!(callee.as_ref(), Expr::Variant { .. })
+            && !matches!(
+                callee.as_ref(),
+                Expr::GenericPath { rest, .. } if !rest.is_empty()
+            )
         {
             return Ok(None);
         }
@@ -4285,6 +4289,20 @@ impl<'a> Mono<'a> {
                     return Ok(None);
                 }
                 (path[1].clone(), m, Vec::new())
+            }
+            // 2027-01-02 GL-11a：显式 turbofish 关联函数 `W::<usize>::new(x)`。
+            Expr::GenericPath { name, rest, .. } if rest.len() == 1 => {
+                let Some(m) = self
+                    .const_methods
+                    .get(&(name.clone(), rest[0].clone()))
+                    .copied()
+                else {
+                    return Ok(None);
+                };
+                if m.receiver.is_some() {
+                    return Ok(None);
+                }
+                (rest[0].clone(), m, Vec::new())
             }
             _ => return Ok(None),
         };
@@ -4431,6 +4449,27 @@ impl<'a> Mono<'a> {
                                             if self.all_structs.contains_key(&rn) {
                                                 return Some(rn);
                                             }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        // 2027-01-02 GL-11a：显式 turbofish 关联函数 `W::<usize>::new(x)` 返回结构体。
+                        Expr::GenericPath { name, rest, .. } if rest.len() == 1 => {
+                            if let Some(m) = self
+                                .const_methods
+                                .get(&(name.clone(), rest[0].clone()))
+                                .copied()
+                            {
+                                if m.receiver.is_none() {
+                                    let rn = match &m.ret {
+                                        Some(ast::Type::Named(n)) => Some(n.clone()),
+                                        Some(ast::Type::Generic { name: n, .. }) => Some(n.clone()),
+                                        _ => None,
+                                    };
+                                    if let Some(rn) = rn {
+                                        if self.all_structs.contains_key(&rn) {
+                                            return Some(rn);
                                         }
                                     }
                                 }
