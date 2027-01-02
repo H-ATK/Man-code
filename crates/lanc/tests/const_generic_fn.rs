@@ -822,6 +822,11 @@ const fn chain<const N: usize>(x: usize) usize { return addd::<N>(tw::<N>(x)) }
 const fn chain_val() usize { return chain::<2usize>(1usize) }
 const fn mixc<const N: usize, const M: i64>(x: i64) i64 { return x + N as i64 + M }
 const fn mixc_val() i64 { return mixc::<2usize, -1i64>(5i64) }
+const fn id<T>(x: T) T { return x }
+const fn idt<T = usize>(x: usize) usize { return x }
+const fn mkgen<T>(x: usize) usize { return x + 1usize }
+const fn keep<T>(x: usize) usize { return x }
+const fn viaarg(x: usize) usize { return id::<usize>(x) + idt(x) + mkgen::<i64>(x) }
 fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
 fn i64f<const N: i64>() i64 { return N }
 fn main() i64 {
@@ -850,6 +855,10 @@ fn main() i64 {
     if buf::<pick(K::B(5usize))>([0u8; 5]) != 5i64 { return 19i64 }
     if buf::<pick(K::B(2usize + 3usize))>([0u8; 5]) != 5i64 { return 20i64 }
     if buf::<(pick(K::B(6usize)) + 1usize)>([0u8; 7]) != 7i64 { return 21i64 }
+    if buf::<id::<usize>(5usize)>([0u8; 5]) != 5i64 { return 22i64 }
+    if buf::<mkgen::<i64>(2usize)>([0u8; 3]) != 3i64 { return 23i64 }
+    if buf::<keep::<P>(3usize)>([0u8; 3]) != 3i64 { return 24i64 }
+    if buf::<viaarg(1usize)>([0u8; 4]) != 4i64 { return 25i64 }
     return 0i64
 }
 "#;
@@ -865,10 +874,16 @@ fn main() i64 {
 fn const_generic_fn_generic_const_fn_boundaries() {
     let cases: &[(&str, &str, &str, &str)] = &[
         (
-            "type_param_unsupported",
-            "const fn id<T>(x: T) T { return x }\nconst fn bad() usize { return id::<usize>(1usize) }\nfn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }\nfn main() i64 { return buf::<bad()>([0u8; 1]) }\n",
+            "type_param_missing",
+            "const fn id<T>(x: T) T { return x }\nconst fn bad() usize { return id(1usize) }\nfn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }\nfn main() i64 { return buf::<bad()>([0u8; 1]) }\n",
             "E-TYPE-MISMATCH",
-            "暂只支持全部泛型参数为 const",
+            "缺少类型实参",
+        ),
+        (
+            "type_param_got_const",
+            "const fn id<T>(x: T) T { return x }\nconst fn bad() usize { return id::<4usize>(1usize) }\nfn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }\nfn main() i64 { return buf::<bad()>([0u8; 1]) }\n",
+            "E-TYPE-MISMATCH",
+            "需要类型实参",
         ),
         (
             "generic_arg_kind",

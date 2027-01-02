@@ -1878,8 +1878,8 @@ impl<'a> Mono<'a> {
         }
     }
 
-    /// 2027-01-02 GL-11a：绑定泛型 const fn 模板的 const 泛型参数（供 const 求值用；目前要求
-    /// 模板的全部泛型参数都是 const；缺省尾部按默认值求值）。返回 (参数名, 规范值) 列表。
+    /// 2027-01-02 GL-11a：绑定泛型 const fn 模板的 const 泛型参数（供 const 求值用；缺省尾部按默认值求值）。
+    /// 非 const 类型参数不参与纯 const 值计算，只校验实参/默认类型存在且不是 const 值。返回 (参数名, 规范值) 列表。
     fn bind_const_fn_generic_args(
         &self,
         name: &str,
@@ -1900,10 +1900,20 @@ impl<'a> Mono<'a> {
         let mut binds = Vec::new();
         for (i, p) in tpl.type_params.iter().enumerate() {
             if !p.is_const {
-                return Err(format!(
-                    "const 求值里的泛型 const fn `{name}` 暂只支持全部泛型参数为 const（类型参数 `{}` 仍不支持）",
-                    p.name
-                ));
+                match type_args.get(i) {
+                    Some(Type::Const(_)) => {
+                        return Err(format!(
+                            "泛型 const fn `{name}` 的类型参数 `{}` 需要类型实参，不是 const 值",
+                            p.name
+                        ))
+                    }
+                    Some(_) => {}
+                    None if p.default_ty.is_some() => {}
+                    None => {
+                        return Err(format!("泛型 const fn `{name}` 缺少类型实参 `{}`", p.name))
+                    }
+                }
+                continue;
             }
             let kind = const_param_kind(p);
             let hint = const_kind_float_bits(kind);
