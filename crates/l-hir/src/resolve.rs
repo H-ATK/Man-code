@@ -9169,8 +9169,9 @@ impl Resolver<'_> {
 
     /// GL-08（2027-01-02）：host std 运行时首切片——仅 64 位且有 OS 目标；导出表由
     /// [`std_runtime_export`] 决定。返回内部名（`env.var` 等）→ `Callee::Lib{lib:"std", name}`。
+    /// 例外：`Region` 家族不依赖 OS/分配器，32/64 位目标均放行（32 位用 i32 usize 字段）。
     fn std_runtime_export_ok(&self, module: &str, member: &str) -> Option<&'static str> {
-        if self.types.target().pointer_bits != 64 {
+        if self.types.target().pointer_bits != 64 && !is_region_member(member) {
             return None;
         }
         if !self.platform.has_os && !is_region_member(member) {

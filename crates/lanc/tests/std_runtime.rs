@@ -1749,6 +1749,80 @@ fn main() i64 {{
     );
 }
 
+/// 2027-01-02 GL-08/GL-11c：Region 在 32 位 freestanding 目标也可用——Region 的
+/// `base/len/cursor` 随 `usize` 为 `{ptr,i32,i32}`；codegen helper 必须按 i32 字段读写
+/// （偏移 4/8），不能沿用 64 位的 i64 偏移 8/16。
+#[test]
+fn region_available_on_32bit_freestanding_ir() {
+    let home = prepare("home_region32");
+    let dir = prepare("region32");
+    let src = format!(
+        r#"{HDR}static mut B: [u8; 64] = [0u8; 64]
+use std::alloc::Region
+fn main() i64 {{
+    let mut base: *mut u8 = 0i64 as *mut u8
+    unsafe {{ base = B as *mut u8 }}
+    let mut r: Region = std::alloc::region_new(base, 64usize)
+    let p = std::alloc::region_alloc(&mut r, 8usize, 8usize)
+    match p {{
+        Option::Some(_x) => {{
+            std::alloc::region_reset(&mut r)
+            return 0i64
+        }}
+        Option::None => {{ return 1i64 }}
+    }}
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(
+        &home,
+        &[
+            "--check",
+            "--freestanding",
+            "--target",
+            "riscv32-unknown-none-elf",
+            &sp,
+        ],
+        &[],
+    );
+    assert_eq!(
+        c,
+        Some(0),
+        "32 位 freestanding 使用 Region 应通过 --check：{out}{err}"
+    );
+    let (c, out, err) = run_env(
+        &home,
+        &[
+            "--emit-ir",
+            "--freestanding",
+            "--target",
+            "riscv32-unknown-none-elf",
+            &sp,
+        ],
+        &[],
+    );
+    assert_eq!(
+        c,
+        Some(0),
+        "32 位 freestanding Region 应能生成 IR：{out}{err}"
+    );
+    assert!(
+        out.contains("__man_std_alloc_region_alloc"),
+        "32 位 IR 应含 Region helper：{out}"
+    );
+    assert!(
+        out.contains("load i32, ptr %p_len") && out.contains("load i32, ptr %p_cur"),
+        "32 位 Region helper 应按 i32 读取 len/cursor：{out}"
+    );
+    assert!(
+        out.contains("store i32 %end32, ptr %p_cur"),
+        "32 位 Region helper 应把 cursor 以 i32 写回：{out}"
+    );
+}
+
 /// 负例：`#[no_alloc]` 函数调用 `std::alloc::try_alloc*` → `E-UNSUPPORTED`（alloc_usage 分类把
 /// 它们视为分配入口；不能因为走 std::Lib 就绕过 no_alloc 检查）。
 #[test]

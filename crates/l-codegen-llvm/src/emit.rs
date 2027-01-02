@@ -4258,10 +4258,33 @@ none:
         }
         if std_region_alloc {
             if let Some((pay, some_tag, none_tag)) = option_ptr_layout(types) {
+                let ptr32 = types.target().pointer_bits == 32;
+                let (len_off, cur_off, len_load, cur_load, cur_store) = if ptr32 {
+                    (
+                        "4",
+                        "8",
+                        "  %len32 = load i32, ptr %p_len\n  %len = zext i32 %len32 to i64\n",
+                        "  %cur32 = load i32, ptr %p_cur\n  %cursor = zext i32 %cur32 to i64\n",
+                        "  %end32 = trunc i64 %end to i32\n  store i32 %end32, ptr %p_cur\n",
+                    )
+                } else {
+                    (
+                        "8",
+                        "16",
+                        "  %len = load i64, ptr %p_len\n",
+                        "  %cursor = load i64, ptr %p_cur\n",
+                        "  store i64 %end, ptr %p_cur\n",
+                    )
+                };
                 let fill = |h: &str| {
                     h.replace("__PAY__", &pay.to_string())
                         .replace("__SOME__", &some_tag.to_string())
                         .replace("__NONE__", &none_tag.to_string())
+                        .replace("__LEN_OFF__", len_off)
+                        .replace("__CUR_OFF__", cur_off)
+                        .replace("__LEN_LOAD__", len_load)
+                        .replace("__CUR_LOAD__", cur_load)
+                        .replace("__CUR_STORE__", cur_store)
                 };
                 late_helpers.push_str(&fill(
                     r#"define void @__man_std_alloc_region_alloc(ptr %out, ptr %region, i64 %size, i64 %align) {
@@ -4275,10 +4298,9 @@ powcheck:
   br i1 %ispow, label %calc, label %none
 calc:
   %base = load ptr, ptr %region
-  %p_len = getelementptr i8, ptr %region, i64 8
-  %p_cur = getelementptr i8, ptr %region, i64 16
-  %len = load i64, ptr %p_len
-  %cursor = load i64, ptr %p_cur
+  %p_len = getelementptr i8, ptr %region, i64 __LEN_OFF__
+  %p_cur = getelementptr i8, ptr %region, i64 __CUR_OFF__
+__LEN_LOAD____CUR_LOAD__
   %pad = sub i64 %align, 1
   %len_ok = icmp uge i64 %len, %pad
   br i1 %len_ok, label %cursorcheck, label %none
@@ -4298,7 +4320,7 @@ align_ok:
   br i1 %size_ok, label %ok, label %none
 ok:
   %end = add i64 %aligned, %size
-  store i64 %end, ptr %p_cur
+__CUR_STORE__
   %addr = inttoptr i64 %alignedi to ptr
   store i32 __SOME__, ptr %out
   %pay = getelementptr i8, ptr %out, i64 __PAY__
@@ -18256,24 +18278,37 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                         "alloc.region_new" => {
                             let (bv, _) = emit_operand(ctx, &args[0]);
                             let (lv, lt) = emit_operand(ctx, &args[1]);
-                            let l64 = if lt == "i32" {
-                                let z = ctx.tmp();
-                                ctx.out.push_str(&format!("  {z} = zext i32 {lv} to i64\n"));
-                                z
-                            } else {
-                                lv
-                            };
                             let r0 = ctx.tmp();
                             ctx.out.push_str(&format!(
                                 "  {r0} = insertvalue {llret} undef, ptr {bv}, 0\n"
                             ));
+                            let (lval, lty, zero) = if types.target().pointer_bits == 32 {
+                                let v = if lt == "i64" {
+                                    let t = ctx.tmp();
+                                    ctx.out
+                                        .push_str(&format!("  {t} = trunc i64 {lv} to i32\n"));
+                                    t
+                                } else {
+                                    lv
+                                };
+                                (v, "i32", "i32 0")
+                            } else {
+                                let v = if lt == "i32" {
+                                    let z = ctx.tmp();
+                                    ctx.out.push_str(&format!("  {z} = zext i32 {lv} to i64\n"));
+                                    z
+                                } else {
+                                    lv
+                                };
+                                (v, "i64", "i64 0")
+                            };
                             let r1 = ctx.tmp();
                             ctx.out.push_str(&format!(
-                                "  {r1} = insertvalue {llret} {r0}, i64 {l64}, 1\n"
+                                "  {r1} = insertvalue {llret} {r0}, {lty} {lval}, 1\n"
                             ));
                             let r2 = ctx.tmp();
                             ctx.out.push_str(&format!(
-                                "  {r2} = insertvalue {llret} {r1}, i64 0, 2\n"
+                                "  {r2} = insertvalue {llret} {r1}, {zero}, 2\n"
                             ));
                             return (r2, llret);
                         }
@@ -18310,11 +18345,19 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                         "alloc.region_reset" => {
                             let (rv, _) = emit_operand(ctx, &args[0]);
                             let pcur = ctx.tmp();
-                            ctx.out.push_str(&format!(
-                                "  {pcur} = getelementptr i8, ptr {rv}, i64 16\n"
-                            ));
-                            ctx.out
-                                .push_str(&format!("  store i64 0, ptr {pcur}, align 8\n"));
+                            if types.target().pointer_bits == 32 {
+                                ctx.out.push_str(&format!(
+                                    "  {pcur} = getelementptr i8, ptr {rv}, i64 8\n"
+                                ));
+                                ctx.out
+                                    .push_str(&format!("  store i32 0, ptr {pcur}, align 4\n"));
+                            } else {
+                                ctx.out.push_str(&format!(
+                                    "  {pcur} = getelementptr i8, ptr {rv}, i64 16\n"
+                                ));
+                                ctx.out
+                                    .push_str(&format!("  store i64 0, ptr {pcur}, align 8\n"));
+                            }
                             return ("0".to_string(), "void".to_string());
                         }
                         _ => {}
