@@ -14,7 +14,7 @@
 4. OQ-U-09 余项：`v[i]` owned 元素 move-out 与 tombstone（Vec 运行时有效性位图/已移出槽位 drop glue 跳过、len 语义、push 复用、迭代/操作语义）；条件分支流敏感 move 收尾（root/field/array/Box 运行时 drop flags 已有，补 v[i] 元素级与边界用例）——**本轮（第 5 轮）收口**
 5. GL-04a：Drop trait、pattern binding、泛型 move、panic=abort 规则——**本轮（第 6 轮）收口**（用户 `Drop` trait `impl Drop for S/E { fn drop(&mut self) }`：l-types 用户 Drop 类型集（非 Copy/needs_drop）、resolve 内建特殊 trait/`dyn Drop` 拒绝/非法实现拒绝、checker 直接调用 `Drop::drop` 拒绝/`element_copyable`/`#[no_alloc]` 拒绝/`T: Copy` 约束、mono Drop 类型非 Copy、codegen drop glue 先调用户析构再字段/载荷析构；pattern binding/泛型 move 经既有解构+单态化验证；panic=abort：trap/panic 不执行作用域末 Drop、无 unwind 清理（11 §3.5.4））
 6. GL-04c 语言层收口：语言层静态契约（原子/fence、Send/Sync、CriticalSection/Shared、SpinLock/SpinGuard/Once/once_get、ISR-1..9 + CS/Guard/Once 效果与 ISR 禁令规则）现状同步至 23 章并回归验证；余项（Mutex/线程 API/TLS/Cell/RefCell → OQ-U-08/GL-11c；SMP/litmus/HB 借用/ARM QEMU → OQ-U-08 与最终验证）不在本阶段，GL-04c 不关闭——**本轮（第 7 轮）收口**
-7. GL-04d：剩余项
+7. GL-04d 语言层收口：现有 Cap/UserPtr/拷贝校验/审计/32 位固定布局（cap_lifecycle 3、user_ptr 3、user_copy 3、user_range 2、user_rw_checked 2、user_bytes_checked 3、user_overlap_addr 2、audit_cap 2 全通过）现状/回归收口；余项（页表/CR3/映射权限、`validate`/EFAULT、TOCTOU、在途 DMA/IOMMU、MMIO 解映射/设备复位/任务重启、跨包域/链接分节、syscall 边界、`cap_revoke_all(domain)`（无任务/域模型）、32 位 hosted/OS）需 OS/硬件/Lead 设计 → 并入 GL-11g（阶段 15）与最终验证（阶段 30–34）；**GL-04d 不关闭**——本轮（第 8 轮）收口
 8. GL-04f：余项（元组/结构体模式 match 等）
 9. GL-08：Man std 模块、其余 `E-PLATFORM-*`、`try_*`/OOM 注入、ISS-02 接入
 10. GL-11b：NLL/借用精度（GAP-29）
@@ -49,6 +49,7 @@
 - 第 4 轮：阶段 3（GL-11a 泛型 impl coherence / const 泛型 trait impl / 约束声明期校验）已收口（fb66b4e2b）。
 - 第 5 轮：阶段 4（OQ-U-09 `v[i]` owned move-out/tombstone：codegen 有效性位图助手、Vec 运行时全助手位图化、Vec 自动析构 glue 跳过死槽、HashMap 快照 Vec 位图、`VecTake`/`VecAlive`/`VecCompact` MIR、checker/borrow/move/DCE/verify/print 接入）已收口（52a567d68）；条件分支流敏感 move 既有测试与探针验证通过。
 - 第 6 轮：阶段 5（GL-04a：用户 `Drop` trait/RAII、泛型 move、pattern binding、`#[no_alloc]` 自定义 Drop 拒绝、panic=abort 规则与文档/测试）已收口（b93070f05）。
-- 第 7 轮（当前）：阶段 6（GL-04c 语言层收口：23 章现状/契约同步 + 既有 GL-04c 规则回归验证；余项已归 OQ-U-08/GL-11c/最终验证；不关闭 GL-04c）；阶段 6 已收口。
-- 下一轮（第 8 轮）：阶段 7（GL-04d：剩余项）。
+- 第 7 轮：阶段 6（GL-04c 语言层收口：23 章现状/契约同步 + 既有 GL-04c 规则回归验证）已收口（ae73ed0c1）；不关闭 GL-04c。
+- 第 8 轮（当前）：阶段 7（GL-04d 语言层收口：Cap/UserPtr/拷贝校验/审计/32 位回归验证 19/19 通过；余项需 OS/硬件/Lead 设计，已归 GL-11g 与最终验证；不关闭 GL-04d）；阶段 7 已收口。
+- 下一轮（第 9 轮）：阶段 8（GL-04f：余项）。
 - 约束不变：D514 轻量自检；D517 只提交自有文件；D524 教程后置；不关 Gate/GL/IR；P0 不 waiver；不称 clean；不发布。
