@@ -1712,45 +1712,29 @@ impl Resolver<'_> {
                 ));
                 continue;
             }
+            // 2027-01-03 GL-11c R12：trait 签名里的 `Self` —— 先登记 trait 占位（idx），
+            // 用 `TraitObject{idx}` 作为 Self 占位类型并映射 `type_names["Self"]`；impl 校验时
+            // 再递归替换为具体 self_ty（见 `subst_self_in_type`）。含 Self 的签名不许做 dyn。
+            let idx = self.hir.traits.len() as u32;
+            self.hir.traits.push(HirTrait {
+                name: t.name.clone(),
+                methods: Vec::new(),
+            });
+            self.trait_ids.insert(t.name.clone(), idx);
+            self.types.set_trait_name(idx, &t.name);
+            let self_placeholder = self.types.trait_object(idx, &t.name);
+            let prev_self = self.type_names.insert("Self".to_string(), self_placeholder);
             let mut methods = Vec::new();
             for m in &t.methods {
                 let receiver = m.receiver.map(map_receiver);
                 let mut params = Vec::new();
                 for p in &m.params {
-                    let ty = if self.trait_ty_has_self(&p.ty) {
-                        self.diags.push(
-                            Diagnostic::error(
-                                codes::UNSUPPORTED,
-                                p.span,
-                                "trait 方法签名里的 `Self` 还没实现（S3 支持）",
-                            )
-                            .with_help(
-                                "v1 的 trait 签名先写具体类型；`Self` 只在 impl 里可用（会展开成该类型）",
-                            ),
-                        );
-                        self.types.never()
-                    } else {
-                        self.lower_type(&p.ty, p.span)
-                    };
+                    let ty = self.lower_type(&p.ty, p.span);
                     params.push(ty);
                 }
                 let ret = match &m.ret {
                     None => self.types.unit(),
-                    Some(ty) => {
-                        if self.trait_ty_has_self(ty) {
-                            self.diags.push(
-                                Diagnostic::error(
-                                    codes::UNSUPPORTED,
-                                    t.span,
-                                    "trait 方法返回类型里的 `Self` 还没实现（S3 支持）",
-                                )
-                                .with_help("v1 的 trait 签名先写具体类型；`Self` 只在 impl 里可用"),
-                            );
-                            self.types.never()
-                        } else {
-                            self.lower_type(ty, t.span)
-                        }
-                    }
+                    Some(ty) => self.lower_type(ty, t.span),
                 };
                 methods.push(HirTraitMethod {
                     name: m.name.clone(),
@@ -1760,32 +1744,178 @@ impl Resolver<'_> {
                     ret,
                 });
             }
-            self.hir.traits.push(HirTrait {
-                name: t.name.clone(),
-                methods,
-            });
-            let idx = (self.hir.traits.len() - 1) as u32;
-            self.trait_ids.insert(t.name.clone(), idx);
-            self.types.set_trait_name(idx, &t.name);
+            self.hir.traits[idx as usize].methods = methods;
+            match prev_self {
+                Some(old) => {
+                    self.type_names.insert("Self".to_string(), old);
+                }
+                None => {
+                    self.type_names.remove("Self");
+                }
+            }
         }
     }
 
-    /// `trait_ty_has_self`：类型里是否出现 `Self`（只用来给 trait 签名报更好的诊断）。
-    fn trait_ty_has_self(&self, ty: &ast::Type) -> bool {
-        match ty {
-            ast::Type::Named(n) => n == "Self",
-            ast::Type::Ref { inner, .. }
-            | ast::Type::Ptr { inner, .. }
-            | ast::Type::Cap(inner)
-            | ast::Type::Slice { elem: inner }
-            | ast::Type::Array { elem: inner, .. } => self.trait_ty_has_self(inner),
-            ast::Type::Fn { params, ret, .. } => {
-                params.iter().any(|p| self.trait_ty_has_self(p)) || self.trait_ty_has_self(ret)
+    /// 2027-01-03 GL-11c R12：trait 签名里的 `Self` 占位检测（`TraitObject{idx}`）——用于 dyn
+    /// 对象安全：签名含 Self 的方法要求具体实现类型，不能做 trait object。
+    fn ty_mentions_trait_object(&self, ty: TyId, trait_idx: u32, depth: u32) -> bool {
+        if depth > 32 {
+            return false;
+        }
+        match self.types.data(ty) {
+            TyData::TraitObject { trait_id } => *trait_id == trait_idx,
+            TyData::Ref { inner, .. }
+            | TyData::Ptr { inner, .. }
+            | TyData::Array { elem: inner, .. }
+            | TyData::Slice(inner)
+            | TyData::Vec(inner)
+            | TyData::Box(inner)
+            | TyData::UserPtr(inner)
+            | TyData::UserSlice(inner)
+            | TyData::Volatile(inner)
+            | TyData::Mmio(inner)
+            | TyData::Shared(inner)
+            | TyData::SpinLock(inner)
+            | TyData::Once(inner)
+            | TyData::SpinGuard(inner)
+            | TyData::Cap(inner) => self.ty_mentions_trait_object(*inner, trait_idx, depth + 1),
+            TyData::Tuple(items) => items
+                .iter()
+                .any(|t| self.ty_mentions_trait_object(*t, trait_idx, depth + 1)),
+            TyData::Fn { params, ret, .. } | TyData::DynFnObject { params, ret } => {
+                params
+                    .iter()
+                    .any(|t| self.ty_mentions_trait_object(*t, trait_idx, depth + 1))
+                    || self.ty_mentions_trait_object(*ret, trait_idx, depth + 1)
             }
-            ast::Type::Generic { args, .. } | ast::Type::Tuple(args) => {
-                args.iter().any(|a| self.trait_ty_has_self(a))
+            TyData::Closure { params, ret, env } => {
+                params
+                    .iter()
+                    .any(|t| self.ty_mentions_trait_object(*t, trait_idx, depth + 1))
+                    || self.ty_mentions_trait_object(*ret, trait_idx, depth + 1)
+                    || self.ty_mentions_trait_object(*env, trait_idx, depth + 1)
+            }
+            TyData::HashMap { key, value } => {
+                self.ty_mentions_trait_object(*key, trait_idx, depth + 1)
+                    || self.ty_mentions_trait_object(*value, trait_idx, depth + 1)
             }
             _ => false,
+        }
+    }
+
+    /// 2027-01-03 GL-11c R12：把 trait 签名中的 Self 占位（`TraitObject{trait_idx}`）递归替换为
+    /// 具体 Self 类型（impl 校验用）。支持 &/&mut/*mut/*const/[T;N]/[T]/元组/Vec/Box/HashMap/
+    /// UserPtr/UserSlice/Volatile/Mmio/Shared/SpinLock/Once/SpinGuard/Cap/函数指针/闭包/dyn Fn
+    /// 内的 Self；Option/Result/用户泛型实例内的 Self 暂不替换（v1 边界）。
+    fn subst_self_in_type(&mut self, ty: TyId, trait_idx: u32, self_ty: TyId) -> TyId {
+        match self.types.data(ty).clone() {
+            TyData::TraitObject { trait_id } if trait_id == trait_idx => self_ty,
+            TyData::Ref { mutable, inner } => {
+                let n = self.subst_self_in_type(inner, trait_idx, self_ty);
+                self.types.reference(mutable, n)
+            }
+            TyData::Ptr { mutable, inner } => {
+                let n = self.subst_self_in_type(inner, trait_idx, self_ty);
+                self.types.ptr(mutable, n)
+            }
+            TyData::Array { elem, len } => {
+                let n = self.subst_self_in_type(elem, trait_idx, self_ty);
+                self.types.array(n, len)
+            }
+            TyData::Slice(elem) => {
+                let n = self.subst_self_in_type(elem, trait_idx, self_ty);
+                self.types.slice(n)
+            }
+            TyData::Tuple(items) => {
+                let ns: Vec<TyId> = items
+                    .iter()
+                    .map(|t| self.subst_self_in_type(*t, trait_idx, self_ty))
+                    .collect();
+                self.types.tuple(ns)
+            }
+            TyData::Vec(elem) => {
+                let n = self.subst_self_in_type(elem, trait_idx, self_ty);
+                self.types.vec_ty(n)
+            }
+            TyData::Box(elem) => {
+                let n = self.subst_self_in_type(elem, trait_idx, self_ty);
+                self.types.box_ty(n)
+            }
+            TyData::HashMap { key, value } => {
+                let k = self.subst_self_in_type(key, trait_idx, self_ty);
+                let v = self.subst_self_in_type(value, trait_idx, self_ty);
+                self.types.hashmap_ty(k, v)
+            }
+            TyData::UserPtr(elem) => {
+                let n = self.subst_self_in_type(elem, trait_idx, self_ty);
+                self.types.user_ptr_ty(n)
+            }
+            TyData::UserSlice(elem) => {
+                let n = self.subst_self_in_type(elem, trait_idx, self_ty);
+                self.types.user_slice_ty(n)
+            }
+            TyData::Volatile(elem) => {
+                let n = self.subst_self_in_type(elem, trait_idx, self_ty);
+                self.types.volatile_ty(n)
+            }
+            TyData::Mmio(elem) => {
+                let n = self.subst_self_in_type(elem, trait_idx, self_ty);
+                self.types.mmio_ty(n)
+            }
+            TyData::Shared(elem) => {
+                let n = self.subst_self_in_type(elem, trait_idx, self_ty);
+                self.types.shared_ty(n)
+            }
+            TyData::SpinLock(elem) => {
+                let n = self.subst_self_in_type(elem, trait_idx, self_ty);
+                self.types.spinlock_ty(n)
+            }
+            TyData::Once(elem) => {
+                let n = self.subst_self_in_type(elem, trait_idx, self_ty);
+                self.types.once_ty(n)
+            }
+            TyData::SpinGuard(elem) => {
+                let n = self.subst_self_in_type(elem, trait_idx, self_ty);
+                self.types.spinguard_ty(n)
+            }
+            TyData::Cap(elem) => {
+                let n = self.subst_self_in_type(elem, trait_idx, self_ty);
+                self.types.cap(n)
+            }
+            TyData::Fn {
+                params,
+                ret,
+                is_unsafe,
+            } => {
+                let ps: Vec<TyId> = params
+                    .iter()
+                    .map(|t| self.subst_self_in_type(*t, trait_idx, self_ty))
+                    .collect();
+                let r = self.subst_self_in_type(ret, trait_idx, self_ty);
+                if is_unsafe {
+                    self.types.unsafe_fn_ty(ps, r)
+                } else {
+                    self.types.fn_ty(ps, r)
+                }
+            }
+            TyData::Closure { params, ret, env } => {
+                let ps: Vec<TyId> = params
+                    .iter()
+                    .map(|t| self.subst_self_in_type(*t, trait_idx, self_ty))
+                    .collect();
+                let r = self.subst_self_in_type(ret, trait_idx, self_ty);
+                let e = self.subst_self_in_type(env, trait_idx, self_ty);
+                self.types.closure(ps, r, e)
+            }
+            TyData::DynFnObject { params, ret } => {
+                let ps: Vec<TyId> = params
+                    .iter()
+                    .map(|t| self.subst_self_in_type(*t, trait_idx, self_ty))
+                    .collect();
+                let r = self.subst_self_in_type(ret, trait_idx, self_ty);
+                self.types.dyn_fn_object(ps, r)
+            }
+            _ => ty,
         }
     }
 
@@ -1931,7 +2061,14 @@ impl Resolver<'_> {
                 let recv_ty = hf.params.first().map(|p| p.ty).unwrap_or(self_ty);
                 let param_tys: Vec<TyId> = hf.params.iter().skip(1).map(|p| p.ty).collect();
                 let ret_ty = hf.ret;
-                if param_tys != tm.params || ret_ty != tm.ret {
+                // 2027-01-03 GL-11c R12：trait 签名里的 `Self` 占位在 impl 校验时替换为具体 self_ty。
+                let want_params: Vec<TyId> = tm
+                    .params
+                    .iter()
+                    .map(|t| self.subst_self_in_type(*t, trait_idx as u32, self_ty))
+                    .collect();
+                let want_ret = self.subst_self_in_type(tm.ret, trait_idx as u32, self_ty);
+                if param_tys != want_params || ret_ty != want_ret {
                     self.diags.push(
                         Diagnostic::error(
                             codes::TYPE_MISMATCH,
@@ -2507,15 +2644,26 @@ impl Resolver<'_> {
                     );
                     return self.types.never();
                 };
-                // 对象安全：所有方法必须带 `&self`/`&mut self` 接收者。
-                let bad: Vec<String> = self.hir.traits[idx as usize]
-                    .methods
+                // 对象安全：所有方法必须带 `&self`/`&mut self` 接收者；签名不再含 `Self`
+                // （2027-01-03 GL-11c R12：Self 占位要求具体实现类型，不能进 vtable）。
+                let methods = self.hir.traits[idx as usize].methods.clone();
+                let bad: Vec<String> = methods
                     .iter()
                     .filter(|m| {
                         !matches!(
                             m.receiver,
                             Some(HirReceiver::Ref) | Some(HirReceiver::RefMut)
                         )
+                    })
+                    .map(|m| m.name.clone())
+                    .collect();
+                let bad_self: Vec<String> = methods
+                    .iter()
+                    .filter(|m| {
+                        m.params
+                            .iter()
+                            .any(|t| self.ty_mentions_trait_object(*t, idx, 0))
+                            || self.ty_mentions_trait_object(m.ret, idx, 0)
                     })
                     .map(|m| m.name.clone())
                     .collect();
@@ -2531,9 +2679,26 @@ impl Resolver<'_> {
                         )
                         .with_help(
                             "能被 `dyn` 用的 trait，所有方法都必须带 `&self`/`&mut self` 接收者\
-                             （v1 不支持按值接收者/关联函数进 vtable）",
+                            （v1 不支持按值接收者/关联函数进 vtable）",
                         ),
                     );
+                }
+                if !bad_self.is_empty() {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::DYN_NOT_OBJECT_SAFE,
+                            span,
+                            format!(
+                                "trait `{trait_name}` 不是对象安全的：方法 {} 的签名含 `Self`",
+                                bad_self.join("、")
+                            ),
+                        )
+                        .with_help(
+                            "含 `Self` 的方法要求具体实现类型（结果大小/类型随实现变化），不能做 `dyn Trait`；改用泛型 `T: Trait`",
+                        ),
+                    );
+                }
+                if !bad.is_empty() || !bad_self.is_empty() {
                     return self.types.never();
                 }
                 self.types.trait_object(idx, trait_name)

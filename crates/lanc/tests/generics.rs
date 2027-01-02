@@ -2890,3 +2890,78 @@ fn generic_assoc_fn_method_type_params_negative() {
         );
     }
 }
+
+/// 2027-01-03 GL-11c R12：trait 方法签名中的 `Self`（S3）——返回 `Self`、`&Self` 参数、
+/// 默认方法内 `Self`、泛型 `T: Trait` 调用；含 `Self` 签名的 trait 拒绝 `dyn`。
+#[test]
+fn trait_self_signatures_and_dyn_rejection() {
+    let home = target_home("trait_self");
+    let ok = format!(
+        r#"{HDR}struct V {{ n: i64 }}
+trait Dup {{
+    fn dup(&self) Self
+}}
+impl Dup for V {{
+    fn dup(&self) V {{ return V(self.n + 1i64) }}
+}}
+trait Same {{
+    fn same(&self, other: &Self) bool
+}}
+impl Same for V {{
+    fn same(&self, other: &V) bool {{ return self.n == other.n }}
+}}
+trait Twice {{
+    fn dup(&self) Self
+    fn twice(&self) Self {{
+        let a: Self = self.dup()
+        return a.dup()
+    }}
+}}
+impl Twice for V {{
+    fn dup(&self) V {{ return V(self.n + 1i64) }}
+}}
+fn clone_twice<T: Dup>(x: &T) T {{
+    let y: T = x.dup()
+    return y.dup()
+}}
+fn main() i64 {{
+    let a: V = V(1i64)
+    let b: V = a.dup()
+    if b.n != 2i64 {{ return 1i64 }}
+    if a.same(&b) {{ return 2i64 }}
+    if !a.same(&a) {{ return 3i64 }}
+    let c: V = clone_twice(&a)
+    if c.n != 3i64 {{ return 4i64 }}
+    let d: V = a.twice()
+    if d.n != 3i64 {{ return 5i64 }}
+    return 0i64
+}}
+"#
+    );
+    let p = source("trait_self", "ok.man", &ok);
+    let (c, out, err) = run_env(&home, &[], &["--run", p.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "trait Self 程序应 exit 0：{out}{err}");
+
+    let bad = format!(
+        r#"{HDR}struct V {{ n: i64 }}
+trait Dup {{
+    fn dup(&self) Self
+}}
+impl Dup for V {{
+    fn dup(&self) V {{ return V(self.n + 1i64) }}
+}}
+fn main() i64 {{
+    let a: V = V(1i64)
+    let _d: &dyn Dup = &a
+    return 0i64
+}}
+"#
+    );
+    let pb = source("trait_self", "dyn_bad.man", &bad);
+    let (cb, outb, errb) = run_env(&home, &[], &["--check", pb.to_str().expect("utf8")]);
+    assert_eq!(cb, Some(1), "含 Self 签名的 dyn trait 应被拒：{outb}{errb}");
+    assert!(
+        errb.contains("E-DYN-NOT-OBJECT-SAFE") && errb.contains("Self"),
+        "应报 E-DYN-NOT-OBJECT-SAFE 且说明 Self：{outb}{errb}"
+    );
+}
