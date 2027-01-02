@@ -3,7 +3,7 @@
 //! 覆盖：结构体字段长度、顶层 const 长度、数组/重复次数、组合表达式、简单 `if`/`else`、
 //! `while`/`loop`/`for 整数范围`、`for` 数组遍历（数组字面量/重复/顶层 const 数组/const fn 返回数组/`&`·`&mut` 引用）、
 //! 局部赋值/复合赋值、`break`/`continue`、标量 `match`
-//! （字面量/`_` + 守卫，含 bool/char/i64 负字面量模式）；聚合返回 const fn 另支持元组/结构体解构与
+//! （字面量/`_` + 守卫，含 bool/char/i64 负字面量模式）、`let` 元组/结构体解构；聚合返回 const fn 另支持元组/结构体解构与
 //! `for` 数组遍历（数组字面量/重复/顶层 const 数组，含 `&`/`&mut` 引用）；`assert(cond[, msg])`、`assert_eq(a, b[, msg])`/
 //! `assert_ne(a, b[, msg])` 语句与枚举 `match`（变体/载荷绑定/守卫）亦支持；非 const/泛型枚举模式/
 //! 循环预算/arity/未使用参数错误/递归边界显式诊断。
@@ -439,6 +439,21 @@ const fn mkdestr_nested(x: usize) Pair {
     return Pair(a + b, n)
 }
 const PDN: Pair = mkdestr_nested(2usize)
+const fn len_struct(x: usize) usize {
+    let p = Pair(x, x + 1usize)
+    let Pair { a, b } = p
+    return a + b
+}
+const fn len_tuple(x: usize) usize {
+    let t = (x, x + 2usize)
+    let (a, b) = t
+    return a + b
+}
+const fn len_tuple_struct(x: usize) usize {
+    let t = (x, x + 3usize)
+    let (a, _) = t
+    return a
+}
 struct Buf { data: [u8; add(2usize, 3usize)] }
 struct BufMax { data: [u8; maxv(3usize, 7usize)] }
 struct BufLoop { data: [u8; sum_to(4usize)] }
@@ -635,6 +650,12 @@ fn main() i64 {
     if pdn0[4] != 0u8 { return 95i64 }
     let pdn1: [u8; PDN.b] = [0u8; 4]
     if pdn1[3] != 0u8 { return 96i64 }
+    let ls0: [u8; len_struct(3usize)] = [0u8; 7]
+    if ls0[6] != 0u8 { return 97i64 }
+    let ls1: [u8; len_tuple(3usize)] = [0u8; 8]
+    if ls1[7] != 0u8 { return 98i64 }
+    let ls2: [u8; len_tuple_struct(5usize)] = [0u8; 5]
+    if ls2[4] != 0u8 { return 99i64 }
     return 0i64
 }
 "#;
@@ -656,8 +677,8 @@ fn const_fn_len_boundaries_are_diagnosed() {
             "不是本文件可调用的非泛型 const fn",
         ),
         (
-            "tuple_let",
-            "const fn tuple_let(x: usize) usize { let (a, b) = (1usize, 2usize)\n return x }\nfn main() i64 { let a: [u8; tuple_let(2usize)] = [0u8; 2]\n return 0i64 }\n",
+            "expr_stmt_unsupported",
+            "const fn expr_stmt(x: usize) usize { x + 1usize\n return x }\nfn main() i64 { let a: [u8; expr_stmt(2usize)] = [0u8; 2]\n return 0i64 }\n",
             "E-UNSUPPORTED",
             "暂只支持",
         ),

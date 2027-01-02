@@ -3057,12 +3057,22 @@ impl Resolver<'_> {
         }
         match stmt {
             ast::Stmt::Let {
-                pat: ast::Pat::Ident { name, .. },
+                pat,
                 init: Some(init),
                 ..
             } => {
-                let e = subst_len_locals(init, &env.values);
-                env.declare(name.clone(), e);
+                match pat {
+                    ast::Pat::Ident { name, .. } => {
+                        let e = subst_len_locals(init, &env.values);
+                        env.declare(name.clone(), e);
+                    }
+                    _ => {
+                        // 2027-01-02 GL-11a：长度位置 const fn 的元组/结构体解构（局部聚合按表达式替换）。
+                        let e = subst_len_locals(init, &env.values);
+                        let e = self.agg_reduce_expr(&e, 0)?;
+                        self.agg_bind_pat(pat, e, env)?;
+                    }
+                }
                 Ok(LenFnFlow::Normal)
             }
             ast::Stmt::Return {
@@ -4403,6 +4413,7 @@ impl Resolver<'_> {
             }
             ast::Pat::Wild => Ok(()),
             ast::Pat::Tuple { elems, .. } => {
+                let value = self.agg_resolve_expr(&value)?;
                 let ast::Expr::Tuple { elems: vals, .. } = value else {
                     return Err(
                         "const fn 聚合返回时元组解构的初值不是元组（暂只支持元组字面量/返回元组的 const fn）"
