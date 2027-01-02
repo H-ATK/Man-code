@@ -1868,3 +1868,44 @@ fn main() i64 {
         "const 求值 const 形参泛型枚举 E::<4>::A/B 的方法（N + match *self）、元组结构体 W(usize) 的 const 方法应 exit 0：{out}{err}"
     );
 }
+
+#[test]
+fn const_generic_fn_match_stmt_dispatch_run() {
+    let body = r#"
+enum K {
+    A,
+    B(usize)
+}
+const fn set(p: &mut usize, v: usize) { *p = v }
+const fn dispatch(k: &K, p: &mut usize) {
+    match *k {
+        K::A => set(p, 1usize),
+        K::B(v) => set(p, v)
+    }
+}
+const fn run(x: usize) usize {
+    let mut a = 0usize
+    let k = K::B(x)
+    dispatch(&k, &mut a)
+    return a
+}
+const fn runa(x: usize) usize {
+    let mut a = 0usize
+    let k = K::A
+    dispatch(&k, &mut a)
+    return a + x
+}
+fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
+fn main() i64 {
+    if buf::<run(4usize)>([0u8; 4]) != 4i64 { return 1i64 }
+    if buf::<runa(3usize)>([0u8; 4]) != 4i64 { return 2i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("match-stmt-dispatch", body, "--run");
+    assert_eq!(
+        c,
+        Some(0),
+        "const 求值 match 语句枚举 dispatch（分支内引用实参调用 void const fn）应 exit 0：{out}{err}"
+    );
+}

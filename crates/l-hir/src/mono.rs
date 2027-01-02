@@ -5549,6 +5549,12 @@ impl<'a> Mono<'a> {
                 }
                 let e = self.inline_ref_calls_in_expr(e, env, bound, depth + 1, fuel)?;
                 let e = subst_expr_map(&e, &env.values);
+                // 2027-01-02 GL-11a：match 语句折叠/内联后得到 unit（`()`）表达式语句，直接完成。
+                if let Expr::Tuple { elems, .. } = &e {
+                    if elems.is_empty() {
+                        return Ok(AggFlow::Normal);
+                    }
+                }
                 self.eval_const_fn_assert(&e, bound, depth)?;
                 Ok(AggFlow::Normal)
             }
