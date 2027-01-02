@@ -987,7 +987,16 @@ fn subst_const_expr(e: &Expr, consts: &HashMap<String, ConstArgValue>) -> Expr {
 /// 2027-01-02 GL-11a：把局部/参数名替换成表达式（聚合返回 const fn 的符号求值用）。
 fn subst_expr_map(e: &Expr, locals: &HashMap<String, Expr>) -> Expr {
     match e {
-        Expr::Path(n, _) => locals.get(n).cloned().unwrap_or_else(|| e.clone()),
+        Expr::Path(n, _) => match locals.get(n) {
+            Some(v) => {
+                // 2027-01-02 GL-11a：递归展开（引用局部的值里仍含被引用地方的名字，
+                // 例如 p ↦ `&mut a`，需继续代入 a 的最新值）。移除已展开名避免自引用环。
+                let mut sub_locals = locals.clone();
+                sub_locals.remove(n);
+                subst_expr_map(v, &sub_locals)
+            }
+            None => e.clone(),
+        },
         Expr::Paren(inner) => Expr::Paren(Box::new(subst_expr_map(inner, locals))),
         Expr::Unary { op, expr, span } => Expr::Unary {
             op: *op,
@@ -2972,16 +2981,44 @@ impl<'a> Mono<'a> {
                 while let Expr::Paren(p) = inner {
                     inner = p.as_ref();
                 }
-                match inner {
-                    Expr::Unary {
+                // 连续 `*` 与 `&` 成对抵消（`*q` 剥一层、`**q` 剥两层）。
+                let mut derefs = 1usize;
+                while let Expr::Unary {
+                    op: ast::UnOp::Deref,
+                    expr: inner_expr,
+                    ..
+                } = inner
+                {
+                    derefs += 1;
+                    inner = inner_expr.as_ref();
+                    while let Expr::Paren(p) = inner {
+                        inner = p.as_ref();
+                    }
+                }
+                let mut stripped = 0usize;
+                while stripped < derefs {
+                    if let Expr::Unary {
                         op: ast::UnOp::Ref | ast::UnOp::RefMut,
-                        expr: target,
+                        expr: inner_expr,
                         ..
-                    } => self.eval_const_expr_hint(target, bound, depth + 1, hint),
-                    _ => Err(
+                    } = inner
+                    {
+                        stripped += 1;
+                        inner = inner_expr.as_ref();
+                        while let Expr::Paren(p) = inner {
+                            inner = p.as_ref();
+                        }
+                    } else {
+                        break;
+                    }
+                }
+                if stripped == derefs {
+                    self.eval_const_expr_hint(inner, bound, depth + 1, hint)
+                } else {
+                    Err(
                         "const 表达式解引用只支持对 `&`/`&mut` 引用表达式（指针解引用暂不支持）"
                             .to_string(),
-                    ),
+                    )
                 }
             }
             Expr::Unary {
@@ -4188,7 +4225,18 @@ impl<'a> Mono<'a> {
                             }
                             _ => {}
                         }
-                        let e = subst_expr_map(init, &env.values);
+                        let e = match init_ref {
+                            Expr::Unary {
+                                op: ast::UnOp::Ref | ast::UnOp::RefMut,
+                                ..
+                            } if alias.is_some() => init_ref.clone(),
+                            Expr::Path(n, _) if alias.is_some() => env
+                                .values
+                                .get(n)
+                                .cloned()
+                                .unwrap_or_else(|| subst_expr_map(init, &env.values)),
+                            _ => subst_expr_map(init, &env.values),
+                        };
                         env.declare(local.clone(), e);
                         if let Some(place) = alias {
                             env.declare_ref(local.clone(), place);

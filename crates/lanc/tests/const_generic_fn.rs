@@ -1000,12 +1000,48 @@ const fn compound(x: usize) usize {
     *p += 3usize
     return a
 }
+const fn readback(x: usize) usize {
+    let mut a = x
+    let p = &mut a
+    *p = x + 2usize
+    return *p + 1usize
+}
+const fn readfield(x: usize) usize {
+    let mut s = P(x)
+    let q = &mut s
+    q.a = x + 5usize
+    return q.a
+}
+const fn readidx(x: usize) usize {
+    let mut a: [usize; 2] = [x, x]
+    let q = &mut a
+    q[1] = x + 1usize
+    return q[1]
+}
+const fn dash(x: usize) usize {
+    let a = x
+    let p = &a
+    let q = &p
+    return **q
+}
+const fn reborrow(x: usize) usize {
+    let mut a = x
+    let p = &mut a
+    let q = &mut *p
+    *q = x + 6usize
+    return a
+}
 fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
 fn main() i64 {
     if buf::<set(4usize)>([0u8; 5]) != 5i64 { return 1i64 }
     if buf::<setfield(2usize)>([0u8; 7]) != 7i64 { return 2i64 }
     if buf::<setidx(2usize)>([0u8; 4]) != 4i64 { return 3i64 }
     if buf::<compound(1usize)>([0u8; 4]) != 4i64 { return 4i64 }
+    if buf::<readback(3usize)>([0u8; 6]) != 6i64 { return 5i64 }
+    if buf::<readfield(2usize)>([0u8; 7]) != 7i64 { return 6i64 }
+    if buf::<readidx(3usize)>([0u8; 4]) != 4i64 { return 7i64 }
+    if buf::<dash(9usize)>([0u8; 9]) != 9i64 { return 8i64 }
+    if buf::<reborrow(1usize)>([0u8; 7]) != 7i64 { return 9i64 }
     return 0i64
 }
 "#;
