@@ -925,3 +925,47 @@ fn const_generic_fn_generic_const_fn_boundaries() {
         );
     }
 }
+
+#[test]
+fn const_generic_fn_reference_read_run() {
+    let body = r#"
+struct P {
+    a: usize
+}
+const fn getp(x: usize) usize {
+    let p = P(x)
+    let q = &p
+    return q.a
+}
+const fn deref(x: usize) usize {
+    let a = x
+    let q = &a
+    return *q
+}
+const fn idx(x: usize) usize {
+    let a: [usize; 2] = [x, x + 1usize]
+    let q = &a
+    return (*q)[1]
+}
+const fn viaref(x: usize) usize {
+    let p = P(x)
+    let q = &p
+    let r = &q.a
+    return *r + 1usize
+}
+fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
+fn main() i64 {
+    if buf::<getp(3usize)>([0u8; 3]) != 3i64 { return 1i64 }
+    if buf::<deref(4usize)>([0u8; 4]) != 4i64 { return 2i64 }
+    if buf::<idx(5usize)>([0u8; 6]) != 6i64 { return 3i64 }
+    if buf::<viaref(7usize)>([0u8; 8]) != 8i64 { return 4i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("ref-read", body, "--run");
+    assert_eq!(
+        c,
+        Some(0),
+        "const 求值引用读取（字段/下标/解引用）应 exit 0：{out}{err}"
+    );
+}

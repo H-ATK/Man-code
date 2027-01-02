@@ -2930,6 +2930,29 @@ impl<'a> Mono<'a> {
                     ),
                 }
             }
+            // 2027-01-02 GL-11a：解引用读取——引用局部/参数在聚合回退代入后成 `*(&expr)`；
+            // 直接剥掉一层引用按表达式求值（指针解引用/解引用赋值仍不支持）。
+            Expr::Unary {
+                op: ast::UnOp::Deref,
+                expr,
+                ..
+            } => {
+                let mut inner = expr.as_ref();
+                while let Expr::Paren(p) = inner {
+                    inner = p.as_ref();
+                }
+                match inner {
+                    Expr::Unary {
+                        op: ast::UnOp::Ref | ast::UnOp::RefMut,
+                        expr: target,
+                        ..
+                    } => self.eval_const_expr_hint(target, bound, depth + 1, hint),
+                    _ => Err(
+                        "const 表达式解引用只支持对 `&`/`&mut` 引用表达式（指针解引用暂不支持）"
+                            .to_string(),
+                    ),
+                }
+            }
             Expr::Unary {
                 op: ast::UnOp::Neg,
                 expr,
@@ -4615,6 +4638,13 @@ impl<'a> Mono<'a> {
         }
         match e {
             Expr::Paren(inner) => self.const_aggregate_init(inner, bound, depth + 1),
+            // 2027-01-02 GL-11a：引用读取的自动解引用（`q.a`/`q[0]` 中 q 是 `&x`/`&mut x`；
+            // 聚合回退代入引用局部后形成 `Field{base: &expr}`/`Index{base: &expr}`）。
+            Expr::Unary {
+                op: ast::UnOp::Ref | ast::UnOp::RefMut | ast::UnOp::Deref,
+                expr,
+                ..
+            } => self.const_aggregate_init(expr, bound, depth + 1),
             Expr::Path(n, _) => {
                 if bound.contains_key(n) || self.cur_consts.contains_key(n) {
                     // 2027-01-01 GL-11a：按绑定值类型报「整数」/「布尔」（旧 usize 文案不变）。
