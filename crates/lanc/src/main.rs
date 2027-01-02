@@ -1313,7 +1313,29 @@ fn run_main() -> ExitCode {
     });
     if let Some(name) = shim_static {
         let shim_src = format!(
-            "#[no_mangle]\nextern \"C\" fn malloc(n: usize) *mut u8 {{\n    unsafe {{ return (*{name}).alloc(n, 16usize) }}\n}}\n#[no_mangle]\nextern \"C\" fn free(p: *mut u8) {{\n    unsafe {{ (*{name}).dealloc(p) }}\n}}\n"
+            r#"#[no_mangle]
+extern "C" fn malloc(n: usize) *mut u8 {{
+    if n > 18446744073709551600usize {{ return 0usize as *mut u8 }}
+    let total: usize = n + 16usize
+    let l = std::alloc::layout_new(total, 16usize)
+    let mut raw: *mut u8 = 0usize as *mut u8
+    unsafe {{ raw = (*{name}).alloc(l) }}
+    if raw as usize == 0usize {{ return raw }}
+    let hp: *mut usize = raw as *mut usize
+    unsafe {{ *hp = total }}
+    return (raw as usize + 16usize) as *mut u8
+}}
+#[no_mangle]
+extern "C" fn free(p: *mut u8) {{
+    if p as usize == 0usize {{ return }}
+    let raw: *mut u8 = ((p as usize) - 16usize) as *mut u8
+    let hp: *const usize = raw as *const usize
+    let mut total: usize = 0usize
+    unsafe {{ total = *hp }}
+    let l = std::alloc::layout_new(total, 16usize)
+    unsafe {{ (*{name}).dealloc(raw, l) }}
+}}
+"#,
         );
         let fid = sources.add(
             std::path::Path::new("<global_allocator_shim>"),

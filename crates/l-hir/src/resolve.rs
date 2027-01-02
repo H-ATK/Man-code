@@ -1495,6 +1495,16 @@ impl Resolver<'_> {
                             .with_help("删掉多余的全局分配器；分配器实例应在全程序唯一"),
                         );
                     }
+                    if self.types.target().pointer_bits != 64 {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::ATTR_VALUE,
+                                attr.span,
+                                "`#[global_allocator]` v1 只支持 64 位目标（shim 头部的 usize 尺寸固定 8 字节）",
+                            )
+                            .with_help("64 位 host/裸机可用；32 位目标继续用 `#[no_mangle] extern \"C\" fn malloc/free` 注入"),
+                        );
+                    }
                 }
                 let used = attrs.iter().any(|a| a.name == "used");
                 let section = attrs
@@ -2052,6 +2062,12 @@ impl Resolver<'_> {
         let region_import = u.path.first().map(|s| s == "std").unwrap_or(false)
             && u.path.get(1).map(|s| s == "alloc").unwrap_or(false)
             && u.path.last().map(|s| is_region_member(s)).unwrap_or(false);
+        let layout_import = u.path.first().map(|s| s == "std").unwrap_or(false)
+            && u.path.get(1).map(|s| s == "alloc").unwrap_or(false)
+            && u.path
+                .last()
+                .map(|s| s == "Layout" || is_layout_runtime_member(s))
+                .unwrap_or(false);
         let unicode_import = u.path.first().map(|s| s == "std").unwrap_or(false)
             && u.path.get(1).map(|s| s == "str").unwrap_or(false)
             && u.path
@@ -2071,6 +2087,7 @@ impl Resolver<'_> {
         if u.path.first().map(|s| s == "std").unwrap_or(false)
             && !self.platform.std_available()
             && !region_import
+            && !layout_import
             && !unicode_import
             && !pool_import
             && !ffi_import
@@ -2112,6 +2129,7 @@ impl Resolver<'_> {
                 || (module == "alloc" && member == "Region")
                 || (module == "alloc" && member == "AllocError")
                 || (module == "alloc" && member == "Pool")
+                || (module == "alloc" && member == "Layout")
                 || (module == "thread" && member == "Thread")
                 || (module == "sync" && member == "Mutex")
                 || (module == "sync" && member == "Condvar")
@@ -2527,6 +2545,9 @@ impl Resolver<'_> {
                 } else if name == "AllocError" {
                     // GL-11c R8（2027-01-02）：`std::alloc::AllocError`（零尺寸错误类型）。
                     alloc_error_ty_for(&mut self.types)
+                } else if name == "Layout" {
+                    // GL-11c R12（2027-01-02）：`std::alloc::Layout { size, align }`。
+                    layout_ty_for(&mut self.types)
                 } else if name == "Pool" {
                     // GL-11c R8（2027-01-02）：`std::alloc::Pool`（固定槽内存池，64 位）。
                     pool_ty_for(&mut self.types)
@@ -9475,6 +9496,7 @@ impl Resolver<'_> {
         // 64 位目标（含 freestanding）可用；`try_alloc*` 仍走下面的 host 分配门。
         if module == "alloc"
             && (is_region_member(member)
+                || is_layout_runtime_member(member)
                 || (is_pool_member(member) && self.types.target().pointer_bits == 64))
         {
             return None;
@@ -9583,7 +9605,8 @@ impl Resolver<'_> {
     fn std_runtime_export_ok(&self, module: &str, member: &str) -> Option<&'static str> {
         let portable = is_region_member(member)
             || is_unicode_runtime_member(member)
-            || is_ffi_portable_member(member);
+            || is_ffi_portable_member(member)
+            || is_layout_runtime_member(member);
         let pool = is_pool_member(member) && self.types.target().pointer_bits == 64;
         if self.types.target().pointer_bits != 64 && !portable {
             return None;
@@ -10224,6 +10247,22 @@ fn alloc_error_ty_for(types: &mut TypeTable) -> TyId {
     )
 }
 
+/// GL-11c R12（2027-01-02）：`std::alloc::Layout { size: usize, align: usize }`。
+fn layout_ty_for(types: &mut TypeTable) -> TyId {
+    let name = "std::alloc::Layout";
+    if let Some(t) = types.struct_named(name) {
+        return t;
+    }
+    let usize_ty = types.usize();
+    types.define_struct(
+        name,
+        vec![
+            ("size".to_string(), usize_ty),
+            ("align".to_string(), usize_ty),
+        ],
+    )
+}
+
 /// GL-11c R8（2027-01-02）：`std::alloc::Pool`（固定槽 + 空闲链表；64 位，不依赖 OS/分配器）。
 fn pool_ty_for(types: &mut TypeTable) -> TyId {
     let name = "std::alloc::Pool";
@@ -10271,6 +10310,11 @@ fn is_region_member(member: &str) -> bool {
         member,
         "Region" | "region_new" | "region_alloc" | "region_try_alloc" | "region_reset"
     )
+}
+
+/// GL-11c R12（2027-01-02）：Layout 纯聚合构造（不依赖 OS/分配器）。
+fn is_layout_runtime_member(member: &str) -> bool {
+    matches!(member, "layout_new")
 }
 
 /// GL-11c R8（2027-01-02）：固定槽 Pool 家族（64 位；不分配/不依赖 OS）。
@@ -10532,6 +10576,7 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("alloc", "region_alloc") => Some("alloc.region_alloc"),
         ("alloc", "region_try_alloc") => Some("alloc.region_try_alloc"),
         ("alloc", "region_reset") => Some("alloc.region_reset"),
+        ("alloc", "layout_new") => Some("alloc.layout_new"),
         ("alloc", "pool_new") => Some("alloc.pool_new"),
         ("alloc", "pool_alloc") => Some("alloc.pool_alloc"),
         ("alloc", "pool_free") => Some("alloc.pool_free"),

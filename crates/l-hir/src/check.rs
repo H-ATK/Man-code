@@ -2498,6 +2498,25 @@ impl Checker<'_> {
                 }
                 Some(option_ty_for(self.types, ptr_u8))
             }
+            "alloc.layout_new" => {
+                let usize_ty = self.types.usize();
+                let layout_ty = layout_ty_for(self.types);
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::alloc::layout_new` 需要 2 个参数：`std::alloc::layout_new(size: usize, align: usize) -> Layout`",
+                    ));
+                } else {
+                    if let Some(t) = self.infer(&mut args[0], Some(usize_ty)) {
+                        self.expect(t, usize_ty, args[0].span, "std::alloc::layout_new 的 size");
+                    }
+                    if let Some(t) = self.infer(&mut args[1], Some(usize_ty)) {
+                        self.expect(t, usize_ty, args[1].span, "std::alloc::layout_new 的 align");
+                    }
+                }
+                Some(layout_ty)
+            }
             "alloc.region_new" => {
                 let u8_ty = self.types.u8();
                 let ptr_u8 = self.types.ptr(true, u8_ty);
@@ -12869,6 +12888,22 @@ fn alloc_error_ty_for(types: &mut TypeTable) -> TyId {
         vec![
             ("OutOfMemory".to_string(), Vec::new()),
             ("InvalidLayout".to_string(), Vec::new()),
+        ],
+    )
+}
+
+/// GL-11c R12（2027-01-02）：`std::alloc::Layout { size: usize, align: usize }`。
+fn layout_ty_for(types: &mut TypeTable) -> TyId {
+    let name = "std::alloc::Layout";
+    if let Some(t) = types.struct_named(name) {
+        return t;
+    }
+    let usize_ty = types.usize();
+    types.define_struct(
+        name,
+        vec![
+            ("size".to_string(), usize_ty),
+            ("align".to_string(), usize_ty),
         ],
     )
 }

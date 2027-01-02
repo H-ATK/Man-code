@@ -748,6 +748,18 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-TYPE-MISMATCH",
         ),
         (
+            "alloc_layout_new_wrong_arity",
+            "let _l = std::alloc::layout_new(8usize)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "alloc_layout_new_wrong_type",
+            "let _l = std::alloc::layout_new(8usize, true)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
             "alloc_region_reset_wrong_region",
             "std::alloc::region_reset(1i64)",
             vec!["--check"],
@@ -4362,6 +4374,9 @@ fn host_std_global_allocator_routes_alloc_and_dealloc() {
 static mut HEAP: [u8; 4096] = [0u8; 4096]
 static mut ALLOCS: AtomicU64 = 0
 static mut FREES: AtomicU64 = 0
+static mut LAST_FREE_SIZE: AtomicU64 = 0
+static mut LAST_FREE_ALIGN: AtomicU64 = 0
+use std::alloc::Layout
 struct Bump {{
     tag: i64
 }}
@@ -4369,7 +4384,9 @@ static A: Bump = Bump(0i64)
 #[global_allocator]
 static GLOBAL: Bump = Bump(1i64)
 impl Bump {{
-    fn alloc(&self, n: usize, align: usize) *mut u8 {{
+    fn alloc(&self, layout: Layout) *mut u8 {{
+        let n: usize = layout.size
+        let align: usize = layout.align
         let _ = align
         unsafe {{
             let _ = atomic_fetch_add_u64(ALLOCS, 1u64, 4u32)
@@ -4382,10 +4399,14 @@ impl Bump {{
             return (base as usize + cur) as *mut u8
         }}
     }}
-    fn dealloc(&self, p: *mut u8) {{
+    fn dealloc(&self, p: *mut u8, layout: Layout) {{
         let _ = p
+        let _sz: usize = layout.size
+        let _al: usize = layout.align
         unsafe {{
             let _ = atomic_fetch_add_u64(FREES, 1u64, 4u32)
+            atomic_store_u64(LAST_FREE_SIZE, layout.size as u64, 4u32)
+            atomic_store_u64(LAST_FREE_ALIGN, layout.align as u64, 4u32)
         }}
     }}
 }}
@@ -4405,6 +4426,14 @@ fn main() i64 {{
     let mut fc: u64 = 0u64
     unsafe {{ fc = atomic_load_u64(FREES, 4u32) }}
     if fc != 1u64 {{ return 4i64 }}
+    let mut fs: u64 = 0u64
+    let mut fa: u64 = 0u64
+    unsafe {{
+        fs = atomic_load_u64(LAST_FREE_SIZE, 4u32)
+        fa = atomic_load_u64(LAST_FREE_ALIGN, 4u32)
+    }}
+    if fs != 32u64 {{ return 7i64 }}
+    if fa != 16u64 {{ return 8i64 }}
     let s = String::from("hello")
     if !string_eq_str(s, "hello") {{ return 5i64 }}
     let mut ac2: u64 = 0u64
@@ -4494,17 +4523,20 @@ fn global_allocator_freestanding_satisfies_alloc_gate() {
     let dir = prepare("global_alloc_fs");
     let src = r#"#[panic_handler]
 fn on_panic() ! { loop { } }
+use std::alloc::Layout
 struct B { x: i64 }
 #[global_allocator]
 static A: B = B(0i64)
 impl B {
-    fn alloc(&self, n: usize, align: usize) *mut u8 {
-        let _ = n
-        let _ = align
+    fn alloc(&self, layout: Layout) *mut u8 {
+        let _ = layout.size
+        let _ = layout.align
         return 0usize as *mut u8
     }
-    fn dealloc(&self, p: *mut u8) {
+    fn dealloc(&self, p: *mut u8, layout: Layout) {
         let _ = p
+        let _ = layout.size
+        let _ = layout.align
     }
 }
 fn main() i64 {

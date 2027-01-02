@@ -21093,6 +21093,28 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             ));
                             return (e1, llret);
                         }
+                        "alloc.layout_new" => {
+                            let (sv, st) = emit_operand(ctx, &args[0]);
+                            let (av, at) = emit_operand(ctx, &args[1]);
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            let off0 = types.field_offset(ret_ty, 0).unwrap_or(0);
+                            let off1 = types.field_offset(ret_ty, 1).unwrap_or(8);
+                            let p0 = ctx.tmp();
+                            let p1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {p0} = getelementptr i8, ptr {arr}, i64 {off0}\n  store {st} {sv}, ptr {p0}\n"
+                            ));
+                            ctx.out.push_str(&format!(
+                                "  {p1} = getelementptr i8, ptr {arr}, i64 {off1}\n  store {at} {av}, ptr {p1}\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
                         "alloc.try_alloc"
                         | "alloc.try_alloc_zeroed"
                         | "alloc.alloc"
