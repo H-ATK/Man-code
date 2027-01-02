@@ -5452,3 +5452,47 @@ fn main() i64 {{
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "BufWriter capacity 程序应 exit 0：{out}{err}");
 }
+
+/// 2027-01-02 GL-11c R12：`BufWriter::new(stdout())` 无类型标注构造——mono 从
+/// `stdout()` 推断 i64，实例化 `BufWriter<i64>`；泛型 write_all/flush 输出到真实 stdout。
+#[test]
+fn host_std_io_bufwriter_over_stdout_inferred() {
+    let home = prepare("home_io_bufwriter_stdout");
+    let dir = prepare("io_bufwriter_stdout");
+    let src = format!(
+        r#"{HDR}use std::io::Write
+use std::io::Error
+use std::io::BufWriter
+use std::io::stdout
+fn write_all_generic<W: Write>(w: &mut W, data: &[u8]) Result<(), Error> {{
+    return w.write_all(data)
+}}
+fn flush_generic<W: Write>(w: &mut W) Result<(), Error> {{
+    return w.flush()
+}}
+fn main() i64 {{
+    let mut bw = BufWriter::new(stdout())
+    let d: [u8; 8] = [98u8, 117u8, 102u8, 45u8, 111u8, 117u8, 116u8, 10u8]
+    let r = write_all_generic(&mut bw, &d)
+    match r {{
+        Result::Ok(_x) => {{}}
+        Result::Err(_e) => {{ return 1i64 }}
+    }}
+    if bw.buffered() != 8usize {{ return 2i64 }}
+    let fl = flush_generic(&mut bw)
+    match fl {{
+        Result::Ok(_x) => {{}}
+        Result::Err(_e) => {{ return 3i64 }}
+    }}
+    if bw.buffered() != 0usize {{ return 4i64 }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "BufWriter<stdout> 程序应 exit 0：{out}{err}");
+    assert!(out.contains("buf-out"), "stdout 应含 buf-out：{out}");
+}
