@@ -6,7 +6,7 @@
 > 2027-01-02 第 4 轮调整：原阶段 3 组合过大，拆为阶段 3（coherence/约束，本轮收口）与阶段 4
 > （OQ-U-09 余项）；预留缓冲由 7 个压到 6 个，总阶段数仍为 40。
 
-> **2027-01-02 用户纠正（Round 37/40）**：阶段 10–29 的“主线收口/阶段核验收口”标签全部作废，已改为“现状核查/轻量回归/阶段性实现（未完成；非清单完成）”。**语言清单未完成；GL/GAP/IR 未关闭；Gate-L NOT_PASSED；1.0 未完成；不称 clean；不发布。** 阶段 30 仅提前做了 `cargo fmt --all -- --check` 与 `cargo check --workspace`；阶段 31 仅提前做了 1 项 Man↔C 差分 smoke（80.17s，通过）；二者**不是最终验证、不是全量 conformance/差分/probes**，D91 未运行/未通过。阶段 32–34 未开始；最终验证前置（清单真正完成）未满足，当前不得视为已进入最终验证。真实未完成/未验证清单见 `docs/l9.5/mainline-handoff-2027-01-02.md`。剩余 38–40 轮按用户指示：有可单轮完整完成的实际实现批次才做；否则在 40 轮边界干净交班，绝不宣称清单跑完/clean/Gate-L 通过。
+> **2027-01-02 用户纠正（Round 37/40）**：阶段 10–29 的“主线收口/阶段核验收口”标签全部作废，已改为“现状核查/轻量回归/阶段性实现（未完成；非清单完成）”。**语言清单未完成；GL/GAP/IR 未关闭；Gate-L NOT_PASSED；1.0 未完成；不称 clean；不发布。** 阶段 30 仅提前做了 `cargo fmt --all -- --check` 与 `cargo check --workspace`；阶段 31 仅提前做了 1 项 Man↔C 差分 smoke（80.17s，通过）；二者**不是最终验证、不是全量 conformance/差分/probes**，D91 未运行/未通过。阶段 32–34 未开始；最终验证前置（清单真正完成）未满足，当前不得视为已进入最终验证。真实未完成/未验证清单见 `docs/l9.5/mainline-handoff-2027-01-02.md`。Round 38–39 做了可完整落地的实际实现/修复（`std::fs::read_dir`、`ISS-20270101-09`）；**Round 40 已到 40 轮边界，按 D530 交班**；语言清单仍未完成，绝不宣称清单跑完/clean/Gate-L 通过；目标保持 active、不标完成。
 
 ## 阶段（≤40；每轮推进 1 个，完成后再下一个）
 
@@ -99,5 +99,5 @@
 - 第 52 轮（新会话第 39 轮；goal 轮次 37/40）：按用户 2027-01-02 纠正停止“收口/完成”表述——阶段 10–29 标签改为未完成；新增 `docs/l9.5/mainline-handoff-2027-01-02.md`；阶段 30 仅提前跑 `cargo fmt --all -- --check`、`cargo check --workspace`（未通过），阶段 31 仅提前跑 1 项 Man↔C 差分 smoke（80.17s，通过，14 项被过滤）；**全量 conformance/差分/probes 未跑，阶段 31 未完成，不构成最终验证**；D91 全量门未跑/未通过；最终验证前置未满足；本轮无新实现/无清单关闭；后续按用户指示仅做可完整完成的实际实现，否则 40 轮边界交班。
 - 第 53 轮（新会话第 40 轮；goal 轮次 38/40）：实际实现批次 `std::fs::read_dir`（GL-08 部分；未闭 GL-08/GAP-20）——resolve 导出 + check 签名 `Option<Vec<String>>`；codegen Windows `FindFirstFileW/FindNextFileW`（UTF-16→UTF-8）/ POSIX `opendir/readdir/closedir`（UTF-8 校验），排除 `.`/`..`，空目录 `Some(len=0)`，缺失/不可读 `None`；测试正例（条目/空目录/缺失）与负例（freestanding NO-FS/arity/type）通过；`std_runtime` 定向 2 项（正例/负例数组）通过，`platform`/`env_platform` 负例样本改为 `metadata` 并各 1 项通过；`cargo fmt --check`（三 crate）与 `cargo check -p lanc` 通过；未跑全量 std_runtime/全量门；24 章补实现说明；提交 d4d6a1bae；**GL-08/GAP-20 仍未闭、清单未完成**。`std::fs::read_dir` 沿用 v1 Option 约定，不返回 io::Error；Windows 宽字符路径、POSIX 非法 UTF-8 条目跳过为已知 v1 边界。
 - 第 54 轮（新会话第 41 轮；goal 轮次 39/40）：工具链实际修复 `ISS-20270101-09`（P2）——`scripts/manual-fragments-check.ps1` 默认 `-TutorialJson` 从 `gl-05-tutorial-blocks-2026-12-22.json`（11）改为 `gl-05-tutorial-blocks-2027-01-01-v036.json`（15）；默认运行 `-JsonOut <temp>` → blocks=66/fences=132/complete-main=15，全部不变量 PASS（0 failed）；`open-issues` 状态改 FIXED-待复核；提交 b85884e05；仅脚本/文档，无语言清单完成；GL-05/GL-07 未闭、Gate-L 未过。
-- 下一轮（Round 40/40）：按 D530 做交班收尾；核对真实状态清单/提交/工作树/目标 active；不新开大项、不运行全量测试（D514）、不称 clean/发布/关 GL/Gate。
+- 第 55 轮（新会话第 42 轮；goal 轮次 40/40）：按 D530 做 40 轮边界交班收尾——核对 HEAD/工作树/真实状态清单，更新 `docs/l9.5/mainline-handoff-2027-01-02.md` 为 Round 40/40，补充“已做/未完成/续点/交接约束”；无新实现、无阶段完成、无 GL/Gate 关闭；未运行全量测试（D514）；**语言清单仍未完成、Gate-L NOT_PASSED、不称 clean、不发布；目标保持 active、不标完成**；后续按本文件续点交接。
 - 约束不变：D514 轻量自检（不运行全量门/全量测试/QEMU/CI/性能）；D517 只提交自有文件；D524 教程后置；D530 40 轮边界交班；不关 Gate/GL/IR；P0 不 waiver；不称 clean；不发布；不把未完成阶段/清单写成收口/完成。

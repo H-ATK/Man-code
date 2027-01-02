@@ -1,6 +1,6 @@
-# 主线真实未完成/未验证清单与交班（2027-01-02，Round 39/40）
+# 主线真实未完成/未验证清单与交班（2027-01-02，Round 40/40）
 
-> 按用户 2027-01-02 纠正编写。此前阶段 10–29 的“主线收口/阶段核验收口”写法**全部作废**；那些轮次多数只是现状核查、文档同步、轻量回归或定向测试，**不是 GL/GAP 清单完成，也不关闭 Gate-L/Gate/IR**。阶段 30 只跑了 `cargo fmt --all -- --check` 与 `cargo check --workspace`；阶段 31 只跑了 1 项 Man↔C 差分 smoke（通过，约 80.17s），**不是全量 conformance/差分/probes**。**Gate-L NOT_PASSED；1.0 未完成；不称 clean；不发布；P0 不 waiver；保持当前 goal、不重置、不新开会话。** Round 38 已实际实现 `std::fs::read_dir`（见第 1 节 GL-08 行）；GL-08/GAP-20 仍未关闭，其余未完成/未验证项不变。 Round 39 修复 `ISS-20270101-09`（`manual-fragments-check.ps1` 默认教程证据路径 → v036；默认运行 PASS，FIXED-待复核；提交 b85884e05）；GL-05/GL-07 仍未闭。
+> 按用户 2027-01-02 纠正编写。此前阶段 10–29 的“主线收口/阶段核验收口”写法**全部作废**；那些轮次多数只是现状核查、文档同步、轻量回归或定向测试，**不是 GL/GAP 清单完成，也不关闭 Gate-L/Gate/IR**。阶段 30 只跑了 `cargo fmt --all -- --check` 与 `cargo check --workspace`；阶段 31 只跑了 1 项 Man↔C 差分 smoke（通过，约 80.17s），**不是全量 conformance/差分/probes**。**Gate-L NOT_PASSED；1.0 未完成；不称 clean；不发布；P0 不 waiver；保持当前 goal、不重置、不新开会话。** Round 38 已实际实现 `std::fs::read_dir`（见第 1 节 GL-08 行）；GL-08/GAP-20 仍未关闭，其余未完成/未验证项不变。 Round 39 修复 `ISS-20270101-09`（`manual-fragments-check.ps1` 默认教程证据路径 → v036；默认运行 PASS，FIXED-待复核；提交 b85884e05）；GL-05/GL-07 仍未闭。 Round 40 仅做交班收尾/真实状态核对，无新实现；**40 轮边界已到，语言清单仍未完成，目标保持 active、不标完成**。
 
 ## 1. 有实际代码增量的批次（仍不关闭 GL/GAP）
 
@@ -17,7 +17,7 @@
 | 项/阶段 | 本轮实际做了什么或已有证据 | 未完成/未验证（不得写成已实现/已收口） |
 |---|---|---|
 | GL-04b 用户泛型 | 清单明确未完成；本轮无实现/无验收证据 | 单态化、mangling、预算、去重等未做；GL-04b 未闭 |
-| GL-04e 包可见性 | 清单明确未完成；本轮无实现/无验收证据 | 跨包 `#[internal]` 发射点与负例未做；GL-04e 未闭 |
+| GL-04e 包可见性 | 清单仍列未完成；仓库已有 `package_visibility.rs` / `E-ITEM-INTERNAL` 实现与测试文件（本轮未跑、未新增）；本轮无实现增量 | 清单状态与代码/测试需 Lead 核对（不能据本轮宣称完成）；GL-04e 未关闭 |
 | GL-04c / GAP-03（阶段 6/14/20/29） | 既有 GL-04c M1 静态契约已落；仅回归 atomics 6/6、l-types send_sync 10/10、isr_ 10/10、critical_section 5/5；isr_async 3 项在本环境失败，isr_shared 未跑 | GAP-03(仍 P0)/GL-04c/GL-11c 未闭；Mutex/线程 API/TLS、数据竞争/HB 静态检查与 HB 进借用（CONC-1/5）、SMP/litmus、优先级/锁序/irqsave 组合、QEMU 双核/真机未做 |
 | GL-04d / GL-11g / GAP-07（阶段 7/15/21） | 仅语言层/用户层回归（cap_lifecycle 3、user_* 系列、audit_cap 2 等；user_addr_limit_32 2/3，1 项 QEMU riscv32 环境失败），无本轮 OS 实现 | GL-04d/GL-11g/GAP-07 未闭；页表/CR3/映射权限、validate/EFAULT、TOCTOU、在途 DMA/IOMMU、MMIO 解映射/设备复位/任务重启、跨包域/链接分节、syscall 边界、cap_revoke_all(domain) 未做（需 OS/硬件/Lead 设计） |
 | GL-11b / GAP-29（阶段 10） | 仅新增/运行 NLL 测试（nll 2/2、nll_driver 3/3、nll_kernel 3/3），无新实现 | GL-11b/GAP-29 未闭；真实驱动/内核借用模式、诊断解释、完整回归未验收 |
@@ -44,9 +44,14 @@
 - **阶段 32–34**：全量 QEMU/跨目标/真机；CI/性能/独立复核/verify/L2/文档验收；外部人工审计/试用/用户决策项——**均未开始**。
 - **最终验证前置未满足**：语言清单（GL/GAP/COMMON-01）未真正完成；阶段 30–31 只是提前做的轻量核验，不构成“进入/完成最终验证”。D514 仍禁止运行全量测试，等待真正清单完成后的最终验证。
 
-## 4. 交接与剩余轮次
+## 4. 交接与剩余轮次（40 轮边界）
 
-- 当前：Round 37/40；剩余 38–40 轮。阶段计划已改为真实状态，本文件为真实未完成/未验证清单。
-- 剩余轮次优先：只做**可单轮完整完成**的实际实现批次；若没有足够依据完整做完，则保持轻量核验/文档纠正，不新开大项、不把未完成项写完成。
-- 40 轮边界：按 D530 交班；干净提交并写清续点；保留既有非主线 WIP（不 reset/clean/不提交）；不联系旧会话；目标保持 active，不标完成。
-- 交 Lead/fixer：ISS-20270102-01（18 章缺 4 码，contract-all diagnostics fail=1）；清单/规范中陈旧状态与阶段“收口”表述需统一校正；最终验证/全量门/外部审计/试用/签核需在清单真正完成后安排。
+- 当前：**Round 40/40；40 轮边界已到**。阶段计划已改为真实状态，本文件为真实未完成/未验证清单；无自动下一轮。
+- 已做：Round 38 实际实现 `std::fs::read_dir`（GL-08 部分）；Round 39 修复 `ISS-20270101-09`（`manual-fragments-check.ps1` 默认 v036；FIXED-待复核）；Round 40 仅做交班收尾/真实状态核对，无新实现。
+- 未完成：语言清单仍未完成；GL/GAP/IR 未关闭；Gate-L NOT_PASSED；D91 全量门、完整 conformance/差分/probes、全量 QEMU/跨目标/真机、CI/性能/独立复核/verify/L2/文档验收、外部审计/试用均未通过或未做。
+- 续点（下一次接手时优先）：
+  1. 先读本文件与阶段计划的“真实状态”横幅，不依赖旧“收口”叙述；核对 `git log -1` 与工作树；保留既有非主线 WIP，不 reset/clean/不提交。
+  2. Lead/fixer：修 18 章缺 4 码（ISS-20270102-01），并统一清单/规范中陈旧状态（如 GL-04e 已有实现/测试但清单仍列未完成）。
+  3. 继续未完成的实现/验证项：GL-04b 用户泛型、GL-04e 包可见性核对、GL-04f 余项、GL-08 `metadata`/threads/`io::Write`/allocator/`Region`、GL-06 dogfood D1/D4、GL-11d/e/f/g/j/k 等；P0 GAP-03/07/25 不 waiver。
+  4. 只有清单真正完成后，才恢复 D91 全量门/完整 conformance/差分/probes/全量 QEMU/CI/性能/独立复核/verify/L2/外部审计；当前 D514 禁止提前运行全量测试。
+- 交 Lead/fixer/接手方：按 D530 交班；不联系旧会话；不发布；不称 clean；不关闭 Gate/GL/IR；目标保持 active、不标完成。最终验证/全量门/外部审计/试用/签核需在清单真正完成后安排。
