@@ -4104,6 +4104,33 @@ impl Resolver<'_> {
                 let (ety, elem) = self.len_const_index_of(&root, &bty, &binit, index, depth + 1)?;
                 Ok((root, ety, elem))
             }
+            // 2027-01-02 GL-11a：长度/重复次数表达式里直接对 const fn 调用取字段/下标。
+            E::Call { callee, args, .. } => {
+                let E::Path(name, _) = callee.as_ref() else {
+                    return Err(
+                        "长度表达式的聚合访问只支持直接调用 const fn（方法/函数指针调用不支持）"
+                            .to_string(),
+                    );
+                };
+                let Some(f) = self.const_fn_asts.get(name) else {
+                    return Err(format!(
+                        "`{name}` 不是本文件可调用的非泛型 const fn（长度表达式暂不支持普通/泛型函数/方法调用）"
+                    ));
+                };
+                let Some(ret) = f.ret.clone() else {
+                    return Err(format!(
+                        "const fn `{name}` 没有返回类型，不能用于聚合字段/下标"
+                    ));
+                };
+                if args.len() != f.params.len() {
+                    return Err(format!(
+                        "const fn `{name}` 需要 {} 个实参，给了 {}",
+                        f.params.len(),
+                        args.len()
+                    ));
+                }
+                Ok((format!("\0fn:{name}"), ret, expr.clone()))
+            }
             _ => Err(
                 "长度表达式的聚合访问只支持 `const` 元组/结构体字段与数组下标（`T.1`/`S.x`/`A[1]`/嵌套/别名）"
                     .to_string(),
@@ -5583,6 +5610,23 @@ impl Resolver<'_> {
                         ast_type_name(&other)
                     )),
                 }
+            }
+            // 2027-01-02 GL-11a：const fn 调用结果的聚合字段/数组下标（`mk(..).a`/`mkarr(..)[i]`）。
+            E::Call { callee, .. } => {
+                let E::Path(name, _) = callee.as_ref() else {
+                    return Err(
+                        "长度表达式的类型只支持直接调用 const fn（方法/函数指针调用不支持）"
+                            .to_string(),
+                    );
+                };
+                let Some(f) = self.const_fn_asts.get(name) else {
+                    return Err(format!(
+                        "`{name}` 不是本文件可调用的非泛型 const fn（长度表达式暂不支持普通/泛型函数/方法调用）"
+                    ));
+                };
+                f.ret.clone().ok_or_else(|| {
+                    format!("const fn `{name}` 没有返回类型，不能用于聚合字段/下标")
+                })
             }
             _ => Err(
                 "长度表达式的字段/下标访问只支持 `const` 元组/结构体字段与数组下标（`T.1`/`S.x`/`A[1]`/嵌套/别名）"

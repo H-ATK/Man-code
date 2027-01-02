@@ -497,6 +497,9 @@ const fn sum_slice(n: usize) usize {
     }
     return s + n
 }
+const fn mkarrlen(x: usize) [usize; 2] {
+    return [x, x + 3usize]
+}
 struct Buf { data: [u8; add(2usize, 3usize)] }
 struct BufMax { data: [u8; maxv(3usize, 7usize)] }
 struct BufLoop { data: [u8; sum_to(4usize)] }
@@ -713,6 +716,12 @@ fn main() i64 {
     if su0[4] != 0u8 { return 107i64 }
     let su1: [u8; sum_unsafe2(4usize)] = [0u8; 7]
     if su1[6] != 0u8 { return 108i64 }
+    let cidx: [u8; mkarrlen(2usize)[1]] = [0u8; 5]
+    if cidx[4] != 0u8 { return 109i64 }
+    let ctup: [u8; mktup(4usize).1] = [0u8; 6]
+    if ctup[5] != 0u8 { return 110i64 }
+    let cpair: [u8; mkpair(3usize).b] = [0u8; 4]
+    if cpair[3] != 0u8 { return 111i64 }
     return 0i64
 }
 "#;

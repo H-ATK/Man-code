@@ -334,11 +334,10 @@ const fn mk_gen_enum(x: usize) Pair {{
         Maybe::<usize>::Some(v) => Pair(v, v + 1usize)
     }}
 }}
-const PGE: Pair = mk_gen_enum(5usize)
 fn main() i64 {{
-    let a1: [u8; PGE.a] = [0u8; 5]
+    let a1: [u8; mk_gen_enum(5usize).a] = [0u8; 5]
     if a1[4] != 0u8 {{ return 1i64 }}
-    let a2: [u8; PGE.b] = [0u8; 6]
+    let a2: [u8; mk_gen_enum(5usize).b] = [0u8; 6]
     if a2[5] != 0u8 {{ return 2i64 }}
     return 0i64
 }}
