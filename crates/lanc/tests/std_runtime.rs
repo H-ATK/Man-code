@@ -278,6 +278,48 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             vec!["--check"],
             "E-CALL-ARITY",
         ),
+        (
+            "freestanding_create_dir",
+            "let _ok: bool = std::fs::create_dir(\"x\")",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-FS",
+        ),
+        (
+            "freestanding_unix_millis",
+            "let _t: i64 = std::time::unix_millis()",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-TIME",
+        ),
+        (
+            "freestanding_current_dir",
+            "let _o: Option<String> = std::env::current_dir()",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-STD-UNAVAILABLE",
+        ),
+        (
+            "freestanding_io_flush",
+            "let _ok: bool = std::io::flush()",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-STDIO",
+        ),
+        (
+            "create_dir_wrong_type",
+            "let _ok: bool = std::fs::create_dir(1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "unix_millis_wrong_arity",
+            "let _t: i64 = std::time::unix_millis(1i64)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "io_flush_wrong_arity",
+            "let _ok: bool = std::io::flush(1i64)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
     ];
     for (tag, body, args, code) in cases {
         let p = dir.join(format!("{tag}.man"));
@@ -456,4 +498,61 @@ fn host_std_time_sleep_ms() {
     let sp = p.to_str().expect("utf8").to_string();
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "sleep_ms 程序应 exit 0：{out}{err}");
+}
+
+/// 正例：`create_dir`/`remove_dir`、`current_dir`/`set_current_dir`、`unix_millis`、`io::flush`。
+/// create_dir 后可在子目录写相对文件（证明 chdir 生效）；切回原目录成功；unix_millis 与 unix_seconds
+/// 同一时间量级（±2s）；flush 成功。
+#[test]
+fn host_std_dirs_time_millis_current_dir_flush() {
+    let home = prepare("home_dirs");
+    let dir = prepare("dirs");
+    let sub = dir.join("sub_new_xyz");
+    let man = |p: &Path| p.display().to_string().replace('\\', "/");
+    let src = format!(
+        r#"{HDR}use std::env::current_dir
+use std::io::flush
+fn main() i64 {{
+    let sub: &str = "{sub}"
+    if std::fs::exists(sub) {{ return 1i64 }}
+    if !std::fs::create_dir(sub) {{ return 2i64 }}
+    if !std::fs::write_string("{sub}/f.txt", "x") {{ return 3i64 }}
+    if !std::fs::remove("{sub}/f.txt") {{ return 4i64 }}
+    if !std::fs::remove_dir(sub) {{ return 5i64 }}
+    if std::fs::remove_dir(sub) {{ return 6i64 }}
+    let o: Option<String> = current_dir()
+    let orig: String = match o {{
+        Option::Some(s) => s,
+        Option::None => string_from(""),
+    }}
+    if string_len(orig) == 0usize {{ return 7i64 }}
+    if !std::fs::create_dir(sub) {{ return 8i64 }}
+    if !std::env::set_current_dir(sub) {{ return 9i64 }}
+    if !std::fs::write_string("inside.txt", "z") {{ return 10i64 }}
+    if !std::env::set_current_dir(&orig) {{ return 11i64 }}
+    let ms: i64 = std::time::unix_millis()
+    if ms < 1700000000000i64 {{ return 12i64 }}
+    let sec: i64 = std::time::unix_seconds()
+    if ms / 1000i64 < sec - 2i64 {{ return 13i64 }}
+    if ms / 1000i64 > sec + 2i64 {{ return 14i64 }}
+    if !flush() {{ return 15i64 }}
+    if !std::io::flush() {{ return 16i64 }}
+    return 0i64
+}}
+"#,
+        sub = man(&sub),
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(
+        c,
+        Some(0),
+        "dirs/millis/current_dir/flush 程序应 exit 0：{out}{err}"
+    );
+    assert!(
+        sub.join("inside.txt").is_file(),
+        "chdir 后相对写法应落在子目录"
+    );
 }

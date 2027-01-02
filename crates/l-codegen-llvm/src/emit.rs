@@ -1182,11 +1182,17 @@ pub fn emit_module_opts_debug(
     let std_rename = std_runtime_used(mir, "fs.rename");
     let std_ioprint = std_runtime_used(mir, "io.print");
     let std_ioeprint = std_runtime_used(mir, "io.eprint");
-    let std_io = std_ioprint || std_ioeprint;
+    let std_ioflush = std_runtime_used(mir, "io.flush");
+    let std_io = std_ioprint || std_ioeprint || std_ioflush;
     let std_removevar = std_runtime_used(mir, "env.remove_var");
     let std_append = std_runtime_used(mir, "fs.append_string");
     let std_exists = std_runtime_used(mir, "fs.exists");
     let std_sleep = std_runtime_used(mir, "time.sleep_ms");
+    let std_createdir = std_runtime_used(mir, "fs.create_dir");
+    let std_removedir = std_runtime_used(mir, "fs.remove_dir");
+    let std_unixmillis = std_runtime_used(mir, "time.unix_millis");
+    let std_currentdir = std_runtime_used(mir, "env.current_dir");
+    let std_setcurdir = std_runtime_used(mir, "env.set_current_dir");
     let std_locale_needed = std_env
         || std_read
         || std_write
@@ -1195,14 +1201,21 @@ pub fn emit_module_opts_debug(
         || std_rename
         || std_removevar
         || std_append
-        || std_exists;
+        || std_exists
+        || std_createdir
+        || std_removedir
+        || std_currentdir
+        || std_setcurdir;
     // Windows（UCRT）：narrow 路径按当前 locale 解释——先 `setlocale(LC_ALL=0, ".UTF-8")`
     // 让 `fopen`/`getenv` 接受 UTF-8 字节（Windows 10+ UCRT 支持）；Linux 的 fopen 本就按字节=UTF-8。
     let std_win = triple.contains("windows");
-    if std_locale_needed || std_time || std_exit || std_io || std_sleep {
+    if std_locale_needed || std_time || std_exit || std_io || std_sleep || std_unixmillis {
         let mut decls = String::new();
         if std_env {
-            decls.push_str("declare ptr @getenv(ptr)\ndeclare i64 @strlen(ptr)\n");
+            decls.push_str("declare ptr @getenv(ptr)\n");
+        }
+        if std_env || std_currentdir {
+            decls.push_str("declare i64 @strlen(ptr)\n");
         }
         if std_read || std_write || std_append || std_exists {
             decls.push_str("declare ptr @fopen(ptr, ptr)\ndeclare i32 @fclose(ptr)\n");
@@ -1238,6 +1251,41 @@ pub fn emit_module_opts_debug(
         }
         if std_rename {
             decls.push_str("declare i32 @rename(ptr, ptr)\n");
+        }
+        if std_createdir {
+            decls.push_str(if std_win {
+                "declare i32 @_mkdir(ptr)\n"
+            } else {
+                "declare i32 @mkdir(ptr, i32)\n"
+            });
+        }
+        if std_removedir {
+            decls.push_str(if std_win {
+                "declare i32 @_rmdir(ptr)\n"
+            } else {
+                "declare i32 @rmdir(ptr)\n"
+            });
+        }
+        if std_currentdir {
+            decls.push_str(if std_win {
+                "declare ptr @_getcwd(ptr, i32)\n"
+            } else {
+                "declare ptr @getcwd(ptr, i64)\n"
+            });
+        }
+        if std_setcurdir {
+            decls.push_str(if std_win {
+                "declare i32 @_chdir(ptr)\n"
+            } else {
+                "declare i32 @chdir(ptr)\n"
+            });
+        }
+        if std_unixmillis {
+            decls.push_str(if std_win {
+                "declare i32 @_timespec64_get(ptr, i32)\n"
+            } else {
+                "declare i32 @timespec_get(ptr, i32)\n"
+            });
         }
         if std_io {
             if std_win {
@@ -1276,7 +1324,7 @@ pub fn emit_module_opts_debug(
                  @.std.mode.ab = private unnamed_addr constant [3 x i8] c\"ab\\00\"\n\n",
             );
         }
-        if std_env || std_read {
+        if std_env || std_read || std_currentdir {
             if let Some((pay, some_tag, none_tag)) = option_string_layout(types) {
                 let fill = |h: &str| {
                     h.replace("__PAY__", &pay.to_string())
@@ -1414,6 +1462,50 @@ none:
 }
 
 "#,
+                    ));
+                }
+                if std_currentdir {
+                    let getcwd_call = if std_win {
+                        "  %r = call ptr @_getcwd(ptr %buf, i32 4096)\n"
+                    } else {
+                        "  %r = call ptr @getcwd(ptr %buf, i64 4096)\n"
+                    };
+                    late_helpers.push_str(&fill(
+                        r#"define void @__man_std_env_current_dir(ptr %out) {
+entry:
+__LOCALE__
+  %buf = alloca i8, i64 4096
+__GETCWD__
+  %nul = icmp eq ptr %r, null
+  br i1 %nul, label %none, label %check
+check:
+  %len = call i64 @strlen(ptr %buf)
+  %valid = call i1 @__man_utf8_valid(ptr %buf, i64 %len)
+  br i1 %valid, label %copy, label %none
+copy:
+  %s = call { i1, ptr, i64, i64 } @__man_string_try_from(ptr %buf, i64 %len)
+  %ok = extractvalue { i1, ptr, i64, i64 } %s, 0
+  br i1 %ok, label %some, label %none
+some:
+  store i32 __SOME__, ptr %out
+  %s1 = extractvalue { i1, ptr, i64, i64 } %s, 1
+  %s2 = extractvalue { i1, ptr, i64, i64 } %s, 2
+  %s3 = extractvalue { i1, ptr, i64, i64 } %s, 3
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store ptr %s1, ptr %pay
+  %s2p = getelementptr i8, ptr %pay, i64 8
+  store i64 %s2, ptr %s2p
+  %s3p = getelementptr i8, ptr %pay, i64 16
+  store i64 %s3, ptr %s3p
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+"#
+                        .replace("__GETCWD__", getcwd_call)
+                        .as_str(),
                     ));
                 }
             }
@@ -1707,6 +1799,141 @@ bad:
 "#
             };
             late_helpers.push_str(sleep_text);
+        }
+        if std_createdir {
+            let mk_call = if std_win {
+                "  %r = call i32 @_mkdir(ptr %pbuf)\n"
+            } else {
+                "  %r = call i32 @mkdir(ptr %pbuf, i32 493)\n"
+            };
+            late_helpers.push_str(
+                r#"define i1 @__man_std_fs_create_dir(ptr %path, i64 %plen) {
+entry:
+__LOCALE__
+  %p1 = add i64 %plen, 1
+  %pbuf = alloca i8, i64 %p1
+  call void @llvm.memcpy.p0.p0.i64(ptr %pbuf, ptr %path, i64 %plen, i1 false)
+  %pend = getelementptr i8, ptr %pbuf, i64 %plen
+  store i8 0, ptr %pend
+__MK_CALL__
+  %ok = icmp eq i32 %r, 0
+  ret i1 %ok
+}
+
+"#
+                .replace("__LOCALE__", locale_line)
+                .replace("__MK_CALL__", mk_call)
+                .as_str(),
+            );
+        }
+        if std_removedir {
+            let rm_call = if std_win {
+                "  %r = call i32 @_rmdir(ptr %pbuf)\n"
+            } else {
+                "  %r = call i32 @rmdir(ptr %pbuf)\n"
+            };
+            late_helpers.push_str(
+                r#"define i1 @__man_std_fs_remove_dir(ptr %path, i64 %plen) {
+entry:
+__LOCALE__
+  %p1 = add i64 %plen, 1
+  %pbuf = alloca i8, i64 %p1
+  call void @llvm.memcpy.p0.p0.i64(ptr %pbuf, ptr %path, i64 %plen, i1 false)
+  %pend = getelementptr i8, ptr %pbuf, i64 %plen
+  store i8 0, ptr %pend
+__RM_CALL__
+  %ok = icmp eq i32 %r, 0
+  ret i1 %ok
+}
+
+"#
+                .replace("__LOCALE__", locale_line)
+                .replace("__RM_CALL__", rm_call)
+                .as_str(),
+            );
+        }
+        if std_setcurdir {
+            let ch_call = if std_win {
+                "  %r = call i32 @_chdir(ptr %pbuf)\n"
+            } else {
+                "  %r = call i32 @chdir(ptr %pbuf)\n"
+            };
+            late_helpers.push_str(
+                r#"define i1 @__man_std_env_set_current_dir(ptr %path, i64 %plen) {
+entry:
+__LOCALE__
+  %p1 = add i64 %plen, 1
+  %pbuf = alloca i8, i64 %p1
+  call void @llvm.memcpy.p0.p0.i64(ptr %pbuf, ptr %path, i64 %plen, i1 false)
+  %pend = getelementptr i8, ptr %pbuf, i64 %plen
+  store i8 0, ptr %pend
+__CH_CALL__
+  %ok = icmp eq i32 %r, 0
+  ret i1 %ok
+}
+
+"#
+                .replace("__LOCALE__", locale_line)
+                .replace("__CH_CALL__", ch_call)
+                .as_str(),
+            );
+        }
+        if std_unixmillis {
+            let ts_get = if std_win {
+                "  %r = call i32 @_timespec64_get(ptr %ts, i32 1)\n"
+            } else {
+                "  %r = call i32 @timespec_get(ptr %ts, i32 1)\n"
+            };
+            late_helpers.push_str(
+                r#"define i64 @__man_std_time_unix_millis() {
+entry:
+  %ts = alloca { i64, i64 }
+  store i64 0, ptr %ts
+  %nsp = getelementptr i8, ptr %ts, i64 8
+  store i64 0, ptr %nsp
+__TS_GET__
+  %sec = load i64, ptr %ts
+  %ns = load i64, ptr %nsp
+  %ms = sdiv i64 %ns, 1000000
+  %secms = mul i64 %sec, 1000
+  %out = add i64 %secms, %ms
+  ret i64 %out
+}
+
+"#
+                .replace("__TS_GET__", ts_get)
+                .as_str(),
+            );
+        }
+        if std_ioflush {
+            let out_fp = if std_win {
+                "  %fpo = call ptr @__acrt_iob_func(i32 1)\n"
+            } else {
+                "  %fpo = load ptr, ptr @stdout\n"
+            };
+            let err_fp = if std_win {
+                "  %fpe = call ptr @__acrt_iob_func(i32 2)\n"
+            } else {
+                "  %fpe = load ptr, ptr @stderr\n"
+            };
+            late_helpers.push_str(
+                r#"define i1 @__man_std_io_flush() {
+entry:
+__OUT_FP__
+__ERR_FP__
+  %a = call i32 @fflush(ptr %fpo)
+  %b = call i32 @fflush(ptr %fpe)
+  %za = icmp eq i32 %a, 0
+  %zb = icmp eq i32 %b, 0
+  %ok = and i1 %za, %zb
+  ret i1 %ok
+}
+
+"#
+                .replace("__OUT_FP__", out_fp)
+                .replace("__ERR_FP__", err_fp)
+                .as_str(),
+            );
         }
     }
     // 失败语义：所有检查失败都跳到同一个 panic 入口。
@@ -2361,8 +2588,9 @@ fn uses_str_to_owned(mir: &Mir) -> bool {
 /// 有没有 `string_try_from`/`String::try_from`（决定是否发 `@__man_string_try_from`）。
 fn uses_str_try_to_owned(mir: &Mir) -> bool {
     // GL-08（2027-01-02）：host std 运行时 env::var / fs::read_to_string 也复用 `@__man_string_try_from`。
-    let std_str_try =
-        std_runtime_used(mir, "env.var") || std_runtime_used(mir, "fs.read_to_string");
+    let std_str_try = std_runtime_used(mir, "env.var")
+        || std_runtime_used(mir, "fs.read_to_string")
+        || std_runtime_used(mir, "env.current_dir");
     mir.fns.iter().any(|f| {
         f.blocks.iter().any(|b| {
             b.stmts.iter().any(|st| {
@@ -3257,7 +3485,10 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
                             callee: l_mir::Callee::Lib { lib, name },
                             ..
                         } if lib == "std" => {
-                            if name.as_str() == "env.var" || name.as_str() == "fs.read_to_string" {
+                            if name.as_str() == "env.var"
+                                || name.as_str() == "fs.read_to_string"
+                                || name.as_str() == "env.current_dir"
+                            {
                                 need_utf8_valid = true;
                             }
                         }
@@ -14016,6 +14247,69 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             ctx.out.push_str(&format!(
                                 "  {t} = call i1 @__man_std_time_sleep_ms(i64 {v})\n"
                             ));
+                            return (t, "i1".to_string());
+                        }
+                        "fs.create_dir" | "fs.remove_dir" => {
+                            let (s1, _t1) = emit_operand(ctx, &args[0]);
+                            let p1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {p1} = extractvalue {{ i8*, i64 }} {s1}, 0\n"
+                            ));
+                            let l1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {l1} = extractvalue {{ i8*, i64 }} {s1}, 1\n"
+                            ));
+                            let helper = if name == "fs.create_dir" {
+                                "__man_std_fs_create_dir"
+                            } else {
+                                "__man_std_fs_remove_dir"
+                            };
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i1 @{helper}(ptr {p1}, i64 {l1})\n"
+                            ));
+                            return (t, "i1".to_string());
+                        }
+                        "env.set_current_dir" => {
+                            let (s1, _t1) = emit_operand(ctx, &args[0]);
+                            let p1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {p1} = extractvalue {{ i8*, i64 }} {s1}, 0\n"
+                            ));
+                            let l1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {l1} = extractvalue {{ i8*, i64 }} {s1}, 1\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i1 @__man_std_env_set_current_dir(ptr {p1}, i64 {l1})\n"
+                            ));
+                            return (t, "i1".to_string());
+                        }
+                        "env.current_dir" => {
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_env_current_dir(ptr {arr})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
+                        "time.unix_millis" => {
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {t} = call {llret} @__man_std_time_unix_millis()\n"
+                            ));
+                            return (t, llret);
+                        }
+                        "io.flush" => {
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = call i1 @__man_std_io_flush()\n"));
                             return (t, "i1".to_string());
                         }
                         _ => {}

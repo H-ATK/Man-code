@@ -1483,6 +1483,69 @@ impl Checker<'_> {
                 }
                 Some(bool_ty)
             }
+            "fs.create_dir" | "fs.remove_dir" => {
+                let what = if name == "fs.create_dir" {
+                    "std::fs::create_dir"
+                } else {
+                    "std::fs::remove_dir"
+                };
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        format!("`{what}` 需要 1 个参数：`{what}(path: &str) -> bool`"),
+                    ));
+                } else {
+                    self.check_std_str_arg(&mut args[0], str_ref, &format!("{what} 的路径参数"));
+                }
+                Some(bool_ty)
+            }
+            "time.unix_millis" => {
+                if !args.is_empty() {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::time::unix_millis` 不需要参数：`std::time::unix_millis() -> i64`",
+                    ));
+                }
+                Some(i64_ty)
+            }
+            "env.current_dir" => {
+                if !args.is_empty() {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::env::current_dir` 不需要参数：`std::env::current_dir() -> Option<String>`",
+                    ));
+                }
+                Some(option_ty_for(self.types, string_ty))
+            }
+            "env.set_current_dir" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::env::set_current_dir` 需要 1 个参数：`std::env::set_current_dir(path: &str) -> bool`",
+                    ));
+                } else {
+                    self.check_std_str_arg(
+                        &mut args[0],
+                        str_ref,
+                        "std::env::set_current_dir 的路径参数",
+                    );
+                }
+                Some(bool_ty)
+            }
+            "io.flush" => {
+                if !args.is_empty() {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::io::flush` 不需要参数：`std::io::flush() -> bool`",
+                    ));
+                }
+                Some(bool_ty)
+            }
             _ => {
                 for arg in args.iter_mut() {
                     let _ = self.infer(arg, None);
