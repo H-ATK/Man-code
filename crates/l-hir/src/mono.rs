@@ -1227,6 +1227,8 @@ struct Mono<'a> {
     generated_trait_method_sigs: HashMap<String, Vec<ast::MethodSig>>,
     /// 已生成的具体 trait impl 方法（trait 名, self 类型, 方法）；finalize 时追加到 impl。
     generated_trait_impl_methods: Vec<(String, Type, FnDecl)>,
+    /// 已实例化的泛型 impl 模板（按 `&ImplDecl` 地址身份；未实例化模板做轻量检查用）。
+    instantiated_generic_impls: HashSet<usize>,
     /// 全部 inherent impl（返回类型轻量推断用；含泛型/非泛型 impl）。
     all_inherent_impls: Vec<&'a ImplDecl>,
     /// 已生成的方法实例：(self 类型实例名, 方法名, 方法类型实参 suffix)。
@@ -1487,6 +1489,7 @@ impl<'a> Mono<'a> {
             trait_method_templates,
             generated_trait_method_sigs: HashMap::new(),
             generated_trait_impl_methods: Vec::new(),
+            instantiated_generic_impls: HashSet::new(),
             all_inherent_impls,
             method_dedup: HashSet::new(),
             drop_types,
@@ -11336,6 +11339,8 @@ impl<'a> Mono<'a> {
                 }
                 None => None,
             };
+            self.instantiated_generic_impls
+                .insert(tpl as *const ImplDecl as usize);
             let savemap = std::mem::take(&mut self.cur_consts);
             let savesuffixes = std::mem::take(&mut self.cur_const_suffixes);
             self.cur_consts = consts;
@@ -11488,6 +11493,168 @@ impl<'a> Mono<'a> {
                 format!("泛型约束 `{name}: {btext}` 尚未支持：{why}"),
                 "可用内建 Copy/Send/Sync，或引用已声明 trait 并按声明写实参；未知 trait/实参数不匹配仍拒绝",
             );
+        }
+    }
+
+    /// 泛型声明（函数/struct/enum/impl）的类型参数默认值只能引用前面已绑定的类型参数。
+    /// 声明期检查，避免隐式实参推断覆盖掉默认值后让非法前向引用漏检
+    /// 2027-01-01 GL-04b：同一泛型参数列表内类型/const 形参名必须唯一（未实例化也报）。
+    fn check_decl_type_param_dups(&mut self, items: &[Item]) {
+        let mut bad: Vec<(Span, String, String)> = Vec::new();
+        let mut scan = |owner: &str, tps: &[ast::TypeParam]| {
+            for (i, p) in tps.iter().enumerate() {
+                if tps[..i].iter().any(|q| q.name == p.name) {
+                    bad.push((p.span, owner.to_string(), p.name.clone()));
+                }
+            }
+        };
+        for item in items {
+            match item {
+                Item::Fn(f) => scan(&f.name, &f.type_params),
+                Item::Struct(s) => scan(&s.name, &s.type_params),
+                Item::Enum(e) => scan(&e.name, &e.type_params),
+                Item::Impl(imp) => {
+                    scan("impl", &imp.type_params);
+                    for m in &imp.methods {
+                        scan(&m.name, &m.type_params);
+                    }
+                }
+                Item::Trait(t) => {
+                    scan(&t.name, &t.type_params);
+                    for m in &t.methods {
+                        scan(&m.name, &m.type_params);
+                    }
+                }
+                _ => {}
+            }
+        }
+        for (span, owner, name) in bad {
+            self.err(
+                codes::DUPLICATE_ITEM,
+                span,
+                format!("泛型 `{owner}` 的类型参数 `{name}` 重复定义"),
+                "同一泛型参数列表里名字必须唯一；改掉重复的形参名",
+            );
+        }
+    }
+
+    /// 2027-01-01 GL-04b：未实例化泛型模板的轻量检查（不生成实例；补做与具体实参无关的结构检查）。
+    /// 已实例化模板由生成实例走既有 resolve/check，避免重复诊断。检查项：未实例化泛型 fn 与
+    /// inherent impl 方法的重复参数名/循环外 break·continue；未实例化泛型 struct/enum 的重复
+    /// 字段/变体；未实例化泛型 impl 的重复方法名。完整类型/借用检查仍需实例化。
+    fn check_uninstantiated_generic_templates(&mut self, items: &[Item]) {
+        let instantiated_fns: HashSet<String> = self
+            .inst_fn_sources
+            .values()
+            .map(|(b, _)| b.clone())
+            .chain(self.dedup.keys().map(|(b, _)| b.clone()))
+            .collect();
+        let instantiated_types: HashSet<String> = self
+            .inst_type_sources
+            .values()
+            .map(|(b, _)| b.clone())
+            .chain(self.ty_dedup.keys().map(|(b, _)| b.clone()))
+            .collect();
+        let mut diags: Vec<(Span, &'static str, String, &'static str)> = Vec::new();
+        for item in items {
+            match item {
+                Item::Fn(f) => {
+                    if !f.type_params.is_empty()
+                        && !instantiated_fns.contains(&f.name)
+                        && !f.is_decl
+                    {
+                        collect_dup_params(&f.name, &f.params, &mut diags);
+                        collect_uninstantiated_body(&f.name, &f.body, &mut diags);
+                    }
+                }
+                Item::Struct(s) => {
+                    if !s.type_params.is_empty() && !instantiated_types.contains(&s.name) {
+                        for (i, fld) in s.fields.iter().enumerate() {
+                            if s.fields[..i].iter().any(|q| q.name == fld.name) {
+                                diags.push((
+                                    fld.span,
+                                    codes::DUPLICATE_ITEM,
+                                    format!(
+                                        "结构体 `{}` 的字段 `{}` 重复定义（未实例化泛型模板）",
+                                        s.name, fld.name
+                                    ),
+                                    "字段名必须唯一；删除或改名重复字段",
+                                ));
+                            }
+                        }
+                    }
+                }
+                Item::Enum(e) => {
+                    if !e.type_params.is_empty() && !instantiated_types.contains(&e.name) {
+                        for (i, v) in e.variants.iter().enumerate() {
+                            if e.variants[..i].iter().any(|q| q.name == v.name) {
+                                diags.push((
+                                    v.span,
+                                    codes::DUPLICATE_ITEM,
+                                    format!(
+                                        "枚举 `{}` 的变体 `{}` 重复定义（未实例化泛型模板）",
+                                        e.name, v.name
+                                    ),
+                                    "变体名必须唯一；删除或改名重复变体",
+                                ));
+                            }
+                        }
+                    }
+                }
+                Item::Impl(imp) => {
+                    let impl_ptr = imp as *const ImplDecl as usize;
+                    let impl_uninstantiated = if imp.type_params.is_empty() {
+                        false
+                    } else {
+                        !self.instantiated_generic_impls.contains(&impl_ptr)
+                    };
+                    if impl_uninstantiated {
+                        for (i, m) in imp.methods.iter().enumerate() {
+                            if imp.methods[..i].iter().any(|q| q.name == m.name) {
+                                diags.push((
+                                    m.span,
+                                    codes::DUPLICATE_ITEM,
+                                    format!("泛型 impl 里 `{}` 重复定义（未实例化模板）", m.name),
+                                    "同一 impl 里方法/关联函数名必须唯一；删除或改名重复方法",
+                                ));
+                            }
+                            collect_dup_params(&m.name, &m.params, &mut diags);
+                            if !m.is_decl {
+                                collect_uninstantiated_body(&m.name, &m.body, &mut diags);
+                            }
+                        }
+                    }
+                    if !impl_uninstantiated && imp.trait_name.is_none() {
+                        let root = match &imp.self_ty {
+                            Type::Named(n) => Some(n.clone()),
+                            Type::Generic { name, .. } => Some(name.clone()),
+                            _ => None,
+                        };
+                        for m in &imp.methods {
+                            if m.type_params.is_empty() {
+                                continue;
+                            }
+                            let instantiated = root.as_ref().map_or(false, |r| {
+                                self.method_dedup.iter().any(|(spec, name, _)| {
+                                    name == &m.name
+                                        && (spec == r || spec.starts_with(&format!("{r}$")))
+                                })
+                            });
+                            if instantiated {
+                                continue;
+                            }
+                            collect_dup_params(&m.name, &m.params, &mut diags);
+                            if !m.is_decl {
+                                collect_uninstantiated_body(&m.name, &m.body, &mut diags);
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        for (span, code, msg, help) in diags {
+            self.err(code, span, msg, help);
         }
     }
 
@@ -11998,6 +12165,224 @@ fn co_const_value_eq(a: ConstArgValue, b: ConstArgValue) -> bool {
     }
 }
 
+/// 2027-01-01 GL-04b：未实例化泛型模板的重复参数名检查。
+fn collect_dup_params(
+    owner: &str,
+    params: &[ast::Param],
+    diags: &mut Vec<(Span, &'static str, String, &'static str)>,
+) {
+    for (i, p) in params.iter().enumerate() {
+        if params[..i].iter().any(|q| q.name == p.name) {
+            diags.push((
+                p.span,
+                codes::DUPLICATE_ITEM,
+                format!(
+                    "函数 `{owner}` 的参数 `{}` 重复定义（未实例化泛型模板）",
+                    p.name
+                ),
+                "参数名必须唯一；改掉重复的参数名",
+            ));
+        }
+    }
+}
+
+/// 2027-01-01 GL-04b：未实例化泛型模板函数的轻量体检查（与具体类型实参无关的控制流规则）。
+fn collect_uninstantiated_body(
+    owner: &str,
+    body: &Block,
+    diags: &mut Vec<(Span, &'static str, String, &'static str)>,
+) {
+    let mut bad: Vec<(Span, &'static str)> = Vec::new();
+    collect_block_cf(body, 0, &mut bad);
+    for (span, kw) in bad {
+        diags.push((
+            span,
+            codes::UNSUPPORTED,
+            format!("`{kw}` 不在循环里（泛型 `{owner}` 的未实例化模板）"),
+            "把 `break`/`continue` 放进 `while`/`for`/`loop` 循环体；未实例化泛型体只做与具体实参无关的轻量检查",
+        ));
+    }
+}
+
+fn collect_block_cf(block: &Block, loop_depth: usize, out: &mut Vec<(Span, &'static str)>) {
+    for stmt in &block.stmts {
+        collect_stmt_cf(stmt, loop_depth, out);
+    }
+    if let Some(tail) = &block.tail {
+        collect_expr_cf(tail, loop_depth, out);
+    }
+}
+
+fn collect_stmt_cf(stmt: &Stmt, loop_depth: usize, out: &mut Vec<(Span, &'static str)>) {
+    match stmt {
+        Stmt::Let { init, .. } => {
+            if let Some(e) = init {
+                collect_expr_cf(e, loop_depth, out);
+            }
+        }
+        Stmt::Expr(e) | Stmt::Semi(e) => collect_expr_cf(e, loop_depth, out),
+        Stmt::Assign { place, value, .. } | Stmt::AssignOp { place, value, .. } => {
+            collect_expr_cf(place, loop_depth, out);
+            collect_expr_cf(value, loop_depth, out);
+        }
+        Stmt::While { cond, body, .. } => {
+            collect_expr_cf(cond, loop_depth, out);
+            collect_block_cf(body, loop_depth + 1, out);
+        }
+        Stmt::For {
+            start, end, body, ..
+        } => {
+            collect_expr_cf(start, loop_depth, out);
+            collect_expr_cf(end, loop_depth, out);
+            collect_block_cf(body, loop_depth + 1, out);
+        }
+        Stmt::ForEach { iter, body, .. } => {
+            collect_expr_cf(iter, loop_depth, out);
+            collect_block_cf(body, loop_depth + 1, out);
+        }
+        Stmt::Unsafe { body, .. } | Stmt::Unchecked { body, .. } => {
+            collect_block_cf(body, loop_depth, out)
+        }
+        Stmt::If {
+            cond,
+            then,
+            otherwise,
+            ..
+        } => {
+            collect_expr_cf(cond, loop_depth, out);
+            collect_block_cf(then, loop_depth, out);
+            if let Some(o) = otherwise {
+                collect_stmt_cf(o, loop_depth, out);
+            }
+        }
+        Stmt::IfLet {
+            scrutinee,
+            guard,
+            then,
+            otherwise,
+            ..
+        } => {
+            collect_expr_cf(scrutinee, loop_depth, out);
+            if let Some(g) = guard {
+                collect_expr_cf(g, loop_depth, out);
+            }
+            collect_block_cf(then, loop_depth, out);
+            if let Some(o) = otherwise {
+                collect_stmt_cf(o, loop_depth, out);
+            }
+        }
+        Stmt::LetElse {
+            init,
+            guard,
+            else_block,
+            ..
+        } => {
+            collect_expr_cf(init, loop_depth, out);
+            if let Some(g) = guard {
+                collect_expr_cf(g, loop_depth, out);
+            }
+            collect_block_cf(else_block, loop_depth, out);
+        }
+        Stmt::Loop { body, .. } => collect_block_cf(body, loop_depth + 1, out),
+        Stmt::Break(span) => {
+            if loop_depth == 0 {
+                out.push((*span, "break"));
+            }
+        }
+        Stmt::Continue(span) => {
+            if loop_depth == 0 {
+                out.push((*span, "continue"));
+            }
+        }
+        Stmt::Return { value, .. } => {
+            if let Some(e) = value {
+                collect_expr_cf(e, loop_depth, out);
+            }
+        }
+        Stmt::Error => {}
+    }
+}
+
+fn collect_expr_cf(e: &Expr, loop_depth: usize, out: &mut Vec<(Span, &'static str)>) {
+    match e {
+        Expr::Int { .. }
+        | Expr::Float { .. }
+        | Expr::Char(..)
+        | Expr::Str(..)
+        | Expr::Bool(..)
+        | Expr::Path(..)
+        | Expr::GenericPath { .. }
+        | Expr::Layout { .. }
+        | Expr::Variant { .. }
+        | Expr::Error(..) => {}
+        Expr::Unary { expr, .. } | Expr::Field { base: expr, .. } | Expr::Try { expr, .. } => {
+            collect_expr_cf(expr, loop_depth, out)
+        }
+        Expr::Binary { lhs, rhs, .. } => {
+            collect_expr_cf(lhs, loop_depth, out);
+            collect_expr_cf(rhs, loop_depth, out);
+        }
+        Expr::Cast { expr, .. } => collect_expr_cf(expr, loop_depth, out),
+        Expr::Call { callee, args, .. } => {
+            collect_expr_cf(callee, loop_depth, out);
+            for a in args {
+                collect_expr_cf(a, loop_depth, out);
+            }
+        }
+        Expr::MethodCall { recv, args, .. } => {
+            collect_expr_cf(recv, loop_depth, out);
+            for a in args {
+                collect_expr_cf(a, loop_depth, out);
+            }
+        }
+        Expr::Index { base, index, .. } => {
+            collect_expr_cf(base, loop_depth, out);
+            collect_expr_cf(index, loop_depth, out);
+        }
+        Expr::Slice {
+            base, start, end, ..
+        } => {
+            collect_expr_cf(base, loop_depth, out);
+            if let Some(s) = start {
+                collect_expr_cf(s, loop_depth, out);
+            }
+            if let Some(s) = end {
+                collect_expr_cf(s, loop_depth, out);
+            }
+        }
+        Expr::Paren(inner) => collect_expr_cf(inner, loop_depth, out),
+        Expr::FormatStr { parts, .. } => {
+            for part in parts {
+                if let ast::FormatPart::Interp { expr, .. } = part {
+                    collect_expr_cf(expr, loop_depth, out);
+                }
+            }
+        }
+        Expr::Repeat { value, count, .. } => {
+            collect_expr_cf(value, loop_depth, out);
+            collect_expr_cf(count, loop_depth, out);
+        }
+        Expr::ArrayLit { elems, .. } | Expr::Tuple { elems, .. } => {
+            for e in elems {
+                collect_expr_cf(e, loop_depth, out);
+            }
+        }
+        Expr::Match {
+            scrutinee, arms, ..
+        } => {
+            collect_expr_cf(scrutinee, loop_depth, out);
+            for arm in arms {
+                if let Some(g) = &arm.guard {
+                    collect_expr_cf(g, loop_depth, out);
+                }
+                collect_expr_cf(&arm.body, loop_depth, out);
+            }
+        }
+        Expr::Closure { body, .. } => collect_block_cf(body, 0, out),
+        Expr::Asm(_) => {}
+    }
+}
+
 /// GL-04b：单态化入口。返回改写后的程序 + 诊断；预算默认值可用环境变量覆盖。
 pub fn monomorphize(program: &ast::Program, pointer_bits: u16) -> MonoResult {
     let max_total = env_u32("MAN_MONO_MAX_INSTANCES", DEFAULT_MAX_INSTANCES);
@@ -12005,6 +12390,7 @@ pub fn monomorphize(program: &ast::Program, pointer_bits: u16) -> MonoResult {
     let max_bytes = env_u32("MAN_MONO_MAX_BYTES", 8 * 1024 * 1024) as usize;
     let mut m = Mono::new(program, max_total, max_per, max_bytes, pointer_bits);
     // 2027-01-02 GL-11a：声明期约束校验与 trait impl coherence（先于实例化/改写）。
+    m.check_decl_type_param_dups(&program.items);
     m.check_decl_bounds(&program.items);
     m.check_decl_type_default_order(&program.items);
     m.check_impl_coherence(&program.items);
@@ -12017,6 +12403,7 @@ pub fn monomorphize(program: &ast::Program, pointer_bits: u16) -> MonoResult {
     }
     m.instantiate_queue();
     m.finalize_trait_method_instances(&mut items);
+    m.check_uninstantiated_generic_templates(&program.items);
     items.extend(m.generated_traits);
     items.extend(m.generated_types);
     items.extend(m.generated_impls);

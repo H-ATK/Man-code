@@ -1,0 +1,233 @@
+//! GL-04b：未实例化泛型模板的轻量检查（声明/体结构与具体实参无关的规则）。
+
+use std::path::PathBuf;
+use std::process::Command;
+
+fn lanc() -> &'static str {
+    env!("CARGO_BIN_EXE_lanc")
+}
+
+fn prepare(tag: &str) -> PathBuf {
+    let d = std::env::temp_dir()
+        .join(format!("lanc-uninst-generic-{}", std::process::id()))
+        .join(tag);
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).expect("建临时目录");
+    d
+}
+
+fn source(tag: &str, name: &str, text: &str) -> PathBuf {
+    let d = std::env::temp_dir()
+        .join(format!("lanc-uninst-generic-{}", std::process::id()))
+        .join(tag);
+    std::fs::create_dir_all(&d).expect("建临时目录");
+    let p = d.join(name);
+    std::fs::write(&p, text).expect("写源码");
+    p
+}
+
+fn target_home(tag: &str) -> PathBuf {
+    let home = std::env::temp_dir().join(format!("lanc-uninst-generic-home-{tag}"));
+    let _ = std::fs::remove_dir_all(&home);
+    home
+}
+
+fn run_env(home: &std::path::Path, args: &[&str]) -> (Option<i32>, String, String) {
+    let out = Command::new(lanc())
+        .args(args)
+        .env("MAN_HOME", home)
+        .output()
+        .expect("跑 lanc");
+    (
+        out.status.code(),
+        String::from_utf8_lossy(&out.stdout).to_string(),
+        String::from_utf8_lossy(&out.stderr).to_string(),
+    )
+}
+
+const HDR: &str = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
+
+fn prog(parts: &[&str], main_body: &str) -> String {
+    format!(
+        "{HDR}{}\nfn main() i64 {{\n{main_body}\n}}\n",
+        parts.join("\n")
+    )
+}
+
+#[test]
+fn uninstantiated_generics_light_check_accepts_valid_templates() {
+    prepare("uninst_ok");
+    let home = target_home("uninst_ok");
+    let text = prog(
+        &[r#"fn unused_id<T>(x: T) T {
+    return x
+}
+struct UnusedPair<T, U> {
+    a: T,
+    b: U,
+}
+enum UnusedMaybe<T> {
+    Some(T),
+    None,
+}
+struct Holder<T> {
+    v: T,
+}
+impl<T> Holder<T> {
+    fn get(&self) T {
+        return self.v
+    }
+    fn pick(&self, x: T) T {
+        let _ = self
+        return x
+    }
+}
+impl Leaf {
+    fn unused_method<U>(x: U) U {
+        let mut i: i64 = 0i64
+        while i < 1i64 {
+            i = i + 1i64
+            if i == 1i64 {
+                break
+            }
+            continue
+        }
+        return x
+    }
+}
+struct Leaf {
+    v: i64,
+}"#],
+        r#"    let x: i64 = 0i64
+    let mut i: i64 = 0i64
+    loop {
+        if i >= x {
+            break
+        }
+        i = i + 1i64
+    }
+    return 0i64"#,
+    );
+    let src = source("uninst_ok", "uninst_ok.man", &text);
+    let (c, out, err) = run_env(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(
+        c,
+        Some(0),
+        "合法未实例化泛型模板与循环内控制流应通过：{out}{err}"
+    );
+}
+
+#[test]
+fn uninstantiated_generic_template_defects_are_reported() {
+    prepare("uninst_neg");
+    let home = target_home("uninst_neg");
+    let cases: &[(&str, &str, &str)] = &[
+        (
+            "dup_type_param.man",
+            r#"fn f<T, T>(x: T) T {
+    return x
+}"#,
+            "E-RESOLVE-DUPLICATE",
+        ),
+        (
+            "dup_struct_field.man",
+            r#"struct P<T> {
+    a: T,
+    a: i64,
+}"#,
+            "E-RESOLVE-DUPLICATE",
+        ),
+        (
+            "dup_enum_variant.man",
+            r#"enum E<T> {
+    A(T),
+    A(i64),
+}"#,
+            "E-RESOLVE-DUPLICATE",
+        ),
+        (
+            "dup_param.man",
+            r#"fn f<T>(x: T, x: T) T {
+    return x
+}"#,
+            "E-RESOLVE-DUPLICATE",
+        ),
+        (
+            "dup_generic_impl_method.man",
+            r#"struct P<T> {
+    a: T,
+}
+impl<T> P<T> {
+    fn g(&self) i64 { return 1i64 }
+    fn g(&self) i64 { return 2i64 }
+}"#,
+            "E-RESOLVE-DUPLICATE",
+        ),
+        (
+            "break_outside_loop.man",
+            r#"fn f<T>(x: T) T {
+    break
+    return x
+}"#,
+            "E-UNSUPPORTED",
+        ),
+        (
+            "continue_outside_loop.man",
+            r#"fn f<T>(x: T) T {
+    continue
+    return x
+}"#,
+            "E-UNSUPPORTED",
+        ),
+        (
+            "method_generic_break.man",
+            r#"struct Leaf {
+    v: i64,
+}
+impl Leaf {
+    fn unused_method<U>(x: U) U {
+        break
+        return x
+    }
+}"#,
+            "E-UNSUPPORTED",
+        ),
+    ];
+    for (name, decl, code) in cases {
+        let text = format!("{HDR}{decl}\nfn main() i64 {{\n    return 0i64\n}}\n");
+        let src = source("uninst_neg", name, &text);
+        let (c, out, err) = run_env(&home, &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应被拒绝：{out}{err}");
+        assert!(err.contains(code), "[{name}] 应报 {code}：{err}");
+    }
+}
+
+#[test]
+fn instantiated_generics_still_use_full_checks_without_duplicate_light_diags() {
+    prepare("inst_dup");
+    let home = target_home("inst_dup");
+    let text = prog(
+        &[r#"struct P<T> {
+    a: T,
+    a: T,
+}"#],
+        r#"    let p: P<i64> = P::<i64>(1i64, 2i64)
+    let _ = p
+    return 0i64"#,
+    );
+    let src = source("inst_dup", "inst_dup.man", &text);
+    let (c, out, err) = run_env(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(
+        c,
+        Some(1),
+        "实例化泛型 struct 的重复字段应被既有检查拒绝：{out}{err}"
+    );
+    assert!(
+        err.contains("E-RESOLVE-DUPLICATE"),
+        "应报 E-RESOLVE-DUPLICATE：{err}"
+    );
+    assert!(
+        !err.contains("未实例化泛型模板"),
+        "已实例化模板不应再走轻量检查（避免重复诊断）：{err}"
+    );
+}
