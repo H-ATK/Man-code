@@ -1203,9 +1203,15 @@ pub fn emit_module_opts_debug(
     let std_iostdin = std_runtime_used(mir, "io.stdin");
     let std_iolasterror = std_runtime_used(mir, "io.last_error");
     let std_ioerrmsg = std_runtime_used(mir, "io.error_message");
+    let std_ioreadline = std_runtime_used(mir, "io.read_line");
     let std_iowriteall = std_runtime_used(mir, "io.write_all");
-    let std_io =
-        std_ioprint || std_ioeprint || std_ioflush || std_iostdout || std_iostderr || std_iostdin;
+    let std_io = std_ioprint
+        || std_ioeprint
+        || std_ioflush
+        || std_iostdout
+        || std_iostderr
+        || std_iostdin
+        || std_ioreadline;
     let std_removevar = std_runtime_used(mir, "env.remove_var");
     let std_append = std_runtime_used(mir, "fs.append_string");
     let std_exists = std_runtime_used(mir, "fs.exists");
@@ -1393,6 +1399,9 @@ pub fn emit_module_opts_debug(
             } else {
                 "declare i32 @stat(ptr, ptr)\n"
             });
+        }
+        if std_ioreadline {
+            decls.push_str("declare i32 @fgetc(ptr)\n");
         }
         if std_time {
             decls.push_str("declare i64 @time(ptr)\n");
@@ -2602,6 +2611,114 @@ none:
 }
 
 "#,
+                ));
+            }
+        }
+        if std_ioreadline {
+            if let Some((pay, some_tag, none_tag)) = option_string_layout(types) {
+                let fill = |h: &str| {
+                    h.replace("__PAY__", &pay.to_string())
+                        .replace("__SOME__", &some_tag.to_string())
+                        .replace("__NONE__", &none_tag.to_string())
+                };
+                let stdin_fp = if std_win {
+                    "  %fp = call ptr @__acrt_iob_func(i32 0)\n"
+                } else {
+                    "  %fp = load ptr, ptr @stdin\n"
+                };
+                late_helpers.push_str(&fill(
+                    r#"define void @__man_std_io_read_line(ptr %out) {
+entry:
+__STDIN_FP__
+  %bufv = alloca ptr
+  %capv = alloca i64
+  %lenv = alloca i64
+  %first = call ptr @malloc(i64 64)
+  %bnul = icmp eq ptr %first, null
+  br i1 %bnul, label %none, label %init
+init:
+  store ptr %first, ptr %bufv
+  store i64 64, ptr %capv
+  store i64 0, ptr %lenv
+  br label %loop
+loop:
+  %c = call i32 @fgetc(ptr %fp)
+  %eof = icmp eq i32 %c, -1
+  br i1 %eof, label %eof_done, label %gotc
+gotc:
+  %isnl = icmp eq i32 %c, 10
+  br i1 %isnl, label %fin_line, label %store_c
+store_c:
+  %len = load i64, ptr %lenv
+  %cap = load i64, ptr %capv
+  %full = icmp uge i64 %len, %cap
+  br i1 %full, label %grow, label %put
+grow:
+  %cap2 = mul i64 %cap, 2
+  %nb = call ptr @malloc(i64 %cap2)
+  %gnul = icmp eq ptr %nb, null
+  br i1 %gnul, label %fail, label %grow_ok
+grow_ok:
+  %old = load ptr, ptr %bufv
+  call void @llvm.memcpy.p0.p0.i64(ptr %nb, ptr %old, i64 %len, i1 false)
+  call void @free(ptr %old)
+  store ptr %nb, ptr %bufv
+  store i64 %cap2, ptr %capv
+  br label %put
+put:
+  %buf = load ptr, ptr %bufv
+  %len3 = load i64, ptr %lenv
+  %p = getelementptr i8, ptr %buf, i64 %len3
+  %c8 = trunc i32 %c to i8
+  store i8 %c8, ptr %p
+  %len4 = add i64 %len3, 1
+  store i64 %len4, ptr %lenv
+  br label %loop
+eof_done:
+  %len5 = load i64, ptr %lenv
+  %zero = icmp eq i64 %len5, 0
+  br i1 %zero, label %free_none, label %fin_line
+fin_line:
+  %buf2 = load ptr, ptr %bufv
+  %len6 = load i64, ptr %lenv
+  %valid = call i1 @__man_utf8_valid(ptr %buf2, i64 %len6)
+  br i1 %valid, label %mkstr, label %free_none
+mkstr:
+  %s = call { i1, ptr, i64, i64 } @__man_string_try_from(ptr %buf2, i64 %len6)
+  %ok = extractvalue { i1, ptr, i64, i64 } %s, 0
+  call void @free(ptr %buf2)
+  br i1 %ok, label %some, label %none
+some:
+  store i32 __SOME__, ptr %out
+  %s1 = extractvalue { i1, ptr, i64, i64 } %s, 1
+  %s2 = extractvalue { i1, ptr, i64, i64 } %s, 2
+  %s3 = extractvalue { i1, ptr, i64, i64 } %s, 3
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store ptr %s1, ptr %pay
+  %p2 = getelementptr i8, ptr %pay, i64 8
+  store i64 %s2, ptr %p2
+  %p3 = getelementptr i8, ptr %pay, i64 16
+  store i64 %s3, ptr %p3
+  ret void
+free_none:
+  %bf = load ptr, ptr %bufv
+  call void @free(ptr %bf)
+  br label %none
+fail:
+  %bf2 = load ptr, ptr %bufv
+  call void @free(ptr %bf2)
+  br label %none
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+"#
+                    .replace("__STDIN_FP__", stdin_fp)
+                    .replace("__PAY__", &pay.to_string())
+                    .replace("__SOME__", &some_tag.to_string())
+                    .replace("__NONE__", &none_tag.to_string())
+                    .as_str(),
                 ));
             }
         }
@@ -3822,6 +3939,7 @@ fn uses_str_try_to_owned(mir: &Mir) -> bool {
         || std_runtime_used(mir, "env.current_dir")
         || std_runtime_used(mir, "env.vars")
         || std_runtime_used(mir, "io.error_message")
+        || std_runtime_used(mir, "io.read_line")
         || std_runtime_used(mir, "process.args");
     mir.fns.iter().any(|f| {
         f.blocks.iter().any(|b| {
@@ -4813,6 +4931,7 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
                                 || name.as_str() == "env.current_dir"
                                 || name.as_str() == "env.vars"
                                 || name.as_str() == "io.error_message"
+                                || name.as_str() == "io.read_line"
                                 || name.as_str() == "process.args"
                             {
                                 need_utf8_valid = true;
@@ -15792,6 +15911,19 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 "  {t} = call i64 @__man_std_io_last_error()\n"
                             ));
                             return (t, "i64".to_string());
+                        }
+                        "io.read_line" => {
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_io_read_line(ptr {arr})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
                         }
                         "io.error_message" => {
                             let (cv, _ct) = emit_operand(ctx, &args[0]);

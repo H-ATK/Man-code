@@ -9631,6 +9631,7 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("io", "read_some") => Some("fs.read_some"),
         ("io", "last_error") => Some("io.last_error"),
         ("io", "error_message") => Some("io.error_message"),
+        ("io", "read_line") => Some("io.read_line"),
         // GL-08（2027-01-02）：`io::flush_file` 与 `fs::flush_file` 共用同一 helper（把
         // FILE* 句柄交给 fflush；对 stdout/stderr 句柄同样适用）。
         ("io", "flush_file") => Some("fs.flush_file"),

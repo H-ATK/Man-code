@@ -1598,6 +1598,16 @@ impl Checker<'_> {
                 }
                 Some(option_ty_for(self.types, string_ty))
             }
+            "io.read_line" => {
+                if !args.is_empty() {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::io::read_line` 不需要参数：`std::io::read_line() -> Option<String>`",
+                    ));
+                }
+                Some(option_ty_for(self.types, string_ty))
+            }
             "io.write_all" => {
                 if args.len() != 2 {
                     self.diags.push(Diagnostic::error(

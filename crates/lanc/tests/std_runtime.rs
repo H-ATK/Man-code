@@ -483,6 +483,18 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             vec!["--check"],
             "E-TYPE-MISMATCH",
         ),
+        (
+            "freestanding_io_read_line",
+            "let _l: Option<String> = std::io::read_line()",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-STDIO",
+        ),
+        (
+            "io_read_line_wrong_arity",
+            "let _l: Option<String> = std::io::read_line(1i64)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
     ];
     for (tag, body, args, code) in cases {
         let p = dir.join(format!("{tag}.man"));
@@ -1318,4 +1330,62 @@ fn host_std_fs_metadata_basic() {
     let sp = p.to_str().expect("utf8").to_string();
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "fs metadata 程序应 exit 0：{out}{err}");
+}
+
+/// 正例：`std::io::read_line() -> Option<String>` 从 stdin 逐行读（返回不含行尾 `\n` 的 String；
+/// EOF 且未读到字节 → None）。测试用 piped stdin 写 "hello\nworld\n"，程序读两行比较后第三次读到 None。
+#[test]
+fn host_std_io_read_line() {
+    let home = prepare("home_readline");
+    let dir = prepare("readline");
+    let man = r#"fn main() i64 {
+    let a: Option<String> = std::io::read_line()
+    let sa: String = match a {
+        Option::Some(s) => s,
+        Option::None => string_from(""),
+    }
+    if string_len(sa) == 0usize { return 1i64 }
+    if !string_eq_str(sa, "hello") { return 2i64 }
+    let b: Option<String> = std::io::read_line()
+    let sb: String = match b {
+        Option::Some(s) => s,
+        Option::None => string_from(""),
+    }
+    if !string_eq_str(sb, "world") { return 3i64 }
+    let c: Option<String> = std::io::read_line()
+    let cnone: bool = match c {
+        Option::Some(_s) => false,
+        Option::None => true,
+    }
+    if !cnone { return 4i64 }
+    return 0i64
+}
+"#;
+    let src = format!("{HDR}{man}");
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let exe = dir.join(if cfg!(windows) { "prog.exe" } else { "prog" });
+    let (c, out, err) = run_env(
+        &home,
+        &["-o", exe.to_str().expect("utf8"), p.to_str().expect("utf8")],
+        &[],
+    );
+    assert_eq!(c, Some(0), "read_line 程序应编译成功：{out}{err}");
+    let mut child = Command::new(&exe)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("启动编译产物");
+    {
+        let mut sin = child.stdin.take().expect("stdin");
+        sin.write_all(b"hello\nworld\n").expect("写 stdin");
+    }
+    let run = child.wait_with_output().expect("等待编译产物");
+    assert_eq!(
+        run.status.code(),
+        Some(0),
+        "read_line 程序应 exit 0：stderr={}",
+        String::from_utf8_lossy(&run.stderr)
+    );
 }
