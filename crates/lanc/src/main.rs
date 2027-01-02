@@ -1509,18 +1509,35 @@ impl Allocator for Region {
                     && (u.path[2] == "Arc" || u.path[2] == "ArcWeak")
         )
     });
-    // 2027-01-03 GL-11c R12：`std::clone::Clone` 显式深拷贝 trait——导入时注入 trait 与常用
-    // 具体类型的 impl（标量/String/Vec<i64>/Vec<u8>/Vec<String>；仅 host 目标）。
-    let uses_clone = program.items.iter().any(|it| {
-        matches!(
-            it,
-            l_frontend::ast::Item::Use(u)
-                if u.path.len() == 3
-                    && u.path[0] == "std"
-                    && u.path[1] == "clone"
-                    && u.path[2] == "Clone"
-        )
+    // 2027-01-03 GL-11c R12：`#[derive(Clone)]` 也需要 Clone trait/impls（未显式 use 时自动注入）。
+    let has_derive_clone = program.items.iter().any(|it| match it {
+        l_frontend::ast::Item::Struct(s) => s.attrs.iter().any(|a| {
+            a.name == "derive"
+                && a.args
+                    .iter()
+                    .any(|arg| arg.name == "Clone" && arg.value.is_none())
+        }),
+        l_frontend::ast::Item::Enum(e) => e.attrs.iter().any(|a| {
+            a.name == "derive"
+                && a.args
+                    .iter()
+                    .any(|arg| arg.name == "Clone" && arg.value.is_none())
+        }),
+        _ => false,
     });
+    // 2027-01-03 GL-11c R12：`std::clone::Clone` 显式深拷贝 trait——导入时注入 trait 与常用
+    // 具体类型的 impl（标量/String/Vec<T>/Box<T>/Option<T>/Result<T,E>/HashMap/Rc/Arc 等；仅 host 目标）。
+    let uses_clone = has_derive_clone
+        || program.items.iter().any(|it| {
+            matches!(
+                it,
+                l_frontend::ast::Item::Use(u)
+                    if u.path.len() == 3
+                        && u.path[0] == "std"
+                        && u.path[1] == "clone"
+                        && u.path[2] == "Clone"
+            )
+        });
     // 2027-01-03 GL-11c R13：`std::sync::Ordering`（原子内存序枚举）——导入时注入枚举。
     let uses_ordering = program.items.iter().any(|it| {
         matches!(
@@ -2475,6 +2492,9 @@ impl<T, const N: usize> Pool<T, N> {
         }
         program.items.extend(pool_ast.program.items);
     }
+
+    // 2027-01-03 GL-11c R12：内置 `#[derive(Clone)]`（mono 前展开为 Clone impl；须在其后注入 Clone）。
+    let _derive_clone_expanded = expand_derive_clone(&mut program);
 
     // 2027-01-03 GL-11c R12：trait 默认方法——在 mono 前把非泛型 trait 的默认方法
     // 注入所有缺省实现该方法的 impl；泛型 trait 的默认方法由 mono 在实例化时按形参替换后注入。
@@ -3843,6 +3863,301 @@ fn expand_default_trait_methods(program: &mut l_frontend::ast::Program) {
                 span: def.span,
             });
         }
+    }
+}
+
+/// 2027-01-03 GL-11c R12：内置 `#[derive(Clone)]` 预 pass（v1 仅 Clone）。
+///
+/// 在 mono 前把带 `#[derive(Clone)]` 的 struct/enum 展开为
+/// `impl<T: Clone> Clone for Name<T> { fn clone(&self) Name<T> { ... } }`，
+/// 并移除该项 attrs 中的 `Clone` derive 参数（其他 derive 参数保留 → 既有 `E-ATTR-UNSUPPORTED`）。
+/// 返回是否展开了至少一个 Clone derive。
+fn expand_derive_clone(program: &mut l_frontend::ast::Program) -> bool {
+    use l_frontend::ast::{Expr, Item, MatchArm, MatchPat};
+    let mut generated = Vec::new();
+    let mut expanded = false;
+    for item in &mut program.items {
+        match item {
+            Item::Struct(s) => {
+                if !strip_derive_clone(&mut s.attrs) {
+                    continue;
+                }
+                expanded = true;
+                let span = s.span;
+                let self_ty = derive_self_ty(&s.name, &s.type_params);
+                let type_params = derive_impl_type_params(&s.type_params, span);
+                let args: Vec<Expr> = s
+                    .fields
+                    .iter()
+                    .map(|f| {
+                        let field_expr = Expr::Field {
+                            base: Box::new(Expr::Path("self".to_string(), span)),
+                            name: f.name.clone(),
+                            span,
+                        };
+                        derive_clone_value(field_expr, &f.ty, span)
+                    })
+                    .collect();
+                let body = if s.fields.is_empty() {
+                    Expr::Path(s.name.clone(), span)
+                } else {
+                    let callee = if s.type_params.is_empty() {
+                        Expr::Path(s.name.clone(), span)
+                    } else {
+                        Expr::GenericPath {
+                            name: s.name.clone(),
+                            type_args: derive_type_args(&s.type_params),
+                            rest: Vec::new(),
+                            method_type_args: Vec::new(),
+                            span,
+                        }
+                    };
+                    Expr::Call {
+                        callee: Box::new(callee),
+                        args,
+                        span,
+                    }
+                };
+                generated.push(Item::Impl(derive_clone_impl(
+                    self_ty,
+                    type_params,
+                    body,
+                    span,
+                )));
+            }
+            Item::Enum(e) => {
+                if !strip_derive_clone(&mut e.attrs) {
+                    continue;
+                }
+                expanded = true;
+                let span = e.span;
+                let self_ty = derive_self_ty(&e.name, &e.type_params);
+                let type_params = derive_impl_type_params(&e.type_params, span);
+                let variant_type_args = derive_type_args(&e.type_params);
+                let is_generic = !e.type_params.is_empty();
+                let mut arms = Vec::new();
+                for v in &e.variants {
+                    let mut bindings = Vec::new();
+                    let mut args = Vec::new();
+                    for (i, field_ty) in v.fields.iter().enumerate() {
+                        let name = format!("__derive_clone_{i}");
+                        let value = Expr::Path(name.clone(), span);
+                        args.push(derive_clone_value(value, field_ty, span));
+                        bindings.push(Some(name));
+                    }
+                    let path = vec![e.name.clone(), v.name.clone()];
+                    let pat = if is_generic {
+                        MatchPat::GenericVariant {
+                            name: e.name.clone(),
+                            type_args: variant_type_args.clone(),
+                            variant: v.name.clone(),
+                            bindings,
+                            span,
+                        }
+                    } else {
+                        MatchPat::Variant {
+                            path: path.clone(),
+                            bindings,
+                            span,
+                        }
+                    };
+                    let ctor = if is_generic {
+                        Expr::GenericPath {
+                            name: e.name.clone(),
+                            type_args: variant_type_args.clone(),
+                            rest: vec![v.name.clone()],
+                            method_type_args: Vec::new(),
+                            span,
+                        }
+                    } else {
+                        Expr::Variant { path, span }
+                    };
+                    let body = if v.fields.is_empty() {
+                        ctor
+                    } else {
+                        Expr::Call {
+                            callee: Box::new(ctor),
+                            args,
+                            span,
+                        }
+                    };
+                    arms.push(MatchArm {
+                        pat,
+                        guard: None,
+                        body,
+                        span,
+                    });
+                }
+                let body = Expr::Match {
+                    scrutinee: Box::new(Expr::Path("self".to_string(), span)),
+                    arms,
+                    span,
+                };
+                generated.push(Item::Impl(derive_clone_impl(
+                    self_ty,
+                    type_params,
+                    body,
+                    span,
+                )));
+            }
+            _ => {}
+        }
+    }
+    program.items.extend(generated);
+    expanded
+}
+
+/// derive 的显式泛型实参（类型与 const 参数都先记为 `Type::Named`，由 mono 按参数种类解析）。
+fn derive_type_args(type_params: &[l_frontend::ast::TypeParam]) -> Vec<l_frontend::ast::Type> {
+    type_params
+        .iter()
+        .map(|p| l_frontend::ast::Type::Named(p.name.clone()))
+        .collect()
+}
+
+/// 从 attrs 中移除 `derive(Clone)` 的 Clone 参数；返回是否移除过。
+fn strip_derive_clone(attrs: &mut Vec<l_frontend::ast::Attr>) -> bool {
+    let mut found = false;
+    for attr in attrs.iter_mut() {
+        if attr.name != "derive" {
+            continue;
+        }
+        let before = attr.args.len();
+        attr.args
+            .retain(|a| !(a.name == "Clone" && a.value.is_none()));
+        if attr.args.len() != before {
+            found = true;
+        }
+    }
+    if found {
+        attrs.retain(|a| !(a.name == "derive" && a.args.is_empty()));
+    }
+    found
+}
+
+/// derive 生成的 impl self 类型：`Name` 或 `Name<T, N>`（const 参数单名按 `Type::Named`）。
+fn derive_self_ty(name: &str, type_params: &[l_frontend::ast::TypeParam]) -> l_frontend::ast::Type {
+    if type_params.is_empty() {
+        l_frontend::ast::Type::Named(name.to_string())
+    } else {
+        l_frontend::ast::Type::Generic {
+            name: name.to_string(),
+            args: type_params
+                .iter()
+                .map(|p| l_frontend::ast::Type::Named(p.name.clone()))
+                .collect(),
+        }
+    }
+}
+
+/// derive 生成的 impl 类型参数：每个类型参数补 `Clone` bound（const 参数不动；默认实参去掉）。
+fn derive_impl_type_params(
+    type_params: &[l_frontend::ast::TypeParam],
+    span: l_frontend::Span,
+) -> Vec<l_frontend::ast::TypeParam> {
+    type_params
+        .iter()
+        .map(|p| {
+            let mut q = p.clone();
+            q.default_ty = None;
+            q.default = None;
+            if !q.is_const && !q.bounds.iter().any(|b| b.name == "Clone") {
+                q.bounds.push(l_frontend::ast::TraitBound {
+                    name: "Clone".to_string(),
+                    args: Vec::new(),
+                    span,
+                });
+            }
+            q
+        })
+        .collect()
+}
+
+/// 字段值为语法可复制的内建类型时直接复制；否则生成 `.clone()`（泛型 T 由 bound 保证）。
+fn derive_clone_value(
+    value: l_frontend::ast::Expr,
+    ty: &l_frontend::ast::Type,
+    span: l_frontend::Span,
+) -> l_frontend::ast::Expr {
+    if derive_syntactic_copy(ty) {
+        value
+    } else {
+        l_frontend::ast::Expr::MethodCall {
+            recv: Box::new(value),
+            method: "clone".to_string(),
+            type_args: Vec::new(),
+            args: Vec::new(),
+            span,
+        }
+    }
+}
+
+/// 语法层可复制内建类型（标量/指针/引用/原子、Copy 字段的数组与元组）。
+fn derive_syntactic_copy(ty: &l_frontend::ast::Type) -> bool {
+    use l_frontend::ast::Type;
+    match ty {
+        Type::Never | Type::Scalar(_) => true,
+        Type::Ref { .. } | Type::Ptr { .. } | Type::Atomic { .. } => true,
+        Type::Named(n) => matches!(
+            n.as_str(),
+            "bool"
+                | "char"
+                | "i8"
+                | "i16"
+                | "i32"
+                | "i64"
+                | "isize"
+                | "u8"
+                | "u16"
+                | "u32"
+                | "u64"
+                | "usize"
+                | "f32"
+                | "f64"
+        ),
+        Type::Array { elem, .. } => derive_syntactic_copy(elem),
+        Type::Tuple(items) => items.iter().all(derive_syntactic_copy),
+        _ => false,
+    }
+}
+
+/// 生成 `impl<T: Clone> Clone for Name<T> { fn clone(&self) Name<T> { return <body> } }`。
+fn derive_clone_impl(
+    self_ty: l_frontend::ast::Type,
+    type_params: Vec<l_frontend::ast::TypeParam>,
+    body_expr: l_frontend::ast::Expr,
+    span: l_frontend::Span,
+) -> l_frontend::ast::ImplDecl {
+    use l_frontend::ast::{Block, FnDecl, ImplDecl, Receiver, Stmt};
+    let method = FnDecl {
+        attrs: Vec::new(),
+        type_params: Vec::new(),
+        is_const: false,
+        is_unsafe: false,
+        abi: None,
+        name: "clone".to_string(),
+        receiver: Some(Receiver::Ref),
+        params: Vec::new(),
+        ret: Some(self_ty.clone()),
+        body: Block {
+            stmts: vec![Stmt::Return {
+                value: Some(body_expr),
+                span,
+            }],
+            tail: None,
+            span,
+        },
+        is_decl: false,
+        span,
+    };
+    ImplDecl {
+        attrs: Vec::new(),
+        type_params,
+        trait_name: Some("Clone".to_string()),
+        trait_args: Vec::new(),
+        self_ty,
+        methods: vec![method],
+        span,
     }
 }
 

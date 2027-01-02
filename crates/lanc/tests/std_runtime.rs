@@ -7378,6 +7378,126 @@ fn main() i64 {{ return 0i64 }}
     );
 }
 
+/// 2027-01-03 GL-11c R12：内置 `#[derive(Clone)]` v1（struct/枚举/泛型 struct 与泛型枚举；无需 `use std::clone::Clone`）——
+/// 字段标量/数组/引用直接复制、String/泛型 T 走 `.clone()`；负例：其他 derive 参数仍 E-ATTR-UNSUPPORTED，
+/// 字段类型无 Clone impl 时报 E-METHOD-NOT-FOUND。
+#[test]
+fn std_derive_clone_struct_enum_generic_v1() {
+    let home = prepare("home_derive_clone_v1");
+    let dir = prepare("derive_clone_v1");
+    let src = format!(
+        r#"{HDR}#[derive(Clone)]
+struct DS {{
+    a: i64,
+    b: String,
+}}
+#[derive(Clone)]
+struct DT {{
+    n: i64,
+    s: String,
+    arr: [i64; 2],
+}}
+#[derive(Clone)]
+struct DT2(i64, String)
+#[derive(Clone)]
+enum DE {{
+    A,
+    B(i64),
+    C(String, i64),
+}}
+#[derive(Clone)]
+struct G<T> {{
+    v: T,
+    n: i64,
+}}
+#[derive(Clone)]
+enum GE<T> {{
+    One(T),
+    None,
+}}
+fn main() i64 {{
+    let mut x: DS = DS(1i64, string_from("hi"))
+    let y: DS = x.clone()
+    string_push_str(x.b, "!")
+    if y.a != 1i64 {{ return 1i64 }}
+    if string_len(y.b) != 2usize {{ return 2i64 }}
+    if string_len(x.b) != 3usize {{ return 3i64 }}
+    let a2: [i64; 2] = [1i64, 2i64]
+    let t: DT = DT(5i64, string_from("ab"), a2)
+    let u: DT = t.clone()
+    if u.n != 5i64 {{ return 4i64 }}
+    if string_len(u.s) != 2usize {{ return 5i64 }}
+    if u.arr[1] != 2i64 {{ return 6i64 }}
+    let ts: DT2 = DT2(9i64, string_from("tu"))
+    let ts2: DT2 = ts.clone()
+    if ts2.0 != 9i64 {{ return 15i64 }}
+    if string_len(ts2.1) != 2usize {{ return 16i64 }}
+    let e: DE = DE::C(string_from("xy"), 7i64)
+    let f: DE = e.clone()
+    match f {{
+        DE::A => {{ return 7i64 }}
+        DE::B(_v) => {{ return 8i64 }}
+        DE::C(s, n) => {{
+            if string_len(s) != 2usize {{ return 9i64 }}
+            if n != 7i64 {{ return 10i64 }}
+        }}
+    }}
+    let g: G<String> = G(string_from("zz"), 3i64)
+    let h: G<String> = g.clone()
+    if string_len(h.v) != 2usize {{ return 11i64 }}
+    if h.n != 3i64 {{ return 12i64 }}
+    let ge: GE<String> = GE::<String>::One(string_from("q"))
+    let gf: GE<String> = ge.clone()
+    match gf {{
+        GE::<String>::One(s) => {{ if string_len(s) != 1usize {{ return 13i64 }} }}
+        _ => {{ return 14i64 }}
+    }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "derive(Clone) 程序应 exit 0：{out}{err}");
+
+    // 负例 1：其他 derive 参数仍被拒（E-ATTR-UNSUPPORTED）
+    let bad_attr = format!(
+        r#"{HDR}#[derive(Clone, Debug)]
+struct X {{ a: i64 }}
+fn main() i64 {{ return 0i64 }}
+"#
+    );
+    let p1 = dir.join("bad_attr.man");
+    std::fs::write(&p1, bad_attr).expect("写源码");
+    let sp1 = p1.to_str().expect("utf8").to_string();
+    let (c1, out1, err1) = run_env(&home, &["--check", &sp1], &[]);
+    assert_eq!(c1, Some(1), "derive(Clone, Debug) 应被拒：{out1}{err1}");
+    assert!(
+        err1.contains("E-ATTR-UNSUPPORTED"),
+        "derive 负例诊断不对：{out1}{err1}"
+    );
+
+    // 负例 2：字段类型没有 Clone impl → E-METHOD-NOT-FOUND
+    let bad_field = format!(
+        r#"{HDR}struct Inner {{ v: i64 }}
+#[derive(Clone)]
+struct Outer {{ inner: Inner }}
+fn main() i64 {{ return 0i64 }}
+"#
+    );
+    let p2 = dir.join("bad_field.man");
+    std::fs::write(&p2, bad_field).expect("写源码");
+    let sp2 = p2.to_str().expect("utf8").to_string();
+    let (c2, out2, err2) = run_env(&home, &["--check", &sp2], &[]);
+    assert_eq!(c2, Some(1), "非 Clone 字段的 derive 应被拒：{out2}{err2}");
+    assert!(
+        err2.contains("E-METHOD-NOT-FOUND"),
+        "非 Clone 字段诊断不对：{out2}{err2}"
+    );
+}
+
 /// 2027-01-03 GL-11c R12：Rc/Arc `into_raw`/`from_raw` v1（Man 往返令牌 `*mut RcBox<T>`/`*mut ArcBox<T>`）——
 /// `into_raw` 以一次强计数 +1 保持净计数不变（随后 self 正常析构）；`from_raw` unsafe 重建句柄；
 /// 重建后 strong_count=1、值可读、再 clone 计数正确。
