@@ -159,6 +159,45 @@ struct Defaulted<T = Vec<i64>, U = Option<T>> {
     a: T,
     b: U,
 }
+struct KnownPt {
+    x: i64,
+    y: i64,
+}
+struct KnownTup(i64, i64)
+enum KnownColor {
+    Red,
+    Green,
+}
+trait KnownShow {
+    fn show(&self) i64
+}
+struct KnownShowWrap<T> {
+    v: T,
+}
+impl<T> KnownShow for KnownShowWrap<T> {
+    fn show(&self) i64 {
+        let _ = self
+        return 1i64
+    }
+}
+fn known_shapes_ok<T>(p: KnownPt, q: KnownTup, c: KnownColor, x: T) T {
+    let KnownPt { x: a, y: b } = p
+    let _ = a
+    let _ = b
+    let KnownTup(u, w) = q
+    let _ = u
+    let _ = w
+    let v: i64 = match c {
+        KnownColor::Red => 1i64,
+        KnownColor::Green => 2i64,
+    }
+    let _ = v
+    let p2: KnownPt = KnownPt(1i64, 2i64)
+    let _ = p2
+    let c2: KnownColor = KnownColor::Red
+    let _ = c2
+    return x
+}
 fn bounded<T: UnusedBuiltinTr<i64>>(x: T) T {
     return x
 }"#],
@@ -508,6 +547,194 @@ impl<T> Pair<Nope, T> {
     a: [u8; N],
 }"#,
             "E-TYPE-UNKNOWN",
+        ),
+        (
+            "struct_pattern_unknown_field.man",
+            r#"struct Pt {
+    x: i64,
+    y: i64,
+}
+fn f<T>(p: Pt, x: T) T {
+    let Pt { y: a, z: b } = p
+    let _ = a
+    let _ = b
+    return x
+}"#,
+            "E-FIELD-UNKNOWN",
+        ),
+        (
+            "struct_pattern_dup_field.man",
+            r#"struct Pt {
+    x: i64,
+    y: i64,
+}
+fn f<T>(p: Pt, x: T) T {
+    let Pt { x: a, x: b } = p
+    let _ = a
+    let _ = b
+    return x
+}"#,
+            "E-RESOLVE-DUPLICATE",
+        ),
+        (
+            "struct_pattern_missing_field.man",
+            r#"struct Pt {
+    x: i64,
+    y: i64,
+}
+fn f<T>(p: Pt, x: T) T {
+    let Pt { x: a } = p
+    let _ = a
+    return x
+}"#,
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "tuple_struct_pattern_arity.man",
+            r#"struct Pair(i64, i64)
+fn f<T>(q: Pair, x: T) T {
+    let Pair(a) = q
+    let _ = a
+    return x
+}"#,
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "named_struct_with_tuple_pattern.man",
+            r#"struct Pt {
+    x: i64,
+    y: i64,
+}
+fn f<T>(p: Pt, x: T) T {
+    let Pt(a) = p
+    let _ = a
+    return x
+}"#,
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "tuple_struct_with_named_pattern.man",
+            r#"struct Pair(i64, i64)
+fn f<T>(q: Pair, x: T) T {
+    let Pair { a } = q
+    let _ = a
+    return x
+}"#,
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "enum_pattern_unknown_variant.man",
+            r#"enum Color {
+    Red,
+    Green,
+}
+fn f<T>(c: Color, x: T) T {
+    let v: i64 = match c {
+        Color::Blue => 1i64,
+        _ => 0i64,
+    }
+    let _ = v
+    return x
+}"#,
+            "E-VARIANT-UNKNOWN",
+        ),
+        (
+            "generic_enum_pattern_unknown_variant.man",
+            r#"enum Maybe<T> {
+    Some(T),
+    None,
+}
+fn f<T>(m: Maybe<T>, x: T) T {
+    let v: i64 = match m {
+        Maybe::Bogus => 1i64,
+        _ => 0i64,
+    }
+    let _ = v
+    return x
+}"#,
+            "E-VARIANT-UNKNOWN",
+        ),
+        (
+            "enum_variant_expr_unknown.man",
+            r#"enum Color {
+    Red,
+    Green,
+}
+fn f<T>(x: T) T {
+    let c: Color = Color::Blue
+    let _ = c
+    return x
+}"#,
+            "E-VARIANT-UNKNOWN",
+        ),
+        (
+            "struct_ctor_arity.man",
+            r#"struct Pt {
+    x: i64,
+    y: i64,
+}
+fn f<T>(x: T) T {
+    let p: Pt = Pt(1i64)
+    let _ = p
+    return x
+}"#,
+            "E-CALL-ARITY",
+        ),
+        (
+            "generic_struct_ctor_arity.man",
+            r#"struct Pair<A> {
+    a: A,
+    b: A,
+}
+fn f<T>(x: T) T {
+    let p: Pair<i64> = Pair(x)
+    let _ = p
+    return x
+}"#,
+            "E-CALL-ARITY",
+        ),
+        (
+            "trait_impl_unknown_trait.man",
+            r#"struct Wrap<T> {
+    v: T,
+}
+impl<T> Nope for Wrap<T> {
+    fn nope(&self) i64 {
+        return 0i64
+    }
+}"#,
+            "E-RESOLVE-UNDEFINED",
+        ),
+        (
+            "trait_impl_missing_method.man",
+            r#"trait Show {
+    fn show(&self) i64
+}
+struct Wrap<T> {
+    v: T,
+}
+impl<T> Show for Wrap<T> {}"#,
+            "E-TRAIT-METHOD-MISSING",
+        ),
+        (
+            "trait_impl_extra_method.man",
+            r#"trait Show {
+    fn show(&self) i64
+}
+struct Wrap<T> {
+    v: T,
+}
+impl<T> Show for Wrap<T> {
+    fn show(&self) i64 {
+        let _ = self
+        return 1i64
+    }
+    fn other(&self) i64 {
+        let _ = self
+        return 2i64
+    }
+}"#,
+            "E-METHOD-NOT-FOUND",
         ),
     ];
     for (name, decl, code) in cases {
