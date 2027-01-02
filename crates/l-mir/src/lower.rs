@@ -6131,8 +6131,17 @@ impl<'a> FnBuilder<'a> {
         }
         for path in &paths {
             // 移动 Q：F == Q 或 Q 是 F 的前缀（整棵子树被移走）→ flag=false；
-            // 移动后代 Q（F 是 Q 前缀）→ 祖先仍在，flag 保持 true。
-            if fields.is_empty() || path.as_slice() == fields || path.starts_with(fields) {
+            // 移动后代 Q（F 是 Q 前缀）→ 普通祖先字段仍在，flag 保持 true；但若 F 是
+            // 用户 `Drop` 结构体的整体自叶子，后代被移出后整体不再完整 → 自标志也必须清 false，
+            // 否则作用域末会整体 Drop 已移出的字段（双析构）。
+            let candidate_ty = self.ty_at_field_path(*root, path);
+            let user_drop_self = candidate_ty.is_some_and(|t| self.types.has_user_drop(t));
+            let descendant_move = fields.len() > path.len() && fields.starts_with(path.as_slice());
+            if fields.is_empty()
+                || path.as_slice() == fields
+                || path.starts_with(fields)
+                || (descendant_move && user_drop_self)
+            {
                 if let Some(&f) = self.field_flags.get(&(*root, path.clone())) {
                     self.emit(Statement::Assign {
                         place: Place::local(f),
@@ -6153,6 +6162,15 @@ impl<'a> FnBuilder<'a> {
             return;
         }
         for cand in &paths {
+            // 2027-01-02 GL-11i：用户 `Drop` 结构体的整体自标志只由整体赋值/整体初始化置 true；
+            // 仅初始化某个字段时不能把它当作整体已存在（否则 `Drop::drop` 会读到未初始化字段）。
+            let candidate_user_drop = self
+                .ty_at_field_path(root, cand)
+                .is_some_and(|t| self.types.has_user_drop(t));
+            let descendant_init = path.len() > cand.len() && path.starts_with(cand);
+            if descendant_init && candidate_user_drop {
+                continue;
+            }
             // 赋值 Q：F == Q；F 是 Q 前缀（祖先仍在）；Q 是 F 前缀（子树整体重赋值 → 后代有值）。
             if cand.as_slice() == path.as_slice()
                 || path.starts_with(cand)
@@ -6183,17 +6201,18 @@ impl<'a> FnBuilder<'a> {
         if !cands.iter().any(|c| c.starts_with(rel)) {
             return;
         }
-        // 2027-01-02 GL-11i：叶子候选本身是用户 `Drop` 结构体（字段全不需要析构）时，
-        // flag=true 必须整体 Drop 节点（旧路径只递归子字段，不会运行用户析构）。
-        if cands.iter().any(|c| c.as_slice() == rel)
-            && !cands
-                .iter()
-                .any(|c| c.len() > rel.len() && c.starts_with(rel))
-            && self.types.has_user_drop(ty)
-        {
+        // 2027-01-02 GL-11i：叶子候选本身是用户 `Drop` 结构体时，整体自标志为 true
+        // 才整体 Drop（运行用户析构与字段 glue）；为 false（部分初始化/字段已移出）则
+        // 去掉自候选后只按剩余 owned 字段的叶标志递归析构。
+        if cands.iter().any(|c| c.as_slice() == rel) && self.types.has_user_drop(ty) {
             let Some(&flag) = self.field_flags.get(&(root, rel.to_vec())) else {
                 return;
             };
+            let child_cands: Vec<Vec<String>> = cands
+                .iter()
+                .filter(|c| c.as_slice() != rel)
+                .cloned()
+                .collect();
             let then_b = self.new_block();
             let else_b = self.new_block();
             let after = self.new_block();
@@ -6204,12 +6223,17 @@ impl<'a> FnBuilder<'a> {
             });
             self.switch_to(then_b);
             if self.types.data(ty).needs_drop(self.types) {
-                self.emit(Statement::Drop { place });
+                self.emit(Statement::Drop {
+                    place: place.clone(),
+                });
             }
             if self.current.is_some() {
                 self.terminate(Terminator::Goto { target: after });
             }
             self.switch_to(else_b);
+            if self.current.is_some() {
+                self.emit_leaf_guarded_drops(place, ty, root, rel, &child_cands);
+            }
             if self.current.is_some() {
                 self.terminate(Terminator::Goto { target: after });
             }
@@ -15442,11 +15466,11 @@ fn owned_leaf_paths(types: &TypeTable, ty: TyId) -> Option<Vec<Vec<String>>> {
                     out.push(p);
                 }
             }
-            // 2027-01-02 GL-11i：本身带用户 `Drop`、但字段都不需要析构的结构体也必须作为叶子参与
-            // 全叶/动态叶子标志（否则未初始化根的条件字段初始化漏掉用户析构，如 `let mut p: P; if c { p.a = Inner(..) }`）。
-            // 有 owned 字段的结构体仍按字段拆叶（部分 move 语义保持）；Drop 类型部分 move 的余项留 backlog。
-            if out.is_empty() && types.has_user_drop(ty) {
-                return Some(vec![Vec::new()]);
+            // 2027-01-02 GL-11i：本身带用户 `Drop` 的结构体必须保留**整体自叶子** `[]`（用户析构
+            // 只能在整体存在时运行）；owned 字段仍按字段拆叶以保证部分 move 后剩余字段继续析构。
+            // 自叶子由整体赋值置 true、部分字段赋值不置、后代字段移出清 false（见标志设置/清除辅助）。
+            if types.has_user_drop(ty) {
+                out.insert(0, Vec::new());
             }
             Some(out)
         }

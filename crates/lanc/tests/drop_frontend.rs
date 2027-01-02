@@ -817,6 +817,30 @@ fn h(c: bool) {
         p.b = Small(8i64)
     }
 }
+fn h2(c: bool) {
+    let mut p: P
+    if c {
+        p.a = Inner(6i64, string_from("ff"))
+    }
+    if c {
+        p.b = Inner(7i64, string_from("gg"))
+    } else {
+        p.b = Inner(8i64, string_from("hh"))
+    }
+}
+fn j() {
+    let mut p: P
+    p.a = Inner(9i64, string_from("ii"))
+    p.b = Inner(10i64, string_from("jj"))
+    let x: Inner = p.a
+    let _ = x
+}
+fn k() {
+    let mut p: P
+    // 只初始化用户 Drop 结构的 owned 字段（标量字段仍未初始化）：
+    // 不得把整体自标志置 true，因此作用域末不运行用户 Drop。
+    p.a.s = string_from("kk")
+}
 fn main() i64 {
     f(true)
     f(false)
@@ -824,6 +848,10 @@ fn main() i64 {
     g(false)
     h(true)
     h(false)
+    h2(true)
+    h2(false)
+    j()
+    k()
     return 0i64
 }
 "#;
@@ -847,8 +875,8 @@ fn main() i64 {
     );
     assert_eq!(
         so.replace("\r\n", "\n"),
-        "I1\nI2\nI1\nI2\nI3\nI4\nI5\nI5\nI4\nS7\nS6\nS8\n",
-        "条件 drop/重赋值/条件 move/未初始化根条件字段初始化的字段级混合路径都应正确析构：{so}"
+        "I1\nI2\nI1\nI2\nI3\nI4\nI5\nI5\nI4\nS7\nS6\nS8\nI7\nI6\nI8\nI9\nI10\n",
+        "条件 drop/重赋值/条件 move/未初始化根条件字段初始化/整字段移出/部分初始化都应正确析构且不双析构：{so}"
     );
     let _ = std::fs::remove_dir_all(&home);
 }

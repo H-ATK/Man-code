@@ -323,7 +323,7 @@ let buf: [u8; 4096] = unsafe { buf.assume_init() }   // unsafe：调用者保证
 |---|---|---|
 | 栈值自动分配/释放 | 离开作用域结束 | ✅（MIR `StorageLive/Dead` 已有配对） |
 | 堆值由构造分配 | `Box::new`/`Vec::new`/`String::from` 是**可见**分配点 | 🟡 `String`/`Vec`/`alloc`/`free` 是**编译器内建**（L8b/L8c，host=CRT）；无 `Box`/`core`/`alloc` crate |
-| 赋值/传参是 move | 移动后原值不可再用 | 🟡 GL-04a 已落 owned 值的 move 检查（`E-USE-AFTER-MOVE`/`E-DOUBLE-DROP`）；**R14（2026-12-19）起字段级/部分 move**：`let a = p.s`/`take(p.s)`/`return p.s` 只移走字段、剩余字段仍按 RAII Drop（逆声明序、嵌套递归）、字段可重初始化、move 检查路径感知（`E-USE-AFTER-MOVE`/`E-DOUBLE-DROP` 既有码；`drop(p.s)` 字段 drop 自 B10-R6 起已允许；2027-01-01 起自有数组字面量下标元素 `drop(a[0])`/`drop(a[0].s)`/嵌套 `drop(a[0][1])` 亦允许，其余仍 `E-DROP-REF`）；2027-01-02 Round 16 起字段级条件 `drop`/重赋值/条件 move 混合路径的运行时 drop 标志对用户 `Drop` 结构体（含字段全标量）会整体析构；泛型 move/`Vec` 元素级 move/Drop trait 余项仍按 GAP-06 留后续（未初始化根且含 owned 字段的用户 Drop 结构体等） |
+| 赋值/传参是 move | 移动后原值不可再用 | 🟡 GL-04a 已落 owned 值的 move 检查（`E-USE-AFTER-MOVE`/`E-DOUBLE-DROP`）；**R14（2026-12-19）起字段级/部分 move**：`let a = p.s`/`take(p.s)`/`return p.s` 只移走字段、剩余字段仍按 RAII Drop（逆声明序、嵌套递归）、字段可重初始化、move 检查路径感知（`E-USE-AFTER-MOVE`/`E-DOUBLE-DROP` 既有码；`drop(p.s)` 字段 drop 自 B10-R6 起已允许；2027-01-01 起自有数组字面量下标元素 `drop(a[0])`/`drop(a[0].s)`/嵌套 `drop(a[0][1])` 亦允许，其余仍 `E-DROP-REF`）；2027-01-02 Round 16 起字段级条件 `drop`/重赋值/条件 move 混合路径的运行时 drop 标志对用户 `Drop` 结构体（含字段全标量）会整体析构；Round 18 起未初始化根含 owned 字段的用户 `Drop` 结构体按“整体自标志 + 字段叶”跟踪（整字段移出清自标志，部分字段初始化不置自标志），其余余项仍按 GAP-06 留后续 |
 | `Copy` 仅标量/指针/引用 | struct/enum 默认不 Copy | ✅ `TyData::is_copy`（enum 明确不 Copy） |
 | `Clone` 显式 | 深拷贝必须写 `.clone()` | ⬜ |
 | `Drop` 顺序：字段 → 变量逆序 | 结构化销毁 | 🟡 GL-04a：`needs_drop` + MIR `Statement::Drop` + drop glue（String→free、Vec 递归、聚合逆声明序）；用户 Drop trait/泛型 move/pattern binding/panic=abort 已落（2027-01-02）；部分 move/条件路径余项见 GAP-06 |
