@@ -457,6 +457,44 @@ impl<T> Pair<Nope, T> {
 }"#,
             "E-TYPE-UNKNOWN",
         ),
+        (
+            "unknown_body_struct_pattern.man",
+            r#"fn f<T>(x: T) T {
+    let Nope { a } = x
+    let _ = a
+    return x
+}"#,
+            "E-TYPE-UNKNOWN",
+        ),
+        (
+            "unknown_body_match_pattern.man",
+            r#"fn f<T>(x: T) i64 {
+    return match x {
+        Nope::A => 0i64,
+        _ => 1i64,
+    }
+}"#,
+            "E-TYPE-UNKNOWN",
+        ),
+        (
+            "unknown_body_iflet_pattern.man",
+            r#"fn f<T>(x: T) T {
+    if let Nope::A = x {
+        return x
+    } else {
+        return x
+    }
+}"#,
+            "E-TYPE-UNKNOWN",
+        ),
+        (
+            "unknown_body_letelse_pattern.man",
+            r#"fn f<T>(x: T) T {
+    let Nope::A = x else { return x }
+    return x
+}"#,
+            "E-TYPE-UNKNOWN",
+        ),
     ];
     for (name, decl, code) in cases {
         let text = format!("{HDR}{decl}\nfn main() i64 {{\n    return 0i64\n}}\n");

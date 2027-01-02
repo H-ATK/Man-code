@@ -141,3 +141,43 @@ fn bare_generic_enum_pattern_wrong_instance_negative() {
         "应报 E-TYPE-MISMATCH：{err}"
     );
 }
+
+#[test]
+fn bare_generic_enum_patterns_infer_in_while_let() {
+    prepare("pat_while");
+    let home = target_home("pat_while");
+    let text = prog(
+        &[r#"enum Maybe<T> {
+    Some(T),
+    None,
+}
+enum Arr<const N: usize> {
+    Data([u8; N]),
+    Empty,
+}"#],
+        r#"    let mut cur: Maybe<i64> = Maybe::Some(3i64)
+    let mut sum: i64 = 0i64
+    while let Maybe::Some(x) = cur {
+        sum = sum + x
+        cur = Maybe::None
+    }
+    if sum != 3i64 { return 1i64 }
+    let mut cur2: Arr<2> = Arr::<2>::Data([1u8, 2u8])
+    let mut ok: i64 = 0i64
+    while let Arr::Data(d) = cur2 {
+        let _ = d
+        ok = 1i64
+        cur2 = Arr::Empty
+    }
+    if ok != 1i64 { return 2i64 }
+    return 0i64"#,
+    );
+    let src = source("pat_while", "pat_while.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &["--run", sp]);
+    assert_eq!(
+        c,
+        Some(0),
+        "while let 裸泛型枚举模式按 scrutinee 推断应 exit 0：{out}{err}"
+    );
+}

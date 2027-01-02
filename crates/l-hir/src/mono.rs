@@ -12871,7 +12871,22 @@ fn collect_unknown_body_types(
 ) {
     for stmt in &block.stmts {
         match stmt {
-            Stmt::Let { ty, init, span, .. } => {
+            Stmt::Let {
+                pat,
+                ty,
+                init,
+                span,
+            } => {
+                check_pat_type_names(
+                    pat,
+                    *span,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
                 if let Some(t) = ty {
                     push_unknown_type_diag(
                         t,
@@ -13037,12 +13052,22 @@ fn collect_unknown_body_types(
                 }
             }
             Stmt::IfLet {
+                pat,
                 scrutinee,
                 guard,
                 then,
                 otherwise,
                 ..
             } => {
+                check_match_pat_type_names(
+                    pat,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
                 collect_unknown_expr_types(
                     scrutinee,
                     owner,
@@ -13085,11 +13110,21 @@ fn collect_unknown_body_types(
                 }
             }
             Stmt::LetElse {
+                pat,
                 init,
                 guard,
                 else_block,
                 ..
             } => {
+                check_match_pat_type_names(
+                    pat,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
                 collect_unknown_expr_types(
                     init,
                     owner,
@@ -13205,12 +13240,22 @@ fn collect_unknown_else_stmt(
             }
         }
         Stmt::IfLet {
+            pat,
             scrutinee,
             guard,
             then,
             otherwise,
             ..
         } => {
+            check_match_pat_type_names(
+                pat,
+                owner,
+                type_scope,
+                known_named,
+                known_generic,
+                known_traits,
+                diags,
+            );
             collect_unknown_expr_types(
                 scrutinee,
                 owner,
@@ -13253,11 +13298,21 @@ fn collect_unknown_else_stmt(
             }
         }
         Stmt::LetElse {
+            pat,
             init,
             guard,
             else_block,
             ..
         } => {
+            check_match_pat_type_names(
+                pat,
+                owner,
+                type_scope,
+                known_named,
+                known_generic,
+                known_traits,
+                diags,
+            );
             collect_unknown_expr_types(
                 init,
                 owner,
@@ -13545,6 +13600,15 @@ fn collect_unknown_expr_types(
                 diags,
             );
             for arm in arms {
+                check_match_pat_type_names(
+                    &arm.pat,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
                 if let Some(g) = &arm.guard {
                     collect_unknown_expr_types(
                         g,
@@ -13936,6 +14000,131 @@ fn check_type_param_decl_types(
                 );
             }
         }
+    }
+}
+
+/// 2027-01-02 GL-04b：未实例化泛型体内模式引用的未知类型名检查。
+fn check_pat_type_names(
+    pat: &Pat,
+    pat_span: Span,
+    owner: &str,
+    type_scope: &HashSet<String>,
+    known_named: &HashSet<String>,
+    known_generic: &HashSet<String>,
+    known_traits: &HashSet<String>,
+    diags: &mut Vec<(Span, &'static str, String, &'static str)>,
+) {
+    match pat {
+        Pat::Struct {
+            name, span, elems, ..
+        } => {
+            if !known_named.contains(name)
+                && !known_generic.contains(name)
+                && !type_scope.contains(name)
+            {
+                diags.push((
+                    *span,
+                    codes::UNKNOWN_TYPE,
+                    format!("未知类型 `{name}`（泛型 `{owner}` 的未实例化模板）"),
+                    "先定义 struct/enum，或检查模式中的类型名拼写",
+                ));
+            }
+            for e in elems {
+                check_pat_type_names(
+                    e,
+                    pat_span,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+            }
+        }
+        Pat::Tuple { elems, .. } => {
+            for e in elems {
+                check_pat_type_names(
+                    e,
+                    pat_span,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+            }
+        }
+        Pat::Box { inner, .. } => check_pat_type_names(
+            inner,
+            pat_span,
+            owner,
+            type_scope,
+            known_named,
+            known_generic,
+            known_traits,
+            diags,
+        ),
+        Pat::Field { pat, .. } => check_pat_type_names(
+            pat,
+            pat_span,
+            owner,
+            type_scope,
+            known_named,
+            known_generic,
+            known_traits,
+            diags,
+        ),
+        Pat::Ident { .. } | Pat::Wild | Pat::Error => {}
+    }
+}
+
+fn check_match_pat_type_names(
+    pat: &MatchPat,
+    owner: &str,
+    type_scope: &HashSet<String>,
+    known_named: &HashSet<String>,
+    known_generic: &HashSet<String>,
+    known_traits: &HashSet<String>,
+    diags: &mut Vec<(Span, &'static str, String, &'static str)>,
+) {
+    match pat {
+        MatchPat::Variant { path, span, .. } if path.len() >= 2 => {
+            let root = &path[0];
+            if !known_named.contains(root)
+                && !known_generic.contains(root)
+                && !type_scope.contains(root)
+            {
+                diags.push((
+                    *span,
+                    codes::UNKNOWN_TYPE,
+                    format!("未知类型 `{root}`（泛型 `{owner}` 的未实例化模板）"),
+                    "先定义 enum，或检查模式中的枚举类型名拼写",
+                ));
+            }
+        }
+        MatchPat::GenericVariant { name, span, .. } => {
+            if !known_named.contains(name) && !known_generic.contains(name) {
+                diags.push((
+                    *span,
+                    codes::UNKNOWN_TYPE,
+                    format!("未知类型 `{name}`（泛型 `{owner}` 的未实例化模板）"),
+                    "先定义 enum，或检查模式中的枚举类型名拼写",
+                ));
+            }
+        }
+        MatchPat::Destructure { pat, span } => check_pat_type_names(
+            pat,
+            *span,
+            owner,
+            type_scope,
+            known_named,
+            known_generic,
+            known_traits,
+            diags,
+        ),
+        _ => {}
     }
 }
 
