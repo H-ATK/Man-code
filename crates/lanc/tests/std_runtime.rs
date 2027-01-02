@@ -5922,3 +5922,125 @@ fn main() i64 {
         "应报 E-TRAIT-METHOD-MISSING 指出 name：{out_bad}{err_bad}"
     );
 }
+
+/// 2027-01-03 GL-11c R12：泛型 trait 默认方法——mono 在实例化时按 trait 形参→实参
+/// 替换并注入缺失方法（具体 impl 与泛型 impl 模板两路）；显式 override 优先；默认
+/// 方法体内使用 trait 类型参数（`let x: T`）也应被正确替换。
+#[test]
+fn generic_trait_default_methods_instantiate() {
+    let home = prepare("home_generic_trait_defaults");
+    let dir = prepare("generic_trait_defaults");
+    let ok_body = r#"trait Show<T> {
+    fn get(&self) i64
+    fn show(&self) T
+    fn doubled(&self) i64 {
+        return self.get() * 2i64
+    }
+    fn wrapped(&self) T {
+        let x: T = self.show()
+        return x
+    }
+}
+struct Leaf {
+    v: i64,
+}
+struct Wrap<U> {
+    v: U,
+}
+struct Override {
+    v: i64,
+}
+impl Show<i64> for Leaf {
+    fn get(&self) i64 {
+        return self.v
+    }
+    fn show(&self) i64 {
+        return self.v
+    }
+}
+impl<U> Show<U> for Wrap<U> {
+    fn get(&self) i64 {
+        return 7i64
+    }
+    fn show(&self) U {
+        return self.v
+    }
+}
+impl Show<i64> for Override {
+    fn get(&self) i64 {
+        return self.v
+    }
+    fn show(&self) i64 {
+        return self.v
+    }
+    fn doubled(&self) i64 {
+        return self.v + 100i64
+    }
+}
+trait Scale<const K: usize> {
+    fn base(&self) usize
+    fn scaled(&self) usize {
+        return self.base() * K
+    }
+}
+struct S {
+    v: usize,
+}
+impl Scale<3> for S {
+    fn base(&self) usize {
+        return self.v
+    }
+}
+fn main() i64 {
+    let l: Leaf = Leaf(5i64)
+    if l.doubled() != 10i64 { return 1i64 }
+    if l.wrapped() != 5i64 { return 2i64 }
+    let w: Wrap<i64> = Wrap(8i64)
+    if w.doubled() != 14i64 { return 3i64 }
+    if w.wrapped() != 8i64 { return 4i64 }
+    let o: Override = Override(6i64)
+    if o.doubled() != 106i64 { return 5i64 }
+    let s: S = S(4usize)
+    if s.scaled() != 12usize { return 6i64 }
+    return 0i64
+}
+"#;
+    let p_ok = dir.join("ok.man");
+    std::fs::write(&p_ok, format!("{HDR}{ok_body}")).expect("写源码");
+    let sp_ok = p_ok.to_str().expect("utf8").to_string();
+    let (c_ok, out_ok, err_ok) = run_env(&home, &["--run", &sp_ok], &[]);
+    assert_eq!(
+        c_ok,
+        Some(0),
+        "泛型 trait 默认方法正例应 exit 0：{out_ok}{err_ok}"
+    );
+
+    let bad_body = r#"trait Show<T> {
+    fn get(&self) i64
+    fn show(&self) T
+    fn doubled(&self) i64 {
+        return self.get() * 2i64
+    }
+}
+struct BadWrap<U> {
+    v: U,
+}
+impl<U> Show<U> for BadWrap<U> {
+    fn show(&self) U {
+        return self.v
+    }
+}
+fn main() i64 {
+    return 0i64
+}
+"#;
+    let p_bad = dir.join("bad.man");
+    std::fs::write(&p_bad, format!("{HDR}{bad_body}")).expect("写源码");
+    let sp_bad = p_bad.to_str().expect("utf8").to_string();
+    let (c_bad, out_bad, err_bad) = run_env(&home, &["--check", &sp_bad], &[]);
+    assert_eq!(c_bad, Some(1), "缺必需方法应被拒：{out_bad}{err_bad}");
+    assert!(
+        err_bad.contains("E-TRAIT-METHOD-MISSING") && err_bad.contains("get"),
+        "应报 E-TRAIT-METHOD-MISSING 指出 get：{out_bad}{err_bad}"
+    );
+}

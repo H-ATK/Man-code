@@ -11251,20 +11251,95 @@ impl<'a> Mono<'a> {
         }
     }
 
+    /// 2027-01-03 GL-11c R12：泛型 trait 默认方法——在单态化时按 trait 形参→实参替换后，
+    /// 为缺少同名方法的 impl 补齐默认方法。仅处理方法级非泛型默认方法；显式 impl 方法
+    /// 优先；const 形参值进入 `cur_consts` 供 body 内路径替换。
+    fn injected_trait_defaults(
+        &mut self,
+        base: &str,
+        raw_trait_args: &[Type],
+        existing: &[FnDecl],
+        map: &HashMap<String, Type>,
+    ) -> Vec<FnDecl> {
+        let Some(tpl) = self.generic_traits.get(base).copied() else {
+            return Vec::new();
+        };
+        let outer_consts = self.cur_consts.clone();
+        let args: Vec<Type> = if raw_trait_args.is_empty() {
+            match self.trait_default_args(base, map) {
+                Some(a) => a,
+                None => return Vec::new(),
+            }
+        } else {
+            raw_trait_args
+                .iter()
+                .map(|a| self.subst_type_consts(&subst_type(a, map), &outer_consts))
+                .collect()
+        };
+        if tpl.type_params.len() != args.len() {
+            return Vec::new();
+        }
+        let mut tmap = map.clone();
+        for (p, a) in tpl.type_params.iter().zip(args.iter()) {
+            if !p.is_const {
+                tmap.insert(p.name.clone(), a.clone());
+            }
+        }
+        let (_, consts, suffixes) = self.type_consts(&tpl.type_params, &args);
+        let prev_consts = std::mem::take(&mut self.cur_consts);
+        let prev_suffixes = std::mem::take(&mut self.cur_const_suffixes);
+        self.cur_consts = consts;
+        self.cur_const_suffixes = suffixes;
+        let mut out = Vec::new();
+        for m in &tpl.methods {
+            if !m.type_params.is_empty() || existing.iter().any(|x| x.name == m.name) {
+                continue;
+            }
+            let Some(body) = m.body.clone() else {
+                continue;
+            };
+            let fd = FnDecl {
+                attrs: Vec::new(),
+                type_params: Vec::new(),
+                is_const: false,
+                is_unsafe: m.is_unsafe,
+                abi: None,
+                name: m.name.clone(),
+                receiver: m.receiver,
+                params: m.params.clone(),
+                ret: m.ret.clone(),
+                body,
+                is_decl: false,
+                span: m.span,
+            };
+            out.push(self.rewrite_fn(&fd, &tmap, &m.name));
+        }
+        self.cur_consts = prev_consts;
+        self.cur_const_suffixes = prev_suffixes;
+        out
+    }
+
     fn rewrite_impl(&mut self, imp: &ImplDecl, map: &HashMap<String, Type>) -> Option<ImplDecl> {
         self.ctx_span = imp.span;
+        let trait_base = imp.trait_name.clone();
         let trait_name = match &imp.trait_name {
             Some(base) => Some(self.concrete_trait_name(base, &imp.trait_args, map, imp.span)?),
             None => None,
         };
         let self_ty = self.ty(&imp.self_ty, map);
         let saved_self = self.current_self_ty.replace(self_ty.clone());
-        let methods: Vec<FnDecl> = imp
+        let mut methods: Vec<FnDecl> = imp
             .methods
             .iter()
             .filter(|m| m.type_params.is_empty())
             .map(|m| self.rewrite_fn(m, map, &m.name))
             .collect();
+        if let Some(base) = &trait_base {
+            if self.generic_traits.contains_key(base.as_str()) {
+                let defaults = self.injected_trait_defaults(base, &imp.trait_args, &methods, map);
+                methods.extend(defaults);
+            }
+        }
         self.current_self_ty = saved_self;
         Some(ImplDecl {
             attrs: imp.attrs.clone(),
@@ -11799,6 +11874,13 @@ impl<'a> Mono<'a> {
                 }
                 let nf = self.rewrite_fn(m, &map, &m.name);
                 methods.push(nf);
+            }
+            if let Some(base) = tpl.trait_name.as_deref() {
+                if self.generic_traits.contains_key(base) {
+                    let defaults =
+                        self.injected_trait_defaults(base, &tpl.trait_args, &methods, &map);
+                    methods.extend(defaults);
+                }
             }
             self.current_self_ty = saved_self;
             self.cur_consts = savemap;
@@ -12389,6 +12471,9 @@ impl<'a> Mono<'a> {
                                     }
                                 }
                                 for tm in &decl.methods {
+                                    if tm.body.is_some() {
+                                        continue;
+                                    }
                                     if !imp.methods.iter().any(|m| m.name == tm.name) {
                                         diags.push((
                                             imp.span,
@@ -12397,7 +12482,7 @@ impl<'a> Mono<'a> {
                                                 "trait `{tr}` 要求的方法 `{}` 没有实现",
                                                 tm.name
                                             ),
-                                            "impl 里必须实现 trait 的全部方法（v1 没有默认实现）",
+                                            "impl 里必须实现 trait 的所有无默认实现方法",
                                         ));
                                     }
                                 }

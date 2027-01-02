@@ -1607,8 +1607,8 @@ impl<W: Write> Drop for BufWriter<W> {
         program.items.extend(buf_ast.program.items);
     }
 
-    // 2027-01-03 GL-11c R12：trait 默认方法 v1——在 mono 前把非泛型 trait 的默认方法
-    // 注入所有缺省实现该方法的 impl，使其成为普通 impl 方法。
+    // 2027-01-03 GL-11c R12：trait 默认方法——在 mono 前把非泛型 trait 的默认方法
+    // 注入所有缺省实现该方法的 impl；泛型 trait 的默认方法由 mono 在实例化时按形参替换后注入。
     expand_default_trait_methods(&mut program);
 
     // GL-04b：AST 级单态化前置 pass（泛型函数/类型/impl 的实例化、去重、预算、mangling 名）。
@@ -2912,7 +2912,8 @@ fn newest_mtime_in_dir(dir: &std::path::Path) -> Option<std::time::SystemTime> {
     newest.or_else(|| std::fs::metadata(dir).ok().and_then(|m| m.modified().ok()))
 }
 
-/// 2027-01-03 GL-11c R12：trait 默认方法 v1（仅非泛型 trait；泛型 trait 默认方法待续）。
+/// 2027-01-03 GL-11c R12：trait 默认方法——非泛型 trait 在此预 mono 展开；
+/// 泛型 trait 的默认方法由 mono 实例化时注入（见 `mono::Mono::injected_trait_defaults`）。
 fn expand_default_trait_methods(program: &mut l_frontend::ast::Program) {
     let mut defaults: std::collections::HashMap<String, Vec<l_frontend::ast::MethodSig>> =
         std::collections::HashMap::new();
