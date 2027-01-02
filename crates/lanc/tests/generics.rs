@@ -1982,3 +1982,46 @@ fn main() i64 {
         assert!(err.contains(code), "[{name}] 应报 {code}：{err}");
     }
 }
+
+/// GL-04b：泛型 trait 的 const 形参默认值/省略——`trait Fixed<const N: usize = 2>` 的
+/// `impl Fixed for Buf`、`T: Fixed` 与 `&dyn Fixed` 均补成 `Fixed$k2`，方法签名用 N=2 校验。
+#[test]
+fn generic_trait_const_default_args_run() {
+    prepare("generic_trait_const_defaults");
+    let home = target_home("generic_trait_const_defaults");
+    let text = prog(
+        &[r#"trait Fixed<const N: usize = 2> {
+    fn data(&self) [u8; N]
+}
+struct Buf {
+    n: u8,
+}
+impl Fixed for Buf {
+    fn data(&self) [u8; 2] { return [self.n, 0u8] }
+}
+fn get_first<T: Fixed>(x: T) usize {
+    let a: [u8; 2] = x.data()
+    return a[0] as usize
+}
+fn dyn_first(x: &dyn Fixed) usize {
+    let a: [u8; 2] = x.data()
+    return a[0] as usize
+}"#],
+        r#"    let b: Buf = Buf(7u8)
+    if get_first::<Buf>(b) != 7usize { return 1i64 }
+    if dyn_first(&b as &dyn Fixed) != 7usize { return 2i64 }
+    return 0i64"#,
+    );
+    let src = source(
+        "generic_trait_const_defaults",
+        "generic_trait_const_defaults.man",
+        &text,
+    );
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(
+        c,
+        Some(0),
+        "泛型 trait const 默认实参正例应 exit 0：{out}{err}"
+    );
+}

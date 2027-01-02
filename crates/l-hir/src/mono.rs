@@ -7283,9 +7283,9 @@ impl<'a> Mono<'a> {
                             codes::UNSUPPORTED,
                             span,
                             format!(
-                                "泛型 trait `{base}` 省略实参但无可用类型默认值（或含 const 形参）"
+                                "泛型 trait `{base}` 省略实参但无可用默认值（缺省或常量求值失败）"
                             ),
-                            "写成 `impl Trait<i64> for Type`，或为 trait 的类型形参补默认值",
+                            "写成 `impl Trait<i64> for Type`，或为 trait 形参补有效默认值",
                         );
                         return None;
                     }
@@ -7370,9 +7370,9 @@ impl<'a> Mono<'a> {
                                     codes::UNSUPPORTED,
                                     self.ctx_span,
                                     format!(
-                                        "泛型 trait `{trait_name}` 作为 trait 对象省略实参但无可用类型默认值（或含 const 形参）"
+                                        "泛型 trait `{trait_name}` 作为 trait 对象省略实参但无可用默认值（缺省或常量求值失败）"
                                     ),
-                                    "写成 `dyn Trait<i64>`，或为 trait 的类型形参补默认值",
+                                    "写成 `dyn Trait<i64>`，或为 trait 形参补有效默认值",
                                 );
                                 return Type::Error;
                             }
@@ -7735,14 +7735,27 @@ impl<'a> Mono<'a> {
         format!("{base}${suffix}")
     }
 
-    /// 泛型 trait 省略实参时按声明默认值补全（仅类型形参；含 const 形参的默认/省略 fail-closed）。
+    /// 泛型 trait 省略实参时按声明默认值补全（类型形参直接代入；const 默认值经求值后
+    /// 以 `Type::Const` 参与；缺省、求值失败或聚合 const 默认 fail-closed）。
     fn trait_default_args(&self, base: &str, map: &HashMap<String, Type>) -> Option<Vec<Type>> {
         let tpl = self.generic_traits.get(base)?;
         let mut args = Vec::new();
         let mut tmap = map.clone();
+        let mut cvals: HashMap<String, ConstArgValue> = HashMap::new();
         for p in &tpl.type_params {
             if p.is_const {
-                return None;
+                let def = p.default.as_ref()?;
+                let kind = const_param_kind(p);
+                let v = self
+                    .eval_const_expr_hint(def, &cvals, 0, const_kind_float_bits(kind))
+                    .ok()?;
+                if matches!(v, ConstArgValue::Agg(_)) {
+                    return None;
+                }
+                let e = const_value_to_expr(v, Span::empty(0));
+                args.push(Type::Const(Box::new(e)));
+                cvals.insert(p.name.clone(), v);
+                continue;
             }
             let Some(def) = &p.default_ty else {
                 return None;
@@ -7754,7 +7767,7 @@ impl<'a> Mono<'a> {
         Some(args)
     }
 
-    /// 泛型 trait 省略实参时的具体实例名（默认实参全为类型形参且可补全时 `Some`）。
+    /// 泛型 trait 省略实参时的具体实例名（全部形参均可用有效默认值补全时 `Some`）。
     fn trait_default_spec(&self, base: &str, map: &HashMap<String, Type>) -> Option<String> {
         let args = self.trait_default_args(base, map)?;
         Some(self.trait_instance_spec(base, &args, map))
@@ -7808,10 +7821,10 @@ impl<'a> Mono<'a> {
                                         codes::UNSUPPORTED,
                                         span,
                                         format!(
-                                            "泛型 trait 约束 `{}: {}` 省略实参但无可用类型默认值（或含 const 形参）",
+                                            "泛型 trait 约束 `{}: {}` 省略实参但无可用默认值（缺省或常量求值失败）",
                                             p.name, bname
                                         ),
-                                        "写成 `T: Trait<i64>`，或为 trait 的类型形参补默认值",
+                                        "写成 `T: Trait<i64>`，或为 trait 形参补有效默认值",
                                     );
                                     return false;
                                 }
@@ -9909,7 +9922,7 @@ impl<'a> Mono<'a> {
                             p.span,
                             p.name.clone(),
                             b.clone(),
-                            "泛型 trait bound 缺少实参且无可用类型默认值（或含 const 形参）",
+                            "泛型 trait bound 缺少实参且无可用默认值（缺省或常量求值失败）",
                         ));
                     } else if !generic_trait_names.contains(bname) {
                         bad.push((p.span, p.name.clone(), b.clone(), "trait 未声明"));
