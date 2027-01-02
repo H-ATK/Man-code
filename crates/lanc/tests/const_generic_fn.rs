@@ -1060,6 +1060,10 @@ struct P {
     a: usize,
     b: usize
 }
+enum K {
+    A,
+    B(usize)
+}
 const fn setunit(p: &mut usize) {
     *p = 9usize
 }
@@ -1208,6 +1212,42 @@ const fn useg5(x: usize) usize {
     let r = incg::<2usize>(&mut a)
     return r
 }
+const fn mk(p: &mut usize, v: usize) [usize; 3] {
+    *p += 1usize
+    return [v, v, v]
+}
+const fn fe(x: usize) usize {
+    let mut a = x
+    let mut s = 0usize
+    for e in mk(&mut a, 2usize) {
+        s += e
+    }
+    return s + a
+}
+const fn pickk(p: &mut usize) K {
+    *p += 1usize
+    return K::B(5usize)
+}
+const fn ifl(x: usize) usize {
+    let mut a = x
+    if let K::B(v) = pickk(&mut a) {
+        return v + a
+    }
+    return 0usize
+}
+const fn le(x: usize) usize {
+    let mut a = x
+    let K::B(v) = pickk(&mut a) else {
+        return 0usize
+    }
+    return v + a
+}
+const fn ao(x: usize) usize {
+    let mut a = x
+    let mut s = 2usize
+    s += inc(&mut a, 3usize)
+    return s + a
+}
 fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
 fn main() i64 {
     if buf::<use_stmt(1usize)>([0u8; 9]) != 9i64 { return 1i64 }
@@ -1231,6 +1271,10 @@ fn main() i64 {
     if buf::<useg3(1usize)>([0u8; 6]) != 6i64 { return 19i64 }
     if buf::<useg4(1usize)>([0u8; 1]) != 1i64 { return 20i64 }
     if buf::<useg5(1usize)>([0u8; 3]) != 3i64 { return 21i64 }
+    if buf::<fe(1usize)>([0u8; 8]) != 8i64 { return 22i64 }
+    if buf::<ifl(1usize)>([0u8; 7]) != 7i64 { return 23i64 }
+    if buf::<le(1usize)>([0u8; 7]) != 7i64 { return 24i64 }
+    if buf::<ao(1usize)>([0u8; 10]) != 10i64 { return 25i64 }
     return 0i64
 }
 "#;

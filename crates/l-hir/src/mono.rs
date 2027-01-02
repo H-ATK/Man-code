@@ -4689,7 +4689,8 @@ impl<'a> Mono<'a> {
             Stmt::ForEach {
                 var, iter, body, ..
             } => {
-                let e = subst_expr_map(iter, &env.values);
+                let e = self.inline_ref_calls_in_expr(iter, env, bound, depth + 1, fuel)?;
+                let e = subst_expr_map(&e, &env.values);
                 let elems = self.agg_array_elems(&e, bound)?;
                 for elem in elems {
                     if *fuel == 0 {
@@ -4732,6 +4733,7 @@ impl<'a> Mono<'a> {
                 value,
                 span,
             } => {
+                let rv = self.inline_ref_calls_in_expr(value, env, bound, depth + 1, fuel)?;
                 if let Expr::Path(local, _) = place {
                     if !env.values.contains_key(local) {
                         return Err(format!(
@@ -4741,14 +4743,14 @@ impl<'a> Mono<'a> {
                     let bin = Expr::Binary {
                         op: *op,
                         lhs: Box::new(Expr::Path(local.clone(), *span)),
-                        rhs: Box::new(value.clone()),
+                        rhs: Box::new(rv),
                         span: *span,
                     };
                     let e = subst_expr_map(&bin, &env.values);
                     env.assign(local, e);
                 } else {
                     let old = self.agg_get_place(place, env, bound)?;
-                    let val = subst_expr_map(value, &env.values);
+                    let val = subst_expr_map(&rv, &env.values);
                     let bin = Expr::Binary {
                         op: *op,
                         lhs: Box::new(old),
@@ -4786,7 +4788,8 @@ impl<'a> Mono<'a> {
                 otherwise,
                 ..
             } => {
-                let mut e = subst_expr_map(scrutinee, &env.values);
+                let e = self.inline_ref_calls_in_expr(scrutinee, env, bound, depth + 1, fuel)?;
+                let mut e = subst_expr_map(&e, &env.values);
                 if let Expr::Path(n, _) = &e {
                     if !bound.contains_key(n) && !self.cur_consts.contains_key(n) {
                         e = self.const_aggregate_init(&e, bound, 0)?;
@@ -4799,7 +4802,8 @@ impl<'a> Mono<'a> {
                 if let Some(bindings) = matched {
                     let guard_ok = match guard {
                         Some(g) => {
-                            let g = subst_expr_map(g, &env.values);
+                            let g = self.inline_ref_calls_in_expr(g, env, bound, depth + 1, fuel)?;
+                            let g = subst_expr_map(&g, &env.values);
                             let g = subst_expr_map(&g, &bindings);
                             let gv = self.eval_const_expr_hint(&g, bound, 0, None)?;
                             match gv {
@@ -4836,7 +4840,8 @@ impl<'a> Mono<'a> {
                 else_block,
                 ..
             } => {
-                let mut e = subst_expr_map(init, &env.values);
+                let e = self.inline_ref_calls_in_expr(init, env, bound, depth + 1, fuel)?;
+                let mut e = subst_expr_map(&e, &env.values);
                 if let Expr::Path(n, _) = &e {
                     if !bound.contains_key(n) && !self.cur_consts.contains_key(n) {
                         e = self.const_aggregate_init(&e, bound, 0)?;
@@ -4847,7 +4852,8 @@ impl<'a> Mono<'a> {
                 let e = self.expand_const_aggregate_init(e, bound)?;
                 let mut matched = self.agg_match_pattern(pat, &e, bound)?;
                 if let (Some(bindings), Some(g)) = (&matched, guard) {
-                    let g = subst_expr_map(g, &env.values);
+                    let g = self.inline_ref_calls_in_expr(g, env, bound, depth + 1, fuel)?;
+                    let g = subst_expr_map(&g, &env.values);
                     let g = subst_expr_map(&g, bindings);
                     let gv = self.eval_const_expr_hint(&g, bound, 0, None)?;
                     match gv {
