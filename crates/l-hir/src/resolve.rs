@@ -9533,10 +9533,15 @@ impl Resolver<'_> {
 fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
     match (module, member) {
         ("env", "var") => Some("env.var"),
+        ("env", "set_var") => Some("env.set_var"),
         ("fs", "read_to_string") => Some("fs.read_to_string"),
         ("fs", "write_string") => Some("fs.write_string"),
+        ("fs", "remove") => Some("fs.remove"),
+        ("fs", "rename") => Some("fs.rename"),
         ("time", "unix_seconds") => Some("time.unix_seconds"),
         ("process", "exit") => Some("process.exit"),
+        ("io", "print") => Some("io.print"),
+        ("io", "eprint") => Some("io.eprint"),
         _ => None,
     }
 }

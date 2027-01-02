@@ -1156,10 +1156,17 @@ fn env_json_has_the_frozen_fields() {
 /// `lanc doctor`：本机应该 `0 errors`、退出码 0，且每项都有 id。
 #[test]
 fn doctor_is_green_on_a_working_machine() {
+    // 用独立可写 MAN_HOME（否则在受限环境里 D2/D9 会因默认 LOCALAPPDATA 不可写而 FAIL，
+    // 与 doctor 自身无关；本测试只验证 `0 errors` 与各检查项存在）。
+    let home = std::env::temp_dir().join(format!("lanc-doctor-green-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&home);
+    std::fs::create_dir_all(&home).expect("建 doctor 临时 MAN_HOME");
     let out = Command::new(lanc())
         .arg("doctor")
+        .env("MAN_HOME", &home)
         .output()
         .expect("跑 lanc");
+    let _ = std::fs::remove_dir_all(&home);
     let text = String::from_utf8_lossy(&out.stdout);
     assert!(text.contains("[ok]"), "应该有 ok 项：{text}");
     assert!(

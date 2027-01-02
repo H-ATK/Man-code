@@ -1367,6 +1367,61 @@ impl Checker<'_> {
                 }
                 Some(never_ty)
             }
+            "env.set_var" => {
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::env::set_var` 需要 2 个参数：`std::env::set_var(name: &str, value: &str) -> bool`",
+                    ));
+                } else {
+                    self.check_std_str_arg(&mut args[0], str_ref, "std::env::set_var 的名字参数");
+                    self.check_std_str_arg(&mut args[1], str_ref, "std::env::set_var 的值参数");
+                }
+                Some(bool_ty)
+            }
+            "fs.remove" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::remove` 需要 1 个参数：`std::fs::remove(path: &str) -> bool`",
+                    ));
+                } else {
+                    self.check_std_str_arg(&mut args[0], str_ref, "std::fs::remove 的路径参数");
+                }
+                Some(bool_ty)
+            }
+            "fs.rename" => {
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::rename` 需要 2 个参数：`std::fs::rename(from: &str, to: &str) -> bool`",
+                    ));
+                } else {
+                    self.check_std_str_arg(&mut args[0], str_ref, "std::fs::rename 的源路径参数");
+                    self.check_std_str_arg(&mut args[1], str_ref, "std::fs::rename 的目标路径参数");
+                }
+                Some(bool_ty)
+            }
+            "io.print" | "io.eprint" => {
+                let what = if name == "io.print" {
+                    "std::io::print"
+                } else {
+                    "std::io::eprint"
+                };
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        format!("`{what}` 需要 1 个参数：`{what}(text: &str) -> bool`"),
+                    ));
+                } else {
+                    self.check_std_str_arg(&mut args[0], str_ref, &format!("{what} 的文本参数"));
+                }
+                Some(bool_ty)
+            }
             _ => {
                 for arg in args.iter_mut() {
                     let _ = self.infer(arg, None);

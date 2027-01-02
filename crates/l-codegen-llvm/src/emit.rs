@@ -1177,10 +1177,18 @@ pub fn emit_module_opts_debug(
     let std_write = std_runtime_used(mir, "fs.write_string");
     let std_time = std_runtime_used(mir, "time.unix_seconds");
     let std_exit = std_runtime_used(mir, "process.exit");
+    let std_setvar = std_runtime_used(mir, "env.set_var");
+    let std_remove = std_runtime_used(mir, "fs.remove");
+    let std_rename = std_runtime_used(mir, "fs.rename");
+    let std_ioprint = std_runtime_used(mir, "io.print");
+    let std_ioeprint = std_runtime_used(mir, "io.eprint");
+    let std_io = std_ioprint || std_ioeprint;
+    let std_locale_needed =
+        std_env || std_read || std_write || std_setvar || std_remove || std_rename;
     // Windows（UCRT）：narrow 路径按当前 locale 解释——先 `setlocale(LC_ALL=0, ".UTF-8")`
     // 让 `fopen`/`getenv` 接受 UTF-8 字节（Windows 10+ UCRT 支持）；Linux 的 fopen 本就按字节=UTF-8。
     let std_win = triple.contains("windows");
-    if std_env || std_read || std_write || std_time || std_exit {
+    if std_locale_needed || std_time || std_exit || std_io {
         let mut decls = String::new();
         if std_env {
             decls.push_str("declare ptr @getenv(ptr)\ndeclare i64 @strlen(ptr)\n");
@@ -1191,8 +1199,32 @@ pub fn emit_module_opts_debug(
         if std_read {
             decls.push_str("declare i64 @fread(ptr, i64, i64, ptr)\n");
         }
-        if std_write && !mir_declares_fwrite(mir, types) {
+        let w_auto = mir_declares_fwrite(mir, types);
+        if (std_write || std_io) && !w_auto {
             decls.push_str("declare i64 @fwrite(ptr, i64, i64, ptr)\n");
+        }
+        if std_io && !w_auto {
+            decls.push_str("declare i32 @fflush(ptr)\n");
+        }
+        if std_setvar {
+            decls.push_str(if std_win {
+                "declare i32 @_putenv_s(ptr, ptr)\n"
+            } else {
+                "declare i32 @setenv(ptr, ptr, i32)\n"
+            });
+        }
+        if std_remove {
+            decls.push_str("declare i32 @remove(ptr)\n");
+        }
+        if std_rename {
+            decls.push_str("declare i32 @rename(ptr, ptr)\n");
+        }
+        if std_io {
+            if std_win {
+                decls.push_str("declare ptr @__acrt_iob_func(i32)\n");
+            } else {
+                decls.push_str("@stdout = external global ptr\n@stderr = external global ptr\n");
+            }
         }
         if std_time {
             decls.push_str("declare i64 @time(ptr)\n");
@@ -1200,7 +1232,7 @@ pub fn emit_module_opts_debug(
         if std_exit {
             decls.push_str("declare void @exit(i32)\n");
         }
-        let locale_line = if std_win && (std_env || std_read || std_write) {
+        let locale_line = if std_win && std_locale_needed {
             decls.push_str("declare ptr @setlocale(i32, ptr)\n");
             "  %loc = call ptr @setlocale(i32 0, ptr @.std.locale)\n"
         } else {
@@ -1208,7 +1240,7 @@ pub fn emit_module_opts_debug(
         };
         late_helpers.push_str(&decls);
         late_helpers.push('\n');
-        if std_win && (std_env || std_read || std_write) {
+        if std_win && std_locale_needed {
             late_helpers.push_str(
                 "@.std.locale = private unnamed_addr constant [7 x i8] c\".UTF-8\\00\"\n\n",
             );
@@ -1395,6 +1427,118 @@ entry:
 }
 
 "#,
+            );
+        }
+        if std_remove {
+            late_helpers.push_str(
+                r#"define i1 @__man_std_fs_remove(ptr %path, i64 %plen) {
+entry:
+__LOCALE__
+  %p1 = add i64 %plen, 1
+  %pbuf = alloca i8, i64 %p1
+  call void @llvm.memcpy.p0.p0.i64(ptr %pbuf, ptr %path, i64 %plen, i1 false)
+  %pend = getelementptr i8, ptr %pbuf, i64 %plen
+  store i8 0, ptr %pend
+  %r = call i32 @remove(ptr %pbuf)
+  %ok = icmp eq i32 %r, 0
+  ret i1 %ok
+}
+
+"#
+                .replace("__LOCALE__", locale_line)
+                .as_str(),
+            );
+        }
+        if std_rename {
+            late_helpers.push_str(
+                r#"define i1 @__man_std_fs_rename(ptr %old, i64 %olen, ptr %new, i64 %nlen) {
+entry:
+__LOCALE__
+  %o1 = add i64 %olen, 1
+  %obuf = alloca i8, i64 %o1
+  call void @llvm.memcpy.p0.p0.i64(ptr %obuf, ptr %old, i64 %olen, i1 false)
+  %oend = getelementptr i8, ptr %obuf, i64 %olen
+  store i8 0, ptr %oend
+  %n1 = add i64 %nlen, 1
+  %nbuf = alloca i8, i64 %n1
+  call void @llvm.memcpy.p0.p0.i64(ptr %nbuf, ptr %new, i64 %nlen, i1 false)
+  %nend = getelementptr i8, ptr %nbuf, i64 %nlen
+  store i8 0, ptr %nend
+  %r = call i32 @rename(ptr %obuf, ptr %nbuf)
+  %ok = icmp eq i32 %r, 0
+  ret i1 %ok
+}
+
+"#
+                .replace("__LOCALE__", locale_line)
+                .as_str(),
+            );
+        }
+        if std_setvar {
+            let setvar_call = if std_win {
+                "  %r = call i32 @_putenv_s(ptr %nbuf, ptr %vbuf)\n"
+            } else {
+                "  %r = call i32 @setenv(ptr %nbuf, ptr %vbuf, i32 1)\n"
+            };
+            late_helpers.push_str(
+                r#"define i1 @__man_std_env_set_var(ptr %name, i64 %nlen, ptr %val, i64 %vlen) {
+entry:
+__LOCALE__
+  %n1 = add i64 %nlen, 1
+  %nbuf = alloca i8, i64 %n1
+  call void @llvm.memcpy.p0.p0.i64(ptr %nbuf, ptr %name, i64 %nlen, i1 false)
+  %nend = getelementptr i8, ptr %nbuf, i64 %nlen
+  store i8 0, ptr %nend
+  %v1 = add i64 %vlen, 1
+  %vbuf = alloca i8, i64 %v1
+  call void @llvm.memcpy.p0.p0.i64(ptr %vbuf, ptr %val, i64 %vlen, i1 false)
+  %vend = getelementptr i8, ptr %vbuf, i64 %vlen
+  store i8 0, ptr %vend
+__SETVAR_CALL__
+  %ok = icmp eq i32 %r, 0
+  ret i1 %ok
+}
+
+"#
+                .replace("__LOCALE__", locale_line)
+                .replace("__SETVAR_CALL__", setvar_call)
+                .as_str(),
+            );
+        }
+        if std_io {
+            let out_fp = if std_win {
+                "  %fpo = call ptr @__acrt_iob_func(i32 1)\n"
+            } else {
+                "  %fpo = load ptr, ptr @stdout\n"
+            };
+            let err_fp = if std_win {
+                "  %fpe = call ptr @__acrt_iob_func(i32 2)\n"
+            } else {
+                "  %fpe = load ptr, ptr @stderr\n"
+            };
+            late_helpers.push_str(
+                r#"define i1 @__man_std_io_write(ptr %data, i64 %len, i32 %which) {
+entry:
+  %isout = icmp eq i32 %which, 1
+  br i1 %isout, label %outbb, label %errbb
+outbb:
+__OUT_FP__
+  br label %wr
+errbb:
+__ERR_FP__
+  br label %wr
+wr:
+  %fp = phi ptr [ %fpo, %outbb ], [ %fpe, %errbb ]
+  %w = call i64 @fwrite(ptr %data, i64 1, i64 %len, ptr %fp)
+  %fl = call i32 @fflush(ptr %fp)
+  %ok = icmp eq i64 %w, %len
+  ret i1 %ok
+}
+
+"#
+                .replace("__OUT_FP__", out_fp)
+                .replace("__ERR_FP__", err_fp)
+                .as_str(),
             );
         }
     }
@@ -13558,6 +13702,89 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             ctx.out.push_str(&format!("  {c} = trunc i64 {v} to i32\n"));
                             ctx.out.push_str(&format!("  call void @exit(i32 {c})\n"));
                             return (String::new(), "void".to_string());
+                        }
+                        "fs.remove" => {
+                            let (s1, _t1) = emit_operand(ctx, &args[0]);
+                            let p1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {p1} = extractvalue {{ i8*, i64 }} {s1}, 0\n"
+                            ));
+                            let l1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {l1} = extractvalue {{ i8*, i64 }} {s1}, 1\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i1 @__man_std_fs_remove(ptr {p1}, i64 {l1})\n"
+                            ));
+                            return (t, "i1".to_string());
+                        }
+                        "fs.rename" => {
+                            let (s1, _t1) = emit_operand(ctx, &args[0]);
+                            let p1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {p1} = extractvalue {{ i8*, i64 }} {s1}, 0\n"
+                            ));
+                            let l1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {l1} = extractvalue {{ i8*, i64 }} {s1}, 1\n"
+                            ));
+                            let (s2, _t2) = emit_operand(ctx, &args[1]);
+                            let p2 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {p2} = extractvalue {{ i8*, i64 }} {s2}, 0\n"
+                            ));
+                            let l2 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {l2} = extractvalue {{ i8*, i64 }} {s2}, 1\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i1 @__man_std_fs_rename(ptr {p1}, i64 {l1}, ptr {p2}, i64 {l2})\n"
+                            ));
+                            return (t, "i1".to_string());
+                        }
+                        "env.set_var" => {
+                            let (s1, _t1) = emit_operand(ctx, &args[0]);
+                            let p1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {p1} = extractvalue {{ i8*, i64 }} {s1}, 0\n"
+                            ));
+                            let l1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {l1} = extractvalue {{ i8*, i64 }} {s1}, 1\n"
+                            ));
+                            let (s2, _t2) = emit_operand(ctx, &args[1]);
+                            let p2 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {p2} = extractvalue {{ i8*, i64 }} {s2}, 0\n"
+                            ));
+                            let l2 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {l2} = extractvalue {{ i8*, i64 }} {s2}, 1\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i1 @__man_std_env_set_var(ptr {p1}, i64 {l1}, ptr {p2}, i64 {l2})\n"
+                            ));
+                            return (t, "i1".to_string());
+                        }
+                        "io.print" | "io.eprint" => {
+                            let (s1, _t1) = emit_operand(ctx, &args[0]);
+                            let p1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {p1} = extractvalue {{ i8*, i64 }} {s1}, 0\n"
+                            ));
+                            let l1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {l1} = extractvalue {{ i8*, i64 }} {s1}, 1\n"
+                            ));
+                            let which = if name == "io.print" { "1" } else { "2" };
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i1 @__man_std_io_write(ptr {p1}, i64 {l1}, i32 {which})\n"
+                            ));
+                            return (t, "i1".to_string());
                         }
                         _ => {}
                     }

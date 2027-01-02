@@ -158,7 +158,8 @@ pub(crate) fn env_json() -> i32 {
         json_escape(&cache.display().to_string())
     );
     // 2027-01-01 GL-08 G8-5a：PlatformSpec 能力投影（默认 target = host；源码不可覆盖）。
-    // `stdAvailable` 只表示目标能力（has_os），不代表 std crate 已存在（当前 std 仍未实现）。
+    // `stdAvailable` 只表示目标能力（has_os）；2027-01-02 起另有内建 std（core/alloc 面 +
+    // host 运行时首切片）；`std` 字段仍是 MAN_HOME 下的安装目录路径（可为空/不存在）。
     let platform = l_types::PlatformSpec::from_triple(crate::host_triple(), false);
     println!("  \"platform\": {{");
     println!("    \"hasOs\": {},", platform.has_os);
@@ -341,17 +342,22 @@ pub(crate) fn doctor(args: &[String]) -> i32 {
         )
     });
 
-    // D3：std —— v1 还没有（L8 才交付），如实 skip
+    // D3：std —— 2027-01-02 起内建 std（core/alloc 面 + host 运行时首切片）可用；
+    // MAN_HOME 下另有 std 安装目录时一并列出（可选；不 skip）。
     let std_dir = man_std();
     checks.push(if std_dir.is_dir() {
-        ok("D3", format!("std {}", std_dir.display()))
-    } else {
-        skip(
+        ok(
             "D3",
             format!(
-                "std 未安装（{}）—— v1 还没有 std（L8 交付），这不是错误",
+                "std 内建 core/alloc 面 + host 运行时首切片（按目标能力）；安装目录 {}",
                 std_dir.display()
             ),
+        )
+    } else {
+        ok(
+            "D3",
+            "std 内建 core/alloc 面 + host 运行时首切片（按目标能力）；无 MAN_HOME std 安装目录（可选）"
+                .to_string(),
         )
     });
 

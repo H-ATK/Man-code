@@ -236,6 +236,24 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             vec!["--check"],
             "E-TYPE-MISMATCH",
         ),
+        (
+            "freestanding_io_print",
+            "let _ok: bool = std::io::print(\"x\")",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-STDIO",
+        ),
+        (
+            "setvar_wrong_arity",
+            "let _ok: bool = std::env::set_var(\"a\")",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "rename_wrong_type",
+            "let _ok: bool = std::fs::rename(1i64, \"b\")",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
     ];
     for (tag, body, args, code) in cases {
         let p = dir.join(format!("{tag}.man"));
@@ -251,4 +269,91 @@ fn host_std_runtime_platform_gates_and_type_errors() {
         assert_eq!(c, Some(1), "[{tag}] 应编译失败：{out}{err}");
         assert!(err.contains(code), "[{tag}] 应报 {code}：{out}{err}");
     }
+}
+
+/// 正例：`std::env::set_var` + `std::fs::rename`/`std::fs::remove`（use 导入裸名）；
+/// set_var 后 getenv 可见；rename 后旧路径读失败、新路径内容正确；remove 后读失败；
+/// 对不存在路径 rename/remove → false。
+#[test]
+fn host_std_set_var_and_fs_remove_rename() {
+    let home = prepare("home_setvar");
+    let dir = prepare("setvar");
+    let a = dir.join("a.txt");
+    let b = dir.join("b.txt");
+    let c = dir.join("c.txt");
+    let man = |p: &Path| p.display().to_string().replace('\\', "/");
+    let src = format!(
+        r#"{HDR}use std::env::set_var
+use std::fs::rename
+use std::fs::remove
+fn main() i64 {{
+    if !set_var("MAN_STD_SETVAR_TEST", "v-123") {{ return 1i64 }}
+    let o: Option<String> = std::env::var("MAN_STD_SETVAR_TEST")
+    let ok: bool = match o {{
+        Option::Some(s) => string_eq_str(s, "v-123"),
+        Option::None => false,
+    }}
+    if !ok {{ return 2i64 }}
+    if !std::fs::write_string("{a}", "payload") {{ return 3i64 }}
+    if !rename("{a}", "{b}") {{ return 4i64 }}
+    let ob: Option<String> = std::fs::read_to_string("{b}")
+    let ok2: bool = match ob {{
+        Option::Some(s) => string_eq_str(s, "payload"),
+        Option::None => false,
+    }}
+    if !ok2 {{ return 5i64 }}
+    if rename("{a}", "{c}") {{ return 6i64 }}
+    if !remove("{b}") {{ return 7i64 }}
+    let m: Option<String> = std::fs::read_to_string("{b}")
+    let gone: bool = match m {{
+        Option::Some(_s) => false,
+        Option::None => true,
+    }}
+    if !gone {{ return 8i64 }}
+    if remove("{b}") {{ return 9i64 }}
+    return 0i64
+}}
+"#,
+        a = man(&a),
+        b = man(&b),
+        c = man(&c),
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(
+        c,
+        Some(0),
+        "set_var/rename/remove 程序应 exit 0：{out}{err}"
+    );
+    assert!(!a.exists(), "rename 后旧路径不应存在");
+    assert!(!b.exists(), "remove 后目标路径不应存在");
+}
+
+/// 正例：`std::io::print`/`std::io::eprint`（use 导入与全限定路径）写真实 stdout/stderr，
+/// 返回是否写满；空串也成功。
+#[test]
+fn host_std_io_print_and_eprint() {
+    let home = prepare("home_io");
+    let dir = prepare("io");
+    let src = format!(
+        r#"{HDR}use std::io::print
+use std::io::eprint
+fn main() i64 {{
+    if !print("std-io-out") {{ return 1i64 }}
+    if !eprint("std-io-err") {{ return 2i64 }}
+    if !std::io::print("") {{ return 3i64 }}
+    if !std::io::eprint("std-io-err-2") {{ return 4i64 }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "io print/eprint 程序应 exit 0：{out}{err}");
+    assert!(out.contains("std-io-out"), "stdout 应含 std-io-out：{out}");
+    assert!(err.contains("std-io-err"), "stderr 应含 std-io-err：{err}");
 }
