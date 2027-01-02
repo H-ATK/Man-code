@@ -180,6 +180,43 @@ impl<T> KnownShow for KnownShowWrap<T> {
         return 1i64
     }
 }
+trait Conv<U> {
+    fn conv(&self, x: U) U
+}
+struct ConvWrap<T> {
+    v: T,
+}
+impl<T> Conv<T> for ConvWrap<T> {
+    fn conv(&self, x: T) T {
+        let _ = self
+        return x
+    }
+}
+trait Mapper {
+    fn map<U>(&self, x: U) U
+}
+struct MapWrap<T> {
+    v: T,
+}
+impl<T> Mapper for MapWrap<T> {
+    fn map<V>(&self, x: V) V {
+        let _ = self
+        return x
+    }
+}
+trait SelfTaker<U> {
+    fn take(&self, other: U) i64
+}
+struct SelfTakerWrap<T> {
+    v: T,
+}
+impl<T> SelfTaker<SelfTakerWrap<T>> for SelfTakerWrap<T> {
+    fn take(&self, other: Self) i64 {
+        let _ = self
+        let _ = other
+        return 0i64
+    }
+}
 fn known_shapes_ok<T>(p: KnownPt, q: KnownTup, c: KnownColor, x: T) T {
     let KnownPt { x: a, y: b } = p
     let _ = a
@@ -735,6 +772,128 @@ impl<T> Show for Wrap<T> {
     }
 }"#,
             "E-METHOD-NOT-FOUND",
+        ),
+        (
+            "trait_impl_wrong_receiver.man",
+            r#"trait Show {
+    fn show(&self) i64
+}
+struct Wrap<T> {
+    v: T,
+}
+impl<T> Show for Wrap<T> {
+    fn show(&mut self) i64 {
+        let _ = self
+        return 1i64
+    }
+}"#,
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "trait_impl_param_count.man",
+            r#"trait Show {
+    fn show(&self, x: i64) i64
+}
+struct Wrap<T> {
+    v: T,
+}
+impl<T> Show for Wrap<T> {
+    fn show(&self) i64 {
+        let _ = self
+        return 1i64
+    }
+}"#,
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "trait_impl_param_type.man",
+            r#"trait Show {
+    fn show(&self, x: i64) i64
+}
+struct Wrap<T> {
+    v: T,
+}
+impl<T> Show for Wrap<T> {
+    fn show(&self, x: bool) i64 {
+        let _ = self
+        let _ = x
+        return 1i64
+    }
+}"#,
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "trait_impl_wrong_ret.man",
+            r#"trait Show {
+    fn show(&self) i64
+}
+struct Wrap<T> {
+    v: T,
+}
+impl<T> Show for Wrap<T> {
+    fn show(&self) bool {
+        let _ = self
+        return true
+    }
+}"#,
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "trait_impl_method_generic_arity.man",
+            r#"trait Show {
+    fn show<U>(&self, x: U) U
+}
+struct Wrap<T> {
+    v: T,
+}
+impl<T> Show for Wrap<T> {
+    fn show<U, V>(&self, x: U) U {
+        let _ = self
+        return x
+    }
+}"#,
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "dup_trait_method.man",
+            r#"trait Show {
+    fn show(&self) i64
+    fn show(&self) bool
+}
+struct S {
+    v: i64,
+}
+impl Show for S {
+    fn show(&self) i64 {
+        return 1i64
+    }
+}"#,
+            "E-RESOLVE-DUPLICATE",
+        ),
+        (
+            "dup_trait_method_generic.man",
+            r#"trait Show<T> {
+    fn show(&self) T
+    fn show(&self) T
+}"#,
+            "E-RESOLVE-DUPLICATE",
+        ),
+        (
+            "trait_impl_generic_param_type.man",
+            r#"trait Conv<U> {
+    fn conv(&self, x: U) U
+}
+struct Wrap<T> {
+    v: T,
+}
+impl<T> Conv<T> for Wrap<T> {
+    fn conv(&self, x: bool) T {
+        let _ = self
+        let _ = x
+        return self.v
+    }
+}"#,
+            "E-TYPE-MISMATCH",
         ),
     ];
     for (name, decl, code) in cases {

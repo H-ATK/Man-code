@@ -11770,6 +11770,43 @@ impl<'a> Mono<'a> {
         }
     }
 
+    /// 2027-01-02 GL-04b：trait 方法的接收者标签（轻量签名检查诊断用）。
+    fn trait_recv_label(r: Option<ast::Receiver>) -> &'static str {
+        match r {
+            None => "无接收者",
+            Some(ast::Receiver::Value) => "`self`",
+            Some(ast::Receiver::Ref) => "`&self`",
+            Some(ast::Receiver::RefMut) => "`&mut self`",
+        }
+    }
+
+    /// 2027-01-02 GL-04b：把 `None`/`()` 返回统一成 `()` 类型，普通返回值原样。
+    fn unit_ret_type(r: &Option<Type>) -> Type {
+        match r {
+            None => Type::Tuple(Vec::new()),
+            Some(Type::Tuple(v)) if v.is_empty() => Type::Tuple(Vec::new()),
+            Some(t) => t.clone(),
+        }
+    }
+
+    /// 2027-01-02 GL-04b：轻量签名比较的安全门槛——含 const 表达式/数组长度/`dyn Trait` 实参的
+    /// 类型不做结构性比较（const 表达式替换或 `dyn` trait 实参替换不在本轻量路径内，保守跳过）。
+    fn type_compare_safe(t: &Type) -> bool {
+        match t {
+            Type::Array { .. } | Type::Const(_) | Type::Dyn { .. } => false,
+            Type::Ref { inner, .. }
+            | Type::Ptr { inner, .. }
+            | Type::Cap(inner)
+            | Type::Slice { elem: inner } => Self::type_compare_safe(inner),
+            Type::Fn { params, ret } | Type::DynFn { params, ret } => {
+                params.iter().all(Self::type_compare_safe) && Self::type_compare_safe(ret)
+            }
+            Type::Generic { args, .. } => args.iter().all(Self::type_compare_safe),
+            Type::Tuple(items) => items.iter().all(Self::type_compare_safe),
+            _ => true,
+        }
+    }
+
     /// 2027-01-01 GL-04b：未实例化泛型模板的轻量检查（不生成实例；补做与具体实参无关的结构检查）。
     /// 已实例化模板由生成实例走既有 resolve/check，避免重复诊断。检查项：未实例化泛型 fn 与
     /// inherent impl 方法的重复参数名/循环外 break·continue；未实例化泛型 struct/enum 的重复
@@ -11855,6 +11892,19 @@ impl<'a> Mono<'a> {
             })
             .collect();
         let mut diags: Vec<(Span, &'static str, String, &'static str)> = Vec::new();
+        // 2027-01-02 GL-04b：trait 方法名重复检查（含非泛型 trait；与是否实例化无关）。
+        for t in self.all_traits.values() {
+            for (i, m) in t.methods.iter().enumerate() {
+                if t.methods[..i].iter().any(|q| q.name == m.name) {
+                    diags.push((
+                        m.span,
+                        codes::DUPLICATE_ITEM,
+                        format!("trait `{}` 的方法 `{}` 重复定义", t.name, m.name),
+                        "trait 方法名必须唯一；删除或改名重复方法",
+                    ));
+                }
+            }
+        }
         for item in items {
             match item {
                 Item::Fn(f) => {
@@ -12080,6 +12130,102 @@ impl<'a> Mono<'a> {
                                                 tm.name
                                             ),
                                             "impl 里必须实现 trait 的全部方法（v1 没有默认实现）",
+                                        ));
+                                    }
+                                }
+                                // 2027-01-02 GL-04b：已实现的 trait 方法做签名轻量检查（接收者、
+                                // 方法级泛型参数个数、参数/返回类型按 trait 类型实参代入后比较）。
+                                for m in &imp.methods {
+                                    let Some(tm) = decl.methods.iter().find(|tm| tm.name == m.name)
+                                    else {
+                                        continue;
+                                    };
+                                    if m.receiver != tm.receiver {
+                                        diags.push((
+                                            m.span,
+                                            codes::TYPE_MISMATCH,
+                                            format!(
+                                                "方法 `{}` 的接收者与 trait 不一致（trait 写的是 {}）",
+                                                m.name,
+                                                Self::trait_recv_label(tm.receiver)
+                                            ),
+                                            "impl 方法的接收者必须与 trait 声明一致",
+                                        ));
+                                    }
+                                    if m.type_params.len() != tm.type_params.len() {
+                                        diags.push((
+                                            m.span,
+                                            codes::TYPE_MISMATCH,
+                                            format!(
+                                                "方法 `{}` 的泛型参数个数与 trait 不一致（trait 写的是 {} 个，impl 给了 {} 个）",
+                                                m.name,
+                                                tm.type_params.len(),
+                                                m.type_params.len()
+                                            ),
+                                            "impl 方法必须与 trait 声明逐参数、逐返回类型完全一致",
+                                        ));
+                                    }
+                                    let mut tmap: HashMap<String, Type> = HashMap::new();
+                                    // `Self` 在 trait 期望侧与 impl 实际侧都代表 impl 的 self 类型。
+                                    tmap.insert("Self".to_string(), imp.self_ty.clone());
+                                    let mut self_map: HashMap<String, Type> = HashMap::new();
+                                    self_map.insert("Self".to_string(), imp.self_ty.clone());
+                                    let map_ok = imp.trait_args.len() == decl.type_params.len();
+                                    if map_ok {
+                                        for (p, a) in
+                                            decl.type_params.iter().zip(imp.trait_args.iter())
+                                        {
+                                            if !p.is_const {
+                                                tmap.insert(p.name.clone(), a.clone());
+                                            }
+                                        }
+                                    }
+                                    let method_ok = m.type_params.len() == tm.type_params.len();
+                                    if method_ok {
+                                        for (tp, mp) in
+                                            tm.type_params.iter().zip(m.type_params.iter())
+                                        {
+                                            if !tp.is_const && !mp.is_const {
+                                                tmap.insert(
+                                                    tp.name.clone(),
+                                                    Type::Named(mp.name.clone()),
+                                                );
+                                            }
+                                        }
+                                    }
+                                    let mut sig_bad = m.params.len() != tm.params.len();
+                                    if !sig_bad && map_ok && method_ok {
+                                        for (mp, tp) in m.params.iter().zip(tm.params.iter()) {
+                                            if Self::type_compare_safe(&tp.ty)
+                                                && Self::type_compare_safe(&mp.ty)
+                                                && subst_type(&tp.ty, &tmap)
+                                                    != subst_type(&mp.ty, &self_map)
+                                            {
+                                                sig_bad = true;
+                                                break;
+                                            }
+                                        }
+                                        if !sig_bad {
+                                            let want_ret = Self::unit_ret_type(&tm.ret);
+                                            let got_ret = Self::unit_ret_type(&m.ret);
+                                            if Self::type_compare_safe(&want_ret)
+                                                && Self::type_compare_safe(&got_ret)
+                                                && subst_type(&want_ret, &tmap)
+                                                    != subst_type(&got_ret, &self_map)
+                                            {
+                                                sig_bad = true;
+                                            }
+                                        }
+                                    }
+                                    if sig_bad {
+                                        diags.push((
+                                            m.span,
+                                            codes::TYPE_MISMATCH,
+                                            format!(
+                                                "方法 `{}` 的签名与 trait 不一致（参数个数/类型或返回类型不同）",
+                                                m.name
+                                            ),
+                                            "impl 方法必须和 trait 声明逐参数、逐返回类型完全一致",
                                         ));
                                     }
                                 }
