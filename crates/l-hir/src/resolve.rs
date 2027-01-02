@@ -7413,6 +7413,19 @@ impl Resolver<'_> {
                 if path.len() == 2 && path[0] == "String" && path[1] == "from_utf8" {
                     return Callee::String(crate::hir::StringBuiltin::FromUtf8);
                 }
+                // 2027-01-02 GL-11c/GL-08：`String` 构造器路径别名（与 `string_*` 内建一一对应）。
+                if path.len() == 2 && path[0] == "String" && path[1] == "new" {
+                    return Callee::String(crate::hir::StringBuiltin::New);
+                }
+                if path.len() == 2 && path[0] == "String" && path[1] == "from" {
+                    return Callee::String(crate::hir::StringBuiltin::From);
+                }
+                if path.len() == 2 && path[0] == "String" && path[1] == "with_capacity" {
+                    return Callee::String(crate::hir::StringBuiltin::WithCapacity);
+                }
+                if path.len() == 2 && path[0] == "String" && path[1] == "try_with_capacity" {
+                    return Callee::String(crate::hir::StringBuiltin::TryWithCapacity);
+                }
                 // D65 S5：`结构体::关联函数(...)` 先认成 AssocName（checker 查 assoc_fns 表）。
                 // 枚举类型仍按变体构造解析（`Shape::Circle(3)`）。
                 if path.len() == 2 {
