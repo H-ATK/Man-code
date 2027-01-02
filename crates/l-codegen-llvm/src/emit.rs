@@ -1193,6 +1193,7 @@ pub fn emit_module_opts_debug(
     let std_unixmillis = std_runtime_used(mir, "time.unix_millis");
     let std_currentdir = std_runtime_used(mir, "env.current_dir");
     let std_setcurdir = std_runtime_used(mir, "env.set_current_dir");
+    let std_args = std_runtime_used(mir, "process.args");
     let std_locale_needed = std_env
         || std_read
         || std_write
@@ -1209,7 +1210,14 @@ pub fn emit_module_opts_debug(
     // Windows（UCRT）：narrow 路径按当前 locale 解释——先 `setlocale(LC_ALL=0, ".UTF-8")`
     // 让 `fopen`/`getenv` 接受 UTF-8 字节（Windows 10+ UCRT 支持）；Linux 的 fopen 本就按字节=UTF-8。
     let std_win = triple.contains("windows");
-    if std_locale_needed || std_time || std_exit || std_io || std_sleep || std_unixmillis {
+    if std_locale_needed
+        || std_time
+        || std_exit
+        || std_io
+        || std_sleep
+        || std_unixmillis
+        || std_args
+    {
         let mut decls = String::new();
         if std_env {
             decls.push_str("declare ptr @getenv(ptr)\n");
@@ -1217,10 +1225,10 @@ pub fn emit_module_opts_debug(
         if std_env || std_currentdir {
             decls.push_str("declare i64 @strlen(ptr)\n");
         }
-        if std_read || std_write || std_append || std_exists {
+        if std_read || std_write || std_append || std_exists || (std_args && !std_win) {
             decls.push_str("declare ptr @fopen(ptr, ptr)\ndeclare i32 @fclose(ptr)\n");
         }
-        if std_read {
+        if std_read || (std_args && !std_win) {
             decls.push_str("declare i64 @fread(ptr, i64, i64, ptr)\n");
         }
         let w_auto = mir_declares_fwrite(mir, types);
@@ -1287,6 +1295,19 @@ pub fn emit_module_opts_debug(
                 "declare i32 @timespec_get(ptr, i32)\n"
             });
         }
+        if std_args && std_win {
+            // Windows 命令行本身是 UTF-16：用壳层的 GetCommandLineW + CommandLineToArgvW
+            // 拿完整 Unicode argv（窄 __p___argv 是 ANSI 代码页，中文路径会被当成非法
+            // UTF-8 丢掉），再用 kernel32 的 WideCharToMultiByte 转成 UTF-8。
+            // 只在本模块用到 process.args 时声明（shell32 的链接选项见模块尾的
+            // `!llvm.linker.options`，等价于 `#pragma comment(lib, "shell32.lib")`）。
+            decls.push_str(
+                "declare ptr @GetCommandLineW()\n\
+                 declare ptr @CommandLineToArgvW(ptr, ptr)\n\
+                 declare ptr @LocalFree(ptr)\n\
+                 declare i32 @WideCharToMultiByte(i32, i32, ptr, i32, ptr, i32, ptr, ptr)\n",
+            );
+        }
         if std_io {
             if std_win {
                 decls.push_str("declare ptr @__acrt_iob_func(i32)\n");
@@ -1317,11 +1338,16 @@ pub fn emit_module_opts_debug(
             late_helpers
                 .push_str("@.std.empty = private unnamed_addr constant [1 x i8] c\"\\00\"\n\n");
         }
-        if std_read || std_write || std_append || std_exists {
+        if std_read || std_write || std_append || std_exists || (std_args && !std_win) {
             late_helpers.push_str(
                 "@.std.mode.rb = private unnamed_addr constant [3 x i8] c\"rb\\00\"\n\
                  @.std.mode.wb = private unnamed_addr constant [3 x i8] c\"wb\\00\"\n\
                  @.std.mode.ab = private unnamed_addr constant [3 x i8] c\"ab\\00\"\n\n",
+            );
+        }
+        if std_args && !std_win {
+            late_helpers.push_str(
+                "@.std.proc.cmdline = private unnamed_addr constant [19 x i8] c\"/proc/self/cmdline\\00\"\n\n",
             );
         }
         if std_env || std_read || std_currentdir {
@@ -1935,6 +1961,271 @@ __ERR_FP__
                 .as_str(),
             );
         }
+        if std_args {
+            let args_text = if std_win {
+                r#"define { ptr, i64, i64 } @__man_std_process_args() {
+entry:
+  %cmd = call ptr @GetCommandLineW()
+  %argcp = alloca i32
+  store i32 0, ptr %argcp
+  %argv = call ptr @CommandLineToArgvW(ptr %cmd, ptr %argcp)
+  %anull = icmp eq ptr %argv, null
+  br i1 %anull, label %empty, label %getn
+empty:
+  ret { ptr, i64, i64 } { ptr null, i64 0, i64 0 }
+getn:
+  %n32 = load i32, ptr %argcp
+  %n64 = sext i32 %n32 to i64
+  %nonpos = icmp sle i64 %n64, 0
+  br i1 %nonpos, label %free_empty, label %alloc
+alloc:
+  %nbytes = mul i64 %n64, 24
+  %bt = add i64 %n64, 7
+  %bitsbytes = lshr i64 %bt, 3
+  %total = add i64 %nbytes, %bitsbytes
+  %arr = call ptr @malloc(i64 %total)
+  %arrnull = icmp eq ptr %arr, null
+  br i1 %arrnull, label %free_empty, label %init
+init:
+  %cntv = alloca i64
+  store i64 0, ptr %cntv
+  br label %zloop
+zloop:
+  %zi = phi i64 [ 0, %init ], [ %zi1, %zbody ]
+  %zdone = icmp uge i64 %zi, %bitsbytes
+  br i1 %zdone, label %loop, label %zbody
+zbody:
+  %zbase = getelementptr i8, ptr %arr, i64 %nbytes
+  %zp = getelementptr i8, ptr %zbase, i64 %zi
+  store i8 0, ptr %zp
+  %zi1 = add i64 %zi, 1
+  br label %zloop
+loop:
+  %i = phi i64 [ 0, %zloop ], [ %i2, %next ]
+  %done = icmp uge i64 %i, %n64
+  br i1 %done, label %fin, label %body
+body:
+  %argp = getelementptr ptr, ptr %argv, i64 %i
+  %warg = load ptr, ptr %argp
+  %need = call i32 @WideCharToMultiByte(i32 65001, i32 0, ptr %warg, i32 -1, ptr null, i32 0, ptr null, ptr null)
+  %bad = icmp sle i32 %need, 0
+  br i1 %bad, label %next, label %alloc2
+alloc2:
+  %need64 = sext i32 %need to i64
+  %tmp = call ptr @malloc(i64 %need64)
+  %tmpnull = icmp eq ptr %tmp, null
+  br i1 %tmpnull, label %next, label %conv
+conv:
+  %wrote = call i32 @WideCharToMultiByte(i32 65001, i32 0, ptr %warg, i32 -1, ptr %tmp, i32 %need, ptr null, ptr null)
+  %wbad = icmp sle i32 %wrote, 0
+  br i1 %wbad, label %free_tmp, label %make
+make:
+  %len = sub i64 %need64, 1
+  %s = call { i1, ptr, i64, i64 } @__man_string_try_from(ptr %tmp, i64 %len)
+  %ok = extractvalue { i1, ptr, i64, i64 } %s, 0
+  br i1 %ok, label %store, label %free_tmp
+store:
+  %cnt = load i64, ptr %cntv
+  %off = mul i64 %cnt, 24
+  %slot = getelementptr i8, ptr %arr, i64 %off
+  %s1 = extractvalue { i1, ptr, i64, i64 } %s, 1
+  %s2 = extractvalue { i1, ptr, i64, i64 } %s, 2
+  %s3 = extractvalue { i1, ptr, i64, i64 } %s, 3
+  store ptr %s1, ptr %slot
+  %sp2 = getelementptr i8, ptr %slot, i64 8
+  store i64 %s2, ptr %sp2
+  %sp3 = getelementptr i8, ptr %slot, i64 16
+  store i64 %s3, ptr %sp3
+  %bbase = getelementptr i8, ptr %arr, i64 %nbytes
+  %boff = lshr i64 %cnt, 3
+  %bp = getelementptr i8, ptr %bbase, i64 %boff
+  %cur = load i8, ptr %bp
+  %bit = and i64 %cnt, 7
+  %bit8 = trunc i64 %bit to i8
+  %mask = shl i8 1, %bit8
+  %nbit = or i8 %cur, %mask
+  store i8 %nbit, ptr %bp
+  %cnt1 = add i64 %cnt, 1
+  store i64 %cnt1, ptr %cntv
+  br label %free_tmp
+free_tmp:
+  call void @free(ptr %tmp)
+  br label %next
+next:
+  %i2 = add i64 %i, 1
+  br label %loop
+fin:
+  %ff = call ptr @LocalFree(ptr %argv)
+  %cntf = load i64, ptr %cntv
+  %v0 = insertvalue { ptr, i64, i64 } undef, ptr %arr, 0
+  %v1 = insertvalue { ptr, i64, i64 } %v0, i64 %cntf, 1
+  %v2 = insertvalue { ptr, i64, i64 } %v1, i64 %n64, 2
+  ret { ptr, i64, i64 } %v2
+free_empty:
+  %fe = call ptr @LocalFree(ptr %argv)
+  br label %empty
+}
+
+"#
+            } else {
+                r#"define { ptr, i64, i64 } @__man_std_process_args() {
+entry:
+  %f = call ptr @fopen(ptr @.std.proc.cmdline, ptr @.std.mode.rb)
+  %fnul = icmp eq ptr %f, null
+  br i1 %fnul, label %empty, label %open
+empty:
+  ret { ptr, i64, i64 } { ptr null, i64 0, i64 0 }
+open:
+  %bufv = alloca ptr
+  %capv = alloca i64
+  %lenv = alloca i64
+  %cntv = alloca i64
+  %posv = alloca i64
+  store i64 0, ptr %cntv
+  store i64 0, ptr %posv
+  %first = call ptr @malloc(i64 4096)
+  %bnul = icmp eq ptr %first, null
+  br i1 %bnul, label %fail_f, label %init
+init:
+  store ptr %first, ptr %bufv
+  store i64 4096, ptr %capv
+  store i64 0, ptr %lenv
+  br label %loop
+loop:
+  %buf = load ptr, ptr %bufv
+  %cap = load i64, ptr %capv
+  %len = load i64, ptr %lenv
+  %avail = sub i64 %cap, %len
+  %full = icmp eq i64 %avail, 0
+  br i1 %full, label %grow, label %read
+grow:
+  %cap2 = mul i64 %cap, 2
+  %nb = call ptr @malloc(i64 %cap2)
+  %gnul = icmp eq ptr %nb, null
+  br i1 %gnul, label %fail_buf, label %grow_ok
+grow_ok:
+  call void @llvm.memcpy.p0.p0.i64(ptr %nb, ptr %buf, i64 %len, i1 false)
+  call void @free(ptr %buf)
+  store ptr %nb, ptr %bufv
+  store i64 %cap2, ptr %capv
+  br label %loop
+read:
+  %bp = getelementptr i8, ptr %buf, i64 %len
+  %got = call i64 @fread(ptr %bp, i64 1, i64 %avail, ptr %f)
+  %len2 = add i64 %len, %got
+  store i64 %len2, ptr %lenv
+  %more = icmp eq i64 %got, %avail
+  br i1 %more, label %loop, label %done
+done:
+  %bufd = load ptr, ptr %bufv
+  %lend = load i64, ptr %lenv
+  %cl = call i32 @fclose(ptr %f)
+  %zero = icmp eq i64 %lend, 0
+  br i1 %zero, label %free_empty, label %alloc_arr
+alloc_arr:
+  %nbytes = mul i64 %lend, 24
+  %bt = add i64 %lend, 7
+  %bitsbytes = lshr i64 %bt, 3
+  %total = add i64 %nbytes, %bitsbytes
+  %arr = call ptr @malloc(i64 %total)
+  %anul = icmp eq ptr %arr, null
+  br i1 %anul, label %free_empty, label %initbits
+initbits:
+  %bzw = alloca i64
+  store i64 0, ptr %bzw
+  br label %zloop
+zloop:
+  %zi = load i64, ptr %bzw
+  %zdone = icmp uge i64 %zi, %bitsbytes
+  br i1 %zdone, label %sloop, label %zbody
+zbody:
+  %zbase = getelementptr i8, ptr %arr, i64 %nbytes
+  %zp = getelementptr i8, ptr %zbase, i64 %zi
+  store i8 0, ptr %zp
+  %zi1 = add i64 %zi, 1
+  store i64 %zi1, ptr %bzw
+  br label %zloop
+sloop:
+  %pos = load i64, ptr %posv
+  %sdone = icmp uge i64 %pos, %lend
+  br i1 %sdone, label %fin, label %seg
+seg:
+  br label %scan
+scan:
+  %e = phi i64 [ %pos, %seg ], [ %e2, %scancont ]
+  %eend = icmp uge i64 %e, %lend
+  br i1 %eend, label %eval, label %chk
+chk:
+  %ep = getelementptr i8, ptr %bufd, i64 %e
+  %b = load i8, ptr %ep
+  %isnul = icmp eq i8 %b, 0
+  br i1 %isnul, label %eval, label %scancont
+scancont:
+  %e2 = add i64 %e, 1
+  br label %scan
+eval:
+  %seglen = sub i64 %e, %pos
+  %nonzero = icmp sgt i64 %seglen, 0
+  br i1 %nonzero, label %trycopy, label %advance
+trycopy:
+  %sp = getelementptr i8, ptr %bufd, i64 %pos
+  %valid = call i1 @__man_utf8_valid(ptr %sp, i64 %seglen)
+  br i1 %valid, label %copyseg, label %advance
+copyseg:
+  %s = call { i1, ptr, i64, i64 } @__man_string_try_from(ptr %sp, i64 %seglen)
+  %ok = extractvalue { i1, ptr, i64, i64 } %s, 0
+  br i1 %ok, label %put, label %advance
+put:
+  %cnt = load i64, ptr %cntv
+  %off = mul i64 %cnt, 24
+  %slot = getelementptr i8, ptr %arr, i64 %off
+  %s1 = extractvalue { i1, ptr, i64, i64 } %s, 1
+  %s2 = extractvalue { i1, ptr, i64, i64 } %s, 2
+  %s3 = extractvalue { i1, ptr, i64, i64 } %s, 3
+  store ptr %s1, ptr %slot
+  %sp2 = getelementptr i8, ptr %slot, i64 8
+  store i64 %s2, ptr %sp2
+  %sp3 = getelementptr i8, ptr %slot, i64 16
+  store i64 %s3, ptr %sp3
+  %vbase = getelementptr i8, ptr %arr, i64 %nbytes
+  %vbyte = lshr i64 %cnt, 3
+  %vptr = getelementptr i8, ptr %vbase, i64 %vbyte
+  %vcur = load i8, ptr %vptr
+  %vbit = and i64 %cnt, 7
+  %vbit8 = trunc i64 %vbit to i8
+  %vmask = shl i8 1, %vbit8
+  %vnbit = or i8 %vcur, %vmask
+  store i8 %vnbit, ptr %vptr
+  %cnt1 = add i64 %cnt, 1
+  store i64 %cnt1, ptr %cntv
+  br label %advance
+advance:
+  %nextpos = add i64 %e, 1
+  store i64 %nextpos, ptr %posv
+  br label %sloop
+fin:
+  call void @free(ptr %bufd)
+  %cntf = load i64, ptr %cntv
+  %v0 = insertvalue { ptr, i64, i64 } undef, ptr %arr, 0
+  %v1 = insertvalue { ptr, i64, i64 } %v0, i64 %cntf, 1
+  %v2 = insertvalue { ptr, i64, i64 } %v1, i64 %lend, 2
+  ret { ptr, i64, i64 } %v2
+fail_buf:
+  %b1 = load ptr, ptr %bufv
+  call void @free(ptr %b1)
+  br label %fail_f
+free_empty:
+  call void @free(ptr %bufd)
+  br label %empty
+fail_f:
+  %cf = call i32 @fclose(ptr %f)
+  br label %empty
+}
+
+"#
+            };
+            late_helpers.push_str(args_text);
+        }
     }
     // 失败语义：所有检查失败都跳到同一个 panic 入口。
     // 用户提供了 `#[panic_handler]` 就是它的**定义**；
@@ -2520,6 +2811,17 @@ __ERR_FP__
         }
     }
 
+    // GL-08（2027-01-02）：Windows host 的 `std::process::args`（以及别名 `std::env::args`）
+    // 走 GetCommandLineW + CommandLineToArgvW（shell32）；只在本模块真用到时把 shell32
+    // 写进 IR 的 linker options（等价 `#pragma comment(lib, "shell32.lib")`），其余程序
+    // 的链接命令与产物不变。`!llvm.linker.options` 编号取远离调试/循环提示用的号段。
+    if std_args && std_win {
+        out.push_str(
+            "\n!llvm.linker.options = !{!4294967290}\n\
+             !4294967290 = !{!\"/DEFAULTLIB:shell32.lib\"}\n",
+        );
+    }
+
     out
 }
 
@@ -2590,7 +2892,8 @@ fn uses_str_try_to_owned(mir: &Mir) -> bool {
     // GL-08（2027-01-02）：host std 运行时 env::var / fs::read_to_string 也复用 `@__man_string_try_from`。
     let std_str_try = std_runtime_used(mir, "env.var")
         || std_runtime_used(mir, "fs.read_to_string")
-        || std_runtime_used(mir, "env.current_dir");
+        || std_runtime_used(mir, "env.current_dir")
+        || std_runtime_used(mir, "process.args");
     mir.fns.iter().any(|f| {
         f.blocks.iter().any(|b| {
             b.stmts.iter().any(|st| {
@@ -3488,6 +3791,7 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
                             if name.as_str() == "env.var"
                                 || name.as_str() == "fs.read_to_string"
                                 || name.as_str() == "env.current_dir"
+                                || name.as_str() == "process.args"
                             {
                                 need_utf8_valid = true;
                             }
@@ -14303,6 +14607,13 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             let t = ctx.tmp();
                             ctx.out.push_str(&format!(
                                 "  {t} = call {llret} @__man_std_time_unix_millis()\n"
+                            ));
+                            return (t, llret);
+                        }
+                        "process.args" => {
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {t} = call {llret} @__man_std_process_args()\n"
                             ));
                             return (t, llret);
                         }

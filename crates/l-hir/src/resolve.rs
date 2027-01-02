@@ -9549,6 +9549,8 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("time", "unix_millis") => Some("time.unix_millis"),
         ("time", "sleep_ms") => Some("time.sleep_ms"),
         ("process", "exit") => Some("process.exit"),
+        ("process", "args") => Some("process.args"),
+        ("env", "args") => Some("process.args"),
         ("io", "print") => Some("io.print"),
         ("io", "eprint") => Some("io.eprint"),
         ("io", "flush") => Some("io.flush"),

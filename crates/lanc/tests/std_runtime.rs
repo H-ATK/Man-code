@@ -320,6 +320,18 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             vec!["--check"],
             "E-CALL-ARITY",
         ),
+        (
+            "freestanding_process_args",
+            "let _a: Vec<String> = std::process::args()",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-STD-UNAVAILABLE",
+        ),
+        (
+            "process_args_wrong_arity",
+            "let _a: Vec<String> = std::process::args(1i64)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
     ];
     for (tag, body, args, code) in cases {
         let p = dir.join(format!("{tag}.man"));
@@ -554,5 +566,74 @@ fn main() i64 {{
     assert!(
         sub.join("inside.txt").is_file(),
         "chdir 后相对写法应落在子目录"
+    );
+}
+
+/// 正例：`std::process::args()` 与 `std::env::args()`（别名）——编译成 host exe 后带参数运行，
+/// argv[0] 为程序路径，其后参数与传入一致（Vec<String> owned for-each 逐项比较）。
+#[test]
+fn host_std_process_args() {
+    let home = prepare("home_args");
+    let dir = prepare("args");
+    let src = format!(
+        r#"{HDR}fn main() i64 {{
+    let a: Vec<String> = std::process::args()
+    let b: Vec<String> = std::env::args()
+    if vec_len(a) != 4usize {{ return 1i64 }}
+    if vec_len(b) != 4usize {{ return 2i64 }}
+    let mut i: i64 = 0i64
+    let mut seen_a: bool = false
+    let mut seen_b: bool = false
+    let mut seen_u: bool = false
+    for s in a {{
+        if i == 0i64 {{
+            if string_len(s) == 0usize {{ return 4i64 }}
+        }}
+        if i == 1i64 {{
+            if string_eq_str(s, "alpha") {{ seen_a = true }}
+        }}
+        if i == 2i64 {{
+            if string_eq_str(s, "beta") {{ seen_b = true }}
+        }}
+        if i == 3i64 {{
+            if string_eq_str(s, "中文参数") {{ seen_u = true }}
+        }}
+        i = i + 1i64
+    }}
+    if !seen_a || !seen_b || !seen_u {{ return 3i64 }}
+    if i != 4i64 {{ return 5i64 }}
+    let mut j: i64 = 0i64
+    let mut seen_bu: bool = false
+    for t in b {{
+        if j == 3i64 {{
+            if string_eq_str(t, "中文参数") {{ seen_bu = true }}
+        }}
+        j = j + 1i64
+    }}
+    if !seen_bu {{ return 6i64 }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let exe = dir.join(if cfg!(windows) { "prog.exe" } else { "prog" });
+    let (c, out, err) = run_env(
+        &home,
+        &["-o", exe.to_str().expect("utf8"), p.to_str().expect("utf8")],
+        &[],
+    );
+    assert_eq!(c, Some(0), "process.args 程序应编译成功：{out}{err}");
+    let run = Command::new(&exe)
+        .args(["alpha", "beta", "中文参数"])
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("跑编译产物");
+    let so = String::from_utf8_lossy(&run.stdout).to_string();
+    let se = String::from_utf8_lossy(&run.stderr).to_string();
+    assert_eq!(
+        run.status.code(),
+        Some(0),
+        "带 alpha/beta/中文参数 运行应 exit 0（argv[0] 为程序路径、Unicode 参数原样到达）：{so}{se}"
     );
 }

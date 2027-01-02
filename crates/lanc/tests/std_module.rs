@@ -162,7 +162,7 @@ fn std_module_platform_gates_and_unsupported_runtime() {
         ),
         (
             "host_env_unsupported",
-            "std::env::args()\n",
+            "std::env::vars()\n",
             vec!["--check"],
             "E-UNSUPPORTED",
             "std 模块 `env` 的 host 运行时尚未接入",

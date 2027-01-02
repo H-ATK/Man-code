@@ -1546,6 +1546,16 @@ impl Checker<'_> {
                 }
                 Some(bool_ty)
             }
+            "process.args" => {
+                if !args.is_empty() {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::process::args` 不需要参数：`std::process::args() -> Vec<String>`",
+                    ));
+                }
+                Some(self.types.vec_ty(string_ty))
+            }
             _ => {
                 for arg in args.iter_mut() {
                     let _ = self.infer(arg, None);
