@@ -1442,7 +1442,12 @@ impl<'a> Parser<'a> {
                 let mattrs = self.parse_attrs();
                 self.skip_newlines();
                 if self.starts_fn() {
-                    methods.push(self.parse_fn(mattrs, false));
+                    // 2027-01-02 GL-11a：`impl` 内 `const fn` 方法（`const` 后紧跟 `fn`）。
+                    let is_const = self.at(&TokenKind::Const);
+                    if is_const {
+                        self.bump();
+                    }
+                    methods.push(self.parse_fn(mattrs, is_const));
                 } else {
                     let span = self.span();
                     let got = self.peek().describe();

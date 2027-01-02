@@ -354,6 +354,21 @@ fn impl_block_parses_trait_and_inherent_forms() {
 }
 
 #[test]
+fn impl_const_fn_parses_is_const() {
+    // 2027-01-02 GL-11a：`impl` 内 `const fn` 方法（接收者方法）。
+    let p = parse_ok(
+        "struct P {\n    a: i64,\n}\nimpl P {\n    const fn get(&self) i64 {\n        return self.a\n    }\n    fn plain(&self) i64 {\n        return 0\n    }\n}\n",
+    );
+    let items = program_items(&p);
+    let Item::Impl(imp) = &items[1] else {
+        panic!("expected impl, got {:?}", items[1]);
+    };
+    assert!(imp.methods[0].is_const, "`const fn` 方法应标记 is_const");
+    assert_eq!(imp.methods[0].receiver, Some(Receiver::Ref));
+    assert!(!imp.methods[1].is_const, "普通方法不应标记 is_const");
+}
+
+#[test]
 fn top_level_receiver_is_parsed_but_hir_rejects_it() {
     // parser 只负责认出来；顶层 `fn f(&self)` 的误用由 HIR 报错。
     let p = parse_ok("fn f(&self) i64 {\n    return 0\n}\n");

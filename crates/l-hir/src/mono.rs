@@ -1122,6 +1122,8 @@ struct Mono<'a> {
     generics: HashMap<String, &'a FnDecl>,
     /// 2027-01-02 GL-11a：非泛型 `const fn`（const 泛型实参里的简单调用求值用）。
     const_fns: HashMap<String, &'a FnDecl>,
+    /// 2027-01-02 GL-11a：非泛型 inherent impl 的 `const fn` 方法（`const` 方法调用求值用）。
+    const_methods: HashMap<(String, String), &'a FnDecl>,
     generic_structs: HashMap<String, &'a StructDecl>,
     generic_enums: HashMap<String, &'a ast::EnumDecl>,
     diags: Vec<Diagnostic>,
@@ -1170,6 +1172,7 @@ impl<'a> Mono<'a> {
     ) -> Self {
         let mut generics = HashMap::new();
         let mut const_fns = HashMap::new();
+        let mut const_methods: HashMap<(String, String), &'a FnDecl> = HashMap::new();
         let mut generic_structs = HashMap::new();
         let mut generic_enums = HashMap::new();
         let mut generic_impls = Vec::new();
@@ -1209,12 +1212,31 @@ impl<'a> Mono<'a> {
                 Item::Impl(imp) if !imp.type_params.is_empty() => {
                     generic_impls.push(imp);
                 }
+                Item::Impl(imp) if imp.trait_name.is_none() => {
+                    let self_name = match &imp.self_ty {
+                        ast::Type::Named(n) => Some(n.clone()),
+                        ast::Type::Generic { name, .. } => Some(name.clone()),
+                        _ => None,
+                    };
+                    if let Some(self_name) = self_name {
+                        for m in &imp.methods {
+                            if m.is_const
+                                && !m.is_decl
+                                && m.receiver.is_some()
+                                && m.type_params.is_empty()
+                            {
+                                const_methods.insert((self_name.clone(), m.name.clone()), m);
+                            }
+                        }
+                    }
+                }
                 _ => {}
             }
         }
         Mono {
             generics,
             const_fns,
+            const_methods,
             generic_structs,
             generic_enums,
             generic_impls,
@@ -4313,6 +4335,204 @@ impl<'a> Mono<'a> {
         }
     }
 
+    /// 2027-01-02 GL-11a：const 方法接收者的类型名（从聚合求值表达式结构推断：结构体构造
+    /// `P(..)`，剥括号/`&`/`&mut`/`*`；局部经当前环境值代入）。找不到返回 None。
+    fn const_receiver_type_name(&self, recv: &Expr, env: &AggEnv) -> Option<String> {
+        let mut cur = subst_expr_map(recv, &env.values);
+        for _ in 0..64 {
+            match cur {
+                Expr::Paren(inner) => cur = *inner,
+                Expr::Unary {
+                    op: ast::UnOp::Ref | ast::UnOp::RefMut | ast::UnOp::Deref,
+                    expr,
+                    ..
+                } => cur = *expr,
+                Expr::Call { callee, .. } => {
+                    if let Expr::Path(name, _) = callee.as_ref() {
+                        if self.all_structs.contains_key(name) {
+                            return Some(name.clone());
+                        }
+                    }
+                    return None;
+                }
+                _ => return None,
+            }
+        }
+        None
+    }
+
+    /// 2027-01-02 GL-11a：const 方法调用内联（`impl P { const fn get(&self) ... }`/`set(&mut self)`）。
+    /// 接收者与引用实参经临时局部+别名在调用方聚合环境中执行方法体并回写；
+    /// 仅非泛型 inherent impl 的 const 方法（按接收者构造名 `(类型, 方法名)` 查表）。
+    fn inline_const_method_call(
+        &self,
+        e: &Expr,
+        env: &mut AggEnv,
+        bound: &HashMap<String, ConstArgValue>,
+        depth: u8,
+        fuel: &mut u32,
+    ) -> Result<Option<Expr>, String> {
+        let mut call = e;
+        while let Expr::Paren(inner) = call {
+            call = inner;
+        }
+        let Expr::MethodCall {
+            recv,
+            method,
+            args,
+            span,
+        } = call
+        else {
+            return Ok(None);
+        };
+        let Some(struct_name) = self.const_receiver_type_name(recv, env) else {
+            return Ok(None);
+        };
+        let Some(f) = self
+            .const_methods
+            .get(&(struct_name.clone(), method.clone()))
+            .copied()
+        else {
+            return Ok(None);
+        };
+        let Some(receiver) = f.receiver else {
+            return Ok(None);
+        };
+        if args.len() != f.params.len() {
+            return Ok(None);
+        }
+        // 引用实参（`&mut place`/`&place` 或引用局部）→ 调用方地方。
+        let mut arg_places: Vec<Option<Expr>> = Vec::with_capacity(args.len());
+        for a in args {
+            let mut ar = a;
+            while let Expr::Paren(inner) = ar {
+                ar = inner;
+            }
+            let place = match ar {
+                Expr::Unary {
+                    op: ast::UnOp::Ref | ast::UnOp::RefMut,
+                    expr,
+                    ..
+                } => Some((**expr).clone()),
+                Expr::Path(n, _) => env.refs.get(n).cloned(),
+                _ => None,
+            };
+            arg_places.push(place);
+        }
+        let mut arg_values: Vec<Expr> = Vec::with_capacity(args.len());
+        for a in args {
+            arg_values.push(subst_expr_map(a, &env.values));
+        }
+        let call_span = *span;
+        // 接收者绑定（Value：值拷贝；Ref/RefMut：地方→临时局部别名）。
+        let mut fresh_places: Vec<(String, Expr, Expr, bool)> = Vec::new();
+        let self_binding: Expr;
+        let mut self_ref: Option<String> = None;
+        match receiver {
+            ast::Receiver::Value => {
+                self_binding = subst_expr_map(recv, &env.values);
+            }
+            ast::Receiver::Ref | ast::Receiver::RefMut => {
+                let mut r = recv.as_ref();
+                while let Expr::Paren(inner) = r {
+                    r = inner;
+                }
+                let place = match r {
+                    Expr::Path(n, _) => env.refs.get(n).cloned().unwrap_or_else(|| r.clone()),
+                    _ => r.clone(),
+                };
+                let init = self.agg_get_place(&place, env, bound)?;
+                let mut fresh = format!("__const_self_{depth}");
+                while env.values.contains_key(&fresh) || env.refs.contains_key(&fresh) {
+                    fresh.push('_');
+                }
+                let (op, wb) = if matches!(receiver, ast::Receiver::RefMut) {
+                    (ast::UnOp::RefMut, true)
+                } else {
+                    (ast::UnOp::Ref, false)
+                };
+                self_binding = Expr::Unary {
+                    op,
+                    expr: Box::new(Expr::Path(fresh.clone(), call_span)),
+                    span: call_span,
+                };
+                fresh_places.push((fresh.clone(), place, init, wb));
+                self_ref = Some(fresh);
+            }
+        }
+        // 方法参数绑定：引用参数用临时局部别名，非引用按当前值代入。
+        let mut param_bindings: Vec<(String, Expr, Option<String>)> = Vec::new();
+        for (i, p) in f.params.iter().enumerate() {
+            if let Some(place) = arg_places[i].clone() {
+                let init = self.agg_get_place(&place, env, bound)?;
+                let mut fresh = format!("__const_marg_{depth}_{i}");
+                while env.values.contains_key(&fresh) || env.refs.contains_key(&fresh) {
+                    fresh.push('_');
+                }
+                let op = match &p.ty {
+                    ast::Type::Ref { mutable: false, .. } => ast::UnOp::Ref,
+                    _ => ast::UnOp::RefMut,
+                };
+                let value = Expr::Unary {
+                    op,
+                    expr: Box::new(Expr::Path(fresh.clone(), call_span)),
+                    span: call_span,
+                };
+                fresh_places.push((fresh.clone(), place, init, true));
+                param_bindings.push((p.name.clone(), value, Some(fresh)));
+            } else {
+                param_bindings.push((p.name.clone(), arg_values[i].clone(), None));
+            }
+        }
+        if *fuel == 0 {
+            return Err(format!(
+                "const fn 方法引用调用预算耗尽：`{struct_name}::{method}`"
+            ));
+        }
+        *fuel -= 1;
+        env.push_scope();
+        for (fresh, _, init, _) in &fresh_places {
+            env.declare(fresh.clone(), init.clone());
+        }
+        env.declare("self".to_string(), self_binding);
+        if let Some(fresh) = &self_ref {
+            env.declare_ref("self".to_string(), Expr::Path(fresh.clone(), call_span));
+        }
+        for (name, value, rfresh) in param_bindings {
+            env.declare(name.clone(), value);
+            if let Some(fresh) = rfresh {
+                env.declare_ref(name, Expr::Path(fresh, call_span));
+            }
+        }
+        let flow = self.aggregate_block(method, &f.body, env, bound, depth, fuel);
+        let mut updates: Vec<(Expr, Expr, bool)> = Vec::with_capacity(fresh_places.len());
+        for (fresh, place, _, wb) in &fresh_places {
+            let v = env
+                .values
+                .get(fresh)
+                .cloned()
+                .ok_or_else(|| format!("内部错误：常量方法临时局部 `{fresh}` 丢失"))?;
+            updates.push((place.clone(), v, *wb));
+        }
+        env.pop_scope();
+        let flow = flow?;
+        for (place, v, wb) in updates {
+            if wb {
+                self.agg_set_place(&place, v, env, bound)?;
+            }
+        }
+        match flow {
+            AggFlow::Normal => Ok(Some(Expr::Tuple {
+                elems: Vec::new(),
+                span: call_span,
+            })),
+            AggFlow::Value(v) => Ok(Some(v)),
+            AggFlow::Break | AggFlow::Continue => {
+                Err("const fn 的 `break`/`continue` 只能出现在循环里".to_string())
+            }
+        }
+    }
+
     /// 2027-01-02 GL-11a：递归重写表达式中的 const fn 引用实参调用（`inc(&mut a, 2) + a`、
     /// `assert_eq(inc(&mut a, 2), 3)` 等），按左到右顺序内联执行并写回，返回替换后的表达式。
     fn inline_ref_calls_in_expr(
@@ -4324,6 +4544,9 @@ impl<'a> Mono<'a> {
         fuel: &mut u32,
     ) -> Result<Expr, String> {
         if let Some(v) = self.inline_const_fn_ref_call(e, env, bound, depth, fuel)? {
+            return Ok(v);
+        }
+        if let Some(v) = self.inline_const_method_call(e, env, bound, depth, fuel)? {
             return Ok(v);
         }
         match e {
@@ -4771,6 +4994,13 @@ impl<'a> Mono<'a> {
                 // 内联执行并写回调用方地方；普通表达式语句仍走 assert 检查。
                 if self
                     .inline_const_fn_ref_call(e, env, bound, depth + 1, fuel)?
+                    .is_some()
+                {
+                    return Ok(AggFlow::Normal);
+                }
+                // 2027-01-02 GL-11a：const 方法调用语句（`s.set(3)`）内联执行并写回。
+                if self
+                    .inline_const_method_call(e, env, bound, depth + 1, fuel)?
                     .is_some()
                 {
                     return Ok(AggFlow::Normal);

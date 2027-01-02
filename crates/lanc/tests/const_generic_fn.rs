@@ -1285,3 +1285,85 @@ fn main() i64 {
         "const 求值引用参数写回（&mut 实参语句/let/return、字段/下标、参数名遮蔽、嵌套调用）应 exit 0：{out}{err}"
     );
 }
+
+#[test]
+fn const_generic_fn_const_method_run() {
+    let body = r#"
+struct P {
+    a: usize,
+    b: usize
+}
+impl P {
+    const fn get(&self) usize {
+        return self.a + self.b
+    }
+    const fn set(&mut self, v: usize) {
+        self.a = v
+    }
+    const fn bump(&mut self, v: usize) usize {
+        self.a += v
+        return self.a
+    }
+    const fn addtwo(&mut self, other: &mut usize, v: usize) {
+        self.a += v
+        *other += self.a
+    }
+}
+const fn use_get(x: usize) usize {
+    let s = P(x, x + 1usize)
+    return s.get()
+}
+const fn use_set(x: usize) usize {
+    let mut s = P(x, x)
+    s.set(7usize)
+    return s.a + s.get()
+}
+const fn use_bump(x: usize) usize {
+    let mut s = P(x, 0usize)
+    let r = s.bump(2usize)
+    return r + s.a
+}
+const fn use_refrecv(x: usize) usize {
+    let mut s = P(x, x)
+    let p = &mut s
+    p.set(5usize)
+    return s.a
+}
+const fn use_refarg(x: usize) usize {
+    let mut s = P(x, x)
+    let mut t = x
+    s.addtwo(&mut t, 2usize)
+    return s.a + t
+}
+const fn use_expr(x: usize) usize {
+    let s = P(x, x)
+    return s.get() + s.get()
+}
+const fn use_cond(x: usize) usize {
+    let mut s = P(x, x)
+    if s.bump(1usize) == 2usize {
+        return 1usize
+    }
+    return 0usize
+}
+fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
+fn main() i64 {
+    let r = P(1usize, 2usize)
+    if r.get() != 3usize { return 99i64 }
+    if buf::<use_get(1usize)>([0u8; 3]) != 3i64 { return 1i64 }
+    if buf::<use_set(1usize)>([0u8; 15]) != 15i64 { return 2i64 }
+    if buf::<use_bump(1usize)>([0u8; 6]) != 6i64 { return 3i64 }
+    if buf::<use_refrecv(1usize)>([0u8; 5]) != 5i64 { return 4i64 }
+    if buf::<use_refarg(1usize)>([0u8; 7]) != 7i64 { return 5i64 }
+    if buf::<use_expr(1usize)>([0u8; 4]) != 4i64 { return 6i64 }
+    if buf::<use_cond(1usize)>([0u8; 1]) != 1i64 { return 7i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("const-method", body, "--run");
+    assert_eq!(
+        c,
+        Some(0),
+        "const 求值 const 方法调用（&self/&mut self、引用实参、表达式/条件、运行期方法调用）应 exit 0：{out}{err}"
+    );
+}
