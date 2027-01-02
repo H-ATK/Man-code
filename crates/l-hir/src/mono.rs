@@ -4151,6 +4151,132 @@ impl<'a> Mono<'a> {
 
     /// 2027-01-02 GL-11a：聚合返回 const fn 的符号块执行（`let`/赋值/`if`/循环/`break`/
     /// `continue`/`return`/尾表达式）。
+    /// 2027-01-02 GL-11a：const fn 引用实参调用内联（`setref(&mut a)`/`inc(&mut s.f)`/
+    /// `let r = inc(&mut a)`/`return inc(r)`）。引用实参的地方值先复制到临时局部，引用参数
+    /// 经别名指向临时局部；函数体在调用方聚合环境中执行，结束后把临时局部最新值回写调用方
+    /// 地方（局部/字段链/下标/解引用别名）。返回 `Ok(None)` 表示不是带引用实参的 const fn 调用。
+    fn inline_const_fn_ref_call(
+        &self,
+        e: &Expr,
+        env: &mut AggEnv,
+        bound: &HashMap<String, ConstArgValue>,
+        depth: u8,
+        fuel: &mut u32,
+    ) -> Result<Option<Expr>, String> {
+        let mut call = e;
+        while let Expr::Paren(inner) = call {
+            call = inner;
+        }
+        let Expr::Call { callee, args, span } = call else {
+            return Ok(None);
+        };
+        let Expr::Path(fname, _) = callee.as_ref() else {
+            return Ok(None);
+        };
+        let Some(f) = self.const_fns.get(fname).copied() else {
+            return Ok(None);
+        };
+        if args.len() != f.params.len() {
+            return Ok(None);
+        }
+        // 引用实参（`&mut place`/`&place` 或调用方引用局部）→ 调用方地方表达式。
+        let mut arg_places: Vec<Option<Expr>> = Vec::with_capacity(args.len());
+        for a in args {
+            let mut ar = a;
+            while let Expr::Paren(inner) = ar {
+                ar = inner;
+            }
+            let place = match ar {
+                Expr::Unary {
+                    op: ast::UnOp::Ref | ast::UnOp::RefMut,
+                    expr,
+                    ..
+                } => Some((**expr).clone()),
+                Expr::Path(n, _) => env.refs.get(n).cloned(),
+                _ => None,
+            };
+            arg_places.push(place);
+        }
+        if arg_places.iter().all(|p| p.is_none()) {
+            return Ok(None);
+        }
+        // 非引用实参按调用方当前值代入（在参数声明前，避免参数名遮蔽影响后续实参）。
+        let mut arg_values: Vec<Expr> = Vec::with_capacity(args.len());
+        for a in args {
+            arg_values.push(subst_expr_map(a, &env.values));
+        }
+        let mut ref_indices: Vec<usize> = Vec::new();
+        let mut ref_places: Vec<Expr> = Vec::new();
+        let mut ref_init: Vec<Expr> = Vec::new();
+        let mut ref_fresh: Vec<String> = Vec::new();
+        for (i, place) in arg_places.iter().enumerate() {
+            if let Some(place) = place {
+                ref_indices.push(i);
+                ref_places.push(place.clone());
+                ref_init.push(self.agg_get_place(place, env, bound)?);
+                let mut fresh = format!("__const_ref_arg_{depth}_{i}");
+                while env.values.contains_key(&fresh) || env.refs.contains_key(&fresh) {
+                    fresh.push('_');
+                }
+                ref_fresh.push(fresh);
+            }
+        }
+        if *fuel == 0 {
+            return Err(format!("const fn 引用实参调用预算耗尽：`{fname}`"));
+        }
+        *fuel -= 1;
+        let call_span = *span;
+        env.push_scope();
+        for (i, fresh) in ref_fresh.iter().enumerate() {
+            env.declare(fresh.clone(), ref_init[i].clone());
+        }
+        for (i, p) in f.params.iter().enumerate() {
+            if let Some(idx) = ref_indices.iter().position(|&k| k == i) {
+                let fresh = &ref_fresh[idx];
+                // 参数值写成 `&fresh`/`&mut fresh`：`*p`/`p.f` 经代入解析到最新临时值。
+                let op = match &p.ty {
+                    ast::Type::Ref { mutable: false, .. } => ast::UnOp::Ref,
+                    _ => ast::UnOp::RefMut,
+                };
+                let value = Expr::Unary {
+                    op,
+                    expr: Box::new(Expr::Path(fresh.clone(), call_span)),
+                    span: call_span,
+                };
+                env.declare(p.name.clone(), value);
+                env.declare_ref(p.name.clone(), Expr::Path(fresh.clone(), call_span));
+            } else {
+                env.declare(p.name.clone(), arg_values[i].clone());
+            }
+        }
+        let flow = self.aggregate_block(fname, &f.body, env, bound, depth, fuel);
+        // 函数体结束后先取临时局部的最新值（返回值表达式在 Return 处已代入，不再含临时名）。
+        let mut ref_updated: Vec<Expr> = Vec::with_capacity(ref_fresh.len());
+        for fresh in &ref_fresh {
+            ref_updated.push(
+                env.values
+                    .get(fresh)
+                    .cloned()
+                    .ok_or_else(|| format!("内部错误：常量引用临时局部 `{fresh}` 丢失"))?,
+            );
+        }
+        env.pop_scope();
+        let flow = flow?;
+        for (place, new_expr) in ref_places.into_iter().zip(ref_updated.into_iter()) {
+            self.agg_set_place(&place, new_expr, env, bound)?;
+        }
+        match flow {
+            AggFlow::Normal => Ok(Some(Expr::Tuple {
+                elems: Vec::new(),
+                span: call_span,
+            })),
+            AggFlow::Value(v) => Ok(Some(v)),
+            AggFlow::Break | AggFlow::Continue => {
+                Err("const fn 的 `break`/`continue` 只能出现在循环里".to_string())
+            }
+        }
+    }
+
     fn aggregate_block(
         &self,
         name: &str,
@@ -4181,7 +4307,16 @@ impl<'a> Mono<'a> {
         }
         if matches!(flow, AggFlow::Normal) {
             if let Some(tail) = &block.tail {
-                flow = AggFlow::Value(subst_expr_map(tail, &env.values));
+                // 2027-01-02 GL-11a：块尾的引用实参 const fn 调用（`{ setu(&mut a) }`/
+                // 无返回类型函数尾 `{ inner(p) }`）同样内联执行并写回。
+                match self.inline_const_fn_ref_call(tail, env, bound, depth + 1, fuel) {
+                    Ok(Some(v)) => flow = AggFlow::Value(v),
+                    Ok(None) => flow = AggFlow::Value(subst_expr_map(tail, &env.values)),
+                    Err(e) => {
+                        env.pop_scope();
+                        return Err(e);
+                    }
+                }
             }
         }
         env.pop_scope();
@@ -4225,17 +4360,24 @@ impl<'a> Mono<'a> {
                             }
                             _ => {}
                         }
-                        let e = match init_ref {
-                            Expr::Unary {
-                                op: ast::UnOp::Ref | ast::UnOp::RefMut,
-                                ..
-                            } if alias.is_some() => init_ref.clone(),
-                            Expr::Path(n, _) if alias.is_some() => env
-                                .values
-                                .get(n)
-                                .cloned()
-                                .unwrap_or_else(|| subst_expr_map(init, &env.values)),
-                            _ => subst_expr_map(init, &env.values),
+                        // 2027-01-02 GL-11a：`let r = inc(&mut a)` 引用实参调用内联（写回后取返回值）。
+                        let inlined =
+                            self.inline_const_fn_ref_call(init_ref, env, bound, depth + 1, fuel)?;
+                        let e = if let Some(v) = inlined {
+                            v
+                        } else {
+                            match init_ref {
+                                Expr::Unary {
+                                    op: ast::UnOp::Ref | ast::UnOp::RefMut,
+                                    ..
+                                } if alias.is_some() => init_ref.clone(),
+                                Expr::Path(n, _) if alias.is_some() => env
+                                    .values
+                                    .get(n)
+                                    .cloned()
+                                    .unwrap_or_else(|| subst_expr_map(init, &env.values)),
+                                _ => subst_expr_map(init, &env.values),
+                            }
                         };
                         env.declare(local.clone(), e);
                         if let Some(place) = alias {
@@ -4250,6 +4392,12 @@ impl<'a> Mono<'a> {
                 Ok(AggFlow::Normal)
             }
             Stmt::Return { value: Some(e), .. } => {
+                // 2027-01-02 GL-11a：`return inc(&mut a)` 引用实参调用内联（写回后取返回值）。
+                if let Some(v) =
+                    self.inline_const_fn_ref_call(e, env, bound, depth + 1, fuel)?
+                {
+                    return Ok(AggFlow::Value(v));
+                }
                 Ok(AggFlow::Value(subst_expr_map(e, &env.values)))
             }
             Stmt::If {
@@ -4432,6 +4580,14 @@ impl<'a> Mono<'a> {
                 self.aggregate_block(name, body, env, bound, depth + 1, fuel)
             }
             Stmt::Expr(e) | Stmt::Semi(e) => {
+                // 2027-01-02 GL-11a：const fn 引用参数语句调用（`setref(&mut a)`/`inc(&mut s.f)`）
+                // 内联执行并写回调用方地方；普通表达式语句仍走 assert 检查。
+                if self
+                    .inline_const_fn_ref_call(e, env, bound, depth + 1, fuel)?
+                    .is_some()
+                {
+                    return Ok(AggFlow::Normal);
+                }
                 let e = subst_expr_map(e, &env.values);
                 self.eval_const_fn_assert(&e, bound, depth)?;
                 Ok(AggFlow::Normal)

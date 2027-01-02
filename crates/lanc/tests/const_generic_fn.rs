@@ -1052,3 +1052,113 @@ fn main() i64 {
         "const 求值简单解引用赋值（*p=/q.a=/q[i]=/*p+=）应 exit 0：{out}{err}"
     );
 }
+
+#[test]
+fn const_generic_fn_ref_param_run() {
+    let body = r#"
+struct P {
+    a: usize,
+    b: usize
+}
+const fn setunit(p: &mut usize) {
+    *p = 9usize
+}
+const fn incunit(p: &mut usize, v: usize) {
+    *p += v
+}
+const fn setfield(a: &mut P, v: usize) {
+    a.a = v
+}
+const fn setidx(a: &mut [usize; 2], v: usize) {
+    a[1] = v
+}
+const fn inc(p: &mut usize, v: usize) usize {
+    *p += v
+    return *p
+}
+const fn use_stmt(x: usize) usize {
+    let mut a = x
+    setunit(&mut a)
+    return a
+}
+const fn use_let(x: usize) usize {
+    let mut a = x
+    let r = inc(&mut a, 3usize)
+    return r + a
+}
+const fn use_alias(x: usize) usize {
+    let mut a = x
+    let p = &mut a
+    setunit(p)
+    return a
+}
+const fn use_deref_alias(x: usize) usize {
+    let mut a = x
+    let p = &mut a
+    let q = &mut *p
+    setunit(q)
+    return a
+}
+const fn use_field(x: usize) usize {
+    let mut s = P(x, x)
+    setfield(&mut s, x + 2usize)
+    return s.a + s.b
+}
+const fn use_idx(x: usize) usize {
+    let mut arr: [usize; 2] = [x, x]
+    setidx(&mut arr, x + 4usize)
+    return arr[1]
+}
+const fn use_return(x: usize) usize {
+    let mut a = x
+    return inc(&mut a, 2usize)
+}
+const fn use_param_name(a: usize) usize {
+    let mut b = a
+    let p = &mut b
+    incunit(p, 2usize)
+    let mut a2 = b
+    setunit(&mut a2)
+    return a2
+}
+const fn seta(a: &mut usize) {
+    *a = 7usize
+}
+const fn collision(x: usize) usize {
+    let mut a = x
+    seta(&mut a)
+    return a
+}
+const fn inner(p: &mut usize) {
+    *p += 2usize
+}
+const fn outer(p: &mut usize) {
+    inner(p)
+}
+const fn nested(x: usize) usize {
+    let mut a = x
+    outer(&mut a)
+    return a
+}
+fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
+fn main() i64 {
+    if buf::<use_stmt(1usize)>([0u8; 9]) != 9i64 { return 1i64 }
+    if buf::<use_let(1usize)>([0u8; 8]) != 8i64 { return 2i64 }
+    if buf::<use_alias(1usize)>([0u8; 9]) != 9i64 { return 3i64 }
+    if buf::<use_deref_alias(1usize)>([0u8; 9]) != 9i64 { return 4i64 }
+    if buf::<use_field(2usize)>([0u8; 6]) != 6i64 { return 5i64 }
+    if buf::<use_idx(1usize)>([0u8; 5]) != 5i64 { return 6i64 }
+    if buf::<use_return(1usize)>([0u8; 3]) != 3i64 { return 7i64 }
+    if buf::<use_param_name(1usize)>([0u8; 9]) != 9i64 { return 8i64 }
+    if buf::<collision(1usize)>([0u8; 7]) != 7i64 { return 9i64 }
+    if buf::<nested(1usize)>([0u8; 3]) != 3i64 { return 10i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("ref-param", body, "--run");
+    assert_eq!(
+        c,
+        Some(0),
+        "const 求值引用参数写回（&mut 实参语句/let/return、字段/下标、参数名遮蔽、嵌套调用）应 exit 0：{out}{err}"
+    );
+}
