@@ -104,6 +104,24 @@ impl Show<u8> for Leaf {
     fn show(&self) u8 {
         return 44u8
     }
+}
+trait Mix<T, const K: usize = 2> {
+    fn mixv(&self) i64
+}
+struct MixWrap<T> {
+    v: T,
+}
+impl<T> Mix<i64> for MixWrap<T> {
+    fn mixv(&self) i64 {
+        let _ = self
+        return 1i64
+    }
+}
+impl<T> Mix<i64, 3> for MixWrap<T> {
+    fn mixv(&self) i64 {
+        let _ = self
+        return 2i64
+    }
 }"#],
         r#"    let w: Wrap<i64> = Wrap(1i64)
     let a: i64 = w.show()
@@ -186,6 +204,21 @@ impl<T, const N: usize> Pick<N> for Wrap<T> {
 }
 impl<T> Pick<2> for Wrap<T> {
     fn pick(&self) usize { return 2usize }
+}"#,
+        ),
+        (
+            "const_default_vs_explicit.man",
+            r#"trait Mix<T, const K: usize = 2> {
+    fn mixv(&self) i64
+}
+struct MixWrap<T> {
+    v: T,
+}
+impl<T> Mix<i64> for MixWrap<T> {
+    fn mixv(&self) i64 { return 1i64 }
+}
+impl<T> Mix<i64, 2> for MixWrap<T> {
+    fn mixv(&self) i64 { return 2i64 }
 }"#,
         ),
     ];

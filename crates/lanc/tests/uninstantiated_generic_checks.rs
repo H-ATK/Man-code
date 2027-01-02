@@ -495,6 +495,20 @@ impl<T> Pair<Nope, T> {
 }"#,
             "E-TYPE-UNKNOWN",
         ),
+        (
+            "unknown_array_len_type.man",
+            r#"struct P<T> {
+    a: [u8; size_of::<Nope>()],
+}"#,
+            "E-TYPE-UNKNOWN",
+        ),
+        (
+            "unknown_const_default_expr.man",
+            r#"struct P<const N: usize = size_of::<Nope>()> {
+    a: [u8; N],
+}"#,
+            "E-TYPE-UNKNOWN",
+        ),
     ];
     for (name, decl, code) in cases {
         let text = format!("{HDR}{decl}\nfn main() i64 {{\n    return 0i64\n}}\n");

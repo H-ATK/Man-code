@@ -11904,6 +11904,25 @@ impl<'a> Mono<'a> {
                                 &known_traits,
                                 &mut diags,
                             );
+                            if let Some(w) = &fld.bit_width {
+                                if let Some(u) = first_unknown_expr_type_name(
+                                    w,
+                                    &scope,
+                                    &known_named,
+                                    &known_generic,
+                                    &known_traits,
+                                ) {
+                                    diags.push((
+                                        fld.span,
+                                        codes::UNKNOWN_TYPE,
+                                        format!(
+                                            "未知类型 `{u}`（泛型 `{}` 的未实例化模板）",
+                                            s.name
+                                        ),
+                                        "检查位宽表达式中的类型名拼写",
+                                    ));
+                                }
+                            }
                         }
                         for (i, fld) in s.fields.iter().enumerate() {
                             if s.fields[..i].iter().any(|q| q.name == fld.name) {
@@ -12286,25 +12305,40 @@ impl<'a> Mono<'a> {
                             trait_args = full;
                         }
                     } else if trait_args.len() < tpl.type_params.len() {
-                        // 只补尾部连续的类型默认值（const 默认需要求值，保守留作部分实参）。
-                        let mut tmap: HashMap<String, Type> = HashMap::new();
-                        for (p, a) in tpl.type_params.iter().zip(trait_args.iter()) {
-                            if !p.is_const {
-                                tmap.insert(p.name.clone(), a.clone());
-                            }
-                        }
+                        // 补尾部连续的类型/const 默认值（const 默认按已给实参求值；缺值则保守停止）。
+                        let provided = &trait_args;
+                        let (mut tmap, mut cvals, _) =
+                            self.type_consts(&tpl.type_params[..provided.len()], provided);
                         let mut idx = trait_args.len();
                         while idx < tpl.type_params.len() {
                             let p = &tpl.type_params[idx];
                             if p.is_const {
-                                break;
+                                let Some(def) = &p.default else {
+                                    break;
+                                };
+                                let kind = const_param_kind(p);
+                                let Ok(v) = self.eval_const_expr_hint(
+                                    def,
+                                    &cvals,
+                                    0,
+                                    const_kind_float_bits(kind),
+                                ) else {
+                                    break;
+                                };
+                                if matches!(v, ConstArgValue::Agg(_)) {
+                                    break;
+                                }
+                                cvals.insert(p.name.clone(), v);
+                                let expr = const_value_to_expr(v, Span::empty(0));
+                                trait_args.push(Type::Const(Box::new(expr)));
+                            } else {
+                                let Some(def) = &p.default_ty else {
+                                    break;
+                                };
+                                let t = subst_type(def, &tmap);
+                                tmap.insert(p.name.clone(), t.clone());
+                                trait_args.push(t);
                             }
-                            let Some(def) = &p.default_ty else {
-                                break;
-                            };
-                            let t = subst_type(def, &tmap);
-                            tmap.insert(p.name.clone(), t.clone());
-                            trait_args.push(t);
                             idx += 1;
                         }
                     }
@@ -13884,8 +13918,20 @@ fn first_unknown_type_name(
         Type::Slice { elem } => {
             first_unknown_type_name(elem, type_scope, known_named, known_generic, known_traits)
         }
-        Type::Array { elem, .. } => {
+        Type::Array { elem, len } => {
             first_unknown_type_name(elem, type_scope, known_named, known_generic, known_traits)
+                .or_else(|| {
+                    first_unknown_expr_type_name(
+                        len,
+                        type_scope,
+                        known_named,
+                        known_generic,
+                        known_traits,
+                    )
+                })
+        }
+        Type::Const(e) => {
+            first_unknown_expr_type_name(e, type_scope, known_named, known_generic, known_traits)
         }
         Type::Fn { params, ret } | Type::DynFn { params, ret } => {
             for p in params {
@@ -13923,6 +13969,230 @@ fn first_unknown_type_name(
             }
             None
         }
+        _ => None,
+    }
+}
+
+/// 2027-01-02 GL-04b：const 表达式（数组长度/const 默认值/位宽等）中类型位置的未知类型名。
+fn first_unknown_expr_type_name(
+    e: &Expr,
+    type_scope: &HashSet<String>,
+    known_named: &HashSet<String>,
+    known_generic: &HashSet<String>,
+    known_traits: &HashSet<String>,
+) -> Option<String> {
+    match e {
+        Expr::Cast { expr, ty, .. } => {
+            first_unknown_expr_type_name(expr, type_scope, known_named, known_generic, known_traits)
+                .or_else(|| {
+                    first_unknown_type_name(
+                        ty,
+                        type_scope,
+                        known_named,
+                        known_generic,
+                        known_traits,
+                    )
+                })
+        }
+        Expr::Layout { ty, .. } => {
+            first_unknown_type_name(ty, type_scope, known_named, known_generic, known_traits)
+        }
+        Expr::GenericPath {
+            type_args,
+            method_type_args,
+            ..
+        } => {
+            for t in type_args.iter().chain(method_type_args.iter()) {
+                if let Some(u) =
+                    first_unknown_type_name(t, type_scope, known_named, known_generic, known_traits)
+                {
+                    return Some(u);
+                }
+            }
+            None
+        }
+        Expr::MethodCall {
+            recv,
+            type_args,
+            args,
+            ..
+        } => {
+            first_unknown_expr_type_name(recv, type_scope, known_named, known_generic, known_traits)
+                .or_else(|| {
+                    type_args.iter().find_map(|t| {
+                        first_unknown_type_name(
+                            t,
+                            type_scope,
+                            known_named,
+                            known_generic,
+                            known_traits,
+                        )
+                    })
+                })
+                .or_else(|| {
+                    args.iter().find_map(|a| {
+                        first_unknown_expr_type_name(
+                            a,
+                            type_scope,
+                            known_named,
+                            known_generic,
+                            known_traits,
+                        )
+                    })
+                })
+        }
+        Expr::Call { callee, args, .. } => first_unknown_expr_type_name(
+            callee,
+            type_scope,
+            known_named,
+            known_generic,
+            known_traits,
+        )
+        .or_else(|| {
+            args.iter().find_map(|a| {
+                first_unknown_expr_type_name(
+                    a,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                )
+            })
+        }),
+        Expr::Unary { expr, .. } | Expr::Field { base: expr, .. } | Expr::Try { expr, .. } => {
+            first_unknown_expr_type_name(expr, type_scope, known_named, known_generic, known_traits)
+        }
+        Expr::Paren(inner) => first_unknown_expr_type_name(
+            inner,
+            type_scope,
+            known_named,
+            known_generic,
+            known_traits,
+        ),
+        Expr::Binary { lhs, rhs, .. } => {
+            first_unknown_expr_type_name(lhs, type_scope, known_named, known_generic, known_traits)
+                .or_else(|| {
+                    first_unknown_expr_type_name(
+                        rhs,
+                        type_scope,
+                        known_named,
+                        known_generic,
+                        known_traits,
+                    )
+                })
+        }
+        Expr::Index { base, index, .. } => {
+            first_unknown_expr_type_name(base, type_scope, known_named, known_generic, known_traits)
+                .or_else(|| {
+                    first_unknown_expr_type_name(
+                        index,
+                        type_scope,
+                        known_named,
+                        known_generic,
+                        known_traits,
+                    )
+                })
+        }
+        Expr::Slice {
+            base, start, end, ..
+        } => {
+            first_unknown_expr_type_name(base, type_scope, known_named, known_generic, known_traits)
+                .or_else(|| {
+                    start.as_ref().and_then(|s| {
+                        first_unknown_expr_type_name(
+                            s,
+                            type_scope,
+                            known_named,
+                            known_generic,
+                            known_traits,
+                        )
+                    })
+                })
+                .or_else(|| {
+                    end.as_ref().and_then(|s| {
+                        first_unknown_expr_type_name(
+                            s,
+                            type_scope,
+                            known_named,
+                            known_generic,
+                            known_traits,
+                        )
+                    })
+                })
+        }
+        Expr::FormatStr { parts, .. } => parts.iter().find_map(|p| {
+            if let ast::FormatPart::Interp { expr, .. } = p {
+                first_unknown_expr_type_name(
+                    expr,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                )
+            } else {
+                None
+            }
+        }),
+        Expr::Repeat { value, count, .. } => first_unknown_expr_type_name(
+            value,
+            type_scope,
+            known_named,
+            known_generic,
+            known_traits,
+        )
+        .or_else(|| {
+            first_unknown_expr_type_name(
+                count,
+                type_scope,
+                known_named,
+                known_generic,
+                known_traits,
+            )
+        }),
+        Expr::ArrayLit { elems, .. } | Expr::Tuple { elems, .. } => elems.iter().find_map(|x| {
+            first_unknown_expr_type_name(x, type_scope, known_named, known_generic, known_traits)
+        }),
+        Expr::Match {
+            scrutinee, arms, ..
+        } => first_unknown_expr_type_name(
+            scrutinee,
+            type_scope,
+            known_named,
+            known_generic,
+            known_traits,
+        )
+        .or_else(|| {
+            arms.iter().find_map(|arm| {
+                arm.guard
+                    .as_ref()
+                    .and_then(|g| {
+                        first_unknown_expr_type_name(
+                            g,
+                            type_scope,
+                            known_named,
+                            known_generic,
+                            known_traits,
+                        )
+                    })
+                    .or_else(|| {
+                        first_unknown_expr_type_name(
+                            &arm.body,
+                            type_scope,
+                            known_named,
+                            known_generic,
+                            known_traits,
+                        )
+                    })
+            })
+        }),
+        Expr::Closure { params, ret, .. } => params
+            .iter()
+            .find_map(|(_, t)| {
+                first_unknown_type_name(t, type_scope, known_named, known_generic, known_traits)
+            })
+            .or_else(|| {
+                first_unknown_type_name(ret, type_scope, known_named, known_generic, known_traits)
+            }),
         _ => None,
     }
 }
@@ -13985,6 +14255,22 @@ fn check_type_param_decl_types(
                 known_traits,
                 diags,
             );
+        }
+        if let Some(def) = &p.default {
+            if let Some(u) = first_unknown_expr_type_name(
+                def,
+                type_scope,
+                known_named,
+                known_generic,
+                known_traits,
+            ) {
+                diags.push((
+                    p.span,
+                    codes::UNKNOWN_TYPE,
+                    format!("未知类型 `{u}`（泛型 `{owner}` 的未实例化模板）"),
+                    "检查 const 默认值中的类型名拼写",
+                ));
+            }
         }
         for b in &p.bounds {
             for a in &b.args {
