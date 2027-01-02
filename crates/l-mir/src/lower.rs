@@ -6833,6 +6833,9 @@ impl<'a> FnBuilder<'a> {
             if moved {
                 continue;
             }
+            // 作用域末 all-leaf 根按 `leaf_may` 过滤要发守卫的候选；自叶子标记为可能初始化，
+            // 否则即使运行期 flag=true 也不会生成整体 Drop 守卫。
+            self.leaf_may.insert((root as u32, path.clone()));
             self.emit(Statement::Assign {
                 place: Place::local(flag),
                 value: Rvalue::Const(ConstValue::Bool(true)),

@@ -846,6 +846,16 @@ fn k2() {
     p.a.id = 11i64
     p.a.s = string_from("ll")
 }
+fn f2(c: bool) {
+    let mut p: P
+    if c {
+        p.a.id = 12i64
+        p.a.s = string_from("mm")
+    } else {
+        p.a.id = 13i64
+        p.a.s = string_from("nn")
+    }
+}
 fn main() i64 {
     f(true)
     f(false)
@@ -858,6 +868,8 @@ fn main() i64 {
     j()
     k()
     k2()
+    f2(true)
+    f2(false)
     return 0i64
 }
 "#;
@@ -881,7 +893,7 @@ fn main() i64 {
     );
     assert_eq!(
         so.replace("\r\n", "\n"),
-        "I1\nI2\nI1\nI2\nI3\nI4\nI5\nI5\nI4\nS7\nS6\nS8\nI7\nI6\nI8\nI9\nI10\nI11\n",
+        "I1\nI2\nI1\nI2\nI3\nI4\nI5\nI5\nI4\nS7\nS6\nS8\nI7\nI6\nI8\nI9\nI10\nI11\nI12\nI13\n",
         "条件 drop/重赋值/条件 move/未初始化根条件字段初始化/整字段移出/部分初始化都应正确析构且不双析构：{so}"
     );
     let _ = std::fs::remove_dir_all(&home);
