@@ -3,7 +3,7 @@
 //! 覆盖：结构体字段长度、顶层 const 长度、数组/重复次数、组合表达式、简单 `if`/`else`、
 //! `while`/`loop`/`for 整数范围`、局部赋值/复合赋值、`break`/`continue`、标量 `match`
 //! （字面量/`_` + 守卫，含 bool/char/i64 负字面量模式）；聚合返回 const fn 另支持元组解构与
-//! `for` 数组遍历（数组字面量/重复/顶层 const 数组）；`assert(cond[, msg])`、`assert_eq(a, b[, msg])`/
+//! `for` 数组遍历（数组字面量/重复/顶层 const 数组，含 `&`/`&mut` 引用）；`assert(cond[, msg])`、`assert_eq(a, b[, msg])`/
 //! `assert_ne(a, b[, msg])` 语句与枚举 `match`（变体/载荷绑定/守卫）亦支持；非 const/泛型枚举模式/
 //! 循环预算/arity/未使用参数错误/递归边界显式诊断。
 use std::path::PathBuf;
@@ -346,6 +346,32 @@ const fn mk_assert_eq(x: usize) Pair {
     return Pair(x, x + 1usize)
 }
 const PAE: Pair = mk_assert_eq(5usize)
+const fn mkforeach_ref(x: usize) Pair {
+    let arr = [1usize, 2usize, 3usize]
+    let mut s = 0usize
+    for v in &arr {
+        s += v
+    }
+    return Pair(s + x, s)
+}
+const PFR: Pair = mkforeach_ref(10usize)
+const fn mkforeach_refmut(x: usize) Pair {
+    let mut arr = [1usize, 2usize]
+    let mut s = 0usize
+    for v in &mut arr {
+        s += v
+    }
+    return Pair(s, x)
+}
+const PFRM: Pair = mkforeach_refmut(4usize)
+const fn mkforeach_cref() Pair {
+    let mut s = 0usize
+    for v in &CSA {
+        s += v
+    }
+    return Pair(s, s + 1usize)
+}
+const PFCR: Pair = mkforeach_cref()
 struct Buf { data: [u8; add(2usize, 3usize)] }
 struct BufMax { data: [u8; maxv(3usize, 7usize)] }
 struct BufLoop { data: [u8; sum_to(4usize)] }
@@ -506,6 +532,18 @@ fn main() i64 {
     if pae0[4] != 0u8 { return 77i64 }
     let pae1: [u8; PAE.b] = [0u8; 6]
     if pae1[5] != 0u8 { return 78i64 }
+    let pfr0: [u8; PFR.a] = [0u8; 16]
+    if pfr0[15] != 0u8 { return 79i64 }
+    let pfr1: [u8; PFR.b] = [0u8; 6]
+    if pfr1[5] != 0u8 { return 80i64 }
+    let pfrm0: [u8; PFRM.a] = [0u8; 3]
+    if pfrm0[2] != 0u8 { return 81i64 }
+    let pfrm1: [u8; PFRM.b] = [0u8; 4]
+    if pfrm1[3] != 0u8 { return 82i64 }
+    let pfcr0: [u8; PFCR.a] = [0u8; 15]
+    if pfcr0[14] != 0u8 { return 83i64 }
+    let pfcr1: [u8; PFCR.b] = [0u8; 16]
+    if pfcr1[15] != 0u8 { return 84i64 }
     return 0i64
 }
 "#;

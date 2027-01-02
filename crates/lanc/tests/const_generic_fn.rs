@@ -4,7 +4,7 @@
 //! `for 整数范围`、局部赋值/复合赋值、`break`/`continue`、标量 `match`（字面量/`_` + 守卫）、
 //! `return ...`/尾表达式；函数作用域隔离且分支局部不外泄；递归有界、循环迭代预算 4096；
 //! 实参/默认值/布局数组长度内均可用。聚合返回 const fn 另支持元组解构（标识符/`_`/嵌套）与
-//! `for` 数组遍历（数组字面量/重复/顶层 const 数组，含 const fn 返回数组）；`assert(cond[, msg])`、
+//! `for` 数组遍历（数组字面量/重复/顶层 const 数组，含 const fn 返回数组与 `&`/`&mut` 引用）；`assert(cond[, msg])`、
 //! `assert_eq(a, b[, msg])`/`assert_ne(a, b[, msg])` 语句与枚举 `match`（变体/载荷绑定/守卫）亦支持
 //! （2027-01-02）；泛型枚举模式/普通函数/泛型函数/方法仍显式拒绝。
 use std::path::PathBuf;
@@ -357,6 +357,32 @@ const fn mk_assert_eq(x: usize) Pair {
     return Pair(x, x + 1usize)
 }
 const PAE: Pair = mk_assert_eq(5usize)
+const fn mkforeach_ref(x: usize) Pair {
+    let arr = [1usize, 2usize, 3usize]
+    let mut s = 0usize
+    for v in &arr {
+        s += v
+    }
+    return Pair(s + x, s)
+}
+const PFR: Pair = mkforeach_ref(10usize)
+const fn mkforeach_refmut(x: usize) Pair {
+    let mut arr = [1usize, 2usize]
+    let mut s = 0usize
+    for v in &mut arr {
+        s += v
+    }
+    return Pair(s, x)
+}
+const PFRM: Pair = mkforeach_refmut(4usize)
+const fn mkforeach_cref() Pair {
+    let mut s = 0usize
+    for v in &CSA {
+        s += v
+    }
+    return Pair(s, s + 1usize)
+}
+const PFCR: Pair = mkforeach_cref()
 fn f<const N: usize = twice(3usize)>(x: [u8; N]) i64 {
     return N as i64
 }
@@ -448,6 +474,12 @@ fn main() i64 {
     if f::<check_eq(5usize)>([0u8; 6]) != 6i64 { return 81i64 }
     if f::<PAE.a>([0u8; 5]) != 5i64 { return 82i64 }
     if f::<PAE.b>([0u8; 6]) != 6i64 { return 83i64 }
+    if f::<PFR.a>([0u8; 16]) != 16i64 { return 84i64 }
+    if f::<PFR.b>([0u8; 6]) != 6i64 { return 85i64 }
+    if f::<PFRM.a>([0u8; 3]) != 3i64 { return 86i64 }
+    if f::<PFRM.b>([0u8; 4]) != 4i64 { return 87i64 }
+    if f::<PFCR.a>([0u8; 15]) != 15i64 { return 88i64 }
+    if f::<PFCR.b>([0u8; 16]) != 16i64 { return 89i64 }
     return 0i64
 }
 "#;

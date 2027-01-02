@@ -2464,7 +2464,21 @@ impl<'a> Mono<'a> {
         e: &Expr,
         bound: &HashMap<String, ConstArgValue>,
     ) -> Result<Vec<Expr>, String> {
-        let e = self.const_aggregate_init(e, bound, 0)?;
+        // 2027-01-02 GL-11a：for-each 的 `&arr`/`&mut arr`（Copy 元素按值遍历，与常规求值一致）
+        // 先剥掉括号/引用外壳，再解析 const 数组/字面量/重复。
+        let mut e = e.clone();
+        loop {
+            match &e {
+                Expr::Paren(inner) => e = (**inner).clone(),
+                Expr::Unary {
+                    op: ast::UnOp::Ref | ast::UnOp::RefMut,
+                    expr,
+                    ..
+                } => e = (**expr).clone(),
+                _ => break,
+            }
+        }
+        let e = self.const_aggregate_init(&e, bound, 0)?;
         let e = self.expand_const_aggregate_init(e, bound)?;
         match &e {
             Expr::ArrayLit { elems, .. } => Ok(elems.clone()),
@@ -2478,7 +2492,10 @@ impl<'a> Mono<'a> {
                 }
                 Ok(vec![(**value).clone(); n as usize])
             }
-            _ => Err("const fn 的 for-each 暂只支持数组字面量/重复/顶层 const 数组".to_string()),
+            _ => Err(
+                "const fn 的 for-each 暂只支持数组字面量/重复/顶层 const 数组（含 `&`/`&mut` 引用；切片/Vec 仍不支持）"
+                    .to_string(),
+            ),
         }
     }
 
