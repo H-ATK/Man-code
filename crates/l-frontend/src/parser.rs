@@ -1818,21 +1818,19 @@ impl<'a> Parser<'a> {
         lhs
     }
 
-    /// 比较（`== != < <= > >=`）：2027-01-01 起支持，但**仅在括号内**启用——顶层 `>`/`>>`
-    /// 与泛型闭合有歧义；比较结果是 bool，可经 `as usize` 转回 usize（如 `(N > 2) as usize`）。
+    /// 比较（`== != < <= > >=`）：2027-01-01 起支持；2027-01-02 起顶层可直接写 `==`/`!=`
+    /// （与泛型闭合无歧义），`>`/`>=`/`<`/`<=` 仍**仅在括号内**启用——顶层与泛型闭合/泛型实参
+    /// 有歧义；比较结果是 bool，可经 `as usize` 转回 usize（如 `(N > 2) as usize`）。
     fn parse_const_arg_cmp(&mut self) -> Expr {
         let mut lhs = self.parse_const_arg_bitor();
-        if self.const_arg_parens == 0 {
-            return lhs;
-        }
         loop {
             let op = match self.peek() {
                 TokenKind::EqEq => BinOp::Eq,
                 TokenKind::Ne => BinOp::Ne,
-                TokenKind::Lt => BinOp::Lt,
-                TokenKind::Le => BinOp::Le,
-                TokenKind::Gt => BinOp::Gt,
-                TokenKind::Ge => BinOp::Ge,
+                TokenKind::Lt if self.const_arg_parens > 0 => BinOp::Lt,
+                TokenKind::Le if self.const_arg_parens > 0 => BinOp::Le,
+                TokenKind::Gt if self.const_arg_parens > 0 => BinOp::Gt,
+                TokenKind::Ge if self.const_arg_parens > 0 => BinOp::Ge,
                 _ => break,
             };
             let start = self.span();
@@ -1848,10 +1846,10 @@ impl<'a> Parser<'a> {
         lhs
     }
 
-    /// 逻辑与 `&&`（低于比较、高于 `||`）：仅括号内启用（操作数为括号内比较/bool）。
+    /// 逻辑与 `&&`（低于比较、高于 `||`）：2027-01-02 起顶层与括号内均可用（与泛型闭合无歧义）。
     fn parse_const_arg_and(&mut self) -> Expr {
         let mut lhs = self.parse_const_arg_cmp();
-        while self.const_arg_parens > 0 && self.at(&TokenKind::AmpAmp) {
+        while self.at(&TokenKind::AmpAmp) {
             let start = self.span();
             self.bump();
             let rhs = self.parse_const_arg_cmp();
@@ -1865,10 +1863,10 @@ impl<'a> Parser<'a> {
         lhs
     }
 
-    /// 逻辑或 `||`（最低优先级，短路语义由 mono 求值保证）：仅括号内启用。
+    /// 逻辑或 `||`（最低优先级，短路语义由 mono 求值保证）：2027-01-02 起顶层与括号内均可用。
     fn parse_const_arg_or(&mut self) -> Expr {
         let mut lhs = self.parse_const_arg_and();
-        while self.const_arg_parens > 0 && self.at(&TokenKind::PipePipe) {
+        while self.at(&TokenKind::PipePipe) {
             let start = self.span();
             self.bump();
             let rhs = self.parse_const_arg_and();
@@ -2023,6 +2021,10 @@ impl<'a> Parser<'a> {
                 | TokenKind::Pipe
                 | TokenKind::Caret
                 | TokenKind::Shl
+                | TokenKind::EqEq
+                | TokenKind::Ne
+                | TokenKind::AmpAmp
+                | TokenKind::PipePipe
                 | TokenKind::Dot
                 | TokenKind::LBracket
                 | TokenKind::LParen
