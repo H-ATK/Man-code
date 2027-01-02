@@ -625,6 +625,44 @@ fn subst_expr_map(e: &Expr, locals: &HashMap<String, Expr>) -> Expr {
     }
 }
 
+/// 2027-01-02 GL-11a：符号求值的枚举构造识别（含 mono 前的 `GenericPath` 形态）。
+fn agg_enum_ctor(e: &Expr) -> Option<(Vec<String>, Vec<Expr>)> {
+    match e {
+        Expr::Variant { path, .. } => Some((path.clone(), Vec::new())),
+        Expr::GenericPath { name, rest, .. } if rest.len() == 1 => {
+            Some((vec![name.clone(), rest[0].clone()], Vec::new()))
+        }
+        Expr::Call { callee, args, .. } => match callee.as_ref() {
+            Expr::Variant { path, .. } => Some((path.clone(), args.clone())),
+            Expr::GenericPath { name, rest, .. } if rest.len() == 1 => {
+                Some((vec![name.clone(), rest[0].clone()], args.clone()))
+            }
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn agg_enum_bindings(
+    bindings: &[Option<String>],
+    args: &[Expr],
+) -> Result<HashMap<String, Expr>, String> {
+    if bindings.len() != args.len() {
+        return Err(format!(
+            "枚举变体模式有 {} 个载荷绑定，却匹配 {} 个实参",
+            bindings.len(),
+            args.len()
+        ));
+    }
+    let mut map = HashMap::new();
+    for (b, a) in bindings.iter().zip(args.iter()) {
+        if let Some(name) = b {
+            map.insert(name.clone(), a.clone());
+        }
+    }
+    Ok(map)
+}
+
 #[derive(Clone)]
 struct InstType {
     is_enum: bool,
@@ -2781,39 +2819,28 @@ impl<'a> Mono<'a> {
         match pat {
             MatchPat::Wild => Ok(Some(HashMap::new())),
             MatchPat::Variant { path, bindings, .. } => {
-                let enum_variant = match value {
-                    Expr::Variant { path: vpath, .. } => Some((vpath, Vec::<Expr>::new())),
-                    Expr::Call { callee, args, .. } => match callee.as_ref() {
-                        Expr::Variant { path: vpath, .. } => Some((vpath, args.clone())),
-                        _ => None,
-                    },
-                    _ => None,
-                };
-                let Some((vpath, vargs)) = enum_variant else {
+                let Some((vpath, vargs)) = agg_enum_ctor(value) else {
                     return Ok(None);
                 };
-                if path != vpath {
+                if *path != vpath {
                     return Ok(None);
                 }
-                if bindings.len() != vargs.len() {
-                    return Err(format!(
-                        "枚举变体模式有 {} 个载荷绑定，却匹配 {} 个实参",
-                        bindings.len(),
-                        vargs.len()
-                    ));
-                }
-                let mut map = HashMap::new();
-                for (b, a) in bindings.iter().zip(vargs.iter()) {
-                    if let Some(name) = b {
-                        map.insert(name.clone(), a.clone());
-                    }
-                }
-                Ok(Some(map))
+                Ok(Some(agg_enum_bindings(bindings, &vargs)?))
             }
-            MatchPat::GenericVariant { .. } => Err(
-                "const 聚合的 match/if let/let else 暂不支持泛型枚举模式（mono 之后应已实例化）"
-                    .to_string(),
-            ),
+            MatchPat::GenericVariant {
+                name,
+                variant,
+                bindings,
+                ..
+            } => {
+                let Some((vpath, vargs)) = agg_enum_ctor(value) else {
+                    return Ok(None);
+                };
+                if vpath.len() != 2 || vpath[0] != *name || vpath[1] != *variant {
+                    return Ok(None);
+                }
+                Ok(Some(agg_enum_bindings(bindings, &vargs)?))
+            }
             MatchPat::Bool { value: want, .. } => {
                 let v = self.eval_const_expr_hint(value, bound, 0, None)?;
                 Ok(match v {
@@ -3326,14 +3353,7 @@ impl<'a> Mono<'a> {
                     scrut = self.const_aggregate_init(&scrut, bound, 0)?;
                 }
                 let scrut = self.expand_const_aggregate_init(scrut, bound)?;
-                let enum_variant = match &scrut {
-                    Expr::Variant { path, .. } => Some((path.clone(), Vec::<Expr>::new())),
-                    Expr::Call { callee, args, .. } => match callee.as_ref() {
-                        Expr::Variant { path, .. } => Some((path.clone(), args.clone())),
-                        _ => None,
-                    },
-                    _ => None,
-                };
+                let enum_variant = agg_enum_ctor(&scrut);
                 let mut chosen: Option<Expr> = None;
                 if let Some((vpath, vargs)) = enum_variant {
                     for arm in arms {
@@ -3342,26 +3362,22 @@ impl<'a> Mono<'a> {
                             MatchPat::Variant { path, bindings, .. } => {
                                 if *path != vpath {
                                     (false, HashMap::new())
-                                } else if bindings.len() != vargs.len() {
-                                    return Err(format!(
-                                        "枚举变体模式有 {} 个载荷绑定，却匹配 {} 个实参",
-                                        bindings.len(),
-                                        vargs.len()
-                                    ));
                                 } else {
-                                    let mut map = HashMap::new();
-                                    for (b, a) in bindings.iter().zip(vargs.iter()) {
-                                        if let Some(name) = b {
-                                            map.insert(name.clone(), a.clone());
-                                        }
-                                    }
-                                    (true, map)
+                                    (true, agg_enum_bindings(bindings, &vargs)?)
                                 }
                             }
-                            MatchPat::GenericVariant { .. } => return Err(
-                                "const 聚合的 match 暂不支持泛型枚举模式（mono 之后应已实例化）"
-                                    .to_string(),
-                            ),
+                            MatchPat::GenericVariant {
+                                name,
+                                variant,
+                                bindings,
+                                ..
+                            } => {
+                                if vpath.len() != 2 || vpath[0] != *name || vpath[1] != *variant {
+                                    (false, HashMap::new())
+                                } else {
+                                    (true, agg_enum_bindings(bindings, &vargs)?)
+                                }
+                            }
                             MatchPat::Int { .. }
                             | MatchPat::Bool { .. }
                             | MatchPat::Char { .. } => (false, HashMap::new()),

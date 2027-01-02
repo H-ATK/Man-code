@@ -278,3 +278,77 @@ fn const_pattern_stmts_array_len_run() {
         "数组长度路径的 if let/while let/let else 应运行 exit 0：{out}{err}"
     );
 }
+
+#[test]
+fn const_pattern_stmts_generic_enum_run() {
+    let src = format!(
+        r#"{defs}
+enum Maybe<T> {{
+    None,
+    Some(T)
+}}
+const fn mk_gen_enum(x: usize) Pair {{
+    let m = Maybe::<usize>::Some(x)
+    return match m {{
+        Maybe::<usize>::None => Pair(1usize, 2usize),
+        Maybe::<usize>::Some(v) => Pair(v, v + 1usize)
+    }}
+}}
+const fn mk_gen_iflet(x: usize) Pair {{
+    let m = Maybe::<usize>::Some(x)
+    let mut r = 0usize
+    if let Maybe::<usize>::Some(v) = m {{
+        r = v + 2usize
+    }} else {{
+        r = 9usize
+    }}
+    return Pair(r, x)
+}}
+fn f<const N: usize>(x: [u8; N]) i64 {{ return N as i64 }}
+fn main() i64 {{
+    if f::<mk_gen_enum(5usize).a>([0u8; 5]) != 5i64 {{ return 1i64 }}
+    if f::<mk_gen_enum(5usize).b>([0u8; 6]) != 6i64 {{ return 2i64 }}
+    if f::<mk_gen_iflet(5usize).a>([0u8; 7]) != 7i64 {{ return 3i64 }}
+    if f::<mk_gen_iflet(5usize).b>([0u8; 5]) != 5i64 {{ return 4i64 }}
+    return 0i64
+}}
+"#,
+        defs = DEFS
+    );
+    let (c, out, err) = run_args("generic-enum", &src, &["--run"]);
+    assert_eq!(
+        c,
+        Some(0),
+        "泛型枚举模式应经 mono 重写后在聚合返回符号求值可用：{out}{err}"
+    );
+    let src_len = format!(
+        r#"{defs}
+enum Maybe<T> {{
+    None,
+    Some(T)
+}}
+const fn mk_gen_enum(x: usize) Pair {{
+    let m = Maybe::<usize>::Some(x)
+    return match m {{
+        Maybe::<usize>::None => Pair(1usize, 2usize),
+        Maybe::<usize>::Some(v) => Pair(v, v + 1usize)
+    }}
+}}
+const PGE: Pair = mk_gen_enum(5usize)
+fn main() i64 {{
+    let a1: [u8; PGE.a] = [0u8; 5]
+    if a1[4] != 0u8 {{ return 1i64 }}
+    let a2: [u8; PGE.b] = [0u8; 6]
+    if a2[5] != 0u8 {{ return 2i64 }}
+    return 0i64
+}}
+"#,
+        defs = DEFS
+    );
+    let (c2, out2, err2) = run_args("generic-enum-len", &src_len, &["--run"]);
+    assert_eq!(
+        c2,
+        Some(0),
+        "泛型枚举模式在数组长度聚合路径应可用：{out2}{err2}"
+    );
+}
