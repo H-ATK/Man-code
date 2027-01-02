@@ -1330,6 +1330,9 @@ pub fn emit_module_opts_debug(
     let std_args = std_runtime_used(mir, "process.args");
     let std_thread = std_runtime_used(mir, "thread.spawn")
         || std_runtime_used(mir, "thread.join")
+        || std_runtime_used(mir, "thread.spawn_value")
+        || std_runtime_used(mir, "thread.join_value")
+        || std_runtime_used(mir, "thread.detach")
         || std_runtime_used(mir, "thread.tls_alloc")
         || std_runtime_used(mir, "thread.tls_set")
         || std_runtime_used(mir, "thread.tls_get")
@@ -1576,6 +1579,7 @@ pub fn emit_module_opts_debug(
             } else {
                 "declare i32 @pthread_create(ptr, ptr, ptr, ptr)\n\
                  declare i32 @pthread_join(i64, ptr)\n\
+                 declare i32 @pthread_detach(i64)\n\
                  declare i32 @pthread_key_create(ptr, ptr)\n\
                  declare i32 @pthread_setspecific(i32, ptr)\n\
                  declare ptr @pthread_getspecific(i32)\n\
@@ -5388,6 +5392,195 @@ bad:
 
 "#,
                 ));
+            }
+        }
+        if std_thread {
+            if let Some((pay, some_tag, none_tag)) = option_i64_layout(types) {
+                let fill = |h: &str| {
+                    h.replace("__PAY__", &pay.to_string())
+                        .replace("__SOME__", &some_tag.to_string())
+                        .replace("__NONE__", &none_tag.to_string())
+                };
+                if std_win {
+                    late_helpers.push_str(&fill(
+                        r#"define i32 @__man_std_thread_trampoline_value(ptr %arg) {
+entry:
+  %fp = load ptr, ptr %arg
+  %r = call i64 %fp()
+  %rp = getelementptr i8, ptr %arg, i64 8
+  store i64 %r, ptr %rp
+  ret i32 0
+}
+
+define void @__man_std_thread_spawn_value(ptr %out, ptr %fn) {
+entry:
+  %arg = call ptr @malloc(i64 16)
+  %anul = icmp eq ptr %arg, null
+  br i1 %anul, label %none, label %aok
+aok:
+  store ptr %fn, ptr %arg
+  %hb = call ptr @malloc(i64 16)
+  %hnul = icmp eq ptr %hb, null
+  br i1 %hnul, label %free_arg, label %go
+go:
+  %h = call ptr @CreateThread(ptr null, i64 0, ptr @__man_std_thread_trampoline_value, ptr %arg, i32 0, ptr null)
+  %bad = icmp eq ptr %h, null
+  br i1 %bad, label %free_both, label %some
+some:
+  %hi = ptrtoint ptr %h to i64
+  store i64 %hi, ptr %hb
+  %ap = getelementptr i8, ptr %hb, i64 8
+  store ptr %arg, ptr %ap
+  %hbi = ptrtoint ptr %hb to i64
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %hbi, ptr %pay
+  ret void
+free_arg:
+  call void @free(ptr %arg)
+  br label %none
+free_both:
+  call void @free(ptr %hb)
+  call void @free(ptr %arg)
+  br label %none
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define void @__man_std_thread_join_value(ptr %out, i64 %hb) {
+entry:
+  %z = icmp eq i64 %hb, 0
+  br i1 %z, label %none, label %go
+go:
+  %hp = inttoptr i64 %hb to ptr
+  %hi = load i64, ptr %hp
+  %hd = inttoptr i64 %hi to ptr
+  %r = call i32 @WaitForSingleObject(ptr %hd, i32 -1)
+  %ok = icmp eq i32 %r, 0
+  br i1 %ok, label %get, label %none
+get:
+  %c = call i32 @CloseHandle(ptr %hd)
+  %app = getelementptr i8, ptr %hp, i64 8
+  %arg = load ptr, ptr %app
+  %rp = getelementptr i8, ptr %arg, i64 8
+  %res = load i64, ptr %rp
+  call void @free(ptr %arg)
+  call void @free(ptr %hp)
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %res, ptr %pay
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define i1 @__man_std_thread_detach(i64 %h) {
+entry:
+  %z = icmp eq i64 %h, 0
+  br i1 %z, label %bad, label %go
+go:
+  %p = inttoptr i64 %h to ptr
+  %r = call i32 @CloseHandle(ptr %p)
+  %ok = icmp ne i32 %r, 0
+  ret i1 %ok
+bad:
+  ret i1 false
+}
+
+"#,
+                    ));
+                } else {
+                    late_helpers.push_str(&fill(
+                        r#"define ptr @__man_std_thread_trampoline_value(ptr %arg) {
+entry:
+  %fp = load ptr, ptr %arg
+  %r = call i64 %fp()
+  %rp = getelementptr i8, ptr %arg, i64 8
+  store i64 %r, ptr %rp
+  ret ptr null
+}
+
+define void @__man_std_thread_spawn_value(ptr %out, ptr %fn) {
+entry:
+  %arg = call ptr @malloc(i64 16)
+  %anul = icmp eq ptr %arg, null
+  br i1 %anul, label %none, label %aok
+aok:
+  store ptr %fn, ptr %arg
+  %hb = call ptr @malloc(i64 16)
+  %hnul = icmp eq ptr %hb, null
+  br i1 %hnul, label %free_arg, label %go
+go:
+  %tidp = alloca i64
+  store i64 0, ptr %tidp
+  %r = call i32 @pthread_create(ptr %tidp, ptr null, ptr @__man_std_thread_trampoline_value, ptr %arg)
+  %bad = icmp ne i32 %r, 0
+  br i1 %bad, label %free_both, label %some
+some:
+  %tid = load i64, ptr %tidp
+  store i64 %tid, ptr %hb
+  %ap = getelementptr i8, ptr %hb, i64 8
+  store ptr %arg, ptr %ap
+  %hbi = ptrtoint ptr %hb to i64
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %hbi, ptr %pay
+  ret void
+free_arg:
+  call void @free(ptr %arg)
+  br label %none
+free_both:
+  call void @free(ptr %hb)
+  call void @free(ptr %arg)
+  br label %none
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define void @__man_std_thread_join_value(ptr %out, i64 %hb) {
+entry:
+  %z = icmp eq i64 %hb, 0
+  br i1 %z, label %none, label %go
+go:
+  %hp = inttoptr i64 %hb to ptr
+  %tid = load i64, ptr %hp
+  %r = call i32 @pthread_join(i64 %tid, ptr null)
+  %ok = icmp eq i32 %r, 0
+  br i1 %ok, label %get, label %none
+get:
+  %app = getelementptr i8, ptr %hp, i64 8
+  %arg = load ptr, ptr %app
+  %rp = getelementptr i8, ptr %arg, i64 8
+  %res = load i64, ptr %rp
+  call void @free(ptr %arg)
+  call void @free(ptr %hp)
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %res, ptr %pay
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define i1 @__man_std_thread_detach(i64 %h) {
+entry:
+  %z = icmp eq i64 %h, 0
+  br i1 %z, label %bad, label %go
+go:
+  %r = call i32 @pthread_detach(i64 %h)
+  %ok = icmp eq i32 %r, 0
+  ret i1 %ok
+bad:
+  ret i1 false
+}
+
+"#,
+                    ));
+                }
             }
         }
         if std_region_alloc {
@@ -19483,6 +19676,42 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             let t = ctx.tmp();
                             ctx.out.push_str(&format!(
                                 "  {t} = call i1 @__man_std_tls_free(i64 {kv})\n"
+                            ));
+                            return (t, "i1".to_string());
+                        }
+                        "thread.spawn_value" => {
+                            let (fv, _ft) = emit_operand(ctx, &args[0]);
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_thread_spawn_value(ptr {arr}, ptr {fv})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
+                        "thread.join_value" => {
+                            let (hv, _ht) = emit_operand(ctx, &args[0]);
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_thread_join_value(ptr {arr}, i64 {hv})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
+                        "thread.detach" => {
+                            let (hv, _ht) = emit_operand(ctx, &args[0]);
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i1 @__man_std_thread_detach(i64 {hv})\n"
                             ));
                             return (t, "i1".to_string());
                         }

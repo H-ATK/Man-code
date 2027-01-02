@@ -1108,6 +1108,30 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-PLATFORM-NO-THREADS",
         ),
         (
+            "thread_spawn_value_wrong_type",
+            "let _o = std::thread::spawn_value(1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "thread_join_value_wrong_type",
+            "let _v = std::thread::join_value(true)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "thread_detach_wrong_arity",
+            "let _b = std::thread::detach()",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "freestanding_thread_detach",
+            "let _b = std::thread::detach(1i64)",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-THREADS",
+        ),
+        (
             "file_raii_requires_mut_ref",
             "let r = std::fs::create(\"x\")\n    let f: File = match r { Option::Some(x) => x, Option::None => { return 0i64 } }\n    let d: [u8; 1] = [1u8]\n    let _w = std::fs::write_some(f, &d)",
             vec!["--check"],
@@ -3821,4 +3845,60 @@ fn main() i64 {
     let sp = p.to_str().expect("utf8").to_string();
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "Condvar 等待/唤醒程序应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-11c R9：`spawn_value(fn() -> i64)` / `join_value` 返回工作线程结果 123；
+/// `detach` 分离无参线程后主线程轮询等待静态完成标志，再验证无效句柄 detach 返回 false。
+#[test]
+fn host_std_thread_value_and_detach() {
+    let home = prepare("home_thread_value");
+    let dir = prepare("thread_value");
+    let src = r#"{HDR}use std::thread::Thread
+static mut DONE: i64 = 0i64
+fn worker_value() i64 {
+    return 123i64
+}
+fn det_worker() {
+    unsafe { *DONE = 1i64 }
+}
+fn main() i64 {
+    let f: fn() -> i64 = worker_value
+    let o = std::thread::spawn_value(f)
+    let h: i64 = match o {
+        Option::Some(x) => x,
+        Option::None => { return 1i64 },
+    }
+    let j = std::thread::join_value(h)
+    match j {
+        Option::Some(v) => { if v != 123i64 { return 2i64 } }
+        Option::None => { return 3i64 }
+    }
+    let g: fn() = det_worker
+    let o2 = std::thread::spawn(g)
+    let t: Thread = match o2 {
+        Option::Some(x) => x,
+        Option::None => { return 4i64 },
+    }
+    if !std::thread::detach(t) { return 5i64 }
+    let mut i: i64 = 0i64
+    let mut ok: bool = false
+    while i < 1000i64 {
+        unsafe {
+            if *DONE != 0i64 { ok = true }
+        }
+        if ok { break }
+        let _ = std::time::sleep_ms(1i64)
+        i = i + 1i64
+    }
+    if !ok { return 6i64 }
+    if std::thread::detach(0i64) { return 7i64 }
+    return 0i64
+}
+"#
+    .replace("{HDR}", HDR);
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "Thread value/detach 程序应 exit 0：{out}{err}");
 }

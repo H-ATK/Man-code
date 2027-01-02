@@ -2709,6 +2709,48 @@ impl Checker<'_> {
                 }
                 Some(bool_ty)
             }
+            "thread.spawn_value" => {
+                let fn_ty = self.types.fn_ty(vec![], i64_ty);
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::thread::spawn_value` 需要 1 个参数：`std::thread::spawn_value(f: fn() -> i64) -> Option<i64>`",
+                    ));
+                } else if let Some(t) = self.infer(&mut args[0], Some(fn_ty)) {
+                    self.expect(
+                        t,
+                        fn_ty,
+                        args[0].span,
+                        "std::thread::spawn_value 的工作函数",
+                    );
+                }
+                Some(option_ty_for(self.types, i64_ty))
+            }
+            "thread.join_value" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::thread::join_value` 需要 1 个参数：`std::thread::join_value(handle: i64) -> Option<i64>`",
+                    ));
+                } else if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
+                    self.expect(t, i64_ty, args[0].span, "std::thread::join_value 的句柄");
+                }
+                Some(option_ty_for(self.types, i64_ty))
+            }
+            "thread.detach" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::thread::detach` 需要 1 个参数：`std::thread::detach(thread: Thread) -> bool`",
+                    ));
+                } else if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
+                    self.expect(t, i64_ty, args[0].span, "std::thread::detach 的 Thread");
+                }
+                Some(bool_ty)
+            }
             "thread.spawn" => {
                 let unit_ty = self.types.unit();
                 let fn_ty = self.types.fn_ty(vec![], unit_ty);
