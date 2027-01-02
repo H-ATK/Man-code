@@ -301,6 +301,7 @@ fn collect_mutated_names(
 const MUTATING_BUILTINS: &[&str] = &[
     // Vec 改/写
     "vec_push",
+    "vec_try_push",
     "vec_pop",
     "vec_set",
     "vec_clear",
@@ -7063,6 +7064,7 @@ impl Resolver<'_> {
             },
             Callee::Vec(kind) => match kind {
                 crate::hir::VecBuiltin::Push => Some("vec_push"),
+                crate::hir::VecBuiltin::TryPush => Some("vec_try_push"),
                 crate::hir::VecBuiltin::Extend => Some("vec_extend"),
                 crate::hir::VecBuiltin::Insert => Some("vec_insert"),
                 crate::hir::VecBuiltin::Reserve => Some("vec_reserve"),
@@ -7164,6 +7166,7 @@ impl Resolver<'_> {
                     "assert_eq" => return Callee::AssertEq,
                     "assert_ne" => return Callee::AssertNe,
                     "vec_push" => return Callee::Vec(crate::hir::VecBuiltin::Push),
+                    "vec_try_push" => return Callee::Vec(crate::hir::VecBuiltin::TryPush),
                     "vec_extend" => return Callee::Vec(crate::hir::VecBuiltin::Extend),
                     "vec_pop" => return Callee::Vec(crate::hir::VecBuiltin::Pop),
                     "vec_set" => return Callee::Vec(crate::hir::VecBuiltin::Set),

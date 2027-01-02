@@ -1136,6 +1136,9 @@ fn cs_transfer_impl(
                         Rvalue::VecPush { .. } => {
                             msgs.push("`vec_push` 可能分配".to_string());
                         }
+                        Rvalue::VecTryPush { .. } => {
+                            msgs.push("`vec_try_push` 可能分配".to_string());
+                        }
                         Rvalue::VecExtend { .. } => {
                             msgs.push("`vec_extend` 可能分配".to_string());
                         }
@@ -2309,6 +2312,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::MemReplace { ty, .. } => Some(*ty),
         Rvalue::MemSwap { ret, .. } => Some(*ret),
         Rvalue::VecPush { ret, .. } => Some(*ret),
+        Rvalue::VecTryPush { ret, .. } => Some(*ret),
         Rvalue::VecExtend { ret, .. } => Some(*ret),
         Rvalue::VecGet { ret, .. } => Some(*ret),
         Rvalue::VecPop { ret, .. } => Some(*ret),
@@ -2713,6 +2717,10 @@ fn collect_used_locals(rv: &Rvalue, out: &mut Vec<l_hir::LocalId>) {
             out.push(vec.local);
             collect_operand(value, out);
         }
+        Rvalue::VecTryPush { vec, value, .. } => {
+            out.push(vec.local);
+            collect_operand(value, out);
+        }
         Rvalue::VecExtend { vec, src, .. } => {
             out.push(vec.local);
             collect_operand(src, out);
@@ -2996,6 +3004,7 @@ fn alloc_usage(mir: &Mir, types: &TypeTable) -> Vec<bool> {
                         | Rvalue::StrReverse { .. }
                         | Rvalue::Format { .. }
                         | Rvalue::VecPush { .. }
+                        | Rvalue::VecTryPush { .. }
                         | Rvalue::VecInsert { .. }
                         | Rvalue::VecReserve { .. }
                         | Rvalue::VecShrinkToFit { .. }

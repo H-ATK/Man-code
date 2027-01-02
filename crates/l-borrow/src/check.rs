@@ -10693,6 +10693,15 @@ fn check_reads_in_rvalue(
             }
             return out;
         }
+        Rvalue::VecTryPush { vec, value, .. } => {
+            if let Some(d) = check_vec_mut(f, vec, facts, state, types) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, value, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
         // B5-R16：`vec_extend(v, xs)`——写 `v`（可能增长）+ 读 `xs` 视图；`vec_extend(v, &v)` 自扩展会被
         // 写 `v` 与 `&v` 共享借用冲突拦下（与 `vec_push(v, &v[0])` 同类）。
         Rvalue::VecExtend { vec, src, .. } => {
@@ -11382,6 +11391,7 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
         Rvalue::MemReplace { value, .. } => out.push(value),
         Rvalue::MemSwap { .. } => {}
         Rvalue::VecPush { value, .. } => out.push(value),
+        Rvalue::VecTryPush { value, .. } => out.push(value),
         Rvalue::VecExtend { src, .. } => out.push(src),
         // GL-11c R36：HashMap 操作数（Create 无；接收者地点不在此列）
         Rvalue::HashMapInsert { key, value, .. } => {
@@ -11801,6 +11811,7 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         Rvalue::MemReplace { value, .. } => collect_operand_refs(value, out, f),
         Rvalue::MemSwap { .. } => {}
         Rvalue::VecPush { value, .. } => collect_operand_refs(value, out, f),
+        Rvalue::VecTryPush { value, .. } => collect_operand_refs(value, out, f),
         Rvalue::VecExtend { src, .. } => collect_operand_refs(src, out, f),
         // GL-11c R36：HashMap（key/value 是标量操作数；接收者地点不产生借用事实）
         Rvalue::HashMapNew { .. } | Rvalue::HashMapLen { .. } | Rvalue::HashMapClear { .. } => {}

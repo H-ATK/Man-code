@@ -1012,6 +1012,10 @@ fn check_rvalue(
             check_place(vec, dropped, f, span, report, types);
             check_operand(src, dropped, f, span, report, types);
         }
+        Rvalue::VecTryPush { vec, value, .. } => {
+            check_place(vec, dropped, f, span, report, types);
+            check_operand(value, dropped, f, span, report, types);
+        }
         Rvalue::VecPush { vec, value, .. } => {
             check_place(vec, dropped, f, span, report, types);
             check_operand(value, dropped, f, span, report, types);

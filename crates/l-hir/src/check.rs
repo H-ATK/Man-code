@@ -3427,6 +3427,59 @@ impl Checker<'_> {
                                 }
                                 Some(unit)
                             }
+                            // 2027-01-02 GL-11c/GL-08：`vec_try_push(v, x) -> bool`——可失败追加
+                            // Copy/纯数据元素；溢出/分配失败返回 false 且 Vec 不变（不 panic）。
+                            VecBuiltin::TryPush => {
+                                let bool_ty = self.types.bool();
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`vec_try_push` 需要 2 个参数：`vec_try_push(v, value)`",
+                                    ));
+                                    return Some(bool_ty);
+                                }
+                                let vec_ty_actual = self.infer(&mut args[0], None);
+                                let elem = vec_ty_actual.and_then(|t| self.vec_elem(t));
+                                let Some(elem) = elem else {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`vec_try_push` 的第一个参数必须是 `Vec<T>`",
+                                    ));
+                                    return Some(bool_ty);
+                                };
+                                if !matches!(self.place_mutability(&args[0]), PlaceMut::Yes) {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::TYPE_MISMATCH,
+                                            args[0].span,
+                                            "`vec_try_push` 要修改这个 Vec，第一参必须是可变地点（`let mut v`）",
+                                        )
+                                        .with_help("写 `let mut v: Vec<i64> = vec_new()` 再 `vec_try_push(v, x)`"),
+                                    );
+                                }
+                                if !element_copyable(self.types, elem, 0) {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::UNSUPPORTED,
+                                            args[1].span,
+                                            "`vec_try_push` 目前只支持 Copy/纯数据元素（非 Copy 请用 vec_push 或先扩容）",
+                                        )
+                                        .with_help("例如 `let mut v: Vec<i64> = vec_new()`"),
+                                    );
+                                    return Some(bool_ty);
+                                }
+                                let v_actual = self.infer(&mut args[1], Some(elem));
+                                if v_actual.is_some() {
+                                    self.coerce_ref_to_slice(&mut args[1], elem);
+                                    self.coerce_ref_string_to_str(&mut args[1], elem);
+                                    if let Some(t) = args[1].ty {
+                                        self.expect(t, elem, args[1].span, "vec_try_push 的元素");
+                                    }
+                                }
+                                Some(bool_ty)
+                            }
                             // B5-R16（GL-11c）：`vec_extend(v, xs)`——`v` 可变地点 Vec；`xs` 为 `&[T]`（`&Vec`/数组/切片/`&mut Vec`
                             // 经 `coerce_ref_to_slice` 强转）；元素须 Copy/纯数据（逐个 push 复制）；appended 数量 = xs.len。
                             VecBuiltin::Extend => {

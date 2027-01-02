@@ -9770,6 +9770,12 @@ impl<'a> FnBuilder<'a> {
                                 ret: ty,
                             })
                         }
+                        l_hir::VecBuiltin::TryPush => Some(Rvalue::VecTryPush {
+                            vec: self.lower_place(&args[0])?,
+                            value: lowered.get(1)?.clone(),
+                            elem: args.get(1)?.ty?,
+                            ret: ty,
+                        }),
                         l_hir::VecBuiltin::Extend => {
                             let vec_ty2 = args.first()?.ty?;
                             let elem = match self.types.data(vec_ty2) {

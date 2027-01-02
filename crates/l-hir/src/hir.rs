@@ -756,6 +756,9 @@ pub enum VecBuiltin {
     Reserve,
     /// `vec_try_reserve(v, additional) -> bool`（第 245 轮；尝试确保容量；溢出/分配失败返回 false，不 panic）
     TryReserve,
+    /// 2027-01-02 GL-11c/GL-08：`vec_try_push(v, x) -> bool`——可失败追加 Copy/纯数据元素；
+    /// 溢出/分配失败返回 false 且 Vec 不变（不 panic）。
+    TryPush,
     /// `vec_shrink_to_fit(v)`（第 234 轮；`len == 0` 时释放缓冲并 cap=0；否则缩到 `cap == len`；可能分配/释放）
     ShrinkToFit,
     /// `vec_with_capacity(n) -> Vec<T>`（第 236 轮；预分配容量 n；T 由期望类型决定；n==0 不分配）

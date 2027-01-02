@@ -471,6 +471,14 @@ pub enum Rvalue {
         elem: TyId,
         ret: TyId,
     },
+    /// 2027-01-02 GL-11c/GL-08：`vec_try_push(v, x) -> bool`——可失败追加 Copy/纯数据元素；
+    /// 溢出/分配失败返回 false 且 Vec 不变（不 panic）。
+    VecTryPush {
+        vec: Place,
+        value: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
     /// L8c `vec_get(v, usize) -> T`：越界 panic。
     VecGet {
         vec: Place,

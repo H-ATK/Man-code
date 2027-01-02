@@ -6949,6 +6949,8 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     let mut shrinks: BTreeSet<u32> = BTreeSet::new();
     // 第 245 轮：`vec_try_reserve` 的按元素类型 helper（尝试增长；失败返回 false 不 panic）。
     let mut try_reserves: BTreeSet<u32> = BTreeSet::new();
+    // 2027-01-02 GL-11c/GL-08：`vec_try_push` 的按元素类型 helper（try_reserve + 追加）。
+    let mut try_pushes: BTreeSet<u32> = BTreeSet::new();
     // 第 236 轮：`vec_with_capacity` 的按元素类型 helper（预分配）。
     let mut with_caps: BTreeSet<u32> = BTreeSet::new();
     // 2027-01-01 GL-11c：`vec_try_with_capacity` 的按元素类型 helper（可失败预分配）。
@@ -6983,6 +6985,9 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
                     match value {
                         l_mir::Rvalue::VecPush { elem, .. } => {
                             pushes.insert(elem.0);
+                        }
+                        l_mir::Rvalue::VecTryPush { elem, .. } => {
+                            try_pushes.insert(elem.0);
                         }
                         l_mir::Rvalue::VecExtend { elem, .. } => {
                             extends.insert(elem.0);
@@ -7071,6 +7076,9 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     // B5-R16：`vec_extend` 复用 push helper（逐元素 push；增长/析构/panic 语义与 `vec_push` 完全一致）。
     for id in &extends {
         pushes.insert(*id);
+    }
+    for id in &try_pushes {
+        try_reserves.insert(*id);
     }
     for id in pushes {
         let elem = l_types::TyId(id);
@@ -8046,6 +8054,32 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 store i64 %newcap, ptr %capp\n\
              \x20 br label %succ\n\
              succ:\n\
+             \x20 ret i1 true\n\
+             fail:\n\
+             \x20 ret i1 false\n\
+             }}\n\n"
+        ));
+    }
+    // 2027-01-02 GL-11c/GL-08：`vec_try_push(v, x) -> bool` helper——先 `vec_try_reserve(v, 1)`
+    // （失败 false 且 Vec 不变）；成功把元素写到 len 处并 len+1，返回 true（仅 Copy/纯数据元素）。
+    for id in try_pushes {
+        let elem = l_types::TyId(id);
+        let ty = llvm_ty(types, elem);
+        let size = types.layout_of(elem).size.max(1);
+        out.push_str(&format!(
+            "define i1 @__man_vec_try_push_{id}(ptr %v, {ty} %val) {{\n\
+             entry:\n\
+             \x20 %ok = call i1 @__man_vec_try_reserve_{id}(ptr %v, i64 1)\n\
+             \x20 br i1 %ok, label %push, label %fail\n\
+             push:\n\
+             \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
+             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %datap = load ptr, ptr %v\n\
+             \x20 %off = mul i64 %len, {size}\n\
+             \x20 %dst = getelementptr i8, ptr %datap, i64 %off\n\
+             \x20 store {ty} %val, ptr %dst\n\
+             \x20 %newlen = add i64 %len, 1\n\
+             \x20 store i64 %newlen, ptr %lenp\n\
              \x20 ret i1 true\n\
              fail:\n\
              \x20 ret i1 false\n\
@@ -10381,6 +10415,19 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 elem.0
             ));
             (String::new(), "void".to_string())
+        }
+        // 2027-01-02 GL-11c/GL-08：`vec_try_push(v, x) -> bool`——可失败追加（仅 Copy/纯数据元素）。
+        Rvalue::VecTryPush {
+            vec, value, elem, ..
+        } => {
+            let v = ctx.place_addr(vec);
+            let (val, vt) = emit_operand(ctx, value);
+            let ok = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {ok} = call i1 @__man_vec_try_push_{}(ptr {v}, {vt} {val})\n",
+                elem.0
+            ));
+            (ok, "i1".to_string())
         }
 
         Rvalue::VecPop { vec, elem, .. } => {
