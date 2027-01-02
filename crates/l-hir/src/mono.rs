@@ -39,6 +39,35 @@ fn env_u32(key: &str, default: u32) -> u32 {
         .unwrap_or(default)
 }
 
+/// 2027-01-03 GL-11c R12：内置泛型类型的 type 参数形状（供 `impl<T> Trait for Vec<T>` 等
+/// 泛型 trait impl 按具体实参实例化；此前 mono 只对用户泛型 struct/enum 调用
+/// `instantiate_impls_for`，内置泛型的泛型 impl 永不实例化）。
+fn builtin_generic_params(name: &str) -> Option<Vec<ast::TypeParam>> {
+    let count = match name {
+        "Vec" | "Box" | "Option" | "UserPtr" | "UserSlice" | "Volatile" | "Mmio" | "Shared"
+        | "SpinLock" | "Once" | "AtomicPtr" => 1usize,
+        "Result" | "HashMap" => 2usize,
+        _ => return None,
+    };
+    let mut out = Vec::new();
+    for i in 0..count {
+        out.push(ast::TypeParam {
+            name: if i == 0 {
+                "T".to_string()
+            } else {
+                "U".to_string()
+            },
+            bounds: Vec::new(),
+            is_const: false,
+            const_ty: None,
+            default_ty: None,
+            default: None,
+            span: Span::empty(0),
+        });
+    }
+    Some(out)
+}
+
 /// 泛型实例的 mangling 后缀（D31：实参后缀 + 转义；`$` 不是 Man 标识符字符）。
 fn escape_ident(name: &str) -> String {
     let mut out = String::new();
@@ -1327,6 +1356,9 @@ struct Mono<'a> {
     generated_trait_impl_methods: Vec<(String, Type, FnDecl)>,
     /// 已实例化的泛型 impl 模板（按 `&ImplDecl` 地址身份；未实例化模板做轻量检查用）。
     instantiated_generic_impls: HashSet<usize>,
+    /// 2027-01-03 GL-11c R12：内置泛型类型（Vec/Box/Option/Result/HashMap 等）的泛型 trait impl
+    /// 实例去重：(impl 模板地址, `基名$实参...`)。
+    instantiated_builtin_impls: HashSet<(usize, String)>,
     /// 全部 inherent impl（返回类型轻量推断用；含泛型/非泛型 impl）。
     all_inherent_impls: Vec<&'a ImplDecl>,
     /// 已生成的方法实例：(self 类型实例名, 方法名, 方法类型实参 suffix)。
@@ -1585,6 +1617,7 @@ impl<'a> Mono<'a> {
             generated_trait_method_sigs: HashMap::new(),
             generated_trait_impl_methods: Vec::new(),
             instantiated_generic_impls: HashSet::new(),
+            instantiated_builtin_impls: HashSet::new(),
             all_inherent_impls,
             method_dedup: HashSet::new(),
             drop_types,
@@ -7529,6 +7562,12 @@ impl<'a> Mono<'a> {
                         None => Type::Error,
                     }
                 } else {
+                    // 2027-01-03 GL-11c R12：内置泛型（Vec/Box/Option/Result/HashMap 等）的泛型 trait impl
+                    // 也按具体实参实例化（此前仅用户泛型 struct/enum 会触发，`impl<T: Clone> Clone for Vec<T>`
+                    // 永不实例化）。
+                    if builtin_generic_params(name).is_some() {
+                        self.instantiate_impls_for(name, name, &args2);
+                    }
                     Type::Generic {
                         name: name.clone(),
                         args: args2,
@@ -11814,11 +11853,13 @@ impl<'a> Mono<'a> {
 
     /// GL-04b S3：为具体类型实例 `ty_base$args` 生成匹配的泛型 impl 具体版本。
     fn instantiate_impls_for(&mut self, ty_base: &str, ty_spec: &str, ty_args: &[Type]) {
-        let base_tparams: Vec<ast::TypeParam> =
+        let (base_tparams, is_builtin) =
             if let Some(st) = self.generic_structs.get(ty_base).copied() {
-                st.type_params.clone()
+                (st.type_params.clone(), false)
             } else if let Some(en) = self.generic_enums.get(ty_base).copied() {
-                en.type_params.clone()
+                (en.type_params.clone(), false)
+            } else if let Some(ps) = builtin_generic_params(ty_base) {
+                (ps, true)
             } else {
                 return;
             };
@@ -11855,6 +11896,23 @@ impl<'a> Mono<'a> {
                 }
                 None => None,
             };
+            if is_builtin {
+                let key = (
+                    tpl as *const ImplDecl as usize,
+                    format!(
+                        "{}${}",
+                        ty_base,
+                        ty_args
+                            .iter()
+                            .map(mangle_type)
+                            .collect::<Vec<_>>()
+                            .join("$")
+                    ),
+                );
+                if !self.instantiated_builtin_impls.insert(key) {
+                    continue;
+                }
+            }
             self.instantiated_generic_impls
                 .insert(tpl as *const ImplDecl as usize);
             let savemap = std::mem::take(&mut self.cur_consts);
@@ -11869,9 +11927,15 @@ impl<'a> Mono<'a> {
                     }
                 }
             }
-            let saved_self = self
-                .current_self_ty
-                .replace(Type::Named(ty_spec.to_string()));
+            let impl_self_ty = if is_builtin {
+                Type::Generic {
+                    name: ty_base.to_string(),
+                    args: ty_args.to_vec(),
+                }
+            } else {
+                Type::Named(ty_spec.to_string())
+            };
+            let saved_self = self.current_self_ty.replace(impl_self_ty.clone());
             let mut methods = Vec::new();
             for m in &tpl.methods {
                 if !m.type_params.is_empty() {
@@ -11895,7 +11959,7 @@ impl<'a> Mono<'a> {
                 type_params: Vec::new(),
                 trait_name,
                 trait_args: Vec::new(),
-                self_ty: Type::Named(ty_spec.to_string()),
+                self_ty: impl_self_ty,
                 methods,
                 span: tpl.span,
             }));

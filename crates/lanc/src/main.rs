@@ -2207,8 +2207,8 @@ impl<T> Drop for ArcWeak<T> {
         l_types::PlatformSpec::from_triple(&chosen, freestanding || boot_image).has_os;
     if uses_clone && clone_hosted {
         // v1：显式 Clone。trait 用 Self 返回（Round 23 的 trait Self 支持）；
-        // 标量直接复制；String 以 string_new + string_push_str 深拷贝；Vec 因 mono 暂不实例化
-        // 内置泛型的泛型 trait impl，先注入常用具体实例 Vec<i64>/Vec<u8>/Vec<String>。
+        // 标量直接复制；String 以 string_new + string_push_str 深拷贝；Vec<T: Clone> 泛型 impl
+        // 依赖 Round 25 mono 的内置泛型 trait impl 实例化（fix_type 触发、Generic self_ty）。
         let clone_src = r#"trait Clone {
     fn clone(&self) Self
 }
@@ -2231,39 +2231,13 @@ impl Clone for String {
         return out
     }
 }
-impl Clone for Vec<i64> {
-    fn clone(&self) Vec<i64> {
-        let mut out: Vec<i64> = vec_with_capacity(vec_len(self))
+impl<T: Clone> Clone for Vec<T> {
+    fn clone(&self) Vec<T> {
+        let mut out: Vec<T> = vec_with_capacity(vec_len(self))
         let mut i: usize = 0usize
         while i < vec_len(self) {
-            let r: &i64 = &self[i]
-            let item: i64 = r.clone()
-            vec_push(out, item)
-            i = i + 1usize
-        }
-        return out
-    }
-}
-impl Clone for Vec<u8> {
-    fn clone(&self) Vec<u8> {
-        let mut out: Vec<u8> = vec_with_capacity(vec_len(self))
-        let mut i: usize = 0usize
-        while i < vec_len(self) {
-            let r: &u8 = &self[i]
-            let item: u8 = r.clone()
-            vec_push(out, item)
-            i = i + 1usize
-        }
-        return out
-    }
-}
-impl Clone for Vec<String> {
-    fn clone(&self) Vec<String> {
-        let mut out: Vec<String> = vec_with_capacity(vec_len(self))
-        let mut i: usize = 0usize
-        while i < vec_len(self) {
-            let r: &String = &self[i]
-            let item: String = r.clone()
+            let r: &T = &self[i]
+            let item: T = r.clone()
             vec_push(out, item)
             i = i + 1usize
         }

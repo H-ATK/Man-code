@@ -7169,6 +7169,17 @@ fn std_clone_trait_v1() {
     let dir = prepare("clone_v1");
     let src = format!(
         r#"{HDR}use std::clone::Clone
+struct PairC {{
+    a: i64,
+    b: String,
+}}
+impl Clone for PairC {{
+    fn clone(&self) PairC {{
+        let bb: String = self.b.clone()
+        let aa: i64 = self.a.clone()
+        return PairC(aa, bb)
+    }}
+}}
 fn main() i64 {{
     let x: i64 = 7i64
     let y: i64 = x.clone()
@@ -7200,6 +7211,20 @@ fn main() i64 {{
     vec_push(vb, 65u8)
     let wb: Vec<u8> = vb.clone()
     if vec_len(wb) != 1usize {{ return 10i64 }}
+    let mut vp: Vec<PairC> = vec_new()
+    vec_push(vp, PairC(1i64, string_from("x")))
+    let wp: Vec<PairC> = vp.clone()
+    vec_push(vp, PairC(2i64, string_from("y")))
+    if vec_len(wp) != 1usize {{ return 11i64 }}
+    let p0: &PairC = &wp[0]
+    if p0.a != 1i64 {{ return 12i64 }}
+    let pb: &String = &p0.b
+    if string_len(pb) != 1usize {{ return 13i64 }}
+    let mut vv: Vec<Vec<i64>> = vec_new()
+    let row: Vec<i64> = vec_new()
+    vec_push(vv, row)
+    let wv: Vec<Vec<i64>> = vv.clone()
+    if vec_len(wv) != 1usize {{ return 14i64 }}
     return 0i64
 }}
 "#
