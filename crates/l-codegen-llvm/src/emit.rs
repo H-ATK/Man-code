@@ -1183,6 +1183,10 @@ pub fn emit_module_opts_debug(
     let std_file_close = std_runtime_used(mir, "fs.close_file");
     let std_file =
         std_file_open || std_file_read || std_file_write || std_file_flush || std_file_close;
+    let std_file_size = std_runtime_used(mir, "fs.file_size");
+    let std_is_dir = std_runtime_used(mir, "fs.is_dir");
+    let std_is_file = std_runtime_used(mir, "fs.is_file");
+    let std_stat = std_file_size || std_is_dir || std_is_file;
     let std_alloc_try = std_runtime_used(mir, "alloc.try_alloc");
     let std_alloc_try_zeroed = std_runtime_used(mir, "alloc.try_alloc_zeroed");
     let std_alloc = std_alloc_try || std_alloc_try_zeroed;
@@ -1228,7 +1232,8 @@ pub fn emit_module_opts_debug(
         || std_currentdir
         || std_setcurdir
         || std_file_open
-        || std_ioerrmsg;
+        || std_ioerrmsg
+        || std_stat;
     // Windows（UCRT）：narrow 路径按当前 locale 解释——先 `setlocale(LC_ALL=0, ".UTF-8")`
     // 让 `fopen`/`getenv` 接受 UTF-8 字节（Windows 10+ UCRT 支持）；Linux 的 fopen 本就按字节=UTF-8。
     let std_win = triple.contains("windows");
@@ -1381,6 +1386,13 @@ pub fn emit_module_opts_debug(
         }
         if std_ioerrmsg {
             decls.push_str("declare ptr @strerror(i32)\n");
+        }
+        if std_stat {
+            decls.push_str(if std_win {
+                "declare i32 @_stat64(ptr, ptr)\n"
+            } else {
+                "declare i32 @stat(ptr, ptr)\n"
+            });
         }
         if std_time {
             decls.push_str("declare i64 @time(ptr)\n");
@@ -3077,6 +3089,68 @@ none:
 
 "#,
                 ));
+            }
+        }
+        if std_stat {
+            let st_size = if std_win { "56" } else { "144" };
+            let stat_call = if std_win { "_stat64" } else { "stat" };
+            let size_off = if std_win { "24" } else { "48" };
+            let mode_off = if std_win { "6" } else { "24" };
+            let mode_load = if std_win {
+                "  %m16 = load i16, ptr %mp\n  %m32 = zext i16 %m16 to i32\n"
+            } else {
+                "  %m32 = load i32, ptr %mp\n"
+            };
+            if std_file_size {
+                if let Some((pay, some_tag, none_tag)) = option_i64_layout(types) {
+                    let fill = |h: &str| {
+                        h.replace("__PAY__", &pay.to_string())
+                            .replace("__SOME__", &some_tag.to_string())
+                            .replace("__NONE__", &none_tag.to_string())
+                            .replace("__ST_SIZE__", st_size)
+                            .replace("__SIZE_OFF__", size_off)
+                            .replace("__STAT__", stat_call)
+                            .replace("__LOCALE__", locale_line)
+                    };
+                    late_helpers.push_str(&fill(
+                        r#"define void @__man_std_fs_file_size(ptr %out, ptr %path, i64 %plen) {
+entry:
+__LOCALE__
+  %p1 = add i64 %plen, 1
+  %pbuf = alloca i8, i64 %p1
+  call void @llvm.memcpy.p0.p0.i64(ptr %pbuf, ptr %path, i64 %plen, i1 false)
+  %pend = getelementptr i8, ptr %pbuf, i64 %plen
+  store i8 0, ptr %pend
+  %st = alloca [__ST_SIZE__ x i8]
+  %r = call i32 @__STAT__(ptr %pbuf, ptr %st)
+  %ok = icmp eq i32 %r, 0
+  br i1 %ok, label %some, label %none
+some:
+  %szp = getelementptr i8, ptr %st, i64 __SIZE_OFF__
+  %sz = load i64, ptr %szp
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %sz, ptr %pay
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+"#,
+                    ));
+                }
+            }
+            let mk_stat_bool = |name: &str, bits: u32| -> String {
+                format!(
+                    "define i1 @__man_std_fs_{name}(ptr %path, i64 %plen) {{\nentry:\n{locale_line}  %p1 = add i64 %plen, 1\n  %pbuf = alloca i8, i64 %p1\n  call void @llvm.memcpy.p0.p0.i64(ptr %pbuf, ptr %path, i64 %plen, i1 false)\n  %pend = getelementptr i8, ptr %pbuf, i64 %plen\n  store i8 0, ptr %pend\n  %st = alloca [{st_size} x i8]\n  %r = call i32 @{stat_call}(ptr %pbuf, ptr %st)\n  %ok = icmp eq i32 %r, 0\n  br i1 %ok, label %chk, label %no\nchk:\n  %mp = getelementptr i8, ptr %st, i64 {mode_off}\n{mode_load}  %anded = and i32 %m32, 61440\n  %is = icmp eq i32 %anded, {bits}\n  ret i1 %is\nno:\n  ret i1 false\n}}\n\n"
+                )
+            };
+            if std_is_dir {
+                late_helpers.push_str(&mk_stat_bool("is_dir", 16384));
+            }
+            if std_is_file {
+                late_helpers.push_str(&mk_stat_bool("is_file", 32768));
             }
         }
     }
@@ -15400,6 +15474,49 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             let t = ctx.tmp();
                             ctx.out
                                 .push_str(&format!("  {t} = call i1 @{helper}(i64 {hv})\n"));
+                            return (t, "i1".to_string());
+                        }
+                        "fs.file_size" => {
+                            let (sv, _st) = emit_operand(ctx, &args[0]);
+                            let sp = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sp} = extractvalue {{ i8*, i64 }} {sv}, 0\n"
+                            ));
+                            let sl = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sl} = extractvalue {{ i8*, i64 }} {sv}, 1\n"
+                            ));
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_fs_file_size(ptr {arr}, ptr {sp}, i64 {sl})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
+                        "fs.is_dir" | "fs.is_file" => {
+                            let (sv, _st) = emit_operand(ctx, &args[0]);
+                            let sp = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sp} = extractvalue {{ i8*, i64 }} {sv}, 0\n"
+                            ));
+                            let sl = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sl} = extractvalue {{ i8*, i64 }} {sv}, 1\n"
+                            ));
+                            let helper = if name == "fs.is_dir" {
+                                "__man_std_fs_is_dir"
+                            } else {
+                                "__man_std_fs_is_file"
+                            };
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i1 @{helper}(ptr {sp}, i64 {sl})\n"
+                            ));
                             return (t, "i1".to_string());
                         }
                         "time.unix_seconds" => {

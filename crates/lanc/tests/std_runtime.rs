@@ -465,6 +465,24 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             vec!["--check"],
             "E-TYPE-MISMATCH",
         ),
+        (
+            "freestanding_fs_file_size",
+            "let _n: Option<i64> = std::fs::file_size(\"x\")",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-FS",
+        ),
+        (
+            "fs_file_size_wrong_arity",
+            "let _n: Option<i64> = std::fs::file_size()",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "fs_is_dir_wrong_type",
+            "let _b: bool = std::fs::is_dir(1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
     ];
     for (tag, body, args, code) in cases {
         let p = dir.join(format!("{tag}.man"));
@@ -1254,4 +1272,50 @@ fn main() i64 {
         String::from_utf8_lossy(&run.stderr)
     );
     assert_eq!(run.stdout, b"hello", "stdin 的 5 字节应经 stdout 回显");
+}
+
+/// 正例：`std::fs::file_size(path) -> Option<i64>`、`std::fs::is_dir(path) -> bool`、
+/// `std::fs::is_file(path) -> bool`（v1 `_stat64`/`stat`）：普通文件 6 字节 → Some(6)、is_file 真、
+/// is_dir 假；目录 → is_dir 真、is_file 假；缺失路径 → file_size None、is_dir/is_file 均假。
+#[test]
+fn host_std_fs_metadata_basic() {
+    let home = prepare("home_fsmeta");
+    let dir = prepare("fsmeta");
+    let file = dir.join("meta.txt");
+    let sub = dir.join("meta_dir");
+    let missing = dir.join("meta_missing.txt");
+    let man = |p: &Path| p.display().to_string().replace('\\', "/");
+    let man_src = r#"fn main() i64 {
+    if !std::fs::write_string("{file}", "abcdef") { return 1i64 }
+    let n: Option<i64> = std::fs::file_size("{file}")
+    let nn: i64 = match n {
+        Option::Some(v) => v,
+        Option::None => -1i64,
+    }
+    if nn != 6i64 { return 2i64 }
+    if !std::fs::is_file("{file}") { return 3i64 }
+    if std::fs::is_dir("{file}") { return 4i64 }
+    if !std::fs::create_dir("{dir}") { return 5i64 }
+    if !std::fs::is_dir("{dir}") { return 6i64 }
+    if std::fs::is_file("{dir}") { return 7i64 }
+    let m: Option<i64> = std::fs::file_size("{missing}")
+    let mnone: bool = match m {
+        Option::Some(_v) => false,
+        Option::None => true,
+    }
+    if !mnone { return 8i64 }
+    if std::fs::is_dir("{missing}") { return 9i64 }
+    if std::fs::is_file("{missing}") { return 10i64 }
+    return 0i64
+}
+"#;
+    let src = format!("{HDR}{man_src}")
+        .replace("{file}", &man(&file))
+        .replace("{dir}", &man(&sub))
+        .replace("{missing}", &man(&missing));
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "fs metadata 程序应 exit 0：{out}{err}");
 }

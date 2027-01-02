@@ -1741,6 +1741,35 @@ impl Checker<'_> {
                 }
                 Some(bool_ty)
             }
+            "fs.file_size" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::file_size` 需要 1 个参数：`std::fs::file_size(path: &Path) -> Option<i64>`",
+                    ));
+                } else {
+                    self.check_std_str_arg(&mut args[0], str_ref, "std::fs::file_size 的路径参数");
+                }
+                Some(option_ty_for(self.types, i64_ty))
+            }
+            "fs.is_dir" | "fs.is_file" => {
+                let what = if name == "fs.is_dir" {
+                    "std::fs::is_dir"
+                } else {
+                    "std::fs::is_file"
+                };
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        format!("`{what}` 需要 1 个参数：`{what}(path: &Path) -> bool`"),
+                    ));
+                } else {
+                    self.check_std_str_arg(&mut args[0], str_ref, &format!("{what} 的路径参数"));
+                }
+                Some(bool_ty)
+            }
             "alloc.try_alloc" | "alloc.try_alloc_zeroed" => {
                 let what = if name == "alloc.try_alloc" {
                     "std::alloc::try_alloc"
