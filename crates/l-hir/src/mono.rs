@@ -943,6 +943,13 @@ fn subst_const_expr(e: &Expr, consts: &HashMap<String, ConstArgValue>) -> Expr {
             count: Box::new(subst_const_expr(count, consts)),
             span: *span,
         },
+        // 2027-01-02 GL-11a：构造器实参里的 const 参数也要替换（泛型聚合返回 `P(N, N)` →
+        // `P(4, 4)`；否则调用方求值剩余字段时会看到未绑定的 `N`）。
+        Expr::Call { callee, args, span } => Expr::Call {
+            callee: callee.clone(),
+            args: args.iter().map(|x| subst_const_expr(x, consts)).collect(),
+            span: *span,
+        },
         other => other.clone(),
     }
 }
@@ -1804,6 +1811,106 @@ impl<'a> Mono<'a> {
         Ok(total)
     }
 
+    /// 2027-01-02 GL-11a：绑定泛型 const fn 模板的 const 泛型参数（供 const 求值用；目前要求
+    /// 模板的全部泛型参数都是 const；缺省尾部按默认值求值）。返回 (参数名, 规范值) 列表。
+    fn bind_const_fn_generic_args(
+        &self,
+        name: &str,
+        tpl: &FnDecl,
+        type_args: &[Type],
+        bound: &HashMap<String, ConstArgValue>,
+        depth: u8,
+        span: Span,
+    ) -> Result<Vec<(String, ConstArgValue)>, String> {
+        if type_args.len() > tpl.type_params.len() {
+            return Err(format!(
+                "泛型 const fn `{name}` 需要 {} 个泛型实参，给了 {} 个",
+                tpl.type_params.len(),
+                type_args.len()
+            ));
+        }
+        let mut local_bound = bound.clone();
+        let mut binds = Vec::new();
+        for (i, p) in tpl.type_params.iter().enumerate() {
+            if !p.is_const {
+                return Err(format!(
+                    "const 求值里的泛型 const fn `{name}` 暂只支持全部泛型参数为 const（类型参数 `{}` 仍不支持）",
+                    p.name
+                ));
+            }
+            let kind = const_param_kind(p);
+            let hint = const_kind_float_bits(kind);
+            let raw = if let Some(a) = type_args.get(i) {
+                match a {
+                    Type::Const(e) => {
+                        self.eval_const_expr_hint(e, &local_bound, depth + 1, hint)?
+                    }
+                    Type::Named(n) => self.eval_const_expr_hint(
+                        &Expr::Path(n.clone(), span),
+                        &local_bound,
+                        depth + 1,
+                        hint,
+                    )?,
+                    _ => {
+                        return Err(format!(
+                            "泛型 const fn `{name}` 的 const 参数 `{}` 需要编译期常量",
+                            p.name
+                        ))
+                    }
+                }
+            } else if let Some(def) = &p.default {
+                self.eval_const_expr_hint(def, &local_bound, depth + 1, hint)?
+            } else {
+                return Err(format!(
+                    "泛型 const fn `{name}` 缺少 const 实参 `{}`",
+                    p.name
+                ));
+            };
+            let v = if const_kind_sint_bits(kind, self.pointer_bits).is_some() {
+                const_sint_normalize(kind, raw, self.pointer_bits)?
+            } else if const_kind_float_bits(kind).is_some() {
+                const_float_normalize(kind, raw)?
+            } else if const_kind_is_int(kind) {
+                match raw {
+                    ConstArgValue::Int(x) => {
+                        if !const_uint_fits(kind, x, self.pointer_bits) {
+                            return Err(format!(
+                                "泛型 const fn `{name}` 的 const 参数 `{}` 值 {x} 超出 {} 范围",
+                                p.name,
+                                const_kind_name(kind)
+                            ));
+                        }
+                        ConstArgValue::Int(x)
+                    }
+                    other => {
+                        return Err(format!(
+                            "泛型 const fn `{name}` 的 const 参数 `{}` 需要 {} 常量，却得到{}",
+                            p.name,
+                            const_kind_name(kind),
+                            const_value_cn(other)
+                        ))
+                    }
+                }
+            } else {
+                match (kind, raw) {
+                    (ConstParamKind::Bool, ConstArgValue::Bool(_))
+                    | (ConstParamKind::Char, ConstArgValue::Char(_)) => raw,
+                    (_, other) => {
+                        return Err(format!(
+                            "泛型 const fn `{name}` 的 const 参数 `{}` 需要 {} 常量，却得到{}",
+                            p.name,
+                            const_kind_name(kind),
+                            const_value_cn(other)
+                        ))
+                    }
+                }
+            };
+            local_bound.insert(p.name.clone(), v);
+            binds.push((p.name.clone(), v));
+        }
+        Ok(binds)
+    }
+
     /// 2027-01-02 GL-11a：const 泛型实参/默认值里调用非泛型 `const fn`（参数绑定、简单 `let`、
     /// 简单 `if`/`else`、`while`/`loop`/`for 整数范围`、局部赋值/复合赋值、`break`/`continue`、
     /// `return`/尾表达式；递归有界、循环迭代预算 4096；函数作用域隔离，分支局部不外泄）。
@@ -1817,13 +1924,61 @@ impl<'a> Mono<'a> {
         if depth > 32 {
             return Err("const 泛型 const fn 调用嵌套过深/存在循环".to_string());
         }
-        let Expr::Path(name, _) = callee else {
-            return Err("const 泛型实参里的函数调用只支持直接写 const fn 名".to_string());
-        };
-        let Some(f) = self.const_fns.get(name) else {
-            return Err(format!(
-                "const 泛型实参里的 `{name}` 不是本文件可调用的非泛型 const fn（struct 构造/普通函数/泛型函数/方法调用暂不支持）"
-            ));
+        // 2027-01-02 GL-11a：`tw::<3>(x)` 形式的泛型 const fn 调用——用原模板体 + 本求值器按实参绑定
+        // const 泛型参数（不生成 MIR 实例），因此 const 泛型实参/默认值里也能调用泛型 const fn。
+        let (name, f, generic_binds): (&str, &FnDecl, Vec<(String, ConstArgValue)>) = match callee {
+            Expr::Path(name, sp) => {
+                if let Some(f) = self.const_fns.get(name).copied() {
+                    (name.as_str(), f, Vec::new())
+                } else if let Some(tpl) = self.generics.get(name).copied() {
+                    // 裸调用泛型 const fn：按尾部默认值绑定（与运行时单态化裸调用一致）。
+                    if !tpl.is_const {
+                        return Err(format!("`{name}` 不是 const fn，不能用于编译期常量"));
+                    }
+                    if tpl.receiver.is_some() {
+                        return Err(format!(
+                            "const 求值里的方法调用 `{name}` 暂不支持（需要 `&self` 接收者）"
+                        ));
+                    }
+                    let binds =
+                        self.bind_const_fn_generic_args(name, tpl, &[], bound, depth + 1, *sp)?;
+                    (name.as_str(), tpl, binds)
+                } else {
+                    return Err(format!(
+                        "const 泛型实参里的 `{name}` 不是本文件可调用的非泛型 const fn（struct 构造/普通函数/泛型函数/方法调用暂不支持）"
+                    ));
+                }
+            }
+            Expr::GenericPath {
+                name,
+                type_args,
+                rest,
+                span,
+            } => {
+                if !rest.is_empty() {
+                    return Err(format!(
+                        "`{name}::<...>::{}`：泛型 const fn 没有变体/成员",
+                        rest.join("::")
+                    ));
+                }
+                let Some(tpl) = self.generics.get(name).copied() else {
+                    return Err(format!(
+                        "const 泛型实参里的泛型调用 `{name}::<...>` 不是本文件的泛型 const fn"
+                    ));
+                };
+                if !tpl.is_const {
+                    return Err(format!("`{name}` 不是 const fn，不能用于编译期常量"));
+                }
+                if tpl.receiver.is_some() {
+                    return Err(format!(
+                        "const 求值里的方法调用 `{name}::<...>` 暂不支持（需要 `&self` 接收者）"
+                    ));
+                }
+                let binds =
+                    self.bind_const_fn_generic_args(name, tpl, type_args, bound, depth + 1, *span)?;
+                (name.as_str(), tpl, binds)
+            }
+            _ => return Err("const 泛型实参里的函数调用只支持直接写 const fn 名".to_string()),
         };
         if args.len() != f.params.len() {
             return Err(format!(
@@ -1834,6 +1989,9 @@ impl<'a> Mono<'a> {
         }
         let mut env = ConstFnEnv::new();
         env.push_scope();
+        for (n, v) in &generic_binds {
+            env.declare(n.clone(), *v);
+        }
         for (p, a) in f.params.iter().zip(args.iter()) {
             let v = self.eval_const_expr_hint(a, bound, depth + 1, const_float_decl_bits(&p.ty))?;
             env.declare(p.name.clone(), v);
@@ -2487,31 +2645,59 @@ impl<'a> Mono<'a> {
                         // 2027-01-02 GL-11a：标量值模型装不下聚合（局部数组/枚举/结构体等）时，
                         // 回退到聚合返回同源的符号体求值器：把实参代入函数体得到返回表达式，
                         // 再按标量表达式求值；仍受深度/迭代预算约束。
-                        if let Expr::Path(name, _) = callee.as_ref() {
-                            if self.const_fns.contains_key(name) {
-                                // 实参必须先按标量求值通过（含未使用参数：除零/越界等错误不能被回退绕过）；
-                                // 仅当实参是标量值模型装不下的聚合字面量时才允许继续回退。
-                                let args_ok = args.iter().all(|a| {
-                                    match self.eval_const_expr_hint(a, bound, depth + 1, None) {
-                                        Ok(_) => true,
-                                        Err(e) => {
-                                            e.contains("仅支持整数/bool/字符/浮点")
-                                        }
-                                    }
-                                });
-                                if !args_ok {
-                                    return Err(scalar_err);
+                        let agg_target: Option<(String, &FnDecl, Vec<(String, ConstArgValue)>)> =
+                            match callee.as_ref() {
+                                Expr::Path(name, _) => {
+                                    self.const_fns.get(name).copied().map(|f| {
+                                        (name.clone(), f, Vec::new())
+                                    })
                                 }
-                                if let Ok(expr) = self.const_fn_aggregate_return(name, args, bound)
-                                {
-                                    if let Ok(expr) =
-                                        self.expand_const_aggregate_init(expr, bound)
-                                    {
-                                        if let Ok(v) =
-                                            self.eval_const_expr_hint(&expr, bound, depth + 1, hint)
+                                Expr::GenericPath {
+                                    name,
+                                    type_args,
+                                    rest,
+                                    span,
+                                } if rest.is_empty() => {
+                                    match self.generics.get(name).copied() {
+                                        Some(tpl)
+                                            if tpl.is_const && tpl.receiver.is_none() =>
                                         {
-                                            return Ok(v);
+                                            self.bind_const_fn_generic_args(
+                                                name,
+                                                tpl,
+                                                type_args,
+                                                bound,
+                                                depth + 1,
+                                                *span,
+                                            )
+                                            .ok()
+                                            .map(|b| (name.clone(), tpl, b))
                                         }
+                                        _ => None,
+                                    }
+                                }
+                                _ => None,
+                            };
+                        if let Some((name, f, binds)) = agg_target {
+                            // 实参必须先按标量求值通过（含未使用参数：除零/越界等错误不能被回退绕过）；
+                            // 仅当实参是标量值模型装不下的聚合字面量时才允许继续回退。
+                            let args_ok = args.iter().all(|a| {
+                                match self.eval_const_expr_hint(a, bound, depth + 1, None) {
+                                    Ok(_) => true,
+                                    Err(e) => e.contains("仅支持整数/bool/字符/浮点"),
+                                }
+                            });
+                            if !args_ok {
+                                return Err(scalar_err);
+                            }
+                            if let Ok(expr) = self.const_fn_aggregate_return_with_binds(
+                                &name, f, args, bound, &binds,
+                            ) {
+                                if let Ok(expr) = self.expand_const_aggregate_init(expr, bound) {
+                                    if let Ok(v) =
+                                        self.eval_const_expr_hint(&expr, bound, depth + 1, hint)
+                                    {
+                                        return Ok(v);
                                     }
                                 }
                             }
@@ -3160,6 +3346,42 @@ impl<'a> Mono<'a> {
         let mut fuel = 4096u32;
         match self.aggregate_block(name, &f.body, &mut env, bound, 0, &mut fuel)? {
             AggFlow::Value(expr) => Ok(expr),
+            AggFlow::Normal => Err(format!("const fn `{name}` 没有返回值")),
+            AggFlow::Break | AggFlow::Continue => {
+                Err("const fn 的 `break`/`continue` 只能出现在循环里".to_string())
+            }
+        }
+    }
+
+    /// 2027-01-02 GL-11a：泛型 const fn 模板的聚合返回符号求值（const 泛型参数绑定进 bound）。
+    fn const_fn_aggregate_return_with_binds(
+        &self,
+        name: &str,
+        f: &FnDecl,
+        args: &[Expr],
+        bound: &HashMap<String, ConstArgValue>,
+        binds: &[(String, ConstArgValue)],
+    ) -> Result<Expr, String> {
+        if args.len() != f.params.len() {
+            return Err(format!(
+                "const fn `{name}` 需要 {} 个实参，给了 {} 个",
+                f.params.len(),
+                args.len()
+            ));
+        }
+        let mut local_bound = bound.clone();
+        for (n, v) in binds {
+            local_bound.insert(n.clone(), *v);
+        }
+        let mut env = AggEnv::new();
+        env.push_scope();
+        for (p, a) in f.params.iter().zip(args.iter()) {
+            env.declare(p.name.clone(), a.clone());
+        }
+        let mut fuel = 4096u32;
+        let binds_map: HashMap<String, ConstArgValue> = binds.iter().cloned().collect();
+        match self.aggregate_block(name, &f.body, &mut env, &local_bound, 0, &mut fuel)? {
+            AggFlow::Value(expr) => Ok(subst_const_expr(&expr, &binds_map)),
             AggFlow::Normal => Err(format!("const fn `{name}` 没有返回值")),
             AggFlow::Break | AggFlow::Continue => {
                 Err("const fn 的 `break`/`continue` 只能出现在循环里".to_string())
@@ -3988,14 +4210,42 @@ impl<'a> Mono<'a> {
         let mut init = init;
         for _ in 0..16 {
             if let Expr::Call { callee, args, .. } = &init {
-                let Expr::Path(fname, _) = callee.as_ref() else {
-                    break;
-                };
-                if self.all_structs.contains_key(fname) || !self.const_fns.contains_key(fname) {
-                    break;
+                match callee.as_ref() {
+                    Expr::Path(fname, _) => {
+                        if self.all_structs.contains_key(fname)
+                            || !self.const_fns.contains_key(fname)
+                        {
+                            break;
+                        }
+                        init = self.const_fn_aggregate_return(fname, args, bound)?;
+                        continue;
+                    }
+                    Expr::GenericPath {
+                        name,
+                        type_args,
+                        rest,
+                        span,
+                    } => {
+                        if !rest.is_empty() {
+                            break;
+                        }
+                        let Some(tpl) = self.generics.get(name).copied() else {
+                            break;
+                        };
+                        if self.all_structs.contains_key(name)
+                            || !tpl.is_const
+                            || tpl.receiver.is_some()
+                        {
+                            break;
+                        }
+                        let binds =
+                            self.bind_const_fn_generic_args(name, tpl, type_args, bound, 0, *span)?;
+                        init = self
+                            .const_fn_aggregate_return_with_binds(name, tpl, args, bound, &binds)?;
+                        continue;
+                    }
+                    _ => break,
                 }
-                init = self.const_fn_aggregate_return(fname, args, bound)?;
-                continue;
             }
             if let Expr::Match {
                 scrutinee, arms, ..
@@ -4978,7 +5228,9 @@ impl<'a> Mono<'a> {
             Type::Cap(inner) => Type::Cap(Box::new(self.fix_type(inner, _map))),
             Type::Array { elem, len } => Type::Array {
                 elem: Box::new(self.fix_type(elem, _map)),
-                len: Box::new(subst_const_expr(len, &self.cur_consts)),
+                // 2027-01-02 GL-11a：长度表达式同时做 const 参数替换与泛型 const fn 调用单态化
+                // （`[u8; tw::<2usize>(5usize)]` → `tw$k2(5usize)`）。
+                len: Box::new(self.rewrite_expr(len, _map)),
             },
             Type::Slice { elem } => Type::Slice {
                 elem: Box::new(self.fix_type(elem, _map)),
@@ -5906,10 +6158,7 @@ impl<'a> Mono<'a> {
                     ty: self.ty(&f.ty, map),
                     // OQ-U-05：位宽表达式里的 const 泛型参数（`struct S<const N: usize> { f: u8 : N }`）
                     // 与数组长度同源替换（`self.cur_consts`；`N + 1`/`8 - N` 等表达式递归替换）。
-                    bit_width: f
-                        .bit_width
-                        .clone()
-                        .map(|w| subst_const_expr(&w, &self.cur_consts)),
+                    bit_width: f.bit_width.clone().map(|w| self.rewrite_expr(&w, map)),
                     span: f.span,
                 })
                 .collect(),
@@ -6092,10 +6341,7 @@ impl<'a> Mono<'a> {
                         name: f.name.clone(),
                         ty: self.ty(&f.ty, &map),
                         // OQ-U-05：泛型 struct 实例化时替换位宽里的 const 泛型参数（与上同源）。
-                        bit_width: f
-                            .bit_width
-                            .clone()
-                            .map(|w| subst_const_expr(&w, &self.cur_consts)),
+                        bit_width: f.bit_width.clone().map(|w| self.rewrite_expr(&w, &map)),
                         span: f.span,
                     })
                     .collect();

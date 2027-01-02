@@ -7,7 +7,8 @@
 //! `for` 数组遍历（数组字面量/重复/顶层 const 数组，含 `&`/`&mut` 引用）；`assert(cond[, msg])`、`assert_eq(a, b[, msg])`/
 //! `assert_ne(a, b[, msg])` 语句与枚举 `match`（变体/载荷绑定/守卫）亦支持；标量 const fn 函数体内
 //! 局部数组/结构体/枚举（含枚举 `match`·`if let`）经聚合求值器回退亦支持（2027-01-02）；
-//! 非 const/泛型枚举模式/循环预算/arity/未使用参数错误/递归边界显式诊断。
+//! 泛型 const fn 调用（全部泛型参数为 const；显式/默认实参、嵌套调用、聚合返回字段）经 mono 单态化后
+//! 在长度位置可用（2027-01-02）；非 const/泛型枚举模式/循环预算/arity/未使用参数错误/递归边界显式诊断。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -903,5 +904,50 @@ fn main() i64 {
         c,
         Some(0),
         "长度位置标量 const fn 的聚合回退（局部数组/枚举/结构体）应 exit 0：{out}{err}"
+    );
+}
+
+#[test]
+fn const_fn_len_generic_const_fn_calls_run() {
+    let body = r#"
+struct P {
+    a: usize,
+    b: usize
+}
+const fn tw<const N: usize>(x: usize) usize { return x + N }
+const fn total(x: usize) usize { return tw::<3usize>(x) }
+const fn addd<const N: usize = 2>(x: usize) usize { return x + N }
+const fn usedef(x: usize) usize { return addd(x) }
+const fn mkarr<const N: usize>(x: usize) (usize, usize) { return (x, x + N) }
+const fn mkpair<const N: usize>() P { return P(N, N) }
+const fn chain<const N: usize>(x: usize) usize { return addd::<N>(tw::<N>(x)) }
+struct Buf {
+    data: [u8; total(4usize)]
+}
+fn main() i64 {
+    let a: [u8; total(4usize)] = [0u8; 7]
+    if a[6] != 0u8 { return 1i64 }
+    let b: [u8; tw::<2usize>(5usize)] = [0u8; 7]
+    if b[6] != 0u8 { return 2i64 }
+    let c: [u8; usedef(5usize)] = [0u8; 7]
+    if c[6] != 0u8 { return 3i64 }
+    let d: [u8; mkarr::<3usize>(2usize).1] = [0u8; 5]
+    if d[4] != 0u8 { return 4i64 }
+    let e: [u8; mkpair::<4usize>().a] = [0u8; 4]
+    if e[3] != 0u8 { return 5i64 }
+    let f: [u8; mkpair::<4usize>().b] = [0u8; 4]
+    if f[3] != 0u8 { return 6i64 }
+    let g: [u8; chain::<2usize>(1usize)] = [0u8; 5]
+    if g[4] != 0u8 { return 7i64 }
+    let h: Buf = Buf([0u8; 7])
+    if h.data[6] != 0u8 { return 8i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("generic-const-fn-len", body, "--run");
+    assert_eq!(
+        c,
+        Some(0),
+        "数组长度/结构体字段长度里调用泛型 const fn（含嵌套调用与聚合字段）应 exit 0：{out}{err}"
     );
 }

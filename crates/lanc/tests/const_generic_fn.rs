@@ -10,7 +10,8 @@
 //! `for` 数组遍历（数组字面量/重复/顶层 const 数组，含 const fn 返回数组与 `&`/`&mut` 引用）；`assert(cond[, msg])`、
 //! `assert_eq(a, b[, msg])`/`assert_ne(a, b[, msg])` 语句与枚举 `match`（变体/载荷绑定/守卫）亦支持
 //! （2027-01-02）；标量 const fn 函数体内局部数组/结构体/枚举（含枚举 `match`·`if let`）经聚合求值器回退
-//! 亦支持（2027-01-02）；泛型枚举模式/普通函数/泛型函数/方法仍显式拒绝。
+//! 亦支持（2027-01-02）；泛型 const fn 调用（全部泛型参数为 const；显式/默认实参、嵌套调用与聚合返回字段）
+//! 2027-01-02 已支持；非 const 泛型函数/方法/普通函数仍显式拒绝。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -791,4 +792,99 @@ fn main() i64 {
         Some(0),
         "const 泛型实参/默认值里标量 const fn 的聚合回退应 exit 0：{out}{err}"
     );
+}
+
+#[test]
+fn const_generic_fn_generic_const_fn_calls_run() {
+    let body = r#"
+struct P {
+    a: usize,
+    b: usize
+}
+const fn tw<const N: usize>(x: usize) usize { return x + N }
+const fn total(x: usize) usize { return tw::<3usize>(x) }
+const fn addd<const N: usize = 2>(x: usize) usize { return x + N }
+const fn usedef(x: usize) usize { return addd(x) }
+const fn mulc<const N: usize, const M: usize>(x: usize) usize { return x * N + M }
+const fn mulc_val() usize { return mulc::<2usize, 5usize>(1usize) }
+const fn twice<const N: usize>(x: usize) usize { return tw::<N>(x) + tw::<N>(x) }
+const fn twice_val() usize { return twice::<2usize>(1usize) }
+const fn mkarr<const N: usize>(x: usize) (usize, usize) { return (x, x + N) }
+const fn mkpair<const N: usize>() P { return P(N, N) }
+const fn arr_tail(x: usize) usize { return mkarr::<3usize>(x).1 }
+const fn pair_a() usize { return mkpair::<4usize>().a }
+const fn chain<const N: usize>(x: usize) usize { return addd::<N>(tw::<N>(x)) }
+const fn chain_val() usize { return chain::<2usize>(1usize) }
+const fn mixc<const N: usize, const M: i64>(x: i64) i64 { return x + N as i64 + M }
+const fn mixc_val() i64 { return mixc::<2usize, -1i64>(5i64) }
+fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
+fn i64f<const N: i64>() i64 { return N }
+fn main() i64 {
+    if buf::<total(4usize)>([0u8; 7]) != 7i64 { return 1i64 }
+    if buf::<usedef(5usize)>([0u8; 7]) != 7i64 { return 2i64 }
+    if buf::<mulc_val()>([0u8; 7]) != 7i64 { return 3i64 }
+    if buf::<twice_val()>([0u8; 6]) != 6i64 { return 4i64 }
+    if buf::<arr_tail(2usize)>([0u8; 5]) != 5i64 { return 5i64 }
+    if buf::<pair_a()>([0u8; 4]) != 4i64 { return 6i64 }
+    if buf::<chain_val()>([0u8; 5]) != 5i64 { return 7i64 }
+    if i64f::<mixc_val()>() != 6i64 { return 8i64 }
+    let a: [u8; total(4usize)] = [0u8; 7]
+    if a[6] != 0u8 { return 9i64 }
+    let b: [u8; tw::<2usize>(5usize)] = [0u8; 7]
+    if b[6] != 0u8 { return 10i64 }
+    let c: [u8; chain::<2usize>(1usize)] = [0u8; 5]
+    if c[4] != 0u8 { return 11i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("generic-const-fn", body, "--run");
+    assert_eq!(
+        c,
+        Some(0),
+        "const 泛型实参里调用泛型 const fn（显式/默认/递归/多参/聚合返回字段）应 exit 0：{out}{err}"
+    );
+}
+
+#[test]
+fn const_generic_fn_generic_const_fn_boundaries() {
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "type_param_unsupported",
+            "const fn id<T>(x: T) T { return x }\nconst fn bad() usize { return id::<usize>(1usize) }\nfn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }\nfn main() i64 { return buf::<bad()>([0u8; 1]) }\n",
+            "E-TYPE-MISMATCH",
+            "暂只支持全部泛型参数为 const",
+        ),
+        (
+            "generic_arg_kind",
+            "const fn tw<const N: usize>(x: usize) usize { return x + N }\nconst fn bad() usize { return tw::<true>(1usize) }\nfn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }\nfn main() i64 { return buf::<bad()>([0u8; 1]) }\n",
+            "E-TYPE-MISMATCH",
+            "需要 usize 常量",
+        ),
+        (
+            "generic_arg_arity",
+            "const fn tw<const N: usize>(x: usize) usize { return x + N }\nconst fn bad() usize { return tw::<1usize, 2usize>(1usize) }\nfn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }\nfn main() i64 { return buf::<bad()>([0u8; 1]) }\n",
+            "E-TYPE-MISMATCH",
+            "需要 1 个泛型实参",
+        ),
+        (
+            "bare_missing_default",
+            "const fn tw<const N: usize>(x: usize) usize { return x + N }\nconst fn bad() usize { return tw(1usize) }\nfn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }\nfn main() i64 { return buf::<bad()>([0u8; 1]) }\n",
+            "E-TYPE-MISMATCH",
+            "缺少 const 实参",
+        ),
+        (
+            "non_const_generic_fn",
+            "fn helper<T>(x: T) T { return x }\nconst fn bad() usize { return helper::<usize>(1usize) }\nfn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }\nfn main() i64 { return buf::<bad()>([0u8; 1]) }\n",
+            "E-TYPE-MISMATCH",
+            "不是 const fn",
+        ),
+    ];
+    for (tag, body, code, needle) in cases {
+        let (c, _out, err) = run(tag, body, "--check");
+        assert_eq!(c, Some(1), "[{tag}] 应失败：{err}");
+        assert!(
+            err.contains(code) && err.contains(needle),
+            "[{tag}] 应含 {code} +「{needle}」：{err}"
+        );
+    }
 }
