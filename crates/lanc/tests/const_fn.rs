@@ -826,7 +826,7 @@ fn const_fn_boundaries_are_diagnostics() {
         ),
         (
             "const_fn_in_array_len.man".to_string(),
-            "const fn len() usize { let (a, b) = (1usize, 2usize)\n return a + b }\nstruct S {\n    a: [u8; len()],\n}\nfn main() i64 { return 0i64 }\n"
+            "enum K { A, B }\nconst fn len() usize { if let K::A = K::A { return 1usize }\n return 2usize }\nstruct S {\n    a: [u8; len()],\n}\nfn main() i64 { return 0i64 }\n"
                 .to_string(),
             "E-UNSUPPORTED",
             "暂只支持",

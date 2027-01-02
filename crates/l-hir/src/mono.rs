@@ -2654,6 +2654,84 @@ impl<'a> Mono<'a> {
         }
     }
 
+    /// 2027-01-02 GL-11a：聚合返回符号求值的单层模式匹配（`match`/`if let`/`while let`/
+    /// `let ... else`）。返回 `Some(bindings)` 表示匹配（载荷绑定为表达式）；`None` 表示不匹配。
+    fn agg_match_pattern(
+        &self,
+        pat: &MatchPat,
+        value: &Expr,
+        bound: &HashMap<String, ConstArgValue>,
+    ) -> Result<Option<HashMap<String, Expr>>, String> {
+        match pat {
+            MatchPat::Wild => Ok(Some(HashMap::new())),
+            MatchPat::Variant { path, bindings, .. } => {
+                let enum_variant = match value {
+                    Expr::Variant { path: vpath, .. } => Some((vpath, Vec::<Expr>::new())),
+                    Expr::Call { callee, args, .. } => match callee.as_ref() {
+                        Expr::Variant { path: vpath, .. } => Some((vpath, args.clone())),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                let Some((vpath, vargs)) = enum_variant else {
+                    return Ok(None);
+                };
+                if path != vpath {
+                    return Ok(None);
+                }
+                if bindings.len() != vargs.len() {
+                    return Err(format!(
+                        "枚举变体模式有 {} 个载荷绑定，却匹配 {} 个实参",
+                        bindings.len(),
+                        vargs.len()
+                    ));
+                }
+                let mut map = HashMap::new();
+                for (b, a) in bindings.iter().zip(vargs.iter()) {
+                    if let Some(name) = b {
+                        map.insert(name.clone(), a.clone());
+                    }
+                }
+                Ok(Some(map))
+            }
+            MatchPat::GenericVariant { .. } => Err(
+                "const 聚合的 match/if let/let else 暂不支持泛型枚举模式（mono 之后应已实例化）"
+                    .to_string(),
+            ),
+            MatchPat::Bool { value: want, .. } => {
+                let v = self.eval_const_expr_hint(value, bound, 0, None)?;
+                Ok(match v {
+                    ConstArgValue::Bool(b) if b == *want => Some(HashMap::new()),
+                    _ => None,
+                })
+            }
+            MatchPat::Char { value: want, .. } => {
+                let v = self.eval_const_expr_hint(value, bound, 0, None)?;
+                Ok(match v {
+                    ConstArgValue::Char(c) if c == *want => Some(HashMap::new()),
+                    _ => None,
+                })
+            }
+            MatchPat::Int {
+                value: want,
+                negative,
+                ..
+            } => {
+                let v = self.eval_const_expr_hint(value, bound, 0, None)?;
+                let p = if *negative {
+                    want.wrapping_neg()
+                } else {
+                    *want
+                };
+                Ok(match v {
+                    ConstArgValue::Int(x) if x == p => Some(HashMap::new()),
+                    _ => None,
+                })
+            }
+            MatchPat::Error => Err("match 模式有语法错误，无法求值".to_string()),
+        }
+    }
+
     /// 2027-01-02 GL-11a：`for v in <数组>` 的迭代数组元素（数组字面量/重复数组/顶层 const 数组）。
     fn agg_array_elems(
         &self,
@@ -2962,8 +3040,107 @@ impl<'a> Mono<'a> {
                 self.eval_const_fn_assert(&e, bound, depth)?;
                 Ok(AggFlow::Normal)
             }
+            Stmt::IfLet {
+                pat,
+                scrutinee,
+                guard,
+                then,
+                otherwise,
+                ..
+            } => {
+                let mut e = subst_expr_map(scrutinee, &env.values);
+                if let Expr::Path(n, _) = &e {
+                    if !bound.contains_key(n) && !self.cur_consts.contains_key(n) {
+                        e = self.const_aggregate_init(&e, bound, 0)?;
+                    }
+                } else {
+                    e = self.const_aggregate_init(&e, bound, 0)?;
+                }
+                let e = self.expand_const_aggregate_init(e, bound)?;
+                let matched = self.agg_match_pattern(pat, &e, bound)?;
+                if let Some(bindings) = matched {
+                    let guard_ok = match guard {
+                        Some(g) => {
+                            let g = subst_expr_map(g, &env.values);
+                            let g = subst_expr_map(&g, &bindings);
+                            let gv = self.eval_const_expr_hint(&g, bound, 0, None)?;
+                            match gv {
+                                ConstArgValue::Bool(b) => b,
+                                _ => {
+                                    return Err(
+                                        "const fn 的 if let 守卫条件必须是 bool 常量".to_string(),
+                                    )
+                                }
+                            }
+                        }
+                        None => true,
+                    };
+                    if guard_ok {
+                        env.push_scope();
+                        for (bind_name, v) in bindings {
+                            env.declare(bind_name, v);
+                        }
+                        let flow = self.aggregate_block(name, then, env, bound, depth + 1, fuel);
+                        env.pop_scope();
+                        return flow;
+                    }
+                }
+                if let Some(other) = otherwise {
+                    self.aggregate_stmt(name, other, env, bound, depth + 1, fuel)
+                } else {
+                    Ok(AggFlow::Normal)
+                }
+            }
+            Stmt::LetElse {
+                pat,
+                init,
+                guard,
+                else_block,
+                ..
+            } => {
+                let mut e = subst_expr_map(init, &env.values);
+                if let Expr::Path(n, _) = &e {
+                    if !bound.contains_key(n) && !self.cur_consts.contains_key(n) {
+                        e = self.const_aggregate_init(&e, bound, 0)?;
+                    }
+                } else {
+                    e = self.const_aggregate_init(&e, bound, 0)?;
+                }
+                let e = self.expand_const_aggregate_init(e, bound)?;
+                let mut matched = self.agg_match_pattern(pat, &e, bound)?;
+                if let (Some(bindings), Some(g)) = (&matched, guard) {
+                    let g = subst_expr_map(g, &env.values);
+                    let g = subst_expr_map(&g, bindings);
+                    let gv = self.eval_const_expr_hint(&g, bound, 0, None)?;
+                    match gv {
+                        ConstArgValue::Bool(true) => {}
+                        ConstArgValue::Bool(false) => matched = None,
+                        _ => {
+                            return Err(
+                                "const fn 的 let ... else 守卫条件必须是 bool 常量".to_string(),
+                            )
+                        }
+                    }
+                }
+                if let Some(bindings) = matched {
+                    for (bind_name, v) in bindings {
+                        env.declare(bind_name, v);
+                    }
+                    Ok(AggFlow::Normal)
+                } else {
+                    let flow =
+                        self.aggregate_block(name, else_block, env, bound, depth + 1, fuel)?;
+                    match flow {
+                        AggFlow::Normal => Err(
+                            "const fn 的 `let ... else` 的 else 块没有发散（需要 return/break/continue）"
+                                .to_string(),
+                        ),
+                        other => Ok(other),
+                    }
+                }
+            }
             _ => Err(format!(
-                "const fn `{name}` 返回聚合时暂只支持 `let`、局部变量/字段/常量下标赋值、`if`/`else`、`while`/`loop`/`for`、`break`/`continue`、`return`/尾表达式；其它语句暂不支持"
+                "const fn `{name}` 返回聚合时暂只支持 `let`、局部变量/字段/常量下标赋值、`if`/`else`、`if let`/`while let`/`let ... else`、`while`/`loop`/`for`、`break`/`continue`、`return`/尾表达式；其它语句暂不支持"
             )),
         }
     }

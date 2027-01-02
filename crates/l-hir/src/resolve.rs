@@ -4498,6 +4498,84 @@ impl Resolver<'_> {
         }
     }
 
+    /// 2027-01-02 GL-11a：聚合返回符号求值的单层模式匹配（`match`/`if let`/`while let`/
+    /// `let ... else`）。返回 `Some(bindings)` 表示匹配（载荷绑定为表达式）；`None` 表示不匹配。
+    fn agg_match_pattern(
+        &self,
+        pat: &ast::MatchPat,
+        value: &ast::Expr,
+    ) -> Result<Option<HashMap<String, ast::Expr>>, String> {
+        use ast::Expr as E;
+        match pat {
+            ast::MatchPat::Wild => Ok(Some(HashMap::new())),
+            ast::MatchPat::Variant { path, bindings, .. } => {
+                let enum_variant = match value {
+                    E::Variant { path: vpath, .. } => Some((vpath, Vec::<ast::Expr>::new())),
+                    E::Call { callee, args, .. } => match callee.as_ref() {
+                        E::Variant { path: vpath, .. } => Some((vpath, args.clone())),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                let Some((vpath, vargs)) = enum_variant else {
+                    return Ok(None);
+                };
+                if path != vpath {
+                    return Ok(None);
+                }
+                if bindings.len() != vargs.len() {
+                    return Err(format!(
+                        "枚举变体模式有 {} 个载荷绑定，却匹配 {} 个实参",
+                        bindings.len(),
+                        vargs.len()
+                    ));
+                }
+                let mut map = HashMap::new();
+                for (b, a) in bindings.iter().zip(vargs.iter()) {
+                    if let Some(name) = b {
+                        map.insert(name.clone(), a.clone());
+                    }
+                }
+                Ok(Some(map))
+            }
+            ast::MatchPat::GenericVariant { .. } => Err(
+                "const 聚合的 match/if let/let else 暂不支持泛型枚举模式（mono 之后应已实例化）"
+                    .to_string(),
+            ),
+            ast::MatchPat::Bool { value: want, .. } => {
+                let v = self.eval_agg_scalar(value, 0)?;
+                Ok(match v {
+                    LenVal::Bool(b) if b == *want => Some(HashMap::new()),
+                    _ => None,
+                })
+            }
+            ast::MatchPat::Char { value: want, .. } => {
+                let v = self.eval_agg_scalar(value, 0)?;
+                Ok(match v {
+                    LenVal::Char(c) if c == *want => Some(HashMap::new()),
+                    _ => None,
+                })
+            }
+            ast::MatchPat::Int {
+                value: want,
+                negative,
+                ..
+            } => {
+                let v = self.eval_agg_scalar(value, 0)?;
+                let p = if *negative {
+                    want.wrapping_neg()
+                } else {
+                    *want
+                };
+                Ok(match v {
+                    LenVal::Int(x) if x == p => Some(HashMap::new()),
+                    _ => None,
+                })
+            }
+            ast::MatchPat::Error => Err("match 模式有语法错误，无法求值".to_string()),
+        }
+    }
+
     /// 2027-01-02 GL-11a：`for v in <数组>` 的迭代数组元素（数组字面量/重复数组/顶层 const 数组）。
     fn agg_array_elems(&self, e: &ast::Expr) -> Result<Vec<ast::Expr>, String> {
         use ast::Expr as E;
@@ -4800,8 +4878,86 @@ impl Resolver<'_> {
                 self.eval_agg_assert(e, env)?;
                 Ok(AggFlow::Normal)
             }
+            ast::Stmt::IfLet {
+                pat,
+                scrutinee,
+                guard,
+                then,
+                otherwise,
+                ..
+            } => {
+                let e = subst_len_locals(scrutinee, &env.values);
+                let e = self.agg_resolve_expr(&e)?;
+                let matched = self.agg_match_pattern(pat, &e)?;
+                if let Some(bindings) = matched {
+                    let guard_ok = match guard {
+                        Some(g) => {
+                            let g = subst_len_locals(g, &env.values);
+                            let g = subst_len_locals(&g, &bindings);
+                            let g = self.agg_reduce_expr(&g, 0)?;
+                            self.eval_agg_cond(&g)?
+                        }
+                        None => true,
+                    };
+                    if guard_ok {
+                        env.push_scope();
+                        for (bind_name, v) in bindings {
+                            env.declare(bind_name, v);
+                        }
+                        let flow = self.aggregate_block(name, then, env, depth + 1, fuel);
+                        env.pop_scope();
+                        return flow;
+                    }
+                }
+                if let Some(other) = otherwise {
+                    self.aggregate_stmt(name, other, env, depth + 1, fuel)
+                } else {
+                    Ok(AggFlow::Normal)
+                }
+            }
+            ast::Stmt::LetElse {
+                pat,
+                init,
+                guard,
+                else_block,
+                ..
+            } => {
+                let e = subst_len_locals(init, &env.values);
+                let e = self.agg_resolve_expr(&e)?;
+                let mut matched = self.agg_match_pattern(pat, &e)?;
+                if let (Some(bindings), Some(g)) = (&matched, guard) {
+                    let g = subst_len_locals(g, &env.values);
+                    let g = subst_len_locals(&g, bindings);
+                    let g = self.agg_reduce_expr(&g, 0)?;
+                    match self.eval_agg_cond(&g) {
+                        Ok(true) => {}
+                        Ok(false) => matched = None,
+                        Err(why) => {
+                            return Err(format!(
+                                "const fn 的 let ... else 守卫条件无法求值：{why}"
+                            ))
+                        }
+                    }
+                }
+                if let Some(bindings) = matched {
+                    for (bind_name, v) in bindings {
+                        env.declare(bind_name, v);
+                    }
+                    Ok(AggFlow::Normal)
+                } else {
+                    let flow =
+                        self.aggregate_block(name, else_block, env, depth + 1, fuel)?;
+                    match flow {
+                        AggFlow::Normal => Err(
+                            "const fn 的 `let ... else` 的 else 块没有发散（需要 return/break/continue）"
+                                .to_string(),
+                        ),
+                        other => Ok(other),
+                    }
+                }
+            }
             _ => Err(format!(
-                "const fn `{name}` 返回聚合时暂只支持 `let`、局部变量/字段/常量下标赋值、`if`/`else`、`while`/`loop`/`for`、`break`/`continue`、`return`/尾表达式；其它语句暂不支持"
+                "const fn `{name}` 返回聚合时暂只支持 `let`、局部变量/字段/常量下标赋值、`if`/`else`、`if let`/`while let`/`let ... else`、`while`/`loop`/`for`、`break`/`continue`、`return`/尾表达式；其它语句暂不支持"
             )),
         }
     }
