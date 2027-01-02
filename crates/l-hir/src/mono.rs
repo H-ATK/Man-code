@@ -59,6 +59,19 @@ fn expr_key(e: &Expr) -> String {
         Expr::Bool(b, _) => b.to_string(),
         Expr::Char(c, _) => format!("c{}", *c as u32),
         Expr::Path(n, _) => format!("p{}", escape_ident(n)),
+        // 2027-01-02 GL-11a：有符号 const 值归一化后是 `-Ni*`（`Unary Neg`）；类型身份必须按值稳定，
+        // 不能落入下面的 Debug 哈希（Debug 含 Span 偏移，同一值在不同调用点会得到不同实例名）。
+        Expr::Paren(inner) => expr_key(inner),
+        Expr::Unary {
+            op: ast::UnOp::Neg,
+            expr,
+            ..
+        } => format!("-{}", expr_key(expr)),
+        Expr::Unary {
+            op: ast::UnOp::Not,
+            expr,
+            ..
+        } => format!("!{}", expr_key(expr)),
         other => {
             // 非字面量常量表达式：稳定 FNV-1a over Debug 文本（只用于 mangling 区分）。
             let text = format!("{other:?}");
@@ -189,6 +202,12 @@ fn type_expr_mentions(t: &Type, name: &str) -> bool {
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum ConstArgValue {
     Int(u64),
+    /// 2027-01-02 GL-11a：有符号整数常量（`i8`/`i16`/`i32`/`i64` const 参数及其运算）。
+    /// `raw` 为按 `bits` 截断的二补码位型，符号值用 `l_types::const_eval::int_sext` 还原。
+    SInt {
+        raw: u64,
+        bits: u16,
+    },
     Bool(bool),
     /// 2027-01-01 GL-11a：字符常量（`'A'`；顶层 const 实参仍须 `as usize`，比较/`as` 可用）。
     Char(char),
@@ -203,6 +222,7 @@ impl ConstArgValue {
     fn as_int(self) -> Option<u64> {
         match self {
             Self::Int(v) => Some(v),
+            Self::SInt { .. } => None,
             Self::Bool(_) | Self::Char(_) | Self::Float { .. } => None,
         }
     }
@@ -337,6 +357,10 @@ enum ConstParamKind {
     U16,
     U32,
     U64,
+    I8,
+    I16,
+    I32,
+    I64,
     Bool,
     Char,
 }
@@ -349,6 +373,10 @@ fn const_param_kind(p: &ast::TypeParam) -> ConstParamKind {
         Some(Type::Scalar(ast::ScalarTy::U16)) => ConstParamKind::U16,
         Some(Type::Scalar(ast::ScalarTy::U32)) => ConstParamKind::U32,
         Some(Type::Scalar(ast::ScalarTy::U64)) => ConstParamKind::U64,
+        Some(Type::Scalar(ast::ScalarTy::I8)) => ConstParamKind::I8,
+        Some(Type::Scalar(ast::ScalarTy::I16)) => ConstParamKind::I16,
+        Some(Type::Scalar(ast::ScalarTy::I32)) => ConstParamKind::I32,
+        Some(Type::Scalar(ast::ScalarTy::I64)) => ConstParamKind::I64,
         _ => ConstParamKind::Usize,
     }
 }
@@ -360,6 +388,10 @@ fn const_kind_name(k: ConstParamKind) -> &'static str {
         ConstParamKind::U16 => "u16",
         ConstParamKind::U32 => "u32",
         ConstParamKind::U64 => "u64",
+        ConstParamKind::I8 => "i8",
+        ConstParamKind::I16 => "i16",
+        ConstParamKind::I32 => "i32",
+        ConstParamKind::I64 => "i64",
         ConstParamKind::Bool => "bool",
         ConstParamKind::Char => "char",
     }
@@ -384,7 +416,12 @@ fn const_kind_uint_max(k: ConstParamKind) -> Option<u64> {
         ConstParamKind::U16 => Some(u16::MAX as u64),
         ConstParamKind::U32 => Some(u32::MAX as u64),
         ConstParamKind::Usize | ConstParamKind::U64 => Some(u64::MAX),
-        ConstParamKind::Bool | ConstParamKind::Char => None,
+        ConstParamKind::Bool
+        | ConstParamKind::Char
+        | ConstParamKind::I8
+        | ConstParamKind::I16
+        | ConstParamKind::I32
+        | ConstParamKind::I64 => None,
     }
 }
 
@@ -395,10 +432,228 @@ fn const_uint_fits(k: ConstParamKind, v: u64) -> bool {
     }
 }
 
-/// const 绑定值的类型名（诊断用）。
+/// 有符号整数 const 参数（`i8`/`i16`/`i32`/`i64`；`isize` 暂不支持）。
+fn const_kind_sint_bits(k: ConstParamKind) -> Option<u16> {
+    match k {
+        ConstParamKind::I8 => Some(8),
+        ConstParamKind::I16 => Some(16),
+        ConstParamKind::I32 => Some(32),
+        ConstParamKind::I64 => Some(64),
+        _ => None,
+    }
+}
+
+/// 有符号整数参数的类型名。
+fn const_sint_name(bits: u16) -> &'static str {
+    match bits {
+        8 => "i8",
+        16 => "i16",
+        32 => "i32",
+        _ => "i64",
+    }
+}
+
+/// 有符号整数 `bits` 宽的取值范围（含端点）。
+fn const_sint_range(bits: u16) -> (i128, i128) {
+    let hi = if bits >= 64 {
+        i64::MAX as i128
+    } else {
+        (1i128 << (bits - 1)) - 1
+    };
+    let lo = -hi - 1;
+    (lo, hi)
+}
+
+/// 将二补码位型按 `bits` 截断。
+fn const_sint_mask(bits: u16) -> u64 {
+    if bits >= 64 {
+        u64::MAX
+    } else {
+        (1u64 << bits) - 1
+    }
+}
+
+/// 把有符号值（i128）规整为 `bits` 宽二补码位型。
+fn const_sint_raw(v: i128, bits: u16) -> u64 {
+    (v as u64) & const_sint_mask(bits)
+}
+
+/// 字面量/类型关键字对应的有符号整数位宽（`isize` 暂不支持）。
+fn const_signed_suffix_bits(s: &str) -> Option<u16> {
+    match s {
+        "i8" => Some(8),
+        "i16" => Some(16),
+        "i32" => Some(32),
+        "i64" => Some(64),
+        _ => None,
+    }
+}
+
+/// `as` 目标的有符号整数位宽（`i8`/`i16`/`i32`/`i64`；`isize` 暂不支持）。
+fn const_arg_sint_bits(ty: &Type) -> Option<u16> {
+    match ty {
+        Type::Scalar(ast::ScalarTy::I8) => Some(8),
+        Type::Scalar(ast::ScalarTy::I16) => Some(16),
+        Type::Scalar(ast::ScalarTy::I32) => Some(32),
+        Type::Scalar(ast::ScalarTy::I64) => Some(64),
+        Type::Named(n) => const_signed_suffix_bits(n),
+        _ => None,
+    }
+}
+
+/// 把某个值规范化为 `kind` 对应的 `SInt`（正整数/无符号位型须在有符号范围内）。
+fn const_sint_normalize(kind: ConstParamKind, v: ConstArgValue) -> Result<ConstArgValue, String> {
+    let bits = const_kind_sint_bits(kind).unwrap_or(64);
+    let (lo, hi) = const_sint_range(bits);
+    let sv = match v {
+        ConstArgValue::Int(x) => x as i128,
+        ConstArgValue::SInt { raw, bits: from } => l_types::const_eval::int_sext(raw, from) as i128,
+        other => {
+            return Err(format!(
+                "却得到{}（{} 参数只接受整数常量；其它类型请用 `as` 转换）",
+                const_value_cn(other),
+                const_sint_name(bits)
+            ))
+        }
+    };
+    if sv < lo || sv > hi {
+        return Err(format!(
+            "值 {sv} 超出 {} 范围（{lo}..={hi}）",
+            const_sint_name(bits)
+        ));
+    }
+    Ok(ConstArgValue::SInt {
+        raw: const_sint_raw(sv, bits),
+        bits,
+    })
+}
+
+/// 有符号字面量 AST（`5i8`/`-1i64`/默认值规整结果）→ `SInt`。
+fn const_sint_literal(e: &Expr, bits: u16) -> Option<ConstArgValue> {
+    let (lo, hi) = const_sint_range(bits);
+    match e {
+        Expr::Int { value, .. } => {
+            let v = *value as i128;
+            if v < lo || v > hi {
+                return None;
+            }
+            Some(ConstArgValue::SInt {
+                raw: const_sint_raw(v, bits),
+                bits,
+            })
+        }
+        Expr::Paren(inner) => const_sint_literal(inner, bits),
+        Expr::Unary {
+            op: ast::UnOp::Neg,
+            expr: inner,
+            ..
+        } => {
+            let v = const_int_literal(inner)? as i128;
+            let sv = -v;
+            if sv < lo || sv > hi {
+                return None;
+            }
+            Some(ConstArgValue::SInt {
+                raw: const_sint_raw(sv, bits),
+                bits,
+            })
+        }
+        _ => None,
+    }
+}
+
+/// 有符号常量值 → 规整字面量表达式（负数写成 `-Ni*`；`bits` 决定后缀）。
+fn const_value_to_expr(v: ConstArgValue, span: Span) -> Expr {
+    match v {
+        ConstArgValue::Int(n) => Expr::Int {
+            value: n,
+            suffix: None,
+            span,
+        },
+        ConstArgValue::SInt { raw, bits } => {
+            let sv = l_types::const_eval::int_sext(raw, bits) as i128;
+            let name = const_sint_name(bits).to_string();
+            if sv < 0 {
+                Expr::Unary {
+                    op: ast::UnOp::Neg,
+                    expr: Box::new(Expr::Int {
+                        value: (-sv) as u64,
+                        suffix: Some(name),
+                        span,
+                    }),
+                    span,
+                }
+            } else {
+                Expr::Int {
+                    value: sv as u64,
+                    suffix: Some(name),
+                    span,
+                }
+            }
+        }
+        ConstArgValue::Bool(b) => Expr::Bool(b, span),
+        ConstArgValue::Char(c) => Expr::Char(c, span),
+        ConstArgValue::Float { v, bits } => Expr::Float {
+            value: v,
+            suffix: Some(if bits == 32 {
+                "f32".to_string()
+            } else {
+                "f64".to_string()
+            }),
+            span,
+        },
+    }
+}
+
+/// 若比较/算术任一侧是有符号整数，取出按共同位宽符号扩展后的两侧值。
+fn const_sint_pair(
+    a: ConstArgValue,
+    b: ConstArgValue,
+) -> Result<Option<(i128, i128, u16)>, String> {
+    let to_signed = |v: ConstArgValue, bits: u16| -> Result<i128, String> {
+        match v {
+            ConstArgValue::SInt { raw, bits: from } => {
+                if from != bits {
+                    return Err(
+                        "const 表达式有符号整数宽度不一致（需要显式 `as` 转换）".to_string()
+                    );
+                }
+                Ok(l_types::const_eval::int_sext(raw, from) as i128)
+            }
+            ConstArgValue::Int(x) => {
+                let (lo, hi) = const_sint_range(bits);
+                if (x as i128) < lo || (x as i128) > hi {
+                    return Err(format!(
+                        "const 表达式整数 {x} 超出 {} 范围",
+                        const_sint_name(bits)
+                    ));
+                }
+                Ok(x as i128)
+            }
+            _ => Err("const 表达式有符号整数与其它类型混用（需要显式 `as` 转换）".to_string()),
+        }
+    };
+    match (a, b) {
+        (ConstArgValue::SInt { bits: ba, .. }, ConstArgValue::SInt { bits: bb, .. }) => {
+            if ba != bb {
+                return Err("const 表达式有符号整数宽度不一致（需要显式 `as` 转换）".to_string());
+            }
+            Ok(Some((to_signed(a, ba)?, to_signed(b, ba)?, ba)))
+        }
+        (ConstArgValue::SInt { bits, .. }, _) => {
+            Ok(Some((to_signed(a, bits)?, to_signed(b, bits)?, bits)))
+        }
+        (_, ConstArgValue::SInt { bits, .. }) => {
+            Ok(Some((to_signed(a, bits)?, to_signed(b, bits)?, bits)))
+        }
+        _ => Ok(None),
+    }
+}
+
 fn const_value_cn(v: ConstArgValue) -> &'static str {
     match v {
         ConstArgValue::Int(_) => "整数",
+        ConstArgValue::SInt { .. } => "有符号整数",
         ConstArgValue::Bool(_) => "布尔值",
         ConstArgValue::Char(_) => "字符",
         ConstArgValue::Float { .. } => "浮点数",
@@ -424,6 +679,7 @@ fn usize_const_reject(v: ConstArgValue, named: bool) -> String {
         }
         ConstArgValue::Float { .. } => "浮点数（可 `as usize` 转换）".to_string(),
         ConstArgValue::Int(_) => "整数".to_string(),
+        ConstArgValue::SInt { .. } => "有符号整数（可 `as usize` 转换）".to_string(),
     }
 }
 
@@ -490,13 +746,7 @@ fn const_char_literal(e: &Expr) -> Option<char> {
 fn subst_const_expr(e: &Expr, consts: &HashMap<String, ConstArgValue>) -> Expr {
     match e {
         Expr::Path(n, s) => match consts.get(n) {
-            Some(ConstArgValue::Int(v)) => Expr::Int {
-                value: *v,
-                suffix: None,
-                span: *s,
-            },
-            Some(ConstArgValue::Bool(b)) => Expr::Bool(*b, *s),
-            Some(ConstArgValue::Char(c)) => Expr::Char(*c, *s),
+            Some(v) => const_value_to_expr(*v, *s),
             _ => Expr::Path(n.clone(), *s),
         },
         Expr::Unary { op, expr, span } => Expr::Unary {
@@ -827,6 +1077,15 @@ impl<'a> Mono<'a> {
                                 }
                             }
                         }
+                        ConstParamKind::I8
+                        | ConstParamKind::I16
+                        | ConstParamKind::I32
+                        | ConstParamKind::I64 => {
+                            let bits = const_kind_sint_bits(const_param_kind(p)).unwrap_or(64);
+                            if let Some(v) = const_sint_literal(e, bits) {
+                                consts.insert(p.name.clone(), v);
+                            }
+                        }
                     }
                 }
             } else {
@@ -902,10 +1161,22 @@ impl<'a> Mono<'a> {
                         tp.name
                     ));
                 };
+                let value = if const_kind_sint_bits(kind).is_some() {
+                    const_sint_normalize(kind, value).map_err(|why| {
+                        format!(
+                            "泛型 {tpl_kind} `{name}` 的 const 参数 `{}` 需要 {} 常量：{why}",
+                            tp.name,
+                            const_kind_name(kind)
+                        )
+                    })?
+                } else {
+                    value
+                };
                 let ok = match (kind, value) {
                     (ConstParamKind::Bool, ConstArgValue::Bool(_))
                     | (ConstParamKind::Char, ConstArgValue::Char(_)) => true,
                     (k, ConstArgValue::Int(v)) if const_kind_is_int(k) => const_uint_fits(k, v),
+                    (k, ConstArgValue::SInt { .. }) if const_kind_sint_bits(k).is_some() => true,
                     _ => false,
                 };
                 if !ok {
@@ -1965,7 +2236,24 @@ impl<'a> Mono<'a> {
             return Err("常量表达式嵌套过深/存在循环引用".to_string());
         }
         match e {
-            Expr::Int { value, .. } => Ok(ConstArgValue::Int(*value)),
+            Expr::Int { value, suffix, .. } => {
+                if let Some(s) = suffix.as_deref() {
+                    if let Some(bits) = const_signed_suffix_bits(s) {
+                        let (_, hi) = const_sint_range(bits);
+                        if (*value as i128) > hi {
+                            return Err(format!(
+                                "const 表达式整数字面量 `{value}{s}` 超出 {} 范围",
+                                const_sint_name(bits)
+                            ));
+                        }
+                        return Ok(ConstArgValue::SInt {
+                            raw: (*value) & const_sint_mask(bits),
+                            bits,
+                        });
+                    }
+                }
+                Ok(ConstArgValue::Int(*value))
+            }
             Expr::Bool(b, _) => Ok(ConstArgValue::Bool(*b)),
             // 2027-01-01 GL-11a：字符常量（比较/`as usize` 可用；顶层交给 const_arg_value 报需要 usize）。
             Expr::Char(c, _) => Ok(ConstArgValue::Char(*c)),
@@ -2090,6 +2378,9 @@ impl<'a> Mono<'a> {
                     ConstArgValue::Int(_) => Err(
                         "const 表达式 `!` 只能作用于布尔操作数（得到整数）".to_string(),
                     ),
+                    ConstArgValue::SInt { .. } => Err(
+                        "const 表达式 `!` 只能作用于布尔操作数（得到有符号整数）".to_string(),
+                    ),
                     ConstArgValue::Char(_) => Err(
                         "const 表达式 `!` 只能作用于布尔操作数（得到字符）".to_string(),
                     ),
@@ -2103,26 +2394,54 @@ impl<'a> Mono<'a> {
                 expr,
                 ..
             } => {
+                // 有符号最小值的字面量写法（`-128i8`/`-32768i16`/`-2147483648i32`/`-9223372036854775808i64`）：
+                // 正的部分本身超出有符号上限，先在此按二补码接受，避免 `128i8` 先被范围检查拒掉。
+                let mut inner = expr.as_ref();
+                while let Expr::Paren(p) = inner {
+                    inner = p.as_ref();
+                }
+                if let Expr::Int {
+                    value,
+                    suffix: Some(s),
+                    ..
+                } = inner
+                {
+                    if let Some(bits) = const_signed_suffix_bits(s) {
+                        let (lo, _) = const_sint_range(bits);
+                        if (*value as i128) == -lo {
+                            return Ok(ConstArgValue::SInt {
+                                raw: const_sint_raw(lo, bits),
+                                bits,
+                            });
+                        }
+                    }
+                }
                 let v0 = self.eval_const_expr_hint(expr, bound, depth, hint)?;
-                let v = match v0 {
-                    ConstArgValue::Int(v) => v,
+                match v0 {
+                    ConstArgValue::SInt { raw, bits } => Ok(ConstArgValue::SInt {
+                        raw: raw.wrapping_neg() & const_sint_mask(bits),
+                        bits,
+                    }),
+                    ConstArgValue::Int(v) => {
+                        if v == 0 {
+                            Ok(ConstArgValue::Int(0))
+                        } else {
+                            Ok(ConstArgValue::SInt {
+                                raw: 0u64.wrapping_sub(v),
+                                bits: 64,
+                            })
+                        }
+                    }
                     ConstArgValue::Bool(_) => {
-                        return Err("const 表达式 `-` 需要整数操作数（得到 bool）".to_string())
+                        Err("const 表达式 `-` 需要整数操作数（得到 bool）".to_string())
                     }
                     ConstArgValue::Char(_) => {
-                        return Err("const 表达式 `-` 需要整数操作数（得到字符）".to_string())
+                        Err("const 表达式 `-` 需要整数操作数（得到字符）".to_string())
                     }
-                    ConstArgValue::Float { v, bits } => {
-                        return Ok(ConstArgValue::Float {
-                            v: -l_types::const_eval::float_round(v, bits),
-                            bits,
-                        })
-                    }
-                };
-                if v == 0 {
-                    Ok(ConstArgValue::Int(0))
-                } else {
-                    Err(format!("const 表达式得到负数 `-{v}`（需要 usize 常量）"))
+                    ConstArgValue::Float { v, bits } => Ok(ConstArgValue::Float {
+                        v: -l_types::const_eval::float_round(v, bits),
+                        bits,
+                    }),
                 }
             }
             // 2027-01-01 GL-11a：`as` 支持无符号整数（截断；usize/u64 恒等；bool/char/浮点→整数）
@@ -2133,6 +2452,10 @@ impl<'a> Mono<'a> {
                     return match v {
                         ConstArgValue::Int(x) => Ok(ConstArgValue::Float {
                             v: l_types::const_eval::int_to_float(x, 64, false, to_bits),
+                            bits: to_bits,
+                        }),
+                        ConstArgValue::SInt { raw, bits } => Ok(ConstArgValue::Float {
+                            v: l_types::const_eval::int_to_float(raw, bits, true, to_bits),
                             bits: to_bits,
                         }),
                         ConstArgValue::Float { v: x, bits: from } => {
@@ -2150,9 +2473,27 @@ impl<'a> Mono<'a> {
                         ),
                     };
                 }
+                // 2027-01-02 GL-11a：`as` 到有符号整数（i8/i16/i32/i64；截断/符号扩展）。
+                if let Some(to_bits) = const_arg_sint_bits(ty) {
+                    let mask = const_sint_mask(to_bits);
+                    let raw = match v {
+                        ConstArgValue::Int(x) => x & mask,
+                        ConstArgValue::SInt { raw, bits } => {
+                            const_sint_raw(l_types::const_eval::int_sext(raw, bits) as i128, to_bits)
+                        }
+                        ConstArgValue::Bool(b) => (b as u64) & mask,
+                        ConstArgValue::Char(c) => (c as u32 as u64) & mask,
+                        ConstArgValue::Float { v: x, bits } => l_types::const_eval::float_to_int(
+                            l_types::const_eval::float_round(x, bits),
+                            to_bits,
+                            true,
+                        )?,
+                    };
+                    return Ok(ConstArgValue::SInt { raw, bits: to_bits });
+                }
                 let Some(to_bits) = const_arg_uint_bits(ty) else {
                     return Err(
-                        "const 泛型表达式的 `as` 只支持无符号整数类型（u8/u16/u32/u64/usize）或浮点类型（f32/f64）"
+                        "const 泛型表达式的 `as` 只支持整数类型（u8/u16/u32/u64/usize、i8/i16/i32/i64）或浮点类型（f32/f64）"
                             .to_string(),
                     );
                 };
@@ -2163,6 +2504,9 @@ impl<'a> Mono<'a> {
                 };
                 Ok(ConstArgValue::Int(match v {
                     ConstArgValue::Int(x) => x & mask,
+                    ConstArgValue::SInt { raw, bits } => {
+                        (l_types::const_eval::int_sext(raw, bits) as u64) & mask
+                    }
                     ConstArgValue::Bool(b) => (b as u64) & mask,
                     ConstArgValue::Char(c) => (c as u32 as u64) & mask,
                     ConstArgValue::Float { v: x, bits } => l_types::const_eval::float_to_int(
@@ -2224,6 +2568,8 @@ impl<'a> Mono<'a> {
                                 y,
                                 bx,
                             )
+                        } else if let Some((x, y, _)) = const_sint_pair(a, b)? {
+                            x == y
                         } else {
                             let x = a.as_int().ok_or_else(|| {
                                 "const 表达式比较需要同为整数或同为 bool（或同为字符/浮点；得到混用）"
@@ -2265,6 +2611,13 @@ impl<'a> Mono<'a> {
                                 ast::BinOp::Gt => x > y,
                                 _ => x >= y,
                             }
+                        } else if let Some((x, y, _)) = const_sint_pair(a, b)? {
+                            match op {
+                                ast::BinOp::Lt => x < y,
+                                ast::BinOp::Le => x <= y,
+                                ast::BinOp::Gt => x > y,
+                                _ => x >= y,
+                            }
                         } else {
                             let x = match a {
                                 ConstArgValue::Int(v) => v,
@@ -2286,6 +2639,12 @@ impl<'a> Mono<'a> {
                                             .to_string(),
                                     )
                                 }
+                                ConstArgValue::SInt { .. } => {
+                                    return Err(
+                                        "const 表达式大小比较需要同为整数、同为字符或同为浮点（得到混用）"
+                                            .to_string(),
+                                    )
+                                }
                             };
                             let y = match b {
                                 ConstArgValue::Int(v) => v,
@@ -2302,6 +2661,12 @@ impl<'a> Mono<'a> {
                                     )
                                 }
                                 ConstArgValue::Float { .. } => {
+                                    return Err(
+                                        "const 表达式大小比较需要同为整数、同为字符或同为浮点（得到混用）"
+                                            .to_string(),
+                                    )
+                                }
+                                ConstArgValue::SInt { .. } => {
                                     return Err(
                                         "const 表达式大小比较需要同为整数、同为字符或同为浮点（得到混用）"
                                             .to_string(),
@@ -2351,6 +2716,61 @@ impl<'a> Mono<'a> {
                 {
                     return Err("整数与浮点不能直接混用（需要显式 `as` 转换）".to_string());
                 }
+                if let Some((x, y, bits)) = const_sint_pair(a, b)? {
+                    let (lo, hi) = const_sint_range(bits);
+                    let name = const_sint_name(bits);
+                    let checked = |r: i128, what: &str| -> Result<u64, String> {
+                        if r < lo || r > hi {
+                            return Err(format!(
+                                "const 表达式有符号溢出（{what} 超出 {name} 范围）"
+                            ));
+                        }
+                        Ok(const_sint_raw(r, bits))
+                    };
+                    let mask = const_sint_mask(bits);
+                    let raw = match op {
+                        ast::BinOp::Add => checked(x + y, "加法")?,
+                        ast::BinOp::Sub => checked(x - y, "减法")?,
+                        ast::BinOp::Mul => checked(x * y, "乘法")?,
+                        ast::BinOp::Div => {
+                            if y == 0 {
+                                return Err("const 表达式除零".to_string());
+                            }
+                            checked(x / y, "除法")?
+                        }
+                        ast::BinOp::Rem => {
+                            if y == 0 {
+                                return Err("const 表达式除零".to_string());
+                            }
+                            checked(x % y, "取余")?
+                        }
+                        ast::BinOp::BitAnd => (x as u64 & y as u64) & mask,
+                        ast::BinOp::BitOr => (x as u64 | y as u64) & mask,
+                        ast::BinOp::BitXor => (x as u64 ^ y as u64) & mask,
+                        ast::BinOp::Shl => {
+                            if y < 0 || y >= bits as i128 {
+                                return Err(format!(
+                                    "const 表达式移位位数 `{y}` 超出 {name} 范围"
+                                ));
+                            }
+                            ((x as u64) << (y as u32)) & mask
+                        }
+                        ast::BinOp::Shr => {
+                            if y < 0 || y >= bits as i128 {
+                                return Err(format!(
+                                    "const 表达式移位位数 `{y}` 超出 {name} 范围"
+                                ));
+                            }
+                            ((x >> (y as u32)) as u64) & mask
+                        }
+                        _ => {
+                            return Err(
+                                "const 表达式不支持的二元运算符（有符号整数）".to_string()
+                            )
+                        }
+                    };
+                    return Ok(ConstArgValue::SInt { raw, bits });
+                }
                 let a = match a {
                     ConstArgValue::Int(v) => v,
                     ConstArgValue::Bool(_) => {
@@ -2365,6 +2785,9 @@ impl<'a> Mono<'a> {
                     }
                     ConstArgValue::Float { .. } => {
                         return Err("整数与浮点不能直接混用（需要显式 `as` 转换）".to_string())
+                    }
+                    ConstArgValue::SInt { .. } => {
+                        return Err("const 表达式有符号整数与其它类型混用（需要显式 `as` 转换）".to_string())
                     }
                 };
                 let b = match b {
@@ -2381,6 +2804,9 @@ impl<'a> Mono<'a> {
                     }
                     ConstArgValue::Float { .. } => {
                         return Err("整数与浮点不能直接混用（需要显式 `as` 转换）".to_string())
+                    }
+                    ConstArgValue::SInt { .. } => {
+                        return Err("const 表达式有符号整数与其它类型混用（需要显式 `as` 转换）".to_string())
                     }
                 };
                 let v = match op {
@@ -2677,22 +3103,7 @@ impl<'a> Mono<'a> {
 
     fn agg_normalize(&self, e: &Expr, bound: &HashMap<String, ConstArgValue>, span: Span) -> Expr {
         match self.eval_const_expr_hint(e, bound, 0, None) {
-            Ok(ConstArgValue::Int(x)) => Expr::Int {
-                value: x,
-                suffix: None,
-                span,
-            },
-            Ok(ConstArgValue::Bool(b)) => Expr::Bool(b, span),
-            Ok(ConstArgValue::Char(c)) => Expr::Char(c, span),
-            Ok(ConstArgValue::Float { v, bits }) => Expr::Float {
-                value: v,
-                suffix: Some(if bits == 32 {
-                    "f32".to_string()
-                } else {
-                    "f64".to_string()
-                }),
-                span,
-            },
+            Ok(v) => const_value_to_expr(v, span),
             Err(_) => e.clone(),
         }
     }
@@ -3184,24 +3595,7 @@ impl<'a> Mono<'a> {
                         span: *span,
                     };
                     let v = self.eval_const_expr_hint(&bin, bound, 0, None)?;
-                    let lit = match v {
-                        ConstArgValue::Int(x) => Expr::Int {
-                            value: x,
-                            suffix: None,
-                            span: *span,
-                        },
-                        ConstArgValue::Bool(b) => Expr::Bool(b, *span),
-                        ConstArgValue::Char(c) => Expr::Char(c, *span),
-                        ConstArgValue::Float { v, bits } => Expr::Float {
-                            value: v,
-                            suffix: Some(if bits == 32 {
-                                "f32".to_string()
-                            } else {
-                                "f64".to_string()
-                            }),
-                            span: *span,
-                        },
-                    };
+                    let lit = const_value_to_expr(v, *span);
                     self.agg_set_place(place, lit, env, bound)?;
                 }
                 Ok(AggFlow::Normal)
@@ -3540,6 +3934,13 @@ impl<'a> Mono<'a> {
             ConstArgValue::Float { .. } => {
                 return Err("const 数组下标必须是整数常量（得到浮点数）".to_string())
             }
+            ConstArgValue::SInt { raw, bits } => {
+                let sv = l_types::const_eval::int_sext(raw, bits);
+                if sv < 0 {
+                    return Err(format!("const 表达式得到负数 `{sv}`（需要 usize 常量）"));
+                }
+                return Err(format!("const 数组下标必须是 usize（得到有符号整数 {sv}）"));
+            }
         };
         match init {
             Expr::ArrayLit { elems, .. } => {
@@ -3616,6 +4017,10 @@ impl<'a> Mono<'a> {
             ConstParamKind::Char => "char const 实参写 `'A'`、字符常量名或字符比较（如 `C < 'Z'`）；整数参数用 `const N: usize`（字符转整数用 `'A' as usize`）",
             ConstParamKind::Usize => "const 实参写整数、字符转换（`'A' as usize`）、浮点转换（如 `(3.7 as usize)`/`F as usize`）、顶层 const 名、`N`、聚合字段 `T.1`/`S.x`、数组下标 `A[1]`（顶层 const 元组/结构体/数组；可嵌套/别名/字段后标）、`+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑（如 `(N > 2) as usize`、`(a && b) as usize`）、`as` 无符号整数转换表达式；不得用运行时值/类型",
             ConstParamKind::U8 | ConstParamKind::U16 | ConstParamKind::U32 | ConstParamKind::U64 => "const 实参写非负整数/当前参数/顶层 const 名/聚合字段/数组下标，以及 `+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑与 `as` 无符号整数转换；值须在参数类型范围内；不得用运行时值/类型",
+            ConstParamKind::I8
+            | ConstParamKind::I16
+            | ConstParamKind::I32
+            | ConstParamKind::I64 => "const 实参写有符号整数（负数如 `-1i64`、`(-5i8 + 2i8)`）、当前参数/顶层 const 名/聚合字段/数组下标，以及 `+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑与 `as` 转换；值须在参数类型范围内；有无符号混用须显式 `as`；不得用运行时值/类型",
         };
         let want = const_kind_name(kind);
         let (v, via_name) = match a {
@@ -3660,11 +4065,27 @@ impl<'a> Mono<'a> {
                 return None;
             }
         };
-        let ok = match (kind, v) {
-            (ConstParamKind::Bool, ConstArgValue::Bool(_))
-            | (ConstParamKind::Char, ConstArgValue::Char(_)) => true,
-            (k, ConstArgValue::Int(x)) if const_kind_is_int(k) => const_uint_fits(k, x),
-            _ => false,
+        let (v, ok) = if const_kind_sint_bits(kind).is_some() {
+            match const_sint_normalize(kind, v) {
+                Ok(nv) => (nv, true),
+                Err(why) => {
+                    self.err(
+                        codes::TYPE_MISMATCH,
+                        span,
+                        format!("泛型 `{base}` 的 const 参数 `{pname}` 需要 {want} 常量：{why}"),
+                        help,
+                    );
+                    return None;
+                }
+            }
+        } else {
+            let ok = match (kind, v) {
+                (ConstParamKind::Bool, ConstArgValue::Bool(_))
+                | (ConstParamKind::Char, ConstArgValue::Char(_)) => true,
+                (k, ConstArgValue::Int(x)) if const_kind_is_int(k) => const_uint_fits(k, x),
+                _ => false,
+            };
+            (v, ok)
         };
         if ok {
             return Some(v);
@@ -3740,6 +4161,23 @@ impl<'a> Mono<'a> {
                 } else {
                     format!(
                         "泛型 `{base}` 的 const 参数 `{pname}` 需要 {want} 常量，却得到{}（`const U: {want}` 只接受无符号整数常量）",
+                        const_value_cn(v)
+                    )
+                };
+                self.err(codes::TYPE_MISMATCH, span, msg, help);
+            }
+            ConstParamKind::I8
+            | ConstParamKind::I16
+            | ConstParamKind::I32
+            | ConstParamKind::I64 => {
+                let msg = if let Some(n) = via_name {
+                    format!(
+                        "泛型 `{base}` 的 const 参数 `{pname}` 需要 {want} 常量：实参 `{n}` 是{}（`const I: {want}` 只接受有符号整数常量）",
+                        const_value_cn(v)
+                    )
+                } else {
+                    format!(
+                        "泛型 `{base}` 的 const 参数 `{pname}` 需要 {want} 常量，却得到{}（`const I: {want}` 只接受有符号整数常量）",
                         const_value_cn(v)
                     )
                 };
@@ -3870,6 +4308,19 @@ impl<'a> Mono<'a> {
                             );
                             return None;
                         }
+                        (ConstParamKind::Usize, Ok(v)) => {
+                            self.err(
+                                codes::TYPE_MISMATCH,
+                                span,
+                                format!(
+                                    "泛型 `{base}` 的 const 参数 `{}` 的默认值需要 usize 常量，却得到{}",
+                                    p.name,
+                                    const_value_cn(v)
+                                ),
+                                "默认值写整数或 `(…) as usize`；有符号整数/比较结果须显式转换",
+                            );
+                            return None;
+                        }
                         (
                             ConstParamKind::U8
                             | ConstParamKind::U16
@@ -3914,6 +4365,28 @@ impl<'a> Mono<'a> {
                             );
                             return None;
                         }
+                        (
+                            k @ (ConstParamKind::I8
+                            | ConstParamKind::I16
+                            | ConstParamKind::I32
+                            | ConstParamKind::I64),
+                            Ok(v),
+                        ) => match const_sint_normalize(k, v) {
+                            Ok(nv) => Type::Const(Box::new(const_value_to_expr(nv, span))),
+                            Err(why) => {
+                                self.err(
+                                    codes::TYPE_MISMATCH,
+                                    span,
+                                    format!(
+                                        "泛型 `{base}` 的 const 参数 `{}` 的默认值需要 {} 常量：{why}",
+                                        p.name,
+                                        const_kind_name(k)
+                                    ),
+                                    "默认值须在参数类型范围内（有符号整数）",
+                                );
+                                return None;
+                            }
+                        },
                         (_, Err(msg)) => {
                             let want = const_kind_name(kind);
                             self.err(
@@ -3934,16 +4407,7 @@ impl<'a> Mono<'a> {
                 };
                 let v = self.const_arg_value(base, &p.name, &a, &bound, span, kind)?;
                 bound.insert(p.name.clone(), v);
-                out.push(match v {
-                    ConstArgValue::Bool(b) => Type::Const(Box::new(Expr::Bool(b, span))),
-                    ConstArgValue::Char(c) => Type::Const(Box::new(Expr::Char(c, span))),
-                    ConstArgValue::Int(n) => Type::Const(Box::new(Expr::Int {
-                        value: n,
-                        suffix: None,
-                        span,
-                    })),
-                    _ => unreachable!("const_arg_value 只返回 Int/Bool/Char"),
-                });
+                out.push(Type::Const(Box::new(const_value_to_expr(v, span))));
             } else {
                 // GL-11a（2027-01-01）：类型参数默认值——缺省实参时用默认类型（可引用前面已绑定的类型参数
                 // `U = T`；数组长度里的前面 const 参数经临时 cur_consts 替换）。函数/impl 的类型参数默认值
@@ -4880,13 +5344,7 @@ impl<'a> Mono<'a> {
             Expr::Str(s, sp) => Expr::Str(s.clone(), *sp),
             Expr::Bool(b, s) => Expr::Bool(*b, *s),
             Expr::Path(n, s) => match self.cur_consts.get(n) {
-                Some(ConstArgValue::Int(v)) => Expr::Int {
-                    value: *v,
-                    suffix: None,
-                    span: *s,
-                },
-                Some(ConstArgValue::Bool(b)) => Expr::Bool(*b, *s),
-                Some(ConstArgValue::Char(c)) => Expr::Char(*c, *s),
+                Some(v) => const_value_to_expr(*v, *s),
                 _ => Expr::Path(n.clone(), *s),
             },
             Expr::GenericPath {
@@ -5413,6 +5871,13 @@ impl<'a> Mono<'a> {
                             }
                             ConstArgValue::Int(v)
                         }
+                        ConstParamKind::I8
+                        | ConstParamKind::I16
+                        | ConstParamKind::I32
+                        | ConstParamKind::I64 => {
+                            let bits = const_kind_sint_bits(kind).unwrap_or(64);
+                            const_sint_normalize(kind, const_sint_literal(e, bits)?).ok()?
+                        }
                     },
                     _ => return None,
                 };
@@ -5430,6 +5895,11 @@ impl<'a> Mono<'a> {
                     }
                     Type::Const(expr) => {
                         let v = self.eval_const_expr(expr, &consts, 0).ok()?;
+                        let v = if const_kind_sint_bits(kind).is_some() {
+                            const_sint_normalize(kind, v).ok()?
+                        } else {
+                            v
+                        };
                         if v != actual_v {
                             return None;
                         }
@@ -5438,6 +5908,11 @@ impl<'a> Mono<'a> {
                         let v = self
                             .eval_const_expr(&Expr::Path(n.clone(), tpl.span), &consts, 0)
                             .ok()?;
+                        let v = if const_kind_sint_bits(kind).is_some() {
+                            const_sint_normalize(kind, v).ok()?
+                        } else {
+                            v
+                        };
                         if v != actual_v {
                             return None;
                         }

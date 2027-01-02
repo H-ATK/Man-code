@@ -587,6 +587,10 @@ impl<'a> Parser<'a> {
                         | Type::Scalar(ScalarTy::U16)
                         | Type::Scalar(ScalarTy::U32)
                         | Type::Scalar(ScalarTy::U64)
+                        | Type::Scalar(ScalarTy::I8)
+                        | Type::Scalar(ScalarTy::I16)
+                        | Type::Scalar(ScalarTy::I32)
+                        | Type::Scalar(ScalarTy::I64)
                         | Type::Scalar(ScalarTy::Bool)
                         | Type::Scalar(ScalarTy::Char)
                 ) {
@@ -594,10 +598,10 @@ impl<'a> Parser<'a> {
                         Diagnostic::error(
                             codes::UNSUPPORTED,
                             ty_span,
-                            "const 泛型参数目前只支持 `usize`/`u8`/`u16`/`u32`/`u64`/`bool`/`char`（OQ-U-06）",
+                            "const 泛型参数目前只支持 `usize`/`u8`/`u16`/`u32`/`u64`/`i8`/`i16`/`i32`/`i64`/`bool`/`char`（OQ-U-06）",
                         )
                         .with_help(
-                            "写成 `const N: usize`、`const U: u8`/`u16`/`u32`/`u64`、`const B: bool` 或 `const C: char`；有符号/浮点 const 参数后续切片",
+                            "写成 `const N: usize`、`const U: u8`/`u16`/`u32`/`u64`、`const I: i8`/`i16`/`i32`/`i64`、`const B: bool` 或 `const C: char`；isize 与浮点 const 参数后续切片",
                         ),
                     );
                 }

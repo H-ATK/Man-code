@@ -3,8 +3,8 @@
 //! v1 范围：`Buffer<const N: usize> { data: [u8; N] }`、固定大小数组/缓冲区、const 参数出现在
 //! 泛型 struct/enum/fn/impl；const 实参 = 整数 / 顶层 `const` 名 / 当前 `N` / `+ - * / %` 表达式。
 //! 2027-01-01：const 表达式支持位运算 `& | ^`、移位 `<<`/`>>`（`>>` 须括号）、括号内比较 `== != < <= > >=` 与逻辑 `&&`/`||`（短路）、`!`、`bool` 中间值（`(N > 2) as usize`）、`as` 无符号整数转换（截断；u8/u16/u32/u64/usize）与 `(N + 1)` 括号；
-//! 2027-01-02：const 参数类型扩到无符号整数 `u8`/`u16`/`u32`/`u64`（有符号/浮点仍 E-UNSUPPORTED），见 `const_uint_params.rs`。
-//! 边界：const 参数支持 `usize`/`u8`/`u16`/`u32`/`u64`/`bool`/`char`（2027-01-02 起含无符号整数；有符号/浮点仍 `E-UNSUPPORTED`）；非 const 函数调用、顶层（无括号）`<`/`<=`/`>`/`>=` 比较/`>>` 仍不支持（`==`/`!=`/`&&`/`||` 2027-01-02 已支持）；非 const 实参明确报错。
+//! 2027-01-02：const 参数类型扩到无符号整数 `u8`/`u16`/`u32`/`u64` 与有符号整数 `i8`/`i16`/`i32`/`i64`（isize/浮点仍 E-UNSUPPORTED），见 `const_uint_params.rs`/`const_signed_params.rs`。
+//! 边界：const 参数支持 `usize`/`u8`/`u16`/`u32`/`u64`/`i8`/`i16`/`i32`/`i64`/`bool`/`char`（2027-01-02 起含无符号与有符号整数；isize/浮点仍 `E-UNSUPPORTED`）；非 const 函数调用、顶层（无括号）`<`/`<=`/`>`/`>=` 比较/`>>` 仍不支持（`==`/`!=`/`&&`/`||` 2027-01-02 已支持）；非 const 实参明确报错。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -237,7 +237,7 @@ fn const_generics_negative_diagnostics() {
     return 0i64"#,
             ),
             "E-TYPE-MISMATCH",
-            "只支持无符号整数类型",
+            "需要 usize 常量，却得到有符号整数",
         ),
     ];
     for (tag, text, code, needle) in cases {
@@ -250,7 +250,7 @@ fn const_generics_negative_diagnostics() {
 
     // 非 usize 的 const 参数：明确 E-UNSUPPORTED
     let text = prog(
-        &[r#"struct S<const N: i64> {
+        &[r#"struct S<const N: isize> {
     x: i64,
 }"#],
         r#"    return 0i64"#,
@@ -259,7 +259,10 @@ fn const_generics_negative_diagnostics() {
     let (c, _, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
     assert_eq!(c, Some(1), "非 usize const 参数应被拒：{err}");
     assert!(err.contains("E-UNSUPPORTED"), "应为 E-UNSUPPORTED：{err}");
-    assert!(err.contains("只支持 `usize`"), "应说明只支持 usize：{err}");
+    assert!(
+        err.contains("只支持 `usize`/`u8`/`u16`/`u32`/`u64`/`i8`/`i16`/`i32`/`i64`/`bool`/`char`"),
+        "应说明支持的类型：{err}"
+    );
 
     // 类型身份：`Buffer<4>` ≠ `Buffer<8>`（参数类型不匹配 → E-TYPE-MISMATCH）
     let text = prog(
@@ -1394,8 +1397,8 @@ fn main() i64 {{ let z: Mix<2, false> = Mix::<2>([0u8; 2usize])
             "[{tag}] 应报 E-TYPE-MISMATCH +「{needle}」：{err}"
         );
     }
-    // 其它 const 参数类型仍 E-UNSUPPORTED（有符号/浮点），提示支持的无符号整数/bool/char。
-    for (tag, ty) in [("i64", "i64"), ("i32", "i32")] {
+    // 其它 const 参数类型仍 E-UNSUPPORTED（isize/浮点），提示支持的类型。
+    for (tag, ty) in [("isize", "isize"), ("f32", "f32")] {
         let text = format!(
             "{HEAD}struct S<const C: {ty}> {{ x: i64 }}
 fn main() i64 {{ return 0i64 }}
@@ -1406,8 +1409,10 @@ fn main() i64 {{ return 0i64 }}
         assert_eq!(c, Some(1), "[{tag}] 应失败：{err}");
         assert!(
             err.contains("E-UNSUPPORTED")
-                && err.contains("只支持 `usize`/`u8`/`u16`/`u32`/`u64`/`bool`/`char`"),
-            "[{tag}] 应报 E-UNSUPPORTED +「只支持 `usize`/`u8`/`u16`/`u32`/`u64`/`bool`/`char`」：{err}"
+                && err.contains(
+                    "只支持 `usize`/`u8`/`u16`/`u32`/`u64`/`i8`/`i16`/`i32`/`i64`/`bool`/`char`"
+                ),
+            "[{tag}] 应报 E-UNSUPPORTED + 支持类型列表：{err}"
         );
     }
 }
@@ -1650,18 +1655,20 @@ fn main() i64 {{ let d: Def<'B'> = Def(1i64)
             "[{tag}] 应报 E-TYPE-MISMATCH +「{needle}」：{err}"
         );
     }
-    // 其它 const 参数类型仍 E-UNSUPPORTED（有符号 `i64`），提示支持的无符号整数/bool/char。
+    // 其它 const 参数类型仍 E-UNSUPPORTED（`isize`），提示支持的类型。
     let text = format!(
-        "{HEAD}struct S<const U: i64> {{ x: i64 }}
+        "{HEAD}struct S<const U: isize> {{ x: i64 }}
 fn main() i64 {{ return 0i64 }}
 "
     );
-    let src = source("charparam_neg", "other_i64.man", &text);
+    let src = source("charparam_neg", "other_isize.man", &text);
     let (c, _, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
-    assert_eq!(c, Some(1), "i64 const 参数应被拒：{err}");
+    assert_eq!(c, Some(1), "isize const 参数应被拒：{err}");
     assert!(
         err.contains("E-UNSUPPORTED")
-            && err.contains("只支持 `usize`/`u8`/`u16`/`u32`/`u64`/`bool`/`char`"),
-        "应报 E-UNSUPPORTED +「只支持 `usize`/`u8`/`u16`/`u32`/`u64`/`bool`/`char`」：{err}"
+            && err.contains(
+                "只支持 `usize`/`u8`/`u16`/`u32`/`u64`/`i8`/`i16`/`i32`/`i64`/`bool`/`char`"
+            ),
+        "应报 E-UNSUPPORTED + 支持类型列表：{err}"
     );
 }
