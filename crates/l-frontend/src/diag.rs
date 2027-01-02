@@ -208,6 +208,18 @@ pub mod codes {
     /// `format_into` 不依赖 stdio；`format` 另受 has_alloc 门约束。其余 `E-PLATFORM-*` 仍为计划码。
     pub const PLATFORM_NO_STDIO: &str = "E-PLATFORM-NO-STDIO";
 
+    /// GL-08（2027-01-02）：目标没有线程（`PlatformSpec.has_threads=false`；freestanding/wasm32/
+    /// thumbv8m/UEFI）时用 `std::thread::*`（全限定调用形式）→ 编译错误（24 章 §4.7 R-24.7-d）。
+    pub const PLATFORM_NO_THREADS: &str = "E-PLATFORM-NO-THREADS";
+
+    /// GL-08（2027-01-02）：目标没有文件系统（`PlatformSpec.has_fs=false`；freestanding/wasm32/
+    /// thumbv8m）时用 `std::fs::*`（全限定调用形式）→ 编译错误（24 章 §4.7 R-24.7-d）。
+    pub const PLATFORM_NO_FS: &str = "E-PLATFORM-NO-FS";
+
+    /// GL-08（2027-01-02）：目标没有时间能力（`PlatformSpec.has_time=false`；freestanding/wasm32/
+    /// thumbv8m）时用 `std::time::*`（全限定调用形式）→ 编译错误（24 章 §4.7 R-24.7-d）。
+    pub const PLATFORM_NO_TIME: &str = "E-PLATFORM-NO-TIME";
+
     /// GL-04f（GAP-19 条件 2）：块尾表达式的值被丢弃——v1 所有块都是语句位（函数/闭包显式
     /// `return`；`if` 只能作语句），块尾非 `()`/`!` 视为静默丢弃值 → 报错。
     pub const BLOCK_TAIL: &str = "E-BLOCK-TAIL";
@@ -378,6 +390,9 @@ pub mod codes {
         PLATFORM_STD_UNAVAILABLE,
         PLATFORM_NO_ALLOC,
         PLATFORM_NO_STDIO,
+        PLATFORM_NO_THREADS,
+        PLATFORM_NO_FS,
+        PLATFORM_NO_TIME,
         BLOCK_TAIL,
     ];
 }

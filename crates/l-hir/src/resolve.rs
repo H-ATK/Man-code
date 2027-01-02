@@ -139,6 +139,7 @@ pub fn resolve_with_platform(
         next_local: 0,
         hir: Hir::default(),
         imported: HashMap::new(),
+        std_imports: HashMap::new(),
         type_names: HashMap::new(),
         trait_ids: HashMap::new(),
         generic_cache: HashMap::new(),
@@ -767,6 +768,9 @@ struct Resolver<'a> {
     hir: Hir,
     /// `use math::PI` 导入的名字 → (库, 原名)
     imported: HashMap<String, (String, String)>,
+    /// GL-08（2027-01-02）：`use std::<module>::<name>` 导入的内建 std 导出 → (模块, 原名)。
+    /// 当前只登记 core/alloc 面（str/String/Vec/HashMap/Box/mem）；调用点映射到既有内建别名。
+    std_imports: HashMap<String, (String, String)>,
     /// 类型名（struct）→ TyId
     type_names: HashMap<String, TyId>,
     /// D67：trait 名 → `Hir.traits` 索引（`dyn Trait` 类型与对象安全检查用）
@@ -1925,6 +1929,35 @@ impl Resolver<'_> {
                 .with_help("去掉 `use std`；裸机/固件目标只用 core 层能力（24 章 §4.7/§5.2）"),
             );
             return;
+        }
+        // GL-08（2027-01-02）：host 上 `use std` 裸形式 = 启用内建 std 命名空间（无需额外登记；
+        // `std::` 路径始终可写，是否可用由各 API 的能力门/未接入诊断决定）。
+        if u.path.len() == 1 && u.path[0] == "std" {
+            return;
+        }
+        // GL-08（2027-01-02）：`use std::<module>::<name>` —— 导入核心/分配内建 std 导出
+        // （与 2 段路径别名同一映射表）。其它 std 模块（fs/process/env/thread/time/io）运行时未接入：
+        // 能力位为假 → 具体 E-PLATFORM-*；能力满足 → 落到既有库查找（E-LIB-NOT-FOUND，不假称可用）。
+        if u.path.first().map(|s| s == "std").unwrap_or(false) && u.path.len() >= 3 {
+            let module = u.path[1].clone();
+            let member = u.path.last().cloned().unwrap_or_default();
+            let full = ["std".to_string(), module.clone(), member.clone()];
+            if builtin_path_alias(&full).is_some() {
+                self.std_imports
+                    .insert(member, (module, u.path.last().cloned().unwrap_or_default()));
+                return;
+            }
+            if let Some((code, reason)) = self.std_module_cap_gate(&module) {
+                self.diags.push(
+                    Diagnostic::error(
+                        code,
+                        u.span,
+                        format!("`use std::{module}::{member}` 不可用：{reason}（GL-08 平台能力门）"),
+                    )
+                    .with_help("按 24 章 §4.7/§5.2 的目标能力矩阵选择可用 API；或改用不依赖该能力的 core 层"),
+                );
+                return;
+            }
         }
         if u.path.len() < 2 {
             self.diags.push(
@@ -8836,6 +8869,123 @@ impl Resolver<'_> {
         }
     }
 
+    /// GL-08（2027-01-02）：std 能力模块 → PlatformSpec 能力位门（模块能力位为假时的诊断码与原因）。
+    /// `fs`→has_fs、`thread`→has_threads、`time`→has_time、`io`→has_stdio；`env`/`process` 依赖 OS
+    /// → has_os（E-PLATFORM-STD-UNAVAILABLE）。能力位为真时返回 None（由调用点决定是否已接入）。
+    fn std_module_cap_gate(&self, module: &str) -> Option<(&'static str, &'static str)> {
+        match module {
+            "fs" => {
+                if !self.platform.has_fs {
+                    Some((
+                        codes::PLATFORM_NO_FS,
+                        "当前目标没有文件系统（`has_fs = false`）",
+                    ))
+                } else if !self.platform.has_os {
+                    Some((
+                        codes::PLATFORM_STD_UNAVAILABLE,
+                        "当前目标没有 OS（`has_os = false`）",
+                    ))
+                } else {
+                    None
+                }
+            }
+            "thread" | "threads" => {
+                if !self.platform.has_threads {
+                    Some((
+                        codes::PLATFORM_NO_THREADS,
+                        "当前目标没有线程（`has_threads = false`）",
+                    ))
+                } else if !self.platform.has_os {
+                    Some((
+                        codes::PLATFORM_STD_UNAVAILABLE,
+                        "当前目标没有 OS（`has_os = false`）",
+                    ))
+                } else {
+                    None
+                }
+            }
+            "time" => {
+                if !self.platform.has_time {
+                    Some((
+                        codes::PLATFORM_NO_TIME,
+                        "当前目标没有时间能力（`has_time = false`）",
+                    ))
+                } else if !self.platform.has_os {
+                    Some((
+                        codes::PLATFORM_STD_UNAVAILABLE,
+                        "当前目标没有 OS（`has_os = false`）",
+                    ))
+                } else {
+                    None
+                }
+            }
+            "io" => {
+                if !self.platform.has_stdio {
+                    Some((
+                        codes::PLATFORM_NO_STDIO,
+                        "当前目标没有标准输出（`has_stdio = false`）",
+                    ))
+                } else {
+                    None
+                }
+            }
+            "env" | "process" => {
+                if !self.platform.has_os {
+                    Some((
+                        codes::PLATFORM_STD_UNAVAILABLE,
+                        "当前目标没有 OS（`has_os = false`）",
+                    ))
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// GL-08（2027-01-02）：全限定 `std::<module>::<name>(...)` 未接入模块的诊断——
+    /// 能力位为假 → 具体 `E-PLATFORM-*`；能力满足但运行时尚未接入 → 明确 `E-UNSUPPORTED`
+    /// （不假称 std 运行时可用）；内建模块的未知成员 → `E-UNDEFINED-NAME`。
+    fn resolve_std_unavailable_path(&mut self, path: &[String], span: Span) -> Callee {
+        let what = path.join("::");
+        let module = path.get(1).map(|s| s.as_str()).unwrap_or("");
+        if let Some((code, reason)) = self.std_module_cap_gate(module) {
+            self.diags.push(
+                Diagnostic::error(
+                    code,
+                    span,
+                    format!("`{what}` 不可用：{reason}（GL-08 平台能力门）"),
+                )
+                .with_help(
+                    "按 24 章 §4.7/§5.2 的目标能力矩阵选择可用 API；或改用不依赖该能力的 core 层",
+                ),
+            );
+            return Callee::Fn(FnId(u32::MAX));
+        }
+        if matches!(module, "String" | "Vec" | "HashMap" | "str" | "Box" | "mem") {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::UNDEFINED_NAME,
+                    span,
+                    format!("内建 std 模块没有 `{what}`"),
+                )
+                .with_help(
+                    "内建 std（core/alloc 面）可用：std::str/String/Vec/HashMap/Box/mem（与 2 段路径别名同实现）",
+                ),
+            );
+            return Callee::Fn(FnId(u32::MAX));
+        }
+        self.diags.push(
+            Diagnostic::error(
+                codes::UNSUPPORTED,
+                span,
+                format!("`{what}`：std 模块 `{module}` 的 host 运行时尚未接入编译器（GL-08 余项）"),
+            )
+            .with_help("当前内建 std 仅覆盖 core/alloc 面（std::str/String/Vec/HashMap/Box/mem，映射既有内建）；fs/process/env/thread/time/io 的运行时参考在 std/（独立 Rust 验证，未接入 lanc）"),
+        );
+        Callee::Fn(FnId(u32::MAX))
+    }
+
     fn resolve_callee(&mut self, callee: &ast::Expr) -> Callee {
         match callee {
             ast::Expr::Path(name, span) => {
@@ -8880,6 +9030,14 @@ impl Resolver<'_> {
                             lib: lib.clone(),
                             name: original.clone(),
                         };
+                    }
+                }
+                // GL-08（2027-01-02）：`use std::<module>::<name>` 导入的内建 std 导出 → 既有内建别名。
+                // 名称查找顺序：本文件函数/类型/结构体/`Cap`/`.mans` 导入之后，内置名之前。
+                if let Some((module, member)) = self.std_imports.get(name).cloned() {
+                    let full = ["std".to_string(), module, member];
+                    if let Some(c) = builtin_path_alias(&full) {
+                        return c;
                     }
                 }
 
@@ -9279,100 +9437,17 @@ impl Resolver<'_> {
                 Callee::Fn(FnId(u32::MAX))
             }
             ast::Expr::Variant { path, span } => {
-                // GL-11c R26：`Box::new(x)` 是 `box_new(x)` 的别名（内建类型没有 impl/关联函数表）。
-                if path.len() == 2 && path[0] == "Box" && path[1] == "new" {
-                    return Callee::BoxNew;
+                // GL-11c/GL-08（2027-01-02）：内建类型/模块路径别名——2 段（`String::from`/`str::get`/
+                // `Vec::new`/`HashMap::with_capacity`/`Box::new`）与 `std::` 前缀 3 段
+                // （`std::String::from`/`std::str::get`/`std::Vec::new`/`std::mem::drop`）共用同一映射。
+                if let Some(c) = builtin_path_alias(path) {
+                    return c;
                 }
-                // 2027-01-02 GL-08/GL-11c：`Box::try_new(x)` 是 `box_try_new(x)` 的别名。
-                if path.len() == 2 && path[0] == "Box" && path[1] == "try_new" {
-                    return Callee::BoxTryNew;
-                }
-                // 2027-01-02 GL-08/GL-11c：`String::try_from(&str)` 是 `string_try_from` 的别名。
-                if path.len() == 2 && path[0] == "String" && path[1] == "try_from" {
-                    return Callee::String(crate::hir::StringBuiltin::TryFrom);
-                }
-                // 2027-01-02 GL-11c/GL-08：`String::from_utf8(bytes)` 是 `string_from_utf8` 的别名。
-                if path.len() == 2 && path[0] == "String" && path[1] == "from_utf8" {
-                    return Callee::String(crate::hir::StringBuiltin::FromUtf8);
-                }
-                // 2027-01-02 GL-11c/GL-08：`String` 构造器路径别名（与 `string_*` 内建一一对应）。
-                if path.len() == 2 && path[0] == "String" && path[1] == "new" {
-                    return Callee::String(crate::hir::StringBuiltin::New);
-                }
-                if path.len() == 2 && path[0] == "String" && path[1] == "from" {
-                    return Callee::String(crate::hir::StringBuiltin::From);
-                }
-                if path.len() == 2 && path[0] == "String" && path[1] == "with_capacity" {
-                    return Callee::String(crate::hir::StringBuiltin::WithCapacity);
-                }
-                if path.len() == 2 && path[0] == "String" && path[1] == "try_with_capacity" {
-                    return Callee::String(crate::hir::StringBuiltin::TryWithCapacity);
-                }
-                // 2027-01-02 GL-11c/GL-08：`String::...` 操作路径别名（与 `string_*` 内建对应）。
-                if path.len() == 2 && path[0] == "String" {
-                    let kind = match path[1].as_str() {
-                        "push_str" => Some(crate::hir::StringBuiltin::PushStr),
-                        "push_char" => Some(crate::hir::StringBuiltin::PushChar),
-                        "try_push_char" => Some(crate::hir::StringBuiltin::TryPushChar),
-                        "try_push_str" => Some(crate::hir::StringBuiltin::TryPushStr),
-                        "try_truncate" => Some(crate::hir::StringBuiltin::TryTruncate),
-                        "len" => Some(crate::hir::StringBuiltin::Len),
-                        "capacity" => Some(crate::hir::StringBuiltin::Capacity),
-                        "clear" => Some(crate::hir::StringBuiltin::Clear),
-                        "reserve" => Some(crate::hir::StringBuiltin::Reserve),
-                        "try_reserve" => Some(crate::hir::StringBuiltin::TryReserve),
-                        "shrink_to_fit" => Some(crate::hir::StringBuiltin::ShrinkToFit),
-                        "truncate" => Some(crate::hir::StringBuiltin::Truncate),
-                        "pop" => Some(crate::hir::StringBuiltin::Pop),
-                        "remove" => Some(crate::hir::StringBuiltin::Remove),
-                        "insert" => Some(crate::hir::StringBuiltin::Insert),
-                        "eq" => Some(crate::hir::StringBuiltin::Eq),
-                        "eq_str" => Some(crate::hir::StringBuiltin::EqStr),
-                        "replace" => Some(crate::hir::StringBuiltin::Replace),
-                        "reverse" => Some(crate::hir::StringBuiltin::Reverse),
-                        _ => None,
-                    };
-                    if let Some(kind) = kind {
-                        return Callee::String(kind);
-                    }
-                }
-                // 2027-01-02 GL-11c/GL-08：`Vec` / `HashMap` 构造器路径别名。
-                if path.len() == 2 && path[0] == "Vec" && path[1] == "new" {
-                    return Callee::Vec(crate::hir::VecBuiltin::New);
-                }
-                if path.len() == 2 && path[0] == "Vec" && path[1] == "with_capacity" {
-                    return Callee::Vec(crate::hir::VecBuiltin::WithCapacity);
-                }
-                if path.len() == 2 && path[0] == "Vec" && path[1] == "try_with_capacity" {
-                    return Callee::Vec(crate::hir::VecBuiltin::TryWithCapacity);
-                }
-                if path.len() == 2 && path[0] == "HashMap" && path[1] == "new" {
-                    return Callee::HashMap(crate::hir::HashMapBuiltin::New);
-                }
-                if path.len() == 2 && path[0] == "HashMap" && path[1] == "with_capacity" {
-                    return Callee::HashMap(crate::hir::HashMapBuiltin::WithCapacity);
-                }
-                if path.len() == 2 && path[0] == "HashMap" && path[1] == "try_with_capacity" {
-                    return Callee::HashMap(crate::hir::HashMapBuiltin::TryWithCapacity);
-                }
-                // 2027-01-02 GL-11c/GL-08：`str::...` 文本查询路径别名（与 `str_*` 内建对应）。
-                if path.len() == 2 && path[0] == "str" {
-                    let kind = match path[1].as_str() {
-                        "is_char_boundary" => Some(crate::hir::StringBuiltin::StrIsCharBoundary),
-                        "get" => Some(crate::hir::StringBuiltin::StrGet),
-                        "trim" => Some(crate::hir::StringBuiltin::StrTrim),
-                        "trim_start" => Some(crate::hir::StringBuiltin::StrTrimStart),
-                        "trim_end" => Some(crate::hir::StringBuiltin::StrTrimEnd),
-                        "contains" => Some(crate::hir::StringBuiltin::StrContains),
-                        "starts_with" => Some(crate::hir::StringBuiltin::StrStartsWith),
-                        "ends_with" => Some(crate::hir::StringBuiltin::StrEndsWith),
-                        "find" => Some(crate::hir::StringBuiltin::StrFind),
-                        "rfind" => Some(crate::hir::StringBuiltin::StrRfind),
-                        _ => None,
-                    };
-                    if let Some(kind) = kind {
-                        return Callee::String(kind);
-                    }
+                // GL-08（2027-01-02）：全限定 `std::<module>::<name>(...)` 的未接入模块
+                // （fs/thread/time/io/process/env）：能力位为假 → 具体 E-PLATFORM-*；
+                // 能力满足但运行时尚未接入 → 明确 E-UNSUPPORTED（不假称可用）。
+                if path.first().map(|s| s == "std").unwrap_or(false) {
+                    return self.resolve_std_unavailable_path(path, *span);
                 }
                 // D65 S5：`结构体::关联函数(...)` 先认成 AssocName（checker 查 assoc_fns 表）。
                 // 枚举类型仍按变体构造解析（`Shape::Circle(3)`）。
@@ -9413,6 +9488,95 @@ impl Resolver<'_> {
                 Callee::Fn(FnId(u32::MAX))
             }
         }
+    }
+}
+
+/// GL-11c/GL-08（2027-01-02）：内建类型/模块路径别名（`String::from`/`Vec::new`/`str::get`/
+/// `HashMap::with_capacity`/`Box::new`…）。2 段（`String::from`）与 `std::` 前缀 3 段
+/// （`std::String::from`/`std::str::get`/`std::mem::drop`）共用同一映射；`mem::drop/replace/swap`
+/// 只在 `std::` 下暴露。`std::fs/thread/time/io/process/env` 未接入运行时，不在此表。
+fn builtin_path_alias(path: &[String]) -> Option<Callee> {
+    let is_std = path.first().map(|s| s == "std").unwrap_or(false);
+    let p = if is_std { &path[1..] } else { path };
+    if p.len() != 2 {
+        return None;
+    }
+    let head = p[0].as_str();
+    let tail = p[1].as_str();
+    match head {
+        "Box" => match tail {
+            "new" => Some(Callee::BoxNew),
+            "try_new" => Some(Callee::BoxTryNew),
+            _ => None,
+        },
+        "String" => {
+            let kind = match tail {
+                "try_from" => crate::hir::StringBuiltin::TryFrom,
+                "from_utf8" => crate::hir::StringBuiltin::FromUtf8,
+                "new" => crate::hir::StringBuiltin::New,
+                "from" => crate::hir::StringBuiltin::From,
+                "with_capacity" => crate::hir::StringBuiltin::WithCapacity,
+                "try_with_capacity" => crate::hir::StringBuiltin::TryWithCapacity,
+                "push_str" => crate::hir::StringBuiltin::PushStr,
+                "push_char" => crate::hir::StringBuiltin::PushChar,
+                "try_push_char" => crate::hir::StringBuiltin::TryPushChar,
+                "try_push_str" => crate::hir::StringBuiltin::TryPushStr,
+                "try_truncate" => crate::hir::StringBuiltin::TryTruncate,
+                "len" => crate::hir::StringBuiltin::Len,
+                "capacity" => crate::hir::StringBuiltin::Capacity,
+                "clear" => crate::hir::StringBuiltin::Clear,
+                "reserve" => crate::hir::StringBuiltin::Reserve,
+                "try_reserve" => crate::hir::StringBuiltin::TryReserve,
+                "shrink_to_fit" => crate::hir::StringBuiltin::ShrinkToFit,
+                "truncate" => crate::hir::StringBuiltin::Truncate,
+                "pop" => crate::hir::StringBuiltin::Pop,
+                "remove" => crate::hir::StringBuiltin::Remove,
+                "insert" => crate::hir::StringBuiltin::Insert,
+                "eq" => crate::hir::StringBuiltin::Eq,
+                "eq_str" => crate::hir::StringBuiltin::EqStr,
+                "replace" => crate::hir::StringBuiltin::Replace,
+                "reverse" => crate::hir::StringBuiltin::Reverse,
+                _ => return None,
+            };
+            Some(Callee::String(kind))
+        }
+        "Vec" => match tail {
+            "new" => Some(Callee::Vec(crate::hir::VecBuiltin::New)),
+            "with_capacity" => Some(Callee::Vec(crate::hir::VecBuiltin::WithCapacity)),
+            "try_with_capacity" => Some(Callee::Vec(crate::hir::VecBuiltin::TryWithCapacity)),
+            _ => None,
+        },
+        "HashMap" => match tail {
+            "new" => Some(Callee::HashMap(crate::hir::HashMapBuiltin::New)),
+            "with_capacity" => Some(Callee::HashMap(crate::hir::HashMapBuiltin::WithCapacity)),
+            "try_with_capacity" => {
+                Some(Callee::HashMap(crate::hir::HashMapBuiltin::TryWithCapacity))
+            }
+            _ => None,
+        },
+        "str" => {
+            let kind = match tail {
+                "is_char_boundary" => crate::hir::StringBuiltin::StrIsCharBoundary,
+                "get" => crate::hir::StringBuiltin::StrGet,
+                "trim" => crate::hir::StringBuiltin::StrTrim,
+                "trim_start" => crate::hir::StringBuiltin::StrTrimStart,
+                "trim_end" => crate::hir::StringBuiltin::StrTrimEnd,
+                "contains" => crate::hir::StringBuiltin::StrContains,
+                "starts_with" => crate::hir::StringBuiltin::StrStartsWith,
+                "ends_with" => crate::hir::StringBuiltin::StrEndsWith,
+                "find" => crate::hir::StringBuiltin::StrFind,
+                "rfind" => crate::hir::StringBuiltin::StrRfind,
+                _ => return None,
+            };
+            Some(Callee::String(kind))
+        }
+        "mem" if is_std => match tail {
+            "drop" => Some(Callee::Drop),
+            "replace" => Some(Callee::MemReplace),
+            "swap" => Some(Callee::MemSwap),
+            _ => None,
+        },
+        _ => None,
     }
 }
 

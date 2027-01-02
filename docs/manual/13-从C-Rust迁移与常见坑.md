@@ -26,7 +26,7 @@
 | 手动长度/`strlen` | `&str`/`&[T]` 胖指针（ptr+len）；切片 `s[0..5]`；越界/切在 UTF-8 中间 → panic（有定义失败） |
 | `printf`/格式串 | `print("...@x...")` 必须带 `@`；`format` 返回 `String`；无 `printf`；`@` 只在字符串里 |
 | C ABI/动态库 | 仅 `extern "C"`/`#[no_mangle]`/`#[repr(C)]` 基础子集；完整 FFI/回调/版本化结构体 GAP-10；无 `.so`/JNI |
-| `fopen`/线程/进程/时钟 | host std 未完成（GL-08）；当前不能写 `std::fs`/线程；见 `12` 章 |
+| `fopen`/线程/进程/时钟 | host std 运行时未完成（GL-08）；当前不能写 `std::fs`/线程；内建 std core/alloc 面（`std::str/String/Vec/HashMap/Box/mem`）2027-01-02 起可用；见 `12` 章 |
 
 ## 13.2 从 Rust 迁过来：与 Rust 不同 / 未实现的地方
 
@@ -50,7 +50,7 @@
 | `unwrap`/`expect`/`?` | 仅 `Result`/`Option` 的 `?`；示例用 `match`；完整方法未承诺 |
 | `static` 直接当值 | 读 `static` 得 `*const T`，需 `unsafe { *S }`；`static mut` 需 `unsafe`；并发约束 |
 | `#[test]`/`cargo test` | `#[test]` + `lanc test`（返回 `i64` 0/`()`；`assert*`；失败 exit 9）；无 `cargo`/crate 生态；`mod` 未实现 |
-| `std`/`alloc`/`no_std` | 无完整 std；`#![no_std]` 未实现；`no_alloc` 是函数属性（调用链禁分配）；freestanding 模式 + `#[entry]`/`#[panic_handler]`；无 OS 目标 `use std` → `E-PLATFORM-STD-UNAVAILABLE`；无分配器目标（freestanding/裸机、wasm32、thumbv8m）`alloc`/`free` 内建与分配 API（`format`/`String`/`Vec`/`HashMap` 分配方法/`Box::new`）→ `E-PLATFORM-NO-ALLOC`（host/UEFI 放行；v1 注入：顶层 `#[no_mangle] extern "C" fn malloc/free` 两者都定义） |
+| `std`/`alloc`/`no_std` | 无完整 std（2027-01-02 起内建 std core/alloc 面 `std::str/String/Vec/HashMap/Box/mem` 可用；fs/process/env/thread/time/io 运行时未接入）；`#![no_std]` 未实现；`no_alloc` 是函数属性（调用链禁分配）；freestanding 模式 + `#[entry]`/`#[panic_handler]`；无 OS 目标 `use std` → `E-PLATFORM-STD-UNAVAILABLE`；无分配器目标（freestanding/裸机、wasm32、thumbv8m）`alloc`/`free` 内建与分配 API（`format`/`String`/`Vec`/`HashMap` 分配方法/`Box::new`）→ `E-PLATFORM-NO-ALLOC`（host/UEFI 放行；v1 注入：顶层 `#[no_mangle] extern "C" fn malloc/free` 两者都定义） |
 | 错误处理 `Box<dyn Error>`/`anyhow` | 无；用 `Result<T,E>`（错误类型自定，如 `i64`/枚举）；`?` 只做传播；不要用 0 冒充 |
 
 ## 13.3 迁移检查单（按顺序）

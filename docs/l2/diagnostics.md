@@ -49,6 +49,9 @@ ecv.m(...) 找不到方法（该类型没有这个 trait impl 方法；列出可
 | E-PLATFORM-STD-UNAVAILABLE | error | 目标没有 OS（`PlatformSpec.has_os=false`；freestanding/裸机、wasm32、thumbv8m、UEFI）时 `use std`：`std` 不可用（GL-08 G8-5a；24 章 §4.7 R-24.7-d；其余 6 个 `E-PLATFORM-*` 仍为计划码，未注册） |
 | E-PLATFORM-NO-ALLOC | error | 目标没有分配器（`PlatformSpec.has_alloc=false`；freestanding/裸机、wasm32、thumbv8m）时用 `alloc`/`free` 内建（GL-08 G8-0；24 章 §4.7 R-24.7-d；其余 6 个 `E-PLATFORM-*` 仍为计划码，未注册） |
 | E-PLATFORM-NO-STDIO | error | 目标没有标准输出（`PlatformSpec.has_stdio=false`；freestanding/裸机、wasm32、thumbv8m）时用 `print`（GL-08，2027-01-01；24 章 §4.7 R-24.7-d；编译期拒绝，不等到链接期 undefined `stdout`/`fwrite`；`kprint`/`format_into` 不依赖 stdio；host/UEFI 放行；其余 6 个 `E-PLATFORM-*` 仍为计划码，未注册） |
+| E-PLATFORM-NO-THREADS | error | 目标没有线程（`PlatformSpec.has_threads=false`；freestanding/裸机、wasm32、thumbv8m、UEFI）时全限定调用 `std::thread::*`（GL-08，2027-01-02；24 章 §4.7 R-24.7-d；编译期拒绝，先于「std 模块未接入」诊断） |
+| E-PLATFORM-NO-FS | error | 目标没有文件系统（`PlatformSpec.has_fs=false`；freestanding/裸机、wasm32、thumbv8m）时全限定调用 `std::fs::*`（GL-08，2027-01-02；24 章 §4.7 R-24.7-d；编译期拒绝） |
+| E-PLATFORM-NO-TIME | error | 目标没有时间能力（`PlatformSpec.has_time=false`；freestanding/裸机、wasm32、thumbv8m）时全限定调用 `std::time::*`（GL-08，2027-01-02；24 章 §4.7 R-24.7-d；编译期拒绝） |
 | E-BORROW-CONFLICT | error | 借用冲突（含"v1 不做 NLL"导致的保守拒绝） |
 | E-BORROW-ESCAPE | error | 函数返回引用：v1 无生命周期，保守拒绝所有返回引用（含结构体/枚举/容器/闭包里的引用；GAP-01/R6，1.x 放开参数派生） |
 | E-UNINIT-USE | error | 使用未初始化的局部：`let mut x: T` 后未赋值就 `&x`/`&mut x` 借用或 `*p` 解引用（GAP-03 新批 R7；先 `x = ...` 再借用/解引用） |
