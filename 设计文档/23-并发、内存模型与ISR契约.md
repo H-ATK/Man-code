@@ -148,7 +148,7 @@
 
 | 编号 | 规则（MUST/MUST NOT） | 失败类别 | 状态 |
 |---|---|---|---|
-| **ATO-1** | v1 原子类型支持 `AtomicU8`/`AtomicU16`/`AtomicU32`/`AtomicU64`/`AtomicUsize`（布局=同宽整数，自然对齐、非 `Copy`；`AtomicUsize` 按目标指针位宽映射；2027-01-03 GL-11c R13 新增 8/16 位与 `AtomicUsize`）；`AtomicPtr`、`Atomic<T, Ordering>` 泛型是**目标（L9.5）** | 报错（未知类型） | 🟡 4 种宽度 + `AtomicUsize` ✅（load/store/fetch_add/xchg/cmpxchg）；Ordering 枚举 ✅（`std::sync::Ordering`，兼容 u32 常量）；`AtomicPtr`/泛型 ⬜ |
+| **ATO-1** | v1 原子类型支持 `AtomicU8`/`AtomicU16`/`AtomicU32`/`AtomicU64`/`AtomicUsize`/`AtomicPtr<T>`（布局=同宽原子存储，自然对齐、非 `Copy`；`AtomicUsize`/`AtomicPtr<T>` 按目标指针位宽映射；`AtomicPtr<T>` 的值类型 `*mut T` 在 load/store/xchg/cmpxchg 调用点校验；2027-01-03 GL-11c R13 新增 8/16 位、`AtomicUsize` 与 `AtomicPtr<T>`）；`Atomic<T, Ordering>` 泛型是**目标（L9.5）** | 报错（未知类型） | 🟡 4 种宽度 + `AtomicUsize` ✅（load/store/fetch_add/xchg/cmpxchg）；`AtomicPtr<T>` v1 ✅（load/store/xchg/cmpxchg_ptr，类型层与同宽 AtomicU* 同一）；Ordering 枚举 ✅（`std::sync::Ordering`，兼容 u32 常量）；`Atomic<T,Ordering>` 泛型/指针 fetch_add ⬜ |
 | **ATO-2** | 操作集：`atomic_load/store/fetch_add/xchg/cmpxchg` + `fence`；`fetch_add`/`xchg`/`cmpxchg` 返回**旧值**，`cmpxchg` 成功 ⇔ 旧值 == expected | —（语义） | ✅ 运行测试 |
 | **ATO-3** | 内存序必须是**编译期整数字面量** `0..=4`（0=Relaxed 1=Acquire 2=Release 3=AcqRel 4=SeqCst）；`load` 只允许 {0,1,4}，`store` 只允许 {0,2,4}，RMW/cmpxchg 允许 0..=4 | 报错 | ✅ checker 强制（负例测试） |
 | **ATO-4** | `Relaxed` 只保证原子性，**不保证任何序**；需要同步必须用 Acquire/Release（或更强）配对；不得用一组 Relaxed 操作"传数据" | 报错/UB（目标） | ⬜ 无数据流检查 |

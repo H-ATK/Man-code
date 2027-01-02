@@ -688,3 +688,145 @@ fn main() i64 {
         String::from_utf8_lossy(&out.stderr)
     );
 }
+
+/// 2027-01-03 GL-11c R13：`AtomicPtr<T>` 指针原子 v1——按目标指针位宽映射到同宽原子存储，
+/// `atomic_load_ptr`/`atomic_store_ptr`/`atomic_xchg_ptr`/`atomic_cmpxchg_ptr` 的值类型为
+/// `*mut T`；内存序同样接受 `Ordering` 变体。空指针初始化（`= 0`）与指针往返/旧值返回。
+#[test]
+fn atomic_ptr_operations_run() {
+    let src = source(
+        "atomic_ptr.man",
+        r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+use std::sync::Ordering
+static mut AP: AtomicPtr<i64> = 0
+fn main() i64 {
+    let mut a: i64 = 11i64
+    let mut b: i64 = 22i64
+    let pa: *mut i64 = &mut a as *mut i64
+    let pb: *mut i64 = &mut b as *mut i64
+    unsafe { atomic_store_ptr(AP, pa, Ordering::Release) }
+    let mut got: *mut i64 = 0usize as *mut i64
+    unsafe { got = atomic_load_ptr(AP, Ordering::Acquire) }
+    if got as usize != pa as usize { return 1i64 }
+    if got as usize == 0usize { return 2i64 }
+    let mut old: *mut i64 = 0usize as *mut i64
+    unsafe { old = atomic_xchg_ptr(AP, pb, Ordering::AcqRel) }
+    if old as usize != pa as usize { return 3i64 }
+    let mut c: *mut i64 = 0usize as *mut i64
+    unsafe { c = atomic_cmpxchg_ptr(AP, pb, pa, Ordering::SeqCst) }
+    if c as usize != pb as usize { return 4i64 }
+    let mut c2: *mut i64 = 0usize as *mut i64
+    unsafe { c2 = atomic_cmpxchg_ptr(AP, pb, pa, Ordering::SeqCst) }
+    if c2 as usize != pa as usize { return 5i64 }
+    let mut d: *mut i64 = 0usize as *mut i64
+    unsafe { d = atomic_load_ptr(AP, Ordering::Relaxed) }
+    if d as usize != pa as usize { return 6i64 }
+    return 0i64
+}
+"#,
+    );
+    let out = Command::new(lanc())
+        .arg("--run")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc --run");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "AtomicPtr 操作失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+/// 2027-01-03 GL-11c R13：`AtomicPtr<T>` 指针操作的类型校验负例——load 缺类型上下文、
+/// 结果非 `*mut T`、store 值非指针、`*const T` 结果、原子对象宽度不符。
+#[test]
+fn atomic_ptr_type_checks() {
+    let cases = [
+        (
+            "ptr_ambiguous.man",
+            r#"
+#[panic_handler]
+fn on_panic() ! { loop { } }
+static mut AP: AtomicPtr<i64> = 0
+fn main() i64 {
+    unsafe { let p = atomic_load_ptr(AP, 4u32) }
+    return 0i64
+}
+"#,
+            "E-INFER-AMBIGUOUS",
+            "缺少期望类型应报 E-INFER-AMBIGUOUS",
+        ),
+        (
+            "ptr_bad_result.man",
+            r#"
+#[panic_handler]
+fn on_panic() ! { loop { } }
+static mut AP: AtomicPtr<i64> = 0
+fn main() i64 {
+    unsafe { let p: i64 = atomic_load_ptr(AP, 4u32) }
+    return 0i64
+}
+"#,
+            "E-TYPE-MISMATCH",
+            "load 结果不是 *mut T 应报 E-TYPE-MISMATCH",
+        ),
+        (
+            "ptr_bad_store.man",
+            r#"
+#[panic_handler]
+fn on_panic() ! { loop { } }
+static mut AP: AtomicPtr<i64> = 0
+fn main() i64 {
+    unsafe { atomic_store_ptr(AP, 7i64, 4u32) }
+    return 0i64
+}
+"#,
+            "E-TYPE-MISMATCH",
+            "store 值不是指针应报 E-TYPE-MISMATCH",
+        ),
+        (
+            "ptr_const_result.man",
+            r#"
+#[panic_handler]
+fn on_panic() ! { loop { } }
+static mut AP: AtomicPtr<i64> = 0
+fn main() i64 {
+    unsafe { let p: *const i64 = atomic_load_ptr(AP, 4u32) }
+    return 0i64
+}
+"#,
+            "E-TYPE-MISMATCH",
+            "load 结果不是 *mut T（*const 不接受）应报 E-TYPE-MISMATCH",
+        ),
+        (
+            "ptr_wrong_atomic.man",
+            r#"
+#[panic_handler]
+fn on_panic() ! { loop { } }
+static mut A8: AtomicU8 = 0
+fn main() i64 {
+    unsafe { let p: *mut i64 = atomic_load_ptr(A8, 4u32) }
+    return 0i64
+}
+"#,
+            "E-TYPE-MISMATCH",
+            "指针原子操作用于 8 位原子对象应报 E-TYPE-MISMATCH",
+        ),
+    ];
+    for (name, text, want, why) in cases {
+        let src = source(name, text);
+        let out = Command::new(lanc())
+            .arg("--check")
+            .arg(&src)
+            .output()
+            .expect("跑 lanc --check");
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(!out.status.success(), "{why}：{err}");
+        assert!(err.contains(want), "{why}（期望诊断 {want}）：{err}");
+    }
+}

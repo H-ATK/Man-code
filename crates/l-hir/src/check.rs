@@ -4062,6 +4062,7 @@ impl Checker<'_> {
                         let u32_ty = self.types.u32();
                         let unit = self.types.unit();
                         let op = kind.op();
+                        let is_ptr = kind.is_ptr();
                         let want_len = match op {
                             AtomicOp::Load => 2usize,
                             AtomicOp::Store | AtomicOp::FetchAdd | AtomicOp::Xchg => 3usize,
@@ -4082,16 +4083,133 @@ impl Checker<'_> {
                         if let Some(t) = ptr_actual {
                             self.expect(t, ptr_ty, args[0].span, "第一个参数（原子指针）");
                         }
-                        // 值参数：store/fetch_add/xchg 在 args[1]；cmpxchg 有 expected/new 两个
-                        let value_idxs: &[usize] = match op {
-                            AtomicOp::Load => &[],
-                            AtomicOp::Store | AtomicOp::FetchAdd | AtomicOp::Xchg => &[1],
-                            AtomicOp::Cmpxchg => &[1, 2],
-                        };
-                        for idx in value_idxs {
-                            let v_actual = self.infer(&mut args[*idx], Some(int_ty));
-                            if let Some(t) = v_actual {
-                                self.expect(t, int_ty, args[*idx].span, "原子操作的值");
+                        // 值参数：store/fetch_add/xchg 在 args[1]；cmpxchg 有 expected/new 两个。
+                        // 2027-01-03 GL-11c R13：`AtomicPtr<T>` 操作的值/返回类型为 `*mut T`（load 由期望类型
+                        // 推断 T；store/xchg/cmpxchg 由指针实参推断 T）；整数原子仍用 int_ty。
+                        let mut value_ty = int_ty;
+                        if is_ptr {
+                            match op {
+                                AtomicOp::Load => {
+                                    match expected {
+                                        Some(exp) => match self.types.data(exp).clone() {
+                                            TyData::Ptr { mutable: true, .. } => value_ty = exp,
+                                            _ => {
+                                                self.diags.push(
+                                Diagnostic::error(
+                                    codes::TYPE_MISMATCH,
+                                    expr.span,
+                                    format!(
+                                        "`atomic_load_ptr` 的结果必须是 `*mut T`，这里是 `{}`",
+                                        self.type_name(exp)
+                                    ),
+                                )
+                                .with_help("写 `let p: *mut T = atomic_load_ptr(A, 4u32)`"),
+                            );
+                                                return Some(unit);
+                                            }
+                                        },
+                                        None => {
+                                            self.diags.push(
+                            Diagnostic::error(
+                                codes::INFER_AMBIGUOUS,
+                                expr.span,
+                                "无法推断 `atomic_load_ptr` 的指针类型：需要类型上下文",
+                            )
+                            .with_help("写 `let p: *mut T = atomic_load_ptr(A, 4u32)`"),
+                        );
+                                            return Some(unit);
+                                        }
+                                    }
+                                }
+                                AtomicOp::Store | AtomicOp::Xchg => {
+                                    let actual = self.infer(&mut args[1], None);
+                                    match actual.map(|t| (t, self.types.data(t).clone())) {
+                                        Some((
+                                            t,
+                                            TyData::Ptr {
+                                                mutable: true,
+                                                inner,
+                                            },
+                                        )) => {
+                                            let want = self.types.ptr(true, inner);
+                                            self.expect(t, want, args[1].span, "原子指针值");
+                                            value_ty = want;
+                                        }
+                                        Some((t, _)) => {
+                                            self.diags.push(
+                                                Diagnostic::error(
+                                                    codes::TYPE_MISMATCH,
+                                                    args[1].span,
+                                                    format!(
+                                        "原子指针操作的值必须是 `*mut T`，这里是 `{}`",
+                                        self.type_name(t)
+                                    ),
+                                                )
+                                                .with_help("用 `&mut x as *mut T` 或指针变量"),
+                                            );
+                                            return Some(unit);
+                                        }
+                                        None => return Some(unit),
+                                    }
+                                }
+                                AtomicOp::Cmpxchg => {
+                                    let actual = self.infer(&mut args[1], None);
+                                    match actual.map(|t| (t, self.types.data(t).clone())) {
+                                        Some((
+                                            t,
+                                            TyData::Ptr {
+                                                mutable: true,
+                                                inner,
+                                            },
+                                        )) => {
+                                            let want = self.types.ptr(true, inner);
+                                            self.expect(
+                                                t,
+                                                want,
+                                                args[1].span,
+                                                "原子 cmpxchg 的期望值",
+                                            );
+                                            let second = self.infer(&mut args[2], Some(want));
+                                            if let Some(t2) = second {
+                                                self.expect(
+                                                    t2,
+                                                    want,
+                                                    args[2].span,
+                                                    "原子 cmpxchg 的新值",
+                                                );
+                                            }
+                                            value_ty = want;
+                                        }
+                                        Some((t, _)) => {
+                                            self.diags.push(
+                                                Diagnostic::error(
+                                                    codes::TYPE_MISMATCH,
+                                                    args[1].span,
+                                                    format!(
+                                        "原子指针操作的值必须是 `*mut T`，这里是 `{}`",
+                                        self.type_name(t)
+                                    ),
+                                                )
+                                                .with_help("用 `&mut x as *mut T` 或指针变量"),
+                                            );
+                                            return Some(unit);
+                                        }
+                                        None => return Some(unit),
+                                    }
+                                }
+                                AtomicOp::FetchAdd => return Some(unit),
+                            }
+                        } else {
+                            let value_idxs: &[usize] = match op {
+                                AtomicOp::Load => &[],
+                                AtomicOp::Store | AtomicOp::FetchAdd | AtomicOp::Xchg => &[1],
+                                AtomicOp::Cmpxchg => &[1, 2],
+                            };
+                            for idx in value_idxs {
+                                let v_actual = self.infer(&mut args[*idx], Some(int_ty));
+                                if let Some(t) = v_actual {
+                                    self.expect(t, int_ty, args[*idx].span, "原子操作的值");
+                                }
                             }
                         }
                         let order_idx = want_len - 1;
@@ -4156,7 +4274,7 @@ impl Checker<'_> {
                             AtomicOp::Load
                             | AtomicOp::FetchAdd
                             | AtomicOp::Xchg
-                            | AtomicOp::Cmpxchg => Some(int_ty),
+                            | AtomicOp::Cmpxchg => Some(value_ty),
                             AtomicOp::Store => Some(unit),
                         }
                     }

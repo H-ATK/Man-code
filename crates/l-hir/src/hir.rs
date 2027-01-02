@@ -657,16 +657,35 @@ pub enum Callee {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AtomicBuiltin {
     /// `atomic_load_u{32,64}(ptr, order) -> uN`
-    Load { bits: u16 },
+    Load {
+        bits: u16,
+    },
     /// `atomic_store_u{32,64}(ptr, value, order) -> ()`
-    Store { bits: u16 },
+    Store {
+        bits: u16,
+    },
     /// `atomic_fetch_add_u{32,64}(ptr, value, order) -> uN`（返回旧值）
-    FetchAdd { bits: u16 },
+    FetchAdd {
+        bits: u16,
+    },
     /// `atomic_xchg_u{32,64}(ptr, value, order) -> uN`（返回旧值）
-    Xchg { bits: u16 },
+    Xchg {
+        bits: u16,
+    },
     /// `atomic_cmpxchg_u{32,64}(ptr, expected, new, order) -> uN`（返回旧值；
     /// **旧值 == expected 即成功**——v1 没有元组解构，所以不返回 (old, ok)）。
-    Cmpxchg { bits: u16 },
+    Cmpxchg {
+        bits: u16,
+    },
+    /// 2027-01-03 GL-11c R13：`AtomicPtr<T>` 指针原子操作（目标指针位宽；值类型 `*mut T`）：
+    /// `atomic_load_ptr(ptr, order) -> *mut T`、`atomic_store_ptr(ptr, value, order)`、
+    /// `atomic_xchg_ptr(ptr, value, order) -> *mut T`、
+    /// `atomic_cmpxchg_ptr(ptr, expected, new, order) -> *mut T`（返回旧值）。
+    /// `T` 由期望类型/指针实参在调用点推断（类型层与同宽 AtomicU* 同一）。
+    LoadPtr,
+    StorePtr,
+    XchgPtr,
+    CmpxchgPtr,
 }
 
 /// `Cap<Mmio<T>>` 的访问方式（D57；R34/OQ-U-10 增派生/撤销/查询）。
@@ -944,6 +963,10 @@ impl AtomicBuiltin {
             AtomicBuiltin::FetchAdd { .. } => AtomicOp::FetchAdd,
             AtomicBuiltin::Xchg { .. } => AtomicOp::Xchg,
             AtomicBuiltin::Cmpxchg { .. } => AtomicOp::Cmpxchg,
+            AtomicBuiltin::LoadPtr => AtomicOp::Load,
+            AtomicBuiltin::StorePtr => AtomicOp::Store,
+            AtomicBuiltin::XchgPtr => AtomicOp::Xchg,
+            AtomicBuiltin::CmpxchgPtr => AtomicOp::Cmpxchg,
         }
     }
 
@@ -954,7 +977,23 @@ impl AtomicBuiltin {
             | AtomicBuiltin::FetchAdd { bits }
             | AtomicBuiltin::Xchg { bits }
             | AtomicBuiltin::Cmpxchg { bits } => bits,
+            // 指针原子：目标指针位宽（0 sentinel，同 AtomicUsize）。
+            AtomicBuiltin::LoadPtr
+            | AtomicBuiltin::StorePtr
+            | AtomicBuiltin::XchgPtr
+            | AtomicBuiltin::CmpxchgPtr => 0,
         }
+    }
+
+    /// 是否为 `AtomicPtr<T>` 指针原子操作（值类型为 `*mut T`，非整数）。
+    pub fn is_ptr(self) -> bool {
+        matches!(
+            self,
+            AtomicBuiltin::LoadPtr
+                | AtomicBuiltin::StorePtr
+                | AtomicBuiltin::XchgPtr
+                | AtomicBuiltin::CmpxchgPtr
+        )
     }
 }
 

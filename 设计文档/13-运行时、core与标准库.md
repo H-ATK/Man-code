@@ -232,6 +232,8 @@
 
 - **2027-01-03 GL-11c R13 `MaybeUninit<T>` / `zeroed()` v1（Round 16/40）**：`use std::mem::MaybeUninit` 注入泛型 `MaybeUninit<T>`（`new`/`uninit`/unsafe `assume_init(self)`；内部值不运行 Drop，l-types `is_maybe_uninit`）；新增 unsafe 内建 `zeroed() -> T`（期望类型推断，`Rvalue::MakeHidden{None}` 发 `zeroinitializer`，仅可零化类型；`use std::mem::zeroed` 别名，freestanding 导入门放行）。证据：`std_mem_maybe_uninit_zeroable_and_assume_init` 1/1（含 freestanding `--check`、安全上下文/类型混淆/非可零化负例）、`l-types` `maybe_uninit_suppresses_inner_drop`、`send_sync` 14/14、负例套件 1/1、cargo check/fmt/doc_budget failures=0。**边界**：v1 `uninit()` 用全零位模式，无 `as_mut_ptr`/就地写（逐字节写待裸指针/transmute）；`unsafe {}` 仅语句位置，`assume_init` 需在 unsafe 块内赋值或安全函数内 `unsafe { return ... }`；枚举/引用/所有权类型不能 `uninit()`；R-13.3.4-h 尚未完整；其他 R13/R12 项未做，GAP-17/GAP-03 不关闭。
 
+- **2027-01-03 GL-11c R13 `AtomicPtr<T>` 指针原子 v1（Round 17/40）**：`AtomicPtr<T>` 映射到目标指针位宽的原子存储（类型层与同宽 `AtomicU*`/`AtomicUsize` 同一）；新增 `atomic_load_ptr`/`atomic_store_ptr`/`atomic_xchg_ptr`/`atomic_cmpxchg_ptr`，值/返回类型为 `*mut T`，load 的 `T` 由期望类型推断、store/xchg/cmpxchg 的 `T` 由指针实参推断（cmpxchg 两个指针必须同一 `*mut T`）；内存序同样接受 u32 常量与 `Ordering` 变体；`static mut AP: AtomicPtr<T> = 0` 空指针初始化。证据：`atomic_ptr_operations_run` 1/1（Ordering::Release/Acquire/AcqRel/SeqCst/Relaxed 的 store/load/xchg/cmpxchg 与旧值返回）、`atomic_ptr_type_checks` 1/1（缺类型上下文 `E-INFER-AMBIGUOUS`、结果非 `*mut T`/`*const T`、store 非指针、原子对象宽度不符 `E-TYPE-MISMATCH`）、`atomics` 11/11、负例套件 1/1、cargo check/fmt/doc_budget failures=0。**边界**：`T` 不进入原子类型身份（`AtomicPtr<i64>` 与 `AtomicPtr<u8>` 同一类型；跨调用不追踪 T，仅每次指针操作调用点校验）；无指针 `fetch_add`/算术；无运行时指针有效性/来源追踪；`*const T` 不作为值/返回类型；RACE/HB/SMP 等其他 R13 项与 R12 余项未做，GAP-17/GAP-03 不关闭。
+
 > **阶段 11（GL-11c）主线收口（2027-01-02，goal 第 18 轮）**：本轮为收口回归轮，无新 API；回归 `box_heap` 6/6、`box_field_move` 8/8、`box_pattern` 2/2、`box_try_new` 3/3、`hashmap` 5/5、`hashmap_for_each` 4/4、`hashmap_try_insert` 4/4、`hashmap_try_with_capacity` 4/4、`std_runtime` 19/19、`oom_injection` 3/3、`std_module` 3/3、`platform` 19/19。已交付（跨轮）：`Box<T>`（R25/R26 + 字段部分移出/`*b=`/try_new/模式解构）、`HashMap<i64, i64>`（R36/R38 + try_insert/try_with_capacity/for-each 快照）、`Vec`/`String`/`try_*` 既有核心、std 命名空间与 host std 运行时（GL-08 阶段 + GL-11c：`std::alloc::try_alloc/try_alloc_zeroed`、`std::io::stdin/read_some/IoError/last_error/error_message/read_line`、`std::fs::file_size/is_dir/is_file`）。**未做（明确移交，不关闭 GL-11c/GAP-30）**：`GlobalAlloc`/`#[global_allocator]`、`Region`/`try_alloc(&mut Region)`、`Result<_, AllocError>` → 阶段 16（GL-11h）/阶段 17（GL-11i）；TLS/threads/async/事件循环 → 阶段 29（OQ-U-08）与最终验证；`io::Error` 完整结构、`io::Write` trait 与缓冲语义 → 阶段 16/17；HashMap 其他键值/`Entry`/迭代、`Box<dyn Trait>`、`is_symlink`/`read_dir` → 后续/最终验证。**阶段 11 收口 ≠ GL-11c/GAP-30 关闭。**
 
 - 正确口径：**freestanding 默认没有可用 `String`/`Vec`/`alloc`**（因为 `core`/`alloc` crate 不存在）；不要写"freestanding 支持 String"，也不要写"用 String 会静默错值"。**2027-01-01 起**：未注入时分配 API/内建 → 编译期 `E-PLATFORM-NO-ALLOC`（G8-0/G8-5b）；源码注入 `malloc/free` 后才可用（运行时走用户分配器，OOM 行为仍按当前实现、GAP-17 未闭）；`print` 在 `has_stdio=false` 目标由 `E-PLATFORM-NO-STDIO` 单独拦截（与分配无关）。
@@ -276,13 +278,13 @@
 ```man
 // 目标形态（⬜ L8/L9 完整形态；**v1 现状：具体宽度内建 + u32 常量 / Ordering 枚举兼容**）
 enum Ordering { Relaxed, Acquire, Release, AcqRel, SeqCst }   // v1：use std::sync::Ordering 注入
-// v1 已实现（D57/L8b-3，编译器内建，不是 core crate；2027-01-03 R13 扩展 8/16 位、Ordering 枚举与 AtomicUsize）：
-//   AtomicU8 / AtomicU16 / AtomicU32 / AtomicU64 / AtomicUsize（目标指针位宽）类型；
+// v1 已实现（D57/L8b-3，编译器内建，不是 core crate；2027-01-03 R13 扩展 8/16 位、Ordering 枚举、AtomicUsize 与 AtomicPtr）：
+//   AtomicU8 / AtomicU16 / AtomicU32 / AtomicU64 / AtomicUsize / AtomicPtr<T>（均按目标指针位宽映射原子存储）类型；
 //   atomic_load_u8/u16/u32/u64/usize、atomic_store_u8/u16/u32/u64/usize、
 //   atomic_fetch_add_u8/u16/u32/u64/usize、atomic_xchg_u8/u16/u32/u64/usize、
 //   atomic_cmpxchg_u8/u16/u32/u64/usize、
+//   atomic_load/store/xchg/cmpxchg_ptr（AtomicPtr<T>，值/返回类型 *mut T，T 在调用点校验；无 fetch_add 指针算术）、
 //   fence(order: u32 编译期常量或 Ordering 变体 0..=4；0=Relaxed 是 no-op)
-struct AtomicPtr<T> { }
 ```
 
 | 操作 | 语义 | 备注 |
@@ -718,7 +720,7 @@ fn kprint(fmt: Format);                                             // 内核门
 
 > **指令证据（2026-12-14 第 142 轮，`crates/lanc/tests/atomics.rs`）**：`--emit-ir` 对 5 档 order 逐一断言（含 `cmpxchg` 的 `seq_cst seq_cst` 双序）；`--emit-asm -O2` 断言 acquire load/release store 是普通 `movl`、`fetch_add(acq_rel)` 是 `lock xaddl`、`cmpxchg(seq_cst)` 是 `lock cmpxchgl`、`fence(1/2/3)` 只有 `#MEMBARRIER`、`fence(4)` 是完整屏障，且**整个文件不出现 `lfence`/`sfence`**（钉死旧表错误）。
 
-**状态**：✅ 原子类型/指令/`fence` 已内建（`AtomicU8`/`AtomicU16`/`AtomicU32`/`AtomicU64`/`AtomicUsize`、`atomic_load/store/fetch_add/xchg/cmpxchg_u8/u16/u32/u64/usize`、`fence(order: 0..=4)`；D57/L8b-3；2027-01-03 GL-11c R13 新增 8/16 位、`std::sync::Ordering` 枚举形式（兼容 u32 常量）与 `AtomicUsize`（目标指针位宽））。
+**状态**：✅ 原子类型/指令/`fence` 已内建（`AtomicU8`/`AtomicU16`/`AtomicU32`/`AtomicU64`/`AtomicUsize`/`AtomicPtr<T>`、`atomic_load/store/fetch_add/xchg/cmpxchg_u8/u16/u32/u64/usize`、`atomic_load/store/xchg/cmpxchg_ptr`、`fence(order: 0..=4)`；D57/L8b-3；2027-01-03 GL-11c R13 新增 8/16 位、`std::sync::Ordering` 枚举形式（兼容 u32 常量）、`AtomicUsize` 与 `AtomicPtr<T>`（目标指针位宽；指针值类型 `*mut T` 在调用点校验））。
 ⚠️**仍缺（22 章 GAP-03，未关闭）**：内存模型的**规范落地**（数据竞争定义→检查、happens-before 进借用、各目标 order 映射含 ARM、`fence` 与 ISR/`CriticalSection` 的关系、线程/`Shared`）；上面只是"实现怎么发 IR"，不是完整规范。**已落地部分（第 142–150 轮）**：`Send`/`Sync` 自动推导（`l-types`）、不可变 `static` 必须 `Sync`、原子序/对齐 IR/指令证据、并发负例与 ISR-1/2/3/5/6/7/9 检查、PIT 异步 IRQ/irqsave/嵌套 ISR QEMU 证据、`critical_section_enter()` 的 `CriticalSection` 令牌/RAII（第 150 轮；非 Copy/非 Send/非 Sync，析构恢复先前 IF）。
 
 | 目标能力 | 允许的操作 | 不允许 |

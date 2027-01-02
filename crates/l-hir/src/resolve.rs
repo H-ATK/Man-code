@@ -2274,6 +2274,7 @@ impl Resolver<'_> {
             "Shared" => 1,
             "SpinLock" => 1,
             "Once" => 1,
+            "AtomicPtr" => 1,
             _ => {
                 self.diags.push(
                     Diagnostic::error(
@@ -2303,6 +2304,12 @@ impl Resolver<'_> {
         }
         if name == "Vec" {
             return self.types.vec_ty(lowered[0]);
+        }
+        // 2027-01-03 GL-11c R13：`AtomicPtr<T>` 按目标指针位宽映射到同宽原子存储
+        // （类型层与 AtomicUsize/同宽 AtomicU* 同一；T 在指针原子操作调用点校验）。
+        if name == "AtomicPtr" {
+            let bits = self.types.target().pointer_bits;
+            return self.types.atomic(bits);
         }
         // GL-11c R25：`Box<T>`（堆上单值）
         if name == "Box" {
@@ -10209,6 +10216,14 @@ impl Resolver<'_> {
                     }
                     "atomic_cmpxchg_usize" => {
                         return Callee::Atomic(crate::hir::AtomicBuiltin::Cmpxchg { bits: 0 })
+                    }
+                    "atomic_load_ptr" => return Callee::Atomic(crate::hir::AtomicBuiltin::LoadPtr),
+                    "atomic_store_ptr" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::StorePtr)
+                    }
+                    "atomic_xchg_ptr" => return Callee::Atomic(crate::hir::AtomicBuiltin::XchgPtr),
+                    "atomic_cmpxchg_ptr" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::CmpxchgPtr)
                     }
                     _ if name.starts_with("atomic_") => {
                         self.diags.push(
