@@ -4487,6 +4487,108 @@ fn main() i64 {{
     assert_eq!(c, Some(0), "global_allocator 程序应 exit 0：{out}{err}");
 }
 
+/// 2027-01-03 GL-11c R12：`GlobalAlloc` 默认方法 `alloc_zeroed`/`realloc`——自定义
+/// 全局分配器只实现 alloc/dealloc 即可继承；覆盖脏内存清零、成功 realloc 复制旧前缀、
+/// 失败返回 null 且旧块数据保留。
+#[test]
+fn host_std_global_allocator_default_methods() {
+    let home = prepare("home_global_alloc_defaults");
+    let dir = prepare("global_alloc_defaults");
+    let src = format!(
+        r#"{HDR}#[repr(align(16))]
+static mut DATA: [u8; 128] = [0u8; 128]
+static mut META: [u64; 2] = [0u64; 2]
+use std::alloc::Layout
+use std::alloc::GlobalAlloc
+struct DirtyAlloc {{
+    tag: i64
+}}
+impl GlobalAlloc for DirtyAlloc {{
+    unsafe fn alloc(&self, layout: Layout) *mut u8 {{
+        let n: usize = layout.size
+        let need: usize = (n + 15usize) & 18446744073709551600usize
+        unsafe {{
+            let base: *mut u8 = DATA as *mut u8
+            let mp: *mut usize = META as *mut usize
+            let cur: usize = *mp
+            if cur + need > 128usize {{ return 0usize as *mut u8 }}
+            *mp = cur + need
+            return (base as usize + cur) as *mut u8
+        }}
+    }}
+    unsafe fn dealloc(&self, p: *mut u8, layout: Layout) {{
+        let _ = p
+        let _ = layout
+    }}
+}}
+fn alloc_zeroed_with<A: GlobalAlloc>(a: &A, size: usize, align: usize) *mut u8 {{
+    let l = std::alloc::layout_new(size, align)
+    unsafe {{ return a.alloc_zeroed(l) }}
+}}
+fn realloc_with<A: GlobalAlloc>(a: &A, p: *mut u8, os: usize, oa: usize, ns: usize, na: usize) *mut u8 {{
+    let old = std::alloc::layout_new(os, oa)
+    let new = std::alloc::layout_new(ns, na)
+    unsafe {{ return a.realloc(p, old, new) }}
+}}
+fn main() i64 {{
+    let a = DirtyAlloc(0i64)
+    unsafe {{
+        let base: *mut u8 = DATA as *mut u8
+        let mut i: usize = 0usize
+        while i < 128usize {{
+            *((base as usize + i) as *mut u8) = 170u8
+            i = i + 1usize
+        }}
+    }}
+    let q = alloc_zeroed_with(&a, 8usize, 8usize)
+    if q as usize == 0usize {{ return 1i64 }}
+    let mut i: usize = 0usize
+    while i < 8usize {{
+        unsafe {{
+            if *((q as usize + i) as *mut u8) != 0u8 {{ return 2i64 }}
+        }}
+        i = i + 1usize
+    }}
+    unsafe {{
+        *q = 1u8
+        *((q as usize + 7usize) as *mut u8) = 7u8
+    }}
+    let q2 = realloc_with(&a, q, 8usize, 8usize, 16usize, 8usize)
+    if q2 as usize == 0usize {{ return 3i64 }}
+    if (q2 as usize) % 8usize != 0usize {{ return 4i64 }}
+    unsafe {{
+        if *(q2) != 1u8 {{ return 5i64 }}
+        if *((q2 as usize + 7usize) as *mut u8) != 7u8 {{ return 6i64 }}
+    }}
+    let fail = realloc_with(&a, q2, 16usize, 8usize, 1000usize, 8usize)
+    if fail as usize != 0usize {{ return 7i64 }}
+    unsafe {{
+        if *(q2) != 1u8 {{ return 8i64 }}
+        if *((q2 as usize + 7usize) as *mut u8) != 7u8 {{ return 9i64 }}
+    }}
+    let huge = alloc_zeroed_with(&a, 1000usize, 8usize)
+    if huge as usize != 0usize {{ return 10i64 }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(
+        c,
+        Some(0),
+        "GlobalAlloc 默认零初始化/重分配程序应 exit 0：{out}{err}"
+    );
+    let (c2, out2, err2) = run_env(&home, &["--check", "--freestanding", &sp], &[]);
+    assert_eq!(
+        c2,
+        Some(0),
+        "GlobalAlloc 默认方法应可在 freestanding 检查：{out2}{err2}"
+    );
+}
+
 /// 2027-01-02 GL-11c R12：`#[global_allocator]` 放置与唯一性校验。
 #[test]
 fn global_allocator_attribute_validation() {

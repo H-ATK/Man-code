@@ -1321,7 +1321,43 @@ fn run_main() -> ExitCode {
         }
         if uses_global_alloc_trait {
             trait_src.push_str(
-                "trait GlobalAlloc {\n    unsafe fn alloc(&self, layout: Layout) *mut u8\n    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout)\n}\n",
+                r#"trait GlobalAlloc {
+    unsafe fn alloc(&self, layout: Layout) *mut u8
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout)
+    unsafe fn alloc_zeroed(&self, layout: Layout) *mut u8 {
+        let mut p: *mut u8 = 0usize as *mut u8
+        unsafe { p = self.alloc(layout) }
+        if p as usize == 0usize { return p }
+        let mut i: usize = 0usize
+        while i < layout.size {
+            unsafe {
+                let q = (p as usize + i) as *mut u8
+                *q = 0u8
+            }
+            i = i + 1usize
+        }
+        return p
+    }
+    unsafe fn realloc(&self, ptr: *mut u8, old: Layout, new: Layout) *mut u8 {
+        let mut np: *mut u8 = 0usize as *mut u8
+        unsafe { np = self.alloc(new) }
+        if np as usize == 0usize { return np }
+        let mut n: usize = old.size
+        if new.size < n { n = new.size }
+        let mut i: usize = 0usize
+        while i < n {
+            unsafe {
+                let src = (ptr as usize + i) as *const u8
+                let dst = (np as usize + i) as *mut u8
+                *dst = *src
+            }
+            i = i + 1usize
+        }
+        unsafe { self.dealloc(ptr, old) }
+        return np
+    }
+}
+"#,
             );
         }
         if uses_allocator_trait {
