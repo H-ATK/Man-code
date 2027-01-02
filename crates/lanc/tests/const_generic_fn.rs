@@ -1584,3 +1584,37 @@ fn main() i64 {
         "const 求值 trait impl const 方法（impl Val for Q）应 exit 0：{out}{err}"
     );
 }
+
+#[test]
+fn const_generic_fn_const_param_impl_assoc_run() {
+    let body = r#"
+struct B<const N: usize> {
+    a: usize
+}
+impl<const N: usize> B<N> {
+    const fn make(x: usize) B<N> { return B::<N>(x) }
+    const fn total(x: usize) usize { return N + x }
+}
+const fn mk(x: usize) usize {
+    let b: B<4> = B::<4>::make(x)
+    return b.a
+}
+const fn tot(x: usize) usize {
+    return B::<4>::total(x)
+}
+fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
+fn main() i64 {
+    let b: B<4> = B::<4>::make(3usize)
+    if b.a != 3usize { return 99i64 }
+    if buf::<mk(5usize)>([0u8; 5]) != 5i64 { return 1i64 }
+    if buf::<tot(2usize)>([0u8; 6]) != 6i64 { return 2i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("const-impl-assoc", body, "--run");
+    assert_eq!(
+        c,
+        Some(0),
+        "const 求值 impl<const N> B<N> 的 const 关联函数（B::<4>::make、N 绑定代入）应 exit 0：{out}{err}"
+    );
+}

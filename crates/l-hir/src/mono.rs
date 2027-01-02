@@ -1124,6 +1124,9 @@ struct Mono<'a> {
     const_fns: HashMap<String, &'a FnDecl>,
     /// 2027-01-02 GL-11a：非泛型 inherent impl 的 `const fn` 方法（`const` 方法调用求值用）。
     const_methods: HashMap<(String, String), &'a FnDecl>,
+    /// 2027-01-02 GL-11a：const 方法/关联函数所属 impl（取 impl 的 const 形参名与顺序，供
+    /// `B::<4>::make(x)` 这类含 const 形参的泛型 impl 关联函数绑定实参）。
+    const_method_impls: HashMap<(String, String), &'a ImplDecl>,
     generic_structs: HashMap<String, &'a StructDecl>,
     generic_enums: HashMap<String, &'a ast::EnumDecl>,
     diags: Vec<Diagnostic>,
@@ -1173,6 +1176,7 @@ impl<'a> Mono<'a> {
         let mut generics = HashMap::new();
         let mut const_fns = HashMap::new();
         let mut const_methods: HashMap<(String, String), &'a FnDecl> = HashMap::new();
+        let mut const_method_impls: HashMap<(String, String), &'a ImplDecl> = HashMap::new();
         let mut generic_structs = HashMap::new();
         let mut generic_enums = HashMap::new();
         let mut generic_impls = Vec::new();
@@ -1212,7 +1216,12 @@ impl<'a> Mono<'a> {
                 Item::Impl(imp) if !imp.type_params.is_empty() => {
                     // 2027-01-02 GL-11a：泛型 impl（仅类型形参）的 const 方法也注册给 const 求值；
                     // 含 const 形参的 impl 不在此列（函数体引用的 const 形参尚无绑定）。
-                    if imp.type_params.iter().all(|p| !p.is_const) {
+                    if imp.type_params.iter().all(|p| !p.is_const)
+                        || imp
+                            .methods
+                            .iter()
+                            .any(|m| m.is_const && m.receiver.is_none())
+                    {
                         let self_name = match &imp.self_ty {
                             ast::Type::Named(n) => Some(n.clone()),
                             ast::Type::Generic { name, .. } => Some(name.clone()),
@@ -1220,14 +1229,20 @@ impl<'a> Mono<'a> {
                         };
                         if let Some(self_name) = self_name {
                             for m in &imp.methods {
-                                if m.is_const && !m.is_decl && m.type_params.is_empty() {
+                                // 含 const 形参的泛型 impl 只注册无接收者的 const 关联函数
+                                // （关联函数实参由调用处 `B::<4>::make` 的 turbofish 提供）。
+                                let allow = imp.type_params.iter().all(|p| !p.is_const)
+                                    || m.receiver.is_none();
+                                if m.is_const && !m.is_decl && m.type_params.is_empty() && allow {
                                     let key = (self_name.clone(), m.name.clone());
                                     // trait impl 方法仅在无同名 inherent 方法时注册。
                                     if imp.trait_name.is_some() && const_methods.contains_key(&key)
                                     {
                                         continue;
                                     }
+                                    let key2 = key.clone();
                                     const_methods.insert(key, m);
+                                    const_method_impls.insert(key2, imp);
                                 }
                             }
                         }
@@ -1248,7 +1263,9 @@ impl<'a> Mono<'a> {
                                 if imp.trait_name.is_some() && const_methods.contains_key(&key) {
                                     continue;
                                 }
+                                let key2 = key.clone();
                                 const_methods.insert(key, m);
+                                const_method_impls.insert(key2, imp);
                             }
                         }
                     }
@@ -1260,6 +1277,7 @@ impl<'a> Mono<'a> {
             generics,
             const_fns,
             const_methods,
+            const_method_impls,
             generic_structs,
             generic_enums,
             generic_impls,
@@ -4291,7 +4309,12 @@ impl<'a> Mono<'a> {
                 (path[1].clone(), m, Vec::new())
             }
             // 2027-01-02 GL-11a：显式 turbofish 关联函数 `W::<usize>::new(x)`。
-            Expr::GenericPath { name, rest, .. } if rest.len() == 1 => {
+            Expr::GenericPath {
+                name,
+                type_args,
+                rest,
+                span: gspan,
+            } if rest.len() == 1 => {
                 let Some(m) = self
                     .const_methods
                     .get(&(name.clone(), rest[0].clone()))
@@ -4302,7 +4325,36 @@ impl<'a> Mono<'a> {
                 if m.receiver.is_some() {
                     return Ok(None);
                 }
-                (rest[0].clone(), m, Vec::new())
+                // 含 const 形参的泛型 impl：把 `B::<4>::make` 的 const 实参绑定到 impl 形参名。
+                let mut binds = Vec::new();
+                if let Some(imp) = self
+                    .const_method_impls
+                    .get(&(name.clone(), rest[0].clone()))
+                    .copied()
+                {
+                    for (i, p) in imp.type_params.iter().enumerate() {
+                        if !p.is_const {
+                            continue;
+                        }
+                        let Some(a) = type_args.get(i) else {
+                            continue;
+                        };
+                        let v = match a {
+                            ast::Type::Const(e) => {
+                                self.eval_const_expr_hint(e, bound, depth.saturating_add(1), None)?
+                            }
+                            ast::Type::Named(n) => self.eval_const_expr_hint(
+                                &Expr::Path(n.clone(), *gspan),
+                                bound,
+                                depth.saturating_add(1),
+                                None,
+                            )?,
+                            _ => continue,
+                        };
+                        binds.push((p.name.clone(), v));
+                    }
+                }
+                (rest[0].clone(), m, binds)
             }
             _ => return Ok(None),
         };
@@ -4315,6 +4367,7 @@ impl<'a> Mono<'a> {
             local_bound.insert(n.clone(), *v);
         }
         let bound = &local_bound;
+        let binds_map: HashMap<String, ConstArgValue> = binds.iter().cloned().collect();
         // 非引用实参先内联其中的 const 引用/方法调用，再按调用方当前值代入。
         let mut arg_values: Vec<Expr> = Vec::with_capacity(args.len());
         for a in args {
@@ -4387,8 +4440,9 @@ impl<'a> Mono<'a> {
                 span: call_span,
             })),
             AggFlow::Value(v) => {
-                // 2027-01-02 GL-11a：返回值里的聚合 match（枚举变体/载荷绑定）提前展开，
-                // 使方法/函数结果可参与外层二元/条件等表达式。
+                // 2027-01-02 GL-11a：返回值里的聚合 match（枚举变体/载荷绑定）提前展开；
+                // 泛型 const 形参（impl<const N> 关联函数的 N 等）代入返回值表达式。
+                let v = subst_const_expr(&v, &binds_map);
                 let v = self.expand_const_aggregate_init(v, bound)?;
                 Ok(Some(v))
             }
