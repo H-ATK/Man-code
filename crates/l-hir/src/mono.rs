@@ -4357,7 +4357,12 @@ impl<'a> Mono<'a> {
                 elems: Vec::new(),
                 span: call_span,
             })),
-            AggFlow::Value(v) => Ok(Some(v)),
+            AggFlow::Value(v) => {
+                // 2027-01-02 GL-11a：返回值里的聚合 match（枚举变体/载荷绑定）提前展开，
+                // 使方法/函数结果可参与外层二元/条件等表达式。
+                let v = self.expand_const_aggregate_init(v, bound)?;
+                Ok(Some(v))
+            }
             AggFlow::Break | AggFlow::Continue => {
                 Err("const fn 的 `break`/`continue` 只能出现在循环里".to_string())
             }
@@ -4437,8 +4442,19 @@ impl<'a> Mono<'a> {
                                     return Some(path[0].clone());
                                 }
                             }
+                            // 2027-01-02 GL-11a：枚举变体构造 `K::B(v)` → 接收者类型 `K`。
+                            if self.all_enums.contains_key(&path[0]) {
+                                return Some(path[0].clone());
+                            }
                         }
                         _ => {}
+                    }
+                    return None;
+                }
+                // 2027-01-02 GL-11a：单元枚举变体 `K::A`（无括号构造）。
+                Expr::Variant { path, .. } if !path.is_empty() => {
+                    if self.all_enums.contains_key(&path[0]) {
+                        return Some(path[0].clone());
                     }
                     return None;
                 }
@@ -4701,7 +4717,12 @@ impl<'a> Mono<'a> {
                 elems: Vec::new(),
                 span: call_span,
             })),
-            AggFlow::Value(v) => Ok(Some(v)),
+            AggFlow::Value(v) => {
+                // 2027-01-02 GL-11a：返回值里的聚合 match（枚举变体/载荷绑定）提前展开，
+                // 使方法/函数结果可参与外层二元/条件等表达式。
+                let v = self.expand_const_aggregate_init(v, bound)?;
+                Ok(Some(v))
+            }
             AggFlow::Break | AggFlow::Continue => {
                 Err("const fn 的 `break`/`continue` 只能出现在循环里".to_string())
             }

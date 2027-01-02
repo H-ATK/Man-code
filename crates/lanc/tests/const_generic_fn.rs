@@ -1464,3 +1464,58 @@ fn main() i64 {
         "const 求值泛型 impl const 方法（impl<T> W<T>、W::<usize>(x) 构造、链式/字段/方法实参内嵌）应 exit 0：{out}{err}"
     );
 }
+
+#[test]
+fn const_generic_fn_enum_method_run() {
+    let body = r#"
+enum K {
+    A,
+    B(usize)
+}
+impl K {
+    const fn value(&self) usize {
+        return match *self {
+            K::A => 0usize,
+            K::B(v) => v
+        }
+    }
+    const fn setb(&mut self, v: usize) {
+        *self = K::B(v)
+    }
+}
+const fn zero(x: usize) usize {
+    let k = K::A
+    return k.value() + x
+}
+const fn use_enum(x: usize) usize {
+    let k = K::B(x)
+    return k.value()
+}
+const fn mutate(x: usize) usize {
+    let mut k = K::A
+    k.setb(x)
+    return k.value()
+}
+const fn direct(x: usize) usize {
+    return K::B(x).value()
+}
+fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
+fn main() i64 {
+    let a = K::A
+    if a.value() != 0usize { return 99i64 }
+    let b = K::B(3usize)
+    if b.value() != 3usize { return 98i64 }
+    if buf::<zero(3usize)>([0u8; 3]) != 3i64 { return 1i64 }
+    if buf::<use_enum(4usize)>([0u8; 4]) != 4i64 { return 2i64 }
+    if buf::<mutate(5usize)>([0u8; 5]) != 5i64 { return 3i64 }
+    if buf::<direct(7usize)>([0u8; 7]) != 7i64 { return 4i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("enum-method", body, "--run");
+    assert_eq!(
+        c,
+        Some(0),
+        "const 求值枚举 const 方法（match *self、K::A/K::B 接收者、*self 赋值、链式调用）应 exit 0：{out}{err}"
+    );
+}
