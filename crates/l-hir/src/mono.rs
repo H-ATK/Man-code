@@ -52,10 +52,9 @@ fn escape_ident(name: &str) -> String {
 
 fn expr_key(e: &Expr) -> String {
     match e {
-        Expr::Int { value, suffix, .. } => match suffix {
-            Some(s) => format!("{value}{s}"),
-            None => value.to_string(),
-        },
+        // 2027-01-02 GL-11a：整数字面量的类型身份按数值归一（`N`/`N as usize` 与无后缀同值同键；
+        // 后缀只影响类型检查，不改变 const 值的实例身份）。
+        Expr::Int { value, .. } => value.to_string(),
         Expr::Bool(b, _) => b.to_string(),
         Expr::Char(c, _) => format!("c{}", *c as u32),
         // 2027-01-02 GL-11a：浮点 const 值的类型身份按位型 + 宽度后缀稳定编码（不含 Span）。
@@ -1110,6 +1109,9 @@ struct Mono<'a> {
     total_bytes: usize,
     /// 当前实例化上下文的 const 参数值（`N` → 4、`B` → true；2027-01-01 起含 bool）。
     cur_consts: HashMap<String, ConstArgValue>,
+    /// 与 `cur_consts` 平行的无符号 const 参数声明类型后缀（`usize`/`u8`/…）：
+    /// 代入表达式时保留字面量类型，避免 `N + 1usize` 中 `N` 被默认推断为 i32。
+    cur_const_suffixes: HashMap<String, &'static str>,
     /// 顶层 `const NAME: usize = ...` 的值表达式（const 实参求值用）。
     const_defs: HashMap<String, &'a Expr>,
     /// 顶层 `const` 的声明类型（2027-01-01 GL-11a：浮点 const 求值按声明宽度提示，如 `const F: f32 = 0.1`）。
@@ -1197,6 +1199,7 @@ impl<'a> Mono<'a> {
             max_bytes,
             total_bytes: 0,
             cur_consts: HashMap::new(),
+            cur_const_suffixes: HashMap::new(),
             const_defs,
             const_types,
             pointer_bits: if pointer_bits == 0 { 64 } else { pointer_bits },
@@ -1213,9 +1216,14 @@ impl<'a> Mono<'a> {
         &self,
         tparams: &[ast::TypeParam],
         args: &[Type],
-    ) -> (HashMap<String, Type>, HashMap<String, ConstArgValue>) {
+    ) -> (
+        HashMap<String, Type>,
+        HashMap<String, ConstArgValue>,
+        HashMap<String, &'static str>,
+    ) {
         let mut map = HashMap::new();
         let mut consts = HashMap::new();
+        let mut suffixes = HashMap::new();
         for (p, a) in tparams.iter().zip(args.iter()) {
             if p.is_const {
                 if let Type::Const(e) = a {
@@ -1238,6 +1246,10 @@ impl<'a> Mono<'a> {
                             if let Some(v) = const_int_literal(e) {
                                 if const_uint_fits(const_param_kind(p), v, self.pointer_bits) {
                                     consts.insert(p.name.clone(), ConstArgValue::Int(v));
+                                    suffixes.insert(
+                                        p.name.clone(),
+                                        const_kind_name(const_param_kind(p)),
+                                    );
                                 }
                             }
                         }
@@ -1266,7 +1278,7 @@ impl<'a> Mono<'a> {
                 map.insert(p.name.clone(), a.clone());
             }
         }
-        (map, consts)
+        (map, consts, suffixes)
     }
 
     /// OQ-U-06（2027-01-01）：常量表达式求值（`+ - * / % & | ^ << >>`、比较 `== != < <= > >=`、`&&`/`||` 短路、`!`、
@@ -5005,11 +5017,22 @@ impl<'a> Mono<'a> {
                     }
                     let s = subst_type(def_ty, &tmap);
                     let prev_consts = self.cur_consts.clone();
+                    let prev_suffixes = self.cur_const_suffixes.clone();
                     for (k, v) in &bound {
                         self.cur_consts.insert(k.clone(), *v);
                     }
+                    for p in tparams {
+                        if p.is_const && bound.contains_key(&p.name) {
+                            let kind = const_param_kind(p);
+                            if const_kind_is_int(kind) {
+                                self.cur_const_suffixes
+                                    .insert(p.name.clone(), const_kind_name(kind));
+                            }
+                        }
+                    }
                     let r = self.fix_type(&s, &tmap);
                     self.cur_consts = prev_consts;
+                    self.cur_const_suffixes = prev_suffixes;
                     r
                 } else {
                     // 预检查已保证不会走到（缺省但无默认值）。
@@ -5153,10 +5176,12 @@ impl<'a> Mono<'a> {
         self.total += 1;
         // S5：立即记录实例的字段/载荷（供约束谓词 Copy/Send/Sync 判定，早于队列生成）
         let prev_consts = std::mem::take(&mut self.cur_consts);
+        let prev_suffixes = std::mem::take(&mut self.cur_const_suffixes);
         if is_enum {
             if let Some(e) = self.generic_enums.get(base).copied() {
-                let (map, consts) = self.type_consts(&e.type_params, &args);
+                let (map, consts, suffixes) = self.type_consts(&e.type_params, &args);
                 self.cur_consts = consts;
+                self.cur_const_suffixes = suffixes;
                 let mut fields = Vec::new();
                 for v in &e.variants {
                     for f in &v.fields {
@@ -5172,12 +5197,14 @@ impl<'a> Mono<'a> {
                 );
             }
             self.cur_consts = prev_consts;
+            self.cur_const_suffixes = prev_suffixes;
             self.enum_queue
                 .push_back((base.to_string(), spec.clone(), args.clone(), span));
         } else {
             if let Some(st) = self.generic_structs.get(base).copied() {
-                let (map, consts) = self.type_consts(&st.type_params, &args);
+                let (map, consts, suffixes) = self.type_consts(&st.type_params, &args);
                 self.cur_consts = consts;
+                self.cur_const_suffixes = suffixes;
                 let fields: Vec<Type> = st.fields.iter().map(|f| self.ty(&f.ty, &map)).collect();
                 self.inst_types.insert(
                     spec.clone(),
@@ -5188,6 +5215,7 @@ impl<'a> Mono<'a> {
                 );
             }
             self.cur_consts = prev_consts;
+            self.cur_const_suffixes = prev_suffixes;
             self.ty_queue
                 .push_back((base.to_string(), spec.clone(), args.clone(), span));
         }
@@ -5919,6 +5947,14 @@ impl<'a> Mono<'a> {
             Expr::Str(s, sp) => Expr::Str(s.clone(), *sp),
             Expr::Bool(b, s) => Expr::Bool(*b, *s),
             Expr::Path(n, s) => match self.cur_consts.get(n) {
+                Some(ConstArgValue::Int(x)) => match self.cur_const_suffixes.get(n) {
+                    Some(sfx) => Expr::Int {
+                        value: *x,
+                        suffix: Some((*sfx).to_string()),
+                        span: *s,
+                    },
+                    None => const_value_to_expr(ConstArgValue::Int(*x), *s),
+                },
                 Some(v) => const_value_to_expr(*v, *s),
                 _ => Expr::Path(n.clone(), *s),
             },
@@ -6314,8 +6350,9 @@ impl<'a> Mono<'a> {
                     );
                     continue;
                 }
-                let (map, consts) = self.type_consts(&tpl.type_params, &args);
+                let (map, consts, suffixes) = self.type_consts(&tpl.type_params, &args);
                 self.cur_consts = consts;
+                self.cur_const_suffixes = suffixes;
                 let nf = self.rewrite_fn(tpl, &map, &spec);
                 // S5：IR 体量预算（估算：Debug 文本长度 ×2 + 64；可用 MAN_MONO_MAX_BYTES 覆盖，默认 8MiB）
                 let est = format!("{nf:?}").len() * 2 + 64;
@@ -6331,8 +6368,9 @@ impl<'a> Mono<'a> {
                 let Some(tpl) = self.generic_structs.get(base.as_str()).copied() else {
                     continue;
                 };
-                let (map, consts) = self.type_consts(&tpl.type_params, &args);
+                let (map, consts, suffixes) = self.type_consts(&tpl.type_params, &args);
                 self.cur_consts = consts;
+                self.cur_const_suffixes = suffixes;
                 self.ctx_span = tpl.span;
                 let fields: Vec<ast::FieldDecl> = tpl
                     .fields
@@ -6368,8 +6406,9 @@ impl<'a> Mono<'a> {
                 let Some(tpl) = self.generic_enums.get(base.as_str()).copied() else {
                     continue;
                 };
-                let (map, consts) = self.type_consts(&tpl.type_params, &args);
+                let (map, consts, suffixes) = self.type_consts(&tpl.type_params, &args);
                 self.cur_consts = consts;
+                self.cur_const_suffixes = suffixes;
                 self.ctx_span = tpl.span;
                 let variants: Vec<ast::VariantDecl> = tpl
                     .variants
@@ -6570,13 +6609,24 @@ impl<'a> Mono<'a> {
                 continue;
             }
             let savemap = std::mem::take(&mut self.cur_consts);
+            let savesuffixes = std::mem::take(&mut self.cur_const_suffixes);
             self.cur_consts = consts;
+            for p in &tpl.type_params {
+                if p.is_const && self.cur_consts.contains_key(&p.name) {
+                    let kind = const_param_kind(p);
+                    if const_kind_is_int(kind) {
+                        self.cur_const_suffixes
+                            .insert(p.name.clone(), const_kind_name(kind));
+                    }
+                }
+            }
             let mut methods = Vec::new();
             for m in &tpl.methods {
                 let nf = self.rewrite_fn(m, &map, &m.name);
                 methods.push(nf);
             }
             self.cur_consts = savemap;
+            self.cur_const_suffixes = savesuffixes;
             self.generated_impls.push(Item::Impl(ImplDecl {
                 attrs: tpl.attrs.clone(),
                 type_params: Vec::new(),

@@ -810,9 +810,10 @@ const fn mulc_val() usize { return mulc::<2usize, 5usize>(1usize) }
 const fn twice<const N: usize>(x: usize) usize { return tw::<N>(x) + tw::<N>(x) }
 const fn twice_val() usize { return twice::<2usize>(1usize) }
 const fn mkarr<const N: usize>(x: usize) (usize, usize) { return (x, x + N) }
-const fn mkpair<const N: usize>() P { return P(N, N) }
+const fn mkpair<const N: usize>() P { return P(N, N + 1usize) }
 const fn arr_tail(x: usize) usize { return mkarr::<3usize>(x).1 }
 const fn pair_a() usize { return mkpair::<4usize>().a }
+const fn pair_b() usize { return mkpair::<4usize>().b }
 const fn chain<const N: usize>(x: usize) usize { return addd::<N>(tw::<N>(x)) }
 const fn chain_val() usize { return chain::<2usize>(1usize) }
 const fn mixc<const N: usize, const M: i64>(x: i64) i64 { return x + N as i64 + M }
@@ -834,6 +835,7 @@ fn main() i64 {
     if b[6] != 0u8 { return 10i64 }
     let c: [u8; chain::<2usize>(1usize)] = [0u8; 5]
     if c[4] != 0u8 { return 11i64 }
+    if buf::<pair_b()>([0u8; 5]) != 5i64 { return 12i64 }
     return 0i64
 }
 "#;

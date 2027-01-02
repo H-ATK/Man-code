@@ -919,7 +919,7 @@ const fn total(x: usize) usize { return tw::<3usize>(x) }
 const fn addd<const N: usize = 2>(x: usize) usize { return x + N }
 const fn usedef(x: usize) usize { return addd(x) }
 const fn mkarr<const N: usize>(x: usize) (usize, usize) { return (x, x + N) }
-const fn mkpair<const N: usize>() P { return P(N, N) }
+const fn mkpair<const N: usize>() P { return P(N, N + 1usize) }
 const fn chain<const N: usize>(x: usize) usize { return addd::<N>(tw::<N>(x)) }
 struct Buf {
     data: [u8; total(4usize)]
@@ -935,8 +935,8 @@ fn main() i64 {
     if d[4] != 0u8 { return 4i64 }
     let e: [u8; mkpair::<4usize>().a] = [0u8; 4]
     if e[3] != 0u8 { return 5i64 }
-    let f: [u8; mkpair::<4usize>().b] = [0u8; 4]
-    if f[3] != 0u8 { return 6i64 }
+    let f: [u8; mkpair::<4usize>().b] = [0u8; 5]
+    if f[4] != 0u8 { return 6i64 }
     let g: [u8; chain::<2usize>(1usize)] = [0u8; 5]
     if g[4] != 0u8 { return 7i64 }
     let h: Buf = Buf([0u8; 7])

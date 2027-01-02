@@ -191,3 +191,46 @@ fn main() i64 {
         "IR 应体现 const 实参 mangling：{out}{err}"
     );
 }
+
+#[test]
+fn const_uint_params_substitution_keeps_type_suffix_run() {
+    let body = r#"
+struct P {
+    a: usize,
+    b: usize
+}
+const fn mkpair<const N: usize>() P { return P(N, N + 1usize) }
+fn addn<const N: usize>() usize { return N + 1usize }
+fn add8<const N: u8>() u8 { return N + 1u8 }
+fn add16<const N: u16>() u16 { return N + 1u16 }
+fn add32<const N: u32>() u32 { return N + 1u32 }
+fn add64<const N: u64>() u64 { return N + 1u64 }
+struct Buf<const N: usize> {
+    data: [u8; N]
+}
+impl<const N: usize> Buf<N> {
+    fn plus(&self) usize { return N + 2usize }
+    fn arr(&self) [u8; N + 1usize] { return [0u8; N + 1usize] }
+}
+fn main() i64 {
+    if addn::<5usize>() != 6usize { return 1i64 }
+    if add8::<5u8>() != 6u8 { return 2i64 }
+    if add16::<5u16>() != 6u16 { return 3i64 }
+    if add32::<5u32>() != 6u32 { return 4i64 }
+    if add64::<5u64>() != 6u64 { return 5i64 }
+    let b: Buf<5usize> = Buf::<5usize>([0u8; 5])
+    if b.plus() != 7usize { return 6i64 }
+    let a: [u8; 6usize] = b.arr()
+    if a[5] != 0u8 { return 7i64 }
+    let p: P = mkpair::<4usize>()
+    if p.a != 4usize || p.b != 5usize { return 8i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run_args("suffix", body, &["--run"]);
+    assert_eq!(
+        c,
+        Some(0),
+        "无符号 const 参数代入后应保留字面量类型（N + 1u8/u16/u32/u64/usize、impl 方法/数组长度）exit 0：{out}{err}"
+    );
+}
