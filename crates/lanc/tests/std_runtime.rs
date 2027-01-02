@@ -982,6 +982,30 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-PLATFORM-STD-UNAVAILABLE",
         ),
         (
+            "alloc_realloc_wrong_arity",
+            "let _r = std::alloc::realloc(0i64 as *mut u8, 8usize, 8usize)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "alloc_realloc_bad_align",
+            "let _r = std::alloc::realloc(0i64 as *mut u8, 8usize, 3usize, 16usize)",
+            vec!["--check"],
+            "E-UNSUPPORTED",
+        ),
+        (
+            "alloc_realloc_wrong_type",
+            "let _r = std::alloc::realloc(0i64, 8usize, 8usize, 16usize)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "freestanding_alloc_realloc",
+            "let _r = std::alloc::realloc(0i64 as *mut u8, 8usize, 8usize, 16usize)",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-STD-UNAVAILABLE",
+        ),
+        (
             "file_raii_requires_mut_ref",
             "let r = std::fs::create(\"x\")\n    let f: File = match r { Option::Some(x) => x, Option::None => { return 0i64 } }\n    let d: [u8; 1] = [1u8]\n    let _w = std::fs::write_some(f, &d)",
             vec!["--check"],
@@ -3354,4 +3378,42 @@ fn main() i64 {
         "ABC",
         "File 作用域退出应已自动关闭并落盘"
     );
+}
+
+/// 2027-01-02 GL-11c R8：`std::alloc::realloc(ptr, old_size, align, new_size)`——
+/// 成功返回新块并保留 min(old,new) 字节；旧块失效；dealloc 释放新块。
+#[test]
+fn host_std_alloc_realloc_preserves_prefix() {
+    let home = prepare("home_alloc_realloc");
+    let dir = prepare("alloc_realloc");
+    let src = r#"{HDR}fn main() i64 {
+    let r = std::alloc::alloc(8usize, 8usize)
+    let p: *mut u8 = match r {
+        Result::Ok(x) => x,
+        Result::Err(_) => { return 1i64 },
+    }
+    unsafe { *p = 42u8 }
+    let r2 = std::alloc::realloc(p, 8usize, 8usize, 16usize)
+    let q: *mut u8 = match r2 {
+        Result::Ok(x) => x,
+        Result::Err(_) => { std::alloc::dealloc(p, 8usize, 8usize) return 2i64 },
+    }
+    if q as usize == 0usize { return 3i64 }
+    let mut v: u8 = 0u8
+    unsafe { v = *q }
+    if v != 42u8 { return 4i64 }
+    unsafe { *q = 43u8 }
+    let mut v2: u8 = 0u8
+    unsafe { v2 = *q }
+    if v2 != 43u8 { return 5i64 }
+    std::alloc::dealloc(q, 16usize, 8usize)
+    return 0i64
+}
+"#
+    .replace("{HDR}", HDR);
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "realloc 程序应 exit 0：{out}{err}");
 }

@@ -1220,7 +1220,8 @@ pub fn emit_module_opts_debug(
     let std_alloc_try_zeroed = std_runtime_used(mir, "alloc.try_alloc_zeroed");
     let std_alloc_result =
         std_runtime_used(mir, "alloc.alloc") || std_runtime_used(mir, "alloc.alloc_zeroed");
-    let std_alloc = std_alloc_try || std_alloc_try_zeroed || std_alloc_result;
+    let std_alloc_realloc = std_runtime_used(mir, "alloc.realloc");
+    let std_alloc = std_alloc_try || std_alloc_try_zeroed || std_alloc_result || std_alloc_realloc;
     let std_region_alloc = std_runtime_used(mir, "alloc.region_alloc");
     let std_time = std_runtime_used(mir, "time.unix_seconds");
     let std_exit = std_runtime_used(mir, "process.exit");
@@ -4611,6 +4612,45 @@ ok:
   store i32 __ROK__, ptr %out
   %pay = getelementptr i8, ptr %out, i64 __RPAY__
   store ptr %p, ptr %pay
+  ret void
+err:
+  store i32 __RERR__, ptr %out
+  ret void
+}
+
+"#,
+                ));
+            }
+        }
+        if std_alloc_realloc {
+            if let Some((rpay, rok, rerr)) = result_ptr_alloc_error_layout(types) {
+                let fill = |h: &str| {
+                    h.replace("__RPAY__", &rpay.to_string())
+                        .replace("__ROK__", &rok.to_string())
+                        .replace("__RERR__", &rerr.to_string())
+                };
+                late_helpers.push_str(&fill(
+                    r#"define void @__man_std_alloc_realloc_result(ptr %out, ptr %old, i64 %oldn, i64 %newn) {
+entry:
+  %z = icmp eq i64 %newn, 0
+  br i1 %z, label %err, label %alloc
+alloc:
+  %np = call ptr @malloc(i64 %newn)
+  %isnull = icmp eq ptr %np, null
+  br i1 %isnull, label %err, label %chk
+chk:
+  %oldnul = icmp eq ptr %old, null
+  br i1 %oldnul, label %ok, label %copy
+copy:
+  %lt = icmp ult i64 %oldn, %newn
+  %min = select i1 %lt, i64 %oldn, i64 %newn
+  call void @llvm.memcpy.p0.p0.i64(ptr %np, ptr %old, i64 %min, i1 false)
+  call void @free(ptr %old)
+  br label %ok
+ok:
+  store i32 __ROK__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __RPAY__
+  store ptr %np, ptr %pay
   ret void
 err:
   store i32 __RERR__, ptr %out
@@ -18747,6 +18787,37 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             );
                             ctx.out.push_str(&format!(
                                 "  call void @{helper}(ptr {arr}, i64 {n64})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
+                        "alloc.realloc" => {
+                            let (pv, _pt) = emit_operand(ctx, &args[0]);
+                            let (ov, ot) = emit_operand(ctx, &args[1]);
+                            let old64 = if ot == "i32" {
+                                let z = ctx.tmp();
+                                ctx.out.push_str(&format!("  {z} = zext i32 {ov} to i64\n"));
+                                z
+                            } else {
+                                ov
+                            };
+                            let (_av, _at) = emit_operand(ctx, &args[2]);
+                            let (nv, nt) = emit_operand(ctx, &args[3]);
+                            let new64 = if nt == "i32" {
+                                let z = ctx.tmp();
+                                ctx.out.push_str(&format!("  {z} = zext i32 {nv} to i64\n"));
+                                z
+                            } else {
+                                nv
+                            };
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_alloc_realloc_result(ptr {arr}, ptr {pv}, i64 {old64}, i64 {new64})\n"
                             ));
                             let t = ctx.tmp();
                             ctx.out

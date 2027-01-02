@@ -2289,6 +2289,71 @@ impl Checker<'_> {
                 let err_ty = alloc_error_ty_for(self.types);
                 Some(result_ty_for(self.types, ptr_u8, err_ty))
             }
+            "alloc.realloc" => {
+                let u8_ty = self.types.u8();
+                let ptr_u8 = self.types.ptr(true, u8_ty);
+                let usize_ty = self.types.usize();
+                if args.len() != 4 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::alloc::realloc` 需要 4 个参数：`std::alloc::realloc(ptr: *mut u8, old_size: usize, align: usize, new_size: usize) -> Result<*mut u8, AllocError>`",
+                    ));
+                } else {
+                    if let Some(t) = self.infer(&mut args[0], Some(ptr_u8)) {
+                        self.expect(t, ptr_u8, args[0].span, "std::alloc::realloc 的指针参数");
+                    }
+                    if let Some(t) = self.infer(&mut args[1], Some(usize_ty)) {
+                        self.expect(
+                            t,
+                            usize_ty,
+                            args[1].span,
+                            "std::alloc::realloc 的旧大小参数",
+                        );
+                    }
+                    if let Some(t) = self.infer(&mut args[2], Some(usize_ty)) {
+                        self.expect(t, usize_ty, args[2].span, "std::alloc::realloc 的对齐参数");
+                    }
+                    if let Some(t) = self.infer(&mut args[3], Some(usize_ty)) {
+                        self.expect(
+                            t,
+                            usize_ty,
+                            args[3].span,
+                            "std::alloc::realloc 的新大小参数",
+                        );
+                    }
+                    let align_val = match &args[2].kind {
+                        HirExprKind::Int { value, .. } => Some(*value),
+                        _ => None,
+                    };
+                    match align_val {
+                        None => self.diags.push(Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            args[2].span,
+                            "`std::alloc::realloc` 的对齐必须是编译期整数字面量",
+                        )),
+                        Some(v) => {
+                            if v == 0 || !v.is_power_of_two() {
+                                self.diags.push(Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    args[2].span,
+                                    format!("对齐 {v} 不是 2 的幂"),
+                                ));
+                            } else if v > 16 {
+                                self.diags.push(Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    args[2].span,
+                                    format!(
+                                        "v1 的 `std::alloc::realloc` 只支持 <=16 对齐（CRT malloc 保证 16），这里是 {v}"
+                                    ),
+                                ));
+                            }
+                        }
+                    }
+                }
+                let err_ty = alloc_error_ty_for(self.types);
+                Some(result_ty_for(self.types, ptr_u8, err_ty))
+            }
             "alloc.dealloc" => {
                 let u8_ty = self.types.u8();
                 let ptr_u8 = self.types.ptr(true, u8_ty);

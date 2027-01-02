@@ -244,3 +244,41 @@ fn oom_injection_alloc_result_returns_err() {
         "OOM 时 alloc/alloc_zeroed 应返回 Err 并恢复：{o}{e}"
     );
 }
+
+/// GL-11c R8：`std::alloc::realloc` 在注入的 malloc 失败时返回 `Err(AllocError)`，
+/// 原块保持有效且内容不变；失败计数清零后重试成功，并可 dealloc 新块。
+#[test]
+fn oom_injection_realloc_keeps_old_block_on_err() {
+    let main = r#"    let r = std::alloc::alloc(16usize, 8usize)
+    let p: *mut u8 = match r {
+        Result::Ok(x) => x,
+        Result::Err(_) => { return 1i64 }
+    }
+    unsafe { *p = 77u8 }
+    set_oom_after(1usize)
+    let rr = std::alloc::realloc(p, 16usize, 8usize, 32usize)
+    match rr {
+        Result::Ok(_q) => { return 2i64 }
+        Result::Err(_e) => {}
+    }
+    let mut v: u8 = 0u8
+    unsafe { v = *p }
+    if v != 77u8 { return 3i64 }
+    set_oom_after(0usize)
+    let rr2 = std::alloc::realloc(p, 16usize, 8usize, 32usize)
+    match rr2 {
+        Result::Ok(q) => {
+            let mut v2: u8 = 0u8
+            unsafe { v2 = *q }
+            if v2 != 77u8 { return 4i64 }
+            std::alloc::dealloc(q, 32usize, 8usize)
+        }
+        Result::Err(_e) => { return 5i64 }
+    }
+    return 0i64"#;
+    let (out, o, e) = run_prog("realloc", main);
+    assert!(
+        out.status.success(),
+        "OOM 时 realloc 应返回 Err 且保留旧块并恢复：{o}{e}"
+    );
+}

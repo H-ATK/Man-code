@@ -9060,9 +9060,8 @@ impl Resolver<'_> {
                 | "alloc.try_alloc"
                 | "alloc.try_alloc_zeroed"
                 | "alloc.alloc"
-                | "alloc.alloc_zeroed" => {
-                    Some("std::env::var/std::fs::read_to_string/std::fs::read")
-                }
+                | "alloc.alloc_zeroed"
+                | "alloc.realloc" => Some("std::env::var/std::fs::read_to_string/std::fs::read"),
                 _ => None,
             },
             _ => None,
@@ -9984,6 +9983,7 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("alloc", "try_alloc_zeroed") => Some("alloc.try_alloc_zeroed"),
         ("alloc", "alloc") => Some("alloc.alloc"),
         ("alloc", "alloc_zeroed") => Some("alloc.alloc_zeroed"),
+        ("alloc", "realloc") => Some("alloc.realloc"),
         ("alloc", "dealloc") => Some("alloc.dealloc"),
         ("alloc", "region_new") => Some("alloc.region_new"),
         ("alloc", "region_alloc") => Some("alloc.region_alloc"),
