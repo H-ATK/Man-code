@@ -1,6 +1,6 @@
-# 主线真实未完成/未验证清单与交班（2027-01-02，Round 38/40）
+# 主线真实未完成/未验证清单与交班（2027-01-02，Round 39/40）
 
-> 按用户 2027-01-02 纠正编写。此前阶段 10–29 的“主线收口/阶段核验收口”写法**全部作废**；那些轮次多数只是现状核查、文档同步、轻量回归或定向测试，**不是 GL/GAP 清单完成，也不关闭 Gate-L/Gate/IR**。阶段 30 只跑了 `cargo fmt --all -- --check` 与 `cargo check --workspace`；阶段 31 只跑了 1 项 Man↔C 差分 smoke（通过，约 80.17s），**不是全量 conformance/差分/probes**。**Gate-L NOT_PASSED；1.0 未完成；不称 clean；不发布；P0 不 waiver；保持当前 goal、不重置、不新开会话。** Round 38 已实际实现 `std::fs::read_dir`（见第 1 节 GL-08 行）；GL-08/GAP-20 仍未关闭，其余未完成/未验证项不变。
+> 按用户 2027-01-02 纠正编写。此前阶段 10–29 的“主线收口/阶段核验收口”写法**全部作废**；那些轮次多数只是现状核查、文档同步、轻量回归或定向测试，**不是 GL/GAP 清单完成，也不关闭 Gate-L/Gate/IR**。阶段 30 只跑了 `cargo fmt --all -- --check` 与 `cargo check --workspace`；阶段 31 只跑了 1 项 Man↔C 差分 smoke（通过，约 80.17s），**不是全量 conformance/差分/probes**。**Gate-L NOT_PASSED；1.0 未完成；不称 clean；不发布；P0 不 waiver；保持当前 goal、不重置、不新开会话。** Round 38 已实际实现 `std::fs::read_dir`（见第 1 节 GL-08 行）；GL-08/GAP-20 仍未关闭，其余未完成/未验证项不变。 Round 39 修复 `ISS-20270101-09`（`manual-fragments-check.ps1` 默认教程证据路径 → v036；默认运行 PASS，FIXED-待复核；提交 b85884e05）；GL-05/GL-07 仍未闭。
 
 ## 1. 有实际代码增量的批次（仍不关闭 GL/GAP）
 
@@ -29,7 +29,7 @@
 | GL-11j / GAP-25（阶段 18/31） | l-frontend contract 6/6、grammar_contract 5/5；阶段 31 仅 1 项 Man↔C 差分 smoke 通过（80.17s）；无全量运行 | GAP-25/GL-11j 未闭；conformance.rs 共 15 项未全量跑、miscompile_probes 991 项未跑、完整差分/多目标多 O 级矩阵/可复现证据/脚本化 CI/独立评审未做 |
 | GL-11k / GL-10 / GAP-09/12（阶段 19/27） | 仅 edition 拒绝 1/1、checks deprecated 2/2、ffi_c_abi 2/2 定向回归/证据核对 | GL-11k/GL-10/GAP-09/GAP-12 未闭；edition-2 语义/迁移工具、feature gate/破坏性变更流程、ABI 版本化/布局兼容承诺、升级/降级/回滚、SBOM/签名/离线/干净 VM/全量 CI/签核未做 |
 | GL-01（阶段 22） | 仅按 D518 口径整理现状/文档；未重跑 VM | GL-01 未闭；干净 Windows/Linux full 安装包、其他发行版/固定工具链/可复现证据、VM/CI 未验收 |
-| GL-05（阶段 23） | `manual-verify.ps1` 34/34（正/负示例）；参考手册/示例集在库 | GL-05 未闭；全量手册-代码一致性、manual-qemu/manual-tutorial（D525 教程后置）、CI 复核未做 |
+| GL-05（阶段 23） | `manual-verify.ps1` 34/34（正/负示例）；参考手册/示例集在库；**Round 39 修复 ISS-20270101-09**：`manual-fragments-check.ps1` 默认 `-TutorialJson` → v036，默认运行 0 failed invariants PASS（b85884e05，FIXED-待复核） | GL-05 未闭；全量手册-代码一致性、manual-qemu/manual-tutorial（D525 教程后置）、CI 复核未做 |
 | GL-07（阶段 24） | `contract-all -CheckOnly`：attrs/keywords/cli PASS；diagnostics DRIFT（fail=1，18 章缺 4 码）；`gen-diag-list` 报缺 E-PLATFORM-NO-THREADS/NO-FS/NO-TIME/SPEC-CONFLICT；仅登记 ISS-20270102-01 | GL-07 未闭；18 章（Lead-owned）未同步、diagnostics 仍 fail=1；生成式对照/BI 对齐/CI 实跑回填未做 |
 | GL-06（阶段 25） | `dogfood/editor-core/verify.ps1 -CheckOnly`：18 模块/91 tests/5,355 行 PASS；借用误报 0 | GL-06 未闭；仅 D0–D0.8 纯内存切片；文件打开/保存 D1、LSP stdio/诊断闭环 D4、Windows/Linux 双端、DAP/fmt/pkg 工具链、10k 行性能/内存/输入延迟、最终报告 D5 未做 |
 | GL-09（阶段 26） | 仅 move_borrow 3/3、init_flow 11/11 轻量回归 | GL-09 未关闭、补充门未过；GAP-03/04/06/07/08/09/10/11/12/17/20/22/23/24/25/28/29/30/31 等未闭（以 22 章/清单为准） |

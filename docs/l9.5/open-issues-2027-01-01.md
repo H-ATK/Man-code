@@ -95,14 +95,14 @@
   - 是否阻塞当前切片：**否**（非 P0；不新开 IR/P0；不影响 Gl 清单/其他车道 WIP）。
   - fixer 修复 commit/验证：不适用（证据缺口非 bug；本轮只写证据报告/JSON + 本条目，未改源码/许可/CI/Gate/状态）。
 
-- **ISS-20270101-09**｜2027-01-01 / 来源：mainline GL-05 手册同步切片（`scripts/manual-fragments-check.ps1`）｜严重度 P2（脚本默认证据路径过期；非阻塞、非 P0）｜状态 **OPEN**（未改脚本/证据；待 GL-05/verify 线取最新 JSON 或修默认）
+- **ISS-20270101-09**｜2027-01-01 / 来源：mainline GL-05 手册同步切片（`scripts/manual-fragments-check.ps1`）｜严重度 P2（脚本默认证据路径过期；非阻塞、非 P0）｜状态 **FIXED-待复核**（mainline 修复默认 `-TutorialJson` → v036；默认运行 0 failed invariant(s) PASS；待 Lead/verify 复核）
   - 现象：默认运行 `scripts\manual-fragments-check.ps1` 报 `[FAIL] complete_main_count_equals_tutorial_json: complete-main=15; tutorial-json blocks=11 passed=11`（其余不变量 OK）；当前教程 `docs/manual/00-零基础教程.md` 有 15 个完整 `fn main() i64` 块，而默认 `-TutorialJson docs\l9.5\gl-05-tutorial-blocks-2026-12-22.json` 仍是旧 11 块证据。
   - 复现：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\manual-fragments-check.ps1 -JsonOut <temp>`；改用当前证据 `-TutorialJson docs\l9.5\gl-05-tutorial-blocks-2027-01-01-v036.json`（或本轮临时生成 JSON）→ 15/15、0 failed invariant（PASS）。
   - 期望：脚本默认指向最新教程块证据（或自动发现最新 `gl-05-tutorial-blocks-*.json`），避免误报；或 README/CI 明确传参。
   - 实际：默认仍指向 `2026-12-22` 文件；本轮手册同步未改脚本/证据 JSON（未新增教程代码块；66 块/132 fence 计数不变）。
   - 疑似文件/行：`scripts/manual-fragments-check.ps1`（`-TutorialJson` 默认值）；`docs/l9.5/gl-05-tutorial-blocks-2026-12-22.json`（11）；`docs/l9.5/gl-05-tutorial-blocks-2027-01-01-v036.json`（15）。
   - 是否阻塞当前切片：**否**（预存漂移；非本次改动引入；不阻塞 GL-05 手册同步）。
-  - fixer 修复 commit/验证：待定（脚本默认/证据路径；本轮不写）。
+  - fixer 修复 commit/验证：mainline `b85884e05`（默认 `-TutorialJson` 改为 `docs\l9.5\gl-05-tutorial-blocks-2027-01-01-v036.json`）；默认运行 `scripts\manual-fragments-check.ps1 -JsonOut <temp>` → RESULT 0 failed invariants PASS（15/15 blocks）；待 Lead/verify 复核。
 
 - **ISS-20270102-01**｜2027-01-02 / 来源：mainline 阶段 24（GL-07 契约生成）`contract-all -CheckOnly`｜严重度 P1（契约漂移：18 章生成表缺已发射码；使 GL-07 CI 契约检查 fail=1）｜状态 **OPEN**（Lead/fixer 修 18 章；mainline 不写 Lead 文件）
   - 现象：`scripts/contract-all.ps1 -CheckOnly` 输出 diagnostics DRIFT（fail=1 warn=1 info=5），`scripts/gen-diag-list.ps1 -CheckOnly` 报 `MISSING diagnostic codes in 18 (4)`。
