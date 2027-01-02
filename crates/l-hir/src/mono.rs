@@ -11,6 +11,7 @@
 //! - 约束 `T: Copy/Send/Sync`（S5）：内建谓词校验，不满足报 `E-TRAIT-BOUND`；未知约束 `E-UNSUPPORTED`。
 //! - 预算（S5）：实例数 4096 / 单泛型 256 / 估算 IR 体量 8MiB（`E-MONO-BUDGET`；环境变量可覆盖）。
 
+use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 
 use l_frontend::ast::{
@@ -79,6 +80,32 @@ fn expr_key(e: &Expr) -> String {
             expr,
             ..
         } => format!("!{}", expr_key(expr)),
+        // 2027-01-02 GL-11a：非标量 const 值（结构体/枚举/元组/数组构造）的稳定结构键（含 Span 排除）。
+        Expr::Call { callee, args, .. } => format!(
+            "call({},{})",
+            expr_key(callee),
+            args.iter().map(expr_key).collect::<Vec<_>>().join(",")
+        ),
+        Expr::Variant { path, .. } => {
+            format!("var({})", path.join("::"))
+        }
+        Expr::Field { base, name, .. } => {
+            format!("fld({}.{})", expr_key(base), escape_ident(name))
+        }
+        Expr::Index { base, index, .. } => {
+            format!("idx({}[{}])", expr_key(base), expr_key(index))
+        }
+        Expr::Tuple { elems, .. } => format!(
+            "tup({})",
+            elems.iter().map(expr_key).collect::<Vec<_>>().join(",")
+        ),
+        Expr::ArrayLit { elems, .. } => format!(
+            "arr({})",
+            elems.iter().map(expr_key).collect::<Vec<_>>().join(",")
+        ),
+        Expr::Repeat { value, count, .. } => {
+            format!("rep({};{})", expr_key(value), expr_key(count))
+        }
         other => {
             // 非字面量常量表达式：稳定 FNV-1a over Debug 文本（只用于 mangling 区分）。
             let text = format!("{other:?}");
@@ -225,6 +252,8 @@ enum ConstArgValue {
         v: f64,
         bits: u16,
     },
+    /// 2027-01-02 GL-11a：非标量 const 参数（结构体/枚举常量）→ 聚合池 id。
+    Agg(u32),
 }
 
 impl ConstArgValue {
@@ -232,7 +261,7 @@ impl ConstArgValue {
         match self {
             Self::Int(v) => Some(v),
             Self::SInt { .. } => None,
-            Self::Bool(_) | Self::Char(_) | Self::Float { .. } => None,
+            Self::Bool(_) | Self::Char(_) | Self::Float { .. } | Self::Agg(_) => None,
         }
     }
 }
@@ -437,6 +466,7 @@ enum ConstParamKind {
     F64,
     Bool,
     Char,
+    Agg,
 }
 
 fn const_param_kind(p: &ast::TypeParam) -> ConstParamKind {
@@ -454,6 +484,7 @@ fn const_param_kind(p: &ast::TypeParam) -> ConstParamKind {
         Some(Type::Scalar(ast::ScalarTy::Isize)) => ConstParamKind::Isize,
         Some(Type::Scalar(ast::ScalarTy::F32)) => ConstParamKind::F32,
         Some(Type::Scalar(ast::ScalarTy::F64)) => ConstParamKind::F64,
+        Some(Type::Named(_)) => ConstParamKind::Agg,
         _ => ConstParamKind::Usize,
     }
 }
@@ -474,6 +505,7 @@ fn const_kind_name(k: ConstParamKind) -> &'static str {
         ConstParamKind::F64 => "f64",
         ConstParamKind::Bool => "bool",
         ConstParamKind::Char => "char",
+        ConstParamKind::Agg => "结构体/枚举常量",
     }
 }
 
@@ -513,7 +545,8 @@ fn const_kind_uint_max(k: ConstParamKind, pointer_bits: u16) -> Option<u64> {
         | ConstParamKind::I64
         | ConstParamKind::Isize
         | ConstParamKind::F32
-        | ConstParamKind::F64 => None,
+        | ConstParamKind::F64
+        | ConstParamKind::Agg => None,
     }
 }
 
@@ -789,6 +822,8 @@ fn const_value_to_expr(v: ConstArgValue, span: Span) -> Expr {
             }),
             span,
         },
+        // 聚合常量值须经 Mono 的聚合池转换（本自由函数无池访问）。
+        ConstArgValue::Agg(_) => Expr::Error(span),
     }
 }
 
@@ -868,6 +903,7 @@ fn const_value_cn(v: ConstArgValue) -> &'static str {
         ConstArgValue::Bool(_) => "布尔值",
         ConstArgValue::Char(_) => "字符",
         ConstArgValue::Float { .. } => "浮点数",
+        ConstArgValue::Agg(_) => "结构体/枚举常量",
     }
 }
 
@@ -891,6 +927,7 @@ fn usize_const_reject(v: ConstArgValue, named: bool) -> String {
         ConstArgValue::Float { .. } => "浮点数（可 `as usize` 转换）".to_string(),
         ConstArgValue::Int(_) => "整数".to_string(),
         ConstArgValue::SInt { .. } => "有符号整数（可 `as usize` 转换）".to_string(),
+        ConstArgValue::Agg(_) => "结构体/枚举常量（非标量 const 参数）".to_string(),
     }
 }
 
@@ -956,6 +993,7 @@ fn const_char_literal(e: &Expr) -> Option<char> {
     }
 }
 
+#[allow(dead_code)]
 fn subst_const_expr(e: &Expr, consts: &HashMap<String, ConstArgValue>) -> Expr {
     match e {
         Expr::Path(n, s) => match consts.get(n) {
@@ -1193,6 +1231,9 @@ struct Mono<'a> {
     const_types: HashMap<String, &'a ast::Type>,
     /// 目标指针位宽（32/64）：`usize`/`isize` const 参数的范围、字面量后缀与 `as` 转换按此求值。
     pointer_bits: u16,
+    /// 2027-01-02 GL-11a：非标量 const 值池（结构体/枚举构造的规范化表达式）。
+    /// `ConstArgValue::Agg(id)` 引用此处；id 按 `类型名#结构键` 互斥驻留、可比较。
+    agg_pool: RefCell<Vec<(String, Expr)>>,
 }
 
 impl<'a> Mono<'a> {
@@ -1332,12 +1373,77 @@ impl<'a> Mono<'a> {
             const_defs,
             const_types,
             pointer_bits: if pointer_bits == 0 { 64 } else { pointer_bits },
+            agg_pool: RefCell::new(Vec::new()),
         }
     }
 
     fn err(&mut self, code: &'static str, span: Span, msg: String, help: &str) {
         self.diags
             .push(Diagnostic::error(code, span, msg).with_help(help.to_string()));
+    }
+
+    /// 2027-01-02 GL-11a：聚合常量值是否匹配声明的结构体/枚举类型名。
+    fn agg_value_is_type(&self, e: &Expr, ty_name: &str) -> bool {
+        let mut cur = e;
+        while let Expr::Paren(inner) = cur {
+            cur = inner;
+        }
+        match cur {
+            Expr::Call { callee, .. } => match callee.as_ref() {
+                Expr::Path(n, _) => n == ty_name && self.all_structs.contains_key(n),
+                Expr::Variant { path, .. } => {
+                    path.len() == 2 && path[0] == ty_name && self.all_enums.contains_key(ty_name)
+                }
+                _ => false,
+            },
+            Expr::Variant { path, .. } => {
+                path.len() >= 2 && path[0] == ty_name && self.all_enums.contains_key(ty_name)
+            }
+            Expr::Unary {
+                op: ast::UnOp::Ref | ast::UnOp::RefMut | ast::UnOp::Deref,
+                expr,
+                ..
+            } => self.agg_value_is_type(expr, ty_name),
+            _ => false,
+        }
+    }
+
+    /// 2027-01-02 GL-11a：把规范化聚合表达式驻留进池（按 `类型名#结构键` 互斥），返回 id。
+    fn intern_agg(&self, ty_name: &str, expr: Expr) -> u32 {
+        let key = format!("{}#{}", ty_name, expr_key(&expr));
+        let mut pool = self.agg_pool.borrow_mut();
+        if let Some(i) = pool.iter().position(|(k, _)| *k == key) {
+            return i as u32;
+        }
+        pool.push((key, expr));
+        (pool.len() - 1) as u32
+    }
+
+    fn agg_expr(&self, id: u32) -> Option<Expr> {
+        self.agg_pool
+            .borrow()
+            .get(id as usize)
+            .map(|(_, e)| e.clone())
+    }
+
+    /// const 值 → 表达式（含聚合池；标量走 `const_value_to_expr`）。
+    fn const_value_to_expr_pool(&self, v: ConstArgValue, span: Span) -> Expr {
+        match v {
+            ConstArgValue::Agg(id) => self.agg_expr(id).unwrap_or(Expr::Error(span)),
+            other => const_value_to_expr(other, span),
+        }
+    }
+
+    /// 用 const 绑定表（含聚合池值）替换表达式中的 const 参数名（等价 `subst_const_expr` 但支持 Agg）。
+    fn subst_const_expr_pool(&self, e: &Expr, consts: &HashMap<String, ConstArgValue>) -> Expr {
+        if consts.is_empty() {
+            return e.clone();
+        }
+        let mut map: HashMap<String, Expr> = HashMap::new();
+        for (n, v) in consts {
+            map.insert(n.clone(), self.const_value_to_expr_pool(*v, e.span()));
+        }
+        subst_expr_map(e, &map)
     }
 
     /// 从模板参数与已规范化的实参建立类型替换表与 const 绑定表。
@@ -1401,6 +1507,19 @@ impl<'a> Mono<'a> {
                                 consts.insert(p.name.clone(), v);
                             }
                         }
+                        ConstParamKind::Agg => {
+                            // 2027-01-02 GL-11a：聚合 const 参数——规范化构造并入池。
+                            if let Some(Type::Named(tn)) = &p.const_ty {
+                                let bound = self.cur_consts.clone();
+                                if let Ok(init) = self.const_aggregate_init(e.as_ref(), &bound, 0) {
+                                    if let Ok(exp) = self.expand_const_aggregate_init(init, &bound)
+                                    {
+                                        let id = self.intern_agg(tn, exp);
+                                        consts.insert(p.name.clone(), ConstArgValue::Agg(id));
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             } else {
@@ -1449,6 +1568,47 @@ impl<'a> Mono<'a> {
         let mut local_bound = bound.clone();
         for (i, tp) in params.iter().enumerate() {
             if tp.is_const {
+                if matches!(const_param_kind(tp), ConstParamKind::Agg) {
+                    let ty_name = match &tp.const_ty {
+                        Some(Type::Named(n)) => n.clone(),
+                        _ => {
+                            return Err(format!(
+                                "泛型 {tpl_kind} `{name}` 的 const 参数 `{}` 需要结构体/枚举类型",
+                                tp.name
+                            ))
+                        }
+                    };
+                    let arg_expr = if let Some(a) = args.get(i) {
+                        match a {
+                            Type::Const(e) => (**e).clone(),
+                            Type::Named(n) => Expr::Path(n.clone(), tp.span),
+                            _ => {
+                                return Err(format!(
+                                    "泛型 {tpl_kind} `{name}` 的 const 参数 `{}` 需要编译期常量",
+                                    tp.name
+                                ))
+                            }
+                        }
+                    } else if let Some(def) = &tp.default {
+                        def.clone()
+                    } else {
+                        return Err(format!(
+                            "泛型 {tpl_kind} `{name}` 缺少 const 实参 `{}`",
+                            tp.name
+                        ));
+                    };
+                    let init = self.const_aggregate_init(&arg_expr, &local_bound, depth + 1)?;
+                    let expanded = self.expand_const_aggregate_init(init, &local_bound)?;
+                    if !self.agg_value_is_type(&expanded, &ty_name) {
+                        return Err(format!(
+                            "泛型 {tpl_kind} `{name}` 的 const 参数 `{}` 需要 {ty_name} 常量（结构体/枚举值）",
+                            tp.name
+                        ));
+                    }
+                    let id = self.intern_agg(&ty_name, expanded);
+                    local_bound.insert(tp.name.clone(), ConstArgValue::Agg(id));
+                    continue;
+                }
                 let kind = const_param_kind(tp);
                 let hint = const_kind_float_bits(kind);
                 let value = if let Some(a) = args.get(i) {
@@ -2068,6 +2228,49 @@ impl<'a> Mono<'a> {
                 }
                 continue;
             }
+            if matches!(const_param_kind(p), ConstParamKind::Agg) {
+                let ty_name = match &p.const_ty {
+                    Some(Type::Named(n)) => n.clone(),
+                    _ => {
+                        return Err(format!(
+                            "泛型 const fn `{name}` 的 const 参数 `{}` 需要结构体/枚举类型",
+                            p.name
+                        ))
+                    }
+                };
+                let arg_expr = if let Some(a) = type_args.get(i) {
+                    match a {
+                        Type::Const(e) => (**e).clone(),
+                        Type::Named(n) => Expr::Path(n.clone(), span),
+                        _ => {
+                            return Err(format!(
+                                "泛型 const fn `{name}` 的 const 参数 `{}` 需要编译期常量",
+                                p.name
+                            ))
+                        }
+                    }
+                } else if let Some(def) = &p.default {
+                    def.clone()
+                } else {
+                    return Err(format!(
+                        "泛型 const fn `{name}` 缺少 const 实参 `{}`",
+                        p.name
+                    ));
+                };
+                let init = self.const_aggregate_init(&arg_expr, &local_bound, depth + 1)?;
+                let expanded = self.expand_const_aggregate_init(init, &local_bound)?;
+                if !self.agg_value_is_type(&expanded, &ty_name) {
+                    return Err(format!(
+                        "泛型 const fn `{name}` 的 const 参数 `{}` 需要 {ty_name} 常量（结构体/枚举值）",
+                        p.name
+                    ));
+                }
+                let id = self.intern_agg(&ty_name, expanded);
+                let v = ConstArgValue::Agg(id);
+                local_bound.insert(p.name.clone(), v);
+                binds.push((p.name.clone(), v));
+                continue;
+            }
             let kind = const_param_kind(p);
             let hint = const_kind_float_bits(kind);
             let raw = if let Some(a) = type_args.get(i) {
@@ -2298,7 +2501,7 @@ impl<'a> Mono<'a> {
                     }
                     _ => {
                         // 2027-01-02 GL-11a：标量符号求值的元组/结构体 let 解构（元素须为标量常量）。
-                        let init_e = subst_const_expr(init, &env.values);
+                        let init_e = self.subst_const_expr_pool(init, &env.values);
                         let init_e =
                             self.expand_const_aggregate_init(init_e, &env.values)?;
                         self.const_bind_pat(pat, init_e, env, depth)?;
@@ -3057,6 +3260,9 @@ impl<'a> Mono<'a> {
                     ConstArgValue::Float { .. } => Err(
                         "const 表达式 `!` 只能作用于布尔操作数（得到浮点数）".to_string(),
                     ),
+                    ConstArgValue::Agg(_) => Err(
+                        "const 表达式 `!` 只能作用于布尔操作数（得到结构体/枚举常量）".to_string(),
+                    ),
                 }
             }
             // 2027-01-02 GL-11a：解引用读取——引用局部/参数在聚合回退代入后成 `*(&expr)`；
@@ -3182,6 +3388,9 @@ impl<'a> Mono<'a> {
                         v: -l_types::const_eval::float_round(v, bits),
                         bits,
                     }),
+                    ConstArgValue::Agg(_) => Err(
+                        "const 表达式 `-` 需要整数操作数（得到结构体/枚举常量）".to_string(),
+                    ),
                 }
             }
             // 2027-01-01 GL-11a：`as` 支持无符号整数（截断；usize/u64 恒等；bool/char/浮点→整数）
@@ -3211,6 +3420,9 @@ impl<'a> Mono<'a> {
                         ConstArgValue::Char(_) => Err(
                             "const 泛型表达式的 `as` 不支持 字符→浮点（先转整数再转浮点）".to_string(),
                         ),
+                        ConstArgValue::Agg(_) => Err(
+                            "const 泛型表达式的 `as` 不支持 结构体/枚举常量→浮点".to_string(),
+                        ),
                     };
                 }
                 // 2027-01-02 GL-11a：`as` 到有符号整数（i8/i16/i32/i64/isize；截断/符号扩展）。
@@ -3228,6 +3440,12 @@ impl<'a> Mono<'a> {
                             to_bits,
                             true,
                         )?,
+                        ConstArgValue::Agg(_) => {
+                            return Err(
+                                "const 泛型表达式的 `as` 不支持 结构体/枚举常量→有符号整数"
+                                    .to_string(),
+                            )
+                        }
                     };
                     return Ok(ConstArgValue::SInt {
                         raw,
@@ -3258,6 +3476,11 @@ impl<'a> Mono<'a> {
                         to_bits,
                         false,
                     )?,
+                    ConstArgValue::Agg(_) => {
+                        return Err(
+                            "const 泛型表达式的 `as` 不支持 结构体/枚举常量→整数".to_string(),
+                        )
+                    }
                 }))
             }
             Expr::Binary { op, lhs, rhs, .. } => {
@@ -3389,6 +3612,12 @@ impl<'a> Mono<'a> {
                                             .to_string(),
                                     )
                                 }
+                                ConstArgValue::Agg(_) => {
+                                    return Err(
+                                        "const 表达式大小比较需要整数操作数（得到结构体/枚举常量）"
+                                            .to_string(),
+                                    )
+                                }
                             };
                             let y = match b {
                                 ConstArgValue::Int(v) => v,
@@ -3413,6 +3642,12 @@ impl<'a> Mono<'a> {
                                 ConstArgValue::SInt { .. } => {
                                     return Err(
                                         "const 表达式大小比较需要同为整数、同为字符或同为浮点（得到混用）"
+                                            .to_string(),
+                                    )
+                                }
+                                ConstArgValue::Agg(_) => {
+                                    return Err(
+                                        "const 表达式大小比较需要整数操作数（得到结构体/枚举常量）"
                                             .to_string(),
                                     )
                                 }
@@ -3541,6 +3776,9 @@ impl<'a> Mono<'a> {
                     ConstArgValue::SInt { .. } => {
                         return Err("const 表达式有符号整数与其它类型混用（需要显式 `as` 转换）".to_string())
                     }
+                    ConstArgValue::Agg(_) => {
+                        return Err("const 表达式算术/位运算不支持结构体/枚举常量".to_string())
+                    }
                 };
                 let b = match b {
                     ConstArgValue::Int(v) => v,
@@ -3559,6 +3797,9 @@ impl<'a> Mono<'a> {
                     }
                     ConstArgValue::SInt { .. } => {
                         return Err("const 表达式有符号整数与其它类型混用（需要显式 `as` 转换）".to_string())
+                    }
+                    ConstArgValue::Agg(_) => {
+                        return Err("const 表达式算术/位运算不支持结构体/枚举常量".to_string())
                     }
                 };
                 let v = match op {
@@ -3681,7 +3922,7 @@ impl<'a> Mono<'a> {
         let mut fuel = 4096u32;
         let binds_map: HashMap<String, ConstArgValue> = binds.iter().cloned().collect();
         match self.aggregate_block(name, &f.body, &mut env, &local_bound, 0, &mut fuel)? {
-            AggFlow::Value(expr) => Ok(subst_const_expr(&expr, &binds_map)),
+            AggFlow::Value(expr) => Ok(self.subst_const_expr_pool(&expr, &binds_map)),
             AggFlow::Normal => Err(format!("const fn `{name}` 没有返回值")),
             AggFlow::Break | AggFlow::Continue => {
                 Err("const fn 的 `break`/`continue` 只能出现在循环里".to_string())
@@ -4468,7 +4709,7 @@ impl<'a> Mono<'a> {
             AggFlow::Value(v) => {
                 // 2027-01-02 GL-11a：返回值里的聚合 match（枚举变体/载荷绑定）提前展开；
                 // 泛型 const 形参（impl<const N> 关联函数的 N 等）代入返回值表达式。
-                let v = subst_const_expr(&v, &binds_map);
+                let v = self.subst_const_expr_pool(&v, &binds_map);
                 let v = self.expand_const_aggregate_init(v, bound)?;
                 Ok(Some(v))
             }
@@ -4922,7 +5163,7 @@ impl<'a> Mono<'a> {
             AggFlow::Value(v) => {
                 // 2027-01-02 GL-11a：返回值里的聚合 match（枚举变体/载荷绑定）提前展开，
                 // 使方法/函数结果可参与外层二元/条件等表达式。
-                let v = subst_const_expr(&v, &binds_map);
+                let v = self.subst_const_expr_pool(&v, &binds_map);
                 let v = self.expand_const_aggregate_init(v, bound)?;
                 Ok(Some(v))
             }
@@ -5910,6 +6151,9 @@ impl<'a> Mono<'a> {
             ConstArgValue::Bool(_) => {
                 return Err("const 数组下标必须是整数常量（得到 bool）".to_string())
             }
+            ConstArgValue::Agg(_) => {
+                return Err("const 数组下标必须是整数常量（得到结构体/枚举常量）".to_string())
+            }
             ConstArgValue::Char(_) => {
                 return Err("const 数组下标必须是整数常量（得到字符）".to_string())
             }
@@ -5970,6 +6214,14 @@ impl<'a> Mono<'a> {
             } => self.const_aggregate_init(expr, bound, depth + 1),
             Expr::Path(n, _) => {
                 if bound.contains_key(n) || self.cur_consts.contains_key(n) {
+                    // 2027-01-02 GL-11a：非标量 const 参数——返回池中的规范化聚合构造。
+                    if let Some(ConstArgValue::Agg(id)) =
+                        bound.get(n).or_else(|| self.cur_consts.get(n)).copied()
+                    {
+                        if let Some(expr) = self.agg_expr(id) {
+                            return self.const_aggregate_init(&expr, bound, depth + 1);
+                        }
+                    }
                     // 2027-01-01 GL-11a：按绑定值类型报「整数」/「布尔」（旧 usize 文案不变）。
                     let kind = match bound.get(n).or_else(|| self.cur_consts.get(n)) {
                         Some(ConstArgValue::Bool(_)) => "布尔",
@@ -6012,6 +6264,7 @@ impl<'a> Mono<'a> {
             | ConstParamKind::I64
             | ConstParamKind::Isize => "const 实参写有符号整数（负数如 `-1i64`、`(-5i8 + 2i8)`，`isize` 随目标字节宽度如 `-1isize`）、当前参数/顶层 const 名/聚合字段/数组下标，以及 `+ - * / % & | ^ <<`、`>>`/比较/逻辑（顶层可用；右操作数带括号时整体加括号）与 `as` 转换；值须在参数类型范围内；有无符号混用须显式 `as`；不得用运行时值/类型",
             ConstParamKind::F32 | ConstParamKind::F64 => "const 实参写浮点字面量（如 `1.5f32`/`-2.5`，无后缀按参数宽度）、浮点算术/比较/`as` 转换、当前参数/顶层 const 名/聚合字段/数组下标；整数/布尔/字符须显式 `as f32`/`as f64`，f32/f64 宽度混用须显式 `as`",
+            ConstParamKind::Agg => "const 实参写该结构体/枚举类型的常量构造（如 `P(1, 2)`、`K::A`、`K::B(3)`）或该类型的顶层 `const` 名；非标量 const 参数值参与类型身份与单态化",
         };
         let want = const_kind_name(kind);
         let hint = const_kind_float_bits(kind);
@@ -6207,6 +6460,17 @@ impl<'a> Mono<'a> {
                 };
                 self.err(codes::TYPE_MISMATCH, span, msg, help);
             }
+            ConstParamKind::Agg => {
+                self.err(
+                    codes::TYPE_MISMATCH,
+                    span,
+                    format!(
+                        "泛型 `{base}` 的 const 参数 `{pname}` 需要结构体/枚举常量，却得到{}（非标量 const 参数）",
+                        const_value_cn(v)
+                    ),
+                    help,
+                );
+            }
         }
         None
     }
@@ -6257,6 +6521,100 @@ impl<'a> Mono<'a> {
         let mut tmap: HashMap<String, Type> = HashMap::new();
         for (idx, p) in tparams.iter().enumerate() {
             if p.is_const {
+                if matches!(const_param_kind(p), ConstParamKind::Agg) {
+                    let ty_name = match &p.const_ty {
+                        Some(Type::Named(n)) => n.clone(),
+                        _ => {
+                            self.err(
+                                codes::TYPE_MISMATCH,
+                                span,
+                                format!(
+                                    "泛型 `{base}` 的 const 参数 `{}` 需要结构体/枚举类型",
+                                    p.name
+                                ),
+                                "非标量 const 参数类型写结构体或枚举名（如 `const E: K`）",
+                            );
+                            return None;
+                        }
+                    };
+                    let arg_expr = if let Some(a) = raw.get(idx) {
+                        match a {
+                            Type::Const(e) => (**e).clone(),
+                            Type::Named(n) => Expr::Path(n.clone(), span),
+                            _ => {
+                                self.err(
+                                    codes::TYPE_MISMATCH,
+                                    span,
+                                    format!(
+                                        "泛型 `{base}` 的 const 参数 `{}` 需要编译期常量（{ty_name}）",
+                                        p.name
+                                    ),
+                                    "const 实参写该类型的构造（如 `P(1, 2)`/`K::B(3)`）",
+                                );
+                                return None;
+                            }
+                        }
+                    } else if let Some(def) = &p.default {
+                        def.clone()
+                    } else {
+                        self.err(
+                            codes::TYPE_MISMATCH,
+                            span,
+                            format!(
+                                "泛型 `{base}` 的 const 参数 `{}` 缺少实参：非标量 const 参数默认值暂不支持",
+                                p.name
+                            ),
+                            "显式给出结构体/枚举常量实参",
+                        );
+                        return None;
+                    };
+                    let init = match self.const_aggregate_init(&arg_expr, &bound, 0) {
+                        Ok(v) => v,
+                        Err(msg) => {
+                            self.err(
+                                codes::TYPE_MISMATCH,
+                                span,
+                                format!(
+                                    "泛型 `{base}` 的 const 参数 `{}` 需要编译期常量（{ty_name}）：{msg}",
+                                    p.name
+                                ),
+                                "const 实参写该类型的构造（如 `P(1, 2)`/`K::B(3)`）",
+                            );
+                            return None;
+                        }
+                    };
+                    let expanded = match self.expand_const_aggregate_init(init, &bound) {
+                        Ok(v) => v,
+                        Err(msg) => {
+                            self.err(
+                                codes::TYPE_MISMATCH,
+                                span,
+                                format!(
+                                    "泛型 `{base}` 的 const 参数 `{}` 需要编译期常量（{ty_name}）：{msg}",
+                                    p.name
+                                ),
+                                "const 实参写该类型的构造（如 `P(1, 2)`/`K::B(3)`）",
+                            );
+                            return None;
+                        }
+                    };
+                    if !self.agg_value_is_type(&expanded, &ty_name) {
+                        self.err(
+                            codes::TYPE_MISMATCH,
+                            span,
+                            format!(
+                                "泛型 `{base}` 的 const 参数 `{}` 需要 {ty_name} 常量（结构体/枚举值）",
+                                p.name
+                            ),
+                            "const 实参写该类型的构造（如 `P(1, 2)`/`K::B(3)`）或该类型的顶层 const 名",
+                        );
+                        return None;
+                    }
+                    let id = self.intern_agg(&ty_name, expanded.clone());
+                    bound.insert(p.name.clone(), ConstArgValue::Agg(id));
+                    out.push(Type::Const(Box::new(expanded)));
+                    continue;
+                }
                 let kind = const_param_kind(p);
                 let a: Type = if let Some(a) = raw.get(idx) {
                     a.clone()
@@ -6432,6 +6790,18 @@ impl<'a> Mono<'a> {
                                     return None;
                                 }
                             }
+                        }
+                        (ConstParamKind::Agg, _) => {
+                            self.err(
+                                codes::TYPE_MISMATCH,
+                                span,
+                                format!(
+                                    "泛型 `{base}` 的 const 参数 `{}` 的默认值：非标量 const 默认值暂不支持（须显式给出结构体/枚举常量实参）",
+                                    p.name
+                                ),
+                                "默认值写编译期标量常量；非标量 const 参数默认值暂不支持",
+                            );
+                            return None;
                         }
                         (_, Err(msg)) => {
                             let want = const_kind_name(kind);
@@ -7408,6 +7778,7 @@ impl<'a> Mono<'a> {
             Expr::Str(s, sp) => Expr::Str(s.clone(), *sp),
             Expr::Bool(b, s) => Expr::Bool(*b, *s),
             Expr::Path(n, s) => match self.cur_consts.get(n) {
+                Some(ConstArgValue::Agg(id)) => self.agg_expr(*id).unwrap_or(Expr::Error(*s)),
                 Some(ConstArgValue::Int(x)) => match self.cur_const_suffixes.get(n) {
                     Some(sfx) => Expr::Int {
                         value: *x,
@@ -7957,6 +8328,7 @@ impl<'a> Mono<'a> {
                             let bits = const_kind_float_bits(kind).unwrap_or(64);
                             const_float_normalize(kind, const_float_literal(e, bits)?).ok()?
                         }
+                        ConstParamKind::Agg => return None,
                     },
                     _ => return None,
                 };

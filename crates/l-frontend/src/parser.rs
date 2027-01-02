@@ -580,8 +580,8 @@ impl<'a> Parser<'a> {
                 let ty = self.parse_type();
                 // 2027-01-01 GL-11a：const 参数类型扩到 `usize`/`bool`/`char`；2027-01-02 起含
                 // 无符号/有符号整数与浮点 `f32`/`f64`（值参与类型身份与单态化）。
-                if !matches!(
-                    ty,
+                let supported = matches!(
+                    &ty,
                     Type::Scalar(ScalarTy::Usize)
                         | Type::Scalar(ScalarTy::U8)
                         | Type::Scalar(ScalarTy::U16)
@@ -596,15 +596,16 @@ impl<'a> Parser<'a> {
                         | Type::Scalar(ScalarTy::F64)
                         | Type::Scalar(ScalarTy::Bool)
                         | Type::Scalar(ScalarTy::Char)
-                ) {
+                ) || matches!(&ty, Type::Named(n) if !matches!(n.as_str(), "i128" | "u128"));
+                if !supported {
                     self.diags.push(
                         Diagnostic::error(
                             codes::UNSUPPORTED,
                             ty_span,
-                            "const 泛型参数目前只支持 `usize`/`isize`/`u8`/`u16`/`u32`/`u64`/`i8`/`i16`/`i32`/`i64`/`f32`/`f64`/`bool`/`char`（OQ-U-06）",
+                            "const 泛型参数目前只支持 `usize`/`isize`/`u8`/`u16`/`u32`/`u64`/`i8`/`i16`/`i32`/`i64`/`f32`/`f64`/`bool`/`char` 或用户结构体/枚举类型（`const E: K`）（OQ-U-06）",
                         )
                         .with_help(
-                            "写成 `const N: usize`、`const S: isize`、`const U: u8`/`u16`/`u32`/`u64`、`const I: i8`/`i16`/`i32`/`i64`、`const F: f32`/`f64`、`const B: bool` 或 `const C: char`",
+                            "写成 `const N: usize`、`const S: isize`、`const U: u8`/`u16`/`u32`/`u64`、`const I: i8`/`i16`/`i32`/`i64`、`const F: f32`/`f64`、`const B: bool`、`const C: char` 或 `const E: K`（K 为结构体/枚举类型）",
                         ),
                     );
                 }
@@ -2239,6 +2240,8 @@ impl<'a> Parser<'a> {
                         | TokenKind::LBracket
                         | TokenKind::LParen
                         | TokenKind::As => Type::Const(Box::new(self.parse_const_arg_expr())),
+                        // 2027-01-02 GL-11a：枚举变体作 const 泛型实参（`K::A`/`K::B(5)`）。
+                        TokenKind::ColonColon => Type::Const(Box::new(self.parse_const_arg_expr())),
                         _ => self.parse_type(),
                     }
                 }

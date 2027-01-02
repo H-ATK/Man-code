@@ -1909,3 +1909,83 @@ fn main() i64 {
         "const 求值 match 语句枚举 dispatch（分支内引用实参调用 void const fn）应 exit 0：{out}{err}"
     );
 }
+
+#[test]
+fn const_generic_fn_aggregate_const_param_run() {
+    let body = r#"
+struct P {
+    a: usize,
+    b: usize
+}
+enum K {
+    A,
+    B(usize)
+}
+struct Holder<const E: P> { v: usize }
+struct HolderK<const E: K> { v: usize }
+const X: P = P(3usize, 4usize)
+const KX: K = K::B(7usize)
+const fn first<const E: P>() usize { return E.a + E.b }
+const fn withdefault<const E: P = P(8usize, 9usize)>() usize { return E.a + E.b }
+const fn kval<const E: K>() usize {
+    return match E {
+        K::A => 0usize,
+        K::B(v) => v
+    }
+}
+fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
+fn main() i64 {
+    if buf::<first::<P(1usize, 2usize)>()>([0u8; 3]) != 3i64 { return 1i64 }
+    if buf::<first::<X>()>([0u8; 7]) != 7i64 { return 2i64 }
+    if buf::<withdefault()>([0u8; 17]) != 17i64 { return 3i64 }
+    if buf::<kval::<K::B(5usize)>()>([0u8; 5]) != 5i64 { return 4i64 }
+    if buf::<kval::<K::A>()>([0u8; 0]) != 0i64 { return 5i64 }
+    if buf::<kval::<KX>()>([0u8; 7]) != 7i64 { return 6i64 }
+    let h: Holder<P(1usize, 2usize)> = Holder::<P(1usize, 2usize)>(9usize)
+    if h.v != 9usize { return 7i64 }
+    let hx: Holder<X> = Holder::<X>(2usize)
+    if hx.v != 2usize { return 8i64 }
+    let hk: HolderK<K::B(3usize)> = HolderK::<K::B(3usize)>(4usize)
+    if hk.v != 4usize { return 9i64 }
+    let hkx: HolderK<KX> = HolderK::<KX>(5usize)
+    if hkx.v != 5usize { return 10i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("aggregate-const-param", body, "--run");
+    assert_eq!(
+        c,
+        Some(0),
+        "非标量 const 泛型参数（const E: P/K、结构体/枚举值、别名、默认值、泛型结构体）应 exit 0：{out}{err}"
+    );
+}
+
+#[test]
+fn const_generic_fn_aggregate_const_param_diagnostics() {
+    let body = r#"
+struct P { a: usize }
+struct Q { x: usize }
+const fn f<const E: P>() usize { return E.a }
+fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
+fn main() i64 { return buf::<f::<Q(1usize)>()>([0u8; 1]) }
+"#;
+    let (c, out, err) = run("aggregate-const-param-wrong", body, "--check");
+    assert_ne!(c, Some(0), "错误类型的聚合 const 实参应报错：{out}{err}");
+    assert!(err.contains("需要 P 常量"), "应指出需要 P 常量：{out}{err}");
+    let body2 = r#"
+struct P { a: usize }
+const fn f<const E: P>() usize { return E.a }
+fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
+fn main() i64 { return buf::<f::<1usize>()>([0u8; 1]) }
+"#;
+    let (c2, out2, err2) = run("aggregate-const-param-scalar", body2, "--check");
+    assert_ne!(
+        c2,
+        Some(0),
+        "标量值传给结构体 const 参数应报错：{out2}{err2}"
+    );
+    assert!(
+        err2.contains("需要 P 常量"),
+        "应指出需要 P 常量：{out2}{err2}"
+    );
+}
