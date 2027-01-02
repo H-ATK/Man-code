@@ -1,6 +1,6 @@
-# 主线真实未完成/未验证清单与交班（2027-01-02，Round 37/40）
+# 主线真实未完成/未验证清单与交班（2027-01-02，Round 38/40）
 
-> 按用户 2027-01-02 纠正编写。此前阶段 10–29 的“主线收口/阶段核验收口”写法**全部作废**；那些轮次多数只是现状核查、文档同步、轻量回归或定向测试，**不是 GL/GAP 清单完成，也不关闭 Gate-L/Gate/IR**。阶段 30 只跑了 `cargo fmt --all -- --check` 与 `cargo check --workspace`；阶段 31 只跑了 1 项 Man↔C 差分 smoke（通过，约 80.17s），**不是全量 conformance/差分/probes**。**Gate-L NOT_PASSED；1.0 未完成；不称 clean；不发布；P0 不 waiver；保持当前 goal、不重置、不新开会话。**
+> 按用户 2027-01-02 纠正编写。此前阶段 10–29 的“主线收口/阶段核验收口”写法**全部作废**；那些轮次多数只是现状核查、文档同步、轻量回归或定向测试，**不是 GL/GAP 清单完成，也不关闭 Gate-L/Gate/IR**。阶段 30 只跑了 `cargo fmt --all -- --check` 与 `cargo check --workspace`；阶段 31 只跑了 1 项 Man↔C 差分 smoke（通过，约 80.17s），**不是全量 conformance/差分/probes**。**Gate-L NOT_PASSED；1.0 未完成；不称 clean；不发布；P0 不 waiver；保持当前 goal、不重置、不新开会话。** Round 38 已实际实现 `std::fs::read_dir`（见第 1 节 GL-08 行）；GL-08/GAP-20 仍未关闭，其余未完成/未验证项不变。
 
 ## 1. 有实际代码增量的批次（仍不关闭 GL/GAP）
 
@@ -9,7 +9,7 @@
 | GL-11a / GAP-28 | 阶段 1–4：const 泛型参数、泛型 impl coherence、const 泛型 trait impl/约束、`Vec` owned for-each、OQ-U-09 `v[i]` tombstone 等实现与测试 | GL-11a/GAP-28 仍未闭；清单其余项与全量签核未完成 |
 | GL-04a / GL-11i / GAP-06 | 阶段 5：Drop trait、泛型 move、pattern binding、`panic=abort` 规则等实现；后续 drop_frontend 16/16、enum_drop 3/3、replace_drop 2/2 仅作回归 | GL-04a/GL-11i/GAP-06 未闭；dogfood 手动 free=0 审计、完整回归、独立复核未做 |
 | GL-04f | 阶段 8：`MatchPat::Destructure` 复用 `Pat`，match 元组/嵌套元组/元组结构体/具名结构体/Box 解构模式与守卫实现（29e4269a5）；测试通过 | GL-04f 未闭（清单未过；其他语法人体工程学/全量签核未完成） |
-| GL-08 / GAP-20 | 阶段 9：`std` 命名空间、host std 首批（std::env/fs/io/time/process/alloc 等）、平台能力门/PlatformSpec 部分实现 | GL-08/GAP-20 未闭；allocator/Region/OOM/PlatformSpec/threads/fs/time 完整契约、host std 全量验收、编辑器/UI 验收未完成 |
+| GL-08 / GAP-20 | 阶段 9：`std` 命名空间、host std 首批（std::env/fs/io/time/process/alloc 等）、平台能力门/PlatformSpec 部分实现；**阶段 38（Round 38/40，实际实现）**：新增 `std::fs::read_dir(path: &str) -> Option<Vec<String>>`（目录扫描；正例/空目录/缺失目录与 freestanding/arity/type 负例通过；提交 d4d6a1bae） | GL-08/GAP-20 未闭；`metadata`/`threads`/`io::Write`/allocator/Region/OOM/PlatformSpec 完整契约、host std 全量验收、编辑器/UI 验收未完成 |
 | GL-11c / GAP-30 | 阶段 11：`Box`/`HashMap`/`Vec`/`String` 部分 API、`std::alloc::try_alloc/try_alloc_zeroed`、`std::io`、`std::fs`、`std::env`/`std::process` 等实现；std_runtime 19/19、oom_injection 3/3、std_module 3/3、platform 19/19 | GL-11c/GAP-30 未闭；threads/TLS/async/事件循环、allocator/Region/OOM 全量、完整 std 系统子集未完成 |
 
 ## 2. 仅现状核查/文档/轻量回归/仅测试（无本轮实现增量）
