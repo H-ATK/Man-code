@@ -9041,6 +9041,8 @@ impl Resolver<'_> {
                 "env.var"
                 | "fs.read_to_string"
                 | "fs.read"
+                | "env.current_dir"
+                | "env.current_dir_result"
                 | "alloc.try_alloc"
                 | "alloc.try_alloc_zeroed" => {
                     Some("std::env::var/std::fs::read_to_string/std::fs::read")
@@ -9851,9 +9853,13 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
     match (module, member) {
         ("env", "var") => Some("env.var"),
         ("env", "set_var") => Some("env.set_var"),
+        ("env", "set_var_result") => Some("env.set_var_result"),
         ("env", "remove_var") => Some("env.remove_var"),
+        ("env", "remove_var_result") => Some("env.remove_var_result"),
         ("env", "current_dir") => Some("env.current_dir"),
+        ("env", "current_dir_result") => Some("env.current_dir_result"),
         ("env", "set_current_dir") => Some("env.set_current_dir"),
+        ("env", "set_current_dir_result") => Some("env.set_current_dir_result"),
         ("env", "vars") => Some("env.vars"),
         ("fs", "read_to_string") => Some("fs.read_to_string"),
         ("fs", "read_to_string_result") => Some("fs.read_to_string_result"),
@@ -9882,9 +9888,13 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("fs", "open_result") => Some("fs.open_result"),
         ("fs", "create") => Some("fs.create"),
         ("fs", "read_some") => Some("fs.read_some"),
+        ("fs", "read_some_result") => Some("fs.read_some_result"),
         ("fs", "write_some") => Some("fs.write_some"),
+        ("fs", "write_some_result") => Some("fs.write_some_result"),
         ("fs", "flush_file") => Some("fs.flush_file"),
+        ("fs", "flush_file_result") => Some("fs.flush_file_result"),
         ("fs", "close_file") => Some("fs.close_file"),
+        ("fs", "close_file_result") => Some("fs.close_file_result"),
         ("fs", "file_size") => Some("fs.file_size"),
         ("fs", "file_size_result") => Some("fs.file_size_result"),
         ("fs", "metadata") => Some("fs.metadata"),
@@ -9904,18 +9914,24 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("io", "stdout") => Some("io.stdout"),
         ("io", "stderr") => Some("io.stderr"),
         ("io", "write_all") => Some("io.write_all"),
+        ("io", "write_all_result") => Some("io.write_all_result"),
         ("io", "stdin") => Some("io.stdin"),
         // GL-11c（2027-01-02）：stdin/stdout/stderr 同为 FILE* (i64) 句柄 → `io::read_some`
         // 与 `fs::read_some` 共用同一 fread+ferror helper（对 stdin 或打开的 File 均可）。
         ("io", "read_some") => Some("fs.read_some"),
+        ("io", "read_some_result") => Some("fs.read_some_result"),
         ("io", "last_error") => Some("io.last_error"),
         ("io", "error_from_last") => Some("io.error_from_last"),
         ("io", "error_message") => Some("io.error_message"),
         ("io", "error_from_code") => Some("io.error_from_code"),
         ("io", "read_line") => Some("io.read_line"),
+        ("io", "flush_result") => Some("io.flush_result"),
+        ("io", "print_result") => Some("io.print_result"),
+        ("io", "eprint_result") => Some("io.eprint_result"),
         // GL-08（2027-01-02）：`io::flush_file` 与 `fs::flush_file` 共用同一 helper（把
         // FILE* 句柄交给 fflush；对 stdout/stderr 句柄同样适用）。
         ("io", "flush_file") => Some("fs.flush_file"),
+        ("io", "flush_file_result") => Some("fs.flush_file_result"),
         ("alloc", "try_alloc") => Some("alloc.try_alloc"),
         ("alloc", "try_alloc_zeroed") => Some("alloc.try_alloc_zeroed"),
         ("alloc", "region_new") => Some("alloc.region_new"),

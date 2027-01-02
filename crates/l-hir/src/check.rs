@@ -2332,6 +2332,236 @@ impl Checker<'_> {
                 }
                 Some(self.types.unit())
             }
+            "env.set_var_result" => {
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::env::set_var_result` 需要 2 个参数：`std::env::set_var_result(name: &str, value: &str) -> Result<(), Error>`",
+                    ));
+                } else {
+                    self.check_std_str_arg(
+                        &mut args[0],
+                        str_ref,
+                        "std::env::set_var_result 的名字参数",
+                    );
+                    self.check_std_str_arg(
+                        &mut args[1],
+                        str_ref,
+                        "std::env::set_var_result 的值参数",
+                    );
+                }
+                let error_ty = io_error_ty_for(self.types);
+                let unit_ty = self.types.unit();
+                Some(result_ty_for(self.types, unit_ty, error_ty))
+            }
+            "env.remove_var_result" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::env::remove_var_result` 需要 1 个参数：`std::env::remove_var_result(name: &str) -> Result<(), Error>`",
+                    ));
+                } else {
+                    self.check_std_str_arg(
+                        &mut args[0],
+                        str_ref,
+                        "std::env::remove_var_result 的名字参数",
+                    );
+                }
+                let error_ty = io_error_ty_for(self.types);
+                let unit_ty = self.types.unit();
+                Some(result_ty_for(self.types, unit_ty, error_ty))
+            }
+            "env.current_dir_result" => {
+                if !args.is_empty() {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::env::current_dir_result` 不需要参数：`std::env::current_dir_result() -> Result<String, Error>`",
+                    ));
+                }
+                let _ = option_ty_for(self.types, string_ty);
+                let error_ty = io_error_ty_for(self.types);
+                Some(result_ty_for(self.types, string_ty, error_ty))
+            }
+            "env.set_current_dir_result" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::env::set_current_dir_result` 需要 1 个参数：`std::env::set_current_dir_result(path: &Path) -> Result<(), Error>`",
+                    ));
+                } else {
+                    self.check_std_str_arg(
+                        &mut args[0],
+                        str_ref,
+                        "std::env::set_current_dir_result 的路径参数",
+                    );
+                }
+                let error_ty = io_error_ty_for(self.types);
+                let unit_ty = self.types.unit();
+                Some(result_ty_for(self.types, unit_ty, error_ty))
+            }
+            "fs.read_some_result" => {
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::read_some_result` 需要 2 个参数：`std::fs::read_some_result(file: File, buf: &mut [u8]) -> Result<i64, Error>`",
+                    ));
+                } else {
+                    if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
+                        self.expect(
+                            t,
+                            i64_ty,
+                            args[0].span,
+                            "std::fs::read_some_result 的 File 参数",
+                        );
+                    }
+                    let u8_ty = self.types.u8();
+                    let slice_ty = self.types.slice(u8_ty);
+                    let want = self.types.reference(true, slice_ty);
+                    if self.infer(&mut args[1], Some(want)).is_some() {
+                        self.coerce_ref_to_slice(&mut args[1], want);
+                        if let Some(t) = args[1].ty {
+                            self.expect(
+                                t,
+                                want,
+                                args[1].span,
+                                "std::fs::read_some_result 的缓冲区参数",
+                            );
+                        }
+                    }
+                }
+                let _ = option_ty_for(self.types, i64_ty);
+                let error_ty = io_error_ty_for(self.types);
+                Some(result_ty_for(self.types, i64_ty, error_ty))
+            }
+            "fs.write_some_result" => {
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::write_some_result` 需要 2 个参数：`std::fs::write_some_result(file: File, data: &[u8]) -> Result<i64, Error>`",
+                    ));
+                } else {
+                    if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
+                        self.expect(
+                            t,
+                            i64_ty,
+                            args[0].span,
+                            "std::fs::write_some_result 的 File 参数",
+                        );
+                    }
+                    let u8_ty = self.types.u8();
+                    let slice_ty = self.types.slice(u8_ty);
+                    let want = self.types.reference(false, slice_ty);
+                    if self.infer(&mut args[1], Some(want)).is_some() {
+                        self.coerce_ref_to_slice(&mut args[1], want);
+                        if let Some(t) = args[1].ty {
+                            self.expect(
+                                t,
+                                want,
+                                args[1].span,
+                                "std::fs::write_some_result 的字节数据参数",
+                            );
+                        }
+                    }
+                }
+                let _ = option_ty_for(self.types, i64_ty);
+                let error_ty = io_error_ty_for(self.types);
+                Some(result_ty_for(self.types, i64_ty, error_ty))
+            }
+            "fs.flush_file_result" | "fs.close_file_result" => {
+                let what = if name == "fs.flush_file_result" {
+                    "std::fs::flush_file_result"
+                } else {
+                    "std::fs::close_file_result"
+                };
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        format!(
+                            "`{what}` 需要 1 个参数：`{what}(file: File) -> Result<(), Error>`"
+                        ),
+                    ));
+                } else if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
+                    self.expect(t, i64_ty, args[0].span, &format!("{what} 的 File 参数"));
+                }
+                let error_ty = io_error_ty_for(self.types);
+                let unit_ty = self.types.unit();
+                Some(result_ty_for(self.types, unit_ty, error_ty))
+            }
+            "io.flush_result" => {
+                if !args.is_empty() {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::io::flush_result` 不需要参数：`std::io::flush_result() -> Result<(), Error>`",
+                    ));
+                }
+                let error_ty = io_error_ty_for(self.types);
+                let unit_ty = self.types.unit();
+                Some(result_ty_for(self.types, unit_ty, error_ty))
+            }
+            "io.write_all_result" => {
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::io::write_all_result` 需要 2 个参数：`std::io::write_all_result(file: File, data: &[u8]) -> Result<(), Error>`",
+                    ));
+                } else {
+                    if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
+                        self.expect(
+                            t,
+                            i64_ty,
+                            args[0].span,
+                            "std::io::write_all_result 的句柄参数",
+                        );
+                    }
+                    let u8_ty = self.types.u8();
+                    let slice_ty = self.types.slice(u8_ty);
+                    let want = self.types.reference(false, slice_ty);
+                    if self.infer(&mut args[1], Some(want)).is_some() {
+                        self.coerce_ref_to_slice(&mut args[1], want);
+                        if let Some(t) = args[1].ty {
+                            self.expect(
+                                t,
+                                want,
+                                args[1].span,
+                                "std::io::write_all_result 的字节数据参数",
+                            );
+                        }
+                    }
+                }
+                let error_ty = io_error_ty_for(self.types);
+                let unit_ty = self.types.unit();
+                Some(result_ty_for(self.types, unit_ty, error_ty))
+            }
+            "io.print_result" | "io.eprint_result" => {
+                let what = if name == "io.print_result" {
+                    "std::io::print_result"
+                } else {
+                    "std::io::eprint_result"
+                };
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        format!(
+                            "`{what}` 需要 1 个参数：`{what}(text: &str) -> Result<(), Error>`"
+                        ),
+                    ));
+                } else {
+                    self.check_std_str_arg(&mut args[0], str_ref, &format!("{what} 的文本参数"));
+                }
+                let error_ty = io_error_ty_for(self.types);
+                let unit_ty = self.types.unit();
+                Some(result_ty_for(self.types, unit_ty, error_ty))
+            }
             "process.args" => {
                 if !args.is_empty() {
                     self.diags.push(Diagnostic::error(

@@ -21,7 +21,7 @@ fn prepare(tag: &str) -> PathBuf {
         .join(format!("lanc-std-runtime-{}", std::process::id()))
         .join(tag);
     let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).expect("建临时目录");
+    std::fs::create_dir_all(&d).unwrap_or_else(|e| panic!("建临时目录 {}: {e}", d.display()));
     d
 }
 
@@ -872,6 +872,66 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "let _l: Option<String> = std::io::read_line(1i64)",
             vec!["--check"],
             "E-CALL-ARITY",
+        ),
+        (
+            "fs_read_some_result_wrong_arity",
+            "let _r = std::fs::read_some_result(0i64)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "fs_write_some_result_wrong_type",
+            "let _r = std::fs::write_some_result(0i64, 1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "fs_flush_result_wrong_arity",
+            "let _r = std::fs::flush_file_result()",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "io_write_all_result_wrong_arity",
+            "let _r = std::io::write_all_result(0i64)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "env_set_var_result_wrong_arity",
+            "let _r = std::env::set_var_result(\"X\")",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "env_current_dir_result_wrong_arity",
+            "let _r = std::env::current_dir_result(1i64)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "io_print_result_wrong_type",
+            "let _r = std::io::print_result(1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "freestanding_fs_read_some_result",
+            "let _r = std::fs::read_some_result(0i64, 1i64)",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-FS",
+        ),
+        (
+            "freestanding_io_write_all_result",
+            "let _r = std::io::write_all_result(0i64, 1i64)",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-STDIO",
+        ),
+        (
+            "freestanding_env_set_var_result",
+            "let _r = std::env::set_var_result(\"X\", \"Y\")",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-STD-UNAVAILABLE",
         ),
     ];
     for (tag, body, args, code) in cases {
@@ -2814,4 +2874,204 @@ fn main() i64 {{
         Some(0),
         "file_size/error_from_last 程序应 exit 0：{out}{err}"
     );
+}
+
+/// 2027-01-02 GL-08/GL-11c：补齐 host std 的剩余 Result 错误面——
+/// env set/remove/current_dir/set_current_dir，fs read_some/write_some/flush_file/close_file，
+/// io read_some 别名/write_all/flush/flush_file 别名/print/eprint；成功路径返回 Ok，
+/// 失败路径保留 errno 并转为 io::Error（NotFound 可分类），不把失败伪装为成功。
+#[test]
+fn host_std_remaining_result_surface() {
+    let home = prepare("home_resultsurface");
+    let dir = prepare("resultsurface");
+    let path = dir.join("surface.bin");
+    let missing_dir = dir.join("missing_dir");
+    let man = |p: &Path| p.display().to_string().replace('\\', "/");
+    let src = r#"{HDR}use std::fs::OpenMode
+use std::io::ErrorKind
+fn main() i64 {
+    let sv = std::env::set_var_result("MAN_STD_RESULT_SURFACE", "rv-1")
+    match sv {
+        Result::Ok(_) => {}
+        Result::Err(_) => { return 1i64 }
+    }
+    let vo = std::env::var("MAN_STD_RESULT_SURFACE")
+    let okv: bool = match vo {
+        Option::Some(s) => string_eq_str(s, "rv-1"),
+        Option::None => false,
+    }
+    if !okv { return 2i64 }
+    let rv = std::env::remove_var_result("MAN_STD_RESULT_SURFACE")
+    match rv {
+        Result::Ok(_) => {}
+        Result::Err(_) => { return 3i64 }
+    }
+    let vo2 = std::env::var("MAN_STD_RESULT_SURFACE")
+    let gone: bool = match vo2 {
+        Option::Some(_s) => false,
+        Option::None => true,
+    }
+    if !gone { return 4i64 }
+    let bad_env = std::env::set_var_result("", "x")
+    let bad_ok: bool = match bad_env {
+        Result::Ok(_) => false,
+        Result::Err(_e) => true,
+    }
+    if !bad_ok { return 5i64 }
+    let bad_rm = std::env::remove_var_result("")
+    let bad_rm_ok: bool = match bad_rm {
+        Result::Ok(_) => false,
+        Result::Err(_e) => true,
+    }
+    if !bad_rm_ok { return 6i64 }
+    let mut cwd: String = string_from("")
+    let cd = std::env::current_dir_result()
+    match cd {
+        Result::Ok(s) => { cwd = s }
+        Result::Err(_) => { return 7i64 }
+    }
+    if string_len(cwd) == 0usize { return 8i64 }
+    let scd = std::env::set_current_dir_result(&cwd)
+    match scd {
+        Result::Ok(_) => {}
+        Result::Err(_) => { return 9i64 }
+    }
+    let bad_cd = std::env::set_current_dir_result("__MISSING_DIR__")
+    let not_found: bool = match bad_cd {
+        Result::Ok(_) => false,
+        Result::Err(e) => match e.kind {
+            ErrorKind::NotFound => true,
+            _ => false,
+        },
+    }
+    if !not_found { return 10i64 }
+
+    let w = std::fs::open_result("__PATH__", OpenMode::Write)
+    let f: i64 = match w {
+        Result::Ok(x) => x,
+        Result::Err(_) => 0i64,
+    }
+    if f == 0i64 { return 11i64 }
+    let data: [u8; 3] = [65u8, 66u8, 67u8]
+    let ws = std::fs::write_some_result(f, &data)
+    match ws {
+        Result::Ok(n) => { if n != 3i64 { return 12i64 } }
+        Result::Err(_) => { return 13i64 }
+    }
+    let fl = std::fs::flush_file_result(f)
+    match fl {
+        Result::Ok(_) => {}
+        Result::Err(_) => { return 14i64 }
+    }
+    let cl = std::fs::close_file_result(f)
+    match cl {
+        Result::Ok(_) => {}
+        Result::Err(_) => { return 15i64 }
+    }
+
+    let r = std::fs::open_result("__PATH__", OpenMode::Read)
+    let g: i64 = match r {
+        Result::Ok(x) => x,
+        Result::Err(_) => 0i64,
+    }
+    if g == 0i64 { return 16i64 }
+    let mut buf: [u8; 2] = [0u8, 0u8]
+    let rs = std::fs::read_some_result(g, &mut buf)
+    match rs {
+        Result::Ok(n) => { if n != 2i64 { return 17i64 } }
+        Result::Err(_) => { return 18i64 }
+    }
+    if buf[0] != 65u8 { return 19i64 }
+    if buf[1] != 66u8 { return 20i64 }
+    let mut buf2: [u8; 2] = [0u8, 0u8]
+    let rs2 = std::io::read_some_result(g, &mut buf2)
+    match rs2 {
+        Result::Ok(n) => { if n != 1i64 { return 21i64 } }
+        Result::Err(_) => { return 22i64 }
+    }
+    if buf2[0] != 67u8 { return 23i64 }
+    let eof = std::fs::read_some_result(g, &mut buf2)
+    match eof {
+        Result::Ok(n) => { if n != 0i64 { return 24i64 } }
+        Result::Err(_) => { return 25i64 }
+    }
+    let cl2 = std::fs::close_file_result(g)
+    match cl2 {
+        Result::Ok(_) => {}
+        Result::Err(_) => { return 26i64 }
+    }
+
+    let ro = std::fs::open_result("__PATH__", OpenMode::Read)
+    let h: i64 = match ro {
+        Result::Ok(x) => x,
+        Result::Err(_) => 0i64,
+    }
+    if h == 0i64 { return 27i64 }
+    let one: [u8; 1] = [90u8]
+    let badw = std::fs::write_some_result(h, &one)
+    let badw_ok: bool = match badw {
+        Result::Ok(_) => false,
+        Result::Err(_e) => true,
+    }
+    if !badw_ok { return 28i64 }
+    let _ = std::fs::close_file_result(h)
+
+    let w2 = std::fs::open_result("__PATH__", OpenMode::Write)
+    let k: i64 = match w2 {
+        Result::Ok(x) => x,
+        Result::Err(_) => 0i64,
+    }
+    if k == 0i64 { return 29i64 }
+    let d2: [u8; 4] = [87u8, 88u8, 89u8, 90u8]
+    let wa = std::io::write_all_result(k, &d2)
+    match wa {
+        Result::Ok(_) => {}
+        Result::Err(_) => { return 30i64 }
+    }
+    let flf = std::io::flush_file_result(k)
+    match flf {
+        Result::Ok(_) => {}
+        Result::Err(_) => { return 31i64 }
+    }
+    let _ = std::fs::close_file_result(k)
+    let rr = std::fs::read_result("__PATH__")
+    match rr {
+        Result::Ok(v) => {
+            if vec_len(v) != 4usize { return 32i64 }
+            if v[0] != 87u8 { return 33i64 }
+            if v[1] != 88u8 { return 34i64 }
+            if v[2] != 89u8 { return 35i64 }
+            if v[3] != 90u8 { return 36i64 }
+        }
+        Result::Err(_) => { return 37i64 }
+    }
+
+    let flr = std::io::flush_result()
+    match flr {
+        Result::Ok(_) => {}
+        Result::Err(_) => { return 38i64 }
+    }
+    let pr = std::io::print_result("P")
+    match pr {
+        Result::Ok(_) => {}
+        Result::Err(_) => { return 39i64 }
+    }
+    let er = std::io::eprint_result("E")
+    match er {
+        Result::Ok(_) => {}
+        Result::Err(_) => { return 40i64 }
+    }
+    return 0i64
+}
+"#
+    .replace("{HDR}", HDR)
+    .replace("__PATH__", &man(&path))
+    .replace("__MISSING_DIR__", &man(&missing_dir));
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "剩余 Result 面程序应 exit 0：{out}{err}");
+    assert_eq!(out, "P", "print_result 应写 stdout");
+    assert_eq!(err, "E", "eprint_result 应写 stderr");
 }

@@ -1191,10 +1191,14 @@ pub fn emit_module_opts_debug(
         || std_runtime_used(mir, "fs.open_mode")
         || std_runtime_used(mir, "fs.create")
         || std_file_open_result;
-    let std_file_read = std_runtime_used(mir, "fs.read_some");
-    let std_file_write = std_runtime_used(mir, "fs.write_some");
-    let std_file_flush = std_runtime_used(mir, "fs.flush_file");
-    let std_file_close = std_runtime_used(mir, "fs.close_file");
+    let std_file_read_result = std_runtime_used(mir, "fs.read_some_result");
+    let std_file_read = std_runtime_used(mir, "fs.read_some") || std_file_read_result;
+    let std_file_write_result = std_runtime_used(mir, "fs.write_some_result");
+    let std_file_write = std_runtime_used(mir, "fs.write_some") || std_file_write_result;
+    let std_file_flush_result = std_runtime_used(mir, "fs.flush_file_result");
+    let std_file_flush = std_runtime_used(mir, "fs.flush_file") || std_file_flush_result;
+    let std_file_close_result = std_runtime_used(mir, "fs.close_file_result");
+    let std_file_close = std_runtime_used(mir, "fs.close_file") || std_file_close_result;
     let std_file =
         std_file_open || std_file_read || std_file_write || std_file_flush || std_file_close;
     let std_metadata_result = std_runtime_used(mir, "fs.metadata_result");
@@ -1212,7 +1216,8 @@ pub fn emit_module_opts_debug(
     let std_region_alloc = std_runtime_used(mir, "alloc.region_alloc");
     let std_time = std_runtime_used(mir, "time.unix_seconds");
     let std_exit = std_runtime_used(mir, "process.exit");
-    let std_setvar = std_runtime_used(mir, "env.set_var");
+    let std_setvar_result = std_runtime_used(mir, "env.set_var_result");
+    let std_setvar = std_runtime_used(mir, "env.set_var") || std_setvar_result;
     let std_remove_result = std_runtime_used(mir, "fs.remove_result");
     let std_remove = std_runtime_used(mir, "fs.remove") || std_remove_result;
     let std_rename_result = std_runtime_used(mir, "fs.rename_result");
@@ -1221,12 +1226,19 @@ pub fn emit_module_opts_debug(
     let std_copy = std_runtime_used(mir, "fs.copy") || std_copy_result;
     let std_createdir_result = std_runtime_used(mir, "fs.create_dir_result");
     let std_removedir_result = std_runtime_used(mir, "fs.remove_dir_result");
-    let std_ioprint = std_runtime_used(mir, "io.print");
-    let std_ioeprint = std_runtime_used(mir, "io.eprint");
-    let std_ioflush = std_runtime_used(mir, "io.flush");
+    let std_ioprint_result = std_runtime_used(mir, "io.print_result");
+    let std_ioeprint_result = std_runtime_used(mir, "io.eprint_result");
+    let std_ioprint = std_runtime_used(mir, "io.print") || std_ioprint_result;
+    let std_ioeprint = std_runtime_used(mir, "io.eprint") || std_ioeprint_result;
+    let std_ioflush_result = std_runtime_used(mir, "io.flush_result");
+    let std_ioflush = std_runtime_used(mir, "io.flush") || std_ioflush_result;
     let std_iostdout = std_runtime_used(mir, "io.stdout");
     let std_iostderr = std_runtime_used(mir, "io.stderr");
     let std_iostdin = std_runtime_used(mir, "io.stdin");
+    let std_iowriteall_result = std_runtime_used(mir, "io.write_all_result");
+    let std_removevar_result = std_runtime_used(mir, "env.remove_var_result");
+    let std_currentdir_result = std_runtime_used(mir, "env.current_dir_result");
+    let std_setcurdir_result = std_runtime_used(mir, "env.set_current_dir_result");
     let std_io_error_from_last = std_runtime_used(mir, "io.error_from_last");
     let std_iolasterror = std_runtime_used(mir, "io.last_error")
         || std_io_error_from_last
@@ -1241,7 +1253,19 @@ pub fn emit_module_opts_debug(
         || std_createdir_result
         || std_removedir_result
         || std_readdir_result
-        || std_append_result;
+        || std_append_result
+        || std_file_read_result
+        || std_file_write_result
+        || std_file_flush_result
+        || std_file_close_result
+        || std_iowriteall_result
+        || std_ioflush_result
+        || std_ioprint_result
+        || std_ioeprint_result
+        || std_setvar_result
+        || std_removevar_result
+        || std_currentdir_result
+        || std_setcurdir_result;
     let std_ioerrmsg = std_runtime_used(mir, "io.error_message");
     let std_io_error = std_runtime_used(mir, "io.error_from_code")
         || std_io_error_from_last
@@ -1256,9 +1280,21 @@ pub fn emit_module_opts_debug(
         || std_createdir_result
         || std_removedir_result
         || std_readdir_result
-        || std_append_result;
+        || std_append_result
+        || std_file_read_result
+        || std_file_write_result
+        || std_file_flush_result
+        || std_file_close_result
+        || std_iowriteall_result
+        || std_ioflush_result
+        || std_ioprint_result
+        || std_ioeprint_result
+        || std_setvar_result
+        || std_removevar_result
+        || std_currentdir_result
+        || std_setcurdir_result;
     let std_ioreadline = std_runtime_used(mir, "io.read_line");
-    let std_iowriteall = std_runtime_used(mir, "io.write_all");
+    let std_iowriteall = std_runtime_used(mir, "io.write_all") || std_iowriteall_result;
     let std_io = std_ioprint
         || std_ioeprint
         || std_ioflush
@@ -1266,14 +1302,14 @@ pub fn emit_module_opts_debug(
         || std_iostderr
         || std_iostdin
         || std_ioreadline;
-    let std_removevar = std_runtime_used(mir, "env.remove_var");
+    let std_removevar = std_runtime_used(mir, "env.remove_var") || std_removevar_result;
     let std_exists = std_runtime_used(mir, "fs.exists");
     let std_sleep = std_runtime_used(mir, "time.sleep_ms");
     let std_createdir = std_runtime_used(mir, "fs.create_dir") || std_createdir_result;
     let std_removedir = std_runtime_used(mir, "fs.remove_dir") || std_removedir_result;
     let std_unixmillis = std_runtime_used(mir, "time.unix_millis");
-    let std_currentdir = std_runtime_used(mir, "env.current_dir");
-    let std_setcurdir = std_runtime_used(mir, "env.set_current_dir");
+    let std_currentdir = std_runtime_used(mir, "env.current_dir") || std_currentdir_result;
+    let std_setcurdir = std_runtime_used(mir, "env.set_current_dir") || std_setcurdir_result;
     let std_vars = std_runtime_used(mir, "env.vars");
     let std_args = std_runtime_used(mir, "process.args");
     let std_locale_needed = std_env
@@ -1721,6 +1757,42 @@ none:
                         .replace("__GETCWD__", getcwd_call)
                         .as_str(),
                     ));
+                }
+                if std_currentdir_result {
+                    if let Some((rpay, rok, rerr, vsz)) = result_string_error_layout(types) {
+                        let fill_r = |h: &str| {
+                            fill(h)
+                                .replace("__RPAY__", &rpay.to_string())
+                                .replace("__ROK__", &rok.to_string())
+                                .replace("__RERR__", &rerr.to_string())
+                                .replace("__OPTSZ__", &(pay + vsz).to_string())
+                                .replace("__VSZ__", &vsz.to_string())
+                        };
+                        late_helpers.push_str(&fill_r(
+                            r#"define void @__man_std_env_current_dir_result(ptr %out) {
+entry:
+  %opt = alloca i8, i64 __OPTSZ__, align 8
+  call void @__man_std_env_current_dir(ptr %opt)
+  %tag = load i32, ptr %opt
+  %isnone = icmp eq i32 %tag, __NONE__
+  br i1 %isnone, label %fail, label %ok
+ok:
+  store i32 __ROK__, ptr %out
+  %opay = getelementptr i8, ptr %opt, i64 __PAY__
+  %respay = getelementptr i8, ptr %out, i64 __RPAY__
+  call void @llvm.memcpy.p0.p0.i64(ptr %respay, ptr %opay, i64 __VSZ__, i1 false)
+  ret void
+fail:
+  store i32 __RERR__, ptr %out
+  %errpay = getelementptr i8, ptr %out, i64 __RPAY__
+  %ec = call i64 @__man_std_io_last_error()
+  call void @__man_std_io_error_build(ptr %errpay, i64 %ec)
+  ret void
+}
+
+"#,
+                        ));
+                    }
                 }
             }
         }
@@ -3985,6 +4057,45 @@ none:
 "#,
                 ));
             }
+            if std_file_read_result {
+                if let (Some((pay, _some_tag, none_tag)), Some((rpay, rok, rerr))) =
+                    (option_i64_layout(types), result_file_error_layout(types))
+                {
+                    let fill = |h: &str| {
+                        h.replace("__PAY__", &pay.to_string())
+                            .replace("__NONE__", &none_tag.to_string())
+                            .replace("__RPAY__", &rpay.to_string())
+                            .replace("__ROK__", &rok.to_string())
+                            .replace("__RERR__", &rerr.to_string())
+                            .replace("__OPTSZ__", &(pay + 8).to_string())
+                    };
+                    late_helpers.push_str(&fill(
+                        r#"define void @__man_std_fs_read_some_result(ptr %out, i64 %h, ptr %buf, i64 %len) {
+entry:
+  %opt = alloca i8, i64 __OPTSZ__, align 8
+  call void @__man_std_fs_read_some(ptr %opt, i64 %h, ptr %buf, i64 %len)
+  %tag = load i32, ptr %opt
+  %isnone = icmp eq i32 %tag, __NONE__
+  br i1 %isnone, label %fail, label %ok
+ok:
+  store i32 __ROK__, ptr %out
+  %opay = getelementptr i8, ptr %opt, i64 __PAY__
+  %val = load i64, ptr %opay
+  %respay = getelementptr i8, ptr %out, i64 __RPAY__
+  store i64 %val, ptr %respay
+  ret void
+fail:
+  store i32 __RERR__, ptr %out
+  %errpay = getelementptr i8, ptr %out, i64 __RPAY__
+  %ec = call i64 @__man_std_io_last_error()
+  call void @__man_std_io_error_build(ptr %errpay, i64 %ec)
+  ret void
+}
+
+"#,
+                    ));
+                }
+            }
         }
         if std_file_write {
             if let Some((pay, some_tag, none_tag)) = option_i64_layout(types) {
@@ -4013,6 +4124,45 @@ none:
 
 "#,
                 ));
+            }
+            if std_file_write_result {
+                if let (Some((pay, _some_tag, none_tag)), Some((rpay, rok, rerr))) =
+                    (option_i64_layout(types), result_file_error_layout(types))
+                {
+                    let fill = |h: &str| {
+                        h.replace("__PAY__", &pay.to_string())
+                            .replace("__NONE__", &none_tag.to_string())
+                            .replace("__RPAY__", &rpay.to_string())
+                            .replace("__ROK__", &rok.to_string())
+                            .replace("__RERR__", &rerr.to_string())
+                            .replace("__OPTSZ__", &(pay + 8).to_string())
+                    };
+                    late_helpers.push_str(&fill(
+                        r#"define void @__man_std_fs_write_some_result(ptr %out, i64 %h, ptr %data, i64 %len) {
+entry:
+  %opt = alloca i8, i64 __OPTSZ__, align 8
+  call void @__man_std_fs_write_some(ptr %opt, i64 %h, ptr %data, i64 %len)
+  %tag = load i32, ptr %opt
+  %isnone = icmp eq i32 %tag, __NONE__
+  br i1 %isnone, label %fail, label %ok
+ok:
+  store i32 __ROK__, ptr %out
+  %opay = getelementptr i8, ptr %opt, i64 __PAY__
+  %val = load i64, ptr %opay
+  %respay = getelementptr i8, ptr %out, i64 __RPAY__
+  store i64 %val, ptr %respay
+  ret void
+fail:
+  store i32 __RERR__, ptr %out
+  %errpay = getelementptr i8, ptr %out, i64 __RPAY__
+  %ec = call i64 @__man_std_io_last_error()
+  call void @__man_std_io_error_build(ptr %errpay, i64 %ec)
+  ret void
+}
+
+"#,
+                    ));
+                }
             }
         }
         if std_file_flush {
@@ -5201,6 +5351,43 @@ fn std_runtime_used(mir: &Mir, want: &str) -> bool {
             })
         })
     })
+}
+
+/// GL-08（2027-01-02）：host std 的 `Result<(), Error>` 返回值——底层 helper 返回 i1，
+/// 这里用无分支 `select` 写判别式，并在错误载荷位置写 `io::Error`（Ok 时该载荷不被读取）。
+/// 适用于 flush/close/write_all/print/env 设置这类只有成功/失败、没有成功载荷的 Result API。
+fn emit_std_unit_result_value(
+    ctx: &mut FnCtx<'_>,
+    types: &TypeTable,
+    ret_ty: TyId,
+    ok: &str,
+) -> (String, String) {
+    let (rpay, rok, rerr) =
+        result_unit_error_layout(types).expect("Result<(), std::io::Error> 布局应已登记");
+    let llret = llvm_ty(types, ret_ty);
+    let arr = ctx.entry_alloca(
+        format!("alloca {llret}, align 8"),
+        types.layout_of(ret_ty).size,
+    );
+    let tag = ctx.tmp();
+    ctx.out.push_str(&format!(
+        "  {tag} = select i1 {ok}, i32 {rok}, i32 {rerr}\n"
+    ));
+    ctx.out.push_str(&format!("  store i32 {tag}, ptr {arr}\n"));
+    let errp = ctx.tmp();
+    ctx.out.push_str(&format!(
+        "  {errp} = getelementptr i8, ptr {arr}, i64 {rpay}\n"
+    ));
+    let ec = ctx.tmp();
+    ctx.out
+        .push_str(&format!("  {ec} = call i64 @__man_std_io_last_error()\n"));
+    ctx.out.push_str(&format!(
+        "  call void @__man_std_io_error_build(ptr {errp}, i64 {ec})\n"
+    ));
+    let t = ctx.tmp();
+    ctx.out
+        .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+    (t, llret)
 }
 
 /// GL-08（2027-01-02）：`print` / 宿主 `assert_eq` 会声明 libc `@fwrite`（`need_print`）——
@@ -17314,7 +17501,10 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
                             return (t, llret);
                         }
-                        "fs.read_some" | "fs.write_some" => {
+                        "fs.read_some"
+                        | "fs.write_some"
+                        | "fs.read_some_result"
+                        | "fs.write_some_result" => {
                             let (hv, _ht) = emit_operand(ctx, &args[0]);
                             let (sv, _st) = emit_operand(ctx, &args[1]);
                             let sp = ctx.tmp();
@@ -17325,10 +17515,11 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             ctx.out.push_str(&format!(
                                 "  {sl} = extractvalue {{ i8*, i64 }} {sv}, 1\n"
                             ));
-                            let helper = if name == "fs.read_some" {
-                                "__man_std_fs_read_some"
-                            } else {
-                                "__man_std_fs_write_some"
+                            let helper = match name.as_str() {
+                                "fs.read_some" => "__man_std_fs_read_some",
+                                "fs.write_some" => "__man_std_fs_write_some",
+                                "fs.read_some_result" => "__man_std_fs_read_some_result",
+                                _ => "__man_std_fs_write_some_result",
                             };
                             let arr = ctx.entry_alloca(
                                 format!("alloca {llret}, align 8"),
@@ -17342,9 +17533,12 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
                             return (t, llret);
                         }
-                        "fs.flush_file" | "fs.close_file" => {
+                        "fs.flush_file"
+                        | "fs.close_file"
+                        | "fs.flush_file_result"
+                        | "fs.close_file_result" => {
                             let (hv, _ht) = emit_operand(ctx, &args[0]);
-                            let helper = if name == "fs.flush_file" {
+                            let helper = if name.starts_with("fs.flush_file") {
                                 "__man_std_fs_flush_file"
                             } else {
                                 "__man_std_fs_close_file"
@@ -17352,6 +17546,9 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             let t = ctx.tmp();
                             ctx.out
                                 .push_str(&format!("  {t} = call i1 @{helper}(i64 {hv})\n"));
+                            if name.ends_with("_result") {
+                                return emit_std_unit_result_value(ctx, types, ret_ty, &t);
+                            }
                             return (t, "i1".to_string());
                         }
                         "fs.file_size" => {
@@ -17629,7 +17826,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
                             return (t, llret);
                         }
-                        "env.set_var" => {
+                        "env.set_var" | "env.set_var_result" => {
                             let (s1, _t1) = emit_operand(ctx, &args[0]);
                             let p1 = ctx.tmp();
                             ctx.out.push_str(&format!(
@@ -17652,9 +17849,12 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             ctx.out.push_str(&format!(
                                 "  {t} = call i1 @__man_std_env_set_var(ptr {p1}, i64 {l1}, ptr {p2}, i64 {l2})\n"
                             ));
+                            if name.ends_with("_result") {
+                                return emit_std_unit_result_value(ctx, types, ret_ty, &t);
+                            }
                             return (t, "i1".to_string());
                         }
-                        "io.print" | "io.eprint" => {
+                        "io.print" | "io.eprint" | "io.print_result" | "io.eprint_result" => {
                             let (s1, _t1) = emit_operand(ctx, &args[0]);
                             let p1 = ctx.tmp();
                             ctx.out.push_str(&format!(
@@ -17664,11 +17864,18 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             ctx.out.push_str(&format!(
                                 "  {l1} = extractvalue {{ i8*, i64 }} {s1}, 1\n"
                             ));
-                            let which = if name == "io.print" { "1" } else { "2" };
+                            let which = if name.starts_with("io.print") {
+                                "1"
+                            } else {
+                                "2"
+                            };
                             let t = ctx.tmp();
                             ctx.out.push_str(&format!(
                                 "  {t} = call i1 @__man_std_io_write(ptr {p1}, i64 {l1}, i32 {which})\n"
                             ));
+                            if name.ends_with("_result") {
+                                return emit_std_unit_result_value(ctx, types, ret_ty, &t);
+                            }
                             return (t, "i1".to_string());
                         }
                         "fs.append_string" => {
@@ -17743,7 +17950,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             ));
                             return (t, "i1".to_string());
                         }
-                        "env.remove_var" => {
+                        "env.remove_var" | "env.remove_var_result" => {
                             let (s1, _t1) = emit_operand(ctx, &args[0]);
                             let p1 = ctx.tmp();
                             ctx.out.push_str(&format!(
@@ -17757,6 +17964,9 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             ctx.out.push_str(&format!(
                                 "  {t} = call i1 @__man_std_env_remove_var(ptr {p1}, i64 {l1})\n"
                             ));
+                            if name.ends_with("_result") {
+                                return emit_std_unit_result_value(ctx, types, ret_ty, &t);
+                            }
                             return (t, "i1".to_string());
                         }
                         "time.sleep_ms" => {
@@ -17832,7 +18042,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
                             return (t, llret);
                         }
-                        "env.set_current_dir" => {
+                        "env.set_current_dir" | "env.set_current_dir_result" => {
                             let (s1, _t1) = emit_operand(ctx, &args[0]);
                             let p1 = ctx.tmp();
                             ctx.out.push_str(&format!(
@@ -17846,16 +18056,23 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             ctx.out.push_str(&format!(
                                 "  {t} = call i1 @__man_std_env_set_current_dir(ptr {p1}, i64 {l1})\n"
                             ));
+                            if name.ends_with("_result") {
+                                return emit_std_unit_result_value(ctx, types, ret_ty, &t);
+                            }
                             return (t, "i1".to_string());
                         }
-                        "env.current_dir" => {
+                        "env.current_dir" | "env.current_dir_result" => {
                             let arr = ctx.entry_alloca(
                                 format!("alloca {llret}, align 8"),
                                 types.layout_of(ret_ty).size,
                             );
-                            ctx.out.push_str(&format!(
-                                "  call void @__man_std_env_current_dir(ptr {arr})\n"
-                            ));
+                            let helper = if name == "env.current_dir" {
+                                "__man_std_env_current_dir"
+                            } else {
+                                "__man_std_env_current_dir_result"
+                            };
+                            ctx.out
+                                .push_str(&format!("  call void @{helper}(ptr {arr})\n"));
                             let t = ctx.tmp();
                             ctx.out
                                 .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
@@ -17881,10 +18098,13 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 .push_str(&format!("  {t} = call {llret} @__man_std_env_vars()\n"));
                             return (t, llret);
                         }
-                        "io.flush" => {
+                        "io.flush" | "io.flush_result" => {
                             let t = ctx.tmp();
                             ctx.out
                                 .push_str(&format!("  {t} = call i1 @__man_std_io_flush()\n"));
+                            if name.ends_with("_result") {
+                                return emit_std_unit_result_value(ctx, types, ret_ty, &t);
+                            }
                             return (t, "i1".to_string());
                         }
                         "io.stdout" | "io.stderr" | "io.stdin" => {
@@ -17899,7 +18119,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             ctx.out.push_str(&format!("  {t} = call i64 @{helper}()\n"));
                             return (t, "i64".to_string());
                         }
-                        "io.write_all" => {
+                        "io.write_all" | "io.write_all_result" => {
                             let (hv, _ht) = emit_operand(ctx, &args[0]);
                             let (sv, _st) = emit_operand(ctx, &args[1]);
                             let sp = ctx.tmp();
@@ -17914,6 +18134,9 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             ctx.out.push_str(&format!(
                                 "  {t} = call i1 @__man_std_io_write_all(i64 {hv}, ptr {sp}, i64 {sl})\n"
                             ));
+                            if name.ends_with("_result") {
+                                return emit_std_unit_result_value(ctx, types, ret_ty, &t);
+                            }
                             return (t, "i1".to_string());
                         }
                         "io.last_error" => {
