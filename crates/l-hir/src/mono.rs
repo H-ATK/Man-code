@@ -8503,6 +8503,68 @@ impl<'a> Mono<'a> {
         }
     }
 
+    /// 在类型 AST 中替换 const 形参（数组长度/Const 实参等），供轻量结果推断使用
+    /// （不实例化类型、不改 cur_consts）。
+    fn subst_type_consts(&self, t: &Type, consts: &HashMap<String, ConstArgValue>) -> Type {
+        match t {
+            Type::Array { elem, len } => Type::Array {
+                elem: Box::new(self.subst_type_consts(elem, consts)),
+                len: Box::new(subst_const_expr(len, consts)),
+            },
+            Type::Const(e) => Type::Const(Box::new(subst_const_expr(e, consts))),
+            Type::Generic { name, args } => Type::Generic {
+                name: name.clone(),
+                args: args
+                    .iter()
+                    .map(|a| self.subst_type_consts(a, consts))
+                    .collect(),
+            },
+            Type::Ref { mutable, inner } => Type::Ref {
+                mutable: *mutable,
+                inner: Box::new(self.subst_type_consts(inner, consts)),
+            },
+            Type::Ptr { mutable, inner } => Type::Ptr {
+                mutable: *mutable,
+                inner: Box::new(self.subst_type_consts(inner, consts)),
+            },
+            Type::Cap(inner) => Type::Cap(Box::new(self.subst_type_consts(inner, consts))),
+            Type::Slice { elem } => Type::Slice {
+                elem: Box::new(self.subst_type_consts(elem, consts)),
+            },
+            Type::Fn { params, ret } => Type::Fn {
+                params: params
+                    .iter()
+                    .map(|p| self.subst_type_consts(p, consts))
+                    .collect(),
+                ret: Box::new(self.subst_type_consts(ret, consts)),
+            },
+            Type::DynFn { params, ret } => Type::DynFn {
+                params: params
+                    .iter()
+                    .map(|p| self.subst_type_consts(p, consts))
+                    .collect(),
+                ret: Box::new(self.subst_type_consts(ret, consts)),
+            },
+            Type::Dyn {
+                trait_name,
+                trait_args,
+            } => Type::Dyn {
+                trait_name: trait_name.clone(),
+                trait_args: trait_args
+                    .iter()
+                    .map(|a| self.subst_type_consts(a, consts))
+                    .collect(),
+            },
+            Type::Tuple(items) => Type::Tuple(
+                items
+                    .iter()
+                    .map(|i| self.subst_type_consts(i, consts))
+                    .collect(),
+            ),
+            _ => t.clone(),
+        }
+    }
+
     /// 轻量表达式类型推断（仅用于隐式泛型实参推断）：字面量后缀、已注解/已推断局部、
     /// 强制转换、引用/解引用、非泛型 struct/enum 构造、元组与布局内建。
     /// 无法确定就返回 None（fail-closed，不退化为猜测）。
@@ -8772,21 +8834,14 @@ impl<'a> Mono<'a> {
                             None => Type::Tuple(Vec::new()),
                         });
                     }
-                    // 方法级泛型：显式 type_args 或按实参轻量推断方法类型实参；const 方法参数暂不推断。
-                    if m.type_params.iter().any(|p| p.is_const) {
+                    let mtparams = &m.type_params;
+                    if !type_args.is_empty() && type_args.len() != mtparams.len() {
                         return None;
                     }
-                    let mtparams = &m.type_params;
-                    let mut full_map = impl_map.clone();
-                    if !type_args.is_empty() {
-                        if type_args.len() != mtparams.len() {
-                            return None;
-                        }
-                        for (p, a) in mtparams.iter().zip(type_args.iter()) {
-                            full_map.insert(p.name.clone(), subst_type(a, map));
-                        }
-                    } else {
-                        let mut inferred: Vec<Option<Type>> = vec![None; mtparams.len()];
+                    let mut type_map = impl_map.clone();
+                    let mut cvals: HashMap<String, ConstArgValue> = HashMap::new();
+                    let inferred: Option<Vec<Option<Type>>> = if type_args.is_empty() {
+                        let mut inf: Vec<Option<Type>> = vec![None; mtparams.len()];
                         for (i, p) in m.params.iter().enumerate() {
                             if i >= args.len() {
                                 break;
@@ -8794,27 +8849,41 @@ impl<'a> Mono<'a> {
                             if let Some(aty) = self.infer_expr_type(&args[i], map) {
                                 let aty = subst_type(&aty, map);
                                 let pty = subst_type(&p.ty, &impl_map);
-                                self.infer_type_params_from_type(
-                                    &pty,
-                                    &aty,
-                                    mtparams,
-                                    &mut inferred,
-                                );
+                                self.infer_type_params_from_type(&pty, &aty, mtparams, &mut inf);
                             }
                         }
-                        if inferred.iter().any(|x| x.is_none()) {
-                            continue;
-                        }
-                        for (p, a) in mtparams.iter().zip(inferred.into_iter()) {
-                            if let Some(a) = a {
-                                full_map.insert(p.name.clone(), a);
-                            }
+                        self.fill_inferred_type_defaults(mtparams, &mut inf);
+                        Some(inf)
+                    } else {
+                        None
+                    };
+                    for (idx, p) in mtparams.iter().enumerate() {
+                        if p.is_const {
+                            let expr = if let Some(ta) = type_args.get(idx) {
+                                match ta {
+                                    Type::Const(e) => Some((**e).clone()),
+                                    Type::Named(n) => Some(Expr::Path(n.clone(), Span::empty(0))),
+                                    _ => None,
+                                }
+                            } else {
+                                p.default.clone()
+                            };
+                            let expr = expr?;
+                            let hint = const_kind_float_bits(const_param_kind(p));
+                            let v = self.eval_const_expr_hint(&expr, &cvals, 0, hint).ok()?;
+                            cvals.insert(p.name.clone(), v);
+                        } else if let Some(ta) = type_args.get(idx) {
+                            type_map.insert(p.name.clone(), subst_type(ta, map));
+                        } else {
+                            let a = inferred.as_ref()?.get(idx)?.clone()?;
+                            type_map.insert(p.name.clone(), a);
                         }
                     }
-                    return Some(match &m.ret {
-                        Some(t) => subst_type(&subst_type(t, &full_map), map),
+                    let ret = match &m.ret {
+                        Some(t) => subst_type(t, &type_map),
                         None => Type::Tuple(Vec::new()),
-                    });
+                    };
+                    return Some(self.subst_type_consts(&ret, &cvals));
                 }
                 None
             }
