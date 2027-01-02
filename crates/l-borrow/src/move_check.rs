@@ -1039,6 +1039,13 @@ fn check_rvalue(
             check_operand(key, dropped, f, span, report, types);
             check_operand(value, dropped, f, span, report, types);
         }
+        Rvalue::HashMapTryInsert {
+            map, key, value, ..
+        } => {
+            check_place(map, dropped, f, span, report, types);
+            check_operand(key, dropped, f, span, report, types);
+            check_operand(value, dropped, f, span, report, types);
+        }
         Rvalue::HashMapGet { map, key, .. }
         | Rvalue::HashMapContains { map, key, .. }
         | Rvalue::HashMapRemove { map, key, .. } => {

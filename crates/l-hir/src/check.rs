@@ -3657,6 +3657,35 @@ impl Checker<'_> {
                                 }
                                 Some(unit)
                             }
+                            // 2027-01-02 GL-11c/GL-08：`hashmap_try_insert(m, key, value) -> bool`——
+                            // 可失败插入；过大/分配失败返回 false 且表不变（不 panic）。
+                            HashMapBuiltin::TryInsert => {
+                                let bool_ty = self.types.bool();
+                                if args.len() != 3 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`hashmap_try_insert` 需要 3 个参数：`hashmap_try_insert(m, key, value)`",
+                                    ));
+                                    return Some(bool_ty);
+                                }
+                                if self
+                                    .hashmap_receiver(args, "hashmap_try_insert", true)
+                                    .is_some()
+                                {
+                                    self.hashmap_key_arg(args, "hashmap_try_insert 的键");
+                                    let v = self.infer(&mut args[2], Some(i64_ty));
+                                    if let Some(t) = v {
+                                        self.expect(
+                                            t,
+                                            i64_ty,
+                                            args[2].span,
+                                            "hashmap_try_insert 的值",
+                                        );
+                                    }
+                                }
+                                Some(bool_ty)
+                            }
                             HashMapBuiltin::Get => {
                                 if args.len() != 2 {
                                     self.diags.push(Diagnostic::error(

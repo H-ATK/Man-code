@@ -6067,6 +6067,7 @@ fn uses_hashmap(mir: &Mir) -> bool {
                     l_mir::Statement::Assign {
                         value: l_mir::Rvalue::HashMapNew { .. }
                             | l_mir::Rvalue::HashMapInsert { .. }
+                            | l_mir::Rvalue::HashMapTryInsert { .. }
                             | l_mir::Rvalue::HashMapGet { .. }
                             | l_mir::Rvalue::HashMapContains { .. }
                             | l_mir::Rvalue::HashMapRemove { .. }
@@ -6091,6 +6092,23 @@ fn uses_hashmap(mir: &Mir) -> bool {
 }
 
 fn emit_hashmap_helpers(out: &mut String) {
+    // 2027-01-02 GL-11c/GL-08：`hashmap_try_insert(map, key, val) -> i8`——先 try_reserve(1)
+    // （失败返回 0 且表不变）；成功后 insert 保证不再扩容（cap*3 >= (len+1)*4）；返回 1。
+    out.push_str(
+        r#"define internal i8 @__man_hashmap_try_insert(ptr %map, i64 %key, i64 %val) {
+entry:
+  %ok = call i8 @__man_hashmap_try_reserve(ptr %map, i64 1)
+  %isok = icmp ne i8 %ok, 0
+  br i1 %isok, label %do, label %fail
+do:
+  call void @__man_hashmap_insert(ptr %map, i64 %key, i64 %val)
+  ret i8 1
+fail:
+  ret i8 0
+}
+
+"#,
+    );
     // B5-R15：`hashmap_entries(map) -> Vec<(i64,i64)>`（`{ptr,len,cap=len}`；len==0 不分配；顺序未定义；
     // 只收 state==1 活项（空槽 0/墓碑 2 跳过）；元素 16B：key@0、val@8——与 `Vec<(i64,i64)>` 布局一致）。
     out.push_str(
@@ -9941,6 +9959,20 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let t = ctx.tmp();
             ctx.out.push_str(&format!(
                 "  {t} = call i8 @__man_hashmap_try_reserve(ptr {m}, i64 {a})\n"
+            ));
+            (t, "i8".to_string())
+        }
+        // 2027-01-02 GL-11c/GL-08：`hashmap_try_insert(m, key, value) -> bool`（i8 0/1）——
+        // 失败表不变；成功后插入（预留已保证不扩容）。
+        Rvalue::HashMapTryInsert {
+            map, key, value, ..
+        } => {
+            let m = ctx.place_addr(map);
+            let (k, _) = emit_operand(ctx, key);
+            let (v, _) = emit_operand(ctx, value);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call i8 @__man_hashmap_try_insert(ptr {m}, i64 {k}, i64 {v})\n"
             ));
             (t, "i8".to_string())
         }

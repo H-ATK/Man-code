@@ -948,6 +948,14 @@ pub enum Rvalue {
         value: Operand,
         ret: TyId,
     },
+    /// 2027-01-02 GL-11c/GL-08：`hashmap_try_insert(m, key, value) -> bool`——可失败插入；
+    /// 过大/分配失败 false 且表不变；成功 true。
+    HashMapTryInsert {
+        map: Place,
+        key: Operand,
+        value: Operand,
+        ret: TyId,
+    },
     /// GL-11c R36：`hashmap_get(m, key) -> i64`——只读 `m`；缺键 panic（有定义失败）。
     HashMapGet {
         map: Place,

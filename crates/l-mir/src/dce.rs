@@ -549,6 +549,13 @@ fn mark_rvalue(value: &Rvalue, read: &mut [u8]) {
             mark_operand(key, read);
             mark_operand(value, read);
         }
+        Rvalue::HashMapTryInsert {
+            map, key, value, ..
+        } => {
+            mark_place_write(map, read);
+            mark_operand(key, read);
+            mark_operand(value, read);
+        }
         Rvalue::HashMapGet { map, key, .. }
         | Rvalue::HashMapContains { map, key, .. }
         | Rvalue::HashMapRemove { map, key, .. } => {
@@ -802,6 +809,7 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::VecTryPush { .. } => false,
         // GL-11c R36：HashMap 内建都有副作用/可能 panic/读写堆表——永不当作纯计算删掉
         Rvalue::HashMapInsert { .. }
+        | Rvalue::HashMapTryInsert { .. }
         | Rvalue::HashMapGet { .. }
         | Rvalue::HashMapContains { .. }
         | Rvalue::HashMapRemove { .. }

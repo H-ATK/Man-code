@@ -7076,6 +7076,7 @@ impl Resolver<'_> {
             },
             Callee::HashMap(kind) => match kind {
                 crate::hir::HashMapBuiltin::Insert => Some("hashmap_insert"),
+                crate::hir::HashMapBuiltin::TryInsert => Some("hashmap_try_insert"),
                 crate::hir::HashMapBuiltin::Reserve => Some("hashmap_reserve"),
                 crate::hir::HashMapBuiltin::TryReserve => Some("hashmap_try_reserve"),
                 crate::hir::HashMapBuiltin::ShrinkToFit => Some("hashmap_shrink_to_fit"),
@@ -7203,6 +7204,9 @@ impl Resolver<'_> {
                     // GL-11c R36：`HashMap<i64, i64>` 第一刀
                     "hashmap_new" => return Callee::HashMap(crate::hir::HashMapBuiltin::New),
                     "hashmap_insert" => return Callee::HashMap(crate::hir::HashMapBuiltin::Insert),
+                    "hashmap_try_insert" => {
+                        return Callee::HashMap(crate::hir::HashMapBuiltin::TryInsert)
+                    }
                     "hashmap_get" => return Callee::HashMap(crate::hir::HashMapBuiltin::Get),
                     "hashmap_contains" => {
                         return Callee::HashMap(crate::hir::HashMapBuiltin::Contains)

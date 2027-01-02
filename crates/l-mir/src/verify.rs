@@ -1160,6 +1160,9 @@ fn cs_transfer_impl(
                         Rvalue::HashMapInsert { .. } => {
                             msgs.push("`hashmap_insert` 可能分配".to_string());
                         }
+                        Rvalue::HashMapTryInsert { .. } => {
+                            msgs.push("`hashmap_try_insert` 可能分配".to_string());
+                        }
                         // GL-11c R38：容量预分配/预留与 keys/values 快照都可能 malloc；CS 内禁止。
                         Rvalue::HashMapWithCapacity { .. } => {
                             msgs.push("`hashmap_with_capacity` 可能分配".to_string());
@@ -2270,6 +2273,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         | Rvalue::HashMapWithCapacity { ty, .. }
         | Rvalue::HashMapTryWithCapacity { ty, .. } => Some(*ty),
         Rvalue::HashMapInsert { ret, .. }
+        | Rvalue::HashMapTryInsert { ret, .. }
         | Rvalue::HashMapGet { ret, .. }
         | Rvalue::HashMapContains { ret, .. }
         | Rvalue::HashMapRemove { ret, .. }
@@ -2737,6 +2741,13 @@ fn collect_used_locals(rv: &Rvalue, out: &mut Vec<l_hir::LocalId>) {
             collect_operand(key, out);
             collect_operand(value, out);
         }
+        Rvalue::HashMapTryInsert {
+            map, key, value, ..
+        } => {
+            out.push(map.local);
+            collect_operand(key, out);
+            collect_operand(value, out);
+        }
         Rvalue::HashMapGet { map, key, .. }
         | Rvalue::HashMapContains { map, key, .. }
         | Rvalue::HashMapRemove { map, key, .. } => {
@@ -2971,6 +2982,7 @@ fn alloc_usage(mir: &Mir, types: &TypeTable) -> Vec<bool> {
                         Rvalue::VecTryWithCapacity { .. } => uses[i] = true,
                         // GL-11c R36：`hashmap_insert` 可能增长（malloc）→ 视为分配。
                         Rvalue::HashMapInsert { .. } => uses[i] = true,
+                        Rvalue::HashMapTryInsert { .. } => uses[i] = true,
                         // GL-11c R38：预分配/预留/keys/values 快照可能 malloc → 视为分配。
                         Rvalue::HashMapWithCapacity { .. }
                         | Rvalue::HashMapTryWithCapacity { .. }

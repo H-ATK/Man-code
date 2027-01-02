@@ -689,6 +689,9 @@ pub enum HashMapBuiltin {
     New,
     /// `hashmap_insert(m, key, value)`（覆盖已有键；可能分配/增长；`m` 须 `let mut`）
     Insert,
+    /// 2027-01-02 GL-11c/GL-08：`hashmap_try_insert(m, key, value) -> bool`——可失败插入；
+    /// 过大/分配失败返回 false 且表不变（不 panic）；成功插入/覆盖返回 true。
+    TryInsert,
     /// `hashmap_get(m, key) -> i64`（缺键 panic；`m` 只读）
     Get,
     /// `hashmap_contains(m, key) -> bool`（`m` 只读）

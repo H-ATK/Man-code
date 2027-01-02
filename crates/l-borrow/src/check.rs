@@ -10738,6 +10738,20 @@ fn check_reads_in_rvalue(
             }
             return out;
         }
+        Rvalue::HashMapTryInsert {
+            map, key, value, ..
+        } => {
+            if let Some(d) = check_write_place(f, map, facts, state, types) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, key, facts, state) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, value, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
         Rvalue::HashMapRemove { map, key, .. } => {
             if let Some(d) = check_write_place(f, map, facts, state, types) {
                 out.push(d);
@@ -11398,6 +11412,10 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
             out.push(key);
             out.push(value);
         }
+        Rvalue::HashMapTryInsert { key, value, .. } => {
+            out.push(key);
+            out.push(value);
+        }
         Rvalue::HashMapGet { key, .. }
         | Rvalue::HashMapContains { key, .. }
         | Rvalue::HashMapRemove { key, .. } => out.push(key),
@@ -11829,6 +11847,10 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         }
         Rvalue::HashMapTryReserve { additional, .. } => collect_operand_refs(additional, out, f),
         Rvalue::HashMapInsert { key, value, .. } => {
+            collect_operand_refs(key, out, f);
+            collect_operand_refs(value, out, f);
+        }
+        Rvalue::HashMapTryInsert { key, value, .. } => {
             collect_operand_refs(key, out, f);
             collect_operand_refs(value, out, f);
         }

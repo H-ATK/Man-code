@@ -9660,6 +9660,12 @@ impl<'a> FnBuilder<'a> {
                             value: lowered.get(2)?.clone(),
                             ret: ty,
                         }),
+                        l_hir::HashMapBuiltin::TryInsert => Some(Rvalue::HashMapTryInsert {
+                            map: self.lower_place(&args[0])?,
+                            key: lowered.get(1)?.clone(),
+                            value: lowered.get(2)?.clone(),
+                            ret: ty,
+                        }),
                         l_hir::HashMapBuiltin::Get => Some(Rvalue::HashMapGet {
                             map: self.lower_place(&args[0])?,
                             key: lowered.get(1)?.clone(),
