@@ -138,10 +138,21 @@ const fn loop_continue() usize {{
     let mut i: usize = 0usize
     while i < 3usize {{
         i = i + 1usize
-        let _x = match i {{
+        let x = match i {{
             1usize => {{ continue }}
             _ => {{ return i }}
         }}
+        let _ = x
+    }}
+    return 0usize
+}}
+const fn if_diverge() usize {{
+    let mut i: usize = 0usize
+    while i < 2usize {{
+        i = i + 1usize
+        if i == 1usize {{ continue }} else {{ break }}
+        let y = i
+        let _ = y
     }}
     return 0usize
 }}
@@ -154,6 +165,7 @@ const F: usize = on_return(Option::None)
 const G: usize = inside_if(Option::Some(5usize))
 const H: usize = inside_if(Option::Some(2usize))
 const I: usize = loop_continue()
+const J: usize = if_diverge()
 fn main() i64 {{
     if A != 9usize {{ return 1i64 }}
     if B != 0usize {{ return 2i64 }}
@@ -164,6 +176,7 @@ fn main() i64 {{
     if G != 5usize {{ return 7i64 }}
     if H != 0usize {{ return 8i64 }}
     if I != 2usize {{ return 9i64 }}
+    if J != 0usize {{ return 10i64 }}
     return 0i64
 }}
 "

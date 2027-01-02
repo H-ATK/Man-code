@@ -4221,6 +4221,9 @@ struct FnBuilder<'a> {
 
     blocks: Vec<BlockDraft>,
     current: Option<usize>,
+    /// 2027-01-02 GL-11a：`current` 是“无前驱的 join”（全分支发散）→ 后续语句不可达；
+    /// 保留 join 做既有作用域清理，但后续语句不得再创建局部/发射 StorageLive。
+    current_dead: bool,
 
     /// (continue 目标, break 目标, 进入循环体前的 scope 栈深度)
     loops: Vec<(BlockId, BlockId, usize)>,
@@ -4858,6 +4861,7 @@ impl<'a> FnBuilder<'a> {
             params: Vec::new(),
             blocks: Vec::new(),
             current: None,
+            current_dead: false,
             loops: Vec::new(),
             scopes: Vec::new(),
             borrow_persistent,
@@ -4937,6 +4941,7 @@ impl<'a> FnBuilder<'a> {
 
     fn switch_to(&mut self, block: BlockId) {
         self.current = Some(block.0 as usize);
+        self.current_dead = false;
     }
 
     /// 把某个局部标记为活跃（同时发 `StorageLive`）。
@@ -7362,6 +7367,7 @@ impl<'a> FnBuilder<'a> {
             }
         }
         self.current = None;
+        self.current_dead = false;
     }
 
     /// 第 297 轮（294 设计门 A2，用户/Lead 批准）：`assert_eq`/`assert_ne` 的标量元素数组/切片/`Vec`
@@ -7775,6 +7781,12 @@ impl<'a> FnBuilder<'a> {
     }
 
     fn lower_stmt(&mut self, stmt: &HirStmt) {
+        // 2027-01-02 GL-11a：当前路径已发散（return/break/continue/全分支发散 match/if）→
+        // 后续语句不可达，不再创建局部/发射 StorageLive（否则其唯一 StorageLive 在不可达块，
+        // DCE 删除后作用域末 StorageDead 仍落在可达退出路径 → E-MIR-DEAD-NOT-LIVE）。
+        if self.current.is_none() || self.current_dead {
+            return;
+        }
         // 语句级源码位置：让 `emit` 出来的每条 MIR 语句都带上这一条的行号。
         // HIR 语句没有自己的 span（v1 的 HIR 不存它），所以从语句内部取最贴近的
         // 一个表达式位置；控制流语句取条件位置。
@@ -7869,13 +7881,13 @@ impl<'a> FnBuilder<'a> {
                     }
                 }
                 // B2-R9：已初始化 owned 根若字段被条件消费 → 初值存好后装字段级标志（初值 true；在根之后分配；释放延后）。
-                if init.is_some() {
+                if init.is_some() && !self.current_dead {
                     if let Some(paths) = self.field_flag_candidates.get(&local.0).cloned() {
                         self.install_field_flags(id.0 as usize, name, &paths, true);
                     }
                 }
                 // B2-R16..R21：已初始化 owned 根含动态下标使用 → 按形状装叶子 `<fflag>`（初值 true；并入 field_flag_roots）。
-                if init.is_some() {
+                if init.is_some() && !self.current_dead {
                     if let Some(shapes) = self.dynamic_elem_candidates.get(&local.0).cloned() {
                         self.install_dynamic_shapes(id.0 as usize, name, local_ty, &shapes);
                     }
@@ -8403,6 +8415,10 @@ impl<'a> FnBuilder<'a> {
         self.leaf_may = merged_leaf;
         self.branch_bases.pop();
         self.switch_to(join);
+        // 2027-01-02 GL-11a：两分支都 return/break/continue → join 无前驱，后续语句不可达。
+        if falling.is_empty() {
+            self.current_dead = true;
+        }
     }
 
     /// 值被丢弃的位置（语句、块尾）：`asm!` 必须按**语句**降级。
@@ -13470,6 +13486,7 @@ impl<'a> FnBuilder<'a> {
 
         // 每个分支体
         let mut wildcard_used = false;
+        let mut any_falls = false;
         for (i, arm) in arms.iter().enumerate() {
             self.switch_to(arm_blocks[i]);
             // GL-04f：分支体可能是 Block（`if let` 去糖），其中可含 `return`/`break`。与 `lower_if`
@@ -13607,6 +13624,7 @@ impl<'a> FnBuilder<'a> {
             self.end_scope(arm_mark.unwrap());
             if self.current.is_some() {
                 self.terminate(Terminator::Goto { target: join });
+                any_falls = true;
             }
             self.branch_bases.pop();
         }
@@ -13618,6 +13636,9 @@ impl<'a> FnBuilder<'a> {
         }
 
         self.switch_to(join);
+        if !any_falls {
+            self.current_dead = true;
+        }
         let _ = span;
         Some(Rvalue::Use(Place::local(result_local)))
     }
@@ -13748,6 +13769,7 @@ impl<'a> FnBuilder<'a> {
         }
 
         let mut wildcard_used = false;
+        let mut any_falls = false;
         for (i, arm) in arms.iter().enumerate() {
             self.switch_to(arm_blocks[i]);
             // GL-04f：同上——分支体可为 Block（`if let` 去糖），含 `return` 时按分支恢复 live。
@@ -13776,6 +13798,7 @@ impl<'a> FnBuilder<'a> {
             self.end_scope(arm_mark);
             if self.current.is_some() {
                 self.terminate(Terminator::Goto { target: join });
+                any_falls = true;
             }
             self.branch_bases.pop();
         }
@@ -13785,7 +13808,13 @@ impl<'a> FnBuilder<'a> {
             self.terminate(Terminator::Unreachable);
         }
 
+        // 所有分支都发散（return/break/continue）→ join 无前驱，当前路径也不可达；
+        // 仍切到 join 保留既有作用域清理形状，但标 current_dead 让后续语句不再创建局部
+        // （否则其 StorageLive 只在不可达块，被 DCE 删除后仍会在可达退出路径 StorageDead）。
         self.switch_to(join);
+        if !any_falls {
+            self.current_dead = true;
+        }
         let _ = span;
         Some(Rvalue::Use(Place::local(result_local)))
     }
