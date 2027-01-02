@@ -1357,6 +1357,7 @@ fn run_main() -> ExitCode {
 use std::fs::File
 trait Write {
     fn write(&mut self, data: &[u8]) Result<usize, Error>
+    fn write_all(&mut self, data: &[u8]) Result<(), Error>
     fn flush(&mut self) Result<(), Error>
 }
 impl Write for File {
@@ -1366,6 +1367,9 @@ impl Write for File {
             Result::Ok(n) => { return Result::Ok(n as usize) }
             Result::Err(e) => { return Result::Err(e) }
         }
+    }
+    fn write_all(&mut self, data: &[u8]) Result<(), Error> {
+        return std::io::write_all_result(self, data)
     }
     fn flush(&mut self) Result<(), Error> {
         return std::fs::flush_file_result(self)
@@ -1381,6 +1385,16 @@ impl Write for Vec<u8> {
             i = i + 1usize
         }
         return Result::Ok(data.len)
+    }
+    fn write_all(&mut self, data: &[u8]) Result<(), Error> {
+        let mut i: usize = 0usize
+        while i < data.len {
+            if !vec_try_push(self, data[i]) {
+                return Result::Err(std::io::error_from_code(12i64))
+            }
+            i = i + 1usize
+        }
+        return std::io::ok_result()
     }
     fn flush(&mut self) Result<(), Error> {
         return std::io::ok_result()
@@ -1407,6 +1421,13 @@ impl Write for String {
             Option::None => { return Result::Err(std::io::error_from_code(22i64)) }
         }
     }
+    fn write_all(&mut self, data: &[u8]) Result<(), Error> {
+        let r = self.write(data)
+        match r {
+            Result::Ok(_n) => { return std::io::ok_result() }
+            Result::Err(e) => { return Result::Err(e) }
+        }
+    }
     fn flush(&mut self) Result<(), Error> {
         return std::io::ok_result()
     }
@@ -1418,6 +1439,9 @@ impl Write for i64 {
             Result::Ok(n) => { return Result::Ok(n as usize) }
             Result::Err(e) => { return Result::Err(e) }
         }
+    }
+    fn write_all(&mut self, data: &[u8]) Result<(), Error> {
+        return std::io::write_all_result(*self, data)
     }
     fn flush(&mut self) Result<(), Error> {
         return std::fs::flush_file_result(*self)

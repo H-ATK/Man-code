@@ -4891,3 +4891,72 @@ fn main() i64 {{
     assert!(out.contains("wr-out"), "stdout 应含 wr-out：{out}");
     assert!(err.contains("wr-err"), "stderr 应含 wr-err：{err}");
 }
+
+/// 2027-01-02 GL-11c R12：`Write::write_all`——四个内置实现均提供完整写入；
+/// 泛型 `W: Write` 对 Vec<u8>、String 与 File 调用，非法 UTF-8 返回 Err 且原串不变。
+#[test]
+fn host_std_io_write_trait_write_all() {
+    let home = prepare("home_io_write_all");
+    let dir = prepare("io_write_all");
+    let path = dir.join("all.txt");
+    let man_path = path.display().to_string().replace('\\', "/");
+    let src = format!(
+        r#"{HDR}use std::io::Write
+use std::io::Error
+use std::fs::File
+fn write_all_generic<W: Write>(w: &mut W, data: &[u8]) Result<(), Error> {{
+    return w.write_all(data)
+}}
+fn main() i64 {{
+    let d: [u8; 5] = [104u8, 101u8, 108u8, 108u8, 111u8]
+    let mut v: Vec<u8> = vec_new()
+    let rv = write_all_generic(&mut v, &d)
+    match rv {{
+        Result::Ok(_x) => {{}}
+        Result::Err(_e) => {{ return 1i64 }}
+    }}
+    if vec_len(v) != 5usize {{ return 2i64 }}
+    if v[0] != 104u8 {{ return 3i64 }}
+    if v[4] != 111u8 {{ return 4i64 }}
+    let mut s: String = String::from("")
+    let rs = write_all_generic(&mut s, &d)
+    match rs {{
+        Result::Ok(_x) => {{}}
+        Result::Err(_e) => {{ return 5i64 }}
+    }}
+    if !string_eq_str(s, "hello") {{ return 6i64 }}
+    let bad: [u8; 2] = [255u8, 0u8]
+    let rb = write_all_generic(&mut s, &bad)
+    match rb {{
+        Result::Ok(_x) => {{ return 7i64 }}
+        Result::Err(_e) => {{}}
+    }}
+    if !string_eq_str(s, "hello") {{ return 8i64 }}
+    let c = std::fs::create("{man_path}")
+    let mut f: File = match c {{
+        Option::Some(x) => x,
+        Option::None => {{ return 9i64 }}
+    }}
+    let rf = write_all_generic(&mut f, &d)
+    match rf {{
+        Result::Ok(_x) => {{}}
+        Result::Err(_e) => {{ return 10i64 }}
+    }}
+    if !std::fs::close_file(&mut f) {{ return 11i64 }}
+    let r = std::fs::read_to_string("{man_path}")
+    match r {{
+        Option::Some(t) => {{
+            if !string_eq_str(t, "hello") {{ return 12i64 }}
+        }}
+        Option::None => {{ return 13i64 }}
+    }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "Write write_all 程序应 exit 0：{out}{err}");
+}
