@@ -7426,6 +7426,25 @@ impl Resolver<'_> {
                 if path.len() == 2 && path[0] == "String" && path[1] == "try_with_capacity" {
                     return Callee::String(crate::hir::StringBuiltin::TryWithCapacity);
                 }
+                // 2027-01-02 GL-11c/GL-08：`Vec` / `HashMap` 构造器路径别名。
+                if path.len() == 2 && path[0] == "Vec" && path[1] == "new" {
+                    return Callee::Vec(crate::hir::VecBuiltin::New);
+                }
+                if path.len() == 2 && path[0] == "Vec" && path[1] == "with_capacity" {
+                    return Callee::Vec(crate::hir::VecBuiltin::WithCapacity);
+                }
+                if path.len() == 2 && path[0] == "Vec" && path[1] == "try_with_capacity" {
+                    return Callee::Vec(crate::hir::VecBuiltin::TryWithCapacity);
+                }
+                if path.len() == 2 && path[0] == "HashMap" && path[1] == "new" {
+                    return Callee::HashMap(crate::hir::HashMapBuiltin::New);
+                }
+                if path.len() == 2 && path[0] == "HashMap" && path[1] == "with_capacity" {
+                    return Callee::HashMap(crate::hir::HashMapBuiltin::WithCapacity);
+                }
+                if path.len() == 2 && path[0] == "HashMap" && path[1] == "try_with_capacity" {
+                    return Callee::HashMap(crate::hir::HashMapBuiltin::TryWithCapacity);
+                }
                 // D65 S5：`结构体::关联函数(...)` 先认成 AssocName（checker 查 assoc_fns 表）。
                 // 枚举类型仍按变体构造解析（`Shape::Circle(3)`）。
                 if path.len() == 2 {
