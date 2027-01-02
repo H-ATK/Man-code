@@ -1175,6 +1175,39 @@ const fn ask(x: usize) usize {
     assert_eq(inc(&mut a, 2usize), 3usize)
     return a
 }
+const fn setg<const K: usize>(p: &mut usize) {
+    *p += K
+}
+const fn incg<const K: usize>(p: &mut usize) usize {
+    *p += K
+    return *p
+}
+const fn useg(x: usize) usize {
+    let mut a = x
+    let r = incg::<2usize>(&mut a)
+    return r + a
+}
+const fn useg2(x: usize) usize {
+    let mut a = x
+    setg::<3usize>(&mut a)
+    return a
+}
+const fn useg3(x: usize) usize {
+    let mut a = x
+    return incg::<2usize>(&mut a) + a
+}
+const fn useg4(x: usize) usize {
+    let mut a = x
+    if incg::<2usize>(&mut a) == 3usize {
+        return 1usize
+    }
+    return 0usize
+}
+const fn useg5(x: usize) usize {
+    let mut a = x
+    let r = incg::<2usize>(&mut a)
+    return r
+}
 fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
 fn main() i64 {
     if buf::<use_stmt(1usize)>([0u8; 9]) != 9i64 { return 1i64 }
@@ -1193,6 +1226,11 @@ fn main() i64 {
     if buf::<wh(1usize)>([0u8; 4]) != 4i64 { return 14i64 }
     if buf::<asg(1usize)>([0u8; 10]) != 10i64 { return 15i64 }
     if buf::<ask(1usize)>([0u8; 3]) != 3i64 { return 16i64 }
+    if buf::<useg(1usize)>([0u8; 6]) != 6i64 { return 17i64 }
+    if buf::<useg2(1usize)>([0u8; 4]) != 4i64 { return 18i64 }
+    if buf::<useg3(1usize)>([0u8; 6]) != 6i64 { return 19i64 }
+    if buf::<useg4(1usize)>([0u8; 1]) != 1i64 { return 20i64 }
+    if buf::<useg5(1usize)>([0u8; 3]) != 3i64 { return 21i64 }
     return 0i64
 }
 "#;

@@ -4170,15 +4170,6 @@ impl<'a> Mono<'a> {
         let Expr::Call { callee, args, span } = call else {
             return Ok(None);
         };
-        let Expr::Path(fname, _) = callee.as_ref() else {
-            return Ok(None);
-        };
-        let Some(f) = self.const_fns.get(fname).copied() else {
-            return Ok(None);
-        };
-        if args.len() != f.params.len() {
-            return Ok(None);
-        }
         // 引用实参（`&mut place`/`&place` 或调用方引用局部）→ 调用方地方表达式。
         let mut arg_places: Vec<Option<Expr>> = Vec::with_capacity(args.len());
         for a in args {
@@ -4200,6 +4191,51 @@ impl<'a> Mono<'a> {
         if arg_places.iter().all(|p| p.is_none()) {
             return Ok(None);
         }
+        // 解析被调 const fn：普通路径（已单态化的 const fn）或 turbofish（仅 const 泛型参数，
+        // 不涉及类型参数实例化/布局替换；带类型参数的泛型 const fn 仍走既有路径）。
+        let (fname, f, binds) = match callee.as_ref() {
+            Expr::Path(name, _) => {
+                let Some(f) = self.const_fns.get(name).copied() else {
+                    return Ok(None);
+                };
+                (name.clone(), f, Vec::new())
+            }
+            Expr::GenericPath {
+                name,
+                type_args,
+                rest,
+                span: gspan,
+            } if rest.is_empty() => {
+                let Some(tpl) = self.generics.get(name).copied() else {
+                    return Ok(None);
+                };
+                if !tpl.is_const || tpl.receiver.is_some() {
+                    return Ok(None);
+                }
+                if tpl.type_params.iter().any(|p| !p.is_const) {
+                    return Ok(None);
+                }
+                let binds = self.bind_const_fn_generic_args(
+                    name,
+                    tpl,
+                    type_args,
+                    bound,
+                    depth.saturating_add(1),
+                    *gspan,
+                )?;
+                (name.clone(), tpl, binds)
+            }
+            _ => return Ok(None),
+        };
+        if args.len() != f.params.len() {
+            return Ok(None);
+        }
+        // 泛型 const 实参绑定并入 bound，供函数体求值与返回表达式使用。
+        let mut local_bound = bound.clone();
+        for (n, v) in &binds {
+            local_bound.insert(n.clone(), *v);
+        }
+        let bound = &local_bound;
         // 非引用实参按调用方当前值代入（在参数声明前，避免参数名遮蔽影响后续实参）。
         let mut arg_values: Vec<Expr> = Vec::with_capacity(args.len());
         for a in args {
@@ -4249,7 +4285,7 @@ impl<'a> Mono<'a> {
                 env.declare(p.name.clone(), arg_values[i].clone());
             }
         }
-        let flow = self.aggregate_block(fname, &f.body, env, bound, depth, fuel);
+        let flow = self.aggregate_block(&fname, &f.body, env, bound, depth, fuel);
         // 函数体结束后先取临时局部的最新值（返回值表达式在 Return 处已代入，不再含临时名）。
         let mut ref_updated: Vec<Expr> = Vec::with_capacity(ref_fresh.len());
         for fresh in &ref_fresh {
