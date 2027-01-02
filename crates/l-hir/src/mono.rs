@@ -1394,14 +1394,25 @@ impl<'a> Mono<'a> {
         }
         match stmt {
             Stmt::Let {
-                pat: Pat::Ident { name, .. },
+                pat,
                 ty,
                 init: Some(init),
                 ..
             } => {
-                let h = ty.as_ref().and_then(const_float_decl_bits);
-                let v = self.eval_const_expr_hint(init, &env.values, depth + 1, h)?;
-                env.declare(name.clone(), v);
+                match pat {
+                    Pat::Ident { name, .. } => {
+                        let h = ty.as_ref().and_then(const_float_decl_bits);
+                        let v = self.eval_const_expr_hint(init, &env.values, depth + 1, h)?;
+                        env.declare(name.clone(), v);
+                    }
+                    _ => {
+                        // 2027-01-02 GL-11a：标量符号求值的元组/结构体 let 解构（元素须为标量常量）。
+                        let init_e = subst_const_expr(init, &env.values);
+                        let init_e =
+                            self.expand_const_aggregate_init(init_e, &env.values)?;
+                        self.const_bind_pat(pat, init_e, env, depth)?;
+                    }
+                }
                 Ok(ConstFnFlow::Normal)
             }
             Stmt::Return {
@@ -1657,6 +1668,100 @@ impl<'a> Mono<'a> {
         Err(format!(
             "编译期断言失败：`assert(条件)` 的条件求值为 false{detail}"
         ))
+    }
+
+    /// 2027-01-02 GL-11a：标量 const fn 符号求值的解构绑定（元组/结构体；元素求值为标量常量）。
+    fn const_bind_pat(
+        &self,
+        pat: &Pat,
+        value: Expr,
+        env: &mut ConstFnEnv,
+        depth: u8,
+    ) -> Result<(), String> {
+        match pat {
+            Pat::Ident { name, .. } => {
+                let v = self.eval_const_expr_hint(&value, &env.values, depth + 1, None)?;
+                env.declare(name.clone(), v);
+                Ok(())
+            }
+            Pat::Wild => Ok(()),
+            Pat::Tuple { elems, .. } => {
+                let Expr::Tuple { elems: vals, .. } = value else {
+                    return Err(
+                        "const fn 里元组解构的初值不是元组（暂只支持元组字面量/返回元组的 const fn）"
+                            .to_string(),
+                    );
+                };
+                if elems.len() != vals.len() {
+                    return Err(format!(
+                        "元组模式有 {} 项，却匹配 {} 项",
+                        elems.len(),
+                        vals.len()
+                    ));
+                }
+                for (p, v) in elems.iter().zip(vals.into_iter()) {
+                    self.const_bind_pat(p, v, env, depth)?;
+                }
+                Ok(())
+            }
+            Pat::Struct {
+                name, tuple, elems, ..
+            } => {
+                let Expr::Call { callee, args, .. } = &value else {
+                    return Err(format!(
+                        "const fn 里结构体解构的初值不是 `{name}(...)` 构造（暂只支持结构体构造/返回结构体的 const fn）"
+                    ));
+                };
+                let Expr::Path(sname, _) = callee.as_ref() else {
+                    return Err(format!(
+                        "const fn 里结构体解构的初值不是 `{name}(...)` 构造（暂只支持结构体构造/返回结构体的 const fn）"
+                    ));
+                };
+                if sname != name {
+                    return Err(format!(
+                        "结构体解构模式 `{name}` 与初值构造 `{sname}` 不一致"
+                    ));
+                }
+                if *tuple {
+                    if elems.len() != args.len() {
+                        return Err(format!(
+                            "元组结构体模式有 {} 项，却匹配 {} 项",
+                            elems.len(),
+                            args.len()
+                        ));
+                    }
+                    for (p, v) in elems.iter().zip(args.clone().into_iter()) {
+                        self.const_bind_pat(p, v, env, depth)?;
+                    }
+                } else {
+                    let Some(decl) = self.all_structs.get(name) else {
+                        return Err(format!("`{name}` 不是结构体，不能解构"));
+                    };
+                    let fields: Vec<String> = decl.fields.iter().map(|f| f.name.clone()).collect();
+                    for elem in elems {
+                        match elem {
+                            Pat::Ident { .. } | Pat::Field { .. } | Pat::Wild => {}
+                            _ => return Err(
+                                "const fn 里具名结构体解构的元素暂只支持字段名/`字段: 模式`/`_`"
+                                    .to_string(),
+                            ),
+                        }
+                        let (field, p) = match elem {
+                            Pat::Ident { name, .. } => (name.as_str(), elem),
+                            Pat::Field { name, pat, .. } => (name.as_str(), pat.as_ref()),
+                            Pat::Wild => continue,
+                            _ => unreachable!(),
+                        };
+                        let Some(idx) = fields.iter().position(|f| f == field) else {
+                            return Err(format!("结构体 `{name}` 没有字段 `{field}`"));
+                        };
+                        self.const_bind_pat(p, args[idx].clone(), env, depth)?;
+                    }
+                }
+                Ok(())
+            }
+            _ => Err("const fn 里 let 解构暂只支持标识符/`_`/嵌套元组/结构体".to_string()),
+        }
     }
 
     fn const_arg_layout(

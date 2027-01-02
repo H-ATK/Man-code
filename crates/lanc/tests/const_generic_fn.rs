@@ -3,6 +3,7 @@
 //! 支持本文件非泛型 const fn：参数绑定、简单 `let x = ...`、简单 `if`/`else`、`while`/`loop`/
 //! `for 整数范围`、`for` 数组遍历（数组字面量/重复/顶层 const 数组/const fn 返回数组/`&`·`&mut` 引用）、
 //! 局部赋值/复合赋值、`break`/`continue`、标量 `match`（字面量/`_` + 守卫）、
+//! `let` 元组/结构体解构（元素为标量常量；初值为元组/结构体字面量或返回它们的 const fn）、
 //! `return ...`/尾表达式；函数作用域隔离且分支局部不外泄；递归有界、循环迭代预算 4096；
 //! 实参/默认值/布局数组长度内均可用。聚合返回 const fn 另支持元组/结构体解构（元组：标识符/`_`/嵌套；
 //! 结构体：`Pair { a, b }`/`字段: 模式`/嵌套结构体）与
@@ -451,6 +452,22 @@ const fn mkdestr_nested(x: usize) Pair {
     return Pair(a + b, n)
 }
 const PDN: Pair = mkdestr_nested(2usize)
+const fn sum_destr_tuple(x: usize) usize {
+    let (a, b) = (x, x + 2usize)
+    return a + b
+}
+const fn sum_destr_fn(x: usize) usize {
+    let (a, b) = mktup(x)
+    return a + b
+}
+const fn sum_destr_struct(x: usize) usize {
+    let Pair { a, b } = mkpair(x)
+    return a + b
+}
+const fn sum_destr_nested(x: usize) usize {
+    let Nested { p: Pair { a, b }, n } = Nested(Pair(x, x + 1usize), x + 2usize)
+    return a + b + n
+}
 fn f<const N: usize = twice(3usize)>(x: [u8; N]) i64 {
     return N as i64
 }
@@ -560,6 +577,10 @@ fn main() i64 {
     if f::<PDR.b>([0u8; 4]) != 4i64 { return 99i64 }
     if f::<PDN.a>([0u8; 5]) != 5i64 { return 100i64 }
     if f::<PDN.b>([0u8; 4]) != 4i64 { return 101i64 }
+    if f::<sum_destr_tuple(3usize)>([0u8; 8]) != 8i64 { return 102i64 }
+    if f::<sum_destr_fn(3usize)>([0u8; 8]) != 8i64 { return 103i64 }
+    if f::<sum_destr_struct(3usize)>([0u8; 7]) != 7i64 { return 104i64 }
+    if f::<sum_destr_nested(2usize)>([0u8; 9]) != 9i64 { return 105i64 }
     return 0i64
 }
 "#;
@@ -581,8 +602,8 @@ fn const_generic_fn_boundaries_are_diagnosed() {
             "不是本文件可调用的非泛型 const fn",
         ),
         (
-            "tuple_let",
-            "const fn tuple_let(x: usize) usize { let (a, b) = (1usize, 2usize)\n return x }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<tuple_let(2usize)>() }\n",
+            "iflet_unsupported",
+            "enum K { A, B }\nconst fn iflet_neg() usize { if let K::A = K::A { return 1usize }\n return 2usize }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<iflet_neg()>() }\n",
             "E-TYPE-MISMATCH",
             "暂只支持",
         ),
