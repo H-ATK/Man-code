@@ -15,7 +15,7 @@
 param(
     [string]$Root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path,
     [string]$Doc = "",
-    [string]$TutorialJson = "docs\l9.5\gl-05-tutorial-blocks-2026-12-22.json",
+    [string]$TutorialJson = "docs\l9.5\gl-05-tutorial-blocks-2027-01-01-v036.json",
     [string]$JsonOut = "docs\l9.5\gl-05-fragments-2026-12-22.json"
 )
 
