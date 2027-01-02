@@ -1250,6 +1250,8 @@ struct Mono<'a> {
     current_self_ty: Option<Type>,
     /// 当前表达式位置的期望类型（仅带类型注解的 `let` 初始化顶层消费一次）。
     expected_ty: Option<Type>,
+    /// 当前正在重写的函数/方法声明的返回类型（`return` 的期望类型；`!` 不参与）。
+    current_ret_ty: Option<Type>,
     max_bytes: usize,
     total_bytes: usize,
     /// 当前实例化上下文的 const 参数值（`N` → 4、`B` → true；2027-01-01 起含 bool）。
@@ -1469,6 +1471,7 @@ impl<'a> Mono<'a> {
             infer_locals: HashMap::new(),
             current_self_ty: None,
             expected_ty: None,
+            current_ret_ty: None,
             max_bytes,
             total_bytes: 0,
             cur_consts: HashMap::new(),
@@ -8106,7 +8109,13 @@ impl<'a> Mono<'a> {
                 self.infer_locals.insert("self".to_string(), st.clone());
             }
         }
+        let saved_ret = self.current_ret_ty.take();
+        self.current_ret_ty = ret
+            .as_ref()
+            .filter(|t| !matches!(t, ast::Type::Never))
+            .cloned();
         let body = self.rewrite_block(&f.body, map);
+        self.current_ret_ty = saved_ret;
         self.infer_locals = saved_locals;
         FnDecl {
             attrs: f.attrs.clone(),
@@ -8189,22 +8198,32 @@ impl<'a> Mono<'a> {
             }
             Stmt::Expr(e) => Stmt::Expr(self.rewrite_expr(e, map)),
             Stmt::Semi(e) => Stmt::Semi(self.rewrite_expr(e, map)),
-            Stmt::Assign { place, value, span } => Stmt::Assign {
-                place: self.rewrite_expr(place, map),
-                value: self.rewrite_expr(value, map),
-                span: *span,
-            },
+            Stmt::Assign { place, value, span } => {
+                let place_ty = self.infer_expr_type(place, map);
+                let rplace = self.rewrite_expr(place, map);
+                let rvalue = self.rewrite_expr_expected(value, map, place_ty);
+                Stmt::Assign {
+                    place: rplace,
+                    value: rvalue,
+                    span: *span,
+                }
+            }
             Stmt::AssignOp {
                 place,
                 op,
                 value,
                 span,
-            } => Stmt::AssignOp {
-                place: self.rewrite_expr(place, map),
-                op: *op,
-                value: self.rewrite_expr(value, map),
-                span: *span,
-            },
+            } => {
+                let place_ty = self.infer_expr_type(place, map);
+                let rplace = self.rewrite_expr(place, map);
+                let rvalue = self.rewrite_expr_expected(value, map, place_ty);
+                Stmt::AssignOp {
+                    place: rplace,
+                    op: *op,
+                    value: rvalue,
+                    span: *span,
+                }
+            }
             Stmt::While { cond, body, span } => Stmt::While {
                 cond: self.rewrite_expr(cond, map),
                 body: self.rewrite_block(body, map),
@@ -8291,10 +8310,16 @@ impl<'a> Mono<'a> {
             },
             Stmt::Break(s) => Stmt::Break(*s),
             Stmt::Continue(s) => Stmt::Continue(*s),
-            Stmt::Return { value, span } => Stmt::Return {
-                value: value.as_ref().map(|e| self.rewrite_expr(e, map)),
-                span: *span,
-            },
+            Stmt::Return { value, span } => {
+                let ret = self.current_ret_ty.clone();
+                let rvalue = value
+                    .as_ref()
+                    .map(|e| self.rewrite_expr_expected(e, map, ret));
+                Stmt::Return {
+                    value: rvalue,
+                    span: *span,
+                }
+            }
             Stmt::Error => Stmt::Error,
         }
     }
@@ -9217,6 +9242,50 @@ impl<'a> Mono<'a> {
         }
     }
 
+    /// 在给定期望类型下重写一个表达式（保存/恢复外层期望；只影响该表达式顶层的推断消费）。
+    fn rewrite_expr_expected(
+        &mut self,
+        e: &Expr,
+        map: &HashMap<String, Type>,
+        expected: Option<Type>,
+    ) -> Expr {
+        let saved = self.expected_ty.take();
+        self.expected_ty = expected;
+        let r = self.rewrite_expr(e, map);
+        self.expected_ty = saved;
+        r
+    }
+
+    /// 非泛型被调（顶层函数、非泛型 struct/enum 构造器）的实参期望类型：按参数/字段声明
+    /// 补全实参里的泛型调用（如 `consume(make_vec())`）。泛型被调暂不走此路径。
+    fn call_arg_expected_types(
+        &mut self,
+        callee: &Expr,
+        map: &HashMap<String, Type>,
+    ) -> Option<Vec<Type>> {
+        match callee {
+            Expr::Path(n, _) => {
+                if let Some(f) = self.plain_fns.get(n).copied() {
+                    return Some(f.params.iter().map(|p| self.ty(&p.ty, map)).collect());
+                }
+                let st = self.all_structs.get(n).copied()?;
+                if !st.type_params.is_empty() {
+                    return None;
+                }
+                Some(st.fields.iter().map(|f| self.ty(&f.ty, map)).collect())
+            }
+            Expr::Variant { path, .. } if path.len() == 2 => {
+                let en = self.all_enums.get(&path[0]).copied()?;
+                if !en.type_params.is_empty() {
+                    return None;
+                }
+                let v = en.variants.iter().find(|v| v.name == path[1])?;
+                Some(v.fields.iter().map(|t| self.ty(t, map)).collect())
+            }
+            _ => None,
+        }
+    }
+
     fn rewrite_expr(&mut self, e: &Expr, map: &HashMap<String, Type>) -> Expr {
         let expected = self.expected_ty.take();
         match e {
@@ -9288,6 +9357,7 @@ impl<'a> Mono<'a> {
                 span: *span,
             },
             Expr::Call { callee, args, span } => {
+                let arg_expected = self.call_arg_expected_types(callee, map);
                 // GL-04b：裸泛型 struct 构造器先从字段值轻量推断类型实参，再套用尾部默认值。
                 let callee = if let Expr::Path(n, sp) = callee.as_ref() {
                     if self.generics.contains_key(n) {
@@ -9360,7 +9430,14 @@ impl<'a> Mono<'a> {
                 };
                 Expr::Call {
                     callee: Box::new(callee),
-                    args: args.iter().map(|a| self.rewrite_expr(a, map)).collect(),
+                    args: args
+                        .iter()
+                        .enumerate()
+                        .map(|(i, a)| {
+                            let exp = arg_expected.as_ref().and_then(|v| v.get(i).cloned());
+                            self.rewrite_expr_expected(a, map, exp)
+                        })
+                        .collect(),
                     span: *span,
                 }
             }

@@ -2129,3 +2129,119 @@ fn typed_let_expected_type_mismatch_negative() {
         );
     }
 }
+
+/// GL-04b：期望类型传播扩展——`return`、赋值/复合赋值右侧、非泛型函数/非泛型 struct 构造器/
+/// 非泛型 enum 变体构造器的实参都以被调声明的类型作为实参的期望类型，使实参里的泛型调用
+/// （`consume_vec(make_vec())`）与无后缀字面量构造（`Boxed(5)`）可实例化。
+#[test]
+fn expected_type_propagation_return_assign_and_args_run() {
+    prepare("expected_prop");
+    let home = target_home("expected_prop");
+    let text = prog(
+        &[r#"struct Boxed<T> {
+    value: T,
+}
+enum Maybe<T> {
+    Some(T),
+    None,
+}
+fn make_vec<T>() Vec<T> {
+    let v: Vec<T> = vec_new()
+    return v
+}
+fn consume_vec(v: Vec<i64>) usize {
+    return vec_len(v)
+}
+fn consume_box(b: Boxed<i64>) i64 {
+    return b.value
+}
+fn consume_maybe(m: Maybe<i64>) i64 {
+    return match m { Maybe::<i64>::Some(x) => x, Maybe::<i64>::None => -1i64 }
+}
+fn ret_vec() Vec<i64> {
+    return make_vec()
+}
+struct Point {
+    v: Vec<i64>,
+}
+fn point_len(p: Point) usize {
+    return vec_len(p.v)
+}
+enum Holder {
+    One(Vec<i64>),
+    Empty,
+}
+fn make_holder(v: Vec<i64>) Holder {
+    return Holder::One(v)
+}
+fn holder_len(h: Holder) usize {
+    return match h { Holder::One(v) => vec_len(v), Holder::Empty => 0usize }
+}"#],
+        r#"    let mut v: Vec<i64> = vec_new()
+    v = make_vec()
+    if vec_len(v) != 0usize { return 1i64 }
+    let mut b: Boxed<i64> = Boxed(0i64)
+    b = Boxed(5)
+    if b.value != 5i64 { return 2i64 }
+    let n: usize = consume_vec(make_vec())
+    if n != 0usize { return 3i64 }
+    let bb: i64 = consume_box(Boxed(7))
+    if bb != 7i64 { return 4i64 }
+    let mm: i64 = consume_maybe(Maybe::None)
+    if mm != -1i64 { return 5i64 }
+    let ms: i64 = consume_maybe(Maybe::Some(9))
+    if ms != 9i64 { return 6i64 }
+    let rv: Vec<i64> = ret_vec()
+    if vec_len(rv) != 0usize { return 7i64 }
+    let pl: usize = point_len(Point(make_vec()))
+    if pl != 0usize { return 8i64 }
+    let h: Holder = make_holder(make_vec())
+    if holder_len(h) != 0usize { return 9i64 }
+    let h2: Holder = Holder::One(make_vec())
+    if holder_len(h2) != 0usize { return 10i64 }
+    return 0i64"#,
+    );
+    let src = source("expected_prop", "expected_propagation.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(
+        c,
+        Some(0),
+        "期望类型传播（return/赋值/实参）正例应 exit 0：{out}{err}"
+    );
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    for inst in ["make_vec$i64", "Boxed$i64", "Maybe$i64"] {
+        assert!(mir.contains(inst), "MIR 应含传播推断实例 {inst}：\n{mir}");
+    }
+}
+
+/// GL-04b：期望类型传播只补充推断，return/赋值/实参与已推断实参冲突时仍报 E-TYPE-MISMATCH。
+#[test]
+fn expected_type_propagation_conflict_negative() {
+    prepare("expected_prop_neg");
+    let home = target_home("expected_prop_neg");
+    let cases: &[(&str, &str)] = &[
+        (
+            "assign_conflict",
+            "struct Boxed<T> { value: T }\nfn main() i64 {\n    let mut b: Boxed<i64> = Boxed(0i64)\n    b = Boxed(5u8)\n    return 0i64\n}\n",
+        ),
+        (
+            "return_conflict",
+            "struct Boxed<T> { value: T }\nfn bad() Boxed<i64> {\n    return Boxed(1u8)\n}\nfn main() i64 { return 0i64 }\n",
+        ),
+        (
+            "arg_conflict",
+            "struct Boxed<T> { value: T }\nfn consume_box(b: Boxed<i64>) i64 { return b.value }\nfn main() i64 {\n    let x: i64 = consume_box(Boxed(true))\n    return x\n}\n",
+        ),
+    ];
+    for (name, text) in cases {
+        let src = source("expected_prop_neg", name, text);
+        let (c, out, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应被拒绝：{out}{err}");
+        assert!(
+            err.contains("E-TYPE-MISMATCH"),
+            "[{name}] 应报 E-TYPE-MISMATCH：{err}"
+        );
+    }
+}
