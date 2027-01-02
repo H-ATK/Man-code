@@ -11648,32 +11648,39 @@ impl<'a> FnBuilder<'a> {
                 let mut seq = None;
                 let mut vec_derefs: Vec<TyId> = box_derefs.clone();
                 match self.types.data(idx_base) {
-                    l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
-                        l_types::TyData::Slice(e) => {
-                            seq = Some((*e, 0u64, base_size / 2));
+                    l_types::TyData::Ref { .. } => {
+                        // 统一走引用链：终点 Slice（胖指针，多层引用需先 Deref 到胖指针）、
+                        // Array（逐层 Deref 到数组值）或 Vec（逐层 Deref 到 Vec 结构体）。
+                        let mut t = idx_base;
+                        let mut refs = Vec::new();
+                        while let l_types::TyData::Ref { inner, .. } = self.types.data(t) {
+                            refs.push(*inner);
+                            t = *inner;
                         }
-                        _ => {
-                            let mut t = idx_base;
-                            let mut refs = Vec::new();
-                            while let l_types::TyData::Ref { inner, .. } = self.types.data(t) {
-                                refs.push(*inner);
-                                t = *inner;
+                        match self.types.data(t) {
+                            l_types::TyData::Slice(e) => {
+                                let fat_ty = if refs.len() >= 2 {
+                                    refs[refs.len() - 2]
+                                } else {
+                                    idx_base
+                                };
+                                let len_off = self.types.layout_of(fat_ty).size / 2;
+                                seq = Some((*e, 0u64, len_off));
+                                vec_derefs.extend_from_slice(&refs[..refs.len().saturating_sub(1)]);
                             }
-                            match self.types.data(t) {
-                                l_types::TyData::Vec(e) => {
-                                    seq = Some((*e, 0u64, 8u64));
-                                    vec_derefs.extend(refs);
-                                }
-                                // 2027-01-02 GL-11a：引用链指向固定数组——逐层 Deref 到数组值后
-                                // 走数组下标路径（运行期边界检查同数组）。
-                                l_types::TyData::Array { .. } => {
-                                    idx_base = t;
-                                    vec_derefs.extend(refs);
-                                }
-                                _ => {}
+                            l_types::TyData::Vec(e) => {
+                                seq = Some((*e, 0u64, 8u64));
+                                vec_derefs.extend(refs);
                             }
+                            // 2027-01-02 GL-11a：引用链指向固定数组——逐层 Deref 到数组值后
+                            // 走数组下标路径（运行期边界检查同数组）。
+                            l_types::TyData::Array { .. } => {
+                                idx_base = t;
+                                vec_derefs.extend(refs);
+                            }
+                            _ => {}
                         }
-                    },
+                    }
                     l_types::TyData::Slice(e) => seq = Some((*e, 0u64, base_size / 2)),
                     l_types::TyData::Vec(e) => seq = Some((*e, 0u64, 8u64)),
                     _ => {}
@@ -13993,30 +14000,35 @@ impl<'a> FnBuilder<'a> {
                 let mut seq = None;
                 let mut vec_derefs: Vec<TyId> = box_derefs.clone();
                 match self.types.data(idx_base) {
-                    l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
-                        l_types::TyData::Slice(e) => {
-                            seq = Some((*e, 0u64, base_size / 2));
+                    l_types::TyData::Ref { .. } => {
+                        let mut t = idx_base;
+                        let mut refs = Vec::new();
+                        while let l_types::TyData::Ref { inner, .. } = self.types.data(t) {
+                            refs.push(*inner);
+                            t = *inner;
                         }
-                        _ => {
-                            let mut t = idx_base;
-                            let mut refs = Vec::new();
-                            while let l_types::TyData::Ref { inner, .. } = self.types.data(t) {
-                                refs.push(*inner);
-                                t = *inner;
+                        match self.types.data(t) {
+                            l_types::TyData::Slice(e) => {
+                                let fat_ty = if refs.len() >= 2 {
+                                    refs[refs.len() - 2]
+                                } else {
+                                    idx_base
+                                };
+                                let len_off = self.types.layout_of(fat_ty).size / 2;
+                                seq = Some((*e, 0u64, len_off));
+                                vec_derefs.extend_from_slice(&refs[..refs.len().saturating_sub(1)]);
                             }
-                            match self.types.data(t) {
-                                l_types::TyData::Vec(e) => {
-                                    seq = Some((*e, 0u64, 8u64));
-                                    vec_derefs.extend(refs);
-                                }
-                                l_types::TyData::Array { .. } => {
-                                    idx_base = t;
-                                    vec_derefs.extend(refs);
-                                }
-                                _ => {}
+                            l_types::TyData::Vec(e) => {
+                                seq = Some((*e, 0u64, 8u64));
+                                vec_derefs.extend(refs);
                             }
+                            l_types::TyData::Array { .. } => {
+                                idx_base = t;
+                                vec_derefs.extend(refs);
+                            }
+                            _ => {}
                         }
-                    },
+                    }
                     l_types::TyData::Slice(e) => seq = Some((*e, 0u64, base_size / 2)),
                     l_types::TyData::Vec(e) => seq = Some((*e, 0u64, 8u64)),
                     _ => {}

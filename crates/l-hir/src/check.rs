@@ -7695,6 +7695,8 @@ impl Checker<'_> {
                             // 2027-01-02 GL-11a：引用到固定数组（`&[T; N]`/`&&[T; N]`…）的
                             // 下标自动逐层解引用到数组（与 Rust 一致；数组不要求元素 Copy）。
                             TyData::Array { elem, .. } => Some(elem),
+                            // 2027-01-02 GL-11a：多层引用到切片（`&&[T]`…）同样自动解引用。
+                            TyData::Slice(elem) => Some(elem),
                             TyData::Vec(elem) => {
                                 if element_copyable(self.types, elem, 0) || self.place_ctx {
                                     Some(elem)
