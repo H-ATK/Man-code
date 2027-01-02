@@ -2406,6 +2406,34 @@ impl<T> Clone for ArcWeak<T> {
 "#,
             );
         }
+        // 2027-01-03 GL-11c R12/R13：Cell/RefCell/ManuallyDrop 的 Clone（同时导入对应模块与 Clone 时）。
+        if uses_cell_types {
+            clone_src.push_str(
+                r#"
+impl<T: Copy> Clone for Cell<T> {
+    fn clone(&self) Cell<T> {
+        return Cell(self.value)
+    }
+}
+impl<T: Clone> Clone for RefCell<T> {
+    fn clone(&self) RefCell<T> {
+        return RefCell(self.value.clone(), 0i64)
+    }
+}
+"#,
+            );
+        }
+        if uses_manually_drop {
+            clone_src.push_str(
+                r#"
+impl<T: Clone> Clone for ManuallyDrop<T> {
+    fn clone(&self) ManuallyDrop<T> {
+        return ManuallyDrop::new(self.value.clone())
+    }
+}
+"#,
+            );
+        }
         let fid = sources.add(std::path::Path::new("<clone_trait>"), clone_src.clone());
         let clone_ast = parse_with_file(&clone_src, fid);
         if report_map(&sources, diag_json, &clone_ast.diags) {

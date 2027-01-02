@@ -7378,6 +7378,67 @@ fn main() i64 {{ return 0i64 }}
     );
 }
 
+/// 2027-01-03 GL-11c R12/R13：`Clone` 扩展 `Cell<T: Copy>`、`RefCell<T: Clone>`、`ManuallyDrop<T: Clone>`——
+/// 同时导入对应模块与 `std::clone::Clone` 时注入；Cell 克隆为独立值、RefCell 克隆出独立借用计数的新单元、
+/// ManuallyDrop 克隆内部值（仍不自动析构）。
+#[test]
+fn std_clone_cell_refcell_manuallydrop_v1() {
+    let home = prepare("home_clone_cell_v1");
+    let dir = prepare("clone_cell_v1");
+    let src = format!(
+        r#"{HDR}use std::clone::Clone
+use std::cell::Cell
+use std::cell::RefCell
+use std::mem::ManuallyDrop
+fn read_len(s: &String, _r: &RefCell<String>) usize {{
+    return string_len(s)
+}}
+fn push_bang(s: &mut String, _r: &RefCell<String>) i64 {{
+    string_push_str(s, "!")
+    return 1i64
+}}
+fn main() i64 {{
+    let c: Cell<i64> = Cell::new(5i64)
+    let d: Cell<i64> = c.clone()
+    d.set(9i64)
+    if c.get() != 5i64 {{ return 1i64 }}
+    if d.get() != 9i64 {{ return 2i64 }}
+    let rc: RefCell<String> = RefCell::new(string_from("hi"))
+    let rd: RefCell<String> = rc.clone()
+    let m: Option<i64> = rd.borrow_mut(push_bang)
+    match m {{
+        Option::Some(n) => {{ if n != 1i64 {{ return 3i64 }} }}
+        Option::None => {{ return 4i64 }}
+    }}
+    let a: Option<usize> = rc.borrow(read_len)
+    match a {{
+        Option::Some(n) => {{ if n != 2usize {{ return 5i64 }} }}
+        Option::None => {{ return 6i64 }}
+    }}
+    let b: Option<usize> = rd.borrow(read_len)
+    match b {{
+        Option::Some(n) => {{ if n != 3usize {{ return 7i64 }} }}
+        Option::None => {{ return 8i64 }}
+    }}
+    let md: ManuallyDrop<String> = ManuallyDrop::new(string_from("md"))
+    let md2: ManuallyDrop<String> = md.clone()
+    let s2: String = ManuallyDrop::into_inner(md2)
+    if string_len(s2) != 2usize {{ return 9i64 }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(
+        c,
+        Some(0),
+        "Cell/RefCell/ManuallyDrop Clone 程序应 exit 0：{out}{err}"
+    );
+}
+
 /// 2027-01-03 GL-11c R12：内置 `#[derive(Clone)]` v1（struct/枚举/泛型 struct 与泛型枚举；无需 `use std::clone::Clone`）——
 /// 字段标量/数组/引用直接复制、String/泛型 T 走 `.clone()`；负例：其他 derive 参数仍 E-ATTR-UNSUPPORTED，
 /// 字段类型无 Clone impl 时报 E-METHOD-NOT-FOUND。
