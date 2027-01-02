@@ -33,7 +33,7 @@
 23. GL-05：参考手册补全与收口——**主线收口（第 44 轮／goal 第 30 轮；GL-05 未关闭，全量手册一致性/教程（D525 后置）/CI 复核移交最终验证阶段 30–34）**
 24. GL-07：契约生成/文档收口——**主线收口（第 45 轮／goal 第 31 轮；GL-07 未关闭：contract-all -CheckOnly fail=1（18 章缺 4 码，ISS-20270102-01 交 Lead/fixer）；生成式对照/BI 对齐/CI 实跑回填移交最终验证）**
 25. GL-06：dogfood 预演/手册示例收口（D525 教程后置）——**主线收口（第 46 轮／goal 第 32 轮；GL-06 未关闭：D0–D0.8 纯内存切片 18 模块/91 tests/5,355 行通过，缺 D1/D4/双端/DAP/fmt/pkg/性能/最终报告，移交最终验证/GL-08 后续）**
-26. GL-09：计划清单项收口
+26. GL-09：计划清单项收口——**主线收口（第 47 轮／新会话第 34 轮；GL-09 未关闭、补充门未过：move_borrow 3/3 + init_flow 11/11；GAP-03/07/10/25 等余项移交最终验证阶段 30–34）**
 27. GL-10：稳定/edition/ABI 收口
 28. COMMON-01：license/审计/运行态观察证据收口
 29. OQ-U-08：线程/SpinLock/Mutex/Once/SMP/litmus/HB 借用/优先级/锁序
@@ -89,5 +89,6 @@
 - 第 44 轮（新会话第 31 轮；goal 第 30 轮）：阶段 23（GL-05：参考手册补全与收口）**主线收口（未闭 GL-05）**——本轮无新 API/未改手册正文；按 D514 跑 `scripts/manual-verify.ps1` 定向示例语料：34 passed / 0 failed（含正例运行与负例 --check/audit：类型/属性/OOB/match 穷尽/const assert/unsafe 理由/borrow 等）；现状：`docs/manual/` 参考手册 00–19 + 示例集在库；教程（00）依 D525 后置不计入；17 章补阶段 23 收口说明；未做/移交：全量手册-代码一致性复核、manual-fragments/manual-reference/manual-tutorial 校验、manual-qemu-verify、文档构建/CI 复核 → 最终验证阶段 30–34；doc_budget failures=0；提交 eeab99187。**续点**：阶段 23 已收口，下一轮进入阶段 24（GL-06：契约生成/文档收口）。
 - 第 45 轮（新会话第 32 轮；goal 第 31 轮）：阶段 24（GL-07：契约生成/文档收口）**主线收口（未闭 GL-07）**——按 D514 跑 `scripts/contract-all.ps1 -CheckOnly`：attrs PASS、keywords PASS、cli PASS；diagnostics **DRIFT**（`fail=1 warn=1 info=5`；`gen-diag-list.ps1 -CheckOnly` 报 18 章缺 `E-PLATFORM-NO-THREADS/NO-FS/NO-TIME/SPEC-CONFLICT` 4 码，另有 28 个 doc-like extras 按 info）；脚本明确 18 章 Lead-owned 只读不改，按 D514 登记 `ISS-20270102-01` 交 Lead/fixer；现状：契约生成脚本在库、属性/CLI/关键字契约 PASS、诊断码表已生成但落后于 codes::ALL；17 章与 open-issues 记录；未做/移交：Lead 更新 18 章使 contract-all 归零、生成式对照/BI 对齐/CI 实跑回填、手册-契约一致性全量复核 → 最终验证阶段 30–34；doc_budget failures=0；提交 3c419a8ec。**续点**：阶段 24 已收口，下一轮进入阶段 25（GL-06：dogfood 预演/手册示例收口；D525 教程后置）。
 - 第 46 轮（新会话第 33 轮；goal 第 32 轮）：阶段 25（GL-06：dogfood 预演/手册示例收口；D525 教程后置）**主线收口（未闭 GL-06）**——按 D514 复跑 `dogfood/editor-core/verify.ps1 -CheckOnly`：18 模块 / 91 tests 全过（passed=91 failed=0，elapsed≈93.6s），脚本统计 5,355 行（测试 2,667 / 代码+注释≈2,359 / 空行 329），PASS；现状：D0–D0.8 纯内存切片行数数值已达，仍无 D1 文件打开/保存、D4 LSP stdio/诊断闭环、Windows/Linux 双端、DAP/fmt/pkg 工具链使用、真实 10k 行性能/内存/输入延迟、最终版 D5 报告；手册示例沿用阶段 23 `manual-verify` 34/34，教程依 D525 后置；17 章与阶段清单补阶段 25 收口说明；未做/移交：D1/D4（需按 GL-08 平台契约/当前 std 能力重新核对后实现）、DAP/fmt/pkg 工具链验证、Windows/Linux 双端、性能/内存/输入延迟、最终报告 D5 → 最终验证/GL-08 后续；doc_budget failures=0；提交 3ea8bc955。**续点**：阶段 25 已收口，下一轮进入阶段 26（GL-09：计划清单项收口）。
-- 下一轮：阶段 26（GL-09：计划清单项收口）——先核对 GL-09 的清单项（语义健全性/并发 ISR/借用所有权/形式化与工具鉴定等）现状与缺口，再整理可做切片并补测试/规范。
+- 第 47 轮（新会话第 34 轮；goal 轮次 32/40）：阶段 26（GL-09：计划清单项）**主线收口（未闭 GL-09、补充门未过）**——按 D514 只跑轻量回归 `lanc` `move_borrow` 3/3、`init_flow` 11/11 全过；现状核查：GL-09 证据沿用既有阶段（GAP-01/02/18 已关闭；GAP-03（P0）/GAP-07/GAP-10/GAP-25 等未闭；GL-04a/c/d、std/allocator/PlatformSpec、GL-11(a–k) 余项、GAP-24、GAP-22/11 等仍在）；17/22 章补阶段 26 收口说明；本轮无新 API/未改代码；未做/移交：GAP-03/07/25 全量语义健全性、并发/HB/SMP/litmus/QEMU、能力/地址空间、allocator/PlatformSpec、GL-11 余项、GAP-24/22/11、全量 conformance/差分/多目标 CI、独立复核/verify/L2 → 最终验证阶段 30–34；doc_budget failures=0；提交 5782e5446。**续点**：阶段 26 已收口，下一轮进入阶段 27（GL-10：稳定/edition/ABI 收口）。
+- 下一轮：阶段 27（GL-10：稳定/edition/ABI 收口）——先核对 GL-10 稳定项（语义/版本、ABI/布局、编译器行为、弃用/迁移、feature gate）现状与缺口，再整理可做切片并补测试/规范。
 - 约束不变：D514 轻量自检；D517 只提交自有文件；D524 教程后置；不关 Gate/GL/IR；P0 不 waiver；不称 clean；不发布。
