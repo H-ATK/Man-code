@@ -5048,3 +5048,66 @@ fn main() i64 {{
     assert_eq!(c, Some(0), "Write write_vectored 程序应 exit 0：{out}{err}");
     assert!(out.contains("hi!"), "stdout 应含 hi!：{out}");
 }
+
+/// 2027-01-02 GL-11c R12：`std::io::BufWriter<W: Write>` v1——显式 flush 写出已缓冲数据，
+/// 作用域退出时 Drop 自动 flush 剩余数据；最终文件内容为 "hello world"。
+#[test]
+fn host_std_io_bufwriter_flushes_and_drop_flush() {
+    let home = prepare("home_io_bufwriter");
+    let dir = prepare("io_bufwriter");
+    let path = dir.join("buf.txt");
+    let man_path = path.display().to_string().replace('\\', "/");
+    let src = format!(
+        r#"{HDR}use std::io::Write
+use std::io::Error
+use std::io::BufWriter
+use std::fs::File
+fn write_all_generic<W: Write>(w: &mut W, data: &[u8]) Result<(), Error> {{
+    return w.write_all(data)
+}}
+fn flush_generic<W: Write>(w: &mut W) Result<(), Error> {{
+    return w.flush()
+}}
+fn main() i64 {{
+    let c = std::fs::create("{man_path}")
+    let f: File = match c {{
+        Option::Some(x) => x,
+        Option::None => {{ return 1i64 }}
+    }}
+    {{
+        let mut bw: BufWriter<File> = BufWriter::new(f)
+        let d1: [u8; 5] = [104u8, 101u8, 108u8, 108u8, 111u8]
+        let r1 = write_all_generic(&mut bw, &d1)
+        match r1 {{
+            Result::Ok(_x) => {{}}
+            Result::Err(_e) => {{ return 2i64 }}
+        }}
+        let fl = flush_generic(&mut bw)
+        match fl {{
+            Result::Ok(_x) => {{}}
+            Result::Err(_e) => {{ return 3i64 }}
+        }}
+        let d2: [u8; 6] = [32u8, 119u8, 111u8, 114u8, 108u8, 100u8]
+        let r2 = write_all_generic(&mut bw, &d2)
+        match r2 {{
+            Result::Ok(_x) => {{}}
+            Result::Err(_e) => {{ return 4i64 }}
+        }}
+    }}
+    let rr = std::fs::read_to_string("{man_path}")
+    match rr {{
+        Option::Some(t) => {{
+            if !string_eq_str(t, "hello world") {{ return 5i64 }}
+        }}
+        Option::None => {{ return 6i64 }}
+    }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "BufWriter 程序应 exit 0：{out}{err}");
+}

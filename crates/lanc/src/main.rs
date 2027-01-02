@@ -1341,7 +1341,7 @@ fn run_main() -> ExitCode {
     }
 
     // GL-11c R12（2027-01-02）：`std::io::Write` 是编译器提供的内置 trait；导入时注入声明和
-    // `File` 的 Result 级实现（write/flush 委托现有 fs helper；不引入额外用户态缓冲层）。
+    // `File`/`Vec<u8>`/`String`/`i64` 的 Result 级实现；`BufWriter` 单独按需注入。
     let uses_io_write_trait = program.items.iter().any(|it| {
         matches!(
             it,
@@ -1349,7 +1349,17 @@ fn run_main() -> ExitCode {
                 if u.path.len() == 3
                     && u.path[0] == "std"
                     && u.path[1] == "io"
-                    && u.path[2] == "Write"
+                    && (u.path[2] == "Write" || u.path[2] == "BufWriter")
+        )
+    });
+    let uses_io_buf_writer = program.items.iter().any(|it| {
+        matches!(
+            it,
+            l_frontend::ast::Item::Use(u)
+                if u.path.len() == 3
+                    && u.path[0] == "std"
+                    && u.path[1] == "io"
+                    && u.path[2] == "BufWriter"
         )
     });
     if uses_io_write_trait {
@@ -1510,6 +1520,79 @@ impl Write for i64 {
             return ExitCode::FAILURE;
         }
         program.items.extend(write_ast.program.items);
+    }
+    if uses_io_buf_writer {
+        let buf_src = r#"struct BufWriter<W: Write> {
+    inner: W,
+    buf: Vec<u8>,
+}
+impl<W: Write> BufWriter<W> {
+    fn new(inner: W) BufWriter<W> {
+        let b: Vec<u8> = vec_new()
+        return BufWriter(inner, b)
+    }
+}
+impl<W: Write> Write for BufWriter<W> {
+    fn write(&mut self, data: &[u8]) Result<usize, Error> {
+        let mut i: usize = 0usize
+        while i < data.len {
+            if !vec_try_push(self.buf, data[i]) {
+                return Result::Err(std::io::error_from_code(12i64))
+            }
+            i = i + 1usize
+        }
+        return Result::Ok(data.len)
+    }
+    fn write_all(&mut self, data: &[u8]) Result<(), Error> {
+        let r = self.write(data)
+        match r {
+            Result::Ok(_n) => { return std::io::ok_result() }
+            Result::Err(e) => { return Result::Err(e) }
+        }
+    }
+    fn write_vectored(&mut self, bufs: &[&[u8]]) Result<usize, Error> {
+        let mut total: usize = 0usize
+        let mut i: usize = 0usize
+        while i < bufs.len {
+            let r = self.write_all(bufs[i])
+            match r {
+                Result::Ok(_x) => { total = total + bufs[i].len }
+                Result::Err(e) => { return Result::Err(e) }
+            }
+            i = i + 1usize
+        }
+        return Result::Ok(total)
+    }
+    fn flush(&mut self) Result<(), Error> {
+        if vec_len(self.buf) == 0usize {
+            return std::io::ok_result()
+        }
+        let r = self.inner.write_all(&self.buf)
+        match r {
+            Result::Ok(_x) => {
+                vec_clear(self.buf)
+                return std::io::ok_result()
+            }
+            Result::Err(e) => { return Result::Err(e) }
+        }
+    }
+}
+impl<W: Write> Drop for BufWriter<W> {
+    fn drop(&mut self) {
+        let r = self.flush()
+        match r {
+            Result::Ok(_x) => {}
+            Result::Err(_e) => {}
+        }
+    }
+}
+"#;
+        let fid = sources.add(std::path::Path::new("<io_buf_writer>"), buf_src.to_string());
+        let buf_ast = parse_with_file(buf_src, fid);
+        if report_map(&sources, diag_json, &buf_ast.diags) {
+            return ExitCode::FAILURE;
+        }
+        program.items.extend(buf_ast.program.items);
     }
 
     // GL-04b：AST 级单态化前置 pass（泛型函数/类型/impl 的实例化、去重、预算、mangling 名）。
