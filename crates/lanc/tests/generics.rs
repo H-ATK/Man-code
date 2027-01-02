@@ -1710,6 +1710,9 @@ impl<T> Boxed<T> {
     fn inner_value(&self) T {
         return self.inner
     }
+    fn get(&self) T {
+        return self.inner
+    }
 }
 struct Holder {
     leaf: Leaf,
@@ -1734,6 +1737,9 @@ struct Holder {
     vec_push(leaves, Leaf(5i64))
     let g: i64 = leaves[0].id(8i64)
     if g != 8i64 { return 8i64 }
+    let leaf_box: Boxed<Leaf> = Boxed::<Leaf>(Leaf(6i64))
+    let h: i64 = leaf_box.get().id(9i64)
+    if h != 9i64 { return 9i64 }
     return 0i64"#,
     );
     let src = source("generic_methods", "generic_methods_pos.man", &text);
@@ -1748,6 +1754,7 @@ struct Holder {
         "inherent_Leaf_pick$i64",
         "inherent_Boxed$i64_put$u8",
         "inherent_Boxed$i64_inner_value",
+        "inherent_Boxed$Leaf_get",
         "inherent_Leaf_via_self$i64",
     ] {
         assert!(mir.contains(inst), "MIR 应含方法实例 {inst}：\n{mir}");

@@ -1221,6 +1221,8 @@ struct Mono<'a> {
     trait_impls: Vec<&'a ImplDecl>,
     /// inherent impl 上带方法级类型参数的模板（`(impl, method)`）；调用点按接收者/实参实例化。
     method_templates: Vec<(&'a ImplDecl, &'a FnDecl)>,
+    /// 全部 inherent impl（返回类型轻量推断用；含泛型/非泛型 impl）。
+    all_inherent_impls: Vec<&'a ImplDecl>,
     /// 已生成的方法实例：(self 类型实例名, 方法名, 方法类型实参 suffix)。
     method_dedup: HashSet<(String, String, String)>,
     /// 2027-01-02 GL-04a（D68-R8）：有 `impl Drop` 的用户类型名（AST 级 Copy 判定用：
@@ -1411,9 +1413,11 @@ impl<'a> Mono<'a> {
             }
         }
         let mut method_templates = Vec::new();
+        let mut all_inherent_impls = Vec::new();
         for item in &program.items {
             if let Item::Impl(imp) = item {
                 if imp.trait_name.is_none() {
+                    all_inherent_impls.push(imp);
                     for m in &imp.methods {
                         if !m.type_params.is_empty() {
                             method_templates.push((imp, m));
@@ -1437,6 +1441,7 @@ impl<'a> Mono<'a> {
             trait_dedup: HashMap::new(),
             trait_impls,
             method_templates,
+            all_inherent_impls,
             method_dedup: HashSet::new(),
             drop_types,
             inst_types: HashMap::new(),
@@ -8453,6 +8458,63 @@ impl<'a> Mono<'a> {
                     None
                 }
             }
+            Expr::MethodCall { recv, method, .. } => {
+                let recv_ty = self.infer_expr_type(recv, map)?;
+                let mut eff = self.normalize_instance_type(&recv_ty, 0);
+                while let Type::Ref { inner, .. } = eff {
+                    eff = *inner;
+                }
+                let (root, recv_args) = match &eff {
+                    Type::Named(n) => (n.clone(), None),
+                    Type::Generic { name, args } => (name.clone(), Some(args.clone())),
+                    _ => return None,
+                };
+                for &imp in &self.all_inherent_impls {
+                    let impl_map: HashMap<String, Type> = if imp.type_params.is_empty() {
+                        if !matches!(&imp.self_ty, Type::Named(n) if *n == root) {
+                            continue;
+                        }
+                        HashMap::new()
+                    } else {
+                        let Some(rargs) = &recv_args else {
+                            continue;
+                        };
+                        let Type::Generic { name, .. } = &imp.self_ty else {
+                            continue;
+                        };
+                        if *name != root {
+                            continue;
+                        }
+                        let base_tparams = if let Some(st) = self.generic_structs.get(&root) {
+                            st.type_params.clone()
+                        } else if let Some(en) = self.generic_enums.get(&root) {
+                            en.type_params.clone()
+                        } else {
+                            continue;
+                        };
+                        let Some((imap, _)) = self.match_impl_pattern(imp, &base_tparams, rargs)
+                        else {
+                            continue;
+                        };
+                        imap
+                    };
+                    if !self.bounds_satisfied(&imp.type_params, &impl_map) {
+                        continue;
+                    }
+                    let Some(m) = imp
+                        .methods
+                        .iter()
+                        .find(|m| m.name == *method && m.type_params.is_empty())
+                    else {
+                        continue;
+                    };
+                    return Some(match &m.ret {
+                        Some(t) => subst_type(&subst_type(t, &impl_map), map),
+                        None => Type::Tuple(Vec::new()),
+                    });
+                }
+                None
+            }
             Expr::Field { base, name, .. } => {
                 let base_ty = self.infer_expr_type(base, map)?;
                 let mut ty = self.normalize_instance_type(&base_ty, 0);
@@ -9694,7 +9756,7 @@ impl<'a> Mono<'a> {
     /// self 类型模式匹配：`impl<T> Pair<T, T>` / `impl<T> Pair<T, i64>` / `impl<const N: usize> Buffer<N>`
     /// 对一个具体实例（类型实参 + const 实参）求绑定；不匹配返回 None。
     fn match_impl_pattern(
-        &mut self,
+        &self,
         tpl: &ImplDecl,
         base_tparams: &[ast::TypeParam],
         args: &[Type],
