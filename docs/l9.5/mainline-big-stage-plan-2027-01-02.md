@@ -24,7 +24,7 @@
 14. GL-11f：SMP/内存模型/ISR/DMA/IOMMU——**主线收口（第 35 轮／goal 第 21 轮；GAP-03 未闭，余项移交 OQ-U-08/GL-11g/最终验证）**
 15. GL-11g：Cap/UserPtr/撤销/地址空间——**主线收口（第 36 轮／goal 第 22 轮；GAP-07 未闭，OS/硬件/Lead 设计项移交最终验证阶段 32–34）**
 16. GL-11h：FFI/ABI/host std/PlatformSpec/allocator/C 库链接——**主线收口（第 37 轮／goal 第 23 轮；GAP-10 未闭，余项移交阶段 17/29/最终验证）**
-17. GL-11i：Drop/RAII/panic=abort 收口（与 GL-04a 合并验收）
+17. GL-11i：Drop/RAII/panic=abort 收口（与 GL-04a 合并验收）——**主线收口（第 38 轮／goal 第 24 轮；GAP-06 未闭，dogfood/完整回归/独立复核移交最终验证阶段 30–34）**
 18. GL-11j：编译器正确性 GAP-25（conformance/探测/差分/跨目标/真实目标/独立评审）
 19. GL-11k：稳定/ABI/edition（GL-10 收口）
 20. GAP-03：ISR/并发内存模型与优先级/锁序收口
@@ -80,5 +80,6 @@
 - 第 35 轮（新会话第 22 轮；goal 第 21 轮）：阶段 14（GL-11f / GAP-03）**主线收口（未闭 GAP-03/GL-11f）**——按 D514 只跑轻量定向回归 `atomics` 6/6（原子/`fence` 内建）；`isr_async` 3 项（QEMU PIT/嵌套中断）在本环境失败、`isr_shared` 未跑，属 QEMU/环境项，未改代码也不声称通过；现状：GL-04c M1 已落原子/`fence`、`Send`/`Sync`、`CriticalSection` 令牌、`Shared<T>`、`SpinLock`/`Once`/`SpinGuard`、ISR-1..9 静态检查；23 章与 22 章 GAP-03 补阶段 14 收口说明；未做移交：数据竞争/HB 静态检查与 HB 进借用（CONC-1/CONC-5）、线程 API/`Mutex`/TLS（OQ-U-08→阶段 29）、SMP/litmus/QEMU 双核证据、DMA/IOMMU/优先级/锁序/真机（→GL-11g/最终验证阶段 32–34）；doc_budget failures=0；提交 975bfcc6c。**续点**：阶段 14 已收口，下一轮进入阶段 15（GL-11g：Cap/UserPtr/撤销/地址空间）。
 - 第 36 轮（新会话第 23 轮；goal 第 22 轮）：阶段 15（GL-11g / GAP-07）**主线收口（未闭 GAP-07/GL-11g）**——语言层轻量回归 `audit_cap` 2/2、`cap_lifecycle` 3/3、`user_ptr` 2/2、`user_copy` 3/3、`user_range` 2/2、`user_rw_checked` 3/3、`user_bytes_checked` 2/2、`user_overlap_addr` 2/2 全过；`user_addr_limit_32` 2/3（1 项 QEMU riscv32 环境失败，按 D514 不跑 QEMU、未改代码不声称通过）；22 章 GAP-07、17 章 Cap 撤销/UserPtr 行补收口说明（页表/CR3/映射权限、validate/EFAULT、TOCTOU、在途 DMA/IOMMU、MMIO 解映射/设备复位/任务重启、跨包域/链接分节、syscall 边界、cap_revoke_all(domain) 等需 OS/硬件/Lead 设计项移交最终验证阶段 32–34）；doc_budget failures=0；提交 589a37e19。**续点**：阶段 15 已收口，下一轮进入阶段 16（GL-11h：FFI/ABI/host std/PlatformSpec/allocator/C 库链接）。
 - 第 37 轮（新会话第 24 轮；goal 第 23 轮）：阶段 16（GL-11h / GAP-10）**主线收口（未闭 GAP-10/GL-11h）**——新增 `crates/lanc/tests/ffi_c_abi.rs` 2 tests 全过（`extern "C"` 声明 + Man `extern "C" fn` 回调传入 libc `qsort`；`#[repr(C)]` `Div { quot: i32, rem: i32 }` 接 libc `div` 结构体按值返回）；现状核查：`extern "C"` 定义/声明/声明块、`#[no_mangle]`、`#[link_section]`、`#[repr(C)]`、C 结构体布局/按值返回、C 回调（标量/指针参数）已可用；12/17/22 章补阶段 16 收口说明；未做/移交：ABI 版本化/版本化结构体、通用回调 ABI、可变参数 C 函数、errno 约定文档化、`#[link]`/`-l` C 库显式链接、Man↔C 双向互测、GlobalAlloc/#[global_allocator]/Region/Result<_, AllocError>、TLS/threads/async、io::Error 完整结构/io::Write trait → 阶段 17/29/最终验证；doc_budget failures=0；提交 68052dc0b。**续点**：阶段 16 已收口，下一轮进入阶段 17（GL-11i：Drop/RAII/panic=abort 收口）。
-- 下一轮：阶段 17（GL-11i：Drop/RAII/panic=abort 收口）——先核对该项现状与缺口（11 章/13 章/Drop/RAII 测试），再实现下一刀或整理可做切片并补测试/规范。
+- 第 38 轮（新会话第 25 轮；goal 第 24 轮）：阶段 17（GL-11i / GAP-06）**主线收口（未闭 GAP-06/GL-11i）**——本轮无新 API；Drop/RAII 轻量回归 `drop_frontend` 16/16、`enum_drop` 3/3、`replace_drop` 2/2 全过；现状：GL-04a（阶段 5）已落 Drop trait、泛型 move、pattern binding、`panic=abort` 不保证 Drop 规则与回归；11 章与 22 章 GAP-06 补阶段 17 收口说明；未做移交：dogfood 代码手动 free=0 审计、完整回归/全量门、独立复核/verify/L2 → 最终验证阶段 30–34；GAP-06/GL-11i 不关闭。doc_budget failures=0；提交 a0fe74441。**续点**：阶段 17 已收口，下一轮进入阶段 18（GL-11j：编译器正确性 GAP-25）。
+- 下一轮：阶段 18（GL-11j：编译器正确性 GAP-25）——先核对该项现状与缺口（conformance/差分/错编译检测/跨目标/独立评审），再实现下一刀或整理可做切片并补测试/规范。
 - 约束不变：D514 轻量自检；D517 只提交自有文件；D524 教程后置；不关 Gate/GL/IR；P0 不 waiver；不称 clean；不发布。
