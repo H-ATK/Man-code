@@ -16,6 +16,7 @@
 ## 第二轮
 
 - 计划：`docs/l9.5/mainline-big-stage-plan-2027-01-02.md`；交接：`docs/l9.5/mainline-handoff-2027-01-02-round2.md`。
+- 本次新会话（14:20）：`session-a8fa436f-fa3b-4b98-a06e-95dad4ee7775`（“Man 主线第二轮实现推进”），goal `goal-4495017e-709b-4c12-940e-9e04b7691831` active、max 40、rounds 0；已读交接并从 R1 开始。初始 `workspace-write`，需用户切“完全权限”或首次 push 批准；旧会话 blocked 不双写。
 - **每轮 = 一个大归类长任务**；未真正完成下一轮继续同一大类，不换题；现状核查/轻量回归/文档收口**不算完成**。R1–R35 实现/证据/审计；R36–R40 是**条件性最终验证**，只有全部强制项真实完成才启动，否则顺延；40 轮未尽如实交接，不假称完成。
 - D514：实现阶段只做编译+fmt+定向/相关回归；全量门/conformance/QEMU/CI/性能留最终验证。D517 路径限定；D525 教程最后；不关 Gate/GL/IR。
 - 每轮计划只更新一行状态；详细写 commit message，禁止把长日志堆进计划。

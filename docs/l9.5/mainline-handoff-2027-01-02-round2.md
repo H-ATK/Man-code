@@ -39,3 +39,5 @@
 1. 新顶层会话（DSH UI 新建，非 subagent/fork）先 `create_goal(max_goal_rounds: 40)`，objective 按 D528：每轮完整大归类，40 轮持续到清单真正写完；上下文压缩不影响；极限先干净提交+续点，下一轮继续；全部完成后才最终验证。`get_goal` 确认 active 后从 **R1（基线对账 + GL-04b/GL-04e 核实）** 开始。
 2. 每轮自动下一轮；不自行新开 goal/会话/自动巡查。旧 goal 已 blocked，**不 resume**。
 3. 到 40 轮边界或上下文耗尽（按 D530）由 Lead 再开新顶层会话+精简交接；若清单在本轮 40 内真正完成，按用户决定进入发布/下一阶段，不自行发布。
+
+**本次接班执行（2027-01-02 14:20）**：Lead 已通过 DSH UI 新建顶层会话 **`session-a8fa436f-fa3b-4b98-a06e-95dad4ee7775`**（“Man 主线第二轮实现推进”），已发送 D531 交接；它自建 **`goal-4495017e-709b-4c12-940e-9e04b7691831`**（active、max 40、rounds 0），已开始读交接/R1。新会话初始 `workspace-write`，需用户切“完全权限”或首次 push 时批准（Lead 不代改）；旧会话保持 blocked，不双写；自动巡查未恢复。
