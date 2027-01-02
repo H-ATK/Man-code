@@ -1337,7 +1337,12 @@ pub fn emit_module_opts_debug(
     let std_sync = std_runtime_used(mir, "sync.mutex_new")
         || std_runtime_used(mir, "sync.mutex_lock")
         || std_runtime_used(mir, "sync.mutex_unlock")
-        || std_runtime_used(mir, "sync.mutex_free");
+        || std_runtime_used(mir, "sync.mutex_free")
+        || std_runtime_used(mir, "sync.condvar_new")
+        || std_runtime_used(mir, "sync.condvar_wait")
+        || std_runtime_used(mir, "sync.condvar_signal")
+        || std_runtime_used(mir, "sync.condvar_broadcast")
+        || std_runtime_used(mir, "sync.condvar_free");
     let std_locale_needed = std_env
         || std_read
         || std_readbytes
@@ -1582,12 +1587,21 @@ pub fn emit_module_opts_debug(
                 "declare void @InitializeCriticalSection(ptr)\n\
                  declare void @EnterCriticalSection(ptr)\n\
                  declare void @LeaveCriticalSection(ptr)\n\
-                 declare void @DeleteCriticalSection(ptr)\n"
+                 declare void @DeleteCriticalSection(ptr)\n\
+                 declare void @InitializeConditionVariable(ptr)\n\
+                 declare i32 @SleepConditionVariableCS(ptr, ptr, i32)\n\
+                 declare void @WakeConditionVariable(ptr)\n\
+                 declare void @WakeAllConditionVariable(ptr)\n"
             } else {
                 "declare i32 @pthread_mutex_init(ptr, ptr)\n\
                  declare i32 @pthread_mutex_lock(ptr)\n\
                  declare i32 @pthread_mutex_unlock(ptr)\n\
-                 declare i32 @pthread_mutex_destroy(ptr)\n"
+                 declare i32 @pthread_mutex_destroy(ptr)\n\
+                 declare i32 @pthread_cond_init(ptr, ptr)\n\
+                 declare i32 @pthread_cond_wait(ptr, ptr)\n\
+                 declare i32 @pthread_cond_signal(ptr)\n\
+                 declare i32 @pthread_cond_broadcast(ptr)\n\
+                 declare i32 @pthread_cond_destroy(ptr)\n"
             });
         }
         if std_time {
@@ -1965,6 +1979,174 @@ go:
   br i1 %ok, label %dofree, label %bad
 dofree:
   call void @free(ptr %p)
+  ret i1 true
+bad:
+  ret i1 false
+}
+
+"#,
+                    ));
+                }
+            }
+        }
+        if std_sync {
+            if let Some((pay, some_tag, none_tag)) = option_i64_layout(types) {
+                let fill = |h: &str| {
+                    h.replace("__PAY__", &pay.to_string())
+                        .replace("__SOME__", &some_tag.to_string())
+                        .replace("__NONE__", &none_tag.to_string())
+                };
+                if std_win {
+                    late_helpers.push_str(&fill(
+                        r#"define void @__man_std_condvar_new(ptr %out) {
+entry:
+  %p = call ptr @malloc(i64 64)
+  %nul = icmp eq ptr %p, null
+  br i1 %nul, label %none, label %go
+go:
+  call void @InitializeConditionVariable(ptr %p)
+  %hi = ptrtoint ptr %p to i64
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %hi, ptr %pay
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define i1 @__man_std_condvar_wait(i64 %cv, i64 %m) {
+entry:
+  %z1 = icmp eq i64 %cv, 0
+  %z2 = icmp eq i64 %m, 0
+  %z = or i1 %z1, %z2
+  br i1 %z, label %bad, label %go
+go:
+  %cp = inttoptr i64 %cv to ptr
+  %mp = inttoptr i64 %m to ptr
+  %r = call i32 @SleepConditionVariableCS(ptr %cp, ptr %mp, i32 -1)
+  %ok = icmp ne i32 %r, 0
+  ret i1 %ok
+bad:
+  ret i1 false
+}
+
+define i1 @__man_std_condvar_signal(i64 %cv) {
+entry:
+  %z = icmp eq i64 %cv, 0
+  br i1 %z, label %bad, label %go
+go:
+  %cp = inttoptr i64 %cv to ptr
+  call void @WakeConditionVariable(ptr %cp)
+  ret i1 true
+bad:
+  ret i1 false
+}
+
+define i1 @__man_std_condvar_broadcast(i64 %cv) {
+entry:
+  %z = icmp eq i64 %cv, 0
+  br i1 %z, label %bad, label %go
+go:
+  %cp = inttoptr i64 %cv to ptr
+  call void @WakeAllConditionVariable(ptr %cp)
+  ret i1 true
+bad:
+  ret i1 false
+}
+
+define i1 @__man_std_condvar_free(i64 %cv) {
+entry:
+  %z = icmp eq i64 %cv, 0
+  br i1 %z, label %bad, label %go
+go:
+  %cp = inttoptr i64 %cv to ptr
+  call void @free(ptr %cp)
+  ret i1 true
+bad:
+  ret i1 false
+}
+
+"#,
+                    ));
+                } else {
+                    late_helpers.push_str(&fill(
+                        r#"define void @__man_std_condvar_new(ptr %out) {
+entry:
+  %p = call ptr @malloc(i64 64)
+  %nul = icmp eq ptr %p, null
+  br i1 %nul, label %none, label %go
+go:
+  %r = call i32 @pthread_cond_init(ptr %p, ptr null)
+  %bad = icmp ne i32 %r, 0
+  br i1 %bad, label %fail, label %ok
+fail:
+  call void @free(ptr %p)
+  br label %none
+ok:
+  %hi = ptrtoint ptr %p to i64
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %hi, ptr %pay
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define i1 @__man_std_condvar_wait(i64 %cv, i64 %m) {
+entry:
+  %z1 = icmp eq i64 %cv, 0
+  %z2 = icmp eq i64 %m, 0
+  %z = or i1 %z1, %z2
+  br i1 %z, label %bad, label %go
+go:
+  %cp = inttoptr i64 %cv to ptr
+  %mp = inttoptr i64 %m to ptr
+  %r = call i32 @pthread_cond_wait(ptr %cp, ptr %mp)
+  %ok = icmp eq i32 %r, 0
+  ret i1 %ok
+bad:
+  ret i1 false
+}
+
+define i1 @__man_std_condvar_signal(i64 %cv) {
+entry:
+  %z = icmp eq i64 %cv, 0
+  br i1 %z, label %bad, label %go
+go:
+  %cp = inttoptr i64 %cv to ptr
+  %r = call i32 @pthread_cond_signal(ptr %cp)
+  %ok = icmp eq i32 %r, 0
+  ret i1 %ok
+bad:
+  ret i1 false
+}
+
+define i1 @__man_std_condvar_broadcast(i64 %cv) {
+entry:
+  %z = icmp eq i64 %cv, 0
+  br i1 %z, label %bad, label %go
+go:
+  %cp = inttoptr i64 %cv to ptr
+  %r = call i32 @pthread_cond_broadcast(ptr %cp)
+  %ok = icmp eq i32 %r, 0
+  ret i1 %ok
+bad:
+  ret i1 false
+}
+
+define i1 @__man_std_condvar_free(i64 %cv) {
+entry:
+  %z = icmp eq i64 %cv, 0
+  br i1 %z, label %bad, label %go
+go:
+  %cp = inttoptr i64 %cv to ptr
+  %r = call i32 @pthread_cond_destroy(ptr %cp)
+  %ok = icmp eq i32 %r, 0
+  br i1 %ok, label %dofree, label %bad
+dofree:
+  call void @free(ptr %cp)
   ret i1 true
 bad:
   ret i1 false
@@ -19200,6 +19382,40 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 "  {t} = call {llret} @__man_std_time_unix_millis()\n"
                             ));
                             return (t, llret);
+                        }
+                        "sync.condvar_new" => {
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_condvar_new(ptr {arr})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
+                        "sync.condvar_wait" => {
+                            let (cv, _ct) = emit_operand(ctx, &args[0]);
+                            let (mv, _mt) = emit_operand(ctx, &args[1]);
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i1 @__man_std_condvar_wait(i64 {cv}, i64 {mv})\n"
+                            ));
+                            return (t, "i1".to_string());
+                        }
+                        "sync.condvar_signal" | "sync.condvar_broadcast" | "sync.condvar_free" => {
+                            let (cv, _ct) = emit_operand(ctx, &args[0]);
+                            let helper = match name.as_str() {
+                                "sync.condvar_signal" => "__man_std_condvar_signal",
+                                "sync.condvar_broadcast" => "__man_std_condvar_broadcast",
+                                _ => "__man_std_condvar_free",
+                            };
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = call i1 @{helper}(i64 {cv})\n"));
+                            return (t, "i1".to_string());
                         }
                         "sync.mutex_new" => {
                             let arr = ctx.entry_alloca(

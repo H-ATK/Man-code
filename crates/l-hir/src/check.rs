@@ -2582,6 +2582,55 @@ impl Checker<'_> {
                 }
                 Some(self.types.unit())
             }
+            "sync.condvar_new" => {
+                if !args.is_empty() {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::sync::condvar_new` 不需要参数：`std::sync::condvar_new() -> Option<Condvar>`",
+                    ));
+                }
+                Some(option_ty_for(self.types, i64_ty))
+            }
+            "sync.condvar_wait" => {
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::sync::condvar_wait` 需要 2 个参数：`std::sync::condvar_wait(condvar: Condvar, mutex: Mutex) -> bool`",
+                    ));
+                } else {
+                    if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
+                        self.expect(
+                            t,
+                            i64_ty,
+                            args[0].span,
+                            "std::sync::condvar_wait 的 Condvar",
+                        );
+                    }
+                    if let Some(t) = self.infer(&mut args[1], Some(i64_ty)) {
+                        self.expect(t, i64_ty, args[1].span, "std::sync::condvar_wait 的 Mutex");
+                    }
+                }
+                Some(bool_ty)
+            }
+            "sync.condvar_signal" | "sync.condvar_broadcast" | "sync.condvar_free" => {
+                let what = match name {
+                    "sync.condvar_signal" => "std::sync::condvar_signal",
+                    "sync.condvar_broadcast" => "std::sync::condvar_broadcast",
+                    _ => "std::sync::condvar_free",
+                };
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        format!("`{what}` 需要 1 个参数：`{what}(condvar: Condvar) -> bool`"),
+                    ));
+                } else if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
+                    self.expect(t, i64_ty, args[0].span, &format!("{what} 的 Condvar 参数"));
+                }
+                Some(bool_ty)
+            }
             "sync.mutex_new" => {
                 if !args.is_empty() {
                     self.diags.push(Diagnostic::error(

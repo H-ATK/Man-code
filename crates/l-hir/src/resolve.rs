@@ -2039,6 +2039,7 @@ impl Resolver<'_> {
                 || (module == "alloc" && member == "Pool")
                 || (module == "thread" && member == "Thread")
                 || (module == "sync" && member == "Mutex")
+                || (module == "sync" && member == "Condvar")
                 || (module == "io" && (member == "Error" || member == "ErrorKind"))
                 || (module == "io" && (member == "Stdout" || member == "Stderr"))
                 || (module == "io" && (member == "Stdin" || member == "IoError"))
@@ -2414,6 +2415,9 @@ impl Resolver<'_> {
                     self.types.i64()
                 } else if name == "Mutex" {
                     // GL-11c R9（2027-01-02）：host 互斥量句柄 v1（i64 不透明句柄）。
+                    self.types.i64()
+                } else if name == "Condvar" {
+                    // GL-11c R9（2027-01-02）：host 条件变量句柄 v1（i64 不透明句柄）。
                     self.types.i64()
                 } else if name == "ErrorKind" {
                     // GL-08（2027-01-02）：`std::io::ErrorKind`（稳定无堆错误类别）。
@@ -10008,6 +10012,11 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("sync", "mutex_lock") => Some("sync.mutex_lock"),
         ("sync", "mutex_unlock") => Some("sync.mutex_unlock"),
         ("sync", "mutex_free") => Some("sync.mutex_free"),
+        ("sync", "condvar_new") => Some("sync.condvar_new"),
+        ("sync", "condvar_wait") => Some("sync.condvar_wait"),
+        ("sync", "condvar_signal") => Some("sync.condvar_signal"),
+        ("sync", "condvar_broadcast") => Some("sync.condvar_broadcast"),
+        ("sync", "condvar_free") => Some("sync.condvar_free"),
         ("str", "chars") => Some("str.chars"),
         ("str", "char_indices") => Some("str.char_indices"),
         ("str", "bytes") => Some("str.bytes"),

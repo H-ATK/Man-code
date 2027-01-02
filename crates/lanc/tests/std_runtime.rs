@@ -1090,6 +1090,24 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-PLATFORM-NO-THREADS",
         ),
         (
+            "sync_condvar_new_wrong_arity",
+            "let _o = std::sync::condvar_new(1i64)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "sync_condvar_wait_wrong_type",
+            "let _b = std::sync::condvar_wait(1i64, true)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "freestanding_condvar_new",
+            "let _o = std::sync::condvar_new()",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-THREADS",
+        ),
+        (
             "file_raii_requires_mut_ref",
             "let r = std::fs::create(\"x\")\n    let f: File = match r { Option::Some(x) => x, Option::None => { return 0i64 } }\n    let d: [u8; 1] = [1u8]\n    let _w = std::fs::write_some(f, &d)",
             vec!["--check"],
@@ -3736,4 +3754,71 @@ fn main() i64 {
     let sp = p.to_str().expect("utf8").to_string();
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "Mutex 互斥程序应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-11c R9：Mutex + Condvar 跨线程等待/唤醒——worker 持锁检查 READY，
+/// 为 0 时 condvar_wait 释放锁并阻塞；main 持锁置 READY=1 后 signal，再解锁；
+/// join 应成功返回（无死锁），随后释放 condvar/mutex。
+#[test]
+fn host_std_sync_condvar_wakes_waiter() {
+    let home = prepare("home_condvar");
+    let dir = prepare("condvar");
+    let src = r#"{HDR}use std::sync::Mutex
+use std::sync::Condvar
+use std::thread::Thread
+static mut M: i64 = 0i64
+static mut CV: i64 = 0i64
+static mut READY: i64 = 0i64
+fn worker() {
+    unsafe {
+        let mut m: i64 = 0i64
+        m = *M
+        if !std::sync::mutex_lock(m) { return }
+        let mut r: i64 = 0i64
+        r = *READY
+        while r == 0i64 {
+            let _w = std::sync::condvar_wait(*CV, m)
+            r = *READY
+        }
+        let _ = std::sync::mutex_unlock(m)
+    }
+}
+fn main() i64 {
+    let mo = std::sync::mutex_new()
+    let m: Mutex = match mo {
+        Option::Some(x) => x,
+        Option::None => { return 1i64 },
+    }
+    let co = std::sync::condvar_new()
+    let c: Condvar = match co {
+        Option::Some(x) => x,
+        Option::None => { return 2i64 },
+    }
+    unsafe {
+        *M = m
+        *CV = c
+        *READY = 0i64
+    }
+    let f: fn() = worker
+    let o = std::thread::spawn(f)
+    let t: Thread = match o {
+        Option::Some(x) => x,
+        Option::None => { return 3i64 },
+    }
+    if !std::sync::mutex_lock(m) { return 4i64 }
+    unsafe { *READY = 1i64 }
+    if !std::sync::condvar_signal(c) { return 5i64 }
+    if !std::sync::mutex_unlock(m) { return 6i64 }
+    if !std::thread::join(t) { return 7i64 }
+    if !std::sync::condvar_free(c) { return 8i64 }
+    if !std::sync::mutex_free(m) { return 9i64 }
+    return 0i64
+}
+"#
+    .replace("{HDR}", HDR);
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "Condvar 等待/唤醒程序应 exit 0：{out}{err}");
 }
