@@ -8701,6 +8701,23 @@ impl<'a> FnBuilder<'a> {
 
     // ---------------- 表达式 ----------------
 
+    /// 2027-01-02 GL-04f：`&String`/`&&str` 等引用链在格式化前自动解引用到 `String`/`&str`。
+    /// 引用操作数是地点（`Operand::Copy(place)`）时，直接叠加 `Deref` 投影即可（只读，不消费）。
+    fn deref_format_operand(&self, op: Operand, mut ty: TyId, n: u32) -> Option<Operand> {
+        let Operand::Copy(mut place) = op else {
+            return None;
+        };
+        for _ in 0..n {
+            let inner = match self.types.data(ty) {
+                TyData::Ref { inner, .. } => *inner,
+                _ => return None,
+            };
+            place.projections.push(Projection::Deref { ty: inner });
+            ty = inner;
+        }
+        Some(Operand::Copy(place))
+    }
+
     /// L5-format D：把 HIR 的 `Format` 字面量降成 MIR 片段表
     /// （`format` / `print` / `format_into` 三个 sink 共用这一份）。
     fn lower_format_parts(&mut self, fmt: &l_hir::HirExpr) -> Option<Vec<crate::mir::FormatPart>> {
@@ -8719,7 +8736,19 @@ impl<'a> FnBuilder<'a> {
                 l_hir::HirFormatPart::Interp { expr: e, spec } => {
                     let ety = e.ty?;
                     let value = self.lower_operand(e)?;
-                    if self.types.is_integer(ety) {
+                    let mut base = ety;
+                    let mut refs = 0u32;
+                    while let TyData::Ref { inner, .. } = self.types.data(base) {
+                        base = *inner;
+                        refs += 1;
+                    }
+                    if refs >= 1 && matches!(self.types.data(base), TyData::String) {
+                        let value = self.deref_format_operand(value, ety, refs)?;
+                        mir_parts.push(crate::mir::FormatPart::String { value, spec: *spec });
+                    } else if refs >= 2 && matches!(self.types.data(base), TyData::Str) {
+                        let value = self.deref_format_operand(value, ety, refs - 1)?;
+                        mir_parts.push(crate::mir::FormatPart::Str { value, spec: *spec });
+                    } else if self.types.is_integer(ety) {
                         mir_parts.push(crate::mir::FormatPart::Int {
                             value,
                             ty: ety,

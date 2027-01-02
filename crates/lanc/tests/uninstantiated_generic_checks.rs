@@ -268,6 +268,39 @@ fn maybe_expr_ok<T>(x: T) T {
     let _ = m
     return x
 }
+struct AssocPt {
+    x: i64,
+}
+impl AssocPt {
+    fn make(v: i64) AssocPt {
+        return AssocPt(v)
+    }
+}
+enum AssocColor {
+    Red,
+}
+impl AssocColor {
+    fn make() AssocColor {
+        return AssocColor::Red
+    }
+}
+struct AssocW<T> {
+    v: T,
+}
+impl<T> AssocW<T> {
+    fn make(v: T) AssocW<T> {
+        return AssocW(v)
+    }
+}
+fn assoc_ok<T>(x: T) T {
+    let p: AssocPt = AssocPt::make(1i64)
+    let _ = p
+    let c: AssocColor = AssocColor::make()
+    let _ = c
+    let w: AssocW<T> = AssocW::make(x)
+    let _ = w
+    return x
+}
 fn known_shapes_ok<T>(p: KnownPt, q: KnownTup, c: KnownColor, x: T) T {
     let KnownPt { x: a, y: b } = p
     let _ = a
@@ -1030,6 +1063,41 @@ fn f<T>(x: T) T {
     return x
 }"#,
             "E-VARIANT-UNKNOWN",
+        ),
+        (
+            "assoc_fn_unknown.man",
+            r#"struct Pt {
+    x: i64,
+}
+impl Pt {
+    fn make(v: i64) Pt {
+        return Pt(v)
+    }
+}
+fn f<T>(x: T) T {
+    let p: Pt = Pt::nope(1i64)
+    let _ = p
+    return x
+}"#,
+            "E-METHOD-NOT-FOUND",
+        ),
+        (
+            "assoc_fn_unknown_turbofish.man",
+            r#"struct Pt {
+    x: i64,
+}
+impl Pt {
+    fn make<U>(v: U) Pt {
+        let _ = v
+        return Pt(1i64)
+    }
+}
+fn f<T>(x: T) T {
+    let p: Pt = Pt::nope::<i64>(1i64)
+    let _ = p
+    return x
+}"#,
+            "E-METHOD-NOT-FOUND",
         ),
     ];
     for (name, decl, code) in cases {

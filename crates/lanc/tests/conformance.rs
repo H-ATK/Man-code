@@ -2979,10 +2979,10 @@ fn f() u64 {
         "E-FORMAT-TYPE",
     ));
     cases.push(neg_case(
-        "format_refstring_type",
+        "format_refint_type",
         r#"fn f() {
-    let s: String = string_new()
-    let r: &String = &s
+    let x: i64 = 5i64
+    let r: &i64 = &x
     let t = format("@{r}")
 }
 "#,

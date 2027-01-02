@@ -1901,11 +1901,17 @@ impl Checker<'_> {
                             // 第 247 轮：`&str`/`&mut str`（运行时胖指针）也可插值——lower 走
                             // `FormatPart::Str`（`__man_string_push_str`/kprint 读 ptr+len）。
                             // 2027-01-01 GL-04f：`String` 值也可直接插值（不消费，读 ptr/len）；`char` 插值 UTF-8 编码输出；裸指针输出 `0x` 十六进制；`&String`/`&[T]`/结构体等仍拒绝。
-                            let str_ref = matches!(
-                                self.types.data(t),
-                                TyData::Ref { inner, .. }
-                                    if matches!(self.types.data(*inner), TyData::Str)
-                            );
+                            // 2027-01-02 GL-04f：`&str`/`&mut str` 之外，允许引用链
+                            //（`&&str`、`&String`、`&mut String`、`&&String` 等）：lower 自动解引用。
+                            let mut base = t;
+                            let mut refs = 0usize;
+                            while let TyData::Ref { inner, .. } = self.types.data(base) {
+                                base = *inner;
+                                refs += 1;
+                            }
+                            let str_ref = refs >= 1 && matches!(self.types.data(base), TyData::Str);
+                            let string_ref =
+                                refs >= 1 && matches!(self.types.data(base), TyData::String);
                             let ok = self.types.is_integer(t)
                                 || self.types.is_float(t)
                                 || matches!(
@@ -1913,17 +1919,18 @@ impl Checker<'_> {
                                     TyData::Bool | TyData::Str | TyData::String | TyData::Char
                                 )
                                 || matches!(self.types.data(t), TyData::Ptr { .. })
-                                || str_ref;
+                                || str_ref
+                                || string_ref;
                             if !ok {
                                 let span = e.span;
                                 self.diags.push(
                                     Diagnostic::error(
                                         codes::FORMAT_TYPE,
                                         span,
-                                        "`@{...}` 里只能是整数 / 浮点 / `str` / `&str` / `String` / `bool` / `char` / 裸指针",
+                                        "`@{...}` 里只能是整数 / 浮点 / `str` / `&str` / `&&str` / `String` / `&String` / `bool` / `char` / 裸指针",
                                     )
                                     .with_help(
-                                        "其他类型先转成字符串，或改用别的方式（`&String` 先转 `&str`）",
+                                        "其他类型先转成字符串，或改用别的方式（`&String`/`&&str` 可直接插值，其余引用先解引用或转 `&str`）",
                                     ),
                                 );
                             }

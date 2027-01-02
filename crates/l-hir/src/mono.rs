@@ -11891,6 +11891,30 @@ impl<'a> Mono<'a> {
                 )
             })
             .collect();
+        // 2027-01-02 GL-04b：已知类型可用的关联函数（无接收者方法；inherent 与 trait impl 均算）。
+        let mut assoc_fns: HashMap<String, Vec<String>> = HashMap::new();
+        for imp in self
+            .all_inherent_impls
+            .iter()
+            .chain(self.trait_impls.iter())
+        {
+            let root = match &imp.self_ty {
+                Type::Named(n) => Some(n.clone()),
+                Type::Generic { name, .. } => Some(name.clone()),
+                _ => None,
+            };
+            let Some(root) = root else {
+                continue;
+            };
+            for m in &imp.methods {
+                if m.receiver.is_none() {
+                    let entry = assoc_fns.entry(root.clone()).or_default();
+                    if !entry.contains(&m.name) {
+                        entry.push(m.name.clone());
+                    }
+                }
+            }
+        }
         let mut diags: Vec<(Span, &'static str, String, &'static str)> = Vec::new();
         // 2027-01-02 GL-04b：trait 方法名重复检查（含非泛型 trait；与是否实例化无关）。
         for t in self.all_traits.values() {
@@ -11957,6 +11981,7 @@ impl<'a> Mono<'a> {
                             &known_traits,
                             &struct_fields,
                             &enum_variants,
+                            &assoc_fns,
                             &mut diags,
                         );
                     }
@@ -12323,6 +12348,7 @@ impl<'a> Mono<'a> {
                                     &known_traits,
                                     &struct_fields,
                                     &enum_variants,
+                                    &assoc_fns,
                                     &mut diags,
                                 );
                             }
@@ -12403,6 +12429,7 @@ impl<'a> Mono<'a> {
                                     &known_traits,
                                     &struct_fields,
                                     &enum_variants,
+                                    &assoc_fns,
                                     &mut diags,
                                 );
                             }
@@ -13218,6 +13245,7 @@ fn collect_unknown_body_types(
     known_traits: &HashSet<String>,
     struct_fields: &HashMap<String, Vec<String>>,
     enum_variants: &HashMap<String, Vec<String>>,
+    assoc_fns: &HashMap<String, Vec<String>>,
     diags: &mut Vec<(Span, &'static str, String, &'static str)>,
 ) {
     for stmt in &block.stmts {
@@ -13238,6 +13266,7 @@ fn collect_unknown_body_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
                 if let Some(t) = ty {
@@ -13262,6 +13291,7 @@ fn collect_unknown_body_types(
                         known_traits,
                         struct_fields,
                         enum_variants,
+                        assoc_fns,
                         diags,
                     );
                 }
@@ -13275,6 +13305,7 @@ fn collect_unknown_body_types(
                 known_traits,
                 struct_fields,
                 enum_variants,
+                assoc_fns,
                 diags,
             ),
             Stmt::Assign { place, value, .. } | Stmt::AssignOp { place, value, .. } => {
@@ -13287,6 +13318,7 @@ fn collect_unknown_body_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
                 collect_unknown_expr_types(
@@ -13298,6 +13330,7 @@ fn collect_unknown_body_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
             }
@@ -13311,6 +13344,7 @@ fn collect_unknown_body_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
                 collect_unknown_body_types(
@@ -13322,6 +13356,7 @@ fn collect_unknown_body_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
             }
@@ -13338,6 +13373,7 @@ fn collect_unknown_body_types(
                         known_traits,
                         struct_fields,
                         enum_variants,
+                        assoc_fns,
                         diags,
                     );
                 }
@@ -13350,6 +13386,7 @@ fn collect_unknown_body_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
             }
@@ -13363,6 +13400,7 @@ fn collect_unknown_body_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
                 collect_unknown_body_types(
@@ -13374,6 +13412,7 @@ fn collect_unknown_body_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
             }
@@ -13387,6 +13426,7 @@ fn collect_unknown_body_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
             }
@@ -13405,6 +13445,7 @@ fn collect_unknown_body_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
                 collect_unknown_body_types(
@@ -13416,6 +13457,7 @@ fn collect_unknown_body_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
                 if let Some(o) = otherwise {
@@ -13428,6 +13470,7 @@ fn collect_unknown_body_types(
                         known_traits,
                         struct_fields,
                         enum_variants,
+                        assoc_fns,
                         diags,
                     );
                 }
@@ -13449,6 +13492,7 @@ fn collect_unknown_body_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
                 collect_unknown_expr_types(
@@ -13460,6 +13504,7 @@ fn collect_unknown_body_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
                 if let Some(g) = guard {
@@ -13472,6 +13517,7 @@ fn collect_unknown_body_types(
                         known_traits,
                         struct_fields,
                         enum_variants,
+                        assoc_fns,
                         diags,
                     );
                 }
@@ -13484,6 +13530,7 @@ fn collect_unknown_body_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
                 if let Some(o) = otherwise {
@@ -13496,6 +13543,7 @@ fn collect_unknown_body_types(
                         known_traits,
                         struct_fields,
                         enum_variants,
+                        assoc_fns,
                         diags,
                     );
                 }
@@ -13516,6 +13564,7 @@ fn collect_unknown_body_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
                 collect_unknown_expr_types(
@@ -13527,6 +13576,7 @@ fn collect_unknown_body_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
                 if let Some(g) = guard {
@@ -13539,6 +13589,7 @@ fn collect_unknown_body_types(
                         known_traits,
                         struct_fields,
                         enum_variants,
+                        assoc_fns,
                         diags,
                     );
                 }
@@ -13551,6 +13602,7 @@ fn collect_unknown_body_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
             }
@@ -13563,6 +13615,7 @@ fn collect_unknown_body_types(
                 known_traits,
                 struct_fields,
                 enum_variants,
+                assoc_fns,
                 diags,
             ),
             Stmt::Return { value, .. } => {
@@ -13576,6 +13629,7 @@ fn collect_unknown_body_types(
                         known_traits,
                         struct_fields,
                         enum_variants,
+                        assoc_fns,
                         diags,
                     );
                 }
@@ -13593,6 +13647,7 @@ fn collect_unknown_body_types(
             known_traits,
             struct_fields,
             enum_variants,
+            assoc_fns,
             diags,
         );
     }
@@ -13607,6 +13662,7 @@ fn collect_unknown_else_stmt(
     known_traits: &HashSet<String>,
     struct_fields: &HashMap<String, Vec<String>>,
     enum_variants: &HashMap<String, Vec<String>>,
+    assoc_fns: &HashMap<String, Vec<String>>,
     diags: &mut Vec<(Span, &'static str, String, &'static str)>,
 ) {
     match stmt {
@@ -13625,6 +13681,7 @@ fn collect_unknown_else_stmt(
                 known_traits,
                 struct_fields,
                 enum_variants,
+                assoc_fns,
                 diags,
             );
             collect_unknown_body_types(
@@ -13636,6 +13693,7 @@ fn collect_unknown_else_stmt(
                 known_traits,
                 struct_fields,
                 enum_variants,
+                assoc_fns,
                 diags,
             );
             if let Some(o) = otherwise {
@@ -13648,6 +13706,7 @@ fn collect_unknown_else_stmt(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
             }
@@ -13669,6 +13728,7 @@ fn collect_unknown_else_stmt(
                 known_traits,
                 struct_fields,
                 enum_variants,
+                assoc_fns,
                 diags,
             );
             collect_unknown_expr_types(
@@ -13680,6 +13740,7 @@ fn collect_unknown_else_stmt(
                 known_traits,
                 struct_fields,
                 enum_variants,
+                assoc_fns,
                 diags,
             );
             if let Some(g) = guard {
@@ -13692,6 +13753,7 @@ fn collect_unknown_else_stmt(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
             }
@@ -13704,6 +13766,7 @@ fn collect_unknown_else_stmt(
                 known_traits,
                 struct_fields,
                 enum_variants,
+                assoc_fns,
                 diags,
             );
             if let Some(o) = otherwise {
@@ -13716,6 +13779,7 @@ fn collect_unknown_else_stmt(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
             }
@@ -13736,6 +13800,7 @@ fn collect_unknown_else_stmt(
                 known_traits,
                 struct_fields,
                 enum_variants,
+                assoc_fns,
                 diags,
             );
             collect_unknown_expr_types(
@@ -13747,6 +13812,7 @@ fn collect_unknown_else_stmt(
                 known_traits,
                 struct_fields,
                 enum_variants,
+                assoc_fns,
                 diags,
             );
             if let Some(g) = guard {
@@ -13759,6 +13825,7 @@ fn collect_unknown_else_stmt(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
             }
@@ -13771,6 +13838,7 @@ fn collect_unknown_else_stmt(
                 known_traits,
                 struct_fields,
                 enum_variants,
+                assoc_fns,
                 diags,
             );
         }
@@ -13787,6 +13855,7 @@ fn collect_unknown_expr_types(
     known_traits: &HashSet<String>,
     struct_fields: &HashMap<String, Vec<String>>,
     enum_variants: &HashMap<String, Vec<String>>,
+    assoc_fns: &HashMap<String, Vec<String>>,
     diags: &mut Vec<(Span, &'static str, String, &'static str)>,
 ) {
     let span = e.span();
@@ -13804,11 +13873,28 @@ fn collect_unknown_expr_types(
                 if !type_scope.contains(root) {
                     if let Some(vs) = enum_variants.get(root) {
                         if !vs.iter().any(|v| v == &path[1]) {
+                            let is_assoc = assoc_fns
+                                .get(root)
+                                .map_or(false, |fs| fs.iter().any(|f| f == &path[1]));
+                            if !is_assoc {
+                                diags.push((
+                                    *span,
+                                    codes::VARIANT_UNKNOWN,
+                                    format!("枚举 `{root}` 没有变体 `{}`", path[1]),
+                                    "检查枚举变体名拼写，或查看枚举声明",
+                                ));
+                            }
+                        }
+                    } else if struct_fields.contains_key(root) {
+                        let is_assoc = assoc_fns
+                            .get(root)
+                            .map_or(false, |fs| fs.iter().any(|f| f == &path[1]));
+                        if !is_assoc {
                             diags.push((
                                 *span,
-                                codes::VARIANT_UNKNOWN,
-                                format!("枚举 `{root}` 没有变体 `{}`", path[1]),
-                                "检查枚举变体名拼写，或查看枚举声明",
+                                codes::METHOD_NOT_FOUND,
+                                format!("类型 `{root}` 没有关联函数 `{}`", path[1]),
+                                "检查关联函数名拼写，或查看该类型的 impl",
                             ));
                         }
                     }
@@ -13826,11 +13912,28 @@ fn collect_unknown_expr_types(
             if let Some(v) = rest.first() {
                 if let Some(vs) = enum_variants.get(name) {
                     if !vs.iter().any(|x| x == v) {
+                        let is_assoc = assoc_fns
+                            .get(name)
+                            .map_or(false, |fs| fs.iter().any(|f| f == v));
+                        if !is_assoc {
+                            diags.push((
+                                *gspan,
+                                codes::VARIANT_UNKNOWN,
+                                format!("枚举 `{name}` 没有变体 `{v}`"),
+                                "检查枚举变体名拼写，或查看枚举声明",
+                            ));
+                        }
+                    }
+                } else if struct_fields.contains_key(name) && !type_scope.contains(name) {
+                    let is_assoc = assoc_fns
+                        .get(name)
+                        .map_or(false, |fs| fs.iter().any(|f| f == v));
+                    if !is_assoc {
                         diags.push((
                             *gspan,
-                            codes::VARIANT_UNKNOWN,
-                            format!("枚举 `{name}` 没有变体 `{v}`"),
-                            "检查枚举变体名拼写，或查看枚举声明",
+                            codes::METHOD_NOT_FOUND,
+                            format!("类型 `{name}` 没有关联函数 `{v}`"),
+                            "检查关联函数名拼写，或查看该类型的 impl",
                         ));
                     }
                 }
@@ -13868,6 +13971,7 @@ fn collect_unknown_expr_types(
                 known_traits,
                 struct_fields,
                 enum_variants,
+                assoc_fns,
                 diags,
             )
         }
@@ -13882,6 +13986,7 @@ fn collect_unknown_expr_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
             }
@@ -13896,6 +14001,7 @@ fn collect_unknown_expr_types(
                 known_traits,
                 struct_fields,
                 enum_variants,
+                assoc_fns,
                 diags,
             );
             push_unknown_type_diag(
@@ -13939,6 +14045,7 @@ fn collect_unknown_expr_types(
                 known_traits,
                 struct_fields,
                 enum_variants,
+                assoc_fns,
                 diags,
             );
             for a in args {
@@ -13951,6 +14058,7 @@ fn collect_unknown_expr_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
             }
@@ -13970,6 +14078,7 @@ fn collect_unknown_expr_types(
                 known_traits,
                 struct_fields,
                 enum_variants,
+                assoc_fns,
                 diags,
             );
             for t in type_args {
@@ -13994,6 +14103,7 @@ fn collect_unknown_expr_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
             }
@@ -14009,6 +14119,7 @@ fn collect_unknown_expr_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
             }
@@ -14025,6 +14136,7 @@ fn collect_unknown_expr_types(
                 known_traits,
                 struct_fields,
                 enum_variants,
+                assoc_fns,
                 diags,
             );
             for x in [start, end].into_iter().flatten() {
@@ -14037,6 +14149,7 @@ fn collect_unknown_expr_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
             }
@@ -14050,6 +14163,7 @@ fn collect_unknown_expr_types(
             known_traits,
             struct_fields,
             enum_variants,
+            assoc_fns,
             diags,
         ),
         Expr::FormatStr { parts, .. } => {
@@ -14064,6 +14178,7 @@ fn collect_unknown_expr_types(
                         known_traits,
                         struct_fields,
                         enum_variants,
+                        assoc_fns,
                         diags,
                     );
                 }
@@ -14080,6 +14195,7 @@ fn collect_unknown_expr_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
             }
@@ -14095,6 +14211,7 @@ fn collect_unknown_expr_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
             }
@@ -14111,6 +14228,7 @@ fn collect_unknown_expr_types(
                 known_traits,
                 struct_fields,
                 enum_variants,
+                assoc_fns,
                 diags,
             );
             for arm in arms {
@@ -14123,6 +14241,7 @@ fn collect_unknown_expr_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
                 if let Some(g) = &arm.guard {
@@ -14135,6 +14254,7 @@ fn collect_unknown_expr_types(
                         known_traits,
                         struct_fields,
                         enum_variants,
+                        assoc_fns,
                         diags,
                     );
                 }
@@ -14147,6 +14267,7 @@ fn collect_unknown_expr_types(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
             }
@@ -14185,6 +14306,7 @@ fn collect_unknown_expr_types(
                 known_traits,
                 struct_fields,
                 enum_variants,
+                assoc_fns,
                 diags,
             );
         }
@@ -14788,6 +14910,7 @@ fn check_pat_type_names(
     known_traits: &HashSet<String>,
     struct_fields: &HashMap<String, Vec<String>>,
     enum_variants: &HashMap<String, Vec<String>>,
+    assoc_fns: &HashMap<String, Vec<String>>,
     diags: &mut Vec<(Span, &'static str, String, &'static str)>,
 ) {
     match pat {
@@ -14904,6 +15027,7 @@ fn check_pat_type_names(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
             }
@@ -14920,6 +15044,7 @@ fn check_pat_type_names(
                     known_traits,
                     struct_fields,
                     enum_variants,
+                    assoc_fns,
                     diags,
                 );
             }
@@ -14934,6 +15059,7 @@ fn check_pat_type_names(
             known_traits,
             struct_fields,
             enum_variants,
+            assoc_fns,
             diags,
         ),
         Pat::Field { pat, .. } => check_pat_type_names(
@@ -14946,6 +15072,7 @@ fn check_pat_type_names(
             known_traits,
             struct_fields,
             enum_variants,
+            assoc_fns,
             diags,
         ),
         Pat::Ident { .. } | Pat::Wild | Pat::Error => {}
@@ -14961,6 +15088,7 @@ fn check_match_pat_type_names(
     known_traits: &HashSet<String>,
     struct_fields: &HashMap<String, Vec<String>>,
     enum_variants: &HashMap<String, Vec<String>>,
+    assoc_fns: &HashMap<String, Vec<String>>,
     diags: &mut Vec<(Span, &'static str, String, &'static str)>,
 ) {
     match pat {
@@ -15040,6 +15168,7 @@ fn check_match_pat_type_names(
             known_traits,
             struct_fields,
             enum_variants,
+            assoc_fns,
             diags,
         ),
         _ => {}

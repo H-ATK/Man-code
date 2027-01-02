@@ -5,7 +5,8 @@
 //! - `@@` 转义与插值混用（`@@` → 字面 `@`，不只是 `@@` 单独出现）；
 //! - `@name` 只接受裸标识符、`@{expr}` 接受任意表达式（含字段/算术）；
 //! - `@{}` 空 / 尾部裸 `@` → `E-PARSE-EXPR`；
-//! - 不支持类型（`&String`）→ `E-FORMAT-TYPE`（`Display` 未实现）；`String`/`char` 值自 2027-01-01 起可直接插值（见 `format_spec.rs`）。
+//! - 引用链插值：`&String`/`&mut String`/`&&str` 自动解引用后输出（2027-01-02）；不支持类型（`&i64`）→ `E-FORMAT-TYPE`；
+//!   `String`/`char` 值自 2027-01-01 起可直接插值（见 `format_spec.rs`）。
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -116,19 +117,32 @@ fn empty_brace_and_trailing_at_are_parse_errors() {
     }
 }
 
-/// 不支持的插值类型：`&String` → `E-FORMAT-TYPE`（`Display` 未实现；`String`/`char` 值已支持）。
+/// 2027-01-02 GL-04f：`&String`/`&mut String`/`&&str` 自动解引用后插值（含宽度说明符）。
 #[test]
-fn at_brace_rejects_ref_string() {
-    let cases = [(
+fn at_brace_accepts_ref_strings() {
+    let (c, out, err) = run(
         "refstring",
-        "fn main() i64 {\n    let s: String = string_from(\"hi\")\n    let r: &String = &s\n    print(\"v=@{r}\\n\")\n    return 0i64\n}\n",
-    )];
-    for (tag, body) in cases {
-        let (c, _, err) = check(tag, body);
-        assert_eq!(c, Some(1), "[{tag}] 应报错：{err}");
-        assert!(
-            err.contains("E-FORMAT-TYPE"),
-            "[{tag}] 应报 E-FORMAT-TYPE：{err}"
-        );
-    }
+        "fn main() i64 {\n    let s: String = string_from(\"hi\")\n    let r: &String = &s\n    print(\"a=@{r} b=@{r:>5}\\n\")\n    let mut u: String = string_from(\"zz\")\n    let rm: &mut String = &mut u\n    print(\"d=@{rm}\\n\")\n    let t: &str = \"xy\"\n    let rr: &&str = &t\n    print(\"c=@{rr}\\n\")\n    return 0i64\n}\n",
+    );
+    assert_eq!(c, Some(0), "引用链插值应可运行：{out}{err}");
+    assert!(
+        out.contains("a=hi b=   hi"),
+        "&String 与宽度说明符：{out:?}"
+    );
+    assert!(out.contains("d=zz"), "&mut String：{out:?}");
+    assert!(out.contains("c=xy"), "&&str：{out:?}");
+}
+
+/// 其他安全引用仍拒绝：`&i64` → `E-FORMAT-TYPE`。
+#[test]
+fn at_brace_rejects_int_ref() {
+    let (c, _, err) = check(
+        "refint",
+        "fn main() i64 {\n    let x: i64 = 5i64\n    let rx: &i64 = &x\n    print(\"bad=@{rx}\\n\")\n    return 0i64\n}\n",
+    );
+    assert_eq!(c, Some(1), "&i64 应报错：{err}");
+    assert!(
+        err.contains("E-FORMAT-TYPE"),
+        "&i64 应报 E-FORMAT-TYPE：{err}"
+    );
 }
