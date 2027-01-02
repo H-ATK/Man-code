@@ -4545,6 +4545,10 @@ impl<'a> Mono<'a> {
                                     }
                                 }
                             }
+                            // 2027-01-02 GL-11a：泛型枚举构造 `Opt::<usize>::Some(x)` → 类型 Opt。
+                            if self.all_enums.contains_key(name) {
+                                return Some(name.clone());
+                            }
                         }
                         Expr::GenericPath { name, rest, .. } if rest.is_empty() => {
                             // 2027-01-02 GL-11a：泛型结构体构造 `W::<usize>(x)`——按结构体名推断。
@@ -4981,6 +4985,13 @@ impl<'a> Mono<'a> {
                     } if rest.is_empty() && self.generic_structs.contains_key(name) => {
                         Expr::Path(name.clone(), *span)
                     }
+                    // 2027-01-02 GL-11a：泛型枚举构造 `Opt::<usize>::Some(x)` → 变体构造。
+                    Expr::GenericPath {
+                        name, rest, span, ..
+                    } if rest.len() == 1 && self.all_enums.contains_key(name) => Expr::Variant {
+                        path: vec![name.clone(), rest[0].clone()],
+                        span: *span,
+                    },
                     other => other.clone(),
                 };
                 Ok(Expr::Call {
@@ -5075,6 +5086,13 @@ impl<'a> Mono<'a> {
             }
             Expr::Try { expr, span } => Ok(Expr::Try {
                 expr: Box::new(self.inline_ref_calls_in_expr(expr, env, bound, depth, fuel)?),
+                span: *span,
+            }),
+            // 2027-01-02 GL-11a：泛型枚举单元变体 `Opt::<usize>::None` → 变体值。
+            Expr::GenericPath {
+                name, rest, span, ..
+            } if rest.len() == 1 && self.all_enums.contains_key(name) => Ok(Expr::Variant {
+                path: vec![name.clone(), rest[0].clone()],
                 span: *span,
             }),
             other => Ok(other.clone()),

@@ -1727,3 +1727,59 @@ fn main() i64 {
         "const 求值 impl<const N> B<N> 的 const 方法经引用局部接收者（p.addn/q.getn 绑定 N）应 exit 0：{out}{err}"
     );
 }
+
+#[test]
+fn const_generic_fn_generic_enum_method_run() {
+    let body = r#"
+enum Opt<T> {
+    None,
+    Some(T)
+}
+impl<T> Opt<T> {
+    const fn is_some(&self) bool {
+        return match *self {
+            Opt::<T>::None => false,
+            Opt::<T>::Some(v) => true
+        }
+    }
+}
+impl Opt<usize> {
+    const fn val(&self) usize {
+        return match *self {
+            Opt::<usize>::None => 0usize,
+            Opt::<usize>::Some(v) => v
+        }
+    }
+}
+const fn use1(x: usize) usize {
+    let o: Opt<usize> = Opt::<usize>::Some(x)
+    return o.val()
+}
+const fn use2(x: usize) usize {
+    let o: Opt<usize> = Opt::<usize>::Some(x)
+    if o.is_some() { return 1usize }
+    return 0usize
+}
+const fn use3(x: usize) usize {
+    let o: Opt<usize> = Opt::<usize>::None
+    if o.is_some() { return 1usize }
+    return 0usize
+}
+fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
+fn main() i64 {
+    let o: Opt<usize> = Opt::<usize>::Some(3usize)
+    if o.val() != 3usize { return 99i64 }
+    if o.is_some() != true { return 98i64 }
+    if buf::<use1(4usize)>([0u8; 4]) != 4i64 { return 1i64 }
+    if buf::<use2(5usize)>([0u8; 1]) != 1i64 { return 2i64 }
+    if buf::<use3(5usize)>([0u8; 0]) != 0i64 { return 3i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("generic-enum-method", body, "--run");
+    assert_eq!(
+        c,
+        Some(0),
+        "const 求值泛型枚举 const 方法（Opt::<usize>::Some/None、impl<T> 与具体 impl、turbofish 模式）应 exit 0：{out}{err}"
+    );
+}
