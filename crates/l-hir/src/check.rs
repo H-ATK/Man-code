@@ -1705,6 +1705,28 @@ impl Checker<'_> {
                 let vec_u8_ty = self.types.vec_ty(u8_ty);
                 Some(option_ty_for(self.types, vec_u8_ty))
             }
+            "fs.read_result" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::read_result` 需要 1 个参数：`std::fs::read_result(path: &Path) -> Result<Vec<u8>, Error>`",
+                    ));
+                } else {
+                    self.check_std_str_arg(
+                        &mut args[0],
+                        str_ref,
+                        "std::fs::read_result 的路径参数",
+                    );
+                }
+                let u8_ty = self.types.u8();
+                let vec_u8_ty = self.types.vec_ty(u8_ty);
+                // codegen 复用 `__man_std_fs_read_bytes`（写 Option<Vec<u8>>）；即使只调用
+                // `read_result`，也要登记该 Option 布局类型。
+                let _ = option_ty_for(self.types, vec_u8_ty);
+                let error_ty = io_error_ty_for(self.types);
+                Some(result_ty_for(self.types, vec_u8_ty, error_ty))
+            }
             "fs.write" => {
                 if args.len() != 2 {
                     self.diags.push(Diagnostic::error(

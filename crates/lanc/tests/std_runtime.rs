@@ -448,6 +448,24 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-PLATFORM-NO-FS",
         ),
         (
+            "fs_read_result_wrong_arity",
+            "let _r: Result<Vec<u8>, Error> = std::fs::read_result()",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "fs_read_result_wrong_type",
+            "let _r: Result<Vec<u8>, Error> = std::fs::read_result(1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "freestanding_fs_read_result",
+            "let _r: Result<Vec<u8>, Error> = std::fs::read_result(\"x\")",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-FS",
+        ),
+        (
             "fs_read_some_wrong_buf",
             "let _o: Option<i64> = std::fs::read_some(1i64, 2i64)",
             vec!["--check"],
@@ -2080,4 +2098,59 @@ fn main() i64 {{
     let sp = p.to_str().expect("utf8").to_string();
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "open_result 程序应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-08/GL-11c：`std::fs::read_result(path) -> Result<Vec<u8>, Error>`。
+/// Ok 返回原始字节（含 NUL/0xFF）；缺失文件 Err 保留 errno 并分类 NotFound。
+#[test]
+fn host_std_fs_read_result_ok_and_err() {
+    let home = prepare("home_readresult");
+    let dir = prepare("readresult");
+    let path = dir.join("raw.bin");
+    let missing = dir.join("missing_read_result.bin");
+    let man = |p: &Path| p.display().to_string().replace('\\', "/");
+    let src = format!(
+        r#"{HDR}use std::io::ErrorKind
+fn is_raw(v: Vec<u8>) bool {{
+    if vec_len(v) != 5usize {{ return false }}
+    if v[0] != 0u8 {{ return false }}
+    if v[1] != 1u8 {{ return false }}
+    if v[2] != 255u8 {{ return false }}
+    if v[3] != 65u8 {{ return false }}
+    if v[4] != 10u8 {{ return false }}
+    return true
+}}
+fn main() i64 {{
+    let data: [u8; 5] = [0u8, 1u8, 255u8, 65u8, 10u8]
+    if !std::fs::write("{}", &data) {{ return 1i64 }}
+    let r = std::fs::read_result("{}")
+    let mut rc: i64 = 0i64
+    match r {{
+        Result::Ok(v) => {{ if !is_raw(v) {{ rc = 2i64 }} }}
+        Result::Err(_e) => {{ rc = 3i64 }}
+    }}
+    if rc != 0i64 {{ return rc }}
+    let r2 = std::fs::read_result("{}")
+    match r2 {{
+        Result::Ok(_v) => {{ rc = 4i64 }}
+        Result::Err(e) => {{
+            if e.code == 0u32 {{ rc = 5i64 }}
+            rc = match e.kind {{
+                ErrorKind::NotFound => 0i64,
+                _ => 6i64,
+            }}
+        }}
+    }}
+    return rc
+}}
+"#,
+        man(&path),
+        man(&path),
+        man(&missing)
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "read_result 程序应 exit 0：{out}{err}");
 }
