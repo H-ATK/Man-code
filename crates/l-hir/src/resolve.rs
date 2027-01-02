@@ -2066,7 +2066,7 @@ impl Resolver<'_> {
             && u.path.get(1).map(|s| s == "alloc").unwrap_or(false)
             && u.path
                 .last()
-                .map(|s| s == "Layout" || is_layout_runtime_member(s))
+                .map(|s| s == "Layout" || s == "GlobalAlloc" || is_layout_runtime_member(s))
                 .unwrap_or(false);
         let unicode_import = u.path.first().map(|s| s == "std").unwrap_or(false)
             && u.path.get(1).map(|s| s == "str").unwrap_or(false)
@@ -2130,6 +2130,7 @@ impl Resolver<'_> {
                 || (module == "alloc" && member == "AllocError")
                 || (module == "alloc" && member == "Pool")
                 || (module == "alloc" && member == "Layout")
+                || (module == "alloc" && member == "GlobalAlloc")
                 || (module == "thread" && member == "Thread")
                 || (module == "sync" && member == "Mutex")
                 || (module == "sync" && member == "Condvar")

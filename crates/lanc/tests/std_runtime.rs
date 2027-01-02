@@ -4377,13 +4377,14 @@ static mut FREES: AtomicU64 = 0
 static mut LAST_FREE_SIZE: AtomicU64 = 0
 static mut LAST_FREE_ALIGN: AtomicU64 = 0
 use std::alloc::Layout
+use std::alloc::GlobalAlloc
 struct Bump {{
     tag: i64
 }}
 static A: Bump = Bump(0i64)
 #[global_allocator]
 static GLOBAL: Bump = Bump(1i64)
-impl Bump {{
+impl GlobalAlloc for Bump {{
     fn alloc(&self, layout: Layout) *mut u8 {{
         let n: usize = layout.size
         let align: usize = layout.align

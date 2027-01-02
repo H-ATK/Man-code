@@ -1291,6 +1291,33 @@ fn run_main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
+    // GL-11c R12（2027-01-02）：`std::alloc::GlobalAlloc` 是编译器提供的内置 trait——
+    // 用户导入它时注入 trait 声明（Man 类型语法不接受全限定类型，故同时注入 Layout 导入）。
+    // 这样 `impl GlobalAlloc for MyAlloc { fn alloc(&self, layout: Layout) ... }` 可被
+    // `#[global_allocator]` 的转发 shim 静态分派。
+    let uses_global_alloc_trait = program.items.iter().any(|it| {
+        matches!(
+            it,
+            l_frontend::ast::Item::Use(u)
+                if u.path.len() == 3
+                    && u.path[0] == "std"
+                    && u.path[1] == "alloc"
+                    && u.path[2] == "GlobalAlloc"
+        )
+    });
+    if uses_global_alloc_trait {
+        let trait_src = "use std::alloc::Layout\ntrait GlobalAlloc {\n    fn alloc(&self, layout: Layout) *mut u8\n    fn dealloc(&self, ptr: *mut u8, layout: Layout)\n}\n";
+        let fid = sources.add(
+            std::path::Path::new("<global_allocator_trait>"),
+            trait_src.to_string(),
+        );
+        let trait_ast = parse_with_file(trait_src, fid);
+        if report_map(&sources, diag_json, &trait_ast.diags) {
+            return ExitCode::FAILURE;
+        }
+        program.items.extend(trait_ast.program.items);
+    }
+
     // GL-04b：AST 级单态化前置 pass（泛型函数/类型/impl 的实例化、去重、预算、mangling 名）。
     // 放在库项+用户项合并之后、resolve 之前；错误即停（E-MONO-BUDGET / E-UNSUPPORTED / E-TYPE-MISMATCH）。
     let mono = l_hir::mono::monomorphize(&program, target_of(&chosen).pointer_bits);
@@ -1301,8 +1328,8 @@ fn run_main() -> ExitCode {
 
     // GL-11c R12（2027-01-02）：`#[global_allocator]` v1——在 AST 层合成 C ABI 的
     // `malloc/free` 转发函数，复用既有“用户注入分配器”路径（codegen 省 declare、容器/alloc
-    // 全部经 malloc/free 符号）。分配器对象是不可变 static，方法是 `alloc(&self, size, align)`
-    // 与 `dealloc(&self, ptr)`；v1 固定 align=16、free 不携带尺寸（见 13/24 章）。
+    // 全部经 malloc/free 符号）。分配器对象是不可变 static，方法是
+    // `alloc(&self, layout: Layout)` 与 `dealloc(&self, ptr, layout: Layout)`（见 13/24 章）。
     let shim_static = program.items.iter().find_map(|it| match it {
         l_frontend::ast::Item::Static { name, attrs, .. }
             if attrs.iter().any(|a| a.name == "global_allocator") =>
