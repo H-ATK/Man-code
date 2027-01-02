@@ -1334,6 +1334,10 @@ pub fn emit_module_opts_debug(
         || std_runtime_used(mir, "thread.tls_set")
         || std_runtime_used(mir, "thread.tls_get")
         || std_runtime_used(mir, "thread.tls_free");
+    let std_sync = std_runtime_used(mir, "sync.mutex_new")
+        || std_runtime_used(mir, "sync.mutex_lock")
+        || std_runtime_used(mir, "sync.mutex_unlock")
+        || std_runtime_used(mir, "sync.mutex_free");
     let std_locale_needed = std_env
         || std_read
         || std_readbytes
@@ -1373,6 +1377,7 @@ pub fn emit_module_opts_debug(
         || std_readdir
         || std_str_unicode
         || std_thread
+        || std_sync
     {
         let mut decls = String::new();
         if std_env {
@@ -1570,6 +1575,19 @@ pub fn emit_module_opts_debug(
                  declare i32 @pthread_setspecific(i32, ptr)\n\
                  declare ptr @pthread_getspecific(i32)\n\
                  declare i32 @pthread_key_delete(i32)\n"
+            });
+        }
+        if std_sync {
+            decls.push_str(if std_win {
+                "declare void @InitializeCriticalSection(ptr)\n\
+                 declare void @EnterCriticalSection(ptr)\n\
+                 declare void @LeaveCriticalSection(ptr)\n\
+                 declare void @DeleteCriticalSection(ptr)\n"
+            } else {
+                "declare i32 @pthread_mutex_init(ptr, ptr)\n\
+                 declare i32 @pthread_mutex_lock(ptr)\n\
+                 declare i32 @pthread_mutex_unlock(ptr)\n\
+                 declare i32 @pthread_mutex_destroy(ptr)\n"
             });
         }
         if std_time {
@@ -1813,6 +1831,143 @@ entry:
   %r = call i32 @pthread_key_delete(i32 %k32)
   %ok = icmp eq i32 %r, 0
   ret i1 %ok
+}
+
+"#,
+                    ));
+                }
+            }
+        }
+        if std_sync {
+            if let Some((pay, some_tag, none_tag)) = option_i64_layout(types) {
+                let fill = |h: &str| {
+                    h.replace("__PAY__", &pay.to_string())
+                        .replace("__SOME__", &some_tag.to_string())
+                        .replace("__NONE__", &none_tag.to_string())
+                };
+                if std_win {
+                    late_helpers.push_str(&fill(
+                        r#"define void @__man_std_mutex_new(ptr %out) {
+entry:
+  %p = call ptr @malloc(i64 64)
+  %nul = icmp eq ptr %p, null
+  br i1 %nul, label %none, label %go
+go:
+  call void @InitializeCriticalSection(ptr %p)
+  %hi = ptrtoint ptr %p to i64
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %hi, ptr %pay
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define i1 @__man_std_mutex_lock(i64 %h) {
+entry:
+  %z = icmp eq i64 %h, 0
+  br i1 %z, label %bad, label %go
+go:
+  %p = inttoptr i64 %h to ptr
+  call void @EnterCriticalSection(ptr %p)
+  ret i1 true
+bad:
+  ret i1 false
+}
+
+define i1 @__man_std_mutex_unlock(i64 %h) {
+entry:
+  %z = icmp eq i64 %h, 0
+  br i1 %z, label %bad, label %go
+go:
+  %p = inttoptr i64 %h to ptr
+  call void @LeaveCriticalSection(ptr %p)
+  ret i1 true
+bad:
+  ret i1 false
+}
+
+define i1 @__man_std_mutex_free(i64 %h) {
+entry:
+  %z = icmp eq i64 %h, 0
+  br i1 %z, label %bad, label %go
+go:
+  %p = inttoptr i64 %h to ptr
+  call void @DeleteCriticalSection(ptr %p)
+  call void @free(ptr %p)
+  ret i1 true
+bad:
+  ret i1 false
+}
+
+"#,
+                    ));
+                } else {
+                    late_helpers.push_str(&fill(
+                        r#"define void @__man_std_mutex_new(ptr %out) {
+entry:
+  %p = call ptr @malloc(i64 64)
+  %nul = icmp eq ptr %p, null
+  br i1 %nul, label %none, label %go
+go:
+  %r = call i32 @pthread_mutex_init(ptr %p, ptr null)
+  %bad = icmp ne i32 %r, 0
+  br i1 %bad, label %fail, label %ok
+fail:
+  call void @free(ptr %p)
+  br label %none
+ok:
+  %hi = ptrtoint ptr %p to i64
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %hi, ptr %pay
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define i1 @__man_std_mutex_lock(i64 %h) {
+entry:
+  %z = icmp eq i64 %h, 0
+  br i1 %z, label %bad, label %go
+go:
+  %p = inttoptr i64 %h to ptr
+  %r = call i32 @pthread_mutex_lock(ptr %p)
+  %ok = icmp eq i32 %r, 0
+  ret i1 %ok
+bad:
+  ret i1 false
+}
+
+define i1 @__man_std_mutex_unlock(i64 %h) {
+entry:
+  %z = icmp eq i64 %h, 0
+  br i1 %z, label %bad, label %go
+go:
+  %p = inttoptr i64 %h to ptr
+  %r = call i32 @pthread_mutex_unlock(ptr %p)
+  %ok = icmp eq i32 %r, 0
+  ret i1 %ok
+bad:
+  ret i1 false
+}
+
+define i1 @__man_std_mutex_free(i64 %h) {
+entry:
+  %z = icmp eq i64 %h, 0
+  br i1 %z, label %bad, label %go
+go:
+  %p = inttoptr i64 %h to ptr
+  %r = call i32 @pthread_mutex_destroy(ptr %p)
+  %ok = icmp eq i32 %r, 0
+  br i1 %ok, label %dofree, label %bad
+dofree:
+  call void @free(ptr %p)
+  ret i1 true
+bad:
+  ret i1 false
 }
 
 "#,
@@ -19045,6 +19200,31 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 "  {t} = call {llret} @__man_std_time_unix_millis()\n"
                             ));
                             return (t, llret);
+                        }
+                        "sync.mutex_new" => {
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_mutex_new(ptr {arr})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
+                        "sync.mutex_lock" | "sync.mutex_unlock" | "sync.mutex_free" => {
+                            let (hv, _ht) = emit_operand(ctx, &args[0]);
+                            let helper = match name.as_str() {
+                                "sync.mutex_lock" => "__man_std_mutex_lock",
+                                "sync.mutex_unlock" => "__man_std_mutex_unlock",
+                                _ => "__man_std_mutex_free",
+                            };
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = call i1 @{helper}(i64 {hv})\n"));
+                            return (t, "i1".to_string());
                         }
                         "thread.tls_alloc" => {
                             let arr = ctx.entry_alloca(

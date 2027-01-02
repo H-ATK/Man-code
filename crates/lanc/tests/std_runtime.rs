@@ -1072,6 +1072,24 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-PLATFORM-NO-THREADS",
         ),
         (
+            "sync_mutex_new_wrong_arity",
+            "let _o = std::sync::mutex_new(1i64)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "sync_mutex_lock_wrong_type",
+            "let _b = std::sync::mutex_lock(true)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "freestanding_mutex_new",
+            "let _o = std::sync::mutex_new()",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-THREADS",
+        ),
+        (
             "file_raii_requires_mut_ref",
             "let r = std::fs::create(\"x\")\n    let f: File = match r { Option::Some(x) => x, Option::None => { return 0i64 } }\n    let d: [u8; 1] = [1u8]\n    let _w = std::fs::write_some(f, &d)",
             vec!["--check"],
@@ -3656,4 +3674,66 @@ fn main() i64 {
     let sp = p.to_str().expect("utf8").to_string();
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "TLS 隔离程序应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-11c R9：`std::sync` Mutex v1——两个并发线程各 5000 次
+/// `mutex_lock` → 静态计数 +1 → `mutex_unlock`；join 后计数必须恰为 10000。
+/// 另验证无效句柄 lock 返回 false、正常释放句柄。
+#[test]
+fn host_std_sync_mutex_serializes_two_threads() {
+    let home = prepare("home_mutex");
+    let dir = prepare("mutex");
+    let src = r#"{HDR}use std::sync::Mutex
+use std::thread::Thread
+static mut M: i64 = 0i64
+static mut COUNT: i64 = 0i64
+fn worker() {
+    let mut i: i64 = 0i64
+    while i < 5000i64 {
+        let mut h: i64 = 0i64
+        unsafe { h = *M }
+        if std::sync::mutex_lock(h) {
+            unsafe { *COUNT = *COUNT + 1i64 }
+            let _ = std::sync::mutex_unlock(h)
+        }
+        i = i + 1i64
+    }
+}
+fn main() i64 {
+    let mo = std::sync::mutex_new()
+    let h: Mutex = match mo {
+        Option::Some(x) => x,
+        Option::None => { return 1i64 },
+    }
+    unsafe {
+        *M = h
+        *COUNT = 0i64
+    }
+    let f: fn() = worker
+    let o1 = std::thread::spawn(f)
+    let t1: Thread = match o1 {
+        Option::Some(x) => x,
+        Option::None => { return 2i64 },
+    }
+    let o2 = std::thread::spawn(f)
+    let t2: Thread = match o2 {
+        Option::Some(x) => x,
+        Option::None => { return 3i64 },
+    }
+    if !std::thread::join(t1) { return 4i64 }
+    if !std::thread::join(t2) { return 5i64 }
+    unsafe {
+        if *COUNT != 10000i64 { return 6i64 }
+    }
+    if !std::sync::mutex_free(h) { return 7i64 }
+    if std::sync::mutex_lock(0i64) { return 8i64 }
+    return 0i64
+}
+"#
+    .replace("{HDR}", HDR);
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "Mutex 互斥程序应 exit 0：{out}{err}");
 }

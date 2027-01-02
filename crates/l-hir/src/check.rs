@@ -2582,6 +2582,33 @@ impl Checker<'_> {
                 }
                 Some(self.types.unit())
             }
+            "sync.mutex_new" => {
+                if !args.is_empty() {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::sync::mutex_new` 不需要参数：`std::sync::mutex_new() -> Option<Mutex>`",
+                    ));
+                }
+                Some(option_ty_for(self.types, i64_ty))
+            }
+            "sync.mutex_lock" | "sync.mutex_unlock" | "sync.mutex_free" => {
+                let what = match name {
+                    "sync.mutex_lock" => "std::sync::mutex_lock",
+                    "sync.mutex_unlock" => "std::sync::mutex_unlock",
+                    _ => "std::sync::mutex_free",
+                };
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        format!("`{what}` 需要 1 个参数：`{what}(mutex: Mutex) -> bool`"),
+                    ));
+                } else if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
+                    self.expect(t, i64_ty, args[0].span, &format!("{what} 的 Mutex 参数"));
+                }
+                Some(bool_ty)
+            }
             "thread.tls_alloc" => {
                 if !args.is_empty() {
                     self.diags.push(Diagnostic::error(

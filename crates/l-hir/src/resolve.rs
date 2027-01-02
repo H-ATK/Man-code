@@ -2038,6 +2038,7 @@ impl Resolver<'_> {
                 || (module == "alloc" && member == "AllocError")
                 || (module == "alloc" && member == "Pool")
                 || (module == "thread" && member == "Thread")
+                || (module == "sync" && member == "Mutex")
                 || (module == "io" && (member == "Error" || member == "ErrorKind"))
                 || (module == "io" && (member == "Stdout" || member == "Stderr"))
                 || (module == "io" && (member == "Stdin" || member == "IoError"))
@@ -2410,6 +2411,9 @@ impl Resolver<'_> {
                     pool_ty_for(&mut self.types)
                 } else if name == "Thread" {
                     // GL-11c R9（2027-01-02）：host 线程句柄 v1（i64 不透明句柄）。
+                    self.types.i64()
+                } else if name == "Mutex" {
+                    // GL-11c R9（2027-01-02）：host 互斥量句柄 v1（i64 不透明句柄）。
                     self.types.i64()
                 } else if name == "ErrorKind" {
                     // GL-08（2027-01-02）：`std::io::ErrorKind`（稳定无堆错误类别）。
@@ -9127,7 +9131,7 @@ impl Resolver<'_> {
                     None
                 }
             }
-            "thread" | "threads" => {
+            "thread" | "threads" | "sync" => {
                 if !self.platform.has_threads {
                     Some((
                         codes::PLATFORM_NO_THREADS,
@@ -10000,6 +10004,10 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("thread", "tls_set") => Some("thread.tls_set"),
         ("thread", "tls_get") => Some("thread.tls_get"),
         ("thread", "tls_free") => Some("thread.tls_free"),
+        ("sync", "mutex_new") => Some("sync.mutex_new"),
+        ("sync", "mutex_lock") => Some("sync.mutex_lock"),
+        ("sync", "mutex_unlock") => Some("sync.mutex_unlock"),
+        ("sync", "mutex_free") => Some("sync.mutex_free"),
         ("str", "chars") => Some("str.chars"),
         ("str", "char_indices") => Some("str.char_indices"),
         ("str", "bytes") => Some("str.bytes"),
