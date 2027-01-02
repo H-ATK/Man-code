@@ -1462,10 +1462,7 @@ impl<'a> Mono<'a> {
                         continue;
                     }
                     for m in &imp.methods {
-                        if !m.type_params.is_empty()
-                            && m.receiver.is_some()
-                            && !m.type_params.iter().any(|p| p.is_const)
-                        {
+                        if !m.type_params.is_empty() && m.receiver.is_some() {
                             trait_method_templates.push((t, imp, m));
                         }
                     }
@@ -9354,6 +9351,11 @@ impl<'a> Mono<'a> {
             .collect::<Vec<_>>()
             .join("$");
         let mangled = format!("{}${suffix}", m.name);
+        let (_, method_consts, method_suffixes) = self.type_consts(&mtparams, &method_args);
+        let prev_consts = std::mem::take(&mut self.cur_consts);
+        let prev_suffixes = std::mem::take(&mut self.cur_const_suffixes);
+        self.cur_consts = method_consts;
+        self.cur_const_suffixes = method_suffixes;
         let params: Vec<Type> = m
             .params
             .iter()
@@ -9363,7 +9365,11 @@ impl<'a> Mono<'a> {
         let trait_spec =
             match self.concrete_trait_name(&trait_base, &imp.trait_args, &impl_map, span) {
                 Some(s) => s,
-                None => return Err(()),
+                None => {
+                    self.cur_consts = prev_consts;
+                    self.cur_const_suffixes = prev_suffixes;
+                    return Err(());
+                }
             };
         let key = (
             format!("{root}::trait::{trait_spec}"),
@@ -9371,6 +9377,8 @@ impl<'a> Mono<'a> {
             suffix,
         );
         if self.method_dedup.contains(&key) {
+            self.cur_consts = prev_consts;
+            self.cur_const_suffixes = prev_suffixes;
             return Ok(Some((mangled, params)));
         }
         self.method_dedup.insert(key);
@@ -9378,11 +9386,17 @@ impl<'a> Mono<'a> {
             spec
         } else {
             let Some(rargs) = &recv_args else {
+                self.cur_consts = prev_consts;
+                self.cur_const_suffixes = prev_suffixes;
                 return Ok(None);
             };
             match self.request_type_instance(&root, rargs, span) {
                 Some(spec) => spec,
-                None => return Err(()),
+                None => {
+                    self.cur_consts = prev_consts;
+                    self.cur_const_suffixes = prev_suffixes;
+                    return Err(());
+                }
             }
         };
         // trait 声明侧的具体方法签名（trait 方法形参名与方法形参名可不同，按位置绑定）。
@@ -9435,6 +9449,8 @@ impl<'a> Mono<'a> {
             .replace(Type::Named(self_ty_spec.clone()));
         let nf = self.rewrite_fn(m, &full_map, &mangled);
         self.current_self_ty = saved_self;
+        self.cur_consts = prev_consts;
+        self.cur_const_suffixes = prev_suffixes;
         self.generated_trait_impl_methods
             .push((trait_spec, Type::Named(self_ty_spec), nf));
         Ok(Some((mangled, params)))
@@ -10716,9 +10732,7 @@ impl<'a> Mono<'a> {
                 if !t.type_params.is_empty() {
                     // 泛型 trait 模板不直接进入输出；按 impl/bound 需要实例化为 Trait$args。
                     if let Some(m) = t.methods.iter().find(|m| !m.type_params.is_empty()) {
-                        if t.type_params.iter().any(|p| p.is_const)
-                            || m.type_params.iter().any(|p| p.is_const)
-                        {
+                        if t.type_params.iter().any(|p| p.is_const) {
                             self.err(
                                 codes::UNSUPPORTED,
                                 m.span,
@@ -10744,11 +10758,7 @@ impl<'a> Mono<'a> {
                         .and_then(|n| self.generic_traits.get(n).copied())
                         .map(|t| t.type_params.iter().any(|p| p.is_const))
                         .unwrap_or(false);
-                    let const_conflict = trait_const
-                        || imp.type_params.iter().any(|p| p.is_const)
-                        || imp.methods.iter().any(|m| {
-                            !m.type_params.is_empty() && m.type_params.iter().any(|p| p.is_const)
-                        });
+                    let const_conflict = trait_const || imp.type_params.iter().any(|p| p.is_const);
                     if const_conflict {
                         let method = imp
                             .methods
