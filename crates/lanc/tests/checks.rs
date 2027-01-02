@@ -8094,15 +8094,16 @@ fn vec_index_rules_are_enforced() {
     kill_process_tree(&mut child);
     let _ = std::fs::remove_dir_all(&home);
 
-    // 非 Copy 元素：`Vec<String>` 的 `v[0]` 明确拒绝（避免搬出后与 Vec 析构双 free）
+    // 2027-01-02 OQ-U-09：`Vec<String>` 的 `v[i]` owned 元素 move-out 需可写地点；
+    // 不可变绑定明确 E-ASSIGN-IMMUTABLE（移出会把槽位标为墓碑）。
     let non_copy = source(
         "vec_index_noncopy.man",
-        "fn f() {\n    let mut v: Vec<String> = vec_new()\n    vec_push(v, string_new())\n    let x = v[0]\n}\n",
+        "fn f() {\n    let v: Vec<String> = vec_new()\n    let x = v[0]\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &non_copy);
-    assert!(!ok, "`Vec<String>` 下标必须报错");
+    assert!(!ok, "不可变 `Vec<String>` 下标移出必须报错");
     assert!(
-        stderr.contains("E-UNSUPPORTED") && stderr.contains("不是 Copy"),
+        stderr.contains("E-ASSIGN-IMMUTABLE") && stderr.contains("墓碑"),
         "错误码/说明不对：{stderr}"
     );
 
@@ -8163,16 +8164,16 @@ fn vec_noncopy_place_access_runs_and_borrows() {
         "非 Copy Vec 元素地点访问应返回 47（5+7+5+10+2+11+7）：{out}{err}"
     );
 
-    // ① 值位置搬出非 Copy 元素 → E-UNSUPPORTED（仍拒绝）
+    // ① 2027-01-02 OQ-U-09：值位置搬出 mut `Vec<S>` 的 owned 元素允许（move-out + 墓碑；
+    // 运行期行为见 foreach_ownership 的 tombstone 正例）。
     let value_move = source(
         "vec_noncopy_value.man",
-        "struct S {\n    t: String,\n    n: i64,\n}\nfn f() {\n    let mut v: Vec<S> = vec_new()\n    vec_push(v, S(string_from(\"ab\"), 5i64))\n    let x = v[0]\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct S {\n    t: String,\n    n: i64,\n}\nfn f() {\n    let mut v: Vec<S> = vec_new()\n    vec_push(v, S(string_from(\"ab\"), 5i64))\n    let x = v[0]\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &value_move);
-    assert!(!ok, "`let x = v[0]`（非 Copy 值搬出）必须报错");
     assert!(
-        stderr.contains("E-UNSUPPORTED") && stderr.contains("不是 Copy"),
-        "值搬出诊断不对：{stderr}"
+        ok,
+        "`let x = v[0]`（非 Copy 值搬出，mut Vec）OQ-U-09 起应通过 --check：{stderr}"
     );
 
     // ② 搬出 owned 字段 → E-MOVE-OUT-OF-REF
@@ -9211,7 +9212,9 @@ fn vec_noncopy_element_assign_drops_old() {
         "`v[0].t = new` 应先 `drop(_1.ptr.*[…].t)`：\n{mir}"
     );
 
-    // ① 非 Copy 值搬出到元素（`v[0] = v[1]` / 自赋值）→ E-UNSUPPORTED（RHS 仍值上下文）
+    // ① 2027-01-02 OQ-U-09：RHS `v[i]` 的 owned 元素 move-out（墓碑）已支持——
+    // `v[0] = v[1]` 与 `v[0] = v[0]` 在 --check 期接受（运行期语义见 foreach_ownership；
+    // 自赋值先移出再写死槽 → 运行期 panic，定义失败）。
     for (name, body) in [
         (
             "nc_assign_from_elem.man",
@@ -9222,12 +9225,12 @@ fn vec_noncopy_element_assign_drops_old() {
             "struct S {\n    t: String,\n    n: i64,\n}\nfn f() {\n    let mut v: Vec<S> = vec_new()\n    vec_push(v, S(string_from(\"a\"), 1i64))\n    v[0] = v[0]\n}\n",
         ),
     ] {
-        let src = source(name, body);
+        let with_hdr = format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}");
+        let src = source(name, &with_hdr);
         let (ok, stderr) = compile(&["--check"], &src);
-        assert!(!ok, "{name} 应从 Vec 搬出非 Copy 元素而报错");
         assert!(
-            stderr.contains("E-UNSUPPORTED") && stderr.contains("不是 Copy"),
-            "{name} 诊断不对：{stderr}"
+            ok,
+            "{name} 的 RHS `v[i]` owned move-out 应通过 --check：{stderr}"
         );
     }
 

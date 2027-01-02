@@ -549,6 +549,17 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_operand(index, f, types)
         ),
         Rvalue::VecPop { vec, .. } => format!("vec_pop({})", print_place(vec, f, types)),
+        Rvalue::VecTake { vec, index, .. } => format!(
+            "vec_take({}, {})",
+            print_place(vec, f, types),
+            print_operand(index, f, types)
+        ),
+        Rvalue::VecAlive { vec, index, .. } => format!(
+            "vec_alive({}, {})",
+            print_place(vec, f, types),
+            print_operand(index, f, types)
+        ),
+        Rvalue::VecCompact { vec, .. } => format!("vec_compact({})", print_place(vec, f, types)),
         Rvalue::VecSet {
             vec, index, value, ..
         } => format!(

@@ -8386,6 +8386,19 @@ impl<'a> FnBuilder<'a> {
         for t in &derefs {
             vec_place.projections.push(Projection::Deref { ty: *t });
         }
+        if mode == 3 {
+            // 2027-01-02 OQ-U-09：消费式遍历前压缩墓碑（存活元素稳定前移、len=存活数），
+            // 之后每轮 VecRemove(0) 只会移出存活元素。
+            let tmp = self.new_live_temp(self.unit_ty);
+            self.emit(Statement::Assign {
+                place: Place::local(tmp),
+                value: Rvalue::VecCompact {
+                    vec: vec_place.clone(),
+                    elem: elem_ty,
+                    ret: self.unit_ty,
+                },
+            });
+        }
         if is_vec {
             self.emit(Statement::Assign {
                 place: Place::local(len_tmp),
@@ -8462,6 +8475,26 @@ impl<'a> FnBuilder<'a> {
             index: idx,
             const_index: None,
         });
+        if is_vec && (mode == 1 || mode == 2) {
+            // 2027-01-02 OQ-U-09：借用遍历跳过墓碑（Vec 含已移出槽位）；死槽直接到 inc。
+            let alive = self.new_live_temp(self.bool_ty);
+            self.emit(Statement::Assign {
+                place: Place::local(alive),
+                value: Rvalue::VecAlive {
+                    vec: vec_place.clone(),
+                    index: Operand::Copy(Place::local(idx)),
+                    elem: elem_ty,
+                    ret: self.bool_ty,
+                },
+            });
+            let keep = self.new_block();
+            self.terminate(Terminator::SwitchInt {
+                discriminant: Operand::Copy(Place::local(alive)),
+                targets: vec![(0, inc)],
+                otherwise: keep,
+            });
+            self.switch_to(keep);
+        }
         if mode == 0 {
             if is_vec {
                 self.emit(Statement::Assign {
@@ -11746,6 +11779,40 @@ impl<'a> FnBuilder<'a> {
                     });
                     let trap = self.trap_block();
                     self.branch_on(Operand::Copy(Place::local(ok)), trap);
+                    // 2027-01-02 OQ-U-09：值位置 `v[i]` 的 owned 元素 move-out → VecTake（墓碑）。
+                    // 仅当基础是（Box 链内）值 Vec 或全 `&mut` 引用链到 Vec、元素非可复制、且地点可写。
+                    let term_vec = {
+                        let mut term = matches!(self.types.data(idx_base), l_types::TyData::Vec(_));
+                        if !term {
+                            let mut t = idx_base;
+                            let mut all_mut = true;
+                            while let l_types::TyData::Ref { inner, mutable } =
+                                self.types.data(t).clone()
+                            {
+                                if !mutable {
+                                    all_mut = false;
+                                }
+                                t = inner;
+                            }
+                            term = all_mut && matches!(self.types.data(t), l_types::TyData::Vec(_));
+                        }
+                        term
+                    };
+                    if term_vec && !self.for_each_elem_copyable(elem_ty, 0) {
+                        let mut vp = self.lower_place(base)?;
+                        if !self.uninit_read_ok(&vp, base.span) {
+                            return None;
+                        }
+                        for vt in &vec_derefs {
+                            vp.projections.push(Projection::Deref { ty: *vt });
+                        }
+                        return Some(Rvalue::VecTake {
+                            vec: vp,
+                            index: Operand::Copy(Place::local(idx_local)),
+                            elem: elem_ty,
+                            ret: elem_ty,
+                        });
+                    }
                     // 元素 place：base.ptr -> Deref -> Index(i)
                     let mut place = self.lower_place(base)?;
                     if !self.uninit_read_ok(&place, base.span) {
@@ -14093,6 +14160,35 @@ impl<'a> FnBuilder<'a> {
                     let mut place = self.try_place(base)?;
                     for vt in &vec_derefs {
                         place.projections.push(Projection::Deref { ty: *vt });
+                    }
+                    // 2027-01-02 OQ-U-09：Vec owned 元素的 place 访问（读/借/字段/方法/赋值）
+                    // 先运行期查存活位；死槽（已 move-out）→ panic（定义失败）。
+                    let term_vec = {
+                        let mut term = matches!(self.types.data(idx_base), l_types::TyData::Vec(_));
+                        if !term {
+                            let mut t = idx_base;
+                            while let l_types::TyData::Ref { inner, .. } =
+                                self.types.data(t).clone()
+                            {
+                                t = inner;
+                            }
+                            term = matches!(self.types.data(t), l_types::TyData::Vec(_));
+                        }
+                        term
+                    };
+                    if term_vec && !self.for_each_elem_copyable(elem_ty, 0) {
+                        let alive = self.new_live_temp(self.bool_ty);
+                        self.emit(Statement::Assign {
+                            place: Place::local(alive),
+                            value: Rvalue::VecAlive {
+                                vec: place.clone(),
+                                index: Operand::Copy(Place::local(idx_local)),
+                                elem: elem_ty,
+                                ret: self.bool_ty,
+                            },
+                        });
+                        let trap2 = self.trap_block();
+                        self.branch_on(Operand::Copy(Place::local(alive)), trap2);
                     }
                     place.projections.push(Projection::Field {
                         name: "ptr".to_string(),

@@ -7665,20 +7665,39 @@ impl Checker<'_> {
                         if element_copyable(self.types, elem, 0) || self.place_ctx {
                             Some(elem)
                         } else {
-                            self.diags.push(
-                                Diagnostic::error(
-                                    codes::UNSUPPORTED,
-                                    expr.span,
-                                    format!(
-                                        "`Vec<{}>` 的元素不是 Copy（也不是无所有权的纯数据枚举/结构体），`v[i]` 下标暂只支持可复制纯数据元素",
-                                        self.type_name(elem)
-                                    ),
-                                )
-                                .with_help(
-                                    "用 `vec_get(v, i)` / `vec_set(v, i, x)`，或把元素类型改成 `&T`（如 `Vec<&String>`/`Vec<&Point>`）或纯数据枚举/结构体",
-                                ),
-                            );
-                            None
+                            // 2027-01-02 OQ-U-09：值位置 `v[i]` 的 owned 元素 move-out（墓碑）。
+                            // 移出会修改 Vec 的存活位 → 需要可写地点；不可变绑定/临时值拒绝。
+                            match self.place_mutability(base) {
+                                PlaceMut::Yes => Some(elem),
+                                PlaceMut::No(msg) => {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::ASSIGN_IMMUTABLE,
+                                            expr.span,
+                                            format!(
+                                                "不能移出 `v[i]` 的 owned 元素：{msg}（移出会把该槽位标为墓碑）"
+                                            ),
+                                        )
+                                        .with_help(
+                                            "把 Vec 绑定声明成 `let mut v`（或经 `&mut Vec` 访问）后再 `let x = v[i]` 移出；也可用 `vec_pop(v)`/`vec_remove(v, i)`",
+                                        ),
+                                    );
+                                    Some(elem)
+                                }
+                                PlaceMut::NotAPlace => {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::UNSUPPORTED,
+                                            expr.span,
+                                            "`v[i]` 的 owned 元素 move-out 需要可写地点（不能对临时 Vec 值下标移出）",
+                                        )
+                                        .with_help(
+                                            "先把 Vec 绑定到 `let mut v` 再 `let x = v[i]`；或使用 `vec_pop`/`vec_remove`",
+                                        ),
+                                    );
+                                    Some(elem)
+                                }
+                            }
                         }
                     }
                     TyData::Ref { inner, .. }
@@ -7706,20 +7725,37 @@ impl Checker<'_> {
                                 if element_copyable(self.types, elem, 0) || self.place_ctx {
                                     Some(elem)
                                 } else {
-                                    self.diags.push(
-                                        Diagnostic::error(
-                                            codes::UNSUPPORTED,
-                                            expr.span,
-                                            format!(
-                                                "`Vec<{}>` 的元素不是 Copy（也不是无所有权的纯数据枚举/结构体），`v[i]` 下标暂只支持可复制纯数据元素",
-                                                self.type_name(elem)
+                                    // 2027-01-02 OQ-U-09：经全 `&mut` 引用链到 Vec 的 owned 元素 move-out。
+                                    let mut t = idx_base;
+                                    let mut all_mut = true;
+                                    while let TyData::Ref { inner, mutable } =
+                                        self.types.data(t).clone()
+                                    {
+                                        if !mutable {
+                                            all_mut = false;
+                                        }
+                                        t = inner;
+                                    }
+                                    if all_mut
+                                        && matches!(self.place_mutability(base), PlaceMut::Yes)
+                                    {
+                                        Some(elem)
+                                    } else {
+                                        self.diags.push(
+                                            Diagnostic::error(
+                                                codes::UNSUPPORTED,
+                                                expr.span,
+                                                format!(
+                                                    "`Vec<{}>` 的元素不是 Copy（也不是无所有权的纯数据枚举/结构体），经共享引用不能移出 owned 元素",
+                                                    self.type_name(elem)
+                                                ),
+                                            )
+                                            .with_help(
+                                                "用 `&mut Vec` 绑定后 `let x = v[i]` 移出（墓碑）；或 `vec_pop`/`vec_remove`/`&v[i]` 借用",
                                             ),
-                                        )
-                                        .with_help(
-                                            "用 `vec_get(v, i)` / `vec_set(v, i, x)`，或把元素类型改成 `&T`（如 `Vec<&String>`/`Vec<&Point>`）或纯数据枚举/结构体",
-                                        ),
-                                    );
-                                    None
+                                        );
+                                        None
+                                    }
                                 }
                             }
                             _ => {

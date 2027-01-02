@@ -226,40 +226,22 @@ fn pure_data_elements_for_each_index_slice_and_vec_get_run() {
 }
 
 /// B5-R6（GAP-03）：`v[a..b]`/数组/切片**视图**已放开非 Copy 元素（不搬元素；见 `checks.rs::noncopy_slice_views_run_and_borrow`）；
-/// 旧负例 `slice_vec_string` 移除。仍拒绝：非 Copy 的 `v[i]` **值**读取/`for x in v` 值遍历/`vec_get`/`vec_retain` 等。
+/// 旧负例 `slice_vec_string` 移除。仍拒绝：非 Copy 数组值遍历/`vec_get`/`vec_retain` 等。
+/// 2027-01-02 OQ-U-09：`v[i]` owned 元素 move-out（墓碑）与 `for x in v` 消费式遍历已支持，
+/// 对应旧负例（for_each_vec_string/index_vec_string/index_vec_bad_enum/index_vec_vec）移出负例集。
 
 #[test]
 fn owned_elements_are_still_rejected() {
     let cases: Vec<(&str, &str, &str)> = vec![
-        (
-            "for_each_vec_string.man",
-            "fn main() i64 {\n    let mut v: Vec<String> = vec_new()\n    vec_push(v, string_new())\n    for s in v {\n        let n = string_len(s)\n    }\n    return 0i64\n}\n",
-            "`String` 不是 Copy",
-        ),
         (
             "for_each_enum_with_string.man",
             "enum Bad {\n    A,\n    B(String)\n}\nfn main() i64 {\n    let a = [Bad::A, Bad::A]\n    for b in a {\n    }\n    return 0i64\n}\n",
             "`Bad` 不是 Copy",
         ),
         (
-            "index_vec_string.man",
-            "fn main() i64 {\n    let mut v: Vec<String> = vec_new()\n    vec_push(v, string_new())\n    let x = v[0]\n    return 0i64\n}\n",
-            "`Vec<String>` 的元素不是 Copy",
-        ),
-        (
-            "index_vec_bad_enum.man",
-            "enum Bad {\n    A,\n    B(String)\n}\nfn main() i64 {\n    let mut v: Vec<Bad> = vec_new()\n    vec_push(v, Bad::A)\n    let x = v[0]\n    return 0i64\n}\n",
-            "`Vec<Bad>` 的元素不是 Copy",
-        ),
-        (
             "vec_get_struct_string.man",
             "struct Pair {\n    a: String,\n    b: i64\n}\nfn main() i64 {\n    let mut v: Vec<Pair> = vec_new()\n    vec_push(v, Pair(string_new(), 1i64))\n    let p = vec_get(v, 0)\n    return 0i64\n}\n",
             "`Vec<Pair>` 的元素不是 Copy",
-        ),
-        (
-            "index_vec_vec.man",
-            "fn main() i64 {\n    let mut v: Vec<Vec<i64>> = vec_new()\n    let mut w: Vec<i64> = vec_new()\n    vec_push(w, 1i64)\n    vec_push(v, w)\n    let x = v[0]\n    return 0i64\n}\n",
-            "`Vec<Vec<i64>>` 的元素不是 Copy",
         ),
         (
             "retain_enum_with_string.man",

@@ -521,6 +521,27 @@ pub enum Rvalue {
         elem: TyId,
         ret: TyId,
     },
+    /// 2027-01-02 OQ-U-09：`v[i]` owned 元素 move-out（tombstone）——越界/已移出槽位 panic；
+    /// 成功把元素移出给调用方并把该槽位标为已移出（Vec 的 len 不变；drop glue 跳过死槽）。
+    VecTake {
+        vec: Place,
+        index: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
+    /// 2027-01-02 OQ-U-09：查询 `v[i]` 槽位存活（非墓碑）；越界 panic；非墓碑元素类型恒 true。
+    VecAlive {
+        vec: Place,
+        index: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
+    /// 2027-01-02 OQ-U-09：压缩墓碑——存活元素稳定前移、len 改为存活数（消费式 for-each 前调用）。
+    VecCompact {
+        vec: Place,
+        elem: TyId,
+        ret: TyId,
+    },
     /// 第 258 轮：`vec_reverse(v)`——原地反转（任意 T；不分配）。
     VecReverse {
         vec: Place,

@@ -5781,6 +5781,44 @@ fn drop_symbol(ty: TyId) -> String {
     format!("__man_drop_{}", ty.0)
 }
 
+/// 2027-01-02 OQ-U-09：元素类型是否需要墓碑有效性位图（= 非「可复制」元素：不是 Copy，
+/// 也不是全字段可复制的数组/元组/结构体/枚举；CriticalSection 例外）。与 checker 的
+/// `element_copyable` 互逆：只有这类元素能被 `v[i]` 移出并留下墓碑。
+#[allow(dead_code)]
+fn elem_tombstone(types: &TypeTable, ty: TyId, depth: u32) -> bool {
+    if depth > 16 {
+        return true;
+    }
+    if types.data(ty).is_copy(types) {
+        return false;
+    }
+    match types.data(ty) {
+        TyData::Array { elem, .. } => elem_tombstone(types, *elem, depth + 1),
+        TyData::Tuple(items) => items.iter().any(|t| elem_tombstone(types, *t, depth + 1)),
+        TyData::Struct(id) => types
+            .struct_def(*id)
+            .map(|def| {
+                def.name != l_types::CRITICAL_SECTION_TYPE
+                    && def
+                        .fields
+                        .iter()
+                        .any(|f| elem_tombstone(types, f.ty, depth + 1))
+            })
+            .unwrap_or(true),
+        TyData::Enum(id) => types
+            .enum_def(*id)
+            .map(|def| {
+                def.variants.iter().any(|v| {
+                    v.fields
+                        .iter()
+                        .any(|t| elem_tombstone(types, *t, depth + 1))
+                })
+            })
+            .unwrap_or(true),
+        _ => true,
+    }
+}
+
 /// 从 place 的基址类型沿投影算出目标类型（MIR 投影自带类型，不需 layout 反推）。
 fn drop_place_ty(f: &l_mir::MirFn, place: &l_mir::Place) -> Option<TyId> {
     let mut ty = f.locals.get(place.local.0 as usize)?.ty;
@@ -5916,7 +5954,7 @@ fn emit_drop_helpers(mir: &l_mir::Mir, types: &TypeTable, out: &mut String) {
                 if elem_needs {
                     let elem_sym = drop_symbol(*elem);
                     out.push_str(&format!(
-                        "  br label %loop\nloop:\n  %i = phi i64 [ 0, %entry ], [ %inext, %next ]\n  %cond = icmp ult i64 %i, %len\n  br i1 %cond, label %body, label %done\nbody:\n  %off = mul i64 %i, {stride}\n  %ep = getelementptr i8, ptr %pp, i64 %off\n  call void @{elem_sym}(ptr %ep)\n  br label %next\nnext:\n  %inext = add i64 %i, 1\n  br label %loop\ndone:\n",
+                        "  %cp = getelementptr i8, ptr %p, i64 16\n  %cap = load i64, ptr %cp\n  %boff = mul i64 %cap, {stride}\n  %bp0 = getelementptr i8, ptr %pp, i64 %boff\n  br label %loop\nloop:\n  %i = phi i64 [ 0, %entry ], [ %inext, %next ]\n  %cond = icmp ult i64 %i, %len\n  br i1 %cond, label %body, label %done\nbody:\n  %byte = lshr i64 %i, 3\n  %bp = getelementptr i8, ptr %bp0, i64 %byte\n  %b = load i8, ptr %bp\n  %bit = and i64 %i, 7\n  %bit8 = trunc i64 %bit to i8\n  %sh = lshr i8 %b, %bit8\n  %one = and i8 %sh, 1\n  %alive = icmp ne i8 %one, 0\n  br i1 %alive, label %drop, label %next\ndrop:\n  %off = mul i64 %i, {stride}\n  %ep = getelementptr i8, ptr %pp, i64 %off\n  call void @{elem_sym}(ptr %ep)\n  br label %next\nnext:\n  %inext = add i64 %i, 1\n  br label %loop\ndone:\n",
                         stride = elem_layout.size.max(1)
                     ));
                 }
@@ -6124,9 +6162,16 @@ empty:
   ret { ptr, i64, i64 } { ptr null, i64 0, i64 0 }
 alloc:
   %bytes = mul i64 %len, 16
-  %buf = call ptr @malloc(i64 %bytes)
+  %bt = add i64 %len, 7
+  %bb = lshr i64 %bt, 3
+  %bytes2 = add i64 %bytes, %bb
+  %buf = call ptr @malloc(i64 %bytes2)
   %isnull = icmp eq ptr %buf, null
-  br i1 %isnull, label %fail, label %scan
+  br i1 %isnull, label %fail, label %initbits
+initbits:
+  %bmp = getelementptr i8, ptr %buf, i64 %bytes
+  call void @llvm.memset.p0.i64(ptr %bmp, i8 -1, i64 %bb, i1 false)
+  br label %scan
 scan:
   %tab = load ptr, ptr %map
   %capp = getelementptr i8, ptr %map, i64 16
@@ -6827,9 +6872,16 @@ empty:
   ret { ptr, i64, i64 } { ptr null, i64 0, i64 0 }
 alloc:
   %bytes = mul i64 %len, 8
-  %buf = call ptr @malloc(i64 %bytes)
+  %bt = add i64 %len, 7
+  %bb = lshr i64 %bt, 3
+  %bytes2 = add i64 %bytes, %bb
+  %buf = call ptr @malloc(i64 %bytes2)
   %isnull = icmp eq ptr %buf, null
-  br i1 %isnull, label %fail, label %scan
+  br i1 %isnull, label %fail, label %initbits
+initbits:
+  %bmp = getelementptr i8, ptr %buf, i64 %bytes
+  call void @llvm.memset.p0.i64(ptr %bmp, i8 -1, i64 %bb, i1 false)
+  br label %scan
 scan:
   %tab = load ptr, ptr %map
   %capp = getelementptr i8, ptr %map, i64 16
@@ -6996,6 +7048,10 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     // 第 263 轮：`vec_contains`/`vec_position` 的按元素类型 helper。
     let mut contains: BTreeSet<u32> = BTreeSet::new();
     let mut positions: BTreeSet<u32> = BTreeSet::new();
+    // 2027-01-02 OQ-U-09：`v[i]` owned move-out（墓碑）/存活查询/墓碑压缩。
+    let mut takes: BTreeSet<u32> = BTreeSet::new();
+    let mut alives: BTreeSet<u32> = BTreeSet::new();
+    let mut compacts: BTreeSet<u32> = BTreeSet::new();
     for f in &mir.fns {
         for b in &f.blocks {
             for st in &b.stmts {
@@ -7085,6 +7141,15 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
                                 str_slices.insert(elem.0);
                             }
                         },
+                        l_mir::Rvalue::VecTake { elem, .. } => {
+                            takes.insert(elem.0);
+                        }
+                        l_mir::Rvalue::VecAlive { elem, .. } => {
+                            alives.insert(elem.0);
+                        }
+                        l_mir::Rvalue::VecCompact { elem, .. } => {
+                            compacts.insert(elem.0);
+                        }
                         _ => {}
                     }
                 }
@@ -7097,6 +7162,224 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     }
     for id in &try_pushes {
         try_reserves.insert(*id);
+    }
+    // ===== 2027-01-02 OQ-U-09：owned 元素墓碑（tombstone）有效性位图 =====
+    // 仅对非可复制元素类型生成位图助手：分配 `cap*size + ceil(cap/8)` 字节，位图紧跟在
+    // 数据区之后（buf + cap*size）；Vec 值布局仍为 `{ptr, len, cap}`（ABI/布局不变）。
+    // 活位=1；已移出=0（墓碑）。`v[i]` move-out 后 len 不变，drop glue/迭代跳过死槽。
+    let mut bit_ids: BTreeSet<u32> = BTreeSet::new();
+    for set in [
+        &pushes,
+        &try_pushes,
+        &extends,
+        &gets,
+        &pops,
+        &sets,
+        &clears,
+        &reverses,
+        &drains,
+        &truncates,
+        &swap_removes,
+        &inserts,
+        &removes,
+        &reserves,
+        &try_reserves,
+        &shrinks,
+        &with_caps,
+        &try_with_caps,
+        &slices,
+        &takes,
+        &alives,
+        &compacts,
+    ] {
+        for id in set {
+            bit_ids.insert(*id);
+        }
+    }
+    for id in &bit_ids {
+        let id = *id;
+        let elem = l_types::TyId(id);
+        let size = types.layout_of(elem).size.max(1);
+        out.push_str(&format!(
+            "define i1 @__man_vec_bit_get_{id}(ptr %v, i64 %idx) {{\n\
+             entry:\n\
+             \x20 %datap = load ptr, ptr %v\n\
+             \x20 %capp = getelementptr i8, ptr %v, i64 16\n\
+             \x20 %cap = load i64, ptr %capp\n\
+             \x20 %boff = mul i64 %cap, {size}\n\
+             \x20 %baddr = getelementptr i8, ptr %datap, i64 %boff\n\
+             \x20 %byte = lshr i64 %idx, 3\n\
+             \x20 %bp = getelementptr i8, ptr %baddr, i64 %byte\n\
+             \x20 %b = load i8, ptr %bp\n\
+             \x20 %bit = and i64 %idx, 7\n\
+             \x20 %bit8 = trunc i64 %bit to i8\n\
+             \x20 %sh = lshr i8 %b, %bit8\n\
+             \x20 %one = and i8 %sh, 1\n\
+             \x20 %res = icmp ne i8 %one, 0\n\
+             \x20 ret i1 %res\n\
+             }}\n\n\
+             define void @__man_vec_bit_set_{id}(ptr %v, i64 %idx, i1 %val) {{\n\
+             entry:\n\
+             \x20 %datap = load ptr, ptr %v\n\
+             \x20 %capp = getelementptr i8, ptr %v, i64 16\n\
+             \x20 %cap = load i64, ptr %capp\n\
+             \x20 %boff = mul i64 %cap, {size}\n\
+             \x20 %baddr = getelementptr i8, ptr %datap, i64 %boff\n\
+             \x20 %byte = lshr i64 %idx, 3\n\
+             \x20 %bp = getelementptr i8, ptr %baddr, i64 %byte\n\
+             \x20 %b = load i8, ptr %bp\n\
+             \x20 %bit = and i64 %idx, 7\n\
+             \x20 %bit8 = trunc i64 %bit to i8\n\
+             \x20 %mask1 = shl i8 1, %bit8\n\
+             \x20 %mask0 = xor i8 %mask1, -1\n\
+             \x20 %clr = and i8 %b, %mask0\n\
+             \x20 %set = or i8 %b, %mask1\n\
+             \x20 %nb = select i1 %val, i8 %set, i8 %clr\n\
+             \x20 store i8 %nb, ptr %bp\n\
+             \x20 ret void\n\
+             }}\n\n\
+             define void @__man_vec_bits_zero_{id}(ptr %buf, i64 %cap) {{\n\
+             entry:\n\
+             \x20 %off = mul i64 %cap, {size}\n\
+             \x20 %bp = getelementptr i8, ptr %buf, i64 %off\n\
+             \x20 %t = add i64 %cap, 7\n\
+             \x20 %bytes = lshr i64 %t, 3\n\
+             \x20 call void @llvm.memset.p0.i64(ptr %bp, i8 0, i64 %bytes, i1 false)\n\
+             \x20 ret void\n\
+             }}\n\n\
+             define void @__man_vec_bits_migrate_{id}(ptr %v, ptr %oldp, i64 %oldcap, i64 %len) {{\n\
+             entry:\n\
+             \x20 %newp = load ptr, ptr %v\n\
+             \x20 %capp = getelementptr i8, ptr %v, i64 16\n\
+             \x20 %newcap = load i64, ptr %capp\n\
+             \x20 %noff = mul i64 %newcap, {size}\n\
+             \x20 %nbp = getelementptr i8, ptr %newp, i64 %noff\n\
+             \x20 %t = add i64 %newcap, 7\n\
+             \x20 %nbytes = lshr i64 %t, 3\n\
+             \x20 call void @llvm.memset.p0.i64(ptr %nbp, i8 0, i64 %nbytes, i1 false)\n\
+             \x20 %ooff = mul i64 %oldcap, {size}\n\
+             \x20 %obp = getelementptr i8, ptr %oldp, i64 %ooff\n\
+             \x20 br label %loop\n\
+             loop:\n\
+             \x20 %i = phi i64 [ 0, %entry ], [ %inext, %next ]\n\
+             \x20 %done = icmp uge i64 %i, %len\n\
+             \x20 br i1 %done, label %ret, label %body\n\
+             body:\n\
+             \x20 %obyte = lshr i64 %i, 3\n\
+             \x20 %op = getelementptr i8, ptr %obp, i64 %obyte\n\
+             \x20 %ob = load i8, ptr %op\n\
+             \x20 %bit = and i64 %i, 7\n\
+             \x20 %bit8 = trunc i64 %bit to i8\n\
+             \x20 %sh = lshr i8 %ob, %bit8\n\
+             \x20 %one = and i8 %sh, 1\n\
+             \x20 %alive = icmp ne i8 %one, 0\n\
+             \x20 br i1 %alive, label %setbit, label %next\n\
+             setbit:\n\
+             \x20 %nbyte = lshr i64 %i, 3\n\
+             \x20 %np = getelementptr i8, ptr %nbp, i64 %nbyte\n\
+             \x20 %nb = load i8, ptr %np\n\
+             \x20 %mask1 = shl i8 1, %bit8\n\
+             \x20 %nb2 = or i8 %nb, %mask1\n\
+             \x20 store i8 %nb2, ptr %np\n\
+             \x20 br label %next\n\
+             next:\n\
+             \x20 %inext = add i64 %i, 1\n\
+             \x20 br label %loop\n\
+             ret:\n\
+             \x20 ret void\n\
+             }}\n\n\
+             define void @__man_vec_bits_move_left_{id}(ptr %v, i64 %dst, i64 %src, i64 %cnt) {{\n\
+             entry:\n\
+             \x20 br label %loop\n\
+             loop:\n\
+             \x20 %k = phi i64 [ 0, %entry ], [ %k1, %next ]\n\
+             \x20 %done = icmp uge i64 %k, %cnt\n\
+             \x20 br i1 %done, label %ret, label %body\n\
+             body:\n\
+             \x20 %si = add i64 %src, %k\n\
+             \x20 %di = add i64 %dst, %k\n\
+             \x20 %sv = call i1 @__man_vec_bit_get_{id}(ptr %v, i64 %si)\n\
+             \x20 call void @__man_vec_bit_set_{id}(ptr %v, i64 %di, i1 %sv)\n\
+             \x20 br label %next\n\
+             next:\n\
+             \x20 %k1 = add i64 %k, 1\n\
+             \x20 br label %loop\n\
+             ret:\n\
+             \x20 ret void\n\
+             }}\n\n\
+             define void @__man_vec_bits_shift_right_{id}(ptr %v, i64 %idx, i64 %len) {{\n\
+             entry:\n\
+             \x20 br label %loop\n\
+             loop:\n\
+             \x20 %k = phi i64 [ %len, %entry ], [ %k1, %next ]\n\
+             \x20 %done = icmp ule i64 %k, %idx\n\
+             \x20 br i1 %done, label %ret, label %body\n\
+             body:\n\
+             \x20 %km1 = sub i64 %k, 1\n\
+             \x20 %sv = call i1 @__man_vec_bit_get_{id}(ptr %v, i64 %km1)\n\
+             \x20 call void @__man_vec_bit_set_{id}(ptr %v, i64 %k, i1 %sv)\n\
+             \x20 br label %next\n\
+             next:\n\
+             \x20 %k1 = sub i64 %k, 1\n\
+             \x20 br label %loop\n\
+             ret:\n\
+             \x20 ret void\n\
+             }}\n\n\
+             define void @__man_vec_compact_{id}(ptr %v) {{\n\
+             entry:\n\
+             \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
+             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %datap = load ptr, ptr %v\n\
+             \x20 br label %loop\n\
+             loop:\n\
+             \x20 %i = phi i64 [ 0, %entry ], [ %inext, %next ]\n\
+             \x20 %j = phi i64 [ 0, %entry ], [ %jnext, %next ]\n\
+             \x20 %done = icmp uge i64 %i, %len\n\
+             \x20 br i1 %done, label %fin, label %body\n\
+             body:\n\
+             \x20 %alive = call i1 @__man_vec_bit_get_{id}(ptr %v, i64 %i)\n\
+             \x20 br i1 %alive, label %copy, label %next\n\
+             copy:\n\
+             \x20 %isj = icmp eq i64 %i, %j\n\
+             \x20 br i1 %isj, label %mark, label %docc\n\
+             docc:\n\
+             \x20 %offi = mul i64 %i, {size}\n\
+             \x20 %pi = getelementptr i8, ptr %datap, i64 %offi\n\
+             \x20 %offj = mul i64 %j, {size}\n\
+             \x20 %pj = getelementptr i8, ptr %datap, i64 %offj\n\
+             \x20 call void @llvm.memcpy.p0.p0.i64(ptr %pj, ptr %pi, i64 {size}, i1 false)\n\
+             \x20 br label %mark\n\
+             mark:\n\
+             \x20 call void @__man_vec_bit_set_{id}(ptr %v, i64 %j, i1 true)\n\
+             \x20 %j1 = add i64 %j, 1\n\
+             \x20 br label %next\n\
+             next:\n\
+             \x20 %jnext = phi i64 [ %j1, %mark ], [ %j, %body ]\n\
+             \x20 %inext = add i64 %i, 1\n\
+             \x20 br label %loop\n\
+             fin:\n\
+             \x20 store i64 %j, ptr %lenp\n\
+             \x20 ret void\n\
+             }}\n\n\
+             define i1 @__man_vec_bits_range_alive_{id}(ptr %v, i64 %s, i64 %e) {{\n\
+             entry:\n\
+             \x20 br label %loop\n\
+             loop:\n\
+             \x20 %k = phi i64 [ %s, %entry ], [ %k1, %next ]\n\
+             \x20 %done = icmp uge i64 %k, %e\n\
+             \x20 br i1 %done, label %ret1, label %body\n\
+             body:\n\
+             \x20 %a = call i1 @__man_vec_bit_get_{id}(ptr %v, i64 %k)\n\
+             \x20 br i1 %a, label %next, label %ret0\n\
+             next:\n\
+             \x20 %k1 = add i64 %k, 1\n\
+             \x20 br label %loop\n\
+             ret1:\n\
+             \x20 ret i1 true\n\
+             ret0:\n\
+             \x20 ret i1 false\n\
+             }}\n\n"
+        ));
     }
     for id in pushes {
         let elem = l_types::TyId(id);
@@ -7116,22 +7399,27 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 %small = icmp ult i64 %cap2, 4\n\
              \x20 %newcap = select i1 %small, i64 4, i64 %cap2\n\
              \x20 %bytes = mul i64 %newcap, {size}\n\
-             \x20 %buf = call ptr @malloc(i64 %bytes)\n\
+             \x20 %bt = add i64 %newcap, 7\n\
+             \x20 %bb = lshr i64 %bt, 3\n\
+             \x20 %bytes2 = add i64 %bytes, %bb\n\
+             \x20 %buf = call ptr @malloc(i64 %bytes2)\n\
              \x20 %isnull = icmp eq ptr %buf, null\n\
              \x20 br i1 %isnull, label %bail, label %copy\n\
              copy:\n\
              \x20 %oldp = load ptr, ptr %v\n\
              \x20 %nbytes = mul i64 %len, {size}\n\
              \x20 call void @llvm.memcpy.p0.p0.i64(ptr %buf, ptr %oldp, i64 %nbytes, i1 false)\n\
-             \x20 call void @free(ptr %oldp)\n\
              \x20 store ptr %buf, ptr %v\n\
              \x20 store i64 %newcap, ptr %capp\n\
+             \x20 call void @__man_vec_bits_migrate_{id}(ptr %v, ptr %oldp, i64 %cap, i64 %len)\n\
+             \x20 call void @free(ptr %oldp)\n\
              \x20 br label %store\n\
              store:\n\
              \x20 %datap = load ptr, ptr %v\n\
              \x20 %off = mul i64 %len, {size}\n\
              \x20 %dst = getelementptr i8, ptr %datap, i64 %off\n\
              \x20 store {ty} %val, ptr %dst\n\
+             \x20 call void @__man_vec_bit_set_{id}(ptr %v, i64 %len, i1 true)\n\
              \x20 %newlen = add i64 %len, 1\n\
              \x20 store i64 %newlen, ptr %lenp\n\
              \x20 ret void\n\
@@ -7175,7 +7463,10 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 br label %gloop\n\
              alloc:\n\
              \x20 %bytes = mul i64 %gcap, {size}\n\
-             \x20 %buf = call ptr @malloc(i64 %bytes)\n\
+             \x20 %bt = add i64 %gcap, 7\n\
+             \x20 %bb = lshr i64 %bt, 3\n\
+             \x20 %bytes2 = add i64 %bytes, %bb\n\
+             \x20 %buf = call ptr @malloc(i64 %bytes2)\n\
              \x20 %isnull = icmp eq ptr %buf, null\n\
              \x20 br i1 %isnull, label %fail, label %copyold\n\
              copyold:\n\
@@ -7195,9 +7486,10 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 %diff = sub i64 %dint, %oint\n\
              \x20 %newaddr = getelementptr i8, ptr %buf, i64 %diff\n\
              \x20 %data2 = select i1 %selfsrc, ptr %newaddr, ptr %data\n\
-             \x20 call void @free(ptr %oldp)\n\
              \x20 store ptr %buf, ptr %v\n\
              \x20 store i64 %gcap, ptr %capp\n\
+             \x20 call void @__man_vec_bits_migrate_{id}(ptr %v, ptr %oldp, i64 %cap, i64 %len)\n\
+             \x20 call void @free(ptr %oldp)\n\
              \x20 br label %copy\n\
              copy:\n\
              \x20 %datax = phi ptr [ %data, %entry ], [ %data2, %relocate ]\n\
@@ -7236,6 +7528,9 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 call void @l.panic() noreturn\n\
              \x20 unreachable\n\
              ok:\n\
+             \x20 %alive = call i1 @__man_vec_bit_get_{id}(ptr %v, i64 %idx)\n\
+             \x20 br i1 %alive, label %ld, label %trap\n\
+             ld:\n\
              \x20 %datap = load ptr, ptr %v\n\
              \x20 %off = mul i64 %idx, {size}\n\
              \x20 %addr = getelementptr i8, ptr %datap, i64 %off\n\
@@ -7252,17 +7547,27 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
             "define {ty} @__man_vec_pop_{id}(ptr %v) {{\n\
              entry:\n\
              \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
-             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %len0 = load i64, ptr %lenp\n\
+             \x20 %datap = load ptr, ptr %v\n\
+             \x20 br label %loop\n\
+             loop:\n\
+             \x20 %len = phi i64 [ %len0, %entry ], [ %len1, %next ]\n\
              \x20 %empty = icmp eq i64 %len, 0\n\
-             \x20 br i1 %empty, label %trap, label %ok\n\
+             \x20 br i1 %empty, label %trap, label %chk\n\
+             chk:\n\
+             \x20 %last = sub i64 %len, 1\n\
+             \x20 %alive = call i1 @__man_vec_bit_get_{id}(ptr %v, i64 %last)\n\
+             \x20 br i1 %alive, label %ok, label %next\n\
+             next:\n\
+             \x20 %len1 = sub i64 %len, 1\n\
+             \x20 store i64 %len1, ptr %lenp\n\
+             \x20 br label %loop\n\
              trap:\n\
              \x20 call void @l.panic() noreturn\n\
              \x20 unreachable\n\
              ok:\n\
-             \x20 %newlen = sub i64 %len, 1\n\
-             \x20 store i64 %newlen, ptr %lenp\n\
-             \x20 %datap = load ptr, ptr %v\n\
-             \x20 %off = mul i64 %newlen, {size}\n\
+             \x20 store i64 %last, ptr %lenp\n\
+             \x20 %off = mul i64 %last, {size}\n\
              \x20 %addr = getelementptr i8, ptr %datap, i64 %off\n\
              \x20 %val = load {ty}, ptr %addr, align 1\n\
              \x20 ret {ty} %val\n\
@@ -7293,7 +7598,13 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 %datap = load ptr, ptr %v\n\
              \x20 %off = mul i64 %idx, {size}\n\
              \x20 %addr = getelementptr i8, ptr %datap, i64 %off\n\
-             {drop_old}\x20 store {ty} %val, ptr %addr, align 1\n\
+             \x20 %alive = call i1 @__man_vec_bit_get_{id}(ptr %v, i64 %idx)\n\
+             \x20 br i1 %alive, label %live, label %st\n\
+             live:\n\
+             {drop_old}\x20 br label %st\n\
+             st:\n\
+             \x20 store {ty} %val, ptr %addr, align 1\n\
+             \x20 call void @__man_vec_bit_set_{id}(ptr %v, i64 %idx, i1 true)\n\
              \x20 ret void\n\
              }}\n\n"
         ));
@@ -7307,14 +7618,26 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
         let size = types.layout_of(elem).size.max(1);
         let drop_sym = drop_symbol(elem);
         out.push_str(&format!(
-            "define void @__man_vec_drop_elems_{id}(ptr %data, i64 %len) {{\n\
+            "define void @__man_vec_drop_elems_{id}(ptr %data, i64 %len, i64 %cap) {{\n\
              entry:\n\
+             \x20 %boff = mul i64 %cap, {size}\n\
+             \x20 %bp0 = getelementptr i8, ptr %data, i64 %boff\n\
              \x20 br label %loop\n\
              loop:\n\
              \x20 %i = phi i64 [ 0, %entry ], [ %inext, %next ]\n\
              \x20 %cond = icmp ult i64 %i, %len\n\
              \x20 br i1 %cond, label %body, label %done\n\
              body:\n\
+             \x20 %byte = lshr i64 %i, 3\n\
+             \x20 %bp = getelementptr i8, ptr %bp0, i64 %byte\n\
+             \x20 %b = load i8, ptr %bp\n\
+             \x20 %bit = and i64 %i, 7\n\
+             \x20 %bit8 = trunc i64 %bit to i8\n\
+             \x20 %sh = lshr i8 %b, %bit8\n\
+             \x20 %one = and i8 %sh, 1\n\
+             \x20 %alive = icmp ne i8 %one, 0\n\
+             \x20 br i1 %alive, label %drop, label %next\n\
+             drop:\n\
              \x20 %off = mul i64 %i, {size}\n\
              \x20 %addr = getelementptr i8, ptr %data, i64 %off\n\
              \x20 call void @{drop_sym}(ptr %addr)\n\
@@ -7357,6 +7680,10 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 call void @llvm.memcpy.p0.p0.i64(ptr %tmp, ptr %pi, i64 {size}, i1 false)\n\
              \x20 call void @llvm.memcpy.p0.p0.i64(ptr %pi, ptr %pj, i64 {size}, i1 false)\n\
              \x20 call void @llvm.memcpy.p0.p0.i64(ptr %pj, ptr %tmp, i64 {size}, i1 false)\n\
+             \x20 %bi = call i1 @__man_vec_bit_get_{id}(ptr %v, i64 %i)\n\
+             \x20 %bj = call i1 @__man_vec_bit_get_{id}(ptr %v, i64 %j)\n\
+             \x20 call void @__man_vec_bit_set_{id}(ptr %v, i64 %i, i1 %bj)\n\
+             \x20 call void @__man_vec_bit_set_{id}(ptr %v, i64 %j, i1 %bi)\n\
              \x20 br label %next\n\
              next:\n\
              \x20 %inext = add i64 %i, 1\n\
@@ -7383,6 +7710,9 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
                  dbody:\n\
                  \x20 %doff = mul i64 %di, {size}\n\
                  \x20 %daddr = getelementptr i8, ptr %datap, i64 %doff\n\
+                 \x20 %dalive = call i1 @__man_vec_bit_get_{id}(ptr %v, i64 %di)\n\
+                 \x20 br i1 %dalive, label %ddrop, label %dnext\n\
+                 ddrop:\n\
                  \x20 call void @{drop_sym}(ptr %daddr)\n\
                  \x20 br label %dnext\n\
                  dnext:\n\
@@ -7417,6 +7747,7 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 call void @llvm.memmove.p0.p0.i64(ptr %dst, ptr %src, i64 %cnt, i1 false)\n\
              \x20 br label %noshift\n\
              noshift:\n\
+             \x20 call void @__man_vec_bits_move_left_{id}(ptr %v, i64 %start, i64 %end, i64 %tail)\n\
              \x20 %removed = sub i64 %end, %start\n\
              \x20 %newlen = sub i64 %len, %removed\n\
              \x20 store i64 %newlen, ptr %lenp\n\
@@ -7443,6 +7774,9 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
                  dbody:\n\
                  \x20 %doff = mul i64 %di, {size}\n\
                  \x20 %daddr = getelementptr i8, ptr %datap, i64 %doff\n\
+                 \x20 %dalive = call i1 @__man_vec_bit_get_{id}(ptr %v, i64 %di)\n\
+                 \x20 br i1 %dalive, label %ddrop, label %dnext\n\
+                 ddrop:\n\
                  \x20 call void @{drop_sym}(ptr %daddr)\n\
                  \x20 br label %dnext\n\
                  dnext:\n\
@@ -7529,22 +7863,41 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 call void @l.panic() noreturn\n\
              \x20 unreachable\n\
              ok:\n\
+             \x20 %alive = call i1 @__man_vec_bit_get_{id}(ptr %v, i64 %idx)\n\
+             \x20 br i1 %alive, label %go, label %trap\n\
+             go:\n\
              \x20 %datap = load ptr, ptr %v\n\
              \x20 %offi = mul i64 %idx, {size}\n\
              \x20 %pi = getelementptr i8, ptr %datap, i64 %offi\n\
              \x20 %val = load {ty}, ptr %pi, align 1\n\
-             \x20 %last = sub i64 %len, 1\n\
-             \x20 %islast = icmp eq i64 %idx, %last\n\
-             \x20 br i1 %islast, label %fin, label %move\n\
+             \x20 br label %find\n\
+             find:\n\
+             \x20 %j = phi i64 [ %len, %go ], [ %jm1, %fnext ]\n\
+             \x20 %jz = icmp eq i64 %j, 0\n\
+             \x20 br i1 %jz, label %finempty, label %fchk\n\
+             fnext:\n\
+             \x20 %jm1 = sub i64 %j, 1\n\
+             \x20 br label %find\n\
+             fchk:\n\
+             \x20 %jm1b = sub i64 %j, 1\n\
+             \x20 %ja = call i1 @__man_vec_bit_get_{id}(ptr %v, i64 %jm1b)\n\
+             \x20 br i1 %ja, label %found, label %fnext\n\
+             found:\n\
+             \x20 %jlast = sub i64 %j, 1\n\
+             \x20 %isidx = icmp eq i64 %jlast, %idx\n\
+             \x20 br i1 %isidx, label %fin, label %move\n\
              move:\n\
-             \x20 %offl = mul i64 %last, {size}\n\
+             \x20 %offl = mul i64 %jlast, {size}\n\
              \x20 %pl = getelementptr i8, ptr %datap, i64 %offl\n\
              \x20 %lastv = load {ty}, ptr %pl, align 1\n\
              \x20 store {ty} %lastv, ptr %pi, align 1\n\
              \x20 br label %fin\n\
              fin:\n\
-             \x20 store i64 %last, ptr %lenp\n\
+             \x20 store i64 %jlast, ptr %lenp\n\
              \x20 ret {ty} %val\n\
+             finempty:\n\
+             \x20 call void @l.panic() noreturn\n\
+             \x20 unreachable\n\
              }}\n\n"
         ));
     }
@@ -7910,16 +8263,20 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 %small = icmp ult i64 %cap2, 4\n\
              \x20 %newcap = select i1 %small, i64 4, i64 %cap2\n\
              \x20 %bytes = mul i64 %newcap, {size}\n\
-             \x20 %buf = call ptr @malloc(i64 %bytes)\n\
+             \x20 %bt = add i64 %newcap, 7\n\
+             \x20 %bb = lshr i64 %bt, 3\n\
+             \x20 %bytes2 = add i64 %bytes, %bb\n\
+             \x20 %buf = call ptr @malloc(i64 %bytes2)\n\
              \x20 %isnull = icmp eq ptr %buf, null\n\
              \x20 br i1 %isnull, label %bail, label %copy\n\
              copy:\n\
              \x20 %oldp = load ptr, ptr %v\n\
              \x20 %nbytes = mul i64 %len, {size}\n\
              \x20 call void @llvm.memcpy.p0.p0.i64(ptr %buf, ptr %oldp, i64 %nbytes, i1 false)\n\
-             \x20 call void @free(ptr %oldp)\n\
              \x20 store ptr %buf, ptr %v\n\
              \x20 store i64 %newcap, ptr %capp\n\
+             \x20 call void @__man_vec_bits_migrate_{id}(ptr %v, ptr %oldp, i64 %cap, i64 %len)\n\
+             \x20 call void @free(ptr %oldp)\n\
              \x20 br label %shift\n\
              shift:\n\
              \x20 %datap = load ptr, ptr %v\n\
@@ -7931,6 +8288,8 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 %cnt = sub i64 %len, %idx\n\
              \x20 %shbytes = mul i64 %cnt, {size}\n\
              \x20 call void @llvm.memmove.p0.p0.i64(ptr %dst, ptr %src, i64 %shbytes, i1 false)\n\
+             \x20 call void @__man_vec_bits_shift_right_{id}(ptr %v, i64 %idx, i64 %len)\n\
+             \x20 call void @__man_vec_bit_set_{id}(ptr %v, i64 %idx, i1 true)\n\
              \x20 store {ty} %val, ptr %src, align 1\n\
              \x20 %newlen = add i64 %len, 1\n\
              \x20 store i64 %newlen, ptr %lenp\n\
@@ -7958,6 +8317,9 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 call void @l.panic() noreturn\n\
              \x20 unreachable\n\
              ok:\n\
+             \x20 %alive = call i1 @__man_vec_bit_get_{id}(ptr %v, i64 %idx)\n\
+             \x20 br i1 %alive, label %go, label %trap\n\
+             go:\n\
              \x20 %datap = load ptr, ptr %v\n\
              \x20 %off = mul i64 %idx, {size}\n\
              \x20 %addr = getelementptr i8, ptr %datap, i64 %off\n\
@@ -7968,6 +8330,7 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 %cnt = sub i64 %len, %idxp1\n\
              \x20 %shbytes = mul i64 %cnt, {size}\n\
              \x20 call void @llvm.memmove.p0.p0.i64(ptr %addr, ptr %src, i64 %shbytes, i1 false)\n\
+             \x20 call void @__man_vec_bits_move_left_{id}(ptr %v, i64 %idx, i64 %idxp1, i64 %cnt)\n\
              \x20 %newlen = sub i64 %len, 1\n\
              \x20 store i64 %newlen, ptr %lenp\n\
              \x20 ret {ty} %val\n\
@@ -8009,16 +8372,20 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 br i1 %same, label %ret, label %realloc\n\
              realloc:\n\
              \x20 %bytes = mul i64 %cur, {size}\n\
-             \x20 %buf = call ptr @malloc(i64 %bytes)\n\
+             \x20 %bt = add i64 %cur, 7\n\
+             \x20 %bb = lshr i64 %bt, 3\n\
+             \x20 %bytes2 = add i64 %bytes, %bb\n\
+             \x20 %buf = call ptr @malloc(i64 %bytes2)\n\
              \x20 %isnull = icmp eq ptr %buf, null\n\
              \x20 br i1 %isnull, label %bail, label %copy\n\
              copy:\n\
              \x20 %oldp = load ptr, ptr %v\n\
              \x20 %nbytes = mul i64 %len, {size}\n\
              \x20 call void @llvm.memcpy.p0.p0.i64(ptr %buf, ptr %oldp, i64 %nbytes, i1 false)\n\
-             \x20 call void @free(ptr %oldp)\n\
              \x20 store ptr %buf, ptr %v\n\
              \x20 store i64 %cur, ptr %capp\n\
+             \x20 call void @__man_vec_bits_migrate_{id}(ptr %v, ptr %oldp, i64 %cap, i64 %len)\n\
+             \x20 call void @free(ptr %oldp)\n\
              \x20 br label %ret\n\
              ret:\n\
              \x20 ret void\n\
@@ -8033,6 +8400,7 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     for id in try_reserves {
         let elem = l_types::TyId(id);
         let size = types.layout_of(elem).size.max(1);
+        let size1 = size + 1;
         out.push_str(&format!(
             "define i1 @__man_vec_try_reserve_{id}(ptr %v, i64 %add) {{\n\
              entry:\n\
@@ -8055,21 +8423,25 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 %tgt = select i1 %use_c2, i64 %c2s, i64 %need\n\
              \x20 %small = icmp ult i64 %tgt, 4\n\
              \x20 %newcap = select i1 %small, i64 4, i64 %tgt\n\
-             \x20 %maxb = udiv i64 -1, {size}\n\
+             \x20 %maxb = udiv i64 -1, {size1}\n\
              \x20 %bovf = icmp ugt i64 %newcap, %maxb\n\
              \x20 br i1 %bovf, label %fail, label %alloc\n\
              alloc:\n\
              \x20 %bytes = mul i64 %newcap, {size}\n\
-             \x20 %buf = call ptr @malloc(i64 %bytes)\n\
+             \x20 %bt = add i64 %newcap, 7\n\
+             \x20 %bb = lshr i64 %bt, 3\n\
+             \x20 %bytes2 = add i64 %bytes, %bb\n\
+             \x20 %buf = call ptr @malloc(i64 %bytes2)\n\
              \x20 %isnull = icmp eq ptr %buf, null\n\
              \x20 br i1 %isnull, label %fail, label %copy\n\
              copy:\n\
              \x20 %oldp = load ptr, ptr %v\n\
              \x20 %nbytes = mul i64 %len, {size}\n\
              \x20 call void @llvm.memcpy.p0.p0.i64(ptr %buf, ptr %oldp, i64 %nbytes, i1 false)\n\
-             \x20 call void @free(ptr %oldp)\n\
              \x20 store ptr %buf, ptr %v\n\
              \x20 store i64 %newcap, ptr %capp\n\
+             \x20 call void @__man_vec_bits_migrate_{id}(ptr %v, ptr %oldp, i64 %cap, i64 %len)\n\
+             \x20 call void @free(ptr %oldp)\n\
              \x20 br label %succ\n\
              succ:\n\
              \x20 ret i1 true\n\
@@ -8096,6 +8468,7 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 %off = mul i64 %len, {size}\n\
              \x20 %dst = getelementptr i8, ptr %datap, i64 %off\n\
              \x20 store {ty} %val, ptr %dst\n\
+             \x20 call void @__man_vec_bit_set_{id}(ptr %v, i64 %len, i1 true)\n\
              \x20 %newlen = add i64 %len, 1\n\
              \x20 store i64 %newlen, ptr %lenp\n\
              \x20 ret i1 true\n\
@@ -8129,15 +8502,19 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 br label %ret\n\
              alloc:\n\
              \x20 %bytes = mul i64 %len, {size}\n\
-             \x20 %buf = call ptr @malloc(i64 %bytes)\n\
+             \x20 %bt = add i64 %len, 7\n\
+             \x20 %bb = lshr i64 %bt, 3\n\
+             \x20 %bytes2 = add i64 %bytes, %bb\n\
+             \x20 %buf = call ptr @malloc(i64 %bytes2)\n\
              \x20 %isnull = icmp eq ptr %buf, null\n\
              \x20 br i1 %isnull, label %bail, label %copy\n\
              copy:\n\
              \x20 %oldp2 = load ptr, ptr %v\n\
              \x20 call void @llvm.memcpy.p0.p0.i64(ptr %buf, ptr %oldp2, i64 %bytes, i1 false)\n\
-             \x20 call void @free(ptr %oldp2)\n\
              \x20 store ptr %buf, ptr %v\n\
              \x20 store i64 %len, ptr %capp\n\
+             \x20 call void @__man_vec_bits_migrate_{id}(ptr %v, ptr %oldp2, i64 %cap, i64 %len)\n\
+             \x20 call void @free(ptr %oldp2)\n\
              \x20 br label %ret\n\
              ret:\n\
              \x20 ret void\n\
@@ -8152,7 +8529,7 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     for id in with_caps {
         let elem = l_types::TyId(id);
         let size = types.layout_of(elem).size.max(1);
-        let max_elems = u64::MAX / size;
+        let max_elems = u64::MAX / (size + 1);
         out.push_str(&format!(
             "define {{ ptr, i64, i64 }} @__man_vec_with_capacity_{id}(i64 %n) {{\n\
              entry:\n\
@@ -8165,10 +8542,14 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 ret {{ ptr, i64, i64 }} zeroinitializer\n\
              alloc:\n\
              \x20 %bytes = mul i64 %n, {size}\n\
-             \x20 %buf = call ptr @malloc(i64 %bytes)\n\
+             \x20 %bt = add i64 %n, 7\n\
+             \x20 %bb = lshr i64 %bt, 3\n\
+             \x20 %bytes2 = add i64 %bytes, %bb\n\
+             \x20 %buf = call ptr @malloc(i64 %bytes2)\n\
              \x20 %isnull = icmp eq ptr %buf, null\n\
              \x20 br i1 %isnull, label %bail, label %ok\n\
              ok:\n\
+             \x20 call void @__man_vec_bits_zero_{id}(ptr %buf, i64 %n)\n\
              \x20 %v1 = insertvalue {{ ptr, i64, i64 }} zeroinitializer, ptr %buf, 0\n\
              \x20 %v2 = insertvalue {{ ptr, i64, i64 }} %v1, i64 %n, 2\n\
              \x20 ret {{ ptr, i64, i64 }} %v2\n\
@@ -8183,7 +8564,7 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     for id in try_with_caps {
         let elem = l_types::TyId(id);
         let size = types.layout_of(elem).size.max(1);
-        let max_elems = u64::MAX / size;
+        let max_elems = u64::MAX / (size + 1);
         out.push_str(&format!(
             "define {{ i1, ptr, i64, i64 }} @__man_vec_try_with_capacity_{id}(i64 %n) {{\n\
              entry:\n\
@@ -8194,13 +8575,17 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 br i1 %ovf, label %fail, label %alloc\n\
              alloc:\n\
              \x20 %bytes = mul i64 %n, {size}\n\
-             \x20 %buf = call ptr @malloc(i64 %bytes)\n\
+             \x20 %bt = add i64 %n, 7\n\
+             \x20 %bb = lshr i64 %bt, 3\n\
+             \x20 %bytes2 = add i64 %bytes, %bb\n\
+             \x20 %buf = call ptr @malloc(i64 %bytes2)\n\
              \x20 %isnull = icmp eq ptr %buf, null\n\
              \x20 br i1 %isnull, label %fail, label %ok\n\
              empty:\n\
              \x20 %e0 = insertvalue {{ i1, ptr, i64, i64 }} zeroinitializer, i1 true, 0\n\
              \x20 ret {{ i1, ptr, i64, i64 }} %e0\n\
              ok:\n\
+             \x20 call void @__man_vec_bits_zero_{id}(ptr %buf, i64 %n)\n\
              \x20 %v0 = insertvalue {{ i1, ptr, i64, i64 }} zeroinitializer, i1 true, 0\n\
              \x20 %v1 = insertvalue {{ i1, ptr, i64, i64 }} %v0, ptr %buf, 1\n\
              \x20 %v2 = insertvalue {{ i1, ptr, i64, i64 }} %v1, i64 %n, 3\n\
@@ -8223,10 +8608,13 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 %ok1 = icmp ule i64 %s, %e\n\
              \x20 %ok2 = icmp ule i64 %e, %len\n\
              \x20 %ok = and i1 %ok1, %ok2\n\
-             \x20 br i1 %ok, label %do, label %trap\n\
+             \x20 br i1 %ok, label %chk, label %trap\n\
              trap:\n\
              \x20 call void @l.panic() noreturn\n\
              \x20 unreachable\n\
+             chk:\n\
+             \x20 %allok = call i1 @__man_vec_bits_range_alive_{id}(ptr %v, i64 %s, i64 %e)\n\
+             \x20 br i1 %allok, label %do, label %trap\n\
              do:\n\
              \x20 %data = load ptr, ptr %v\n\
              \x20 %off = mul i64 %s, {size}\n\
@@ -8235,6 +8623,51 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 %v1 = insertvalue {{ i8*, i64 }} zeroinitializer, ptr %p, 0\n\
              \x20 %v2 = insertvalue {{ i8*, i64 }} %v1, i64 %n, 1\n\
              \x20 ret {{ i8*, i64 }} %v2\n\
+             }}\n\n"
+        ));
+    }
+    // 2027-01-02 OQ-U-09：`v[i]` owned 移出（take）与存活查询（alive）。
+    for id in takes {
+        let elem = l_types::TyId(id);
+        let ty = llvm_ty(types, elem);
+        let size = types.layout_of(elem).size.max(1);
+        out.push_str(&format!(
+            "define {ty} @__man_vec_take_{id}(ptr %v, i64 %idx) {{\n\
+             entry:\n\
+             \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
+             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %oob = icmp uge i64 %idx, %len\n\
+             \x20 br i1 %oob, label %trap, label %ok\n\
+             trap:\n\
+             \x20 call void @l.panic() noreturn\n\
+             \x20 unreachable\n\
+             ok:\n\
+             \x20 %alive = call i1 @__man_vec_bit_get_{id}(ptr %v, i64 %idx)\n\
+             \x20 br i1 %alive, label %go, label %trap\n\
+             go:\n\
+             \x20 %datap = load ptr, ptr %v\n\
+             \x20 %off = mul i64 %idx, {size}\n\
+             \x20 %addr = getelementptr i8, ptr %datap, i64 %off\n\
+             \x20 %val = load {ty}, ptr %addr, align 1\n\
+             \x20 call void @__man_vec_bit_set_{id}(ptr %v, i64 %idx, i1 false)\n\
+             \x20 ret {ty} %val\n\
+             }}\n\n"
+        ));
+    }
+    for id in alives {
+        out.push_str(&format!(
+            "define i1 @__man_vec_alive_{id}(ptr %v, i64 %idx) {{\n\
+             entry:\n\
+             \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
+             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %oob = icmp uge i64 %idx, %len\n\
+             \x20 br i1 %oob, label %trap, label %ok\n\
+             trap:\n\
+             \x20 call void @l.panic() noreturn\n\
+             \x20 unreachable\n\
+             ok:\n\
+             \x20 %a = call i1 @__man_vec_bit_get_{id}(ptr %v, i64 %idx)\n\
+             \x20 ret i1 %a\n\
              }}\n\n"
         ));
     }
@@ -10399,11 +10832,15 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             // 第 226 轮：非 Copy 元素先逐个析构（用 len 遍历），再 free 缓冲区。
             if types.data(*elem).needs_drop(types) {
                 let l = ctx.tmp();
+                let c = ctx.tmp();
                 ctx.out.push_str(&format!(
                     "  {l} = extractvalue {{ ptr, i64, i64 }} {v}, 1\n"
                 ));
                 ctx.out.push_str(&format!(
-                    "  call void @__man_vec_drop_elems_{}(ptr {p}, i64 {l})\n",
+                    "  {c} = extractvalue {{ ptr, i64, i64 }} {v}, 2\n"
+                ));
+                ctx.out.push_str(&format!(
+                    "  call void @__man_vec_drop_elems_{}(ptr {p}, i64 {l}, i64 {c})\n",
                     elem.0
                 ));
             }
@@ -10514,11 +10951,17 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             if types.data(*elem).needs_drop(types) {
                 let pp = ctx.tmp();
                 let lc = ctx.tmp();
+                let capp = ctx.tmp();
+                let cv = ctx.tmp();
                 ctx.out.push_str(&format!("  {pp} = load ptr, ptr {v}\n"));
                 ctx.out
                     .push_str(&format!("  {lc} = load i64, ptr {lenp}\n"));
+                ctx.out
+                    .push_str(&format!("  {capp} = getelementptr i8, ptr {v}, i64 16\n"));
+                ctx.out
+                    .push_str(&format!("  {cv} = load i64, ptr {capp}\n"));
                 ctx.out.push_str(&format!(
-                    "  call void @__man_vec_drop_elems_{}(ptr {pp}, i64 {lc})\n",
+                    "  call void @__man_vec_drop_elems_{}(ptr {pp}, i64 {lc}, i64 {cv})\n",
                     elem.0
                 ));
             }
@@ -10702,6 +11145,39 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 elem.0
             ));
             (t, ty)
+        }
+        Rvalue::VecTake {
+            vec, index, elem, ..
+        } => {
+            let v = ctx.place_addr(vec);
+            let (idx, _) = emit_operand(ctx, index);
+            let ty = llvm_ty(types, *elem);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call {ty} @__man_vec_take_{}(ptr {v}, i64 {idx})\n",
+                elem.0
+            ));
+            (t, ty)
+        }
+        Rvalue::VecAlive {
+            vec, index, elem, ..
+        } => {
+            let v = ctx.place_addr(vec);
+            let (idx, _) = emit_operand(ctx, index);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call i1 @__man_vec_alive_{}(ptr {v}, i64 {idx})\n",
+                elem.0
+            ));
+            (t, "i1".to_string())
+        }
+        Rvalue::VecCompact { vec, elem, .. } => {
+            let v = ctx.place_addr(vec);
+            ctx.out.push_str(&format!(
+                "  call void @__man_vec_compact_{}(ptr {v})\n",
+                elem.0
+            ));
+            (String::new(), "void".to_string())
         }
 
         // 第 234 轮：`vec_capacity(v)`——读 cap（第 3 字段）。

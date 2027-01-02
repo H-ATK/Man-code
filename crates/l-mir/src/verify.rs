@@ -2320,6 +2320,9 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::VecExtend { ret, .. } => Some(*ret),
         Rvalue::VecGet { ret, .. } => Some(*ret),
         Rvalue::VecPop { ret, .. } => Some(*ret),
+        Rvalue::VecTake { ret, .. } => Some(*ret),
+        Rvalue::VecAlive { ret, .. } => Some(*ret),
+        Rvalue::VecCompact { ret, .. } => Some(*ret),
         Rvalue::VecSet { ret, .. } => Some(*ret),
         Rvalue::VecClear { ret, .. } => Some(*ret),
         Rvalue::VecInsert { ret, .. } => Some(*ret),
@@ -2787,6 +2790,11 @@ fn collect_used_locals(rv: &Rvalue, out: &mut Vec<l_hir::LocalId>) {
             collect_operand(additional, out);
         }
         Rvalue::VecPop { vec, .. } => out.push(vec.local),
+        Rvalue::VecTake { vec, index, .. } | Rvalue::VecAlive { vec, index, .. } => {
+            out.push(vec.local);
+            collect_operand(index, out);
+        }
+        Rvalue::VecCompact { vec, .. } => out.push(vec.local),
         Rvalue::VecSet {
             vec, index, value, ..
         } => {

@@ -10900,6 +10900,31 @@ fn check_reads_in_rvalue(
             }
             return out;
         }
+        // 2027-01-02 OQ-U-09：`v[i]` owned move-out / 墓碑存活查询 / 墓碑压缩。
+        Rvalue::VecTake { vec, index, .. } => {
+            if let Some(d) = check_vec_mut(f, vec, facts, state, types) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, index, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
+        Rvalue::VecAlive { vec, index, .. } => {
+            // 编译器插入的存活位检查：只读 Vec 头部/位图（不触碰元素），与元素借用兼容
+            //（与降级期边界检查读 len 字段同口径；`vec` 不参与借用冲突）。
+            let _ = vec;
+            if let Some(d) = check_read_operand(f, index, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
+        Rvalue::VecCompact { vec, .. } => {
+            if let Some(d) = check_vec_mut(f, vec, facts, state, types) {
+                out.push(d);
+            }
+            return out;
+        }
         // 第 260 轮：`vec_swap_remove` 写 Vec + 读下标；`vec_retain` 写 Vec + 读谓词 fn 指针
         // （回调只拿元素值，不捕获 Vec；写冲突照常按写 Vec 处理）。
         Rvalue::VecSwapRemove { vec, index, .. } => {
@@ -11274,6 +11299,7 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
         | Rvalue::VecPop { .. }
         | Rvalue::VecClear { .. }
         | Rvalue::VecReverse { .. }
+        | Rvalue::VecCompact { .. }
         | Rvalue::Const(_)
         | Rvalue::Asm { .. }
         | Rvalue::EnumTag { .. }
@@ -11443,6 +11469,7 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
             out.push(value);
         }
         Rvalue::VecRemove { index, .. } => out.push(index),
+        Rvalue::VecTake { index, .. } | Rvalue::VecAlive { index, .. } => out.push(index),
         Rvalue::VecTruncate { new_len, .. } => out.push(new_len),
         Rvalue::VecDrain { start, end, .. } => {
             out.push(start);
@@ -11859,6 +11886,10 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         | Rvalue::HashMapRemove { key, .. } => collect_operand_refs(key, out, f),
         Rvalue::VecGet { index, .. } => collect_operand_refs(index, out, f),
         Rvalue::VecPop { .. } => {}
+        Rvalue::VecTake { index, .. } | Rvalue::VecAlive { index, .. } => {
+            collect_operand_refs(index, out, f)
+        }
+        Rvalue::VecCompact { .. } => {}
         Rvalue::VecSet { index, value, .. } => {
             collect_operand_refs(index, out, f);
             collect_operand_refs(value, out, f);

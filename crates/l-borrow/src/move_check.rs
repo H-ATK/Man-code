@@ -1144,6 +1144,13 @@ fn check_rvalue(
             check_place(vec, dropped, f, span, report, types);
             check_operand(index, dropped, f, span, report, types);
         }
+        // 2027-01-02 OQ-U-09：`v[i]` owned move-out（墓碑）/ 存活查询 / 墓碑压缩——
+        // 只检查 Vec 与下标；不移走静态状态（墓碑是运行期位图，死槽再访问运行期 panic）。
+        Rvalue::VecTake { vec, index, .. } | Rvalue::VecAlive { vec, index, .. } => {
+            check_place(vec, dropped, f, span, report, types);
+            check_operand(index, dropped, f, span, report, types);
+        }
+        Rvalue::VecCompact { vec, .. } => check_place(vec, dropped, f, span, report, types),
         // 第 260 轮：`vec_swap_remove` 读下标；`vec_retain` 读谓词 fn 指针（仅 Copy 元素，无 move）。
         Rvalue::VecSwapRemove { vec, index, .. } => {
             check_place(vec, dropped, f, span, report, types);

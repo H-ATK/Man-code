@@ -592,6 +592,15 @@ fn mark_rvalue(value: &Rvalue, read: &mut [u8]) {
             mark_operand(additional, read);
         }
         Rvalue::VecPop { vec, .. } => mark_place_write(vec, read),
+        Rvalue::VecTake { vec, index, .. } => {
+            mark_place_write(vec, read);
+            mark_operand(index, read);
+        }
+        Rvalue::VecAlive { vec, index, .. } => {
+            mark_place_read(vec, read);
+            mark_operand(index, read);
+        }
+        Rvalue::VecCompact { vec, .. } => mark_place_write(vec, read),
         Rvalue::VecSet {
             vec, index, value, ..
         } => {
@@ -827,6 +836,7 @@ fn is_pure(value: &Rvalue) -> bool {
         | Rvalue::HashMapTryWithCapacity { .. } => false,
         Rvalue::VecPop { .. } | Rvalue::VecSet { .. } | Rvalue::VecClear { .. } => false,
         Rvalue::VecInsert { .. } | Rvalue::VecRemove { .. } => false,
+        Rvalue::VecTake { .. } | Rvalue::VecAlive { .. } | Rvalue::VecCompact { .. } => false,
         Rvalue::VecReverse { .. } | Rvalue::VecDrain { .. } | Rvalue::VecTruncate { .. } => false,
         Rvalue::VecRetain { .. } | Rvalue::VecSwapRemove { .. } => false,
         Rvalue::VecSort { .. } => false,

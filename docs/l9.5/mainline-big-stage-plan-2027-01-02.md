@@ -11,7 +11,7 @@
 1. GL-11a：非标量 const 泛型参数（`const E: P`/`const E: K`：解析、聚合池/稳定键、const fn 实参/默认值/返回、泛型类型实参、顶层 const 别名、字段/match、类型不匹配诊断）——**已收口（47b7b2cbb）**
 2. GL-11a：`Vec` owned 消费式 for-each（`for x in v` / Box<Vec<T>> 值遍历逐元素移出、break/转存/自动 Drop；`vec_len` 清空）——**已收口（3d2bbc445）**
 3. GL-11a：泛型 impl coherence 与 const 泛型 trait impl / 约束——声明期同 trait impl 模式重叠检测（泛型类型参数、const 泛型参数/const 表达式变元、嵌套泛型、重复变元一致性、内建 Copy/Send/Sync 约束排除）、有界泛型 impl 与不重叠具体 impl 共存、未知用户 trait bound 声明期 `E-UNSUPPORTED`、const 泛型 trait 方法运行验证——**本轮（第 4 轮）收口**
-4. OQ-U-09 余项：`v[i]` owned 元素 move-out 与 tombstone（Vec 运行时有效性位图/已移出槽位 drop glue 跳过、len 语义、push 复用、迭代/操作语义）；条件分支流敏感 move 收尾（root/field/array/Box 运行时 drop flags 已有，补 v[i] 元素级与边界用例）
+4. OQ-U-09 余项：`v[i]` owned 元素 move-out 与 tombstone（Vec 运行时有效性位图/已移出槽位 drop glue 跳过、len 语义、push 复用、迭代/操作语义）；条件分支流敏感 move 收尾（root/field/array/Box 运行时 drop flags 已有，补 v[i] 元素级与边界用例）——**本轮（第 5 轮）收口**
 5. GL-04a：Drop trait、pattern binding、泛型 move、panic=abort 规则
 6. GL-04c：剩余项
 7. GL-04d：剩余项
@@ -46,6 +46,7 @@
 
 ## 当前进度
 
-- 第 4 轮（当前）：阶段 3（GL-11a 泛型 impl coherence / const 泛型 trait impl / 约束声明期校验）实现+测试+规范+提交推送；阶段 3 已收口。
-- 下一轮（第 5 轮）：阶段 4（OQ-U-09 余项：`v[i]` owned 元素 move-out/tombstone + 条件分支流敏感 move 收尾）。
+- 第 4 轮：阶段 3（GL-11a 泛型 impl coherence / const 泛型 trait impl / 约束声明期校验）已收口（fb66b4e2b）。
+- 第 5 轮（当前）：阶段 4（OQ-U-09：`v[i]` owned move-out/tombstone：codegen 有效性位图助手、Vec 运行时全助手位图化、Vec 自动析构 glue 跳过死槽、HashMap 快照 Vec 位图、`VecTake`/`VecAlive`/`VecCompact` MIR、checker/borrow/move/DCE/verify/print 接入、测试与 05/06）实现+提交；条件分支流敏感 move 既有测试（init_flow 等）与探针验证通过。
+- 下一轮（第 6 轮）：阶段 5（GL-04a：Drop trait、pattern binding、泛型 move、panic=abort 规则）。
 - 约束不变：D514 轻量自检；D517 只提交自有文件；D524 教程后置；不关 Gate/GL/IR；P0 不 waiver；不称 clean；不发布。
