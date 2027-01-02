@@ -218,6 +218,8 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 
 > **2027-01-03 GL-11c R13 `AtomicU8`/`AtomicU16` 宽度扩展（Round 12/40）**：新增 8/16 位原子类型内建与 `atomic_*_u8/u16` 的 load/store/fetch_add/xchg/cmpxchg，checker 按位宽选择 u8/u16/u32/u64 值类型，复用既有按位宽 codegen。证据：`atomic_u8_u16_operations_run` 1/1（AtomicU8/AtomicU16 全套操作端到端）、`l-types` send_sync 13/13（含 atomic(8)/(16)）、atomics 既有 6 项回归、负例套件 1/1、cargo check/fmt/doc_budget failures=0。**边界**：AtomicUsize/AtomicPtr/Atomic<T,Ordering> 泛型与 Ordering 枚举未做；RACE/HB/SMP 等其他 R13 项未做；GAP-17 不关闭。
 
+> **2027-01-03 GL-11c R13 `std::sync::Ordering` 枚举（Round 13/40）**：`use std::sync::Ordering` 注入 `enum Ordering { Relaxed, Acquire, Release, AcqRel, SeqCst }`；原子内建与 `fence` 的 order 同时接受 u32 编译期字面量与 Ordering 变体（0..4；load/store/RMW 允许集校验不变）；checker 识别 `Ordering::Variant`，lowering 读取变体序号。证据：`atomic_ordering_enum_operations_run` 1/1（Release/Acquire/AcqRel/SeqCst/Relaxed 的 store/load/fetch_add/xchg/cmpxchg/fence 端到端；load 用 Release 被拒）、`atomics` 8/8、`l-types` send_sync 13/13、负例套件 1/1、cargo check/fmt/doc_budget failures=0。**边界**：经 `std::sync::Ordering` 导入，无独立 core 路径；AtomicUsize/AtomicPtr/Atomic<T, Ordering> 泛型未做；RACE/HB/SMP 等其他 R13 项未做；GAP-17 不关闭。
+
 ### 4.4 freestanding 契约
 
 - **R-24.4-a（必须）启动/入口。** 无 CRT、无 `__libc_start_main`；入口是链接脚本 `ENTRY(_start)` + `#[entry]`；`_start` 桩：建栈 → 清 `.bss` → 跳真入口（12 章 §12.3.5-a）。启动状态契约（**本章定契约、12 章落实现、23 章引用**）：① 进入 `_start` 时 DF 未定义 → 桩**必须先 `cld`**（GAP-18 第 131 轮实现）；② 栈来自链接脚本（当前 64 KiB），无 guard 页；③ freestanding 必须 `-mno-sse/-mno-sse2/-mno-mmx`（12 章 R-12.3.9-c），x86_64 必须 `-mno-red-zone`（GAP-18 第 131 轮实现）；④ 浮点/SSE 初始状态不保证，使用前必须 BSP 初始化（x86 `_start` 已开 CR4.OSFXSR/OSXMMEXCPT）；⑤ ISR 保存集含 x87/XMM（x86_64；GAP-18 第 141 轮往返测试）。

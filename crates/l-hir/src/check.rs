@@ -4090,22 +4090,29 @@ impl Checker<'_> {
                         }
                         let order_idx = want_len - 1;
                         let order_span = args[order_idx].span;
-                        let o_actual = self.infer(&mut args[order_idx], Some(u32_ty));
-                        if let Some(t) = o_actual {
-                            self.expect(t, u32_ty, order_span, "内存序参数");
+                        let ordering_variant = ordering_variant_value(self.types, &args[order_idx]);
+                        let o_actual = if ordering_variant.is_some() {
+                            self.infer(&mut args[order_idx], None)
+                        } else {
+                            self.infer(&mut args[order_idx], Some(u32_ty))
+                        };
+                        if ordering_variant.is_none() {
+                            if let Some(t) = o_actual {
+                                self.expect(t, u32_ty, order_span, "内存序参数");
+                            }
                         }
                         let order_val = match &args[order_idx].kind {
                             HirExprKind::Int { value, .. } => Some(*value),
-                            _ => None,
+                            _ => ordering_variant_value(self.types, &args[order_idx]),
                         };
                         match order_val {
                             None => self.diags.push(
                                 Diagnostic::error(
                                     codes::UNSUPPORTED,
                                     order_span,
-                                    "原子操作的内存序必须是编译期整数字面量",
+                                    "原子操作的内存序必须是编译期常量（u32 字面量或 Ordering 变体）",
                                 )
-                                .with_help("例如 `4u32`（SeqCst）；0=Relaxed 1=Acquire 2=Release 3=AcqRel 4=SeqCst"),
+                                .with_help("例如 `4u32` 或 `Ordering::SeqCst`；0=Relaxed 1=Acquire 2=Release 3=AcqRel 4=SeqCst"),
                             ),
                             Some(v) => {
                                 let allowed: &[u64] = match op {
@@ -7016,22 +7023,29 @@ impl Checker<'_> {
                             ));
                             return Some(unit_ty);
                         }
-                        let actual = self.infer(&mut args[0], Some(u32_ty));
-                        if let Some(t) = actual {
-                            self.expect(t, u32_ty, args[0].span, "fence 的内存序");
+                        let ordering_variant = ordering_variant_value(self.types, &args[0]);
+                        let actual = if ordering_variant.is_some() {
+                            self.infer(&mut args[0], None)
+                        } else {
+                            self.infer(&mut args[0], Some(u32_ty))
+                        };
+                        if ordering_variant.is_none() {
+                            if let Some(t) = actual {
+                                self.expect(t, u32_ty, args[0].span, "fence 的内存序");
+                            }
                         }
                         let order_val = match &args[0].kind {
                             HirExprKind::Int { value, .. } => Some(*value),
-                            _ => None,
+                            _ => ordering_variant_value(self.types, &args[0]),
                         };
                         match order_val {
                             None => self.diags.push(
                                 Diagnostic::error(
                                     codes::UNSUPPORTED,
                                     args[0].span,
-                                    "`fence` 的内存序必须是编译期整数字面量",
+                                    "`fence` 的内存序必须是编译期常量（u32 字面量或 Ordering 变体）",
                                 )
-                                .with_help("例如 `fence(4u32)`；0=Relaxed 1=Acquire 2=Release 3=AcqRel 4=SeqCst"),
+                                .with_help("例如 `fence(4u32)` 或 `fence(Ordering::SeqCst)`；0=Relaxed 1=Acquire 2=Release 3=AcqRel 4=SeqCst"),
                             ),
                             Some(v) if v > 4 => self.diags.push(Diagnostic::error(
                                 codes::UNSUPPORTED,
@@ -13149,6 +13163,35 @@ fn result_ty_for(types: &mut TypeTable, ok: TyId, err: TyId) -> TyId {
         name,
         vec![("Ok".to_string(), vec![ok]), ("Err".to_string(), vec![err])],
     )
+}
+
+/// 2027-01-03 GL-11c R13：识别 `Ordering::Variant` 并将其枚举序号映射为原子序 0..4。
+fn ordering_variant_value(types: &TypeTable, e: &HirExpr) -> Option<u64> {
+    match &e.kind {
+        HirExprKind::Variant { enum_ty, index } => {
+            let is_ordering = match types.data(*enum_ty) {
+                TyData::Enum(eid) => types
+                    .enum_def(*eid)
+                    .map(|d| {
+                        d.name == "Ordering"
+                            && d.variants.len() == 5
+                            && d.variants[0].name == "Relaxed"
+                            && d.variants[1].name == "Acquire"
+                            && d.variants[2].name == "Release"
+                            && d.variants[3].name == "AcqRel"
+                            && d.variants[4].name == "SeqCst"
+                    })
+                    .unwrap_or(false),
+                _ => false,
+            };
+            if is_ordering {
+                Some(*index as u64)
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
 }
 
 pub fn display_type(types: &TypeTable, id: TyId) -> String {

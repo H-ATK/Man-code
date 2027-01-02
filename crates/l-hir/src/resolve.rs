@@ -2104,6 +2104,9 @@ impl Resolver<'_> {
                 .last()
                 .map(|s| matches!(s.as_str(), "ManuallyDrop" | "forget"))
                 .unwrap_or(false);
+        let ordering_import = u.path.first().map(|s| s == "std").unwrap_or(false)
+            && u.path.get(1).map(|s| s == "sync").unwrap_or(false)
+            && u.path.last().map(|s| s == "Ordering").unwrap_or(false);
         let pool_import = u.path.first().map(|s| s == "std").unwrap_or(false)
             && u.path.get(1).map(|s| s == "alloc").unwrap_or(false)
             && u.path.last().map(|s| is_pool_member(s)).unwrap_or(false)
@@ -2123,6 +2126,7 @@ impl Resolver<'_> {
             && !ffi_import
             && !cell_import
             && !mem_import
+            && !ordering_import
         {
             self.diags.push(
                 Diagnostic::error(
@@ -2168,6 +2172,7 @@ impl Resolver<'_> {
                 || (module == "sync" && member == "Mutex")
                 || (module == "sync" && member == "Condvar")
                 || (module == "sync" && member == "MutexGuard")
+                || (module == "sync" && member == "Ordering")
                 || (module == "event" && member == "EventLoop")
                 || (module == "ffi" && is_ffi_type_name(member.as_str()))
                 || (module == "io" && (member == "Error" || member == "ErrorKind"))

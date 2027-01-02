@@ -572,3 +572,77 @@ fn main() i64 {
         String::from_utf8_lossy(&out.stderr)
     );
 }
+
+/// 2027-01-03 GL-11c R13：`std::sync::Ordering` 枚举形式的内存序（兼容 u32 常量）；
+/// load/store/RMW/cmpxchg/fence 端到端；load 使用 Release 必须被拒。
+#[test]
+fn atomic_ordering_enum_operations_run() {
+    let src = source(
+        "atomic_ordering_enum.man",
+        r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+use std::sync::Ordering
+static mut A: AtomicU32 = 0
+fn main() i64 {
+    unsafe {
+        atomic_store_u32(A, 10u32, Ordering::Release)
+        if atomic_load_u32(A, Ordering::Acquire) != 10u32 { return 1i64 }
+        let old = atomic_fetch_add_u32(A, 5u32, Ordering::AcqRel)
+        if old != 10u32 { return 2i64 }
+        let x = atomic_xchg_u32(A, 20u32, Ordering::SeqCst)
+        if x != 15u32 { return 3i64 }
+        let c = atomic_cmpxchg_u32(A, 20u32, 21u32, Ordering::AcqRel)
+        if c != 20u32 { return 4i64 }
+        if atomic_load_u32(A, Ordering::SeqCst) != 21u32 { return 5i64 }
+        fence(Ordering::SeqCst)
+        if atomic_load_u32(A, Ordering::Relaxed) != 21u32 { return 6i64 }
+    }
+    return 0i64
+}
+"#,
+    );
+    let out = Command::new(lanc())
+        .arg("--run")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc --run");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "Ordering 枚举原子操作失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let bad = source(
+        "atomic_ordering_bad_load.man",
+        r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+use std::sync::Ordering
+static mut A: AtomicU32 = 0
+fn main() i64 {
+    unsafe { let _ = atomic_load_u32(A, Ordering::Release) }
+    return 0i64
+}
+"#,
+    );
+    let bad_out = Command::new(lanc())
+        .arg("--check")
+        .arg(&bad)
+        .output()
+        .expect("跑 lanc --check");
+    assert!(
+        !bad_out.status.success(),
+        "load 使用 Ordering::Release 应被拒：{}",
+        String::from_utf8_lossy(&bad_out.stderr)
+    );
+    let bad_err = String::from_utf8_lossy(&bad_out.stderr);
+    assert!(
+        bad_err.contains("不接受这个内存序") || bad_err.contains("load 只允许"),
+        "load Release 诊断不对：{bad_err}"
+    );
+}

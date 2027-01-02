@@ -10281,6 +10281,7 @@ impl<'a> FnBuilder<'a> {
                     HirCallee::Fence => {
                         let order = match &args[0].kind {
                             l_hir::HirExprKind::Int { value, .. } => *value,
+                            l_hir::HirExprKind::Variant { index, .. } => *index as u64,
                             _ => 4,
                         };
                         Some(Rvalue::Fence { order, ret: ty })
@@ -10463,6 +10464,7 @@ impl<'a> FnBuilder<'a> {
                     HirCallee::Atomic(kind) => {
                         let order_of = |idx: usize| match &args.get(idx)?.kind {
                             HirExprKind::Int { value, .. } => Some(*value),
+                            HirExprKind::Variant { index, .. } => Some(*index as u64),
                             _ => None,
                         };
                         let ptr0 = lowered.first()?.clone();
