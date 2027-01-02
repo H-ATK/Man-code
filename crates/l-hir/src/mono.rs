@@ -8575,9 +8575,113 @@ impl<'a> Mono<'a> {
         }
     }
 
+    /// 关联函数调用显式/推断实参下的返回类型（供链式接收者推断；`&self`，不产生诊断）。
+    /// 支持显式 impl 类型/const 实参与方法级显式或按实参推断的方法类型实参。
+    fn infer_generic_assoc_fn_result(
+        &self,
+        name: &str,
+        type_args: &[Type],
+        method: &str,
+        method_type_args: &[Type],
+        args: &[Expr],
+        map: &HashMap<String, Type>,
+    ) -> Option<Type> {
+        for imp in &self.all_inherent_impls {
+            if imp.trait_name.is_some() {
+                continue;
+            }
+            let root_matches = match &imp.self_ty {
+                Type::Generic { name: n, .. } => n == name && !imp.type_params.is_empty(),
+                Type::Named(n) => n == name && imp.type_params.is_empty(),
+                _ => false,
+            };
+            if !root_matches {
+                continue;
+            }
+            let Some(m) = imp
+                .methods
+                .iter()
+                .find(|m| m.name == method && m.receiver.is_none() && !m.type_params.is_empty())
+            else {
+                continue;
+            };
+            if imp.type_params.len() != type_args.len() {
+                continue;
+            }
+            let conv_impl: Vec<Type> = type_args
+                .iter()
+                .map(|a| {
+                    let t = subst_type(a, map);
+                    self.subst_type_consts(&t, &self.cur_consts)
+                })
+                .collect();
+            let mut impl_map: HashMap<String, Type> = HashMap::new();
+            for (p, a) in imp.type_params.iter().zip(conv_impl.iter()) {
+                if !p.is_const {
+                    impl_map.insert(p.name.clone(), a.clone());
+                }
+            }
+            let (_, impl_consts, _) = self.type_consts(&imp.type_params, &conv_impl);
+            if imp
+                .type_params
+                .iter()
+                .any(|p| p.is_const && !impl_consts.contains_key(&p.name))
+            {
+                continue;
+            }
+            let patterns: Vec<Type> = m
+                .params
+                .iter()
+                .map(|p| self.subst_type_consts(&subst_type(&p.ty, &impl_map), &impl_consts))
+                .collect();
+            let conv_method: Vec<Type> = if !method_type_args.is_empty() {
+                if method_type_args.len() != m.type_params.len() {
+                    continue;
+                }
+                method_type_args
+                    .iter()
+                    .map(|a| {
+                        let t = subst_type(a, map);
+                        self.subst_type_consts(&t, &self.cur_consts)
+                    })
+                    .collect()
+            } else {
+                if m.type_params.iter().any(|p| p.is_const) {
+                    continue;
+                }
+                let mut inferred =
+                    self.infer_type_args_from_field_values(&m.type_params, &patterns, args, map);
+                self.fill_inferred_type_defaults(&m.type_params, &mut inferred);
+                self.inferred_prefix_args(&m.type_params, &inferred)?
+            };
+            let (_, method_consts, _) = self.type_consts(&m.type_params, &conv_method);
+            if m.type_params
+                .iter()
+                .any(|p| p.is_const && !method_consts.contains_key(&p.name))
+            {
+                continue;
+            }
+            let mut full_map = impl_map;
+            for (p, a) in m.type_params.iter().zip(conv_method.iter()) {
+                if !p.is_const {
+                    full_map.insert(p.name.clone(), a.clone());
+                }
+            }
+            let mut cvals = impl_consts;
+            cvals.extend(method_consts);
+            return Some(match &m.ret {
+                Some(t) => {
+                    let t = subst_type(&subst_type(t, &full_map), map);
+                    self.subst_type_consts(&t, &cvals)
+                }
+                None => Type::Tuple(Vec::new()),
+            });
+        }
+        None
+    }
+
     /// 轻量表达式类型推断（仅用于隐式泛型实参推断）：字面量后缀、已注解/已推断局部、
     /// 强制转换、引用/解引用、非泛型 struct/enum 构造、元组与布局内建。
-    /// 无法确定就返回 None（fail-closed，不退化为猜测）。
     fn infer_expr_type(&self, e: &Expr, map: &HashMap<String, Type>) -> Option<Type> {
         match e {
             Expr::Paren(inner) => self.infer_expr_type(inner, map),
@@ -8720,33 +8824,76 @@ impl<'a> Mono<'a> {
                     name,
                     type_args,
                     rest,
+                    method_type_args,
                     ..
                 } => {
                     if rest.is_empty() && self.generic_structs.contains_key(name) {
                         return Some(Type::Generic {
                             name: name.clone(),
-                            args: type_args.iter().map(|a| subst_type(a, map)).collect(),
+                            args: type_args
+                                .iter()
+                                .map(|a| {
+                                    let t = subst_type(a, map);
+                                    self.subst_type_consts(&t, &self.cur_consts)
+                                })
+                                .collect(),
                         });
                     }
                     if rest.len() == 1 && self.generic_enums.contains_key(name) {
                         return Some(Type::Generic {
                             name: name.clone(),
-                            args: type_args.iter().map(|a| subst_type(a, map)).collect(),
+                            args: type_args
+                                .iter()
+                                .map(|a| {
+                                    let t = subst_type(a, map);
+                                    self.subst_type_consts(&t, &self.cur_consts)
+                                })
+                                .collect(),
                         });
+                    }
+                    if rest.len() == 1 {
+                        if let Some(t) = self.infer_generic_assoc_fn_result(
+                            name,
+                            type_args,
+                            &rest[0],
+                            method_type_args,
+                            args,
+                            map,
+                        ) {
+                            return Some(t);
+                        }
                     }
                     if rest.is_empty() {
                         if let Some(tpl) = self.generics.get(name).copied() {
-                            if tpl.type_params.iter().any(|p| p.is_const)
-                                || tpl.type_params.len() != type_args.len()
+                            if tpl.type_params.len() != type_args.len() {
+                                return None;
+                            }
+                            let conv: Vec<Type> = type_args
+                                .iter()
+                                .map(|a| {
+                                    let t = subst_type(a, map);
+                                    self.subst_type_consts(&t, &self.cur_consts)
+                                })
+                                .collect();
+                            let mut tmap: HashMap<String, Type> = HashMap::new();
+                            for (p, a) in tpl.type_params.iter().zip(conv.iter()) {
+                                if !p.is_const {
+                                    tmap.insert(p.name.clone(), a.clone());
+                                }
+                            }
+                            let (_, cvals, _) = self.type_consts(&tpl.type_params, &conv);
+                            if tpl
+                                .type_params
+                                .iter()
+                                .any(|p| p.is_const && !cvals.contains_key(&p.name))
                             {
                                 return None;
                             }
-                            let mut tmap: HashMap<String, Type> = HashMap::new();
-                            for (p, a) in tpl.type_params.iter().zip(type_args.iter()) {
-                                tmap.insert(p.name.clone(), subst_type(a, map));
-                            }
                             return Some(match &tpl.ret {
-                                Some(t) => subst_type(&subst_type(t, &tmap), map),
+                                Some(t) => {
+                                    let t = subst_type(&subst_type(t, &tmap), map);
+                                    self.subst_type_consts(&t, &cvals)
+                                }
                                 None => Type::Tuple(Vec::new()),
                             });
                         }
@@ -8755,17 +8902,34 @@ impl<'a> Mono<'a> {
                         if let Some((tparams, _params, ret)) =
                             self.generic_assoc_signature(name, &rest[0])
                         {
-                            if tparams.iter().any(|p| p.is_const)
-                                || tparams.len() != type_args.len()
+                            if tparams.len() != type_args.len() {
+                                return None;
+                            }
+                            let conv: Vec<Type> = type_args
+                                .iter()
+                                .map(|a| {
+                                    let t = subst_type(a, map);
+                                    self.subst_type_consts(&t, &self.cur_consts)
+                                })
+                                .collect();
+                            let mut tmap: HashMap<String, Type> = HashMap::new();
+                            for (p, a) in tparams.iter().zip(conv.iter()) {
+                                if !p.is_const {
+                                    tmap.insert(p.name.clone(), a.clone());
+                                }
+                            }
+                            let (_, cvals, _) = self.type_consts(&tparams, &conv);
+                            if tparams
+                                .iter()
+                                .any(|p| p.is_const && !cvals.contains_key(&p.name))
                             {
                                 return None;
                             }
-                            let mut tmap: HashMap<String, Type> = HashMap::new();
-                            for (p, a) in tparams.iter().zip(type_args.iter()) {
-                                tmap.insert(p.name.clone(), subst_type(a, map));
-                            }
                             return Some(match ret {
-                                Some(t) => subst_type(&subst_type(&t, &tmap), map),
+                                Some(t) => {
+                                    let t = subst_type(&subst_type(&t, &tmap), map);
+                                    self.subst_type_consts(&t, &cvals)
+                                }
                                 None => Type::Tuple(Vec::new()),
                             });
                         }
