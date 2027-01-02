@@ -104,6 +104,15 @@
   - 是否阻塞当前切片：**否**（预存漂移；非本次改动引入；不阻塞 GL-05 手册同步）。
   - fixer 修复 commit/验证：待定（脚本默认/证据路径；本轮不写）。
 
+- **ISS-20270102-01**｜2027-01-02 / 来源：mainline 阶段 24（GL-07 契约生成）`contract-all -CheckOnly`｜严重度 P1（契约漂移：18 章生成表缺已发射码；使 GL-07 CI 契约检查 fail=1）｜状态 **OPEN**（Lead/fixer 修 18 章；mainline 不写 Lead 文件）
+  - 现象：`scripts/contract-all.ps1 -CheckOnly` 输出 diagnostics DRIFT（fail=1 warn=1 info=5），`scripts/gen-diag-list.ps1 -CheckOnly` 报 `MISSING diagnostic codes in 18 (4)`。
+  - 复现：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\gen-diag-list.ps1 -CheckOnly`。
+  - 期望：18 章 §3 诊断码表与 `crates/l-hir/src/diag.rs::codes::ALL` 同步，`contract-all -CheckOnly` 恢复 fail=0。
+  - 实际：18 缺 `E-PLATFORM-NO-THREADS`、`E-PLATFORM-NO-FS`、`E-PLATFORM-NO-TIME`、`E-PLATFORM-SPEC-CONFLICT`；另有 28 个 doc-like extras（脚本按 info 报告，多前缀/示例 token）。
+  - 疑似文件/行：`设计文档/18-附录：诊断码、属性、关键字、CLI总表.md`（§3 生成表；Lead-owned，脚本声明不改）。
+  - 是否阻塞当前切片：否（运行/技能不受影响；GL-07 CI 契约检查 fail=1，未清零不称通过）。
+  - fixer 修复 commit/验证：待定（由 Lead/fixer 更新 18 章并复跑 `contract-all -CheckOnly`）。
+
 > 新条目格式：
 > - **ISS-YYYYMMDD-NN**｜发现时间 / 来源（b29 切片）｜严重度（P0/P1/P2/阻塞/非阻塞）｜状态（OPEN / FIXING / FIXED-待复核 / WONTFIX-用户决定）
 >   - 现象：
