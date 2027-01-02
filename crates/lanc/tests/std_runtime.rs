@@ -6315,8 +6315,8 @@ fn main() i64 {
 }
 
 /// 2027-01-03 GL-11c R13：`std::cell::{Cell, RefCell}` v1 内部可变性——Cell 提供 Copy 值
-/// get/set/replace；RefCell 运行期借用计数与 guard Drop 归还、borrow/borrow_mut 冲突返回 None。
-/// v1 无生命周期，guard 通过 `with::<U>`/`with_mut::<U>` 回调访问值，不返回引用。
+/// get/set/replace；RefCell 通过作用域回调 `borrow`/`borrow_mut` 做运行期借用检查，冲突返回 None；
+/// v1 无生命周期，不暴露可逃逸的 guard/引用。
 #[test]
 fn std_cell_and_refcell_interior_mutability() {
     let home = prepare("home_cell_refcell");
@@ -6324,43 +6324,45 @@ fn std_cell_and_refcell_interior_mutability() {
     let src = format!(
         r#"{HDR}use std::cell::Cell
 use std::cell::RefCell
-use std::cell::Ref
-use std::cell::RefMut
-fn read_i64(x: &i64) i64 {{ return *x }}
-fn bump(x: &mut i64) i64 {{
+fn read_i64(x: &i64, rc: &RefCell<i64>) i64 {{
+    let _ = rc
+    return *x
+}}
+fn read_nested(x: &i64, rc: &RefCell<i64>) i64 {{
+    let nested = rc.borrow::<i64>(read_i64)
+    match nested {{
+        Option::Some(v) => {{ if v != *x {{ return -1i64 }} }}
+        Option::None => {{ return -2i64 }}
+    }}
+    return *x
+}}
+fn deny_mut(x: &i64, rc: &RefCell<i64>) bool {{
+    let bad = rc.borrow_mut::<i64>(try_mut)
+    match bad {{
+        Option::Some(_v) => {{ return false }}
+        Option::None => {{}}
+    }}
+    return *x == 10i64
+}}
+fn try_mut(x: &mut i64, rc: &RefCell<i64>) i64 {{
+    let _ = rc
     *x = *x + 1i64
     return *x
 }}
-fn hold_borrows(rc: &RefCell<i64>) bool {{
-    let b1: Ref<i64> = match rc.borrow() {{
-        Option::Some(x) => x,
-        Option::None => {{ return false }}
-    }}
-    let b2: Ref<i64> = match rc.borrow() {{
-        Option::Some(x) => x,
-        Option::None => {{ return false }}
-    }}
-    if b1.with::<i64>(read_i64) != 10i64 {{ return false }}
-    if b2.with::<i64>(read_i64) != 10i64 {{ return false }}
-    let bad = rc.borrow_mut()
+fn deny_shared_on_mut(_x: &mut i64, rc: &RefCell<i64>) bool {{
+    let bad = rc.borrow::<i64>(read_i64)
     match bad {{
-        Option::Some(_x) => {{ return false }}
+        Option::Some(_v) => {{ return false }}
         Option::None => {{}}
     }}
     return true
 }}
-fn mutate_once(rc: &RefCell<i64>) bool {{
-    let bm: RefMut<i64> = match rc.borrow_mut() {{
-        Option::Some(x) => x,
+fn hold_shared(rc: &RefCell<i64>) bool {{
+    let r = rc.borrow::<bool>(deny_mut)
+    match r {{
+        Option::Some(ok) => {{ return ok }}
         Option::None => {{ return false }}
     }}
-    if bm.with_mut::<i64>(bump) != 11i64 {{ return false }}
-    let bad = rc.borrow()
-    match bad {{
-        Option::Some(_x) => {{ return false }}
-        Option::None => {{}}
-    }}
-    return true
 }}
 fn main() i64 {{
     let c = Cell::new(1i64)
@@ -6369,13 +6371,27 @@ fn main() i64 {{
     if c.replace(7i64) != 5i64 {{ return 2i64 }}
     if c.get() != 7i64 {{ return 3i64 }}
     let rc = RefCell::new(10i64)
-    if !hold_borrows(&rc) {{ return 4i64 }}
-    if !mutate_once(&rc) {{ return 5i64 }}
-    let b3: Ref<i64> = match rc.borrow() {{
-        Option::Some(x) => x,
+    if !hold_shared(&rc) {{ return 4i64 }}
+    let r = rc.borrow::<i64>(read_nested)
+    match r {{
+        Option::Some(v) => {{ if v != 10i64 {{ return 5i64 }} }}
         Option::None => {{ return 6i64 }}
     }}
-    if b3.with::<i64>(read_i64) != 11i64 {{ return 7i64 }}
+    let m = rc.borrow_mut::<bool>(deny_shared_on_mut)
+    match m {{
+        Option::Some(ok) => {{ if !ok {{ return 7i64 }} }}
+        Option::None => {{ return 8i64 }}
+    }}
+    let u = rc.borrow_mut::<i64>(try_mut)
+    match u {{
+        Option::Some(v) => {{ if v != 11i64 {{ return 9i64 }} }}
+        Option::None => {{ return 10i64 }}
+    }}
+    let r2 = rc.borrow::<i64>(read_i64)
+    match r2 {{
+        Option::Some(v) => {{ if v != 11i64 {{ return 11i64 }} }}
+        Option::None => {{ return 12i64 }}
+    }}
     return 0i64
 }}
 "#

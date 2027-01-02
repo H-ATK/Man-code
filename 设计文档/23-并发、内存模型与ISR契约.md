@@ -261,7 +261,7 @@
 | `Mmio<T>` | ✅ | ⛔ | SS-6；✅ 第 147 轮 |
 | `Volatile<T>` | 随 `T` | ⛔ | SS-7；✅ 第 147 轮 |
 | `AtomicU32` / `AtomicU64` | ✅ | ✅ | SS-7；✅ 第 147 轮（`Send+Sync`） |
-| `Cell<T>` / `RefCell<T>` | `T: Send` | ⛔ | SS-7；✅ 2027-01-03 GL-11c R13 v1（`std::cell` 注入；`Cell<T: Copy>` get/set/replace，`RefCell` borrow/borrow_mut + guard；!Sync/非 Copy） |
+| `Cell<T>` / `RefCell<T>` | `T: Send` | ⛔ | SS-7；✅ 2027-01-03 GL-11c R13 v1（Round 10 安全修正：`std::cell` 注入；`Cell<T: Copy>` get/set/replace，`RefCell` borrow/borrow_mut 作用域回调；!Sync/非 Copy） |
 | `String` / `Vec<T>` | `String` ✅；`Vec<T>` 随 `T` | `String` ✅；`Vec<T>` 随 `T` | 实现补充（沿用 Rust 语义）；✅ 第 147 轮 |
 | `fn(T) -> R`（无捕获） | ✅ | ✅ | SS-8；✅ 第 147 轮 |
 | 闭包 / `dyn Trait` / `dyn Fn` | ⛔ | ⛔ | SS-8；✅ 第 147 轮（默认不自动）；`+ Send + Sync` 语法 1.0 内（D103）|

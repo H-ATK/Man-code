@@ -1460,10 +1460,7 @@ impl Allocator for Region {
                 if u.path.len() == 3
                     && u.path[0] == "std"
                     && u.path[1] == "cell"
-                    && matches!(
-                        u.path[2].as_str(),
-                        "Cell" | "RefCell" | "Ref" | "RefMut"
-                    )
+                    && matches!(u.path[2].as_str(), "Cell" | "RefCell")
         )
     });
     if uses_io_write_trait {
@@ -1740,30 +1737,26 @@ struct RefCell<T> {
     value: T,
     borrow: i64,
 }
-struct Ref<T> {
-    value: *const T,
-    borrow: *mut i64,
-}
-struct RefMut<T> {
-    value: *mut T,
-    borrow: *mut i64,
-}
 impl<T> RefCell<T> {
     fn new(value: T) RefCell<T> {
         return RefCell(value, 0i64)
     }
-    fn borrow(&self) Option<Ref<T>> {
+    fn borrow<U>(&self, f: fn(&T, &RefCell<T>) -> U) Option<U> {
         if self.borrow < 0i64 {
             return Option::None
         }
         unsafe {
             let bp: *mut i64 = (&self.borrow as *const i64) as *mut i64
             *bp = *bp + 1i64
-            let vp: *const T = &self.value as *const T
-            return Option::Some(Ref(vp, bp))
         }
+        let out: U = f(&self.value, self)
+        unsafe {
+            let bp: *mut i64 = (&self.borrow as *const i64) as *mut i64
+            *bp = *bp - 1i64
+        }
+        return Option::Some(out)
     }
-    fn borrow_mut(&self) Option<RefMut<T>> {
+    fn borrow_mut<U>(&self, f: fn(&mut T, &RefCell<T>) -> U) Option<U> {
         if self.borrow != 0i64 {
             return Option::None
         }
@@ -1771,37 +1764,9 @@ impl<T> RefCell<T> {
             let bp: *mut i64 = (&self.borrow as *const i64) as *mut i64
             *bp = -1i64
             let vp: *mut T = (&self.value as *const T) as *mut T
-            return Option::Some(RefMut(vp, bp))
-        }
-    }
-}
-impl<T> Ref<T> {
-    fn with<U>(&self, f: fn(&T) -> U) U {
-        unsafe { return f(&*self.value) }
-    }
-}
-impl<T> RefMut<T> {
-    fn with<U>(&self, f: fn(&T) -> U) U {
-        unsafe { return f(&*self.value) }
-    }
-    fn with_mut<U>(&self, f: fn(&mut T) -> U) U {
-        let p: *mut T = self.value
-        unsafe { return f(&mut *p) }
-    }
-}
-impl<T> Drop for Ref<T> {
-    fn drop(&mut self) {
-        unsafe {
-            let bp: *mut i64 = self.borrow
-            *bp = *bp - 1i64
-        }
-    }
-}
-impl<T> Drop for RefMut<T> {
-    fn drop(&mut self) {
-        unsafe {
-            let bp: *mut i64 = self.borrow
+            let out: U = f(&mut *vp, self)
             *bp = 0i64
+            return Option::Some(out)
         }
     }
 }

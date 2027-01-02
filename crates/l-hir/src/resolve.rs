@@ -2096,7 +2096,7 @@ impl Resolver<'_> {
             && u.path.get(1).map(|s| s == "cell").unwrap_or(false)
             && u.path
                 .last()
-                .map(|s| matches!(s.as_str(), "Cell" | "RefCell" | "Ref" | "RefMut"))
+                .map(|s| matches!(s.as_str(), "Cell" | "RefCell"))
                 .unwrap_or(false);
         let pool_import = u.path.first().map(|s| s == "std").unwrap_or(false)
             && u.path.get(1).map(|s| s == "alloc").unwrap_or(false)
@@ -2168,8 +2168,7 @@ impl Resolver<'_> {
                 || (module == "io" && (member == "Stdin" || member == "IoError"))
                 || (module == "io" && member == "Write")
                 || (module == "io" && member == "BufWriter")
-                || (module == "cell"
-                    && matches!(member.as_str(), "Cell" | "RefCell" | "Ref" | "RefMut"))
+                || (module == "cell" && matches!(member.as_str(), "Cell" | "RefCell"))
             {
                 return;
             }
