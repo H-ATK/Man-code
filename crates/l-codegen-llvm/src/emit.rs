@@ -1346,6 +1346,12 @@ pub fn emit_module_opts_debug(
         || std_runtime_used(mir, "sync.condvar_signal")
         || std_runtime_used(mir, "sync.condvar_broadcast")
         || std_runtime_used(mir, "sync.condvar_free");
+    let std_event = std_runtime_used(mir, "event.loop_new")
+        || std_runtime_used(mir, "event.loop_post")
+        || std_runtime_used(mir, "event.loop_poll")
+        || std_runtime_used(mir, "event.loop_try_poll")
+        || std_runtime_used(mir, "event.loop_close")
+        || std_runtime_used(mir, "event.loop_free");
     let std_locale_needed = std_env
         || std_read
         || std_readbytes
@@ -1386,6 +1392,7 @@ pub fn emit_module_opts_debug(
         || std_str_unicode
         || std_thread
         || std_sync
+        || std_event
     {
         let mut decls = String::new();
         if std_env {
@@ -1586,7 +1593,7 @@ pub fn emit_module_opts_debug(
                  declare i32 @pthread_key_delete(i32)\n"
             });
         }
-        if std_sync {
+        if std_sync || std_event {
             decls.push_str(if std_win {
                 "declare void @InitializeCriticalSection(ptr)\n\
                  declare void @EnterCriticalSection(ptr)\n\
@@ -5574,6 +5581,409 @@ go:
   %r = call i32 @pthread_detach(i64 %h)
   %ok = icmp eq i32 %r, 0
   ret i1 %ok
+bad:
+  ret i1 false
+}
+
+"#,
+                    ));
+                }
+            }
+        }
+        if std_event {
+            if let Some((pay, some_tag, none_tag)) = option_i64_layout(types) {
+                let fill = |h: &str| {
+                    h.replace("__PAY__", &pay.to_string())
+                        .replace("__SOME__", &some_tag.to_string())
+                        .replace("__NONE__", &none_tag.to_string())
+                };
+                if std_win {
+                    late_helpers.push_str(&fill(
+                        r#"define void @__man_std_event_loop_new(ptr %out) {
+entry:
+  %p = call ptr @malloc(i64 320)
+  %nul = icmp eq ptr %p, null
+  br i1 %nul, label %none, label %init
+init:
+  call void @InitializeCriticalSection(ptr %p)
+  %cv = getelementptr i8, ptr %p, i64 64
+  call void @InitializeConditionVariable(ptr %cv)
+  %hp = getelementptr i8, ptr %p, i64 256
+  store i64 0, ptr %hp
+  %tp = getelementptr i8, ptr %p, i64 264
+  store i64 0, ptr %tp
+  %cp = getelementptr i8, ptr %p, i64 272
+  store i64 0, ptr %cp
+  %clp = getelementptr i8, ptr %p, i64 280
+  store i64 0, ptr %clp
+  %hi = ptrtoint ptr %p to i64
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %hi, ptr %pay
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define i1 @__man_std_event_loop_post(i64 %h, i64 %v) {
+entry:
+  %z = icmp eq i64 %h, 0
+  br i1 %z, label %bad, label %go
+go:
+  %p = inttoptr i64 %h to ptr
+  call void @EnterCriticalSection(ptr %p)
+  %cntp = getelementptr i8, ptr %p, i64 272
+  %cnt = load i64, ptr %cntp
+  %full = icmp uge i64 %cnt, 16
+  %clp = getelementptr i8, ptr %p, i64 280
+  %cl = load i64, ptr %clp
+  %closed = icmp ne i64 %cl, 0
+  %bad2 = or i1 %full, %closed
+  br i1 %bad2, label %unlock_bad, label %push
+push:
+  %tailp = getelementptr i8, ptr %p, i64 264
+  %tail = load i64, ptr %tailp
+  %q = getelementptr i8, ptr %p, i64 128
+  %off = mul i64 %tail, 8
+  %qp = getelementptr i8, ptr %q, i64 %off
+  store i64 %v, ptr %qp
+  %tail1 = add i64 %tail, 1
+  %tailm = urem i64 %tail1, 16
+  store i64 %tailm, ptr %tailp
+  %cnt1 = add i64 %cnt, 1
+  store i64 %cnt1, ptr %cntp
+  %cv = getelementptr i8, ptr %p, i64 64
+  call void @WakeConditionVariable(ptr %cv)
+  call void @LeaveCriticalSection(ptr %p)
+  ret i1 true
+unlock_bad:
+  call void @LeaveCriticalSection(ptr %p)
+  ret i1 false
+bad:
+  ret i1 false
+}
+
+define void @__man_std_event_loop_poll(ptr %out, i64 %h) {
+entry:
+  %z = icmp eq i64 %h, 0
+  br i1 %z, label %none, label %go
+go:
+  %p = inttoptr i64 %h to ptr
+  call void @EnterCriticalSection(ptr %p)
+  br label %loop
+loop:
+  %cntp = getelementptr i8, ptr %p, i64 272
+  %cnt = load i64, ptr %cntp
+  %has = icmp ugt i64 %cnt, 0
+  br i1 %has, label %pop, label %chk
+chk:
+  %clp = getelementptr i8, ptr %p, i64 280
+  %cl = load i64, ptr %clp
+  %closed = icmp ne i64 %cl, 0
+  br i1 %closed, label %none_unlock, label %wait
+wait:
+  %cv = getelementptr i8, ptr %p, i64 64
+  call i32 @SleepConditionVariableCS(ptr %cv, ptr %p, i32 -1)
+  br label %loop
+pop:
+  %headp = getelementptr i8, ptr %p, i64 256
+  %head = load i64, ptr %headp
+  %q = getelementptr i8, ptr %p, i64 128
+  %off = mul i64 %head, 8
+  %qp = getelementptr i8, ptr %q, i64 %off
+  %val = load i64, ptr %qp
+  %head1 = add i64 %head, 1
+  %headm = urem i64 %head1, 16
+  store i64 %headm, ptr %headp
+  %cnt1 = sub i64 %cnt, 1
+  store i64 %cnt1, ptr %cntp
+  call void @LeaveCriticalSection(ptr %p)
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %val, ptr %pay
+  ret void
+none_unlock:
+  call void @LeaveCriticalSection(ptr %p)
+  br label %none
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define void @__man_std_event_loop_try_poll(ptr %out, i64 %h) {
+entry:
+  %z = icmp eq i64 %h, 0
+  br i1 %z, label %none, label %go
+go:
+  %p = inttoptr i64 %h to ptr
+  call void @EnterCriticalSection(ptr %p)
+  %cntp = getelementptr i8, ptr %p, i64 272
+  %cnt = load i64, ptr %cntp
+  %has = icmp ugt i64 %cnt, 0
+  br i1 %has, label %pop, label %none_unlock
+pop:
+  %headp = getelementptr i8, ptr %p, i64 256
+  %head = load i64, ptr %headp
+  %q = getelementptr i8, ptr %p, i64 128
+  %off = mul i64 %head, 8
+  %qp = getelementptr i8, ptr %q, i64 %off
+  %val = load i64, ptr %qp
+  %head1 = add i64 %head, 1
+  %headm = urem i64 %head1, 16
+  store i64 %headm, ptr %headp
+  %cnt1 = sub i64 %cnt, 1
+  store i64 %cnt1, ptr %cntp
+  call void @LeaveCriticalSection(ptr %p)
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %val, ptr %pay
+  ret void
+none_unlock:
+  call void @LeaveCriticalSection(ptr %p)
+  br label %none
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define i1 @__man_std_event_loop_close(i64 %h) {
+entry:
+  %z = icmp eq i64 %h, 0
+  br i1 %z, label %bad, label %go
+go:
+  %p = inttoptr i64 %h to ptr
+  call void @EnterCriticalSection(ptr %p)
+  %clp = getelementptr i8, ptr %p, i64 280
+  store i64 1, ptr %clp
+  %cv = getelementptr i8, ptr %p, i64 64
+  call void @WakeAllConditionVariable(ptr %cv)
+  call void @LeaveCriticalSection(ptr %p)
+  ret i1 true
+bad:
+  ret i1 false
+}
+
+define i1 @__man_std_event_loop_free(i64 %h) {
+entry:
+  %z = icmp eq i64 %h, 0
+  br i1 %z, label %bad, label %go
+go:
+  %p = inttoptr i64 %h to ptr
+  call void @DeleteCriticalSection(ptr %p)
+  call void @free(ptr %p)
+  ret i1 true
+bad:
+  ret i1 false
+}
+
+"#,
+                    ));
+                } else {
+                    late_helpers.push_str(&fill(
+                        r#"define void @__man_std_event_loop_new(ptr %out) {
+entry:
+  %p = call ptr @malloc(i64 320)
+  %nul = icmp eq ptr %p, null
+  br i1 %nul, label %none, label %init
+init:
+  %r = call i32 @pthread_mutex_init(ptr %p, ptr null)
+  %bad = icmp ne i32 %r, 0
+  br i1 %bad, label %none, label %cinit
+cinit:
+  %cv = getelementptr i8, ptr %p, i64 64
+  %r2 = call i32 @pthread_cond_init(ptr %cv, ptr null)
+  %bad2 = icmp ne i32 %r2, 0
+  br i1 %bad2, label %fail2, label %ok
+fail2:
+  %d = call i32 @pthread_mutex_destroy(ptr %p)
+  call void @free(ptr %p)
+  br label %none
+ok:
+  %hp = getelementptr i8, ptr %p, i64 256
+  store i64 0, ptr %hp
+  %tp = getelementptr i8, ptr %p, i64 264
+  store i64 0, ptr %tp
+  %cp = getelementptr i8, ptr %p, i64 272
+  store i64 0, ptr %cp
+  %clp = getelementptr i8, ptr %p, i64 280
+  store i64 0, ptr %clp
+  %hi = ptrtoint ptr %p to i64
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %hi, ptr %pay
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define i1 @__man_std_event_loop_post(i64 %h, i64 %v) {
+entry:
+  %z = icmp eq i64 %h, 0
+  br i1 %z, label %bad, label %go
+go:
+  %p = inttoptr i64 %h to ptr
+  %lr = call i32 @pthread_mutex_lock(ptr %p)
+  %lbad = icmp ne i32 %lr, 0
+  br i1 %lbad, label %bad, label %locked
+locked:
+  %cntp = getelementptr i8, ptr %p, i64 272
+  %cnt = load i64, ptr %cntp
+  %full = icmp uge i64 %cnt, 16
+  %clp = getelementptr i8, ptr %p, i64 280
+  %cl = load i64, ptr %clp
+  %closed = icmp ne i64 %cl, 0
+  %bad2 = or i1 %full, %closed
+  br i1 %bad2, label %unlock_bad, label %push
+push:
+  %tailp = getelementptr i8, ptr %p, i64 264
+  %tail = load i64, ptr %tailp
+  %q = getelementptr i8, ptr %p, i64 128
+  %off = mul i64 %tail, 8
+  %qp = getelementptr i8, ptr %q, i64 %off
+  store i64 %v, ptr %qp
+  %tail1 = add i64 %tail, 1
+  %tailm = urem i64 %tail1, 16
+  store i64 %tailm, ptr %tailp
+  %cnt1 = add i64 %cnt, 1
+  store i64 %cnt1, ptr %cntp
+  %cv = getelementptr i8, ptr %p, i64 64
+  %sr = call i32 @pthread_cond_signal(ptr %cv)
+  %ur = call i32 @pthread_mutex_unlock(ptr %p)
+  %ok = icmp eq i32 %ur, 0
+  ret i1 %ok
+unlock_bad:
+  %ur2 = call i32 @pthread_mutex_unlock(ptr %p)
+  ret i1 false
+bad:
+  ret i1 false
+}
+
+define void @__man_std_event_loop_poll(ptr %out, i64 %h) {
+entry:
+  %z = icmp eq i64 %h, 0
+  br i1 %z, label %none, label %go
+go:
+  %p = inttoptr i64 %h to ptr
+  %lr = call i32 @pthread_mutex_lock(ptr %p)
+  %lbad = icmp ne i32 %lr, 0
+  br i1 %lbad, label %none, label %loop
+loop:
+  %cntp = getelementptr i8, ptr %p, i64 272
+  %cnt = load i64, ptr %cntp
+  %has = icmp ugt i64 %cnt, 0
+  br i1 %has, label %pop, label %chk
+chk:
+  %clp = getelementptr i8, ptr %p, i64 280
+  %cl = load i64, ptr %clp
+  %closed = icmp ne i64 %cl, 0
+  br i1 %closed, label %none_unlock, label %wait
+wait:
+  %cv = getelementptr i8, ptr %p, i64 64
+  %wr = call i32 @pthread_cond_wait(ptr %cv, ptr %p)
+  br label %loop
+pop:
+  %headp = getelementptr i8, ptr %p, i64 256
+  %head = load i64, ptr %headp
+  %q = getelementptr i8, ptr %p, i64 128
+  %off = mul i64 %head, 8
+  %qp = getelementptr i8, ptr %q, i64 %off
+  %val = load i64, ptr %qp
+  %head1 = add i64 %head, 1
+  %headm = urem i64 %head1, 16
+  store i64 %headm, ptr %headp
+  %cnt1 = sub i64 %cnt, 1
+  store i64 %cnt1, ptr %cntp
+  %ur = call i32 @pthread_mutex_unlock(ptr %p)
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %val, ptr %pay
+  ret void
+none_unlock:
+  %ur2 = call i32 @pthread_mutex_unlock(ptr %p)
+  br label %none
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define void @__man_std_event_loop_try_poll(ptr %out, i64 %h) {
+entry:
+  %z = icmp eq i64 %h, 0
+  br i1 %z, label %none, label %go
+go:
+  %p = inttoptr i64 %h to ptr
+  %lr = call i32 @pthread_mutex_lock(ptr %p)
+  %lbad = icmp ne i32 %lr, 0
+  br i1 %lbad, label %none, label %chk
+chk:
+  %cntp = getelementptr i8, ptr %p, i64 272
+  %cnt = load i64, ptr %cntp
+  %has = icmp ugt i64 %cnt, 0
+  br i1 %has, label %pop, label %none_unlock
+pop:
+  %headp = getelementptr i8, ptr %p, i64 256
+  %head = load i64, ptr %headp
+  %q = getelementptr i8, ptr %p, i64 128
+  %off = mul i64 %head, 8
+  %qp = getelementptr i8, ptr %q, i64 %off
+  %val = load i64, ptr %qp
+  %head1 = add i64 %head, 1
+  %headm = urem i64 %head1, 16
+  store i64 %headm, ptr %headp
+  %cnt1 = sub i64 %cnt, 1
+  store i64 %cnt1, ptr %cntp
+  %ur = call i32 @pthread_mutex_unlock(ptr %p)
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %val, ptr %pay
+  ret void
+none_unlock:
+  %ur2 = call i32 @pthread_mutex_unlock(ptr %p)
+  br label %none
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define i1 @__man_std_event_loop_close(i64 %h) {
+entry:
+  %z = icmp eq i64 %h, 0
+  br i1 %z, label %bad, label %go
+go:
+  %p = inttoptr i64 %h to ptr
+  %lr = call i32 @pthread_mutex_lock(ptr %p)
+  %lbad = icmp ne i32 %lr, 0
+  br i1 %lbad, label %bad, label %locked
+locked:
+  %clp = getelementptr i8, ptr %p, i64 280
+  store i64 1, ptr %clp
+  %cv = getelementptr i8, ptr %p, i64 64
+  %br = call i32 @pthread_cond_broadcast(ptr %cv)
+  %ur = call i32 @pthread_mutex_unlock(ptr %p)
+  %ok = icmp eq i32 %ur, 0
+  ret i1 %ok
+bad:
+  ret i1 false
+}
+
+define i1 @__man_std_event_loop_free(i64 %h) {
+entry:
+  %z = icmp eq i64 %h, 0
+  br i1 %z, label %bad, label %go
+go:
+  %p = inttoptr i64 %h to ptr
+  %cv = getelementptr i8, ptr %p, i64 64
+  %cr = call i32 @pthread_cond_destroy(ptr %cv)
+  %mr = call i32 @pthread_mutex_destroy(ptr %p)
+  %cok = icmp eq i32 %cr, 0
+  %mok = icmp eq i32 %mr, 0
+  %ok = and i1 %cok, %mok
+  br i1 %ok, label %dofree, label %bad
+dofree:
+  call void @free(ptr %p)
+  ret i1 true
 bad:
   ret i1 false
 }
@@ -19575,6 +19985,58 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 "  {t} = call {llret} @__man_std_time_unix_millis()\n"
                             ));
                             return (t, llret);
+                        }
+                        "event.loop_new" => {
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_event_loop_new(ptr {arr})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
+                        "event.loop_post" => {
+                            let (hv, _ht) = emit_operand(ctx, &args[0]);
+                            let (vv, _vt) = emit_operand(ctx, &args[1]);
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i1 @__man_std_event_loop_post(i64 {hv}, i64 {vv})\n"
+                            ));
+                            return (t, "i1".to_string());
+                        }
+                        "event.loop_poll" | "event.loop_try_poll" => {
+                            let (hv, _ht) = emit_operand(ctx, &args[0]);
+                            let helper = if name == "event.loop_poll" {
+                                "__man_std_event_loop_poll"
+                            } else {
+                                "__man_std_event_loop_try_poll"
+                            };
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out
+                                .push_str(&format!("  call void @{helper}(ptr {arr}, i64 {hv})\n"));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
+                        "event.loop_close" | "event.loop_free" => {
+                            let (hv, _ht) = emit_operand(ctx, &args[0]);
+                            let helper = if name == "event.loop_close" {
+                                "__man_std_event_loop_close"
+                            } else {
+                                "__man_std_event_loop_free"
+                            };
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = call i1 @{helper}(i64 {hv})\n"));
+                            return (t, "i1".to_string());
                         }
                         "sync.condvar_new" => {
                             let arr = ctx.entry_alloca(

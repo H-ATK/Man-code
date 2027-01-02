@@ -1132,6 +1132,30 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-PLATFORM-NO-THREADS",
         ),
         (
+            "event_loop_new_wrong_arity",
+            "let _o = std::event::loop_new(1i64)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "event_loop_post_wrong_type",
+            "let _b = std::event::loop_post(1i64, true)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "event_loop_poll_wrong_type",
+            "let _o = std::event::loop_poll(true)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "freestanding_event_loop_new",
+            "let _o = std::event::loop_new()",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-THREADS",
+        ),
+        (
             "file_raii_requires_mut_ref",
             "let r = std::fs::create(\"x\")\n    let f: File = match r { Option::Some(x) => x, Option::None => { return 0i64 } }\n    let d: [u8; 1] = [1u8]\n    let _w = std::fs::write_some(f, &d)",
             vec!["--check"],
@@ -3901,4 +3925,72 @@ fn main() i64 {
     let sp = p.to_str().expect("utf8").to_string();
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "Thread value/detach 程序应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-11c R10：host `std::event` 事件循环 v1——post/try_poll、跨线程 post 后
+/// 阻塞 poll 唤醒、close 后 poll 返回 None 且 post 拒绝、free 释放句柄；无效句柄返回 false。
+#[test]
+fn host_std_event_loop_post_poll_close() {
+    let home = prepare("home_event");
+    let dir = prepare("event");
+    let src = r#"{HDR}use std::event::EventLoop
+use std::thread::Thread
+static mut LOOP: i64 = 0i64
+fn poster() {
+    unsafe {
+        let mut h: i64 = 0i64
+        h = *LOOP
+        let _ = std::event::loop_post(h, 22i64)
+    }
+}
+fn main() i64 {
+    let o = std::event::loop_new()
+    let h: EventLoop = match o {
+        Option::Some(x) => x,
+        Option::None => { return 1i64 },
+    }
+    if !std::event::loop_post(h, 11i64) { return 2i64 }
+    let p = std::event::loop_try_poll(h)
+    match p {
+        Option::Some(v) => { if v != 11i64 { return 3i64 } }
+        Option::None => { return 4i64 }
+    }
+    let p2 = std::event::loop_try_poll(h)
+    match p2 {
+        Option::Some(_v) => { return 5i64 }
+        Option::None => {}
+    }
+    unsafe { *LOOP = h }
+    let f: fn() = poster
+    let o2 = std::thread::spawn(f)
+    let t: Thread = match o2 {
+        Option::Some(x) => x,
+        Option::None => { return 6i64 },
+    }
+    let p3 = std::event::loop_poll(h)
+    match p3 {
+        Option::Some(v) => { if v != 22i64 { return 7i64 } }
+        Option::None => { return 8i64 }
+    }
+    if !std::thread::join(t) { return 9i64 }
+    if !std::event::loop_close(h) { return 10i64 }
+    if std::event::loop_post(h, 9i64) { return 11i64 }
+    let p4 = std::event::loop_poll(h)
+    match p4 {
+        Option::Some(_v) => { return 12i64 }
+        Option::None => {}
+    }
+    if !std::event::loop_free(h) { return 13i64 }
+    if std::event::loop_post(0i64, 1i64) { return 14i64 }
+    if std::event::loop_close(0i64) { return 15i64 }
+    if std::event::loop_free(0i64) { return 16i64 }
+    return 0i64
+}
+"#
+    .replace("{HDR}", HDR);
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "Event loop 程序应 exit 0：{out}{err}");
 }

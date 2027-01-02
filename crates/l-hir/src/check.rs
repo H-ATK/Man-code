@@ -2582,6 +2582,69 @@ impl Checker<'_> {
                 }
                 Some(self.types.unit())
             }
+            "event.loop_new" => {
+                if !args.is_empty() {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::event::loop_new` 不需要参数：`std::event::loop_new() -> Option<EventLoop>`",
+                    ));
+                }
+                Some(option_ty_for(self.types, i64_ty))
+            }
+            "event.loop_post" => {
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::event::loop_post` 需要 2 个参数：`std::event::loop_post(handle: EventLoop, value: i64) -> bool`",
+                    ));
+                } else {
+                    if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
+                        self.expect(t, i64_ty, args[0].span, "std::event::loop_post 的句柄");
+                    }
+                    if let Some(t) = self.infer(&mut args[1], Some(i64_ty)) {
+                        self.expect(t, i64_ty, args[1].span, "std::event::loop_post 的事件值");
+                    }
+                }
+                Some(bool_ty)
+            }
+            "event.loop_poll" | "event.loop_try_poll" => {
+                let what = if name == "event.loop_poll" {
+                    "std::event::loop_poll"
+                } else {
+                    "std::event::loop_try_poll"
+                };
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        format!(
+                            "`{what}` 需要 1 个参数：`{what}(handle: EventLoop) -> Option<i64>`"
+                        ),
+                    ));
+                } else if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
+                    self.expect(t, i64_ty, args[0].span, &format!("{what} 的句柄"));
+                }
+                Some(option_ty_for(self.types, i64_ty))
+            }
+            "event.loop_close" | "event.loop_free" => {
+                let what = if name == "event.loop_close" {
+                    "std::event::loop_close"
+                } else {
+                    "std::event::loop_free"
+                };
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        format!("`{what}` 需要 1 个参数：`{what}(handle: EventLoop) -> bool`"),
+                    ));
+                } else if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
+                    self.expect(t, i64_ty, args[0].span, &format!("{what} 的句柄"));
+                }
+                Some(bool_ty)
+            }
             "sync.condvar_new" => {
                 if !args.is_empty() {
                     self.diags.push(Diagnostic::error(

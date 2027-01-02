@@ -2040,6 +2040,7 @@ impl Resolver<'_> {
                 || (module == "thread" && member == "Thread")
                 || (module == "sync" && member == "Mutex")
                 || (module == "sync" && member == "Condvar")
+                || (module == "event" && member == "EventLoop")
                 || (module == "io" && (member == "Error" || member == "ErrorKind"))
                 || (module == "io" && (member == "Stdout" || member == "Stderr"))
                 || (module == "io" && (member == "Stdin" || member == "IoError"))
@@ -2418,6 +2419,9 @@ impl Resolver<'_> {
                     self.types.i64()
                 } else if name == "Condvar" {
                     // GL-11c R9（2027-01-02）：host 条件变量句柄 v1（i64 不透明句柄）。
+                    self.types.i64()
+                } else if name == "EventLoop" {
+                    // GL-11c R10（2027-01-02）：host 事件循环句柄 v1（i64 不透明句柄）。
                     self.types.i64()
                 } else if name == "ErrorKind" {
                     // GL-08（2027-01-02）：`std::io::ErrorKind`（稳定无堆错误类别）。
@@ -9135,7 +9139,7 @@ impl Resolver<'_> {
                     None
                 }
             }
-            "thread" | "threads" | "sync" => {
+            "thread" | "threads" | "sync" | "event" => {
                 if !self.platform.has_threads {
                     Some((
                         codes::PLATFORM_NO_THREADS,
@@ -10020,6 +10024,12 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("sync", "condvar_signal") => Some("sync.condvar_signal"),
         ("sync", "condvar_broadcast") => Some("sync.condvar_broadcast"),
         ("sync", "condvar_free") => Some("sync.condvar_free"),
+        ("event", "loop_new") => Some("event.loop_new"),
+        ("event", "loop_post") => Some("event.loop_post"),
+        ("event", "loop_poll") => Some("event.loop_poll"),
+        ("event", "loop_try_poll") => Some("event.loop_try_poll"),
+        ("event", "loop_close") => Some("event.loop_close"),
+        ("event", "loop_free") => Some("event.loop_free"),
         ("str", "chars") => Some("str.chars"),
         ("str", "char_indices") => Some("str.char_indices"),
         ("str", "bytes") => Some("str.bytes"),
