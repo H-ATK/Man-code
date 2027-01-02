@@ -1533,11 +1533,14 @@ impl<W: Write> BufWriter<W> {
         return BufWriter(inner, b, 0usize)
     }
     fn with_capacity(cap: usize, inner: W) BufWriter<W> {
-        let b: Vec<u8> = vec_new()
+        let b: Vec<u8> = vec_with_capacity(cap)
         return BufWriter(inner, b, cap)
     }
     fn buffered(&self) usize {
         return vec_len(self.buf)
+    }
+    fn capacity(&self) usize {
+        return vec_capacity(self.buf)
     }
 }
 impl<W: Write> Write for BufWriter<W> {

@@ -5413,6 +5413,7 @@ fn main() i64 {{
     }}
     {{
         let mut bw = BufWriter::with_capacity(4usize, f)
+        if bw.capacity() < 4usize {{ return 10i64 }}
         let d1: [u8; 3] = [97u8, 98u8, 99u8]
         let r1 = write_all_generic(&mut bw, &d1)
         match r1 {{
@@ -5539,4 +5540,57 @@ fn main() i64 {{
     let sp = p.to_str().expect("utf8").to_string();
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "Layout 泛型推断程序应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-11c R12：`BufWriter::flush` 失败时保留缓冲——内层 String 拒绝非法
+/// UTF-8，flush 返回 Err 且 buffered 计数不变，追加的字节也仍在缓冲中。
+#[test]
+fn host_std_io_bufwriter_flush_failure_retains_buffer() {
+    let home = prepare("home_bufwriter_flush_fail");
+    let dir = prepare("bufwriter_flush_fail");
+    let src = format!(
+        r#"{HDR}use std::io::Write
+use std::io::Error
+use std::io::BufWriter
+fn write_all_generic<W: Write>(w: &mut W, data: &[u8]) Result<(), Error> {{
+    return w.write_all(data)
+}}
+fn main() i64 {{
+    let inner = String::from("ok")
+    let mut bw: BufWriter<String> = BufWriter::new(inner)
+    let bad: [u8; 1] = [255u8]
+    let r1 = write_all_generic(&mut bw, &bad)
+    match r1 {{
+        Result::Ok(_x) => {{}}
+        Result::Err(_e) => {{ return 1i64 }}
+    }}
+    if bw.buffered() != 1usize {{ return 2i64 }}
+    let f1 = bw.flush()
+    match f1 {{
+        Result::Ok(_x) => {{ return 3i64 }}
+        Result::Err(_e) => {{}}
+    }}
+    if bw.buffered() != 1usize {{ return 4i64 }}
+    let good: [u8; 1] = [65u8]
+    let r2 = write_all_generic(&mut bw, &good)
+    match r2 {{
+        Result::Ok(_x) => {{}}
+        Result::Err(_e) => {{ return 5i64 }}
+    }}
+    if bw.buffered() != 2usize {{ return 6i64 }}
+    let f2 = bw.flush()
+    match f2 {{
+        Result::Ok(_x) => {{ return 7i64 }}
+        Result::Err(_e) => {{}}
+    }}
+    if bw.buffered() != 2usize {{ return 8i64 }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "BufWriter flush 失败测试应 exit 0：{out}{err}");
 }
