@@ -1798,11 +1798,13 @@ impl Checker<'_> {
                 }
                 Some(option_ty_for(self.types, i64_ty))
             }
-            "fs.is_dir" | "fs.is_file" => {
+            "fs.is_dir" | "fs.is_file" | "fs.is_symlink" => {
                 let what = if name == "fs.is_dir" {
                     "std::fs::is_dir"
-                } else {
+                } else if name == "fs.is_file" {
                     "std::fs::is_file"
+                } else {
+                    "std::fs::is_symlink"
                 };
                 if args.len() != 1 {
                     self.diags.push(Diagnostic::error(

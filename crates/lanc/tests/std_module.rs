@@ -148,7 +148,7 @@ fn std_module_platform_gates_and_unsupported_runtime() {
     let cases: Vec<(&str, &str, Vec<&str>, &str, &str)> = vec![
         (
             "host_fs_unsupported",
-            "std::fs::read_dir(\"x\")\n",
+            "std::fs::metadata(\"x\")\n",
             vec!["--check"],
             "E-UNSUPPORTED",
             "std 模块 `fs` 的 host 运行时尚未接入",

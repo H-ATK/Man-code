@@ -1469,3 +1469,66 @@ fn main() i64 {{
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "read_dir 程序应 exit 0：{out}{err}");
 }
+
+/// 2027-01-02 GL-08：`std::fs::is_symlink(path: &Path) -> bool`。
+/// 普通文件/目录/缺失路径均为 false；Unix 上真实符号链接为 true；
+/// Windows 上 junction（reparse tag = MOUNT_POINT）必须为 false（只认 SYMLINK tag）。
+#[test]
+fn host_std_fs_is_symlink_basic() {
+    let home = prepare("home_fssymlink");
+    let dir = prepare("fssymlink");
+    let file = dir.join("plain.txt");
+    let sub = dir.join("subdir");
+    let missing = dir.join("missing.txt");
+    std::fs::write(&file, "abc").expect("写普通文件");
+    std::fs::create_dir_all(&sub).expect("建目录");
+    let man = |p: &Path| p.display().to_string().replace('\\', "/");
+    let mut extra = String::new();
+    #[cfg(unix)]
+    {
+        let link = dir.join("link.txt");
+        std::os::unix::fs::symlink(&file, &link).expect("Unix 建符号链接");
+        extra = format!(
+            "    if !std::fs::is_symlink(\"{}\") {{ return 5i64 }}\n",
+            man(&link)
+        );
+    }
+    #[cfg(windows)]
+    {
+        let junc = dir.join("junc");
+        let status = Command::new("cmd")
+            .args([
+                "/C",
+                "mklink",
+                "/J",
+                &junc.to_string_lossy(),
+                &sub.to_string_lossy(),
+            ])
+            .status()
+            .expect("执行 mklink /J");
+        assert!(status.success(), "创建 junction 失败（应无需管理员权限）");
+        extra = format!(
+            "    if std::fs::is_symlink(\"{}\") {{ return 6i64 }}\n",
+            man(&junc)
+        );
+    }
+    let man_src = format!(
+        r#"fn main() i64 {{
+    if std::fs::is_symlink("{}") {{ return 1i64 }}
+    if std::fs::is_symlink("{}") {{ return 2i64 }}
+    if std::fs::is_symlink("{}") {{ return 3i64 }}
+{}    return 0i64
+}}
+"#,
+        man(&file),
+        man(&sub),
+        man(&missing),
+        extra
+    );
+    let src = format!("{HDR}{man_src}");
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "is_symlink 程序应 exit 0：{out}{err}");
+}

@@ -1187,7 +1187,8 @@ pub fn emit_module_opts_debug(
     let std_file_size = std_runtime_used(mir, "fs.file_size");
     let std_is_dir = std_runtime_used(mir, "fs.is_dir");
     let std_is_file = std_runtime_used(mir, "fs.is_file");
-    let std_stat = std_file_size || std_is_dir || std_is_file;
+    let std_is_symlink = std_runtime_used(mir, "fs.is_symlink");
+    let std_stat = std_file_size || std_is_dir || std_is_file || std_is_symlink;
     let std_alloc_try = std_runtime_used(mir, "alloc.try_alloc");
     let std_alloc_try_zeroed = std_runtime_used(mir, "alloc.try_alloc_zeroed");
     let std_alloc = std_alloc_try || std_alloc_try_zeroed;
@@ -1400,13 +1401,16 @@ pub fn emit_module_opts_debug(
         if std_ioerrmsg {
             decls.push_str("declare ptr @strerror(i32)\n");
         }
-        if std_readdir && std_win {
+        if (std_readdir || std_is_symlink) && std_win {
             decls.push_str(
                 "declare ptr @FindFirstFileW(ptr, ptr)\n\
                  declare i32 @FindNextFileW(ptr, ptr)\n\
                  declare i32 @FindClose(ptr)\n\
                  declare i32 @MultiByteToWideChar(i32, i32, ptr, i32, ptr, i32)\n",
             );
+        }
+        if std_is_symlink && std_win {
+            decls.push_str("declare i32 @GetFileAttributesW(ptr)\n");
         }
         if std_readdir && !std_win {
             decls.push_str(
@@ -1421,6 +1425,9 @@ pub fn emit_module_opts_debug(
             } else {
                 "declare i32 @stat(ptr, ptr)\n"
             });
+        }
+        if std_is_symlink && !std_win {
+            decls.push_str("declare i32 @lstat(ptr, ptr)\n");
         }
         if std_ioreadline {
             decls.push_str("declare i32 @fgetc(ptr)\n");
@@ -3641,6 +3648,78 @@ none:
             }
             if std_is_file {
                 late_helpers.push_str(&mk_stat_bool("is_file", 32768));
+            }
+            if std_is_symlink {
+                if std_win {
+                    // Windows：GetFileAttributesW 判 reparse point，再用 FindFirstFileW 的
+                    // dwReserved0（offset 36）= IO_REPARSE_TAG_SYMLINK 精确区分符号链接与 junction。
+                    late_helpers.push_str(
+                        r#"define i1 @__man_std_fs_is_symlink(ptr %path, i64 %plen) {
+entry:
+  %pl32 = trunc i64 %plen to i32
+  %wn = call i32 @MultiByteToWideChar(i32 65001, i32 0, ptr %path, i32 %pl32, ptr null, i32 0)
+  %wnbad = icmp sle i32 %wn, 0
+  br i1 %wnbad, label %no, label %walloc
+walloc:
+  %wn64 = zext i32 %wn to i64
+  %wchars = add i64 %wn64, 1
+  %wpath = alloca i16, i64 %wchars
+  %n = call i32 @MultiByteToWideChar(i32 65001, i32 0, ptr %path, i32 %pl32, ptr %wpath, i32 %wn)
+  %nbad = icmp sle i32 %n, 0
+  br i1 %nbad, label %no, label %nul
+nul:
+  %ep = getelementptr i16, ptr %wpath, i64 %wn64
+  %attrs = call i32 @GetFileAttributesW(ptr %wpath)
+  %invalid = icmp eq i32 %attrs, -1
+  br i1 %invalid, label %no, label %repchk
+repchk:
+  %isrep = and i32 %attrs, 1024
+  %rep = icmp ne i32 %isrep, 0
+  br i1 %rep, label %find, label %no
+find:
+  %buf = alloca i8, i64 592, align 8
+  %h = call ptr @FindFirstFileW(ptr %wpath, ptr %buf)
+  %hi = ptrtoint ptr %h to i64
+  %hbad = icmp eq i64 %hi, -1
+  br i1 %hbad, label %no, label %tag
+tag:
+  %tagp = getelementptr i8, ptr %buf, i64 36
+  %tagv = load i32, ptr %tagp
+  %issym = icmp eq i32 %tagv, -1610612724
+  %cl = call i32 @FindClose(ptr %h)
+  ret i1 %issym
+no:
+  ret i1 false
+}
+
+"#,
+                    );
+                } else {
+                    let helper = r#"define i1 @__man_std_fs_is_symlink(ptr %path, i64 %plen) {
+entry:
+  %p1 = add i64 %plen, 1
+  %pbuf = alloca i8, i64 %p1
+  call void @llvm.memcpy.p0.p0.i64(ptr %pbuf, ptr %path, i64 %plen, i1 false)
+  %pend = getelementptr i8, ptr %pbuf, i64 %plen
+  store i8 0, ptr %pend
+  %st = alloca [__ST_SIZE__ x i8]
+  %r = call i32 @lstat(ptr %pbuf, ptr %st)
+  %ok = icmp eq i32 %r, 0
+  br i1 %ok, label %chk, label %no
+chk:
+  %mp = getelementptr i8, ptr %st, i64 24
+  %m32 = load i32, ptr %mp
+  %anded = and i32 %m32, 61440
+  %is = icmp eq i32 %anded, 40960
+  ret i1 %is
+no:
+  ret i1 false
+}
+
+"#
+                    .replace("__ST_SIZE__", st_size);
+                    late_helpers.push_str(&helper);
+                }
             }
         }
     }
@@ -16043,7 +16122,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
                             return (t, llret);
                         }
-                        "fs.is_dir" | "fs.is_file" => {
+                        "fs.is_dir" | "fs.is_file" | "fs.is_symlink" => {
                             let (sv, _st) = emit_operand(ctx, &args[0]);
                             let sp = ctx.tmp();
                             ctx.out.push_str(&format!(
@@ -16055,8 +16134,10 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             ));
                             let helper = if name == "fs.is_dir" {
                                 "__man_std_fs_is_dir"
-                            } else {
+                            } else if name == "fs.is_file" {
                                 "__man_std_fs_is_file"
+                            } else {
+                                "__man_std_fs_is_symlink"
                             };
                             let t = ctx.tmp();
                             ctx.out.push_str(&format!(

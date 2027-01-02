@@ -9697,6 +9697,7 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("fs", "file_size") => Some("fs.file_size"),
         ("fs", "is_dir") => Some("fs.is_dir"),
         ("fs", "is_file") => Some("fs.is_file"),
+        ("fs", "is_symlink") => Some("fs.is_symlink"),
         ("time", "unix_seconds") => Some("time.unix_seconds"),
         ("time", "unix_millis") => Some("time.unix_millis"),
         ("time", "sleep_ms") => Some("time.sleep_ms"),
