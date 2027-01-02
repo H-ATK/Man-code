@@ -104,7 +104,7 @@ fn env_platform_is_capability_not_std_installation() {
     let p = home.join("use_std.man");
     std::fs::write(
         &p,
-        "#[panic_handler]\nfn on_panic() ! { loop { } }\nuse std::fs::read\nfn main() i64 {\n    return 0i64\n}\n",
+        "#[panic_handler]\nfn on_panic() ! { loop { } }\nuse std::fs::read_dir\nfn main() i64 {\n    return 0i64\n}\n",
     )
     .expect("写源码");
     let out = Command::new(lanc())
@@ -114,7 +114,11 @@ fn env_platform_is_capability_not_std_installation() {
         .output()
         .expect("跑 lanc --check");
     let err = String::from_utf8_lossy(&out.stderr);
-    assert_eq!(out.status.code(), Some(1), "host use std 应失败：{err}");
+    assert_eq!(
+        out.status.code(),
+        Some(1),
+        "host use std 未接入成员应失败：{err}"
+    );
     assert!(
         err.contains("E-LIB-NOT-FOUND") && !err.contains("E-PLATFORM-STD-UNAVAILABLE"),
         "host use std 应报 E-LIB-NOT-FOUND（非平台能力码）：{err}"
