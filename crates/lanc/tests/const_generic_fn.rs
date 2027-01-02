@@ -913,7 +913,7 @@ fn const_generic_fn_generic_const_fn_boundaries() {
             "enum_arg_div_zero",
             "enum K { A, B(usize) }\nconst fn pick(k: K) usize { return match k { K::A => 1usize, K::B(v) => v } }\nfn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }\nfn main() i64 { return buf::<pick(K::B(1usize / 0usize))>([0u8; 1]) }\n",
             "E-TYPE-MISMATCH",
-            "函数调用",
+            "除以 0",
         ),
     ];
     for (tag, body, code, needle) in cases {

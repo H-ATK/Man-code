@@ -1824,22 +1824,28 @@ impl<'a> Mono<'a> {
     }
 
     /// 判断 const fn 调用实参是否是聚合构造（枚举变体/结构体/元组/数组字面量），且其内部标量
-    /// 表达式都能通过标量求值（避免嵌套在实参里的除零/越界等错误被聚合回退绕过）。
-    fn const_agg_arg_ok(
+    /// 表达式都能通过标量求值。`Ok(false)`=不是聚合构造；`Err`=聚合构造内部标量表达式出错
+    /// （如除零/越界，必须报告真实错误，不能被聚合回退吞掉）。
+    fn const_agg_arg_check(
         &self,
         e: &Expr,
         bound: &HashMap<String, ConstArgValue>,
         depth: u8,
-    ) -> bool {
+    ) -> Result<bool, String> {
         if depth > 32 {
-            return false;
+            return Ok(false);
         }
-        let eval_ok = |x: &Expr| -> bool {
+        let eval_ok = |x: &Expr| -> Result<bool, String> {
             match self.eval_const_expr_hint(x, bound, depth + 1, None) {
-                Ok(_) => true,
+                Ok(_) => Ok(true),
                 Err(err) => {
-                    err.contains("仅支持整数/bool/字符/浮点")
-                        || self.const_agg_arg_ok(x, bound, depth + 1)
+                    if err.contains("仅支持整数/bool/字符/浮点") {
+                        Ok(true)
+                    } else if self.const_agg_arg_check(x, bound, depth + 1)? {
+                        Ok(true)
+                    } else {
+                        Err(err)
+                    }
                 }
             }
         };
@@ -1849,14 +1855,24 @@ impl<'a> Mono<'a> {
             })
         };
         match e {
-            Expr::Paren(inner) => self.const_agg_arg_ok(inner, bound, depth),
-            Expr::Variant { path, .. } => enum_name_known(path),
-            Expr::Tuple { elems, .. } | Expr::ArrayLit { elems, .. } => elems.iter().all(eval_ok),
+            Expr::Paren(inner) => self.const_agg_arg_check(inner, bound, depth),
+            Expr::Variant { path, .. } => Ok(enum_name_known(path)),
+            Expr::Tuple { elems, .. } | Expr::ArrayLit { elems, .. } => {
+                for elem in elems {
+                    if !eval_ok(elem)? {
+                        return Ok(false);
+                    }
+                }
+                Ok(true)
+            }
             Expr::Repeat { value, count, .. } => {
-                matches!(
-                    self.eval_const_expr_hint(count, bound, depth + 1, None),
-                    Ok(_)
-                ) && eval_ok(value)
+                if self
+                    .eval_const_expr_hint(count, bound, depth + 1, None)
+                    .is_err()
+                {
+                    return Ok(false);
+                }
+                eval_ok(value)
             }
             Expr::Call { callee, args, .. } => {
                 let is_ctor = match callee.as_ref() {
@@ -1872,9 +1888,17 @@ impl<'a> Mono<'a> {
                     }
                     _ => false,
                 };
-                is_ctor && args.iter().all(eval_ok)
+                if !is_ctor {
+                    return Ok(false);
+                }
+                for arg in args {
+                    if !eval_ok(arg)? {
+                        return Ok(false);
+                    }
+                }
+                Ok(true)
             }
-            _ => false,
+            _ => Ok(false),
         }
     }
 
@@ -2758,17 +2782,33 @@ impl<'a> Mono<'a> {
                         if let Some((name, f, binds)) = agg_target {
                             // 实参必须先按标量求值通过（含未使用参数：除零/越界等错误不能被回退绕过）；
                             // 仅当实参是标量值模型装不下的聚合字面量时才允许继续回退。
-                            let args_ok = args.iter().all(|a| {
+                            let mut args_ok = true;
+                            let mut arg_err: Option<String> = None;
+                            for a in args {
                                 match self.eval_const_expr_hint(a, bound, depth + 1, None) {
-                                    Ok(_) => true,
+                                    Ok(_) => {}
                                     Err(e) => {
-                                        e.contains("仅支持整数/bool/字符/浮点")
-                                            || self.const_agg_arg_ok(a, bound, depth + 1)
+                                        if e.contains("仅支持整数/bool/字符/浮点") {
+                                            continue;
+                                        }
+                                        match self.const_agg_arg_check(a, bound, depth + 1) {
+                                            Ok(true) => {}
+                                            Ok(false) => {
+                                                args_ok = false;
+                                                arg_err = Some(e);
+                                                break;
+                                            }
+                                            Err(inner) => {
+                                                args_ok = false;
+                                                arg_err = Some(inner);
+                                                break;
+                                            }
+                                        }
                                     }
                                 }
-                            });
+                            }
                             if !args_ok {
-                                return Err(scalar_err);
+                                return Err(arg_err.unwrap_or(scalar_err));
                             }
                             if let Ok(expr) = self.const_fn_aggregate_return_with_binds(
                                 &name, f, args, bound, &binds,
