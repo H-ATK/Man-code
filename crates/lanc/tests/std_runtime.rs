@@ -4988,8 +4988,6 @@ fn host_std_io_write_trait_stdout_and_stderr() {
     let src = format!(
         r#"{HDR}use std::io::Write
 use std::io::Error
-use std::io::Stdout
-use std::io::Stderr
 use std::io::stdout
 use std::io::stderr
 fn write_generic<W: Write>(w: &mut W, data: &[u8]) Result<usize, Error> {{
@@ -4999,8 +4997,8 @@ fn flush_generic<W: Write>(w: &mut W) Result<(), Error> {{
     return w.flush()
 }}
 fn main() i64 {{
-    let mut o: Stdout = stdout()
-    let mut e: Stderr = stderr()
+    let mut o = stdout()
+    let mut e = stderr()
     let od: [u8; 7] = [119u8, 114u8, 45u8, 111u8, 117u8, 116u8, 10u8]
     let ed: [u8; 7] = [119u8, 114u8, 45u8, 101u8, 114u8, 114u8, 10u8]
     let ro = write_generic(&mut o, &od)

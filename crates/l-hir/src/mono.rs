@@ -8926,6 +8926,9 @@ impl<'a> Mono<'a> {
                     if n == "region_new" {
                         return Some(Type::Named("Region".to_string()));
                     }
+                    if n == "stdout" || n == "stderr" || n == "stdin" {
+                        return Some(Type::Scalar(ast::ScalarTy::I64));
+                    }
                     None
                 }
                 Expr::Variant { path, .. } if path.len() == 2 => {
@@ -9109,13 +9112,14 @@ impl<'a> Mono<'a> {
                     }
                     None
                 }
-                Expr::Variant { path, .. }
-                    if path.len() == 3
-                        && path[0] == "std"
-                        && path[1] == "alloc"
-                        && path[2] == "region_new" =>
-                {
-                    Some(Type::Named("Region".to_string()))
+                Expr::Variant { path, .. } if path.len() == 3 && path[0] == "std" => {
+                    match (path[1].as_str(), path[2].as_str()) {
+                        ("alloc", "region_new") => Some(Type::Named("Region".to_string())),
+                        ("io", "stdout") | ("io", "stderr") | ("io", "stdin") => {
+                            Some(Type::Scalar(ast::ScalarTy::I64))
+                        }
+                        _ => None,
+                    }
                 }
                 _ => None,
             },
