@@ -4331,3 +4331,177 @@ fn main() i64 {{
         "MutexGuard drop 应解锁并让其他线程继续：{out}{err}"
     );
 }
+
+/// 2027-01-02 GL-11c R12：`#[global_allocator]` v1——指向用户不可变 static 分配器，
+/// 编译器合成 malloc/free C ABI 转发；`std::alloc::alloc` 与 `String::from` 都走用户分配器，
+/// `dealloc` 也走用户 dealloc；固定 align=16（v1 边界）。
+#[test]
+fn host_std_global_allocator_routes_alloc_and_dealloc() {
+    let home = prepare("home_global_alloc");
+    let dir = prepare("global_alloc");
+    let src = format!(
+        r#"{HDR}#[repr(align(16))]
+static mut HEAP: [u8; 4096] = [0u8; 4096]
+static mut ALLOCS: AtomicU64 = 0
+static mut FREES: AtomicU64 = 0
+struct Bump {{
+    tag: i64
+}}
+static A: Bump = Bump(0i64)
+#[global_allocator]
+static GLOBAL: Bump = Bump(1i64)
+impl Bump {{
+    fn alloc(&self, n: usize, align: usize) *mut u8 {{
+        let _ = align
+        unsafe {{
+            let _ = atomic_fetch_add_u64(ALLOCS, 1u64, 4u32)
+            let base: *mut u8 = HEAP as *mut u8
+            let hp: *mut usize = base as *mut usize
+            let cur: usize = *hp
+            let need: usize = (n + 15usize) & 18446744073709551600usize
+            if cur + need > 4096usize {{ return 0usize as *mut u8 }}
+            *hp = cur + need
+            return (base as usize + cur) as *mut u8
+        }}
+    }}
+    fn dealloc(&self, p: *mut u8) {{
+        let _ = p
+        unsafe {{
+            let _ = atomic_fetch_add_u64(FREES, 1u64, 4u32)
+        }}
+    }}
+}}
+fn main() i64 {{
+    let mut tag: i64 = 0i64
+    unsafe {{ tag = (*GLOBAL).tag }}
+    if tag != 1i64 {{ return 1i64 }}
+    let r = std::alloc::alloc(16usize, 8usize)
+    let p = match r {{
+        Result::Ok(x) => x,
+        Result::Err(_e) => {{ return 2i64 }}
+    }}
+    let mut ac: u64 = 0u64
+    unsafe {{ ac = atomic_load_u64(ALLOCS, 4u32) }}
+    if ac != 1u64 {{ return 3i64 }}
+    std::alloc::dealloc(p, 16usize, 8usize)
+    let mut fc: u64 = 0u64
+    unsafe {{ fc = atomic_load_u64(FREES, 4u32) }}
+    if fc != 1u64 {{ return 4i64 }}
+    let s = String::from("hello")
+    if !string_eq_str(s, "hello") {{ return 5i64 }}
+    let mut ac2: u64 = 0u64
+    unsafe {{ ac2 = atomic_load_u64(ALLOCS, 4u32) }}
+    if ac2 < 2u64 {{ return 6i64 }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "global_allocator 程序应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-11c R12：`#[global_allocator]` 放置与唯一性校验。
+#[test]
+fn global_allocator_attribute_validation() {
+    let cases = [
+        (
+            "global_allocator_on_fn",
+            "#[global_allocator]\nfn f() {}\nfn main() i64 { return 0i64 }\n",
+            "E-ATTR-UNSUPPORTED",
+        ),
+        (
+            "global_allocator_on_const",
+            "#[global_allocator]\nconst N: i64 = 1i64\nfn main() i64 { return 0i64 }\n",
+            "E-ATTR-UNSUPPORTED",
+        ),
+        (
+            "global_allocator_on_struct",
+            "#[global_allocator]\nstruct S { x: i64 }\nfn main() i64 { return 0i64 }\n",
+            "E-ATTR-UNSUPPORTED",
+        ),
+        (
+            "global_allocator_on_enum",
+            "#[global_allocator]\nenum E { A }\nfn main() i64 { return 0i64 }\n",
+            "E-ATTR-UNSUPPORTED",
+        ),
+        (
+            "global_allocator_static_mut",
+            "struct B { x: i64 }\n#[global_allocator]\nstatic mut G: B = B(0i64)\nfn main() i64 { return 0i64 }\n",
+            "E-ATTR-VALUE",
+        ),
+        (
+            "global_allocator_with_args",
+            "struct B { x: i64 }\n#[global_allocator(x)]\nstatic G: B = B(0i64)\nfn main() i64 { return 0i64 }\n",
+            "E-ATTR-VALUE",
+        ),
+        (
+            "global_allocator_duplicate",
+            "struct B { x: i64 }\n#[global_allocator]\nstatic G1: B = B(0i64)\n#[global_allocator]\nstatic G2: B = B(0i64)\nfn main() i64 { return 0i64 }\n",
+            "E-ATTR-VALUE",
+        ),
+    ];
+    for (tag, body, code) in cases {
+        let home = prepare(&format!("home_{tag}"));
+        let dir = prepare(tag);
+        let p = dir.join("main.man");
+        let src = format!("#[panic_handler]\nfn on_panic() ! {{ loop {{ }} }}\n{body}");
+        std::fs::write(&p, src).expect("写源码");
+        let out = Command::new(lanc())
+            .args(["--check", p.to_str().expect("utf8")])
+            .env("MAN_HOME", &home)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        assert_eq!(
+            out.status.code(),
+            Some(1),
+            "[{tag}] 应编译失败：{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(err.contains(code), "[{tag}] 应报 {code}：{err}");
+    }
+}
+
+/// 2027-01-02 GL-11c R12：`#[global_allocator]` 在 freestanding 满足分配器注入门——
+/// 生成的 malloc/free shim 让 `String::from` 等分配点通过 `E-PLATFORM-NO-ALLOC` 检查
+/// （仅 --check；不声称裸机运行语义已验证）。
+#[test]
+fn global_allocator_freestanding_satisfies_alloc_gate() {
+    let home = prepare("home_global_alloc_fs");
+    let dir = prepare("global_alloc_fs");
+    let src = r#"#[panic_handler]
+fn on_panic() ! { loop { } }
+struct B { x: i64 }
+#[global_allocator]
+static A: B = B(0i64)
+impl B {
+    fn alloc(&self, n: usize, align: usize) *mut u8 {
+        let _ = n
+        let _ = align
+        return 0usize as *mut u8
+    }
+    fn dealloc(&self, p: *mut u8) {
+        let _ = p
+    }
+}
+fn main() i64 {
+    let s = String::from("hi")
+    let _ = s
+    return 0i64
+}
+"#;
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--check", "--freestanding", &sp], &[]);
+    assert_eq!(
+        c,
+        Some(0),
+        "global_allocator 应满足 freestanding 分配门：{out}{err}"
+    );
+}

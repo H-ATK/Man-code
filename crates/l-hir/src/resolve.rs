@@ -111,7 +111,8 @@ pub fn resolve_with_packages(
 /// （`has_alloc=false` 且未注入用户分配器 → `E-PLATFORM-NO-ALLOC`；24 章 §4.7/§4.4-c）。
 /// 传 [`PlatformSpec::HOST`](l_types::PlatformSpec::HOST) 时行为与 `resolve_with_packages` 相同。
 /// v1 的注入形态：程序顶层定义 `#[no_mangle] extern "C" fn malloc/free`（与 codegen 的
-/// `user_sym` 及 `target32_heap` 测试一致）；`#[global_allocator]`/`Region` 仍未实现。
+/// `user_sym` 及 `target32_heap` 测试一致）；`Region` 与 `#[global_allocator]` v1
+/// （lanc 合成 malloc/free 转发）也已落地。
 pub fn resolve_with_platform(
     program: &ast::Program,
     target: Target,
@@ -192,7 +193,7 @@ pub fn resolve_with_platform(
 /// freestanding 等 `has_alloc=false` 目标默认没有分配器；用户可在源码顶层给出
 /// `#[no_mangle] extern "C" fn malloc(...)` 与 `free(...)` 的**定义**（codegen 据此省略 CRT
 /// `declare`，运行时分配走用户定义）。只有同时提供两者才算注入（只给一个是悬空符号）。
-/// `#[global_allocator]`/`Region`/`try_alloc` 仍是 GL-08 后续（24 章 §4.2、§4.4-c）。
+/// `Region`/`region_try_alloc` 与 `#[global_allocator]` v1 已落地（24 章 §4.2、§4.4-c）。
 fn user_provides_allocator(program: &ast::Program) -> bool {
     let mut has_malloc = false;
     let mut has_free = false;
@@ -601,6 +602,7 @@ struct PendingStatic<'a> {
     used: bool,
     align: Option<u64>,
     section: Option<String>,
+    is_global_allocator: bool,
     init: &'a ast::Expr,
     span: Span,
 }
@@ -888,7 +890,6 @@ const UNSUPPORTED_ATTRS: &[&str] = &[
     "align",
     "alloc",
     "opaque",
-    "global_allocator",
     "derive",
     "cfg",
     "driver",
@@ -1409,6 +1410,17 @@ impl Resolver<'_> {
         // B3-R3（GL-11a/GAP-28）：两遍处理——先登记所有 static 的名字/类型（让初值能前向引用后面的
         // static：`static mut P: *mut i64 = B` / `static mut B: i64 = 7`），再按源码顺序解析初值。
         let mut pending_statics: Vec<PendingStatic> = Vec::new();
+        let global_allocator_count = program
+            .items
+            .iter()
+            .filter(|it| {
+                matches!(
+                    it,
+                    Item::Static { attrs, .. }
+                        if attrs.iter().any(|a| a.name == "global_allocator")
+                )
+            })
+            .count();
         for item in &program.items {
             if let Item::Static {
                 name,
@@ -1448,6 +1460,39 @@ impl Resolver<'_> {
                                 "`#[abi_versioned]` 只能写在 struct 上",
                             )
                             .with_help("static 不是结构体；把属性移到 `#[repr(C)]` 的结构体定义上"),
+                        );
+                    }
+                }
+                let is_global_allocator = attrs.iter().any(|a| a.name == "global_allocator");
+                if let Some(attr) = attrs.iter().find(|a| a.name == "global_allocator") {
+                    if !attr.args.is_empty() {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::ATTR_VALUE,
+                                attr.span,
+                                "`#[global_allocator]` 不接受参数；写 `#[global_allocator]` 即可",
+                            )
+                            .with_help("把分配器对象放在 static 上，属性本身不传库名或模板参数"),
+                        );
+                    }
+                    if *mutable {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::ATTR_VALUE,
+                                attr.span,
+                                "`#[global_allocator]` 只能标在不可变 `static` 上（分配器内部可变性须用原子/锁）",
+                            )
+                            .with_help("改成 `static A: MyAlloc = ...`；分配器状态用 `&self` + 原子或内部锁"),
+                        );
+                    }
+                    if global_allocator_count > 1 {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::ATTR_VALUE,
+                                attr.span,
+                                "全程序至多一个 `#[global_allocator]` static",
+                            )
+                            .with_help("删掉多余的全局分配器；分配器实例应在全程序唯一"),
                         );
                     }
                 }
@@ -1571,6 +1616,7 @@ impl Resolver<'_> {
                     used,
                     align,
                     section,
+                    is_global_allocator,
                     init,
                     span: *span,
                 });
@@ -1589,6 +1635,7 @@ impl Resolver<'_> {
                 used: p.used,
                 align: p.align,
                 section: p.section,
+                is_global_allocator: p.is_global_allocator,
                 span: p.span,
             });
         }
@@ -6623,6 +6670,16 @@ impl Resolver<'_> {
                 ),
             );
         }
+        if let Some(attr) = f.attrs.iter().find(|a| a.name == "global_allocator") {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::ATTR_UNSUPPORTED,
+                    attr.span,
+                    "`#[global_allocator]` 只能写在不可变 static 上",
+                )
+                .with_help("定义 `#[global_allocator] static A: MyAlloc = ...`，不要标在函数上"),
+            );
+        }
         let attrs: Vec<String> = f.attrs.iter().map(|a| a.name.clone()).collect();
         for attr in f.attrs.iter().filter(|a| a.name == "link") {
             // GL-11h R11：`#[link(name = "库名")]` 显式 C 库链接。
@@ -6959,6 +7016,16 @@ impl Resolver<'_> {
         // GL-11a R9：标记“正在填”，长度里的布局内建遇到自引用/环时宁可报错也不给错值。
         self.filling_types.insert(s.name.clone());
         let internal = self.check_attrs(&s.attrs, true, true);
+        if let Some(attr) = s.attrs.iter().find(|a| a.name == "global_allocator") {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::ATTR_UNSUPPORTED,
+                    attr.span,
+                    "`#[global_allocator]` 只能写在不可变 static 上",
+                )
+                .with_help("结构体类型本身不注册分配器；定义 `#[global_allocator] static A: MyAlloc = ...`"),
+            );
+        }
         self.validate_abi_versioned_struct(s);
         if internal {
             // GL-04e：记录 `#[internal]` 顶层类型的属包（跨包显式写出类型名 → E-ITEM-INTERNAL）。
@@ -7037,6 +7104,18 @@ impl Resolver<'_> {
         }
         self.filling_types.insert(e.name.clone());
         let internal = self.check_attrs(&e.attrs, true, true);
+        if let Some(attr) = e.attrs.iter().find(|a| a.name == "global_allocator") {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::ATTR_UNSUPPORTED,
+                    attr.span,
+                    "`#[global_allocator]` 只能写在不可变 static 上",
+                )
+                .with_help(
+                    "enum 类型本身不注册分配器；定义 `#[global_allocator] static A: MyAlloc = ...`",
+                ),
+            );
+        }
         if let Some(attr) = e.attrs.iter().find(|a| a.name == "abi_versioned") {
             self.diags.push(
                 Diagnostic::error(
@@ -7166,6 +7245,18 @@ impl Resolver<'_> {
                     "`#[abi_versioned]` 只能写在 struct 上",
                 )
                 .with_help("const 不是结构体；把属性移到 `#[repr(C)]` 的结构体定义上"),
+            );
+        }
+        if let Some(attr) = c.attrs.iter().find(|a| a.name == "global_allocator") {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::ATTR_UNSUPPORTED,
+                    attr.span,
+                    "`#[global_allocator]` 只能写在不可变 static 上",
+                )
+                .with_help(
+                    "const 不是分配器实例；定义 `#[global_allocator] static A: MyAlloc = ...`",
+                ),
             );
         }
         if let Some(attr) = c.attrs.iter().find(|a| a.name == "link") {

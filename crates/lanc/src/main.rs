@@ -14,7 +14,7 @@
 use std::process::ExitCode;
 
 use l_codegen_llvm::{emit_module_opts_debug, CodegenOptions};
-use l_frontend::parse;
+use l_frontend::{parse, parse_with_file};
 use l_hir::{check, resolve, resolve_with_platform, NoLibraries, PackageCtx};
 use l_mir::{print_program, verify};
 use l_types::Target;
@@ -1297,7 +1297,34 @@ fn run_main() -> ExitCode {
     if report_map(&sources, diag_json, &mono.diags) {
         return ExitCode::FAILURE;
     }
-    let program = mono.program;
+    let mut program = mono.program;
+
+    // GL-11c R12（2027-01-02）：`#[global_allocator]` v1——在 AST 层合成 C ABI 的
+    // `malloc/free` 转发函数，复用既有“用户注入分配器”路径（codegen 省 declare、容器/alloc
+    // 全部经 malloc/free 符号）。分配器对象是不可变 static，方法是 `alloc(&self, size, align)`
+    // 与 `dealloc(&self, ptr)`；v1 固定 align=16、free 不携带尺寸（见 13/24 章）。
+    let shim_static = program.items.iter().find_map(|it| match it {
+        l_frontend::ast::Item::Static { name, attrs, .. }
+            if attrs.iter().any(|a| a.name == "global_allocator") =>
+        {
+            Some(name.clone())
+        }
+        _ => None,
+    });
+    if let Some(name) = shim_static {
+        let shim_src = format!(
+            "#[no_mangle]\nextern \"C\" fn malloc(n: usize) *mut u8 {{\n    unsafe {{ return (*{name}).alloc(n, 16usize) }}\n}}\n#[no_mangle]\nextern \"C\" fn free(p: *mut u8) {{\n    unsafe {{ (*{name}).dealloc(p) }}\n}}\n"
+        );
+        let fid = sources.add(
+            std::path::Path::new("<global_allocator_shim>"),
+            shim_src.clone(),
+        );
+        let shim = parse_with_file(&shim_src, fid);
+        if report_map(&sources, diag_json, &shim.diags) {
+            return ExitCode::FAILURE;
+        }
+        program.items.extend(shim.program.items);
+    }
 
     // P0-22：传**真**库索引（以前恒传 `NoLibraries`，`.mans` 的 `use` 必报 E-LIB-NOT-FOUND）。
     // `lib_item_count` 告诉解析器"前 N 项来自库"——它们不该触发"与库同名要给 #[override]"。

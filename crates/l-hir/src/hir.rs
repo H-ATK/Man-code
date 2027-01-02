@@ -136,6 +136,8 @@ pub struct HirStatic {
     pub align: Option<u64>,
     /// `#[link_section("...")]`：LLVM 全局的 section 名
     pub section: Option<String>,
+    /// GL-11c R12（2027-01-02）：`#[global_allocator]` 标记（lanc 据其生成 malloc/free 转发 shim）。
+    pub is_global_allocator: bool,
     /// 声明位置（`Span`）：`-g` 下全局/静态变量的 `DW_AT_decl_line` 用（GL-11e/ISS-06）。
     pub span: Span,
 }
