@@ -1140,6 +1140,41 @@ const fn nested(x: usize) usize {
     outer(&mut a)
     return a
 }
+const fn add2(x: usize) usize {
+    let mut a = x
+    let r = inc(&mut a, 2usize) + a
+    return r
+}
+const fn ret2(x: usize) usize {
+    let mut a = x
+    return inc(&mut a, 2usize) + a
+}
+const fn cond(x: usize) usize {
+    let mut a = x
+    if inc(&mut a, 2usize) == 3usize {
+        return 1usize
+    }
+    return 0usize
+}
+const fn wh(x: usize) usize {
+    let mut a = x
+    let mut n = 0usize
+    while inc(&mut a, 1usize) < 3usize {
+        n += 1usize
+    }
+    return n + a
+}
+const fn asg(x: usize) usize {
+    let mut a = x
+    let mut r = 0usize
+    r = inc(&mut a, 4usize) + a
+    return r
+}
+const fn ask(x: usize) usize {
+    let mut a = x
+    assert_eq(inc(&mut a, 2usize), 3usize)
+    return a
+}
 fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
 fn main() i64 {
     if buf::<use_stmt(1usize)>([0u8; 9]) != 9i64 { return 1i64 }
@@ -1152,6 +1187,12 @@ fn main() i64 {
     if buf::<use_param_name(1usize)>([0u8; 9]) != 9i64 { return 8i64 }
     if buf::<collision(1usize)>([0u8; 7]) != 7i64 { return 9i64 }
     if buf::<nested(1usize)>([0u8; 3]) != 3i64 { return 10i64 }
+    if buf::<add2(1usize)>([0u8; 6]) != 6i64 { return 11i64 }
+    if buf::<ret2(1usize)>([0u8; 6]) != 6i64 { return 12i64 }
+    if buf::<cond(1usize)>([0u8; 1]) != 1i64 { return 13i64 }
+    if buf::<wh(1usize)>([0u8; 4]) != 4i64 { return 14i64 }
+    if buf::<asg(1usize)>([0u8; 10]) != 10i64 { return 15i64 }
+    if buf::<ask(1usize)>([0u8; 3]) != 3i64 { return 16i64 }
     return 0i64
 }
 "#;

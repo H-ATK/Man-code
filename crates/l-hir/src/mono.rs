@@ -4277,6 +4277,146 @@ impl<'a> Mono<'a> {
         }
     }
 
+    /// 2027-01-02 GL-11a：递归重写表达式中的 const fn 引用实参调用（`inc(&mut a, 2) + a`、
+    /// `assert_eq(inc(&mut a, 2), 3)` 等），按左到右顺序内联执行并写回，返回替换后的表达式。
+    fn inline_ref_calls_in_expr(
+        &self,
+        e: &Expr,
+        env: &mut AggEnv,
+        bound: &HashMap<String, ConstArgValue>,
+        depth: u8,
+        fuel: &mut u32,
+    ) -> Result<Expr, String> {
+        if let Some(v) = self.inline_const_fn_ref_call(e, env, bound, depth, fuel)? {
+            return Ok(v);
+        }
+        match e {
+            Expr::Paren(inner) => Ok(Expr::Paren(Box::new(
+                self.inline_ref_calls_in_expr(inner, env, bound, depth, fuel)?,
+            ))),
+            Expr::Unary { op, expr, span } => Ok(Expr::Unary {
+                op: *op,
+                expr: Box::new(self.inline_ref_calls_in_expr(expr, env, bound, depth, fuel)?),
+                span: *span,
+            }),
+            Expr::Binary { op, lhs, rhs, span } => {
+                let l = self.inline_ref_calls_in_expr(lhs, env, bound, depth, fuel)?;
+                let r = self.inline_ref_calls_in_expr(rhs, env, bound, depth, fuel)?;
+                Ok(Expr::Binary {
+                    op: *op,
+                    lhs: Box::new(l),
+                    rhs: Box::new(r),
+                    span: *span,
+                })
+            }
+            Expr::Cast { expr, ty, span } => Ok(Expr::Cast {
+                expr: Box::new(self.inline_ref_calls_in_expr(expr, env, bound, depth, fuel)?),
+                ty: ty.clone(),
+                span: *span,
+            }),
+            Expr::Call { callee, args, span } => {
+                let mut new_args = Vec::with_capacity(args.len());
+                for a in args {
+                    new_args.push(self.inline_ref_calls_in_expr(a, env, bound, depth, fuel)?);
+                }
+                Ok(Expr::Call {
+                    callee: callee.clone(),
+                    args: new_args,
+                    span: *span,
+                })
+            }
+            Expr::Field { base, name, span } => Ok(Expr::Field {
+                base: Box::new(self.inline_ref_calls_in_expr(base, env, bound, depth, fuel)?),
+                name: name.clone(),
+                span: *span,
+            }),
+            Expr::MethodCall {
+                recv,
+                method,
+                args,
+                span,
+            } => {
+                let r = self.inline_ref_calls_in_expr(recv, env, bound, depth, fuel)?;
+                let mut new_args = Vec::with_capacity(args.len());
+                for a in args {
+                    new_args.push(self.inline_ref_calls_in_expr(a, env, bound, depth, fuel)?);
+                }
+                Ok(Expr::MethodCall {
+                    recv: Box::new(r),
+                    method: method.clone(),
+                    args: new_args,
+                    span: *span,
+                })
+            }
+            Expr::Index { base, index, span } => {
+                let b = self.inline_ref_calls_in_expr(base, env, bound, depth, fuel)?;
+                let i = self.inline_ref_calls_in_expr(index, env, bound, depth, fuel)?;
+                Ok(Expr::Index {
+                    base: Box::new(b),
+                    index: Box::new(i),
+                    span: *span,
+                })
+            }
+            Expr::Slice {
+                base,
+                start,
+                end,
+                span,
+            } => {
+                let b = self.inline_ref_calls_in_expr(base, env, bound, depth, fuel)?;
+                let s = match start {
+                    Some(x) => Some(Box::new(
+                        self.inline_ref_calls_in_expr(x, env, bound, depth, fuel)?,
+                    )),
+                    None => None,
+                };
+                let en = match end {
+                    Some(x) => Some(Box::new(
+                        self.inline_ref_calls_in_expr(x, env, bound, depth, fuel)?,
+                    )),
+                    None => None,
+                };
+                Ok(Expr::Slice {
+                    base: Box::new(b),
+                    start: s,
+                    end: en,
+                    span: *span,
+                })
+            }
+            Expr::Repeat { value, count, span } => {
+                let v = self.inline_ref_calls_in_expr(value, env, bound, depth, fuel)?;
+                let c = self.inline_ref_calls_in_expr(count, env, bound, depth, fuel)?;
+                Ok(Expr::Repeat {
+                    value: Box::new(v),
+                    count: Box::new(c),
+                    span: *span,
+                })
+            }
+            Expr::ArrayLit { elems, span } | Expr::Tuple { elems, span } => {
+                let mut new_elems = Vec::with_capacity(elems.len());
+                for x in elems {
+                    new_elems.push(self.inline_ref_calls_in_expr(x, env, bound, depth, fuel)?);
+                }
+                if matches!(e, Expr::ArrayLit { .. }) {
+                    Ok(Expr::ArrayLit {
+                        elems: new_elems,
+                        span: *span,
+                    })
+                } else {
+                    Ok(Expr::Tuple {
+                        elems: new_elems,
+                        span: *span,
+                    })
+                }
+            }
+            Expr::Try { expr, span } => Ok(Expr::Try {
+                expr: Box::new(self.inline_ref_calls_in_expr(expr, env, bound, depth, fuel)?),
+                span: *span,
+            }),
+            other => Ok(other.clone()),
+        }
+    }
+
     fn aggregate_block(
         &self,
         name: &str,
@@ -4308,10 +4448,9 @@ impl<'a> Mono<'a> {
         if matches!(flow, AggFlow::Normal) {
             if let Some(tail) = &block.tail {
                 // 2027-01-02 GL-11a：块尾的引用实参 const fn 调用（`{ setu(&mut a) }`/
-                // 无返回类型函数尾 `{ inner(p) }`）同样内联执行并写回。
-                match self.inline_const_fn_ref_call(tail, env, bound, depth + 1, fuel) {
-                    Ok(Some(v)) => flow = AggFlow::Value(v),
-                    Ok(None) => flow = AggFlow::Value(subst_expr_map(tail, &env.values)),
+                // 无返回类型函数尾 `{ inner(p) }`/`{ inc(&mut a, 2) + a }`）同样内联执行并写回。
+                match self.inline_ref_calls_in_expr(tail, env, bound, depth + 1, fuel) {
+                    Ok(v) => flow = AggFlow::Value(subst_expr_map(&v, &env.values)),
                     Err(e) => {
                         env.pop_scope();
                         return Err(e);
@@ -4360,11 +4499,21 @@ impl<'a> Mono<'a> {
                             }
                             _ => {}
                         }
-                        // 2027-01-02 GL-11a：`let r = inc(&mut a)` 引用实参调用内联（写回后取返回值）。
-                        let inlined =
-                            self.inline_const_fn_ref_call(init_ref, env, bound, depth + 1, fuel)?;
+                        // 2027-01-02 GL-11a：`let r = inc(&mut a)`/`let r = inc(&mut a, 2) + a`
+                        // 引用实参调用内联（表达式级；写回后取返回值）。
+                        let inlined = if alias.is_none() && !matches!(init_ref, Expr::Path(..)) {
+                            Some(self.inline_ref_calls_in_expr(
+                                init_ref,
+                                env,
+                                bound,
+                                depth + 1,
+                                fuel,
+                            )?)
+                        } else {
+                            None
+                        };
                         let e = if let Some(v) = inlined {
-                            v
+                            subst_expr_map(&v, &env.values)
                         } else {
                             match init_ref {
                                 Expr::Unary {
@@ -4392,13 +4541,10 @@ impl<'a> Mono<'a> {
                 Ok(AggFlow::Normal)
             }
             Stmt::Return { value: Some(e), .. } => {
-                // 2027-01-02 GL-11a：`return inc(&mut a)` 引用实参调用内联（写回后取返回值）。
-                if let Some(v) =
-                    self.inline_const_fn_ref_call(e, env, bound, depth + 1, fuel)?
-                {
-                    return Ok(AggFlow::Value(v));
-                }
-                Ok(AggFlow::Value(subst_expr_map(e, &env.values)))
+                // 2027-01-02 GL-11a：`return inc(&mut a)`/`return inc(&mut a,2) + a`
+                // 引用实参调用内联（表达式级；写回后取返回值）。
+                let e = self.inline_ref_calls_in_expr(e, env, bound, depth + 1, fuel)?;
+                Ok(AggFlow::Value(subst_expr_map(&e, &env.values)))
             }
             Stmt::If {
                 cond,
@@ -4406,7 +4552,8 @@ impl<'a> Mono<'a> {
                 otherwise,
                 ..
             } => {
-                let ce = subst_expr_map(cond, &env.values);
+                let ce = self.inline_ref_calls_in_expr(cond, env, bound, depth + 1, fuel)?;
+                let ce = subst_expr_map(&ce, &env.values);
                 let cv = self.eval_const_expr_hint(&ce, bound, depth.saturating_add(1), None)?;
                 let ConstArgValue::Bool(b) = cv else {
                     return Err(format!("const fn `{name}` 的 `if` 条件必须是 bool 常量"));
@@ -4425,7 +4572,8 @@ impl<'a> Mono<'a> {
                         return Err("const fn 循环迭代次数超过预算（4096）".to_string());
                     }
                     *fuel -= 1;
-                    let ce = subst_expr_map(cond, &env.values);
+                    let ce = self.inline_ref_calls_in_expr(cond, env, bound, depth + 1, fuel)?;
+                    let ce = subst_expr_map(&ce, &env.values);
                     let cv = self.eval_const_expr_hint(
                         &ce,
                         bound,
@@ -4527,7 +4675,8 @@ impl<'a> Mono<'a> {
             Stmt::Break(_) => Ok(AggFlow::Break),
             Stmt::Continue(_) => Ok(AggFlow::Continue),
             Stmt::Assign { place, value, .. } => {
-                let e = subst_expr_map(value, &env.values);
+                let e = self.inline_ref_calls_in_expr(value, env, bound, depth + 1, fuel)?;
+                let e = subst_expr_map(&e, &env.values);
                 if let Expr::Path(local, _) = place {
                     if !env.assign(local, e) {
                         return Err(format!(
@@ -4588,7 +4737,8 @@ impl<'a> Mono<'a> {
                 {
                     return Ok(AggFlow::Normal);
                 }
-                let e = subst_expr_map(e, &env.values);
+                let e = self.inline_ref_calls_in_expr(e, env, bound, depth + 1, fuel)?;
+                let e = subst_expr_map(&e, &env.values);
                 self.eval_const_fn_assert(&e, bound, depth)?;
                 Ok(AggFlow::Normal)
             }
