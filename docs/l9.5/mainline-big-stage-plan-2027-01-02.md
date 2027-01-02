@@ -60,4 +60,4 @@
 39. **R39 CI/独立复核/verify/L2/文档验收**：修复复验；P0 不 waiver。
 40. **R40 外部审计/试用/用户决策 + 真实交接**：外部依赖如未到则如实列出；不假完成；40 轮边界按 D530 交班。
 
-- **状态（2027-01-02）**：R2 未完成（继续 GL-04b 收口；第 12 轮续）——方法返回类型轻量推断落地（登记全部 inherent impl；非泛型 inherent 方法返回的 impl 类型参数/字段类型可继续作为链式接收者，`leaf_box.get().id(9i64)` 跑通；方法级泛型调用结果/复杂链式仍 fail-closed）；generics 30/30（增强现有正例）、const 47/47、package_visibility 15/15、checks trait 13/13、l-hir resolve/visibility、前端 parser/contract/dump、check/fmt/doc_budget 与 conformance --no-run 通过；同步 06/计划；剩余完整推断、trait impl 方法级泛型、未实例化泛型体检查、HashMap<K,V> 全泛型 dogfood、LSP 展示；下一轮继续 GL-04b，不进入 R3。
+- **状态（2027-01-02）**：R2 未完成（继续 GL-04b 收口；第 13 轮续）——带类型注解 `let` 初始化的期望类型推断落地（`let v: Vec<i64> = make_vec()`、`let b: Boxed<i64> = Boxed(5)`、`let n: Maybe<i64> = Maybe::Some(7)`/`Maybe::None`；期望类型对类型与 const 形参仅在实参未推断时补充，冲突仍按既有检查报错）；generics 32/32（新增正/负测试并调整旧的“期望类型可解”负例，含 const 字符默认身份）、const 47/47、package_visibility 15/15、checks trait 13/13、l-hir resolve/visibility、前端 parser/contract/dump、check/fmt/doc_budget 与 conformance --no-run 通过；同步 05/06/22/计划；剩余完整推断、trait impl 方法级泛型、未实例化泛型体检查、HashMap<K,V> 全泛型 dogfood、LSP 展示；下一轮继续 GL-04b，不进入 R3。

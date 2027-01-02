@@ -201,7 +201,7 @@ fn generic_function_negative_diagnostics() {
         &[r#"fn make<T>() T {
     loop { }
 }"#],
-        r#"    let a: i64 = make()
+        r#"    let a = make()
     return a"#,
     );
     let src = source("neg", "generics_notinfer.man", &text);
@@ -548,7 +548,7 @@ impl<T> Maybe<T> {
     Some(T),
     None,
 }"#],
-        r#"    let a: Maybe<i64> = Maybe::Some(1)
+        r#"    let a = Maybe::Some(1)
     return 0i64"#,
     );
     let nsrc2 = source("enum", "generic_enum_noturbo.man", &neg2);
@@ -851,7 +851,8 @@ fn main() i64 {
     }
 }
 
-/// GL-11a：默认泛型裸路径/裸模式负例——无默认值枚举/部分默认/无默认值关联函数/`Opt<u8>` 用裸路径。
+/// GL-11a：默认泛型裸路径/裸模式负例——无默认值枚举/部分默认/无默认值关联函数/
+/// 实参推断与 `Opt<u8>` 注解冲突（`let` 注解不再算“无法推断”，实参优先）。
 #[test]
 fn bare_generic_default_paths_diagnostics() {
     prepare("bareneg");
@@ -859,7 +860,7 @@ fn bare_generic_default_paths_diagnostics() {
     let cases: &[(&str, &str, &str, &str)] = &[
         (
             "bare_enum_nodefault",
-            "enum Plain<T> { A(T), B }\nfn main() i64 {\n    let p: Plain<i64> = Plain::A(1)\n    return 0i64\n}\n",
+            "enum Plain<T> { A(T), B }\nfn main() i64 {\n    let p = Plain::A(1)\n    return 0i64\n}\n",
             "E-TYPE-MISMATCH",
             "无法推断泛型枚举 `Plain` 的泛型实参",
         ),
@@ -871,19 +872,19 @@ fn bare_generic_default_paths_diagnostics() {
         ),
         (
             "bare_partial_default",
-            "enum P<T, U = i64> { A(T), B(U) }\nfn main() i64 {\n    let p: P<i64> = P::A(1)\n    return 0i64\n}\n",
+            "enum P<T, U = i64> { A(T), B(U) }\nfn main() i64 {\n    let p = P::A(1)\n    return 0i64\n}\n",
             "E-TYPE-MISMATCH",
             "无法推断泛型枚举 `P` 的泛型实参",
         ),
         (
             "bare_assoc_nodefault",
-            "struct Pair<T, U = T> { a: T, b: U }\nimpl<T, U> Pair<T, U> {\n    fn new(a: T, b: U) Pair<T, U> {\n        return Pair::<T, U>(a, b)\n    }\n}\nfn main() i64 {\n    let p: Pair<i64> = Pair::new(1, 2)\n    return 0i64\n}\n",
+            "struct Pair<T, U = T> { a: T, b: U }\nimpl<T, U> Pair<T, U> {\n    fn new(a: T, b: U) Pair<T, U> {\n        return Pair::<T, U>(a, b)\n    }\n}\nfn main() i64 {\n    let p = Pair::new(1, 2)\n    return 0i64\n}\n",
             "E-TYPE-MISMATCH",
             "无法推断泛型类型 `Pair` 的泛型实参",
         ),
         (
             "bare_uses_default",
-            "enum Opt<T = i64> { Some(T), None }\nfn main() i64 {\n    let x: Opt<u8> = Opt::None\n    return 0i64\n}\n",
+            "enum Opt<T = i64> { Some(T), None }\nfn main() i64 {\n    let x: Opt<u8> = Opt::Some(1i64)\n    return 0i64\n}\n",
             "E-TYPE-MISMATCH",
             "Opt",
         ),
@@ -1445,7 +1446,7 @@ fn implicit_generic_inference_shadowed_unknown_local_fails_closed() {
 }"#],
         r#"    let x: u8 = 1u8
     let x = 1i64 + 2i64
-    let y: i64 = id(x)
+    let y = id(x)
     return y"#,
     );
     let src = source("infer_shadow", "implicit_shadow.man", &text);
@@ -2048,4 +2049,83 @@ fn dyn_first(x: &dyn Fixed) usize {
         Some(0),
         "泛型 trait const 默认实参正例应 exit 0：{out}{err}"
     );
+}
+
+/// GL-04b：带类型注解 `let` 的期望类型推断——泛型函数返回值（`let v: Vec<i64> = make_vec()`）、
+/// 泛型构造器的无后缀字面量（`let b: Boxed<i64> = Boxed(5)`）与无参泛型枚举变体
+/// （`let m: Maybe<i64> = Maybe::None`）均由注解确定类型实参。
+#[test]
+fn typed_let_expected_type_inference_runs() {
+    prepare("expected_ty");
+    let home = target_home("expected_ty");
+    let text = prog(
+        &[r#"struct Boxed<T> {
+    value: T,
+}
+enum Maybe<T> {
+    Some(T),
+    None,
+}
+fn make_vec<T>() Vec<T> {
+    let v: Vec<T> = vec_new()
+    return v
+}"#],
+        r#"    let v: Vec<i64> = make_vec()
+    if vec_len(v) != 0usize { return 1i64 }
+    let b: Boxed<i64> = Boxed(5)
+    if b.value != 5i64 { return 2i64 }
+    let m: Maybe<i64> = Maybe::None
+    let mv: i64 = match m { Maybe::<i64>::Some(x) => x, Maybe::<i64>::None => 11i64 }
+    if mv != 11i64 { return 3i64 }
+    let n: Maybe<i64> = Maybe::Some(7)
+    let nv: i64 = match n { Maybe::<i64>::Some(x) => x, Maybe::<i64>::None => 0i64 }
+    if nv != 7i64 { return 4i64 }
+    return 0i64"#,
+    );
+    let src = source("expected_ty", "expected_type.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(
+        c,
+        Some(0),
+        "带注解 let 的期望类型推断正例应 exit 0：{out}{err}"
+    );
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    for inst in ["make_vec$i64", "Boxed$i64", "Maybe$i64"] {
+        assert!(
+            mir.contains(inst),
+            "MIR 应含期望类型推断实例 {inst}：\n{mir}"
+        );
+    }
+}
+
+/// GL-04b：期望类型只能作为补充，已有推断/显式后缀冲突时如实报错，不静默覆盖。
+#[test]
+fn typed_let_expected_type_mismatch_negative() {
+    prepare("expected_ty_neg");
+    let home = target_home("expected_ty_neg");
+    let cases: &[(&str, &str)] = &[
+        (
+            "struct_boxed",
+            "struct Boxed<T> { value: T }\nfn main() i64 {\n    let b: Boxed<i64> = Boxed(5u8)\n    return 0i64\n}\n",
+        ),
+        (
+            "enum_some",
+            "enum Maybe<T> { Some(T), None }\nfn main() i64 {\n    let m: Maybe<i64> = Maybe::Some(true)\n    return 0i64\n}\n",
+        ),
+        (
+            "fn_return",
+            "fn make_i64() Vec<i64> {\n    let v: Vec<i64> = vec_new()\n    return v\n}\nfn main() i64 {\n    let v: Vec<u8> = make_i64()\n    return 0i64\n}\n",
+        ),
+    ];
+    for (name, text) in cases {
+        let src = source("expected_ty_neg", name, text);
+        let (c, out, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应被拒绝：{out}{err}");
+        assert!(
+            err.contains("E-TYPE-MISMATCH"),
+            "[{name}] 应报 E-TYPE-MISMATCH：{err}"
+        );
+    }
 }

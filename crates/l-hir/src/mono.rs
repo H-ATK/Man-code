@@ -1248,6 +1248,8 @@ struct Mono<'a> {
     infer_locals: HashMap<String, Type>,
     /// 当前正在重写的 impl 方法的具体 self 类型（供 `self` 接收者推断；顶层函数为 None）。
     current_self_ty: Option<Type>,
+    /// 当前表达式位置的期望类型（仅带类型注解的 `let` 初始化顶层消费一次）。
+    expected_ty: Option<Type>,
     max_bytes: usize,
     total_bytes: usize,
     /// 当前实例化上下文的 const 参数值（`N` → 4、`B` → true；2027-01-01 起含 bool）。
@@ -1466,6 +1468,7 @@ impl<'a> Mono<'a> {
             ctx_span: Span::empty(0),
             infer_locals: HashMap::new(),
             current_self_ty: None,
+            expected_ty: None,
             max_bytes,
             total_bytes: 0,
             cur_consts: HashMap::new(),
@@ -8168,12 +8171,22 @@ impl<'a> Mono<'a> {
                 ty,
                 init,
                 span,
-            } => Stmt::Let {
-                pat: self.rewrite_pat(pat, map),
-                ty: ty.as_ref().map(|t| self.ty(t, map)),
-                init: init.as_ref().map(|e| self.rewrite_expr(e, map)),
-                span: *span,
-            },
+            } => {
+                let rpat = self.rewrite_pat(pat, map);
+                let rty = ty.as_ref().map(|t| self.ty(t, map));
+                let saved_expected = self.expected_ty.take();
+                if let Some(t) = &rty {
+                    self.expected_ty = Some(t.clone());
+                }
+                let rinit = init.as_ref().map(|e| self.rewrite_expr(e, map));
+                self.expected_ty = saved_expected;
+                Stmt::Let {
+                    pat: rpat,
+                    ty: rty,
+                    init: rinit,
+                    span: *span,
+                }
+            }
             Stmt::Expr(e) => Stmt::Expr(self.rewrite_expr(e, map)),
             Stmt::Semi(e) => Stmt::Semi(self.rewrite_expr(e, map)),
             Stmt::Assign { place, value, span } => Stmt::Assign {
@@ -8584,6 +8597,7 @@ impl<'a> Mono<'a> {
         span: Span,
         args: &[Expr],
         map: &HashMap<String, Type>,
+        expected: Option<&Type>,
     ) -> Option<String> {
         let tpl = self.generics.get(name).copied()?;
         let tparams = tpl.type_params.clone();
@@ -8596,6 +8610,9 @@ impl<'a> Mono<'a> {
                 let ty = subst_type(&ty, map);
                 self.infer_type_params_from_type(&param.ty, &ty, &tparams, &mut inferred);
             }
+        }
+        if let (Some(exp), Some(ret)) = (expected, &tpl.ret) {
+            self.infer_type_params_from_type(ret, exp, &tparams, &mut inferred);
         }
         self.fill_inferred_type_defaults(&tparams, &mut inferred);
         let explicit = self.infer_type_args_prefix("函数", name, span, &tparams, &inferred)?;
@@ -8678,6 +8695,32 @@ impl<'a> Mono<'a> {
             }
         }
         inferred
+    }
+
+    /// 从 `let` 注解等期望类型补全泛型构造/变体的类型与 const 形参：
+    /// 仅当期望类型归一化后正好是 `root<...>` 且实参个数与声明一致时生效，不做猜测。
+    fn infer_type_args_from_expected(
+        &self,
+        expected: Option<&Type>,
+        root: &str,
+        tparams: &[ast::TypeParam],
+        inferred: &mut [Option<Type>],
+    ) {
+        let Some(exp) = expected else {
+            return;
+        };
+        let norm = self.normalize_instance_type(exp, 0);
+        let Type::Generic { name, args } = norm else {
+            return;
+        };
+        if name != root || args.len() != tparams.len() {
+            return;
+        }
+        for (i, _) in tparams.iter().enumerate() {
+            if inferred[i].is_none() {
+                inferred[i] = Some(args[i].clone());
+            }
+        }
     }
 
     /// 把声明类型模式（`&mut Vec<T>`、`(T, U)`、`[T; N]`、`Pair<T, u8>` 等）与实际
@@ -8859,11 +8902,13 @@ impl<'a> Mono<'a> {
         span: Span,
         args: &[Expr],
         map: &HashMap<String, Type>,
+        expected: Option<&Type>,
     ) -> Option<String> {
         let st = self.generic_structs.get(name).copied()?;
         let tparams = st.type_params.clone();
         let fields: Vec<Type> = st.fields.iter().map(|f| f.ty.clone()).collect();
         let mut inferred = self.infer_type_args_from_field_values(&tparams, &fields, args, map);
+        self.infer_type_args_from_expected(expected, name, &tparams, &mut inferred);
         self.fill_inferred_type_defaults(&tparams, &mut inferred);
         let explicit = self.infer_type_args_prefix("类型", name, span, &tparams, &inferred)?;
         self.request_type_instance(name, &explicit, span)
@@ -8877,12 +8922,14 @@ impl<'a> Mono<'a> {
         span: Span,
         args: &[Expr],
         map: &HashMap<String, Type>,
+        expected: Option<&Type>,
     ) -> Option<String> {
         let en = self.generic_enums.get(enum_name).copied()?;
         let variant_decl = en.variants.iter().find(|v| v.name == variant)?;
         let tparams = en.type_params.clone();
         let mut inferred =
             self.infer_type_args_from_field_values(&tparams, &variant_decl.fields, args, map);
+        self.infer_type_args_from_expected(expected, enum_name, &tparams, &mut inferred);
         self.fill_inferred_type_defaults(&tparams, &mut inferred);
         let explicit = self.infer_type_args_prefix("枚举", enum_name, span, &tparams, &inferred)?;
         self.request_type_instance(enum_name, &explicit, span)
@@ -9171,6 +9218,7 @@ impl<'a> Mono<'a> {
     }
 
     fn rewrite_expr(&mut self, e: &Expr, map: &HashMap<String, Type>) -> Expr {
+        let expected = self.expected_ty.take();
         match e {
             Expr::Int {
                 value,
@@ -9245,12 +9293,18 @@ impl<'a> Mono<'a> {
                     if self.generics.contains_key(n) {
                         // GL-04b：裸泛型函数调用先从实参轻量推断类型实参，再套用尾部默认值；
                         // 无法推断且无默认值时报明确诊断（不猜测）。
-                        match self.implicit_generic_fn_call(n, *sp, args, map) {
+                        match self.implicit_generic_fn_call(n, *sp, args, map, expected.as_ref()) {
                             Some(spec) => Expr::Path(spec, *sp),
                             None => Expr::Error(*sp),
                         }
                     } else if self.generic_structs.contains_key(n) {
-                        match self.implicit_generic_struct_call(n, *sp, args, map) {
+                        match self.implicit_generic_struct_call(
+                            n,
+                            *sp,
+                            args,
+                            map,
+                            expected.as_ref(),
+                        ) {
                             Some(spec) => Expr::Path(spec, *sp),
                             None => Expr::Error(*sp),
                         }
@@ -9260,7 +9314,12 @@ impl<'a> Mono<'a> {
                 } else if let Expr::Variant { path, span: vspan } = callee.as_ref() {
                     if path.len() == 2 && self.generic_enums.contains_key(&path[0]) {
                         match self.implicit_generic_enum_variant_call(
-                            &path[0], &path[1], *vspan, args, map,
+                            &path[0],
+                            &path[1],
+                            *vspan,
+                            args,
+                            map,
+                            expected.as_ref(),
                         ) {
                             Some(spec) => Expr::Variant {
                                 path: vec![spec, path[1].clone()],
@@ -9376,10 +9435,32 @@ impl<'a> Mono<'a> {
                 span: *span,
             },
             // GL-11a（2027-01-01）：裸 `Enum::Variant`/`Type::assoc` 路径按类型默认值实例化。
-            Expr::Variant { path, span } => Expr::Variant {
-                path: self.rewrite_bare_generic_path(path, *span),
-                span: *span,
-            },
+            Expr::Variant { path, span } => {
+                if let Some(root) = path.first() {
+                    if let Some(en) = self.generic_enums.get(root).copied() {
+                        if let Some(Type::Generic { name, args }) = expected
+                            .as_ref()
+                            .map(|t| self.normalize_instance_type(t, 0))
+                        {
+                            if name.as_str() == root.as_str() && args.len() == en.type_params.len()
+                            {
+                                if let Some(spec) = self.request_type_instance(root, &args, *span) {
+                                    let mut p = vec![spec];
+                                    p.extend(path[1..].iter().cloned());
+                                    return Expr::Variant {
+                                        path: p,
+                                        span: *span,
+                                    };
+                                }
+                            }
+                        }
+                    }
+                }
+                Expr::Variant {
+                    path: self.rewrite_bare_generic_path(path, *span),
+                    span: *span,
+                }
+            }
             Expr::Match {
                 scrutinee,
                 arms,

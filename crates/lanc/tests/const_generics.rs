@@ -1638,7 +1638,7 @@ fn main() i64 {{ let m: MixC<'A'> = MixC::<'A'>(1i64)
             "char_identity_default",
             format!(
                 "{HEAD}struct Def<const C: char = 'A'> {{ x: i64 }}
-fn main() i64 {{ let d: Def<'B'> = Def(1i64)
+fn main() i64 {{ let d: Def<'B'> = Def::<'A'>(1i64)
  let _ = d
  return 0i64 }}
 "
