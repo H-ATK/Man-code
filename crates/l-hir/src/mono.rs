@@ -8236,6 +8236,38 @@ impl<'a> Mono<'a> {
     }
 
     /// 裸泛型 struct 构造器 `Pair(1i64, 2u8)`：从字段值轻量类型推断缺失类型实参。
+    /// 查找泛型 inherent impl 上的关联函数签名（`impl<T,U> Pair<T,U> { fn new(a:T,b:U) ... }`）。
+    fn generic_assoc_signature(
+        &self,
+        root: &str,
+        method: &str,
+    ) -> Option<(Vec<ast::TypeParam>, Vec<Type>)> {
+        for imp in &self.generic_impls {
+            if imp.trait_name.is_some() {
+                continue;
+            }
+            let Type::Generic { name, .. } = &imp.self_ty else {
+                continue;
+            };
+            if name != root {
+                continue;
+            }
+            let Some(m) = imp
+                .methods
+                .iter()
+                .find(|m| m.name == method && m.receiver.is_none() && m.type_params.is_empty())
+            else {
+                continue;
+            };
+            return Some((
+                imp.type_params.clone(),
+                m.params.iter().map(|p| p.ty.clone()).collect(),
+            ));
+        }
+        None
+    }
+
+    /// 裸泛型 struct 构造器 `Pair(1i64, 2u8)`：从字段值轻量类型推断缺失类型实参。
     fn implicit_generic_struct_call(
         &mut self,
         name: &str,
@@ -8425,6 +8457,31 @@ impl<'a> Mono<'a> {
                                 span: *vspan,
                             },
                             None => Expr::Error(*vspan),
+                        }
+                    } else if path.len() == 2 && self.generic_structs.contains_key(&path[0]) {
+                        if let Some((tparams, fields)) =
+                            self.generic_assoc_signature(&path[0], &path[1])
+                        {
+                            let mut inferred = self
+                                .infer_type_args_from_field_values(&tparams, &fields, args, map);
+                            self.fill_inferred_type_defaults(&tparams, &mut inferred);
+                            let spec = match self.infer_type_args_prefix(
+                                "类型", &path[0], *vspan, &tparams, &inferred,
+                            ) {
+                                Some(explicit) => {
+                                    self.request_type_instance(&path[0], &explicit, *vspan)
+                                }
+                                None => None,
+                            };
+                            match spec {
+                                Some(spec) => Expr::Variant {
+                                    path: vec![spec, path[1].clone()],
+                                    span: *vspan,
+                                },
+                                None => Expr::Error(*vspan),
+                            }
+                        } else {
+                            self.rewrite_expr(callee, map)
                         }
                     } else {
                         self.rewrite_expr(callee, map)

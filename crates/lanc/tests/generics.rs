@@ -877,9 +877,9 @@ fn bare_generic_default_paths_diagnostics() {
         ),
         (
             "bare_assoc_nodefault",
-            "struct Pair<T, U = T> { a: T, b: U }\nimpl<T, U> Pair<T, U> {\n    fn new(a: T, b: U) Pair<T, U> {\n        return Pair::<T, U>(a, b)\n    }\n}\nfn main() i64 {\n    let p: Pair<i64> = Pair::new(1i64, 2i64)\n    return 0i64\n}\n",
+            "struct Pair<T, U = T> { a: T, b: U }\nimpl<T, U> Pair<T, U> {\n    fn new(a: T, b: U) Pair<T, U> {\n        return Pair::<T, U>(a, b)\n    }\n}\nfn main() i64 {\n    let p: Pair<i64> = Pair::new(1, 2)\n    return 0i64\n}\n",
             "E-TYPE-MISMATCH",
-            "泛型 `Pair` 的裸路径 `Pair::new` 缺少泛型实参（`T` 没有默认值）",
+            "无法推断泛型类型 `Pair` 的泛型实参",
         ),
         (
             "bare_uses_default",
@@ -1463,6 +1463,11 @@ fn implicit_generic_constructor_type_inference_runs() {
     a: T,
     b: U,
 }
+impl<T, U> Pair<T, U> {
+    fn new(a: T, b: U) Pair<T, U> {
+        return Pair::<T, U>(a, b)
+    }
+}
 struct Wrap<T>(T)
 enum Maybe<T> {
     Some(T),
@@ -1471,6 +1476,9 @@ enum Maybe<T> {
         r#"    let p: Pair<i64, u8> = Pair(1i64, 2u8)
     if p.a != 1i64 { return 1i64 }
     if p.b != 2u8 { return 2i64 }
+    let q: Pair<i64, u8> = Pair::new(11i64, 12u8)
+    if q.a != 11i64 { return 5i64 }
+    if q.b != 12u8 { return 6i64 }
     let w: Wrap<i64> = Wrap(5i64)
     if w.0 != 5i64 { return 3i64 }
     let m: Maybe<i64> = Maybe::Some(7i64)
@@ -1491,4 +1499,53 @@ enum Maybe<T> {
     for inst in ["Pair$i64$u8", "Wrap$i64", "Maybe$i64"] {
         assert!(mir.contains(inst), "MIR 应含推断实例 {inst}：\n{mir}");
     }
+}
+
+/// GL-04b 收口证据（Vec/Map 级 dogfood）：用户泛型函数接收/返回内建 Vec<T> 与
+/// HashMap<i64,i64>，单态化后走既有容器/借用/Drop 路径并运行正确。
+#[test]
+fn generic_vec_and_map_dogfood_runs() {
+    prepare("container_dogfood");
+    let home = target_home("container_dogfood");
+    let text = prog(
+        &[r#"struct Item {
+    v: i64,
+}
+fn push_item<T>(v: &mut Vec<T>, x: T) {
+    vec_push(v, x)
+}
+fn len_of<T>(v: &Vec<T>) usize {
+    return vec_len(v)
+}
+fn map_value(k: i64, v: i64) i64 {
+    let mut m: HashMap<i64, i64> = hashmap_new()
+    hashmap_insert(m, k, v)
+    return hashmap_get(m, k)
+}
+fn wrap_map(k: i64, v: i64) HashMap<i64, i64> {
+    let mut m: HashMap<i64, i64> = hashmap_new()
+    hashmap_insert(m, k, v)
+    return m
+}"#],
+        r#"    let mut items: Vec<Item> = vec_new()
+    push_item::<Item>(&mut items, Item(5i64))
+    push_item::<Item>(&mut items, Item(6i64))
+    if len_of::<Item>(&items) != 2usize { return 1i64 }
+    if items[0].v != 5i64 { return 2i64 }
+    if items[1].v != 6i64 { return 3i64 }
+    if map_value(3i64, 33i64) != 33i64 { return 4i64 }
+    let m: HashMap<i64, i64> = wrap_map(4i64, 44i64)
+    if hashmap_get(m, 4i64) != 44i64 { return 5i64 }
+    return 0i64"#,
+    );
+    let src = source("container_dogfood", "generic_containers.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(c, Some(0), "泛型 Vec/Map dogfood 应 exit 0：{out}{err}");
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    assert!(
+        mir.contains("push_item$Item") && mir.contains("len_of$Item"),
+        "MIR 应含泛型容器函数实例：\n{mir}"
+    );
 }
