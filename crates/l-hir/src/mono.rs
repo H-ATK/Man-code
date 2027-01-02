@@ -8953,7 +8953,7 @@ impl<'a> Mono<'a> {
         &self,
         root: &str,
         method: &str,
-    ) -> Option<(Vec<ast::TypeParam>, Vec<Type>)> {
+    ) -> Option<(Vec<ast::TypeParam>, Vec<Type>, Option<Type>)> {
         for imp in &self.generic_impls {
             if imp.trait_name.is_some() {
                 continue;
@@ -8974,6 +8974,7 @@ impl<'a> Mono<'a> {
             return Some((
                 imp.type_params.clone(),
                 m.params.iter().map(|p| p.ty.clone()).collect(),
+                m.ret.clone(),
             ));
         }
         None
@@ -9415,6 +9416,29 @@ impl<'a> Mono<'a> {
         Some(fields)
     }
 
+    /// 泛型 inherent 关联函数（`Pair::new(..)` 等，无接收者）的参数类型（代入 impl 形参）。
+    fn substituted_assoc_params(
+        &mut self,
+        base: &str,
+        method: &str,
+        args: &[Type],
+        map: &HashMap<String, Type>,
+    ) -> Option<Vec<Type>> {
+        let (tparams, params, _) = self.generic_assoc_signature(base, method)?;
+        let (tmap, consts, suffixes) = self.type_consts(&tparams, args);
+        let prev_consts = std::mem::take(&mut self.cur_consts);
+        let prev_suffixes = std::mem::take(&mut self.cur_const_suffixes);
+        self.cur_consts = consts;
+        self.cur_const_suffixes = suffixes;
+        let out = params
+            .iter()
+            .map(|t| subst_type(&self.ty(t, &tmap), map))
+            .collect();
+        self.cur_consts = prev_consts;
+        self.cur_const_suffixes = prev_suffixes;
+        Some(out)
+    }
+
     /// 已改写被调（Path/Variant）的实例签名 → 实参期望类型。
     fn instance_arg_types(
         &mut self,
@@ -9433,10 +9457,91 @@ impl<'a> Mono<'a> {
             }
             Expr::Variant { path, .. } if path.len() == 2 => {
                 let (base, args) = self.inst_type_sources.get(&path[0]).cloned()?;
-                self.substituted_variant_fields(&base, &args, &path[1], map)
+                if self.generic_enums.contains_key(&base) {
+                    return self.substituted_variant_fields(&base, &args, &path[1], map);
+                }
+                self.substituted_assoc_params(&base, &path[1], &args, map)
             }
             _ => None,
         }
+    }
+
+    /// 非泛型 inherent 方法的实参期望类型：接收者轻量可推断时按 impl 模式匹配绑定
+    /// impl 类型/const 形参，代入方法参数；trait 方法与泛型方法调用暂不走此路径。
+    fn method_arg_expected_types(
+        &mut self,
+        recv: &Expr,
+        method: &str,
+        map: &HashMap<String, Type>,
+    ) -> Option<Vec<Type>> {
+        let raw_ty = self.infer_expr_type(recv, map)?;
+        let mut eff = self.normalize_instance_type(&raw_ty, 0);
+        while let Type::Ref { inner, .. } = eff {
+            eff = *inner;
+        }
+        let (root, recv_args) = match &eff {
+            Type::Named(n) => (n.clone(), None),
+            Type::Generic { name, args } => (name.clone(), Some(args.clone())),
+            _ => return None,
+        };
+        let impls = self.all_inherent_impls.clone();
+        for imp in impls {
+            let (impl_map, impl_consts) = if imp.type_params.is_empty() {
+                if !matches!(&imp.self_ty, Type::Named(n) if *n == root) {
+                    continue;
+                }
+                (HashMap::new(), HashMap::new())
+            } else {
+                let Some(rargs) = &recv_args else {
+                    continue;
+                };
+                let base_tparams = if let Some(st) = self.generic_structs.get(&root) {
+                    st.type_params.clone()
+                } else if let Some(en) = self.generic_enums.get(&root) {
+                    en.type_params.clone()
+                } else {
+                    continue;
+                };
+                let Some((imap, iconsts)) = self.match_impl_pattern(imp, &base_tparams, rargs)
+                else {
+                    continue;
+                };
+                (imap, iconsts)
+            };
+            if !self.bounds_satisfied(&imp.type_params, &impl_map) {
+                continue;
+            }
+            let Some(m) = imp
+                .methods
+                .iter()
+                .find(|m| m.name == method && m.receiver.is_some() && m.type_params.is_empty())
+            else {
+                continue;
+            };
+            let mut consts = impl_consts;
+            let mut suffixes: HashMap<String, &'static str> = HashMap::new();
+            for p in &imp.type_params {
+                if p.is_const && consts.contains_key(&p.name) {
+                    let kind = const_param_kind(p);
+                    if const_kind_is_int(kind) {
+                        suffixes.insert(p.name.clone(), const_kind_name(kind));
+                    }
+                }
+            }
+            let prev_consts = std::mem::take(&mut self.cur_consts);
+            let prev_suffixes = std::mem::take(&mut self.cur_const_suffixes);
+            self.cur_consts = std::mem::take(&mut consts);
+            self.cur_const_suffixes = suffixes;
+            let params = m
+                .params
+                .iter()
+                .map(|p| subst_type(&self.ty(&p.ty, &impl_map), map))
+                .collect();
+            self.cur_consts = prev_consts;
+            self.cur_const_suffixes = prev_suffixes;
+            return Some(params);
+        }
+        None
     }
 
     fn rewrite_expr(&mut self, e: &Expr, map: &HashMap<String, Type>) -> Expr {
@@ -9551,11 +9656,19 @@ impl<'a> Mono<'a> {
                             None => Expr::Error(*vspan),
                         }
                     } else if path.len() == 2 && self.generic_structs.contains_key(&path[0]) {
-                        if let Some((tparams, fields)) =
+                        if let Some((tparams, fields, ret)) =
                             self.generic_assoc_signature(&path[0], &path[1])
                         {
                             let mut inferred = self
                                 .infer_type_args_from_field_values(&tparams, &fields, args, map);
+                            if let (Some(exp), Some(ret_ty)) = (expected.as_ref(), &ret) {
+                                self.infer_type_params_from_type(
+                                    ret_ty,
+                                    exp,
+                                    &tparams,
+                                    &mut inferred,
+                                );
+                            }
                             self.fill_inferred_type_defaults(&tparams, &mut inferred);
                             let spec = match self.infer_type_args_prefix(
                                 "类型", &path[0], *vspan, &tparams, &inferred,
@@ -9615,11 +9728,19 @@ impl<'a> Mono<'a> {
                         Ok(None) => method.clone(),
                         Err(()) => return Expr::Error(*span),
                     };
+                let marg_expected = self.method_arg_expected_types(recv, method, map);
                 Expr::MethodCall {
                     recv: Box::new(self.rewrite_expr(recv, map)),
                     method: method_name,
                     type_args: Vec::new(),
-                    args: args.iter().map(|a| self.rewrite_expr(a, map)).collect(),
+                    args: args
+                        .iter()
+                        .enumerate()
+                        .map(|(i, a)| {
+                            let exp = marg_expected.as_ref().and_then(|v| v.get(i).cloned());
+                            self.rewrite_expr_expected(a, map, exp)
+                        })
+                        .collect(),
                     span: *span,
                 }
             }

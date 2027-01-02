@@ -2333,3 +2333,119 @@ fn expected_type_propagation_into_generic_callees_negative() {
         );
     }
 }
+
+/// GL-04b：方法调用实参与泛型 inherent 关联函数实参的期望类型——非泛型 inherent 方法
+/// （含泛型 impl 上的非泛型方法）按接收者匹配 impl 后代入参数类型；裸/显式 `Pair::new(..)`
+/// 由返回类型或显式 turbofish 实例化后代入参数类型。
+#[test]
+fn expected_type_propagation_method_and_assoc_args_run() {
+    prepare("expected_method");
+    let home = target_home("expected_method");
+    let text = prog(
+        &[r#"struct Boxed<T> {
+    value: T,
+}
+enum Maybe<T> {
+    Some(T),
+    None,
+}
+struct Pair<T, U> {
+    a: T,
+    b: U,
+}
+impl<T, U> Pair<T, U> {
+    fn new(a: T, b: U) Pair<T, U> {
+        return Pair::<T, U>(a, b)
+    }
+}
+fn make_vec<T>() Vec<T> {
+    let v: Vec<T> = vec_new()
+    return v
+}
+struct Sink {
+    total: i64,
+}
+impl Sink {
+    fn add(&mut self, b: Boxed<i64>) i64 {
+        self.total = self.total + b.value
+        return self.total
+    }
+    fn vec_len_of(&self, v: Vec<i64>) usize {
+        return vec_len(v)
+    }
+    fn maybe_val(&self, m: Maybe<i64>) i64 {
+        return match m { Maybe::<i64>::Some(x) => x, Maybe::<i64>::None => -1i64 }
+    }
+}
+impl<T> Boxed<T> {
+    fn put(&mut self, v: T) T {
+        self.value = v
+        return self.value
+    }
+}"#],
+        r#"    let mut sink: Sink = Sink(0i64)
+    if sink.add(Boxed(5)) != 5i64 { return 1i64 }
+    if sink.vec_len_of(make_vec()) != 0usize { return 2i64 }
+    if sink.maybe_val(Maybe::None) != -1i64 { return 3i64 }
+    if sink.maybe_val(Maybe::Some(7)) != 7i64 { return 4i64 }
+    let mut b: Boxed<Boxed<i64>> = Boxed(Boxed(5))
+    let inner: Boxed<i64> = b.put(Boxed(6))
+    if inner.value != 6i64 { return 5i64 }
+    let p: Pair<Boxed<i64>, Maybe<i64>> = Pair::new(Boxed(8), Maybe::None)
+    if p.a.value != 8i64 { return 6i64 }
+    let pv: i64 = match p.b { Maybe::<i64>::Some(x) => x, Maybe::<i64>::None => -1i64 }
+    if pv != -1i64 { return 7i64 }
+    let p2: Pair<Boxed<i64>, Maybe<i64>> = Pair::<Boxed<i64>, Maybe<i64>>::new(Boxed(9), Maybe::Some(10))
+    if p2.a.value != 9i64 { return 8i64 }
+    let pv2: i64 = match p2.b { Maybe::<i64>::Some(x) => x, Maybe::<i64>::None => -1i64 }
+    if pv2 != 10i64 { return 9i64 }
+    return 0i64"#,
+    );
+    let src = source("expected_method", "expected_method_args.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(
+        c,
+        Some(0),
+        "方法与关联函数实参期望传播正例应 exit 0：{out}{err}"
+    );
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    for inst in [
+        "Pair$g$Boxed$i64$g$Maybe$i64",
+        "Boxed$g$Boxed$i64",
+        "maybe_val",
+    ] {
+        assert!(mir.contains(inst), "MIR 应含实例 {inst}：\n{mir}");
+    }
+}
+
+/// GL-04b：方法/关联函数实参期望只补充推断，与已推断实参冲突时仍报 E-TYPE-MISMATCH。
+#[test]
+fn expected_type_propagation_method_and_assoc_args_negative() {
+    prepare("expected_method_neg");
+    let home = target_home("expected_method_neg");
+    let cases: &[(&str, &str)] = &[
+        (
+            "method_conflict",
+            "struct Boxed<T> { value: T }\nstruct Sink { total: i64 }\nimpl Sink {\n    fn add(&mut self, b: Boxed<i64>) i64 {\n        self.total = self.total + b.value\n        return self.total\n    }\n}\nfn main() i64 {\n    let mut s: Sink = Sink(0i64)\n    let n: i64 = s.add(Boxed(5u8))\n    return n\n}\n",
+        ),
+        (
+            "generic_impl_method_conflict",
+            "struct Boxed<T> { value: T }\nimpl<T> Boxed<T> {\n    fn put(&mut self, v: T) T {\n        self.value = v\n        return self.value\n    }\n}\nfn main() i64 {\n    let mut b: Boxed<Boxed<i64>> = Boxed(Boxed(0i64))\n    let x: Boxed<i64> = b.put(Boxed(5u8))\n    return 0i64\n}\n",
+        ),
+        (
+            "assoc_conflict",
+            "struct Boxed<T> { value: T }\nstruct Pair<T, U> { a: T, b: U }\nimpl<T, U> Pair<T, U> {\n    fn new(a: T, b: U) Pair<T, U> { return Pair::<T, U>(a, b) }\n}\nfn main() i64 {\n    let p: Pair<Boxed<i64>, i64> = Pair::new(Boxed(5u8), 1i64)\n    return 0i64\n}\n",
+        ),
+    ];
+    for (name, text) in cases {
+        let src = source("expected_method_neg", name, text);
+        let (c, out, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应被拒绝：{out}{err}");
+        assert!(
+            err.contains("E-TYPE-MISMATCH"),
+            "[{name}] 应报 E-TYPE-MISMATCH：{err}"
+        );
+    }
+}
