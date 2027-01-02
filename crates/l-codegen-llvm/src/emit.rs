@@ -1202,7 +1202,9 @@ pub fn emit_module_opts_debug(
     let std_file_flush_result = std_runtime_used(mir, "fs.flush_file_result");
     let std_file_flush = std_runtime_used(mir, "fs.flush_file") || std_file_flush_result;
     let std_file_close_result = std_runtime_used(mir, "fs.close_file_result");
-    let std_file_close = std_runtime_used(mir, "fs.close_file") || std_file_close_result;
+    let std_file_drop = (0..types.len()).any(|i| is_file_struct(types, TyId(i as u32)));
+    let std_file_close =
+        std_runtime_used(mir, "fs.close_file") || std_file_close_result || std_file_drop;
     let std_file =
         std_file_open || std_file_read || std_file_write || std_file_flush || std_file_close;
     let std_metadata_result = std_runtime_used(mir, "fs.metadata_result");
@@ -3513,6 +3515,9 @@ none:
             late_helpers.push_str(
                 r#"define i1 @__man_std_io_write_all(i64 %h, ptr %data, i64 %len) {
 entry:
+  %nullh = icmp eq i64 %h, 0
+  br i1 %nullh, label %fail, label %go
+go:
   %f = inttoptr i64 %h to ptr
   %offv = alloca i64
   store i64 0, ptr %offv
@@ -4330,6 +4335,9 @@ fail:
                 late_helpers.push_str(&fill(
                     r#"define void @__man_std_fs_read_some(ptr %out, i64 %h, ptr %buf, i64 %len) {
 entry:
+  %nullh = icmp eq i64 %h, 0
+  br i1 %nullh, label %none, label %go
+go:
   %f = inttoptr i64 %h to ptr
   %n = call i64 @fread(ptr %buf, i64 1, i64 %len, ptr %f)
   %e = call i32 @ferror(ptr %f)
@@ -4398,6 +4406,9 @@ fail:
                 late_helpers.push_str(&fill(
                     r#"define void @__man_std_fs_write_some(ptr %out, i64 %h, ptr %data, i64 %len) {
 entry:
+  %nullh = icmp eq i64 %h, 0
+  br i1 %nullh, label %none, label %go
+go:
   %f = inttoptr i64 %h to ptr
   %n = call i64 @fwrite(ptr %data, i64 1, i64 %len, ptr %f)
   %e = call i32 @ferror(ptr %f)
@@ -4460,10 +4471,15 @@ fail:
             late_helpers.push_str(
                 r#"define i1 @__man_std_fs_flush_file(i64 %h) {
 entry:
+  %nullh = icmp eq i64 %h, 0
+  br i1 %nullh, label %none, label %go
+go:
   %f = inttoptr i64 %h to ptr
   %r = call i32 @fflush(ptr %f)
   %ok = icmp eq i32 %r, 0
   ret i1 %ok
+none:
+  ret i1 false
 }
 
 "#,
@@ -4473,10 +4489,15 @@ entry:
             late_helpers.push_str(
                 r#"define i1 @__man_std_fs_close_file(i64 %h) {
 entry:
+  %nullh = icmp eq i64 %h, 0
+  br i1 %nullh, label %none, label %go
+go:
   %f = inttoptr i64 %h to ptr
   %r = call i32 @fclose(ptr %f)
   %ok = icmp eq i32 %r, 0
   ret i1 %ok
+none:
+  ret i1 false
 }
 
 "#,
@@ -5870,6 +5891,29 @@ fn option_vec_string_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
 }
 /// GL-08（2027-01-02）：`Option<i64>` 的布局（`fs::open/create/read_some/write_some`
 /// 写 out 内存用；`File` 是 i64 句柄的 v1 过渡别名，所以 `Option<File>` 同布局）。
+fn is_file_struct(types: &TypeTable, ty: TyId) -> bool {
+    matches!(
+        types.data(ty),
+        l_types::TyData::Struct(sid)
+            if types
+                .struct_def(*sid)
+                .map(|d| d.name == "std::fs::File")
+                .unwrap_or(false)
+    )
+}
+
+/// `Option<File>` / `Result<File, Error>` 的载荷布局与 i64 句柄相同（File = { i64 }）。
+fn is_i64_or_file_payload(types: &TypeTable, ty: TyId) -> bool {
+    is_file_struct(types, ty)
+        || matches!(
+            types.data(ty),
+            l_types::TyData::Int {
+                signed: true,
+                bits: 64
+            }
+        )
+}
+
 fn option_i64_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
     for i in 0..types.len() {
         let ty = l_types::TyId(i as u32);
@@ -5880,15 +5924,7 @@ fn option_i64_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
             continue;
         };
         let some = def.variants.iter().position(|v| {
-            v.name == "Some"
-                && v.fields.len() == 1
-                && matches!(
-                    types.data(v.fields[0]),
-                    l_types::TyData::Int {
-                        signed: true,
-                        bits: 64
-                    }
-                )
+            v.name == "Some" && v.fields.len() == 1 && is_i64_or_file_payload(types, v.fields[0])
         });
         let none = def
             .variants
@@ -6007,15 +6043,7 @@ fn result_file_error_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
             continue;
         };
         let ok = def.variants.iter().position(|v| {
-            v.name == "Ok"
-                && v.fields.len() == 1
-                && matches!(
-                    types.data(v.fields[0]),
-                    l_types::TyData::Int {
-                        signed: true,
-                        bits: 64
-                    }
-                )
+            v.name == "Ok" && v.fields.len() == 1 && is_i64_or_file_payload(types, v.fields[0])
         });
         let err = def.variants.iter().position(|v| {
             v.name == "Err"
@@ -10498,24 +10526,32 @@ fn emit_drop_helpers(mir: &l_mir::Mir, types: &TypeTable, out: &mut String) {
             }
             TyData::Struct(sid) => {
                 if let Some(def) = types.struct_def(*sid) {
-                    let user_drop = format!("impl_Drop_{}_drop", def.name);
-                    if fn_names.contains(user_drop.as_str()) {
-                        out.push_str(&format!("  call void @l.{user_drop}(ptr %p)\n"));
-                    }
-                    // 23 章 SYN-2（第 150 轮）：`CriticalSection` 令牌析构 = 恢复先前 IF
-                    // （`push flags; popfq`，不是无条件 `sti`；嵌套安全）。
-                    if def.name == l_types::CRITICAL_SECTION_TYPE {
+                    if def.name == "std::fs::File" {
+                        // GL-08/GL-11i（2027-01-02）：File RAII 自动关闭；handle==0（显式关闭后）
+                        // 是空操作，避免二次 fclose。
                         out.push_str(
-                            "  %f = load i64, ptr %p\n  call void asm sideeffect \"pushq $0; popfq\", \"r,~{memory}\"(i64 %f)\n",
+                            "  %h = load i64, ptr %p\n  %z = icmp eq i64 %h, 0\n  br i1 %z, label %done, label %close\nclose:\n  %r = call i1 @__man_std_fs_close_file(i64 %h)\n  br label %done\ndone:\n",
                         );
                     } else {
-                        for (i, field) in def.fields.iter().enumerate().rev() {
-                            if types.data(field.ty).needs_drop(types) {
-                                if let Some(off) = types.field_offset(ty, i) {
-                                    out.push_str(&format!(
-                                        "  %fp{i} = getelementptr i8, ptr %p, i64 {off}\n  call void @{}(ptr %fp{i})\n",
-                                        drop_symbol(field.ty)
-                                    ));
+                        let user_drop = format!("impl_Drop_{}_drop", def.name);
+                        if fn_names.contains(user_drop.as_str()) {
+                            out.push_str(&format!("  call void @l.{user_drop}(ptr %p)\n"));
+                        }
+                        // 23 章 SYN-2（第 150 轮）：`CriticalSection` 令牌析构 = 恢复先前 IF
+                        // （`push flags; popfq`，不是无条件 `sti`；嵌套安全）。
+                        if def.name == l_types::CRITICAL_SECTION_TYPE {
+                            out.push_str(
+                                "  %f = load i64, ptr %p\n  call void asm sideeffect \"pushq $0; popfq\", \"r,~{memory}\"(i64 %f)\n",
+                            );
+                        } else {
+                            for (i, field) in def.fields.iter().enumerate().rev() {
+                                if types.data(field.ty).needs_drop(types) {
+                                    if let Some(off) = types.field_offset(ty, i) {
+                                        out.push_str(&format!(
+                                            "  %fp{i} = getelementptr i8, ptr %p, i64 {off}\n  call void @{}(ptr %fp{i})\n",
+                                            drop_symbol(field.ty)
+                                        ));
+                                    }
                                 }
                             }
                         }
@@ -17960,7 +17996,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                         | "fs.write_some"
                         | "fs.read_some_result"
                         | "fs.write_some_result" => {
-                            let (hv, _ht) = emit_operand(ctx, &args[0]);
+                            let (hv, _file_ref) = file_arg_handle(ctx, types, &args[0]);
                             let (sv, _st) = emit_operand(ctx, &args[1]);
                             let sp = ctx.tmp();
                             ctx.out.push_str(&format!(
@@ -17992,7 +18028,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                         | "fs.close_file"
                         | "fs.flush_file_result"
                         | "fs.close_file_result" => {
-                            let (hv, _ht) = emit_operand(ctx, &args[0]);
+                            let (hv, file_ref) = file_arg_handle(ctx, types, &args[0]);
                             let helper = if name.starts_with("fs.flush_file") {
                                 "__man_std_fs_flush_file"
                             } else {
@@ -18001,6 +18037,11 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             let t = ctx.tmp();
                             ctx.out
                                 .push_str(&format!("  {t} = call i1 @{helper}(i64 {hv})\n"));
+                            if name.starts_with("fs.close_file") {
+                                if let Some(p) = file_ref {
+                                    ctx.out.push_str(&format!("  store i64 0, ptr {p}\n"));
+                                }
+                            }
                             if name.ends_with("_result") {
                                 return emit_std_unit_result_value(ctx, types, ret_ty, &t);
                             }
@@ -18575,7 +18616,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             return (t, "i64".to_string());
                         }
                         "io.write_all" | "io.write_all_result" => {
-                            let (hv, _ht) = emit_operand(ctx, &args[0]);
+                            let (hv, _file_ref) = file_arg_handle(ctx, types, &args[0]);
                             let (sv, _st) = emit_operand(ctx, &args[1]);
                             let sp = ctx.tmp();
                             ctx.out.push_str(&format!(
@@ -19151,6 +19192,27 @@ fn operand_ty(ctx: &FnCtx, op: &Operand) -> TyId {
         Operand::Constant(l_mir::ConstValue::FnVtable { .. }) => {
             find_ty(ctx.types, |d| matches!(d, TyData::Ptr { .. }))
         }
+    }
+}
+
+/// GL-08/GL-11i（2027-01-02）：文件 API 的句柄实参——`&mut File` 时从字段读 i64 handle，
+/// 返回 `(handle, 可选 File 引用指针)`（close 成功后用该指针把 handle 置 0）；裸 i64 句柄原样返回。
+fn file_arg_handle(
+    ctx: &mut FnCtx<'_>,
+    types: &TypeTable,
+    op: &Operand,
+) -> (String, Option<String>) {
+    let (v, _) = emit_operand(ctx, op);
+    let is_file_ref = match types.data(operand_ty(ctx, op)) {
+        TyData::Ref { inner, .. } => is_file_struct(types, *inner),
+        _ => false,
+    };
+    if is_file_ref {
+        let h = ctx.tmp();
+        ctx.out.push_str(&format!("  {h} = load i64, ptr {v}\n"));
+        (h, Some(v))
+    } else {
+        (v, None)
     }
 }
 

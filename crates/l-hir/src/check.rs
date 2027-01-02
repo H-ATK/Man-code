@@ -1303,6 +1303,22 @@ impl Checker<'_> {
         }
     }
 
+    /// GL-08/GL-11i（2027-01-02）：文件 API 的句柄参数——接受 `&mut File`（RAII 文件）或
+    /// 裸 i64（`stdin()`/`stdout()`/`stderr()` 的过渡句柄）；其他类型报 E-TYPE-MISMATCH。
+    fn check_file_or_i64_arg(
+        &mut self,
+        arg: &mut HirExpr,
+        file_ref: TyId,
+        i64_ty: TyId,
+        what: &str,
+    ) {
+        if let Some(t) = self.infer(arg, None) {
+            if t != i64_ty && t != file_ref {
+                self.mismatch(t, file_ref, arg.span, what);
+            }
+        }
+    }
+
     /// GL-08（2027-01-02）：host std 运行时内建调用（`Callee::Lib{lib:"std", name:"模块.函数"}`）
     /// 的类型检查。表内 API 按固定签名定型；表外（未知名字）按普通库函数处理（类型未知 None）。
     fn check_std_runtime_call(
@@ -1868,12 +1884,17 @@ impl Checker<'_> {
                     self.diags.push(Diagnostic::error(
                         codes::WRONG_ARITY,
                         span,
-                        "`std::io::write_all` 需要 2 个参数：`std::io::write_all(file: File, data: &[u8]) -> bool`",
+                        "`std::io::write_all` 需要 2 个参数：`std::io::write_all(file: &mut File, data: &[u8]) -> bool`",
                     ));
                 } else {
-                    if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
-                        self.expect(t, i64_ty, args[0].span, "std::io::write_all 的句柄参数");
-                    }
+                    let file_ty = file_ty_for(self.types);
+                    let file_ref = self.types.reference(true, file_ty);
+                    self.check_file_or_i64_arg(
+                        &mut args[0],
+                        file_ref,
+                        i64_ty,
+                        "std::io::write_all 的句柄参数",
+                    );
                     let u8_ty = self.types.u8();
                     let slice_ty = self.types.slice(u8_ty);
                     let want = self.types.reference(false, slice_ty);
@@ -2009,7 +2030,8 @@ impl Checker<'_> {
                         self.expect(t, mode_ty, args[1].span, "std::fs::open 的打开模式参数");
                     }
                 }
-                Some(option_ty_for(self.types, i64_ty))
+                let file_ty = file_ty_for(self.types);
+                Some(option_ty_for(self.types, file_ty))
             }
             "fs.open_result" => {
                 if args.len() != 2 {
@@ -2035,19 +2057,25 @@ impl Checker<'_> {
                     }
                 }
                 let error_ty = io_error_ty_for(self.types);
-                Some(result_ty_for(self.types, i64_ty, error_ty))
+                let file_ty = file_ty_for(self.types);
+                Some(result_ty_for(self.types, file_ty, error_ty))
             }
             "fs.read_some" => {
                 if args.len() != 2 {
                     self.diags.push(Diagnostic::error(
                         codes::WRONG_ARITY,
                         span,
-                        "`std::fs::read_some` 需要 2 个参数：`std::fs::read_some(file: File, buf: &mut [u8]) -> Option<i64>`",
+                        "`std::fs::read_some` 需要 2 个参数：`std::fs::read_some(file: &mut File, buf: &mut [u8]) -> Option<i64>`",
                     ));
                 } else {
-                    if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
-                        self.expect(t, i64_ty, args[0].span, "std::fs::read_some 的 File 参数");
-                    }
+                    let file_ty = file_ty_for(self.types);
+                    let file_ref = self.types.reference(true, file_ty);
+                    self.check_file_or_i64_arg(
+                        &mut args[0],
+                        file_ref,
+                        i64_ty,
+                        "std::fs::read_some 的 File 参数",
+                    );
                     let u8_ty = self.types.u8();
                     let slice_ty = self.types.slice(u8_ty);
                     let want = self.types.reference(true, slice_ty);
@@ -2065,12 +2093,17 @@ impl Checker<'_> {
                     self.diags.push(Diagnostic::error(
                         codes::WRONG_ARITY,
                         span,
-                        "`std::fs::write_some` 需要 2 个参数：`std::fs::write_some(file: File, data: &[u8]) -> Option<i64>`",
+                        "`std::fs::write_some` 需要 2 个参数：`std::fs::write_some(file: &mut File, data: &[u8]) -> Option<i64>`",
                     ));
                 } else {
-                    if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
-                        self.expect(t, i64_ty, args[0].span, "std::fs::write_some 的 File 参数");
-                    }
+                    let file_ty = file_ty_for(self.types);
+                    let file_ref = self.types.reference(true, file_ty);
+                    self.check_file_or_i64_arg(
+                        &mut args[0],
+                        file_ref,
+                        i64_ty,
+                        "std::fs::write_some 的 File 参数",
+                    );
                     let u8_ty = self.types.u8();
                     let slice_ty = self.types.slice(u8_ty);
                     let want = self.types.reference(false, slice_ty);
@@ -2098,10 +2131,17 @@ impl Checker<'_> {
                     self.diags.push(Diagnostic::error(
                         codes::WRONG_ARITY,
                         span,
-                        format!("`{what}` 需要 1 个参数：`{what}(file: File) -> bool`"),
+                        format!("`{what}` 需要 1 个参数：`{what}(file: &mut File) -> bool`"),
                     ));
-                } else if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
-                    self.expect(t, i64_ty, args[0].span, &format!("{what} 的 File 参数"));
+                } else {
+                    let file_ty = file_ty_for(self.types);
+                    let file_ref = self.types.reference(true, file_ty);
+                    self.check_file_or_i64_arg(
+                        &mut args[0],
+                        file_ref,
+                        i64_ty,
+                        &format!("{what} 的 File 参数"),
+                    );
                 }
                 Some(bool_ty)
             }
@@ -2515,17 +2555,17 @@ impl Checker<'_> {
                     self.diags.push(Diagnostic::error(
                         codes::WRONG_ARITY,
                         span,
-                        "`std::fs::read_some_result` 需要 2 个参数：`std::fs::read_some_result(file: File, buf: &mut [u8]) -> Result<i64, Error>`",
+                        "`std::fs::read_some_result` 需要 2 个参数：`std::fs::read_some_result(file: &mut File, buf: &mut [u8]) -> Result<i64, Error>`",
                     ));
                 } else {
-                    if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
-                        self.expect(
-                            t,
-                            i64_ty,
-                            args[0].span,
-                            "std::fs::read_some_result 的 File 参数",
-                        );
-                    }
+                    let file_ty = file_ty_for(self.types);
+                    let file_ref = self.types.reference(true, file_ty);
+                    self.check_file_or_i64_arg(
+                        &mut args[0],
+                        file_ref,
+                        i64_ty,
+                        "std::fs::read_some_result 的 File 参数",
+                    );
                     let u8_ty = self.types.u8();
                     let slice_ty = self.types.slice(u8_ty);
                     let want = self.types.reference(true, slice_ty);
@@ -2550,17 +2590,17 @@ impl Checker<'_> {
                     self.diags.push(Diagnostic::error(
                         codes::WRONG_ARITY,
                         span,
-                        "`std::fs::write_some_result` 需要 2 个参数：`std::fs::write_some_result(file: File, data: &[u8]) -> Result<i64, Error>`",
+                        "`std::fs::write_some_result` 需要 2 个参数：`std::fs::write_some_result(file: &mut File, data: &[u8]) -> Result<i64, Error>`",
                     ));
                 } else {
-                    if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
-                        self.expect(
-                            t,
-                            i64_ty,
-                            args[0].span,
-                            "std::fs::write_some_result 的 File 参数",
-                        );
-                    }
+                    let file_ty = file_ty_for(self.types);
+                    let file_ref = self.types.reference(true, file_ty);
+                    self.check_file_or_i64_arg(
+                        &mut args[0],
+                        file_ref,
+                        i64_ty,
+                        "std::fs::write_some_result 的 File 参数",
+                    );
                     let u8_ty = self.types.u8();
                     let slice_ty = self.types.slice(u8_ty);
                     let want = self.types.reference(false, slice_ty);
@@ -2591,11 +2631,18 @@ impl Checker<'_> {
                         codes::WRONG_ARITY,
                         span,
                         format!(
-                            "`{what}` 需要 1 个参数：`{what}(file: File) -> Result<(), Error>`"
+                            "`{what}` 需要 1 个参数：`{what}(file: &mut File) -> Result<(), Error>`"
                         ),
                     ));
-                } else if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
-                    self.expect(t, i64_ty, args[0].span, &format!("{what} 的 File 参数"));
+                } else {
+                    let file_ty = file_ty_for(self.types);
+                    let file_ref = self.types.reference(true, file_ty);
+                    self.check_file_or_i64_arg(
+                        &mut args[0],
+                        file_ref,
+                        i64_ty,
+                        &format!("{what} 的 File 参数"),
+                    );
                 }
                 let error_ty = io_error_ty_for(self.types);
                 let unit_ty = self.types.unit();
@@ -2618,17 +2665,17 @@ impl Checker<'_> {
                     self.diags.push(Diagnostic::error(
                         codes::WRONG_ARITY,
                         span,
-                        "`std::io::write_all_result` 需要 2 个参数：`std::io::write_all_result(file: File, data: &[u8]) -> Result<(), Error>`",
+                        "`std::io::write_all_result` 需要 2 个参数：`std::io::write_all_result(file: &mut File, data: &[u8]) -> Result<(), Error>`",
                     ));
                 } else {
-                    if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
-                        self.expect(
-                            t,
-                            i64_ty,
-                            args[0].span,
-                            "std::io::write_all_result 的句柄参数",
-                        );
-                    }
+                    let file_ty = file_ty_for(self.types);
+                    let file_ref = self.types.reference(true, file_ty);
+                    self.check_file_or_i64_arg(
+                        &mut args[0],
+                        file_ref,
+                        i64_ty,
+                        "std::io::write_all_result 的句柄参数",
+                    );
                     let u8_ty = self.types.u8();
                     let slice_ty = self.types.slice(u8_ty);
                     let want = self.types.reference(false, slice_ty);
@@ -12277,6 +12324,16 @@ fn alloc_error_ty_for(types: &mut TypeTable) -> TyId {
         return t;
     }
     types.define_struct(name, vec![])
+}
+
+/// GL-08/GL-11i（2027-01-02）：内建 `std::fs::File { handle: i64 }`（非 Copy、RAII）。
+fn file_ty_for(types: &mut TypeTable) -> TyId {
+    let name = "std::fs::File";
+    if let Some(t) = types.struct_named(name) {
+        return t;
+    }
+    let handle_ty = types.i64();
+    types.define_struct(name, vec![("handle".to_string(), handle_ty)])
 }
 
 /// 2027-01-02 GL-08：内建 `std::io::ErrorKind`（无载荷、稳定错误类别子集）。

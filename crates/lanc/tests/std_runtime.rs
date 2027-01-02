@@ -981,6 +981,12 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             vec!["--check", "--freestanding"],
             "E-PLATFORM-STD-UNAVAILABLE",
         ),
+        (
+            "file_raii_requires_mut_ref",
+            "let r = std::fs::create(\"x\")\n    let f: File = match r { Option::Some(x) => x, Option::None => { return 0i64 } }\n    let d: [u8; 1] = [1u8]\n    let _w = std::fs::write_some(f, &d)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
     ];
     for (tag, body, args, code) in cases {
         let p = dir.join(format!("{tag}.man"));
@@ -1427,7 +1433,7 @@ fn host_std_env_vars() {
     assert_eq!(c, Some(0), "env::vars 程序应 exit 0：{out}{err}");
 }
 
-/// 正例：v1 `File` 句柄过渡面——`File`（i64 句柄别名）/`Path`（str 别名）与
+/// 正例：`File` RAII 面——`File`（`{handle:i64}`，非 Copy）/`Path`（str 别名）与
 /// `std::fs::{open,create,read_some,write_some,flush_file,close_file}`：
 /// create 写含 NUL/0xFF 的原始字节 → flush/close → open 后短缓冲分两次读回、再读返回 Some(0)（EOF）、
 /// 缺失路径 open → None、写不存在目录 create → None；`use std::fs::File`/`use std::path::Path` 可导入。
@@ -1451,29 +1457,28 @@ use std::fs::close_file
 fn main() i64 {{
     let p: &Path = "{path}"
     let o: Option<File> = create(p)
-    let f: File = match o {{
+    let mut f: File = match o {{
         Option::Some(x) => x,
-        Option::None => 0i64,
+        Option::None => {{ return 1i64 }},
     }}
-    if f == 0i64 {{ return 1i64 }}
     let data: [u8; 5] = [104u8, 105u8, 0u8, 255u8, 10u8]
-    let w: Option<i64> = write_some(f, &data)
+    let w: Option<i64> = write_some(&mut f, &data)
     let wn: i64 = match w {{
         Option::Some(n) => n,
         Option::None => -1i64,
     }}
     if wn < 0i64 {{ return 2i64 }}
     if wn != 5i64 {{ return 3i64 }}
-    if !flush_file(f) {{ return 4i64 }}
-    if !close_file(f) {{ return 5i64 }}
+    if !flush_file(&mut f) {{ return 4i64 }}
+    if !close_file(&mut f) {{ return 5i64 }}
+    if close_file(&mut f) {{ return 6i64 }}
     let o2: Option<File> = open(p)
-    let g: File = match o2 {{
+    let mut g: File = match o2 {{
         Option::Some(x) => x,
-        Option::None => 0i64,
+        Option::None => {{ return 7i64 }},
     }}
-    if g == 0i64 {{ return 6i64 }}
     let mut buf: [u8; 3] = [0u8, 0u8, 0u8]
-    let r: Option<i64> = read_some(g, &mut buf)
+    let r: Option<i64> = read_some(&mut g, &mut buf)
     let rn: i64 = match r {{
         Option::Some(n) => n,
         Option::None => -1i64,
@@ -1484,7 +1489,7 @@ fn main() i64 {{
     if buf[1] != 105u8 {{ return 10i64 }}
     if buf[2] != 0u8 {{ return 11i64 }}
     let mut buf2: [u8; 4] = [0u8, 0u8, 0u8, 0u8]
-    let r2: Option<i64> = read_some(g, &mut buf2)
+    let r2: Option<i64> = read_some(&mut g, &mut buf2)
     let rn2: i64 = match r2 {{
         Option::Some(n) => n,
         Option::None => -1i64,
@@ -1493,14 +1498,14 @@ fn main() i64 {{
     if rn2 != 2i64 {{ return 13i64 }}
     if buf2[0] != 255u8 {{ return 14i64 }}
     if buf2[1] != 10u8 {{ return 15i64 }}
-    let r3: Option<i64> = read_some(g, &mut buf2)
+    let r3: Option<i64> = read_some(&mut g, &mut buf2)
     let rn3: i64 = match r3 {{
         Option::Some(n) => n,
         Option::None => -1i64,
     }}
     if rn3 < 0i64 {{ return 16i64 }}
     if rn3 != 0i64 {{ return 17i64 }}
-    if !close_file(g) {{ return 18i64 }}
+    if !close_file(&mut g) {{ return 18i64 }}
     let missing: Option<File> = open("{missing}")
     let is_none: bool = match missing {{
         Option::Some(_x) => false,
@@ -1567,14 +1572,13 @@ fn main() i64 {{
     if !flush_file(o) {{ return 5i64 }}
     if !flush_file(e) {{ return 6i64 }}
     let fo: Option<File> = create("{path}")
-    let f: File = match fo {{
+    let mut f: File = match fo {{
         Option::Some(x) => x,
-        Option::None => 0i64,
+        Option::None => {{ return 7i64 }},
     }}
-    if f == 0i64 {{ return 7i64 }}
     let c: [u8; 3] = [122u8, 121u8, 10u8]
-    if !write_all(f, &c) {{ return 8i64 }}
-    if !close_file(f) {{ return 9i64 }}
+    if !write_all(&mut f, &c) {{ return 8i64 }}
+    if !close_file(&mut f) {{ return 9i64 }}
     let r: Option<Vec<u8>> = read("{path}")
     let ok: bool = match r {{
         Option::Some(v) => is_zy(v),
@@ -2374,48 +2378,43 @@ use std::fs::open
 fn main() i64 {{
     if !std::fs::write_string("{}", "abc") {{ return 1i64 }}
     let w = open("{}", OpenMode::Write)
-    let f: File = match w {{ Option::Some(x) => x, Option::None => 0i64 }}
-    if f == 0i64 {{ return 2i64 }}
+    let mut f: File = match w {{ Option::Some(x) => x, Option::None => {{ return 2i64 }} }}
     let d: [u8; 3] = [88u8, 89u8, 90u8]
-    let wn = std::fs::write_some(f, &d)
+    let wn = std::fs::write_some(&mut f, &d)
     match wn {{ Option::Some(n) => {{ if n != 3i64 {{ return 3i64 }} }}, Option::None => {{ return 4i64 }} }}
-    if !std::fs::close_file(f) {{ return 5i64 }}
+    if !std::fs::close_file(&mut f) {{ return 5i64 }}
     let o = std::fs::read_to_string("{}")
     match o {{ Option::Some(s) => {{ if !string_eq_str(s, "XYZ") {{ return 6i64 }} }}, Option::None => {{ return 7i64 }} }}
     let a = open("{}", OpenMode::Append)
-    let g: File = match a {{ Option::Some(x) => x, Option::None => 0i64 }}
-    if g == 0i64 {{ return 8i64 }}
+    let mut g: File = match a {{ Option::Some(x) => x, Option::None => {{ return 8i64 }} }}
     let d2: [u8; 3] = [49u8, 50u8, 51u8]
-    let _ = std::fs::write_some(g, &d2)
-    if !std::fs::close_file(g) {{ return 9i64 }}
+    let _ = std::fs::write_some(&mut g, &d2)
+    if !std::fs::close_file(&mut g) {{ return 9i64 }}
     let o2 = std::fs::read_to_string("{}")
     match o2 {{ Option::Some(s) => {{ if !string_eq_str(s, "XYZ123") {{ return 10i64 }} }}, Option::None => {{ return 11i64 }} }}
     let r = open("{}", OpenMode::Read)
-    let h: File = match r {{ Option::Some(x) => x, Option::None => 0i64 }}
-    if h == 0i64 {{ return 12i64 }}
+    let mut h: File = match r {{ Option::Some(x) => x, Option::None => {{ return 12i64 }} }}
     let mut buf: [u8; 2] = [0u8, 0u8]
-    let rn = std::fs::read_some(h, &mut buf)
+    let rn = std::fs::read_some(&mut h, &mut buf)
     match rn {{ Option::Some(n) => {{ if n != 2i64 {{ return 13i64 }} }}, Option::None => {{ return 14i64 }} }}
     if buf[0] != 88u8 {{ return 15i64 }}
     if buf[1] != 89u8 {{ return 16i64 }}
-    if !std::fs::close_file(h) {{ return 17i64 }}
+    if !std::fs::close_file(&mut h) {{ return 17i64 }}
     let rw = open("{}", OpenMode::ReadWrite)
-    let k: File = match rw {{ Option::Some(x) => x, Option::None => 0i64 }}
-    if k == 0i64 {{ return 18i64 }}
+    let mut k: File = match rw {{ Option::Some(x) => x, Option::None => {{ return 18i64 }} }}
     let d3: [u8; 1] = [81u8]
-    let wn2 = std::fs::write_some(k, &d3)
+    let wn2 = std::fs::write_some(&mut k, &d3)
     match wn2 {{ Option::Some(n) => {{ if n != 1i64 {{ return 19i64 }} }}, Option::None => {{ return 20i64 }} }}
-    if !std::fs::close_file(k) {{ return 21i64 }}
+    if !std::fs::close_file(&mut k) {{ return 21i64 }}
     let o3 = std::fs::read_to_string("{}")
     match o3 {{ Option::Some(s) => {{ if !string_eq_str(s, "QYZ123") {{ return 22i64 }} }}, Option::None => {{ return 23i64 }} }}
     let m = open("{}", OpenMode::Read)
     match m {{ Option::Some(_x) => {{ return 24i64 }}, Option::None => {{}} }}
     let n = open("{}", OpenMode::ReadWrite)
-    let q: File = match n {{ Option::Some(x) => x, Option::None => 0i64 }}
-    if q == 0i64 {{ return 25i64 }}
+    let mut q: File = match n {{ Option::Some(x) => x, Option::None => {{ return 25i64 }} }}
     let d4: [u8; 2] = [78u8, 79u8]
-    let _ = std::fs::write_some(q, &d4)
-    if !std::fs::close_file(q) {{ return 26i64 }}
+    let _ = std::fs::write_some(&mut q, &d4)
+    if !std::fs::close_file(&mut q) {{ return 26i64 }}
     let o4 = std::fs::read_to_string("{}")
     match o4 {{ Option::Some(s) => {{ if !string_eq_str(s, "NO") {{ return 27i64 }} }}, Option::None => {{ return 28i64 }} }}
     return 0i64
@@ -2466,12 +2465,13 @@ fn test_write(path: &str) i64 {{
     let r = std::fs::open_result(path, OpenMode::Write)
     let mut rc: i64 = 0i64
     match r {{
-        Result::Ok(f) => {{
+        Result::Ok(f0) => {{
+            let mut f: File = f0
             let d: [u8; 2] = [90u8, 89u8]
-            let wn = std::fs::write_some(f, &d)
+            let wn = std::fs::write_some(&mut f, &d)
             let n: i64 = match wn {{ Option::Some(v) => v, Option::None => -1i64 }}
             if n != 2i64 {{ rc = 1i64 }}
-            if !std::fs::close_file(f) {{ rc = 2i64 }}
+            if !std::fs::close_file(&mut f) {{ rc = 2i64 }}
         }}
         Result::Err(_e) => {{ rc = 3i64 }}
     }}
@@ -3069,36 +3069,34 @@ fn main() i64 {
     if !not_found { return 10i64 }
 
     let w = std::fs::open_result("__PATH__", OpenMode::Write)
-    let f: i64 = match w {
+    let mut f: File = match w {
         Result::Ok(x) => x,
-        Result::Err(_) => 0i64,
+        Result::Err(_) => { return 11i64 },
     }
-    if f == 0i64 { return 11i64 }
     let data: [u8; 3] = [65u8, 66u8, 67u8]
-    let ws = std::fs::write_some_result(f, &data)
+    let ws = std::fs::write_some_result(&mut f, &data)
     match ws {
         Result::Ok(n) => { if n != 3i64 { return 12i64 } }
         Result::Err(_) => { return 13i64 }
     }
-    let fl = std::fs::flush_file_result(f)
+    let fl = std::fs::flush_file_result(&mut f)
     match fl {
         Result::Ok(_) => {}
         Result::Err(_) => { return 14i64 }
     }
-    let cl = std::fs::close_file_result(f)
+    let cl = std::fs::close_file_result(&mut f)
     match cl {
         Result::Ok(_) => {}
         Result::Err(_) => { return 15i64 }
     }
 
     let r = std::fs::open_result("__PATH__", OpenMode::Read)
-    let g: i64 = match r {
+    let mut g: File = match r {
         Result::Ok(x) => x,
-        Result::Err(_) => 0i64,
+        Result::Err(_) => { return 16i64 },
     }
-    if g == 0i64 { return 16i64 }
     let mut buf: [u8; 2] = [0u8, 0u8]
-    let rs = std::fs::read_some_result(g, &mut buf)
+    let rs = std::fs::read_some_result(&mut g, &mut buf)
     match rs {
         Result::Ok(n) => { if n != 2i64 { return 17i64 } }
         Result::Err(_) => { return 18i64 }
@@ -3106,56 +3104,54 @@ fn main() i64 {
     if buf[0] != 65u8 { return 19i64 }
     if buf[1] != 66u8 { return 20i64 }
     let mut buf2: [u8; 2] = [0u8, 0u8]
-    let rs2 = std::io::read_some_result(g, &mut buf2)
+    let rs2 = std::io::read_some_result(&mut g, &mut buf2)
     match rs2 {
         Result::Ok(n) => { if n != 1i64 { return 21i64 } }
         Result::Err(_) => { return 22i64 }
     }
     if buf2[0] != 67u8 { return 23i64 }
-    let eof = std::fs::read_some_result(g, &mut buf2)
+    let eof = std::fs::read_some_result(&mut g, &mut buf2)
     match eof {
         Result::Ok(n) => { if n != 0i64 { return 24i64 } }
         Result::Err(_) => { return 25i64 }
     }
-    let cl2 = std::fs::close_file_result(g)
+    let cl2 = std::fs::close_file_result(&mut g)
     match cl2 {
         Result::Ok(_) => {}
         Result::Err(_) => { return 26i64 }
     }
 
     let ro = std::fs::open_result("__PATH__", OpenMode::Read)
-    let h: i64 = match ro {
+    let mut h: File = match ro {
         Result::Ok(x) => x,
-        Result::Err(_) => 0i64,
+        Result::Err(_) => { return 27i64 },
     }
-    if h == 0i64 { return 27i64 }
     let one: [u8; 1] = [90u8]
-    let badw = std::fs::write_some_result(h, &one)
+    let badw = std::fs::write_some_result(&mut h, &one)
     let badw_ok: bool = match badw {
         Result::Ok(_) => false,
         Result::Err(_e) => true,
     }
     if !badw_ok { return 28i64 }
-    let _ = std::fs::close_file_result(h)
+    let _ = std::fs::close_file_result(&mut h)
 
     let w2 = std::fs::open_result("__PATH__", OpenMode::Write)
-    let k: i64 = match w2 {
+    let mut k: File = match w2 {
         Result::Ok(x) => x,
-        Result::Err(_) => 0i64,
+        Result::Err(_) => { return 29i64 },
     }
-    if k == 0i64 { return 29i64 }
     let d2: [u8; 4] = [87u8, 88u8, 89u8, 90u8]
-    let wa = std::io::write_all_result(k, &d2)
+    let wa = std::io::write_all_result(&mut k, &d2)
     match wa {
         Result::Ok(_) => {}
         Result::Err(_) => { return 30i64 }
     }
-    let flf = std::io::flush_file_result(k)
+    let flf = std::io::flush_file_result(&mut k)
     match flf {
         Result::Ok(_) => {}
         Result::Err(_) => { return 31i64 }
     }
-    let _ = std::fs::close_file_result(k)
+    let _ = std::fs::close_file_result(&mut k)
     let rr = std::fs::read_result("__PATH__")
     match rr {
         Result::Ok(v) => {
@@ -3295,4 +3291,67 @@ fn main() i64 {
     let sp = p.to_str().expect("utf8").to_string();
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "alloc Result 程序应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-08/GL-11i：`File` RAII——持有 File 的函数返回时自动 fclose（无需显式 close），
+/// 文件内容立即可读回；显式 close 后句柄置 0，二次 close 返回 false，关闭后的 read 返回 None，
+/// 作用域结束的 drop 不再二次 fclose。
+#[test]
+fn host_std_file_raii_closes_on_scope_exit() {
+    let home = prepare("home_fileraai");
+    let dir = prepare("fileraai");
+    let path = dir.join("raii.bin");
+    let man = |p: &Path| p.display().to_string().replace('\\', "/");
+    let src = r#"{HDR}use std::fs::OpenMode
+fn write_and_scope(path: &str) i64 {
+    let r = std::fs::open_result(path, OpenMode::Write)
+    let mut f: File = match r {
+        Result::Ok(x) => x,
+        Result::Err(_) => { return 1i64 },
+    }
+    let d: [u8; 3] = [65u8, 66u8, 67u8]
+    let ws = std::fs::write_some_result(&mut f, &d)
+    match ws {
+        Result::Ok(n) => { if n != 3i64 { return 2i64 } }
+        Result::Err(_) => { return 3i64 }
+    }
+    return 0i64
+}
+fn main() i64 {
+    let rc = write_and_scope("__PATH__")
+    if rc != 0i64 { return rc }
+    let r = std::fs::read_to_string("__PATH__")
+    match r {
+        Option::Some(s) => { if !string_eq_str(s, "ABC") { return 4i64 } }
+        Option::None => { return 5i64 }
+    }
+    let r2 = std::fs::open_result("__PATH__", OpenMode::Read)
+    let mut g: File = match r2 {
+        Result::Ok(x) => x,
+        Result::Err(_) => { return 6i64 },
+    }
+    if !std::fs::close_file(&mut g) { return 7i64 }
+    if std::fs::close_file(&mut g) { return 8i64 }
+    let mut buf: [u8; 1] = [0u8]
+    let ro = std::fs::read_some(&mut g, &mut buf)
+    let closed_none: bool = match ro {
+        Option::Some(_n) => false,
+        Option::None => true,
+    }
+    if !closed_none { return 9i64 }
+    return 0i64
+}
+"#
+    .replace("{HDR}", HDR)
+    .replace("__PATH__", &man(&path));
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "File RAII 程序应 exit 0：{out}{err}");
+    assert_eq!(
+        std::fs::read_to_string(&path).expect("读回文件"),
+        "ABC",
+        "File 作用域退出应已自动关闭并落盘"
+    );
 }

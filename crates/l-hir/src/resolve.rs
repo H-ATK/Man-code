@@ -2370,9 +2370,9 @@ impl Resolver<'_> {
                     // 未初始化的 `let cs: CriticalSection` 由 checker 拒绝（防伪造令牌）。
                     self.types.critical_section()
                 } else if name == "File" {
-                    // GL-08（2027-01-02）v1 过渡：`File` 是宿主文件句柄的不透明令牌，
-                    // 内部按 i64 存 C `FILE*`（0 = 失败/空）；RAII 与 `io::Error` 仍待续。
-                    self.types.i64()
+                    // GL-08/GL-11i（2027-01-02）：`File` 是带 RAII 的文件句柄（内部 `{ handle: i64 }`，
+                    // 0 = 已关闭；非 Copy，作用域退出自动关闭）。文件 API 以 `&mut File` 使用。
+                    file_ty_for(&mut self.types)
                 } else if name == "Path" {
                     // GL-08（2027-01-02）v1 过渡：`Path` 暂等于 `str`（`&Path` = `&str`），
                     // 平台原生 Path/OsStr 表示仍待续。
@@ -9819,6 +9819,17 @@ fn alloc_error_ty_for(types: &mut TypeTable) -> TyId {
         return t;
     }
     types.define_struct(name, vec![])
+}
+
+/// GL-08/GL-11i（2027-01-02）：内建 `std::fs::File { handle: i64 }`。
+/// `needs_drop=true`、非 Copy；drop glue 在 handle 非 0 时 fclose。
+fn file_ty_for(types: &mut TypeTable) -> TyId {
+    let name = "std::fs::File";
+    if let Some(t) = types.struct_named(name) {
+        return t;
+    }
+    let handle_ty = types.i64();
+    types.define_struct(name, vec![("handle".to_string(), handle_ty)])
 }
 
 /// GL-08/GL-11c（2027-01-02）：不依赖 OS/分配器的 Region 家族成员（类型 + 三个纯计算入口）。
