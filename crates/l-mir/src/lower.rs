@@ -2633,7 +2633,31 @@ fn const_assert_values_equal(
         (TyData::Struct(id), _, _) => {
             let def = types.struct_def(*id)?;
             if def.bit_fields.iter().any(|b| b.is_some()) {
-                return None;
+                // 2027-01-02 GL-11a R4：位域 struct 常量值已按物理成员打包（const_bitfield_pack），
+                // 按物理成员类型递归比较（宽度/掩码/零初始化语义与构造一致）。
+                let members = types.struct_physical_members(ty)?;
+                let n = members.len();
+                let expand = |v: &GlobalInit| -> Option<Vec<GlobalInit>> {
+                    match v {
+                        GlobalInit::Aggregate(xs) if xs.len() == n => Some(xs.clone()),
+                        GlobalInit::Zero => Some(
+                            members
+                                .iter()
+                                .map(|(mty, _)| const_zero_value(types, *mty))
+                                .collect(),
+                        ),
+                        _ => None,
+                    }
+                };
+                let xs = expand(a)?;
+                let ys = expand(b)?;
+                // 逐物理成员比较（下标一一对应，避免按类型查找造成同类型错位）。
+                for i in 0..n {
+                    if !const_assert_values_equal(types, members[i].0, &xs[i], &ys[i])? {
+                        return Some(false);
+                    }
+                }
+                return Some(true);
             }
             let fields: Vec<TyId> = def.fields.iter().map(|f| f.ty).collect();
             let n = fields.len();
@@ -2648,6 +2672,48 @@ fn const_assert_values_equal(
             let ys = expand(b)?;
             for ((field, x), y) in fields.iter().zip(xs.iter()).zip(ys.iter()) {
                 if !const_assert_values_equal(types, *field, x, y)? {
+                    return Some(false);
+                }
+            }
+            Some(true)
+        }
+        // 2027-01-02 GL-11a R4：枚举常量等于——先比标签，再按该变体载荷字段递归比较。
+        (TyData::Enum(id), _, _) => {
+            let def = types.enum_def(*id)?;
+            let expand = |v: &GlobalInit| -> Option<Vec<GlobalInit>> {
+                match v {
+                    GlobalInit::Aggregate(xs) => Some(xs.clone()),
+                    GlobalInit::Zero => {
+                        let mut out = vec![GlobalInit::Int(0)];
+                        if let Some(v0) = def.variants.first() {
+                            for fty in &v0.fields {
+                                out.push(const_zero_value(types, *fty));
+                            }
+                        }
+                        Some(out)
+                    }
+                    _ => None,
+                }
+            };
+            let xs = expand(a)?;
+            let ys = expand(b)?;
+            let tagx = match xs.first() {
+                Some(GlobalInit::Int(x)) => *x,
+                _ => return None,
+            };
+            let tagy = match ys.first() {
+                Some(GlobalInit::Int(y)) => *y,
+                _ => return None,
+            };
+            if tagx != tagy {
+                return Some(false);
+            }
+            let variant = def.variants.get(tagx as usize)?;
+            if xs.len() != 1 + variant.fields.len() || ys.len() != xs.len() {
+                return None;
+            }
+            for (i, fty) in variant.fields.iter().enumerate() {
+                if !const_assert_values_equal(types, *fty, &xs[i + 1], &ys[i + 1])? {
                     return Some(false);
                 }
             }
@@ -2677,11 +2743,27 @@ fn const_assert_type_comparable(types: &TypeTable, ty: TyId, depth: u8) -> bool 
                 return false;
             };
             if def.bit_fields.iter().any(|b| b.is_some()) {
-                return false;
+                let Some(members) = types.struct_physical_members(ty) else {
+                    return false;
+                };
+                return members
+                    .iter()
+                    .all(|(mty, _)| const_assert_type_comparable(types, *mty, depth + 1));
             }
             def.fields
                 .iter()
                 .all(|f| const_assert_type_comparable(types, f.ty, depth + 1))
+        }
+        // 2027-01-02 GL-11a R4：枚举可按标签+载荷字段比较（载荷字段递归须可比较）。
+        TyData::Enum(id) => {
+            let Some(def) = types.enum_def(*id) else {
+                return false;
+            };
+            def.variants.iter().all(|v| {
+                v.fields
+                    .iter()
+                    .all(|fty| const_assert_type_comparable(types, *fty, depth + 1))
+            })
         }
         _ => false,
     }

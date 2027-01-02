@@ -5,7 +5,8 @@
 //! - 条件方言：整数/浮点/char/bool 常量运算与比较、`const` 引用、逻辑/位/移位、`as` 转换、`!`；
 //! - 失败诊断：`E-ASSERT-FAILED`（专用码，不是 `E-UNSUPPORTED`），消息带 `const` 名与原因；
 //! - 边界：条件非 bool → `E-TYPE-MISMATCH`；消息必须是常量 `&str`（false 时求值）；
-//!   `assert_eq`/`assert_ne` 支持标量/`&str`/固定数组/元组/普通 struct（无位域，含嵌套/零初始化）；切片/Vec/String 不做；
+//!   `assert_eq`/`assert_ne` 支持标量/`&str`/固定数组/元组/struct（含位域物理成员、嵌套/零初始化）/枚举（标签+载荷字段）；
+//!   切片/Vec/String 不做；
 //!   函数调用/除零 → `E-UNSUPPORTED`（常量求值边界）；
 //!   命名常量重复仍 `E-RESOLVE-DUPLICATE`（匿名豁免不外溢）；`const _: () = 5` 类型错。
 
@@ -135,6 +136,50 @@ fn main() i64 {
 }
 
 #[test]
+fn const_asserts_enums_and_payloads() {
+    const SRC: &str = r#"
+enum E { A, B(i64), C(i64, bool) }
+enum K { X, Y(i64) }
+struct S { k: K, n: i64 }
+struct B { a: u8 : 3, b: u8 : 5 }
+struct C { x: i64, f: B }
+const _: () = assert_eq(E::B(1i64), E::B(1i64))
+const _: () = assert_ne(E::A, E::B(1i64))
+const _: () = assert_eq(E::C(1i64, true), E::C(1i64, true))
+const _: () = assert_eq(S(K::Y(3i64), 4i64), S(K::Y(3i64), 4i64))
+const _: () = assert_ne(K::X, K::Y(3i64))
+const _: () = assert_eq(B(1u8, 2u8), B(1u8, 2u8))
+const _: () = assert_ne(B(1u8, 2u8), B(1u8, 3u8))
+const _: () = assert_eq(C(9i64, B(1u8, 2u8)), C(9i64, B(1u8, 2u8)))
+fn main() i64 {
+    return 0i64
+}
+"#;
+    let src = source("const_assert_enum.man", SRC);
+    let home = target_home("enum");
+    let (exit, out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(exit, Some(0), "枚举常量断言应 --check 通过：{out}{err}");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "枚举常量断言 --run 应返回 0：{out}{err}");
+
+    const FAIL: &str = r#"
+enum E { A, B(i64), C(i64, bool) }
+const _: () = assert_eq(E::C(1i64, true), E::C(2i64, true))
+fn main() i64 {
+    return 0i64
+}
+"#;
+    let fail = source("const_assert_enum_fail.man", FAIL);
+    let (exit, _out, err) = run_in(&home, &["--check", fail.to_str().expect("utf8")]);
+    assert_eq!(exit, Some(1), "不同的枚举载荷应断言失败：{err}");
+    assert!(
+        err.contains("E-ASSERT-FAILED") && err.contains("两值不相等"),
+        "应报 E-ASSERT-FAILED：{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+#[test]
 fn const_assert_failures_use_dedicated_diagnostic() {
     let cases: &[(&str, &str, &str)] = &[
         (
@@ -241,12 +286,6 @@ fn const_assert_boundaries_are_checked() {
             "const _: () = 5i64\nfn main() i64 {\n    return 0i64\n}\n",
             "E-TYPE-MISMATCH",
             "常量初值",
-        ),
-        (
-            "bitfield_struct_eq.man",
-            "struct B { a: u8 : 3, b: u8 : 5 }\nconst _: () = assert_eq(B(1u8, 2u8), B(1u8, 2u8))\nfn main() i64 {\n    return 0i64\n}\n",
-            "E-UNSUPPORTED",
-            "`assert_eq` 支持同类型标量",
         ),
         (
             "named_duplicate.man",

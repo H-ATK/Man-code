@@ -10466,11 +10466,28 @@ impl Checker<'_> {
                     return false;
                 };
                 if def.bit_fields.iter().any(|b| b.is_some()) {
-                    return false;
+                    // 2027-01-02 GL-11a R4：位域 struct 按物理成员（普通字段 + 位域存储单元）可比较。
+                    let Some(members) = self.types.struct_physical_members(t) else {
+                        return false;
+                    };
+                    return members
+                        .iter()
+                        .all(|(mty, _)| self.const_eq_comparable(*mty, depth + 1));
                 }
                 def.fields
                     .iter()
                     .all(|f| self.const_eq_comparable(f.ty, depth + 1))
+            }
+            // 2027-01-02 GL-11a R4：枚举常量 assert_eq/ne——标签 + 载荷字段递归可比较。
+            l_types::TyData::Enum(id) => {
+                let Some(def) = self.types.enum_def(*id) else {
+                    return false;
+                };
+                def.variants.iter().all(|v| {
+                    v.fields
+                        .iter()
+                        .all(|fty| self.const_eq_comparable(*fty, depth + 1))
+                })
             }
             _ => false,
         }
