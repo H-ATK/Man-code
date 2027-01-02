@@ -9030,6 +9030,39 @@ impl<'a> Mono<'a> {
         Some(map)
     }
 
+    /// 轻量推断结果 → 可交给 `bind_args` 的显式前缀（尾部缺失形参须有默认值；
+    /// 缺失后若再出现已推断形参则为位置缺口，返回 None）。
+    fn inferred_prefix_args(
+        &self,
+        tparams: &[ast::TypeParam],
+        inferred: &[Option<Type>],
+    ) -> Option<Vec<Type>> {
+        let mut out = Vec::new();
+        let mut missing = false;
+        for (idx, p) in tparams.iter().enumerate() {
+            match inferred.get(idx).and_then(|x| x.as_ref()) {
+                Some(t) => {
+                    if missing {
+                        return None;
+                    }
+                    out.push(t.clone());
+                }
+                None => {
+                    let has_default = if p.is_const {
+                        p.default.is_some()
+                    } else {
+                        p.default_ty.is_some()
+                    };
+                    if !has_default {
+                        return None;
+                    }
+                    missing = true;
+                }
+            }
+        }
+        Some(out)
+    }
+
     /// 把声明类型模式（`&mut Vec<T>`、`(T, U)`、`[T; N]`、`Pair<T, u8>` 等）与实际
     /// 推断出的类型统一，绑定仍未知的顶层类型形参；已绑定的形参保留首次结果，冲突交给
     /// 后续既有类型检查拒绝。
@@ -9490,7 +9523,11 @@ impl<'a> Mono<'a> {
             }
         }
         let (imp, m) = found?;
-        if imp.type_params.iter().any(|p| p.is_const) || m.type_params.iter().any(|p| p.is_const) {
+        if imp.type_params.iter().any(|p| p.is_const)
+            || m.type_params
+                .iter()
+                .any(|p| p.is_const && p.default.is_none())
+        {
             return None;
         }
         let (impl_args, method_args) = if let Some(explicit) = explicit_impl_args {
@@ -9517,10 +9554,7 @@ impl<'a> Mono<'a> {
                 self.infer_type_params_from_type(&ret_ty, exp, &m.type_params, &mut inferred);
             }
             self.fill_inferred_type_defaults(&m.type_params, &mut inferred);
-            if inferred.iter().any(|x| x.is_none()) {
-                return None;
-            }
-            let raw: Vec<Type> = inferred.into_iter().flatten().collect();
+            let raw = self.inferred_prefix_args(&m.type_params, &inferred)?;
             let method_args = self.bind_args(&m.name, &m.type_params, &raw, span)?;
             (impl_args, method_args)
         } else {
@@ -9533,10 +9567,10 @@ impl<'a> Mono<'a> {
                 self.infer_type_params_from_type(ret, exp, &all_tparams, &mut inferred);
             }
             self.fill_inferred_type_defaults(&all_tparams, &mut inferred);
-            if inferred.iter().any(|x| x.is_none()) {
+            let raw = self.inferred_prefix_args(&all_tparams, &inferred)?;
+            if raw.len() < imp.type_params.len() {
                 return None;
             }
-            let raw: Vec<Type> = inferred.into_iter().flatten().collect();
             let (impl_raw, method_raw) = raw.split_at(imp.type_params.len());
             let impl_args = self.bind_args(root, &imp.type_params, impl_raw, span)?;
             let method_args = self.bind_args(&m.name, &m.type_params, method_raw, span)?;
@@ -9560,6 +9594,11 @@ impl<'a> Mono<'a> {
             .collect::<Vec<_>>()
             .join("$");
         let mangled = format!("{}${suffix}", m.name);
+        let (_, method_consts, method_suffixes) = self.type_consts(&m.type_params, &method_args);
+        let prev_consts = std::mem::take(&mut self.cur_consts);
+        let prev_suffixes = std::mem::take(&mut self.cur_const_suffixes);
+        self.cur_consts = method_consts;
+        self.cur_const_suffixes = method_suffixes;
         let key = (spec.clone(), m.name.clone(), suffix);
         if self.method_dedup.contains(&key) {
             let params = m
@@ -9567,12 +9606,16 @@ impl<'a> Mono<'a> {
                 .iter()
                 .map(|p| subst_type(&self.ty(&p.ty, &full_map), map))
                 .collect();
+            self.cur_consts = prev_consts;
+            self.cur_const_suffixes = prev_suffixes;
             return Some((spec, mangled, params));
         }
         self.method_dedup.insert(key);
         let saved_self = self.current_self_ty.replace(Type::Named(spec.clone()));
         let nf = self.rewrite_fn(m, &full_map, &mangled);
         self.current_self_ty = saved_self;
+        self.cur_consts = prev_consts;
+        self.cur_const_suffixes = prev_suffixes;
         let params: Vec<Type> = nf.params.iter().map(|p| p.ty.clone()).collect();
         self.generated_impls.push(Item::Impl(ImplDecl {
             attrs: imp.attrs.clone(),
