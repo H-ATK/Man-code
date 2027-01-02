@@ -2339,19 +2339,39 @@ fn eval_const_block_impl(
                         while let TyData::Ref { inner, .. } = types.data(core) {
                             core = *inner;
                         }
-                        let (elem, len) = match types.data(core).clone() {
-                            TyData::Array { elem, len } => (elem, len),
+                        let (all, len) = match types.data(core).clone() {
+                            TyData::Array { elem, len } => {
+                                let all = eval_const_array_items(
+                                    base_expr, base_ty, elem, len, iter.span, types, consts, fns,
+                                    ctx,
+                                )?;
+                                (all, len)
+                            }
+                            // 2027-01-02 GL-11a：切片形参/切片表达式的再切片（`for x in s[1..3]`）。
+                            TyData::Slice(_) => {
+                                let v = eval_const_expr(
+                                    base_expr, base_ty, types, consts, fns, ctx,
+                                )?;
+                                let all = match v {
+                                    GlobalInit::Aggregate(xs) => xs,
+                                    _ => {
+                                        return Err((
+                                            iter.span,
+                                            "const fn 的 for-each 切片基不是常量切片".to_string(),
+                                        ))
+                                    }
+                                };
+                                let len = all.len() as u64;
+                                (all, len)
+                            }
                             _ => {
                                 return Err((
                                     iter.span,
-                                    "const fn 的 for-each 切片基只支持数组（Vec/切片基暂不支持）"
+                                    "const fn 的 for-each 切片基只支持数组/切片（Vec 基暂不支持）"
                                         .to_string(),
                                 ))
                             }
                         };
-                        let all = eval_const_array_items(
-                            base_expr, base_ty, elem, len, iter.span, types, consts, fns, ctx,
-                        )?;
                         let Some(usize_ty) = start.ty.or_else(|| end.as_ref().and_then(|e| e.ty))
                         else {
                             return Err((
