@@ -1519,3 +1519,39 @@ fn main() i64 {
         "const 求值枚举 const 方法（match *self、K::A/K::B 接收者、*self 赋值、链式调用）应 exit 0：{out}{err}"
     );
 }
+
+#[test]
+fn const_generic_fn_trait_method_run() {
+    let body = r#"
+trait Val {
+    fn val(&self) usize
+}
+struct Q {
+    a: usize
+}
+impl Val for Q {
+    const fn val(&self) usize { return self.a }
+}
+const fn useq(x: usize) usize {
+    let q = Q(x)
+    return q.val()
+}
+const fn chainq(x: usize) usize {
+    return Q(x + 1usize).val()
+}
+fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
+fn main() i64 {
+    let q = Q(3usize)
+    if q.val() != 3usize { return 99i64 }
+    if buf::<useq(4usize)>([0u8; 4]) != 4i64 { return 1i64 }
+    if buf::<chainq(6usize)>([0u8; 7]) != 7i64 { return 2i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("trait-method", body, "--run");
+    assert_eq!(
+        c,
+        Some(0),
+        "const 求值 trait impl const 方法（impl Val for Q）应 exit 0：{out}{err}"
+    );
+}

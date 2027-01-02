@@ -1212,7 +1212,7 @@ impl<'a> Mono<'a> {
                 Item::Impl(imp) if !imp.type_params.is_empty() => {
                     // 2027-01-02 GL-11a：泛型 impl（仅类型形参）的 const 方法也注册给 const 求值；
                     // 含 const 形参的 impl 不在此列（函数体引用的 const 形参尚无绑定）。
-                    if imp.trait_name.is_none() && imp.type_params.iter().all(|p| !p.is_const) {
+                    if imp.type_params.iter().all(|p| !p.is_const) {
                         let self_name = match &imp.self_ty {
                             ast::Type::Named(n) => Some(n.clone()),
                             ast::Type::Generic { name, .. } => Some(name.clone()),
@@ -1221,14 +1221,20 @@ impl<'a> Mono<'a> {
                         if let Some(self_name) = self_name {
                             for m in &imp.methods {
                                 if m.is_const && !m.is_decl && m.type_params.is_empty() {
-                                    const_methods.insert((self_name.clone(), m.name.clone()), m);
+                                    let key = (self_name.clone(), m.name.clone());
+                                    // trait impl 方法仅在无同名 inherent 方法时注册。
+                                    if imp.trait_name.is_some() && const_methods.contains_key(&key)
+                                    {
+                                        continue;
+                                    }
+                                    const_methods.insert(key, m);
                                 }
                             }
                         }
                     }
                     generic_impls.push(imp);
                 }
-                Item::Impl(imp) if imp.trait_name.is_none() => {
+                Item::Impl(imp) => {
                     let self_name = match &imp.self_ty {
                         ast::Type::Named(n) => Some(n.clone()),
                         ast::Type::Generic { name, .. } => Some(name.clone()),
@@ -1237,7 +1243,12 @@ impl<'a> Mono<'a> {
                     if let Some(self_name) = self_name {
                         for m in &imp.methods {
                             if m.is_const && !m.is_decl && m.type_params.is_empty() {
-                                const_methods.insert((self_name.clone(), m.name.clone()), m);
+                                let key = (self_name.clone(), m.name.clone());
+                                // trait impl 方法仅在无同名 inherent 方法时注册（inherent 优先）。
+                                if imp.trait_name.is_some() && const_methods.contains_key(&key) {
+                                    continue;
+                                }
+                                const_methods.insert(key, m);
                             }
                         }
                     }
