@@ -607,6 +607,14 @@ enum LenFnFlow {
     Continue,
 }
 
+/// 2027-01-02 GL-11a：聚合返回 const fn 符号求值的控制流结果。
+enum AggFlow {
+    Normal,
+    Value(ast::Expr),
+    Break,
+    Continue,
+}
+
 /// 2027-01-02 GL-11a：长度位置 const fn 求值的词法作用域替换环境。
 ///
 /// 局部以已闭合的表达式存储（参数/`let`/赋值都替换掉更内层局部）；`undo` 记录块内 `let`
@@ -3855,58 +3863,79 @@ impl Resolver<'_> {
                 "const fn `{name}` 没有返回类型，不能用于聚合字段/下标"
             ));
         };
-        let mut locals: HashMap<String, ast::Expr> = HashMap::new();
+        let mut env = LenLocals::new();
+        env.push_scope();
         for (p, a) in f.params.iter().zip(args.iter()) {
-            locals.insert(p.name.clone(), a.clone());
+            env.declare(p.name.clone(), a.clone());
         }
-        match self.aggregate_block(name, &f.body, &mut locals, 0)? {
-            Some(expr) => Ok((ret, expr)),
-            None => Err(format!("const fn `{name}` 没有返回值")),
+        let mut fuel = 4096u32;
+        match self.aggregate_block(name, &f.body, &mut env, 0, &mut fuel)? {
+            AggFlow::Value(expr) => Ok((ret, expr)),
+            AggFlow::Normal => Err(format!("const fn `{name}` 没有返回值")),
+            AggFlow::Break | AggFlow::Continue => {
+                Err("const fn 的 `break`/`continue` 只能出现在循环里".to_string())
+            }
         }
     }
 
-    /// 2027-01-02 GL-11a：聚合返回 const fn 的符号块执行（`let`/`if`/`else`/`return`/尾表达式）。
-    /// 返回 Some(聚合表达式) 表示某条路径返回；None 表示块正常结束。
+    /// 2027-01-02 GL-11a：聚合返回 const fn 的符号块执行（`let`/局部赋值/`if`/循环/`break`/
+    /// `continue`/`return`/尾表达式）。
     fn aggregate_block(
         &self,
         name: &str,
         block: &ast::Block,
-        locals: &mut HashMap<String, ast::Expr>,
+        env: &mut LenLocals,
         depth: u8,
-    ) -> Result<Option<ast::Expr>, String> {
+        fuel: &mut u32,
+    ) -> Result<AggFlow, String> {
         if depth > 16 {
             return Err(format!("const fn `{name}` 返回聚合的分支嵌套过深"));
         }
+        env.push_scope();
+        let mut flow = AggFlow::Normal;
         for stmt in &block.stmts {
-            if let Some(v) = self.aggregate_stmt(name, stmt, locals, depth)? {
-                return Ok(Some(v));
+            match self.aggregate_stmt(name, stmt, env, depth, fuel) {
+                Ok(f) => {
+                    if !matches!(f, AggFlow::Normal) {
+                        flow = f;
+                        break;
+                    }
+                }
+                Err(e) => {
+                    env.pop_scope();
+                    return Err(e);
+                }
             }
         }
-        match &block.tail {
-            Some(tail) => Ok(Some(subst_len_locals(tail, locals))),
-            None => Ok(None),
+        if matches!(flow, AggFlow::Normal) {
+            if let Some(tail) = &block.tail {
+                flow = AggFlow::Value(subst_len_locals(tail, &env.values));
+            }
         }
+        env.pop_scope();
+        Ok(flow)
     }
 
     fn aggregate_stmt(
         &self,
         name: &str,
         stmt: &ast::Stmt,
-        locals: &mut HashMap<String, ast::Expr>,
+        env: &mut LenLocals,
         depth: u8,
-    ) -> Result<Option<ast::Expr>, String> {
+        fuel: &mut u32,
+    ) -> Result<AggFlow, String> {
         match stmt {
             ast::Stmt::Let {
                 pat: ast::Pat::Ident { name: local, .. },
                 init: Some(init),
                 ..
             } => {
-                let e = subst_len_locals(init, locals);
-                locals.insert(local.clone(), e);
-                Ok(None)
+                let e = subst_len_locals(init, &env.values);
+                env.declare(local.clone(), e);
+                Ok(AggFlow::Normal)
             }
             ast::Stmt::Return { value: Some(e), .. } => {
-                Ok(Some(subst_len_locals(e, locals)))
+                Ok(AggFlow::Value(subst_len_locals(e, &env.values)))
             }
             ast::Stmt::If {
                 cond,
@@ -3914,20 +3943,132 @@ impl Resolver<'_> {
                 otherwise,
                 ..
             } => {
-                let ce = subst_len_locals(cond, locals);
+                let ce = subst_len_locals(cond, &env.values);
                 let b = self.eval_agg_cond(&ce)?;
                 if b {
-                    let mut branch = locals.clone();
-                    self.aggregate_block(name, then, &mut branch, depth + 1)
+                    self.aggregate_block(name, then, env, depth + 1, fuel)
                 } else if let Some(other) = otherwise {
-                    let mut branch = locals.clone();
-                    self.aggregate_stmt(name, other, &mut branch, depth + 1)
+                    self.aggregate_stmt(name, other, env, depth + 1, fuel)
                 } else {
-                    Ok(None)
+                    Ok(AggFlow::Normal)
                 }
             }
+            ast::Stmt::While { cond, body, .. } => {
+                loop {
+                    if *fuel == 0 {
+                        return Err("const fn 循环迭代次数超过预算（4096）".to_string());
+                    }
+                    *fuel -= 1;
+                    let ce = subst_len_locals(cond, &env.values);
+                    if !self.eval_agg_cond(&ce)? {
+                        break;
+                    }
+                    match self.aggregate_block(name, body, env, depth + 1, fuel)? {
+                        AggFlow::Normal => {}
+                        AggFlow::Continue => continue,
+                        AggFlow::Break => break,
+                        AggFlow::Value(v) => return Ok(AggFlow::Value(v)),
+                    }
+                }
+                Ok(AggFlow::Normal)
+            }
+            ast::Stmt::Loop { body, .. } => {
+                loop {
+                    if *fuel == 0 {
+                        return Err("const fn 循环迭代次数超过预算（4096）".to_string());
+                    }
+                    *fuel -= 1;
+                    match self.aggregate_block(name, body, env, depth + 1, fuel)? {
+                        AggFlow::Normal => {}
+                        AggFlow::Continue => continue,
+                        AggFlow::Break => break,
+                        AggFlow::Value(v) => return Ok(AggFlow::Value(v)),
+                    }
+                }
+                Ok(AggFlow::Normal)
+            }
+            ast::Stmt::For {
+                var, start, end, body, ..
+            } => {
+                let se = subst_len_locals(start, &env.values);
+                let ee = subst_len_locals(end, &env.values);
+                let mut i = self.eval_len_index_int(&se, &mut Vec::new(), 0)?;
+                let e = self.eval_len_index_int(&ee, &mut Vec::new(), 0)?;
+                let span = start.span();
+                while i < e {
+                    if *fuel == 0 {
+                        return Err("const fn 循环迭代次数超过预算（4096）".to_string());
+                    }
+                    *fuel -= 1;
+                    env.push_scope();
+                    env.declare(
+                        var.clone(),
+                        ast::Expr::Int {
+                            value: i,
+                            suffix: None,
+                            span,
+                        },
+                    );
+                    let flow = self.aggregate_block(name, body, env, depth + 1, fuel);
+                    env.pop_scope();
+                    match flow? {
+                        AggFlow::Normal | AggFlow::Continue => {}
+                        AggFlow::Break => break,
+                        AggFlow::Value(v) => return Ok(AggFlow::Value(v)),
+                    }
+                    i = match i.checked_add(1) {
+                        Some(n) => n,
+                        None => break,
+                    };
+                }
+                Ok(AggFlow::Normal)
+            }
+            ast::Stmt::Break(_) => Ok(AggFlow::Break),
+            ast::Stmt::Continue(_) => Ok(AggFlow::Continue),
+            ast::Stmt::Assign { place, value, .. } => {
+                let ast::Expr::Path(local, _) = place else {
+                    return Err(
+                        "const fn 聚合返回时暂只支持给局部变量赋值（不支持字段/下标/解引用赋值）"
+                            .to_string(),
+                    );
+                };
+                let e = subst_len_locals(value, &env.values);
+                if !env.assign(local, e) {
+                    return Err(format!(
+                        "const fn 聚合返回时不能给 `{local}` 赋值（只支持局部变量/参数）"
+                    ));
+                }
+                Ok(AggFlow::Normal)
+            }
+            ast::Stmt::AssignOp {
+                place,
+                op,
+                value,
+                span,
+            } => {
+                let ast::Expr::Path(local, _) = place else {
+                    return Err(
+                        "const fn 聚合返回时暂只支持给局部变量复合赋值（不支持字段/下标/解引用）"
+                            .to_string(),
+                    );
+                };
+                if !env.values.contains_key(local) {
+                    return Err(format!(
+                        "const fn 聚合返回时不能给 `{local}` 赋值（只支持局部变量/参数）"
+                    ));
+                }
+                let bin = ast::Expr::Binary {
+                    op: *op,
+                    lhs: Box::new(ast::Expr::Path(local.clone(), *span)),
+                    rhs: Box::new(value.clone()),
+                    span: *span,
+                };
+                let e = subst_len_locals(&bin, &env.values);
+                env.assign(local, e);
+                Ok(AggFlow::Normal)
+            }
             _ => Err(format!(
-                "const fn `{name}` 返回聚合时暂只支持 `let`、`if`/`else`、`return`/尾表达式；循环/赋值等后续"
+                "const fn `{name}` 返回聚合时暂只支持 `let`、局部赋值、`if`/`else`、`while`/`loop`/`for`、`break`/`continue`、`return`/尾表达式；字段/下标赋值等后续"
             )),
         }
     }

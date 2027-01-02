@@ -171,6 +171,24 @@ const fn mkmatch(x: usize) Pair {
 }
 const PM: Pair = mkmatch(0usize)
 const PN: Pair = mkmatch(5usize)
+const fn mkloop(n: usize) Pair {
+    let mut i = 0usize
+    let mut s = 0usize
+    while i < n {
+        s += i
+        i += 1usize
+    }
+    return Pair(s, s + 1usize)
+}
+const PL: Pair = mkloop(4usize)
+const fn mkfor(n: usize) Pair {
+    let mut t = 0usize
+    for i in 0usize..n {
+        t += i
+    }
+    return Pair(t, n)
+}
+const PF: Pair = mkfor(3usize)
 fn f<const N: usize = twice(3usize)>(x: [u8; N]) i64 {
     return N as i64
 }
@@ -214,6 +232,8 @@ fn main() i64 {
     if f::<PJ.b>([0u8; 4]) != 4i64 { return 33i64 }
     if f::<PM.a>([0u8; 1]) != 1i64 { return 34i64 }
     if f::<PN.b>([0u8; 4]) != 4i64 { return 35i64 }
+    if f::<PL.a>([0u8; 6]) != 6i64 { return 36i64 }
+    if f::<PF.b>([0u8; 3]) != 3i64 { return 37i64 }
     return 0i64
 }
 "#;
@@ -248,9 +268,9 @@ fn const_generic_fn_boundaries_are_diagnosed() {
         ),
         (
             "nonlinear_aggregate",
-            "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkloop(n: usize) Pair { let mut i = 0usize\n while i < n { i += 1usize }\n return Pair(i, i + 1usize) }\nconst PL: Pair = mkloop(1usize)\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<PL.a>() }\n",
+            "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkfield(x: usize) Pair { let mut p = Pair(1usize, 2usize)\n p.a = x\n return p }\nconst PX: Pair = mkfield(7usize)\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<PX.a>() }\n",
             "E-TYPE-MISMATCH",
-            "循环/赋值",
+            "字段/下标",
         ),
         (
             "arity",

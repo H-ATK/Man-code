@@ -269,6 +269,65 @@ impl ConstFnEnv {
     }
 }
 
+/// 2027-01-02 GL-11a：聚合返回 const fn 符号求值的控制流结果。
+enum AggFlow {
+    Normal,
+    Value(Expr),
+    Break,
+    Continue,
+}
+
+/// 2027-01-02 GL-11a：聚合返回 const fn 符号求值的词法作用域环境（`let` 遮蔽可恢复、
+/// 对既有局部的赋值持久）。
+struct AggEnv {
+    values: HashMap<String, Expr>,
+    undo: Vec<Vec<(String, Option<Expr>)>>,
+}
+
+impl AggEnv {
+    fn new() -> Self {
+        Self {
+            values: HashMap::new(),
+            undo: Vec::new(),
+        }
+    }
+
+    fn push_scope(&mut self) {
+        self.undo.push(Vec::new());
+    }
+
+    fn pop_scope(&mut self) {
+        if let Some(record) = self.undo.pop() {
+            for (name, old) in record.into_iter().rev() {
+                match old {
+                    Some(v) => {
+                        self.values.insert(name, v);
+                    }
+                    None => {
+                        self.values.remove(&name);
+                    }
+                }
+            }
+        }
+    }
+
+    fn declare(&mut self, name: String, v: Expr) {
+        let old = self.values.insert(name.clone(), v);
+        if let Some(top) = self.undo.last_mut() {
+            top.push((name, old));
+        }
+    }
+
+    fn assign(&mut self, name: &str, v: Expr) -> bool {
+        if self.values.contains_key(name) {
+            self.values.insert(name.to_string(), v);
+            true
+        } else {
+            false
+        }
+    }
+}
+
 /// 2027-01-01 GL-11a：const 参数声明的类型（`usize`/`bool`/`char`；parser 拒其它）。
 #[derive(Clone, Copy, PartialEq)]
 enum ConstParamKind {
@@ -1959,8 +2018,8 @@ impl<'a> Mono<'a> {
 
     /// GL-11a（2027-01-01）：const 实参里的聚合字段访问——把 base 解析成聚合初值 AST 后取字段。
     /// 支持顶层 `const` 元组/结构体、嵌套字段与别名链；const 参数（整数）取字段明确报错。
-    /// 2027-01-02 GL-11a：聚合返回的 const fn（`let`/`if`/`else`/`return`/尾表达式）——
-    /// 把实参代入返回表达式；循环/赋值等暂拒。
+    /// 2027-01-02 GL-11a：聚合返回的 const fn（`let`/局部赋值/`if`/循环/`break`/`continue`/
+    /// `return`/尾表达式）——把实参代入返回表达式；字段/下标赋值等暂拒。
     fn const_fn_aggregate_return(
         &self,
         name: &str,
@@ -1977,79 +2036,230 @@ impl<'a> Mono<'a> {
                 args.len()
             ));
         }
-        let mut locals: HashMap<String, Expr> = HashMap::new();
+        let mut env = AggEnv::new();
+        env.push_scope();
         for (p, a) in f.params.iter().zip(args.iter()) {
-            locals.insert(p.name.clone(), a.clone());
+            env.declare(p.name.clone(), a.clone());
         }
-        self.aggregate_block(name, &f.body, &mut locals, bound, 0)?
-            .ok_or_else(|| format!("const fn `{name}` 没有返回值"))
+        let mut fuel = 4096u32;
+        match self.aggregate_block(name, &f.body, &mut env, bound, 0, &mut fuel)? {
+            AggFlow::Value(expr) => Ok(expr),
+            AggFlow::Normal => Err(format!("const fn `{name}` 没有返回值")),
+            AggFlow::Break | AggFlow::Continue => {
+                Err("const fn 的 `break`/`continue` 只能出现在循环里".to_string())
+            }
+        }
     }
 
-    /// 2027-01-02 GL-11a：聚合返回 const fn 的符号块执行（`let`/`if`/`else`/`return`/尾表达式）。
+    /// 2027-01-02 GL-11a：聚合返回 const fn 的符号块执行（`let`/赋值/`if`/循环/`break`/
+    /// `continue`/`return`/尾表达式）。
     fn aggregate_block(
         &self,
         name: &str,
         block: &Block,
-        locals: &mut HashMap<String, Expr>,
+        env: &mut AggEnv,
         bound: &HashMap<String, ConstArgValue>,
         depth: u8,
-    ) -> Result<Option<Expr>, String> {
+        fuel: &mut u32,
+    ) -> Result<AggFlow, String> {
         if depth > 16 {
             return Err(format!("const fn `{name}` 返回聚合的分支嵌套过深"));
         }
+        env.push_scope();
+        let mut flow = AggFlow::Normal;
         for stmt in &block.stmts {
-            if let Some(v) = self.aggregate_stmt(name, stmt, locals, bound, depth)? {
-                return Ok(Some(v));
+            match self.aggregate_stmt(name, stmt, env, bound, depth, fuel) {
+                Ok(f) => {
+                    if !matches!(f, AggFlow::Normal) {
+                        flow = f;
+                        break;
+                    }
+                }
+                Err(e) => {
+                    env.pop_scope();
+                    return Err(e);
+                }
             }
         }
-        match &block.tail {
-            Some(tail) => Ok(Some(subst_expr_map(tail, locals))),
-            None => Ok(None),
+        if matches!(flow, AggFlow::Normal) {
+            if let Some(tail) = &block.tail {
+                flow = AggFlow::Value(subst_expr_map(tail, &env.values));
+            }
         }
+        env.pop_scope();
+        Ok(flow)
     }
 
     fn aggregate_stmt(
         &self,
         name: &str,
         stmt: &Stmt,
-        locals: &mut HashMap<String, Expr>,
+        env: &mut AggEnv,
         bound: &HashMap<String, ConstArgValue>,
         depth: u8,
-    ) -> Result<Option<Expr>, String> {
+        fuel: &mut u32,
+    ) -> Result<AggFlow, String> {
         match stmt {
             Stmt::Let {
                 pat: Pat::Ident { name: local, .. },
                 init: Some(init),
                 ..
             } => {
-                let e = subst_expr_map(init, locals);
-                locals.insert(local.clone(), e);
-                Ok(None)
+                let e = subst_expr_map(init, &env.values);
+                env.declare(local.clone(), e);
+                Ok(AggFlow::Normal)
             }
-            Stmt::Return { value: Some(e), .. } => Ok(Some(subst_expr_map(e, locals))),
+            Stmt::Return { value: Some(e), .. } => {
+                Ok(AggFlow::Value(subst_expr_map(e, &env.values)))
+            }
             Stmt::If {
                 cond,
                 then,
                 otherwise,
                 ..
             } => {
-                let ce = subst_expr_map(cond, locals);
+                let ce = subst_expr_map(cond, &env.values);
                 let cv = self.eval_const_expr_hint(&ce, bound, depth.saturating_add(1), None)?;
                 let ConstArgValue::Bool(b) = cv else {
                     return Err(format!("const fn `{name}` 的 `if` 条件必须是 bool 常量"));
                 };
                 if b {
-                    let mut branch = locals.clone();
-                    self.aggregate_block(name, then, &mut branch, bound, depth + 1)
+                    self.aggregate_block(name, then, env, bound, depth + 1, fuel)
                 } else if let Some(other) = otherwise {
-                    let mut branch = locals.clone();
-                    self.aggregate_stmt(name, other, &mut branch, bound, depth + 1)
+                    self.aggregate_stmt(name, other, env, bound, depth + 1, fuel)
                 } else {
-                    Ok(None)
+                    Ok(AggFlow::Normal)
                 }
             }
+            Stmt::While { cond, body, .. } => {
+                loop {
+                    if *fuel == 0 {
+                        return Err("const fn 循环迭代次数超过预算（4096）".to_string());
+                    }
+                    *fuel -= 1;
+                    let ce = subst_expr_map(cond, &env.values);
+                    let cv = self.eval_const_expr_hint(
+                        &ce,
+                        bound,
+                        depth.saturating_add(1),
+                        None,
+                    )?;
+                    let ConstArgValue::Bool(b) = cv else {
+                        return Err("const fn 的 `while` 条件必须是 bool 常量".to_string());
+                    };
+                    if !b {
+                        break;
+                    }
+                    match self.aggregate_block(name, body, env, bound, depth + 1, fuel)? {
+                        AggFlow::Normal => {}
+                        AggFlow::Continue => continue,
+                        AggFlow::Break => break,
+                        AggFlow::Value(v) => return Ok(AggFlow::Value(v)),
+                    }
+                }
+                Ok(AggFlow::Normal)
+            }
+            Stmt::Loop { body, .. } => {
+                loop {
+                    if *fuel == 0 {
+                        return Err("const fn 循环迭代次数超过预算（4096）".to_string());
+                    }
+                    *fuel -= 1;
+                    match self.aggregate_block(name, body, env, bound, depth + 1, fuel)? {
+                        AggFlow::Normal => {}
+                        AggFlow::Continue => continue,
+                        AggFlow::Break => break,
+                        AggFlow::Value(v) => return Ok(AggFlow::Value(v)),
+                    }
+                }
+                Ok(AggFlow::Normal)
+            }
+            Stmt::For {
+                var, start, end, body, ..
+            } => {
+                let se = subst_expr_map(start, &env.values);
+                let ee = subst_expr_map(end, &env.values);
+                let s = self.eval_const_expr_hint(&se, bound, 0, None)?;
+                let e = self.eval_const_expr_hint(&ee, bound, 0, None)?;
+                let (ConstArgValue::Int(s), ConstArgValue::Int(e)) = (s, e) else {
+                    return Err("const fn 的 `for` 范围两端必须是整数常量".to_string());
+                };
+                let span = start.span();
+                let mut i = s;
+                while i < e {
+                    if *fuel == 0 {
+                        return Err("const fn 循环迭代次数超过预算（4096）".to_string());
+                    }
+                    *fuel -= 1;
+                    env.push_scope();
+                    env.declare(
+                        var.clone(),
+                        Expr::Int {
+                            value: i,
+                            suffix: None,
+                            span,
+                        },
+                    );
+                    let flow = self.aggregate_block(name, body, env, bound, depth + 1, fuel);
+                    env.pop_scope();
+                    match flow? {
+                        AggFlow::Normal | AggFlow::Continue => {}
+                        AggFlow::Break => break,
+                        AggFlow::Value(v) => return Ok(AggFlow::Value(v)),
+                    }
+                    i = match i.checked_add(1) {
+                        Some(n) => n,
+                        None => break,
+                    };
+                }
+                Ok(AggFlow::Normal)
+            }
+            Stmt::Break(_) => Ok(AggFlow::Break),
+            Stmt::Continue(_) => Ok(AggFlow::Continue),
+            Stmt::Assign { place, value, .. } => {
+                let Expr::Path(local, _) = place else {
+                    return Err(
+                        "const fn 聚合返回时暂只支持给局部变量赋值（不支持字段/下标/解引用赋值）"
+                            .to_string(),
+                    );
+                };
+                let e = subst_expr_map(value, &env.values);
+                if !env.assign(local, e) {
+                    return Err(format!(
+                        "const fn 聚合返回时不能给 `{local}` 赋值（只支持局部变量/参数）"
+                    ));
+                }
+                Ok(AggFlow::Normal)
+            }
+            Stmt::AssignOp {
+                place,
+                op,
+                value,
+                span,
+            } => {
+                let Expr::Path(local, _) = place else {
+                    return Err(
+                        "const fn 聚合返回时暂只支持给局部变量复合赋值（不支持字段/下标/解引用）"
+                            .to_string(),
+                    );
+                };
+                if !env.values.contains_key(local) {
+                    return Err(format!(
+                        "const fn 聚合返回时不能给 `{local}` 赋值（只支持局部变量/参数）"
+                    ));
+                }
+                let bin = Expr::Binary {
+                    op: *op,
+                    lhs: Box::new(Expr::Path(local.clone(), *span)),
+                    rhs: Box::new(value.clone()),
+                    span: *span,
+                };
+                let e = subst_expr_map(&bin, &env.values);
+                env.assign(local, e);
+                Ok(AggFlow::Normal)
+            }
             _ => Err(format!(
-                "const fn `{name}` 返回聚合时暂只支持 `let`、`if`/`else`、`return`/尾表达式；循环/赋值等后续"
+                "const fn `{name}` 返回聚合时暂只支持 `let`、局部赋值、`if`/`else`、`while`/`loop`/`for`、`break`/`continue`、`return`/尾表达式；字段/下标赋值等后续"
             )),
         }
     }
