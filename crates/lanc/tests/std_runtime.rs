@@ -416,6 +416,30 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             vec!["--check"],
             "E-TYPE-MISMATCH",
         ),
+        (
+            "freestanding_alloc_try",
+            "let _o: Option<*mut u8> = std::alloc::try_alloc(8usize, 8usize)",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-STD-UNAVAILABLE",
+        ),
+        (
+            "alloc_try_wrong_arity",
+            "let _o: Option<*mut u8> = std::alloc::try_alloc(8usize)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "alloc_try_nonliteral_align",
+            "let n: usize = 8usize\n    let _o: Option<*mut u8> = std::alloc::try_alloc(8usize, n)",
+            vec!["--check"],
+            "E-UNSUPPORTED",
+        ),
+        (
+            "alloc_try_wrong_size_type",
+            "let _o: Option<*mut u8> = std::alloc::try_alloc(1i64, 8usize)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
     ];
     for (tag, body, args, code) in cases {
         let p = dir.join(format!("{tag}.man"));
@@ -1043,4 +1067,78 @@ fn main() i64 {{
     );
     assert_eq!(run.stdout, b"out-hi", "stdout 句柄应写出 out-hi");
     assert_eq!(run.stderr, b"err-hi", "stderr 句柄应写出 err-hi");
+}
+
+/// 正例：`std::alloc::try_alloc(size: usize, align: usize) -> Option<*mut u8>` 与
+/// `std::alloc::try_alloc_zeroed(...)`：Some 得到可读写指针（写入/读回校验），zeroed 首次读到 0；
+/// 对齐必须是编译期字面量、<=16；`free` 释放。OOM 返回 None 由 `oom_injection` 另测。
+#[test]
+fn host_std_alloc_try_alloc() {
+    let home = prepare("home_alloc_try");
+    let dir = prepare("alloc_try");
+    let src = format!(
+        r#"{HDR}fn read_byte(p: *mut u8) u8 {{
+    unsafe {{ return *p }}
+}}
+fn write_byte(p: *mut u8, v: u8) {{
+    unsafe {{ *p = v }}
+}}
+fn main() i64 {{
+    let o: Option<*mut u8> = std::alloc::try_alloc(64usize, 8usize)
+    let p: *mut u8 = match o {{
+        Option::Some(x) => x,
+        Option::None => 0usize as *mut u8,
+    }}
+    if p as usize == 0usize {{ return 1i64 }}
+    write_byte(p, 55u8)
+    let v: u8 = read_byte(p)
+    if v != 55u8 {{ return 2i64 }}
+    unsafe {{ free(p) }}
+    let z: Option<*mut u8> = std::alloc::try_alloc_zeroed(8usize, 8usize)
+    let q: *mut u8 = match z {{
+        Option::Some(x) => x,
+        Option::None => 0usize as *mut u8,
+    }}
+    if q as usize == 0usize {{ return 3i64 }}
+    let b0: u8 = read_byte(q)
+    if b0 != 0u8 {{ return 4i64 }}
+    write_byte(q, 9u8)
+    let b1: u8 = read_byte(q)
+    if b1 != 9u8 {{ return 5i64 }}
+    unsafe {{ free(q) }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "try_alloc 程序应 exit 0：{out}{err}");
+}
+
+/// 负例：`#[no_alloc]` 函数调用 `std::alloc::try_alloc*` → `E-UNSUPPORTED`（alloc_usage 分类把
+/// 它们视为分配入口；不能因为走 std::Lib 就绕过 no_alloc 检查）。
+#[test]
+fn no_alloc_function_cannot_call_alloc_try() {
+    let home = prepare("home_noalloc_try");
+    let dir = prepare("noalloc_try");
+    let src = format!(
+        r#"{HDR}#[no_alloc]
+fn f() i64 {{
+    let o: Option<*mut u8> = std::alloc::try_alloc(8usize, 8usize)
+    return 0i64
+}}
+fn main() i64 {{ return 0i64 }}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--check", &sp], &[]);
+    assert_eq!(c, Some(1), "no_alloc 调 try_alloc 应失败：{out}{err}");
+    assert!(
+        err.contains("E-UNSUPPORTED") && err.contains("`#[no_alloc]` 函数里不能用分配器"),
+        "应报 no_alloc 分配禁用：{err}"
+    );
 }

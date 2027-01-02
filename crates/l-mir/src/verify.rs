@@ -3040,6 +3040,19 @@ fn alloc_usage(mir: &Mir, types: &TypeTable) -> Vec<bool> {
                                 uses[i] = true;
                             }
                         }
+                        // GL-11c（2027-01-02）：`std::alloc::try_alloc*` 是分配入口（malloc/calloc）→
+                        // `#[no_alloc]`/ISR 同样视为分配效果（否则它们会绕过 no_alloc 检查）。
+                        Rvalue::Call {
+                            callee: Callee::Lib { lib, name },
+                            ..
+                        } if lib == "std"
+                            && matches!(
+                                name.as_str(),
+                                "alloc.try_alloc" | "alloc.try_alloc_zeroed"
+                            ) =>
+                        {
+                            uses[i] = true;
+                        }
                         Rvalue::Call {
                             callee: Callee::Fn(id),
                             ..

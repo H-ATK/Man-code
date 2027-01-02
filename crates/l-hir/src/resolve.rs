@@ -8883,7 +8883,11 @@ impl Resolver<'_> {
             // GL-08（2027-01-02）：host std 运行时里会分配 String 的 API（env::var / fs::read_to_string）
             // 同样受 has_alloc 门约束（收窄 has_alloc=false 且未注入分配器 → NO-ALLOC）。
             Callee::Lib { lib, name } if lib == "std" => match name.as_str() {
-                "env.var" | "fs.read_to_string" | "fs.read" => {
+                "env.var"
+                | "fs.read_to_string"
+                | "fs.read"
+                | "alloc.try_alloc"
+                | "alloc.try_alloc_zeroed" => {
                     Some("std::env::var/std::fs::read_to_string/std::fs::read")
                 }
                 _ => None,
@@ -8976,6 +8980,23 @@ impl Resolver<'_> {
                     None
                 }
             }
+            // GL-11c（2027-01-02）：`std::alloc::try_alloc*` 是 host std 运行时里的分配入口
+            // （v1 仍要求 has_os；has_alloc 收窄为 false 的 host 目标 → NO-ALLOC）。
+            "alloc" => {
+                if !self.platform.has_os {
+                    Some((
+                        codes::PLATFORM_STD_UNAVAILABLE,
+                        "当前目标没有 OS（`has_os = false`）",
+                    ))
+                } else if !self.platform.has_alloc {
+                    Some((
+                        codes::PLATFORM_NO_ALLOC,
+                        "当前目标没有分配器（`has_alloc = false`）",
+                    ))
+                } else {
+                    None
+                }
+            }
             _ => None,
         }
     }
@@ -9015,7 +9036,10 @@ impl Resolver<'_> {
                 name: runtime_name.to_string(),
             };
         }
-        if matches!(module, "String" | "Vec" | "HashMap" | "str" | "Box" | "mem") {
+        if matches!(
+            module,
+            "String" | "Vec" | "HashMap" | "str" | "Box" | "mem" | "alloc"
+        ) {
             self.diags.push(
                 Diagnostic::error(
                     codes::UNDEFINED_NAME,
@@ -9023,7 +9047,7 @@ impl Resolver<'_> {
                     format!("内建 std 模块没有 `{what}`"),
                 )
                 .with_help(
-                    "内建 std（core/alloc 面）可用：std::str/String/Vec/HashMap/Box/mem（与 2 段路径别名同实现）",
+                    "内建 std（core/alloc 面）可用：std::str/String/Vec/HashMap/Box/mem/alloc（与 2 段路径别名同实现）",
                 ),
             );
             return Callee::Fn(FnId(u32::MAX));
@@ -9593,6 +9617,8 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         // GL-08（2027-01-02）：`io::flush_file` 与 `fs::flush_file` 共用同一 helper（把
         // FILE* 句柄交给 fflush；对 stdout/stderr 句柄同样适用）。
         ("io", "flush_file") => Some("fs.flush_file"),
+        ("alloc", "try_alloc") => Some("alloc.try_alloc"),
+        ("alloc", "try_alloc_zeroed") => Some("alloc.try_alloc_zeroed"),
         _ => None,
     }
 }

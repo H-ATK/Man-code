@@ -1183,6 +1183,9 @@ pub fn emit_module_opts_debug(
     let std_file_close = std_runtime_used(mir, "fs.close_file");
     let std_file =
         std_file_open || std_file_read || std_file_write || std_file_flush || std_file_close;
+    let std_alloc_try = std_runtime_used(mir, "alloc.try_alloc");
+    let std_alloc_try_zeroed = std_runtime_used(mir, "alloc.try_alloc_zeroed");
+    let std_alloc = std_alloc_try || std_alloc_try_zeroed;
     let std_time = std_runtime_used(mir, "time.unix_seconds");
     let std_exit = std_runtime_used(mir, "process.exit");
     let std_setvar = std_runtime_used(mir, "env.set_var");
@@ -1232,6 +1235,7 @@ pub fn emit_module_opts_debug(
         || std_unixmillis
         || std_vars
         || std_file
+        || std_alloc
         || std_iowriteall
         || std_args
     {
@@ -2926,6 +2930,71 @@ entry:
 "#,
             );
         }
+        if std_alloc_try {
+            if let Some((pay, some_tag, none_tag)) = option_ptr_layout(types) {
+                let fill = |h: &str| {
+                    h.replace("__PAY__", &pay.to_string())
+                        .replace("__SOME__", &some_tag.to_string())
+                        .replace("__NONE__", &none_tag.to_string())
+                };
+                late_helpers.push_str(&fill(
+                    r#"define void @__man_std_alloc_try(ptr %out, i64 %n) {
+entry:
+  %p = call ptr @malloc(i64 %n)
+  %isnull = icmp eq ptr %p, null
+  br i1 %isnull, label %none, label %some
+some:
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store ptr %p, ptr %pay
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+"#,
+                ));
+            }
+        }
+        if std_alloc_try_zeroed {
+            if let Some((pay, some_tag, none_tag)) = option_ptr_layout(types) {
+                let fill = |h: &str| {
+                    h.replace("__PAY__", &pay.to_string())
+                        .replace("__SOME__", &some_tag.to_string())
+                        .replace("__NONE__", &none_tag.to_string())
+                };
+                late_helpers.push_str(&fill(
+                    r#"define void @__man_std_alloc_try_zeroed(ptr %out, i64 %n) {
+entry:
+  %p = call ptr @malloc(i64 %n)
+  %isnull = icmp eq ptr %p, null
+  br i1 %isnull, label %none, label %zinit
+zinit:
+  br label %zloop
+zloop:
+  %i = phi i64 [ 0, %zinit ], [ %i1, %zbody ]
+  %done = icmp uge i64 %i, %n
+  br i1 %done, label %some, label %zbody
+zbody:
+  %zp = getelementptr i8, ptr %p, i64 %i
+  store i8 0, ptr %zp
+  %i1 = add i64 %i, 1
+  br label %zloop
+some:
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store ptr %p, ptr %pay
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+"#,
+                ));
+            }
+        }
     }
     // 失败语义：所有检查失败都跳到同一个 panic 入口。
     // 用户提供了 `#[panic_handler]` 就是它的**定义**；
@@ -3731,6 +3800,31 @@ fn option_i64_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
                         bits: 64
                     }
                 )
+        });
+        let none = def
+            .variants
+            .iter()
+            .position(|v| v.name == "None" && v.fields.is_empty());
+        if let (Some(s), Some(n)) = (some, none) {
+            return Some((def.payload_offset, s as u32, n as u32));
+        }
+    }
+    None
+}
+/// GL-11c（2027-01-02）：`Option<*mut u8>` 的布局（`std::alloc::try_alloc*` 写 out 用）。
+fn option_ptr_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
+    for i in 0..types.len() {
+        let ty = l_types::TyId(i as u32);
+        let l_types::TyData::Enum(eid) = types.data(ty) else {
+            continue;
+        };
+        let Some(def) = types.enum_def(*eid) else {
+            continue;
+        };
+        let some = def.variants.iter().position(|v| {
+            v.name == "Some"
+                && v.fields.len() == 1
+                && matches!(types.data(v.fields[0]), l_types::TyData::Ptr { .. })
         });
         let none = def
             .variants
@@ -15486,6 +15580,32 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 "  {t} = call i1 @__man_std_io_write_all(i64 {hv}, ptr {sp}, i64 {sl})\n"
                             ));
                             return (t, "i1".to_string());
+                        }
+                        "alloc.try_alloc" | "alloc.try_alloc_zeroed" => {
+                            let (sz, szty) = emit_operand(ctx, &args[0]);
+                            let n64 = if szty == "i32" {
+                                let z = ctx.tmp();
+                                ctx.out.push_str(&format!("  {z} = zext i32 {sz} to i64\n"));
+                                z
+                            } else {
+                                sz.to_string()
+                            };
+                            let helper = if name == "alloc.try_alloc" {
+                                "__man_std_alloc_try"
+                            } else {
+                                "__man_std_alloc_try_zeroed"
+                            };
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @{helper}(ptr {arr}, i64 {n64})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
                         }
                         _ => {}
                     }

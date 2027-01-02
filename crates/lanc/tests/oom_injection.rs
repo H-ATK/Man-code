@@ -169,3 +169,43 @@ fn oom_injection_infallible_apis_panic() {
         );
     }
 }
+
+/// GL-11c：`std::alloc::try_alloc` / `try_alloc_zeroed` 在注入的 `malloc` 失败时返回 `None`
+/// （而不是 panic/abort）；失败计数清零后同 API 恢复成功。zeroed 走 `malloc`+显式清零，
+/// 因此同样受注入器控制。
+#[test]
+fn oom_injection_try_alloc_returns_none() {
+    let main = r#"    set_oom_after(1usize)
+    let o: Option<*mut u8> = std::alloc::try_alloc(16usize, 8usize)
+    let ok: bool = match o {
+        Option::Some(_p) => false,
+        Option::None => true,
+    }
+    if !ok { return 1i64 }
+    set_oom_after(1usize)
+    let z: Option<*mut u8> = std::alloc::try_alloc_zeroed(16usize, 8usize)
+    let zok: bool = match z {
+        Option::Some(_p) => false,
+        Option::None => true,
+    }
+    if !zok { return 2i64 }
+    set_oom_after(0usize)
+    let o2: Option<*mut u8> = std::alloc::try_alloc(16usize, 8usize)
+    let ok2: bool = match o2 {
+        Option::Some(_p) => true,
+        Option::None => false,
+    }
+    if !ok2 { return 3i64 }
+    let z2: Option<*mut u8> = std::alloc::try_alloc_zeroed(16usize, 8usize)
+    let ok3: bool = match z2 {
+        Option::Some(_p) => true,
+        Option::None => false,
+    }
+    if !ok3 { return 4i64 }
+    return 0i64"#;
+    let (out, o, e) = run_prog("tryalloc", main);
+    assert!(
+        out.status.success(),
+        "OOM 时 try_alloc/try_alloc_zeroed 应返回 None 并恢复：{o}{e}"
+    );
+}
