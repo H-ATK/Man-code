@@ -1748,6 +1748,38 @@ impl Checker<'_> {
                 }
                 Some(bool_ty)
             }
+            "fs.write_result" => {
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::write_result` 需要 2 个参数：`std::fs::write_result(path: &Path, data: &[u8]) -> Result<(), Error>`",
+                    ));
+                } else {
+                    self.check_std_str_arg(
+                        &mut args[0],
+                        str_ref,
+                        "std::fs::write_result 的路径参数",
+                    );
+                    let u8_ty = self.types.u8();
+                    let slice_ty = self.types.slice(u8_ty);
+                    let want = self.types.reference(false, slice_ty);
+                    if self.infer(&mut args[1], Some(want)).is_some() {
+                        self.coerce_ref_to_slice(&mut args[1], want);
+                        if let Some(t) = args[1].ty {
+                            self.expect(
+                                t,
+                                want,
+                                args[1].span,
+                                "std::fs::write_result 的字节数据参数",
+                            );
+                        }
+                    }
+                }
+                let error_ty = io_error_ty_for(self.types);
+                let unit_ty = self.types.unit();
+                Some(result_ty_for(self.types, unit_ty, error_ty))
+            }
             "fs.open" | "fs.create" => {
                 let what = if name == "fs.open" {
                     "std::fs::open"

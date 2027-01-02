@@ -382,6 +382,30 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-TYPE-MISMATCH",
         ),
         (
+            "fs_write_result_wrong_arity",
+            "let _r: Result<(), Error> = std::fs::write_result(\"x\")",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "fs_write_result_wrong_path",
+            "let a: [u8; 1] = [1u8]\n    let _r: Result<(), Error> = std::fs::write_result(1i64, &a)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "fs_write_result_wrong_data",
+            "let _r: Result<(), Error> = std::fs::write_result(\"x\", 1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "freestanding_fs_write_result",
+            "let a: [u8; 1] = [1u8]\n    let _r: Result<(), Error> = std::fs::write_result(\"x\", &a)",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-FS",
+        ),
+        (
             "freestanding_env_vars",
             "let _v: Vec<(String, String)> = std::env::vars()",
             vec!["--check", "--freestanding"],
@@ -2153,4 +2177,52 @@ fn main() i64 {{
     let sp = p.to_str().expect("utf8").to_string();
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "read_result 程序应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-08/GL-11c：`std::fs::write_result(path, data) -> Result<(), Error>`。
+/// Ok 写入全部字节；缺失目录 Err 保留 errno 并分类 NotFound。
+#[test]
+fn host_std_fs_write_result_ok_and_err() {
+    let home = prepare("home_writeresult");
+    let dir = prepare("writeresult");
+    let path = dir.join("write.bin");
+    let bad = dir.join("no_such_dir").join("write.bin");
+    let man = |p: &Path| p.display().to_string().replace('\\', "/");
+    let src = format!(
+        r#"{HDR}use std::io::ErrorKind
+fn main() i64 {{
+    let data: [u8; 3] = [1u8, 2u8, 3u8]
+    let r = std::fs::write_result("{}", &data)
+    let mut rc: i64 = 0i64
+    match r {{
+        Result::Ok(_) => {{}}
+        Result::Err(_e) => {{ rc = 1i64 }}
+    }}
+    if rc != 0i64 {{ return rc }}
+    let rr = std::fs::read_result("{}")
+    let ok: bool = match rr {{ Result::Ok(v) => vec_len(v) == 3usize, Result::Err(_e) => false }}
+    if !ok {{ return 2i64 }}
+    let r2 = std::fs::write_result("{}", &data)
+    match r2 {{
+        Result::Ok(_) => {{ rc = 3i64 }}
+        Result::Err(e) => {{
+            if e.code == 0u32 {{ rc = 4i64 }}
+            rc = match e.kind {{
+                ErrorKind::NotFound => 0i64,
+                _ => 5i64,
+            }}
+        }}
+    }}
+    return rc
+}}
+"#,
+        man(&path),
+        man(&path),
+        man(&bad)
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "write_result 程序应 exit 0：{out}{err}");
 }

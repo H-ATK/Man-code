@@ -9861,6 +9861,7 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("fs", "read_result") => Some("fs.read_result"),
         ("fs", "write_string") => Some("fs.write_string"),
         ("fs", "write") => Some("fs.write"),
+        ("fs", "write_result") => Some("fs.write_result"),
         ("fs", "append_string") => Some("fs.append_string"),
         ("fs", "exists") => Some("fs.exists"),
         ("fs", "create_dir") => Some("fs.create_dir"),
