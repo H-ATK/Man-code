@@ -1494,6 +1494,28 @@ impl<'a> Mono<'a> {
                 }
                 Ok(ConstFnFlow::Normal)
             }
+            Stmt::ForEach {
+                var, iter, body, ..
+            } => {
+                let elems = self.agg_array_elems(iter, &env.values)?;
+                for elem in elems {
+                    if *fuel == 0 {
+                        return Err("const fn 循环迭代次数超过预算（4096）".to_string());
+                    }
+                    *fuel -= 1;
+                    let v = self.eval_const_expr_hint(&elem, &env.values, depth + 1, None)?;
+                    env.push_scope();
+                    env.declare(var.clone(), v);
+                    let flow = self.eval_const_fn_block(body, env, depth + 1, ret_hint, fuel);
+                    env.pop_scope();
+                    match flow? {
+                        ConstFnFlow::Normal | ConstFnFlow::Continue => {}
+                        ConstFnFlow::Break => break,
+                        ConstFnFlow::Value(v) => return Ok(ConstFnFlow::Value(v)),
+                    }
+                }
+                Ok(ConstFnFlow::Normal)
+            }
             Stmt::Break(_) => Ok(ConstFnFlow::Break),
             Stmt::Continue(_) => Ok(ConstFnFlow::Continue),
             Stmt::Assign { place, value, .. } => {

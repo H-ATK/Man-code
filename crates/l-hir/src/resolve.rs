@@ -3219,6 +3219,35 @@ impl Resolver<'_> {
                 }
                 Ok(LenFnFlow::Normal)
             }
+            ast::Stmt::ForEach {
+                var, iter, body, ..
+            } => {
+                let ie = subst_len_locals(iter, &env.values);
+                let elems = self.agg_array_elems(&ie)?;
+                for elem in elems {
+                    if *fuel == 0 {
+                        return Err("const fn 循环迭代次数超过预算（4096）".to_string());
+                    }
+                    *fuel -= 1;
+                    env.push_scope();
+                    env.declare(var.clone(), elem);
+                    let flow = self.eval_len_const_fn_block(
+                        body,
+                        env,
+                        expected.clone(),
+                        visiting,
+                        depth + 1,
+                        fuel,
+                    );
+                    env.pop_scope();
+                    match flow? {
+                        LenFnFlow::Normal | LenFnFlow::Continue => {}
+                        LenFnFlow::Break => break,
+                        LenFnFlow::Value(v) => return Ok(LenFnFlow::Value(v)),
+                    }
+                }
+                Ok(LenFnFlow::Normal)
+            }
             ast::Stmt::Break(_) => Ok(LenFnFlow::Break),
             ast::Stmt::Continue(_) => Ok(LenFnFlow::Continue),
             ast::Stmt::Assign { place, value, .. } => {

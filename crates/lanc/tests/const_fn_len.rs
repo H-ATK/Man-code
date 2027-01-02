@@ -1,7 +1,8 @@
 //! 2027-01-02 GL-11a：普通数组长度/重复次数中的 `const fn` 调用（简单控制流 v1）。
 //!
 //! 覆盖：结构体字段长度、顶层 const 长度、数组/重复次数、组合表达式、简单 `if`/`else`、
-//! `while`/`loop`/`for 整数范围`、局部赋值/复合赋值、`break`/`continue`、标量 `match`
+//! `while`/`loop`/`for 整数范围`、`for` 数组遍历（数组字面量/重复/顶层 const 数组/const fn 返回数组/`&`·`&mut` 引用）、
+//! 局部赋值/复合赋值、`break`/`continue`、标量 `match`
 //! （字面量/`_` + 守卫，含 bool/char/i64 负字面量模式）；聚合返回 const fn 另支持元组解构与
 //! `for` 数组遍历（数组字面量/重复/顶层 const 数组，含 `&`/`&mut` 引用）；`assert(cond[, msg])`、`assert_eq(a, b[, msg])`/
 //! `assert_ne(a, b[, msg])` 语句与枚举 `match`（变体/载荷绑定/守卫）亦支持；非 const/泛型枚举模式/
@@ -372,6 +373,50 @@ const fn mkforeach_cref() Pair {
     return Pair(s, s + 1usize)
 }
 const PFCR: Pair = mkforeach_cref()
+const fn sum_foreach(n: usize) usize {
+    let mut s = 0usize
+    for v in [1usize, 2usize, 3usize] {
+        s += v
+    }
+    return s + n
+}
+const fn sum_foreach_rep(x: usize) usize {
+    let mut s = 0usize
+    for v in [3usize; 2usize] {
+        s += v
+    }
+    return s + x
+}
+const fn sum_foreach_const() usize {
+    let mut s = 0usize
+    for v in CSA {
+        s += v
+    }
+    return s
+}
+const fn sum_foreach_ref() usize {
+    let mut s = 0usize
+    for v in &CSA {
+        s += v
+    }
+    return s
+}
+const fn sum_foreach_fn(x: usize) usize {
+    let mut s = 0usize
+    for v in mkarr(x) {
+        s += v
+    }
+    return s
+}
+const fn sum_foreach_ctrl() usize {
+    let mut s = 0usize
+    for v in [1usize, 2usize, 3usize, 4usize] {
+        if v == 2usize { continue }
+        if v == 4usize { break }
+        s += v
+    }
+    return s
+}
 struct Buf { data: [u8; add(2usize, 3usize)] }
 struct BufMax { data: [u8; maxv(3usize, 7usize)] }
 struct BufLoop { data: [u8; sum_to(4usize)] }
@@ -544,6 +589,18 @@ fn main() i64 {
     if pfcr0[14] != 0u8 { return 83i64 }
     let pfcr1: [u8; PFCR.b] = [0u8; 16]
     if pfcr1[15] != 0u8 { return 84i64 }
+    let sf0: [u8; sum_foreach(10usize)] = [0u8; 16]
+    if sf0[15] != 0u8 { return 85i64 }
+    let sf1: [u8; sum_foreach_rep(1usize)] = [0u8; 7]
+    if sf1[6] != 0u8 { return 86i64 }
+    let sf2: [u8; sum_foreach_const()] = [0u8; 15]
+    if sf2[14] != 0u8 { return 87i64 }
+    let sf3: [u8; sum_foreach_ref()] = [0u8; 15]
+    if sf3[14] != 0u8 { return 88i64 }
+    let sf4: [u8; sum_foreach_fn(4usize)] = [0u8; 9]
+    if sf4[8] != 0u8 { return 89i64 }
+    let sf5: [u8; sum_foreach_ctrl()] = [0u8; 4]
+    if sf5[3] != 0u8 { return 90i64 }
     return 0i64
 }
 "#;

@@ -1,7 +1,8 @@
 //! 2027-01-02 GL-11a：const 泛型实参/默认值中的 `const fn` 调用（简单控制流 v1）。
 //!
 //! 支持本文件非泛型 const fn：参数绑定、简单 `let x = ...`、简单 `if`/`else`、`while`/`loop`/
-//! `for 整数范围`、局部赋值/复合赋值、`break`/`continue`、标量 `match`（字面量/`_` + 守卫）、
+//! `for 整数范围`、`for` 数组遍历（数组字面量/重复/顶层 const 数组/const fn 返回数组/`&`·`&mut` 引用）、
+//! 局部赋值/复合赋值、`break`/`continue`、标量 `match`（字面量/`_` + 守卫）、
 //! `return ...`/尾表达式；函数作用域隔离且分支局部不外泄；递归有界、循环迭代预算 4096；
 //! 实参/默认值/布局数组长度内均可用。聚合返回 const fn 另支持元组解构（标识符/`_`/嵌套）与
 //! `for` 数组遍历（数组字面量/重复/顶层 const 数组，含 const fn 返回数组与 `&`/`&mut` 引用）；`assert(cond[, msg])`、
@@ -383,6 +384,50 @@ const fn mkforeach_cref() Pair {
     return Pair(s, s + 1usize)
 }
 const PFCR: Pair = mkforeach_cref()
+const fn sum_foreach(n: usize) usize {
+    let mut s = 0usize
+    for v in [1usize, 2usize, 3usize] {
+        s += v
+    }
+    return s + n
+}
+const fn sum_foreach_rep(x: usize) usize {
+    let mut s = 0usize
+    for v in [3usize; 2usize] {
+        s += v
+    }
+    return s + x
+}
+const fn sum_foreach_const() usize {
+    let mut s = 0usize
+    for v in CSA {
+        s += v
+    }
+    return s
+}
+const fn sum_foreach_ref() usize {
+    let mut s = 0usize
+    for v in &CSA {
+        s += v
+    }
+    return s
+}
+const fn sum_foreach_fn(x: usize) usize {
+    let mut s = 0usize
+    for v in mkarr(x) {
+        s += v
+    }
+    return s
+}
+const fn sum_foreach_ctrl() usize {
+    let mut s = 0usize
+    for v in [1usize, 2usize, 3usize, 4usize] {
+        if v == 2usize { continue }
+        if v == 4usize { break }
+        s += v
+    }
+    return s
+}
 fn f<const N: usize = twice(3usize)>(x: [u8; N]) i64 {
     return N as i64
 }
@@ -480,6 +525,12 @@ fn main() i64 {
     if f::<PFRM.b>([0u8; 4]) != 4i64 { return 87i64 }
     if f::<PFCR.a>([0u8; 15]) != 15i64 { return 88i64 }
     if f::<PFCR.b>([0u8; 16]) != 16i64 { return 89i64 }
+    if f::<sum_foreach(10usize)>([0u8; 16]) != 16i64 { return 90i64 }
+    if f::<sum_foreach_rep(1usize)>([0u8; 7]) != 7i64 { return 91i64 }
+    if f::<sum_foreach_const()>([0u8; 15]) != 15i64 { return 92i64 }
+    if f::<sum_foreach_ref()>([0u8; 15]) != 15i64 { return 93i64 }
+    if f::<sum_foreach_fn(4usize)>([0u8; 9]) != 9i64 { return 94i64 }
+    if f::<sum_foreach_ctrl()>([0u8; 4]) != 4i64 { return 95i64 }
     return 0i64
 }
 "#;
