@@ -27,7 +27,7 @@
 17. GL-11i：Drop/RAII/panic=abort 收口（与 GL-04a 合并验收）——**主线收口（第 38 轮／goal 第 24 轮；GAP-06 未闭，dogfood/完整回归/独立复核移交最终验证阶段 30–34）**
 18. GL-11j：编译器正确性 GAP-25（conformance/探测/差分/跨目标/真实目标/独立评审）——**主线收口（第 39 轮／goal 第 25 轮；GAP-25 未闭，全量 conformance/差分/多目标矩阵/可复现证据/独立评审移交最终验证阶段 30–34）**
 19. GL-11k：稳定/ABI/edition（GL-10 收口）——**主线收口（第 40 轮／goal 第 26 轮；GL-10/GAP-09/GAP-12 不关闭，余项移交最终验证阶段 30–34/发布前用户决策）**
-20. GAP-03：ISR/并发内存模型与优先级/锁序收口
+20. GAP-03：ISR/并发内存模型与优先级/锁序收口——**主线收口（第 41 轮／goal 第 27 轮；GAP-03 未闭/P0，余项移交阶段 29/最终验证阶段 32–34）**
 21. GAP-07：Cap/UserPtr/撤销收口
 22. GL-01：glibc/工具链边界收口
 23. GL-05：参考手册补全与收口
@@ -83,5 +83,6 @@
 - 第 38 轮（新会话第 25 轮；goal 第 24 轮）：阶段 17（GL-11i / GAP-06）**主线收口（未闭 GAP-06/GL-11i）**——本轮无新 API；Drop/RAII 轻量回归 `drop_frontend` 16/16、`enum_drop` 3/3、`replace_drop` 2/2 全过；现状：GL-04a（阶段 5）已落 Drop trait、泛型 move、pattern binding、`panic=abort` 不保证 Drop 规则与回归；11 章与 22 章 GAP-06 补阶段 17 收口说明；未做移交：dogfood 代码手动 free=0 审计、完整回归/全量门、独立复核/verify/L2 → 最终验证阶段 30–34；GAP-06/GL-11i 不关闭。doc_budget failures=0；提交 a0fe74441。**续点**：阶段 17 已收口，下一轮进入阶段 18（GL-11j：编译器正确性 GAP-25）。
 - 第 39 轮（新会话第 26 轮；goal 第 25 轮）：阶段 18（GL-11j / GAP-25）**主线收口（未闭 GAP-25/GL-11j）**——按 D514 只跑轻量回归 `l-frontend` `contract` 6/6、`grammar_contract` 5/5；现状核查：仓库已有 conformance.rs/miscompile_probes.rs/fuzz_h2.rs/跨目标测试等资产留档（未跑全量 conformance/差分/多目标 CI）；15 章与 22 章 GAP-25 补阶段 18 收口说明；未做移交：≥200 条 conformance、Man↔C 差分、多目标多优化级（O0..O3/Os）矩阵、可复现构建、脚本/CI 产出证据、真实目标/独立评审 → 最终验证阶段 30–34；doc_budget failures=0；提交 c9fbcc133。**续点**：阶段 18 已收口，下一轮进入阶段 19（GL-11k：稳定/ABI/edition 收口）。
 - 第 40 轮（新会话第 27 轮；goal 第 26 轮）：阶段 19（GL-11k / GL-10）**主线收口（未闭 GL-10/GAP-09/GAP-12）**——轻量回归 `checks` deprecated 2/2（`W-DEPRECATED` 函数调用警告/struct 上拒绝）、`new_generates_a_project_that_checks` 1/1（`edition = "1"` 模板）；现状核查：pkg.rs `edition = "1"` 支持、edition 2 显式拒绝；`#[deprecated]` 已落；17/22 章补阶段 19 收口说明；未做/移交：edition-2 语义/迁移工具、feature gate 政策、破坏性变更只进 edition 的流程、发布后稳定承诺、ABI/布局稳定性回归、SBOM/签名/回滚/离线/干净 VM 安装验收、全量 CI/可复现证据 → 最终验证阶段 30–34 与发布前用户决策（不发布）；doc_budget failures=0；提交 0897ed10b。**续点**：阶段 19 已收口，下一轮进入阶段 20（GAP-03：ISR/并发内存模型与优先级/锁序收口）。
-- 下一轮：阶段 20（GAP-03：ISR/并发内存模型与优先级/锁序收口）——先核对该项现状与缺口（23 章/22 章 GAP-03），再实现下一刀或整理可做切片并补测试/规范。
+- 第 41 轮（新会话第 28 轮；goal 第 27 轮）：阶段 20（GAP-03）**主线收口（未闭 GAP-03/P0）**——轻量回归 `checks` `isr_` 10/10、`critical_section` 5/5（沿用阶段 14 的 `atomics` 6/6）；现状：GL-04c M1 静态契约（原子/fence、Send/Sync、CriticalSection、Shared、SpinLock/Once/ISR-1..9）已落；22 章 GAP-03 与 23 章补阶段 20 收口说明；未做移交：数据竞争/HB 静态检查与 HB 进借用（CONC-1/CONC-5）、线程/Mutex/TLS（OQ-U-08→阶段 29）、SMP/litmus/QEMU 双核证据、优先级/锁序/真机验证 → 阶段 29/最终验证阶段 32–34；doc_budget failures=0；提交 026a137b2。**续点**：阶段 20 已收口，下一轮进入阶段 21（GAP-07：Cap/UserPtr/撤销收口）。
+- 下一轮：阶段 21（GAP-07：Cap/UserPtr/撤销收口）——先核对该项现状与缺口（24/12/22 章与 cap/user_ptr 测试），再实现下一刀或整理可做切片并补测试/规范。
 - 约束不变：D514 轻量自检；D517 只提交自有文件；D524 教程后置；不关 Gate/GL/IR；P0 不 waiver；不称 clean；不发布。
