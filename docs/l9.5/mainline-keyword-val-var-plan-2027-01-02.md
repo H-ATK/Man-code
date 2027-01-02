@@ -9,8 +9,7 @@
 - `let mut x = e` → `var x = e`（可变绑定）
 - 解构：`let Pat = e` → `val Pat = e`；`let mut Pat = e` → `var Pat = e`
 - `let ... else` → `val ... else`（不可变；若需可变另定）
-- `if let Pat = e { ... }` → `if val Pat = e { ... }`
-- `while let Pat = e { ... }` → `while val Pat = e { ... }`
+- **条件模式待定（用户 2027-01-02 20:27 指出）**：`if let`/`while let` 不是变量声明，`if val` 没有对应的 `if var` 会显得别扭。需在三种自洽方案中定：A 保留 `if let`/`while let`（`let` 仅作条件模式词，val/var 只管声明）；B 成对支持 `if val`/`if var`、`while val`/`while var`；C 给条件模式另设独立关键字（如 `if case`/`while case`）或改用 `match`/`loop`，彻底去掉 `let`。**未定前不得按 `if val`/`while val` 实施。**
 - `let` 不再作为关键字；旧写法不接受（一次性硬切，不保留旧词别名）
 - **保留不动**：`&mut T`、`&mut self`、`&mut x`、`*mut T`、`static mut`、模式内部逐元素 `mut`（如 `let (mut a, b)` → `val (mut a, b)`）
 - **关键字计数**：删 `let`，加 `val`/`var`，保留 `mut` → 27→**28**；更新 03/contract 冻结口径。
