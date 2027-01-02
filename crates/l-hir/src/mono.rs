@@ -8929,6 +8929,18 @@ impl<'a> Mono<'a> {
                     if n == "stdout" || n == "stderr" || n == "stdin" {
                         return Some(Type::Scalar(ast::ScalarTy::I64));
                     }
+                    if n == "layout_new" {
+                        return Some(Type::Named("Layout".to_string()));
+                    }
+                    if n == "layout_try_new" {
+                        return Some(Type::Generic {
+                            name: "Result".to_string(),
+                            args: vec![
+                                Type::Named("Layout".to_string()),
+                                Type::Named("AllocError".to_string()),
+                            ],
+                        });
+                    }
                     None
                 }
                 Expr::Variant { path, .. } if path.len() == 2 => {
@@ -9115,6 +9127,14 @@ impl<'a> Mono<'a> {
                 Expr::Variant { path, .. } if path.len() == 3 && path[0] == "std" => {
                     match (path[1].as_str(), path[2].as_str()) {
                         ("alloc", "region_new") => Some(Type::Named("Region".to_string())),
+                        ("alloc", "layout_new") => Some(Type::Named("Layout".to_string())),
+                        ("alloc", "layout_try_new") => Some(Type::Generic {
+                            name: "Result".to_string(),
+                            args: vec![
+                                Type::Named("Layout".to_string()),
+                                Type::Named("AllocError".to_string()),
+                            ],
+                        }),
                         ("io", "stdout") | ("io", "stderr") | ("io", "stdin") => {
                             Some(Type::Scalar(ast::ScalarTy::I64))
                         }

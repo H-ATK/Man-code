@@ -5496,3 +5496,47 @@ fn main() i64 {{
     assert_eq!(c, Some(0), "BufWriter<stdout> 程序应 exit 0：{out}{err}");
     assert!(out.contains("buf-out"), "stdout 应含 buf-out：{out}");
 }
+
+/// 2027-01-02 GL-11c R12：mono 推断 `layout_new`/`layout_try_new` 返回类型；
+/// 经泛型 `id<T>` 传回后字段与 Result 匹配仍正确。
+#[test]
+fn host_std_alloc_layout_builtin_inference() {
+    let home = prepare("home_layout_infer");
+    let dir = prepare("layout_infer");
+    let src = format!(
+        r#"{HDR}use std::alloc::AllocError
+fn id<T>(x: T) T {{
+    return x
+}}
+fn main() i64 {{
+    let l = std::alloc::layout_new(8usize, 8usize)
+    let l2 = id(l)
+    if l2.size != 8usize {{ return 1i64 }}
+    if l2.align != 8usize {{ return 2i64 }}
+    let r = std::alloc::layout_try_new(8usize, 8usize)
+    let r2 = id(r)
+    match r2 {{
+        Result::Ok(l3) => {{
+            if l3.size != 8usize {{ return 3i64 }}
+            if l3.align != 8usize {{ return 4i64 }}
+        }}
+        Result::Err(_e) => {{ return 5i64 }}
+    }}
+    let bad = std::alloc::layout_try_new(8usize, 3usize)
+    let bad2 = id(bad)
+    match bad2 {{
+        Result::Ok(_l) => {{ return 6i64 }}
+        Result::Err(e) => {{
+            if e != AllocError::InvalidLayout {{ return 7i64 }}
+        }}
+    }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "Layout 泛型推断程序应 exit 0：{out}{err}");
+}
