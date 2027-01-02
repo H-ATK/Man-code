@@ -10568,6 +10568,7 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("io", "error_from_code") => Some("io.error_from_code"),
         ("io", "read_line") => Some("io.read_line"),
         ("io", "flush_result") => Some("io.flush_result"),
+        ("io", "ok_result") => Some("io.ok_result"),
         ("io", "print_result") => Some("io.print_result"),
         ("io", "eprint_result") => Some("io.eprint_result"),
         // GL-08（2027-01-02）：`io::flush_file` 与 `fs::flush_file` 共用同一 helper（把

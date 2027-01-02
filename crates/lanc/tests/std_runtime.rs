@@ -322,6 +322,18 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-CALL-ARITY",
         ),
         (
+            "io_ok_result_wrong_arity",
+            "let _r = std::io::ok_result(1i64)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "freestanding_io_ok_result",
+            "let _r = std::io::ok_result()",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-STDIO",
+        ),
+        (
             "freestanding_process_args",
             "let _a: Vec<String> = std::process::args()",
             vec!["--check", "--freestanding"],
@@ -4760,4 +4772,65 @@ fn main() i64 {{
     let sp = p.to_str().expect("utf8").to_string();
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "Write trait 程序应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-11c R12：`Write` 的内存后端——`Vec<u8>` 接受任意字节，
+/// `String` 仅接受合法 UTF-8（非法输入返回 Err 且不修改原串）；两者 flush 为 Ok。
+#[test]
+fn host_std_io_write_trait_string_and_vec() {
+    let home = prepare("home_io_write_mem");
+    let dir = prepare("io_write_mem");
+    let src = format!(
+        r#"{HDR}use std::io::Write
+use std::io::Error
+fn write_generic<W: Write>(w: &mut W, data: &[u8]) Result<usize, Error> {{
+    return w.write(data)
+}}
+fn flush_generic<W: Write>(w: &mut W) Result<(), Error> {{
+    return w.flush()
+}}
+fn main() i64 {{
+    let d: [u8; 5] = [104u8, 101u8, 108u8, 108u8, 111u8]
+    let mut v: Vec<u8> = vec_new()
+    let rv = write_generic(&mut v, &d)
+    match rv {{
+        Result::Ok(n) => {{ if n != 5usize {{ return 1i64 }} }}
+        Result::Err(_e) => {{ return 2i64 }}
+    }}
+    if vec_len(v) != 5usize {{ return 3i64 }}
+    if v[0] != 104u8 {{ return 4i64 }}
+    if v[4] != 111u8 {{ return 5i64 }}
+    let fv = flush_generic(&mut v)
+    match fv {{
+        Result::Ok(_x) => {{}}
+        Result::Err(_e) => {{ return 6i64 }}
+    }}
+    let mut s: String = String::from("")
+    let rs = write_generic(&mut s, &d)
+    match rs {{
+        Result::Ok(n) => {{ if n != 5usize {{ return 7i64 }} }}
+        Result::Err(_e) => {{ return 8i64 }}
+    }}
+    if !string_eq_str(s, "hello") {{ return 9i64 }}
+    let bad: [u8; 2] = [255u8, 0u8]
+    let rb = write_generic(&mut s, &bad)
+    match rb {{
+        Result::Ok(_n) => {{ return 10i64 }}
+        Result::Err(_e) => {{}}
+    }}
+    if !string_eq_str(s, "hello") {{ return 11i64 }}
+    let fs = flush_generic(&mut s)
+    match fs {{
+        Result::Ok(_x) => {{}}
+        Result::Err(_e) => {{ return 12i64 }}
+    }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "Write 内存后端程序应 exit 0：{out}{err}");
 }

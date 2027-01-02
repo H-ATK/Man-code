@@ -1796,6 +1796,18 @@ impl Checker<'_> {
                 }
                 Some(bool_ty)
             }
+            "io.ok_result" => {
+                if !args.is_empty() {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::io::ok_result` 不需要参数：`std::io::ok_result() -> Result<(), Error>`",
+                    ));
+                }
+                let unit_ty = self.types.unit();
+                let error_ty = io_error_ty_for(self.types);
+                Some(result_ty_for(self.types, unit_ty, error_ty))
+            }
             "io.flush" => {
                 if !args.is_empty() {
                     self.diags.push(Diagnostic::error(

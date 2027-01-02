@@ -20964,6 +20964,19 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 .push_str(&format!("  {t} = call {llret} @__man_std_env_vars()\n"));
                             return (t, llret);
                         }
+                        "io.ok_result" => {
+                            let (_, rok, _) = result_unit_error_layout(types)
+                                .expect("Result<(), std::io::Error> 布局应已登记");
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!("  store i32 {rok}, ptr {arr}\n"));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
                         "io.flush" | "io.flush_result" => {
                             let t = ctx.tmp();
                             ctx.out

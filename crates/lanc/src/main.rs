@@ -1353,7 +1353,65 @@ fn run_main() -> ExitCode {
         )
     });
     if uses_io_write_trait {
-        let write_src = "use std::io::Error\nuse std::fs::File\ntrait Write {\n    fn write(&mut self, data: &[u8]) Result<usize, Error>\n    fn flush(&mut self) Result<(), Error>\n}\nimpl Write for File {\n    fn write(&mut self, data: &[u8]) Result<usize, Error> {\n        let r = std::fs::write_some_result(self, data)\n        match r {\n            Result::Ok(n) => { return Result::Ok(n as usize) }\n            Result::Err(e) => { return Result::Err(e) }\n        }\n    }\n    fn flush(&mut self) Result<(), Error> {\n        return std::fs::flush_file_result(self)\n    }\n}\n";
+        let write_src = r#"use std::io::Error
+use std::fs::File
+trait Write {
+    fn write(&mut self, data: &[u8]) Result<usize, Error>
+    fn flush(&mut self) Result<(), Error>
+}
+impl Write for File {
+    fn write(&mut self, data: &[u8]) Result<usize, Error> {
+        let r = std::fs::write_some_result(self, data)
+        match r {
+            Result::Ok(n) => { return Result::Ok(n as usize) }
+            Result::Err(e) => { return Result::Err(e) }
+        }
+    }
+    fn flush(&mut self) Result<(), Error> {
+        return std::fs::flush_file_result(self)
+    }
+}
+impl Write for Vec<u8> {
+    fn write(&mut self, data: &[u8]) Result<usize, Error> {
+        let mut i: usize = 0usize
+        while i < data.len {
+            if !vec_try_push(self, data[i]) {
+                return Result::Err(std::io::error_from_code(12i64))
+            }
+            i = i + 1usize
+        }
+        return Result::Ok(data.len)
+    }
+    fn flush(&mut self) Result<(), Error> {
+        return std::io::ok_result()
+    }
+}
+impl Write for String {
+    fn write(&mut self, data: &[u8]) Result<usize, Error> {
+        let mut v: Vec<u8> = vec_new()
+        let mut i: usize = 0usize
+        while i < data.len {
+            if !vec_try_push(v, data[i]) {
+                return Result::Err(std::io::error_from_code(12i64))
+            }
+            i = i + 1usize
+        }
+        let o = string_from_utf8(v)
+        match o {
+            Option::Some(t) => {
+                if !string_try_push_str(self, &t) {
+                    return Result::Err(std::io::error_from_code(12i64))
+                }
+                return Result::Ok(data.len)
+            }
+            Option::None => { return Result::Err(std::io::error_from_code(22i64)) }
+        }
+    }
+    fn flush(&mut self) Result<(), Error> {
+        return std::io::ok_result()
+    }
+}
+"#;
         let fid = sources.add(
             std::path::Path::new("<io_write_trait>"),
             write_src.to_string(),
