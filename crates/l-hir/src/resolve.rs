@@ -9428,6 +9428,17 @@ impl Resolver<'_> {
                     None
                 }
             }
+            // GL-11h R11：errno 是 C 运行库的线程局部错误码；纯 C 字符串/版本判定不受此门。
+            "ffi" => {
+                if is_ffi_host_runtime_member(member) && !self.platform.has_os {
+                    Some((
+                        codes::PLATFORM_STD_UNAVAILABLE,
+                        "C errno 依赖 OS/C 运行库（`has_os = false`）",
+                    ))
+                } else {
+                    None
+                }
+            }
             // GL-11c（2027-01-02）：`std::alloc::try_alloc*` 是 host std 运行时里的分配入口
             // （v1 仍要求 has_os；has_alloc 收窄为 false 的 host 目标 → NO-ALLOC）。
             "alloc" => {
@@ -9455,7 +9466,7 @@ impl Resolver<'_> {
     fn std_runtime_export_ok(&self, module: &str, member: &str) -> Option<&'static str> {
         let portable = is_region_member(member)
             || is_unicode_runtime_member(member)
-            || is_ffi_runtime_member(member);
+            || is_ffi_portable_member(member);
         let pool = is_pool_member(member) && self.types.target().pointer_bits == 64;
         if self.types.target().pointer_bits != 64 && !portable {
             return None;
@@ -10141,10 +10152,20 @@ fn is_unicode_runtime_member(member: &str) -> bool {
     matches!(member, "chars" | "char_indices" | "bytes")
 }
 
-/// GL-11h R11（2027-01-02）：FFI C 字符串辅助（`cstr_len` 不依赖 OS/分配器；
-/// `cstr_to_string` 需要分配器，受 has_alloc/注入门约束）。
+/// GL-11h R11（2027-01-02）：FFI C 字符串与纯计算辅助（不依赖 OS/分配器；`cstr_to_string`
+/// 需要分配器，受 has_alloc/注入门约束；`abi_check` 纯比较）。
 fn is_ffi_runtime_member(member: &str) -> bool {
+    is_ffi_portable_member(member) || is_ffi_host_runtime_member(member)
+}
+
+/// FFI 中不依赖 OS/线程局部存储的辅助。
+fn is_ffi_portable_member(member: &str) -> bool {
     matches!(member, "cstr_len" | "cstr_to_string" | "abi_check")
+}
+
+/// FFI 中依赖 C 运行库/线程局部 errno 的 host 辅助。
+fn is_ffi_host_runtime_member(member: &str) -> bool {
+    matches!(member, "errno" | "set_errno")
 }
 
 /// GL-11h R11（2027-01-02）：C ABI 基础类型别名与内建 FFI 错误类型集合
@@ -10337,6 +10358,8 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("ffi", "cstr_len") => Some("ffi.cstr_len"),
         ("ffi", "cstr_to_string") => Some("ffi.cstr_to_string"),
         ("ffi", "abi_check") => Some("ffi.abi_check"),
+        ("ffi", "errno") => Some("ffi.errno"),
+        ("ffi", "set_errno") => Some("ffi.set_errno"),
         ("str", "chars") => Some("str.chars"),
         ("str", "char_indices") => Some("str.char_indices"),
         ("str", "bytes") => Some("str.bytes"),

@@ -1258,6 +1258,8 @@ pub fn emit_module_opts_debug(
     let std_io_error_from_last = std_runtime_used(mir, "io.error_from_last");
     let std_iolasterror = std_runtime_used(mir, "io.last_error")
         || std_io_error_from_last
+        || std_runtime_used(mir, "ffi.errno")
+        || std_runtime_used(mir, "ffi.set_errno")
         || std_file_open_result
         || std_read_result
         || std_read_string_result
@@ -1355,6 +1357,7 @@ pub fn emit_module_opts_debug(
     let std_ffi_cstr_len = std_runtime_used(mir, "ffi.cstr_len");
     let std_ffi_cstr_string = std_runtime_used(mir, "ffi.cstr_to_string");
     let std_ffi_abi_check = std_runtime_used(mir, "ffi.abi_check");
+    let std_ffi_set_errno = std_runtime_used(mir, "ffi.set_errno");
     let std_ffi = std_ffi_cstr_len || std_ffi_cstr_string || std_ffi_abi_check;
     let std_locale_needed = std_env
         || std_read
@@ -3968,6 +3971,11 @@ empty:
             late_helpers.push_str(&format!(
                 "define i64 @__man_std_io_last_error() {{\nentry:\n{errno_ptr}  %v = load i32, ptr %ep\n  %r = sext i32 %v to i64\n  ret i64 %r\n}}\n\n"
             ));
+            if std_ffi_set_errno {
+                late_helpers.push_str(&format!(
+                    "define void @__man_std_ffi_set_errno(i32 %v) {{\nentry:\n{errno_ptr}  store i32 %v, ptr %ep\n  ret void\n}}\n\n"
+                ));
+            }
         }
         if std_ioerrmsg {
             if let Some((pay, some_tag, none_tag)) = option_string_layout(types) {
@@ -20151,6 +20159,23 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 "  {t} = call {llret} @__man_std_time_unix_millis()\n"
                             ));
                             return (t, llret);
+                        }
+                        "ffi.errno" => {
+                            let t64 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {t64} = call i64 @__man_std_io_last_error()\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = trunc i64 {t64} to i32\n"));
+                            return (t, "i32".to_string());
+                        }
+                        "ffi.set_errno" => {
+                            let (cv, _ct) = emit_operand(ctx, &args[0]);
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_ffi_set_errno(i32 {cv})\n"
+                            ));
+                            return ("0".to_string(), "void".to_string());
                         }
                         "ffi.abi_check" => {
                             let (vv, _vt) = emit_operand(ctx, &args[0]);

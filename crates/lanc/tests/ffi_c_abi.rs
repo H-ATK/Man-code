@@ -4,9 +4,10 @@
 //! - `extern "C"` 函数声明 + Man `extern "C" fn` 作为 C 回调传入 libc `qsort`（函数指针 C ABI）；
 //! - `#[repr(C)]` 结构体按 C ABI 由 libc `div` 按值返回（`div_t` = `{i32 quot, i32 rem}`）；
 //! - `#[link(name = "...")]` 显式链接 C 静态库，并做一次 Man→C→Man 回调往返；
-//! - `#[abi_versioned]` 结构体与 C 的 `sizeof`/`offsetof` 一致，高版本 ABI 返回 `UnsupportedVersion`。
+//! - `#[abi_versioned]` 结构体与 C 的 `sizeof`/`offsetof` 一致，高版本 ABI 返回 `UnsupportedVersion`；
+//! - `std::ffi::{errno,set_errno}` 与 C 的线程局部 errno 双向同值。
 //!
-//! 仍缺（如实）：通用回调 ABI、可变参数 C 函数、errno 约定文档化、Man↔C 全表面双向互测与独立复核；
+//! 仍缺（如实）：通用回调 ABI、可变参数 C 函数、Man↔C 全表面双向互测与独立复核；
 //! GAP-10 不关闭。
 
 use std::path::PathBuf;
@@ -441,4 +442,89 @@ fn abi_versioned_attribute_validation() {
         let err = String::from_utf8_lossy(&out.stderr);
         assert!(err.contains(code), "[{tag}] 应报 {code}：{err}");
     }
+}
+
+/// GL-11h R11：errno 约定——C 函数设置 errno 后，Man `std::ffi::errno` 立刻读到同值；
+/// Man `set_errno` 后，C 侧 `errno` 读到同值。errno 是线程局部、仅表示最近一次失败的 C 调用。
+#[test]
+fn ffi_errno_roundtrips_through_c_runtime() {
+    let dir = prepare("errno");
+    let csrc = dir.join("man_errno_lib.c");
+    std::fs::write(
+        &csrc,
+        "#include <errno.h>\n\
+         int man_errno_set(int v) { errno = v; return -1; }\n\
+         int man_errno_get(void) { return errno; }\n",
+    )
+    .expect("写 C 源码");
+    let obj = dir.join(if cfg!(windows) {
+        "man_errno_lib.obj"
+    } else {
+        "man_errno_lib.o"
+    });
+    let lib = dir.join(if cfg!(windows) {
+        "manerrno.lib"
+    } else {
+        "libmanerrno.a"
+    });
+    let cc = Command::new("clang")
+        .arg("-c")
+        .arg(&csrc)
+        .arg("-o")
+        .arg(&obj)
+        .output()
+        .expect("跑 clang 编 C 静态库");
+    assert!(
+        cc.status.success(),
+        "C 目标文件编译失败：{}",
+        String::from_utf8_lossy(&cc.stderr)
+    );
+    let ar = if cfg!(windows) { "llvm-ar" } else { "ar" };
+    let archive = Command::new(ar)
+        .arg("rcs")
+        .arg(&lib)
+        .arg(&obj)
+        .output()
+        .expect("跑 llvm-ar/ar");
+    assert!(
+        archive.status.success(),
+        "C 静态库归档失败：{}",
+        String::from_utf8_lossy(&archive.stderr)
+    );
+
+    let src = r#"#[panic_handler]
+fn on_panic() ! { loop { } }
+use std::ffi::errno
+use std::ffi::set_errno
+extern "C" {
+    #[link(name = "manerrno")]
+    fn man_errno_set(v: i32) i32
+    fn man_errno_get() i32
+}
+fn main() i64 {
+    let r: i32 = man_errno_set(42i32)
+    if r != -1i32 { return 1i64 }
+    if errno() != 42i32 { return 2i64 }
+    set_errno(7i32)
+    if errno() != 7i32 { return 3i64 }
+    if man_errno_get() != 7i32 { return 4i64 }
+    return 0i64
+}
+"#;
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写 Man 源码");
+    let out = Command::new(lanc())
+        .args(["--run", p.to_str().expect("utf8")])
+        .env("MAN_HOME", target_home("errno"))
+        .env("LIBRARY_PATH", &dir)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("跑 lanc");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "FFI errno 往返程序应 exit 0：{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
 }

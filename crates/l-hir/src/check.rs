@@ -2582,6 +2582,31 @@ impl Checker<'_> {
                 }
                 Some(self.types.unit())
             }
+            "ffi.errno" => {
+                let i32_ty = self.types.i32();
+                if !args.is_empty() {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::ffi::errno` 不需要参数：`std::ffi::errno() -> i32`",
+                    ));
+                }
+                Some(i32_ty)
+            }
+            "ffi.set_errno" => {
+                let i32_ty = self.types.i32();
+                let unit_ty = self.types.unit();
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::ffi::set_errno` 需要 1 个参数：`std::ffi::set_errno(code: i32)`",
+                    ));
+                } else if let Some(t) = self.infer(&mut args[0], Some(i32_ty)) {
+                    self.expect(t, i32_ty, args[0].span, "std::ffi::set_errno 的错误码");
+                }
+                Some(unit_ty)
+            }
             "ffi.abi_check" => {
                 let u32_ty = self.types.u32();
                 let unit_ty = self.types.unit();

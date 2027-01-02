@@ -1192,6 +1192,24 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-TYPE-MISMATCH",
         ),
         (
+            "ffi_errno_wrong_arity",
+            "let _e = std::ffi::errno(1i32)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "ffi_set_errno_wrong_type",
+            "std::ffi::set_errno(true)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "freestanding_ffi_errno",
+            "let _e = std::ffi::errno()",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-STD-UNAVAILABLE",
+        ),
+        (
             "file_raii_requires_mut_ref",
             "let r = std::fs::create(\"x\")\n    let f: File = match r { Option::Some(x) => x, Option::None => { return 0i64 } }\n    let d: [u8; 1] = [1u8]\n    let _w = std::fs::write_some(f, &d)",
             vec!["--check"],
