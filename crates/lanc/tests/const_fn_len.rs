@@ -4,7 +4,8 @@
 //! `while`/`loop`/`for 整数范围`、局部赋值/复合赋值、`break`/`continue`、标量 `match`
 //! （字面量/`_` + 守卫，含 bool/char/i64 负字面量模式）；聚合返回 const fn 另支持元组解构与
 //! `for` 数组遍历（数组字面量/重复/顶层 const 数组）；`assert(cond[, msg])` 语句（条件须为
-//! bool 常量）亦支持；非 const/`assert_eq`/`assert_ne`/循环预算/arity/未使用参数错误/递归边界显式诊断。
+//! bool 常量）与枚举 `match`（变体/载荷绑定/守卫）亦支持；非 const/`assert_eq`/`assert_ne`/
+//! 泛型枚举模式/循环预算/arity/未使用参数错误/递归边界显式诊断。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -293,6 +294,47 @@ const fn mkrepset_op(x: usize) Pair {
     return Pair(a[0], a[1])
 }
 const PRSO: Pair = mkrepset_op(3usize)
+enum Kind {
+    A,
+    B(usize)
+}
+const fn mk_enum(x: usize) Pair {
+    let k = Kind::B(x)
+    return match k {
+        Kind::A => Pair(1usize, 2usize),
+        Kind::B(v) => Pair(v + 1usize, v + 2usize)
+    }
+}
+const PEK: Pair = mk_enum(5usize)
+const fn kind_of(flag: bool) Kind {
+    if flag { return Kind::A }
+    return Kind::B(7usize)
+}
+const fn mk_enum_arg(k: Kind) Pair {
+    return match k {
+        Kind::A => Pair(10usize, 20usize),
+        Kind::B(v) => Pair(v, v + 1usize)
+    }
+}
+const PEU1: Pair = mk_enum_arg(kind_of(true))
+const PEU2: Pair = mk_enum_arg(kind_of(false))
+const fn mk_enum_wild(x: usize) Pair {
+    let k = Kind::B(x)
+    return match k {
+        Kind::A => Pair(1usize, 2usize),
+        _ => Pair(3usize, 4usize)
+    }
+}
+const PEW: Pair = mk_enum_wild(5usize)
+const fn mk_enum_guard(x: usize) Pair {
+    let k = Kind::B(x)
+    return match k {
+        Kind::B(v) if v > 3usize => Pair(v, v + 1usize),
+        _ => Pair(1usize, 2usize)
+    }
+}
+const PEG1: Pair = mk_enum_guard(5usize)
+const PEG2: Pair = mk_enum_guard(2usize)
 struct Buf { data: [u8; add(2usize, 3usize)] }
 struct BufMax { data: [u8; maxv(3usize, 7usize)] }
 struct BufLoop { data: [u8; sum_to(4usize)] }
@@ -423,6 +465,30 @@ fn main() i64 {
     if prso0[7] != 0u8 { return 62i64 }
     let prso1: [u8; PRSO.b] = [0u8; 5]
     if prso1[4] != 0u8 { return 63i64 }
+    let pek0: [u8; PEK.a] = [0u8; 6]
+    if pek0[5] != 0u8 { return 64i64 }
+    let pek1: [u8; PEK.b] = [0u8; 7]
+    if pek1[6] != 0u8 { return 65i64 }
+    let peu0: [u8; PEU1.a] = [0u8; 10]
+    if peu0[9] != 0u8 { return 66i64 }
+    let peu1: [u8; PEU1.b] = [0u8; 20]
+    if peu1[19] != 0u8 { return 67i64 }
+    let peu2: [u8; PEU2.a] = [0u8; 7]
+    if peu2[6] != 0u8 { return 68i64 }
+    let peu3: [u8; PEU2.b] = [0u8; 8]
+    if peu3[7] != 0u8 { return 69i64 }
+    let pew0: [u8; PEW.a] = [0u8; 3]
+    if pew0[2] != 0u8 { return 70i64 }
+    let pew1: [u8; PEW.b] = [0u8; 4]
+    if pew1[3] != 0u8 { return 71i64 }
+    let peg0: [u8; PEG1.a] = [0u8; 5]
+    if peg0[4] != 0u8 { return 72i64 }
+    let peg1: [u8; PEG1.b] = [0u8; 6]
+    if peg1[5] != 0u8 { return 73i64 }
+    let peg2: [u8; PEG2.a] = [0u8; 1]
+    if peg2[0] != 0u8 { return 74i64 }
+    let peg3: [u8; PEG2.b] = [0u8; 2]
+    if peg3[1] != 0u8 { return 75i64 }
     return 0i64
 }
 "#;

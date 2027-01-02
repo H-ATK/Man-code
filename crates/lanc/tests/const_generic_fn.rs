@@ -5,8 +5,8 @@
 //! `return ...`/尾表达式；函数作用域隔离且分支局部不外泄；递归有界、循环迭代预算 4096；
 //! 实参/默认值/布局数组长度内均可用。聚合返回 const fn 另支持元组解构（标识符/`_`/嵌套）与
 //! `for` 数组遍历（数组字面量/重复/顶层 const 数组，含 const fn 返回数组）；`assert(cond[, msg])`
-//! 语句（条件须为 bool 常量）亦支持（2027-01-02）；`assert_eq`/`assert_ne`/枚举 match/普通函数/
-//! 泛型函数/方法仍显式拒绝。
+//! 语句（条件须为 bool 常量）与枚举 `match`（变体/载荷绑定/守卫）亦支持（2027-01-02）；
+//! `assert_eq`/`assert_ne`/泛型枚举模式/普通函数/泛型函数/方法仍显式拒绝。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -305,6 +305,47 @@ const fn mkrepset_op(x: usize) Pair {
     return Pair(a[0], a[1])
 }
 const PRSO: Pair = mkrepset_op(3usize)
+enum Kind {
+    A,
+    B(usize)
+}
+const fn mk_enum(x: usize) Pair {
+    let k = Kind::B(x)
+    return match k {
+        Kind::A => Pair(1usize, 2usize),
+        Kind::B(v) => Pair(v + 1usize, v + 2usize)
+    }
+}
+const PEK: Pair = mk_enum(5usize)
+const fn kind_of(flag: bool) Kind {
+    if flag { return Kind::A }
+    return Kind::B(7usize)
+}
+const fn mk_enum_arg(k: Kind) Pair {
+    return match k {
+        Kind::A => Pair(10usize, 20usize),
+        Kind::B(v) => Pair(v, v + 1usize)
+    }
+}
+const PEU1: Pair = mk_enum_arg(kind_of(true))
+const PEU2: Pair = mk_enum_arg(kind_of(false))
+const fn mk_enum_wild(x: usize) Pair {
+    let k = Kind::B(x)
+    return match k {
+        Kind::A => Pair(1usize, 2usize),
+        _ => Pair(3usize, 4usize)
+    }
+}
+const PEW: Pair = mk_enum_wild(5usize)
+const fn mk_enum_guard(x: usize) Pair {
+    let k = Kind::B(x)
+    return match k {
+        Kind::B(v) if v > 3usize => Pair(v, v + 1usize),
+        _ => Pair(1usize, 2usize)
+    }
+}
+const PEG1: Pair = mk_enum_guard(5usize)
+const PEG2: Pair = mk_enum_guard(2usize)
 fn f<const N: usize = twice(3usize)>(x: [u8; N]) i64 {
     return N as i64
 }
@@ -381,6 +422,18 @@ fn main() i64 {
     if f::<PRS.b>([0u8; 5]) != 5i64 { return 66i64 }
     if f::<PRSO.a>([0u8; 8]) != 8i64 { return 67i64 }
     if f::<PRSO.b>([0u8; 5]) != 5i64 { return 68i64 }
+    if f::<PEK.a>([0u8; 6]) != 6i64 { return 69i64 }
+    if f::<PEK.b>([0u8; 7]) != 7i64 { return 70i64 }
+    if f::<PEU1.a>([0u8; 10]) != 10i64 { return 71i64 }
+    if f::<PEU1.b>([0u8; 20]) != 20i64 { return 72i64 }
+    if f::<PEU2.a>([0u8; 7]) != 7i64 { return 73i64 }
+    if f::<PEU2.b>([0u8; 8]) != 8i64 { return 74i64 }
+    if f::<PEW.a>([0u8; 3]) != 3i64 { return 75i64 }
+    if f::<PEW.b>([0u8; 4]) != 4i64 { return 76i64 }
+    if f::<PEG1.a>([0u8; 5]) != 5i64 { return 77i64 }
+    if f::<PEG1.b>([0u8; 6]) != 6i64 { return 78i64 }
+    if f::<PEG2.a>([0u8; 1]) != 1i64 { return 79i64 }
+    if f::<PEG2.b>([0u8; 2]) != 2i64 { return 80i64 }
     return 0i64
 }
 "#;

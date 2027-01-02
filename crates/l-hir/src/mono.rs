@@ -2682,50 +2682,126 @@ impl<'a> Mono<'a> {
                 scrutinee, arms, ..
             } = &init
             {
-                let sv = self.eval_const_expr_hint(scrutinee, bound, 0, None)?;
-                let mut chosen: Option<Expr> = None;
-                for arm in arms {
-                    let matched = match (&arm.pat, sv) {
-                        (MatchPat::Wild, _) => true,
-                        (MatchPat::Bool { value, .. }, ConstArgValue::Bool(b)) => *value == b,
-                        (MatchPat::Char { value, .. }, ConstArgValue::Char(c)) => *value == c,
-                        (MatchPat::Int {
-                            value, negative, ..
-                        }, ConstArgValue::Int(v)) => {
-                            let p = if *negative {
-                                value.wrapping_neg()
-                            } else {
-                                *value
-                            };
-                            p == v
-                        }
-                        (MatchPat::Int { .. }, _)
-                        | (MatchPat::Bool { .. }, _)
-                        | (MatchPat::Char { .. }, _) => false,
-                        (MatchPat::Variant { .. } | MatchPat::GenericVariant { .. }, _) => {
-                            return Err(
-                                "const 聚合的 match 仅支持标量字面量与 `_` 模式（枚举变体/载荷绑定暂不支持）"
-                                    .to_string(),
-                            )
-                        }
-                        (MatchPat::Error, _) => {
-                            return Err("match 模式有语法错误，无法求值".to_string())
-                        }
-                    };
-                    if !matched {
-                        continue;
+                // 2027-01-02 GL-11a：枚举构造的 match（`Enum::Variant` / `Enum::Variant(payload)`）——
+                // 先解开 const 别名并展开返回枚举的 const fn，再按变体匹配并绑定载荷；
+                // 标量 scrutinee 仍走下方标量字面量匹配。
+                let mut scrut = (**scrutinee).clone();
+                if let Expr::Path(n, _) = &scrut {
+                    if !bound.contains_key(n) && !self.cur_consts.contains_key(n) {
+                        scrut = self.const_aggregate_init(&scrut, bound, 0)?;
                     }
-                    if let Some(guard) = &arm.guard {
-                        let gv = self.eval_const_expr_hint(guard, bound, 0, None)?;
-                        let ConstArgValue::Bool(gb) = gv else {
-                            return Err("const fn 的 match 守卫条件必须是 bool 常量".to_string());
+                } else {
+                    scrut = self.const_aggregate_init(&scrut, bound, 0)?;
+                }
+                let scrut = self.expand_const_aggregate_init(scrut, bound)?;
+                let enum_variant = match &scrut {
+                    Expr::Variant { path, .. } => Some((path.clone(), Vec::<Expr>::new())),
+                    Expr::Call { callee, args, .. } => match callee.as_ref() {
+                        Expr::Variant { path, .. } => Some((path.clone(), args.clone())),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                let mut chosen: Option<Expr> = None;
+                if let Some((vpath, vargs)) = enum_variant {
+                    for arm in arms {
+                        let (matched, bindings): (bool, HashMap<String, Expr>) = match &arm.pat {
+                            MatchPat::Wild => (true, HashMap::new()),
+                            MatchPat::Variant { path, bindings, .. } => {
+                                if *path != vpath {
+                                    (false, HashMap::new())
+                                } else if bindings.len() != vargs.len() {
+                                    return Err(format!(
+                                        "枚举变体模式有 {} 个载荷绑定，却匹配 {} 个实参",
+                                        bindings.len(),
+                                        vargs.len()
+                                    ));
+                                } else {
+                                    let mut map = HashMap::new();
+                                    for (b, a) in bindings.iter().zip(vargs.iter()) {
+                                        if let Some(name) = b {
+                                            map.insert(name.clone(), a.clone());
+                                        }
+                                    }
+                                    (true, map)
+                                }
+                            }
+                            MatchPat::GenericVariant { .. } => return Err(
+                                "const 聚合的 match 暂不支持泛型枚举模式（mono 之后应已实例化）"
+                                    .to_string(),
+                            ),
+                            MatchPat::Int { .. }
+                            | MatchPat::Bool { .. }
+                            | MatchPat::Char { .. } => (false, HashMap::new()),
+                            MatchPat::Error => {
+                                return Err("match 模式有语法错误，无法求值".to_string())
+                            }
                         };
-                        if !gb {
+                        if !matched {
                             continue;
                         }
+                        if let Some(guard) = &arm.guard {
+                            let g = subst_expr_map(guard, &bindings);
+                            let gv = self.eval_const_expr_hint(&g, bound, 0, None)?;
+                            let ConstArgValue::Bool(gb) = gv else {
+                                return Err(
+                                    "const fn 的 match 守卫条件必须是 bool 常量".to_string()
+                                );
+                            };
+                            if !gb {
+                                continue;
+                            }
+                        }
+                        chosen = Some(subst_expr_map(&arm.body, &bindings));
+                        break;
                     }
-                    chosen = Some(arm.body.clone());
-                    break;
+                } else {
+                    let sv = self.eval_const_expr_hint(&scrut, bound, 0, None)?;
+                    for arm in arms {
+                        let matched = match (&arm.pat, sv) {
+                            (MatchPat::Wild, _) => true,
+                            (MatchPat::Bool { value, .. }, ConstArgValue::Bool(b)) => *value == b,
+                            (MatchPat::Char { value, .. }, ConstArgValue::Char(c)) => *value == c,
+                            (MatchPat::Int {
+                                value, negative, ..
+                            }, ConstArgValue::Int(v)) => {
+                                let p = if *negative {
+                                    value.wrapping_neg()
+                                } else {
+                                    *value
+                                };
+                                p == v
+                            }
+                            (MatchPat::Int { .. }, _)
+                            | (MatchPat::Bool { .. }, _)
+                            | (MatchPat::Char { .. }, _) => false,
+                            (MatchPat::Variant { .. } | MatchPat::GenericVariant { .. }, _) => {
+                                return Err(
+                                    "const 聚合的 match：模式是枚举变体，但被匹配值不是枚举构造（暂不支持）"
+                                        .to_string(),
+                                )
+                            }
+                            (MatchPat::Error, _) => {
+                                return Err("match 模式有语法错误，无法求值".to_string())
+                            }
+                        };
+                        if !matched {
+                            continue;
+                        }
+                        if let Some(guard) = &arm.guard {
+                            let gv = self.eval_const_expr_hint(guard, bound, 0, None)?;
+                            let ConstArgValue::Bool(gb) = gv else {
+                                return Err(
+                                    "const fn 的 match 守卫条件必须是 bool 常量".to_string()
+                                );
+                            };
+                            if !gb {
+                                continue;
+                            }
+                        }
+                        chosen = Some(arm.body.clone());
+                        break;
+                    }
                 }
                 let Some(body) = chosen else {
                     return Err("const 聚合的 match 没有匹配的分支（需要 `_` 兜底）".to_string());
