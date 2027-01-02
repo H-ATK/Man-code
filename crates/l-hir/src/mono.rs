@@ -5101,13 +5101,94 @@ impl<'a> Mono<'a> {
                 scrutinee,
                 arms,
                 span,
-            } => Ok(Expr::Match {
-                scrutinee: Box::new(
-                    self.inline_ref_calls_in_expr(scrutinee, env, bound, depth, fuel)?,
-                ),
-                arms: arms.clone(),
-                span: *span,
-            }),
+            } => {
+                let sc = self.inline_ref_calls_in_expr(scrutinee, env, bound, depth, fuel)?;
+                // 2027-01-02 GL-11a：模式含枚举变体且 scrutinee 求值为枚举构造时，按构造成熟
+                // 折叠仅选中分支（未选中分支不执行）；使枚举 match 可嵌套在算术/调用表达式里。
+                let has_variant_pat = arms.iter().any(|a| {
+                    matches!(
+                        a.pat,
+                        MatchPat::Variant { .. } | MatchPat::GenericVariant { .. }
+                    )
+                });
+                if has_variant_pat {
+                    let scrut_val = subst_expr_map(&sc, &env.values);
+                    if let Ok(init) = self.const_aggregate_init(&scrut_val, bound, 0) {
+                        if let Ok(expanded) = self.expand_const_aggregate_init(init, bound) {
+                            if let Some((vpath, vargs)) = agg_enum_ctor(&expanded) {
+                                for arm in arms {
+                                    let (matched, bindings): (bool, HashMap<String, Expr>) =
+                                        match &arm.pat {
+                                            MatchPat::Wild => (true, HashMap::new()),
+                                            MatchPat::Variant { path, bindings, .. } => {
+                                                if *path != vpath {
+                                                    (false, HashMap::new())
+                                                } else {
+                                                    (true, agg_enum_bindings(bindings, &vargs)?)
+                                                }
+                                            }
+                                            MatchPat::GenericVariant {
+                                                name,
+                                                variant,
+                                                bindings,
+                                                ..
+                                            } => {
+                                                if vpath.len() != 2
+                                                    || vpath[0] != *name
+                                                    || vpath[1] != *variant
+                                                {
+                                                    (false, HashMap::new())
+                                                } else {
+                                                    (true, agg_enum_bindings(bindings, &vargs)?)
+                                                }
+                                            }
+                                            MatchPat::Int { .. }
+                                            | MatchPat::Bool { .. }
+                                            | MatchPat::Char { .. } => (false, HashMap::new()),
+                                            MatchPat::Error => {
+                                                return Err(
+                                                    "match 模式有语法错误，无法求值".to_string()
+                                                )
+                                            }
+                                        };
+                                    if !matched {
+                                        continue;
+                                    }
+                                    if let Some(g) = &arm.guard {
+                                        let g = subst_expr_map(g, &bindings);
+                                        let g = subst_expr_map(&g, &env.values);
+                                        let gv = self.eval_const_expr_hint(&g, bound, 0, None)?;
+                                        match gv {
+                                            ConstArgValue::Bool(true) => {}
+                                            ConstArgValue::Bool(false) => continue,
+                                            _ => {
+                                                return Err(
+                                                    "const fn 的 match 守卫条件必须是 bool 常量"
+                                                        .to_string(),
+                                                )
+                                            }
+                                        }
+                                    }
+                                    let chosen = subst_expr_map(&arm.body, &bindings);
+                                    return self.inline_ref_calls_in_expr(
+                                        &chosen,
+                                        env,
+                                        bound,
+                                        depth.saturating_add(1),
+                                        fuel,
+                                    );
+                                }
+                                return Err("const fn 的 match 没有匹配的分支".to_string());
+                            }
+                        }
+                    }
+                }
+                Ok(Expr::Match {
+                    scrutinee: Box::new(sc),
+                    arms: arms.clone(),
+                    span: *span,
+                })
+            }
             other => Ok(other.clone()),
         }
     }
@@ -5230,6 +5311,12 @@ impl<'a> Mono<'a> {
                                     if !type_args.is_empty() {
                                         ty_args = Some(type_args.clone());
                                     }
+                                }
+                            }
+                            // 2027-01-02 GL-11a：单元变体 `E::<4>::A`（GenericPath 值）记录类型实参。
+                            Expr::GenericPath { type_args, .. } => {
+                                if !type_args.is_empty() {
+                                    ty_args = Some(type_args.clone());
                                 }
                             }
                             Expr::Path(n, _) => {

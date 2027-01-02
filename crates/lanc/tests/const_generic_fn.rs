@@ -1819,3 +1819,52 @@ fn main() i64 {
         "const 求值 match scrutinee 中的引用实参调用（match inc(&mut a, 2) ...）应 exit 0：{out}{err}"
     );
 }
+
+#[test]
+fn const_generic_fn_const_param_enum_method_run() {
+    let body = r#"
+struct W(usize)
+impl W {
+    const fn get(&self) usize { return self.0 }
+    const fn set(&mut self, v: usize) { self.0 = v }
+}
+enum E<const N: usize> {
+    A,
+    B(usize)
+}
+impl<const N: usize> E<N> {
+    const fn getn(&self) usize {
+        return N + match *self {
+            E::<N>::A => 0usize,
+            E::<N>::B(v) => v
+        }
+    }
+}
+const fn wt(x: usize) usize {
+    let mut w = W(x)
+    w.set(x + 2usize)
+    return w.get()
+}
+const fn ew(x: usize) usize {
+    let e: E<4> = E::<4>::B(x)
+    return e.getn()
+}
+const fn ea(x: usize) usize {
+    let e: E<4> = E::<4>::A
+    return e.getn() + x
+}
+fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
+fn main() i64 {
+    if buf::<wt(3usize)>([0u8; 5]) != 5i64 { return 1i64 }
+    if buf::<ew(1usize)>([0u8; 5]) != 5i64 { return 2i64 }
+    if buf::<ea(3usize)>([0u8; 7]) != 7i64 { return 3i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("const-param-enum-method", body, "--run");
+    assert_eq!(
+        c,
+        Some(0),
+        "const 求值 const 形参泛型枚举 E::<4>::A/B 的方法（N + match *self）、元组结构体 W(usize) 的 const 方法应 exit 0：{out}{err}"
+    );
+}
