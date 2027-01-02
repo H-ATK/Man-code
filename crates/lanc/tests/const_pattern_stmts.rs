@@ -118,6 +118,43 @@ const fn mk_whilelet(n: usize) Pair {
 }
 const PWL: Pair = mk_whilelet(10usize)
 const PWL2: Pair = mk_whilelet(2usize)
+const fn pick_iflet(x: usize) usize {
+    let mut r = 0usize
+    if let 2usize = x {
+        r = 10usize
+    } else {
+        r = 20usize
+    }
+    return r
+}
+const fn pick_letelse(x: usize) usize {
+    let 2usize = x else { return 7usize }
+    return x + 1usize
+}
+const fn pick_iflet_bool(flag: bool) usize {
+    let mut r = 0usize
+    if let true = flag {
+        r = 1usize
+    }
+    return r + 1usize
+}
+const fn pick_iflet_char(c: char) usize {
+    let mut r = 0usize
+    if let 'k' = c {
+        r = 5usize
+    }
+    return r + 2usize
+}
+const fn sum_whilelet(n: usize) usize {
+    let mut i = 0usize
+    let mut s = 0usize
+    while let 1usize = 1usize {
+        if i >= n { break }
+        s += i
+        i += 1usize
+    }
+    return s
+}
 "#;
 
 const MAIN_GENERIC: &str = r#"
@@ -143,6 +180,15 @@ fn main() i64 {
     if f::<PWL.b>([0u8; 3]) != 3i64 { return 18i64 }
     if f::<PWL2.a>([0u8; 1]) != 1i64 { return 19i64 }
     if f::<PWL2.b>([0u8; 1]) != 1i64 { return 20i64 }
+    if f::<pick_iflet(2usize)>([0u8; 10]) != 10i64 { return 21i64 }
+    if f::<pick_iflet(3usize)>([0u8; 20]) != 20i64 { return 22i64 }
+    if f::<pick_letelse(2usize)>([0u8; 3]) != 3i64 { return 23i64 }
+    if f::<pick_letelse(3usize)>([0u8; 7]) != 7i64 { return 24i64 }
+    if f::<pick_iflet_bool(true)>([0u8; 2]) != 2i64 { return 25i64 }
+    if f::<pick_iflet_bool(false)>([0u8; 1]) != 1i64 { return 26i64 }
+    if f::<pick_iflet_char('k')>([0u8; 7]) != 7i64 { return 27i64 }
+    if f::<pick_iflet_char('z')>([0u8; 2]) != 2i64 { return 28i64 }
+    if f::<sum_whilelet(4usize)>([0u8; 6]) != 6i64 { return 29i64 }
     return 0i64
 }
 "#;
@@ -189,6 +235,24 @@ fn main() i64 {
     if a19[0] != 0u8 { return 19i64 }
     let a20: [u8; PWL2.b] = [0u8; 1]
     if a20[0] != 0u8 { return 20i64 }
+    let b1: [u8; pick_iflet(2usize)] = [0u8; 10]
+    if b1[9] != 0u8 { return 21i64 }
+    let b2: [u8; pick_iflet(3usize)] = [0u8; 20]
+    if b2[19] != 0u8 { return 22i64 }
+    let b3: [u8; pick_letelse(2usize)] = [0u8; 3]
+    if b3[2] != 0u8 { return 23i64 }
+    let b4: [u8; pick_letelse(3usize)] = [0u8; 7]
+    if b4[6] != 0u8 { return 24i64 }
+    let b5: [u8; pick_iflet_bool(true)] = [0u8; 2]
+    if b5[1] != 0u8 { return 25i64 }
+    let b6: [u8; pick_iflet_bool(false)] = [0u8; 1]
+    if b6[0] != 0u8 { return 26i64 }
+    let b7: [u8; pick_iflet_char('k')] = [0u8; 7]
+    if b7[6] != 0u8 { return 27i64 }
+    let b8: [u8; pick_iflet_char('z')] = [0u8; 2]
+    if b8[1] != 0u8 { return 28i64 }
+    let b9: [u8; sum_whilelet(4usize)] = [0u8; 6]
+    if b9[5] != 0u8 { return 29i64 }
     return 0i64
 }
 "#;

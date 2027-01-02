@@ -602,10 +602,10 @@ fn const_generic_fn_boundaries_are_diagnosed() {
             "不是本文件可调用的非泛型 const fn",
         ),
         (
-            "iflet_unsupported",
+            "iflet_enum_unsupported",
             "enum K { A, B }\nconst fn iflet_neg() usize { if let K::A = K::A { return 1usize }\n return 2usize }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<iflet_neg()>() }\n",
             "E-TYPE-MISMATCH",
-            "暂只支持",
+            "枚举变体模式",
         ),
         (
             "loop_budget",

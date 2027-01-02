@@ -1579,12 +1579,74 @@ impl<'a> Mono<'a> {
                 env.assign(name, v);
                 Ok(ConstFnFlow::Normal)
             }
+            Stmt::IfLet {
+                pat,
+                scrutinee,
+                guard,
+                then,
+                otherwise,
+                ..
+            } => {
+                let matched = self.scalar_match_pat(pat, scrutinee, &env.values, depth)?;
+                let mut take_then = matched;
+                if take_then {
+                    if let Some(g) = guard {
+                        let gv = self.eval_const_expr_hint(g, &env.values, depth + 1, None)?;
+                        let ConstArgValue::Bool(b) = gv else {
+                            return Err(
+                                "const fn 的 if let 守卫条件必须是 bool 常量".to_string()
+                            );
+                        };
+                        take_then = b;
+                    }
+                }
+                if take_then {
+                    self.eval_const_fn_block(then, env, depth + 1, ret_hint, fuel)
+                } else if let Some(other) = otherwise {
+                    self.eval_const_fn_stmt(other, env, depth + 1, ret_hint, fuel)
+                } else {
+                    Ok(ConstFnFlow::Normal)
+                }
+            }
+            Stmt::LetElse {
+                pat,
+                init,
+                guard,
+                else_block,
+                ..
+            } => {
+                let mut matched = self.scalar_match_pat(pat, init, &env.values, depth)?;
+                if matched {
+                    if let Some(g) = guard {
+                        let gv = self.eval_const_expr_hint(g, &env.values, depth + 1, None)?;
+                        let ConstArgValue::Bool(b) = gv else {
+                            return Err(
+                                "const fn 的 let ... else 守卫条件必须是 bool 常量".to_string()
+                            );
+                        };
+                        matched = b;
+                    }
+                }
+                if matched {
+                    Ok(ConstFnFlow::Normal)
+                } else {
+                    let flow =
+                        self.eval_const_fn_block(else_block, env, depth + 1, ret_hint, fuel)?;
+                    match flow {
+                        ConstFnFlow::Normal => Err(
+                            "const fn 的 `let ... else` 的 else 块没有发散（需要 return/break/continue）"
+                                .to_string(),
+                        ),
+                        other => Ok(other),
+                    }
+                }
+            }
             Stmt::Expr(e) | Stmt::Semi(e) => {
                 self.eval_const_fn_assert(e, &env.values, depth + 1)?;
                 Ok(ConstFnFlow::Normal)
             }
             _ => Err(
-                "const 泛型实参里的 const fn 暂只支持 `let`、局部赋值、`if`/`else`、`while`/`loop`/`for 整数范围`、`break`/`continue`、`return` 与尾表达式；其它构造后续"
+                "const 泛型实参里的 const fn 暂只支持 `let`、局部赋值、`if`/`else`、`if let`/`while let`/`let ... else`、`while`/`loop`/`for 整数范围`、`break`/`continue`、`return` 与尾表达式；其它构造后续"
                     .to_string(),
             ),
         }
@@ -1668,6 +1730,46 @@ impl<'a> Mono<'a> {
         Err(format!(
             "编译期断言失败：`assert(条件)` 的条件求值为 false{detail}"
         ))
+    }
+
+    /// 2027-01-02 GL-11a：标量 const fn 符号求值的单层标量模式匹配（`if let`/`let ... else`/
+    /// `while let`）。枚举变体/载荷绑定在标量环境不可表示，显式报错。
+    fn scalar_match_pat(
+        &self,
+        pat: &MatchPat,
+        value: &Expr,
+        env: &HashMap<String, ConstArgValue>,
+        depth: u8,
+    ) -> Result<bool, String> {
+        match pat {
+            MatchPat::Wild => Ok(true),
+            MatchPat::Bool { value: want, .. } => {
+                let v = self.eval_const_expr_hint(value, env, depth + 1, None)?;
+                Ok(matches!(v, ConstArgValue::Bool(b) if b == *want))
+            }
+            MatchPat::Char { value: want, .. } => {
+                let v = self.eval_const_expr_hint(value, env, depth + 1, None)?;
+                Ok(matches!(v, ConstArgValue::Char(c) if c == *want))
+            }
+            MatchPat::Int {
+                value: want,
+                negative,
+                ..
+            } => {
+                let v = self.eval_const_expr_hint(value, env, depth + 1, None)?;
+                let p = if *negative {
+                    want.wrapping_neg()
+                } else {
+                    *want
+                };
+                Ok(matches!(v, ConstArgValue::Int(x) if x == p))
+            }
+            MatchPat::Variant { .. } | MatchPat::GenericVariant { .. } => Err(
+                "const fn 的标量符号求值暂不支持 `if let`/`let ... else` 的枚举变体模式（标量环境只能表示标量值）"
+                    .to_string(),
+            ),
+            MatchPat::Error => Err("match 模式有语法错误，无法求值".to_string()),
+        }
     }
 
     /// 2027-01-02 GL-11a：标量 const fn 符号求值的解构绑定（元组/结构体；元素求值为标量常量）。

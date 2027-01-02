@@ -3043,6 +3043,53 @@ impl Resolver<'_> {
         result
     }
 
+    /// 2027-01-02 GL-11a：长度标量符号求值的单层标量模式匹配（`if let`/`let ... else`/
+    /// `while let`）。枚举变体/载荷绑定在标量环境不可表示，显式报错。
+    fn len_scalar_match_pat(
+        &mut self,
+        pat: &ast::MatchPat,
+        value: &ast::Expr,
+        visiting: &mut Vec<String>,
+    ) -> Result<bool, String> {
+        use ast::MatchPat as P;
+        match pat {
+            P::Wild => Ok(true),
+            P::Bool { value: want, .. } => {
+                let v = self.eval_len_value(value, LenTy::Bool, visiting)?;
+                Ok(matches!(v, LenVal::Bool(b) if b == *want))
+            }
+            P::Char { value: want, .. } => {
+                let v = self.eval_len_value(value, LenTy::Char, visiting)?;
+                Ok(matches!(v, LenVal::Char(c) if c == *want))
+            }
+            P::Int {
+                value: want,
+                negative,
+                ..
+            } => {
+                let ty = match self.infer_len_expr_ty(value).map_err(|e| e.msg())? {
+                    Some(t) => t,
+                    None => LenTy::Int {
+                        bits: self.types.target().pointer_bits,
+                        signed: false,
+                    },
+                };
+                let v = self.eval_len_value(value, ty, visiting)?;
+                let p = if *negative {
+                    want.wrapping_neg()
+                } else {
+                    *want
+                };
+                Ok(matches!(v, LenVal::Int(x) if x == p))
+            }
+            P::Variant { .. } | P::GenericVariant { .. } => Err(
+                "const fn 在数组长度位置暂不支持 `if let`/`let ... else` 的枚举变体模式（标量符号求值只能表示标量值）"
+                    .to_string(),
+            ),
+            P::Error => Err("match 模式有语法错误，无法求值".to_string()),
+        }
+    }
+
     fn eval_len_const_fn_stmt(
         &mut self,
         stmt: &ast::Stmt,
@@ -3257,6 +3304,84 @@ impl Resolver<'_> {
                     }
                 }
                 Ok(LenFnFlow::Normal)
+            }
+            ast::Stmt::IfLet {
+                pat,
+                scrutinee,
+                guard,
+                then,
+                otherwise,
+                ..
+            } => {
+                let se = subst_len_locals(scrutinee, &env.values);
+                let mut take_then = self.len_scalar_match_pat(pat, &se, visiting)?;
+                if take_then {
+                    if let Some(g) = guard {
+                        let ge = subst_len_locals(g, &env.values);
+                        let gv = self.eval_len_value(&ge, LenTy::Bool, visiting)?;
+                        let LenVal::Bool(b) = gv else {
+                            return Err(
+                                "const fn 的 if let 守卫条件必须是 bool 常量".to_string()
+                            );
+                        };
+                        take_then = b;
+                    }
+                }
+                if take_then {
+                    self.eval_len_const_fn_block(
+                        then,
+                        env,
+                        expected.clone(),
+                        visiting,
+                        depth + 1,
+                        fuel,
+                    )
+                } else if let Some(other) = otherwise {
+                    self.eval_len_const_fn_stmt(other, env, expected, visiting, depth + 1, fuel)
+                } else {
+                    Ok(LenFnFlow::Normal)
+                }
+            }
+            ast::Stmt::LetElse {
+                pat,
+                init,
+                guard,
+                else_block,
+                ..
+            } => {
+                let ie = subst_len_locals(init, &env.values);
+                let mut matched = self.len_scalar_match_pat(pat, &ie, visiting)?;
+                if matched {
+                    if let Some(g) = guard {
+                        let ge = subst_len_locals(g, &env.values);
+                        let gv = self.eval_len_value(&ge, LenTy::Bool, visiting)?;
+                        let LenVal::Bool(b) = gv else {
+                            return Err(
+                                "const fn 的 let ... else 守卫条件必须是 bool 常量".to_string()
+                            );
+                        };
+                        matched = b;
+                    }
+                }
+                if matched {
+                    Ok(LenFnFlow::Normal)
+                } else {
+                    let flow = self.eval_len_const_fn_block(
+                        else_block,
+                        env,
+                        expected,
+                        visiting,
+                        depth + 1,
+                        fuel,
+                    )?;
+                    match flow {
+                        LenFnFlow::Normal => Err(
+                            "const fn 的 `let ... else` 的 else 块没有发散（需要 return/break/continue）"
+                                .to_string(),
+                        ),
+                        other => Ok(other),
+                    }
+                }
             }
             ast::Stmt::Break(_) => Ok(LenFnFlow::Break),
             ast::Stmt::Continue(_) => Ok(LenFnFlow::Continue),
