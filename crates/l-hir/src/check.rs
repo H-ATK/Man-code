@@ -1646,6 +1646,18 @@ impl Checker<'_> {
                 }
                 Some(option_ty_for(self.types, string_ty))
             }
+            "io.error_from_code" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::io::error_from_code` 需要 1 个参数：`std::io::error_from_code(code: IoError) -> Error`",
+                    ));
+                } else if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
+                    self.expect(t, i64_ty, args[0].span, "std::io::error_from_code 的错误码");
+                }
+                Some(io_error_ty_for(self.types))
+            }
             "io.read_line" => {
                 if !args.is_empty() {
                     self.diags.push(Diagnostic::error(
@@ -11602,6 +11614,49 @@ fn region_ty_for(types: &mut TypeTable) -> TyId {
             ("len".to_string(), usize_ty),
             ("cursor".to_string(), usize_ty),
         ],
+    )
+}
+
+/// 2027-01-02 GL-08：内建 `std::io::ErrorKind`（无载荷、稳定错误类别子集）。
+fn error_kind_ty_for(types: &mut TypeTable) -> TyId {
+    let name = "std::io::ErrorKind";
+    if let Some(t) = types.enum_named(name) {
+        return t;
+    }
+    let variants = [
+        "NotFound",
+        "PermissionDenied",
+        "AlreadyExists",
+        "InvalidInput",
+        "InvalidData",
+        "TimedOut",
+        "Interrupted",
+        "UnexpectedEof",
+        "WriteZero",
+        "Unsupported",
+        "OutOfMemory",
+        "Other",
+    ];
+    types.define_enum(
+        name,
+        variants
+            .iter()
+            .map(|v| ((*v).to_string(), Vec::new()))
+            .collect(),
+    )
+}
+
+/// 2027-01-02 GL-08：内建 `std::io::Error = {kind: ErrorKind, code: u32}`（无堆、可比较）。
+fn io_error_ty_for(types: &mut TypeTable) -> TyId {
+    let name = "std::io::Error";
+    if let Some(t) = types.struct_named(name) {
+        return t;
+    }
+    let kind_ty = error_kind_ty_for(types);
+    let code_ty = types.u32();
+    types.define_struct(
+        name,
+        vec![("kind".to_string(), kind_ty), ("code".to_string(), code_ty)],
     )
 }
 

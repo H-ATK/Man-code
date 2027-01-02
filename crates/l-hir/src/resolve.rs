@@ -2023,6 +2023,7 @@ impl Resolver<'_> {
                 || (module == "fs" && member == "Path")
                 || (module == "fs" && member == "OpenMode")
                 || (module == "alloc" && member == "Region")
+                || (module == "io" && (member == "Error" || member == "ErrorKind"))
                 || (module == "io" && (member == "Stdout" || member == "Stderr"))
                 || (module == "io" && (member == "Stdin" || member == "IoError"))
             {
@@ -2386,6 +2387,12 @@ impl Resolver<'_> {
                 } else if name == "Region" {
                     // GL-08/GL-11c（2027-01-02）：`std::alloc::Region`（固定预算 bump 分配器）。
                     region_ty_for(&mut self.types)
+                } else if name == "ErrorKind" {
+                    // GL-08（2027-01-02）：`std::io::ErrorKind`（稳定无堆错误类别）。
+                    error_kind_ty_for(&mut self.types)
+                } else if name == "Error" {
+                    // GL-08（2027-01-02）：`std::io::Error = {kind, code}`（无堆、可比较）。
+                    io_error_ty_for(&mut self.types)
                 } else {
                     self.diags.push(
                         Diagnostic::error(
@@ -8674,6 +8681,41 @@ impl Resolver<'_> {
             return HirExprKind::Variant { enum_ty, index };
         }
 
+        // GL-08（2027-01-02）：`std::io::ErrorKind` 的无载荷变体（稳定错误类别）。
+        if enum_name == "ErrorKind" {
+            let allowed: &[&str] = &[
+                "NotFound",
+                "PermissionDenied",
+                "AlreadyExists",
+                "InvalidInput",
+                "InvalidData",
+                "TimedOut",
+                "Interrupted",
+                "UnexpectedEof",
+                "WriteZero",
+                "Unsupported",
+                "OutOfMemory",
+                "Other",
+            ];
+            let enum_ty = error_kind_ty_for(&mut self.types);
+            if !allowed.contains(&variant_name.as_str()) {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::VARIANT_UNKNOWN,
+                        span,
+                        format!("`ErrorKind` 没有变体 `{variant_name}`"),
+                    )
+                    .with_help(format!("可用变体：{}", allowed.join("、"))),
+                );
+                return HirExprKind::Error;
+            }
+            let index = self
+                .types
+                .variant_index(enum_ty, variant_name)
+                .unwrap_or_default() as u32;
+            return HirExprKind::Variant { enum_ty, index };
+        }
+
         // GL-04e：跨包显式引用 `#[internal]` 枚举（构造/模式）→ E-ITEM-INTERNAL。
         if self.type_names.contains_key(enum_name) {
             self.check_internal(enum_name, span, InternalKind::Type);
@@ -9758,6 +9800,49 @@ fn is_region_member(member: &str) -> bool {
     )
 }
 
+/// GL-08（2027-01-02）：内建 `std::io::ErrorKind`（与 std/ 参考一致的稳定子集）。
+fn error_kind_ty_for(types: &mut TypeTable) -> TyId {
+    let name = "std::io::ErrorKind";
+    if let Some(t) = types.enum_named(name) {
+        return t;
+    }
+    let variants = [
+        "NotFound",
+        "PermissionDenied",
+        "AlreadyExists",
+        "InvalidInput",
+        "InvalidData",
+        "TimedOut",
+        "Interrupted",
+        "UnexpectedEof",
+        "WriteZero",
+        "Unsupported",
+        "OutOfMemory",
+        "Other",
+    ];
+    types.define_enum(
+        name,
+        variants
+            .iter()
+            .map(|v| ((*v).to_string(), Vec::new()))
+            .collect(),
+    )
+}
+
+/// GL-08（2027-01-02）：内建 `std::io::Error = {kind: ErrorKind, code: u32}`（无堆）。
+fn io_error_ty_for(types: &mut TypeTable) -> TyId {
+    let name = "std::io::Error";
+    if let Some(t) = types.struct_named(name) {
+        return t;
+    }
+    let kind_ty = error_kind_ty_for(types);
+    let code_ty = types.u32();
+    types.define_struct(
+        name,
+        vec![("kind".to_string(), kind_ty), ("code".to_string(), code_ty)],
+    )
+}
+
 /// GL-08（2027-01-02）：host std 运行时首切片导出表（仅 64 位有 OS 目标；见 [`Resolver::std_runtime_export_ok`]）。
 /// 这些名字反映射为 `Callee::Lib{lib:"std", name}`；codegen 发 libc helper（env::var →
 /// getenv+UTF-8 校验；fs::read_to_string → fopen/fread 循环 + UTF-8 校验；fs::write_string →
@@ -9811,6 +9896,7 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("io", "read_some") => Some("fs.read_some"),
         ("io", "last_error") => Some("io.last_error"),
         ("io", "error_message") => Some("io.error_message"),
+        ("io", "error_from_code") => Some("io.error_from_code"),
         ("io", "read_line") => Some("io.read_line"),
         // GL-08（2027-01-02）：`io::flush_file` 与 `fs::flush_file` 共用同一 helper（把
         // FILE* 句柄交给 fflush；对 stdout/stderr 句柄同样适用）。

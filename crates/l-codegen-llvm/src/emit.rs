@@ -1210,6 +1210,7 @@ pub fn emit_module_opts_debug(
     let std_iostdin = std_runtime_used(mir, "io.stdin");
     let std_iolasterror = std_runtime_used(mir, "io.last_error");
     let std_ioerrmsg = std_runtime_used(mir, "io.error_message");
+    let std_io_error = std_runtime_used(mir, "io.error_from_code");
     let std_ioreadline = std_runtime_used(mir, "io.read_line");
     let std_iowriteall = std_runtime_used(mir, "io.write_all");
     let std_io = std_ioprint
@@ -1264,6 +1265,7 @@ pub fn emit_module_opts_debug(
         || std_iowriteall
         || std_iolasterror
         || std_ioerrmsg
+        || std_io_error
         || std_args
         || std_readdir
     {
@@ -3733,6 +3735,54 @@ none:
 "#,
                 ));
             }
+        }
+        if std_io_error {
+            late_helpers.push_str(
+                r#"define i32 @__man_std_io_error_kind(i32 %code) {
+entry:
+  %e2 = icmp eq i32 %code, 2
+  br i1 %e2, label %bb_notfound, label %test13
+bb_notfound:
+  ret i32 0
+test13:
+  %e13 = icmp eq i32 %code, 13
+  br i1 %e13, label %bb_perm, label %test17
+bb_perm:
+  ret i32 1
+test17:
+  %e17 = icmp eq i32 %code, 17
+  br i1 %e17, label %bb_exists, label %test22
+bb_exists:
+  ret i32 2
+test22:
+  %e22 = icmp eq i32 %code, 22
+  br i1 %e22, label %bb_invalid, label %test4
+bb_invalid:
+  ret i32 3
+test4:
+  %e4 = icmp eq i32 %code, 4
+  br i1 %e4, label %bb_intr, label %test110
+bb_intr:
+  ret i32 6
+test110:
+  %e110 = icmp eq i32 %code, 110
+  br i1 %e110, label %bb_timeout, label %test138
+test138:
+  %e138 = icmp eq i32 %code, 138
+  br i1 %e138, label %bb_timeout, label %test12
+bb_timeout:
+  ret i32 5
+test12:
+  %e12 = icmp eq i32 %code, 12
+  br i1 %e12, label %bb_oom, label %bb_other
+bb_oom:
+  ret i32 10
+bb_other:
+  ret i32 11
+}
+
+"#,
+            );
         }
         if std_stat {
             let st_size = if std_win { "56" } else { "144" };
@@ -16738,6 +16788,43 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             ctx.out
                                 .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
                             return (t, llret);
+                        }
+                        "io.error_from_code" => {
+                            let (cv, ct) = emit_operand(ctx, &args[0]);
+                            let c32 = if ct == "i64" {
+                                let t = ctx.tmp();
+                                ctx.out
+                                    .push_str(&format!("  {t} = trunc i64 {cv} to i32\n"));
+                                t
+                            } else {
+                                cv
+                            };
+                            let tag = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {tag} = call i32 @__man_std_io_error_kind(i32 {c32})\n"
+                            ));
+                            let kind_ty = match types.data(ret_ty) {
+                                TyData::Struct(id) => types
+                                    .struct_def(*id)
+                                    .and_then(|def| def.fields.first())
+                                    .map(|f| f.ty)
+                                    .expect("std::io::Error 应有 kind 字段"),
+                                _ => unreachable!("std::io::Error 应为结构体"),
+                            };
+                            let kind_ll = llvm_ty(types, kind_ty);
+                            let k0 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {k0} = insertvalue {kind_ll} undef, i32 {tag}, 0\n"
+                            ));
+                            let e0 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {e0} = insertvalue {llret} undef, {kind_ll} {k0}, 0\n"
+                            ));
+                            let e1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {e1} = insertvalue {llret} {e0}, i32 {c32}, 1\n"
+                            ));
+                            return (e1, llret);
                         }
                         "alloc.try_alloc" | "alloc.try_alloc_zeroed" => {
                             let (sz, szty) = emit_operand(ctx, &args[0]);

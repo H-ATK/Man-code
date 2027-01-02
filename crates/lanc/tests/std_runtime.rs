@@ -544,6 +544,30 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-TYPE-MISMATCH",
         ),
         (
+            "io_error_from_code_wrong_arity",
+            "let _e: Error = std::io::error_from_code()",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "io_error_from_code_wrong_type",
+            "let _e: Error = std::io::error_from_code(true)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "io_error_from_code_freestanding",
+            "let _e: Error = std::io::error_from_code(2i64)",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-STDIO",
+        ),
+        (
+            "io_error_kind_bad_variant",
+            "let _k: ErrorKind = ErrorKind::Bogus",
+            vec!["--check"],
+            "E-VARIANT-UNKNOWN",
+        ),
+        (
             "freestanding_fs_file_size",
             "let _n: Option<i64> = std::fs::file_size(\"x\")",
             vec!["--check", "--freestanding"],
@@ -1501,6 +1525,60 @@ fn main() i64 {
         String::from_utf8_lossy(&run.stderr)
     );
     assert_eq!(run.stdout, b"hello", "stdin 的 5 字节应经 stdout 回显");
+}
+
+/// 2027-01-02 GL-08/GL-11c：`std::io::ErrorKind` / `std::io::Error {kind, code}` 与
+/// `std::io::error_from_code(code: IoError) -> Error`。验证错误码保留、稳定类别分类，
+/// 以及缺失文件后 `last_error()` 经分类得到 `ErrorKind::NotFound`。
+#[test]
+fn host_std_io_error_kind_and_code() {
+    let home = prepare("home_ioerrtype");
+    let dir = prepare("ioerrtype");
+    let src = format!(
+        r#"{HDR}use std::io::ErrorKind
+use std::io::Error
+use std::io::error_from_code
+fn classify(code: i64) i64 {{
+    let e: Error = error_from_code(code)
+    if e.code != (code as u32) {{ return -1i64 }}
+    match e.kind {{
+        ErrorKind::NotFound => {{ return 0i64 }},
+        ErrorKind::PermissionDenied => {{ return 1i64 }},
+        ErrorKind::AlreadyExists => {{ return 2i64 }},
+        ErrorKind::InvalidInput => {{ return 3i64 }},
+        ErrorKind::Interrupted => {{ return 4i64 }},
+        ErrorKind::TimedOut => {{ return 5i64 }},
+        ErrorKind::OutOfMemory => {{ return 6i64 }},
+        _ => {{ return 7i64 }},
+    }}
+}}
+fn main() i64 {{
+    if classify(2i64) != 0i64 {{ return 1i64 }}
+    if classify(13i64) != 1i64 {{ return 2i64 }}
+    if classify(17i64) != 2i64 {{ return 3i64 }}
+    if classify(22i64) != 3i64 {{ return 4i64 }}
+    if classify(4i64) != 4i64 {{ return 5i64 }}
+    if classify(110i64) != 5i64 {{ return 6i64 }}
+    if classify(138i64) != 5i64 {{ return 7i64 }}
+    if classify(12i64) != 6i64 {{ return 8i64 }}
+    if classify(999i64) != 7i64 {{ return 9i64 }}
+    let o = std::fs::open("no_such_io_error_type_probe.txt")
+    match o {{ Option::Some(_x) => {{ return 10i64 }}, Option::None => {{}} }}
+    let le = std::io::last_error()
+    let e2 = error_from_code(le)
+    if e2.code != (le as u32) {{ return 11i64 }}
+    match e2.kind {{
+        ErrorKind::NotFound => {{ return 0i64 }},
+        _ => {{ return 12i64 }},
+    }}
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "io::Error 分类程序应 exit 0：{out}{err}");
 }
 
 /// 正例：`std::fs::file_size(path) -> Option<i64>`、`std::fs::is_dir(path) -> bool`、
