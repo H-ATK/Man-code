@@ -53,6 +53,8 @@ print('turnBoundary', rows['turnBoundary']['val'])
 
 ## 4. 接班模板（用 subagent 派新 AI）
 
+> **2027-01-02 11:05（D530）更新**：本节是 D526 夜巡历史模板（subagent 建 goal 已实测不可行）。用户已批准在下次 40 轮边界/上下文耗尽时改用**新顶层会话 + 精简交接**，当前操作以 `docs/l9.5/mainline-fresh-session-handoff-2027-01-02.md` 为准；自动巡查仍关闭。
+
 > **2027-01-02 05:01 实测限制**：用 `subagent` 子代理调用 `create_goal` 失败：`this goal operation requires a direct human turn on a top-level agent`（子代理 depth=1 不行）。**必须通过 DSH UI 点击“新会话”创建顶层会话**（当前工作区 `Man语言开发`、标准模式），再把下面提示作为首条用户消息发给它，让顶层 AI 自己 `create_goal(max_goal_rounds=40)`；首条消息来自 UI 真人回合才可建 goal。子代理（如 `mainline-night-1`）只作失败记录，已停手且未改文件；不要再用子代理建 goal。
 
 确认旧主线已停后，通过 DSH UI 新建顶层会话并发以下提示（可按当时状态补 HEAD/WIP；不要 fork 旧会话的大上下文）：
