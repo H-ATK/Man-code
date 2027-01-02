@@ -2122,6 +2122,11 @@ impl Resolver<'_> {
                 .last()
                 .map(|s| is_ffi_runtime_member(s) || is_ffi_type_name(s))
                 .unwrap_or(false);
+        // 2027-01-03 GL-11c R13：`std::rc::Rc` 引用计数（v1 仅 64 位目标；计数常量按 64 位）。
+        let rc_import = u.path.first().map(|s| s == "std").unwrap_or(false)
+            && u.path.get(1).map(|s| s == "rc").unwrap_or(false)
+            && u.path.last().map(|s| s == "Rc").unwrap_or(false)
+            && self.types.target().pointer_bits == 64;
         if u.path.first().map(|s| s == "std").unwrap_or(false)
             && !self.platform.std_available()
             && !region_import
@@ -2132,6 +2137,7 @@ impl Resolver<'_> {
             && !cell_import
             && !mem_import
             && !ordering_import
+            && !rc_import
         {
             self.diags.push(
                 Diagnostic::error(
@@ -2192,6 +2198,7 @@ impl Resolver<'_> {
                         member.as_str(),
                         "ManuallyDrop" | "forget" | "MaybeUninit" | "zeroed"
                     ))
+                || (module == "rc" && member == "Rc" && self.types.target().pointer_bits == 64)
             {
                 return;
             }

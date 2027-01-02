@@ -349,3 +349,18 @@ fn maybe_uninit_suppresses_inner_drop() {
         "MaybeUninit<raw> 非 Send/非 Sync"
     );
 }
+
+/// 2027-01-03 GL-11c R13：`Rc<T>` 以裸指针持有共享堆块 → 聚合字段推导为
+/// 非 Send/非 Sync（单线程引用计数；`Arc<T>` 的跨线程语义仍待续）。
+#[test]
+fn rc_with_raw_pointer_is_not_send_sync() {
+    let mut t = table();
+    let i64_ty = t.i64();
+    let raw = t.ptr(true, i64_ty);
+    let rc = t.define_struct("Rc$i64", vec![("ptr".to_string(), raw)]);
+    assert_eq!(
+        send_sync(&t, rc),
+        (false, false),
+        "Rc 持有裸指针应非 Send/非 Sync"
+    );
+}

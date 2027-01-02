@@ -12154,6 +12154,7 @@ impl<'a> Mono<'a> {
             "SpinLock",
             "Once",
             "AtomicPtr",
+            "Rc",
         ] {
             known_generic.insert(n.to_string());
         }

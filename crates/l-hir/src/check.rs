@@ -8791,6 +8791,13 @@ impl Checker<'_> {
                                 // v1：对齐必须是编译期常量、2 的幂、<= 16（CRT malloc 保证 16 字节对齐）
                                 let align_val = match &args[1].kind {
                                     HirExprKind::Int { value, .. } => Some(*value),
+                                    // 2027-01-03 GL-11c R13：`alloc(size_of::<T>(), align_of::<T>())`
+                                    // 允许编译期可求值的 `align_of::<T>()`（Rc 等泛型容器注入代码使用）。
+                                    HirExprKind::Layout {
+                                        kind: l_frontend::ast::LayoutKind::AlignOf,
+                                        ty,
+                                        ..
+                                    } => Some(self.types.layout_of(*ty).align),
                                     _ => None,
                                 };
                                 match align_val {
@@ -8844,6 +8851,11 @@ impl Checker<'_> {
                                 }
                                 let align_val = match &args[1].kind {
                                     HirExprKind::Int { value, .. } => Some(*value),
+                                    HirExprKind::Layout {
+                                        kind: l_frontend::ast::LayoutKind::AlignOf,
+                                        ty,
+                                        ..
+                                    } => Some(self.types.layout_of(*ty).align),
                                     _ => None,
                                 };
                                 match align_val {

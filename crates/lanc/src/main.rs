@@ -1485,6 +1485,18 @@ impl Allocator for Region {
                     && u.path[2] == "MaybeUninit"
         )
     });
+    // 2027-01-03 GL-11c R13：`std::rc::Rc` 引用计数（单线程）——导入时注入定义（同时按需注入
+    // MaybeUninit，供 RcBox 保存未初始化槽位）。
+    let uses_rc = program.items.iter().any(|it| {
+        matches!(
+            it,
+            l_frontend::ast::Item::Use(u)
+                if u.path.len() == 3
+                    && u.path[0] == "std"
+                    && u.path[1] == "rc"
+                    && u.path[2] == "Rc"
+        )
+    });
     // 2027-01-03 GL-11c R13：`std::sync::Ordering`（原子内存序枚举）——导入时注入枚举。
     let uses_ordering = program.items.iter().any(|it| {
         matches!(
@@ -1850,9 +1862,9 @@ unsafe fn forget<T>(value: T) {
         program.items.extend(md_ast.program.items);
     }
 
-    if uses_maybe_uninit {
+    if uses_maybe_uninit || uses_rc {
         // v1：`MaybeUninit<T>` 按类型包装内部值；`uninit()` 以 all-zero 位模式表示未初始化存储
-        // （仅可零化类型可用 zeroed()，见 checker），`assume_init` 为 unsafe（调用者保证已初始化）。
+        // （zeroed() 对任意 T 开放；零位非法类型须先 write/覆盖），`assume_init` 为 unsafe（调用者保证已初始化）。
         // 内部值不运行 Drop（l-types `is_maybe_uninit` 同 ManuallyDrop）。
         let mu_src = r#"struct MaybeUninit<T> {
     value: T,
@@ -1876,6 +1888,11 @@ impl<T> MaybeUninit<T> {
     fn as_ptr(&self) *const T {
         return &self.value as *const T
     }
+    unsafe fn assume_init_drop(&mut self) {
+        unsafe {
+            let _old: T = mem_replace(&mut self.value, std::mem::zeroed())
+        }
+    }
     unsafe fn assume_init(self) T {
         return self.value
     }
@@ -1890,6 +1907,75 @@ impl<T> MaybeUninit<T> {
             return ExitCode::FAILURE;
         }
         program.items.extend(mu_ast.program.items);
+    }
+
+    if uses_rc {
+        // v1：`Rc<T>` 单线程引用计数。共享堆块 `RcBox<T>` 用 `MaybeUninit<T>` 保存值（堆块本身
+        // 无 drop glue，裸指针放置不会析构未初始化旧值）；`strong` 为 usize 并以 AtomicUsize
+        // 指针做原子计数（目标 64 位，导入门已限制）；最后一个引用释放时 assume_init_drop 后 free。
+        // `new`/`clone`/`strong_count`/`with`；`with` 以回调暴露 `&T`（与 RefCell 同为不逃逸设计）。
+        // 注意：mono 会把 owned 泛型参数传给带 &mut self 方法参数时误报 E-DOUBLE-DROP（既有移动
+        // 检查缺陷），因此 new 用 mem_replace 内联写槽位，不调用 MaybeUninit::write(value 参数)。
+        let rc_src = r#"struct RcBox<T> {
+    strong: usize,
+    value: MaybeUninit<T>,
+}
+struct Rc<T> {
+    ptr: *mut RcBox<T>,
+}
+impl<T> Rc<T> {
+    fn new(value: T) Rc<T> {
+        let mut raw: *mut u8 = 0usize as *mut u8
+        unsafe {
+            raw = alloc(size_of::<RcBox<T>>(), align_of::<RcBox<T>>())
+        }
+        let p: *mut RcBox<T> = raw as *mut RcBox<T>
+        unsafe {
+            *p = RcBox(1usize, MaybeUninit::uninit())
+            let old: T = mem_replace(&mut (*p).value.value, value)
+            let _leak: MaybeUninit<T> = MaybeUninit::new(old)
+        }
+        return Rc(p)
+    }
+    fn clone(&self) Rc<T> {
+        let rp: *mut RcBox<T> = self.ptr
+        unsafe {
+            let _ = atomic_fetch_add_usize((&mut (*rp).strong) as *mut usize as *mut AtomicUsize, 1usize, 4u32)
+        }
+        return Rc(rp)
+    }
+    fn strong_count(&self) usize {
+        let rp: *mut RcBox<T> = self.ptr
+        unsafe {
+            return atomic_load_usize((&mut (*rp).strong) as *mut usize as *mut AtomicUsize, 0u32)
+        }
+    }
+    fn with<U>(&self, f: fn(&T) -> U) U {
+        let rp: *mut RcBox<T> = self.ptr
+        unsafe {
+            return f(&(*rp).value.value)
+        }
+    }
+}
+impl<T> Drop for Rc<T> {
+    fn drop(&mut self) {
+        unsafe {
+            let p: *mut RcBox<T> = self.ptr
+            let old: usize = atomic_fetch_add_usize((&mut (*p).strong) as *mut usize as *mut AtomicUsize, 18446744073709551615usize, 4u32)
+            if old == 1usize {
+                (*p).value.assume_init_drop()
+                free(p as *mut u8)
+            }
+        }
+    }
+}
+"#;
+        let fid = sources.add(std::path::Path::new("<rc_rc>"), rc_src.to_string());
+        let rc_ast = parse_with_file(rc_src, fid);
+        if report_map(&sources, diag_json, &rc_ast.diags) {
+            return ExitCode::FAILURE;
+        }
+        program.items.extend(rc_ast.program.items);
     }
 
     if uses_ordering {
