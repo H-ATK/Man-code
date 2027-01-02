@@ -3996,21 +3996,130 @@ impl Resolver<'_> {
         let mut ty = base_ty.clone();
         let mut init = init.clone();
         for _ in 0..16 {
-            let E::Call { callee, args, .. } = &init else {
-                break;
-            };
-            let E::Path(fname, _) = callee.as_ref() else {
-                break;
-            };
-            let direct_ctor = matches!(&ty, ast::Type::Named(n) if n == fname);
-            if direct_ctor || !self.const_fn_asts.contains_key(fname) {
-                break;
+            if let E::Call { callee, args, .. } = &init {
+                let E::Path(fname, _) = callee.as_ref() else {
+                    break;
+                };
+                let direct_ctor = matches!(&ty, ast::Type::Named(n) if n == fname);
+                if direct_ctor || !self.const_fn_asts.contains_key(fname) {
+                    break;
+                }
+                let (rty, rexpr) = self.const_fn_aggregate_return(fname, args)?;
+                ty = rty;
+                init = rexpr;
+                continue;
             }
-            let (rty, rexpr) = self.const_fn_aggregate_return(fname, args)?;
-            ty = rty;
-            init = rexpr;
+            if let E::Match {
+                scrutinee, arms, ..
+            } = &init
+            {
+                let sv = self.eval_agg_scalar(scrutinee, 0)?;
+                let mut chosen: Option<ast::Expr> = None;
+                for arm in arms {
+                    let matched = match (&arm.pat, &sv) {
+                        (ast::MatchPat::Wild, _) => true,
+                        (ast::MatchPat::Bool { value, .. }, LenVal::Bool(b)) => *value == *b,
+                        (ast::MatchPat::Char { value, .. }, LenVal::Char(c)) => *value == *c,
+                        (ast::MatchPat::Int {
+                            value, negative, ..
+                        }, LenVal::Int(v)) => {
+                            let p = if *negative {
+                                value.wrapping_neg()
+                            } else {
+                                *value
+                            };
+                            p == *v
+                        }
+                        (ast::MatchPat::Int { .. }, _)
+                        | (ast::MatchPat::Bool { .. }, _)
+                        | (ast::MatchPat::Char { .. }, _) => false,
+                        (
+                            ast::MatchPat::Variant { .. } | ast::MatchPat::GenericVariant { .. },
+                            _,
+                        ) => {
+                            return Err(
+                                "const 聚合的 match 仅支持标量字面量与 `_` 模式（枚举变体/载荷绑定暂不支持）"
+                                    .to_string(),
+                            )
+                        }
+                        (ast::MatchPat::Error, _) => {
+                            return Err("match 模式有语法错误，无法求值".to_string())
+                        }
+                    };
+                    if !matched {
+                        continue;
+                    }
+                    if let Some(guard) = &arm.guard {
+                        if !self.eval_agg_cond(guard)? {
+                            continue;
+                        }
+                    }
+                    chosen = Some(arm.body.clone());
+                    break;
+                }
+                let Some(body) = chosen else {
+                    return Err("const 聚合的 match 没有匹配的分支（需要 `_` 兜底）".to_string());
+                };
+                init = body;
+                continue;
+            }
+            break;
         }
         Ok((ty, init))
+    }
+
+    /// 2027-01-02 GL-11a：聚合返回 const fn 的 `match` 标量 scrutinee 求值（`&self`）。
+    fn eval_agg_scalar(&self, e: &ast::Expr, depth: u8) -> Result<LenVal, String> {
+        use ast::Expr as E;
+        if depth > 16 {
+            return Err("const fn 聚合返回的 match 嵌套过深".to_string());
+        }
+        match e {
+            E::Bool(b, _) => Ok(LenVal::Bool(*b)),
+            E::Char(c, _) => Ok(LenVal::Char(*c)),
+            E::Paren(inner) => self.eval_agg_scalar(inner, depth + 1),
+            E::Path(n, s) => {
+                if let Some((ty, init)) = self.const_asts.get(n) {
+                    match ty {
+                        ast::Type::Scalar(ast::ScalarTy::Bool) => {
+                            Ok(LenVal::Bool(self.eval_agg_cond(init)?))
+                        }
+                        ast::Type::Scalar(ast::ScalarTy::Char) => {
+                            self.eval_agg_scalar(init, depth + 1)
+                        }
+                        _ => Ok(LenVal::Int(self.eval_len_index_int(
+                            &E::Path(n.clone(), *s),
+                            &mut Vec::new(),
+                            0,
+                        )?)),
+                    }
+                } else {
+                    Err(format!("const fn 聚合返回的 match 里找不到常量 `{n}`"))
+                }
+            }
+            E::Int { .. } => Ok(LenVal::Int(self.eval_len_index_int(
+                e,
+                &mut Vec::new(),
+                0,
+            )?)),
+            E::Unary { .. } | E::Binary { .. } | E::Cast { .. } => {
+                let inferred = self.infer_len_expr_ty(e).map_err(|x| x.msg())?;
+                match inferred {
+                    Some(LenTy::Bool) => Ok(LenVal::Bool(self.eval_agg_cond(e)?)),
+                    Some(LenTy::Int { .. }) | None => Ok(LenVal::Int(
+                        self.eval_len_index_int(e, &mut Vec::new(), 0)?,
+                    )),
+                    Some(other) => Err(format!(
+                        "const fn 聚合返回的 match 条件暂不支持 {} 类型",
+                        len_ty_name(&other)
+                    )),
+                }
+            }
+            _ => Err(
+                "const fn 聚合返回的 match 条件暂只支持标量字面量、常量名、括号与整数/比较/逻辑表达式"
+                    .to_string(),
+            ),
+        }
     }
 
     /// 从 `(根常量名, 基类型, 基初值)` 取一个字段（元组下标或结构体字段名）。

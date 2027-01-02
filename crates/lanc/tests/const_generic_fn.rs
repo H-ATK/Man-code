@@ -163,6 +163,14 @@ const fn mkif(c: bool) Pair {
 }
 const PI: Pair = mkif(true)
 const PJ: Pair = mkif(false)
+const fn mkmatch(x: usize) Pair {
+    return match x {
+        0usize => Pair(1usize, 2usize),
+        _ => Pair(3usize, 4usize)
+    }
+}
+const PM: Pair = mkmatch(0usize)
+const PN: Pair = mkmatch(5usize)
 fn f<const N: usize = twice(3usize)>(x: [u8; N]) i64 {
     return N as i64
 }
@@ -204,6 +212,8 @@ fn main() i64 {
     if f::<AR[1]>([0u8; 8]) != 8i64 { return 31i64 }
     if f::<PI.a>([0u8; 1]) != 1i64 { return 32i64 }
     if f::<PJ.b>([0u8; 4]) != 4i64 { return 33i64 }
+    if f::<PM.a>([0u8; 1]) != 1i64 { return 34i64 }
+    if f::<PN.b>([0u8; 4]) != 4i64 { return 35i64 }
     return 0i64
 }
 "#;

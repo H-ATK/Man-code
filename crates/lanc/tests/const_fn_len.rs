@@ -153,6 +153,14 @@ const fn mkif(c: bool) Pair {
 }
 const PI: Pair = mkif(true)
 const PJ: Pair = mkif(false)
+const fn mkmatch(x: usize) Pair {
+    return match x {
+        0usize => Pair(1usize, 2usize),
+        _ => Pair(3usize, 4usize)
+    }
+}
+const PM: Pair = mkmatch(0usize)
+const PN: Pair = mkmatch(5usize)
 struct Buf { data: [u8; add(2usize, 3usize)] }
 struct BufMax { data: [u8; maxv(3usize, 7usize)] }
 struct BufLoop { data: [u8; sum_to(4usize)] }
@@ -213,6 +221,10 @@ fn main() i64 {
     if pia[0] != 0u8 { return 27i64 }
     let pjb: [u8; PJ.b] = [0u8; 4]
     if pjb[3] != 0u8 { return 28i64 }
+    let pma: [u8; PM.a] = [0u8; 1]
+    if pma[0] != 0u8 { return 29i64 }
+    let pnb: [u8; PN.b] = [0u8; 4]
+    if pnb[3] != 0u8 { return 30i64 }
     return 0i64
 }
 "#;

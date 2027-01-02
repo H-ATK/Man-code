@@ -2062,16 +2062,72 @@ impl<'a> Mono<'a> {
     ) -> Result<Expr, String> {
         let mut init = init;
         for _ in 0..16 {
-            let Expr::Call { callee, args, .. } = &init else {
-                break;
-            };
-            let Expr::Path(fname, _) = callee.as_ref() else {
-                break;
-            };
-            if self.all_structs.contains_key(fname) || !self.const_fns.contains_key(fname) {
-                break;
+            if let Expr::Call { callee, args, .. } = &init {
+                let Expr::Path(fname, _) = callee.as_ref() else {
+                    break;
+                };
+                if self.all_structs.contains_key(fname) || !self.const_fns.contains_key(fname) {
+                    break;
+                }
+                init = self.const_fn_aggregate_return(fname, args, bound)?;
+                continue;
             }
-            init = self.const_fn_aggregate_return(fname, args, bound)?;
+            if let Expr::Match {
+                scrutinee, arms, ..
+            } = &init
+            {
+                let sv = self.eval_const_expr_hint(scrutinee, bound, 0, None)?;
+                let mut chosen: Option<Expr> = None;
+                for arm in arms {
+                    let matched = match (&arm.pat, sv) {
+                        (MatchPat::Wild, _) => true,
+                        (MatchPat::Bool { value, .. }, ConstArgValue::Bool(b)) => *value == b,
+                        (MatchPat::Char { value, .. }, ConstArgValue::Char(c)) => *value == c,
+                        (MatchPat::Int {
+                            value, negative, ..
+                        }, ConstArgValue::Int(v)) => {
+                            let p = if *negative {
+                                value.wrapping_neg()
+                            } else {
+                                *value
+                            };
+                            p == v
+                        }
+                        (MatchPat::Int { .. }, _)
+                        | (MatchPat::Bool { .. }, _)
+                        | (MatchPat::Char { .. }, _) => false,
+                        (MatchPat::Variant { .. } | MatchPat::GenericVariant { .. }, _) => {
+                            return Err(
+                                "const 聚合的 match 仅支持标量字面量与 `_` 模式（枚举变体/载荷绑定暂不支持）"
+                                    .to_string(),
+                            )
+                        }
+                        (MatchPat::Error, _) => {
+                            return Err("match 模式有语法错误，无法求值".to_string())
+                        }
+                    };
+                    if !matched {
+                        continue;
+                    }
+                    if let Some(guard) = &arm.guard {
+                        let gv = self.eval_const_expr_hint(guard, bound, 0, None)?;
+                        let ConstArgValue::Bool(gb) = gv else {
+                            return Err("const fn 的 match 守卫条件必须是 bool 常量".to_string());
+                        };
+                        if !gb {
+                            continue;
+                        }
+                    }
+                    chosen = Some(arm.body.clone());
+                    break;
+                }
+                let Some(body) = chosen else {
+                    return Err("const 聚合的 match 没有匹配的分支（需要 `_` 兜底）".to_string());
+                };
+                init = body;
+                continue;
+            }
+            break;
         }
         Ok(init)
     }
