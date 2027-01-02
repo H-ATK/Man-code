@@ -646,3 +646,45 @@ fn main() i64 {
         "load Release 诊断不对：{bad_err}"
     );
 }
+
+/// 2027-01-03 GL-11c R13：`AtomicUsize` 按目标指针位宽映射到同宽原子整数，
+/// 值类型为 `usize`；load/store/fetch_add/xchg/cmpxchg 端到端。
+#[test]
+fn atomic_usize_operations_run() {
+    let src = source(
+        "atomic_usize.man",
+        r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+static mut AU: AtomicUsize = 0
+fn main() i64 {
+    unsafe {
+        atomic_store_usize(AU, 7usize, 4u32)
+        if atomic_load_usize(AU, 0u32) != 7usize { return 1i64 }
+        let o = atomic_fetch_add_usize(AU, 5usize, 3u32)
+        if o != 7usize { return 2i64 }
+        if atomic_load_usize(AU, 4u32) != 12usize { return 3i64 }
+        let x = atomic_xchg_usize(AU, 9usize, 4u32)
+        if x != 12usize { return 4i64 }
+        let c = atomic_cmpxchg_usize(AU, 9usize, 11usize, 4u32)
+        if c != 9usize { return 5i64 }
+        if atomic_load_usize(AU, 4u32) != 11usize { return 6i64 }
+    }
+    return 0i64
+}
+"#,
+    );
+    let out = Command::new(lanc())
+        .arg("--run")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc --run");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "AtomicUsize 操作失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}

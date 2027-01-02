@@ -10462,6 +10462,9 @@ impl<'a> FnBuilder<'a> {
                     }
                     // L8b-3：原子内建 → 原子指令（内存序是编译期常量，checker 已校验）
                     HirCallee::Atomic(kind) => {
+                        let raw_bits = kind.bits();
+                        let target_bits = self.types.target().pointer_bits;
+                        let atomic_bits = if raw_bits == 0 { target_bits } else { raw_bits };
                         let order_of = |idx: usize| match &args.get(idx)?.kind {
                             HirExprKind::Int { value, .. } => Some(*value),
                             HirExprKind::Variant { index, .. } => Some(*index as u64),
@@ -10472,7 +10475,7 @@ impl<'a> FnBuilder<'a> {
                         // 全局（static/AtomicUxx）时免查；其它指针在运行期查，不对齐 → panic。
                         let statically_aligned = match &args[0].kind {
                             HirExprKind::GlobalAddr { index, .. } => {
-                                let need = (kind.bits() / 8) as u64;
+                                let need = (atomic_bits / 8) as u64;
                                 self.global_aligns
                                     .get(*index as usize)
                                     .is_some_and(|a| *a >= need)
@@ -10480,7 +10483,7 @@ impl<'a> FnBuilder<'a> {
                             _ => false,
                         };
                         if !statically_aligned {
-                            self.check_atomic_alignment(&ptr0, kind.bits());
+                            self.check_atomic_alignment(&ptr0, atomic_bits);
                         }
                         match kind.op() {
                             l_hir::AtomicOp::Load => Some(Rvalue::AtomicLoad {

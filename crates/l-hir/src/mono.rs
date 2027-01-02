@@ -12130,6 +12130,7 @@ impl<'a> Mono<'a> {
             "Stderr",
             "Stdin",
             "IoError",
+            "AtomicUsize",
         ] {
             known_named.insert(n.to_string());
         }

@@ -4044,14 +4044,20 @@ impl Checker<'_> {
                     // L8b-3：原子内建（u32/u64 + 编译期常量内存序）。
                     Callee::Atomic(kind) => {
                         use crate::hir::AtomicOp;
-                        let bits = kind.bits();
+                        let raw_bits = kind.bits();
+                        let target_bits = self.types.target().pointer_bits;
+                        let bits = if raw_bits == 0 { target_bits } else { raw_bits };
                         let atomic_ty = self.types.atomic(bits);
                         let ptr_ty = self.types.ptr(true, atomic_ty);
-                        let int_ty = match bits {
-                            8 => self.types.u8(),
-                            16 => self.types.u16(),
-                            32 => self.types.u32(),
-                            _ => self.types.u64(),
+                        let int_ty = if raw_bits == 0 {
+                            self.types.usize()
+                        } else {
+                            match bits {
+                                8 => self.types.u8(),
+                                16 => self.types.u16(),
+                                32 => self.types.u32(),
+                                _ => self.types.u64(),
+                            }
                         };
                         let u32_ty = self.types.u32();
                         let unit = self.types.unit();

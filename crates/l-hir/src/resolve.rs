@@ -2559,6 +2559,10 @@ impl Resolver<'_> {
                     self.types.isize()
                 } else if name == "uintptr_t" {
                     self.types.usize()
+                } else if name == "AtomicUsize" {
+                    // 2027-01-03 GL-11c R13：`AtomicUsize` 按目标指针位宽映射到同宽原子整数。
+                    let bits = self.types.target().pointer_bits;
+                    self.types.atomic(bits)
                 } else if name == "File" {
                     // GL-08/GL-11i（2027-01-02）：`File` 是带 RAII 的文件句柄（内部 `{ handle: i64 }`，
                     // 0 = 已关闭；非 Copy，作用域退出自动关闭）。文件 API 以 `&mut File` 使用。
@@ -10180,12 +10184,27 @@ impl Resolver<'_> {
                     "atomic_cmpxchg_u64" => {
                         return Callee::Atomic(crate::hir::AtomicBuiltin::Cmpxchg { bits: 64 })
                     }
+                    "atomic_load_usize" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::Load { bits: 0 })
+                    }
+                    "atomic_store_usize" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::Store { bits: 0 })
+                    }
+                    "atomic_fetch_add_usize" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::FetchAdd { bits: 0 })
+                    }
+                    "atomic_xchg_usize" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::Xchg { bits: 0 })
+                    }
+                    "atomic_cmpxchg_usize" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::Cmpxchg { bits: 0 })
+                    }
                     _ if name.starts_with("atomic_") => {
                         self.diags.push(
                             Diagnostic::error(
                                 codes::UNSUPPORTED,
                                 callee.span(),
-                                format!("原子操作 `{name}` 尚未实现（当前支持 load/store/fetch_add/xchg/cmpxchg 的 u8/u16/u32/u64）"),
+                                format!("原子操作 `{name}` 尚未实现（当前支持 load/store/fetch_add/xchg/cmpxchg 的 u8/u16/u32/u64/usize）"),
                             )
                             .with_help("计划见 `docs/l8/atomics-plan.md`；其它原子操作后续加"),
                         );
