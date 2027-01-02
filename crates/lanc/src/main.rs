@@ -1525,11 +1525,16 @@ impl Write for i64 {
         let buf_src = r#"struct BufWriter<W: Write> {
     inner: W,
     buf: Vec<u8>,
+    cap: usize,
 }
 impl<W: Write> BufWriter<W> {
     fn new(inner: W) BufWriter<W> {
         let b: Vec<u8> = vec_new()
-        return BufWriter(inner, b)
+        return BufWriter(inner, b, 0usize)
+    }
+    fn with_capacity(cap: usize, inner: W) BufWriter<W> {
+        let b: Vec<u8> = vec_new()
+        return BufWriter(inner, b, cap)
     }
     fn buffered(&self) usize {
         return vec_len(self.buf)
@@ -1543,6 +1548,15 @@ impl<W: Write> Write for BufWriter<W> {
                 return Result::Err(std::io::error_from_code(12i64))
             }
             i = i + 1usize
+        }
+        if self.cap > 0usize {
+            if vec_len(self.buf) >= self.cap {
+                let fr = self.flush()
+                match fr {
+                    Result::Ok(_x) => {}
+                    Result::Err(e) => { return Result::Err(e) }
+                }
+            }
         }
         return Result::Ok(data.len)
     }

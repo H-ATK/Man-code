@@ -5323,3 +5323,67 @@ fn main() i64 {{
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "自定义 writer 程序应 exit 0：{out}{err}");
 }
+
+/// 2027-01-02 GL-11c R12：`BufWriter::with_capacity(cap, inner)`——缓冲达到 cap 时
+/// write 自动 flush（buffered 归零）；cap=0 保持无界（由 new 使用，既有测试覆盖）。
+#[test]
+fn host_std_io_bufwriter_capacity_flush() {
+    let home = prepare("home_io_bufwriter_capacity");
+    let dir = prepare("io_bufwriter_capacity");
+    let path = dir.join("capacity.txt");
+    let man_path = path.display().to_string().replace('\\', "/");
+    let src = format!(
+        r#"{HDR}use std::io::Write
+use std::io::Error
+use std::io::BufWriter
+use std::fs::File
+fn write_all_generic<W: Write>(w: &mut W, data: &[u8]) Result<(), Error> {{
+    return w.write_all(data)
+}}
+fn main() i64 {{
+    let c = std::fs::create("{man_path}")
+    let f: File = match c {{
+        Option::Some(x) => x,
+        Option::None => {{ return 1i64 }}
+    }}
+    {{
+        let mut bw = BufWriter::with_capacity(4usize, f)
+        let d1: [u8; 3] = [97u8, 98u8, 99u8]
+        let r1 = write_all_generic(&mut bw, &d1)
+        match r1 {{
+            Result::Ok(_x) => {{}}
+            Result::Err(_e) => {{ return 2i64 }}
+        }}
+        if bw.buffered() != 3usize {{ return 3i64 }}
+        let d2: [u8; 3] = [100u8, 101u8, 102u8]
+        let r2 = write_all_generic(&mut bw, &d2)
+        match r2 {{
+            Result::Ok(_x) => {{}}
+            Result::Err(_e) => {{ return 4i64 }}
+        }}
+        if bw.buffered() != 0usize {{ return 5i64 }}
+        let d3: [u8; 2] = [33u8, 33u8]
+        let r3 = write_all_generic(&mut bw, &d3)
+        match r3 {{
+            Result::Ok(_x) => {{}}
+            Result::Err(_e) => {{ return 6i64 }}
+        }}
+        if bw.buffered() != 2usize {{ return 7i64 }}
+    }}
+    let rr = std::fs::read_to_string("{man_path}")
+    match rr {{
+        Option::Some(t) => {{
+            if !string_eq_str(t, "abcdef!!") {{ return 8i64 }}
+        }}
+        Option::None => {{ return 9i64 }}
+    }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "BufWriter capacity 程序应 exit 0：{out}{err}");
+}
