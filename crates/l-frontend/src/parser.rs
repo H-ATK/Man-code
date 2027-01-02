@@ -1600,13 +1600,57 @@ impl<'a> Parser<'a> {
                 // GL-11a（2027-01-01）：const 表达式里的聚合字段/数组下标访问
                 // `T.1`/`S.x`/嵌套 `T.0.1`/`A[1]`/`S.arr[0]`/`A[0].x`/`NEST[1][0]`
                 // （解析后由 mono 的 const 实参求值器解析；下标表达式按 const 表达式解析）。
-                let mut base = Expr::Path(n, start);
+                // 2027-01-02 GL-11a：const 泛型实参/默认值里的显式泛型调用（`tw::<3usize>(x)`）
+                // 与泛型枚举路径（`Enum::<T>::Variant`）——与普通表达式同形解析为 `GenericPath`。
+                let mut base = if self.at(&TokenKind::ColonColon)
+                    && matches!(self.peek_at(1), TokenKind::Lt)
+                {
+                    self.bump(); // `::`
+                    self.bump(); // `<`
+                    let mut type_args = Vec::new();
+                    loop {
+                        self.skip_newlines();
+                        if self.at(&TokenKind::Gt) || self.at_end() {
+                            break;
+                        }
+                        type_args.push(self.parse_generic_arg());
+                        if self.pending_gt > 0 {
+                            break;
+                        }
+                        if !self.eat(&TokenKind::Comma) {
+                            break;
+                        }
+                    }
+                    if !self.eat_gt() {
+                        self.diags.push(Diagnostic::error(
+                            codes::EXPECTED_TOKEN,
+                            self.span(),
+                            "这里需要 `>`",
+                        ));
+                    }
+                    let mut rest = Vec::new();
+                    while self.eat(&TokenKind::ColonColon) {
+                        match self.ident("变体名") {
+                            Some(seg) => rest.push(seg),
+                            None => break,
+                        }
+                    }
+                    let span = start.merge(self.prev_span());
+                    Expr::GenericPath {
+                        name: n,
+                        type_args,
+                        rest,
+                        span,
+                    }
+                } else {
+                    Expr::Path(n, start)
+                };
                 loop {
                     // 2027-01-02 GL-11a：const 泛型实参里的 const fn 调用（`double(2)`）。
-                    if matches!(base, Expr::Path(..)) && self.at(&TokenKind::LParen) {
-                        let Expr::Path(name, pspan) = base.clone() else {
-                            unreachable!("上面刚判断是 Path")
-                        };
+                    if matches!(base, Expr::Path(..) | Expr::GenericPath { .. })
+                        && self.at(&TokenKind::LParen)
+                    {
+                        let callee = base.clone();
                         self.bump(); // `(`
                         let mut args = Vec::new();
                         loop {
@@ -1622,7 +1666,7 @@ impl<'a> Parser<'a> {
                         self.expect(&TokenKind::RParen, "`)`");
                         let span = start.merge(self.prev_span());
                         base = Expr::Call {
-                            callee: Box::new(Expr::Path(name, pspan)),
+                            callee: Box::new(callee),
                             args,
                             span,
                         };
@@ -1987,6 +2031,48 @@ impl<'a> Parser<'a> {
         Self::const_arg_is_op(next)
     }
 
+    /// 2027-01-02 GL-11a：`Ident::<...>` turbofish 后紧跟调用/字段/下标（`(`/`.`/`[`）时，
+    /// 它只能是 const 表达式（`tw::<2>(x)` / `mk::<3>().a`），而不是泛型类型路径。
+    fn const_turbofish_is_expr(&self) -> bool {
+        let mut i = 2usize;
+        let mut depth = 0usize;
+        loop {
+            match self.peek_at(i) {
+                TokenKind::Lt => depth += 1,
+                TokenKind::Gt => {
+                    if depth == 0 {
+                        return false;
+                    }
+                    depth -= 1;
+                    if depth == 0 {
+                        i += 1;
+                        break;
+                    }
+                }
+                TokenKind::Shr => {
+                    if depth <= 1 {
+                        return false;
+                    }
+                    depth -= 2;
+                    if depth == 0 {
+                        i += 1;
+                        break;
+                    }
+                }
+                TokenKind::Eof => return false,
+                _ => {}
+            }
+            i += 1;
+            if i > 512 {
+                return false;
+            }
+        }
+        matches!(
+            self.peek_at(i),
+            TokenKind::LParen | TokenKind::Dot | TokenKind::LBracket
+        )
+    }
+
     /// OQ-U-06：泛型实参（类型或 const 表达式）。单名先记为 `Type::Named`（由 mono 按参数种类解析）；
     /// 字面量/`-`/算术/位运算/左移/`as`/聚合字段 `T.1`·`S.x` 表达式 → `Type::Const`；其余走类型解析。
     fn parse_generic_arg(&mut self) -> Type {
@@ -2018,26 +2104,35 @@ impl<'a> Parser<'a> {
             {
                 Type::Const(Box::new(self.parse_const_arg_expr()))
             }
-            TokenKind::Ident(_) => match self.peek_at(1) {
-                TokenKind::Plus
-                | TokenKind::Minus
-                | TokenKind::Star
-                | TokenKind::Slash
-                | TokenKind::Percent
-                | TokenKind::Amp
-                | TokenKind::Pipe
-                | TokenKind::Caret
-                | TokenKind::Shl
-                | TokenKind::EqEq
-                | TokenKind::Ne
-                | TokenKind::AmpAmp
-                | TokenKind::PipePipe
-                | TokenKind::Dot
-                | TokenKind::LBracket
-                | TokenKind::LParen
-                | TokenKind::As => Type::Const(Box::new(self.parse_const_arg_expr())),
-                _ => self.parse_type(),
-            },
+            TokenKind::Ident(_) => {
+                if matches!(self.peek_at(1), TokenKind::ColonColon)
+                    && matches!(self.peek_at(2), TokenKind::Lt)
+                    && self.const_turbofish_is_expr()
+                {
+                    Type::Const(Box::new(self.parse_const_arg_expr()))
+                } else {
+                    match self.peek_at(1) {
+                        TokenKind::Plus
+                        | TokenKind::Minus
+                        | TokenKind::Star
+                        | TokenKind::Slash
+                        | TokenKind::Percent
+                        | TokenKind::Amp
+                        | TokenKind::Pipe
+                        | TokenKind::Caret
+                        | TokenKind::Shl
+                        | TokenKind::EqEq
+                        | TokenKind::Ne
+                        | TokenKind::AmpAmp
+                        | TokenKind::PipePipe
+                        | TokenKind::Dot
+                        | TokenKind::LBracket
+                        | TokenKind::LParen
+                        | TokenKind::As => Type::Const(Box::new(self.parse_const_arg_expr())),
+                        _ => self.parse_type(),
+                    }
+                }
+            }
             _ => self.parse_type(),
         }
     }

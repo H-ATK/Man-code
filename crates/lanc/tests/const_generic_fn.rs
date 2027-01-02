@@ -802,6 +802,8 @@ struct P {
     b: usize
 }
 const fn tw<const N: usize>(x: usize) usize { return x + N }
+struct Buf<const N: usize> { data: [u8; N] }
+struct Def<const N: usize = tw::<2usize>(2usize)> { data: [u8; N] }
 const fn total(x: usize) usize { return tw::<3usize>(x) }
 const fn addd<const N: usize = 2>(x: usize) usize { return x + N }
 const fn usedef(x: usize) usize { return addd(x) }
@@ -836,6 +838,12 @@ fn main() i64 {
     let c: [u8; chain::<2usize>(1usize)] = [0u8; 5]
     if c[4] != 0u8 { return 11i64 }
     if buf::<pair_b()>([0u8; 5]) != 5i64 { return 12i64 }
+    if buf::<tw::<2usize>(5usize)>([0u8; 7]) != 7i64 { return 13i64 }
+    if buf::<mkarr::<3usize>(2usize).1>([0u8; 5]) != 5i64 { return 14i64 }
+    if buf::<mkpair::<4usize>().b>([0u8; 5]) != 5i64 { return 15i64 }
+    if size_of::<Buf<mkpair::<4usize>().a>>() != 4usize { return 16i64 }
+    let d: Def = Def([0u8; 4])
+    if d.data[3] != 0u8 { return 17i64 }
     return 0i64
 }
 "#;
