@@ -1412,3 +1412,55 @@ fn main() i64 {
         "const 求值 const 方法调用（&self/&mut self、引用实参、表达式/条件、运行期方法调用）应 exit 0：{out}{err}"
     );
 }
+
+#[test]
+fn const_generic_fn_generic_method_run() {
+    let body = r#"
+struct W<T> {
+    v: T
+}
+impl<T> W<T> {
+    const fn get(&self) T { return self.v }
+    const fn set(&mut self, x: T) { self.v = x }
+}
+const fn use_gen(x: usize) usize {
+    let w: W<usize> = W::<usize>(x)
+    return w.get()
+}
+const fn use_gen2(x: usize) usize {
+    let mut w: W<usize> = W::<usize>(x)
+    w.set(x + 2usize)
+    return w.get()
+}
+const fn chain(x: usize) usize {
+    return W::<usize>(x).get()
+}
+const fn field(x: usize) usize {
+    let w: W<usize> = W::<usize>(x)
+    return w.v
+}
+const fn newset(x: usize) usize {
+    let mut w: W<usize> = W::<usize>(x)
+    let r = W::<usize>(x + 1usize).get()
+    w.set(r)
+    return w.get()
+}
+fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
+fn main() i64 {
+    let w: W<usize> = W::<usize>(3usize)
+    if w.get() != 3usize { return 99i64 }
+    if buf::<use_gen(4usize)>([0u8; 4]) != 4i64 { return 1i64 }
+    if buf::<use_gen2(1usize)>([0u8; 3]) != 3i64 { return 2i64 }
+    if buf::<chain(6usize)>([0u8; 6]) != 6i64 { return 3i64 }
+    if buf::<field(7usize)>([0u8; 7]) != 7i64 { return 4i64 }
+    if buf::<newset(3usize)>([0u8; 4]) != 4i64 { return 5i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("generic-method", body, "--run");
+    assert_eq!(
+        c,
+        Some(0),
+        "const 求值泛型 impl const 方法（impl<T> W<T>、W::<usize>(x) 构造、链式/字段/方法实参内嵌）应 exit 0：{out}{err}"
+    );
+}

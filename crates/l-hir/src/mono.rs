@@ -1210,6 +1210,22 @@ impl<'a> Mono<'a> {
                     all_enums.insert(e.name.clone(), e);
                 }
                 Item::Impl(imp) if !imp.type_params.is_empty() => {
+                    // 2027-01-02 GL-11a：泛型 impl（仅类型形参）的 const 方法也注册给 const 求值；
+                    // 含 const 形参的 impl 不在此列（函数体引用的 const 形参尚无绑定）。
+                    if imp.trait_name.is_none() && imp.type_params.iter().all(|p| !p.is_const) {
+                        let self_name = match &imp.self_ty {
+                            ast::Type::Named(n) => Some(n.clone()),
+                            ast::Type::Generic { name, .. } => Some(name.clone()),
+                            _ => None,
+                        };
+                        if let Some(self_name) = self_name {
+                            for m in &imp.methods {
+                                if m.is_const && !m.is_decl && m.type_params.is_empty() {
+                                    const_methods.insert((self_name.clone(), m.name.clone()), m);
+                                }
+                            }
+                        }
+                    }
                     generic_impls.push(imp);
                 }
                 Item::Impl(imp) if imp.trait_name.is_none() => {
@@ -4270,10 +4286,11 @@ impl<'a> Mono<'a> {
             local_bound.insert(n.clone(), *v);
         }
         let bound = &local_bound;
-        // 非引用实参按调用方当前值代入（在参数声明前，避免参数名遮蔽影响后续实参）。
+        // 非引用实参先内联其中的 const 引用/方法调用，再按调用方当前值代入。
         let mut arg_values: Vec<Expr> = Vec::with_capacity(args.len());
         for a in args {
-            arg_values.push(subst_expr_map(a, &env.values));
+            let a2 = self.inline_ref_calls_in_expr(a, env, bound, depth, fuel)?;
+            arg_values.push(subst_expr_map(&a2, &env.values));
         }
         let mut ref_indices: Vec<usize> = Vec::new();
         let mut ref_places: Vec<Expr> = Vec::new();
@@ -4382,6 +4399,10 @@ impl<'a> Mono<'a> {
                             }
                         }
                         Expr::GenericPath { name, rest, .. } if rest.is_empty() => {
+                            // 2027-01-02 GL-11a：泛型结构体构造 `W::<usize>(x)`——按结构体名推断。
+                            if self.generic_structs.contains_key(name) {
+                                return Some(name.clone());
+                            }
                             if let Some(tpl) = self.generics.get(name).copied() {
                                 if tpl.is_const && tpl.receiver.is_none() {
                                     if let Some(rt) = &tpl.ret {
@@ -4554,7 +4575,8 @@ impl<'a> Mono<'a> {
         }
         let mut arg_values: Vec<Expr> = Vec::with_capacity(args.len());
         for a in args {
-            arg_values.push(subst_expr_map(a, &env.values));
+            let a2 = self.inline_ref_calls_in_expr(a, env, bound, depth, fuel)?;
+            arg_values.push(subst_expr_map(&a2, &env.values));
         }
         let call_span = *span;
         // 接收者绑定（Value：值拷贝；Ref/RefMut：地方→临时局部别名）。
@@ -4731,8 +4753,18 @@ impl<'a> Mono<'a> {
                 for a in args {
                     new_args.push(self.inline_ref_calls_in_expr(a, env, bound, depth, fuel)?);
                 }
+                // 2027-01-02 GL-11a：泛型结构体构造 `W::<usize>(x)` → `W(x)`（const 求值只需
+                // 结构体名与字段实参；类型实参在单态化/检查阶段处理）。
+                let new_callee = match callee.as_ref() {
+                    Expr::GenericPath {
+                        name, rest, span, ..
+                    } if rest.is_empty() && self.generic_structs.contains_key(name) => {
+                        Expr::Path(name.clone(), *span)
+                    }
+                    other => other.clone(),
+                };
                 Ok(Expr::Call {
-                    callee: callee.clone(),
+                    callee: Box::new(new_callee),
                     args: new_args,
                     span: *span,
                 })
