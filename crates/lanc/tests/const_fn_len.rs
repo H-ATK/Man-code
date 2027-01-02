@@ -3,8 +3,8 @@
 //! 覆盖：结构体字段长度、顶层 const 长度、数组/重复次数、组合表达式、简单 `if`/`else`、
 //! `while`/`loop`/`for 整数范围`、局部赋值/复合赋值、`break`/`continue`、标量 `match`
 //! （字面量/`_` + 守卫，含 bool/char/i64 负字面量模式）；聚合返回 const fn 另支持元组解构与
-//! `for` 数组遍历（数组字面量/重复/顶层 const 数组）；非 const/断言语句/循环预算/arity/
-//! 未使用参数错误/递归边界显式诊断。
+//! `for` 数组遍历（数组字面量/重复/顶层 const 数组）；`assert(cond[, msg])` 语句（条件须为
+//! bool 常量）亦支持；非 const/`assert_eq`/`assert_ne`/循环预算/arity/未使用参数错误/递归边界显式诊断。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -263,6 +263,24 @@ const fn mkforeach_scope() Pair {
     return Pair(s, v)
 }
 const PFS: Pair = mkforeach_scope()
+const fn checked(x: usize) usize {
+    assert(x > 0usize)
+    return x
+}
+const fn mkasserted(x: usize) Pair {
+    assert(x > 0usize, "x 必须大于 0")
+    return Pair(x, x + 1usize)
+}
+const PAS: Pair = mkasserted(4usize)
+const fn mkassertloop(n: usize) Pair {
+    let mut i = 0usize
+    while i < n {
+        assert(i < 10usize)
+        i += 1usize
+    }
+    return Pair(i, i + 1usize)
+}
+const PAL: Pair = mkassertloop(3usize)
 struct Buf { data: [u8; add(2usize, 3usize)] }
 struct BufMax { data: [u8; maxv(3usize, 7usize)] }
 struct BufLoop { data: [u8; sum_to(4usize)] }
@@ -375,6 +393,16 @@ fn main() i64 {
     if pfs0[2] != 0u8 { return 53i64 }
     let pfs1: [u8; PFS.b] = [0u8; 50]
     if pfs1[49] != 0u8 { return 54i64 }
+    let ck: [u8; checked(5usize)] = [0u8; 5]
+    if ck[4] != 0u8 { return 55i64 }
+    let pas0: [u8; PAS.a] = [0u8; 4]
+    if pas0[3] != 0u8 { return 56i64 }
+    let pas1: [u8; PAS.b] = [0u8; 5]
+    if pas1[4] != 0u8 { return 57i64 }
+    let pal0: [u8; PAL.a] = [0u8; 3]
+    if pal0[2] != 0u8 { return 58i64 }
+    let pal1: [u8; PAL.b] = [0u8; 4]
+    if pal1[3] != 0u8 { return 59i64 }
     return 0i64
 }
 "#;
@@ -409,7 +437,7 @@ fn const_fn_len_boundaries_are_diagnosed() {
         ),
         (
             "nonlinear_aggregate",
-            "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkassert() Pair { assert(true)\n return Pair(1usize, 2usize) }\nconst PAX: Pair = mkassert()\nfn main() i64 { let a: [u8; PAX.a] = [0u8; 1]\n return 0i64 }\n",
+            "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkassert() Pair { assert_eq(1usize, 1usize)\n return Pair(1usize, 2usize) }\nconst PAX: Pair = mkassert()\nfn main() i64 { let a: [u8; PAX.a] = [0u8; 1]\n return 0i64 }\n",
             "E-TYPE-MISMATCH",
             "暂只支持",
         ),
@@ -430,6 +458,18 @@ fn const_fn_len_boundaries_are_diagnosed() {
             "const fn rec(x: usize) usize { return rec(x) }\nfn main() i64 { let a: [u8; rec(1usize)] = [0u8; 1]\n return 0i64 }\n",
             "E-UNSUPPORTED",
             "嵌套过深/存在循环",
+        ),
+        (
+            "assert_false_scalar",
+            "const fn bad(x: usize) usize { assert(x > 0usize)\n return x }\nfn main() i64 { let a: [u8; bad(0usize)] = [0u8; 1]\n return 0i64 }\n",
+            "E-UNSUPPORTED",
+            "断言失败",
+        ),
+        (
+            "assert_false_aggregate",
+            "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkbad() Pair { assert(false)\n return Pair(1usize, 2usize) }\nconst PB: Pair = mkbad()\nfn main() i64 { let a: [u8; PB.a] = [0u8; 1]\n return 0i64 }\n",
+            "E-TYPE-MISMATCH",
+            "断言失败",
         ),
     ];
     for (tag, body, code, needle) in cases {

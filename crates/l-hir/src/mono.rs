@@ -1487,11 +1487,59 @@ impl<'a> Mono<'a> {
                 env.assign(name, v);
                 Ok(ConstFnFlow::Normal)
             }
+            Stmt::Expr(e) | Stmt::Semi(e) => {
+                self.eval_const_fn_assert(e, &env.values, depth + 1)?;
+                Ok(ConstFnFlow::Normal)
+            }
             _ => Err(
                 "const 泛型实参里的 const fn 暂只支持 `let`、局部赋值、`if`/`else`、`while`/`loop`/`for 整数范围`、`break`/`continue`、`return` 与尾表达式；其它构造后续"
                     .to_string(),
             ),
         }
+    }
+
+    /// 2027-01-02 GL-11a：const fn 符号求值里的 `assert(cond[, msg])` 语句（条件须为 bool 常量）。
+    fn eval_const_fn_assert(
+        &self,
+        e: &Expr,
+        bound: &HashMap<String, ConstArgValue>,
+        depth: u8,
+    ) -> Result<(), String> {
+        let Expr::Call { callee, args, .. } = e else {
+            return Err("const fn 里暂只支持 `assert(cond)` 表达式语句".to_string());
+        };
+        let Expr::Path(name, _) = callee.as_ref() else {
+            return Err("const fn 里暂只支持 `assert(cond)` 表达式语句".to_string());
+        };
+        if name != "assert" {
+            return Err(format!(
+                "const fn 里暂只支持 `assert(cond)` 表达式语句（不支持 `{name}(...)`）"
+            ));
+        }
+        if args.is_empty() || args.len() > 2 {
+            return Err(
+                "const fn 里的 `assert` 需要 1 或 2 个参数：`assert(cond)` 或 `assert(cond, msg)`"
+                    .to_string(),
+            );
+        }
+        let c = self.eval_const_expr_hint(&args[0], bound, depth + 1, None)?;
+        let ConstArgValue::Bool(b) = c else {
+            return Err("const fn 的 `assert` 条件必须是 bool 常量".to_string());
+        };
+        if b {
+            return Ok(());
+        }
+        let detail = if args.len() == 2 {
+            match &args[1] {
+                Expr::Str(s, _) => format!("；消息：{s}"),
+                _ => "；消息不是字符串字面量（v1 仅支持字面量消息）".to_string(),
+            }
+        } else {
+            String::new()
+        };
+        Err(format!(
+            "编译期断言失败：`assert(条件)` 的条件求值为 false{detail}"
+        ))
     }
 
     fn const_arg_layout(
@@ -2586,6 +2634,11 @@ impl<'a> Mono<'a> {
                     };
                     self.agg_set_place(place, lit, env, bound)?;
                 }
+                Ok(AggFlow::Normal)
+            }
+            Stmt::Expr(e) | Stmt::Semi(e) => {
+                let e = subst_expr_map(e, &env.values);
+                self.eval_const_fn_assert(&e, bound, depth)?;
                 Ok(AggFlow::Normal)
             }
             _ => Err(format!(

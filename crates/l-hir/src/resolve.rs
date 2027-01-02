@@ -3263,11 +3263,60 @@ impl Resolver<'_> {
                 env.assign(name, e);
                 Ok(LenFnFlow::Normal)
             }
+            ast::Stmt::Expr(e) | ast::Stmt::Semi(e) => {
+                let e = subst_len_locals(e, &env.values);
+                self.eval_len_const_fn_assert(&e, visiting)?;
+                Ok(LenFnFlow::Normal)
+            }
             _ => Err(
                 "const fn 在数组长度位置暂只支持 `let`、局部赋值、`if`/`else`、`while`/`loop`/`for 整数范围`、`break`/`continue`、`return` 与尾表达式；其它构造后续"
                     .to_string(),
             ),
         }
+    }
+
+    /// 2027-01-02 GL-11a：const fn 长度符号求值里的 `assert(cond[, msg])` 语句。
+    fn eval_len_const_fn_assert(
+        &mut self,
+        e: &ast::Expr,
+        visiting: &mut Vec<String>,
+    ) -> Result<(), String> {
+        use ast::Expr as E;
+        let E::Call { callee, args, .. } = e else {
+            return Err("const fn 里暂只支持 `assert(cond)` 表达式语句".to_string());
+        };
+        let E::Path(name, _) = callee.as_ref() else {
+            return Err("const fn 里暂只支持 `assert(cond)` 表达式语句".to_string());
+        };
+        if name != "assert" {
+            return Err(format!(
+                "const fn 里暂只支持 `assert(cond)` 表达式语句（不支持 `{name}(...)`）"
+            ));
+        }
+        if args.is_empty() || args.len() > 2 {
+            return Err(
+                "const fn 里的 `assert` 需要 1 或 2 个参数：`assert(cond)` 或 `assert(cond, msg)`"
+                    .to_string(),
+            );
+        }
+        let c = self.eval_len_value(&args[0], LenTy::Bool, visiting)?;
+        let LenVal::Bool(b) = c else {
+            return Err("const fn 的 `assert` 条件必须是 bool 常量".to_string());
+        };
+        if b {
+            return Ok(());
+        }
+        let detail = if args.len() == 2 {
+            match &args[1] {
+                E::Str(s, _) => format!("；消息：{s}"),
+                _ => "；消息不是字符串字面量（v1 仅支持字面量消息）".to_string(),
+            }
+        } else {
+            String::new()
+        };
+        Err(format!(
+            "编译期断言失败：`assert(条件)` 的条件求值为 false{detail}"
+        ))
     }
 
     fn eval_len_value(
@@ -4526,6 +4575,10 @@ impl Resolver<'_> {
                 }
                 Ok(AggFlow::Normal)
             }
+            ast::Stmt::Expr(e) | ast::Stmt::Semi(e) => {
+                self.eval_agg_assert(e, env)?;
+                Ok(AggFlow::Normal)
+            }
             _ => Err(format!(
                 "const fn `{name}` 返回聚合时暂只支持 `let`、局部变量/字段/常量下标赋值、`if`/`else`、`while`/`loop`/`for`、`break`/`continue`、`return`/尾表达式；其它语句暂不支持"
             )),
@@ -4584,6 +4637,47 @@ impl Resolver<'_> {
                     .to_string(),
             ),
         }
+    }
+
+    /// 2027-01-02 GL-11a：聚合返回 const fn 符号求值里的 `assert(cond[, msg])` 语句。
+    fn eval_agg_assert(&self, e: &ast::Expr, env: &LenLocals) -> Result<(), String> {
+        use ast::Expr as E;
+        let e = subst_len_locals(e, &env.values);
+        let e = self.agg_reduce_expr(&e, 0)?;
+        let E::Call { callee, args, .. } = &e else {
+            return Err("const fn 里暂只支持 `assert(cond)` 表达式语句".to_string());
+        };
+        let E::Path(name, _) = callee.as_ref() else {
+            return Err("const fn 里暂只支持 `assert(cond)` 表达式语句".to_string());
+        };
+        if name != "assert" {
+            return Err(format!(
+                "const fn 里暂只支持 `assert(cond)` 表达式语句（不支持 `{name}(...)`）"
+            ));
+        }
+        if args.is_empty() || args.len() > 2 {
+            return Err(
+                "const fn 里的 `assert` 需要 1 或 2 个参数：`assert(cond)` 或 `assert(cond, msg)`"
+                    .to_string(),
+            );
+        }
+        let cond = self
+            .eval_agg_cond(&args[0])
+            .map_err(|why| format!("const fn 的 `assert` 条件无法求值：{why}"))?;
+        if cond {
+            return Ok(());
+        }
+        let detail = if args.len() == 2 {
+            match &args[1] {
+                E::Str(s, _) => format!("；消息：{s}"),
+                _ => "；消息不是字符串字面量（v1 仅支持字面量消息）".to_string(),
+            }
+        } else {
+            String::new()
+        };
+        Err(format!(
+            "编译期断言失败：`assert(条件)` 的条件求值为 false{detail}"
+        ))
     }
 
     /// 若聚合初值是返回聚合的 const fn 调用，展开为返回表达式（最多 16 层；直接结构体构造保持）。

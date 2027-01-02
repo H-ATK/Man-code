@@ -4,8 +4,9 @@
 //! `for 整数范围`、局部赋值/复合赋值、`break`/`continue`、标量 `match`（字面量/`_` + 守卫）、
 //! `return ...`/尾表达式；函数作用域隔离且分支局部不外泄；递归有界、循环迭代预算 4096；
 //! 实参/默认值/布局数组长度内均可用。聚合返回 const fn 另支持元组解构（标识符/`_`/嵌套）与
-//! `for` 数组遍历（数组字面量/重复/顶层 const 数组，含 const fn 返回数组）；断言语句/枚举
-//! match/普通函数/泛型函数/方法仍显式拒绝。
+//! `for` 数组遍历（数组字面量/重复/顶层 const 数组，含 const fn 返回数组）；`assert(cond[, msg])`
+//! 语句（条件须为 bool 常量）亦支持（2027-01-02）；`assert_eq`/`assert_ne`/枚举 match/普通函数/
+//! 泛型函数/方法仍显式拒绝。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -274,6 +275,24 @@ const fn mkforeach_scope() Pair {
     return Pair(s, v)
 }
 const PFS: Pair = mkforeach_scope()
+const fn checked(x: usize) usize {
+    assert(x > 0usize)
+    return x
+}
+const fn mkasserted(x: usize) Pair {
+    assert(x > 0usize, "x 必须大于 0")
+    return Pair(x, x + 1usize)
+}
+const PAS: Pair = mkasserted(4usize)
+const fn mkassertloop(n: usize) Pair {
+    let mut i = 0usize
+    while i < n {
+        assert(i < 10usize)
+        i += 1usize
+    }
+    return Pair(i, i + 1usize)
+}
+const PAL: Pair = mkassertloop(3usize)
 fn f<const N: usize = twice(3usize)>(x: [u8; N]) i64 {
     return N as i64
 }
@@ -341,6 +360,11 @@ fn main() i64 {
     if f::<PFCtrl.b>([0u8; 5]) != 5i64 { return 57i64 }
     if f::<PFS.a>([0u8; 3]) != 3i64 { return 58i64 }
     if f::<PFS.b>([0u8; 50]) != 50i64 { return 59i64 }
+    if f::<checked(5usize)>([0u8; 5]) != 5i64 { return 60i64 }
+    if f::<PAS.a>([0u8; 4]) != 4i64 { return 61i64 }
+    if f::<PAS.b>([0u8; 5]) != 5i64 { return 62i64 }
+    if f::<PAL.a>([0u8; 3]) != 3i64 { return 63i64 }
+    if f::<PAL.b>([0u8; 4]) != 4i64 { return 64i64 }
     return 0i64
 }
 "#;
@@ -375,7 +399,7 @@ fn const_generic_fn_boundaries_are_diagnosed() {
         ),
         (
             "nonlinear_aggregate",
-            "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkassert() Pair { assert(true)\n return Pair(1usize, 2usize) }\nconst PAX: Pair = mkassert()\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<PAX.a>() }\n",
+            "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkassert() Pair { assert_eq(1usize, 1usize)\n return Pair(1usize, 2usize) }\nconst PAX: Pair = mkassert()\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<PAX.a>() }\n",
             "E-TYPE-MISMATCH",
             "暂只支持",
         ),
@@ -390,6 +414,24 @@ fn const_generic_fn_boundaries_are_diagnosed() {
             "const fn rec(x: usize) usize { return rec(x) }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<rec(1usize)>() }\n",
             "E-TYPE-MISMATCH",
             "嵌套过深/存在循环",
+        ),
+        (
+            "assert_false_scalar",
+            "const fn bad(x: usize) usize { assert(x > 0usize)\n return x }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<bad(0usize)>() }\n",
+            "E-TYPE-MISMATCH",
+            "断言失败",
+        ),
+        (
+            "assert_false_aggregate",
+            "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkbad() Pair { assert(false)\n return Pair(1usize, 2usize) }\nconst PB: Pair = mkbad()\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<PB.a>() }\n",
+            "E-TYPE-MISMATCH",
+            "断言失败",
+        ),
+        (
+            "expr_stmt_unsupported",
+            "const fn nop(x: usize) usize { x + 1usize\n return x }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<nop(1usize)>() }\n",
+            "E-TYPE-MISMATCH",
+            "暂只支持",
         ),
     ];
     for (tag, body, code, needle) in cases {
