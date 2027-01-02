@@ -899,6 +899,7 @@ fn takes(s: String) {
 fn take_inner(i: Inner) {
     let _ = i
 }
+struct P { b: Box<Inner> }
 "#;
     let cases = [
         (
@@ -908,6 +909,14 @@ fn take_inner(i: Inner) {
         (
             "arg",
             "fn main() i64 {\n    let i: Inner = Inner(3i64, string_from(\"aa\"))\n    takes(i.s)\n    return 0i64\n}\n",
+        ),
+        (
+            "drop_field",
+            "fn main() i64 {\n    let i: Inner = Inner(3i64, string_from(\"aa\"))\n    drop(i.s)\n    return 0i64\n}\n",
+        ),
+        (
+            "drop_box_field",
+            "fn main() i64 {\n    let p: P = P(box_new(Inner(3i64, string_from(\"aa\"))))\n    drop(p.b.s)\n    return 0i64\n}\n",
         ),
     ];
     for (tag, body) in cases {
@@ -923,4 +932,41 @@ fn take_inner(i: Inner) {
     );
     let (ok, err) = check(&whole);
     assert!(ok, "整体移动用户 Drop 值应仍允许：{err}");
+}
+
+/// 2027-01-02 GL-11i：用户 `Drop` 枚举的 owned 载荷也不能经模式绑定移出；
+/// Copy 载荷读取仍允许。
+#[test]
+fn moving_owned_payload_out_of_drop_enum_is_rejected() {
+    let hdr = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
+    let defs = r#"
+enum E { A(String), B }
+impl Drop for E {
+    fn drop(&mut self) {
+        print("E@{1i64}\n")
+    }
+}
+"#;
+    let negative = format!(
+        "{hdr}{defs}fn main() i64 {{\n    let e: E = E::A(string_from(\"aa\"))\n    match e {{ E::A(s) => {{ let _ = s }} E::B => {{}} }}\n    return 0i64\n}}\n"
+    );
+    let (ok, err) = check(&negative);
+    assert!(!ok, "从 Drop 枚举移出 owned 载荷应被拒绝：{err}");
+    assert!(
+        err.contains("E-UNSUPPORTED") && err.contains("不能从实现 `Drop` 的枚举中移出 owned 载荷"),
+        "应报 E-UNSUPPORTED + Drop 枚举载荷说明：{err}"
+    );
+    let copy_defs = r#"
+enum E2 { A(i64), B }
+impl Drop for E2 {
+    fn drop(&mut self) {
+        print("E2@{1i64}\n")
+    }
+}
+"#;
+    let positive = format!(
+        "{hdr}{copy_defs}fn main() i64 {{\n    let e: E2 = E2::A(4i64)\n    match e {{ E2::A(n) => {{ let _ = n }} E2::B => {{}} }}\n    return 0i64\n}}\n"
+    );
+    let (ok, err) = check(&positive);
+    assert!(ok, "读取 Drop 枚举的 Copy 载荷应仍允许：{err}");
 }

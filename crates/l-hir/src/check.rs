@@ -1268,6 +1268,28 @@ impl Checker<'_> {
         }
     }
 
+    /// 2027-01-02 GL-11i：沿 Box 自动解引用剥壳后，该类型是否实现用户 `Drop`。
+    fn ty_has_user_drop_through_box(&self, ty: l_types::TyId) -> bool {
+        let mut t = ty;
+        while let l_types::TyData::Box(inner) = *self.types.data(t) {
+            t = inner;
+        }
+        self.types.has_user_drop(t)
+    }
+
+    /// `drop(e)` 的实参是否是“从实现用户 `Drop` 的类型的内部移出字段/元素”——
+    /// 如 `drop(i.s)`、`drop(p.a.s)`、`drop(arr[0].s)`；整体 `drop(i)`、`drop(p.a)` 不命中。
+    fn drop_moves_out_of_user_drop(&self, e: &HirExpr) -> bool {
+        match &e.kind {
+            HirExprKind::Field { base, .. } | HirExprKind::Index { base, .. } => {
+                base.ty
+                    .is_some_and(|t| self.ty_has_user_drop_through_box(t))
+                    || self.drop_moves_out_of_user_drop(base)
+            }
+            _ => false,
+        }
+    }
+
     /// GL-08（2027-01-02）：host std 运行时内建的 `&str` 参数检查（允许 `&str`/`&String`，与 `str_*` 同口径）。
     fn check_std_str_arg(&mut self, arg: &mut HirExpr, str_ref: TyId, what: &str) {
         let a = self.infer(arg, Some(str_ref));
@@ -5762,6 +5784,21 @@ impl Checker<'_> {
                                 args[0].span,
                                 "这个类型不需要析构（`Copy`/无堆资源），不能 `drop`",
                             ));
+                            return Some(unit);
+                        }
+                        // 2027-01-02 GL-11i：显式 drop 字段/元素同样属于“从用户 Drop 类型部分移出”
+                        // （Rust E0509）；在 HIR 侧拒绝，避免触碰编译器为用户 Drop 部分初始化生成的字段 drop。
+                        if self.drop_moves_out_of_user_drop(&args[0]) {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    args[0].span,
+                                    "不能从实现 `Drop` 的类型中移出字段/元素：Drop 类型的值必须整体 `drop`/整体析构",
+                                )
+                                .with_help(
+                                    "先整体 `drop`/移动这个 Drop 值；不要 `drop(d.f)` 部分移出字段",
+                                ),
+                            );
                             return Some(unit);
                         }
                         // B10-R6（GL-04a Drop 全语义）：`drop(p.s)` / `drop(p.inner.s)`——**自有聚合的字段**可按值

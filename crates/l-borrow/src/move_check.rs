@@ -1424,11 +1424,29 @@ fn check_rvalue(
         // 「绑定 owned 载荷 → 整根 scrutinee 移走」一致，保守把整个 scrutinee（或其字段路径）标为
         // 已移走：之后 `drop(m)` → `E-DOUBLE-DROP`、再用 `m`/再匹配 → `E-USE-AFTER-MOVE`。
         // 读 Copy 载荷（如 `Msg::Num(k)` 的 i64）不算移动，保持原语义。
-        Rvalue::EnumPayload { place, ty, .. } => {
+        Rvalue::EnumPayload {
+            place, enum_ty, ty, ..
+        } => {
             let owned = types.data(*ty).needs_drop(types);
             // GAP-03 新批 R4：`match *e`/`match r.e`（e: &E）绑定 owned 载荷 = 从引用后搬出 → 拒绝
             // （Copy 载荷经引用读取仍允许）。
-            if owned && derefs_borrowed_place(place, f, types) {
+            if owned && types.has_user_drop(*enum_ty) {
+                if let Some(diags) = report.as_deref_mut() {
+                    diags.push(
+                        Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            span,
+                            format!(
+                                "不能从实现 `Drop` 的枚举中移出 owned 载荷（`{}`）：Drop 枚举必须整体匹配/析构",
+                                local_name(f, place.local.0)
+                            ),
+                        )
+                        .with_help(
+                            "不要用模式绑定把用户 Drop 枚举的 owned 载荷移出；改为整体 match 枚举或先整体消费",
+                        ),
+                    );
+                }
+            } else if owned && derefs_borrowed_place(place, f, types) {
                 if let Some(diags) = report.as_deref_mut() {
                     diags.push(move_out_of_ref(f, span, place.local.0));
                 }
