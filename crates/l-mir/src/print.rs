@@ -721,6 +721,13 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_place(string, f, types),
             print_operand(new_len, f, types)
         ),
+        Rvalue::StringTryTruncate {
+            string, new_len, ..
+        } => format!(
+            "string_try_truncate({}, {})",
+            print_place(string, f, types),
+            print_operand(new_len, f, types)
+        ),
         Rvalue::StringShrinkToFit { string, .. } => {
             format!("string_shrink_to_fit({})", print_place(string, f, types))
         }

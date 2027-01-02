@@ -459,6 +459,12 @@ fn mark_rvalue(value: &Rvalue, read: &mut [u8]) {
             mark_place_write(string, read);
             mark_operand(new_len, read);
         }
+        Rvalue::StringTryTruncate {
+            string, new_len, ..
+        } => {
+            mark_place_write(string, read);
+            mark_operand(new_len, read);
+        }
         Rvalue::StringPop { string, .. } => mark_place_write(string, read),
         Rvalue::StringRemove { string, index, .. } => {
             mark_place_write(string, read);
@@ -764,6 +770,7 @@ fn is_pure(value: &Rvalue) -> bool {
         | Rvalue::StringPushChar { .. }
         | Rvalue::StringTryPushChar { .. }
         | Rvalue::StringTruncate { .. }
+        | Rvalue::StringTryTruncate { .. }
         | Rvalue::StringPop { .. }
         | Rvalue::StringRemove { .. }
         | Rvalue::StringInsert { .. } => false,

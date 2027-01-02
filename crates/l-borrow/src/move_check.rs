@@ -1216,6 +1216,12 @@ fn check_rvalue(
             check_place(string, dropped, f, span, report, types);
             check_operand(new_len, dropped, f, span, report, types);
         }
+        Rvalue::StringTryTruncate {
+            string, new_len, ..
+        } => {
+            check_place(string, dropped, f, span, report, types);
+            check_operand(new_len, dropped, f, span, report, types);
+        }
         Rvalue::StringPop { string, .. } => check_place(string, dropped, f, span, report, types),
         Rvalue::StringRemove { string, index, .. } => {
             check_place(string, dropped, f, span, report, types);

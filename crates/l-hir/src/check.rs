@@ -5554,6 +5554,51 @@ impl Checker<'_> {
                                 }
                                 Some(unit)
                             }
+                            // 2027-01-02 GL-11c/GL-08：`string_try_truncate(s, new_len) -> bool`——可失败
+                            // 截断；越界/非字符边界返回 false 且 String 不变；成功改 len 返回 true；不分配。
+                            StringBuiltin::TryTruncate => {
+                                let bool_ty = self.types.bool();
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`string_try_truncate` 需要 2 个参数：`string_try_truncate(s, new_len)`",
+                                    ));
+                                    return Some(bool_ty);
+                                }
+                                let a = self.infer(&mut args[0], None);
+                                let is_string = a
+                                    .map(|t| matches!(self.types.data(t), TyData::String))
+                                    .unwrap_or(false);
+                                if !is_string {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`string_try_truncate` 的第一参必须是 `String`",
+                                    ));
+                                    return Some(bool_ty);
+                                }
+                                if !matches!(self.place_mutability(&args[0]), PlaceMut::Yes) {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::TYPE_MISMATCH,
+                                            args[0].span,
+                                            "`string_try_truncate` 要修改字符串，第一参必须是可变地点（`let mut s`）",
+                                        )
+                                        .with_help("写 `let mut s: String = string_new()`"),
+                                    );
+                                }
+                                let b = self.infer(&mut args[1], Some(usize_ty));
+                                if let Some(t) = b {
+                                    self.expect(
+                                        t,
+                                        usize_ty,
+                                        args[1].span,
+                                        "string_try_truncate 的新长度",
+                                    );
+                                }
+                                Some(bool_ty)
+                            }
                             // 第 257 轮：`string_pop(s) -> char`（移除末字符）、
                             // `string_remove(s, byte_idx) -> char`（移除 idx 起一个字符）、
                             // `string_insert(s, byte_idx, ch)`（idx 处插入字符，可能分配）。

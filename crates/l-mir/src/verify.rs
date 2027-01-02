@@ -2349,6 +2349,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         | Rvalue::StringPushChar { ret, .. }
         | Rvalue::StringTryPushChar { ret, .. }
         | Rvalue::StringTruncate { ret, .. }
+        | Rvalue::StringTryTruncate { ret, .. }
         | Rvalue::StringShrinkToFit { ret, .. }
         | Rvalue::StringPop { ret, .. }
         | Rvalue::StringRemove { ret, .. }
@@ -2643,6 +2644,12 @@ fn collect_used_locals(rv: &Rvalue, out: &mut Vec<l_hir::LocalId>) {
             collect_operand(ch, out);
         }
         Rvalue::StringTruncate {
+            string, new_len, ..
+        } => {
+            out.push(string.local);
+            collect_operand(new_len, out);
+        }
+        Rvalue::StringTryTruncate {
             string, new_len, ..
         } => {
             out.push(string.local);

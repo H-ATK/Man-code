@@ -10496,6 +10496,11 @@ impl<'a> FnBuilder<'a> {
                             new_len: lowered.get(1)?.clone(),
                             ret: ty,
                         }),
+                        l_hir::StringBuiltin::TryTruncate => Some(Rvalue::StringTryTruncate {
+                            string: self.lower_place(&args[0])?,
+                            new_len: lowered.get(1)?.clone(),
+                            ret: ty,
+                        }),
                         l_hir::StringBuiltin::ShrinkToFit => Some(Rvalue::StringShrinkToFit {
                             string: self.lower_place(&args[0])?,
                             ret: ty,

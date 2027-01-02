@@ -2483,6 +2483,8 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
     // 2027-01-02 GL-11c/GL-08：`string_with_capacity` 的 helper。
     let mut need_string_with_capacity = false;
     let mut need_truncate = false;
+    // 2027-01-02 GL-11c/GL-08：`string_try_truncate` 的 helper。
+    let mut need_try_truncate = false;
     let mut need_shrink = false;
     // 第 257 轮：`string_pop`/`string_remove`/`string_insert` helper。
     let mut need_pop = false;
@@ -2542,6 +2544,7 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
                             need_string_with_capacity = true;
                         }
                         l_mir::Rvalue::StringTruncate { .. } => need_truncate = true,
+                        l_mir::Rvalue::StringTryTruncate { .. } => need_try_truncate = true,
                         l_mir::Rvalue::StringShrinkToFit { .. } => need_shrink = true,
                         l_mir::Rvalue::StringPop { .. } => need_pop = true,
                         l_mir::Rvalue::StringRemove { .. } => need_remove = true,
@@ -5060,6 +5063,36 @@ enc4:
   %o40 = or i8 %b40, -16
   store i8 %o40, ptr %buf
   ret i64 4
+}
+
+"#,
+        );
+    }
+    // 2027-01-02 GL-11c/GL-08：`string_try_truncate(s, new_len) -> bool`——越界/非字符边界返回
+    // false 且 String 不变；成功改 len 返回 true；不分配、不 panic。
+    if need_try_truncate {
+        out.push_str(
+            r#"define i1 @__man_string_try_truncate(ptr %s, i64 %n) {
+entry:
+  %lenp = getelementptr i8, ptr %s, i64 8
+  %len = load i64, ptr %lenp
+  %over = icmp ugt i64 %n, %len
+  br i1 %over, label %fail, label %chk
+chk:
+  %same = icmp eq i64 %n, %len
+  br i1 %same, label %ok, label %bound
+bound:
+  %datap = load ptr, ptr %s
+  %bp = getelementptr i8, ptr %datap, i64 %n
+  %b = load i8, ptr %bp
+  %cont = and i8 %b, -64
+  %bad = icmp eq i8 %cont, -128
+  br i1 %bad, label %fail, label %ok
+ok:
+  store i64 %n, ptr %lenp
+  ret i1 true
+fail:
+  ret i1 false
 }
 
 "#,
@@ -11041,6 +11074,18 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 "  call void @__man_string_truncate(ptr {sp}, i64 {nv})\n"
             ));
             (String::new(), "void".to_string())
+        }
+        // 2027-01-02 GL-11c/GL-08：`string_try_truncate(s, new_len) -> bool`——越界/非字符边界 false。
+        Rvalue::StringTryTruncate {
+            string, new_len, ..
+        } => {
+            let sp = ctx.place_addr(string);
+            let (nv, _) = emit_operand(ctx, new_len);
+            let ok = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {ok} = call i1 @__man_string_try_truncate(ptr {sp}, i64 {nv})\n"
+            ));
+            (ok, "i1".to_string())
         }
         // 第 253 轮：`string_shrink_to_fit(s)`——cap>len 时缩到 len（len==0 释放缓冲）。
         Rvalue::StringShrinkToFit { string, .. } => {

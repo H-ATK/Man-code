@@ -836,6 +836,9 @@ pub enum StringBuiltin {
     TryPushChar,
     /// 第 253 轮：`string_truncate(s, new_len)`——截断到 `new_len`（须 `<= len` 且 UTF-8 字符边界，否则 panic）
     Truncate,
+    /// 2027-01-02 GL-11c/GL-08：`string_try_truncate(s, new_len) -> bool`——可失败截断；
+    /// 越界或非 UTF-8 字符边界返回 false 且 String 不变；成功改 len 返回 true；不分配。
+    TryTruncate,
     /// 第 253 轮：`string_shrink_to_fit(s)`——`cap > len` 时缩到 `len`（`len==0` 释放缓冲；失败 panic）
     ShrinkToFit,
     /// 第 257 轮：`string_pop(s) -> char`——移除并返回最后一个 UTF-8 字符；空串 panic；不分配

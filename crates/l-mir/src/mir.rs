@@ -740,6 +740,13 @@ pub enum Rvalue {
         new_len: Operand,
         ret: TyId,
     },
+    /// 2027-01-02 GL-11c/GL-08：`string_try_truncate(s, new_len) -> bool`——可失败截断；
+    /// 越界/非字符边界 false 且 String 不变；成功改 len 返回 true；不分配。
+    StringTryTruncate {
+        string: Place,
+        new_len: Operand,
+        ret: TyId,
+    },
     /// 第 253 轮：`string_shrink_to_fit(s)`——缩容到 len（len==0 释放；可能分配/释放）
     StringShrinkToFit {
         string: Place,

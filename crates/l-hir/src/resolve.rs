@@ -324,6 +324,7 @@ const MUTATING_BUILTINS: &[&str] = &[
     "string_reserve",
     "string_try_reserve",
     "string_truncate",
+    "string_try_truncate",
     "string_shrink_to_fit",
     "string_pop",
     "string_remove",
@@ -7291,6 +7292,9 @@ impl Resolver<'_> {
                     }
                     "string_truncate" => {
                         return Callee::String(crate::hir::StringBuiltin::Truncate)
+                    }
+                    "string_try_truncate" => {
+                        return Callee::String(crate::hir::StringBuiltin::TryTruncate)
                     }
                     "string_shrink_to_fit" => {
                         return Callee::String(crate::hir::StringBuiltin::ShrinkToFit)
