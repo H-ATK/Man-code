@@ -1174,7 +1174,10 @@ pub fn emit_module_opts_debug(
     // 失败返回 Option::None（不把非法 UTF-8 放进 String）；不可恢复的 OOM 走既有 panic 路径。
     let std_env = std_runtime_used(mir, "env.var");
     let std_read = std_runtime_used(mir, "fs.read_to_string");
-    let std_readdir = std_runtime_used(mir, "fs.read_dir");
+    let std_readdir_result = std_runtime_used(mir, "fs.read_dir_result");
+    let std_readdir = std_runtime_used(mir, "fs.read_dir") || std_readdir_result;
+    let std_append_result = std_runtime_used(mir, "fs.append_string_result");
+    let std_append = std_runtime_used(mir, "fs.append_string") || std_append_result;
     let std_write_result = std_runtime_used(mir, "fs.write_result");
     let std_write = std_runtime_used(mir, "fs.write_string")
         || std_runtime_used(mir, "fs.write")
@@ -1229,7 +1232,9 @@ pub fn emit_module_opts_debug(
         || std_rename_result
         || std_copy_result
         || std_createdir_result
-        || std_removedir_result;
+        || std_removedir_result
+        || std_readdir_result
+        || std_append_result;
     let std_ioerrmsg = std_runtime_used(mir, "io.error_message");
     let std_io_error = std_runtime_used(mir, "io.error_from_code")
         || std_file_open_result
@@ -1240,7 +1245,9 @@ pub fn emit_module_opts_debug(
         || std_rename_result
         || std_copy_result
         || std_createdir_result
-        || std_removedir_result;
+        || std_removedir_result
+        || std_readdir_result
+        || std_append_result;
     let std_ioreadline = std_runtime_used(mir, "io.read_line");
     let std_iowriteall = std_runtime_used(mir, "io.write_all");
     let std_io = std_ioprint
@@ -1251,7 +1258,6 @@ pub fn emit_module_opts_debug(
         || std_iostdin
         || std_ioreadline;
     let std_removevar = std_runtime_used(mir, "env.remove_var");
-    let std_append = std_runtime_used(mir, "fs.append_string");
     let std_exists = std_runtime_used(mir, "fs.exists");
     let std_sleep = std_runtime_used(mir, "time.sleep_ms");
     let std_createdir = std_runtime_used(mir, "fs.create_dir") || std_createdir_result;
@@ -1449,6 +1455,12 @@ pub fn emit_module_opts_debug(
                  declare i32 @FindClose(ptr)\n\
                  declare i32 @MultiByteToWideChar(i32, i32, ptr, i32, ptr, i32)\n",
             );
+        }
+        if std_readdir && std_win {
+            decls.push_str("declare i32 @GetLastError()\n");
+            if !std_iolasterror {
+                decls.push_str("declare ptr @_errno()\n");
+            }
         }
         if std_is_symlink && std_win {
             decls.push_str("declare i32 @GetFileAttributesW(ptr)\n");
@@ -1928,6 +1940,33 @@ fail:
                     r#"define void @__man_std_fs_write_result(ptr %out, ptr %path, i64 %plen, ptr %data, i64 %dlen) {
 entry:
   %ok = call i1 @__man_std_fs_write_string(ptr %path, i64 %plen, ptr %data, i64 %dlen)
+  br i1 %ok, label %okb, label %fail
+okb:
+  store i32 __ROK__, ptr %out
+  ret void
+fail:
+  store i32 __RERR__, ptr %out
+  %errpay = getelementptr i8, ptr %out, i64 __RPAY__
+  %ec = call i64 @__man_std_io_last_error()
+  call void @__man_std_io_error_build(ptr %errpay, i64 %ec)
+  ret void
+}
+
+"#,
+                ));
+            }
+        }
+        if std_append_result {
+            if let Some((rpay, rok, rerr)) = result_unit_error_layout(types) {
+                let fill = |h: &str| {
+                    h.replace("__RPAY__", &rpay.to_string())
+                        .replace("__ROK__", &rok.to_string())
+                        .replace("__RERR__", &rerr.to_string())
+                };
+                late_helpers.push_str(&fill(
+                    r#"define void @__man_std_fs_append_string_result(ptr %out, ptr %path, i64 %plen, ptr %data, i64 %dlen) {
+entry:
+  %ok = call i1 @__man_std_fs_append_string(ptr %path, i64 %plen, ptr %data, i64 %dlen)
   br i1 %ok, label %okb, label %fail
 okb:
   store i32 __ROK__, ptr %out
@@ -3398,7 +3437,18 @@ append:
   %h = call ptr @FindFirstFileW(ptr %wpath, ptr %buf)
   %hi = ptrtoint ptr %h to i64
   %hbad = icmp eq i64 %hi, -1
-  br i1 %hbad, label %free_none, label %p1body
+  br i1 %hbad, label %find_none, label %p1body
+find_none:
+  %ge = call i32 @GetLastError()
+  %m1e2 = icmp eq i32 %ge, 2
+  %m1e3 = icmp eq i32 %ge, 3
+  %m1miss = or i1 %m1e2, %m1e3
+  %m1e5 = icmp eq i32 %ge, 5
+  %m1c1 = select i1 %m1miss, i32 2, i32 5
+  %m1c2 = select i1 %m1e5, i32 13, i32 %m1c1
+  %m1p = call ptr @_errno()
+  store i32 %m1c2, ptr %m1p
+  br label %free_none
 p1body:
   %namep = getelementptr i8, ptr %buf, i64 44
   %nlen = call i64 @wcslen(ptr %namep)
@@ -3450,7 +3500,18 @@ open2:
   %h2 = call ptr @FindFirstFileW(ptr %wpath, ptr %buf)
   %h2i = ptrtoint ptr %h2 to i64
   %h2bad = icmp eq i64 %h2i, -1
-  br i1 %h2bad, label %free_arr_none, label %finit
+  br i1 %h2bad, label %find2_none, label %finit
+find2_none:
+  %ge2 = call i32 @GetLastError()
+  %m2e2 = icmp eq i32 %ge2, 2
+  %m2e3 = icmp eq i32 %ge2, 3
+  %m2miss = or i1 %m2e2, %m2e3
+  %m2e5 = icmp eq i32 %ge2, 5
+  %m2c1 = select i1 %m2miss, i32 2, i32 5
+  %m2c2 = select i1 %m2e5, i32 13, i32 %m2c1
+  %m2p = call ptr @_errno()
+  store i32 %m2c2, ptr %m2p
+  br label %free_arr_none
 finit:
   store i64 0, ptr %cnt2v
   br label %p2body
@@ -3706,6 +3767,47 @@ none:
 "#
                 };
                 late_helpers.push_str(&fill(readdir_text));
+            }
+        }
+        if std_readdir_result {
+            if let (Some((pay, some_tag, none_tag)), Some((rpay, rok, rerr, vsz))) = (
+                option_vec_string_layout(types),
+                result_vec_string_error_layout(types),
+            ) {
+                let fill = |h: &str| {
+                    h.replace("__PAY__", &pay.to_string())
+                        .replace("__SOME__", &some_tag.to_string())
+                        .replace("__NONE__", &none_tag.to_string())
+                        .replace("__RPAY__", &rpay.to_string())
+                        .replace("__ROK__", &rok.to_string())
+                        .replace("__RERR__", &rerr.to_string())
+                        .replace("__OPTSZ__", &(pay + vsz).to_string())
+                        .replace("__VSZ__", &vsz.to_string())
+                };
+                late_helpers.push_str(&fill(
+                    r#"define void @__man_std_fs_read_dir_result(ptr %out, ptr %path, i64 %plen) {
+entry:
+  %opt = alloca i8, i64 __OPTSZ__, align 8
+  call void @__man_std_fs_read_dir(ptr %opt, ptr %path, i64 %plen)
+  %tag = load i32, ptr %opt
+  %isnone = icmp eq i32 %tag, __NONE__
+  br i1 %isnone, label %fail, label %ok
+ok:
+  store i32 __ROK__, ptr %out
+  %opay = getelementptr i8, ptr %opt, i64 __PAY__
+  %respay = getelementptr i8, ptr %out, i64 __RPAY__
+  call void @llvm.memcpy.p0.p0.i64(ptr %respay, ptr %opay, i64 __VSZ__, i1 false)
+  ret void
+fail:
+  store i32 __RERR__, ptr %out
+  %errpay = getelementptr i8, ptr %out, i64 __RPAY__
+  %ec = call i64 @__man_std_io_last_error()
+  call void @__man_std_io_error_build(ptr %errpay, i64 %ec)
+  ret void
+}
+
+"#,
+                ));
             }
         }
         if std_file_open {
@@ -5277,6 +5379,58 @@ fn result_vec_u8_error_layout(types: &TypeTable) -> Option<(u64, u32, u32, u64)>
                                 bits: 8
                             }
                         ) =>
+                    {
+                        Some(v.fields[0])
+                    }
+                    _ => None,
+                }
+            } else {
+                None
+            }
+        });
+        let err = def.variants.iter().position(|v| {
+            v.name == "Err"
+                && v.fields.len() == 1
+                && matches!(
+                    types.data(v.fields[0]),
+                    l_types::TyData::Struct(sid)
+                        if types
+                            .struct_def(*sid)
+                            .map(|d| d.name == "std::io::Error")
+                            .unwrap_or(false)
+                )
+        });
+        if let (Some(ok_ty), Some(e)) = (ok_ty, err) {
+            let ok = def
+                .variants
+                .iter()
+                .position(|v| v.name == "Ok" && v.fields.len() == 1)?;
+            return Some((
+                def.payload_offset,
+                ok as u32,
+                e as u32,
+                types.layout_of(ok_ty).size,
+            ));
+        }
+    }
+    None
+}
+
+/// GL-08（2027-01-02）：`Result<Vec<String>, Error>` 的布局（`read_dir_result` 写 out 用）。
+fn result_vec_string_error_layout(types: &TypeTable) -> Option<(u64, u32, u32, u64)> {
+    for i in 0..types.len() {
+        let ty = l_types::TyId(i as u32);
+        let l_types::TyData::Enum(eid) = types.data(ty) else {
+            continue;
+        };
+        let Some(def) = types.enum_def(*eid) else {
+            continue;
+        };
+        let ok_ty = def.variants.iter().find_map(|v| {
+            if v.name == "Ok" && v.fields.len() == 1 {
+                match types.data(v.fields[0]) {
+                    l_types::TyData::Vec(elem)
+                        if matches!(types.data(*elem), l_types::TyData::String) =>
                     {
                         Some(v.fields[0])
                     }
@@ -16825,6 +16979,28 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
                             return (t, llret);
                         }
+                        "fs.read_dir_result" => {
+                            let (sv, _st) = emit_operand(ctx, &args[0]);
+                            let sp = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sp} = extractvalue {{ i8*, i64 }} {sv}, 0\n"
+                            ));
+                            let sl = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sl} = extractvalue {{ i8*, i64 }} {sv}, 1\n"
+                            ));
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_fs_read_dir_result(ptr {arr}, ptr {sp}, i64 {sl})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
                         "fs.write_string" | "fs.write" => {
                             let (s1, _t1) = emit_operand(ctx, &args[0]);
                             let p1 = ctx.tmp();
@@ -17302,6 +17478,37 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 "  {t} = call i1 @__man_std_fs_append_string(ptr {p1}, i64 {l1}, ptr {p2}, i64 {l2})\n"
                             ));
                             return (t, "i1".to_string());
+                        }
+                        "fs.append_string_result" => {
+                            let (s1, _t1) = emit_operand(ctx, &args[0]);
+                            let p1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {p1} = extractvalue {{ i8*, i64 }} {s1}, 0\n"
+                            ));
+                            let l1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {l1} = extractvalue {{ i8*, i64 }} {s1}, 1\n"
+                            ));
+                            let (s2, _t2) = emit_operand(ctx, &args[1]);
+                            let p2 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {p2} = extractvalue {{ i8*, i64 }} {s2}, 0\n"
+                            ));
+                            let l2 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {l2} = extractvalue {{ i8*, i64 }} {s2}, 1\n"
+                            ));
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_fs_append_string_result(ptr {arr}, ptr {p1}, i64 {l1}, ptr {p2}, i64 {l2})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
                         }
                         "fs.exists" => {
                             let (s1, _t1) = emit_operand(ctx, &args[0]);

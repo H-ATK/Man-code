@@ -496,6 +496,42 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-PLATFORM-NO-FS",
         ),
         (
+            "fs_read_dir_result_wrong_arity",
+            "let _r = std::fs::read_dir_result()",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "fs_read_dir_result_wrong_type",
+            "let _r = std::fs::read_dir_result(1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "freestanding_fs_read_dir_result",
+            "let _r = std::fs::read_dir_result(\"x\")",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-FS",
+        ),
+        (
+            "fs_append_string_result_wrong_arity",
+            "let _r: Result<(), Error> = std::fs::append_string_result(\"x\")",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "fs_append_string_result_wrong_type",
+            "let _r: Result<(), Error> = std::fs::append_string_result(\"x\", 1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "freestanding_fs_append_string_result",
+            "let _r: Result<(), Error> = std::fs::append_string_result(\"x\", \"y\")",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-FS",
+        ),
+        (
             "freestanding_env_vars",
             "let _v: Vec<(String, String)> = std::env::vars()",
             vec!["--check", "--freestanding"],
@@ -2532,4 +2568,75 @@ fn main() i64 {{
     let sp = p.to_str().expect("utf8").to_string();
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "copy/dir Result 程序应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-08/GL-11c：`read_dir_result(path) -> Result<Vec<String>, Error>` 与
+/// `append_string_result(path, text) -> Result<(), Error>`；成功按语义返回，缺失路径 Err NotFound。
+#[test]
+fn host_std_fs_read_dir_and_append_result_ok_and_err() {
+    let home = prepare("home_readdirappend");
+    let dir = prepare("readdirappend");
+    let list_dir = dir.join("rdir");
+    let child = list_dir.join("one.txt");
+    let missing_dir = dir.join("rdir_missing");
+    let app = dir.join("app.txt");
+    let bad = dir.join("no_such_dir").join("app.txt");
+    let man = |p: &Path| p.display().to_string().replace('\\', "/");
+    let code = format!(
+        r#"{HDR}use std::io::ErrorKind
+fn main() i64 {{
+    let _ = std::fs::create_dir("{}")
+    let _ = std::fs::write_string("{}", "x")
+    let r = std::fs::read_dir_result("{}")
+    let mut rc: i64 = 0i64
+    match r {{
+        Result::Ok(v) => {{ if vec_len(v) != 1usize {{ rc = 1i64 }} }}
+        Result::Err(_e) => {{ rc = 2i64 }}
+    }}
+    if rc != 0i64 {{ return rc }}
+    let r2 = std::fs::read_dir_result("{}")
+    match r2 {{
+        Result::Ok(_v) => {{ rc = 3i64 }}
+        Result::Err(e) => {{
+            if e.code == 0u32 {{ rc = 4i64 }}
+            rc = match e.kind {{ ErrorKind::NotFound => 0i64, _ => 5i64 }}
+        }}
+    }}
+    if rc != 0i64 {{ return rc }}
+    let _ = std::fs::write_string("{}", "a")
+    let a1 = std::fs::append_string_result("{}", "bc")
+    match a1 {{ Result::Ok(_) => {{}}, Result::Err(_e) => {{ rc = 6i64 }} }}
+    if rc != 0i64 {{ return rc }}
+    let o = std::fs::read_to_string("{}")
+    let ok: bool = match o {{ Option::Some(s) => string_eq_str(s, "abc"), Option::None => false }}
+    if !ok {{ return 7i64 }}
+    let a2 = std::fs::append_string_result("{}", "x")
+    match a2 {{
+        Result::Ok(_) => {{ rc = 8i64 }}
+        Result::Err(e) => {{
+            if e.code == 0u32 {{ rc = 9i64 }}
+            rc = match e.kind {{ ErrorKind::NotFound => 0i64, _ => 10i64 }}
+        }}
+    }}
+    return rc
+}}
+"#,
+        man(&list_dir),
+        man(&child),
+        man(&list_dir),
+        man(&missing_dir),
+        man(&app),
+        man(&app),
+        man(&app),
+        man(&bad)
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, code).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(
+        c,
+        Some(0),
+        "read_dir/append Result 程序应 exit 0：{out}{err}"
+    );
 }

@@ -1359,6 +1359,26 @@ impl Checker<'_> {
                 let vec_ty = self.types.vec_ty(string_ty);
                 Some(option_ty_for(self.types, vec_ty))
             }
+            "fs.read_dir_result" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::read_dir_result` 需要 1 个参数：`std::fs::read_dir_result(path: &Path) -> Result<Vec<String>, Error>`",
+                    ));
+                } else {
+                    self.check_std_str_arg(
+                        &mut args[0],
+                        str_ref,
+                        "std::fs::read_dir_result 的路径参数",
+                    );
+                }
+                let vec_ty = self.types.vec_ty(string_ty);
+                // codegen 复用 `__man_std_fs_read_dir`（写 Option<Vec<String>> out）。
+                let _ = option_ty_for(self.types, vec_ty);
+                let error_ty = io_error_ty_for(self.types);
+                Some(result_ty_for(self.types, vec_ty, error_ty))
+            }
             "fs.write_string" => {
                 if args.len() != 2 {
                     self.diags.push(Diagnostic::error(
@@ -1570,6 +1590,29 @@ impl Checker<'_> {
                     );
                 }
                 Some(bool_ty)
+            }
+            "fs.append_string_result" => {
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::append_string_result` 需要 2 个参数：`std::fs::append_string_result(path: &Path, text: &str) -> Result<(), Error>`",
+                    ));
+                } else {
+                    self.check_std_str_arg(
+                        &mut args[0],
+                        str_ref,
+                        "std::fs::append_string_result 的路径参数",
+                    );
+                    self.check_std_str_arg(
+                        &mut args[1],
+                        str_ref,
+                        "std::fs::append_string_result 的文本参数",
+                    );
+                }
+                let error_ty = io_error_ty_for(self.types);
+                let unit_ty = self.types.unit();
+                Some(result_ty_for(self.types, unit_ty, error_ty))
             }
             "fs.exists" => {
                 if args.len() != 1 {
