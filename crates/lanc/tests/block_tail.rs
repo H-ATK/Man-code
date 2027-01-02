@@ -110,3 +110,21 @@ fn explicit_let_wildcard_discard_is_the_remedy() {
     );
     assert_eq!(c, Some(0), "`let _ = value()` 后块尾为 ()，应通过：{err}");
 }
+
+/// 正例（2027-01-02 GL-11a）：块表达式作为 `let` 初值时，块内 `return` 的发散路径
+/// （类型 `!`）也能降级；const fn 与运行期函数都运行成功，后续不可达语句不再触发 MIR 校验错误。
+/// 另含 `()` 块初值（`let y = { unit() }`）。
+#[test]
+fn diverging_block_initializer_lowers_and_runs() {
+    let body = "const fn pick() usize {\n    let x = { return 7usize }\n    return x\n}\nconst A: usize = pick()\nfn unit() {}\nfn finish() i64 {\n    let x = { return 0i64 }\n    let _ = x\n    return 1i64\n}\nfn main() i64 {\n    if A != 7usize { return 1i64 }\n    let y = { unit() }\n    let _ = y\n    return finish()\n}\n";
+    let dir = prepare("block_init");
+    let p = dir.join("t.man");
+    std::fs::write(&p, format!("{HDR}{body}")).expect("写源码");
+    let home = target_home("block_init");
+    let (c, out, err) = run_env(&home, &["--run", p.to_str().expect("utf8")]);
+    assert_eq!(
+        c,
+        Some(0),
+        "发散块/unit 块初值应运行成功：stdout={out} stderr={err}"
+    );
+}

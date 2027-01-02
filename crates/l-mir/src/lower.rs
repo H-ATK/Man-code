@@ -7881,13 +7881,13 @@ impl<'a> FnBuilder<'a> {
                     }
                 }
                 // B2-R9：已初始化 owned 根若字段被条件消费 → 初值存好后装字段级标志（初值 true；在根之后分配；释放延后）。
-                if init.is_some() && !self.current_dead {
+                if init.is_some() && self.current.is_some() && !self.current_dead {
                     if let Some(paths) = self.field_flag_candidates.get(&local.0).cloned() {
                         self.install_field_flags(id.0 as usize, name, &paths, true);
                     }
                 }
                 // B2-R16..R21：已初始化 owned 根含动态下标使用 → 按形状装叶子 `<fflag>`（初值 true；并入 field_flag_roots）。
-                if init.is_some() && !self.current_dead {
+                if init.is_some() && self.current.is_some() && !self.current_dead {
                     if let Some(shapes) = self.dynamic_elem_candidates.get(&local.0).cloned() {
                         self.install_dynamic_shapes(id.0 as usize, name, local_ty, &shapes);
                     }
@@ -12946,11 +12946,11 @@ impl<'a> FnBuilder<'a> {
                     self.lower_tail_or_stmt(tail);
                 }
                 self.end_scope(mark);
-                if self.current.is_some() {
-                    Some(Rvalue::Const(ConstValue::Unit))
-                } else {
-                    None
-                }
+                // 2027-01-02 GL-11a：块内 return/break/continue 发散时也返回占位 unit
+                // （类型系统保证块尾/块值只能是 `()`/`!`；当前路径已不可达，调用方的后续
+                // emit 会自动 no-op）。旧代码返回 None → `let x = { return 7 }` 被误报
+                // “初值无法降级到 MIR”。
+                Some(Rvalue::Const(ConstValue::Unit))
             }
             // GL-04f（2027-01-02）：解构 `match` 的内部值块——独立作用域执行绑定语句，再求 `tail`
             // 的值作为表达式结果。结果临时建在块作用域**外**（`end_scope` 不能把它析构掉）；
