@@ -1509,6 +1509,18 @@ impl Allocator for Region {
                     && (u.path[2] == "Arc" || u.path[2] == "ArcWeak")
         )
     });
+    // 2027-01-03 GL-11c R12：`std::clone::Clone` 显式深拷贝 trait——导入时注入 trait 与常用
+    // 具体类型的 impl（标量/String/Vec<i64>/Vec<u8>/Vec<String>；仅 host 目标）。
+    let uses_clone = program.items.iter().any(|it| {
+        matches!(
+            it,
+            l_frontend::ast::Item::Use(u)
+                if u.path.len() == 3
+                    && u.path[0] == "std"
+                    && u.path[1] == "clone"
+                    && u.path[2] == "Clone"
+        )
+    });
     // 2027-01-03 GL-11c R13：`std::sync::Ordering`（原子内存序枚举）——导入时注入枚举。
     let uses_ordering = program.items.iter().any(|it| {
         matches!(
@@ -2189,6 +2201,82 @@ impl<T> Drop for ArcWeak<T> {
             return ExitCode::FAILURE;
         }
         program.items.extend(arc_ast.program.items);
+    }
+
+    let clone_hosted =
+        l_types::PlatformSpec::from_triple(&chosen, freestanding || boot_image).has_os;
+    if uses_clone && clone_hosted {
+        // v1：显式 Clone。trait 用 Self 返回（Round 23 的 trait Self 支持）；
+        // 标量直接复制；String 以 string_new + string_push_str 深拷贝；Vec 因 mono 暂不实例化
+        // 内置泛型的泛型 trait impl，先注入常用具体实例 Vec<i64>/Vec<u8>/Vec<String>。
+        let clone_src = r#"trait Clone {
+    fn clone(&self) Self
+}
+impl Clone for i8 { fn clone(&self) i8 { return *self } }
+impl Clone for i16 { fn clone(&self) i16 { return *self } }
+impl Clone for i32 { fn clone(&self) i32 { return *self } }
+impl Clone for i64 { fn clone(&self) i64 { return *self } }
+impl Clone for u8 { fn clone(&self) u8 { return *self } }
+impl Clone for u16 { fn clone(&self) u16 { return *self } }
+impl Clone for u32 { fn clone(&self) u32 { return *self } }
+impl Clone for u64 { fn clone(&self) u64 { return *self } }
+impl Clone for f32 { fn clone(&self) f32 { return *self } }
+impl Clone for f64 { fn clone(&self) f64 { return *self } }
+impl Clone for bool { fn clone(&self) bool { return *self } }
+impl Clone for char { fn clone(&self) char { return *self } }
+impl Clone for String {
+    fn clone(&self) String {
+        let mut out: String = string_new()
+        string_push_str(out, self)
+        return out
+    }
+}
+impl Clone for Vec<i64> {
+    fn clone(&self) Vec<i64> {
+        let mut out: Vec<i64> = vec_with_capacity(vec_len(self))
+        let mut i: usize = 0usize
+        while i < vec_len(self) {
+            let r: &i64 = &self[i]
+            let item: i64 = r.clone()
+            vec_push(out, item)
+            i = i + 1usize
+        }
+        return out
+    }
+}
+impl Clone for Vec<u8> {
+    fn clone(&self) Vec<u8> {
+        let mut out: Vec<u8> = vec_with_capacity(vec_len(self))
+        let mut i: usize = 0usize
+        while i < vec_len(self) {
+            let r: &u8 = &self[i]
+            let item: u8 = r.clone()
+            vec_push(out, item)
+            i = i + 1usize
+        }
+        return out
+    }
+}
+impl Clone for Vec<String> {
+    fn clone(&self) Vec<String> {
+        let mut out: Vec<String> = vec_with_capacity(vec_len(self))
+        let mut i: usize = 0usize
+        while i < vec_len(self) {
+            let r: &String = &self[i]
+            let item: String = r.clone()
+            vec_push(out, item)
+            i = i + 1usize
+        }
+        return out
+    }
+}
+"#;
+        let fid = sources.add(std::path::Path::new("<clone_trait>"), clone_src.to_string());
+        let clone_ast = parse_with_file(clone_src, fid);
+        if report_map(&sources, diag_json, &clone_ast.diags) {
+            return ExitCode::FAILURE;
+        }
+        program.items.extend(clone_ast.program.items);
     }
 
     if uses_ordering {

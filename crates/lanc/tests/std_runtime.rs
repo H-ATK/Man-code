@@ -7161,6 +7161,91 @@ fn hosted_default_panic_handler_aborts() {
     );
 }
 
+/// 2027-01-03 GL-11c R12：`std::clone::Clone` 显式深拷贝 v1——导入时注入 trait 与标量/
+/// String/Vec<i64>/Vec<u8>/Vec<String> 具体 impl；`x.clone()` 深拷贝独立（修改副本不影响原）。
+#[test]
+fn std_clone_trait_v1() {
+    let home = prepare("home_clone_v1");
+    let dir = prepare("clone_v1");
+    let src = format!(
+        r#"{HDR}use std::clone::Clone
+fn main() i64 {{
+    let x: i64 = 7i64
+    let y: i64 = x.clone()
+    if y != 7i64 {{ return 1i64 }}
+    let ux: usize = 9usize
+    let uy: usize = ux.clone()
+    if uy != 9usize {{ return 2i64 }}
+    let s1: String = string_from("hi")
+    let mut s2: String = s1.clone()
+    string_push_str(s2, "!")
+    if string_len(s2) != 3usize {{ return 3i64 }}
+    if string_len(s1) != 2usize {{ return 4i64 }}
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 1i64)
+    vec_push(v, 2i64)
+    let w: Vec<i64> = v.clone()
+    vec_push(v, 3i64)
+    if vec_len(w) != 2usize {{ return 5i64 }}
+    if vec_len(v) != 3usize {{ return 6i64 }}
+    if w[0] != 1i64 {{ return 7i64 }}
+    let mut vs: Vec<String> = vec_new()
+    vec_push(vs, string_from("a"))
+    let ws: Vec<String> = vs.clone()
+    vec_push(vs, string_from("b"))
+    if vec_len(ws) != 1usize {{ return 8i64 }}
+    let r0: &String = &ws[0]
+    if string_len(r0) != 1usize {{ return 9i64 }}
+    let mut vb: Vec<u8> = vec_new()
+    vec_push(vb, 65u8)
+    let wb: Vec<u8> = vb.clone()
+    if vec_len(wb) != 1usize {{ return 10i64 }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "Clone 程序应 exit 0：{out}{err}");
+
+    // 负例 1：Clone 导入仅 host；freestanding 报 E-PLATFORM-STD-UNAVAILABLE。
+    let bad_free = format!(
+        r#"{HDR}use std::clone::Clone
+fn main() i64 {{ return 0i64 }}
+"#
+    );
+    let pf = dir.join("free.man");
+    std::fs::write(&pf, bad_free).expect("写源码");
+    let spf = pf.to_str().expect("utf8").to_string();
+    let (cf, outf, errf) = run_env(&home, &["--check", "--freestanding", &spf], &[]);
+    assert_eq!(cf, Some(1), "freestanding 导入 Clone 应被拒：{outf}{errf}");
+    assert!(
+        errf.contains("E-PLATFORM-STD-UNAVAILABLE"),
+        "freestanding Clone 导入应报 E-PLATFORM-STD-UNAVAILABLE：{outf}{errf}"
+    );
+
+    // 负例 2：未导入 Clone 时 scalars 没有 .clone() → E-METHOD-NOT-FOUND。
+    let no_import = format!(
+        r#"{HDR}fn main() i64 {{
+    let x: i64 = 7i64
+    let y: i64 = x.clone()
+    return 0i64
+}}
+"#
+    );
+    let pn = dir.join("no_import.man");
+    std::fs::write(&pn, no_import).expect("写源码");
+    let spn = pn.to_str().expect("utf8").to_string();
+    let (cn, outn, errn) = run_env(&home, &["--check", &spn], &[]);
+    assert_eq!(cn, Some(1), "未导入 Clone 的 .clone() 应被拒：{outn}{errn}");
+    assert!(
+        errn.contains("E-METHOD-NOT-FOUND"),
+        "未导入 Clone 应报 E-METHOD-NOT-FOUND：{outn}{errn}"
+    );
+}
+
 /// 2027-01-03 GL-11c R13：类型化固定池 `Pool<T,N>`/`Slot<T>` 手工归还 v1（Slot 仅保存
 /// value+index，不保存 Pool 指针，因此移动 Pool 安全；RAII 自动归还需生命周期，仍待续）。
 #[test]

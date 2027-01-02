@@ -2275,6 +2275,11 @@ impl Resolver<'_> {
                 .map(|s| matches!(s.as_str(), "Arc" | "ArcWeak"))
                 .unwrap_or(false)
             && self.types.target().pointer_bits == 64;
+        // 2027-01-03 GL-11c R12：`std::clone::Clone` 显式深拷贝（v1 仅 host）。
+        let clone_import = u.path.first().map(|s| s == "std").unwrap_or(false)
+            && u.path.get(1).map(|s| s == "clone").unwrap_or(false)
+            && u.path.last().map(|s| s == "Clone").unwrap_or(false)
+            && self.platform.has_os;
         if u.path.first().map(|s| s == "std").unwrap_or(false)
             && !self.platform.std_available()
             && !region_import
@@ -2287,6 +2292,7 @@ impl Resolver<'_> {
             && !ordering_import
             && !rc_import
             && !arc_import
+            && !clone_import
         {
             self.diags.push(
                 Diagnostic::error(
@@ -2353,6 +2359,7 @@ impl Resolver<'_> {
                 || (module == "sync"
                     && matches!(member.as_str(), "Arc" | "ArcWeak")
                     && self.types.target().pointer_bits == 64)
+                || (module == "clone" && member == "Clone" && self.platform.has_os)
             {
                 return;
             }
@@ -11002,7 +11009,16 @@ fn builtin_path_alias(path: &[String]) -> Option<Callee> {
 fn impl_ty_label(ty: &ast::Type) -> String {
     match ty {
         ast::Type::Named(n) => n.clone(),
-        ast::Type::Generic { name, args } => format!("{}_{}", name, args.len()),
+        // 2027-01-03 GL-11c R12：内置/用户泛型实参进符号名（`Vec<i64>` vs `Vec<String>`
+        // 不能都退化成 `Vec_1`，否则同 trait 的具体 impl 会生成重复符号）。
+        ast::Type::Generic { name, args } => {
+            let mut s = name.clone();
+            for a in args {
+                s.push('_');
+                s.push_str(&impl_ty_label(a));
+            }
+            s
+        }
         // 2027-01-02 GL-11c R12：内建类型不再共用 `anon`，否则多个内建类型的同名 trait
         // 方法（如 `impl Write for String` 与 `impl Write for i64`）会生成重复符号。
         ast::Type::Scalar(s) => s.as_str().to_string(),
