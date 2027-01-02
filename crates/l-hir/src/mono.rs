@@ -1458,11 +1458,6 @@ impl<'a> Mono<'a> {
                     else {
                         continue;
                     };
-                    if t.type_params.iter().any(|p| p.is_const)
-                        || imp.type_params.iter().any(|p| p.is_const)
-                    {
-                        continue;
-                    }
                     for m in &imp.methods {
                         if !m.type_params.is_empty() && m.receiver.is_some() {
                             trait_method_templates.push((t, imp, m));
@@ -8521,6 +8516,12 @@ impl<'a> Mono<'a> {
                 len: Box::new(subst_const_expr(len, consts)),
             },
             Type::Const(e) => Type::Const(Box::new(subst_const_expr(e, consts))),
+            // const 形参写在泛型实参位置（`Trait<N>`/`Buf<N>`）时 parser 按类型名记为 Named；
+            // 已知 const 绑定时还原为具体常量实参（供泛型 trait/impl 实参代入）。
+            Type::Named(n) => match consts.get(n) {
+                Some(v) => Type::Const(Box::new(const_value_to_expr(*v, Span::empty(0)))),
+                None => t.clone(),
+            },
             Type::Generic { name, args } => Type::Generic {
                 name: name.clone(),
                 args: args
@@ -9400,21 +9401,23 @@ impl<'a> Mono<'a> {
             &'a ImplDecl,
             &'a FnDecl,
             HashMap<String, Type>,
+            HashMap<String, ConstArgValue>,
         )> = None;
         for &(tdecl, imp, m) in &templates {
             if m.name != method {
                 continue;
             }
-            let Some((imap, _)) = self.match_impl_receiver(imp, &root, recv_args.as_deref()) else {
+            let Some((imap, iconsts)) = self.match_impl_receiver(imp, &root, recv_args.as_deref())
+            else {
                 continue;
             };
             if !self.bounds_satisfied(&imp.type_params, &imap) {
                 continue;
             }
-            chosen = Some((tdecl, imp, m, imap));
+            chosen = Some((tdecl, imp, m, imap, iconsts));
             break;
         }
-        let Some((tdecl, imp, m, impl_map)) = chosen else {
+        let Some((tdecl, imp, m, impl_map, impl_consts)) = chosen else {
             return Ok(None);
         };
         let mtparams = m.type_params.clone();
@@ -9462,26 +9465,50 @@ impl<'a> Mono<'a> {
             .collect::<Vec<_>>()
             .join("$");
         let mangled = format!("{}${suffix}", m.name);
+        let trait_base = tdecl.name.clone();
+        let trait_args_mapped: Vec<Type> = imp
+            .trait_args
+            .iter()
+            .map(|a| self.subst_type_consts(&subst_type(a, &impl_map), &impl_consts))
+            .collect();
+        let trait_spec =
+            match self.concrete_trait_name(&trait_base, &trait_args_mapped, &impl_map, span) {
+                Some(s) => s,
+                None => return Err(()),
+            };
+        let trait_args_for_consts: Vec<Type> = if imp.trait_args.is_empty() {
+            self.trait_default_args(&trait_base, &impl_map)
+                .unwrap_or_default()
+        } else {
+            trait_args_mapped
+        };
+        let trait_args_for_map = trait_args_for_consts.clone();
+        let (_, trait_consts, trait_suffixes) =
+            self.type_consts(&tdecl.type_params, &trait_args_for_consts);
         let (_, method_consts, method_suffixes) = self.type_consts(&mtparams, &method_args);
+        let mut consts = impl_consts;
+        let mut const_suffixes: HashMap<String, &'static str> = HashMap::new();
+        for p in &imp.type_params {
+            if p.is_const && consts.contains_key(&p.name) {
+                let kind = const_param_kind(p);
+                if const_kind_is_int(kind) {
+                    const_suffixes.insert(p.name.clone(), const_kind_name(kind));
+                }
+            }
+        }
+        consts.extend(trait_consts);
+        const_suffixes.extend(trait_suffixes);
+        consts.extend(method_consts);
+        const_suffixes.extend(method_suffixes);
         let prev_consts = std::mem::take(&mut self.cur_consts);
         let prev_suffixes = std::mem::take(&mut self.cur_const_suffixes);
-        self.cur_consts = method_consts;
-        self.cur_const_suffixes = method_suffixes;
+        self.cur_consts = consts;
+        self.cur_const_suffixes = const_suffixes;
         let params: Vec<Type> = m
             .params
             .iter()
             .map(|p| subst_type(&self.ty(&p.ty, &full_map), map))
             .collect();
-        let trait_base = tdecl.name.clone();
-        let trait_spec =
-            match self.concrete_trait_name(&trait_base, &imp.trait_args, &impl_map, span) {
-                Some(s) => s,
-                None => {
-                    self.cur_consts = prev_consts;
-                    self.cur_const_suffixes = prev_suffixes;
-                    return Err(());
-                }
-            };
         let key = (
             format!("{root}::trait::{trait_spec}"),
             m.name.clone(),
@@ -9514,16 +9541,7 @@ impl<'a> Mono<'a> {
         if let Some(sig) = tdecl.methods.iter().find(|s| s.name == m.name) {
             let mut trait_map: HashMap<String, Type> = HashMap::new();
             if !tdecl.type_params.is_empty() {
-                let trait_args: Vec<Type> = if !imp.trait_args.is_empty() {
-                    imp.trait_args
-                        .iter()
-                        .map(|a| subst_type(a, &impl_map))
-                        .collect()
-                } else {
-                    self.trait_default_args(&trait_base, &impl_map)
-                        .unwrap_or_default()
-                };
-                for (p, a) in tdecl.type_params.iter().zip(trait_args.iter()) {
+                for (p, a) in tdecl.type_params.iter().zip(trait_args_for_map.iter()) {
                     if !p.is_const {
                         trait_map.insert(p.name.clone(), a.clone());
                     }
@@ -10966,52 +10984,11 @@ impl<'a> Mono<'a> {
             Item::Trait(t) => {
                 if !t.type_params.is_empty() {
                     // 泛型 trait 模板不直接进入输出；按 impl/bound 需要实例化为 Trait$args。
-                    if let Some(m) = t.methods.iter().find(|m| !m.type_params.is_empty()) {
-                        if t.type_params.iter().any(|p| p.is_const) {
-                            self.err(
-                                codes::UNSUPPORTED,
-                                m.span,
-                                format!(
-                                    "泛型 trait 的 const 形参与方法级泛型 `{}<...>` 组合尚未支持",
-                                    m.name
-                                ),
-                                "把方法级泛型参数移到 trait 级，或去掉 const 形参/方法级泛型",
-                            );
-                            return Some(Item::Error);
-                        }
-                    }
                     return None;
                 }
                 Some(Item::Trait(self.rewrite_trait(t, m)))
             }
             Item::Impl(imp) => {
-                if imp.trait_name.is_some() && imp.methods.iter().any(|m| !m.type_params.is_empty())
-                {
-                    let trait_const = imp
-                        .trait_name
-                        .as_deref()
-                        .and_then(|n| self.generic_traits.get(n).copied())
-                        .map(|t| t.type_params.iter().any(|p| p.is_const))
-                        .unwrap_or(false);
-                    let const_conflict = trait_const || imp.type_params.iter().any(|p| p.is_const);
-                    if const_conflict {
-                        let method = imp
-                            .methods
-                            .iter()
-                            .find(|m| !m.type_params.is_empty())
-                            .expect("已检查存在泛型方法");
-                        self.err(
-                            codes::UNSUPPORTED,
-                            method.span,
-                            format!(
-                                "trait impl 的 const 形参与方法级泛型 `{}<...>` 组合尚未支持",
-                                method.name
-                            ),
-                            "去掉 const 形参或方法级泛型；类型形参的方法级泛型可正常实例化",
-                        );
-                        return Some(Item::Error);
-                    }
-                }
                 if !imp.type_params.is_empty() {
                     // GL-11a：impl 类型参数默认值没有可绑定的缺省位置（由 self 类型反推），明确拒绝。
                     if let Some(p) = imp.type_params.iter().find(|p| p.default_ty.is_some()) {
@@ -11330,8 +11307,12 @@ impl<'a> Mono<'a> {
             }
             let trait_name = match &tpl.trait_name {
                 Some(base) => {
-                    let Some(spec) =
-                        self.concrete_trait_name(base, &tpl.trait_args, &map, tpl.span)
+                    let trait_args: Vec<Type> = tpl
+                        .trait_args
+                        .iter()
+                        .map(|a| self.subst_type_consts(&subst_type(a, &map), &consts))
+                        .collect();
+                    let Some(spec) = self.concrete_trait_name(base, &trait_args, &map, tpl.span)
                     else {
                         continue;
                     };

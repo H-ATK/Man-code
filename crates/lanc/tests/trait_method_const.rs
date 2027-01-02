@@ -121,11 +121,6 @@ fn trait_method_const_params_negative() {
             "trait Show { fn count<const N: usize>(&self) i64 }\nstruct Leaf { v: i64 }\nimpl Show for Leaf {\n    fn count<const N: usize>(&self) i64 { return N as i64 }\n}\nfn main() i64 {\n    let leaf: Leaf = Leaf(1i64)\n    let a: i64 = leaf.count::<true>()\n    return a\n}\n",
             "E-TYPE-MISMATCH",
         ),
-        (
-            "trait_level_const",
-            "trait Fixed<const N: usize = 2> { fn show<U>(&self, x: U) U }\nstruct Leaf { v: i64 }\nfn main() i64 { return 0i64 }\n",
-            "E-UNSUPPORTED",
-        ),
     ];
     for (name, text, code) in cases {
         let src = source("trait_method_const_neg", name, text);

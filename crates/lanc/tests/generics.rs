@@ -2724,8 +2724,8 @@ impl Show for Leaf {
     }
 }
 
-/// GL-04b：trait 方法级泛型的显式实参个数错误 → E-TYPE-MISMATCH；泛型 trait/泛型 impl 的
-/// 方法级泛型仍明确 E-UNSUPPORTED（不静默丢弃）。
+/// GL-04b：trait 方法级泛型的显式实参个数错误 → E-TYPE-MISMATCH。
+/// （泛型 trait/impl 自身 const 形参与方法级泛型的组合已在 `trait_method_const_combo` 覆盖正例。）
 #[test]
 fn trait_method_type_params_negative() {
     prepare("trait_method_generic_neg");
@@ -2735,16 +2735,6 @@ fn trait_method_type_params_negative() {
             "arity",
             "trait Show { fn show<T>(&self, x: T) T }\nstruct Leaf { v: i64 }\nimpl Show for Leaf {\n    fn show<U>(&self, x: U) U { return x }\n}\nfn main() i64 {\n    let leaf: Leaf = Leaf(1i64)\n    let a: i64 = leaf.show::<i64, u8>(5i64)\n    return a\n}\n",
             "E-TYPE-MISMATCH",
-        ),
-        (
-            "const_generic_trait",
-            "trait Fixed<const N: usize = 2> { fn show<U>(&self, x: U) U }\nstruct Leaf { v: i64 }\nfn main() i64 { return 0i64 }\n",
-            "E-UNSUPPORTED",
-        ),
-        (
-            "const_generic_impl",
-            "trait Show { fn show<U>(&self, x: U) U }\nstruct Buf<const N: usize> { v: [u8; N] }\nimpl<const N: usize> Show for Buf<N> {\n    fn show<U>(&self, x: U) U { return x }\n}\nfn main() i64 { return 0i64 }\n",
-            "E-UNSUPPORTED",
         ),
     ];
     for (name, text, code) in cases {
