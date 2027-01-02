@@ -1315,6 +1315,12 @@ impl P {
         *a += v
         return *a
     }
+    const fn twice(&mut self, v: usize) usize {
+        self.bump(v)
+        self.bump(v)
+        return self.get()
+    }
+    const fn into(self) usize { return self.a + self.b }
 }
 const fn use_get(x: usize) usize {
     let s = P(x, x + 1usize)
@@ -1383,6 +1389,15 @@ const fn chainmut(x: usize) usize {
     p.set(4usize)
     return p.get()
 }
+const fn nested_self(x: usize) usize {
+    let mut p = P(x, 1usize)
+    let r = p.twice(2usize)
+    return r + p.a
+}
+const fn value_recv(x: usize) usize {
+    let p = P(x, x + 1usize)
+    return p.into()
+}
 fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
 fn main() i64 {
     let r = P(1usize, 2usize)
@@ -1402,6 +1417,8 @@ fn main() i64 {
     if buf::<chain(1usize)>([0u8; 3]) != 3i64 { return 11i64 }
     if buf::<bindchain(1usize)>([0u8; 3]) != 3i64 { return 12i64 }
     if buf::<chainmut(1usize)>([0u8; 4]) != 4i64 { return 13i64 }
+    if buf::<nested_self(1usize)>([0u8; 11]) != 11i64 { return 14i64 }
+    if buf::<value_recv(2usize)>([0u8; 5]) != 5i64 { return 15i64 }
     return 0i64
 }
 "#;
