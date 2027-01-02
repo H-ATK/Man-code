@@ -2037,6 +2037,7 @@ impl Resolver<'_> {
                 || (module == "alloc" && member == "Region")
                 || (module == "alloc" && member == "AllocError")
                 || (module == "alloc" && member == "Pool")
+                || (module == "thread" && member == "Thread")
                 || (module == "io" && (member == "Error" || member == "ErrorKind"))
                 || (module == "io" && (member == "Stdout" || member == "Stderr"))
                 || (module == "io" && (member == "Stdin" || member == "IoError"))
@@ -2407,6 +2408,9 @@ impl Resolver<'_> {
                 } else if name == "Pool" {
                     // GL-11c R8（2027-01-02）：`std::alloc::Pool`（固定槽内存池，64 位）。
                     pool_ty_for(&mut self.types)
+                } else if name == "Thread" {
+                    // GL-11c R9（2027-01-02）：host 线程句柄 v1（i64 不透明句柄）。
+                    self.types.i64()
                 } else if name == "ErrorKind" {
                     // GL-08（2027-01-02）：`std::io::ErrorKind`（稳定无堆错误类别）。
                     error_kind_ty_for(&mut self.types)
@@ -9990,6 +9994,8 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("process", "exit") => Some("process.exit"),
         ("process", "args") => Some("process.args"),
         ("env", "args") => Some("process.args"),
+        ("thread", "spawn") => Some("thread.spawn"),
+        ("thread", "join") => Some("thread.join"),
         ("str", "chars") => Some("str.chars"),
         ("str", "char_indices") => Some("str.char_indices"),
         ("str", "bytes") => Some("str.bytes"),

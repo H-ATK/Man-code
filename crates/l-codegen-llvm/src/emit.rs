@@ -1328,6 +1328,7 @@ pub fn emit_module_opts_debug(
     let std_setcurdir = std_runtime_used(mir, "env.set_current_dir") || std_setcurdir_result;
     let std_vars = std_runtime_used(mir, "env.vars");
     let std_args = std_runtime_used(mir, "process.args");
+    let std_thread = std_runtime_used(mir, "thread.spawn") || std_runtime_used(mir, "thread.join");
     let std_locale_needed = std_env
         || std_read
         || std_readbytes
@@ -1366,6 +1367,7 @@ pub fn emit_module_opts_debug(
         || std_args
         || std_readdir
         || std_str_unicode
+        || std_thread
     {
         let mut decls = String::new();
         if std_env {
@@ -1547,6 +1549,16 @@ pub fn emit_module_opts_debug(
         if std_ioreadline {
             decls.push_str("declare i32 @fgetc(ptr)\n");
         }
+        if std_thread {
+            decls.push_str(if std_win {
+                "declare ptr @CreateThread(ptr, i64, ptr, ptr, i32, ptr)\n\
+                 declare i32 @WaitForSingleObject(ptr, i32)\n\
+                 declare i32 @CloseHandle(ptr)\n"
+            } else {
+                "declare i32 @pthread_create(ptr, ptr, ptr, ptr)\n\
+                 declare i32 @pthread_join(i64, ptr)\n"
+            });
+        }
         if std_time {
             decls.push_str("declare i64 @time(ptr)\n");
         }
@@ -1569,6 +1581,106 @@ pub fn emit_module_opts_debug(
         if std_win && std_removevar {
             late_helpers
                 .push_str("@.std.empty = private unnamed_addr constant [1 x i8] c\"\\00\"\n\n");
+        }
+        if std_thread {
+            if let Some((pay, some_tag, none_tag)) = option_i64_layout(types) {
+                let fill = |h: &str| {
+                    h.replace("__PAY__", &pay.to_string())
+                        .replace("__SOME__", &some_tag.to_string())
+                        .replace("__NONE__", &none_tag.to_string())
+                };
+                if std_win {
+                    late_helpers.push_str(&fill(
+                        r#"define i32 @__man_std_thread_trampoline(ptr %arg) {
+entry:
+  %fp = load ptr, ptr %arg
+  call void %fp()
+  call void @free(ptr %arg)
+  ret i32 0
+}
+
+define void @__man_std_thread_spawn(ptr %out, ptr %fn) {
+entry:
+  %arg = call ptr @malloc(i64 8)
+  %nul = icmp eq ptr %arg, null
+  br i1 %nul, label %none, label %go
+go:
+  store ptr %fn, ptr %arg
+  %h = call ptr @CreateThread(ptr null, i64 0, ptr @__man_std_thread_trampoline, ptr %arg, i32 0, ptr null)
+  %bad = icmp eq ptr %h, null
+  br i1 %bad, label %fail, label %some
+some:
+  %hi = ptrtoint ptr %h to i64
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %hi, ptr %pay
+  ret void
+fail:
+  call void @free(ptr %arg)
+  br label %none
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define i1 @__man_std_thread_join(i64 %h) {
+entry:
+  %p = inttoptr i64 %h to ptr
+  %r = call i32 @WaitForSingleObject(ptr %p, i32 -1)
+  %ok = icmp eq i32 %r, 0
+  %c = call i32 @CloseHandle(ptr %p)
+  ret i1 %ok
+}
+
+"#,
+                    ));
+                } else {
+                    late_helpers.push_str(&fill(
+                        r#"define ptr @__man_std_thread_trampoline(ptr %arg) {
+entry:
+  %fp = load ptr, ptr %arg
+  call void %fp()
+  call void @free(ptr %arg)
+  ret ptr null
+}
+
+define void @__man_std_thread_spawn(ptr %out, ptr %fn) {
+entry:
+  %arg = call ptr @malloc(i64 8)
+  %nul = icmp eq ptr %arg, null
+  br i1 %nul, label %none, label %go
+go:
+  store ptr %fn, ptr %arg
+  %tidp = alloca i64
+  store i64 0, ptr %tidp
+  %r = call i32 @pthread_create(ptr %tidp, ptr null, ptr @__man_std_thread_trampoline, ptr %arg)
+  %bad = icmp ne i32 %r, 0
+  br i1 %bad, label %fail, label %some
+some:
+  %tid = load i64, ptr %tidp
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %tid, ptr %pay
+  ret void
+fail:
+  call void @free(ptr %arg)
+  br label %none
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define i1 @__man_std_thread_join(i64 %tid) {
+entry:
+  %r = call i32 @pthread_join(i64 %tid, ptr null)
+  %ok = icmp eq i32 %r, 0
+  ret i1 %ok
+}
+
+"#,
+                    ));
+                }
+            }
         }
         if std_str_unicode {
             late_helpers.push_str(
@@ -18795,6 +18907,28 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 "  {t} = call {llret} @__man_std_time_unix_millis()\n"
                             ));
                             return (t, llret);
+                        }
+                        "thread.spawn" => {
+                            let (fv, _ft) = emit_operand(ctx, &args[0]);
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_thread_spawn(ptr {arr}, ptr {fv})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
+                        "thread.join" => {
+                            let (hv, _ht) = emit_operand(ctx, &args[0]);
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i1 @__man_std_thread_join(i64 {hv})\n"
+                            ));
+                            return (t, "i1".to_string());
                         }
                         "process.args" => {
                             let t = ctx.tmp();

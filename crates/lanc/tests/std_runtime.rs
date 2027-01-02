@@ -1024,6 +1024,30 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-TYPE-MISMATCH",
         ),
         (
+            "thread_spawn_wrong_arity",
+            "let _o = std::thread::spawn()",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "thread_spawn_wrong_type",
+            "let _o = std::thread::spawn(1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "thread_join_wrong_type",
+            "let _b = std::thread::join(true)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "freestanding_thread_spawn",
+            "let _o = std::thread::spawn()",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-THREADS",
+        ),
+        (
             "file_raii_requires_mut_ref",
             "let r = std::fs::create(\"x\")\n    let f: File = match r { Option::Some(x) => x, Option::None => { return 0i64 } }\n    let d: [u8; 1] = [1u8]\n    let _w = std::fs::write_some(f, &d)",
             vec!["--check"],
@@ -3514,4 +3538,37 @@ fn main() i64 {
         out.contains("__man_std_alloc_pool_alloc"),
         "freestanding IR 应含 Pool helper：{out}"
     );
+}
+
+/// 2027-01-02 GL-11c R9：host `std::thread::spawn(fn()) -> Option<Thread>` 与
+/// `std::thread::join(Thread) -> bool`；工作线程写入静态值，join 返回后可观察到结果。
+#[test]
+fn host_std_thread_spawn_and_join() {
+    let home = prepare("home_thread");
+    let dir = prepare("thread");
+    let src = r#"{HDR}use std::thread::Thread
+static mut X: i64 = 0i64
+fn worker() {
+    unsafe { *X = 42i64 }
+}
+fn main() i64 {
+    let f: fn() = worker
+    let o = std::thread::spawn(f)
+    let t: Thread = match o {
+        Option::Some(x) => x,
+        Option::None => { return 1i64 },
+    }
+    if !std::thread::join(t) { return 2i64 }
+    unsafe {
+        if *X != 42i64 { return 3i64 }
+    }
+    return 0i64
+}
+"#
+    .replace("{HDR}", HDR);
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "thread spawn/join 程序应 exit 0：{out}{err}");
 }

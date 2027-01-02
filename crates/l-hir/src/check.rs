@@ -2582,6 +2582,32 @@ impl Checker<'_> {
                 }
                 Some(self.types.unit())
             }
+            "thread.spawn" => {
+                let unit_ty = self.types.unit();
+                let fn_ty = self.types.fn_ty(vec![], unit_ty);
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::thread::spawn` 需要 1 个参数：`std::thread::spawn(f: fn()) -> Option<Thread>`",
+                    ));
+                } else if let Some(t) = self.infer(&mut args[0], Some(fn_ty)) {
+                    self.expect(t, fn_ty, args[0].span, "std::thread::spawn 的工作函数");
+                }
+                Some(option_ty_for(self.types, i64_ty))
+            }
+            "thread.join" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::thread::join` 需要 1 个参数：`std::thread::join(thread: Thread) -> bool`",
+                    ));
+                } else if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
+                    self.expect(t, i64_ty, args[0].span, "std::thread::join 的 Thread 参数");
+                }
+                Some(bool_ty)
+            }
             "str.chars" | "str.char_indices" | "str.bytes" => {
                 let what = match name {
                     "str.chars" => "std::str::chars",
