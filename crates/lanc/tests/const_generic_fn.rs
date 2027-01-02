@@ -9,7 +9,8 @@
 //! 结构体：`Pair { a, b }`/`字段: 模式`/嵌套结构体）与
 //! `for` 数组遍历（数组字面量/重复/顶层 const 数组，含 const fn 返回数组与 `&`/`&mut` 引用）；`assert(cond[, msg])`、
 //! `assert_eq(a, b[, msg])`/`assert_ne(a, b[, msg])` 语句与枚举 `match`（变体/载荷绑定/守卫）亦支持
-//! （2027-01-02）；泛型枚举模式/普通函数/泛型函数/方法仍显式拒绝。
+//! （2027-01-02）；标量 const fn 函数体内局部数组/结构体/枚举（含枚举 `match`·`if let`）经聚合求值器回退
+//! 亦支持（2027-01-02）；泛型枚举模式/普通函数/泛型函数/方法仍显式拒绝。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -642,12 +643,6 @@ fn const_generic_fn_boundaries_are_diagnosed() {
             "不是本文件可调用的非泛型 const fn",
         ),
         (
-            "iflet_enum_unsupported",
-            "enum K { A, B }\nconst fn iflet_neg() usize { if let K::A = K::A { return 1usize }\n return 2usize }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<iflet_neg()>() }\n",
-            "E-TYPE-MISMATCH",
-            "枚举变体模式",
-        ),
-        (
             "loop_budget",
             "const fn spin() usize { loop { } }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<spin()>() }\n",
             "E-TYPE-MISMATCH",
@@ -722,4 +717,78 @@ fn const_generic_fn_boundaries_are_diagnosed() {
             "[{tag}] 应含 {code} +「{needle}」：{err}"
         );
     }
+}
+
+#[test]
+fn const_generic_fn_scalar_aggregate_fallback_run() {
+    let body = r#"
+struct Pair {
+    a: usize,
+    b: usize
+}
+const fn sum_local() usize {
+    let a: [usize; 3] = [1usize, 2usize, 3usize]
+    return a[0] + a[2]
+}
+const fn sum_repeat(n: usize) usize {
+    let a: [usize; 3] = [n, n, n]
+    let mut i = 0usize
+    let mut s = 0usize
+    while i < 3usize {
+        s = s + a[i]
+        i = i + 1usize
+    }
+    return s
+}
+const fn pick_local(x: usize) usize {
+    let p = Pair(x, x + 1usize)
+    let mut r = 0usize
+    if p.b > 3usize {
+        r = p.a
+    } else {
+        r = p.b
+    }
+    return r
+}
+enum Maybe {
+    None,
+    Some(usize)
+}
+const fn pick_enum(x: usize) usize {
+    let m = Maybe::Some(x + 1usize)
+    return match m {
+        Maybe::None => 0usize,
+        Maybe::Some(v) => v
+    }
+}
+const fn pick_enum_if(x: usize) usize {
+    let m = Maybe::Some(x + 2usize)
+    let mut r = 0usize
+    if let Maybe::Some(v) = m {
+        r = v
+    } else {
+        r = 9usize
+    }
+    return r
+}
+fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
+fn dflt<const N: usize = sum_local()>(x: [u8; N]) i64 { return N as i64 }
+fn main() i64 {
+    if buf::<sum_local()>([0u8; 4]) != 4i64 { return 1i64 }
+    if buf::<sum_repeat(2usize)>([0u8; 6]) != 6i64 { return 2i64 }
+    if buf::<pick_local(2usize)>([0u8; 3]) != 3i64 { return 3i64 }
+    if buf::<pick_local(5usize)>([0u8; 5]) != 5i64 { return 4i64 }
+    if buf::<pick_enum(3usize)>([0u8; 4]) != 4i64 { return 5i64 }
+    if buf::<pick_enum_if(2usize)>([0u8; 4]) != 4i64 { return 6i64 }
+    if dflt([0u8; 4]) != 4i64 { return 7i64 }
+    if buf::<sum_local() + 3usize>([0u8; 7]) != 7i64 { return 8i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("scalar-agg-fallback", body, "--run");
+    assert_eq!(
+        c,
+        Some(0),
+        "const 泛型实参/默认值里标量 const fn 的聚合回退应 exit 0：{out}{err}"
+    );
 }

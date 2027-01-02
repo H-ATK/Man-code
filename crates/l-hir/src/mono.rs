@@ -2283,7 +2283,44 @@ impl<'a> Mono<'a> {
                 .map(ConstArgValue::Int),
             // 2027-01-02 GL-11a：const 泛型实参/默认值里的 const fn 调用（let/if/else/循环/局部赋值/返回）。
             Expr::Call { callee, args, .. } => {
-                self.eval_const_fn_call(callee, args, bound, depth + 1)
+                match self.eval_const_fn_call(callee, args, bound, depth + 1) {
+                    Ok(v) => Ok(v),
+                    Err(scalar_err) => {
+                        // 2027-01-02 GL-11a：标量值模型装不下聚合（局部数组/枚举/结构体等）时，
+                        // 回退到聚合返回同源的符号体求值器：把实参代入函数体得到返回表达式，
+                        // 再按标量表达式求值；仍受深度/迭代预算约束。
+                        if let Expr::Path(name, _) = callee.as_ref() {
+                            if self.const_fns.contains_key(name) {
+                                // 实参必须先按标量求值通过（含未使用参数：除零/越界等错误不能被回退绕过）；
+                                // 仅当实参是标量值模型装不下的聚合字面量时才允许继续回退。
+                                let args_ok = args.iter().all(|a| {
+                                    match self.eval_const_expr_hint(a, bound, depth + 1, None) {
+                                        Ok(_) => true,
+                                        Err(e) => {
+                                            e.contains("仅支持整数/bool/字符/浮点")
+                                        }
+                                    }
+                                });
+                                if !args_ok {
+                                    return Err(scalar_err);
+                                }
+                                if let Ok(expr) = self.const_fn_aggregate_return(name, args, bound)
+                                {
+                                    if let Ok(expr) =
+                                        self.expand_const_aggregate_init(expr, bound)
+                                    {
+                                        if let Ok(v) =
+                                            self.eval_const_expr_hint(&expr, bound, depth + 1, hint)
+                                        {
+                                            return Ok(v);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Err(scalar_err)
+                    }
+                }
             }
             Expr::Paren(inner) => self.eval_const_expr_hint(inner, bound, depth, hint),
             // 2027-01-02 GL-11a：const 泛型实参/默认值里的 `match` 表达式——标量字面量/`_` 模式与

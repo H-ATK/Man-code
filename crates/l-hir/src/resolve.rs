@@ -3579,7 +3579,60 @@ impl Resolver<'_> {
             E::Paren(inner) => self.eval_len_value(inner, expected, visiting),
             // 2027-01-02 GL-11a：数组长度/重复次数里的 const fn 调用（简单控制流 v1）。
             E::Call { callee, args, .. } => {
-                self.eval_len_const_fn_call(callee, args, expected, visiting)
+                match self.eval_len_const_fn_call(callee, args, expected.clone(), visiting) {
+                    Ok(v) => Ok(v),
+                    Err(scalar_err) => {
+                        // 2027-01-02 GL-11a：长度求值的标量值模型装不下聚合（局部数组/枚举/结构体等）时，
+                        // 回退到聚合返回同源的符号体求值器：把实参代入函数体得到返回表达式，再按长度求值。
+                        if let E::Path(name, _) = callee.as_ref() {
+                            let marker = format!("\0fn:{name}");
+                            if self.const_fn_asts.contains_key(name)
+                                && visiting.len() <= 32
+                                && !visiting.iter().any(|x| x == &marker)
+                            {
+                                // 实参必须先按标量求值通过：未使用参数里的除零/越界等错误不能被回退绕过。
+                                let args_ok = self
+                                    .const_fn_asts
+                                    .get(name)
+                                    .cloned()
+                                    .map(|f| {
+                                        if args.len() != f.params.len() {
+                                            return false;
+                                        }
+                                        for (a, p) in args.iter().zip(f.params.iter()) {
+                                            let Some(want) = self.const_len_ty_of_decl(&p.ty)
+                                            else {
+                                                return false;
+                                            };
+                                            if self.eval_len_value(a, want, visiting).is_err() {
+                                                return false;
+                                            }
+                                        }
+                                        true
+                                    })
+                                    .unwrap_or(false);
+                                if args_ok {
+                                    if let Ok((ret, expr)) =
+                                        self.const_fn_aggregate_return(name, args)
+                                    {
+                                        if let Ok((_ty, expr)) =
+                                            self.expand_const_aggregate_call(&ret, &expr)
+                                        {
+                                            visiting.push(marker);
+                                            let r =
+                                                self.eval_len_value(&expr, expected, visiting);
+                                            visiting.pop();
+                                            if let Ok(v) = r {
+                                                return Ok(v);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Err(scalar_err)
+                    }
+                }
             }
             // GL-11a R9：长度上下文里的布局内建——按需填目标类型/刷新布局后求值。
             E::Layout {

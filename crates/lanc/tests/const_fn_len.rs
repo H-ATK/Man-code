@@ -5,8 +5,9 @@
 //! 局部赋值/复合赋值、`break`/`continue`、标量 `match`
 //! （字面量/`_` + 守卫，含 bool/char/i64 负字面量模式）、`let` 元组/结构体解构；聚合返回 const fn 另支持元组/结构体解构与
 //! `for` 数组遍历（数组字面量/重复/顶层 const 数组，含 `&`/`&mut` 引用）；`assert(cond[, msg])`、`assert_eq(a, b[, msg])`/
-//! `assert_ne(a, b[, msg])` 语句与枚举 `match`（变体/载荷绑定/守卫）亦支持；非 const/泛型枚举模式/
-//! 循环预算/arity/未使用参数错误/递归边界显式诊断。
+//! `assert_ne(a, b[, msg])` 语句与枚举 `match`（变体/载荷绑定/守卫）亦支持；标量 const fn 函数体内
+//! 局部数组/结构体/枚举（含枚举 `match`·`if let`）经聚合求值器回退亦支持（2027-01-02）；
+//! 非 const/泛型枚举模式/循环预算/arity/未使用参数错误/递归边界显式诊断。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -823,4 +824,84 @@ fn const_fn_len_boundaries_are_diagnosed() {
             "[{tag}] 应含 {code} +「{needle}」：{err}"
         );
     }
+}
+
+#[test]
+fn const_fn_len_scalar_fn_aggregate_fallback_run() {
+    let body = r#"
+struct Pair {
+    a: usize,
+    b: usize
+}
+const fn sum_local() usize {
+    let a: [usize; 3] = [1usize, 2usize, 3usize]
+    return a[0] + a[2]
+}
+const fn sum_repeat(n: usize) usize {
+    let a: [usize; 3] = [n, n, n]
+    let mut i = 0usize
+    let mut s = 0usize
+    while i < 3usize {
+        s = s + a[i]
+        i = i + 1usize
+    }
+    return s
+}
+const fn pick_local(x: usize) usize {
+    let p = Pair(x, x + 1usize)
+    let mut r = 0usize
+    if p.b > 3usize {
+        r = p.a
+    } else {
+        r = p.b
+    }
+    return r
+}
+enum Maybe {
+    None,
+    Some(usize)
+}
+const fn pick_enum(x: usize) usize {
+    let m = Maybe::Some(x + 1usize)
+    return match m {
+        Maybe::None => 0usize,
+        Maybe::Some(v) => v
+    }
+}
+const fn pick_enum_if(x: usize) usize {
+    let m = Maybe::Some(x + 2usize)
+    let mut r = 0usize
+    if let Maybe::Some(v) = m {
+        r = v
+    } else {
+        r = 9usize
+    }
+    return r
+}
+fn main() i64 {
+    let a: [u8; sum_local()] = [0u8; 4]
+    if a[3] != 0u8 { return 1i64 }
+    let b: [u8; sum_repeat(2usize)] = [0u8; 6]
+    if b[5] != 0u8 { return 2i64 }
+    let c: [u8; pick_local(2usize)] = [0u8; 3]
+    if c[2] != 0u8 { return 3i64 }
+    let d: [u8; pick_local(5usize)] = [0u8; 5]
+    if d[4] != 0u8 { return 4i64 }
+    let e: [u8; pick_enum(3usize)] = [0u8; 4]
+    if e[3] != 0u8 { return 5i64 }
+    let f: [u8; pick_enum_if(2usize)] = [0u8; 4]
+    if f[3] != 0u8 { return 6i64 }
+    let g: [i64; pick_enum(3usize)] = [7i64; 4]
+    if g[3] != 7i64 { return 7i64 }
+    let h: [u8; sum_local() + 3usize] = [0u8; 7]
+    if h[6] != 0u8 { return 8i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("scalar-agg-fallback", body, "--run");
+    assert_eq!(
+        c,
+        Some(0),
+        "长度位置标量 const fn 的聚合回退（局部数组/枚举/结构体）应 exit 0：{out}{err}"
+    );
 }

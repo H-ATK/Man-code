@@ -824,13 +824,6 @@ fn const_fn_boundaries_are_diagnostics() {
             "E-ASSERT-FAILED",
             "编译期断言失败",
         ),
-        (
-            "const_fn_in_array_len.man".to_string(),
-            "enum K { A, B }\nconst fn len() usize { if let K::A = K::A { return 1usize }\n return 2usize }\nstruct S {\n    a: [u8; len()],\n}\nfn main() i64 { return 0i64 }\n"
-                .to_string(),
-            "E-UNSUPPORTED",
-            "枚举变体模式",
-        ),
     ];
 
     // 调用嵌套过深（40 层链 > 上限 32）。
