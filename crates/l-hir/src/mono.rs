@@ -58,6 +58,14 @@ fn expr_key(e: &Expr) -> String {
         },
         Expr::Bool(b, _) => b.to_string(),
         Expr::Char(c, _) => format!("c{}", *c as u32),
+        // 2027-01-02 GL-11a：浮点 const 值的类型身份按位型 + 宽度后缀稳定编码（不含 Span）。
+        Expr::Float { value, suffix, .. } => {
+            format!(
+                "fl{:016x}{}",
+                value.to_bits(),
+                suffix.as_deref().unwrap_or("")
+            )
+        }
         Expr::Path(n, _) => format!("p{}", escape_ident(n)),
         // 2027-01-02 GL-11a：有符号 const 值归一化后是 `-Ni*`（`Unary Neg`）；类型身份必须按值稳定，
         // 不能落入下面的 Debug 哈希（Debug 含 Span 偏移，同一值在不同调用点会得到不同实例名）。
@@ -349,7 +357,8 @@ impl AggEnv {
 }
 
 /// 2027-01-01 GL-11a：const 参数声明的类型（`usize`/`bool`/`char`；2027-01-02 起含无符号
-/// 整数 `u8`/`u16`/`u32`/`u64`；parser 拒其它）。
+/// 整数 `u8`/`u16`/`u32`/`u64`、有符号整数 `i8`/`i16`/`i32`/`i64` 与浮点 `f32`/`f64`；
+/// parser 拒其它）。
 #[derive(Clone, Copy, PartialEq)]
 enum ConstParamKind {
     Usize,
@@ -361,6 +370,8 @@ enum ConstParamKind {
     I16,
     I32,
     I64,
+    F32,
+    F64,
     Bool,
     Char,
 }
@@ -377,6 +388,8 @@ fn const_param_kind(p: &ast::TypeParam) -> ConstParamKind {
         Some(Type::Scalar(ast::ScalarTy::I16)) => ConstParamKind::I16,
         Some(Type::Scalar(ast::ScalarTy::I32)) => ConstParamKind::I32,
         Some(Type::Scalar(ast::ScalarTy::I64)) => ConstParamKind::I64,
+        Some(Type::Scalar(ast::ScalarTy::F32)) => ConstParamKind::F32,
+        Some(Type::Scalar(ast::ScalarTy::F64)) => ConstParamKind::F64,
         _ => ConstParamKind::Usize,
     }
 }
@@ -392,6 +405,8 @@ fn const_kind_name(k: ConstParamKind) -> &'static str {
         ConstParamKind::I16 => "i16",
         ConstParamKind::I32 => "i32",
         ConstParamKind::I64 => "i64",
+        ConstParamKind::F32 => "f32",
+        ConstParamKind::F64 => "f64",
         ConstParamKind::Bool => "bool",
         ConstParamKind::Char => "char",
     }
@@ -421,7 +436,9 @@ fn const_kind_uint_max(k: ConstParamKind) -> Option<u64> {
         | ConstParamKind::I8
         | ConstParamKind::I16
         | ConstParamKind::I32
-        | ConstParamKind::I64 => None,
+        | ConstParamKind::I64
+        | ConstParamKind::F32
+        | ConstParamKind::F64 => None,
     }
 }
 
@@ -441,6 +458,82 @@ fn const_kind_sint_bits(k: ConstParamKind) -> Option<u16> {
         ConstParamKind::I64 => Some(64),
         _ => None,
     }
+}
+
+/// 浮点 const 参数（`f32`/`f64`）的位宽；`isize`/浮点之外的参数仍按原有种类处理。
+fn const_kind_float_bits(k: ConstParamKind) -> Option<u16> {
+    match k {
+        ConstParamKind::F32 => Some(32),
+        ConstParamKind::F64 => Some(64),
+        _ => None,
+    }
+}
+
+/// 浮点字面量 AST（`1.5f32`/`-2.5`/默认值规整结果）→ 按 `bits` 规整后的 `Float`。
+/// 显式后缀与目标宽度不一致时返回 `None`（由调用方报“宽度不一致”）。
+fn const_float_literal(e: &Expr, bits: u16) -> Option<ConstArgValue> {
+    match e {
+        Expr::Float { value, suffix, .. } => {
+            let want = if bits == 32 { "f32" } else { "f64" };
+            if let Some(s) = suffix.as_deref() {
+                if s != want {
+                    return None;
+                }
+            }
+            Some(ConstArgValue::Float {
+                v: l_types::const_eval::float_round(*value, bits),
+                bits,
+            })
+        }
+        Expr::Paren(inner) => const_float_literal(inner, bits),
+        Expr::Unary {
+            op: ast::UnOp::Neg,
+            expr,
+            ..
+        } => match const_float_literal(expr, bits)? {
+            ConstArgValue::Float { v, bits } => Some(ConstArgValue::Float { v: -v, bits }),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// 把某个值规范化为 `kind` 对应的 `Float`；整数/布尔/字符不能用隐式转换。
+fn const_float_normalize(kind: ConstParamKind, v: ConstArgValue) -> Result<ConstArgValue, String> {
+    let bits = const_kind_float_bits(kind).unwrap_or(64);
+    let name = const_kind_name(kind);
+    match v {
+        ConstArgValue::Float { v, bits: vb } => {
+            if vb != bits {
+                return Err(format!(
+                    "浮点宽度不一致（需要 {name}，得到 f{vb}；请显式 `as {name}`）"
+                ));
+            }
+            if !v.is_finite() {
+                return Err(format!(
+                    "浮点 const 参数不能是 NaN/无穷（{name} 需要有限浮点常量）"
+                ));
+            }
+            Ok(ConstArgValue::Float { v, bits: vb })
+        }
+        other => Err(format!(
+            "却得到{}（{name} 参数只接受浮点常量；整数/布尔/字符等请用 `as {name}` 转换）",
+            const_value_cn(other)
+        )),
+    }
+}
+
+/// const 值相等性（浮点 const 参数按位型比较，`-0.0` 与 `0.0` 身份不同，与类型 mangling 一致）。
+fn const_values_identical(kind: ConstParamKind, a: ConstArgValue, b: ConstArgValue) -> bool {
+    if const_kind_float_bits(kind).is_some() {
+        return match (a, b) {
+            (ConstArgValue::Float { v: x, bits: bx }, ConstArgValue::Float { v: y, bits: by }) => {
+                bx == by && x.to_bits() == y.to_bits()
+            }
+            _ => false,
+        };
+    }
+    a == b
 }
 
 /// 有符号整数参数的类型名。
@@ -1086,6 +1179,12 @@ impl<'a> Mono<'a> {
                                 consts.insert(p.name.clone(), v);
                             }
                         }
+                        ConstParamKind::F32 | ConstParamKind::F64 => {
+                            let bits = const_kind_float_bits(const_param_kind(p)).unwrap_or(64);
+                            if let Some(v) = const_float_literal(e, bits) {
+                                consts.insert(p.name.clone(), v);
+                            }
+                        }
                     }
                 }
             } else {
@@ -1135,16 +1234,17 @@ impl<'a> Mono<'a> {
         for (i, tp) in params.iter().enumerate() {
             if tp.is_const {
                 let kind = const_param_kind(tp);
+                let hint = const_kind_float_bits(kind);
                 let value = if let Some(a) = args.get(i) {
                     match a {
                         Type::Const(e) => {
-                            self.eval_const_expr_hint(e, &local_bound, depth + 1, None)?
+                            self.eval_const_expr_hint(e, &local_bound, depth + 1, hint)?
                         }
                         Type::Named(n) => self.eval_const_expr_hint(
                             &Expr::Path(n.clone(), tp.span),
                             &local_bound,
                             depth + 1,
-                            None,
+                            hint,
                         )?,
                         _ => {
                             return Err(format!(
@@ -1154,7 +1254,7 @@ impl<'a> Mono<'a> {
                         }
                     }
                 } else if let Some(def) = &tp.default {
-                    self.eval_const_expr_hint(def, &local_bound, depth + 1, None)?
+                    self.eval_const_expr_hint(def, &local_bound, depth + 1, hint)?
                 } else {
                     return Err(format!(
                         "泛型 {tpl_kind} `{name}` 缺少 const 实参 `{}`",
@@ -1169,6 +1269,14 @@ impl<'a> Mono<'a> {
                             const_kind_name(kind)
                         )
                     })?
+                } else if const_kind_float_bits(kind).is_some() {
+                    const_float_normalize(kind, value).map_err(|why| {
+                        format!(
+                            "泛型 {tpl_kind} `{name}` 的 const 参数 `{}` 需要 {} 常量：{why}",
+                            tp.name,
+                            const_kind_name(kind)
+                        )
+                    })?
                 } else {
                     value
                 };
@@ -1177,6 +1285,7 @@ impl<'a> Mono<'a> {
                     | (ConstParamKind::Char, ConstArgValue::Char(_)) => true,
                     (k, ConstArgValue::Int(v)) if const_kind_is_int(k) => const_uint_fits(k, v),
                     (k, ConstArgValue::SInt { .. }) if const_kind_sint_bits(k).is_some() => true,
+                    (k, ConstArgValue::Float { .. }) if const_kind_float_bits(k).is_some() => true,
                     _ => false,
                 };
                 if !ok {
@@ -4058,11 +4167,13 @@ impl<'a> Mono<'a> {
             | ConstParamKind::I16
             | ConstParamKind::I32
             | ConstParamKind::I64 => "const 实参写有符号整数（负数如 `-1i64`、`(-5i8 + 2i8)`）、当前参数/顶层 const 名/聚合字段/数组下标，以及 `+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑与 `as` 转换；值须在参数类型范围内；有无符号混用须显式 `as`；不得用运行时值/类型",
+            ConstParamKind::F32 | ConstParamKind::F64 => "const 实参写浮点字面量（如 `1.5f32`/`-2.5`，无后缀按参数宽度）、浮点算术/比较/`as` 转换、当前参数/顶层 const 名/聚合字段/数组下标；整数/布尔/字符须显式 `as f32`/`as f64`，f32/f64 宽度混用须显式 `as`",
         };
         let want = const_kind_name(kind);
+        let hint = const_kind_float_bits(kind);
         let (v, via_name) = match a {
             Type::Const(e) => {
-                match self.eval_const_expr(e, bound, 0) {
+                match self.eval_const_expr_hint(e, bound, 0, hint) {
                     Ok(v) => (v, None),
                     Err(msg) => {
                         self.err(
@@ -4075,10 +4186,11 @@ impl<'a> Mono<'a> {
                     }
                 }
             }
-            Type::Named(n) => match self.eval_const_expr(&Expr::Path(n.clone(), span), bound, 0) {
-                Ok(v) => (v, Some(n.as_str())),
-                Err(msg) => {
-                    self.err(
+            Type::Named(n) => {
+                match self.eval_const_expr_hint(&Expr::Path(n.clone(), span), bound, 0, hint) {
+                    Ok(v) => (v, Some(n.as_str())),
+                    Err(msg) => {
+                        self.err(
                         codes::TYPE_MISMATCH,
                         span,
                         format!(
@@ -4086,9 +4198,10 @@ impl<'a> Mono<'a> {
                         ),
                         help,
                     );
-                    return None;
+                        return None;
+                    }
                 }
-            },
+            }
             other => {
                 self.err(
                     codes::TYPE_MISMATCH,
@@ -4104,6 +4217,19 @@ impl<'a> Mono<'a> {
         };
         let (v, ok) = if const_kind_sint_bits(kind).is_some() {
             match const_sint_normalize(kind, v) {
+                Ok(nv) => (nv, true),
+                Err(why) => {
+                    self.err(
+                        codes::TYPE_MISMATCH,
+                        span,
+                        format!("泛型 `{base}` 的 const 参数 `{pname}` 需要 {want} 常量：{why}"),
+                        help,
+                    );
+                    return None;
+                }
+            }
+        } else if const_kind_float_bits(kind).is_some() {
+            match const_float_normalize(kind, v) {
                 Ok(nv) => (nv, true),
                 Err(why) => {
                     self.err(
@@ -4220,6 +4346,20 @@ impl<'a> Mono<'a> {
                 };
                 self.err(codes::TYPE_MISMATCH, span, msg, help);
             }
+            ConstParamKind::F32 | ConstParamKind::F64 => {
+                let msg = if let Some(n) = via_name {
+                    format!(
+                        "泛型 `{base}` 的 const 参数 `{pname}` 需要 {want} 常量：实参 `{n}` 是{}（`const F: {want}` 只接受浮点常量）",
+                        const_value_cn(v)
+                    )
+                } else {
+                    format!(
+                        "泛型 `{base}` 的 const 参数 `{pname}` 需要 {want} 常量，却得到{}（`const F: {want}` 只接受浮点常量）",
+                        const_value_cn(v)
+                    )
+                };
+                self.err(codes::TYPE_MISMATCH, span, msg, help);
+            }
         }
         None
     }
@@ -4274,7 +4414,10 @@ impl<'a> Mono<'a> {
                 let a: Type = if let Some(a) = raw.get(idx) {
                     a.clone()
                 } else if let Some(def) = &p.default {
-                    match (kind, self.eval_const_expr(def, &bound, 0)) {
+                    match (
+                        kind,
+                        self.eval_const_expr_hint(def, &bound, 0, const_kind_float_bits(kind)),
+                    ) {
                         (ConstParamKind::Bool, Ok(ConstArgValue::Bool(b))) => {
                             Type::Const(Box::new(Expr::Bool(b, span)))
                         }
@@ -4424,6 +4567,24 @@ impl<'a> Mono<'a> {
                                 return None;
                             }
                         },
+                        (k @ (ConstParamKind::F32 | ConstParamKind::F64), Ok(v)) => {
+                            match const_float_normalize(k, v) {
+                                Ok(nv) => Type::Const(Box::new(const_value_to_expr(nv, span))),
+                                Err(why) => {
+                                    self.err(
+                                        codes::TYPE_MISMATCH,
+                                        span,
+                                        format!(
+                                            "泛型 `{base}` 的 const 参数 `{}` 的默认值需要 {} 常量：{why}",
+                                            p.name,
+                                            const_kind_name(k)
+                                        ),
+                                        "默认值须为参数宽度（f32/f64）的浮点常量；整数/布尔等请显式 `as`",
+                                    );
+                                    return None;
+                                }
+                            }
+                        }
                         (_, Err(msg)) => {
                             let want = const_kind_name(kind);
                             self.err(
@@ -5915,6 +6076,10 @@ impl<'a> Mono<'a> {
                             let bits = const_kind_sint_bits(kind).unwrap_or(64);
                             const_sint_normalize(kind, const_sint_literal(e, bits)?).ok()?
                         }
+                        ConstParamKind::F32 | ConstParamKind::F64 => {
+                            let bits = const_kind_float_bits(kind).unwrap_or(64);
+                            const_float_normalize(kind, const_float_literal(e, bits)?).ok()?
+                        }
                     },
                     _ => return None,
                 };
@@ -5923,7 +6088,7 @@ impl<'a> Mono<'a> {
                         if tpl.type_params.iter().any(|p| p.is_const && &p.name == n) =>
                     {
                         if let Some(prev) = consts.get(n) {
-                            if *prev != actual_v {
+                            if !const_values_identical(kind, *prev, actual_v) {
                                 return None;
                             }
                         } else {
@@ -5931,26 +6096,37 @@ impl<'a> Mono<'a> {
                         }
                     }
                     Type::Const(expr) => {
-                        let v = self.eval_const_expr(expr, &consts, 0).ok()?;
+                        let v = self
+                            .eval_const_expr_hint(expr, &consts, 0, const_kind_float_bits(kind))
+                            .ok()?;
                         let v = if const_kind_sint_bits(kind).is_some() {
                             const_sint_normalize(kind, v).ok()?
+                        } else if const_kind_float_bits(kind).is_some() {
+                            const_float_normalize(kind, v).ok()?
                         } else {
                             v
                         };
-                        if v != actual_v {
+                        if !const_values_identical(kind, v, actual_v) {
                             return None;
                         }
                     }
                     Type::Named(n) => {
                         let v = self
-                            .eval_const_expr(&Expr::Path(n.clone(), tpl.span), &consts, 0)
+                            .eval_const_expr_hint(
+                                &Expr::Path(n.clone(), tpl.span),
+                                &consts,
+                                0,
+                                const_kind_float_bits(kind),
+                            )
                             .ok()?;
                         let v = if const_kind_sint_bits(kind).is_some() {
                             const_sint_normalize(kind, v).ok()?
+                        } else if const_kind_float_bits(kind).is_some() {
+                            const_float_normalize(kind, v).ok()?
                         } else {
                             v
                         };
-                        if v != actual_v {
+                        if !const_values_identical(kind, v, actual_v) {
                             return None;
                         }
                     }
