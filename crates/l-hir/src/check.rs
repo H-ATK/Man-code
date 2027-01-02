@@ -2563,6 +2563,47 @@ impl Checker<'_> {
                 }
                 Some(option_ty_for(self.types, ptr_u8))
             }
+            "alloc.region_try_alloc" => {
+                let region_ty = region_ty_for(self.types);
+                let region_ref = self.types.reference(true, region_ty);
+                let u8_ty = self.types.u8();
+                let ptr_u8 = self.types.ptr(true, u8_ty);
+                let usize_ty = self.types.usize();
+                let err_ty = alloc_error_ty_for(self.types);
+                if args.len() != 3 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::alloc::region_try_alloc` 需要 3 个参数：`std::alloc::region_try_alloc(region: &mut Region, size: usize, align: usize) -> Result<*mut u8, AllocError>`",
+                    ));
+                } else {
+                    if let Some(t) = self.infer(&mut args[0], Some(region_ref)) {
+                        self.expect(
+                            t,
+                            region_ref,
+                            args[0].span,
+                            "std::alloc::region_try_alloc 的区域参数",
+                        );
+                    }
+                    if let Some(t) = self.infer(&mut args[1], Some(usize_ty)) {
+                        self.expect(
+                            t,
+                            usize_ty,
+                            args[1].span,
+                            "std::alloc::region_try_alloc 的大小参数",
+                        );
+                    }
+                    if let Some(t) = self.infer(&mut args[2], Some(usize_ty)) {
+                        self.expect(
+                            t,
+                            usize_ty,
+                            args[2].span,
+                            "std::alloc::region_try_alloc 的对齐参数",
+                        );
+                    }
+                }
+                Some(result_ty_for(self.types, ptr_u8, err_ty))
+            }
             "alloc.region_reset" => {
                 let region_ty = region_ty_for(self.types);
                 let region_ref = self.types.reference(true, region_ty);
@@ -12780,13 +12821,19 @@ fn region_ty_for(types: &mut TypeTable) -> TyId {
     )
 }
 
-/// GL-11c R8（2027-01-02）：`std::alloc::AllocError`（零尺寸错误类型）。
+/// GL-11c R8/R12（2027-01-02）：`std::alloc::AllocError`（`OutOfMemory` / `InvalidLayout`）。
 fn alloc_error_ty_for(types: &mut TypeTable) -> TyId {
     let name = "std::alloc::AllocError";
-    if let Some(t) = types.struct_named(name) {
+    if let Some(t) = types.enum_named(name) {
         return t;
     }
-    types.define_struct(name, vec![])
+    types.define_enum(
+        name,
+        vec![
+            ("OutOfMemory".to_string(), Vec::new()),
+            ("InvalidLayout".to_string(), Vec::new()),
+        ],
+    )
 }
 
 /// GL-11c R8（2027-01-02）：`std::alloc::Pool`（固定槽 + 空闲链表；64 位）。

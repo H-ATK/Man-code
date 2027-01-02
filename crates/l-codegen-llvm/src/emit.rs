@@ -1229,7 +1229,8 @@ pub fn emit_module_opts_debug(
         || std_alloc_result
         || std_alloc_realloc
         || std_alloc_pool;
-    let std_region_alloc = std_runtime_used(mir, "alloc.region_alloc");
+    let std_region_try_alloc = std_runtime_used(mir, "alloc.region_try_alloc");
+    let std_region_alloc = std_runtime_used(mir, "alloc.region_alloc") || std_region_try_alloc;
     let std_time = std_runtime_used(mir, "time.unix_seconds");
     let std_exit = std_runtime_used(mir, "process.exit");
     let std_setvar_result = std_runtime_used(mir, "env.set_var_result");
@@ -5188,11 +5189,14 @@ none:
             }
         }
         if std_alloc_result {
-            if let Some((rpay, rok, rerr)) = result_ptr_alloc_error_layout(types) {
+            if let Some((rpay, rok, rerr, errtag, oom, _inv)) = result_ptr_alloc_error_layout(types)
+            {
                 let fill = |h: &str| {
                     h.replace("__RPAY__", &rpay.to_string())
                         .replace("__ROK__", &rok.to_string())
                         .replace("__RERR__", &rerr.to_string())
+                        .replace("__ERROFF__", &(rpay + errtag).to_string())
+                        .replace("__OOM__", &oom.to_string())
                 };
                 late_helpers.push_str(&fill(
                     r#"define void @__man_std_alloc_result(ptr %out, i64 %n) {
@@ -5207,6 +5211,8 @@ ok:
   ret void
 err:
   store i32 __RERR__, ptr %out
+  %ep = getelementptr i8, ptr %out, i64 __ERROFF__
+  store i32 __OOM__, ptr %ep
   ret void
 }
 
@@ -5233,6 +5239,8 @@ ok:
   ret void
 err:
   store i32 __RERR__, ptr %out
+  %ep = getelementptr i8, ptr %out, i64 __ERROFF__
+  store i32 __OOM__, ptr %ep
   ret void
 }
 
@@ -5241,21 +5249,25 @@ err:
             }
         }
         if std_alloc_realloc {
-            if let Some((rpay, rok, rerr)) = result_ptr_alloc_error_layout(types) {
+            if let Some((rpay, rok, rerr, errtag, oom, inv)) = result_ptr_alloc_error_layout(types)
+            {
                 let fill = |h: &str| {
                     h.replace("__RPAY__", &rpay.to_string())
                         .replace("__ROK__", &rok.to_string())
                         .replace("__RERR__", &rerr.to_string())
+                        .replace("__ERROFF__", &(rpay + errtag).to_string())
+                        .replace("__OOM__", &oom.to_string())
+                        .replace("__INV__", &inv.to_string())
                 };
                 late_helpers.push_str(&fill(
                     r#"define void @__man_std_alloc_realloc_result(ptr %out, ptr %old, i64 %oldn, i64 %newn) {
 entry:
   %z = icmp eq i64 %newn, 0
-  br i1 %z, label %err, label %alloc
+  br i1 %z, label %err_layout, label %alloc
 alloc:
   %np = call ptr @malloc(i64 %newn)
   %isnull = icmp eq ptr %np, null
-  br i1 %isnull, label %err, label %chk
+  br i1 %isnull, label %err_oom, label %chk
 chk:
   %oldnul = icmp eq ptr %old, null
   br i1 %oldnul, label %ok, label %copy
@@ -5270,8 +5282,15 @@ ok:
   %pay = getelementptr i8, ptr %out, i64 __RPAY__
   store ptr %np, ptr %pay
   ret void
-err:
+err_layout:
   store i32 __RERR__, ptr %out
+  %ep_l = getelementptr i8, ptr %out, i64 __ERROFF__
+  store i32 __INV__, ptr %ep_l
+  ret void
+err_oom:
+  store i32 __RERR__, ptr %out
+  %ep_o = getelementptr i8, ptr %out, i64 __ERROFF__
+  store i32 __OOM__, ptr %ep_o
   ret void
 }
 
@@ -6189,6 +6208,97 @@ none:
 
 "#,
                 ));
+            }
+            if std_region_try_alloc {
+                let ptr32 = types.target().pointer_bits == 32;
+                let (len_off, cur_off, len_load, cur_load, cur_store) = if ptr32 {
+                    (
+                        "4",
+                        "8",
+                        "  %len32 = load i32, ptr %p_len\n  %len = zext i32 %len32 to i64\n",
+                        "  %cur32 = load i32, ptr %p_cur\n  %cursor = zext i32 %cur32 to i64\n",
+                        "  %end32 = trunc i64 %end to i32\n  store i32 %end32, ptr %p_cur\n",
+                    )
+                } else {
+                    (
+                        "8",
+                        "16",
+                        "  %len = load i64, ptr %p_len\n",
+                        "  %cursor = load i64, ptr %p_cur\n",
+                        "  store i64 %end, ptr %p_cur\n",
+                    )
+                };
+                if let Some((rpay, rok, rerr, errtag, oom, inv)) =
+                    result_ptr_alloc_error_layout(types)
+                {
+                    let fill = |h: &str| {
+                        h.replace("__RPAY__", &rpay.to_string())
+                            .replace("__ROK__", &rok.to_string())
+                            .replace("__RERR__", &rerr.to_string())
+                            .replace("__ERROFF__", &(rpay + errtag).to_string())
+                            .replace("__OOM__", &oom.to_string())
+                            .replace("__INV__", &inv.to_string())
+                            .replace("__LEN_OFF__", len_off)
+                            .replace("__CUR_OFF__", cur_off)
+                            .replace("__LEN_LOAD__", len_load)
+                            .replace("__CUR_LOAD__", cur_load)
+                            .replace("__CUR_STORE__", cur_store)
+                    };
+                    late_helpers.push_str(&fill(
+                        r#"define void @__man_std_alloc_region_try_alloc(ptr %out, ptr %region, i64 %size, i64 %align) {
+entry:
+  %zero = icmp eq i64 %align, 0
+  br i1 %zero, label %bad_layout, label %powcheck
+powcheck:
+  %am1 = sub i64 %align, 1
+  %powand = and i64 %align, %am1
+  %ispow = icmp eq i64 %powand, 0
+  br i1 %ispow, label %calc, label %bad_layout
+calc:
+  %base = load ptr, ptr %region
+  %p_len = getelementptr i8, ptr %region, i64 __LEN_OFF__
+  %p_cur = getelementptr i8, ptr %region, i64 __CUR_OFF__
+__LEN_LOAD____CUR_LOAD__
+  %pad = sub i64 %align, 1
+  %len_ok = icmp uge i64 %len, %pad
+  br i1 %len_ok, label %cursorcheck, label %oom
+cursorcheck:
+  %max_cur = sub i64 %len, %pad
+  %cur_ok = icmp ule i64 %cursor, %max_cur
+  br i1 %cur_ok, label %align_ok, label %oom
+align_ok:
+  %basei = ptrtoint ptr %base to i64
+  %anchor = add i64 %basei, %cursor
+  %sum = add i64 %anchor, %pad
+  %nmask = xor i64 %pad, -1
+  %alignedi = and i64 %sum, %nmask
+  %aligned = sub i64 %alignedi, %basei
+  %rem = sub i64 %len, %aligned
+  %size_ok = icmp ule i64 %size, %rem
+  br i1 %size_ok, label %ok, label %oom
+ok:
+  %end = add i64 %aligned, %size
+__CUR_STORE__
+  %addr = inttoptr i64 %alignedi to ptr
+  store i32 __ROK__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __RPAY__
+  store ptr %addr, ptr %pay
+  ret void
+bad_layout:
+  store i32 __RERR__, ptr %out
+  %ep_l = getelementptr i8, ptr %out, i64 __ERROFF__
+  store i32 __INV__, ptr %ep_l
+  ret void
+oom:
+  store i32 __RERR__, ptr %out
+  %ep_o = getelementptr i8, ptr %out, i64 __ERROFF__
+  store i32 __OOM__, ptr %ep_o
+  ret void
+}
+
+"#,
+                    ));
+                }
             }
         }
         if std_io_error {
@@ -7589,8 +7699,33 @@ fn result_file_error_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
     None
 }
 
-/// GL-11c R8（2027-01-02）：`Result<*mut u8, AllocError>` 布局（`alloc/alloc_zeroed` 写 out 用）。
-fn result_ptr_alloc_error_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
+/// GL-11c R8/R12（2027-01-02）：`Result<*mut u8, AllocError>` 布局。
+/// 返回 `(Result payload_offset, Ok tag, Err tag, AllocError tag_offset, OutOfMemory 下标, InvalidLayout 下标)`。
+fn result_ptr_alloc_error_layout(types: &TypeTable) -> Option<(u64, u32, u32, u64, u32, u32)> {
+    let alloc_err_ty = (0..types.len())
+        .map(|i| l_types::TyId(i as u32))
+        .find(|ty| {
+            matches!(
+                types.data(*ty),
+                l_types::TyData::Enum(eid)
+                    if types
+                        .enum_def(*eid)
+                        .map(|d| d.name == "std::alloc::AllocError")
+                        .unwrap_or(false)
+            )
+        })?;
+    let l_types::TyData::Enum(alloc_eid) = types.data(alloc_err_ty) else {
+        return None;
+    };
+    let alloc_def = types.enum_def(*alloc_eid)?;
+    let out_of_memory = alloc_def
+        .variants
+        .iter()
+        .position(|v| v.name == "OutOfMemory" && v.fields.is_empty())?;
+    let invalid_layout = alloc_def
+        .variants
+        .iter()
+        .position(|v| v.name == "InvalidLayout" && v.fields.is_empty())?;
     for i in 0..types.len() {
         let ty = l_types::TyId(i as u32);
         let l_types::TyData::Enum(eid) = types.data(ty) else {
@@ -7604,20 +7739,19 @@ fn result_ptr_alloc_error_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
                 && v.fields.len() == 1
                 && matches!(types.data(v.fields[0]), l_types::TyData::Ptr { .. })
         });
-        let err = def.variants.iter().position(|v| {
-            v.name == "Err"
-                && v.fields.len() == 1
-                && matches!(
-                    types.data(v.fields[0]),
-                    l_types::TyData::Struct(sid)
-                        if types
-                            .struct_def(*sid)
-                            .map(|d| d.name == "std::alloc::AllocError")
-                            .unwrap_or(false)
-                )
-        });
+        let err = def
+            .variants
+            .iter()
+            .position(|v| v.name == "Err" && v.fields.len() == 1 && v.fields[0] == alloc_err_ty);
         if let (Some(o), Some(e)) = (ok, err) {
-            return Some((def.payload_offset, o as u32, e as u32));
+            return Some((
+                def.payload_offset,
+                o as u32,
+                e as u32,
+                alloc_def.tag_offset,
+                out_of_memory as u32,
+                invalid_layout as u32,
+            ));
         }
     }
     None
@@ -20751,6 +20885,36 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             );
                             ctx.out.push_str(&format!(
                                 "  call void @__man_std_alloc_region_alloc(ptr {arr}, ptr {rv}, i64 {sz}, i64 {al})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
+                        "alloc.region_try_alloc" => {
+                            let (rv, _) = emit_operand(ctx, &args[0]);
+                            let (sv, st) = emit_operand(ctx, &args[1]);
+                            let sz = if st == "i32" {
+                                let z = ctx.tmp();
+                                ctx.out.push_str(&format!("  {z} = zext i32 {sv} to i64\n"));
+                                z
+                            } else {
+                                sv
+                            };
+                            let (av, at) = emit_operand(ctx, &args[2]);
+                            let al = if at == "i32" {
+                                let z = ctx.tmp();
+                                ctx.out.push_str(&format!("  {z} = zext i32 {av} to i64\n"));
+                                z
+                            } else {
+                                av
+                            };
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_alloc_region_try_alloc(ptr {arr}, ptr {rv}, i64 {sz}, i64 {al})\n"
                             ));
                             let t = ctx.tmp();
                             ctx.out

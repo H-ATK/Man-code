@@ -8988,6 +8988,28 @@ impl Resolver<'_> {
             return HirExprKind::Variant { enum_ty, index };
         }
 
+        // GL-11c R8/R12（2027-01-02）：`std::alloc::AllocError` 的无载荷变体。
+        if enum_name == "AllocError" {
+            let allowed: &[&str] = &["OutOfMemory", "InvalidLayout"];
+            let enum_ty = alloc_error_ty_for(&mut self.types);
+            if !allowed.contains(&variant_name.as_str()) {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::VARIANT_UNKNOWN,
+                        span,
+                        format!("`AllocError` 没有变体 `{variant_name}`"),
+                    )
+                    .with_help(format!("可用变体：{}", allowed.join("、"))),
+                );
+                return HirExprKind::Error;
+            }
+            let index = self
+                .types
+                .variant_index(enum_ty, variant_name)
+                .unwrap_or_default() as u32;
+            return HirExprKind::Variant { enum_ty, index };
+        }
+
         // GL-04e：跨包显式引用 `#[internal]` 枚举（构造/模式）→ E-ITEM-INTERNAL。
         if self.type_names.contains_key(enum_name) {
             self.check_internal(enum_name, span, InternalKind::Type);
@@ -10092,13 +10114,19 @@ fn region_ty_for(types: &mut TypeTable) -> TyId {
     )
 }
 
-/// GL-11c R8（2027-01-02）：`std::alloc::AllocError`（零尺寸错误类型；用于 `alloc/alloc_zeroed` 的 Result）。
+/// GL-11c R8/R12（2027-01-02）：`std::alloc::AllocError`（`OutOfMemory` / `InvalidLayout`）。
 fn alloc_error_ty_for(types: &mut TypeTable) -> TyId {
     let name = "std::alloc::AllocError";
-    if let Some(t) = types.struct_named(name) {
+    if let Some(t) = types.enum_named(name) {
         return t;
     }
-    types.define_struct(name, vec![])
+    types.define_enum(
+        name,
+        vec![
+            ("OutOfMemory".to_string(), Vec::new()),
+            ("InvalidLayout".to_string(), Vec::new()),
+        ],
+    )
 }
 
 /// GL-11c R8（2027-01-02）：`std::alloc::Pool`（固定槽 + 空闲链表；64 位，不依赖 OS/分配器）。
@@ -10136,7 +10164,7 @@ fn file_ty_for(types: &mut TypeTable) -> TyId {
 fn is_region_member(member: &str) -> bool {
     matches!(
         member,
-        "Region" | "region_new" | "region_alloc" | "region_reset"
+        "Region" | "region_new" | "region_alloc" | "region_try_alloc" | "region_reset"
     )
 }
 
@@ -10395,6 +10423,7 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("alloc", "dealloc") => Some("alloc.dealloc"),
         ("alloc", "region_new") => Some("alloc.region_new"),
         ("alloc", "region_alloc") => Some("alloc.region_alloc"),
+        ("alloc", "region_try_alloc") => Some("alloc.region_try_alloc"),
         ("alloc", "region_reset") => Some("alloc.region_reset"),
         ("alloc", "pool_new") => Some("alloc.pool_new"),
         ("alloc", "pool_alloc") => Some("alloc.pool_alloc"),

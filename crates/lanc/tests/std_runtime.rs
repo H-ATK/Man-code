@@ -736,6 +736,18 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-TYPE-MISMATCH",
         ),
         (
+            "alloc_region_try_alloc_wrong_arity",
+            "let mut r = std::alloc::region_new(0i64 as *mut u8, 64usize)\n    let _o = std::alloc::region_try_alloc(&mut r, 8usize)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "alloc_region_try_alloc_wrong_align",
+            "let mut r = std::alloc::region_new(0i64 as *mut u8, 64usize)\n    let _o = std::alloc::region_try_alloc(&mut r, 8usize, 8i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
             "alloc_region_reset_wrong_region",
             "std::alloc::region_reset(1i64)",
             vec!["--check"],
@@ -4145,4 +4157,75 @@ fn main() i64 {
     let sp = p.to_str().expect("utf8").to_string();
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "C 类型宽度程序应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-11c R8/R12：`AllocError` 枚举与 `Region::try_alloc` Result 面——
+/// 成功返回对齐指针；容量不足 `OutOfMemory`；非法对齐（0/非 2 的幂）`InvalidLayout`；
+/// 失败不推进 cursor，reset 后预算恢复。旧 `region_alloc` Option 面保持不变。
+#[test]
+fn host_std_alloc_region_try_alloc_error_variants() {
+    let home = prepare("home_region_result");
+    let dir = prepare("region_result");
+    let src = format!(
+        r#"{HDR}static mut B: [u8; 64] = [0u8; 64]
+use std::alloc::Region
+use std::alloc::AllocError
+fn main() i64 {{
+    let mut base: *mut u8 = 0i64 as *mut u8
+    unsafe {{ base = B as *mut u8 }}
+    let mut r: Region = std::alloc::region_new(base, 64usize)
+    let r0 = std::alloc::region_try_alloc(&mut r, 3usize, 8usize)
+    let p: *mut u8 = match r0 {{
+        Result::Ok(x) => x,
+        Result::Err(_e) => {{ return 1i64 }}
+    }}
+    if p as usize == 0usize {{ return 3i64 }}
+    if (p as usize) % 8usize != 0usize {{ return 4i64 }}
+    unsafe {{
+        *p = 65u8
+        if *p != 65u8 {{ return 5i64 }}
+    }}
+    let oom = std::alloc::region_try_alloc(&mut r, 100usize, 8usize)
+    match oom {{
+        Result::Ok(_x) => {{ return 6i64 }}
+        Result::Err(e) => {{
+            if e != AllocError::OutOfMemory {{ return 7i64 }}
+        }}
+    }}
+    let bad = std::alloc::region_try_alloc(&mut r, 8usize, 3usize)
+    match bad {{
+        Result::Ok(_x) => {{ return 8i64 }}
+        Result::Err(e) => {{
+            if e != AllocError::InvalidLayout {{ return 9i64 }}
+        }}
+    }}
+    let bad0 = std::alloc::region_try_alloc(&mut r, 8usize, 0usize)
+    match bad0 {{
+        Result::Ok(_x) => {{ return 10i64 }}
+        Result::Err(e) => {{
+            if e != AllocError::InvalidLayout {{ return 11i64 }}
+        }}
+    }}
+    std::alloc::region_reset(&mut r)
+    let full = std::alloc::region_try_alloc(&mut r, 64usize, 1usize)
+    match full {{
+        Result::Ok(_x) => {{}}
+        Result::Err(_e) => {{ return 12i64 }}
+    }}
+    let z = std::alloc::region_try_alloc(&mut r, 1usize, 8usize)
+    match z {{
+        Result::Ok(_x) => {{ return 13i64 }}
+        Result::Err(e) => {{
+            if e != AllocError::OutOfMemory {{ return 14i64 }}
+        }}
+    }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "Region Result 程序应 exit 0：{out}{err}");
 }

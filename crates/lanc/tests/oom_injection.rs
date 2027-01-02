@@ -30,7 +30,8 @@ fn target_home(tag: &str) -> PathBuf {
     home
 }
 
-const HDR: &str = r#"extern "C" { fn abort() }
+const HDR: &str = r#"use std::alloc::AllocError
+extern "C" { fn abort() }
 #[panic_handler]
 fn on_panic() ! {
     abort()
@@ -280,5 +281,43 @@ fn oom_injection_realloc_keeps_old_block_on_err() {
     assert!(
         out.status.success(),
         "OOM 时 realloc 应返回 Err 且保留旧块并恢复：{o}{e}"
+    );
+}
+
+/// GL-11c R8/R12：`AllocError` 是可观察错误枚举——注入 OOM 时 `alloc` 返回
+/// `Err(OutOfMemory)`；`realloc` 的 new_size=0 返回 `Err(InvalidLayout)` 且原块仍有效。
+#[test]
+fn oom_injection_alloc_error_variants_are_observable() {
+    let main = r#"    set_oom_after(1usize)
+    let r = std::alloc::alloc(16usize, 8usize)
+    match r {
+        Result::Ok(_p) => { return 1i64 }
+        Result::Err(e) => {
+            if e != AllocError::OutOfMemory { return 2i64 }
+        }
+    }
+    set_oom_after(0usize)
+    let r2 = std::alloc::alloc(16usize, 8usize)
+    let p: *mut u8 = match r2 {
+        Result::Ok(x) => x,
+        Result::Err(_e) => { return 3i64 }
+    }
+    unsafe { *p = 55u8 }
+    let rr = std::alloc::realloc(p, 16usize, 8usize, 0usize)
+    match rr {
+        Result::Ok(_q) => { return 4i64 }
+        Result::Err(e) => {
+            if e != AllocError::InvalidLayout { return 5i64 }
+        }
+    }
+    unsafe {
+        if *p != 55u8 { return 6i64 }
+    }
+    std::alloc::dealloc(p, 16usize, 8usize)
+    return 0i64"#;
+    let (out, o, e) = run_prog("allocerrvariant", main);
+    assert!(
+        out.status.success(),
+        "AllocError 变体应可观察且 realloc(0) 保持原块：{o}{e}"
     );
 }
