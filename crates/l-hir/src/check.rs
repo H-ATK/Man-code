@@ -2582,6 +2582,26 @@ impl Checker<'_> {
                 }
                 Some(self.types.unit())
             }
+            "ffi.abi_check" => {
+                let u32_ty = self.types.u32();
+                let unit_ty = self.types.unit();
+                let err_ty = abi_error_ty_for(self.types);
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::ffi::abi_check` 需要 2 个参数：`std::ffi::abi_check(version: u32, supported: u32) -> Result<(), AbiError>`",
+                    ));
+                } else {
+                    if let Some(t) = self.infer(&mut args[0], Some(u32_ty)) {
+                        self.expect(t, u32_ty, args[0].span, "std::ffi::abi_check 的版本号");
+                    }
+                    if let Some(t) = self.infer(&mut args[1], Some(u32_ty)) {
+                        self.expect(t, u32_ty, args[1].span, "std::ffi::abi_check 的支持版本");
+                    }
+                }
+                Some(result_ty_for(self.types, unit_ty, err_ty))
+            }
             "ffi.cstr_len" => {
                 let u8_ty = self.types.u8();
                 let ptr_ty = self.types.ptr(false, u8_ty);
@@ -12801,6 +12821,15 @@ fn error_kind_ty_for(types: &mut TypeTable) -> TyId {
             .map(|v| ((*v).to_string(), Vec::new()))
             .collect(),
     )
+}
+
+/// GL-11h R11（2027-01-02）：内建 `std::ffi::AbiError`（版本化 ABI 接收错误）。
+fn abi_error_ty_for(types: &mut TypeTable) -> TyId {
+    let name = "std::ffi::AbiError";
+    if let Some(t) = types.enum_named(name) {
+        return t;
+    }
+    types.define_enum(name, vec![("UnsupportedVersion".to_string(), Vec::new())])
 }
 
 /// 2027-01-02 GL-08：内建 `std::io::Error = {kind: ErrorKind, code: u32}`（无堆、可比较）。

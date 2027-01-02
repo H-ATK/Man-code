@@ -1354,7 +1354,8 @@ pub fn emit_module_opts_debug(
         || std_runtime_used(mir, "event.loop_free");
     let std_ffi_cstr_len = std_runtime_used(mir, "ffi.cstr_len");
     let std_ffi_cstr_string = std_runtime_used(mir, "ffi.cstr_to_string");
-    let std_ffi = std_ffi_cstr_len || std_ffi_cstr_string;
+    let std_ffi_abi_check = std_runtime_used(mir, "ffi.abi_check");
+    let std_ffi = std_ffi_cstr_len || std_ffi_cstr_string || std_ffi_abi_check;
     let std_locale_needed = std_env
         || std_read
         || std_readbytes
@@ -6072,6 +6073,37 @@ none:
                 ));
             }
         }
+        if std_ffi_abi_check {
+            if let Some((rpay, rok, rerr, err_tag_off, unsupported)) =
+                result_unit_abi_error_layout(types)
+            {
+                let fill = |h: &str| {
+                    h.replace("__RPAY__", &rpay.to_string())
+                        .replace("__ROK__", &rok.to_string())
+                        .replace("__RERR__", &rerr.to_string())
+                        .replace("__ERRTAG__", &err_tag_off.to_string())
+                        .replace("__UNSUP__", &unsupported.to_string())
+                };
+                late_helpers.push_str(&fill(
+                    r#"define void @__man_std_ffi_abi_check(ptr %out, i32 %version, i32 %supported) {
+entry:
+  %ok = icmp ule i32 %version, %supported
+  br i1 %ok, label %okb, label %bad
+okb:
+  store i32 __ROK__, ptr %out
+  ret void
+bad:
+  store i32 __RERR__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __RPAY__
+  %et = getelementptr i8, ptr %pay, i64 __ERRTAG__
+  store i32 __UNSUP__, ptr %et
+  ret void
+}
+
+"#,
+                ));
+            }
+        }
         if std_region_alloc {
             if let Some((pay, some_tag, none_tag)) = option_ptr_layout(types) {
                 let ptr32 = types.target().pointer_bits == 32;
@@ -7771,6 +7803,59 @@ fn result_unit_error_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
         });
         if let (Some(o), Some(e)) = (ok, err) {
             return Some((def.payload_offset, o as u32, e as u32));
+        }
+    }
+    None
+}
+
+/// GL-11h R11（2027-01-02）：`Result<(), std::ffi::AbiError>` 布局。
+/// 返回 `(Result payload_offset, Ok tag, Err tag, AbiError tag_offset, UnsupportedVersion 下标)`。
+fn result_unit_abi_error_layout(types: &TypeTable) -> Option<(u64, u32, u32, u64, u32)> {
+    let abi_err_ty = (0..types.len())
+        .map(|i| l_types::TyId(i as u32))
+        .find(|ty| {
+            matches!(
+                types.data(*ty),
+                l_types::TyData::Enum(eid)
+                    if types
+                        .enum_def(*eid)
+                        .map(|d| d.name == "std::ffi::AbiError")
+                        .unwrap_or(false)
+            )
+        })?;
+    let l_types::TyData::Enum(abi_eid) = types.data(abi_err_ty) else {
+        return None;
+    };
+    let abi_def = types.enum_def(*abi_eid)?;
+    let unsupported = abi_def
+        .variants
+        .iter()
+        .position(|v| v.name == "UnsupportedVersion" && v.fields.is_empty())?;
+    for i in 0..types.len() {
+        let ty = l_types::TyId(i as u32);
+        let l_types::TyData::Enum(eid) = types.data(ty) else {
+            continue;
+        };
+        let Some(def) = types.enum_def(*eid) else {
+            continue;
+        };
+        let ok = def.variants.iter().position(|v| {
+            v.name == "Ok"
+                && v.fields.len() == 1
+                && matches!(types.data(v.fields[0]), l_types::TyData::Unit)
+        });
+        let err = def
+            .variants
+            .iter()
+            .position(|v| v.name == "Err" && v.fields.len() == 1 && v.fields[0] == abi_err_ty);
+        if let (Some(o), Some(e)) = (ok, err) {
+            return Some((
+                def.payload_offset,
+                o as u32,
+                e as u32,
+                abi_def.tag_offset,
+                unsupported as u32,
+            ));
         }
     }
     None
@@ -20065,6 +20150,21 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             ctx.out.push_str(&format!(
                                 "  {t} = call {llret} @__man_std_time_unix_millis()\n"
                             ));
+                            return (t, llret);
+                        }
+                        "ffi.abi_check" => {
+                            let (vv, _vt) = emit_operand(ctx, &args[0]);
+                            let (sv, _st) = emit_operand(ctx, &args[1]);
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_ffi_abi_check(ptr {arr}, i32 {vv}, i32 {sv})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
                             return (t, llret);
                         }
                         "ffi.cstr_len" => {

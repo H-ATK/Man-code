@@ -847,6 +847,7 @@ struct Resolver<'a> {
 /// `#[repr(C)]` 拼错成 `#[repr(Cc)]` 若被静默忽略，就是静默错值。
 const KNOWN_ATTRS: &[&str] = &[
     "repr",
+    "abi_versioned",
     "entry",
     "interrupt",
     "naked",
@@ -1437,6 +1438,16 @@ impl Resolver<'_> {
                                 format!("`#[{}]` 只能写在函数上", attr.name),
                             )
                             .with_help("static 没有函数属性；删掉它"),
+                        );
+                    }
+                    if attr.name == "abi_versioned" {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::ATTR_UNSUPPORTED,
+                                attr.span,
+                                "`#[abi_versioned]` 只能写在 struct 上",
+                            )
+                            .with_help("static 不是结构体；把属性移到 `#[repr(C)]` 的结构体定义上"),
                         );
                     }
                 }
@@ -2486,6 +2497,9 @@ impl Resolver<'_> {
                 } else if name == "ErrorKind" {
                     // GL-08（2027-01-02）：`std::io::ErrorKind`（稳定无堆错误类别）。
                     error_kind_ty_for(&mut self.types)
+                } else if name == "AbiError" {
+                    // GL-11h R11（2027-01-02）：`std::ffi::AbiError`（版本化 ABI 接收错误）。
+                    abi_error_ty_for(&mut self.types)
                 } else if name == "Error" {
                     // GL-08（2027-01-02）：`std::io::Error = {kind, code}`（无堆、可比较）。
                     io_error_ty_for(&mut self.types)
@@ -6593,6 +6607,18 @@ impl Resolver<'_> {
         self.read_locals.clear();
 
         let internal = self.check_attrs(&f.attrs, false, false);
+        if let Some(attr) = f.attrs.iter().find(|a| a.name == "abi_versioned") {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::ATTR_UNSUPPORTED,
+                    attr.span,
+                    "`#[abi_versioned]` 只能写在 struct 上",
+                )
+                .with_help(
+                    "函数/方法不是 ABI 版本化结构体；把属性移到 `#[repr(C)]` 的结构体定义上",
+                ),
+            );
+        }
         let attrs: Vec<String> = f.attrs.iter().map(|a| a.name.clone()).collect();
         for attr in f.attrs.iter().filter(|a| a.name == "link") {
             // GL-11h R11：`#[link(name = "库名")]` 显式 C 库链接。
@@ -6862,6 +6888,62 @@ impl Resolver<'_> {
         self.type_spans.insert(e.name.clone(), e.span);
     }
 
+    /// GL-11h R11（2027-01-02）：`#[abi_versioned]` 结构体的编译期规则。
+    ///
+    /// - 必须显式 `#[repr(C)]`，不能是 `#[repr(packed)]`；
+    /// - 首字段必须是普通（非位域）字段 `abi_version: u32`；
+    /// - 至少一个字段，且构造必须显式给 abi_version 赋值（结构体构造检查负责全字段初始化）。
+    /// 新版本只能在末尾追加字段、改语义必须换接口/版本，属于跨版本协议约定，由 C 布局/接收端测试验证。
+    fn validate_abi_versioned_struct(&mut self, s: &ast::StructDecl) {
+        let Some(attr) = s.attrs.iter().find(|a| a.name == "abi_versioned") else {
+            return;
+        };
+        let has_repr_c = s
+            .attrs
+            .iter()
+            .any(|a| a.name == "repr" && a.args.iter().any(|arg| arg.name == "C"));
+        let is_packed = s
+            .attrs
+            .iter()
+            .any(|a| a.name == "repr" && a.args.iter().any(|arg| arg.name == "packed"));
+        if !has_repr_c || is_packed {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::ATTR_VALUE,
+                    attr.span,
+                    "`#[abi_versioned]` 结构体必须显式写 `#[repr(C)]`，且不能使用 `#[repr(packed)]`",
+                )
+                .with_help("C 接收方按同一布局读取：用 `#[repr(C)]`；需要特殊对齐/打包时不要用于版本化 ABI"),
+            );
+        }
+        let Some(first) = s.fields.first() else {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::ATTR_VALUE,
+                    attr.span,
+                    "`#[abi_versioned]` 结构体必须至少有一个字段，且首字段为 `abi_version: u32`",
+                )
+                .with_help(
+                    "版本化结构体首字段固定为 `abi_version: u32`，接收方先读它再决定按哪个版本解释",
+                ),
+            );
+            return;
+        };
+        let first_ok = first.name == "abi_version"
+            && first.bit_width.is_none()
+            && matches!(&first.ty, ast::Type::Scalar(ScalarTy::U32));
+        if !first_ok {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::ATTR_VALUE,
+                    first.span,
+                    "`#[abi_versioned]` 结构体的首字段必须是普通字段 `abi_version: u32`",
+                )
+                .with_help("第一字段固定为 32 位无符号版本号；不能改名、改类型或做成位域"),
+            );
+        }
+    }
+
     fn fill_struct_decl(&mut self, s: &ast::StructDecl) {
         // OQ-U-05（位域 S2）：布局/存储单元在 l-types；这里做宽度常量求值 + 范围校验并填充元数据。
         let Some(&id) = self.type_names.get(&s.name) else {
@@ -6873,6 +6955,7 @@ impl Resolver<'_> {
         // GL-11a R9：标记“正在填”，长度里的布局内建遇到自引用/环时宁可报错也不给错值。
         self.filling_types.insert(s.name.clone());
         let internal = self.check_attrs(&s.attrs, true, true);
+        self.validate_abi_versioned_struct(s);
         if internal {
             // GL-04e：记录 `#[internal]` 顶层类型的属包（跨包显式写出类型名 → E-ITEM-INTERNAL）。
             self.internal_types
@@ -6950,6 +7033,16 @@ impl Resolver<'_> {
         }
         self.filling_types.insert(e.name.clone());
         let internal = self.check_attrs(&e.attrs, true, true);
+        if let Some(attr) = e.attrs.iter().find(|a| a.name == "abi_versioned") {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::ATTR_UNSUPPORTED,
+                    attr.span,
+                    "`#[abi_versioned]` 只能写在 struct 上（enum 布局不使用版本化首字段协议）",
+                )
+                .with_help("C ABI 版本化结构请用 `#[repr(C)] struct`，首字段 `abi_version: u32`"),
+            );
+        }
         if internal {
             // GL-04e：记录 `#[internal]` 顶层枚举的属包。
             self.internal_types
@@ -7061,6 +7154,16 @@ impl Resolver<'_> {
 
     fn resolve_const(&mut self, c: &ast::ConstDecl) {
         let internal = self.check_attrs(&c.attrs, false, false);
+        if let Some(attr) = c.attrs.iter().find(|a| a.name == "abi_versioned") {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::ATTR_UNSUPPORTED,
+                    attr.span,
+                    "`#[abi_versioned]` 只能写在 struct 上",
+                )
+                .with_help("const 不是结构体；把属性移到 `#[repr(C)]` 的结构体定义上"),
+            );
+        }
         if let Some(attr) = c.attrs.iter().find(|a| a.name == "link") {
             // GL-11h R11：`#[link]` 只在无函数体 host `extern "C"` 声明上有意义。
             self.diags.push(
@@ -8863,6 +8966,28 @@ impl Resolver<'_> {
             return HirExprKind::Variant { enum_ty, index };
         }
 
+        // GL-11h R11（2027-01-02）：`std::ffi::AbiError` 的无载荷变体。
+        if enum_name == "AbiError" {
+            let allowed: &[&str] = &["UnsupportedVersion"];
+            let enum_ty = abi_error_ty_for(&mut self.types);
+            if !allowed.contains(&variant_name.as_str()) {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::VARIANT_UNKNOWN,
+                        span,
+                        format!("`AbiError` 没有变体 `{variant_name}`"),
+                    )
+                    .with_help(format!("可用变体：{}", allowed.join("、"))),
+                );
+                return HirExprKind::Error;
+            }
+            let index = self
+                .types
+                .variant_index(enum_ty, variant_name)
+                .unwrap_or_default() as u32;
+            return HirExprKind::Variant { enum_ty, index };
+        }
+
         // GL-04e：跨包显式引用 `#[internal]` 枚举（构造/模式）→ E-ITEM-INTERNAL。
         if self.type_names.contains_key(enum_name) {
             self.check_internal(enum_name, span, InternalKind::Type);
@@ -10019,10 +10144,11 @@ fn is_unicode_runtime_member(member: &str) -> bool {
 /// GL-11h R11（2027-01-02）：FFI C 字符串辅助（`cstr_len` 不依赖 OS/分配器；
 /// `cstr_to_string` 需要分配器，受 has_alloc/注入门约束）。
 fn is_ffi_runtime_member(member: &str) -> bool {
-    matches!(member, "cstr_len" | "cstr_to_string")
+    matches!(member, "cstr_len" | "cstr_to_string" | "abi_check")
 }
 
-/// GL-11h R11（2027-01-02）：C ABI 基础类型别名集合（`c_long`/`c_ulong` 随 Target.long_bits）。
+/// GL-11h R11（2027-01-02）：C ABI 基础类型别名与内建 FFI 错误类型集合
+/// （`c_long`/`c_ulong` 随 Target.long_bits；`AbiError` 是版本化 ABI 接收错误）。
 fn is_ffi_type_name(name: &str) -> bool {
     matches!(
         name,
@@ -10042,6 +10168,7 @@ fn is_ffi_type_name(name: &str) -> bool {
             | "ssize_t"
             | "intptr_t"
             | "uintptr_t"
+            | "AbiError"
     )
 }
 
@@ -10066,6 +10193,15 @@ fn link_lib_name(attr: &ast::Attr) -> Result<String, String> {
         ));
     }
     Ok(name.to_string())
+}
+
+/// GL-11h R11（2027-01-02）：内建 `std::ffi::AbiError`（版本化 ABI 接收错误）。
+fn abi_error_ty_for(types: &mut TypeTable) -> TyId {
+    let name = "std::ffi::AbiError";
+    if let Some(t) = types.enum_named(name) {
+        return t;
+    }
+    types.define_enum(name, vec![("UnsupportedVersion".to_string(), Vec::new())])
 }
 
 /// GL-08（2027-01-02）：内建 `std::io::ErrorKind`（与 std/ 参考一致的稳定子集）。
@@ -10200,6 +10336,7 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("event", "loop_free") => Some("event.loop_free"),
         ("ffi", "cstr_len") => Some("ffi.cstr_len"),
         ("ffi", "cstr_to_string") => Some("ffi.cstr_to_string"),
+        ("ffi", "abi_check") => Some("ffi.abi_check"),
         ("str", "chars") => Some("str.chars"),
         ("str", "char_indices") => Some("str.char_indices"),
         ("str", "bytes") => Some("str.bytes"),

@@ -1180,6 +1180,18 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-PLATFORM-NO-ALLOC",
         ),
         (
+            "ffi_abi_check_wrong_arity",
+            "let _r = std::ffi::abi_check(1u32)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "ffi_abi_check_wrong_type",
+            "let _r = std::ffi::abi_check(true, 1u32)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
             "file_raii_requires_mut_ref",
             "let r = std::fs::create(\"x\")\n    let f: File = match r { Option::Some(x) => x, Option::None => { return 0i64 } }\n    let d: [u8; 1] = [1u8]\n    let _w = std::fs::write_some(f, &d)",
             vec!["--check"],
