@@ -855,6 +855,17 @@ fn eval_const_expr(
         HirExprKind::Index { base, index } => {
             eval_const_index(base, index, types, consts, fns, ctx)
         }
+        // 2027-01-02 GL-11a：数组/切片常量范围切片（`A[a..b]` / `s[..]`）——结果为子数组聚合。
+        HirExprKind::Slice { base, start, end } => eval_const_slice_expr(
+            base,
+            start,
+            end.as_deref(),
+            expr.span,
+            types,
+            consts,
+            fns,
+            ctx,
+        ),
         HirExprKind::Unary { op, expr: inner } => {
             eval_const_unary(*op, inner, expr, expected, types, consts, fns, ctx)
         }
@@ -1666,6 +1677,102 @@ fn const_eval_index_value(
 /// 支持 `const fn` 局部数组、`const` 数组与数组字面量（`a[i]`/`A[i]`/`[..][i]`）；基类型必须是数组
 /// （切片/Vec 的 `&[T]` 在常量求值里没有值表示，显式报错）；下标必须是整数常量，负下标/越界报
 /// 「const fn 的下标越界」而不是留到运行期或给错值。全零数组（`GlobalInit::Zero`）取任意元素仍是零值。
+fn eval_const_slice_expr(
+    base: &HirExpr,
+    start: &HirExpr,
+    end: Option<&HirExpr>,
+    span: l_frontend::Span,
+    types: &TypeTable,
+    consts: &[HirConst],
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
+) -> Result<GlobalInit, (l_frontend::Span, String)> {
+    let Some(base_ty) = base.ty else {
+        return Err((base.span, "常量切片基缺少类型".to_string()));
+    };
+    let mut core = base_ty;
+    while let TyData::Ref { inner, .. } = types.data(core) {
+        core = *inner;
+    }
+    let eval_base = |ctx: &mut ConstEvalCtx| -> Result<GlobalInit, (l_frontend::Span, String)> {
+        match &base.kind {
+            HirExprKind::Unary {
+                op: UnOp::Ref | UnOp::RefMut,
+                expr: inner,
+            } => {
+                let Some(t) = inner.ty else {
+                    return Err((base.span, "常量切片基缺少内部类型".to_string()));
+                };
+                eval_const_expr(inner, t, types, consts, fns, ctx)
+            }
+            _ => eval_const_expr(base, base_ty, types, consts, fns, ctx),
+        }
+    };
+    let items: Vec<GlobalInit> = match types.data(core).clone() {
+        TyData::Array { elem, len } => {
+            let v = eval_base(ctx)?;
+            match v {
+                GlobalInit::Zero => vec![const_zero_value(types, elem); len as usize],
+                GlobalInit::Aggregate(xs) if xs.len() == len as usize => xs,
+                _ => return Err((base.span, "const fn 的切片基不是数组常量".to_string())),
+            }
+        }
+        TyData::Slice(_) => match eval_base(ctx)? {
+            GlobalInit::Aggregate(xs) => xs,
+            _ => return Err((base.span, "const fn 的切片基不是常量切片".to_string())),
+        },
+        _ => {
+            return Err((
+                base.span,
+                "const fn 的切片基只支持数组或 `&[T]` 切片".to_string(),
+            ))
+        }
+    };
+    let len = items.len() as u64;
+    let Some(idx_ty) = start.ty.or_else(|| end.and_then(|e| e.ty)) else {
+        return Err((span, "const fn 的切片边界缺少类型".to_string()));
+    };
+    let (bits, signed) = match types.data(idx_ty) {
+        TyData::Int { bits, signed } => (*bits, *signed),
+        _ => {
+            return Err((span, "const fn 的切片边界必须是整数常量".to_string()));
+        }
+    };
+    let eval_bound =
+        |e: &HirExpr, ctx: &mut ConstEvalCtx| -> Result<u64, (l_frontend::Span, String)> {
+            let v = eval_const_expr(e, idx_ty, types, consts, fns, ctx)?;
+            let Some(raw) = const_int_value(&v) else {
+                return Err((e.span, "const fn 的切片边界必须是整数常量".to_string()));
+            };
+            if signed {
+                let s = const_int_sext(raw, bits);
+                if s < 0 {
+                    return Err((
+                        e.span,
+                        format!("const fn 的切片边界越界（{s}，长度 {len}）"),
+                    ));
+                }
+                Ok(s as u64)
+            } else {
+                Ok(raw & const_int_mask(bits))
+            }
+        };
+    let s = eval_bound(start, ctx)?;
+    let t = match end {
+        Some(e) => eval_bound(e, ctx)?,
+        None => len,
+    };
+    if s > t || t > len {
+        return Err((
+            span,
+            format!("const fn 的切片范围 {s}..{t} 越界（长度 {len}）"),
+        ));
+    }
+    Ok(GlobalInit::Aggregate(
+        items[s as usize..t as usize].to_vec(),
+    ))
+}
+
 fn eval_const_index(
     base: &HirExpr,
     index: &HirExpr,
