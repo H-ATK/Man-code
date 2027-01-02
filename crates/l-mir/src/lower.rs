@@ -1859,11 +1859,15 @@ fn eval_const_block_impl(
             HirStmt::Let {
                 local, ty, init, ..
             } => {
-                let Some(init) = init else {
-                    return Err((fallback, "const fn 暂不支持未初始化的 `let`".to_string()));
+                // 2027-01-02 GL-11a：未初始化 `let`（`let mut x; x = ...`）——先占位，
+                // 读取未初始化由 checker（E-UNINIT-USE）拒绝；常量求值随后续赋值写入。
+                let v = match init {
+                    Some(init) => {
+                        let expected = (*ty).or(init.ty).unwrap_or(ret_ty);
+                        eval_const_expr(init, expected, types, consts, fns, ctx)?
+                    }
+                    None => GlobalInit::Zero,
                 };
-                let expected = (*ty).or(init.ty).unwrap_or(ret_ty);
-                let v = eval_const_expr(init, expected, types, consts, fns, ctx)?;
                 if let Some(frame) = ctx.frames.last_mut() {
                     frame.push((*local, v));
                 } else {
@@ -2380,11 +2384,13 @@ fn eval_const_letblock(
             HirStmt::Let {
                 local, ty, init, ..
             } => {
-                let Some(init) = init else {
-                    return Err((fallback, "const fn 暂不支持未初始化的 `let`".to_string()));
+                let v = match init {
+                    Some(init) => {
+                        let expected = (*ty).or(init.ty).unwrap_or(ret_ty);
+                        eval_const_expr(init, expected, types, consts, fns, ctx)?
+                    }
+                    None => GlobalInit::Zero,
                 };
-                let expected = (*ty).or(init.ty).unwrap_or(ret_ty);
-                let v = eval_const_expr(init, expected, types, consts, fns, ctx)?;
                 if let Some(frame) = ctx.frames.last_mut() {
                     frame.push((*local, v));
                 } else {
