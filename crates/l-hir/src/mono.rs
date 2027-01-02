@@ -8370,6 +8370,10 @@ impl<'a> Mono<'a> {
                 .and_then(|e| self.infer_expr_type(e, &HashMap::new()))
         });
         if let Some(t) = inferred {
+            // 2027-01-02 GL-11c R12：从构造器推断出的泛型 struct 还是 `Type::Generic`，
+            // 必须像显式注解路径一样经 `fix_type` 实例化为 `Named`，否则后续泛型函数调用
+            // 无法匹配 trait 约束（如 `BufWriter::new(f)` 不带类型标注传给 `W: Write`）。
+            let t = self.fix_type(&t, &HashMap::new());
             self.infer_locals.insert(name.clone(), t);
         } else {
             // 同名遮蔽但新绑定类型未知：清掉旧类型，避免用被遮蔽绑定的类型做推断。
@@ -8959,6 +8963,28 @@ impl<'a> Mono<'a> {
                             Some(t) => subst_type(&subst_type(&t, &tmap), map),
                             None => Type::Tuple(Vec::new()),
                         });
+                    }
+                    // 2027-01-02 GL-11c R12：`rewrite_expr` 已把 `BufWriter::new` 改写为
+                    // `BufWriter$<实参>::new`；实例化名不在 generic_impls 里，需经
+                    // inst_type_sources 还原基础泛型并代入返回类型（否则局部变量类型丢失，
+                    // 后续泛型函数无法从构造器返回值推断 W）。
+                    if let Some((base, impl_args)) = self.inst_type_sources.get(&path[0]) {
+                        if let Some((tparams, _params, ret)) =
+                            self.generic_assoc_signature(base, &path[1])
+                        {
+                            if tparams.len() == impl_args.len()
+                                && tparams.iter().all(|p| !p.is_const)
+                            {
+                                let mut tmap: HashMap<String, Type> = HashMap::new();
+                                for (p, a) in tparams.iter().zip(impl_args.iter()) {
+                                    tmap.insert(p.name.clone(), a.clone());
+                                }
+                                return Some(match ret {
+                                    Some(t) => subst_type(&subst_type(&t, &tmap), map),
+                                    None => Type::Tuple(Vec::new()),
+                                });
+                            }
+                        }
                     }
                     None
                 }

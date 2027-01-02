@@ -5075,7 +5075,7 @@ fn main() i64 {{
         Option::None => {{ return 1i64 }}
     }}
     {{
-        let mut bw: BufWriter<File> = BufWriter::new(f)
+        let mut bw = BufWriter::new(f)
         let d1: [u8; 5] = [104u8, 101u8, 108u8, 108u8, 111u8]
         let r1 = write_all_generic(&mut bw, &d1)
         match r1 {{
@@ -5138,7 +5138,7 @@ fn main() i64 {{
         Option::None => {{ return 1i64 }}
     }}
     {{
-        let mut bw: BufWriter<File> = BufWriter::new(f)
+        let mut bw = BufWriter::new(f)
         let d1: [u8; 5] = [104u8, 101u8, 108u8, 108u8, 111u8]
         let r1 = write_all_generic(&mut bw, &d1)
         match r1 {{
