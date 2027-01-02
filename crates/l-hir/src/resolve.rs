@@ -10323,7 +10323,7 @@ fn is_region_member(member: &str) -> bool {
 
 /// GL-11c R12（2027-01-02）：Layout 纯聚合构造（不依赖 OS/分配器）。
 fn is_layout_runtime_member(member: &str) -> bool {
-    matches!(member, "layout_new")
+    matches!(member, "layout_new" | "layout_try_new")
 }
 
 /// GL-11c R8（2027-01-02）：固定槽 Pool 家族（64 位；不分配/不依赖 OS）。
@@ -10587,6 +10587,7 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("alloc", "region_try_alloc") => Some("alloc.region_try_alloc"),
         ("alloc", "region_reset") => Some("alloc.region_reset"),
         ("alloc", "layout_new") => Some("alloc.layout_new"),
+        ("alloc", "layout_try_new") => Some("alloc.layout_try_new"),
         ("alloc", "pool_new") => Some("alloc.pool_new"),
         ("alloc", "pool_alloc") => Some("alloc.pool_alloc"),
         ("alloc", "pool_free") => Some("alloc.pool_free"),

@@ -2529,6 +2529,36 @@ impl Checker<'_> {
                 }
                 Some(layout_ty)
             }
+            "alloc.layout_try_new" => {
+                let usize_ty = self.types.usize();
+                let layout_ty = layout_ty_for(self.types);
+                let error_ty = alloc_error_ty_for(self.types);
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::alloc::layout_try_new` 需要 2 个参数：`std::alloc::layout_try_new(size: usize, align: usize) -> Result<Layout, AllocError>`",
+                    ));
+                } else {
+                    if let Some(t) = self.infer(&mut args[0], Some(usize_ty)) {
+                        self.expect(
+                            t,
+                            usize_ty,
+                            args[0].span,
+                            "std::alloc::layout_try_new 的 size",
+                        );
+                    }
+                    if let Some(t) = self.infer(&mut args[1], Some(usize_ty)) {
+                        self.expect(
+                            t,
+                            usize_ty,
+                            args[1].span,
+                            "std::alloc::layout_try_new 的 align",
+                        );
+                    }
+                }
+                Some(result_ty_for(self.types, layout_ty, error_ty))
+            }
             "alloc.region_new" => {
                 let u8_ty = self.types.u8();
                 let ptr_u8 = self.types.ptr(true, u8_ty);

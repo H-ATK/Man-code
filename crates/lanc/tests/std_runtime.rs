@@ -772,6 +772,18 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-TYPE-MISMATCH",
         ),
         (
+            "alloc_layout_try_new_wrong_arity",
+            "let _l = std::alloc::layout_try_new(8usize)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "alloc_layout_try_new_wrong_type",
+            "let _l = std::alloc::layout_try_new(8usize, true)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
             "alloc_region_reset_wrong_region",
             "std::alloc::region_reset(1i64)",
             vec!["--check"],
@@ -4714,6 +4726,71 @@ fn main() i64 {{
         c2,
         Some(0),
         "Allocator trait/Layout/AllocError 应可在 freestanding 检查：{out2}{err2}"
+    );
+}
+
+/// 2027-01-02 GL-11c R12：`std::alloc::layout_try_new(size, align)` 校验 Layout 不变量——
+/// align 合法且 size+align-1 不溢出返回 Ok(Layout)，否则 Err(InvalidLayout)。
+#[test]
+fn host_std_alloc_layout_try_new_validates() {
+    let home = prepare("home_layout_try");
+    let dir = prepare("layout_try");
+    let src = format!(
+        r#"{HDR}use std::alloc::Layout
+use std::alloc::AllocError
+fn main() i64 {{
+    let a = std::alloc::layout_try_new(8usize, 8usize)
+    match a {{
+        Result::Ok(l) => {{
+            if l.size != 8usize {{ return 1i64 }}
+            if l.align != 8usize {{ return 2i64 }}
+        }}
+        Result::Err(_e) => {{ return 3i64 }}
+    }}
+    let b = std::alloc::layout_try_new(0usize, 1usize)
+    match b {{
+        Result::Ok(l) => {{
+            if l.size != 0usize {{ return 4i64 }}
+            if l.align != 1usize {{ return 5i64 }}
+        }}
+        Result::Err(_e) => {{ return 6i64 }}
+    }}
+    let z = std::alloc::layout_try_new(8usize, 0usize)
+    match z {{
+        Result::Ok(_l) => {{ return 7i64 }}
+        Result::Err(e) => {{
+            if e != AllocError::InvalidLayout {{ return 8i64 }}
+        }}
+    }}
+    let np = std::alloc::layout_try_new(8usize, 3usize)
+    match np {{
+        Result::Ok(_l) => {{ return 9i64 }}
+        Result::Err(e) => {{
+            if e != AllocError::InvalidLayout {{ return 10i64 }}
+        }}
+    }}
+    let maxusize: usize = 18446744073709551615usize
+    let ov = std::alloc::layout_try_new(maxusize, 2usize)
+    match ov {{
+        Result::Ok(_l) => {{ return 11i64 }}
+        Result::Err(e) => {{
+            if e != AllocError::InvalidLayout {{ return 12i64 }}
+        }}
+    }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "layout_try_new 程序应 exit 0：{out}{err}");
+    let (c2, out2, err2) = run_env(&home, &["--check", "--freestanding", &sp], &[]);
+    assert_eq!(
+        c2,
+        Some(0),
+        "layout_try_new 应可在 freestanding 检查：{out2}{err2}"
     );
 }
 
