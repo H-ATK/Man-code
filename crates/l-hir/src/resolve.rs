@@ -7571,6 +7571,34 @@ impl Resolver<'_> {
                 if path.len() == 2 && path[0] == "String" && path[1] == "try_with_capacity" {
                     return Callee::String(crate::hir::StringBuiltin::TryWithCapacity);
                 }
+                // 2027-01-02 GL-11c/GL-08：`String::...` 操作路径别名（与 `string_*` 内建对应）。
+                if path.len() == 2 && path[0] == "String" {
+                    let kind = match path[1].as_str() {
+                        "push_str" => Some(crate::hir::StringBuiltin::PushStr),
+                        "push_char" => Some(crate::hir::StringBuiltin::PushChar),
+                        "try_push_char" => Some(crate::hir::StringBuiltin::TryPushChar),
+                        "try_push_str" => Some(crate::hir::StringBuiltin::TryPushStr),
+                        "try_truncate" => Some(crate::hir::StringBuiltin::TryTruncate),
+                        "len" => Some(crate::hir::StringBuiltin::Len),
+                        "capacity" => Some(crate::hir::StringBuiltin::Capacity),
+                        "clear" => Some(crate::hir::StringBuiltin::Clear),
+                        "reserve" => Some(crate::hir::StringBuiltin::Reserve),
+                        "try_reserve" => Some(crate::hir::StringBuiltin::TryReserve),
+                        "shrink_to_fit" => Some(crate::hir::StringBuiltin::ShrinkToFit),
+                        "truncate" => Some(crate::hir::StringBuiltin::Truncate),
+                        "pop" => Some(crate::hir::StringBuiltin::Pop),
+                        "remove" => Some(crate::hir::StringBuiltin::Remove),
+                        "insert" => Some(crate::hir::StringBuiltin::Insert),
+                        "eq" => Some(crate::hir::StringBuiltin::Eq),
+                        "eq_str" => Some(crate::hir::StringBuiltin::EqStr),
+                        "replace" => Some(crate::hir::StringBuiltin::Replace),
+                        "reverse" => Some(crate::hir::StringBuiltin::Reverse),
+                        _ => None,
+                    };
+                    if let Some(kind) = kind {
+                        return Callee::String(kind);
+                    }
+                }
                 // 2027-01-02 GL-11c/GL-08：`Vec` / `HashMap` 构造器路径别名。
                 if path.len() == 2 && path[0] == "Vec" && path[1] == "new" {
                     return Callee::Vec(crate::hir::VecBuiltin::New);
