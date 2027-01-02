@@ -330,4 +330,6 @@
 
 > **阶段 20（GAP-03）主线收口（2027-01-02，goal 第 27 轮）**：轻量回归 `checks` `isr_` 10/10、`critical_section` 5/5（沿用阶段 14 的 `atomics` 6/6）；数据竞争/HB 静态检查与 HB 进借用、线程/Mutex/TLS（OQ-U-08 → 阶段 29）、SMP/litmus/QEMU 双核证据、优先级/锁序/真机验证 → 阶段 29/最终验证阶段 32–34；**GAP-03 未闭（仍是 P0）**。
 
+> **阶段 29（OQ-U-08 线程/同步原语/HB）主线收口（2027-01-02，Round 35/40）**：按 D514 只跑轻量回归 `lanc` `atomics` 6/6、`l-types` `send_sync` 10/10；现状：GL-04c M1 静态契约（原子/fence、Send/Sync、CriticalSection/Shared/SpinLock/Once/Guard、ISR-1..9、CS/Guard/Once 效果检查）已落；**Mutex/线程 API/TLS、数据竞争/HB 静态检查与 HB 进借用（CONC-1/CONC-5）、SMP/litmus、优先级/锁序/irqsave 组合、QEMU 双核/真机未做**；未做/移交：需 OS/调度器/硬件与 Lead 设计，以及线程/Mutex/TLS 的 std/运行时实现 → 最终验证阶段 32–34 与后续系统实现；**OQ-U-08/GAP-03/GL-11c 不关闭（GAP-03 仍 P0）**。
+
 > **D508 省 token 归档（非规范，默认不读）**：原 §7–§11（实现落点/测试与验收/现状与差距/开放问题/交叉引用） 原文见 [archive/token-slim-2027-01-01/23-并发、内存模型与ISR契约.md](../docs/l9.5/archive/token-slim-2027-01-01/23-并发、内存模型与ISR契约.md)。规范正文见上文；当前口径见 19 D505/D507/D508。
