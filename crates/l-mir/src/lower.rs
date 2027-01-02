@@ -6780,12 +6780,63 @@ impl<'a> FnBuilder<'a> {
             }
             // 新路径覆盖其子孙键（子树重新整体赋值/首次赋值）。
             set.retain(|k| !k.starts_with(&path));
+            let assigned_path = path.clone();
             set.insert(path);
+            self.upgrade_init(LocalId(root as u32));
+            // R19：字段齐 → 升级为整根已初始化：置 may_init/flag=true（后续按整体值析构）。
+            if self.initialized.get(root).copied().unwrap_or(false) {
+                self.mark_root_init_flag(root);
+            }
+            // 2027-01-02 GL-11i：用户 Drop 结构体逐字段初始化齐备后，补置整体自标志。
+            self.mark_user_drop_self_flags(root, &assigned_path);
+            return;
         }
-        self.upgrade_init(LocalId(root as u32));
-        // R19：字段齐 → 升级为整根已初始化：置 may_init/flag=true（后续按整体值析构）。
-        if self.initialized.get(root).copied().unwrap_or(false) {
-            self.mark_root_init_flag(root);
+    }
+
+    /// 2027-01-02 GL-11i：某字段赋值后，若“用户 `Drop` 结构体的整体自叶子”已被
+    /// `upgrade_init` 判定为完整初始化（`init_fields` 中有覆盖它的键/祖先键），补发 flag=true。
+    /// 只处理严格后代赋值（整体赋值路径已在 `note_place_initialized_field_flags` 内置 true）；
+    /// 有该子树/祖先 moved 时跳过（防止部分移出后误运行用户 Drop）。
+    fn mark_user_drop_self_flags(&mut self, root: usize, assigned: &[String]) {
+        let Some(paths) = self.field_flag_roots.get(&(root as u32)).cloned() else {
+            return;
+        };
+        if self.current.is_none() {
+            return;
+        }
+        let whole = self.initialized.get(root).copied().unwrap_or(true);
+        for path in paths {
+            if !(assigned.len() > path.len() && assigned.starts_with(&path)) {
+                continue;
+            }
+            let Some(ty) = self.ty_at_field_path(root as u32, &path) else {
+                continue;
+            };
+            if !self.types.has_user_drop(ty) {
+                continue;
+            }
+            let Some(&flag) = self.field_flags.get(&(root as u32, path.clone())) else {
+                continue;
+            };
+            let ready = whole
+                || self
+                    .init_fields
+                    .get(root)
+                    .is_some_and(|set| set.iter().any(|k| path.starts_with(k)));
+            if !ready {
+                continue;
+            }
+            let moved = self
+                .moved
+                .iter()
+                .any(|(r, f)| *r == root as u32 && (f.starts_with(&path) || path.starts_with(f)));
+            if moved {
+                continue;
+            }
+            self.emit(Statement::Assign {
+                place: Place::local(flag),
+                value: Rvalue::Const(ConstValue::Bool(true)),
+            });
         }
     }
 
