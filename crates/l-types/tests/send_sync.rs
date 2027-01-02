@@ -247,3 +247,22 @@ fn shared_is_send_sync_iff_inner_is_send() {
     assert!(!t.data(s).is_copy(&t));
     assert_eq!(t.layout_of(s), t.layout_of(u64_ty));
 }
+
+/// GL-11c R13：`std::sync::MutexGuard` 绑定持有线程——非 Copy、非 Send、非 Sync，
+/// 且 needs_drop=true 以便作用域退出自动解锁。
+#[test]
+fn mutex_guard_is_non_copy_non_send_non_sync_and_needs_drop() {
+    let mut t = table();
+    let handle = t.i64();
+    let guard = t.define_struct(
+        "std::sync::MutexGuard",
+        vec![("handle".to_string(), handle)],
+    );
+    assert!(!t.data(guard).is_copy(&t), "MutexGuard 非 Copy");
+    assert_eq!(
+        send_sync(&t, guard),
+        (false, false),
+        "MutexGuard 绑定线程：非 Send 非 Sync"
+    );
+    assert!(t.data(guard).needs_drop(&t), "MutexGuard 必须跑 drop glue");
+}

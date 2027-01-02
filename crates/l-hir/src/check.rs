@@ -2819,6 +2819,24 @@ impl Checker<'_> {
                 }
                 Some(option_ty_for(self.types, i64_ty))
             }
+            "sync.mutex_lock_guard" => {
+                let guard_ty = mutex_guard_ty_for(self.types);
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::sync::mutex_lock_guard` 需要 1 个参数：`std::sync::mutex_lock_guard(mutex: Mutex) -> Option<MutexGuard>`",
+                    ));
+                } else if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
+                    self.expect(
+                        t,
+                        i64_ty,
+                        args[0].span,
+                        "std::sync::mutex_lock_guard 的 Mutex 参数",
+                    );
+                }
+                Some(option_ty_for(self.types, guard_ty))
+            }
             "sync.mutex_lock" | "sync.mutex_unlock" | "sync.mutex_free" => {
                 let what = match name {
                     "sync.mutex_lock" => "std::sync::mutex_lock",
@@ -12834,6 +12852,16 @@ fn alloc_error_ty_for(types: &mut TypeTable) -> TyId {
             ("InvalidLayout".to_string(), Vec::new()),
         ],
     )
+}
+
+/// GL-11c R13（2027-01-02）：`std::sync::MutexGuard { handle: i64 }`（非 Copy、!Send/!Sync，drop 解锁）。
+fn mutex_guard_ty_for(types: &mut TypeTable) -> TyId {
+    let name = "std::sync::MutexGuard";
+    if let Some(t) = types.struct_named(name) {
+        return t;
+    }
+    let handle_ty = types.i64();
+    types.define_struct(name, vec![("handle".to_string(), handle_ty)])
 }
 
 /// GL-11c R8（2027-01-02）：`std::alloc::Pool`（固定槽 + 空闲链表；64 位）。

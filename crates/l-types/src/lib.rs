@@ -529,6 +529,7 @@ impl TyData {
                         || def.name == "std::alloc::Region"
                         || def.name == "std::alloc::Pool"
                         || def.name == "std::fs::File"
+                        || def.name == "std::sync::MutexGuard"
                         || table.drop_structs.contains(&id.0)
                         || def
                             .fields
@@ -609,6 +610,7 @@ impl TyData {
                         && def.name != "std::alloc::Region"
                         && def.name != "std::alloc::Pool"
                         && def.name != "std::fs::File"
+                        && def.name != "std::sync::MutexGuard"
                         && !table.drop_structs.contains(&id.0)
                         && def.fields.iter().all(|f| table.data(f.ty).is_copy(table))
                 })
@@ -708,6 +710,7 @@ impl TyData {
                     .map(|def| {
                         // 23 章 SYN-2：临界区令牌非 Send 非 Sync（绑定核/上下文；不能跨上下文传）
                         def.name != CRITICAL_SECTION_TYPE
+                            && def.name != "std::sync::MutexGuard"
                             && def
                                 .fields
                                 .iter()

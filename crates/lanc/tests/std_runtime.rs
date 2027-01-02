@@ -1102,6 +1102,24 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-PLATFORM-NO-THREADS",
         ),
         (
+            "sync_mutex_lock_guard_wrong_arity",
+            "let _g = std::sync::mutex_lock_guard()",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "sync_mutex_lock_guard_wrong_type",
+            "let _g = std::sync::mutex_lock_guard(true)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "sync_mutex_guard_not_copy",
+            "let m = std::sync::mutex_new()\n    let h: i64 = match m { Option::Some(x) => x, Option::None => { return 0i64 } }\n    let o = std::sync::mutex_lock_guard(h)\n    let g = match o { Option::Some(x) => x, Option::None => { return 0i64 } }\n    let a = g\n    let b = g\n    let _ = a\n    let _ = b",
+            vec!["--check"],
+            "E-USE-AFTER-MOVE",
+        ),
+        (
             "sync_condvar_new_wrong_arity",
             "let _o = std::sync::condvar_new(1i64)",
             vec!["--check"],
@@ -4228,4 +4246,88 @@ fn main() i64 {{
     let sp = p.to_str().expect("utf8").to_string();
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "Region Result 程序应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-11c R13：host `MutexGuard` RAII——`mutex_lock_guard` 返回 Some(guard)，
+/// guard 非 Copy/!Send/!Sync，作用域退出自动解锁；用跨线程竞争者证明解锁真正发生。
+#[test]
+fn host_std_sync_mutex_guard_drop_unlocks_for_other_thread() {
+    let home = prepare("home_mutex_guard");
+    let dir = prepare("mutex_guard");
+    let src = format!(
+        r#"{HDR}use std::sync::MutexGuard
+static mut READY: AtomicU64 = 0
+static mut DONE: AtomicU64 = 0
+static mut HANDLE: i64 = 0i64
+fn worker() {{
+    loop {{
+        let mut v: u64 = 0u64
+        unsafe {{ v = atomic_load_u64(READY, 4u32) }}
+        if v != 0u64 {{ break }}
+    }}
+    let mut h: i64 = 0i64
+    unsafe {{ h = *HANDLE }}
+    let o = std::sync::mutex_lock_guard(h)
+    match o {{
+        Option::Some(g) => {{
+            let _g: MutexGuard = g
+            unsafe {{ atomic_store_u64(DONE, 1u64, 4u32) }}
+        }}
+        Option::None => {{
+            unsafe {{ atomic_store_u64(DONE, 2u64, 4u32) }}
+        }}
+    }}
+}}
+fn hold_and_drop(h: i64) i64 {{
+    let o = std::sync::mutex_lock_guard(h)
+    match o {{
+        Option::Some(g) => {{
+            let _g: MutexGuard = g
+            unsafe {{ atomic_store_u64(READY, 1u64, 4u32) }}
+            return 0i64
+        }}
+        Option::None => {{ return 1i64 }}
+    }}
+}}
+fn main() i64 {{
+    let m = std::sync::mutex_new()
+    let h: i64 = match m {{
+        Option::Some(x) => x,
+        Option::None => {{ return 2i64 }}
+    }}
+    unsafe {{ *HANDLE = h }}
+    let f: fn() = worker
+    let t = std::thread::spawn(f)
+    let th = match t {{
+        Option::Some(x) => x,
+        Option::None => {{ return 3i64 }}
+    }}
+    let r = hold_and_drop(h)
+    if r != 0i64 {{ return 4i64 }}
+    let mut i: i64 = 0i64
+    loop {{
+        if i >= 50000000i64 {{ break }}
+        let mut d: u64 = 0u64
+        unsafe {{ d = atomic_load_u64(DONE, 4u32) }}
+        if d != 0u64 {{ break }}
+        i = i + 1i64
+    }}
+    let mut done: u64 = 0u64
+    unsafe {{ done = atomic_load_u64(DONE, 4u32) }}
+    if done != 1u64 {{ return 5i64 }}
+    if !std::thread::join(th) {{ return 6i64 }}
+    if !std::sync::mutex_free(h) {{ return 7i64 }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(
+        c,
+        Some(0),
+        "MutexGuard drop 应解锁并让其他线程继续：{out}{err}"
+    );
 }

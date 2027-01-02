@@ -332,4 +332,6 @@
 
 > **阶段 29（OQ-U-08 线程/同步原语/HB）主线收口（2027-01-02，Round 35/40）**：按 D514 只跑轻量回归 `lanc` `atomics` 6/6、`l-types` `send_sync` 10/10；现状：GL-04c M1 静态契约（原子/fence、Send/Sync、CriticalSection/Shared/SpinLock/Once/Guard、ISR-1..9、CS/Guard/Once 效果检查）已落；**Mutex/线程 API/TLS、数据竞争/HB 静态检查与 HB 进借用（CONC-1/CONC-5）、SMP/litmus、优先级/锁序/irqsave 组合、QEMU 双核/真机未做**；未做/移交：需 OS/调度器/硬件与 Lead 设计，以及线程/Mutex/TLS 的 std/运行时实现 → 最终验证阶段 32–34 与后续系统实现；**OQ-U-08/GAP-03/GL-11c 不关闭（GAP-03 仍 P0）**。
 
+> **2027-01-02 GL-11c R13 MutexGuard RAII v1**：host `std::sync::MutexGuard` 已落地——`mutex_lock_guard(mutex: Mutex) -> Option<MutexGuard>` 成功获取后返回 `{handle:i64}` 守卫；守卫非 Copy、非 Send、非 Sync、`needs_drop=true`，作用域退出 drop glue 调 `mutex_unlock` 自动释放；无效/0 句柄返回 None。证据：`host_std_sync_mutex_guard_drop_unlocks_for_other_thread`（跨线程竞争者证明 drop 真正释放锁）、`l-types` `send_sync` 11/11、既有 mutex/condvar/spawn 回归、3 个负例（arity/type/非 Copy）。**未改边界**：Mutex 仍为 i64 非泛型句柄，毒化/递归语义未承诺；数据竞争/HB/优先级/锁序/SMP 仍未做，GAP-03 不关闭。
+>
 > **D508 省 token 归档（非规范，默认不读）**：原 §7–§11（实现落点/测试与验收/现状与差距/开放问题/交叉引用） 原文见 [archive/token-slim-2027-01-01/23-并发、内存模型与ISR契约.md](../docs/l9.5/archive/token-slim-2027-01-01/23-并发、内存模型与ISR契约.md)。规范正文见上文；当前口径见 19 D505/D507/D508。

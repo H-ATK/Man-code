@@ -2068,6 +2068,7 @@ impl Resolver<'_> {
                 || (module == "thread" && member == "Thread")
                 || (module == "sync" && member == "Mutex")
                 || (module == "sync" && member == "Condvar")
+                || (module == "sync" && member == "MutexGuard")
                 || (module == "event" && member == "EventLoop")
                 || (module == "ffi" && is_ffi_type_name(member.as_str()))
                 || (module == "io" && (member == "Error" || member == "ErrorKind"))
@@ -2491,6 +2492,9 @@ impl Resolver<'_> {
                 } else if name == "Condvar" {
                     // GL-11c R9（2027-01-02）：host 条件变量句柄 v1（i64 不透明句柄）。
                     self.types.i64()
+                } else if name == "MutexGuard" {
+                    // GL-11c R13（2027-01-02）：host 互斥量 RAII 守卫（{handle:i64}，drop 解锁）。
+                    mutex_guard_ty_for(&mut self.types)
                 } else if name == "EventLoop" {
                     // GL-11c R10（2027-01-02）：host 事件循环句柄 v1（i64 不透明句柄）。
                     self.types.i64()
@@ -10149,6 +10153,16 @@ fn pool_ty_for(types: &mut TypeTable) -> TyId {
     )
 }
 
+/// GL-11c R13（2027-01-02）：内建 `std::sync::MutexGuard { handle: i64 }`（非 Copy、!Send/!Sync，drop 解锁）。
+fn mutex_guard_ty_for(types: &mut TypeTable) -> TyId {
+    let name = "std::sync::MutexGuard";
+    if let Some(t) = types.struct_named(name) {
+        return t;
+    }
+    let handle_ty = types.i64();
+    types.define_struct(name, vec![("handle".to_string(), handle_ty)])
+}
+
 /// GL-08/GL-11i（2027-01-02）：内建 `std::fs::File { handle: i64 }`。
 /// `needs_drop=true`、非 Copy；drop glue 在 handle 非 0 时 fclose。
 fn file_ty_for(types: &mut TypeTable) -> TyId {
@@ -10372,6 +10386,7 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("sync", "mutex_lock") => Some("sync.mutex_lock"),
         ("sync", "mutex_unlock") => Some("sync.mutex_unlock"),
         ("sync", "mutex_free") => Some("sync.mutex_free"),
+        ("sync", "mutex_lock_guard") => Some("sync.mutex_lock_guard"),
         ("sync", "condvar_new") => Some("sync.condvar_new"),
         ("sync", "condvar_wait") => Some("sync.condvar_wait"),
         ("sync", "condvar_signal") => Some("sync.condvar_signal"),

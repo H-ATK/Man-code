@@ -1340,6 +1340,7 @@ pub fn emit_module_opts_debug(
         || std_runtime_used(mir, "thread.tls_set")
         || std_runtime_used(mir, "thread.tls_get")
         || std_runtime_used(mir, "thread.tls_free");
+    let std_mutex_guard = std_runtime_used(mir, "sync.mutex_lock_guard");
     let std_sync = std_runtime_used(mir, "sync.mutex_new")
         || std_runtime_used(mir, "sync.mutex_lock")
         || std_runtime_used(mir, "sync.mutex_unlock")
@@ -1348,7 +1349,8 @@ pub fn emit_module_opts_debug(
         || std_runtime_used(mir, "sync.condvar_wait")
         || std_runtime_used(mir, "sync.condvar_signal")
         || std_runtime_used(mir, "sync.condvar_broadcast")
-        || std_runtime_used(mir, "sync.condvar_free");
+        || std_runtime_used(mir, "sync.condvar_free")
+        || std_mutex_guard;
     let std_event = std_runtime_used(mir, "event.loop_new")
         || std_runtime_used(mir, "event.loop_post")
         || std_runtime_used(mir, "event.loop_poll")
@@ -2010,6 +2012,32 @@ bad:
             }
         }
         if std_sync {
+            if std_mutex_guard {
+                if let Some((pay, some_tag, none_tag)) = option_mutex_guard_layout(types) {
+                    let fill = |h: &str| {
+                        h.replace("__PAY__", &pay.to_string())
+                            .replace("__SOME__", &some_tag.to_string())
+                            .replace("__NONE__", &none_tag.to_string())
+                    };
+                    late_helpers.push_str(&fill(
+                        r#"define void @__man_std_mutex_lock_guard(ptr %out, i64 %h) {
+entry:
+  %ok = call i1 @__man_std_mutex_lock(i64 %h)
+  br i1 %ok, label %some, label %none
+some:
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store i64 %h, ptr %pay
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+"#,
+                    ));
+                }
+            }
             if let Some((pay, some_tag, none_tag)) = option_i64_layout(types) {
                 let fill = |h: &str| {
                     h.replace("__PAY__", &pay.to_string())
@@ -7572,6 +7600,39 @@ fn option_pool_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
     None
 }
 
+/// GL-11c R13（2027-01-02）：`Option<MutexGuard>` 布局——`(payload_offset, Some tag, None tag)`。
+fn option_mutex_guard_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
+    for i in 0..types.len() {
+        let ty = TyId(i as u32);
+        let l_types::TyData::Enum(eid) = types.data(ty) else {
+            continue;
+        };
+        let Some(def) = types.enum_def(*eid) else {
+            continue;
+        };
+        let some = def.variants.iter().position(|v| {
+            v.name == "Some"
+                && v.fields.len() == 1
+                && matches!(
+                    types.data(v.fields[0]),
+                    l_types::TyData::Struct(sid)
+                        if types
+                            .struct_def(*sid)
+                            .map(|d| d.name == "std::sync::MutexGuard")
+                            .unwrap_or(false)
+                )
+        });
+        let none = def
+            .variants
+            .iter()
+            .position(|v| v.name == "None" && v.fields.is_empty());
+        if let (Some(s), Some(n)) = (some, none) {
+            return Some((def.payload_offset, s as u32, n as u32));
+        }
+    }
+    None
+}
+
 /// GL-11c R8（2027-01-02）：`Vec<(usize, char)>` 元素布局 →（stride、usize 偏移、char 偏移）。
 /// 32 位目标 usize 是 i32，codegen 时按偏移/位宽写字段；64 位是 i64。
 fn vec_tuple_usize_char_layout(types: &TypeTable) -> Option<(u64, u64, u64)> {
@@ -12244,6 +12305,11 @@ fn emit_drop_helpers(mir: &l_mir::Mir, types: &TypeTable, out: &mut String) {
                         // 是空操作，避免二次 fclose。
                         out.push_str(
                             "  %h = load i64, ptr %p\n  %z = icmp eq i64 %h, 0\n  br i1 %z, label %done, label %close\nclose:\n  %r = call i1 @__man_std_fs_close_file(i64 %h)\n  br label %done\ndone:\n",
+                        );
+                    } else if def.name == "std::sync::MutexGuard" {
+                        // GL-11c R13：MutexGuard RAII——离开作用域释放互斥量；句柄 0 时解锁助手安全失败。
+                        out.push_str(
+                            "  %h = load i64, ptr %p\n  %r = call i1 @__man_std_mutex_unlock(i64 %h)\n",
                         );
                     } else {
                         let user_drop = format!("impl_Drop_{}_drop", def.name);
@@ -20441,6 +20507,20 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             );
                             ctx.out.push_str(&format!(
                                 "  call void @__man_std_mutex_new(ptr {arr})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
+                        "sync.mutex_lock_guard" => {
+                            let (hv, _ht) = emit_operand(ctx, &args[0]);
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_mutex_lock_guard(ptr {arr}, i64 {hv})\n"
                             ));
                             let t = ctx.tmp();
                             ctx.out
