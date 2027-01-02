@@ -7483,6 +7483,26 @@ impl<'a> Mono<'a> {
 
     fn fix_type(&mut self, t: &Type, _map: &HashMap<String, Type>) -> Type {
         match t {
+            // 2027-01-02 GL-11c R12：host std 句柄别名与 Path 在 HIR 中展开为 i64/str；
+            // mono 阶段也必须先规范化，否则 `Stdout`/`Stderr` 作为泛型实参时仍是 Named，
+            // trait 约束（如 `W: Write`）无法匹配到 `i64` 的实现。
+            Type::Named(n) => match n.as_str() {
+                "Stdout" | "Stderr" | "Stdin" | "IoError" | "Thread" | "Mutex" | "Condvar"
+                | "EventLoop" => Type::Scalar(ast::ScalarTy::I64),
+                "Path" => Type::Str,
+                _ => {
+                    // GL-11a（2027-01-01）：裸泛型类型用 const 默认值实例化（`Buf` → `Buf$k4`）；
+                    // 无默认值的缺省仍由 bind_args 报 arity 错（不静默猜）。
+                    if self.generic_structs.contains_key(n) || self.generic_enums.contains_key(n) {
+                        match self.request_type_instance(n, &[], self.ctx_span) {
+                            Some(spec) => Type::Named(spec),
+                            None => Type::Error,
+                        }
+                    } else {
+                        Type::Named(n.clone())
+                    }
+                }
+            },
             Type::Generic { name, args } => {
                 let args2: Vec<Type> = args.iter().map(|a| self.fix_type(a, _map)).collect();
                 if self.generic_structs.contains_key(name) || self.generic_enums.contains_key(name)
@@ -7581,18 +7601,6 @@ impl<'a> Mono<'a> {
             }
             Type::Tuple(items) => {
                 Type::Tuple(items.iter().map(|i| self.fix_type(i, _map)).collect())
-            }
-            // GL-11a（2027-01-01）：裸泛型类型用 const 默认值实例化（`Buf` → `Buf$k4`）；
-            // 无默认值的缺省仍由 bind_args 报 arity 错（不静默猜）。
-            Type::Named(n) => {
-                if self.generic_structs.contains_key(n) || self.generic_enums.contains_key(n) {
-                    match self.request_type_instance(n, &[], self.ctx_span) {
-                        Some(spec) => Type::Named(spec),
-                        None => Type::Error,
-                    }
-                } else {
-                    Type::Named(n.clone())
-                }
             }
             other => other.clone(),
         }

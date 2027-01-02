@@ -4859,22 +4859,22 @@ fn main() i64 {{
     let mut e: Stderr = stderr()
     let od: [u8; 7] = [119u8, 114u8, 45u8, 111u8, 117u8, 116u8, 10u8]
     let ed: [u8; 7] = [119u8, 114u8, 45u8, 101u8, 114u8, 114u8, 10u8]
-    let ro = write_generic::<i64>(&mut o, &od)
+    let ro = write_generic(&mut o, &od)
     match ro {{
         Result::Ok(n) => {{ if n != 7usize {{ return 1i64 }} }}
         Result::Err(_x) => {{ return 2i64 }}
     }}
-    let fo = flush_generic::<i64>(&mut o)
+    let fo = flush_generic(&mut o)
     match fo {{
         Result::Ok(_x) => {{}}
         Result::Err(_x) => {{ return 3i64 }}
     }}
-    let re = write_generic::<i64>(&mut e, &ed)
+    let re = write_generic(&mut e, &ed)
     match re {{
         Result::Ok(n) => {{ if n != 7usize {{ return 4i64 }} }}
         Result::Err(_x) => {{ return 5i64 }}
     }}
-    let fe = flush_generic::<i64>(&mut e)
+    let fe = flush_generic(&mut e)
     match fe {{
         Result::Ok(_x) => {{}}
         Result::Err(_x) => {{ return 6i64 }}
