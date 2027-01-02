@@ -293,6 +293,18 @@ const fn mkassertloop(n: usize) Pair {
     return Pair(i, i + 1usize)
 }
 const PAL: Pair = mkassertloop(3usize)
+const fn mkrepset(x: usize) Pair {
+    let mut a = [5usize; 3usize]
+    a[1] = x
+    return Pair(a[0] + a[1], a[2])
+}
+const PRS: Pair = mkrepset(7usize)
+const fn mkrepset_op(x: usize) Pair {
+    let mut a = [5usize; 2usize]
+    a[0] += x
+    return Pair(a[0], a[1])
+}
+const PRSO: Pair = mkrepset_op(3usize)
 fn f<const N: usize = twice(3usize)>(x: [u8; N]) i64 {
     return N as i64
 }
@@ -365,6 +377,10 @@ fn main() i64 {
     if f::<PAS.b>([0u8; 5]) != 5i64 { return 62i64 }
     if f::<PAL.a>([0u8; 3]) != 3i64 { return 63i64 }
     if f::<PAL.b>([0u8; 4]) != 4i64 { return 64i64 }
+    if f::<PRS.a>([0u8; 12]) != 12i64 { return 65i64 }
+    if f::<PRS.b>([0u8; 5]) != 5i64 { return 66i64 }
+    if f::<PRSO.a>([0u8; 8]) != 8i64 { return 67i64 }
+    if f::<PRSO.b>([0u8; 5]) != 5i64 { return 68i64 }
     return 0i64
 }
 "#;
@@ -432,6 +448,12 @@ fn const_generic_fn_boundaries_are_diagnosed() {
             "const fn nop(x: usize) usize { x + 1usize\n return x }\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<nop(1usize)>() }\n",
             "E-TYPE-MISMATCH",
             "暂只支持",
+        ),
+        (
+            "repeat_index_oob",
+            "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkbad() Pair { let mut a = [1usize; 2usize]\n a[2] = 3usize\n return Pair(a[0], a[1]) }\nconst PBAD: Pair = mkbad()\nfn f<const N: usize>() i64 { return N as i64 }\nfn main() i64 { return f::<PBAD.a>() }\n",
+            "E-TYPE-MISMATCH",
+            "越界",
         ),
     ];
     for (tag, body, code, needle) in cases {

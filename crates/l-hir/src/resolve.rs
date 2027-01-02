@@ -4163,9 +4163,19 @@ impl Resolver<'_> {
                     span: *span,
                 })
             }
-            _ => Err(
-                "const fn 聚合返回时下标基不是数组字面量（重复数组的元素赋值暂不支持）".to_string(),
-            ),
+            E::Repeat { value, count, span } => {
+                let len = self.eval_len_index_int(count, &mut Vec::new(), 0)?;
+                if idx >= len {
+                    return Err(format!("数组下标 {idx} 越界（长度 {len}）"));
+                }
+                let mut elems2 = vec![(**value).clone(); len as usize];
+                elems2[idx as usize] = new_expr;
+                Ok(E::ArrayLit {
+                    elems: elems2,
+                    span: *span,
+                })
+            }
+            _ => Err("const fn 聚合返回时下标基不是数组字面量/重复数组（暂不支持）".to_string()),
         }
     }
 

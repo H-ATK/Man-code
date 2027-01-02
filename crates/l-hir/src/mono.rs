@@ -2240,9 +2240,22 @@ impl<'a> Mono<'a> {
                     span: *span,
                 })
             }
-            _ => Err(
-                "const fn 聚合返回时下标基不是数组字面量（重复数组的元素赋值暂不支持）".to_string(),
-            ),
+            Expr::Repeat { value, count, span } => {
+                let len = match &**count {
+                    Expr::Int { value, .. } => *value,
+                    _ => return Err("const fn 聚合返回时的数组重复次数不是整数常量".to_string()),
+                };
+                if idx >= len {
+                    return Err(format!("数组下标 {idx} 越界（长度 {len}）"));
+                }
+                let mut elems2 = vec![(**value).clone(); len as usize];
+                elems2[idx as usize] = new_expr;
+                Ok(Expr::ArrayLit {
+                    elems: elems2,
+                    span: *span,
+                })
+            }
+            _ => Err("const fn 聚合返回时下标基不是数组字面量/重复数组（暂不支持）".to_string()),
         }
     }
 

@@ -281,6 +281,18 @@ const fn mkassertloop(n: usize) Pair {
     return Pair(i, i + 1usize)
 }
 const PAL: Pair = mkassertloop(3usize)
+const fn mkrepset(x: usize) Pair {
+    let mut a = [5usize; 3usize]
+    a[1] = x
+    return Pair(a[0] + a[1], a[2])
+}
+const PRS: Pair = mkrepset(7usize)
+const fn mkrepset_op(x: usize) Pair {
+    let mut a = [5usize; 2usize]
+    a[0] += x
+    return Pair(a[0], a[1])
+}
+const PRSO: Pair = mkrepset_op(3usize)
 struct Buf { data: [u8; add(2usize, 3usize)] }
 struct BufMax { data: [u8; maxv(3usize, 7usize)] }
 struct BufLoop { data: [u8; sum_to(4usize)] }
@@ -403,6 +415,14 @@ fn main() i64 {
     if pal0[2] != 0u8 { return 58i64 }
     let pal1: [u8; PAL.b] = [0u8; 4]
     if pal1[3] != 0u8 { return 59i64 }
+    let prs0: [u8; PRS.a] = [0u8; 12]
+    if prs0[11] != 0u8 { return 60i64 }
+    let prs1: [u8; PRS.b] = [0u8; 5]
+    if prs1[4] != 0u8 { return 61i64 }
+    let prso0: [u8; PRSO.a] = [0u8; 8]
+    if prso0[7] != 0u8 { return 62i64 }
+    let prso1: [u8; PRSO.b] = [0u8; 5]
+    if prso1[4] != 0u8 { return 63i64 }
     return 0i64
 }
 "#;
@@ -470,6 +490,12 @@ fn const_fn_len_boundaries_are_diagnosed() {
             "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkbad() Pair { assert(false)\n return Pair(1usize, 2usize) }\nconst PB: Pair = mkbad()\nfn main() i64 { let a: [u8; PB.a] = [0u8; 1]\n return 0i64 }\n",
             "E-TYPE-MISMATCH",
             "断言失败",
+        ),
+        (
+            "repeat_index_oob",
+            "struct Pair {\n    a: usize,\n    b: usize\n}\nconst fn mkbad() Pair { let mut a = [1usize; 2usize]\n a[2] = 3usize\n return Pair(a[0], a[1]) }\nconst PBAD: Pair = mkbad()\nfn main() i64 { let a: [u8; PBAD.a] = [0u8; 1]\n return 0i64 }\n",
+            "E-TYPE-MISMATCH",
+            "越界",
         ),
     ];
     for (tag, body, code, needle) in cases {
