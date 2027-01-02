@@ -1220,11 +1220,7 @@ impl<'a> Mono<'a> {
                     };
                     if let Some(self_name) = self_name {
                         for m in &imp.methods {
-                            if m.is_const
-                                && !m.is_decl
-                                && m.receiver.is_some()
-                                && m.type_params.is_empty()
-                            {
+                            if m.is_const && !m.is_decl && m.type_params.is_empty() {
                                 const_methods.insert((self_name.clone(), m.name.clone()), m);
                             }
                         }
@@ -4210,7 +4206,9 @@ impl<'a> Mono<'a> {
             };
             arg_places.push(place);
         }
-        if arg_places.iter().all(|p| p.is_none()) {
+        if arg_places.iter().all(|p| p.is_none())
+            && !matches!(callee.as_ref(), Expr::Variant { .. })
+        {
             return Ok(None);
         }
         // 解析被调 const fn：普通路径（已单态化的 const fn）或 turbofish（仅 const 泛型参数，
@@ -4246,6 +4244,20 @@ impl<'a> Mono<'a> {
                     *gspan,
                 )?;
                 (name.clone(), tpl, binds)
+            }
+            // 2027-01-02 GL-11a：关联函数 `P::new(x)`（无接收者的 const fn）。
+            Expr::Variant { path, .. } if path.len() == 2 => {
+                let Some(m) = self
+                    .const_methods
+                    .get(&(path[0].clone(), path[1].clone()))
+                    .copied()
+                else {
+                    return Ok(None);
+                };
+                if m.receiver.is_some() {
+                    return Ok(None);
+                }
+                (path[1].clone(), m, Vec::new())
             }
             _ => return Ok(None),
         };
@@ -4348,10 +4360,31 @@ impl<'a> Mono<'a> {
                     ..
                 } => cur = *expr,
                 Expr::Call { callee, .. } => {
-                    if let Expr::Path(name, _) = callee.as_ref() {
-                        if self.all_structs.contains_key(name) {
-                            return Some(name.clone());
+                    match callee.as_ref() {
+                        Expr::Path(name, _) => {
+                            if self.all_structs.contains_key(name) {
+                                return Some(name.clone());
+                            }
                         }
+                        // 2027-01-02 GL-11a：关联函数构造 `P::new(x).get()`——仅当该 const
+                        // 关联函数声明的返回类型就是 `P` 时按 `P` 推断接收者类型。
+                        Expr::Variant { path, .. } if path.len() == 2 => {
+                            if let Some(m) = self
+                                .const_methods
+                                .get(&(path[0].clone(), path[1].clone()))
+                                .copied()
+                            {
+                                let ret_ok = match &m.ret {
+                                    Some(ast::Type::Named(n)) => n == &path[0],
+                                    Some(ast::Type::Generic { name, .. }) => name == &path[0],
+                                    _ => false,
+                                };
+                                if ret_ok && self.all_structs.contains_key(&path[0]) {
+                                    return Some(path[0].clone());
+                                }
+                            }
+                        }
+                        _ => {}
                     }
                     return None;
                 }
@@ -4437,27 +4470,42 @@ impl<'a> Mono<'a> {
                 while let Expr::Paren(inner) = r {
                     r = inner;
                 }
-                let place = match r {
-                    Expr::Path(n, _) => env.refs.get(n).cloned().unwrap_or_else(|| r.clone()),
-                    _ => r.clone(),
-                };
-                let init = self.agg_get_place(&place, env, bound)?;
-                let mut fresh = format!("__const_self_{depth}");
-                while env.values.contains_key(&fresh) || env.refs.contains_key(&fresh) {
-                    fresh.push('_');
-                }
-                let (op, wb) = if matches!(receiver, ast::Receiver::RefMut) {
-                    (ast::UnOp::RefMut, true)
+                // 临时值接收者（如 `P::new(x).get()`）：先内联求值为聚合构造表达式，按值绑定 self。
+                let is_place = matches!(
+                    r,
+                    Expr::Path(..)
+                        | Expr::Field { .. }
+                        | Expr::Index { .. }
+                        | Expr::Unary {
+                            op: ast::UnOp::Deref,
+                            ..
+                        }
+                );
+                if !is_place {
+                    self_binding = self.inline_ref_calls_in_expr(recv, env, bound, depth, fuel)?;
                 } else {
-                    (ast::UnOp::Ref, false)
-                };
-                self_binding = Expr::Unary {
-                    op,
-                    expr: Box::new(Expr::Path(fresh.clone(), call_span)),
-                    span: call_span,
-                };
-                fresh_places.push((fresh.clone(), place, init, wb));
-                self_ref = Some(fresh);
+                    let place = match r {
+                        Expr::Path(n, _) => env.refs.get(n).cloned().unwrap_or_else(|| r.clone()),
+                        _ => r.clone(),
+                    };
+                    let init = self.agg_get_place(&place, env, bound)?;
+                    let mut fresh = format!("__const_self_{depth}");
+                    while env.values.contains_key(&fresh) || env.refs.contains_key(&fresh) {
+                        fresh.push('_');
+                    }
+                    let (op, wb) = if matches!(receiver, ast::Receiver::RefMut) {
+                        (ast::UnOp::RefMut, true)
+                    } else {
+                        (ast::UnOp::Ref, false)
+                    };
+                    self_binding = Expr::Unary {
+                        op,
+                        expr: Box::new(Expr::Path(fresh.clone(), call_span)),
+                        span: call_span,
+                    };
+                    fresh_places.push((fresh.clone(), place, init, wb));
+                    self_ref = Some(fresh);
+                }
             }
         }
         // 方法参数绑定：引用参数用临时局部别名，非引用按当前值代入。

@@ -1308,6 +1308,13 @@ impl P {
         self.a += v
         *other += self.a
     }
+    const fn new(a: usize) P {
+        return P(a, 0usize)
+    }
+    const fn with_ref(a: &mut usize, v: usize) usize {
+        *a += v
+        return *a
+    }
 }
 const fn use_get(x: usize) usize {
     let s = P(x, x + 1usize)
@@ -1346,10 +1353,24 @@ const fn use_cond(x: usize) usize {
     }
     return 0usize
 }
+const fn use_assoc(x: usize) usize {
+    let p = P::new(x)
+    return p.get()
+}
+const fn use_assoc_chain(x: usize) usize {
+    return P::new(x).get()
+}
+const fn use_assoc_ref(x: usize) usize {
+    let mut a = x
+    let r = P::with_ref(&mut a, 2usize)
+    return r + a
+}
 fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
 fn main() i64 {
     let r = P(1usize, 2usize)
     if r.get() != 3usize { return 99i64 }
+    let q = P::new(3usize)
+    if q.get() != 3usize { return 98i64 }
     if buf::<use_get(1usize)>([0u8; 3]) != 3i64 { return 1i64 }
     if buf::<use_set(1usize)>([0u8; 15]) != 15i64 { return 2i64 }
     if buf::<use_bump(1usize)>([0u8; 6]) != 6i64 { return 3i64 }
@@ -1357,6 +1378,9 @@ fn main() i64 {
     if buf::<use_refarg(1usize)>([0u8; 7]) != 7i64 { return 5i64 }
     if buf::<use_expr(1usize)>([0u8; 4]) != 4i64 { return 6i64 }
     if buf::<use_cond(1usize)>([0u8; 1]) != 1i64 { return 7i64 }
+    if buf::<use_assoc(4usize)>([0u8; 4]) != 4i64 { return 8i64 }
+    if buf::<use_assoc_chain(5usize)>([0u8; 5]) != 5i64 { return 9i64 }
+    if buf::<use_assoc_ref(1usize)>([0u8; 6]) != 6i64 { return 10i64 }
     return 0i64
 }
 "#;
