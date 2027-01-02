@@ -4069,3 +4069,50 @@ fn main() i64 {
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "FFI C 字符串程序应 exit 0：{out}{err}");
 }
+
+/// 2027-01-02 GL-11h R11：C 类型别名宽度——Windows LLP64 `c_long`/`c_ulong` 为 4 字节，
+/// LP64 宿主为 8 字节；其余 C 标量别名按固定宽度（c_schar/c_uchar=1、c_int/c_uint/c_float=4、
+/// c_longlong/c_ulonglong/c_double/intptr_t/uintptr_t/ssize_t=8 在本 host）。
+#[test]
+fn host_std_ffi_c_type_sizes() {
+    let home = prepare("home_ffi_types");
+    let dir = prepare("ffi_types");
+    let long_sz = if cfg!(windows) { "4usize" } else { "8usize" };
+    let src = r#"{HDR}use std::ffi::c_long
+use std::ffi::c_ulong
+use std::ffi::c_int
+use std::ffi::c_uint
+use std::ffi::c_longlong
+use std::ffi::c_ulonglong
+use std::ffi::c_float
+use std::ffi::c_double
+use std::ffi::c_schar
+use std::ffi::c_uchar
+use std::ffi::intptr_t
+use std::ffi::uintptr_t
+use std::ffi::ssize_t
+fn main() i64 {
+    if size_of::<c_schar>() != 1usize { return 1i64 }
+    if size_of::<c_uchar>() != 1usize { return 2i64 }
+    if size_of::<c_int>() != 4usize { return 3i64 }
+    if size_of::<c_uint>() != 4usize { return 4i64 }
+    if size_of::<c_float>() != 4usize { return 5i64 }
+    if size_of::<c_longlong>() != 8usize { return 6i64 }
+    if size_of::<c_ulonglong>() != 8usize { return 7i64 }
+    if size_of::<c_double>() != 8usize { return 8i64 }
+    if size_of::<intptr_t>() != 8usize { return 9i64 }
+    if size_of::<uintptr_t>() != 8usize { return 10i64 }
+    if size_of::<ssize_t>() != 8usize { return 11i64 }
+    if size_of::<c_long>() != __LONG_SZ__ { return 12i64 }
+    if size_of::<c_ulong>() != __LONG_SZ__ { return 13i64 }
+    return 0i64
+}
+"#
+    .replace("{HDR}", HDR)
+    .replace("__LONG_SZ__", long_sz);
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "C 类型宽度程序应 exit 0：{out}{err}");
+}

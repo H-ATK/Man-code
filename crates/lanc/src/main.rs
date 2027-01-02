@@ -87,6 +87,11 @@ fn target_of(triple: &str) -> Target {
         pointer_bits,
         arch: arch_of(triple),
         freestanding: false,
+        long_bits: if triple.contains("windows") || triple.contains("msvc") {
+            32
+        } else {
+            pointer_bits
+        },
     }
 }
 

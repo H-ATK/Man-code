@@ -49,6 +49,8 @@ pub struct Target {
     pub arch: Arch,
     /// 是否 `--freestanding`（`kprint` 只在裸机目标可用）
     pub freestanding: bool,
+    /// C ABI `long` 的位宽：Windows x64 LLP64 = 32；LP64/ILP32 = 指针宽度。
+    pub long_bits: u16,
 }
 
 impl Target {
@@ -56,21 +58,25 @@ impl Target {
         pointer_bits: 64,
         arch: Arch::X86,
         freestanding: false,
+        long_bits: 64,
     };
     pub const AARCH64: Target = Target {
         pointer_bits: 64,
         arch: Arch::Aarch64,
         freestanding: false,
+        long_bits: 64,
     };
     pub const RISCV32: Target = Target {
         pointer_bits: 32,
         arch: Arch::Riscv,
         freestanding: false,
+        long_bits: 32,
     };
     pub const THUMB: Target = Target {
         pointer_bits: 32,
         arch: Arch::Arm,
         freestanding: false,
+        long_bits: 32,
     };
 
     pub fn pointer_bytes(self) -> u64 {
