@@ -218,6 +218,8 @@
 
 - **2027-01-03 GL-11c R12 `GlobalAlloc` 默认 `alloc_zeroed`/`realloc`（Round 8/40）**：`std::alloc::GlobalAlloc` 新增两个 `unsafe fn` 默认方法——`alloc_zeroed(&self, layout: Layout) *mut u8` 在 `alloc` 返回非空后把 `layout.size` 字节清零（`alloc` 失败返回空指针）；`realloc(&self, ptr: *mut u8, old: Layout, new: Layout) *mut u8` 先 `alloc(new)`，成功时复制 `min(old.size,new.size)` 字节并 `dealloc(old)`，失败返回空指针且不释放/不改动旧块。`alloc`/`dealloc` 仍是必需方法，`impl GlobalAlloc for ...` 只需实现两者即可继承；`#[global_allocator]` shim 仍静态分派 alloc/dealloc。证据：`host_std_global_allocator_default_methods` 1/1（只实现 alloc/dealloc 的 DirtyAlloc 经泛型 `A: GlobalAlloc` 调用默认方法：预填 0xAA 的脏块被 `alloc_zeroed` 清零、成功 `realloc` 复制 8 字节前缀且对齐、1000 字节扩容失败返回空指针且旧块数据保留、`alloc_zeroed(1000)` 返回空指针；`--check --freestanding` 通过）；`host_std_global_allocator` 2/2、`global_allocator_attribute_validation` 1/1、`host_std_alloc_` 11/11、负例套件 1/1、cargo check/fmt 通过；`doc_budget` failures=0。**边界**：默认 `realloc` 为 alloc+逐字节 copy+dealloc（自定义分配器可 override 更高效实现）；零大小 Layout 语义未专项测试；泛型容器/Pool、关联类型未做；GAP-17 不关闭。
 
+- **2027-01-03 GL-11c R13 `std::cell::{Cell, RefCell}` 内部可变性 v1（Round 9/40）**：导入 `std::cell::{Cell, RefCell}` 时 lanc 注入泛型定义（`Cell<T>`、`RefCell<T>`、`Ref<T>`、`RefMut<T>`）；`Cell<T: Copy>` 提供 `new`/`get`/`set`/`replace`（`&self` 内部可变）；`RefCell<T>` 用 `borrow: i64` 计数与 guard Drop 归还实现运行期借用检查，`borrow`/`borrow_mut` 冲突返回 `None`；guard 通过 `with::<U>`/`with_mut::<U>` 回调访问值（v1 无生命周期，不返回引用）。静态契约：`Cell`/`RefCell` 恒 `!Sync`、Send 随 T、非 Copy；`static Cell` 报 `E-STATIC-NOT-SYNC`。证据：`std_cell_and_refcell_interior_mutability` 1/1（Cell get/set/replace、RefCell 双共享/独占冲突、guard Drop、with 回调读写、static 负例、freestanding `--check` 通过）；`l-types` `send_sync` 12/12、负例套件 1/1、cargo check/fmt 通过；`doc_budget` failures=0。**边界**：guard 不能返回 `&T`/`&mut T`（无生命周期，仅回调）；`Cell<T>` 仅 `T: Copy` 提供方法；当前经 `std::cell` 导入、无独立 core crate 路径；其他 R13 静态契约（RACE/HB/SMP）未做；GAP-17/GAP-03 不关闭。
+
 > **阶段 11（GL-11c）主线收口（2027-01-02，goal 第 18 轮）**：本轮为收口回归轮，无新 API；回归 `box_heap` 6/6、`box_field_move` 8/8、`box_pattern` 2/2、`box_try_new` 3/3、`hashmap` 5/5、`hashmap_for_each` 4/4、`hashmap_try_insert` 4/4、`hashmap_try_with_capacity` 4/4、`std_runtime` 19/19、`oom_injection` 3/3、`std_module` 3/3、`platform` 19/19。已交付（跨轮）：`Box<T>`（R25/R26 + 字段部分移出/`*b=`/try_new/模式解构）、`HashMap<i64, i64>`（R36/R38 + try_insert/try_with_capacity/for-each 快照）、`Vec`/`String`/`try_*` 既有核心、std 命名空间与 host std 运行时（GL-08 阶段 + GL-11c：`std::alloc::try_alloc/try_alloc_zeroed`、`std::io::stdin/read_some/IoError/last_error/error_message/read_line`、`std::fs::file_size/is_dir/is_file`）。**未做（明确移交，不关闭 GL-11c/GAP-30）**：`GlobalAlloc`/`#[global_allocator]`、`Region`/`try_alloc(&mut Region)`、`Result<_, AllocError>` → 阶段 16（GL-11h）/阶段 17（GL-11i）；TLS/threads/async/事件循环 → 阶段 29（OQ-U-08）与最终验证；`io::Error` 完整结构、`io::Write` trait 与缓冲语义 → 阶段 16/17；HashMap 其他键值/`Entry`/迭代、`Box<dyn Trait>`、`is_symlink`/`read_dir` → 后续/最终验证。**阶段 11 收口 ≠ GL-11c/GAP-30 关闭。**
 
 - 正确口径：**freestanding 默认没有可用 `String`/`Vec`/`alloc`**（因为 `core`/`alloc` crate 不存在）；不要写"freestanding 支持 String"，也不要写"用 String 会静默错值"。**2027-01-01 起**：未注入时分配 API/内建 → 编译期 `E-PLATFORM-NO-ALLOC`（G8-0/G8-5b）；源码注入 `malloc/free` 后才可用（运行时走用户分配器，OOM 行为仍按当前实现、GAP-17 未闭）；`print` 在 `has_stdio=false` 目标由 `E-PLATFORM-NO-STDIO` 单独拦截（与分配无关）。
@@ -332,7 +334,7 @@ let buf: [u8; 4096] = unsafe { buf.assume_init() }   // unsafe：调用者保证
 
 **R-13.3.4-i（必须）内部可变性只有两种入口：`Cell<T>`（Copy 值，`get`/`set`/`replace`）与 `RefCell<T>`（`borrow`/`borrow_mut`，运行期借用检查）。**
 `Cell`/`RefCell` 都**不是** `Sync`；跨中断/跨核共享必须用原子或显式关中断（`docs/l0/02-memory-model.md` §5）。
-⬜ 未实现（无泛型）。
+**v1（2027-01-03 GL-11c R13）**：导入 `std::cell::{Cell, RefCell}` 时注入泛型定义。`Cell<T: Copy>` 提供 `new`/`get`/`set`/`replace`（`&self` 内部可变）；`RefCell<T>` 以共享/独占借用计数与 `Ref<T>`/`RefMut<T>` RAII guard（Drop 归还；冲突返回 `None`，不 panic）实现运行期借用检查；v1 无生命周期，guard 只能通过 `with::<U>`/`with_mut::<U>` 回调访问值（不返回引用）。**静态契约**：`Cell`/`RefCell` 恒 `!Sync`、Send 随内部 `T`、非 Copy；不可变 `static Cell` 报 `E-STATIC-NOT-SYNC`。证据：`std_cell_and_refcell_interior_mutability` 1/1（Cell get/set/replace、RefCell 双共享/独占冲突/guard Drop/回调读写、`static Cell` 负例、freestanding `--check` 通过）、`l-types` `send_sync` 12/12。**边界**：无生命周期导致 guard 不能返回 `&T`/`&mut T`；`Cell<T>` 仅 `T: Copy` 提供方法；当前导入路径为 `std::cell`（无独立 core crate）；跨线程共享仍须原子/显式同步。
 
 #### F. 栈溢出 guard（计划）
 
@@ -655,7 +657,7 @@ fn kprint(fmt: Format);                                             // 内核门
 | 原子/`fence`/`Ordering` | ✅（⬜） | ✅ | ✅ | 目标裁剪 |
 | `Volatile<T>` | ✅（⬜） | ✅ | ✅ | MMIO |
 | `MaybeUninit<T>` | ✅（⬜） | ✅ | ✅ | 未初始化 |
-| `Cell`/`RefCell` | ✅（⬜） | ✅ | ✅ | 内部可变性 |
+| `Cell`/`RefCell` | ✅（v1） | ✅ | ✅ | 内部可变性（`std::cell` 注入，guard 回调访问） |
 | `memcpy`/`memset`/`memcmp` | ✅（⬜） | ✅ | ✅ | 内建/实现 |
 | `panic`/`abort` | ✅（handler） | ✅ | ✅ | 链接契约 |
 | `Layout`/`Allocator`/`Region` | ⛔ | ✅（⬜） | ✅ | core 无分配 |

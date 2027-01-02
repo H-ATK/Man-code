@@ -170,7 +170,7 @@
 
 ### 4.4 `Send`/`Sync` 规则（目标形态，v1 未做）
 
-> **状态（2026-12-14 第 150 轮）**：类型级自动推导**已落地**——`l-types` 的 `TyData::is_send`/`is_sync` 按 SS-1..SS-8 推导（矩阵测试 `crates/l-types/tests/send_sync.rs` + 类型矩阵 `matrix.rs`）；**强制点**：不可变 `static` 的类型必须 `Sync`（否则 `E-STATIC-NOT-SYNC`，`l-hir/src/resolve.rs`；`static mut` 不强制，访问本就要 `unsafe` + 理由并由 ISR-7 检查，与 Rust 一致）。**未做**：`thread::spawn`/`join`、跨上下文 API 的 `Send` 约束、`Shared`/`SpinLock`/`Mutex`/`Once`（SYN-3..6）、`Cell`/`RefCell`；**`CriticalSection` 令牌已落（第 150 轮：非 Copy/非 Send/非 Sync + RAII 恢复先前 IF）**；跨上下文共享仍只能 `unsafe` + 理由。名称与自动推导规则按 OQ-23-01；**线程/TLS/共享/锁进当前 1.0（GL-11c/GL-04c，D88）**，不再等 1.0 内（D103）。
+> **状态（2026-12-14 第 150 轮）**：类型级自动推导**已落地**——`l-types` 的 `TyData::is_send`/`is_sync` 按 SS-1..SS-8 推导（矩阵测试 `crates/l-types/tests/send_sync.rs` + 类型矩阵 `matrix.rs`）；**强制点**：不可变 `static` 的类型必须 `Sync`（否则 `E-STATIC-NOT-SYNC`，`l-hir/src/resolve.rs`；`static mut` 不强制，访问本就要 `unsafe` + 理由并由 ISR-7 检查，与 Rust 一致）。**未做**：`thread::spawn`/`join`、跨上下文 API 的 `Send` 约束、`Shared`/`SpinLock`/`Mutex`/`Once`（SYN-3..6）；`Cell`/`RefCell` 已落 v1（2027-01-03 GL-11c R13）；**`CriticalSection` 令牌已落（第 150 轮：非 Copy/非 Send/非 Sync + RAII 恢复先前 IF）**；跨上下文共享仍只能 `unsafe` + 理由。名称与自动推导规则按 OQ-23-01；**线程/TLS/共享/锁进当前 1.0（GL-11c/GL-04c，D88）**，不再等 1.0 内（D103）。
 
 | 编号 | 规则（目标） | 说明 |
 |---|---|---|
@@ -261,7 +261,7 @@
 | `Mmio<T>` | ✅ | ⛔ | SS-6；✅ 第 147 轮 |
 | `Volatile<T>` | 随 `T` | ⛔ | SS-7；✅ 第 147 轮 |
 | `AtomicU32` / `AtomicU64` | ✅ | ✅ | SS-7；✅ 第 147 轮（`Send+Sync`） |
-| `Cell<T>` / `RefCell<T>` | `T: Send` | ⛔ | SS-7；类型未实现（1.0 内（D103）） |
+| `Cell<T>` / `RefCell<T>` | `T: Send` | ⛔ | SS-7；✅ 2027-01-03 GL-11c R13 v1（`std::cell` 注入；`Cell<T: Copy>` get/set/replace，`RefCell` borrow/borrow_mut + guard；!Sync/非 Copy） |
 | `String` / `Vec<T>` | `String` ✅；`Vec<T>` 随 `T` | `String` ✅；`Vec<T>` 随 `T` | 实现补充（沿用 Rust 语义）；✅ 第 147 轮 |
 | `fn(T) -> R`（无捕获） | ✅ | ✅ | SS-8；✅ 第 147 轮 |
 | 闭包 / `dyn Trait` / `dyn Fn` | ⛔ | ⛔ | SS-8；✅ 第 147 轮（默认不自动）；`+ Send + Sync` 语法 1.0 内（D103）|

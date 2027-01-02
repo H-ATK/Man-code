@@ -24,6 +24,12 @@ use std::collections::HashMap;
 /// 只有编译器内建 `critical_section_enter()` 能产出令牌。见 `TypeTable::critical_section`。
 pub const CRITICAL_SECTION_TYPE: &str = "$CriticalSection";
 
+/// 2027-01-03 GL-11c R13：`Cell<T>`/`RefCell<T>` 内部可变性类型（mono 后带 `$` 类型实参后缀）。
+/// 两者都强制 `!Sync`（SS-7）；`Send` 仍随内部值推导。
+fn is_interior_mut_cell(name: &str) -> bool {
+    name == "Cell" || name == "RefCell" || name.starts_with("Cell$") || name.starts_with("RefCell$")
+}
+
 // ----------------------------------------------------------------------
 // 目标信息
 // ----------------------------------------------------------------------
@@ -612,6 +618,7 @@ impl TyData {
                         && def.name != "std::alloc::Pool"
                         && def.name != "std::fs::File"
                         && def.name != "std::sync::MutexGuard"
+                        && !is_interior_mut_cell(&def.name)
                         && !table.drop_structs.contains(&id.0)
                         && def.fields.iter().all(|f| table.data(f.ty).is_copy(table))
                 })
@@ -712,6 +719,7 @@ impl TyData {
                         // 23 章 SYN-2：临界区令牌非 Send 非 Sync（绑定核/上下文；不能跨上下文传）
                         def.name != CRITICAL_SECTION_TYPE
                             && def.name != "std::sync::MutexGuard"
+                            && (want_send || !is_interior_mut_cell(&def.name))
                             && def
                                 .fields
                                 .iter()

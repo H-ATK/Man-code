@@ -2092,6 +2092,12 @@ impl Resolver<'_> {
                 .last()
                 .map(|s| is_unicode_runtime_member(s))
                 .unwrap_or(false);
+        let cell_import = u.path.first().map(|s| s == "std").unwrap_or(false)
+            && u.path.get(1).map(|s| s == "cell").unwrap_or(false)
+            && u.path
+                .last()
+                .map(|s| matches!(s.as_str(), "Cell" | "RefCell" | "Ref" | "RefMut"))
+                .unwrap_or(false);
         let pool_import = u.path.first().map(|s| s == "std").unwrap_or(false)
             && u.path.get(1).map(|s| s == "alloc").unwrap_or(false)
             && u.path.last().map(|s| is_pool_member(s)).unwrap_or(false)
@@ -2109,6 +2115,7 @@ impl Resolver<'_> {
             && !unicode_import
             && !pool_import
             && !ffi_import
+            && !cell_import
         {
             self.diags.push(
                 Diagnostic::error(
@@ -2161,6 +2168,8 @@ impl Resolver<'_> {
                 || (module == "io" && (member == "Stdin" || member == "IoError"))
                 || (module == "io" && member == "Write")
                 || (module == "io" && member == "BufWriter")
+                || (module == "cell"
+                    && matches!(member.as_str(), "Cell" | "RefCell" | "Ref" | "RefMut"))
             {
                 return;
             }

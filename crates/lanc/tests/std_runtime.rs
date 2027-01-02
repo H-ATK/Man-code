@@ -6313,3 +6313,99 @@ fn main() i64 {
         "应报 E-TRAIT-METHOD-MISSING 指出 get：{out_bad}{err_bad}"
     );
 }
+
+/// 2027-01-03 GL-11c R13：`std::cell::{Cell, RefCell}` v1 内部可变性——Cell 提供 Copy 值
+/// get/set/replace；RefCell 运行期借用计数与 guard Drop 归还、borrow/borrow_mut 冲突返回 None。
+/// v1 无生命周期，guard 通过 `with::<U>`/`with_mut::<U>` 回调访问值，不返回引用。
+#[test]
+fn std_cell_and_refcell_interior_mutability() {
+    let home = prepare("home_cell_refcell");
+    let dir = prepare("cell_refcell");
+    let src = format!(
+        r#"{HDR}use std::cell::Cell
+use std::cell::RefCell
+use std::cell::Ref
+use std::cell::RefMut
+fn read_i64(x: &i64) i64 {{ return *x }}
+fn bump(x: &mut i64) i64 {{
+    *x = *x + 1i64
+    return *x
+}}
+fn hold_borrows(rc: &RefCell<i64>) bool {{
+    let b1: Ref<i64> = match rc.borrow() {{
+        Option::Some(x) => x,
+        Option::None => {{ return false }}
+    }}
+    let b2: Ref<i64> = match rc.borrow() {{
+        Option::Some(x) => x,
+        Option::None => {{ return false }}
+    }}
+    if b1.with::<i64>(read_i64) != 10i64 {{ return false }}
+    if b2.with::<i64>(read_i64) != 10i64 {{ return false }}
+    let bad = rc.borrow_mut()
+    match bad {{
+        Option::Some(_x) => {{ return false }}
+        Option::None => {{}}
+    }}
+    return true
+}}
+fn mutate_once(rc: &RefCell<i64>) bool {{
+    let bm: RefMut<i64> = match rc.borrow_mut() {{
+        Option::Some(x) => x,
+        Option::None => {{ return false }}
+    }}
+    if bm.with_mut::<i64>(bump) != 11i64 {{ return false }}
+    let bad = rc.borrow()
+    match bad {{
+        Option::Some(_x) => {{ return false }}
+        Option::None => {{}}
+    }}
+    return true
+}}
+fn main() i64 {{
+    let c = Cell::new(1i64)
+    c.set(5i64)
+    if c.get() != 5i64 {{ return 1i64 }}
+    if c.replace(7i64) != 5i64 {{ return 2i64 }}
+    if c.get() != 7i64 {{ return 3i64 }}
+    let rc = RefCell::new(10i64)
+    if !hold_borrows(&rc) {{ return 4i64 }}
+    if !mutate_once(&rc) {{ return 5i64 }}
+    let b3: Ref<i64> = match rc.borrow() {{
+        Option::Some(x) => x,
+        Option::None => {{ return 6i64 }}
+    }}
+    if b3.with::<i64>(read_i64) != 11i64 {{ return 7i64 }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "Cell/RefCell 程序应 exit 0：{out}{err}");
+    let (c2, out2, err2) = run_env(&home, &["--check", "--freestanding", &sp], &[]);
+    assert_eq!(
+        c2,
+        Some(0),
+        "Cell/RefCell 应可在 freestanding 检查：{out2}{err2}"
+    );
+    let bad = format!(
+        r#"{HDR}use std::cell::Cell
+static C: Cell<i64> = Cell(1i64)
+fn main() i64 {{
+    return 0i64
+}}
+"#
+    );
+    let p_bad = dir.join("bad_static.man");
+    std::fs::write(&p_bad, bad).expect("写源码");
+    let sp_bad = p_bad.to_str().expect("utf8").to_string();
+    let (c3, out3, err3) = run_env(&home, &["--check", &sp_bad], &[]);
+    assert_eq!(c3, Some(1), "static Cell 应被拒：{out3}{err3}");
+    assert!(
+        err3.contains("E-STATIC-NOT-SYNC"),
+        "static Cell 应报 E-STATIC-NOT-SYNC：{out3}{err3}"
+    );
+}

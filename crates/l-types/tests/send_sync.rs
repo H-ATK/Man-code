@@ -266,3 +266,30 @@ fn mutex_guard_is_non_copy_non_send_non_sync_and_needs_drop() {
     );
     assert!(t.data(guard).needs_drop(&t), "MutexGuard 必须跑 drop glue");
 }
+
+/// 2027-01-03 GL-11c R13：`Cell<T>`/`RefCell<T>` 的内部可变性静态分类——Send 随内部值，
+/// 恒 !Sync（SS-7），且内部可变性类型非 Copy（mono 实例化名 `Cell$...`/`RefCell$...`）。
+#[test]
+fn cell_refcell_are_send_iff_inner_send_and_never_sync() {
+    let mut t = table();
+    let i64_ty = t.i64();
+    let cell = t.define_struct("Cell$i64", vec![("value".to_string(), i64_ty)]);
+    let refcell = t.define_struct(
+        "RefCell$i64",
+        vec![
+            ("value".to_string(), i64_ty),
+            ("borrow".to_string(), i64_ty),
+        ],
+    );
+    assert_eq!(send_sync(&t, cell), (true, false), "Cell<i64> Send 非 Sync");
+    assert_eq!(
+        send_sync(&t, refcell),
+        (true, false),
+        "RefCell<i64> Send 非 Sync"
+    );
+    assert!(!t.data(cell).is_copy(&t), "Cell 非 Copy");
+    assert!(!t.data(refcell).is_copy(&t), "RefCell 非 Copy");
+    let raw = t.ptr(true, i64_ty);
+    let raw_cell = t.define_struct("Cell$raw", vec![("value".to_string(), raw)]);
+    assert_eq!(send_sync(&t, raw_cell), (false, false), "Cell<raw> 非 Send");
+}

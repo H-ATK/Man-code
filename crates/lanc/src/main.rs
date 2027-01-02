@@ -1452,6 +1452,20 @@ impl Allocator for Region {
                     && u.path[2] == "BufWriter"
         )
     });
+    // 2027-01-03 GL-11c R13：`std::cell::{Cell, RefCell}` 内部可变性——导入时注入泛型定义。
+    let uses_cell_types = program.items.iter().any(|it| {
+        matches!(
+            it,
+            l_frontend::ast::Item::Use(u)
+                if u.path.len() == 3
+                    && u.path[0] == "std"
+                    && u.path[1] == "cell"
+                    && matches!(
+                        u.path[2].as_str(),
+                        "Cell" | "RefCell" | "Ref" | "RefMut"
+                    )
+        )
+    });
     if uses_io_write_trait {
         let write_src = r#"use std::io::Error
 use std::fs::File
@@ -1694,6 +1708,110 @@ impl<W: Write> Drop for BufWriter<W> {
             return ExitCode::FAILURE;
         }
         program.items.extend(buf_ast.program.items);
+    }
+
+    if uses_cell_types {
+        let cell_src = r#"struct Cell<T> {
+    value: T,
+}
+impl<T: Copy> Cell<T> {
+    fn new(value: T) Cell<T> {
+        return Cell(value)
+    }
+    fn get(&self) T {
+        unsafe { return *(&self.value as *const T) }
+    }
+    fn set(&self, value: T) {
+        unsafe {
+            let p: *mut T = (&self.value as *const T) as *mut T
+            *p = value
+        }
+    }
+    fn replace(&self, value: T) T {
+        unsafe {
+            let old: T = *(&self.value as *const T)
+            let p: *mut T = (&self.value as *const T) as *mut T
+            *p = value
+            return old
+        }
+    }
+}
+struct RefCell<T> {
+    value: T,
+    borrow: i64,
+}
+struct Ref<T> {
+    value: *const T,
+    borrow: *mut i64,
+}
+struct RefMut<T> {
+    value: *mut T,
+    borrow: *mut i64,
+}
+impl<T> RefCell<T> {
+    fn new(value: T) RefCell<T> {
+        return RefCell(value, 0i64)
+    }
+    fn borrow(&self) Option<Ref<T>> {
+        if self.borrow < 0i64 {
+            return Option::None
+        }
+        unsafe {
+            let bp: *mut i64 = (&self.borrow as *const i64) as *mut i64
+            *bp = *bp + 1i64
+            let vp: *const T = &self.value as *const T
+            return Option::Some(Ref(vp, bp))
+        }
+    }
+    fn borrow_mut(&self) Option<RefMut<T>> {
+        if self.borrow != 0i64 {
+            return Option::None
+        }
+        unsafe {
+            let bp: *mut i64 = (&self.borrow as *const i64) as *mut i64
+            *bp = -1i64
+            let vp: *mut T = (&self.value as *const T) as *mut T
+            return Option::Some(RefMut(vp, bp))
+        }
+    }
+}
+impl<T> Ref<T> {
+    fn with<U>(&self, f: fn(&T) -> U) U {
+        unsafe { return f(&*self.value) }
+    }
+}
+impl<T> RefMut<T> {
+    fn with<U>(&self, f: fn(&T) -> U) U {
+        unsafe { return f(&*self.value) }
+    }
+    fn with_mut<U>(&self, f: fn(&mut T) -> U) U {
+        let p: *mut T = self.value
+        unsafe { return f(&mut *p) }
+    }
+}
+impl<T> Drop for Ref<T> {
+    fn drop(&mut self) {
+        unsafe {
+            let bp: *mut i64 = self.borrow
+            *bp = *bp - 1i64
+        }
+    }
+}
+impl<T> Drop for RefMut<T> {
+    fn drop(&mut self) {
+        unsafe {
+            let bp: *mut i64 = self.borrow
+            *bp = 0i64
+        }
+    }
+}
+"#;
+        let fid = sources.add(std::path::Path::new("<cell_types>"), cell_src.to_string());
+        let cell_ast = parse_with_file(cell_src, fid);
+        if report_map(&sources, diag_json, &cell_ast.diags) {
+            return ExitCode::FAILURE;
+        }
+        program.items.extend(cell_ast.program.items);
     }
 
     // 2027-01-03 GL-11c R12：trait 默认方法——在 mono 前把非泛型 trait 的默认方法
