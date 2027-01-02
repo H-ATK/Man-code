@@ -570,6 +570,7 @@ fn walk_expr_muts(
                 walk_expr_muts(&arm.body, out, hints, mut_only);
             }
         }
+        ast::Expr::Block { block, .. } => walk_block_muts(block, out, hints, mut_only),
         ast::Expr::Int { .. }
         | ast::Expr::Float { .. }
         | ast::Expr::Char(..)
@@ -8509,6 +8510,12 @@ impl Resolver<'_> {
             }
 
             ast::Expr::Paren(inner) => return self.resolve_expr(inner),
+
+            // 2027-01-02 GL-04f：块表达式（`match` 分支体 `pat => { ... }` 等）→ HIR 块。
+            ast::Expr::Block { block, .. } => {
+                let b = self.resolve_block(block);
+                HirExprKind::Block(Box::new(b))
+            }
 
             ast::Expr::Asm(asm) => {
                 let mut inputs = Vec::new();

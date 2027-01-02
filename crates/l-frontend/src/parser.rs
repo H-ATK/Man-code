@@ -3839,6 +3839,15 @@ impl<'a> Parser<'a> {
         if matches!(self.peek(), TokenKind::Match) {
             return self.parse_match();
         }
+        // 2027-01-02 GL-04f：块表达式（`match` 分支体 `pat => { ... }` 等）；块尾仍须 `()`/`!`。
+        if matches!(self.peek(), TokenKind::LBrace) {
+            let block = self.parse_block();
+            let span = start.merge(self.prev_span());
+            return Expr::Block {
+                block: Box::new(block),
+                span,
+            };
+        }
         let known = matches!(
             self.peek(),
             TokenKind::Str(_)

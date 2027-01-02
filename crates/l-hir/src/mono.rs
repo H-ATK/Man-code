@@ -254,6 +254,7 @@ fn expr_mentions_ident(e: &Expr, name: &str) -> bool {
         | Expr::Str(..)
         | Expr::Bool(..)
         | Expr::Variant { .. }
+        | Expr::Block { .. }
         | Expr::Asm(_)
         | Expr::Error(..) => false,
         Expr::Layout { ty, .. } => type_expr_mentions(ty, name),
@@ -11110,6 +11111,10 @@ impl<'a> Mono<'a> {
                 body: Box::new(self.rewrite_block(body, map)),
                 span: *span,
             },
+            Expr::Block { block, span } => Expr::Block {
+                block: Box::new(self.rewrite_block(block, map)),
+                span: *span,
+            },
             Expr::Asm(asm) => {
                 let mut a2 = asm.clone();
                 for op in &mut a2.operands {
@@ -14432,6 +14437,18 @@ fn collect_unknown_expr_types(
                 diags,
             );
         }
+        Expr::Block { block, .. } => collect_unknown_body_types(
+            block,
+            owner,
+            type_scope,
+            known_named,
+            known_generic,
+            known_traits,
+            struct_fields,
+            enum_variants,
+            assoc_fns,
+            diags,
+        ),
         Expr::Asm(_) => {}
     }
 }
@@ -15377,6 +15394,7 @@ fn collect_dup_let_expr(
             }
         }
         Expr::Closure { body, .. } => collect_dup_let_blocks(body, owner, diags),
+        Expr::Block { block, .. } => collect_dup_let_blocks(block, owner, diags),
         Expr::Asm(_) => {}
     }
 }
@@ -15556,6 +15574,7 @@ fn collect_expr_cf(e: &Expr, loop_depth: usize, out: &mut Vec<(Span, &'static st
             }
         }
         Expr::Closure { body, .. } => collect_block_cf(body, 0, out),
+        Expr::Block { block, .. } => collect_block_cf(block, loop_depth, out),
         Expr::Asm(_) => {}
     }
 }

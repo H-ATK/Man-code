@@ -9295,9 +9295,20 @@ impl Checker<'_> {
             // 值 = 块尾类型（无尾表达式 = `()`）。
             HirExprKind::Block(block) => {
                 self.check_block(block);
-                match &block.tail {
-                    Some(t) => t.ty,
-                    None => Some(self.types.unit()),
+                // 2027-01-02 GL-04f：块内所有路径都通过 `return`/`!` 尾发散时类型为 `!`，
+                // 让 `match` 分支体 `pat => { return ... }` 能作为函数尾表达式/值位置使用。
+                // 仅直接 Return/`!` 尾（不把 break/continue 型块一概当 `!`，避免影响去糖循环）。
+                let return_diverges = matches!(block.stmts.last(), Some(HirStmt::Return(_)))
+                    || block.tail.as_ref().is_some_and(|t| {
+                        matches!(t.ty, Some(ty) if matches!(self.types.data(ty), TyData::Never))
+                    });
+                if return_diverges {
+                    Some(self.types.never())
+                } else {
+                    match &block.tail {
+                        Some(t) => t.ty,
+                        None => Some(self.types.unit()),
+                    }
                 }
             }
 
@@ -11043,6 +11054,11 @@ impl Checker<'_> {
 
 /// 块里是否有显式 `return`（保守：只看顶层语句）。
 fn block_returns(block: &HirBlock) -> bool {
+    // 2027-01-02 GL-04f：块表达式（`match` 分支体 `pat => { ... }`）里的显式 `return`
+    // 也属于本函数；块尾/表达式语句同样参与（此前只看 Semi，会误报 E-MISSING-RETURN）。
+    if block.tail.as_ref().map_or(false, |t| expr_returns(t)) {
+        return true;
+    }
     block.stmts.iter().any(|s| match s {
         HirStmt::Return(_) => true,
         HirStmt::While { body, .. }

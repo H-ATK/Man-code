@@ -7910,15 +7910,16 @@ fn prelude_variant_without_context_is_rejected() {
     assert!(stderr.contains("E-INFER-AMBIGUOUS"), "错误码不对：{stderr}");
 }
 
-/// 回归：畸形 match 分支（body 写成块）不能死循环/OOM，必须快速报语法错。
+/// 回归：畸形 match 分支（缺少 `=>`）不能死循环/OOM，必须快速报语法错。
+/// 注：2027-01-02 GL-04f 起 `pat => { ... }` 块体分支已合法（见 `match_block_arm.rs`）。
 #[test]
 fn malformed_match_arm_does_not_hang() {
     let src = source(
         "bad_match.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(x: i64) i64 {\n    return match x {\n        Result::Ok(v) => {\n            return v\n        },\n    }\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(x: i64) i64 {\n    return match x {\n        Result::Ok(v)\n        {\n            return v\n        },\n    }\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &src);
-    assert!(!ok, "块状 match 分支应报语法错");
+    assert!(!ok, "缺少 `=>` 的 match 分支应报语法错");
     assert!(stderr.contains("E-PARSE"), "应是语法诊断：{stderr}");
 }
 

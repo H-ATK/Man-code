@@ -584,6 +584,11 @@ pub fn expr(e: &Expr) -> String {
             out
         }
         Expr::Paren(inner) => format!("({})", self::expr(inner)),
+        Expr::Block { block, .. } => format!(
+            "{{ block stmts={} tail={} }}",
+            block.stmts.len(),
+            block.tail.is_some()
+        ),
         Expr::Tuple { elems, .. } => {
             let parts: Vec<String> = elems.iter().map(self::expr).collect();
             // B2-R15：单元素元组字面量 `(e,)`。

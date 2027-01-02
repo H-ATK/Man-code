@@ -666,6 +666,12 @@ pub enum Expr {
         span: Span,
     },
     Paren(Box<Expr>),
+    /// 2027-01-02 GL-04f：块表达式（`match` 分支体 `pat => { ... }` 等）。
+    /// v1 块尾值规则照常：块尾必须是 `()`/`!`（不隐式返回值）。
+    Block {
+        block: Box<Block>,
+        span: Span,
+    },
     /// 含 `@` 插值的字符串字面量 → 类型 `Format`（规划 §7.7）
     FormatStr {
         parts: Vec<FormatPart>,
@@ -740,6 +746,7 @@ impl Expr {
             | Expr::Tuple { span, .. }
             | Expr::Try { span, .. }
             | Expr::Closure { span, .. }
+            | Expr::Block { span, .. }
             | Expr::Error(span) => *span,
             Expr::Paren(inner) => inner.span(),
             Expr::Asm(asm) => asm.span,
