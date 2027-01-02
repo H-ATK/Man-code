@@ -229,6 +229,7 @@ fn mark_rvalue(value: &Rvalue, read: &mut [u8]) {
         Rvalue::Use(p) => mark_place_read(p, read),
         Rvalue::EnumTag { place, .. } => mark_place_read(place, read),
         Rvalue::EnumPayload { place, .. } => mark_place_read(place, read),
+        Rvalue::EnumPayloadRef { place, .. } => mark_place_read(place, read),
         Rvalue::Ref { place, .. } => mark_place_read(place, read),
         Rvalue::BoxNew { value, .. } | Rvalue::BoxTryNew { value, .. } => mark_operand(value, read),
         Rvalue::BoxTake { value, .. } => mark_operand(value, read),
@@ -735,6 +736,8 @@ fn is_pure(value: &Rvalue) -> bool {
         // 经指针的读可能是 MMIO/volatile
         Rvalue::Use(p) => place_is_pure(p),
         Rvalue::EnumTag { place, .. } | Rvalue::EnumPayload { place, .. } => place_is_pure(place),
+        // 2027-01-03 GL-11c R12：取 payload 字段共享引用——只读地址，不搬载荷；纯性同读 place
+        Rvalue::EnumPayloadRef { place, .. } => place_is_pure(place),
         // 取地址不读内存
         Rvalue::Ref { .. } => true,
         Rvalue::Const(_) | Rvalue::GlobalAddr { .. } | Rvalue::Repeat { .. } | Rvalue::NullPtr => {

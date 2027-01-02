@@ -10592,11 +10592,16 @@ impl Checker<'_> {
                 // B5-R10/R11（GAP-03）：`match &e` / `match &mut e` / `match &&e` 等**任意层引用**（enum 或
                 // `&i64`/`&bool`/`&char` 标量）自动逐层解引用读 tag/值（≤8 层）；`ref_match=true`。
                 // R11：引用 scrutinee 的**载荷绑定**：Copy/纯数据载荷按值拷贝允许（`E::B(v) => v`）；
-                // 非 Copy（owned）载荷绑定仍 `E-UNSUPPORTED`（用 `match m` 按值 / `match *m`）。
-                let (scrutinee_ty, ref_match) = {
+                // 2027-01-03 GL-11c R12：若所有引用层都是共享 `&`，owned 载荷绑定为 `&T`（不搬原 enum）；
+                // 含 `&mut` 层的引用 scrutinee 仍 `E-UNSUPPORTED`。
+                let (scrutinee_ty, ref_match, ref_shared) = {
                     let mut t = scrutinee_raw;
                     let mut peeled = 0u32;
-                    while let TyData::Ref { inner, .. } = self.types.data(t).clone() {
+                    let mut all_shared = true;
+                    while let TyData::Ref { inner, mutable } = self.types.data(t).clone() {
+                        if mutable {
+                            all_shared = false;
+                        }
                         t = inner;
                         peeled += 1;
                         if peeled >= 8 {
@@ -10608,9 +10613,9 @@ impl Checker<'_> {
                             || self.types.is_integer(t)
                             || matches!(self.types.data(t), TyData::Bool | TyData::Char));
                     if ok {
-                        (t, true)
+                        (t, true, all_shared)
                     } else {
-                        (scrutinee_raw, false)
+                        (scrutinee_raw, false, false)
                     }
                 };
 
@@ -10769,8 +10774,9 @@ impl Checker<'_> {
                                 );
                             }
 
-                            // B5-R11：引用 scrutinee 的载荷绑定——Copy/纯数据载荷按值拷贝允许；owned 载荷仍拒。
-                            if ref_match {
+                            // B5-R11：引用 scrutinee 的载荷绑定——Copy/纯数据载荷按值拷贝允许。
+                            // 2027-01-03 GL-11c R12：全共享引用层允许 owned 载荷绑定为 `&T`；含 `&mut` 层仍拒。
+                            if ref_match && !ref_shared {
                                 let non_copy = bindings.iter().zip(fields.iter()).any(|(b, ty)| {
                                     b.is_some() && !element_copyable(self.types, *ty, 0)
                                 });
@@ -10789,7 +10795,16 @@ impl Checker<'_> {
                             }
                             for (local, ty) in bindings.iter().zip(fields.iter()) {
                                 if let Some(local) = local {
-                                    self.locals.insert(*local, *ty);
+                                    // 2027-01-03 GL-11c R12：全共享引用 scrutinee 的 owned 载荷绑定为 `&T`（只读，不搬原 enum）。
+                                    let bind_ty = if ref_match
+                                        && ref_shared
+                                        && !element_copyable(self.types, *ty, 0)
+                                    {
+                                        self.types.reference(false, *ty)
+                                    } else {
+                                        *ty
+                                    };
+                                    self.locals.insert(*local, bind_ty);
                                     self.muts.insert(*local, false);
                                 }
                             }
@@ -13001,7 +13016,8 @@ fn user_copy_elem_ok(types: &TypeTable, ty: TyId, depth: u32) -> bool {
     }
 }
 
-fn element_copyable(types: &TypeTable, ty: TyId, depth: u32) -> bool {
+/// 2027-01-03 GL-11c R12：`pub` 供 MIR lower 判断引用 match 的载荷绑定是否按 `&T`（与 checker 同判据）。
+pub fn element_copyable(types: &TypeTable, ty: TyId, depth: u32) -> bool {
     if depth > 16 {
         return false;
     }

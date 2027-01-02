@@ -1293,6 +1293,17 @@ pub enum Rvalue {
         ty: TyId,
         offset: u64,
     },
+    /// 2027-01-03 GL-11c R12：取枚举 payload 字段的共享引用（引用 scrutinee 的 owned 载荷绑定；
+    /// `ret` 是 `&T` 类型）。只读，不搬 payload。
+    EnumPayloadRef {
+        place: Place,
+        enum_ty: TyId,
+        variant: u32,
+        index: u32,
+        ty: TyId,
+        offset: u64,
+        ret: TyId,
+    },
 }
 
 #[derive(Clone, Debug)]

@@ -7229,6 +7229,28 @@ fn main() i64 {{
     let bxc: Box<String> = bx.clone()
     let bxv: String = box_take(bxc)
     if string_len(bxv) != 3usize {{ return 17i64 }}
+    let oo: Option<String> = Option::Some(string_from("hi"))
+    match &oo {{
+        Option::Some(v) => {{
+            if string_len(v) != 2usize {{ return 18i64 }}
+        }}
+        Option::None => {{ return 19i64 }}
+    }}
+    let oc: Option<String> = oo.clone()
+    match oc {{
+        Option::Some(v) => {{
+            if string_len(v) != 2usize {{ return 20i64 }}
+        }}
+        Option::None => {{ return 21i64 }}
+    }}
+    let rr: Result<i64, String> = Result::Err(string_from("e"))
+    let rc: Result<i64, String> = rr.clone()
+    match rc {{
+        Result::Ok(_v) => {{ return 22i64 }}
+        Result::Err(e) => {{
+            if string_len(e) != 1usize {{ return 23i64 }}
+        }}
+    }}
     return 0i64
 }}
 "#
@@ -7272,6 +7294,34 @@ fn main() i64 {{ return 0i64 }}
     assert!(
         errn.contains("E-METHOD-NOT-FOUND"),
         "未导入 Clone 应报 E-METHOD-NOT-FOUND：{outn}{errn}"
+    );
+
+    // 负例 3：`match &mut Option<String>` 的 owned 载荷绑定仍 E-UNSUPPORTED（仅共享引用层支持 `&T` 绑定）。
+    let mut_ref = format!(
+        r#"{HDR}fn main() i64 {{
+    let mut o: Option<String> = Option::Some(string_from("hi"))
+    match &mut o {{
+        Option::Some(v) => {{
+            string_len(v)
+        }}
+        Option::None => {{}}
+    }}
+    return 0i64
+}}
+"#
+    );
+    let pm = dir.join("mut_ref.man");
+    std::fs::write(&pm, mut_ref).expect("写源码");
+    let spm = pm.to_str().expect("utf8").to_string();
+    let (cm, outm, errm) = run_env(&home, &["--check", &spm], &[]);
+    assert_eq!(
+        cm,
+        Some(1),
+        "&mut 引用 match owned 载荷绑定应被拒：{outm}{errm}"
+    );
+    assert!(
+        errm.contains("E-UNSUPPORTED"),
+        "&mut 引用 match owned 载荷绑定应报 E-UNSUPPORTED：{outm}{errm}"
     );
 }
 

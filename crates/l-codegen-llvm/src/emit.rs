@@ -21941,6 +21941,18 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 .push_str(&format!("  {t} = load {llty}, ptr {addr}\n"));
             (t, llty)
         }
+        // 2027-01-03 GL-11c R12：取 payload 字段共享引用（引用 scrutinee 的 owned 载荷绑定）——
+        // 只算字段地址，不 load 载荷；`ret` 是 `&T`（LLVM ptr）。
+        Rvalue::EnumPayloadRef {
+            place, offset, ret, ..
+        } => {
+            let base = ctx.place_addr(place);
+            let addr = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {addr} = getelementptr i8, ptr {base}, i64 {offset}\n"
+            ));
+            (addr, llvm_ty(types, *ret))
+        }
     }
 }
 

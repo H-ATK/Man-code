@@ -13348,10 +13348,14 @@ impl<'a> FnBuilder<'a> {
         }
         // B5-R10/R11（GAP-03）：引用 scrutinee（`match &e`/`&mut e`/`&&e`…任意层，≤8）→ 逐层 `Deref` 读 tag；
         // 不消费原 enum（`consuming=false`）；Copy 载荷绑定走既有 `EnumPayload` 拷贝（`scrutinee_place.*`）。
-        let (enum_ty, ref_scrutinee, ref_layers) = {
+        let (enum_ty, ref_scrutinee, ref_layers, ref_all_shared) = {
             let mut t = raw_ty;
             let mut layers: Vec<TyId> = Vec::new();
-            while let TyData::Ref { inner, .. } = self.types.data(t).clone() {
+            let mut all_shared = true;
+            while let TyData::Ref { inner, mutable } = self.types.data(t).clone() {
+                if mutable {
+                    all_shared = false;
+                }
                 layers.push(inner);
                 t = inner;
                 if layers.len() >= 8 {
@@ -13359,9 +13363,9 @@ impl<'a> FnBuilder<'a> {
                 }
             }
             if !layers.is_empty() && matches!(self.types.data(t), TyData::Enum(_)) {
-                (t, true, layers)
+                (t, true, layers, all_shared)
             } else {
-                (raw_ty, false, Vec::new())
+                (raw_ty, false, Vec::new(), false)
             }
         };
         // 第 256 轮：非枚举的标量（整数/bool/char）走字面量模式降级。
@@ -13595,11 +13599,57 @@ impl<'a> FnBuilder<'a> {
                     let Some(ty) = payload.get(i).copied() else {
                         continue;
                     };
-                    let mir_local = self.new_local(ty, "binding", false);
+                    // 2027-01-03 GL-11c R12：全共享引用 scrutinee 的 owned 载荷绑定为 `&T`
+                    // （checker 同判据登记局部类型；lower 只查询已登记引用类型）。
+                    let by_ref = ref_scrutinee
+                        && ref_all_shared
+                        && !l_hir::check::element_copyable(self.types, ty, 0);
+                    let ref_ty = if by_ref {
+                        self.types.existing_reference(false, ty)
+                    } else {
+                        None
+                    };
+                    let (bind_ty, by_ref) = if by_ref {
+                        match ref_ty {
+                            Some(rt) => (rt, true),
+                            None => {
+                                self.diags.push(Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    span,
+                                    "引用 `match` 的载荷绑定引用类型未登记（内部错误）",
+                                ));
+                                continue;
+                            }
+                        }
+                    } else {
+                        (ty, false)
+                    };
+                    let mir_local = self.new_local(bind_ty, "binding", false);
                     // 绑定马上要被赋值 → 必须先 StorageLive，
                     // 否则验证器报 E-MIR-NOT-LIVE（见测试 I-13）。
                     self.mark_live(mir_local);
                     self.map_local(*hir_local, mir_local);
+
+                    if by_ref {
+                        // 只取 payload 字段的共享引用：不搬载荷、不标 scrutinee 已移走。
+                        let offset = self
+                            .types
+                            .enum_payload_field_offset(enum_ty, *index as usize, i)
+                            .unwrap_or(4);
+                        self.emit(Statement::Assign {
+                            place: Place::local(mir_local),
+                            value: Rvalue::EnumPayloadRef {
+                                place: scrutinee_place.clone(),
+                                enum_ty,
+                                variant: *index,
+                                index: i as u32,
+                                ty,
+                                offset,
+                                ret: bind_ty,
+                            },
+                        });
+                        continue;
+                    }
 
                     // GAP-03 主线 R31：绑定 owned 载荷（String/Vec/Box/含堆聚合/令牌）→ 所有权随
                     // binding 移出，scrutinee 不再整体析构（否则 payload 双 free）。保守：整个

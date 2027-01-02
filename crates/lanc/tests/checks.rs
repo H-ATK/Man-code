@@ -9346,8 +9346,9 @@ fn builtin_chain_receivers_auto_deref() {
 /// B5-R10（GAP-03）：**`match &e` / `match &mut e`（enum 引用 scrutinee）与 `match &x`（标量引用）自动解一层**——
 /// 只读 tag/值：unit 变体/`_`/`E::B(_)` 无载荷绑定模式（`&e` 不改原值、`&mut e` 后可再赋值）；`&i64`/`&mut i64`
 /// 字面量模式 + `_`、`&bool` 字面量 + `_`；enum 含 owned 载荷时 `match &o { O::S(_) => .. }` 不搬走、之后可 `match o`
-/// 按值取载荷。**owned 载荷绑定**（`O::S(s)`）在引用 scrutinee 上仍拒绝（`E-UNSUPPORTED`「引用 `match` 的 owned 载荷绑定暂不支持」；
-/// Copy/纯数据载荷绑定自 B5-R11 起按值拷贝允许，见 `match_ref_payload_copy_and_multilayer`；`match *m`/`match m` 既有）。
+/// 按值取载荷。**owned 载荷绑定**（`O::S(s)`）：全共享引用层（`&o`/`&&o`）自 GL-11c R12 起绑定为 `&T`（不搬原 enum）；
+/// 含 `&mut` 层的引用 scrutinee 仍拒绝（`E-UNSUPPORTED`）；Copy/纯数据载荷绑定自 B5-R11 起按值拷贝允许，
+/// 见 `match_ref_payload_copy_and_multilayer`；`match *m`/`match m` 既有）。
 /// `--run` 期望 137（2+10+5+7+9+1+100+3）。
 #[test]
 fn match_ref_scrutinee_unit_and_scalar() {
@@ -9363,25 +9364,32 @@ fn match_ref_scrutinee_unit_and_scalar() {
         "引用 scrutinee match 应返回 137（2+10+5+7+9+1+100+3）：{out}{err}"
     );
 
-    // ① 引用 scrutinee 的 **owned** 载荷绑定 → E-UNSUPPORTED（&mut o / &o 两种；Copy 载荷绑定见 R11 测试）
-    for (name, body) in [
-        (
-            "ref_match_mut_owned_bind.man",
-            "enum O {\n    Nil,\n    S(String),\n}\nfn f() i64 {\n    let mut o: O = O::S(string_from(\"ab\"))\n    let v = match &mut o { O::Nil => 0i64, O::S(s) => string_len(s) as i64 }\n    return v\n}\n",
-        ),
-        (
-            "ref_match_shared_owned_bind.man",
-            "enum O {\n    Nil,\n    S(String),\n}\nfn f() i64 {\n    let o: O = O::S(string_from(\"ab\"))\n    let v = match &o { O::Nil => 0i64, O::S(s) => string_len(s) as i64 }\n    return v\n}\n",
-        ),
-    ] {
-        let src = source(name, body);
-        let (ok, stderr) = compile(&["--check"], &src);
-        assert!(!ok, "{name} owned 载荷绑定必须报错");
-        assert!(
-            stderr.contains("E-UNSUPPORTED") && stderr.contains("引用 `match` 的 owned 载荷绑定暂不支持"),
-            "{name} 诊断不对：{stderr}"
-        );
-    }
+    // ① 引用 scrutinee 的 **owned** 载荷绑定：
+    //   - 全共享引用层（`&o`）自 GL-11c R12 起允许，绑定为 `&T`（s: &String），不搬原 enum；
+    //   - 含 `&mut` 层的引用 scrutinee 仍 E-UNSUPPORTED。
+    let shared_ok = source(
+        "ref_match_shared_owned_bind.man",
+        "enum O {\n    Nil,\n    S(String),\n}\nfn main() i64 {\n    let o: O = O::S(string_from(\"ab\"))\n    let v = match &o { O::Nil => 0i64, O::S(s) => string_len(s) as i64 }\n    return v\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &shared_ok);
+    assert!(ok, "共享引用 owned 载荷绑定应允许（s: &String）：{stderr}");
+    let (code, out, err) = run_in(&home, &["--run", shared_ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(2),
+        "共享引用 owned 载荷绑定应读到长度 2：{out}{err}"
+    );
+    let mut_src = source(
+        "ref_match_mut_owned_bind.man",
+        "enum O {\n    Nil,\n    S(String),\n}\nfn f() i64 {\n    let mut o: O = O::S(string_from(\"ab\"))\n    let v = match &mut o { O::Nil => 0i64, O::S(s) => string_len(s) as i64 }\n    return v\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &mut_src);
+    assert!(!ok, "ref_match_mut_owned_bind 必须报错");
+    assert!(
+        stderr.contains("E-UNSUPPORTED")
+            && stderr.contains("引用 `match` 的 owned 载荷绑定暂不支持"),
+        "ref_match_mut_owned_bind 诊断不对：{stderr}"
+    );
 
     // ② 引用 scrutinee 的穷尽性仍按内层 enum 检查：缺 C → E-MATCH-NON-EXHAUSTIVE
     let non_exh = source(
@@ -9413,6 +9421,37 @@ fn match_ref_payload_copy_and_multilayer() {
         code,
         Some(153),
         "引用 match Copy 载荷绑定/多层引用应返回 153（1177 % 256）：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// 2027-01-03 GL-11c R12：引用 scrutinee 的 owned 载荷绑定为 `&T`（全共享引用层）——
+/// `match &o { O::S(s) => ... }` 中 `s: &String`，不搬原 enum；`&&o` 同样支持；
+/// 共享引用绑定存活期间写被借根 → E-BORROW-CONFLICT；`&mut` 层仍 E-UNSUPPORTED（见上）。
+#[test]
+fn match_ref_shared_owned_bind_as_ref() {
+    let home = target_home("match-ref-owned-ref");
+    let ok = source(
+        "match_ref_owned_ref.man",
+        "enum O {\n    Nil,\n    S(String),\n}\nfn main() i64 {\n    let o: O = O::S(string_from(\"ab\"))\n    let mut n: i64 = 0i64\n    match &o { O::Nil => { return 1i64 }, O::S(v) => { let rv: &String = v\n        n = string_len(rv) as i64 } }\n    let r: &O = &o\n    match &r { O::Nil => { return 2i64 }, O::S(w) => { let rw: &String = w\n        n = n + string_len(rw) as i64 } }\n    let h = match o { O::Nil => 0i64, O::S(s) => string_len(s) as i64 }\n    return n + h\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(6),
+        "共享引用 owned 绑定应可读 &T 且不消费原 enum（2+2+2=6）：{out}{err}"
+    );
+
+    // 绑定 v: &String 存活期间写被借根 → E-BORROW-CONFLICT
+    let conflict = source(
+        "match_ref_owned_ref_conflict.man",
+        "enum O {\n    Nil,\n    S(String),\n}\nfn main() i64 {\n    let mut o: O = O::S(string_from(\"ab\"))\n    match &o { O::Nil => {}, O::S(v) => { o = O::S(string_from(\"x\"))\n        if string_len(v) != 2usize { return 1i64 } } }\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &conflict);
+    assert!(!ok, "共享引用绑定存活期间写被借根必须报错");
+    assert!(
+        stderr.contains("E-BORROW-CONFLICT"),
+        "应报 E-BORROW-CONFLICT：{stderr}"
     );
     let _ = std::fs::remove_dir_all(&home);
 }

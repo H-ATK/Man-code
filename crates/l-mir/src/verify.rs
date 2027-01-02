@@ -521,6 +521,7 @@ fn call_once_forbidden_usage(mir: &Mir) -> Vec<Option<String>> {
                         | Rvalue::OverflowFlag { .. }
                         | Rvalue::EnumTag { .. }
                         | Rvalue::EnumPayload { .. }
+                        | Rvalue::EnumPayloadRef { .. }
                         | Rvalue::StrLit { .. }
                         | Rvalue::AssertSeq { .. }
                         | Rvalue::VecGet { .. }
@@ -2264,6 +2265,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         | Rvalue::Aggregate { ty, .. }
         | Rvalue::Ref { ty, .. }
         | Rvalue::EnumPayload { ty, .. } => Some(*ty),
+        Rvalue::EnumPayloadRef { ret, .. } => Some(*ret),
         Rvalue::Call { ret, .. } => Some(*ret),
         Rvalue::AtomicLoad { ty, .. } => Some(*ty),
         Rvalue::AtomicStore { ret, .. } => Some(*ret),
@@ -2526,7 +2528,9 @@ fn collect_used_locals(rv: &Rvalue, out: &mut Vec<l_hir::LocalId>) {
             }
         }
         Rvalue::Ref { place, .. } => take_place(place),
-        Rvalue::EnumTag { place, .. } | Rvalue::EnumPayload { place, .. } => take_place(place),
+        Rvalue::EnumTag { place, .. }
+        | Rvalue::EnumPayload { place, .. }
+        | Rvalue::EnumPayloadRef { place, .. } => take_place(place),
         Rvalue::Call { callee, args, .. } => {
             if let crate::mir::Callee::Indirect { ptr } = callee {
                 collect_operand(ptr, out);

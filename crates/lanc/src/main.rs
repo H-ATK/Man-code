@@ -2251,6 +2251,33 @@ impl<T: Clone> Clone for Box<T> {
         return box_new(c)
     }
 }
+impl<T: Clone> Clone for Option<T> {
+    fn clone(&self) Option<T> {
+        match self {
+            Option::Some(v) => {
+                let c: T = v.clone()
+                return Option::Some(c)
+            }
+            Option::None => {
+                return Option::None
+            }
+        }
+    }
+}
+impl<T: Clone, E: Clone> Clone for Result<T, E> {
+    fn clone(&self) Result<T, E> {
+        match self {
+            Result::Ok(v) => {
+                let c: T = v.clone()
+                return Result::Ok(c)
+            }
+            Result::Err(e) => {
+                let c: E = e.clone()
+                return Result::Err(c)
+            }
+        }
+    }
+}
 "#;
         let fid = sources.add(std::path::Path::new("<clone_trait>"), clone_src.to_string());
         let clone_ast = parse_with_file(clone_src, fid);

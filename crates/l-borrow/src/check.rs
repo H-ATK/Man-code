@@ -7436,6 +7436,7 @@ fn stmt_paths_for_root(f: &MirFn, stmt: &Statement, root: u32) -> Vec<Vec<String
                 Rvalue::Use(p) => add(p, &mut out),
                 Rvalue::Ref { place, .. }
                 | Rvalue::EnumPayload { place, .. }
+                | Rvalue::EnumPayloadRef { place, .. }
                 | Rvalue::EnumTag { place, .. } => add(place, &mut out),
                 Rvalue::Aggregate { fields, .. } => {
                     for op in fields {
@@ -7725,6 +7726,7 @@ fn closure_capture_paths(body: &MirFn) -> Vec<(usize, Vec<String>)> {
                         Rvalue::Use(p) => add_place(p, &mut out),
                         Rvalue::Ref { place, .. }
                         | Rvalue::EnumPayload { place, .. }
+                        | Rvalue::EnumPayloadRef { place, .. }
                         | Rvalue::EnumTag { place, .. } => add_place(place, &mut out),
                         Rvalue::Aggregate { fields, .. } => {
                             for op in fields {
@@ -8004,6 +8006,7 @@ fn closure_capture_paths_deep(
                         Rvalue::Use(p) => add_place(p, &mut out),
                         Rvalue::Ref { place, .. }
                         | Rvalue::EnumPayload { place, .. }
+                        | Rvalue::EnumPayloadRef { place, .. }
                         | Rvalue::EnumTag { place, .. } => add_place(place, &mut out),
                         Rvalue::Aggregate { fields, .. } => {
                             for op in fields {
@@ -8096,6 +8099,7 @@ fn agg_collect_place_paths(rv: &Rvalue, out: &mut Vec<(u32, Vec<String>)>) {
     match rv {
         Rvalue::Ref { place, .. }
         | Rvalue::EnumPayload { place, .. }
+        | Rvalue::EnumPayloadRef { place, .. }
         | Rvalue::EnumTag { place, .. } => {
             if let Some(k) = agg_place_key(place) {
                 out.push(k);
@@ -10045,7 +10049,10 @@ fn check_reads_in_rvalue(
         return out;
     }
     // 读枚举 tag/payload 也是读 place（`match e` 等）；否则 `&mut e` 期间 match 会漏报。
-    if let Rvalue::EnumTag { place, .. } | Rvalue::EnumPayload { place, .. } = rv {
+    if let Rvalue::EnumTag { place, .. }
+    | Rvalue::EnumPayload { place, .. }
+    | Rvalue::EnumPayloadRef { place, .. } = rv
+    {
         if let Some(d) = check_place_read(f, place, BorrowKind::Shared, facts, state) {
             out.push(d);
         }
@@ -11184,7 +11191,8 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
         | Rvalue::NullPtr
         | Rvalue::PtrOffset { .. }
         | Rvalue::OverflowFlag { .. }
-        | Rvalue::Ref { .. } => {}
+        | Rvalue::Ref { .. }
+        | Rvalue::EnumPayloadRef { .. } => {}
         Rvalue::Binary { lhs, rhs, .. } | Rvalue::BinaryUnchecked { lhs, rhs, .. } => {
             out.push(lhs);
             out.push(rhs);
@@ -11677,6 +11685,15 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
             } else {
                 BorrowKind::Shared
             },
+            scope,
+            local_name(f, place.local.0),
+        )),
+        // 2027-01-03 GL-11c R12：取枚举 payload 字段共享引用——等同对被匹配 place 的共享借用
+        // （`&*m`），绑定局部持有该共享借用，后续写被借根由既有事实检查拒绝。
+        Rvalue::EnumPayloadRef { place, .. } => out.push(Borrow::new(
+            place.local.0,
+            path_of(place),
+            BorrowKind::Shared,
             scope,
             local_name(f, place.local.0),
         )),

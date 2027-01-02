@@ -1016,6 +1016,24 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             offset,
             ty_name(types, *ty)
         ),
+        // 2027-01-03 GL-11c R12：取 payload 字段共享引用
+        Rvalue::EnumPayloadRef {
+            place,
+            variant,
+            index,
+            ty,
+            offset,
+            ret,
+            ..
+        } => format!(
+            "payload_ref({}, v{}, f{}) +{} : {} -> {}",
+            print_place(place, f, types),
+            variant,
+            index,
+            offset,
+            ty_name(types, *ty),
+            ty_name(types, *ret)
+        ),
     }
 }
 

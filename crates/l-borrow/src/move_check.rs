@@ -1421,6 +1421,8 @@ fn check_rvalue(
             }
         }
         Rvalue::EnumTag { place, .. } => check_place(place, dropped, f, span, report, types),
+        // 2027-01-03 GL-11c R12：取 payload 字段共享引用——只读 place，不搬载荷（不标记移动）。
+        Rvalue::EnumPayloadRef { place, .. } => check_place(place, dropped, f, span, report, types),
         // GAP-03 2026-12-20（新一批 R1）：读取 owned 载荷 = 把该字段从 scrutinee 移出。与 lowering
         // 「绑定 owned 载荷 → 整根 scrutinee 移走」一致，保守把整个 scrutinee（或其字段路径）标为
         // 已移走：之后 `drop(m)` → `E-DOUBLE-DROP`、再用 `m`/再匹配 → `E-USE-AFTER-MOVE`。
