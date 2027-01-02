@@ -1394,6 +1394,107 @@ fn eval_const_match(
     ))
 }
 
+/// 2027-01-02 GL-11a/GL-04f：常量求值——带块体分支的 `match` 在语句位/函数尾位置按流求值
+/// （块内 `return`/`break`/`continue` 照常传播；普通表达式分支在 `tail=true` 时作为返回值）。
+#[allow(clippy::too_many_arguments)]
+fn eval_const_match_flow(
+    scrutinee: &HirExpr,
+    arms: &[HirArm],
+    ret_ty: TyId,
+    fallback: l_frontend::Span,
+    tail: bool,
+    types: &TypeTable,
+    consts: &[HirConst],
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
+) -> Result<ConstFlow, (l_frontend::Span, String)> {
+    let Some(sty) = scrutinee.ty else {
+        return Err((scrutinee.span, "常量 match 的被匹配值缺少类型".to_string()));
+    };
+    let sv = eval_const_expr(scrutinee, sty, types, consts, fns, ctx)?;
+    for arm in arms {
+        let Some(binds) = const_pat_match(&arm.pat, &sv, types) else {
+            continue;
+        };
+        let pushed_frame = if ctx.frames.is_empty() {
+            ctx.frames.push(Vec::new());
+            true
+        } else {
+            false
+        };
+        let saved = ctx.frames.last().map(|f| f.len()).unwrap_or(0);
+        if let Some(frame) = ctx.frames.last_mut() {
+            frame.extend(binds);
+        }
+        if let Some(guard) = &arm.guard {
+            let Some(gty) = guard.ty else {
+                if let Some(frame) = ctx.frames.last_mut() {
+                    frame.truncate(saved);
+                }
+                if pushed_frame {
+                    ctx.frames.pop();
+                }
+                return Err((guard.span, "常量 match 守卫缺少类型".to_string()));
+            };
+            let gv = eval_const_expr(guard, gty, types, consts, fns, ctx);
+            let go = match gv {
+                Ok(GlobalInit::Bool(b)) => b,
+                Ok(_) => {
+                    if let Some(frame) = ctx.frames.last_mut() {
+                        frame.truncate(saved);
+                    }
+                    if pushed_frame {
+                        ctx.frames.pop();
+                    }
+                    return Err((guard.span, "常量 match 守卫必须是 bool".to_string()));
+                }
+                Err(e) => {
+                    if let Some(frame) = ctx.frames.last_mut() {
+                        frame.truncate(saved);
+                    }
+                    if pushed_frame {
+                        ctx.frames.pop();
+                    }
+                    return Err(e);
+                }
+            };
+            if !go {
+                if let Some(frame) = ctx.frames.last_mut() {
+                    frame.truncate(saved);
+                }
+                if pushed_frame {
+                    ctx.frames.pop();
+                }
+                continue;
+            }
+        }
+        let result = match &arm.body.kind {
+            HirExprKind::Block(block) => {
+                eval_const_stmt_block(block, ret_ty, fallback, types, consts, fns, ctx)
+            }
+            _ => {
+                let expected = arm.body.ty.unwrap_or(ret_ty);
+                match eval_const_expr(&arm.body, expected, types, consts, fns, ctx) {
+                    Ok(v) if tail => Ok(ConstFlow::Return(v)),
+                    Ok(_) => Ok(ConstFlow::Normal),
+                    Err(e) => Err(e),
+                }
+            }
+        };
+        if let Some(frame) = ctx.frames.last_mut() {
+            frame.truncate(saved);
+        }
+        if pushed_frame {
+            ctx.frames.pop();
+        }
+        return result;
+    }
+    Err((
+        scrutinee.span,
+        "常量 match 没有匹配的模式（checker 应已保证穷尽）".to_string(),
+    ))
+}
+
 /// GL-11a 主线 R21（2026-12-19）：常量求值里的结构体字段读。
 ///
 /// 支持 `const` 结构体、`const fn` 参数/局部结构体、`const fn` 返回的结构体、数组元素结构体
@@ -2214,6 +2315,28 @@ fn eval_const_block_impl(
         }
     }
     if let Some(tail) = &block.tail {
+        // 2027-01-02 GL-11a/GL-04f：函数尾/块尾是带块体分支的 `match` 或块表达式时按流求值。
+        if let HirExprKind::Match { scrutinee, arms } = &tail.kind {
+            if arms
+                .iter()
+                .any(|a| matches!(a.body.kind, HirExprKind::Block(_)))
+            {
+                return eval_const_match_flow(
+                    scrutinee,
+                    arms,
+                    ret_ty,
+                    fallback,
+                    !discard_tail,
+                    types,
+                    consts,
+                    fns,
+                    ctx,
+                );
+            }
+        }
+        if let HirExprKind::Block(b) = &tail.kind {
+            return eval_const_stmt_block(b, ret_ty, fallback, types, consts, fns, ctx);
+        }
         let expected = tail.ty.unwrap_or(ret_ty);
         let v = eval_const_expr(tail, expected, types, consts, fns, ctx)?;
         // 2027-01-01 GL-11a：`if let`/`while let` 分支块是语句块（值为 `()`/`!`，丢弃），
@@ -2401,6 +2524,15 @@ fn eval_const_semi_expr(
         if const_arms_are_iflet(arms) {
             return eval_const_iflet_stmt(
                 scrutinee, arms, ret_ty, fallback, types, consts, fns, ctx,
+            );
+        }
+        // 2027-01-02 GL-11a/GL-04f：块体分支的 `match` 在语句位按流求值（块内 return/break/continue 传播）。
+        if arms
+            .iter()
+            .any(|a| matches!(a.body.kind, HirExprKind::Block(_)))
+        {
+            return eval_const_match_flow(
+                scrutinee, arms, ret_ty, fallback, false, types, consts, fns, ctx,
             );
         }
     }
