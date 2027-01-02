@@ -61,3 +61,15 @@ fn const_fn_slice_oob_is_rejected() {
         "应报 E-UNSUPPORTED + 切片范围：{err2}"
     );
 }
+
+#[test]
+fn const_fn_local_slice_binding_from_array() {
+    let text = "#[panic_handler]\nfn on_panic() ! { loop { } }\nconst A: [usize; 3] = [1usize, 2usize, 3usize]\nconst fn local_slice() usize {\n    let a: [usize; 3] = [4usize, 5usize, 6usize]\n    let s: &[usize] = &a\n    let t: &[usize] = &A\n    let mut r: usize = 0usize\n    for x in s {\n        r = r + x\n    }\n    return r + t[0]\n}\nconst V: usize = local_slice()\nfn main() i64 {\n    if V != 16usize { return 1i64 }\n    return 0i64\n}\n";
+    let src = source("local_slice", text);
+    let (c, out, err) = run("local_slice", &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        c,
+        Some(0),
+        "const fn 内 &数组 绑定切片局部应成功：{out}{err}"
+    );
+}

@@ -866,6 +866,25 @@ fn eval_const_expr(
             fns,
             ctx,
         ),
+        // 2027-01-02 GL-11a：`&[T;N] -> &[T]` 强转（局部数组/常量数组绑定到切片局部）——
+        // 剥掉强转与取引用，值即数组常量聚合。
+        HirExprKind::SliceFromArray { array, .. } => {
+            let mut e = array.as_ref();
+            loop {
+                match &e.kind {
+                    HirExprKind::Unary {
+                        op: UnOp::Ref | UnOp::RefMut,
+                        expr: inner,
+                    } => e = inner,
+                    HirExprKind::SliceFromArray { array: inner, .. } => e = inner,
+                    _ => break,
+                }
+            }
+            let Some(t) = e.ty else {
+                return Err((expr.span, "切片强转的数组缺少类型".to_string()));
+            };
+            eval_const_expr(e, t, types, consts, fns, ctx)
+        }
         HirExprKind::Unary { op, expr: inner } => {
             eval_const_unary(*op, inner, expr, expected, types, consts, fns, ctx)
         }
