@@ -455,6 +455,7 @@ pub fn expr(e: &Expr) -> String {
             name,
             type_args,
             rest,
+            method_type_args,
             ..
         } => {
             let args: Vec<String> = type_args.iter().map(ty).collect();
@@ -462,6 +463,10 @@ pub fn expr(e: &Expr) -> String {
             for seg in rest {
                 out.push_str("::");
                 out.push_str(seg);
+            }
+            if !method_type_args.is_empty() {
+                let margs: Vec<String> = method_type_args.iter().map(ty).collect();
+                out.push_str(&format!("::<{}>", margs.join(", ")));
             }
             out
         }

@@ -583,6 +583,35 @@ impl<'a> Parser<'a> {
         args
     }
 
+    /// 当前位于 `<`：解析 turbofish 类型/const 实参列表直到 `>`。
+    fn parse_turbofish_args(&mut self) -> Vec<Type> {
+        let mut args = Vec::new();
+        if !self.eat(&TokenKind::Lt) {
+            return args;
+        }
+        loop {
+            self.skip_newlines();
+            if self.at(&TokenKind::Gt) || self.at_end() {
+                break;
+            }
+            args.push(self.parse_generic_arg());
+            if self.pending_gt > 0 {
+                break;
+            }
+            if !self.eat(&TokenKind::Comma) {
+                break;
+            }
+        }
+        if !self.eat_gt() {
+            self.diags.push(Diagnostic::error(
+                codes::EXPECTED_TOKEN,
+                self.span(),
+                "这里需要 `>`",
+            ));
+        }
+        args
+    }
+
     fn parse_type_params(&mut self) -> Vec<TypeParam> {
         let mut params = Vec::new();
         if !self.at(&TokenKind::Lt) {
@@ -1660,7 +1689,12 @@ impl<'a> Parser<'a> {
                         ));
                     }
                     let mut rest = Vec::new();
+                    let mut method_type_args = Vec::new();
                     while self.eat(&TokenKind::ColonColon) {
+                        if self.at(&TokenKind::Lt) {
+                            method_type_args = self.parse_turbofish_args();
+                            break;
+                        }
                         match self.ident("变体名") {
                             Some(seg) => rest.push(seg),
                             None => break,
@@ -1671,20 +1705,39 @@ impl<'a> Parser<'a> {
                         name: n,
                         type_args,
                         rest,
+                        method_type_args,
                         span,
                     }
                 } else if self.at(&TokenKind::ColonColon) {
                     // 2027-01-02 GL-11a：无 turbofish 的枚举变体路径作 const 表达式
                     // （`pick(K::A)`/`pick(K::B(3))`）；按普通表达式同形解析为 `Variant`。
                     let mut path = vec![n];
+                    let mut method_type_args = Vec::new();
+                    let mut has_method_turbofish = false;
                     while self.eat(&TokenKind::ColonColon) {
+                        if self.at(&TokenKind::Lt) {
+                            method_type_args = self.parse_turbofish_args();
+                            has_method_turbofish = true;
+                            break;
+                        }
                         match self.ident("变体名") {
                             Some(seg) => path.push(seg),
                             None => break,
                         }
                     }
                     let span = start.merge(self.prev_span());
-                    Expr::Variant { path, span }
+                    if has_method_turbofish {
+                        let name = path.remove(0);
+                        Expr::GenericPath {
+                            name,
+                            type_args: Vec::new(),
+                            rest: path,
+                            method_type_args,
+                            span,
+                        }
+                    } else {
+                        Expr::Variant { path, span }
+                    }
                 } else {
                     Expr::Path(n, start)
                 };
@@ -3916,7 +3969,12 @@ impl<'a> Parser<'a> {
                         ));
                     }
                     let mut rest = Vec::new();
+                    let mut method_type_args = Vec::new();
                     while self.eat(&TokenKind::ColonColon) {
+                        if self.at(&TokenKind::Lt) {
+                            method_type_args = self.parse_turbofish_args();
+                            break;
+                        }
                         match self.ident("变体名") {
                             Some(seg) => rest.push(seg),
                             None => break,
@@ -3927,18 +3985,37 @@ impl<'a> Parser<'a> {
                         name,
                         type_args,
                         rest,
+                        method_type_args,
                         span,
                     }
                 } else if self.at(&TokenKind::ColonColon) {
                     let mut path = vec![name];
+                    let mut method_type_args = Vec::new();
+                    let mut has_method_turbofish = false;
                     while self.eat(&TokenKind::ColonColon) {
+                        if self.at(&TokenKind::Lt) {
+                            method_type_args = self.parse_turbofish_args();
+                            has_method_turbofish = true;
+                            break;
+                        }
                         match self.ident("变体名") {
                             Some(seg) => path.push(seg),
                             None => break,
                         }
                     }
                     let span = start.merge(self.prev_span());
-                    Expr::Variant { path, span }
+                    if has_method_turbofish {
+                        let name = path.remove(0);
+                        Expr::GenericPath {
+                            name,
+                            type_args: Vec::new(),
+                            rest: path,
+                            method_type_args,
+                            span,
+                        }
+                    } else {
+                        Expr::Variant { path, span }
+                    }
                 } else {
                     Expr::Path(name, start)
                 }

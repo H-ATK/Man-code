@@ -600,11 +600,14 @@ pub enum Expr {
     Bool(bool, Span),
     Path(String, Span),
     /// GL-04b：显式泛型路径/turbofish——`f::<T>`（rest 空）或 `Enum::<T>::Variant`（rest=[Variant]）。
+    /// `method_type_args` 非空表示关联函数的方法级 turbofish（`Type::method::<T>(..)` 或
+    /// `Type::<A>::method::<T>(..)`）。
     /// mono 前置 pass 负责实例化并改写为普通 `Path`/`Variant`；resolve 不应直接看到它。
     GenericPath {
         name: String,
         type_args: Vec<Type>,
         rest: Vec<String>,
+        method_type_args: Vec<Type>,
         span: Span,
     },
     /// GL-11a R8：布局内建（`size_of::<T>()` / `align_of::<T>()` / `offset_of(T, field)`）。
