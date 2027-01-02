@@ -1938,6 +1938,28 @@ impl Checker<'_> {
                 let _ = option_ty_for(self.types, i64_ty);
                 Some(option_ty_for(self.types, meta))
             }
+            "fs.metadata_result" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::metadata_result` 需要 1 个参数：`std::fs::metadata_result(path: &Path) -> Result<Metadata, Error>`",
+                    ));
+                } else {
+                    self.check_std_str_arg(
+                        &mut args[0],
+                        str_ref,
+                        "std::fs::metadata_result 的路径参数",
+                    );
+                }
+                let meta = metadata_ty_for(self.types);
+                // codegen 复用 `__man_std_fs_metadata`（写 Option<Metadata> out）。
+                let _ = option_ty_for(self.types, meta);
+                // 该 helper 内部先复用 `__man_std_fs_file_size`（Option<i64> out）。
+                let _ = option_ty_for(self.types, i64_ty);
+                let error_ty = io_error_ty_for(self.types);
+                Some(result_ty_for(self.types, meta, error_ty))
+            }
             "fs.is_dir" | "fs.is_file" | "fs.is_symlink" => {
                 let what = if name == "fs.is_dir" {
                     "std::fs::is_dir"

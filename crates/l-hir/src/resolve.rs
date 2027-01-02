@@ -9878,6 +9878,7 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("fs", "close_file") => Some("fs.close_file"),
         ("fs", "file_size") => Some("fs.file_size"),
         ("fs", "metadata") => Some("fs.metadata"),
+        ("fs", "metadata_result") => Some("fs.metadata_result"),
         ("fs", "is_dir") => Some("fs.is_dir"),
         ("fs", "is_file") => Some("fs.is_file"),
         ("fs", "is_symlink") => Some("fs.is_symlink"),

@@ -652,6 +652,24 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-TYPE-MISMATCH",
         ),
         (
+            "fs_metadata_result_wrong_arity",
+            "let _r = std::fs::metadata_result()",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "fs_metadata_result_wrong_type",
+            "let _r = std::fs::metadata_result(1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "freestanding_fs_metadata_result",
+            "let _r = std::fs::metadata_result(\"x\")",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-FS",
+        ),
+        (
             "freestanding_io_read_line",
             "let _l: Option<String> = std::io::read_line()",
             vec!["--check", "--freestanding"],
@@ -2225,4 +2243,63 @@ fn main() i64 {{
     let sp = p.to_str().expect("utf8").to_string();
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "write_result 程序应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-08/GL-11c：`std::fs::metadata_result(path) -> Result<Metadata, Error>`。
+/// Ok 返回 Metadata 字段；目录 is_dir 真；缺失路径 Err 保留 errno 并分类 NotFound。
+#[test]
+fn host_std_fs_metadata_result_ok_and_err() {
+    let home = prepare("home_metadataresult");
+    let dir = prepare("metadataresult");
+    let file = dir.join("meta.txt");
+    let sub = dir.join("subdir");
+    let missing = dir.join("missing_meta.txt");
+    let man = |p: &Path| p.display().to_string().replace('\\', "/");
+    let src = format!(
+        r#"{HDR}use std::io::ErrorKind
+fn main() i64 {{
+    let _ = std::fs::write_string("{}", "abcdef")
+    let _ = std::fs::create_dir("{}")
+    let r = std::fs::metadata_result("{}")
+    let mut rc: i64 = 0i64
+    match r {{
+        Result::Ok(m) => {{
+            if m.len != 6i64 {{ rc = 1i64 }}
+            if m.is_dir {{ rc = 2i64 }}
+            if m.is_symlink {{ rc = 3i64 }}
+        }}
+        Result::Err(_e) => {{ rc = 4i64 }}
+    }}
+    if rc != 0i64 {{ return rc }}
+    let d = std::fs::metadata_result("{}")
+    match d {{
+        Result::Ok(m) => {{ if !m.is_dir {{ rc = 5i64 }} }}
+        Result::Err(_e) => {{ rc = 6i64 }}
+    }}
+    if rc != 0i64 {{ return rc }}
+    let x = std::fs::metadata_result("{}")
+    match x {{
+        Result::Ok(_m) => {{ rc = 7i64 }}
+        Result::Err(e) => {{
+            if e.code == 0u32 {{ rc = 8i64 }}
+            rc = match e.kind {{
+                ErrorKind::NotFound => 0i64,
+                _ => 9i64,
+            }}
+        }}
+    }}
+    return rc
+}}
+"#,
+        man(&file),
+        man(&sub),
+        man(&file),
+        man(&sub),
+        man(&missing)
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "metadata_result 程序应 exit 0：{out}{err}");
 }

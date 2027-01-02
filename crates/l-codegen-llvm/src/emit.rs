@@ -1192,7 +1192,8 @@ pub fn emit_module_opts_debug(
     let std_file_close = std_runtime_used(mir, "fs.close_file");
     let std_file =
         std_file_open || std_file_read || std_file_write || std_file_flush || std_file_close;
-    let std_metadata = std_runtime_used(mir, "fs.metadata");
+    let std_metadata_result = std_runtime_used(mir, "fs.metadata_result");
+    let std_metadata = std_runtime_used(mir, "fs.metadata") || std_metadata_result;
     let std_file_size = std_runtime_used(mir, "fs.file_size") || std_metadata;
     let std_is_dir = std_runtime_used(mir, "fs.is_dir") || std_metadata;
     let std_is_file = std_runtime_used(mir, "fs.is_file");
@@ -1217,12 +1218,14 @@ pub fn emit_module_opts_debug(
     let std_iolasterror = std_runtime_used(mir, "io.last_error")
         || std_file_open_result
         || std_read_result
-        || std_write_result;
+        || std_write_result
+        || std_metadata_result;
     let std_ioerrmsg = std_runtime_used(mir, "io.error_message");
     let std_io_error = std_runtime_used(mir, "io.error_from_code")
         || std_file_open_result
         || std_read_result
-        || std_write_result;
+        || std_write_result
+        || std_metadata_result;
     let std_ioreadline = std_runtime_used(mir, "io.read_line");
     let std_iowriteall = std_runtime_used(mir, "io.write_all");
     let std_io = std_ioprint
@@ -4102,6 +4105,51 @@ none:
                     late_helpers.push_str(&helper);
                 }
             }
+            if std_metadata_result {
+                if let (
+                    Some((_opt_ty, meta_pay, meta_some, meta_none, meta_ty)),
+                    Some((rpay, rok, rerr)),
+                ) = (
+                    option_metadata_layout(types),
+                    result_metadata_error_layout(types),
+                ) {
+                    let vsz = types.layout_of(meta_ty).size;
+                    let fill = |h: &str| {
+                        h.replace("__OPAY__", &meta_pay.to_string())
+                            .replace("__SOME__", &meta_some.to_string())
+                            .replace("__NONE__", &meta_none.to_string())
+                            .replace("__RPAY__", &rpay.to_string())
+                            .replace("__ROK__", &rok.to_string())
+                            .replace("__RERR__", &rerr.to_string())
+                            .replace("__OPTSZ__", &(meta_pay + vsz).to_string())
+                            .replace("__VSZ__", &vsz.to_string())
+                    };
+                    late_helpers.push_str(&fill(
+                        r#"define void @__man_std_fs_metadata_result(ptr %out, ptr %path, i64 %plen) {
+entry:
+  %opt = alloca i8, i64 __OPTSZ__, align 8
+  call void @__man_std_fs_metadata(ptr %opt, ptr %path, i64 %plen)
+  %tag = load i32, ptr %opt
+  %isnone = icmp eq i32 %tag, __NONE__
+  br i1 %isnone, label %fail, label %ok
+ok:
+  store i32 __ROK__, ptr %out
+  %opay = getelementptr i8, ptr %opt, i64 __OPAY__
+  %respay = getelementptr i8, ptr %out, i64 __RPAY__
+  call void @llvm.memcpy.p0.p0.i64(ptr %respay, ptr %opay, i64 __VSZ__, i1 false)
+  ret void
+fail:
+  store i32 __RERR__, ptr %out
+  %errpay = getelementptr i8, ptr %out, i64 __RPAY__
+  %ec = call i64 @__man_std_io_last_error()
+  call void @__man_std_io_error_build(ptr %errpay, i64 %ec)
+  ret void
+}
+
+"#,
+                    ));
+                }
+            }
         }
     }
     // 失败语义：所有检查失败都跳到同一个 panic 入口。
@@ -5130,6 +5178,47 @@ fn result_unit_error_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
             v.name == "Ok"
                 && v.fields.len() == 1
                 && matches!(types.data(v.fields[0]), l_types::TyData::Unit)
+        });
+        let err = def.variants.iter().position(|v| {
+            v.name == "Err"
+                && v.fields.len() == 1
+                && matches!(
+                    types.data(v.fields[0]),
+                    l_types::TyData::Struct(sid)
+                        if types
+                            .struct_def(*sid)
+                            .map(|d| d.name == "std::io::Error")
+                            .unwrap_or(false)
+                )
+        });
+        if let (Some(o), Some(e)) = (ok, err) {
+            return Some((def.payload_offset, o as u32, e as u32));
+        }
+    }
+    None
+}
+
+/// GL-08（2027-01-02）：`Result<Metadata, Error>` 的布局（`metadata_result` 写 out 用）。
+fn result_metadata_error_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
+    for i in 0..types.len() {
+        let ty = l_types::TyId(i as u32);
+        let l_types::TyData::Enum(eid) = types.data(ty) else {
+            continue;
+        };
+        let Some(def) = types.enum_def(*eid) else {
+            continue;
+        };
+        let ok = def.variants.iter().position(|v| {
+            v.name == "Ok"
+                && v.fields.len() == 1
+                && matches!(
+                    types.data(v.fields[0]),
+                    l_types::TyData::Struct(sid)
+                        if types
+                            .struct_def(*sid)
+                            .map(|d| d.name == "std::fs::Metadata")
+                            .unwrap_or(false)
+                )
         });
         let err = def.variants.iter().position(|v| {
             v.name == "Err"
@@ -16782,6 +16871,28 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             );
                             ctx.out.push_str(&format!(
                                 "  call void @__man_std_fs_metadata(ptr {arr}, ptr {sp}, i64 {sl})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
+                        "fs.metadata_result" => {
+                            let (sv, _st) = emit_operand(ctx, &args[0]);
+                            let sp = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sp} = extractvalue {{ i8*, i64 }} {sv}, 0\n"
+                            ));
+                            let sl = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sl} = extractvalue {{ i8*, i64 }} {sv}, 1\n"
+                            ));
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_fs_metadata_result(ptr {arr}, ptr {sp}, i64 {sl})\n"
                             ));
                             let t = ctx.tmp();
                             ctx.out
