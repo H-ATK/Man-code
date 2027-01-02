@@ -9576,10 +9576,12 @@ impl<'a> Mono<'a> {
             if imp.trait_name.is_some() {
                 continue;
             }
-            let Type::Generic { name, .. } = &imp.self_ty else {
-                continue;
+            let root_matches = match &imp.self_ty {
+                Type::Generic { name, .. } => name == root && !imp.type_params.is_empty(),
+                Type::Named(n) => n == root && imp.type_params.is_empty(),
+                _ => false,
             };
-            if name != root {
+            if !root_matches {
                 continue;
             }
             if let Some(m) = imp
@@ -9592,6 +9594,9 @@ impl<'a> Mono<'a> {
             }
         }
         let (imp, m) = found?;
+        if matches!(&imp.self_ty, Type::Named(_)) && explicit_impl_args.is_some() {
+            return None;
+        }
         if imp.type_params.iter().any(|p| p.is_const)
             || m.type_params
                 .iter()
@@ -9641,11 +9646,20 @@ impl<'a> Mono<'a> {
                 return None;
             }
             let (impl_raw, method_raw) = raw.split_at(imp.type_params.len());
-            let impl_args = self.bind_args(root, &imp.type_params, impl_raw, span)?;
+            let impl_args = if imp.type_params.is_empty() {
+                Vec::new()
+            } else {
+                self.bind_args(root, &imp.type_params, impl_raw, span)?
+            };
             let method_args = self.bind_args(&m.name, &m.type_params, method_raw, span)?;
             (impl_args, method_args)
         };
-        let spec = self.request_type_instance(root, &impl_args, span)?;
+        let spec =
+            if self.generic_structs.contains_key(root) || self.generic_enums.contains_key(root) {
+                self.request_type_instance(root, &impl_args, span)?
+            } else {
+                root.to_string()
+            };
         let mut full_map: HashMap<String, Type> = HashMap::new();
         for (p, a) in imp.type_params.iter().zip(impl_args.iter()) {
             if !p.is_const {
@@ -10408,6 +10422,24 @@ impl<'a> Mono<'a> {
                                 *vspan,
                             )
                         {
+                            arg_expected = Some(params);
+                            Expr::Variant {
+                                path: vec![spec, mangled],
+                                span: *vspan,
+                            }
+                        } else {
+                            self.rewrite_expr(callee, map)
+                        }
+                    } else if path.len() == 2 && self.all_structs.contains_key(&path[0]) {
+                        if let Some((spec, mangled, params)) = self.try_generic_assoc_fn_call(
+                            &path[0],
+                            &path[1],
+                            None,
+                            args,
+                            map,
+                            expected.as_ref(),
+                            *vspan,
+                        ) {
                             arg_expected = Some(params);
                             Expr::Variant {
                                 path: vec![spec, mangled],
