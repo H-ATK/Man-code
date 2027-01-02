@@ -300,6 +300,48 @@ fn cross_package_internal_items_are_rejected() {
     }
 }
 
+/// GL-04e S2/S3 证据：`#[internal]` 常量不只禁止普通值引用，跨包出现在结构体字段的
+/// 数组长度与位域宽度常量表达式里同样必须在引用点报 `E-ITEM-INTERNAL`。
+#[test]
+fn cross_package_internal_const_in_length_and_bit_width_is_rejected() {
+    const LIBA_WIDTHS: &str = r#"#[internal]
+const LIBA_LEN: usize = 4
+
+#[internal]
+const LIBA_BITS: u8 = 3
+"#;
+    let cases: &[(&str, &str, &str)] = &[
+        (
+            "length",
+            "struct Buf {\n    data: [u8; LIBA_LEN],\n}\n\nfn main() i64 {\n    let b: Buf = Buf([0u8; 4])\n    return b.data[0] as i64\n}\n",
+            "`LIBA_LEN` 是包 `liba` 的 `#[internal]` 常量，不能从包 `app` 访问",
+        ),
+        (
+            "bit_width",
+            "struct Reg {\n    bits: u8 : LIBA_BITS,\n}\n\nfn main() i64 {\n    let r: Reg = Reg(1u8)\n    return r.bits as i64\n}\n",
+            "`LIBA_BITS` 是包 `liba` 的 `#[internal]` 常量，不能从包 `app` 访问",
+        ),
+    ];
+    for (tag, app, expect) in cases {
+        let (entry, _) = two_package_tree(
+            &format!("internal_const_{tag}"),
+            LIBA_WIDTHS,
+            &format!("{app}"),
+        );
+        let home = target_home(&format!("internal_const_{tag}"));
+        let (c, _, err) = run_env(&home, &["--check", entry.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{tag}] 跨包 internal 常量应被拒：{err}");
+        assert!(
+            err.contains("E-ITEM-INTERNAL"),
+            "[{tag}] 应报 E-ITEM-INTERNAL：{err}"
+        );
+        assert!(
+            err.contains(expect),
+            "[{tag}] 诊断应点名 internal 常量、属包与引用包：{err}"
+        );
+    }
+}
+
 /// S2 负例：`use liba::liba_internal` 导入跨包 internal 项 → 导入点即 `E-ITEM-INTERNAL`。
 #[test]
 fn use_import_of_cross_package_internal_is_rejected() {

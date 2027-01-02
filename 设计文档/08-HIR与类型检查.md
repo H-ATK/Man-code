@@ -363,7 +363,7 @@ infer(expr, expected):
 | `E-MATCH-NON-EXHAUSTIVE` | `match` 漏变体 | 少一个分支 | 补分支或 `_` |
 | `E-NOT-A-PLACE` | 赋值左边不是 place | `f() = 1` | 用变量/字段/下标/解引用 |
 | `E-ASSIGN-IMMUTABLE` | 写不可变 place | `let x = 1; x = 2` | `let mut` / `*mut T` |
-| `E-UNSUPPORTED` | 语义/降级不支持 | 用户泛型 `Foo<T>`、`let x: i64 = Q`（`const` 不可降级） | 见具体文案 |
+| `E-UNSUPPORTED` | 语义/降级不支持 | 已识别但 v1 未支持（如方法级泛型参数、用户 trait bound）、`let x: i64 = Q`（`const` 不可降级） | 见具体文案 |
 | `E-FORMAT-TYPE` | 插值类型不是 整数/`str`/`bool` | `"x=@{1.5}"` | 先转字符串 |
 | `E-FORMAT-NEEDS-FORMAT` | 把 `Format` 存进变量 | `let s = "x=@x"` | 写 `format(...)` |
 | `E-FORMAT-MISUSE` | `Format` 被当普通值（降级阶段） | 传 `Format` 参数 | 只能给 print/log/format |
@@ -414,7 +414,7 @@ alloc  opaque  global_allocator  derive  cfg  driver  task  fault_handler
 **已接受/已实现的属性（2026-12-14 实测）**：`repr(C)`（struct/enum）、`repr(packed)`（struct）、
 `repr(align(N))`（static/struct/enum）、`entry`、`interrupt`、`naked`、`domain`、`internal`、`override`、
 `unsafe`、`panic_handler`、`used`、`no_mangle`、`link_section`、`no_alloc`、`inline`、`cold`、`must_use`、
-`deprecated` 等；其中 `#[internal]` 只记录不强制（07 章 §3.2），`#[opaque]` 仍被拒。
+`deprecated` 等；其中包模式下顶层 `#[internal]` 已由 GL-04e v1 强制（07 章 §3.2.2；跨包 `E-ITEM-INTERNAL`），`#[opaque]` 仍被拒。
 
 > `repr(C)` 在 struct/enum 上**已允许**（P0-16/D24 修复），`packed` 仅 struct、`align` 三处；
 > 多参数 `#[repr(C, align(16))]` 不支持。详见 06 章 §3.3.3。

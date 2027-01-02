@@ -1208,7 +1208,43 @@ impl Resolver<'_> {
         best
     }
 
+    /// GL-04e：在任何类型/字段填充前先登记顶层 `#[internal]` 项。
+    ///
+    /// 数组长度、重复次数与位域宽度在字段填充（第 0.5 遍）就会求值；若等到第一遍
+    /// 登记 const/类型时才写 `internal_*`，这些常量表达式里的跨包引用会漏报
+    /// `E-ITEM-INTERNAL`。这里只记录声明元数据，不代替后续的属性校验与重复声明检查。
+    fn record_internal_decls(&mut self, items: &[ast::Item]) {
+        for item in items {
+            match item {
+                Item::Fn(f) if f.attrs.iter().any(|a| a.name == "internal") => {
+                    let pkg = self.pkg_of(f.span);
+                    self.internal_fns.entry(f.name.clone()).or_insert(pkg);
+                }
+                Item::Const(c) if c.name != "_" && c.attrs.iter().any(|a| a.name == "internal") => {
+                    let pkg = self.pkg_of(c.span);
+                    self.internal_consts.entry(c.name.clone()).or_insert(pkg);
+                }
+                Item::Static {
+                    name, attrs, span, ..
+                } if attrs.iter().any(|a| a.name == "internal") => {
+                    let pkg = self.pkg_of(*span);
+                    self.internal_statics.entry(name.clone()).or_insert(pkg);
+                }
+                Item::Struct(s) if s.attrs.iter().any(|a| a.name == "internal") => {
+                    let pkg = self.pkg_of(s.span);
+                    self.internal_types.entry(s.name.clone()).or_insert(pkg);
+                }
+                Item::Enum(e) if e.attrs.iter().any(|a| a.name == "internal") => {
+                    let pkg = self.pkg_of(e.span);
+                    self.internal_types.entry(e.name.clone()).or_insert(pkg);
+                }
+                _ => {}
+            }
+        }
+    }
+
     fn run(&mut self, program: &ast::Program) {
+        self.record_internal_decls(&program.items);
         // GL-11a R3：**先收集顶层 const 声明**（名字 → 声明类型 + 初值 AST），供数组长度/重复次数解析。
         // 必须早于第 0 遍的 struct 字段布局（`struct S { a: [u8; LEN] }` 需要 LEN 的值）。
         for item in &program.items {
