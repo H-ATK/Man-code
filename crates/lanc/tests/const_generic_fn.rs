@@ -1783,3 +1783,39 @@ fn main() i64 {
         "const 求值泛型枚举 const 方法（Opt::<usize>::Some/None、impl<T> 与具体 impl、turbofish 模式）应 exit 0：{out}{err}"
     );
 }
+
+#[test]
+fn const_generic_fn_match_scrutinee_ref_run() {
+    let body = r#"
+const fn inc(p: &mut usize, v: usize) usize {
+    *p += v
+    return *p
+}
+const fn m1(x: usize) usize {
+    let mut a = x
+    return match inc(&mut a, 2usize) {
+        3usize => 1usize,
+        _ => 0usize
+    }
+}
+const fn m2(x: usize) usize {
+    let mut a = x
+    return match inc(&mut a, 1usize) {
+        2usize => a + 1usize,
+        _ => 0usize
+    }
+}
+fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
+fn main() i64 {
+    if buf::<m1(1usize)>([0u8; 1]) != 1i64 { return 1i64 }
+    if buf::<m2(1usize)>([0u8; 3]) != 3i64 { return 2i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("match-scrutinee-ref", body, "--run");
+    assert_eq!(
+        c,
+        Some(0),
+        "const 求值 match scrutinee 中的引用实参调用（match inc(&mut a, 2) ...）应 exit 0：{out}{err}"
+    );
+}

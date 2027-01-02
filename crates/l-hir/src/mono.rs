@@ -5095,6 +5095,19 @@ impl<'a> Mono<'a> {
                 path: vec![name.clone(), rest[0].clone()],
                 span: *span,
             }),
+            // 2027-01-02 GL-11a：`match` scrutinee 先内联引用实参调用（scrutinee 总会求值；
+            // 分支体保持不提前求值，避免未选中分支的副作用被提前执行）。
+            Expr::Match {
+                scrutinee,
+                arms,
+                span,
+            } => Ok(Expr::Match {
+                scrutinee: Box::new(
+                    self.inline_ref_calls_in_expr(scrutinee, env, bound, depth, fuel)?,
+                ),
+                arms: arms.clone(),
+                span: *span,
+            }),
             other => Ok(other.clone()),
         }
     }
