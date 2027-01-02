@@ -472,6 +472,54 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-TYPE-MISMATCH",
         ),
         (
+            "alloc_region_new_wrong_arity",
+            "let _r: Region = std::alloc::region_new(0i64 as *mut u8)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "alloc_region_new_wrong_base",
+            "let _r: Region = std::alloc::region_new(1i64, 8usize)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "alloc_region_new_wrong_len",
+            "let _r: Region = std::alloc::region_new(0i64 as *mut u8, 8i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "alloc_region_alloc_wrong_region",
+            "let _o: Option<*mut u8> = std::alloc::region_alloc(1i64, 8usize, 8usize)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "alloc_region_alloc_wrong_size",
+            "let mut r = std::alloc::region_new(0i64 as *mut u8, 64usize)\n    let _o = std::alloc::region_alloc(&mut r, 8i64, 8usize)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "alloc_region_alloc_wrong_align",
+            "let mut r = std::alloc::region_new(0i64 as *mut u8, 64usize)\n    let _o = std::alloc::region_alloc(&mut r, 8usize, 8i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "alloc_region_reset_wrong_region",
+            "std::alloc::region_reset(1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "alloc_region_copy_rejected",
+            "let a = std::alloc::region_new(0i64 as *mut u8, 64usize)\n    let b: Region = a\n    let c: Region = a\n    let _ = b\n    let _ = c",
+            vec!["--check"],
+            "E-USE-AFTER-MOVE",
+        ),
+        (
             "freestanding_io_stdin",
             "let _s: Stdin = std::io::stdin()",
             vec!["--check", "--freestanding"],
@@ -1200,6 +1248,145 @@ fn main() i64 {{
     let sp = p.to_str().expect("utf8").to_string();
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "try_alloc 程序应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-08/GL-11c：`std::alloc::Region`（固定预算 bump 分配器）v1。
+/// 绝对地址对齐、连续 bump、容量耗尽/非法对齐返回 None、reset 整体回收后复用、
+/// 非对齐基址仍返回对齐指针、零长度 Region 不可分配。
+#[test]
+fn host_std_alloc_region_bump_reset_and_bounds() {
+    let home = prepare("home_region");
+    let dir = prepare("region");
+    let src = format!(
+        r#"{HDR}static mut B: [u8; 64] = [0u8; 64]
+use std::alloc::Region
+fn main() i64 {{
+    let mut base: *mut u8 = 0i64 as *mut u8
+    unsafe {{ base = B as *mut u8 }}
+    let mut r: Region = std::alloc::region_new(base, 64usize)
+    let p1 = std::alloc::region_alloc(&mut r, 3usize, 8usize)
+    let q1: *mut u8 = match p1 {{ Option::Some(x) => x, Option::None => 0i64 as *mut u8 }}
+    if q1 as usize == 0usize {{ return 1i64 }}
+    if (q1 as usize) % 8usize != 0usize {{ return 2i64 }}
+    let p2 = std::alloc::region_alloc(&mut r, 5usize, 8usize)
+    let q2: *mut u8 = match p2 {{ Option::Some(x) => x, Option::None => 0i64 as *mut u8 }}
+    if q2 as usize == 0usize {{ return 3i64 }}
+    if (q2 as usize) % 8usize != 0usize {{ return 4i64 }}
+    if (q2 as usize) - (q1 as usize) != 8usize {{ return 5i64 }}
+    unsafe {{
+        *q1 = 65u8
+        *q2 = 66u8
+    }}
+    let p3 = std::alloc::region_alloc(&mut r, 100usize, 8usize)
+    match p3 {{ Option::Some(_x) => {{ return 6i64 }}, Option::None => {{}} }}
+    let bad = std::alloc::region_alloc(&mut r, 8usize, 3usize)
+    match bad {{ Option::Some(_x) => {{ return 7i64 }}, Option::None => {{}} }}
+    let bad0 = std::alloc::region_alloc(&mut r, 8usize, 0usize)
+    match bad0 {{ Option::Some(_x) => {{ return 8i64 }}, Option::None => {{}} }}
+    std::alloc::region_reset(&mut r)
+    if r.cursor != 0usize {{ return 9i64 }}
+    let p4 = std::alloc::region_alloc(&mut r, 64usize, 1usize)
+    match p4 {{ Option::Some(_x) => {{}}, Option::None => {{ return 10i64 }} }}
+    let p5 = std::alloc::region_alloc(&mut r, 1usize, 8usize)
+    match p5 {{ Option::Some(_x) => {{ return 11i64 }}, Option::None => {{}} }}
+    let base2: *mut u8 = (base as usize + 1usize) as *mut u8
+    let mut r2: Region = std::alloc::region_new(base2, 63usize)
+    let p6 = std::alloc::region_alloc(&mut r2, 1usize, 8usize)
+    let q6: *mut u8 = match p6 {{ Option::Some(x) => x, Option::None => 0i64 as *mut u8 }}
+    if q6 as usize == 0usize {{ return 12i64 }}
+    if (q6 as usize) % 8usize != 0usize {{ return 13i64 }}
+    if (q6 as usize) < (base2 as usize) {{ return 14i64 }}
+    let mut rz: Region = std::alloc::region_new(base, 0usize)
+    let pz = std::alloc::region_alloc(&mut rz, 1usize, 8usize)
+    match pz {{ Option::Some(_x) => {{ return 15i64 }}, Option::None => {{}} }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "Region 程序应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-08/GL-11c：`Region` 的构造/bump/reset 是纯计算，不分配、不阻塞，
+/// `#[no_alloc]`（以及 ISR 同族检查）允许使用固定预算 Region。
+#[test]
+fn no_alloc_function_can_use_region() {
+    let home = prepare("home_noalloc_region");
+    let dir = prepare("noalloc_region");
+    let src = format!(
+        r#"{HDR}static mut B: [u8; 64] = [0u8; 64]
+use std::alloc::Region
+#[no_alloc]
+fn f(base: *mut u8) i64 {{
+    let mut r: Region = std::alloc::region_new(base, 64usize)
+    let p = std::alloc::region_alloc(&mut r, 8usize, 8usize)
+    match p {{
+        Option::Some(_x) => {{
+            std::alloc::region_reset(&mut r)
+            return 0i64
+        }}
+        Option::None => {{ return 1i64 }}
+    }}
+}}
+fn main() i64 {{
+    let mut base: *mut u8 = 0i64 as *mut u8
+    unsafe {{ base = B as *mut u8 }}
+    return f(base)
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--check", &sp], &[]);
+    assert_eq!(
+        c,
+        Some(0),
+        "no_alloc 使用 Region 应通过 --check：{out}{err}"
+    );
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "no_alloc 使用 Region 应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-08/GL-11c：Region 不依赖 OS/分配器，64 位 freestanding 也应可用
+/// （`use std::alloc::Region` 与 Region 家族不被 STD-UNAVAILABLE/NO-ALLOC 总门阻挡）。
+#[test]
+fn region_available_on_freestanding_without_os_or_allocator() {
+    let home = prepare("home_region_free");
+    let dir = prepare("region_free");
+    let src = format!(
+        r#"{HDR}static mut B: [u8; 64] = [0u8; 64]
+use std::alloc::Region
+fn main() i64 {{
+    let mut base: *mut u8 = 0i64 as *mut u8
+    unsafe {{ base = B as *mut u8 }}
+    let mut r: Region = std::alloc::region_new(base, 64usize)
+    let p = std::alloc::region_alloc(&mut r, 8usize, 8usize)
+    match p {{
+        Option::Some(_x) => {{ return 0i64 }}
+        Option::None => {{ return 1i64 }}
+    }}
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--check", "--freestanding", &sp], &[]);
+    assert_eq!(
+        c,
+        Some(0),
+        "freestanding 使用 Region 应通过 --check：{out}{err}"
+    );
+    let (c, out, err) = run_env(&home, &["--emit-ir", "--freestanding", &sp], &[]);
+    assert_eq!(c, Some(0), "freestanding Region 应能生成 IR：{out}{err}");
+    assert!(
+        out.contains("__man_std_alloc_region_alloc"),
+        "freestanding IR 应含 Region helper：{out}"
+    );
 }
 
 /// 负例：`#[no_alloc]` 函数调用 `std::alloc::try_alloc*` → `E-UNSUPPORTED`（alloc_usage 分类把

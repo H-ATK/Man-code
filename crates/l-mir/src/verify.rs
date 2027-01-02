@@ -847,6 +847,14 @@ fn unknown_external_usage(mir: &Mir) -> Vec<Option<String>> {
                     continue;
                 };
                 match callee {
+                    // GL-08/GL-11c（2027-01-02）：`Region` 的构造/bump/reset 是纯计算，
+                    // 不调用 malloc/free，也不阻塞；`#[no_alloc]`/ISR 允许使用固定预算 Region。
+                    Callee::Lib { lib, name }
+                        if lib == "std"
+                            && matches!(
+                                name.as_str(),
+                                "alloc.region_new" | "alloc.region_alloc" | "alloc.region_reset"
+                            ) => {}
                     Callee::Lib { lib, name } => {
                         if direct[i].is_none() {
                             direct[i] = Some(format!("库函数 `{lib}::{name}`"));

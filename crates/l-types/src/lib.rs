@@ -520,6 +520,7 @@ impl TyData {
                 .map(|def| {
                     // 23 章 SYN-2：`CriticalSection` 令牌析构必须恢复先前的 IF（见 codegen drop glue）
                     def.name == CRITICAL_SECTION_TYPE
+                        || def.name == "std::alloc::Region"
                         || table.drop_structs.contains(&id.0)
                         || def
                             .fields
@@ -597,6 +598,7 @@ impl TyData {
                 .map(|def| {
                     // 23 章 SYN-2：临界区令牌**非 Copy**（复制令牌 = 多次恢复 IF / 跨作用域逃逸）
                     def.name != CRITICAL_SECTION_TYPE
+                        && def.name != "std::alloc::Region"
                         && !table.drop_structs.contains(&id.0)
                         && def.fields.iter().all(|f| table.data(f.ty).is_copy(table))
                 })

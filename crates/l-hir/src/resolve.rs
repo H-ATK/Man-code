@@ -1981,7 +1981,13 @@ impl Resolver<'_> {
         // GL-08 G8-5a：`use std[::...]` 能力门——目标没有 OS（`has_os=false`：freestanding/裸机、
         // wasm32、thumbv8m、UEFI）时 `std` 不可用 → `E-PLATFORM-STD-UNAVAILABLE`（24 章 §4.7 R-24.7-d）。
         // host 目标不在此报错：`std` 尚未实现，仍走既有 `E-LIB-NOT-FOUND`（不假称 `std` 已可用）。
-        if u.path.first().map(|s| s == "std").unwrap_or(false) && !self.platform.std_available() {
+        let region_import = u.path.first().map(|s| s == "std").unwrap_or(false)
+            && u.path.get(1).map(|s| s == "alloc").unwrap_or(false)
+            && u.path.last().map(|s| is_region_member(s)).unwrap_or(false);
+        if u.path.first().map(|s| s == "std").unwrap_or(false)
+            && !self.platform.std_available()
+            && !region_import
+        {
             self.diags.push(
                 Diagnostic::error(
                     codes::PLATFORM_STD_UNAVAILABLE,
@@ -2016,12 +2022,13 @@ impl Resolver<'_> {
                 || (module == "path" && member == "Path")
                 || (module == "fs" && member == "Path")
                 || (module == "fs" && member == "OpenMode")
+                || (module == "alloc" && member == "Region")
                 || (module == "io" && (member == "Stdout" || member == "Stderr"))
                 || (module == "io" && (member == "Stdin" || member == "IoError"))
             {
                 return;
             }
-            if let Some((code, reason)) = self.std_module_cap_gate(&module) {
+            if let Some((code, reason)) = self.std_module_cap_gate(&module, &member) {
                 self.diags.push(
                     Diagnostic::error(
                         code,
@@ -2376,6 +2383,9 @@ impl Resolver<'_> {
                     // GL-08（2027-01-02）：`std::fs::OpenMode` 最小集（Read/Write/Append/ReadWrite）；
                     // v1 供双参数 `std::fs::open(path, mode)` 使用。
                     open_mode_ty_for(&mut self.types)
+                } else if name == "Region" {
+                    // GL-08/GL-11c（2027-01-02）：`std::alloc::Region`（固定预算 bump 分配器）。
+                    region_ty_for(&mut self.types)
                 } else {
                     self.diags.push(
                         Diagnostic::error(
@@ -9016,7 +9026,16 @@ impl Resolver<'_> {
     /// GL-08（2027-01-02）：std 能力模块 → PlatformSpec 能力位门（模块能力位为假时的诊断码与原因）。
     /// `fs`→has_fs、`thread`→has_threads、`time`→has_time、`io`→has_stdio；`env`/`process` 依赖 OS
     /// → has_os（E-PLATFORM-STD-UNAVAILABLE）。能力位为真时返回 None（由调用点决定是否已接入）。
-    fn std_module_cap_gate(&self, module: &str) -> Option<(&'static str, &'static str)> {
+    fn std_module_cap_gate(
+        &self,
+        module: &str,
+        member: &str,
+    ) -> Option<(&'static str, &'static str)> {
+        // GL-08/GL-11c：Region 是调用方提供的固定预算内存，不需要 OS/分配器能力；
+        // 64 位目标（含 freestanding）可用；`try_alloc*` 仍走下面的 host 分配门。
+        if module == "alloc" && is_region_member(member) {
+            return None;
+        }
         match module {
             "fs" => {
                 if !self.platform.has_fs {
@@ -9107,7 +9126,10 @@ impl Resolver<'_> {
     /// GL-08（2027-01-02）：host std 运行时首切片——仅 64 位且有 OS 目标；导出表由
     /// [`std_runtime_export`] 决定。返回内部名（`env.var` 等）→ `Callee::Lib{lib:"std", name}`。
     fn std_runtime_export_ok(&self, module: &str, member: &str) -> Option<&'static str> {
-        if !self.platform.has_os || self.types.target().pointer_bits != 64 {
+        if self.types.target().pointer_bits != 64 {
+            return None;
+        }
+        if !self.platform.has_os && !is_region_member(member) {
             return None;
         }
         std_runtime_export(module, member)
@@ -9120,7 +9142,7 @@ impl Resolver<'_> {
         let what = path.join("::");
         let module = path.get(1).map(|s| s.as_str()).unwrap_or("");
         let member = path.last().map(|s| s.as_str()).unwrap_or("");
-        if let Some((code, reason)) = self.std_module_cap_gate(module) {
+        if let Some((code, reason)) = self.std_module_cap_gate(module, member) {
             self.diags.push(
                 Diagnostic::error(
                     code,
@@ -9709,6 +9731,33 @@ fn open_mode_ty_for(types: &mut TypeTable) -> TyId {
     )
 }
 
+/// GL-08/GL-11c（2027-01-02）：内建 `std::alloc::Region`（`{base, len, cursor}`；v1 固定预算）。
+fn region_ty_for(types: &mut TypeTable) -> TyId {
+    let name = "std::alloc::Region";
+    if let Some(t) = types.struct_named(name) {
+        return t;
+    }
+    let u8_ty = types.u8();
+    let base_ty = types.ptr(true, u8_ty);
+    let usize_ty = types.usize();
+    types.define_struct(
+        name,
+        vec![
+            ("base".to_string(), base_ty),
+            ("len".to_string(), usize_ty),
+            ("cursor".to_string(), usize_ty),
+        ],
+    )
+}
+
+/// GL-08/GL-11c（2027-01-02）：不依赖 OS/分配器的 Region 家族成员（类型 + 三个纯计算入口）。
+fn is_region_member(member: &str) -> bool {
+    matches!(
+        member,
+        "Region" | "region_new" | "region_alloc" | "region_reset"
+    )
+}
+
 /// GL-08（2027-01-02）：host std 运行时首切片导出表（仅 64 位有 OS 目标；见 [`Resolver::std_runtime_export_ok`]）。
 /// 这些名字反映射为 `Callee::Lib{lib:"std", name}`；codegen 发 libc helper（env::var →
 /// getenv+UTF-8 校验；fs::read_to_string → fopen/fread 循环 + UTF-8 校验；fs::write_string →
@@ -9768,6 +9817,9 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("io", "flush_file") => Some("fs.flush_file"),
         ("alloc", "try_alloc") => Some("alloc.try_alloc"),
         ("alloc", "try_alloc_zeroed") => Some("alloc.try_alloc_zeroed"),
+        ("alloc", "region_new") => Some("alloc.region_new"),
+        ("alloc", "region_alloc") => Some("alloc.region_alloc"),
+        ("alloc", "region_reset") => Some("alloc.region_reset"),
         _ => None,
     }
 }

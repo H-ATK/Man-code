@@ -1920,6 +1920,90 @@ impl Checker<'_> {
                 }
                 Some(option_ty_for(self.types, ptr_u8))
             }
+            "alloc.region_new" => {
+                let u8_ty = self.types.u8();
+                let ptr_u8 = self.types.ptr(true, u8_ty);
+                let usize_ty = self.types.usize();
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::alloc::region_new` 需要 2 个参数：`std::alloc::region_new(base: *mut u8, len: usize) -> Region`",
+                    ));
+                } else {
+                    if let Some(t) = self.infer(&mut args[0], Some(ptr_u8)) {
+                        self.expect(t, ptr_u8, args[0].span, "std::alloc::region_new 的基址参数");
+                    }
+                    if let Some(t) = self.infer(&mut args[1], Some(usize_ty)) {
+                        self.expect(
+                            t,
+                            usize_ty,
+                            args[1].span,
+                            "std::alloc::region_new 的长度参数",
+                        );
+                    }
+                }
+                Some(region_ty_for(self.types))
+            }
+            "alloc.region_alloc" => {
+                let region_ty = region_ty_for(self.types);
+                let region_ref = self.types.reference(true, region_ty);
+                let u8_ty = self.types.u8();
+                let ptr_u8 = self.types.ptr(true, u8_ty);
+                let usize_ty = self.types.usize();
+                if args.len() != 3 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::alloc::region_alloc` 需要 3 个参数：`std::alloc::region_alloc(region: &mut Region, size: usize, align: usize) -> Option<*mut u8>`",
+                    ));
+                } else {
+                    if let Some(t) = self.infer(&mut args[0], Some(region_ref)) {
+                        self.expect(
+                            t,
+                            region_ref,
+                            args[0].span,
+                            "std::alloc::region_alloc 的区域参数",
+                        );
+                    }
+                    if let Some(t) = self.infer(&mut args[1], Some(usize_ty)) {
+                        self.expect(
+                            t,
+                            usize_ty,
+                            args[1].span,
+                            "std::alloc::region_alloc 的大小参数",
+                        );
+                    }
+                    if let Some(t) = self.infer(&mut args[2], Some(usize_ty)) {
+                        self.expect(
+                            t,
+                            usize_ty,
+                            args[2].span,
+                            "std::alloc::region_alloc 的对齐参数",
+                        );
+                    }
+                }
+                Some(option_ty_for(self.types, ptr_u8))
+            }
+            "alloc.region_reset" => {
+                let region_ty = region_ty_for(self.types);
+                let region_ref = self.types.reference(true, region_ty);
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::alloc::region_reset` 需要 1 个参数：`std::alloc::region_reset(region: &mut Region)`",
+                    ));
+                } else if let Some(t) = self.infer(&mut args[0], Some(region_ref)) {
+                    self.expect(
+                        t,
+                        region_ref,
+                        args[0].span,
+                        "std::alloc::region_reset 的区域参数",
+                    );
+                }
+                Some(self.types.unit())
+            }
             "process.args" => {
                 if !args.is_empty() {
                     self.diags.push(Diagnostic::error(
@@ -11498,6 +11582,25 @@ fn open_mode_ty_for(types: &mut TypeTable) -> TyId {
             ("Write".to_string(), vec![]),
             ("Append".to_string(), vec![]),
             ("ReadWrite".to_string(), vec![]),
+        ],
+    )
+}
+
+/// 2027-01-02 GL-08/GL-11c：内建 `std::alloc::Region`（固定预算 bump 分配器状态）。
+fn region_ty_for(types: &mut TypeTable) -> TyId {
+    let name = "std::alloc::Region";
+    if let Some(t) = types.struct_named(name) {
+        return t;
+    }
+    let u8_ty = types.u8();
+    let base_ty = types.ptr(true, u8_ty);
+    let usize_ty = types.usize();
+    types.define_struct(
+        name,
+        vec![
+            ("base".to_string(), base_ty),
+            ("len".to_string(), usize_ty),
+            ("cursor".to_string(), usize_ty),
         ],
     )
 }
