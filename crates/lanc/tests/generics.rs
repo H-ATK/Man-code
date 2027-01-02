@@ -1695,6 +1695,10 @@ impl Leaf {
     fn pick<U: Copy>(&self, y: U) U {
         return y
     }
+    fn via_self<U>(&self, y: U) U {
+        let z: U = self.id::<U>(y)
+        return z
+    }
 }
 struct Boxed<T> {
     inner: T,
@@ -1706,6 +1710,9 @@ impl<T> Boxed<T> {
     fn inner_value(&self) T {
         return self.inner
     }
+}
+struct Holder {
+    leaf: Leaf,
 }"#],
         r#"    let leaf: Leaf = Leaf(1i64)
     let a: i64 = leaf.id(7i64)
@@ -1718,6 +1725,15 @@ impl<T> Boxed<T> {
     let d: u8 = boxed.put(9u8)
     if d != 9u8 { return 4i64 }
     if boxed.inner_value() != 5i64 { return 5i64 }
+    let e: i64 = leaf.via_self(6i64)
+    if e != 6i64 { return 6i64 }
+    let holder: Holder = Holder(Leaf(3i64))
+    let f: i64 = holder.leaf.id(4i64)
+    if f != 4i64 { return 7i64 }
+    let mut leaves: Vec<Leaf> = vec_new()
+    vec_push(leaves, Leaf(5i64))
+    let g: i64 = leaves[0].id(8i64)
+    if g != 8i64 { return 8i64 }
     return 0i64"#,
     );
     let src = source("generic_methods", "generic_methods_pos.man", &text);
@@ -1732,6 +1748,7 @@ impl<T> Boxed<T> {
         "inherent_Leaf_pick$i64",
         "inherent_Boxed$i64_put$u8",
         "inherent_Boxed$i64_inner_value",
+        "inherent_Leaf_via_self$i64",
     ] {
         assert!(mir.contains(inst), "MIR 应含方法实例 {inst}：\n{mir}");
     }

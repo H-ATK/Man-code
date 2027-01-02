@@ -60,4 +60,4 @@
 39. **R39 CI/独立复核/verify/L2/文档验收**：修复复验；P0 不 waiver。
 40. **R40 外部审计/试用/用户决策 + 真实交接**：外部依赖如未到则如实列出；不假完成；40 轮边界按 D530 交班。
 
-- **状态（2027-01-02）**：R2 未完成（继续 GL-04b 收口；第 10 轮续）——泛型 trait const 形参默认/省略实参落地（`trait Fixed<const N: usize = 2>` 的 impl/bound/`dyn` 省略补 `Fixed$k2`；常量默认经求值，缺省/求值失败 fail-closed；方法签名按 N 实例校验）；generics 30/30、const 47/47、package_visibility 15/15、checks trait 13/13、l-hir resolve/visibility、前端 parser/contract/dump、check/fmt/doc_budget 与 conformance --no-run 通过；同步 05/06/08/22；剩余完整推断、trait impl 方法级泛型、未实例化泛型体检查、HashMap<K,V> 全泛型 dogfood、LSP 展示；下一轮继续 GL-04b，不进入 R3。
+- **状态（2027-01-02）**：R2 未完成（继续 GL-04b 收口；第 11 轮续）——方法级泛型接收者轻量推断扩展到 `self`/结构体字段/`Vec` 与数组下标（泛型 impl 方法经 `self` 调用显式方法 turbofish 也跑通；复杂链式仍 fail-closed）；generics 30/30（增强现有正例）、const 47/47、package_visibility 15/15、checks trait 13/13、l-hir resolve/visibility、前端 parser/contract/dump、check/fmt/doc_budget 与 conformance --no-run 通过；同步 06/计划；剩余完整推断、trait impl 方法级泛型、未实例化泛型体检查、HashMap<K,V> 全泛型 dogfood、LSP 展示；下一轮继续 GL-04b，不进入 R3。

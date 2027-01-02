@@ -1244,6 +1244,8 @@ struct Mono<'a> {
     ctx_span: Span,
     /// 重写函数体期间的轻量局部类型环境（隐式泛型实参推断用；仅含参数与可确定类型的局部）。
     infer_locals: HashMap<String, Type>,
+    /// 当前正在重写的 impl 方法的具体 self 类型（供 `self` 接收者推断；顶层函数为 None）。
+    current_self_ty: Option<Type>,
     max_bytes: usize,
     total_bytes: usize,
     /// 当前实例化上下文的 const 参数值（`N` → 4、`B` → true；2027-01-01 起含 bool）。
@@ -1458,6 +1460,7 @@ impl<'a> Mono<'a> {
             budget_reported: false,
             ctx_span: Span::empty(0),
             infer_locals: HashMap::new(),
+            current_self_ty: None,
             max_bytes,
             total_bytes: 0,
             cur_consts: HashMap::new(),
@@ -8090,6 +8093,11 @@ impl<'a> Mono<'a> {
         for p in &params {
             self.infer_locals.insert(p.name.clone(), p.ty.clone());
         }
+        if f.receiver.is_some() {
+            if let Some(st) = &self.current_self_ty {
+                self.infer_locals.insert("self".to_string(), st.clone());
+            }
+        }
         let body = self.rewrite_block(&f.body, map);
         self.infer_locals = saved_locals;
         FnDecl {
@@ -8443,6 +8451,53 @@ impl<'a> Mono<'a> {
                     Some(Type::Named(path[0].clone()))
                 } else {
                     None
+                }
+            }
+            Expr::Field { base, name, .. } => {
+                let base_ty = self.infer_expr_type(base, map)?;
+                let mut ty = self.normalize_instance_type(&base_ty, 0);
+                while let Type::Ref { inner, .. } = ty {
+                    ty = *inner;
+                }
+                match ty {
+                    Type::Named(n) => {
+                        let st = self.all_structs.get(&n)?;
+                        let f = st.fields.iter().find(|f| f.name == *name)?;
+                        Some(subst_type(&f.ty, map))
+                    }
+                    Type::Generic { name: gname, args } => {
+                        if gname == "Box" {
+                            return args.first().cloned();
+                        }
+                        let st = self.generic_structs.get(&gname)?;
+                        let tmap: HashMap<String, Type> = st
+                            .type_params
+                            .iter()
+                            .zip(args.iter())
+                            .filter(|(p, _)| !p.is_const)
+                            .map(|(p, a)| (p.name.clone(), subst_type(a, map)))
+                            .collect();
+                        let f = st.fields.iter().find(|f| f.name == *name)?;
+                        Some(subst_type(&f.ty, &tmap))
+                    }
+                    Type::Tuple(items) => name
+                        .parse::<usize>()
+                        .ok()
+                        .and_then(|idx| items.get(idx).cloned()),
+                    _ => None,
+                }
+            }
+            Expr::Index { base, .. } => {
+                let base_ty = self.infer_expr_type(base, map)?;
+                let mut ty = self.normalize_instance_type(&base_ty, 0);
+                while let Type::Ref { inner, .. } = ty {
+                    ty = *inner;
+                }
+                match ty {
+                    Type::Array { elem, .. } => Some(*elem),
+                    Type::Slice { elem } => Some(*elem),
+                    Type::Generic { name, args } if name == "Vec" => args.first().cloned(),
+                    _ => None,
                 }
             }
             Expr::Tuple { elems, .. } => {
@@ -8977,7 +9032,11 @@ impl<'a> Mono<'a> {
         let prev_suffixes = std::mem::take(&mut self.cur_const_suffixes);
         self.cur_consts = consts;
         self.cur_const_suffixes = const_suffixes;
+        let saved_self = self
+            .current_self_ty
+            .replace(Type::Named(self_ty_spec.clone()));
         let nf = self.rewrite_fn(m, &full_map, &mangled);
+        self.current_self_ty = saved_self;
         self.cur_consts = prev_consts;
         self.cur_const_suffixes = prev_suffixes;
         self.generated_impls.push(Item::Impl(ImplDecl {
@@ -9318,18 +9377,22 @@ impl<'a> Mono<'a> {
             Some(base) => Some(self.concrete_trait_name(base, &imp.trait_args, map, imp.span)?),
             None => None,
         };
+        let self_ty = self.ty(&imp.self_ty, map);
+        let saved_self = self.current_self_ty.replace(self_ty.clone());
+        let methods: Vec<FnDecl> = imp
+            .methods
+            .iter()
+            .filter(|m| m.type_params.is_empty())
+            .map(|m| self.rewrite_fn(m, map, &m.name))
+            .collect();
+        self.current_self_ty = saved_self;
         Some(ImplDecl {
             attrs: imp.attrs.clone(),
             type_params: Vec::new(),
             trait_name,
             trait_args: Vec::new(),
-            self_ty: self.ty(&imp.self_ty, map),
-            methods: imp
-                .methods
-                .iter()
-                .filter(|m| m.type_params.is_empty())
-                .map(|m| self.rewrite_fn(m, map, &m.name))
-                .collect(),
+            self_ty,
+            methods,
             span: imp.span,
         })
     }
@@ -9817,6 +9880,9 @@ impl<'a> Mono<'a> {
                     }
                 }
             }
+            let saved_self = self
+                .current_self_ty
+                .replace(Type::Named(ty_spec.to_string()));
             let mut methods = Vec::new();
             for m in &tpl.methods {
                 if !m.type_params.is_empty() {
@@ -9825,6 +9891,7 @@ impl<'a> Mono<'a> {
                 let nf = self.rewrite_fn(m, &map, &m.name);
                 methods.push(nf);
             }
+            self.current_self_ty = saved_self;
             self.cur_consts = savemap;
             self.cur_const_suffixes = savesuffixes;
             self.generated_impls.push(Item::Impl(ImplDecl {
