@@ -693,6 +693,12 @@ pub enum Rvalue {
         n: Operand,
         ty: TyId,
     },
+    /// 2027-01-02 GL-11c/GL-08：`string_with_capacity(n) -> String`——预分配 n 字节容量；
+    /// n==0 不分配；malloc 失败 panic。
+    StringWithCapacity {
+        n: Operand,
+        ret: TyId,
+    },
     /// 第 252 轮：`string_reserve(s, additional)`——保证 `cap >= len + additional`；溢出/失败 panic
     StringReserve {
         string: Place,

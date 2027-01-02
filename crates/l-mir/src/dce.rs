@@ -432,6 +432,7 @@ fn mark_rvalue(value: &Rvalue, read: &mut [u8]) {
             mark_operand(s, read);
         }
         Rvalue::StringTryWithCapacity { n, .. } => mark_operand(n, read),
+        Rvalue::StringWithCapacity { n, .. } => mark_operand(n, read),
         Rvalue::StringReserve {
             string, additional, ..
         }
@@ -755,6 +756,7 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::StringPushStr { .. }
         | Rvalue::StringTryPushStr { .. }
         | Rvalue::StringTryWithCapacity { .. }
+        | Rvalue::StringWithCapacity { .. }
         | Rvalue::StringReserve { .. }
         | Rvalue::StringTryReserve { .. }
         | Rvalue::StringClear { .. }

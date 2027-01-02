@@ -2480,6 +2480,8 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
     let mut need_try_push_str = false;
     // 2027-01-02 GL-11c/GL-08：`string_try_with_capacity` 的 helper。
     let mut need_try_with_capacity = false;
+    // 2027-01-02 GL-11c/GL-08：`string_with_capacity` 的 helper。
+    let mut need_string_with_capacity = false;
     let mut need_truncate = false;
     let mut need_shrink = false;
     // 第 257 轮：`string_pop`/`string_remove`/`string_insert` helper。
@@ -2535,6 +2537,9 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
                         }
                         l_mir::Rvalue::StringTryWithCapacity { .. } => {
                             need_try_with_capacity = true;
+                        }
+                        l_mir::Rvalue::StringWithCapacity { .. } => {
+                            need_string_with_capacity = true;
                         }
                         l_mir::Rvalue::StringTruncate { .. } => need_truncate = true,
                         l_mir::Rvalue::StringShrinkToFit { .. } => need_shrink = true,
@@ -4917,6 +4922,32 @@ store:
   ret i1 true
 fail:
   ret i1 false
+}
+
+"#,
+        );
+    }
+    // 2027-01-02 GL-11c/GL-08：`string_with_capacity(n) -> String` 的 helper——
+    // n==0 返回空串（不分配）；否则 malloc(n) 失败 panic，成功返回 {ptr, 0, n}。
+    if need_string_with_capacity {
+        out.push_str(
+            r#"define { i8*, i64, i64 } @__man_string_with_capacity(i64 %n) {
+entry:
+  %zero = icmp eq i64 %n, 0
+  br i1 %zero, label %empty, label %alloc
+empty:
+  ret { i8*, i64, i64 } zeroinitializer
+alloc:
+  %buf = call ptr @malloc(i64 %n)
+  %isnull = icmp eq ptr %buf, null
+  br i1 %isnull, label %bail, label %ok
+ok:
+  %v0 = insertvalue { i8*, i64, i64 } zeroinitializer, ptr %buf, 0
+  %v1 = insertvalue { i8*, i64, i64 } %v0, i64 %n, 2
+  ret { i8*, i64, i64 } %v1
+bail:
+  call void @l.panic() noreturn
+  unreachable
 }
 
 "#,
@@ -10937,6 +10968,16 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 payload_off + 16
             ));
             (slot, "ptr".to_string())
+        }
+        // 2027-01-02 GL-11c/GL-08：`string_with_capacity(n) -> String`——预分配容量（n==0 不分配；
+        // malloc 失败由 helper panic）。
+        Rvalue::StringWithCapacity { n, .. } => {
+            let (nv, _) = emit_operand(ctx, n);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call {{ i8*, i64, i64 }} @__man_string_with_capacity(i64 {nv})\n"
+            ));
+            (t, "{ i8*, i64, i64 }".to_string())
         }
         // 第 252 轮：`string_reserve(s, additional)`——helper 保证容量；溢出/分配失败 panic。
         Rvalue::StringReserve {

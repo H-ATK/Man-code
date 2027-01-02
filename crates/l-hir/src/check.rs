@@ -5750,6 +5750,28 @@ impl Checker<'_> {
                                 }
                                 Some(option_ty_for(self.types, string_ty))
                             }
+                            // 2027-01-02 GL-11c/GL-08：`string_with_capacity(n) -> String`——预分配 n
+                            // 字节容量；n==0 不分配；malloc 失败 panic（与 alloc/vec_with_capacity 一致）。
+                            StringBuiltin::WithCapacity => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`string_with_capacity` 需要 1 个参数：`string_with_capacity(n)`",
+                                    ));
+                                    return Some(string_ty);
+                                }
+                                let n = self.infer(&mut args[0], Some(usize_ty));
+                                if let Some(t) = n {
+                                    self.expect(
+                                        t,
+                                        usize_ty,
+                                        args[0].span,
+                                        "string_with_capacity 的容量",
+                                    );
+                                }
+                                Some(string_ty)
+                            }
                             // 第 252 轮：`string_reserve(s, additional)`——保证 `cap >= len + additional`；
                             // 溢出/OOM panic；`s` 须可变 String 地点。`string_try_reserve` 返回 bool；
                             // `string_clear(s)` 置 len=0（保留容量、不分配）。

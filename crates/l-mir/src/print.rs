@@ -682,6 +682,11 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_operand(n, f, types),
             ty_name(types, *ty)
         ),
+        Rvalue::StringWithCapacity { n, ret } => format!(
+            "string_with_capacity({}) -> {}",
+            print_operand(n, f, types),
+            ty_name(types, *ret)
+        ),
         Rvalue::StringReserve {
             string, additional, ..
         } => format!(

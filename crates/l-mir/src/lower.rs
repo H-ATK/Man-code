@@ -10459,6 +10459,10 @@ impl<'a> FnBuilder<'a> {
                                 ty,
                             })
                         }
+                        l_hir::StringBuiltin::WithCapacity => Some(Rvalue::StringWithCapacity {
+                            n: lowered.first()?.clone(),
+                            ret: ty,
+                        }),
                         l_hir::StringBuiltin::Reserve => Some(Rvalue::StringReserve {
                             string: self.lower_place(&args[0])?,
                             additional: lowered.get(1)?.clone(),
@@ -13342,6 +13346,7 @@ impl<'a> FnBuilder<'a> {
             Rvalue::AtomicCmpxchg { ty, .. } => Some(*ty),
             Rvalue::Alloc { ret, .. } => Some(*ret),
             Rvalue::AllocZeroed { ret, .. } => Some(*ret),
+            Rvalue::StringWithCapacity { ret, .. } => Some(*ret),
             Rvalue::Free { ret, .. } => Some(*ret),
             Rvalue::Call { ret, .. } => Some(*ret),
             Rvalue::EnumPayload { ty, .. } => Some(*ty),

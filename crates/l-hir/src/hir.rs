@@ -818,6 +818,9 @@ pub enum StringBuiltin {
     /// 2027-01-02 GL-11c/GL-08：`string_try_with_capacity(n) -> Option<String>`——可失败预分配；
     /// `Some` 为空串且容量 n（n==0 不分配）；malloc 失败返回 `None`（不 panic）。
     TryWithCapacity,
+    /// 2027-01-02 GL-11c/GL-08：`string_with_capacity(n) -> String`——预分配 n 字节容量；
+    /// n==0 不分配；malloc 失败 panic（与 `alloc`/`vec_with_capacity` 一致）。
+    WithCapacity,
     /// 第 252 轮：`string_reserve(s, additional)`——保证 `cap >= len + additional`；溢出/OOM panic
     Reserve,
     /// 第 252 轮：`string_try_reserve(s, additional) -> bool`——不 panic；溢出/分配失败 false
