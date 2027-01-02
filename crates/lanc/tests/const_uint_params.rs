@@ -1,7 +1,7 @@
 //! 2027-01-02 GL-11a/OQ-U-06：无符号整数 const 泛型参数（`u8`/`u16`/`u32`/`u64`，`usize` 已有）。
 //!
 //! 覆盖：类型身份与布局、`impl<const N: u8>` 方法、泛型函数、默认值/引用前面 const 参数、
-//! 表达式实参、`as u8` 转换、范围越界与类型不符负例、isize const 参数仍 E-UNSUPPORTED（有符号整数见 `const_signed_params.rs`，浮点见 `const_float_params.rs`）。
+//! 表达式实参、`as u8` 转换、范围越界与类型不符负例；无符号范围随目标（usize 32 位），i128 等仍 E-UNSUPPORTED（有符号整数见 `const_signed_params.rs`，浮点见 `const_float_params.rs`，isize 见 `const_isize_params.rs`）。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -109,16 +109,10 @@ fn const_uint_params_run() {
 fn const_uint_params_boundaries_are_diagnosed() {
     let cases: &[(&str, &str, &str, &str)] = &[
         (
-            "isize_rejected",
-            "struct S<const N: isize> { x: i64 }\nfn main() i64 { return 0i64 }\n",
-            "E-UNSUPPORTED",
-            "只支持 `usize`/`u8`/`u16`/`u32`/`u64`/`i8`/`i16`/`i32`/`i64`/`f32`/`f64`/`bool`/`char`",
-        ),
-        (
             "i128_rejected",
             "struct S<const N: i128> { x: i64 }\nfn main() i64 { return 0i64 }\n",
             "E-UNSUPPORTED",
-            "只支持 `usize`/`u8`/`u16`/`u32`/`u64`/`i8`/`i16`/`i32`/`i64`/`f32`/`f64`/`bool`/`char`",
+            "只支持 `usize`/`isize`/`u8`/`u16`/`u32`/`u64`/`i8`/`i16`/`i32`/`i64`/`f32`/`f64`/`bool`/`char`",
         ),
         (
             "u8_overflow",

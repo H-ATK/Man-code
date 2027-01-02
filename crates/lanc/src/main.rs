@@ -1288,7 +1288,7 @@ fn run_main() -> ExitCode {
 
     // GL-04b：AST 级单态化前置 pass（泛型函数/类型/impl 的实例化、去重、预算、mangling 名）。
     // 放在库项+用户项合并之后、resolve 之前；错误即停（E-MONO-BUDGET / E-UNSUPPORTED / E-TYPE-MISMATCH）。
-    let mono = l_hir::mono::monomorphize(&program);
+    let mono = l_hir::mono::monomorphize(&program, target_of(&chosen).pointer_bits);
     if report_map(&sources, diag_json, &mono.diags) {
         return ExitCode::FAILURE;
     }

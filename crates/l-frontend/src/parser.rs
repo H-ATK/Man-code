@@ -591,6 +591,7 @@ impl<'a> Parser<'a> {
                         | Type::Scalar(ScalarTy::I16)
                         | Type::Scalar(ScalarTy::I32)
                         | Type::Scalar(ScalarTy::I64)
+                        | Type::Scalar(ScalarTy::Isize)
                         | Type::Scalar(ScalarTy::F32)
                         | Type::Scalar(ScalarTy::F64)
                         | Type::Scalar(ScalarTy::Bool)
@@ -600,10 +601,10 @@ impl<'a> Parser<'a> {
                         Diagnostic::error(
                             codes::UNSUPPORTED,
                             ty_span,
-                            "const 泛型参数目前只支持 `usize`/`u8`/`u16`/`u32`/`u64`/`i8`/`i16`/`i32`/`i64`/`f32`/`f64`/`bool`/`char`（OQ-U-06）",
+                            "const 泛型参数目前只支持 `usize`/`isize`/`u8`/`u16`/`u32`/`u64`/`i8`/`i16`/`i32`/`i64`/`f32`/`f64`/`bool`/`char`（OQ-U-06）",
                         )
                         .with_help(
-                            "写成 `const N: usize`、`const U: u8`/`u16`/`u32`/`u64`、`const I: i8`/`i16`/`i32`/`i64`、`const F: f32`/`f64`、`const B: bool` 或 `const C: char`；isize const 参数后续切片",
+                            "写成 `const N: usize`、`const S: isize`、`const U: u8`/`u16`/`u32`/`u64`、`const I: i8`/`i16`/`i32`/`i64`、`const F: f32`/`f64`、`const B: bool` 或 `const C: char`",
                         ),
                     );
                 }
