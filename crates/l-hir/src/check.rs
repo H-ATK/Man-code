@@ -1912,6 +1912,15 @@ impl Checker<'_> {
                             let str_ref = refs >= 1 && matches!(self.types.data(base), TyData::Str);
                             let string_ref =
                                 refs >= 1 && matches!(self.types.data(base), TyData::String);
+                            // 2027-01-02 GL-04f：标量引用链（`&i64`/`&&bool`/`&char`/`&f64` 等）也自动解引用。
+                            let scalar_ref = refs >= 1
+                                && (self.types.is_integer(base)
+                                    || self.types.is_float(base)
+                                    || matches!(
+                                        self.types.data(base),
+                                        TyData::Bool | TyData::Char
+                                    ));
+                            let fmt_ty = if scalar_ref { base } else { t };
                             let ok = self.types.is_integer(t)
                                 || self.types.is_float(t)
                                 || matches!(
@@ -1920,7 +1929,8 @@ impl Checker<'_> {
                                 )
                                 || matches!(self.types.data(t), TyData::Ptr { .. })
                                 || str_ref
-                                || string_ref;
+                                || string_ref
+                                || scalar_ref;
                             if !ok {
                                 let span = e.span;
                                 self.diags.push(
@@ -1952,7 +1962,7 @@ impl Checker<'_> {
                                         ),
                                     );
                                 }
-                            } else if self.types.is_integer(t) {
+                            } else if self.types.is_integer(fmt_ty) {
                                 if spec.precision.is_some() {
                                     self.diags.push(
                                         Diagnostic::error(
@@ -1965,7 +1975,7 @@ impl Checker<'_> {
                                         ),
                                     );
                                 }
-                            } else if self.types.is_float(t) {
+                            } else if self.types.is_float(fmt_ty) {
                                 if spec.radix != l_frontend::ast::FormatRadix::Dec {
                                     self.diags.push(
                                         Diagnostic::error(

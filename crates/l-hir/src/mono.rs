@@ -232,6 +232,93 @@ fn type_expr_mentions(t: &Type, name: &str) -> bool {
     }
 }
 
+/// 2027-01-02 GL-04b/GL-11a：const 默认值表达式是否引用了给定标识符（前向引用检查用）。
+fn expr_mentions_ident(e: &Expr, name: &str) -> bool {
+    match e {
+        Expr::Path(n, _) => n == name,
+        Expr::GenericPath {
+            name: n,
+            rest,
+            type_args,
+            method_type_args,
+            ..
+        } => {
+            n == name
+                || rest.iter().any(|r| r == name)
+                || type_args.iter().any(|t| type_expr_mentions(t, name))
+                || method_type_args.iter().any(|t| type_expr_mentions(t, name))
+        }
+        Expr::Int { .. }
+        | Expr::Float { .. }
+        | Expr::Char(..)
+        | Expr::Str(..)
+        | Expr::Bool(..)
+        | Expr::Layout { .. }
+        | Expr::Variant { .. }
+        | Expr::Asm(_)
+        | Expr::Error(..) => false,
+        Expr::Unary { expr, .. }
+        | Expr::Field { base: expr, .. }
+        | Expr::Try { expr, .. }
+        | Expr::Paren(expr) => expr_mentions_ident(expr, name),
+        Expr::Binary { lhs, rhs, .. } => {
+            expr_mentions_ident(lhs, name) || expr_mentions_ident(rhs, name)
+        }
+        Expr::Cast { expr, ty, .. } => {
+            expr_mentions_ident(expr, name) || type_expr_mentions(ty, name)
+        }
+        Expr::Call { callee, args, .. } => {
+            expr_mentions_ident(callee, name) || args.iter().any(|a| expr_mentions_ident(a, name))
+        }
+        Expr::MethodCall {
+            recv,
+            type_args,
+            args,
+            ..
+        } => {
+            expr_mentions_ident(recv, name)
+                || type_args.iter().any(|t| type_expr_mentions(t, name))
+                || args.iter().any(|a| expr_mentions_ident(a, name))
+        }
+        Expr::Index { base, index, .. } => {
+            expr_mentions_ident(base, name) || expr_mentions_ident(index, name)
+        }
+        Expr::Slice {
+            base, start, end, ..
+        } => {
+            expr_mentions_ident(base, name)
+                || start
+                    .as_ref()
+                    .map_or(false, |s| expr_mentions_ident(s, name))
+                || end.as_ref().map_or(false, |e| expr_mentions_ident(e, name))
+        }
+        Expr::FormatStr { parts, .. } => parts.iter().any(|p| match p {
+            ast::FormatPart::Interp { expr, .. } => expr_mentions_ident(expr, name),
+            _ => false,
+        }),
+        Expr::Repeat { value, count, .. } => {
+            expr_mentions_ident(value, name) || expr_mentions_ident(count, name)
+        }
+        Expr::ArrayLit { elems, .. } | Expr::Tuple { elems, .. } => {
+            elems.iter().any(|x| expr_mentions_ident(x, name))
+        }
+        Expr::Match {
+            scrutinee, arms, ..
+        } => {
+            expr_mentions_ident(scrutinee, name)
+                || arms.iter().any(|arm| {
+                    arm.guard
+                        .as_ref()
+                        .map_or(false, |g| expr_mentions_ident(g, name))
+                        || expr_mentions_ident(&arm.body, name)
+                })
+        }
+        Expr::Closure { params, ret, .. } => {
+            params.iter().any(|(_, t)| type_expr_mentions(t, name)) || type_expr_mentions(ret, name)
+        }
+    }
+}
+
 /// OQ-U-06（2027-01-01）：const 泛型表达式中间值——整数（usize 语义）或比较结果 bool。
 /// 2027-01-01 GL-11a：`bool` const 参数绑定也存这里（`Int`/`Bool`）。
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -12516,14 +12603,29 @@ impl<'a> Mono<'a> {
     /// （如 `fn f<T = U, U = i64>` 或 `struct P<T = U, U = i64>` 被构造/裸调用推断出 T/U）。
     fn check_decl_type_default_order(&mut self, items: &[Item]) {
         let mut bad: Vec<(Span, String, String, String)> = Vec::new();
+        let mut bad_const: Vec<(Span, String, String, String)> = Vec::new();
         let mut scan = |owner: &str, tps: &[ast::TypeParam]| {
             for (i, p) in tps.iter().enumerate() {
-                let Some(def) = &p.default_ty else {
-                    continue;
-                };
-                for q in tps.iter().skip(i + 1) {
-                    if !q.is_const && type_expr_mentions(def, &q.name) {
-                        bad.push((p.span, owner.to_string(), p.name.clone(), q.name.clone()));
+                if let Some(def) = &p.default_ty {
+                    for q in tps.iter().skip(i + 1) {
+                        if !q.is_const && type_expr_mentions(def, &q.name) {
+                            bad.push((p.span, owner.to_string(), p.name.clone(), q.name.clone()));
+                        }
+                    }
+                }
+                // 2027-01-02 GL-04b/GL-11a：const 默认值引用了后面的 const 参数（前向引用）。
+                if p.is_const {
+                    if let Some(def) = &p.default {
+                        for q in tps.iter().skip(i + 1) {
+                            if q.is_const && expr_mentions_ident(def, &q.name) {
+                                bad_const.push((
+                                    p.span,
+                                    owner.to_string(),
+                                    p.name.clone(),
+                                    q.name.clone(),
+                                ));
+                            }
+                        }
                     }
                 }
             }
@@ -12551,6 +12653,16 @@ impl<'a> Mono<'a> {
                     "泛型 `{owner}` 的类型参数 `{p}` 的默认值引用了后面的类型参数 `{q}`（默认值只能引用前面已绑定的参数）"
                 ),
                 "默认值只能引用前面的类型参数/const 参数（如 `fn f<T, U = T>`/`struct P<T, U = T>`），或删掉该默认值",
+            );
+        }
+        for (span, owner, p, q) in bad_const {
+            self.err(
+                codes::TYPE_MISMATCH,
+                span,
+                format!(
+                    "泛型 `{owner}` 的 const 参数 `{p}` 的默认值引用了后面的参数 `{q}`（默认值只能引用前面已绑定的参数）"
+                ),
+                "const 默认值只能引用前面的 const/类型参数与顶层 const；调整参数顺序或删掉该前向引用",
             );
         }
     }

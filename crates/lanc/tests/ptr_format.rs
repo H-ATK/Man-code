@@ -145,17 +145,10 @@ fn main() i64 {
     assert_dynamic_ptr_line(&out2);
 }
 
-/// 边界：其他安全引用（`&i64` 等；`&String`/`&&str` 引用链已支持）仍 `E-FORMAT-TYPE`；
-/// 裸指针任何格式说明符 → `E-FORMAT-MISUSE`。
+/// 边界：`&String`/`&&str`/标量引用链已支持；裸指针任何格式说明符 → `E-FORMAT-MISUSE`。
 #[test]
 fn ptr_interpolation_rejects_refs_and_specs() {
     let cases = [
-        (
-            "ref_i64",
-            "fn f() {\n    let x: i64 = 1i64\n    let r: &i64 = &x\n    let t = format(\"@{r}\")\n}\n",
-            "E-FORMAT-TYPE",
-            "`@{...}` 里只能是",
-        ),
         (
             "ptr_width",
             "fn f() {\n    let z: *const u8 = 0usize as *const u8\n    let t = format(\"@{z:>8}\")\n}\n",

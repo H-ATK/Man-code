@@ -292,6 +292,14 @@ impl<T> AssocW<T> {
         return AssocW(v)
     }
 }
+const DEFAULT_BASE: usize = 3usize
+struct ConstDefaulted<const A: usize, const B: usize = A * 2> {
+    a: [u8; A],
+    b: [u8; B],
+}
+struct ConstDefaulted2<const N: usize = DEFAULT_BASE + 1usize> {
+    d: [u8; N],
+}
 fn assoc_ok<T>(x: T) T {
     let p: AssocPt = AssocPt::make(1i64)
     let _ = p
@@ -1098,6 +1106,13 @@ fn f<T>(x: T) T {
     return x
 }"#,
             "E-METHOD-NOT-FOUND",
+        ),
+        (
+            "const_default_forward_ref.man",
+            r#"struct P<const A: usize = B, const B: usize = 2> {
+    a: [u8; A],
+}"#,
+            "E-TYPE-MISMATCH",
         ),
     ];
     for (name, decl, code) in cases {

@@ -5,7 +5,8 @@
 //! - `@@` 转义与插值混用（`@@` → 字面 `@`，不只是 `@@` 单独出现）；
 //! - `@name` 只接受裸标识符、`@{expr}` 接受任意表达式（含字段/算术）；
 //! - `@{}` 空 / 尾部裸 `@` → `E-PARSE-EXPR`；
-//! - 引用链插值：`&String`/`&mut String`/`&&str` 自动解引用后输出（2027-01-02）；不支持类型（`&i64`）→ `E-FORMAT-TYPE`；
+//! - 引用链插值：`&String`/`&mut String`/`&&str` 与标量引用 `&i64`/`&bool`/`&char`/`&f64` 自动解引用后输出（2027-01-02）；
+//!   不支持类型（`&[i64]`）→ `E-FORMAT-TYPE`；
 //!   `String`/`char` 值自 2027-01-01 起可直接插值（见 `format_spec.rs`）。
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -117,12 +118,12 @@ fn empty_brace_and_trailing_at_are_parse_errors() {
     }
 }
 
-/// 2027-01-02 GL-04f：`&String`/`&mut String`/`&&str` 自动解引用后插值（含宽度说明符）。
+/// 2027-01-02 GL-04f：`&String`/`&mut String`/`&&str` 与标量引用链自动解引用后插值（含格式说明符）。
 #[test]
 fn at_brace_accepts_ref_strings() {
     let (c, out, err) = run(
         "refstring",
-        "fn main() i64 {\n    let s: String = string_from(\"hi\")\n    let r: &String = &s\n    print(\"a=@{r} b=@{r:>5}\\n\")\n    let mut u: String = string_from(\"zz\")\n    let rm: &mut String = &mut u\n    print(\"d=@{rm}\\n\")\n    let t: &str = \"xy\"\n    let rr: &&str = &t\n    print(\"c=@{rr}\\n\")\n    return 0i64\n}\n",
+        "fn main() i64 {\n    let s: String = string_from(\"hi\")\n    let r: &String = &s\n    print(\"a=@{r} b=@{r:>5}\\n\")\n    let mut u: String = string_from(\"zz\")\n    let rm: &mut String = &mut u\n    print(\"d=@{rm}\\n\")\n    let t: &str = \"xy\"\n    let rr: &&str = &t\n    print(\"c=@{rr}\\n\")\n    let x: i64 = 255i64\n    let rx: &i64 = &x\n    print(\"i=@{rx} h=@{rx:x}\\n\")\n    let y: bool = true\n    let ry: &bool = &y\n    let rry: &&bool = &ry\n    print(\"e=@{rry}\\n\")\n    let z: f64 = 1.5f64\n    let rz: &f64 = &z\n    print(\"f=@{rz:.2}\\n\")\n    let ch: char = 'A'\n    let rch: &char = &ch\n    print(\"g=@{rch}\\n\")\n    return 0i64\n}\n",
     );
     assert_eq!(c, Some(0), "引用链插值应可运行：{out}{err}");
     assert!(
@@ -131,18 +132,22 @@ fn at_brace_accepts_ref_strings() {
     );
     assert!(out.contains("d=zz"), "&mut String：{out:?}");
     assert!(out.contains("c=xy"), "&&str：{out:?}");
+    assert!(out.contains("i=255 h=ff"), "&i64 与进制说明符：{out:?}");
+    assert!(out.contains("e=true"), "&&bool：{out:?}");
+    assert!(out.contains("f=1.50"), "&f64 与精度说明符：{out:?}");
+    assert!(out.contains("g=A"), "&char：{out:?}");
 }
 
-/// 其他安全引用仍拒绝：`&i64` → `E-FORMAT-TYPE`。
+/// 其他安全引用仍拒绝：`&[i64]` → `E-FORMAT-TYPE`。
 #[test]
-fn at_brace_rejects_int_ref() {
+fn at_brace_rejects_slice_ref() {
     let (c, _, err) = check(
-        "refint",
-        "fn main() i64 {\n    let x: i64 = 5i64\n    let rx: &i64 = &x\n    print(\"bad=@{rx}\\n\")\n    return 0i64\n}\n",
+        "refslice",
+        "fn main() i64 {\n    let a: [i64; 2] = [1i64, 2i64]\n    let xs: &[i64] = (&a) as &[i64]\n    print(\"bad=@{xs}\\n\")\n    return 0i64\n}\n",
     );
-    assert_eq!(c, Some(1), "&i64 应报错：{err}");
+    assert_eq!(c, Some(1), "&[i64] 应报错：{err}");
     assert!(
         err.contains("E-FORMAT-TYPE"),
-        "&i64 应报 E-FORMAT-TYPE：{err}"
+        "&[i64] 应报 E-FORMAT-TYPE：{err}"
     );
 }

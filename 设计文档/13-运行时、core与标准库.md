@@ -509,7 +509,7 @@ fn kprint(fmt: Format);                                             // 内核门
 
 **2027-01-01（GL-04f）**：`String` 值可直接 `@` 插值——不消费（读 ptr/len；lower 走 `FormatPart::String`），`char` 值按 UTF-8 编码输出（lower 走 `FormatPart::Char`，`__man_char_utf8`）；宽度/对齐/填充同 `&str`（按 UTF-8 字节计），`print`/`format`/`format_into`/`kprint` 共生效；`format_spec.rs` 11 tests。
 
-**2027-01-02（GL-04f）**：`@{}` 接受引用链 `&String`/`&mut String`/`&&String`/`&&str`/`&mut &str` 等（类型检查循环剥离 `Ref` 到 `String`/`str`；lower 叠加 `Deref` 投影后分别走 `FormatPart::String`（读 `{ptr,len}` 不消费）/`FormatPart::Str`（`&&str` 读 `{ptr,len}`））；宽度/对齐/填充规则与 `String`/`&str` 相同；`&i64`、`&bool` 等其他引用仍 `E-FORMAT-TYPE`；`tests/at_format.rs` 增加正/负例（`&String`/`&mut String`/`&&str` 运行输出与 `&i64` 拒绝）。
+**2027-01-02（GL-04f）**：`@{}` 接受引用链 `&String`/`&mut String`/`&&String`/`&&str`/`&mut &str` 等（类型检查循环剥离 `Ref` 到 `String`/`str`；lower 叠加 `Deref` 投影后分别走 `FormatPart::String`（读 `{ptr,len}` 不消费）/`FormatPart::Str`（`&&str` 读 `{ptr,len}`））；宽度/对齐/填充规则与 `String`/`&str` 相同；标量引用链 `&i64`/`&bool`/`&char`/`&f64` 等（类型检查/lower 同样剥离 `Ref` 到基础标量，按基础类型格式化；进制/精度/宽度说明符按该标量规则）；`&[T]`/`&用户类型` 等其他引用仍 `E-FORMAT-TYPE`；`tests/at_format.rs` 增加正/负例（`&String`/`&mut String`/`&&str`/标量引用运行输出与 `&[i64]` 拒绝）。
 
 **2027-01-01（GL-04f）**：`@name` 也取顶层 `const`（与 `@{name}` 一致；局部/参数优先、局部遮蔽 const；前向引用可用；`use` 导入的 const 亦可）；未定义名/非 const 名仍 `E-RESOLVE-UNDEFINED`；`tests/at_name_const.rs` 2 tests。
 
@@ -522,8 +522,8 @@ fn kprint(fmt: Format);                                             // 内核门
 | 项 | 现状（已实现/边界） |
 |---|---|
 | 语法 | 仅字符串**字面量**内：`@name`（裸标识符，取局部/参数/顶层 `const`（`use` 导入的 const 亦可）；字段/表达式用 `@{...}`）；`@{expr}`（任意完整表达式；`()[]{}` 括号配对，不能含语句/尾随 token）；`@@` → 字面 `@`（全字面量仍是 `str`，不是 `Format`）；字符串外 `@` → `E-PARSE-EXPR` |
-| 支持类型 | 整数（全部 `i*`/`u*` 宽度 + `isize`/`usize`）；`f32`/`f64`（提升 f64；最多 6 位小数、去尾零、大数指数形式、NaN/inf 固定拼写）；`bool`（`true`/`false`）；`str`/`&str`/`&mut str`（含切片表达式）；`String` 值（直接插值、不消费；读 ptr/len）；`&String`/`&mut String`/`&&String`/`&&str` 等引用链（自动解引用到 `String`/`&str`，不消费）；`char` 值（UTF-8 编码输出；宽度按 UTF-8 字节）；裸指针 `*const T`/`*mut T`（`0x` 小写十六进制；纯 `@p`） |
-| 不支持类型 | 其他安全引用 `&T`/`&mut T`（`&String`/`&mut String`/`&&str` 引用链除外）、聚合/切片、用户类型（`Display` 未实现）→ `E-FORMAT-TYPE` |
+| 支持类型 | 整数（全部 `i*`/`u*` 宽度 + `isize`/`usize`）；`f32`/`f64`（提升 f64；最多 6 位小数、去尾零、大数指数形式、NaN/inf 固定拼写）；`bool`（`true`/`false`）；`str`/`&str`/`&mut str`（含切片表达式）；`String` 值（直接插值、不消费；读 ptr/len）；`&String`/`&mut String`/`&&String`/`&&str` 等引用链（自动解引用到 `String`/`&str`，不消费）；标量引用链 `&i64`/`&bool`/`&char`/`&f64` 等（自动解引用到基础标量）；`char` 值（UTF-8 编码输出；宽度按 UTF-8 字节）；裸指针 `*const T`/`*mut T`（`0x` 小写十六进制；纯 `@p`） |
+| 不支持类型 | 其他安全引用（`&[T]`、`&用户类型` 等；`&String`/`&&str`/标量引用链除外）、聚合/切片、用户类型（`Display` 未实现）→ `E-FORMAT-TYPE` |
 | 格式说明符 | **v1 部分（2027-01-01）**：整数 `:x` 小写十六进制 / `:X` 大写 / `:b` 二进制，宽度/对齐/零填充/居中/自定义填充 `[填充][<|>|^][0][宽度][radix]`（宽度 1..=64、默认空格填充、右/左/居中、`0` 零填充仅右对齐且十进制负数符号在零前、自定义单 ASCII 填充字符（如 `:*<8`/`:_>6`/`:0>5`；填充 `0` 非符号感知，区别于 `:05`）且仅默认填充可用零填充；可与进制组合如 `:8x`/`:<8x`/`:08x`/`:^8x`/`:*<8x`；`v=0` → `0`；`print`/`kprint`/`format_into`/`format` 四入口一致；`tests/format_spec.rs` 11 tests）；浮点 `[填充][<|>|^][0][宽度][.N]`：宽度/对齐/居中/自定义填充/零填充（符号感知：`-` 后补零；`inf`/`NaN` 回退空格并整串前置空格；自定义填充 `'0'` 非符号感知）与 `:.N` 精度（N 0..=9，固定 N 位小数、half-up 舍入、保留尾随零；`NaN`/`inf`/`-inf` 拼写不变；`|x| >= 2^64` 指数形式尾数同精度）；整数用 `.N` 报 `E-FORMAT-MISUSE`；浮点进制 `:x`/`:X`/`:b` 报 `E-FORMAT-TYPE`（不支持）；`bool`/`str`/`&str`/`String`/`char` 宽度/对齐/居中/自定义填充（`str`/`String`/`char` 宽度按 UTF-8 字节计；零填充/精度/进制不支持）；裸指针仅纯 `@p`（`0x` + 小写十六进制、最小位数；空指针 `0x0`；任何说明符 `E-FORMAT-MISUSE`）；**`Display` 未做**；未知/空说明符与非法精度/非数值零填充 `E-FORMAT-MISUSE`、非整数进制与浮点进制 `E-FORMAT-TYPE`；`@name` 不支持说明符 |
 | `Display` / 用户类型 | **未实现**（阶段 E：依赖 `fmt::write<W: Write>` trait/泛型；当前一律 `E-FORMAT-TYPE`） |
 | 入口与分配 | `print(fmt)`、`format(fmt) -> String`（**唯一分配**）、`format_into(&mut [u8], fmt) -> Result<usize, Error>`、`kprint(fmt)`（仅 x86 freestanding 门面）；**非 Format 入口不隐式转换/不隐式分配**（`let s = "x=@x"` → `E-FORMAT-NEEDS-FORMAT`；`format`/`print` 收普通 `str` → `E-FORMAT-*`） |

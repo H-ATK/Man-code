@@ -8748,6 +8748,30 @@ impl<'a> FnBuilder<'a> {
                     } else if refs >= 2 && matches!(self.types.data(base), TyData::Str) {
                         let value = self.deref_format_operand(value, ety, refs - 1)?;
                         mir_parts.push(crate::mir::FormatPart::Str { value, spec: *spec });
+                    } else if refs >= 1
+                        && (self.types.is_integer(base)
+                            || self.types.is_float(base)
+                            || matches!(self.types.data(base), TyData::Bool | TyData::Char))
+                    {
+                        // 2027-01-02 GL-04f：标量引用链自动解引用后按基础标量类型格式化。
+                        let value = self.deref_format_operand(value, ety, refs)?;
+                        if self.types.is_integer(base) {
+                            mir_parts.push(crate::mir::FormatPart::Int {
+                                value,
+                                ty: base,
+                                spec: *spec,
+                            });
+                        } else if self.types.is_float(base) {
+                            mir_parts.push(crate::mir::FormatPart::Float {
+                                value,
+                                ty: base,
+                                spec: *spec,
+                            });
+                        } else if matches!(self.types.data(base), TyData::Bool) {
+                            mir_parts.push(crate::mir::FormatPart::Bool { value, spec: *spec });
+                        } else {
+                            mir_parts.push(crate::mir::FormatPart::Char { value, spec: *spec });
+                        }
                     } else if self.types.is_integer(ety) {
                         mir_parts.push(crate::mir::FormatPart::Int {
                             value,

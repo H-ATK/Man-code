@@ -2979,10 +2979,11 @@ fn f() u64 {
         "E-FORMAT-TYPE",
     ));
     cases.push(neg_case(
-        "format_refint_type",
-        r#"fn f() {
-    let x: i64 = 5i64
-    let r: &i64 = &x
+        "format_refstruct_type",
+        r#"struct Pt { x: i64 }
+fn f() {
+    let p: Pt = Pt(5i64)
+    let r: &Pt = &p
     let t = format("@{r}")
 }
 "#,
