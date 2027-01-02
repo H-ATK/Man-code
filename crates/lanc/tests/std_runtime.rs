@@ -5401,6 +5401,68 @@ fn main() i64 {{
     assert_eq!(c, Some(0), "自定义 writer 程序应 exit 0：{out}{err}");
 }
 
+/// 2027-01-03 GL-11c R12：`io::Write` 默认方法——自定义 writer 只实现必需方法
+/// `write`，`write_all`（逐字节默认）、`write_vectored`、`flush` 均由默认方法继承。
+#[test]
+fn host_std_io_write_trait_default_methods() {
+    let home = prepare("home_io_write_defaults");
+    let dir = prepare("io_write_defaults");
+    let src = format!(
+        r#"{HDR}use std::io::Write
+use std::io::Error
+struct Acc {{ total: i64 }}
+impl Write for Acc {{
+    fn write(&mut self, data: &[u8]) Result<usize, Error> {{
+        self.total = self.total + data.len as i64
+        return Result::Ok(data.len)
+    }}
+}}
+struct Stuck {{ }}
+impl Write for Stuck {{
+    fn write(&mut self, data: &[u8]) Result<usize, Error> {{
+        let _ = data
+        return Result::Ok(0usize)
+    }}
+}}
+fn main() i64 {{
+    let a: [u8; 2] = [104u8, 105u8]
+    let b: [u8; 1] = [33u8]
+    let bufs: [&[u8]; 2] = [&a, &b]
+    let mut acc = Acc(0i64)
+    let r = acc.write_all(&a)
+    match r {{
+        Result::Ok(_x) => {{}}
+        Result::Err(_e) => {{ return 1i64 }}
+    }}
+    if acc.total != 2i64 {{ return 2i64 }}
+    let r2 = acc.write_vectored(&bufs)
+    match r2 {{
+        Result::Ok(n) => {{ if n != 3usize {{ return 3i64 }} }}
+        Result::Err(_e) => {{ return 4i64 }}
+    }}
+    if acc.total != 5i64 {{ return 5i64 }}
+    let fl = acc.flush()
+    match fl {{
+        Result::Ok(_x) => {{}}
+        Result::Err(_e) => {{ return 6i64 }}
+    }}
+    let mut st = Stuck()
+    let z = st.write_all(&a)
+    match z {{
+        Result::Ok(_x) => {{ return 7i64 }}
+        Result::Err(_e) => {{}}
+    }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "默认 Write 方法程序应 exit 0：{out}{err}");
+}
+
 /// 2027-01-02 GL-11c R12：`BufWriter::with_capacity(cap, inner)`——缓冲达到 cap 时
 /// write 自动 flush（buffered 归零）；cap=0 保持无界（由 new 使用，既有测试覆盖）。
 #[test]

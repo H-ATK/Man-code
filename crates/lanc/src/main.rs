@@ -1367,9 +1367,40 @@ fn run_main() -> ExitCode {
 use std::fs::File
 trait Write {
     fn write(&mut self, data: &[u8]) Result<usize, Error>
-    fn write_all(&mut self, data: &[u8]) Result<(), Error>
-    fn write_vectored(&mut self, bufs: &[&[u8]]) Result<usize, Error>
-    fn flush(&mut self) Result<(), Error>
+    fn write_all(&mut self, data: &[u8]) Result<(), Error> {
+        let mut i: usize = 0usize
+        while i < data.len {
+            let one: [u8; 1] = [data[i]]
+            let bytes: &[u8] = (&one) as &[u8]
+            let r = self.write(bytes)
+            match r {
+                Result::Ok(n) => {
+                    if n != 1usize {
+                        return Result::Err(std::io::error_from_code(5i64))
+                    }
+                }
+                Result::Err(e) => { return Result::Err(e) }
+            }
+            i = i + 1usize
+        }
+        return std::io::ok_result()
+    }
+    fn write_vectored(&mut self, bufs: &[&[u8]]) Result<usize, Error> {
+        let mut total: usize = 0usize
+        let mut i: usize = 0usize
+        while i < bufs.len {
+            let r = self.write_all(bufs[i])
+            match r {
+                Result::Ok(_x) => { total = total + bufs[i].len }
+                Result::Err(e) => { return Result::Err(e) }
+            }
+            i = i + 1usize
+        }
+        return Result::Ok(total)
+    }
+    fn flush(&mut self) Result<(), Error> {
+        return std::io::ok_result()
+    }
 }
 impl Write for File {
     fn write(&mut self, data: &[u8]) Result<usize, Error> {
@@ -1420,22 +1451,6 @@ impl Write for Vec<u8> {
         }
         return std::io::ok_result()
     }
-    fn write_vectored(&mut self, bufs: &[&[u8]]) Result<usize, Error> {
-        let mut total: usize = 0usize
-        let mut i: usize = 0usize
-        while i < bufs.len {
-            let r = self.write_all(bufs[i])
-            match r {
-                Result::Ok(_x) => { total = total + bufs[i].len }
-                Result::Err(e) => { return Result::Err(e) }
-            }
-            i = i + 1usize
-        }
-        return Result::Ok(total)
-    }
-    fn flush(&mut self) Result<(), Error> {
-        return std::io::ok_result()
-    }
 }
 impl Write for String {
     fn write(&mut self, data: &[u8]) Result<usize, Error> {
@@ -1456,22 +1471,6 @@ impl Write for String {
             Result::Ok(_n) => { return std::io::ok_result() }
             Result::Err(e) => { return Result::Err(e) }
         }
-    }
-    fn write_vectored(&mut self, bufs: &[&[u8]]) Result<usize, Error> {
-        let mut total: usize = 0usize
-        let mut i: usize = 0usize
-        while i < bufs.len {
-            let r = self.write_all(bufs[i])
-            match r {
-                Result::Ok(_x) => { total = total + bufs[i].len }
-                Result::Err(e) => { return Result::Err(e) }
-            }
-            i = i + 1usize
-        }
-        return Result::Ok(total)
-    }
-    fn flush(&mut self) Result<(), Error> {
-        return std::io::ok_result()
     }
 }
 impl Write for i64 {
