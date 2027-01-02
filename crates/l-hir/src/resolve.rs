@@ -160,6 +160,7 @@ pub fn resolve_with_platform(
         capture_stack: Vec::new(),
         capture_mut_stack: Vec::new(),
         mut_only_methods: collect_mut_only_methods(program),
+        inherent_assoc_names: collect_inherent_assoc_names(program),
         local_hints: HashMap::new(),
         impl_fn_buf: Vec::new(),
     };
@@ -276,6 +277,27 @@ fn collect_mut_only_methods(program: &ast::Program) -> HashSet<String> {
     }
     muts.retain(|n| !others.contains(n));
     muts
+}
+
+/// GL-04b：预扫描固有 impl 的关联函数名（`impl Ty { fn f(..) .. }`，无接收者）。
+/// 用于 `Enum::f(..)` 在函数体解析阶段区分「关联函数调用」与「未知变体」。
+fn collect_inherent_assoc_names(program: &ast::Program) -> HashSet<(String, String)> {
+    let mut names = HashSet::new();
+    for item in &program.items {
+        let ast::Item::Impl(imp) = item else {
+            continue;
+        };
+        if imp.trait_name.is_some() {
+            continue;
+        }
+        let ty_label = impl_ty_label(&imp.self_ty);
+        for m in &imp.methods {
+            if m.receiver.is_none() {
+                names.insert((ty_label.clone(), m.name.clone()));
+            }
+        }
+    }
+    names
 }
 
 /// B3-R7/R8/R13（GAP-03 FnMut）：预扫描闭包体，收集**直接在该闭包体内**被写的名字——
@@ -803,6 +825,9 @@ struct Resolver<'a> {
     capture_mut_stack: Vec<HashSet<String>>,
     /// B3-R13：程序内**只**声明为 `&mut self` 的方法名（方法调用自动判写用；混名不在内）
     mut_only_methods: HashSet<String>,
+    /// GL-04b：固有 impl 关联函数名 `(类型标签, 方法名)` 预扫描——函数体先于 impl 解析，
+    /// `Enum::assoc(..)` 的判定需要提前知道名字（避免把未知变体误判为关联函数）。
+    inherent_assoc_names: HashSet<(String, String)>,
     /// B3-R13：当前函数可见局部提示（名 → 可写/引用；闭包预扫描判方法调用用；函数入口清空、闭包体结束恢复）
     local_hints: HashMap<String, LocalHint>,
     /// D65：impl 方法先攒在这里；FnId 要等"闭包个数"确定后再分配（闭包排在前面）
@@ -9582,6 +9607,21 @@ impl Resolver<'_> {
                     if let Some(ty) = self.type_names.get(&path[0]).copied() {
                         if matches!(self.types.data(ty), TyData::Struct(_)) {
                             // GL-04e：跨包调用 `#[internal]` 结构体的关联函数 → E-ITEM-INTERNAL。
+                            self.check_internal(&path[0], *span, InternalKind::Type);
+                            return Callee::AssocName {
+                                ty_name: path[0].clone(),
+                                method: path[1].clone(),
+                            };
+                        }
+                        // GL-04b：枚举关联函数（`Flag::pick(...)`，含方法级泛型实例 `pick$char`）：
+                        // 变体优先；不是变体且存在关联函数时按 `AssocName` 走；都不是才报变体未知。
+                        if matches!(self.types.data(ty), TyData::Enum(_))
+                            && self.types.variant_index(ty, &path[1]).is_none()
+                            && self
+                                .inherent_assoc_names
+                                .contains(&(path[0].clone(), path[1].clone()))
+                        {
+                            // GL-04e：跨包调用 `#[internal]` 枚举的关联函数 → E-ITEM-INTERNAL。
                             self.check_internal(&path[0], *span, InternalKind::Type);
                             return Callee::AssocName {
                                 ty_name: path[0].clone(),

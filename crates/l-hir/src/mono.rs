@@ -10430,7 +10430,10 @@ impl<'a> Mono<'a> {
                         } else {
                             self.rewrite_expr(callee, map)
                         }
-                    } else if path.len() == 2 && self.all_structs.contains_key(&path[0]) {
+                    } else if path.len() == 2
+                        && (self.all_structs.contains_key(&path[0])
+                            || self.all_enums.contains_key(&path[0]))
+                    {
                         if let Some((spec, mangled, params)) = self.try_generic_assoc_fn_call(
                             &path[0],
                             &path[1],

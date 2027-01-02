@@ -1,4 +1,4 @@
-//! GL-04b：非泛型 struct 的 inherent 关联函数方法级泛型。
+//! GL-04b：非泛型 struct/enum 的 inherent 关联函数方法级泛型。
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -77,6 +77,16 @@ impl Leaf {
         let _ = x
         return [0u8; N]
     }
+}
+enum Flag {
+    On,
+    Off,
+}
+impl Flag {
+    fn pick<V>(v: V) Flag {
+        let _ = v
+        return Flag::On
+    }
 }"#],
         r#"    let a: Leaf = Leaf::make(true)
     if a.v != 0i64 { return 1i64 }
@@ -84,8 +94,11 @@ impl Leaf {
     if b != true { return 2i64 }
     let c: Leaf = Leaf::make(Boxed(5i64))
     if c.v != 0i64 { return 3i64 }
+    let f: Flag = Flag::pick('A')
+    let on: i64 = match f { Flag::On => 1i64, Flag::Off => 0i64 }
+    if on != 1i64 { return 4i64 }
     let arr: [u8; 3] = Leaf::arr(1u8)
-    if arr[0] != 0u8 { return 4i64 }
+    if arr[0] != 0u8 { return 5i64 }
     return 0i64"#,
     );
     let src = source("assoc_nongeneric", "assoc_fn_non_generic.man", &text);
@@ -98,7 +111,13 @@ impl Leaf {
     );
     let (c, mir, err) = run_env(&home, &["--emit-mir", sp]);
     assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
-    for inst in ["make$bool", "make$g$Boxed$i64", "same$bool", "arr$k3"] {
+    for inst in [
+        "make$bool",
+        "make$g$Boxed$i64",
+        "same$bool",
+        "pick$char",
+        "arr$k3",
+    ] {
         assert!(
             mir.contains(inst),
             "MIR 应含非泛型类型关联函数实例 {inst}：\n{mir}"
