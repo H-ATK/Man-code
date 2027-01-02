@@ -15,7 +15,7 @@
 5. GL-04a：Drop trait、pattern binding、泛型 move、panic=abort 规则——**本轮（第 6 轮）收口**（用户 `Drop` trait `impl Drop for S/E { fn drop(&mut self) }`：l-types 用户 Drop 类型集（非 Copy/needs_drop）、resolve 内建特殊 trait/`dyn Drop` 拒绝/非法实现拒绝、checker 直接调用 `Drop::drop` 拒绝/`element_copyable`/`#[no_alloc]` 拒绝/`T: Copy` 约束、mono Drop 类型非 Copy、codegen drop glue 先调用户析构再字段/载荷析构；pattern binding/泛型 move 经既有解构+单态化验证；panic=abort：trap/panic 不执行作用域末 Drop、无 unwind 清理（11 §3.5.4））
 6. GL-04c 语言层收口：语言层静态契约（原子/fence、Send/Sync、CriticalSection/Shared、SpinLock/SpinGuard/Once/once_get、ISR-1..9 + CS/Guard/Once 效果与 ISR 禁令规则）现状同步至 23 章并回归验证；余项（Mutex/线程 API/TLS/Cell/RefCell → OQ-U-08/GL-11c；SMP/litmus/HB 借用/ARM QEMU → OQ-U-08 与最终验证）不在本阶段，GL-04c 不关闭——**本轮（第 7 轮）收口**
 7. GL-04d 语言层收口：现有 Cap/UserPtr/拷贝校验/审计/32 位固定布局（cap_lifecycle 3、user_ptr 3、user_copy 3、user_range 2、user_rw_checked 2、user_bytes_checked 3、user_overlap_addr 2、audit_cap 2 全通过）现状/回归收口；余项（页表/CR3/映射权限、`validate`/EFAULT、TOCTOU、在途 DMA/IOMMU、MMIO 解映射/设备复位/任务重启、跨包域/链接分节、syscall 边界、`cap_revoke_all(domain)`（无任务/域模型）、32 位 hosted/OS）需 OS/硬件/Lead 设计 → 并入 GL-11g（阶段 15）与最终验证（阶段 30–34）；**GL-04d 不关闭**——本轮（第 8 轮）收口
-8. GL-04f：余项（元组/结构体模式 match 等）
+8. GL-04f 余项（match 元组/元组结构体模式等）——**第 9 轮进行中（未完成）**：调查确认 `if let`/`while let`/`let ... else`/`match` 守卫已支持（ast.rs GL-04f/parser）；剩余缺口：`MatchPat` 仅 Wild/Variant/GenericVariant/Int/Bool/Char（无 Tuple/StructLike/Ref 模式）；探针：`match t { (a,b)=>a+b }` → E-PARSE-TOKEN「这里需要模式，却看到 `(`」、`match p { P(a,b)=>a+b }` → E-VARIANT-UNKNOWN「变体要写成 `枚举::变体`」。**续点（第 10 轮继续同一大环节）**：parser `MatchPat` 增元组/元组结构体模式 → resolve/HIR/checker/lowering（match 降级、绑定与 Drop/move、守卫/穷尽性）→ 测试与 05 同步。
 9. GL-08：Man std 模块、其余 `E-PLATFORM-*`、`try_*`/OOM 注入、ISS-02 接入
 10. GL-11b：NLL/借用精度（GAP-29）
 11. GL-11c：系统服务标准库（`Box`/`HashMap`/std/allocator/TLS/threads/async）
@@ -50,6 +50,7 @@
 - 第 5 轮：阶段 4（OQ-U-09 `v[i]` owned move-out/tombstone：codegen 有效性位图助手、Vec 运行时全助手位图化、Vec 自动析构 glue 跳过死槽、HashMap 快照 Vec 位图、`VecTake`/`VecAlive`/`VecCompact` MIR、checker/borrow/move/DCE/verify/print 接入）已收口（52a567d68）；条件分支流敏感 move 既有测试与探针验证通过。
 - 第 6 轮：阶段 5（GL-04a：用户 `Drop` trait/RAII、泛型 move、pattern binding、`#[no_alloc]` 自定义 Drop 拒绝、panic=abort 规则与文档/测试）已收口（b93070f05）。
 - 第 7 轮：阶段 6（GL-04c 语言层收口：23 章现状/契约同步 + 既有 GL-04c 规则回归验证）已收口（ae73ed0c1）；不关闭 GL-04c。
-- 第 8 轮（当前）：阶段 7（GL-04d 语言层收口：Cap/UserPtr/拷贝校验/审计/32 位回归验证 19/19 通过；余项需 OS/硬件/Lead 设计，已归 GL-11g 与最终验证；不关闭 GL-04d）；阶段 7 已收口。
-- 下一轮（第 9 轮）：阶段 8（GL-04f：余项）。
+- 第 8 轮：阶段 7（GL-04d 语言层收口：Cap/UserPtr/拷贝校验/审计/32 位回归验证 19/19 通过；余项需 OS/硬件/Lead 设计，已归 GL-11g 与最终验证；不关闭 GL-04d）已收口（8e53e0c67）。
+- 第 9 轮（当前）：阶段 8（GL-04f 余项）**进行中（未完成）**——调查确认 `if let`/`while let`/`let ... else`/`if` 守卫已支持（ast.rs GL-04f）；探针确认 match 模式仍不支持元组/元组结构体模式（`match t { (a,b)=>..}` → E-PARSE-TOKEN「这里需要模式，却看到 `(`」；`match p { P(a,b)=>..}` → E-VARIANT-UNKNOWN；`MatchPat` 仅 Wild/Variant/GenericVariant/Int/Bool/Char）；上下文/工具极限，本轮未改编译器代码；**续点**：下一轮（第 10 轮）继续同一大环节，从 parser `MatchPat` 增 Tuple/StructLike 模式 → resolve/HIR/checker/lowering（match 降级、绑定/析构/守卫/穷尽性）与测试、05 同步开始；不关闭 GL-04f。
+- 第 10 轮（下一轮）：阶段 8（GL-04f 余项：match 元组/元组结构体模式等）继续。
 - 约束不变：D514 轻量自检；D517 只提交自有文件；D524 教程后置；不关 Gate/GL/IR；P0 不 waiver；不称 clean；不发布。
