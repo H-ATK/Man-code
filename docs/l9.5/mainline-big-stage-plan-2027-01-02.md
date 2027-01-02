@@ -54,6 +54,7 @@
 - 第 9 轮：阶段 8（GL-04f 余项）**进行中（未完成）**——调查确认 `if let`/`while let`/`let ... else`/`if` 守卫已支持（ast.rs GL-04f）；探针确认 match 模式仍不支持元组/元组结构体模式（`match t { (a,b)=>..}` → E-PARSE-TOKEN；`match p { P(a,b)=>..}` → E-VARIANT-UNKNOWN）；未改编译器代码；已提交续点 0abddee04。
 - 第 10 轮：阶段 8 继续（进行中）——定位 MatchPat 匹配点；未改代码；续点 f8ebf3707。
 - 第 11 轮：阶段 8 继续（进行中）——parser 明确诊断（`E-UNSUPPORTED`：元组/元组结构体/结构体 match 模式尚未支持）+ `tuple_syntax` 新测试通过（7/7）、`l-frontend parser` 32/32；语义实现仍未做；提交 df8789271。
-- 第 12 轮（当前）：阶段 8 继续（进行中、未完成）——进一步确认 AST 无 `Expr::Block`、`let` 模式去糖机制在 resolve.rs（`expand_pattern_binding`/`expand_struct_bindings`，Pat::Tuple/Struct/Box）；实现路线已细化（见阶段 8 行）；上下文极限，本轮未改代码；**续点**：第 13 轮实现 MatchPat 变体/arm 用 Pat + resolve 去糖并测试；不关闭 GL-04f。
-- 第 13 轮（下一轮）：阶段 8（GL-04f 余项：match 元组/元组结构体模式）继续。
+- 第 12 轮：阶段 8 继续（进行中）——确认 AST 无 `Expr::Block`、`let` 模式去糖在 resolve.rs（`expand_pattern_binding`/`expand_struct_bindings`，Pat::Tuple/Struct/Box）；续点 3fcb30a1b。
+- 第 13 轮（当前）：阶段 8 继续（进行中、未完成）——会话上下文极限，未改代码；**续点**：实现步骤已细化（先 `MatchPat::Tuple/StructLike` 或让 match arm 改用 `Pat`，让编译器列出 parser/resolve/mono/dump 全部匹配点逐一补全；resolve 复用 `expand_pattern_binding`/`expand_struct_bindings` 对不可反驳模式去糖；测试+05）；保持现有 E-UNSUPPORTED 过渡诊断直至语义完成；不关闭 GL-04f。
+- 第 14 轮（下一轮）：阶段 8（GL-04f 余项：match 元组/元组结构体模式语义实现）继续。
 - 约束不变：D514 轻量自检；D517 只提交自有文件；D524 教程后置；不关 Gate/GL/IR；P0 不 waiver；不称 clean；不发布。
