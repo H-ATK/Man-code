@@ -1006,6 +1006,24 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-PLATFORM-STD-UNAVAILABLE",
         ),
         (
+            "alloc_pool_new_wrong_arity",
+            "let _r = std::alloc::pool_new(0i64 as *mut u8, 64usize)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "alloc_pool_alloc_wrong_type",
+            "let _r = std::alloc::pool_alloc(1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "alloc_pool_free_wrong_ptr",
+            "let _b = std::alloc::pool_free(1i64, 0i64 as *mut u8)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
             "file_raii_requires_mut_ref",
             "let r = std::fs::create(\"x\")\n    let f: File = match r { Option::Some(x) => x, Option::None => { return 0i64 } }\n    let d: [u8; 1] = [1u8]\n    let _w = std::fs::write_some(f, &d)",
             vec!["--check"],
@@ -3416,4 +3434,84 @@ fn host_std_alloc_realloc_preserves_prefix() {
     let sp = p.to_str().expect("utf8").to_string();
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "realloc 程序应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-11c R8：固定槽 `std::alloc::Pool`——从调用方内存建空闲链表，分配耗尽返回 None，
+/// free 后可复用同一槽；重复释放/非槽地址返回 false 且不破坏链表；64 位 freestanding 可生成 IR。
+#[test]
+fn host_std_alloc_pool_reuses_slots_and_rejects_bad_free() {
+    let home = prepare("home_alloc_pool");
+    let dir = prepare("alloc_pool");
+    let src = r#"{HDR}static mut B: [u64; 8] = [0u64; 8]
+use std::alloc::Pool
+fn main() i64 {
+    let mut base: *mut u8 = 0i64 as *mut u8
+    unsafe {
+        let bp: *mut u64 = B as *mut u64
+        base = bp as *mut u8
+    }
+    let o = std::alloc::pool_new(base, 48usize, 16usize)
+    let mut pool: Pool = match o {
+        Option::Some(x) => x,
+        Option::None => { return 1i64 },
+    }
+    let a = std::alloc::pool_alloc(&mut pool)
+    let p1: *mut u8 = match a {
+        Option::Some(x) => x,
+        Option::None => { return 2i64 },
+    }
+    let b = std::alloc::pool_alloc(&mut pool)
+    let p2: *mut u8 = match b {
+        Option::Some(x) => x,
+        Option::None => { return 3i64 },
+    }
+    let c = std::alloc::pool_alloc(&mut pool)
+    let p3: *mut u8 = match c {
+        Option::Some(x) => x,
+        Option::None => { return 4i64 },
+    }
+    let d = std::alloc::pool_alloc(&mut pool)
+    let exhausted: bool = match d {
+        Option::Some(_x) => false,
+        Option::None => true,
+    }
+    if !exhausted { return 5i64 }
+    if !std::alloc::pool_free(&mut pool, p2) { return 6i64 }
+    if std::alloc::pool_free(&mut pool, p2) { return 7i64 }
+    let badp = (p1 as usize + 1usize) as *mut u8
+    if std::alloc::pool_free(&mut pool, badp) { return 8i64 }
+    let e = std::alloc::pool_alloc(&mut pool)
+    let p4: *mut u8 = match e {
+        Option::Some(x) => x,
+        Option::None => { return 9i64 },
+    }
+    if (p4 as usize) != (p2 as usize) { return 10i64 }
+    let _ = std::alloc::pool_free(&mut pool, p1)
+    let _ = std::alloc::pool_free(&mut pool, p3)
+    let _ = std::alloc::pool_free(&mut pool, p4)
+    let bad = std::alloc::pool_new(base, 48usize, 4usize)
+    let bad_none: bool = match bad {
+        Option::Some(_x) => false,
+        Option::None => true,
+    }
+    if !bad_none { return 11i64 }
+    return 0i64
+}
+"#
+    .replace("{HDR}", HDR);
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "Pool 程序应 exit 0：{out}{err}");
+    let (c, out, err) = run_env(&home, &["--emit-ir", "--freestanding", &sp], &[]);
+    assert_eq!(
+        c,
+        Some(0),
+        "64 位 freestanding Pool 应能生成 IR：{out}{err}"
+    );
+    assert!(
+        out.contains("__man_std_alloc_pool_alloc"),
+        "freestanding IR 应含 Pool helper：{out}"
+    );
 }

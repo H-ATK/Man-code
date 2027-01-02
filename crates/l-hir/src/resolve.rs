@@ -1990,10 +1990,15 @@ impl Resolver<'_> {
                 .last()
                 .map(|s| is_unicode_runtime_member(s))
                 .unwrap_or(false);
+        let pool_import = u.path.first().map(|s| s == "std").unwrap_or(false)
+            && u.path.get(1).map(|s| s == "alloc").unwrap_or(false)
+            && u.path.last().map(|s| is_pool_member(s)).unwrap_or(false)
+            && self.types.target().pointer_bits == 64;
         if u.path.first().map(|s| s == "std").unwrap_or(false)
             && !self.platform.std_available()
             && !region_import
             && !unicode_import
+            && !pool_import
         {
             self.diags.push(
                 Diagnostic::error(
@@ -2031,6 +2036,7 @@ impl Resolver<'_> {
                 || (module == "fs" && member == "OpenMode")
                 || (module == "alloc" && member == "Region")
                 || (module == "alloc" && member == "AllocError")
+                || (module == "alloc" && member == "Pool")
                 || (module == "io" && (member == "Error" || member == "ErrorKind"))
                 || (module == "io" && (member == "Stdout" || member == "Stderr"))
                 || (module == "io" && (member == "Stdin" || member == "IoError"))
@@ -2398,6 +2404,9 @@ impl Resolver<'_> {
                 } else if name == "AllocError" {
                     // GL-11c R8（2027-01-02）：`std::alloc::AllocError`（零尺寸错误类型）。
                     alloc_error_ty_for(&mut self.types)
+                } else if name == "Pool" {
+                    // GL-11c R8（2027-01-02）：`std::alloc::Pool`（固定槽内存池，64 位）。
+                    pool_ty_for(&mut self.types)
                 } else if name == "ErrorKind" {
                     // GL-08（2027-01-02）：`std::io::ErrorKind`（稳定无堆错误类别）。
                     error_kind_ty_for(&mut self.types)
@@ -9092,7 +9101,10 @@ impl Resolver<'_> {
     ) -> Option<(&'static str, &'static str)> {
         // GL-08/GL-11c：Region 是调用方提供的固定预算内存，不需要 OS/分配器能力；
         // 64 位目标（含 freestanding）可用；`try_alloc*` 仍走下面的 host 分配门。
-        if module == "alloc" && is_region_member(member) {
+        if module == "alloc"
+            && (is_region_member(member)
+                || (is_pool_member(member) && self.types.target().pointer_bits == 64))
+        {
             return None;
         }
         match module {
@@ -9187,10 +9199,11 @@ impl Resolver<'_> {
     /// 例外：`Region` 家族不依赖 OS/分配器，32/64 位目标均放行（32 位用 i32 usize 字段）。
     fn std_runtime_export_ok(&self, module: &str, member: &str) -> Option<&'static str> {
         let portable = is_region_member(member) || is_unicode_runtime_member(member);
+        let pool = is_pool_member(member) && self.types.target().pointer_bits == 64;
         if self.types.target().pointer_bits != 64 && !portable {
             return None;
         }
-        if !self.platform.has_os && !portable {
+        if !self.platform.has_os && !portable && !pool {
             return None;
         }
         std_runtime_export(module, member)
@@ -9820,6 +9833,26 @@ fn alloc_error_ty_for(types: &mut TypeTable) -> TyId {
     types.define_struct(name, vec![])
 }
 
+/// GL-11c R8（2027-01-02）：`std::alloc::Pool`（固定槽 + 空闲链表；64 位，不依赖 OS/分配器）。
+fn pool_ty_for(types: &mut TypeTable) -> TyId {
+    let name = "std::alloc::Pool";
+    if let Some(t) = types.struct_named(name) {
+        return t;
+    }
+    let u8_ty = types.u8();
+    let base_ty = types.ptr(true, u8_ty);
+    let usize_ty = types.usize();
+    types.define_struct(
+        name,
+        vec![
+            ("base".to_string(), base_ty),
+            ("len".to_string(), usize_ty),
+            ("slot_size".to_string(), usize_ty),
+            ("free_head".to_string(), usize_ty),
+        ],
+    )
+}
+
 /// GL-08/GL-11i（2027-01-02）：内建 `std::fs::File { handle: i64 }`。
 /// `needs_drop=true`、非 Copy；drop glue 在 handle 非 0 时 fclose。
 fn file_ty_for(types: &mut TypeTable) -> TyId {
@@ -9837,6 +9870,11 @@ fn is_region_member(member: &str) -> bool {
         member,
         "Region" | "region_new" | "region_alloc" | "region_reset"
     )
+}
+
+/// GL-11c R8（2027-01-02）：固定槽 Pool 家族（64 位；不分配/不依赖 OS）。
+fn is_pool_member(member: &str) -> bool {
+    matches!(member, "Pool" | "pool_new" | "pool_alloc" | "pool_free")
 }
 
 /// GL-11c R8（2027-01-02）：Unicode 文本快照（`str::chars`/`char_indices`/`bytes`）。
@@ -9988,6 +10026,9 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("alloc", "region_new") => Some("alloc.region_new"),
         ("alloc", "region_alloc") => Some("alloc.region_alloc"),
         ("alloc", "region_reset") => Some("alloc.region_reset"),
+        ("alloc", "pool_new") => Some("alloc.pool_new"),
+        ("alloc", "pool_alloc") => Some("alloc.pool_alloc"),
+        ("alloc", "pool_free") => Some("alloc.pool_free"),
         _ => None,
     }
 }

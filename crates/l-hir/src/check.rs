@@ -2289,6 +2289,72 @@ impl Checker<'_> {
                 let err_ty = alloc_error_ty_for(self.types);
                 Some(result_ty_for(self.types, ptr_u8, err_ty))
             }
+            "alloc.pool_new" => {
+                let u8_ty = self.types.u8();
+                let ptr_u8 = self.types.ptr(true, u8_ty);
+                let usize_ty = self.types.usize();
+                if args.len() != 3 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::alloc::pool_new` 需要 3 个参数：`std::alloc::pool_new(base: *mut u8, len: usize, slot_size: usize) -> Option<Pool>`",
+                    ));
+                } else {
+                    if let Some(t) = self.infer(&mut args[0], Some(ptr_u8)) {
+                        self.expect(t, ptr_u8, args[0].span, "std::alloc::pool_new 的基址参数");
+                    }
+                    if let Some(t) = self.infer(&mut args[1], Some(usize_ty)) {
+                        self.expect(t, usize_ty, args[1].span, "std::alloc::pool_new 的长度参数");
+                    }
+                    if let Some(t) = self.infer(&mut args[2], Some(usize_ty)) {
+                        self.expect(
+                            t,
+                            usize_ty,
+                            args[2].span,
+                            "std::alloc::pool_new 的槽大小参数",
+                        );
+                    }
+                }
+                let pool_ty = pool_ty_for(self.types);
+                Some(option_ty_for(self.types, pool_ty))
+            }
+            "alloc.pool_alloc" => {
+                let pool_ty = pool_ty_for(self.types);
+                let pool_ref = self.types.reference(true, pool_ty);
+                let u8_ty = self.types.u8();
+                let ptr_u8 = self.types.ptr(true, u8_ty);
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::alloc::pool_alloc` 需要 1 个参数：`std::alloc::pool_alloc(pool: &mut Pool) -> Option<*mut u8>`",
+                    ));
+                } else if let Some(t) = self.infer(&mut args[0], Some(pool_ref)) {
+                    self.expect(t, pool_ref, args[0].span, "std::alloc::pool_alloc 的池参数");
+                }
+                Some(option_ty_for(self.types, ptr_u8))
+            }
+            "alloc.pool_free" => {
+                let pool_ty = pool_ty_for(self.types);
+                let pool_ref = self.types.reference(true, pool_ty);
+                let u8_ty = self.types.u8();
+                let ptr_u8 = self.types.ptr(true, u8_ty);
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::alloc::pool_free` 需要 2 个参数：`std::alloc::pool_free(pool: &mut Pool, ptr: *mut u8) -> bool`",
+                    ));
+                } else {
+                    if let Some(t) = self.infer(&mut args[0], Some(pool_ref)) {
+                        self.expect(t, pool_ref, args[0].span, "std::alloc::pool_free 的池参数");
+                    }
+                    if let Some(t) = self.infer(&mut args[1], Some(ptr_u8)) {
+                        self.expect(t, ptr_u8, args[1].span, "std::alloc::pool_free 的指针参数");
+                    }
+                }
+                Some(bool_ty)
+            }
             "alloc.realloc" => {
                 let u8_ty = self.types.u8();
                 let ptr_u8 = self.types.ptr(true, u8_ty);
@@ -12389,6 +12455,26 @@ fn alloc_error_ty_for(types: &mut TypeTable) -> TyId {
         return t;
     }
     types.define_struct(name, vec![])
+}
+
+/// GL-11c R8（2027-01-02）：`std::alloc::Pool`（固定槽 + 空闲链表；64 位）。
+fn pool_ty_for(types: &mut TypeTable) -> TyId {
+    let name = "std::alloc::Pool";
+    if let Some(t) = types.struct_named(name) {
+        return t;
+    }
+    let u8_ty = types.u8();
+    let base_ty = types.ptr(true, u8_ty);
+    let usize_ty = types.usize();
+    types.define_struct(
+        name,
+        vec![
+            ("base".to_string(), base_ty),
+            ("len".to_string(), usize_ty),
+            ("slot_size".to_string(), usize_ty),
+            ("free_head".to_string(), usize_ty),
+        ],
+    )
 }
 
 /// GL-08/GL-11i（2027-01-02）：内建 `std::fs::File { handle: i64 }`（非 Copy、RAII）。

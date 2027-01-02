@@ -1221,7 +1221,14 @@ pub fn emit_module_opts_debug(
     let std_alloc_result =
         std_runtime_used(mir, "alloc.alloc") || std_runtime_used(mir, "alloc.alloc_zeroed");
     let std_alloc_realloc = std_runtime_used(mir, "alloc.realloc");
-    let std_alloc = std_alloc_try || std_alloc_try_zeroed || std_alloc_result || std_alloc_realloc;
+    let std_alloc_pool = std_runtime_used(mir, "alloc.pool_new")
+        || std_runtime_used(mir, "alloc.pool_alloc")
+        || std_runtime_used(mir, "alloc.pool_free");
+    let std_alloc = std_alloc_try
+        || std_alloc_try_zeroed
+        || std_alloc_result
+        || std_alloc_realloc
+        || std_alloc_pool;
     let std_region_alloc = std_runtime_used(mir, "alloc.region_alloc");
     let std_time = std_runtime_used(mir, "time.unix_seconds");
     let std_exit = std_runtime_used(mir, "process.exit");
@@ -4661,6 +4668,141 @@ err:
                 ));
             }
         }
+        if std_alloc_pool {
+            if let Some((pay, some_tag, none_tag)) = option_pool_layout(types) {
+                let fill = |h: &str| {
+                    h.replace("__PAY__", &pay.to_string())
+                        .replace("__SOME__", &some_tag.to_string())
+                        .replace("__NONE__", &none_tag.to_string())
+                };
+                late_helpers.push_str(&fill(
+                    r#"define void @__man_std_alloc_pool_new(ptr %out, ptr %base, i64 %len, i64 %slot_size) {
+entry:
+  %bnul = icmp eq ptr %base, null
+  br i1 %bnul, label %none, label %szchk
+szchk:
+  %small = icmp ult i64 %slot_size, 8
+  %lensmall = icmp ult i64 %len, %slot_size
+  %rem8 = urem i64 %slot_size, 8
+  %mis8 = icmp ne i64 %rem8, 0
+  %b0 = or i1 %small, %lensmall
+  %b1 = or i1 %b0, %mis8
+  br i1 %b1, label %none, label %alignchk
+alignchk:
+  %bi = ptrtoint ptr %base to i64
+  %mis = and i64 %bi, 7
+  %misnz = icmp ne i64 %mis, 0
+  br i1 %misnz, label %none, label %count
+count:
+  %countv = udiv i64 %len, %slot_size
+  %znull = icmp eq i64 %countv, 0
+  br i1 %znull, label %none, label %init
+init:
+  %cm1 = sub i64 %countv, 1
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %init ], [ %i2, %body ]
+  %done = icmp uge i64 %i, %countv
+  br i1 %done, label %store, label %body
+body:
+  %off = mul i64 %i, %slot_size
+  %sp = getelementptr i8, ptr %base, i64 %off
+  %nxt = add i64 %i, 2
+  %last = icmp eq i64 %i, %cm1
+  %nxtv = select i1 %last, i64 0, i64 %nxt
+  store i64 %nxtv, ptr %sp
+  %i2 = add i64 %i, 1
+  br label %loop
+store:
+  store i32 __SOME__, ptr %out
+  %p = getelementptr i8, ptr %out, i64 __PAY__
+  store ptr %base, ptr %p
+  %p1 = getelementptr i8, ptr %p, i64 8
+  store i64 %len, ptr %p1
+  %p2 = getelementptr i8, ptr %p, i64 16
+  store i64 %slot_size, ptr %p2
+  %p3 = getelementptr i8, ptr %p, i64 24
+  store i64 1, ptr %p3
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define void @__man_std_alloc_pool_alloc(ptr %out, ptr %pool) {
+entry:
+  %fhp = getelementptr i8, ptr %pool, i64 24
+  %head = load i64, ptr %fhp
+  %z = icmp eq i64 %head, 0
+  br i1 %z, label %none, label %some
+some:
+  %base = load ptr, ptr %pool
+  %sszp = getelementptr i8, ptr %pool, i64 16
+  %ssz = load i64, ptr %sszp
+  %idx = sub i64 %head, 1
+  %off = mul i64 %idx, %ssz
+  %addr = getelementptr i8, ptr %base, i64 %off
+  %next = load i64, ptr %addr
+  store i64 %next, ptr %fhp
+  store i32 __SOME__, ptr %out
+  %p = getelementptr i8, ptr %out, i64 __PAY__
+  store ptr %addr, ptr %p
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+define i1 @__man_std_alloc_pool_free(ptr %pool, ptr %p) {
+entry:
+  %base = load ptr, ptr %pool
+  %lenp = getelementptr i8, ptr %pool, i64 8
+  %len = load i64, ptr %lenp
+  %sszp = getelementptr i8, ptr %pool, i64 16
+  %ssz = load i64, ptr %sszp
+  %bi = ptrtoint ptr %base to i64
+  %pi = ptrtoint ptr %p to i64
+  %ltbase = icmp ult i64 %pi, %bi
+  br i1 %ltbase, label %bad, label %chklen
+chklen:
+  %off = sub i64 %pi, %bi
+  %inlen = icmp ult i64 %off, %len
+  br i1 %inlen, label %chkmod, label %bad
+chkmod:
+  %rem = urem i64 %off, %ssz
+  %aligned = icmp eq i64 %rem, 0
+  br i1 %aligned, label %scaninit, label %bad
+scaninit:
+  %headp = getelementptr i8, ptr %pool, i64 24
+  %head0 = load i64, ptr %headp
+  br label %scan
+scan:
+  %h = phi i64 [ %head0, %scaninit ], [ %next, %scannext ]
+  %iszero = icmp eq i64 %h, 0
+  br i1 %iszero, label %insert, label %scanbody
+scanbody:
+  %hind = sub i64 %h, 1
+  %hoff = mul i64 %hind, %ssz
+  %haddr = getelementptr i8, ptr %base, i64 %hoff
+  %same = icmp eq ptr %haddr, %p
+  br i1 %same, label %bad, label %scannext
+scannext:
+  %next = load i64, ptr %haddr
+  br label %scan
+insert:
+  store i64 %head0, ptr %p
+  %idx = udiv i64 %off, %ssz
+  %newhead = add i64 %idx, 1
+  store i64 %newhead, ptr %headp
+  ret i1 true
+bad:
+  ret i1 false
+}
+
+"#,
+                ));
+            }
+        }
         if std_region_alloc {
             if let Some((pay, some_tag, none_tag)) = option_ptr_layout(types) {
                 let ptr32 = types.target().pointer_bits == 32;
@@ -5965,6 +6107,39 @@ fn option_i64_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
         };
         let some = def.variants.iter().position(|v| {
             v.name == "Some" && v.fields.len() == 1 && is_i64_or_file_payload(types, v.fields[0])
+        });
+        let none = def
+            .variants
+            .iter()
+            .position(|v| v.name == "None" && v.fields.is_empty());
+        if let (Some(s), Some(n)) = (some, none) {
+            return Some((def.payload_offset, s as u32, n as u32));
+        }
+    }
+    None
+}
+
+/// GL-11c R8（2027-01-02）：`Option<std::alloc::Pool>` 的布局（pool_new 写 out 用）。
+fn option_pool_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
+    for i in 0..types.len() {
+        let ty = TyId(i as u32);
+        let l_types::TyData::Enum(eid) = types.data(ty) else {
+            continue;
+        };
+        let Some(def) = types.enum_def(*eid) else {
+            continue;
+        };
+        let some = def.variants.iter().position(|v| {
+            v.name == "Some"
+                && v.fields.len() == 1
+                && matches!(
+                    types.data(v.fields[0]),
+                    l_types::TyData::Struct(sid)
+                        if types
+                            .struct_def(*sid)
+                            .map(|d| d.name == "std::alloc::Pool")
+                            .unwrap_or(false)
+                )
         });
         let none = def
             .variants
@@ -18830,6 +19005,59 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             let (_av, _at) = emit_operand(ctx, &args[2]);
                             ctx.out.push_str(&format!("  call void @free(ptr {pv})\n"));
                             return ("0".to_string(), "void".to_string());
+                        }
+                        "alloc.pool_new" => {
+                            let (bv, _bt) = emit_operand(ctx, &args[0]);
+                            let (lv, lt) = emit_operand(ctx, &args[1]);
+                            let l64 = if lt == "i32" {
+                                let z = ctx.tmp();
+                                ctx.out.push_str(&format!("  {z} = zext i32 {lv} to i64\n"));
+                                z
+                            } else {
+                                lv
+                            };
+                            let (sv, st) = emit_operand(ctx, &args[2]);
+                            let s64 = if st == "i32" {
+                                let z = ctx.tmp();
+                                ctx.out.push_str(&format!("  {z} = zext i32 {sv} to i64\n"));
+                                z
+                            } else {
+                                sv
+                            };
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_alloc_pool_new(ptr {arr}, ptr {bv}, i64 {l64}, i64 {s64})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
+                        "alloc.pool_alloc" => {
+                            let (pv, _pt) = emit_operand(ctx, &args[0]);
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_alloc_pool_alloc(ptr {arr}, ptr {pv})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
+                        "alloc.pool_free" => {
+                            let (pv, _pt) = emit_operand(ctx, &args[0]);
+                            let (qp, _qt) = emit_operand(ctx, &args[1]);
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i1 @__man_std_alloc_pool_free(ptr {pv}, ptr {qp})\n"
+                            ));
+                            return (t, "i1".to_string());
                         }
                         "alloc.region_new" => {
                             let (bv, _) = emit_operand(ctx, &args[0]);
