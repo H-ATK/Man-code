@@ -33,6 +33,7 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
         current_ret: TyId(0),
         fn_sigs: Vec::new(),
         fn_flags: Vec::new(),
+        fn_unsafe: Vec::new(),
         unsafe_depth: 0,
         in_user_domain: false,
         current_fn_span: l_frontend::Span::empty(0),
@@ -56,6 +57,7 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
             .push((f.params.iter().map(|p| p.ty).collect(), f.ret));
         checker.fn_rets.push(f.ret);
         checker.fn_flags.push((f.is_decl, f.blocking, f.no_alloc));
+        checker.fn_unsafe.push(f.is_unsafe);
     }
 
     // 再检查函数体与常量。
@@ -204,6 +206,8 @@ struct Checker<'a> {
     fn_sigs: Vec<(Vec<TyId>, TyId)>,
     /// GL-04c M1（B14-R24）：`(is_decl, blocking, no_alloc)`（按 FnId 索引；call_once init 检查用）
     fn_flags: Vec<(bool, bool, bool)>,
+    /// 2027-01-03 GL-11c R12：按 FnId 索引的函数是否声明为 `unsafe fn`（调用点检查）。
+    fn_unsafe: Vec<bool>,
     /// `unsafe` 嵌套深度：>0 时跳过域限制（借用/类型检查照旧）
     unsafe_depth: u32,
     /// 当前函数是否在 user 域（`#[domain(user)]`）
@@ -3750,6 +3754,20 @@ impl Checker<'_> {
                 // （否则 `Point(1, 2)` 里的 1 会默认成 i32）
                 match callee {
                     Callee::Fn(id) => {
+                        if self.unsafe_depth == 0
+                            && self.fn_unsafe.get(id.0 as usize).copied().unwrap_or(false)
+                        {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSAFE_REQUIRED,
+                                    expr.span,
+                                    "安全上下文不能直接调用 `unsafe fn`；请包进 `unsafe { ... }`",
+                                )
+                                .with_help(
+                                    "把该调用放入 `unsafe { ... }`；若整个函数是 unsafe 契约，可声明为 `unsafe fn`",
+                                ),
+                            );
+                        }
                         let sig = self.fn_sigs.get(id.0 as usize).cloned();
                         match sig {
                             Some((params, ret)) => {
@@ -9228,6 +9246,18 @@ impl Checker<'_> {
                             );
                             return None;
                         };
+                        if tm.is_unsafe && self.unsafe_depth == 0 {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSAFE_REQUIRED,
+                                    expr.span,
+                                    format!(
+                                        "安全上下文不能调用 trait 的 `unsafe fn {method}`；请包进 `unsafe {{ ... }}`"
+                                    ),
+                                )
+                                .with_help("把该 dyn 方法调用放入 `unsafe { ... }`"),
+                            );
+                        }
                         if tm.receiver == Some(HirReceiver::RefMut) {
                             if let l_types::TyData::Ref { mutable: false, .. } =
                                 self.types.data(recv_ty).clone()
@@ -9350,6 +9380,24 @@ impl Checker<'_> {
                     );
                     return None;
                 };
+                if self.unsafe_depth == 0
+                    && self
+                        .fn_unsafe
+                        .get(m.fn_id.0 as usize)
+                        .copied()
+                        .unwrap_or(false)
+                {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::UNSAFE_REQUIRED,
+                            expr.span,
+                            format!(
+                                "安全上下文不能调用 `unsafe fn {method}`；请包进 `unsafe {{ ... }}`"
+                            ),
+                        )
+                        .with_help("把该方法调用放入 `unsafe { ... }`"),
+                    );
+                }
                 // 方法必须有接收者（v1 的 trait 方法都带 receiver）
                 let Some(receiver) = m.receiver else {
                     self.diags.push(

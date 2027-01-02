@@ -4694,11 +4694,11 @@ impl Allocator for MyAlloc {{
 }}
 fn alloc_with<A: Allocator>(a: &mut A, size: usize, align: usize) Result<*mut u8, AllocError> {{
     let l = std::alloc::layout_new(size, align)
-    return a.alloc(l)
+    unsafe {{ return a.alloc(l) }}
 }}
 fn dealloc_with<A: Allocator>(a: &mut A, ptr: *mut u8, size: usize, align: usize) {{
     let l = std::alloc::layout_new(size, align)
-    a.dealloc(ptr, l)
+    unsafe {{ a.dealloc(ptr, l) }}
 }}
 fn main() i64 {{
     let mut base: *mut u8 = 0i64 as *mut u8
@@ -4756,7 +4756,7 @@ use std::alloc::Region
 static mut B: [u8; 64] = [0u8; 64]
 fn alloc_with<A: Allocator>(a: &mut A, size: usize, align: usize) Result<*mut u8, AllocError> {{
     let l = std::alloc::layout_new(size, align)
-    return a.alloc(l)
+    unsafe {{ return a.alloc(l) }}
 }}
 fn main() i64 {{
     let mut base: *mut u8 = 0i64 as *mut u8
@@ -5690,5 +5690,54 @@ fn main() i64 { return 0i64 }
     assert!(
         err.contains("E-TYPE-MISMATCH") && err.contains("unsafe 标记"),
         "应报 unsafe 标记不一致：{out}{err}"
+    );
+}
+
+/// 2027-01-03 GL-11c R12：安全上下文调用 `unsafe fn`（直接函数与 trait 方法）→
+/// `E-UNSAFE-REQUIRED`。
+#[test]
+fn unsafe_fn_call_requires_unsafe_context() {
+    let home = prepare("home_unsafe_call");
+    let dir = prepare("unsafe_call");
+    let direct_body = r#"unsafe fn danger() i64 {
+    return 7i64
+}
+fn main() i64 {
+    let v = danger()
+    let _ = v
+    return 0i64
+}
+"#;
+    let direct_src = format!("{HDR}{direct_body}");
+    let p1 = dir.join("direct.man");
+    std::fs::write(&p1, direct_src).expect("写源码");
+    let sp1 = p1.to_str().expect("utf8").to_string();
+    let (c1, out1, err1) = run_env(&home, &["--check", &sp1], &[]);
+    assert_eq!(c1, Some(1), "直接调用 unsafe fn 应被拒：{out1}{err1}");
+    assert!(
+        err1.contains("E-UNSAFE-REQUIRED"),
+        "直接调用应报 E-UNSAFE-REQUIRED：{out1}{err1}"
+    );
+
+    let trait_body = r#"use std::alloc::Allocator
+use std::alloc::Region
+use std::alloc::Layout
+fn main() i64 {
+    let mut base: *mut u8 = 0i64 as *mut u8
+    let mut r: Region = std::alloc::region_new(base, 64usize)
+    let l = std::alloc::layout_new(8usize, 8usize)
+    let _p = r.alloc(l)
+    return 0i64
+}
+"#;
+    let trait_src = format!("{HDR}{trait_body}");
+    let p2 = dir.join("trait_call.man");
+    std::fs::write(&p2, trait_src).expect("写源码");
+    let sp2 = p2.to_str().expect("utf8").to_string();
+    let (c2, out2, err2) = run_env(&home, &["--check", &sp2], &[]);
+    assert_eq!(c2, Some(1), "trait unsafe 方法调用应被拒：{out2}{err2}");
+    assert!(
+        err2.contains("E-UNSAFE-REQUIRED"),
+        "trait 方法调用应报 E-UNSAFE-REQUIRED：{out2}{err2}"
     );
 }
