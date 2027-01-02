@@ -1416,9 +1416,11 @@ impl<'a> Parser<'a> {
                         Diagnostic::error(
                             codes::EXPECTED_ITEM,
                             span,
-                            format!("`trait` 里目前只支持 `fn` 方法签名，却看到{got}"),
+                            format!("`trait` 里目前只支持 `fn` 方法（可带默认实现），却看到{got}"),
                         )
-                        .with_help("v1 的 trait 没有默认实现/关联类型/关联常量"),
+                        .with_help(
+                            "v1 的 trait 暂不支持关联类型/关联常量；默认方法仅支持非泛型 trait",
+                        ),
                     );
                     self.recover_to_newline();
                 }
@@ -1453,9 +1455,22 @@ impl<'a> Parser<'a> {
         } else {
             Some(self.parse_type())
         };
+        let mut k = 0usize;
+        while matches!(self.peek_at(k), TokenKind::Newline) {
+            k += 1;
+        }
+        let body = if matches!(self.peek_at(k), TokenKind::LBrace) {
+            for _ in 0..k {
+                self.bump();
+            }
+            Some(self.parse_block())
+        } else {
+            None
+        };
         MethodSig {
             name,
             is_unsafe,
+            body,
             type_params,
             receiver,
             params,

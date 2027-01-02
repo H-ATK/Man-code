@@ -1607,6 +1607,10 @@ impl<W: Write> Drop for BufWriter<W> {
         program.items.extend(buf_ast.program.items);
     }
 
+    // 2027-01-03 GL-11c R12：trait 默认方法 v1——在 mono 前把非泛型 trait 的默认方法
+    // 注入所有缺省实现该方法的 impl，使其成为普通 impl 方法。
+    expand_default_trait_methods(&mut program);
+
     // GL-04b：AST 级单态化前置 pass（泛型函数/类型/impl 的实例化、去重、预算、mangling 名）。
     // 放在库项+用户项合并之后、resolve 之前；错误即停（E-MONO-BUDGET / E-UNSUPPORTED / E-TYPE-MISMATCH）。
     let mono = l_hir::mono::monomorphize(&program, target_of(&chosen).pointer_bits);
@@ -2906,6 +2910,63 @@ fn newest_mtime_in_dir(dir: &std::path::Path) -> Option<std::time::SystemTime> {
         }
     }
     newest.or_else(|| std::fs::metadata(dir).ok().and_then(|m| m.modified().ok()))
+}
+
+/// 2027-01-03 GL-11c R12：trait 默认方法 v1（仅非泛型 trait；泛型 trait 默认方法待续）。
+fn expand_default_trait_methods(program: &mut l_frontend::ast::Program) {
+    let mut defaults: std::collections::HashMap<String, Vec<l_frontend::ast::MethodSig>> =
+        std::collections::HashMap::new();
+    for item in &program.items {
+        if let l_frontend::ast::Item::Trait(t) = item {
+            if t.type_params.is_empty() {
+                let ms: Vec<_> = t
+                    .methods
+                    .iter()
+                    .filter(|m| m.body.is_some())
+                    .cloned()
+                    .collect();
+                if !ms.is_empty() {
+                    defaults.insert(t.name.clone(), ms);
+                }
+            }
+        }
+    }
+    if defaults.is_empty() {
+        return;
+    }
+    for item in &mut program.items {
+        let l_frontend::ast::Item::Impl(imp) = item else {
+            continue;
+        };
+        let Some(tn) = imp.trait_name.clone() else {
+            continue;
+        };
+        let Some(defs) = defaults.get(&tn).cloned() else {
+            continue;
+        };
+        for def in defs {
+            if imp.methods.iter().any(|m| m.name == def.name) {
+                continue;
+            }
+            let Some(body) = def.body.clone() else {
+                continue;
+            };
+            imp.methods.push(l_frontend::ast::FnDecl {
+                attrs: Vec::new(),
+                type_params: def.type_params.clone(),
+                is_const: false,
+                is_unsafe: def.is_unsafe,
+                abi: None,
+                name: def.name.clone(),
+                receiver: def.receiver,
+                params: def.params.clone(),
+                ret: def.ret.clone(),
+                body,
+                is_decl: false,
+                span: def.span,
+            });
+        }
+    }
 }
 
 #[cfg(test)]

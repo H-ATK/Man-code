@@ -5818,3 +5818,107 @@ fn main() i64 {
         "应报 E-TYPE-MISMATCH：{out_mis}{err_mis}"
     );
 }
+
+/// 2027-01-03 GL-11c R12：trait 默认方法 v1——非泛型 trait 的默认方法由 AST 展开
+/// 注入缺少同名方法的 impl；显式 override 优先；仍缺失的必需方法报
+/// `E-TRAIT-METHOD-MISSING`。
+#[test]
+fn trait_default_methods_expanded_into_impls() {
+    let home = prepare("home_trait_defaults");
+    let dir = prepare("trait_defaults");
+    let ok_body = r#"trait Greet {
+    fn name(&self) i64
+    fn twice(&self) i64 {
+        return self.name() * 2i64
+    }
+    fn add(&self, n: i64) i64 {
+        return self.name() + n
+    }
+    fn quad(&self) i64 {
+        return self.twice() * 2i64
+    }
+}
+struct A {
+    v: i64,
+}
+struct B {
+    v: i64,
+}
+struct Wrap<T> {
+    v: T,
+}
+impl Greet for A {
+    fn name(&self) i64 {
+        return self.v
+    }
+}
+impl Greet for B {
+    fn name(&self) i64 {
+        return self.v
+    }
+    fn twice(&self) i64 {
+        return self.v + 100i64
+    }
+}
+impl<T> Greet for Wrap<T> {
+    fn name(&self) i64 {
+        return 9i64
+    }
+}
+fn total(d: &dyn Greet) i64 {
+    return d.twice()
+}
+fn main() i64 {
+    let a: A = A(5i64)
+    let b: B = B(7i64)
+    if a.twice() != 10i64 { return 1i64 }
+    if a.add(3i64) != 8i64 { return 2i64 }
+    if b.twice() != 107i64 { return 3i64 }
+    if b.add(3i64) != 10i64 { return 4i64 }
+    if a.quad() != 20i64 { return 5i64 }
+    if b.quad() != 214i64 { return 6i64 }
+    let w: Wrap<i64> = Wrap(1i64)
+    if w.twice() != 18i64 { return 7i64 }
+    let d: &dyn Greet = &a as &dyn Greet
+    if total(d) != 10i64 { return 8i64 }
+    return 0i64
+}
+"#;
+    let p_ok = dir.join("ok.man");
+    std::fs::write(&p_ok, format!("{HDR}{ok_body}")).expect("写源码");
+    let sp_ok = p_ok.to_str().expect("utf8").to_string();
+    let (c_ok, out_ok, err_ok) = run_env(&home, &["--run", &sp_ok], &[]);
+    assert_eq!(
+        c_ok,
+        Some(0),
+        "默认方法与 override 正例应 exit 0：{out_ok}{err_ok}"
+    );
+
+    let bad_body = r#"trait Greet {
+    fn name(&self) i64
+    fn twice(&self) i64 {
+        return self.name() * 2i64
+    }
+}
+struct C {
+    v: i64,
+}
+impl Greet for C {
+    fn twice(&self) i64 {
+        return self.v
+    }
+}
+fn main() i64 {
+    return 0i64
+}
+"#;
+    let p_bad = dir.join("bad.man");
+    std::fs::write(&p_bad, format!("{HDR}{bad_body}")).expect("写源码");
+    let sp_bad = p_bad.to_str().expect("utf8").to_string();
+    let (c_bad, out_bad, err_bad) = run_env(&home, &["--check", &sp_bad], &[]);
+    assert_eq!(c_bad, Some(1), "缺必需方法应被拒：{out_bad}{err_bad}");
+    assert!(
+        err_bad.contains("E-TRAIT-METHOD-MISSING") && err_bad.contains("name"),
+        "应报 E-TRAIT-METHOD-MISSING 指出 name：{out_bad}{err_bad}"
+    );
+}

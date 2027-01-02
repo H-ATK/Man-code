@@ -7417,6 +7417,7 @@ impl<'a> Mono<'a> {
             .map(|m| ast::MethodSig {
                 name: m.name.clone(),
                 is_unsafe: m.is_unsafe,
+                body: None,
                 type_params: Vec::new(),
                 receiver: m.receiver,
                 params: m
@@ -9960,6 +9961,7 @@ impl<'a> Mono<'a> {
             let concrete = ast::MethodSig {
                 name: mangled.clone(),
                 is_unsafe: sig.is_unsafe,
+                body: None,
                 type_params: Vec::new(),
                 receiver: sig.receiver,
                 params: sig
@@ -11287,6 +11289,7 @@ impl<'a> Mono<'a> {
                 .map(|m| ast::MethodSig {
                     name: m.name.clone(),
                     is_unsafe: m.is_unsafe,
+                    body: m.body.clone(),
                     type_params: Vec::new(),
                     receiver: m.receiver,
                     params: m

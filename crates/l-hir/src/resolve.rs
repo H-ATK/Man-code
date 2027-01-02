@@ -1970,7 +1970,7 @@ impl Resolver<'_> {
                             imp.span,
                             format!("trait `{trait_name}` 要求的方法 `{}` 没有实现", tm.name),
                         )
-                        .with_help("impl 里必须实现 trait 的全部方法（v1 没有默认实现）"),
+                        .with_help("impl 里必须实现 trait 的所有无默认实现方法"),
                     );
                 }
             }
