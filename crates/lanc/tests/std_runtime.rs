@@ -7275,11 +7275,19 @@ fn main() i64 {{
     if r2.strong_count() != 1usize {{ return 28i64 }}
     let r3: Rc<String> = r2.clone()
     if r3.strong_count() != 2usize {{ return 29i64 }}
+    if !r2.ptr_eq(&r3) {{ return 40i64 }}
+    let rp1: Rc<i64> = Rc::new(1i64)
+    let rp2: Rc<i64> = Rc::new(2i64)
+    if rp1.ptr_eq(&rp2) {{ return 41i64 }}
     let a: Arc<String> = Arc::new(string_from("yo"))
     let a2: Arc<String> = dup(a)
     if a2.strong_count() != 1usize {{ return 30i64 }}
     let a3: Arc<String> = a2.clone()
     if a3.strong_count() != 2usize {{ return 31i64 }}
+    if !a2.ptr_eq(&a3) {{ return 42i64 }}
+    let ap1: Arc<i64> = Arc::new(3i64)
+    let ap2: Arc<i64> = Arc::new(4i64)
+    if ap1.ptr_eq(&ap2) {{ return 43i64 }}
     let nr: Rc<NoCloneC> = Rc::new(NoCloneC(5i64))
     let nr2: Rc<NoCloneC> = dup(nr)
     if nr2.strong_count() != 1usize {{ return 32i64 }}

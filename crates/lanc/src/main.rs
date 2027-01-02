@@ -2001,6 +2001,25 @@ impl<T> Rc<T> {
             return f(&(*rp).value.value)
         }
     }
+    fn ptr_eq(&self, other: &Rc<T>) bool {
+        return (self.ptr as usize) == (other.ptr as usize)
+    }
+    fn try_new(value: T) Option<Rc<T>> {
+        let raw: Option<*mut u8> = std::alloc::try_alloc(size_of::<RcBox<T>>(), align_of::<RcBox<T>>())
+        let base: *mut u8 = match raw {
+            Option::Some(p) => p,
+            Option::None => {
+                return Option::None
+            }
+        }
+        let p: *mut RcBox<T> = base as *mut RcBox<T>
+        unsafe {
+            *p = RcBox(1usize, 1usize, MaybeUninit::uninit())
+            let old: T = mem_replace(&mut (*p).value.value, value)
+            let _leak: MaybeUninit<T> = MaybeUninit::new(old)
+        }
+        return Option::Some(Rc(p))
+    }
 }
 impl<T> RcWeak<T> {
     fn upgrade(&self) Option<Rc<T>> {
@@ -2134,6 +2153,25 @@ impl<T> Arc<T> {
         unsafe {
             return f(&(*rp).value.value)
         }
+    }
+    fn ptr_eq(&self, other: &Arc<T>) bool {
+        return (self.ptr as usize) == (other.ptr as usize)
+    }
+    fn try_new(value: T) Option<Arc<T>> {
+        let raw: Option<*mut u8> = std::alloc::try_alloc(size_of::<ArcBox<T>>(), align_of::<ArcBox<T>>())
+        let base: *mut u8 = match raw {
+            Option::Some(p) => p,
+            Option::None => {
+                return Option::None
+            }
+        }
+        let p: *mut ArcBox<T> = base as *mut ArcBox<T>
+        unsafe {
+            *p = ArcBox(1usize, 1usize, MaybeUninit::uninit())
+            let old: T = mem_replace(&mut (*p).value.value, value)
+            let _leak: MaybeUninit<T> = MaybeUninit::new(old)
+        }
+        return Option::Some(Arc(p))
     }
 }
 impl<T> ArcWeak<T> {

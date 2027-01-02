@@ -2275,6 +2275,13 @@ impl Checker<'_> {
                     }
                     let align_val = match &args[1].kind {
                         HirExprKind::Int { value, .. } => Some(*value),
+                        // 2027-01-03 GL-11c R12：`try_alloc(size_of::<T>(), align_of::<T>())`——与 `alloc`
+                        // 内建一致，允许编译期可求值的 `align_of::<T>()`（Rc/Arc `try_new` 注入代码使用）。
+                        HirExprKind::Layout {
+                            kind: l_frontend::ast::LayoutKind::AlignOf,
+                            ty,
+                            ..
+                        } => Some(self.types.layout_of(*ty).align),
                         _ => None,
                     };
                     match align_val {
@@ -2485,6 +2492,13 @@ impl Checker<'_> {
                     }
                     let align_val = match &args[1].kind {
                         HirExprKind::Int { value, .. } => Some(*value),
+                        // 2027-01-03 GL-11c R12：`try_alloc(size_of::<T>(), align_of::<T>())`——与 `alloc`
+                        // 内建一致，允许编译期可求值的 `align_of::<T>()`（Rc/Arc `try_new` 注入代码使用）。
+                        HirExprKind::Layout {
+                            kind: l_frontend::ast::LayoutKind::AlignOf,
+                            ty,
+                            ..
+                        } => Some(self.types.layout_of(*ty).align),
                         _ => None,
                     };
                     match align_val {

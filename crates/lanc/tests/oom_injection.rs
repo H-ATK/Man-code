@@ -321,3 +321,59 @@ fn oom_injection_alloc_error_variants_are_observable() {
         "AllocError 变体应可观察且 realloc(0) 保持原块：{o}{e}"
     );
 }
+
+/// 2027-01-03 GL-11c R12：`Rc::try_new` / `Arc::try_new` 在注入 OOM 时返回 `None`（不 deref null），
+/// 计数清零后恢复正常返回 `Some`；`ptr_eq` 对同一句柄为真、不同句柄为假。
+#[test]
+fn oom_injection_rc_arc_try_new_returns_none() {
+    let main = r#"    set_oom_after(1usize)
+    let r: Option<Rc<i64>> = Rc::try_new(5i64)
+    let rok: bool = match r {
+        Option::Some(_v) => false,
+        Option::None => true,
+    }
+    if !rok { return 1i64 }
+    set_oom_after(1usize)
+    let a: Option<Arc<i64>> = Arc::try_new(7i64)
+    let aok: bool = match a {
+        Option::Some(_v) => false,
+        Option::None => true,
+    }
+    if !aok { return 2i64 }
+    set_oom_after(0usize)
+    let r2: Option<Rc<i64>> = Rc::try_new(6i64)
+    match r2 {
+        Option::Some(v) => {
+            if v.strong_count() != 1usize { return 3i64 }
+            let v2: Rc<i64> = v.clone()
+            if v2.strong_count() != 2usize { return 4i64 }
+            if !v.ptr_eq(&v2) { return 5i64 }
+        }
+        Option::None => { return 6i64 }
+    }
+    let a2: Option<Arc<i64>> = Arc::try_new(8i64)
+    match a2 {
+        Option::Some(v) => {
+            if v.strong_count() != 1usize { return 7i64 }
+        }
+        Option::None => { return 8i64 }
+    }
+    return 0i64"#;
+    let dir = prepare("rc_try_new");
+    let p = dir.join("oom.man");
+    let src = format!("{HDR}use std::rc::Rc\nuse std::sync::Arc\nfn main() i64 {{\n{main}\n}}\n");
+    std::fs::write(&p, src).expect("写源码");
+    let home = target_home("rc-try-new");
+    let out = Command::new(lanc())
+        .args(["--run", p.to_str().expect("utf8")])
+        .env("MAN_HOME", &home)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("跑 lanc");
+    let o = String::from_utf8_lossy(&out.stdout).to_string();
+    let e = String::from_utf8_lossy(&out.stderr).to_string();
+    assert!(
+        out.status.success(),
+        "Rc/Arc try_new OOM 可恢复测试应 exit 0：{o}{e}"
+    );
+}
