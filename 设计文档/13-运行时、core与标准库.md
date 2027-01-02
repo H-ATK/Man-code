@@ -242,6 +242,8 @@
 
 - **2027-01-03 GL-11c R13 `RcWeak<T>`/`ArcWeak<T>` 弱引用 v1（Round 21/40）**：`use std::rc::RcWeak`/`std::sync::ArcWeak` 注入弱引用（显式名；RcBox/ArcBox 布局改为 `{strong,weak,value:MaybeUninit<T>}`，weak 含强引用持有的隐式弱计数）；`Rc::downgrade`/`Arc::downgrade`、`RcWeak::upgrade`/`ArcWeak::upgrade`（`atomic_cmpxchg_usize` CAS 循环；strong==0 → None）、`strong_count`/`weak_count`（strong>0 时 weak-1，strong==0 时 weak）；末强引用 `assume_init_drop`+释放隐式弱计数、末弱引用 `free`；l-types `arc_inner` 延伸至 ArcWeak（Send/Sync ⇔ T: Send+Sync），RcWeak 保持 !Send/!Sync。证据：`std_weak_upgrade_and_counts_v1` 1/1（downgrade/upgrade/计数、双 Weak、Rc/Arc 各末强引用析构 T 一次、末弱引用后 upgrade None）、`arc_weak_send_sync_follows_inner`、`send_sync` 17/17、Rc/Arc 回归 1/1、cargo check/fmt/doc_budget failures=0。**边界**：显式名 `RcWeak`/`ArcWeak`（裸 `Weak` 名待模块命名空间）；仅 64 位+分配器；无 `ptr_eq`/`into_raw`/`from_raw`/`try_new`；循环泄漏（Weak 可断环）；`weak_count` 跨线程近似；`with` 回调不可带走 &T；其他 R13/R12 项未做，GAP-17/GAP-03 不关闭。
 
+- **2027-01-03 GL-11c R12 hosted 默认 panic handler（Round 22/40）**：hosted（`PlatformSpec.has_os`）无用户 `#[panic_handler]` 时，lanc 跳过 `E-NO-PANIC-HANDLER`，codegen 新增 `CodegenOptions.hosted_default_panic` 并在无 handler 时定义 `@l.panic() noreturn { call void @abort(); unreachable }`（有用户 `abort` 符号时不重复 declare）；freestanding/无 OS 目标仍编译期报 `E-NO-PANIC-HANDLER`。证据：`hosted_default_panic_handler_aborts` 1/1（无 handler 的无 panic host 程序 exit 0；运行时除零 panic 非 0 abort；`--emit-ir` 含 `define void @l.panic()`/`call void @abort()`/`unreachable`；hosted `--check` 通过；freestanding `--check` 报 E-NO-PANIC-HANDLER）；cargo check/fmt/doc_budget failures=0。**边界**：hosted 默认 handler 仅调用 CRT abort（不做 stderr 打印/PanicInfo；13 章 R-13.3.6-d PanicInfo 形状仍开放）；freestanding 仍需用户 handler；其他 R13/R12 项未做；GAP-17/GAP-03 不关闭。
+
 > **阶段 11（GL-11c）主线收口（2027-01-02，goal 第 18 轮）**：本轮为收口回归轮，无新 API；回归 `box_heap` 6/6、`box_field_move` 8/8、`box_pattern` 2/2、`box_try_new` 3/3、`hashmap` 5/5、`hashmap_for_each` 4/4、`hashmap_try_insert` 4/4、`hashmap_try_with_capacity` 4/4、`std_runtime` 19/19、`oom_injection` 3/3、`std_module` 3/3、`platform` 19/19。已交付（跨轮）：`Box<T>`（R25/R26 + 字段部分移出/`*b=`/try_new/模式解构）、`HashMap<i64, i64>`（R36/R38 + try_insert/try_with_capacity/for-each 快照）、`Vec`/`String`/`try_*` 既有核心、std 命名空间与 host std 运行时（GL-08 阶段 + GL-11c：`std::alloc::try_alloc/try_alloc_zeroed`、`std::io::stdin/read_some/IoError/last_error/error_message/read_line`、`std::fs::file_size/is_dir/is_file`）。**未做（明确移交，不关闭 GL-11c/GAP-30）**：`GlobalAlloc`/`#[global_allocator]`、`Region`/`try_alloc(&mut Region)`、`Result<_, AllocError>` → 阶段 16（GL-11h）/阶段 17（GL-11i）；TLS/threads/async/事件循环 → 阶段 29（OQ-U-08）与最终验证；`io::Error` 完整结构、`io::Write` trait 与缓冲语义 → 阶段 16/17；HashMap 其他键值/`Entry`/迭代、`Box<dyn Trait>`、`is_symlink`/`read_dir` → 后续/最终验证。**阶段 11 收口 ≠ GL-11c/GAP-30 关闭。**
 
 - 正确口径：**freestanding 默认没有可用 `String`/`Vec`/`alloc`**（因为 `core`/`alloc` crate 不存在）；不要写"freestanding 支持 String"，也不要写"用 String 会静默错值"。**2027-01-01 起**：未注入时分配 API/内建 → 编译期 `E-PLATFORM-NO-ALLOC`（G8-0/G8-5b）；源码注入 `malloc/free` 后才可用（运行时走用户分配器，OOM 行为仍按当前实现、GAP-17 未闭）；`print` 在 `has_stdio=false` 目标由 `E-PLATFORM-NO-STDIO` 单独拦截（与分配无关）。
@@ -451,7 +453,7 @@ L8b/L8c 的分配器内建是**直接映射 CRT**，分配失败**静默**，与
 
 **R-13.3.6-a（必须）`#[panic_handler]` 是失败路径的**链接契约**：**
 只要 MIR 里存在可达的 `Statement::Panic`（检查算术/除零/移位/`f as iN`），就必须有 handler，否则编译期报 `E-NO-PANIC-HANDLER`。
-实现：`lanc/src/main.rs::needs_panic_handler`（扫描 `Statement::Panic`）+ `main.rs:727-736`。
+实现：`lanc/src/main.rs::needs_panic_handler`（扫描 `Statement::Panic`）+ `main.rs:727-736`。**2027-01-03 GL-11c R12（Round 22）**：hosted 目标（`PlatformSpec.has_os`）无用户 handler 时由 codegen 生成默认 `@l.panic` 定义——调用 CRT `abort()` 后 `unreachable`（`CodegenOptions.hosted_default_panic`），不再报 `E-NO-PANIC-HANDLER`；freestanding 无 OS 目标仍按本规则编译期报 `E-NO-PANIC-HANDLER`（必须用户提供）。
 
 **R-13.3.6-b（必须）panic 符号固定 `l.panic`、无 unwinding、`panic = abort`。**
 失败块是 `call @l.panic()` + `unreachable`；不生成 `.eh_frame`（freestanding 下被 `/DISCARD/`），不链 `_Unwind_*`。
@@ -461,7 +463,7 @@ L8b/L8c 的分配器内建是**直接映射 CRT**，分配失败**静默**，与
 | 环境 | handler 做什么 | 默认（没有用户 handler 时） |
 |---|---|---|
 | 内核 | 打印诊断（UART）→ `hlt`/`cli; hlt` 循环 | 不允许：必须用户提供 |
-| hosted 用户态 | abort（`std::process::abort` 等价）→ 由监督者重启 | 允许**默认 abort**（⬜ 未实现默认 handler） |
+| hosted 用户态 | abort（`std::process::abort` 等价）→ 由监督者重启 | 允许**默认 abort**（✅ 2027-01-03 GL-11c R12 Round 22：无用户 handler 时 codegen 定义 `@l.panic` 调用 CRT `abort()`；freestanding 仍需用户 handler） |
 | 嵌入式 | 关中断 → 置错误码 → 复位/停机 | 不允许：必须用户提供 |
 | 测试/宿主运行 | 打印到 stderr + 非零退出 | 同上 |
 
@@ -835,9 +837,9 @@ fn kprint(fmt: Format);                                             // 内核门
 
 | # | 构造 | 期望分类 | 当前实现 | 判定 |
 |---|---|---|---|---|
-| 1 | 缺 `#[panic_handler]` | 【报错】 | `E-NO-PANIC-HANDLER` | ✅ |
+| 1 | 缺 `#[panic_handler]` | freestanding【报错】；hosted 默认 abort | `E-NO-PANIC-HANDLER`（freestanding） | ✅ |
 | 2 | panic 触发（内核） | 【有定义】halt/重启 | handler 自定义（测试用 `loop {}`） | ✅ |
-| 3 | panic 触发（hosted，无 handler） | 【有定义】abort | ⬜ 无默认 handler | 🟡 |
+| 3 | panic 触发（hosted，无 handler） | 【有定义】abort | ✅ 默认 abort（`@l.panic` 调 CRT `abort()`） | ✅ |
 | 4 | panic handler 返回 | 【报错】 | 报错（MIR 验证器，第 133 轮） | ✅ **GAP-01 已修** |
 | 5 | `Box::new` 失败（hosted） | 【有定义】abort/panic（可配） | ⬜ 无 `Box`；`String`/`Vec` 的 OOM 见 §13.3.5-i | 🟡 |
 | 6 | `try_alloc`/`try_reserve` 失败 | 【有定义】返回 `Err` | ⬜ 无 `try_*` | ⬜ |

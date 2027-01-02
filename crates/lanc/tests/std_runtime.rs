@@ -7109,6 +7109,58 @@ fn main() i64 {{
     assert_eq!(c, Some(0), "Weak 程序应 exit 0：{out}{err}");
 }
 
+/// 2027-01-03 GL-11c R12：hosted 默认 panic handler——无用户 `#[panic_handler]` 时
+/// codegen 生成 `@l.panic` 定义（调用 CRT `abort()` 后 unreachable）；freestanding 仍报
+/// `E-NO-PANIC-HANDLER`（13 章 R-13.3.6-c）。
+#[test]
+fn hosted_default_panic_handler_aborts() {
+    let home = prepare("home_hosted_default_panic");
+    let dir = prepare("hosted_default_panic");
+    let ok_src = "fn main() i64 {\n    return 0i64\n}\n";
+    let p_ok = dir.join("ok.man");
+    std::fs::write(&p_ok, ok_src).expect("写源码");
+    let sp_ok = p_ok.to_str().expect("utf8").to_string();
+    let (c0, out0, err0) = run_env(&home, &["--run", &sp_ok], &[]);
+    assert_eq!(
+        c0,
+        Some(0),
+        "无 handler 的无 panic host 程序应 exit 0：{out0}{err0}"
+    );
+
+    let panic_src = "fn zero() i64 {\n    return 0i64\n}\nfn main() i64 {\n    let x: i64 = 10i64 / zero()\n    return x\n}\n";
+    let p_panic = dir.join("panic.man");
+    std::fs::write(&p_panic, panic_src).expect("写源码");
+    let sp_panic = p_panic.to_str().expect("utf8").to_string();
+    let (c1, out1, err1) = run_env(&home, &["--run", &sp_panic], &[]);
+    assert_ne!(
+        c1,
+        Some(0),
+        "hosted 默认 abort 的 panic 程序不应 exit 0：{out1}{err1}"
+    );
+
+    // IR 证据：无用户 handler 时定义 @l.panic 并调用 abort。
+    let (c2, ir, err2) = run_env(&home, &["--emit-ir", &sp_panic], &[]);
+    assert_eq!(c2, Some(0), "hosted 默认 panic 应可出 IR：{err2}");
+    assert!(
+        ir.contains("define void @l.panic() noreturn")
+            && ir.contains("call void @abort()")
+            && ir.contains("unreachable"),
+        "默认 panic 的 IR 证据缺失：{ir}"
+    );
+
+    // hosted --check 不再报缺 handler。
+    let (c3, out3, err3) = run_env(&home, &["--check", &sp_panic], &[]);
+    assert_eq!(c3, Some(0), "hosted --check 不应报缺 handler：{out3}{err3}");
+
+    // freestanding 仍报 E-NO-PANIC-HANDLER。
+    let (c4, out4, err4) = run_env(&home, &["--check", "--freestanding", &sp_panic], &[]);
+    assert_eq!(c4, Some(1), "freestanding 缺 handler 应被拒：{out4}{err4}");
+    assert!(
+        err4.contains("E-NO-PANIC-HANDLER"),
+        "freestanding 应报 E-NO-PANIC-HANDLER：{out4}{err4}"
+    );
+}
+
 /// 2027-01-03 GL-11c R13：类型化固定池 `Pool<T,N>`/`Slot<T>` 手工归还 v1（Slot 仅保存
 /// value+index，不保存 Pool 指针，因此移动 Pool 安全；RAII 自动归还需生命周期，仍待续）。
 #[test]

@@ -2359,6 +2359,9 @@ extern "C" fn free(p: *mut u8) {{
             return ExitCode::FAILURE;
         }
     };
+    // 2027-01-03 GL-11c R12：hosted（has_os）默认 panic handler——无用户 `#[panic_handler]`
+    // 时由 codegen 生成 `@l.panic` → CRT abort；freestanding 仍要求用户 handler。
+    let hosted_default_panic = platform.has_os;
     let mut hir = resolve_with_platform(
         &program,
         Target {
@@ -2524,7 +2527,10 @@ extern "C" fn free(p: *mut u8) {{
         return ExitCode::FAILURE;
     }
 
-    if needs_panic_handler(&lowered.mir) && !lowered.mir.fns.iter().any(|f| f.is_panic_handler) {
+    if needs_panic_handler(&lowered.mir)
+        && !lowered.mir.fns.iter().any(|f| f.is_panic_handler)
+        && !hosted_default_panic
+    {
         eprintln!(
             "error[{}]: 有检查算术（除零/移位越界），但没有 `#[panic_handler]`",
             l_frontend::codes::NO_PANIC_HANDLER
@@ -2654,6 +2660,7 @@ extern "C" fn free(p: *mut u8) {{
             loop_vec_width,
             loop_vec_width_auto,
             param_attrs,
+            hosted_default_panic,
         },
         if debug_info {
             Some(l_codegen_llvm::DebugSource {

@@ -44,6 +44,11 @@ pub struct CodegenOptions {
     /// 健全性达成前标为**实验性/可关闭**。所以**默认关闭**；
     /// `--param-attrs=on` 显式打开（实验性，仅用于基准/对比）。
     pub param_attrs: bool,
+
+    /// 2027-01-03 GL-11c R12：hosted 目标未提供 `#[panic_handler]` 时，在模块内生成默认
+    /// `@l.panic` 定义（调用 CRT `abort()` 后 unreachable）；freestanding 仍由 lanc 报
+    /// `E-NO-PANIC-HANDLER`（无默认 handler）。
+    pub hosted_default_panic: bool,
 }
 
 pub fn emit_module(mir: &Mir, types: &TypeTable, triple: &str, datalayout: &str) -> String {
@@ -7005,7 +7010,16 @@ fail:
     // 用户提供了 `#[panic_handler]` 就是它的**定义**；
     // 否则只能留声明——链接期会暴露缺失（lanc 会先报 E-NO-PANIC-HANDLER）。
     if !mir.fns.iter().any(|f| f.is_panic_handler) {
-        out.push_str("declare void @l.panic() noreturn\n\n");
+        if opts.hosted_default_panic {
+            if !user_sym("abort") {
+                out.push_str("declare void @abort() noreturn\n");
+            }
+            out.push_str(
+            "define void @l.panic() noreturn {\nentry:\n  call void @abort()\n  unreachable\n}\n\n",
+        );
+        } else {
+            out.push_str("declare void @l.panic() noreturn\n\n");
+        }
     } else {
         out.push('\n');
     }

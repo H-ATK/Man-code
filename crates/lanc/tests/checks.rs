@@ -293,8 +293,10 @@ fn division_without_panic_handler_is_rejected() {
         "nohandler.man",
         "fn f(a: i64, b: i64) i64 {\n    return a / b\n}\n",
     );
-    let (ok, stderr) = compile(&["--emit-ir"], &src);
-    assert!(!ok, "没有 panic handler 时不该编译通过");
+    // 2027-01-03 GL-11c R12：hosted 目标已有默认 abort handler；freestanding 仍要求用户提供
+    // `#[panic_handler]`（13 章 R-13.3.6-c）。
+    let (ok, stderr) = compile(&["--emit-ir", "--freestanding"], &src);
+    assert!(!ok, "freestanding 没有 panic handler 时不该编译通过");
     assert!(
         stderr.contains("E-NO-PANIC-HANDLER"),
         "错误码不对：{stderr}"

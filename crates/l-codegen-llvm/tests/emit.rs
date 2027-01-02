@@ -237,6 +237,7 @@ fn loop_hint_is_emitted_for_simple_loops() {
             loop_vec_width: 4,
             loop_vec_width_auto: false,
             param_attrs: false,
+            ..Default::default()
         },
     );
     assert!(ir.contains("!llvm.loop !"), "没有挂循环元数据：\n{ir}");
