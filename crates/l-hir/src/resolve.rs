@@ -1754,6 +1754,7 @@ impl Resolver<'_> {
                 };
                 methods.push(HirTraitMethod {
                     name: m.name.clone(),
+                    is_unsafe: m.is_unsafe,
                     receiver,
                     params,
                     ret,
@@ -1805,6 +1806,7 @@ impl Resolver<'_> {
                     name: "Drop".to_string(),
                     methods: vec![HirTraitMethod {
                         name: "drop".to_string(),
+                        is_unsafe: false,
                         receiver: Some(HirReceiver::RefMut),
                         params: Vec::new(),
                         ret: unit,
@@ -1902,6 +1904,17 @@ impl Resolver<'_> {
                         format!(
                             "方法 `{}` 的接收者与 trait 不一致（trait 写的是 {want}）",
                             m.name
+                        ),
+                    ));
+                }
+                if m.is_unsafe != tm.is_unsafe {
+                    self.diags.push(Diagnostic::error(
+                        codes::TYPE_MISMATCH,
+                        m.span,
+                        format!(
+                            "方法 `{}` 的 unsafe 标记与 trait 不一致（trait 写的是 {}）",
+                            m.name,
+                            if tm.is_unsafe { "`unsafe fn`" } else { "`fn`" }
                         ),
                     ));
                 }

@@ -1440,6 +1440,7 @@ impl<'a> Parser<'a> {
     /// trait 里的一条方法签名（没有函数体）。
     fn parse_method_sig(&mut self) -> MethodSig {
         let start = self.span();
+        let is_unsafe = self.eat(&TokenKind::Unsafe);
         self.expect(&TokenKind::Fn, "`fn`");
         let name = self.ident("方法名").unwrap_or_default();
         let type_params = self.parse_type_params();
@@ -1454,6 +1455,7 @@ impl<'a> Parser<'a> {
         };
         MethodSig {
             name,
+            is_unsafe,
             type_params,
             receiver,
             params,

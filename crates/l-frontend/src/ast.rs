@@ -138,6 +138,8 @@ pub struct TraitDecl {
 #[derive(Clone, Debug, PartialEq)]
 pub struct MethodSig {
     pub name: String,
+    /// 2027-01-03 GL-11c R12：trait 方法是否声明为 `unsafe fn`。
+    pub is_unsafe: bool,
     /// GL-04b：trait 方法的方法级类型参数（`fn m<T>(&self, x: T) T`）。
     pub type_params: Vec<TypeParam>,
     pub receiver: Option<Receiver>,

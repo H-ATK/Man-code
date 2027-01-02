@@ -4421,7 +4421,7 @@ static A: Bump = Bump(0i64)
 #[global_allocator]
 static GLOBAL: Bump = Bump(1i64)
 impl GlobalAlloc for Bump {{
-    fn alloc(&self, layout: Layout) *mut u8 {{
+    unsafe fn alloc(&self, layout: Layout) *mut u8 {{
         let n: usize = layout.size
         let align: usize = layout.align
         let _ = align
@@ -4436,7 +4436,7 @@ impl GlobalAlloc for Bump {{
             return (base as usize + cur) as *mut u8
         }}
     }}
-    fn dealloc(&self, p: *mut u8, layout: Layout) {{
+    unsafe fn dealloc(&self, p: *mut u8, layout: Layout) {{
         let _ = p
         let _sz: usize = layout.size
         let _al: usize = layout.align
@@ -4683,10 +4683,10 @@ struct MyAlloc {{
     r: Region
 }}
 impl Allocator for MyAlloc {{
-    fn alloc(&mut self, layout: Layout) Result<*mut u8, AllocError> {{
+    unsafe fn alloc(&mut self, layout: Layout) Result<*mut u8, AllocError> {{
         return std::alloc::region_try_alloc(&mut self.r, layout.size, layout.align)
     }}
-    fn dealloc(&mut self, ptr: *mut u8, layout: Layout) {{
+    unsafe fn dealloc(&mut self, ptr: *mut u8, layout: Layout) {{
         let _ = ptr
         let _ = layout.size
         let _ = layout.align
@@ -5655,5 +5655,40 @@ fn str_from_utf8_run_and_freestanding_check() {
         c2,
         Some(0),
         "str_from_utf8 应可在 freestanding 检查：{out2}{err2}"
+    );
+}
+
+/// 2027-01-03 GL-11c R12：trait 方法 `unsafe fn` 标记与 impl 一致性——
+/// `GlobalAlloc` 要求 unsafe fn，安全 fn 实现应报 `E-TYPE-MISMATCH`。
+#[test]
+fn allocator_trait_unsafe_fn_impl_mismatch() {
+    let home = prepare("home_unsafe_impl_mismatch");
+    let dir = prepare("unsafe_impl_mismatch");
+    let body = r#"use std::alloc::GlobalAlloc
+use std::alloc::Layout
+struct B { x: i64 }
+impl GlobalAlloc for B {
+    fn alloc(&self, layout: Layout) *mut u8 {
+        let _ = layout.size
+        let _ = layout.align
+        return 0usize as *mut u8
+    }
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        let _ = ptr
+        let _ = layout.size
+        let _ = layout.align
+    }
+}
+fn main() i64 { return 0i64 }
+"#;
+    let src = format!("{HDR}{body}");
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--check", &sp], &[]);
+    assert_eq!(c, Some(1), "unsafe 标记不一致应编译失败：{out}{err}");
+    assert!(
+        err.contains("E-TYPE-MISMATCH") && err.contains("unsafe 标记"),
+        "应报 unsafe 标记不一致：{out}{err}"
     );
 }

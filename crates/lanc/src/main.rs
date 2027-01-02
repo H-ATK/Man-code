@@ -1321,12 +1321,12 @@ fn run_main() -> ExitCode {
         }
         if uses_global_alloc_trait {
             trait_src.push_str(
-                "trait GlobalAlloc {\n    fn alloc(&self, layout: Layout) *mut u8\n    fn dealloc(&self, ptr: *mut u8, layout: Layout)\n}\n",
+                "trait GlobalAlloc {\n    unsafe fn alloc(&self, layout: Layout) *mut u8\n    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout)\n}\n",
             );
         }
         if uses_allocator_trait {
             trait_src.push_str(
-                "trait Allocator {\n    fn alloc(&mut self, layout: Layout) Result<*mut u8, AllocError>\n    fn dealloc(&mut self, ptr: *mut u8, layout: Layout)\n}\nimpl Allocator for Region {\n    fn alloc(&mut self, layout: Layout) Result<*mut u8, AllocError> {\n        return std::alloc::region_try_alloc(self, layout.size, layout.align)\n    }\n    fn dealloc(&mut self, ptr: *mut u8, layout: Layout) {\n        let _ = ptr\n        let _ = layout.size\n        let _ = layout.align\n    }\n}\n",
+                "trait Allocator {\n    unsafe fn alloc(&mut self, layout: Layout) Result<*mut u8, AllocError>\n    unsafe fn dealloc(&mut self, ptr: *mut u8, layout: Layout)\n}\nimpl Allocator for Region {\n    unsafe fn alloc(&mut self, layout: Layout) Result<*mut u8, AllocError> {\n        return std::alloc::region_try_alloc(self, layout.size, layout.align)\n    }\n    unsafe fn dealloc(&mut self, ptr: *mut u8, layout: Layout) {\n        let _ = ptr\n        let _ = layout.size\n        let _ = layout.align\n    }\n}\n",
             );
         }
         let fid = sources.add(

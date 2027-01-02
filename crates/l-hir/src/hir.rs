@@ -85,6 +85,8 @@ pub enum MethodTarget {
 #[derive(Clone, Debug)]
 pub struct HirTraitMethod {
     pub name: String,
+    /// 2027-01-03 GL-11c R12：trait 方法是否要求 `unsafe fn`。
+    pub is_unsafe: bool,
     pub receiver: Option<HirReceiver>,
     /// 不含接收者
     pub params: Vec<TyId>,
