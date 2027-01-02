@@ -4365,6 +4365,39 @@ impl<'a> Mono<'a> {
                             if self.all_structs.contains_key(name) {
                                 return Some(name.clone());
                             }
+                            // const fn 返回结构体（`make(x).get()`/`let p = make(x); p.get()`）。
+                            if let Some(f) = self.const_fns.get(name).copied() {
+                                if let Some(rt) = &f.ret {
+                                    let rn = match rt {
+                                        ast::Type::Named(n) => Some(n.clone()),
+                                        ast::Type::Generic { name: n, .. } => Some(n.clone()),
+                                        _ => None,
+                                    };
+                                    if let Some(rn) = rn {
+                                        if self.all_structs.contains_key(&rn) {
+                                            return Some(rn);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Expr::GenericPath { name, rest, .. } if rest.is_empty() => {
+                            if let Some(tpl) = self.generics.get(name).copied() {
+                                if tpl.is_const && tpl.receiver.is_none() {
+                                    if let Some(rt) = &tpl.ret {
+                                        let rn = match rt {
+                                            ast::Type::Named(n) => Some(n.clone()),
+                                            ast::Type::Generic { name: n, .. } => Some(n.clone()),
+                                            _ => None,
+                                        };
+                                        if let Some(rn) = rn {
+                                            if self.all_structs.contains_key(&rn) {
+                                                return Some(rn);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                         // 2027-01-02 GL-11a：关联函数构造 `P::new(x).get()`——仅当该 const
                         // 关联函数声明的返回类型就是 `P` 时按 `P` 推断接收者类型。
@@ -4392,6 +4425,73 @@ impl<'a> Mono<'a> {
             }
         }
         None
+    }
+
+    /// 2027-01-02 GL-11a：把普通/const-泛型 const fn 调用求值为聚合表达式（结构体构造等），
+    /// 供 const 方法接收者等需要值的位置使用。`Ok(None)` 表示不是可处理的 const fn 调用。
+    fn eval_const_fn_to_aggregate_expr(
+        &self,
+        e: &Expr,
+        env: &AggEnv,
+        bound: &HashMap<String, ConstArgValue>,
+        depth: u8,
+        fuel: &mut u32,
+    ) -> Result<Option<Expr>, String> {
+        let mut call = e;
+        while let Expr::Paren(inner) = call {
+            call = inner;
+        }
+        let Expr::Call { callee, args, .. } = call else {
+            return Ok(None);
+        };
+        let (name, f, binds) = match callee.as_ref() {
+            Expr::Path(name, _) => {
+                let Some(f) = self.const_fns.get(name).copied() else {
+                    return Ok(None);
+                };
+                (name.clone(), f, Vec::new())
+            }
+            Expr::GenericPath {
+                name,
+                type_args,
+                rest,
+                span: gspan,
+            } if rest.is_empty() => {
+                let Some(tpl) = self.generics.get(name).copied() else {
+                    return Ok(None);
+                };
+                if !tpl.is_const
+                    || tpl.receiver.is_some()
+                    || tpl.type_params.iter().any(|p| !p.is_const)
+                {
+                    return Ok(None);
+                }
+                let binds = self.bind_const_fn_generic_args(
+                    name,
+                    tpl,
+                    type_args,
+                    bound,
+                    depth.saturating_add(1),
+                    *gspan,
+                )?;
+                (name.clone(), tpl, binds)
+            }
+            _ => return Ok(None),
+        };
+        if args.len() != f.params.len() {
+            return Ok(None);
+        }
+        if *fuel == 0 {
+            return Err(format!("const fn 聚合求值预算耗尽：`{name}`"));
+        }
+        *fuel -= 1;
+        let mut args2: Vec<Expr> = Vec::with_capacity(args.len());
+        for a in args {
+            args2.push(subst_expr_map(a, &env.values));
+        }
+        let expr = self.const_fn_aggregate_return_with_binds(&name, f, &args2, bound, &binds)?;
+        let expr = self.expand_const_aggregate_init(expr, bound)?;
+        Ok(Some(expr))
     }
 
     /// 2027-01-02 GL-11a：const 方法调用内联（`impl P { const fn get(&self) ... }`/`set(&mut self)`）。
@@ -4482,13 +4582,18 @@ impl<'a> Mono<'a> {
                         }
                 );
                 if !is_place {
-                    self_binding = self.inline_ref_calls_in_expr(recv, env, bound, depth, fuel)?;
+                    let v = self.inline_ref_calls_in_expr(recv, env, bound, depth, fuel)?;
+                    let ev = self.eval_const_fn_to_aggregate_expr(&v, env, bound, depth, fuel)?;
+                    self_binding = ev.unwrap_or(v);
                 } else {
                     let place = match r {
                         Expr::Path(n, _) => env.refs.get(n).cloned().unwrap_or_else(|| r.clone()),
                         _ => r.clone(),
                     };
                     let init = self.agg_get_place(&place, env, bound)?;
+                    let init_ev =
+                        self.eval_const_fn_to_aggregate_expr(&init, env, bound, depth, fuel)?;
+                    let init = init_ev.unwrap_or(init);
                     let mut fresh = format!("__const_self_{depth}");
                     while env.values.contains_key(&fresh) || env.refs.contains_key(&fresh) {
                         fresh.push('_');

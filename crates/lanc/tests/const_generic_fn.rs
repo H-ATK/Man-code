@@ -1365,6 +1365,24 @@ const fn use_assoc_ref(x: usize) usize {
     let r = P::with_ref(&mut a, 2usize)
     return r + a
 }
+const fn make(a: usize) P {
+    return P(a, a + 1usize)
+}
+const fn chain(x: usize) usize {
+    return make(x).get()
+}
+const fn bindchain(x: usize) usize {
+    let p = make(x)
+    return p.get()
+}
+const fn mkmut(a: usize) P {
+    return P(a, 0usize)
+}
+const fn chainmut(x: usize) usize {
+    let mut p = mkmut(x)
+    p.set(4usize)
+    return p.get()
+}
 fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
 fn main() i64 {
     let r = P(1usize, 2usize)
@@ -1381,6 +1399,9 @@ fn main() i64 {
     if buf::<use_assoc(4usize)>([0u8; 4]) != 4i64 { return 8i64 }
     if buf::<use_assoc_chain(5usize)>([0u8; 5]) != 5i64 { return 9i64 }
     if buf::<use_assoc_ref(1usize)>([0u8; 6]) != 6i64 { return 10i64 }
+    if buf::<chain(1usize)>([0u8; 3]) != 3i64 { return 11i64 }
+    if buf::<bindchain(1usize)>([0u8; 3]) != 3i64 { return 12i64 }
+    if buf::<chainmut(1usize)>([0u8; 4]) != 4i64 { return 13i64 }
     return 0i64
 }
 "#;
