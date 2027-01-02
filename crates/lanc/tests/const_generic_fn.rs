@@ -969,3 +969,50 @@ fn main() i64 {
         "const 求值引用读取（字段/下标/解引用）应 exit 0：{out}{err}"
     );
 }
+
+#[test]
+fn const_generic_fn_deref_assign_run() {
+    let body = r#"
+struct P {
+    a: usize
+}
+const fn set(x: usize) usize {
+    let mut a = x
+    let p = &mut a
+    *p = x + 1usize
+    return a
+}
+const fn setfield(x: usize) usize {
+    let mut p = P(x)
+    let q = &mut p
+    q.a = x + 5usize
+    return p.a
+}
+const fn setidx(x: usize) usize {
+    let mut a: [usize; 2] = [x, x]
+    let q = &mut a
+    q[1] = x + 2usize
+    return a[1]
+}
+const fn compound(x: usize) usize {
+    let mut a = x
+    let p = &mut a
+    *p += 3usize
+    return a
+}
+fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
+fn main() i64 {
+    if buf::<set(4usize)>([0u8; 5]) != 5i64 { return 1i64 }
+    if buf::<setfield(2usize)>([0u8; 7]) != 7i64 { return 2i64 }
+    if buf::<setidx(2usize)>([0u8; 4]) != 4i64 { return 3i64 }
+    if buf::<compound(1usize)>([0u8; 4]) != 4i64 { return 4i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("deref-assign", body, "--run");
+    assert_eq!(
+        c,
+        Some(0),
+        "const 求值简单解引用赋值（*p=/q.a=/q[i]=/*p+=）应 exit 0：{out}{err}"
+    );
+}

@@ -310,19 +310,26 @@ enum AggFlow {
 /// 对既有局部的赋值持久）。
 struct AggEnv {
     values: HashMap<String, Expr>,
+    /// 2027-01-02 GL-11a：引用局部 → 其绑定的地方表达式（`let p = &mut a` → p ↦ `a`），
+    /// 供 `*p = v`/`p.f = v`/`p[i] = v` 解引用赋值回写根地方。
+    refs: HashMap<String, Expr>,
     undo: Vec<Vec<(String, Option<Expr>)>>,
+    ref_undo: Vec<Vec<(String, Option<Expr>)>>,
 }
 
 impl AggEnv {
     fn new() -> Self {
         Self {
             values: HashMap::new(),
+            refs: HashMap::new(),
             undo: Vec::new(),
+            ref_undo: Vec::new(),
         }
     }
 
     fn push_scope(&mut self) {
         self.undo.push(Vec::new());
+        self.ref_undo.push(Vec::new());
     }
 
     fn pop_scope(&mut self) {
@@ -338,9 +345,26 @@ impl AggEnv {
                 }
             }
         }
+        if let Some(record) = self.ref_undo.pop() {
+            for (name, old) in record.into_iter().rev() {
+                match old {
+                    Some(v) => {
+                        self.refs.insert(name, v);
+                    }
+                    None => {
+                        self.refs.remove(&name);
+                    }
+                }
+            }
+        }
     }
 
     fn declare(&mut self, name: String, v: Expr) {
+        // 同名遮蔽：普通局部声明同时清掉旧引用别名（按作用域可恢复）。
+        let old_ref = self.refs.remove(&name);
+        if let Some(top) = self.ref_undo.last_mut() {
+            top.push((name.clone(), old_ref));
+        }
         let old = self.values.insert(name.clone(), v);
         if let Some(top) = self.undo.last_mut() {
             top.push((name, old));
@@ -353,6 +377,13 @@ impl AggEnv {
             true
         } else {
             false
+        }
+    }
+
+    fn declare_ref(&mut self, name: String, place: Expr) {
+        let old = self.refs.insert(name.clone(), place);
+        if let Some(top) = self.ref_undo.last_mut() {
+            top.push((name, old));
         }
     }
 }
@@ -3546,11 +3577,31 @@ impl<'a> Mono<'a> {
                 .get(local)
                 .cloned()
                 .ok_or_else(|| format!("const fn 聚合返回时找不到局部 `{local}`")),
-            Expr::Field { base, name, .. } => {
+            Expr::Field { base, name, span } => {
+                if let Expr::Path(n, _) = base.as_ref() {
+                    if let Some(place) = env.refs.get(n).cloned() {
+                        let new_place = Expr::Field {
+                            base: Box::new(place),
+                            name: name.clone(),
+                            span: *span,
+                        };
+                        return self.agg_get_place(&new_place, env, bound);
+                    }
+                }
                 let b = self.agg_get_place(base, env, bound)?;
                 self.agg_get_field(&b, name)
             }
-            Expr::Index { base, index, .. } => {
+            Expr::Index { base, index, span } => {
+                if let Expr::Path(n, _) = base.as_ref() {
+                    if let Some(place) = env.refs.get(n).cloned() {
+                        let new_place = Expr::Index {
+                            base: Box::new(place),
+                            index: index.clone(),
+                            span: *span,
+                        };
+                        return self.agg_get_place(&new_place, env, bound);
+                    }
+                }
                 let b = self.agg_get_place(base, env, bound)?;
                 let ix = subst_expr_map(index, &env.values);
                 let idx = match self.eval_const_expr_hint(&ix, bound, 0, None)? {
@@ -3559,9 +3610,36 @@ impl<'a> Mono<'a> {
                 };
                 self.agg_get_index(&b, idx)
             }
+            // 2027-01-02 GL-11a：引用局部解引用读取 `*p`（复合赋值/读取）——经地方别名解析。
+            Expr::Unary {
+                op: ast::UnOp::Deref,
+                expr,
+                ..
+            } => {
+                let mut inner = expr.as_ref();
+                while let Expr::Paren(p) = inner {
+                    inner = p.as_ref();
+                }
+                if let Expr::Path(n, _) = inner {
+                    if let Some(place) = env.refs.get(n).cloned() {
+                        return self.agg_get_place(&place, env, bound);
+                    }
+                }
+                if let Expr::Unary {
+                    op: ast::UnOp::Ref | ast::UnOp::RefMut,
+                    expr: inner,
+                    ..
+                } = inner
+                {
+                    return self.agg_get_place(inner, env, bound);
+                }
+                Err(
+                    "const fn 聚合返回时的解引用读取只支持引用局部（指针解引用仍不支持）"
+                        .to_string(),
+                )
+            }
             _ => Err(
-                "const fn 聚合返回时暂只支持局部变量/字段/常量下标的读取（解引用等暂不支持）"
-                    .to_string(),
+                "const fn 聚合返回时暂只支持局部变量/字段/常量下标/引用解引用的读取".to_string(),
             ),
         }
     }
@@ -3710,12 +3788,32 @@ impl<'a> Mono<'a> {
                     ))
                 }
             }
-            Expr::Field { base, name, .. } => {
+            Expr::Field { base, name, span } => {
+                if let Expr::Path(n, _) = base.as_ref() {
+                    if let Some(place) = env.refs.get(n).cloned() {
+                        let new_place = Expr::Field {
+                            base: Box::new(place),
+                            name: name.clone(),
+                            span: *span,
+                        };
+                        return self.agg_set_place(&new_place, new_expr, env, bound);
+                    }
+                }
                 let b = self.agg_get_place(base, env, bound)?;
                 let updated = self.agg_set_field(&b, name, new_expr)?;
                 self.agg_set_place(base, updated, env, bound)
             }
-            Expr::Index { base, index, .. } => {
+            Expr::Index { base, index, span } => {
+                if let Expr::Path(n, _) = base.as_ref() {
+                    if let Some(place) = env.refs.get(n).cloned() {
+                        let new_place = Expr::Index {
+                            base: Box::new(place),
+                            index: index.clone(),
+                            span: *span,
+                        };
+                        return self.agg_set_place(&new_place, new_expr, env, bound);
+                    }
+                }
                 let b = self.agg_get_place(base, env, bound)?;
                 let ix = subst_expr_map(index, &env.values);
                 let idx = match self.eval_const_expr_hint(&ix, bound, 0, None)? {
@@ -3725,10 +3823,38 @@ impl<'a> Mono<'a> {
                 let updated = self.agg_set_index(&b, idx, new_expr)?;
                 self.agg_set_place(base, updated, env, bound)
             }
-            _ => Err(
-                "const fn 聚合返回时暂只支持局部变量/字段/常量下标赋值（解引用等暂不支持）"
-                    .to_string(),
-            ),
+            // 2027-01-02 GL-11a：解引用赋值 `*p = v`——p 是引用局部时经别名回写其地方；
+            // 直接写 `*(&mut x) = v` 同样剥一层引用。只支持引用（指针解引用仍拒）。
+            Expr::Unary {
+                op: ast::UnOp::Deref,
+                expr,
+                ..
+            } => {
+                let mut inner = expr.as_ref();
+                while let Expr::Paren(p) = inner {
+                    inner = p.as_ref();
+                }
+                if let Expr::Path(n, _) = inner {
+                    if let Some(place) = env.refs.get(n).cloned() {
+                        return self.agg_set_place(&place, new_expr, env, bound);
+                    }
+                }
+                if let Expr::Unary {
+                    op: ast::UnOp::Ref | ast::UnOp::RefMut,
+                    expr: inner,
+                    ..
+                } = inner
+                {
+                    return self.agg_set_place(inner, new_expr, env, bound);
+                }
+                Err(
+                    "const fn 聚合返回时的解引用赋值只支持引用局部（`let p = &mut a; *p = …`）；指针解引用仍不支持"
+                        .to_string(),
+                )
+            }
+            _ => {
+                Err("const fn 聚合返回时暂只支持局部变量/字段/常量下标/引用解引用赋值".to_string())
+            }
         }
     }
 
@@ -4042,8 +4168,31 @@ impl<'a> Mono<'a> {
             } => {
                 match pat {
                     Pat::Ident { name: local, .. } => {
+                        // 2027-01-02 GL-11a：记录引用局部的地方别名（`let p = &mut a`/`let q = p`），
+                        // 供解引用赋值回写根地方。
+                        let mut alias: Option<Expr> = None;
+                        let mut init_ref = init;
+                        while let Expr::Paren(inner) = init_ref {
+                            init_ref = inner;
+                        }
+                        match init_ref {
+                            Expr::Unary {
+                                op: ast::UnOp::Ref | ast::UnOp::RefMut,
+                                expr,
+                                ..
+                            } => alias = Some((**expr).clone()),
+                            Expr::Path(n, _) => {
+                                if let Some(p) = env.refs.get(n) {
+                                    alias = Some(p.clone());
+                                }
+                            }
+                            _ => {}
+                        }
                         let e = subst_expr_map(init, &env.values);
                         env.declare(local.clone(), e);
+                        if let Some(place) = alias {
+                            env.declare_ref(local.clone(), place);
+                        }
                     }
                     _ => {
                         let v = self.agg_value_expr(init, env, bound)?;
