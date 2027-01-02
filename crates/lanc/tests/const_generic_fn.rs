@@ -1696,3 +1696,34 @@ fn main() i64 {
         "const 求值 impl<const N> Val for B<N> 的 const 方法（b.val() 绑定 N）应 exit 0：{out}{err}"
     );
 }
+
+#[test]
+fn const_generic_fn_const_param_impl_ref_receiver_run() {
+    let body = r#"
+struct B<const N: usize> {
+    a: usize
+}
+impl<const N: usize> B<N> {
+    const fn getn(&self) usize { return N + self.a }
+    const fn addn(&mut self, v: usize) { self.a += N + v }
+}
+const fn refrecv(x: usize) usize {
+    let mut b: B<4> = B::<4>(x)
+    let p = &mut b
+    p.addn(2usize)
+    let q = &b
+    return q.getn()
+}
+fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
+fn main() i64 {
+    if buf::<refrecv(1usize)>([0u8; 11]) != 11i64 { return 1i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("const-impl-ref-receiver", body, "--run");
+    assert_eq!(
+        c,
+        Some(0),
+        "const 求值 impl<const N> B<N> 的 const 方法经引用局部接收者（p.addn/q.getn 绑定 N）应 exit 0：{out}{err}"
+    );
+}
