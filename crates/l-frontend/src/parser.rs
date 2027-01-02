@@ -4075,6 +4075,50 @@ impl<'a> Parser<'a> {
             _ => {}
         }
 
+        // 2027-01-02 GL-04f：match 的元组模式 / 元组结构体·结构体模式仍属余项——
+        // 给出明确 E-UNSUPPORTED（而不是含糊的 E-PARSE-TOKEN/E-VARIANT-UNKNOWN）并保持解析恢复。
+        if self.at(&TokenKind::LParen) {
+            let _ = self.parse_tuple_pat(false);
+            self.diags.push(Diagnostic::error(
+                codes::UNSUPPORTED,
+                start.merge(self.prev_span()),
+                "match 的元组模式尚未支持（GL-04f 余项）；改用 `let (a, b) = e` 先解构，再 match 标量/枚举",
+            ));
+            return MatchPat::Error;
+        }
+        if let TokenKind::Ident(n) = self.peek().clone() {
+            if n != "_" && matches!(self.peek_at(1), TokenKind::LParen | TokenKind::LBrace) {
+                let is_tuple = matches!(self.peek_at(1), TokenKind::LParen);
+                self.bump(); // 结构体/元组结构体名
+                let (open, close) = if is_tuple {
+                    (TokenKind::LParen, TokenKind::RParen)
+                } else {
+                    (TokenKind::LBrace, TokenKind::RBrace)
+                };
+                let mut depth = 0i32;
+                while !self.at_end() {
+                    if self.at(&open) {
+                        depth += 1;
+                    } else if self.at(&close) {
+                        depth -= 1;
+                    }
+                    self.bump();
+                    if depth == 0 {
+                        break;
+                    }
+                }
+                self.diags.push(Diagnostic::error(
+                    codes::UNSUPPORTED,
+                    start.merge(self.prev_span()),
+                    if is_tuple {
+                        "match 的元组结构体模式尚未支持（GL-04f 余项）；先用 `let P(a, b) = p` 解构，再 match 标量/枚举"
+                    } else {
+                        "match 的结构体模式尚未支持（GL-04f 余项）；先用 `let P { a, b } = p` 解构，再 match 标量/枚举"
+                    },
+                ));
+                return MatchPat::Error;
+            }
+        }
         let mut path = Vec::new();
         match self.ident("模式") {
             Some(first) => path.push(first),
