@@ -1231,6 +1231,8 @@ struct Mono<'a> {
     inst_types: HashMap<String, InstType>,
     /// 单态化类型实例名 → (泛型基名, 实参类型)；用户 trait bound 求解时还原 `Wrap$Leaf` → `Wrap<Leaf>`。
     inst_type_sources: HashMap<String, (String, Vec<Type>)>,
+    /// 单态化函数实例名 → (泛型基名, 实参类型)；实参期望传播时还原实例签名用。
+    inst_fn_sources: HashMap<String, (String, Vec<Type>)>,
     all_structs: HashMap<String, &'a StructDecl>,
     all_enums: HashMap<String, &'a ast::EnumDecl>,
     generated: Vec<Item>,
@@ -1450,6 +1452,7 @@ impl<'a> Mono<'a> {
             drop_types,
             inst_types: HashMap::new(),
             inst_type_sources: HashMap::new(),
+            inst_fn_sources: HashMap::new(),
             all_structs,
             all_enums,
             diags: Vec::new(),
@@ -7048,6 +7051,10 @@ impl<'a> Mono<'a> {
     fn request_instance(&mut self, base: &str, args: &[Type], span: Span) -> Option<String> {
         let tpl = self.generics.get(base).copied()?;
         let args = self.bind_args(base, &tpl.type_params, args, span)?;
+        let args: Vec<Type> = args
+            .iter()
+            .map(|a| self.normalize_instance_type(a, 0))
+            .collect();
         if tpl.type_params.iter().any(|p| !p.bounds.is_empty()) {
             let mut bmap: HashMap<String, Type> = HashMap::new();
             for (p, a) in tpl.type_params.iter().zip(args.iter()) {
@@ -7088,6 +7095,8 @@ impl<'a> Mono<'a> {
             format!("{base}${suffix}")
         };
         self.dedup.insert(key, spec.clone());
+        self.inst_fn_sources
+            .insert(spec.clone(), (base.to_string(), args.clone()));
         self.per_generic.insert(base.to_string(), base_count + 1);
         self.total += 1;
         self.queue
@@ -7104,6 +7113,10 @@ impl<'a> Mono<'a> {
             (e.type_params.clone(), true)
         };
         let args = self.bind_args(base, &tparams, args, span)?;
+        let args: Vec<Type> = args
+            .iter()
+            .map(|a| self.normalize_instance_type(a, 0))
+            .collect();
         if tparams.iter().any(|p| !p.bounds.is_empty()) {
             let mut bmap: HashMap<String, Type> = HashMap::new();
             for (p, a) in tparams.iter().zip(args.iter()) {
@@ -7203,6 +7216,10 @@ impl<'a> Mono<'a> {
         let tpl = self.generic_traits.get(base).copied()?;
         let tparams = tpl.type_params.clone();
         let args = self.bind_args(base, &tparams, args, span)?;
+        let args: Vec<Type> = args
+            .iter()
+            .map(|a| self.normalize_instance_type(a, 0))
+            .collect();
         if tparams.iter().any(|p| !p.bounds.is_empty()) {
             let mut bmap: HashMap<String, Type> = HashMap::new();
             for (p, a) in tparams.iter().zip(args.iter()) {
@@ -7638,7 +7655,23 @@ impl<'a> Mono<'a> {
                 "Volatile" | "Mmio" => args.first().map(|a| self.type_is_copy(a)).unwrap_or(false),
                 "Result" | "Option" => false,
                 "Vec" | "Box" | "HashMap" | "Shared" | "SpinLock" | "Once" | "Cap" => false,
-                _ => false,
+                _ => {
+                    if self.generic_enums.contains_key(name) {
+                        return false;
+                    }
+                    let Some(st) = self.generic_structs.get(name).copied() else {
+                        return false;
+                    };
+                    let mut map: HashMap<String, Type> = HashMap::new();
+                    for (p, a) in st.type_params.iter().zip(args.iter()) {
+                        if !p.is_const {
+                            map.insert(p.name.clone(), a.clone());
+                        }
+                    }
+                    st.fields
+                        .iter()
+                        .all(|f| self.type_is_copy(&subst_type(&f.ty, &map)))
+                }
             },
             Type::Named(n) => {
                 if self.drop_types.contains(n) {
@@ -7693,7 +7726,33 @@ impl<'a> Mono<'a> {
                             .map(|a| self.type_is_send_sync(a, true))
                             .unwrap_or(false)
                 }
-                _ => false,
+                _ => {
+                    if let Some(en) = self.generic_enums.get(name).copied() {
+                        let mut map: HashMap<String, Type> = HashMap::new();
+                        for (p, a) in en.type_params.iter().zip(args.iter()) {
+                            if !p.is_const {
+                                map.insert(p.name.clone(), a.clone());
+                            }
+                        }
+                        return en.variants.iter().all(|v| {
+                            v.fields
+                                .iter()
+                                .all(|f| self.type_is_send_sync(&subst_type(f, &map), want_send))
+                        });
+                    }
+                    let Some(st) = self.generic_structs.get(name).copied() else {
+                        return false;
+                    };
+                    let mut map: HashMap<String, Type> = HashMap::new();
+                    for (p, a) in st.type_params.iter().zip(args.iter()) {
+                        if !p.is_const {
+                            map.insert(p.name.clone(), a.clone());
+                        }
+                    }
+                    st.fields
+                        .iter()
+                        .all(|f| self.type_is_send_sync(&subst_type(&f.ty, &map), want_send))
+                }
             },
             Type::Named(n) => {
                 if let Some(it) = self.inst_types.get(n) {
@@ -9286,6 +9345,100 @@ impl<'a> Mono<'a> {
         }
     }
 
+    /// 用已实例化的函数模板/struct 字段/enum 变体载荷计算实参期望类型
+    /// （代入类型与 const 形参，并套用外层泛型 map）。
+    fn substituted_fn_params(
+        &mut self,
+        base: &str,
+        args: &[Type],
+        map: &HashMap<String, Type>,
+    ) -> Option<Vec<Type>> {
+        let tpl = self.generics.get(base).copied()?;
+        let (tmap, consts, suffixes) = self.type_consts(&tpl.type_params, args);
+        let prev_consts = std::mem::take(&mut self.cur_consts);
+        let prev_suffixes = std::mem::take(&mut self.cur_const_suffixes);
+        self.cur_consts = consts;
+        self.cur_const_suffixes = suffixes;
+        let params = tpl
+            .params
+            .iter()
+            .map(|p| subst_type(&self.ty(&p.ty, &tmap), map))
+            .collect();
+        self.cur_consts = prev_consts;
+        self.cur_const_suffixes = prev_suffixes;
+        Some(params)
+    }
+
+    fn substituted_struct_fields(
+        &mut self,
+        base: &str,
+        args: &[Type],
+        map: &HashMap<String, Type>,
+    ) -> Option<Vec<Type>> {
+        let st = self.generic_structs.get(base).copied()?;
+        let (tmap, consts, suffixes) = self.type_consts(&st.type_params, args);
+        let prev_consts = std::mem::take(&mut self.cur_consts);
+        let prev_suffixes = std::mem::take(&mut self.cur_const_suffixes);
+        self.cur_consts = consts;
+        self.cur_const_suffixes = suffixes;
+        let fields = st
+            .fields
+            .iter()
+            .map(|f| subst_type(&self.ty(&f.ty, &tmap), map))
+            .collect();
+        self.cur_consts = prev_consts;
+        self.cur_const_suffixes = prev_suffixes;
+        Some(fields)
+    }
+
+    fn substituted_variant_fields(
+        &mut self,
+        base: &str,
+        args: &[Type],
+        variant: &str,
+        map: &HashMap<String, Type>,
+    ) -> Option<Vec<Type>> {
+        let en = self.generic_enums.get(base).copied()?;
+        let v = en.variants.iter().find(|v| v.name == variant)?;
+        let (tmap, consts, suffixes) = self.type_consts(&en.type_params, args);
+        let prev_consts = std::mem::take(&mut self.cur_consts);
+        let prev_suffixes = std::mem::take(&mut self.cur_const_suffixes);
+        self.cur_consts = consts;
+        self.cur_const_suffixes = suffixes;
+        let fields = v
+            .fields
+            .iter()
+            .map(|t| subst_type(&self.ty(t, &tmap), map))
+            .collect();
+        self.cur_consts = prev_consts;
+        self.cur_const_suffixes = prev_suffixes;
+        Some(fields)
+    }
+
+    /// 已改写被调（Path/Variant）的实例签名 → 实参期望类型。
+    fn instance_arg_types(
+        &mut self,
+        callee: &Expr,
+        map: &HashMap<String, Type>,
+    ) -> Option<Vec<Type>> {
+        match callee {
+            Expr::Path(spec, _) => {
+                if let Some((base, args)) = self.inst_fn_sources.get(spec).cloned() {
+                    if self.generics.contains_key(&base) {
+                        return self.substituted_fn_params(&base, &args, map);
+                    }
+                }
+                let (base, args) = self.inst_type_sources.get(spec).cloned()?;
+                self.substituted_struct_fields(&base, &args, map)
+            }
+            Expr::Variant { path, .. } if path.len() == 2 => {
+                let (base, args) = self.inst_type_sources.get(&path[0]).cloned()?;
+                self.substituted_variant_fields(&base, &args, &path[1], map)
+            }
+            _ => None,
+        }
+    }
+
     fn rewrite_expr(&mut self, e: &Expr, map: &HashMap<String, Type>) -> Expr {
         let expected = self.expected_ty.take();
         match e {
@@ -9357,7 +9510,7 @@ impl<'a> Mono<'a> {
                 span: *span,
             },
             Expr::Call { callee, args, span } => {
-                let arg_expected = self.call_arg_expected_types(callee, map);
+                let mut arg_expected = self.call_arg_expected_types(callee, map);
                 // GL-04b：裸泛型 struct 构造器先从字段值轻量推断类型实参，再套用尾部默认值。
                 let callee = if let Expr::Path(n, sp) = callee.as_ref() {
                     if self.generics.contains_key(n) {
@@ -9428,6 +9581,9 @@ impl<'a> Mono<'a> {
                 } else {
                     self.rewrite_expr(callee, map)
                 };
+                if arg_expected.is_none() {
+                    arg_expected = self.instance_arg_types(&callee, map);
+                }
                 Expr::Call {
                     callee: Box::new(callee),
                     args: args

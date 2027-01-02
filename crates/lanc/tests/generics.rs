@@ -697,7 +697,7 @@ fn main() i64 {
         "Chain$i64$i64$i64",
         "Triple$i64$i64$u8",
         "Cell$i64",
-        "Boxed$i64$Cell_u24_i64",
+        "Boxed$i64$g$Cell$i64",
         "ArrBuf$k2",
         "Mixed$i64$k3",
         "After$u8$i64",
@@ -2237,6 +2237,94 @@ fn expected_type_propagation_conflict_negative() {
     ];
     for (name, text) in cases {
         let src = source("expected_prop_neg", name, text);
+        let (c, out, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应被拒绝：{out}{err}");
+        assert!(
+            err.contains("E-TYPE-MISMATCH"),
+            "[{name}] 应报 E-TYPE-MISMATCH：{err}"
+        );
+    }
+}
+
+/// GL-04b：期望类型传播到已实例化的泛型被调——泛型 struct 构造器/enum 变体/generic 函数
+/// （裸调用与显式 turbofish）的参数类型代入后作为实参期望，嵌套的泛型构造与无后缀字面量
+/// （`Boxed(Boxed(5))`、`Maybe::Some(Boxed(6))`、`wrap(Boxed(7))`）可逐层实例化。
+#[test]
+fn expected_type_propagation_into_generic_callees_run() {
+    prepare("expected_callee");
+    let home = target_home("expected_callee");
+    let text = prog(
+        &[r#"struct Boxed<T> {
+    value: T,
+}
+enum Maybe<T> {
+    Some(T),
+    None,
+}
+fn wrap<T>(x: T) Boxed<T> {
+    return Boxed::<T>(x)
+}
+fn fill<T>(x: T) Maybe<T> {
+    return Maybe::<T>::Some(x)
+}"#],
+        r#"    let a: Boxed<Boxed<i64>> = Boxed(Boxed(5))
+    if a.value.value != 5i64 { return 1i64 }
+    let b: Maybe<Boxed<i64>> = Maybe::Some(Boxed(6))
+    let bv: i64 = match b { Maybe::<Boxed<i64>>::Some(x) => x.value, Maybe::<Boxed<i64>>::None => -1i64 }
+    if bv != 6i64 { return 2i64 }
+    let c: Boxed<Boxed<i64>> = wrap(Boxed(7))
+    if c.value.value != 7i64 { return 3i64 }
+    let d: Boxed<Boxed<i64>> = wrap::<Boxed<i64>>(Boxed(8))
+    if d.value.value != 8i64 { return 4i64 }
+    let e: Maybe<Boxed<i64>> = fill(Boxed(9))
+    let ev: i64 = match e { Maybe::<Boxed<i64>>::Some(x) => x.value, Maybe::<Boxed<i64>>::None => -1i64 }
+    if ev != 9i64 { return 5i64 }
+    return 0i64"#,
+    );
+    let src = source("expected_callee", "expected_callee.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(c, Some(0), "泛型被调实参期望传播正例应 exit 0：{out}{err}");
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    for inst in [
+        "Boxed$g$Boxed$i64",
+        "Maybe$g$Boxed$i64",
+        "wrap$g$Boxed$i64",
+        "fill$g$Boxed$i64",
+    ] {
+        assert!(mir.contains(inst), "MIR 应含嵌套实例 {inst}：\n{mir}");
+    }
+}
+
+/// GL-04b：泛型被调实参期望传播不允许覆盖已推断实参；嵌套类型冲突仍报 E-TYPE-MISMATCH。
+#[test]
+fn expected_type_propagation_into_generic_callees_negative() {
+    prepare("expected_callee_neg");
+    let home = target_home("expected_callee_neg");
+    let prelude = "struct Boxed<T> { value: T }\nenum Maybe<T> { Some(T), None }\nfn wrap<T>(x: T) Boxed<T> { return Boxed::<T>(x) }\n";
+    let cases: &[(&str, String)] = &[
+        (
+            "nested_struct",
+            format!(
+                "{prelude}fn main() i64 {{\n    let a: Boxed<Boxed<i64>> = Boxed(Boxed(5u8))\n    return 0i64\n}}\n"
+            ),
+        ),
+        (
+            "nested_enum",
+            format!(
+                "{prelude}fn main() i64 {{\n    let b: Maybe<Boxed<i64>> = Maybe::Some(Boxed(5u8))\n    return 0i64\n}}\n"
+            ),
+        ),
+        (
+            "nested_fn",
+            format!(
+                "{prelude}fn main() i64 {{\n    let c: Boxed<Boxed<i64>> = wrap(Boxed(5u8))\n    return 0i64\n}}\n"
+            ),
+        ),
+    ];
+    for (name, text) in cases {
+        let src = source("expected_callee_neg", name, text);
         let (c, out, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
         assert_eq!(c, Some(1), "[{name}] 应被拒绝：{out}{err}");
         assert!(
