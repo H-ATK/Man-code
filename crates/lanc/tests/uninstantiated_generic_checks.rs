@@ -97,6 +97,32 @@ impl Leaf {
 }
 struct Leaf {
     v: i64,
+}
+fn nested_shadow<T>(x: T) T {
+    let y: i64 = 1i64
+    if true {
+        let y: i64 = 2i64
+        let _ = y
+    }
+    let _ = y
+    return x
+}
+trait UnusedTr {
+    fn m<U>(&self, x: U) U
+}
+struct TLeaf {
+    v: i64,
+}
+impl UnusedTr for TLeaf {
+    fn m<U>(&self, x: U) U {
+        let y: i64 = 1i64
+        if true {
+            let y: i64 = 2i64
+            let _ = y
+        }
+        let _ = y
+        return x
+    }
 }"#],
         r#"    let x: i64 = 0i64
     let mut i: i64 = 0i64
@@ -191,6 +217,61 @@ impl Leaf {
     }
 }"#,
             "E-UNSUPPORTED",
+        ),
+        (
+            "dup_local_same_block.man",
+            r#"fn f<T>(x: T) T {
+    let y: i64 = 1i64
+    let y: i64 = 2i64
+    let _ = y
+    return x
+}"#,
+            "E-RESOLVE-DUPLICATE",
+        ),
+        (
+            "dup_local_tuple_pattern.man",
+            r#"fn f<T>(x: T) T {
+    let (a, b) = (1i64, 2i64)
+    let a: i64 = 3i64
+    let _ = a
+    let _ = b
+    return x
+}"#,
+            "E-RESOLVE-DUPLICATE",
+        ),
+        (
+            "trait_template_break.man",
+            r#"trait Tr {
+    fn m<U>(&self, x: U) U
+}
+struct Leaf {
+    v: i64,
+}
+impl Tr for Leaf {
+    fn m<U>(&self, x: U) U {
+        break
+        return x
+    }
+}"#,
+            "E-UNSUPPORTED",
+        ),
+        (
+            "trait_template_dup_local.man",
+            r#"trait Tr {
+    fn m<U>(&self, x: U) U
+}
+struct Leaf {
+    v: i64,
+}
+impl Tr for Leaf {
+    fn m<U>(&self, x: U) U {
+        let y: i64 = 1i64
+        let y: i64 = 2i64
+        let _ = y
+        return x
+    }
+}"#,
+            "E-RESOLVE-DUPLICATE",
         ),
     ];
     for (name, decl, code) in cases {

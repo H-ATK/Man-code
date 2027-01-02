@@ -11633,7 +11633,7 @@ impl<'a> Mono<'a> {
                             }
                         }
                     }
-                    if !impl_uninstantiated && imp.trait_name.is_none() {
+                    if !impl_uninstantiated {
                         let root = match &imp.self_ty {
                             Type::Named(n) => Some(n.clone()),
                             Type::Generic { name, .. } => Some(name.clone()),
@@ -11644,10 +11644,17 @@ impl<'a> Mono<'a> {
                                 continue;
                             }
                             let instantiated = root.as_ref().map_or(false, |r| {
-                                self.method_dedup.iter().any(|(spec, name, _)| {
-                                    name == &m.name
-                                        && (spec == r || spec.starts_with(&format!("{r}$")))
-                                })
+                                if imp.trait_name.is_some() {
+                                    self.method_dedup.iter().any(|(spec, name, _)| {
+                                        name == &m.name
+                                            && spec.starts_with(&format!("{r}::trait::"))
+                                    })
+                                } else {
+                                    self.method_dedup.iter().any(|(spec, name, _)| {
+                                        name == &m.name
+                                            && (spec == r || spec.starts_with(&format!("{r}$")))
+                                    })
+                                }
                             });
                             if instantiated {
                                 continue;
@@ -12203,6 +12210,7 @@ fn collect_uninstantiated_body(
 ) {
     let mut bad: Vec<(Span, &'static str)> = Vec::new();
     collect_block_cf(body, 0, &mut bad);
+    collect_dup_let_blocks(body, owner, diags);
     for (span, kw) in bad {
         diags.push((
             span,
@@ -12210,6 +12218,265 @@ fn collect_uninstantiated_body(
             format!("`{kw}` 不在循环里（泛型 `{owner}` 的未实例化模板）"),
             "把 `break`/`continue` 放进 `while`/`for`/`loop` 循环体；未实例化泛型体只做与具体实参无关的轻量检查",
         ));
+    }
+}
+
+/// 2027-01-01 GL-04b：未实例化泛型模板的同一块内重复 `let` 绑定检查
+/// （resolve 的“同一个作用域里重复定义”在模板未实例化时不运行）。
+fn collect_dup_let_blocks(
+    block: &Block,
+    owner: &str,
+    diags: &mut Vec<(Span, &'static str, String, &'static str)>,
+) {
+    let mut seen: HashSet<String> = HashSet::new();
+    for stmt in &block.stmts {
+        if let Stmt::Let { pat, span, .. } = stmt {
+            let mut names = Vec::new();
+            collect_pat_names(pat, &mut names);
+            for name in names {
+                if !seen.insert(name.clone()) {
+                    diags.push((
+                        *span,
+                        codes::DUPLICATE_ITEM,
+                        format!("同一个作用域里重复定义 `{name}`（泛型 `{owner}` 的未实例化模板）"),
+                        "换个名字，或者用 `{}` 开新作用域；未实例化泛型体只做轻量检查",
+                    ));
+                }
+            }
+        }
+        match stmt {
+            Stmt::Let { init, .. } => {
+                if let Some(e) = init {
+                    collect_dup_let_expr(e, owner, diags);
+                }
+            }
+            Stmt::Expr(e) | Stmt::Semi(e) => collect_dup_let_expr(e, owner, diags),
+            Stmt::Assign { place, value, .. } | Stmt::AssignOp { place, value, .. } => {
+                collect_dup_let_expr(place, owner, diags);
+                collect_dup_let_expr(value, owner, diags);
+            }
+            Stmt::While { cond, body, .. } => {
+                collect_dup_let_expr(cond, owner, diags);
+                collect_dup_let_blocks(body, owner, diags);
+            }
+            Stmt::For {
+                start, end, body, ..
+            } => {
+                collect_dup_let_expr(start, owner, diags);
+                collect_dup_let_expr(end, owner, diags);
+                collect_dup_let_blocks(body, owner, diags);
+            }
+            Stmt::ForEach { iter, body, .. } => {
+                collect_dup_let_expr(iter, owner, diags);
+                collect_dup_let_blocks(body, owner, diags);
+            }
+            Stmt::Unsafe { body, .. } | Stmt::Unchecked { body, .. } => {
+                collect_dup_let_blocks(body, owner, diags)
+            }
+            Stmt::If {
+                cond,
+                then,
+                otherwise,
+                ..
+            } => {
+                collect_dup_let_expr(cond, owner, diags);
+                collect_dup_let_blocks(then, owner, diags);
+                if let Some(o) = otherwise {
+                    collect_dup_let_else_stmt(o, owner, diags);
+                }
+            }
+            Stmt::IfLet {
+                scrutinee,
+                guard,
+                then,
+                otherwise,
+                ..
+            } => {
+                collect_dup_let_expr(scrutinee, owner, diags);
+                if let Some(g) = guard {
+                    collect_dup_let_expr(g, owner, diags);
+                }
+                collect_dup_let_blocks(then, owner, diags);
+                if let Some(o) = otherwise {
+                    collect_dup_let_else_stmt(o, owner, diags);
+                }
+            }
+            Stmt::LetElse {
+                init,
+                guard,
+                else_block,
+                ..
+            } => {
+                collect_dup_let_expr(init, owner, diags);
+                if let Some(g) = guard {
+                    collect_dup_let_expr(g, owner, diags);
+                }
+                collect_dup_let_blocks(else_block, owner, diags);
+            }
+            Stmt::Loop { body, .. } => collect_dup_let_blocks(body, owner, diags),
+            Stmt::Return { value, .. } => {
+                if let Some(e) = value {
+                    collect_dup_let_expr(e, owner, diags);
+                }
+            }
+            Stmt::Break(_) | Stmt::Continue(_) | Stmt::Error => {}
+        }
+    }
+    if let Some(tail) = &block.tail {
+        collect_dup_let_expr(tail, owner, diags);
+    }
+}
+
+fn collect_dup_let_else_stmt(
+    stmt: &Stmt,
+    owner: &str,
+    diags: &mut Vec<(Span, &'static str, String, &'static str)>,
+) {
+    match stmt {
+        Stmt::If {
+            cond,
+            then,
+            otherwise,
+            ..
+        } => {
+            collect_dup_let_expr(cond, owner, diags);
+            collect_dup_let_blocks(then, owner, diags);
+            if let Some(o) = otherwise {
+                collect_dup_let_else_stmt(o, owner, diags);
+            }
+        }
+        Stmt::IfLet {
+            scrutinee,
+            guard,
+            then,
+            otherwise,
+            ..
+        } => {
+            collect_dup_let_expr(scrutinee, owner, diags);
+            if let Some(g) = guard {
+                collect_dup_let_expr(g, owner, diags);
+            }
+            collect_dup_let_blocks(then, owner, diags);
+            if let Some(o) = otherwise {
+                collect_dup_let_else_stmt(o, owner, diags);
+            }
+        }
+        Stmt::LetElse {
+            init,
+            guard,
+            else_block,
+            ..
+        } => {
+            collect_dup_let_expr(init, owner, diags);
+            if let Some(g) = guard {
+                collect_dup_let_expr(g, owner, diags);
+            }
+            collect_dup_let_blocks(else_block, owner, diags);
+        }
+        _ => {}
+    }
+}
+
+fn collect_pat_names(pat: &Pat, out: &mut Vec<String>) {
+    match pat {
+        Pat::Ident { name, .. } => out.push(name.clone()),
+        Pat::Wild | Pat::Error => {}
+        Pat::Tuple { elems, .. } => {
+            for e in elems {
+                collect_pat_names(e, out);
+            }
+        }
+        Pat::Box { inner, .. } => collect_pat_names(inner, out),
+        Pat::Struct { elems, .. } => {
+            for e in elems {
+                collect_pat_names(e, out);
+            }
+        }
+        Pat::Field { pat, .. } => collect_pat_names(pat, out),
+    }
+}
+
+fn collect_dup_let_expr(
+    e: &Expr,
+    owner: &str,
+    diags: &mut Vec<(Span, &'static str, String, &'static str)>,
+) {
+    match e {
+        Expr::Int { .. }
+        | Expr::Float { .. }
+        | Expr::Char(..)
+        | Expr::Str(..)
+        | Expr::Bool(..)
+        | Expr::Path(..)
+        | Expr::GenericPath { .. }
+        | Expr::Layout { .. }
+        | Expr::Variant { .. }
+        | Expr::Error(..) => {}
+        Expr::Unary { expr, .. } | Expr::Field { base: expr, .. } | Expr::Try { expr, .. } => {
+            collect_dup_let_expr(expr, owner, diags)
+        }
+        Expr::Binary { lhs, rhs, .. } => {
+            collect_dup_let_expr(lhs, owner, diags);
+            collect_dup_let_expr(rhs, owner, diags);
+        }
+        Expr::Cast { expr, .. } => collect_dup_let_expr(expr, owner, diags),
+        Expr::Call { callee, args, .. } => {
+            collect_dup_let_expr(callee, owner, diags);
+            for a in args {
+                collect_dup_let_expr(a, owner, diags);
+            }
+        }
+        Expr::MethodCall { recv, args, .. } => {
+            collect_dup_let_expr(recv, owner, diags);
+            for a in args {
+                collect_dup_let_expr(a, owner, diags);
+            }
+        }
+        Expr::Index { base, index, .. } => {
+            collect_dup_let_expr(base, owner, diags);
+            collect_dup_let_expr(index, owner, diags);
+        }
+        Expr::Slice {
+            base, start, end, ..
+        } => {
+            collect_dup_let_expr(base, owner, diags);
+            if let Some(s) = start {
+                collect_dup_let_expr(s, owner, diags);
+            }
+            if let Some(s) = end {
+                collect_dup_let_expr(s, owner, diags);
+            }
+        }
+        Expr::Paren(inner) => collect_dup_let_expr(inner, owner, diags),
+        Expr::FormatStr { parts, .. } => {
+            for part in parts {
+                if let ast::FormatPart::Interp { expr, .. } = part {
+                    collect_dup_let_expr(expr, owner, diags);
+                }
+            }
+        }
+        Expr::Repeat { value, count, .. } => {
+            collect_dup_let_expr(value, owner, diags);
+            collect_dup_let_expr(count, owner, diags);
+        }
+        Expr::ArrayLit { elems, .. } | Expr::Tuple { elems, .. } => {
+            for e in elems {
+                collect_dup_let_expr(e, owner, diags);
+            }
+        }
+        Expr::Match {
+            scrutinee, arms, ..
+        } => {
+            collect_dup_let_expr(scrutinee, owner, diags);
+            for arm in arms {
+                if let Some(g) = &arm.guard {
+                    collect_dup_let_expr(g, owner, diags);
+                }
+                collect_dup_let_expr(&arm.body, owner, diags);
+            }
+        }
+        Expr::Closure { body, .. } => collect_dup_let_blocks(body, owner, diags),
+        Expr::Asm(_) => {}
     }
 }
 
