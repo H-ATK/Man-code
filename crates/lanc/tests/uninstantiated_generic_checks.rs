@@ -450,6 +450,13 @@ impl<T> Pair<Nope, T> {
 }"#,
             "E-TYPE-UNKNOWN",
         ),
+        (
+            "unknown_const_param_type.man",
+            r#"struct P<const N: Nope> {
+    a: [u8; N],
+}"#,
+            "E-TYPE-UNKNOWN",
+        ),
     ];
     for (name, decl, code) in cases {
         let text = format!("{HDR}{decl}\nfn main() i64 {{\n    return 0i64\n}}\n");

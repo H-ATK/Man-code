@@ -13896,6 +13896,20 @@ fn check_type_param_decl_types(
     diags: &mut Vec<(Span, &'static str, String, &'static str)>,
 ) {
     for p in tps {
+        if p.is_const {
+            if let Some(ct) = &p.const_ty {
+                push_unknown_type_diag(
+                    ct,
+                    p.span,
+                    owner,
+                    type_scope,
+                    known_named,
+                    known_generic,
+                    known_traits,
+                    diags,
+                );
+            }
+        }
         if let Some(def) = &p.default_ty {
             push_unknown_type_diag(
                 def,
