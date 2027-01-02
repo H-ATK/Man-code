@@ -1560,3 +1560,120 @@ fn wrap_map(k: i64, v: i64) HashMap<i64, i64> {
         "MIR 应含泛型容器函数实例：\n{mir}"
     );
 }
+
+/// GL-04b：泛型 trait 声明/impl/用户 bound——`trait Show<T>` 按实参实例化为 `Show$i64`，
+/// 非泛型 impl 与泛型 impl（`impl<T> Show<T> for Boxed<T>`）都能被 `U: Show<i64>` 求解并分派。
+#[test]
+fn generic_trait_declarations_and_bounds_run() {
+    prepare("generic_trait");
+    let home = target_home("generic_trait");
+    let text = prog(
+        &[r#"trait Show<T> {
+    fn show(&self) T
+}
+struct Leaf {
+    v: i64,
+}
+impl Show<i64> for Leaf {
+    fn show(&self) i64 { return self.v }
+}
+struct Boxed<T> {
+    inner: T,
+}
+impl<T> Show<T> for Boxed<T> {
+    fn show(&self) T { return self.inner }
+}
+fn show_it<U: Show<i64>>(x: U) i64 {
+    return x.show()
+}
+fn show_both<A: Show<i64>, B: Show<i64>>(a: A, b: B) i64 {
+    return a.show() + b.show()
+}"#],
+        r#"    let leaf: Leaf = Leaf(7i64)
+    if show_it::<Leaf>(leaf) != 7i64 { return 1i64 }
+    let b: Boxed<i64> = Boxed::<i64>(9i64)
+    if show_it::<Boxed<i64>>(b) != 9i64 { return 2i64 }
+    let leaf2: Leaf = Leaf(3i64)
+    let b2: Boxed<i64> = Boxed::<i64>(4i64)
+    if show_both::<Leaf, Boxed<i64>>(leaf2, b2) != 7i64 { return 3i64 }
+    return 0i64"#,
+    );
+    let src = source("generic_trait", "generic_trait_pos.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(c, Some(0), "泛型 trait 正例应 exit 0：{out}{err}");
+}
+
+/// GL-04b 泛型 trait 负例：正确 trait 但实参不同、或类型没有对应 impl → E-TRAIT-BOUND。
+#[test]
+fn generic_trait_bounds_reject_missing_instances() {
+    prepare("generic_trait_neg");
+    let home = target_home("generic_trait_neg");
+    let cases: &[(&str, &str, &str)] = &[
+        (
+            "missing_impl.man",
+            r#"trait Show<T> {
+    fn show(&self) T
+}
+struct Leaf {
+    v: i64,
+}
+impl Show<i64> for Leaf {
+    fn show(&self) i64 { return self.v }
+}
+struct Nope {
+    v: i64,
+}
+fn show_it<U: Show<i64>>(x: U) i64 {
+    return x.show()
+}
+fn main() i64 {
+    return show_it::<Nope>(Nope(1i64))
+}"#,
+            "E-TRAIT-BOUND",
+        ),
+        (
+            "wrong_arg.man",
+            r#"trait Show<T> {
+    fn show(&self) T
+}
+struct Leaf {
+    v: i64,
+}
+impl Show<i64> for Leaf {
+    fn show(&self) i64 { return self.v }
+}
+fn show_u8<U: Show<u8>>(x: U) u8 {
+    return x.show()
+}
+fn main() i64 {
+    let l: Leaf = Leaf(1i64)
+    return show_u8::<Leaf>(l) as i64
+}"#,
+            "E-TRAIT-BOUND",
+        ),
+        (
+            "missing_trait_args.man",
+            r#"trait Show<T> {
+    fn show(&self) T
+}
+struct Leaf {
+    v: i64,
+}
+impl Show for Leaf {
+    fn show(&self) i64 { return self.v }
+}
+fn take<U: Show>(x: U) i64 {
+    return 0i64
+}
+fn main() i64 { return 0i64 }"#,
+            "E-UNSUPPORTED",
+        ),
+    ];
+    for (name, text, code) in cases {
+        let src = source("generic_trait_neg", name, text);
+        let (c, out, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应被拒绝：{out}{err}");
+        assert!(err.contains(code), "[{name}] 应报 {code}：{err}");
+    }
+}

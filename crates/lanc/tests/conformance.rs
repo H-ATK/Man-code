@@ -2507,18 +2507,16 @@ fn g() {
 "#,
         "E-UNSUPPORTED",
     ));
-    // 2027-01-01 GL-04f 修正：原 `user_generic` 负例（`struct Foo<T>` 期望 E-UNSUPPORTED）是
-    // GL-04b 用户泛型落地（S2，2027-01-01）前的陈旧期望——泛型 struct 已支持，负例改测
-    // 仍未实现的泛型 trait 声明（GL-04b 后续切片 → E-UNSUPPORTED）。
+    // 2027-01-02 GL-04b：泛型 trait 声明/约束已支持；负例改测未声明的 trait bound 仍拒绝。
     cases.push(neg_case(
-        "user_generic_trait_decl",
+        "user_generic_trait_bound_unknown",
         r#"trait Tr<T> {
-    fn f(&self) i64
+    fn f(&self) T
 }
-fn main() i64 {
+fn take<U: Missing>(x: U) i64 {
     return 0i64
 }
-"#,
+fn main() i64 { return 0i64 }"#,
         "E-UNSUPPORTED",
     ));
     cases.push(neg_case(

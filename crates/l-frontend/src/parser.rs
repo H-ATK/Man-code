@@ -553,6 +553,36 @@ impl<'a> Parser<'a> {
 
     /// `struct Name { a: T, b: U }`——逗号或换行分隔，两种都收。
     /// L8c G1：声明里的类型参数列表 `<T, U>`（只收集名字；语义留给 resolver）
+    /// 解析 `Trait<A, B>` 的泛型实参（当前 token 为 `<` 时消费到 `>`；否则返回空）。
+    fn parse_generic_type_args(&mut self) -> Vec<Type> {
+        let mut args = Vec::new();
+        if !self.at(&TokenKind::Lt) {
+            return args;
+        }
+        self.bump();
+        loop {
+            self.skip_newlines();
+            if self.at(&TokenKind::Gt) || self.at_end() {
+                break;
+            }
+            args.push(self.parse_generic_arg());
+            if self.pending_gt > 0 {
+                break;
+            }
+            if !self.eat(&TokenKind::Comma) {
+                break;
+            }
+        }
+        if !self.eat_gt() {
+            self.diags.push(Diagnostic::error(
+                codes::EXPECTED_TOKEN,
+                self.span(),
+                "这里需要 `>`",
+            ));
+        }
+        args
+    }
+
     fn parse_type_params(&mut self) -> Vec<TypeParam> {
         let mut params = Vec::new();
         if !self.at(&TokenKind::Lt) {
@@ -637,7 +667,15 @@ impl<'a> Parser<'a> {
                         loop {
                             self.skip_newlines();
                             match self.ident("约束名") {
-                                Some(b) => bounds.push(b),
+                                Some(b) => {
+                                    let bspan = self.prev_span();
+                                    let args = self.parse_generic_type_args();
+                                    bounds.push(TraitBound {
+                                        name: b,
+                                        args,
+                                        span: bspan,
+                                    });
+                                }
                                 None => break,
                             }
                             if !self.eat(&TokenKind::Plus) {
@@ -1401,35 +1439,19 @@ impl<'a> Parser<'a> {
         self.skip_newlines();
         let first = self.ident("trait 名或类型名").unwrap_or_default();
         self.skip_newlines();
-        let (trait_name, self_ty) = if self.eat(&TokenKind::For) {
-            (Some(first), self.parse_type())
+        let (trait_name, trait_args, self_ty) = if self.eat(&TokenKind::For) {
+            (Some(first), Vec::new(), self.parse_type())
         } else if self.at(&TokenKind::Lt) {
-            // GL-04b：固有泛型 impl `impl<T> Pair<T> { ... }`（`Pair<T>` → Type::Generic）
-            self.bump();
-            let mut args = Vec::new();
-            loop {
-                self.skip_newlines();
-                if self.at(&TokenKind::Gt) || self.at_end() {
-                    break;
-                }
-                args.push(self.parse_generic_arg());
-                if self.pending_gt > 0 {
-                    break;
-                }
-                if !self.eat(&TokenKind::Comma) {
-                    break;
-                }
+            // `impl<T> Pair<T>`（固有泛型）或 `impl<T> Show<T> for Pair<T>`（泛型 trait impl）
+            let args = self.parse_generic_type_args();
+            self.skip_newlines();
+            if self.eat(&TokenKind::For) {
+                (Some(first), args, self.parse_type())
+            } else {
+                (None, Vec::new(), Type::Generic { name: first, args })
             }
-            if !self.eat_gt() {
-                self.diags.push(Diagnostic::error(
-                    codes::EXPECTED_TOKEN,
-                    self.span(),
-                    "这里需要 `>`",
-                ));
-            }
-            (None, Type::Generic { name: first, args })
         } else {
-            (None, Type::Named(first))
+            (None, Vec::new(), Type::Named(first))
         };
         self.skip_newlines();
         let mut methods = Vec::new();
@@ -1472,6 +1494,7 @@ impl<'a> Parser<'a> {
             attrs,
             type_params,
             trait_name,
+            trait_args,
             self_ty,
             methods,
             span: start.merge(self.prev_span()),

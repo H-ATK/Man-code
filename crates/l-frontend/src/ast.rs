@@ -63,11 +63,19 @@ pub struct UseDecl {
     pub span: Span,
 }
 
-/// GL-04b：类型参数（`<T>` / `<T: Copy + Send>`）。`bounds` 只存约束名（v1：Copy/Send/Sync）。
+/// GL-04b：类型参数（`<T>` / `<T: Copy + Send>` / `<T: Show<i64>>`）。
+#[derive(Clone, Debug, PartialEq)]
+pub struct TraitBound {
+    pub name: String,
+    /// 泛型 trait 实参（非泛型 trait / 内建约束为空）。
+    pub args: Vec<Type>,
+    pub span: Span,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct TypeParam {
     pub name: String,
-    pub bounds: Vec<String>,
+    pub bounds: Vec<TraitBound>,
     /// GL-11a/OQ-U-06：`const N: usize` 值参数（与类型参数同列声明；bounds 仅类型参数用）。
     pub is_const: bool,
     /// 2027-01-01 GL-11a：const 参数的类型（`usize` 或 `bool`；parser 拒其它）；类型参数恒 None。
@@ -144,6 +152,8 @@ pub struct ImplDecl {
     pub type_params: Vec<TypeParam>,
     /// `impl Trait for T` → `Some("Trait")`；`impl T`（固有 impl）→ `None`
     pub trait_name: Option<String>,
+    /// 泛型 trait 实参（`impl Show<i64> for Leaf` → `[i64]`；非泛型 trait 为空）。
+    pub trait_args: Vec<Type>,
     pub self_ty: Type,
     pub methods: Vec<FnDecl>,
     pub span: Span,

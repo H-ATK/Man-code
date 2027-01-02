@@ -363,7 +363,7 @@ infer(expr, expected):
 | `E-MATCH-NON-EXHAUSTIVE` | `match` 漏变体 | 少一个分支 | 补分支或 `_` |
 | `E-NOT-A-PLACE` | 赋值左边不是 place | `f() = 1` | 用变量/字段/下标/解引用 |
 | `E-ASSIGN-IMMUTABLE` | 写不可变 place | `let x = 1; x = 2` | `let mut` / `*mut T` |
-| `E-UNSUPPORTED` | 语义/降级不支持 | 已识别但 v1 未支持（如方法级泛型参数、泛型 trait 声明/约束）、`let x: i64 = Q`（`const` 不可降级） | 见具体文案 |
+| `E-UNSUPPORTED` | 语义/降级不支持 | 已识别但 v1 未支持（如方法级泛型参数、泛型 trait 省略/默认实参、泛型 trait 对象）、`let x: i64 = Q`（`const` 不可降级） | 见具体文案 |
 | `E-FORMAT-TYPE` | 插值类型不是 整数/`str`/`bool` | `"x=@{1.5}"` | 先转字符串 |
 | `E-FORMAT-NEEDS-FORMAT` | 把 `Format` 存进变量 | `let s = "x=@x"` | 写 `format(...)` |
 | `E-FORMAT-MISUSE` | `Format` 被当普通值（降级阶段） | 传 `Format` 参数 | 只能给 print/log/format |

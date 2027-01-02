@@ -1213,6 +1213,10 @@ struct Mono<'a> {
     trait_names: HashSet<String>,
     /// 声明了类型参数的 trait 名（仅用于 bound 诊断，不参与求解）。
     generic_trait_names: HashSet<String>,
+    /// 泛型 trait 模板（按实参实例化为 `Trait$args` 具体 trait）。
+    generic_traits: HashMap<String, &'a TraitDecl>,
+    /// (泛型 trait 基名, 实参 mangling 串) → 具体 trait 名
+    trait_dedup: HashMap<(String, String), String>,
     /// 全部 trait impl 模板（`impl Trait for Type`；用户 trait bound 求解用）。
     trait_impls: Vec<&'a ImplDecl>,
     /// 2027-01-02 GL-04a（D68-R8）：有 `impl Drop` 的用户类型名（AST 级 Copy 判定用：
@@ -1226,6 +1230,8 @@ struct Mono<'a> {
     generated: Vec<Item>,
     generated_types: Vec<Item>,
     generated_impls: Vec<Item>,
+    /// 按需生成的泛型 trait 具体实例（append 在 impl 之前）。
+    generated_traits: Vec<Item>,
     per_generic: HashMap<String, u32>,
     total: u32,
     max_total: u32,
@@ -1374,6 +1380,7 @@ impl<'a> Mono<'a> {
         }
         let mut trait_names = HashSet::new();
         let mut generic_trait_names = HashSet::new();
+        let mut generic_traits = HashMap::new();
         let mut trait_impls = Vec::new();
         for item in &program.items {
             match item {
@@ -1382,6 +1389,7 @@ impl<'a> Mono<'a> {
                         trait_names.insert(t.name.clone());
                     } else {
                         generic_trait_names.insert(t.name.clone());
+                        generic_traits.insert(t.name.clone(), t);
                     }
                 }
                 Item::Impl(imp) if imp.trait_name.is_some() => trait_impls.push(imp),
@@ -1407,6 +1415,8 @@ impl<'a> Mono<'a> {
             generic_impls,
             trait_names,
             generic_trait_names,
+            generic_traits,
+            trait_dedup: HashMap::new(),
             trait_impls,
             drop_types,
             inst_types: HashMap::new(),
@@ -1422,6 +1432,7 @@ impl<'a> Mono<'a> {
             generated: Vec::new(),
             generated_types: Vec::new(),
             generated_impls: Vec::new(),
+            generated_traits: Vec::new(),
             per_generic: HashMap::new(),
             total: 0,
             max_total,
@@ -7151,6 +7162,122 @@ impl<'a> Mono<'a> {
         Some(spec)
     }
 
+    /// GL-04b：泛型 trait 具体实例化（`trait Show<T>` + 实参 `i64` → `trait Show$i64`）。
+    /// 方法签名按实参代入后生成具体 trait 声明；方法分派继续走 HIR 既有 trait/impl 路径。
+    fn request_trait_instance(&mut self, base: &str, args: &[Type], span: Span) -> Option<String> {
+        let tpl = self.generic_traits.get(base).copied()?;
+        let tparams = tpl.type_params.clone();
+        let args = self.bind_args(base, &tparams, args, span)?;
+        if tparams.iter().any(|p| !p.bounds.is_empty()) {
+            let mut bmap: HashMap<String, Type> = HashMap::new();
+            for (p, a) in tparams.iter().zip(args.iter()) {
+                if !p.is_const {
+                    bmap.insert(p.name.clone(), a.clone());
+                }
+            }
+            if !self.check_bounds_map(base, &tparams, &bmap, span) {
+                return None;
+            }
+        }
+        let suffix = args.iter().map(mangle_type).collect::<Vec<_>>().join("$");
+        if suffix.is_empty() {
+            return Some(base.to_string());
+        }
+        let key = (base.to_string(), suffix.clone());
+        if let Some(spec) = self.trait_dedup.get(&key) {
+            return Some(spec.clone());
+        }
+        let gkey = format!("trait:{base}");
+        let base_count = *self.per_generic.get(&gkey).unwrap_or(&0);
+        if self.total >= self.max_total || base_count >= self.max_per_generic {
+            if !self.budget_reported {
+                self.budget_reported = true;
+                self.err(
+                    codes::MONO_BUDGET,
+                    span,
+                    format!(
+                        "单态化预算超限：实例总数 {} / 上限 {}；泛型 trait `{base}` 实例数 {} / 上限 {}",
+                        self.total, self.max_total, base_count, self.max_per_generic
+                    ),
+                    "减少泛型 trait 组合/复用具体类型；可用环境变量 MAN_MONO_MAX_INSTANCES / MAN_MONO_MAX_PER_FN 调整",
+                );
+            }
+            return None;
+        }
+        let spec = format!("{base}${suffix}");
+        self.trait_dedup.insert(key, spec.clone());
+        self.per_generic.insert(gkey, base_count + 1);
+        self.total += 1;
+        let (map, consts, suffixes) = self.type_consts(&tparams, &args);
+        let prev_consts = std::mem::take(&mut self.cur_consts);
+        let prev_suffixes = std::mem::take(&mut self.cur_const_suffixes);
+        self.cur_consts = consts;
+        self.cur_const_suffixes = suffixes;
+        let methods: Vec<ast::MethodSig> = tpl
+            .methods
+            .iter()
+            .map(|m| ast::MethodSig {
+                name: m.name.clone(),
+                receiver: m.receiver,
+                params: m
+                    .params
+                    .iter()
+                    .map(|p| ast::Param {
+                        name: p.name.clone(),
+                        ty: self.ty(&p.ty, &map),
+                        span: p.span,
+                    })
+                    .collect(),
+                ret: m.ret.as_ref().map(|r| self.ty(r, &map)),
+                span: m.span,
+            })
+            .collect();
+        self.cur_consts = prev_consts;
+        self.cur_const_suffixes = prev_suffixes;
+        self.trait_names.insert(spec.clone());
+        self.generated_traits.push(Item::Trait(TraitDecl {
+            attrs: tpl.attrs.clone(),
+            name: spec.clone(),
+            type_params: Vec::new(),
+            methods,
+            span: tpl.span,
+        }));
+        Some(spec)
+    }
+
+    /// 把 impl 的 trait 名/实参按当前类型 map 落到具体 trait 名；非泛型 trait 接受空实参。
+    fn concrete_trait_name(
+        &mut self,
+        base: &str,
+        args: &[Type],
+        map: &HashMap<String, Type>,
+        span: Span,
+    ) -> Option<String> {
+        if self.generic_traits.contains_key(base) {
+            if args.is_empty() {
+                self.err(
+                    codes::UNSUPPORTED,
+                    span,
+                    format!("泛型 trait `{base}` 必须写泛型实参（v1 不支持省略/默认实参）"),
+                    "写成 `impl Trait<i64> for Type`；泛型 trait 默认实参暂不支持",
+                );
+                return None;
+            }
+            let sub_args: Vec<Type> = args.iter().map(|a| subst_type(a, map)).collect();
+            return self.request_trait_instance(base, &sub_args, span);
+        }
+        if args.is_empty() {
+            return Some(base.to_string());
+        }
+        self.err(
+            codes::UNSUPPORTED,
+            span,
+            format!("trait `{base}` 不是泛型 trait，不能带泛型实参"),
+            "非泛型 trait 写成 `impl Trait for Type`；泛型 trait 需先声明 `trait Trait<T>`",
+        );
+        None
+    }
+
     /// 类型替换 + 用户泛型 struct 应用实例化（在 `subst_type` 替换类型参数之后调用）。
     fn ty(&mut self, t: &Type, map: &HashMap<String, Type>) -> Type {
         let s = subst_type(t, map);
@@ -7481,8 +7608,51 @@ impl<'a> Mono<'a> {
         }
     }
 
-    /// 校验类型参数约束（内建 `Copy`/`Send`/`Sync` 或已声明的非泛型 trait）；不满足 → `E-TRAIT-BOUND`；
-    /// 未知/泛型 trait 约束 → `E-UNSUPPORTED`。
+    /// 已知 trait 名：普通 trait 或泛型 trait 的具体实例名（`Show$i64`）。
+    fn trait_name_known(&self, trait_name: &str) -> bool {
+        self.trait_names.contains(trait_name)
+            || trait_name
+                .split_once('$')
+                .is_some_and(|(base, _)| self.generic_traits.contains_key(base))
+    }
+
+    /// 泛型 trait 具体实例名（实参先按当前 map 代入；与 `request_trait_instance` 同一 mangling）。
+    fn trait_instance_spec(
+        &self,
+        base: &str,
+        args: &[Type],
+        map: &HashMap<String, Type>,
+    ) -> String {
+        if args.is_empty() {
+            return base.to_string();
+        }
+        let suffix = args
+            .iter()
+            .map(|a| mangle_type(&subst_type(a, map)))
+            .collect::<Vec<_>>()
+            .join("$");
+        format!("{base}${suffix}")
+    }
+
+    /// 诊断中的 bound 文本（泛型 trait 显示源码实参，不暴露 mangling）。
+    fn bound_display(&self, b: &ast::TraitBound, map: &HashMap<String, Type>) -> String {
+        if b.args.is_empty() {
+            b.name.clone()
+        } else {
+            format!(
+                "{}<{}>",
+                b.name,
+                b.args
+                    .iter()
+                    .map(|a| self.show_type(&subst_type(a, map)))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        }
+    }
+
+    /// 校验类型参数约束（内建 `Copy`/`Send`/`Sync`、普通 trait 或泛型 trait 实例）；不满足 → `E-TRAIT-BOUND`；
+    /// 未知 trait 约束 → `E-UNSUPPORTED`。
     fn check_bounds_map(
         &mut self,
         base: &str,
@@ -7495,27 +7665,49 @@ impl<'a> Mono<'a> {
                 continue;
             };
             for bound in &p.bounds {
-                let ok = match bound.as_str() {
-                    "Copy" => self.type_is_copy(&arg),
-                    "Send" => self.type_is_send_sync(&arg, true),
-                    "Sync" => self.type_is_send_sync(&arg, false),
-                    other if self.trait_names.contains(other) => {
-                        self.type_implements_trait(&arg, other, 0)
+                let bname = bound.name.as_str();
+                let ok = match bname {
+                    "Copy" if bound.args.is_empty() => self.type_is_copy(&arg),
+                    "Send" if bound.args.is_empty() => self.type_is_send_sync(&arg, true),
+                    "Sync" if bound.args.is_empty() => self.type_is_send_sync(&arg, false),
+                    _ if self.trait_names.contains(bname) && bound.args.is_empty() => {
+                        self.type_implements_trait(&arg, bname, 0)
+                    }
+                    _ if self.generic_traits.contains_key(bname) => {
+                        if bound.args.is_empty() {
+                            self.err(
+                                codes::UNSUPPORTED,
+                                span,
+                                format!(
+                                    "泛型 trait 约束 `{}: {}` 必须写实参（v1 不支持省略/默认实参）",
+                                    p.name, bname
+                                ),
+                                "写成 `T: Trait<i64>`；泛型 trait 默认实参暂不支持",
+                            );
+                            return false;
+                        }
+                        let sub_args: Vec<Type> =
+                            bound.args.iter().map(|a| subst_type(a, map)).collect();
+                        match self.request_trait_instance(bname, &sub_args, span) {
+                            Some(spec) => self.type_implements_trait(&arg, &spec, 0),
+                            None => false,
+                        }
                     }
                     other => {
                         self.err(
                             codes::UNSUPPORTED,
                             span,
                             format!(
-                                "泛型约束 `{}: {}` 尚未支持（仅内建 Copy/Send/Sync 或已声明的非泛型 trait）",
+                                "泛型约束 `{}: {}` 尚未支持（未知 trait、参数个数不匹配或该 trait 不是泛型 trait）",
                                 p.name, other
                             ),
-                            "声明非泛型 trait 并写 impl，或改用内建 Copy/Send/Sync；泛型 trait 仍不支持",
+                            "使用已声明 trait（泛型 trait 按声明实参）或内建 Copy/Send/Sync",
                         );
                         return false;
                     }
                 };
                 if !ok {
+                    let disp = self.bound_display(bound, map);
                     self.err(
                         codes::TRAIT_BOUND,
                         span,
@@ -7523,7 +7715,7 @@ impl<'a> Mono<'a> {
                             "类型实参 `{}` 不满足约束 `{}: {}`（{base}）",
                             self.show_type(&arg),
                             p.name,
-                            bound
+                            disp
                         ),
                         "换一个满足约束的类型实参；内建 Copy/Send/Sync 由类型自动判定，用户 trait 需有对应 impl",
                     );
@@ -7543,13 +7735,14 @@ impl<'a> Mono<'a> {
                 continue;
             };
             for bound in &p.bounds {
-                let ok = match bound.as_str() {
-                    "Copy" => self.type_is_copy(arg),
-                    "Send" => self.type_is_send_sync(arg, true),
-                    "Sync" => self.type_is_send_sync(arg, false),
-                    other => {
-                        self.trait_names.contains(other)
-                            && self.type_implements_trait(arg, other, 0)
+                let bname = bound.name.as_str();
+                let ok = match bname {
+                    "Copy" if bound.args.is_empty() => self.type_is_copy(arg),
+                    "Send" if bound.args.is_empty() => self.type_is_send_sync(arg, true),
+                    "Sync" if bound.args.is_empty() => self.type_is_send_sync(arg, false),
+                    _ => {
+                        let spec = self.trait_instance_spec(bname, &bound.args, map);
+                        self.trait_name_known(&spec) && self.type_implements_trait(arg, &spec, 0)
                     }
                 };
                 if !ok {
@@ -7632,18 +7825,33 @@ impl<'a> Mono<'a> {
     /// 复用 coherence 的 `CoTerm` 统一匹配 impl Self 模式，再递归检查 impl 自身的内建/用户
     /// trait bound；深度上限避免循环 impl 递归。泛型 trait 声明仍不支持。
     fn type_implements_trait(&self, ty: &Type, trait_name: &str, depth: u8) -> bool {
-        if depth > 16 || !self.trait_names.contains(trait_name) {
+        if depth > 16 || !self.trait_name_known(trait_name) {
             return false;
         }
         let ty = self.normalize_instance_type(ty, 0);
         for imp in &self.trait_impls {
-            if imp.trait_name.as_deref() != Some(trait_name) {
+            let Some(base_name) = imp.trait_name.as_deref() else {
                 continue;
-            }
+            };
             let pat = self.co_term(&imp.self_ty, 0, &imp.type_params);
             let actual = self.co_term(&ty, 1, &[]);
             let mut subst: HashMap<(u8, String), CoTerm> = HashMap::new();
             if !self.co_unify(&pat, &actual, &imp.type_params, &[], &mut subst) {
+                continue;
+            }
+            let mut tmap: HashMap<String, Type> = HashMap::new();
+            for p in &imp.type_params {
+                if p.is_const {
+                    continue;
+                }
+                if let Some(term) = subst.get(&(0, p.name.clone())) {
+                    if let Some(t) = self.co_term_to_type(term) {
+                        tmap.insert(p.name.clone(), t);
+                    }
+                }
+            }
+            let imp_trait = self.trait_instance_spec(base_name, &imp.trait_args, &tmap);
+            if imp_trait != trait_name {
                 continue;
             }
             if self.impl_bounds_hold(&imp.type_params, &subst, depth + 1) {
@@ -7660,6 +7868,17 @@ impl<'a> Mono<'a> {
         subst: &HashMap<(u8, String), CoTerm>,
         depth: u8,
     ) -> bool {
+        let mut tmap: HashMap<String, Type> = HashMap::new();
+        for p in tparams {
+            if p.is_const {
+                continue;
+            }
+            if let Some(term) = subst.get(&(0, p.name.clone())) {
+                if let Some(t) = self.co_term_to_type(term) {
+                    tmap.insert(p.name.clone(), t);
+                }
+            }
+        }
         for p in tparams {
             let Some(term) = subst.get(&(0, p.name.clone())) else {
                 return false;
@@ -7671,13 +7890,15 @@ impl<'a> Mono<'a> {
                 return false;
             };
             for b in &p.bounds {
-                let ok = match b.as_str() {
-                    "Copy" => self.type_is_copy(&ty),
-                    "Send" => self.type_is_send_sync(&ty, true),
-                    "Sync" => self.type_is_send_sync(&ty, false),
-                    other => {
-                        self.trait_names.contains(other)
-                            && self.type_implements_trait(&ty, other, depth)
+                let bname = b.name.as_str();
+                let ok = match bname {
+                    "Copy" if b.args.is_empty() => self.type_is_copy(&ty),
+                    "Send" if b.args.is_empty() => self.type_is_send_sync(&ty, true),
+                    "Sync" if b.args.is_empty() => self.type_is_send_sync(&ty, false),
+                    _ => {
+                        let spec = self.trait_instance_spec(bname, &b.args, &tmap);
+                        self.trait_name_known(&spec)
+                            && self.type_implements_trait(&ty, &spec, depth)
                     }
                 };
                 if !ok {
@@ -8696,12 +8917,17 @@ impl<'a> Mono<'a> {
         }
     }
 
-    fn rewrite_impl(&mut self, imp: &ImplDecl, map: &HashMap<String, Type>) -> ImplDecl {
+    fn rewrite_impl(&mut self, imp: &ImplDecl, map: &HashMap<String, Type>) -> Option<ImplDecl> {
         self.ctx_span = imp.span;
-        ImplDecl {
+        let trait_name = match &imp.trait_name {
+            Some(base) => Some(self.concrete_trait_name(base, &imp.trait_args, map, imp.span)?),
+            None => None,
+        };
+        Some(ImplDecl {
             attrs: imp.attrs.clone(),
             type_params: Vec::new(),
-            trait_name: imp.trait_name.clone(),
+            trait_name,
+            trait_args: Vec::new(),
             self_ty: self.ty(&imp.self_ty, map),
             methods: imp
                 .methods
@@ -8709,7 +8935,7 @@ impl<'a> Mono<'a> {
                 .map(|m| self.rewrite_fn(m, map, &m.name))
                 .collect(),
             span: imp.span,
-        }
+        })
     }
 
     fn rewrite_trait(&mut self, t: &TraitDecl, map: &HashMap<String, Type>) -> TraitDecl {
@@ -8832,13 +9058,8 @@ impl<'a> Mono<'a> {
             }
             Item::Trait(t) => {
                 if !t.type_params.is_empty() {
-                    self.err(
-                        codes::UNSUPPORTED,
-                        t.span,
-                        format!("泛型 trait `{}<...>` 尚未实现（GL-04b 后续切片）", t.name),
-                        "先使用非泛型 trait；用户 trait bound（`T: Trait`）后续切片",
-                    );
-                    return Some(Item::Error);
+                    // 泛型 trait 模板不直接进入输出；按 impl/bound 需要实例化为 Trait$args。
+                    return None;
                 }
                 Some(Item::Trait(self.rewrite_trait(t, m)))
             }
@@ -8878,7 +9099,7 @@ impl<'a> Mono<'a> {
                     }
                     return None;
                 }
-                Some(Item::Impl(self.rewrite_impl(imp, m)))
+                Some(Item::Impl(self.rewrite_impl(imp, m)?))
             }
             Item::Error => Some(Item::Error),
         }
@@ -9171,6 +9392,17 @@ impl<'a> Mono<'a> {
             {
                 continue;
             }
+            let trait_name = match &tpl.trait_name {
+                Some(base) => {
+                    let Some(spec) =
+                        self.concrete_trait_name(base, &tpl.trait_args, &map, tpl.span)
+                    else {
+                        continue;
+                    };
+                    Some(spec)
+                }
+                None => None,
+            };
             let savemap = std::mem::take(&mut self.cur_consts);
             let savesuffixes = std::mem::take(&mut self.cur_const_suffixes);
             self.cur_consts = consts;
@@ -9193,7 +9425,8 @@ impl<'a> Mono<'a> {
             self.generated_impls.push(Item::Impl(ImplDecl {
                 attrs: tpl.attrs.clone(),
                 type_params: Vec::new(),
-                trait_name: tpl.trait_name.clone(),
+                trait_name,
+                trait_args: Vec::new(),
                 self_ty: Type::Named(ty_spec.to_string()),
                 methods,
                 span: tpl.span,
@@ -9248,17 +9481,38 @@ impl<'a> Mono<'a> {
     fn check_decl_bounds(&mut self, items: &[Item]) {
         let trait_names = self.trait_names.clone();
         let generic_trait_names = self.generic_trait_names.clone();
-        let mut bad: Vec<(Span, String, String, bool)> = Vec::new();
+        let mut bad: Vec<(Span, String, ast::TraitBound, &'static str)> = Vec::new();
         let mut scan = |tps: &[ast::TypeParam]| {
             for p in tps {
                 for b in &p.bounds {
-                    if !matches!(b.as_str(), "Copy" | "Send" | "Sync") && !trait_names.contains(b) {
+                    let bname = b.name.as_str();
+                    if matches!(bname, "Copy" | "Send" | "Sync") {
+                        if !b.args.is_empty() {
+                            bad.push((
+                                p.span,
+                                p.name.clone(),
+                                b.clone(),
+                                "内建约束 Copy/Send/Sync 不接受泛型实参",
+                            ));
+                        }
+                    } else if trait_names.contains(bname) {
+                        if !b.args.is_empty() {
+                            bad.push((
+                                p.span,
+                                p.name.clone(),
+                                b.clone(),
+                                "非泛型 trait 不接受泛型实参",
+                            ));
+                        }
+                    } else if generic_trait_names.contains(bname) && b.args.is_empty() {
                         bad.push((
                             p.span,
                             p.name.clone(),
                             b.clone(),
-                            generic_trait_names.contains(b),
+                            "泛型 trait bound 必须写实参（v1 不支持省略/默认实参）",
                         ));
+                    } else if !generic_trait_names.contains(bname) {
+                        bad.push((p.span, p.name.clone(), b.clone(), "trait 未声明"));
                     }
                 }
             }
@@ -9269,22 +9523,17 @@ impl<'a> Mono<'a> {
                 Item::Struct(s) => scan(&s.type_params),
                 Item::Enum(e) => scan(&e.type_params),
                 Item::Impl(imp) => scan(&imp.type_params),
+                Item::Trait(t) => scan(&t.type_params),
                 _ => {}
             }
         }
-        for (span, name, bound, is_generic) in bad {
-            let why = if is_generic {
-                format!("trait `{bound}` 是泛型 trait，泛型 trait 声明/约束尚未支持")
-            } else {
-                format!("trait `{bound}` 未声明；用户 trait bound 只能引用已声明的非泛型 trait")
-            };
+        for (span, name, bound, why) in bad {
+            let btext = self.bound_display(&bound, &HashMap::new());
             self.err(
                 codes::UNSUPPORTED,
                 span,
-                format!(
-                    "泛型约束 `{name}: {bound}` 尚未支持：{why}"
-                ),
-                "可用内建 Copy/Send/Sync，或先声明非泛型 trait 并为其写 impl；泛型 trait 与未知 trait 仍拒绝",
+                format!("泛型约束 `{name}: {btext}` 尚未支持：{why}"),
+                "可用内建 Copy/Send/Sync，或引用已声明 trait 并按声明写实参；未知 trait/实参数不匹配仍拒绝",
             );
         }
     }
@@ -9312,6 +9561,7 @@ impl<'a> Mono<'a> {
                 Item::Struct(s) => scan(&s.name, &s.type_params),
                 Item::Enum(e) => scan(&e.name, &e.type_params),
                 Item::Impl(imp) => scan("impl", &imp.type_params),
+                Item::Trait(t) => scan(&t.name, &t.type_params),
                 _ => {}
             }
         }
@@ -9556,10 +9806,11 @@ impl<'a> Mono<'a> {
             return true;
         };
         for bound in &p.bounds {
-            let ok = match bound.as_str() {
-                "Copy" => self.type_is_copy(&ty),
-                "Send" => self.type_is_send_sync(&ty, true),
-                "Sync" => self.type_is_send_sync(&ty, false),
+            let bname = bound.name.as_str();
+            let ok = match bname {
+                "Copy" if bound.args.is_empty() => self.type_is_copy(&ty),
+                "Send" if bound.args.is_empty() => self.type_is_send_sync(&ty, true),
+                "Sync" if bound.args.is_empty() => self.type_is_send_sync(&ty, false),
                 // 用户 trait bound：coherence 保守视为可满足；具体实例化由 type_implements_trait 校验。
                 _ => true,
             };
@@ -9806,6 +10057,7 @@ pub fn monomorphize(program: &ast::Program, pointer_bits: u16) -> MonoResult {
         }
     }
     m.instantiate_queue();
+    items.extend(m.generated_traits);
     items.extend(m.generated_types);
     items.extend(m.generated_impls);
     items.extend(m.generated);
