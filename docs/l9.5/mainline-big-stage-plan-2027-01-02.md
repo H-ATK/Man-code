@@ -7,8 +7,8 @@
 ## 阶段（≤40；每轮推进 1 个，完成后再下一个）
 
 1. GL-11a：非标量 const 泛型参数（`const E: P`/`const E: K`：解析、聚合池/稳定键、const fn 实参/默认值/返回、泛型类型实参、顶层 const 别名、字段/match、类型不匹配诊断）——**本轮收口（47b7b2cbb）**
-2. GL-11a：`Vec` owned 消费式 for-each 与 OQ-U-09（owned 元素 move、条件分支流敏感 move、tombstone）
-3. GL-11a：const 泛型与用户 trait bound/coherence 交互
+2. GL-11a：`Vec` owned 消费式 for-each（`for x in v` / Box<Vec<T>> 值遍历逐元素移出、break/转存/自动 Drop；`vec_len` 清空）——**本轮收口**
+3. GL-11a 收尾：const 泛型与用户 trait bound/coherence 交互；OQ-U-09 余项（`v[i]` owned 元素 move、条件分支流敏感 move、tombstone）
 4. GL-04a：Drop trait、pattern binding、泛型 move、panic=abort 规则
 5. GL-04c：剩余项
 6. GL-04d：剩余项

@@ -165,34 +165,14 @@ fn copy_element_for_each_forms_run() {
 fn non_copy_element_for_each_is_rejected_cleanly() {
     let cases: Vec<(&str, &str, &str)> = vec![
         (
-            "vec_string_read.man",
-            "fn main() i64 {\n    let mut v: Vec<String> = vec_new()\n    vec_push(v, string_new())\n    let mut n = 0i64\n    for s in v {\n        n = n + string_len(s) as i64\n    }\n    return n\n}\n",
-            "`String` 不是 Copy",
-        ),
-        (
             "array_string_read.man",
             "fn main() i64 {\n    let a = [string_new(), string_new()]\n    let mut n = 0i64\n    for s in a {\n        n = n + string_len(s) as i64\n    }\n    return n\n}\n",
-            "`String` 不是 Copy",
-        ),
-        (
-            "vec_string_drop.man",
-            "fn main() i64 {\n    let mut v: Vec<String> = vec_new()\n    vec_push(v, string_new())\n    for s in v {\n        drop(s)\n    }\n    return 0i64\n}\n",
             "`String` 不是 Copy",
         ),
         (
             "array_string_drop.man",
             "fn main() i64 {\n    let a = [string_new(), string_new()]\n    for s in a {\n        drop(s)\n    }\n    return 0i64\n}\n",
             "`String` 不是 Copy",
-        ),
-        (
-            "vec_of_vec.man",
-            "fn main() i64 {\n    let mut v: Vec<Vec<i64>> = vec_new()\n    let mut w: Vec<i64> = vec_new()\n    vec_push(w, 1i64)\n    vec_push(v, w)\n    for x in v {\n    }\n    return 0i64\n}\n",
-            "`Vec<i64>` 不是 Copy",
-        ),
-        (
-            "vec_of_owned_struct.man",
-            "struct Pair { a: String, b: i64 }\nfn main() i64 {\n    let mut v: Vec<Pair> = vec_new()\n    vec_push(v, Pair(string_new(), 1i64))\n    for p in v {\n    }\n    return 0i64\n}\n",
-            "`Pair` 不是 Copy",
         ),
     ];
     let home = target_home("neg");
@@ -262,6 +242,102 @@ fn owned_element_alternatives_work() {
         code,
         Some(0),
         "owned 元素替代方案（for i + vec_pop/vec_remove）应运行返回 0：stdout={out} stderr={err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+#[test]
+fn owned_vec_element_for_each_consumes() {
+    let body = r#"
+#[panic_handler]
+fn on_panic() ! { loop { } }
+struct Pair {
+    a: String,
+    b: i64
+}
+fn main() i64 {
+    let mut v: Vec<String> = vec_new()
+    vec_push(v, string_from("ab"))
+    vec_push(v, string_from("cde"))
+    let mut total = 0i64
+    for s in v {
+        total = total + string_len(s) as i64
+    }
+    if total != 5i64 { return 1i64 }
+    if vec_len(v) != 0usize { return 2i64 }
+    let mut v2: Vec<String> = vec_new()
+    vec_push(v2, string_from("x"))
+    vec_push(v2, string_from("y"))
+    vec_push(v2, string_from("z"))
+    let mut n = 0i64
+    for s in v2 {
+        n += 1i64
+        if n == 1i64 { break }
+    }
+    if n != 1i64 { return 3i64 }
+    if vec_len(v2) != 2usize { return 4i64 }
+    let mut v3: Vec<String> = vec_new()
+    vec_push(v3, string_from("p"))
+    vec_push(v3, string_from("q"))
+    let mut out: Vec<String> = vec_new()
+    for s in v3 {
+        vec_push(out, s)
+    }
+    if vec_len(out) != 2usize { return 5i64 }
+    if vec_len(v3) != 0usize { return 6i64 }
+    let mut vv: Vec<Vec<i64>> = vec_new()
+    let mut w: Vec<i64> = vec_new()
+    vec_push(w, 7i64)
+    vec_push(vv, w)
+    let mut got = 0i64
+    for x in vv {
+        got = got + vec_len(x) as i64
+    }
+    if got != 1i64 { return 7i64 }
+    let mut vp: Vec<Pair> = vec_new()
+    vec_push(vp, Pair(string_from("k"), 1i64))
+    for p in vp {
+        if p.b != 1i64 { return 8i64 }
+    }
+    let mut cv: Vec<i64> = vec_new()
+    vec_push(cv, 1i64)
+    vec_push(cv, 2i64)
+    let mut sum = 0i64
+    for x in cv {
+        sum += x
+    }
+    if sum != 3i64 { return 9i64 }
+    if vec_len(cv) != 2usize { return 10i64 }
+    let mut vb: Vec<String> = vec_new()
+    vec_push(vb, string_from("one"))
+    vec_push(vb, string_from("two"))
+    let b: Box<Vec<String>> = box_new(vb)
+    let mut bn = 0i64
+    for s in b {
+        bn = bn + string_len(s) as i64
+    }
+    if bn != 6i64 { return 11i64 }
+    let mut vc: Vec<String> = vec_new()
+    vec_push(vc, string_from("z"))
+    let b1: Box<Vec<String>> = box_new(vc)
+    let bb: Box<Box<Vec<String>>> = box_new(b1)
+    let mut cn = 0i64
+    for s in bb {
+        cn = cn + string_len(s) as i64
+    }
+    if cn != 1i64 { return 12i64 }
+    return 0i64
+}
+"#;
+    let src = source("owned_vec_for_each.man", body);
+    let home = target_home("owned_vec_for_each");
+    let (exit, out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(exit, Some(0), "--check 应通过：stdout={out} stderr={err}");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "owned Vec 消费式 for-each（移出/break/转存/嵌套 Vec/owned struct/Copy Vec 不变）应返回 0：stdout={out} stderr={err}"
     );
     let _ = std::fs::remove_dir_all(&home);
 }

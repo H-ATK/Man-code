@@ -501,6 +501,17 @@ fn break_continue_sum() i64 {
     }
     return s
 }
+fn owned_vec_tuple_sum() i64 {
+    let mut v: Vec<(String, i64)> = vec_new()
+    vec_push(v, (string_from("aa"), 1i64))
+    vec_push(v, (string_from("bb"), 2i64))
+    let mut s: i64 = 0i64
+    for (a, b) in v {
+        s += string_len(a) as i64 + b
+    }
+    if vec_len(v) != 0usize { return -1i64 }
+    return s
+}
 "#],
         r#"    if vec_sum() != 10i64 { return 1i64 }
     if arr_sum() != 44i64 { return 2i64 }
@@ -513,6 +524,7 @@ fn break_continue_sum() i64 {
     if vec_ref_mut_sum() != 10i64 { return 9i64 }
     let arr: [(i64, i64); 2] = [(10i64, 2i64), (20i64, 5i64)]
     if slice_sum(&arr) != 23i64 { return 10i64 }
+    if owned_vec_tuple_sum() != 7i64 { return 11i64 }
     return 0i64"#,
     );
     run_ok(&home, "for_tuple", "for_tuple_pos.man", &text);
@@ -529,7 +541,8 @@ fn break_continue_sum() i64 {
 }
 
 /// B2-R13 续：`for (a, b)` 诊断与边界——范围循环写元组解构、单项/空元组模式 → `E-PARSE-TOKEN`；
-/// 元素元数不符、元素非元组 → `E-TYPE-MISMATCH`；非迭代源、owned 元组值遍历（元素复制）→ `E-UNSUPPORTED`；
+/// 元素元数不符、元素非元组 → `E-TYPE-MISMATCH`；非迭代源 → `E-UNSUPPORTED`；
+/// owned 元组值遍历（2027-01-02 GL-11a 起 `Vec` 为消费式移出，正例见上；数组 owned 仍 `E-UNSUPPORTED`）；
 /// 边界：`for (a, b) in &v`（owned 元组）→ `E-MOVE-OUT-OF-REF`（R6 引用元组移出 owned 字段的既有边界）。
 #[test]
 fn for_tuple_destructuring_diagnostics() {
@@ -572,12 +585,6 @@ fn for_tuple_destructuring_diagnostics() {
             "fn main() i64 {\n    for (a, b) in 40i64 {\n        let _x: i64 = a + b\n    }\n    return 0i64\n}\n",
             "E-UNSUPPORTED",
             "只能遍历切片、数组、`Vec<T>`",
-        ),
-        (
-            "n7_owned_vec.man",
-            "fn main() i64 {\n    let mut v: Vec<(String, i64)> = vec_new()\n    vec_push(v, (string_from(\"aa\"), 1i64))\n    let mut s: i64 = 0i64\n    for (a, b) in v {\n        s += string_len(a) as i64 + b\n    }\n    return s\n}\n",
-            "E-UNSUPPORTED",
-            "不是 Copy",
         ),
         (
             "n8_owned_ref.man",

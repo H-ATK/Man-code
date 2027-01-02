@@ -1048,6 +1048,11 @@ impl Checker<'_> {
                                         1
                                     };
                                 }
+                            } else if matches!(self.types.data(base), TyData::Vec(_))
+                                && !element_copyable(self.types, e, 0)
+                            {
+                                // 2027-01-02 GL-11a：值 Vec 的 owned 元素消费式遍历（逐元素移出并清空 Vec）。
+                                mode = 3;
                             }
                         }
                         TyData::HashMap { .. } => {

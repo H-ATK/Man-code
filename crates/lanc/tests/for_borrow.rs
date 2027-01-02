@@ -311,21 +311,6 @@ fn for_borrow_rejects_container_mutation_and_value_non_copy() {
             "`&mut v` 与 `&v` 冲突",
         ),
         (
-            "value_vec_non_copy.man",
-            r#"fn main() i64 {
-    let mut v: Vec<String> = vec_new()
-    vec_push(v, string_from("aa"))
-    let mut t: i64 = 0i64
-    for x in v {
-        t = t + string_len(x) as i64
-    }
-    return t
-}
-"#,
-            "E-UNSUPPORTED",
-            "改为借用遍历：`for x in &v`",
-        ),
-        (
             "value_arr_non_copy.man",
             r#"fn main() i64 {
     let a: [String; 2] = [string_from("aa"), string_from("bb")]
@@ -481,21 +466,10 @@ fn box_chain_for_each_boundaries() {
     let home = target_home("box_neg");
     let hdr = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
     let mut cases: Vec<(&str, String, &str)> = Vec::new();
-    let box_vec_str = "let mut v: Vec<String> = vec_new()\n    vec_push(v, string_from(\"ab\"))\n    let b: Box<Vec<String>> = box_new(v)\n";
     let box_vec_i64 = "let mut v: Vec<i64> = vec_new()\n    vec_push(v, 3i64)\n    let mut b: Box<Vec<i64>> = box_new(v)\n";
-    cases.push((
-        "n1_value_box_vec_noncopy.man",
-        format!("fn main() i64 {{\n    {box_vec_str}    for x in b {{ let n: i64 = string_len(*x) as i64 }}\n    return 0i64\n}}\n"),
-        "值遍历是元素复制",
-    ));
     cases.push((
         "n2_value_box_arr_noncopy.man",
         "fn main() i64 {\n    let a: [String; 2] = [string_from(\"a\"), string_from(\"bb\")]\n    let b: Box<[String; 2]> = box_new(a)\n    for x in b { let n: i64 = string_len(*x) as i64 }\n    return 0i64\n}\n".to_string(),
-        "值遍历是元素复制",
-    ));
-    cases.push((
-        "n3_value_box_box_noncopy.man",
-        format!("fn main() i64 {{\n    {box_vec_str}    let bb: Box<Box<Vec<String>>> = box_new(b)\n    for x in bb {{ let n: i64 = string_len(*x) as i64 }}\n    return 0i64\n}}\n"),
         "值遍历是元素复制",
     ));
     cases.push((
@@ -517,11 +491,6 @@ fn box_chain_for_each_boundaries() {
         "n7_push_while_mut_borrow.man",
         format!("fn main() i64 {{\n    {box_vec_i64}    for x in &mut b {{\n        vec_push(*b, 5i64)\n        *x = 9i64\n    }}\n    return 0i64\n}}\n"),
         "E-BORROW-CONFLICT",
-    ));
-    cases.push((
-        "n8_deref_value_noncopy.man",
-        format!("fn main() i64 {{\n    {box_vec_str}    for x in *b {{ let n: i64 = string_len(*x) as i64 }}\n    return 0i64\n}}\n"),
-        "值遍历是元素复制",
     ));
     for (name, body, code) in cases {
         let s = source("box_neg", name, &format!("{hdr}{body}"));

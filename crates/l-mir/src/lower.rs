@@ -7943,6 +7943,12 @@ impl<'a> FnBuilder<'a> {
         use l_types::TyData as T;
         let (is_ref, mutable, base) = Self::for_each_unwrap_box(self.types, iter_ty);
         if !is_ref {
+            // 2027-01-02 GL-11a：值 Vec 的 owned 元素 → 消费式遍历（mode 3）。
+            if matches!(self.types.data(base), T::Vec(_))
+                && !self.for_each_elem_copyable(elem_ty, 0)
+            {
+                return 3;
+            }
             return 0;
         }
         match self.types.data(base) {
@@ -8018,7 +8024,7 @@ impl<'a> FnBuilder<'a> {
         // R17：借用遍历模式（切片引用非 Copy → x: &T/&mut T；Copy 保持旧复制）。
         let mode = self.for_each_mode(iter_ty, elem_ty);
         // 降级期 TypeTable 只读：checker 已为借用模式登记 x 的类型 `&T`/`&mut T`，这里只查。
-        let ref_ty = if mode != 0 {
+        let ref_ty = if mode == 1 || mode == 2 {
             self.types.existing_reference(mode == 2, elem_ty)
         } else {
             None
@@ -8308,7 +8314,7 @@ impl<'a> FnBuilder<'a> {
         };
         let mode = self.for_each_mode(iter_ty, elem_ty);
         // 降级期 TypeTable 只读：checker 已为借用模式登记 x 的类型 `&T`/`&mut T`，这里只查。
-        let ref_ty = if mode != 0 {
+        let ref_ty = if mode == 1 || mode == 2 {
             self.types.existing_reference(mode == 2, elem_ty)
         } else {
             None
@@ -8477,7 +8483,25 @@ impl<'a> FnBuilder<'a> {
 
         let mark = self.enter_loop_body(inc, after);
         self.loop_local_marks.push(self.locals.len());
-        if mode != 0 {
+        if mode == 3 {
+            // 2027-01-02 GL-11a：消费式遍历——每轮从 Vec 头部移出（VecRemove 索引 0，元素所有权交给 x），
+            // x 在循环体作用域末自动 Drop/按 body 移动；break 时剩余元素由 Vec 自身作用域 Drop。
+            let x_local = self.new_local(elem_ty, "<for-elem-own>", false);
+            self.map_local(*local, x_local);
+            self.mark_live(x_local);
+            self.emit(Statement::Assign {
+                place: Place::local(x_local),
+                value: Rvalue::VecRemove {
+                    vec: vec_place.clone(),
+                    index: Operand::Constant(ConstValue::Int {
+                        value: 0,
+                        ty: usize_ty,
+                    }),
+                    elem: elem_ty,
+                    ret: elem_ty,
+                },
+            });
+        } else if mode != 0 {
             // R17：借用遍历——每轮把 x 绑定到元素地点（`&elem` / `&mut elem`）。
             let ref_ty = ref_ty.expect("checker 已登记借用遍历元素引用类型");
             let x_local = self.new_local(ref_ty, "<for-elem-ref>", false);
@@ -8537,7 +8561,7 @@ impl<'a> FnBuilder<'a> {
         self.may_init.resize(self.locals.len(), false);
         self.switch_to(after);
         // R17：借用遍历的迭代器临时（`&v`/`&mut v`/`&arr`/`&mut arr`）在循环出口释放 → 循环后容器可再用。
-        if mode != 0 && it.projections.is_empty() {
+        if (mode == 1 || mode == 2) && it.projections.is_empty() {
             let id = it.local;
             if self.live.get(id.0 as usize).copied() == Some(true) {
                 self.live[id.0 as usize] = false;
