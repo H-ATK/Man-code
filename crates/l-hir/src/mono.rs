@@ -9201,6 +9201,136 @@ impl<'a> Mono<'a> {
         self.request_type_instance(enum_name, &explicit, span)
     }
 
+    /// 方法级泛型 inherent 关联函数（无接收者，`Pair::make(..)` / `Pair::<T,U>::make(..)`）：
+    /// 推断 impl 类型实参与方法类型实参，生成 `make$<args>` 实例并返回 (类型实例名, 方法名, 参数类型)。
+    /// 含 const 形参或任一类型形参无法确定时返回 None（由调用点既有路径诊断）。
+    fn try_generic_assoc_fn_call(
+        &mut self,
+        root: &str,
+        method: &str,
+        explicit_impl_args: Option<&[Type]>,
+        args: &[Expr],
+        map: &HashMap<String, Type>,
+        expected: Option<&Type>,
+        span: Span,
+    ) -> Option<(String, String, Vec<Type>)> {
+        let mut found: Option<(&'a ImplDecl, &'a FnDecl)> = None;
+        for &imp in &self.all_inherent_impls {
+            if imp.trait_name.is_some() {
+                continue;
+            }
+            let Type::Generic { name, .. } = &imp.self_ty else {
+                continue;
+            };
+            if name != root {
+                continue;
+            }
+            if let Some(m) = imp
+                .methods
+                .iter()
+                .find(|m| m.name == method && m.receiver.is_none() && !m.type_params.is_empty())
+            {
+                found = Some((imp, m));
+                break;
+            }
+        }
+        let (imp, m) = found?;
+        if imp.type_params.iter().any(|p| p.is_const) || m.type_params.iter().any(|p| p.is_const) {
+            return None;
+        }
+        let (impl_args, method_args) = if let Some(explicit) = explicit_impl_args {
+            if explicit.len() != imp.type_params.len() {
+                return None;
+            }
+            let converted: Vec<Type> = explicit.iter().map(|a| self.ty(a, map)).collect();
+            let impl_args = self.bind_args(root, &imp.type_params, &converted, span)?;
+            let mut impl_map: HashMap<String, Type> = HashMap::new();
+            for (p, a) in imp.type_params.iter().zip(impl_args.iter()) {
+                if !p.is_const {
+                    impl_map.insert(p.name.clone(), a.clone());
+                }
+            }
+            let patterns: Vec<Type> = m
+                .params
+                .iter()
+                .map(|p| subst_type(&p.ty, &impl_map))
+                .collect();
+            let mut inferred =
+                self.infer_type_args_from_field_values(&m.type_params, &patterns, args, map);
+            if let (Some(exp), Some(ret)) = (expected, &m.ret) {
+                let ret_ty = subst_type(ret, &impl_map);
+                self.infer_type_params_from_type(&ret_ty, exp, &m.type_params, &mut inferred);
+            }
+            self.fill_inferred_type_defaults(&m.type_params, &mut inferred);
+            if inferred.iter().any(|x| x.is_none()) {
+                return None;
+            }
+            let raw: Vec<Type> = inferred.into_iter().flatten().collect();
+            let method_args = self.bind_args(&m.name, &m.type_params, &raw, span)?;
+            (impl_args, method_args)
+        } else {
+            let mut all_tparams = imp.type_params.clone();
+            all_tparams.extend(m.type_params.clone());
+            let patterns: Vec<Type> = m.params.iter().map(|p| p.ty.clone()).collect();
+            let mut inferred =
+                self.infer_type_args_from_field_values(&all_tparams, &patterns, args, map);
+            if let (Some(exp), Some(ret)) = (expected, &m.ret) {
+                self.infer_type_params_from_type(ret, exp, &all_tparams, &mut inferred);
+            }
+            self.fill_inferred_type_defaults(&all_tparams, &mut inferred);
+            if inferred.iter().any(|x| x.is_none()) {
+                return None;
+            }
+            let raw: Vec<Type> = inferred.into_iter().flatten().collect();
+            let (impl_raw, method_raw) = raw.split_at(imp.type_params.len());
+            let impl_args = self.bind_args(root, &imp.type_params, impl_raw, span)?;
+            let method_args = self.bind_args(&m.name, &m.type_params, method_raw, span)?;
+            (impl_args, method_args)
+        };
+        let spec = self.request_type_instance(root, &impl_args, span)?;
+        let mut full_map: HashMap<String, Type> = HashMap::new();
+        for (p, a) in imp.type_params.iter().zip(impl_args.iter()) {
+            if !p.is_const {
+                full_map.insert(p.name.clone(), a.clone());
+            }
+        }
+        for (p, a) in m.type_params.iter().zip(method_args.iter()) {
+            if !p.is_const {
+                full_map.insert(p.name.clone(), a.clone());
+            }
+        }
+        let suffix = method_args
+            .iter()
+            .map(mangle_type)
+            .collect::<Vec<_>>()
+            .join("$");
+        let mangled = format!("{}${suffix}", m.name);
+        let key = (spec.clone(), m.name.clone(), suffix);
+        if self.method_dedup.contains(&key) {
+            let params = m
+                .params
+                .iter()
+                .map(|p| subst_type(&self.ty(&p.ty, &full_map), map))
+                .collect();
+            return Some((spec, mangled, params));
+        }
+        self.method_dedup.insert(key);
+        let saved_self = self.current_self_ty.replace(Type::Named(spec.clone()));
+        let nf = self.rewrite_fn(m, &full_map, &mangled);
+        self.current_self_ty = saved_self;
+        let params: Vec<Type> = nf.params.iter().map(|p| p.ty.clone()).collect();
+        self.generated_impls.push(Item::Impl(ImplDecl {
+            attrs: imp.attrs.clone(),
+            type_params: Vec::new(),
+            trait_name: None,
+            trait_args: Vec::new(),
+            self_ty: Type::Named(spec.clone()),
+            methods: vec![nf],
+            span: m.span,
+        }));
+        Some((spec, mangled, params))
+    }
+
     /// GL-04b：方法级泛型参数的调用点推断（inherent 方法）。接收者类型可从局部/参数注解
     /// 轻量确定时，按 impl 模式匹配出 impl 实参、从方法实参推断方法级类型实参，并返回
     /// 具体实例方法名（如 `id$i64`）；找不到非泛型方法模板时返回 `Ok(None)` 走旧路径。
@@ -9919,6 +10049,50 @@ impl<'a> Mono<'a> {
                                     span: *vspan,
                                 },
                                 None => Expr::Error(*vspan),
+                            }
+                        } else if let Some((spec, mangled, params)) = self
+                            .try_generic_assoc_fn_call(
+                                &path[0],
+                                &path[1],
+                                None,
+                                args,
+                                map,
+                                expected.as_ref(),
+                                *vspan,
+                            )
+                        {
+                            arg_expected = Some(params);
+                            Expr::Variant {
+                                path: vec![spec, mangled],
+                                span: *vspan,
+                            }
+                        } else {
+                            self.rewrite_expr(callee, map)
+                        }
+                    } else {
+                        self.rewrite_expr(callee, map)
+                    }
+                } else if let Expr::GenericPath {
+                    name,
+                    type_args,
+                    rest,
+                    span: gspan,
+                } = callee.as_ref()
+                {
+                    if rest.len() == 1 && self.generic_structs.contains_key(name) {
+                        if let Some((spec, mangled, params)) = self.try_generic_assoc_fn_call(
+                            name,
+                            &rest[0],
+                            Some(type_args),
+                            args,
+                            map,
+                            expected.as_ref(),
+                            *gspan,
+                        ) {
+                            arg_expected = Some(params);
+                            Expr::Variant {
+                                path: vec![spec, mangled],
+                                span: *gspan,
                             }
                         } else {
                             self.rewrite_expr(callee, map)

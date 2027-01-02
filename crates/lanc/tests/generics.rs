@@ -2670,3 +2670,80 @@ impl<T> Maybe<T> {
         assert!(mir.contains(inst), "MIR 应含实例/方法 {inst}：\n{mir}");
     }
 }
+
+/// GL-04b：方法级泛型 inherent 关联函数——`Pair::make::<V>` 隐藏/显式类型实参、方法级类型实参
+/// 由实参与返回期望共同推断，生成 `make$<args>` 实例并支持无后缀字面量与嵌套泛型实参。
+#[test]
+fn generic_assoc_fn_method_type_params_run() {
+    prepare("assoc_method_generic");
+    let home = target_home("assoc_method_generic");
+    let text = prog(
+        &[r#"struct Boxed<T> {
+    value: T,
+}
+struct Pair<T, U> {
+    a: T,
+    b: U,
+}
+impl<T, U> Pair<T, U> {
+    fn make<V>(a: T, b: U, v: V) Pair<T, U> {
+        let _ = v
+        return Pair::<T, U>(a, b)
+    }
+    fn make_two<V, W>(a: T, b: U, v: V, w: W) Pair<T, U> {
+        let _ = v
+        let _ = w
+        return Pair::<T, U>(a, b)
+    }
+}"#],
+        r#"    let p: Pair<i64, u8> = Pair::make(1, 2, true)
+    if p.a != 1i64 || p.b != 2u8 { return 1i64 }
+    let q: Pair<i64, u8> = Pair::<i64, u8>::make(3, 4, 5u8)
+    if q.a != 3i64 || q.b != 4u8 { return 2i64 }
+    let r: Pair<i64, u8> = Pair::make(6i64, 7u8, Boxed(8i64))
+    if r.a != 6i64 || r.b != 7u8 { return 3i64 }
+    let s: Pair<i64, u8> = Pair::make_two(9, 10, true, 'A')
+    if s.a != 9i64 || s.b != 10u8 { return 4i64 }
+    return 0i64"#,
+    );
+    let src = source("assoc_method_generic", "assoc_method_generic.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(c, Some(0), "方法级泛型关联函数正例应 exit 0：{out}{err}");
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    for inst in [
+        "make$bool",
+        "make$u8",
+        "make$g$Boxed$i64",
+        "make_two$bool$char",
+    ] {
+        assert!(mir.contains(inst), "MIR 应含方法实例 {inst}：\n{mir}");
+    }
+}
+
+/// GL-04b：方法级泛型关联函数无法确定方法类型实参/显式 impl 实参个数不符时按既有诊断拒绝。
+#[test]
+fn generic_assoc_fn_method_type_params_negative() {
+    prepare("assoc_method_generic_neg");
+    let home = target_home("assoc_method_generic_neg");
+    let cases: &[(&str, &str)] = &[
+        (
+            "arity",
+            "struct Pair<T, U> { a: T, b: U }\nimpl<T, U> Pair<T, U> {\n    fn make<V>(a: T, b: U, v: V) Pair<T, U> {\n        let _ = v\n        return Pair::<T, U>(a, b)\n    }\n}\nfn main() i64 {\n    let p: Pair<i64, u8> = Pair::<i64>::make(1, 2, true)\n    return 0i64\n}\n",
+        ),
+        (
+            "cannot_infer_method",
+            "struct Pair<T, U> { a: T, b: U }\nimpl<T, U> Pair<T, U> {\n    fn unknown<V>() Pair<T, U> {\n        loop { }\n    }\n}\nfn main() i64 {\n    let p: Pair<i64, u8> = Pair::unknown()\n    return 0i64\n}\n",
+        ),
+    ];
+    for (name, text) in cases {
+        let src = source("assoc_method_generic_neg", name, text);
+        let (c, out, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应被拒绝：{out}{err}");
+        assert!(
+            err.contains("E-TYPE-MISMATCH"),
+            "[{name}] 应报 E-TYPE-MISMATCH：{err}"
+        );
+    }
+}
