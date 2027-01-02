@@ -1291,10 +1291,9 @@ fn run_main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    // GL-11c R12（2027-01-02）：`std::alloc::GlobalAlloc` 是编译器提供的内置 trait——
-    // 用户导入它时注入 trait 声明（Man 类型语法不接受全限定类型，故同时注入 Layout 导入）。
-    // 这样 `impl GlobalAlloc for MyAlloc { fn alloc(&self, layout: Layout) ... }` 可被
-    // `#[global_allocator]` 的转发 shim 静态分派。
+    // GL-11c R12（2027-01-02）：`std::alloc::GlobalAlloc`/`Allocator` 是编译器提供的内置
+    // trait——用户导入时注入 trait 声明（Man 类型语法不接受全限定类型，故同时注入类型导入）。
+    // GlobalAlloc 可被 `#[global_allocator]` 的转发 shim 静态分派；Allocator 供泛型分配器代码使用。
     let uses_global_alloc_trait = program.items.iter().any(|it| {
         matches!(
             it,
@@ -1305,13 +1304,36 @@ fn run_main() -> ExitCode {
                     && u.path[2] == "GlobalAlloc"
         )
     });
-    if uses_global_alloc_trait {
-        let trait_src = "use std::alloc::Layout\ntrait GlobalAlloc {\n    fn alloc(&self, layout: Layout) *mut u8\n    fn dealloc(&self, ptr: *mut u8, layout: Layout)\n}\n";
+    let uses_allocator_trait = program.items.iter().any(|it| {
+        matches!(
+            it,
+            l_frontend::ast::Item::Use(u)
+                if u.path.len() == 3
+                    && u.path[0] == "std"
+                    && u.path[1] == "alloc"
+                    && u.path[2] == "Allocator"
+        )
+    });
+    if uses_global_alloc_trait || uses_allocator_trait {
+        let mut trait_src = String::from("use std::alloc::Layout\n");
+        if uses_allocator_trait {
+            trait_src.push_str("use std::alloc::AllocError\n");
+        }
+        if uses_global_alloc_trait {
+            trait_src.push_str(
+                "trait GlobalAlloc {\n    fn alloc(&self, layout: Layout) *mut u8\n    fn dealloc(&self, ptr: *mut u8, layout: Layout)\n}\n",
+            );
+        }
+        if uses_allocator_trait {
+            trait_src.push_str(
+                "trait Allocator {\n    fn alloc(&mut self, layout: Layout) Result<*mut u8, AllocError>\n    fn dealloc(&mut self, ptr: *mut u8, layout: Layout)\n}\n",
+            );
+        }
         let fid = sources.add(
-            std::path::Path::new("<global_allocator_trait>"),
-            trait_src.to_string(),
+            std::path::Path::new("<allocator_traits>"),
+            trait_src.clone(),
         );
-        let trait_ast = parse_with_file(trait_src, fid);
+        let trait_ast = parse_with_file(&trait_src, fid);
         if report_map(&sources, diag_json, &trait_ast.diags) {
             return ExitCode::FAILURE;
         }

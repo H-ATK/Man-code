@@ -4628,3 +4628,79 @@ fn main() i64 {{
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "TLS 析构器程序应 exit 0：{out}{err}");
 }
+
+/// 2027-01-02 GL-11c R12：`std::alloc::Allocator` trait——导入时编译器注入 trait 声明；
+/// 泛型函数 `A: Allocator` 可调用 alloc/dealloc，`Region` 在用户 impl 中提供预算分配，
+/// 失败返回 `AllocError::OutOfMemory`。
+#[test]
+fn host_std_alloc_allocator_trait_with_region() {
+    let home = prepare("home_allocator_trait");
+    let dir = prepare("allocator_trait");
+    let src = format!(
+        r#"{HDR}use std::alloc::Allocator
+use std::alloc::Layout
+use std::alloc::AllocError
+use std::alloc::Region
+#[repr(align(16))]
+static mut B: [u8; 64] = [0u8; 64]
+struct MyAlloc {{
+    r: Region
+}}
+impl Allocator for MyAlloc {{
+    fn alloc(&mut self, layout: Layout) Result<*mut u8, AllocError> {{
+        return std::alloc::region_try_alloc(&mut self.r, layout.size, layout.align)
+    }}
+    fn dealloc(&mut self, ptr: *mut u8, layout: Layout) {{
+        let _ = ptr
+        let _ = layout.size
+        let _ = layout.align
+    }}
+}}
+fn alloc_with<A: Allocator>(a: &mut A, size: usize, align: usize) Result<*mut u8, AllocError> {{
+    let l = std::alloc::layout_new(size, align)
+    return a.alloc(l)
+}}
+fn dealloc_with<A: Allocator>(a: &mut A, ptr: *mut u8, size: usize, align: usize) {{
+    let l = std::alloc::layout_new(size, align)
+    a.dealloc(ptr, l)
+}}
+fn main() i64 {{
+    let mut base: *mut u8 = 0i64 as *mut u8
+    unsafe {{ base = B as *mut u8 }}
+    let r = std::alloc::region_new(base, 64usize)
+    let mut a = MyAlloc(r)
+    let p = alloc_with(&mut a, 8usize, 8usize)
+    let q: *mut u8 = match p {{
+        Result::Ok(x) => x,
+        Result::Err(_e) => {{ return 1i64 }}
+    }}
+    if q as usize == 0usize {{ return 2i64 }}
+    if (q as usize) % 8usize != 0usize {{ return 3i64 }}
+    unsafe {{
+        *q = 9u8
+        if *q != 9u8 {{ return 4i64 }}
+    }}
+    dealloc_with(&mut a, q, 8usize, 8usize)
+    let oom = alloc_with(&mut a, 100usize, 8usize)
+    match oom {{
+        Result::Ok(_x) => {{ return 5i64 }}
+        Result::Err(e) => {{
+            if e != AllocError::OutOfMemory {{ return 6i64 }}
+        }}
+    }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "Allocator trait 程序应 exit 0：{out}{err}");
+    let (c2, out2, err2) = run_env(&home, &["--check", "--freestanding", &sp], &[]);
+    assert_eq!(
+        c2,
+        Some(0),
+        "Allocator trait/Layout/AllocError 应可在 freestanding 检查：{out2}{err2}"
+    );
+}
