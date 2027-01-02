@@ -123,6 +123,31 @@ impl UnusedTr for TLeaf {
         let _ = y
         return x
     }
+}
+fn id_i64(x: i64) i64 {
+    return x
+}
+fn builtin_types_ok<T>(x: T, v: Vec<String>, o: Option<T>, b: Box<T>) T {
+    let _ = x
+    let _ = v
+    let _ = o
+    let _ = b
+    let _a: [u8; 3] = [0u8; 3]
+    let _s: &str = "x"
+    let _f: fn(T) i64 = id_i64
+    return x
+}
+trait UnusedBuiltinTr<U> {
+    fn m<W>(&self, x: U, y: W) Option<U>
+}
+struct BuiltinFields<T> {
+    a: T,
+    b: Vec<String>,
+    c: Option<T>,
+    d: Vec<Option<Box<T>>>,
+    e: [u8; 3],
+    f: &str,
+    g: *mut T,
 }"#],
         r#"    let x: i64 = 0i64
     let mut i: i64 = 0i64
@@ -272,6 +297,55 @@ impl Tr for Leaf {
     }
 }"#,
             "E-RESOLVE-DUPLICATE",
+        ),
+        (
+            "unknown_fn_param.man",
+            r#"fn f<T>(x: Nope) T {
+    return x
+}"#,
+            "E-TYPE-UNKNOWN",
+        ),
+        (
+            "unknown_struct_field.man",
+            r#"struct P<T> {
+    a: Nope,
+}"#,
+            "E-TYPE-UNKNOWN",
+        ),
+        (
+            "unknown_enum_variant.man",
+            r#"enum E<T> {
+    A(Nope),
+    B,
+}"#,
+            "E-TYPE-UNKNOWN",
+        ),
+        (
+            "unknown_impl_ret.man",
+            r#"struct P<T> {
+    a: T,
+}
+impl<T> P<T> {
+    fn g(&self) Nope {
+        let _ = self
+        return self.a
+    }
+}"#,
+            "E-TYPE-UNKNOWN",
+        ),
+        (
+            "unknown_trait_method_sig.man",
+            r#"trait Tr {
+    fn m<T>(&self, x: Nope) T
+}"#,
+            "E-TYPE-UNKNOWN",
+        ),
+        (
+            "unknown_generic_trait_sig.man",
+            r#"trait Tr<T> {
+    fn m(&self) Nope
+}"#,
+            "E-TYPE-UNKNOWN",
         ),
     ];
     for (name, decl, code) in cases {
