@@ -60,4 +60,4 @@
 39. **R39 CI/独立复核/verify/L2/文档验收**：修复复验；P0 不 waiver。
 40. **R40 外部审计/试用/用户决策 + 真实交接**：外部依赖如未到则如实列出；不假完成；40 轮边界按 D530 交班。
 
-- **状态（2027-01-02）**：R2 未完成（继续 GL-04b 收口；第 4 轮续）——裸泛型 inherent 关联函数也可从参数轻量推断顶层类型形参（`Pair::new(1i64, 2u8)`），并补 Vec/Map 级 dogfood（泛型函数接收/返回 `Vec<T>` 与 `HashMap<i64,i64>`）；generics 21/21、const 47/47、package_visibility 15/15、checks trait 13/13、l-hir visibility 13/13 与 check/fmt/doc_budget 通过；同步 05/06/22；剩余完整推断、方法级泛型、泛型 trait 声明/约束、未实例化泛型体检查、HashMap<K,V> 全泛型 dogfood、LSP 展示；下一轮继续 GL-04b，不进入 R3。
+- **状态（2027-01-02）**：R2 未完成（继续 GL-04b 收口；第 5 轮续）——隐式推断扩展到结构化类型模式（`&T`/`&mut T`、`Vec<T>`/泛型实参、元组/数组/函数类型），Vec/Map dogfood 改为裸调用 `push_item(&mut items, ...)`/`len_of(&items)` 并跑通；generics 21/21、const 47/47、package_visibility 15/15、checks trait 13/13、l-hir visibility 13/13 与 check/fmt/doc_budget 通过；同步 05/06/22；剩余完整推断、方法级泛型、泛型 trait 声明/约束、未实例化泛型体检查、HashMap<K,V> 全泛型 dogfood、LSP 展示；下一轮继续 GL-04b，不进入 R3。

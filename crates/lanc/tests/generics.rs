@@ -1363,6 +1363,9 @@ fn wrap<T>(x: T) Option<T> {
 fn dup<T: Copy>(x: T) T {
     return x
 }
+fn copy_out<T: Copy>(x: &T) T {
+    return *x
+}
 fn make_i64() i64 {
     return 5i64
 }"#],
@@ -1389,6 +1392,8 @@ fn make_i64() i64 {
     let g = make_i64()
     let h: i64 = id(g)
     if h != 5i64 { return 10i64 }
+    let ab: i64 = copy_out(&a)
+    if ab != 7i64 { return 11i64 }
     return 0i64"#,
     );
     let src = source("infer_pos", "implicit_generic_call.man", &text);
@@ -1468,6 +1473,9 @@ impl<T, U> Pair<T, U> {
         return Pair::<T, U>(a, b)
     }
 }
+fn pair_first<T, U>(p: Pair<T, U>) T {
+    return p.a
+}
 struct Wrap<T>(T)
 enum Maybe<T> {
     Some(T),
@@ -1481,6 +1489,9 @@ enum Maybe<T> {
     if q.b != 12u8 { return 6i64 }
     let w: Wrap<i64> = Wrap(5i64)
     if w.0 != 5i64 { return 3i64 }
+    let p2: Pair<i64, u8> = Pair(21i64, 22u8)
+    let r: i64 = pair_first(p2)
+    if r != 21i64 { return 7i64 }
     let m: Maybe<i64> = Maybe::Some(7i64)
     let mv: i64 = match m { Maybe::<i64>::Some(x) => x, Maybe::<i64>::None => 0i64 }
     if mv != 7i64 { return 4i64 }
@@ -1528,9 +1539,9 @@ fn wrap_map(k: i64, v: i64) HashMap<i64, i64> {
     return m
 }"#],
         r#"    let mut items: Vec<Item> = vec_new()
-    push_item::<Item>(&mut items, Item(5i64))
-    push_item::<Item>(&mut items, Item(6i64))
-    if len_of::<Item>(&items) != 2usize { return 1i64 }
+    push_item(&mut items, Item(5i64))
+    push_item(&mut items, Item(6i64))
+    if len_of(&items) != 2usize { return 1i64 }
     if items[0].v != 5i64 { return 2i64 }
     if items[1].v != 6i64 { return 3i64 }
     if map_value(3i64, 33i64) != 33i64 { return 4i64 }

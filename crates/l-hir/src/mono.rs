@@ -8090,17 +8090,9 @@ impl<'a> Mono<'a> {
             if i >= args.len() {
                 break;
             }
-            let Type::Named(pname) = &param.ty else {
-                continue;
-            };
-            let Some(idx) = tparams.iter().position(|p| !p.is_const && p.name == *pname) else {
-                continue;
-            };
-            if inferred[idx].is_some() {
-                continue;
-            }
             if let Some(ty) = self.infer_expr_type(&args[i], map) {
-                inferred[idx] = Some(subst_type(&ty, map));
+                let ty = subst_type(&ty, map);
+                self.infer_type_params_from_type(&param.ty, &ty, &tparams, &mut inferred);
             }
         }
         self.fill_inferred_type_defaults(&tparams, &mut inferred);
@@ -8178,20 +8170,111 @@ impl<'a> Mono<'a> {
             if i >= args.len() {
                 break;
             }
-            let Type::Named(pname) = fty else {
-                continue;
-            };
-            let Some(idx) = tparams.iter().position(|p| !p.is_const && p.name == *pname) else {
-                continue;
-            };
-            if inferred[idx].is_some() {
-                continue;
-            }
             if let Some(ty) = self.infer_expr_type(&args[i], map) {
-                inferred[idx] = Some(subst_type(&ty, map));
+                let ty = subst_type(&ty, map);
+                self.infer_type_params_from_type(fty, &ty, tparams, &mut inferred);
             }
         }
         inferred
+    }
+
+    /// 把声明类型模式（`&mut Vec<T>`、`(T, U)`、`[T; N]`、`Pair<T, u8>` 等）与实际
+    /// 推断出的类型统一，绑定仍未知的顶层类型形参；已绑定的形参保留首次结果，冲突交给
+    /// 后续既有类型检查拒绝。
+    fn infer_type_params_from_type(
+        &self,
+        pattern: &Type,
+        actual: &Type,
+        tparams: &[ast::TypeParam],
+        inferred: &mut [Option<Type>],
+    ) {
+        let actual = self.normalize_instance_type(actual, 0);
+        match pattern {
+            Type::Named(n) => {
+                if let Some(idx) = tparams.iter().position(|p| !p.is_const && p.name == *n) {
+                    if inferred[idx].is_none() {
+                        inferred[idx] = Some(actual);
+                    }
+                }
+            }
+            Type::Ref { mutable, inner } => {
+                if let Type::Ref {
+                    mutable: actual_mut,
+                    inner: actual_inner,
+                } = &actual
+                {
+                    if mutable == actual_mut {
+                        self.infer_type_params_from_type(inner, actual_inner, tparams, inferred);
+                    }
+                }
+            }
+            Type::Ptr { mutable, inner } => {
+                if let Type::Ptr {
+                    mutable: actual_mut,
+                    inner: actual_inner,
+                } = &actual
+                {
+                    if mutable == actual_mut {
+                        self.infer_type_params_from_type(inner, actual_inner, tparams, inferred);
+                    }
+                }
+            }
+            Type::Cap(inner) => {
+                if let Type::Cap(actual_inner) = &actual {
+                    self.infer_type_params_from_type(inner, actual_inner, tparams, inferred);
+                }
+            }
+            Type::Array { elem, .. } => {
+                if let Type::Array {
+                    elem: actual_elem, ..
+                } = &actual
+                {
+                    self.infer_type_params_from_type(elem, actual_elem, tparams, inferred);
+                }
+            }
+            Type::Slice { elem } => {
+                if let Type::Slice { elem: actual_elem } = &actual {
+                    self.infer_type_params_from_type(elem, actual_elem, tparams, inferred);
+                }
+            }
+            Type::Generic { name, args } => {
+                if let Type::Generic {
+                    name: actual_name,
+                    args: actual_args,
+                } = &actual
+                {
+                    if name == actual_name && args.len() == actual_args.len() {
+                        for (p, a) in args.iter().zip(actual_args.iter()) {
+                            self.infer_type_params_from_type(p, a, tparams, inferred);
+                        }
+                    }
+                }
+            }
+            Type::Tuple(items) => {
+                if let Type::Tuple(actual_items) = &actual {
+                    if items.len() == actual_items.len() {
+                        for (p, a) in items.iter().zip(actual_items.iter()) {
+                            self.infer_type_params_from_type(p, a, tparams, inferred);
+                        }
+                    }
+                }
+            }
+            Type::Fn { params, ret } => {
+                if let Type::Fn {
+                    params: actual_params,
+                    ret: actual_ret,
+                } = &actual
+                {
+                    if params.len() == actual_params.len() {
+                        for (p, a) in params.iter().zip(actual_params.iter()) {
+                            self.infer_type_params_from_type(p, a, tparams, inferred);
+                        }
+                        self.infer_type_params_from_type(ret, actual_ret, tparams, inferred);
+                    }
+                }
+            }
+            _ => {}
+        }
     }
 
     /// 推断未命中的类型形参可用其默认类型补齐（默认值只能引用前面已绑定类型；前面的
