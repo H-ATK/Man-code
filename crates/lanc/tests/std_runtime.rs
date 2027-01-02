@@ -4729,6 +4729,73 @@ fn main() i64 {{
     );
 }
 
+/// 2027-01-02 GL-11c R12：内置 `impl Allocator for Region`——泛型 `A: Allocator` 可直接
+/// 传 `&mut Region`；对齐分配、写入读回、预算耗尽 OutOfMemory、非法对齐 InvalidLayout。
+#[test]
+fn host_std_alloc_allocator_region_impl() {
+    let home = prepare("home_allocator_region");
+    let dir = prepare("allocator_region");
+    let src = format!(
+        r#"{HDR}use std::alloc::Allocator
+use std::alloc::Layout
+use std::alloc::AllocError
+use std::alloc::Region
+#[repr(align(16))]
+static mut B: [u8; 64] = [0u8; 64]
+fn alloc_with<A: Allocator>(a: &mut A, size: usize, align: usize) Result<*mut u8, AllocError> {{
+    let l = std::alloc::layout_new(size, align)
+    return a.alloc(l)
+}}
+fn main() i64 {{
+    let mut base: *mut u8 = 0i64 as *mut u8
+    unsafe {{ base = B as *mut u8 }}
+    let mut r: Region = std::alloc::region_new(base, 64usize)
+    let p = alloc_with(&mut r, 8usize, 8usize)
+    let q: *mut u8 = match p {{
+        Result::Ok(x) => x,
+        Result::Err(_e) => {{ return 1i64 }}
+    }}
+    if q as usize == 0usize {{ return 2i64 }}
+    if (q as usize) % 8usize != 0usize {{ return 3i64 }}
+    unsafe {{
+        *q = 9u8
+        if *q != 9u8 {{ return 4i64 }}
+    }}
+    let oom = alloc_with(&mut r, 100usize, 8usize)
+    match oom {{
+        Result::Ok(_x) => {{ return 5i64 }}
+        Result::Err(e) => {{
+            if e != AllocError::OutOfMemory {{ return 6i64 }}
+        }}
+    }}
+    let bad = alloc_with(&mut r, 8usize, 3usize)
+    match bad {{
+        Result::Ok(_x) => {{ return 7i64 }}
+        Result::Err(e) => {{
+            if e != AllocError::InvalidLayout {{ return 8i64 }}
+        }}
+    }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(
+        c,
+        Some(0),
+        "Region Allocator impl 程序应 exit 0：{out}{err}"
+    );
+    let (c2, out2, err2) = run_env(&home, &["--check", "--freestanding", &sp], &[]);
+    assert_eq!(
+        c2,
+        Some(0),
+        "Region Allocator impl 应可在 freestanding 检查：{out2}{err2}"
+    );
+}
+
 /// 2027-01-02 GL-11c R12：`std::alloc::layout_try_new(size, align)` 校验 Layout 不变量——
 /// align 合法且 size+align-1 不溢出返回 Ok(Layout)，否则 Err(InvalidLayout)。
 #[test]
