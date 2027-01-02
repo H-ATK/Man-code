@@ -31,8 +31,8 @@
 21. GAP-07：Cap/UserPtr/撤销收口——**主线收口（第 42 轮／goal 第 28 轮；GAP-07 未闭，OS/硬件/Lead 设计项移交最终验证阶段 32–34）**
 22. GL-01：glibc/工具链边界收口——**主线收口（第 43 轮／goal 第 29 轮；GL-01 未闭，VM/安装/工具链证据移交最终验证阶段 30–34/外部 VM）**
 23. GL-05：参考手册补全与收口——**主线收口（第 44 轮／goal 第 30 轮；GL-05 未关闭，全量手册一致性/教程（D525 后置）/CI 复核移交最终验证阶段 30–34）**
-24. GL-06：契约生成/文档收口
-25. GL-07：手册示例/dogfood 收口
+24. GL-07：契约生成/文档收口——**主线收口（第 45 轮／goal 第 31 轮；GL-07 未关闭：contract-all -CheckOnly fail=1（18 章缺 4 码，ISS-20270102-01 交 Lead/fixer）；生成式对照/BI 对齐/CI 实跑回填移交最终验证）**
+25. GL-06：dogfood 预演/手册示例收口（D525 教程后置）
 26. GL-09：计划清单项收口
 27. GL-10：稳定/edition/ABI 收口
 28. COMMON-01：license/审计/运行态观察证据收口
@@ -87,5 +87,6 @@
 - 第 42 轮（新会话第 29 轮；goal 第 28 轮）：阶段 21（GAP-07）**主线收口（未闭 GAP-07）**——沿用阶段 15（第 36 轮）语言层回归证据（audit_cap 2/cap_lifecycle 3/user_ptr 2/user_copy 3/user_range 2/user_rw_checked 3/user_bytes_checked 2/user_overlap_addr 2 全过；user_addr_limit_32 2/3，1 项 QEMU riscv32 环境失败不声称通过），本轮未改代码、无新 API；22 章 GAP-07 补阶段 21 收口说明；未做移交：页表/CR3/映射权限、validate/EFAULT、TOCTOU、在途 DMA/IOMMU、MMIO 解映射/设备复位/任务重启、跨包域/链接分节、syscall 边界、cap_revoke_all(domain) → 需 OS/硬件/Lead 设计，移交最终验证阶段 32–34；doc_budget failures=0；提交 e5158e7ad。**续点**：阶段 21 已收口，下一轮进入阶段 22（GL-01：glibc/工具链边界收口）。
 - 第 43 轮（新会话第 30 轮；goal 第 29 轮）：阶段 22（GL-01：glibc/工具链边界）**主线收口（未闭 GL-01）**——本轮无新 API/未改代码；按 D518 口径整理现状：lanc = musl static-pie，完整工具链最低 glibc ≥ 2.38；历史证据：Rocky 9.9 不通过、Rocky 10.3 通过、Ubuntu 24.04/Fedora 43 通过、Debian 12 占位；14 章补阶段 22 收口说明；未做/移交：干净 Windows/Linux VM full 安装验收、其余发行版/固定工具链/可复现、VM/CI 证据重生成 → 最终验证阶段 30–34 与外部 VM；doc_budget failures=0；提交 838f1d3eb。**续点**：阶段 22 已收口，下一轮进入阶段 23（GL-05：参考手册补全与收口）。
 - 第 44 轮（新会话第 31 轮；goal 第 30 轮）：阶段 23（GL-05：参考手册补全与收口）**主线收口（未闭 GL-05）**——本轮无新 API/未改手册正文；按 D514 跑 `scripts/manual-verify.ps1` 定向示例语料：34 passed / 0 failed（含正例运行与负例 --check/audit：类型/属性/OOB/match 穷尽/const assert/unsafe 理由/borrow 等）；现状：`docs/manual/` 参考手册 00–19 + 示例集在库；教程（00）依 D525 后置不计入；17 章补阶段 23 收口说明；未做/移交：全量手册-代码一致性复核、manual-fragments/manual-reference/manual-tutorial 校验、manual-qemu-verify、文档构建/CI 复核 → 最终验证阶段 30–34；doc_budget failures=0；提交 eeab99187。**续点**：阶段 23 已收口，下一轮进入阶段 24（GL-06：契约生成/文档收口）。
-- 下一轮：阶段 24（GL-06：契约生成/文档收口）——先核对该项现状与缺口（contract 生成/checkOnly/manual 契约一致性），再整理可做切片并补测试/规范。
+- 第 45 轮（新会话第 32 轮；goal 第 31 轮）：阶段 24（GL-07：契约生成/文档收口）**主线收口（未闭 GL-07）**——按 D514 跑 `scripts/contract-all.ps1 -CheckOnly`：attrs PASS、keywords PASS、cli PASS；diagnostics **DRIFT**（`fail=1 warn=1 info=5`；`gen-diag-list.ps1 -CheckOnly` 报 18 章缺 `E-PLATFORM-NO-THREADS/NO-FS/NO-TIME/SPEC-CONFLICT` 4 码，另有 28 个 doc-like extras 按 info）；脚本明确 18 章 Lead-owned 只读不改，按 D514 登记 `ISS-20270102-01` 交 Lead/fixer；现状：契约生成脚本在库、属性/CLI/关键字契约 PASS、诊断码表已生成但落后于 codes::ALL；17 章与 open-issues 记录；未做/移交：Lead 更新 18 章使 contract-all 归零、生成式对照/BI 对齐/CI 实跑回填、手册-契约一致性全量复核 → 最终验证阶段 30–34；doc_budget failures=0；提交 3c419a8ec。**续点**：阶段 24 已收口，下一轮进入阶段 25（GL-06：dogfood 预演/手册示例收口；D525 教程后置）。
+- 下一轮：阶段 25（GL-06：dogfood 预演/手册示例收口）——先核对 dogfood 计划/现状（≥5k 行非平凡 Man 程序、Windows/Linux lanc+LSP/DAP/fmt/pkg 跑通、误报/缺库/工具链/性能记录），再整理可做切片或如实移交。
 - 约束不变：D514 轻量自检；D517 只提交自有文件；D524 教程后置；不关 Gate/GL/IR；P0 不 waiver；不称 clean；不发布。
