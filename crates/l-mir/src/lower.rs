@@ -1677,6 +1677,54 @@ fn eval_const_index(
     let Some(base_ty) = base.ty else {
         return Err((base.span, "const fn 下标基缺少类型".to_string()));
     };
+    // 2027-01-02 GL-11a：切片形参 `&[T]` 的常量索引读取——值以数组聚合保存，越界按实际长度拒绝。
+    let slice_ty = match types.data(base_ty) {
+        TyData::Slice(_) => Some(base_ty),
+        TyData::Ref { inner, .. } if matches!(types.data(*inner), TyData::Slice(_)) => Some(*inner),
+        _ => None,
+    };
+    if let Some(sty) = slice_ty {
+        let _elem = match types.data(sty) {
+            TyData::Slice(elem) => *elem,
+            _ => return Err((base.span, "const fn 切片类型错误".to_string())),
+        };
+        let arr = eval_const_expr(base, base_ty, types, consts, fns, ctx)?;
+        let GlobalInit::Aggregate(items) = arr else {
+            return Err((base.span, "const fn 切片参数不是常量数组".to_string()));
+        };
+        let Some(idx_ty) = index.ty else {
+            return Err((index.span, "const fn 的下标缺少类型".to_string()));
+        };
+        let (bits, signed) = match types.data(idx_ty) {
+            TyData::Int { bits, signed } => (*bits, *signed),
+            _ => {
+                return Err((index.span, "const fn 的下标必须是整数常量".to_string()));
+            }
+        };
+        let iv = eval_const_expr(index, idx_ty, types, consts, fns, ctx)?;
+        let Some(raw) = const_int_value(&iv) else {
+            return Err((index.span, "const fn 的下标必须是整数常量".to_string()));
+        };
+        let idx = if signed {
+            let s = const_int_sext(raw, bits);
+            if s < 0 {
+                return Err((
+                    index.span,
+                    format!("const fn 的下标越界（下标 {s}，长度 {}）", items.len()),
+                ));
+            }
+            s as u64
+        } else {
+            raw & const_int_mask(bits)
+        };
+        let Some(v) = items.get(idx as usize).cloned() else {
+            return Err((
+                index.span,
+                format!("const fn 的下标越界（下标 {idx}，长度 {}）", items.len()),
+            ));
+        };
+        return Ok(v);
+    }
     let (elem, len) = match types.data(base_ty) {
         TyData::Array { elem, len } => (*elem, *len),
         _ => {
@@ -1775,7 +1823,31 @@ fn eval_const_call(
     }
     let mut frame: Vec<(LocalId, GlobalInit)> = Vec::with_capacity(f.params.len());
     for (param, arg) in f.params.iter().zip(args.iter()) {
-        let v = eval_const_expr(arg, param.ty, types, consts, fns, ctx)?;
+        // 2027-01-02 GL-11a：`const fn` 的切片形参 `&[T]`——实参 `&数组` 解引用到数组常量作为切片值。
+        let slice_param = matches!(
+            types.data(param.ty),
+            TyData::Ref { inner, .. } if matches!(types.data(*inner), TyData::Slice(_))
+        );
+        let v = if slice_param {
+            // 剥掉 checker 插入的 `&[T;N] -> &[T]` 强转与 `&数组` 取引用，得到数组常量值。
+            let mut e = arg;
+            loop {
+                match &e.kind {
+                    HirExprKind::Unary {
+                        op: UnOp::Ref | UnOp::RefMut,
+                        expr: inner,
+                    } => e = inner,
+                    HirExprKind::SliceFromArray { array, .. } => e = array,
+                    _ => break,
+                }
+            }
+            let Some(t) = e.ty else {
+                return Err((arg.span, "切片实参缺少类型".to_string()));
+            };
+            eval_const_expr(e, t, types, consts, fns, ctx)?
+        } else {
+            eval_const_expr(arg, param.ty, types, consts, fns, ctx)?
+        };
         frame.push((param.local, v));
     }
     ctx.fn_stack.push(id.0);
@@ -2100,6 +2172,21 @@ fn eval_const_block_impl(
                                 )?;
                                 items
                             }
+                            TyData::Ref { inner, .. }
+                                if matches!(types.data(inner), TyData::Slice(_)) =>
+                            {
+                                // 2027-01-02 GL-11a：`for x in s`（`s: &[T]` 切片形参）——值来自数组常量聚合。
+                                let v = eval_const_expr(inner_e, t, types, consts, fns, ctx)?;
+                                match v {
+                                    GlobalInit::Aggregate(items) => items,
+                                    _ => {
+                                        return Err((
+                                            iter.span,
+                                            "const fn 的切片参数不是常量数组".to_string(),
+                                        ))
+                                    }
+                                }
+                            }
                             _ => {
                                 return Err((
                                     iter.span,
@@ -2205,6 +2292,21 @@ fn eval_const_block_impl(
                                 iter, it_ty, elem, len, iter.span, types, consts, fns, ctx,
                             )?;
                             items
+                        }
+                        TyData::Ref { inner, .. }
+                            if matches!(types.data(inner), TyData::Slice(_)) =>
+                        {
+                            // 2027-01-02 GL-11a：`for x in s`（`s: &[T]` 切片形参）。
+                            let v = eval_const_expr(iter, it_ty, types, consts, fns, ctx)?;
+                            match v {
+                                GlobalInit::Aggregate(items) => items,
+                                _ => {
+                                    return Err((
+                                        iter.span,
+                                        "const fn 的切片参数不是常量数组".to_string(),
+                                    ))
+                                }
+                            }
                         }
                         _ => {
                             return Err((
