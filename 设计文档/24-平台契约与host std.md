@@ -222,6 +222,8 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 
 > **2027-01-03 GL-11c R13 `AtomicUsize`（Round 14/40）**：`AtomicUsize` 类型按目标指针位宽映射到同宽原子整数；新增 `atomic_load/store/fetch_add/xchg/cmpxchg_usize` 内建（bits=0 sentinel），checker 解析为目标位宽原子类型且值类型为 usize，lowering 按目标位宽做对齐检查。证据：`atomic_usize_operations_run` 1/1（store/load/fetch_add/xchg/cmpxchg 端到端，值类型 usize）；`atomics` 9/9、负例套件 1/1、cargo check/fmt/doc_budget failures=0。**边界**：`AtomicPtr<T>`、`Atomic<T, Ordering>` 泛型未做；`AtomicUsize` 在类型层映射为同宽 `AtomicU*`；RACE/HB/SMP 等其他 R13 项未做；GAP-17 不关闭。
 
+> **2027-01-03 GL-11c R13 类型化 `Pool<T,N>`/`Slot<T>` 手工归还 v1（Round 15/40）**：导入 `std::alloc::{Pool, Slot}` 注入泛型 `Pool<T, const N: usize>` + `Slot<T>`；固定 `[u8;N]` 空闲位图 + used 计数，`Pool::<T,N>::new()`、capacity/used/available/is_empty/is_full、`alloc(value)->Option<Slot<T>>`（池空 None）、`release(slot)->T`；Slot 仅存 value+index（无 Pool 指针，移动 Pool 安全）；v1 无生命周期，Slot 不自动 Drop 归还，需显式 release（忘释放仅容量丢失，不 UB）。旧无类型 `Pool` + pool_new/alloc/free 仍兼容（裸 `Pool` 保留旧内建）。证据：`host_std_alloc_typed_pool_manual_release` 1/1（含 freestanding `--check`、移动 Pool 后 release）、`host_std_alloc_pool_reuses_slots_and_rejects_bad_free` 回归、负例套件 1/1、cargo check/fmt/doc_budget failures=0。**边界**：RAII 自动归还待生命周期；Pool 导入 64 位门；GAP-17 不关闭。
+
 ### 4.4 freestanding 契约
 
 - **R-24.4-a（必须）启动/入口。** 无 CRT、无 `__libc_start_main`；入口是链接脚本 `ENTRY(_start)` + `#[entry]`；`_start` 桩：建栈 → 清 `.bss` → 跳真入口（12 章 §12.3.5-a）。启动状态契约（**本章定契约、12 章落实现、23 章引用**）：① 进入 `_start` 时 DF 未定义 → 桩**必须先 `cld`**（GAP-18 第 131 轮实现）；② 栈来自链接脚本（当前 64 KiB），无 guard 页；③ freestanding 必须 `-mno-sse/-mno-sse2/-mno-mmx`（12 章 R-12.3.9-c），x86_64 必须 `-mno-red-zone`（GAP-18 第 131 轮实现）；④ 浮点/SSE 初始状态不保证，使用前必须 BSP 初始化（x86 `_start` 已开 CR4.OSFXSR/OSXMMEXCPT）；⑤ ISR 保存集含 x87/XMM（x86_64；GAP-18 第 141 轮往返测试）。

@@ -1485,6 +1485,17 @@ impl Allocator for Region {
                     && u.path[2] == "Ordering"
         )
     });
+    // 2027-01-03 GL-11c R13：`std::alloc::{Pool, Slot}` 类型化固定池——导入时注入泛型定义。
+    let uses_pool_types = program.items.iter().any(|it| {
+        matches!(
+            it,
+            l_frontend::ast::Item::Use(u)
+                if u.path.len() == 3
+                    && u.path[0] == "std"
+                    && u.path[1] == "alloc"
+                    && (u.path[2] == "Pool" || u.path[2] == "Slot")
+        )
+    });
     if uses_io_write_trait {
         let write_src = r#"use std::io::Error
 use std::fs::File
@@ -1843,6 +1854,68 @@ unsafe fn forget<T>(value: T) {
             return ExitCode::FAILURE;
         }
         program.items.extend(ord_ast.program.items);
+    }
+
+    if uses_pool_types {
+        let pool_src = r#"struct Pool<T, const N: usize> {
+    free: [u8; N],
+    used: usize,
+}
+struct Slot<T> {
+    value: T,
+    index: usize,
+}
+impl<T, const N: usize> Pool<T, N> {
+    fn new() Pool<T, N> {
+        return Pool([1u8; N], 0usize)
+    }
+    fn capacity(&self) usize {
+        return N
+    }
+    fn used(&self) usize {
+        return self.used
+    }
+    fn available(&self) usize {
+        return N - self.used
+    }
+    fn is_empty(&self) bool {
+        return self.used == 0usize
+    }
+    fn is_full(&self) bool {
+        return self.used == N
+    }
+    fn alloc(&mut self, value: T) Option<Slot<T>> {
+        let mut i: usize = 0usize
+        while i < N {
+            if self.free[i] == 1u8 {
+                self.free[i] = 0u8
+                self.used = self.used + 1usize
+                return Option::Some(Slot(value, i))
+            }
+            i = i + 1usize
+        }
+        return Option::None
+    }
+    fn release(&mut self, slot: Slot<T>) T {
+        if slot.index < N {
+            if self.free[slot.index] == 0u8 {
+                self.free[slot.index] = 1u8
+                self.used = self.used - 1usize
+            }
+        }
+        return slot.value
+    }
+}
+"#;
+        let fid = sources.add(
+            std::path::Path::new("<alloc_typed_pool>"),
+            pool_src.to_string(),
+        );
+        let pool_ast = parse_with_file(pool_src, fid);
+        if report_map(&sources, diag_json, &pool_ast.diags) {
+            return ExitCode::FAILURE;
+        }
+        program.items.extend(pool_ast.program.items);
     }
 
     // 2027-01-03 GL-11c R12：trait 默认方法——在 mono 前把非泛型 trait 的默认方法

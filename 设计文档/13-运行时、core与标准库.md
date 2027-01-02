@@ -408,6 +408,8 @@ fn try_alloc(&mut self, layout: Layout) Result<*mut u8, AllocError>
 | 固定池（`Pool<T, N>`） | ISR/实时 | 池空返回 `None` |
 | `malloc`/`free` | 仅 C ABI 互操作 | C 侧语义 |
 
+**v1（2027-01-03 GL-11c R13，手工归还）**：导入 `std::alloc::{Pool, Slot}` 时注入泛型 `Pool<T, const N: usize>` 与 `Slot<T>`；池内为固定 `[u8; N]` 空闲位图 + `used` 计数，`Pool::<T,N>::new()`、`capacity/used/available/is_empty/is_full`、`alloc(&mut self, value: T) -> Option<Slot<T>>`（池空返回 None）、`release(&mut self, slot: Slot<T>) -> T`。`Slot<T>` 只保存 `value: T` 与 `index: usize`，不保存 Pool 指针，因此移动/析构 Pool 不会使 Slot 悬垂；但 v1 没有生命周期，Slot 不会在 Drop 时自动归还——必须显式 `release`（忘释放仅容量丢失，不 UB）；RAII Slot 待生命周期支持。固定池不分配堆内存、不依赖 OS，64 位 `--freestanding --check` 可用；旧无类型 `std::alloc::Pool` 与 `pool_new/pool_alloc/pool_free` 保持兼容（裸 `Pool` 仍是旧内建，`Pool<T,N>` 是泛型新类型）。证据：`host_std_alloc_typed_pool_manual_release` 1/1；`host_std_alloc_pool_reuses_slots_and_rejects_bad_free` 回归。**边界**：Slot 手动 release；RAII 自动归还、`Pool<T,N>` 内联值存储等未做；导入 64 位门；GAP-17 不关闭。
+
 **R-13.3.5-f（必须）内核/嵌入式禁止隐式分配；不许 overcommit。** OOM 是可见错误，不是"神秘卡死"。
 **R-13.3.5-g（必须）`ManuallyDrop<T>` 与 `mem::forget` 是显式泄漏**，只在 `unsafe` 或明确的所有权转移协议里用。
 

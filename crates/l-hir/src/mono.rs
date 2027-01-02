@@ -7505,7 +7505,12 @@ impl<'a> Mono<'a> {
                 _ => {
                     // GL-11a（2027-01-01）：裸泛型类型用 const 默认值实例化（`Buf` → `Buf$k4`）；
                     // 无默认值的缺省仍由 bind_args 报 arity 错（不静默猜）。
-                    if self.generic_structs.contains_key(n) || self.generic_enums.contains_key(n) {
+                    // 2027-01-03 GL-11c R13：`Pool` 兼有两义——裸 `Pool` 是旧无类型固定池
+                    // （resolve 内建），`Pool<T, N>` 是注入的泛型固定池；裸名不按 0 实参实例化。
+                    if n != "Pool"
+                        && (self.generic_structs.contains_key(n)
+                            || self.generic_enums.contains_key(n))
+                    {
                         match self.request_type_instance(n, &[], self.ctx_span) {
                             Some(spec) => Type::Named(spec),
                             None => Type::Error,

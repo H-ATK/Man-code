@@ -2165,6 +2165,7 @@ impl Resolver<'_> {
                 || (module == "alloc" && member == "Region")
                 || (module == "alloc" && member == "AllocError")
                 || (module == "alloc" && member == "Pool")
+                || (module == "alloc" && member == "Slot")
                 || (module == "alloc" && member == "Layout")
                 || (module == "alloc" && member == "GlobalAlloc")
                 || (module == "alloc" && member == "Allocator")
@@ -10422,7 +10423,10 @@ fn is_layout_runtime_member(member: &str) -> bool {
 
 /// GL-11c R8（2027-01-02）：固定槽 Pool 家族（64 位；不分配/不依赖 OS）。
 fn is_pool_member(member: &str) -> bool {
-    matches!(member, "Pool" | "pool_new" | "pool_alloc" | "pool_free")
+    matches!(
+        member,
+        "Pool" | "Slot" | "pool_new" | "pool_alloc" | "pool_free"
+    )
 }
 
 /// GL-11c R8（2027-01-02）：Unicode 文本快照（`str::chars`/`char_indices`/`bytes`）。

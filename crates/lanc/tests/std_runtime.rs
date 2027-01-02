@@ -6513,3 +6513,71 @@ fn main() i64 {{
         "forget 在安全上下文应报 E-UNSAFE-REQUIRED：{out3}{err3}"
     );
 }
+
+/// 2027-01-03 GL-11c R13：类型化固定池 `Pool<T,N>`/`Slot<T>` 手工归还 v1（Slot 仅保存
+/// value+index，不保存 Pool 指针，因此移动 Pool 安全；RAII 自动归还需生命周期，仍待续）。
+#[test]
+fn host_std_alloc_typed_pool_manual_release() {
+    let home = prepare("home_alloc_typed_pool");
+    let dir = prepare("alloc_typed_pool");
+    let src = format!(
+        r#"{HDR}use std::alloc::Pool
+use std::alloc::Slot
+fn main() i64 {{
+    let mut p: Pool<i64, 2> = Pool::<i64, 2>::new()
+    if p.capacity() != 2usize {{ return 1i64 }}
+    if p.used() != 0usize {{ return 2i64 }}
+    if p.available() != 2usize {{ return 3i64 }}
+    if !p.is_empty() {{ return 4i64 }}
+    let a: Slot<i64> = match p.alloc(5i64) {{
+        Option::Some(x) => x,
+        Option::None => {{ return 5i64 }}
+    }}
+    let b: Slot<i64> = match p.alloc(10i64) {{
+        Option::Some(x) => x,
+        Option::None => {{ return 6i64 }}
+    }}
+    if p.used() != 2usize {{ return 7i64 }}
+    if !p.is_full() {{ return 8i64 }}
+    let full = p.alloc(7i64)
+    match full {{
+        Option::Some(_x) => {{ return 9i64 }}
+        Option::None => {{}}
+    }}
+    let av = p.release(a)
+    if av != 5i64 {{ return 10i64 }}
+    if p.used() != 1usize {{ return 11i64 }}
+    if p.available() != 1usize {{ return 12i64 }}
+    let c: Slot<i64> = match p.alloc(9i64) {{
+        Option::Some(x) => x,
+        Option::None => {{ return 13i64 }}
+    }}
+    let bv = p.release(b)
+    let cv = p.release(c)
+    if bv != 10i64 {{ return 14i64 }}
+    if cv != 9i64 {{ return 15i64 }}
+    if !p.is_empty() {{ return 16i64 }}
+    let d: Slot<i64> = match p.alloc(21i64) {{
+        Option::Some(x) => x,
+        Option::None => {{ return 17i64 }}
+    }}
+    let mut moved: Pool<i64, 2> = p
+    let dv = moved.release(d)
+    if dv != 21i64 {{ return 18i64 }}
+    if moved.used() != 0usize {{ return 19i64 }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "类型化 Pool 程序应 exit 0：{out}{err}");
+    let (c2, out2, err2) = run_env(&home, &["--check", "--freestanding", &sp], &[]);
+    assert_eq!(
+        c2,
+        Some(0),
+        "类型化 Pool 应可在 freestanding 检查：{out2}{err2}"
+    );
+}
