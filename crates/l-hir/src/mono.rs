@@ -313,8 +313,12 @@ struct AggEnv {
     /// 2027-01-02 GL-11a：引用局部 → 其绑定的地方表达式（`let p = &mut a` → p ↦ `a`），
     /// 供 `*p = v`/`p.f = v`/`p[i] = v` 解引用赋值回写根地方。
     refs: HashMap<String, Expr>,
+    /// 2027-01-02 GL-11a：局部绑定到的构造类型实参（`let b: B<4> = B::<4>(x)` → b ↦ [4]），
+    /// 供含 const 形参的 impl 的方法调用绑定 `N`。
+    tyargs: HashMap<String, Vec<ast::Type>>,
     undo: Vec<Vec<(String, Option<Expr>)>>,
     ref_undo: Vec<Vec<(String, Option<Expr>)>>,
+    ty_undo: Vec<Vec<(String, Option<Vec<ast::Type>>)>>,
 }
 
 impl AggEnv {
@@ -322,14 +326,17 @@ impl AggEnv {
         Self {
             values: HashMap::new(),
             refs: HashMap::new(),
+            tyargs: HashMap::new(),
             undo: Vec::new(),
             ref_undo: Vec::new(),
+            ty_undo: Vec::new(),
         }
     }
 
     fn push_scope(&mut self) {
         self.undo.push(Vec::new());
         self.ref_undo.push(Vec::new());
+        self.ty_undo.push(Vec::new());
     }
 
     fn pop_scope(&mut self) {
@@ -357,9 +364,25 @@ impl AggEnv {
                 }
             }
         }
+        if let Some(record) = self.ty_undo.pop() {
+            for (name, old) in record.into_iter().rev() {
+                match old {
+                    Some(v) => {
+                        self.tyargs.insert(name, v);
+                    }
+                    None => {
+                        self.tyargs.remove(&name);
+                    }
+                }
+            }
+        }
     }
 
     fn declare(&mut self, name: String, v: Expr) {
+        let old_ty = self.tyargs.remove(&name);
+        if let Some(top) = self.ty_undo.last_mut() {
+            top.push((name.clone(), old_ty));
+        }
         // 同名遮蔽：普通局部声明同时清掉旧引用别名（按作用域可恢复）。
         let old_ref = self.refs.remove(&name);
         if let Some(top) = self.ref_undo.last_mut() {
@@ -383,6 +406,13 @@ impl AggEnv {
     fn declare_ref(&mut self, name: String, place: Expr) {
         let old = self.refs.insert(name.clone(), place);
         if let Some(top) = self.ref_undo.last_mut() {
+            top.push((name, old));
+        }
+    }
+
+    fn declare_tyargs(&mut self, name: String, tys: Vec<ast::Type>) {
+        let old = self.tyargs.insert(name.clone(), tys);
+        if let Some(top) = self.ty_undo.last_mut() {
             top.push((name, old));
         }
     }
@@ -1231,8 +1261,7 @@ impl<'a> Mono<'a> {
                             for m in &imp.methods {
                                 // 含 const 形参的泛型 impl 只注册无接收者的 const 关联函数
                                 // （关联函数实参由调用处 `B::<4>::make` 的 turbofish 提供）。
-                                let allow = imp.type_params.iter().all(|p| !p.is_const)
-                                    || m.receiver.is_none();
+                                let allow = true;
                                 if m.is_const && !m.is_decl && m.type_params.is_empty() && allow {
                                     let key = (self_name.clone(), m.name.clone());
                                     // trait impl 方法仅在无同名 inherent 方法时注册。
@@ -4454,6 +4483,40 @@ impl<'a> Mono<'a> {
 
     /// 2027-01-02 GL-11a：const 方法接收者的类型名（从聚合求值表达式结构推断：结构体构造
     /// `P(..)`，剥括号/`&`/`&mut`/`*`；局部经当前环境值代入）。找不到返回 None。
+    fn const_receiver_tyargs(&self, recv: &Expr, env: &AggEnv) -> Option<Vec<ast::Type>> {
+        let mut r = recv;
+        while let Expr::Paren(inner) = r {
+            r = inner;
+        }
+        match r {
+            Expr::Call { callee, .. } => {
+                if let Expr::GenericPath { type_args, .. } = callee.as_ref() {
+                    if !type_args.is_empty() {
+                        return Some(type_args.clone());
+                    }
+                }
+                None
+            }
+            Expr::Path(n, _) => {
+                if let Some(t) = env.tyargs.get(n) {
+                    return Some(t.clone());
+                }
+                if let Some(Expr::Path(m, _)) = env.refs.get(n) {
+                    if let Some(t) = env.tyargs.get(m) {
+                        return Some(t.clone());
+                    }
+                }
+                None
+            }
+            Expr::Unary {
+                op: ast::UnOp::Deref,
+                expr,
+                ..
+            } => self.const_receiver_tyargs(expr, env),
+            _ => None,
+        }
+    }
+
     fn const_receiver_type_name(&self, recv: &Expr, env: &AggEnv) -> Option<String> {
         let mut cur = subst_expr_map(recv, &env.values);
         for _ in 0..64 {
@@ -4675,6 +4738,40 @@ impl<'a> Mono<'a> {
         if args.len() != f.params.len() {
             return Ok(None);
         }
+        // 2027-01-02 GL-11a：含 const 形参 impl 的方法——从接收者类型实参绑定 impl 的 const 形参。
+        let mut local_bound = bound.clone();
+        let mut binds_map: HashMap<String, ConstArgValue> = HashMap::new();
+        if let Some(imp) = self
+            .const_method_impls
+            .get(&(struct_name.clone(), method.clone()))
+            .copied()
+        {
+            if let Some(tys) = self.const_receiver_tyargs(recv, env) {
+                for (i, p) in imp.type_params.iter().enumerate() {
+                    if !p.is_const {
+                        continue;
+                    }
+                    let Some(a) = tys.get(i) else {
+                        continue;
+                    };
+                    let v = match a {
+                        ast::Type::Const(e) => {
+                            self.eval_const_expr_hint(e, bound, depth.saturating_add(1), None)?
+                        }
+                        ast::Type::Named(n) => self.eval_const_expr_hint(
+                            &Expr::Path(n.clone(), *span),
+                            bound,
+                            depth.saturating_add(1),
+                            None,
+                        )?,
+                        _ => continue,
+                    };
+                    local_bound.insert(p.name.clone(), v);
+                    binds_map.insert(p.name.clone(), v);
+                }
+            }
+        }
+        let bound = &local_bound;
         // 引用实参（`&mut place`/`&place` 或引用局部）→ 调用方地方。
         let mut arg_places: Vec<Option<Expr>> = Vec::with_capacity(args.len());
         for a in args {
@@ -4824,6 +4921,7 @@ impl<'a> Mono<'a> {
             AggFlow::Value(v) => {
                 // 2027-01-02 GL-11a：返回值里的聚合 match（枚举变体/载荷绑定）提前展开，
                 // 使方法/函数结果可参与外层二元/条件等表达式。
+                let v = subst_const_expr(&v, &binds_map);
                 let v = self.expand_const_aggregate_init(v, bound)?;
                 Ok(Some(v))
             }
@@ -5097,9 +5195,28 @@ impl<'a> Mono<'a> {
                                 _ => subst_expr_map(init, &env.values),
                             }
                         };
+                        let mut ty_args: Option<Vec<ast::Type>> = None;
+                        match init_ref {
+                            Expr::Call { callee, .. } => {
+                                if let Expr::GenericPath { type_args, .. } = callee.as_ref() {
+                                    if !type_args.is_empty() {
+                                        ty_args = Some(type_args.clone());
+                                    }
+                                }
+                            }
+                            Expr::Path(n, _) => {
+                                if let Some(t) = env.tyargs.get(n) {
+                                    ty_args = Some(t.clone());
+                                }
+                            }
+                            _ => {}
+                        }
                         env.declare(local.clone(), e);
                         if let Some(place) = alias {
                             env.declare_ref(local.clone(), place);
+                        }
+                        if let Some(t) = ty_args {
+                            env.declare_tyargs(local.clone(), t);
                         }
                     }
                     _ => {

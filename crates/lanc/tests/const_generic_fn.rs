@@ -1618,3 +1618,51 @@ fn main() i64 {
         "const 求值 impl<const N> B<N> 的 const 关联函数（B::<4>::make、N 绑定代入）应 exit 0：{out}{err}"
     );
 }
+
+#[test]
+fn const_generic_fn_const_param_impl_method_run() {
+    let body = r#"
+struct B<const N: usize> {
+    a: usize
+}
+impl<const N: usize> B<N> {
+    const fn make(x: usize) B<N> { return B::<N>(x) }
+    const fn getn(&self) usize { return N + self.a }
+    const fn addn(&mut self, v: usize) { self.a += N + v }
+}
+const fn g1(x: usize) usize {
+    let b: B<4> = B::<4>(x)
+    return b.getn()
+}
+const fn g2(x: usize) usize {
+    let mut b: B<4> = B::<4>(x)
+    b.addn(2usize)
+    return b.getn()
+}
+const fn g3(x: usize) usize {
+    return B::<4>(x).getn()
+}
+const fn g4(x: usize) usize {
+    let b: B<4> = B::<4>::make(x)
+    return b.getn()
+}
+const fn g5(x: usize) usize {
+    return B::<4>::make(x).getn()
+}
+fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
+fn main() i64 {
+    if buf::<g1(1usize)>([0u8; 5]) != 5i64 { return 1i64 }
+    if buf::<g2(1usize)>([0u8; 11]) != 11i64 { return 2i64 }
+    if buf::<g3(1usize)>([0u8; 5]) != 5i64 { return 3i64 }
+    if buf::<g4(1usize)>([0u8; 5]) != 5i64 { return 4i64 }
+    if buf::<g5(1usize)>([0u8; 5]) != 5i64 { return 5i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("const-impl-method", body, "--run");
+    assert_eq!(
+        c,
+        Some(0),
+        "const 求值 impl<const N> B<N> 的 const 方法接收者（B::<4>(x).get()/b.get()/b.addn()）应 exit 0：{out}{err}"
+    );
+}
