@@ -253,10 +253,10 @@ fn expr_mentions_ident(e: &Expr, name: &str) -> bool {
         | Expr::Char(..)
         | Expr::Str(..)
         | Expr::Bool(..)
-        | Expr::Layout { .. }
         | Expr::Variant { .. }
         | Expr::Asm(_)
         | Expr::Error(..) => false,
+        Expr::Layout { ty, .. } => type_expr_mentions(ty, name),
         Expr::Unary { expr, .. }
         | Expr::Field { base: expr, .. }
         | Expr::Try { expr, .. }
@@ -11800,7 +11800,12 @@ impl<'a> Mono<'a> {
                         scan(&m.type_params);
                     }
                 }
-                Item::Trait(t) => scan(&t.type_params),
+                Item::Trait(t) => {
+                    scan(&t.type_params);
+                    for m in &t.methods {
+                        scan(&m.type_params);
+                    }
+                }
                 _ => {}
             }
         }
@@ -12613,11 +12618,11 @@ impl<'a> Mono<'a> {
                         }
                     }
                 }
-                // 2027-01-02 GL-04b/GL-11a：const 默认值引用了后面的 const 参数（前向引用）。
+                // 2027-01-02 GL-04b/GL-11a：const 默认值引用了后面的参数（const 或类型；前向引用）。
                 if p.is_const {
                     if let Some(def) = &p.default {
                         for q in tps.iter().skip(i + 1) {
-                            if q.is_const && expr_mentions_ident(def, &q.name) {
+                            if expr_mentions_ident(def, &q.name) {
                                 bad_const.push((
                                     p.span,
                                     owner.to_string(),
@@ -12641,7 +12646,12 @@ impl<'a> Mono<'a> {
                         scan(&m.name, &m.type_params);
                     }
                 }
-                Item::Trait(t) => scan(&t.name, &t.type_params),
+                Item::Trait(t) => {
+                    scan(&t.name, &t.type_params);
+                    for m in &t.methods {
+                        scan(&m.name, &m.type_params);
+                    }
+                }
                 _ => {}
             }
         }

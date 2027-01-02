@@ -300,6 +300,9 @@ struct ConstDefaulted<const A: usize, const B: usize = A * 2> {
 struct ConstDefaulted2<const N: usize = DEFAULT_BASE + 1usize> {
     d: [u8; N],
 }
+trait TraitMethodGen {
+    fn m<A, B = A, C: Copy>(&self, x: B, y: C) i64
+}
 fn assoc_ok<T>(x: T) T {
     let p: AssocPt = AssocPt::make(1i64)
     let _ = p
@@ -1111,6 +1114,27 @@ fn f<T>(x: T) T {
             "const_default_forward_ref.man",
             r#"struct P<const A: usize = B, const B: usize = 2> {
     a: [u8; A],
+}"#,
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "trait_method_default_forward.man",
+            r#"trait Tr {
+    fn m<A = B, B = i64>(&self, x: A) i64
+}"#,
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "trait_method_bound_unknown.man",
+            r#"trait Tr {
+    fn m<U: Nope>(&self, x: U) U
+}"#,
+            "E-UNSUPPORTED",
+        ),
+        (
+            "const_default_later_type.man",
+            r#"struct P<const N: usize = size_of::<U>(), U = i64> {
+    a: [u8; 1],
 }"#,
             "E-TYPE-MISMATCH",
         ),
