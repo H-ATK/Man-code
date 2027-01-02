@@ -1,6 +1,6 @@
-//! 2027-01-02 GL-11a：const 泛型实参顶层（无括号）`==`/`!=`/`&&`/`||`。
-//!
-//! `<`/`<=`/`>`/`>=`/`>>` 仍须括号（与泛型实参/闭合歧义）；泛型类型实参 `Holder<i64>` 解析不受影响。
+//! 2027-01-02 GL-11a：const 泛型实参顶层（无括号）`==`/`!=`/`&&`/`||`，以及
+//! `<`/`<=`/`>`/`>=` 比较与 `>>` 右移（后继 token 与泛型实参/闭合区分；歧义时仍按类型）。
+//! 泛型类型实参 `Holder<i64>` 解析不受影响。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -60,6 +60,21 @@ fn ne4<const N: usize>() i64 {
 fn logic2<const N: usize>() i64 {
     return pick::<ON && (N == 3usize)>()
 }
+fn lt3<const N: usize>() i64 {
+    return pick::<N < 3usize>()
+}
+fn le3<const N: usize>() i64 {
+    return pick::<N <= 3usize>()
+}
+fn gt2<const N: usize>() i64 {
+    return pick::<N > 2usize>()
+}
+fn ge2<const N: usize>() i64 {
+    return pick::<N >= 2usize>()
+}
+fn shr1<const N: usize>() i64 {
+    return pick::<N >> 1 == 4usize>()
+}
 fn main() i64 {
     if pick::<ON && OFF>() != 0i64 { return 1i64 }
     if pick::<ON || OFF>() != 1i64 { return 2i64 }
@@ -74,6 +89,13 @@ fn main() i64 {
     if ne4::<5usize>() != 1i64 { return 11i64 }
     if logic2::<3usize>() != 1i64 { return 12i64 }
     if hh::<Holder<i64>>() != 8i64 { return 13i64 }
+    if lt3::<2usize>() != 1i64 { return 14i64 }
+    if lt3::<4usize>() != 0i64 { return 15i64 }
+    if le3::<3usize>() != 1i64 { return 16i64 }
+    if gt2::<5usize>() != 1i64 { return 17i64 }
+    if ge2::<2usize>() != 1i64 { return 18i64 }
+    if shr1::<8usize>() != 1i64 { return 19i64 }
+    if shr1::<7usize>() != 0i64 { return 20i64 }
     return 0i64
 }
 "#;
@@ -84,7 +106,7 @@ fn const_top_level_logic_and_eq_run() {
     assert_eq!(
         c,
         Some(0),
-        "const 泛型实参顶层 ==/!=/&&/|| 应运行 exit 0：{out}{err}"
+        "const 泛型实参顶层 ==/!=/&&/|| 与 </<=/>/>=/>> 应运行 exit 0：{out}{err}"
     );
 }
 
@@ -106,5 +128,35 @@ fn main() i64 {
         c,
         Some(0),
         "泛型类型实参解析不应被 const 运算符影响：{out}{err}"
+    );
+}
+
+#[test]
+fn const_top_level_ops_in_defaults_and_array_lengths_run() {
+    let body = r#"
+fn pick<const B: bool = 3usize < 5usize>() i64 {
+    if B { return 1i64 }
+    return 0i64
+}
+fn pick2<const B: bool = 8usize >> 1 == 4usize>() i64 {
+    if B { return 1i64 }
+    return 0i64
+}
+fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
+fn main() i64 {
+    if pick() != 1i64 { return 1i64 }
+    if pick2() != 1i64 { return 2i64 }
+    let a: [u8; 8usize >> 1] = [0u8; 4]
+    let b: [u8; 2usize + 3usize] = [0u8; 5]
+    if a[0] + b[0] != 0u8 { return 3i64 }
+    if buf::<8usize >> 1>([0u8; 4]) != 4i64 { return 4i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run_args("contexts", body, &["--run"]);
+    assert_eq!(
+        c,
+        Some(0),
+        "const 默认值/数组长度/泛型实参的顶层 </>> 应运行 exit 0：{out}{err}"
     );
 }

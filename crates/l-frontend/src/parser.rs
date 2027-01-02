@@ -1740,7 +1740,7 @@ impl<'a> Parser<'a> {
                     codes::EXPECTED_EXPR,
                     start,
                     format!(
-                        "const 泛型实参需要常量表达式（整数 / bool / 字符 / 浮点 / const 名 / `N` / 聚合字段 `T.1`·`S.x` / 数组下标 `A[1]` / 算术 / 位运算 / `!` / 括号内比较/逻辑 / `as`），却看到{got}"
+                        "const 泛型实参需要常量表达式（整数 / bool / 字符 / 浮点 / const 名 / `N` / 聚合字段 `T.1`·`S.x` / 数组下标 `A[1]` / 算术 / 位运算 / `!` / 比较/逻辑（顶层可用） / `as`），却看到{got}"
                     ),
                 ));
                 Expr::Error(start)
@@ -1817,6 +1817,9 @@ impl<'a> Parser<'a> {
             let op = match self.peek() {
                 TokenKind::Shl => BinOp::Shl,
                 TokenKind::Shr if self.const_arg_parens > 0 => BinOp::Shr,
+                // 2027-01-02 GL-11a：顶层右移（右操作数起始明确时；`8 >> 1` 与
+                // 嵌套泛型闭合 `>>` 由后继 token 区分）。
+                TokenKind::Shr if Self::const_arg_token_starts_rhs(self.peek_at(1)) => BinOp::Shr,
                 _ => break,
             };
             let start = self.span();
@@ -1892,10 +1895,13 @@ impl<'a> Parser<'a> {
             let op = match self.peek() {
                 TokenKind::EqEq => BinOp::Eq,
                 TokenKind::Ne => BinOp::Ne,
-                TokenKind::Lt if self.const_arg_parens > 0 => BinOp::Lt,
-                TokenKind::Le if self.const_arg_parens > 0 => BinOp::Le,
+                // 2027-01-02 GL-11a：顶层 `<`/`<=`/`>=` 无闭合歧义，直接支持。
+                TokenKind::Lt => BinOp::Lt,
+                TokenKind::Le => BinOp::Le,
+                TokenKind::Ge => BinOp::Ge,
                 TokenKind::Gt if self.const_arg_parens > 0 => BinOp::Gt,
-                TokenKind::Ge if self.const_arg_parens > 0 => BinOp::Ge,
+                // 顶层 `>`：仅当后继 token 明确开始右操作数（非 `()` 调用括号）时按比较。
+                TokenKind::Gt if Self::const_arg_token_starts_rhs(self.peek_at(1)) => BinOp::Gt,
                 _ => break,
             };
             let start = self.span();
@@ -1974,6 +1980,71 @@ impl<'a> Parser<'a> {
                 | TokenKind::AmpAmp
                 | TokenKind::PipePipe
         )
+    }
+
+    /// 2027-01-02 GL-11a：顶层比较/右移运算符的右操作数起始判定（用于区分泛型实参
+    /// 列表的闭合 `>`/`>>` 与比较/移位运算）。`(` 不在此列——`f::<T>()` 的调用括号与
+    /// `N > (…)` 无法局部区分，右操作数带括号仍须整体加括号。
+    fn const_arg_token_starts_rhs(k: &TokenKind) -> bool {
+        matches!(
+            k,
+            TokenKind::Int { .. }
+                | TokenKind::Float { .. }
+                | TokenKind::True
+                | TokenKind::False
+                | TokenKind::Char(_)
+                | TokenKind::Minus
+                | TokenKind::Bang
+                | TokenKind::Ident(_)
+        )
+    }
+
+    /// 2027-01-02 GL-11a：判断 `Ident<…` 是 const 比较表达式（`N < M`）还是泛型类型应用
+    /// （`Holder<i64>`）。扫描到候选类型实参闭合后，只有外层实参列表能合法接续（`>` 或
+    /// `,`）才按类型；否则按 const 比较表达式。偏保守：歧义时按类型，保持既有程序不变。
+    fn generic_arg_lt_is_cmp(&self) -> bool {
+        let mut depth = 1usize;
+        let mut j = 2usize;
+        let mut steps = 0usize;
+        while steps < 256 {
+            match self.peek_at(j) {
+                TokenKind::Eof => return false,
+                TokenKind::Lt => depth += 1,
+                TokenKind::Gt => {
+                    if depth == 1 {
+                        // 候选类型在此闭合；外层列表须紧跟 `>` 或 `,` 才可能是类型。
+                        return !matches!(self.peek_at(j + 1), TokenKind::Gt | TokenKind::Comma);
+                    }
+                    depth -= 1;
+                }
+                TokenKind::Shr => {
+                    if depth == 1 {
+                        // `>>` 同时闭合候选类型与外层实参列表 → 类型。
+                        return false;
+                    }
+                    if depth == 2 {
+                        return !matches!(self.peek_at(j + 1), TokenKind::Gt | TokenKind::Comma);
+                    }
+                    depth -= 2;
+                }
+                // 这些 token 不可能出现在类型实参里 → 只能是比较表达式。
+                TokenKind::EqEq
+                | TokenKind::Ne
+                | TokenKind::Plus
+                | TokenKind::Star
+                | TokenKind::Slash
+                | TokenKind::Percent
+                | TokenKind::AmpAmp
+                | TokenKind::PipePipe
+                | TokenKind::Caret
+                | TokenKind::Shl
+                | TokenKind::Dot => return true,
+                _ => {}
+            }
+            j += 1;
+            steps += 1;
+        }
+        false
     }
 
     /// 判断泛型实参里的 `(` 是 const 表达式括号还是类型括号/元组。
@@ -2133,6 +2204,19 @@ impl<'a> Parser<'a> {
                     Type::Const(Box::new(self.parse_const_arg_expr()))
                 } else {
                     match self.peek_at(1) {
+                        // 2027-01-02 GL-11a：顶层比较/右移作 const 实参（`N < M`/`N > M`/
+                        // `N >= M`/`N >> 1`）；`<`/`>`/`>>` 由后继 token 与类型应用区分。
+                        TokenKind::Lt if self.generic_arg_lt_is_cmp() => {
+                            Type::Const(Box::new(self.parse_const_arg_expr()))
+                        }
+                        TokenKind::Le | TokenKind::Ge => {
+                            Type::Const(Box::new(self.parse_const_arg_expr()))
+                        }
+                        TokenKind::Gt | TokenKind::Shr
+                            if Self::const_arg_token_starts_rhs(self.peek_at(2)) =>
+                        {
+                            Type::Const(Box::new(self.parse_const_arg_expr()))
+                        }
                         TokenKind::Plus
                         | TokenKind::Minus
                         | TokenKind::Star

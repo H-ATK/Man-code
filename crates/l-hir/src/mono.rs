@@ -3523,7 +3523,7 @@ impl<'a> Mono<'a> {
                 Ok(ConstArgValue::Int(v))
             }
             _ => Err(
-                "仅支持整数/bool/字符/浮点/const 名/`N`/`+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑、`!`、`as` 无符号整数/浮点转换的常量表达式"
+                "仅支持整数/bool/字符/浮点/const 名/`N`/`+ - * / % & | ^ <<`、`>>`/比较/逻辑（顶层可用；右操作数带括号时整体加括号）、`!`、`as` 无符号整数/浮点转换的常量表达式"
                     .to_string(),
             ),
         }
@@ -4878,13 +4878,13 @@ impl<'a> Mono<'a> {
         let help = match kind {
             ConstParamKind::Bool => "bool const 实参写 `true`/`false`、比较/逻辑（如 `N > 2`、`B && true`）或顶层 bool const 名；整数参数用 `const N: usize`（没有 `as bool`）",
             ConstParamKind::Char => "char const 实参写 `'A'`、字符常量名或字符比较（如 `C < 'Z'`）；整数参数用 `const N: usize`（字符转整数用 `'A' as usize`）",
-            ConstParamKind::Usize => "const 实参写整数、字符转换（`'A' as usize`）、浮点转换（如 `(3.7 as usize)`/`F as usize`）、顶层 const 名、`N`、聚合字段 `T.1`/`S.x`、数组下标 `A[1]`（顶层 const 元组/结构体/数组；可嵌套/别名/字段后标）、`+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑（如 `(N > 2) as usize`、`(a && b) as usize`）、`as` 无符号整数转换表达式；不得用运行时值/类型",
-            ConstParamKind::U8 | ConstParamKind::U16 | ConstParamKind::U32 | ConstParamKind::U64 => "const 实参写非负整数/当前参数/顶层 const 名/聚合字段/数组下标，以及 `+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑与 `as` 无符号整数转换；值须在参数类型范围内；不得用运行时值/类型",
+            ConstParamKind::Usize => "const 实参写整数、字符转换（`'A' as usize`）、浮点转换（如 `(3.7 as usize)`/`F as usize`）、顶层 const 名、`N`、聚合字段 `T.1`/`S.x`、数组下标 `A[1]`（顶层 const 元组/结构体/数组；可嵌套/别名/字段后标）、`+ - * / % & | ^ <<`、`>>`/比较/逻辑（顶层可用；右操作数带括号时整体加括号）（如 `(N > 2) as usize`、`(a && b) as usize`）、`as` 无符号整数转换表达式；不得用运行时值/类型",
+            ConstParamKind::U8 | ConstParamKind::U16 | ConstParamKind::U32 | ConstParamKind::U64 => "const 实参写非负整数/当前参数/顶层 const 名/聚合字段/数组下标，以及 `+ - * / % & | ^ <<`、`>>`/比较/逻辑（顶层可用；右操作数带括号时整体加括号）与 `as` 无符号整数转换；值须在参数类型范围内；不得用运行时值/类型",
             ConstParamKind::I8
             | ConstParamKind::I16
             | ConstParamKind::I32
             | ConstParamKind::I64
-            | ConstParamKind::Isize => "const 实参写有符号整数（负数如 `-1i64`、`(-5i8 + 2i8)`，`isize` 随目标字节宽度如 `-1isize`）、当前参数/顶层 const 名/聚合字段/数组下标，以及 `+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑与 `as` 转换；值须在参数类型范围内；有无符号混用须显式 `as`；不得用运行时值/类型",
+            | ConstParamKind::Isize => "const 实参写有符号整数（负数如 `-1i64`、`(-5i8 + 2i8)`，`isize` 随目标字节宽度如 `-1isize`）、当前参数/顶层 const 名/聚合字段/数组下标，以及 `+ - * / % & | ^ <<`、`>>`/比较/逻辑（顶层可用；右操作数带括号时整体加括号）与 `as` 转换；值须在参数类型范围内；有无符号混用须显式 `as`；不得用运行时值/类型",
             ConstParamKind::F32 | ConstParamKind::F64 => "const 实参写浮点字面量（如 `1.5f32`/`-2.5`，无后缀按参数宽度）、浮点算术/比较/`as` 转换、当前参数/顶层 const 名/聚合字段/数组下标；整数/布尔/字符须显式 `as f32`/`as f64`，f32/f64 宽度混用须显式 `as`",
         };
         let want = const_kind_name(kind);
