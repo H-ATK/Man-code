@@ -59,3 +59,4 @@
 - **操作文件**：`docs/l9.5/mainline-fresh-session-handoff-2027-01-02.md`（触发、边界快照、接班步骤、首条消息模板）。边界时先刷新快照，再新建顶层会话、发模板、`create_goal(max_goal_rounds=40)`，并做一次启动核对；旧 goal blocked 后不 resume，不与旧会话双写。
 - **要点**：不用 subagent 建 goal；新会话默认 `workspace-write`，首次 push 可能需用户批准或切“完全权限”（Lead 不代改）；新会话是新的 goal id（旧 goal 不继承），这是用户批准的边界例外。
 - **背景（11:04:46）**：当前主线 goal active、3/40、turn 97；context 约 574k/1,048,576；已建 40 阶段计划 `docs/l9.5/mainline-big-stage-plan-2027-01-02.md` 并完成阶段 1（`47b7b2cbb`；计划提交 `77a414e84`）。40 轮内若清单写完则无需提前换会话。
+- **执行（12:16，触发到达）**：旧 goal 于 14/40 因上下文/工具额度耗尽 blocked（HEAD `562f63cb6`，最新代码 `df8789271`；阶段 1–7 已收口，阶段 8 GL-04f match 元组/结构体模式进行中，第 10/12/13 轮仅续点）。已通过 DSH UI 新建顶层会话 **`session-07172667-61f7-497a-9a2a-63d966aa67c2`**（标题“编译器主线第 8 阶段续作”）并发送交接，其自建 goal **`goal-8e908c5e-d65b-478c-ab06-61a09873cbaf`**（active、max 40）。新会话初始 `workspace-write`，需用户切完全权限/批准首次 push；旧会话保持 blocked；自动巡查未恢复。
