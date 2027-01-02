@@ -1954,6 +1954,7 @@ impl Resolver<'_> {
                 || (module == "path" && member == "Path")
                 || (module == "fs" && member == "Path")
                 || (module == "io" && (member == "Stdout" || member == "Stderr"))
+                || (module == "io" && (member == "Stdin" || member == "IoError"))
             {
                 return;
             }
@@ -2300,6 +2301,13 @@ impl Resolver<'_> {
                 } else if name == "Stdout" || name == "Stderr" {
                     // GL-08（2027-01-02）v1 过渡：stdout/stderr 句柄与 `File` 同为 i64
                     // （底层 C `FILE*`）；trait `io::Write` 与独立句柄类型仍待续。
+                    self.types.i64()
+                } else if name == "Stdin" {
+                    // GL-11c（2027-01-02）v1 过渡：stdin 句柄同 i64 `FILE*`。
+                    self.types.i64()
+                } else if name == "IoError" {
+                    // GL-11c（2027-01-02）v1 过渡：`IoError` 是 OS errno 码（i64）；完整
+                    // `io::Error` 结构/`Result` 错误面仍待续。
                     self.types.i64()
                 } else {
                     self.diags.push(
@@ -9614,6 +9622,12 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("io", "stdout") => Some("io.stdout"),
         ("io", "stderr") => Some("io.stderr"),
         ("io", "write_all") => Some("io.write_all"),
+        ("io", "stdin") => Some("io.stdin"),
+        // GL-11c（2027-01-02）：stdin/stdout/stderr 同为 FILE* (i64) 句柄 → `io::read_some`
+        // 与 `fs::read_some` 共用同一 fread+ferror helper（对 stdin 或打开的 File 均可）。
+        ("io", "read_some") => Some("fs.read_some"),
+        ("io", "last_error") => Some("io.last_error"),
+        ("io", "error_message") => Some("io.error_message"),
         // GL-08（2027-01-02）：`io::flush_file` 与 `fs::flush_file` 共用同一 helper（把
         // FILE* 句柄交给 fflush；对 stdout/stderr 句柄同样适用）。
         ("io", "flush_file") => Some("fs.flush_file"),

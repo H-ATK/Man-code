@@ -1557,22 +1557,46 @@ impl Checker<'_> {
                 }
                 Some(bool_ty)
             }
-            "io.stdout" | "io.stderr" => {
+            "io.stdout" | "io.stderr" | "io.stdin" => {
                 let what = if name == "io.stdout" {
                     "std::io::stdout"
-                } else {
+                } else if name == "io.stderr" {
                     "std::io::stderr"
+                } else {
+                    "std::io::stdin"
                 };
                 if !args.is_empty() {
                     self.diags.push(Diagnostic::error(
                         codes::WRONG_ARITY,
                         span,
                         format!(
-                            "`{what}` 不需要参数：`{what}() -> Stdout/Stderr`（v1 与 `File` 同为 i64 句柄）"
+                            "`{what}` 不需要参数：`{what}() -> 句柄`（v1 与 `File` 同为 i64 句柄）"
                         ),
                     ));
                 }
                 Some(i64_ty)
+            }
+            "io.last_error" => {
+                if !args.is_empty() {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::io::last_error` 不需要参数：`std::io::last_error() -> IoError`",
+                    ));
+                }
+                Some(i64_ty)
+            }
+            "io.error_message" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::io::error_message` 需要 1 个参数：`std::io::error_message(code: IoError) -> Option<String>`",
+                    ));
+                } else if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
+                    self.expect(t, i64_ty, args[0].span, "std::io::error_message 的错误码");
+                }
+                Some(option_ty_for(self.types, string_ty))
             }
             "io.write_all" => {
                 if args.len() != 2 {

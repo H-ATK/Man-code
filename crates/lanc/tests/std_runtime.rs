@@ -8,6 +8,7 @@
 //! - `env::var` 缺失 → None；`process::exit(code)` 调 libc `exit(i32)` 不再返回；
 //! - 平台能力门先于运行时：freestanding `std::fs::read_to_string` → NO-FS、`std::time::unix_seconds`
 //!   → NO-TIME、`std::env::var`/`std::process::exit` → STD-UNAVAILABLE。
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -437,6 +438,30 @@ fn host_std_runtime_platform_gates_and_type_errors() {
         (
             "alloc_try_wrong_size_type",
             "let _o: Option<*mut u8> = std::alloc::try_alloc(1i64, 8usize)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "freestanding_io_stdin",
+            "let _s: Stdin = std::io::stdin()",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-STDIO",
+        ),
+        (
+            "io_stdin_wrong_arity",
+            "let _s: Stdin = std::io::stdin(1i64)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "io_last_error_wrong_arity",
+            "let _e: IoError = std::io::last_error(1i64)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "io_error_message_wrong_type",
+            "let _m: Option<String> = std::io::error_message(true)",
             vec!["--check"],
             "E-TYPE-MISMATCH",
         ),
@@ -1141,4 +1166,92 @@ fn main() i64 {{ return 0i64 }}
         err.contains("E-UNSUPPORTED") && err.contains("`#[no_alloc]` 函数里不能用分配器"),
         "应报 no_alloc 分配禁用：{err}"
     );
+}
+
+/// 正例：`std::io::{stdin,read_some}`（v1 i64 FILE* 句柄）从管道读 5 字节并经 stdout 回显；
+/// `IoError`（i64 errno 别名）`last_error()` 在打开缺失文件后非 0；`error_message(2)` 与
+/// `error_message(last_error())` 均返回非空 Option<String>。测试在 Rust 侧用 piped stdin/stdout 驱动。
+#[test]
+fn host_std_io_stdin_and_errors() {
+    let home = prepare("home_iostdin");
+    let dir = prepare("iostdin");
+    let missing = dir.join("no_such_file.bin");
+    let man_missing = missing.display().to_string().replace('\\', "/");
+    let man = r#"use std::io::Stdin
+use std::io::Stdout
+use std::io::stdin
+use std::io::stdout
+use std::io::read_some
+use std::io::write_all
+use std::io::flush_file
+use std::io::IoError
+use std::io::last_error
+use std::io::error_message
+use std::fs::File
+fn main() i64 {
+    let i: Stdin = stdin()
+    if i == 0i64 { return 1i64 }
+    let mut buf: [u8; 5] = [0u8, 0u8, 0u8, 0u8, 0u8]
+    let r: Option<i64> = read_some(i, &mut buf)
+    let rn: i64 = match r {
+        Option::Some(n) => n,
+        Option::None => -1i64,
+    }
+    if rn < 0i64 { return 2i64 }
+    if rn != 5i64 { return 3i64 }
+    let o: Stdout = stdout()
+    let w: [u8; 5] = [buf[0], buf[1], buf[2], buf[3], buf[4]]
+    if !write_all(o, &w) { return 4i64 }
+    if !flush_file(o) { return 5i64 }
+    let m1: Option<String> = error_message(2i64)
+    let m1ok: bool = match m1 {
+        Option::Some(s) => string_len(s) > 0usize,
+        Option::None => false,
+    }
+    if !m1ok { return 6i64 }
+    let bad: Option<File> = std::fs::open("{missing}")
+    let bn: bool = match bad {
+        Option::Some(_x) => false,
+        Option::None => true,
+    }
+    if !bn { return 7i64 }
+    let e2: IoError = last_error()
+    if e2 == 0i64 { return 8i64 }
+    let m2: Option<String> = error_message(e2)
+    let m2ok: bool = match m2 {
+        Option::Some(s) => string_len(s) > 0usize,
+        Option::None => false,
+    }
+    if !m2ok { return 9i64 }
+    return 0i64
+}
+"#;
+    let src = format!("{HDR}{man}").replace("{missing}", &man_missing);
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let exe = dir.join(if cfg!(windows) { "prog.exe" } else { "prog" });
+    let (c, out, err) = run_env(
+        &home,
+        &["-o", exe.to_str().expect("utf8"), p.to_str().expect("utf8")],
+        &[],
+    );
+    assert_eq!(c, Some(0), "stdin/IoError 程序应编译成功：{out}{err}");
+    let mut child = Command::new(&exe)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("启动编译产物");
+    {
+        let mut sin = child.stdin.take().expect("stdin");
+        sin.write_all(b"hello").expect("写 stdin");
+    }
+    let run = child.wait_with_output().expect("等待编译产物");
+    assert_eq!(
+        run.status.code(),
+        Some(0),
+        "stdin 回显程序应 exit 0：stderr={}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert_eq!(run.stdout, b"hello", "stdin 的 5 字节应经 stdout 回显");
 }

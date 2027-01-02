@@ -1196,8 +1196,12 @@ pub fn emit_module_opts_debug(
     let std_ioflush = std_runtime_used(mir, "io.flush");
     let std_iostdout = std_runtime_used(mir, "io.stdout");
     let std_iostderr = std_runtime_used(mir, "io.stderr");
+    let std_iostdin = std_runtime_used(mir, "io.stdin");
+    let std_iolasterror = std_runtime_used(mir, "io.last_error");
+    let std_ioerrmsg = std_runtime_used(mir, "io.error_message");
     let std_iowriteall = std_runtime_used(mir, "io.write_all");
-    let std_io = std_ioprint || std_ioeprint || std_ioflush || std_iostdout || std_iostderr;
+    let std_io =
+        std_ioprint || std_ioeprint || std_ioflush || std_iostdout || std_iostderr || std_iostdin;
     let std_removevar = std_runtime_used(mir, "env.remove_var");
     let std_append = std_runtime_used(mir, "fs.append_string");
     let std_exists = std_runtime_used(mir, "fs.exists");
@@ -1223,7 +1227,8 @@ pub fn emit_module_opts_debug(
         || std_removedir
         || std_currentdir
         || std_setcurdir
-        || std_file_open;
+        || std_file_open
+        || std_ioerrmsg;
     // Windows（UCRT）：narrow 路径按当前 locale 解释——先 `setlocale(LC_ALL=0, ".UTF-8")`
     // 让 `fopen`/`getenv` 接受 UTF-8 字节（Windows 10+ UCRT 支持）；Linux 的 fopen 本就按字节=UTF-8。
     let std_win = triple.contains("windows");
@@ -1237,13 +1242,15 @@ pub fn emit_module_opts_debug(
         || std_file
         || std_alloc
         || std_iowriteall
+        || std_iolasterror
+        || std_ioerrmsg
         || std_args
     {
         let mut decls = String::new();
         if std_env {
             decls.push_str("declare ptr @getenv(ptr)\n");
         }
-        if std_env || std_currentdir || (std_vars && !std_win) {
+        if std_env || std_currentdir || (std_vars && !std_win) || std_ioerrmsg {
             decls.push_str("declare i64 @strlen(ptr)\n");
         }
         if std_read
@@ -1360,8 +1367,20 @@ pub fn emit_module_opts_debug(
             if std_win {
                 decls.push_str("declare ptr @__acrt_iob_func(i32)\n");
             } else {
-                decls.push_str("@stdout = external global ptr\n@stderr = external global ptr\n");
+                decls.push_str(
+                    "@stdin = external global ptr\n@stdout = external global ptr\n@stderr = external global ptr\n",
+                );
             }
+        }
+        if std_iolasterror {
+            decls.push_str(if std_win {
+                "declare ptr @_errno()\n"
+            } else {
+                "declare ptr @__errno_location()\n"
+            });
+        }
+        if std_ioerrmsg {
+            decls.push_str("declare ptr @strerror(i32)\n");
         }
         if std_time {
             decls.push_str("declare i64 @time(ptr)\n");
@@ -2508,6 +2527,71 @@ empty:
             late_helpers.push_str(&format!(
                 "define i64 @__man_std_io_stderr() {{\nentry:\n{stderr_fp}  %h = ptrtoint ptr %fp to i64\n  ret i64 %h\n}}\n\n"
             ));
+        }
+        if std_iostdin {
+            let stdin_fp = if std_win {
+                "  %fp = call ptr @__acrt_iob_func(i32 0)\n"
+            } else {
+                "  %fp = load ptr, ptr @stdin\n"
+            };
+            late_helpers.push_str(&format!(
+                "define i64 @__man_std_io_stdin() {{\nentry:\n{stdin_fp}  %h = ptrtoint ptr %fp to i64\n  ret i64 %h\n}}\n\n"
+            ));
+        }
+        if std_iolasterror {
+            let errno_ptr = if std_win {
+                "  %ep = call ptr @_errno()\n"
+            } else {
+                "  %ep = call ptr @__errno_location()\n"
+            };
+            late_helpers.push_str(&format!(
+                "define i64 @__man_std_io_last_error() {{\nentry:\n{errno_ptr}  %v = load i32, ptr %ep\n  %r = sext i32 %v to i64\n  ret i64 %r\n}}\n\n"
+            ));
+        }
+        if std_ioerrmsg {
+            if let Some((pay, some_tag, none_tag)) = option_string_layout(types) {
+                let fill = |h: &str| {
+                    h.replace("__PAY__", &pay.to_string())
+                        .replace("__SOME__", &some_tag.to_string())
+                        .replace("__NONE__", &none_tag.to_string())
+                        .replace("__LOCALE__", locale_line)
+                };
+                late_helpers.push_str(&fill(
+                    r#"define void @__man_std_io_error_message(ptr %out, i64 %code) {
+entry:
+__LOCALE__
+  %c = trunc i64 %code to i32
+  %p = call ptr @strerror(i32 %c)
+  %isnull = icmp eq ptr %p, null
+  br i1 %isnull, label %none, label %check
+check:
+  %len = call i64 @strlen(ptr %p)
+  %valid = call i1 @__man_utf8_valid(ptr %p, i64 %len)
+  br i1 %valid, label %copy, label %none
+copy:
+  %s = call { i1, ptr, i64, i64 } @__man_string_try_from(ptr %p, i64 %len)
+  %ok = extractvalue { i1, ptr, i64, i64 } %s, 0
+  br i1 %ok, label %some, label %none
+some:
+  store i32 __SOME__, ptr %out
+  %s1 = extractvalue { i1, ptr, i64, i64 } %s, 1
+  %s2 = extractvalue { i1, ptr, i64, i64 } %s, 2
+  %s3 = extractvalue { i1, ptr, i64, i64 } %s, 3
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store ptr %s1, ptr %pay
+  %p2 = getelementptr i8, ptr %pay, i64 8
+  store i64 %s2, ptr %p2
+  %p3 = getelementptr i8, ptr %pay, i64 16
+  store i64 %s3, ptr %p3
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+"#,
+                ));
+            }
         }
         if std_iowriteall {
             late_helpers.push_str(
@@ -3663,6 +3747,7 @@ fn uses_str_try_to_owned(mir: &Mir) -> bool {
         || std_runtime_used(mir, "fs.read_to_string")
         || std_runtime_used(mir, "env.current_dir")
         || std_runtime_used(mir, "env.vars")
+        || std_runtime_used(mir, "io.error_message")
         || std_runtime_used(mir, "process.args");
     mir.fns.iter().any(|f| {
         f.blocks.iter().any(|b| {
@@ -4653,6 +4738,7 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
                                 || name.as_str() == "fs.read_to_string"
                                 || name.as_str() == "env.current_dir"
                                 || name.as_str() == "env.vars"
+                                || name.as_str() == "io.error_message"
                                 || name.as_str() == "process.args"
                             {
                                 need_utf8_valid = true;
@@ -15554,11 +15640,13 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 .push_str(&format!("  {t} = call i1 @__man_std_io_flush()\n"));
                             return (t, "i1".to_string());
                         }
-                        "io.stdout" | "io.stderr" => {
+                        "io.stdout" | "io.stderr" | "io.stdin" => {
                             let helper = if name == "io.stdout" {
                                 "__man_std_io_stdout"
-                            } else {
+                            } else if name == "io.stderr" {
                                 "__man_std_io_stderr"
+                            } else {
+                                "__man_std_io_stdin"
                             };
                             let t = ctx.tmp();
                             ctx.out.push_str(&format!("  {t} = call i64 @{helper}()\n"));
@@ -15580,6 +15668,27 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 "  {t} = call i1 @__man_std_io_write_all(i64 {hv}, ptr {sp}, i64 {sl})\n"
                             ));
                             return (t, "i1".to_string());
+                        }
+                        "io.last_error" => {
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i64 @__man_std_io_last_error()\n"
+                            ));
+                            return (t, "i64".to_string());
+                        }
+                        "io.error_message" => {
+                            let (cv, _ct) = emit_operand(ctx, &args[0]);
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_io_error_message(ptr {arr}, i64 {cv})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
                         }
                         "alloc.try_alloc" | "alloc.try_alloc_zeroed" => {
                             let (sz, szty) = emit_operand(ctx, &args[0]);
