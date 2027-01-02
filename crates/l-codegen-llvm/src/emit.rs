@@ -1174,7 +1174,8 @@ pub fn emit_module_opts_debug(
     // 失败返回 Option::None（不把非法 UTF-8 放进 String）；不可恢复的 OOM 走既有 panic 路径。
     let std_env = std_runtime_used(mir, "env.var");
     let std_read = std_runtime_used(mir, "fs.read_to_string");
-    let std_write = std_runtime_used(mir, "fs.write_string");
+    let std_write = std_runtime_used(mir, "fs.write_string") || std_runtime_used(mir, "fs.write");
+    let std_readbytes = std_runtime_used(mir, "fs.read");
     let std_time = std_runtime_used(mir, "time.unix_seconds");
     let std_exit = std_runtime_used(mir, "process.exit");
     let std_setvar = std_runtime_used(mir, "env.set_var");
@@ -1196,6 +1197,7 @@ pub fn emit_module_opts_debug(
     let std_args = std_runtime_used(mir, "process.args");
     let std_locale_needed = std_env
         || std_read
+        || std_readbytes
         || std_write
         || std_setvar
         || std_remove
@@ -1225,10 +1227,16 @@ pub fn emit_module_opts_debug(
         if std_env || std_currentdir {
             decls.push_str("declare i64 @strlen(ptr)\n");
         }
-        if std_read || std_write || std_append || std_exists || (std_args && !std_win) {
+        if std_read
+            || std_readbytes
+            || std_write
+            || std_append
+            || std_exists
+            || (std_args && !std_win)
+        {
             decls.push_str("declare ptr @fopen(ptr, ptr)\ndeclare i32 @fclose(ptr)\n");
         }
-        if std_read || (std_args && !std_win) {
+        if std_read || std_readbytes || (std_args && !std_win) {
             decls.push_str("declare i64 @fread(ptr, i64, i64, ptr)\n");
         }
         let w_auto = mir_declares_fwrite(mir, types);
@@ -1338,7 +1346,13 @@ pub fn emit_module_opts_debug(
             late_helpers
                 .push_str("@.std.empty = private unnamed_addr constant [1 x i8] c\"\\00\"\n\n");
         }
-        if std_read || std_write || std_append || std_exists || (std_args && !std_win) {
+        if std_read
+            || std_readbytes
+            || std_write
+            || std_append
+            || std_exists
+            || (std_args && !std_win)
+        {
             late_helpers.push_str(
                 "@.std.mode.rb = private unnamed_addr constant [3 x i8] c\"rb\\00\"\n\
                  @.std.mode.wb = private unnamed_addr constant [3 x i8] c\"wb\\00\"\n\
@@ -1534,6 +1548,152 @@ none:
                         .as_str(),
                     ));
                 }
+            }
+        }
+        if std_readbytes {
+            if let Some((pay, some_tag, none_tag)) = option_vec_u8_layout(types) {
+                let fill = |h: &str| {
+                    h.replace("__PAY__", &pay.to_string())
+                        .replace("__SOME__", &some_tag.to_string())
+                        .replace("__NONE__", &none_tag.to_string())
+                        .replace("__LOCALE__", locale_line)
+                };
+                late_helpers.push_str(&fill(
+                    r#"define void @__man_std_fs_read_bytes(ptr %out, ptr %path, i64 %plen) {
+entry:
+__LOCALE__
+  %p1 = add i64 %plen, 1
+  %pbuf = alloca i8, i64 %p1
+  call void @llvm.memcpy.p0.p0.i64(ptr %pbuf, ptr %path, i64 %plen, i1 false)
+  %pend = getelementptr i8, ptr %pbuf, i64 %plen
+  store i8 0, ptr %pend
+  %f = call ptr @fopen(ptr %pbuf, ptr @.std.mode.rb)
+  %fnul = icmp eq ptr %f, null
+  br i1 %fnul, label %none, label %open_ok
+open_ok:
+  %bufv = alloca ptr
+  %capv = alloca i64
+  %lenv = alloca i64
+  %first = call ptr @malloc(i64 4096)
+  %bnul = icmp eq ptr %first, null
+  br i1 %bnul, label %fail_f, label %init
+init:
+  store ptr %first, ptr %bufv
+  store i64 4096, ptr %capv
+  store i64 0, ptr %lenv
+  br label %loop
+loop:
+  %buf = load ptr, ptr %bufv
+  %cap = load i64, ptr %capv
+  %len = load i64, ptr %lenv
+  %avail = sub i64 %cap, %len
+  %full = icmp eq i64 %avail, 0
+  br i1 %full, label %grow, label %read
+grow:
+  %cap2 = mul i64 %cap, 2
+  %nb = call ptr @malloc(i64 %cap2)
+  %gnul = icmp eq ptr %nb, null
+  br i1 %gnul, label %fail_buf, label %grow_ok
+grow_ok:
+  call void @llvm.memcpy.p0.p0.i64(ptr %nb, ptr %buf, i64 %len, i1 false)
+  call void @free(ptr %buf)
+  store ptr %nb, ptr %bufv
+  store i64 %cap2, ptr %capv
+  br label %loop
+read:
+  %bp = getelementptr i8, ptr %buf, i64 %len
+  %got = call i64 @fread(ptr %bp, i64 1, i64 %avail, ptr %f)
+  %len2 = add i64 %len, %got
+  store i64 %len2, ptr %lenv
+  %more = icmp eq i64 %got, %avail
+  br i1 %more, label %loop, label %done
+done:
+  %bufd = load ptr, ptr %bufv
+  %lend = load i64, ptr %lenv
+  %cl = call i32 @fclose(ptr %f)
+  %zero = icmp eq i64 %lend, 0
+  br i1 %zero, label %empty, label %alloc
+alloc:
+  %bt = add i64 %lend, 7
+  %bitsbytes = lshr i64 %bt, 3
+  %total = add i64 %lend, %bitsbytes
+  %vdata = call ptr @malloc(i64 %total)
+  %vnull = icmp eq ptr %vdata, null
+  br i1 %vnull, label %fail_data, label %copy
+copy:
+  call void @llvm.memcpy.p0.p0.i64(ptr %vdata, ptr %bufd, i64 %lend, i1 false)
+  call void @free(ptr %bufd)
+  %bword = alloca i64
+  store i64 0, ptr %bword
+  br label %zloop
+zloop:
+  %zi = load i64, ptr %bword
+  %zdone = icmp uge i64 %zi, %bitsbytes
+  br i1 %zdone, label %sinit, label %zbody
+zbody:
+  %zbase = getelementptr i8, ptr %vdata, i64 %lend
+  %zp = getelementptr i8, ptr %zbase, i64 %zi
+  store i8 0, ptr %zp
+  %zi1 = add i64 %zi, 1
+  store i64 %zi1, ptr %bword
+  br label %zloop
+sinit:
+  %sword = alloca i64
+  store i64 0, ptr %sword
+  br label %sloop
+sloop:
+  %si = load i64, ptr %sword
+  %sdone = icmp uge i64 %si, %lend
+  br i1 %sdone, label %some, label %sbody
+sbody:
+  %sbase = getelementptr i8, ptr %vdata, i64 %lend
+  %sbyte = lshr i64 %si, 3
+  %sp = getelementptr i8, ptr %sbase, i64 %sbyte
+  %scur = load i8, ptr %sp
+  %sbit = and i64 %si, 7
+  %sbit8 = trunc i64 %sbit to i8
+  %smask = shl i8 1, %sbit8
+  %snb = or i8 %scur, %smask
+  store i8 %snb, ptr %sp
+  %si1 = add i64 %si, 1
+  store i64 %si1, ptr %sword
+  br label %sloop
+some:
+  store i32 __SOME__, ptr %out
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store ptr %vdata, ptr %pay
+  %vp = getelementptr i8, ptr %pay, i64 8
+  store i64 %lend, ptr %vp
+  %vcp = getelementptr i8, ptr %pay, i64 16
+  store i64 %lend, ptr %vcp
+  ret void
+empty:
+  call void @free(ptr %bufd)
+  store i32 __SOME__, ptr %out
+  %epay = getelementptr i8, ptr %out, i64 __PAY__
+  store ptr null, ptr %epay
+  %elp = getelementptr i8, ptr %epay, i64 8
+  store i64 0, ptr %elp
+  %ecp = getelementptr i8, ptr %epay, i64 16
+  store i64 0, ptr %ecp
+  ret void
+fail_data:
+  call void @free(ptr %bufd)
+  br label %none
+fail_buf:
+  %b1 = load ptr, ptr %bufv
+  call void @free(ptr %b1)
+  br label %fail_f
+fail_f:
+  %cf = call i32 @fclose(ptr %f)
+  br label %none
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+"#,
+                ));
             }
         }
         if std_write {
@@ -2964,6 +3124,40 @@ fn option_string_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
             v.name == "Some"
                 && v.fields.len() == 1
                 && matches!(types.data(v.fields[0]), l_types::TyData::String)
+        });
+        let none = def
+            .variants
+            .iter()
+            .position(|v| v.name == "None" && v.fields.is_empty());
+        if let (Some(s), Some(n)) = (some, none) {
+            return Some((def.payload_offset, s as u32, n as u32));
+        }
+    }
+    None
+}
+/// GL-08（2027-01-02）：`Option<Vec<u8>>` 的布局（`fs::read` 字节 API 写 out 内存用）。
+/// 与 `option_string_layout` 同法，但 Some 的载荷是 `Vec<u8>`（`fs.read` 返回的是拥有所有权的
+/// 字节数组，`u8` 不可能是非法值，所以不需要 UTF-8 校验）。
+fn option_vec_u8_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
+    for i in 0..types.len() {
+        let ty = l_types::TyId(i as u32);
+        let l_types::TyData::Enum(eid) = types.data(ty) else {
+            continue;
+        };
+        let Some(def) = types.enum_def(*eid) else {
+            continue;
+        };
+        let some = def.variants.iter().position(|v| {
+            v.name == "Some"
+                && v.fields.len() == 1
+                && matches!(
+                    types.data(v.fields[0]),
+                    l_types::TyData::Vec(e)
+                        if matches!(
+                            types.data(*e),
+                            l_types::TyData::Int { signed: false, bits: 8 }
+                        )
+                )
         });
         let none = def
             .variants
@@ -14337,7 +14531,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             if let l_mir::Callee::Lib { lib, name } = callee {
                 if lib.as_str() == "std" {
                     match name.as_str() {
-                        "env.var" | "fs.read_to_string" => {
+                        "env.var" | "fs.read_to_string" | "fs.read" => {
                             let (sv, _st) = emit_operand(ctx, &args[0]);
                             let sp = ctx.tmp();
                             ctx.out.push_str(&format!(
@@ -14347,10 +14541,10 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             ctx.out.push_str(&format!(
                                 "  {sl} = extractvalue {{ i8*, i64 }} {sv}, 1\n"
                             ));
-                            let helper = if name == "env.var" {
-                                "__man_std_env_var"
-                            } else {
-                                "__man_std_fs_read_to_string"
+                            let helper = match name.as_str() {
+                                "env.var" => "__man_std_env_var",
+                                "fs.read_to_string" => "__man_std_fs_read_to_string",
+                                _ => "__man_std_fs_read_bytes",
                             };
                             let arr = ctx.entry_alloca(
                                 format!("alloca {llret}, align 8"),
@@ -14364,7 +14558,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
                             return (t, llret);
                         }
-                        "fs.write_string" => {
+                        "fs.write_string" | "fs.write" => {
                             let (s1, _t1) = emit_operand(ctx, &args[0]);
                             let p1 = ctx.tmp();
                             ctx.out.push_str(&format!(

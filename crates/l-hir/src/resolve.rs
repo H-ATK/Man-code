@@ -8861,7 +8861,9 @@ impl Resolver<'_> {
             // GL-08（2027-01-02）：host std 运行时里会分配 String 的 API（env::var / fs::read_to_string）
             // 同样受 has_alloc 门约束（收窄 has_alloc=false 且未注入分配器 → NO-ALLOC）。
             Callee::Lib { lib, name } if lib == "std" => match name.as_str() {
-                "env.var" | "fs.read_to_string" => Some("std::env::var/std::fs::read_to_string"),
+                "env.var" | "fs.read_to_string" | "fs.read" => {
+                    Some("std::env::var/std::fs::read_to_string/std::fs::read")
+                }
                 _ => None,
             },
             _ => None,
@@ -9538,7 +9540,9 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("env", "current_dir") => Some("env.current_dir"),
         ("env", "set_current_dir") => Some("env.set_current_dir"),
         ("fs", "read_to_string") => Some("fs.read_to_string"),
+        ("fs", "read") => Some("fs.read"),
         ("fs", "write_string") => Some("fs.write_string"),
+        ("fs", "write") => Some("fs.write"),
         ("fs", "append_string") => Some("fs.append_string"),
         ("fs", "exists") => Some("fs.exists"),
         ("fs", "create_dir") => Some("fs.create_dir"),

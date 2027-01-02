@@ -173,18 +173,18 @@ fn uefi_target_use_std_rejected() {
     );
 }
 
-/// 对照（不假称 std 已可用）：host 目标 `use std::fs::read` 仍报 `E-LIB-NOT-FOUND`
-/// （std 模块不存在），**不是** `E-PLATFORM-STD-UNAVAILABLE`。
+/// 对照（不假称 std 已可用）：host 目标 `use std::fs::read_dir`（未接入成员）仍报
+/// `E-LIB-NOT-FOUND`（std 模块尚未接入运行时），**不是** `E-PLATFORM-STD-UNAVAILABLE`。
 #[test]
-fn host_use_std_still_reports_lib_not_found() {
+fn host_use_std_unsupported_member_reports_lib_not_found() {
     let p = write_src(
         "host_std",
         "use_std_host.man",
-        "use std::fs::read\nfn main() i64 { return 0i64 }\n",
+        "use std::fs::read_dir\nfn main() i64 { return 0i64 }\n",
     );
     let home = target_home("host_std");
     let (c, _, err) = run_env(&home, &["--check", p.to_str().expect("utf8")]);
-    assert_eq!(c, Some(1), "host 无 std crate，应失败：{err}");
+    assert_eq!(c, Some(1), "host 未接入的 std 成员应失败：{err}");
     assert!(
         err.contains("E-LIB-NOT-FOUND"),
         "host 仍应报 E-LIB-NOT-FOUND：{err}"

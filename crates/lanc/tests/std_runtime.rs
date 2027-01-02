@@ -332,6 +332,36 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             vec!["--check"],
             "E-CALL-ARITY",
         ),
+        (
+            "freestanding_fs_read_bytes",
+            "let _b: Option<Vec<u8>> = std::fs::read(\"x\")",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-FS",
+        ),
+        (
+            "freestanding_fs_write_bytes",
+            "let a: [u8; 1] = [1u8]\n    let _ok: bool = std::fs::write(\"x\", &a)",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-FS",
+        ),
+        (
+            "fs_read_wrong_arity",
+            "let _b: Option<Vec<u8>> = std::fs::read()",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "fs_write_wrong_type",
+            "let _ok: bool = std::fs::write(\"x\", 1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "fs_write_wrong_elem",
+            "let a: [i64; 1] = [1i64]\n    let _ok: bool = std::fs::write(\"x\", &a)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
     ];
     for (tag, body, args, code) in cases {
         let p = dir.join(format!("{tag}.man"));
@@ -635,5 +665,96 @@ fn host_std_process_args() {
         run.status.code(),
         Some(0),
         "带 alpha/beta/中文参数 运行应 exit 0（argv[0] 为程序路径、Unicode 参数原样到达）：{so}{se}"
+    );
+}
+
+/// 正例：字节 API `std::fs::write(path: &str, data: &[u8]) -> bool` /
+/// `std::fs::read(path: &str) -> Option<Vec<u8>>`——写入含 NUL 与 0xFF 的原始字节（非 UTF-8），
+/// 读回逐字节一致；`read_to_string` 对同一文件返回 None（证明确为字节 API，不走 UTF-8 校验）；
+/// 空文件 Some(len 0)、缺失文件 None、写不存在目录 false；`&[u8; N]` 与 `&Vec<u8>` 两种实参均可强转。
+#[test]
+fn host_std_fs_read_write_bytes() {
+    let home = prepare("home_fsbytes");
+    let dir = prepare("fsbytes");
+    let path = dir.join("raw.bin");
+    let empty = dir.join("empty.bin");
+    let missing = dir.join("missing.bin");
+    let bad = dir.join("no_such_dir").join("x.bin");
+    let path2 = dir.join("from_vec.bin");
+    let man = |p: &Path| p.display().to_string().replace('\\', "/");
+    let src = format!(
+        r#"{HDR}fn is_raw(v: Vec<u8>) bool {{
+    let n: usize = vec_len(v)
+    if n != 5usize {{ return false }}
+    if v[0] != 0u8 {{ return false }}
+    if v[1] != 1u8 {{ return false }}
+    if v[2] != 255u8 {{ return false }}
+    if v[3] != 65u8 {{ return false }}
+    if v[4] != 10u8 {{ return false }}
+    return true
+}}
+fn is_hi(v: Vec<u8>) bool {{
+    let n: usize = vec_len(v)
+    if n != 2usize {{ return false }}
+    if v[0] != 104u8 {{ return false }}
+    if v[1] != 105u8 {{ return false }}
+    return true
+}}
+fn main() i64 {{
+    let data: [u8; 5] = [0u8, 1u8, 255u8, 65u8, 10u8]
+    if !std::fs::write("{path}", &data) {{ return 1i64 }}
+    let o: Option<Vec<u8>> = std::fs::read("{path}")
+    let ok: bool = match o {{
+        Option::Some(v) => is_raw(v),
+        Option::None => false,
+    }}
+    if !ok {{ return 2i64 }}
+    let s: Option<String> = std::fs::read_to_string("{path}")
+    let is_none: bool = match s {{
+        Option::Some(_x) => false,
+        Option::None => true,
+    }}
+    if !is_none {{ return 3i64 }}
+    let mut v: Vec<u8> = Vec::new()
+    vec_push(v, 104u8)
+    vec_push(v, 105u8)
+    if !std::fs::write("{path2}", &v) {{ return 4i64 }}
+    let o2: Option<Vec<u8>> = std::fs::read("{path2}")
+    let ok2: bool = match o2 {{
+        Option::Some(w) => is_hi(w),
+        Option::None => false,
+    }}
+    if !ok2 {{ return 5i64 }}
+    if !std::fs::write_string("{empty}", "") {{ return 6i64 }}
+    let oe: Option<Vec<u8>> = std::fs::read("{empty}")
+    let ok3: bool = match oe {{
+        Option::Some(e) => vec_len(e) == 0usize,
+        Option::None => false,
+    }}
+    if !ok3 {{ return 7i64 }}
+    let om: Option<Vec<u8>> = std::fs::read("{missing}")
+    let none_m: bool = match om {{
+        Option::Some(_m) => false,
+        Option::None => true,
+    }}
+    if !none_m {{ return 8i64 }}
+    if std::fs::write("{bad}", &data) {{ return 9i64 }}
+    return 0i64
+}}
+"#,
+        path = man(&path),
+        path2 = man(&path2),
+        empty = man(&empty),
+        missing = man(&missing),
+        bad = man(&bad),
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(
+        c,
+        Some(0),
+        "fs read/write 字节 API 程序应 exit 0：{out}{err}"
     );
 }

@@ -1546,6 +1546,41 @@ impl Checker<'_> {
                 }
                 Some(bool_ty)
             }
+            "fs.read" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::read` 需要 1 个参数：`std::fs::read(path: &str) -> Option<Vec<u8>>`",
+                    ));
+                } else {
+                    self.check_std_str_arg(&mut args[0], str_ref, "std::fs::read 的路径参数");
+                }
+                let u8_ty = self.types.u8();
+                let vec_u8_ty = self.types.vec_ty(u8_ty);
+                Some(option_ty_for(self.types, vec_u8_ty))
+            }
+            "fs.write" => {
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::write` 需要 2 个参数：`std::fs::write(path: &str, data: &[u8]) -> bool`",
+                    ));
+                } else {
+                    self.check_std_str_arg(&mut args[0], str_ref, "std::fs::write 的路径参数");
+                    let u8_ty = self.types.u8();
+                    let slice_ty = self.types.slice(u8_ty);
+                    let want = self.types.reference(false, slice_ty);
+                    if self.infer(&mut args[1], Some(want)).is_some() {
+                        self.coerce_ref_to_slice(&mut args[1], want);
+                        if let Some(t) = args[1].ty {
+                            self.expect(t, want, args[1].span, "std::fs::write 的字节数据参数");
+                        }
+                    }
+                }
+                Some(bool_ty)
+            }
             "process.args" => {
                 if !args.is_empty() {
                     self.diags.push(Diagnostic::error(
