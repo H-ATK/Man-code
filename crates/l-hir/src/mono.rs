@@ -9031,7 +9031,8 @@ impl<'a> Mono<'a> {
         args: &[Expr],
         map: &HashMap<String, Type>,
         span: Span,
-    ) -> Result<Option<String>, ()> {
+        expected: Option<&Type>,
+    ) -> Result<Option<(String, Vec<Type>)>, ()> {
         if self.method_templates.is_empty() {
             if !explicit.is_empty() {
                 self.err(
@@ -9159,6 +9160,10 @@ impl<'a> Mono<'a> {
                 .collect();
             let mut inferred =
                 self.infer_type_args_from_field_values(&mtparams, &param_tys, args, map);
+            if let (Some(exp), Some(ret)) = (expected, &m.ret) {
+                let ret_ty = subst_type(ret, &impl_map);
+                self.infer_type_params_from_type(&ret_ty, exp, &mtparams, &mut inferred);
+            }
             self.fill_inferred_type_defaults(&mtparams, &mut inferred);
             let method_args =
                 match self.infer_type_args_prefix("方法", &m.name, span, &mtparams, &inferred) {
@@ -9204,11 +9209,6 @@ impl<'a> Mono<'a> {
         } else {
             format!("{}${suffix}", m.name)
         };
-        let key = (self_ty_spec.clone(), m.name.clone(), suffix.clone());
-        if self.method_dedup.contains(&key) {
-            return Ok(Some(mangled));
-        }
-        self.method_dedup.insert(key);
         let mut consts = impl_consts;
         let mut const_suffixes: HashMap<String, &'static str> = HashMap::new();
         for p in &imp.type_params {
@@ -9226,6 +9226,18 @@ impl<'a> Mono<'a> {
         let prev_suffixes = std::mem::take(&mut self.cur_const_suffixes);
         self.cur_consts = consts;
         self.cur_const_suffixes = const_suffixes;
+        let param_tys: Vec<Type> = m
+            .params
+            .iter()
+            .map(|p| subst_type(&self.ty(&p.ty, &full_map), map))
+            .collect();
+        let key = (self_ty_spec.clone(), m.name.clone(), suffix.clone());
+        if self.method_dedup.contains(&key) {
+            self.cur_consts = prev_consts;
+            self.cur_const_suffixes = prev_suffixes;
+            return Ok(Some((mangled, param_tys)));
+        }
+        self.method_dedup.insert(key);
         let saved_self = self
             .current_self_ty
             .replace(Type::Named(self_ty_spec.clone()));
@@ -9242,7 +9254,7 @@ impl<'a> Mono<'a> {
             methods: vec![nf],
             span: m.span,
         }));
-        Ok(Some(mangled))
+        Ok(Some((mangled, param_tys)))
     }
 
     /// GL-11a（2027-01-01）：裸 `Enum::Variant`/`Type::assoc` 路径——根名是用户泛型类型且**全部**参数
@@ -9466,8 +9478,69 @@ impl<'a> Mono<'a> {
         }
     }
 
-    /// 非泛型 inherent 方法的实参期望类型：接收者轻量可推断时按 impl 模式匹配绑定
-    /// impl 类型/const 形参，代入方法参数；trait 方法与泛型方法调用暂不走此路径。
+    /// 按接收者根类型与实参匹配一个 impl 模板（inherent 或 trait impl）。
+    fn match_impl_receiver(
+        &self,
+        imp: &ImplDecl,
+        root: &str,
+        recv_args: Option<&[Type]>,
+    ) -> Option<(HashMap<String, Type>, HashMap<String, ConstArgValue>)> {
+        if imp.type_params.is_empty() {
+            if !matches!(&imp.self_ty, Type::Named(n) if n == root) {
+                return None;
+            }
+            return Some((HashMap::new(), HashMap::new()));
+        }
+        let rargs = recv_args?;
+        let base_tparams = if let Some(st) = self.generic_structs.get(root) {
+            st.type_params.clone()
+        } else if let Some(en) = self.generic_enums.get(root) {
+            en.type_params.clone()
+        } else {
+            return None;
+        };
+        self.match_impl_pattern(imp, &base_tparams, rargs)
+    }
+
+    /// impl 上非泛型方法的参数类型（代入 impl 类型与 const 形参）。
+    fn substituted_method_params(
+        &mut self,
+        imp: &'a ImplDecl,
+        impl_map: &HashMap<String, Type>,
+        impl_consts: HashMap<String, ConstArgValue>,
+        method: &str,
+        map: &HashMap<String, Type>,
+    ) -> Option<Vec<Type>> {
+        let m = imp
+            .methods
+            .iter()
+            .find(|m| m.name == method && m.receiver.is_some() && m.type_params.is_empty())?;
+        let mut consts = impl_consts;
+        let mut suffixes: HashMap<String, &'static str> = HashMap::new();
+        for p in &imp.type_params {
+            if p.is_const && consts.contains_key(&p.name) {
+                let kind = const_param_kind(p);
+                if const_kind_is_int(kind) {
+                    suffixes.insert(p.name.clone(), const_kind_name(kind));
+                }
+            }
+        }
+        let prev_consts = std::mem::take(&mut self.cur_consts);
+        let prev_suffixes = std::mem::take(&mut self.cur_const_suffixes);
+        self.cur_consts = std::mem::take(&mut consts);
+        self.cur_const_suffixes = suffixes;
+        let params = m
+            .params
+            .iter()
+            .map(|p| subst_type(&self.ty(&p.ty, impl_map), map))
+            .collect();
+        self.cur_consts = prev_consts;
+        self.cur_const_suffixes = prev_suffixes;
+        Some(params)
+    }
+
+    /// 非泛型方法（inherent 优先，其次 trait impl）的实参期望类型：接收者轻量可推断时按 impl
+    /// 模式匹配绑定 impl 类型/const 形参，代入方法参数。trait impl 同名候选签名不一致时 fail-closed。
     fn method_arg_expected_types(
         &mut self,
         recv: &Expr,
@@ -9486,62 +9559,43 @@ impl<'a> Mono<'a> {
         };
         let impls = self.all_inherent_impls.clone();
         for imp in impls {
-            let (impl_map, impl_consts) = if imp.type_params.is_empty() {
-                if !matches!(&imp.self_ty, Type::Named(n) if *n == root) {
-                    continue;
-                }
-                (HashMap::new(), HashMap::new())
-            } else {
-                let Some(rargs) = &recv_args else {
-                    continue;
-                };
-                let base_tparams = if let Some(st) = self.generic_structs.get(&root) {
-                    st.type_params.clone()
-                } else if let Some(en) = self.generic_enums.get(&root) {
-                    en.type_params.clone()
-                } else {
-                    continue;
-                };
-                let Some((imap, iconsts)) = self.match_impl_pattern(imp, &base_tparams, rargs)
-                else {
-                    continue;
-                };
-                (imap, iconsts)
+            let Some((impl_map, impl_consts)) =
+                self.match_impl_receiver(imp, &root, recv_args.as_deref())
+            else {
+                continue;
             };
             if !self.bounds_satisfied(&imp.type_params, &impl_map) {
                 continue;
             }
-            let Some(m) = imp
-                .methods
-                .iter()
-                .find(|m| m.name == method && m.receiver.is_some() && m.type_params.is_empty())
+            if let Some(params) =
+                self.substituted_method_params(imp, &impl_map, impl_consts, method, map)
+            {
+                return Some(params);
+            }
+        }
+        let mut chosen: Option<Vec<Type>> = None;
+        let impls = self.trait_impls.clone();
+        for imp in impls {
+            let Some((impl_map, impl_consts)) =
+                self.match_impl_receiver(imp, &root, recv_args.as_deref())
             else {
                 continue;
             };
-            let mut consts = impl_consts;
-            let mut suffixes: HashMap<String, &'static str> = HashMap::new();
-            for p in &imp.type_params {
-                if p.is_const && consts.contains_key(&p.name) {
-                    let kind = const_param_kind(p);
-                    if const_kind_is_int(kind) {
-                        suffixes.insert(p.name.clone(), const_kind_name(kind));
-                    }
-                }
+            if !self.bounds_satisfied(&imp.type_params, &impl_map) {
+                continue;
             }
-            let prev_consts = std::mem::take(&mut self.cur_consts);
-            let prev_suffixes = std::mem::take(&mut self.cur_const_suffixes);
-            self.cur_consts = std::mem::take(&mut consts);
-            self.cur_const_suffixes = suffixes;
-            let params = m
-                .params
-                .iter()
-                .map(|p| subst_type(&self.ty(&p.ty, &impl_map), map))
-                .collect();
-            self.cur_consts = prev_consts;
-            self.cur_const_suffixes = prev_suffixes;
-            return Some(params);
+            let Some(params) =
+                self.substituted_method_params(imp, &impl_map, impl_consts, method, map)
+            else {
+                continue;
+            };
+            match &chosen {
+                None => chosen = Some(params),
+                Some(prev) if *prev == params => {}
+                Some(_) => return None,
+            }
         }
-        None
+        chosen
     }
 
     fn rewrite_expr(&mut self, e: &Expr, map: &HashMap<String, Type>) -> Expr {
@@ -9722,13 +9776,21 @@ impl<'a> Mono<'a> {
                 args,
                 span,
             } => {
-                let method_name =
-                    match self.try_generic_method_call(recv, method, type_args, args, map, *span) {
-                        Ok(Some(name)) => name,
-                        Ok(None) => method.clone(),
-                        Err(()) => return Expr::Error(*span),
-                    };
-                let marg_expected = self.method_arg_expected_types(recv, method, map);
+                let (method_name, generic_expected) = match self.try_generic_method_call(
+                    recv,
+                    method,
+                    type_args,
+                    args,
+                    map,
+                    *span,
+                    expected.as_ref(),
+                ) {
+                    Ok(Some((name, params))) => (name, Some(params)),
+                    Ok(None) => (method.clone(), None),
+                    Err(()) => return Expr::Error(*span),
+                };
+                let marg_expected =
+                    generic_expected.or_else(|| self.method_arg_expected_types(recv, method, map));
                 Expr::MethodCall {
                     recv: Box::new(self.rewrite_expr(recv, map)),
                     method: method_name,

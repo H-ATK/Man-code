@@ -1763,7 +1763,7 @@ struct Holder {
 }
 
 /// GL-04b 方法级泛型负例：方法类型实参 bound 不满足 → E-TRAIT-BOUND；
-/// 无实参且无默认无法推断 → E-TYPE-MISMATCH（不得猜测）。
+/// 无实参、无默认且无期望类型无法推断 → E-TYPE-MISMATCH（不得猜测）。
 #[test]
 fn generic_methods_bounds_and_inference_negative() {
     prepare("generic_methods_neg");
@@ -1799,7 +1799,7 @@ impl Leaf {
 }
 fn main() i64 {
     let leaf: Leaf = Leaf(1i64)
-    let x: i64 = leaf.make()
+    let x = leaf.make()
     return x
 }"#,
             "E-TYPE-MISMATCH",
@@ -2441,6 +2441,100 @@ fn expected_type_propagation_method_and_assoc_args_negative() {
     ];
     for (name, text) in cases {
         let src = source("expected_method_neg", name, text);
+        let (c, out, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应被拒绝：{out}{err}");
+        assert!(
+            err.contains("E-TYPE-MISMATCH"),
+            "[{name}] 应报 E-TYPE-MISMATCH：{err}"
+        );
+    }
+}
+
+/// GL-04b：方法级泛型的返回期望推断/实参期望，以及 trait 方法实参期望——
+/// `let w: Boxed<i64> = b.wrap(5)` 由返回类型确定 U 并给无后缀实参期望；`b.pair(5, make_vec())`
+/// 由已实例化签名给 `make_vec()` 期望；`s.feed(Boxed(5))` 由 trait impl 方法签名给实参期望。
+#[test]
+fn expected_type_propagation_generic_and_trait_methods_run() {
+    prepare("expected_method2");
+    let home = target_home("expected_method2");
+    let text = prog(
+        &[r#"struct Boxed<T> {
+    value: T,
+}
+struct Sink {
+    total: i64,
+}
+trait Feed {
+    fn feed(&self, b: Boxed<i64>) i64
+}
+impl Feed for Sink {
+    fn feed(&self, b: Boxed<i64>) i64 {
+        return b.value + self.total
+    }
+}
+fn make_vec<T>() Vec<T> {
+    let v: Vec<T> = vec_new()
+    return v
+}
+impl<T> Boxed<T> {
+    fn wrap<U>(&self, x: U) Boxed<U> {
+        return Boxed::<U>(x)
+    }
+    fn same<U>(&self, x: U, y: Boxed<U>) U {
+        return y.value
+    }
+    fn pair<U>(&self, x: U, v: Vec<U>) Boxed<U> {
+        let _ = v
+        return Boxed::<U>(x)
+    }
+}"#],
+        r#"    let b: Boxed<i64> = Boxed(0i64)
+    let w: Boxed<i64> = b.wrap(5)
+    if w.value != 5i64 { return 1i64 }
+    let s: Sink = Sink(1i64)
+    if s.feed(Boxed(5)) != 6i64 { return 2i64 }
+    let c: i64 = b.same(5i64, Boxed(6))
+    if c != 6i64 { return 3i64 }
+    let p: Boxed<i64> = b.pair(5, make_vec())
+    if p.value != 5i64 { return 4i64 }
+    return 0i64"#,
+    );
+    let src = source("expected_method2", "expected_method2.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(
+        c,
+        Some(0),
+        "泛型方法/trait 方法实参期望正例应 exit 0：{out}{err}"
+    );
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    for inst in ["wrap$i64", "same$i64", "pair$i64", "make_vec$i64", "feed"] {
+        assert!(mir.contains(inst), "MIR 应含实例 {inst}：\n{mir}");
+    }
+}
+
+/// GL-04b：返回期望与实参推断冲突（泛型方法返回/参数）及 trait 方法实参冲突仍报 E-TYPE-MISMATCH。
+#[test]
+fn expected_type_propagation_generic_and_trait_methods_negative() {
+    prepare("expected_method2_neg");
+    let home = target_home("expected_method2_neg");
+    let cases: &[(&str, &str)] = &[
+        (
+            "generic_method_return_conflict",
+            "struct Boxed<T> { value: T }\nimpl<T> Boxed<T> {\n    fn wrap<U>(&self, x: U) Boxed<U> { return Boxed::<U>(x) }\n}\nfn main() i64 {\n    let b: Boxed<i64> = Boxed(0i64)\n    let w: Boxed<i64> = b.wrap(5u8)\n    return 0i64\n}\n",
+        ),
+        (
+            "generic_method_arg_conflict",
+            "struct Boxed<T> { value: T }\nimpl<T> Boxed<T> {\n    fn same<U>(&self, x: U, y: Boxed<U>) U { return y.value }\n}\nfn main() i64 {\n    let b: Boxed<i64> = Boxed(0i64)\n    let c: i64 = b.same(5i64, Boxed(6u8))\n    return c\n}\n",
+        ),
+        (
+            "trait_method_conflict",
+            "struct Boxed<T> { value: T }\nstruct Sink { total: i64 }\ntrait Feed { fn feed(&self, b: Boxed<i64>) i64 }\nimpl Feed for Sink {\n    fn feed(&self, b: Boxed<i64>) i64 { return b.value + self.total }\n}\nfn main() i64 {\n    let s: Sink = Sink(1i64)\n    let x: i64 = s.feed(Boxed(5u8))\n    return x\n}\n",
+        ),
+    ];
+    for (name, text) in cases {
+        let src = source("expected_method2_neg", name, text);
         let (c, out, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
         assert_eq!(c, Some(1), "[{name}] 应被拒绝：{out}{err}");
         assert!(
