@@ -9626,12 +9626,10 @@ impl<'a> Mono<'a> {
             return None;
         }
         let has_explicit_method = explicit_method_args.is_some();
-        if imp.type_params.iter().any(|p| p.is_const)
-            || (m
-                .type_params
-                .iter()
-                .any(|p| p.is_const && p.default.is_none())
-                && !has_explicit_method)
+        if m.type_params
+            .iter()
+            .any(|p| p.is_const && p.default.is_none())
+            && !has_explicit_method
         {
             return None;
         }
@@ -9639,7 +9637,14 @@ impl<'a> Mono<'a> {
             if explicit.len() != imp.type_params.len() {
                 return None;
             }
-            let converted: Vec<Type> = explicit.iter().map(|a| self.ty(a, map)).collect();
+            let cur = self.cur_consts.clone();
+            let converted: Vec<Type> = explicit
+                .iter()
+                .map(|a| {
+                    let t = self.ty(a, map);
+                    self.subst_type_consts(&t, &cur)
+                })
+                .collect();
             let impl_args = self.bind_args(root, &imp.type_params, &converted, span)?;
             let mut impl_map: HashMap<String, Type> = HashMap::new();
             for (p, a) in imp.type_params.iter().zip(impl_args.iter()) {
@@ -9647,19 +9652,30 @@ impl<'a> Mono<'a> {
                     impl_map.insert(p.name.clone(), a.clone());
                 }
             }
+            let (_, impl_consts_infer, _) = self.type_consts(&imp.type_params, &impl_args);
             let method_args = if let Some(explicit_m) = explicit_method_args {
-                let converted_m: Vec<Type> = explicit_m.iter().map(|a| self.ty(a, map)).collect();
+                let current = self.cur_consts.clone();
+                let converted_m: Vec<Type> = explicit_m
+                    .iter()
+                    .map(|a| {
+                        let t = self.ty(a, map);
+                        self.subst_type_consts(&t, &current)
+                    })
+                    .collect();
                 self.bind_args(&m.name, &m.type_params, &converted_m, span)?
             } else {
                 let patterns: Vec<Type> = m
                     .params
                     .iter()
-                    .map(|p| subst_type(&p.ty, &impl_map))
+                    .map(|p| {
+                        self.subst_type_consts(&subst_type(&p.ty, &impl_map), &impl_consts_infer)
+                    })
                     .collect();
                 let mut inferred =
                     self.infer_type_args_from_field_values(&m.type_params, &patterns, args, map);
                 if let (Some(exp), Some(ret)) = (expected, &m.ret) {
-                    let ret_ty = subst_type(ret, &impl_map);
+                    let ret_ty =
+                        self.subst_type_consts(&subst_type(ret, &impl_map), &impl_consts_infer);
                     self.infer_type_params_from_type(&ret_ty, exp, &m.type_params, &mut inferred);
                 }
                 self.fill_inferred_type_defaults(&m.type_params, &mut inferred);
@@ -9669,7 +9685,14 @@ impl<'a> Mono<'a> {
             (impl_args, method_args)
         } else {
             let explicit_m_args = if let Some(explicit_m) = explicit_method_args {
-                let converted_m: Vec<Type> = explicit_m.iter().map(|a| self.ty(a, map)).collect();
+                let current = self.cur_consts.clone();
+                let converted_m: Vec<Type> = explicit_m
+                    .iter()
+                    .map(|a| {
+                        let t = self.ty(a, map);
+                        self.subst_type_consts(&t, &current)
+                    })
+                    .collect();
                 Some(self.bind_args(&m.name, &m.type_params, &converted_m, span)?)
             } else {
                 None
@@ -9750,11 +9773,16 @@ impl<'a> Mono<'a> {
             .collect::<Vec<_>>()
             .join("$");
         let mangled = format!("{}${suffix}", m.name);
+        let (_, impl_consts, impl_suffixes) = self.type_consts(&imp.type_params, &impl_args);
         let (_, method_consts, method_suffixes) = self.type_consts(&m.type_params, &method_args);
+        let mut consts = impl_consts;
+        let mut const_suffixes = impl_suffixes;
+        consts.extend(method_consts);
+        const_suffixes.extend(method_suffixes);
         let prev_consts = std::mem::take(&mut self.cur_consts);
         let prev_suffixes = std::mem::take(&mut self.cur_const_suffixes);
-        self.cur_consts = method_consts;
-        self.cur_const_suffixes = method_suffixes;
+        self.cur_consts = consts;
+        self.cur_const_suffixes = const_suffixes;
         let key = (spec.clone(), m.name.clone(), suffix);
         if self.method_dedup.contains(&key) {
             let params = m
