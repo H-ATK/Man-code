@@ -452,13 +452,13 @@ impl<T> Pair<T, i64> {
         "应为 E-METHOD-NOT-FOUND：{err}"
     );
 
-    // 负例：方法级类型参数（S3 后续切片）→ 明确 E-UNSUPPORTED（不静默）
+    // 负例：方法级类型参数已支持；未声明的 trait bound 仍在声明期 E-UNSUPPORTED（不静默）。
     let mgen = prog(
         &[r#"struct S {
     x: i64,
 }
 impl S {
-    fn id<U>(&self, y: U) U {
+    fn id<U: Missing>(&self, y: U) U {
         return y
     }
 }"#],
@@ -466,9 +466,9 @@ impl S {
     );
     let msrc = source("impl", "generic_method_neg.man", &mgen);
     let (c, _, err) = run_env(&home, &[], &["--check", msrc.to_str().expect("utf8")]);
-    assert_eq!(c, Some(1), "方法级泛型参数应明确拒绝：{err}");
+    assert_eq!(c, Some(1), "方法级泛型参数未知 bound 应明确拒绝：{err}");
     assert!(err.contains("E-UNSUPPORTED"), "应为 E-UNSUPPORTED：{err}");
-    assert!(err.contains("泛型方法"), "诊断应说明泛型方法：{err}");
+    assert!(err.contains("尚未支持"), "诊断应说明未支持：{err}");
 }
 
 /// S4：泛型 enum（`Maybe<T>`/`Either<A,B>`）+ `Name::<T>::Variant` 构造 + `match` 显式实参模式 +
@@ -1672,6 +1672,116 @@ fn main() i64 { return 0i64 }"#,
     ];
     for (name, text, code) in cases {
         let src = source("generic_trait_neg", name, text);
+        let (c, out, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应被拒绝：{out}{err}");
+        assert!(err.contains(code), "[{name}] 应报 {code}：{err}");
+    }
+}
+
+/// GL-04b：方法级泛型参数——非泛型 impl 与泛型 impl 上的 inherent 方法都可在调用点
+/// 按接收者/实参推断，生成 `方法$类型实参` 实例并交给既有方法分派。
+#[test]
+fn generic_methods_inherent_and_generic_impl_run() {
+    prepare("generic_methods");
+    let home = target_home("generic_methods");
+    let text = prog(
+        &[r#"struct Leaf {
+    v: i64,
+}
+impl Leaf {
+    fn id<U>(&self, y: U) U {
+        return y
+    }
+    fn pick<U: Copy>(&self, y: U) U {
+        return y
+    }
+}
+struct Boxed<T> {
+    inner: T,
+}
+impl<T> Boxed<T> {
+    fn put<U>(&self, y: U) U {
+        return y
+    }
+    fn inner_value(&self) T {
+        return self.inner
+    }
+}"#],
+        r#"    let leaf: Leaf = Leaf(1i64)
+    let a: i64 = leaf.id(7i64)
+    if a != 7i64 { return 1i64 }
+    let b: u8 = leaf.id(2u8)
+    if b != 2u8 { return 2i64 }
+    let c: i64 = leaf.pick(3i64)
+    if c != 3i64 { return 3i64 }
+    let boxed: Boxed<i64> = Boxed::<i64>(5i64)
+    let d: u8 = boxed.put(9u8)
+    if d != 9u8 { return 4i64 }
+    if boxed.inner_value() != 5i64 { return 5i64 }
+    return 0i64"#,
+    );
+    let src = source("generic_methods", "generic_methods_pos.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(c, Some(0), "方法级泛型参数正例应 exit 0：{out}{err}");
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    for inst in [
+        "inherent_Leaf_id$i64",
+        "inherent_Leaf_id$u8",
+        "inherent_Leaf_pick$i64",
+        "inherent_Boxed$i64_put$u8",
+        "inherent_Boxed$i64_inner_value",
+    ] {
+        assert!(mir.contains(inst), "MIR 应含方法实例 {inst}：\n{mir}");
+    }
+}
+
+/// GL-04b 方法级泛型负例：方法类型实参 bound 不满足 → E-TRAIT-BOUND；
+/// 无实参且无默认无法推断 → E-TYPE-MISMATCH（不得猜测）。
+#[test]
+fn generic_methods_bounds_and_inference_negative() {
+    prepare("generic_methods_neg");
+    let home = target_home("generic_methods_neg");
+    let cases: &[(&str, &str, &str)] = &[
+        (
+            "bound.man",
+            r#"struct Leaf {
+    v: i64,
+}
+impl Leaf {
+    fn take<U: Copy>(&self, y: U) U {
+        return y
+    }
+}
+fn main() i64 {
+    let leaf: Leaf = Leaf(1i64)
+    let s: String = string_from("x")
+    let _ = leaf.take(s)
+    return 0i64
+}"#,
+            "E-TRAIT-BOUND",
+        ),
+        (
+            "cannot_infer.man",
+            r#"struct Leaf {
+    v: i64,
+}
+impl Leaf {
+    fn make<U>(&self) U {
+        loop { }
+    }
+}
+fn main() i64 {
+    let leaf: Leaf = Leaf(1i64)
+    let x: i64 = leaf.make()
+    return x
+}"#,
+            "E-TYPE-MISMATCH",
+        ),
+    ];
+    for (name, text, code) in cases {
+        let src = source("generic_methods_neg", name, text);
         let (c, out, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
         assert_eq!(c, Some(1), "[{name}] 应被拒绝：{out}{err}");
         assert!(err.contains(code), "[{name}] 应报 {code}：{err}");

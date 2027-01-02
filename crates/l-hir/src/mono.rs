@@ -1219,6 +1219,10 @@ struct Mono<'a> {
     trait_dedup: HashMap<(String, String), String>,
     /// 全部 trait impl 模板（`impl Trait for Type`；用户 trait bound 求解用）。
     trait_impls: Vec<&'a ImplDecl>,
+    /// inherent impl 上带方法级类型参数的模板（`(impl, method)`）；调用点按接收者/实参实例化。
+    method_templates: Vec<(&'a ImplDecl, &'a FnDecl)>,
+    /// 已生成的方法实例：(self 类型实例名, 方法名, 方法类型实参 suffix)。
+    method_dedup: HashSet<(String, String, String)>,
     /// 2027-01-02 GL-04a（D68-R8）：有 `impl Drop` 的用户类型名（AST 级 Copy 判定用：
     /// Drop 类型一律非 Copy，即使字段全可复制）。
     drop_types: std::collections::HashSet<String>,
@@ -1404,6 +1408,18 @@ impl<'a> Mono<'a> {
                 }
             }
         }
+        let mut method_templates = Vec::new();
+        for item in &program.items {
+            if let Item::Impl(imp) = item {
+                if imp.trait_name.is_none() {
+                    for m in &imp.methods {
+                        if !m.type_params.is_empty() {
+                            method_templates.push((imp, m));
+                        }
+                    }
+                }
+            }
+        }
         Mono {
             generics,
             plain_fns,
@@ -1418,6 +1434,8 @@ impl<'a> Mono<'a> {
             generic_traits,
             trait_dedup: HashMap::new(),
             trait_impls,
+            method_templates,
+            method_dedup: HashSet::new(),
             drop_types,
             inst_types: HashMap::new(),
             inst_type_sources: HashMap::new(),
@@ -8607,6 +8625,167 @@ impl<'a> Mono<'a> {
         self.request_type_instance(enum_name, &explicit, span)
     }
 
+    /// GL-04b：方法级泛型参数的调用点推断（inherent 方法）。接收者类型可从局部/参数注解
+    /// 轻量确定时，按 impl 模式匹配出 impl 实参、从方法实参推断方法级类型实参，并返回
+    /// 具体实例方法名（如 `id$i64`）；找不到非泛型方法模板时返回 `Ok(None)` 走旧路径。
+    fn try_generic_method_call(
+        &mut self,
+        recv: &Expr,
+        method: &str,
+        args: &[Expr],
+        map: &HashMap<String, Type>,
+        span: Span,
+    ) -> Result<Option<String>, ()> {
+        if self.method_templates.is_empty() {
+            return Ok(None);
+        }
+        let Some(raw_ty) = self.infer_expr_type(recv, map) else {
+            return Ok(None);
+        };
+        let norm_ty = self.normalize_instance_type(&raw_ty, 0);
+        let mut eff_ty = norm_ty.clone();
+        while let Type::Ref { inner, .. } = eff_ty {
+            eff_ty = *inner;
+        }
+        let (root, recv_args, named_spec) = match &eff_ty {
+            Type::Named(n) => (n.clone(), None, Some(n.clone())),
+            Type::Generic { name, args } => (name.clone(), Some(args.clone()), None),
+            _ => return Ok(None),
+        };
+        let mut chosen: Option<(
+            &'a ImplDecl,
+            &'a FnDecl,
+            HashMap<String, Type>,
+            HashMap<String, ConstArgValue>,
+        )> = None;
+        let templates = self.method_templates.clone();
+        for &(imp, m) in &templates {
+            if m.name != method {
+                continue;
+            }
+            let self_name = match &imp.self_ty {
+                Type::Named(n) => n.as_str(),
+                Type::Generic { name, .. } => name.as_str(),
+                _ => continue,
+            };
+            if self_name != root {
+                continue;
+            }
+            let (impl_map, impl_consts) = if imp.type_params.is_empty() {
+                if matches!(imp.self_ty, Type::Generic { .. }) {
+                    continue;
+                }
+                (HashMap::new(), HashMap::new())
+            } else {
+                let Some(rargs) = &recv_args else {
+                    continue;
+                };
+                let base_tparams = if let Some(st) = self.generic_structs.get(&root) {
+                    st.type_params.clone()
+                } else if let Some(en) = self.generic_enums.get(&root) {
+                    en.type_params.clone()
+                } else {
+                    continue;
+                };
+                let Some((imap, iconsts)) = self.match_impl_pattern(imp, &base_tparams, rargs)
+                else {
+                    continue;
+                };
+                (imap, iconsts)
+            };
+            if !self.bounds_satisfied(&imp.type_params, &impl_map) {
+                continue;
+            }
+            chosen = Some((imp, m, impl_map, impl_consts));
+            break;
+        }
+        let Some((imp, m, impl_map, impl_consts)) = chosen else {
+            return Ok(None);
+        };
+        let self_ty_spec = if let Some(spec) = named_spec {
+            spec
+        } else {
+            let Some(rargs) = &recv_args else {
+                return Ok(None);
+            };
+            match self.request_type_instance(&root, rargs, span) {
+                Some(spec) => spec,
+                None => return Err(()),
+            }
+        };
+        let mtparams = m.type_params.clone();
+        let param_tys: Vec<Type> = m
+            .params
+            .iter()
+            .map(|p| subst_type(&p.ty, &impl_map))
+            .collect();
+        let mut inferred = self.infer_type_args_from_field_values(&mtparams, &param_tys, args, map);
+        self.fill_inferred_type_defaults(&mtparams, &mut inferred);
+        let method_args =
+            match self.infer_type_args_prefix("方法", &m.name, span, &mtparams, &inferred) {
+                Some(v) => v,
+                None => return Err(()),
+            };
+        let method_args = match self.bind_args(&m.name, &mtparams, &method_args, span) {
+            Some(v) => v,
+            None => return Err(()),
+        };
+        let mut full_map = impl_map.clone();
+        for (p, a) in mtparams.iter().zip(method_args.iter()) {
+            if !p.is_const {
+                full_map.insert(p.name.clone(), a.clone());
+            }
+        }
+        if !self.check_bounds_map(&m.name, &mtparams, &full_map, span) {
+            return Err(());
+        }
+        let suffix = method_args
+            .iter()
+            .map(mangle_type)
+            .collect::<Vec<_>>()
+            .join("$");
+        let mangled = if suffix.is_empty() {
+            m.name.clone()
+        } else {
+            format!("{}${suffix}", m.name)
+        };
+        let key = (self_ty_spec.clone(), m.name.clone(), suffix.clone());
+        if self.method_dedup.contains(&key) {
+            return Ok(Some(mangled));
+        }
+        self.method_dedup.insert(key);
+        let mut consts = impl_consts;
+        let mut const_suffixes: HashMap<String, &'static str> = HashMap::new();
+        for p in &imp.type_params {
+            if p.is_const && consts.contains_key(&p.name) {
+                let kind = const_param_kind(p);
+                if const_kind_is_int(kind) {
+                    const_suffixes.insert(p.name.clone(), const_kind_name(kind));
+                }
+            }
+        }
+        let (_, method_consts, method_suffixes) = self.type_consts(&mtparams, &method_args);
+        consts.extend(method_consts);
+        const_suffixes.extend(method_suffixes);
+        let prev_consts = std::mem::take(&mut self.cur_consts);
+        let prev_suffixes = std::mem::take(&mut self.cur_const_suffixes);
+        self.cur_consts = consts;
+        self.cur_const_suffixes = const_suffixes;
+        let nf = self.rewrite_fn(m, &full_map, &mangled);
+        self.cur_consts = prev_consts;
+        self.cur_const_suffixes = prev_suffixes;
+        self.generated_impls.push(Item::Impl(ImplDecl {
+            attrs: imp.attrs.clone(),
+            type_params: Vec::new(),
+            trait_name: None,
+            trait_args: Vec::new(),
+            self_ty: Type::Named(self_ty_spec),
+            methods: vec![nf],
+            span: m.span,
+        }));
+        Ok(Some(mangled))
+    }
+
     /// GL-11a（2027-01-01）：裸 `Enum::Variant`/`Type::assoc` 路径——根名是用户泛型类型且**全部**参数
     /// 都有默认值时按默认值实例化（`Opt::Some(..)`/`Arr::Data(..)`/`Pair::new(..)`）；含无默认值参数时
     /// 报缺泛型实参（提示 turbofish）；非泛型类型/已实例化路径原样返回。
@@ -8809,12 +8988,20 @@ impl<'a> Mono<'a> {
                 method,
                 args,
                 span,
-            } => Expr::MethodCall {
-                recv: Box::new(self.rewrite_expr(recv, map)),
-                method: method.clone(),
-                args: args.iter().map(|a| self.rewrite_expr(a, map)).collect(),
-                span: *span,
-            },
+            } => {
+                let method_name = match self.try_generic_method_call(recv, method, args, map, *span)
+                {
+                    Ok(Some(name)) => name,
+                    Ok(None) => method.clone(),
+                    Err(()) => return Expr::Error(*span),
+                };
+                Expr::MethodCall {
+                    recv: Box::new(self.rewrite_expr(recv, map)),
+                    method: method_name,
+                    args: args.iter().map(|a| self.rewrite_expr(a, map)).collect(),
+                    span: *span,
+                }
+            }
             Expr::Index { base, index, span } => Expr::Index {
                 base: Box::new(self.rewrite_expr(base, map)),
                 index: Box::new(self.rewrite_expr(index, map)),
@@ -8932,6 +9119,7 @@ impl<'a> Mono<'a> {
             methods: imp
                 .methods
                 .iter()
+                .filter(|m| m.type_params.is_empty())
                 .map(|m| self.rewrite_fn(m, map, &m.name))
                 .collect(),
             span: imp.span,
@@ -9064,15 +9252,21 @@ impl<'a> Mono<'a> {
                 Some(Item::Trait(self.rewrite_trait(t, m)))
             }
             Item::Impl(imp) => {
-                if let Some(method) = imp.methods.iter().find(|x| !x.type_params.is_empty()) {
+                if imp.trait_name.is_some() && imp.methods.iter().any(|m| !m.type_params.is_empty())
+                {
+                    let method = imp
+                        .methods
+                        .iter()
+                        .find(|m| !m.type_params.is_empty())
+                        .expect("已检查存在泛型方法");
                     self.err(
                         codes::UNSUPPORTED,
                         method.span,
                         format!(
-                            "泛型方法 `{}<...>` 尚未实现（GL-04b S3 后续切片）",
+                            "trait impl 的方法级泛型参数 `{}<...>` 尚未支持（v1 仅 inherent 方法）",
                             method.name
                         ),
-                        "当前只支持 impl 级类型参数（`impl<T> Pair<T> { ... }`）",
+                        "把方法级泛型参数移到 impl 级，或使用 inherent impl 的泛型方法",
                     );
                     return Some(Item::Error);
                 }
@@ -9417,6 +9611,9 @@ impl<'a> Mono<'a> {
             }
             let mut methods = Vec::new();
             for m in &tpl.methods {
+                if !m.type_params.is_empty() {
+                    continue;
+                }
                 let nf = self.rewrite_fn(m, &map, &m.name);
                 methods.push(nf);
             }
@@ -9522,7 +9719,12 @@ impl<'a> Mono<'a> {
                 Item::Fn(f) => scan(&f.type_params),
                 Item::Struct(s) => scan(&s.type_params),
                 Item::Enum(e) => scan(&e.type_params),
-                Item::Impl(imp) => scan(&imp.type_params),
+                Item::Impl(imp) => {
+                    scan(&imp.type_params);
+                    for m in &imp.methods {
+                        scan(&m.type_params);
+                    }
+                }
                 Item::Trait(t) => scan(&t.type_params),
                 _ => {}
             }
@@ -9560,7 +9762,12 @@ impl<'a> Mono<'a> {
                 Item::Fn(f) => scan(&f.name, &f.type_params),
                 Item::Struct(s) => scan(&s.name, &s.type_params),
                 Item::Enum(e) => scan(&e.name, &e.type_params),
-                Item::Impl(imp) => scan("impl", &imp.type_params),
+                Item::Impl(imp) => {
+                    scan("impl", &imp.type_params);
+                    for m in &imp.methods {
+                        scan(&m.name, &m.type_params);
+                    }
+                }
                 Item::Trait(t) => scan(&t.name, &t.type_params),
                 _ => {}
             }
