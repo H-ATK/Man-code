@@ -7225,6 +7225,10 @@ fn main() i64 {{
     vec_push(vv, row)
     let wv: Vec<Vec<i64>> = vv.clone()
     if vec_len(wv) != 1usize {{ return 14i64 }}
+    let bx: Box<String> = box_new(string_from("box"))
+    let bxc: Box<String> = bx.clone()
+    let bxv: String = box_take(bxc)
+    if string_len(bxv) != 3usize {{ return 17i64 }}
     return 0i64
 }}
 "#

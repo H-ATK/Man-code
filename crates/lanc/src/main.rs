@@ -2244,6 +2244,13 @@ impl<T: Clone> Clone for Vec<T> {
         return out
     }
 }
+impl<T: Clone> Clone for Box<T> {
+    fn clone(&self) Box<T> {
+        let r: &T = &**self
+        let c: T = r.clone()
+        return box_new(c)
+    }
+}
 "#;
         let fid = sources.add(std::path::Path::new("<clone_trait>"), clone_src.to_string());
         let clone_ast = parse_with_file(clone_src, fid);
