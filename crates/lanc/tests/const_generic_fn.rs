@@ -4,7 +4,8 @@
 //! `for 整数范围`、`for` 数组遍历（数组字面量/重复/顶层 const 数组/const fn 返回数组/`&`·`&mut` 引用）、
 //! 局部赋值/复合赋值、`break`/`continue`、标量 `match`（字面量/`_` + 守卫）、
 //! `return ...`/尾表达式；函数作用域隔离且分支局部不外泄；递归有界、循环迭代预算 4096；
-//! 实参/默认值/布局数组长度内均可用。聚合返回 const fn 另支持元组解构（标识符/`_`/嵌套）与
+//! 实参/默认值/布局数组长度内均可用。聚合返回 const fn 另支持元组/结构体解构（元组：标识符/`_`/嵌套；
+//! 结构体：`Pair { a, b }`/`字段: 模式`/嵌套结构体）与
 //! `for` 数组遍历（数组字面量/重复/顶层 const 数组，含 const fn 返回数组与 `&`/`&mut` 引用）；`assert(cond[, msg])`、
 //! `assert_eq(a, b[, msg])`/`assert_ne(a, b[, msg])` 语句与枚举 `match`（变体/载荷绑定/守卫）亦支持
 //! （2027-01-02）；泛型枚举模式/普通函数/泛型函数/方法仍显式拒绝。
@@ -428,6 +429,28 @@ const fn sum_foreach_ctrl() usize {
     }
     return s
 }
+const fn mkdestr_struct(x: usize) Pair {
+    let p = Pair(x, x + 1usize)
+    let Pair { a, b } = p
+    return Pair(a + b, b)
+}
+const PDS: Pair = mkdestr_struct(3usize)
+const fn mkdestr_rename(x: usize) Pair {
+    let p = Pair(x, x * 2usize)
+    let Pair { a: left, b: _ } = p
+    return Pair(left, left + 1usize)
+}
+const PDR: Pair = mkdestr_rename(3usize)
+struct Nested {
+    p: Pair,
+    n: usize
+}
+const fn mkdestr_nested(x: usize) Pair {
+    let nst = Nested(Pair(x, x + 1usize), x + 2usize)
+    let Nested { p: Pair { a, b }, n } = nst
+    return Pair(a + b, n)
+}
+const PDN: Pair = mkdestr_nested(2usize)
 fn f<const N: usize = twice(3usize)>(x: [u8; N]) i64 {
     return N as i64
 }
@@ -531,6 +554,12 @@ fn main() i64 {
     if f::<sum_foreach_ref()>([0u8; 15]) != 15i64 { return 93i64 }
     if f::<sum_foreach_fn(4usize)>([0u8; 9]) != 9i64 { return 94i64 }
     if f::<sum_foreach_ctrl()>([0u8; 4]) != 4i64 { return 95i64 }
+    if f::<PDS.a>([0u8; 7]) != 7i64 { return 96i64 }
+    if f::<PDS.b>([0u8; 4]) != 4i64 { return 97i64 }
+    if f::<PDR.a>([0u8; 3]) != 3i64 { return 98i64 }
+    if f::<PDR.b>([0u8; 4]) != 4i64 { return 99i64 }
+    if f::<PDN.a>([0u8; 5]) != 5i64 { return 100i64 }
+    if f::<PDN.b>([0u8; 4]) != 4i64 { return 101i64 }
     return 0i64
 }
 "#;

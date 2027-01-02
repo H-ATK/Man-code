@@ -2450,7 +2450,13 @@ impl<'a> Mono<'a> {
     }
 
     /// 2027-01-02 GL-11a：把模式绑定到聚合表达式（标识符/`_`/嵌套元组）。
-    fn agg_bind_pat(&self, pat: &Pat, value: Expr, env: &mut AggEnv) -> Result<(), String> {
+    fn agg_bind_pat(
+        &self,
+        pat: &Pat,
+        value: Expr,
+        env: &mut AggEnv,
+        bound: &HashMap<String, ConstArgValue>,
+    ) -> Result<(), String> {
         match pat {
             Pat::Ident { name, .. } => {
                 env.declare(name.clone(), value);
@@ -2472,11 +2478,74 @@ impl<'a> Mono<'a> {
                     ));
                 }
                 for (p, v) in elems.iter().zip(vals.into_iter()) {
-                    self.agg_bind_pat(p, v, env)?;
+                    self.agg_bind_pat(p, v, env, bound)?;
                 }
                 Ok(())
             }
-            _ => Err("const fn 聚合返回时的解构模式暂只支持标识符/`_`/嵌套元组".to_string()),
+            // 2027-01-02 GL-11a：结构体解构 `let Pair { a, b } = p` / `let Wrap(x, _) = w`
+            // （含 `字段: 模式` 重命名/嵌套）。
+            Pat::Struct {
+                name, tuple, elems, ..
+            } => {
+                let value = self.const_aggregate_init(&value, bound, 0)?;
+                let value = self.expand_const_aggregate_init(value, bound)?;
+                let Expr::Call { callee, args, .. } = &value else {
+                    return Err(format!(
+                        "const fn 聚合返回时结构体解构的初值不是 `{name}(...)` 构造（暂只支持结构体构造/返回结构体的 const fn）"
+                    ));
+                };
+                let Expr::Path(sname, _) = callee.as_ref() else {
+                    return Err(format!(
+                        "const fn 聚合返回时结构体解构的初值不是 `{name}(...)` 构造（暂只支持结构体构造/返回结构体的 const fn）"
+                    ));
+                };
+                if sname != name {
+                    return Err(format!(
+                        "结构体解构模式 `{name}` 与初值构造 `{sname}` 不一致"
+                    ));
+                }
+                if *tuple {
+                    if elems.len() != args.len() {
+                        return Err(format!(
+                            "元组结构体模式有 {} 项，却匹配 {} 项",
+                            elems.len(),
+                            args.len()
+                        ));
+                    }
+                    for (p, v) in elems.iter().zip(args.clone().into_iter()) {
+                        self.agg_bind_pat(p, v, env, bound)?;
+                    }
+                } else {
+                    let Some(decl) = self.all_structs.get(name) else {
+                        return Err(format!("`{name}` 不是结构体，不能解构"));
+                    };
+                    let fields: Vec<String> = decl.fields.iter().map(|f| f.name.clone()).collect();
+                    for elem in elems {
+                        match elem {
+                            Pat::Ident { .. } => {}
+                            Pat::Field { .. } | Pat::Wild => {}
+                            _ => {
+                                return Err(
+                                    "const fn 聚合返回时具名结构体解构的元素暂只支持字段名/`字段: 模式`/`_`"
+                                        .to_string(),
+                                )
+                            }
+                        }
+                        let (field, pat) = match elem {
+                            Pat::Ident { name, .. } => (name.as_str(), elem),
+                            Pat::Field { name, pat, .. } => (name.as_str(), pat.as_ref()),
+                            Pat::Wild => continue,
+                            _ => unreachable!(),
+                        };
+                        let Some(idx) = fields.iter().position(|f| f == field) else {
+                            return Err(format!("结构体 `{name}` 没有字段 `{field}`"));
+                        };
+                        self.agg_bind_pat(pat, args[idx].clone(), env, bound)?;
+                    }
+                }
+                Ok(())
+            }
+            _ => Err("const fn 聚合返回时的解构模式暂只支持标识符/`_`/嵌套元组/结构体".to_string()),
         }
     }
 
@@ -2582,7 +2651,7 @@ impl<'a> Mono<'a> {
                     }
                     _ => {
                         let v = self.agg_value_expr(init, env, bound)?;
-                        self.agg_bind_pat(pat, v, env)?;
+                        self.agg_bind_pat(pat, v, env, bound)?;
                     }
                 }
                 Ok(AggFlow::Normal)

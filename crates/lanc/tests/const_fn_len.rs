@@ -3,7 +3,7 @@
 //! 覆盖：结构体字段长度、顶层 const 长度、数组/重复次数、组合表达式、简单 `if`/`else`、
 //! `while`/`loop`/`for 整数范围`、`for` 数组遍历（数组字面量/重复/顶层 const 数组/const fn 返回数组/`&`·`&mut` 引用）、
 //! 局部赋值/复合赋值、`break`/`continue`、标量 `match`
-//! （字面量/`_` + 守卫，含 bool/char/i64 负字面量模式）；聚合返回 const fn 另支持元组解构与
+//! （字面量/`_` + 守卫，含 bool/char/i64 负字面量模式）；聚合返回 const fn 另支持元组/结构体解构与
 //! `for` 数组遍历（数组字面量/重复/顶层 const 数组，含 `&`/`&mut` 引用）；`assert(cond[, msg])`、`assert_eq(a, b[, msg])`/
 //! `assert_ne(a, b[, msg])` 语句与枚举 `match`（变体/载荷绑定/守卫）亦支持；非 const/泛型枚举模式/
 //! 循环预算/arity/未使用参数错误/递归边界显式诊断。
@@ -417,6 +417,28 @@ const fn sum_foreach_ctrl() usize {
     }
     return s
 }
+const fn mkdestr_struct(x: usize) Pair {
+    let p = Pair(x, x + 1usize)
+    let Pair { a, b } = p
+    return Pair(a + b, b)
+}
+const PDS: Pair = mkdestr_struct(3usize)
+const fn mkdestr_rename(x: usize) Pair {
+    let p = Pair(x, x * 2usize)
+    let Pair { a: left, b: _ } = p
+    return Pair(left, left + 1usize)
+}
+const PDR: Pair = mkdestr_rename(3usize)
+struct Nested {
+    p: Pair,
+    n: usize
+}
+const fn mkdestr_nested(x: usize) Pair {
+    let nst = Nested(Pair(x, x + 1usize), x + 2usize)
+    let Nested { p: Pair { a, b }, n } = nst
+    return Pair(a + b, n)
+}
+const PDN: Pair = mkdestr_nested(2usize)
 struct Buf { data: [u8; add(2usize, 3usize)] }
 struct BufMax { data: [u8; maxv(3usize, 7usize)] }
 struct BufLoop { data: [u8; sum_to(4usize)] }
@@ -601,6 +623,18 @@ fn main() i64 {
     if sf4[8] != 0u8 { return 89i64 }
     let sf5: [u8; sum_foreach_ctrl()] = [0u8; 4]
     if sf5[3] != 0u8 { return 90i64 }
+    let pds0: [u8; PDS.a] = [0u8; 7]
+    if pds0[6] != 0u8 { return 91i64 }
+    let pds1: [u8; PDS.b] = [0u8; 4]
+    if pds1[3] != 0u8 { return 92i64 }
+    let pdr0: [u8; PDR.a] = [0u8; 3]
+    if pdr0[2] != 0u8 { return 93i64 }
+    let pdr1: [u8; PDR.b] = [0u8; 4]
+    if pdr1[3] != 0u8 { return 94i64 }
+    let pdn0: [u8; PDN.a] = [0u8; 5]
+    if pdn0[4] != 0u8 { return 95i64 }
+    let pdn1: [u8; PDN.b] = [0u8; 4]
+    if pdn1[3] != 0u8 { return 96i64 }
     return 0i64
 }
 "#;

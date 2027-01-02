@@ -4421,7 +4421,69 @@ impl Resolver<'_> {
                 }
                 Ok(())
             }
-            _ => Err("const fn 聚合返回时的解构模式暂只支持标识符/`_`/嵌套元组".to_string()),
+            // 2027-01-02 GL-11a：结构体解构 `let Pair { a, b } = p` / `let Wrap(x, _) = w`
+            // （含 `字段: 模式` 重命名/嵌套）。
+            ast::Pat::Struct {
+                name, tuple, elems, ..
+            } => {
+                use ast::Expr as E;
+                let value = self.agg_resolve_expr(&value)?;
+                let E::Call { callee, args, .. } = &value else {
+                    return Err(format!(
+                        "const fn 聚合返回时结构体解构的初值不是 `{name}(...)` 构造（暂只支持结构体构造/返回结构体的 const fn）"
+                    ));
+                };
+                let E::Path(sname, _) = callee.as_ref() else {
+                    return Err(format!(
+                        "const fn 聚合返回时结构体解构的初值不是 `{name}(...)` 构造（暂只支持结构体构造/返回结构体的 const fn）"
+                    ));
+                };
+                if sname != name {
+                    return Err(format!(
+                        "结构体解构模式 `{name}` 与初值构造 `{sname}` 不一致"
+                    ));
+                }
+                if *tuple {
+                    if elems.len() != args.len() {
+                        return Err(format!(
+                            "元组结构体模式有 {} 项，却匹配 {} 项",
+                            elems.len(),
+                            args.len()
+                        ));
+                    }
+                    for (p, v) in elems.iter().zip(args.clone().into_iter()) {
+                        self.agg_bind_pat(p, v, env)?;
+                    }
+                } else {
+                    let Some(decl) = self.struct_asts.get(name) else {
+                        return Err(format!("`{name}` 不是结构体，不能解构"));
+                    };
+                    let fields: Vec<String> = decl.fields.iter().map(|f| f.name.clone()).collect();
+                    for elem in elems {
+                        match elem {
+                            ast::Pat::Ident { .. } | ast::Pat::Field { .. } | ast::Pat::Wild => {}
+                            _ => {
+                                return Err(
+                                    "const fn 聚合返回时具名结构体解构的元素暂只支持字段名/`字段: 模式`/`_`"
+                                        .to_string(),
+                                )
+                            }
+                        }
+                        let (field, pat) = match elem {
+                            ast::Pat::Ident { name, .. } => (name.as_str(), elem),
+                            ast::Pat::Field { name, pat, .. } => (name.as_str(), pat.as_ref()),
+                            ast::Pat::Wild => continue,
+                            _ => unreachable!(),
+                        };
+                        let Some(idx) = fields.iter().position(|f| f == field) else {
+                            return Err(format!("结构体 `{name}` 没有字段 `{field}`"));
+                        };
+                        self.agg_bind_pat(pat, args[idx].clone(), env)?;
+                    }
+                }
+                Ok(())
+            }
+            _ => Err("const fn 聚合返回时的解构模式暂只支持标识符/`_`/嵌套元组/结构体".to_string()),
         }
     }
 
