@@ -301,6 +301,7 @@ store %struct.0 %t, ptr %dst
 - **只声明**：`extern "C" fn f(…);` 与 `extern "C" { … }` 块 → 产 LLVM `declare`；其它 ABI（`extern "system"` 等）显式 `E-UNSUPPORTED`（`resolve.rs:1283-1294`）；
 - **仍缺**：ABI 版本化、版本化结构体、回调 ABI、errno/对齐约定、Man↔C 双向互测 → 22 章 **GAP-10（未关闭）**。`#[no_mangle]`、`#[link_section("…")]` 已生效（facts §7/§12）。
 - ⚠️ 旧的"`extern "C"` 解析后没有任何消费者/没有 declare-only"表述已按事实删除。
+- **阶段 16（GL-11h / GAP-10）主线收口（2027-01-02，goal 第 23 轮）**：新增 `crates/lanc/tests/ffi_c_abi.rs` 2 tests（`extern "C"` 声明 + Man `extern "C" fn` 作为 C 回调传入 libc `qsort`；`#[repr(C)]` `Div { quot: i32, rem: i32 }` 接 libc `div` 结构体按值返回）2/2 通过；已落：`extern "C"` 定义/声明/声明块、`#[no_mangle]`、`#[link_section]`、`#[repr(C)]`、C 结构体布局/按值返回、C 回调（标量/指针参数）。**未做/移交**：ABI 版本化/版本化结构体、通用回调 ABI、可变参数 C 函数、errno 约定文档化、C 库显式链接（`#[link]`/`-l`）、Man↔C 双向互测、`GlobalAlloc`/`#[global_allocator]`/`Region`/`Result<_, AllocError>`（→阶段 17/最终验证）、TLS/threads/async（→阶段 29/最终验证）、`io::Error` 完整结构/`io::Write` trait（→阶段 17/最终验证）；**GAP-10/GL-11h 不关闭**。
 
 **R-12.3.4-d（必须）`repr(C)` 是**默认**布局，不是可选属性。**
 06 章已定：字段顺序不变、自然对齐、尾部补齐。因此 `#[repr(C)]` 在 struct 上**不改变任何东西**；
