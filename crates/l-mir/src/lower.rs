@@ -11659,9 +11659,18 @@ impl<'a> FnBuilder<'a> {
                                 refs.push(*inner);
                                 t = *inner;
                             }
-                            if let l_types::TyData::Vec(e) = self.types.data(t) {
-                                seq = Some((*e, 0u64, 8u64));
-                                vec_derefs.extend(refs);
+                            match self.types.data(t) {
+                                l_types::TyData::Vec(e) => {
+                                    seq = Some((*e, 0u64, 8u64));
+                                    vec_derefs.extend(refs);
+                                }
+                                // 2027-01-02 GL-11a：引用链指向固定数组——逐层 Deref 到数组值后
+                                // 走数组下标路径（运行期边界检查同数组）。
+                                l_types::TyData::Array { .. } => {
+                                    idx_base = t;
+                                    vec_derefs.extend(refs);
+                                }
+                                _ => {}
                             }
                         }
                     },
@@ -11744,7 +11753,7 @@ impl<'a> FnBuilder<'a> {
                 }
 
                 let mut place = self.lower_place(base)?;
-                for dt in &box_derefs {
+                for dt in &vec_derefs {
                     place.projections.push(Projection::Deref { ty: *dt });
                 }
                 // GAP-03 新批 R12：数组元素级部分初始化——常量下标 `arr[0]` 的读守卫放在**加完 Index 投影之后**
@@ -13995,9 +14004,16 @@ impl<'a> FnBuilder<'a> {
                                 refs.push(*inner);
                                 t = *inner;
                             }
-                            if let l_types::TyData::Vec(e) = self.types.data(t) {
-                                seq = Some((*e, 0u64, 8u64));
-                                vec_derefs.extend(refs);
+                            match self.types.data(t) {
+                                l_types::TyData::Vec(e) => {
+                                    seq = Some((*e, 0u64, 8u64));
+                                    vec_derefs.extend(refs);
+                                }
+                                l_types::TyData::Array { .. } => {
+                                    idx_base = t;
+                                    vec_derefs.extend(refs);
+                                }
+                                _ => {}
                             }
                         }
                     },
@@ -14072,7 +14088,7 @@ impl<'a> FnBuilder<'a> {
                     self.check_array_bounds_local(idx_local, idx_ty, array_len);
                 }
                 let mut place = self.try_place(base)?;
-                for dt in &box_derefs {
+                for dt in &vec_derefs {
                     place.projections.push(Projection::Deref { ty: *dt });
                 }
                 place.projections.push(Projection::Index {

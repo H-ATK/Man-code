@@ -7626,6 +7626,29 @@ impl Checker<'_> {
                         );
                     }
                 }
+                // 2027-01-02 GL-11a：引用到固定数组的常量下标同样在编译期查越界。
+                if let HirExprKind::Int { value, .. } = &index.kind {
+                    let mut t = idx_base;
+                    let mut through_ref = false;
+                    while let TyData::Ref { inner, .. } = self.types.data(t) {
+                        through_ref = true;
+                        t = *inner;
+                    }
+                    if through_ref {
+                        if let TyData::Array { len, .. } = self.types.data(t) {
+                            if *value >= *len {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::INDEX_OUT_OF_BOUNDS,
+                                        index.span,
+                                        format!("下标 {value} 越界：数组长度是 {len}"),
+                                    )
+                                    .with_help("下标必须小于数组长度；运行期越界会 panic"),
+                                );
+                            }
+                        }
+                    }
+                }
                 match self.types.data(idx_base).clone() {
                     TyData::Array { elem, .. } => Some(elem),
                     // L8：切片索引返回元素类型（运行期查边界，见 MIR 降级）
@@ -7669,6 +7692,9 @@ impl Checker<'_> {
                             t = *inner;
                         }
                         match self.types.data(t).clone() {
+                            // 2027-01-02 GL-11a：引用到固定数组（`&[T; N]`/`&&[T; N]`…）的
+                            // 下标自动逐层解引用到数组（与 Rust 一致；数组不要求元素 Copy）。
+                            TyData::Array { elem, .. } => Some(elem),
                             TyData::Vec(elem) => {
                                 if element_copyable(self.types, elem, 0) || self.place_ctx {
                                     Some(elem)
@@ -7697,7 +7723,7 @@ impl Checker<'_> {
                                         "只有数组、切片和 `Vec` 能下标访问",
                                     )
                                     .with_help(
-                                        "`a[i]` 里的 `a` 必须是 `[T; N]`、`&[T]`、`Vec<T>` 或引用链指向 `Vec<T>`",
+                                        "`a[i]` 里的 `a` 必须是 `[T; N]`、`&[T]`、`Vec<T>` 或引用链指向 `Vec<T>`/数组",
                                     ),
                                 );
                                 None
