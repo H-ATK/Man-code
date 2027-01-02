@@ -880,3 +880,47 @@ fn main() i64 {
     );
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// 2027-01-02 GL-11i：用户 `Drop` 类型禁止部分移出字段/元素（Rust E0509 语义）；
+/// 整体移动仍允许。否则 `Drop::drop` 会看到已移走字段或被静默跳过。
+#[test]
+fn moving_field_out_of_drop_type_is_rejected() {
+    let hdr = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
+    let defs = r#"
+struct Inner { id: i64, s: String }
+impl Drop for Inner {
+    fn drop(&mut self) {
+        print("I@{self.id}\n")
+    }
+}
+fn takes(s: String) {
+    let _ = s
+}
+fn take_inner(i: Inner) {
+    let _ = i
+}
+"#;
+    let cases = [
+        (
+            "let",
+            "fn main() i64 {\n    let i: Inner = Inner(3i64, string_from(\"aa\"))\n    let s: String = i.s\n    let _ = s\n    return 0i64\n}\n",
+        ),
+        (
+            "arg",
+            "fn main() i64 {\n    let i: Inner = Inner(3i64, string_from(\"aa\"))\n    takes(i.s)\n    return 0i64\n}\n",
+        ),
+    ];
+    for (tag, body) in cases {
+        let (ok, err) = check(&format!("{hdr}{defs}{body}"));
+        assert!(!ok, "[{tag}] 从 Drop 类型移出字段应被拒绝：{err}");
+        assert!(
+            err.contains("E-UNSUPPORTED") && err.contains("不能从实现 `Drop` 的类型中移出字段"),
+            "[{tag}] 应报 E-UNSUPPORTED + 移出 Drop 字段说明：{err}"
+        );
+    }
+    let whole = format!(
+        "{hdr}{defs}fn main() i64 {{\n    let i: Inner = Inner(3i64, string_from(\"aa\"))\n    take_inner(i)\n    return 0i64\n}}\n"
+    );
+    let (ok, err) = check(&whole);
+    assert!(ok, "整体移动用户 Drop 值应仍允许：{err}");
+}
