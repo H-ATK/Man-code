@@ -140,7 +140,29 @@ fn dump_item(out: &mut String, item: &Item, level: usize) {
                     None => String::new(),
                     Some(t) => format!(" {}", ty(t)),
                 };
-                let _ = writeln!(out, "fn {}({}){}", m.name, params.join(", "), ret);
+                let tp = if m.type_params.is_empty() {
+                    String::new()
+                } else {
+                    format!(
+                        "<{}>",
+                        m.type_params
+                            .iter()
+                            .map(|p| {
+                                if p.is_const {
+                                    format!(
+                                        "const {}: {}",
+                                        p.name,
+                                        p.const_ty.as_ref().map(ty).unwrap_or_default()
+                                    )
+                                } else {
+                                    p.name.clone()
+                                }
+                            })
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    )
+                };
+                let _ = writeln!(out, "fn {}{}({}){}", m.name, tp, params.join(", "), ret);
             }
         }
         Item::Impl(i) => {

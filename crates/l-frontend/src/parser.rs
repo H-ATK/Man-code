@@ -1413,6 +1413,7 @@ impl<'a> Parser<'a> {
         let start = self.span();
         self.expect(&TokenKind::Fn, "`fn`");
         let name = self.ident("方法名").unwrap_or_default();
+        let type_params = self.parse_type_params();
         let (receiver, params) = self.parse_params();
         let ret = if self.at(&TokenKind::LBrace)
             || self.at(&TokenKind::Newline)
@@ -1424,6 +1425,7 @@ impl<'a> Parser<'a> {
         };
         MethodSig {
             name,
+            type_params,
             receiver,
             params,
             ret,

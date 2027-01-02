@@ -2671,6 +2671,90 @@ impl<T> Maybe<T> {
     }
 }
 
+/// GL-04b：非泛型 trait + 非泛型 impl 的方法级泛型方法——trait 声明与 impl 的方法类型形参名可不同，
+/// 调用按接收者匹配 impl/trait 后推断方法类型实参，生成 `show$<args>` 具体方法并同步补出 trait 签名；
+/// 同时保留非泛型方法（`tag`）。
+#[test]
+fn trait_method_type_params_run() {
+    prepare("trait_method_generic");
+    let home = target_home("trait_method_generic");
+    let text = prog(
+        &[r#"trait Show {
+    fn show<T>(&self, x: T) T
+    fn tag(&self) i64
+}
+struct Boxed<T> {
+    value: T,
+}
+struct Leaf {
+    v: i64,
+}
+impl Show for Leaf {
+    fn show<U>(&self, x: U) U {
+        let _ = self.v
+        return x
+    }
+    fn tag(&self) i64 {
+        return self.v
+    }
+}"#],
+        r#"    let leaf: Leaf = Leaf(1i64)
+    let a: i64 = leaf.show(5i64)
+    if a != 5i64 { return 1i64 }
+    let b: i64 = leaf.show::<i64>(6i64)
+    if b != 6i64 { return 2i64 }
+    let c: i64 = leaf.show(7)
+    if c != 7i64 { return 3i64 }
+    let d: Boxed<i64> = leaf.show(Boxed(8i64))
+    if d.value != 8i64 { return 4i64 }
+    if leaf.tag() != 1i64 { return 5i64 }
+    return 0i64"#,
+    );
+    let src = source("trait_method_generic", "trait_method_generic.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(c, Some(0), "trait 方法级泛型正例应 exit 0：{out}{err}");
+    let (c, mir, err) = run_env(&home, &[], &["--emit-mir", sp]);
+    assert_eq!(c, Some(0), "--emit-mir 应成功：{err}");
+    for inst in ["show$i64", "show$g$Boxed$i64", "tag"] {
+        assert!(
+            mir.contains(inst),
+            "MIR 应含 trait 方法实例 {inst}：\n{mir}"
+        );
+    }
+}
+
+/// GL-04b：trait 方法级泛型的显式实参个数错误 → E-TYPE-MISMATCH；泛型 trait/泛型 impl 的
+/// 方法级泛型仍明确 E-UNSUPPORTED（不静默丢弃）。
+#[test]
+fn trait_method_type_params_negative() {
+    prepare("trait_method_generic_neg");
+    let home = target_home("trait_method_generic_neg");
+    let cases: &[(&str, &str, &str)] = &[
+        (
+            "arity",
+            "trait Show { fn show<T>(&self, x: T) T }\nstruct Leaf { v: i64 }\nimpl Show for Leaf {\n    fn show<U>(&self, x: U) U { return x }\n}\nfn main() i64 {\n    let leaf: Leaf = Leaf(1i64)\n    let a: i64 = leaf.show::<i64, u8>(5i64)\n    return a\n}\n",
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "generic_trait",
+            "trait Show<T> { fn show<U>(&self, x: U) U }\nstruct Leaf { v: i64 }\nfn main() i64 { return 0i64 }\n",
+            "E-UNSUPPORTED",
+        ),
+        (
+            "generic_impl",
+            "trait Show { fn show<U>(&self, x: U) U }\nstruct Boxed<T> { value: T }\nimpl<T> Show for Boxed<T> {\n    fn show<U>(&self, x: U) U { return x }\n}\nfn main() i64 { return 0i64 }\n",
+            "E-UNSUPPORTED",
+        ),
+    ];
+    for (name, text, code) in cases {
+        let src = source("trait_method_generic_neg", name, text);
+        let (c, out, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应被拒绝：{out}{err}");
+        assert!(err.contains(code), "[{name}] 应报 {code}：{err}");
+    }
+}
+
 /// GL-04b：方法级泛型 inherent 关联函数——`Pair::make::<V>` 隐藏/显式类型实参、方法级类型实参
 /// 由实参与返回期望共同推断，生成 `make$<args>` 实例并支持无后缀字面量与嵌套泛型实参。
 #[test]

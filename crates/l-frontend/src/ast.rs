@@ -138,6 +138,8 @@ pub struct TraitDecl {
 #[derive(Clone, Debug, PartialEq)]
 pub struct MethodSig {
     pub name: String,
+    /// GL-04b：trait 方法的方法级类型参数（`fn m<T>(&self, x: T) T`）。
+    pub type_params: Vec<TypeParam>,
     pub receiver: Option<Receiver>,
     pub params: Vec<Param>,
     pub ret: Option<Type>,
