@@ -4808,6 +4808,111 @@ fn main() i64 {{
     );
 }
 
+/// 2027-01-03 GL-11c R12：`Allocator` 默认方法 `alloc_zeroed`/`realloc`——自定义分配器
+/// 只实现 alloc/dealloc，即可经泛型 `A: Allocator` 继承默认实现；验证清零（Region
+/// reset 后覆盖脏内存）、成功 realloc 复制旧前缀、失败时旧块内容仍可读。
+#[test]
+fn host_std_alloc_allocator_zeroed_realloc_defaults() {
+    let home = prepare("home_allocator_zeroed_realloc");
+    let dir = prepare("allocator_zeroed_realloc");
+    let src = format!(
+        r#"{HDR}use std::alloc::Allocator
+use std::alloc::Layout
+use std::alloc::AllocError
+use std::alloc::Region
+#[repr(align(16))]
+static mut B: [u8; 64] = [0u8; 64]
+struct MyAlloc {{
+    r: Region
+}}
+impl Allocator for MyAlloc {{
+    unsafe fn alloc(&mut self, layout: Layout) Result<*mut u8, AllocError> {{
+        return std::alloc::region_try_alloc(&mut self.r, layout.size, layout.align)
+    }}
+    unsafe fn dealloc(&mut self, ptr: *mut u8, layout: Layout) {{
+        let _ = ptr
+        let _ = layout.size
+        let _ = layout.align
+    }}
+}}
+fn alloc_zeroed_with<A: Allocator>(a: &mut A, size: usize, align: usize) Result<*mut u8, AllocError> {{
+    let l = std::alloc::layout_new(size, align)
+    unsafe {{ return a.alloc_zeroed(l) }}
+}}
+fn realloc_with<A: Allocator>(a: &mut A, ptr: *mut u8, os: usize, oa: usize, ns: usize, na: usize) Result<*mut u8, AllocError> {{
+    let old = std::alloc::layout_new(os, oa)
+    let new = std::alloc::layout_new(ns, na)
+    unsafe {{ return a.realloc(ptr, old, new) }}
+}}
+fn main() i64 {{
+    let mut base: *mut u8 = 0i64 as *mut u8
+    unsafe {{ base = B as *mut u8 }}
+    let r = std::alloc::region_new(base, 64usize)
+    let mut a = MyAlloc(r)
+    let p = alloc_zeroed_with(&mut a, 8usize, 8usize)
+    let q: *mut u8 = match p {{
+        Result::Ok(x) => x,
+        Result::Err(_e) => {{ return 1i64 }}
+    }}
+    if q as usize == 0usize {{ return 2i64 }}
+    unsafe {{
+        *q = 1u8
+        *((q as usize + 7usize) as *mut u8) = 7u8
+    }}
+    let p2 = realloc_with(&mut a, q, 8usize, 8usize, 16usize, 8usize)
+    let q2: *mut u8 = match p2 {{
+        Result::Ok(x) => x,
+        Result::Err(_e) => {{ return 3i64 }}
+    }}
+    if q2 as usize == 0usize {{ return 4i64 }}
+    if (q2 as usize) % 8usize != 0usize {{ return 5i64 }}
+    unsafe {{
+        if *(q2) != 1u8 {{ return 6i64 }}
+        if *((q2 as usize + 7usize) as *mut u8) != 7u8 {{ return 7i64 }}
+    }}
+    let fail = realloc_with(&mut a, q2, 16usize, 8usize, 1000usize, 8usize)
+    match fail {{
+        Result::Ok(_x) => {{ return 8i64 }}
+        Result::Err(e) => {{
+            if e != AllocError::OutOfMemory {{ return 9i64 }}
+        }}
+    }}
+    unsafe {{
+        if *(q2) != 1u8 {{ return 10i64 }}
+        if *((q2 as usize + 7usize) as *mut u8) != 7u8 {{ return 11i64 }}
+    }}
+    // 让底层内存复用并带旧数据，再验证默认 alloc_zeroed 会真正清零。
+    std::alloc::region_reset(&mut a.r)
+    let z = alloc_zeroed_with(&mut a, 8usize, 8usize)
+    let qz: *mut u8 = match z {{
+        Result::Ok(x) => x,
+        Result::Err(_e) => {{ return 12i64 }}
+    }}
+    unsafe {{
+        if *(qz) != 0u8 {{ return 13i64 }}
+        if *((qz as usize + 7usize) as *mut u8) != 0u8 {{ return 14i64 }}
+    }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(
+        c,
+        Some(0),
+        "Allocator 默认零初始化/重分配程序应 exit 0：{out}{err}"
+    );
+    let (c2, out2, err2) = run_env(&home, &["--check", "--freestanding", &sp], &[]);
+    assert_eq!(
+        c2,
+        Some(0),
+        "Allocator 默认方法应可在 freestanding 检查：{out2}{err2}"
+    );
+}
+
 /// 2027-01-02 GL-11c R12：`std::alloc::layout_try_new(size, align)` 校验 Layout 不变量——
 /// align 合法且 size+align-1 不溢出返回 Ok(Layout)，否则 Err(InvalidLayout)。
 #[test]

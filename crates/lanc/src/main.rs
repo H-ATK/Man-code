@@ -1326,7 +1326,61 @@ fn run_main() -> ExitCode {
         }
         if uses_allocator_trait {
             trait_src.push_str(
-                "trait Allocator {\n    unsafe fn alloc(&mut self, layout: Layout) Result<*mut u8, AllocError>\n    unsafe fn dealloc(&mut self, ptr: *mut u8, layout: Layout)\n}\nimpl Allocator for Region {\n    unsafe fn alloc(&mut self, layout: Layout) Result<*mut u8, AllocError> {\n        return std::alloc::region_try_alloc(self, layout.size, layout.align)\n    }\n    unsafe fn dealloc(&mut self, ptr: *mut u8, layout: Layout) {\n        let _ = ptr\n        let _ = layout.size\n        let _ = layout.align\n    }\n}\n",
+                r#"trait Allocator {
+    unsafe fn alloc(&mut self, layout: Layout) Result<*mut u8, AllocError>
+    unsafe fn dealloc(&mut self, ptr: *mut u8, layout: Layout)
+    unsafe fn alloc_zeroed(&mut self, layout: Layout) Result<*mut u8, AllocError> {
+        let mut r: Result<*mut u8, AllocError> = Result::Err(AllocError::OutOfMemory)
+        unsafe { r = self.alloc(layout) }
+        match r {
+            Result::Ok(p) => {
+                let mut i: usize = 0usize
+                while i < layout.size {
+                    unsafe {
+                        let q = (p as usize + i) as *mut u8
+                        *q = 0u8
+                    }
+                    i = i + 1usize
+                }
+                return Result::Ok(p)
+            }
+            Result::Err(e) => { return Result::Err(e) }
+        }
+    }
+    unsafe fn realloc(&mut self, ptr: *mut u8, old: Layout, new: Layout) Result<*mut u8, AllocError> {
+        let mut r: Result<*mut u8, AllocError> = Result::Err(AllocError::OutOfMemory)
+        unsafe { r = self.alloc(new) }
+        match r {
+            Result::Ok(np) => {
+                let mut n: usize = old.size
+                if new.size < n { n = new.size }
+                let mut i: usize = 0usize
+                while i < n {
+                    unsafe {
+                        let src = (ptr as usize + i) as *const u8
+                        let dst = (np as usize + i) as *mut u8
+                        *dst = *src
+                    }
+                    i = i + 1usize
+                }
+                unsafe { self.dealloc(ptr, old) }
+                return Result::Ok(np)
+            }
+            Result::Err(e) => { return Result::Err(e) }
+        }
+    }
+}
+impl Allocator for Region {
+    unsafe fn alloc(&mut self, layout: Layout) Result<*mut u8, AllocError> {
+        return std::alloc::region_try_alloc(self, layout.size, layout.align)
+    }
+    unsafe fn dealloc(&mut self, ptr: *mut u8, layout: Layout) {
+        let _ = ptr
+        let _ = layout.size
+        let _ = layout.align
+    }
+}
+"#,
             );
         }
         let fid = sources.add(
