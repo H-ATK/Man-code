@@ -10197,6 +10197,8 @@ impl<'a> FnBuilder<'a> {
                         ty,
                     }),
                     HirCallee::OnceNew => Some(Rvalue::MakeHidden { payload: None, ty }),
+                    // 2027-01-03 GL-11c R13：`zeroed() -> T` 零化（复用隐藏布局的全零构造）。
+                    HirCallee::Zeroed => Some(Rvalue::MakeHidden { payload: None, ty }),
                     // GL-04c M1（task-147）：`spin_lock(&lock)` —— CAS acquire（success=acq_rel, failure=acquire）；guard=锁地址
                     HirCallee::SpinLock => Some(Rvalue::SpinAcquire {
                         ptr: lowered.first()?.clone(),

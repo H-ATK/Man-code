@@ -1474,6 +1474,17 @@ impl Allocator for Region {
                     && (u.path[2] == "ManuallyDrop" || u.path[2] == "forget")
         )
     });
+    // 2027-01-03 GL-11c R13：`std::mem::MaybeUninit`——导入时注入泛型定义。
+    let uses_maybe_uninit = program.items.iter().any(|it| {
+        matches!(
+            it,
+            l_frontend::ast::Item::Use(u)
+                if u.path.len() == 3
+                    && u.path[0] == "std"
+                    && u.path[1] == "mem"
+                    && u.path[2] == "MaybeUninit"
+        )
+    });
     // 2027-01-03 GL-11c R13：`std::sync::Ordering`（原子内存序枚举）——导入时注入枚举。
     let uses_ordering = program.items.iter().any(|it| {
         matches!(
@@ -1837,6 +1848,38 @@ unsafe fn forget<T>(value: T) {
             return ExitCode::FAILURE;
         }
         program.items.extend(md_ast.program.items);
+    }
+
+    if uses_maybe_uninit {
+        // v1：`MaybeUninit<T>` 按类型包装内部值；`uninit()` 以 all-zero 位模式表示未初始化存储
+        // （仅可零化类型可用 zeroed()，见 checker），`assume_init` 为 unsafe（调用者保证已初始化）。
+        // 内部值不运行 Drop（l-types `is_maybe_uninit` 同 ManuallyDrop）。
+        let mu_src = r#"struct MaybeUninit<T> {
+    value: T,
+}
+impl<T> MaybeUninit<T> {
+    fn new(value: T) MaybeUninit<T> {
+        return MaybeUninit(value)
+    }
+    fn uninit() MaybeUninit<T> {
+        unsafe {
+            return MaybeUninit(std::mem::zeroed())
+        }
+    }
+    unsafe fn assume_init(self) T {
+        return self.value
+    }
+}
+"#;
+        let fid = sources.add(
+            std::path::Path::new("<mem_maybe_uninit>"),
+            mu_src.to_string(),
+        );
+        let mu_ast = parse_with_file(mu_src, fid);
+        if report_map(&sources, diag_json, &mu_ast.diags) {
+            return ExitCode::FAILURE;
+        }
+        program.items.extend(mu_ast.program.items);
     }
 
     if uses_ordering {

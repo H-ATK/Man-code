@@ -316,3 +316,36 @@ fn manually_drop_suppresses_inner_drop() {
     assert!(!t.data(md_i64).needs_drop(&t), "ManuallyDrop<i64> 无析构");
     assert!(t.data(md_i64).is_copy(&t), "ManuallyDrop<i64> 仍 Copy");
 }
+
+/// 2027-01-03 GL-11c R13：`MaybeUninit<T>` 可能未初始化，按定义不运行内部值的析构
+/// （mono 名 `MaybeUninit$...`）；Send/Sync/Copy 仍按内部 T 推导。
+#[test]
+fn maybe_uninit_suppresses_inner_drop() {
+    let mut t = table();
+    let string = t.string_ty();
+    let mu_string = t.define_struct("MaybeUninit$String", vec![("value".to_string(), string)]);
+    assert!(
+        !t.data(mu_string).needs_drop(&t),
+        "MaybeUninit<String> 不应析构内部 String"
+    );
+    assert!(
+        !t.data(mu_string).is_copy(&t),
+        "MaybeUninit<String> 仍非 Copy"
+    );
+    let i64_ty = t.i64();
+    let mu_i64 = t.define_struct("MaybeUninit$i64", vec![("value".to_string(), i64_ty)]);
+    assert!(!t.data(mu_i64).needs_drop(&t), "MaybeUninit<i64> 无析构");
+    assert!(t.data(mu_i64).is_copy(&t), "MaybeUninit<i64> 仍 Copy");
+    assert_eq!(
+        send_sync(&t, mu_i64),
+        (true, true),
+        "MaybeUninit<i64> 的 Send/Sync 随内部 T"
+    );
+    let raw = t.ptr(true, i64_ty);
+    let mu_raw = t.define_struct("MaybeUninit$raw", vec![("value".to_string(), raw)]);
+    assert_eq!(
+        send_sync(&t, mu_raw),
+        (false, false),
+        "MaybeUninit<raw> 非 Send/非 Sync"
+    );
+}

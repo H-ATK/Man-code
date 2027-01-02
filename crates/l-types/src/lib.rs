@@ -36,6 +36,12 @@ fn is_manually_drop(name: &str) -> bool {
     name == "ManuallyDrop" || name.starts_with("ManuallyDrop$")
 }
 
+/// 2027-01-03 GL-11c R13：`MaybeUninit<T>` 可能未初始化，**不运行**内部值的析构
+/// （mono 后带 `$` 类型实参后缀）；与 ManuallyDrop 同样按 `needs_drop=false` 处理。
+fn is_maybe_uninit(name: &str) -> bool {
+    name == "MaybeUninit" || name.starts_with("MaybeUninit$")
+}
+
 // ----------------------------------------------------------------------
 // 目标信息
 // ----------------------------------------------------------------------
@@ -537,7 +543,7 @@ impl TyData {
             TyData::Struct(id) => table
                 .struct_def(*id)
                 .map(|def| {
-                    if is_manually_drop(&def.name) {
+                    if is_manually_drop(&def.name) || is_maybe_uninit(&def.name) {
                         return false;
                     }
                     // 23 章 SYN-2：`CriticalSection` 令牌析构必须恢复先前的 IF（见 codegen drop glue）

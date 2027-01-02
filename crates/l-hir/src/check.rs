@@ -7249,6 +7249,59 @@ impl Checker<'_> {
                         }
                         Some(unit)
                     }
+                    // 2027-01-03 GL-11c R13：`zeroed() -> T` 零化内建（unsafe；类型由期望类型推断）。
+                    Callee::Zeroed => {
+                        if !args.is_empty() {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`zeroed` 不需要参数：类型由期望类型推断（`let x: T = zeroed()`）",
+                            ));
+                            return None;
+                        }
+                        if self.unsafe_depth == 0 {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSAFE_REQUIRED,
+                                    expr.span,
+                                    "`zeroed` 必须在 `unsafe` 块内调用：它按位零初始化任意类型",
+                                )
+                                .with_help(
+                                    "写 `let x: T = ...; unsafe { x = zeroed() }`；未初始化存储请用 `MaybeUninit`",
+                                ),
+                            );
+                        }
+                        let Some(want) = expected else {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::INFER_AMBIGUOUS,
+                                    expr.span,
+                                    "无法推断 `zeroed` 的结果类型",
+                                )
+                                .with_help(
+                                    "写 `let x: T = ...; unsafe { x = zeroed() }`，或使用 `MaybeUninit::uninit()`",
+                                ),
+                            );
+                            return None;
+                        };
+                        if !zeroable_ok(self.types, want, 0) {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    expr.span,
+                                    format!(
+                                        "`zeroed` 暂不支持类型 `{}`：零位模式必须是合法值",
+                                        self.type_name(want)
+                                    ),
+                                )
+                                .with_help(
+                                    "v1 仅支持标量/数组/元组/纯数据 struct；枚举、引用与所有权类型请改用 `MaybeUninit::new(value)`",
+                                ),
+                            );
+                            return None;
+                        }
+                        Some(want)
+                    }
                     // GL-04a：`drop(v)`（内建，不是关键字）。v1 只接受直接局部；
                     // 移动后的不可用由 MIR 的 move 检查负责。
                     Callee::Drop => {
@@ -12828,6 +12881,35 @@ fn user_copy_elem_ok(types: &TypeTable, ty: TyId, depth: u32) -> bool {
                         .iter()
                         .all(|t| user_copy_elem_ok(types, *t, depth + 1))
                 })
+            })
+            .unwrap_or(false),
+        _ => false,
+    }
+}
+
+/// 2027-01-03 GL-11c R13：`zeroed()`/`MaybeUninit::<T>::uninit()` 的可零化类型判据——
+/// 零位模式必须是合法值：标量（整数/浮点/bool/char/unit）、数组、元组、纯数据 struct
+/// （逐字段递归）。排除枚举（显式判别式可能非 0）、引用/裸指针/函数指针/切片/`str`/`Format`/
+/// 闭包/`dyn`，以及含所有权/同步/能力/隐藏布局的类型（`String`/`Vec`/`Box`/`HashMap`/`Shared`/
+/// `Atomic`/`Volatile`/`Mmio`/`Cap`/`CriticalSection`/`ManuallyDrop`/`MaybeUninit` 等）。
+fn zeroable_ok(types: &TypeTable, ty: TyId, depth: u32) -> bool {
+    if depth > 16 {
+        return false;
+    }
+    match types.data(ty) {
+        TyData::Int { .. } | TyData::Float { .. } | TyData::Bool | TyData::Char | TyData::Unit => {
+            true
+        }
+        TyData::Array { elem, .. } => zeroable_ok(types, *elem, depth + 1),
+        TyData::Tuple(items) => items.iter().all(|t| zeroable_ok(types, *t, depth + 1)),
+        TyData::Struct(id) => types
+            .struct_def(*id)
+            .map(|def| {
+                def.name != l_types::CRITICAL_SECTION_TYPE
+                    && def
+                        .fields
+                        .iter()
+                        .all(|f| zeroable_ok(types, f.ty, depth + 1))
             })
             .unwrap_or(false),
         _ => false,

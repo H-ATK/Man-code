@@ -585,6 +585,9 @@ pub enum Callee {
     MemReplace,
     /// GAP-03 新批 R10：`mem_swap(&mut T, &mut T)`——交换两处 `*a`/`*b` 的值（不析构）。
     MemSwap,
+    /// 2027-01-03 GL-11c R13：`zeroed() -> T` 编译期零化内建（unsafe；T 由期望类型推断；
+    /// 只允许零位模式合法的类型）。lower 复用 `Rvalue::MakeHidden { payload: None }`。
+    Zeroed,
     /// L9a：间接调用（callee 表达式的类型必须是 `fn(...) -> R`）
     Indirect {
         callee: Box<HirExpr>,

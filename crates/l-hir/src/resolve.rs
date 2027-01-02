@@ -2102,7 +2102,12 @@ impl Resolver<'_> {
             && u.path.get(1).map(|s| s == "mem").unwrap_or(false)
             && u.path
                 .last()
-                .map(|s| matches!(s.as_str(), "ManuallyDrop" | "forget"))
+                .map(|s| {
+                    matches!(
+                        s.as_str(),
+                        "ManuallyDrop" | "forget" | "MaybeUninit" | "zeroed"
+                    )
+                })
                 .unwrap_or(false);
         let ordering_import = u.path.first().map(|s| s == "std").unwrap_or(false)
             && u.path.get(1).map(|s| s == "sync").unwrap_or(false)
@@ -2182,7 +2187,11 @@ impl Resolver<'_> {
                 || (module == "io" && member == "Write")
                 || (module == "io" && member == "BufWriter")
                 || (module == "cell" && matches!(member.as_str(), "Cell" | "RefCell"))
-                || (module == "mem" && matches!(member.as_str(), "ManuallyDrop" | "forget"))
+                || (module == "mem"
+                    && matches!(
+                        member.as_str(),
+                        "ManuallyDrop" | "forget" | "MaybeUninit" | "zeroed"
+                    ))
             {
                 return;
             }
@@ -9797,6 +9806,7 @@ impl Resolver<'_> {
                     // GAP-03 新批 R10：不析构的替换/交换原语（GL-04a/GL-11c）
                     "mem_replace" => return Callee::MemReplace,
                     "mem_swap" => return Callee::MemSwap,
+                    "zeroed" => return Callee::Zeroed,
                     "assert" => return Callee::Assert,
                     "assert_eq" => return Callee::AssertEq,
                     "assert_ne" => return Callee::AssertNe,
@@ -10777,6 +10787,7 @@ fn builtin_path_alias(path: &[String]) -> Option<Callee> {
             "drop" => Some(Callee::Drop),
             "replace" => Some(Callee::MemReplace),
             "swap" => Some(Callee::MemSwap),
+            "zeroed" => Some(Callee::Zeroed),
             _ => None,
         },
         _ => None,

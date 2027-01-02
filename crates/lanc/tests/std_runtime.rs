@@ -6514,6 +6514,190 @@ fn main() i64 {{
     );
 }
 
+/// 2027-01-03 GL-11c R13：R-13.3.4-h `MaybeUninit<T>` v1——`new`/`uninit`（uninit 以
+/// all-zero 位模式表示未初始化存储，仅可零化类型可用）/ unsafe `assume_init`（值接收者，
+/// 调用者保证已初始化）；内部值不运行 Drop；`zeroed()` 为 unsafe 内建并由期望类型推断。
+#[test]
+fn std_mem_maybe_uninit_zeroable_and_assume_init() {
+    let home = prepare("home_maybe_uninit");
+    let dir = prepare("maybe_uninit");
+    let src = format!(
+        r#"{HDR}use std::mem::MaybeUninit
+use std::mem::zeroed
+static mut DROPS: AtomicU64 = 0
+struct T {{
+    v: i64,
+}}
+impl Drop for T {{
+    fn drop(&mut self) {{
+        unsafe {{ let _ = atomic_fetch_add_u64(DROPS, 1u64, 4u32) }}
+    }}
+}}
+fn take(w: MaybeUninit<T>) T {{
+    unsafe {{ return w.assume_init() }}
+}}
+fn baseline() {{
+    let t: T = T(1i64)
+    let _ = t.v
+}}
+fn wrap_only() {{
+    let m: MaybeUninit<T> = MaybeUninit::new(T(2i64))
+    let _ = m
+}}
+fn recover() {{
+    let m: MaybeUninit<T> = MaybeUninit::new(T(3i64))
+    let t: T = take(m)
+    let _ = t.v
+}}
+fn main() i64 {{
+    let m: MaybeUninit<i64> = MaybeUninit::uninit()
+    let mut x: i64 = 99i64
+    unsafe {{ x = m.assume_init() }}
+    if x != 0i64 {{ return 1i64 }}
+    let arr: MaybeUninit<[u8; 4]> = MaybeUninit::uninit()
+    let mut a: [u8; 4] = [9u8; 4]
+    unsafe {{ a = arr.assume_init() }}
+    if a[0] != 0u8 {{ return 2i64 }}
+    if a[3] != 0u8 {{ return 3i64 }}
+    let mut z: u64 = 1u64
+    unsafe {{ z = zeroed() }}
+    if z != 0u64 {{ return 4i64 }}
+    let mut a0: u64 = 0u64
+    unsafe {{ a0 = atomic_load_u64(DROPS, 4u32) }}
+    if a0 != 0u64 {{ return 5i64 }}
+    baseline()
+    let mut a1: u64 = 0u64
+    unsafe {{ a1 = atomic_load_u64(DROPS, 4u32) }}
+    if a1 != 1u64 {{ return 6i64 }}
+    wrap_only()
+    let mut a2: u64 = 0u64
+    unsafe {{ a2 = atomic_load_u64(DROPS, 4u32) }}
+    if a2 != 1u64 {{ return 7i64 }}
+    recover()
+    let mut a3: u64 = 0u64
+    unsafe {{ a3 = atomic_load_u64(DROPS, 4u32) }}
+    if a3 != 2u64 {{ return 8i64 }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "MaybeUninit 程序应 exit 0：{out}{err}");
+    let (c2, out2, err2) = run_env(&home, &["--check", "--freestanding", &sp], &[]);
+    assert_eq!(
+        c2,
+        Some(0),
+        "MaybeUninit 应可在 freestanding 检查：{out2}{err2}"
+    );
+
+    // 负例 1：安全上下文调用 unsafe `assume_init` → E-UNSAFE-REQUIRED。
+    let bad_safe = format!(
+        r#"{HDR}use std::mem::MaybeUninit
+fn main() i64 {{
+    let m: MaybeUninit<i64> = MaybeUninit::uninit()
+    let x: i64 = m.assume_init()
+    return 0i64
+}}
+"#
+    );
+    let p_safe = dir.join("bad_safe_assume_init.man");
+    std::fs::write(&p_safe, bad_safe).expect("写源码");
+    let sp_safe = p_safe.to_str().expect("utf8").to_string();
+    let (c3, out3, err3) = run_env(&home, &["--check", &sp_safe], &[]);
+    assert_eq!(c3, Some(1), "安全上下文 assume_init 应被拒：{out3}{err3}");
+    assert!(
+        err3.contains("E-UNSAFE-REQUIRED"),
+        "assume_init 在安全上下文应报 E-UNSAFE-REQUIRED：{out3}{err3}"
+    );
+
+    // 负例 2：安全上下文调用 unsafe `zeroed` → E-UNSAFE-REQUIRED。
+    let bad_zeroed = format!(
+        r#"{HDR}fn main() i64 {{
+    let x: i64 = zeroed()
+    return 0i64
+}}
+"#
+    );
+    let p_zeroed = dir.join("bad_safe_zeroed.man");
+    std::fs::write(&p_zeroed, bad_zeroed).expect("写源码");
+    let sp_zeroed = p_zeroed.to_str().expect("utf8").to_string();
+    let (c4, out4, err4) = run_env(&home, &["--check", &sp_zeroed], &[]);
+    assert_eq!(c4, Some(1), "安全上下文 zeroed 应被拒：{out4}{err4}");
+    assert!(
+        err4.contains("E-UNSAFE-REQUIRED"),
+        "zeroed 在安全上下文应报 E-UNSAFE-REQUIRED：{out4}{err4}"
+    );
+
+    // 负例 3：MaybeUninit<T> 与 T 类型不同 → 不能直接赋值（类型层表达未初始化）。
+    let bad_type = format!(
+        r#"{HDR}use std::mem::MaybeUninit
+fn main() i64 {{
+    let m: MaybeUninit<i64> = MaybeUninit::uninit()
+    let x: i64 = m
+    return 0i64
+}}
+"#
+    );
+    let p_type = dir.join("bad_type_confusion.man");
+    std::fs::write(&p_type, bad_type).expect("写源码");
+    let sp_type = p_type.to_str().expect("utf8").to_string();
+    let (c5, out5, err5) = run_env(&home, &["--check", &sp_type], &[]);
+    assert_eq!(c5, Some(1), "MaybeUninit 直接赋给 T 应被拒：{out5}{err5}");
+    assert!(
+        err5.contains("E-TYPE-MISMATCH"),
+        "MaybeUninit<T> 与 T 类型不同应报 E-TYPE-MISMATCH：{out5}{err5}"
+    );
+
+    // 负例 4：零位非法类型（String、枚举）不能用 uninit()。
+    let bad_string = format!(
+        r#"{HDR}use std::mem::MaybeUninit
+fn main() i64 {{
+    let m: MaybeUninit<String> = MaybeUninit::uninit()
+    let _ = m
+    return 0i64
+}}
+"#
+    );
+    let p_string = dir.join("bad_uninit_string.man");
+    std::fs::write(&p_string, bad_string).expect("写源码");
+    let sp_string = p_string.to_str().expect("utf8").to_string();
+    let (c6, out6, err6) = run_env(&home, &["--check", &sp_string], &[]);
+    assert_eq!(
+        c6,
+        Some(1),
+        "MaybeUninit<String>::uninit 应被拒：{out6}{err6}"
+    );
+    assert!(
+        err6.contains("E-UNSUPPORTED") && err6.contains("零位"),
+        "非可零化类型应报 E-UNSUPPORTED 零位错误：{out6}{err6}"
+    );
+    let bad_enum = format!(
+        r#"{HDR}use std::mem::MaybeUninit
+fn main() i64 {{
+    let m: MaybeUninit<Option<i64>> = MaybeUninit::uninit()
+    let _ = m
+    return 0i64
+}}
+"#
+    );
+    let p_enum = dir.join("bad_uninit_enum.man");
+    std::fs::write(&p_enum, bad_enum).expect("写源码");
+    let sp_enum = p_enum.to_str().expect("utf8").to_string();
+    let (c7, out7, err7) = run_env(&home, &["--check", &sp_enum], &[]);
+    assert_eq!(
+        c7,
+        Some(1),
+        "MaybeUninit<Option<i64>>::uninit 应被拒：{out7}{err7}"
+    );
+    assert!(
+        err7.contains("E-UNSUPPORTED") && err7.contains("零位"),
+        "枚举应报 E-UNSUPPORTED 零位错误：{out7}{err7}"
+    );
+}
+
 /// 2027-01-03 GL-11c R13：类型化固定池 `Pool<T,N>`/`Slot<T>` 手工归还 v1（Slot 仅保存
 /// value+index，不保存 Pool 指针，因此移动 Pool 安全；RAII 自动归还需生命周期，仍待续）。
 #[test]
