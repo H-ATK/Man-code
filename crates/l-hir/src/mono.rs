@@ -8,11 +8,12 @@
 //! v1 约束（S1 切片）：
 //! - 泛型函数（`fn f<T>(x: T) T`）+ 显式 turbofish 调用；去重、预算 `E-MONO-BUDGET`、mangling `l.<f>$<args>`。
 //! - 泛型 struct/enum/impl/trait 在 S2/S3/S4 切片实现；本切片遇到时给明确 `E-UNSUPPORTED`（struct/enum 留给 resolve 既有拒绝）。
-//! - 约束 `T: Copy/Send/Sync`（S5）：内建谓词校验，不满足报 `E-TRAIT-BOUND`；未知约束 `E-UNSUPPORTED`。
+//! - 约束 `T: Copy/Send/Sync`（内建谓词）或已声明的非泛型 trait（按 impl 匹配求解）：
+//!   不满足报 `E-TRAIT-BOUND`；未知/泛型 trait 约束报 `E-UNSUPPORTED`。
 //! - 预算（S5）：实例数 4096 / 单泛型 256 / 估算 IR 体量 8MiB（`E-MONO-BUDGET`；环境变量可覆盖）。
 
 use std::cell::RefCell;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use l_frontend::ast::{
     self, Block, Expr, FnDecl, ImplDecl, Item, MatchArm, MatchPat, Pat, Stmt, StructDecl,
@@ -1206,10 +1207,18 @@ struct Mono<'a> {
     ty_queue: VecDeque<(String, String, Vec<Type>, Span)>,
     enum_queue: VecDeque<(String, String, Vec<Type>, Span)>,
     generic_impls: Vec<&'a ImplDecl>,
+    /// 非泛型 trait 名（可作为用户 trait bound 约束；泛型 trait 声明仍 E-UNSUPPORTED）。
+    trait_names: HashSet<String>,
+    /// 声明了类型参数的 trait 名（仅用于 bound 诊断，不参与求解）。
+    generic_trait_names: HashSet<String>,
+    /// 全部 trait impl 模板（`impl Trait for Type`；用户 trait bound 求解用）。
+    trait_impls: Vec<&'a ImplDecl>,
     /// 2027-01-02 GL-04a（D68-R8）：有 `impl Drop` 的用户类型名（AST 级 Copy 判定用：
     /// Drop 类型一律非 Copy，即使字段全可复制）。
     drop_types: std::collections::HashSet<String>,
     inst_types: HashMap<String, InstType>,
+    /// 单态化类型实例名 → (泛型基名, 实参类型)；用户 trait bound 求解时还原 `Wrap$Leaf` → `Wrap<Leaf>`。
+    inst_type_sources: HashMap<String, (String, Vec<Type>)>,
     all_structs: HashMap<String, &'a StructDecl>,
     all_enums: HashMap<String, &'a ast::EnumDecl>,
     generated: Vec<Item>,
@@ -1359,6 +1368,22 @@ impl<'a> Mono<'a> {
                 }
             }
         }
+        let mut trait_names = HashSet::new();
+        let mut generic_trait_names = HashSet::new();
+        let mut trait_impls = Vec::new();
+        for item in &program.items {
+            match item {
+                Item::Trait(t) => {
+                    if t.type_params.is_empty() {
+                        trait_names.insert(t.name.clone());
+                    } else {
+                        generic_trait_names.insert(t.name.clone());
+                    }
+                }
+                Item::Impl(imp) if imp.trait_name.is_some() => trait_impls.push(imp),
+                _ => {}
+            }
+        }
         Mono {
             generics,
             const_fns,
@@ -1367,8 +1392,12 @@ impl<'a> Mono<'a> {
             generic_structs,
             generic_enums,
             generic_impls,
+            trait_names,
+            generic_trait_names,
+            trait_impls,
             drop_types,
             inst_types: HashMap::new(),
+            inst_type_sources: HashMap::new(),
             all_structs,
             all_enums,
             diags: Vec::new(),
@@ -7056,6 +7085,8 @@ impl<'a> Mono<'a> {
             format!("{base}${suffix}")
         };
         self.ty_dedup.insert(key, spec.clone());
+        self.inst_type_sources
+            .insert(spec.clone(), (base.to_string(), args.clone()));
         self.per_generic.insert(gkey, base_count + 1);
         self.total += 1;
         // S5：立即记录实例的字段/载荷（供约束谓词 Copy/Send/Sync 判定，早于队列生成）
@@ -7436,7 +7467,8 @@ impl<'a> Mono<'a> {
         }
     }
 
-    /// 校验类型参数约束（v1 仅内建 `Copy`/`Send`/`Sync`）；不满足 → `E-TRAIT-BOUND`；未知约束 → `E-UNSUPPORTED`。
+    /// 校验类型参数约束（内建 `Copy`/`Send`/`Sync` 或已声明的非泛型 trait）；不满足 → `E-TRAIT-BOUND`；
+    /// 未知/泛型 trait 约束 → `E-UNSUPPORTED`。
     fn check_bounds_map(
         &mut self,
         base: &str,
@@ -7453,15 +7485,18 @@ impl<'a> Mono<'a> {
                     "Copy" => self.type_is_copy(&arg),
                     "Send" => self.type_is_send_sync(&arg, true),
                     "Sync" => self.type_is_send_sync(&arg, false),
+                    other if self.trait_names.contains(other) => {
+                        self.type_implements_trait(&arg, other, 0)
+                    }
                     other => {
                         self.err(
                             codes::UNSUPPORTED,
                             span,
                             format!(
-                                "泛型约束 `{}: {}` 尚未支持（GL-04b S5 仅内建 Copy/Send/Sync；用户 trait bound 后续切片）",
+                                "泛型约束 `{}: {}` 尚未支持（仅内建 Copy/Send/Sync 或已声明的非泛型 trait）",
                                 p.name, other
                             ),
-                            "v1 可用约束：Copy、Send、Sync（可组合 `T: Copy + Send`）",
+                            "声明非泛型 trait 并写 impl，或改用内建 Copy/Send/Sync；泛型 trait 仍不支持",
                         );
                         return false;
                     }
@@ -7476,7 +7511,7 @@ impl<'a> Mono<'a> {
                             p.name,
                             bound
                         ),
-                        "换一个满足约束的类型实参；Copy/Send/Sync 由类型自动判定（内建谓词）",
+                        "换一个满足约束的类型实参；内建 Copy/Send/Sync 由类型自动判定，用户 trait 需有对应 impl",
                     );
                     return false;
                 }
@@ -7498,8 +7533,138 @@ impl<'a> Mono<'a> {
                     "Copy" => self.type_is_copy(arg),
                     "Send" => self.type_is_send_sync(arg, true),
                     "Sync" => self.type_is_send_sync(arg, false),
-                    // 未知约束：声明期已报 E-UNSUPPORTED，这里保守视为不适用。
-                    _ => false,
+                    other => {
+                        self.trait_names.contains(other)
+                            && self.type_implements_trait(arg, other, 0)
+                    }
+                };
+                if !ok {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    /// 把单态化类型实例名还原成逻辑泛型类型（`Wrap$Leaf` → `Wrap<Leaf>`），供用户 trait bound
+    /// 与 impl Self 模式统一匹配；递归处理嵌套实例类型。
+    fn normalize_instance_type(&self, ty: &Type, depth: u8) -> Type {
+        if depth > 32 {
+            return ty.clone();
+        }
+        match ty {
+            Type::Named(n) => {
+                if let Some((base, args)) = self.inst_type_sources.get(n) {
+                    Type::Generic {
+                        name: base.clone(),
+                        args: args
+                            .iter()
+                            .map(|a| self.normalize_instance_type(a, depth + 1))
+                            .collect(),
+                    }
+                } else {
+                    ty.clone()
+                }
+            }
+            Type::Generic { name, args } => Type::Generic {
+                name: name.clone(),
+                args: args
+                    .iter()
+                    .map(|a| self.normalize_instance_type(a, depth + 1))
+                    .collect(),
+            },
+            Type::Ref { mutable, inner } => Type::Ref {
+                mutable: *mutable,
+                inner: Box::new(self.normalize_instance_type(inner, depth + 1)),
+            },
+            Type::Ptr { mutable, inner } => Type::Ptr {
+                mutable: *mutable,
+                inner: Box::new(self.normalize_instance_type(inner, depth + 1)),
+            },
+            Type::Cap(inner) => Type::Cap(Box::new(self.normalize_instance_type(inner, depth + 1))),
+            Type::Array { elem, len } => Type::Array {
+                elem: Box::new(self.normalize_instance_type(elem, depth + 1)),
+                len: len.clone(),
+            },
+            Type::Slice { elem } => Type::Slice {
+                elem: Box::new(self.normalize_instance_type(elem, depth + 1)),
+            },
+            Type::Fn { params, ret } => Type::Fn {
+                params: params
+                    .iter()
+                    .map(|p| self.normalize_instance_type(p, depth + 1))
+                    .collect(),
+                ret: Box::new(self.normalize_instance_type(ret, depth + 1)),
+            },
+            Type::DynFn { params, ret } => Type::DynFn {
+                params: params
+                    .iter()
+                    .map(|p| self.normalize_instance_type(p, depth + 1))
+                    .collect(),
+                ret: Box::new(self.normalize_instance_type(ret, depth + 1)),
+            },
+            Type::Tuple(items) => Type::Tuple(
+                items
+                    .iter()
+                    .map(|i| self.normalize_instance_type(i, depth + 1))
+                    .collect(),
+            ),
+            _ => ty.clone(),
+        }
+    }
+
+    /// GL-04b：判断具体类型是否实现某个已声明的非泛型 trait（声明期 AST 求解，fail-closed）。
+    ///
+    /// 复用 coherence 的 `CoTerm` 统一匹配 impl Self 模式，再递归检查 impl 自身的内建/用户
+    /// trait bound；深度上限避免循环 impl 递归。泛型 trait 声明仍不支持。
+    fn type_implements_trait(&self, ty: &Type, trait_name: &str, depth: u8) -> bool {
+        if depth > 16 || !self.trait_names.contains(trait_name) {
+            return false;
+        }
+        let ty = self.normalize_instance_type(ty, 0);
+        for imp in &self.trait_impls {
+            if imp.trait_name.as_deref() != Some(trait_name) {
+                continue;
+            }
+            let pat = self.co_term(&imp.self_ty, 0, &imp.type_params);
+            let actual = self.co_term(&ty, 1, &[]);
+            let mut subst: HashMap<(u8, String), CoTerm> = HashMap::new();
+            if !self.co_unify(&pat, &actual, &imp.type_params, &[], &mut subst) {
+                continue;
+            }
+            if self.impl_bounds_hold(&imp.type_params, &subst, depth + 1) {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// impl 模式变量绑定到具体类型后，检查 impl 声明的全部类型参数约束（const 参数无 bounds）。
+    fn impl_bounds_hold(
+        &self,
+        tparams: &[ast::TypeParam],
+        subst: &HashMap<(u8, String), CoTerm>,
+        depth: u8,
+    ) -> bool {
+        for p in tparams {
+            let Some(term) = subst.get(&(0, p.name.clone())) else {
+                return false;
+            };
+            if p.is_const {
+                continue;
+            }
+            let Some(ty) = self.co_term_to_type(term) else {
+                return false;
+            };
+            for b in &p.bounds {
+                let ok = match b.as_str() {
+                    "Copy" => self.type_is_copy(&ty),
+                    "Send" => self.type_is_send_sync(&ty, true),
+                    "Sync" => self.type_is_send_sync(&ty, false),
+                    other => {
+                        self.trait_names.contains(other)
+                            && self.type_implements_trait(&ty, other, depth)
+                    }
                 };
                 if !ok {
                     return false;
@@ -8563,7 +8728,7 @@ impl<'a> Mono<'a> {
 // 泛型参数与 const 表达式变元、嵌套泛型、引用/指针/数组/元组/函数类型；impl 类型
 // 形参的内建约束（Copy/Send/Sync）用于排除实际不相交的绑定（例如
 // `impl<T: Copy> Trait for Wrap<T>` 与 `impl Trait for Wrap<String>` 不重叠）。
-// v1 用户 trait bound 仍不支持（声明期即 `E-UNSUPPORTED`，不静默）。
+// 用户 trait bound 支持已声明的非泛型 trait（`type_implements_trait` 求解）；泛型 trait 声明/约束仍拒绝。
 // ============================================================================
 
 #[derive(Clone)]
@@ -8596,15 +8761,22 @@ enum CoTerm {
 }
 
 impl<'a> Mono<'a> {
-    /// 2027-01-02 GL-11a：泛型声明的约束列表只允许内建 Copy/Send/Sync；未知（用户 trait）
-    /// 约束在声明期即报 `E-UNSUPPORTED`（此前未实例化时可被静默接受）。
+    /// 2027-01-02 GL-11a：泛型声明的约束列表允许内建 Copy/Send/Sync 或已声明的非泛型 trait；
+    /// 未知 trait / 泛型 trait 约束在声明期即报 `E-UNSUPPORTED`（未实例化也不静默）。
     fn check_decl_bounds(&mut self, items: &[Item]) {
-        let mut bad: Vec<(Span, String, String)> = Vec::new();
+        let trait_names = self.trait_names.clone();
+        let generic_trait_names = self.generic_trait_names.clone();
+        let mut bad: Vec<(Span, String, String, bool)> = Vec::new();
         let mut scan = |tps: &[ast::TypeParam]| {
             for p in tps {
                 for b in &p.bounds {
-                    if !matches!(b.as_str(), "Copy" | "Send" | "Sync") {
-                        bad.push((p.span, p.name.clone(), b.clone()));
+                    if !matches!(b.as_str(), "Copy" | "Send" | "Sync") && !trait_names.contains(b) {
+                        bad.push((
+                            p.span,
+                            p.name.clone(),
+                            b.clone(),
+                            generic_trait_names.contains(b),
+                        ));
                     }
                 }
             }
@@ -8618,14 +8790,19 @@ impl<'a> Mono<'a> {
                 _ => {}
             }
         }
-        for (span, name, bound) in bad {
+        for (span, name, bound, is_generic) in bad {
+            let why = if is_generic {
+                format!("trait `{bound}` 是泛型 trait，泛型 trait 声明/约束尚未支持")
+            } else {
+                format!("trait `{bound}` 未声明；用户 trait bound 只能引用已声明的非泛型 trait")
+            };
             self.err(
                 codes::UNSUPPORTED,
                 span,
                 format!(
-                    "泛型约束 `{name}: {bound}` 尚未支持（v1 仅内建 Copy/Send/Sync；用户 trait bound 后续切片）"
+                    "泛型约束 `{name}: {bound}` 尚未支持：{why}"
                 ),
-                "v1 可用约束：Copy、Send、Sync（可组合 `T: Copy + Send`）；用户 trait bound（`T: Ord` 等）尚未实现",
+                "可用内建 Copy/Send/Sync，或先声明非泛型 trait 并为其写 impl；泛型 trait 与未知 trait 仍拒绝",
             );
         }
     }
@@ -8863,7 +9040,7 @@ impl<'a> Mono<'a> {
                 "Copy" => self.type_is_copy(&ty),
                 "Send" => self.type_is_send_sync(&ty, true),
                 "Sync" => self.type_is_send_sync(&ty, false),
-                // 未知约束：声明期 check_decl_bounds 已报 E-UNSUPPORTED；coherence 保守视为可满足。
+                // 用户 trait bound：coherence 保守视为可满足；具体实例化由 type_implements_trait 校验。
                 _ => true,
             };
             if !ok {

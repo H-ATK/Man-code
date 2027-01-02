@@ -60,4 +60,4 @@
 39. **R39 CI/独立复核/verify/L2/文档验收**：修复复验；P0 不 waiver。
 40. **R40 外部审计/试用/用户决策 + 真实交接**：外部依赖如未到则如实列出；不假完成；40 轮边界按 D530 交班。
 
-- **状态（2027-01-02）**：R1 完成——基线 HEAD `372cd8085`/最新代码 `d4d6a1bae` 对账，GL-04b `generics` 14/14、const 泛型 47/47、GL-04e `package_visibility` 15/15、l-hir `visibility` 13/13、bitfields 14/14 与 `cargo check --workspace`/fmt 通过；修复顶层 `#[internal]` 元数据登记早于字段填充（结构体字段数组长度/位域宽度常量跨包漏报），补负例并同步 04/06/07/08/18/22；GL-04b/04e 仍未关闭；下一轮 R2 GL-04b 用户泛型收口。
+- **状态（2027-01-02）**：R2 未完成（继续 GL-04b 收口）——实现已声明非泛型 trait 的用户 bound 求解（函数/泛型 struct/泛型 impl；含泛型 impl 约束递归与单态化实例名还原；未知/泛型 trait 仍 `E-UNSUPPORTED`），generics 16/16、const 47/47、package_visibility 15/15、checks trait 13/13、l-hir visibility 13/13 与 check/fmt 通过；同步 05/06/08/22；剩余隐式推断、方法级泛型、泛型 trait 声明/约束、未实例化泛型体检查、Vec/Map dogfood、LSP 展示；下一轮继续 GL-04b，不进入 R3。

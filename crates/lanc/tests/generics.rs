@@ -611,7 +611,7 @@ impl<T: Copy> Pair<T, T> {
     assert!(err.contains("E-TRAIT-BOUND"), "应为 E-TRAIT-BOUND：{err}");
     assert!(err.contains("T: Send"), "诊断应指出约束：{err}");
 
-    // 负例：未知约束（用户 trait bound 尚未支持）→ E-UNSUPPORTED（不静默）
+    // 负例：未声明的 trait 约束（用户 trait bound 只能引用已声明非泛型 trait）→ E-UNSUPPORTED（不静默）
     let neg2 = prog(
         &[r#"fn f<T: Display>(x: T) i64 {
     let _ = x
@@ -978,7 +978,7 @@ fn main() i64 {
 ///    共存且各自分派正确；互不相交的具体实例（`Pair<4, 8>` 与 `impl<const N> .. Pair<N, N>` 不重叠）接受；
 /// 3) 同 trait 的 impl Self 模式可覆盖同一具体类型（泛型/const 泛型 vs 泛型/具体、嵌套泛型）→
 ///    `E-RESOLVE-DUPLICATE` + coherence 文案，**声明期即拒绝（即使从未实例化）**；
-/// 4) 不支持的“用户 trait bound”（`T: Ord`）声明期即 `E-UNSUPPORTED`（未实例化也不静默）。
+/// 4) 未声明的 trait bound（`T: Ord`，`Ord` 未声明）声明期即 `E-UNSUPPORTED`（未实例化也不静默）。
 #[test]
 fn generic_impl_trait_dispatch_bounds_and_coherence() {
     prepare("coherence");
@@ -1150,7 +1150,7 @@ impl Size for Pair<4, 4> {
         );
     }
 
-    // 未知（用户 trait）约束：声明期即 E-UNSUPPORTED（不实例化也不静默）。
+    // 未声明的 trait 约束（`Ord` 未声明）：声明期即 E-UNSUPPORTED（不实例化也不静默）。
     let bad_bound = prog(
         &[r#"trait Size {
     fn sz(&self) usize
@@ -1170,4 +1170,165 @@ impl<T: Ord, const N: usize> Size for Buf<N> {
         err.contains("E-UNSUPPORTED") && err.contains("尚未支持"),
         "应为 E-UNSUPPORTED + 尚未支持：{err}"
     );
+}
+
+/// GL-04b 收口：用户 trait bound（已声明的非泛型 trait）在函数/泛型 struct/泛型 impl 上
+/// 按实际 impl 求解；泛型函数体里的 trait 方法在单态化后走具体类型分派。
+#[test]
+fn user_trait_bounds_solve_and_dispatch() {
+    prepare("usertrait_pos");
+    let home = target_home("usertrait_pos");
+    let text = prog(
+        &[r#"trait Show {
+    fn show(&self) i64
+}
+trait Bump {
+    fn bump(&self) i64
+}
+trait Size {
+    fn sz(&self) usize
+}
+struct Leaf {
+    v: i64,
+}
+impl Show for Leaf {
+    fn show(&self) i64 { return self.v }
+}
+impl Bump for Leaf {
+    fn bump(&self) i64 { return self.v + 1i64 }
+}
+struct Buf<const N: usize> {
+    data: [u8; N],
+}
+impl<const N: usize> Size for Buf<N> {
+    fn sz(&self) usize { return N }
+}
+struct Wrap<T> {
+    inner: T,
+}
+impl<T: Show> Show for Wrap<T> {
+    fn show(&self) i64 { return self.inner.show() + 10i64 }
+}
+fn show_it<T: Show>(x: T) i64 {
+    return x.show()
+}
+fn bump_it<T: Bump + Copy>(x: T) i64 {
+    return x.bump()
+}
+fn size_it<T: Size>(x: T) usize {
+    return x.sz()
+}
+fn forward<U: Show>(x: U) i64 {
+    return show_it::<U>(x)
+}
+struct Holder<T: Show> {
+    item: T,
+}
+fn holder_value<T: Show>(h: Holder<T>) i64 {
+    return h.item.show()
+}"#],
+        r#"    let leaf: Leaf = Leaf(7i64)
+    if show_it::<Leaf>(leaf) != 7i64 { return 1i64 }
+    let wrapped: Wrap<Leaf> = Wrap::<Leaf>(Leaf(5i64))
+    if show_it::<Wrap<Leaf>>(wrapped) != 15i64 { return 2i64 }
+    if forward::<Leaf>(Leaf(9i64)) != 9i64 { return 3i64 }
+    if bump_it::<Leaf>(Leaf(3i64)) != 4i64 { return 4i64 }
+    let holder: Holder<Leaf> = Holder::<Leaf>(Leaf(4i64))
+    if holder_value::<Leaf>(holder) != 4i64 { return 5i64 }
+    let buf: Buf<4> = Buf::<4>([0u8; 4])
+    if size_it::<Buf<4>>(buf) != 4usize { return 6i64 }
+    return 0i64"#,
+    );
+    let src = source("usertrait_pos", "user_trait_bounds_pos.man", &text);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(c, Some(0), "用户 trait bound 正例应 exit 0：{out}{err}");
+}
+
+/// GL-04b 收口负例：未实现用户 trait、泛型 impl 的用户 bound 不满足、泛型 struct 的用户
+/// bound 不满足均报 `E-TRAIT-BOUND`；未声明 trait 的 bound 仍声明期 `E-UNSUPPORTED`。
+#[test]
+fn user_trait_bounds_negative_diagnostics() {
+    prepare("usertrait_neg");
+    let home = target_home("usertrait_neg");
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "missing_impl.man",
+            r#"trait Show {
+    fn show(&self) i64
+}
+struct Nope {
+    v: i64,
+}
+fn show_it<T: Show>(x: T) i64 {
+    return x.show()
+}"#,
+            r#"    let n: Nope = Nope(1i64)
+    return show_it::<Nope>(n)"#,
+            "E-TRAIT-BOUND",
+        ),
+        (
+            "generic_impl_bound.man",
+            r#"trait Show {
+    fn show(&self) i64
+}
+struct Leaf {
+    v: i64,
+}
+impl Show for Leaf {
+    fn show(&self) i64 { return self.v }
+}
+struct Wrap<T> {
+    inner: T,
+}
+impl<T: Show> Show for Wrap<T> {
+    fn show(&self) i64 { return self.inner.show() }
+}
+struct Nope {
+    v: i64,
+}
+fn show_it<T: Show>(x: T) i64 {
+    return x.show()
+}"#,
+            r#"    let n: Wrap<Nope> = Wrap::<Nope>(Nope(1i64))
+    return show_it::<Wrap<Nope>>(n)"#,
+            "E-TRAIT-BOUND",
+        ),
+        (
+            "struct_bound.man",
+            r#"trait Show {
+    fn show(&self) i64
+}
+struct Nope {
+    v: i64,
+}
+struct Holder<T: Show> {
+    item: T,
+}"#,
+            r#"    let h: Holder<Nope> = Holder::<Nope>(Nope(1i64))
+    return h.item.v"#,
+            "E-TRAIT-BOUND",
+        ),
+        (
+            "unknown_bound.man",
+            r#"fn needs<T: Ord>(x: T) i64 {
+    return 0i64
+}"#,
+            "    return 0i64",
+            "E-UNSUPPORTED",
+        ),
+    ];
+    for (name, parts, body, code) in cases {
+        let text = prog(&[parts], body);
+        let src = source("usertrait_neg", name, &text);
+        let (c, out, err) = run_env(&home, &[], &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应被拒绝：{out}{err}");
+        assert!(err.contains(code), "[{name}] 应报 {code}：{err}");
+        if *code == "E-UNSUPPORTED" {
+            assert!(
+                err.contains("尚未支持") && err.contains("Ord"),
+                "[{name}] 应说明未知 trait bound：{err}"
+            );
+        }
+    }
 }
