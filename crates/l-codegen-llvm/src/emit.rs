@@ -1198,6 +1198,7 @@ pub fn emit_module_opts_debug(
     let std_setvar = std_runtime_used(mir, "env.set_var");
     let std_remove = std_runtime_used(mir, "fs.remove");
     let std_rename = std_runtime_used(mir, "fs.rename");
+    let std_copy = std_runtime_used(mir, "fs.copy");
     let std_ioprint = std_runtime_used(mir, "io.print");
     let std_ioeprint = std_runtime_used(mir, "io.eprint");
     let std_ioflush = std_runtime_used(mir, "io.flush");
@@ -1233,6 +1234,7 @@ pub fn emit_module_opts_debug(
         || std_setvar
         || std_remove
         || std_rename
+        || std_copy
         || std_removevar
         || std_append
         || std_exists
@@ -1276,25 +1278,27 @@ pub fn emit_module_opts_debug(
         if std_read
             || std_readbytes
             || std_write
+            || std_copy
             || std_append
             || std_exists
             || std_file_open
             || std_file_close
+            || std_copy
             || (std_args && !std_win)
         {
             decls.push_str("declare ptr @fopen(ptr, ptr)\ndeclare i32 @fclose(ptr)\n");
         }
-        if std_read || std_readbytes || std_file_read || (std_args && !std_win) {
+        if std_read || std_readbytes || std_file_read || std_copy || (std_args && !std_win) {
             decls.push_str("declare i64 @fread(ptr, i64, i64, ptr)\n");
         }
         let w_auto = mir_declares_fwrite(mir, types);
-        if (std_write || std_io || std_file_write || std_iowriteall) && !w_auto {
+        if (std_write || std_io || std_file_write || std_iowriteall || std_copy) && !w_auto {
             decls.push_str("declare i64 @fwrite(ptr, i64, i64, ptr)\n");
         }
         if (std_io || std_file_flush) && !w_auto {
             decls.push_str("declare i32 @fflush(ptr)\n");
         }
-        if std_file_read || std_file_write || std_iowriteall {
+        if std_file_read || std_file_write || std_iowriteall || std_copy {
             decls.push_str("declare i32 @ferror(ptr)\n");
         }
         if (std_setvar || std_removevar) && std_win {
@@ -1830,6 +1834,64 @@ fail:
 }
 
 "#.replace("__LOCALE__", locale_line).as_str(),
+            );
+        }
+        if std_copy {
+            late_helpers.push_str(
+                r#"define i1 @__man_std_fs_copy(ptr %src, i64 %slen, ptr %dst, i64 %dlen) {
+entry:
+__LOCALE__
+  %s1 = add i64 %slen, 1
+  %sbuf = alloca i8, i64 %s1
+  call void @llvm.memcpy.p0.p0.i64(ptr %sbuf, ptr %src, i64 %slen, i1 false)
+  %send = getelementptr i8, ptr %sbuf, i64 %slen
+  store i8 0, ptr %send
+  %d1 = add i64 %dlen, 1
+  %dbuf = alloca i8, i64 %d1
+  call void @llvm.memcpy.p0.p0.i64(ptr %dbuf, ptr %dst, i64 %dlen, i1 false)
+  %dend = getelementptr i8, ptr %dbuf, i64 %dlen
+  store i8 0, ptr %dend
+  %buf = alloca i8, i64 4096
+  %sf = call ptr @fopen(ptr %sbuf, ptr @.std.mode.rb)
+  %sfbad = icmp eq ptr %sf, null
+  br i1 %sfbad, label %fail, label %open_dst
+open_dst:
+  %df = call ptr @fopen(ptr %dbuf, ptr @.std.mode.wb)
+  %dfbad = icmp eq ptr %df, null
+  br i1 %dfbad, label %close_src_fail, label %loop
+loop:
+  %n = call i64 @fread(ptr %buf, i64 1, i64 4096, ptr %sf)
+  %zero = icmp eq i64 %n, 0
+  br i1 %zero, label %finish, label %write
+write:
+  %w = call i64 @fwrite(ptr %buf, i64 1, i64 %n, ptr %df)
+  %short = icmp ne i64 %w, %n
+  br i1 %short, label %close_fail, label %loop
+finish:
+  %ferr = call i32 @ferror(ptr %sf)
+  %err = icmp ne i32 %ferr, 0
+  br i1 %err, label %close_fail, label %close_ok
+close_ok:
+  %c1 = call i32 @fclose(ptr %df)
+  %c2 = call i32 @fclose(ptr %sf)
+  %ok1 = icmp eq i32 %c1, 0
+  %ok2 = icmp eq i32 %c2, 0
+  %ok = and i1 %ok1, %ok2
+  ret i1 %ok
+close_fail:
+  %cf1 = call i32 @fclose(ptr %df)
+  %cf2 = call i32 @fclose(ptr %sf)
+  ret i1 false
+close_src_fail:
+  %cs = call i32 @fclose(ptr %sf)
+  ret i1 false
+fail:
+  ret i1 false
+}
+
+"#
+                .replace("__LOCALE__", locale_line)
+                .as_str(),
             );
         }
         if std_time {
@@ -16309,6 +16371,31 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             let t = ctx.tmp();
                             ctx.out.push_str(&format!(
                                 "  {t} = call i1 @__man_std_fs_rename(ptr {p1}, i64 {l1}, ptr {p2}, i64 {l2})\n"
+                            ));
+                            return (t, "i1".to_string());
+                        }
+                        "fs.copy" => {
+                            let (s1, _t1) = emit_operand(ctx, &args[0]);
+                            let p1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {p1} = extractvalue {{ i8*, i64 }} {s1}, 0\n"
+                            ));
+                            let l1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {l1} = extractvalue {{ i8*, i64 }} {s1}, 1\n"
+                            ));
+                            let (s2, _t2) = emit_operand(ctx, &args[1]);
+                            let p2 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {p2} = extractvalue {{ i8*, i64 }} {s2}, 0\n"
+                            ));
+                            let l2 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {l2} = extractvalue {{ i8*, i64 }} {s2}, 1\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i1 @__man_std_fs_copy(ptr {p1}, i64 {l1}, ptr {p2}, i64 {l2})\n"
                             ));
                             return (t, "i1".to_string());
                         }

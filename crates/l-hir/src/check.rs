@@ -1440,6 +1440,19 @@ impl Checker<'_> {
                 }
                 Some(bool_ty)
             }
+            "fs.copy" => {
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::copy` 需要 2 个参数：`std::fs::copy(from: &str, to: &str) -> bool`",
+                    ));
+                } else {
+                    self.check_std_str_arg(&mut args[0], str_ref, "std::fs::copy 的源路径参数");
+                    self.check_std_str_arg(&mut args[1], str_ref, "std::fs::copy 的目标路径参数");
+                }
+                Some(bool_ty)
+            }
             "io.print" | "io.eprint" => {
                 let what = if name == "io.print" {
                     "std::io::print"

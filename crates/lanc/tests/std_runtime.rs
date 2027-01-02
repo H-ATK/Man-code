@@ -1583,3 +1583,41 @@ fn host_std_fs_metadata_option_and_fields() {
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "metadata 程序应 exit 0：{out}{err}");
 }
+
+/// 2027-01-02 GL-08 v1 扩展：`std::fs::copy(from: &str, to: &str) -> bool`；
+/// 复制覆盖目标、内容一致；源缺失 → false，不创建目标。
+#[test]
+fn host_std_fs_copy_roundtrip() {
+    let home = prepare("home_fscopy");
+    let dir = prepare("fscopy");
+    let src_file = dir.join("src.txt");
+    let dst_file = dir.join("dst.txt");
+    let missing = dir.join("missing.txt");
+    std::fs::write(&src_file, "abcdef").expect("写源文件");
+    std::fs::write(&dst_file, "old").expect("写目标旧内容");
+    let man = |p: &Path| p.display().to_string().replace('\\', "/");
+    let man_src = format!(
+        r#"fn main() i64 {{
+    if !std::fs::copy("{}", "{}") {{ return 1i64 }}
+    let o: Option<String> = std::fs::read_to_string("{}")
+    match o {{
+        Option::Some(s) => {{ if !string_eq_str(s, "abcdef") {{ return 2i64 }} }}
+        Option::None => {{ return 3i64 }}
+    }}
+    if std::fs::copy("{}", "{}") {{ return 4i64 }}
+    return 0i64
+}}
+"#,
+        man(&src_file),
+        man(&dst_file),
+        man(&dst_file),
+        man(&missing),
+        man(&dst_file)
+    );
+    let src = format!("{HDR}{man_src}");
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "copy 程序应 exit 0：{out}{err}");
+}

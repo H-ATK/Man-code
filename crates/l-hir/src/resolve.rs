@@ -9688,6 +9688,7 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("fs", "remove_dir") => Some("fs.remove_dir"),
         ("fs", "remove") => Some("fs.remove"),
         ("fs", "rename") => Some("fs.rename"),
+        ("fs", "copy") => Some("fs.copy"),
         ("fs", "open") => Some("fs.open"),
         ("fs", "create") => Some("fs.create"),
         ("fs", "read_some") => Some("fs.read_some"),
