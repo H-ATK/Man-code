@@ -1168,6 +1168,236 @@ pub fn emit_module_opts_debug(
              }\n\n",
         );
     }
+    // ====================== GL-08（2027-01-02）：host std 运行时首切片 helper ======================
+    // 仅 64 位有 OS 目标（resolver 已门控）且程序实际调用 `std::…` 时发；引用 libc
+    // fopen/fread/fwrite/fclose/getenv/strlen/time/exit 与现有 malloc/free。读取类先做 UTF-8 校验，
+    // 失败返回 Option::None（不把非法 UTF-8 放进 String）；不可恢复的 OOM 走既有 panic 路径。
+    let std_env = std_runtime_used(mir, "env.var");
+    let std_read = std_runtime_used(mir, "fs.read_to_string");
+    let std_write = std_runtime_used(mir, "fs.write_string");
+    let std_time = std_runtime_used(mir, "time.unix_seconds");
+    let std_exit = std_runtime_used(mir, "process.exit");
+    // Windows（UCRT）：narrow 路径按当前 locale 解释——先 `setlocale(LC_ALL=0, ".UTF-8")`
+    // 让 `fopen`/`getenv` 接受 UTF-8 字节（Windows 10+ UCRT 支持）；Linux 的 fopen 本就按字节=UTF-8。
+    let std_win = triple.contains("windows");
+    if std_env || std_read || std_write || std_time || std_exit {
+        let mut decls = String::new();
+        if std_env {
+            decls.push_str("declare ptr @getenv(ptr)\ndeclare i64 @strlen(ptr)\n");
+        }
+        if std_read || std_write {
+            decls.push_str("declare ptr @fopen(ptr, ptr)\ndeclare i32 @fclose(ptr)\n");
+        }
+        if std_read {
+            decls.push_str("declare i64 @fread(ptr, i64, i64, ptr)\n");
+        }
+        if std_write && !mir_declares_fwrite(mir, types) {
+            decls.push_str("declare i64 @fwrite(ptr, i64, i64, ptr)\n");
+        }
+        if std_time {
+            decls.push_str("declare i64 @time(ptr)\n");
+        }
+        if std_exit {
+            decls.push_str("declare void @exit(i32)\n");
+        }
+        let locale_line = if std_win && (std_env || std_read || std_write) {
+            decls.push_str("declare ptr @setlocale(i32, ptr)\n");
+            "  %loc = call ptr @setlocale(i32 0, ptr @.std.locale)\n"
+        } else {
+            ""
+        };
+        late_helpers.push_str(&decls);
+        late_helpers.push('\n');
+        if std_win && (std_env || std_read || std_write) {
+            late_helpers.push_str(
+                "@.std.locale = private unnamed_addr constant [7 x i8] c\".UTF-8\\00\"\n\n",
+            );
+        }
+        if std_read || std_write {
+            late_helpers.push_str(
+                "@.std.mode.rb = private unnamed_addr constant [3 x i8] c\"rb\\00\"\n\
+                 @.std.mode.wb = private unnamed_addr constant [3 x i8] c\"wb\\00\"\n\n",
+            );
+        }
+        if std_env || std_read {
+            if let Some((pay, some_tag, none_tag)) = option_string_layout(types) {
+                let fill = |h: &str| {
+                    h.replace("__PAY__", &pay.to_string())
+                        .replace("__SOME__", &some_tag.to_string())
+                        .replace("__NONE__", &none_tag.to_string())
+                        .replace("__LOCALE__", locale_line)
+                };
+                if std_env {
+                    late_helpers.push_str(&fill(
+                        r#"define void @__man_std_env_var(ptr %out, ptr %name, i64 %nlen) {
+entry:
+__LOCALE__
+  %n1 = add i64 %nlen, 1
+  %buf = alloca i8, i64 %n1
+  call void @llvm.memcpy.p0.p0.i64(ptr %buf, ptr %name, i64 %nlen, i1 false)
+  %end = getelementptr i8, ptr %buf, i64 %nlen
+  store i8 0, ptr %end
+  %v = call ptr @getenv(ptr %buf)
+  %nul = icmp eq ptr %v, null
+  br i1 %nul, label %none, label %check
+check:
+  %len = call i64 @strlen(ptr %v)
+  %valid = call i1 @__man_utf8_valid(ptr %v, i64 %len)
+  br i1 %valid, label %copy, label %none
+copy:
+  %r = call { i1, ptr, i64, i64 } @__man_string_try_from(ptr %v, i64 %len)
+  %ok = extractvalue { i1, ptr, i64, i64 } %r, 0
+  br i1 %ok, label %some, label %none
+some:
+  store i32 __SOME__, ptr %out
+  %s1 = extractvalue { i1, ptr, i64, i64 } %r, 1
+  %s2 = extractvalue { i1, ptr, i64, i64 } %r, 2
+  %s3 = extractvalue { i1, ptr, i64, i64 } %r, 3
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store ptr %s1, ptr %pay
+  %p2p = getelementptr i8, ptr %pay, i64 8
+  store i64 %s2, ptr %p2p
+  %p3p = getelementptr i8, ptr %pay, i64 16
+  store i64 %s3, ptr %p3p
+  ret void
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+"#,
+                    ));
+                }
+                if std_read {
+                    late_helpers.push_str(&fill(
+                        r#"define void @__man_std_fs_read_to_string(ptr %out, ptr %path, i64 %plen) {
+entry:
+__LOCALE__
+  %p1 = add i64 %plen, 1
+  %pbuf = alloca i8, i64 %p1
+  call void @llvm.memcpy.p0.p0.i64(ptr %pbuf, ptr %path, i64 %plen, i1 false)
+  %pend = getelementptr i8, ptr %pbuf, i64 %plen
+  store i8 0, ptr %pend
+  %f = call ptr @fopen(ptr %pbuf, ptr @.std.mode.rb)
+  %fnul = icmp eq ptr %f, null
+  br i1 %fnul, label %none, label %open_ok
+open_ok:
+  %bufv = alloca ptr
+  %capv = alloca i64
+  %lenv = alloca i64
+  %first = call ptr @malloc(i64 4096)
+  %bnul = icmp eq ptr %first, null
+  br i1 %bnul, label %fail_f, label %init
+init:
+  store ptr %first, ptr %bufv
+  store i64 4096, ptr %capv
+  store i64 0, ptr %lenv
+  br label %loop
+loop:
+  %buf = load ptr, ptr %bufv
+  %cap = load i64, ptr %capv
+  %len = load i64, ptr %lenv
+  %avail = sub i64 %cap, %len
+  %full = icmp eq i64 %avail, 0
+  br i1 %full, label %grow, label %read
+grow:
+  %cap2 = mul i64 %cap, 2
+  %nb = call ptr @malloc(i64 %cap2)
+  %gnul = icmp eq ptr %nb, null
+  br i1 %gnul, label %fail_buf, label %grow_ok
+grow_ok:
+  call void @llvm.memcpy.p0.p0.i64(ptr %nb, ptr %buf, i64 %len, i1 false)
+  call void @free(ptr %buf)
+  store ptr %nb, ptr %bufv
+  store i64 %cap2, ptr %capv
+  br label %loop
+read:
+  %bp = getelementptr i8, ptr %buf, i64 %len
+  %got = call i64 @fread(ptr %bp, i64 1, i64 %avail, ptr %f)
+  %len2 = add i64 %len, %got
+  store i64 %len2, ptr %lenv
+  %more = icmp eq i64 %got, %avail
+  br i1 %more, label %loop, label %done
+done:
+  %bufd = load ptr, ptr %bufv
+  %lend = load i64, ptr %lenv
+  %cl = call i32 @fclose(ptr %f)
+  %valid = call i1 @__man_utf8_valid(ptr %bufd, i64 %lend)
+  br i1 %valid, label %copy, label %fail_data
+copy:
+  %r = call { i1, ptr, i64, i64 } @__man_string_try_from(ptr %bufd, i64 %lend)
+  call void @free(ptr %bufd)
+  %ok = extractvalue { i1, ptr, i64, i64 } %r, 0
+  br i1 %ok, label %some, label %none
+some:
+  store i32 __SOME__, ptr %out
+  %s1 = extractvalue { i1, ptr, i64, i64 } %r, 1
+  %s2 = extractvalue { i1, ptr, i64, i64 } %r, 2
+  %s3 = extractvalue { i1, ptr, i64, i64 } %r, 3
+  %pay = getelementptr i8, ptr %out, i64 __PAY__
+  store ptr %s1, ptr %pay
+  %p2p = getelementptr i8, ptr %pay, i64 8
+  store i64 %s2, ptr %p2p
+  %p3p = getelementptr i8, ptr %pay, i64 16
+  store i64 %s3, ptr %p3p
+  ret void
+fail_buf:
+  %b1 = load ptr, ptr %bufv
+  call void @free(ptr %b1)
+  br label %fail_f
+fail_data:
+  call void @free(ptr %bufd)
+  br label %none
+fail_f:
+  %cf = call i32 @fclose(ptr %f)
+  br label %none
+none:
+  store i32 __NONE__, ptr %out
+  ret void
+}
+
+"#,
+                    ));
+                }
+            }
+        }
+        if std_write {
+            late_helpers.push_str(
+                r#"define i1 @__man_std_fs_write_string(ptr %path, i64 %plen, ptr %data, i64 %dlen) {
+entry:
+__LOCALE__
+  %p1 = add i64 %plen, 1
+  %pbuf = alloca i8, i64 %p1
+  call void @llvm.memcpy.p0.p0.i64(ptr %pbuf, ptr %path, i64 %plen, i1 false)
+  %pend = getelementptr i8, ptr %pbuf, i64 %plen
+  store i8 0, ptr %pend
+  %f = call ptr @fopen(ptr %pbuf, ptr @.std.mode.wb)
+  %fnul = icmp eq ptr %f, null
+  br i1 %fnul, label %fail, label %open
+open:
+  %w = call i64 @fwrite(ptr %data, i64 1, i64 %dlen, ptr %f)
+  %cl = call i32 @fclose(ptr %f)
+  %ok = icmp eq i64 %w, %dlen
+  ret i1 %ok
+fail:
+  ret i1 false
+}
+
+"#.replace("__LOCALE__", locale_line).as_str(),
+            );
+        }
+        if std_time {
+            late_helpers.push_str(
+                r#"define i64 @__man_std_time_unix_seconds() {
+entry:
+  %t = call i64 @time(ptr null)
+  ret i64 %t
+}
+
+"#,
+            );
+        }
+    }
     // 失败语义：所有检查失败都跳到同一个 panic 入口。
     // 用户提供了 `#[panic_handler]` 就是它的**定义**；
     // 否则只能留声明——链接期会暴露缺失（lanc 会先报 E-NO-PANIC-HANDLER）。
@@ -1819,6 +2049,9 @@ fn uses_str_to_owned(mir: &Mir) -> bool {
 }
 /// 有没有 `string_try_from`/`String::try_from`（决定是否发 `@__man_string_try_from`）。
 fn uses_str_try_to_owned(mir: &Mir) -> bool {
+    // GL-08（2027-01-02）：host std 运行时 env::var / fs::read_to_string 也复用 `@__man_string_try_from`。
+    let std_str_try =
+        std_runtime_used(mir, "env.var") || std_runtime_used(mir, "fs.read_to_string");
     mir.fns.iter().any(|f| {
         f.blocks.iter().any(|b| {
             b.stmts.iter().any(|st| {
@@ -1832,7 +2065,73 @@ fn uses_str_try_to_owned(mir: &Mir) -> bool {
                 )
             })
         })
+    }) || std_str_try
+}
+
+/// GL-08（2027-01-02）：是否有对 `std::<name>`（host std 运行时）的调用（`Callee::Lib{lib:"std"}`）。
+fn std_runtime_used(mir: &Mir, want: &str) -> bool {
+    mir.fns.iter().any(|f| {
+        f.blocks.iter().any(|b| {
+            b.stmts.iter().any(|st| {
+                matches!(
+                    st,
+                    l_mir::Statement::Assign {
+                        value: l_mir::Rvalue::Call {
+                            callee: l_mir::Callee::Lib { lib, name },
+                            ..
+                        },
+                        ..
+                    } if lib == "std" && name == want
+                )
+            })
+        })
     })
+}
+
+/// GL-08（2027-01-02）：`print` / 宿主 `assert_eq` 会声明 libc `@fwrite`（`need_print`）——
+/// std 运行时 `fs.write_string` 需要 `@fwrite` 时先看这里，避免重复 `declare`（llvm-as 拒绝）。
+fn mir_declares_fwrite(mir: &Mir, types: &TypeTable) -> bool {
+    mir.fns.iter().any(|f| {
+        f.blocks.iter().any(|b| {
+            b.stmts.iter().any(|st| {
+                let l_mir::Statement::Assign { value, .. } = st else {
+                    return false;
+                };
+                match value {
+                    l_mir::Rvalue::Print { .. } => true,
+                    l_mir::Rvalue::AssertSeq { .. } => !types.target().freestanding,
+                    _ => false,
+                }
+            })
+        })
+    })
+}
+
+/// GL-08（2027-01-02）：类型表里的 `Option<String>` 布局——`(payload_offset, Some tag, None tag)`。
+/// codegen 的 std 运行时 helper 直接把 tag 与 String 三元组写到 `%enum.N` 内存（与 MIR 布局同源）。
+fn option_string_layout(types: &TypeTable) -> Option<(u64, u32, u32)> {
+    for i in 0..types.len() {
+        let ty = l_types::TyId(i as u32);
+        let l_types::TyData::Enum(eid) = types.data(ty) else {
+            continue;
+        };
+        let Some(def) = types.enum_def(*eid) else {
+            continue;
+        };
+        let some = def.variants.iter().position(|v| {
+            v.name == "Some"
+                && v.fields.len() == 1
+                && matches!(types.data(v.fields[0]), l_types::TyData::String)
+        });
+        let none = def
+            .variants
+            .iter()
+            .position(|v| v.name == "None" && v.fields.is_empty());
+        if let (Some(s), Some(n)) = (some, none) {
+            return Some((def.payload_offset, s as u32, n as u32));
+        }
+    }
+    None
 }
 /// GAP-07 R28：有没有 `user_copy_in`/`user_copy_out`（决定是否发 `@__man_user_copy` helper）。
 fn uses_user_copy(mir: &Mir) -> bool {
@@ -2641,6 +2940,16 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
                         }
                         l_mir::Rvalue::StrReplace { .. } => need_str_replace = true,
                         l_mir::Rvalue::StrReverse { .. } => need_str_reverse = true,
+                        // GL-08（2027-01-02）：host std 运行时读取类 API 复用 `@__man_utf8_valid`
+                        // （`@__man_string_try_from` 由 `uses_str_try_to_owned` 一并按需发）。
+                        l_mir::Rvalue::Call {
+                            callee: l_mir::Callee::Lib { lib, name },
+                            ..
+                        } if lib == "std" => {
+                            if name.as_str() == "env.var" || name.as_str() == "fs.read_to_string" {
+                                need_utf8_valid = true;
+                            }
+                        }
                         l_mir::Rvalue::AssertSeq { .. } => {
                             need_assert_seq = true;
                             if !types.target().freestanding {
@@ -13176,6 +13485,84 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let mut arg_text = Vec::new();
             let ret_ty = *ret;
             let llret = llvm_ty(types, ret_ty);
+            // GL-08（2027-01-02）：host std 运行时首切片——`Callee::Lib{lib:"std"}` → libc helper。
+            // 读取类返回 `%enum.N`（Option<String>）：helper 直接把 tag + String 三元组写入 out 内存再 load；
+            // `fs.write_string` 返回 i1；`time.unix_seconds` 返回 i64；`process.exit` 调 exit(i32) 不再返回。
+            if let l_mir::Callee::Lib { lib, name } = callee {
+                if lib.as_str() == "std" {
+                    match name.as_str() {
+                        "env.var" | "fs.read_to_string" => {
+                            let (sv, _st) = emit_operand(ctx, &args[0]);
+                            let sp = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sp} = extractvalue {{ i8*, i64 }} {sv}, 0\n"
+                            ));
+                            let sl = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sl} = extractvalue {{ i8*, i64 }} {sv}, 1\n"
+                            ));
+                            let helper = if name == "env.var" {
+                                "__man_std_env_var"
+                            } else {
+                                "__man_std_fs_read_to_string"
+                            };
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @{helper}(ptr {arr}, ptr {sp}, i64 {sl})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
+                        "fs.write_string" => {
+                            let (s1, _t1) = emit_operand(ctx, &args[0]);
+                            let p1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {p1} = extractvalue {{ i8*, i64 }} {s1}, 0\n"
+                            ));
+                            let l1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {l1} = extractvalue {{ i8*, i64 }} {s1}, 1\n"
+                            ));
+                            let (s2, _t2) = emit_operand(ctx, &args[1]);
+                            let p2 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {p2} = extractvalue {{ i8*, i64 }} {s2}, 0\n"
+                            ));
+                            let l2 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {l2} = extractvalue {{ i8*, i64 }} {s2}, 1\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {t} = call i1 @__man_std_fs_write_string(ptr {p1}, i64 {l1}, ptr {p2}, i64 {l2})\n"
+                            ));
+                            // bool 槽在 Man 里是 i8，但布尔判定/字符串谓词沿用 i1 返回；赋值处
+                            // `store i1` 写入 1 字节（与 StrEq/StrPred 同口径）。
+                            return (t, "i1".to_string());
+                        }
+                        "time.unix_seconds" => {
+                            let t = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {t} = call {llret} @__man_std_time_unix_seconds()\n"
+                            ));
+                            return (t, llret);
+                        }
+                        "process.exit" => {
+                            let (v, _vt) = emit_operand(ctx, &args[0]);
+                            let c = ctx.tmp();
+                            ctx.out.push_str(&format!("  {c} = trunc i64 {v} to i32\n"));
+                            ctx.out.push_str(&format!("  call void @exit(i32 {c})\n"));
+                            return (String::new(), "void".to_string());
+                        }
+                        _ => {}
+                    }
+                }
+            }
             // L9a：间接调用必须先求 callee 指针，再发参数
             if let l_mir::Callee::Indirect { ptr } = callee {
                 let (pv, _) = emit_operand(ctx, ptr);

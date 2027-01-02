@@ -1268,6 +1268,114 @@ impl Checker<'_> {
         }
     }
 
+    /// GL-08（2027-01-02）：host std 运行时内建的 `&str` 参数检查（允许 `&str`/`&String`，与 `str_*` 同口径）。
+    fn check_std_str_arg(&mut self, arg: &mut HirExpr, str_ref: TyId, what: &str) {
+        let a = self.infer(arg, Some(str_ref));
+        if a.is_some() {
+            self.coerce_ref_string_to_str(arg, str_ref);
+            if let Some(t) = arg.ty {
+                if !self.is_str_ref_like(t) {
+                    self.mismatch(t, str_ref, arg.span, what);
+                }
+            }
+        }
+    }
+
+    /// GL-08（2027-01-02）：host std 运行时内建调用（`Callee::Lib{lib:"std", name:"模块.函数"}`）
+    /// 的类型检查。表内 5 个 API 按固定签名定型；表外（未知名字）按普通库函数处理（类型未知 None）。
+    fn check_std_runtime_call(
+        &mut self,
+        name: &str,
+        args: &mut [HirExpr],
+        span: l_frontend::Span,
+    ) -> Option<TyId> {
+        let string_ty = self.types.string_ty();
+        let str_inner = self.types.str_ty();
+        let str_ref = self.types.reference(false, str_inner);
+        let bool_ty = self.types.bool();
+        let i64_ty = self.types.i64();
+        let never_ty = self.types.never();
+        match name {
+            "env.var" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::env::var` 需要 1 个参数：`std::env::var(name: &str) -> Option<String>`",
+                    ));
+                } else {
+                    self.check_std_str_arg(&mut args[0], str_ref, "std::env::var 的名字参数");
+                }
+                Some(option_ty_for(self.types, string_ty))
+            }
+            "fs.read_to_string" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::read_to_string` 需要 1 个参数：`std::fs::read_to_string(path: &str) -> Option<String>`",
+                    ));
+                } else {
+                    self.check_std_str_arg(
+                        &mut args[0],
+                        str_ref,
+                        "std::fs::read_to_string 的路径参数",
+                    );
+                }
+                Some(option_ty_for(self.types, string_ty))
+            }
+            "fs.write_string" => {
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::write_string` 需要 2 个参数：`std::fs::write_string(path: &str, text: &str) -> bool`",
+                    ));
+                } else {
+                    self.check_std_str_arg(
+                        &mut args[0],
+                        str_ref,
+                        "std::fs::write_string 的路径参数",
+                    );
+                    self.check_std_str_arg(
+                        &mut args[1],
+                        str_ref,
+                        "std::fs::write_string 的文本参数",
+                    );
+                }
+                Some(bool_ty)
+            }
+            "time.unix_seconds" => {
+                if !args.is_empty() {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::time::unix_seconds` 不需要参数：`std::time::unix_seconds() -> i64`",
+                    ));
+                }
+                Some(i64_ty)
+            }
+            "process.exit" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::process::exit` 需要 1 个参数：`std::process::exit(code: i64) -> !`",
+                    ));
+                } else if let Some(t) = self.infer(&mut args[0], Some(i64_ty)) {
+                    self.expect(t, i64_ty, args[0].span, "std::process::exit 的退出码");
+                }
+                Some(never_ty)
+            }
+            _ => {
+                for arg in args.iter_mut() {
+                    let _ = self.infer(arg, None);
+                }
+                None
+            }
+        }
+    }
+
     fn infer(&mut self, expr: &mut HirExpr, expected: Option<TyId>) -> Option<TyId> {
         let t = self.infer_inner(expr, expected);
         if expr.ty.is_none() {
@@ -6555,6 +6663,9 @@ impl Checker<'_> {
                                 Some(unit)
                             }
                         }
+                    }
+                    Callee::Lib { lib, name } if lib == "std" => {
+                        self.check_std_runtime_call(name, args, expr.span)
                     }
                     Callee::Lib { .. } => {
                         for arg in args.iter_mut() {

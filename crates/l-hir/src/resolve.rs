@@ -1958,6 +1958,13 @@ impl Resolver<'_> {
                 );
                 return;
             }
+            // GL-08（2027-01-02）：host std 运行时首切片（64 位有 OS 目标）——`use std::env::var` 等
+            // 登记裸名导入；调用点映射到 `Callee::Lib{lib:"std", name:"模块.函数"}`（codegen libc helper）。
+            if self.std_runtime_export_ok(&module, &member).is_some() {
+                self.std_imports
+                    .insert(member, (module, u.path.last().cloned().unwrap_or_default()));
+                return;
+            }
         }
         if u.path.len() < 2 {
             self.diags.push(
@@ -8851,6 +8858,12 @@ impl Resolver<'_> {
                 crate::hir::HashMapBuiltin::GetOrInsert => Some("hashmap_get_or_insert"),
                 _ => None,
             },
+            // GL-08（2027-01-02）：host std 运行时里会分配 String 的 API（env::var / fs::read_to_string）
+            // 同样受 has_alloc 门约束（收窄 has_alloc=false 且未注入分配器 → NO-ALLOC）。
+            Callee::Lib { lib, name } if lib == "std" => match name.as_str() {
+                "env.var" | "fs.read_to_string" => Some("std::env::var/std::fs::read_to_string"),
+                _ => None,
+            },
             _ => None,
         };
         if let Some(what) = what {
@@ -8943,12 +8956,22 @@ impl Resolver<'_> {
         }
     }
 
+    /// GL-08（2027-01-02）：host std 运行时首切片——仅 64 位且有 OS 目标；导出表由
+    /// [`std_runtime_export`] 决定。返回内部名（`env.var` 等）→ `Callee::Lib{lib:"std", name}`。
+    fn std_runtime_export_ok(&self, module: &str, member: &str) -> Option<&'static str> {
+        if !self.platform.has_os || self.types.target().pointer_bits != 64 {
+            return None;
+        }
+        std_runtime_export(module, member)
+    }
+
     /// GL-08（2027-01-02）：全限定 `std::<module>::<name>(...)` 未接入模块的诊断——
     /// 能力位为假 → 具体 `E-PLATFORM-*`；能力满足但运行时尚未接入 → 明确 `E-UNSUPPORTED`
     /// （不假称 std 运行时可用）；内建模块的未知成员 → `E-UNDEFINED-NAME`。
     fn resolve_std_unavailable_path(&mut self, path: &[String], span: Span) -> Callee {
         let what = path.join("::");
         let module = path.get(1).map(|s| s.as_str()).unwrap_or("");
+        let member = path.last().map(|s| s.as_str()).unwrap_or("");
         if let Some((code, reason)) = self.std_module_cap_gate(module) {
             self.diags.push(
                 Diagnostic::error(
@@ -8961,6 +8984,12 @@ impl Resolver<'_> {
                 ),
             );
             return Callee::Fn(FnId(u32::MAX));
+        }
+        if let Some(runtime_name) = self.std_runtime_export_ok(module, member) {
+            return Callee::Lib {
+                lib: "std".to_string(),
+                name: runtime_name.to_string(),
+            };
         }
         if matches!(module, "String" | "Vec" | "HashMap" | "str" | "Box" | "mem") {
             self.diags.push(
@@ -9035,9 +9064,15 @@ impl Resolver<'_> {
                 // GL-08（2027-01-02）：`use std::<module>::<name>` 导入的内建 std 导出 → 既有内建别名。
                 // 名称查找顺序：本文件函数/类型/结构体/`Cap`/`.mans` 导入之后，内置名之前。
                 if let Some((module, member)) = self.std_imports.get(name).cloned() {
-                    let full = ["std".to_string(), module, member];
+                    let full = ["std".to_string(), module.clone(), member.clone()];
                     if let Some(c) = builtin_path_alias(&full) {
                         return c;
+                    }
+                    if let Some(runtime_name) = self.std_runtime_export_ok(&module, &member) {
+                        return Callee::Lib {
+                            lib: "std".to_string(),
+                            name: runtime_name.to_string(),
+                        };
                     }
                 }
 
@@ -9488,6 +9523,21 @@ impl Resolver<'_> {
                 Callee::Fn(FnId(u32::MAX))
             }
         }
+    }
+}
+
+/// GL-08（2027-01-02）：host std 运行时首切片导出表（仅 64 位有 OS 目标；见 [`Resolver::std_runtime_export_ok`]）。
+/// 这些名字反映射为 `Callee::Lib{lib:"std", name}`；codegen 发 libc helper（env::var →
+/// getenv+UTF-8 校验；fs::read_to_string → fopen/fread 循环 + UTF-8 校验；fs::write_string →
+/// fopen/fwrite/fclose；time::unix_seconds → time(null)；process::exit → exit(code)）。
+fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
+    match (module, member) {
+        ("env", "var") => Some("env.var"),
+        ("fs", "read_to_string") => Some("fs.read_to_string"),
+        ("fs", "write_string") => Some("fs.write_string"),
+        ("time", "unix_seconds") => Some("time.unix_seconds"),
+        ("process", "exit") => Some("process.exit"),
+        _ => None,
     }
 }
 

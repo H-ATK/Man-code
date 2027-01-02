@@ -1,0 +1,254 @@
+//! 2027-01-02 GL-08 G8-1 首切片：host std 运行时（64 位有 OS 目标）——
+//! `std::env::var`、`std::fs::read_to_string`、`std::fs::write_string`、`std::time::unix_seconds`、
+//! `std::process::exit`。
+//!
+//! codegen 按需发 libc helper（getenv/strlen/fopen/fread/fwrite/fclose/time/exit + 现有 malloc/free）：
+//! - 读取类先校验 UTF-8，失败/缺失文件/读失败 → `Option::None`（不把非法 UTF-8 放进 String）；
+//! - `write_string` 成功写满全部字节才返回 true；
+//! - `env::var` 缺失 → None；`process::exit(code)` 调 libc `exit(i32)` 不再返回；
+//! - 平台能力门先于运行时：freestanding `std::fs::read_to_string` → NO-FS、`std::time::unix_seconds`
+//!   → NO-TIME、`std::env::var`/`std::process::exit` → STD-UNAVAILABLE。
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn lanc() -> &'static str {
+    env!("CARGO_BIN_EXE_lanc")
+}
+
+fn prepare(tag: &str) -> PathBuf {
+    let d = std::env::temp_dir()
+        .join(format!("lanc-std-runtime-{}", std::process::id()))
+        .join(tag);
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).expect("建临时目录");
+    d
+}
+
+const HDR: &str = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
+
+fn run_env(
+    home: &Path,
+    args: &[&str],
+    extra_env: &[(&str, &str)],
+) -> (Option<i32>, String, String) {
+    let mut cmd = Command::new(lanc());
+    cmd.args(args)
+        .env("MAN_HOME", home)
+        .stdin(std::process::Stdio::null());
+    for (k, v) in extra_env {
+        cmd.env(k, v);
+    }
+    let out = cmd.output().expect("跑 lanc");
+    (
+        out.status.code(),
+        String::from_utf8_lossy(&out.stdout).to_string(),
+        String::from_utf8_lossy(&out.stderr).to_string(),
+    )
+}
+
+/// 正例：写文件 → 读回比较内容 → 缺失文件 None → 写不存在目录 false → unix_seconds 合理下限。
+#[test]
+fn host_std_fs_write_read_and_time_roundtrip() {
+    let home = prepare("home_fs");
+    let dir = prepare("fs");
+    let path = dir.join("data.txt");
+    let missing = dir.join("missing.txt");
+    let bad_dir = dir.join("no_such_dir").join("x.txt");
+    let man_path = path.display().to_string().replace('\\', "/");
+    let man_missing = missing.display().to_string().replace('\\', "/");
+    let man_bad = bad_dir.display().to_string().replace('\\', "/");
+    let src = format!(
+        r#"{HDR}fn main() i64 {{
+    let ok: bool = std::fs::write_string("{man_path}", "hello world")
+    if !ok {{ return 1i64 }}
+    let o: Option<String> = std::fs::read_to_string("{man_path}")
+    let good: bool = match o {{
+        Option::Some(s) => string_eq_str(s, "hello world"),
+        Option::None => false,
+    }}
+    if !good {{ return 2i64 }}
+    let n: Option<String> = std::fs::read_to_string("{man_missing}")
+    let miss: bool = match n {{
+        Option::Some(_s) => false,
+        Option::None => true,
+    }}
+    if !miss {{ return 3i64 }}
+    let bad: bool = std::fs::write_string("{man_bad}", "x")
+    if bad {{ return 4i64 }}
+    let t: i64 = std::time::unix_seconds()
+    if t < 1700000000i64 {{ return 5i64 }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--check", &sp], &[]);
+    assert_eq!(c, Some(0), "host std runtime 应通过 --check：{out}{err}");
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "host std runtime 程序应 exit 0：{out}{err}");
+    assert_eq!(
+        std::fs::read_to_string(&path).expect("读回文件"),
+        "hello world"
+    );
+}
+
+/// 正例：`use std::env::var` / `use std::process::exit` 导入裸名；env::var 读真实环境变量；
+/// process.exit(9) 使进程以 9 退出。
+#[test]
+fn host_std_use_imports_env_and_exit() {
+    let home = prepare("home_use");
+    let dir = prepare("use");
+    let src = format!(
+        r#"{HDR}use std::env::var
+use std::time::unix_seconds
+use std::process::exit
+fn main() i64 {{
+    let t: i64 = unix_seconds()
+    if t < 1700000000i64 {{ return 1i64 }}
+    let o: Option<String> = var("MAN_STD_RUNTIME_ENV")
+    let ok: bool = match o {{
+        Option::Some(s) => string_eq_str(s, "value-42"),
+        Option::None => false,
+    }}
+    if !ok {{ return 2i64 }}
+    let n: Option<String> = var("MAN_STD_RUNTIME_ENV_MISSING_XYZ")
+    let miss: bool = match n {{
+        Option::Some(_s) => false,
+        Option::None => true,
+    }}
+    if !miss {{ return 3i64 }}
+    exit(9i64)
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(
+        &home,
+        &["--run", &sp],
+        &[("MAN_STD_RUNTIME_ENV", "value-42")],
+    );
+    assert_eq!(c, Some(9), "process.exit(9) 应以 9 退出：{out}{err}");
+}
+
+/// 边界：非法 UTF-8 文件 → `read_to_string` 返回 None（不放进 String）；空文件 → Some 且长度 0；
+/// 大于 4096 字节的文件走缓冲增长循环并完整读出（10000 字节）。
+#[test]
+fn host_std_read_to_string_invalid_utf8_empty_and_large() {
+    let home = prepare("home_edges");
+    let dir = prepare("edges");
+    let invalid = dir.join("invalid.bin");
+    std::fs::write(&invalid, [0xffu8, 0xfeu8, 0x41u8]).expect("写非法 UTF-8");
+    let empty = dir.join("empty.txt");
+    std::fs::write(&empty, b"").expect("写空文件");
+    let large = dir.join("large.txt");
+    std::fs::write(&large, "A".repeat(10000)).expect("写大文件");
+    let man = |p: &Path| p.display().to_string().replace('\\', "/");
+    let src = format!(
+        r#"{HDR}fn main() i64 {{
+    let a: Option<String> = std::fs::read_to_string("{inv}")
+    let a_none: bool = match a {{
+        Option::Some(_s) => false,
+        Option::None => true,
+    }}
+    if !a_none {{ return 1i64 }}
+    let e: Option<String> = std::fs::read_to_string("{emp}")
+    let e_ok: bool = match e {{
+        Option::Some(s) => string_len(s) == 0usize,
+        Option::None => false,
+    }}
+    if !e_ok {{ return 2i64 }}
+    let l: Option<String> = std::fs::read_to_string("{lrg}")
+    let l_ok: bool = match l {{
+        Option::Some(s) => string_len(s) == 10000usize,
+        Option::None => false,
+    }}
+    if !l_ok {{ return 3i64 }}
+    return 0i64
+}}
+"#,
+        inv = man(&invalid),
+        emp = man(&empty),
+        lrg = man(&large),
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "read_to_string 边界程序应 exit 0：{out}{err}");
+}
+
+/// 负例：平台能力门先于运行时（freestanding）；参数类型/元数错误按固定签名诊断。
+#[test]
+fn host_std_runtime_platform_gates_and_type_errors() {
+    let home = prepare("home_neg");
+    let dir = prepare("neg");
+    let cases: Vec<(&str, &str, Vec<&str>, &str)> = vec![
+        (
+            "freestanding_fs",
+            "std::fs::read_to_string(\"x\")",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-FS",
+        ),
+        (
+            "freestanding_time",
+            "std::time::unix_seconds()",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-TIME",
+        ),
+        (
+            "freestanding_env",
+            "let _o: Option<String> = std::env::var(\"X\")",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-STD-UNAVAILABLE",
+        ),
+        (
+            "freestanding_exit",
+            "std::process::exit(1i64)",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-STD-UNAVAILABLE",
+        ),
+        (
+            "env_wrong_type",
+            "let _o: Option<String> = std::env::var(5i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "write_wrong_arity",
+            "let _b: bool = std::fs::write_string(\"p\")",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "time_wrong_arity",
+            "let _t: i64 = std::time::unix_seconds(1i64)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "exit_wrong_type",
+            "std::process::exit(true)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+    ];
+    for (tag, body, args, code) in cases {
+        let p = dir.join(format!("{tag}.man"));
+        std::fs::write(
+            &p,
+            format!("{HDR}fn main() i64 {{\n    {body}\n    return 0i64\n}}\n"),
+        )
+        .expect("写源码");
+        let sp = p.to_str().expect("utf8").to_string();
+        let mut full = args.clone();
+        full.push(&sp);
+        let (c, out, err) = run_env(&home, &full, &[]);
+        assert_eq!(c, Some(1), "[{tag}] 应编译失败：{out}{err}");
+        assert!(err.contains(code), "[{tag}] 应报 {code}：{out}{err}");
+    }
+}
