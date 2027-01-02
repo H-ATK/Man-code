@@ -10115,11 +10115,23 @@ impl Resolver<'_> {
                             op: crate::hir::VolatileOp::Write,
                         }
                     }
+                    "atomic_load_u8" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::Load { bits: 8 })
+                    }
+                    "atomic_load_u16" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::Load { bits: 16 })
+                    }
                     "atomic_load_u32" => {
                         return Callee::Atomic(crate::hir::AtomicBuiltin::Load { bits: 32 })
                     }
                     "atomic_load_u64" => {
                         return Callee::Atomic(crate::hir::AtomicBuiltin::Load { bits: 64 })
+                    }
+                    "atomic_store_u8" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::Store { bits: 8 })
+                    }
+                    "atomic_store_u16" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::Store { bits: 16 })
                     }
                     "atomic_store_u32" => {
                         return Callee::Atomic(crate::hir::AtomicBuiltin::Store { bits: 32 })
@@ -10127,17 +10139,35 @@ impl Resolver<'_> {
                     "atomic_store_u64" => {
                         return Callee::Atomic(crate::hir::AtomicBuiltin::Store { bits: 64 })
                     }
+                    "atomic_fetch_add_u8" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::FetchAdd { bits: 8 })
+                    }
+                    "atomic_fetch_add_u16" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::FetchAdd { bits: 16 })
+                    }
                     "atomic_fetch_add_u32" => {
                         return Callee::Atomic(crate::hir::AtomicBuiltin::FetchAdd { bits: 32 })
                     }
                     "atomic_fetch_add_u64" => {
                         return Callee::Atomic(crate::hir::AtomicBuiltin::FetchAdd { bits: 64 })
                     }
+                    "atomic_xchg_u8" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::Xchg { bits: 8 })
+                    }
+                    "atomic_xchg_u16" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::Xchg { bits: 16 })
+                    }
                     "atomic_xchg_u32" => {
                         return Callee::Atomic(crate::hir::AtomicBuiltin::Xchg { bits: 32 })
                     }
                     "atomic_xchg_u64" => {
                         return Callee::Atomic(crate::hir::AtomicBuiltin::Xchg { bits: 64 })
+                    }
+                    "atomic_cmpxchg_u8" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::Cmpxchg { bits: 8 })
+                    }
+                    "atomic_cmpxchg_u16" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::Cmpxchg { bits: 16 })
                     }
                     "atomic_cmpxchg_u32" => {
                         return Callee::Atomic(crate::hir::AtomicBuiltin::Cmpxchg { bits: 32 })
@@ -10150,7 +10180,7 @@ impl Resolver<'_> {
                             Diagnostic::error(
                                 codes::UNSUPPORTED,
                                 callee.span(),
-                                format!("原子操作 `{name}` 尚未实现（当前支持 load/store/fetch_add/xchg/cmpxchg 的 u32/u64）"),
+                                format!("原子操作 `{name}` 尚未实现（当前支持 load/store/fetch_add/xchg/cmpxchg 的 u8/u16/u32/u64）"),
                             )
                             .with_help("计划见 `docs/l8/atomics-plan.md`；其它原子操作后续加"),
                         );

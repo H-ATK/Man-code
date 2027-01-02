@@ -31,6 +31,8 @@ fn scalars_and_atomics_are_send_sync() {
         t.str_ty(),
         t.atomic(32),
         t.atomic(64),
+        t.atomic(8),
+        t.atomic(16),
     ];
     for ty in tys {
         assert_eq!(send_sync(&t, ty), (true, true), "标量/原子应 Send+Sync");

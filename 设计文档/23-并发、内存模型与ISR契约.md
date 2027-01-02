@@ -148,7 +148,7 @@
 
 | 编号 | 规则（MUST/MUST NOT） | 失败类别 | 状态 |
 |---|---|---|---|
-| **ATO-1** | v1 原子类型只有 `AtomicU32`/`AtomicU64`（布局=同宽整数，自然对齐、非 `Copy`）；`AtomicU8/U16/Usize/AtomicPtr`、`Atomic<T, Ordering>` 泛型是**目标（L9.5）** | 报错（未知类型） | 🟡 两种宽度 ✅；泛型 ⬜ |
+| **ATO-1** | v1 原子类型支持 `AtomicU8`/`AtomicU16`/`AtomicU32`/`AtomicU64`（布局=同宽整数，自然对齐、非 `Copy`；2027-01-03 GL-11c R13 新增 8/16 位）；`AtomicUsize`/`AtomicPtr`、`Atomic<T, Ordering>` 泛型是**目标（L9.5）** | 报错（未知类型） | 🟡 4 种宽度 ✅（load/store/fetch_add/xchg/cmpxchg）；Usize/Ptr/泛型 ⬜ |
 | **ATO-2** | 操作集：`atomic_load/store/fetch_add/xchg/cmpxchg` + `fence`；`fetch_add`/`xchg`/`cmpxchg` 返回**旧值**，`cmpxchg` 成功 ⇔ 旧值 == expected | —（语义） | ✅ 运行测试 |
 | **ATO-3** | 内存序必须是**编译期整数字面量** `0..=4`（0=Relaxed 1=Acquire 2=Release 3=AcqRel 4=SeqCst）；`load` 只允许 {0,1,4}，`store` 只允许 {0,2,4}，RMW/cmpxchg 允许 0..=4 | 报错 | ✅ checker 强制（负例测试） |
 | **ATO-4** | `Relaxed` 只保证原子性，**不保证任何序**；需要同步必须用 Acquire/Release（或更强）配对；不得用一组 Relaxed 操作"传数据" | 报错/UB（目标） | ⬜ 无数据流检查 |
@@ -180,7 +180,7 @@
 | **SS-4** | 裸指针 `*mut T`/`*const T`：**既非 `Send` 也非 `Sync`**（目标）；跨上下文传递裸指针必须 `unsafe` | 反例 R-10 |
 | **SS-5** | `Cap<T>`/`Cap<Mmio<T>>`：**默认既非 `Send` 也非 `Sync`**——能力绑定授权上下文；跨上下文转移只能走显式能力转移 API（`Endpoint`，**当前 1.0 GL-11g/GL-04d**；撤销/在途 DMA 见 GAP-07） | 撤销/在途 DMA 见 GAP-07 |
 | **SS-6** | `Mmio<T>`：`Send`（可转移所有权），**非 `Sync`**；`&Mmio<T>` 只在同上下文内共享，跨上下文访问寄存器由设备契约（`unsafe`）规定 | GAP-07/18 |
-| **SS-7** | `AtomicU32`/`AtomicU64`：`Send + Sync`；`Cell<T>`/`RefCell<T>`：`T: Send` 时 `Send`、**非 `Sync`**（13 R-13.3.4-i）；`Volatile<T>` 非 `Sync` | 原子是安全共享的唯一安全基元 |
+| **SS-7** | `AtomicU8`/`AtomicU16`/`AtomicU32`/`AtomicU64`：`Send + Sync`；`Cell<T>`/`RefCell<T>`：`T: Send` 时 `Send`、**非 `Sync`**（13 R-13.3.4-i）；`Volatile<T>` 非 `Sync` | 原子是安全共享的唯一安全基元 |
 | **SS-8** | 无捕获函数指针：`Send + Sync`；闭包/`dyn Trait`：默认不自动，需 `+ Send`/`+ Sync` 约束语法（1.0 内目标（D103），尚无） | — |
 | **SS-9** | 负例（目标要拒绝）：`static mut` 跨上下文共享、`&mut` 跨上下文、裸指针跨线程、`Cap` 共享、`RefCell` 跨线程 | 🟡 不可变 `static` 非 `Sync` → `E-STATIC-NOT-SYNC` ✅（第 147 轮）；ISR 碰非原子 `static mut` → `E-ISR-STATIC-MUT` ✅（第 143 轮）；线程/`&mut` 跨上下文/`RefCell` 无 API，未实现 |
 

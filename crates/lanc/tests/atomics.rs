@@ -519,3 +519,56 @@ fn main() i64 {
         );
     }
 }
+
+/// 2027-01-03 GL-11c R13：`AtomicU8`/`AtomicU16` 内建宽度与 load/store/fetch_add/
+/// xchg/cmpxchg 原子操作端到端。
+#[test]
+fn atomic_u8_u16_operations_run() {
+    let src = source(
+        "atomic_u8_u16.man",
+        r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+static mut A8: AtomicU8 = 0
+static mut A16: AtomicU16 = 0
+fn main() i64 {
+    unsafe {
+        atomic_store_u8(A8, 7u8, 4u32)
+        if atomic_load_u8(A8, 0u32) != 7u8 { return 1i64 }
+        let o8 = atomic_fetch_add_u8(A8, 5u8, 3u32)
+        if o8 != 7u8 { return 2i64 }
+        if atomic_load_u8(A8, 4u32) != 12u8 { return 3i64 }
+        let x8 = atomic_xchg_u8(A8, 9u8, 4u32)
+        if x8 != 12u8 { return 4i64 }
+        let c8 = atomic_cmpxchg_u8(A8, 9u8, 11u8, 4u32)
+        if c8 != 9u8 { return 5i64 }
+        if atomic_load_u8(A8, 4u32) != 11u8 { return 6i64 }
+        atomic_store_u16(A16, 300u16, 2u32)
+        if atomic_load_u16(A16, 1u32) != 300u16 { return 7i64 }
+        let o16 = atomic_fetch_add_u16(A16, 200u16, 3u32)
+        if o16 != 300u16 { return 8i64 }
+        if atomic_load_u16(A16, 4u32) != 500u16 { return 9i64 }
+        let x16 = atomic_xchg_u16(A16, 400u16, 4u32)
+        if x16 != 500u16 { return 10i64 }
+        let c16 = atomic_cmpxchg_u16(A16, 400u16, 401u16, 4u32)
+        if c16 != 400u16 { return 11i64 }
+        if atomic_load_u16(A16, 4u32) != 401u16 { return 12i64 }
+    }
+    return 0i64
+}
+"#,
+    );
+    let out = Command::new(lanc())
+        .arg("--run")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc --run");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "AtomicU8/U16 操作失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}

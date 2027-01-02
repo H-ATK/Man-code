@@ -75,7 +75,7 @@
 | D5 | `print`/`format`/`kprint` 可用 | 🟡 编译器内建已实现（L5-format B/C/D：`format`/`print`/`format_into`/`kprint`，非 `core`/`std` crate；`fmt::write<W>` 阶段 E 未做） |
 | D6 | `str` 有布局、可存可传 | 🟡 `str` = `{ptr,len}` 胖指针（L8b-5）；`String`/`Vec` 为编译器内建（L8b/L8c，OOM 缺陷见 §13.3.5） |
 | D7 | 有 `core`/`alloc`/`std` crate | ⬜ **本仓库尚不存在**（只有编译器内建 helper） |
-| D8 | 原子/`Volatile`/`MaybeUninit` 可用 | 🟡 `AtomicU32/U64`/`atomic_*`/`fence` + `Volatile<T>`/`Mmio<T>` 已内建（D57/L8b）；`MaybeUninit` ⬜ |
+| D8 | 原子/`Volatile`/`MaybeUninit` 可用 | 🟡 `AtomicU8/U16/U32/U64`/`atomic_*`/`fence` + `Volatile<T>`/`Mmio<T>` 已内建（D57/L8b）；`MaybeUninit` ⬜ |
 | D9 | `#[no_alloc]` 有效 | ✅ 已实现（MIR 调用图检查，`main.rs:1040-1049`；违规走 `E-UNSUPPORTED`） |
 | D10 | C ABI 最小互操作（`core::ffi` + `extern "C"` + `repr(C)`） | 🟡 `repr(C)`/`extern "C"` 基础可用；`core::ffi` 类型、版本化、双向互测未做（22 章 GAP-10） |
 
@@ -223,6 +223,8 @@
 - **2027-01-03 GL-11c R13 `RefCell` 安全修正：guard → 作用域回调（Round 10/40）**：Round 9 的 `Ref<T>`/`RefMut<T>` guard 在无生命周期 v1 中保存指向 `RefCell` 内部的裸指针；若 guard 存活期间移动/析构 `RefCell`，Drop 会写悬垂内存。Round 10 移除 `Ref`/`RefMut` 类型与 guard API，改为 `RefCell::borrow<U>(f: fn(&T, &RefCell<T>) -> U) Option<U>` / `borrow_mut<U>(f: fn(&mut T, &RefCell<T>) -> U) Option<U>`：借用计数在回调前递增/置独占、回调返回后恢复（冲突返回 None）；不暴露任何可逃逸的 guard/引用，修复该悬垂风险。`Cell` 保持原 API（无逃逸指针）；静态契约（!Sync、Send 随 T、非 Copy、static 检查）不变。证据：`std_cell_and_refcell_interior_mutability` 1/1（共享/嵌套共享、共享时拒独占、独占时拒共享、回调后计数归零、值更新 10→11、static 负例、freestanding `--check` 通过）；`l-types` send_sync 12/12、负例套件 1/1、cargo check/fmt 通过；`doc_budget` failures=0。**边界**：回调 API 不能把借用带出回调（这是安全设计而非缺陷）；`Cell` 仍只对 `T: Copy` 提供方法；RACE/HB/SMP 等其他 R13 项未做；GAP-17/GAP-03 不关闭。
 
 - **2027-01-03 GL-11c R13 `ManuallyDrop<T>`/`mem::forget` 显式泄漏 v1（Round 11/40）**：导入 `std::mem::{ManuallyDrop, forget}` 时 lanc 注入泛型 `ManuallyDrop<T>`（`new`、`ManuallyDrop::into_inner(m)`）与 `unsafe fn forget<T>`；l-types 将 `ManuallyDrop$...` 特判为 `needs_drop=false`（不析构内部 T），`into_inner` 取回后可正常析构，`forget` 在 unsafe 下包装丢弃实现显式泄漏；Send/Sync/Copy 仍跟随 T。证据：`std_mem_manually_drop_and_forget` 1/1（Drop 计数基线 1→包装不增→into_inner 增至 2→forget 不增；freestanding `--check`；安全上下文 forget 报 E-UNSAFE-REQUIRED）；`l-types` send_sync 13/13；负例套件 1/1、cargo check/fmt 通过；`doc_budget` failures=0。**边界**：取回必须用 `ManuallyDrop::into_inner`；`forget` 需 unsafe；RACE/HB/SMP 等其他 R13 项未做；GAP-17/GAP-03 不关闭。
+
+- **2027-01-03 GL-11c R13 `AtomicU8`/`AtomicU16` 宽度扩展（Round 12/40）**：新增 8/16 位原子类型内建（parser `AtomicU8`/`AtomicU16` → `Type::Atomic {bits}`，l-types 增加 `u16()`），原子内建函数扩展为 `atomic_load/store/fetch_add/xchg/cmpxchg_u8/u16/u32/u64`；checker 按 bits 选用 u8/u16/u32/u64 值类型，codegen 复用既有按位宽生成（load/store/atomicrmw/cmpxchg）。证据：`atomic_u8_u16_operations_run` 1/1（AtomicU8/AtomicU16 的 store/load/fetch_add/xchg/cmpxchg 端到端，验证 7→12→11 与 300→500→401）；`l-types` send_sync 13/13（新增 atomic(8)/(16)）；`atomics` 其余 6 项回归、负例套件 1/1、cargo check/fmt 通过；`doc_budget` failures=0。**边界**：仍不支持 `AtomicUsize`/`AtomicPtr`、`Atomic<T, Ordering>` 泛型；原子序仍用 u32 常量；RACE/HB/SMP 等其他 R13 项未做；GAP-17/GAP-03 不关闭。
 
 > **阶段 11（GL-11c）主线收口（2027-01-02，goal 第 18 轮）**：本轮为收口回归轮，无新 API；回归 `box_heap` 6/6、`box_field_move` 8/8、`box_pattern` 2/2、`box_try_new` 3/3、`hashmap` 5/5、`hashmap_for_each` 4/4、`hashmap_try_insert` 4/4、`hashmap_try_with_capacity` 4/4、`std_runtime` 19/19、`oom_injection` 3/3、`std_module` 3/3、`platform` 19/19。已交付（跨轮）：`Box<T>`（R25/R26 + 字段部分移出/`*b=`/try_new/模式解构）、`HashMap<i64, i64>`（R36/R38 + try_insert/try_with_capacity/for-each 快照）、`Vec`/`String`/`try_*` 既有核心、std 命名空间与 host std 运行时（GL-08 阶段 + GL-11c：`std::alloc::try_alloc/try_alloc_zeroed`、`std::io::stdin/read_some/IoError/last_error/error_message/read_line`、`std::fs::file_size/is_dir/is_file`）。**未做（明确移交，不关闭 GL-11c/GAP-30）**：`GlobalAlloc`/`#[global_allocator]`、`Region`/`try_alloc(&mut Region)`、`Result<_, AllocError>` → 阶段 16（GL-11h）/阶段 17（GL-11i）；TLS/threads/async/事件循环 → 阶段 29（OQ-U-08）与最终验证；`io::Error` 完整结构、`io::Write` trait 与缓冲语义 → 阶段 16/17；HashMap 其他键值/`Entry`/迭代、`Box<dyn Trait>`、`is_symlink`/`read_dir` → 后续/最终验证。**阶段 11 收口 ≠ GL-11c/GAP-30 关闭。**
 
@@ -711,7 +713,7 @@ fn kprint(fmt: Format);                                             // 内核门
 
 > **指令证据（2026-12-14 第 142 轮，`crates/lanc/tests/atomics.rs`）**：`--emit-ir` 对 5 档 order 逐一断言（含 `cmpxchg` 的 `seq_cst seq_cst` 双序）；`--emit-asm -O2` 断言 acquire load/release store 是普通 `movl`、`fetch_add(acq_rel)` 是 `lock xaddl`、`cmpxchg(seq_cst)` 是 `lock cmpxchgl`、`fence(1/2/3)` 只有 `#MEMBARRIER`、`fence(4)` 是完整屏障，且**整个文件不出现 `lfence`/`sfence`**（钉死旧表错误）。
 
-**状态**：✅ 原子类型/指令/`fence` 已内建（`AtomicU32`/`AtomicU64`、`atomic_load/store/fetch_add/xchg/cmpxchg_u32/u64`、`fence(order: 0..=4)`；D57/L8b-3）。
+**状态**：✅ 原子类型/指令/`fence` 已内建（`AtomicU8`/`AtomicU16`/`AtomicU32`/`AtomicU64`、`atomic_load/store/fetch_add/xchg/cmpxchg_u8/u16/u32/u64`、`fence(order: 0..=4)`；D57/L8b-3；2027-01-03 GL-11c R13 新增 8/16 位）。
 ⚠️**仍缺（22 章 GAP-03，未关闭）**：内存模型的**规范落地**（数据竞争定义→检查、happens-before 进借用、各目标 order 映射含 ARM、`fence` 与 ISR/`CriticalSection` 的关系、线程/`Shared`）；上面只是"实现怎么发 IR"，不是完整规范。**已落地部分（第 142–150 轮）**：`Send`/`Sync` 自动推导（`l-types`）、不可变 `static` 必须 `Sync`、原子序/对齐 IR/指令证据、并发负例与 ISR-1/2/3/5/6/7/9 检查、PIT 异步 IRQ/irqsave/嵌套 ISR QEMU 证据、`critical_section_enter()` 的 `CriticalSection` 令牌/RAII（第 150 轮；非 Copy/非 Send/非 Sync，析构恢复先前 IF）。
 
 | 目标能力 | 允许的操作 | 不允许 |

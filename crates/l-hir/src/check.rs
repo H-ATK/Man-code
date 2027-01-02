@@ -4047,10 +4047,11 @@ impl Checker<'_> {
                         let bits = kind.bits();
                         let atomic_ty = self.types.atomic(bits);
                         let ptr_ty = self.types.ptr(true, atomic_ty);
-                        let int_ty = if bits == 32 {
-                            self.types.u32()
-                        } else {
-                            self.types.u64()
+                        let int_ty = match bits {
+                            8 => self.types.u8(),
+                            16 => self.types.u16(),
+                            32 => self.types.u32(),
+                            _ => self.types.u64(),
                         };
                         let u32_ty = self.types.u32();
                         let unit = self.types.unit();

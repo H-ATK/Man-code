@@ -1014,6 +1014,12 @@ impl TypeTable {
             bits: 8,
         })
     }
+    pub fn u16(&mut self) -> TyId {
+        self.intern(TyData::Int {
+            signed: false,
+            bits: 16,
+        })
+    }
     pub fn u32(&mut self) -> TyId {
         self.intern(TyData::Int {
             signed: false,

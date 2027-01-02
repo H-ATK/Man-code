@@ -2562,10 +2562,12 @@ impl<'a> Parser<'a> {
                 match ScalarTy::from_keyword(&name) {
                     Some(scalar) => Type::Scalar(scalar),
                     None => {
-                        // L8b：原子整数的内建类型名（v1 只有无符号 32/64）
+                        // L8b：原子整数的内建类型名（当前支持无符号 8/16/32/64）
                         match name.as_str() {
                             "str" => Type::Str,
                             "String" => Type::String,
+                            "AtomicU8" => Type::Atomic { bits: 8 },
+                            "AtomicU16" => Type::Atomic { bits: 16 },
                             "AtomicU32" => Type::Atomic { bits: 32 },
                             "AtomicU64" => Type::Atomic { bits: 64 },
                             _ => Type::Named(name),
