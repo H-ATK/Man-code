@@ -268,6 +268,13 @@ fn walk_expr(e: &HirExpr, c: &mut Counts) {
             }
         }
         HirExprKind::Block(block) => walk_block(block, c),
+        // GL-04f：内部值块（`match` 解构模式去糖）——语句与尾表达式都遍历。
+        HirExprKind::LetBlock { stmts, tail, .. } => {
+            for stmt in stmts {
+                walk_stmt(stmt, c);
+            }
+            walk_expr(tail, c);
+        }
         // 叶子 / 无子表达式
         HirExprKind::Int { .. }
         | HirExprKind::Float { .. }

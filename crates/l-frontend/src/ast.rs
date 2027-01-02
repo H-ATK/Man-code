@@ -539,6 +539,13 @@ pub enum MatchPat {
         value: char,
         span: Span,
     },
+    /// GL-04f（2027-01-02）：`match` 的不可反驳解构模式——元组 `(a, b)` / 元组结构体 `P(a, b)` /
+    /// 结构体 `S { x, y }` / `Box(pat)`，复用 `let` 解构的 `Pat`（支持嵌套/`mut`/`_`/`字段: 模式`）。
+    /// resolve 去糖为合成临时 + 逐字段绑定；只可与 `_`/解构模式同用。
+    Destructure {
+        pat: Pat,
+        span: Span,
+    },
     Error,
 }
 

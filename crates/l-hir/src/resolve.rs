@@ -3162,6 +3162,10 @@ impl Resolver<'_> {
                 "const fn 在数组长度位置暂不支持 `if let`/`let ... else` 的枚举变体模式（标量符号求值只能表示标量值）"
                     .to_string(),
             ),
+            P::Destructure { .. } => Err(
+                "const fn 在数组长度位置暂不支持元组/结构体/Box 解构模式（标量符号求值只能表示标量值）"
+                    .to_string(),
+            ),
             P::Error => Err("match 模式有语法错误，无法求值".to_string()),
         }
     }
@@ -4150,6 +4154,12 @@ impl Resolver<'_> {
                                     .to_string(),
                             )
                         }
+                        (ast::MatchPat::Destructure { .. }, _) => {
+                            return Err(
+                                "const fn 的 match 仅支持标量字面量与 `_` 模式（元组/结构体/Box 解构模式暂不支持）"
+                                    .to_string(),
+                            )
+                        }
                         (ast::MatchPat::Error, _) => {
                             return Err("match 模式有语法错误，无法求值".to_string())
                         }
@@ -4863,6 +4873,13 @@ impl Resolver<'_> {
                     _ => None,
                 })
             }
+            // GL-04f（2027-01-02）：解构模式——按聚合构造绑定（元组/结构体/元组结构体/嵌套）。
+            ast::MatchPat::Destructure { pat, .. } => {
+                let resolved = self.agg_resolve_expr(value)?;
+                let mut env = LenLocals::new();
+                self.agg_bind_pat(pat, resolved, &mut env)?;
+                Ok(Some(env.values))
+            }
             ast::MatchPat::Error => Err("match 模式有语法错误，无法求值".to_string()),
         }
     }
@@ -5480,6 +5497,10 @@ impl Resolver<'_> {
                             ast::MatchPat::Int { .. }
                             | ast::MatchPat::Bool { .. }
                             | ast::MatchPat::Char { .. } => (false, HashMap::new()),
+                            ast::MatchPat::Destructure { .. } => {
+                                return Err("const 聚合的 match 暂不支持元组/结构体/Box 解构模式"
+                                    .to_string())
+                            }
                             ast::MatchPat::Error => {
                                 return Err("match 模式有语法错误，无法求值".to_string())
                             }
@@ -5525,6 +5546,12 @@ impl Resolver<'_> {
                             ) => {
                                 return Err(
                                     "const 聚合的 match：模式是枚举变体，但被匹配值不是枚举构造（暂不支持）"
+                                        .to_string(),
+                                )
+                            }
+                            (ast::MatchPat::Destructure { .. }, _) => {
+                                return Err(
+                                    "const 聚合的 match 暂不支持元组/结构体/Box 解构模式"
                                         .to_string(),
                                 )
                             }
@@ -7374,6 +7401,309 @@ impl Resolver<'_> {
         }
     }
 
+    // ------------------------------------------------------------------
+    // GL-04f（2027-01-02）：`match`/`if let` 的不可反驳解构模式（元组/元组结构体/结构体/Box）
+    // ------------------------------------------------------------------
+
+    /// 从已求值的 `scrutinee` 建合成临时并按 `pat` 展开绑定（复用 `let` 解构的校验与嵌套展开）。
+    /// 临时名按顶层模式形状：元组 `__man_tup$<id>_<arity>`（checker 校验元数/类型）、
+    /// 结构体 `__man_str$<id>`、Box `__man_box$<id>`。`scrutinee` 只求值一次。
+    fn expand_destructure_scrutinee(
+        &mut self,
+        pat: &ast::Pat,
+        pat_span: Span,
+        scrutinee: HirExpr,
+        out: &mut Vec<HirStmt>,
+    ) -> LocalId {
+        let tmp_name = match pat {
+            ast::Pat::Tuple { elems, .. } => {
+                format!("__man_tup${}_{}", self.next_local, elems.len())
+            }
+            ast::Pat::Struct { .. } => format!("__man_str${}", self.next_local),
+            ast::Pat::Box { .. } => format!("__man_box${}", self.next_local),
+            _ => format!("__man_pat${}", self.next_local),
+        };
+        let tmp = self.declare(&tmp_name, pat_span);
+        out.push(HirStmt::Let {
+            local: tmp,
+            name: tmp_name,
+            mutable: false,
+            ty: None,
+            init: Some(scrutinee),
+        });
+        tmp
+    }
+
+    /// 把已绑定到 `root` 的值按不可反驳模式 `pat` 展开成绑定 `let`（临时/字段/嵌套/析构顺序同 `let`）。
+    fn expand_destructure_bindings(
+        &mut self,
+        root: LocalId,
+        pat: &ast::Pat,
+        pat_span: Span,
+        out: &mut Vec<HirStmt>,
+    ) {
+        match pat {
+            ast::Pat::Tuple { elems, span } => {
+                self.expand_tuple_bindings(root, elems, *span, out);
+            }
+            ast::Pat::Struct { .. } => {
+                self.expand_struct_bindings(root, pat, out);
+            }
+            ast::Pat::Box { inner, span } => {
+                self.expand_box_bindings(root, inner, *span, out);
+            }
+            ast::Pat::Wild => {}
+            ast::Pat::Ident { name, mutable } => {
+                let local = self.declare(name, pat_span);
+                if !name.starts_with('_') {
+                    self.declared.push((local, name.clone(), pat_span, false));
+                }
+                out.push(HirStmt::Let {
+                    local,
+                    name: name.clone(),
+                    mutable: *mutable,
+                    ty: None,
+                    init: Some(HirExpr {
+                        kind: HirExprKind::Local(root),
+                        ty: None,
+                        span: pat_span,
+                    }),
+                });
+            }
+            ast::Pat::Field { span, .. } => {
+                self.diags.push(Diagnostic::error(
+                    codes::UNSUPPORTED,
+                    *span,
+                    "`字段: 模式` 只能出现在具名结构体模式内",
+                ));
+            }
+            ast::Pat::Error => {}
+        }
+    }
+
+    /// GL-04f：`match` 的元组/元组结构体/结构体/Box 不可反驳解构模式语义（resolve 去糖）。
+    ///
+    /// - `scrutinee` 求值一次 → 合成临时（元组临时名带元数 → checker 校验元数/类型）；
+    /// - 每个分支用 `let` 解构展开绑定字段（嵌套/`mut`/`_`/`字段: 模式`/Drop 边界复用 let 路径）；
+    /// - 带守卫的分支：`match guard { true => body, _ => 后续分支 }`；守卫 false 继续后续分支
+    ///   （后续分支重读同一临时 → 该分支绑定字段由 checker 要求 Copy/纯数据，`guard_retry`）；
+    /// - 第一个无守卫的不可反驳分支总是命中（终止臂），其后的分支不可达（忽略）；
+    /// - 所有分支都带守卫（无终止臂）→ `E-MATCH-NON-EXHAUSTIVE`；
+    /// - 与变体/字面量模式混用 → `E-TYPE-MISMATCH`（不静默）。
+    fn resolve_destructure_match(
+        &mut self,
+        scrutinee: &ast::Expr,
+        arms: &[ast::MatchArm],
+        span: Span,
+    ) -> HirExpr {
+        let scrutinee_hir = self.resolve_expr(scrutinee);
+        let irrefutable = |p: &ast::MatchPat| {
+            matches!(
+                p,
+                ast::MatchPat::Destructure { .. } | ast::MatchPat::Wild | ast::MatchPat::Error
+            )
+        };
+        // 终止臂 = 第一个无守卫的不可反驳臂；同时诊断与可反驳模式的混用。
+        let mut terminal: Option<usize> = None;
+        for (i, arm) in arms.iter().enumerate() {
+            if !irrefutable(&arm.pat) {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::TYPE_MISMATCH,
+                        arm.span,
+                        "`match` 的元组/结构体/Box 解构模式只能与不可反驳模式（`_`/解构）放在同一 match；不能与变体/字面量模式混用",
+                    )
+                    .with_help(
+                        "被匹配值是元组/结构体时，分支写 `_`/元组/结构体模式；枚举/标量请用变体/字面量模式",
+                    ),
+                );
+            }
+            if irrefutable(&arm.pat) && arm.guard.is_none() && terminal.is_none() {
+                terminal = Some(i);
+            }
+        }
+        let Some((temp_pat, temp_span)) = arms.iter().find_map(|a| match &a.pat {
+            ast::MatchPat::Destructure { pat, span } => Some((pat, *span)),
+            _ => None,
+        }) else {
+            return HirExpr::new(HirExprKind::Error, span);
+        };
+        let mut stmts: Vec<HirStmt> = Vec::new();
+        let tmp = self.expand_destructure_scrutinee(temp_pat, temp_span, scrutinee_hir, &mut stmts);
+        // 终止臂（无守卫的不可反驳分支）：绑定 + body 作为回落终点。
+        let mut rest: Option<HirExpr> = if let Some(t) = terminal {
+            let arm = &arms[t];
+            self.push_scope();
+            let mut binds = Vec::new();
+            if let ast::MatchPat::Destructure { pat, span } = &arm.pat {
+                self.expand_destructure_bindings(tmp, pat, *span, &mut binds);
+            }
+            let body = self.resolve_expr(&arm.body);
+            self.pop_scope();
+            Some(HirExpr::new(
+                HirExprKind::LetBlock {
+                    stmts: binds,
+                    tail: Box::new(body),
+                    guard_retry: false,
+                },
+                arm.span,
+            ))
+        } else {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::MATCH_NON_EXHAUSTIVE,
+                    span,
+                    "带守卫的解构 `match` 必须以一条无守卫的不可反驳分支兜底（如 `_ => ...`）",
+                )
+                .with_help("补一条 `_ => ...` 兜底分支（守卫失败后执行它）"),
+            );
+            None
+        };
+        // 终止臂之前的带守卫不可反驳臂（逆序构造嵌套的 let-block + bool-match）。
+        let before = terminal.unwrap_or(arms.len());
+        for i in (0..before).rev() {
+            let arm = &arms[i];
+            if !irrefutable(&arm.pat) {
+                continue; // 已诊断为模式混用
+            }
+            let Some(guard_expr) = arm.guard.as_ref() else {
+                continue;
+            };
+            self.push_scope();
+            let mut binds = Vec::new();
+            if let ast::MatchPat::Destructure { pat, span } = &arm.pat {
+                self.expand_destructure_bindings(tmp, pat, *span, &mut binds);
+            }
+            let guard_hir = self.resolve_expr(guard_expr);
+            let body = self.resolve_expr(&arm.body);
+            self.pop_scope();
+            let fallback = rest
+                .take()
+                .unwrap_or_else(|| HirExpr::new(HirExprKind::Error, arm.span));
+            let bool_match = HirExpr::new(
+                HirExprKind::Match {
+                    scrutinee: Box::new(guard_hir),
+                    arms: vec![
+                        HirArm {
+                            pat: HirArmPat::Lit {
+                                kind: crate::hir::HirArmLit::Bool(true),
+                                ty: TyId(u32::MAX),
+                                value: 0,
+                            },
+                            guard: None,
+                            body,
+                            span: arm.span,
+                        },
+                        HirArm {
+                            pat: HirArmPat::Wild,
+                            guard: None,
+                            body: fallback,
+                            span: arm.span,
+                        },
+                    ],
+                },
+                arm.span,
+            );
+            rest = Some(HirExpr::new(
+                HirExprKind::LetBlock {
+                    stmts: binds,
+                    tail: Box::new(bool_match),
+                    guard_retry: true,
+                },
+                arm.span,
+            ));
+        }
+        let tail = rest.unwrap_or_else(|| HirExpr::new(HirExprKind::Error, span));
+        HirExpr::new(
+            HirExprKind::LetBlock {
+                stmts,
+                tail: Box::new(tail),
+                guard_retry: false,
+            },
+            span,
+        )
+    }
+
+    /// GL-04f：`if let <元组/结构体/Box 解构模式> = e [if guard] { then } [else ...]` 去糖——
+    /// 不可反驳模式 ⇒ `let tmp = e; <绑定>; match (guard) { true => then, _ => else }`；
+    /// 无守卫时以 `true` 作条件（else 不可达但仍解析/检查）。守卫失败走 else。
+    /// `while let ...` 由 parser 改写为 `loop { if let ... else { break } }`，守卫失败走 break。
+    #[allow(clippy::too_many_arguments)]
+    fn resolve_iflet_destructure(
+        &mut self,
+        pat: &ast::Pat,
+        pat_span: Span,
+        scrutinee: HirExpr,
+        guard: Option<&ast::Expr>,
+        then: &ast::Block,
+        otherwise: Option<&Stmt>,
+        span: Span,
+    ) -> HirStmt {
+        self.push_scope();
+        let mut stmts: Vec<HirStmt> = Vec::new();
+        let tmp = self.expand_destructure_scrutinee(pat, pat_span, scrutinee, &mut stmts);
+        self.expand_destructure_bindings(tmp, pat, pat_span, &mut stmts);
+        let guard_hir = match guard {
+            Some(g) => self.resolve_expr(g),
+            None => HirExpr {
+                kind: HirExprKind::Bool(true),
+                ty: None,
+                span,
+            },
+        };
+        let then_block = self.resolve_block(then);
+        self.pop_scope();
+        let else_block = match otherwise {
+            None => HirBlock::empty(),
+            Some(Stmt::If {
+                cond: ast::Expr::Bool(true, _),
+                then: b,
+                otherwise: None,
+                ..
+            }) => self.resolve_block(b),
+            Some(other) => HirBlock {
+                stmts: vec![self.resolve_stmt(other)],
+                tail: None,
+            },
+        };
+        let block_expr = |b: HirBlock| HirExpr {
+            kind: HirExprKind::Block(Box::new(b)),
+            ty: None,
+            span,
+        };
+        let cond_match = HirExpr {
+            kind: HirExprKind::Match {
+                scrutinee: Box::new(guard_hir),
+                arms: vec![
+                    HirArm {
+                        pat: HirArmPat::Lit {
+                            kind: crate::hir::HirArmLit::Bool(true),
+                            ty: TyId(u32::MAX),
+                            value: 0,
+                        },
+                        guard: None,
+                        body: block_expr(then_block),
+                        span,
+                    },
+                    HirArm {
+                        pat: HirArmPat::Wild,
+                        guard: None,
+                        body: block_expr(else_block),
+                        span,
+                    },
+                ],
+            },
+            ty: None,
+            span,
+        };
+        stmts.push(HirStmt::Semi(cond_match));
+        HirStmt::Semi(HirExpr {
+            kind: HirExprKind::Block(Box::new(HirBlock { stmts, tail: None })),
+            ty: None,
+            span,
+        })
+    }
+
     fn resolve_stmt(&mut self, stmt: &Stmt) -> HirStmt {
         match stmt {
             Stmt::Let {
@@ -7506,6 +7836,23 @@ impl Resolver<'_> {
                 otherwise,
                 span,
             } => {
+                // GL-04f（2027-01-02）：不可反驳解构模式（元组/元组结构体/结构体/Box）。
+                if let ast::MatchPat::Destructure {
+                    pat: dpat,
+                    span: pspan,
+                } = pat
+                {
+                    let scrutinee_hir = self.resolve_expr(scrutinee);
+                    return self.resolve_iflet_destructure(
+                        dpat,
+                        *pspan,
+                        scrutinee_hir,
+                        guard.as_ref(),
+                        then,
+                        otherwise.as_deref(),
+                        *span,
+                    );
+                }
                 let scrutinee = self.resolve_expr(scrutinee);
                 self.push_scope();
                 let pat = self.resolve_arm_pat(pat);
@@ -7973,8 +8320,17 @@ impl Resolver<'_> {
                 elems: elems.iter().map(|e| self.resolve_expr(e)).collect(),
             },
             ast::Expr::Match {
-                scrutinee, arms, ..
+                scrutinee,
+                arms,
+                span,
             } => {
+                // GL-04f（2027-01-02）：含元组/元组结构体/结构体/Box 解构模式 → 不可反驳解构去糖。
+                if arms
+                    .iter()
+                    .any(|a| matches!(a.pat, ast::MatchPat::Destructure { .. }))
+                {
+                    return self.resolve_destructure_match(scrutinee, arms, *span);
+                }
                 let scrutinee = Box::new(self.resolve_expr(scrutinee));
                 let mut resolved = Vec::with_capacity(arms.len());
                 for arm in arms {
@@ -8268,6 +8624,19 @@ impl Resolver<'_> {
                     index,
                     bindings: locals,
                 }
+            }
+            // GL-04f：解构模式只在 `match`/`if let`/`while let` 的解糖路径处理；
+            // 到了这里说明用于不支持的位置（如 `let ... else` 的可反驳模式），显式报错。
+            ast::MatchPat::Destructure { span, .. } => {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        *span,
+                        "该处的元组/结构体/Box 模式暂不支持（解构模式仅支持 `match`/`if let`/`while let`）",
+                    )
+                    .with_help("先用 `let` 解构，再使用普通可反驳模式"),
+                );
+                HirArmPat::Wild
             }
         }
     }

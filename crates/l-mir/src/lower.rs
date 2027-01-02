@@ -807,6 +807,11 @@ fn eval_const_expr(
             .map(GlobalInit::Int)
             .map_err(|reason| (expr.span, reason)),
         HirExprKind::Block(_) => Err((expr.span, "块表达式不是常量".to_string())),
+        // GL-04f（2027-01-02）：解构 `match` 的内部值块——常量求值：逐条语句（绑定）求值，
+        // 再求 `tail` 的值（元组/结构体字段绑定/核对常量值按 Aggregate 处理）。
+        HirExprKind::LetBlock { stmts, tail, .. } => {
+            eval_const_letblock(stmts, tail, expected, expr.span, types, consts, fns, ctx)
+        }
         HirExprKind::Error => Err((expr.span, "表达式无效".to_string())),
         // B3-R12（GL-11a/GAP-28）：函数名作常量值——`const fn` 内函数指针局部/实参/返回值
         // （`const fn pick(f: fn(..) -> .., ..) fn(..) -> .. { return f }`、`pick(inc, dec, 1i64)`）；
@@ -2234,6 +2239,50 @@ fn eval_const_stmt_block(
     eval_const_block_impl(block, ret_ty, fallback, types, consts, fns, ctx, true)
 }
 
+/// GL-04f（2027-01-02）：常量求值一个解构 `match` 的内部值块——绑定语句（`let`）求值进当前
+/// 局部帧（与 `eval_const_block_impl` 的 `Let` 同口径），再求 `tail` 的值；`tail` 是值位置。
+#[allow(clippy::too_many_arguments)]
+fn eval_const_letblock(
+    stmts: &[HirStmt],
+    tail: &HirExpr,
+    ret_ty: TyId,
+    fallback: l_frontend::Span,
+    types: &TypeTable,
+    consts: &[HirConst],
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
+) -> Result<GlobalInit, (l_frontend::Span, String)> {
+    for stmt in stmts {
+        match stmt {
+            HirStmt::Let {
+                local, ty, init, ..
+            } => {
+                let Some(init) = init else {
+                    return Err((fallback, "const fn 暂不支持未初始化的 `let`".to_string()));
+                };
+                let expected = (*ty).or(init.ty).unwrap_or(ret_ty);
+                let v = eval_const_expr(init, expected, types, consts, fns, ctx)?;
+                if let Some(frame) = ctx.frames.last_mut() {
+                    frame.push((*local, v));
+                } else {
+                    return Err((fallback, "常量求值缺少局部帧".to_string()));
+                }
+            }
+            other => match eval_const_stmt(other, ret_ty, fallback, types, consts, fns, ctx)? {
+                ConstFlow::Normal => {}
+                _ => {
+                    return Err((
+                        fallback,
+                        "解构 match 的内部值块在常量求值里不能含控制流语句".to_string(),
+                    ))
+                }
+            },
+        }
+    }
+    let expected = tail.ty.unwrap_or(ret_ty);
+    eval_const_expr(tail, expected, types, consts, fns, ctx)
+}
+
 /// `if let` 去糖：`match scrutinee { pat => { then }, _ => { else } }`（两臂均为语句块）。
 fn const_arms_are_iflet(arms: &[HirArm]) -> bool {
     arms.len() == 2
@@ -2341,6 +2390,12 @@ fn eval_const_semi_expr(
 ) -> Result<ConstFlow, (l_frontend::Span, String)> {
     if let HirExprKind::Block(block) = &e.kind {
         return eval_const_stmt_block(block, ret_ty, fallback, types, consts, fns, ctx);
+    }
+    // GL-04f（2027-01-02）：语句位的解构 `match`（内部值块）——先求值绑定语句（控制流照常传播），
+    // 再求 `tail` 的值并丢弃（守卫/分支内的断言等照常求值）。
+    if let HirExprKind::LetBlock { stmts, tail, .. } = &e.kind {
+        eval_const_letblock(stmts, tail, ret_ty, fallback, types, consts, fns, ctx)?;
+        return Ok(ConstFlow::Normal);
     }
     if let HirExprKind::Match { scrutinee, arms } = &e.kind {
         if const_arms_are_iflet(arms) {
@@ -12136,6 +12191,28 @@ impl<'a> FnBuilder<'a> {
                     None
                 }
             }
+            // GL-04f（2027-01-02）：解构 `match` 的内部值块——独立作用域执行绑定语句，再求 `tail`
+            // 的值作为表达式结果。结果临时建在块作用域**外**（`end_scope` 不能把它析构掉）；
+            // `tail` 的值若是内层局部则按 move 处理（移出后内层作用域不再 Drop）。
+            HirExprKind::LetBlock { stmts, tail, .. } => {
+                let result_ty = expr.ty.or(tail.ty)?;
+                let result = self.new_live_temp(result_ty);
+                let mark = self.begin_scope();
+                for stmt in stmts {
+                    self.lower_stmt(stmt);
+                }
+                if let Some(rv) = self.lower_expr(tail) {
+                    if let Rvalue::Use(p) = &rv {
+                        self.mark_place_moved(p);
+                    }
+                    self.emit(Statement::Assign {
+                        place: Place::local(result),
+                        value: rv,
+                    });
+                }
+                self.end_scope(mark);
+                Some(Rvalue::Use(Place::local(result)))
+            }
             HirExprKind::Error => None,
         }
     }
@@ -15020,6 +15097,15 @@ fn dynamic_shapes(f: &HirFn, types: &TypeTable) -> HashMap<u32, Vec<DynShape>> {
                     walk_expr(&arm.body, cand, types, out);
                 }
             }
+            HirExprKind::LetBlock { stmts, tail, .. } => {
+                // 绑定局部可能是动态下标形状的候选根：用局部候选副本走语句（登记候选），
+                // 再用同一副本遍历 tail（本块内可见的用点）。
+                let mut local_cand = cand.clone();
+                for stmt in stmts {
+                    walk_stmt(stmt, &mut local_cand, types, out);
+                }
+                walk_expr(tail, &local_cand, types, out);
+            }
             _ => {}
         }
     }
@@ -15513,6 +15599,12 @@ impl<'a> FlagScan<'a> {
                     }
                     self.scan_value(&arm.body, true);
                 }
+            }
+            HirExprKind::LetBlock { stmts, tail, .. } => {
+                for stmt in stmts {
+                    self.scan_stmt(stmt, cf);
+                }
+                self.scan_value(tail, cf);
             }
             HirExprKind::Block(block) => self.scan_block(block, cf),
             HirExprKind::Int { .. }

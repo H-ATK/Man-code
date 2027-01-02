@@ -661,6 +661,12 @@
       "rule": "NestedPat",
       "expect": "accept",
       "source": "struct P(i64, i64)\nstruct S { x: i64, y: P }\nfn f(s: S) i64 {\n    let (S { x, y: P(a, b) }, z) = (s, 3i64)\n    return x + a + b + z\n}"
+    },
+    {
+      "id": "G-S-108",
+      "rule": "MatchPat",
+      "expect": "accept",
+      "source": "struct P(i64, i64)\nstruct S { x: i64, y: P }\nfn f(t: (i64, i64), s: S) i64 {\n    match t { (a, b) => a + b }\n    match s { S { x, y: P(c, _) } => x + c }\n    return 0i64\n}"
     }
   ]
 }

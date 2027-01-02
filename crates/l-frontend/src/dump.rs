@@ -620,6 +620,8 @@ fn pat_text(pat: &MatchPat) -> String {
         ),
         MatchPat::Bool { value, .. } => value.to_string(),
         MatchPat::Char { value, .. } => format!("'{value}'"),
+        // GL-04f：解构模式复用 `let` 模式的文本渲染。
+        MatchPat::Destructure { pat, .. } => pat_name(pat),
         MatchPat::GenericVariant {
             name,
             type_args,

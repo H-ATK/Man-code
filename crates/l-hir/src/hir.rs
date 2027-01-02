@@ -495,6 +495,16 @@ pub enum HirExprKind {
     /// GL-04f：块表达式（`{ stmts; tail }`）。v1 只由 `if let` 去糖生成（match 的分支体；
     /// 块尾值规则保证其值为 `()`/`!`，结果被丢弃）；不新增源语法。
     Block(Box<HirBlock>),
+    /// GL-04f（2027-01-02）：**内部值块**——在独立作用域里执行 `stmts`（绑定/临时局部），
+    /// 再把 `tail` 的值作为整个表达式的值返回。只由 `match` 的元组/元组结构体/结构体/Box
+    /// 不可反驳解构模式去糖生成（源语法写不出）；不做块尾值规则检查（`tail` 是值位置）。
+    /// `guard_retry = true` 表示这是带守卫的分支回落块：绑定值在守卫失败后会被后续分支重读，
+    /// 因此 checker 要求块内绑定都是 Copy/纯数据（不移动）。
+    LetBlock {
+        stmts: Vec<HirStmt>,
+        tail: Box<HirExpr>,
+        guard_retry: bool,
+    },
     Error,
 }
 

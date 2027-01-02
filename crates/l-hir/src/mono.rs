@@ -2885,6 +2885,10 @@ impl<'a> Mono<'a> {
                 "const fn 的标量符号求值暂不支持 `if let`/`let ... else` 的枚举变体模式（标量环境只能表示标量值）"
                     .to_string(),
             ),
+            MatchPat::Destructure { .. } => Err(
+                "const fn 的标量符号求值暂不支持元组/结构体/Box 解构模式（标量环境只能表示标量值）"
+                    .to_string(),
+            ),
             MatchPat::Error => Err("match 模式有语法错误，无法求值".to_string()),
         }
     }
@@ -3206,6 +3210,12 @@ impl<'a> Mono<'a> {
                         (MatchPat::Variant { .. } | MatchPat::GenericVariant { .. }, _) => {
                             return Err(
                                 "const 泛型实参里的 match 仅支持标量字面量与 `_` 模式（枚举变体/载荷绑定暂不支持）"
+                                    .to_string(),
+                            )
+                        }
+                        (MatchPat::Destructure { .. }, _) => {
+                            return Err(
+                                "const 泛型实参里的 match 仅支持标量字面量与 `_` 模式（元组/结构体/Box 解构模式暂不支持）"
                                     .to_string(),
                             )
                         }
@@ -4426,6 +4436,13 @@ impl<'a> Mono<'a> {
                     _ => None,
                 })
             }
+            // GL-04f（2027-01-02）：解构模式——按聚合构造绑定（元组/结构体/元组结构体/嵌套）。
+            MatchPat::Destructure { pat, .. } => {
+                let value = self.const_aggregate_init(value, bound, 0)?;
+                let mut env = AggEnv::new();
+                self.agg_bind_pat(pat, value, &mut env, bound)?;
+                Ok(Some(env.values))
+            }
             MatchPat::Error => Err("match 模式有语法错误，无法求值".to_string()),
         }
     }
@@ -5406,6 +5423,12 @@ impl<'a> Mono<'a> {
                                             MatchPat::Int { .. }
                                             | MatchPat::Bool { .. }
                                             | MatchPat::Char { .. } => (false, HashMap::new()),
+                                            MatchPat::Destructure { .. } => {
+                                                return Err(
+                                                    "const 聚合的 match 暂不支持元组/结构体/Box 解构模式"
+                                                        .to_string(),
+                                                )
+                                            }
                                             MatchPat::Error => {
                                                 return Err(
                                                     "match 模式有语法错误，无法求值".to_string()
@@ -6018,6 +6041,10 @@ impl<'a> Mono<'a> {
                             MatchPat::Int { .. }
                             | MatchPat::Bool { .. }
                             | MatchPat::Char { .. } => (false, HashMap::new()),
+                            MatchPat::Destructure { .. } => {
+                                return Err("const 聚合的 match 暂不支持元组/结构体/Box 解构模式"
+                                    .to_string())
+                            }
                             MatchPat::Error => {
                                 return Err("match 模式有语法错误，无法求值".to_string())
                             }
@@ -6063,6 +6090,12 @@ impl<'a> Mono<'a> {
                             (MatchPat::Variant { .. } | MatchPat::GenericVariant { .. }, _) => {
                                 return Err(
                                     "const 聚合的 match：模式是枚举变体，但被匹配值不是枚举构造（暂不支持）"
+                                        .to_string(),
+                                )
+                            }
+                            (MatchPat::Destructure { .. }, _) => {
+                                return Err(
+                                    "const 聚合的 match 暂不支持元组/结构体/Box 解构模式"
                                         .to_string(),
                                 )
                             }

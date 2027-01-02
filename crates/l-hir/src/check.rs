@@ -8682,6 +8682,56 @@ impl Checker<'_> {
                 }
             }
 
+            // GL-04f（2027-01-02）：内部值块（`match` 解构模式去糖）——先检查语句（绑定/临时局部），
+            // 再把 `tail` 的值作为整个表达式的值（`tail` 是值位置，不受块尾值规则约束）。
+            HirExprKind::LetBlock {
+                stmts,
+                tail,
+                guard_retry,
+            } => {
+                let saved_guard = self.guard_depth;
+                let saved_locked = self.locked_locals.len();
+                let saved_cs = self.cs_depth;
+                for stmt in stmts.iter_mut() {
+                    self.check_stmt(stmt);
+                }
+                if *guard_retry {
+                    // 带守卫分支回落：绑定值在守卫失败后会被后续分支重新读取 → 只允许
+                    // Copy/纯数据绑定（不移动）；否则显式 `E-UNSUPPORTED`。
+                    let mut bad: Option<TyId> = None;
+                    for stmt in stmts.iter() {
+                        if let HirStmt::Let { local, .. } = stmt {
+                            if let Some(&ty) = self.locals.get(local) {
+                                if !element_copyable(self.types, ty, 0) {
+                                    bad = Some(ty);
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if let Some(ty) = bad {
+                        let tname = display_type(self.types, ty);
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::UNSUPPORTED,
+                                expr.span,
+                                format!(
+                                    "带守卫的解构 `match` 分支暂不支持绑定 owned/非 Copy 值（`{tname}`）；守卫失败后后续分支会重新读取被匹配值"
+                                ),
+                            )
+                            .with_help(
+                                "改用 `_`/Copy 字段绑定；或在无守卫的解构分支体内用 `if` 处理条件",
+                            ),
+                        );
+                    }
+                }
+                let ty = self.infer(tail, expected);
+                self.guard_depth = saved_guard;
+                self.locked_locals.truncate(saved_locked);
+                self.cs_depth = saved_cs;
+                ty
+            }
+
             HirExprKind::Error => None,
         };
 
@@ -10396,6 +10446,7 @@ fn expr_returns(e: &HirExpr) -> bool {
     match &e.kind {
         HirExprKind::Block(b) => block_returns(b),
         HirExprKind::Match { arms, .. } => arms.iter().any(|a| expr_returns(&a.body)),
+        HirExprKind::LetBlock { tail, .. } => expr_returns(tail),
         _ => false,
     }
 }

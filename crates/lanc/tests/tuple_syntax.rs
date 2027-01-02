@@ -740,55 +740,34 @@ fn cond_cmove(c: bool) i64 {
     let _ = std::fs::remove_dir_all(&home);
 }
 
-/// 2027-01-02 GL-04f 余项：match 的元组/元组结构体/结构体模式尚未实现时给出明确 E-UNSUPPORTED
-/// （而非含糊的 E-PARSE-TOKEN/E-VARIANT-UNKNOWN），并保持解析恢复；`let` 解构路径不受影响。
+/// 2027-01-02 GL-04f：match 的元组/元组结构体/结构体解构模式语义已实现（此前为明确
+/// E-UNSUPPORTED 过渡诊断）；三种形状都能 `--check` + `--run` 并返回正确值。
 #[test]
-fn match_tuple_struct_pattern_diagnostics_are_explicit() {
+fn match_tuple_struct_struct_patterns_run() {
     prepare("matchpat");
     let home = target_home("matchpat");
     let tuple = prog(
         &[r#"fn f(t: (i64, i64)) i64 {
     return match t { (a, b) => a + b }
 }"#],
-        "    return 0i64",
+        "    if f((1i64, 2i64)) != 3i64 { return 1i64 }\n    return 0i64",
     );
-    check_err(
-        &home,
-        "matchpat",
-        "tuple_match.man",
-        &tuple,
-        "E-UNSUPPORTED",
-        "match 的元组模式尚未支持",
-    );
+    run_ok(&home, "matchpat", "tuple_match.man", &tuple);
     let ts = prog(
         &[r#"struct P(i64, i64)
 fn f(p: P) i64 {
     return match p { P(a, b) => a + b }
 }"#],
-        "    return 0i64",
+        "    if f(P(2i64, 3i64)) != 5i64 { return 1i64 }\n    return 0i64",
     );
-    check_err(
-        &home,
-        "matchpat",
-        "tuple_struct_match.man",
-        &ts,
-        "E-UNSUPPORTED",
-        "元组结构体模式尚未支持",
-    );
+    run_ok(&home, "matchpat", "tuple_struct_match.man", &ts);
     let st = prog(
         &[r#"struct S { a: i64, b: i64 }
 fn f(p: S) i64 {
     return match p { S { a, b } => a + b }
 }"#],
-        "    return 0i64",
+        "    if f(S(3i64, 4i64)) != 7i64 { return 1i64 }\n    return 0i64",
     );
-    check_err(
-        &home,
-        "matchpat",
-        "struct_match.man",
-        &st,
-        "E-UNSUPPORTED",
-        "结构体模式尚未支持",
-    );
+    run_ok(&home, "matchpat", "struct_match.man", &st);
     let _ = std::fs::remove_dir_all(&home);
 }

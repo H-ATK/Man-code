@@ -44,7 +44,7 @@
 | `#[cfg]`/`macro_rules!` | 未实现；无宏系统（`asm!` 内建）；v1 无 `async`/`await` |
 | 泛型/trait bound/`where` | 用户泛型实施中：GL-04b S1–S5 已落地（函数/struct/impl/enum/约束 `Copy`·`Send`·`Sync`；显式 turbofish `f::<T>`）；**const 泛型 v1 已落地（OQ-U-06；`const N: usize`，仅 usize/显式实参/`+ - * / %`）**；无 `where`/用户 trait bound/默认方法/关联类型/coherence/生命周期泛型（const 泛型默认值与类型参数默认值 `T = i64`/`U = T` 已支持；impl 类型参数默认值不支持（函数类型参数默认值 2027-01-01 已支持：裸调用 `f(...)` 按默认值实例化）；`09` §9.5/§9.5.1、`12` 章） |
 | `Self`/`self` | `self`/`Self` 不是关键字（L9 目标；方法 `self` 按接收者处理）；无 `Self` 类型别名 |
-| `if let`/`while let`/`let ... else` | **2027-01-01 起可用**（模式子集同 `match`：字面量/枚举变体绑定/`_`；`let ... else` 的 else 必须发散）；择一或模式/区间模式/守卫/嵌套模式仍不支持；`let (a,b)` 元组解构/`for (a,b)` 可用；枚举 `match` 须写显式泛型实参（S4） |
+| `if let`/`while let`/`let ... else` | **2027-01-01 起可用**（模式子集同 `match`：字面量/枚举变体绑定/`_`；`let ... else` 的 else 必须发散）；择一或模式/区间模式/`Some(Some(x))` 嵌套变体模式仍不支持；守卫与不可反驳解构模式（元组/元组结构体/结构体/Box，`match`/`if let`/`while let`）2027-01-02 起支持（见 05 §3.10）；`let (a,b)` 元组解构/`for (a,b)` 可用；枚举 `match` 须写显式泛型实参（S4） |
 | `..=`/`for` 迭代器/`Iterator` | 仅 `a..b` 范围/数组/切片/`Vec`（元素 Copy/纯数据）；无 `Iterator` trait/适配器；owned 元素用索引+`vec_pop` |
 | `&mut` 借用规则 | 有 NLL，但部分 Rust 可过写法被保守拒（`&mut` 嵌套聚合按值复制、`vec_get` 值聚合等）；也有 Man 允而 Rust 保守（C23/H7/H8）；见 `12A`/`14` §14.9/`15` §15.6；IR-83 OPEN |
 | `unwrap`/`expect`/`?` | 仅 `Result`/`Option` 的 `?`；示例用 `match`；完整方法未承诺 |
