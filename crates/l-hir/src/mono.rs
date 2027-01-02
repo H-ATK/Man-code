@@ -1247,10 +1247,7 @@ impl<'a> Mono<'a> {
                     // 2027-01-02 GL-11a：泛型 impl（仅类型形参）的 const 方法也注册给 const 求值；
                     // 含 const 形参的 impl 不在此列（函数体引用的 const 形参尚无绑定）。
                     if imp.type_params.iter().all(|p| !p.is_const)
-                        || imp
-                            .methods
-                            .iter()
-                            .any(|m| m.is_const && m.receiver.is_none())
+                        || imp.methods.iter().any(|m| m.is_const)
                     {
                         let self_name = match &imp.self_ty {
                             ast::Type::Named(n) => Some(n.clone()),

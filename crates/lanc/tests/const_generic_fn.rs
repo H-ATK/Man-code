@@ -1666,3 +1666,33 @@ fn main() i64 {
         "const 求值 impl<const N> B<N> 的 const 方法接收者（B::<4>(x).get()/b.get()/b.addn()）应 exit 0：{out}{err}"
     );
 }
+
+#[test]
+fn const_generic_fn_const_param_trait_method_run() {
+    let body = r#"
+trait Val {
+    fn val(&self) usize
+}
+struct B<const N: usize> {
+    a: usize
+}
+impl<const N: usize> Val for B<N> {
+    const fn val(&self) usize { return N + self.a }
+}
+const fn useb(x: usize) usize {
+    let b: B<4> = B::<4>(x)
+    return b.val()
+}
+fn buf<const N: usize>(x: [u8; N]) i64 { return N as i64 }
+fn main() i64 {
+    if buf::<useb(1usize)>([0u8; 5]) != 5i64 { return 1i64 }
+    return 0i64
+}
+"#;
+    let (c, out, err) = run("const-trait-impl-method", body, "--run");
+    assert_eq!(
+        c,
+        Some(0),
+        "const 求值 impl<const N> Val for B<N> 的 const 方法（b.val() 绑定 N）应 exit 0：{out}{err}"
+    );
+}
