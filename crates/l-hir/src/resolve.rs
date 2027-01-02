@@ -22,6 +22,9 @@ pub struct ResolveResult {
     /// **警告单独一条通道**：不塞进 `diags`，否则所有"断言没有诊断"的测试
     /// 和调用方（借用/MIR/后续阶段）都会被一条 `W-` 打乱。
     pub warnings: Vec<Diagnostic>,
+    /// GL-11h R11（2027-01-02）：`#[link(name = "...")]` 声明的显式 C 库（去重、保序）。
+    /// 只允许出现在无函数体的 host `extern "C"` 声明上；由 lanc 的宿主链接阶段传给链接器。
+    pub link_libs: Vec<String>,
 }
 
 pub fn resolve(program: &ast::Program, target: Target, libs: &dyn LibraryIndex) -> ResolveResult {
@@ -154,6 +157,7 @@ pub fn resolve_with_platform(
         declared: Vec::new(),
         read_locals: HashSet::new(),
         warnings: Vec::new(),
+        link_libs: Vec::new(),
         closure_fns: Vec::new(),
         closure_base: 0,
         closure_floor: Vec::new(),
@@ -171,6 +175,7 @@ pub fn resolve_with_platform(
         types,
         diags,
         warnings,
+        link_libs,
         ..
     } = resolver;
     ResolveResult {
@@ -178,6 +183,7 @@ pub fn resolve_with_platform(
         types,
         diags,
         warnings,
+        link_libs,
     }
 }
 
@@ -833,6 +839,8 @@ struct Resolver<'a> {
     local_hints: HashMap<String, LocalHint>,
     /// D65：impl 方法先攒在这里；FnId 要等"闭包个数"确定后再分配（闭包排在前面）
     impl_fn_buf: Vec<HirFn>,
+    /// GL-11h R11：`#[link]` 显式库名（去重、保序）。
+    link_libs: Vec<String>,
 }
 
 /// 核心属性（规划 §7.4）。**未知属性必须报错**——
@@ -844,6 +852,7 @@ const KNOWN_ATTRS: &[&str] = &[
     "naked",
     "domain",
     "link_section",
+    "link",
     "no_mangle",
     "no_alloc",
     "alloc",
@@ -1138,6 +1147,7 @@ impl Resolver<'_> {
                         | "panic_handler"
                         | "interrupt"
                         | "link_section"
+                        | "link"
                         | "deprecated"
                         | "must_use"
                         | "test"
@@ -1418,7 +1428,7 @@ impl Resolver<'_> {
                 for attr in &rest {
                     if matches!(
                         attr.name.as_str(),
-                        "inline" | "cold" | "deprecated" | "must_use" | "test"
+                        "inline" | "cold" | "deprecated" | "must_use" | "test" | "link"
                     ) {
                         self.diags.push(
                             Diagnostic::error(
@@ -6584,6 +6594,44 @@ impl Resolver<'_> {
 
         let internal = self.check_attrs(&f.attrs, false, false);
         let attrs: Vec<String> = f.attrs.iter().map(|a| a.name.clone()).collect();
+        for attr in f.attrs.iter().filter(|a| a.name == "link") {
+            // GL-11h R11：`#[link(name = "库名")]` 显式 C 库链接。
+            // 只允许在无函数体的 extern "C" 声明上；否则语义层接受、链接层忽略就是静默错值。
+            if !f.is_decl || f.abi.as_deref() != Some("C") {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::ATTR_UNSUPPORTED,
+                        attr.span,
+                        "`#[link]` 只能写在无函数体的 `extern \"C\"` 函数声明上",
+                    )
+                    .with_help(
+                        "把 `#[link(name = \"...\")]` 移到 extern 声明上；有函数体的定义不能显式链接 C 库",
+                    ),
+                );
+                continue;
+            }
+            if self.types.target().freestanding {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::ATTR_UNSUPPORTED,
+                        attr.span,
+                        "`#[link]` 显式 C 库链接目前只接入了 host 链接路径；freestanding 不使用 C 运行库",
+                    )
+                    .with_help("裸机请用纯 Man 实现或固定池；去掉 `#[link]`，或改在 host 目标编译"),
+                );
+                continue;
+            }
+            match link_lib_name(attr) {
+                Ok(name) => {
+                    if !self.link_libs.contains(&name) {
+                        self.link_libs.push(name);
+                    }
+                }
+                Err(msg) => self
+                    .diags
+                    .push(Diagnostic::error(codes::ATTR_VALUE, attr.span, msg)),
+            }
+        }
         let no_mangle = attrs.iter().any(|a| a == "no_mangle");
         let no_alloc = attrs.iter().any(|a| a == "no_alloc");
         // 第 151 轮（23 章 ISR-4）：`#[blocking]` —— 可能阻塞/睡眠，ISR 调用图不得调它
@@ -7013,6 +7061,19 @@ impl Resolver<'_> {
 
     fn resolve_const(&mut self, c: &ast::ConstDecl) {
         let internal = self.check_attrs(&c.attrs, false, false);
+        if let Some(attr) = c.attrs.iter().find(|a| a.name == "link") {
+            // GL-11h R11：`#[link]` 只在无函数体 host `extern "C"` 声明上有意义。
+            self.diags.push(
+                Diagnostic::error(
+                    codes::ATTR_UNSUPPORTED,
+                    attr.span,
+                    "`#[link]` 只能写在无函数体的 `extern \"C\"` 函数声明上",
+                )
+                .with_help(
+                    "把 `#[link(name = \"...\")]` 移到 extern 声明上；const 不能显式链接 C 库",
+                ),
+            );
+        }
         let ty = self.lower_type(&c.ty, c.span);
         // 23 章 SYN-2/SYN-3（第 153 轮）：令牌不能是 `const`。
         // const 不是运行期值；`const C: CriticalSection = critical_section_enter()` + `&C`
@@ -9982,6 +10043,29 @@ fn is_ffi_type_name(name: &str) -> bool {
             | "intptr_t"
             | "uintptr_t"
     )
+}
+
+/// GL-11h R11（2027-01-02）：解析 `#[link(name = "库名")]`。
+///
+/// 只接受一个具名 `name` 参数与字符串值；库名限制为 ASCII 字母/数字/`_`/`-`/`.`，
+/// 且不能以 `-` 开头（否则传给链接器时会变成另一个选项）。路径分隔符、空白、引号一律拒绝。
+fn link_lib_name(attr: &ast::Attr) -> Result<String, String> {
+    if attr.args.len() != 1 || attr.args[0].name != "name" || attr.args[0].value.is_none() {
+        return Err("`#[link]` 需要且只需要一个具名参数：`#[link(name = \"库名\")]`".to_string());
+    }
+    let name = attr.args[0].value.as_deref().unwrap_or("");
+    let mut chars = name.chars();
+    let Some(first) = chars.next() else {
+        return Err("`#[link(name = \"...\")]` 的库名不能为空".to_string());
+    };
+    let first_ok = first.is_ascii_alphanumeric() || first == '_';
+    let rest_ok = chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'));
+    if !first_ok || !rest_ok {
+        return Err(format!(
+            "`#[link]` 的库名 `{name}` 不合法：只允许 ASCII 字母/数字/`_`/`-`/`.`，且不能以 `-` 开头或含路径分隔符"
+        ));
+    }
+    Ok(name.to_string())
 }
 
 /// GL-08（2027-01-02）：内建 `std::io::ErrorKind`（与 std/ 参考一致的稳定子集）。

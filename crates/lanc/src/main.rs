@@ -1338,6 +1338,8 @@ fn run_main() -> ExitCode {
         &pkg_ctx,
         platform,
     );
+    // GL-11h R11：`#[link(name = "...")]` 已在语义层校验/去重；宿主链接阶段按序传 `-l`。
+    let link_libs = hir.link_libs.clone();
     phase_mark!("resolve");
     if report_map(&sources, diag_json, &hir.diags) {
         return ExitCode::FAILURE;
@@ -1734,6 +1736,20 @@ fn run_main() -> ExitCode {
     // 自带 fmod 所以没暴露）。非 Windows 显式 `-lm`；Windows 不加（避免找 libm）。
     if !cfg!(windows) {
         cmd.arg("-lm");
+    }
+    // GL-11h R11：显式 C 库链接。`#[link]` 只允许 host 路径；属性本身不接受路径
+    // （避免把任意参数注入链接器）。库搜索目录由链接器标准目录与 `LIBRARY_PATH` 提供；
+    // Windows 的 clang/lld-link 不会自动把 `LIBRARY_PATH` 转成 `/libpath:`，所以这里
+    // 在存在显式库时自行把 `LIBRARY_PATH` 的每项转成 `-L`（跨平台同一口径）。
+    if !link_libs.is_empty() {
+        if let Some(paths) = std::env::var_os("LIBRARY_PATH") {
+            for dir in std::env::split_paths(&paths) {
+                cmd.arg("-L").arg(dir);
+            }
+        }
+    }
+    for lib in &link_libs {
+        cmd.arg(format!("-l{lib}"));
     }
     // GAP-25/GAP-12（第 160 轮）：**可复现构建**。
     // Windows PE 的 COFF TimeDateStamp 默认写构建时间：实测同一源码相隔 1 秒构建两次，

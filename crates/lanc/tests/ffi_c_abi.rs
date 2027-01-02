@@ -2,10 +2,11 @@
 //!
 //! 覆盖：
 //! - `extern "C"` 函数声明 + Man `extern "C" fn` 作为 C 回调传入 libc `qsort`（函数指针 C ABI）；
-//! - `#[repr(C)]` 结构体按 C ABI 由 libc `div` 按值返回（`div_t` = `{i32 quot, i32 rem}`）。
+//! - `#[repr(C)]` 结构体按 C ABI 由 libc `div` 按值返回（`div_t` = `{i32 quot, i32 rem}`）；
+//! - `#[link(name = "...")]` 显式链接 C 静态库，并做一次 Man→C→Man 回调往返。
 //!
 //! 仍缺（如实）：ABI 版本化/版本化结构体、通用回调 ABI、可变参数 C 函数、errno 约定文档化、
-//! C 库显式链接（`#[link]`/`-l`）、Man↔C 双向互测与独立复核；GAP-10 不关闭。
+//! ABI 版本化结构体、可变参数 C 函数、errno 约定文档化、通用回调 ABI 与独立复核；GAP-10 不关闭。
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -103,4 +104,143 @@ fn main() i64 {
 "#;
     let (c, out, err) = run_prog("div", src);
     assert_eq!(c, Some(0), "div 结构体返回程序应 exit 0：{out}{err}");
+}
+
+/// GL-11h R11：`#[link(name = "...")]` 显式链接由 C 编出的静态库；
+/// Man 调 C 的 `man_ffi_apply`，C 再回调 Man 的 `extern "C"` 函数，形成一次往返。
+#[test]
+fn c_library_explicit_link_and_callback_roundtrip() {
+    let dir = prepare("linklib");
+    let csrc = dir.join("man_ffi_lib.c");
+    std::fs::write(
+        &csrc,
+        "typedef long long (*man_cb)(long long);\n\
+         long long man_ffi_apply(man_cb cb, long long x) { return cb(x) + 1LL; }\n",
+    )
+    .expect("写 C 源码");
+    let obj = dir.join(if cfg!(windows) {
+        "man_ffi_lib.obj"
+    } else {
+        "man_ffi_lib.o"
+    });
+    let lib = dir.join(if cfg!(windows) {
+        "manffi.lib"
+    } else {
+        "libmanffi.a"
+    });
+    let cc = Command::new("clang")
+        .arg("-c")
+        .arg(&csrc)
+        .arg("-o")
+        .arg(&obj)
+        .output()
+        .expect("跑 clang 编 C 静态库");
+    assert!(
+        cc.status.success(),
+        "C 目标文件编译失败：{}",
+        String::from_utf8_lossy(&cc.stderr)
+    );
+    let ar = if cfg!(windows) { "llvm-ar" } else { "ar" };
+    let archive = Command::new(ar)
+        .arg("rcs")
+        .arg(&lib)
+        .arg(&obj)
+        .output()
+        .expect("跑 llvm-ar/ar");
+    assert!(
+        archive.status.success(),
+        "C 静态库归档失败：{}",
+        String::from_utf8_lossy(&archive.stderr)
+    );
+
+    let src = r#"#[panic_handler]
+fn on_panic() ! { loop { } }
+extern "C" {
+    #[link(name = "manffi")]
+    fn man_ffi_apply(cb: fn(i64) -> i64, x: i64) i64
+}
+extern "C" fn man_twice(v: i64) i64 {
+    return v * 2i64
+}
+fn main() i64 {
+    let r: i64 = man_ffi_apply(man_twice, 20i64)
+    if r != 41i64 { return 1i64 }
+    return 0i64
+}
+"#;
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写 Man 源码");
+    let out = Command::new(lanc())
+        .args(["--run", p.to_str().expect("utf8")])
+        .env("MAN_HOME", target_home("linklib"))
+        .env("LIBRARY_PATH", &dir)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("跑 lanc");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "显式 C 库链接与回调往返应 exit 0：{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+/// GL-11h R11：`#[link]` 的语义校验——只能用于无函数体的 host `extern "C"` 声明；
+/// 库名必须是安全的单个 ASCII 名字（不接受路径/空名字），不能静默忽略。
+#[test]
+fn ffi_link_attribute_validation() {
+    let cases = [
+        (
+            "link_on_definition",
+            "#[link(name = \"manffi\")]\nextern \"C\" fn man_local(x: i64) i64 { return x }\nfn main() i64 { return man_local(1i64) }\n",
+            vec!["--check"],
+            "E-ATTR-UNSUPPORTED",
+        ),
+        (
+            "link_missing_name",
+            "extern \"C\" {\n    #[link]\n    fn man_missing(x: i64) i64\n}\nfn main() i64 { return 0i64 }\n",
+            vec!["--check"],
+            "E-ATTR-VALUE",
+        ),
+        (
+            "link_bad_name",
+            "extern \"C\" {\n    #[link(name = \"../escape\")]\n    fn man_bad(x: i64) i64\n}\nfn main() i64 { return 0i64 }\n",
+            vec!["--check"],
+            "E-ATTR-VALUE",
+        ),
+        (
+            "link_freestanding",
+            "extern \"C\" {\n    #[link(name = \"manffi\")]\n    fn man_apply(x: i64) i64\n}\nfn main() i64 { return 0i64 }\n",
+            vec!["--check", "--freestanding"],
+            "E-ATTR-UNSUPPORTED",
+        ),
+        (
+            "link_on_const",
+            "#[link(name = \"manffi\")]\nconst NB: i64 = 1i64\nfn main() i64 { return NB }\n",
+            vec!["--check"],
+            "E-ATTR-UNSUPPORTED",
+        ),
+    ];
+    for (tag, body, args, code) in cases {
+        let dir = prepare(tag);
+        let p = dir.join("main.man");
+        let src = format!("#[panic_handler]\nfn on_panic() ! {{ loop {{ }} }}\n{body}");
+        std::fs::write(&p, src).expect("写源码");
+        let mut cmd = Command::new(lanc());
+        cmd.args(&args)
+            .arg(&p)
+            .env("MAN_HOME", target_home(tag))
+            .stdin(std::process::Stdio::null());
+        let out = cmd.output().expect("跑 lanc");
+        assert_eq!(
+            out.status.code(),
+            Some(1),
+            "[{tag}] 应编译失败：{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(err.contains(code), "[{tag}] 应报 {code}：{err}");
+    }
 }
