@@ -790,6 +790,18 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-PLATFORM-NO-STDIO",
         ),
         (
+            "io_error_from_last_wrong_arity",
+            "let _e: Error = std::io::error_from_last(1i64)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "freestanding_io_error_from_last",
+            "let _e: Error = std::io::error_from_last()",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-STDIO",
+        ),
+        (
             "io_error_kind_bad_variant",
             "let _k: ErrorKind = ErrorKind::Bogus",
             vec!["--check"],
@@ -806,6 +818,24 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "let _n: Option<i64> = std::fs::file_size()",
             vec!["--check"],
             "E-CALL-ARITY",
+        ),
+        (
+            "fs_file_size_result_wrong_arity",
+            "let _r = std::fs::file_size_result()",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "fs_file_size_result_wrong_type",
+            "let _r = std::fs::file_size_result(1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "freestanding_fs_file_size_result",
+            "let _r = std::fs::file_size_result(\"x\")",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-FS",
         ),
         (
             "fs_is_dir_wrong_type",
@@ -2730,4 +2760,58 @@ fn main() i64 {{
     let sp = p.to_str().expect("utf8").to_string();
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "string Result 程序应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-08/GL-11c：`file_size_result(path) -> Result<i64, Error>` 与
+/// `io::error_from_last() -> Error`；成功返回大小，缺失路径 Err，当前 errno 可直接分类。
+#[test]
+fn host_std_fs_file_size_result_and_error_from_last() {
+    let home = prepare("home_fsizelast");
+    let dir = prepare("fsizelast");
+    let path = dir.join("fsize.txt");
+    let missing = dir.join("fsize_missing.txt");
+    let man = |p: &Path| p.display().to_string().replace('\\', "/");
+    let code = format!(
+        r#"{HDR}use std::io::ErrorKind
+fn main() i64 {{
+    let _ = std::fs::write_string("{}", "abcdef")
+    let r = std::fs::file_size_result("{}")
+    let mut rc: i64 = 0i64
+    match r {{
+        Result::Ok(n) => {{ if n != 6i64 {{ rc = 1i64 }} }}
+        Result::Err(_e) => {{ rc = 2i64 }}
+    }}
+    if rc != 0i64 {{ return rc }}
+    let r2 = std::fs::file_size_result("{}")
+    match r2 {{
+        Result::Ok(_n) => {{ rc = 3i64 }}
+        Result::Err(e) => {{
+            if e.code == 0u32 {{ rc = 4i64 }}
+            rc = match e.kind {{ ErrorKind::NotFound => 0i64, _ => 5i64 }}
+        }}
+    }}
+    if rc != 0i64 {{ return rc }}
+    let _r = std::fs::file_size_result("{}")
+    let e2 = std::io::error_from_last()
+    match e2.kind {{
+        ErrorKind::NotFound => {{ if e2.code == 0u32 {{ return 6i64 }} }}
+        _ => {{ return 7i64 }}
+    }}
+    return 0i64
+}}
+"#,
+        man(&path),
+        man(&path),
+        man(&missing),
+        man(&missing)
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, code).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(
+        c,
+        Some(0),
+        "file_size/error_from_last 程序应 exit 0：{out}{err}"
+    );
 }

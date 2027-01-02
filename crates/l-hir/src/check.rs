@@ -1819,6 +1819,16 @@ impl Checker<'_> {
                 }
                 Some(i64_ty)
             }
+            "io.error_from_last" => {
+                if !args.is_empty() {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::io::error_from_last` 不需要参数：`std::io::error_from_last() -> Error`",
+                    ));
+                }
+                Some(io_error_ty_for(self.types))
+            }
             "io.error_message" => {
                 if args.len() != 1 {
                     self.diags.push(Diagnostic::error(
@@ -2106,6 +2116,25 @@ impl Checker<'_> {
                     self.check_std_str_arg(&mut args[0], str_ref, "std::fs::file_size 的路径参数");
                 }
                 Some(option_ty_for(self.types, i64_ty))
+            }
+            "fs.file_size_result" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::file_size_result` 需要 1 个参数：`std::fs::file_size_result(path: &Path) -> Result<i64, Error>`",
+                    ));
+                } else {
+                    self.check_std_str_arg(
+                        &mut args[0],
+                        str_ref,
+                        "std::fs::file_size_result 的路径参数",
+                    );
+                }
+                // codegen 复用 `__man_std_fs_file_size`（写 Option<i64> out）。
+                let _ = option_ty_for(self.types, i64_ty);
+                let error_ty = io_error_ty_for(self.types);
+                Some(result_ty_for(self.types, i64_ty, error_ty))
             }
             "fs.metadata" => {
                 if args.len() != 1 {

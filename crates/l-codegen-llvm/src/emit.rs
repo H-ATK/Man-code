@@ -1199,7 +1199,9 @@ pub fn emit_module_opts_debug(
         std_file_open || std_file_read || std_file_write || std_file_flush || std_file_close;
     let std_metadata_result = std_runtime_used(mir, "fs.metadata_result");
     let std_metadata = std_runtime_used(mir, "fs.metadata") || std_metadata_result;
-    let std_file_size = std_runtime_used(mir, "fs.file_size") || std_metadata;
+    let std_file_size_result = std_runtime_used(mir, "fs.file_size_result");
+    let std_file_size =
+        std_runtime_used(mir, "fs.file_size") || std_metadata || std_file_size_result;
     let std_is_dir = std_runtime_used(mir, "fs.is_dir") || std_metadata;
     let std_is_file = std_runtime_used(mir, "fs.is_file");
     let std_is_symlink = std_runtime_used(mir, "fs.is_symlink") || std_metadata;
@@ -1225,7 +1227,9 @@ pub fn emit_module_opts_debug(
     let std_iostdout = std_runtime_used(mir, "io.stdout");
     let std_iostderr = std_runtime_used(mir, "io.stderr");
     let std_iostdin = std_runtime_used(mir, "io.stdin");
+    let std_io_error_from_last = std_runtime_used(mir, "io.error_from_last");
     let std_iolasterror = std_runtime_used(mir, "io.last_error")
+        || std_io_error_from_last
         || std_file_open_result
         || std_read_result
         || std_read_string_result
@@ -1240,6 +1244,7 @@ pub fn emit_module_opts_debug(
         || std_append_result;
     let std_ioerrmsg = std_runtime_used(mir, "io.error_message");
     let std_io_error = std_runtime_used(mir, "io.error_from_code")
+        || std_io_error_from_last
         || std_file_open_result
         || std_read_result
         || std_read_string_result
@@ -4262,6 +4267,46 @@ some:
   ret void
 none:
   store i32 __NONE__, ptr %out
+  ret void
+}
+
+"#,
+                    ));
+                }
+            }
+            if std_file_size_result {
+                if let (Some((pay, some_tag, none_tag)), Some((rpay, rok, rerr))) =
+                    (option_i64_layout(types), result_file_error_layout(types))
+                {
+                    let fill = |h: &str| {
+                        h.replace("__PAY__", &pay.to_string())
+                            .replace("__SOME__", &some_tag.to_string())
+                            .replace("__NONE__", &none_tag.to_string())
+                            .replace("__RPAY__", &rpay.to_string())
+                            .replace("__ROK__", &rok.to_string())
+                            .replace("__RERR__", &rerr.to_string())
+                            .replace("__OPTSZ__", &(pay + 8).to_string())
+                    };
+                    late_helpers.push_str(&fill(
+                        r#"define void @__man_std_fs_file_size_result(ptr %out, ptr %path, i64 %plen) {
+entry:
+  %opt = alloca i8, i64 __OPTSZ__, align 8
+  call void @__man_std_fs_file_size(ptr %opt, ptr %path, i64 %plen)
+  %tag = load i32, ptr %opt
+  %isnone = icmp eq i32 %tag, __NONE__
+  br i1 %isnone, label %fail, label %ok
+ok:
+  store i32 __ROK__, ptr %out
+  %opay = getelementptr i8, ptr %opt, i64 __PAY__
+  %val = load i64, ptr %opay
+  %respay = getelementptr i8, ptr %out, i64 __RPAY__
+  store i64 %val, ptr %respay
+  ret void
+fail:
+  store i32 __RERR__, ptr %out
+  %errpay = getelementptr i8, ptr %out, i64 __RPAY__
+  %ec = call i64 @__man_std_io_last_error()
+  call void @__man_std_io_error_build(ptr %errpay, i64 %ec)
   ret void
 }
 
@@ -17331,6 +17376,28 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
                             return (t, llret);
                         }
+                        "fs.file_size_result" => {
+                            let (sv, _st) = emit_operand(ctx, &args[0]);
+                            let sp = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sp} = extractvalue {{ i8*, i64 }} {sv}, 0\n"
+                            ));
+                            let sl = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sl} = extractvalue {{ i8*, i64 }} {sv}, 1\n"
+                            ));
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_fs_file_size_result(ptr {arr}, ptr {sp}, i64 {sl})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
                         "fs.metadata" => {
                             let (sv, _st) = emit_operand(ctx, &args[0]);
                             let sp = ctx.tmp();
@@ -17855,6 +17922,23 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 "  {t} = call i64 @__man_std_io_last_error()\n"
                             ));
                             return (t, "i64".to_string());
+                        }
+                        "io.error_from_last" => {
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            let ec = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {ec} = call i64 @__man_std_io_last_error()\n"
+                            ));
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_io_error_build(ptr {arr}, i64 {ec})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
                         }
                         "io.read_line" => {
                             let arr = ctx.entry_alloca(

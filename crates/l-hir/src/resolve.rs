@@ -9886,6 +9886,7 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         ("fs", "flush_file") => Some("fs.flush_file"),
         ("fs", "close_file") => Some("fs.close_file"),
         ("fs", "file_size") => Some("fs.file_size"),
+        ("fs", "file_size_result") => Some("fs.file_size_result"),
         ("fs", "metadata") => Some("fs.metadata"),
         ("fs", "metadata_result") => Some("fs.metadata_result"),
         ("fs", "is_dir") => Some("fs.is_dir"),
@@ -9908,6 +9909,7 @@ fn std_runtime_export(module: &str, member: &str) -> Option<&'static str> {
         // 与 `fs::read_some` 共用同一 fread+ferror helper（对 stdin 或打开的 File 均可）。
         ("io", "read_some") => Some("fs.read_some"),
         ("io", "last_error") => Some("io.last_error"),
+        ("io", "error_from_last") => Some("io.error_from_last"),
         ("io", "error_message") => Some("io.error_message"),
         ("io", "error_from_code") => Some("io.error_from_code"),
         ("io", "read_line") => Some("io.read_line"),
