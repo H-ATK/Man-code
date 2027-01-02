@@ -1494,6 +1494,29 @@ impl Checker<'_> {
                 }
                 Some(bool_ty)
             }
+            "fs.copy_result" => {
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::copy_result` 需要 2 个参数：`std::fs::copy_result(from: &Path, to: &Path) -> Result<(), Error>`",
+                    ));
+                } else {
+                    self.check_std_str_arg(
+                        &mut args[0],
+                        str_ref,
+                        "std::fs::copy_result 的源路径参数",
+                    );
+                    self.check_std_str_arg(
+                        &mut args[1],
+                        str_ref,
+                        "std::fs::copy_result 的目标路径参数",
+                    );
+                }
+                let error_ty = io_error_ty_for(self.types);
+                let unit_ty = self.types.unit();
+                Some(result_ty_for(self.types, unit_ty, error_ty))
+            }
             "io.print" | "io.eprint" => {
                 let what = if name == "io.print" {
                     "std::io::print"
@@ -1588,6 +1611,42 @@ impl Checker<'_> {
                     self.check_std_str_arg(&mut args[0], str_ref, &format!("{what} 的路径参数"));
                 }
                 Some(bool_ty)
+            }
+            "fs.create_dir_result" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::create_dir_result` 需要 1 个参数：`std::fs::create_dir_result(path: &Path) -> Result<(), Error>`",
+                    ));
+                } else {
+                    self.check_std_str_arg(
+                        &mut args[0],
+                        str_ref,
+                        "std::fs::create_dir_result 的路径参数",
+                    );
+                }
+                let error_ty = io_error_ty_for(self.types);
+                let unit_ty = self.types.unit();
+                Some(result_ty_for(self.types, unit_ty, error_ty))
+            }
+            "fs.remove_dir_result" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::remove_dir_result` 需要 1 个参数：`std::fs::remove_dir_result(path: &Path) -> Result<(), Error>`",
+                    ));
+                } else {
+                    self.check_std_str_arg(
+                        &mut args[0],
+                        str_ref,
+                        "std::fs::remove_dir_result 的路径参数",
+                    );
+                }
+                let error_ty = io_error_ty_for(self.types);
+                let unit_ty = self.types.unit();
+                Some(result_ty_for(self.types, unit_ty, error_ty))
             }
             "time.unix_millis" => {
                 if !args.is_empty() {

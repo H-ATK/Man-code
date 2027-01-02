@@ -1210,7 +1210,10 @@ pub fn emit_module_opts_debug(
     let std_remove = std_runtime_used(mir, "fs.remove") || std_remove_result;
     let std_rename_result = std_runtime_used(mir, "fs.rename_result");
     let std_rename = std_runtime_used(mir, "fs.rename") || std_rename_result;
-    let std_copy = std_runtime_used(mir, "fs.copy");
+    let std_copy_result = std_runtime_used(mir, "fs.copy_result");
+    let std_copy = std_runtime_used(mir, "fs.copy") || std_copy_result;
+    let std_createdir_result = std_runtime_used(mir, "fs.create_dir_result");
+    let std_removedir_result = std_runtime_used(mir, "fs.remove_dir_result");
     let std_ioprint = std_runtime_used(mir, "io.print");
     let std_ioeprint = std_runtime_used(mir, "io.eprint");
     let std_ioflush = std_runtime_used(mir, "io.flush");
@@ -1223,7 +1226,10 @@ pub fn emit_module_opts_debug(
         || std_write_result
         || std_metadata_result
         || std_remove_result
-        || std_rename_result;
+        || std_rename_result
+        || std_copy_result
+        || std_createdir_result
+        || std_removedir_result;
     let std_ioerrmsg = std_runtime_used(mir, "io.error_message");
     let std_io_error = std_runtime_used(mir, "io.error_from_code")
         || std_file_open_result
@@ -1231,7 +1237,10 @@ pub fn emit_module_opts_debug(
         || std_write_result
         || std_metadata_result
         || std_remove_result
-        || std_rename_result;
+        || std_rename_result
+        || std_copy_result
+        || std_createdir_result
+        || std_removedir_result;
     let std_ioreadline = std_runtime_used(mir, "io.read_line");
     let std_iowriteall = std_runtime_used(mir, "io.write_all");
     let std_io = std_ioprint
@@ -1245,8 +1254,8 @@ pub fn emit_module_opts_debug(
     let std_append = std_runtime_used(mir, "fs.append_string");
     let std_exists = std_runtime_used(mir, "fs.exists");
     let std_sleep = std_runtime_used(mir, "time.sleep_ms");
-    let std_createdir = std_runtime_used(mir, "fs.create_dir");
-    let std_removedir = std_runtime_used(mir, "fs.remove_dir");
+    let std_createdir = std_runtime_used(mir, "fs.create_dir") || std_createdir_result;
+    let std_removedir = std_runtime_used(mir, "fs.remove_dir") || std_removedir_result;
     let std_unixmillis = std_runtime_used(mir, "time.unix_millis");
     let std_currentdir = std_runtime_used(mir, "env.current_dir");
     let std_setcurdir = std_runtime_used(mir, "env.set_current_dir");
@@ -2087,6 +2096,87 @@ __LOCALE__
                     r#"define void @__man_std_fs_rename_result(ptr %out, ptr %old, i64 %olen, ptr %new, i64 %nlen) {
 entry:
   %ok = call i1 @__man_std_fs_rename(ptr %old, i64 %olen, ptr %new, i64 %nlen)
+  br i1 %ok, label %okb, label %fail
+okb:
+  store i32 __ROK__, ptr %out
+  ret void
+fail:
+  store i32 __RERR__, ptr %out
+  %errpay = getelementptr i8, ptr %out, i64 __RPAY__
+  %ec = call i64 @__man_std_io_last_error()
+  call void @__man_std_io_error_build(ptr %errpay, i64 %ec)
+  ret void
+}
+
+"#,
+                ));
+            }
+        }
+        if std_copy_result {
+            if let Some((rpay, rok, rerr)) = result_unit_error_layout(types) {
+                let fill = |h: &str| {
+                    h.replace("__RPAY__", &rpay.to_string())
+                        .replace("__ROK__", &rok.to_string())
+                        .replace("__RERR__", &rerr.to_string())
+                };
+                late_helpers.push_str(&fill(
+                    r#"define void @__man_std_fs_copy_result(ptr %out, ptr %src, i64 %slen, ptr %dst, i64 %dlen) {
+entry:
+  %ok = call i1 @__man_std_fs_copy(ptr %src, i64 %slen, ptr %dst, i64 %dlen)
+  br i1 %ok, label %okb, label %fail
+okb:
+  store i32 __ROK__, ptr %out
+  ret void
+fail:
+  store i32 __RERR__, ptr %out
+  %errpay = getelementptr i8, ptr %out, i64 __RPAY__
+  %ec = call i64 @__man_std_io_last_error()
+  call void @__man_std_io_error_build(ptr %errpay, i64 %ec)
+  ret void
+}
+
+"#,
+                ));
+            }
+        }
+        if std_createdir_result {
+            if let Some((rpay, rok, rerr)) = result_unit_error_layout(types) {
+                let fill = |h: &str| {
+                    h.replace("__RPAY__", &rpay.to_string())
+                        .replace("__ROK__", &rok.to_string())
+                        .replace("__RERR__", &rerr.to_string())
+                };
+                late_helpers.push_str(&fill(
+                    r#"define void @__man_std_fs_create_dir_result(ptr %out, ptr %path, i64 %plen) {
+entry:
+  %ok = call i1 @__man_std_fs_create_dir(ptr %path, i64 %plen)
+  br i1 %ok, label %okb, label %fail
+okb:
+  store i32 __ROK__, ptr %out
+  ret void
+fail:
+  store i32 __RERR__, ptr %out
+  %errpay = getelementptr i8, ptr %out, i64 __RPAY__
+  %ec = call i64 @__man_std_io_last_error()
+  call void @__man_std_io_error_build(ptr %errpay, i64 %ec)
+  ret void
+}
+
+"#,
+                ));
+            }
+        }
+        if std_removedir_result {
+            if let Some((rpay, rok, rerr)) = result_unit_error_layout(types) {
+                let fill = |h: &str| {
+                    h.replace("__RPAY__", &rpay.to_string())
+                        .replace("__ROK__", &rok.to_string())
+                        .replace("__RERR__", &rerr.to_string())
+                };
+                late_helpers.push_str(&fill(
+                    r#"define void @__man_std_fs_remove_dir_result(ptr %out, ptr %path, i64 %plen) {
+entry:
+  %ok = call i1 @__man_std_fs_remove_dir(ptr %path, i64 %plen)
   br i1 %ok, label %okb, label %fail
 okb:
   store i32 __ROK__, ptr %out
@@ -17115,6 +17205,37 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             ));
                             return (t, "i1".to_string());
                         }
+                        "fs.copy_result" => {
+                            let (s1, _t1) = emit_operand(ctx, &args[0]);
+                            let p1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {p1} = extractvalue {{ i8*, i64 }} {s1}, 0\n"
+                            ));
+                            let l1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {l1} = extractvalue {{ i8*, i64 }} {s1}, 1\n"
+                            ));
+                            let (s2, _t2) = emit_operand(ctx, &args[1]);
+                            let p2 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {p2} = extractvalue {{ i8*, i64 }} {s2}, 0\n"
+                            ));
+                            let l2 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {l2} = extractvalue {{ i8*, i64 }} {s2}, 1\n"
+                            ));
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_fs_copy_result(ptr {arr}, ptr {p1}, i64 {l1}, ptr {p2}, i64 {l2})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
                         "env.set_var" => {
                             let (s1, _t1) = emit_operand(ctx, &args[0]);
                             let p1 = ctx.tmp();
@@ -17242,6 +17363,50 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 "  {t} = call i1 @{helper}(ptr {p1}, i64 {l1})\n"
                             ));
                             return (t, "i1".to_string());
+                        }
+                        "fs.create_dir_result" => {
+                            let (s1, _t1) = emit_operand(ctx, &args[0]);
+                            let p1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {p1} = extractvalue {{ i8*, i64 }} {s1}, 0\n"
+                            ));
+                            let l1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {l1} = extractvalue {{ i8*, i64 }} {s1}, 1\n"
+                            ));
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_fs_create_dir_result(ptr {arr}, ptr {p1}, i64 {l1})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
+                        "fs.remove_dir_result" => {
+                            let (s1, _t1) = emit_operand(ctx, &args[0]);
+                            let p1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {p1} = extractvalue {{ i8*, i64 }} {s1}, 0\n"
+                            ));
+                            let l1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {l1} = extractvalue {{ i8*, i64 }} {s1}, 1\n"
+                            ));
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_fs_remove_dir_result(ptr {arr}, ptr {p1}, i64 {l1})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
                         }
                         "env.set_current_dir" => {
                             let (s1, _t1) = emit_operand(ctx, &args[0]);

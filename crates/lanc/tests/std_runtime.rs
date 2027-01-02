@@ -442,6 +442,60 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-PLATFORM-NO-FS",
         ),
         (
+            "fs_copy_result_wrong_arity",
+            "let _r: Result<(), Error> = std::fs::copy_result(\"x\")",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "fs_copy_result_wrong_type",
+            "let _r: Result<(), Error> = std::fs::copy_result(\"x\", 1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "freestanding_fs_copy_result",
+            "let _r: Result<(), Error> = std::fs::copy_result(\"x\", \"y\")",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-FS",
+        ),
+        (
+            "fs_create_dir_result_wrong_arity",
+            "let _r: Result<(), Error> = std::fs::create_dir_result()",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "fs_create_dir_result_wrong_type",
+            "let _r: Result<(), Error> = std::fs::create_dir_result(1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "freestanding_fs_create_dir_result",
+            "let _r: Result<(), Error> = std::fs::create_dir_result(\"x\")",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-FS",
+        ),
+        (
+            "fs_remove_dir_result_wrong_arity",
+            "let _r: Result<(), Error> = std::fs::remove_dir_result()",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "fs_remove_dir_result_wrong_type",
+            "let _r: Result<(), Error> = std::fs::remove_dir_result(1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "freestanding_fs_remove_dir_result",
+            "let _r: Result<(), Error> = std::fs::remove_dir_result(\"x\")",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-FS",
+        ),
+        (
             "freestanding_env_vars",
             "let _v: Vec<(String, String)> = std::env::vars()",
             vec!["--check", "--freestanding"],
@@ -2407,4 +2461,75 @@ fn main() i64 {{
     let sp = p.to_str().expect("utf8").to_string();
     let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(c, Some(0), "remove/rename Result 程序应 exit 0：{out}{err}");
+}
+
+/// 2027-01-02 GL-08/GL-11c：`copy_result`/`create_dir_result`/`remove_dir_result`
+/// 均返回 `Result<(), Error>`；成功执行，缺失路径 Err 保留 errno 并分类 NotFound。
+#[test]
+fn host_std_fs_copy_and_dir_result_ok_and_err() {
+    let home = prepare("home_copydirsresult");
+    let dir = prepare("copydirsresult");
+    let src = dir.join("csrc.txt");
+    let dst = dir.join("cdst.txt");
+    let missing = dir.join("cmiss.txt");
+    let dst2 = dir.join("cdst2.txt");
+    let new_dir = dir.join("cdir_new");
+    let missing_dir = dir.join("cdir_missing");
+    let man = |p: &Path| p.display().to_string().replace('\\', "/");
+    let code = format!(
+        r#"{HDR}use std::io::ErrorKind
+fn main() i64 {{
+    let _ = std::fs::write_string("{}", "abc")
+    let r = std::fs::copy_result("{}", "{}")
+    let mut rc: i64 = 0i64
+    match r {{ Result::Ok(_) => {{}}, Result::Err(_e) => {{ rc = 1i64 }} }}
+    if rc != 0i64 {{ return rc }}
+    let o = std::fs::read_to_string("{}")
+    let ok: bool = match o {{ Option::Some(s) => string_eq_str(s, "abc"), Option::None => false }}
+    if !ok {{ return 2i64 }}
+    let r2 = std::fs::copy_result("{}", "{}")
+    match r2 {{
+        Result::Ok(_) => {{ rc = 3i64 }}
+        Result::Err(e) => {{
+            if e.code == 0u32 {{ rc = 4i64 }}
+            rc = match e.kind {{ ErrorKind::NotFound => 0i64, _ => 5i64 }}
+        }}
+    }}
+    if rc != 0i64 {{ return rc }}
+    let d1 = std::fs::create_dir_result("{}")
+    match d1 {{ Result::Ok(_) => {{}}, Result::Err(_e) => {{ rc = 6i64 }} }}
+    if rc != 0i64 {{ return rc }}
+    if !std::fs::is_dir("{}") {{ return 7i64 }}
+    let d2 = std::fs::remove_dir_result("{}")
+    match d2 {{ Result::Ok(_) => {{}}, Result::Err(_e) => {{ rc = 8i64 }} }}
+    if rc != 0i64 {{ return rc }}
+    if std::fs::is_dir("{}") {{ return 9i64 }}
+    let d3 = std::fs::remove_dir_result("{}")
+    match d3 {{
+        Result::Ok(_) => {{ rc = 10i64 }}
+        Result::Err(e) => {{
+            if e.code == 0u32 {{ rc = 11i64 }}
+            rc = match e.kind {{ ErrorKind::NotFound => 0i64, _ => 12i64 }}
+        }}
+    }}
+    return rc
+}}
+"#,
+        man(&src),
+        man(&src),
+        man(&dst),
+        man(&dst),
+        man(&missing),
+        man(&dst2),
+        man(&new_dir),
+        man(&new_dir),
+        man(&new_dir),
+        man(&new_dir),
+        man(&missing_dir)
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, code).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "copy/dir Result 程序应 exit 0：{out}{err}");
 }
