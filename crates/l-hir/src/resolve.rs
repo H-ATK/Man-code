@@ -2146,6 +2146,7 @@ impl Resolver<'_> {
                 || (module == "io" && (member == "Error" || member == "ErrorKind"))
                 || (module == "io" && (member == "Stdout" || member == "Stderr"))
                 || (module == "io" && (member == "Stdin" || member == "IoError"))
+                || (module == "io" && member == "Write")
             {
                 return;
             }

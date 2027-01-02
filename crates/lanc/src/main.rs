@@ -1340,6 +1340,31 @@ fn run_main() -> ExitCode {
         program.items.extend(trait_ast.program.items);
     }
 
+    // GL-11c R12（2027-01-02）：`std::io::Write` 是编译器提供的内置 trait；导入时注入声明和
+    // `File` 的 Result 级实现（write/flush 委托现有 fs helper；不引入额外用户态缓冲层）。
+    let uses_io_write_trait = program.items.iter().any(|it| {
+        matches!(
+            it,
+            l_frontend::ast::Item::Use(u)
+                if u.path.len() == 3
+                    && u.path[0] == "std"
+                    && u.path[1] == "io"
+                    && u.path[2] == "Write"
+        )
+    });
+    if uses_io_write_trait {
+        let write_src = "use std::io::Error\nuse std::fs::File\ntrait Write {\n    fn write(&mut self, data: &[u8]) Result<usize, Error>\n    fn flush(&mut self) Result<(), Error>\n}\nimpl Write for File {\n    fn write(&mut self, data: &[u8]) Result<usize, Error> {\n        let r = std::fs::write_some_result(self, data)\n        match r {\n            Result::Ok(n) => { return Result::Ok(n as usize) }\n            Result::Err(e) => { return Result::Err(e) }\n        }\n    }\n    fn flush(&mut self) Result<(), Error> {\n        return std::fs::flush_file_result(self)\n    }\n}\n";
+        let fid = sources.add(
+            std::path::Path::new("<io_write_trait>"),
+            write_src.to_string(),
+        );
+        let write_ast = parse_with_file(write_src, fid);
+        if report_map(&sources, diag_json, &write_ast.diags) {
+            return ExitCode::FAILURE;
+        }
+        program.items.extend(write_ast.program.items);
+    }
+
     // GL-04b：AST 级单态化前置 pass（泛型函数/类型/impl 的实例化、去重、预算、mangling 名）。
     // 放在库项+用户项合并之后、resolve 之前；错误即停（E-MONO-BUDGET / E-UNSUPPORTED / E-TYPE-MISMATCH）。
     let mono = l_hir::mono::monomorphize(&program, target_of(&chosen).pointer_bits);

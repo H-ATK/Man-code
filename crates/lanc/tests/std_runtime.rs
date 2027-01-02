@@ -4704,3 +4704,60 @@ fn main() i64 {{
         "Allocator trait/Layout/AllocError 应可在 freestanding 检查：{out2}{err2}"
     );
 }
+
+/// 2027-01-02 GL-11c R12：`std::io::Write` trait——导入时注入 trait 声明与 `File` 的 Result 级
+/// 实现（write 返回 usize，flush）；通过泛型 `W: Write` 写入并读回验证。
+#[test]
+fn host_std_io_write_trait_file_roundtrip() {
+    let home = prepare("home_io_write_trait");
+    let dir = prepare("io_write_trait");
+    let path = dir.join("trait.txt");
+    let man_path = path.display().to_string().replace('\\', "/");
+    let src = format!(
+        r#"{HDR}use std::io::Write
+use std::io::Error
+use std::fs::File
+fn write_generic<W: Write>(w: &mut W, data: &[u8]) Result<usize, Error> {{
+    return w.write(data)
+}}
+fn flush_generic<W: Write>(w: &mut W) Result<(), Error> {{
+    return w.flush()
+}}
+fn main() i64 {{
+    let c = std::fs::create("{man_path}")
+    let mut f: File = match c {{
+        Option::Some(x) => x,
+        Option::None => {{ return 1i64 }}
+    }}
+    let d: [u8; 5] = [104u8, 101u8, 108u8, 108u8, 111u8]
+    let wr = write_generic(&mut f, &d)
+    match wr {{
+        Result::Ok(n) => {{ if n != 5usize {{ return 2i64 }} }}
+        Result::Err(_e) => {{ return 3i64 }}
+    }}
+    let fl = flush_generic(&mut f)
+    match fl {{
+        Result::Ok(_x) => {{}}
+        Result::Err(_e) => {{ return 4i64 }}
+    }}
+    let cl = std::fs::close_file_result(&mut f)
+    match cl {{
+        Result::Ok(_x) => {{}}
+        Result::Err(_e) => {{ return 5i64 }}
+    }}
+    let ro = std::fs::read_to_string("{man_path}")
+    let s = match ro {{
+        Option::Some(x) => x,
+        Option::None => {{ return 6i64 }}
+    }}
+    if !string_eq_str(s, "hello") {{ return 7i64 }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "Write trait 程序应 exit 0：{out}{err}");
+}
