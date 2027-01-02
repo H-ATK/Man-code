@@ -1359,7 +1359,7 @@ fn run_main() -> ExitCode {
             eprintln!("用法：lanc --hover --at <字节偏移> <文件.man>");
             return ExitCode::from(2);
         };
-        return match hover::hover_at_offset(&hir.hir, &hir.types, &src, at) {
+        return match hover::hover_at_offset(&hir.hir, &hir.types, &src, at, &parsed.program) {
             Some(text) => {
                 println!("{text}");
                 ExitCode::SUCCESS

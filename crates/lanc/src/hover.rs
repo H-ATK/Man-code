@@ -9,12 +9,233 @@
 use l_hir::{Hir, HirBlock, HirStmt};
 use l_types::{TyId, TypeTable};
 
+fn type_params_text(ps: &[l_frontend::ast::TypeParam]) -> String {
+    if ps.is_empty() {
+        return String::new();
+    }
+    let parts: Vec<String> = ps
+        .iter()
+        .map(|p| {
+            if p.is_const {
+                let mut s = format!(
+                    "const {}: {}",
+                    p.name,
+                    p.const_ty
+                        .as_ref()
+                        .map(l_frontend::dump::ty)
+                        .unwrap_or_else(|| "?".to_string())
+                );
+                if let Some(d) = &p.default {
+                    s.push_str(&format!(" = {}", l_frontend::dump::expr(d)));
+                }
+                s
+            } else {
+                let mut s = p.name.clone();
+                if !p.bounds.is_empty() {
+                    let bs: Vec<String> = p
+                        .bounds
+                        .iter()
+                        .map(|b| {
+                            if b.args.is_empty() {
+                                b.name.clone()
+                            } else {
+                                format!(
+                                    "{}<{}>",
+                                    b.name,
+                                    b.args
+                                        .iter()
+                                        .map(l_frontend::dump::ty)
+                                        .collect::<Vec<_>>()
+                                        .join(", ")
+                                )
+                            }
+                        })
+                        .collect();
+                    s.push_str(&format!(": {}", bs.join(" + ")));
+                }
+                if let Some(d) = &p.default_ty {
+                    s.push_str(&format!(" = {}", l_frontend::dump::ty(d)));
+                }
+                s
+            }
+        })
+        .collect();
+    format!("<{}>", parts.join(", "))
+}
+
+fn ast_fn_signature(f: &l_frontend::ast::FnDecl) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if let Some(r) = f.receiver {
+        parts.push(match r {
+            l_frontend::ast::Receiver::Value => "self".to_string(),
+            l_frontend::ast::Receiver::Ref => "&self".to_string(),
+            l_frontend::ast::Receiver::RefMut => "&mut self".to_string(),
+        });
+    }
+    for p in &f.params {
+        parts.push(l_frontend::dump::ty(&p.ty));
+    }
+    let mut s = format!(
+        "fn {}{}({})",
+        f.name,
+        type_params_text(&f.type_params),
+        parts.join(", ")
+    );
+    if let Some(r) = &f.ret {
+        s.push_str(&format!(" -> {}", l_frontend::dump::ty(r)));
+    }
+    s
+}
+
+fn impl_header(imp: &l_frontend::ast::ImplDecl) -> String {
+    let tp = type_params_text(&imp.type_params);
+    let self_ty = l_frontend::dump::ty(&imp.self_ty);
+    match &imp.trait_name {
+        Some(tn) => {
+            if imp.trait_args.is_empty() {
+                format!("impl{} {} for {}", tp, tn, self_ty)
+            } else {
+                format!(
+                    "impl{} {}<{}> for {}",
+                    tp,
+                    tn,
+                    imp.trait_args
+                        .iter()
+                        .map(l_frontend::dump::ty)
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    self_ty
+                )
+            }
+        }
+        None => format!("impl{} {}", tp, self_ty),
+    }
+}
+
+/// 光标落在泛型声明（函数/struct/enum/trait/泛型 impl 及方法）内 → 该声明签名。
+fn generic_signature_at(program: &l_frontend::ast::Program, at: usize) -> Option<String> {
+    for item in &program.items {
+        match item {
+            l_frontend::ast::Item::Fn(f)
+                if !f.type_params.is_empty() && f.span.start <= at && at < f.span.end =>
+            {
+                return Some(ast_fn_signature(f));
+            }
+            l_frontend::ast::Item::Struct(s)
+                if !s.type_params.is_empty() && s.span.start <= at && at < s.span.end =>
+            {
+                return Some(format!(
+                    "struct {}{}",
+                    s.name,
+                    type_params_text(&s.type_params)
+                ));
+            }
+            l_frontend::ast::Item::Enum(e)
+                if !e.type_params.is_empty() && e.span.start <= at && at < e.span.end =>
+            {
+                return Some(format!(
+                    "enum {}{}",
+                    e.name,
+                    type_params_text(&e.type_params)
+                ));
+            }
+            l_frontend::ast::Item::Trait(t)
+                if !t.type_params.is_empty() && t.span.start <= at && at < t.span.end =>
+            {
+                return Some(format!(
+                    "trait {}{}",
+                    t.name,
+                    type_params_text(&t.type_params)
+                ));
+            }
+            l_frontend::ast::Item::Impl(imp)
+                if !imp.type_params.is_empty() && imp.span.start <= at && at < imp.span.end =>
+            {
+                for m in &imp.methods {
+                    if m.span.start <= at && at < m.span.end {
+                        return Some(format!(
+                            "{} {{ {} }}",
+                            impl_header(imp),
+                            ast_fn_signature(m)
+                        ));
+                    }
+                }
+                return Some(impl_header(imp));
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// 全局名回退：泛型声明不在 HIR（单态化后只剩实例名），按名字给源码里的泛型签名。
+fn generic_signature_by_name(program: &l_frontend::ast::Program, name: &str) -> Option<String> {
+    for item in &program.items {
+        if let l_frontend::ast::Item::Fn(f) = item {
+            if !f.type_params.is_empty() && f.name == name {
+                return Some(ast_fn_signature(f));
+            }
+        }
+    }
+    for item in &program.items {
+        match item {
+            l_frontend::ast::Item::Struct(s) if !s.type_params.is_empty() && s.name == name => {
+                return Some(format!(
+                    "struct {}{}",
+                    s.name,
+                    type_params_text(&s.type_params)
+                ));
+            }
+            l_frontend::ast::Item::Enum(e) if !e.type_params.is_empty() && e.name == name => {
+                return Some(format!(
+                    "enum {}{}",
+                    e.name,
+                    type_params_text(&e.type_params)
+                ));
+            }
+            l_frontend::ast::Item::Trait(t) if !t.type_params.is_empty() && t.name == name => {
+                return Some(format!(
+                    "trait {}{}",
+                    t.name,
+                    type_params_text(&t.type_params)
+                ));
+            }
+            _ => {}
+        }
+    }
+    for item in &program.items {
+        if let l_frontend::ast::Item::Impl(imp) = item {
+            for m in &imp.methods {
+                if (!imp.type_params.is_empty() || !m.type_params.is_empty()) && m.name == name {
+                    return Some(format!(
+                        "{} {{ {} }}",
+                        impl_header(imp),
+                        ast_fn_signature(m)
+                    ));
+                }
+            }
+        }
+    }
+    None
+}
+
 /// 光标（字节偏移）处符号的类型描述。找不到返回 `None`。
 pub(crate) fn hover_at_offset(
     hir: &Hir,
     types: &TypeTable,
     src: &str,
     at: usize,
+    source_program: &l_frontend::ast::Program,
+) -> Option<String> {
+    hover_at_offset_impl(hir, types, src, at, Some(source_program))
+}
+
+fn hover_at_offset_impl(
+    hir: &Hir,
+    types: &TypeTable,
+    src: &str,
+    at: usize,
+    source_program: Option<&l_frontend::ast::Program>,
 ) -> Option<String> {
     // 1) 光标落在哪个标识符上（用词法器，保证和解析器看到的是同一份 token）
     let lexed = l_frontend::lex(src);
@@ -84,6 +305,14 @@ pub(crate) fn hover_at_offset(
             params.join(", "),
             l_hir::display_type(types, f.ret)
         ));
+    }
+    if let Some(program) = source_program {
+        if let Some(sig) = generic_signature_at(program, at) {
+            return Some(sig);
+        }
+        if let Some(sig) = generic_signature_by_name(program, &name) {
+            return Some(sig);
+        }
     }
     None
 }
@@ -164,7 +393,7 @@ pub(crate) fn inlay_hints(hir: &Hir, types: &TypeTable, src: &str) -> Vec<(usize
         if matches!(next, Some(l_frontend::TokenKind::Colon)) {
             continue;
         }
-        let Some(ty) = hover_at_offset(hir, types, src, name_tok.span.start)
+        let Some(ty) = hover_at_offset_impl(hir, types, src, name_tok.span.start, None)
             .and_then(|text| text.rsplit(':').next().map(|s| s.trim().to_string()))
         else {
             continue;
