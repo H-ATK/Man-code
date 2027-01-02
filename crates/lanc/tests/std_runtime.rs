@@ -7169,6 +7169,10 @@ fn std_clone_trait_v1() {
     let dir = prepare("clone_v1");
     let src = format!(
         r#"{HDR}use std::clone::Clone
+use std::rc::Rc
+use std::rc::RcWeak
+use std::sync::Arc
+use std::sync::ArcWeak
 struct PairC {{
     a: i64,
     b: String,
@@ -7179,6 +7183,12 @@ impl Clone for PairC {{
         let aa: i64 = self.a.clone()
         return PairC(aa, bb)
     }}
+}}
+struct NoCloneC {{
+    v: i64,
+}}
+fn dup<T: Clone>(x: T) T {{
+    return x.clone()
 }}
 fn main() i64 {{
     let x: i64 = 7i64
@@ -7260,6 +7270,32 @@ fn main() i64 {{
     if hashmap_len(hm) != 2usize {{ return 25i64 }}
     if hashmap_get(hc, 1i64) != 10i64 {{ return 26i64 }}
     if hashmap_get(hc, 3i64) != 30i64 {{ return 27i64 }}
+    let r: Rc<String> = Rc::new(string_from("hi"))
+    let r2: Rc<String> = dup(r)
+    if r2.strong_count() != 1usize {{ return 28i64 }}
+    let r3: Rc<String> = r2.clone()
+    if r3.strong_count() != 2usize {{ return 29i64 }}
+    let a: Arc<String> = Arc::new(string_from("yo"))
+    let a2: Arc<String> = dup(a)
+    if a2.strong_count() != 1usize {{ return 30i64 }}
+    let a3: Arc<String> = a2.clone()
+    if a3.strong_count() != 2usize {{ return 31i64 }}
+    let nr: Rc<NoCloneC> = Rc::new(NoCloneC(5i64))
+    let nr2: Rc<NoCloneC> = dup(nr)
+    if nr2.strong_count() != 1usize {{ return 32i64 }}
+    let na: Arc<NoCloneC> = Arc::new(NoCloneC(6i64))
+    let na2: Arc<NoCloneC> = dup(na)
+    if na2.strong_count() != 1usize {{ return 33i64 }}
+    let rw: RcWeak<NoCloneC> = nr2.downgrade()
+    let rw2: RcWeak<NoCloneC> = rw.clone()
+    if nr2.weak_count() != 2usize {{ return 34i64 }}
+    if rw.strong_count() != 1usize {{ return 36i64 }}
+    if rw2.strong_count() != 1usize {{ return 37i64 }}
+    let aw: ArcWeak<NoCloneC> = na2.downgrade()
+    let aw2: ArcWeak<NoCloneC> = aw.clone()
+    if na2.weak_count() != 2usize {{ return 35i64 }}
+    if aw.strong_count() != 1usize {{ return 38i64 }}
+    if aw2.strong_count() != 1usize {{ return 39i64 }}
     return 0i64
 }}
 "#

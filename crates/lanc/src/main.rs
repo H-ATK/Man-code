@@ -2209,7 +2209,7 @@ impl<T> Drop for ArcWeak<T> {
         // v1：显式 Clone。trait 用 Self 返回（Round 23 的 trait Self 支持）；
         // 标量直接复制；String 以 string_new + string_push_str 深拷贝；Vec<T: Clone> 泛型 impl
         // 依赖 Round 25 mono 的内置泛型 trait impl 实例化（fix_type 触发、Generic self_ty）。
-        let clone_src = r#"trait Clone {
+        let mut clone_src = r#"trait Clone {
     fn clone(&self) Self
 }
 impl Clone for i8 { fn clone(&self) i8 { return *self } }
@@ -2287,9 +2287,52 @@ impl Clone for HashMap<i64, i64> {
         return out
     }
 }
-"#;
-        let fid = sources.add(std::path::Path::new("<clone_trait>"), clone_src.to_string());
-        let clone_ast = parse_with_file(clone_src, fid);
+"#
+        .to_string();
+        // 2027-01-03 GL-11c R12：Rc<T>/Arc<T> 的 trait Clone（共享句柄，引用计数 +1；与 Rust 一致，
+        // 非深拷贝）。仅在同时导入 `std::clone::Clone` 与 `std::rc::Rc`/`RcWeak` 或 `std::sync::Arc`/`ArcWeak` 时注入。
+        if uses_rc {
+            clone_src.push_str(
+                r#"
+impl<T> Clone for Rc<T> {
+    fn clone(&self) Rc<T> {
+        return self.clone()
+    }
+}
+impl<T> Clone for RcWeak<T> {
+    fn clone(&self) RcWeak<T> {
+        let rp: *mut RcBox<T> = self.ptr
+        unsafe {
+            let _ = atomic_fetch_add_usize((&mut (*rp).weak) as *mut usize as *mut AtomicUsize, 1usize, 4u32)
+        }
+        return RcWeak(rp)
+    }
+}
+"#,
+            );
+        }
+        if uses_arc {
+            clone_src.push_str(
+                r#"
+impl<T> Clone for Arc<T> {
+    fn clone(&self) Arc<T> {
+        return self.clone()
+    }
+}
+impl<T> Clone for ArcWeak<T> {
+    fn clone(&self) ArcWeak<T> {
+        let rp: *mut ArcBox<T> = self.ptr
+        unsafe {
+            let _ = atomic_fetch_add_usize((&mut (*rp).weak) as *mut usize as *mut AtomicUsize, 1usize, 4u32)
+        }
+        return ArcWeak(rp)
+    }
+}
+"#,
+            );
+        }
+        let fid = sources.add(std::path::Path::new("<clone_trait>"), clone_src.clone());
+        let clone_ast = parse_with_file(&clone_src, fid);
         if report_map(&sources, diag_json, &clone_ast.diags) {
             return ExitCode::FAILURE;
         }
