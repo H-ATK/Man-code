@@ -1346,6 +1346,25 @@ impl Checker<'_> {
                 }
                 Some(option_ty_for(self.types, string_ty))
             }
+            "fs.read_to_string_result" => {
+                if args.len() != 1 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::read_to_string_result` 需要 1 个参数：`std::fs::read_to_string_result(path: &Path) -> Result<String, Error>`",
+                    ));
+                } else {
+                    self.check_std_str_arg(
+                        &mut args[0],
+                        str_ref,
+                        "std::fs::read_to_string_result 的路径参数",
+                    );
+                }
+                // codegen 复用 `__man_std_fs_read_to_string`（写 Option<String> out）。
+                let _ = option_ty_for(self.types, string_ty);
+                let error_ty = io_error_ty_for(self.types);
+                Some(result_ty_for(self.types, string_ty, error_ty))
+            }
             "fs.read_dir" => {
                 if args.len() != 1 {
                     self.diags.push(Diagnostic::error(
@@ -1399,6 +1418,29 @@ impl Checker<'_> {
                     );
                 }
                 Some(bool_ty)
+            }
+            "fs.write_string_result" => {
+                if args.len() != 2 {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::fs::write_string_result` 需要 2 个参数：`std::fs::write_string_result(path: &Path, text: &str) -> Result<(), Error>`",
+                    ));
+                } else {
+                    self.check_std_str_arg(
+                        &mut args[0],
+                        str_ref,
+                        "std::fs::write_string_result 的路径参数",
+                    );
+                    self.check_std_str_arg(
+                        &mut args[1],
+                        str_ref,
+                        "std::fs::write_string_result 的文本参数",
+                    );
+                }
+                let error_ty = io_error_ty_for(self.types);
+                let unit_ty = self.types.unit();
+                Some(result_ty_for(self.types, unit_ty, error_ty))
             }
             "time.unix_seconds" => {
                 if !args.is_empty() {

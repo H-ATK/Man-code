@@ -532,6 +532,42 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             "E-PLATFORM-NO-FS",
         ),
         (
+            "fs_read_to_string_result_wrong_arity",
+            "let _r = std::fs::read_to_string_result()",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "fs_read_to_string_result_wrong_type",
+            "let _r = std::fs::read_to_string_result(1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "freestanding_fs_read_to_string_result",
+            "let _r = std::fs::read_to_string_result(\"x\")",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-FS",
+        ),
+        (
+            "fs_write_string_result_wrong_arity",
+            "let _r: Result<(), Error> = std::fs::write_string_result(\"x\")",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
+        (
+            "fs_write_string_result_wrong_type",
+            "let _r: Result<(), Error> = std::fs::write_string_result(\"x\", 1i64)",
+            vec!["--check"],
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "freestanding_fs_write_string_result",
+            "let _r: Result<(), Error> = std::fs::write_string_result(\"x\", \"y\")",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-NO-FS",
+        ),
+        (
             "freestanding_env_vars",
             "let _v: Vec<(String, String)> = std::env::vars()",
             vec!["--check", "--freestanding"],
@@ -2639,4 +2675,59 @@ fn main() i64 {{
         Some(0),
         "read_dir/append Result 程序应 exit 0：{out}{err}"
     );
+}
+
+/// 2027-01-02 GL-08/GL-11c：`write_string_result(path, text) -> Result<(), Error>` 与
+/// `read_to_string_result(path) -> Result<String, Error>`；成功文本往返，缺失路径 Err NotFound。
+#[test]
+fn host_std_fs_string_result_ok_and_err() {
+    let home = prepare("home_stringresult");
+    let dir = prepare("stringresult");
+    let path = dir.join("strres.txt");
+    let missing = dir.join("strres_missing.txt");
+    let bad = dir.join("no_such_dir").join("strres.txt");
+    let man = |p: &Path| p.display().to_string().replace('\\', "/");
+    let code = format!(
+        r#"{HDR}use std::io::ErrorKind
+fn main() i64 {{
+    let w = std::fs::write_string_result("{}", "hello")
+    let mut rc: i64 = 0i64
+    match w {{ Result::Ok(_) => {{}}, Result::Err(_e) => {{ rc = 1i64 }} }}
+    if rc != 0i64 {{ return rc }}
+    let r = std::fs::read_to_string_result("{}")
+    match r {{
+        Result::Ok(s) => {{ if !string_eq_str(s, "hello") {{ rc = 2i64 }} }}
+        Result::Err(_e) => {{ rc = 3i64 }}
+    }}
+    if rc != 0i64 {{ return rc }}
+    let w2 = std::fs::write_string_result("{}", "x")
+    match w2 {{
+        Result::Ok(_) => {{ rc = 4i64 }}
+        Result::Err(e) => {{
+            if e.code == 0u32 {{ rc = 5i64 }}
+            rc = match e.kind {{ ErrorKind::NotFound => 0i64, _ => 6i64 }}
+        }}
+    }}
+    if rc != 0i64 {{ return rc }}
+    let r2 = std::fs::read_to_string_result("{}")
+    match r2 {{
+        Result::Ok(_s) => {{ rc = 7i64 }}
+        Result::Err(e) => {{
+            if e.code == 0u32 {{ rc = 8i64 }}
+            rc = match e.kind {{ ErrorKind::NotFound => 0i64, _ => 9i64 }}
+        }}
+    }}
+    return rc
+}}
+"#,
+        man(&path),
+        man(&path),
+        man(&bad),
+        man(&missing)
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, code).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
+    assert_eq!(c, Some(0), "string Result 程序应 exit 0：{out}{err}");
 }

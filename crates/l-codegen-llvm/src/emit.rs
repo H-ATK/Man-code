@@ -1173,12 +1173,14 @@ pub fn emit_module_opts_debug(
     // fopen/fread/fwrite/fclose/getenv/strlen/time/exit 与现有 malloc/free。读取类先做 UTF-8 校验，
     // 失败返回 Option::None（不把非法 UTF-8 放进 String）；不可恢复的 OOM 走既有 panic 路径。
     let std_env = std_runtime_used(mir, "env.var");
-    let std_read = std_runtime_used(mir, "fs.read_to_string");
+    let std_read_string_result = std_runtime_used(mir, "fs.read_to_string_result");
+    let std_read = std_runtime_used(mir, "fs.read_to_string") || std_read_string_result;
     let std_readdir_result = std_runtime_used(mir, "fs.read_dir_result");
     let std_readdir = std_runtime_used(mir, "fs.read_dir") || std_readdir_result;
     let std_append_result = std_runtime_used(mir, "fs.append_string_result");
     let std_append = std_runtime_used(mir, "fs.append_string") || std_append_result;
-    let std_write_result = std_runtime_used(mir, "fs.write_result");
+    let std_write_string_result = std_runtime_used(mir, "fs.write_string_result");
+    let std_write_result = std_runtime_used(mir, "fs.write_result") || std_write_string_result;
     let std_write = std_runtime_used(mir, "fs.write_string")
         || std_runtime_used(mir, "fs.write")
         || std_write_result;
@@ -1226,6 +1228,7 @@ pub fn emit_module_opts_debug(
     let std_iolasterror = std_runtime_used(mir, "io.last_error")
         || std_file_open_result
         || std_read_result
+        || std_read_string_result
         || std_write_result
         || std_metadata_result
         || std_remove_result
@@ -1239,6 +1242,7 @@ pub fn emit_module_opts_debug(
     let std_io_error = std_runtime_used(mir, "io.error_from_code")
         || std_file_open_result
         || std_read_result
+        || std_read_string_result
         || std_write_result
         || std_metadata_result
         || std_remove_result
@@ -1881,6 +1885,47 @@ none:
 entry:
   %opt = alloca i8, i64 __OPTSZ__, align 8
   call void @__man_std_fs_read_bytes(ptr %opt, ptr %path, i64 %plen)
+  %tag = load i32, ptr %opt
+  %isnone = icmp eq i32 %tag, __NONE__
+  br i1 %isnone, label %fail, label %ok
+ok:
+  store i32 __ROK__, ptr %out
+  %opay = getelementptr i8, ptr %opt, i64 __PAY__
+  %respay = getelementptr i8, ptr %out, i64 __RPAY__
+  call void @llvm.memcpy.p0.p0.i64(ptr %respay, ptr %opay, i64 __VSZ__, i1 false)
+  ret void
+fail:
+  store i32 __RERR__, ptr %out
+  %errpay = getelementptr i8, ptr %out, i64 __RPAY__
+  %ec = call i64 @__man_std_io_last_error()
+  call void @__man_std_io_error_build(ptr %errpay, i64 %ec)
+  ret void
+}
+
+"#,
+                ));
+            }
+        }
+        if std_read_string_result {
+            if let (Some((pay, some_tag, none_tag)), Some((rpay, rok, rerr, vsz))) = (
+                option_string_layout(types),
+                result_string_error_layout(types),
+            ) {
+                let fill = |h: &str| {
+                    h.replace("__PAY__", &pay.to_string())
+                        .replace("__SOME__", &some_tag.to_string())
+                        .replace("__NONE__", &none_tag.to_string())
+                        .replace("__RPAY__", &rpay.to_string())
+                        .replace("__ROK__", &rok.to_string())
+                        .replace("__RERR__", &rerr.to_string())
+                        .replace("__OPTSZ__", &(pay + vsz).to_string())
+                        .replace("__VSZ__", &vsz.to_string())
+                };
+                late_helpers.push_str(&fill(
+                    r#"define void @__man_std_fs_read_to_string_result(ptr %out, ptr %path, i64 %plen) {
+entry:
+  %opt = alloca i8, i64 __OPTSZ__, align 8
+  call void @__man_std_fs_read_to_string(ptr %opt, ptr %path, i64 %plen)
   %tag = load i32, ptr %opt
   %isnone = icmp eq i32 %tag, __NONE__
   br i1 %isnone, label %fail, label %ok
@@ -5069,7 +5114,9 @@ fn uses_str_try_to_owned(mir: &Mir) -> bool {
     // GL-08（2027-01-02）：host std 运行时 env::var / fs::read_to_string 也复用 `@__man_string_try_from`。
     let std_str_try = std_runtime_used(mir, "env.var")
         || std_runtime_used(mir, "fs.read_to_string")
+        || std_runtime_used(mir, "fs.read_to_string_result")
         || std_runtime_used(mir, "fs.read_dir")
+        || std_runtime_used(mir, "fs.read_dir_result")
         || std_runtime_used(mir, "env.current_dir")
         || std_runtime_used(mir, "env.vars")
         || std_runtime_used(mir, "io.error_message")
@@ -5436,6 +5483,54 @@ fn result_vec_string_error_layout(types: &TypeTable) -> Option<(u64, u32, u32, u
                     }
                     _ => None,
                 }
+            } else {
+                None
+            }
+        });
+        let err = def.variants.iter().position(|v| {
+            v.name == "Err"
+                && v.fields.len() == 1
+                && matches!(
+                    types.data(v.fields[0]),
+                    l_types::TyData::Struct(sid)
+                        if types
+                            .struct_def(*sid)
+                            .map(|d| d.name == "std::io::Error")
+                            .unwrap_or(false)
+                )
+        });
+        if let (Some(ok_ty), Some(e)) = (ok_ty, err) {
+            let ok = def
+                .variants
+                .iter()
+                .position(|v| v.name == "Ok" && v.fields.len() == 1)?;
+            return Some((
+                def.payload_offset,
+                ok as u32,
+                e as u32,
+                types.layout_of(ok_ty).size,
+            ));
+        }
+    }
+    None
+}
+
+/// GL-08（2027-01-02）：`Result<String, Error>` 的布局（`read_to_string_result` 写 out 用）。
+fn result_string_error_layout(types: &TypeTable) -> Option<(u64, u32, u32, u64)> {
+    for i in 0..types.len() {
+        let ty = l_types::TyId(i as u32);
+        let l_types::TyData::Enum(eid) = types.data(ty) else {
+            continue;
+        };
+        let Some(def) = types.enum_def(*eid) else {
+            continue;
+        };
+        let ok_ty = def.variants.iter().find_map(|v| {
+            if v.name == "Ok"
+                && v.fields.len() == 1
+                && matches!(types.data(v.fields[0]), l_types::TyData::String)
+            {
+                Some(v.fields[0])
             } else {
                 None
             }
@@ -6357,7 +6452,9 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
                         } if lib == "std" => {
                             if name.as_str() == "env.var"
                                 || name.as_str() == "fs.read_to_string"
+                                || name.as_str() == "fs.read_to_string_result"
                                 || name.as_str() == "fs.read_dir"
+                                || name.as_str() == "fs.read_dir_result"
                                 || name.as_str() == "env.current_dir"
                                 || name.as_str() == "env.vars"
                                 || name.as_str() == "io.error_message"
@@ -16957,6 +17054,28 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                                 .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
                             return (t, llret);
                         }
+                        "fs.read_to_string_result" => {
+                            let (sv, _st) = emit_operand(ctx, &args[0]);
+                            let sp = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sp} = extractvalue {{ i8*, i64 }} {sv}, 0\n"
+                            ));
+                            let sl = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {sl} = extractvalue {{ i8*, i64 }} {sv}, 1\n"
+                            ));
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_fs_read_to_string_result(ptr {arr}, ptr {sp}, i64 {sl})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
                         "fs.read_dir" => {
                             let (sv, _st) = emit_operand(ctx, &args[0]);
                             let sp = ctx.tmp();
@@ -17029,6 +17148,37 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             return (t, "i1".to_string());
                         }
                         "fs.write_result" => {
+                            let (s1, _t1) = emit_operand(ctx, &args[0]);
+                            let p1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {p1} = extractvalue {{ i8*, i64 }} {s1}, 0\n"
+                            ));
+                            let l1 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {l1} = extractvalue {{ i8*, i64 }} {s1}, 1\n"
+                            ));
+                            let (s2, _t2) = emit_operand(ctx, &args[1]);
+                            let p2 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {p2} = extractvalue {{ i8*, i64 }} {s2}, 0\n"
+                            ));
+                            let l2 = ctx.tmp();
+                            ctx.out.push_str(&format!(
+                                "  {l2} = extractvalue {{ i8*, i64 }} {s2}, 1\n"
+                            ));
+                            let arr = ctx.entry_alloca(
+                                format!("alloca {llret}, align 8"),
+                                types.layout_of(ret_ty).size,
+                            );
+                            ctx.out.push_str(&format!(
+                                "  call void @__man_std_fs_write_result(ptr {arr}, ptr {p1}, i64 {l1}, ptr {p2}, i64 {l2})\n"
+                            ));
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = load {llret}, ptr {arr}\n"));
+                            return (t, llret);
+                        }
+                        "fs.write_string_result" => {
                             let (s1, _t1) = emit_operand(ctx, &args[0]);
                             let p1 = ctx.tmp();
                             ctx.out.push_str(&format!(
