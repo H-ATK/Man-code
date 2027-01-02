@@ -326,4 +326,6 @@
 - **v1 强制边界**：无 `Send`/`Sync`、无 ISR 借用检查、无数据竞争检查 ⇒ 跨上下文共享**只能** `unsafe` + `#[unsafe(reason)]`（10 §3.9 MUST），并在理由中写明"单核关中断 / 优先级 / 原子"是哪一种。
 
 
+> **阶段 14（GL-11f / GAP-03）主线收口（2027-01-02，goal 第 21 轮）**：本轮按 D514 只跑轻量定向回归（`atomics` 6/6：原子/`fence` 内建）；`isr_async`（3 项，QEMU 定时/嵌套中断）在本环境失败、`isr_shared` 未跑，属 QEMU/环境项，未据此改代码也不声称通过。已落（GL-04c M1，2027-01-02）：原子/`fence`、`Send`/`Sync` 类型级、`CriticalSection` 令牌+效果、`Shared<T>`、`SpinLock`/`Once`/`SpinGuard`、ISR-1..9 静态检查。**未做（明确移交，不关闭 GAP-03/GL-11f）**：数据竞争/happens-before 静态检查与 HB 进借用（CONC-1/CONC-5）、线程 API/`Mutex`/TLS（OQ-U-08 → 阶段 29）、SMP/litmus/QEMU 双核证据、DMA/IOMMU/优先级/锁序与真机验证（→ GL-11g/最终验证阶段 32–34）；本章不是现状，实现口径以 13/22/24 与既有证据为准。
+
 > **D508 省 token 归档（非规范，默认不读）**：原 §7–§11（实现落点/测试与验收/现状与差距/开放问题/交叉引用） 原文见 [archive/token-slim-2027-01-01/23-并发、内存模型与ISR契约.md](../docs/l9.5/archive/token-slim-2027-01-01/23-并发、内存模型与ISR契约.md)。规范正文见上文；当前口径见 19 D505/D507/D508。
