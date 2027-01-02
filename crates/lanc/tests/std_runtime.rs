@@ -362,6 +362,18 @@ fn host_std_runtime_platform_gates_and_type_errors() {
             vec!["--check"],
             "E-TYPE-MISMATCH",
         ),
+        (
+            "freestanding_env_vars",
+            "let _v: Vec<(String, String)> = std::env::vars()",
+            vec!["--check", "--freestanding"],
+            "E-PLATFORM-STD-UNAVAILABLE",
+        ),
+        (
+            "env_vars_wrong_arity",
+            "let _v: Vec<(String, String)> = std::env::vars(1i64)",
+            vec!["--check"],
+            "E-CALL-ARITY",
+        ),
     ];
     for (tag, body, args, code) in cases {
         let p = dir.join(format!("{tag}.man"));
@@ -757,4 +769,53 @@ fn main() i64 {{
         Some(0),
         "fs read/write 字节 API 程序应 exit 0：{out}{err}"
     );
+}
+
+/// 正例：`std::env::vars() -> Vec<(String, String)>` —— 通过进程环境注入两个变量
+/// （含 UTF-8 中文值），逐个 for-each 解构元组匹配；再 set_var 后重新取回，确认能看到新变量。
+#[test]
+fn host_std_env_vars() {
+    let home = prepare("home_vars");
+    let dir = prepare("vars");
+    let src = format!(
+        r#"{HDR}fn main() i64 {{
+    let vars: Vec<(String, String)> = std::env::vars()
+    if vec_len(vars) == 0usize {{ return 1i64 }}
+    let mut found_a: bool = false
+    for (k, v) in vars {{
+        if string_eq_str(k, "MAN_STD_VARS_A") {{
+            if string_eq_str(v, "va-1") {{ found_a = true }}
+        }}
+    }}
+    if !found_a {{ return 2i64 }}
+    let vars2: Vec<(String, String)> = std::env::vars()
+    let mut found_b: bool = false
+    for (k, v) in vars2 {{
+        if string_eq_str(k, "MAN_STD_VARS_B") {{
+            if string_eq_str(v, "中文值") {{ found_b = true }}
+        }}
+    }}
+    if !found_b {{ return 3i64 }}
+    if !std::env::set_var("MAN_STD_VARS_C", "vc-9") {{ return 4i64 }}
+    let vars3: Vec<(String, String)> = std::env::vars()
+    let mut found_c: bool = false
+    for (k, v) in vars3 {{
+        if string_eq_str(k, "MAN_STD_VARS_C") {{
+            if string_eq_str(v, "vc-9") {{ found_c = true }}
+        }}
+    }}
+    if !found_c {{ return 5i64 }}
+    return 0i64
+}}
+"#
+    );
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(
+        &home,
+        &["--run", &sp],
+        &[("MAN_STD_VARS_A", "va-1"), ("MAN_STD_VARS_B", "中文值")],
+    );
+    assert_eq!(c, Some(0), "env::vars 程序应 exit 0：{out}{err}");
 }

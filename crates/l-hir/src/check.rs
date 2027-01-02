@@ -1520,6 +1520,17 @@ impl Checker<'_> {
                 }
                 Some(option_ty_for(self.types, string_ty))
             }
+            "env.vars" => {
+                if !args.is_empty() {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
+                        span,
+                        "`std::env::vars` 不需要参数：`std::env::vars() -> Vec<(String, String)>`",
+                    ));
+                }
+                let pair_ty = self.types.tuple(vec![string_ty, string_ty]);
+                Some(self.types.vec_ty(pair_ty))
+            }
             "env.set_current_dir" => {
                 if args.len() != 1 {
                     self.diags.push(Diagnostic::error(

@@ -1194,6 +1194,7 @@ pub fn emit_module_opts_debug(
     let std_unixmillis = std_runtime_used(mir, "time.unix_millis");
     let std_currentdir = std_runtime_used(mir, "env.current_dir");
     let std_setcurdir = std_runtime_used(mir, "env.set_current_dir");
+    let std_vars = std_runtime_used(mir, "env.vars");
     let std_args = std_runtime_used(mir, "process.args");
     let std_locale_needed = std_env
         || std_read
@@ -1218,13 +1219,14 @@ pub fn emit_module_opts_debug(
         || std_io
         || std_sleep
         || std_unixmillis
+        || std_vars
         || std_args
     {
         let mut decls = String::new();
         if std_env {
             decls.push_str("declare ptr @getenv(ptr)\n");
         }
-        if std_env || std_currentdir {
+        if std_env || std_currentdir || (std_vars && !std_win) {
             decls.push_str("declare i64 @strlen(ptr)\n");
         }
         if std_read
@@ -1303,6 +1305,11 @@ pub fn emit_module_opts_debug(
                 "declare i32 @timespec_get(ptr, i32)\n"
             });
         }
+        if (std_args || std_vars) && std_win {
+            decls.push_str(
+                "declare i32 @WideCharToMultiByte(i32, i32, ptr, i32, ptr, i32, ptr, ptr)\n",
+            );
+        }
         if std_args && std_win {
             // Windows 命令行本身是 UTF-16：用壳层的 GetCommandLineW + CommandLineToArgvW
             // 拿完整 Unicode argv（窄 __p___argv 是 ANSI 代码页，中文路径会被当成非法
@@ -1312,9 +1319,20 @@ pub fn emit_module_opts_debug(
             decls.push_str(
                 "declare ptr @GetCommandLineW()\n\
                  declare ptr @CommandLineToArgvW(ptr, ptr)\n\
-                 declare ptr @LocalFree(ptr)\n\
-                 declare i32 @WideCharToMultiByte(i32, i32, ptr, i32, ptr, i32, ptr, ptr)\n",
+                 declare ptr @LocalFree(ptr)\n",
             );
+        }
+        if std_vars && std_win {
+            // 环境块是 UTF-16（GetEnvironmentStringsW），逐项转 UTF-8 后再按 '=' 切分。
+            decls.push_str(
+                "declare ptr @GetEnvironmentStringsW()\n\
+                 declare i32 @FreeEnvironmentStringsW(ptr)\n\
+                 declare i64 @wcslen(ptr)\n",
+            );
+        }
+        if std_vars && !std_win {
+            // POSIX：`char **environ`（以 NULL 结尾的 "K=V" 字节串数组）。
+            decls.push_str("@environ = external global ptr\n");
         }
         if std_io {
             if std_win {
@@ -2120,6 +2138,333 @@ __ERR_FP__
                 .replace("__ERR_FP__", err_fp)
                 .as_str(),
             );
+        }
+        if std_vars {
+            // GL-08（2027-01-02）：`std::env::vars() -> Vec<(String, String)>`。
+            // Windows：GetEnvironmentStringsW() 给出 UTF-16 的 "K=V\0...\0" 块，逐项
+            // WideCharToMultiByte(CP_UTF8) 转 UTF-8 后按第一个 '=' 切成 Key/Value 两个
+            // String（跳过 `=C:=...` 这类以 '=' 开头的隐藏项）；Linux：遍历 `environ`
+            // （char* 数组，NULL 结尾），校验 UTF-8 后同样按 '=' 切分。
+            // 返回的 Vec 按内建布局分配元素区（每项 48 字节 = 两个 String）并在元素区后
+            // 附带并置位存活位图（for-each/drop 会按位图跳过项）。
+            let vars_text = if std_win {
+                r#"define { ptr, i64, i64 } @__man_std_env_vars() {
+entry:
+  %block = call ptr @GetEnvironmentStringsW()
+  %bnul = icmp eq ptr %block, null
+  br i1 %bnul, label %empty, label %cinit
+cinit:
+  %cnt = alloca i64
+  store i64 0, ptr %cnt
+  br label %cloop
+cloop:
+  %cp = phi ptr [ %block, %cinit ], [ %cnext, %cadv ]
+  %cw = load i16, ptr %cp
+  %cend = icmp eq i16 %cw, 0
+  br i1 %cend, label %counted, label %cbody
+cbody:
+  %cskip = icmp eq i16 %cw, 61
+  br i1 %cskip, label %cadv, label %cadd
+cadd:
+  %cc = load i64, ptr %cnt
+  %cc1 = add i64 %cc, 1
+  store i64 %cc1, ptr %cnt
+  br label %cadv
+cadv:
+  %clen = call i64 @wcslen(ptr %cp)
+  %cstep = add i64 %clen, 1
+  %cnext = getelementptr i16, ptr %cp, i64 %cstep
+  br label %cloop
+counted:
+  %n64 = load i64, ptr %cnt
+  %nzero = icmp eq i64 %n64, 0
+  br i1 %nzero, label %free_empty, label %finit
+finit:
+  %nbytes = mul i64 %n64, 48
+  %bt = add i64 %n64, 7
+  %bitsbytes = lshr i64 %bt, 3
+  %total = add i64 %nbytes, %bitsbytes
+  %arr = call ptr @malloc(i64 %total)
+  %arrnull = icmp eq ptr %arr, null
+  br i1 %arrnull, label %free_empty, label %zinit
+zinit:
+  %storedv = alloca i64
+  store i64 0, ptr %storedv
+  %zword = alloca i64
+  store i64 0, ptr %zword
+  br label %zloop
+zloop:
+  %zi = load i64, ptr %zword
+  %zdone = icmp uge i64 %zi, %bitsbytes
+  br i1 %zdone, label %floop_init, label %zbody
+zbody:
+  %zbase = getelementptr i8, ptr %arr, i64 %nbytes
+  %zp = getelementptr i8, ptr %zbase, i64 %zi
+  store i8 0, ptr %zp
+  %zi1 = add i64 %zi, 1
+  store i64 %zi1, ptr %zword
+  br label %zloop
+floop_init:
+  br label %floop
+floop:
+  %fp = phi ptr [ %block, %floop_init ], [ %fnext, %fadv ]
+  %fw = load i16, ptr %fp
+  %fend = icmp eq i16 %fw, 0
+  br i1 %fend, label %fin, label %fbody
+fbody:
+  %skip0 = icmp eq i16 %fw, 61
+  br i1 %skip0, label %fadv, label %conv
+conv:
+  %need = call i32 @WideCharToMultiByte(i32 65001, i32 0, ptr %fp, i32 -1, ptr null, i32 0, ptr null, ptr null)
+  %needbad = icmp sle i32 %need, 0
+  br i1 %needbad, label %fadv, label %talloc
+talloc:
+  %need64 = sext i32 %need to i64
+  %tmp = call ptr @malloc(i64 %need64)
+  %tmpnull = icmp eq ptr %tmp, null
+  br i1 %tmpnull, label %fadv, label %tconv
+tconv:
+  %wrote = call i32 @WideCharToMultiByte(i32 65001, i32 0, ptr %fp, i32 -1, ptr %tmp, i32 %need, ptr null, ptr null)
+  %wbad = icmp sle i32 %wrote, 0
+  br i1 %wbad, label %tfree_skip, label %split
+split:
+  %ep = phi ptr [ %tmp, %tconv ], [ %ep1, %scont ]
+  %ec = load i8, ptr %ep
+  %iseq = icmp eq i8 %ec, 61
+  br i1 %iseq, label %found, label %schk
+schk:
+  %isnul = icmp eq i8 %ec, 0
+  br i1 %isnul, label %tfree_skip, label %scont
+scont:
+  %ep1 = getelementptr i8, ptr %ep, i64 1
+  br label %split
+found:
+  %epti = ptrtoint ptr %ep to i64
+  %tpti = ptrtoint ptr %tmp to i64
+  %eoff = sub i64 %epti, %tpti
+  %kempty = icmp eq i64 %eoff, 0
+  br i1 %kempty, label %tfree_skip, label %ktry
+ktry:
+  %ks = call { i1, ptr, i64, i64 } @__man_string_try_from(ptr %tmp, i64 %eoff)
+  %kok = extractvalue { i1, ptr, i64, i64 } %ks, 0
+  br i1 %kok, label %voff, label %tfree_skip
+voff:
+  %vlen = sub i64 %need64, %eoff
+  %vlen2 = sub i64 %vlen, 2
+  %vstart = getelementptr i8, ptr %tmp, i64 %eoff
+  %vstart2 = getelementptr i8, ptr %vstart, i64 1
+  %vs = call { i1, ptr, i64, i64 } @__man_string_try_from(ptr %vstart2, i64 %vlen2)
+  %vok = extractvalue { i1, ptr, i64, i64 } %vs, 0
+  br i1 %vok, label %store, label %kfree_skip
+store:
+  call void @free(ptr %tmp)
+  %scnt = load i64, ptr %storedv
+  %soff = mul i64 %scnt, 48
+  %slot = getelementptr i8, ptr %arr, i64 %soff
+  %ks1 = extractvalue { i1, ptr, i64, i64 } %ks, 1
+  %ks2 = extractvalue { i1, ptr, i64, i64 } %ks, 2
+  %ks3 = extractvalue { i1, ptr, i64, i64 } %ks, 3
+  store ptr %ks1, ptr %slot
+  %ksp2 = getelementptr i8, ptr %slot, i64 8
+  store i64 %ks2, ptr %ksp2
+  %ksp3 = getelementptr i8, ptr %slot, i64 16
+  store i64 %ks3, ptr %ksp3
+  %vslot = getelementptr i8, ptr %slot, i64 24
+  %vs1 = extractvalue { i1, ptr, i64, i64 } %vs, 1
+  %vs2 = extractvalue { i1, ptr, i64, i64 } %vs, 2
+  %vs3 = extractvalue { i1, ptr, i64, i64 } %vs, 3
+  store ptr %vs1, ptr %vslot
+  %vsp2 = getelementptr i8, ptr %vslot, i64 8
+  store i64 %vs2, ptr %vsp2
+  %vsp3 = getelementptr i8, ptr %vslot, i64 16
+  store i64 %vs3, ptr %vsp3
+  %bbase = getelementptr i8, ptr %arr, i64 %nbytes
+  %bbitoff = lshr i64 %scnt, 3
+  %bbp = getelementptr i8, ptr %bbase, i64 %bbitoff
+  %bcur = load i8, ptr %bbp
+  %bbit = and i64 %scnt, 7
+  %bbit8 = trunc i64 %bbit to i8
+  %bmask = shl i8 1, %bbit8
+  %bnb = or i8 %bcur, %bmask
+  store i8 %bnb, ptr %bbp
+  %scnt1 = add i64 %scnt, 1
+  store i64 %scnt1, ptr %storedv
+  br label %fadv
+kfree_skip:
+  %kp = extractvalue { i1, ptr, i64, i64 } %ks, 1
+  call void @free(ptr %kp)
+  br label %tfree_skip
+tfree_skip:
+  call void @free(ptr %tmp)
+  br label %fadv
+fadv:
+  %elen = call i64 @wcslen(ptr %fp)
+  %estep = add i64 %elen, 1
+  %fnext = getelementptr i16, ptr %fp, i64 %estep
+  br label %floop
+fin:
+  %ff = call i32 @FreeEnvironmentStringsW(ptr %block)
+  %stored = load i64, ptr %storedv
+  %v0 = insertvalue { ptr, i64, i64 } undef, ptr %arr, 0
+  %v1 = insertvalue { ptr, i64, i64 } %v0, i64 %stored, 1
+  %v2 = insertvalue { ptr, i64, i64 } %v1, i64 %n64, 2
+  ret { ptr, i64, i64 } %v2
+empty:
+  ret { ptr, i64, i64 } { ptr null, i64 0, i64 0 }
+free_empty:
+  %ff2 = call i32 @FreeEnvironmentStringsW(ptr %block)
+  ret { ptr, i64, i64 } { ptr null, i64 0, i64 0 }
+}
+
+"#
+            } else {
+                r#"define { ptr, i64, i64 } @__man_std_env_vars() {
+entry:
+  %envp = load ptr, ptr @environ
+  %enul = icmp eq ptr %envp, null
+  br i1 %enul, label %empty, label %cinit
+cinit:
+  %cntv = alloca i64
+  store i64 0, ptr %cntv
+  br label %cloop
+cloop:
+  %ci = load i64, ptr %cntv
+  %ce = getelementptr ptr, ptr %envp, i64 %ci
+  %cev = load ptr, ptr %ce
+  %cend = icmp eq ptr %cev, null
+  br i1 %cend, label %counted, label %cstep
+cstep:
+  %ci1 = add i64 %ci, 1
+  store i64 %ci1, ptr %cntv
+  br label %cloop
+counted:
+  %n64 = load i64, ptr %cntv
+  %nzero = icmp eq i64 %n64, 0
+  br i1 %nzero, label %empty, label %finit
+finit:
+  %nbytes = mul i64 %n64, 48
+  %bt = add i64 %n64, 7
+  %bitsbytes = lshr i64 %bt, 3
+  %total = add i64 %nbytes, %bitsbytes
+  %arr = call ptr @malloc(i64 %total)
+  %arrnull = icmp eq ptr %arr, null
+  br i1 %arrnull, label %empty, label %zinit
+zinit:
+  %storedv = alloca i64
+  store i64 0, ptr %storedv
+  %zword = alloca i64
+  store i64 0, ptr %zword
+  br label %zloop
+zloop:
+  %zi = load i64, ptr %zword
+  %zdone = icmp uge i64 %zi, %bitsbytes
+  br i1 %zdone, label %floop_init, label %zbody
+zbody:
+  %zbase = getelementptr i8, ptr %arr, i64 %nbytes
+  %zp = getelementptr i8, ptr %zbase, i64 %zi
+  store i8 0, ptr %zp
+  %zi1 = add i64 %zi, 1
+  store i64 %zi1, ptr %zword
+  br label %zloop
+floop_init:
+  br label %floop
+floop:
+  %fi = phi i64 [ 0, %floop_init ], [ %fi1, %fadv ]
+  %fe = getelementptr ptr, ptr %envp, i64 %fi
+  %fp = load ptr, ptr %fe
+  %fend = icmp eq ptr %fp, null
+  br i1 %fend, label %fin, label %fbody
+fbody:
+  br label %scan
+scan:
+  %sp = phi ptr [ %fp, %fbody ], [ %sp1, %scont ]
+  %sc = load i8, ptr %sp
+  %iseq = icmp eq i8 %sc, 61
+  br i1 %iseq, label %found, label %schk
+schk:
+  %isnul = icmp eq i8 %sc, 0
+  br i1 %isnul, label %fadv, label %scont
+scont:
+  %sp1 = getelementptr i8, ptr %sp, i64 1
+  br label %scan
+found:
+  %spti = ptrtoint ptr %sp to i64
+  %fpti = ptrtoint ptr %fp to i64
+  %eoff = sub i64 %spti, %fpti
+  %kempty = icmp eq i64 %eoff, 0
+  br i1 %kempty, label %fadv, label %kval
+kval:
+  %kvalid = call i1 @__man_utf8_valid(ptr %fp, i64 %eoff)
+  br i1 %kvalid, label %kstr, label %fadv
+kstr:
+  %tlen = call i64 @strlen(ptr %fp)
+  %vstart = getelementptr i8, ptr %fp, i64 %eoff
+  %vstart2 = getelementptr i8, ptr %vstart, i64 1
+  %vlen = sub i64 %tlen, %eoff
+  %vlen2 = sub i64 %vlen, 1
+  %vvalid = call i1 @__man_utf8_valid(ptr %vstart2, i64 %vlen2)
+  br i1 %vvalid, label %ktry, label %fadv
+ktry:
+  %ks = call { i1, ptr, i64, i64 } @__man_string_try_from(ptr %fp, i64 %eoff)
+  %kok = extractvalue { i1, ptr, i64, i64 } %ks, 0
+  br i1 %kok, label %vtry, label %fadv
+vtry:
+  %vs = call { i1, ptr, i64, i64 } @__man_string_try_from(ptr %vstart2, i64 %vlen2)
+  %vok = extractvalue { i1, ptr, i64, i64 } %vs, 0
+  br i1 %vok, label %store, label %kfree_skip
+store:
+  %scnt = load i64, ptr %storedv
+  %soff = mul i64 %scnt, 48
+  %slot = getelementptr i8, ptr %arr, i64 %soff
+  %ks1 = extractvalue { i1, ptr, i64, i64 } %ks, 1
+  %ks2 = extractvalue { i1, ptr, i64, i64 } %ks, 2
+  %ks3 = extractvalue { i1, ptr, i64, i64 } %ks, 3
+  store ptr %ks1, ptr %slot
+  %ksp2 = getelementptr i8, ptr %slot, i64 8
+  store i64 %ks2, ptr %ksp2
+  %ksp3 = getelementptr i8, ptr %slot, i64 16
+  store i64 %ks3, ptr %ksp3
+  %vslot = getelementptr i8, ptr %slot, i64 24
+  %vs1 = extractvalue { i1, ptr, i64, i64 } %vs, 1
+  %vs2 = extractvalue { i1, ptr, i64, i64 } %vs, 2
+  %vs3 = extractvalue { i1, ptr, i64, i64 } %vs, 3
+  store ptr %vs1, ptr %vslot
+  %vsp2 = getelementptr i8, ptr %vslot, i64 8
+  store i64 %vs2, ptr %vsp2
+  %vsp3 = getelementptr i8, ptr %vslot, i64 16
+  store i64 %vs3, ptr %vsp3
+  %bbase = getelementptr i8, ptr %arr, i64 %nbytes
+  %bbitoff = lshr i64 %scnt, 3
+  %bbp = getelementptr i8, ptr %bbase, i64 %bbitoff
+  %bcur = load i8, ptr %bbp
+  %bbit = and i64 %scnt, 7
+  %bbit8 = trunc i64 %bbit to i8
+  %bmask = shl i8 1, %bbit8
+  %bnb = or i8 %bcur, %bmask
+  store i8 %bnb, ptr %bbp
+  %scnt1 = add i64 %scnt, 1
+  store i64 %scnt1, ptr %storedv
+  br label %fadv
+kfree_skip:
+  %kp = extractvalue { i1, ptr, i64, i64 } %ks, 1
+  call void @free(ptr %kp)
+  br label %fadv
+fadv:
+  %fi1 = add i64 %fi, 1
+  br label %floop
+fin:
+  %stored = load i64, ptr %storedv
+  %v0 = insertvalue { ptr, i64, i64 } undef, ptr %arr, 0
+  %v1 = insertvalue { ptr, i64, i64 } %v0, i64 %stored, 1
+  %v2 = insertvalue { ptr, i64, i64 } %v1, i64 %n64, 2
+  ret { ptr, i64, i64 } %v2
+empty:
+  ret { ptr, i64, i64 } { ptr null, i64 0, i64 0 }
+}
+
+"#
+            };
+            late_helpers.push_str(vars_text);
         }
         if std_args {
             let args_text = if std_win {
@@ -3053,6 +3398,7 @@ fn uses_str_try_to_owned(mir: &Mir) -> bool {
     let std_str_try = std_runtime_used(mir, "env.var")
         || std_runtime_used(mir, "fs.read_to_string")
         || std_runtime_used(mir, "env.current_dir")
+        || std_runtime_used(mir, "env.vars")
         || std_runtime_used(mir, "process.args");
     mir.fns.iter().any(|f| {
         f.blocks.iter().any(|b| {
@@ -3985,6 +4331,7 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
                             if name.as_str() == "env.var"
                                 || name.as_str() == "fs.read_to_string"
                                 || name.as_str() == "env.current_dir"
+                                || name.as_str() == "env.vars"
                                 || name.as_str() == "process.args"
                             {
                                 need_utf8_valid = true;
@@ -14809,6 +15156,12 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                             ctx.out.push_str(&format!(
                                 "  {t} = call {llret} @__man_std_process_args()\n"
                             ));
+                            return (t, llret);
+                        }
+                        "env.vars" => {
+                            let t = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {t} = call {llret} @__man_std_env_vars()\n"));
                             return (t, llret);
                         }
                         "io.flush" => {
