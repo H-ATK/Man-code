@@ -328,10 +328,15 @@ impl AggEnv {
     }
 }
 
-/// 2027-01-01 GL-11a：const 参数声明的类型（`usize`/`bool`/`char`；parser 拒其它）。
+/// 2027-01-01 GL-11a：const 参数声明的类型（`usize`/`bool`/`char`；2027-01-02 起含无符号
+/// 整数 `u8`/`u16`/`u32`/`u64`；parser 拒其它）。
 #[derive(Clone, Copy, PartialEq)]
 enum ConstParamKind {
     Usize,
+    U8,
+    U16,
+    U32,
+    U64,
     Bool,
     Char,
 }
@@ -340,6 +345,10 @@ fn const_param_kind(p: &ast::TypeParam) -> ConstParamKind {
     match p.const_ty {
         Some(Type::Scalar(ast::ScalarTy::Bool)) => ConstParamKind::Bool,
         Some(Type::Scalar(ast::ScalarTy::Char)) => ConstParamKind::Char,
+        Some(Type::Scalar(ast::ScalarTy::U8)) => ConstParamKind::U8,
+        Some(Type::Scalar(ast::ScalarTy::U16)) => ConstParamKind::U16,
+        Some(Type::Scalar(ast::ScalarTy::U32)) => ConstParamKind::U32,
+        Some(Type::Scalar(ast::ScalarTy::U64)) => ConstParamKind::U64,
         _ => ConstParamKind::Usize,
     }
 }
@@ -347,8 +356,42 @@ fn const_param_kind(p: &ast::TypeParam) -> ConstParamKind {
 fn const_kind_name(k: ConstParamKind) -> &'static str {
     match k {
         ConstParamKind::Usize => "usize",
+        ConstParamKind::U8 => "u8",
+        ConstParamKind::U16 => "u16",
+        ConstParamKind::U32 => "u32",
+        ConstParamKind::U64 => "u64",
         ConstParamKind::Bool => "bool",
         ConstParamKind::Char => "char",
+    }
+}
+
+/// 无符号整数 const 参数（含 `usize`/`u64`）。
+fn const_kind_is_int(k: ConstParamKind) -> bool {
+    matches!(
+        k,
+        ConstParamKind::Usize
+            | ConstParamKind::U8
+            | ConstParamKind::U16
+            | ConstParamKind::U32
+            | ConstParamKind::U64
+    )
+}
+
+/// 无符号整数 const 参数的值上限（`usize`/`u64` 为 64 位全集）。
+fn const_kind_uint_max(k: ConstParamKind) -> Option<u64> {
+    match k {
+        ConstParamKind::U8 => Some(u8::MAX as u64),
+        ConstParamKind::U16 => Some(u16::MAX as u64),
+        ConstParamKind::U32 => Some(u32::MAX as u64),
+        ConstParamKind::Usize | ConstParamKind::U64 => Some(u64::MAX),
+        ConstParamKind::Bool | ConstParamKind::Char => None,
+    }
+}
+
+fn const_uint_fits(k: ConstParamKind, v: u64) -> bool {
+    match const_kind_uint_max(k) {
+        Some(max) => v <= max,
+        None => false,
     }
 }
 
@@ -724,9 +767,15 @@ impl<'a> Mono<'a> {
                                 consts.insert(p.name.clone(), ConstArgValue::Char(c));
                             }
                         }
-                        ConstParamKind::Usize => {
+                        ConstParamKind::Usize
+                        | ConstParamKind::U8
+                        | ConstParamKind::U16
+                        | ConstParamKind::U32
+                        | ConstParamKind::U64 => {
                             if let Some(v) = const_int_literal(e) {
-                                consts.insert(p.name.clone(), ConstArgValue::Int(v));
+                                if const_uint_fits(const_param_kind(p), v) {
+                                    consts.insert(p.name.clone(), ConstArgValue::Int(v));
+                                }
                             }
                         }
                     }
@@ -804,13 +853,23 @@ impl<'a> Mono<'a> {
                         tp.name
                     ));
                 };
-                let ok = matches!(
-                    (kind, value),
-                    (ConstParamKind::Usize, ConstArgValue::Int(_))
-                        | (ConstParamKind::Bool, ConstArgValue::Bool(_))
-                        | (ConstParamKind::Char, ConstArgValue::Char(_))
-                );
+                let ok = match (kind, value) {
+                    (ConstParamKind::Bool, ConstArgValue::Bool(_))
+                    | (ConstParamKind::Char, ConstArgValue::Char(_)) => true,
+                    (k, ConstArgValue::Int(v)) if const_kind_is_int(k) => const_uint_fits(k, v),
+                    _ => false,
+                };
                 if !ok {
+                    if let ConstArgValue::Int(v) = value {
+                        if const_kind_is_int(kind) {
+                            return Err(format!(
+                                "泛型 {tpl_kind} `{name}` 的 const 参数 `{}` 的值 {v} 超出 {} 范围（0..={}）",
+                                tp.name,
+                                const_kind_name(kind),
+                                const_kind_uint_max(kind).unwrap_or(0)
+                            ));
+                        }
+                    }
                     return Err(format!(
                         "泛型 {tpl_kind} `{name}` 的 const 参数 `{}` 类型不匹配（需要 {}，得到 {}）",
                         tp.name,
@@ -3003,6 +3062,7 @@ impl<'a> Mono<'a> {
             ConstParamKind::Bool => "bool const 实参写 `true`/`false`、比较/逻辑（如 `N > 2`、`B && true`）或顶层 bool const 名；整数参数用 `const N: usize`（没有 `as bool`）",
             ConstParamKind::Char => "char const 实参写 `'A'`、字符常量名或字符比较（如 `C < 'Z'`）；整数参数用 `const N: usize`（字符转整数用 `'A' as usize`）",
             ConstParamKind::Usize => "const 实参写整数、字符转换（`'A' as usize`）、浮点转换（如 `(3.7 as usize)`/`F as usize`）、顶层 const 名、`N`、聚合字段 `T.1`/`S.x`、数组下标 `A[1]`（顶层 const 元组/结构体/数组；可嵌套/别名/字段后标）、`+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑（如 `(N > 2) as usize`、`(a && b) as usize`）、`as` 无符号整数转换表达式；不得用运行时值/类型",
+            ConstParamKind::U8 | ConstParamKind::U16 | ConstParamKind::U32 | ConstParamKind::U64 => "const 实参写非负整数/当前参数/顶层 const 名/聚合字段/数组下标，以及 `+ - * / % & | ^ <<`、括号内 `>>`/比较/逻辑与 `as` 无符号整数转换；值须在参数类型范围内；不得用运行时值/类型",
         };
         let want = const_kind_name(kind);
         let (v, via_name) = match a {
@@ -3047,14 +3107,29 @@ impl<'a> Mono<'a> {
                 return None;
             }
         };
-        let ok = matches!(
-            (kind, v),
-            (ConstParamKind::Usize, ConstArgValue::Int(_))
-                | (ConstParamKind::Bool, ConstArgValue::Bool(_))
-                | (ConstParamKind::Char, ConstArgValue::Char(_))
-        );
+        let ok = match (kind, v) {
+            (ConstParamKind::Bool, ConstArgValue::Bool(_))
+            | (ConstParamKind::Char, ConstArgValue::Char(_)) => true,
+            (k, ConstArgValue::Int(x)) if const_kind_is_int(k) => const_uint_fits(k, x),
+            _ => false,
+        };
         if ok {
             return Some(v);
+        }
+        if const_kind_is_int(kind) {
+            if let ConstArgValue::Int(x) = v {
+                self.err(
+                    codes::TYPE_MISMATCH,
+                    span,
+                    format!(
+                        "泛型 `{base}` 的 const 参数 `{pname}` 需要 {want} 常量，值 {x} 超出 {} 范围（0..={}）",
+                        const_kind_name(kind),
+                        const_kind_uint_max(kind).unwrap_or(0)
+                    ),
+                    help,
+                );
+                return None;
+            }
         }
         match kind {
             ConstParamKind::Usize => {
@@ -3095,6 +3170,23 @@ impl<'a> Mono<'a> {
                 } else {
                     format!(
                         "泛型 `{base}` 的 const 参数 `{pname}` 需要 {what} 常量，却得到{}（`const {sym}: {what}` 只接受{cn}常量；整数参数用 `const N: usize`）",
+                        const_value_cn(v)
+                    )
+                };
+                self.err(codes::TYPE_MISMATCH, span, msg, help);
+            }
+            ConstParamKind::U8
+            | ConstParamKind::U16
+            | ConstParamKind::U32
+            | ConstParamKind::U64 => {
+                let msg = if let Some(n) = via_name {
+                    format!(
+                        "泛型 `{base}` 的 const 参数 `{pname}` 需要 {want} 常量：实参 `{n}` 是{}（`const U: {want}` 只接受无符号整数常量）",
+                        const_value_cn(v)
+                    )
+                } else {
+                    format!(
+                        "泛型 `{base}` 的 const 参数 `{pname}` 需要 {want} 常量，却得到{}（`const U: {want}` 只接受无符号整数常量）",
                         const_value_cn(v)
                     )
                 };
@@ -3161,7 +3253,28 @@ impl<'a> Mono<'a> {
                         (ConstParamKind::Char, Ok(ConstArgValue::Char(c))) => {
                             Type::Const(Box::new(Expr::Char(c, span)))
                         }
-                        (ConstParamKind::Usize, Ok(ConstArgValue::Int(v))) => {
+                        (
+                            ConstParamKind::Usize
+                            | ConstParamKind::U8
+                            | ConstParamKind::U16
+                            | ConstParamKind::U32
+                            | ConstParamKind::U64,
+                            Ok(ConstArgValue::Int(v)),
+                        ) => {
+                            if !const_uint_fits(kind, v) {
+                                self.err(
+                                    codes::TYPE_MISMATCH,
+                                    span,
+                                    format!(
+                                        "泛型 `{base}` 的 const 参数 `{}` 的默认值 {v} 超出 {} 范围（0..={}）",
+                                        p.name,
+                                        const_kind_name(kind),
+                                        const_kind_uint_max(kind).unwrap_or(0)
+                                    ),
+                                    "默认值须在参数类型范围内（无符号整数）",
+                                );
+                                return None;
+                            }
                             Type::Const(Box::new(Expr::Int {
                                 value: v,
                                 suffix: None,
@@ -3201,6 +3314,26 @@ impl<'a> Mono<'a> {
                                     p.name
                                 ),
                                 "默认值写 `(3.7 as usize)` 或 `F as usize`；浮点结果须显式转换",
+                            );
+                            return None;
+                        }
+                        (
+                            ConstParamKind::U8
+                            | ConstParamKind::U16
+                            | ConstParamKind::U32
+                            | ConstParamKind::U64,
+                            Ok(v),
+                        ) => {
+                            let what = const_kind_name(kind);
+                            self.err(
+                                codes::TYPE_MISMATCH,
+                                span,
+                                format!(
+                                    "泛型 `{base}` 的 const 参数 `{}` 的默认值需要 {what} 常量，却得到{}（无符号整数 const 参数）",
+                                    p.name,
+                                    const_value_cn(v)
+                                ),
+                                "默认值写非负整数或 `(…) as ...` 转换；字符/浮点/比较结果须显式转换",
                             );
                             return None;
                         }
@@ -4716,7 +4849,17 @@ impl<'a> Mono<'a> {
                     Type::Const(e) => match kind {
                         ConstParamKind::Bool => ConstArgValue::Bool(const_bool_literal(e)?),
                         ConstParamKind::Char => ConstArgValue::Char(const_char_literal(e)?),
-                        ConstParamKind::Usize => ConstArgValue::Int(const_int_literal(e)?),
+                        ConstParamKind::Usize
+                        | ConstParamKind::U8
+                        | ConstParamKind::U16
+                        | ConstParamKind::U32
+                        | ConstParamKind::U64 => {
+                            let v = const_int_literal(e)?;
+                            if !const_uint_fits(kind, v) {
+                                return None;
+                            }
+                            ConstArgValue::Int(v)
+                        }
                     },
                     _ => return None,
                 };

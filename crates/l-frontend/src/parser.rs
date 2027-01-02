@@ -578,10 +578,15 @@ impl<'a> Parser<'a> {
                 }
                 let ty_span = self.span();
                 let ty = self.parse_type();
-                // 2027-01-01 GL-11a：const 参数类型扩到 `usize`/`bool`/`char`（值参与类型身份与单态化）。
+                // 2027-01-01 GL-11a：const 参数类型扩到 `usize`/`bool`/`char`；2027-01-02 起含
+                // 无符号整数 `u8`/`u16`/`u32`/`u64`（值参与类型身份与单态化）。
                 if !matches!(
                     ty,
                     Type::Scalar(ScalarTy::Usize)
+                        | Type::Scalar(ScalarTy::U8)
+                        | Type::Scalar(ScalarTy::U16)
+                        | Type::Scalar(ScalarTy::U32)
+                        | Type::Scalar(ScalarTy::U64)
                         | Type::Scalar(ScalarTy::Bool)
                         | Type::Scalar(ScalarTy::Char)
                 ) {
@@ -589,10 +594,10 @@ impl<'a> Parser<'a> {
                         Diagnostic::error(
                             codes::UNSUPPORTED,
                             ty_span,
-                            "const 泛型参数目前只支持 `usize`/`bool`/`char`（OQ-U-06 v1）",
+                            "const 泛型参数目前只支持 `usize`/`u8`/`u16`/`u32`/`u64`/`bool`/`char`（OQ-U-06）",
                         )
                         .with_help(
-                            "写成 `const N: usize`、`const B: bool` 或 `const C: char`；其他 const 参数类型后续切片",
+                            "写成 `const N: usize`、`const U: u8`/`u16`/`u32`/`u64`、`const B: bool` 或 `const C: char`；有符号/浮点 const 参数后续切片",
                         ),
                     );
                 }
