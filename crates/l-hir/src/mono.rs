@@ -7428,6 +7428,30 @@ impl<'a> Mono<'a> {
         true
     }
 
+    /// 2027-01-02 GL-11a：静默判断类型实参是否满足内建约束（用于泛型 impl 候选匹配：
+    /// 不满足约束的 impl 只是不适用——跳过，不报 `E-TRAIT-BOUND`；显式实例化泛型 fn/类型
+    /// 时仍由 `check_bounds_map` 报错）。
+    fn bounds_satisfied(&self, tparams: &[ast::TypeParam], map: &HashMap<String, Type>) -> bool {
+        for p in tparams {
+            let Some(arg) = map.get(&p.name) else {
+                continue;
+            };
+            for bound in &p.bounds {
+                let ok = match bound.as_str() {
+                    "Copy" => self.type_is_copy(arg),
+                    "Send" => self.type_is_send_sync(arg, true),
+                    "Sync" => self.type_is_send_sync(arg, false),
+                    // 未知约束：声明期已报 E-UNSUPPORTED，这里保守视为不适用。
+                    _ => false,
+                };
+                if !ok {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
     // ------------------------------------------------------------ rewrite（类型替换 + GenericPath 改写）
     fn rewrite_fn(&mut self, f: &FnDecl, map: &HashMap<String, Type>, rename: &str) -> FnDecl {
         self.ctx_span = f.span;
@@ -8436,8 +8460,10 @@ impl<'a> Mono<'a> {
             let Some((map, consts)) = self.match_impl_pattern(tpl, &base_tparams, ty_args) else {
                 continue;
             };
+            // 2027-01-02 GL-11a：约束不满足的泛型 impl 模板只是不适用 → 静默跳过
+            // （覆盖 T 由另一个不重叠的具体 impl 提供时，不再误报 E-TRAIT-BOUND）。
             if tpl.type_params.iter().any(|p| !p.bounds.is_empty())
-                && !self.check_bounds_map(ty_base, &tpl.type_params, &map, tpl.span)
+                && !self.bounds_satisfied(&tpl.type_params, &map)
             {
                 continue;
             }
@@ -8472,12 +8498,551 @@ impl<'a> Mono<'a> {
     }
 }
 
+// ============================================================================
+// 2027-01-02 GL-11a：trait impl coherence（声明期检查）＋ 泛型约束声明期校验。
+//
+// coherence：同 trait 的两个 impl，其 Self 模式若能统一（存在类型/const 实参替换使
+// 二者覆盖同一具体类型）→ 重叠（`E-RESOLVE-DUPLICATE`）。覆盖泛型类型参数、const
+// 泛型参数与 const 表达式变元、嵌套泛型、引用/指针/数组/元组/函数类型；impl 类型
+// 形参的内建约束（Copy/Send/Sync）用于排除实际不相交的绑定（例如
+// `impl<T: Copy> Trait for Wrap<T>` 与 `impl Trait for Wrap<String>` 不重叠）。
+// v1 用户 trait bound 仍不支持（声明期即 `E-UNSUPPORTED`，不静默）。
+// ============================================================================
+
+#[derive(Clone)]
+enum CoTerm {
+    /// 类型形参变元（side, 参数名）。
+    TyVar(u8, String),
+    /// const 形参变元（side, 参数名, 声明种类）。
+    ConstVar(u8, String, ConstParamKind),
+    /// 闭合 const 表达式的求值结果。
+    ConstVal(ConstArgValue),
+    /// 闭合但无法求值 / 含 const 变元的表达式（保守：与任意 const 值可重叠）。
+    ConstOpen,
+    Never,
+    Scalar(ast::ScalarTy),
+    Ref(bool, Box<CoTerm>),
+    Ptr(bool, Box<CoTerm>),
+    Named(String),
+    Cap(Box<CoTerm>),
+    Array(Box<CoTerm>, Box<CoTerm>),
+    Slice(Box<CoTerm>),
+    Atomic(u16),
+    Str,
+    String,
+    Fn(Vec<CoTerm>, Box<CoTerm>),
+    Generic(String, Vec<CoTerm>),
+    Dyn(String),
+    DynFn(Vec<CoTerm>, Box<CoTerm>),
+    Tuple(Vec<CoTerm>),
+    Error,
+}
+
+impl<'a> Mono<'a> {
+    /// 2027-01-02 GL-11a：泛型声明的约束列表只允许内建 Copy/Send/Sync；未知（用户 trait）
+    /// 约束在声明期即报 `E-UNSUPPORTED`（此前未实例化时可被静默接受）。
+    fn check_decl_bounds(&mut self, items: &[Item]) {
+        let mut bad: Vec<(Span, String, String)> = Vec::new();
+        let mut scan = |tps: &[ast::TypeParam]| {
+            for p in tps {
+                for b in &p.bounds {
+                    if !matches!(b.as_str(), "Copy" | "Send" | "Sync") {
+                        bad.push((p.span, p.name.clone(), b.clone()));
+                    }
+                }
+            }
+        };
+        for item in items {
+            match item {
+                Item::Fn(f) => scan(&f.type_params),
+                Item::Struct(s) => scan(&s.type_params),
+                Item::Enum(e) => scan(&e.type_params),
+                Item::Impl(imp) => scan(&imp.type_params),
+                _ => {}
+            }
+        }
+        for (span, name, bound) in bad {
+            self.err(
+                codes::UNSUPPORTED,
+                span,
+                format!(
+                    "泛型约束 `{name}: {bound}` 尚未支持（v1 仅内建 Copy/Send/Sync；用户 trait bound 后续切片）"
+                ),
+                "v1 可用约束：Copy、Send、Sync（可组合 `T: Copy + Send`）；用户 trait bound（`T: Ord` 等）尚未实现",
+            );
+        }
+    }
+
+    /// 2027-01-02 GL-11a：声明期 trait impl coherence——两两比较同 trait 的 impl Self 模式。
+    fn check_impl_coherence(&mut self, items: &[Item]) {
+        struct Pat {
+            trait_name: String,
+            self_ty: Type,
+            params: Vec<ast::TypeParam>,
+            span: Span,
+        }
+        let mut pats: Vec<Pat> = Vec::new();
+        for item in items {
+            if let Item::Impl(imp) = item {
+                let Some(tn) = &imp.trait_name else { continue };
+                // 泛型 impl 的形参必须出现在 self 类型上；不满足的留给 rewrite_item 的 E-UNSUPPORTED。
+                if !imp.type_params.is_empty() && !matches!(imp.self_ty, Type::Generic { .. }) {
+                    continue;
+                }
+                pats.push(Pat {
+                    trait_name: tn.clone(),
+                    self_ty: imp.self_ty.clone(),
+                    params: imp.type_params.clone(),
+                    span: imp.span,
+                });
+            }
+        }
+        for j in 0..pats.len() {
+            let mut conflict: Option<usize> = None;
+            for i in 0..j {
+                if pats[i].trait_name != pats[j].trait_name {
+                    continue;
+                }
+                let ta = self.co_term(&pats[i].self_ty, 0, &pats[i].params);
+                let tb = self.co_term(&pats[j].self_ty, 1, &pats[j].params);
+                let mut subst: HashMap<(u8, String), CoTerm> = HashMap::new();
+                if self.co_unify(&ta, &tb, &pats[i].params, &pats[j].params, &mut subst) {
+                    conflict = Some(i);
+                    break;
+                }
+            }
+            if let Some(i) = conflict {
+                let msg = format!(
+                    "trait `{}` 对重叠类型重复 impl：`{}` 与 `{}` 可能覆盖同一具体类型（coherence）",
+                    pats[j].trait_name,
+                    self.show_type(&pats[i].self_ty),
+                    self.show_type(&pats[j].self_ty)
+                );
+                let span = pats[j].span;
+                self.err(
+                    codes::DUPLICATE_ITEM,
+                    span,
+                    msg,
+                    "同 trait 的两个 impl，其 Self 模式（含泛型/const 实参）不得能覆盖同一个具体类型；让两个 impl 的类型互不相交，或合并为一个 impl",
+                );
+            }
+        }
+    }
+
+    fn co_arg_looks_const(&self, a: &Type, params: &[ast::TypeParam]) -> bool {
+        match a {
+            Type::Const(_) => true,
+            Type::Named(n) => params.iter().any(|p| p.is_const && p.name == *n),
+            _ => false,
+        }
+    }
+
+    fn co_arg_term(&self, a: &Type, side: u8, params: &[ast::TypeParam]) -> CoTerm {
+        match a {
+            Type::Const(e) => self.co_const_expr_term(e, side, params),
+            Type::Named(n) => {
+                if let Some(p) = params.iter().find(|p| p.is_const && p.name == *n) {
+                    return CoTerm::ConstVar(side, n.clone(), const_param_kind(p));
+                }
+                self.co_const_expr_term(&Expr::Path(n.clone(), Span::empty(0)), side, params)
+            }
+            _ => CoTerm::ConstOpen,
+        }
+    }
+
+    fn co_const_expr_term(&self, e: &Expr, side: u8, params: &[ast::TypeParam]) -> CoTerm {
+        if let Expr::Path(n, _) = e {
+            if let Some(p) = params.iter().find(|p| p.is_const && p.name == *n) {
+                return CoTerm::ConstVar(side, n.clone(), const_param_kind(p));
+            }
+        }
+        match self.eval_const_expr(e, &HashMap::new(), 0) {
+            Ok(v) => CoTerm::ConstVal(v),
+            Err(_) => CoTerm::ConstOpen,
+        }
+    }
+
+    fn co_term(&self, t: &Type, side: u8, params: &[ast::TypeParam]) -> CoTerm {
+        match t {
+            Type::Never => CoTerm::Never,
+            Type::Scalar(s) => CoTerm::Scalar(*s),
+            Type::Ref { mutable, inner } => {
+                CoTerm::Ref(*mutable, Box::new(self.co_term(inner, side, params)))
+            }
+            Type::Ptr { mutable, inner } => {
+                CoTerm::Ptr(*mutable, Box::new(self.co_term(inner, side, params)))
+            }
+            Type::Named(n) => {
+                if params.iter().any(|p| !p.is_const && p.name == *n) {
+                    CoTerm::TyVar(side, n.clone())
+                } else {
+                    CoTerm::Named(n.clone())
+                }
+            }
+            Type::Cap(inner) => CoTerm::Cap(Box::new(self.co_term(inner, side, params))),
+            Type::Array { elem, len } => CoTerm::Array(
+                Box::new(self.co_term(elem, side, params)),
+                Box::new(self.co_const_expr_term(len, side, params)),
+            ),
+            Type::Slice { elem } => CoTerm::Slice(Box::new(self.co_term(elem, side, params))),
+            Type::Atomic { bits } => CoTerm::Atomic(*bits),
+            Type::Str => CoTerm::Str,
+            Type::String => CoTerm::String,
+            Type::Fn { params: ps, ret } => CoTerm::Fn(
+                ps.iter().map(|p| self.co_term(p, side, params)).collect(),
+                Box::new(self.co_term(ret, side, params)),
+            ),
+            Type::Generic { name, args } => {
+                let kinds: Option<Vec<bool>> = self
+                    .generic_structs
+                    .get(name)
+                    .map(|s| s.type_params.iter().map(|p| p.is_const).collect())
+                    .or_else(|| {
+                        self.generic_enums
+                            .get(name)
+                            .map(|e| e.type_params.iter().map(|p| p.is_const).collect())
+                    });
+                let terms = args
+                    .iter()
+                    .enumerate()
+                    .map(|(i, a)| {
+                        let is_const_slot = kinds
+                            .as_ref()
+                            .and_then(|k| k.get(i).copied())
+                            .unwrap_or_else(|| self.co_arg_looks_const(a, params));
+                        if is_const_slot {
+                            self.co_arg_term(a, side, params)
+                        } else {
+                            self.co_term(a, side, params)
+                        }
+                    })
+                    .collect();
+                CoTerm::Generic(name.clone(), terms)
+            }
+            Type::Dyn { trait_name } => CoTerm::Dyn(trait_name.clone()),
+            Type::DynFn { params: ps, ret } => CoTerm::DynFn(
+                ps.iter().map(|p| self.co_term(p, side, params)).collect(),
+                Box::new(self.co_term(ret, side, params)),
+            ),
+            Type::Tuple(items) => CoTerm::Tuple(
+                items
+                    .iter()
+                    .map(|i| self.co_term(i, side, params))
+                    .collect(),
+            ),
+            Type::Const(e) => self.co_const_expr_term(e, side, params),
+            Type::Error => CoTerm::Error,
+        }
+    }
+
+    fn co_resolve(&self, t: &CoTerm, subst: &HashMap<(u8, String), CoTerm>) -> CoTerm {
+        match t {
+            CoTerm::TyVar(side, name) => match subst.get(&(*side, name.clone())) {
+                Some(v) => self.co_resolve(v, subst),
+                None => t.clone(),
+            },
+            CoTerm::ConstVar(side, name, _) => match subst.get(&(*side, name.clone())) {
+                Some(v) => self.co_resolve(v, subst),
+                None => t.clone(),
+            },
+            _ => t.clone(),
+        }
+    }
+
+    fn co_occurs(
+        &self,
+        side: u8,
+        name: &str,
+        t: &CoTerm,
+        subst: &HashMap<(u8, String), CoTerm>,
+    ) -> bool {
+        match t {
+            CoTerm::TyVar(s, n) | CoTerm::ConstVar(s, n, _) => {
+                if *s == side && n == name {
+                    return true;
+                }
+                if let Some(v) = subst.get(&(*s, n.clone())) {
+                    return self.co_occurs(side, name, v, subst);
+                }
+                false
+            }
+            CoTerm::Ref(_, i) | CoTerm::Ptr(_, i) | CoTerm::Cap(i) | CoTerm::Slice(i) => {
+                self.co_occurs(side, name, i, subst)
+            }
+            CoTerm::Array(e, l) => {
+                self.co_occurs(side, name, e, subst) || self.co_occurs(side, name, l, subst)
+            }
+            CoTerm::Fn(ps, r) | CoTerm::DynFn(ps, r) => {
+                ps.iter().any(|p| self.co_occurs(side, name, p, subst))
+                    || self.co_occurs(side, name, r, subst)
+            }
+            CoTerm::Generic(_, args) => args.iter().any(|a| self.co_occurs(side, name, a, subst)),
+            CoTerm::Tuple(items) => items.iter().any(|i| self.co_occurs(side, name, i, subst)),
+            _ => false,
+        }
+    }
+
+    fn co_bound_ok(
+        &self,
+        side: u8,
+        name: &str,
+        term: &CoTerm,
+        pa: &[ast::TypeParam],
+        pb: &[ast::TypeParam],
+    ) -> bool {
+        let params = if side == 0 { pa } else { pb };
+        let Some(p) = params.iter().find(|p| !p.is_const && p.name == name) else {
+            return true;
+        };
+        if p.bounds.is_empty() {
+            return true;
+        }
+        // 含其它变元/无法求值的 const：保守视为可满足。
+        let Some(ty) = self.co_term_to_type(term) else {
+            return true;
+        };
+        for bound in &p.bounds {
+            let ok = match bound.as_str() {
+                "Copy" => self.type_is_copy(&ty),
+                "Send" => self.type_is_send_sync(&ty, true),
+                "Sync" => self.type_is_send_sync(&ty, false),
+                // 未知约束：声明期 check_decl_bounds 已报 E-UNSUPPORTED；coherence 保守视为可满足。
+                _ => true,
+            };
+            if !ok {
+                return false;
+            }
+        }
+        true
+    }
+
+    fn co_term_to_type(&self, t: &CoTerm) -> Option<Type> {
+        Some(match t {
+            CoTerm::Never => Type::Never,
+            CoTerm::Scalar(s) => Type::Scalar(*s),
+            CoTerm::Ref(m, i) => Type::Ref {
+                mutable: *m,
+                inner: Box::new(self.co_term_to_type(i)?),
+            },
+            CoTerm::Ptr(m, i) => Type::Ptr {
+                mutable: *m,
+                inner: Box::new(self.co_term_to_type(i)?),
+            },
+            CoTerm::Named(n) => Type::Named(n.clone()),
+            CoTerm::Cap(i) => Type::Cap(Box::new(self.co_term_to_type(i)?)),
+            CoTerm::Array(e, l) => Type::Array {
+                elem: Box::new(self.co_term_to_type(e)?),
+                len: Box::new(match l.as_ref() {
+                    CoTerm::ConstVal(v) => const_value_to_expr(*v, Span::empty(0)),
+                    _ => return None,
+                }),
+            },
+            CoTerm::Slice(e) => Type::Slice {
+                elem: Box::new(self.co_term_to_type(e)?),
+            },
+            CoTerm::Atomic(bits) => Type::Atomic { bits: *bits },
+            CoTerm::Str => Type::Str,
+            CoTerm::String => Type::String,
+            CoTerm::Fn(ps, r) => Type::Fn {
+                params: ps
+                    .iter()
+                    .map(|p| self.co_term_to_type(p))
+                    .collect::<Option<Vec<_>>>()?,
+                ret: Box::new(self.co_term_to_type(r)?),
+            },
+            CoTerm::Generic(n, args) => Type::Generic {
+                name: n.clone(),
+                args: args
+                    .iter()
+                    .map(|a| self.co_term_to_type(a))
+                    .collect::<Option<Vec<_>>>()?,
+            },
+            CoTerm::Dyn(n) => Type::Dyn {
+                trait_name: n.clone(),
+            },
+            CoTerm::DynFn(ps, r) => Type::DynFn {
+                params: ps
+                    .iter()
+                    .map(|p| self.co_term_to_type(p))
+                    .collect::<Option<Vec<_>>>()?,
+                ret: Box::new(self.co_term_to_type(r)?),
+            },
+            CoTerm::Tuple(items) => Type::Tuple(
+                items
+                    .iter()
+                    .map(|i| self.co_term_to_type(i))
+                    .collect::<Option<Vec<_>>>()?,
+            ),
+            CoTerm::ConstVal(v) => Type::Const(Box::new(const_value_to_expr(*v, Span::empty(0)))),
+            CoTerm::TyVar(..) | CoTerm::ConstVar(..) | CoTerm::ConstOpen | CoTerm::Error => {
+                return None
+            }
+        })
+    }
+
+    fn co_unify(
+        &self,
+        a: &CoTerm,
+        b: &CoTerm,
+        pa: &[ast::TypeParam],
+        pb: &[ast::TypeParam],
+        subst: &mut HashMap<(u8, String), CoTerm>,
+    ) -> bool {
+        let a = self.co_resolve(a, subst);
+        let b = self.co_resolve(b, subst);
+        if let (CoTerm::TyVar(s1, n1), CoTerm::TyVar(s2, n2)) = (&a, &b) {
+            if s1 == s2 && n1 == n2 {
+                return true;
+            }
+        }
+        if let (CoTerm::ConstVar(s1, n1, _), CoTerm::ConstVar(s2, n2, _)) = (&a, &b) {
+            if s1 == s2 && n1 == n2 {
+                return true;
+            }
+        }
+        if let CoTerm::TyVar(s, n) = &a {
+            if matches!(
+                &b,
+                CoTerm::ConstVar(..) | CoTerm::ConstVal(_) | CoTerm::ConstOpen
+            ) {
+                return false;
+            }
+            if self.co_occurs(*s, n, &b, subst) || !self.co_bound_ok(*s, n, &b, pa, pb) {
+                return false;
+            }
+            subst.insert((*s, n.clone()), b.clone());
+            return true;
+        }
+        if let CoTerm::ConstVar(s, n, kind) = &a {
+            match &b {
+                CoTerm::TyVar(..) => return false,
+                CoTerm::ConstVal(v) => {
+                    if !co_const_kind_ok(*kind, *v, self.pointer_bits) {
+                        return false;
+                    }
+                }
+                _ => {}
+            }
+            if self.co_occurs(*s, n, &b, subst) {
+                return false;
+            }
+            subst.insert((*s, n.clone()), b.clone());
+            return true;
+        }
+        if let CoTerm::TyVar(s, n) = &b {
+            if matches!(
+                &a,
+                CoTerm::ConstVar(..) | CoTerm::ConstVal(_) | CoTerm::ConstOpen
+            ) {
+                return false;
+            }
+            if self.co_occurs(*s, n, &a, subst) || !self.co_bound_ok(*s, n, &a, pa, pb) {
+                return false;
+            }
+            subst.insert((*s, n.clone()), a.clone());
+            return true;
+        }
+        if let CoTerm::ConstVar(s, n, kind) = &b {
+            match &a {
+                CoTerm::TyVar(..) => return false,
+                CoTerm::ConstVal(v) => {
+                    if !co_const_kind_ok(*kind, *v, self.pointer_bits) {
+                        return false;
+                    }
+                }
+                _ => {}
+            }
+            if self.co_occurs(*s, n, &a, subst) {
+                return false;
+            }
+            subst.insert((*s, n.clone()), a.clone());
+            return true;
+        }
+        match (&a, &b) {
+            (CoTerm::ConstVal(x), CoTerm::ConstVal(y)) => co_const_value_eq(*x, *y),
+            (CoTerm::ConstOpen, _) | (_, CoTerm::ConstOpen) => true,
+            (CoTerm::Error, _) | (_, CoTerm::Error) => false,
+            (CoTerm::Never, CoTerm::Never) => true,
+            (CoTerm::Scalar(x), CoTerm::Scalar(y)) => x == y,
+            (CoTerm::Ref(m1, i1), CoTerm::Ref(m2, i2))
+            | (CoTerm::Ptr(m1, i1), CoTerm::Ptr(m2, i2)) => {
+                m1 == m2 && self.co_unify(i1, i2, pa, pb, subst)
+            }
+            (CoTerm::Named(x), CoTerm::Named(y)) => x == y,
+            (CoTerm::Cap(i1), CoTerm::Cap(i2)) => self.co_unify(i1, i2, pa, pb, subst),
+            (CoTerm::Array(e1, l1), CoTerm::Array(e2, l2)) => {
+                self.co_unify(e1, e2, pa, pb, subst) && self.co_unify(l1, l2, pa, pb, subst)
+            }
+            (CoTerm::Slice(e1), CoTerm::Slice(e2)) => self.co_unify(e1, e2, pa, pb, subst),
+            (CoTerm::Atomic(x), CoTerm::Atomic(y)) => x == y,
+            (CoTerm::Str, CoTerm::Str) | (CoTerm::String, CoTerm::String) => true,
+            (CoTerm::Fn(p1, r1), CoTerm::Fn(p2, r2))
+            | (CoTerm::DynFn(p1, r1), CoTerm::DynFn(p2, r2)) => {
+                p1.len() == p2.len()
+                    && p1
+                        .iter()
+                        .zip(p2.iter())
+                        .all(|(x, y)| self.co_unify(x, y, pa, pb, subst))
+                    && self.co_unify(r1, r2, pa, pb, subst)
+            }
+            (CoTerm::Generic(n1, a1), CoTerm::Generic(n2, a2)) => {
+                n1 == n2
+                    && a1.len() == a2.len()
+                    && a1
+                        .iter()
+                        .zip(a2.iter())
+                        .all(|(x, y)| self.co_unify(x, y, pa, pb, subst))
+            }
+            (CoTerm::Dyn(x), CoTerm::Dyn(y)) => x == y,
+            (CoTerm::Tuple(x), CoTerm::Tuple(y)) => {
+                x.len() == y.len()
+                    && x.iter()
+                        .zip(y.iter())
+                        .all(|(p, q)| self.co_unify(p, q, pa, pb, subst))
+            }
+            _ => false,
+        }
+    }
+}
+
+fn co_const_kind_ok(kind: ConstParamKind, v: ConstArgValue, pointer_bits: u16) -> bool {
+    match (kind, v) {
+        (ConstParamKind::Bool, ConstArgValue::Bool(_)) => true,
+        (ConstParamKind::Char, ConstArgValue::Char(_)) => true,
+        (k, ConstArgValue::Int(x)) if const_kind_is_int(k) => const_uint_fits(k, x, pointer_bits),
+        (k, ConstArgValue::SInt { .. }) if const_kind_sint_bits(k, pointer_bits).is_some() => true,
+        (k, ConstArgValue::Float { .. }) if const_kind_float_bits(k).is_some() => true,
+        (ConstParamKind::Agg, ConstArgValue::Agg(_)) => true,
+        _ => false,
+    }
+}
+
+fn co_const_value_eq(a: ConstArgValue, b: ConstArgValue) -> bool {
+    if a == b {
+        return true;
+    }
+    let as_int = |v: ConstArgValue| match v {
+        ConstArgValue::Int(x) => Some(x as i128),
+        ConstArgValue::SInt { raw, bits, .. } => {
+            Some(l_types::const_eval::int_sext(raw, bits) as i128)
+        }
+        _ => None,
+    };
+    match (as_int(a), as_int(b)) {
+        (Some(x), Some(y)) => x == y,
+        _ => false,
+    }
+}
+
 /// GL-04b：单态化入口。返回改写后的程序 + 诊断；预算默认值可用环境变量覆盖。
 pub fn monomorphize(program: &ast::Program, pointer_bits: u16) -> MonoResult {
     let max_total = env_u32("MAN_MONO_MAX_INSTANCES", DEFAULT_MAX_INSTANCES);
     let max_per = env_u32("MAN_MONO_MAX_PER_FN", DEFAULT_MAX_PER_GENERIC);
     let max_bytes = env_u32("MAN_MONO_MAX_BYTES", 8 * 1024 * 1024) as usize;
     let mut m = Mono::new(program, max_total, max_per, max_bytes, pointer_bits);
+    // 2027-01-02 GL-11a：声明期约束校验与 trait impl coherence（先于实例化/改写）。
+    m.check_decl_bounds(&program.items);
+    m.check_impl_coherence(&program.items);
     let mut items: Vec<Item> = Vec::new();
     let empty: HashMap<String, Type> = HashMap::new();
     for item in &program.items {

@@ -970,3 +970,204 @@ fn main() i64 {
         );
     }
 }
+
+/// GL-11a（2027-01-02）：const 泛型 trait impl 与声明期 coherence——
+/// 1) `impl<const N: usize> Size for Buf<N>`/`impl<T: Copy, const N: usize> Size for Buf2<T, N>` 的 trait 方法
+///    在多个 const 实例下返回正确 N（`--run`）；
+/// 2) 有界泛型 impl（`impl<T: Copy> Bump for Wrap<T>`）与不重叠的具体 impl（`impl Bump for Wrap<String>`）
+///    共存且各自分派正确；互不相交的具体实例（`Pair<4, 8>` 与 `impl<const N> .. Pair<N, N>` 不重叠）接受；
+/// 3) 同 trait 的 impl Self 模式可覆盖同一具体类型（泛型/const 泛型 vs 泛型/具体、嵌套泛型）→
+///    `E-RESOLVE-DUPLICATE` + coherence 文案，**声明期即拒绝（即使从未实例化）**；
+/// 4) 不支持的“用户 trait bound”（`T: Ord`）声明期即 `E-UNSUPPORTED`（未实例化也不静默）。
+#[test]
+fn generic_impl_trait_dispatch_bounds_and_coherence() {
+    prepare("coherence");
+    let home = target_home("coherence");
+
+    let pos = prog(
+        &[r#"trait Size {
+    fn sz(&self) usize
+}
+struct Buf<const N: usize> {
+    data: [u8; N]
+}
+impl<const N: usize> Size for Buf<N> {
+    fn sz(&self) usize {
+        return N
+    }
+}
+struct Buf2<T, const N: usize> {
+    data: [T; N]
+}
+impl<T: Copy, const N: usize> Size for Buf2<T, N> {
+    fn sz(&self) usize {
+        return N
+    }
+}
+struct Wrap<T>(T)
+trait Bump {
+    fn bump(&self) i64
+}
+impl<T: Copy> Bump for Wrap<T> {
+    fn bump(&self) i64 {
+        return 1i64
+    }
+}
+impl Bump for Wrap<String> {
+    fn bump(&self) i64 {
+        return 2i64
+    }
+}
+struct Pair<const A: usize, const B: usize> {
+    v: usize
+}
+impl<const N: usize> Size for Pair<N, N> {
+    fn sz(&self) usize {
+        return N
+    }
+}
+impl Size for Pair<4, 8> {
+    fn sz(&self) usize {
+        return 3usize
+    }
+}"#],
+        r#"    let b: Buf<4> = Buf::<4>([0u8; 4])
+    if b.sz() != 4usize { return 1i64 }
+    let c: Buf<7> = Buf::<7>([0u8; 7])
+    if c.sz() != 7usize { return 2i64 }
+    let d: Buf2<u8, 5> = Buf2::<u8, 5>([0u8; 5])
+    if d.sz() != 5usize { return 3i64 }
+    let w: Wrap<u8> = Wrap::<u8>(3u8)
+    if w.bump() != 1i64 { return 4i64 }
+    let ws: Wrap<String> = Wrap::<String>(string_from("zz"))
+    if ws.bump() != 2i64 { return 5i64 }
+    let p: Pair<4, 8> = Pair::<4, 8>(9usize)
+    if p.sz() != 3usize { return 6i64 }
+    return 0i64"#,
+    );
+    let src = source("coherence", "impl_pos.man", &pos);
+    let sp = src.to_str().expect("utf8");
+    let (c, out, err) = run_env(&home, &[], &["--run", sp]);
+    assert_eq!(c, Some(0), "泛型 impl 分派/约束正例应 exit 0：{out}{err}");
+
+    let negs: Vec<(&str, &str)> = vec![
+        (
+            "ov_const2.man",
+            r#"trait Size {
+    fn sz(&self) usize
+}
+struct Buf<const N: usize> {
+    data: [u8; N]
+}
+impl<const N: usize> Size for Buf<N> {
+    fn sz(&self) usize { return N }
+}
+impl<const M: usize> Size for Buf<M> {
+    fn sz(&self) usize { return M }
+}"#,
+        ),
+        (
+            "ov_const_concrete.man",
+            r#"trait Size {
+    fn sz(&self) usize
+}
+struct Buf<const N: usize> {
+    data: [u8; N]
+}
+impl<const N: usize> Size for Buf<N> {
+    fn sz(&self) usize { return N }
+}
+impl Size for Buf<4> {
+    fn sz(&self) usize { return 44usize }
+}"#,
+        ),
+        (
+            "ov_type_concrete.man",
+            r#"trait Bump {
+    fn bump(&self) i64
+}
+struct Wrap<T>(T)
+impl<T> Bump for Wrap<T> {
+    fn bump(&self) i64 { return 1i64 }
+}
+impl Bump for Wrap<i64> {
+    fn bump(&self) i64 { return 2i64 }
+}"#,
+        ),
+        (
+            "ov_nested.man",
+            r#"trait Bump {
+    fn bump(&self) i64
+}
+struct Wrap<T>(T)
+impl<T> Bump for Wrap<Vec<T>> {
+    fn bump(&self) i64 { return 1i64 }
+}
+impl Bump for Wrap<Vec<i64>> {
+    fn bump(&self) i64 { return 2i64 }
+}"#,
+        ),
+        (
+            "ov_repeated_type.man",
+            r#"trait Bump {
+    fn bump(&self) i64
+}
+struct Tup<T, U> {
+    a: T,
+    b: U
+}
+impl<T> Bump for Tup<T, T> {
+    fn bump(&self) i64 { return 1i64 }
+}
+impl Bump for Tup<i64, i64> {
+    fn bump(&self) i64 { return 2i64 }
+}"#,
+        ),
+        (
+            "ov_repeated_const.man",
+            r#"trait Size {
+    fn sz(&self) usize
+}
+struct Pair<const A: usize, const B: usize> {
+    v: usize
+}
+impl<const N: usize> Size for Pair<N, N> {
+    fn sz(&self) usize { return N }
+}
+impl Size for Pair<4, 4> {
+    fn sz(&self) usize { return 3usize }
+}"#,
+        ),
+    ];
+    for (name, body) in negs {
+        let text = prog(&[body], "    return 0i64");
+        let s = source("coherence", name, &text);
+        let (c, _o, err) = run_env(&home, &[], &["--check", s.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 重叠 impl 应在声明期被拒：{err}");
+        assert!(
+            err.contains("E-RESOLVE-DUPLICATE") && err.contains("coherence"),
+            "[{name}] 应为 E-RESOLVE-DUPLICATE + coherence：{err}"
+        );
+    }
+
+    // 未知（用户 trait）约束：声明期即 E-UNSUPPORTED（不实例化也不静默）。
+    let bad_bound = prog(
+        &[r#"trait Size {
+    fn sz(&self) usize
+}
+struct Buf<const N: usize> {
+    data: [u8; N]
+}
+impl<T: Ord, const N: usize> Size for Buf<N> {
+    fn sz(&self) usize { return N }
+}"#],
+        "    return 0i64",
+    );
+    let bs = source("coherence", "bad_bound_decl.man", &bad_bound);
+    let (c, _o, err) = run_env(&home, &[], &["--check", bs.to_str().expect("utf8")]);
+    assert_eq!(c, Some(1), "未知约束应在声明期明确拒绝：{err}");
+    assert!(
+        err.contains("E-UNSUPPORTED") && err.contains("尚未支持"),
+        "应为 E-UNSUPPORTED + 尚未支持：{err}"
+    );
+}
