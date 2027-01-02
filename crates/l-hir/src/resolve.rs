@@ -7590,6 +7590,25 @@ impl Resolver<'_> {
                 if path.len() == 2 && path[0] == "HashMap" && path[1] == "try_with_capacity" {
                     return Callee::HashMap(crate::hir::HashMapBuiltin::TryWithCapacity);
                 }
+                // 2027-01-02 GL-11c/GL-08：`str::...` 文本查询路径别名（与 `str_*` 内建对应）。
+                if path.len() == 2 && path[0] == "str" {
+                    let kind = match path[1].as_str() {
+                        "is_char_boundary" => Some(crate::hir::StringBuiltin::StrIsCharBoundary),
+                        "get" => Some(crate::hir::StringBuiltin::StrGet),
+                        "trim" => Some(crate::hir::StringBuiltin::StrTrim),
+                        "trim_start" => Some(crate::hir::StringBuiltin::StrTrimStart),
+                        "trim_end" => Some(crate::hir::StringBuiltin::StrTrimEnd),
+                        "contains" => Some(crate::hir::StringBuiltin::StrContains),
+                        "starts_with" => Some(crate::hir::StringBuiltin::StrStartsWith),
+                        "ends_with" => Some(crate::hir::StringBuiltin::StrEndsWith),
+                        "find" => Some(crate::hir::StringBuiltin::StrFind),
+                        "rfind" => Some(crate::hir::StringBuiltin::StrRfind),
+                        _ => None,
+                    };
+                    if let Some(kind) = kind {
+                        return Callee::String(kind);
+                    }
+                }
                 // D65 S5：`结构体::关联函数(...)` 先认成 AssocName（checker 查 assoc_fns 表）。
                 // 枚举类型仍按变体构造解析（`Shape::Circle(3)`）。
                 if path.len() == 2 {
