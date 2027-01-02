@@ -1866,6 +1866,16 @@ impl<T> MaybeUninit<T> {
             return MaybeUninit(std::mem::zeroed())
         }
     }
+    fn write(&mut self, value: T) {
+        let old: T = mem_replace(&mut self.value, value)
+        let _leak: MaybeUninit<T> = MaybeUninit::new(old)
+    }
+    fn as_mut_ptr(&mut self) *mut T {
+        return &mut self.value as *mut T
+    }
+    fn as_ptr(&self) *const T {
+        return &self.value as *const T
+    }
     unsafe fn assume_init(self) T {
         return self.value
     }

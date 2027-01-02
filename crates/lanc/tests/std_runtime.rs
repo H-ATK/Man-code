@@ -6650,51 +6650,106 @@ fn main() i64 {{
         err5.contains("E-TYPE-MISMATCH"),
         "MaybeUninit<T> 与 T 类型不同应报 E-TYPE-MISMATCH：{out5}{err5}"
     );
+}
 
-    // 负例 4：零位非法类型（String、枚举）不能用 uninit()。
-    let bad_string = format!(
+/// 2027-01-03 GL-11c R13：`MaybeUninit<T>` 就地初始化——`write`（覆盖不析构旧值，旧值
+/// 泄漏，与 Rust `MaybeUninit::write` 一致）、`as_mut_ptr`/`as_ptr`（unsafe 访问契约）。
+#[test]
+fn std_mem_maybe_uninit_write_and_pointers() {
+    let home = prepare("home_maybe_uninit_write");
+    let dir = prepare("maybe_uninit_write");
+    let src = format!(
         r#"{HDR}use std::mem::MaybeUninit
+static mut DROPS: AtomicU64 = 0
+struct T {{
+    v: i64,
+}}
+impl Drop for T {{
+    fn drop(&mut self) {{
+        unsafe {{ let _ = atomic_fetch_add_u64(DROPS, 1u64, 4u32) }}
+    }}
+}}
+fn take(w: MaybeUninit<T>) T {{
+    unsafe {{ return w.assume_init() }}
+}}
+fn write_twice() {{
+    let mut m: MaybeUninit<T> = MaybeUninit::uninit()
+    m.write(T(7i64))
+    m.write(T(8i64))
+    let t: T = take(m)
+    let _ = t.v
+}}
 fn main() i64 {{
-    let m: MaybeUninit<String> = MaybeUninit::uninit()
-    let _ = m
+    let mut m: MaybeUninit<[u8; 4]> = MaybeUninit::uninit()
+    m.write([1u8, 2u8, 3u8, 4u8])
+    let mut a: [u8; 4] = [9u8; 4]
+    unsafe {{ a = m.assume_init() }}
+    if a[0] != 1u8 {{ return 1i64 }}
+    if a[3] != 4u8 {{ return 2i64 }}
+    let mut m2: MaybeUninit<[u8; 4]> = MaybeUninit::uninit()
+    let p: *mut [u8; 4] = m2.as_mut_ptr()
+    unsafe {{ *p = [5u8; 4] }}
+    let mut a2: [u8; 4] = [9u8; 4]
+    unsafe {{ a2 = m2.assume_init() }}
+    if a2[1] != 5u8 {{ return 3i64 }}
+    let mut m3: MaybeUninit<i64> = MaybeUninit::uninit()
+    m3.write(42i64)
+    let cp: *const i64 = m3.as_ptr()
+    let mut rv: i64 = 0i64
+    unsafe {{ rv = *cp }}
+    if rv != 42i64 {{ return 4i64 }}
+    let mut d0: u64 = 0u64
+    unsafe {{ d0 = atomic_load_u64(DROPS, 4u32) }}
+    if d0 != 0u64 {{ return 5i64 }}
+    write_twice()
+    let mut d1: u64 = 0u64
+    unsafe {{ d1 = atomic_load_u64(DROPS, 4u32) }}
+    if d1 != 1u64 {{ return 6i64 }}
     return 0i64
 }}
 "#
     );
-    let p_string = dir.join("bad_uninit_string.man");
-    std::fs::write(&p_string, bad_string).expect("写源码");
-    let sp_string = p_string.to_str().expect("utf8").to_string();
-    let (c6, out6, err6) = run_env(&home, &["--check", &sp_string], &[]);
+    let p = dir.join("main.man");
+    std::fs::write(&p, src).expect("写源码");
+    let sp = p.to_str().expect("utf8").to_string();
+    let (c, out, err) = run_env(&home, &["--run", &sp], &[]);
     assert_eq!(
-        c6,
-        Some(1),
-        "MaybeUninit<String>::uninit 应被拒：{out6}{err6}"
+        c,
+        Some(0),
+        "MaybeUninit write/指针程序应 exit 0：{out}{err}"
     );
-    assert!(
-        err6.contains("E-UNSUPPORTED") && err6.contains("零位"),
-        "非可零化类型应报 E-UNSUPPORTED 零位错误：{out6}{err6}"
+    let (c2, out2, err2) = run_env(&home, &["--check", "--freestanding", &sp], &[]);
+    assert_eq!(
+        c2,
+        Some(0),
+        "MaybeUninit write/指针应可在 freestanding 检查：{out2}{err2}"
     );
-    let bad_enum = format!(
+    // 所有权类型（String）也可 MaybeUninit::new/write/assume_init（mono 会实例化
+    // uninit 里的 zeroed；zeroed 为 unsafe，零位非法类型的有效性由 assume_init 契约负责）。
+    let owned_src = format!(
         r#"{HDR}use std::mem::MaybeUninit
+fn take_str(m: MaybeUninit<String>) String {{
+    unsafe {{ return m.assume_init() }}
+}}
 fn main() i64 {{
-    let m: MaybeUninit<Option<i64>> = MaybeUninit::uninit()
-    let _ = m
+    let mut m: MaybeUninit<String> = MaybeUninit::new(string_from("a"))
+    m.write(string_from("bb"))
+    let s: String = take_str(m)
+    let n: usize = string_len(s)
+    if n != 2usize {{ return 1i64 }}
+    unsafe {{ string_free(s) }}
     return 0i64
 }}
 "#
     );
-    let p_enum = dir.join("bad_uninit_enum.man");
-    std::fs::write(&p_enum, bad_enum).expect("写源码");
-    let sp_enum = p_enum.to_str().expect("utf8").to_string();
-    let (c7, out7, err7) = run_env(&home, &["--check", &sp_enum], &[]);
+    let po = dir.join("owned.man");
+    std::fs::write(&po, owned_src).expect("写源码");
+    let spo = po.to_str().expect("utf8").to_string();
+    let (c3, out3, err3) = run_env(&home, &["--run", &spo], &[]);
     assert_eq!(
-        c7,
-        Some(1),
-        "MaybeUninit<Option<i64>>::uninit 应被拒：{out7}{err7}"
-    );
-    assert!(
-        err7.contains("E-UNSUPPORTED") && err7.contains("零位"),
-        "枚举应报 E-UNSUPPORTED 零位错误：{out7}{err7}"
+        c3,
+        Some(0),
+        "MaybeUninit<String> 程序应 exit 0：{out3}{err3}"
     );
 }
 
